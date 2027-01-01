@@ -7,7 +7,7 @@ fn invalid_tool_shapes_are_dropped_and_reported_once_while_valid_shapes_pass() {
         from: [0.0; 3],
         to: [1.0, 0.0, 0.0],
         color: [1.0; 4],
-        overlay: true,
+        depth_mode: acacia_editor_protocol::viewport::GizmoDepthMode::Overlay,
     };
     let invalid = ToolShape::ScreenSquare {
         at: [0.0; 3],

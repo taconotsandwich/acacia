@@ -1,14 +1,15 @@
 using System.Buffers;
 using System.Numerics;
 using System.Text.Json;
+using Acacia.Engine.Gizmos;
 using Acacia.Engine.Mathematics;
 
 namespace Acacia.Editor.Authoring;
 
 /// <summary>
 /// What a tool draws in the world viewport for one frame, in world space.
-/// Overlay shapes draw over the frame; the others and meshes are
-/// depth-tested against the 3D world.
+/// A shape draws over the frame unless it is given another <see cref="GizmoDepthMode"/>;
+/// meshes are depth-tested against the 3D world.
 /// </summary>
 public sealed partial class ToolDrawContext
 {
@@ -44,7 +45,7 @@ public sealed partial class ToolDrawContext
     }
 
     /// <summary>A segment from <paramref name="from"/> to <paramref name="to"/>.</summary>
-    public void Line(Vector3 from, Vector3 to, Color color, bool overlay = true)
+    public void Line(Vector3 from, Vector3 to, Color color, GizmoDepthMode depthMode = GizmoDepthMode.Overlay)
     {
         RequireFinite(from);
         RequireFinite(to);
@@ -52,11 +53,17 @@ public sealed partial class ToolDrawContext
         Write("from", from);
         Write("to", to);
         Write("color", color);
-        End(overlay);
+        End(depthMode);
     }
 
     /// <summary>The filled triangle <paramref name="a"/>, <paramref name="b"/>, <paramref name="c"/>.</summary>
-    public void Triangle(Vector3 a, Vector3 b, Vector3 c, Color color, bool overlay = true)
+    public void Triangle(
+        Vector3 a,
+        Vector3 b,
+        Vector3 c,
+        Color color,
+        GizmoDepthMode depthMode = GizmoDepthMode.Overlay
+    )
     {
         RequireFinite(a);
         RequireFinite(b);
@@ -66,11 +73,11 @@ public sealed partial class ToolDrawContext
         Write("b", b);
         Write("c", c);
         Write("color", color);
-        End(overlay);
+        End(depthMode);
     }
 
     /// <summary>The edges of the box <paramref name="size"/> across around <paramref name="center"/>.</summary>
-    public void WireBox(Vector3 center, Vector3 size, Color color, bool overlay = true)
+    public void WireBox(Vector3 center, Vector3 size, Color color, GizmoDepthMode depthMode = GizmoDepthMode.Overlay)
     {
         RequireFinite(center);
         RequireFinite(size);
@@ -78,7 +85,7 @@ public sealed partial class ToolDrawContext
         Write("center", center);
         Write("size", size);
         Write("color", color);
-        End(overlay);
+        End(depthMode);
     }
 
     /// <summary>
@@ -180,9 +187,18 @@ public sealed partial class ToolDrawContext
         _writer.WriteString("kind", kind);
     }
 
-    private void End(bool overlay)
+    private void End(GizmoDepthMode depthMode)
     {
-        _writer.WriteBoolean("overlay", overlay);
+        _writer.WriteString(
+            "depthMode",
+            depthMode switch
+            {
+                GizmoDepthMode.DepthTested => "depthTested",
+                GizmoDepthMode.Occluded => "occluded",
+                GizmoDepthMode.Overlay => "overlay",
+                _ => throw new ArgumentOutOfRangeException(nameof(depthMode), depthMode, "Unknown gizmo depth mode."),
+            }
+        );
         _writer.WriteEndObject();
     }
 

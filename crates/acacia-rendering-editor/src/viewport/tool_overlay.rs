@@ -3,14 +3,16 @@ use std::f32::consts::TAU;
 use acacia_core::{Aabb3D, AssetId, Color, NodePose3D, Rect};
 use acacia_editor_host::world_view::{ToolHandleOverlayVisual, geometry::tool_shape_wireframe, view3d::WorldView3d};
 use acacia_editor_protocol::viewport::{
-    GizmoMarkerShape as ProtocolMarkerShape, ToolHandle, ToolHandleKind, ToolShape, ToolView,
+    GizmoDepthMode, GizmoMarkerShape as ProtocolMarkerShape, ToolHandle, ToolHandleKind, ToolShape, ToolView,
 };
 use acacia_gizmos::handles::{
     HandleVisual, draw_axis_slider, draw_bounds_2d, draw_bounds_3d, draw_button_2d, draw_button_3d, draw_free_move_2d,
     draw_free_move_3d, draw_position_handle, draw_radius_2d, draw_radius_3d, draw_rotation_disc, draw_rotation_handle,
     draw_scale_handle,
 };
-use acacia_gizmos::{GizmoDepthMode, GizmoGroup, GizmoMarkerShape, Gizmos2D, Gizmos3D, TransformGizmoPart};
+use acacia_gizmos::{
+    GizmoDepthMode as DrawnDepthMode, GizmoGroup, GizmoMarkerShape, Gizmos2D, Gizmos3D, TransformGizmoPart,
+};
 use glam::{Mat4, Quat, Vec2, Vec3};
 
 use super::assets::read_imported_output;
@@ -20,6 +22,10 @@ use super::{ViewportRenderer, WorldViewImportStore};
 
 /// The segments a screen disc is filled with.
 const DISC_SEGMENTS: usize = 24;
+
+/// How much of an occluded shape shows behind the world, as the engine's gizmo
+/// styles start with.
+const OCCLUDED_ALPHA: f32 = 0.25;
 
 /// The triangles of an imported mesh a tool draws.
 pub(super) struct ToolMesh {
@@ -79,14 +85,14 @@ impl ViewportRenderer {
                     from,
                     to,
                     color,
-                    overlay: true,
+                    depth_mode: GizmoDepthMode::Overlay,
                 } => line(marks, screen(from), screen(to), color),
                 ToolShape::Triangle {
                     a,
                     b,
                     c,
                     color,
-                    overlay: true,
+                    depth_mode: GizmoDepthMode::Overlay,
                 } => {
                     if let (Some(a), Some(b), Some(c)) = (screen(a), screen(b), screen(c)) {
                         marks.triangle([a, b, c], rgba(color));
@@ -97,21 +103,21 @@ impl ViewportRenderer {
                     rotation: _,
                     size: _,
                     color,
-                    overlay: true,
+                    depth_mode: GizmoDepthMode::Overlay,
                 }
                 | ToolShape::WireSphere {
                     center: _,
                     rotation: _,
                     radius: _,
                     color,
-                    overlay: true,
+                    depth_mode: GizmoDepthMode::Overlay,
                 }
                 | ToolShape::WireDisc {
                     center: _,
                     normal: _,
                     radius: _,
                     color,
-                    overlay: true,
+                    depth_mode: GizmoDepthMode::Overlay,
                 } => tool_shape_wireframe(shape, &mut |from, to| {
                     line(marks, screen(from.to_array()), screen(to.to_array()), color);
                 }),
@@ -163,15 +169,11 @@ impl ViewportRenderer {
         }
     }
 
-    /// Queue the tool's non-overlay shapes and meshes for the editor frame
-    /// about to render: depth-tested in the 3D view, or on top in the 2D view.
+    /// Queue the tool's other shapes and its meshes for the editor frame
+    /// about to render: hidden by the 3D view's world, or on top in the 2D view.
     /// Immediate draws clear after each frame.
     pub(super) fn queue_tool_shapes(&mut self) {
-        let depth_mode = if self.editor_2d_view_rect().is_some() {
-            GizmoDepthMode::Overlay
-        } else {
-            GizmoDepthMode::DepthTested
-        };
+        let in_2d = self.editor_2d_view_rect().is_some();
         let Self {
             app,
             tool_shapes,
@@ -187,22 +189,19 @@ impl ViewportRenderer {
             return;
         };
         let mut scoped = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
-        let mut scoped = scoped.with_depth_mode(depth_mode);
         for shape in tool_shapes.iter() {
+            let depth_mode = match shape.depth_mode() {
+                Some(GizmoDepthMode::Overlay) => continue,
+                _ if in_2d => DrawnDepthMode::Overlay,
+                Some(GizmoDepthMode::Occluded) => DrawnDepthMode::Occluded(OCCLUDED_ALPHA),
+                Some(GizmoDepthMode::DepthTested) | None => DrawnDepthMode::DepthTested,
+            };
+            let mut scoped = scoped.with_depth_mode(depth_mode);
             match *shape {
-                ToolShape::Line {
-                    from,
-                    to,
-                    color,
-                    overlay: false,
-                } => scoped.line(Vec3::from_array(from), Vec3::from_array(to), color_of(color)),
-                ToolShape::Triangle {
-                    a,
-                    b,
-                    c,
-                    color,
-                    overlay: false,
-                } => scoped.triangle(
+                ToolShape::Line { from, to, color, .. } => {
+                    scoped.line(Vec3::from_array(from), Vec3::from_array(to), color_of(color))
+                }
+                ToolShape::Triangle { a, b, c, color, .. } => scoped.triangle(
                     Vec3::from_array(a),
                     Vec3::from_array(b),
                     Vec3::from_array(c),
@@ -213,7 +212,7 @@ impl ViewportRenderer {
                     center,
                     size,
                     color,
-                    overlay: false,
+                    ..
                 } => scoped.wire_box(
                     NodePose3D::new(Vec3::from_array(center), rotation_or_identity(rotation), Vec3::ONE),
                     Vec3::from_array(size),
@@ -224,14 +223,14 @@ impl ViewportRenderer {
                     rotation: None,
                     radius,
                     color,
-                    overlay: false,
+                    ..
                 } => scoped.wire_sphere(Vec3::from_array(center), radius, color_of(color)),
                 ToolShape::WireSphere {
                     center,
                     rotation: Some(rotation),
                     radius,
                     color,
-                    overlay: false,
+                    ..
                 } => {
                     let mut posed = scoped.with_pose(NodePose3D::new(
                         Vec3::from_array(center),
@@ -245,7 +244,7 @@ impl ViewportRenderer {
                     normal,
                     radius,
                     color,
-                    overlay: false,
+                    ..
                 } => scoped.circle(
                     Vec3::from_array(center),
                     Vec3::from_array(normal),

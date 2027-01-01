@@ -30,7 +30,8 @@ fn inactive_tools_ignore_input_and_draw_nothing() {
 }
 
 use crate::{
-    EditorContext, EditorTool, EditorTools, ToolDrawContext, ToolKeyEvent, ToolPointerEvent, ToolResponse, editor_tool,
+    EditorContext, EditorTool, EditorTools, GizmoDepthMode, ToolDrawContext, ToolKeyEvent, ToolPointerEvent,
+    ToolResponse, editor_tool,
 };
 use acacia_input_core::Key;
 use std::{
@@ -91,7 +92,7 @@ impl EditorTool for Paint {
             [self.strokes as f32, 0.0, 0.0],
             [2.0, 3.0, 4.0],
             [0.25, 0.5, 1.0, 1.0],
-            true,
+            GizmoDepthMode::Overlay,
         )?;
         Ok(())
     }
@@ -171,7 +172,7 @@ fn tool_instances_run_lifecycle_pointer_key_draw_and_availability() {
         json!({
             "shapes": [{
                 "kind": "line", "from": [1.0, 0.0, 0.0], "to": [2.0, 3.0, 4.0],
-                "color": [0.25, 0.5, 1.0, 1.0], "overlay": true
+                "color": [0.25, 0.5, 1.0, 1.0], "depthMode": "overlay"
             }],
             "handles": []
         })
@@ -230,15 +231,24 @@ fn tool_drawing_writes_each_shape_and_measures_pixels() {
     let mut draw = ToolDrawContext::new(&view()).unwrap();
     let red = [1.0, 0.0, 0.0, 1.0];
     let mesh: crate::AssetId = "00000000-0000-0000-0000-000000000007".parse().unwrap();
-    draw.triangle([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], red, false)
-        .unwrap();
-    draw.wire_box([0.0; 3], [2.0; 3], red, true).unwrap();
+    draw.triangle(
+        [0.0; 3],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        red,
+        GizmoDepthMode::DepthTested,
+    )
+    .unwrap();
+    draw.wire_box([0.0; 3], [2.0; 3], red, GizmoDepthMode::Overlay).unwrap();
     draw.mesh(mesh, glam::Mat4::from_translation(glam::Vec3::X), red)
         .unwrap();
     draw.screen_square([0.0; 3], 8.0, red).unwrap();
     draw.screen_disc([0.0; 3], 6.0, red).unwrap();
     assert!(draw.screen_square([0.0; 3], -1.0, red).is_err());
-    assert!(draw.line([f32::NAN; 3], [0.0; 3], red, true).is_err());
+    assert!(
+        draw.line([f32::NAN; 3], [0.0; 3], red, GizmoDepthMode::Overlay)
+            .is_err()
+    );
     assert!(draw.mesh(crate::AssetId::NIL, glam::Mat4::IDENTITY, red).is_err());
     assert_eq!(draw.pixels_to_world([0.25, 0.0, 0.5]).unwrap(), 0.5);
 
@@ -248,8 +258,8 @@ fn tool_drawing_writes_each_shape_and_measures_pixels() {
         draw.finish(),
         json!({
             "shapes": [
-                {"kind": "triangle", "a": [0.0, 0.0, 0.0], "b": [1.0, 0.0, 0.0], "c": [0.0, 1.0, 0.0], "color": red, "overlay": false},
-                {"kind": "wireBox", "center": [0.0, 0.0, 0.0], "size": [2.0, 2.0, 2.0], "color": red, "overlay": true},
+                {"kind": "triangle", "a": [0.0, 0.0, 0.0], "b": [1.0, 0.0, 0.0], "c": [0.0, 1.0, 0.0], "color": red, "depthMode": "depthTested"},
+                {"kind": "wireBox", "center": [0.0, 0.0, 0.0], "size": [2.0, 2.0, 2.0], "color": red, "depthMode": "overlay"},
                 {"kind": "mesh", "mesh": "00000000-0000-0000-0000-000000000007", "world": world, "tint": red},
                 {"kind": "screenSquare", "at": [0.0, 0.0, 0.0], "pixels": 8.0, "color": red},
                 {"kind": "screenDisc", "at": [0.0, 0.0, 0.0], "pixels": 6.0, "color": red},

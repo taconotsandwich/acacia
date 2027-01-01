@@ -3,7 +3,7 @@ namespace Acacia.Editor.Viewports;
 /// <summary>World or play viewport facade.</summary>
 public sealed class Viewport
 {
-    public Viewport(ViewportId id)
+    internal Viewport(ViewportId id)
     {
         Id = id;
     }

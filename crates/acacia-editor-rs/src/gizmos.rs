@@ -295,6 +295,7 @@ impl EditorGizmos {
         add(GizmoShape::Label {
             position,
             text: text.to_owned(),
+            size_px: None,
             color: color_or_default(color)?,
         })
     }

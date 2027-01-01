@@ -107,7 +107,7 @@ namespace Acacia.SourceGenerator
             if (error is null && string.IsNullOrWhiteSpace(displayName))
                 error = "the tool's DisplayName must not be empty.";
             if (error is null && (dimensions == 0 || (dimensions & ~AllEditorTargetDimensions) != 0))
-                error = "the tool dimensions must displayName General, D2 or D3.";
+                error = "the tool dimensions must name General, D2 or D3.";
             if (error is null && icon.Length == 0)
                 error = "the tool needs an Icon, a project asset path such as assets/icons/tool.png.";
             bool builtinIcon =

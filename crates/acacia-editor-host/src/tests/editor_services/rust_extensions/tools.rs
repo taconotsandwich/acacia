@@ -7,7 +7,7 @@ use acacia_editor::{
     dock::controller::DockWindow,
     state::{BuiltinTool, NodeDimension, ToolId},
 };
-use acacia_editor_protocol::viewport::{ToolModifiers, ToolPointerButton, ToolShape};
+use acacia_editor_protocol::viewport::{GizmoDepthMode, ToolModifiers, ToolPointerButton, ToolShape};
 
 fn pointer(services: &std::rc::Rc<EditorServices>, phase: WorldPointerPhase) {
     assert!(
@@ -58,7 +58,7 @@ fn package_editor_tools_run_in_the_viewport_and_retire_before_reload() {
             from: [1.0, 0.0, 0.0],
             to: [2.0, 3.0, 4.0],
             color: [0.25, 0.5, 1.0, 1.0],
-            overlay: true,
+            depth_mode: GizmoDepthMode::Overlay,
         }]
     );
     assert!(fixture.calls().iter().any(|call| call == "first:tool:drag"));

@@ -85,7 +85,7 @@ public sealed class Terrain3DSculptToolTests : IDisposable
 
         Assert.Equal(
             ToolResponse.Handled,
-            fixture.Tool.Key(new ToolKeyEvent(Key.Escape, Pressed: true, ToolModifiers.None))
+            fixture.Tool.Key(new ToolKeyEvent(Key.Escape, Pressed: true, UIActionModifiers.None))
         );
         Assert.False(fixture.Tool.IsStroking);
         Assert.Equal(1, fixture.AbortScopeCalls);
@@ -152,7 +152,7 @@ public sealed class Terrain3DSculptToolTests : IDisposable
         new(
             phase,
             button,
-            ToolModifiers.None,
+            UIActionModifiers.None,
             Vector2.Zero,
             new Ray(new Vector3(x, 25f, z), -Vector3.UnitY),
             Matrix4x4.Identity,

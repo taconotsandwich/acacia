@@ -16,7 +16,7 @@ use crate::managed_editor::{
 };
 use crate::test_support::managed_editor::build_fixture_assembly;
 use crate::viewport_input::{WorldPointer, WorldPointerPhase};
-use acacia_editor_protocol::viewport::{ToolModifiers, ToolShape};
+use acacia_editor_protocol::viewport::{GizmoDepthMode, ToolModifiers, ToolShape};
 
 /// The editor services with the tools of `tool_fixture.cs` installed, and
 /// the log the tools write their callbacks to.
@@ -183,7 +183,7 @@ fn extension_tool_drag_changes_world_in_the_routed_frame() {
             from: [0.0, 0.0, 0.0],
             to: [1.0, 0.0, 0.0],
             color: [1.0, 0.0, 0.0, 1.0],
-            overlay: true,
+            depth_mode: GizmoDepthMode::Overlay,
         }]
     );
 }

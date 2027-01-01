@@ -1,6 +1,6 @@
 //! The gizmo of a multi-position emitter: the places its one voice sounds from.
 
-use acacia_editor_protocol::viewport::ToolShape;
+use acacia_editor_protocol::viewport::{GizmoDepthMode, ToolShape};
 
 use super::{
     fields::Fields,
@@ -25,7 +25,7 @@ pub(crate) fn emitter(fields: &Fields, pose: Pose) -> Gizmo {
             from: pose.position.to_array(),
             to: at.to_array(),
             color: LINE_COLOR,
-            overlay: true,
+            depth_mode: GizmoDepthMode::Overlay,
         });
         gizmo.handles.push(Handle {
             component: EMITTER,

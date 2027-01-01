@@ -1,5 +1,5 @@
 use acacia_editor_host::world_view::WorldView;
-use acacia_editor_protocol::viewport::{GizmoShape, ToolShape};
+use acacia_editor_protocol::viewport::{GizmoDepthMode, GizmoShape, ToolShape};
 use acacia_editor_test_support::world_view::at;
 use acacia_light3d::PointLight3D;
 use acacia_rendering_editor::viewport::ViewportRenderer;
@@ -143,7 +143,7 @@ fn the_active_tools_lines_paint_the_overlay() {
         from: [-1.0, 0.0, 0.0],
         to: [1.0, 0.0, 0.0],
         color: [1.0, 0.0, 0.0, 1.0],
-        overlay: true,
+        depth_mode: GizmoDepthMode::Overlay,
     }]);
     let drawn = r
         .authoring_overlay()
@@ -317,6 +317,7 @@ fn gizmo_drawer_labels_draw_on_top_of_3d_geometry() {
         position: [-0.55, -0.55, -0.55],
         text: "HI".into(),
         color: yellow,
+        size_px: None,
     }]);
     let behind_cube = r
         .capture_frame(
@@ -335,6 +336,7 @@ fn gizmo_drawer_labels_draw_on_top_of_3d_geometry() {
         position: [5.0, 5.0, 5.0],
         text: "HI".into(),
         color: yellow,
+        size_px: None,
     }]);
     let behind_camera = r
         .capture_frame(

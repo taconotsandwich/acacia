@@ -4,7 +4,7 @@
 //! the host's drag undo scope. A source's ranges are the World View guide's
 //! (`super::world_view`), drawn whatever tool is active.
 
-use acacia_editor_protocol::viewport::ToolShape;
+use acacia_editor_protocol::viewport::{GizmoDepthMode, ToolShape};
 use acacia_editor_rs::{EditorTool, ToolDrawContext, ToolDrawError, ToolHandleEvent, ToolHandlePhase, editor_tool};
 
 use super::{
@@ -107,7 +107,12 @@ impl EditorTool for SpatialTool {
             _ => {}
         }
         for segment in path_segments {
-            draw.line(segment.from.to_array(), segment.to.to_array(), segment.color, true)?;
+            draw.line(
+                segment.from.to_array(),
+                segment.to.to_array(),
+                segment.color,
+                GizmoDepthMode::Overlay,
+            )?;
         }
         Ok(())
     }
@@ -126,36 +131,36 @@ fn draw_shape(draw: &mut ToolDrawContext, shape: ToolShape) -> Result<(), ToolDr
             from,
             to,
             color,
-            overlay,
-        } => draw.line(from, to, color, overlay),
+            depth_mode,
+        } => draw.line(from, to, color, depth_mode),
         ToolShape::WireBox {
             center,
             rotation: Some(rotation),
             size,
             color,
-            overlay,
-        } => draw.oriented_wire_box(center, rotation, size, color, overlay),
+            depth_mode,
+        } => draw.oriented_wire_box(center, rotation, size, color, depth_mode),
         ToolShape::WireBox {
             center,
             rotation: None,
             size,
             color,
-            overlay,
-        } => draw.wire_box(center, size, color, overlay),
+            depth_mode,
+        } => draw.wire_box(center, size, color, depth_mode),
         ToolShape::WireSphere {
             center,
             rotation,
             radius,
             color,
-            overlay,
-        } => draw.wire_sphere(center, rotation, radius, color, overlay),
+            depth_mode,
+        } => draw.wire_sphere(center, rotation, radius, color, depth_mode),
         ToolShape::WireDisc {
             center,
             normal,
             radius,
             color,
-            overlay,
-        } => draw.wire_disc(center, normal, radius, color, overlay),
+            depth_mode,
+        } => draw.wire_disc(center, normal, radius, color, depth_mode),
         _ => Ok(()),
     }
 }

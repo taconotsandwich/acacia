@@ -117,6 +117,6 @@ public sealed class ScopedDragTool : EditorTool
     {
         var previous = scope;
         scope = null;
-        previous?.Dispose();
+        previous?.Complete();
     }
 }

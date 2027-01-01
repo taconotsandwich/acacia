@@ -1,6 +1,6 @@
 use super::{
-    GizmoMarkerShape, GizmoShape, ShapeValidationError, ToolDrawOutput, ToolHandle, ToolHandleEvent, ToolHandleKind,
-    ToolHandlePhase, ToolHandleValue, ToolModifiers, ToolResponse, ToolShape, validate_tool_handles,
+    GizmoDepthMode, GizmoMarkerShape, GizmoShape, ShapeValidationError, ToolDrawOutput, ToolHandle, ToolHandleEvent,
+    ToolHandleKind, ToolHandlePhase, ToolHandleValue, ToolModifiers, ToolResponse, ToolShape, validate_tool_handles,
 };
 
 #[test]
@@ -62,7 +62,7 @@ fn tool_shape_validation_rejects_degenerate_and_unknown_fields() {
             normal: [0.0; 3],
             radius: 1.0,
             color: [1.0; 4],
-            overlay: true,
+            depth_mode: GizmoDepthMode::Overlay,
         }
         .validate(),
         Err(ShapeValidationError::ZeroVector {
@@ -76,7 +76,7 @@ fn tool_shape_validation_rejects_degenerate_and_unknown_fields() {
             rotation: None,
             size: [-1.0, 2.0, -3.0],
             color: [1.0; 4],
-            overlay: false,
+            depth_mode: GizmoDepthMode::DepthTested,
         }
         .validate(),
         Ok(()),
@@ -88,7 +88,7 @@ fn tool_shape_validation_rejects_degenerate_and_unknown_fields() {
             rotation: Some([0.0; 4]),
             size: [1.0; 3],
             color: [1.0; 4],
-            overlay: false,
+            depth_mode: GizmoDepthMode::DepthTested,
         }
         .validate(),
         Err(ShapeValidationError::ZeroVector {
@@ -107,7 +107,7 @@ fn tool_shape_validation_rejects_degenerate_and_unknown_fields() {
     );
     assert!(
         serde_json::from_str::<ToolShape>(
-            r#"{"kind":"line","from":[0,0,0],"to":[1,0,0],"color":[1,1,1,1],"overlay":true,"extra":1}"#
+            r#"{"kind":"line","from":[0,0,0],"to":[1,0,0],"color":[1,1,1,1],"depthMode":"overlay","extra":1}"#
         )
         .is_err()
     );
@@ -262,7 +262,7 @@ fn tool_handle_wire_types_round_trip_and_validate() {
             from: [0.0; 3],
             to: [1.0, 0.0, 0.0],
             color: [1.0; 4],
-            overlay: true,
+            depth_mode: GizmoDepthMode::Overlay,
         }],
         handles: all_handles.clone(),
     };

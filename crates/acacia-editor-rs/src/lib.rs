@@ -105,7 +105,7 @@ pub use tool::{
     ToolHandlePhase, ToolHandleValue, ToolKeyEvent, ToolModifiers, ToolPointerButton, ToolPointerEvent,
     ToolPointerPhase, ToolResponse,
 };
-pub use viewport::{GizmoMarkerShape, SnapSettings};
+pub use viewport::{GizmoDepthMode, GizmoMarkerShape, SnapSettings};
 
 pub mod native;
 

@@ -2,8 +2,8 @@
 //! `calls.txt` while the `tools` part is on.
 
 use acacia_editor_rs::{
-    EditorContext, EditorTool, EditorTools, Key, ToolDrawContext, ToolKeyEvent, ToolPointerEvent, ToolPointerPhase,
-    ToolResponse, editor_tool, json, menu_item,
+    EditorContext, EditorTool, EditorTools, GizmoDepthMode, Key, ToolDrawContext, ToolKeyEvent, ToolPointerEvent,
+    ToolPointerPhase, ToolResponse, editor_tool, json, menu_item,
 };
 
 use crate::record::{part, record};
@@ -79,7 +79,7 @@ impl EditorTool for RustPaint {
             [self.strokes as f32, 0.0, 0.0],
             [2.0, 3.0, 4.0],
             [0.25, 0.5, 1.0, 1.0],
-            true,
+            GizmoDepthMode::Overlay,
         )?;
         Ok(())
     }

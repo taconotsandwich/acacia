@@ -3,8 +3,10 @@ using System.Text;
 using System.Text.Json;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Viewports;
+using Acacia.Engine;
 using Acacia.Engine.Gizmos;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.UI;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -95,20 +97,21 @@ public sealed partial class EditorApiSurfaceTests
     [Fact]
     public void EditorGizmos_DrawOnlyInsideADrawer()
     {
-        var error = Assert.Throws<InvalidOperationException>(() => EditorGizmos.DrawLine(Vector3.Zero, Vector3.One));
+        var error = Assert.Throws<InvalidOperationException>(() => EditorGizmos.Line(Vector3.Zero, Vector3.One));
         Assert.Equal("EditorGizmos draws only inside a [DrawGizmo] method.", error.Message);
     }
 
     [Fact]
-    public void EditorGizmos_DrawBoxesDiscsRectsAndPoints()
+    public void EditorGizmos_DrawBoxesAndCircles()
     {
         var drawer = new GizmoDrawerEntry("game.Lamp", "Fixture", "Draw", GizmoType.Selected, _ =>
         {
             var center = new Vector3(1, 2, 3);
-            EditorGizmos.DrawWireBox(center, Quaternion.Identity, new Vector3(1, 2, 3));
-            EditorGizmos.DrawWireDisc(center, Vector3.UnitZ, 0.5f);
-            EditorGizmos.DrawWireRect(center, Quaternion.Identity, new Vector2(2, 1));
-            EditorGizmos.DrawPoint(center, Color.Blue);
+            EditorGizmos.WireBox(
+                new NodePose3D(center, Quaternion.Identity, new Vector3(1, 2, 1)),
+                new Vector3(1, 1, 3)
+            );
+            EditorGizmos.Circle(center, Vector3.UnitZ, 0.5f);
         });
         var request = new
         {
@@ -132,23 +135,18 @@ public sealed partial class EditorApiSurfaceTests
             "["
                 + $$"""{"kind":"wireBox","color":{{ThemeTextRgba}},"center":[1,2,3]"""
                 + ""","size":[1,2,3],"rotation":[0,0,0,1]},"""
-                + $$"""{"kind":"wireDisc","color":{{ThemeTextRgba}},"center":[1,2,3],"radius":0.5,"normal":[0,0,1]},"""
-                + $$"""{"kind":"wireRect","color":{{ThemeTextRgba}},"center":[1,2,3]"""
-                + ""","size":[2,1],"rotation":[0,0,0,1]},"""
-                + """{"kind":"point","color":[0,0,1,1],"position":[1,2,3]}"""
+                + $$"""{"kind":"wireDisc","color":{{ThemeTextRgba}},"center":[1,2,3],"radius":0.5,"normal":[0,0,1]}"""
                 + "]",
             result.RootElement.GetProperty("shapes").GetRawText()
         );
         Assert.Empty(result.RootElement.GetProperty("errors").EnumerateArray());
         Assert.Equal(
             "normal",
-            Assert.Throws<ArgumentException>(() => EditorGizmos.DrawWireDisc(Vector3.Zero, Vector3.Zero, 1)).ParamName
+            Assert.Throws<ArgumentException>(() => EditorGizmos.Circle(Vector3.Zero, Vector3.Zero, 1)).ParamName
         );
         Assert.Equal(
-            "rotation",
-            Assert
-                .Throws<ArgumentException>(() => EditorGizmos.DrawWireRect(Vector3.Zero, default, Vector2.One))
-                .ParamName
+            "pose",
+            Assert.Throws<ArgumentException>(() => EditorGizmos.WireBox(default(NodePose3D), Vector3.One)).ParamName
         );
     }
 
@@ -161,18 +159,19 @@ public sealed partial class EditorApiSurfaceTests
         var drawer = new GizmoDrawerEntry("game.Rich", "Fixture", "Draw", GizmoType.Selected, _ =>
         {
             var center = new Vector3(1, 2, 3);
-            EditorGizmos.DrawBox(center, Quaternion.Identity, Vector3.One);
-            EditorGizmos.DrawSphere(center, 1.5f);
-            EditorGizmos.DrawArrow(center, center + Vector3.UnitY, 0.25f);
-            EditorGizmos.DrawArc(center, Vector3.UnitY, Vector3.UnitX, 1f, MathF.PI);
-            EditorGizmos.DrawCapsule(center, Quaternion.Identity, 0.5f, 2f);
-            EditorGizmos.DrawCylinder(center, Quaternion.Identity, 0.5f, 2f);
-            EditorGizmos.DrawCone(center, Vector3.UnitY, 0.5f, 1f);
-            EditorGizmos.DrawPolyline(new[] { center, center + Vector3.UnitX }, closed: true);
-            EditorGizmos.DrawCross(center, 1f);
-            EditorGizmos.DrawAxes(center, Quaternion.Identity, 1f);
-            EditorGizmos.DrawMarker(center, 8f, GizmoMarkerShape.Diamond);
-            EditorGizmos.DrawLabel(center, "Tag");
+            var pose = new NodePose3D(center, Quaternion.Identity, Vector3.One);
+            EditorGizmos.BoxFilled(center, Vector3.One);
+            EditorGizmos.SphereFilled(center, 1.5f);
+            EditorGizmos.Arrow(center, center + Vector3.UnitY, 0.25f);
+            EditorGizmos.Arc(center, Vector3.UnitY, Vector3.UnitX, 1f, MathF.PI);
+            EditorGizmos.Capsule(pose, 0.5f, 2f);
+            EditorGizmos.Cylinder(pose, 0.5f, 2f);
+            EditorGizmos.Cone(center, Vector3.UnitY, 3f, MathF.PI / 2f);
+            EditorGizmos.Polyline([center, center + Vector3.UnitX], closed: true);
+            EditorGizmos.Cross(center, 1f);
+            EditorGizmos.Axes(pose, 1f);
+            EditorGizmos.Marker(center, 8f, GizmoMarkerShape.Diamond);
+            EditorGizmos.Label(center, "Tag");
         });
         var request = new
         {
@@ -190,11 +189,14 @@ public sealed partial class EditorApiSurfaceTests
         };
         var json = GizmoDrawers.Draw(new[] { drawer }, JsonSerializer.SerializeToUtf8Bytes(request));
         using var result = JsonDocument.Parse(json);
-        var kinds = result
-            .RootElement.GetProperty("shapes")
-            .EnumerateArray()
-            .Select(e => e.GetProperty("kind").GetString())
-            .ToArray();
+        var shapes = result.RootElement.GetProperty("shapes").EnumerateArray().ToArray();
+        // The host reads whole heights and a cone's base radius, the engine half heights and an angle.
+        Assert.Equal(5f, shapes[4].GetProperty("height").GetSingle());
+        Assert.Equal(4f, shapes[5].GetProperty("height").GetSingle());
+        Assert.Equal(3f, shapes[6].GetProperty("radius").GetSingle(), 1e-5f);
+        Assert.Equal(3f, shapes[6].GetProperty("height").GetSingle());
+        Assert.Equal(12f, shapes[11].GetProperty("sizePx").GetSingle());
+        var kinds = shapes.Select(e => e.GetProperty("kind").GetString()).ToArray();
         Assert.Equal(
             new[]
             {
@@ -233,10 +235,9 @@ public sealed partial class EditorApiSurfaceTests
         var drawer = new GizmoDrawerEntry("game.Marker", "Fixture", "Draw", GizmoType.Selected, _ =>
         {
             var center = new Vector3(1, 2, 3);
-            EditorGizmos.DrawMarker(center);
             foreach (var (shape, _) in allShapes)
             {
-                EditorGizmos.DrawMarker(center, 10f, shape, Color.Green);
+                EditorGizmos.Marker(center, 10f, shape, Color.Green);
             }
         });
         var request = new
@@ -257,13 +258,10 @@ public sealed partial class EditorApiSurfaceTests
             GizmoDrawers.Draw(new[] { drawer }, JsonSerializer.SerializeToUtf8Bytes(request))
         );
         var shapes = result.RootElement.GetProperty("shapes").EnumerateArray().ToArray();
-        Assert.Equal(allShapes.Length + 1, shapes.Length);
-        Assert.Equal("marker", shapes[0].GetProperty("kind").GetString());
-        Assert.Equal("dot", shapes[0].GetProperty("shape").GetString());
-        Assert.Equal(8f, shapes[0].GetProperty("sizePx").GetSingle());
+        Assert.Equal(allShapes.Length, shapes.Length);
         for (int index = 0; index < allShapes.Length; index++)
         {
-            var element = shapes[index + 1];
+            var element = shapes[index];
             Assert.Equal("marker", element.GetProperty("kind").GetString());
             Assert.Equal(allShapes[index].Wire, element.GetProperty("shape").GetString());
             Assert.Equal(10f, element.GetProperty("sizePx").GetSingle());
@@ -272,9 +270,7 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal(
             "shape",
             Assert
-                .Throws<ArgumentOutOfRangeException>(() =>
-                    EditorGizmos.DrawMarker(Vector3.Zero, shape: (GizmoMarkerShape)99)
-                )
+                .Throws<ArgumentOutOfRangeException>(() => EditorGizmos.Marker(Vector3.Zero, 8f, (GizmoMarkerShape)99))
                 .ParamName
         );
     }
@@ -287,19 +283,19 @@ public sealed partial class EditorApiSurfaceTests
             switch (target.Node)
             {
                 case "nan":
-                    EditorGizmos.DrawLine(new Vector3(float.NaN, 0, 0), Vector3.One);
+                    EditorGizmos.Line(new Vector3(float.NaN, 0, 0), Vector3.One);
                     break;
                 case "infinite":
-                    EditorGizmos.DrawWireSphere(Vector3.Zero, float.PositiveInfinity);
+                    EditorGizmos.WireSphere(Vector3.Zero, float.PositiveInfinity);
                     break;
                 case "unlabelled":
-                    EditorGizmos.DrawLabel(Vector3.Zero, null!);
+                    EditorGizmos.Label(Vector3.Zero, null!);
                     break;
                 case "unshaped":
-                    EditorGizmos.DrawMarker(Vector3.Zero, shape: (GizmoMarkerShape)99);
+                    EditorGizmos.Marker(Vector3.Zero, 8f, (GizmoMarkerShape)99);
                     break;
                 default:
-                    EditorGizmos.DrawLine(Vector3.Zero, Vector3.One, Color.Blue);
+                    EditorGizmos.Line(Vector3.Zero, Vector3.One, Color.Blue);
                     break;
             }
         });
@@ -398,7 +394,7 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal(5UL, decoded.Id);
         Assert.Equal(ToolHandlePhase.Cancelled, decoded.Phase);
         Assert.Equal(new ToolHandleValue.Position2D(new Vector2(1.5f, -2.0f)), decoded.Value);
-        Assert.Equal(ToolModifiers.Shift, decoded.Modifiers);
+        Assert.Equal(UIActionModifiers.Shift, decoded.Modifiers);
 
         var boundsJson = Encoding.UTF8.GetBytes(
             """{"id":10,"phase":"changed","value":{"kind":"bounds2D","min":[-1,-2],"max":[3,4]},"""
@@ -440,7 +436,7 @@ public sealed partial class EditorApiSurfaceTests
                     int count = target.Get<int>("settings.Count");
                     if (type == GizmoType.Selected && linked == new Acacia.Editor.World.NodeRef("node-9") && count == 3)
                     {
-                        EditorGizmos.DrawWireSphere(target.Position + offset, near, tint);
+                        EditorGizmos.WireSphere(target.Position + offset, near, tint);
                     }
                 }
             )

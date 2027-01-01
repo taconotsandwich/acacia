@@ -20,7 +20,7 @@ public sealed class MoveHandle3DTool : EditorTool
     {
         if (Selection.Active is not { } node)
             return;
-        var pose = WorldNodes.GetTransform3D(node);
+        var pose = WorldNodes.GetPose3D(node);
         // Handle 1: labelled 3D free-move (snaps)
         draw.Handle(ToolHandle.FreeMove3D(1, pose.Position, label: "Move Node Handle", snap: true));
         // Handle 2: unlabelled 3D axis slider (uses tool display name fallback, no snap)
@@ -59,9 +59,9 @@ public sealed class MoveHandle3DTool : EditorTool
                 if (e.Phase == ToolHandlePhase.Changed && Selection.Active is { } node)
                 {
                     _localField = p.Value;
-                    var pose = WorldNodes.GetTransform3D(node);
+                    var pose = WorldNodes.GetPose3D(node);
                     var nextPos = e.Id == 2 ? p.Value - new Vector3(0, 2, 0) : p.Value;
-                    WorldNodes.SetTransform3D(node, new NodePose3D(nextPos, pose.Rotation, pose.Scale));
+                    WorldNodes.SetPose3D(node, new NodePose3D(nextPos, pose.Rotation, pose.Scale));
                 }
                 break;
             case ToolHandleValue.Button:
@@ -123,8 +123,8 @@ public sealed class DisappearingHandleTool : EditorTool
             HandleFixture.Log(string.Format(inv, "vanish:{0}:{1:F2}", e.Phase, p.Value.X));
             if (e.Phase == ToolHandlePhase.Changed && Selection.Active is { } node)
             {
-                var pose = WorldNodes.GetTransform3D(node);
-                WorldNodes.SetTransform3D(node, new NodePose3D(p.Value, pose.Rotation, pose.Scale));
+                var pose = WorldNodes.GetPose3D(node);
+                WorldNodes.SetPose3D(node, new NodePose3D(p.Value, pose.Rotation, pose.Scale));
                 _show = false;
             }
         }
@@ -140,7 +140,7 @@ public sealed class ThrowingHandleTool : EditorTool
     {
         if (Selection.Active is not { } node)
             return;
-        var pose = WorldNodes.GetTransform3D(node);
+        var pose = WorldNodes.GetPose3D(node);
         draw.Handle(ToolHandle.FreeMove3D(30, pose.Position, label: "Throw Drag", snap: false));
     }
 
@@ -152,8 +152,8 @@ public sealed class ThrowingHandleTool : EditorTool
             && Selection.Active is { } node
         )
         {
-            var pose = WorldNodes.GetTransform3D(node);
-            WorldNodes.SetTransform3D(node, new NodePose3D(p.Value, pose.Rotation, pose.Scale));
+            var pose = WorldNodes.GetPose3D(node);
+            WorldNodes.SetPose3D(node, new NodePose3D(p.Value, pose.Rotation, pose.Scale));
             if (_shouldThrow)
             {
                 _shouldThrow = false;
@@ -180,7 +180,7 @@ public sealed class Handle2DTool : EditorTool
     {
         if (Selection.Active is not { } node)
             return;
-        var pose = WorldNodes.GetTransform2D(node);
+        var pose = WorldNodes.GetPose2D(node);
         // 2D handle works in 2D views
         draw.Handle(
             ToolHandle.FreeMove2D(40, pose.Position, sizePx: 10f, shape: GizmoMarkerShape.Square, label: "Move 2D")
@@ -197,8 +197,8 @@ public sealed class Handle2DTool : EditorTool
             HandleFixture.Log(string.Format(inv, "2d:{0}:{1}:{2:F2},{3:F2}", e.Id, e.Phase, p.Value.X, p.Value.Y));
             if (e.Phase == ToolHandlePhase.Changed && Selection.Active is { } node)
             {
-                var pose = WorldNodes.GetTransform2D(node);
-                WorldNodes.SetTransform2D(node, new NodePose2D(p.Value, pose.Rotation, pose.Scale));
+                var pose = WorldNodes.GetPose2D(node);
+                WorldNodes.SetPose2D(node, new NodePose2D(p.Value, pose.Rotation, pose.Scale));
             }
         }
     }

@@ -164,7 +164,7 @@ internal static partial class NativeEditorHostWire
                 {
                     ["enabled"] = EditorHostWireValue.Bool(typed.Enabled),
                     ["moveStep"] = EditorHostWireValue.F64(typed.MoveStep),
-                    ["rotateDegrees"] = EditorHostWireValue.F64(typed.RotateDegrees),
+                    ["rotateDegrees"] = EditorHostWireValue.F64(float.RadiansToDegrees(typed.RotateStepRadians)),
                     ["scaleStep"] = EditorHostWireValue.F64(typed.ScaleStep),
                 }
             ),

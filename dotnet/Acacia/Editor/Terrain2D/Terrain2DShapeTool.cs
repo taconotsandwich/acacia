@@ -339,7 +339,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
                 }
 
                 _ignoreHandleDrag = false;
-                if (e.Modifiers.HasFlag(ToolModifiers.Shift))
+                if (e.Modifiers.HasFlag(UIActionModifiers.Shift))
                 {
                     Select(
                         _selected.Contains(index)
@@ -660,7 +660,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
             return ToolResponse.Captured;
         }
         _boxStart = _boxEnd = e.Position;
-        _boxSelection = e.Modifiers.HasFlag(ToolModifiers.Shift) ? _selected.ToArray() : Array.Empty<int>();
+        _boxSelection = e.Modifiers.HasFlag(UIActionModifiers.Shift) ? _selected.ToArray() : Array.Empty<int>();
         Select(_boxSelection);
         _gesture = Gesture.Box;
         return ToolResponse.Captured;

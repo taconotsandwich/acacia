@@ -4,7 +4,7 @@
 //! runtime's cone reads. The World View guide (`super::world_view`) draws
 //! the ranges the handles drag.
 
-use acacia_editor_protocol::viewport::{GizmoIconComponent, GizmoKind, ToolShape};
+use acacia_editor_protocol::viewport::{GizmoDepthMode, GizmoIconComponent, GizmoKind, ToolShape};
 use glam::{Vec2, Vec3};
 
 use super::{
@@ -110,7 +110,7 @@ pub(crate) fn listener(pose: Pose) -> Gizmo {
         from: pose.position.to_array(),
         to: pose.point(direction * AXIS_LENGTH).to_array(),
         color,
-        overlay: true,
+        depth_mode: GizmoDepthMode::Overlay,
     };
     Gizmo {
         shapes: vec![axis(Vec3::Z, FORWARD_COLOR), axis(Vec3::Y, UP_COLOR)],
@@ -170,7 +170,7 @@ pub(crate) fn listener_2d(pose: Pose2D) -> Gizmo {
         from: origin.to_array(),
         to: pose.point(dir * AXIS_LENGTH).extend(0.0).to_array(),
         color,
-        overlay: true,
+        depth_mode: GizmoDepthMode::Overlay,
     };
     Gizmo {
         shapes: vec![axis(Vec2::Y, FORWARD_COLOR), axis(Vec2::X, UP_COLOR)],

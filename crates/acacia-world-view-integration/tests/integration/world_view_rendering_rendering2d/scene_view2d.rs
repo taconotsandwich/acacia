@@ -228,6 +228,7 @@ fn a_2d_view_draws_gizmo_labels_over_sprites() {
         position: [0.16, 0.16, 0.0],
         text: "HI".into(),
         color: yellow,
+        size_px: None,
     }]);
 
     let direct_pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);
@@ -296,7 +297,7 @@ fn a_2d_view_draws_non_overlay_tool_shapes_over_sprites() {
         from: [0.08, 0.16, 0.0],
         to: [0.24, 0.16, 0.0],
         color: yellow,
-        overlay: false,
+        depth_mode: acacia_editor_protocol::viewport::GizmoDepthMode::DepthTested,
     }]);
 
     let direct_pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);

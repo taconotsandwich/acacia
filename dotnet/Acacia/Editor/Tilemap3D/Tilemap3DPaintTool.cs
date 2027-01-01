@@ -6,6 +6,7 @@ using Acacia.Editor.Tilemap;
 using Acacia.Editor.Undo;
 using Acacia.Editor.World;
 using Acacia.Engine;
+using Acacia.Engine.Gizmos;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Rendering3D;
@@ -143,7 +144,7 @@ internal sealed class Tilemap3DPaintTool : TilemapPaintTool<Vector3Int, BoundsIn
     protected override void UpdateBox(in ToolPointerEvent pointer)
     {
         Vector3Int? next;
-        if (pointer.Modifiers.HasFlag(ToolModifiers.Shift))
+        if (pointer.Modifiers.HasFlag(UIActionModifiers.Shift))
             next = ExtendBoxAxis(pointer.Ray);
         else
         {
@@ -252,7 +253,7 @@ internal sealed class Tilemap3DPaintTool : TilemapPaintTool<Vector3Int, BoundsIn
 
     protected override ToolResponse OnDimensionKey(in ToolKeyEvent e)
     {
-        int turn = e.Modifiers.HasFlag(ToolModifiers.Shift) ? -1 : 1;
+        int turn = e.Modifiers.HasFlag(UIActionModifiers.Shift) ? -1 : 1;
         switch (e.Key)
         {
             case Acacia.Engine.Input.Key.KeyA:
@@ -476,7 +477,7 @@ internal sealed class Tilemap3DPaintTool : TilemapPaintTool<Vector3Int, BoundsIn
                     World(Axis(from, along, Component(from, along) - 16)),
                     World(Axis(from, along, Component(from, along) + 16)),
                     tint,
-                    overlay: false
+                    GizmoDepthMode.DepthTested
                 );
         }
     }

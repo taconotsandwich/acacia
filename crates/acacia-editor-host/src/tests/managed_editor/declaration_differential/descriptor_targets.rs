@@ -95,14 +95,14 @@ public static class DescriptorGizmos
     {
         float near = target.Get<float>("near");
         var tint = target.Get<Color>("tint");
-        EditorGizmos.DrawWireSphere(target.Position, near, tint);
+        EditorGizmos.WireSphere(target.Position, near, tint);
     }
 
     [DrawGizmo("script://Rust/game::RustTurret", GizmoType.Selected | GizmoType.NotSelected)]
     private static void DrawRustTurret(GizmoTarget target, GizmoType type)
     {
         float range = target.Get<float>("range");
-        EditorGizmos.DrawLine(target.Position, target.Position + new Vector3(range, 0f, 0f), Color.Green);
+        EditorGizmos.Line(target.Position, target.Position + new Vector3(range, 0f, 0f), Color.Green);
     }
 }
 "#;

@@ -26,7 +26,7 @@ Package: none. Zone: tooling.
 - Holds the data types both sides of the editor share: asset changes, previews,
   builds, events, field paths, viewport tool shapes, declarative handles
   (`ToolHandle`, `ToolHandleEvent`, `ToolDrawOutput`), gizmo shapes
-  (`GizmoMarkerShape`), and `GizmoIconComponent` (`GizmoKind` scene view icons).
+  (`GizmoMarkerShape`, `GizmoDepthMode`), and `GizmoIconComponent` (`GizmoKind` scene view icons).
 - Defines how an editor reports its start to the launcher (`startup`): the steps
   and events, the editor's `StartupReport`, and the snapshot files it writes and
   the launcher reads in the directory `ACACIA_EDITOR_STARTUP_DIR` names.

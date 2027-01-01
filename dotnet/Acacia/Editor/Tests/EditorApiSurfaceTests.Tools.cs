@@ -3,7 +3,9 @@ using System.Text;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.CompilerServices;
 using Acacia.Editor.Viewports;
+using Acacia.Engine.Gizmos;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.UI;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -55,7 +57,7 @@ public sealed partial class EditorApiSurfaceTests
         var mesh = new Acacia.Engine.AssetRef<Acacia.Engine.Rendering3D.MeshAsset>(
             Acacia.Engine.AssetId.Parse("00000000-0000-0000-0000-000000000007")
         );
-        draw.Triangle(Vector3.Zero, Vector3.UnitX, Vector3.UnitY, Color.Red, overlay: false);
+        draw.Triangle(Vector3.Zero, Vector3.UnitX, Vector3.UnitY, Color.Red, GizmoDepthMode.DepthTested);
         draw.WireBox(Vector3.Zero, Vector3.One, Color.Red);
         draw.Mesh(mesh, Matrix4x4.CreateTranslation(1f, 2f, 3f), Color.Red);
         draw.ScreenSquare(Vector3.Zero, 8f, Color.Red);
@@ -66,8 +68,8 @@ public sealed partial class EditorApiSurfaceTests
 
         Assert.Equal(
             """{"shapes":["""
-                + """{"kind":"triangle","a":[0,0,0],"b":[1,0,0],"c":[0,1,0],"color":[1,0,0,1],"overlay":false},"""
-                + """{"kind":"wireBox","center":[0,0,0],"size":[1,1,1],"color":[1,0,0,1],"overlay":true},"""
+                + """{"kind":"triangle","a":[0,0,0],"b":[1,0,0],"c":[0,1,0],"color":[1,0,0,1],"depthMode":"depthTested"},"""
+                + """{"kind":"wireBox","center":[0,0,0],"size":[1,1,1],"color":[1,0,0,1],"depthMode":"overlay"},"""
                 + """{"kind":"mesh","mesh":"00000000-0000-0000-0000-00000000000"""
                 + """7","world":[1,0,0,0,0,1,0,0,0,0,1,0,1,2,3,1],"tint":[1,0,0,1]},"""
                 + """{"kind":"screenSquare","at":[0,0,0],"pixels":8,"color":[1,0,0,1]},"""
@@ -146,7 +148,7 @@ public sealed partial class EditorApiSurfaceTests
         var down = new ToolPointerEvent(
             ToolPointerPhase.Down,
             ToolPointerButton.Primary,
-            ToolModifiers.Shift,
+            UIActionModifiers.Shift,
             Vector2.One,
             new Ray(Vector3.Zero, Vector3.UnitZ),
             Matrix4x4.Identity,
@@ -156,12 +158,12 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal(ToolResponse.Ignored, tools.Pointer(down));
         Assert.True(tools.Activate("a"));
         Assert.Equal(ToolResponse.Captured, tools.Pointer(down));
-        Assert.Equal(ToolResponse.Handled, tools.Key("Space", true, ToolModifiers.None));
-        Assert.Equal(ToolResponse.Ignored, tools.Key("NotAKey", true, ToolModifiers.None));
-        Assert.Equal(ToolResponse.Ignored, tools.Key("1", true, ToolModifiers.None));
-        Assert.Equal(ToolResponse.Ignored, tools.Key("9999", true, ToolModifiers.None));
+        Assert.Equal(ToolResponse.Handled, tools.Key("Space", true, UIActionModifiers.None));
+        Assert.Equal(ToolResponse.Ignored, tools.Key("NotAKey", true, UIActionModifiers.None));
+        Assert.Equal(ToolResponse.Ignored, tools.Key("1", true, UIActionModifiers.None));
+        Assert.Equal(ToolResponse.Ignored, tools.Key("9999", true, UIActionModifiers.None));
         Assert.Equal(
-            """{"shapes":[{"kind":"line","from":[0,0,0],"to":[1,2,3],"color":[1,0,0,1],"overlay":true}],"""
+            """{"shapes":[{"kind":"line","from":[0,0,0],"to":[1,2,3],"color":[1,0,0,1],"depthMode":"overlay"}],"""
                 + "\"handles\":[]}",
             Encoding.UTF8.GetString(tools.Draw(Matrix4x4.Identity, Vector2.One))
         );

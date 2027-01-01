@@ -366,7 +366,6 @@
     <Compile Include="Authoring/EditorTool.cs" />
     <Compile Include="Authoring/ToolResponse.cs" />
     <Compile Include="Authoring/ToolPointerPhase.cs" />
-    <Compile Include="Authoring/ToolModifiers.cs" />
     <Compile Include="Authoring/ToolPointerButton.cs" />
     <Compile Include="Authoring/ToolPointerEvent.cs" />
     <Compile Include="Authoring/ToolKeyEvent.cs" />

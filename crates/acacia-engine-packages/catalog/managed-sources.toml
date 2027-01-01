@@ -2839,7 +2839,6 @@ files = [
   "Authoring/EditorTool.cs",
   "Authoring/ToolResponse.cs",
   "Authoring/ToolPointerPhase.cs",
-  "Authoring/ToolModifiers.cs",
   "Authoring/ToolPointerButton.cs",
   "Authoring/ToolPointerEvent.cs",
   "Authoring/ToolKeyEvent.cs",

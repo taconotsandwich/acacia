@@ -267,7 +267,7 @@ internal static partial class NativeEditorHostWire
             return new SnapSettings(
                 fields["enabled"].AsBool(),
                 (float)fields["moveStep"].AsF64(),
-                (float)fields["rotateDegrees"].AsF64(),
+                float.DegreesToRadians((float)fields["rotateDegrees"].AsF64()),
                 (float)fields["scaleStep"].AsF64()
             );
         }

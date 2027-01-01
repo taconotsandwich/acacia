@@ -41,7 +41,13 @@ internal sealed record GizmoShape(
 
     internal static float[] Of(Color color) => new[] { color.R, color.G, color.B, color.A };
 
-    internal static IReadOnlyList<float[]> Of(IReadOnlyList<Vector3> points) => points.Select(Of).ToArray();
+    internal static IReadOnlyList<float[]> Of(ReadOnlySpan<Vector3> points)
+    {
+        var values = new float[points.Length][];
+        for (int i = 0; i < values.Length; i++)
+            values[i] = Of(points[i]);
+        return values;
+    }
 
     /// <summary>
     /// Whether every number in the shape is finite. JSON has no NaN or infinity, so the batch
