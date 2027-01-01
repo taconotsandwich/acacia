@@ -2193,7 +2193,6 @@ files = [
   "Timeline/MethodCallBinder.cs",
   "Timeline/NativeMethodTarget.cs",
   "Timeline/NativeScriptMethods.cs",
-  "Timeline/PlaybackState.cs",
   "Timeline/TimelineActivationClip.cs",
   "Timeline/CameraBlendTrackBinder.cs",
   "Timeline/CameraCutTrackBinder.cs",
@@ -2250,6 +2249,7 @@ files = [
   "Timeline/TimelinePlayer.ClipLifecycle.cs",
   "Timeline/TimelinePlayer.Controls.cs",
   "Timeline/TimelinePlayer.PropertyOwnership.cs",
+  "Timeline/TimelinePlaybackState.cs",
   "Timeline/TimelinePlayer.cs",
   "Timeline/TimelineClipReader.cs",
   "Timeline/TimelineRegistry.cs",
@@ -2264,7 +2264,6 @@ files = [
   "Timeline/TimelineValidator.cs",
   "Timeline/TrackGroup.cs",
   "Timeline/TrackTypeId.cs",
-  "Timeline/WrapMode.cs",
 ]
 
 [[projects.groups]]

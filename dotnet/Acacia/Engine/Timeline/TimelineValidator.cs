@@ -1,3 +1,4 @@
+using Acacia.Engine.Animation;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Curves;
 
@@ -28,7 +29,7 @@ namespace Acacia.Engine.Timeline;
 /// <item><description><strong>Unbound track</strong> (Error) -- a track whose
 /// <see cref="TrackTypeId"/> has no registered factory cannot dispatch at runtime.</description></item>
 /// <item><description><strong>Marker outside timeline duration</strong> (Warning) -- a
-/// marker whose time exceeds the asset's duration cannot fire in <see cref="WrapMode.Once"/>
+/// marker whose time exceeds the asset's duration cannot fire in <see cref="LoopMode.Once"/>
 /// playback.</description></item>
 /// </list>
 /// <para>

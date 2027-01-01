@@ -1,3 +1,4 @@
+using Acacia.Engine.Animation;
 using Acacia.Engine.Curves;
 using Acacia.Engine.Timeline;
 using Xunit;
@@ -24,7 +25,7 @@ public sealed class TimelineCheckpointTests : IDisposable
         TimelineRegistry.ResetForPlayExit();
     }
 
-    private TimelinePlayer Player(WrapMode mode = WrapMode.Once, float value = 10)
+    private TimelinePlayer Player(LoopMode mode = LoopMode.Once, float value = 10)
     {
         var track = Track("value", ValueType);
         track.AddClip(
@@ -52,11 +53,11 @@ public sealed class TimelineCheckpointTests : IDisposable
     }
 
     [Theory]
-    [InlineData(WrapMode.Once, 1f)]
-    [InlineData(WrapMode.Loop, 1f)]
-    [InlineData(WrapMode.PingPong, 1f)]
-    [InlineData(WrapMode.Loop, -1f)]
-    public void RestoreReplayPreservesClockSettingsDirectionAndPropertyBaseline(WrapMode wrap, float speed)
+    [InlineData(LoopMode.Once, 1f)]
+    [InlineData(LoopMode.Loop, 1f)]
+    [InlineData(LoopMode.PingPong, 1f)]
+    [InlineData(LoopMode.Loop, 2f)]
+    public void RestoreReplayPreservesClockSettingsDirectionAndPropertyBaseline(LoopMode wrap, float speed)
     {
         var player = Player(wrap);
         player.Speed = speed;
@@ -96,7 +97,7 @@ public sealed class TimelineCheckpointTests : IDisposable
         Assert.Equal(3, _values[Target]);
         checkpoint.Restore();
         Assert.Equal(value, _values[Target]);
-        Assert.Equal(PlaybackState.Paused, a.State);
+        Assert.Equal(TimelinePlaybackState.Paused, a.State);
         Assert.Single(a.EnteredClips);
         a.Stop();
         Assert.Equal(value, _values[Target]);
@@ -166,7 +167,7 @@ public sealed class TimelineCheckpointTests : IDisposable
         parent.Stop();
         checkpoint.Restore();
         Assert.Equal(childTime, child.CurrentTime);
-        Assert.Equal(PlaybackState.Playing, child.State);
+        Assert.Equal(TimelinePlaybackState.Playing, child.State);
         Assert.Single(parent.EnteredClips);
         Assert.Single(child.EnteredClips);
     }
@@ -218,7 +219,7 @@ public sealed class TimelineCheckpointTests : IDisposable
         a.SetTimeline(asset, new TimelineBindingSet().BindTimeControl(id, b));
         b.SetTimeline(asset, new TimelineBindingSet().BindTimeControl(id, a));
         Assert.Throws<InvalidOperationException>(() => TimelineCheckpoint.Capture(a));
-        Assert.Equal(PlaybackState.Stopped, a.State);
-        Assert.Equal(PlaybackState.Stopped, b.State);
+        Assert.Equal(TimelinePlaybackState.Stopped, a.State);
+        Assert.Equal(TimelinePlaybackState.Stopped, b.State);
     }
 }

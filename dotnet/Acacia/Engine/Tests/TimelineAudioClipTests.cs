@@ -1,3 +1,4 @@
+using Acacia.Engine.Animation;
 using Acacia.Engine.Audio;
 using Acacia.Engine.Timeline;
 using Xunit;
@@ -245,7 +246,7 @@ public sealed class TimelineAudioClipTests : IDisposable
     {
         var track = AudioTrack("music");
         track.AddClip(Sound("cue", 0f, 2f));
-        var player = Playing(new[] { track }, 4f, WrapMode.Loop);
+        var player = Playing(new[] { track }, 4f, LoopMode.Loop);
 
         player.Tick(1f);
         player.Tick(3.5f);
@@ -261,7 +262,7 @@ public sealed class TimelineAudioClipTests : IDisposable
     {
         var track = AudioTrack("music");
         track.AddClip(Sound("cue", 0f, 4f));
-        var player = Playing(new[] { track }, 4f, WrapMode.Loop);
+        var player = Playing(new[] { track }, 4f, LoopMode.Loop);
 
         player.Tick(3f);
         player.Tick(1f);
@@ -278,7 +279,7 @@ public sealed class TimelineAudioClipTests : IDisposable
     {
         var track = AudioTrack("music");
         track.AddClip(Sound("cue", 0f, 8f));
-        var player = Playing(new[] { track }, 4f, WrapMode.Loop);
+        var player = Playing(new[] { track }, 4f, LoopMode.Loop);
 
         player.Tick(3f);
         player.Tick(1f);
@@ -294,7 +295,7 @@ public sealed class TimelineAudioClipTests : IDisposable
     {
         var track = AudioTrack("music");
         track.AddClip(Sound("cue", 3f, 8f));
-        var player = Playing(new[] { track }, 4f, WrapMode.Loop);
+        var player = Playing(new[] { track }, 4f, LoopMode.Loop);
 
         player.Tick(3.5f);
         player.Tick(1f);
@@ -424,19 +425,20 @@ public sealed class TimelineAudioClipTests : IDisposable
     public void RunningBackwards_IsSilentUntilForwardAgain()
     {
         var player = Single(out _);
+        player.LoopMode = LoopMode.PingPong;
+        float end = player.Duration;
 
         player.Tick(1.5f);
-        player.Speed = -1f;
-        player.Tick(0.25f);
-        Assert.Equal(new[] { 0f }, Assert.Single(_output.Voices).Stops);
+        player.Tick(end - 1.5f);
+        int voices = _output.Voices.Count;
+        player.Tick(end - 1.5f);
+        Assert.Equal(1.5f, player.CurrentTime, 4);
+        Assert.Equal(voices, _output.Voices.Count);
+        Assert.All(_output.Voices, voice => Assert.NotEmpty(voice.Stops));
 
-        player.Tick(0.25f);
-        Assert.Single(_output.Voices);
-
-        player.Speed = 1f;
-        player.Tick(0.25f);
-        Assert.Equal(2, _output.Voices.Count);
-        Assert.Equal(0.25f, _output.Voices[1].StartTime);
+        player.Tick(1.5f);
+        player.Tick(1.5f);
+        Assert.Equal(voices + 1, _output.Voices.Count);
     }
 
     [Fact]
@@ -505,13 +507,13 @@ public sealed class TimelineAudioClipTests : IDisposable
     private static TimelinePlayer Playing(
         IEnumerable<TimelineTrack> tracks,
         float duration,
-        WrapMode wrap = WrapMode.Once,
+        LoopMode wrap = LoopMode.Once,
         Entity? entity = null
     ) => Playing(Asset(duration, tracks), wrap, entity);
 
     private static TimelinePlayer Playing(
         TimelineDefinition asset,
-        WrapMode wrap = WrapMode.Once,
+        LoopMode wrap = LoopMode.Once,
         Entity? entity = null
     )
     {

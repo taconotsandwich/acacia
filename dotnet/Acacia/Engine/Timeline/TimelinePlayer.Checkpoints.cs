@@ -1,3 +1,4 @@
+using Acacia.Engine.Animation;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Curves;
 
@@ -56,7 +57,7 @@ public partial class TimelinePlayer
             || !float.IsFinite(_initialTime)
         )
             throw new InvalidOperationException("Cannot checkpoint non-finite playback state.");
-        EnumGuards.ThrowIfUndefined(_wrapMode, nameof(WrapMode));
+        EnumGuards.ThrowIfUndefined(_loopMode, nameof(LoopMode));
         return new CheckpointState(this);
     }
 
@@ -81,8 +82,9 @@ public partial class TimelinePlayer
             _speed,
             _weight,
             _initial;
-        private readonly WrapMode _wrap;
-        private readonly PlaybackState _state;
+        private readonly LoopMode _wrap;
+        private readonly TimelinePlaybackState _state;
+        private readonly PlaybackResult _result;
         private readonly int _direction;
         private readonly bool _reconcile;
 
@@ -116,8 +118,9 @@ public partial class TimelinePlayer
             _speed = player._speed;
             _weight = player._weight;
             _initial = player._initialTime;
-            _wrap = player._wrapMode;
+            _wrap = player._loopMode;
             _state = player.State;
+            _result = player.Result;
             _direction = player._direction;
             _reconcile = player._reconcilePending;
         }
@@ -149,8 +152,9 @@ public partial class TimelinePlayer
             player._speed = _speed;
             player._weight = _weight;
             player._initialTime = _initial;
-            player._wrapMode = _wrap;
+            player._loopMode = _wrap;
             player.State = _state;
+            player.Result = _result;
             player._direction = _direction;
             player._reconcilePending = _reconcile;
             player._trackMuted = (bool[])_observedMuted.Clone();

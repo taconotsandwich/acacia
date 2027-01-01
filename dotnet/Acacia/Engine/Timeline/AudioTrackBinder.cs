@@ -1,3 +1,4 @@
+using Acacia.Engine.Animation;
 using Acacia.Engine.Audio;
 using Acacia.Engine.CompilerServices;
 
@@ -61,7 +62,7 @@ internal sealed partial class AudioTrackBinder
             return;
         var player = context.Player;
         // Replay is silent; the next normal playing tick resynchronizes the entered clips.
-        if (player.IsReplaying || player.State != PlaybackState.Playing)
+        if (player.IsReplaying || player.State != TimelinePlaybackState.Playing)
             return;
 
         float head = player.CurrentTime;
@@ -75,7 +76,7 @@ internal sealed partial class AudioTrackBinder
         }
 
         // Audio has no reverse, so a head running backwards is silent until it runs forward.
-        if (player.Speed < 0f || (player.WrapMode != WrapMode.Loop && time < head))
+        if (player.LoopMode != LoopMode.Loop && time < head)
         {
             if (voice is not null)
                 Drop(audioClip, voice, 0f);
@@ -84,7 +85,7 @@ internal sealed partial class AudioTrackBinder
 
         // A head that did not move is a player at speed zero: the sound waits with it.
         bool held = time == head;
-        float rate = audioClip.SpeedMultiplier * MathF.Abs(player.Speed);
+        float rate = audioClip.SpeedMultiplier * player.Speed;
         if (voice is not null && !held && voice.Rate != rate)
         {
             Drop(audioClip, voice, 0f);
@@ -205,7 +206,7 @@ internal sealed partial class AudioTrackBinder
             return true;
         }
 
-        if (player.State == PlaybackState.Paused)
+        if (player.State == TimelinePlaybackState.Paused)
             voice.Hold();
         return false;
     }

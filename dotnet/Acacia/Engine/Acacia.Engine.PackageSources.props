@@ -2044,7 +2044,6 @@
     <Compile Include="Timeline/MethodCallBinder.cs" />
     <Compile Include="Timeline/NativeMethodTarget.cs" />
     <Compile Include="Timeline/NativeScriptMethods.cs" />
-    <Compile Include="Timeline/PlaybackState.cs" />
     <Compile Include="Timeline/TimelineActivationClip.cs" />
     <Compile Include="Timeline/CameraBlendTrackBinder.cs" />
     <Compile Include="Timeline/CameraCutTrackBinder.cs" />
@@ -2101,6 +2100,7 @@
     <Compile Include="Timeline/TimelinePlayer.ClipLifecycle.cs" />
     <Compile Include="Timeline/TimelinePlayer.Controls.cs" />
     <Compile Include="Timeline/TimelinePlayer.PropertyOwnership.cs" />
+    <Compile Include="Timeline/TimelinePlaybackState.cs" />
     <Compile Include="Timeline/TimelinePlayer.cs" />
     <Compile Include="Timeline/TimelineClipReader.cs" />
     <Compile Include="Timeline/TimelineRegistry.cs" />
@@ -2115,7 +2115,6 @@
     <Compile Include="Timeline/TimelineValidator.cs" />
     <Compile Include="Timeline/TrackGroup.cs" />
     <Compile Include="Timeline/TrackTypeId.cs" />
-    <Compile Include="Timeline/WrapMode.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
     <Compile Include="Timeline/Animation2DTimelineRegistration.cs" />

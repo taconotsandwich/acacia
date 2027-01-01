@@ -1,3 +1,4 @@
+using Acacia.Engine.Animation;
 using Acacia.Engine.Timeline;
 using Xunit;
 
@@ -42,7 +43,7 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
 
         Assert.DoesNotContain(player.StartDiagnostics, IsError);
         Assert.Empty(_errors);
-        Assert.Equal(PlaybackState.Playing, player.State);
+        Assert.Equal(TimelinePlaybackState.Playing, player.State);
         Assert.Same(CachedTimeline(timelineId), player.Timeline);
 
         TimelineBindingSet bindings = player.Bindings!;
@@ -61,13 +62,13 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
     [Fact]
     public void PlaybackSettings_SurviveStorageRefetchAndDrivePlayback()
     {
-        var player = TimelineTestPlayers.Create(WrapMode.Loop, speed: 2f, initialTime: 0.75f, weight: 0.3f);
+        var player = TimelineTestPlayers.Create(LoopMode.Loop, speed: 2f, initialTime: 0.75f, weight: 0.3f);
         ScriptOwnerKey owner = player.PacketOwnerKey;
         ScriptPacketTransport transport = ScriptOwnerCache.For(owner).Transport;
         ScriptOwnerCache.Evict(owner);
         _ = ScriptOwnerCache.For(owner, transport);
 
-        Assert.Equal(WrapMode.Loop, player.WrapMode);
+        Assert.Equal(LoopMode.Loop, player.LoopMode);
         Assert.Equal(2f, player.Speed);
         Assert.Equal(0.75f, player.InitialTime);
         Assert.Equal(0.3f, player.Weight);
@@ -75,7 +76,7 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
         player.Play();
         player.Tick(0.25f);
         Assert.Equal(0.25f, player.CurrentTime);
-        Assert.Equal(PlaybackState.Playing, player.State);
+        Assert.Equal(TimelinePlaybackState.Playing, player.State);
         player.Stop();
     }
 
@@ -113,7 +114,7 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
         Assert.Equal("MissingBinding", missing.Code);
         Assert.Equal(new TimelineBindingId("Cube"), missing.BindingId);
         Assert.Contains(missing.Message, Assert.Single(_errors));
-        Assert.Equal(PlaybackState.Stopped, player.State);
+        Assert.Equal(TimelinePlaybackState.Stopped, player.State);
     }
 
     [Fact]
@@ -133,7 +134,7 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
         );
         Assert.Equal(errors.Length, _errors.Count);
         Assert.NotNull(player.Timeline);
-        Assert.Equal(PlaybackState.Stopped, player.State);
+        Assert.Equal(TimelinePlaybackState.Stopped, player.State);
     }
 
     [Fact]
@@ -149,7 +150,7 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
 
         Assert.DoesNotContain(player.StartDiagnostics, IsError);
         Assert.Same(code, player.Timeline);
-        Assert.Equal(PlaybackState.Playing, player.State);
+        Assert.Equal(TimelinePlaybackState.Playing, player.State);
     }
 
     [Fact]
@@ -162,7 +163,7 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
 
         Assert.Equal("TimelineMissing", Assert.Single(player.StartDiagnostics).Code);
         Assert.Single(_errors);
-        Assert.Equal(PlaybackState.Stopped, player.State);
+        Assert.Equal(TimelinePlaybackState.Stopped, player.State);
     }
 
     private static TimelinePlayer CreateAuthoredPlayer(AssetId timeline)

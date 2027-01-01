@@ -1,3 +1,4 @@
+using Acacia.Engine.Animation;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Curves;
 using Acacia.Engine.Mathematics;
@@ -95,7 +96,7 @@ public partial class TimelinePlayer
     /// <summary>Begin playing from <see cref="CurrentTime"/>, or from <see cref="InitialTime"/> if stopped.</summary>
     public void Play()
     {
-        if (State == PlaybackState.Stopped)
+        if (State == TimelinePlaybackState.Stopped)
         {
             _currentTime = InitialTime;
             _previousTime = InitialTime;
@@ -104,14 +105,15 @@ public partial class TimelinePlayer
             _firedMarkers.Clear();
             _firedMethodCallClips.Clear();
         }
-        State = PlaybackState.Playing;
+        State = TimelinePlaybackState.Playing;
+        Result = PlaybackResult.Active;
     }
 
     /// <summary>Pause without resetting <see cref="CurrentTime"/>.</summary>
     public void Pause()
     {
-        if (State == PlaybackState.Playing)
-            State = PlaybackState.Paused;
+        if (State == TimelinePlaybackState.Playing)
+            State = TimelinePlaybackState.Paused;
     }
 
     /// <summary>
@@ -128,7 +130,9 @@ public partial class TimelinePlayer
 
     private void Stop(ref CallbackFailures failures)
     {
-        State = PlaybackState.Stopped;
+        State = TimelinePlaybackState.Stopped;
+        if (Result == PlaybackResult.Active)
+            Result = PlaybackResult.Cancelled;
         _firedMarkers.Clear();
         _firedMethodCallClips.Clear();
         ExitAllClips(ref failures);
@@ -165,7 +169,7 @@ public partial class TimelinePlayer
     public void SetTime(float time) => Seek(time);
 
     /// <summary>Convenience for <see cref="Speed"/>.</summary>
-    public void SetSpeed(float speed) => _speed = speed;
+    public void SetSpeed(float speed) => Speed = speed;
 
     // -----------------------------------------------------------------
     // Marker subscription helper

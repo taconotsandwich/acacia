@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Animation;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Curves;
 using Acacia.Engine.Timeline;
@@ -15,9 +16,9 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 public class TimelineBinderTests
 {
-    private static TimelinePlayer Player(TimelineDefinition asset, WrapMode wrapMode = WrapMode.Once)
+    private static TimelinePlayer Player(TimelineDefinition asset, LoopMode loopMode = LoopMode.Once)
     {
-        var player = TimelineTestPlayers.Create(wrapMode: wrapMode);
+        var player = TimelineTestPlayers.Create(loopMode: loopMode);
         player.SetTimeline(asset, RootBindings());
         return player;
     }
@@ -419,7 +420,7 @@ public class TimelineBinderTests
         var clip = ActivationClip("active", 0.5f, 1f);
         track.AddClip(clip);
 
-        var player = Player(Asset(2f, new[] { track }), WrapMode.Loop);
+        var player = Player(Asset(2f, new[] { track }), LoopMode.Loop);
         var binder = (RecordingBinder)player.Binders[0]!;
 
         player.Play();

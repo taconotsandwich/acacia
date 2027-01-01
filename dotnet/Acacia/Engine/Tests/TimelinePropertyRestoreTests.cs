@@ -73,7 +73,7 @@ public sealed class TimelinePropertyRestoreTests : IDisposable
         // The head finishes at 1, where the clip has ended and posts nothing.
         Frame(0.5f, player);
 
-        Assert.Equal(PlaybackState.Stopped, player.State);
+        Assert.Equal(TimelinePlaybackState.Stopped, player.State);
         Assert.Equal(10f, _intensity[Lamp]);
         player.Stop();
         Assert.Equal(3f, _intensity[Lamp]);
@@ -91,7 +91,7 @@ public sealed class TimelinePropertyRestoreTests : IDisposable
 
         Frame(2f, player);
 
-        Assert.Equal(PlaybackState.Stopped, player.State);
+        Assert.Equal(TimelinePlaybackState.Stopped, player.State);
         Assert.Equal(3f, _intensity[Lamp]);
         Assert.Equal(4, _level[Lamp]);
         player.Stop();
@@ -246,7 +246,7 @@ public sealed class TimelinePropertyRestoreTests : IDisposable
 
         // The callback stops the player at 0.25, and the rest of the tick still posts.
         Frame(0.25f, player);
-        Assert.Equal(PlaybackState.Stopped, player.State);
+        Assert.Equal(TimelinePlaybackState.Stopped, player.State);
         Assert.Equal(3f, _intensity[Lamp]);
         _intensity[Lamp] = 7f;
         player.Stop();

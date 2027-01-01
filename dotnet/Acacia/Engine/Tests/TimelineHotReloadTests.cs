@@ -45,7 +45,7 @@ public sealed class TimelineHotReloadTests : IDisposable
 
         Assert.Same(((TimelineAsset)DataBridge.GetCached(id)!).Timeline, player.Timeline);
         Assert.Equal(0.5f, player.CurrentTime);
-        Assert.Equal(PlaybackState.Playing, player.State);
+        Assert.Equal(TimelinePlaybackState.Playing, player.State);
         Assert.Equal(3f, _firstLamp.Intensity);
         Assert.Equal(20f, _secondLamp.Intensity);
         Assert.Empty(_errors);
@@ -62,7 +62,7 @@ public sealed class TimelineHotReloadTests : IDisposable
 
         Frame(player, 0.25f);
 
-        Assert.Equal(PlaybackState.Paused, player.State);
+        Assert.Equal(TimelinePlaybackState.Paused, player.State);
         Assert.Equal(0.25f, player.CurrentTime);
         Assert.Equal(3f, _firstLamp.Intensity);
         player.Play();
@@ -79,7 +79,7 @@ public sealed class TimelineHotReloadTests : IDisposable
         Frame(player, 0.25f);
         Frame(player, 0.25f);
 
-        Assert.Equal(PlaybackState.Stopped, player.State);
+        Assert.Equal(TimelinePlaybackState.Stopped, player.State);
         Assert.Equal(3f, _firstLamp.Intensity);
         Assert.Equal("MissingBinding", Assert.Single(player.StartDiagnostics).Code);
         Assert.Single(_errors);
@@ -109,7 +109,7 @@ public sealed class TimelineHotReloadTests : IDisposable
         var error = Assert.Throws<InvalidOperationException>(() => Frame(player, 0.25f));
 
         Assert.Equal("old clip exit failed", error.Message);
-        Assert.Equal(PlaybackState.Stopped, player.State);
+        Assert.Equal(TimelinePlaybackState.Stopped, player.State);
         Assert.Equal(3f, _firstLamp.Intensity);
         Assert.Empty(player.EnteredClips);
         Assert.Equal("MissingBinding", Assert.Single(player.StartDiagnostics).Code);
@@ -129,7 +129,7 @@ public sealed class TimelineHotReloadTests : IDisposable
         var error = Assert.Throws<InvalidOperationException>(() => Frame(player, 0.25f));
 
         Assert.Equal("factory failed", error.Message);
-        Assert.Equal(PlaybackState.Stopped, player.State);
+        Assert.Equal(TimelinePlaybackState.Stopped, player.State);
         Assert.Equal(3f, _firstLamp.Intensity);
         Assert.Empty(player.EnteredClips);
         Frame(player, 0.25f);

@@ -1,3 +1,4 @@
+using Acacia.Engine.Animation;
 using Acacia.Engine;
 using Acacia.Engine.Audio;
 using Acacia.Engine.CompilerServices;
@@ -133,7 +134,7 @@ public sealed class ManagedTimelineAudio
     {
         public async Task SeekIntoAClip()
         {
-            Use(timelines.Seek, WrapMode.Once, source);
+            Use(timelines.Seek, LoopMode.Once, source);
             player.Play();
             double position = ExpectRamp(await SeekAndTick(2.5f) - 1f, "seek into the clip");
 
@@ -152,7 +153,7 @@ public sealed class ManagedTimelineAudio
 
         public async Task<double> PauseAndResume()
         {
-            Use(timelines.OneClip, WrapMode.Once, source);
+            Use(timelines.OneClip, LoopMode.Once, source);
             player.Play();
             double position = ExpectRamp(await SeekAndTick(2f), "before the pause");
 
@@ -182,7 +183,7 @@ public sealed class ManagedTimelineAudio
 
         public async Task CrossALoop()
         {
-            Use(timelines.Loop, WrapMode.Loop, source);
+            Use(timelines.Loop, LoopMode.Loop, source);
             player.Play();
             float before = await SeekAndTick(1.97f);
             ExpectRamp(before, "the last tick before the wrap");
@@ -202,7 +203,7 @@ public sealed class ManagedTimelineAudio
 
         public async Task OverlapThenMuteOneTrack()
         {
-            Use(timelines.Overlap, WrapMode.Once, source);
+            Use(timelines.Overlap, LoopMode.Once, source);
             player.Play();
             double position = ExpectRamp(await SeekAndTick(1f), "two tracks overlapping", Level);
 
@@ -219,7 +220,7 @@ public sealed class ManagedTimelineAudio
 
         public async Task OneClipEndsWhileTheOtherPlays()
         {
-            Use(timelines.ClipEnds, WrapMode.Once, source);
+            Use(timelines.ClipEnds, LoopMode.Once, source);
             player.Play();
             double position = ExpectRamp(await SeekAndTick(1.97f), "both clips inside", Level);
 
@@ -234,7 +235,7 @@ public sealed class ManagedTimelineAudio
         {
             source.SetSound(sound);
             AudioVoice unrelated = source.Play(new AudioPlayOptions { Looping = true });
-            Use(timelines.OneClip, WrapMode.Once, source);
+            Use(timelines.OneClip, LoopMode.Once, source);
             player.Play();
             ExpectRamp(await SeekAndTick(1f), "a timeline voice beside an unrelated one", Level);
 
@@ -252,7 +253,7 @@ public sealed class ManagedTimelineAudio
         public async Task DestroyedSourceTakesItsVoice(AudioClipAsset sound)
         {
             AudioSource3D doomed = Audio.Spawn3D(sound, new AudioSpawnOptions { AutoPlay = false });
-            Use(timelines.OneClip, WrapMode.Once, doomed);
+            Use(timelines.OneClip, LoopMode.Once, doomed);
             player.Play();
             ExpectRamp(await SeekAndTick(1f), "a voice on a source about to go");
 
@@ -267,7 +268,7 @@ public sealed class ManagedTimelineAudio
 
         public async Task DestroyedPlayerStopsItsVoice()
         {
-            Use(timelines.OneClip, WrapMode.Once, source);
+            Use(timelines.OneClip, LoopMode.Once, source);
             player.Play();
             ExpectRamp(await SeekAndTick(1f), "a voice on a player about to go");
 
@@ -313,9 +314,9 @@ public sealed class ManagedTimelineAudio
             ExpectSilent($"after more frames on the stopped {what} player");
         }
 
-        private void Use(TimelineAsset timeline, WrapMode wrap, AudioSource3D target)
+        private void Use(TimelineAsset timeline, LoopMode wrap, AudioSource3D target)
         {
-            player.WrapMode = wrap;
+            player.LoopMode = wrap;
             player.SetTimeline(timeline, new TimelineBindingSet().BindEntity(Target, target.Entity));
             foreach (TimelineValidationDiagnostic diagnostic in player.Validate())
                 Expect.IsTrue(diagnostic.Severity != TimelineDiagnosticSeverity.Error, diagnostic.Message);
