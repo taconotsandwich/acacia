@@ -4,7 +4,7 @@ namespace Acacia.Editor.Graphs;
 
 public sealed record GraphEdge
 {
-    public EdgeId Id { get; init; } = EdgeId.Nil;
+    public GraphEdgeId Id { get; init; }
 
     public string Kind { get; init; } = string.Empty;
 

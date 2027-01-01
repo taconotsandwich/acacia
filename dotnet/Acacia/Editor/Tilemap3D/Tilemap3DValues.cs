@@ -45,7 +45,7 @@ internal static class Tilemap3DValues
         return value.Kind switch
         {
             PropertyValueKind.UInt => value.UIntValue,
-            PropertyValueKind.Value when value.IntValue > 0 => (ulong)value.IntValue,
+            PropertyValueKind.Int when value.IntValue > 0 => (ulong)value.IntValue,
             _ => 0ul,
         };
     }

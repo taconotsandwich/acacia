@@ -156,6 +156,7 @@ internal static partial class NativeEditorHostWire
                 }
             ),
             PropertyPath typed => EditorHostWireValue.String(typed.Value ?? string.Empty),
+            EditorRevision typed => EditorHostWireValue.String(typed.ToString()),
             ViewportId typed => EditorHostWireValue.String(typed.Value ?? string.Empty),
             ViewportTool typed => EditorHostWireValue.String(typed.Id ?? string.Empty),
             SnapSettings typed => EditorHostWireValue.Object(
@@ -163,7 +164,7 @@ internal static partial class NativeEditorHostWire
                 {
                     ["enabled"] = EditorHostWireValue.Bool(typed.Enabled),
                     ["moveStep"] = EditorHostWireValue.F64(typed.MoveStep),
-                    ["rotateDegrees"] = EditorHostWireValue.F64(typed.RotateDegrees),
+                    ["rotateDegrees"] = EditorHostWireValue.F64(float.RadiansToDegrees(typed.RotateStepRadians)),
                     ["scaleStep"] = EditorHostWireValue.F64(typed.ScaleStep),
                 }
             ),
@@ -238,7 +239,7 @@ internal static partial class NativeEditorHostWire
                 {
                     ["id"] = EditorHostWireValue.String(typed.Id.ToString()),
                     ["name"] = EditorHostWireValue.String(typed.Name),
-                    ["target"] = EditorHostWireValue.String(typed.Target.ToString()),
+                    ["target"] = EditorHostWireValue.String(BuildTargetName(typed.Target)),
                     ["configuration"] = EditorHostWireValue.String(typed.Configuration.ToString()),
                     ["role"] = EditorHostWireValue.String(typed.Role.ToString().ToLowerInvariant()),
                     ["outputPath"] = EditorHostWireValue.String(typed.OutputPath),
@@ -252,7 +253,6 @@ internal static partial class NativeEditorHostWire
                 {
                     ["clean"] = EditorHostWireValue.Bool(typed.Clean),
                     ["runAfterBuild"] = EditorHostWireValue.Bool(typed.RunAfterBuild),
-                    ["waitForCompletion"] = EditorHostWireValue.Bool(typed.WaitForCompletion),
                 }
             ),
             ReparentOptions typed => EditorHostWireValue.Object(
@@ -401,13 +401,13 @@ internal static partial class NativeEditorHostWire
                 ("previousValue", edit.PreviousValue),
                 ("newValue", edit.NewValue),
             ],
-            SetTransformOperation2D edit =>
+            SetTransform2DOperation edit =>
             [
                 ("node", edit.Node),
                 ("previousValue", edit.PreviousValue),
                 ("newValue", edit.NewValue),
             ],
-            SetTransformOperation3D edit =>
+            SetTransform3DOperation edit =>
             [
                 ("node", edit.Node),
                 ("previousValue", edit.PreviousValue),

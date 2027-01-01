@@ -1,39 +1,24 @@
 namespace Acacia.Editor.Graphs;
 
-public readonly record struct GraphSessionId : IComparable<GraphSessionId>
+/// <summary>Identity of one open graph session.</summary>
+public readonly record struct GraphSessionId(Guid Value) : IComparable<GraphSessionId>
 {
-    private readonly Guid _value;
+    public static GraphSessionId Empty => default;
 
-    private GraphSessionId(Guid value)
-    {
-        _value = value;
-    }
-
-    public static readonly GraphSessionId Nil = new(Guid.Empty);
+    public bool IsEmpty => Value == Guid.Empty;
 
     public static GraphSessionId New() => new(Guid.NewGuid());
 
-    public static GraphSessionId FromUuid(Guid value) => new(value);
+    public int CompareTo(GraphSessionId other) => Value.CompareTo(other.Value);
 
-    public Guid AsUuid() => _value;
-
-    public bool IsNil => _value == Guid.Empty;
-
-    public int CompareTo(GraphSessionId other) => _value.CompareTo(other._value);
-
-    public override string ToString() => _value.ToString("D");
+    public override string ToString() => Value.ToString("D");
 
     internal static GraphSessionId Parse(string value) => new(Guid.Parse(value));
 
     internal static bool TryParse(string? value, out GraphSessionId id)
     {
-        if (Guid.TryParse(value, out var parsed))
-        {
-            id = new GraphSessionId(parsed);
-            return true;
-        }
-
-        id = Nil;
-        return false;
+        bool parsed = Guid.TryParse(value, out var guid);
+        id = new GraphSessionId(guid);
+        return parsed;
     }
 }

@@ -2,7 +2,7 @@ using Acacia.Editor.Viewports;
 
 namespace Acacia.Editor.Tests;
 
-[Overlay(Id, Title = "Declared Overlay", DefaultDisplay = true)]
+[Overlay(Id, DisplayName = "Declared Overlay", DefaultDisplay = true)]
 public sealed class DeclaredOverlay : EditorOverlay
 {
     public const string Id = "acacia.tests.declared-overlay";
@@ -12,7 +12,7 @@ public sealed class DeclaredOverlay : EditorOverlay
 
     protected override void OnCreated(Viewport viewport) => Events.Add("created " + viewport.Id.Value);
 
-    protected override void CreatePanelContent(EditorGui gui)
+    protected override void CreateGui(EditorGui gui)
     {
         Events.Add("panel " + Viewport.Id.Value);
         gui.Load(Document);

@@ -4,7 +4,6 @@ using Acacia.Editor.Graphs;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
 using Xunit;
-using NodeId = Acacia.Editor.Graphs.NodeId;
 
 namespace Acacia.Editor.Tests;
 
@@ -57,7 +56,7 @@ public sealed class GraphModelJsonTests
                             Capacity = PortCapacity.Single,
                             Order = 0,
                             Orientation = PortOrientation.Horizontal,
-                            DefaultValue = new GraphValue.F64(2.5),
+                            DefaultValue = new GraphValue.Double(2.5),
                             Flags = PortFlags.Dynamic | PortFlags.Optional,
                         },
                     ],
@@ -88,36 +87,36 @@ public sealed class GraphModelJsonTests
     [Fact]
     public void GraphValuesCommandsPreviewsAndLiveStateRoundTripCleanly()
     {
-        var nodeId = NodeId.New();
-        var portId = PortId.New();
-        var edgeId = EdgeId.New();
+        var nodeId = GraphNodeId.New();
+        var portId = GraphPortId.New();
+        var edgeId = GraphEdgeId.New();
         var graphId = GraphId.New();
         var assetId = new AssetId(Guid.NewGuid());
 
         GraphValue[] values =
         [
             new GraphValue.Bool(true),
-            new GraphValue.I64(-42),
-            new GraphValue.U64(99),
-            new GraphValue.F64(3.5),
+            new GraphValue.Int64(-42),
+            new GraphValue.UInt64(99),
+            new GraphValue.Double(3.5),
             new GraphValue.String("hello"),
             new GraphValue.Enum("blend.add"),
             new GraphValue.Flags(["a", "b"]),
-            new GraphValue.Vec2(1.0, 2.0),
-            new GraphValue.Vec3(1.0, 2.0, 3.0),
-            new GraphValue.Vec4(1.0, 2.0, 3.0, 4.0),
+            new GraphValue.Vector2(1.0, 2.0),
+            new GraphValue.Vector3(1.0, 2.0, 3.0),
+            new GraphValue.Vector4(1.0, 2.0, 3.0, 4.0),
             new GraphValue.Color(0.1, 0.2, 0.3, 1.0),
             new GraphValue.Rect(0.0, 1.0, 10.0, 20.0),
             new GraphValue.Asset(new GraphAssetValue { Asset = assetId, Expected = "Texture" }),
             new GraphValue.Graph(graphId),
             new GraphValue.Node(nodeId),
-            new GraphValue.Variable(VariableId.New()),
-            new GraphValue.List(new GraphListValue { ElementType = "float", Values = [new GraphValue.F64(1.0)] }),
+            new GraphValue.Variable(GraphVariableId.New()),
+            new GraphValue.List(new GraphListValue { ElementType = "float", Values = [new GraphValue.Double(1.0)] }),
             new GraphValue.Map(
                 new GraphMapValue
                 {
                     ValueType = "float",
-                    Values = new Dictionary<string, GraphValue> { ["k"] = new GraphValue.F64(2.0) },
+                    Values = new Dictionary<string, GraphValue> { ["k"] = new GraphValue.Double(2.0) },
                 }
             ),
         ];
@@ -129,9 +128,9 @@ public sealed class GraphModelJsonTests
             Assert.Equal(value.GetType(), roundTripped.GetType());
         }
 
-        Assert.True(new GraphValue.Node(NodeId.Nil).IsReference);
-        Assert.True(new GraphValue.Node(NodeId.Nil).IsNilReference);
-        Assert.False(new GraphValue.F64(double.NaN).IsFinite);
+        Assert.True(new GraphValue.Node(GraphNodeId.Empty).IsReference);
+        Assert.True(new GraphValue.Node(GraphNodeId.Empty).IsEmptyReference);
+        Assert.False(new GraphValue.Double(double.NaN).IsFinite);
 
         var preview = new GraphNodePreviewAnswer
         {
@@ -212,7 +211,7 @@ public sealed class GraphModelJsonTests
         var live = GraphJson.Deserialize<GraphLiveState>(camelLiveJson);
         Assert.True(live.Active);
         Assert.Equal(7UL, live.Frame);
-        Assert.Equal(Guid.Empty, live.PinnedTarget);
+        Assert.Equal(NodeId.Empty, live.PinnedTarget);
         Assert.Equal(2UL, live.RunningRevision);
         Assert.Equal(3UL, live.AuthoredRevision);
         Assert.Equal(GraphLiveStatus.Active, live.Nodes[nodeId].Status);
@@ -224,20 +223,20 @@ public sealed class GraphModelJsonTests
     {
         var node = new GraphNode
         {
-            Id = NodeId.New(),
+            Id = GraphNodeId.New(),
             Kind = "acacia.demo.add",
             KindVersion = 0,
             Position = new Vector2(12f, 34f),
-            Properties = new Dictionary<string, GraphValue> { ["gain"] = new GraphValue.F64(1.5) },
+            Properties = new Dictionary<string, GraphValue> { ["gain"] = new GraphValue.Double(1.5) },
         };
         var doc = new GraphDocument(GraphId.New(), "acacia.demo", 0) { Nodes = [node] };
         var fragment = GraphFragment.FromSelection(doc, [new GraphElementId.Node(node.Id)]);
         var toml = fragment.ToToml();
         var parsed = GraphFragment.FromToml(toml);
-        Assert.Equal(0u, parsed.FormatVersion);
+        Assert.Equal(0, parsed.FormatVersion);
         Assert.Equal("acacia.demo", parsed.Domain);
         Assert.Single(parsed.Nodes);
         Assert.Equal(node.Id, parsed.Nodes[0].Id);
-        Assert.Equal(new GraphValue.F64(1.5), parsed.Nodes[0].Properties["gain"]);
+        Assert.Equal(new GraphValue.Double(1.5), parsed.Nodes[0].Properties["gain"]);
     }
 }

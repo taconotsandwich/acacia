@@ -12,17 +12,21 @@ public partial class Element
             UIDomInterop.ThrowIfFailed(status, Inner, "Failed to read UI element hidden state");
             return value != 0;
         }
-        set
-        {
-            byte changed = 0;
-            StatusCode status = NativeMethods.acacia_ui_element_set_hidden(
-                Canvas,
-                Inner,
-                (byte)(value ? 1 : 0),
-                (IntPtr)(&changed)
-            );
-            UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI element hidden state");
-        }
+        set => _ = WriteHidden(value);
+    }
+
+    /// <summary>Set <see cref="Hidden"/>, and say whether that changed it.</summary>
+    internal unsafe bool WriteHidden(bool value)
+    {
+        byte changed = 0;
+        StatusCode status = NativeMethods.acacia_ui_element_set_hidden(
+            Canvas,
+            Inner,
+            (byte)(value ? 1 : 0),
+            (IntPtr)(&changed)
+        );
+        UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI element hidden state");
+        return changed != 0;
     }
 
     /// <summary>Whether this control is disabled.</summary>
@@ -42,17 +46,21 @@ public partial class Element
             UIDomInterop.ThrowIfFailed(status, Inner, "Failed to read UI element enabled state");
             return value != 0;
         }
-        set
-        {
-            byte changed = 0;
-            StatusCode status = NativeMethods.acacia_ui_element_set_enabled(
-                Canvas,
-                Inner,
-                (byte)(value ? 1 : 0),
-                (IntPtr)(&changed)
-            );
-            UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI element enabled state");
-        }
+        set => _ = WriteEnabled(value);
+    }
+
+    /// <summary>Set <see cref="Enabled"/>, and say whether that changed it.</summary>
+    internal unsafe bool WriteEnabled(bool value)
+    {
+        byte changed = 0;
+        StatusCode status = NativeMethods.acacia_ui_element_set_enabled(
+            Canvas,
+            Inner,
+            (byte)(value ? 1 : 0),
+            (IntPtr)(&changed)
+        );
+        UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI element enabled state");
+        return changed != 0;
     }
 
     /// <summary>Control value as string.</summary>
@@ -62,22 +70,26 @@ public partial class Element
             UIDomInterop.ReadString(Inner, "Failed to read UI control value", (outPtr, outCap, outLen) =>
                 NativeMethods.acacia_ui_element_get_value(Canvas, Inner, outPtr, outCap, outLen)
             );
-        set
+        set => _ = WriteValue(value);
+    }
+
+    /// <summary>Set <see cref="Value"/>, and say whether that changed it.</summary>
+    internal unsafe bool WriteValue(string value)
+    {
+        byte[] bytes = UIDomInterop.EncodeUtf8(value, nameof(value));
+        byte changed = 0;
+        fixed (byte* ptr = bytes)
         {
-            byte[] bytes = UIDomInterop.EncodeUtf8(value, nameof(value));
-            byte changed = 0;
-            fixed (byte* ptr = bytes)
-            {
-                StatusCode status = NativeMethods.acacia_ui_element_set_value(
-                    Canvas,
-                    Inner,
-                    (IntPtr)ptr,
-                    bytes.Length,
-                    (IntPtr)(&changed)
-                );
-                UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI control value");
-            }
+            StatusCode status = NativeMethods.acacia_ui_element_set_value(
+                Canvas,
+                Inner,
+                (IntPtr)ptr,
+                bytes.Length,
+                (IntPtr)(&changed)
+            );
+            UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI control value");
         }
+        return changed != 0;
     }
 
     /// <summary>HTML <c>valueAsNumber</c> for numeric, range, or date/time inputs.</summary>
@@ -96,20 +108,24 @@ public partial class Element
             UIDomInterop.ThrowIfFailed(status, Inner, "Failed to read UI control numeric value");
             return hasValue == 0 ? null : value;
         }
-        set
-        {
-            if (value is double d && !double.IsFinite(d))
-                throw new ArgumentException("ValueAsNumber must be finite.", nameof(value));
-            byte changed = 0;
-            StatusCode status = NativeMethods.acacia_ui_element_set_value_as_number(
-                Canvas,
-                Inner,
-                (byte)(value.HasValue ? 1 : 0),
-                value ?? 0.0,
-                (IntPtr)(&changed)
-            );
-            UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI control numeric value");
-        }
+        set => _ = WriteValueAsNumber(value);
+    }
+
+    /// <summary>Set <see cref="ValueAsNumber"/>, and say whether that changed it.</summary>
+    internal unsafe bool WriteValueAsNumber(double? value)
+    {
+        if (value is double d && !double.IsFinite(d))
+            throw new ArgumentException("ValueAsNumber must be finite.", nameof(value));
+        byte changed = 0;
+        StatusCode status = NativeMethods.acacia_ui_element_set_value_as_number(
+            Canvas,
+            Inner,
+            (byte)(value.HasValue ? 1 : 0),
+            value ?? 0.0,
+            (IntPtr)(&changed)
+        );
+        UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI control numeric value");
+        return changed != 0;
     }
 
     /// <summary>Whether a two-state control (checkbox/radio) is checked.</summary>
@@ -122,17 +138,21 @@ public partial class Element
             UIDomInterop.ThrowIfFailed(status, Inner, "Failed to read UI control checked state");
             return value != 0;
         }
-        set
-        {
-            byte changed = 0;
-            StatusCode status = NativeMethods.acacia_ui_element_set_checked(
-                Canvas,
-                Inner,
-                (byte)(value ? 1 : 0),
-                (IntPtr)(&changed)
-            );
-            UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI control checked state");
-        }
+        set => _ = WriteChecked(value);
+    }
+
+    /// <summary>Set <see cref="Checked"/>, and say whether that changed it.</summary>
+    internal unsafe bool WriteChecked(bool value)
+    {
+        byte changed = 0;
+        StatusCode status = NativeMethods.acacia_ui_element_set_checked(
+            Canvas,
+            Inner,
+            (byte)(value ? 1 : 0),
+            (IntPtr)(&changed)
+        );
+        UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI control checked state");
+        return changed != 0;
     }
 
     /// <summary>Whether <c>readonly</c> is set on this control.</summary>
@@ -145,17 +165,21 @@ public partial class Element
             UIDomInterop.ThrowIfFailed(status, Inner, "Failed to read UI control read-only state");
             return value != 0;
         }
-        set
-        {
-            byte changed = 0;
-            StatusCode status = NativeMethods.acacia_ui_element_set_read_only(
-                Canvas,
-                Inner,
-                (byte)(value ? 1 : 0),
-                (IntPtr)(&changed)
-            );
-            UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI control read-only state");
-        }
+        set => _ = WriteReadOnly(value);
+    }
+
+    /// <summary>Set <see cref="ReadOnly"/>, and say whether that changed it.</summary>
+    internal unsafe bool WriteReadOnly(bool value)
+    {
+        byte changed = 0;
+        StatusCode status = NativeMethods.acacia_ui_element_set_read_only(
+            Canvas,
+            Inner,
+            (byte)(value ? 1 : 0),
+            (IntPtr)(&changed)
+        );
+        UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI control read-only state");
+        return changed != 0;
     }
 
     /// <summary>HTML <c>inputmode</c> attribute value.</summary>
@@ -165,22 +189,26 @@ public partial class Element
             UIDomInterop.ReadString(Inner, "Failed to read UI control input mode", (outPtr, outCap, outLen) =>
                 NativeMethods.acacia_ui_element_get_input_mode(Canvas, Inner, outPtr, outCap, outLen)
             );
-        set
+        set => _ = WriteInputMode(value);
+    }
+
+    /// <summary>Set <see cref="InputMode"/>, and say whether that changed it.</summary>
+    internal unsafe bool WriteInputMode(string value)
+    {
+        byte[] bytes = UIDomInterop.EncodeUtf8(value, nameof(value));
+        byte changed = 0;
+        fixed (byte* ptr = bytes)
         {
-            byte[] bytes = UIDomInterop.EncodeUtf8(value, nameof(value));
-            byte changed = 0;
-            fixed (byte* ptr = bytes)
-            {
-                StatusCode status = NativeMethods.acacia_ui_element_set_input_mode(
-                    Canvas,
-                    Inner,
-                    (IntPtr)ptr,
-                    bytes.Length,
-                    (IntPtr)(&changed)
-                );
-                UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI control input mode");
-            }
+            StatusCode status = NativeMethods.acacia_ui_element_set_input_mode(
+                Canvas,
+                Inner,
+                (IntPtr)ptr,
+                bytes.Length,
+                (IntPtr)(&changed)
+            );
+            UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI control input mode");
         }
+        return changed != 0;
     }
 
     /// <summary>Expanded state (<c>&lt;details&gt;</c> or <c>aria-expanded</c>).</summary>
@@ -193,17 +221,21 @@ public partial class Element
             UIDomInterop.ThrowIfFailed(status, Inner, "Failed to read UI element expanded state");
             return value != 0;
         }
-        set
-        {
-            byte changed = 0;
-            StatusCode status = NativeMethods.acacia_ui_element_set_expanded(
-                Canvas,
-                Inner,
-                (byte)(value ? 1 : 0),
-                (IntPtr)(&changed)
-            );
-            UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI element expanded state");
-        }
+        set => _ = WriteExpanded(value);
+    }
+
+    /// <summary>Set <see cref="Expanded"/>, and say whether that changed it.</summary>
+    internal unsafe bool WriteExpanded(bool value)
+    {
+        byte changed = 0;
+        StatusCode status = NativeMethods.acacia_ui_element_set_expanded(
+            Canvas,
+            Inner,
+            (byte)(value ? 1 : 0),
+            (IntPtr)(&changed)
+        );
+        UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI element expanded state");
+        return changed != 0;
     }
 
     /// <summary>Selected option/item index, if any.</summary>
@@ -222,18 +254,22 @@ public partial class Element
             UIDomInterop.ThrowIfFailed(status, Inner, "Failed to read UI selected index");
             return hasValue == 0 ? null : index;
         }
-        set
-        {
-            byte changed = 0;
-            StatusCode status = NativeMethods.acacia_ui_element_set_selected_index(
-                Canvas,
-                Inner,
-                (byte)(value.HasValue ? 1 : 0),
-                value ?? 0L,
-                (IntPtr)(&changed)
-            );
-            UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI selected index");
-        }
+        set => _ = WriteSelectedIndex(value);
+    }
+
+    /// <summary>Set <see cref="SelectedIndex"/>, and say whether that changed it.</summary>
+    internal unsafe bool WriteSelectedIndex(long? value)
+    {
+        byte changed = 0;
+        StatusCode status = NativeMethods.acacia_ui_element_set_selected_index(
+            Canvas,
+            Inner,
+            (byte)(value.HasValue ? 1 : 0),
+            value ?? 0L,
+            (IntPtr)(&changed)
+        );
+        UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI selected index");
+        return changed != 0;
     }
 
     /// <summary>Selected collection/option key, if any.</summary>
@@ -251,36 +287,40 @@ public partial class Element
             );
             return bytes is null ? null : UIValueCodec.DecodeCollectionKey(bytes);
         }
-        set
+        set => _ = WriteSelectedKey(value);
+    }
+
+    /// <summary>Set <see cref="SelectedKey"/>, and say whether that changed it.</summary>
+    internal unsafe bool WriteSelectedKey(UICollectionKey? value)
+    {
+        byte changed = 0;
+        if (value is not { } key)
         {
-            byte changed = 0;
-            if (value is not { } key)
-            {
-                StatusCode status = NativeMethods.acacia_ui_element_set_selected_key(
-                    Canvas,
-                    Inner,
-                    0,
-                    IntPtr.Zero,
-                    0,
-                    (IntPtr)(&changed)
-                );
-                UIDomInterop.ThrowIfFailed(status, Inner, "Failed to clear UI selected key");
-                return;
-            }
-            byte[] bytes = UIValueCodec.EncodeCollectionKey(key);
-            fixed (byte* ptr = bytes)
-            {
-                StatusCode status = NativeMethods.acacia_ui_element_set_selected_key(
-                    Canvas,
-                    Inner,
-                    1,
-                    (IntPtr)ptr,
-                    bytes.Length,
-                    (IntPtr)(&changed)
-                );
-                UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI selected key");
-            }
+            StatusCode status = NativeMethods.acacia_ui_element_set_selected_key(
+                Canvas,
+                Inner,
+                0,
+                IntPtr.Zero,
+                0,
+                (IntPtr)(&changed)
+            );
+            UIDomInterop.ThrowIfFailed(status, Inner, "Failed to clear UI selected key");
+            return changed != 0;
         }
+        byte[] bytes = UIValueCodec.EncodeCollectionKey(key);
+        fixed (byte* ptr = bytes)
+        {
+            StatusCode status = NativeMethods.acacia_ui_element_set_selected_key(
+                Canvas,
+                Inner,
+                1,
+                (IntPtr)ptr,
+                bytes.Length,
+                (IntPtr)(&changed)
+            );
+            UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI selected key");
+        }
+        return changed != 0;
     }
 
     /// <summary>All selected keys on a selectable view or multi-select.</summary>
@@ -295,22 +335,26 @@ public partial class Element
             );
             return UIValueCodec.DecodeCollectionKeys(bytes);
         }
-        set
+        set => _ = WriteSelectedKeys(value);
+    }
+
+    /// <summary>Set <see cref="SelectedKeys"/>, and say whether that changed it.</summary>
+    internal unsafe bool WriteSelectedKeys(IReadOnlyList<UICollectionKey> value)
+    {
+        byte[] bytes = UIValueCodec.EncodeCollectionKeys(value);
+        byte changed = 0;
+        fixed (byte* ptr = bytes)
         {
-            byte[] bytes = UIValueCodec.EncodeCollectionKeys(value);
-            byte changed = 0;
-            fixed (byte* ptr = bytes)
-            {
-                StatusCode status = NativeMethods.acacia_ui_element_set_selected_keys(
-                    Canvas,
-                    Inner,
-                    (IntPtr)ptr,
-                    bytes.Length,
-                    (IntPtr)(&changed)
-                );
-                UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI selected keys");
-            }
+            StatusCode status = NativeMethods.acacia_ui_element_set_selected_keys(
+                Canvas,
+                Inner,
+                (IntPtr)ptr,
+                bytes.Length,
+                (IntPtr)(&changed)
+            );
+            UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI selected keys");
         }
+        return changed != 0;
     }
 
     /// <summary>Text field selection (anchor, focus) UTF-8 byte offsets.</summary>

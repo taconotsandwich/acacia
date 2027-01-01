@@ -39,7 +39,7 @@ public sealed class ProgressCsvImporter : AssetImporter
 {
     private static AssetImportContext? _capturedContext;
 
-    public override void Analyze(AssetImportAnalysisContext context)
+    protected override void Analyze(AssetImportAnalysisContext context)
     {
         var text = File.ReadAllText(context.SourcePath).Trim();
         if (!text.StartsWith("analyze-wait:", StringComparison.Ordinal))
@@ -62,7 +62,7 @@ public sealed class ProgressCsvImporter : AssetImporter
         }
     }
 
-    public override void Import(AssetImportContext context)
+    protected override void Import(AssetImportContext context)
     {
         var raw = File.ReadAllText(context.SourcePath).Trim();
         var mode = raw.StartsWith("analyze-wait:", StringComparison.Ordinal)

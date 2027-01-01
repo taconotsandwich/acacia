@@ -20,11 +20,11 @@ public sealed record AssetFieldEdit
 
     public string? Value { get; }
 
-    public string? Op { get; }
+    internal string? Op { get; }
 
-    public int? Index { get; }
+    internal int? Index { get; }
 
-    public int? To { get; }
+    internal int? To { get; }
 
     /// <summary>Set the field at <paramref name="path"/> from its Inspector text.</summary>
     public static AssetFieldEdit Set(string path, string value) => new(path, value, null, null, null);

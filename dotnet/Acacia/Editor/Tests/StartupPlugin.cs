@@ -28,17 +28,17 @@ public static class StartupPlugin
     private static void Initialize()
     {
         EnableCount++;
-        EditorCommands.Register(
+        EditorCommandRegistry.Register(
             new CommandDescriptor(CommandId, "Plugin Command", "Tests", "Runs a plugin command."),
             _ => CommandCount++
         );
-        EditorCommands.RegisterMenuItem(new MenuItemDescriptor("Tests/Plugin Command", CommandId, 10));
-        EditorCommands.RegisterShortcut(new ShortcutBinding(CommandId, "Ctrl+Shift+T"));
+        EditorCommandRegistry.RegisterMenuItem(new MenuItemDescriptor("Tests/Plugin Command", CommandId, 10));
+        EditorCommandRegistry.RegisterShortcut(new ShortcutBinding(CommandId, "Ctrl+Shift+T"));
         EditorWindowRegistry.Register(
             new EditorWindowDescriptor(WindowId, "Plugin Window", "Tests", DockArea.Right),
             () => new EditorApiSurfaceTests.MountedWindow()
         );
-        EditorCreateMenu.Register(
+        NodeCreationRegistry.Register(
             new NodeCreationDescriptor(
                 CreateNodeId,
                 "Create/Test Plugin Node2D",
@@ -47,10 +47,10 @@ public static class StartupPlugin
                 Array.Empty<ComponentTypeRef>(),
                 "rectangle-group",
                 10,
-                NodeCreationPlacement.Transform2D
+                PlaceInView: true
             )
         );
-        EditorTools.Register(
+        EditorToolRegistry.Register(
             new EditorToolDescriptor(
                 ToolId,
                 "Plugin Paint",
@@ -80,7 +80,7 @@ public static class StartupPlugin
     [OnCodeDeinitializing]
     private static void Deinitialize()
     {
-        DisableCommandCount = EditorCommands.GetRegisteredCommands().Count;
+        DisableCommandCount = EditorCommandRegistry.GetAll().Count;
         DisableCount++;
     }
 }

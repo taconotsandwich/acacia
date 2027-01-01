@@ -1,3 +1,5 @@
+using Acacia.Editor.Windows;
+
 namespace Acacia.Editor.Tests;
 
 public static class ValidatedMenu

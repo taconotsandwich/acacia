@@ -1,6 +1,6 @@
 using System.ComponentModel;
 
-namespace Acacia.Editor;
+namespace Acacia.Editor.CompilerServices;
 
 /// <summary>Base of the class the source generator emits for an editor assembly.</summary>
 [EditorBrowsable(EditorBrowsableState.Never)]

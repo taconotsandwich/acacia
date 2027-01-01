@@ -1,11 +1,16 @@
 namespace Acacia.Editor;
 
 /// <summary>Stable property path inside a component or settings object.</summary>
-public readonly record struct PropertyPath(string Value)
+public readonly record struct PropertyPath
 {
-    public bool IsEmpty => string.IsNullOrWhiteSpace(Value);
+    private readonly string? _value;
 
-    public static PropertyPath Empty => default;
+    public PropertyPath(string value) => _value = string.IsNullOrWhiteSpace(value) ? null : value;
 
-    public override string ToString() => Value ?? string.Empty;
+    public string Value => _value ?? string.Empty;
+
+    /// <summary>Whether this names nothing, as <c>default</c> and any blank text do.</summary>
+    public bool IsEmpty => _value is null;
+
+    public override string ToString() => Value;
 }

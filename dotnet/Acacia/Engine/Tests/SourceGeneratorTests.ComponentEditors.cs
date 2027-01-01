@@ -101,7 +101,7 @@ public partial class SourceGeneratorTests
                 [CustomComponentEditor("   ")]
                 public sealed class BlankKeyEditor : ComponentEditor { }
 
-                [CustomComponentEditor(typeof(Turret))]
+                [CustomComponentEditor]
                 public sealed class WrongConstructorUntypedEditor : ComponentEditor { }
 
                 [CustomComponentEditor("acacia.render3d.Camera3D")]

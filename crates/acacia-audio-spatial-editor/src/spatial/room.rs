@@ -287,50 +287,52 @@ fn bounds_3d(zone: &Fields, pose: Pose, color: Color, portal_only: bool) -> Gizm
 
 fn primitive_to_tool_shape(prim: GizmoPrimitive, color: Color) -> Option<ToolShape> {
     match prim {
-        GizmoPrimitive::Line { from, to, overlay, .. } => Some(ToolShape::Line {
+        GizmoPrimitive::Line {
+            from, to, depth_mode, ..
+        } => Some(ToolShape::Line {
             from,
             to,
             color,
-            overlay,
+            depth_mode,
         }),
         GizmoPrimitive::WireBox {
             center,
             rotation,
             size,
-            overlay,
+            depth_mode,
             ..
         } => Some(ToolShape::WireBox {
             center,
             rotation,
             size,
             color,
-            overlay,
+            depth_mode,
         }),
         GizmoPrimitive::WireSphere {
             center,
             rotation,
             radius,
-            overlay,
+            depth_mode,
             ..
         } => Some(ToolShape::WireSphere {
             center,
             rotation: Some(rotation),
             radius,
             color,
-            overlay,
+            depth_mode,
         }),
         GizmoPrimitive::WireDisc {
             center,
             normal,
             radius,
-            overlay,
+            depth_mode,
             ..
         } => Some(ToolShape::WireDisc {
             center,
             normal,
             radius,
             color,
-            overlay,
+            depth_mode,
         }),
         GizmoPrimitive::ScreenSquare { .. } => None,
     }

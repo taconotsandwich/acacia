@@ -6,6 +6,7 @@ use super::*;
 /// mark, so the test sees exactly when the plugin's own code first runs.
 const MENU_FIXTURE: &str = r#"
 using Acacia.Editor;
+using Acacia.Editor.Windows;
 
 namespace AcaciaEditorHostFixture;
 

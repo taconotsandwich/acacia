@@ -690,7 +690,7 @@ using Acacia.Engine;
 [GraphSchema("acme.uncompilable")]
 public sealed class UncompilableSchemaProvider : GraphSchemaProvider
 {
-    public override GraphSchema Schema() =>
+    protected override GraphSchema Schema() =>
         new()
         {
             Domain = "acme.uncompilable",
@@ -711,23 +711,21 @@ public sealed class UncompilableSchemaProvider : GraphSchemaProvider
 [GraphLiveAdapter("acme.uncompilable")]
 public sealed class UncompilableLiveAdapter : GraphLiveAdapter
 {
-    public override string GraphDomain => "acme.uncompilable";
-    public override string InspectionDomain => "acme.uncompilable.live";
-    public override GraphLiveReading MapSnapshot(GraphLiveContext context, GraphLiveSnapshot snapshot) => new();
+    protected override string InspectionDomain => "acme.uncompilable.live";
+    protected override GraphLiveReading MapSnapshot(GraphLiveContext context, GraphLiveSnapshot snapshot) => new();
 }
 
 [GraphNodePreviewProvider("acme.uncompilable")]
 public sealed class UncompilablePreviewProvider : GraphNodePreviewProvider
 {
-    public override string GraphDomain => "acme.uncompilable";
-    public override GraphNodePreviewAnswer Preview(GraphNodePreviewRequest request) =>
+    protected override GraphNodePreviewAnswer Preview(GraphNodePreviewRequest request) =>
         new() { Node = request.Node, Payload = new GraphNodePreviewPayload.Pending() };
 }
 
 [GraphSchema("test.editor.authored")]
 public sealed class UndeclaredPortTypeSchemaProvider : GraphSchemaProvider
 {
-    public override GraphSchema Schema() =>
+    protected override GraphSchema Schema() =>
         new()
         {
             Domain = "test.editor.authored",
@@ -771,7 +769,7 @@ public sealed class UndeclaredPortTypeSchemaProvider : GraphSchemaProvider
 [GraphSchema("test.editor.graph")]
 public sealed class ValidCompiledSchemaProvider : GraphSchemaProvider
 {
-    public override GraphSchema Schema() =>
+    protected override GraphSchema Schema() =>
         new()
         {
             Domain = "test.editor.graph",

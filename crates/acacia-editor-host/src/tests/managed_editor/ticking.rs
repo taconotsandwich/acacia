@@ -8,6 +8,7 @@ use crate::test_support::managed_editor::build_fixture_assembly;
 /// one that posts 100 items to the editor thread.
 const TICKING_SOURCE: &str = r#"
 using Acacia.Editor;
+using Acacia.Editor.Windows;
 
 public static class Ticking
 {
@@ -129,11 +130,11 @@ const REFRESH_WRITE_SOURCE: &str = r#"
 using Acacia.Editor;
 using Acacia.Editor.Windows;
 
-[EditorWindow("fixture.refresh-window", Title = "Refresh Window")]
+[EditorWindow("fixture.refresh-window", DisplayName = "Refresh Window")]
 public sealed class RefreshWindow : EditorWindow
 {
     internal static RefreshWindow? Current;
-    public override void OnEnable() => Current = this;
+    protected override void OnEnable() => Current = this;
 
     [MenuItem("Fixture/RepaintWindow")]
     private static void RepaintWindow() => Current?.Repaint();

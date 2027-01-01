@@ -79,7 +79,7 @@ internal sealed class ManagedBuildProcessors
 
         try
         {
-            entry.Create().OnPreprocessBuild(profile);
+            entry.Create().CallPreprocessBuild(profile);
             return null;
         }
         catch (Exception error)
@@ -104,7 +104,7 @@ internal sealed class ManagedBuildProcessors
 
         try
         {
-            entry.Create().OnPostprocessBuild(report);
+            entry.Create().CallPostprocessBuild(report);
             return Array.Empty<string>();
         }
         catch (Exception error)

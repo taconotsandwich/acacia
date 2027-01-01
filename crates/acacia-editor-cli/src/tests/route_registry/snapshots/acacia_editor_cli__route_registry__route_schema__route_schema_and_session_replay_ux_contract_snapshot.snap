@@ -2872,7 +2872,7 @@ expression: value
         {
           "name": "options",
           "required": false,
-          "type": "object { mode: \"KeepWorldTransform\" | \"KeepLocalTransform\", siblingIndex?: int }"
+          "type": "object { mode: \"KeepWorldPose\" | \"KeepLocalPose\", siblingIndex?: int }"
         }
       ],
       "kind": "command",

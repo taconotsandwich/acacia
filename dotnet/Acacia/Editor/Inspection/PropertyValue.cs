@@ -5,113 +5,63 @@ using Acacia.Engine.Mathematics;
 
 namespace Acacia.Editor.Inspection;
 
-/// <summary>Typed editor property value backed by canonical value shapes (no raw object payloads).</summary>
+/// <summary>
+/// A typed property value. <see cref="Kind"/> says which of the other members hold it; the rest keep
+/// their defaults. The factory methods build one.
+/// </summary>
 public readonly record struct PropertyValue
 {
-    public PropertyValueKind Kind { get; init; }
-    public ValueShape? Shape { get; init; }
-    public bool BoolValue { get; init; }
-    public long IntValue { get; init; }
-    public ulong UIntValue { get; init; }
-    public double FloatValue { get; init; }
-    public string? StringValue { get; init; }
-    public Vector2 Vector2Value { get; init; }
-    public Vector3 Vector3Value { get; init; }
-    public Vector4 Vector4Value { get; init; }
-    public Quaternion QuaternionValue { get; init; }
-    public Color ColorValue { get; init; }
-    public NodeRef NodeValue { get; init; }
-    public AssetId AssetValue { get; init; }
-    public ulong IdValue { get; init; }
-    public ulong ReferenceId { get; init; }
-    public ulong? ConcreteTypeId { get; init; }
-    public string? TypeName { get; init; }
-    public IReadOnlyList<PropertyValue>? Items { get; init; }
-    public IReadOnlyDictionary<string, PropertyValue>? Fields { get; init; }
+    public PropertyValueKind Kind { get; private init; }
+    public bool BoolValue { get; private init; }
+    public long IntValue { get; private init; }
+    public ulong UIntValue { get; private init; }
+    public double FloatValue { get; private init; }
+    public string? StringValue { get; private init; }
+    public Vector2 Vector2Value { get; private init; }
+    public Vector3 Vector3Value { get; private init; }
+    public Vector4 Vector4Value { get; private init; }
+    public Quaternion QuaternionValue { get; private init; }
+    public Color ColorValue { get; private init; }
+    public NodeRef NodeValue { get; private init; }
+    public AssetId AssetValue { get; private init; }
+    public ulong IdValue { get; private init; }
+    public ulong ReferenceId { get; private init; }
+    public ulong? ConcreteTypeId { get; private init; }
+    public string? TypeName { get; private init; }
+    public IReadOnlyList<PropertyValue>? Items { get; private init; }
+    public IReadOnlyDictionary<string, PropertyValue>? Fields { get; private init; }
 
     public static PropertyValue Null => new() { Kind = PropertyValueKind.Null };
 
-    public static PropertyValue Bool(bool value) =>
-        new()
-        {
-            Kind = PropertyValueKind.Value,
-            Shape = ValueShape.Bool,
-            BoolValue = value,
-        };
+    public static PropertyValue Bool(bool value) => new() { Kind = PropertyValueKind.Bool, BoolValue = value };
 
-    public static PropertyValue Int(long value) =>
-        new()
-        {
-            Kind = PropertyValueKind.Value,
-            Shape = ValueShape.Int,
-            IntValue = value,
-        };
+    public static PropertyValue Int(long value) => new() { Kind = PropertyValueKind.Int, IntValue = value };
 
     public static PropertyValue UInt(ulong value) => new() { Kind = PropertyValueKind.UInt, UIntValue = value };
 
-    public static PropertyValue Float(double value) =>
-        new()
-        {
-            Kind = PropertyValueKind.Value,
-            Shape = ValueShape.Float,
-            FloatValue = value,
-        };
+    public static PropertyValue Float(double value) => new() { Kind = PropertyValueKind.Float, FloatValue = value };
 
     public static PropertyValue String(string? value) =>
-        value is null
-            ? Null
-            : new()
-            {
-                Kind = PropertyValueKind.Value,
-                Shape = ValueShape.String,
-                StringValue = value,
-            };
+        value is null ? Null : new() { Kind = PropertyValueKind.String, StringValue = value };
 
     public static PropertyValue Vector2(Vector2 value) =>
-        new()
-        {
-            Kind = PropertyValueKind.Value,
-            Shape = ValueShape.Vec2,
-            Vector2Value = value,
-        };
+        new() { Kind = PropertyValueKind.Vector2, Vector2Value = value };
 
     public static PropertyValue Vector3(Vector3 value) =>
-        new()
-        {
-            Kind = PropertyValueKind.Value,
-            Shape = ValueShape.Vec3,
-            Vector3Value = value,
-        };
+        new() { Kind = PropertyValueKind.Vector3, Vector3Value = value };
 
     public static PropertyValue Vector4(Vector4 value) =>
-        new()
-        {
-            Kind = PropertyValueKind.Value,
-            Shape = ValueShape.Vec4,
-            Vector4Value = value,
-        };
+        new() { Kind = PropertyValueKind.Vector4, Vector4Value = value };
 
     public static PropertyValue Quaternion(Quaternion value) =>
-        new()
-        {
-            Kind = PropertyValueKind.Value,
-            Shape = ValueShape.Quat,
-            QuaternionValue = value,
-        };
+        new() { Kind = PropertyValueKind.Quaternion, QuaternionValue = value };
 
-    public static PropertyValue Color(Color value) =>
-        new()
-        {
-            Kind = PropertyValueKind.Value,
-            Shape = ValueShape.Color,
-            ColorValue = value,
-        };
+    public static PropertyValue Color(Color value) => new() { Kind = PropertyValueKind.Color, ColorValue = value };
 
     public static PropertyValue Length(double value, string unit = "px") =>
         new()
         {
-            Kind = PropertyValueKind.Value,
-            Shape = ValueShape.Length,
+            Kind = PropertyValueKind.Length,
             FloatValue = value,
             StringValue = unit,
         };
@@ -119,29 +69,23 @@ public readonly record struct PropertyValue
     public static PropertyValue Asset(AssetId value, string? assetType = null) =>
         new()
         {
-            Kind = PropertyValueKind.Value,
-            Shape = ValueShape.Asset,
+            Kind = PropertyValueKind.Asset,
             AssetValue = value,
             TypeName = assetType,
         };
 
-    public static PropertyValue Id(ulong value) =>
+    public static PropertyValue Id(ulong value) => new() { Kind = PropertyValueKind.Id, IdValue = value };
+
+    /// <summary>
+    /// A node, or the component of type <paramref name="componentType"/> on it when one is named.
+    /// </summary>
+    public static PropertyValue Node(NodeRef value, string? componentType = null) =>
         new()
         {
-            Kind = PropertyValueKind.Value,
-            Shape = ValueShape.Id,
-            IdValue = value,
+            Kind = PropertyValueKind.Node,
+            NodeValue = value,
+            TypeName = componentType,
         };
-
-    public static PropertyValue List(IReadOnlyList<PropertyValue> items) =>
-        new()
-        {
-            Kind = PropertyValueKind.Value,
-            Shape = ValueShape.List,
-            Items = items.ToArray(),
-        };
-
-    public static PropertyValue Node(NodeRef value) => new() { Kind = PropertyValueKind.Node, NodeValue = value };
 
     public static PropertyValue Enum(string value, string enumType) =>
         new()
@@ -160,6 +104,12 @@ public readonly record struct PropertyValue
             Kind = PropertyValueKind.Reference,
             ConcreteTypeId = concreteTypeId,
             TypeName = declaredType,
+        };
+
+    internal static PropertyValue StoredReference(ulong referenceId, ulong? concreteTypeId, string? declaredType) =>
+        Reference(concreteTypeId, declaredType) with
+        {
+            ReferenceId = referenceId,
         };
 
     /// <summary>An array value: one element per item, in order. The items are copied.</summary>

@@ -94,7 +94,7 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
 
     let page = document.settings_pages.first().unwrap();
     assert_eq!(page.path, "Project/Fixture");
-    assert_eq!(page.scope, "user");
+    assert_eq!(page.scope, "project");
     assert_eq!(page.keywords, vec!["fixture".to_string(), "notes".to_string()]);
 }
 

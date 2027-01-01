@@ -116,7 +116,7 @@ namespace Acacia.SourceGenerator
             string componentCode = target!.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
             string draw = compilation.IsSymbolAccessibleWithin(method, compilation.Assembly)
                 ? "static (target, type) => " + containing + "." + method.Name + "(target, type)"
-                : "global::Acacia.Editor.EditorDeclarationTable.StaticGizmo<"
+                : "global::Acacia.Editor.CompilerServices.EditorDeclarationTable.StaticGizmo<"
                     + componentCode
                     + ">(typeof("
                     + containing
@@ -181,7 +181,7 @@ namespace Acacia.SourceGenerator
             string containing = method.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
             string draw = compilation.IsSymbolAccessibleWithin(method, compilation.Assembly)
                 ? "static (target, type) => " + containing + "." + method.Name + "(target, type)"
-                : "global::Acacia.Editor.EditorDeclarationTable.StaticGizmo(typeof("
+                : "global::Acacia.Editor.CompilerServices.EditorDeclarationTable.StaticGizmo(typeof("
                     + containing
                     + "), "
                     + SymbolDisplay.FormatLiteral(method.Name, true)

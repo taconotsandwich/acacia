@@ -97,11 +97,6 @@ internal sealed partial class ManagedEditorDeclarationHost
                 _ => null,
             } ?? EditorHostResponse.Success();
         }
-        catch (EditorBridgeUnavailableException ex)
-        {
-            response = EditorHostResponse.Failure(EditorHostErrorKind.MissingRoute, ex.Message);
-            return true;
-        }
         catch (EditorHostException ex)
         {
             response = EditorHostResponse.Failure(ex.Kind, ex.Message);
@@ -390,7 +385,7 @@ internal sealed partial class ManagedEditorDeclarationHost
         ArgumentNullException.ThrowIfNull(factory);
         var provider = factory()
             ?? throw new InvalidOperationException("Asset preview provider factory returned null.");
-        var descriptor = provider.Descriptor;
+        var descriptor = provider.CallDescriptor();
         ValidatePreviewProviderDescriptor(descriptor);
         var registration = new AssetPreviewProviderRegistration(descriptor, provider);
         if (!_previewProviders.TryAdd(descriptor.Id, registration))
@@ -454,7 +449,7 @@ internal sealed partial class ManagedEditorDeclarationHost
         RequirePath(descriptor.MenuPath, "node creation menu path");
         RequireText(descriptor.DisplayName, "node creation display name");
         ValidateDimension(descriptor.Dimension);
-        ValidateIcon(descriptor.IconId);
+        ValidateIcon(descriptor.Icon);
         ValidatePlacement(descriptor);
         ValidateComponents(descriptor.Components);
     }
@@ -473,9 +468,9 @@ internal sealed partial class ManagedEditorDeclarationHost
         ValidateDimensions(descriptor.Dimensions);
         if (!descriptor.Engine || !Acacia.Shared.EditorToolIcon.IsBuiltin(descriptor.Icon))
             ValidateProjectAssetPath(descriptor.Icon, "editor tool icon");
-        if (descriptor.ComponentTarget is not null)
+        if (descriptor.ComponentTarget is { } target)
         {
-            RequireText(descriptor.ComponentTarget, "editor tool component target");
+            ValidateComponent(target, "editor tool component target");
         }
     }
 
@@ -499,7 +494,7 @@ internal sealed partial class ManagedEditorDeclarationHost
         RequireId(descriptor.Id, "asset action id");
         RequirePath(descriptor.MenuPath, "asset action menu path");
         RequireText(descriptor.DisplayName, "asset action display name");
-        ValidateIcon(descriptor.IconId);
+        ValidateIcon(descriptor.Icon);
         ValidateExtensions(descriptor.Extensions);
     }
 
@@ -516,14 +511,9 @@ internal sealed partial class ManagedEditorDeclarationHost
 
     private static void ValidatePlacement(NodeCreationDescriptor descriptor)
     {
-        switch (descriptor.Dimension)
+        if (descriptor.PlaceInView && descriptor.Dimension == NodeDimension.General)
         {
-            case NodeDimension.General when descriptor.Placement != NodeCreationPlacement.None:
-                throw new ArgumentException("General node creation entries must not declare transform placement.");
-            case NodeDimension.D2 when descriptor.Placement == NodeCreationPlacement.Transform3D:
-                throw new ArgumentException("2D node creation entries must not declare 3D placement.");
-            case NodeDimension.D3 when descriptor.Placement == NodeCreationPlacement.Transform2D:
-                throw new ArgumentException("3D node creation entries must not declare 2D placement.");
+            throw new ArgumentException("General node creation entries must not be placed in the view.");
         }
     }
 
@@ -659,15 +649,15 @@ internal sealed partial class ManagedEditorDeclarationHost
         {
             action(value);
         }
-        catch (EditorHostException ex)
-        {
-            EditorReports.Error($"Acacia editor {label} failed: {ex}");
-            throw new EditorHostException(ex.Kind, $"{label} failed: {ex.Message}", ex);
-        }
         catch (EditorBridgeUnavailableException ex)
         {
             EditorReports.Error($"Acacia editor {label} failed: {ex}");
             throw new EditorBridgeUnavailableException($"{label} failed: {ex.Message}");
+        }
+        catch (EditorHostException ex)
+        {
+            EditorReports.Error($"Acacia editor {label} failed: {ex}");
+            throw new EditorHostException(ex.Kind, $"{label} failed: {ex.Message}", ex);
         }
         catch (Exception ex)
         {

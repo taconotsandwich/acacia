@@ -150,7 +150,7 @@ public sealed partial class EditorApiSurfaceTests
                     processor.TypeName == typeof(SampleBuildProcessor).FullName
                 );
 
-                EditorCommands.Execute(StartupPlugin.CommandId);
+                EditorCommandRegistry.Execute(StartupPlugin.CommandId);
                 Assert.Equal(1, Counter(typeof(StartupPlugin), nameof(StartupPlugin.CommandCount)));
 
                 session.Windows.OpenById(StartupPlugin.WindowId);
@@ -159,8 +159,12 @@ public sealed partial class EditorApiSurfaceTests
                 Assert.DoesNotContain(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
 
                 const string build = """
-                    {"target":"macos","label":"macOS","profile":"dev","role":"client",
-                    "outputPath":"","startupNodeAsset":"","aot":false}
+                    {"id":"dev","name":"macOS","target":"MacOS","configuration":"Debug","role":"client",
+                    "outputPath":"","startupNodeAsset":"","development":true,"aot":false}
+                    """;
+                const string report = """
+                    {"profile":"dev","result":"Succeeded","outputPath":"","durationMs":125.0,
+                    "warnings":[],"errors":[]}
                     """;
                 var buildProcessor = typeof(SampleBuildProcessor).FullName!;
                 Assert.Empty(
@@ -170,9 +174,7 @@ public sealed partial class EditorApiSurfaceTests
                 );
                 Assert.Empty(
                     session.RunBuildProcessors(
-                        $$"""{"stage":"postprocess","build":{{build}}"""
-                            + ""","result":"succeeded","durationMs":125,"errors":[]"""
-                            + $$""","processor":"{{buildProcessor}}"}"""
+                        $$"""{"stage":"postprocess","report":{{report}},"processor":"{{buildProcessor}}"}"""
                     )
                 );
                 Assert.Equal(1, Counter(typeof(SampleBuildProcessor), nameof(SampleBuildProcessor.PreprocessCalls)));
@@ -199,7 +201,7 @@ public sealed partial class EditorApiSurfaceTests
 
         Assert.Equal(1, Counter(typeof(StartupPlugin), nameof(StartupPlugin.DisableCount)));
         Assert.True(Counter(typeof(StartupPlugin), nameof(StartupPlugin.DisableCommandCount)) > 0);
-        Assert.Throws<EditorBridgeUnavailableException>(() => EditorCommands.GetRegisteredCommands());
+        Assert.Throws<EditorBridgeUnavailableException>(() => EditorCommandRegistry.GetAll());
     }
 
     [Fact]

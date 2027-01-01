@@ -18,7 +18,7 @@ pub struct ViewportOverlayState {
     pub viewport: String,
     pub id: String,
     pub visible: bool,
-    /// The project-relative document its `CreatePanelContent` loaded.
+    /// The project-relative document its `CreateGui` loaded.
     pub document: Option<String>,
     /// How many repaints the panel content asked for.
     pub repaints: u64,

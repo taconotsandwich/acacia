@@ -35,7 +35,7 @@ using Acacia.Engine;
 [GraphSchema("test.editor.authored")]
 public sealed class PreviewFixtureSchemaProvider : GraphSchemaProvider
 {{
-    public override GraphSchema Schema() =>
+    protected override GraphSchema Schema() =>
         new()
         {{
             Domain = "test.editor.authored",
@@ -76,9 +76,7 @@ public sealed class FailingPreviewProvider : GraphNodePreviewProvider
 {{
     private const string MarkerPath = @"{escaped_marker}";
 
-    public override string GraphDomain => "test.editor.authored";
-
-    public override GraphNodePreviewAnswer Preview(GraphNodePreviewRequest request)
+    protected override GraphNodePreviewAnswer Preview(GraphNodePreviewRequest request)
     {{
         if (File.ReadAllText(MarkerPath).Trim() == "fail")
         {{
@@ -395,7 +393,7 @@ using Acacia.Engine;
 [GraphSchema("test.editor.authored")]
 public sealed class UnreadableProjectSchemaProvider : GraphSchemaProvider
 {
-    public override GraphSchema Schema() =>
+    protected override GraphSchema Schema() =>
         new()
         {
             Domain = "test.editor.authored",
@@ -415,16 +413,14 @@ public sealed class UnreadableProjectSchemaProvider : GraphSchemaProvider
 [GraphLiveAdapter("test.editor.authored")]
 public sealed class UnreadableProjectLiveAdapter : GraphLiveAdapter
 {
-    public override string GraphDomain => "test.editor.authored";
-    public override string InspectionDomain => "test.editor.authored.live";
-    public override GraphLiveReading MapSnapshot(GraphLiveContext context, GraphLiveSnapshot snapshot) => new();
+    protected override string InspectionDomain => "test.editor.authored.live";
+    protected override GraphLiveReading MapSnapshot(GraphLiveContext context, GraphLiveSnapshot snapshot) => new();
 }
 
 [GraphNodePreviewProvider("test.editor.authored")]
 public sealed class UnreadableProjectPreviewProvider : GraphNodePreviewProvider
 {
-    public override string GraphDomain => "test.editor.authored";
-    public override GraphNodePreviewAnswer Preview(GraphNodePreviewRequest request) =>
+    protected override GraphNodePreviewAnswer Preview(GraphNodePreviewRequest request) =>
         new() { Node = request.Node, Payload = new GraphNodePreviewPayload.Pending() };
 }
 "#;

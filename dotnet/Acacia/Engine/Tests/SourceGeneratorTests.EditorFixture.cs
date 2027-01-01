@@ -14,18 +14,6 @@ public partial class SourceGeneratorTests
 
         namespace Acacia.Editor
         {
-            [AttributeUsage(AttributeTargets.Class, Inherited = false)]
-            public sealed class EditorWindowAttribute : Attribute
-            {
-                public EditorWindowAttribute(string id) { Id = id; }
-                public string Id { get; }
-                public string Title { get; set; } = "";
-                public string Category { get; set; } = "General";
-                public Windows.DockArea Dock { get; set; } = Windows.DockArea.Right;
-                public Windows.EditorWindowInstances Instances { get; set; }
-                public string[] Opens { get; set; } = new string[0];
-            }
-
             [AttributeUsage(AttributeTargets.Method)] public sealed class OnCodeDeinitializingAttribute : Attribute { }
             [AttributeUsage(AttributeTargets.Method)] public sealed class OnCodeUnloadingAttribute : Attribute { }
             [AttributeUsage(AttributeTargets.Method)] public sealed class OnCodeLoadedAttribute : Attribute { }
@@ -34,35 +22,29 @@ public partial class SourceGeneratorTests
             [AttributeUsage(AttributeTargets.Method)] public sealed class OnExitingPlayModeAttribute : Attribute { }
             [AttributeUsage(AttributeTargets.Method)] public sealed class OnEnteringEditModeAttribute : Attribute { }
 
-            [AttributeUsage(AttributeTargets.Method)]
-            public sealed class MenuItemAttribute : Attribute
-            {
-                public MenuItemAttribute(string path) { Path = path; }
-                public string Path { get; }
-                public int Order { get; set; }
-                public bool Validate { get; set; }
-                public string? Shortcut { get; set; }
-                public string[]? Extensions { get; set; }
-            }
+            public enum CodeLoadReason { Initial, Reload }
 
-            [AttributeUsage(AttributeTargets.Method)]
-            public sealed class ShortcutAttribute : Attribute
-            {
-                public ShortcutAttribute(string id, string shortcut) { Id = id; Shortcut = shortcut; }
-                public string Id { get; }
-                public string Shortcut { get; }
-                public Type? Context { get; set; }
-            }
+            public enum CodeUnloadReason { Reload, Shutdown }
 
+            public readonly struct ComponentTypeRef
+            {
+                public ComponentTypeRef(string stableId, string displayName)
+                {
+                    StableId = stableId;
+                    DisplayName = displayName;
+                }
+                public string StableId { get; }
+                public string DisplayName { get; }
+            }
+        }
+
+        namespace Acacia.Editor.CompilerServices
+        {
             public enum EditorHook
             {
                 CodeDeinitializing, CodeUnloading, CodeLoaded, CodeInitializing,
                 ExitingEditMode, ExitingPlayMode, EnteringEditMode,
             }
-
-            public enum CodeLoadReason { Initial, Reload }
-
-            public enum CodeUnloadReason { Reload, Shutdown }
 
             [AttributeUsage(AttributeTargets.Assembly)]
             public sealed class EditorDeclarationTableAttribute : Attribute
@@ -187,16 +169,16 @@ public partial class SourceGeneratorTests
                     if (descriptor is not null)
                     {
                         Entries.Add(
-                            $"declared {descriptor.Id}|{descriptor.Title}|{descriptor.Category}|"
+                            $"declared {descriptor.Id}|{descriptor.DisplayName}|{descriptor.Category}|"
                             + $"{descriptor.DefaultDockArea}|{descriptor.Instances}");
                         foreach (var opens in descriptor.Opens ?? Array.Empty<Windows.EditorWindowOpens>())
                             Entries.Add($"opens {descriptor.Id}|{opens.DataType}|{opens.Extension}|{opens.Order}");
                     }
                 }
 
-                public void Overlay<TOverlay>(string id, string title, bool defaultDisplay, Func<TOverlay> create)
+                public void Overlay<TOverlay>(string id, string displayName, bool defaultDisplay, Func<TOverlay> create)
                     where TOverlay : Acacia.Editor.Viewports.EditorOverlay =>
-                    Entries.Add($"overlay {id}|{title}|{defaultDisplay}|{create().GetType().FullName}");
+                    Entries.Add($"overlay {id}|{displayName}|{defaultDisplay}|{create().GetType().FullName}");
 
                 public void SettingsPage<TPage>(
                     string path, Acacia.Editor.Settings.SettingsScope scope, string[] keywords, Func<TPage> create)
@@ -208,7 +190,7 @@ public partial class SourceGeneratorTests
                     Func<Acacia.Editor.Authoring.EditorTool> create) =>
                     Entries.Add(
                         $"tool {tool.Id}|{tool.DisplayName}|{tool.Dimensions}|{tool.Icon}|{tool.Order}|"
-                        + $"{tool.ComponentTarget ?? "none"} {create().GetType().FullName}");
+                        + $"{tool.ComponentTarget?.StableId ?? "none"} {create().GetType().FullName}");
 
                 public void Importer<TImporter>(
                     Acacia.Editor.Assets.AssetImporterDescriptor descriptor,
@@ -217,7 +199,7 @@ public partial class SourceGeneratorTests
                     where TImporter : Acacia.Editor.Assets.AssetImporter
                 {
                     Entries.Add(
-                        $"importer {descriptor.Id} {descriptor.AlgorithmVersion} {descriptor.Package} "
+                        $"importer {descriptor.Id} {descriptor.Version} {descriptor.Package} "
                         + $"{string.Join(",", descriptor.Extensions)} {create().GetType().FullName}");
                     if (settingsSchemaJson is not null)
                         Entries.Add($"importerSchema {descriptor.Id} {settingsSchemaJson}");
@@ -332,6 +314,38 @@ public partial class SourceGeneratorTests
 
         namespace Acacia.Editor.Windows
         {
+            [AttributeUsage(AttributeTargets.Class, Inherited = false)]
+            public sealed class EditorWindowAttribute : Attribute
+            {
+                public EditorWindowAttribute(string id) { Id = id; }
+                public string Id { get; }
+                public string DisplayName { get; set; } = "";
+                public string Category { get; set; } = "General";
+                public DockArea Dock { get; set; } = DockArea.Right;
+                public EditorWindowInstances Instances { get; set; }
+                public string[] Opens { get; set; } = new string[0];
+            }
+
+            [AttributeUsage(AttributeTargets.Method)]
+            public sealed class MenuItemAttribute : Attribute
+            {
+                public MenuItemAttribute(string path) { Path = path; }
+                public string Path { get; }
+                public int Order { get; set; }
+                public bool Validate { get; set; }
+                public string? Shortcut { get; set; }
+                public string[]? Extensions { get; set; }
+            }
+
+            [AttributeUsage(AttributeTargets.Method)]
+            public sealed class ShortcutAttribute : Attribute
+            {
+                public ShortcutAttribute(string id, string shortcut) { Id = id; Shortcut = shortcut; }
+                public string Id { get; }
+                public string Shortcut { get; }
+                public Type? Context { get; set; }
+            }
+
             public abstract class EditorWindow
             {
                 protected virtual void OnUpdate() { }
@@ -341,7 +355,7 @@ public partial class SourceGeneratorTests
             public sealed record EditorWindowOpens(string DataType, string Extension, int Order = 0);
             public sealed record EditorWindowDescriptor(
                 string Id,
-                string Title,
+                string DisplayName,
                 string Category,
                 DockArea DefaultDockArea,
                 EditorWindowInstances Instances,
@@ -355,7 +369,7 @@ public partial class SourceGeneratorTests
             {
                 public OverlayAttribute(string id) { Id = id; }
                 public string Id { get; }
-                public string Title { get; set; } = "";
+                public string DisplayName { get; set; } = "";
                 public bool DefaultDisplay { get; set; }
             }
 
@@ -364,7 +378,7 @@ public partial class SourceGeneratorTests
 
         namespace Acacia.Editor.Settings
         {
-            public enum SettingsScope { Project, User }
+            public enum SettingsScope { Project }
 
             [AttributeUsage(AttributeTargets.Class)]
             public sealed class SettingsPageAttribute : Attribute
@@ -394,7 +408,7 @@ public partial class SourceGeneratorTests
             {
                 public EditorToolAttribute(string id) { Id = id; }
                 public string Id { get; }
-                public string? Name { get; set; }
+                public string? DisplayName { get; set; }
                 public string Icon { get; set; } = "";
                 public Type? ComponentTarget { get; set; }
                 public int Order { get; set; }
@@ -411,7 +425,7 @@ public partial class SourceGeneratorTests
                     EditorTargetDimensions dimensions,
                     string icon,
                     int order,
-                    string? componentTarget = null)
+                    ComponentTypeRef? componentTarget = null)
                 {
                     Id = id;
                     DisplayName = displayName;
@@ -426,7 +440,7 @@ public partial class SourceGeneratorTests
                 public EditorTargetDimensions Dimensions { get; }
                 public string Icon { get; }
                 public int Order { get; }
-                public string? ComponentTarget { get; }
+                public ComponentTypeRef? ComponentTarget { get; }
             }
         }
 
@@ -437,7 +451,7 @@ public partial class SourceGeneratorTests
             {
                 public AssetImporterAttribute(string id) { Id = id; }
                 public string Id { get; }
-                public int Version { get; set; }
+                public string Version { get; set; } = "0";
                 public string[] Extensions { get; set; } = Array.Empty<string>();
             }
 
@@ -453,13 +467,13 @@ public partial class SourceGeneratorTests
 
             public abstract class AssetImporter
             {
-                public virtual void Analyze(AssetImportAnalysisContext context) { }
-                public abstract void Import(AssetImportContext context);
+                protected virtual void Analyze(AssetImportAnalysisContext context) { }
+                protected abstract void Import(AssetImportContext context);
             }
 
             public sealed record AssetImporterDescriptor(
                 string Id,
-                string AlgorithmVersion,
+                string Version,
                 string Package,
                 IReadOnlyList<string> Extensions);
         }
@@ -473,9 +487,8 @@ public partial class SourceGeneratorTests
             [AttributeUsage(AttributeTargets.Class, Inherited = false)]
             public sealed class CustomComponentEditorAttribute : Attribute
             {
-                public CustomComponentEditorAttribute(Type scriptType) { ScriptType = scriptType; }
+                public CustomComponentEditorAttribute() { }
                 public CustomComponentEditorAttribute(string componentKey) { ComponentKey = componentKey; }
-                public Type? ScriptType { get; }
                 public string? ComponentKey { get; }
                 public bool SupportsMultiEdit { get; set; }
             }
@@ -496,8 +509,8 @@ public partial class SourceGeneratorTests
 
             public abstract class BuildProcessor
             {
-                public virtual void OnPreprocessBuild(BuildProfile profile) { }
-                public virtual void OnPostprocessBuild(BuildReport report) { }
+                protected virtual void OnPreprocessBuild(BuildProfile profile) { }
+                protected virtual void OnPostprocessBuild(BuildReport report) { }
             }
         }
 
@@ -507,7 +520,7 @@ public partial class SourceGeneratorTests
 
             public abstract class AssetPostprocessor
             {
-                public virtual void OnPostprocessAllAssets(AssetChanges changes) { }
+                protected virtual void OnPostprocessAllAssets(AssetChanges changes) { }
             }
         }
         """;

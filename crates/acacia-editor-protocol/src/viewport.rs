@@ -117,6 +117,18 @@ pub struct ToolView {
     pub size: [f32; 2],
 }
 
+/// How the 3D world hides a tool's shape. The 2D view draws every shape on top.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum GizmoDepthMode {
+    /// Hidden behind the world.
+    DepthTested,
+    /// Faint behind the world.
+    Occluded,
+    /// Drawn over the frame.
+    Overlay,
+}
+
 /// Screen-space marker glyph shape carried by [`GizmoShape::Marker`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -185,8 +197,8 @@ fn check_non_negative(shape: &'static str, field: &'static str, value: f32) -> R
 }
 
 /// A shape the active editor tool draws for one frame, in world space, with
-/// straight RGBA colours in 0..1. Overlay shapes draw over the frame; the others
-/// and meshes are depth-tested against the 3D world. Screen shapes keep their
+/// straight RGBA colours in 0..1. Each shape says how the 3D world hides it;
+/// meshes are depth-tested. Screen shapes keep their
 /// size, `pixels` logical pixels across, at any distance.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
@@ -195,14 +207,16 @@ pub enum ToolShape {
         from: [f32; 3],
         to: [f32; 3],
         color: [f32; 4],
-        overlay: bool,
+        #[serde(rename = "depthMode")]
+        depth_mode: GizmoDepthMode,
     },
     Triangle {
         a: [f32; 3],
         b: [f32; 3],
         c: [f32; 3],
         color: [f32; 4],
-        overlay: bool,
+        #[serde(rename = "depthMode")]
+        depth_mode: GizmoDepthMode,
     },
     WireBox {
         center: [f32; 3],
@@ -210,7 +224,8 @@ pub enum ToolShape {
         rotation: Option<[f32; 4]>,
         size: [f32; 3],
         color: [f32; 4],
-        overlay: bool,
+        #[serde(rename = "depthMode")]
+        depth_mode: GizmoDepthMode,
     },
     WireSphere {
         center: [f32; 3],
@@ -218,14 +233,16 @@ pub enum ToolShape {
         rotation: Option<[f32; 4]>,
         radius: f32,
         color: [f32; 4],
-        overlay: bool,
+        #[serde(rename = "depthMode")]
+        depth_mode: GizmoDepthMode,
     },
     WireDisc {
         center: [f32; 3],
         normal: [f32; 3],
         radius: f32,
         color: [f32; 4],
-        overlay: bool,
+        #[serde(rename = "depthMode")]
+        depth_mode: GizmoDepthMode,
     },
     /// An imported mesh's triangles, placed by the column-major `world`.
     Mesh {
@@ -410,15 +427,31 @@ pub enum GizmoShape {
         shape: GizmoMarkerShape,
         color: [f32; 4],
     },
-    /// A world-anchored label at `position`.
+    /// A world-anchored label at `position`, `size_px` logical pixels tall or
+    /// at the editor's own label size.
     Label {
         position: [f32; 3],
         text: String,
+        #[serde(rename = "sizePx", default, skip_serializing_if = "Option::is_none")]
+        size_px: Option<f32>,
         color: [f32; 4],
     },
 }
 
 impl ToolShape {
+    /// How the 3D world hides the shape; `None` for a mesh and for screen
+    /// shapes, which always draw one way.
+    pub fn depth_mode(&self) -> Option<GizmoDepthMode> {
+        match *self {
+            Self::Line { depth_mode, .. }
+            | Self::Triangle { depth_mode, .. }
+            | Self::WireBox { depth_mode, .. }
+            | Self::WireSphere { depth_mode, .. }
+            | Self::WireDisc { depth_mode, .. } => Some(depth_mode),
+            Self::Mesh { .. } | Self::ScreenSquare { .. } | Self::ScreenDisc { .. } => None,
+        }
+    }
+
     /// Rejects non-finite coordinates, degenerate vectors, negative radii or
     /// pixel sizes, and nil or malformed mesh asset identifiers. Box sizes may
     /// be negative as long as they are finite.
@@ -665,8 +698,14 @@ impl GizmoShape {
                 check_non_negative("marker", "sizePx", *size_px)?;
                 check_finite("marker", "color", color)
             }
-            Self::Label { position, color, .. } => {
+            Self::Label {
+                position,
+                size_px,
+                color,
+                ..
+            } => {
                 check_finite("label", "position", position)?;
+                check_non_negative("label", "sizePx", size_px.unwrap_or_default())?;
                 check_finite("label", "color", color)
             }
         }

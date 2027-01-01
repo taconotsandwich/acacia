@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using Acacia.Editor.CompilerServices;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Serialization;
 
@@ -211,7 +212,7 @@ internal static class AssetImportWorkerBootstrap
                 DecodeFramedRequest(requestPtr, requestLen, out WorkerAnalyzeRequest request, out var settingsAval);
                 var importer = CreateConfiguredImporter(loaded, settingsAval);
                 var context = new AssetImportAnalysisContext(request.SourcePath, request.AssetPath);
-                importer.Analyze(context);
+                importer.CallAnalyze(context);
                 var payload = JsonSerializer.SerializeToUtf8Bytes(
                     new WorkerAnalysisResult(context.SourceInputs, context.Dependencies),
                     JsonOptions
@@ -272,7 +273,7 @@ internal static class AssetImportWorkerBootstrap
                 );
                 try
                 {
-                    importer.Import(context);
+                    importer.CallImport(context);
                 }
                 finally
                 {
@@ -716,7 +717,7 @@ internal static class AssetImportWorkerBootstrap
         new(
             handle,
             descriptor.Id,
-            descriptor.AlgorithmVersion,
+            descriptor.Version,
             descriptor.Package,
             descriptor.Extensions,
             settingsSchema,

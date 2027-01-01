@@ -83,7 +83,7 @@ public sealed class OrderWindow : EditorWindow
 
     public OrderWindow() => ReloadOrder.Log("construct");
 
-    public override void OnEnable() => ReloadOrder.Log("enable " + Kept);
+    protected override void OnEnable() => ReloadOrder.Log("enable " + Kept);
 
     protected override void CreateGui(EditorGui gui)
     {{
@@ -91,7 +91,7 @@ public sealed class OrderWindow : EditorWindow
         Kept = "{generation}";
     }}
 
-    public override void OnDisable() => ReloadOrder.Log("disable " + Kept);
+    protected override void OnDisable() => ReloadOrder.Log("disable " + Kept);
 }}
 "#
     )
@@ -187,7 +187,7 @@ public sealed class UnloadWindow : EditorWindow
     internal static UnloadWindow? Current;
     public string Kept = "fresh";
 
-    public override void OnEnable()
+    protected override void OnEnable()
     {{
         Current = this;
         UnloadWriteFixture.Log("enable " + Kept);
@@ -237,6 +237,7 @@ fn endless_menu_item_source(marker: &Path) -> String {
     format!(
         r#"
 using Acacia.Editor;
+using Acacia.Editor.Windows;
 
 public static class Endless
 {{
@@ -708,7 +709,7 @@ fn kept_window_source(marker: &Path, conflict: bool) -> String {
     let hook = if conflict {
         r#"[OnCodeInitializing]
     private static void Conflict() =>
-        EditorCommands.Register(new CommandDescriptor("conflict.command", "Conflict", "Tests", ""), _ => { });"#
+        EditorCommandRegistry.Register(new CommandDescriptor("conflict.command", "Conflict", "Tests", ""), _ => { });"#
     } else {
         ""
     };

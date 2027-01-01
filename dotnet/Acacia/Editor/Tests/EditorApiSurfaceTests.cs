@@ -4,6 +4,7 @@ using System.Text.Json;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
 using Acacia.Editor.Diagnostics;
+using Acacia.Editor.Inspection;
 using Acacia.Editor.Packages;
 using Acacia.Editor.Undo;
 using Acacia.Editor.Viewports;
@@ -134,14 +135,23 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void NodeAssets_CreateNodeAssetSavesTheSubtreeAndReturnsItsPath()
+    public void NodeAssets_CreateNodeAssetSavesTheSubtreeAndReturnsItsId()
     {
         var bridge = new RecordingBridge();
+        var crate = AssetId.New();
+        bridge.ReturnValues[RouteIds.EDITOR_SESSION_ASSETS_GET_ASSET_AT_PATH] = new AssetInfo(
+            crate,
+            "Crate",
+            "assets/node-assets/Crate.acacia",
+            "NodeAsset",
+            [],
+            AssetState.Loaded
+        );
         bridge.ReturnValues[RouteIds.EDITOR_SESSION_NODE_ASSETS_CREATE_NODE_ASSET] = "assets/node-assets/Crate.acacia";
 
         using (EditorApi.InstallBridge(bridge))
         {
-            Assert.Equal("assets/node-assets/Crate.acacia", NodeAssets.CreateNodeAsset(default, "Crate"));
+            Assert.Equal(crate, NodeAssets.CreateNodeAsset(default, "Crate"));
         }
 
         var create = Assert.Single(bridge.Calls, call =>
@@ -149,6 +159,50 @@ public sealed partial class EditorApiSurfaceTests
         );
         Assert.Equal(default(NodeRef), create.Arguments["node"]);
         Assert.Equal("Crate", create.Arguments["name"]);
+        var lookup = Assert.Single(bridge.Calls, call => call.Api == RouteIds.EDITOR_SESSION_ASSETS_GET_ASSET_AT_PATH);
+        Assert.Equal("assets/node-assets/Crate.acacia", lookup.Arguments["path"]);
+    }
+
+    [Fact]
+    public void AssetsAreNamedByIdAndReachTheHostAsPaths()
+    {
+        var bridge = new RecordingBridge();
+        bridge.ReturnValues[RouteIds.EDITOR_SESSION_ASSETS_GET_PATH] = "assets/source";
+        bridge.ReturnValues[RouteIds.EDITOR_SESSION_NODE_ASSETS_INSTANTIATE] = new NodeRef("instance");
+        bridge.ReturnValues[RouteIds.PROJECT_LIGHTING_BAKE] = new EditorJobStart("job-1", "Baking scene lighting.");
+        var nodeAsset = AssetId.New();
+        var profile = AssetId.New();
+
+        using (EditorApi.InstallBridge(bridge))
+        {
+            Assert.Equal(new NodeRef("instance"), NodeAssets.Instantiate(nodeAsset));
+            EditorLighting.BakeScene(profile);
+        }
+
+        Assert.Equal(
+            new object?[] { nodeAsset, profile },
+            bridge
+                .Calls.Where(call => call.Api == RouteIds.EDITOR_SESSION_ASSETS_GET_PATH)
+                .Select(call => call.Arguments["id"])
+        );
+        var instantiate = Assert.Single(bridge.Calls, call =>
+            call.Api == RouteIds.EDITOR_SESSION_NODE_ASSETS_INSTANTIATE
+        );
+        Assert.Equal("assets/source", instantiate.Arguments["nodeAssetPath"]);
+        var bake = Assert.Single(bridge.Calls, call => call.Api == RouteIds.PROJECT_LIGHTING_BAKE);
+        Assert.Equal("assets/source", bake.Arguments["profile"]);
+    }
+
+    [Fact]
+    public void AnAssetsRevisionIsNoInspectorRevision()
+    {
+        using (EditorApi.InstallBridge(new RecordingBridge()))
+        {
+            var error = Assert.Throws<ArgumentException>(() =>
+                Inspector.SetValues(default(NodeRef), [], new EditorRevision("3fa9c0"))
+            );
+            Assert.Equal("'3fa9c0' is not a revision read through Inspector.", error.Message);
+        }
     }
 
     [Fact]
@@ -302,6 +356,10 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal("Acacia.Editor", typeof(EditorJobStart).Namespace);
 
         var transport = new RecordingTransport();
+        var profile = AssetId.New();
+        transport.ResponsesByApi[RouteIds.EDITOR_SESSION_ASSETS_GET_PATH] = HostSuccessString(
+            "assets/lighting/high.acaciadata"
+        );
         transport.ResponseJson = HostSuccessJobStart("\"session-1:4\"", "Baking reflection probes.");
 
         using (EditorApi.InstallNativeHost(transport))
@@ -317,11 +375,11 @@ public sealed partial class EditorApiSurfaceTests
             transport.ResponseJson = HostSuccessJobStart("\"session-1:5\"", "Baking scene lighting.");
             Assert.Equal(
                 new EditorJobStart("session-1:5", "Baking scene lighting."),
-                EditorLighting.BakeScene("assets/lighting/high.acaciadata")
+                EditorLighting.BakeScene(profile)
             );
         }
 
-        Assert.Equal(3, transport.RequestJsons.Count);
+        Assert.Equal(4, transport.RequestJsons.Count);
         using (var reflections = JsonDocument.Parse(transport.RequestJsons[0]))
         {
             Assert.Equal(
@@ -335,7 +393,7 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal(RouteIds.PROJECT_LIGHTING_BAKE, defaultScene.RootElement.GetProperty("api").GetString());
             Assert.Empty(defaultScene.RootElement.GetProperty("arguments").EnumerateObject());
         }
-        using (var profiledScene = JsonDocument.Parse(transport.RequestJsons[2]))
+        using (var profiledScene = JsonDocument.Parse(transport.RequestJsons[3]))
         {
             Assert.Equal(RouteIds.PROJECT_LIGHTING_BAKE, profiledScene.RootElement.GetProperty("api").GetString());
             Assert.Equal(
@@ -399,8 +457,8 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal("compile_runtime", stage.Stage);
         Assert.Equal(TimeSpan.FromMilliseconds(950.5), stage.Duration);
         var size = Assert.IsType<BundleSizeSummary>(report.BundleSize);
-        Assert.Equal(256UL, size.StaticLibBytes);
-        Assert.Equal(7552UL, size.TotalBytes);
+        Assert.Equal(256L, size.StaticLibBytes);
+        Assert.Equal(7552L, size.TotalBytes);
         Assert.Equal("groups/default.group", Assert.Single(size.Groups).Name);
     }
 
@@ -561,7 +619,7 @@ public sealed partial class EditorApiSurfaceTests
 
         using (EditorApi.InstallNativeHost(transport))
         {
-            var transform = WorldNodes.GetTransform3D(default);
+            var transform = WorldNodes.GetPose3D(default);
             Assert.Equal(new Vector3(1.0f, 2.0f, 3.0f), transform.Position);
             Assert.Equal(new Vector3(4.0f, 5.0f, 6.0f), transform.Scale);
 
@@ -679,7 +737,7 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Contains("acacia-core", state.Enabled);
             Assert.Contains(state.Packages, package => package.Id == "acacia-ui" && package.Enabled);
 
-            var selection = EnginePackages.SetEnabled(["acacia-ui", "acacia-rendering2d"]);
+            var selection = EnginePackages.SetRequested(["acacia-ui", "acacia-rendering2d"]);
             Assert.Equal(["acacia-ui"], selection.Requested);
             Assert.Contains("acacia-core", selection.Enabled);
         }

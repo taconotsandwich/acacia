@@ -91,7 +91,7 @@ public sealed class EditorMenuDeclarationsTests
                 new AssetActionContext(inspect, assetId, "assets/icon.png", new Dictionary<string, string>())
             );
             Assert.Equal($"{inspect}|{assetId}|assets/icon.png", DeclaredMenuRoots.LastInspected);
-            Assert.Throws<EditorHostException>(() => EditorCommands.Execute(inspect));
+            Assert.Throws<EditorHostException>(() => EditorCommandRegistry.Execute(inspect));
         });
     }
 }

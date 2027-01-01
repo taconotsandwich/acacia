@@ -16,12 +16,6 @@ namespace Acacia.Editor.Terrain3D;
 /// through <see cref="Undo.EditorUndo"/>. Calls while Play is active are refused with
 /// <see cref="InvalidOperationException"/>.
 /// </para>
-/// <para>
-/// Methods that take a <c>falloff</c> parameter share one curve selector for non-negative finite
-/// values: <c>0</c> selects constant falloff (<c>1.0</c> inside <c>radius</c>), <c>1</c> selects
-/// linear falloff (<c>1 - distance / radius</c>), and any other non-negative finite value (such as
-/// <c>2</c>) selects smoothstep falloff.
-/// </para>
 /// </remarks>
 public static class Terrain3DEditor
 {
@@ -50,10 +44,16 @@ public static class Terrain3DEditor
 
     /// <summary>
     /// Add <paramref name="delta"/> world-space metres to heights within <paramref name="radius"/>
-    /// of <paramref name="position"/> (positive raises, negative lowers), weighted by the
-    /// <paramref name="falloff"/> curve selector documented on <see cref="Terrain3DEditor"/>.
+    /// of <paramref name="position"/> (positive raises, negative lowers), weighted by
+    /// <paramref name="falloff"/>.
     /// </summary>
-    public static void AddHeight(NodeRef terrain, Vector3 position, float delta, float radius, float falloff)
+    public static void AddHeight(
+        NodeRef terrain,
+        Vector3 position,
+        float delta,
+        float radius,
+        Terrain3DFalloff falloff = Terrain3DFalloff.Smooth
+    )
     {
         EnsureEditMode();
         EditorApi.RequireBridge();
@@ -68,17 +68,22 @@ public static class Terrain3DEditor
             EditorApi.Arg("position", position),
             EditorApi.Arg("radius", radius),
             EditorApi.Arg("delta", delta),
-            EditorApi.Arg("falloff", falloff)
+            EditorApi.Arg("falloff", (float)falloff)
         );
     }
 
     /// <summary>
     /// Smooth terrain heights within <paramref name="radius"/> of <paramref name="position"/> by
     /// blending each vertex toward its 8-neighbour average scaled by <paramref name="strength"/>
-    /// (<c>[0, 1]</c>) and the <paramref name="falloff"/> curve selector documented on
-    /// <see cref="Terrain3DEditor"/> (default <c>2.0</c>, smoothstep).
+    /// (<c>[0, 1]</c>) and <paramref name="falloff"/>.
     /// </summary>
-    public static void Smooth(NodeRef terrain, Vector3 position, float radius, float strength, float falloff = 2.0f)
+    public static void Smooth(
+        NodeRef terrain,
+        Vector3 position,
+        float radius,
+        float strength,
+        Terrain3DFalloff falloff = Terrain3DFalloff.Smooth
+    )
     {
         EnsureEditMode();
         EditorApi.RequireBridge();
@@ -93,7 +98,7 @@ public static class Terrain3DEditor
             EditorApi.Arg("position", position),
             EditorApi.Arg("radius", radius),
             EditorApi.Arg("strength", strength),
-            EditorApi.Arg("falloff", falloff)
+            EditorApi.Arg("falloff", (float)falloff)
         );
     }
 
@@ -101,8 +106,7 @@ public static class Terrain3DEditor
     /// Flatten terrain heights within <paramref name="radius"/> of <paramref name="position"/>
     /// toward world-space <paramref name="targetHeight"/>. <paramref name="strength"/>
     /// (<c>[0, 1]</c>) scales the blend toward <paramref name="targetHeight"/>, and
-    /// <paramref name="falloff"/> shapes the edge using the curve selector documented on
-    /// <see cref="Terrain3DEditor"/> (default <c>1.0</c>, linear).
+    /// <paramref name="falloff"/> shapes the edge.
     /// </summary>
     public static void Flatten(
         NodeRef terrain,
@@ -110,7 +114,7 @@ public static class Terrain3DEditor
         float targetHeight,
         float radius,
         float strength,
-        float falloff = 1.0f
+        Terrain3DFalloff falloff = Terrain3DFalloff.Smooth
     )
     {
         EnsureEditMode();
@@ -128,14 +132,14 @@ public static class Terrain3DEditor
             EditorApi.Arg("radius", radius),
             EditorApi.Arg("targetHeight", targetHeight),
             EditorApi.Arg("strength", strength),
-            EditorApi.Arg("falloff", falloff)
+            EditorApi.Arg("falloff", (float)falloff)
         );
     }
 
     /// <summary>
     /// Paint splatmap layer <paramref name="layerIndex"/> within <paramref name="radius"/> of
-    /// <paramref name="position"/>, scaled by <paramref name="strength"/> (<c>[0, 1]</c>) and the
-    /// <paramref name="falloff"/> curve selector documented on <see cref="Terrain3DEditor"/>.
+    /// <paramref name="position"/>, scaled by <paramref name="strength"/> (<c>[0, 1]</c>) and
+    /// <paramref name="falloff"/>.
     /// <paramref name="layerIndex"/> must be in <c>[0, Terrain3D.MaxLayers)</c>; bounds against the
     /// terrain asset's configured layer count are validated by the editor host.
     /// </summary>
@@ -145,7 +149,7 @@ public static class Terrain3DEditor
         int layerIndex,
         float radius,
         float strength,
-        float falloff
+        Terrain3DFalloff falloff = Terrain3DFalloff.Smooth
     )
     {
         EnsureEditMode();
@@ -175,7 +179,7 @@ public static class Terrain3DEditor
             EditorApi.Arg("radius", radius),
             EditorApi.Arg("layerIndex", layerIndex),
             EditorApi.Arg("strength", strength),
-            EditorApi.Arg("falloff", falloff)
+            EditorApi.Arg("falloff", (float)falloff)
         );
     }
 
@@ -244,11 +248,11 @@ public static class Terrain3DEditor
         }
     }
 
-    private static void ValidateFalloff(float falloff)
+    private static void ValidateFalloff(Terrain3DFalloff falloff)
     {
-        if (!float.IsFinite(falloff) || falloff < 0.0f)
+        if (!Enum.IsDefined(falloff))
         {
-            throw new ArgumentException("falloff must be non-negative finite", nameof(falloff));
+            throw new ArgumentException("falloff must be a declared Terrain3DFalloff", nameof(falloff));
         }
     }
 }

@@ -19,7 +19,7 @@ namespace Acacia.SourceGenerator
     public partial class BehaviourRegistrationGenerator
     {
         private const string EditorNamespace = "Acacia.Editor";
-        private const string EditorTableType = EditorNamespace + ".EditorDeclarationTable";
+        private const string EditorTableType = EditorNamespace + ".CompilerServices.EditorDeclarationTable";
 
         // The Compile item metadata the managed-sources catalog gives a source
         // an engine package owns: clauses joined by ',' that each need one of
@@ -436,27 +436,28 @@ namespace Acacia.SourceGenerator
                     continue;
                 }
 
-                if (attributeClass is null || attributeClass.ContainingNamespace?.ToDisplayString() != EditorNamespace)
-                    continue;
-
-                if (attributeClass.Name == "MenuItemAttribute")
+                string? attributeNamespace = attributeClass?.ContainingNamespace?.ToDisplayString();
+                if (attributeNamespace == EditorWindowsNamespace && attributeClass!.Name == "MenuItemAttribute")
                 {
                     AddEditorMenuItem(compilation, scan, menus, method, attribute);
                     continue;
                 }
 
-                if (attributeClass.Name == "ShortcutAttribute")
+                if (attributeNamespace == EditorWindowsNamespace && attributeClass!.Name == "ShortcutAttribute")
                 {
                     AddEditorShortcut(compilation, scan, menus, method, attribute, windowBase);
                     continue;
                 }
 
-                int hookIndex = Array.FindIndex(EditorHookAttributes, entry => entry.Key == attributeClass.Name);
+                if (attributeNamespace != EditorNamespace)
+                    continue;
+
+                int hookIndex = Array.FindIndex(EditorHookAttributes, entry => entry.Key == attributeClass!.Name);
                 if (hookIndex < 0)
                     continue;
 
                 string label =
-                    "[" + attributeClass.Name.Substring(0, attributeClass.Name.Length - "Attribute".Length) + "]";
+                    "[" + attributeClass!.Name.Substring(0, attributeClass.Name.Length - "Attribute".Length) + "]";
                 string? run = EditorHookDelegateExpression(
                     compilation,
                     scan,
@@ -568,7 +569,7 @@ namespace Acacia.SourceGenerator
             {
                 if (compilation.IsSymbolAccessibleWithin(method, compilation.Assembly))
                     return "static () => " + type + "." + method.Name + "()";
-                return "global::Acacia.Editor.EditorDeclarationTable.StaticAction(typeof("
+                return "global::Acacia.Editor.CompilerServices.EditorDeclarationTable.StaticAction(typeof("
                     + type
                     + "), "
                     + SymbolDisplay.FormatLiteral(method.Name, true)
@@ -580,7 +581,7 @@ namespace Acacia.SourceGenerator
                 return "static (" + reasonCodeType + " reason) => " + type + "." + method.Name + "(reason)";
 
             string helper = hookName is "CodeLoaded" or "CodeInitializing" ? "StaticLoadHook" : "StaticUnloadHook";
-            return "global::Acacia.Editor.EditorDeclarationTable."
+            return "global::Acacia.Editor.CompilerServices.EditorDeclarationTable."
                 + helper
                 + "(typeof("
                 + type
@@ -635,20 +636,26 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("#nullable enable");
             sb.AppendLine();
             sb.AppendLine(
-                "[assembly: global::Acacia.Editor.EditorDeclarationTableAttribute(typeof(global::Acacia.Generated."
-                    + "EditorDeclarations))]"
+                "[assembly: global::Acacia.Editor.CompilerServices.EditorDeclarationTableAttribute("
+                    + "typeof(global::Acacia.Generated.EditorDeclarations))]"
             );
             sb.AppendLine();
             sb.AppendLine("namespace Acacia.Generated");
             sb.AppendLine("{");
-            sb.AppendLine("    file sealed class EditorDeclarations : global::Acacia.Editor.EditorDeclarationSource");
+            sb.AppendLine(
+                "    file sealed class EditorDeclarations : "
+                    + "global::Acacia.Editor.CompilerServices.EditorDeclarationSource"
+            );
             sb.AppendLine("    {");
-            sb.AppendLine("        public override void Declare(global::Acacia.Editor.EditorDeclarationTable table)");
+            sb.AppendLine(
+                "        public override void Declare("
+                    + "global::Acacia.Editor.CompilerServices.EditorDeclarationTable table)"
+            );
             sb.AppendLine("        {");
             foreach (EditorHookModel hook in scan.Hooks)
             {
                 sb.Append(TableCall(hook))
-                    .Append("Hook(global::Acacia.Editor.EditorHook.")
+                    .Append("Hook(global::Acacia.Editor.CompilerServices.EditorHook.")
                     .Append(EditorHookAttributes[hook.HookIndex].Value)
                     .Append(", ")
                     .Append(SymbolDisplay.FormatLiteral(hook.TypeName, true))

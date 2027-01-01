@@ -7,7 +7,7 @@ namespace Acacia.Editor.Graphs;
 /// <summary>Handle addressing one open editor graph session across routes.</summary>
 public readonly record struct GraphSessionHandle
 {
-    public GraphSessionHandle(GraphSessionId id, AssetId assetId)
+    internal GraphSessionHandle(GraphSessionId id, AssetId assetId)
     {
         Id = id;
         AssetId = assetId;
@@ -67,7 +67,7 @@ public readonly record struct GraphSessionHandle
             )
         );
 
-    public GraphEditOutcome MoveNode(NodeId node, Vector2 position) =>
+    public GraphEditOutcome MoveNode(GraphNodeId node, Vector2 position) =>
         GraphJson.DecodeEditOutcome(
             GraphEditor.InvokeJson(
                 RouteIds.EDITOR_SESSION_GRAPH_MOVE_NODE,
@@ -86,7 +86,7 @@ public readonly record struct GraphSessionHandle
         return reply.ValueKind == JsonValueKind.Null ? null : GraphJson.DecodeEditOutcome(reply);
     }
 
-    public GraphEditOutcome ConnectPorts(PortId from, PortId to) =>
+    public GraphEditOutcome Connect(GraphPortId from, GraphPortId to) =>
         GraphJson.DecodeEditOutcome(
             GraphEditor.InvokeJson(
                 RouteIds.EDITOR_SESSION_GRAPH_CONNECT_PORTS,
@@ -96,7 +96,7 @@ public readonly record struct GraphSessionHandle
             )
         );
 
-    public GraphEditOutcome DisconnectEdge(EdgeId edge) =>
+    public GraphEditOutcome Disconnect(GraphEdgeId edge) =>
         GraphJson.DecodeEditOutcome(
             GraphEditor.InvokeJson(
                 RouteIds.EDITOR_SESSION_GRAPH_DISCONNECT_EDGE,
@@ -105,7 +105,8 @@ public readonly record struct GraphSessionHandle
             )
         );
 
-    public GraphEditOutcome SetNodeProperty(NodeId node, string property, string value) =>
+    /// <summary>Sets a node property from its text form, as a person would type it.</summary>
+    public GraphEditOutcome SetNodePropertyText(GraphNodeId node, string property, string value) =>
         GraphJson.DecodeEditOutcome(
             GraphEditor.InvokeJson(
                 RouteIds.EDITOR_SESSION_GRAPH_SET_NODE_PROPERTY,
@@ -134,7 +135,8 @@ public readonly record struct GraphSessionHandle
             )
         );
 
-    public GraphEditorSnapshot RevealNode(GraphId graph, NodeId node) =>
+    /// <summary>Opens the session that shows <paramref name="graph"/> and frames the node in it.</summary>
+    public static GraphEditorSnapshot RevealNode(GraphId graph, GraphNodeId node) =>
         GraphJson.DecodeSnapshot(
             GraphEditor.InvokeJson(
                 RouteIds.EDITOR_SESSION_GRAPH_REVEAL_NODE,
@@ -143,18 +145,19 @@ public readonly record struct GraphSessionHandle
             )
         );
 
-    public GraphEditOutcome AddVariable(string dataType, string? name = null, string? defaultValue = null) =>
+    /// <summary>Creates a variable; <paramref name="defaultText"/> is the text form of its default value.</summary>
+    public GraphEditOutcome CreateVariable(string dataType, string? name = null, string? defaultText = null) =>
         GraphJson.DecodeEditOutcome(
             GraphEditor.InvokeJson(
                 RouteIds.EDITOR_SESSION_GRAPH_ADD_VARIABLE,
                 EditorApi.Arg("dataType", dataType),
                 EditorApi.Arg("name", name),
-                EditorApi.Arg("defaultValue", defaultValue),
+                EditorApi.Arg("defaultValue", defaultText),
                 EditorApi.Arg("session", Id.ToString())
             )
         );
 
-    public GraphEditOutcome RenameVariable(VariableId variable, string name) =>
+    public GraphEditOutcome RenameVariable(GraphVariableId variable, string name) =>
         GraphJson.DecodeEditOutcome(
             GraphEditor.InvokeJson(
                 RouteIds.EDITOR_SESSION_GRAPH_RENAME_VARIABLE,
@@ -164,7 +167,14 @@ public readonly record struct GraphSessionHandle
             )
         );
 
-    public GraphEditOutcome SetVariableDefault(VariableId variable, string? value = null, int? component = null) =>
+    /// <summary>
+    /// Sets a variable's default value from its text form, or one <paramref name="component"/> of it.
+    /// </summary>
+    public GraphEditOutcome SetVariableDefaultText(
+        GraphVariableId variable,
+        string? value = null,
+        int? component = null
+    ) =>
         GraphJson.DecodeEditOutcome(
             GraphEditor.InvokeJson(
                 RouteIds.EDITOR_SESSION_GRAPH_SET_VARIABLE_DEFAULT,
@@ -175,7 +185,7 @@ public readonly record struct GraphSessionHandle
             )
         );
 
-    public GraphEditOutcome RemoveVariable(VariableId variable) =>
+    public GraphEditOutcome DeleteVariable(GraphVariableId variable) =>
         GraphJson.DecodeEditOutcome(
             GraphEditor.InvokeJson(
                 RouteIds.EDITOR_SESSION_GRAPH_REMOVE_VARIABLE,
@@ -193,10 +203,11 @@ public readonly record struct GraphSessionHandle
         return DecodeJson<GraphLiveState>(reply);
     }
 
-    public void SetDebugTarget(string? entity) =>
+    /// <summary>Pins live debugging to one running node; null follows the selection again.</summary>
+    public void SetDebugTarget(NodeId? entity) =>
         GraphEditor.InvokeVoid(
             RouteIds.EDITOR_SESSION_GRAPH_SET_DEBUG_TARGET,
-            EditorApi.Arg("entity", entity),
+            EditorApi.Arg("entity", entity?.ToString()),
             EditorApi.Arg("session", Id.ToString())
         );
 
@@ -231,7 +242,7 @@ public readonly record struct GraphSessionHandle
         return DecodeJson<IReadOnlyList<NodeKindDescriptor>>(reply);
     }
 
-    public IReadOnlyList<GraphNodePreviewAnswer> NodePreviews(IReadOnlyList<NodeId>? nodes = null)
+    public IReadOnlyList<GraphNodePreviewAnswer> NodePreviews(IReadOnlyList<GraphNodeId>? nodes = null)
     {
         object? encodedNodes = nodes is null
             ? null
@@ -253,7 +264,8 @@ public readonly record struct GraphSessionHandle
         {
             return GraphJson.ToWireValue(GraphJson.SerializeToElement(value));
         }
-        catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException)
+        catch (Exception ex)
+            when (ex is JsonException or FormatException or InvalidOperationException and not GraphEditorException)
         {
             throw GraphJson.Fail(new GraphEditorError.EncodeRequest(ex.Message), ex.Message, ex);
         }
@@ -265,7 +277,8 @@ public readonly record struct GraphSessionHandle
         {
             return GraphJson.Deserialize<T>(value);
         }
-        catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException)
+        catch (Exception ex)
+            when (ex is JsonException or FormatException or InvalidOperationException and not GraphEditorException)
         {
             throw GraphJson.Fail(new GraphEditorError.DecodeResponse(ex.Message), ex.Message, ex);
         }

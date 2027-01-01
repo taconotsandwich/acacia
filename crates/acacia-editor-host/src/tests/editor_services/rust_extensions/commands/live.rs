@@ -30,34 +30,34 @@ public static class LiveCommandsFromCSharpFixture
     [OnCodeInitializing]
     private static void Init()
     {{
-        EditorCommands.Register(
+        EditorCommandRegistry.Register(
             new CommandDescriptor("fixture.cs.nested-target", "Nested Target", "Fixture", "Nested C# target"),
             ctx => Log("nested:" + (ctx.Arguments.TryGetValue("tag", out var value) ? value : "none")));
-        EditorCommands.Register(
+        EditorCommandRegistry.Register(
             new CommandDescriptor("fixture.cs.throws-invalid", "Throws Invalid", "Fixture", "Throws"),
             _ => throw new InvalidOperationException("inner boom"));
-        EditorCommands.Register(
+        EditorCommandRegistry.Register(
             new CommandDescriptor("fixture.cs.throws-state", "Throws State", "Fixture", "Throws state"),
             _ => throw new EditorHostException(EditorHostErrorKind.State, "custom state refusal"));
-        EditorCommands.Register(
+        EditorCommandRegistry.Register(
             new CommandDescriptor("fixture.cs.probe", "Probe Host Commands", "Fixture", "Calls EditorCommands"),
             _ =>
             {{
-                var all = EditorCommands.GetRegisteredCommands();
+                var all = EditorCommandRegistry.GetAll();
                 Log("has-rust-cmd=" + all.Any(c => c.Id == "menu:Fixture/Rust Command"));
                 Log("has-cs-cmd=" + all.Any(c => c.Id == "fixture.cs.probe"));
 
-                var found = EditorCommands.Search("rust command");
+                var found = EditorCommandRegistry.Search("rust command");
                 Log("search=" + string.Join(",", found.Select(c => c.Id)));
 
-                var menus = EditorCommands.GetRegisteredMenuItems();
+                var menus = EditorCommandRegistry.GetAllMenuItems();
                 Log("has-rust-menu=" + menus.Any(m => m.Path == "Fixture/Rust Command"));
 
-                var shortcuts = EditorCommands.GetRegisteredShortcuts();
+                var shortcuts = EditorCommandRegistry.GetAllShortcuts();
                 Log("has-rust-shortcut=" + shortcuts.Any(s => s.CommandId == "fixture.rust.shortcut"));
 
-                EditorCommands.Execute("menu:Fixture/Rust Command");
-                EditorCommands.Execute(
+                EditorCommandRegistry.Execute("menu:Fixture/Rust Command");
+                EditorCommandRegistry.Execute(
                     new CommandContext(
                         "fixture.cs.nested-target",
                         new Dictionary<string, string> {{ ["tag"] = "from-cs" }}
@@ -66,7 +66,7 @@ public static class LiveCommandsFromCSharpFixture
 
                 try
                 {{
-                    EditorCommands.Execute("fixture.unknown.missing");
+                    EditorCommandRegistry.Execute("fixture.unknown.missing");
                     Log("unknown=unexpected-success");
                 }}
                 catch (EditorBridgeUnavailableException ex)
@@ -76,7 +76,7 @@ public static class LiveCommandsFromCSharpFixture
 
                 try
                 {{
-                    EditorCommands.Execute("fixture.cs.throws-invalid");
+                    EditorCommandRegistry.Execute("fixture.cs.throws-invalid");
                     Log("throws-invalid=unexpected-success");
                 }}
                 catch (EditorHostException ex)
@@ -86,7 +86,7 @@ public static class LiveCommandsFromCSharpFixture
 
                 try
                 {{
-                    EditorCommands.Execute("fixture.cs.throws-state");
+                    EditorCommandRegistry.Execute("fixture.cs.throws-state");
                     Log("throws-state=unexpected-success");
                 }}
                 catch (EditorHostException ex)
@@ -137,7 +137,7 @@ public static class LiveCommandsFromCSharpFixture
             "throws-invalid=HostFailure:True",
             "throws-state=State:True",
         ],
-        "C# EditorCommands.* must see and execute commands across all providers via the host"
+        "C# EditorCommandRegistry.* must see and execute commands across all providers via the host"
     );
     assert_eq!(&fixture.calls()[2..], ["first:menu"]);
     services.shutdown_with_host();
@@ -160,6 +160,7 @@ fn commands_execute_checks_validators_against_present_state_without_tick() {
     let source = format!(
         r#"
 using Acacia.Editor;
+using Acacia.Editor.Windows;
 using Acacia.Editor.World;
 
 public static class LiveValidatorFixture

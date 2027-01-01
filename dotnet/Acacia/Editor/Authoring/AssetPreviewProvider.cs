@@ -7,22 +7,30 @@ namespace Acacia.Editor.Authoring;
 /// </summary>
 public abstract class AssetPreviewProvider
 {
-    public abstract AssetPreviewProviderDescriptor Descriptor { get; }
+    protected abstract AssetPreviewProviderDescriptor Descriptor { get; }
 
     /// <summary>
     /// Start previewing an asset. The editor holds one preview at a time and releases the last one first.
     /// </summary>
-    public abstract AssetPreviewAnswer Open(AssetPreviewRequest request);
+    protected abstract AssetPreviewAnswer Open(AssetPreviewRequest request);
 
     /// <summary>
     /// Report how far the preview <paramref name="request"/> has come, on each tick while it is pending.
     /// </summary>
-    public abstract AssetPreviewAnswer Poll(ulong request);
+    protected abstract AssetPreviewAnswer Poll(ulong request);
 
     /// <summary>
     /// Free what the preview <paramref name="request"/> holds. The asset changed,
     /// the panel closed, the project closed or this code is reloading. It may
     /// have failed or been released already.
     /// </summary>
-    public abstract void Release(ulong request);
+    protected abstract void Release(ulong request);
+
+    internal AssetPreviewProviderDescriptor CallDescriptor() => Descriptor;
+
+    internal AssetPreviewAnswer CallOpen(AssetPreviewRequest request) => Open(request);
+
+    internal AssetPreviewAnswer CallPoll(ulong request) => Poll(request);
+
+    internal void CallRelease(ulong request) => Release(request);
 }

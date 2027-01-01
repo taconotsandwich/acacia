@@ -10,7 +10,7 @@ using Acacia.Engine.UI;
 // managed API, so both are held to the same behavior of the host routes.
 [EditorWindow(
     "fixture.audio-documents",
-    Title = "Audio Documents",
+    DisplayName = "Audio Documents",
     Category = "Tools",
     Dock = DockArea.Right,
     Opens = new[]
@@ -29,7 +29,7 @@ public sealed class AudioDocumentsWindow : EditorWindow
     private string path = "";
     private string saved = "";
     private string? draft;
-    private string revision = "";
+    private EditorRevision revision;
     private bool conflict;
     private string diagnostics = "";
 
@@ -61,8 +61,8 @@ public sealed class AudioDocumentsWindow : EditorWindow
         OnClick("audio-doc-close", CloseDocument);
     }
 
-    protected override void OnAssetOpened(string assetId, string path) =>
-        Open(AssetId.Parse(assetId), path);
+    protected override void OnAssetOpened(AssetId asset, string path) =>
+        Open(asset, path);
 
     private void OnClick(string id, Action run) =>
         gui!.OnAction(id, action =>

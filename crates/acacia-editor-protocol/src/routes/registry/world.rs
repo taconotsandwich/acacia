@@ -186,7 +186,7 @@ route_group! {
         arguments: [
             ("node", "string NodeId", true, "Child node id."),
             ("newParent", "string NodeId | omitted", false, "New parent node id. Omit to move to root."),
-            ("options", "object { mode: \"KeepWorldTransform\" | \"KeepLocalTransform\", siblingIndex?: int }",
+            ("options", "object { mode: \"KeepWorldPose\" | \"KeepLocalPose\", siblingIndex?: int }",
                 false, "Which transform the node keeps, and its index among the new parent's children; past the \
                 last child, or omitted, puts it last. Defaults to keeping the local transform."),
         ],

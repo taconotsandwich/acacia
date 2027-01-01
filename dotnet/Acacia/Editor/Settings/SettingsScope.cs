@@ -5,7 +5,4 @@ public enum SettingsScope
 {
     /// <summary>In the project, shared by everyone who opens it.</summary>
     Project,
-
-    /// <summary>Outside the project, for the current user of this project only.</summary>
-    User,
 }

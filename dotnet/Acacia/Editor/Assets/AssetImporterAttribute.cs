@@ -15,10 +15,10 @@ public sealed class AssetImporterAttribute : Attribute
     public string Id { get; }
 
     /// <summary>
-    /// The importer's algorithm version, defaulting to 0. Rebuilding code without
-    /// changing it keeps existing results until a reimport.
+    /// The importer's version, any text without surrounding whitespace. Rebuilding code
+    /// without changing it keeps existing results until a reimport.
     /// </summary>
-    public int Version { get; set; }
+    public string Version { get; set; } = "0";
 
     /// <summary>The source file extensions the importer owns, with or without the leading dot.</summary>
     public string[] Extensions { get; set; } = Array.Empty<string>();

@@ -140,7 +140,7 @@ public sealed class ManagedAssetPostprocessorsTests
     {
         public static AssetChanges? Last { get; private set; }
 
-        public override void OnPostprocessAllAssets(AssetChanges changes)
+        protected override void OnPostprocessAllAssets(AssetChanges changes)
         {
             Last = changes;
             Log.Add($"atlas {changes.Changes.Count(change => change.Kind == AssetChangeKind.Imported)}");
@@ -149,7 +149,7 @@ public sealed class ManagedAssetPostprocessorsTests
 
     internal sealed class RefusePostprocessor : AssetPostprocessor
     {
-        public override void OnPostprocessAllAssets(AssetChanges changes)
+        protected override void OnPostprocessAllAssets(AssetChanges changes)
         {
             Log.Add("refuse");
             if (changes.Changes.Any(change => change.Kind == AssetChangeKind.Imported && change.Asset == Hero))
@@ -159,6 +159,6 @@ public sealed class ManagedAssetPostprocessorsTests
 
     internal sealed class ThumbnailsPostprocessor : AssetPostprocessor
     {
-        public override void OnPostprocessAllAssets(AssetChanges changes) => Log.Add("thumbnails");
+        protected override void OnPostprocessAllAssets(AssetChanges changes) => Log.Add("thumbnails");
     }
 }

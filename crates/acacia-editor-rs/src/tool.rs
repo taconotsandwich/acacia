@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 #[cfg(feature = "plugin")]
 use acacia_editor_protocol::viewport::ToolView;
-use acacia_editor_protocol::viewport::{ShapeValidationError, ToolShape};
+use acacia_editor_protocol::viewport::{GizmoDepthMode, ShapeValidationError, ToolShape};
 use acacia_input_core::Key;
 
 pub use acacia_editor_protocol::viewport::{
@@ -71,13 +71,19 @@ impl ToolDrawContext {
         Ok(())
     }
 
-    pub fn line(&mut self, from: [f32; 3], to: [f32; 3], color: [f32; 4], overlay: bool) -> Result<(), ToolDrawError> {
+    pub fn line(
+        &mut self,
+        from: [f32; 3],
+        to: [f32; 3],
+        color: [f32; 4],
+        depth_mode: GizmoDepthMode,
+    ) -> Result<(), ToolDrawError> {
         finite(from.iter().chain(&to).chain(&color))?;
         self.push(ToolShape::Line {
             from,
             to,
             color,
-            overlay,
+            depth_mode,
         })
     }
 
@@ -87,7 +93,7 @@ impl ToolDrawContext {
         b: [f32; 3],
         c: [f32; 3],
         color: [f32; 4],
-        overlay: bool,
+        depth_mode: GizmoDepthMode,
     ) -> Result<(), ToolDrawError> {
         finite(a.iter().chain(&b).chain(&c).chain(&color))?;
         self.push(ToolShape::Triangle {
@@ -95,7 +101,7 @@ impl ToolDrawContext {
             b,
             c,
             color,
-            overlay,
+            depth_mode,
         })
     }
 
@@ -105,7 +111,7 @@ impl ToolDrawContext {
         center: [f32; 3],
         size: [f32; 3],
         color: [f32; 4],
-        overlay: bool,
+        depth_mode: GizmoDepthMode,
     ) -> Result<(), ToolDrawError> {
         finite(center.iter().chain(&size).chain(&color))?;
         self.push(ToolShape::WireBox {
@@ -113,7 +119,7 @@ impl ToolDrawContext {
             rotation: None,
             size,
             color,
-            overlay,
+            depth_mode,
         })
     }
 
@@ -125,7 +131,7 @@ impl ToolDrawContext {
         rotation: [f32; 4],
         size: [f32; 3],
         color: [f32; 4],
-        overlay: bool,
+        depth_mode: GizmoDepthMode,
     ) -> Result<(), ToolDrawError> {
         finite(center.iter().chain(&rotation).chain(&size).chain(&color))?;
         non_zero(&rotation, "rotation")?;
@@ -134,7 +140,7 @@ impl ToolDrawContext {
             rotation: Some(rotation),
             size,
             color,
-            overlay,
+            depth_mode,
         })
     }
 
@@ -146,7 +152,7 @@ impl ToolDrawContext {
         rotation: Option<[f32; 4]>,
         radius: f32,
         color: [f32; 4],
-        overlay: bool,
+        depth_mode: GizmoDepthMode,
     ) -> Result<(), ToolDrawError> {
         finite(
             center
@@ -163,7 +169,7 @@ impl ToolDrawContext {
             rotation,
             radius,
             color,
-            overlay,
+            depth_mode,
         })
     }
 
@@ -174,7 +180,7 @@ impl ToolDrawContext {
         normal: [f32; 3],
         radius: f32,
         color: [f32; 4],
-        overlay: bool,
+        depth_mode: GizmoDepthMode,
     ) -> Result<(), ToolDrawError> {
         finite(center.iter().chain(&normal).chain(&[radius]).chain(&color))?;
         non_zero(&normal, "normal")?;
@@ -183,7 +189,7 @@ impl ToolDrawContext {
             normal,
             radius,
             color,
-            overlay,
+            depth_mode,
         })
     }
 

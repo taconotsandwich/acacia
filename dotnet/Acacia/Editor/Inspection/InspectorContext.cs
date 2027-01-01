@@ -6,5 +6,5 @@ namespace Acacia.Editor.Inspection;
 public sealed record InspectorContext(
     IReadOnlyList<NodeRef> Nodes,
     IReadOnlyList<InspectorComponentState> Components,
-    ulong Revision
+    EditorRevision Revision
 );

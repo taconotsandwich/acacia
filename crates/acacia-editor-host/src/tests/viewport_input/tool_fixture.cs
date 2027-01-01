@@ -12,7 +12,7 @@ public static class ToolFixture
     internal static void Log(string message) => System.IO.File.AppendAllText(MARKER, message + "\n");
 }
 
-[EditorTool("fixture.tool.drag", Name = "Drag", Icon = "assets/icons/drag.png")]
+[EditorTool("fixture.tool.drag", DisplayName = "Drag", Icon = "assets/icons/drag.png")]
 public sealed class DragTool : EditorTool
 {
     private int drags;
@@ -48,7 +48,7 @@ public sealed class DragTool : EditorTool
     protected override void OnWillBeDeactivated() => ToolFixture.Log("drag:deactivated");
 }
 
-[EditorTool("fixture.tool.escape", Name = "Escape", Icon = "assets/icons/escape.png")]
+[EditorTool("fixture.tool.escape", DisplayName = "Escape", Icon = "assets/icons/escape.png")]
 public sealed class EscapeTool : EditorTool
 {
     protected override ToolResponse OnKey(in ToolKeyEvent e)
@@ -60,7 +60,7 @@ public sealed class EscapeTool : EditorTool
     protected override void OnWillBeDeactivated() => ToolFixture.Log("escape:deactivated");
 }
 
-[EditorTool("fixture.tool.ignore", Name = "Ignore", Icon = "assets/icons/ignore.png")]
+[EditorTool("fixture.tool.ignore", DisplayName = "Ignore", Icon = "assets/icons/ignore.png")]
 public sealed class IgnoreTool : EditorTool
 {
     protected override ToolResponse OnPointer(in ToolPointerEvent e)
@@ -70,7 +70,7 @@ public sealed class IgnoreTool : EditorTool
     }
 }
 
-[EditorTool("fixture.tool.camera", Name = "Camera", Icon = "assets/icons/camera.png", ComponentTarget = typeof(Camera3D))]
+[EditorTool("fixture.tool.camera", DisplayName = "Camera", Icon = "assets/icons/camera.png", ComponentTarget = typeof(Camera3D))]
 public sealed class CameraTool : EditorTool
 {
     protected override void OnActivated() => ToolFixture.Log("camera:activated");
@@ -78,13 +78,13 @@ public sealed class CameraTool : EditorTool
     protected override void OnWillBeDeactivated() => ToolFixture.Log("camera:deactivated");
 }
 
-[EditorTool("fixture.tool.unavailable", Name = "Unavailable", Icon = "assets/icons/unavailable.png")]
+[EditorTool("fixture.tool.unavailable", DisplayName = "Unavailable", Icon = "assets/icons/unavailable.png")]
 public sealed class UnavailableTool : EditorTool
 {
-    public override bool IsAvailable() => Selection.Nodes.Count < 0;
+    protected override bool IsAvailable() => Selection.Nodes.Count < 0;
 }
 
-[EditorTool("fixture.tool.scope", Name = "Scoped Drag", Icon = "assets/icons/drag.png")]
+[EditorTool("fixture.tool.scope", DisplayName = "Scoped Drag", Icon = "assets/icons/drag.png")]
 public sealed class ScopedDragTool : EditorTool
 {
     private Acacia.Editor.Undo.OperationScope? scope;
@@ -117,6 +117,6 @@ public sealed class ScopedDragTool : EditorTool
     {
         var previous = scope;
         scope = null;
-        previous?.Dispose();
+        previous?.Complete();
     }
 }

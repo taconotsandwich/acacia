@@ -33,7 +33,7 @@ public sealed partial class EditorAssetsTests
     {
         var transport = new FieldEditTransport();
         var id = AssetId.New();
-        string revision;
+        EditorRevision revision;
 
         using (EditorApi.InstallNativeHost(transport))
         {
@@ -51,7 +51,7 @@ public sealed partial class EditorAssetsTests
             );
         }
 
-        Assert.Equal(FieldEditTransport.Revision, revision);
+        Assert.Equal(FieldEditTransport.Revision, revision.ToString());
         var arguments = transport.EditArguments!.Value;
         Assert.Equal(id.ToString(), arguments.GetProperty("id").GetString());
         Assert.Equal(FieldEditTransport.Revision, arguments.GetProperty("revision").GetString());

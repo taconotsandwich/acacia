@@ -148,7 +148,7 @@ public sealed class ManagedBuildProcessorsTests
         Assert.Equal(new BuildProfileId("ios-sim-release-server"), profile.Id);
         Assert.Equal(RuntimeRole.Server, profile.Role);
         Assert.Equal("iOS Simulator", profile.Name);
-        Assert.Equal(BuildTarget.IosSimulator, profile.Target);
+        Assert.Equal(BuildTarget.IOSSimulator, profile.Target);
         Assert.Equal(BuildConfiguration.Release, profile.Configuration);
         Assert.False(profile.Development);
         Assert.Equal("artifacts/player", profile.OutputPath);
@@ -200,15 +200,15 @@ public sealed class ManagedBuildProcessorsTests
             Assert.Equal(TimeSpan.FromMilliseconds(950.5), stage.Duration);
             var size = Assert.IsType<BundleSizeSummary>(report.BundleSize);
             Assert.Equal("artifacts/player", size.Root);
-            Assert.Equal(4096UL, size.ExeBytes);
-            Assert.Equal(256UL, size.StaticLibBytes);
-            Assert.Equal(2048UL, size.ScriptsBytes);
-            Assert.Equal(1024UL, size.DataBytes);
+            Assert.Equal(4096L, size.ExeBytes);
+            Assert.Equal(256L, size.StaticLibBytes);
+            Assert.Equal(2048L, size.ScriptsBytes);
+            Assert.Equal(1024L, size.DataBytes);
             var group = Assert.Single(size.Groups);
             Assert.Equal("groups/default.group", group.Name);
-            Assert.Equal(512UL, group.Bytes);
-            Assert.Equal(128UL, size.OtherBytes);
-            Assert.Equal(7552UL, size.TotalBytes);
+            Assert.Equal(512L, group.Bytes);
+            Assert.Equal(128L, size.OtherBytes);
+            Assert.Equal(7552L, size.TotalBytes);
         }
     }
 
@@ -328,13 +328,13 @@ public sealed class ManagedBuildProcessorsTests
 
         public static BuildReport? LastReport { get; private set; }
 
-        public override void OnPreprocessBuild(BuildProfile profile)
+        protected override void OnPreprocessBuild(BuildProfile profile)
         {
             LastProfile = profile;
             Log.Add("stamp pre");
         }
 
-        public override void OnPostprocessBuild(BuildReport report)
+        protected override void OnPostprocessBuild(BuildReport report)
         {
             LastReport = report;
             Log.Add("stamp post");
@@ -343,14 +343,14 @@ public sealed class ManagedBuildProcessorsTests
 
     internal sealed class RefuseProcessor : BuildProcessor
     {
-        public override void OnPreprocessBuild(BuildProfile profile)
+        protected override void OnPreprocessBuild(BuildProfile profile)
         {
             Log.Add("refuse pre");
             if (profile.Name == "Refused")
                 throw new InvalidOperationException("no signing key");
         }
 
-        public override void OnPostprocessBuild(BuildReport report)
+        protected override void OnPostprocessBuild(BuildReport report)
         {
             Log.Add("refuse post");
             if (report.Result == BuildResultKind.Failed)
@@ -360,8 +360,8 @@ public sealed class ManagedBuildProcessorsTests
 
     internal sealed class ArchiveProcessor : BuildProcessor
     {
-        public override void OnPreprocessBuild(BuildProfile profile) => Log.Add("archive pre");
+        protected override void OnPreprocessBuild(BuildProfile profile) => Log.Add("archive pre");
 
-        public override void OnPostprocessBuild(BuildReport report) => Log.Add("archive post");
+        protected override void OnPostprocessBuild(BuildReport report) => Log.Add("archive post");
     }
 }

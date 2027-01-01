@@ -103,7 +103,7 @@ fn transform_2d(session: &mut EditorSession, world_space: bool) -> Vec<f64> {
     transform
 }
 
-/// Reparenting a 2D node with KeepWorldTransform gives it the local
+/// Reparenting a 2D node with KeepWorldPose gives it the local
 /// transform that keeps its world transform under the new parent, and undo
 /// puts back the one it had.
 #[test]
@@ -136,7 +136,7 @@ fn reparent_keeping_the_world_transform_leaves_a_2d_node_where_it_was() {
 
     let options = EditorHostValue::Object(std::collections::BTreeMap::from([(
         "mode".to_string(),
-        EditorHostValue::String("KeepWorldTransform".to_string()),
+        EditorHostValue::String("KeepWorldPose".to_string()),
     )]));
     let response = EditorHost::new().dispatch(
         &mut session,

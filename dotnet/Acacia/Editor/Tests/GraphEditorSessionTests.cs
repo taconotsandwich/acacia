@@ -3,7 +3,6 @@ using System.Text.Json;
 using Acacia.Editor.Graphs;
 using Acacia.Engine;
 using Xunit;
-using NodeId = Acacia.Editor.Graphs.NodeId;
 
 namespace Acacia.Editor.Tests;
 
@@ -35,11 +34,11 @@ public sealed class GraphEditorSessionTests
         var assetA = new AssetId(Guid.NewGuid());
         var assetB = new AssetId(Guid.NewGuid());
         var graphId = GraphId.New();
-        var nodeId = NodeId.New();
-        var fromPort = PortId.New();
-        var toPort = PortId.New();
-        var edgeId = EdgeId.New();
-        var variableId = VariableId.New();
+        var nodeId = GraphNodeId.New();
+        var fromPort = GraphPortId.New();
+        var toPort = GraphPortId.New();
+        var edgeId = GraphEdgeId.New();
+        var variableId = GraphVariableId.New();
 
         string SnapshotJson(GraphSessionId sid, AssetId aid) =>
             Ok(
@@ -75,7 +74,7 @@ public sealed class GraphEditorSessionTests
             Ok(
                 $$"""
                 {
-                  "transactionId": "{{TransactionId.New()}}",
+                  "transactionId": "{{GraphTransactionId.New()}}",
                   "revision": 5,
                   "created": [{ "kind": "node", "id": "{{nodeId}}" }],
                   "affected": [{ "kind": "node", "id": "{{nodeId}}" }],
@@ -207,6 +206,7 @@ public sealed class GraphEditorSessionTests
 
         using var scope = EditorApi.InstallNativeHost(transport);
 
+        var debugTarget = new NodeId(Guid.NewGuid());
         var opened = GraphEditor.Open(assetA);
         Assert.Equal(sessionA, opened.Id);
         Assert.Equal(assetA, opened.AssetId);
@@ -234,18 +234,18 @@ public sealed class GraphEditorSessionTests
         Assert.Equal(5UL, second.CreateNode("acacia.demo.add", new Vector2(4f, 8f)).Revision);
         Assert.Equal(5UL, second.MoveNode(nodeId, new Vector2(16f, 24f)).Revision);
         Assert.NotNull(second.DeleteSelection());
-        Assert.Equal(5UL, second.ConnectPorts(fromPort, toPort).Revision);
-        Assert.Equal(5UL, second.DisconnectEdge(edgeId).Revision);
-        Assert.Equal(5UL, second.SetNodeProperty(nodeId, "name", "n1").Revision);
+        Assert.Equal(5UL, second.Connect(fromPort, toPort).Revision);
+        Assert.Equal(5UL, second.Disconnect(edgeId).Revision);
+        Assert.Equal(5UL, second.SetNodePropertyText(nodeId, "name", "n1").Revision);
         Assert.Equal(1.5f, second.SetViewport(new Vector2(3f, 4f), 1.5f).Zoom);
         Assert.Equal(1.5f, second.FrameSelection().Zoom);
-        Assert.Equal(sessionB, second.RevealNode(graphId, nodeId).SessionId);
-        Assert.Equal(5UL, second.AddVariable("acacia.demo.float", "x", "1.0").Revision);
+        Assert.Equal(sessionB, GraphSessionHandle.RevealNode(graphId, nodeId).SessionId);
+        Assert.Equal(5UL, second.CreateVariable("acacia.demo.float", "x", "1.0").Revision);
         Assert.Equal(5UL, second.RenameVariable(variableId, "y").Revision);
-        Assert.Equal(5UL, second.SetVariableDefault(variableId, "2.0", 0).Revision);
-        Assert.Equal(5UL, second.RemoveVariable(variableId).Revision);
+        Assert.Equal(5UL, second.SetVariableDefaultText(variableId, "2.0", 0).Revision);
+        Assert.Equal(5UL, second.DeleteVariable(variableId).Revision);
         Assert.Equal(12UL, second.LiveState().Frame);
-        second.SetDebugTarget(Guid.Empty.ToString("D"));
+        second.SetDebugTarget(debugTarget);
         Assert.Single(second.ContextActions(new GraphContextTarget.Canvas(new Vector2(1f, 2f))));
         var exec = second.ExecuteContextAction("demo.ping", new GraphContextTarget.Node(nodeId));
         Assert.Equal("done", exec.Message);
@@ -257,8 +257,48 @@ public sealed class GraphEditorSessionTests
         Assert.Equal(new byte[] { 1, 2, 3, 255 }, rgba.Pixels);
         second.Close();
 
+        var pinCall = transport.Calls.Single(call => call.Api == RouteIds.EDITOR_SESSION_GRAPH_SET_DEBUG_TARGET);
+        Assert.Equal(debugTarget.ToString(), pinCall.Arguments.GetProperty("entity").GetString());
+
         var embedCall = transport.Calls.Single(call => call.Api == RouteIds.EDITOR_SESSION_GRAPH_EMBED_IN_WINDOW);
         Assert.Equal(sessionB.ToString(), embedCall.Arguments.GetProperty("session").GetString());
         Assert.Equal("demo.custom.window", embedCall.Arguments.GetProperty("window").GetString());
+    }
+
+    [Theory]
+    [InlineData("State", EditorHostErrorKind.State)]
+    [InlineData("Validation", EditorHostErrorKind.Validation)]
+    public void ARefusedGraphCallIsAnEditorHostExceptionWithTheHostsReason(string kind, EditorHostErrorKind expected)
+    {
+        var transport = new RecordingTransport
+        {
+            Handler = (_, _) => $$"""
+                {
+                  "value": null,
+                  "error": { "kind": "{{kind}}", "message": "No such graph." },
+                  "message": "",
+                  "refreshHints": []
+                }
+                """,
+        };
+        using var scope = EditorApi.InstallNativeHost(transport);
+
+        var refused = Assert.IsAssignableFrom<EditorHostException>(
+            Record.Exception(() => GraphEditor.Open(new AssetId(Guid.NewGuid())))
+        );
+        Assert.Equal(expected, refused.Kind);
+        Assert.Contains("No such graph.", refused.Message);
+        Assert.IsType<GraphEditorException>(refused);
+    }
+
+    [Fact]
+    public void AReplyWithoutARequiredFieldKeepsItsOwnGraphError()
+    {
+        var transport = new RecordingTransport { Handler = (_, _) => Ok("{}") };
+        using var scope = EditorApi.InstallNativeHost(transport);
+
+        var error = Assert.Throws<GraphEditorException>(() => GraphEditor.Open(new AssetId(Guid.NewGuid())));
+        Assert.IsType<GraphEditorError.MissingField>(error.Error);
+        Assert.Equal(EditorHostErrorKind.HostFailure, error.Kind);
     }
 }

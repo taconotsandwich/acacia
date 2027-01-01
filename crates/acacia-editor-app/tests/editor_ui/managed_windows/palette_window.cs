@@ -3,21 +3,21 @@ using Acacia.Editor.Windows;
 using Acacia.Engine;
 using Acacia.Engine.UI;
 
-[EditorWindow("fixture.palette", Title = "Palette", Category = "Tools", Dock = DockArea.Right, Instances = EditorWindowInstances.Multiple, Opens = new[] { "PaletteSwatch|acaciadata|0" })]
+[EditorWindow("fixture.palette", DisplayName = "Palette", Category = "Tools", Dock = DockArea.Right, Instances = EditorWindowInstances.Multiple, Opens = new[] { "PaletteSwatch|acaciadata|0" })]
 public sealed class PaletteWindow : EditorWindow
 {
     private EditorGui? gui;
 
-    public override void OnFocus() => gui!.RequestRepaint();
+    protected override void OnFocus() => gui!.RequestRepaint();
 
-    protected override void OnAssetOpened(string assetId, string path)
+    protected override void OnAssetOpened(AssetId asset, string path)
     {
         gui!.Load(path.Replace(".acaciadata", ".html"));
         gui.RequestRepaint();
         if (!gui.IsMounted)
             return;
         if (gui.Document.GetElementById("swatch-status") is { } status)
-            status.SetTextContent($"{assetId} {path}");
+            Report(status, $"{asset} {path}");
     }
 
     protected override void CreateGui(EditorGui gui)
@@ -34,5 +34,16 @@ public sealed class PaletteWindow : EditorWindow
             if (action.EventType == "click")
                 EditorWindows.OpenNew<PaletteWindow>();
         });
+    }
+
+    // Shows the text only where every write told that the editor took it.
+    private static void Report(EditorElement status, string text)
+    {
+        var taken = status.SetAttribute("title", text) && status.ClassList.Add("told")
+            && status.ClassList.Set("told", false) && status.ClassList.Remove("told")
+            && status.Style.SetProperty("opacity", "0.5") && status.Style.RemoveProperty("opacity")
+            && status.SetHidden(true) && status.SetHidden(false) && status.SetTextContent(text);
+        if (!taken)
+            status.SetTextContent("a write was not reported as taken");
     }
 }

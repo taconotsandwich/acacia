@@ -64,32 +64,32 @@ public sealed class Tilemap2DToolTests
     public void FlipTintAndModeKeysUpdateOnlyTheActiveBrush()
     {
         using var fixture = new Fixture();
-        Assert.Equal(ToolResponse.Ignored, fixture.Tool.Key(new(Key.KeyH, true, ToolModifiers.None)));
+        Assert.Equal(ToolResponse.Ignored, fixture.Tool.Key(new(Key.KeyH, true, UIActionModifiers.None)));
         fixture.Activate();
         var brush = TilemapBrush.Current;
         var transform = Tilemap2DTransform.Current;
-        fixture.Tool.Key(new(Key.KeyH, true, ToolModifiers.None));
-        fixture.Tool.Key(new(Key.KeyV, true, ToolModifiers.None));
-        fixture.Tool.Key(new(Key.KeyD, true, ToolModifiers.None));
-        fixture.Tool.Key(new(Key.BracketRight, true, ToolModifiers.None));
-        fixture.Tool.Key(new(Key.BracketRight, true, ToolModifiers.None));
-        fixture.Tool.Key(new(Key.BracketLeft, true, ToolModifiers.None));
+        fixture.Tool.Key(new(Key.KeyH, true, UIActionModifiers.None));
+        fixture.Tool.Key(new(Key.KeyV, true, UIActionModifiers.None));
+        fixture.Tool.Key(new(Key.KeyD, true, UIActionModifiers.None));
+        fixture.Tool.Key(new(Key.BracketRight, true, UIActionModifiers.None));
+        fixture.Tool.Key(new(Key.BracketRight, true, UIActionModifiers.None));
+        fixture.Tool.Key(new(Key.BracketLeft, true, UIActionModifiers.None));
         Assert.True(transform.FlipHorizontal);
         Assert.True(transform.FlipVertical);
         Assert.True(transform.FlipDiagonal);
         Assert.Equal((byte)1, transform.Tint);
-        fixture.Tool.Key(new(Key.KeyW, true, ToolModifiers.None));
+        fixture.Tool.Key(new(Key.KeyW, true, UIActionModifiers.None));
         Assert.False(transform.FlipHorizontal);
         Assert.False(transform.FlipVertical);
         Assert.False(transform.FlipDiagonal);
         Assert.Equal((byte)0, transform.Tint);
-        fixture.Tool.Key(new(Key.Digit2, true, ToolModifiers.None));
+        fixture.Tool.Key(new(Key.Digit2, true, UIActionModifiers.None));
         Assert.Equal(TilemapPaintMode.Erase, brush.Mode);
-        fixture.Tool.Key(new(Key.Digit4, true, ToolModifiers.None));
+        fixture.Tool.Key(new(Key.Digit4, true, UIActionModifiers.None));
         Assert.Equal(TilemapPaintMode.BoxFill, brush.Mode);
-        fixture.Tool.Key(new(Key.Digit5, true, ToolModifiers.None));
+        fixture.Tool.Key(new(Key.Digit5, true, UIActionModifiers.None));
         Assert.Equal(TilemapPaintMode.BoxErase, brush.Mode);
-        fixture.Tool.Key(new(Key.Digit6, true, ToolModifiers.None));
+        fixture.Tool.Key(new(Key.Digit6, true, UIActionModifiers.None));
         Assert.Equal(TilemapPaintMode.AutoTile, brush.Mode);
         Assert.Throws<ArgumentOutOfRangeException>(() => brush.AutoTileSet = -2);
         Assert.Throws<ArgumentOutOfRangeException>(() => brush.AutoTileTerrain = -2);
@@ -144,7 +144,7 @@ public sealed class Tilemap2DToolTests
             new(
                 ToolPointerPhase.Move,
                 ToolPointerButton.None,
-                ToolModifiers.None,
+                UIActionModifiers.None,
                 Vector2.Zero,
                 new Ray(new(3f, -2f, 5f), -Vector3.UnitZ),
                 Matrix4x4.Identity,
@@ -198,7 +198,7 @@ public sealed class Tilemap2DToolTests
         new(
             phase,
             button,
-            ToolModifiers.None,
+            UIActionModifiers.None,
             Vector2.Zero,
             new Ray(new(x, y, 5f), -Vector3.UnitZ),
             Matrix4x4.Identity,
@@ -309,23 +309,27 @@ public sealed class Tilemap2DToolTests
                             "TileData" => Value(new { asset = Guid.Empty }),
                             "Projection" => new
                             {
-                                kind = nameof(PropertyValueKind.Enum),
+                                kind = nameof(PropertyValueWireKind.Enum),
                                 stringValue = Projection,
                                 typeName = "TilemapProjection",
                             },
                             "StaggerAxis" => new
                             {
-                                kind = nameof(PropertyValueKind.Enum),
+                                kind = nameof(PropertyValueWireKind.Enum),
                                 stringValue = StaggerAxis,
                                 typeName = "TilemapStaggerAxis",
                             },
                             "StaggerIndex" => new
                             {
-                                kind = nameof(PropertyValueKind.Enum),
+                                kind = nameof(PropertyValueWireKind.Enum),
                                 stringValue = StaggerIndex,
                                 typeName = "TilemapStaggerIndex",
                             },
-                            "HexSideLength" => new { kind = nameof(PropertyValueKind.UInt), uintValue = HexSideLength },
+                            "HexSideLength" => new
+                            {
+                                kind = nameof(PropertyValueWireKind.UInt),
+                                uintValue = HexSideLength,
+                            },
                             _ => Value(new { @int = 0 }),
                         }
                     );
@@ -390,7 +394,7 @@ public sealed class Tilemap2DToolTests
                 }
             );
 
-        private static object Value(object value) => new { kind = nameof(PropertyValueKind.Value), value };
+        private static object Value(object value) => new { kind = nameof(PropertyValueWireKind.Value), value };
 
         private static object Tile(int id, string name) =>
             new

@@ -113,10 +113,10 @@ public static partial class ProbeEditor
     [OnCodeInitializing]
     private static void Initialize()
     {
-        EditorCommands.Register(
+        EditorCommandRegistry.Register(
             new CommandDescriptor("probe.csharp", "CSharp command", "Probe", ""),
             _ => Note("csharp-command"));
-        EditorCommands.RegisterMenuItem(new MenuItemDescriptor("Probe/CSharp command", "probe.csharp", 0));
+        EditorCommandRegistry.RegisterMenuItem(new MenuItemDescriptor("Probe/CSharp command", "probe.csharp", 0));
     }
 
     [OnCodeLoaded]

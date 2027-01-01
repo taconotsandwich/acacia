@@ -45,12 +45,10 @@ pub(in crate::host) fn reparent_placement(
 ) -> Result<ReparentPlacement, EditorHostResponse> {
     let keep_world = match options.get("mode") {
         None | Some(EditorHostValue::Null) => false,
-        Some(EditorHostValue::String(mode)) if mode == "KeepLocalTransform" => false,
-        Some(EditorHostValue::String(mode)) if mode == "KeepWorldTransform" => true,
+        Some(EditorHostValue::String(mode)) if mode == "KeepLocalPose" => false,
+        Some(EditorHostValue::String(mode)) if mode == "KeepWorldPose" => true,
         Some(_) => {
-            return Err(invalid_options(
-                "options.mode must be KeepWorldTransform or KeepLocalTransform",
-            ));
+            return Err(invalid_options("options.mode must be KeepWorldPose or KeepLocalPose"));
         }
     };
     let sibling_index = match options.get("siblingIndex") {
@@ -116,8 +114,7 @@ impl EditorSession {
             Ok(name) => name,
             Err(response) => return response,
         };
-        self.select_node(&node_id);
-        command_response(self.rename_selected_node(&name), None)
+        command_response(self.rename_node(&node_id, &name), None)
     }
 
     fn create_world_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {

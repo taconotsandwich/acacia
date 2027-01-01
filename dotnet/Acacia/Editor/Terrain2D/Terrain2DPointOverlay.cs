@@ -8,7 +8,7 @@ using Acacia.Engine.UI;
 
 namespace Acacia.Editor.Terrain2D;
 
-[Overlay("acacia.terrain2d.point", Title = "Terrain point", DefaultDisplay = true)]
+[Overlay("acacia.terrain2d.point", DisplayName = "Terrain point", DefaultDisplay = true)]
 internal sealed class Terrain2DPointOverlay : EditorOverlay
 {
     private static readonly string[] Fields = ["point-x", "point-y", "point-height", "point-variant"];
@@ -42,7 +42,7 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
         }
     }
 
-    protected override void CreatePanelContent(EditorGui content)
+    protected override void CreateGui(EditorGui content)
     {
         _gui = content;
         content.Load("package://acacia-terrain2d/PointOverlay.html");

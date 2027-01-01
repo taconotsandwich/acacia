@@ -1,12 +1,13 @@
 using System.Numerics;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.UI;
 
 namespace Acacia.Editor.Authoring;
 
 public readonly record struct ToolPointerEvent(
     ToolPointerPhase Phase,
     ToolPointerButton Button,
-    ToolModifiers Modifiers,
+    UIActionModifiers Modifiers,
     Vector2 Position,
     Ray Ray,
     Matrix4x4 ViewProjection,

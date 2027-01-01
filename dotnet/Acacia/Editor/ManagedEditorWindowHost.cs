@@ -1,4 +1,5 @@
 using System.Globalization;
+using Acacia.Editor.CompilerServices;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
 using Acacia.Engine.UI;
@@ -146,7 +147,7 @@ internal sealed partial class ManagedEditorWindowHost
             GetRegisteredWindows()
                 .Select(descriptor => new EditorWindowDeclaration(
                     descriptor.Id,
-                    descriptor.Title,
+                    descriptor.DisplayName,
                     descriptor.Category,
                     descriptor.DefaultDockArea.ToString(),
                     descriptor.Instances.ToString(),
@@ -217,7 +218,7 @@ internal sealed partial class ManagedEditorWindowHost
         _registrations
             .Values.Select(registration => registration.Descriptor)
             .OrderBy(descriptor => descriptor.Category, StringComparer.Ordinal)
-            .ThenBy(descriptor => descriptor.Title, StringComparer.Ordinal)
+            .ThenBy(descriptor => descriptor.DisplayName, StringComparer.Ordinal)
             .ThenBy(descriptor => descriptor.Id, StringComparer.Ordinal)
             .ToArray();
 
@@ -239,7 +240,7 @@ internal sealed partial class ManagedEditorWindowHost
             throw new ArgumentException("Editor window descriptor id must not be empty.");
         }
 
-        if (string.IsNullOrWhiteSpace(descriptor.Title))
+        if (string.IsNullOrWhiteSpace(descriptor.DisplayName))
         {
             throw new ArgumentException($"Editor window '{descriptor.Id}' must have a title.");
         }
@@ -346,7 +347,7 @@ internal sealed partial class ManagedEditorWindowHost
             using var callback = EditorSessionContext.Running(CallbackName(window));
             try
             {
-                window.OnDisable();
+                window.CallDisable();
             }
             catch (Exception error)
             {
@@ -471,7 +472,7 @@ internal sealed partial class ManagedEditorWindowHost
         using var callback = EditorSessionContext.Running(open.Callback);
         try
         {
-            window.OnEnable();
+            window.CallEnable();
             if (_openWindows.TryGetValue(id, out var current) && ReferenceEquals(current, open))
                 window.BuildGui(open.Gui);
         }
@@ -484,7 +485,7 @@ internal sealed partial class ManagedEditorWindowHost
                 NotifyWindowPresenceChanged();
                 try
                 {
-                    window.OnDisable();
+                    window.CallDisable();
                 }
                 catch (Exception cleanup)
                 {
@@ -492,10 +493,10 @@ internal sealed partial class ManagedEditorWindowHost
                 }
             }
             var message = $"Editor window '{id}' failed to open: {error.Message}";
-            if (error is EditorHostException hostError)
-                throw new EditorHostException(hostError.Kind, message, hostError);
             if (error is EditorBridgeUnavailableException)
                 throw new EditorBridgeUnavailableException(message);
+            if (error is EditorHostException hostError)
+                throw new EditorHostException(hostError.Kind, message, hostError);
             throw new InvalidOperationException(message, error);
         }
     }
@@ -545,7 +546,7 @@ internal sealed partial class ManagedEditorWindowHost
             return;
         }
         var title = string.IsNullOrWhiteSpace(open.Window.Title)
-            ? _registrations[open.DeclarationId].Descriptor.Title
+            ? _registrations[open.DeclarationId].Descriptor.DisplayName
             : open.Window.Title;
         var message = open.Window.CloseMessage;
         open.PendingClose = new EditorWindowClosePrompt(
@@ -611,12 +612,12 @@ internal sealed partial class ManagedEditorWindowHost
         if (_focusedWindow == id)
         {
             _focusedWindow = null;
-            RunCallback(id, open, window => window.OnLostFocus());
+            RunCallback(id, open, window => window.CallLostFocus());
         }
         if (open.Visible)
             RunCallback(id, open, window => window.BecameInvisible());
         if (open.Enabled)
-            RunCallback(id, open, window => window.OnDisable());
+            RunCallback(id, open, window => window.CallDisable());
         if (userClose)
             RunCallback(id, open, window => window.Closed());
     }
@@ -628,18 +629,18 @@ internal sealed partial class ManagedEditorWindowHost
         {
             value = registration.Factory();
         }
+        catch (EditorBridgeUnavailableException error)
+        {
+            throw new EditorBridgeUnavailableException(
+                $"Editor window factory for '{registration.Descriptor.Id}' failed: {error.Message}"
+            );
+        }
         catch (EditorHostException error)
         {
             throw new EditorHostException(
                 error.Kind,
                 $"Editor window factory for '{registration.Descriptor.Id}' failed: {error.Message}",
                 error
-            );
-        }
-        catch (EditorBridgeUnavailableException error)
-        {
-            throw new EditorBridgeUnavailableException(
-                $"Editor window factory for '{registration.Descriptor.Id}' failed: {error.Message}"
             );
         }
         catch (Exception error)
@@ -857,12 +858,12 @@ internal sealed partial class ManagedEditorWindowHost
     /// <summary>
     /// Hands the open window the asset it declared it opens; what the window throws reaches the caller.
     /// </summary>
-    internal void AssetOpened(string id, string assetId, string path)
+    internal void AssetOpened(string id, AssetId asset, string path)
     {
         if (!_openWindows.TryGetValue(id, out var open))
             throw new ArgumentException($"Editor window '{id}' is not open.");
         using var callback = EditorSessionContext.Running(open.Callback);
-        open.Window.AssetOpened(assetId, path);
+        open.Window.AssetOpened(asset, path);
     }
 
     internal void OnEditorEvent(EditorEventKind kind)
@@ -917,11 +918,11 @@ internal sealed partial class ManagedEditorWindowHost
         var lost = _focusedWindow;
         _focusedWindow = null;
         if (lost is not null && _openWindows.TryGetValue(lost, out var old))
-            RunCallback(lost, old, window => window.OnLostFocus());
+            RunCallback(lost, old, window => window.CallLostFocus());
         if (current is not null && _openWindows.TryGetValue(current, out var next) && next.Visible)
         {
             _focusedWindow = current;
-            RunCallback(current, next, window => window.OnFocus());
+            RunCallback(current, next, window => window.CallFocus());
         }
     }
 

@@ -68,7 +68,7 @@ public sealed class Camera3DDescriptorEditor : ComponentEditor
     protected override Aabb3D? GetFrameBounds(InspectorTarget target) =>
         Aabb3D.FromCenterHalfExtents(Vector3.Zero, new Vector3(1f, 1f, target.Get<float>(Far) / 100f));
 
-    protected override void CreateInspectorGui(InspectorGui gui) => gui.AddDefaultFields();
+    protected override void CreateGui(InspectorGui gui) => gui.AddDefaultFields();
 }
 
 [CustomComponentEditor("script://Rust/game::RustTurret")]
@@ -95,14 +95,14 @@ public static class DescriptorGizmos
     {
         float near = target.Get<float>("near");
         var tint = target.Get<Color>("tint");
-        EditorGizmos.DrawWireSphere(target.Position, near, tint);
+        EditorGizmos.WireSphere(target.Position, near, tint);
     }
 
     [DrawGizmo("script://Rust/game::RustTurret", GizmoType.Selected | GizmoType.NotSelected)]
     private static void DrawRustTurret(GizmoTarget target, GizmoType type)
     {
         float range = target.Get<float>("range");
-        EditorGizmos.DrawLine(target.Position, target.Position + new Vector3(range, 0f, 0f), Color.Green);
+        EditorGizmos.Line(target.Position, target.Position + new Vector3(range, 0f, 0f), Color.Green);
     }
 }
 "#;

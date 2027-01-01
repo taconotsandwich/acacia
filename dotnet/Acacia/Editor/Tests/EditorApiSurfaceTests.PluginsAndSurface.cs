@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Build;
+using Acacia.Editor.CompilerServices;
 using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
@@ -16,13 +17,6 @@ public sealed partial class EditorApiSurfaceTests
     public void EditorSurface_IncludesDiagnosticsLayer()
     {
         Assert.Throws<EditorBridgeUnavailableException>(() => EditorConsole.GetEntries());
-    }
-
-    [Fact]
-    public void BuildOptions_DefaultWaitsForCompletion()
-    {
-        Assert.True(BuildOptions.Default.WaitForCompletion);
-        Assert.True(new BuildOptions().WaitForCompletion);
     }
 
     [Fact]
@@ -48,22 +42,24 @@ public sealed partial class EditorApiSurfaceTests
 
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
-            EditorCommands.Register(
+            EditorCommandRegistry.Register(
                 new CommandDescriptor("acacia.tests.command", "Test Command", "Tests", "Runs a test command."),
                 _ => commandRan = true
             );
-            EditorCommands.RegisterMenuItem(new MenuItemDescriptor("Tests/Test Command", "acacia.tests.command", 10));
-            EditorCommands.RegisterShortcut(new ShortcutBinding("acacia.tests.command", "Ctrl+T"));
+            EditorCommandRegistry.RegisterMenuItem(
+                new MenuItemDescriptor("Tests/Test Command", "acacia.tests.command", 10)
+            );
+            EditorCommandRegistry.RegisterShortcut(new ShortcutBinding("acacia.tests.command", "Ctrl+T"));
 
-            EditorCommands.Execute("acacia.tests.command");
+            EditorCommandRegistry.Execute("acacia.tests.command");
 
             Assert.True(commandRan);
-            Assert.Equal("acacia.tests.command", Assert.Single(EditorCommands.GetRegisteredCommands()).Id);
-            Assert.Equal("Tests/Test Command", Assert.Single(EditorCommands.GetRegisteredMenuItems()).Path);
-            Assert.Equal("Ctrl+T", Assert.Single(EditorCommands.GetRegisteredShortcuts()).Shortcut);
-            Assert.Equal("acacia.tests.command", Assert.Single(EditorCommands.Search("test")).Id);
+            Assert.Equal("acacia.tests.command", Assert.Single(EditorCommandRegistry.GetAll()).Id);
+            Assert.Equal("Tests/Test Command", Assert.Single(EditorCommandRegistry.GetAllMenuItems()).Path);
+            Assert.Equal("Ctrl+T", Assert.Single(EditorCommandRegistry.GetAllShortcuts()).Shortcut);
+            Assert.Equal("acacia.tests.command", Assert.Single(EditorCommandRegistry.Search("test")).Id);
 
-            EditorCreateMenu.Register(
+            NodeCreationRegistry.Register(
                 new NodeCreationDescriptor(
                     "acacia.tests.create.node2d",
                     "Create/Node2D",
@@ -72,10 +68,10 @@ public sealed partial class EditorApiSurfaceTests
                     Array.Empty<ComponentTypeRef>(),
                     "rectangle-group",
                     0,
-                    NodeCreationPlacement.Transform2D
+                    PlaceInView: true
                 )
             );
-            EditorTools.Register(
+            EditorToolRegistry.Register(
                 new EditorToolDescriptor(
                     "acacia.tests.tool.paint",
                     "Paint",
@@ -109,17 +105,11 @@ public sealed partial class EditorApiSurfaceTests
             );
             AssetActionRegistry.Execute(actionContext);
 
-            Assert.Equal("acacia.tests.create.node2d", Assert.Single(EditorCreateMenu.GetNodeEntries()).Id);
-            Assert.Equal("acacia.tests.tool.paint", Assert.Single(EditorTools.GetRegisteredTools()).Id);
-            Assert.Equal(
-                "acacia.tests.asset.inspect-css",
-                Assert.Single(AssetActionRegistry.GetRegisteredActions()).Id
-            );
-            Assert.Equal(
-                "acacia.tests.preview",
-                Assert.Single(AssetPreviewProviderRegistry.GetRegisteredProviders()).Id
-            );
-            Assert.Equal("acacia.tests.overlay", Assert.Single(EditorOverlayRegistry.GetRegisteredOverlays()).Id);
+            Assert.Equal("acacia.tests.create.node2d", Assert.Single(NodeCreationRegistry.GetAll()).Id);
+            Assert.Equal("acacia.tests.tool.paint", Assert.Single(EditorToolRegistry.GetAll()).Id);
+            Assert.Equal("acacia.tests.asset.inspect-css", Assert.Single(AssetActionRegistry.GetAll()).Id);
+            Assert.Equal("acacia.tests.preview", Assert.Single(AssetPreviewProviderRegistry.GetAll()).Id);
+            Assert.Equal("acacia.tests.overlay", Assert.Single(EditorOverlayRegistry.GetAll()).Id);
             Assert.Equal(actionContext, assetAction);
         }
 
@@ -138,7 +128,7 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal("Managed", command.Category);
         var menuItem = Assert.Single(session.Declarations.MenuItems, item => item.CommandId == commandId);
         Assert.Equal("Managed/Show Managed Editor Info", menuItem.Path);
-        session.Invoke(() => EditorCommands.Execute(commandId));
+        session.Invoke(() => EditorCommandRegistry.Execute(commandId));
     }
 
     [Fact]
@@ -149,22 +139,24 @@ public sealed partial class EditorApiSurfaceTests
 
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
-            EditorCommands.Register(
+            EditorCommandRegistry.Register(
                 new CommandDescriptor("acacia.tests.command", "Test Command", "Tests", "Runs a test command."),
                 _ => { }
             );
 
             Assert.Throws<ArgumentException>(() =>
-                EditorCommands.Register(
+                EditorCommandRegistry.Register(
                     new CommandDescriptor("acacia.tests.command", "Duplicate", "Tests", "Duplicate."),
                     _ => { }
                 )
             );
             Assert.Throws<ArgumentException>(() =>
-                EditorCommands.RegisterMenuItem(new MenuItemDescriptor("Tests/Missing", "acacia.tests.missing", 0))
+                EditorCommandRegistry.RegisterMenuItem(
+                    new MenuItemDescriptor("Tests/Missing", "acacia.tests.missing", 0)
+                )
             );
             Assert.Throws<ArgumentException>(() =>
-                EditorCreateMenu.Register(
+                NodeCreationRegistry.Register(
                     new NodeCreationDescriptor(
                         "acacia.tests.bad-general-placement",
                         "Create/Bad",
@@ -173,12 +165,12 @@ public sealed partial class EditorApiSurfaceTests
                         Array.Empty<ComponentTypeRef>(),
                         "document",
                         0,
-                        NodeCreationPlacement.Transform2D
+                        PlaceInView: true
                     )
                 )
             );
             Assert.Throws<ArgumentException>(() =>
-                EditorCreateMenu.Register(
+                NodeCreationRegistry.Register(
                     new NodeCreationDescriptor(
                         "acacia.tests.bad-icon",
                         "Create/Bad Icon",
@@ -194,13 +186,13 @@ public sealed partial class EditorApiSurfaceTests
             // Hooks register after the old code stopped, so whatever the
             // declaration document could not carry is refused at the call.
             Assert.Throws<ArgumentException>(() =>
-                EditorCommands.Register(
+                EditorCommandRegistry.Register(
                     new CommandDescriptor("acacia.tests.no-description", "No Description", "Tests", null!),
                     _ => { }
                 )
             );
             Assert.Throws<ArgumentException>(() =>
-                EditorCreateMenu.Register(
+                NodeCreationRegistry.Register(
                     new NodeCreationDescriptor(
                         "acacia.tests.unnamed-component",
                         "Create/Unnamed Component",
@@ -245,12 +237,34 @@ public sealed partial class EditorApiSurfaceTests
             )
             {
                 Assert.Throws<ArgumentException>(() =>
-                    EditorTools.Register(new EditorToolDescriptor(id, "Bad Tool", EditorTargetDimensions.D2, icon, 0))
+                    EditorToolRegistry.Register(
+                        new EditorToolDescriptor(id, "Bad Tool", EditorTargetDimensions.D2, icon, 0)
+                    )
                 );
             }
         }
 
         Assert.Empty(transport.RequestJsons);
+    }
+
+    [Theory]
+    [InlineData(BuildTarget.MacOS, "MacOS")]
+    [InlineData(BuildTarget.IOS, "Ios")]
+    [InlineData(BuildTarget.IOSSimulator, "IosSimulator")]
+    public void NativeEditorHost_NamesTheBuildTargetAsTheHostDoes(BuildTarget target, string expected)
+    {
+        var transport = new RecordingTransport();
+        var profile = TestBuildProfile() with { Target = target };
+        transport.ResponsesByApi[RouteIds.PROJECT_BUILD] = HostSuccessBuildReport(
+            profile.Id,
+            BuildResultKind.Succeeded,
+            "/tmp/acacia-player"
+        );
+        using (EditorApi.InstallBridge(new EditorHostBridge(new NativeEditorHost(transport, () => { }))))
+            BuildPipeline.Build(profile);
+        using var document = JsonDocument.Parse(Assert.Single(transport.RequestJsons));
+        var sent = document.RootElement.GetProperty("arguments").GetProperty("profile").GetProperty("target");
+        Assert.Equal(expected, sent.GetString());
     }
 
     [Theory]
@@ -269,15 +283,7 @@ public sealed partial class EditorApiSurfaceTests
 
         using (EditorApi.InstallBridge(new EditorHostBridge(new NativeEditorHost(transport, () => { }))))
         {
-            var report = BuildPipeline.Build(
-                profile,
-                new BuildOptions
-                {
-                    Clean = true,
-                    RunAfterBuild = false,
-                    WaitForCompletion = true,
-                }
-            );
+            var report = BuildPipeline.Build(profile, new BuildOptions { Clean = true, RunAfterBuild = false });
 
             Assert.Equal(BuildResultKind.Succeeded, report.Result);
             Assert.Equal("/tmp/acacia-player", report.OutputPath);
@@ -292,17 +298,35 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal("desktop-dev", arguments.GetProperty("profile").GetProperty("id").GetString());
         Assert.Equal(aotJson, arguments.GetProperty("profile").GetProperty("aot").GetRawText());
         Assert.Equal("client", arguments.GetProperty("profile").GetProperty("role").GetString());
-        Assert.True(arguments.GetProperty("options").GetProperty("clean").GetBoolean());
+        Assert.Equal(
+            """{"clean":true,"runAfterBuild":false}""",
+            JsonSerializer.Serialize(arguments.GetProperty("options"))
+        );
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" \t")]
+    public void StableIdTypes_TakeBlankTextAsNoId(string blank)
+    {
+        Assert.Equal(default, new ComponentTypeRef(blank, "Blank"));
+        Assert.Equal(default, new PropertyPath(blank));
+        Assert.Equal(default, new WorldDocumentId(blank));
+        Assert.Equal(default, new BuildProfileId(blank));
+        Assert.Equal(default, new ViewportId(blank));
+        Assert.Equal(default, new NodeRef(blank));
+        Assert.True(new NodeRef(blank).IsEmpty);
+        Assert.Equal(string.Empty, default(NodeRef).Value);
+        Assert.False(new NodeRef("a").IsEmpty);
     }
 
     [Fact]
-    public void StableIdTypes_ExposeEmptySentinels()
+    public void ReparentOptions_KeepTheWorldPoseByDefault()
     {
-        Assert.True(ComponentTypeRef.Empty.IsEmpty);
-        Assert.True(PropertyPath.Empty.IsEmpty);
-        Assert.True(WorldDocumentId.Empty.IsEmpty);
-        Assert.True(BuildProfileId.Empty.IsEmpty);
-        Assert.True(ViewportId.Empty.IsEmpty);
+        Assert.Equal(ReparentMode.KeepWorldPose, default(ReparentOptions).Mode);
+        Assert.Equal(new ReparentOptions(ReparentMode.KeepWorldPose), default);
+        Assert.Equal(ReparentMode.KeepLocalPose, new ReparentOptions(ReparentMode.KeepLocalPose, 2).Mode);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ReparentOptions((ReparentMode)7));
     }
 
     [Fact]
@@ -343,7 +367,7 @@ public sealed partial class EditorApiSurfaceTests
 
         public bool DisabledCalled { get; private set; }
 
-        public override void OnEnable()
+        protected override void OnEnable()
         {
             EnabledCalled = true;
         }
@@ -353,7 +377,7 @@ public sealed partial class EditorApiSurfaceTests
             CreatedCalled = true;
         }
 
-        public override void OnDisable()
+        protected override void OnDisable()
         {
             DisabledCalled = true;
         }
@@ -361,7 +385,8 @@ public sealed partial class EditorApiSurfaceTests
 
     private const string PreviewOpen = """
         {"operation":"assetPreviewOpen","arguments":{"provider":"acacia.tests.preview","request":7,"project":"/project",
-        "asset":{"id":"a","path":"assets/a.acaciadata","kind":"acacia.data","dataType":"Swatch","revision":"r"}}}
+        "asset":{"id":"aaaaaaaa-0000-4000-8000-000000000001","path":"assets/a.acaciadata",
+        "kind":"acacia.data","dataType":"Swatch","revision":"r"}}}
         """;
 
     [Fact]
@@ -457,12 +482,9 @@ public sealed partial class EditorApiSurfaceTests
 
             Assert.Equal(
                 new[] { "swatch", ".SWATCH-1_2" },
-                Assert.Single(AssetPreviewProviderRegistry.GetRegisteredProviders()).Extensions
+                Assert.Single(AssetPreviewProviderRegistry.GetAll()).Extensions
             );
-            Assert.Equal(
-                new[] { "txt", ".JSON-1_0" },
-                Assert.Single(AssetActionRegistry.GetRegisteredActions()).Extensions
-            );
+            Assert.Equal(new[] { "txt", ".JSON-1_0" }, Assert.Single(AssetActionRegistry.GetAll()).Extensions);
 
             foreach (string bad in new[] { "", ".", "..png", ".tar.gz", "tar.gz", " .png", ".png " })
             {
@@ -490,26 +512,26 @@ public sealed partial class EditorApiSurfaceTests
 
     private sealed class ExtensionTestPreviewProvider(string id, IReadOnlyList<string> extensions) : TestPreviewProvider
     {
-        public override AssetPreviewProviderDescriptor Descriptor => new(id, "Extensions", extensions, 0);
+        protected override AssetPreviewProviderDescriptor Descriptor => new(id, "Extensions", extensions, 0);
     }
 
     private sealed class BlankDataTypePreviewProvider : TestPreviewProvider
     {
-        public override AssetPreviewProviderDescriptor Descriptor =>
+        protected override AssetPreviewProviderDescriptor Descriptor =>
             new("acacia.tests.blank", "Blank", Array.Empty<string>(), 0, new[] { " " });
     }
 
     internal class TestPreviewProvider : AssetPreviewProvider
     {
-        public override AssetPreviewProviderDescriptor Descriptor =>
+        protected override AssetPreviewProviderDescriptor Descriptor =>
             new("acacia.tests.preview", "Test Preview", new[] { ".css" }, 0);
 
-        public override AssetPreviewAnswer Open(AssetPreviewRequest request) =>
+        protected override AssetPreviewAnswer Open(AssetPreviewRequest request) =>
             AssetPreviewAnswer.Ready(request.Request, request.Asset.DataType ?? "untyped", request.Project);
 
-        public override AssetPreviewAnswer Poll(ulong request) => throw new InvalidOperationException("no decoder");
+        protected override AssetPreviewAnswer Poll(ulong request) => throw new InvalidOperationException("no decoder");
 
-        public override void Release(ulong request) { }
+        protected override void Release(ulong request) { }
     }
 
     internal sealed class TestOverlay : EditorOverlay { }
@@ -539,7 +561,7 @@ public sealed partial class EditorApiSurfaceTests
             handle.Dispose();
             Assert.Equal(beforeDispose + 1, host.DeclarationRevision);
             Assert.Empty(host.Overlays.Snapshot());
-            Assert.Empty(EditorOverlayRegistry.GetRegisteredOverlays());
+            Assert.Empty(EditorOverlayRegistry.GetAll());
             Assert.Equal(new[] { "created:main", "panel:main", "destroyed:main" }, events);
 
             handle.Dispose();
@@ -555,23 +577,23 @@ public sealed partial class EditorApiSurfaceTests
         {
             var rev = host.DeclarationRevision;
 
-            var command = EditorCommands.Register(
+            var command = EditorCommandRegistry.Register(
                 new CommandDescriptor("acacia.tests.live.cmd", "Live Cmd", "Tests", ""),
                 _ => { }
             );
             Assert.Equal(++rev, host.DeclarationRevision);
 
-            var menu = EditorCommands.RegisterMenuItem(
+            var menu = EditorCommandRegistry.RegisterMenuItem(
                 new MenuItemDescriptor("Tests/Live", "acacia.tests.live.cmd", 0)
             );
             Assert.Equal(++rev, host.DeclarationRevision);
 
-            var shortcut = EditorCommands.RegisterShortcut(
+            var shortcut = EditorCommandRegistry.RegisterShortcut(
                 new ShortcutBinding("acacia.tests.live.cmd", "Ctrl+Shift+Y")
             );
             Assert.Equal(++rev, host.DeclarationRevision);
 
-            var create = EditorCreateMenu.Register(
+            var create = NodeCreationRegistry.Register(
                 new NodeCreationDescriptor(
                     "acacia.tests.live.create",
                     "Create/Live",
@@ -584,7 +606,7 @@ public sealed partial class EditorApiSurfaceTests
             );
             Assert.Equal(++rev, host.DeclarationRevision);
 
-            var tool = EditorTools.Register(
+            var tool = EditorToolRegistry.Register(
                 new EditorToolDescriptor(
                     "acacia.tests.live.tool",
                     "Live Tool",
@@ -629,51 +651,51 @@ public sealed partial class EditorApiSurfaceTests
 
             shortcut.Dispose();
             Assert.Equal(++rev, host.DeclarationRevision);
-            Assert.Empty(EditorCommands.GetRegisteredShortcuts());
+            Assert.Empty(EditorCommandRegistry.GetAllShortcuts());
 
             menu.Dispose();
             Assert.Equal(++rev, host.DeclarationRevision);
-            Assert.Empty(EditorCommands.GetRegisteredMenuItems());
+            Assert.Empty(EditorCommandRegistry.GetAllMenuItems());
 
             command.Dispose();
             Assert.Equal(++rev, host.DeclarationRevision);
-            Assert.Empty(EditorCommands.GetRegisteredCommands());
+            Assert.Empty(EditorCommandRegistry.GetAll());
 
             // Re-registering the same id works, and disposing the old handle does not remove the new entry.
-            using var replacement = EditorCommands.Register(
+            using var replacement = EditorCommandRegistry.Register(
                 new CommandDescriptor("acacia.tests.live.cmd", "Live Cmd 2", "Tests", ""),
                 _ => { }
             );
             Assert.Equal(++rev, host.DeclarationRevision);
             command.Dispose();
             Assert.Equal(rev, host.DeclarationRevision);
-            Assert.Equal("Live Cmd 2", Assert.Single(EditorCommands.GetRegisteredCommands()).DisplayName);
+            Assert.Equal("Live Cmd 2", Assert.Single(EditorCommandRegistry.GetAll()).DisplayName);
 
             create.Dispose();
             Assert.Equal(++rev, host.DeclarationRevision);
-            Assert.Empty(EditorCreateMenu.GetNodeEntries());
+            Assert.Empty(NodeCreationRegistry.GetAll());
 
             tool.Dispose();
             Assert.Equal(++rev, host.DeclarationRevision);
-            Assert.Empty(EditorTools.GetRegisteredTools());
+            Assert.Empty(EditorToolRegistry.GetAll());
 
             action.Dispose();
             Assert.Equal(++rev, host.DeclarationRevision);
-            Assert.Empty(AssetActionRegistry.GetRegisteredActions());
+            Assert.Empty(AssetActionRegistry.GetAll());
 
             preview.Dispose();
             Assert.Equal(++rev, host.DeclarationRevision);
-            Assert.Empty(AssetPreviewProviderRegistry.GetRegisteredProviders());
+            Assert.Empty(AssetPreviewProviderRegistry.GetAll());
 
             window.Dispose();
             Assert.Equal(++rev, host.DeclarationRevision);
             Assert.True(openedWindow!.DisabledCalled);
             Assert.Empty(EditorWindowRegistry.GetOpenWindows());
-            Assert.Empty(EditorWindowRegistry.GetRegisteredWindows());
+            Assert.Empty(EditorWindowRegistry.GetAll());
 
             overlay.Dispose();
             Assert.Equal(++rev, host.DeclarationRevision);
-            Assert.Empty(EditorOverlayRegistry.GetRegisteredOverlays());
+            Assert.Empty(EditorOverlayRegistry.GetAll());
         }
     }
 
@@ -681,7 +703,7 @@ public sealed partial class EditorApiSurfaceTests
     {
         protected override void OnCreated(Viewport viewport) => events.Add($"created:{viewport.Id.Value}");
 
-        protected override void CreatePanelContent(EditorGui gui)
+        protected override void CreateGui(EditorGui gui)
         {
             events.Add($"panel:{Viewport.Id.Value}");
             gui.Load("assets/editor/Live.html");

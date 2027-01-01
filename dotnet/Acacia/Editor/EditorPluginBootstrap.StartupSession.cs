@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text.Json;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
+using Acacia.Editor.CompilerServices;
 using Acacia.Editor.Graphs;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Routes;
@@ -582,20 +583,20 @@ internal static partial class EditorPluginBootstrap
             {
                 case "assetPreviewOpen":
                     return AssetPreviewReply.Of(
-                        provider.Open(
+                        provider.CallOpen(
                             new AssetPreviewRequest(
                                 arguments.Request,
                                 arguments.Project
                                     ?? throw new InvalidOperationException("An asset preview open has no project."),
-                                arguments.Asset
+                                arguments.Asset?.ToAsset()
                                     ?? throw new InvalidOperationException("An asset preview open has no asset.")
                             )
                         )
                     );
                 case "assetPreviewPoll":
-                    return AssetPreviewReply.Of(provider.Poll(arguments.Request));
+                    return AssetPreviewReply.Of(provider.CallPoll(arguments.Request));
                 case "assetPreviewRelease":
-                    provider.Release(arguments.Request);
+                    provider.CallRelease(arguments.Request);
                     return new AssetPreviewReply();
                 default:
                     throw new InvalidOperationException($"Unknown asset preview operation '{call.Operation}'.");
@@ -691,7 +692,9 @@ internal static partial class EditorPluginBootstrap
                 {
                     try
                     {
-                        EditorCommands.RegisterShortcut(new ShortcutBinding(shortcut.CommandId, shortcut.Shortcut, id));
+                        EditorCommandRegistry.RegisterShortcut(
+                            new ShortcutBinding(shortcut.CommandId, shortcut.Shortcut, id)
+                        );
                     }
                     catch (Exception error)
                     {

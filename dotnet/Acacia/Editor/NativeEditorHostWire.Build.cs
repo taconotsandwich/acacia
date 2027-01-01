@@ -12,7 +12,7 @@ internal static partial class NativeEditorHostWire
         return new BuildProfile(
             new BuildProfileId(RequiredString(fields, "id")),
             RequiredString(fields, "name"),
-            RequiredEnum<BuildTarget>(fields, "target"),
+            RequiredBuildTarget(fields),
             RequiredEnum<BuildConfiguration>(fields, "configuration"),
             OptionalEnum(fields, "role", RuntimeRole.Client),
             RequiredString(fields, "outputPath"),
@@ -46,6 +46,23 @@ internal static partial class NativeEditorHostWire
         );
     }
 
+    /// <summary>The host's name for a target, which spells the Apple mobile ones as its Rust enum does.</summary>
+    private static string BuildTargetName(BuildTarget target) =>
+        target switch
+        {
+            BuildTarget.IOS => "Ios",
+            BuildTarget.IOSSimulator => "IosSimulator",
+            _ => target.ToString(),
+        };
+
+    private static BuildTarget RequiredBuildTarget(IReadOnlyDictionary<string, EditorHostWireValue> fields) =>
+        RequiredString(fields, "target") switch
+        {
+            "Ios" => BuildTarget.IOS,
+            "IosSimulator" => BuildTarget.IOSSimulator,
+            var name => DataValueReader.ParseEnum<BuildTarget>(name, "target"),
+        };
+
     private static BuildStageTiming BuildStageTimingValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();
@@ -66,21 +83,24 @@ internal static partial class NativeEditorHostWire
                 : Array.Empty<BundleSizeGroup>();
         return new BundleSizeSummary(
             RequiredString(fields, "root"),
-            RequiredU64(fields, "exeBytes"),
-            OptionalU64(fields, "staticLibBytes"),
-            RequiredU64(fields, "scriptsBytes"),
-            RequiredU64(fields, "dataBytes"),
+            RequiredBytes(fields, "exeBytes"),
+            OptionalU64(fields, "staticLibBytes") is { } staticLib ? checked((long)staticLib) : null,
+            RequiredBytes(fields, "scriptsBytes"),
+            RequiredBytes(fields, "dataBytes"),
             groups,
-            RequiredU64(fields, "otherBytes"),
-            RequiredU64(fields, "totalBytes")
+            RequiredBytes(fields, "otherBytes"),
+            RequiredBytes(fields, "totalBytes")
         );
     }
 
     private static BundleSizeGroup BundleSizeGroupValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();
-        return new BundleSizeGroup(RequiredString(fields, "name"), RequiredU64(fields, "bytes"));
+        return new BundleSizeGroup(RequiredString(fields, "name"), RequiredBytes(fields, "bytes"));
     }
+
+    private static long RequiredBytes(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
+        checked((long)RequiredU64(fields, name));
 
     private static TimeSpan RequiredDurationMillis(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name)
     {

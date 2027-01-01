@@ -224,12 +224,17 @@ impl ViewportRenderer {
                         color_of(color),
                     );
                 }
-                GizmoShape::Label { position, text, color } => {
+                GizmoShape::Label {
+                    position,
+                    text,
+                    size_px,
+                    color,
+                } => {
                     scoped.label(
                         Vec3::from_array(*position),
                         text.clone(),
                         color_of(*color),
-                        GIZMO_LABEL_FONT_PX * scale,
+                        size_px.unwrap_or(GIZMO_LABEL_FONT_PX) * scale,
                     );
                 }
             }

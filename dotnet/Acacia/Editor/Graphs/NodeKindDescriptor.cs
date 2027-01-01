@@ -6,7 +6,7 @@ public sealed record NodeKindDescriptor
 {
     public string Reference { get; init; } = string.Empty;
 
-    public uint Version { get; init; }
+    public int Version { get; init; }
 
     public string Title { get; init; } = string.Empty;
 
@@ -75,7 +75,7 @@ public sealed record NodeKindDescriptor
 
         return new GraphNode
         {
-            Id = NodeId.New(),
+            Id = GraphNodeId.New(),
             Kind = InstanceKind ?? Reference,
             KindVersion = Version,
             Position = position,
@@ -84,7 +84,7 @@ public sealed record NodeKindDescriptor
             Ports = Ports
                 .Select(port => new GraphPort
                 {
-                    Id = PortId.New(),
+                    Id = GraphPortId.New(),
                     Definition = port.Reference,
                     Direction = port.Direction,
                     DataType = port.DataType,

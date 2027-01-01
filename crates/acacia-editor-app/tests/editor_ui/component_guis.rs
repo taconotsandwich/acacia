@@ -11,7 +11,7 @@ use acacia_editor_host::managed_editor::fixture::{build_fixture_assembly, manage
 
 const TURRET_DOCUMENT: &str = "assets/editor/Turret.html";
 
-/// The project's script and its editor: the editor's `CreateInspectorGui`
+/// The project's script and its editor: the editor's `CreateGui`
 /// loads the turret document, without the default rows, and answers its
 /// Fire button.
 const TURRET_EDITOR: &str = include_str!("component_guis/turret_editor.cs");
@@ -111,7 +111,7 @@ fn turret_editor(linked: bool, drawer: bool) -> ([tempfile::TempDir; 2], App, Se
     ([project, build], app, thread, entity)
 }
 
-/// The turret editor's `CreateInspectorGui` loads its document. The
+/// The turret editor's `CreateGui` loads its document. The
 /// script's section shows that document on a canvas of its own, in place of
 /// the section's default rows, and the row takes the document's height; a
 /// click on its Fire button runs the editor's handler, whose change shows.

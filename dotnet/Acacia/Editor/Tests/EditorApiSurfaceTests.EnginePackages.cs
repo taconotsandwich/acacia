@@ -1,3 +1,4 @@
+using Acacia.Editor.CompilerServices;
 using Xunit;
 
 namespace Acacia.Editor.Tests;

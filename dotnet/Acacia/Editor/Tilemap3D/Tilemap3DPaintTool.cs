@@ -6,16 +6,18 @@ using Acacia.Editor.Tilemap;
 using Acacia.Editor.Undo;
 using Acacia.Editor.World;
 using Acacia.Engine;
+using Acacia.Engine.Gizmos;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Rendering3D;
 using Acacia.Engine.Tilemap3D;
+using Acacia.Engine.UI;
 
 namespace Acacia.Editor.Tilemap3D;
 
 [EditorTool(
     "acacia.tilemap3d.paint",
-    Name = "Paint Tiles",
+    DisplayName = "Paint Tiles",
     ComponentTarget = typeof(Acacia.Engine.Tilemap3D.Tilemap3D),
     Icon = "builtin:tilemap-paint",
     Dimensions = EditorTargetDimensions.D3
@@ -44,7 +46,7 @@ internal sealed class Tilemap3DPaintTool : TilemapPaintTool<Vector3Int, BoundsIn
     public override IReadOnlyList<TilemapPaletteTile> PaletteTiles => _paletteTiles;
     public override IReadOnlyList<TilemapAutoTileSetInfo> AutoTileSets => _autoTileSets;
 
-    public override void ActivateFromPalette() => EditorTools.SetActive<Tilemap3DPaintTool>();
+    public override void ActivateFromPalette() => EditorToolRegistry.SetActive<Tilemap3DPaintTool>();
 
     protected override bool CanInteract => _data is not null && _invertible;
 
@@ -52,7 +54,7 @@ internal sealed class Tilemap3DPaintTool : TilemapPaintTool<Vector3Int, BoundsIn
 
     protected override Tilemap3DTransformState CaptureTransform() => Transform3D.SnapshotState();
 
-    public override bool IsAvailable() =>
+    protected override bool IsAvailable() =>
         Selection.Nodes.Count == 1
         && Selection.Active is { } target
         && Inspector.GetComponentSchemas(target).Any(schema => schema.ComponentType == Tilemap3DValues.Component)
@@ -143,7 +145,7 @@ internal sealed class Tilemap3DPaintTool : TilemapPaintTool<Vector3Int, BoundsIn
     protected override void UpdateBox(in ToolPointerEvent pointer)
     {
         Vector3Int? next;
-        if (pointer.Modifiers.HasFlag(ToolModifiers.Shift))
+        if (pointer.Modifiers.HasFlag(UIActionModifiers.Shift))
             next = ExtendBoxAxis(pointer.Ray);
         else
         {
@@ -243,6 +245,7 @@ internal sealed class Tilemap3DPaintTool : TilemapPaintTool<Vector3Int, BoundsIn
             var written = EditorAssets.WriteBytes(path, Tilemap3DValues.EncodeSource(next), "Paint tiles");
             if (DataId.IsEmpty)
                 Tilemap3DValues.Set(target, "TileData", PropertyValue.Asset(written));
+            scope.Complete();
             DataId = written;
             _data.Dispose();
             _data = TileData3D.FromBytes(bytes);
@@ -252,7 +255,7 @@ internal sealed class Tilemap3DPaintTool : TilemapPaintTool<Vector3Int, BoundsIn
 
     protected override ToolResponse OnDimensionKey(in ToolKeyEvent e)
     {
-        int turn = e.Modifiers.HasFlag(ToolModifiers.Shift) ? -1 : 1;
+        int turn = e.Modifiers.HasFlag(UIActionModifiers.Shift) ? -1 : 1;
         switch (e.Key)
         {
             case Acacia.Engine.Input.Key.KeyA:
@@ -476,7 +479,7 @@ internal sealed class Tilemap3DPaintTool : TilemapPaintTool<Vector3Int, BoundsIn
                     World(Axis(from, along, Component(from, along) - 16)),
                     World(Axis(from, along, Component(from, along) + 16)),
                     tint,
-                    overlay: false
+                    GizmoDepthMode.DepthTested
                 );
         }
     }

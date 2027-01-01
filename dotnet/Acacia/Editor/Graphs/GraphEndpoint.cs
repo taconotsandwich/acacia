@@ -2,7 +2,7 @@ namespace Acacia.Editor.Graphs;
 
 public sealed record GraphEndpoint
 {
-    public NodeId Node { get; init; } = NodeId.Nil;
+    public GraphNodeId Node { get; init; }
 
-    public PortId? Port { get; init; }
+    public GraphPortId? Port { get; init; }
 }

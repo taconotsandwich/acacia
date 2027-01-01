@@ -82,7 +82,7 @@ internal sealed class ManagedAssetPostprocessors
 
         try
         {
-            entry.Create().OnPostprocessAllAssets(changes);
+            entry.Create().CallPostprocessAllAssets(changes);
             return Array.Empty<string>();
         }
         catch (Exception error)

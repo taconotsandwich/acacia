@@ -6,32 +6,32 @@ public abstract record GraphElementId
 
     public abstract Guid Value { get; }
 
-    public sealed record Node(NodeId Id) : GraphElementId
+    public sealed record Node(GraphNodeId Id) : GraphElementId
     {
         public override Guid Value => Id.Value;
     }
 
-    public sealed record Port(PortId Id) : GraphElementId
+    public sealed record Port(GraphPortId Id) : GraphElementId
     {
         public override Guid Value => Id.Value;
     }
 
-    public sealed record Edge(EdgeId Id) : GraphElementId
+    public sealed record Edge(GraphEdgeId Id) : GraphElementId
     {
         public override Guid Value => Id.Value;
     }
 
-    public sealed record Variable(VariableId Id) : GraphElementId
+    public sealed record Variable(GraphVariableId Id) : GraphElementId
     {
         public override Guid Value => Id.Value;
     }
 
-    public sealed record Group(GroupId Id) : GraphElementId
+    public sealed record Group(GraphGroupId Id) : GraphElementId
     {
         public override Guid Value => Id.Value;
     }
 
-    public sealed record Note(NoteId Id) : GraphElementId
+    public sealed record Note(GraphNoteId Id) : GraphElementId
     {
         public override Guid Value => Id.Value;
     }

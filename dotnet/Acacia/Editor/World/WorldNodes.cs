@@ -42,6 +42,10 @@ public static class WorldNodes
     public static NodeRef Duplicate(NodeRef node) =>
         EditorApi.Invoke<NodeRef>(RouteIds.EDITOR_SESSION_WORLD_NODES_DUPLICATE, EditorApi.Arg("node", node));
 
+    /// <summary>
+    /// Rename exactly <paramref name="node"/> as one undo step, leaving the selection alone. An id that names
+    /// no node in the open world is refused with an <see cref="EditorHostException"/>.
+    /// </summary>
     public static void Rename(NodeRef node, string name) =>
         EditorApi.Invoke(
             RouteIds.EDITOR_SESSION_WORLD_NODES_RENAME,
@@ -49,6 +53,10 @@ public static class WorldNodes
             EditorApi.Arg("name", name)
         );
 
+    /// <summary>
+    /// Move <paramref name="node"/> under <paramref name="newParent"/>, or to the top level when it is null.
+    /// Its world pose stays, unless <paramref name="options"/> keep the local pose.
+    /// </summary>
     public static void Reparent(NodeRef node, NodeRef? newParent, ReparentOptions options) =>
         EditorApi.Invoke(
             RouteIds.EDITOR_SESSION_WORLD_NODES_REPARENT,
@@ -71,28 +79,28 @@ public static class WorldNodes
             EditorApi.Arg("enabled", enabled)
         );
 
-    /// <summary>Get a 2D node's planar transform.</summary>
-    public static NodePose2D GetTransform2D(NodeRef node) =>
+    /// <summary>Get a 2D node's pose.</summary>
+    public static NodePose2D GetPose2D(NodeRef node) =>
         EditorApi.Invoke<NodePose2D>(RouteIds.EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM2D, EditorApi.Arg("node", node));
 
-    /// <summary>Set a 2D node's planar transform.</summary>
-    public static void SetTransform2D(NodeRef node, NodePose2D transform) =>
+    /// <summary>Set a 2D node's pose.</summary>
+    public static void SetPose2D(NodeRef node, NodePose2D pose) =>
         EditorApi.Invoke(
             RouteIds.EDITOR_SESSION_WORLD_NODES_SET_TRANSFORM2D,
             EditorApi.Arg("node", node),
-            EditorApi.Arg("transform", transform)
+            EditorApi.Arg("transform", pose)
         );
 
-    /// <summary>Get a 3D node's transform.</summary>
-    public static NodePose3D GetTransform3D(NodeRef node) =>
+    /// <summary>Get a 3D node's pose.</summary>
+    public static NodePose3D GetPose3D(NodeRef node) =>
         EditorApi.Invoke<NodePose3D>(RouteIds.EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM3D, EditorApi.Arg("node", node));
 
-    /// <summary>Set a 3D node's transform.</summary>
-    public static void SetTransform3D(NodeRef node, NodePose3D transform) =>
+    /// <summary>Set a 3D node's pose.</summary>
+    public static void SetPose3D(NodeRef node, NodePose3D pose) =>
         EditorApi.Invoke(
             RouteIds.EDITOR_SESSION_WORLD_NODES_SET_TRANSFORM3D,
             EditorApi.Arg("node", node),
-            EditorApi.Arg("transform", transform)
+            EditorApi.Arg("transform", pose)
         );
 
     public static NodeRef? FindByName(string name) =>

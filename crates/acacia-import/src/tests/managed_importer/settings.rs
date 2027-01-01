@@ -54,7 +54,7 @@ public sealed class SettingsCsvImporter : AssetImporter
 
     public Dictionary<string, int> Weights = new() { ["$special"] = 4, ["base"] = 2 };
 
-    public override void Import(AssetImportContext context)
+    protected override void Import(AssetImportContext context)
     {
         var special = Weights.TryGetValue("$special", out var w) ? w : -1;
         context.SetMain(
@@ -82,7 +82,7 @@ public sealed class ReconcileImporter : AssetImporter
     public string OldLabel = "alpha";
     public Kind Selected = Kind.Alpha;
 
-    public override void Import(AssetImportContext context)
+    protected override void Import(AssetImportContext context)
     {
         context.SetMain($"old={OldLabel} selected={Selected}");
     }
@@ -106,7 +106,7 @@ public sealed class ReconcileImporter : AssetImporter
     public int NewCount = 5;
     public Kind Selected = Kind.Beta;
 
-    public override void Import(AssetImportContext context)
+    protected override void Import(AssetImportContext context)
     {
         context.SetMain($"count={NewCount} selected={Selected}");
     }
@@ -272,7 +272,7 @@ public sealed class UninitializedDefaultsImporter : AssetImporter
     public Dictionary<string, int> Weights;
     public NestedNotes Notes = new();
 
-    public override void Import(AssetImportContext context)
+    protected override void Import(AssetImportContext context)
     {
         context.SetMain(
             $"prefix='{Prefix}' counts={Counts.Length} tags={Tags.Count} "
@@ -299,7 +299,7 @@ public sealed class NullObjectDefaultImporter : AssetImporter
 {
     public NestedBox Box;
 
-    public override void Import(AssetImportContext context) => context.SetMain($"size={Box.Size}");
+    protected override void Import(AssetImportContext context) => context.SetMain($"size={Box.Size}");
 }
 "#;
 

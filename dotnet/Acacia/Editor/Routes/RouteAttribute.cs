@@ -19,10 +19,10 @@ public sealed class RouteAttribute(string name) : Attribute
     public required RouteScope Scope { get; set; }
 
     /// <summary>Whether the route only reads or also changes state.</summary>
-    public RouteKind Kind { get; set; } = RouteKind.Mutation;
+    public required RouteKind Kind { get; set; }
 
     /// <summary>Whether an agent may list and run the route.</summary>
-    public bool Agent { get; set; } = true;
+    public required bool Agent { get; set; }
 
     /// <summary>What the route does, shown in the route list.</summary>
     public string Description { get; set; } = "";

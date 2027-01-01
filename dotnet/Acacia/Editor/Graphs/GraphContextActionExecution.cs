@@ -8,7 +8,7 @@ public sealed record GraphContextActionExecution
 
     public AssetId? OpenAsset { get; init; }
 
-    public (GraphId Graph, NodeId Node)? RevealNode { get; init; }
+    public (GraphId Graph, GraphNodeId Node)? RevealNode { get; init; }
 
     public string? Message { get; init; }
 }

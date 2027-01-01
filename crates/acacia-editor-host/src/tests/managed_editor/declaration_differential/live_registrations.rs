@@ -16,7 +16,7 @@ public sealed class LiveRegisteredWindow : EditorWindow { }
 
 public sealed class LiveRegisteredOverlay : EditorOverlay
 {
-    protected override void CreatePanelContent(EditorGui gui) => gui.Load("assets/editor/LiveOverlay.html");
+    protected override void CreateGui(EditorGui gui) => gui.Load("assets/editor/LiveOverlay.html");
 }
 
 public static class LiveRegistrationsPlugin
@@ -27,15 +27,15 @@ public static class LiveRegistrationsPlugin
     private static void AddLive()
     {
         Handles.Add(
-            EditorCommands.Register(
+            EditorCommandRegistry.Register(
                 new CommandDescriptor("fixture.live.cmd", "Live Command", "Fixture", ""),
                 _ => System.IO.File.WriteAllText(MARKER, "ran")
             )
         );
         Handles.Add(
-            EditorCommands.RegisterMenuItem(new MenuItemDescriptor("Fixture/Live Item", "fixture.live.cmd", 0))
+            EditorCommandRegistry.RegisterMenuItem(new MenuItemDescriptor("Fixture/Live Item", "fixture.live.cmd", 0))
         );
-        Handles.Add(EditorCommands.RegisterShortcut(new ShortcutBinding("fixture.live.cmd", "Ctrl+Shift+L")));
+        Handles.Add(EditorCommandRegistry.RegisterShortcut(new ShortcutBinding("fixture.live.cmd", "Ctrl+Shift+L")));
         Handles.Add(
             EditorWindowRegistry.Register(
                 new EditorWindowDescriptor("fixture.live.window", "Live Window", "Fixture", DockArea.Right),
@@ -145,12 +145,12 @@ using Acacia.Editor.Windows;
 
 namespace AcaciaEditorHostFixture;
 
-[EditorWindow("fixture.clash.window", Title = "Before")]
+[EditorWindow("fixture.clash.window", DisplayName = "Before")]
 public sealed class ClashStatusWindow : EditorWindow
 {
     public static ClashStatusWindow? Current { get; private set; }
 
-    public override void OnEnable() => Current = this;
+    protected override void OnEnable() => Current = this;
 }
 
 public static class ClashingRegistrationsPlugin
@@ -161,11 +161,11 @@ public static class ClashingRegistrationsPlugin
     [MenuItem("Fixture/Register Clash")]
     private static void RegisterClash()
     {
-        _handleX = EditorCommands.Register(
+        _handleX = EditorCommandRegistry.Register(
             new CommandDescriptor("pkg.clash.x", "Clashing X", "Fixture", ""),
             _ => { }
         );
-        _handleY = EditorCommands.Register(
+        _handleY = EditorCommandRegistry.Register(
             new CommandDescriptor("fixture.clash.y", "Live Y", "Fixture", ""),
             _ => System.IO.File.WriteAllText(Y_MARKER, "y-ran")
         );

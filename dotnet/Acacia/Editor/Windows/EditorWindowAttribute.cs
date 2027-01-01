@@ -1,6 +1,4 @@
-using Acacia.Editor.Windows;
-
-namespace Acacia.Editor;
+namespace Acacia.Editor.Windows;
 
 /// <summary>Declares a dockable window without constructing it at discovery.</summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
@@ -10,7 +8,8 @@ public sealed class EditorWindowAttribute : Attribute
 
     public string Id { get; }
 
-    public string Title { get; set; } = string.Empty;
+    /// <summary>The window's name in menus and, until the window sets its own title, on its tab.</summary>
+    public string DisplayName { get; set; } = string.Empty;
 
     public string Category { get; set; } = "General";
 

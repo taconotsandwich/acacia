@@ -4,8 +4,8 @@ using System.Text.Json;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Build;
+using Acacia.Editor.CompilerServices;
 using Acacia.Editor.Inspection;
-using Acacia.Editor.Reflection;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Acacia.Editor.World;
@@ -55,14 +55,14 @@ public sealed partial class EditorApiSurfaceTests
         var transport = new RecordingTransport { ResponseJson = StateFailureJson() };
         using (EditorApi.InstallNativeHost(transport))
         {
-            EditorCommands.Register(
+            EditorCommandRegistry.Register(
                 new CommandDescriptor("tests.state-command", "State Command", "Tests", ""),
                 commandContext =>
                 {
                     _ = EditorApplication.Session;
                 }
             );
-            var error = Assert.Throws<EditorHostException>(() => EditorCommands.Execute("tests.state-command"));
+            var error = Assert.Throws<EditorHostException>(() => EditorCommandRegistry.Execute("tests.state-command"));
             Assert.Equal(EditorHostErrorKind.State, error.Kind);
             Assert.Contains("busy", error.Message);
         }
@@ -138,7 +138,7 @@ public sealed partial class EditorApiSurfaceTests
 
     private sealed class StateFailingWindow : EditorWindow
     {
-        public override void OnEnable() => _ = EditorApplication.Session;
+        protected override void OnEnable() => _ = EditorApplication.Session;
     }
 
     private sealed class FactoryFailingWindow : EditorWindow { }
@@ -198,18 +198,16 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal(new PropertyPath("gain"), schemas[0].Properties[0].Path);
 
             var value = Inspector.GetValue(default, component, new PropertyPath("gain"));
-            Assert.Equal(PropertyValueKind.Value, value.Kind);
-            Assert.Equal(ValueShape.Float, value.Shape);
+            Assert.Equal(PropertyValueKind.Float, value.Kind);
             Assert.Equal(0.75, value.FloatValue);
 
             Inspector.SetValue(default(NodeRef), component, new PropertyPath("gain"), PropertyValue.Float(0.5));
 
             var context = Inspector.Inspect(default(NodeRef));
             Assert.Single(context.Nodes);
-            Assert.Equal(7UL, context.Revision);
+            Assert.Equal(new EditorRevision(7), context.Revision);
             Assert.Equal("Audio Emitter", context.Components[0].Schema.DisplayName);
-            Assert.Equal(PropertyValueKind.Value, context.Components[0].Properties[0].Value.Kind);
-            Assert.Equal(ValueShape.Float, context.Components[0].Properties[0].Value.Shape);
+            Assert.Equal(PropertyValueKind.Float, context.Components[0].Properties[0].Value.Kind);
         }
 
         var setRequest = Assert.Single(transport.RequestJsons, requestJson =>
@@ -254,7 +252,7 @@ public sealed partial class EditorApiSurfaceTests
         using (EditorApi.InstallNativeHost(transport))
         {
             var batch = Inspector.GetValues(nodes, [new PropertyQuery(component, new PropertyPath("gain"))]);
-            Assert.Equal(12UL, batch.Revision);
+            Assert.Equal(new EditorRevision(12), batch.Revision);
             Assert.True(Assert.Single(batch.Values).HasMultipleValues);
 
             Inspector.SetValue(nodes, component, new PropertyPath("gain"), PropertyValue.Float(1.0));
@@ -448,20 +446,20 @@ public sealed partial class EditorApiSurfaceTests
 
         using (EditorApi.InstallNativeHost(transport))
         {
-            var importers = AssetImporterRegistry.GetImporters();
+            var importers = AssetImporterRegistry.GetAll();
             var importer = Assert.Single(importers);
 
             Assert.Equal("copy", importer.Id);
-            Assert.Equal("v1", importer.AlgorithmVersion);
+            Assert.Equal("v1", importer.Version);
             Assert.Equal("acacia-core", importer.Package);
             Assert.Equal(new[] { "txt" }, importer.Extensions);
         }
     }
 
-    [AssetImporter("acacia.test.dotted", Version = 1, Extensions = new[] { ".CSV", "tsv" })]
+    [AssetImporter("acacia.test.dotted", Version = "1", Extensions = new[] { ".CSV", "tsv" })]
     internal sealed class DottedTestImporter : AssetImporter
     {
-        public override void Import(AssetImportContext context) { }
+        protected override void Import(AssetImportContext context) { }
     }
 
     [Fact]
@@ -485,7 +483,7 @@ public sealed partial class EditorApiSurfaceTests
 
         using (EditorApi.InstallNativeHost(transport))
         {
-            var exception = Assert.Throws<InvalidOperationException>(() => AssetImporterRegistry.GetImporters());
+            var exception = Assert.Throws<InvalidOperationException>(() => AssetImporterRegistry.GetAll());
             Assert.Contains(expectedMessage, exception.Message);
         }
     }
@@ -620,7 +618,7 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal(created, observed.Node);
             Assert.Equal("Parity Renamed", observed.Name);
             Assert.Null(observed.Parent);
-            Assert.False(observed.IsActive);
+            Assert.False(observed.IsEnabled);
             Assert.Equal(created, Selection.Active);
             Assert.Equal(new[] { created }, Selection.Nodes);
 
@@ -793,7 +791,7 @@ public sealed partial class EditorApiSurfaceTests
     public void Registrations_ReachTheSessionsHostOnly()
     {
         var command = new CommandDescriptor("acacia.tests.direct", "Direct", "Tests", "");
-        void Register() => EditorCommands.Register(command, _ => { });
+        void Register() => EditorCommandRegistry.Register(command, _ => { });
         void Subscribe() => EditorEvents.SelectionChanged += _ => { };
 
         var bridge = new RecordingBridge();
@@ -815,7 +813,7 @@ public sealed partial class EditorApiSurfaceTests
 
             Register();
             Subscribe();
-            Assert.Equal(command, Assert.Single(EditorCommands.GetRegisteredCommands()));
+            Assert.Equal(command, Assert.Single(EditorCommandRegistry.GetAll()));
         }
         Assert.Empty(transport.RequestJsons);
     }
@@ -871,8 +869,7 @@ public sealed partial class EditorApiSurfaceTests
             // These draw only inside a [DrawGizmo] method, without the bridge;
             // EditorGizmos_DrawOnlyInsideADrawer covers the call outside one.
             || method.DeclaringType == typeof(EditorGizmos)
-            || method.DeclaringType?.Namespace == "Acacia.Editor.Persistence"
-            || method.Name == nameof(EditorReflection.IsInspectableComponent);
+            || method.DeclaringType?.Namespace == "Acacia.Editor.Persistence";
     }
 
     private static object? DefaultArgument(ParameterInfo parameter)

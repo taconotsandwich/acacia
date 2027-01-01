@@ -18,7 +18,7 @@ using Acacia.Editor.Windows;
 public static class AwaitingCommand
 {
     [OnCodeInitializing]
-    private static void Register() => EditorCommands.Register(
+    private static void Register() => EditorCommandRegistry.Register(
         new CommandDescriptor("fixture.awaiting", "Awaiting", "Fixture", ""), _ => Run());
     private static async void Run()
     {
@@ -119,6 +119,7 @@ fn a_tick_that_leaves_editor_code_work_due_has_the_next_tick_due_at_once() {
 /// one that posts an item to the editor thread.
 const QUEUING_SOURCE: &str = r#"
 using Acacia.Editor;
+using Acacia.Editor.Windows;
 
 public static class Queuing
 {
@@ -199,14 +200,14 @@ using Acacia.Editor.Authoring;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 
-[EditorWindow("fixture.draw-target", Title = "Draw Target")]
+[EditorWindow("fixture.draw-target", DisplayName = "Draw Target")]
 public sealed class DrawTargetWindow : EditorWindow
 {
     internal static DrawTargetWindow? Current;
-    public override void OnEnable() => Current = this;
+    protected override void OnEnable() => Current = this;
 }
 
-[EditorTool("fixture.draw-repainter", Name = "Draw Repainter", Icon = "assets/icons/draw.png")]
+[EditorTool("fixture.draw-repainter", DisplayName = "Draw Repainter", Icon = "assets/icons/draw.png")]
 public sealed class DrawRepainterTool : EditorTool
 {
     protected override void OnDraw(ToolDrawContext draw) => DrawTargetWindow.Current?.Repaint();
@@ -316,11 +317,11 @@ const IDLE_UPDATE_SOURCE: &str = r#"
 using Acacia.Editor;
 using Acacia.Editor.Windows;
 
-[EditorWindow("fixture.idle-target", Title = "Idle Target")]
+[EditorWindow("fixture.idle-target", DisplayName = "Idle Target")]
 public sealed class IdleTargetWindow : EditorWindow
 {
     internal static IdleTargetWindow? Current;
-    public override void OnEnable() => Current = this;
+    protected override void OnEnable() => Current = this;
 }
 
 public static class IdleUpdateFixture
@@ -419,6 +420,7 @@ fn idle_update_handler_causes_no_refresh() {
 const DELAYED_AND_AWAIT_VALIDATOR_SOURCE: &str = r#"
 using System.Threading.Tasks;
 using Acacia.Editor;
+using Acacia.Editor.Windows;
 
 public static class DelayedAndAwaitValidatorFixture
 {

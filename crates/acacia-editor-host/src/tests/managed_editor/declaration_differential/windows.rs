@@ -37,8 +37,8 @@ using Acacia.Editor.Windows;
 public sealed class Hooks : EditorWindow
 {
     private static void Log(string name) => System.IO.File.AppendAllText(MARKER, name + "\n");
-    public override void OnFocus() => Log("focus");
-    public override void OnLostFocus() => Log("lost");
+    protected override void OnFocus() => Log("focus");
+    protected override void OnLostFocus() => Log("lost");
     protected override void OnSelectionChanged() => Log("selection");
     protected override void OnHierarchyChanged() => Log("hierarchy");
     protected override void OnProjectChanged() => Log("project");
@@ -161,11 +161,11 @@ fn multiple_window_instances_keep_their_panels_and_fields_across_reload() {
 using Acacia.Editor;
 using Acacia.Editor.Windows;
 
-[EditorWindow("palette", Title = "Palette", Instances = EditorWindowInstances.Multiple)]
+[EditorWindow("palette", DisplayName = "Palette", Instances = EditorWindowInstances.Multiple)]
 public sealed class Palette : EditorWindow
 {
     public int Value;
-    public override void OnEnable() => System.IO.File.AppendAllText(MARKER, Value + "\n");
+    protected override void OnEnable() => System.IO.File.AppendAllText(MARKER, Value + "\n");
 }
 
 public static class PaletteCommands

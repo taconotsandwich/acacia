@@ -26,7 +26,7 @@ public sealed class Terrain3DEditorTests : IDisposable
             Terrain3DEditor.SetHeight(TerrainNode, Vector3.Zero, 1.0f)
         );
         Assert.Throws<EditorBridgeUnavailableException>(() =>
-            Terrain3DEditor.AddHeight(TerrainNode, Vector3.Zero, 1.0f, 2.0f, 1.0f)
+            Terrain3DEditor.AddHeight(TerrainNode, Vector3.Zero, 1.0f, 2.0f)
         );
         Assert.Throws<EditorBridgeUnavailableException>(() =>
             Terrain3DEditor.Smooth(TerrainNode, Vector3.Zero, 2.0f, 0.5f)
@@ -35,7 +35,7 @@ public sealed class Terrain3DEditorTests : IDisposable
             Terrain3DEditor.Flatten(TerrainNode, Vector3.Zero, 3.0f, 2.0f, 0.5f)
         );
         Assert.Throws<EditorBridgeUnavailableException>(() =>
-            Terrain3DEditor.Paint(TerrainNode, Vector3.Zero, 0, 2.0f, 0.5f, 1.0f)
+            Terrain3DEditor.Paint(TerrainNode, Vector3.Zero, 0, 2.0f, 0.5f)
         );
         Assert.Throws<EditorBridgeUnavailableException>(() =>
             Terrain3DEditor.SetHole(TerrainNode, Vector3.Zero, 2.0f, true)
@@ -48,34 +48,34 @@ public sealed class Terrain3DEditorTests : IDisposable
         var bridge = new RecordingBridge();
         using var scope = EditorApi.InstallBridge(bridge);
 
-        Assert.Throws<ArgumentException>(() => Terrain3DEditor.SetHeight(NodeRef.Empty, Vector3.Zero, 1.0f));
+        Assert.Throws<ArgumentException>(() => Terrain3DEditor.SetHeight(default, Vector3.Zero, 1.0f));
         Assert.Throws<ArgumentException>(() =>
             Terrain3DEditor.SetHeight(TerrainNode, new Vector3(float.NaN, 0.0f, 0.0f), 1.0f)
         );
         Assert.Throws<ArgumentException>(() => Terrain3DEditor.SetHeight(TerrainNode, Vector3.Zero, float.NaN));
-        Assert.Throws<ArgumentException>(() =>
-            Terrain3DEditor.AddHeight(TerrainNode, Vector3.Zero, float.NaN, 1.0f, 0.5f)
-        );
+        Assert.Throws<ArgumentException>(() => Terrain3DEditor.AddHeight(TerrainNode, Vector3.Zero, float.NaN, 1.0f));
         Assert.Throws<ArgumentException>(() => Terrain3DEditor.Smooth(TerrainNode, Vector3.Zero, 0.0f, 0.5f));
         Assert.Throws<ArgumentException>(() => Terrain3DEditor.Smooth(TerrainNode, Vector3.Zero, 1.0f, 1.5f));
-        Assert.Throws<ArgumentException>(() => Terrain3DEditor.Smooth(TerrainNode, Vector3.Zero, 1.0f, 0.5f, -0.1f));
+        Assert.Throws<ArgumentException>(() =>
+            Terrain3DEditor.Smooth(TerrainNode, Vector3.Zero, 1.0f, 0.5f, (Terrain3DFalloff)3)
+        );
         Assert.Throws<ArgumentException>(() =>
             Terrain3DEditor.Flatten(TerrainNode, Vector3.Zero, float.PositiveInfinity, 1.0f, 0.5f)
         );
         Assert.Throws<ArgumentException>(() =>
-            Terrain3DEditor.Flatten(TerrainNode, Vector3.Zero, 5.0f, 1.0f, 0.5f, float.NaN)
+            Terrain3DEditor.Flatten(TerrainNode, Vector3.Zero, 5.0f, 1.0f, 0.5f, (Terrain3DFalloff)3)
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Terrain3DEditor.Paint(TerrainNode, Vector3.Zero, -1, 1.0f, 0.5f, 0.5f)
+            Terrain3DEditor.Paint(TerrainNode, Vector3.Zero, -1, 1.0f, 0.5f)
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Terrain3DEditor.Paint(TerrainNode, Vector3.Zero, Terrain3DComponent.MaxLayers, 1.0f, 0.5f, 0.5f)
+            Terrain3DEditor.Paint(TerrainNode, Vector3.Zero, Terrain3DComponent.MaxLayers, 1.0f, 0.5f)
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Terrain3DEditor.Paint(TerrainNode, Vector3.Zero, Terrain3DComponent.MaxLayers + 1, 1.0f, 0.5f, 0.5f)
+            Terrain3DEditor.Paint(TerrainNode, Vector3.Zero, Terrain3DComponent.MaxLayers + 1, 1.0f, 0.5f)
         );
         Assert.Throws<ArgumentException>(() =>
-            Terrain3DEditor.Paint(TerrainNode, Vector3.Zero, 0, 1.0f, 0.5f, float.NaN)
+            Terrain3DEditor.Paint(TerrainNode, Vector3.Zero, 0, 1.0f, 0.5f, (Terrain3DFalloff)(-1))
         );
         Assert.Throws<ArgumentException>(() => Terrain3DEditor.SetHole(TerrainNode, Vector3.Zero, -1.0f, true));
 
@@ -90,10 +90,17 @@ public sealed class Terrain3DEditorTests : IDisposable
         var pos = new Vector3(12.5f, 3.0f, 45.25f);
 
         Terrain3DEditor.SetHeight(TerrainNode, pos, 18.0f);
-        Terrain3DEditor.AddHeight(TerrainNode, pos, -4.5f, 6.0f, 1.0f);
+        Terrain3DEditor.AddHeight(TerrainNode, pos, -4.5f, 6.0f, Terrain3DFalloff.Linear);
         Terrain3DEditor.Smooth(TerrainNode, pos, 5.0f, 0.75f);
         Terrain3DEditor.Flatten(TerrainNode, pos, 10.0f, 8.0f, 0.5f);
-        Terrain3DEditor.Paint(TerrainNode, pos, Terrain3DComponent.MaxLayers - 1, 4.0f, 0.8f, 0.0f);
+        Terrain3DEditor.Paint(
+            TerrainNode,
+            pos,
+            Terrain3DComponent.MaxLayers - 1,
+            4.0f,
+            0.8f,
+            Terrain3DFalloff.Constant
+        );
         Terrain3DEditor.SetHole(TerrainNode, pos, 3.0f, true);
 
         Assert.Equal(6, bridge.Calls.Count);
@@ -122,7 +129,7 @@ public sealed class Terrain3DEditorTests : IDisposable
         Assert.Equal(8.0f, bridge.Calls[3].Arguments["radius"]);
         Assert.Equal(10.0f, bridge.Calls[3].Arguments["targetHeight"]);
         Assert.Equal(0.5f, bridge.Calls[3].Arguments["strength"]);
-        Assert.Equal(1.0f, bridge.Calls[3].Arguments["falloff"]);
+        Assert.Equal(2.0f, bridge.Calls[3].Arguments["falloff"]);
 
         Assert.Equal("paint", bridge.Calls[4].Arguments["operation"]);
         Assert.Equal(4.0f, bridge.Calls[4].Arguments["radius"]);
@@ -148,10 +155,10 @@ public sealed class Terrain3DEditorTests : IDisposable
             var actions = new Action[]
             {
                 () => Terrain3DEditor.SetHeight(TerrainNode, Vector3.Zero, 4.0f, 2.0f),
-                () => Terrain3DEditor.AddHeight(TerrainNode, Vector3.Zero, 1.0f, 2.0f, 1.0f),
-                () => Terrain3DEditor.Smooth(TerrainNode, Vector3.Zero, 2.0f, 0.5f, 2.0f),
-                () => Terrain3DEditor.Flatten(TerrainNode, Vector3.Zero, 4.0f, 2.0f, 0.5f, 1.0f),
-                () => Terrain3DEditor.Paint(TerrainNode, Vector3.Zero, 0, 2.0f, 0.5f, 1.0f),
+                () => Terrain3DEditor.AddHeight(TerrainNode, Vector3.Zero, 1.0f, 2.0f),
+                () => Terrain3DEditor.Smooth(TerrainNode, Vector3.Zero, 2.0f, 0.5f),
+                () => Terrain3DEditor.Flatten(TerrainNode, Vector3.Zero, 4.0f, 2.0f, 0.5f),
+                () => Terrain3DEditor.Paint(TerrainNode, Vector3.Zero, 0, 2.0f, 0.5f),
                 () => Terrain3DEditor.SetHole(TerrainNode, Vector3.Zero, 2.0f, true),
             };
             foreach (var action in actions)
@@ -173,6 +180,19 @@ public sealed class Terrain3DEditorTests : IDisposable
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || (ACACIA_ENGINE_PACKAGE_ACACIA_UI && ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING)
+    [Fact]
+    public void Brushes_ShareOneDefaultFalloff()
+    {
+        var bridge = new RecordingBridge();
+        using var scope = EditorApi.InstallBridge(bridge);
+        Terrain3DEditor.AddHeight(TerrainNode, Vector3.Zero, 1.0f, 2.0f);
+        Terrain3DEditor.Smooth(TerrainNode, Vector3.Zero, 2.0f, 0.5f);
+        Terrain3DEditor.Flatten(TerrainNode, Vector3.Zero, 4.0f, 2.0f, 0.5f);
+        Terrain3DEditor.Paint(TerrainNode, Vector3.Zero, 0, 2.0f, 0.5f);
+        Assert.All(bridge.Calls, call => Assert.Equal((float)Terrain3DFalloff.Smooth, call.Arguments["falloff"]));
+        Assert.Equal(4, bridge.Calls.Count);
+    }
+
     [Fact]
     public void NativeHostRoute_SerializesVector3AndMatchesPlayRefusalMessage()
     {

@@ -13,7 +13,7 @@ public sealed class InspectorGuiLifecycleEditor : ComponentEditor<InspectorGuiLi
 
     protected override void OnEnable() => Record("enable");
 
-    protected override void CreateInspectorGui(InspectorGui gui)
+    protected override void CreateGui(InspectorGui gui)
     {
         Record($"create {gui.Node.Value}");
         if (gui.Node.Value == "broken")

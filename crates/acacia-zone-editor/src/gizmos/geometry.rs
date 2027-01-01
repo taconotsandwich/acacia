@@ -2,6 +2,7 @@
 
 use std::f32::consts::TAU;
 
+use acacia_editor_protocol::viewport::GizmoDepthMode;
 use acacia_editor_theme::viewport::{ViewportPalette, ZONE_FALLOFF_ALPHA, rgba_u8};
 use acacia_zone::{PlacedZone2D, PlacedZone3D, ZoneError, ZoneGeometry2D, ZoneGeometry3D, ZoneShape2D, ZoneShape3D};
 use glam::{Mat2, Quat, Vec2, Vec3};
@@ -39,28 +40,28 @@ pub enum GizmoPrimitive {
         from: [f32; 3],
         to: [f32; 3],
         color: GizmoColor,
-        overlay: bool,
+        depth_mode: GizmoDepthMode,
     },
     WireBox {
         center: [f32; 3],
         rotation: Option<[f32; 4]>,
         size: [f32; 3],
         color: GizmoColor,
-        overlay: bool,
+        depth_mode: GizmoDepthMode,
     },
     WireSphere {
         center: [f32; 3],
         rotation: [f32; 4],
         radius: f32,
         color: GizmoColor,
-        overlay: bool,
+        depth_mode: GizmoDepthMode,
     },
     WireDisc {
         center: [f32; 3],
         normal: [f32; 3],
         radius: f32,
         color: GizmoColor,
-        overlay: bool,
+        depth_mode: GizmoDepthMode,
     },
     ScreenSquare {
         at: [f32; 3],
@@ -119,7 +120,14 @@ pub fn build_zone_2d_gizmos(
             for i in 0..4 {
                 let seg = (corners[i], corners[(i + 1) % 4]);
                 boundary_segments.push(seg);
-                push_line_2d(&mut primitives, seg.0, seg.1, z_plane, GLOBAL_COLOR, true);
+                push_line_2d(
+                    &mut primitives,
+                    seg.0,
+                    seg.1,
+                    z_plane,
+                    GLOBAL_COLOR,
+                    GizmoDepthMode::Overlay,
+                );
             }
             push_line_2d(
                 &mut primitives,
@@ -127,7 +135,7 @@ pub fn build_zone_2d_gizmos(
                 translation + Vec2::X * (r * 1.3),
                 z_plane,
                 GLOBAL_COLOR,
-                true,
+                GizmoDepthMode::Overlay,
             );
             push_line_2d(
                 &mut primitives,
@@ -135,7 +143,7 @@ pub fn build_zone_2d_gizmos(
                 translation + Vec2::Y * (r * 1.3),
                 z_plane,
                 GLOBAL_COLOR,
-                true,
+                GizmoDepthMode::Overlay,
             );
         }
         PlacedZone2D::Rect {
@@ -156,7 +164,7 @@ pub fn build_zone_2d_gizmos(
                 let a = center + mat * local_corners[i];
                 let b = center + mat * local_corners[(i + 1) % 4];
                 boundary_segments.push((a, b));
-                push_line_2d(&mut primitives, a, b, z_plane, BOUNDARY_COLOR, true);
+                push_line_2d(&mut primitives, a, b, z_plane, BOUNDARY_COLOR, GizmoDepthMode::Overlay);
             }
             if has_falloff {
                 append_rounded_rect_2d(
@@ -227,7 +235,7 @@ pub fn build_zone_2d_gizmos(
         PlacedZone2D::Polygon { .. } => {
             geometry.for_each_polygon_edge(|a, b| {
                 boundary_segments.push((a, b));
-                push_line_2d(&mut primitives, a, b, z_plane, BOUNDARY_COLOR, true);
+                push_line_2d(&mut primitives, a, b, z_plane, BOUNDARY_COLOR, GizmoDepthMode::Overlay);
             });
             if has_falloff && let Some(bounds) = geometry.bounds() {
                 let pad = falloff + 0.15 * (bounds.max - bounds.min).length().max(1.0);
@@ -236,7 +244,7 @@ pub fn build_zone_2d_gizmos(
                 let iso = marching_squares_2d(min, max, 56, 56, falloff, |p| geometry.project(p).distance);
                 for (a, b) in iso {
                     falloff_segments.push((a, b));
-                    push_line_2d(&mut primitives, a, b, z_plane, FALLOFF_COLOR, true);
+                    push_line_2d(&mut primitives, a, b, z_plane, FALLOFF_COLOR, GizmoDepthMode::Overlay);
                 }
             }
         }
@@ -277,12 +285,12 @@ pub fn build_zone_3d_gizmos(
                     normal: normal.to_array(),
                     radius: r,
                     color: GLOBAL_COLOR,
-                    overlay: true,
+                    depth_mode: GizmoDepthMode::Overlay,
                 });
                 let a = translation - normal * (r * 1.25);
                 let b = translation + normal * (r * 1.25);
                 boundary_segments.push((a, b));
-                push_line_3d(&mut primitives, a, b, GLOBAL_COLOR, true);
+                push_line_3d(&mut primitives, a, b, GLOBAL_COLOR, GizmoDepthMode::Overlay);
             }
         }
         PlacedZone3D::Box {
@@ -298,7 +306,7 @@ pub fn build_zone_3d_gizmos(
                 rotation: Some(rot_arr),
                 size: (half * 2.0).to_array(),
                 color: BOUNDARY_COLOR,
-                overlay: true,
+                depth_mode: GizmoDepthMode::Overlay,
             });
             append_box_edges_3d(center, rot, half, BOUNDARY_COLOR, &mut boundary_segments);
             if has_falloff {
@@ -317,7 +325,7 @@ pub fn build_zone_3d_gizmos(
                 rotation: Quat::IDENTITY.to_array(),
                 radius,
                 color: BOUNDARY_COLOR,
-                overlay: true,
+                depth_mode: GizmoDepthMode::Overlay,
             });
             append_sphere_rings_3d(center, Quat::IDENTITY, radius, &mut boundary_segments);
             if has_falloff {
@@ -326,7 +334,7 @@ pub fn build_zone_3d_gizmos(
                     rotation: Quat::IDENTITY.to_array(),
                     radius: radius + falloff,
                     color: FALLOFF_COLOR,
-                    overlay: true,
+                    depth_mode: GizmoDepthMode::Overlay,
                 });
                 append_sphere_rings_3d(center, Quat::IDENTITY, radius + falloff, &mut falloff_segments);
             }
@@ -401,7 +409,7 @@ pub fn build_zone_3d_gizmos(
                 let wa = center + rot * la;
                 let wb = center + rot * lb;
                 boundary_segments.push((wa, wb));
-                push_line_3d(&mut primitives, wa, wb, BOUNDARY_COLOR, true);
+                push_line_3d(&mut primitives, wa, wb, BOUNDARY_COLOR, GizmoDepthMode::Overlay);
             }
             if has_falloff && let Some(bounds) = geometry.bounds() {
                 append_hull_falloff_slices_3d(
@@ -426,21 +434,28 @@ pub fn build_zone_3d_gizmos(
     })
 }
 
-fn push_line_2d(out: &mut Vec<GizmoPrimitive>, a: Vec2, b: Vec2, z: f32, color: GizmoColor, overlay: bool) {
+fn push_line_2d(
+    out: &mut Vec<GizmoPrimitive>,
+    a: Vec2,
+    b: Vec2,
+    z: f32,
+    color: GizmoColor,
+    depth_mode: GizmoDepthMode,
+) {
     out.push(GizmoPrimitive::Line {
         from: [a.x, a.y, z],
         to: [b.x, b.y, z],
         color,
-        overlay,
+        depth_mode,
     });
 }
 
-fn push_line_3d(out: &mut Vec<GizmoPrimitive>, a: Vec3, b: Vec3, color: GizmoColor, overlay: bool) {
+fn push_line_3d(out: &mut Vec<GizmoPrimitive>, a: Vec3, b: Vec3, color: GizmoColor, depth_mode: GizmoDepthMode) {
     out.push(GizmoPrimitive::Line {
         from: a.to_array(),
         to: b.to_array(),
         color,
-        overlay,
+        depth_mode,
     });
 }
 
@@ -457,7 +472,7 @@ fn append_circle_2d(
         normal: [0.0, 0.0, 1.0],
         radius,
         color,
-        overlay: true,
+        depth_mode: GizmoDepthMode::Overlay,
     });
     let steps = 40;
     for i in 0..steps {
@@ -501,7 +516,7 @@ fn append_rounded_rect_2d(
         let a = center + mat * la;
         let b = center + mat * lb;
         segments.push((a, b));
-        push_line_2d(primitives, a, b, z, FALLOFF_COLOR, true);
+        push_line_2d(primitives, a, b, z, FALLOFF_COLOR, GizmoDepthMode::Overlay);
     }
     let corners = [
         (Vec2::new(half.x, -half.y), -TAU * 0.25, 0.0),
@@ -517,7 +532,7 @@ fn append_rounded_rect_2d(
             let a = center + mat * (corner + Vec2::new(t0.cos(), t0.sin()) * falloff);
             let b = center + mat * (corner + Vec2::new(t1.cos(), t1.sin()) * falloff);
             segments.push((a, b));
-            push_line_2d(primitives, a, b, z, FALLOFF_COLOR, true);
+            push_line_2d(primitives, a, b, z, FALLOFF_COLOR, GizmoDepthMode::Overlay);
         }
     }
 }
@@ -533,7 +548,7 @@ fn append_zero_falloff_ticks_2d(center: Vec2, rot: f32, half: Vec2, z: f32, prim
             center + mat * (c + Vec2::new(-sx * tick, -sy * tick)),
             z,
             HARD_EDGE_COLOR,
-            true,
+            GizmoDepthMode::Overlay,
         );
     }
 }
@@ -566,7 +581,7 @@ fn append_capsule_2d(params: Capsule2DParams, segments: &mut Vec<(Vec2, Vec2)>, 
         let a = center + mat * la;
         let b = center + mat * lb;
         segments.push((a, b));
-        push_line_2d(primitives, a, b, z, color, true);
+        push_line_2d(primitives, a, b, z, color, GizmoDepthMode::Overlay);
     }
     let steps = 16;
     for (cy, start, end) in [(half_height, 0.0_f32, TAU * 0.5), (-half_height, TAU * 0.5, TAU)] {
@@ -576,7 +591,7 @@ fn append_capsule_2d(params: Capsule2DParams, segments: &mut Vec<(Vec2, Vec2)>, 
             let p0 = center + mat * Vec2::new(a0.cos() * radius, cy + a0.sin() * radius);
             let p1 = center + mat * Vec2::new(a1.cos() * radius, cy + a1.sin() * radius);
             segments.push((p0, p1));
-            push_line_2d(primitives, p0, p1, z, color, true);
+            push_line_2d(primitives, p0, p1, z, color, GizmoDepthMode::Overlay);
         }
     }
 }
@@ -639,7 +654,7 @@ fn append_rounded_box_falloff_3d(
             let a = center + rot * pts[i];
             let b = center + rot * pts[(i + 1) % 4];
             segments.push((a, b));
-            push_line_3d(primitives, a, b, FALLOFF_COLOR, true);
+            push_line_3d(primitives, a, b, FALLOFF_COLOR, GizmoDepthMode::Overlay);
         }
     }
     let signs = [-1.0_f32, 1.0];
@@ -687,7 +702,7 @@ fn append_arc_3d(
         let p0 = center + rot * (corner + (u * a0.cos() + v * a0.sin()) * radius);
         let p1 = center + rot * (corner + (u * a1.cos() + v * a1.sin()) * radius);
         segments.push((p0, p1));
-        push_line_3d(primitives, p0, p1, FALLOFF_COLOR, true);
+        push_line_3d(primitives, p0, p1, FALLOFF_COLOR, GizmoDepthMode::Overlay);
     }
 }
 
@@ -700,7 +715,7 @@ fn append_zero_falloff_ticks_3d(center: Vec3, rot: Quat, half: Vec3, primitives:
             center + rot * surface,
             center + rot * (surface + axis * tick),
             HARD_EDGE_COLOR,
-            true,
+            GizmoDepthMode::Overlay,
         );
     }
 }
@@ -735,7 +750,7 @@ fn append_capsule_3d(
             normal: axis_y.to_array(),
             radius,
             color,
-            overlay: true,
+            depth_mode: GizmoDepthMode::Overlay,
         });
         let steps = 12;
         for u in [Vec3::X, Vec3::Z] {
@@ -747,7 +762,7 @@ fn append_capsule_3d(
                 let p1 = center
                     + rot * (Vec3::Y * (half_height * sign) + (u * a1.cos() + Vec3::Y * (a1.sin() * sign)) * radius);
                 segments.push((p0, p1));
-                push_line_3d(primitives, p0, p1, color, true);
+                push_line_3d(primitives, p0, p1, color, GizmoDepthMode::Overlay);
             }
         }
     }
@@ -755,7 +770,7 @@ fn append_capsule_3d(
         let a = center + rot * (dir * radius - Vec3::Y * half_height);
         let b = center + rot * (dir * radius + Vec3::Y * half_height);
         segments.push((a, b));
-        push_line_3d(primitives, a, b, color, true);
+        push_line_3d(primitives, a, b, color, GizmoDepthMode::Overlay);
     }
 }
 
@@ -776,7 +791,7 @@ fn append_cylinder_3d(
             normal: axis_y.to_array(),
             radius,
             color,
-            overlay: true,
+            depth_mode: GizmoDepthMode::Overlay,
         });
         let steps = 24;
         for i in 0..steps {
@@ -791,7 +806,7 @@ fn append_cylinder_3d(
         let a = center + rot * (dir * radius - Vec3::Y * half_height);
         let b = center + rot * (dir * radius + Vec3::Y * half_height);
         segments.push((a, b));
-        push_line_3d(primitives, a, b, color, true);
+        push_line_3d(primitives, a, b, color, GizmoDepthMode::Overlay);
     }
 }
 
@@ -813,7 +828,7 @@ fn append_cylinder_falloff_3d(
                 normal: axis_y.to_array(),
                 radius: r_off,
                 color: FALLOFF_COLOR,
-                overlay: true,
+                depth_mode: GizmoDepthMode::Overlay,
             });
             let steps = 20;
             for i in 0..steps {
@@ -829,7 +844,7 @@ fn append_cylinder_falloff_3d(
         let a = center + rot * (dir * (radius + falloff) - Vec3::Y * half_height);
         let b = center + rot * (dir * (radius + falloff) + Vec3::Y * half_height);
         segments.push((a, b));
-        push_line_3d(primitives, a, b, FALLOFF_COLOR, true);
+        push_line_3d(primitives, a, b, FALLOFF_COLOR, GizmoDepthMode::Overlay);
     }
 }
 
@@ -853,7 +868,7 @@ fn append_hull_falloff_slices_3d(
         let wa = Vec3::new(a.x, a.y, center.z);
         let wb = Vec3::new(b.x, b.y, center.z);
         segments.push((wa, wb));
-        push_line_3d(primitives, wa, wb, FALLOFF_COLOR, true);
+        push_line_3d(primitives, wa, wb, FALLOFF_COLOR, GizmoDepthMode::Overlay);
     }
 
     let xz = marching_squares_2d(Vec2::new(min.x, min.z), Vec2::new(max.x, max.z), 36, 36, falloff, |p| {
@@ -863,7 +878,7 @@ fn append_hull_falloff_slices_3d(
         let wa = Vec3::new(a.x, center.y, a.y);
         let wb = Vec3::new(b.x, center.y, b.y);
         segments.push((wa, wb));
-        push_line_3d(primitives, wa, wb, FALLOFF_COLOR, true);
+        push_line_3d(primitives, wa, wb, FALLOFF_COLOR, GizmoDepthMode::Overlay);
     }
 
     let yz = marching_squares_2d(Vec2::new(min.y, min.z), Vec2::new(max.y, max.z), 36, 36, falloff, |p| {
@@ -873,6 +888,6 @@ fn append_hull_falloff_slices_3d(
         let wa = Vec3::new(center.x, a.x, a.y);
         let wb = Vec3::new(center.x, b.x, b.y);
         segments.push((wa, wb));
-        push_line_3d(primitives, wa, wb, FALLOFF_COLOR, true);
+        push_line_3d(primitives, wa, wb, FALLOFF_COLOR, GizmoDepthMode::Overlay);
     }
 }

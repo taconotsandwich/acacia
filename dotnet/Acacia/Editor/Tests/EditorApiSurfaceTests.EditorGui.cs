@@ -209,15 +209,17 @@ public sealed partial class EditorApiSurfaceTests
         var classListType = elementType.GetProperty("ClassList")!.PropertyType;
         Assert.Equal("Acacia.Editor", classListType.Namespace);
         Assert.Equal("EditorClassList", classListType.Name);
+        Assert.True(classListType.IsClass);
         Assert.Empty(classListType.GetMember("Contains", BindingFlags.Instance | BindingFlags.Public));
         Assert.Empty(classListType.GetMember("Toggle", BindingFlags.Instance | BindingFlags.Public));
 
         var styleType = elementType.GetProperty("Style")!.PropertyType;
         Assert.Equal("Acacia.Editor", styleType.Namespace);
         Assert.Equal("EditorStyleDeclaration", styleType.Name);
+        Assert.True(styleType.IsClass);
         Assert.Empty(styleType.GetMember("GetPropertyValue", BindingFlags.Instance | BindingFlags.Public));
-        Assert.Equal(typeof(void), styleType.GetMethod("SetProperty")!.ReturnType);
-        Assert.Equal(typeof(void), styleType.GetMethod("RemoveProperty")!.ReturnType);
+        Assert.Equal(typeof(bool), styleType.GetMethod("SetProperty")!.ReturnType);
+        Assert.Equal(typeof(bool), styleType.GetMethod("RemoveProperty")!.ReturnType);
 
         Assert.Equal(typeof(UIDocumentInstanceId), docType.GetProperty("DocumentInstance")!.PropertyType);
         foreach (
@@ -243,7 +245,6 @@ public sealed partial class EditorApiSurfaceTests
                 "RemoveAttribute",
                 "SetHidden",
                 "SetEnabled",
-                "SetDisabled",
                 "SetValue",
                 "SetValueAsNumber",
                 "SetChecked",
@@ -270,7 +271,7 @@ public sealed partial class EditorApiSurfaceTests
             }
         )
         {
-            Assert.Equal(typeof(void), elementType.GetMethod(method)!.ReturnType);
+            Assert.Equal(typeof(bool), elementType.GetMethod(method)!.ReturnType);
         }
 
         var setImageMethods = elementType
@@ -284,7 +285,7 @@ public sealed partial class EditorApiSurfaceTests
 
         foreach (var method in new[] { "Add", "Remove", "Set", "Replace" })
         {
-            Assert.Equal(typeof(void), classListType.GetMethod(method)!.ReturnType);
+            Assert.Equal(typeof(bool), classListType.GetMethod(method)!.ReturnType);
         }
     }
 
@@ -449,7 +450,6 @@ public sealed partial class EditorApiSurfaceTests
         ThrowsRemounted(() => element.RemoveAttribute("a"));
         ThrowsRemounted(() => element.SetHidden(true));
         ThrowsRemounted(() => element.SetEnabled(false));
-        ThrowsRemounted(() => element.SetDisabled(true));
         ThrowsRemounted(() => element.SetValue("x"));
         ThrowsRemounted(() => element.SetValueAsNumber(1.0));
         ThrowsRemounted(() => element.SetChecked(true));

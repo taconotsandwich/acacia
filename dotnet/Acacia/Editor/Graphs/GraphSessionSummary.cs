@@ -4,7 +4,7 @@ namespace Acacia.Editor.Graphs;
 
 public sealed record GraphSessionSummary
 {
-    public GraphSessionId SessionId { get; init; } = GraphSessionId.Nil;
+    public GraphSessionId SessionId { get; init; }
 
     public AssetId AssetId { get; init; }
 

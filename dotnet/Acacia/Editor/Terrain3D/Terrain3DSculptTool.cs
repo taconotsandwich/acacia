@@ -11,7 +11,7 @@ namespace Acacia.Editor.Terrain3D;
 
 [EditorTool(
     "acacia.terrain3d.sculpt",
-    Name = "Sculpt Terrain",
+    DisplayName = "Sculpt Terrain",
     ComponentTarget = typeof(Acacia.Engine.Terrain3D.Terrain3D),
     Icon = "builtin:terrain-sculpt",
     Dimensions = EditorTargetDimensions.D3
@@ -32,7 +32,7 @@ internal sealed class Terrain3DSculptTool : EditorTool
 
     internal bool IsStroking => _scope is not null;
 
-    public override bool IsAvailable() =>
+    protected override bool IsAvailable() =>
         Selection.Nodes.Count == 1
         && Selection.Active is { } target
         && Inspector.GetComponentSchemas(target).Any(schema => schema.ComponentType == ComponentTypes.Terrain3D)
@@ -176,12 +176,12 @@ internal sealed class Terrain3DSculptTool : EditorTool
         for (int step = 1; step <= PreviewSegments; step++)
         {
             var next = PointAt(step);
-            draw.Line(previous, next, ringColor, overlay: true);
+            draw.Line(previous, next, ringColor);
             previous = next;
         }
 
         float tickLength = MathF.Min(radius * 0.4f, 1.5f);
-        draw.Line(center, center + normal * tickLength, ringColor, overlay: true);
+        draw.Line(center, center + normal * tickLength, ringColor);
     }
 
     private void OnSelectionChanged(SelectionChangedEvent _)
@@ -211,7 +211,7 @@ internal sealed class Terrain3DSculptTool : EditorTool
         var scope = _scope;
         _scope = null;
         _lastStampPosition = null;
-        scope?.Dispose();
+        scope?.Complete();
     }
 
     private void CancelStroke()
@@ -219,10 +219,7 @@ internal sealed class Terrain3DSculptTool : EditorTool
         var scope = _scope;
         _scope = null;
         _lastStampPosition = null;
-        if (scope is not null)
-        {
-            EditorUndo.AbortOperationScope(scope);
-        }
+        scope?.Abort();
     }
 
     private static TerrainHit? TryQueryTerrain(NodeRef target, Ray ray)
@@ -260,7 +257,7 @@ internal sealed class Terrain3DSculptTool : EditorTool
             float height = (float)fields["height"].AsF64();
             return new TerrainHit(position, normal, distance, height);
         }
-        catch (EditorHostException)
+        catch (EditorHostException error) when (error is not EditorBridgeUnavailableException)
         {
             return null;
         }
@@ -313,11 +310,6 @@ internal sealed class Terrain3DSculptTool : EditorTool
             }
 
             return true;
-        }
-        catch (EditorHostException ex)
-        {
-            EditorReports.Warn(ex.Message);
-            return false;
         }
         catch (InvalidOperationException ex)
         {

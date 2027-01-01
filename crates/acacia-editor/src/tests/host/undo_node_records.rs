@@ -451,7 +451,7 @@ fn record_reparent_node_within_its_parent_restores_every_sibling_order() {
     let snapshot = capture(&mut host, &family.last);
     let options = || {
         object([
-            ("mode", "KeepLocalTransform".into()),
+            ("mode", "KeepLocalPose".into()),
             ("siblingIndex", EditorHostValue::U64(0)),
         ])
     };
@@ -471,7 +471,7 @@ fn record_reparent_node_within_its_parent_restores_every_sibling_order() {
 
     let reparent = serde_json::json!({
         "kind": "ReparentNode", "label": "Move first", "node": family.last, "previousParent": family.root,
-        "newParent": family.root, "options": { "mode": "KeepLocalTransform", "siblingIndex": 0 }
+        "newParent": family.root, "options": { "mode": "KeepLocalPose", "siblingIndex": 0 }
     });
     succeeds(&mut host, record(reparent, Some(&snapshot)));
     assert_eq!(host.session.snapshot().undo_label, "Move first");
@@ -495,7 +495,7 @@ fn record_reparent_node_into_another_parent_keeps_its_childrens_sequence() {
     let snapshot = capture(&mut host, &moved);
     let options = || {
         object([
-            ("mode", "KeepLocalTransform".into()),
+            ("mode", "KeepLocalPose".into()),
             ("siblingIndex", EditorHostValue::U64(3)),
         ])
     };
@@ -511,7 +511,7 @@ fn record_reparent_node_into_another_parent_keeps_its_childrens_sequence() {
 
     let reparent = serde_json::json!({
         "kind": "ReparentNode", "label": "Move in", "node": moved, "previousParent": null,
-        "newParent": family.root, "options": { "mode": "KeepLocalTransform", "siblingIndex": 3 }
+        "newParent": family.root, "options": { "mode": "KeepLocalPose", "siblingIndex": 3 }
     });
     succeeds(&mut host, record(reparent, Some(&snapshot)));
     undo(&mut host);
@@ -544,7 +544,7 @@ fn record_refuses_a_snapshot_that_does_not_cover_its_node() {
     let reparent = |previous: serde_json::Value| {
         serde_json::json!({
             "kind": "ReparentNode", "label": "Move out", "node": family.middle, "previousParent": previous,
-            "newParent": null, "options": { "mode": "KeepLocalTransform" }
+            "newParent": null, "options": { "mode": "KeepLocalPose" }
         })
     };
 
@@ -798,7 +798,7 @@ fn record_refuses_to_delete_or_reparent_from_the_capture_of_an_expanded_node() {
     });
     let reparent = serde_json::json!({
         "kind": "ReparentNode", "label": "Move child", "node": child, "previousParent": root,
-        "newParent": null, "options": { "mode": "KeepLocalTransform" }
+        "newParent": null, "options": { "mode": "KeepLocalPose" }
     });
     for operation in [delete, reparent] {
         let error = refused(&mut host, record(operation, Some(&snapshot)));

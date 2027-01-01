@@ -44,12 +44,12 @@ internal static partial class GraphJson
             var id = root.GetProperty("id").GetString() ?? string.Empty;
             return kind switch
             {
-                "node" => new GraphElementId.Node(NodeId.Parse(id)),
-                "port" => new GraphElementId.Port(PortId.Parse(id)),
-                "edge" => new GraphElementId.Edge(EdgeId.Parse(id)),
-                "variable" => new GraphElementId.Variable(VariableId.Parse(id)),
-                "group" => new GraphElementId.Group(GroupId.Parse(id)),
-                "note" => new GraphElementId.Note(NoteId.Parse(id)),
+                "node" => new GraphElementId.Node(GraphNodeId.Parse(id)),
+                "port" => new GraphElementId.Port(GraphPortId.Parse(id)),
+                "edge" => new GraphElementId.Edge(GraphEdgeId.Parse(id)),
+                "variable" => new GraphElementId.Variable(GraphVariableId.Parse(id)),
+                "group" => new GraphElementId.Group(GraphGroupId.Parse(id)),
+                "note" => new GraphElementId.Note(GraphNoteId.Parse(id)),
                 _ => throw new JsonException($"Unknown GraphElementId kind '{kind}'."),
             };
         }
@@ -75,17 +75,17 @@ internal static partial class GraphJson
             return kind switch
             {
                 "bool" => new GraphValue.Bool(val.GetBoolean()),
-                "i64" => new GraphValue.I64(val.GetInt64()),
-                "u64" => new GraphValue.U64(val.GetUInt64()),
-                "f64" => new GraphValue.F64(val.GetDouble()),
+                "i64" => new GraphValue.Int64(val.GetInt64()),
+                "u64" => new GraphValue.UInt64(val.GetUInt64()),
+                "f64" => new GraphValue.Double(val.GetDouble()),
                 "string" => new GraphValue.String(val.GetString() ?? string.Empty),
                 "enum" => new GraphValue.Enum(val.GetString() ?? string.Empty),
                 "flags" => new GraphValue.Flags(
                     val.EnumerateArray().Select(item => item.GetString() ?? string.Empty).ToArray()
                 ),
-                "vec2" => new GraphValue.Vec2(val[0].GetDouble(), val[1].GetDouble()),
-                "vec3" => new GraphValue.Vec3(val[0].GetDouble(), val[1].GetDouble(), val[2].GetDouble()),
-                "vec4" => new GraphValue.Vec4(
+                "vec2" => new GraphValue.Vector2(val[0].GetDouble(), val[1].GetDouble()),
+                "vec3" => new GraphValue.Vector3(val[0].GetDouble(), val[1].GetDouble(), val[2].GetDouble()),
+                "vec4" => new GraphValue.Vector4(
                     val[0].GetDouble(),
                     val[1].GetDouble(),
                     val[2].GetDouble(),
@@ -107,8 +107,8 @@ internal static partial class GraphJson
                     val.Deserialize<GraphAssetValue>(options) ?? throw new JsonException("Expected GraphAssetValue.")
                 ),
                 "graph" => new GraphValue.Graph(GraphId.Parse(val.GetString() ?? string.Empty)),
-                "node" => new GraphValue.Node(NodeId.Parse(val.GetString() ?? string.Empty)),
-                "variable" => new GraphValue.Variable(VariableId.Parse(val.GetString() ?? string.Empty)),
+                "node" => new GraphValue.Node(GraphNodeId.Parse(val.GetString() ?? string.Empty)),
+                "variable" => new GraphValue.Variable(GraphVariableId.Parse(val.GetString() ?? string.Empty)),
                 "list" => new GraphValue.List(
                     val.Deserialize<GraphListValue>(options) ?? throw new JsonException("Expected GraphListValue.")
                 ),
@@ -129,15 +129,15 @@ internal static partial class GraphJson
                     writer.WriteString("kind", "bool");
                     writer.WriteBoolean("value", v.Value);
                     break;
-                case GraphValue.I64 v:
+                case GraphValue.Int64 v:
                     writer.WriteString("kind", "i64");
                     writer.WriteNumber("value", v.Value);
                     break;
-                case GraphValue.U64 v:
+                case GraphValue.UInt64 v:
                     writer.WriteString("kind", "u64");
                     writer.WriteNumber("value", v.Value);
                     break;
-                case GraphValue.F64 v:
+                case GraphValue.Double v:
                     writer.WriteString("kind", "f64");
                     writer.WriteNumber("value", v.Value);
                     break;
@@ -154,15 +154,15 @@ internal static partial class GraphJson
                     writer.WritePropertyName("value");
                     JsonSerializer.Serialize(writer, v.Value, options);
                     break;
-                case GraphValue.Vec2 v:
+                case GraphValue.Vector2 v:
                     writer.WriteString("kind", "vec2");
                     WriteDoubleArray(writer, v.X, v.Y);
                     break;
-                case GraphValue.Vec3 v:
+                case GraphValue.Vector3 v:
                     writer.WriteString("kind", "vec3");
                     WriteDoubleArray(writer, v.X, v.Y, v.Z);
                     break;
-                case GraphValue.Vec4 v:
+                case GraphValue.Vector4 v:
                     writer.WriteString("kind", "vec4");
                     WriteDoubleArray(writer, v.X, v.Y, v.Z, v.W);
                     break;
@@ -293,17 +293,17 @@ internal static partial class GraphJson
 
             if (root.TryGetProperty("node", out var node))
             {
-                return new GraphContextTarget.Node(NodeId.Parse(node.GetString() ?? string.Empty));
+                return new GraphContextTarget.Node(GraphNodeId.Parse(node.GetString() ?? string.Empty));
             }
 
             if (root.TryGetProperty("edge", out var edge))
             {
-                return new GraphContextTarget.Edge(EdgeId.Parse(edge.GetString() ?? string.Empty));
+                return new GraphContextTarget.Edge(GraphEdgeId.Parse(edge.GetString() ?? string.Empty));
             }
 
             if (root.TryGetProperty("port", out var port))
             {
-                return new GraphContextTarget.Port(PortId.Parse(port.GetString() ?? string.Empty));
+                return new GraphContextTarget.Port(GraphPortId.Parse(port.GetString() ?? string.Empty));
             }
 
             if (root.TryGetProperty("selection", out var selection))
@@ -364,8 +364,8 @@ internal static partial class GraphJson
             {
                 "pending" => new GraphNodePreviewPayload.Pending(),
                 "rgba8" => new GraphNodePreviewPayload.Rgba8(
-                    root.GetProperty("width").GetUInt32(),
-                    root.GetProperty("height").GetUInt32(),
+                    root.GetProperty("width").GetInt32(),
+                    root.GetProperty("height").GetInt32(),
                     root.GetProperty("pixels").Deserialize<byte[]>(options) ?? Array.Empty<byte>()
                 ),
                 "summary" => new GraphNodePreviewPayload.Summary(
@@ -511,12 +511,12 @@ internal static partial class GraphJson
         {
             var list = JsonSerializer.Deserialize<List<GraphDiagnostic>>(ref reader, options) ?? new();
             var diagnostics = new GraphDiagnostics();
-            diagnostics.Extend(list);
+            diagnostics.AddRange(list);
             return diagnostics;
         }
 
         public override void Write(Utf8JsonWriter writer, GraphDiagnostics value, JsonSerializerOptions options) =>
-            JsonSerializer.Serialize(writer, value.AsSlice(), options);
+            JsonSerializer.Serialize<IReadOnlyList<GraphDiagnostic>>(writer, value.ToArray(), options);
     }
 
     private sealed class GraphActionOutcomeConverter : JsonConverter<GraphActionOutcome>
@@ -537,12 +537,12 @@ internal static partial class GraphJson
                 root.TryGetProperty("open_asset", out var assetProp) && assetProp.ValueKind != JsonValueKind.Null
                     ? assetProp.Deserialize<AssetId>(options)
                     : null;
-            (GraphId, NodeId)? revealNode = null;
+            (GraphId, GraphNodeId)? revealNode = null;
             if (root.TryGetProperty("reveal_node", out var revealProp) && revealProp.ValueKind == JsonValueKind.Array)
             {
                 revealNode = (
                     GraphId.Parse(revealProp[0].GetString() ?? string.Empty),
-                    NodeId.Parse(revealProp[1].GetString() ?? string.Empty)
+                    GraphNodeId.Parse(revealProp[1].GetString() ?? string.Empty)
                 );
             }
 
@@ -610,21 +610,21 @@ internal static partial class GraphJson
                     root.TryGetProperty("targets", out var targets) && targets.ValueKind == JsonValueKind.Array
                         ? targets.Deserialize<IReadOnlyList<GraphLiveTarget>>(options) ?? Array.Empty<GraphLiveTarget>()
                         : Array.Empty<GraphLiveTarget>(),
-                Target = ReadNullableGuid(root, "target"),
-                PinnedTarget = ReadNullableGuid(root, "pinned_target", "pinnedTarget"),
+                Target = ReadNullableNodeId(root, "target"),
+                PinnedTarget = ReadNullableNodeId(root, "pinned_target", "pinnedTarget"),
                 Stale = root.TryGetProperty("stale", out var stale) && stale.GetBoolean(),
                 RunningRevision = ReadNullableU64(root, "running_revision", "runningRevision"),
                 AuthoredRevision = ReadNullableU64(root, "authored_revision", "authoredRevision"),
                 Nodes =
                     root.TryGetProperty("nodes", out var nodes) && nodes.ValueKind == JsonValueKind.Object
-                        ? nodes.Deserialize<Dictionary<NodeId, GraphNodeLiveState>>(options)
-                            ?? new Dictionary<NodeId, GraphNodeLiveState>()
-                        : new Dictionary<NodeId, GraphNodeLiveState>(),
+                        ? nodes.Deserialize<Dictionary<GraphNodeId, GraphNodeLiveState>>(options)
+                            ?? new Dictionary<GraphNodeId, GraphNodeLiveState>()
+                        : new Dictionary<GraphNodeId, GraphNodeLiveState>(),
                 Edges =
                     root.TryGetProperty("edges", out var edges) && edges.ValueKind == JsonValueKind.Object
-                        ? edges.Deserialize<Dictionary<EdgeId, GraphEdgeLiveState>>(options)
-                            ?? new Dictionary<EdgeId, GraphEdgeLiveState>()
-                        : new Dictionary<EdgeId, GraphEdgeLiveState>(),
+                        ? edges.Deserialize<Dictionary<GraphEdgeId, GraphEdgeLiveState>>(options)
+                            ?? new Dictionary<GraphEdgeId, GraphEdgeLiveState>()
+                        : new Dictionary<GraphEdgeId, GraphEdgeLiveState>(),
                 Diagnostic =
                     root.TryGetProperty("diagnostic", out var diag) && diag.ValueKind == JsonValueKind.String
                         ? diag.GetString()
@@ -639,8 +639,8 @@ internal static partial class GraphJson
             writer.WriteNumber("frame", value.Frame);
             writer.WritePropertyName("targets");
             JsonSerializer.Serialize(writer, value.Targets, options);
-            WriteNullableGuid(writer, "target", value.Target);
-            WriteNullableGuid(writer, "pinned_target", value.PinnedTarget);
+            WriteNullableNodeId(writer, "target", value.Target);
+            WriteNullableNodeId(writer, "pinned_target", value.PinnedTarget);
             writer.WriteBoolean("stale", value.Stale);
             WriteNullableU64(writer, "running_revision", value.RunningRevision);
             WriteNullableU64(writer, "authored_revision", value.AuthoredRevision);
@@ -660,13 +660,13 @@ internal static partial class GraphJson
             writer.WriteEndObject();
         }
 
-        private static Guid? ReadNullableGuid(JsonElement root, params string[] names)
+        private static NodeId? ReadNullableNodeId(JsonElement root, params string[] names)
         {
             foreach (var name in names)
             {
                 if (root.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.String)
                 {
-                    return Guid.Parse(prop.GetString() ?? string.Empty);
+                    return new NodeId(Guid.Parse(prop.GetString() ?? string.Empty));
                 }
             }
 
@@ -686,11 +686,11 @@ internal static partial class GraphJson
             return null;
         }
 
-        private static void WriteNullableGuid(Utf8JsonWriter writer, string name, Guid? value)
+        private static void WriteNullableNodeId(Utf8JsonWriter writer, string name, NodeId? value)
         {
-            if (value is { } guid)
+            if (value is { } node)
             {
-                writer.WriteString(name, guid.ToString("D"));
+                writer.WriteString(name, node.Value.ToString("D"));
             }
             else
             {

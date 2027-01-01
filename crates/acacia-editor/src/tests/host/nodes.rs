@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    undo_operations::{general_node, open_project, undo},
+    *,
+};
 use acacia_editor_protocol::routes::api;
 
 #[test]
@@ -23,6 +26,35 @@ fn host_routes_world_node_rename_by_node_id() {
             .iter()
             .any(|node| node.id == root_id && node.name == "Player")
     );
+}
+
+#[test]
+fn host_rename_keeps_the_selection_and_is_one_undo_step() {
+    let (_temp, _project_dir, mut host) = open_project();
+    let renamed = general_node(&mut host, "Lamp", None);
+    let selected = general_node(&mut host, "Door", None);
+    host.session.select_node(&selected);
+
+    let rename = |node: &str| {
+        EditorHostRequest::new(api::EDITOR_SESSION_WORLD_NODES_RENAME)
+            .with_argument("node", node.into())
+            .with_argument("name", "Lantern".into())
+    };
+    let response = host.dispatch(rename(&renamed));
+    assert!(response.is_success(), "{response:?}");
+    let snapshot = host.session.snapshot();
+    assert_eq!(snapshot.selected_node_id, selected);
+    assert_eq!(snapshot.undo_label, "Rename node Lamp");
+    undo(&mut host);
+    assert_eq!(host.session.snapshot().undo_label, "Create node Door");
+
+    let before = host.session.snapshot();
+    let refused = host.dispatch(rename("missing"));
+    assert_eq!(refused.error.unwrap().kind, EditorHostErrorKind::State);
+    let after = host.session.snapshot();
+    assert_eq!(after.nodes, before.nodes);
+    assert_eq!(after.selected_node_id, selected);
+    assert_eq!(after.undo_label, before.undo_label);
 }
 
 #[test]

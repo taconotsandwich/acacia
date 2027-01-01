@@ -8,9 +8,9 @@ public static class WindowFixture
     [OnCodeInitializing]
     private static void Initialize()
     {
-        EditorCommands.Register(new CommandDescriptor("open", "Open", "Fixture", ""), _ => EditorWindows.Open<MainFixtureWindow>());
-        EditorCommands.Register(new CommandDescriptor("close", "Close", "Fixture", ""), _ => FixtureWindow.Main!.Close());
-        EditorCommands.Register(new CommandDescriptor("repaint", "Repaint", "Fixture", ""), _ => FixtureWindow.Main!.Repaint());
+        EditorCommandRegistry.Register(new CommandDescriptor("open", "Open", "Fixture", ""), _ => EditorWindows.Open<MainFixtureWindow>());
+        EditorCommandRegistry.Register(new CommandDescriptor("close", "Close", "Fixture", ""), _ => FixtureWindow.Main!.Close());
+        EditorCommandRegistry.Register(new CommandDescriptor("repaint", "Repaint", "Fixture", ""), _ => FixtureWindow.Main!.Repaint());
         EditorWindows.Open<StartupFixtureWindow>();
     }
 
@@ -22,7 +22,7 @@ public class FixtureWindow(string id) : EditorWindow
 {
     internal static FixtureWindow? Main;
     private static bool failed;
-    public override void OnEnable()
+    protected override void OnEnable()
     {
         WindowFixture.Log(id + ":enable");
         if (id == "main") Main = this;
@@ -38,17 +38,17 @@ public class FixtureWindow(string id) : EditorWindow
             throw new InvalidOperationException("fixture GUI failed");
         }
     }
-    public override void OnDisable() => WindowFixture.Log(id + ":disable");
+    protected override void OnDisable() => WindowFixture.Log(id + ":disable");
 }
 
-[EditorWindow("main", Title = "GENERATION main", Category = "Fixture", Dock = DockArea.Right)]
+[EditorWindow("main", DisplayName = "GENERATION main", Category = "Fixture", Dock = DockArea.Right)]
 public sealed class MainFixtureWindow() : FixtureWindow("main") { }
 
-[EditorWindow("failure", Title = "GENERATION failure", Category = "Fixture", Dock = DockArea.Right)]
+[EditorWindow("failure", DisplayName = "GENERATION failure", Category = "Fixture", Dock = DockArea.Right)]
 public sealed class FailureFixtureWindow() : FixtureWindow("failure") { }
 
-[EditorWindow("self-close", Title = "GENERATION self-close", Category = "Fixture", Dock = DockArea.Right)]
+[EditorWindow("self-close", DisplayName = "GENERATION self-close", Category = "Fixture", Dock = DockArea.Right)]
 public sealed class SelfCloseFixtureWindow() : FixtureWindow("self-close") { }
 
-[EditorWindow("startup", Title = "GENERATION startup", Category = "Fixture", Dock = DockArea.Right)]
+[EditorWindow("startup", DisplayName = "GENERATION startup", Category = "Fixture", Dock = DockArea.Right)]
 public sealed class StartupFixtureWindow() : FixtureWindow("startup") { }

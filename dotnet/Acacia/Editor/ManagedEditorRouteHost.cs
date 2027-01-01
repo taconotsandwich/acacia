@@ -106,10 +106,6 @@ internal sealed class ManagedEditorRouteHost
             var wireArguments = NativeEditorHostWire.ToWireArguments(request.Arguments, entities: null);
             return handler(wireArguments);
         }
-        catch (EditorBridgeUnavailableException ex)
-        {
-            return EditorHostResponse.Failure(EditorHostErrorKind.MissingRoute, ex.Message);
-        }
         catch (EditorHostException ex)
         {
             return EditorHostResponse.Failure(ex.Kind, ex.Message);

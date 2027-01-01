@@ -1,3 +1,5 @@
+using Acacia.Editor.CompilerServices;
+
 namespace Acacia.Editor;
 
 internal sealed record EditorHookEntry(

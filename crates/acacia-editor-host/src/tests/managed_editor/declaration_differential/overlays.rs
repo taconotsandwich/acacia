@@ -12,14 +12,14 @@ using Acacia.Editor.Viewports;
 
 namespace AcaciaEditorHostFixture;
 
-[Overlay("fixture.overlay.lifecycle", Title = "Lifecycle", DefaultDisplay = true)]
+[Overlay("fixture.overlay.lifecycle", DisplayName = "Lifecycle", DefaultDisplay = true)]
 public sealed class LifecycleOverlay : EditorOverlay
 {
     private static void Log(string message) => System.IO.File.AppendAllText(MARKER, message + "\n");
 
     protected override void OnCreated(Viewport viewport) => Log("created " + viewport.Id.Value);
 
-    protected override void CreatePanelContent(EditorGui gui)
+    protected override void CreateGui(EditorGui gui)
     {
         Log("panel " + Viewport.Id.Value);
         gui.Load("assets/editor/Lifecycle.html");

@@ -5,13 +5,13 @@ namespace Acacia.Editor.Graphs;
 
 public sealed record GraphGroup
 {
-    public GroupId Id { get; init; } = GroupId.Nil;
+    public GraphGroupId Id { get; init; }
 
     public string Title { get; init; } = string.Empty;
 
     public Rect Bounds { get; init; }
 
-    public IReadOnlyList<NodeId> Members { get; init; } = Array.Empty<NodeId>();
+    public IReadOnlyList<GraphNodeId> Members { get; init; } = Array.Empty<GraphNodeId>();
 
     public IReadOnlyDictionary<string, JsonElement> Extensions { get; init; } =
         new Dictionary<string, JsonElement>(StringComparer.Ordinal);

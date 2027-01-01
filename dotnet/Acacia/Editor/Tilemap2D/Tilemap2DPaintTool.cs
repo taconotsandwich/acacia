@@ -13,7 +13,7 @@ namespace Acacia.Editor.Tilemap2D;
 
 [EditorTool(
     "acacia.tilemap2d.paint",
-    Name = "Paint Tiles",
+    DisplayName = "Paint Tiles",
     ComponentTarget = typeof(Acacia.Engine.Tilemap2D.Tilemap2D),
     Icon = "builtin:tilemap-paint",
     Dimensions = EditorTargetDimensions.D2
@@ -37,7 +37,7 @@ internal sealed class Tilemap2DPaintTool : TilemapPaintTool<Vector2Int, RectInt,
     public override IReadOnlyList<TilemapPaletteTile> PaletteTiles => _paletteTiles;
     public override IReadOnlyList<TilemapAutoTileSetInfo> AutoTileSets => _autoTileSets;
 
-    public override void ActivateFromPalette() => EditorTools.SetActive<Tilemap2DPaintTool>();
+    public override void ActivateFromPalette() => EditorToolRegistry.SetActive<Tilemap2DPaintTool>();
 
     protected override bool CanInteract => _data is not null && _grid.TileWidth > 0 && _grid.TileHeight > 0;
 
@@ -45,7 +45,7 @@ internal sealed class Tilemap2DPaintTool : TilemapPaintTool<Vector2Int, RectInt,
 
     protected override Tilemap2DTransformState CaptureTransform() => Transform2D.SnapshotState();
 
-    public override bool IsAvailable() =>
+    protected override bool IsAvailable() =>
         Selection.Nodes.Count == 1
         && Selection.Active is { } target
         && Inspector.GetComponentSchemas(target).Any(schema => schema.ComponentType == Tilemap2DValues.Component)
@@ -205,6 +205,7 @@ internal sealed class Tilemap2DPaintTool : TilemapPaintTool<Vector2Int, RectInt,
             var written = EditorAssets.WriteTileData2D(path, next, "Paint tiles");
             if (DataId.IsEmpty)
                 Tilemap2DValues.Set(target, "TileData", PropertyValue.Asset(written));
+            scope.Complete();
             DataId = written;
             _data.Dispose();
             _data = TileData2D.FromBytes(bytes);

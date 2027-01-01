@@ -154,7 +154,7 @@ fn wire_box_overlay_paints_red_wireframe_pixels() {
         rotation: None,
         size: [1.0, 1.0, 1.0],
         color: [1.0, 0.0, 0.0, 1.0],
-        overlay: true,
+        depth_mode: acacia_editor_protocol::viewport::GizmoDepthMode::Overlay,
     }]);
     let mut marks = OverlayMarks::new(64, 64);
     renderer.draw_tool_shapes(&mut marks);
@@ -473,17 +473,30 @@ fn extension_gizmos_queue_depth_tested_solids_markers_and_shapes_with_acacia_giz
         GizmoShape::Label {
             position: [0.0, 1.0, 0.0],
             text: "Origin".into(),
+            size_px: None,
             color: red,
         },
     );
     assert!(label.segments.is_empty());
     assert_eq!(label.labels.len(), 1);
     assert_eq!(label.labels[0].text, "Origin");
+    assert_eq!(label.labels[0].font_size_px, 12.0);
+
+    let sized = replay_one_gizmo_shape(
+        2.0,
+        GizmoShape::Label {
+            position: [0.0, 1.0, 0.0],
+            text: "Origin".into(),
+            size_px: Some(20.0),
+            color: red,
+        },
+    );
+    assert_eq!(sized.labels[0].font_size_px, 40.0);
 }
 
 #[test]
 fn non_overlay_tool_shapes_queue_depth_tested_onto_gizmos_3d() {
-    use acacia_editor_protocol::viewport::ToolShape;
+    use acacia_editor_protocol::viewport::{GizmoDepthMode, ToolShape};
     use acacia_gizmos::unpack_depth_mode_tag;
 
     let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
@@ -495,21 +508,21 @@ fn non_overlay_tool_shapes_queue_depth_tested_onto_gizmos_3d() {
             rotation: Some(Quat::from_rotation_y(std::f32::consts::FRAC_PI_4).to_array()),
             size: [2.0, 2.0, 2.0],
             color: red,
-            overlay: false,
+            depth_mode: GizmoDepthMode::DepthTested,
         },
         ToolShape::WireSphere {
             center: [1.0, 0.0, 0.0],
             rotation: Some(Quat::from_rotation_x(std::f32::consts::FRAC_PI_4).to_array()),
             radius: 1.0,
             color: red,
-            overlay: false,
+            depth_mode: GizmoDepthMode::DepthTested,
         },
         ToolShape::WireDisc {
             center: [0.0, 1.0, 0.0],
             normal: [0.0, 1.0, 0.0],
             radius: 0.5,
             color: red,
-            overlay: false,
+            depth_mode: GizmoDepthMode::DepthTested,
         },
     ]);
     renderer.queue_tool_shapes();
@@ -522,6 +535,33 @@ fn non_overlay_tool_shapes_queue_depth_tested_onto_gizmos_3d() {
             .all(|seg| unpack_depth_mode_tag(seg.style_flags) == 0),
         "non-overlay tool shapes must be depth-tested"
     );
+}
+
+#[test]
+fn a_tool_shape_is_hidden_as_its_depth_mode_says() {
+    use acacia_editor_protocol::viewport::{GizmoDepthMode, ToolShape};
+    use acacia_gizmos::unpack_depth_mode_tag;
+
+    let drawn = |depth_mode| {
+        let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
+        renderer.app.add_plugin(acacia_gizmos::GizmosPlugin);
+        renderer.set_tool_shapes(vec![ToolShape::Line {
+            from: [0.0; 3],
+            to: [1.0, 0.0, 0.0],
+            color: [1.0, 0.0, 0.0, 1.0],
+            depth_mode,
+        }]);
+        renderer.queue_tool_shapes();
+        let batch = collect_gizmo_batch(&mut renderer);
+        batch
+            .segments
+            .iter()
+            .map(|seg| unpack_depth_mode_tag(seg.style_flags))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(drawn(GizmoDepthMode::DepthTested), [0]);
+    assert_eq!(drawn(GizmoDepthMode::Occluded), [1]);
+    assert_eq!(drawn(GizmoDepthMode::Overlay), [0_u8; 0], "the overlay pass paints it");
 }
 
 #[test]

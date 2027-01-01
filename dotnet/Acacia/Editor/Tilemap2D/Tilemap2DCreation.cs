@@ -3,6 +3,7 @@ using Acacia.Editor.Inspection;
 using Acacia.Editor.Packages;
 using Acacia.Editor.Tilemap;
 using Acacia.Editor.Undo;
+using Acacia.Editor.Windows;
 using Acacia.Editor.World;
 using Acacia.Engine;
 using Acacia.Engine.Tilemap2D;
@@ -26,5 +27,6 @@ internal static class Tilemap2DCreation
         Inspector.AttachComponent(node, Tilemap2DValues.Component);
         Tilemap2DValues.Set(node, "TileData", PropertyValue.Asset(id));
         Selection.Set(node);
+        scope.Complete();
     }
 }

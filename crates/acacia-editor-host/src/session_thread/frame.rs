@@ -267,7 +267,7 @@ impl SessionState {
             services.sync_viewport_overlays();
         }
         // The Inspector showing a component whose type has an editor has the
-        // editor build its GUI here, which runs its managed CreateInspectorGui
+        // editor build its GUI here, which runs its managed CreateGui
         // and may change the session.
         if !services.component_editor_guis_settled() {
             changed = true;

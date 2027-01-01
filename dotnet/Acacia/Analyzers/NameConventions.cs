@@ -194,6 +194,12 @@ namespace Acacia.Analyzers
                 if (end - start >= 3)
                 {
                     string acronym = name.Substring(start, end - start);
+                    // IOS is a product name that keeps its OS, as MacOS does.
+                    if (acronym == "IOS")
+                    {
+                        continue;
+                    }
+
                     return $"use '{acronym[0] + acronym.Substring(1).ToLowerInvariant()}' instead of '{acronym}'";
                 }
             }

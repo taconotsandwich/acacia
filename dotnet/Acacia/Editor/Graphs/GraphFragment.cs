@@ -12,7 +12,7 @@ public sealed record GraphFragment
         Domain = domain;
     }
 
-    public uint FormatVersion { get; init; }
+    public int FormatVersion { get; init; }
 
     public string Domain { get; init; } = string.Empty;
 
@@ -34,10 +34,10 @@ public sealed record GraphFragment
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(selection);
 
-        var nodes = new HashSet<NodeId>();
-        var variables = new HashSet<VariableId>();
-        var groups = new HashSet<GroupId>();
-        var notes = new HashSet<NoteId>();
+        var nodes = new HashSet<GraphNodeId>();
+        var variables = new HashSet<GraphVariableId>();
+        var groups = new HashSet<GraphGroupId>();
+        var notes = new HashSet<GraphNoteId>();
         foreach (var element in selection)
         {
             switch (element)

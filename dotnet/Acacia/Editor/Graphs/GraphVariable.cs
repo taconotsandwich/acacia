@@ -4,7 +4,7 @@ namespace Acacia.Editor.Graphs;
 
 public sealed record GraphVariable
 {
-    public VariableId Id { get; init; } = VariableId.Nil;
+    public GraphVariableId Id { get; init; }
 
     public string Name { get; init; } = string.Empty;
 

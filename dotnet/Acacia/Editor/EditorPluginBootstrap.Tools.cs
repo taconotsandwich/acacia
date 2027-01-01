@@ -4,6 +4,7 @@ using System.Text;
 using Acacia.Editor.Authoring;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.UI;
 
 namespace Acacia.Editor;
 
@@ -135,8 +136,9 @@ internal static partial class EditorPluginBootstrap
         return drawing.Length;
     }
 
-    private static ToolModifiers Modifiers(int bits) =>
-        (ToolModifiers)bits & (ToolModifiers.Shift | ToolModifiers.Control | ToolModifiers.Alt | ToolModifiers.Meta);
+    private static UIActionModifiers Modifiers(int bits) =>
+        (UIActionModifiers)bits
+        & (UIActionModifiers.Shift | UIActionModifiers.Control | UIActionModifiers.Alt | UIActionModifiers.Meta);
 
     private static unsafe int InvokeStartupTool(byte* textPtr, int textLen, Func<EditorToolHost, string, int> callback)
     {

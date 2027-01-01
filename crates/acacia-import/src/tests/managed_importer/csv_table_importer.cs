@@ -10,7 +10,7 @@ namespace Fixture.Import;
 [AssetImporter("acme.csv-table", Version = FixtureVersion.Value, Extensions = new[] { ".csv" })]
 public sealed class CsvTableImporter : AssetImporter
 {
-    public override void Import(AssetImportContext context)
+    protected override void Import(AssetImportContext context)
     {
         // Console output must not reach the worker's protocol stream.
         Console.WriteLine($"importing {context.SourcePath}");

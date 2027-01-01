@@ -15,5 +15,7 @@ public abstract class AssetPostprocessor
     /// before <c>EditorEvents.AssetsChanged</c> is raised. A throw is reported
     /// and the other postprocessors still run.
     /// </summary>
-    public virtual void OnPostprocessAllAssets(AssetChanges changes) { }
+    protected virtual void OnPostprocessAllAssets(AssetChanges changes) { }
+
+    internal void CallPostprocessAllAssets(AssetChanges changes) => OnPostprocessAllAssets(changes);
 }

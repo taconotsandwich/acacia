@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine;
 
 namespace Acacia.Editor.Windows;
 
@@ -65,7 +66,7 @@ public abstract class EditorWindow
     public TimeSpan UpdateInterval
     {
         get => _updateInterval;
-        set =>
+        protected set =>
             _updateInterval =
                 value > TimeSpan.Zero
                     ? value
@@ -101,9 +102,9 @@ public abstract class EditorWindow
 
     internal static bool SameVector(Vector2 left, Vector2 right) => left.X.Equals(right.X) && left.Y.Equals(right.Y);
 
-    public virtual void OnEnable() { }
+    protected virtual void OnEnable() { }
 
-    public virtual void OnDisable() { }
+    protected virtual void OnDisable() { }
 
     /// <summary>
     /// Builds the window's UI after <see cref="OnEnable"/>, through the window's <paramref name="gui"/>.
@@ -116,9 +117,9 @@ public abstract class EditorWindow
 
     internal void Update() => OnUpdate();
 
-    public virtual void OnFocus() { }
+    protected virtual void OnFocus() { }
 
-    public virtual void OnLostFocus() { }
+    protected virtual void OnLostFocus() { }
 
     protected virtual void OnSelectionChanged() { }
 
@@ -136,7 +137,15 @@ public abstract class EditorWindow
     /// project-relative path. A window opened for the asset has run
     /// <see cref="CreateGui"/>, but its document is not mounted yet.
     /// </summary>
-    protected virtual void OnAssetOpened(string assetId, string path) { }
+    protected virtual void OnAssetOpened(AssetId asset, string path) { }
+
+    internal void CallEnable() => OnEnable();
+
+    internal void CallDisable() => OnDisable();
+
+    internal void CallFocus() => OnFocus();
+
+    internal void CallLostFocus() => OnLostFocus();
 
     internal void SelectionChanged() => OnSelectionChanged();
 
@@ -148,7 +157,7 @@ public abstract class EditorWindow
 
     internal void BecameInvisible() => OnBecameInvisible();
 
-    internal void AssetOpened(string assetId, string path) => OnAssetOpened(assetId, path);
+    internal void AssetOpened(AssetId asset, string path) => OnAssetOpened(asset, path);
 
     public void Repaint() => EditorApi.Invoke(RouteIds.EDITOR_WINDOW_WINDOWS_REPAINT, EditorApi.Arg("window", this));
 

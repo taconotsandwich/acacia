@@ -4,7 +4,7 @@ namespace Acacia.Editor.Graphs;
 
 public sealed record GraphPort
 {
-    public PortId Id { get; init; } = PortId.Nil;
+    public GraphPortId Id { get; init; }
 
     public string Definition { get; init; } = string.Empty;
 

@@ -142,10 +142,6 @@ internal sealed class NativeEditorHost : IEditorHost
         {
             requestJson = NativeEditorHostWire.SerializeRequest(request, _entities);
         }
-        catch (EditorBridgeUnavailableException ex)
-        {
-            return EditorHostResponse.Failure(EditorHostErrorKind.MissingRoute, ex.Message);
-        }
         catch (EditorHostException ex)
         {
             return EditorHostResponse.Failure(ex.Kind, ex.Message);
@@ -159,10 +155,6 @@ internal sealed class NativeEditorHost : IEditorHost
         try
         {
             responseJson = _transport.Dispatch(requestJson);
-        }
-        catch (EditorBridgeUnavailableException ex)
-        {
-            return EditorHostResponse.Failure(EditorHostErrorKind.MissingRoute, ex.Message);
         }
         catch (EditorHostException ex)
         {

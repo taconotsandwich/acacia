@@ -1,3 +1,5 @@
+using Acacia.Engine.UI;
+
 namespace Acacia.Editor.Authoring;
 
 /// <summary>
@@ -8,5 +10,5 @@ public readonly record struct ToolHandleEvent(
     ulong Id,
     ToolHandlePhase Phase,
     ToolHandleValue Value,
-    ToolModifiers Modifiers
+    UIActionModifiers Modifiers
 );

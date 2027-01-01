@@ -9,6 +9,7 @@ using Acacia.Engine;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Input;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.UI;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -30,7 +31,7 @@ public sealed class Terrain3DSculptToolTests : IDisposable
 
         var attr = Assert.Single(toolType.GetCustomAttributes<EditorToolAttribute>(inherit: false));
         Assert.Equal("acacia.terrain3d.sculpt", attr.Id);
-        Assert.Equal("Sculpt Terrain", attr.Name);
+        Assert.Equal("Sculpt Terrain", attr.DisplayName);
         Assert.Equal("builtin:terrain-sculpt", attr.Icon);
         Assert.NotEqual("builtin:tilemap-paint", attr.Icon);
         Assert.Equal(EditorTargetDimensions.D3, attr.Dimensions);
@@ -85,7 +86,7 @@ public sealed class Terrain3DSculptToolTests : IDisposable
 
         Assert.Equal(
             ToolResponse.Handled,
-            fixture.Tool.Key(new ToolKeyEvent(Key.Escape, Pressed: true, ToolModifiers.None))
+            fixture.Tool.Key(new ToolKeyEvent(Key.Escape, Pressed: true, UIActionModifiers.None))
         );
         Assert.False(fixture.Tool.IsStroking);
         Assert.Equal(1, fixture.AbortScopeCalls);
@@ -152,7 +153,7 @@ public sealed class Terrain3DSculptToolTests : IDisposable
         new(
             phase,
             button,
-            ToolModifiers.None,
+            UIActionModifiers.None,
             Vector2.Zero,
             new Ray(new Vector3(x, 25f, z), -Vector3.UnitY),
             Matrix4x4.Identity,
@@ -209,7 +210,7 @@ public sealed class Terrain3DSculptToolTests : IDisposable
                     return Success(
                         new
                         {
-                            kind = nameof(PropertyValueKind.Value),
+                            kind = nameof(PropertyValueWireKind.Value),
                             value = new { asset = "00000000-0000-0000-0000-000000000001" },
                         }
                     );

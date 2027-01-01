@@ -4,6 +4,7 @@ using Acacia.Engine;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Input;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.UI;
 
 namespace Acacia.Editor.Authoring;
 
@@ -80,7 +81,7 @@ internal sealed class EditorToolHost
             throw new InvalidOperationException($"Editor tool '{id}' is not enabled.");
         }
 
-        if (!tool.IsAvailable())
+        if (!tool.CallIsAvailable())
         {
             return false;
         }
@@ -99,7 +100,7 @@ internal sealed class EditorToolHost
         return true;
     }
 
-    public bool IsAvailable(string id) => _tools.TryGetValue(id, out var tool) && tool.IsAvailable();
+    public bool IsAvailable(string id) => _tools.TryGetValue(id, out var tool) && tool.CallIsAvailable();
 
     public ToolResponse Pointer(in ToolPointerEvent e) => _active?.Pointer(e) ?? ToolResponse.Ignored;
 
@@ -122,7 +123,7 @@ internal sealed class EditorToolHost
         var id = root.GetProperty("id").GetUInt64();
         var phase = ParsePhase(root.GetProperty("phase").GetString());
         var value = ParseValue(root.GetProperty("value"));
-        var modifiers = root.TryGetProperty("modifiers", out var mods) ? ParseModifiers(mods) : ToolModifiers.None;
+        var modifiers = root.TryGetProperty("modifiers", out var mods) ? ParseModifiers(mods) : UIActionModifiers.None;
         return new ToolHandleEvent(id, phase, value, modifiers);
     }
 
@@ -158,27 +159,27 @@ internal sealed class EditorToolHost
         };
     }
 
-    private static ToolModifiers ParseModifiers(JsonElement element)
+    private static UIActionModifiers ParseModifiers(JsonElement element)
     {
-        var modifiers = ToolModifiers.None;
+        var modifiers = UIActionModifiers.None;
         if (element.TryGetProperty("shift", out var shift) && shift.GetBoolean())
         {
-            modifiers |= ToolModifiers.Shift;
+            modifiers |= UIActionModifiers.Shift;
         }
 
         if (element.TryGetProperty("control", out var control) && control.GetBoolean())
         {
-            modifiers |= ToolModifiers.Control;
+            modifiers |= UIActionModifiers.Control;
         }
 
         if (element.TryGetProperty("alt", out var alt) && alt.GetBoolean())
         {
-            modifiers |= ToolModifiers.Alt;
+            modifiers |= UIActionModifiers.Alt;
         }
 
         if (element.TryGetProperty("meta", out var meta) && meta.GetBoolean())
         {
-            modifiers |= ToolModifiers.Meta;
+            modifiers |= UIActionModifiers.Meta;
         }
 
         return modifiers;
@@ -195,7 +196,7 @@ internal sealed class EditorToolHost
     /// <summary>
     /// Offer the key named <paramref name="name"/>, an <see cref="Acacia.Engine.Input.Key"/> name, to the active tool.
     /// </summary>
-    public ToolResponse Key(string name, bool pressed, ToolModifiers modifiers)
+    public ToolResponse Key(string name, bool pressed, UIActionModifiers modifiers)
     {
         if (_active is null || !DataValueReader.TryParseEnum(name, out Key key))
         {

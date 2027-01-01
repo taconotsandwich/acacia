@@ -23,7 +23,7 @@ namespace Acacia.SourceGenerator
         {
             public EditorToolModel(
                 string id,
-                string name,
+                string displayName,
                 int dimensions,
                 string icon,
                 int order,
@@ -32,7 +32,7 @@ namespace Acacia.SourceGenerator
             )
             {
                 Id = id;
-                Name = name;
+                DisplayName = displayName;
                 Dimensions = dimensions;
                 Icon = icon;
                 Order = order;
@@ -41,7 +41,7 @@ namespace Acacia.SourceGenerator
             }
 
             public string Id { get; }
-            public string Name { get; }
+            public string DisplayName { get; }
             public int Dimensions { get; }
             public string Icon { get; }
             public int Order { get; }
@@ -72,7 +72,7 @@ namespace Acacia.SourceGenerator
             if (error is null)
                 error = EditorDeclarationValidation.EditorToolIdError(id);
 
-            string name = type.Name;
+            string displayName = type.Name;
             string icon = string.Empty;
             int order = 0;
             int dimensions = AllEditorTargetDimensions;
@@ -81,8 +81,8 @@ namespace Acacia.SourceGenerator
             {
                 switch (argument.Key)
                 {
-                    case "Name" when argument.Value.Value is string value:
-                        name = value;
+                    case "DisplayName" when argument.Value.Value is string value:
+                        displayName = value;
                         break;
                     case "Icon" when argument.Value.Value is string value:
                         icon = value;
@@ -104,8 +104,8 @@ namespace Acacia.SourceGenerator
                 }
             }
 
-            if (error is null && string.IsNullOrWhiteSpace(name))
-                error = "the tool name must not be empty.";
+            if (error is null && string.IsNullOrWhiteSpace(displayName))
+                error = "the tool's DisplayName must not be empty.";
             if (error is null && (dimensions == 0 || (dimensions & ~AllEditorTargetDimensions) != 0))
                 error = "the tool dimensions must name General, D2 or D3.";
             if (error is null && icon.Length == 0)
@@ -134,7 +134,7 @@ namespace Acacia.SourceGenerator
                 scan.Owned(
                     new EditorToolModel(
                         id!,
-                        name,
+                        displayName,
                         dimensions,
                         icon,
                         order,
@@ -165,6 +165,15 @@ namespace Acacia.SourceGenerator
             return creatable ? null : "the class must have a parameterless constructor its assembly can call.";
         }
 
+        private static string ComponentTypeRefLiteral(string? key) =>
+            key is null
+                ? "null"
+                : "new global::Acacia.Editor.ComponentTypeRef("
+                    + SymbolDisplay.FormatLiteral(key, true)
+                    + ", "
+                    + SymbolDisplay.FormatLiteral(key, true)
+                    + ")";
+
         private static void AppendEditorTools(StringBuilder sb, EditorDeclarationScan scan)
         {
             foreach (EditorToolModel tool in scan.Tools)
@@ -173,7 +182,7 @@ namespace Acacia.SourceGenerator
                     .Append("Tool(new global::Acacia.Editor.Authoring.EditorToolDescriptor(")
                     .Append(SymbolDisplay.FormatLiteral(tool.Id, true))
                     .Append(", ")
-                    .Append(SymbolDisplay.FormatLiteral(tool.Name, true))
+                    .Append(SymbolDisplay.FormatLiteral(tool.DisplayName, true))
                     .Append(", ")
                     .Append("(global::Acacia.Editor.Authoring.EditorTargetDimensions)")
                     .Append(tool.Dimensions.ToString(CultureInfo.InvariantCulture))
@@ -182,7 +191,7 @@ namespace Acacia.SourceGenerator
                     .Append(", ")
                     .Append(tool.Order.ToString(CultureInfo.InvariantCulture))
                     .Append(", ")
-                    .Append(GeneratorStrings.Quote(tool.ComponentTarget))
+                    .Append(ComponentTypeRefLiteral(tool.ComponentTarget))
                     .Append("), static () => new ")
                     .Append(tool.CodeName)
                     .AppendLine("());");

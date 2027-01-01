@@ -9,12 +9,13 @@ using Acacia.Engine.Curves;
 using Acacia.Engine.Gizmos;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Terrain2D;
+using Acacia.Engine.UI;
 
 namespace Acacia.Editor.Terrain2D;
 
 [EditorTool(
     "acacia.terrain2d.shape",
-    Name = "Edit Shape",
+    DisplayName = "Edit Shape",
     ComponentTarget = typeof(Acacia.Engine.Terrain2D.Terrain2D),
     Icon = "builtin:shape-edit"
 )]
@@ -101,7 +102,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
         Box,
     }
 
-    public override bool IsAvailable() =>
+    protected override bool IsAvailable() =>
         Selection.Nodes.Count == 1
         && Selection.Active is { } target
         && Inspector.GetComponentSchemas(target).Any(schema => schema.ComponentType == ShapePointValues.Component);
@@ -231,6 +232,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
         styles[index] = style;
         using var scope = EditorUndo.BeginOperationScope("Edit terrain point");
         Write(points, styles);
+        scope.Complete();
     }
 
     private void Write(SplinePoint2D[] points) => Write(points, _styles);
@@ -269,7 +271,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
         _dragPoints = null;
         _ignoreHandleDrag = false;
         _gesture = Gesture.None;
-        scope?.Dispose();
+        scope?.Complete();
     }
 
     private static ulong VertexHandleId(int index) => (ulong)(index + 1);
@@ -339,7 +341,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
                 }
 
                 _ignoreHandleDrag = false;
-                if (e.Modifiers.HasFlag(ToolModifiers.Shift))
+                if (e.Modifiers.HasFlag(UIActionModifiers.Shift))
                 {
                     Select(
                         _selected.Contains(index)
@@ -492,6 +494,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
                     _styles.Where((_, index) => !_selected.Contains(index)).ToArray()
                 );
                 Select(Array.Empty<int>());
+                scope.Complete();
             }
             return ToolResponse.Handled;
         }
@@ -511,6 +514,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
             foreach (int index in _selected)
                 next[index] = PointWithMode(index, mode.Value);
             Write(next);
+            scope.Complete();
         }
         return ToolResponse.Handled;
     }
@@ -660,7 +664,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
             return ToolResponse.Captured;
         }
         _boxStart = _boxEnd = e.Position;
-        _boxSelection = e.Modifiers.HasFlag(ToolModifiers.Shift) ? _selected.ToArray() : Array.Empty<int>();
+        _boxSelection = e.Modifiers.HasFlag(UIActionModifiers.Shift) ? _selected.ToArray() : Array.Empty<int>();
         Select(_boxSelection);
         _gesture = Gesture.Box;
         return ToolResponse.Captured;

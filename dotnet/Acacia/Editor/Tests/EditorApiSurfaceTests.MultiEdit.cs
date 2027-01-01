@@ -235,7 +235,9 @@ public sealed partial class EditorApiSurfaceTests
                 var nodes = ((IEnumerable<NodeRef>)request.Arguments["nodes"]!).Select(node => node.Value).ToArray();
                 var first = values[nodes[0]];
                 bool mixed = nodes.Skip(1).Any(node => !Same(first, values[node]));
-                return EditorHostResponse.Success(new PropertyBatch(1, [new PropertyRead(first, mixed)]));
+                return EditorHostResponse.Success(
+                    new PropertyBatch(new EditorRevision(1), [new PropertyRead(first, mixed)])
+                );
             }
 
             return EditorHostResponse.Success();
@@ -245,7 +247,7 @@ public sealed partial class EditorApiSurfaceTests
         {
             if (a.Items is not null || b.Items is not null)
             {
-                return a with { Items = null } == b with { Items = null }
+                return a.Kind == b.Kind
                     && a.Items is not null
                     && b.Items is not null
                     && a.Items.Count == b.Items.Count
@@ -254,7 +256,7 @@ public sealed partial class EditorApiSurfaceTests
 
             if (a.Fields is not null || b.Fields is not null)
             {
-                return a with { Fields = null } == b with { Fields = null }
+                return a.Kind == b.Kind
                     && a.Fields is not null
                     && b.Fields is not null
                     && a.Fields.Count == b.Fields.Count

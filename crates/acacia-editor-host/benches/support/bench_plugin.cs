@@ -34,13 +34,13 @@ public static class BenchScriptingPlugin
     public static void DrawBenchGizmo(GizmoTarget<BenchGizmoScript> target, GizmoType type)
     {
         float range = target.Get<float>("range");
-        EditorGizmos.DrawWireSphere(target.Position, range);
+        EditorGizmos.WireSphere(target.Position, range);
     }
 }
 
 [EditorWindow(
     "bench.panel",
-    Title = "Bench Panel",
+    DisplayName = "Bench Panel",
     Category = "Bench",
     Instances = EditorWindowInstances.Multiple
 )]

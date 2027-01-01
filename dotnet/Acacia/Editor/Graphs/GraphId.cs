@@ -1,39 +1,24 @@
 namespace Acacia.Editor.Graphs;
 
-public readonly record struct GraphId : IComparable<GraphId>
+/// <summary>Identity of one graph document.</summary>
+public readonly record struct GraphId(Guid Value) : IComparable<GraphId>
 {
-    private readonly Guid _value;
+    public static GraphId Empty => default;
 
-    private GraphId(Guid value)
-    {
-        _value = value;
-    }
-
-    public static readonly GraphId Nil = new(Guid.Empty);
+    public bool IsEmpty => Value == Guid.Empty;
 
     public static GraphId New() => new(Guid.NewGuid());
 
-    public static GraphId FromUuid(Guid value) => new(value);
+    public int CompareTo(GraphId other) => Value.CompareTo(other.Value);
 
-    public Guid Value => _value;
-
-    public bool IsNil => _value == Guid.Empty;
-
-    public int CompareTo(GraphId other) => _value.CompareTo(other._value);
-
-    public override string ToString() => _value.ToString("D");
+    public override string ToString() => Value.ToString("D");
 
     internal static GraphId Parse(string value) => new(Guid.Parse(value));
 
     internal static bool TryParse(string? value, out GraphId id)
     {
-        if (Guid.TryParse(value, out var parsed))
-        {
-            id = new GraphId(parsed);
-            return true;
-        }
-
-        id = Nil;
-        return false;
+        bool parsed = Guid.TryParse(value, out var guid);
+        id = new GraphId(guid);
+        return parsed;
     }
 }

@@ -210,7 +210,7 @@ static FIXTURE_SETTINGS_PAGE: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::SettingsPage(EditorSettingsPage {
         path: "Project/Fixture",
-        scope: "user",
+        scope: "project",
         keywords: &["fixture", "notes"],
     }),
 };

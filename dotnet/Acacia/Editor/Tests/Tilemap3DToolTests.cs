@@ -69,27 +69,27 @@ public sealed class Tilemap3DToolTests
     public void RotateFloorAndModeKeysUpdateOnlyTheActiveBrush()
     {
         using var fixture = new Fixture();
-        Assert.Equal(ToolResponse.Ignored, fixture.Tool.Key(new(Key.KeyA, true, ToolModifiers.None)));
+        Assert.Equal(ToolResponse.Ignored, fixture.Tool.Key(new(Key.KeyA, true, UIActionModifiers.None)));
         fixture.Activate();
         var brush = TilemapBrush.Current;
         var transform = Tilemap3DTransform.Current;
-        fixture.Tool.Key(new(Key.KeyA, true, ToolModifiers.None));
-        fixture.Tool.Key(new(Key.KeyS, true, ToolModifiers.Shift));
-        fixture.Tool.Key(new(Key.KeyD, true, ToolModifiers.None));
+        fixture.Tool.Key(new(Key.KeyA, true, UIActionModifiers.None));
+        fixture.Tool.Key(new(Key.KeyS, true, UIActionModifiers.Shift));
+        fixture.Tool.Key(new(Key.KeyD, true, UIActionModifiers.None));
         Assert.Equal(CellOrientation.Identity.RotateX().RotateY(-1).RotateZ(), transform.Orientation);
-        fixture.Tool.Key(new(Key.KeyW, true, ToolModifiers.None));
+        fixture.Tool.Key(new(Key.KeyW, true, UIActionModifiers.None));
         Assert.Equal(CellOrientation.Identity, transform.Orientation);
-        fixture.Tool.Key(new(Key.KeyZ, true, ToolModifiers.None));
-        fixture.Tool.Key(new(Key.KeyE, true, ToolModifiers.None));
+        fixture.Tool.Key(new(Key.KeyZ, true, UIActionModifiers.None));
+        fixture.Tool.Key(new(Key.KeyE, true, UIActionModifiers.None));
         Assert.Equal(CellAxis.PositiveX, transform.FloorAxis);
         Assert.Equal(1, transform.FloorLevel);
-        fixture.Tool.Key(new(Key.Digit2, true, ToolModifiers.None));
+        fixture.Tool.Key(new(Key.Digit2, true, UIActionModifiers.None));
         Assert.Equal(TilemapPaintMode.Erase, brush.Mode);
-        fixture.Tool.Key(new(Key.Digit4, true, ToolModifiers.None));
+        fixture.Tool.Key(new(Key.Digit4, true, UIActionModifiers.None));
         Assert.Equal(TilemapPaintMode.BoxFill, brush.Mode);
-        fixture.Tool.Key(new(Key.Digit5, true, ToolModifiers.None));
+        fixture.Tool.Key(new(Key.Digit5, true, UIActionModifiers.None));
         Assert.Equal(TilemapPaintMode.BoxErase, brush.Mode);
-        fixture.Tool.Key(new(Key.Digit6, true, ToolModifiers.None));
+        fixture.Tool.Key(new(Key.Digit6, true, UIActionModifiers.None));
         Assert.Equal(TilemapPaintMode.AutoTile, brush.Mode);
     }
 
@@ -157,14 +157,14 @@ public sealed class Tilemap3DToolTests
             new(
                 ToolPointerPhase.Move,
                 ToolPointerButton.None,
-                ToolModifiers.None,
+                UIActionModifiers.None,
                 Vector2.Zero,
                 new Ray(Vector3.Transform(new(0.25f, 4, 0.25f), world), Vector3.TransformNormal(-Vector3.UnitY, world)),
                 Matrix4x4.Identity,
                 new(256)
             )
         );
-        fixture.Tool.Key(new(Key.KeyS, true, ToolModifiers.None));
+        fixture.Tool.Key(new(Key.KeyS, true, UIActionModifiers.None));
         var draw = new ToolDrawContext(Matrix4x4.Identity, new(256));
         fixture.Tool.Draw(draw);
         using var document = JsonDocument.Parse(draw.ToBytes());
@@ -205,7 +205,7 @@ public sealed class Tilemap3DToolTests
         new(
             phase,
             button,
-            ToolModifiers.None,
+            UIActionModifiers.None,
             Vector2.Zero,
             new Ray(new(x, 10f, z), -Vector3.UnitY),
             Matrix4x4.Identity,
@@ -319,7 +319,7 @@ public sealed class Tilemap3DToolTests
                 }
             );
 
-        private static object Value(object value) => new { kind = nameof(PropertyValueKind.Value), value };
+        private static object Value(object value) => new { kind = nameof(PropertyValueWireKind.Value), value };
 
         private static object Tile(int id, string name) =>
             new

@@ -201,31 +201,32 @@ internal static partial class NativeEditorHostWire
     private static PropertyValue PropertyValueValue(EditorHostWireValue value, NativeEditorHostEntityMap? entities)
     {
         var fields = value.AsObject();
-        var kind = RequiredEnum<PropertyValueKind>(fields, "kind");
+        var kind = RequiredEnum<PropertyValueWireKind>(fields, "kind");
         return kind switch
         {
-            PropertyValueKind.Null => PropertyValue.Null,
-            PropertyValueKind.Value => DecodeValue(RequiredValue(fields, "value"), OptionalString(fields, "typeName")),
-            PropertyValueKind.UInt => PropertyValue.UInt(RequiredU64(fields, "uintValue")),
-            PropertyValueKind.Node => PropertyValue.Node(RequiredNode(fields, "nodeValue")) with
-            {
-                TypeName = OptionalString(fields, "typeName"),
-            },
-            PropertyValueKind.Enum => PropertyValue.Enum(
+            PropertyValueWireKind.Null => PropertyValue.Null,
+            PropertyValueWireKind.Value => DecodeValue(
+                RequiredValue(fields, "value"),
+                OptionalString(fields, "typeName")
+            ),
+            PropertyValueWireKind.UInt => PropertyValue.UInt(RequiredU64(fields, "uintValue")),
+            PropertyValueWireKind.Node => PropertyValue.Node(
+                RequiredNode(fields, "nodeValue"),
+                OptionalString(fields, "typeName")
+            ),
+            PropertyValueWireKind.Enum => PropertyValue.Enum(
                 OptionalString(fields, "stringValue") ?? string.Empty,
                 OptionalString(fields, "typeName") ?? string.Empty
             ),
-            PropertyValueKind.Reference => new PropertyValue
-            {
-                Kind = PropertyValueKind.Reference,
-                ReferenceId = OptionalU64(fields, "referenceId") ?? 0,
-                ConcreteTypeId = OptionalU64(fields, "concreteTypeId"),
-                TypeName = OptionalString(fields, "typeName"),
-            },
-            PropertyValueKind.Array => PropertyValue.Array(
+            PropertyValueWireKind.Reference => PropertyValue.StoredReference(
+                OptionalU64(fields, "referenceId") ?? 0,
+                OptionalU64(fields, "concreteTypeId"),
+                OptionalString(fields, "typeName")
+            ),
+            PropertyValueWireKind.Array => PropertyValue.Array(
                 RequiredList(fields, "items").Select(item => PropertyValueValue(item, entities)).ToArray()
             ),
-            PropertyValueKind.Table => PropertyValue.Table(
+            PropertyValueWireKind.Table => PropertyValue.Table(
                 RequiredValue(fields, "fields")
                     .AsObject()
                     .ToDictionary(
@@ -260,7 +261,7 @@ internal static partial class NativeEditorHostWire
             "asset" => PropertyValue.Asset(PropertyAssetReference(entry.Value.AsString()), typeName),
             "id" => PropertyValue.Id(entry.Value.AsU64()),
             "string" => PropertyValue.String(entry.Value.AsString()),
-            "list" => PropertyValue.List(entry.Value.AsList().Select(item => DecodeValue(item, null)).ToArray()),
+            "list" => PropertyValue.Array(entry.Value.AsList().Select(item => DecodeValue(item, null)).ToArray()),
             _ => throw new InvalidOperationException($"unsupported property value shape '{entry.Key}'"),
         };
     }
@@ -328,7 +329,7 @@ internal static partial class NativeEditorHostWire
         return new InspectorContext(
             RequiredList(fields, "nodes").Select(NodeValue).ToArray(),
             RequiredList(fields, "components").Select(item => InspectorComponentStateValue(item, entities)).ToArray(),
-            RequiredU64(fields, "revision")
+            new EditorRevision(RequiredU64(fields, "revision"))
         );
     }
 
@@ -336,7 +337,7 @@ internal static partial class NativeEditorHostWire
     {
         var fields = value.AsObject();
         return new PropertyBatch(
-            RequiredU64(fields, "revision"),
+            new EditorRevision(RequiredU64(fields, "revision")),
             RequiredList(fields, "values").Select(item => PropertyReadValue(item, entities)).ToArray()
         );
     }
@@ -502,7 +503,7 @@ internal static partial class NativeEditorHostWire
             RequiredF64(fields, "preRenderUs"),
             RequiredF64(fields, "renderUs"),
             RequiredF64(fields, "postRenderUs"),
-            RequiredU64(fields, "fixedUpdateIterations")
+            checked((int)RequiredU64(fields, "fixedUpdateIterations"))
         );
     }
 
@@ -526,7 +527,7 @@ internal static partial class NativeEditorHostWire
             RequiredString(fields, "name"),
             RequiredF64(fields, "startUs"),
             RequiredF64(fields, "durationUs"),
-            checked((uint)RequiredU64(fields, "depth")),
+            checked((int)RequiredU64(fields, "depth")),
             RequiredU64(fields, "threadId")
         );
     }
@@ -561,7 +562,7 @@ internal static partial class NativeEditorHostWire
         return new ProfilerFrame(
             RequiredU64(fields, "frameNumber"),
             RequiredF64(fields, "totalUs"),
-            checked((uint)RequiredU64(fields, "droppedSpans")),
+            checked((int)RequiredU64(fields, "droppedSpans")),
             PhaseTimingsValue(RequiredValue(fields, "phases")),
             RequiredList(fields, "systems").Select(SystemTimingValue).ToArray(),
             RequiredList(fields, "spans").Select(SpanRecordValue).ToArray(),

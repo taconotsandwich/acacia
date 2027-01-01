@@ -21,7 +21,7 @@ namespace Fixture.Import;
 [AssetImporter("acme.base-data", Version = FixtureVersion.Value, Extensions = new[] { ".base" })]
 public sealed class BaseDataImporter : AssetImporter
 {
-    public override void Import(AssetImportContext context)
+    protected override void Import(AssetImportContext context)
     {
         var raw = File.ReadAllText(context.SourcePath).Trim();
         context.SetMain($"main:{raw}");
@@ -35,7 +35,7 @@ public sealed class DerivedCsvImporter : AssetImporter
     public string OptionalSidecar = "sidecar.txt";
     public string ExtraDep = "";
 
-    public override void Analyze(AssetImportAnalysisContext context)
+    protected override void Analyze(AssetImportAnalysisContext context)
     {
         var text = File.ReadAllText(context.SourcePath);
         if (!string.IsNullOrEmpty(OptionalSidecar))
@@ -62,7 +62,7 @@ public sealed class DerivedCsvImporter : AssetImporter
         }
     }
 
-    public override void Import(AssetImportContext context)
+    protected override void Import(AssetImportContext context)
     {
         var sb = new StringBuilder();
         sb.Append("asset=").Append(context.AssetPath);

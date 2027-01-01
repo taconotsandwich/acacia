@@ -42,13 +42,14 @@ internal static partial class GraphJson
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         };
         options.Converters.Add(new GraphIdConverter());
+        options.Converters.Add(new GraphNodeIdConverter());
         options.Converters.Add(new NodeIdConverter());
-        options.Converters.Add(new PortIdConverter());
-        options.Converters.Add(new EdgeIdConverter());
-        options.Converters.Add(new VariableIdConverter());
-        options.Converters.Add(new GroupIdConverter());
-        options.Converters.Add(new NoteIdConverter());
-        options.Converters.Add(new TransactionIdConverter());
+        options.Converters.Add(new GraphPortIdConverter());
+        options.Converters.Add(new GraphEdgeIdConverter());
+        options.Converters.Add(new GraphVariableIdConverter());
+        options.Converters.Add(new GraphGroupIdConverter());
+        options.Converters.Add(new GraphNoteIdConverter());
+        options.Converters.Add(new GraphTransactionIdConverter());
         options.Converters.Add(new GraphSessionIdConverter());
         options.Converters.Add(new AssetIdConverter());
         options.Converters.Add(new Vector2Converter());
@@ -295,7 +296,15 @@ internal static partial class GraphJson
 
     internal static GraphEditOutcome DecodeEditOutcome(JsonElement value)
     {
-        var transactionId = RequireString(value, "transactionId");
+        var rawTransaction = RequireString(value, "transactionId");
+        if (!GraphTransactionId.TryParse(rawTransaction, out var transactionId))
+        {
+            throw Fail(
+                new GraphEditorError.UnexpectedValue("transactionId"),
+                $"Invalid graph transaction id '{rawTransaction}'."
+            );
+        }
+
         var revision = RequireU64(value, "revision");
         var createdElement = RequireProperty(value, "created");
         var affectedElement = RequireProperty(value, "affected");
@@ -366,7 +375,7 @@ internal static partial class GraphJson
             openAsset = parsedAsset;
         }
 
-        (GraphId Graph, NodeId Node)? revealNode = null;
+        (GraphId Graph, GraphNodeId Node)? revealNode = null;
         if (value.TryGetProperty("revealNode", out var revealProp) && revealProp.ValueKind != JsonValueKind.Null)
         {
             var rawGraph = RequireString(revealProp, "graph");
@@ -376,7 +385,7 @@ internal static partial class GraphJson
                 throw Fail(new GraphEditorError.InvalidElementId(rawGraph), $"Invalid graph id '{rawGraph}'.");
             }
 
-            if (!NodeId.TryParse(rawNode, out var nodeId))
+            if (!GraphNodeId.TryParse(rawNode, out var nodeId))
             {
                 throw Fail(new GraphEditorError.InvalidElementId(rawNode), $"Invalid node id '{rawNode}'.");
             }
@@ -466,12 +475,12 @@ internal static partial class GraphJson
         var id = RequireString(value, "id");
         return kind switch
         {
-            "node" when NodeId.TryParse(id, out var nodeId) => new GraphElementId.Node(nodeId),
-            "port" when PortId.TryParse(id, out var portId) => new GraphElementId.Port(portId),
-            "edge" when EdgeId.TryParse(id, out var edgeId) => new GraphElementId.Edge(edgeId),
-            "variable" when VariableId.TryParse(id, out var variableId) => new GraphElementId.Variable(variableId),
-            "group" when GroupId.TryParse(id, out var groupId) => new GraphElementId.Group(groupId),
-            "note" when NoteId.TryParse(id, out var noteId) => new GraphElementId.Note(noteId),
+            "node" when GraphNodeId.TryParse(id, out var nodeId) => new GraphElementId.Node(nodeId),
+            "port" when GraphPortId.TryParse(id, out var portId) => new GraphElementId.Port(portId),
+            "edge" when GraphEdgeId.TryParse(id, out var edgeId) => new GraphElementId.Edge(edgeId),
+            "variable" when GraphVariableId.TryParse(id, out var variableId) => new GraphElementId.Variable(variableId),
+            "group" when GraphGroupId.TryParse(id, out var groupId) => new GraphElementId.Group(groupId),
+            "note" when GraphNoteId.TryParse(id, out var noteId) => new GraphElementId.Note(noteId),
             _ => throw Fail(
                 new GraphEditorError.InvalidElementId($"{kind}:{id}"),
                 $"Invalid graph element id '{kind}:{id}'."
@@ -486,7 +495,8 @@ internal static partial class GraphJson
         {
             return Deserialize<T>(raw);
         }
-        catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException)
+        catch (Exception ex)
+            when (ex is JsonException or FormatException or InvalidOperationException and not GraphEditorException)
         {
             throw Fail(new GraphEditorError.DecodeResponse(ex.Message), ex.Message, ex);
         }

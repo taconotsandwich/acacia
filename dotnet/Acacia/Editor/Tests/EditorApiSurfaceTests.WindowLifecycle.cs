@@ -41,9 +41,9 @@ public sealed partial class EditorApiSurfaceTests
     {
         var window = new CallbackWindow();
         Assert.Equal(TimeSpan.FromMilliseconds(100), window.UpdateInterval);
-        window.UpdateInterval = TimeSpan.FromMilliseconds(25);
-        Assert.Throws<ArgumentOutOfRangeException>(() => window.UpdateInterval = TimeSpan.Zero);
-        Assert.Throws<ArgumentOutOfRangeException>(() => window.UpdateInterval = TimeSpan.FromTicks(-1));
+        window.UpdateEvery(TimeSpan.FromMilliseconds(25));
+        Assert.Throws<ArgumentOutOfRangeException>(() => window.UpdateEvery(TimeSpan.Zero));
+        Assert.Throws<ArgumentOutOfRangeException>(() => window.UpdateEvery(TimeSpan.FromTicks(-1)));
         Assert.Equal(TimeSpan.FromMilliseconds(25), window.UpdateInterval);
     }
 
@@ -91,13 +91,15 @@ public sealed partial class EditorApiSurfaceTests
 
     private sealed class CallbackWindow : EditorWindow
     {
+        public void UpdateEvery(TimeSpan interval) => UpdateInterval = interval;
+
         internal readonly List<string> Calls = new();
 
         protected override void OnSelectionChanged() => Calls.Add("selection");
 
-        public override void OnFocus() => Calls.Add("focus");
+        protected override void OnFocus() => Calls.Add("focus");
 
-        public override void OnLostFocus() => Calls.Add("lost");
+        protected override void OnLostFocus() => Calls.Add("lost");
 
         protected override void OnBecameVisible() => Calls.Add("visible");
 

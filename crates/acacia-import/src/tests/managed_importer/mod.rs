@@ -251,7 +251,7 @@ impl ImporterFixture {
             &dir.path().join("FixtureVersion.cs"),
             &format!(
                 "namespace Fixture.Import;\n\ninternal static class FixtureVersion\n{{\n    \
-                 public const int Value = {version};\n}}\n"
+                 public const string Value = \"{version}\";\n}}\n"
             ),
         );
         dotnet_build(&project, dir.path(), &[]);

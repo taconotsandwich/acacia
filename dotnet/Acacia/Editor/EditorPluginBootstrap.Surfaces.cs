@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Acacia.Editor.Windows;
+using Acacia.Engine;
 
 namespace Acacia.Editor;
 
@@ -27,7 +28,7 @@ internal static partial class EditorPluginBootstrap
             using var request = JsonDocument.Parse(json);
             _startupSession!.Windows.AssetOpened(
                 request.RootElement.GetProperty("id").GetString()!,
-                request.RootElement.GetProperty("asset").GetString()!,
+                AssetId.Parse(request.RootElement.GetProperty("asset").GetString()!),
                 request.RootElement.GetProperty("path").GetString()!
             );
         });

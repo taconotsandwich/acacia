@@ -45,6 +45,7 @@ fn extension_command_runs_during_play() {
         &format!(
             r#"
 using Acacia.Editor;
+using Acacia.Editor.Windows;
 public static class PlayCommand {{
     [MenuItem("Fixture/Log Play State")]
     private static void Log() =>
@@ -220,11 +221,11 @@ public static class AssetsFixture {{
     private static void Subscribe() => EditorEvents.AssetsChanged += changes => Log("changed", changes);
 }}
 public sealed class Refuse : AssetPostprocessor {{
-    public override void OnPostprocessAllAssets(AssetChanges changes) =>
+    protected override void OnPostprocessAllAssets(AssetChanges changes) =>
         throw new System.InvalidOperationException("no room");
 }}
 public sealed class Stamp : AssetPostprocessor {{
-    public override void OnPostprocessAllAssets(AssetChanges changes) => AssetsFixture.Log("postprocess", changes);
+    protected override void OnPostprocessAllAssets(AssetChanges changes) => AssetsFixture.Log("postprocess", changes);
 }}
 "#
     )

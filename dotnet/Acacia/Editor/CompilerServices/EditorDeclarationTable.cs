@@ -12,7 +12,7 @@ using Acacia.Engine;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Window;
 
-namespace Acacia.Editor;
+namespace Acacia.Editor.CompilerServices;
 
 /// <summary>
 /// The editor extensions one assembly declares, filled by its generated
@@ -188,8 +188,7 @@ public sealed class EditorDeclarationTable
                 Array.Empty<ComponentTypeRef>(),
                 "document",
                 order,
-                NodeCreationPlacement.None,
-                commandId
+                CommandId: commandId
             )
         );
 
@@ -277,10 +276,10 @@ public sealed class EditorDeclarationTable
         return method.CreateDelegate<Action<GizmoTarget<T>, GizmoType>>();
     }
 
-    public void Overlay<TOverlay>(string id, string title, bool defaultDisplay, Func<TOverlay> create)
+    public void Overlay<TOverlay>(string id, string displayName, bool defaultDisplay, Func<TOverlay> create)
         where TOverlay : EditorOverlay =>
         _overlays.Add(() =>
-            EditorOverlayRegistry.Register(new EditorOverlayDescriptor(id, title, defaultDisplay), create)
+            EditorOverlayRegistry.Register(new EditorOverlayDescriptor(id, displayName, defaultDisplay), create)
         );
 
     public void SettingsPage<TPage>(string path, SettingsScope scope, string[] keywords, Func<TPage> create)
@@ -464,17 +463,17 @@ public sealed class EditorDeclarationTable
         foreach (var command in _commands)
         {
             var run = command.Run;
-            EditorCommands.Register(command.Descriptor, _ => run());
+            EditorCommandRegistry.Register(command.Descriptor, _ => run());
         }
 
         foreach (var item in _menuItems)
         {
-            EditorCommands.RegisterMenuItem(item);
+            EditorCommandRegistry.RegisterMenuItem(item);
         }
 
         foreach (var tool in _tools)
         {
-            EditorTools.Register(tool.Descriptor);
+            EditorToolRegistry.Register(tool.Descriptor);
         }
 
         foreach (var register in _overlays)
@@ -485,18 +484,18 @@ public sealed class EditorDeclarationTable
         foreach (var action in _assetActions)
         {
             var commandId = action.Descriptor.Id;
-            Action<AssetActionContext> handler = action.Handler ?? (_ => EditorCommands.Execute(commandId));
+            Action<AssetActionContext> handler = action.Handler ?? (_ => EditorCommandRegistry.Execute(commandId));
             AssetActionRegistry.Register(action.Descriptor, handler);
         }
 
         foreach (var entry in _nodeCreations)
         {
-            EditorCreateMenu.Register(entry);
+            NodeCreationRegistry.Register(entry);
         }
 
         foreach (var shortcut in _shortcuts.Where(entry => entry.Context is null))
         {
-            EditorCommands.RegisterShortcut(new ShortcutBinding(shortcut.CommandId, shortcut.Shortcut));
+            EditorCommandRegistry.RegisterShortcut(new ShortcutBinding(shortcut.CommandId, shortcut.Shortcut));
         }
     }
 

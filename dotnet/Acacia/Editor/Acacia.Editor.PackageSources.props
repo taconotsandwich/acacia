@@ -14,6 +14,18 @@
     <Compile Include="Assets/EditorAssetPostprocessorEntry.cs" />
     <Compile Include="Assets/ManagedAssetPostprocessors.cs" />
     <Compile Include="Assets/AssetChangesJson.cs" />
+    <Compile Include="Assets/AssetInfo.cs" />
+    <Compile Include="Assets/AssetFolderInfo.cs" />
+    <Compile Include="Assets/AssetSearchQuery.cs" />
+    <Compile Include="Assets/AssetSearchResult.cs" />
+    <Compile Include="Assets/AssetPreview.cs" />
+    <Compile Include="Assets/AssetDependencyInfo.cs" />
+    <Compile Include="Assets/AssetImportOptions.cs" />
+    <Compile Include="Assets/AssetRefreshMode.cs" />
+    <Compile Include="Assets/AssetRefreshOptions.cs" />
+    <Compile Include="Assets/AssetRefreshResult.cs" />
+    <Compile Include="Assets/AssetFieldEdit.cs" />
+    <Compile Include="Assets/EditorAssets.cs" />
     <Compile Include="Build/BuildProfileId.cs" />
     <Compile Include="Build/BuildTarget.cs" />
     <Compile Include="Build/BuildConfiguration.cs" />
@@ -73,12 +85,14 @@
     <Compile Include="EditorHostError.cs" />
     <Compile Include="EditorHostException.cs" />
     <Compile Include="EditorHostResponse.cs" />
+    <Compile Include="EditorImage.cs" />
     <Compile Include="IEditorHost.cs" />
     <Compile Include="EditorHostBridge.cs" />
     <Compile Include="EditorJobStart.cs" />
     <Compile Include="EditorLighting.cs" />
     <Compile Include="LightingBakeProfileAsset.cs" />
     <Compile Include="EditorReports.cs" />
+    <Compile Include="EditorRevision.cs" />
     <Compile Include="EditorSessionContext.cs" />
     <Compile Include="RouteIds.g.cs" />
     <Compile Include="Inspection/InspectorFieldKind.cs" />
@@ -111,14 +125,11 @@
     <Compile Include="Packages/EnginePackages.cs" />
     <Compile Include="ProjectTestEditorHost.cs" />
     <Compile Include="Properties/AssemblyInfo.cs" />
-    <Compile Include="Reflection/EditorMemberKind.cs" />
-    <Compile Include="Reflection/EditorReflection.cs" />
     <Compile Include="../Shared/EditorDeclarationValidation.cs" Link="Shared/EditorDeclarationValidation.cs" />
     <Compile Include="../Shared/EditorShortcutChord.cs" Link="Shared/EditorShortcutChord.cs" />
     <Compile Include="../Shared/EditorToolIcon.cs" Link="Shared/EditorToolIcon.cs" />
     <Compile Include="Undo/UndoChangedEvent.cs" />
     <Compile Include="World/NodeRef.cs" />
-    <Compile Include="World/ReparentMode.cs" />
     <Compile Include="World/NodeCreateOptions.cs" />
     <Compile Include="World/NodeDeleteOptions.cs" />
     <Compile Include="World/ReparentOptions.cs" />
@@ -135,6 +146,8 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE;'))))">
     <Compile Include="Persistence/OptionsSection.cs" AcaciaEnginePackages="acacia-persistence" />
+    <Compile Include="Persistence/PersistedField.cs" AcaciaEnginePackages="acacia-persistence" />
+    <Compile Include="Persistence/PersistedType.cs" AcaciaEnginePackages="acacia-persistence" />
     <Compile Include="Persistence/SaveBrowserEntry.cs" AcaciaEnginePackages="acacia-persistence" />
     <Compile Include="Persistence/OptionsProjectSettings.cs" AcaciaEnginePackages="acacia-persistence" />
     <Compile Include="Persistence/SaveBrowser.cs" AcaciaEnginePackages="acacia-persistence" />
@@ -161,11 +174,10 @@
     <Compile Include="Assets/AssetImportOutput.cs" />
     <Compile Include="Assets/AssetImporterEntry.cs" />
     <Compile Include="Authoring/EditorTargetDimensions.cs" />
-    <Compile Include="Authoring/NodeCreationPlacement.cs" />
     <Compile Include="Authoring/NodeCreationDescriptor.cs" />
     <Compile Include="Authoring/EditorToolDescriptor.cs" />
-    <Compile Include="Authoring/EditorCreateMenu.cs" />
-    <Compile Include="Authoring/EditorTools.cs" />
+    <Compile Include="Authoring/NodeCreationRegistry.cs" />
+    <Compile Include="Authoring/EditorToolRegistry.cs" />
     <Compile Include="Authoring/BuiltinEditorDeclarations.cs" />
     <Compile Include="Authoring/AssetActionDescriptor.cs" />
     <Compile Include="Authoring/AssetActionContext.cs" />
@@ -188,20 +200,8 @@
     <Compile Include="Inspection/ComponentEditorDeclaration.cs" />
     <Compile Include="Inspection/FieldDrawerDeclaration.cs" />
     <Compile Include="WireUIEvent.cs" />
-    <Compile Include="Assets/AssetInfo.cs" />
-    <Compile Include="Assets/AssetFolderInfo.cs" />
-    <Compile Include="Assets/AssetSearchQuery.cs" />
-    <Compile Include="Assets/AssetSearchResult.cs" />
-    <Compile Include="Assets/AssetPreview.cs" />
-    <Compile Include="Assets/AssetDependencyInfo.cs" />
-    <Compile Include="Assets/AssetImportOptions.cs" />
-    <Compile Include="Assets/AssetRefreshMode.cs" />
-    <Compile Include="Assets/AssetRefreshOptions.cs" />
-    <Compile Include="Assets/AssetRefreshResult.cs" />
-    <Compile Include="Assets/AssetFieldEdit.cs" />
     <Compile Include="Assets/AssetImporterDescriptor.cs" />
     <Compile Include="Assets/AssetImporterRegistry.cs" />
-    <Compile Include="Assets/EditorAssets.cs" />
     <Compile Include="EditorCodeUnloadWatch.cs" />
     <Compile Include="OnCodeDeinitializingAttribute.cs" />
     <Compile Include="OnCodeUnloadingAttribute.cs" />
@@ -210,14 +210,14 @@
     <Compile Include="OnExitingEditModeAttribute.cs" />
     <Compile Include="OnExitingPlayModeAttribute.cs" />
     <Compile Include="OnEnteringEditModeAttribute.cs" />
-    <Compile Include="MenuItemAttribute.cs" />
-    <Compile Include="ShortcutAttribute.cs" />
+    <Compile Include="Windows/MenuItemAttribute.cs" />
+    <Compile Include="Windows/ShortcutAttribute.cs" />
     <Compile Include="CodeLoadReason.cs" />
     <Compile Include="CodeUnloadReason.cs" />
-    <Compile Include="EditorHook.cs" />
-    <Compile Include="EditorDeclarationTableAttribute.cs" />
-    <Compile Include="EditorDeclarationSource.cs" />
-    <Compile Include="EditorDeclarationTable.cs" />
+    <Compile Include="CompilerServices/EditorHook.cs" />
+    <Compile Include="CompilerServices/EditorDeclarationTableAttribute.cs" />
+    <Compile Include="CompilerServices/EditorDeclarationSource.cs" />
+    <Compile Include="CompilerServices/EditorDeclarationTable.cs" />
     <Compile Include="EditorHookEntry.cs" />
     <Compile Include="EditorCommandEntry.cs" />
     <Compile Include="EditorMenuValidatorEntry.cs" />
@@ -230,7 +230,6 @@
     <Compile Include="EditorDocument.cs" />
     <Compile Include="EditorElement.cs" />
     <Compile Include="EditorGui.cs" />
-    <Compile Include="EditorImage.cs" />
     <Compile Include="EditorStyleDeclaration.cs" />
     <Compile Include="EditorSurfaceSession.cs" />
     <Compile Include="EditorPluginBootstrap.ComponentEditors.cs" />
@@ -247,6 +246,7 @@
     <Compile Include="AssetPreviewProviderDeclaration.cs" />
     <Compile Include="AssetPreviewCall.cs" />
     <Compile Include="AssetPreviewCallArguments.cs" />
+    <Compile Include="AssetPreviewCallAsset.cs" />
     <Compile Include="AssetPreviewReply.cs" />
     <Compile Include="EditorOverlayDeclaration.cs" />
     <Compile Include="ComponentTypeDeclaration.cs" />
@@ -266,9 +266,8 @@
     <Compile Include="Graphs/ConnectionEnd.cs" />
     <Compile Include="Graphs/DiagnosticSeverity.cs" />
     <Compile Include="Graphs/DynamicPortPolicy.cs" />
-    <Compile Include="Graphs/EdgeId.cs" />
+    <Compile Include="Graphs/GraphEdgeId.cs" />
     <Compile Include="Graphs/EdgeKindDescriptor.cs" />
-    <Compile Include="Graphs/GraphActionError.cs" />
     <Compile Include="Graphs/GraphActionOutcome.cs" />
     <Compile Include="Graphs/GraphAssetValue.cs" />
     <Compile Include="Graphs/GraphCapabilities.cs" />
@@ -340,23 +339,23 @@
     <Compile Include="Graphs/GraphValue.cs" />
     <Compile Include="Graphs/GraphVariable.cs" />
     <Compile Include="Graphs/GraphViewState.cs" />
-    <Compile Include="Graphs/GroupId.cs" />
+    <Compile Include="Graphs/GraphGroupId.cs" />
     <Compile Include="Graphs/ManagedGraphExtensionHost.cs" />
     <Compile Include="Graphs/NodeCapabilities.cs" />
-    <Compile Include="Graphs/NodeId.cs" />
+    <Compile Include="Graphs/GraphNodeId.cs" />
     <Compile Include="Graphs/NodeKindDescriptor.cs" />
-    <Compile Include="Graphs/NoteId.cs" />
+    <Compile Include="Graphs/GraphNoteId.cs" />
     <Compile Include="Graphs/PortCapacity.cs" />
     <Compile Include="Graphs/PortDescriptor.cs" />
     <Compile Include="Graphs/PortDirection.cs" />
     <Compile Include="Graphs/PortFlags.cs" />
-    <Compile Include="Graphs/PortId.cs" />
+    <Compile Include="Graphs/GraphPortId.cs" />
     <Compile Include="Graphs/PortOrientation.cs" />
     <Compile Include="Graphs/PropertyChoice.cs" />
     <Compile Include="Graphs/PropertyChoiceSource.cs" />
     <Compile Include="Graphs/PropertyDescriptor.cs" />
-    <Compile Include="Graphs/TransactionId.cs" />
-    <Compile Include="Graphs/VariableId.cs" />
+    <Compile Include="Graphs/GraphTransactionId.cs" />
+    <Compile Include="Graphs/GraphVariableId.cs" />
     <Compile Include="Graphs/VariableScope.cs" />
     <Compile Include="Graphs/VariableTypeDescriptor.cs" />
     <Compile Include="EditorPluginLoadContext.cs" />
@@ -366,13 +365,12 @@
     <Compile Include="Authoring/EditorTool.cs" />
     <Compile Include="Authoring/ToolResponse.cs" />
     <Compile Include="Authoring/ToolPointerPhase.cs" />
-    <Compile Include="Authoring/ToolModifiers.cs" />
     <Compile Include="Authoring/ToolPointerButton.cs" />
     <Compile Include="Authoring/ToolPointerEvent.cs" />
     <Compile Include="Authoring/ToolKeyEvent.cs" />
     <Compile Include="Authoring/EditorToolHost.cs" />
     <Compile Include="Authoring/EditorToolEntry.cs" />
-    <Compile Include="EditorWindowAttribute.cs" />
+    <Compile Include="Windows/EditorWindowAttribute.cs" />
     <Compile Include="Inspection/CustomComponentEditorAttribute.cs" />
     <Compile Include="Inspection/CustomFieldDrawerAttribute.cs" />
     <Compile Include="Inspection/FieldDrawer.cs" />
@@ -403,6 +401,7 @@
     <Compile Include="EditorWindowClosePrompt.cs" />
     <Compile Include="NativeEditorHostWire.Conversion.cs" />
     <Compile Include="NativeEditorHostWire.Decoding.cs" />
+    <Compile Include="PropertyValueWireKind.cs" />
     <Compile Include="NativeEditorHostWire.Serialization.cs" />
     <Compile Include="IEditorHostTransport.cs" />
     <Compile Include="NativeEditorHost.cs" />
@@ -425,8 +424,8 @@
     <Compile Include="Undo/ReparentNodeOperation.cs" />
     <Compile Include="Undo/ReorderNodeOperation.cs" />
     <Compile Include="Undo/SetNodeEnabledOperation.cs" />
-    <Compile Include="Undo/SetTransformOperation2D.cs" />
-    <Compile Include="Undo/SetTransformOperation3D.cs" />
+    <Compile Include="Undo/SetTransform2DOperation.cs" />
+    <Compile Include="Undo/SetTransform3DOperation.cs" />
     <Compile Include="Undo/AttachComponentOperation.cs" />
     <Compile Include="Undo/RemoveComponentOperation.cs" />
     <Compile Include="Undo/SetPropertyOperation.cs" />
@@ -461,7 +460,7 @@
     <Compile Include="Windows/EditorWindow.cs" />
     <Compile Include="Windows/EditorWindowRegistry.cs" />
     <Compile Include="Windows/EditorWindows.cs" />
-    <Compile Include="Windows/EditorCommands.cs" />
+    <Compile Include="Windows/EditorCommandRegistry.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="Authoring/ToolDrawContext.Mesh.cs" AcaciaEnginePackages="acacia-rendering3d" />
@@ -486,6 +485,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="Terrain3D/Terrain3DSculptMode.cs" AcaciaEnginePackages="acacia-terrain3d" />
+    <Compile Include="Terrain3D/Terrain3DFalloff.cs" AcaciaEnginePackages="acacia-terrain3d" />
     <Compile Include="Terrain3D/Terrain3DSculptBrush.cs" AcaciaEnginePackages="acacia-terrain3d" />
     <Compile Include="Terrain3D/Terrain3DSculptTool.cs" AcaciaEnginePackages="acacia-terrain3d" />
   </ItemGroup>

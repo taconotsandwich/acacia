@@ -84,6 +84,7 @@ fn unsubscribed_managed_code_skips_profiler_and_console_events_without_validator
     let source = format!(
         r#"
 using Acacia.Editor;
+using Acacia.Editor.Windows;
 public static class QuietPlugin {{
     [MenuItem("Fixture/Quiet", Validate = true)]
     private static bool ValidateQuiet() {{
@@ -152,7 +153,7 @@ using Acacia.Editor.Windows;
 [EditorWindow("monitor")]
 public sealed class MonitorWindow : EditorWindow {{
     internal static MonitorWindow? Current;
-    public override void OnEnable() => Current = this;
+    protected override void OnEnable() => Current = this;
 }}
 
 public static class DynamicSubscriberFixture {{
@@ -327,6 +328,7 @@ fn throwing_managed_menu_validator_is_reported_once_per_change() {
         r#"
 using System;
 using Acacia.Editor;
+using Acacia.Editor.Windows;
 
 public static class ThrowingValidatorFixture {{
     [OnCodeInitializing]

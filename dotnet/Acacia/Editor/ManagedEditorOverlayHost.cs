@@ -44,7 +44,7 @@ internal sealed class ManagedEditorOverlayHost
     /// <summary>
     /// Create every registered overlay for <paramref name="viewport"/> and
     /// build its panel content. An overlay whose factory, <c>OnCreated</c> or
-    /// <c>CreatePanelContent</c> throws is left out, destroyed if it was
+    /// <c>CreateGui</c> throws is left out, destroyed if it was
     /// created, and named with its exception in the exception thrown once the
     /// others are created.
     /// </summary>
@@ -231,7 +231,7 @@ internal sealed class ManagedEditorOverlayHost
         ArgumentNullException.ThrowIfNull(descriptor);
         ArgumentNullException.ThrowIfNull(factory);
         ManagedEditorDeclarationHost.RequireId(descriptor.Id, "editor overlay id");
-        ManagedEditorDeclarationHost.RequireText(descriptor.Title, "editor overlay title");
+        ManagedEditorDeclarationHost.RequireText(descriptor.DisplayName, "editor overlay display name");
         var registration = new OverlayRegistration(descriptor, factory);
         if (!_registrations.TryAdd(descriptor.Id, registration))
         {

@@ -2,19 +2,29 @@ namespace Acacia.Editor;
 
 /// <summary>
 /// Stable editor-side component identifier. The editor may discover schemas through CoreCLR reflection,
-/// generated metadata, or explicit plugin registration, but persistent operations use this stable identifier.
+/// generated metadata, or explicit plugin registration, but persistent operations use this stable identifier,
+/// and two references to one identifier are equal whatever their display names.
 /// </summary>
-public readonly record struct ComponentTypeRef(string StableId, string DisplayName)
+public readonly record struct ComponentTypeRef
 {
-    public bool IsEmpty => string.IsNullOrWhiteSpace(StableId);
+    private readonly string? _stableId;
 
-    public static ComponentTypeRef Empty => default;
+    public ComponentTypeRef(string stableId, string displayName)
+    {
+        _stableId = string.IsNullOrWhiteSpace(stableId) ? null : stableId;
+        DisplayName = displayName;
+    }
 
-    public bool Equals(ComponentTypeRef other) =>
-        string.Equals(StableId ?? string.Empty, other.StableId ?? string.Empty, StringComparison.Ordinal);
+    public string StableId => _stableId ?? string.Empty;
 
-    public override int GetHashCode() => StringComparer.Ordinal.GetHashCode(StableId ?? string.Empty);
+    public string DisplayName { get; }
 
-    public override string ToString() =>
-        string.IsNullOrWhiteSpace(DisplayName) ? StableId ?? string.Empty : DisplayName;
+    /// <summary>Whether this names no component, as <c>default</c> and any blank identifier do.</summary>
+    public bool IsEmpty => _stableId is null;
+
+    public bool Equals(ComponentTypeRef other) => string.Equals(_stableId, other._stableId, StringComparison.Ordinal);
+
+    public override int GetHashCode() => StringComparer.Ordinal.GetHashCode(StableId);
+
+    public override string ToString() => string.IsNullOrWhiteSpace(DisplayName) ? StableId : DisplayName;
 }

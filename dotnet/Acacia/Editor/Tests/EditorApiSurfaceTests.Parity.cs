@@ -19,7 +19,7 @@ public sealed partial class EditorApiSurfaceTests
             renamedName,
             Parent: null,
             SiblingIndex: 0,
-            IsActive: false,
+            IsEnabled: false,
             Children: Array.Empty<NodeRef>()
         );
         host.ReturnValues["Acacia.Editor.Session.Selection.Active"] = created;
@@ -36,7 +36,7 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal(created, observed.Node);
             Assert.Equal(renamedName, observed.Name);
             Assert.Null(observed.Parent);
-            Assert.False(observed.IsActive);
+            Assert.False(observed.IsEnabled);
             Assert.Equal(created, Selection.Active);
             Assert.Equal(new[] { created }, Selection.Nodes);
         }

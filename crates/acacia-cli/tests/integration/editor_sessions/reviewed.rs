@@ -353,9 +353,8 @@ fn each_editor_authoring_action_renames_camera() {
     assert_node_fields(&nodes[2], CAMERA_ID, "Gameplay Camera", Some(WORLD_ROOT_ID), 0, true);
     let camera_xform = headless_run(&session, GET_TRANSFORM_3D_API, Some(json!({ "node": CAMERA_ID })));
     assert_transform_3d(&camera_xform, [0.0, 2.0, -6.0]);
-    // Public WorldNodes.Rename selects the target node before renaming.
-    assert_node_selection(&snapshot, CAMERA_ID, "Gameplay Camera");
-    assert_eq!(headless_run(&session, SELECTION_NODES_API, None), json!([CAMERA_ID]));
+    assert_empty_selection(&snapshot);
+    assert_eq!(headless_run(&session, SELECTION_NODES_API, None), json!([]));
     assert_dirty(&snapshot, true);
     assert_history(&snapshot, true, "Rename node Camera");
 }
@@ -436,7 +435,7 @@ fn saving_and_reopening_preserves_reviewed_disk_bytes_and_semantics() {
         0,
         true,
     );
-    assert_node_selection(&renamed, CAMERA_ID, "Main Camera");
+    assert_empty_selection(&renamed);
     assert_dirty(&renamed, true);
     assert_history(&renamed, true, "Rename node Camera");
 

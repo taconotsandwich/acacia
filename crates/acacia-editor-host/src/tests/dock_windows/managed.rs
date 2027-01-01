@@ -11,7 +11,7 @@ use crate::test_support::world_view::TestWorldView;
 const DIRTY_WINDOW: &str = r#"
 using Acacia.Editor;
 using Acacia.Editor.Windows;
-[EditorWindow("dirty", Title = "Dirty Window")]
+[EditorWindow("dirty", DisplayName = "Dirty Window")]
 public sealed class DirtyWindow : EditorWindow
 {
     public bool FailSave = SAVE_FAILURE;
@@ -25,7 +25,7 @@ public sealed class DirtyWindow : EditorWindow
         if (FailSave) throw new System.InvalidOperationException("save failed");
     }
     protected override void DiscardChanges() { Log("discard"); base.DiscardChanges(); }
-    public override void OnDisable() => Log("disable");
+    protected override void OnDisable() => Log("disable");
     protected override void OnClosed() => Log("closed");
 }
 "#;
@@ -165,8 +165,8 @@ fn a_failed_save_keeps_the_window_dirty_and_does_not_run_on_closed() {
 fn failed_native_creation_retires_without_a_user_close_callback() {
     let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let source = DIRTY_WINDOW.replace("SAVE_FAILURE", "false").replace(
-        "Title = \"Dirty Window\"",
-        "Title = \"Dirty Window\", Dock = DockArea.Floating",
+        "DisplayName = \"Dirty Window\"",
+        "DisplayName = \"Dirty Window\", Dock = DockArea.Floating",
     );
     let (fixture, services, _) = window_fixture(&source);
     services.complete_floating_window("dirty", Err("creation failed".into()));
@@ -246,7 +246,7 @@ fn runtime_title_and_unsaved_state_reach_dock_and_survive_reload() {
 using System.Numerics;
 using Acacia.Editor;
 using Acacia.Editor.Windows;
-[EditorWindow("dirty", Title = "Static Title", Dock = DockArea.Right)]
+[EditorWindow("dirty", DisplayName = "Static Title", Dock = DockArea.Right)]
 public sealed class RuntimePropsWindow : EditorWindow
 {
     [MenuItem("Tests/Update Props")]
@@ -317,7 +317,7 @@ fn constructor_base_properties_follow_recompiled_assembly_while_runtime_edits_su
 using System.Numerics;
 using Acacia.Editor;
 using Acacia.Editor.Windows;
-[EditorWindow("dirty", Title = "Declared Title", Dock = DockArea.Right)]
+[EditorWindow("dirty", DisplayName = "Declared Title", Dock = DockArea.Right)]
 public sealed class CtorPropsWindow : EditorWindow
 {{
     public CtorPropsWindow()
@@ -727,7 +727,7 @@ fn initialize_extensions_prunes_removed_tabs_on_clean_start_and_keeps_them_on_fa
     let source = r#"
 using Acacia.Editor;
 using Acacia.Editor.Windows;
-[EditorWindow("dirty", Title = "Dirty Window", Dock = DockArea.Right)]
+[EditorWindow("dirty", DisplayName = "Dirty Window", Dock = DockArea.Right)]
 public sealed class StartupKeptWindow : EditorWindow { }
 "#;
     let assembly = build_fixture_assembly(&dotnet, dir.path(), &[("DirtyWindow.cs", source)]);
@@ -873,7 +873,7 @@ fn managed_window_state_persists_through_host_store_with_linked_entries_and_post
 using System.Numerics;
 using Acacia.Editor;
 using Acacia.Editor.Windows;
-[EditorWindow("dirty", Title = "Declared Title", Dock = DockArea.Right)]
+[EditorWindow("dirty", DisplayName = "Declared Title", Dock = DockArea.Right)]
 public sealed class UnifiedStateWindow : EditorWindow
 {{
     public int Count = 1;

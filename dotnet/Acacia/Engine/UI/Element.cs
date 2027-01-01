@@ -100,22 +100,26 @@ public partial class Element : Node
             UIDomInterop.ReadString(Inner, "Failed to read UI element text content", (outPtr, outCap, outLen) =>
                 NativeMethods.acacia_ui_element_get_text_content(Canvas, Inner, outPtr, outCap, outLen)
             );
-        set
+        set => _ = WriteTextContent(value);
+    }
+
+    /// <summary>Set <see cref="TextContent"/>, and say whether that changed it.</summary>
+    internal unsafe bool WriteTextContent(string value)
+    {
+        byte[] bytes = UIDomInterop.EncodeUtf8(value, nameof(value));
+        byte changed = 0;
+        fixed (byte* ptr = bytes)
         {
-            byte[] bytes = UIDomInterop.EncodeUtf8(value, nameof(value));
-            byte changed = 0;
-            fixed (byte* ptr = bytes)
-            {
-                StatusCode status = NativeMethods.acacia_ui_element_set_text_content(
-                    Canvas,
-                    Inner,
-                    (IntPtr)ptr,
-                    bytes.Length,
-                    (IntPtr)(&changed)
-                );
-                UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI element text content");
-            }
+            StatusCode status = NativeMethods.acacia_ui_element_set_text_content(
+                Canvas,
+                Inner,
+                (IntPtr)ptr,
+                bytes.Length,
+                (IntPtr)(&changed)
+            );
+            UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI element text content");
         }
+        return changed != 0;
     }
 
     /// <summary>Read attribute <paramref name="name"/>, or <see langword="null"/> when absent.</summary>
@@ -251,19 +255,23 @@ public partial class Element : Node
             UIDomInterop.ThrowIfFailed(status, Inner, "Failed to read UI element scroll offset");
             return new Vector2(offset.X, offset.Y);
         }
-        set
-        {
-            if (!float.IsFinite(value.X) || !float.IsFinite(value.Y))
-                throw new ArgumentException("Scroll offset must be finite.", nameof(value));
-            byte changed = 0;
-            StatusCode status = NativeMethods.acacia_ui_element_set_scroll_offset(
-                Canvas,
-                Inner,
-                new Vec2 { X = value.X, Y = value.Y },
-                (IntPtr)(&changed)
-            );
-            UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI element scroll offset");
-        }
+        set => _ = WriteScrollOffset(value);
+    }
+
+    /// <summary>Set <see cref="ScrollOffset"/>, and say whether that changed it.</summary>
+    internal unsafe bool WriteScrollOffset(Vector2 value)
+    {
+        if (!float.IsFinite(value.X) || !float.IsFinite(value.Y))
+            throw new ArgumentException("Scroll offset must be finite.", nameof(value));
+        byte changed = 0;
+        StatusCode status = NativeMethods.acacia_ui_element_set_scroll_offset(
+            Canvas,
+            Inner,
+            new Vec2 { X = value.X, Y = value.Y },
+            (IntPtr)(&changed)
+        );
+        UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI element scroll offset");
+        return changed != 0;
     }
 
     public override bool Equals(object? obj) => base.Equals(obj);

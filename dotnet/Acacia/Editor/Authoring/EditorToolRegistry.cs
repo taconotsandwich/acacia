@@ -3,13 +3,13 @@ using Acacia.Editor.Viewports;
 
 namespace Acacia.Editor.Authoring;
 
-public static class EditorTools
+public static class EditorToolRegistry
 {
     // Tools are declared with [EditorTool]; the declaration table registers them.
     internal static IDisposable Register(EditorToolDescriptor descriptor) =>
         EditorApi.NativeHost.Declarations.RegisterTool(descriptor);
 
-    public static IReadOnlyList<EditorToolDescriptor> GetRegisteredTools() =>
+    public static IReadOnlyList<EditorToolDescriptor> GetAll() =>
         EditorApi.Invoke<IReadOnlyList<EditorToolDescriptor>>(RouteIds.EDITOR_WINDOW_TOOLS_GET_REGISTERED_TOOLS);
 
     /// <summary>

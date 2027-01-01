@@ -22,11 +22,11 @@ public sealed class EditorShortcutChordTests
         using var bridge = EditorApi.InstallBridge(
             new EditorHostBridge(new NativeEditorHost(new NoTransport(), () => { }))
         );
-        EditorCommands.Register(new CommandDescriptor("test.chord", "Test", "Tests", ""), _ => { });
+        EditorCommandRegistry.Register(new CommandDescriptor("test.chord", "Test", "Tests", ""), _ => { });
 
-        EditorCommands.RegisterShortcut(new ShortcutBinding("test.chord", chord));
+        EditorCommandRegistry.RegisterShortcut(new ShortcutBinding("test.chord", chord));
 
-        Assert.Equal(chord, Assert.Single(EditorCommands.GetRegisteredShortcuts()).Shortcut);
+        Assert.Equal(chord, Assert.Single(EditorCommandRegistry.GetAllShortcuts()).Shortcut);
     }
 
     [Fact]
@@ -35,18 +35,18 @@ public sealed class EditorShortcutChordTests
         using var bridge = EditorApi.InstallBridge(
             new EditorHostBridge(new NativeEditorHost(new NoTransport(), () => { }))
         );
-        EditorCommands.Register(new CommandDescriptor("test.multi", "Test", "Tests", ""), _ => { });
+        EditorCommandRegistry.Register(new CommandDescriptor("test.multi", "Test", "Tests", ""), _ => { });
 
-        EditorCommands.RegisterShortcut(new ShortcutBinding("test.multi", "Ctrl+K", "win.first"));
-        EditorCommands.RegisterShortcut(new ShortcutBinding("test.multi", "Ctrl+K", "win.second"));
+        EditorCommandRegistry.RegisterShortcut(new ShortcutBinding("test.multi", "Ctrl+K", "win.first"));
+        EditorCommandRegistry.RegisterShortcut(new ShortcutBinding("test.multi", "Ctrl+K", "win.second"));
 
-        var registered = EditorCommands.GetRegisteredShortcuts();
+        var registered = EditorCommandRegistry.GetAllShortcuts();
         Assert.Equal(2, registered.Count);
         Assert.Contains(new ShortcutBinding("test.multi", "Ctrl+K", "win.first"), registered);
         Assert.Contains(new ShortcutBinding("test.multi", "Ctrl+K", "win.second"), registered);
 
         Assert.Throws<ArgumentException>(() =>
-            EditorCommands.RegisterShortcut(new ShortcutBinding("test.multi", "Ctrl+L", "win.first"))
+            EditorCommandRegistry.RegisterShortcut(new ShortcutBinding("test.multi", "Ctrl+L", "win.first"))
         );
     }
 
@@ -85,12 +85,12 @@ public sealed class EditorShortcutChordTests
         using var bridge = EditorApi.InstallBridge(
             new EditorHostBridge(new NativeEditorHost(new NoTransport(), () => { }))
         );
-        EditorCommands.Register(new CommandDescriptor("test.chord", "Test", "Tests", ""), _ => { });
+        EditorCommandRegistry.Register(new CommandDescriptor("test.chord", "Test", "Tests", ""), _ => { });
 
         Assert.Throws<ArgumentException>(() =>
-            EditorCommands.RegisterShortcut(new ShortcutBinding("test.chord", chord))
+            EditorCommandRegistry.RegisterShortcut(new ShortcutBinding("test.chord", chord))
         );
-        Assert.Empty(EditorCommands.GetRegisteredShortcuts());
+        Assert.Empty(EditorCommandRegistry.GetAllShortcuts());
     }
 
     private sealed class NoTransport : IEditorHostTransport

@@ -8,7 +8,7 @@ public static class AssetActionRegistry
     public static void Execute(AssetActionContext context) =>
         EditorApi.Invoke(RouteIds.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_EXECUTE, EditorApi.Arg("context", context));
 
-    public static IReadOnlyList<AssetActionDescriptor> GetRegisteredActions() =>
+    public static IReadOnlyList<AssetActionDescriptor> GetAll() =>
         EditorApi.Invoke<IReadOnlyList<AssetActionDescriptor>>(
             RouteIds.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS
         );

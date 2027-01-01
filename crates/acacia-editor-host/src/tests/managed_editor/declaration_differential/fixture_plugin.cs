@@ -39,24 +39,24 @@ public static class FixtureHooks
                 "Fixture",
                 DockArea.Right),
             () => new FixtureWindow());
-        EditorCommands.Register(
+        EditorCommandRegistry.Register(
             new CommandDescriptor(
                 "fixture.command.clear",
                 "Clear Fixture Notes",
                 "Fixture",
                 "Clear the fixture notes window"),
             _ => { });
-        EditorCommands.RegisterMenuItem(new MenuItemDescriptor("Fixture/Clear Notes", "fixture.command.clear", 10));
-        EditorCommands.RegisterShortcut(new ShortcutBinding("fixture.command.clear", "Ctrl+Shift+K"));
-        EditorCreateMenu.Register(new NodeCreationDescriptor(
+        EditorCommandRegistry.RegisterMenuItem(
+            new MenuItemDescriptor("Fixture/Clear Notes", "fixture.command.clear", 10));
+        EditorCommandRegistry.RegisterShortcut(new ShortcutBinding("fixture.command.clear", "Ctrl+Shift+K"));
+        NodeCreationRegistry.Register(new NodeCreationDescriptor(
             "fixture.create.sprite",
             "Create/Fixture Sprite",
             "Fixture Sprite",
             NodeDimension.D2,
             new[] { new ComponentTypeRef("FixtureSprite", "Fixture Sprite") },
             "photo",
-            20,
-            NodeCreationPlacement.None));
+            20));
         AssetActionRegistry.Register(
             new AssetActionDescriptor(
                 "fixture.asset.reimport",
@@ -82,7 +82,7 @@ public abstract class FixtureTurret : AcaciaScript
 
 [EditorTool(
     "fixture.tool.move",
-    Name = "Fixture Move",
+    DisplayName = "Fixture Move",
     Dimensions = EditorTargetDimensions.D2,
     Icon = "assets/icons/fixture-move.png",
     Order = 30)]
@@ -94,12 +94,12 @@ public sealed class FixtureWindow : EditorWindow
 {
 }
 
-[Overlay("fixture.overlay.stats", Title = "Fixture Stats", DefaultDisplay = true)]
+[Overlay("fixture.overlay.stats", DisplayName = "Fixture Stats", DefaultDisplay = true)]
 public sealed class FixtureOverlay : EditorOverlay
 {
 }
 
-[SettingsPage("Project/Fixture", Scope = SettingsScope.User, Keywords = new[] { "fixture", "notes" })]
+[SettingsPage("Project/Fixture", Keywords = new[] { "fixture", "notes" })]
 public sealed class FixtureSettings : SettingsPage
 {
 }
@@ -125,14 +125,15 @@ public sealed class FixtureCameraFollowEditor : ComponentEditor<CameraFollow2D>
 
 public sealed class FixturePreviewProvider : AssetPreviewProvider
 {
-    public override AssetPreviewProviderDescriptor Descriptor =>
+    protected override AssetPreviewProviderDescriptor Descriptor =>
         new("fixture.preview.png", "Fixture Preview", new[] { ".png" }, 50, new[] { "FixtureData" });
 
-    public override AssetPreviewAnswer Open(AssetPreviewRequest request) => AssetPreviewAnswer.Ready(request.Request);
+    protected override AssetPreviewAnswer Open(AssetPreviewRequest request) =>
+        AssetPreviewAnswer.Ready(request.Request);
 
-    public override AssetPreviewAnswer Poll(ulong request) => AssetPreviewAnswer.Ready(request);
+    protected override AssetPreviewAnswer Poll(ulong request) => AssetPreviewAnswer.Ready(request);
 
-    public override void Release(ulong request)
+    protected override void Release(ulong request)
     {
     }
 }
@@ -140,7 +141,7 @@ public sealed class FixturePreviewProvider : AssetPreviewProvider
 [GraphSchema("acacia.editor_host_fixture.graph")]
 public sealed class FixtureGraphSchema : GraphSchemaProvider
 {
-    public override GraphSchema Schema() =>
+    protected override GraphSchema Schema() =>
         new()
         {
             Domain = "acacia.editor_host_fixture.graph",
@@ -167,7 +168,7 @@ public sealed class FixtureGraphSchema : GraphSchemaProvider
             ],
         };
 
-    public override IReadOnlyList<GraphContextAction> ContextActions(
+    protected override IReadOnlyList<GraphContextAction> ContextActions(
         GraphDocument graph,
         GraphContextTarget target
     ) =>
@@ -181,7 +182,7 @@ public sealed class FixtureGraphSchema : GraphSchemaProvider
             },
         ];
 
-    public override GraphActionOutcome ExecuteContextAction(
+    protected override GraphActionOutcome ExecuteContextAction(
         GraphDocument graph,
         string actionId,
         GraphContextTarget target
@@ -190,7 +191,7 @@ public sealed class FixtureGraphSchema : GraphSchemaProvider
             ? new GraphActionOutcome().WithMessage("managed-pong")
             : base.ExecuteContextAction(graph, actionId, target);
 
-    public override IReadOnlyList<NodeKindDescriptor> SearchEntries(GraphDocument graph, string query) =>
+    protected override IReadOnlyList<NodeKindDescriptor> SearchEntries(GraphDocument graph, string query) =>
         query.Contains("dyn", StringComparison.OrdinalIgnoreCase)
             ?
             [
@@ -209,16 +210,14 @@ public sealed class FixtureGraphSchema : GraphSchemaProvider
 [GraphLiveAdapter("acacia.editor_host_fixture.graph")]
 public sealed class FixtureGraphLiveAdapter : GraphLiveAdapter
 {
-    public override string GraphDomain => "acacia.editor_host_fixture.graph";
+    protected override string InspectionDomain => "acacia.editor_host_fixture.live";
 
-    public override string InspectionDomain => "acacia.editor_host_fixture.live";
-
-    public override GraphLiveReading MapSnapshot(GraphLiveContext context, GraphLiveSnapshot snapshot)
+    protected override GraphLiveReading MapSnapshot(GraphLiveContext context, GraphLiveSnapshot snapshot)
     {
         var targets = new List<GraphLiveTargetReading>(snapshot.Records.Count);
         foreach (var record in snapshot.Records)
         {
-            var nodes = new Dictionary<Acacia.Editor.Graphs.NodeId, GraphNodeLiveState>();
+            var nodes = new Dictionary<GraphNodeId, GraphNodeLiveState>();
             if (context.Document.Nodes.Count > 0)
             {
                 nodes[context.Document.Nodes[0].Id] = new GraphNodeLiveState
@@ -242,7 +241,7 @@ public sealed class FixtureGraphLiveAdapter : GraphLiveAdapter
 
         return new GraphLiveReading
         {
-            AuthoredRevision = context.Document.DomainVersion,
+            AuthoredRevision = (ulong)context.Document.DomainVersion,
             Targets = targets,
         };
     }
@@ -251,9 +250,7 @@ public sealed class FixtureGraphLiveAdapter : GraphLiveAdapter
 [GraphNodePreviewProvider("acacia.editor_host_fixture.graph")]
 public sealed class FixtureGraphNodePreviewProvider : GraphNodePreviewProvider
 {
-    public override string GraphDomain => "acacia.editor_host_fixture.graph";
-
-    public override GraphNodePreviewAnswer Preview(GraphNodePreviewRequest request) =>
+    protected override GraphNodePreviewAnswer Preview(GraphNodePreviewRequest request) =>
         new()
         {
             Node = request.Node,

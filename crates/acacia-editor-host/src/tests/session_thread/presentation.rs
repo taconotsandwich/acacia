@@ -122,7 +122,7 @@ public static class MountState
     }
 }
 
-[EditorWindow("fixture.mount-window", Title = "Mount Window")]
+[EditorWindow("fixture.mount-window", DisplayName = "Mount Window")]
 public sealed class MountWindow : EditorWindow
 {
     protected override void CreateGui(EditorGui gui)
@@ -133,10 +133,10 @@ public sealed class MountWindow : EditorWindow
     }
 }
 
-[Overlay("fixture.mount-overlay", Title = "Mount Overlay", DefaultDisplay = true)]
+[Overlay("fixture.mount-overlay", DisplayName = "Mount Overlay", DefaultDisplay = true)]
 public sealed class MountOverlay : EditorOverlay
 {
-    protected override void CreatePanelContent(EditorGui gui)
+    protected override void CreateGui(EditorGui gui)
     {
         MountState.OverlayGui = gui;
         gui.Mounted += doc => MountState.OverlayDoc = doc;

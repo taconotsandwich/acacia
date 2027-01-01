@@ -14,6 +14,8 @@ public sealed class TilemapBrush
     private int _autoTileTerrain = -1;
     public event Action? Changed;
 
+    private TilemapBrush() { }
+
     public int TileId
     {
         get => _tileId;

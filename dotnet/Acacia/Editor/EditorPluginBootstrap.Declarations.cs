@@ -27,15 +27,15 @@ internal static partial class EditorPluginBootstrap
         IReadOnlyList<RouteDeclaration> routes
     ) =>
         new(
-            EditorWindowRegistry.GetRegisteredWindows().Select(ToDto).ToArray(),
+            EditorWindowRegistry.GetAll().Select(ToDto).ToArray(),
             declarations.Commands().Select(ToDto).ToArray(),
             declarations.MenuItems().Select(ToDto).ToArray(),
             declarations.Shortcuts().Select(ToDto).ToArray(),
-            EditorCreateMenu.GetNodeEntries().Select(ToDto).ToArray(),
-            EditorTools.GetRegisteredTools().Select(ToDto).ToArray(),
-            AssetActionRegistry.GetRegisteredActions().Select(ToDto).ToArray(),
-            AssetPreviewProviderRegistry.GetRegisteredProviders().Select(ToDto).ToArray(),
-            EditorOverlayRegistry.GetRegisteredOverlays().Select(ToDto).ToArray(),
+            NodeCreationRegistry.GetAll().Select(ToDto).ToArray(),
+            EditorToolRegistry.GetAll().Select(ToDto).ToArray(),
+            AssetActionRegistry.GetAll().Select(ToDto).ToArray(),
+            AssetPreviewProviderRegistry.GetAll().Select(ToDto).ToArray(),
+            EditorOverlayRegistry.GetAll().Select(ToDto).ToArray(),
             inspectors.Declarations,
             inspectors.FieldDrawerDeclarations,
             buildProcessors.Select(ToTypeDto).ToArray(),
@@ -57,7 +57,7 @@ internal static partial class EditorPluginBootstrap
     private static EditorWindowDeclaration ToDto(EditorWindowDescriptor descriptor) =>
         new(
             descriptor.Id,
-            descriptor.Title,
+            descriptor.DisplayName,
             descriptor.Category,
             descriptor.DefaultDockArea.ToString(),
             descriptor.Instances.ToString(),
@@ -80,9 +80,9 @@ internal static partial class EditorPluginBootstrap
             descriptor.DisplayName,
             DimensionKey(descriptor.Dimension),
             descriptor.Components.Select(ToDto).ToArray(),
-            descriptor.IconId,
+            descriptor.Icon,
             descriptor.Order,
-            PlacementKey(descriptor.Placement),
+            PlacementKey(descriptor),
             descriptor.CommandId
         );
 
@@ -93,7 +93,7 @@ internal static partial class EditorPluginBootstrap
             TargetDimensionsKey(descriptor.Dimensions),
             descriptor.Icon,
             descriptor.Order,
-            descriptor.ComponentTarget,
+            descriptor.ComponentTarget?.StableId,
             descriptor.Engine
         );
 
@@ -103,7 +103,7 @@ internal static partial class EditorPluginBootstrap
             descriptor.MenuPath,
             descriptor.DisplayName,
             descriptor.Extensions,
-            descriptor.IconId,
+            descriptor.Icon,
             descriptor.Order,
             descriptor.CommandId
         );
@@ -112,7 +112,7 @@ internal static partial class EditorPluginBootstrap
         new(descriptor.Id, descriptor.DisplayName, descriptor.Extensions, descriptor.DataTypes ?? [], descriptor.Order);
 
     private static EditorOverlayDeclaration ToDto(EditorOverlayDescriptor descriptor) =>
-        new(descriptor.Id, descriptor.Title, descriptor.DefaultDisplay);
+        new(descriptor.Id, descriptor.DisplayName, descriptor.DefaultDisplay);
 
     private static ComponentTypeDeclaration ToDto(ComponentTypeRef component) =>
         new(component.StableId, component.DisplayName);
@@ -147,14 +147,8 @@ internal static partial class EditorPluginBootstrap
             _ => throw new ArgumentOutOfRangeException(nameof(dimension), dimension, "unknown node dimension"),
         };
 
-    private static string PlacementKey(NodeCreationPlacement placement) =>
-        placement switch
-        {
-            NodeCreationPlacement.None => "none",
-            NodeCreationPlacement.Transform2D => "transform2d",
-            NodeCreationPlacement.Transform3D => "transform3d",
-            _ => throw new ArgumentOutOfRangeException(nameof(placement), placement, "unknown placement"),
-        };
+    private static string PlacementKey(NodeCreationDescriptor descriptor) =>
+        descriptor.PlaceInView ? "transform" + DimensionKey(descriptor.Dimension) : "none";
 
     private static IReadOnlyList<string> TargetDimensionsKey(EditorTargetDimensions dimensions)
     {

@@ -5,7 +5,7 @@ using Acacia.Engine.UI;
 
 namespace Acacia.Editor.Tilemap;
 
-[Overlay("acacia.tilemap.palette", Title = "Tiles", DefaultDisplay = true)]
+[Overlay("acacia.tilemap.palette", DisplayName = "Tiles", DefaultDisplay = true)]
 internal sealed class TilemapPaletteOverlay : EditorOverlay
 {
     private static readonly string[] TransformContainers = ["transform-2d", "transform-3d"];
@@ -23,7 +23,7 @@ internal sealed class TilemapPaletteOverlay : EditorOverlay
         TilemapPaintToolHost.ContentChanged += Refresh;
     }
 
-    protected override void CreatePanelContent(EditorGui content)
+    protected override void CreateGui(EditorGui content)
     {
         _gui = content;
         _gui.Load("package://acacia-tilemap-editor/Palette.html");

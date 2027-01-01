@@ -33,7 +33,7 @@ public sealed class AcmePage : SettingsPage
     protected override void OnDeactivate() => PageLog.Write("acme:deactivate");
 }
 
-[SettingsPage("Preferences/Other", Scope = SettingsScope.User)]
+[SettingsPage("Preferences/Other")]
 public sealed class OtherPage : SettingsPage
 {
     protected override void CreateGui(EditorGui gui) => PageLog.Write("other:create");
