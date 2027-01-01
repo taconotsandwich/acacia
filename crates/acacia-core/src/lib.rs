@@ -17,6 +17,7 @@ pub mod acacia_math;
 pub mod asset_id;
 mod asset_resolution;
 pub mod asset_state;
+mod bool_vector;
 mod bounds_int;
 mod capsule;
 mod circle;
@@ -31,6 +32,8 @@ mod geometry;
 pub mod graph;
 pub mod graphics;
 pub mod hash;
+mod matrix3x2;
+mod matrix4x4;
 mod node_pose;
 mod noise;
 mod object_pool;
@@ -38,6 +41,7 @@ mod oriented_box;
 pub mod persistence;
 pub mod physics;
 pub mod playback;
+mod quaternion;
 pub mod random;
 mod ray;
 mod ray2d;
@@ -52,6 +56,9 @@ mod sphere;
 mod task;
 mod texture_ref;
 mod triangle;
+mod tuple_serde;
+mod vector;
+mod vector_int;
 #[cfg(feature = "std")]
 mod worker_pool;
 
@@ -64,6 +71,7 @@ pub use acacia_reflect::{
 pub use asset_id::{Asset, AssetId, AssetIdParseError, AssetRef, AssetTypeId, Resource};
 pub use asset_resolution::{AssetReferenceResolution, resolve_asset_reference};
 pub use asset_state::AssetState;
+pub use bool_vector::{BVec2, BVec3};
 pub use bounds_int::BoundsInt;
 pub use capsule::Capsule;
 pub use circle::Circle;
@@ -82,6 +90,8 @@ pub use graphics::{
     SoftwareAdapterPolicy, TextureColorSpace, TextureWrapMode, TransformSpace,
 };
 pub use hash::{Fnv1a64, fnv1a32, fnv1a64};
+pub use matrix3x2::Matrix3x2;
+pub use matrix4x4::Matrix4x4;
 pub use node_pose::{NodePose2D, NodePose3D};
 pub use noise::Noise;
 pub use object_pool::ObjectPool;
@@ -92,6 +102,7 @@ pub use persistence::{
     SaveStorageAvailability, SaveStorageStatus, SaveTask, SaveThumbnail, validate_slot_name,
 };
 pub use physics::{BodyType, CombineMode, PhysicsEventPhase};
+pub use quaternion::Quaternion;
 pub use ray::Ray;
 pub use ray2d::Ray2D;
 pub use rect::Rect;
@@ -108,6 +119,8 @@ pub use sphere::Sphere;
 pub use task::{Task, TaskHandle};
 pub use texture_ref::{TextureKind, TextureRef};
 pub use triangle::Triangle;
+pub use vector::{Vector2, Vector3, Vector4};
+pub use vector_int::{Vector2Int, Vector3Int};
 #[cfg(feature = "std")]
 pub use worker_pool::{JobHandle, JobPanicked, WorkerPool};
 

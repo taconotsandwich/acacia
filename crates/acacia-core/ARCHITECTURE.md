@@ -34,6 +34,7 @@ Package: `acacia-core`. Zone: runtime.
 | `asset_state` | `AssetState`, a runtime handle's residency and loading state |
 | `texture_ref` | `TextureRef`, a `Copy`, non-owning name for one whole texture: nil, an imported or render texture asset id, or runtime or render texture handle bits, with no `serde`; `TextureKind`; `From<AssetRef<T>>` for the `engine::TextureAssetType` seal |
 | `acacia_math` | Scalar helpers, in radians: clamped `lerp`, `inverse_lerp` and `remap`, `smooth_step`, `smooth_damp`, the angle helpers, `ping_pong`, `approximately`. What `glam::FloatExt` or `f32` already does has no copy |
+| `vector`, `vector_int`, `bool_vector`, `quaternion`, `matrix4x4`, `matrix3x2` | The maths types scripts use: `Vector2`, `Vector3`, `Vector4`, `Vector2Int`, `Vector3Int`, `BVec2`, `BVec3`, `Quaternion`, `Matrix4x4` and `Matrix3x2`, named and shaped as their C# twins, most of them in `System.Numerics`. `tuple_serde` stores each as glam stores its counterpart |
 | `rect`, `aabb3d`, `rect_int`, `bounds_int`, `frustum`, `ray`, `ray2d` | Float and integer bounds; `Frustum` (`from_view_proj` assumes `[0, 1]` clip-space depth), `Plane`, `Ray` and `Ray2D`. `Ray` intersects boxes, oriented boxes, planes, spheres and triangles, `Ray2D` rects, circles and segments; `acacia-collections` and editor picking use `Ray::intersect_aabb`. `Rect` is the one 2D float bound: origin and size, empty when a side is negative. `Plane` holds `normal.dot(p) + d = 0`, the convention of its C# twin `System.Numerics.Plane` |
 | `sphere`, `capsule`, `oriented_box`, `triangle`, `circle` | Solid shapes with containment and closest points; `Triangle` also has its normal and area, `OrientedBox` its corners |
 | `geometry` | `Geometry2D` (closest point on a segment, polygon signed area and winding, even-odd containment, convex hull) and `Geometry3D` (closest points on and between segments); `acacia-terrain2d` winds shape outlines with it |
@@ -52,7 +53,7 @@ Package: `acacia-core`. Zone: runtime.
 | `persistence`, `task` | `task`: `Task<T, E>`, the pollable handle of an async operation, and `TaskHandle`, the driver a backend gives it. `persistence`: `PersistenceError`, `SaveDocument`, `SavePayload`, `SaveThumbnail`, `SaveSlotInfo`, `SaveMetadata`, `SaveReadResult`, `SaveStorageAvailability`, `SaveStorageStatus`, `AutoSaveConfig` and `RawAutoSaveConfig` with their start, completion and failure callbacks (`AutoSaveFailedCallback`), `SaveTask` (`Task` with `PersistenceError`), `OptionsChangedHandle`, `PersistenceFieldSchema`, `PersistenceTypeSchema`, `validate_slot_name` and `MAX_SLOT_NAME_LEN` |
 | `setting` | `SettingSchema`, `SettingField`, `SettingValueKind`, `SettingValue`, `SettingRange`, `SettingEnumValue`, `SettingBlend`, `SettingOverride<T>`, `SettingBlock`, `SettingError`, `SettingErrorCode`; a field's `former_names` resolve to it on lookup |
 | `playback` | `PlaybackTable` and its handle, owner, result and status types; `src/playback/inspection.rs` holds `PlaybackRow` and `PlaybackHistory` |
-| `engine` | `VIEW_2D_DEPTH` (2D ortho half-depth); cross-crate raw FFI/wire conversions (`asset_id_*`, `*_from_u8`, `playback_*_from_raw`) and `task_from_handle`; `TextureRefParts` with `texture_ref_parts` and `texture_ref_from_parts`; `texture_ref_to_wire` and the checked `texture_ref_from_wire` (`TextureRefWireError`), the one wire form of a `TextureRef` (the C# `TextureKind` byte, handle bits, asset id) that the C ABI and the gizmo command stream share; the `TextureAssetType` seal |
+| `engine` | `ToGlam` and `ToScript` (`src/engine/glam_bridge.rs`) turn a script maths value into its glam counterpart and back, `glam_slice` and `script_slice` read a slice of vectors as the other without a copy; `VIEW_2D_DEPTH` (2D ortho half-depth); cross-crate raw FFI/wire conversions (`asset_id_*`, `*_from_u8`, `playback_*_from_raw`) and `task_from_handle`; `TextureRefParts` with `texture_ref_parts` and `texture_ref_from_parts`; `texture_ref_to_wire` and the checked `texture_ref_from_wire` (`TextureRefWireError`), the one wire form of a `TextureRef` (the C# `TextureKind` byte, handle bits, asset id) that the C ABI and the gizmo command stream share; the `TextureAssetType` seal |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -95,38 +96,18 @@ into `Started` and `Ended` events.
 
 ## Invariants and decisions
 
-1. `AssetId::subasset` (UUID v5 over `acacia://asset/{parent}#{fragment}`) and `AssetId::from_stable_name`
-   (SHA-256 of the name, shaped as a version 5 UUID) name stored data: imported subassets and staged
-   project settings. Neither derivation may change. `from_stable_name` must match the managed
-   `AssetId.FromStableName` in `dotnet/Acacia/Engine/AssetId.cs` byte for byte; a golden test pins it.
-2. Without `std`, fresh ids are not random. `fresh_uuid` mixes the seed from `set_fresh_id_seed` (zero by
-   default) with a counter: v4-shaped, distinct within a run, and the same sequence for the same seed.
-   With `std` they come from the operating system and the seed is ignored.
-3. The crate is `no_std` with `alloc` when `std` is off, kept so by the lints `clippy::std_instead_of_core`,
-   `std_instead_of_alloc` and `alloc_instead_of_core`. Engine crates that build without `std` take maps,
-   locks, `Once` and panic catching from `__private`. Without `std`, `catch_unwind` runs the closure
-   directly: bare targets abort on panic.
-4. The only `unsafe` code is the `lock_api` implementations in `src/__private/raw_lock.rs`.
-5. Zero never names a live thing: generation 0 is never a live `Entity` (`Entity::PLACEHOLDER` has it) or
-   `SlotTable` entry, `PlaybackHandle` 0 is `INVALID` and `PlaybackOwner` 0 is `NONE`.
-6. `PlaybackTable` keeps the first terminal result. A result stays queryable until its handle or owner is
-   released or more than `PLAYBACK_RESULT_RETENTION` newer results have ended, then reads `Unknown`;
-   `PlaybackHistory` keeps `PLAYBACK_HISTORY_CAPACITY` events. The table is plain serde data, so a snapshot
-   restores it exactly, and `is_valid` rejects decoded tables it could not have produced.
-7. `hash`, `random` and `DependencyGraph::topological_order` give the same result on every platform and
-   run. `random` is shared by CPU simulation, `acacia-water` and `acacia-lightbake` so backends agree bit for bit.
-8. `acacia_math` and C# `AcaciaMath` give one answer: both test suites
-   check every row of `testdata/mathematics/scalar_helpers.tsv`.
-9. `Random` and its C# twin draw the same bits for the same seed. They use only integer mixing, 24-bit unit
-   floats and correctly rounded float operations: sphere and circle points come from rejection sampling and
-   one square root, never trigonometry. `testdata/mathematics/random.tsv` pins the sequence for both
-   languages; changing a draw changes every seeded result built on it.
-10. `Noise` is a pure function of point and seed, built the same way: an integer lattice hash, the quintic
-    fade and plain lerps, with octaves clamped to `1..=8`. Seed 0 is the field `acacia-vfx` curl noise
-    always used. `testdata/mathematics/noise.tsv` pins samples for both languages.
-11. Ray intersections return the entry distance in multiples of `direction`, so a direction that is not
-    unit length scales them, and a ray that starts inside a solid shape hits it at 0. Planes and triangles
-    are hit from either side.
+1. `AssetId::subasset` (UUID v5 over `acacia://asset/{parent}#{fragment}`) and `AssetId::from_stable_name` (SHA-256 of the name, shaped as a version 5 UUID) name stored data: imported subassets and staged project settings. Neither derivation may change. `from_stable_name` must match the managed `AssetId.FromStableName` in `dotnet/Acacia/Engine/AssetId.cs` byte for byte; a golden test pins it.
+2. Without `std`, fresh ids are not random. `fresh_uuid` mixes the seed from `set_fresh_id_seed` (zero by default) with a counter: v4-shaped, distinct within a run, and the same sequence for the same seed. With `std` they come from the operating system and the seed is ignored.
+3. The crate is `no_std` with `alloc` when `std` is off, kept so by the lints `clippy::std_instead_of_core`, `std_instead_of_alloc` and `alloc_instead_of_core`. Engine crates that build without `std` take maps, locks, `Once` and panic catching from `__private`. Without `std`, `catch_unwind` runs the closure directly: bare targets abort on panic.
+4. The only `unsafe` code is the `lock_api` implementations in `src/__private/raw_lock.rs` and the slice conversions in `src/engine/glam_bridge.rs`, whose types are checked to have one layout.
+5. Zero never names a live thing: generation 0 is never a live `Entity` (`Entity::PLACEHOLDER` has it) or `SlotTable` entry, `PlaybackHandle` 0 is `INVALID` and `PlaybackOwner` 0 is `NONE`.
+6. `PlaybackTable` keeps the first terminal result. A result stays queryable until its handle or owner is released or more than `PLAYBACK_RESULT_RETENTION` newer results have ended, then reads `Unknown`; `PlaybackHistory` keeps `PLAYBACK_HISTORY_CAPACITY` events. The table is plain serde data, so a snapshot restores it exactly, and `is_valid` rejects decoded tables it could not have produced.
+7. `hash`, `random` and `DependencyGraph::topological_order` give the same result on every platform and run. `random` is shared by CPU simulation, `acacia-water` and `acacia-lightbake` so backends agree bit for bit.
+8. `acacia_math` and C# `AcaciaMath` give one answer: both test suites check every row of `testdata/mathematics/scalar_helpers.tsv`.
+9. `Random` and its C# twin draw the same bits for the same seed. They use only integer mixing, 24-bit unit floats and correctly rounded float operations: sphere and circle points come from rejection sampling and one square root, never trigonometry. `testdata/mathematics/random.tsv` pins the sequence for both languages; changing a draw changes every seeded result built on it.
+10. `Noise` is a pure function of point and seed, built the same way: an integer lattice hash, the quintic fade and plain lerps, with octaves clamped to `1..=8`. Seed 0 is the field `acacia-vfx` curl noise always used. `testdata/mathematics/noise.tsv` pins samples for both languages.
+11. Ray intersections return the entry distance in multiples of `direction`, so a direction that is not unit length scales them, and a ray that starts inside a solid shape hits it at 0. Planes and triangles are hit from either side.
+12. Scripts see Acacia's maths types and engine code computes with glam; the two meet at the script-facing edge through `ToGlam` and `ToScript`, at most a copy of the components. A script matrix multiplies row vectors, so `a * b` applies `a` first, as in C#; its rows are glam's columns, so both are the same memory.
 
 ## Dependencies
 

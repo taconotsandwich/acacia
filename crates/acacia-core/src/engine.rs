@@ -4,6 +4,10 @@
 //! seal that engine crates need without exposing them on the game-facing
 //! `script` surface.
 
+mod glam_bridge;
+
+pub use glam_bridge::{SameLayout, ToGlam, ToScript, glam_slice, script_slice};
+
 use crate::playback::{PlaybackOwner, PlaybackStop};
 use crate::{
     Asset, AssetId, AssetState, BodyType, CombineMode, CursorLockMode, FilterMode, ShadowCastingMode, Task, TaskHandle,
