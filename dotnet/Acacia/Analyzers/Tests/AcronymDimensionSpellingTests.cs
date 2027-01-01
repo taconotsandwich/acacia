@@ -65,6 +65,25 @@ public sealed class AcronymDimensionSpellingTests
     }
 
     [Fact]
+    public async Task KeepsTheOSOfAPlatformNameUpperCase()
+    {
+        const string source = """
+            public enum Platform
+            {
+                MacOS,
+                IOS,
+                IOSSimulator,
+                BIOS,
+            }
+            """;
+        var diagnostics = await AnalyzerTestHarness.RunAsync(
+            new AcronymDimensionSpellingAnalyzer(),
+            [("/repo/dotnet/Acacia/Editor/Platform.cs", source)]
+        );
+        Assert.Contains("'BIOS'", Assert.Single(diagnostics).GetMessage());
+    }
+
+    [Fact]
     public async Task FlagsBadUiAndDimensionNames()
     {
         string source = """
