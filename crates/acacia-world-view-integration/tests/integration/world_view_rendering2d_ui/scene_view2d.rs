@@ -6,7 +6,7 @@ use acacia_editor_test_support::world_view::{node_2d, test_world};
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::canvas_picking::active_runtime_camera2d;
 use acacia_rendering_editor::viewport::test_support::import_catalog::publish;
-use acacia_rendering_editor::viewport::test_support::moves::assert_a_move_draws_as_a_reload;
+use acacia_rendering_editor::viewport::test_support::moves::assert_an_edit_draws_as_a_reload;
 use acacia_rendering_editor::viewport::test_support::scene_view2d::capture_scene;
 use acacia_rendering_editor::viewport::test_support::scene_view2d::no_post_scene;
 use acacia_rendering_editor::viewport::test_support::scene_view2d::scene_pixel;
@@ -71,5 +71,5 @@ fn a_moved_world_space_canvas_draws_as_a_reload_of_its_world_does() {
         view.set_view_mode(ViewportViewMode::D2);
         view
     };
-    assert_a_move_draws_as_a_reload(view, &before, &moved, ViewportSurfaceKind::EditorWorld, |_| {});
+    assert_an_edit_draws_as_a_reload(view, &before, &moved, ViewportSurfaceKind::EditorWorld, |_| {});
 }

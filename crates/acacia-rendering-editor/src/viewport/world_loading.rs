@@ -424,11 +424,7 @@ fn validate_prepared_world(
                     descriptor_id: payload.descriptor_id.to_string(),
                 })?;
             if !world.component_is_enableable(descriptor.type_id)
-                && value
-                    .as_table()
-                    .and_then(|table| table.get(acacia_node::COMPONENT_METADATA_TABLE))
-                    .and_then(acacia_binary::Value::as_table)
-                    .is_some_and(|metadata| metadata.contains_key(acacia_node::COMPONENT_ENABLED_FIELD))
+                && super::moves::names_enablement(value)
             {
                 return Err(ViewportError::EnablementUnsupported {
                     component: descriptor.name.to_string(),

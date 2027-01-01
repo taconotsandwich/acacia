@@ -95,7 +95,7 @@ impl WorldView for UnavailableWorldView {
     }
 
     /// This view draws no world, so it shows every move of one.
-    fn move_nodes(&mut self, _nodes: &[acacia_node::NodeData]) -> bool {
+    fn edit_nodes(&mut self, _nodes: &[acacia_node::NodeData]) -> bool {
         true
     }
 

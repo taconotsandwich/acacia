@@ -1,5 +1,6 @@
-//! What the package's components keep from earlier frames, started over when
-//! the World View moves nodes in place of loading its world again.
+//! The package's components the World View edits in place of loading its world
+//! again, and what its components keep from earlier frames, started over when
+//! it does.
 
 use acacia_ecs::{IncludeInactive, World};
 use acacia_editor_host::world_view::extensions::{WorldViewExtension, WorldViewExtensionProvider};
@@ -9,7 +10,23 @@ use acacia_render3d::{InstancedMeshRenderer, LodCrossfade, LodIndex};
 
 struct ComponentHistory;
 
+/// The components whose drawing follows from their values. A camera is not
+/// one: it keeps the exposure it adapted to.
+const EDITED_IN_PLACE: [&str; 7] = [
+    "acacia.render3d.DirectionalLight3D",
+    "acacia.render3d.DiscLight",
+    "acacia.render3d.MeshFilter",
+    "acacia.render3d.MeshRenderer",
+    "acacia.render3d.PointLight3D",
+    "acacia.render3d.RectLight",
+    "acacia.render3d.SpotLight3D",
+];
+
 impl WorldViewExtension for ComponentHistory {
+    fn components_edited_in_place(&self) -> &'static [&'static str] {
+        &EDITED_IN_PLACE
+    }
+
     /// A trail holds the path its node took, a probe that captures the scene
     /// holds an image of it, which any node of the world may be in, and the
     /// instances of a renderer count a move as motion: a load starts all of

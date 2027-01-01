@@ -21,6 +21,10 @@ impl WorldViewExtension for SpriteAssets {
         );
     }
 
+    fn components_edited_in_place(&self) -> &'static [&'static str] {
+        &["acacia.render2d.SpriteRenderer"]
+    }
+
     /// A layer that scrolls by itself runs on from frame to frame, so only a
     /// load restarts it.
     fn start_over(&self, world: &mut World) -> bool {

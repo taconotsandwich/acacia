@@ -1,4 +1,4 @@
-//! Moving nodes of the shown world draws what loading the world again does.
+//! Editing nodes of the shown world in place draws what loading the world again does.
 
 use acacia_core::AssetId;
 use acacia_ecs::IncludeInactive;
@@ -14,7 +14,7 @@ use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::asset_hydration::{
     configure_import_store, material_artifact, record_import_output,
 };
-use acacia_rendering_editor::viewport::test_support::moves::{assert_a_move_draws_as_a_reload, moved_nodes};
+use acacia_rendering_editor::viewport::test_support::moves::{assert_an_edit_draws_as_a_reload, edited_nodes};
 use glam::{Mat4, Quat};
 use uuid::Uuid;
 
@@ -103,7 +103,7 @@ impl Scene {
         let before = test_world(nodes);
         let mut moved = before.clone();
         change(&mut moved.nodes);
-        assert_a_move_draws_as_a_reload(|| self.view(), &before, &moved, surface, settle);
+        assert_an_edit_draws_as_a_reload(|| self.view(), &before, &moved, surface, settle);
     }
 }
 
@@ -276,6 +276,180 @@ fn a_selected_mesh_with_its_outline_and_gizmo() {
     );
 }
 
+/// Give `node` the component `name` with the fields `source` holds.
+fn set(node: &mut NodeData, name: &str, source: &str) {
+    node.components.insert(name.into(), table(source));
+}
+
+/// Write `field` over that of the component `name`, which `node` has.
+fn set_field(node: &mut NodeData, name: &str, field: &str, value: impl Into<acacia_binary::Value>) {
+    let fields = node.components.get_mut(name).unwrap().as_table_mut().unwrap();
+    fields.insert(field.into(), value.into());
+}
+
+fn turn_off(node: &mut NodeData, name: &str) {
+    let component = node.components.get_mut(name).unwrap().as_table_mut().unwrap();
+    acacia_node::set_component_table_enabled(component, false);
+}
+
+#[test]
+fn an_edited_sun() {
+    let scene = Scene::new();
+    let nodes = || vec![scene.floor(), sun(), scene.cube([0.0, 0.1, 0.0], [0.2; 3])];
+    scene.assert_move(nodes(), |nodes| {
+        set(&mut nodes[1], "DirectionalLight3D", "color = [1.0, 0.1, 0.1]");
+    });
+    scene.assert_move(nodes(), |nodes| {
+        set(&mut nodes[1], "DirectionalLight3D", "casts_shadows = false");
+    });
+    scene.assert_move(nodes(), |nodes| turn_off(&mut nodes[1], "DirectionalLight3D"));
+}
+
+#[test]
+fn edited_lamps_and_the_shadows_they_cast() {
+    let scene = Scene::new();
+    for (light, edits) in [
+        (
+            "PointLight3D",
+            [
+                "intensity = 400000.0",
+                "intensity = 1000000.0\nrange = 1.7",
+                "intensity = 1000000.0\ncasts_shadows = false",
+            ],
+        ),
+        (
+            "SpotLight3D",
+            [
+                "intensity = 400000.0",
+                "intensity = 1000000.0\ninner_angle = 0.1\nouter_angle = 0.2",
+                "intensity = 1000000.0\ncasts_shadows = false",
+            ],
+        ),
+        (
+            "RectLight",
+            [
+                "intensity = 400000.0",
+                "intensity = 1000000.0\nsize = [0.2, 3.0]",
+                "intensity = 1000000.0\ncolor = [0.1, 1.0, 0.1]",
+            ],
+        ),
+        (
+            "DiscLight",
+            [
+                "intensity = 400000.0",
+                "intensity = 1000000.0\nradius = 2.0",
+                "intensity = 1000000.0\ncolor = [0.1, 1.0, 0.1]",
+            ],
+        ),
+    ] {
+        let mut lamp = node_3d(Uuid::new_v4(), [0.0, 1.5, -0.8]);
+        turn(&mut lamp, Quat::from_rotation_x(1.1));
+        set(&mut lamp, light, "intensity = 1000000.0");
+        let nodes = vec![scene.floor(), lamp, scene.cube([0.0, 0.1, 0.0], [0.2; 3])];
+        for edit in edits {
+            scene.assert_move(nodes.clone(), |nodes| set(&mut nodes[1], light, edit));
+        }
+        scene.assert_move(nodes, |nodes| turn_off(&mut nodes[1], light));
+    }
+}
+
+#[test]
+fn an_edited_mesh_renderer() {
+    let scene = Scene::new();
+    let other = AssetId::new();
+    record_import_output(
+        scene.project.path(),
+        other,
+        &material_artifact(&LIT.replace("0.9, 0.4, 0.2", "0.1, 0.2, 0.9")),
+        "acacia.material.pbrmaterial",
+    );
+    let nodes = || vec![scene.floor(), sun(), scene.cube([0.0, 0.1, 0.0], [0.2; 3])];
+    scene.assert_move(nodes(), |nodes| {
+        set_field(&mut nodes[2], "MeshRenderer", "ShadowCastingMode", "Off".to_owned());
+    });
+    scene.assert_move(nodes(), |nodes| {
+        set_field(&mut nodes[2], "MeshRenderer", "Material", other.to_string());
+    });
+    scene.assert_move(nodes(), |nodes| turn_off(&mut nodes[2], "MeshRenderer"));
+}
+
+#[test]
+fn an_edited_mesh_filter() {
+    let scene = Scene::new();
+    let other = AssetId::new();
+    let mut flat = cube_mesh();
+    for position in acacia_mesh::engine::positions_mut(&mut flat) {
+        position[1] *= 0.1;
+    }
+    let flat = encode_mesh(&flat).unwrap();
+    record_import_output(scene.project.path(), other, &flat, "acacia.mesh.mesh");
+    let nodes = vec![scene.floor(), sun(), scene.cube([0.0, 0.1, 0.0], [0.2; 3])];
+    scene.assert_move(nodes, |nodes| {
+        set_field(&mut nodes[2], "MeshFilter", "Mesh", other.to_string());
+        place(&mut nodes[2], [0.2, 0.1, 0.0]);
+    });
+}
+
+#[test]
+fn edited_world_text() {
+    let scene = Scene::new();
+    for edit in ["Text = \"EDIT\"\nFontSize = 40.0", "Text = \"TEXT\"\nFontSize = 20.0"] {
+        let mut label = node_3d(Uuid::new_v4(), [0.0; 3]);
+        set(&mut label, "TextRenderer", "Text = \"TEXT\"\nFontSize = 40.0");
+        scene.assert_move(vec![label], |nodes| set(&mut nodes[0], "TextRenderer", edit));
+    }
+}
+
+/// The marker of an inactive node, on a mesh, a light and the parent of both.
+#[test]
+fn nodes_turned_off() {
+    let scene = Scene::new();
+    let parent = node_3d(Uuid::new_v4(), [0.0; 3]);
+    let mut lamp = node_3d(Uuid::new_v4(), [0.0, 1.5, -0.8]);
+    set(&mut lamp, "PointLight3D", "intensity = 1000000.0");
+    let mut cube = scene.cube([0.0, 0.1, 0.0], [0.2; 3]);
+    lamp.parent = Some(parent.id);
+    cube.parent = Some(parent.id);
+    let nodes = vec![scene.floor(), sun(), parent, lamp, cube];
+    for node in 2..5 {
+        scene.assert_move(nodes.clone(), |nodes| {
+            set(&mut nodes[node], acacia_editor::state::DISABLED_COMPONENT_KEY, "");
+        });
+    }
+}
+
+#[test]
+fn a_light_and_a_mesh_edited_in_front_of_a_game_camera() {
+    let scene = Scene::new();
+    let mut camera = node_3d(Uuid::new_v4(), [0.0, 0.0, -1.5]);
+    set(&mut camera, "Camera3D", "");
+    let nodes = vec![scene.floor(), sun(), scene.cube([0.0; 3], [0.2; 3]), camera];
+    scene.assert_move_on(
+        ViewportSurfaceKind::RuntimeGameView,
+        nodes,
+        |nodes| {
+            set(&mut nodes[1], "DirectionalLight3D", "color = [1.0, 0.1, 0.1]");
+            set_field(&mut nodes[2], "MeshRenderer", "ShadowCastingMode", "Off".to_owned());
+        },
+        |_| {},
+    );
+}
+
+/// A camera keeps the exposure it adapted to, and a probe what it captured,
+/// so an edit of either loads the world again.
+#[test]
+fn a_component_that_keeps_earlier_frames_is_left_to_a_reload() {
+    let scene = Scene::new();
+    for name in ["Camera3D", "ReflectionProbe", "TrailRenderer", "InstancedMeshRenderer"] {
+        let mut node = node_3d(Uuid::new_v4(), [0.0; 3]);
+        set(&mut node, name, "");
+        let before = test_world(vec![node]);
+        let mut view = scene.view();
+        view.reload_world(&before).unwrap();
+        assert!(!view.edit_nodes(&before.nodes), "{name}");
+    }
+}
+
 /// Has a view gather something of the scene.
 type Gather = fn(&mut ViewportRenderer);
 
@@ -294,7 +468,7 @@ fn what_components_gathered_is_left_to_a_reload() {
     let before = test_world(vec![probe, many, scene.cube([0.0; 3], [0.2; 3])]);
     let mut moved: NodeFile = before.clone();
     place(&mut moved.nodes[2], [0.3, 0.0, 0.0]);
-    let moves = moved_nodes(&before, &moved);
+    let moves = edited_nodes(&before, &moved);
     let mut view = scene.view();
     let gather: [(&str, Gather); 3] = [
         ("a probe that captures the scene", |view| {
@@ -310,9 +484,9 @@ fn what_components_gathered_is_left_to_a_reload() {
     ];
     for (what, gather) in gather {
         view.reload_world(&before).unwrap();
-        assert!(view.move_nodes(&moves), "as authored");
+        assert!(view.edit_nodes(&moves), "as authored");
         gather(&mut view);
-        assert!(!view.move_nodes(&moves), "{what}");
+        assert!(!view.edit_nodes(&moves), "{what}");
     }
 }
 

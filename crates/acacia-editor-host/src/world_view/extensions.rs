@@ -284,8 +284,17 @@ pub trait WorldViewExtension {
         _error: &std::cell::RefCell<Option<acacia_asset::AssetRegistryError>>,
     ) {
     }
+    /// The components, by descriptor key, whose new values the view may write
+    /// to a loaded node in place of loading the world again. A package names
+    /// one only when what it draws follows from the component's value: not
+    /// when it keeps something of earlier frames that
+    /// [`Self::start_over`] leaves, and not when its load does more than add
+    /// it to its node.
+    fn components_edited_in_place(&self) -> &'static [&'static str] {
+        &[]
+    }
     /// Start over what the package's components keep from earlier frames, as
-    /// a load of the world does: the view calls it before it moves nodes of
+    /// a load of the world does: the view calls it before it edits nodes of
     /// the world it shows in place of loading the world again. False when only
     /// a load can; a package that keeps nothing answers true.
     fn start_over(&self, _world: &mut World) -> bool {

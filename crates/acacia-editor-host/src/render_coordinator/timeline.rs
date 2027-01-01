@@ -49,7 +49,7 @@ impl RenderCoordinator {
         }
         if session
             .authored_world()
-            .is_some_and(|authored| self.move_shown_nodes(&authored))
+            .is_some_and(|authored| self.edit_shown_nodes(&authored))
         {
             return Ok(());
         }

@@ -1,16 +1,18 @@
-//! Host-side instruction counts for showing a moved node in a World View that
-//! holds a world: one reload of the world, one move in place, and one move of
-//! a gizmo drag through the render coordinator and its views.
+//! Host-side instruction counts for showing an edited node in a World View that
+//! holds a world: one reload of the world, one move in place, one move of a
+//! gizmo drag, one edit of a component field and one node turned off through
+//! the render coordinator and its views.
 
 use std::hint::black_box;
 
+use acacia_api_manifest::DescriptorManifest;
 use acacia_benchmark_support::{Instructions, criterion_case};
 use acacia_editor::session::{EditorRefreshHint, EditorSession};
 use acacia_editor::state::{EditorState, Node};
 use acacia_editor_host::render_coordinator::{RenderCoordinator, VisibleRenderers};
 use acacia_editor_host::world_view::WorldView;
 use acacia_editor_host::world_view::factory::create_headless_world_view;
-use acacia_node::NodeFile;
+use acacia_node::{NodeComponentRegistry, NodeFile};
 use criterion::{Bencher, Criterion, criterion_main, measurement::Measurement};
 use uuid::Uuid;
 
@@ -27,9 +29,8 @@ fn moved_id() -> String {
     node_id(NODE_COUNT - 1)
 }
 
-/// A session over a world of `NODE_COUNT` nodes, four under each node, with a
-/// leaf selected for a gizmo to drag.
-fn session() -> EditorSession {
+/// `NODE_COUNT` nodes, four under each node.
+fn nodes() -> Vec<Node> {
     let mut nodes = Vec::with_capacity(NODE_COUNT);
     nodes.push(Node::new(node_id(0), "Root"));
     for index in 1..NODE_COUNT {
@@ -38,11 +39,70 @@ fn session() -> EditorSession {
         node.order = index as i32;
         nodes.push(node);
     }
+    nodes
+}
+
+/// A session over a world of `nodes`, with a leaf selected for a gizmo to
+/// drag or the Inspector to edit.
+fn session_over(nodes: Vec<Node>, manifest: DescriptorManifest) -> EditorSession {
     let mut state = EditorState::default();
+    state.set_component_manifest(manifest);
     state.new_world("assets/worlds/bench.acacia");
     state.set_nodes(nodes);
     state.select_node(&moved_id());
     EditorSession::from_state(state)
+}
+
+fn session() -> EditorSession {
+    session_over(nodes(), DescriptorManifest::new())
+}
+
+/// A session whose nodes each have a mesh renderer and the selected leaf a
+/// point light, whose fields its manifest describes.
+fn lit_session() -> EditorSession {
+    let view = create_headless_world_view(64, 64);
+    let registry = view
+        .world()
+        .and_then(|world| world.get_resource::<NodeComponentRegistry>())
+        .expect("the view registers components");
+    let mut manifest = DescriptorManifest::new();
+    for name in ["MeshRenderer", "PointLight3D"] {
+        let descriptor = registry.get_by_name(name).expect("the component is registered");
+        manifest.components.push(descriptor.component_descriptor.clone());
+    }
+    let mut nodes = nodes();
+    for node in &mut nodes {
+        node.components
+            .insert("MeshRenderer".into(), acacia_binary::Table::new().into());
+    }
+    let lit = nodes.last_mut().expect("the world has nodes");
+    lit.components
+        .insert("PointLight3D".into(), acacia_binary::Table::new().into());
+    session_over(nodes, manifest)
+}
+
+fn light_intensity(view: &dyn WorldView) -> f32 {
+    let world = view.world().expect("the view holds a world");
+    let id = Uuid::parse_str(&moved_id()).expect("a node id");
+    let entity = world.lookup_by_id(id).expect("the lit node is loaded");
+    world
+        .get_component::<acacia_light3d::PointLight3D>(entity)
+        .expect("the node has a light")
+        .intensity()
+}
+
+/// A coordinator whose views show the session's world.
+fn shown(session: &mut EditorSession) -> RenderCoordinator {
+    let render = RenderCoordinator::new(
+        Some(VisibleRenderers {
+            viewport: create_headless_world_view(64, 64),
+            asset_preview: create_headless_world_view(64, 64),
+            game_view: create_headless_world_view(64, 64),
+        }),
+        0,
+    );
+    render.refresh_editor(session, &[EditorRefreshHint::World]);
+    render
 }
 
 /// A view that shows the session's world, and the world with one leaf moved.
@@ -111,7 +171,7 @@ fn suite(c: &mut Criterion<Instructions>) {
                 (view, node.expect("the moved node is in the world"))
             },
             |(view, node)| {
-                assert!(view.move_nodes(std::slice::from_ref(node)), "the node moves in place");
+                assert!(view.edit_nodes(std::slice::from_ref(node)), "the node moves in place");
             },
             |(view, _)| assert_shows_the_move(&**view),
         );
@@ -122,15 +182,7 @@ fn suite(c: &mut Criterion<Instructions>) {
             b,
             || {
                 let mut session = session();
-                let render = RenderCoordinator::new(
-                    Some(VisibleRenderers {
-                        viewport: create_headless_world_view(64, 64),
-                        asset_preview: create_headless_world_view(64, 64),
-                        game_view: create_headless_world_view(64, 64),
-                    }),
-                    0,
-                );
-                render.refresh_editor(&mut session, &[EditorRefreshHint::World]);
+                let render = shown(&mut session);
                 (session, render)
             },
             |(session, render)| {
@@ -141,6 +193,50 @@ fn suite(c: &mut Criterion<Instructions>) {
                 render
                     .with_viewport_ref(assert_shows_the_move)
                     .expect("the coordinator has a viewport");
+            },
+        );
+    });
+
+    criterion_case!(group, "editor.world-view.field-edit.1000-nodes", |b| {
+        count(
+            b,
+            || {
+                let mut session = lit_session();
+                let render = shown(&mut session);
+                (session, render)
+            },
+            |(session, render)| {
+                let edited = session.set_node_component_field(&moved_id(), "PointLight3D", "intensity", "1234");
+                assert!(edited.is_success(), "the light takes the value");
+                render.refresh_editor(session, &edited.refresh_hints);
+            },
+            |(_, render)| {
+                assert_eq!(render.with_viewport_ref(light_intensity), Some(1234.0));
+            },
+        );
+    });
+
+    criterion_case!(group, "editor.world-view.turn-off-node.1000-nodes", |b| {
+        count(
+            b,
+            || {
+                let mut session = lit_session();
+                let render = shown(&mut session);
+                (session, render)
+            },
+            |(session, render)| {
+                let turned = session.set_node_active(&moved_id(), false);
+                assert!(turned.is_success(), "the node turns off");
+                render.refresh_editor(session, &turned.refresh_hints);
+            },
+            |(_, render)| {
+                let off = render.with_viewport_ref(|view| {
+                    let world = view.world().expect("the view holds a world");
+                    let id = Uuid::parse_str(&moved_id()).expect("a node id");
+                    let entity = world.lookup_by_id(id).expect("the node is loaded");
+                    world.get_component::<acacia_ecs::Disabled>(entity).is_some()
+                });
+                assert_eq!(off, Some(true));
             },
         );
     });

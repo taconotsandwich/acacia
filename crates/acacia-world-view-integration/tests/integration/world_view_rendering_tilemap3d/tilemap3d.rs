@@ -12,7 +12,7 @@ use acacia_rendering_editor::viewport::test_support::asset_hydration::DEFAULT_UN
 use acacia_rendering_editor::viewport::test_support::asset_hydration::configure_import_store;
 use acacia_rendering_editor::viewport::test_support::asset_hydration::material_artifact;
 use acacia_rendering_editor::viewport::test_support::asset_hydration::record_import_output;
-use acacia_rendering_editor::viewport::test_support::moves::assert_a_move_draws_as_a_reload;
+use acacia_rendering_editor::viewport::test_support::moves::assert_an_edit_draws_as_a_reload;
 use acacia_rendering_editor::viewport::test_support::scene_view_picking::spawn_cube_node;
 use acacia_rendering_editor::viewport::test_support::tilemap3d::batches;
 use acacia_rendering_editor::viewport::test_support::tilemap3d::spawn_tilemap3d_node;
@@ -186,5 +186,5 @@ fn a_moved_tilemap3d_draws_as_a_reload_of_its_world_does() {
         configure_import_store(&mut view, dir.path());
         view
     };
-    assert_a_move_draws_as_a_reload(view, &before, &moved, ViewportSurfaceKind::EditorWorld, |_| {});
+    assert_an_edit_draws_as_a_reload(view, &before, &moved, ViewportSurfaceKind::EditorWorld, |_| {});
 }

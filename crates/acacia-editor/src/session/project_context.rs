@@ -515,7 +515,7 @@ impl EditorSession {
     }
 
     /// The open world as authored, unsaved edits included, or `None` when none
-    /// is open. A view keeps it to tell which nodes a later one moved.
+    /// is open. A view keeps it to tell which nodes a later one edited.
     pub fn authored_world(&self) -> Option<crate::state::AuthoredWorld> {
         self.workspace.state.authored_world()
     }
