@@ -417,30 +417,13 @@ impl World {
 
     /// Fire on_add hooks for the given component types on an entity.
     pub(super) fn fire_on_add_hooks(&mut self, entity: Entity, type_ids: &[ComponentTypeId]) {
-        let hooks: Vec<HookFn> = type_ids
-            .iter()
-            .flat_map(|tid| {
-                self.on_add_hooks
-                    .get(tid)
-                    .into_iter()
-                    .flat_map(|hooks| hooks.iter().map(|hook| Arc::clone(&hook.callback)))
-            })
-            .collect();
+        let hooks = collect_hooks(&self.on_add_hooks, type_ids);
         self.queue_or_dispatch_component_hooks(entity, hooks);
     }
 
     /// Fire on_remove hooks for the given component types on an entity.
     pub(super) fn fire_on_remove_hooks(&mut self, entity: Entity, type_ids: &[ComponentTypeId]) {
-        let hooks: Vec<HookFn> = type_ids
-            .iter()
-            .flat_map(|tid| {
-                self.on_remove_hooks
-                    .get(tid)
-                    .into_iter()
-                    .flat_map(|hooks| hooks.iter().map(|hook| Arc::clone(&hook.callback)))
-            })
-            .collect();
-
+        let hooks = collect_hooks(&self.on_remove_hooks, type_ids);
         self.queue_or_dispatch_component_hooks(entity, hooks);
     }
 
@@ -469,4 +452,19 @@ impl World {
             resume_unwind(payload);
         }
     }
+}
+
+/// The callbacks of every hook on `type_ids`, in the order of the ids and then
+/// of registration.
+fn collect_hooks(hooks: &IdMap<ComponentTypeId, Vec<ComponentHook>>, type_ids: &[ComponentTypeId]) -> Vec<HookFn> {
+    let mut callbacks = Vec::new();
+    if hooks.is_empty() {
+        return callbacks;
+    }
+    for type_id in type_ids {
+        if let Some(hooks) = hooks.get(type_id) {
+            callbacks.extend(hooks.iter().map(|hook| Arc::clone(&hook.callback)));
+        }
+    }
+    callbacks
 }

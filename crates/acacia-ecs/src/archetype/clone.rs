@@ -3,7 +3,7 @@ use super::*;
 impl ArchetypeTable {
     pub(super) fn clone_deep_with_registrations(
         &self,
-        registrations: &HashMap<ComponentTypeId, ColumnRegistration>,
+        registrations: &IdMap<ComponentTypeId, ColumnRegistration>,
     ) -> Self {
         let columns = self
             .columns

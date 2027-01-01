@@ -1,4 +1,3 @@
-use acacia_core::__private::collections::HashMap;
 use alloc::vec::Vec;
 use core::alloc::Layout;
 
@@ -7,6 +6,7 @@ use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 use super::{ArchetypeTable, Archetypes};
 use crate::change_detection::RowChange;
 use crate::column::{ByteSource, ColumnRegistration, TypedColumn, TypedSource};
+use crate::id_map::IdMap;
 
 fn test_info<T: Send + Sync + 'static>(_name: &'static str) -> (ComponentTypeId, ColumnRegistration) {
     (ComponentTypeId::of::<T>(), ColumnRegistration::typed::<T>())
@@ -35,7 +35,7 @@ fn empty_archetype_is_valid() {
 fn push_and_read_row() {
     let (u32_tid, u32_info) = test_info::<u32>("u32");
     let (f32_tid, f32_info) = test_info::<f32>("f32");
-    let registrations = HashMap::from([(u32_tid, u32_info), (f32_tid, f32_info)]);
+    let registrations = IdMap::from_iter([(u32_tid, u32_info), (f32_tid, f32_info)]);
 
     let mut table = ArchetypeTable::new(ArchetypeId(1), &[u32_tid, f32_tid], &registrations);
     assert!(
@@ -73,7 +73,7 @@ fn push_and_read_row() {
 #[should_panic(expected = "acacia_ecs::column::OwnedColumn is already borrowed")]
 fn second_exclusive_column_borrow_panics() {
     let (u32_tid, u32_info) = test_info::<u32>("u32");
-    let registrations = HashMap::from([(u32_tid, u32_info)]);
+    let registrations = IdMap::from_iter([(u32_tid, u32_info)]);
     let table = ArchetypeTable::new(ArchetypeId(1), &[u32_tid], &registrations);
 
     let _first = table.borrow_typed_slice_mut::<u32>().expect("u32 column missing");
@@ -85,7 +85,7 @@ fn second_exclusive_column_borrow_panics() {
 #[test]
 fn swap_remove_preserves_data() {
     let (u32_tid, u32_info) = test_info::<u32>("u32");
-    let registrations = HashMap::from([(u32_tid, u32_info)]);
+    let registrations = IdMap::from_iter([(u32_tid, u32_info)]);
 
     let mut table = ArchetypeTable::new(ArchetypeId(1), &[u32_tid], &registrations);
 
@@ -120,7 +120,7 @@ fn swap_remove_preserves_data() {
 #[test]
 fn swap_remove_last_no_swap() {
     let (u32_tid, u32_info) = test_info::<u32>("u32");
-    let registrations = HashMap::from([(u32_tid, u32_info)]);
+    let registrations = IdMap::from_iter([(u32_tid, u32_info)]);
 
     let mut table = ArchetypeTable::new(ArchetypeId(1), &[u32_tid], &registrations);
 
@@ -148,7 +148,7 @@ fn swap_remove_last_no_swap() {
 fn all_columns_same_length() {
     let (u32_tid, u32_info) = test_info::<u32>("u32");
     let (f32_tid, f32_info) = test_info::<f32>("f32");
-    let registrations = HashMap::from([(u32_tid, u32_info), (f32_tid, f32_info)]);
+    let registrations = IdMap::from_iter([(u32_tid, u32_info), (f32_tid, f32_info)]);
 
     let mut table = ArchetypeTable::new(ArchetypeId(1), &[u32_tid, f32_tid], &registrations);
 
@@ -230,7 +230,7 @@ fn repeated_typed_registration_allocates_nothing() {
 #[test]
 fn change_trackers_follow_live_rows_after_high_water_churn() {
     let (u32_tid, u32_info) = test_info::<u32>("u32");
-    let registrations = HashMap::from([(u32_tid, u32_info)]);
+    let registrations = IdMap::from_iter([(u32_tid, u32_info)]);
     let mut table = ArchetypeTable::new(ArchetypeId(1), &[u32_tid], &registrations);
 
     for index in 0..1024u32 {
@@ -316,7 +316,7 @@ fn get_or_insert_creates_once() {
 fn push_row_wrong_component_count() {
     let (u32_tid, u32_info) = test_info::<u32>("u32");
     let (f32_tid, f32_info) = test_info::<f32>("f32");
-    let registrations = HashMap::from([(u32_tid, u32_info), (f32_tid, f32_info)]);
+    let registrations = IdMap::from_iter([(u32_tid, u32_info), (f32_tid, f32_info)]);
 
     let mut table = ArchetypeTable::new(ArchetypeId(1), &[u32_tid, f32_tid], &registrations);
 
@@ -332,7 +332,7 @@ fn push_row_wrong_component_count() {
 fn u32_f32_table(rows: &[(u32, f32)]) -> (ComponentTypeId, ComponentTypeId, ArchetypeTable) {
     let (u32_tid, u32_info) = test_info::<u32>("u32");
     let (f32_tid, f32_info) = test_info::<f32>("f32");
-    let registrations = HashMap::from([(u32_tid, u32_info), (f32_tid, f32_info)]);
+    let registrations = IdMap::from_iter([(u32_tid, u32_info), (f32_tid, f32_info)]);
     let mut table = ArchetypeTable::new(ArchetypeId(1), &[u32_tid, f32_tid], &registrations);
     for (index, (int, float)) in rows.iter().copied().enumerate() {
         let mut int = TypedSource::new(int);
@@ -376,7 +376,7 @@ fn scoped_slot_address_matches_the_row_address() {
 #[test]
 fn scoped_slot_projects_byte_rows() {
     let type_id = ComponentTypeId::next_dynamic();
-    let registrations = HashMap::from([(
+    let registrations = IdMap::from_iter([(
         type_id,
         ColumnRegistration::raw(type_id, Layout::new::<u32>(), None, None),
     )]);
@@ -496,7 +496,7 @@ fn column_set_holds_a_write_beside_a_read_and_matches_the_pointer_path() {
 #[test]
 fn column_set_projects_byte_rows_through_a_shared_slot() {
     let type_id = ComponentTypeId::next_dynamic();
-    let registrations = HashMap::from([(
+    let registrations = IdMap::from_iter([(
         type_id,
         ColumnRegistration::raw(type_id, Layout::new::<u32>(), None, None),
     )]);

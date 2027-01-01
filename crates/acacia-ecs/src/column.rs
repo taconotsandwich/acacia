@@ -395,6 +395,11 @@ impl ColumnRegistration {
         self.kind == other.kind
     }
 
+    /// Whether the column holds rows registered by layout.
+    pub(crate) fn is_raw(&self) -> bool {
+        self.kind == ColumnKind::Raw
+    }
+
     pub(crate) fn accepts_boxed(&self, value: &dyn Any) -> bool {
         self.kind == ColumnKind::Typed(value.type_id())
     }

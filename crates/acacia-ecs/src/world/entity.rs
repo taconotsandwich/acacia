@@ -14,15 +14,15 @@ impl World {
             alive_count: 0,
             next_index: AtomicU32::new(0),
             pending_reserved_releases: Mutex::new(Vec::new()),
-            entity_ids: HashMap::new(),
+            entity_ids: IdMap::default(),
             id_to_entity: HashMap::new(),
             entity_ids_changed: ChangeCursor::START,
             archetypes,
             component_registry: ComponentRegistry::new(),
             resources: Resources::new(),
             events: Events::new(),
-            on_add_hooks: HashMap::new(),
-            on_remove_hooks: HashMap::new(),
+            on_add_hooks: IdMap::default(),
+            on_remove_hooks: IdMap::default(),
             deferred_component_hooks: None,
             hook_depth: 0,
             transform_2d_changes: ChangeReader::from_start(),
@@ -344,9 +344,9 @@ impl World {
     /// [`Component::CLONE`] declaration decides what a clone does with it.
     pub fn register_component<T: Component>(&mut self, name: &'static str) -> ComponentTypeId {
         let type_id = ComponentTypeId::of::<T>();
-        if let Some(info) = self.component_registry.get(type_id) {
+        if let Some(registration) = self.archetypes.registered_column(type_id) {
             assert!(
-                !info.byte_accessible,
+                !registration.is_raw(),
                 "typed component registration collided with a dynamic component"
             );
             return type_id;

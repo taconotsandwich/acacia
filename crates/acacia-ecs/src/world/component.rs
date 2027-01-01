@@ -21,7 +21,7 @@ impl World {
 
         let type_id = ComponentTypeId::of::<T>();
         assert!(
-            self.component_registry.get(type_id).is_some(),
+            self.archetypes.registered_column(type_id).is_some(),
             "component type not registered"
         );
 
@@ -102,7 +102,7 @@ impl World {
                 "bundle contains the same component type more than once"
             );
             assert!(
-                self.component_registry.get(type_id).is_some(),
+                self.archetypes.registered_column(type_id).is_some(),
                 "component type not registered"
             );
         }

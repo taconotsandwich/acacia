@@ -19,6 +19,7 @@ use crate::change_detection::{ChangeCursor, ChangeRead, ChangeReader, ComponentC
 use crate::column::{ColumnRegistration, OwnedColumn};
 use crate::component::Component;
 use crate::event::{Event, Events};
+use crate::id_map::IdMap;
 use crate::multi_instance::MultiInstanceMap;
 use crate::owned_value::OwnedValue;
 use crate::resource::{Resource, Resources};
@@ -208,7 +209,7 @@ pub struct World {
     /// queue through `get_mut`.
     pending_reserved_releases: Mutex<Vec<Entity>>,
     /// Bidirectional Entity <-> EntityId (UUID) mapping.
-    entity_ids: HashMap<Entity, Uuid>,
+    entity_ids: IdMap<Entity, Uuid>,
     id_to_entity: HashMap<Uuid, Entity>,
     /// When an entity was last given an id.
     entity_ids_changed: ChangeCursor,
@@ -221,9 +222,9 @@ pub struct World {
     /// Event queues.
     events: Events,
     /// Hooks fired when a component is added to an entity.
-    on_add_hooks: HashMap<ComponentTypeId, Vec<ComponentHook>>,
+    on_add_hooks: IdMap<ComponentTypeId, Vec<ComponentHook>>,
     /// Hooks fired when a component is removed from an entity.
-    on_remove_hooks: HashMap<ComponentTypeId, Vec<ComponentHook>>,
+    on_remove_hooks: IdMap<ComponentTypeId, Vec<ComponentHook>>,
     deferred_component_hooks: Option<VecDeque<DeferredComponentHookBatch>>,
     /// Current hook dispatch depth (guards against infinite recursion).
     hook_depth: u32,

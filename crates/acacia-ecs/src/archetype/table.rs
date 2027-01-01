@@ -1,4 +1,3 @@
-use acacia_core::__private::collections::HashMap;
 use acacia_core::__private::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use alloc::vec::Vec;
 
@@ -12,6 +11,7 @@ use crate::column::{
     ComponentSource, OwnedColumn, SplitBorrow, TypedColumn,
 };
 use crate::disable::Disabled;
+use crate::id_map::IdMap;
 use crate::query::ActivityPolicy;
 
 /// A table that stores all entities sharing the exact same set of component
@@ -46,7 +46,7 @@ impl ArchetypeTable {
     pub(super) fn new(
         id: ArchetypeId,
         component_type_ids: &[ComponentTypeId],
-        registrations: &HashMap<ComponentTypeId, ColumnRegistration>,
+        registrations: &IdMap<ComponentTypeId, ColumnRegistration>,
     ) -> Self {
         let mut component_types = component_type_ids.to_vec();
         component_types.sort_unstable();
