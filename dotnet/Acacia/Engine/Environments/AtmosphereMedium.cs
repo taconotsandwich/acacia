@@ -1,132 +1,142 @@
+#nullable enable
+
 using System.Numerics;
 
 namespace Acacia.Engine.Environments;
 
-public sealed class AtmosphereMedium
+/// <summary>
+/// The gases an atmosphere is made of and how they thin with altitude, in
+/// kilometres and per kilometre. An unset medium is the Earth's.
+/// </summary>
+public struct AtmosphereMedium : IEquatable<AtmosphereMedium>
 {
-    private FfiAtmosphereMedium _data;
+    private static FfiAtmosphereMedium? s_earth;
+
+    private FfiAtmosphereMedium? _data;
 
     internal AtmosphereMedium(FfiAtmosphereMedium data)
     {
         _data = data;
     }
 
-    public unsafe AtmosphereMedium()
+    public static AtmosphereMedium Earth => default;
+
+    private readonly FfiAtmosphereMedium Data => _data ?? (s_earth ??= ReadEarth());
+
+    private static unsafe FfiAtmosphereMedium ReadEarth()
     {
         FfiAtmosphereMedium data;
         Check(NativeMethods.acacia_environment_medium_earth((nint)(&data)));
-        _data = data;
+        return data;
     }
-
-    public static AtmosphereMedium Earth => new();
 
     public float BottomRadius
     {
-        get => _data.BottomRadius;
-        set => _data.BottomRadius = value;
+        readonly get => Data.BottomRadius;
+        set => _data = Data with { BottomRadius = value };
     }
 
     public float TopRadius
     {
-        get => _data.TopRadius;
-        set => _data.TopRadius = value;
+        readonly get => Data.TopRadius;
+        set => _data = Data with { TopRadius = value };
     }
 
     public Vector3 RayleighScattering
     {
-        get => ToVector(_data.RayleighScattering);
-        set => _data.RayleighScattering = ToFfi(value);
+        readonly get => ToVector(Data.RayleighScattering);
+        set => _data = Data with { RayleighScattering = ToFfi(value) };
     }
 
     public float RayleighScaleHeight
     {
-        get => _data.RayleighScaleHeight;
-        set => _data.RayleighScaleHeight = value;
+        readonly get => Data.RayleighScaleHeight;
+        set => _data = Data with { RayleighScaleHeight = value };
     }
 
     public Vector3 MieScattering
     {
-        get => ToVector(_data.MieScattering);
-        set => _data.MieScattering = ToFfi(value);
+        readonly get => ToVector(Data.MieScattering);
+        set => _data = Data with { MieScattering = ToFfi(value) };
     }
 
     public Vector3 MieAbsorption
     {
-        get => ToVector(_data.MieAbsorption);
-        set => _data.MieAbsorption = ToFfi(value);
+        readonly get => ToVector(Data.MieAbsorption);
+        set => _data = Data with { MieAbsorption = ToFfi(value) };
     }
 
     public float MieScaleHeight
     {
-        get => _data.MieScaleHeight;
-        set => _data.MieScaleHeight = value;
+        readonly get => Data.MieScaleHeight;
+        set => _data = Data with { MieScaleHeight = value };
     }
 
     public float MieAnisotropy
     {
-        get => _data.MieAnisotropy;
-        set => _data.MieAnisotropy = value;
+        readonly get => Data.MieAnisotropy;
+        set => _data = Data with { MieAnisotropy = value };
     }
 
     public Vector3 OzoneAbsorption
     {
-        get => ToVector(_data.OzoneAbsorption);
-        set => _data.OzoneAbsorption = ToFfi(value);
+        readonly get => ToVector(Data.OzoneAbsorption);
+        set => _data = Data with { OzoneAbsorption = ToFfi(value) };
     }
 
     public float OzonePeakAltitude
     {
-        get => _data.OzonePeakAltitude;
-        set => _data.OzonePeakAltitude = value;
+        readonly get => Data.OzonePeakAltitude;
+        set => _data = Data with { OzonePeakAltitude = value };
     }
 
     public float OzoneWidth
     {
-        get => _data.OzoneWidth;
-        set => _data.OzoneWidth = value;
+        readonly get => Data.OzoneWidth;
+        set => _data = Data with { OzoneWidth = value };
     }
 
     public Vector3 GroundAlbedo
     {
-        get => ToVector(_data.GroundAlbedo);
-        set => _data.GroundAlbedo = ToFfi(value);
+        readonly get => ToVector(Data.GroundAlbedo);
+        set => _data = Data with { GroundAlbedo = ToFfi(value) };
     }
 
-    public unsafe float Thickness()
+    public readonly unsafe float Thickness()
     {
-        var data = _data;
+        var data = Data;
         float result;
         Check(NativeMethods.acacia_environment_medium_thickness((nint)(&data), (nint)(&result)));
         return result;
     }
 
-    public unsafe float RayleighDensity(float altitude)
+    public readonly unsafe float RayleighDensity(float altitude)
     {
-        var data = _data;
+        var data = Data;
         float result;
         Check(NativeMethods.acacia_environment_medium_rayleigh_density((nint)(&data), altitude, (nint)(&result)));
         return result;
     }
 
-    public unsafe float MieDensity(float altitude)
+    public readonly unsafe float MieDensity(float altitude)
     {
-        var data = _data;
+        var data = Data;
         float result;
         Check(NativeMethods.acacia_environment_medium_mie_density((nint)(&data), altitude, (nint)(&result)));
         return result;
     }
 
-    public unsafe float OzoneDensity(float altitude)
+    public readonly unsafe float OzoneDensity(float altitude)
     {
-        var data = _data;
+        var data = Data;
         float result;
         Check(NativeMethods.acacia_environment_medium_ozone_density((nint)(&data), altitude, (nint)(&result)));
         return result;
     }
 
-    public unsafe MediumSample Sample(float altitude)
+    public readonly unsafe MediumSample Sample(float altitude)
     {
-        var data = _data;
+        var data = Data;
         FfiMediumSample result;
         Check(NativeMethods.acacia_environment_medium_sample((nint)(&data), altitude, (nint)(&result)));
         return new MediumSample(
@@ -136,49 +146,49 @@ public sealed class AtmosphereMedium
         );
     }
 
-    public unsafe bool RayHitsGround(float r, float mu)
+    public readonly unsafe bool RayHitsGround(float r, float mu)
     {
-        var data = _data;
+        var data = Data;
         byte result;
         Check(NativeMethods.acacia_environment_medium_ray_hits_ground((nint)(&data), r, mu, (nint)(&result)));
         return result != 0;
     }
 
-    public unsafe float DistanceToTop(float r, float mu)
+    public readonly unsafe float DistanceToTop(float r, float mu)
     {
-        var data = _data;
+        var data = Data;
         float result;
         Check(NativeMethods.acacia_environment_medium_distance_to_top((nint)(&data), r, mu, (nint)(&result)));
         return result;
     }
 
-    public unsafe float DistanceToGround(float r, float mu)
+    public readonly unsafe float DistanceToGround(float r, float mu)
     {
-        var data = _data;
+        var data = Data;
         float result;
         Check(NativeMethods.acacia_environment_medium_distance_to_ground((nint)(&data), r, mu, (nint)(&result)));
         return result;
     }
 
-    public unsafe Vector3 OpticalDepth(float r, float mu, float distance)
+    public readonly unsafe Vector3 OpticalDepth(float r, float mu, float distance)
     {
-        var data = _data;
+        var data = Data;
         Vec3 result;
         Check(NativeMethods.acacia_environment_medium_optical_depth((nint)(&data), r, mu, distance, (nint)(&result)));
         return ToVector(result);
     }
 
-    public unsafe Vector3 Transmittance(float r, float mu, float distance)
+    public readonly unsafe Vector3 Transmittance(float r, float mu, float distance)
     {
-        var data = _data;
+        var data = Data;
         Vec3 result;
         Check(NativeMethods.acacia_environment_medium_transmittance((nint)(&data), r, mu, distance, (nint)(&result)));
         return ToVector(result);
     }
 
-    public unsafe Vector3 TransmittanceToTop(float r, float mu)
+    public readonly unsafe Vector3 TransmittanceToTop(float r, float mu)
     {
-        var data = _data;
+        var data = Data;
         Vec3 result;
         Check(NativeMethods.acacia_environment_medium_transmittance_to_top((nint)(&data), r, mu, (nint)(&result)));
         return ToVector(result);
@@ -188,6 +198,16 @@ public sealed class AtmosphereMedium
 
     public static float MiePhase(float cosine, float asymmetry) =>
         NativeMethods.acacia_environment_mie_phase(cosine, asymmetry);
+
+    public readonly bool Equals(AtmosphereMedium other) => Data.Equals(other.Data);
+
+    public override readonly bool Equals(object? obj) => obj is AtmosphereMedium other && Equals(other);
+
+    public override readonly int GetHashCode() => Data.GetHashCode();
+
+    public static bool operator ==(AtmosphereMedium left, AtmosphereMedium right) => left.Equals(right);
+
+    public static bool operator !=(AtmosphereMedium left, AtmosphereMedium right) => !left.Equals(right);
 
     private static Vector3 ToVector(Vec3 value) => new(value.X, value.Y, value.Z);
 

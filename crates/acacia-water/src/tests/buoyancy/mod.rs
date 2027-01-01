@@ -275,3 +275,24 @@ fn without_gravity_still_water_does_not_push_a_body_at_rest() {
 
     assert_near(total(&pushes), Vec3::ZERO);
 }
+
+#[test]
+fn a_refused_setter_keeps_the_box_it_had() {
+    use acacia_core::Vector3;
+
+    let mut buoyancy = crate::Buoyancy::default();
+    let before = buoyancy.clone();
+    for refused in [
+        buoyancy.set_center(Vector3::new(f32::NAN, 0.0, 0.0)),
+        buoyancy.set_size(Vector3::new(1.0, 0.0, 1.0)),
+        buoyancy.set_resolution(0),
+        buoyancy.set_resolution(crate::MAX_BUOYANCY_RESOLUTION + 1),
+        buoyancy.set_water_density(-1.0),
+        buoyancy.set_drag(-1.0),
+    ] {
+        assert!(refused.is_err());
+    }
+    assert_eq!(buoyancy, before);
+    buoyancy.set_resolution(crate::MAX_BUOYANCY_RESOLUTION).unwrap();
+    assert_eq!(buoyancy.resolution(), crate::MAX_BUOYANCY_RESOLUTION);
+}

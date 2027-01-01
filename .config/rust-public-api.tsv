@@ -4342,6 +4342,14 @@ acacia-environment	Acacia.Engine	field	AtmosphereOverride	planet_radius		script
 acacia-environment	Acacia.Engine	field	AtmosphereOverride	rayleigh		script
 acacia-environment	Acacia.Engine	field	AtmosphereOverride	sea_level		script
 acacia-environment	Acacia.Engine	field	AtmosphereOverride	thickness		script
+acacia-environment	Acacia.Engine	field	InvalidAtmosphere	field		script
+acacia-environment	Acacia.Engine	field	InvalidAtmosphere	requirement		script
+acacia-environment	Acacia.Engine	field	InvalidSkyCubemap	field		script
+acacia-environment	Acacia.Engine	field	InvalidSkyCubemap	requirement		script
+acacia-environment	Acacia.Engine	field	InvalidVolumetricClouds	field		script
+acacia-environment	Acacia.Engine	field	InvalidVolumetricClouds	requirement		script
+acacia-environment	Acacia.Engine	field	InvalidVolumetricFog	field		script
+acacia-environment	Acacia.Engine	field	InvalidVolumetricFog	requirement		script
 acacia-environment	Acacia.Engine	field	MediumSample	extinction		script
 acacia-environment	Acacia.Engine	field	MediumSample	mie_scattering		script
 acacia-environment	Acacia.Engine	field	MediumSample	rayleigh_scattering		script
@@ -4355,23 +4363,23 @@ acacia-environment	Acacia.Engine	method	Atmosphere	ozone	self	script
 acacia-environment	Acacia.Engine	method	Atmosphere	planet_radius	self	script
 acacia-environment	Acacia.Engine	method	Atmosphere	rayleigh	self	script
 acacia-environment	Acacia.Engine	method	Atmosphere	sea_level	self	script
-acacia-environment	Acacia.Engine	method	Atmosphere	set_ground_albedo	self	script
-acacia-environment	Acacia.Engine	method	Atmosphere	set_haze	self	script
-acacia-environment	Acacia.Engine	method	Atmosphere	set_mie	self	script
-acacia-environment	Acacia.Engine	method	Atmosphere	set_ozone	self	script
-acacia-environment	Acacia.Engine	method	Atmosphere	set_planet_radius	self	script
-acacia-environment	Acacia.Engine	method	Atmosphere	set_rayleigh	self	script
-acacia-environment	Acacia.Engine	method	Atmosphere	set_sea_level	self	script
-acacia-environment	Acacia.Engine	method	Atmosphere	set_thickness	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	set_ground_albedo	self|fallible	script
+acacia-environment	Acacia.Engine	method	Atmosphere	set_haze	self|fallible	script
+acacia-environment	Acacia.Engine	method	Atmosphere	set_mie	self|fallible	script
+acacia-environment	Acacia.Engine	method	Atmosphere	set_ozone	self|fallible	script
+acacia-environment	Acacia.Engine	method	Atmosphere	set_planet_radius	self|fallible	script
+acacia-environment	Acacia.Engine	method	Atmosphere	set_rayleigh	self|fallible	script
+acacia-environment	Acacia.Engine	method	Atmosphere	set_sea_level	self|fallible	script
+acacia-environment	Acacia.Engine	method	Atmosphere	set_thickness	self|fallible	script
 acacia-environment	Acacia.Engine	method	Atmosphere	thickness	self	script
-acacia-environment	Acacia.Engine	method	Atmosphere	with_ground_albedo	self	script
-acacia-environment	Acacia.Engine	method	Atmosphere	with_haze	self	script
-acacia-environment	Acacia.Engine	method	Atmosphere	with_mie	self	script
-acacia-environment	Acacia.Engine	method	Atmosphere	with_ozone	self	script
-acacia-environment	Acacia.Engine	method	Atmosphere	with_planet_radius	self	script
-acacia-environment	Acacia.Engine	method	Atmosphere	with_rayleigh	self	script
-acacia-environment	Acacia.Engine	method	Atmosphere	with_sea_level	self	script
-acacia-environment	Acacia.Engine	method	Atmosphere	with_thickness	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	with_ground_albedo	self|fallible	script
+acacia-environment	Acacia.Engine	method	Atmosphere	with_haze	self|fallible	script
+acacia-environment	Acacia.Engine	method	Atmosphere	with_mie	self|fallible	script
+acacia-environment	Acacia.Engine	method	Atmosphere	with_ozone	self|fallible	script
+acacia-environment	Acacia.Engine	method	Atmosphere	with_planet_radius	self|fallible	script
+acacia-environment	Acacia.Engine	method	Atmosphere	with_rayleigh	self|fallible	script
+acacia-environment	Acacia.Engine	method	Atmosphere	with_sea_level	self|fallible	script
+acacia-environment	Acacia.Engine	method	Atmosphere	with_thickness	self|fallible	script
 acacia-environment	Acacia.Engine	method	AtmosphereMedium	distance_to_ground	self	script
 acacia-environment	Acacia.Engine	method	AtmosphereMedium	distance_to_top	self	script
 acacia-environment	Acacia.Engine	method	AtmosphereMedium	mie_density	self	script
@@ -4383,6 +4391,18 @@ acacia-environment	Acacia.Engine	method	AtmosphereMedium	sample	self	script
 acacia-environment	Acacia.Engine	method	AtmosphereMedium	thickness	self	script
 acacia-environment	Acacia.Engine	method	AtmosphereMedium	transmittance	self	script
 acacia-environment	Acacia.Engine	method	AtmosphereMedium	transmittance_to_top	self	script
+acacia-environment	Acacia.Engine	method	AtmosphereMedium	with_bottom_radius	self	script
+acacia-environment	Acacia.Engine	method	AtmosphereMedium	with_ground_albedo	self	script
+acacia-environment	Acacia.Engine	method	AtmosphereMedium	with_mie_absorption	self	script
+acacia-environment	Acacia.Engine	method	AtmosphereMedium	with_mie_anisotropy	self	script
+acacia-environment	Acacia.Engine	method	AtmosphereMedium	with_mie_scale_height	self	script
+acacia-environment	Acacia.Engine	method	AtmosphereMedium	with_mie_scattering	self	script
+acacia-environment	Acacia.Engine	method	AtmosphereMedium	with_ozone_absorption	self	script
+acacia-environment	Acacia.Engine	method	AtmosphereMedium	with_ozone_peak_altitude	self	script
+acacia-environment	Acacia.Engine	method	AtmosphereMedium	with_ozone_width	self	script
+acacia-environment	Acacia.Engine	method	AtmosphereMedium	with_rayleigh_scale_height	self	script
+acacia-environment	Acacia.Engine	method	AtmosphereMedium	with_rayleigh_scattering	self	script
+acacia-environment	Acacia.Engine	method	AtmosphereMedium	with_top_radius	self	script
 acacia-environment	Acacia.Engine	method	AtmosphereOverride	inherit	assoc	script
 acacia-environment	Acacia.Engine	method	SkyCubemap	luminance	self	script
 acacia-environment	Acacia.Engine	method	SkyCubemap	negative_x	self	script
@@ -4392,65 +4412,69 @@ acacia-environment	Acacia.Engine	method	SkyCubemap	positive_x	self	script
 acacia-environment	Acacia.Engine	method	SkyCubemap	positive_y	self	script
 acacia-environment	Acacia.Engine	method	SkyCubemap	positive_z	self	script
 acacia-environment	Acacia.Engine	method	SkyCubemap	rotation	self	script
-acacia-environment	Acacia.Engine	method	SkyCubemap	set_luminance	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	set_luminance	self|fallible	script
 acacia-environment	Acacia.Engine	method	SkyCubemap	set_negative_x	self	script
 acacia-environment	Acacia.Engine	method	SkyCubemap	set_negative_y	self	script
 acacia-environment	Acacia.Engine	method	SkyCubemap	set_negative_z	self	script
 acacia-environment	Acacia.Engine	method	SkyCubemap	set_positive_x	self	script
 acacia-environment	Acacia.Engine	method	SkyCubemap	set_positive_y	self	script
 acacia-environment	Acacia.Engine	method	SkyCubemap	set_positive_z	self	script
-acacia-environment	Acacia.Engine	method	SkyCubemap	set_rotation	self	script
-acacia-environment	Acacia.Engine	method	SkyCubemap	with_luminance	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	set_rotation	self|fallible	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	with_luminance	self|fallible	script
 acacia-environment	Acacia.Engine	method	SkyCubemap	with_negative_x	self	script
 acacia-environment	Acacia.Engine	method	SkyCubemap	with_negative_y	self	script
 acacia-environment	Acacia.Engine	method	SkyCubemap	with_negative_z	self	script
 acacia-environment	Acacia.Engine	method	SkyCubemap	with_positive_x	self	script
 acacia-environment	Acacia.Engine	method	SkyCubemap	with_positive_y	self	script
 acacia-environment	Acacia.Engine	method	SkyCubemap	with_positive_z	self	script
-acacia-environment	Acacia.Engine	method	SkyCubemap	with_rotation	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	with_rotation	self|fallible	script
 acacia-environment	Acacia.Engine	method	VolumetricClouds	bottom_altitude	self	script
 acacia-environment	Acacia.Engine	method	VolumetricClouds	casts_shadows	self	script
 acacia-environment	Acacia.Engine	method	VolumetricClouds	cloud_type	self	script
 acacia-environment	Acacia.Engine	method	VolumetricClouds	coverage	self	script
 acacia-environment	Acacia.Engine	method	VolumetricClouds	extinction	self	script
 acacia-environment	Acacia.Engine	method	VolumetricClouds	scattering_albedo	self	script
-acacia-environment	Acacia.Engine	method	VolumetricClouds	set_bottom_altitude	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	set_bottom_altitude	self|fallible	script
 acacia-environment	Acacia.Engine	method	VolumetricClouds	set_casts_shadows	self	script
-acacia-environment	Acacia.Engine	method	VolumetricClouds	set_cloud_type	self	script
-acacia-environment	Acacia.Engine	method	VolumetricClouds	set_coverage	self	script
-acacia-environment	Acacia.Engine	method	VolumetricClouds	set_extinction	self	script
-acacia-environment	Acacia.Engine	method	VolumetricClouds	set_scattering_albedo	self	script
-acacia-environment	Acacia.Engine	method	VolumetricClouds	set_thickness	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	set_cloud_type	self|fallible	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	set_coverage	self|fallible	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	set_extinction	self|fallible	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	set_scattering_albedo	self|fallible	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	set_thickness	self|fallible	script
 acacia-environment	Acacia.Engine	method	VolumetricClouds	set_weather_map	self	script
-acacia-environment	Acacia.Engine	method	VolumetricClouds	set_wind	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	set_wind	self|fallible	script
 acacia-environment	Acacia.Engine	method	VolumetricClouds	thickness	self	script
 acacia-environment	Acacia.Engine	method	VolumetricClouds	weather_map	self	script
 acacia-environment	Acacia.Engine	method	VolumetricClouds	wind	self	script
-acacia-environment	Acacia.Engine	method	VolumetricClouds	with_bottom_altitude	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	with_bottom_altitude	self|fallible	script
 acacia-environment	Acacia.Engine	method	VolumetricClouds	with_casts_shadows	self	script
-acacia-environment	Acacia.Engine	method	VolumetricClouds	with_cloud_type	self	script
-acacia-environment	Acacia.Engine	method	VolumetricClouds	with_coverage	self	script
-acacia-environment	Acacia.Engine	method	VolumetricClouds	with_extinction	self	script
-acacia-environment	Acacia.Engine	method	VolumetricClouds	with_scattering_albedo	self	script
-acacia-environment	Acacia.Engine	method	VolumetricClouds	with_thickness	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	with_cloud_type	self|fallible	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	with_coverage	self|fallible	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	with_extinction	self|fallible	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	with_scattering_albedo	self|fallible	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	with_thickness	self|fallible	script
 acacia-environment	Acacia.Engine	method	VolumetricClouds	with_weather_map	self	script
-acacia-environment	Acacia.Engine	method	VolumetricClouds	with_wind	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	with_wind	self|fallible	script
 acacia-environment	Acacia.Engine	method	VolumetricCloudsOverride	inherit	assoc	script
 acacia-environment	Acacia.Engine	method	VolumetricFog	absorption	self	script
 acacia-environment	Acacia.Engine	method	VolumetricFog	anisotropy	self	script
 acacia-environment	Acacia.Engine	method	VolumetricFog	density	self	script
 acacia-environment	Acacia.Engine	method	VolumetricFog	scattering	self	script
-acacia-environment	Acacia.Engine	method	VolumetricFog	set_absorption	self	script
-acacia-environment	Acacia.Engine	method	VolumetricFog	set_anisotropy	self	script
-acacia-environment	Acacia.Engine	method	VolumetricFog	set_density	self	script
-acacia-environment	Acacia.Engine	method	VolumetricFog	set_scattering	self	script
-acacia-environment	Acacia.Engine	method	VolumetricFog	with_absorption	self	script
-acacia-environment	Acacia.Engine	method	VolumetricFog	with_anisotropy	self	script
-acacia-environment	Acacia.Engine	method	VolumetricFog	with_density	self	script
-acacia-environment	Acacia.Engine	method	VolumetricFog	with_scattering	self	script
+acacia-environment	Acacia.Engine	method	VolumetricFog	set_absorption	self|fallible	script
+acacia-environment	Acacia.Engine	method	VolumetricFog	set_anisotropy	self|fallible	script
+acacia-environment	Acacia.Engine	method	VolumetricFog	set_density	self|fallible	script
+acacia-environment	Acacia.Engine	method	VolumetricFog	set_scattering	self|fallible	script
+acacia-environment	Acacia.Engine	method	VolumetricFog	with_absorption	self|fallible	script
+acacia-environment	Acacia.Engine	method	VolumetricFog	with_anisotropy	self|fallible	script
+acacia-environment	Acacia.Engine	method	VolumetricFog	with_density	self|fallible	script
+acacia-environment	Acacia.Engine	method	VolumetricFog	with_scattering	self|fallible	script
 acacia-environment	Acacia.Engine	struct	Atmosphere			script
 acacia-environment	Acacia.Engine	struct	AtmosphereMedium		pub_fields=bottom_radius,top_radius,rayleigh_scattering,rayleigh_scale_height,mie_scattering,mie_absorption,mie_scale_height,mie_anisotropy,ozone_absorption,ozone_peak_altitude,ozone_width,ground_albedo	script
 acacia-environment	Acacia.Engine	struct	AtmosphereOverride		pub_fields=enabled,sea_level,planet_radius,thickness,rayleigh,mie,ozone,haze,ground_albedo	script
+acacia-environment	Acacia.Engine	struct	InvalidAtmosphere		pub_fields=field,requirement	script
+acacia-environment	Acacia.Engine	struct	InvalidSkyCubemap		pub_fields=field,requirement	script
+acacia-environment	Acacia.Engine	struct	InvalidVolumetricClouds		pub_fields=field,requirement	script
+acacia-environment	Acacia.Engine	struct	InvalidVolumetricFog		pub_fields=field,requirement	script
 acacia-environment	Acacia.Engine	struct	MediumSample		pub_fields=rayleigh_scattering,mie_scattering,extinction	script
 acacia-environment	Acacia.Engine	struct	SkyCubemap			script
 acacia-environment	Acacia.Engine	struct	VolumetricClouds			script
@@ -11724,25 +11748,29 @@ acacia-video	Acacia.Engine	variant	VideoReadiness	Failed	unit	script
 acacia-video	Acacia.Engine	variant	VideoReadiness	Loading	unit	script
 acacia-video	Acacia.Engine	variant	VideoReadiness	Ready	unit	script
 acacia-water	Acacia.Engine	enum	WaterKind			script
+acacia-water	Acacia.Engine	field	InvalidBuoyancy	field		script
+acacia-water	Acacia.Engine	field	InvalidBuoyancy	requirement		script
+acacia-water	Acacia.Engine	field	InvalidWaterSurface	field		script
+acacia-water	Acacia.Engine	field	InvalidWaterSurface	requirement		script
 acacia-water	Acacia.Engine	field	WaterSample	error_bound		script
 acacia-water	Acacia.Engine	field	WaterSample	height		script
 acacia-water	Acacia.Engine	field	WaterSample	normal		script
 acacia-water	Acacia.Engine	method	Buoyancy	center	self	script
 acacia-water	Acacia.Engine	method	Buoyancy	drag	self	script
 acacia-water	Acacia.Engine	method	Buoyancy	resolution	self	script
-acacia-water	Acacia.Engine	method	Buoyancy	set_center	self	script
-acacia-water	Acacia.Engine	method	Buoyancy	set_drag	self	script
-acacia-water	Acacia.Engine	method	Buoyancy	set_resolution	self	script
-acacia-water	Acacia.Engine	method	Buoyancy	set_size	self	script
-acacia-water	Acacia.Engine	method	Buoyancy	set_water_density	self	script
+acacia-water	Acacia.Engine	method	Buoyancy	set_center	self|fallible	script
+acacia-water	Acacia.Engine	method	Buoyancy	set_drag	self|fallible	script
+acacia-water	Acacia.Engine	method	Buoyancy	set_resolution	self|fallible	script
+acacia-water	Acacia.Engine	method	Buoyancy	set_size	self|fallible	script
+acacia-water	Acacia.Engine	method	Buoyancy	set_water_density	self|fallible	script
 acacia-water	Acacia.Engine	method	Buoyancy	size	self	script
 acacia-water	Acacia.Engine	method	Buoyancy	volume	self	script
 acacia-water	Acacia.Engine	method	Buoyancy	water_density	self	script
-acacia-water	Acacia.Engine	method	Buoyancy	with_center	self	script
-acacia-water	Acacia.Engine	method	Buoyancy	with_drag	self	script
-acacia-water	Acacia.Engine	method	Buoyancy	with_resolution	self	script
-acacia-water	Acacia.Engine	method	Buoyancy	with_size	self	script
-acacia-water	Acacia.Engine	method	Buoyancy	with_water_density	self	script
+acacia-water	Acacia.Engine	method	Buoyancy	with_center	self|fallible	script
+acacia-water	Acacia.Engine	method	Buoyancy	with_drag	self|fallible	script
+acacia-water	Acacia.Engine	method	Buoyancy	with_resolution	self|fallible	script
+acacia-water	Acacia.Engine	method	Buoyancy	with_size	self|fallible	script
+acacia-water	Acacia.Engine	method	Buoyancy	with_water_density	self|fallible	script
 acacia-water	Acacia.Engine	method	Water	sample_many	self	script
 acacia-water	Acacia.Engine	method	Water	sample_many_into	self	script
 acacia-water	Acacia.Engine	method	Water	try_sample	self|fallible	script
@@ -11753,27 +11781,29 @@ acacia-water	Acacia.Engine	method	WaterSurface	footprint	self	script
 acacia-water	Acacia.Engine	method	WaterSurface	kind	self	script
 acacia-water	Acacia.Engine	method	WaterSurface	scattering	self	script
 acacia-water	Acacia.Engine	method	WaterSurface	seed	self	script
-acacia-water	Acacia.Engine	method	WaterSurface	set_absorption	self	script
-acacia-water	Acacia.Engine	method	WaterSurface	set_choppiness	self	script
-acacia-water	Acacia.Engine	method	WaterSurface	set_fetch	self	script
-acacia-water	Acacia.Engine	method	WaterSurface	set_footprint	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	set_absorption	self|fallible	script
+acacia-water	Acacia.Engine	method	WaterSurface	set_choppiness	self|fallible	script
+acacia-water	Acacia.Engine	method	WaterSurface	set_fetch	self|fallible	script
+acacia-water	Acacia.Engine	method	WaterSurface	set_footprint	self|fallible	script
 acacia-water	Acacia.Engine	method	WaterSurface	set_kind	self	script
-acacia-water	Acacia.Engine	method	WaterSurface	set_scattering	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	set_scattering	self|fallible	script
 acacia-water	Acacia.Engine	method	WaterSurface	set_seed	self	script
-acacia-water	Acacia.Engine	method	WaterSurface	set_wind_direction	self	script
-acacia-water	Acacia.Engine	method	WaterSurface	set_wind_speed	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	set_wind_direction	self|fallible	script
+acacia-water	Acacia.Engine	method	WaterSurface	set_wind_speed	self|fallible	script
 acacia-water	Acacia.Engine	method	WaterSurface	wind_direction	self	script
 acacia-water	Acacia.Engine	method	WaterSurface	wind_speed	self	script
-acacia-water	Acacia.Engine	method	WaterSurface	with_absorption	self	script
-acacia-water	Acacia.Engine	method	WaterSurface	with_choppiness	self	script
-acacia-water	Acacia.Engine	method	WaterSurface	with_fetch	self	script
-acacia-water	Acacia.Engine	method	WaterSurface	with_footprint	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	with_absorption	self|fallible	script
+acacia-water	Acacia.Engine	method	WaterSurface	with_choppiness	self|fallible	script
+acacia-water	Acacia.Engine	method	WaterSurface	with_fetch	self|fallible	script
+acacia-water	Acacia.Engine	method	WaterSurface	with_footprint	self|fallible	script
 acacia-water	Acacia.Engine	method	WaterSurface	with_kind	self	script
-acacia-water	Acacia.Engine	method	WaterSurface	with_scattering	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	with_scattering	self|fallible	script
 acacia-water	Acacia.Engine	method	WaterSurface	with_seed	self	script
-acacia-water	Acacia.Engine	method	WaterSurface	with_wind_direction	self	script
-acacia-water	Acacia.Engine	method	WaterSurface	with_wind_speed	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	with_wind_direction	self|fallible	script
+acacia-water	Acacia.Engine	method	WaterSurface	with_wind_speed	self|fallible	script
 acacia-water	Acacia.Engine	struct	Buoyancy			script
+acacia-water	Acacia.Engine	struct	InvalidBuoyancy		pub_fields=field,requirement	script
+acacia-water	Acacia.Engine	struct	InvalidWaterSurface		pub_fields=field,requirement	script
 acacia-water	Acacia.Engine	struct	Water			script
 acacia-water	Acacia.Engine	struct	WaterSample		pub_fields=height,normal,error_bound	script
 acacia-water	Acacia.Engine	struct	WaterSurface			script

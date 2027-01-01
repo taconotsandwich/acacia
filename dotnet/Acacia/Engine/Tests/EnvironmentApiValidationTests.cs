@@ -63,4 +63,18 @@ public class EnvironmentApiValidationTests
     }
 
     private static Entity TestEntity(ulong bits) => new Entity(bits);
+
+    [Fact]
+    public void UnsetOverridesInheritTheComponentDefaults()
+    {
+        AtmosphereOverride atmosphere = default;
+        Assert.Equal(SettingOverride<bool>.Inherit(true), atmosphere.Enabled);
+        Assert.Equal(SettingOverride<float>.Inherit(6360f), atmosphere.PlanetRadius);
+        Assert.Equal(SettingOverride<float>.Inherit(1f), atmosphere.Haze);
+        atmosphere.Haze = SettingOverride<float>.Set(2f);
+        Assert.Equal(SettingOverride<float>.Set(2f), atmosphere.Haze);
+
+        VolumetricCloudsOverride clouds = default;
+        Assert.Equal(SettingOverride<float>.Inherit(0.5f), clouds.Coverage);
+    }
 }

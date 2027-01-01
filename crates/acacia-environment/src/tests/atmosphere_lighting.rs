@@ -116,11 +116,11 @@ fn zones_change_each_outputs_atmosphere_without_changing_the_scene() {
     world.insert(
         zone,
         Zone3D::default()
-            .with_shape(ZoneShape3D::Box {
-                size: Vector3::splat(10.0),
-            })
+            .with_shape(ZoneShape3D::cuboid(Vector3::splat(10.0)))
+            .unwrap()
             .with_weight(0.5)
-            .with_layers(1)
+            .unwrap()
+            .with_layers(acacia_zone::ZoneLayerMask::new(1))
             .with_profile(profile),
     );
     world.insert(zone, WorldTransform3D::default());

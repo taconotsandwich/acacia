@@ -43,7 +43,9 @@ fn the_scene_view_draws_the_scenes_cubemap_sky() {
         .with_positive_z(green)
         .with_negative_z(green)
         .with_luminance(1.0 / exposure.exposure_multiplier_at(exposure.ev100))
-        .with_rotation(0.0);
+        .unwrap()
+        .with_rotation(0.0)
+        .unwrap();
     let entity = r.app.world.spawn();
     r.app.world.add_component(entity, sky);
 

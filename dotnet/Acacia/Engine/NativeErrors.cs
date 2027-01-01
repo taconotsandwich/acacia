@@ -10,6 +10,17 @@ internal static class NativeErrors
             throw new InvalidOperationException(Describe(message, status));
     }
 
+    /// <summary>
+    /// Reports a write of a whole component: values the component refuses are the
+    /// caller's bad argument, anything else is <see cref="ThrowIfFailed"/>'s.
+    /// </summary>
+    internal static void ThrowIfRefused(StatusCode status, string message)
+    {
+        if (status == StatusCode.InvalidArgument)
+            throw new ArgumentException(Describe(message, status), "value");
+        ThrowIfFailed(status, message);
+    }
+
     internal static string Describe(string message, StatusCode status) => Describe(message, status, TakeLastError());
 
     internal static string Describe(string message, StatusCode status, string? detail) =>

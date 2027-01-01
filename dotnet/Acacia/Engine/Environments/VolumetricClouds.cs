@@ -21,7 +21,10 @@ public sealed partial class VolumetricClouds : Component3D
     }
 
     private unsafe void WriteData(FfiVolumetricClouds data) =>
-        ThrowIfFailed(NativeMethods.acacia_environment_clouds_set(Entity, (nint)(&data)));
+        NativeErrors.ThrowIfRefused(
+            NativeMethods.acacia_environment_clouds_set(Entity, (nint)(&data)),
+            "VolumetricClouds refused the value"
+        );
 
     public float BottomAltitude
     {

@@ -93,7 +93,7 @@ fn atmosphere_round_trips_through_the_ffi() {
         world
             .get_component::<Atmosphere>(entity)
             .map(|atmosphere| atmosphere.clone()),
-        Some(Atmosphere::from(hazy()))
+        Some(Atmosphere::try_from(hazy()).unwrap())
     );
 }
 
@@ -164,7 +164,7 @@ fn a_deferred_atmosphere_write_reads_through_and_flushes() {
                 world
                     .get_component::<Atmosphere>(entity)
                     .map(|atmosphere| atmosphere.clone()),
-                Some(Atmosphere::from(hazy()))
+                Some(Atmosphere::try_from(hazy()).unwrap())
             );
         });
     })
@@ -184,7 +184,9 @@ fn dusk() -> SkyCubemap {
         .with_positive_z(face("pz"))
         .with_negative_z(face("nz"))
         .with_luminance(2_500.0)
-        .with_rotation(31.0)
+        .unwrap()
+        .with_rotation(0.5)
+        .unwrap()
 }
 
 fn world_with_sky() -> (World, Entity) {
@@ -201,7 +203,7 @@ fn get_sky(entity: Entity) -> Result<SkyCubemap, StatusCode> {
         ..FfiSkyCubemap::from(&SkyCubemap::default())
     };
     match acacia_environment_sky_cubemap_get(FfiEntity::from(entity), Out::from(&mut data)) {
-        StatusCode::Ok => Ok(SkyCubemap::from(data)),
+        StatusCode::Ok => Ok(SkyCubemap::try_from(data).unwrap()),
         status => Err(status),
     }
 }
@@ -216,7 +218,7 @@ fn an_unset_face_crosses_as_zero_bytes() {
     let data = FfiSkyCubemap::from(&SkyCubemap::default());
     assert_eq!(data.positive_x, [0; 16]);
     assert_eq!(data.negative_z, [0; 16]);
-    assert_eq!(SkyCubemap::from(data), SkyCubemap::default());
+    assert_eq!(SkyCubemap::try_from(data), Ok(SkyCubemap::default()));
 }
 
 #[test]
@@ -250,8 +252,14 @@ fn sky_cubemap_round_trips_through_the_ffi() {
         assert_eq!(get_sky(entity), Ok(SkyCubemap::default()));
         assert_eq!(set_sky(entity, &dusk()), StatusCode::Ok);
         assert_eq!(get_sky(entity), Ok(dusk()));
-        let infinite = dusk().with_luminance(f32::INFINITY);
-        assert_eq!(set_sky(entity, &infinite), StatusCode::InvalidArgument);
+        let infinite = FfiSkyCubemap {
+            luminance: f32::INFINITY,
+            ..FfiSkyCubemap::from(&dusk())
+        };
+        assert_eq!(
+            acacia_environment_sky_cubemap_set(FfiEntity::from(entity), Some(&infinite)),
+            StatusCode::InvalidArgument
+        );
     })
     .expect("no world is bound");
     assert_eq!(

@@ -30,7 +30,11 @@ pub fn qualify(gpu: &GpuDevice) {
                         let entity = app.world.spawn();
                         app.world.add_component(
                             entity,
-                            VolumetricFog::default().with_density(density).with_anisotropy(0.3),
+                            VolumetricFog::default()
+                                .with_density(density)
+                                .unwrap()
+                                .with_anisotropy(0.3)
+                                .unwrap(),
                         );
                         let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
                         pipeline.add_feature(Box::new(AcaciaVolumetricFeature::with_config(VolumetricConfig {
@@ -128,7 +132,11 @@ fn qualify_media(gpu: &GpuDevice, transparent: bool, transmission: f32) {
                                 let entity = app.world.spawn();
                                 app.world.add_component(
                                     entity,
-                                    VolumetricFog::default().with_density(density).with_anisotropy(0.3),
+                                    VolumetricFog::default()
+                                        .with_density(density)
+                                        .unwrap()
+                                        .with_anisotropy(0.3)
+                                        .unwrap(),
                                 );
                                 let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
                                 pipeline.add_feature(Box::new(AcaciaVolumetricFeature::with_config(

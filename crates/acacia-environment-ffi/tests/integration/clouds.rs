@@ -13,12 +13,19 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 fn authored() -> VolumetricClouds {
     VolumetricClouds::default()
         .with_bottom_altitude(800.0)
+        .unwrap()
         .with_thickness(3200.0)
+        .unwrap()
         .with_coverage(0.8)
+        .unwrap()
         .with_cloud_type(0.7)
+        .unwrap()
         .with_extinction(0.02)
+        .unwrap()
         .with_scattering_albedo(0.95)
+        .unwrap()
         .with_wind(Vector2::new(-4.0, 3.0))
+        .unwrap()
         .with_weather_map(AssetId::from_stable_name("test://clouds/weather"))
         .with_casts_shadows(false)
 }
@@ -29,7 +36,7 @@ fn get(entity: Entity) -> Result<VolumetricClouds, StatusCode> {
         ..FfiVolumetricClouds::from(&VolumetricClouds::default())
     };
     match acacia_environment_clouds_get(entity.into(), Out::from(&mut data)) {
-        StatusCode::Ok => Ok(data.into()),
+        StatusCode::Ok => Ok(data.try_into().unwrap()),
         status => Err(status),
     }
 }
@@ -51,8 +58,14 @@ fn clouds_round_trip_and_rejected_writes_are_atomic() {
         assert_eq!(get(entity), Ok(VolumetricClouds::default()));
         assert_eq!(set(entity, &authored()), StatusCode::Ok);
         assert_eq!(get(entity), Ok(authored()));
-        let invalid = authored().with_coverage(1.01);
-        assert_eq!(set(entity, &invalid), StatusCode::InvalidArgument);
+        let invalid = FfiVolumetricClouds {
+            coverage: 1.01,
+            ..FfiVolumetricClouds::from(&authored())
+        };
+        assert_eq!(
+            acacia_environment_clouds_set(entity.into(), Some(&invalid)),
+            StatusCode::InvalidArgument
+        );
         assert_eq!(get(entity), Ok(authored()));
         assert_eq!(get(missing), Err(StatusCode::ComponentNotFound));
         assert_eq!(set(missing, &authored()), StatusCode::ComponentNotFound);

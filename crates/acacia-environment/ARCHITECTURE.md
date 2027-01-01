@@ -86,9 +86,9 @@ With `runtime-render`, in `PreRender`:
    on the lowest entity, so the choice holds from frame to frame.
 3. Zones resolve per view from `CurrentRenderZones`, and at the world
    origin for the capture. An evaluation error logs a warning and falls
-   back to the base. An atmosphere override that resolves invalid falls
-   back to the base; one that resolves `enabled` false removes the
-   atmosphere there. A cloud coverage outside 0 to 1 is ignored.
+   back to the base. A value its component refuses drops as the profile
+   loads; an override that resolves `enabled` false removes the
+   atmosphere there.
 4. `prepare_atmosphere_lighting` computes the sun's
    `AtmosphereTransmittance` with the CPU model, so lights need no GPU
    readback and keep their authored units. The sky decodes a light's sRGB

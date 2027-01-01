@@ -109,8 +109,9 @@ fn view_coverage_uses_each_output_query_and_capture_uses_the_stable_origin() {
         &mut world,
         coverage(0.8),
         Zone3D::default()
-            .with_shape(ZoneShape3D::Sphere { radius: 2.0 })
-            .with_layers(2),
+            .with_shape(ZoneShape3D::sphere(2.0))
+            .unwrap()
+            .with_layers(acacia_zone::ZoneLayerMask::new(2)),
         Vec3::X * 10.0,
     );
     query(&mut world, Vec3::ZERO, 1);
@@ -150,16 +151,24 @@ fn coverage_inherits_then_uses_existing_layer_priority_and_spatial_weights() {
         field::clouds_for_query(&world, view_query(&world)).unwrap().coverage,
         0.2
     );
-    zone(&mut world, coverage(0.4), Zone3D::default().with_layers(2), Vec3::ZERO);
+    zone(
+        &mut world,
+        coverage(0.4),
+        Zone3D::default().with_layers(acacia_zone::ZoneLayerMask::new(2)),
+        Vec3::ZERO,
+    );
     zone(
         &mut world,
         coverage(0.8),
         Zone3D::default()
-            .with_shape(ZoneShape3D::Sphere { radius: 2.0 })
+            .with_shape(ZoneShape3D::sphere(2.0))
+            .unwrap()
             .with_blend_distance(2.0)
+            .unwrap()
             .with_weight(0.5)
+            .unwrap()
             .with_priority(10)
-            .with_layers(2),
+            .with_layers(acacia_zone::ZoneLayerMask::new(2)),
         Vec3::X * 10.0,
     );
     query(&mut world, Vec3::X * 13.0, 2);
@@ -183,7 +192,6 @@ fn invalid_resolved_coverage_preserves_every_authored_medium_field() {
             .unwrap();
         let err = insert_zone_override(&mut ZoneProfile::default(), &binding, coverage(invalid)).unwrap_err();
         assert_eq!(err.code, acacia_zone::ZoneErrorCode::InvalidValue);
-        assert_eq!(coverage(invalid).apply(&base), base);
         query(&mut world, Vec3::ZERO, 1);
         let zones = world.get_resource::<CurrentRenderZones>().map(|zones| zones.clone());
         assert_eq!(crate::cloud_zone::for_query(&base, zones.as_ref()), base);
@@ -235,7 +243,12 @@ fn registered_profile_roundtrips_coverage_and_blends_the_authored_value() {
     assert_eq!(encode_zone_profile(&loaded).unwrap(), document);
     let (mut world, entity) = world(0.2);
     let base = world.get_component::<VolumetricClouds>(entity).unwrap().clone();
-    zone(&mut world, value, Zone3D::default().with_weight(0.5), Vec3::ZERO);
+    zone(
+        &mut world,
+        value,
+        Zone3D::default().with_weight(0.5).unwrap(),
+        Vec3::ZERO,
+    );
     prepare_zones(&mut world);
     assert_eq!(crate::cloud_zone::at_point(&world, &base, Vec3::ZERO, 1).coverage, 0.5);
 }

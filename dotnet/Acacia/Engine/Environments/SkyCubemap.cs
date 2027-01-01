@@ -26,7 +26,10 @@ public sealed partial class SkyCubemap : Component3D
 
     private unsafe void WriteData(FfiSkyCubemap data)
     {
-        ThrowIfFailed(NativeMethods.acacia_environment_sky_cubemap_set(Entity, (nint)(&data)));
+        NativeErrors.ThrowIfRefused(
+            NativeMethods.acacia_environment_sky_cubemap_set(Entity, (nint)(&data)),
+            "SkyCubemap refused the value"
+        );
     }
 
     /// <summary>The face seen looking along +X.</summary>
@@ -114,6 +117,7 @@ public sealed partial class SkyCubemap : Component3D
         }
     }
 
+    /// <summary>Turn of the sky about the world's Y axis, in radians.</summary>
     public float Rotation
     {
         get => ReadData().Rotation;

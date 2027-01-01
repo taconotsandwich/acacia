@@ -128,8 +128,8 @@ impl Scene {
 
     pub(super) fn set_optics(&mut self, absorption: Vec3, scattering: Vec3) {
         let mut water = self.app.world.get_component_mut::<WaterSurface>(self.water).unwrap();
-        water.set_absorption(absorption.to_script());
-        water.set_scattering(scattering.to_script());
+        water.set_absorption(absorption.to_script()).unwrap();
+        water.set_scattering(scattering.to_script()).unwrap();
     }
 
     pub(super) fn set_optics_default(&mut self) {

@@ -122,7 +122,9 @@ fn lakes(count: u32) -> Vec<(WaterSurface, Vec3)> {
         let surface = WaterSurface::default()
             .with_kind(WaterKind::Lake)
             .with_footprint(Vector2::splat(2_000.0))
+            .unwrap()
             .with_wind_speed(15.0)
+            .unwrap()
             .with_seed(index);
         (surface, Vec3::X * (index as f32 * 3_000.0))
     };

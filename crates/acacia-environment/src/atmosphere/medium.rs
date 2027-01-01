@@ -9,6 +9,7 @@ use acacia_core::Vector3;
 /// linearly back to zero. Coefficients are the values at full density, per
 /// kilometre, for the red, green and blue primaries.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct AtmosphereMedium {
     /// Distance from the planet's centre to the ground, km.
     pub bottom_radius: f32,
@@ -40,6 +41,7 @@ pub struct AtmosphereMedium {
 
 /// What the medium does to light at one altitude.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct MediumSample {
     /// Rayleigh scattering, per km.
     pub rayleigh_scattering: Vector3,
@@ -67,6 +69,78 @@ impl AtmosphereMedium {
         ozone_width: 30.0,
         ground_albedo: Vector3::splat(0.3),
     };
+
+    #[must_use]
+    pub const fn with_bottom_radius(mut self, bottom_radius: f32) -> Self {
+        self.bottom_radius = bottom_radius;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_top_radius(mut self, top_radius: f32) -> Self {
+        self.top_radius = top_radius;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_rayleigh_scattering(mut self, rayleigh_scattering: Vector3) -> Self {
+        self.rayleigh_scattering = rayleigh_scattering;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_rayleigh_scale_height(mut self, rayleigh_scale_height: f32) -> Self {
+        self.rayleigh_scale_height = rayleigh_scale_height;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_mie_scattering(mut self, mie_scattering: Vector3) -> Self {
+        self.mie_scattering = mie_scattering;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_mie_absorption(mut self, mie_absorption: Vector3) -> Self {
+        self.mie_absorption = mie_absorption;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_mie_scale_height(mut self, mie_scale_height: f32) -> Self {
+        self.mie_scale_height = mie_scale_height;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_mie_anisotropy(mut self, mie_anisotropy: f32) -> Self {
+        self.mie_anisotropy = mie_anisotropy;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_ozone_absorption(mut self, ozone_absorption: Vector3) -> Self {
+        self.ozone_absorption = ozone_absorption;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_ozone_peak_altitude(mut self, ozone_peak_altitude: f32) -> Self {
+        self.ozone_peak_altitude = ozone_peak_altitude;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_ozone_width(mut self, ozone_width: f32) -> Self {
+        self.ozone_width = ozone_width;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_ground_albedo(mut self, ground_albedo: Vector3) -> Self {
+        self.ground_albedo = ground_albedo;
+        self
+    }
 
     /// Height of the atmosphere above the ground, km.
     pub fn thickness(&self) -> f32 {

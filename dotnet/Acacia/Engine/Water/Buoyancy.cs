@@ -16,7 +16,7 @@ namespace Acacia.Engine.Water;
 public sealed partial class Buoyancy : Component3D
 {
     /// <summary>The most columns the box is cut into along each side.</summary>
-    public const uint MaxResolution = 8;
+    public static int MaxResolution => 8;
 
     internal Buoyancy(Entity entity)
     {
@@ -33,7 +33,10 @@ public sealed partial class Buoyancy : Component3D
 
     private unsafe void WriteData(FfiBuoyancy data)
     {
-        ThrowIfFailed(NativeMethods.acacia_water_buoyancy_set(Entity, (nint)(&data)));
+        NativeErrors.ThrowIfRefused(
+            NativeMethods.acacia_water_buoyancy_set(Entity, (nint)(&data)),
+            "Buoyancy refused the value"
+        );
     }
 
     /// <summary>Centre of the box that displaces water, in metres in the body's frame.</summary>
@@ -66,19 +69,19 @@ public sealed partial class Buoyancy : Component3D
     /// Columns the box is cut into along each of the body's X and Z, from 1 to
     /// <see cref="MaxResolution"/>. More columns follow shorter waves.
     /// </summary>
-    public uint Resolution
+    public int Resolution
     {
-        get => ReadData().Resolution;
+        get => checked((int)ReadData().Resolution);
         set
         {
-            if (value is < 1 or > MaxResolution)
+            if (value < 1 || value > MaxResolution)
                 throw new ArgumentOutOfRangeException(
                     nameof(value),
                     value,
                     $"value must be between 1 and {MaxResolution}."
                 );
             FfiBuoyancy data = ReadData();
-            data.Resolution = value;
+            data.Resolution = (uint)value;
             WriteData(data);
         }
     }

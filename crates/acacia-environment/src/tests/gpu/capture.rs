@@ -2,6 +2,8 @@
 //! that draws one and filtered into its image-based lighting: the
 //! atmosphere's against the CPU model, a cubemap's against its faces.
 
+use core::f32::consts::FRAC_PI_2;
+
 use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_core::engine::ToGlam;
@@ -328,10 +330,10 @@ fn color(texel: [u8; 4]) -> Vec3 {
     Vec3::new(texel[0].into(), texel[1].into(), texel[2].into()) / 255.0
 }
 
-/// The direction a cubemap sky turned `degrees` about +Y is read along for
+/// The direction a cubemap sky turned `yaw` radians about +Y is read along for
 /// `direction`, as the sky drawn reads it.
-fn inverse_yaw(direction: Vec3, degrees: f32) -> Vec3 {
-    Quat::from_rotation_y(-degrees.to_radians()) * direction
+fn inverse_yaw(direction: Vec3, yaw: f32) -> Vec3 {
+    Quat::from_rotation_y(-yaw) * direction
 }
 
 /// The face of a cube a read along `direction` lands on, as cube sampling
@@ -359,7 +361,7 @@ fn check_turned(app: &App, gpu: &GpuDevice, rotation: f32, luminance: f32) {
         .filter(|&[x, y]| read(x, y).1 >= EDGE)
         .collect();
     let (error, at) = worst_error(&cube, SIZE, &texels, |x, y| color(FACES[read(x, y).0]) * luminance);
-    let what = format!("cubemap capture ({rotation} degrees, {luminance} cd/m^2)");
+    let what = format!("cubemap capture ({rotation} radians, {luminance} cd/m^2)");
     eprintln!("{what}: worst error {error} at {at}");
     assert!(
         error <= CUBEMAP_TOLERANCE,
@@ -423,14 +425,14 @@ pub(super) fn check_cubemap_capture(gpu: &GpuDevice) {
     app.world.insert_resource(Skybox {
         cubemap: turned,
         intensity: 2000.0,
-        rotation: 90.0,
+        rotation: FRAC_PI_2,
         enabled: true,
     });
     assert_eq!(render(&mut app, gpu), [CAPTURE]);
     assert!(!has_lighting(&app), "the lighting waits for its capture");
     assert!(render(&mut app, gpu).is_empty(), "the sky is unchanged");
     assert!(has_lighting(&app));
-    check_turned(&app, gpu, 90.0, 2000.0);
+    check_turned(&app, gpu, FRAC_PI_2, 2000.0);
     app.world.resource_mut::<Skybox>().rotation = 0.0;
     assert_eq!(render(&mut app, gpu), [CAPTURE]);
     check_turned(&app, gpu, 0.0, 2000.0);

@@ -1,3 +1,5 @@
+use core::f32::consts::TAU;
+
 use std::sync::Arc;
 
 use acacia_core::{SettingBlock, SettingSchema};
@@ -301,7 +303,7 @@ impl SkyboxPipelineRes {
             .with_label("skybox"),
         )?;
 
-        let (rotation_sin, rotation_cos) = rotation.rem_euclid(360.0).to_radians().sin_cos();
+        let (rotation_sin, rotation_cos) = rotation.rem_euclid(TAU).sin_cos();
         let params = SkyboxParams {
             intensity,
             rotation_sin,
@@ -388,7 +390,7 @@ impl SkyboxPipelineRes {
         intensity: f32,
         rotation: f32,
     ) -> Result<(), acacia_gpu::GpuError> {
-        let (rotation_sin, rotation_cos) = rotation.rem_euclid(360.0).to_radians().sin_cos();
+        let (rotation_sin, rotation_cos) = rotation.rem_euclid(TAU).sin_cos();
         let params = SkyboxParams {
             intensity,
             rotation_sin,

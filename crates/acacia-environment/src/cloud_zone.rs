@@ -24,11 +24,10 @@ impl VolumetricCloudsOverride {
 
     #[cfg(feature = "runtime-render")]
     pub(crate) fn apply(&self, base: &VolumetricClouds) -> VolumetricClouds {
-        let mut resolved = base.clone();
-        if self.coverage.value.is_finite() && (0.0..=1.0).contains(&self.coverage.value) {
-            resolved.coverage = self.coverage.value;
+        VolumetricClouds {
+            coverage: self.coverage.value,
+            ..base.clone()
         }
-        resolved
     }
 }
 

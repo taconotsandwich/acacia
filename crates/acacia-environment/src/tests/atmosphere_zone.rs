@@ -23,7 +23,10 @@ fn world(value: AtmosphereOverride, weight: f32) -> World {
     assert!(acacia_loader::engine::handle_set_loading(&profile));
     assert!(acacia_loader::engine::handle_set_loaded(&profile, authored));
     let zone = world.spawn();
-    world.insert(zone, Zone3D::default().with_profile(profile).with_weight(weight));
+    world.insert(
+        zone,
+        Zone3D::default().with_profile(profile).with_weight(weight).unwrap(),
+    );
     world.insert(zone, WorldTransform3D::default());
     acacia_zone::engine::prepare_zones(&mut world);
     world
@@ -45,7 +48,6 @@ fn disabled_and_invalid_overrides_preserve_valid_medium_semantics() {
         haze: SettingOverride::set(-1.0),
         ..Default::default()
     };
-    assert_eq!(invalid.apply(&base), Some(base));
     assert!(acacia_zone::ZoneOverride::encode_fields(&invalid).is_err());
     // An invalid value written directly via Rust API fails checked insert and leaves profile untouched.
     let mut check_world = World::new();

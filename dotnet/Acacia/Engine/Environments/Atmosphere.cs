@@ -40,7 +40,10 @@ public sealed partial class Atmosphere : Component3D
 
     private unsafe void WriteData(FfiAtmosphere data)
     {
-        ThrowIfFailed(NativeMethods.acacia_environment_atmosphere_set(Entity, (nint)(&data)));
+        NativeErrors.ThrowIfRefused(
+            NativeMethods.acacia_environment_atmosphere_set(Entity, (nint)(&data)),
+            "Atmosphere refused the value"
+        );
     }
 
     /// <summary>World Y of the planet's surface, in metres.</summary>

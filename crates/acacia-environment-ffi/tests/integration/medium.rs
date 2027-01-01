@@ -140,7 +140,7 @@ fn medium_queries_share_the_rust_model_without_a_world() {
 
 #[test]
 fn authored_medium_queries_validate_and_use_the_authored_fields() {
-    let atmosphere = Atmosphere::default().with_haze(4.0);
+    let atmosphere = Atmosphere::default().with_haze(4.0).unwrap();
     let mut data = FfiAtmosphere::from(&atmosphere);
     let output = queried(blank_medium(), |out| {
         acacia_environment_atmosphere_medium(Some(&data), out)

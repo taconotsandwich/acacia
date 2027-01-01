@@ -135,9 +135,7 @@ fn a_batch_answers_each_position_in_order_and_counts_the_wet_ones() {
 
     let mut into = vec![None];
     assert_eq!(surfaces.sample_many_into(script_slice(&positions), &mut into), 2);
-    assert_eq!(into[0], None);
-    assert_eq!(into[1..], samples[..]);
+    assert_eq!(into, samples);
     assert_eq!(surfaces.sample_many_into(&[(Vec3::X * 20.0).to_script()], &mut into), 0);
-    assert_eq!(into.len(), 5);
-    assert_eq!(into[4], None);
+    assert_eq!(into, [None]);
 }

@@ -270,7 +270,7 @@ fn sampling_rejects_missing_buffers_and_accepts_an_empty_batch() {
 
 #[test]
 fn sampling_initializes_caller_output_storage() {
-    let surface = WaterSurface::default().with_wind_speed(0.0);
+    let surface = WaterSurface::default().with_wind_speed(0.0).unwrap();
     let mut water = Water::default();
     water_place(&mut water, [(Entity::new(1, 0), &surface, Vec3::Y * 4.0)], 0.0);
     let expected = FfiWaterSample::from(water.try_sample(Vector3::ZERO).expect("water covers the position"));

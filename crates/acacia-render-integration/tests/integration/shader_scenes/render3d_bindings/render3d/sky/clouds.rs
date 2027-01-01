@@ -37,7 +37,7 @@ pub fn qualify(gpu: &GpuDevice) {
                         if let Some(coverage) = coverage {
                             let entity = app.world.spawn();
                             app.world
-                                .insert(entity, VolumetricClouds::default().with_coverage(coverage));
+                                .insert(entity, VolumetricClouds::default().with_coverage(coverage).unwrap());
                         }
                         configure_quality(app, quality, path);
                     })
@@ -110,11 +110,17 @@ pub fn qualify_depth(gpu: &GpuDevice) {
                                 entity,
                                 VolumetricClouds::default()
                                     .with_bottom_altitude(1000.0)
+                                    .unwrap()
                                     .with_thickness(2000.0)
+                                    .unwrap()
                                     .with_coverage(1.0)
+                                    .unwrap()
                                     .with_cloud_type(1.0)
+                                    .unwrap()
                                     .with_extinction(0.5)
-                                    .with_scattering_albedo(0.0),
+                                    .unwrap()
+                                    .with_scattering_albedo(0.0)
+                                    .unwrap(),
                             );
                         }
                         configure_quality(app, quality, path);

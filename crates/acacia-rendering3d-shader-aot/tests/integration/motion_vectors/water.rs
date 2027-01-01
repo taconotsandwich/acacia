@@ -149,7 +149,9 @@ impl Scene {
             WaterSurface::default()
                 .with_kind(WaterKind::Lake)
                 .with_wind_speed(0.0)
-                .with_footprint(Vector2::splat(32.0)),
+                .unwrap()
+                .with_footprint(Vector2::splat(32.0))
+                .unwrap(),
         );
         app.world.add_component(water, Transform3D::default());
         app.world.add_component(water, WorldTransform3D::default());
@@ -350,6 +352,7 @@ fn moving_waves_keep_one_previous_field_for_all_outputs() {
         *app.world.get_component_mut::<WaterSurface>(water).unwrap() = WaterSurface::default()
             .with_kind(WaterKind::Ocean)
             .with_wind_speed(12.0)
+            .unwrap()
             .with_seed(71);
         render_probed(&mut app, &target, &gpu);
         app.world.resource_mut::<WaveClock>().0 = 3.25;

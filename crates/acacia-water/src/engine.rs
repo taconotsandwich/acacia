@@ -3,11 +3,9 @@
 use acacia_core::Entity;
 use glam::Vec3;
 
-pub use crate::buoyancy::InvalidBuoyancy;
-use crate::buoyancy::{Buoyancy, FloatingBody, WaterPush};
+use crate::buoyancy::{Buoyancy, FloatingBody, InvalidBuoyancy, WaterPush};
 use crate::spectrum::WaveSpectrum;
-pub use crate::surface::InvalidWaterSurface;
-use crate::surface::{WaterKind, WaterSurface};
+use crate::surface::{InvalidWaterSurface, WaterKind, WaterSurface};
 use crate::surfaces::Water;
 
 /// The kind's index on the C ABI boundary (`0` ocean, `1` lake).
