@@ -65,6 +65,7 @@ acacia-navigation = { path = "../acacia-navigation", optional = true }
 acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }
 acacia-net = { path = "../acacia-net", optional = true }
+acacia-physics-core = { path = "../acacia-physics-core", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-post = { path = "../acacia-post", optional = true }
@@ -226,6 +227,7 @@ acacia-video = [
 acacia-physics2d = [
     "acacia-core",
     "acacia-audio?/physics-2d",
+    "dep:acacia-physics-core",
     "dep:acacia-physics2d",
     "dimension-2d",
     "acacia-animation-core?/physics",
@@ -238,6 +240,7 @@ acacia-physics2d = [
 acacia-physics3d = [
     "acacia-core",
     "acacia-audio?/physics-3d",
+    "dep:acacia-physics-core",
     "dep:acacia-physics3d",
     "dimension-3d",
     "acacia-animation-core?/physics",

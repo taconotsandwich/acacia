@@ -30,7 +30,7 @@ fn deferred_edge_points_read_through_and_flush() {
         assert_eq!(get_shape(entity), Ok((edge, 3)));
         assert_eq!(get_points(entity), Ok(points.to_vec()));
         scope.with_mut(|world| {
-            assert_eq!(live_shape(world, entity), ColliderShape2D::Circle { radius: 1.0 });
+            assert_eq!(live_shape(world, entity), ColliderShape2D::circle(1.0));
         });
 
         end_script_overlay();
@@ -38,12 +38,7 @@ fn deferred_edge_points_read_through_and_flush() {
         scope.with_mut(flush_core_commands);
         assert_eq!(get_points(entity), Ok(points.to_vec()));
         scope.with_mut(|world| {
-            assert_eq!(
-                live_shape(world, entity),
-                ColliderShape2D::Edge {
-                    points: points.to_vec(),
-                }
-            );
+            assert_eq!(live_shape(world, entity), ColliderShape2D::edge(points.to_vec()));
         });
 
         reset_dispatch_state();
@@ -77,7 +72,7 @@ fn assert_point_buffers_refused(kind: FfiColliderShapeKind2D, buffers: &[(*const
             assert!(take_commands().is_empty(), "a rejected write must not be queued");
             scope.with_mut(|world| {
                 flush_core_commands(world);
-                assert_eq!(live_shape(world, entity), ColliderShape2D::Circle { radius: 1.0 });
+                assert_eq!(live_shape(world, entity), ColliderShape2D::circle(1.0));
             });
         }
         reset_dispatch_state();

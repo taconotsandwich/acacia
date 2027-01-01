@@ -7,7 +7,7 @@ use acacia_ecs::{Active, FixedTimestep};
 use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 
 use crate::components::{Rigidbody2D, WorldId2D};
-use crate::resources::{ForceBuffer2D, PhysicsRoutingCache2D, PhysicsSettings2D, PhysicsWorlds2D, SimulationMode2D};
+use crate::resources::{ForceBuffer2D, PhysicsRoutingCache2D, PhysicsSettings2D, PhysicsWorlds2D, SimulationMode};
 
 pub fn physics_step_2d(
     mut worlds: ResMut<PhysicsWorlds2D>,
@@ -18,7 +18,7 @@ pub fn physics_step_2d(
     fixed_timestep: Option<Res<FixedTimestep>>,
     inspection: Option<Res<PhysicsInspectionState>>,
 ) {
-    if config.simulation_mode == SimulationMode2D::Script {
+    if config.simulation_mode == SimulationMode::Script {
         return;
     }
     let _phase = PhysicsPhaseGuard::begin(inspection.as_deref(), PhysicsDimension::Dim2, PhysicsPhase::Solve);

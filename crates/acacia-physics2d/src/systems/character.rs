@@ -3,35 +3,35 @@
 
 use acacia_core::{Entity, Vector2};
 use acacia_ecs::system::param::{Query, ResMut};
-use acacia_ecs::{Active, Deactivated, IncludeInactive, Transform2D};
+use acacia_ecs::{Active, Deactivated, IncludeInactive, PhysicsLayerMask, Transform2D};
 use acacia_physics_core::{
-    CharacterHit, CharacterMotionBuffer2D, CharacterWorldQuery, CollisionFlags, PhysicsLayerMask,
-    clear_deactivated_controller_state, resolve_character_motion, update_character_controller_state,
+    CharacterHit, CharacterMotionBuffer2D, CharacterWorldQuery, CollisionFlags, clear_deactivated_controller_state,
+    resolve_character_motion, update_character_controller_state,
 };
 
 use crate::components::{CharacterController2D, CharacterShape2D, Rigidbody2D, WorldId2D};
 use crate::queries::PhysicsQueryFilter2D;
 use crate::resources::{PhysicsWorld2D, PhysicsWorlds2D};
 
+/// The collider shape a controller of `shape` sweeps; `None` for a shape
+/// that has no collider form.
 #[doc(hidden)]
-pub fn shape_to_query(shape: &CharacterShape2D) -> crate::components::ColliderShape2D {
+pub fn shape_to_query(shape: &CharacterShape2D) -> Option<crate::components::ColliderShape2D> {
     match shape {
-        CharacterShape2D::Capsule { half_height, radius } => crate::components::ColliderShape2D::Capsule {
-            half_height: *half_height,
-            radius: *radius,
-        },
-        CharacterShape2D::Box { half_extents } => crate::components::ColliderShape2D::Box {
-            half_extents: *half_extents,
-        },
+        CharacterShape2D::Capsule { half_height, radius } => {
+            Some(crate::components::ColliderShape2D::capsule(*half_height, *radius))
+        }
+        CharacterShape2D::Box { half_extents } => Some(crate::components::ColliderShape2D::box_shape(*half_extents)),
+        _ => None,
     }
 }
 
 struct WorldQuery2D<'a>(&'a PhysicsWorld2D);
 
 impl WorldQuery2D<'_> {
-    fn make_query(layers: u32, ignore: Option<Entity>) -> PhysicsQueryFilter2D {
+    fn make_query(layers: PhysicsLayerMask, ignore: Option<Entity>) -> PhysicsQueryFilter2D {
         PhysicsQueryFilter2D {
-            layers: (layers != u32::MAX).then_some(PhysicsLayerMask::new(layers)),
+            layers: (layers != PhysicsLayerMask::ALL).then_some(layers),
             ignore,
             ..PhysicsQueryFilter2D::default()
         }
@@ -44,16 +44,14 @@ impl CharacterWorldQuery<Vector2> for WorldQuery2D<'_> {
         shape: &CharacterShape2D,
         position: Vector2,
         skin_width: f32,
-        layers: u32,
+        layers: PhysicsLayerMask,
         ignore: Option<Entity>,
     ) -> Vector2 {
-        self.0.depenetration(
-            &shape_to_query(shape),
-            position,
-            0.0,
-            skin_width,
-            Self::make_query(layers, ignore),
-        )
+        let Some(shape) = shape_to_query(shape) else {
+            return Vector2::ZERO;
+        };
+        self.0
+            .depenetration(&shape, position, 0.0, skin_width, Self::make_query(layers, ignore))
     }
 
     fn shape_cast(
@@ -62,12 +60,13 @@ impl CharacterWorldQuery<Vector2> for WorldQuery2D<'_> {
         origin: Vector2,
         direction: Vector2,
         max_distance: f32,
-        layers: u32,
+        layers: PhysicsLayerMask,
         ignore: Option<Entity>,
     ) -> Option<CharacterHit<Vector2>> {
+        let shape = shape_to_query(shape)?;
         self.0
             .shape_cast(
-                &shape_to_query(shape),
+                &shape,
                 origin,
                 0.0,
                 direction,

@@ -158,11 +158,10 @@ pub use acacia_particles3d::script as particles3d;
 pub mod physics {
     pub use acacia_app::script::CollisionSettings;
     pub use acacia_core::script::{BodyType, CombineMode, PhysicsEventPhase};
-    pub use acacia_ecs::script::CollisionFilter;
-    #[cfg(feature = "acacia-physics2d")]
-    pub use acacia_physics2d::script::PhysicsLayerMask;
-    #[cfg(all(not(feature = "acacia-physics2d"), feature = "acacia-physics3d"))]
-    pub use acacia_physics3d::script::PhysicsLayerMask;
+    pub use acacia_ecs::script::{CollisionFilter, PhysicsLayerMask};
+    pub use acacia_physics_core::script::{
+        CharacterControllerError, ColliderError, JointError, JointMotor, PhysicsError, RigidbodyError,
+    };
 }
 #[cfg(feature = "acacia-physics2d")]
 pub use acacia_physics2d::script as physics2d;

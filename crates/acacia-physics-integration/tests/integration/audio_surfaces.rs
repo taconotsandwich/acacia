@@ -57,10 +57,7 @@ impl AssetLoader for MaterialLoader {
 }
 
 fn body(app: &mut App, dimension: AudioGeometryDimension, position: Vec3, layer: u8) -> Entity {
-    let filter = CollisionFilter {
-        membership: 1 << layer,
-        ..Default::default()
-    };
+    let filter = CollisionFilter::default().with_membership(1 << layer);
     match dimension {
         AudioGeometryDimension::TwoD => {
             let entity = create_node(&mut app.world, NodeDimension::D2);
@@ -75,7 +72,8 @@ fn body(app: &mut App, dimension: AudioGeometryDimension, position: Vec3, layer:
             app.world.add_component(
                 entity,
                 Collider2D::default()
-                    .with_shape(ColliderShape2D::Circle { radius: 0.2 })
+                    .with_shape(ColliderShape2D::circle(0.2))
+                    .unwrap()
                     .with_filter(filter),
             );
             entity
@@ -93,7 +91,8 @@ fn body(app: &mut App, dimension: AudioGeometryDimension, position: Vec3, layer:
             app.world.add_component(
                 entity,
                 Collider3D::default()
-                    .with_shape(ColliderShape3D::Sphere { radius: 0.2 })
+                    .with_shape(ColliderShape3D::sphere(0.2))
+                    .unwrap()
                     .with_filter(filter),
             );
             entity

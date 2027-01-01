@@ -7,7 +7,7 @@ fn spawn_free(app: &mut App, position: Vector2) -> Entity {
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        Rigidbody2D::default().with_gravity_scale(0.0).with_angular_damping(0.0),
+        Rigidbody2D::default().with_gravity_scale(0.0).unwrap().with_angular_damping(0.0).unwrap(),
     );
     app.world.insert(entity, local(position));
     app.world.insert(entity, global(position));
@@ -56,7 +56,7 @@ fn a_velocity_set_before_the_body_is_built_moves_it_from_the_first_step() {
 #[test]
 fn a_velocity_set_before_a_script_driven_step_starts_the_body() {
     let mut app = make_app();
-    app.world.resource_mut::<PhysicsSettings2D>().simulation_mode = SimulationMode2D::Script;
+    app.world.resource_mut::<PhysicsSettings2D>().simulation_mode = SimulationMode::Script;
     let entity = spawn_free(&mut app, Vector2::ZERO);
     let gone = spawn_free(&mut app, Vector2::new(5.0, 0.0));
     set_velocity_in(&mut app, 0, entity, Vector2::UNIT_X, 1.0);

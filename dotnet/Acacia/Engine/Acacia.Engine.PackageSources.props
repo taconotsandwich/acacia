@@ -177,7 +177,6 @@
     <Compile Include="Physics/CollisionFilter.cs" />
     <Compile Include="Physics/JointMotor.cs" />
     <Compile Include="Rendering/RenderLayerSettingsAsset.cs" />
-    <Compile Include="Physics/CollisionPreset.cs" />
     <Compile Include="Physics/CollisionSettingsAsset.cs" />
     <Compile Include="ManagedAbi.cs" />
     <Compile Include="ManagedBootstrapError.cs" />
@@ -1180,6 +1179,8 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH;'))))">
     <Compile Include="Cloth/Cloth.cs" />
     <Compile Include="Enablement/Cloth.g.cs" />
+    <Compile Include="Cloth/ClothConfigError.cs" />
+    <Compile Include="Cloth/ClothConfigException.cs" />
     <Compile Include="Cloth/ClothSkinningCoefficient.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS;'))))">
@@ -1658,6 +1659,18 @@
     <Compile Include="Enablement/Collider2D.g.cs" />
     <Compile Include="Physics2D/Joint2D.cs" />
     <Compile Include="Physics2D/JointKind2D.cs" />
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D;'))))">
+    <Compile Include="Physics/CharacterControllerError.cs" />
+    <Compile Include="Physics/CharacterControllerException.cs" />
+    <Compile Include="Physics/ColliderError.cs" />
+    <Compile Include="Physics/ColliderException.cs" />
+    <Compile Include="Physics/JointError.cs" />
+    <Compile Include="Physics/JointException.cs" />
+    <Compile Include="Physics/PhysicsError.cs" />
+    <Compile Include="Physics/PhysicsException.cs" />
+    <Compile Include="Physics/RigidbodyError.cs" />
+    <Compile Include="Physics/RigidbodyException.cs" />
+  </ItemGroup>
     <Compile Include="Enablement/Joint2D.g.cs" />
     <Compile Include="Physics2D/Physics2D.cs" />
     <Compile Include="Physics2D/PhysicsHit2D.cs" />
@@ -1665,7 +1678,7 @@
     <Compile Include="Physics2D/PhysicsQueryFilter2D.cs" />
     <Compile Include="Physics2D/QueryTriggerMode2D.cs" />
     <Compile Include="Physics2D/PhysicsSettings2DAsset.cs" />
-    <Compile Include="Physics2D/SimulationMode2D.cs" />
+    <Compile Include="Physics2D/SimulationMode.cs" />
     <Compile Include="Physics2D/Interpolation.cs" />
     <Compile Include="Physics2D/Rigidbody2D.cs" />
     <Compile Include="Enablement/Rigidbody2D.g.cs" />

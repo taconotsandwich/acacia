@@ -7,19 +7,44 @@
 //! backface distinction.
 
 use acacia_core::{Entity, Vector2};
-use acacia_physics_core::PhysicsLayerMask;
+use acacia_ecs::PhysicsLayerMask;
 
 /// Filter for physics queries. `None` for `layers` means "all layers".
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub struct PhysicsQueryFilter2D {
     pub layers: Option<PhysicsLayerMask>,
     pub trigger_mode: QueryTriggerMode2D,
     pub ignore: Option<Entity>,
 }
 
+impl PhysicsQueryFilter2D {
+    /// This filter seeing only colliders that are on a layer of `layers`.
+    #[must_use]
+    pub fn with_layers(mut self, layers: PhysicsLayerMask) -> Self {
+        self.layers = Some(layers);
+        self
+    }
+
+    /// This filter with the trigger rule `trigger_mode`.
+    #[must_use]
+    pub fn with_trigger_mode(mut self, trigger_mode: QueryTriggerMode2D) -> Self {
+        self.trigger_mode = trigger_mode;
+        self
+    }
+
+    /// This filter not seeing the colliders of `entity`.
+    #[must_use]
+    pub fn with_ignore(mut self, entity: Entity) -> Self {
+        self.ignore = Some(entity);
+        self
+    }
+}
+
 /// Whether queries should hit sensor (trigger) colliders. `UseGlobal` resolves
 /// to `Collide`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum QueryTriggerMode2D {
     #[default]
     UseGlobal,
@@ -29,6 +54,7 @@ pub enum QueryTriggerMode2D {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct PhysicsHit2D {
     pub entity: Entity,
     pub point: Vector2,
@@ -37,6 +63,7 @@ pub struct PhysicsHit2D {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PhysicsOverlap2D {
     pub entity: Entity,
 }

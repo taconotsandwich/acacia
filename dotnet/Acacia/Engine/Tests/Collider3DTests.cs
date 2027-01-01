@@ -121,7 +121,7 @@ public class Collider3DTests
     public void Shape_WithAValidMesh_ReachesTheNativeLayer()
     {
         // With no world installed the native side reports an error, which surfaces as the
-        // physics-failure InvalidOperationException: the shape crossed the boundary.
+        // plain physics failure: the shape crossed the boundary.
         if (
             !NativeFfiFixture.IsAvailable(
                 "physics3d.collider-shape",

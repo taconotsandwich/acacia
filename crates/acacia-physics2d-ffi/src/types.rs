@@ -3,8 +3,10 @@
 //! structs in [`crate::ffi_types`].
 
 use acacia_core::BodyType;
+use acacia_physics_core::RigidbodyError;
 use acacia_physics2d::components::{Interpolation, Rigidbody2D};
-use acacia_scripting_core::ffi::validation::{invalid_arg, require_non_negative, require_positive};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::validation::invalid_arg;
 use acacia_scripting_core::{FfiBodyType, StatusCode};
 
 use crate::ffi_types::{FfiBVec2, FfiRigidbody2D};
@@ -30,8 +32,8 @@ fn interpolation_from_u8(value: u8) -> Result<Interpolation, StatusCode> {
 
 fn interpolation_to_u8(value: Interpolation) -> u8 {
     match value {
-        Interpolation::None => 0,
         Interpolation::Interpolate => 1,
+        _ => 0,
     }
 }
 
@@ -59,7 +61,7 @@ pub fn rigidbody_to_ffi(rb: Rigidbody2D) -> FfiRigidbody2D {
 }
 
 pub fn rigidbody_from_ffi(ffi: FfiRigidbody2D) -> Result<Rigidbody2D, StatusCode> {
-    let mut rb = Rigidbody2D::default()
+    let rb = Rigidbody2D::default()
         .with_body_type(body_type_from_ffi(ffi.body_type)?)
         .with_freeze_rotation(ffi.freeze_rotation != 0)
         .with_freeze_position(acacia_core::BVec2::new(
@@ -69,17 +71,13 @@ pub fn rigidbody_from_ffi(ffi: FfiRigidbody2D) -> Result<Rigidbody2D, StatusCode
         .with_ccd_enabled(ffi.ccd_enabled != 0)
         .with_world_id(ffi.world_id)
         .with_interpolation(interpolation_from_u8(ffi.interpolation)?);
-    rb.set_gravity_scale(require_non_negative(ffi.gravity_scale, "2D rigidbody gravity scale")?);
-    rb.set_linear_damping(require_non_negative(ffi.linear_damping, "2D rigidbody linear damping")?);
-    rb.set_angular_damping(require_non_negative(
-        ffi.angular_damping,
-        "2D rigidbody angular damping",
-    )?);
-    let mass_override = if ffi.has_mass_override != 0 {
-        Some(require_positive(ffi.mass_override, "2D rigidbody mass override")?)
-    } else {
-        None
-    };
-    rb.set_mass_override(mass_override);
-    Ok(rb)
+    let mass_override = (ffi.has_mass_override != 0).then_some(ffi.mass_override);
+    rb.with_gravity_scale(ffi.gravity_scale)
+        .and_then(|rb| rb.with_linear_damping(ffi.linear_damping))
+        .and_then(|rb| rb.with_angular_damping(ffi.angular_damping))
+        .and_then(|rb| rb.with_mass_override(mass_override))
+        .map_err(|error: RigidbodyError| {
+            set_last_error(&error.to_string());
+            StatusCode::InvalidArgument
+        })
 }

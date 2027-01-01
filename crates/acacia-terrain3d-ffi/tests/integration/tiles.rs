@@ -627,10 +627,7 @@ fn create_tile_on_asset_listed_cell_is_already_exists() {
             collision_resolution: 0,
             friction: 1.0,
             restitution: 0.0,
-            collision_filter: acacia_ecs::CollisionFilter {
-                membership: u32::MAX,
-                mask: u32::MAX,
-            },
+            collision_filter: acacia_ecs::CollisionFilter::new(u32::MAX, u32::MAX),
             tiles: std::collections::BTreeMap::from([([0, 0], listed_tile_id)]),
         },
     );
@@ -694,10 +691,7 @@ fn update_tile_on_asset_listed_cell_changes_running_copy_only() {
             collision_resolution: 0,
             friction: 1.0,
             restitution: 0.0,
-            collision_filter: acacia_ecs::CollisionFilter {
-                membership: u32::MAX,
-                mask: u32::MAX,
-            },
+            collision_filter: acacia_ecs::CollisionFilter::new(u32::MAX, u32::MAX),
             tiles: std::collections::BTreeMap::from([([0, 0], listed_tile_id)]),
         },
     );

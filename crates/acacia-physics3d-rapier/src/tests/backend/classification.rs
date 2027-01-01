@@ -26,12 +26,9 @@ fn every_query_matches_membership_independently_of_contact_mask() {
             );
             step_world(&mut backend, 1);
             for layer_mask in [0, 1, 2, 1 << 31, u32::MAX] {
-                let query = PhysicsQueryFilter3D {
-                    layers: Some(acacia_physics3d::PhysicsLayerMask::new(layer_mask)),
-                    ..Default::default()
-                };
+                let query = PhysicsQueryFilter3D::default().with_layers(acacia_ecs::PhysicsLayerMask::new(layer_mask));
                 let expected = membership & layer_mask != 0;
-                let shape = ColliderShape3D::Sphere { radius: 0.5 };
+                let shape = ColliderShape3D::sphere(0.5);
                 let found = [
                     backend.raycast(Vector3::ZERO, Vector3::UNIT_X, 10.0, query).is_some(),
                     !backend

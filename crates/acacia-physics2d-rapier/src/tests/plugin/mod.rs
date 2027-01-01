@@ -11,16 +11,20 @@ use acacia_physics2d::components::{
 };
 use acacia_physics2d::events::{CollisionEvent2D, TriggerEvent2D};
 use acacia_physics2d::queries::PhysicsQueryFilter2D;
-use acacia_physics2d::resources::{ForceBuffer2D, PhysicsSettings2D, PhysicsWorlds2D, SimulationMode2D};
+use acacia_physics2d::resources::{ForceBuffer2D, PhysicsSettings2D, PhysicsWorlds2D, SimulationMode};
 
 use crate::backend::RapierBackend2D;
 
 fn circle(radius: f32) -> Collider2D {
-    Collider2D::default().with_shape(ColliderShape2D::Circle { radius })
+    Collider2D::default()
+        .with_shape(ColliderShape2D::circle(radius))
+        .unwrap()
 }
 
 fn rect(half_extents: Vector2) -> Collider2D {
-    Collider2D::default().with_shape(ColliderShape2D::Box { half_extents })
+    Collider2D::default()
+        .with_shape(ColliderShape2D::box_shape(half_extents))
+        .unwrap()
 }
 
 fn make_app() -> App {
@@ -101,7 +105,8 @@ fn inspection_provider_captures_2d_bodies_colliders_joints_and_step_stats() {
         Joint2D::default()
             .with_body_a(a)
             .with_body_b(b)
-            .with_kind(JointKind2D::Fixed),
+            .with_kind(JointKind2D::Fixed)
+            .unwrap(),
     );
 
     app.update();

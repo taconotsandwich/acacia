@@ -91,11 +91,11 @@ impl RapierBackend3D {
                 ));
             },
             |entity_a, entity_b| {
-                pending_triggers.push(TriggerEvent3D {
+                pending_triggers.push(acacia_physics3d::engine::trigger_event_3d(
                     entity_a,
                     entity_b,
-                    phase: PhysicsEventPhase::Exit,
-                });
+                    PhysicsEventPhase::Exit,
+                ));
             },
         );
     }

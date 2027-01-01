@@ -9,7 +9,7 @@ pub mod queries;
 pub mod resources;
 pub mod systems;
 
-pub use acacia_physics_core::{JointMotor, PhysicsLayerMask, PhysicsLiveEntities};
+pub use acacia_physics_core::PhysicsLiveEntities;
 pub use backend::PhysicsBackend3D;
 pub use components::{
     CharacterController3D, CharacterShape3D, Collider3D, ColliderShape3D, Joint3D, JointKind3D, Rigidbody3D,

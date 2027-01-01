@@ -61,7 +61,7 @@ fn spawn_vertical_entity(app: &mut App, mesh_id: AssetId, material_id: AssetId) 
 }
 
 fn vertical_collider() -> Collider3D {
-    Collider3D::default().with_shape(ColliderShape3D::Sphere { radius: 0.5 })
+    Collider3D::default().with_shape(ColliderShape3D::sphere(0.5)).unwrap()
 }
 
 fn spawn_camera(app: &mut App) -> Entity {

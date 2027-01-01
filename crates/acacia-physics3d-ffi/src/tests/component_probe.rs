@@ -21,10 +21,9 @@ fn registered_probe_exposes_3d_physics_components() {
     let capsule = world.spawn();
     world.add_component(
         capsule,
-        Collider3D::default().with_shape(ColliderShape3D::Capsule {
-            half_height: 1.0,
-            radius: 0.5,
-        }),
+        Collider3D::default()
+            .with_shape(ColliderShape3D::capsule(1.0, 0.5))
+            .unwrap(),
     );
 
     let spring = world.spawn();
@@ -33,11 +32,8 @@ fn registered_probe_exposes_3d_physics_components() {
         Joint3D::default()
             .with_body_a(body)
             .with_body_b(capsule)
-            .with_kind(JointKind3D::Spring {
-                rest_length: 1.0,
-                stiffness: 10.0,
-                damping: 1.0,
-            }),
+            .with_kind(JointKind3D::spring(1.0, 10.0, 1.0))
+            .unwrap(),
     );
 
     assert_eq!(managed_component_exists(&world, body, RIGIDBODY_3D_KIND), Some(true));

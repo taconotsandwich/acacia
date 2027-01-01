@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum BodyType {
     #[default]
     #[serde(alias = "Dynamic")]
@@ -32,6 +33,7 @@ impl BodyType {
 /// rule wins when two materials disagree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum CombineMode {
     #[default]
     Average = 0,
@@ -80,6 +82,7 @@ impl CombineMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum PhysicsEventPhase {
     /// The collision or trigger overlap began in this physics step.
     Enter = 0,

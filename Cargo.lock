@@ -54,6 +54,7 @@ dependencies = [
  "acacia-node",
  "acacia-particles2d",
  "acacia-particles3d",
+ "acacia-physics-core",
  "acacia-physics2d",
  "acacia-physics3d",
  "acacia-post",

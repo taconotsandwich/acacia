@@ -12,6 +12,8 @@ use acacia_ecs::Component;
 #[cfg(feature = "physics-2d")]
 use acacia_ecs::{Active, Parent, World, WorldTransform2D};
 #[cfg(feature = "physics-2d")]
+use acacia_physics2d::engine::apply_set_collider_shape;
+#[cfg(feature = "physics-2d")]
 use acacia_physics2d::{Collider2D, ColliderShape2D};
 #[cfg(feature = "physics-2d")]
 use glam::Vec2;
@@ -192,7 +194,7 @@ fn sync_skeleton_colliders_impl(world: &mut World) {
 fn apply_active_polygon(world: &mut World, entity: Entity, is_trigger: bool, vertices: &[Vec2]) {
     let existing = world.get_component::<Collider2D>(entity).map(|collider| {
         let same_shape =
-            matches!(collider.shape(), ColliderShape2D::Polygon { vertices: cur } if glam_slice(cur) == vertices);
+            matches!(collider.shape(), ColliderShape2D::Polygon { vertices: cur, .. } if glam_slice(cur) == vertices);
         let same_trigger = collider.is_trigger() == is_trigger;
         (same_shape, same_trigger)
     });
@@ -203,9 +205,7 @@ fn apply_active_polygon(world: &mut World, entity: Entity, is_trigger: bool, ver
                 && let Some(mut collider) = world.get_component_mut::<Collider2D>(entity)
             {
                 if !same_shape {
-                    collider.set_shape(ColliderShape2D::Polygon {
-                        vertices: script_slice(vertices).to_vec(),
-                    });
+                    apply_set_collider_shape(&mut collider, ColliderShape2D::polygon(script_slice(vertices).to_vec()));
                 }
                 if !same_trigger {
                     collider.set_is_trigger(is_trigger);
@@ -215,14 +215,9 @@ fn apply_active_polygon(world: &mut World, entity: Entity, is_trigger: bool, ver
         }
         None => {
             world.register_component::<Collider2D>("Collider2D");
-            world.add_component(
-                entity,
-                Collider2D::default()
-                    .with_shape(ColliderShape2D::Polygon {
-                        vertices: script_slice(vertices).to_vec(),
-                    })
-                    .with_is_trigger(is_trigger),
-            );
+            let mut collider = Collider2D::default().with_is_trigger(is_trigger);
+            apply_set_collider_shape(&mut collider, ColliderShape2D::polygon(script_slice(vertices).to_vec()));
+            world.add_component(entity, collider);
         }
     }
 }

@@ -32,11 +32,13 @@ impl PhysicsBackend3D for StepGround {
         );
         let height = if origin.x < self.split_x { self.left } else { self.right }?;
         let distance = (height - origin.y) / direction.y;
-        (0.0..=max_distance).contains(&distance).then(|| PhysicsHit3D {
-            entity: Entity::new(1, 1),
-            point: origin + direction * distance,
-            normal: Vector3::UNIT_Y,
-            distance,
+        (0.0..=max_distance).contains(&distance).then(|| {
+            acacia_physics3d::engine::physics_hit_3d(
+                Entity::new(1, 1),
+                origin + direction * distance,
+                Vector3::UNIT_Y,
+                distance,
+            )
         })
     }
 

@@ -112,9 +112,13 @@ fn scene(app: &mut App, body_type: BodyType, weight: f32) -> (Entity, Entity) {
         Rigidbody3D::default()
             .with_body_type(body_type)
             .with_gravity_scale(0.0)
+            .unwrap()
             .with_linear_damping(0.0)
+            .unwrap()
             .with_angular_damping(0.0)
-            .with_mass_override(Some(1.0)),
+            .unwrap()
+            .with_mass_override(Some(1.0))
+            .unwrap(),
     );
     set_transform(
         app,
@@ -469,7 +473,8 @@ fn a_dynamic_body_given_its_first_world_transform_before_physics_sync_keeps_its_
     app.world
         .get_component_mut::<Rigidbody3D>(body)
         .unwrap()
-        .set_gravity_scale(1.0);
+        .set_gravity_scale(1.0)
+        .unwrap();
     assert!(app.world.remove_component::<Transform3D>(body));
     assert!(app.world.remove_component::<WorldTransform3D>(body));
     let local = Transform3D::identity()
@@ -516,7 +521,8 @@ fn inactive_controller_body_transformed_before_physics_sync_keeps_offset() {
     app.world
         .get_component_mut::<Rigidbody3D>(body)
         .unwrap()
-        .set_gravity_scale(1.0);
+        .set_gravity_scale(1.0)
+        .unwrap();
     assert!(app.world.remove_component::<Transform3D>(body));
     assert!(app.world.remove_component::<WorldTransform3D>(body));
     app.world.set_active(controller, false);

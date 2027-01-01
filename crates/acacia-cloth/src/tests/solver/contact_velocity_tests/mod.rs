@@ -66,7 +66,9 @@ fn simulation_app() -> App {
 /// A body carrying a sphere collider of `radius`, to be listed by a cloth.
 fn sphere_body(app: &mut App, radius: f32) -> Entity {
     let body = app.world.spawn();
-    let collider = Collider3D::default().with_shape(ColliderShape3D::Sphere { radius });
+    let collider = Collider3D::default()
+        .with_shape(ColliderShape3D::sphere(radius))
+        .unwrap();
     app.world.insert(body, collider);
     body
 }

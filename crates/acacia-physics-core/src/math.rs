@@ -45,6 +45,8 @@ pub trait PhysicsVector:
     fn length_squared(self) -> f32;
     fn normalize_or_zero(self) -> Self;
     fn is_finite(self) -> bool;
+    /// Whether every component is finite and greater than zero.
+    fn is_all_positive(self) -> bool;
 }
 
 impl PhysicsVector for Vector2 {
@@ -79,6 +81,10 @@ impl PhysicsVector for Vector2 {
     fn is_finite(self) -> bool {
         Vector2::is_finite(self)
     }
+
+    fn is_all_positive(self) -> bool {
+        Vector2::is_finite(self) && self.x > 0.0 && self.y > 0.0
+    }
 }
 
 impl PhysicsVector for Vector3 {
@@ -112,5 +118,9 @@ impl PhysicsVector for Vector3 {
 
     fn is_finite(self) -> bool {
         Vector3::is_finite(self)
+    }
+
+    fn is_all_positive(self) -> bool {
+        Vector3::is_finite(self) && self.x > 0.0 && self.y > 0.0 && self.z > 0.0
     }
 }

@@ -124,7 +124,8 @@ fn trigger_enter_reaches_the_ecs_event_stream() {
     app.world.insert(sensor, make_global_transform(Vector3::ZERO));
 
     let mover = app.world.spawn();
-    app.world.insert(mover, Rigidbody3D::default().with_gravity_scale(0.0));
+    app.world
+        .insert(mover, Rigidbody3D::default().with_gravity_scale(0.0).unwrap());
     app.world.insert(mover, sphere_collider(0.5));
     app.world.insert(mover, make_transform(Vector3::new(0.5, 0.0, 0.0)));
     app.world
@@ -166,4 +167,25 @@ fn publishing_leaves_the_physics_world_buffers_empty() {
         physics_world.trigger_events().is_empty(),
         "trigger buffer must be empty after publishing"
     );
+}
+
+#[test]
+fn contact_normals_point_from_the_first_entity_to_the_second() {
+    let (mut app, ball, _) = make_ball_on_floor(ticking_app(), 3.0);
+    let mut seen = 0;
+    for _ in 0..300 {
+        app.update();
+        let events = app
+            .world
+            .read_events::<CollisionEvent3D>()
+            .expect("the plugin adds the stream");
+        for event in events.iter() {
+            let up = if event.entity_b == ball { 1.0 } else { -1.0 };
+            for contact in event.contacts() {
+                assert!(contact.normal.y * up > 0.9, "{event:?}");
+                seen += 1;
+            }
+        }
+    }
+    assert!(seen > 0, "the ball must touch the floor");
 }

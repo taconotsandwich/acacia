@@ -44,7 +44,7 @@ public sealed class ClothTests
         Assert.Equal(0f, written.Friction);
         Assert.Equal(0f, written.SelfCollisionDistance);
         Assert.Equal(0f, written.WorldCollisionDistance);
-        Assert.Equal(10u, written.SolverFrequency);
+        Assert.Equal(10, written.SolverFrequency);
 
         written.StretchStiffness = 0.75f;
         written.BendStiffness = 0.5f;
@@ -55,7 +55,7 @@ public sealed class ClothTests
         written.Friction = 0.125f;
         written.SelfCollisionDistance = 0.02f;
         written.WorldCollisionDistance = 0.04f;
-        written.SolverFrequency = 24u;
+        written.SolverFrequency = 24;
 
         // A second wrapper of the entity holds nothing of its own, so it can only show the component's values.
         var read = new ClothComponent(node.Entity);
@@ -68,13 +68,13 @@ public sealed class ClothTests
         Assert.Equal(0.125f, read.Friction);
         Assert.Equal(0.02f, read.SelfCollisionDistance);
         Assert.Equal(0.04f, read.WorldCollisionDistance);
-        Assert.Equal(24u, read.SolverFrequency);
+        Assert.Equal(24, read.SolverFrequency);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => written.Damping = 1.01f);
         Assert.Throws<ArgumentOutOfRangeException>(() => written.SolverFrequency = 0);
         Assert.Throws<ArgumentOutOfRangeException>(() => written.Gravity = new Vector3(float.NaN, 0f, 0f));
         Assert.Equal(0.25f, written.Damping);
-        Assert.Equal(24u, written.SolverFrequency);
+        Assert.Equal(24, written.SolverFrequency);
         Assert.Equal(new Vector3(0f, -1.62f, 0.5f), written.Gravity);
     }
 }

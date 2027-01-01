@@ -43,12 +43,12 @@ fn sea(count: usize, buoyant: bool) -> (App, Vec<Entity>) {
             app.world.insert(raft, transform);
             app.world.insert(raft, transform.to_world());
             app.world
-                .insert(raft, Rigidbody3D::default().with_mass_override(Some(1_000.0)));
+                .insert(raft, Rigidbody3D::default().with_mass_override(Some(1_000.0)).unwrap());
             app.world.insert(
                 raft,
-                Collider3D::default().with_shape(ColliderShape3D::Box {
-                    half_extents: (RAFT * 0.5).to_script(),
-                }),
+                Collider3D::default()
+                    .with_shape(ColliderShape3D::box_shape((RAFT * 0.5).to_script()))
+                    .unwrap(),
             );
             app.world
                 .insert(raft, Buoyancy::default().with_size(RAFT.to_script()).with_drag(4.0));

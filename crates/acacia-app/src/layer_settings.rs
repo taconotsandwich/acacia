@@ -188,13 +188,7 @@ impl SettingsProvider for CollisionSettings {
                         .and_then(|value| u32::try_from(value).ok())
                         .ok_or_else(|| invalid("presets", format!("'{name}.{key}' must be a u32")))
                 };
-                presets.insert(
-                    name.clone(),
-                    CollisionFilter {
-                        membership: read("membership")?,
-                        mask: read("mask")?,
-                    },
-                );
+                presets.insert(name.clone(), CollisionFilter::new(read("membership")?, read("mask")?));
             }
         }
         Ok(Self {
@@ -263,8 +257,11 @@ impl AuthoringSettingsProvider for CollisionSettings {
         let mut presets = Table::new();
         for (name, filter) in &self.presets {
             let mut fields = Table::new();
-            fields.insert("membership".to_string(), Value::Integer(filter.membership.into()));
-            fields.insert("mask".to_string(), Value::Integer(filter.mask.into()));
+            fields.insert(
+                "membership".to_string(),
+                Value::Integer(filter.membership.value().into()),
+            );
+            fields.insert("mask".to_string(), Value::Integer(filter.mask.value().into()));
             presets.insert(name.clone(), Value::Table(fields));
         }
         table.insert("presets".to_string(), Value::Table(presets));

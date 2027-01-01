@@ -9,7 +9,7 @@ namespace Acacia.Engine.Physics3D;
 /// 3D rigid body component. Wraps the native <c>Rigidbody3D</c>.
 /// </summary>
 /// <remarks>
-/// Every member throws <see cref="InvalidOperationException"/> when the entity is gone or has no rigidbody. The
+/// Every member throws <see cref="RigidbodyException"/> when the entity is gone or has no rigidbody. The
 /// physics body is created by the next physics step after the component is added; the settings and the velocities
 /// work before that.
 /// </remarks>
@@ -131,7 +131,8 @@ public sealed partial class Rigidbody3D : Component3D
         Vec3 nativeForce = ToVec3(PhysicsGuards.RequireFinite(force, nameof(force)));
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_rigidbody3d_add_force(Entity, (nint)(&nativeForce)),
-            "Failed to add a force to Rigidbody3D"
+            "Failed to add a force to Rigidbody3D",
+            RigidbodyException.From
         );
     }
 
@@ -141,7 +142,8 @@ public sealed partial class Rigidbody3D : Component3D
         Vec3 nativeImpulse = ToVec3(PhysicsGuards.RequireFinite(impulse, nameof(impulse)));
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_rigidbody3d_add_impulse(Entity, (nint)(&nativeImpulse)),
-            "Failed to add an impulse to Rigidbody3D"
+            "Failed to add an impulse to Rigidbody3D",
+            RigidbodyException.From
         );
     }
 
@@ -151,7 +153,8 @@ public sealed partial class Rigidbody3D : Component3D
         Vec3 nativeTorque = ToVec3(PhysicsGuards.RequireFinite(torque, nameof(torque)));
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_rigidbody3d_add_torque(Entity, (nint)(&nativeTorque)),
-            "Failed to add a torque to Rigidbody3D"
+            "Failed to add a torque to Rigidbody3D",
+            RigidbodyException.From
         );
     }
 
@@ -161,7 +164,8 @@ public sealed partial class Rigidbody3D : Component3D
         Vec3 nativeImpulse = ToVec3(PhysicsGuards.RequireFinite(impulse, nameof(impulse)));
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_rigidbody3d_add_torque_impulse(Entity, (nint)(&nativeImpulse)),
-            "Failed to add a torque impulse to Rigidbody3D"
+            "Failed to add a torque impulse to Rigidbody3D",
+            RigidbodyException.From
         );
     }
 
@@ -172,7 +176,8 @@ public sealed partial class Rigidbody3D : Component3D
         Vec3 nativePosition = ToVec3(PhysicsGuards.RequireFinite(position, nameof(position)));
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_rigidbody3d_add_force_at_point(Entity, (nint)(&nativeForce), (nint)(&nativePosition)),
-            "Failed to add a force at a position to Rigidbody3D"
+            "Failed to add a force at a position to Rigidbody3D",
+            RigidbodyException.From
         );
     }
 
@@ -187,7 +192,8 @@ public sealed partial class Rigidbody3D : Component3D
                 (nint)(&nativeImpulse),
                 (nint)(&nativePosition)
             ),
-            "Failed to add an impulse at a position to Rigidbody3D"
+            "Failed to add an impulse at a position to Rigidbody3D",
+            RigidbodyException.From
         );
     }
 
@@ -203,14 +209,16 @@ public sealed partial class Rigidbody3D : Component3D
                 Entity,
                 NativeMethods.acacia_rigidbody3d_get_linear_velocity,
                 "Failed to read Rigidbody3D.LinearVelocity",
-                nameof(LinearVelocity)
+                nameof(LinearVelocity),
+                RigidbodyException.From
             );
         set
         {
             Vec3 velocity = ToVec3(PhysicsGuards.RequireFinite(value, nameof(value)));
             PhysicsGuards.ThrowIfFailed(
                 NativeMethods.acacia_rigidbody3d_set_linear_velocity(Entity, (nint)(&velocity)),
-                "Failed to set Rigidbody3D.LinearVelocity"
+                "Failed to set Rigidbody3D.LinearVelocity",
+                RigidbodyException.From
             );
         }
     }
@@ -227,14 +235,16 @@ public sealed partial class Rigidbody3D : Component3D
                 Entity,
                 NativeMethods.acacia_rigidbody3d_get_angular_velocity,
                 "Failed to read Rigidbody3D.AngularVelocity",
-                nameof(AngularVelocity)
+                nameof(AngularVelocity),
+                RigidbodyException.From
             );
         set
         {
             Vec3 velocity = ToVec3(PhysicsGuards.RequireFinite(value, nameof(value)));
             PhysicsGuards.ThrowIfFailed(
                 NativeMethods.acacia_rigidbody3d_set_angular_velocity(Entity, (nint)(&velocity)),
-                "Failed to set Rigidbody3D.AngularVelocity"
+                "Failed to set Rigidbody3D.AngularVelocity",
+                RigidbodyException.From
             );
         }
     }
@@ -245,7 +255,8 @@ public sealed partial class Rigidbody3D : Component3D
         Vec3 nativeTarget = ToVec3(PhysicsGuards.RequireFinite(target, nameof(target)));
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_rigidbody3d_move_position(Entity, (nint)(&nativeTarget)),
-            "Failed to move Rigidbody3D to a position"
+            "Failed to move Rigidbody3D to a position",
+            RigidbodyException.From
         );
     }
 
@@ -262,7 +273,8 @@ public sealed partial class Rigidbody3D : Component3D
         };
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_rigidbody3d_move_rotation(Entity, (nint)(&nativeTarget)),
-            "Failed to move Rigidbody3D to a rotation"
+            "Failed to move Rigidbody3D to a rotation",
+            RigidbodyException.From
         );
     }
 
@@ -277,7 +289,8 @@ public sealed partial class Rigidbody3D : Component3D
             float mass;
             PhysicsGuards.ThrowIfFailed(
                 NativeMethods.acacia_rigidbody3d_get_mass(Entity, (nint)(&mass)),
-                "Failed to read Rigidbody3D.Mass"
+                "Failed to read Rigidbody3D.Mass",
+                RigidbodyException.From
             );
             return mass;
         }
@@ -290,7 +303,8 @@ public sealed partial class Rigidbody3D : Component3D
             Entity,
             NativeMethods.acacia_rigidbody3d_get_center_of_mass,
             "Failed to read Rigidbody3D.CenterOfMass",
-            nameof(CenterOfMass)
+            nameof(CenterOfMass),
+            RigidbodyException.From
         );
 
     /// <summary>Whether the rigidbody is currently sleeping (inactive due to no forces).</summary>
@@ -300,25 +314,32 @@ public sealed partial class Rigidbody3D : Component3D
             Entity,
             NativeMethods.acacia_rigidbody3d_is_sleeping,
             "Failed to read Rigidbody3D.IsSleeping",
-            nameof(IsSleeping)
+            nameof(IsSleeping),
+            RigidbodyException.From
         );
 
     /// <summary>Wake up a sleeping rigidbody, forcing it to participate in physics again.</summary>
     public void WakeUp() =>
-        PhysicsGuards.ThrowIfFailed(NativeMethods.acacia_rigidbody3d_wake_up(Entity), "Failed to wake up Rigidbody3D");
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_rigidbody3d_wake_up(Entity),
+            "Failed to wake up Rigidbody3D",
+            RigidbodyException.From
+        );
 
     /// <summary>Put the rigidbody to sleep.</summary>
     public void Sleep() =>
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_rigidbody3d_sleep(Entity),
-            "Failed to put Rigidbody3D to sleep"
+            "Failed to put Rigidbody3D to sleep",
+            RigidbodyException.From
         );
 
     private FfiRigidbody3D ReadData() =>
         PhysicsGuards.ReadNativeStruct<FfiRigidbody3D>(
             Entity,
             NativeMethods.acacia_rigidbody3d_get,
-            "Failed to read Rigidbody3D"
+            "Failed to read Rigidbody3D",
+            RigidbodyException.From
         );
 
     private void WriteData(in FfiRigidbody3D data) =>
@@ -326,7 +347,8 @@ public sealed partial class Rigidbody3D : Component3D
             Entity,
             in data,
             NativeMethods.acacia_rigidbody3d_set,
-            "Failed to write Rigidbody3D"
+            "Failed to write Rigidbody3D",
+            RigidbodyException.From
         );
 
     private static Vec3 ToVec3(Vector3 value) =>

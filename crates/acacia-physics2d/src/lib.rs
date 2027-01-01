@@ -14,7 +14,6 @@ pub mod queries;
 pub mod resources;
 pub mod systems;
 
-pub use acacia_physics_core::PhysicsLayerMask;
 pub use app_ext::AppPhysicsExt2D;
 pub use backend::PhysicsBackend2D;
 pub use components::{
@@ -29,7 +28,7 @@ pub use node_descriptors::{
 pub use queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryTriggerMode2D};
 pub use resources::{
     ForceBuffer2D, ForceEntry2D, PhysicsBackendFactory2D, PhysicsSettings2D, PhysicsWorld2D, PhysicsWorlds2D,
-    SimulationMode2D, register_physics_2d_inspection,
+    SimulationMode, register_physics_2d_inspection,
 };
 pub use systems::{
     PhysicsSyncScratch2D, character_clear_deactivated_2d, character_move_2d, joint_break_check_2d, joint_sync_2d,

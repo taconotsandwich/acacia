@@ -8,9 +8,11 @@ macro_rules! define_rapier_core_impl {
         $tangent_ty:ty,
         $tangent_zero:expr,
         $extract_tangent:expr,
-        $accumulate_tangent:expr
+        $accumulate_tangent:expr,
+        $swap_tangent:expr
     ) => {
         use acacia_core::{BodyType, CombineMode, Entity, PhysicsEventPhase};
+        use acacia_physics_core::engine::contact_point;
         use acacia_physics_core::{Collider as EcsCollider, ContactPoint, PhysicsLiveEntities, PhysicsVector};
         use hashbrown::{HashMap, HashSet};
         use smallvec::SmallVec;
@@ -24,10 +26,10 @@ macro_rules! define_rapier_core_impl {
         /// Map a [`CombineMode`] to Rapier's `CoefficientCombineRule`.
         pub fn combine_rule(mode: CombineMode) -> CoefficientCombineRule {
             match mode {
-                CombineMode::Average => CoefficientCombineRule::Average,
                 CombineMode::Minimum => CoefficientCombineRule::Min,
                 CombineMode::Maximum => CoefficientCombineRule::Max,
                 CombineMode::Multiply => CoefficientCombineRule::Multiply,
+                _ => CoefficientCombineRule::Average,
             }
         }
 
@@ -36,7 +38,7 @@ macro_rules! define_rapier_core_impl {
             match bt {
                 BodyType::Dynamic => RigidBodyType::Dynamic,
                 BodyType::Kinematic => RigidBodyType::KinematicPositionBased,
-                BodyType::Static => RigidBodyType::Fixed,
+                _ => RigidBodyType::Fixed,
             }
         }
 
@@ -45,8 +47,8 @@ macro_rules! define_rapier_core_impl {
         pub fn interaction_groups<V: PhysicsVector, S>(collider: Option<&EcsCollider<V, S>>) -> InteractionGroups {
             let filter = collider.map(EcsCollider::filter).unwrap_or_default();
             InteractionGroups::new(
-                Group::from_bits_retain(filter.membership),
-                Group::from_bits_retain(filter.mask),
+                Group::from_bits_retain(filter.membership.value()),
+                Group::from_bits_retain(filter.mask.value()),
                 InteractionTestMode::And,
             )
         }
@@ -496,7 +498,8 @@ macro_rules! define_rapier_core_impl {
             /// A continuing pair whose colliders are both at rest stays in its
             /// active set and sends no Stay.
             /// A collision's relative velocity is the second entity's body
-            /// velocity minus the first's, both as the step began.
+            /// velocity minus the first's, both as the step began. Its contact
+            /// normals point from the first entity to the second.
             pub fn collect_events<C, T>(
                 &mut self,
                 canonicalize_pair: bool,
@@ -544,12 +547,20 @@ macro_rules! define_rapier_core_impl {
                         PhysicsEventPhase::Enter
                     };
 
+                    let (ea, eb) = if canonicalize_pair {
+                        ordered_pair(entity_a, entity_b)
+                    } else {
+                        (entity_a, entity_b)
+                    };
+                    let swapped = ea != entity_a;
+
                     let mut contact_points: SmallVec<[ContactPoint<$vec_ty>; 4]> = SmallVec::new();
                     let mut total_normal_impulse = 0.0_f32;
                     let mut total_tangent_impulse = $tangent_zero;
 
                     for manifold in pair.solver_manifolds() {
                         let normal = $from_vec(manifold.data.normal);
+                        let normal = if swapped { -normal } else { normal };
                         let pose_a = manifold.subshape_pos1().prepend_to(collider_a.position());
                         let pose_b = manifold.subshape_pos2().prepend_to(collider_b.position());
                         for sc in &manifold.data.solver_contacts {
@@ -558,28 +569,26 @@ macro_rules! define_rapier_core_impl {
                                 continue;
                             };
                             let position = (pose_a * point.local_p1).midpoint(pose_b * point.local_p2);
-                            contact_points.push(ContactPoint {
-                                position: $from_vec(position),
+                            contact_points.push(contact_point(
+                                $from_vec(position),
                                 normal,
-                                penetration: -sc.dist,
-                                normal_impulse: point.data.warmstart_impulse,
-                            });
+                                -sc.dist,
+                                point.data.warmstart_impulse,
+                            ));
                             total_normal_impulse += point.data.warmstart_impulse;
                             $accumulate_tangent(&mut total_tangent_impulse, $extract_tangent(point));
                         }
                     }
 
-                    let (ea, eb) = if canonicalize_pair {
-                        ordered_pair(entity_a, entity_b)
-                    } else {
-                        (entity_a, entity_b)
-                    };
+                    if swapped {
+                        total_tangent_impulse = $swap_tangent(total_tangent_impulse);
+                    }
                     let velocity_a = self.step_start_velocity(collider_a);
                     let velocity_b = self.step_start_velocity(collider_b);
-                    let relative_velocity = if ea == entity_a {
-                        velocity_b - velocity_a
-                    } else {
+                    let relative_velocity = if swapped {
                         velocity_a - velocity_b
+                    } else {
+                        velocity_b - velocity_a
                     };
                     out_collisions.push(make_collision(
                         ea,

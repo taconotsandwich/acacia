@@ -485,10 +485,7 @@ fn skeleton_collider_syncs_deformed_polygon_guards_n27_and_toggles_on_missing_at
         acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, Vec2::ONE),
     );
 
-    let custom_filter = CollisionFilter {
-        membership: 0b0010,
-        mask: 0b0100,
-    };
+    let custom_filter = CollisionFilter::new(0b0010, 0b0100);
     app.world
         .add_component(anim_entity, SkeletonCollider::new("hitbox").with_is_trigger(true));
     app.world
@@ -506,12 +503,7 @@ fn skeleton_collider_syncs_deformed_polygon_guards_n27_and_toggles_on_missing_at
             Vec2::new(11.0, 1.0),
             Vec2::new(9.0, 1.0),
         ];
-        assert_eq!(
-            col.shape(),
-            &ColliderShape2D::Polygon {
-                vertices: expected.to_script()
-            }
-        );
+        assert_eq!(col.shape(), &ColliderShape2D::polygon(expected.to_script()));
     }
 
     let mut col_reader = ChangeReader::from_cursor(app.world.change_cursor());
@@ -535,13 +527,11 @@ fn skeleton_collider_syncs_deformed_polygon_guards_n27_and_toggles_on_missing_at
         let col = app.world.get_component::<Collider2D>(anim_entity).unwrap();
         assert_eq!(
             col.shape(),
-            &ColliderShape2D::Polygon {
-                vertices: vec![
-                    Vector2::new(10.0, 0.0),
-                    Vector2::new(16.0, 0.0),
-                    Vector2::new(13.0, 4.0)
-                ],
-            }
+            &ColliderShape2D::polygon(vec![
+                Vector2::new(10.0, 0.0),
+                Vector2::new(16.0, 0.0),
+                Vector2::new(13.0, 4.0)
+            ])
         );
     }
 
@@ -707,13 +697,11 @@ fn skeleton_collider_clone_created_while_source_collider_is_off_enables_with_pol
         .expect("cloned Collider2D must enable once its SkeletonCollider resolves a polygon");
     assert_eq!(
         cloned_col.get().shape(),
-        &ColliderShape2D::Polygon {
-            vertices: vec![
-                Vector2::new(10.0, 0.0),
-                Vector2::new(16.0, 0.0),
-                Vector2::new(13.0, 4.0)
-            ],
-        }
+        &ColliderShape2D::polygon(vec![
+            Vector2::new(10.0, 0.0),
+            Vector2::new(16.0, 0.0),
+            Vector2::new(13.0, 4.0)
+        ])
     );
     assert!(app.world.query_one::<&Collider2D, Active, ()>(source).is_none());
 }

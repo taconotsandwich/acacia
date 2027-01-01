@@ -51,8 +51,8 @@ mask = 5
     assert!((collider.restitution() - 0.4).abs() < f32::EPSILON);
     assert_eq!(collider.friction_combine(), CombineMode::Maximum);
     assert_eq!(collider.restitution_combine(), CombineMode::Multiply);
-    assert_eq!(collider.filter().membership, 2);
-    assert_eq!(collider.filter().mask, 5);
+    assert_eq!(collider.filter().membership.value(), 2);
+    assert_eq!(collider.filter().mask.value(), 5);
     assert_eq!(collider.density(), 2.0);
 }
 

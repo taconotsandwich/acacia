@@ -47,6 +47,7 @@ Package: `acacia-physics3d`. Zone: runtime.
 5. A query's filter resolves `UseGlobal` through
    `acacia_physics3d::engine::resolve_query_filter_3d`, the rule the Rust
    script `Physics3D` follows too.
+6. A query that fills a buffer writes what fits and answers the full count.
 
 ## Dependencies
 

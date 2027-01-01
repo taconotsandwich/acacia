@@ -48,7 +48,7 @@ public partial class ProjectSettingsTests
             $"type = \"acacia.physics2d.physicssettings2d\"\nsimulation_mode = {value}"
         );
 
-        Assert.Equal(SimulationMode2D.Script, ProjectSettings.Get<PhysicsSettings2DAsset>().SimulationMode);
+        Assert.Equal(SimulationMode.Script, ProjectSettings.Get<PhysicsSettings2DAsset>().SimulationMode);
     }
 
     [Theory]
@@ -75,7 +75,7 @@ public partial class ProjectSettingsTests
         var payload = TestDataPayload.Encode("type = \"acacia.physics2d.physicssettings2d\"\nsimulation_mode = 300");
 
         Assert.Equal(
-            "simulation_mode: 300 is not a declared SimulationMode2D value.",
+            "simulation_mode: 300 is not a declared SimulationMode value.",
             Assert
                 .Throws<TreeValueException>(() =>
                     DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics2d"), payload)

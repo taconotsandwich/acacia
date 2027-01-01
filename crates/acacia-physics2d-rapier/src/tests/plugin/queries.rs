@@ -114,10 +114,7 @@ fn raycast_ignore_entity_skips_self() {
             Vector2::ZERO,
             Vector2::UNIT_X,
             100.0,
-            PhysicsQueryFilter2D {
-                ignore: Some(inner),
-                ..Default::default()
-            },
+            PhysicsQueryFilter2D::default().with_ignore(inner),
         )
         .expect("should hit the outer box");
     assert_eq!(hit.entity, outer);
@@ -136,7 +133,7 @@ fn shapecast_circle_finds_first_obstacle() {
 
     let worlds = app.world.resource::<PhysicsWorlds2D>();
     let hit = worlds.get(WorldId2D(0)).expect("world 0 should exist").shape_cast(
-        &ColliderShape2D::Circle { radius: 0.5 },
+        &ColliderShape2D::circle(0.5),
         Vector2::ZERO,
         0.0,
         Vector2::UNIT_X,
@@ -231,19 +228,13 @@ fn point_inside_excludes_sensors_in_ignore_mode() {
     let world = worlds.get(WorldId2D(0)).expect("world 0 should exist");
     let hits_ignore = world.point_inside(
         Vector2::ZERO,
-        PhysicsQueryFilter2D {
-            trigger_mode: acacia_physics2d::queries::QueryTriggerMode2D::Ignore,
-            ..Default::default()
-        },
+        PhysicsQueryFilter2D::default().with_trigger_mode(acacia_physics2d::queries::QueryTriggerMode2D::Ignore),
     );
     assert!(hits_ignore.is_empty(), "trigger_mode = Ignore must exclude sensors");
 
     let hits_collide = world.point_inside(
         Vector2::ZERO,
-        PhysicsQueryFilter2D {
-            trigger_mode: acacia_physics2d::queries::QueryTriggerMode2D::Collide,
-            ..Default::default()
-        },
+        PhysicsQueryFilter2D::default().with_trigger_mode(acacia_physics2d::queries::QueryTriggerMode2D::Collide),
     );
     assert_eq!(hits_collide.len(), 1, "trigger_mode = Collide must include sensors");
 }
@@ -267,10 +258,8 @@ fn queries_honors_trigger_mode_only_skipping_solids() {
     app.world.insert(sensor, global(Vector2::new(7.0, 0.0)));
     app.update();
 
-    let only_triggers = PhysicsQueryFilter2D {
-        trigger_mode: acacia_physics2d::queries::QueryTriggerMode2D::Only,
-        ..Default::default()
-    };
+    let only_triggers =
+        PhysicsQueryFilter2D::default().with_trigger_mode(acacia_physics2d::queries::QueryTriggerMode2D::Only);
 
     let worlds = app.world.resource::<PhysicsWorlds2D>();
     let world = worlds.get(WorldId2D(0)).expect("world 0 should exist");
@@ -286,7 +275,7 @@ fn queries_honors_trigger_mode_only_skipping_solids() {
 
     let shape_hit = world
         .shape_cast(
-            &ColliderShape2D::Circle { radius: 0.25 },
+            &ColliderShape2D::circle(0.25),
             Vector2::ZERO,
             0.0,
             Vector2::UNIT_X,
@@ -437,14 +426,46 @@ fn query_layer_filter_excludes_wrong_layer() {
             Vector2::ZERO,
             Vector2::UNIT_X,
             100.0,
-            PhysicsQueryFilter2D {
-                layers: Some(acacia_physics2d::PhysicsLayerMask::new(0b100)),
-                ..Default::default()
-            },
+            PhysicsQueryFilter2D::default().with_layers(acacia_ecs::PhysicsLayerMask::new(0b100)),
         )
         .expect("should hit layer-2 box");
     assert_eq!(
         hit.entity, on_two,
         "raycast with layer mask 0b100 must hit only on_two, not on_one"
     );
+}
+
+/// A direction gives only the way: every distance, the reach among them, is
+/// in metres whatever its length.
+#[test]
+fn query_distances_are_metres_for_a_direction_of_any_length() {
+    let mut app = make_app();
+    let target = app.world.spawn();
+    app.world
+        .insert(target, Rigidbody2D::default().with_body_type(BodyType::Static));
+    app.world.insert(target, rect(Vector2::splat(0.5)));
+    app.world.insert(target, local(Vector2::new(3.0, 0.0)));
+    app.world.insert(target, global(Vector2::new(3.0, 0.0)));
+    app.update();
+    let worlds = app.world.resource::<PhysicsWorlds2D>();
+    let world = worlds.get(WorldId2D(0)).expect("world 0 should exist");
+    let filter = PhysicsQueryFilter2D::default();
+    let shape = ColliderShape2D::circle(0.5);
+    for length in [0.1_f32, 1.0, 10.0] {
+        let direction = Vector2::UNIT_X * length;
+        let ray = world.raycast(Vector2::ZERO, direction, 3.0, filter).expect("ray");
+        assert!((ray.distance - 2.5).abs() < 0.01, "ray of length {length}: {ray:?}");
+        let all = world.raycast_all(Vector2::ZERO, direction, 3.0, filter);
+        assert!((all[0].distance - 2.5).abs() < 0.01, "all of length {length}: {all:?}");
+        for cast in [
+            world.circle_cast(Vector2::ZERO, 0.5, direction, 3.0, filter),
+            world.shape_cast(&shape, Vector2::ZERO, 0.0, direction, 3.0, filter),
+        ] {
+            let cast = cast.expect("cast");
+            assert!((cast.distance - 2.0).abs() < 0.01, "cast of length {length}: {cast:?}");
+        }
+        assert!(world.raycast(Vector2::ZERO, direction, 2.0, filter).is_none());
+        assert!(world.circle_cast(Vector2::ZERO, 0.5, direction, 1.5, filter).is_none());
+    }
+    assert!(world.raycast(Vector2::ZERO, Vector2::ZERO, 3.0, filter).is_none());
 }

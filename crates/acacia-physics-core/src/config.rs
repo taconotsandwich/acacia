@@ -8,6 +8,7 @@ use serde::Deserialize;
 
 /// Why a `Rigidbody2D` or `Rigidbody3D` setter or script call was refused.
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
+#[non_exhaustive]
 pub enum RigidbodyError {
     #[error("gravity_scale must be finite and non-negative, got {0}")]
     InvalidGravityScale(f32),
@@ -30,6 +31,19 @@ pub enum RigidbodyError {
     /// The named rotation is the zero quaternion, which turns nothing.
     #[error("{0} must not be the zero quaternion")]
     ZeroRotation(&'static str),
+}
+
+/// Why a `Physics2D` or `Physics3D` call was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum PhysicsError {
+    /// The app has no such physics world, or does not expose the physics
+    /// resource the call needs to scripts.
+    #[error("the physics world is not in this app")]
+    MissingPhysicsWorld,
+    /// The named value has a component that is NaN or infinite.
+    #[error("{0} must contain only finite values")]
+    NotFinite(&'static str),
 }
 
 /// Validate fields shared by 2D and 3D physics configuration resources.

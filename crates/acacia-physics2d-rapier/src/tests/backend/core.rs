@@ -28,13 +28,18 @@ fn built_collider_carries_every_collider_property() {
     let collider = circle(0.5)
         .with_is_trigger(true)
         .with_density(2.5)
+        .unwrap()
         .with_contact_skin(0.02)
+        .unwrap()
         .with_offset(Vector2::new(1.0, -2.0))
+        .unwrap()
         .with_friction(0.8)
+        .unwrap()
         .with_restitution(0.4)
+        .unwrap()
         .with_friction_combine(CombineMode::Minimum)
         .with_restitution_combine(CombineMode::Maximum)
-        .with_filter(acacia_ecs::CollisionFilter { membership: 4, mask: 8 });
+        .with_filter(acacia_ecs::CollisionFilter::new(4, 8));
     let built = build_rapier_collider(&collider).expect("a circle has a rapier shape");
 
     assert_eq!(built.shape().as_ball().map(|ball| ball.radius), Some(0.5));
@@ -62,7 +67,7 @@ fn child_collider_sits_at_its_offset_plus_local_position_and_follows_property_ch
     backend.sync_child_collider(
         child,
         parent,
-        &circle(0.5).with_offset(Vector2::new(0.0, 1.0)),
+        &circle(0.5).with_offset(Vector2::new(0.0, 1.0)).unwrap(),
         local_position,
         0.0,
     );
@@ -77,10 +82,13 @@ fn child_collider_sits_at_its_offset_plus_local_position_and_follows_property_ch
 
     let changed = circle(0.5)
         .with_offset(Vector2::new(0.0, 2.0))
-        .with_filter(acacia_ecs::CollisionFilter { membership: 4, mask: 8 })
+        .unwrap()
+        .with_filter(acacia_ecs::CollisionFilter::new(4, 8))
         .with_is_trigger(true)
         .with_friction(0.9)
-        .with_restitution(0.3);
+        .unwrap()
+        .with_restitution(0.3)
+        .unwrap();
     backend.sync_child_collider(child, parent, &changed, local_position, 0.0);
 
     assert_eq!(

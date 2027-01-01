@@ -28,6 +28,7 @@ fn collider_serde_round_trip() {
             half_height: 0.5,
             radius: 0.25,
         })
+        .unwrap()
         .with_is_trigger(true);
     let json = serde_json::to_string(&c).unwrap();
     let deserialized: Collider3D = serde_json::from_str(&json).unwrap();
@@ -36,14 +37,16 @@ fn collider_serde_round_trip() {
 
 #[test]
 fn collider_mesh_serde_round_trip() {
-    let c = Collider3D::default().with_shape(ColliderShape3D::Mesh {
-        vertices: vec![
-            Vector3::new(1.0, 2.0, 3.0),
-            Vector3::new(4.0, 5.0, 6.0),
-            Vector3::new(7.0, 8.0, 9.0),
-        ],
-        indices: vec![[0, 1, 2]],
-    });
+    let c = Collider3D::default()
+        .with_shape(ColliderShape3D::Mesh {
+            vertices: vec![
+                Vector3::new(1.0, 2.0, 3.0),
+                Vector3::new(4.0, 5.0, 6.0),
+                Vector3::new(7.0, 8.0, 9.0),
+            ],
+            indices: vec![[0, 1, 2]],
+        })
+        .unwrap();
     let json = serde_json::to_string(&c).unwrap();
     let deserialized: Collider3D = serde_json::from_str(&json).unwrap();
     assert_eq!(c, deserialized);
@@ -73,7 +76,11 @@ fn collider_toml_round_trip() {
         },
     ];
     for shape in shapes {
-        let c = Collider3D::default().with_shape(shape).with_friction(0.25);
+        let c = Collider3D::default()
+            .with_shape(shape)
+            .unwrap()
+            .with_friction(0.25)
+            .unwrap();
         let value = acacia_binary::to_value(&c).expect("serialize to toml");
         let back: Collider3D = acacia_binary::from_value(value).expect("deserialize from toml");
         assert_eq!(c, back);
@@ -82,10 +89,12 @@ fn collider_toml_round_trip() {
 
 #[test]
 fn collider_heightfield_serde_round_trip() {
-    let c = Collider3D::default().with_shape(ColliderShape3D::Heightfield {
-        heights: vec![vec![0.0, 1.0, 2.0], vec![3.0, 4.0, 5.0]],
-        scale: Vector3::new(10.0, 1.0, 10.0),
-    });
+    let c = Collider3D::default()
+        .with_shape(ColliderShape3D::Heightfield {
+            heights: vec![vec![0.0, 1.0, 2.0], vec![3.0, 4.0, 5.0]],
+            scale: Vector3::new(10.0, 1.0, 10.0),
+        })
+        .unwrap();
     let json = serde_json::to_string(&c).unwrap();
     let deserialized: Collider3D = serde_json::from_str(&json).unwrap();
     assert_eq!(c, deserialized);
@@ -97,4 +106,47 @@ fn a_stored_collider_reads_its_shape_from_the_shape_table() {
     assert_eq!(c.shape(), &ColliderShape3D::Sphere { radius: 2.0 });
     assert_eq!(c.friction(), 0.1);
     assert_eq!(c.density(), 1.0);
+}
+
+#[test]
+fn a_shape_out_of_range_is_refused_and_leaves_the_collider_as_it_was() {
+    let mut collider = Collider3D::default();
+    let start = collider.clone();
+    for shape in [
+        ColliderShape3D::Sphere { radius: 0.0 },
+        ColliderShape3D::Sphere { radius: f32::NAN },
+        ColliderShape3D::Box {
+            half_extents: Vector3::ZERO,
+        },
+        ColliderShape3D::Capsule {
+            half_height: -0.1,
+            radius: 1.0,
+        },
+        ColliderShape3D::Cylinder {
+            half_height: 0.0,
+            radius: 1.0,
+        },
+        ColliderShape3D::ConvexHull { points: Vec::new() },
+        ColliderShape3D::Mesh {
+            vertices: vec![Vector3::ZERO; 3],
+            indices: vec![[0, 1, 3]],
+        },
+    ] {
+        assert!(
+            matches!(
+                collider.set_shape(shape.clone()),
+                Err(acacia_physics_core::ColliderError::InvalidShape(_))
+            ),
+            "{shape:?}"
+        );
+    }
+    assert_eq!(collider, start);
+    let line = ColliderShape3D::Capsule {
+        half_height: 0.0,
+        radius: 1.0,
+    };
+    collider
+        .set_shape(line.clone())
+        .expect("a capsule without a straight part is a ball");
+    assert_eq!(collider.shape(), &line);
 }

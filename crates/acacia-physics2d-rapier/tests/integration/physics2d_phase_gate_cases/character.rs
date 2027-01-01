@@ -17,10 +17,9 @@ fn spawn_character(app: &mut App, pos: Vector2) -> Entity {
     app.world.insert(e, rect(half));
     app.world.insert(
         e,
-        CharacterController2D {
-            shape: CharacterShape2D::Box { half_extents: half },
-            ..CharacterController2D::default()
-        },
+        CharacterController2D::default()
+            .with_shape(CharacterShape2D::Box { half_extents: half })
+            .unwrap(),
     );
     insert_transform_2d(&mut app.world, e, pos);
     e
@@ -68,7 +67,7 @@ fn character_controller_2d_moves_through_free_space() {
         .get_component::<CharacterController2D>(cc)
         .expect("controller should still be attached");
     assert!(
-        !controller.is_grounded,
+        !controller.is_grounded(),
         "no floor below — character must not be grounded"
     );
 }
@@ -179,15 +178,15 @@ fn character_controller_2d_is_grounded_on_static_floor() {
         .get_component::<CharacterController2D>(cc)
         .expect("controller should still be attached");
     assert!(
-        controller.is_grounded,
+        controller.is_grounded(),
         "character resting on the floor must report is_grounded = true (ground_normal = {:?})",
-        controller.ground_normal
+        controller.ground_normal()
     );
     // The ground normal should point upward (+Y).
     assert!(
-        controller.ground_normal.y > 0.5,
+        controller.ground_normal().y > 0.5,
         "ground_normal should point roughly up, got {:?}",
-        controller.ground_normal
+        controller.ground_normal()
     );
 }
 
@@ -204,15 +203,15 @@ fn a_disabled_character_controller_2d_reports_no_motion_or_contact() {
     app.update();
     {
         let controller = app.world.get_component::<CharacterController2D>(cc).unwrap();
-        assert!(controller.is_grounded);
-        assert!(controller.velocity.x > 0.4, "{:?}", controller.velocity);
+        assert!(controller.is_grounded());
+        assert!(controller.velocity().x > 0.4, "{:?}", controller.velocity());
     }
 
     app.world.set_component_enabled::<CharacterController2D>(cc, false);
     app.update();
     let controller = app.world.get_component::<CharacterController2D>(cc).unwrap();
-    assert_eq!(controller.velocity, Vector2::ZERO);
-    assert!(!controller.is_grounded);
-    assert_eq!(controller.ground_normal, Vector2::ZERO);
-    assert_eq!(controller.ground_entity, None);
+    assert_eq!(controller.velocity(), Vector2::ZERO);
+    assert!(!controller.is_grounded());
+    assert_eq!(controller.ground_normal(), Vector2::ZERO);
+    assert_eq!(controller.ground_entity(), None);
 }

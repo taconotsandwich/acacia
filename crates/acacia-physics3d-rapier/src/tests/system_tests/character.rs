@@ -82,7 +82,7 @@ fn lateral_motion_still_snaps_to_ground() {
     let (world, floor) = make_floor_world();
     let controller = CharacterController3D::default();
     let rest_y = 0.8;
-    let settle_y = rest_y + controller.skin_width;
+    let settle_y = rest_y + controller.skin_width();
 
     // Start above the snapped resting height (but within snap distance) and
     // move sideways: the snap path must pull the character back down.
@@ -144,13 +144,11 @@ fn make_trimesh_floor_world() -> (PhysicsWorld3D, Entity) {
 fn penetrating_box_escapes_and_walks() {
     let (world, _floor) = make_trimesh_floor_world();
     let half = Vector3::new(0.4, 0.9, 0.4);
-    let controller = CharacterController3D {
-        shape: CharacterShape3D::Box { half_extents: half },
-        // Boxes are not voxel steppers here; keep step disabled so the test
-        // isolates depenetration + slide.
-        step_height: 0.0,
-        ..CharacterController3D::default()
-    };
+    let controller = CharacterController3D::default()
+        .with_shape(CharacterShape3D::Box { half_extents: half })
+        .unwrap()
+        .with_step_height(0.0)
+        .unwrap();
     let rest_y = half.y; // bottom face rests on the floor at y = 0.
     let mut position = Vector3::new(0.0, rest_y - 0.45, 0.0);
     let walk = Vector3::new(0.2, 0.0, 0.0);
@@ -177,7 +175,7 @@ fn penetrating_box_escapes_and_walks() {
     );
     // Settled at rest height, not buried, not launched.
     assert!(
-        (position.y - (half.y + controller.skin_width)).abs() < 0.05,
+        (position.y - (half.y + controller.skin_width())).abs() < 0.05,
         "box should rest on the floor, y = {}",
         position.y
     );
@@ -217,7 +215,7 @@ fn penetrating_capsule_escapes_and_walks() {
         "capsule should walk at full speed after escaping, advanced only {total_x}"
     );
     assert!(
-        (position.y - (rest_y + controller.skin_width)).abs() < 0.05,
+        (position.y - (rest_y + controller.skin_width())).abs() < 0.05,
         "capsule should rest on the floor, y = {}",
         position.y
     );
@@ -233,7 +231,7 @@ fn resting_contact_does_not_jitter() {
     let controller = CharacterController3D::default();
     let rest_y = 0.8;
     // The lateral-snap steady state sits a skin_width above rest.
-    let mut position = Vector3::new(0.0, rest_y + controller.skin_width, 0.0);
+    let mut position = Vector3::new(0.0, rest_y + controller.skin_width(), 0.0);
     let walk = Vector3::new(0.05, 0.0, 0.0);
 
     let mut min_y = f32::MAX;
@@ -263,14 +261,14 @@ fn resting_contact_does_not_jitter() {
 fn deep_overlap_resolves_without_overshoot() {
     let (world, _floor) = make_floor_world();
     let half = Vector3::new(0.4, 0.9, 0.4);
-    let controller = CharacterController3D {
-        shape: CharacterShape3D::Box { half_extents: half },
-        step_height: 0.0,
-        ..CharacterController3D::default()
-    };
+    let controller = CharacterController3D::default()
+        .with_shape(CharacterShape3D::Box { half_extents: half })
+        .unwrap()
+        .with_step_height(0.0)
+        .unwrap();
     let rest_y = half.y; // bottom face rests on the floor at y = 0.
     let mut position = Vector3::new(0.0, rest_y - 0.9, 0.0);
-    let settle_y = rest_y + controller.skin_width;
+    let settle_y = rest_y + controller.skin_width();
 
     let mut prev_y = position.y;
     let mut settled = false;
@@ -292,7 +290,7 @@ fn deep_overlap_resolves_without_overshoot() {
             "deep overlap overshot above the floor: y = {} (settle {settle_y})",
             new_pos.y
         );
-        if (new_pos.y - settle_y).abs() < controller.skin_width + 1e-3 {
+        if (new_pos.y - settle_y).abs() < controller.skin_width() + 1e-3 {
             settled = true;
         }
         prev_y = new_pos.y;
@@ -310,7 +308,7 @@ fn deep_overlap_resolves_without_overshoot() {
 fn depenetration_push_scales_with_depth_and_skips_rest() {
     let (world, _floor) = make_floor_world();
     let half = Vector3::new(0.4, 0.9, 0.4);
-    let qs = shape_to_query(&CharacterShape3D::Box { half_extents: half });
+    let qs = shape_to_query(&CharacterShape3D::Box { half_extents: half }).unwrap();
     let skin = 0.02;
     let rest_y = half.y; // bottom face on the floor at y = 0.
 
@@ -360,7 +358,7 @@ fn depenetration_push_scales_with_depth_and_skips_rest() {
 fn downcast_onto_floor_normal_points_up() {
     let (world, _floor) = make_floor_world();
     let controller = CharacterController3D::default();
-    let qs = shape_to_query(&controller.shape);
+    let qs = shape_to_query(controller.shape()).unwrap();
     // Resting above the floor: a clean (non-penetrating) downward cast.
     let start = Vector3::new(0.0, 0.8 + 0.5, 0.0);
     let hit = world
@@ -370,10 +368,7 @@ fn downcast_onto_floor_normal_points_up() {
             Quaternion::IDENTITY,
             -Vector3::UNIT_Y,
             2.0,
-            PhysicsQueryFilter3D {
-                layers: Some(acacia_physics3d::PhysicsLayerMask::new(controller.layers)),
-                ..Default::default()
-            },
+            PhysicsQueryFilter3D::default().with_layers(controller.layers()),
         )
         .expect("down-cast should hit the floor");
     assert!(
@@ -389,7 +384,7 @@ fn descent_still_snaps_to_ground() {
     let (world, floor) = make_floor_world();
     let controller = CharacterController3D::default();
     let rest_y = 0.8;
-    let settle_y = rest_y + controller.skin_width;
+    let settle_y = rest_y + controller.skin_width();
 
     // Start above the snapped resting height and descend a little (within snap
     // distance): the snap path still pulls the character to the floor.

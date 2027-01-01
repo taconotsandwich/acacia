@@ -42,7 +42,7 @@ fn falling_body_world(start_y: f32) -> NodeFile {
     app.world.add_component(entity, Rigidbody3D::default());
     app.world.add_component(
         entity,
-        Collider3D::default().with_shape(ColliderShape3D::Sphere { radius: 0.5 }),
+        Collider3D::default().with_shape(ColliderShape3D::sphere(0.5)).unwrap(),
     );
     if let Some(mut transform) = app.world.get_component_mut::<Transform3D>(entity) {
         let position = transform.local_position().to_glam().with_y(start_y);

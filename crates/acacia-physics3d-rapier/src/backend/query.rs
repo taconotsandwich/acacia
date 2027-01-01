@@ -63,7 +63,7 @@ impl RapierBackend3D {
         }
         let dir_normalized = direction / dir_length;
         let membership =
-            Self::query_membership_predicate(query.layers.map_or(u32::MAX, acacia_physics3d::PhysicsLayerMask::value));
+            Self::query_membership_predicate(query.layers.map_or(u32::MAX, acacia_ecs::PhysicsLayerMask::value));
         let filter = self.make_query_filter(query, &membership);
         let query_pipeline = self.core.query_pipeline(filter);
         let ray = Ray::new(vec3_to_rapier(origin), vec3_to_rapier(dir_normalized));
@@ -74,12 +74,12 @@ impl RapierBackend3D {
                     return None;
                 }
                 let entity = self.core.collider_to_entity.get(&handle)?;
-                Some(PhysicsHit3D {
-                    entity: *entity,
-                    point: origin + dir_normalized * intersection.time_of_impact,
-                    normal: vec3_from_rapier(intersection.normal),
-                    distance: intersection.time_of_impact,
-                })
+                Some(acacia_physics3d::engine::physics_hit_3d(
+                    *entity,
+                    origin + dir_normalized * intersection.time_of_impact,
+                    vec3_from_rapier(intersection.normal),
+                    intersection.time_of_impact,
+                ))
             })
             .collect()
     }
@@ -111,7 +111,7 @@ impl RapierBackend3D {
         }
         let dir_normalized = direction / dir_length;
         let membership =
-            Self::query_membership_predicate(query.layers.map_or(u32::MAX, acacia_physics3d::PhysicsLayerMask::value));
+            Self::query_membership_predicate(query.layers.map_or(u32::MAX, acacia_ecs::PhysicsLayerMask::value));
         let filter = self.make_query_filter(query, &membership);
         let query_pipeline = self.core.query_pipeline(filter);
         let rapier_shape = shared_shape(shape, false);
@@ -129,12 +129,12 @@ impl RapierBackend3D {
             )
             .and_then(|(handle, hit)| {
                 let entity = self.core.collider_to_entity.get(&handle)?;
-                Some(PhysicsHit3D {
-                    entity: *entity,
-                    point: origin + dir_normalized * hit.time_of_impact,
-                    normal: vec3_from_rapier(hit.normal1),
-                    distance: hit.time_of_impact,
-                })
+                Some(acacia_physics3d::engine::physics_hit_3d(
+                    *entity,
+                    origin + dir_normalized * hit.time_of_impact,
+                    vec3_from_rapier(hit.normal1),
+                    hit.time_of_impact,
+                ))
             })
     }
 
@@ -147,7 +147,7 @@ impl RapierBackend3D {
         query: PhysicsQueryFilter3D,
     ) -> Vector3 {
         let membership =
-            Self::query_membership_predicate(query.layers.map_or(u32::MAX, acacia_physics3d::PhysicsLayerMask::value));
+            Self::query_membership_predicate(query.layers.map_or(u32::MAX, acacia_ecs::PhysicsLayerMask::value));
         let filter = self.make_query_filter(query, &membership);
         let rapier_shape = shared_shape(shape, false);
         let shape_pos = isometry_to_rapier(origin, rotation);
@@ -162,7 +162,7 @@ impl RapierBackend3D {
         query: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsOverlap3D> {
         let membership =
-            Self::query_membership_predicate(query.layers.map_or(u32::MAX, acacia_physics3d::PhysicsLayerMask::value));
+            Self::query_membership_predicate(query.layers.map_or(u32::MAX, acacia_ecs::PhysicsLayerMask::value));
         let filter = self.make_query_filter(query, &membership);
         let query_pipeline = self.core.query_pipeline(filter);
         query_pipeline
@@ -172,7 +172,7 @@ impl RapierBackend3D {
                     .collider_to_entity
                     .get(&handle)
                     .copied()
-                    .map(|entity| PhysicsOverlap3D { entity })
+                    .map(acacia_physics3d::engine::physics_overlap_3d)
             })
             .collect()
     }
@@ -216,7 +216,7 @@ impl RapierBackend3D {
 
     pub fn point_inside(&self, point: Vector3, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
         let membership =
-            Self::query_membership_predicate(query.layers.map_or(u32::MAX, acacia_physics3d::PhysicsLayerMask::value));
+            Self::query_membership_predicate(query.layers.map_or(u32::MAX, acacia_ecs::PhysicsLayerMask::value));
         let filter = self.make_query_filter(query, &membership);
         let query_pipeline = self.core.query_pipeline(filter);
         query_pipeline
@@ -226,7 +226,7 @@ impl RapierBackend3D {
                     .collider_to_entity
                     .get(&handle)
                     .copied()
-                    .map(|entity| PhysicsOverlap3D { entity })
+                    .map(acacia_physics3d::engine::physics_overlap_3d)
             })
             .collect()
     }

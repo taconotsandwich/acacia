@@ -42,12 +42,12 @@ fn raft(app: &mut App, mass: f32, position: Vec3) -> Entity {
     let size = Vec3::new(2.0, 0.5, 2.0);
     let body = app.world.spawn();
     app.world
-        .insert(body, Rigidbody3D::default().with_mass_override(Some(mass)));
+        .insert(body, Rigidbody3D::default().with_mass_override(Some(mass)).unwrap());
     app.world.insert(
         body,
-        Collider3D::default().with_shape(ColliderShape3D::Box {
-            half_extents: (size * 0.5).to_script(),
-        }),
+        Collider3D::default()
+            .with_shape(ColliderShape3D::box_shape((size * 0.5).to_script()))
+            .unwrap(),
     );
     app.world.insert(
         body,

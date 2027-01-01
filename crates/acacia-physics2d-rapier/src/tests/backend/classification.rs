@@ -7,23 +7,19 @@ fn every_query_matches_membership_independently_of_contact_mask() {
             let mut backend = RapierBackend2D::new();
             let entity = Entity::new(1, 1);
             let center = Vector2::new(5.0, 0.0);
-            let collider = circle(1.0).with_filter(acacia_ecs::CollisionFilter { membership, mask });
+            let collider = circle(1.0).with_filter(acacia_ecs::CollisionFilter::new(membership, mask));
             backend.sync_entity(entity, &Rigidbody2D::default(), center, 0.0, Some(&collider));
             backend.step(1.0 / 60.0, Vector2::ZERO);
             for layers in [
-                None,
-                Some(acacia_physics2d::PhysicsLayerMask::new(0)),
-                Some(acacia_physics2d::PhysicsLayerMask::new(1)),
-                Some(acacia_physics2d::PhysicsLayerMask::new(2)),
-                Some(acacia_physics2d::PhysicsLayerMask::new(1 << 31)),
-                Some(acacia_physics2d::PhysicsLayerMask::ALL),
+                acacia_ecs::PhysicsLayerMask::NONE,
+                acacia_ecs::PhysicsLayerMask::new(1),
+                acacia_ecs::PhysicsLayerMask::new(2),
+                acacia_ecs::PhysicsLayerMask::new(1 << 31),
+                acacia_ecs::PhysicsLayerMask::ALL,
             ] {
-                let query = PhysicsQueryFilter2D {
-                    layers,
-                    ..Default::default()
-                };
-                let expected = membership & layers.map_or(u32::MAX, acacia_physics2d::PhysicsLayerMask::value) != 0;
-                let shape = ColliderShape2D::Circle { radius: 0.5 };
+                let query = PhysicsQueryFilter2D::default().with_layers(layers);
+                let expected = membership & layers.value() != 0;
+                let shape = ColliderShape2D::circle(0.5);
                 let found = [
                     backend.raycast(Vector2::ZERO, Vector2::UNIT_X, 10.0, query).is_some(),
                     !backend

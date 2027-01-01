@@ -34,10 +34,7 @@ fn script_create_tile_refuses_listed_cell_and_update_changes_running_copy_only()
         collision_resolution: 0,
         friction: 1.0,
         restitution: 0.0,
-        collision_filter: acacia_ecs::CollisionFilter {
-            membership: u32::MAX,
-            mask: u32::MAX,
-        },
+        collision_filter: acacia_ecs::CollisionFilter::new(u32::MAX, u32::MAX),
         tiles: BTreeMap::from([([0, 0], listed_tile_id)]),
     });
     let terrain = spawn_terrain_root(&mut world, data, |terrain_data| {

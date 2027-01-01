@@ -32,7 +32,7 @@ fn apply_node_keeps_the_runtime_pose_when_another_component_is_edited() {
     let entity = world.lookup_by_id(node_id).unwrap();
     assert_eq!(
         world.get_component::<Collider3D>(entity).as_deref(),
-        Some(&Collider3D::default().with_shape(ColliderShape3D::Sphere { radius: 0.75 }))
+        Some(&Collider3D::default().with_shape(ColliderShape3D::sphere(0.75)).unwrap())
     );
 }
 

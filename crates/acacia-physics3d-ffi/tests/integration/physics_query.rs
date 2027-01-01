@@ -31,7 +31,9 @@ use crate::{blank_shape, box_shape, count, rounded_shape, sphere_shape};
 
 /// A collider of a sphere with `radius` and default properties.
 fn sphere_collider(radius: f32) -> Collider3D {
-    Collider3D::default().with_shape(ColliderShape3D::Sphere { radius })
+    Collider3D::default()
+        .with_shape(ColliderShape3D::sphere(radius))
+        .unwrap()
 }
 
 /// The eight corners of a box with `half_extents` around the origin, as the
@@ -836,6 +838,30 @@ fn shapecast_and_depenetration_take_a_convex_hull() {
             StatusCode::Ok
         );
         assert!(push.x > 0.5, "expected the hull pushed along +X, got {push:?}");
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn a_full_buffer_still_reports_every_hit() {
+    let mut world = unit_sphere_world();
+
+    enter_world(&mut world, |scope| {
+        for _ in 0..3 {
+            let wall = acacia_entity_create();
+            scope.with_mut(|world| sync_unit_sphere(world, wall));
+        }
+        let above = FfiVec3 { x: 0.0, y: 5.0, z: 0.0 };
+        let mut hits = [blank_hit()];
+        // SAFETY: `hits` holds one writable hit.
+        let found = unsafe { acacia_physics3d_raycast_all(above, direction(), 100.0, query(), hits.as_mut_ptr(), 1) };
+        assert_eq!(found, 3);
+        assert!((hits[0].distance - 4.0).abs() < 0.01);
+        let mut entities = [FfiEntity(0)];
+        // SAFETY: `entities` holds one writable entity.
+        let found = unsafe { acacia_physics3d_overlap_sphere(origin(), 2.0, query(), entities.as_mut_ptr(), 1) };
+        assert_eq!(found, 3);
+        assert_ne!(entities[0].0, 0);
     })
     .expect("no world is bound");
 }

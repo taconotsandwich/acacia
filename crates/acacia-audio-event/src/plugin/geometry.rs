@@ -108,7 +108,7 @@ fn through_surfaces(
 /// The direction, length, and filter of a ray. `None` when it cannot hit.
 #[cfg(feature = "physics-3d")]
 fn ray_3d(ray: &GeometryRay) -> Option<(glam::Vec3, f32, acacia_physics3d::queries::PhysicsQueryFilter3D)> {
-    use acacia_physics3d::PhysicsLayerMask;
+    use acacia_ecs::PhysicsLayerMask;
     use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
     let delta = ray.source.as_dvec3() - ray.listener.as_dvec3();
     let distance = delta.length();
@@ -117,16 +117,16 @@ fn ray_3d(ray: &GeometryRay) -> Option<(glam::Vec3, f32, acacia_physics3d::queri
     }
     let direction = (delta / distance).as_vec3();
     let distance = distance.min(f64::from(f32::MAX)) as f32;
-    let filter = PhysicsQueryFilter3D {
-        layers: Some(PhysicsLayerMask::new(ray.options.layer_mask)),
-        trigger_mode: if ray.options.include_triggers {
-            QueryTriggerMode3D::Collide
-        } else {
-            QueryTriggerMode3D::Ignore
-        },
-        hit_backfaces: true,
-        ignore: ray.source_entity,
+    let trigger_mode = if ray.options.include_triggers {
+        QueryTriggerMode3D::Collide
+    } else {
+        QueryTriggerMode3D::Ignore
     };
+    let mut filter = PhysicsQueryFilter3D::default()
+        .with_layers(PhysicsLayerMask::new(ray.options.layer_mask))
+        .with_trigger_mode(trigger_mode)
+        .with_hit_backfaces(true);
+    filter.ignore = ray.source_entity;
     Some((direction, distance, filter))
 }
 
@@ -164,7 +164,8 @@ fn crossed_3d(world: &acacia_physics3d::PhysicsWorld3D, ray: &GeometryRay) -> Ve
 /// The origin, direction, length, and filter of a ray. `None` when it cannot hit.
 #[cfg(feature = "physics-2d")]
 fn ray_2d(ray: &GeometryRay) -> Option<(glam::Vec2, glam::Vec2, f32, acacia_physics2d::PhysicsQueryFilter2D)> {
-    use acacia_physics2d::{PhysicsLayerMask, PhysicsQueryFilter2D, QueryTriggerMode2D};
+    use acacia_ecs::PhysicsLayerMask;
+    use acacia_physics2d::{PhysicsQueryFilter2D, QueryTriggerMode2D};
     let origin = ray.listener.truncate();
     let delta = ray.source.truncate().as_dvec2() - origin.as_dvec2();
     let distance = delta.length();
@@ -173,15 +174,15 @@ fn ray_2d(ray: &GeometryRay) -> Option<(glam::Vec2, glam::Vec2, f32, acacia_phys
     }
     let direction = (delta / distance).as_vec2();
     let distance = distance.min(f64::from(f32::MAX)) as f32;
-    let filter = PhysicsQueryFilter2D {
-        layers: Some(PhysicsLayerMask::new(ray.options.layer_mask)),
-        trigger_mode: if ray.options.include_triggers {
-            QueryTriggerMode2D::Collide
-        } else {
-            QueryTriggerMode2D::Ignore
-        },
-        ignore: ray.source_entity,
+    let trigger_mode = if ray.options.include_triggers {
+        QueryTriggerMode2D::Collide
+    } else {
+        QueryTriggerMode2D::Ignore
     };
+    let mut filter = PhysicsQueryFilter2D::default()
+        .with_layers(PhysicsLayerMask::new(ray.options.layer_mask))
+        .with_trigger_mode(trigger_mode);
+    filter.ignore = ray.source_entity;
     Some((origin, direction, distance, filter))
 }
 

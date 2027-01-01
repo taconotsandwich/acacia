@@ -26,8 +26,11 @@ fn force_buffer_impulse_produces_analytical_delta_v() {
         e,
         Rigidbody2D::default()
             .with_gravity_scale(0.0)
+            .unwrap()
             .with_linear_damping(0.0)
-            .with_mass_override(Some(mass)),
+            .unwrap()
+            .with_mass_override(Some(mass))
+            .unwrap(),
     );
     // mass_override needs to coexist with a collider so the body has the
     // expected mass-property pipeline (zero density + additional mass).
@@ -83,8 +86,11 @@ fn force_buffer_force_produces_analytical_delta_v() {
         e,
         Rigidbody2D::default()
             .with_gravity_scale(0.0)
+            .unwrap()
             .with_linear_damping(0.0)
-            .with_mass_override(Some(mass)),
+            .unwrap()
+            .with_mass_override(Some(mass))
+            .unwrap(),
     );
     app.world.insert(e, circle(0.5));
     insert_transform_2d(&mut app.world, e, Vector2::ZERO);
@@ -191,10 +197,7 @@ fn layer_filter_disable_blocks_collision_event() {
     app_default.world.insert(a_default, make_dynamic(0.0));
     app_default.world.insert(
         a_default,
-        circle(0.5).with_filter(acacia_ecs::CollisionFilter {
-            membership: 2,
-            mask: u32::MAX,
-        }),
+        circle(0.5).with_filter(acacia_ecs::CollisionFilter::new(2, u32::MAX)),
     );
     insert_transform_2d(&mut app_default.world, a_default, Vector2::new(-0.3, 0.0));
 
@@ -202,10 +205,7 @@ fn layer_filter_disable_blocks_collision_event() {
     app_default.world.insert(b_default, make_dynamic(0.0));
     app_default.world.insert(
         b_default,
-        circle(0.5).with_filter(acacia_ecs::CollisionFilter {
-            membership: 4,
-            mask: u32::MAX,
-        }),
+        circle(0.5).with_filter(acacia_ecs::CollisionFilter::new(4, u32::MAX)),
     );
     insert_transform_2d(&mut app_default.world, b_default, Vector2::new(0.3, 0.0));
 
@@ -230,23 +230,16 @@ fn layer_filter_disable_blocks_collision_event() {
 
     let a_dis = app_disabled.world.spawn();
     app_disabled.world.insert(a_dis, make_dynamic(0.0));
-    app_disabled.world.insert(
-        a_dis,
-        circle(0.5).with_filter(acacia_ecs::CollisionFilter {
-            membership: 2,
-            mask: !4,
-        }),
-    );
+    app_disabled
+        .world
+        .insert(a_dis, circle(0.5).with_filter(acacia_ecs::CollisionFilter::new(2, !4)));
     insert_transform_2d(&mut app_disabled.world, a_dis, Vector2::new(-0.3, 0.0));
 
     let b_dis = app_disabled.world.spawn();
     app_disabled.world.insert(b_dis, make_dynamic(0.0));
     app_disabled.world.insert(
         b_dis,
-        circle(0.5).with_filter(acacia_ecs::CollisionFilter {
-            membership: 4,
-            mask: u32::MAX,
-        }),
+        circle(0.5).with_filter(acacia_ecs::CollisionFilter::new(4, u32::MAX)),
     );
     insert_transform_2d(&mut app_disabled.world, b_dis, Vector2::new(0.3, 0.0));
 

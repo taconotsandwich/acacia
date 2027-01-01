@@ -129,7 +129,10 @@ public abstract record JointKind2D
             Field(paramName, "Motor.Stiffness")
         );
         data.MotorDamping = RuntimeReferenceGuards.RequireNonNegative(value.Damping, Field(paramName, "Motor.Damping"));
-        data.MotorMaxForce = RuntimeReferenceGuards.RequirePositive(value.MaxForce, Field(paramName, "Motor.MaxForce"));
+        data.MotorMaxForce = RuntimeReferenceGuards.RequireNonNegative(
+            value.MaxForce,
+            Field(paramName, "Motor.MaxForce")
+        );
     }
 
     private static (float, float)? ReadLimits(in FfiJoint2D data) =>

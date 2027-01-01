@@ -14,8 +14,11 @@ fn mass_override_preserves_angular_response_to_force_at_point() {
         entity,
         Rigidbody3D::default()
             .with_gravity_scale(0.0)
+            .unwrap()
             .with_angular_damping(0.0)
-            .with_mass_override(Some(1.0)),
+            .unwrap()
+            .with_mass_override(Some(1.0))
+            .unwrap(),
     );
     app.world.insert(entity, box_collider(Vector3::splat(0.5)));
     app.world.insert(entity, make_transform(Vector3::ZERO));

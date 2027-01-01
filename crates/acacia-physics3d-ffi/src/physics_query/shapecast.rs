@@ -52,7 +52,7 @@ pub extern "C" fn acacia_physics3d_spherecast(
             return FfiBool::FALSE;
         }
 
-        let shape = ColliderShape3D::Sphere { radius };
+        let shape = ColliderShape3D::sphere(radius);
         let result = super::with_world(|world| {
             let query = match physics_query_filter(world, query) {
                 Ok(value) => value,
@@ -122,7 +122,7 @@ pub extern "C" fn acacia_physics3d_boxcast(
             return FfiBool::FALSE;
         }
 
-        let shape = ColliderShape3D::Box { half_extents };
+        let shape = ColliderShape3D::box_shape(half_extents);
         let result = super::with_world(|world| {
             let query = match physics_query_filter(world, query) {
                 Ok(value) => value,
@@ -192,7 +192,7 @@ pub extern "C" fn acacia_physics3d_capsulecast(
             return FfiBool::FALSE;
         }
 
-        let shape = ColliderShape3D::Capsule { half_height, radius };
+        let shape = ColliderShape3D::capsule(half_height, radius);
         let result = super::with_world(|world| {
             let query = match physics_query_filter(world, query) {
                 Ok(value) => value,

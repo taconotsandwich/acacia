@@ -27,4 +27,17 @@ public class CollisionFilterTests
         Assert.Equal(0u, PhysicsLayerMask.None.Value);
         Assert.Equal(uint.MaxValue, RenderLayerMask.All.Value);
     }
+
+    [Fact]
+    public void AnUnsetFilterReadsAsTheDefault()
+    {
+        Assert.Equal(CollisionFilter.Default, default(CollisionFilter));
+        Assert.Equal(CollisionFilter.Default, new CollisionFilter());
+        Assert.Equal(CollisionFilter.Default.GetHashCode(), default(CollisionFilter).GetHashCode());
+        Assert.Equal(PhysicsLayerMask.Default, default(CollisionFilter).Membership);
+        Assert.Equal(PhysicsLayerMask.All, default(CollisionFilter).Mask);
+        CollisionFilter deaf = new(PhysicsLayerMask.Default, PhysicsLayerMask.None);
+        Assert.Equal(PhysicsLayerMask.None, deaf.Mask);
+        Assert.NotEqual(CollisionFilter.Default, deaf);
+    }
 }

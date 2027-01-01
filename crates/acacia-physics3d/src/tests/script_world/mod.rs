@@ -1,12 +1,14 @@
 use acacia_core::{CombineMode, Entity, Quaternion, Vector3};
+use acacia_ecs::PhysicsLayerMask;
+use acacia_physics_core::{JointMotor, PhysicsError};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::test_harness::ScriptHarness;
 
 use super::Physics3D;
 use crate::test_support::{PUSH, Queries, Query, TestBackend, far_hit, hit, overlap};
 use crate::{
-    Collider3D, ColliderShape3D, Joint3D, JointKind3D, JointMotor, PhysicsDebugConfig, PhysicsDebugFlags, PhysicsHit3D,
-    PhysicsLayerMask, PhysicsOverlap3D, PhysicsQueryFilter3D, PhysicsSettings3D, PhysicsWorld3D, QueryTriggerMode3D,
+    Collider3D, ColliderShape3D, Joint3D, JointKind3D, PhysicsDebugConfig, PhysicsDebugFlags, PhysicsHit3D,
+    PhysicsOverlap3D, PhysicsQueryFilter3D, PhysicsSettings3D, PhysicsWorld3D, QueryTriggerMode3D,
 };
 
 mod declared;
@@ -283,7 +285,7 @@ fn gravity_round_trips_through_the_physics_settings() {
     let gravity = Vector3::new(0.5, -3.5, 1.25);
     let before = harness.ctx(node, |ctx| {
         let before = Physics3D::gravity(ctx);
-        Physics3D::set_gravity(ctx, gravity);
+        Physics3D::set_gravity(ctx, gravity).unwrap();
         before
     });
     let after = harness.ctx(node, |ctx| Physics3D::gravity(ctx));
@@ -292,13 +294,17 @@ fn gravity_round_trips_through_the_physics_settings() {
 }
 
 #[test]
-fn a_gravity_that_is_not_finite_is_not_written() {
+fn a_gravity_that_is_not_finite_is_refused() {
     let mut harness = ScriptHarness::new();
     harness.insert_resource(PhysicsSettings3D::default());
     let node = harness.spawn();
     let gravity = harness.ctx(node, |ctx| {
-        Physics3D::set_gravity(ctx, Vector3::new(f32::NAN, -1.0, 0.0));
-        Physics3D::set_gravity(ctx, Vector3::new(0.0, f32::NEG_INFINITY, 0.0));
+        let refused = Err(PhysicsError::NotFinite("gravity"));
+        assert_eq!(Physics3D::set_gravity(ctx, Vector3::new(f32::NAN, -1.0, 0.0)), refused);
+        assert_eq!(
+            Physics3D::set_gravity(ctx, Vector3::new(0.0, f32::NEG_INFINITY, 0.0)),
+            refused
+        );
         Physics3D::gravity(ctx)
     });
     assert_eq!(gravity, Some(PhysicsSettings3D::default().gravity));
@@ -309,7 +315,10 @@ fn without_physics_settings_there_is_no_gravity_to_read_or_write() {
     let mut harness = ScriptHarness::new();
     let node = harness.spawn();
     let gravity = harness.ctx(node, |ctx| {
-        Physics3D::set_gravity(ctx, Vector3::new(0.0, -1.0, 0.0));
+        assert_eq!(
+            Physics3D::set_gravity(ctx, Vector3::new(0.0, -1.0, 0.0)),
+            Err(PhysicsError::MissingPhysicsWorld)
+        );
         Physics3D::gravity(ctx)
     });
     assert_eq!(gravity, None);
@@ -354,10 +363,7 @@ fn a_script_changes_a_joint_kind_and_a_collider_shape_and_property_the_world_kee
     let revolute = JointKind3D::Revolute {
         axis: Vector3::UNIT_X,
         limits: Some((-0.5, 1.5)),
-        motor: Some(JointMotor {
-            target_velocity: 2.0,
-            ..JointMotor::default()
-        }),
+        motor: Some(JointMotor::default().with_target_velocity(2.0)),
     };
     let sphere = ColliderShape3D::Sphere { radius: 0.75 };
 
@@ -374,10 +380,10 @@ fn a_script_changes_a_joint_kind_and_a_collider_shape_and_property_the_world_kee
 
     harness.ctx(node, |ctx| {
         let joint = ctx.get_on_mut::<Joint3D>(node).expect("the node's Joint3D");
-        joint.set_kind(revolute.clone());
+        joint.set_kind(revolute.clone()).unwrap();
         let collider = ctx.get_on_mut::<Collider3D>(node).expect("the node's Collider3D");
         collider.set_friction_combine(CombineMode::Maximum);
-        collider.set_shape(sphere.clone());
+        collider.set_shape(sphere.clone()).unwrap();
     });
 
     let kept = harness.ctx(node, |ctx| joint_and_collider(ctx, node));

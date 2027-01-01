@@ -26,7 +26,7 @@ Package: `acacia-physics3d`. Zone: runtime.
 | `queries` | `PhysicsQueryFilter3D`, `QueryTriggerMode3D`, `PhysicsHit3D`, `PhysicsOverlap3D`; shape casts and depenetration take a `ColliderShape3D` |
 | `resources` | `PhysicsWorld3D`, `PhysicsSettings3D`, `ForceBuffer3D`, `PhysicsParentTransformCache3D`, `PhysicsDebugConfig` and `DebugDrawBuffer`, `register_physics_3d_inspection` |
 | `systems` | cleanup, sync, step, joints, writeback, publish, character, debug draw |
-| `engine` | Pure `check_*` and infallible `apply_*` write helpers for `Rigidbody3D`, what an unbuilt body reads as its mass and center of mass, field-offset probes, the `CollisionEvent3D` backend constructor, and `resolve_query_filter_3d`, the `QueryTriggerMode3D::UseGlobal` rule |
+| `engine` | Pure `check_*` and infallible `apply_*` write helpers for `Rigidbody3D`, what an unbuilt body reads as its mass and center of mass, field-offset probes, the constructors of the events and query results a backend answers with, and `resolve_query_filter_3d`, the `QueryTriggerMode3D::UseGlobal` rule |
 | `node_descriptors` | `register_rigidbody_descriptor_3d`, `register_collider_descriptor_3d`, `register_joint_descriptor_3d`, `register_character_controller_descriptor_3d` |
 | `script_world` (`native-scripts`) | `Physics3D`, the Rust script twin of the C# `Physics3D` statics: gravity, debug drawing and the scene queries, reached through `ScriptCtx` resources |
 | `src/script.rs` | Explicit opt-in script API re-exports |
@@ -93,9 +93,9 @@ Package: `acacia-physics3d`. Zone: runtime.
    while the entity's rigidbody is disabled.
 8. `authoring` is a tooling feature no game-linked edge turns on
    (`edge-feature-purity`).
-9. `CollisionEvent3D::relative_velocity` is `entity_b`'s body velocity minus `entity_a`'s as the step began. The
-   engine event carries it in `f32_4..6` after the normal and tangent impulses; C# gives each receiver the other
-   node's velocity relative to its own.
+9. `CollisionEvent3D` holds the contact normals, the tangent impulse and `relative_velocity` from `entity_a`'s side;
+   C# turns them around for `entity_b`. The velocity is `entity_b`'s minus `entity_a`'s as the step began, in
+   `f32_4..6` of the engine event.
 10. A Rust script's `Rigidbody3D` call writes `PhysicsWorld3D` or `ForceBuffer3D` at once, through `ScriptCtx`, and
     refuses with `RigidbodyError` what the C ABI refuses. `ForceBuffer3D` is a type of its own, not an alias of the
     shared buffer, because a script reaches a resource by its bare type name and the 2D buffer would share it.
@@ -146,5 +146,5 @@ Package: `acacia-physics3d`. Zone: runtime.
 
 - The public systems, scheduled by `PhysicsPlugin3D` in `acacia-physics3d-rapier`.
 - The four descriptor functions listed under Layout, for a node component registry.
-- `script`: opt-in script surface re-exporting 3D physics components, events, `ContactPoint3D`, `PhysicsLayerMask`,
-  queries and debug flags, and with `native-scripts` `Physics3D`, `RigidbodyError` and `CharacterControllerError`.
+- `script`: opt-in script surface re-exporting 3D physics components, events, `ContactPoint3D`,
+  queries and debug flags, and with `native-scripts` `Physics3D`.

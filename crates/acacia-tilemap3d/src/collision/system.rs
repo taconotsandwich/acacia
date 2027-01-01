@@ -7,6 +7,7 @@ use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Component, IncludeInactive, With};
 use acacia_loader::AssetServer;
+use acacia_physics3d::engine::apply_set_collider_shape;
 use acacia_physics3d::{Collider3D, ColliderShape3D, Rigidbody3D};
 use glam::{IVec3, Vec3};
 
@@ -131,9 +132,11 @@ fn plan(world: &World, entity: Entity) -> Option<Plan> {
         cell_size: tilemap.cell_size().to_glam(),
         tile_anchor: tilemap.tile_anchor().to_glam(),
         hexagons: tilemap.hexagons(),
-        settings: world
-            .get_component::<Collider3D>(entity)
-            .map(|collider| collider.clone().with_shape(ColliderShape3D::default())),
+        settings: world.get_component::<Collider3D>(entity).map(|collider| {
+            let mut settings = collider.clone();
+            apply_set_collider_shape(&mut settings, ColliderShape3D::default());
+            settings
+        }),
     };
     let state = world.get_component::<ChunkColliderState>(entity);
     let rebuild_all = !state
@@ -216,11 +219,10 @@ fn spawn_child(
     transform: WorldTransform3D,
 ) -> Entity {
     let child = world.spawn();
-    let shape = ColliderShape3D::Mesh {
-        vertices: mesh.vertices.to_script(),
-        indices: mesh.indices,
-    };
-    world.add_component(child, placement.settings.clone().unwrap_or_default().with_shape(shape));
+    let shape = ColliderShape3D::mesh(mesh.vertices.to_script(), mesh.indices);
+    let mut collider = placement.settings.clone().unwrap_or_default();
+    apply_set_collider_shape(&mut collider, shape);
+    world.add_component(child, collider);
     world.add_component(child, Transform3D::identity());
     world.add_component(child, transform);
     world.add_component(child, ChunkColliderChild { chunk });

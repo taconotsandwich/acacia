@@ -20,11 +20,13 @@ public sealed class NativeStatusTests
         if (!HasNativeWorld())
             return; // Fresh checkout without a built runtime: nothing to probe.
 
-        AssertFails("Failed to register data type 'Probe'", () => ScriptRuntime.RegisterDataType(7UL, "Probe"));
-        AssertFails("Failed to set the execution order of script 0x5EED0000000000A1", () =>
+        AssertFails<InvalidOperationException>("Failed to register data type 'Probe'", () =>
+            ScriptRuntime.RegisterDataType(7UL, "Probe")
+        );
+        AssertFails<InvalidOperationException>("Failed to set the execution order of script 0x5EED0000000000A1", () =>
             ScriptRuntime.SetScriptExecutionOrder(UnregisteredScript, 1)
         );
-        AssertFails("Failed to set the scripts script 0x5EED0000000000A1 requires", () =>
+        AssertFails<InvalidOperationException>("Failed to set the scripts script 0x5EED0000000000A1 requires", () =>
             ScriptRuntime.SetScriptRequiredComponents(UnregisteredScript, [8UL])
         );
     }
@@ -37,12 +39,18 @@ public sealed class NativeStatusTests
         bool debugDraw = Physics3D.Physics3D.DebugDraw;
         PhysicsDebugFlags debugFlags = Physics3D.Physics3D.DebugFlags;
 
-        AssertFails("Failed to read Physics3D.Gravity", () => _ = Physics3D.Physics3D.Gravity);
-        AssertFails("Failed to set Physics3D.Gravity", () => Physics3D.Physics3D.Gravity = Vector3.One);
-        AssertFails("Failed to read the 2D gravity", () => _ = Physics2D.Physics2D.Gravity);
-        AssertFails("Failed to set the 2D gravity", () => Physics2D.Physics2D.Gravity = Vector2.One);
-        AssertFails("Failed to set Physics3D.DebugDraw", () => Physics3D.Physics3D.DebugDraw = !debugDraw);
-        AssertFails("Failed to set Physics3D.DebugFlags", () => Physics3D.Physics3D.DebugFlags = ~debugFlags);
+        AssertFails<PhysicsException>("Failed to read Physics3D.Gravity", () => _ = Physics3D.Physics3D.Gravity);
+        AssertFails<PhysicsException>("Failed to set Physics3D.Gravity", () =>
+            Physics3D.Physics3D.Gravity = Vector3.One
+        );
+        AssertFails<PhysicsException>("Failed to read the 2D gravity", () => _ = Physics2D.Physics2D.Gravity);
+        AssertFails<PhysicsException>("Failed to set the 2D gravity", () => Physics2D.Physics2D.Gravity = Vector2.One);
+        AssertFails<PhysicsException>("Failed to set Physics3D.DebugDraw", () =>
+            Physics3D.Physics3D.DebugDraw = !debugDraw
+        );
+        AssertFails<PhysicsException>("Failed to set Physics3D.DebugFlags", () =>
+            Physics3D.Physics3D.DebugFlags = ~debugFlags
+        );
 
         Assert.Equal(debugDraw, Physics3D.Physics3D.DebugDraw);
         Assert.Equal(debugFlags, Physics3D.Physics3D.DebugFlags);
@@ -60,7 +68,7 @@ public sealed class NativeStatusTests
 
             Assert.Equal(new Vector3(1f, -2f, 3f), Physics3D.Physics3D.Gravity);
             // No physics world has this id, so it has no gravity to read.
-            AssertFails("Failed to read the 2D gravity", () => Physics2D.Physics2D.GetGravity(99u));
+            AssertFails<PhysicsException>("Failed to read the 2D gravity", () => Physics2D.Physics2D.GetGravity(99u));
         });
     }
 
@@ -79,7 +87,7 @@ public sealed class NativeStatusTests
             foreach (Entity entity in new[] { bare, gone })
             {
                 var body = new Rigidbody3D(entity);
-                AssertEachFails(
+                AssertEachFails<RigidbodyException>(
                     () => _ = body.GravityScale,
                     () => body.GravityScale = 1f,
                     () => _ = body.LinearDamping,
@@ -135,7 +143,7 @@ public sealed class NativeStatusTests
             foreach (Entity entity in new[] { bare, gone })
             {
                 var body = new Rigidbody2D(entity);
-                AssertEachFails(
+                AssertEachFails<RigidbodyException>(
                     () => _ = body.GravityScale,
                     () => body.GravityScale = 1f,
                     () => _ = body.LinearDamping,
@@ -172,11 +180,13 @@ public sealed class NativeStatusTests
         });
     }
 
-    private static void AssertFails(string message, Action action) =>
-        Assert.StartsWith(message, Assert.Throws<InvalidOperationException>(action).Message);
+    private static void AssertFails<TException>(string message, Action action)
+        where TException : InvalidOperationException =>
+        Assert.StartsWith(message, Assert.Throws<TException>(action).Message);
 
-    private static void AssertEachFails(params Action[] actions) =>
-        Assert.All(actions, static action => Assert.Throws<InvalidOperationException>(action));
+    private static void AssertEachFails<TException>(params Action[] actions)
+        where TException : InvalidOperationException =>
+        Assert.All(actions, static action => Assert.Throws<TException>(action));
 
     private static bool HasNativeWorld() =>
         NativeFfiFixture.IsAvailable(

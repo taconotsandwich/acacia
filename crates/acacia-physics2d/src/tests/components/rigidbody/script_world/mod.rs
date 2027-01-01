@@ -252,7 +252,8 @@ fn of_finds_the_rigidbody_and_writes_through_to_it() {
     let (gravity, bare_has_one) = harness.ctx(built, |ctx| {
         Rigidbody2D::of(ctx, built)
             .expect("the node has a rigidbody")
-            .set_gravity_scale(0.5);
+            .set_gravity_scale(0.5)
+            .unwrap();
         let gravity = ctx
             .get_on::<Rigidbody2D>(built)
             .map(|rigidbody| rigidbody.gravity_scale());

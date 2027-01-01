@@ -82,7 +82,7 @@ fn child(world: &World, entity: Entity, chunk: IVec3) -> Option<Entity> {
 
 fn trimesh(world: &World, child: Entity) -> (Vec<Vec3>, Vec<[u32; 3]>) {
     match world.get_component::<Collider3D>(child).unwrap().shape() {
-        ColliderShape3D::Mesh { vertices, indices } => (vertices.clone().to_glam(), indices.clone()),
+        ColliderShape3D::Mesh { vertices, indices, .. } => (vertices.clone().to_glam(), indices.clone()),
         other => panic!("not a trimesh: {other:?}"),
     }
 }
@@ -242,7 +242,8 @@ fn chunk_colliders_bake_the_tilemap_scale_and_copy_its_collider_settings() {
             .to_world(),
     );
     let trigger = Collider3D::default()
-        .with_shape(ColliderShape3D::Sphere { radius: 0.25 })
+        .with_shape(ColliderShape3D::sphere(0.25))
+        .unwrap()
         .with_is_trigger(true);
     world.add_component(entity, trigger.clone());
     generate_tilemap_3d_colliders_system(world);
@@ -257,13 +258,10 @@ fn chunk_colliders_bake_the_tilemap_scale_and_copy_its_collider_settings() {
         "scale baked in, position left to the body"
     );
     assert!((signed_volume(&vertices, &indices) - 4.0).abs() < 1e-5);
-    let mesh = ColliderShape3D::Mesh {
-        vertices: vertices.to_script(),
-        indices,
-    };
+    let mesh = ColliderShape3D::mesh(vertices.to_script(), indices);
     assert_eq!(
         *world.get_component::<Collider3D>(first).unwrap(),
-        trigger.with_shape(mesh),
+        trigger.with_shape(mesh).unwrap(),
         "the chunk copies every setting but the shape"
     );
 
@@ -275,9 +273,8 @@ fn chunk_colliders_bake_the_tilemap_scale_and_copy_its_collider_settings() {
     let (vertices, indices) = trimesh(world, second);
     assert_eq!(
         *world.get_component::<Collider3D>(second).unwrap(),
-        solid.with_shape(ColliderShape3D::Mesh {
-            vertices: vertices.to_script(),
-            indices
-        })
+        solid
+            .with_shape(ColliderShape3D::mesh(vertices.to_script(), indices))
+            .unwrap()
     );
 }

@@ -1,5 +1,6 @@
 #nullable enable
 using System.Numerics;
+using Acacia.Engine.Physics;
 
 namespace Acacia.Engine.Physics3D;
 
@@ -18,7 +19,8 @@ public sealed partial class CharacterController3D : Component3D
         motion = PhysicsGuards.RequireFinite(motion, nameof(motion));
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_character_controller3d_move_by(Entity, motion.X, motion.Y, motion.Z),
-            "Failed to move CharacterController3D"
+            "Failed to move CharacterController3D",
+            CharacterControllerException.From
         );
     }
 
@@ -29,7 +31,8 @@ public sealed partial class CharacterController3D : Component3D
             Entity,
             NativeMethods.acacia_character_controller3d_get_is_grounded,
             "Failed to read CharacterController3D.IsGrounded",
-            nameof(IsGrounded)
+            nameof(IsGrounded),
+            CharacterControllerException.From
         );
 
     /// <summary>The normal of the ground surface the character is standing on.</summary>
@@ -39,7 +42,8 @@ public sealed partial class CharacterController3D : Component3D
             Entity,
             NativeMethods.acacia_character_controller3d_get_ground_normal,
             "Failed to read CharacterController3D.GroundNormal",
-            nameof(GroundNormal)
+            nameof(GroundNormal),
+            CharacterControllerException.From
         );
 
     /// <summary>The displacement of the character from the last move resolution.</summary>
@@ -49,7 +53,8 @@ public sealed partial class CharacterController3D : Component3D
             Entity,
             NativeMethods.acacia_character_controller3d_get_velocity,
             "Failed to read CharacterController3D.Velocity",
-            nameof(Velocity)
+            nameof(Velocity),
+            CharacterControllerException.From
         );
 
     /// <summary>How close the character can get to colliders before being pushed back.</summary>
@@ -61,7 +66,8 @@ public sealed partial class CharacterController3D : Component3D
             value = PhysicsGuards.RequirePositive(value, nameof(value));
             PhysicsGuards.ThrowIfFailed(
                 NativeMethods.acacia_character_controller3d_set_skin_width(Entity, value),
-                "Failed to set CharacterController3D.SkinWidth"
+                "Failed to set CharacterController3D.SkinWidth",
+                CharacterControllerException.From
             );
         }
     }
@@ -75,7 +81,8 @@ public sealed partial class CharacterController3D : Component3D
             value = PhysicsGuards.RequireNonNegative(value, nameof(value));
             PhysicsGuards.ThrowIfFailed(
                 NativeMethods.acacia_character_controller3d_set_slope_limit(Entity, value),
-                "Failed to set CharacterController3D.SlopeLimit"
+                "Failed to set CharacterController3D.SlopeLimit",
+                CharacterControllerException.From
             );
         }
     }
@@ -89,7 +96,8 @@ public sealed partial class CharacterController3D : Component3D
             value = PhysicsGuards.RequireNonNegative(value, nameof(value));
             PhysicsGuards.ThrowIfFailed(
                 NativeMethods.acacia_character_controller3d_set_step_height(Entity, value),
-                "Failed to set CharacterController3D.StepHeight"
+                "Failed to set CharacterController3D.StepHeight",
+                CharacterControllerException.From
             );
         }
     }

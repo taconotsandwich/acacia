@@ -7,7 +7,7 @@ bitflags! {
     #[non_exhaustive]
     pub struct PhysicsDebugFlags: u32 {
         const COLLIDER_SHAPES   = 1 << 0;
-        const COLLIDER_AABBS    = 1 << 1;
+        const COLLIDER_BOUNDS   = 1 << 1;
         const CONTACT_POINTS    = 1 << 2;
         const CONTACT_NORMALS   = 1 << 3;
         const JOINT_ANCHORS     = 1 << 4;

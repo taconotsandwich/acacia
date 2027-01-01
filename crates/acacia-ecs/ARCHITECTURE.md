@@ -20,8 +20,8 @@ Package: `acacia-core`. Zone: runtime.
   `Bundle`) and double-buffered broadcast and per-entity targeted events (`Events`, `EventQueue`, pruned on despawn).
 - Owns `Schedule`, `Phase`, `SystemSet`, `FixedTimestep`, `ReadyExecutor` (`ReadyRoute`,
   `maximum_frontier_width`) and phase executors, plus per-frame system timings with `profiler`.
-- Owns `Parent` and `Children`, `Disabled`, `Tags` and `TagRegistry`, `Name`, `CollisionFilter` and
-  `RenderLayers`, and the 2D and 3D local and world transforms with their propagation and teleport resets.
+- Owns `Parent` and `Children`, `Disabled`, `Tags` and `TagRegistry`, `Name`, `CollisionFilter`,
+  `PhysicsLayerMask` and `RenderLayers`, and the 2D and 3D local and world transforms with their propagation and teleport resets.
 - Holds no I/O and no domain logic; `acacia-app` drives the schedule.
 
 ## Layout
@@ -37,7 +37,7 @@ Package: `acacia-core`. Zone: runtime.
 | `world_access` | `WorldAccess`, `ComponentRow`, `ComponentRowMut`, split borrows of one entity |
 | `command`, `event`, `resource`, `change_detection`, `dynamic`, `id_map` | Deferred commands, events, resources, change stamps, runtime-typed components, the map hasher for ids the process assigns |
 | `hierarchy`, `disable`, `multi_instance`, `node_guard` | Parent links, activity, extra component instances, the node hooks |
-| `tags`, `layers` | `Tags`, `TagRegistry`, `TagQuery`, `TagError`, `Name`; `CollisionFilter`, `RenderLayers` |
+| `tags`, `layers` | `Tags`, `TagRegistry`, `TagQuery`, `TagError`, `Name`; `CollisionFilter` over two `PhysicsLayerMask`s, `RenderLayers` |
 | `transform2d` (`dimension-2d`), `transform3d` (`dimension-3d`), `transform_propagation`, `transform_depth`, `transform_motion` | Transform components (private fields behind accessors), propagation, teleport resets; `WorldTransform2D` and `WorldTransform3D` answer world axes, point and direction conversions and, in 2D, `to_matrix`; `Transform2D` and `Transform3D` move, rotate, look at (2D local `+X`, 3D local `+Z`) and set world poses against their parent |
 | `engine`, `src/script.rs` | Cross-crate engine helpers (`QueryPolicySeal`, `collision_filter_matches_query`, `register_tags`, `world_transform_{2d,3d}`, `transform_{2d,3d}_changed` since propagation, `interpolation_alpha`, `PreviousPoseReader2D`, `TransformTeleportHooks2D` and `visual_world_transform_2d`, `WorldPlacedComponents`, `TRANSFORM_*_OFFSET`); opt-in script API re-exports |
 | `src/proofs/` | Kani proofs of the activity, layer, policy and tag bit rules, compiled only under `cfg(kani)` |

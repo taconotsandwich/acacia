@@ -63,7 +63,7 @@ impl Update for SettingsWriter {
             Physics3D::debug_draw(cx),
             Physics3D::debug_flags(cx),
         ));
-        Physics3D::set_gravity(cx, GRAVITY);
+        Physics3D::set_gravity(cx, GRAVITY).expect("the gravity is finite");
         Physics3D::set_debug_draw(cx, true);
         Physics3D::set_debug_flags(cx, flags());
     }
@@ -76,7 +76,7 @@ struct ReadOnlyGravityWriter;
 
 impl Update for ReadOnlyGravityWriter {
     fn update(&mut self, cx: &mut ScriptCtx) {
-        Physics3D::set_gravity(cx, GRAVITY);
+        Physics3D::set_gravity(cx, GRAVITY).expect("the gravity is finite");
     }
 }
 

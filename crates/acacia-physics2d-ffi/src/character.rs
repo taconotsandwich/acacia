@@ -1,6 +1,10 @@
 use acacia_core::{Entity, Vector2};
 use acacia_ffi_abi::Out;
 use acacia_physics_core::CharacterMotionBuffer2D;
+use acacia_physics_core::engine::{
+    apply_set_skin_width, apply_set_slope_limit, apply_set_step_height, check_skin_width, check_slope_limit,
+    check_step_height,
+};
 use acacia_physics2d::components::CharacterController2D;
 use acacia_scripting_core::checked_write;
 use acacia_scripting_core::ffi::access::{read_component_out, with_alive_resource_mut};
@@ -32,7 +36,7 @@ pub extern "C" fn acacia_character_controller2d_move_by(entity: FfiEntity, x: f3
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller2d_get_is_grounded(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        read_component_out::<CharacterController2D, _>(entity, MISSING_CONTROLLER, out, |cc| u8::from(cc.is_grounded))
+        read_component_out::<CharacterController2D, _>(entity, MISSING_CONTROLLER, out, |cc| u8::from(cc.is_grounded()))
     })
 }
 
@@ -45,7 +49,7 @@ pub extern "C" fn acacia_character_controller2d_get_ground_normal(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         read_component_out::<CharacterController2D, _>(entity, MISSING_CONTROLLER, out, |cc| {
-            FfiVec2::from(cc.ground_normal)
+            FfiVec2::from(cc.ground_normal())
         })
     })
 }
@@ -55,7 +59,9 @@ pub extern "C" fn acacia_character_controller2d_get_ground_normal(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller2d_get_velocity(entity: FfiEntity, out: Out<'_, FfiVec2>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        read_component_out::<CharacterController2D, _>(entity, MISSING_CONTROLLER, out, |cc| FfiVec2::from(cc.velocity))
+        read_component_out::<CharacterController2D, _>(entity, MISSING_CONTROLLER, out, |cc| {
+            FfiVec2::from(cc.velocity())
+        })
     })
 }
 
@@ -64,14 +70,12 @@ pub extern "C" fn acacia_character_controller2d_get_velocity(entity: FfiEntity, 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller2d_set_skin_width(entity: FfiEntity, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        checked_write::write_component::<CharacterController2D, _, &'static str>(
+        checked_write::write_component(
             Entity::from(entity),
             CHARACTER_CONTROLLER_2D_OVERLAY_KEY,
             MISSING_CONTROLLER,
-            |_| Ok(value),
-            |cc, val| {
-                cc.skin_width = val;
-            },
+            |_: &CharacterController2D| check_skin_width(value),
+            apply_set_skin_width,
         )
     })
 }
@@ -81,14 +85,12 @@ pub extern "C" fn acacia_character_controller2d_set_skin_width(entity: FfiEntity
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller2d_set_slope_limit(entity: FfiEntity, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        checked_write::write_component::<CharacterController2D, _, &'static str>(
+        checked_write::write_component(
             Entity::from(entity),
             CHARACTER_CONTROLLER_2D_OVERLAY_KEY,
             MISSING_CONTROLLER,
-            |_| Ok(value),
-            |cc, val| {
-                cc.slope_limit = val;
-            },
+            |_: &CharacterController2D| check_slope_limit(value),
+            apply_set_slope_limit,
         )
     })
 }
@@ -98,14 +100,12 @@ pub extern "C" fn acacia_character_controller2d_set_slope_limit(entity: FfiEntit
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller2d_set_step_height(entity: FfiEntity, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        checked_write::write_component::<CharacterController2D, _, &'static str>(
+        checked_write::write_component(
             Entity::from(entity),
             CHARACTER_CONTROLLER_2D_OVERLAY_KEY,
             MISSING_CONTROLLER,
-            |_| Ok(value),
-            |cc, val| {
-                cc.step_height = val;
-            },
+            |_: &CharacterController2D| check_step_height(value),
+            apply_set_step_height,
         )
     })
 }

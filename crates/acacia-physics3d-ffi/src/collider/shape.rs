@@ -2,6 +2,7 @@ use acacia_core::{Entity, Vector3};
 use core::convert::Infallible;
 
 use acacia_ffi_abi::{ArgError, In, Out, copy_exact, out_slice, required, slice};
+use acacia_physics3d::engine::apply_set_collider_shape;
 use acacia_physics3d::{Collider3D, ColliderShape3D};
 use acacia_scripting_core::checked_write;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -57,43 +58,44 @@ impl<'a> ShapeArgs<'a> {
         let shape = self.shape;
         let kind = shape.kind;
         if kind == FfiColliderShapeKind3D::SPHERE {
-            Ok(ColliderShape3D::Sphere {
-                radius: require_positive(shape.radius, "sphere radius")?,
-            })
+            Ok(ColliderShape3D::sphere(require_positive(
+                shape.radius,
+                "sphere radius",
+            )?))
         } else if kind == FfiColliderShapeKind3D::BOX {
-            Ok(ColliderShape3D::Box {
-                half_extents: require_positive_vec3(shape.half_extents, "box half extents")?,
-            })
+            Ok(ColliderShape3D::box_shape(require_positive_vec3(
+                shape.half_extents,
+                "box half extents",
+            )?))
         } else if kind == FfiColliderShapeKind3D::CAPSULE {
-            Ok(ColliderShape3D::Capsule {
-                half_height: require_non_negative(shape.half_height, "capsule half height")?,
-                radius: require_positive(shape.radius, "capsule radius")?,
-            })
+            Ok(ColliderShape3D::capsule(
+                require_non_negative(shape.half_height, "capsule half height")?,
+                require_positive(shape.radius, "capsule radius")?,
+            ))
         } else if kind == FfiColliderShapeKind3D::CYLINDER {
-            Ok(ColliderShape3D::Cylinder {
-                half_height: require_positive(shape.half_height, "cylinder half height")?,
-                radius: require_positive(shape.radius, "cylinder radius")?,
-            })
+            Ok(ColliderShape3D::cylinder(
+                require_positive(shape.half_height, "cylinder half height")?,
+                require_positive(shape.radius, "cylinder radius")?,
+            ))
         } else if kind == FfiColliderShapeKind3D::CONE {
-            Ok(ColliderShape3D::Cone {
-                half_height: require_positive(shape.half_height, "cone half height")?,
-                radius: require_positive(shape.radius, "cone radius")?,
-            })
+            Ok(ColliderShape3D::cone(
+                require_positive(shape.half_height, "cone half height")?,
+                require_positive(shape.radius, "cone radius")?,
+            ))
         } else if kind == FfiColliderShapeKind3D::CONVEX_HULL {
-            Ok(ColliderShape3D::ConvexHull {
-                points: finite_points(self.points, "convex hull points")?,
-            })
+            Ok(ColliderShape3D::convex_hull(finite_points(
+                self.points,
+                "convex hull points",
+            )?))
         } else if kind == FfiColliderShapeKind3D::MESH {
             let vertices = finite_points(self.points, "mesh vertices")?;
-            Ok(ColliderShape3D::Mesh {
-                indices: triangles(self.indices, vertices.len())?,
-                vertices,
-            })
+            let triangles = triangles(self.indices, vertices.len())?;
+            Ok(ColliderShape3D::mesh(vertices, triangles))
         } else if kind == FfiColliderShapeKind3D::HEIGHTFIELD {
-            Ok(ColliderShape3D::Heightfield {
-                heights: height_rows(self.heights, shape.rows, shape.cols)?,
-                scale: require_positive_vec3(shape.scale, "heightfield scale")?,
-            })
+            Ok(ColliderShape3D::heightfield(
+                height_rows(self.heights, shape.rows, shape.cols)?,
+                require_positive_vec3(shape.scale, "heightfield scale")?,
+            ))
         } else {
             invalid_arg("collider shape kind is not a ColliderShapeKind3D")
         }
@@ -160,39 +162,46 @@ fn shape_to_ffi(shape: &ColliderShape3D) -> Result<(FfiColliderShape3D, i32, i32
     let mut points = 0;
     let mut indices = 0;
     match shape {
-        ColliderShape3D::Sphere { radius } => {
+        ColliderShape3D::Sphere { radius, .. } => {
             ffi.kind = FfiColliderShapeKind3D::SPHERE;
             ffi.radius = *radius;
         }
-        ColliderShape3D::Box { half_extents } => ffi.half_extents = *half_extents,
-        ColliderShape3D::Capsule { half_height, radius } => {
+        ColliderShape3D::Box { half_extents, .. } => ffi.half_extents = *half_extents,
+        ColliderShape3D::Capsule {
+            half_height, radius, ..
+        } => {
             ffi.kind = FfiColliderShapeKind3D::CAPSULE;
             ffi.half_height = *half_height;
             ffi.radius = *radius;
         }
-        ColliderShape3D::Cylinder { half_height, radius } => {
+        ColliderShape3D::Cylinder {
+            half_height, radius, ..
+        } => {
             ffi.kind = FfiColliderShapeKind3D::CYLINDER;
             ffi.half_height = *half_height;
             ffi.radius = *radius;
         }
-        ColliderShape3D::Cone { half_height, radius } => {
+        ColliderShape3D::Cone {
+            half_height, radius, ..
+        } => {
             ffi.kind = FfiColliderShapeKind3D::CONE;
             ffi.half_height = *half_height;
             ffi.radius = *radius;
         }
-        ColliderShape3D::ConvexHull { points: hull } => {
+        ColliderShape3D::ConvexHull { points: hull, .. } => {
             ffi.kind = FfiColliderShapeKind3D::CONVEX_HULL;
             points = count(hull.len(), "convex hull points")?;
         }
         ColliderShape3D::Mesh {
             vertices,
             indices: triangles,
+            ..
         } => {
             ffi.kind = FfiColliderShapeKind3D::MESH;
             points = count(vertices.len(), "mesh vertices")?;
             indices = count(triangles.len().saturating_mul(3), "mesh indices")?;
         }
-        ColliderShape3D::Heightfield { heights, scale } => {
+        ColliderShape3D::Heightfield { heights, scale, .. } => {
             ffi.kind = FfiColliderShapeKind3D::HEIGHTFIELD;
             let cols = heights.first().map_or(0, Vec::len);
             if heights.iter().any(|row| row.len() != cols) {
@@ -284,8 +293,8 @@ pub unsafe extern "C" fn acacia_collider3d_get_shape_data(
         };
         read_collider(entity, |collider| {
             let (points, indices, heights): (&[Vector3], Vec<u32>, Vec<f32>) = match collider.shape() {
-                ColliderShape3D::ConvexHull { points } => (points, Vec::new(), Vec::new()),
-                ColliderShape3D::Mesh { vertices, indices } => (vertices, indices.concat(), Vec::new()),
+                ColliderShape3D::ConvexHull { points, .. } => (points, Vec::new(), Vec::new()),
+                ColliderShape3D::Mesh { vertices, indices, .. } => (vertices, indices.concat(), Vec::new()),
                 ColliderShape3D::Heightfield { heights, .. } => (&[], Vec::new(), heights.concat()),
                 _ => (&[], Vec::new(), Vec::new()),
             };
@@ -334,7 +343,7 @@ pub unsafe extern "C" fn acacia_collider3d_set_shape(
             COLLIDER_OVERLAY_KEY,
             MISSING_COLLIDER,
             |_: &Collider3D| Ok::<_, Infallible>(shape),
-            |collider: &mut Collider3D, shape| collider.set_shape(shape),
+            apply_set_collider_shape,
         )
     })
 }

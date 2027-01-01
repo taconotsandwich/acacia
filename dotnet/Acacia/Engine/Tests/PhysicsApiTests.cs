@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Physics;
 using Acacia.Engine.Physics2D;
@@ -86,7 +87,7 @@ public class PhysicsApiTests
 
         AssertPublicStaticMethod(
             typeof(Physics3D.Physics3D),
-            nameof(Physics3D.Physics3D.Raycast),
+            nameof(Physics3D.Physics3D.RaycastAll),
             typeof(int),
             typeof(Vector3),
             typeof(Vector3),
@@ -97,7 +98,7 @@ public class PhysicsApiTests
 
         AssertPublicStaticMethod(
             typeof(Physics3D.Physics3D),
-            nameof(Physics3D.Physics3D.Raycast),
+            nameof(Physics3D.Physics3D.RaycastAll),
             typeof(int),
             typeof(Ray),
             typeof(Span<PhysicsHit3D>),
@@ -134,7 +135,7 @@ public class PhysicsApiTests
 
         AssertPublicStaticMethod(
             typeof(Physics2D.Physics2D),
-            nameof(Physics2D.Physics2D.Raycast),
+            nameof(Physics2D.Physics2D.RaycastAll),
             typeof(int),
             typeof(Vector2),
             typeof(Vector2),
@@ -145,7 +146,7 @@ public class PhysicsApiTests
 
         AssertPublicStaticMethod(
             typeof(Physics2D.Physics2D),
-            nameof(Physics2D.Physics2D.Raycast),
+            nameof(Physics2D.Physics2D.RaycastAll),
             typeof(int),
             typeof(uint),
             typeof(Vector2),
@@ -680,6 +681,7 @@ public class PhysicsApiTests
                 Phase = (byte)EngineEventPhase.Start,
                 SourceEntity = source.Inner.Bits,
                 TargetEntity = target.Inner.Bits,
+                U321 = 1,
                 F320 = 4f,
                 F321 = 0.5f,
                 F322 = 0.25f,
@@ -689,7 +691,8 @@ public class PhysicsApiTests
                 F326 = 2f,
             };
 
-            var (forSource, forTarget) = EngineEventDispatcher.Collisions3D(in evt, ReadOnlySpan<byte>.Empty);
+            byte[] payload = ContactPayload(1f, 2f, 3f, 0f, 1f, 0f, 0.25f, 4f);
+            var (forSource, forTarget) = EngineEventDispatcher.Collisions3D(in evt, payload);
 
             Assert.NotNull(forSource);
             Assert.NotNull(forTarget);
@@ -702,7 +705,12 @@ public class PhysicsApiTests
             Assert.Equal(4f, forSource.Value.TotalNormalImpulse);
             Assert.Equal(4f, forTarget.Value.TotalNormalImpulse);
             Assert.Equal(new Vector3(0.5f, 0.25f, 0.125f), forSource.Value.TotalTangentImpulse);
-            Assert.Equal(new Vector3(0.5f, 0.25f, 0.125f), forTarget.Value.TotalTangentImpulse);
+            Assert.Equal(new Vector3(-0.5f, -0.25f, -0.125f), forTarget.Value.TotalTangentImpulse);
+            Assert.Equal(Vector3.UnitY, forSource.Value.Contacts.Span[0].Normal);
+            Assert.Equal(-Vector3.UnitY, forTarget.Value.Contacts.Span[0].Normal);
+            Assert.Equal(new Vector3(1f, 2f, 3f), forTarget.Value.Contacts.Span[0].Position);
+            Assert.Equal(0.25f, forTarget.Value.Contacts.Span[0].Penetration);
+            Assert.Equal(4f, forTarget.Value.Contacts.Span[0].NormalImpulse);
         }
         finally
         {
@@ -736,13 +744,15 @@ public class PhysicsApiTests
                 Phase = (byte)EngineEventPhase.Start,
                 SourceEntity = source.Inner.Bits,
                 TargetEntity = target.Inner.Bits,
+                U321 = 1,
                 F320 = 4f,
                 F321 = 0.5f,
                 F322 = 1f,
                 F323 = -6f,
             };
 
-            var (forSource, forTarget) = EngineEventDispatcher.Collisions2D(in evt, ReadOnlySpan<byte>.Empty);
+            byte[] payload = ContactPayload(1f, 2f, 0f, 1f, 0.25f, 4f);
+            var (forSource, forTarget) = EngineEventDispatcher.Collisions2D(in evt, payload);
 
             Assert.NotNull(forSource);
             Assert.NotNull(forTarget);
@@ -753,7 +763,13 @@ public class PhysicsApiTests
             Assert.Equal(source, forTarget.Value.Other);
             Assert.Equal(new Vector2(-1f, 6f), forTarget.Value.RelativeVelocity);
             Assert.Equal(4f, forSource.Value.TotalNormalImpulse);
-            Assert.Equal(0.5f, forTarget.Value.TotalTangentImpulse);
+            Assert.Equal(0.5f, forSource.Value.TotalTangentImpulse);
+            Assert.Equal(-0.5f, forTarget.Value.TotalTangentImpulse);
+            Assert.Equal(Vector2.UnitY, forSource.Value.Contacts.Span[0].Normal);
+            Assert.Equal(-Vector2.UnitY, forTarget.Value.Contacts.Span[0].Normal);
+            Assert.Equal(new Vector2(1f, 2f), forTarget.Value.Contacts.Span[0].Position);
+            Assert.Equal(0.25f, forTarget.Value.Contacts.Span[0].Penetration);
+            Assert.Equal(4f, forTarget.Value.Contacts.Span[0].NormalImpulse);
         }
         finally
         {
@@ -817,4 +833,6 @@ public class PhysicsApiTests
     private static string? RejectedParam(Action query) => Assert.Throws<ArgumentOutOfRangeException>(query).ParamName;
 
     private static Entity TestEntity(ulong bits) => new Entity(bits);
+
+    private static byte[] ContactPayload(params float[] values) => MemoryMarshal.AsBytes<float>(values).ToArray();
 }

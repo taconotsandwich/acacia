@@ -109,7 +109,9 @@ fn a_ball_rests_on_a_painted_floor_and_falls_through_an_erased_cell() {
         .add_component(ball, Rigidbody3D::default().with_body_type(BodyType::Dynamic));
     app.world.add_component(
         ball,
-        Collider3D::default().with_shape(ColliderShape3D::Sphere { radius: RADIUS }),
+        Collider3D::default()
+            .with_shape(ColliderShape3D::sphere(RADIUS))
+            .unwrap(),
     );
 
     // Three seconds at one 1/60 s physics step per frame.

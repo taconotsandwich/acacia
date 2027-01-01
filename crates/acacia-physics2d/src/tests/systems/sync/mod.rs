@@ -19,7 +19,9 @@ fn sync_scratch_collectors_reuse_capacity() {
     let child = world.spawn();
     world.add_component(
         child,
-        Collider2D::default().with_shape(crate::components::ColliderShape2D::Circle { radius: 0.5 }),
+        Collider2D::default()
+            .with_shape(crate::components::ColliderShape2D::Circle { radius: 0.5 })
+            .unwrap(),
     );
     world.add_component(child, Transform2D::identity());
     world.set_parent(child, body);
@@ -84,7 +86,9 @@ fn exclusive_sync_observes_component_enable_changes() {
     world.add_component(entity, Rigidbody2D::default());
     world.add_component(
         entity,
-        Collider2D::default().with_shape(crate::components::ColliderShape2D::Circle { radius: 0.5 }),
+        Collider2D::default()
+            .with_shape(crate::components::ColliderShape2D::Circle { radius: 0.5 })
+            .unwrap(),
     );
     world.add_component(
         entity,

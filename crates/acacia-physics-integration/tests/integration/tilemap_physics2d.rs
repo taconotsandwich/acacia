@@ -85,7 +85,7 @@ fn collider_boxes(app: &App, tilemap_entity: Entity) -> Vec<(Transform2D, Vec2)>
             }
             let collider = app.world.get_component::<Collider2D>(child)?;
             let half_extents = match collider.shape() {
-                ColliderShape2D::Box { half_extents } => *half_extents,
+                ColliderShape2D::Box { half_extents, .. } => *half_extents,
                 _ => return None,
             };
             let lt = app
@@ -273,7 +273,7 @@ fn dynamic_body_lands_on_tilemap_via_compound_collider() {
     app.world.add_component(ball, Rigidbody2D::default());
     app.world.add_component(
         ball,
-        Collider2D::default().with_shape(ColliderShape2D::Circle { radius: 0.05 }),
+        Collider2D::default().with_shape(ColliderShape2D::circle(0.05)).unwrap(),
     );
     let ball_start = Vec2::new(0.32, 2.0);
     app.world.add_component(

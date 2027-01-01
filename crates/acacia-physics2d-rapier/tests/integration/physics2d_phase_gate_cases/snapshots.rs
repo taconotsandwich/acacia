@@ -69,7 +69,7 @@ fn collision_event_sequence_snapshot() {
                 let kind_str = match ev.phase {
                     PhysicsEventPhase::Enter => "Enter",
                     PhysicsEventPhase::Stay => "Stay",
-                    PhysicsEventPhase::Exit => "Exit",
+                    _ => "Exit",
                 };
                 sequence.push((tick, kind_str));
             }
@@ -142,7 +142,7 @@ fn trigger_event_sequence_snapshot() {
                 let kind_str = match ev.phase {
                     PhysicsEventPhase::Enter => "Enter",
                     PhysicsEventPhase::Stay => "Stay",
-                    PhysicsEventPhase::Exit => "Exit",
+                    _ => "Exit",
                 };
                 sequence.push((tick, kind_str));
             }

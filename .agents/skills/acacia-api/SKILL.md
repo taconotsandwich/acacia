@@ -46,8 +46,9 @@ keep the two languages, and the C ABI under them, saying the same thing.
 6. C# keeps its overloads. Rust has none, so each C# overload that does more
    than fill in a default gets a Rust twin of its own: the C# name followed
    by the words that tell it apart. `Options.Reset<T>(fieldName)` is
-   `reset_field`, `Animator3D.Set(AnimationFloat, value)` is `set_float`,
-   and `Physics2D.Raycast` into a span of hits is `raycast_all`. An overload
+   `reset_field` and `Animator3D.Set(AnimationFloat, value)` is `set_float`.
+   A call that answers every result has its own name in both, whether it
+   returns them or fills a span: `RaycastAll` is `raycast_all`. An overload
    that only fills in a default (the default world, an optional argument) is
    the same member as the one it calls and has no twin of its own. An overload
    that only unpacks a struct into another overload's arguments (`Plane` into

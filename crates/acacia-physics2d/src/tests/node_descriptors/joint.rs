@@ -56,13 +56,13 @@ fn a_joint_loads_and_saves_its_bodies_as_node_ids() {
         .with_kind(JointKind2D::Prismatic {
             axis: Vector2::UNIT_Y,
             limits: Some((-1.0, 2.0)),
-            motor: Some(JointMotor {
-                target_velocity: 3.0,
-                ..JointMotor::default()
-            }),
+            motor: Some(JointMotor::default().with_target_velocity(3.0)),
         })
+        .unwrap()
         .with_anchor_a(Vector2::new(0.5, 0.0))
+        .unwrap()
         .with_break_force(Some(40.0))
+        .unwrap()
         .with_enable_collision(true);
     assert_eq!(*world.get_component::<Joint2D>(entity).unwrap(), expected);
 

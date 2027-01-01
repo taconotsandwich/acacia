@@ -1,6 +1,7 @@
+use acacia_core::Vector3;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
-use acacia_physics_core::CharacterMotionBuffer3D;
+use acacia_physics_core::{CharacterMotionBuffer3D, CollisionFlags, update_character_controller_state};
 use acacia_physics3d::CharacterController3D;
 use acacia_physics3d_ffi::character::{
     acacia_character_controller3d_get_ground_normal, acacia_character_controller3d_get_is_grounded,
@@ -84,10 +85,15 @@ fn get_is_grounded_returns_1_when_grounded() {
     enter_world(&mut world, |scope| {
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        let cc = CharacterController3D {
-            is_grounded: true,
-            ..CharacterController3D::default()
-        };
+        let mut cc = CharacterController3D::default();
+        update_character_controller_state(
+            &mut cc,
+            Vector3::ZERO,
+            Vector3::ZERO,
+            CollisionFlags::BELOW,
+            None,
+            Vector3::UNIT_Y,
+        );
         scope.with_mut(|world| world.add_component(e, cc));
 
         assert_eq!(
@@ -131,10 +137,15 @@ fn get_ground_normal_round_trip() {
     enter_world(&mut world, |scope| {
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        let cc = CharacterController3D {
-            ground_normal: acacia_core::Vector3::new(0.0, 1.0, 0.0),
-            ..CharacterController3D::default()
-        };
+        let mut cc = CharacterController3D::default();
+        update_character_controller_state(
+            &mut cc,
+            Vector3::ZERO,
+            Vector3::ZERO,
+            CollisionFlags::BELOW,
+            None,
+            Vector3::UNIT_Y,
+        );
         scope.with_mut(|world| world.add_component(e, cc));
 
         let out = written(ZERO, |out| acacia_character_controller3d_get_ground_normal(entity, out))
@@ -161,10 +172,15 @@ fn get_velocity_round_trip() {
     enter_world(&mut world, |scope| {
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        let cc = CharacterController3D {
-            velocity: acacia_core::Vector3::new(1.0, 2.0, 3.0),
-            ..CharacterController3D::default()
-        };
+        let mut cc = CharacterController3D::default();
+        update_character_controller_state(
+            &mut cc,
+            Vector3::ZERO,
+            Vector3::new(1.0, 2.0, 3.0),
+            CollisionFlags::NONE,
+            None,
+            Vector3::UNIT_Y,
+        );
         scope.with_mut(|world| world.add_component(e, cc));
 
         let out = written(ZERO, |out| acacia_character_controller3d_get_velocity(entity, out))
@@ -200,7 +216,7 @@ fn set_skin_width() {
 
         scope.with_mut(|world| {
             let cc = world.get_component::<CharacterController3D>(e).unwrap();
-            assert!((cc.skin_width - 0.05).abs() < 1e-6);
+            assert!((cc.skin_width() - 0.05).abs() < 1e-6);
         });
     })
     .expect("no world is bound");
@@ -219,7 +235,7 @@ fn set_slope_limit() {
 
         scope.with_mut(|world| {
             let cc = world.get_component::<CharacterController3D>(e).unwrap();
-            assert!((cc.slope_limit - 1.0).abs() < 1e-6);
+            assert!((cc.slope_limit() - 1.0).abs() < 1e-6);
         });
     })
     .expect("no world is bound");
@@ -238,7 +254,7 @@ fn set_step_height() {
 
         scope.with_mut(|world| {
             let cc = world.get_component::<CharacterController3D>(e).unwrap();
-            assert!((cc.step_height - 0.5).abs() < 1e-6);
+            assert!((cc.step_height() - 0.5).abs() < 1e-6);
         });
     })
     .expect("no world is bound");

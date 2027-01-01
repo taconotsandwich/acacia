@@ -60,7 +60,8 @@ fn spawn_joint(world: &mut World, joint: Joint2D) -> FfiEntity {
 fn distance_joint(owner: Entity, max_distance: f32) -> Joint2D {
     Joint2D::default()
         .with_body_a(owner)
-        .with_kind(JointKind2D::Distance { max_distance })
+        .with_kind(JointKind2D::distance(max_distance))
+        .unwrap()
 }
 
 fn live_joint(world: &World, entity: FfiEntity) -> Option<Joint2D> {
@@ -96,13 +97,12 @@ fn joint_round_trips_every_kind() {
     let a = FfiEntity::from(world.spawn());
     let b = FfiEntity::from(world.spawn());
     let entity = spawn_joint(&mut world, Joint2D::default());
-    let motor = JointMotor {
-        target_velocity: 2.0,
-        target_position: 0.25,
-        stiffness: 12.0,
-        damping: 4.5,
-        max_force: 100.0,
-    };
+    let motor = JointMotor::default()
+        .with_target_velocity(2.0)
+        .with_target_position(0.25)
+        .with_stiffness(12.0)
+        .with_damping(4.5)
+        .with_max_force(100.0);
     let fixed = FfiJoint2D {
         anchor_a: Vector2::new(1.0, -1.0),
         anchor_b: Vector2::new(-0.5, 2.0),
@@ -148,30 +148,13 @@ fn joint_round_trips_every_kind() {
     };
     let cases = [
         (fixed, JointKind2D::Fixed),
-        (
-            revolute,
-            JointKind2D::Revolute {
-                limits: Some((-0.5, 0.5)),
-                motor: Some(motor),
-            },
-        ),
+        (revolute, JointKind2D::revolute(Some((-0.5, 0.5)), Some(motor))),
         (
             prismatic,
-            JointKind2D::Prismatic {
-                axis: Vector2::UNIT_Y,
-                limits: Some((0.0, 2.0)),
-                motor: None,
-            },
+            JointKind2D::prismatic(Vector2::UNIT_Y, Some((0.0, 2.0)), None),
         ),
-        (distance, JointKind2D::Distance { max_distance: 7.0 }),
-        (
-            spring,
-            JointKind2D::Spring {
-                rest_length: 2.0,
-                stiffness: 50.0,
-                damping: 1.5,
-            },
-        ),
+        (distance, JointKind2D::distance(7.0)),
+        (spring, JointKind2D::spring(2.0, 50.0, 1.5)),
     ];
     enter_world(&mut world, |scope| {
         for (data, kind) in cases {
@@ -303,7 +286,7 @@ fn joint_set_rejects_invalid_values_and_changes_nothing() {
         ("joint motor max force", |j| {
             j.kind = FfiJointKind2D::PRISMATIC;
             j.has_motor = 1;
-            j.motor_max_force = 0.0;
+            j.motor_max_force = -1.0;
         }),
         ("distance joint maximum distance", |j| j.max_limit = 0.0),
         ("spring joint rest length", |j| {
@@ -320,12 +303,12 @@ fn joint_set_rejects_invalid_values_and_changes_nothing() {
             j.rest_length = 1.0;
             j.damping = f32::NAN;
         }),
-        ("joint anchor a", |j| j.anchor_a = Vector2::new(0.0, f32::NAN)),
-        ("joint anchor b", |j| j.anchor_b = Vector2::new(f32::INFINITY, 0.0)),
+        ("anchor_a", |j| j.anchor_a = Vector2::new(0.0, f32::NAN)),
+        ("anchor_b", |j| j.anchor_b = Vector2::new(f32::INFINITY, 0.0)),
         ("joint break force flag", |j| j.has_break_force = 2),
         ("joint break force", |j| {
             j.has_break_force = 1;
-            j.break_force = 0.0;
+            j.break_force = -1.0;
         }),
         ("joint break torque flag", |j| j.has_break_torque = 2),
         ("joint break torque", |j| {
@@ -419,7 +402,7 @@ fn deferred_joint_2d_reads_through_and_flushes() {
         scope.with_mut(|world| {
             assert_eq!(
                 live_joint(world, entity).map(|joint| joint.kind().clone()),
-                Some(JointKind2D::Distance { max_distance: 1.0 }),
+                Some(JointKind2D::distance(1.0)),
                 "deferred 2D joint write must not touch the live world before flush"
             );
         });
@@ -430,7 +413,7 @@ fn deferred_joint_2d_reads_through_and_flushes() {
 
         scope.with_mut(|world| {
             let live = live_joint(world, entity).expect("the joint stays");
-            assert_eq!(live.kind(), &JointKind2D::Distance { max_distance: 7.0 });
+            assert_eq!(live.kind(), &JointKind2D::distance(7.0));
             assert_eq!(live.body_a(), owner);
         });
 

@@ -22,7 +22,7 @@ fn collider_filter_node_round_trip() {
         .world
         .get_component::<Collider2D>(loaded)
         .expect("Collider2D should be on loaded entity");
-    assert_eq!(layers.filter(), acacia_ecs::CollisionFilter { membership: 6, mask: 9 });
+    assert_eq!(layers.filter(), acacia_ecs::CollisionFilter::new(6, 9));
 }
 
 fn set_filter_2d(app: &mut App, entity: acacia_core::Entity, membership: u32, mask: u32) {
@@ -33,12 +33,12 @@ fn set_filter_2d(app: &mut App, entity: acacia_core::Entity, membership: u32, ma
         .unwrap_or_default();
     app.world.insert(
         entity,
-        collider.with_filter(acacia_ecs::CollisionFilter { membership, mask }),
+        collider.with_filter(acacia_ecs::CollisionFilter::new(membership, mask)),
     );
 }
 fn spawn_filtered_body_2d(app: &mut App, pos: Vector2, membership: u32, mask: u32) -> acacia_core::Entity {
     let e = app.world.spawn();
-    app.world.insert(e, Rigidbody2D::default().with_gravity_scale(0.0));
+    app.world.insert(e, Rigidbody2D::default().with_gravity_scale(0.0).unwrap());
     app.world.insert(e, circle(0.5));
     set_filter_2d(app, e, membership, mask);
     app.world.insert(e, local(pos));
@@ -134,7 +134,7 @@ fn a_rebuilt_collider_carries_its_filter_from_the_step_that_rebuilt_it() {
 #[test]
 fn exclusive_simulate_uses_collider_filters() {
     let mut app = make_app();
-    app.world.resource_mut::<PhysicsSettings2D>().simulation_mode = acacia_physics2d::SimulationMode2D::Script;
+    app.world.resource_mut::<PhysicsSettings2D>().simulation_mode = acacia_physics2d::SimulationMode::Script;
     let a = spawn_filtered_body_2d(&mut app, Vector2::ZERO, 2, 4);
     let b = spawn_filtered_body_2d(&mut app, Vector2::new(0.1, 0.0), 4, 0);
     for _ in 0..10 {

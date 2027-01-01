@@ -1,7 +1,8 @@
+use core::mem::MaybeUninit;
+
 use acacia_core::{Entity, Vector2};
-use acacia_ecs::World;
+use acacia_ecs::{PhysicsLayerMask, World};
 use acacia_ffi_abi::{ArgError, In, Out, out_slice, write_iter};
-use acacia_physics2d::PhysicsLayerMask;
 use acacia_physics2d::components::WorldId2D;
 use acacia_physics2d::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryTriggerMode2D};
 use acacia_physics2d::resources::{PhysicsWorld2D, PhysicsWorlds2D};
@@ -32,22 +33,14 @@ fn validate_query_2d(query: FfiPhysicsQuery2DFfi) -> Result<(), StatusCode> {
 }
 
 fn query_from_ffi(_world: &World, query: FfiPhysicsQuery2DFfi) -> Result<PhysicsQueryFilter2D, StatusCode> {
-    let layers = if query.layer_mask == u32::MAX {
-        None
-    } else {
-        Some(PhysicsLayerMask::new(query.layer_mask))
-    };
-    let trigger_mode = trigger_mode_2d_from_ffi(query.trigger_mode)?;
-    let ignore = if query.has_ignore != 0 {
-        Some(Entity::from(FfiEntity(query.ignore_entity)))
-    } else {
-        None
-    };
-    Ok(PhysicsQueryFilter2D {
-        layers,
-        trigger_mode,
-        ignore,
-    })
+    let mut filter = PhysicsQueryFilter2D::default().with_trigger_mode(trigger_mode_2d_from_ffi(query.trigger_mode)?);
+    if query.layer_mask != u32::MAX {
+        filter.layers = Some(PhysicsLayerMask::new(query.layer_mask));
+    }
+    if query.has_ignore != 0 {
+        filter.ignore = Some(Entity::from(FfiEntity(query.ignore_entity)));
+    }
+    Ok(filter)
 }
 
 fn hit_to_ffi(hit: PhysicsHit2D) -> FfiRaycastHit2DFfi {
@@ -62,6 +55,14 @@ fn hit_to_ffi(hit: PhysicsHit2D) -> FfiRaycastHit2DFfi {
 
 fn overlap_to_ffi(hit: PhysicsOverlap2D) -> FfiEntity {
     FfiEntity::from(hit.entity)
+}
+
+/// Writes as many of `hits` as fit into `out` and returns how many there are
+/// in total.
+fn fill<T, U>(out: &mut [MaybeUninit<U>], hits: Vec<T>, convert: impl Fn(T) -> U) -> i32 {
+    let total = hits.len();
+    write_iter(out, hits.into_iter().map(convert));
+    i32::try_from(total).unwrap_or(i32::MAX)
 }
 
 // ---------------------------------------------------------------------------
@@ -125,7 +126,8 @@ pub extern "C" fn acacia_physics2d_raycast(
     })
 }
 
-/// Cast a 2D ray and collect all hits.
+/// Cast a 2D ray and collect all hits, closest first. Returns the total hit
+/// count, which exceeds `buf_len` when the buffer is too small.
 ///
 /// # Safety
 ///
@@ -166,9 +168,6 @@ pub unsafe extern "C" fn acacia_physics2d_raycast_all(
                 return 0;
             }
         };
-        if out.is_empty() {
-            return 0;
-        }
         let hits = with_physics_world(world_id, |world, pw| {
             let q = match query_from_ffi(world, query) {
                 Ok(value) => value,
@@ -177,7 +176,7 @@ pub unsafe extern "C" fn acacia_physics2d_raycast_all(
             pw.raycast_all(origin, direction, max_dist, q)
         });
         match hits {
-            Some(hits) => write_iter(out, hits.into_iter().map(hit_to_ffi)) as i32,
+            Some(hits) => fill(out, hits, hit_to_ffi),
             None => 0,
         }
     })
@@ -292,7 +291,8 @@ pub extern "C" fn acacia_physics2d_boxcast(
     })
 }
 
-/// Find all entities whose colliders overlap a circle.
+/// Find all entities whose colliders overlap a circle. Returns the
+/// total entity count, which exceeds `buf_len` when the buffer is too small.
 ///
 /// # Safety
 ///
@@ -328,9 +328,6 @@ pub unsafe extern "C" fn acacia_physics2d_overlap_circle(
                 return 0;
             }
         };
-        if out.is_empty() {
-            return 0;
-        }
         let hits = with_physics_world(world_id, |world, pw| {
             let q = match query_from_ffi(world, query) {
                 Ok(value) => value,
@@ -339,13 +336,14 @@ pub unsafe extern "C" fn acacia_physics2d_overlap_circle(
             pw.overlap_circle(center, radius, q)
         });
         match hits {
-            Some(hits) => write_iter(out, hits.into_iter().map(overlap_to_ffi)) as i32,
+            Some(hits) => fill(out, hits, overlap_to_ffi),
             None => 0,
         }
     })
 }
 
-/// Find all entities whose colliders overlap a (rotated) box.
+/// Find all entities whose colliders overlap a (rotated) box. Returns the
+/// total entity count, which exceeds `buf_len` when the buffer is too small.
 ///
 /// # Safety
 ///
@@ -386,9 +384,6 @@ pub unsafe extern "C" fn acacia_physics2d_overlap_box(
                 return 0;
             }
         };
-        if out.is_empty() {
-            return 0;
-        }
         let hits = with_physics_world(world_id, |world, pw| {
             let q = match query_from_ffi(world, query) {
                 Ok(value) => value,
@@ -397,13 +392,14 @@ pub unsafe extern "C" fn acacia_physics2d_overlap_box(
             pw.overlap_box(center, half_extents, angle, q)
         });
         match hits {
-            Some(hits) => write_iter(out, hits.into_iter().map(overlap_to_ffi)) as i32,
+            Some(hits) => fill(out, hits, overlap_to_ffi),
             None => 0,
         }
     })
 }
 
-/// Find all entities whose colliders contain the given 2D point.
+/// Find all entities whose colliders contain the given 2D point. Returns the
+/// total entity count, which exceeds `buf_len` when the buffer is too small.
 ///
 /// # Safety
 ///
@@ -434,9 +430,6 @@ pub unsafe extern "C" fn acacia_physics2d_point_inside(
                 return 0;
             }
         };
-        if out.is_empty() {
-            return 0;
-        }
         let hits = with_physics_world(world_id, |world, pw| {
             let q = match query_from_ffi(world, query) {
                 Ok(value) => value,
@@ -445,7 +438,7 @@ pub unsafe extern "C" fn acacia_physics2d_point_inside(
             pw.point_inside(point, q)
         });
         match hits {
-            Some(hits) => write_iter(out, hits.into_iter().map(overlap_to_ffi)) as i32,
+            Some(hits) => fill(out, hits, overlap_to_ffi),
             None => 0,
         }
     })

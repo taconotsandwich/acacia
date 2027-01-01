@@ -109,7 +109,7 @@ fn assert_box_geometry(world: &World, tilemap: Entity, size: UVec2, solid: &[boo
     for child in all_children(world, tilemap) {
         let position = world.get_component::<Transform2D>(child).unwrap().local_position();
         let half_extents = match world.get_component::<Collider2D>(child).unwrap().shape() {
-            ColliderShape2D::Box { half_extents } => *half_extents,
+            ColliderShape2D::Box { half_extents, .. } => *half_extents,
             shape => panic!("expected box collider, got {shape:?}"),
         };
         boxes.push((position, half_extents));

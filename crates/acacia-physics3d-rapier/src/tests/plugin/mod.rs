@@ -36,11 +36,15 @@ fn make_global_transform(pos: Vector3) -> WorldTransform3D {
 }
 
 fn sphere_collider(radius: f32) -> Collider3D {
-    Collider3D::default().with_shape(ColliderShape3D::Sphere { radius })
+    Collider3D::default()
+        .with_shape(ColliderShape3D::sphere(radius))
+        .unwrap()
 }
 
 fn box_collider(half_extents: Vector3) -> Collider3D {
-    Collider3D::default().with_shape(ColliderShape3D::Box { half_extents })
+    Collider3D::default()
+        .with_shape(ColliderShape3D::box_shape(half_extents))
+        .unwrap()
 }
 
 /// An app that runs one fixed tick per update.
@@ -58,7 +62,7 @@ fn ticking_app() -> App {
 fn spawn_body(app: &mut App, position: Vector3) -> Entity {
     let entity = app.world.spawn();
     app.world
-        .add_component(entity, Rigidbody3D::default().with_gravity_scale(0.0));
+        .add_component(entity, Rigidbody3D::default().with_gravity_scale(0.0).unwrap());
     app.world.add_component(entity, sphere_collider(0.5));
     app.world.add_component(entity, make_transform(position));
     app.world.add_component(entity, make_global_transform(position));
@@ -112,40 +116,46 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     app.world.assign_id(entity);
     app.world.add_component(entity, NodeDimension::D3);
     app.world.add_component(entity, Transform3D::identity());
-    let capsule = ColliderShape3D::Capsule {
-        half_height: 0.5,
-        radius: 0.25,
-    };
+    let capsule = ColliderShape3D::capsule(0.5, 0.25);
     app.world.add_component(
         entity,
         Collider3D::default()
             .with_shape(capsule.clone())
+            .unwrap()
             .with_filter(acacia_ecs::CollisionFilter::default())
             .with_offset(Vector3::new(1.0, 2.0, 3.0))
+            .unwrap()
             .with_is_trigger(true)
             .with_density(2.5)
-            .with_contact_skin(0.01),
+            .unwrap()
+            .with_contact_skin(0.01)
+            .unwrap(),
     );
     app.world.add_component(
         entity,
         Rigidbody3D::default()
             .with_body_type(BodyType::Kinematic)
             .with_gravity_scale(0.5)
+            .unwrap()
             .with_linear_damping(0.1)
+            .unwrap()
             .with_angular_damping(0.2)
+            .unwrap()
             .with_freeze_rotation(BVec3::new(true, false, true))
             .with_freeze_position(BVec3::new(false, true, false))
             .with_ccd_enabled(true)
-            .with_mass_override(Some(12.0)),
+            .with_mass_override(Some(12.0))
+            .unwrap(),
     );
     app.world.add_component(
         entity,
-        CharacterController3D {
-            skin_width: 0.05,
-            step_height: 0.4,
-            max_iterations: 8,
-            ..CharacterController3D::default()
-        },
+        CharacterController3D::default()
+            .with_skin_width(0.05)
+            .unwrap()
+            .with_step_height(0.4)
+            .unwrap()
+            .with_max_iterations(8)
+            .unwrap(),
     );
 
     let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
@@ -177,10 +187,10 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .world
         .get_component::<CharacterController3D>(loaded)
         .expect("character controller should load");
-    assert_eq!(controller.skin_width, 0.05);
-    assert_eq!(controller.step_height, 0.4);
-    assert_eq!(controller.max_iterations, 8);
-    assert!(!controller.is_grounded);
+    assert_eq!(controller.skin_width(), 0.05);
+    assert_eq!(controller.step_height(), 0.4);
+    assert_eq!(controller.max_iterations(), 8);
+    assert!(!controller.is_grounded());
 }
 
 #[test]
@@ -373,7 +383,8 @@ fn a_collider_shape_set_in_place_reaches_the_backend() {
     app.world
         .get_component_mut::<Collider3D>(entity)
         .unwrap()
-        .set_shape(ColliderShape3D::Sphere { radius: 2.0 });
+        .set_shape(ColliderShape3D::sphere(2.0))
+        .unwrap();
     app.update();
 
     let pw = app.world.resource::<PhysicsWorld3D>();
@@ -391,7 +402,8 @@ fn force_via_buffer_moves_body() {
     let mut app = make_app();
 
     let entity = app.world.spawn();
-    app.world.insert(entity, Rigidbody3D::default().with_gravity_scale(0.0));
+    app.world
+        .insert(entity, Rigidbody3D::default().with_gravity_scale(0.0).unwrap());
     app.world.insert(entity, sphere_collider(0.5));
     app.world.insert(entity, make_transform(Vector3::ZERO));
     app.world.insert(entity, make_global_transform(Vector3::ZERO));
@@ -425,7 +437,8 @@ fn fixed_update_uses_the_authoritative_clock_for_one_second() {
     app.world.resource_mut::<PhysicsSettings3D>().fixed_timestep = 1.0 / 120.0;
 
     let entity = app.world.spawn();
-    app.world.insert(entity, Rigidbody3D::default().with_gravity_scale(0.0));
+    app.world
+        .insert(entity, Rigidbody3D::default().with_gravity_scale(0.0).unwrap());
     app.world.insert(entity, sphere_collider(0.5));
     app.world.insert(entity, make_transform(Vector3::ZERO));
     app.world.insert(entity, make_global_transform(Vector3::ZERO));
@@ -467,12 +480,13 @@ fn set_filter_3d(app: &mut App, entity: acacia_core::Entity, membership: u32, ma
         .get_component::<Collider3D>(entity)
         .map(|collider| collider.clone())
         .unwrap_or_default();
-    collider.set_filter(acacia_ecs::CollisionFilter { membership, mask });
+    collider.set_filter(acacia_ecs::CollisionFilter::new(membership, mask));
     app.world.insert(entity, collider);
 }
 fn spawn_filtered_body_3d(app: &mut App, pos: Vector3, membership: u32, mask: u32) -> acacia_core::Entity {
     let e = app.world.spawn();
-    app.world.insert(e, Rigidbody3D::default().with_gravity_scale(0.0));
+    app.world
+        .insert(e, Rigidbody3D::default().with_gravity_scale(0.0).unwrap());
     app.world.insert(e, sphere_collider(0.5));
     set_filter_3d(app, e, membership, mask);
     app.world.insert(e, make_transform(pos));
@@ -579,8 +593,11 @@ fn buffered_force_at_point_acts_for_one_step() {
         entity,
         Rigidbody3D::default()
             .with_gravity_scale(0.0)
+            .unwrap()
             .with_linear_damping(0.0)
-            .with_angular_damping(0.0),
+            .unwrap()
+            .with_angular_damping(0.0)
+            .unwrap(),
     );
     app.world.insert(entity, box_collider(Vector3::splat(0.5)));
     app.world.insert(entity, make_transform(Vector3::ZERO));
@@ -627,7 +644,8 @@ fn inspection_provider_captures_3d_active_sleeping_colliders_joints_and_step_sta
         Joint3D::default()
             .with_body_a(a)
             .with_body_b(b)
-            .with_kind(JointKind3D::Fixed),
+            .with_kind(JointKind3D::Fixed)
+            .unwrap(),
     );
 
     app.update();

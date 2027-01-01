@@ -18,13 +18,15 @@ use smallvec::SmallVec;
 /// `entity_a` and `entity_b` are sorted by id so consumers can dedupe
 /// without remembering ordering.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct CollisionEvent2D {
     pub entity_a: Entity,
     pub entity_b: Entity,
     pub phase: PhysicsEventPhase,
     contacts: SmallVec<[ContactPoint2D; 4]>,
     pub total_normal_impulse: f32,
-    /// Scalar in 2D (rapier `TangentImpulse = Vector1<f32>`).
+    /// Signed along the contact tangent as `entity_a` sees it; `entity_b`
+    /// feels its negation.
     pub total_tangent_impulse: f32,
     /// The linear velocity of `entity_b`'s body minus that of `entity_a`'s
     /// body, at the start of the step that reported the contact: how fast
@@ -35,6 +37,8 @@ pub struct CollisionEvent2D {
 }
 
 impl CollisionEvent2D {
+    /// The contact points, each normal pointing from `entity_a` to
+    /// `entity_b`.
     pub fn contacts(&self) -> &[ContactPoint2D] {
         &self.contacts
     }
@@ -67,6 +71,7 @@ pub type ContactPoint2D = acacia_physics_core::ContactPoint<Vector2>;
 /// One event per overlapping trigger pair and step, less the `Stay` of a
 /// pair whose bodies are all asleep or static ([`PhysicsEventPhase::Stay`]).
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct TriggerEvent2D {
     pub entity_a: Entity,
     pub entity_b: Entity,
@@ -81,6 +86,7 @@ impl Event for TriggerEvent2D {}
 /// emitted; `Joint2D::broken` is set to `true` on the component so listeners
 /// can correlate the event with the surviving entity.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct JointBrokenEvent2D {
     /// The entity owning the `Joint2D` component.
     pub joint_entity: Entity,

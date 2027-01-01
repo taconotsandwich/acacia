@@ -71,7 +71,9 @@ fn body_position(app: &App, entity: Entity) -> Vector2 {
 }
 
 fn rectangle(half_extents: Vector2) -> Collider2D {
-    Collider2D::default().with_shape(ColliderShape2D::Box { half_extents })
+    Collider2D::default()
+        .with_shape(ColliderShape2D::box_shape(half_extents))
+        .unwrap()
 }
 
 fn crate_collider() -> Collider2D {
@@ -356,7 +358,7 @@ fn step_cases(c: &mut Criterion<Instructions>) {
                 .world
                 .get_component::<CharacterController2D>(character)
                 .expect("a character keeps its controller");
-            assert!(controller.is_grounded, "a character left the ground");
+            assert!(controller.is_grounded(), "a character left the ground");
             let transform = app
                 .world
                 .get_component::<Transform2D>(character)

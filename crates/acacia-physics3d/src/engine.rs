@@ -8,9 +8,9 @@ use acacia_ecs::transform3d::Transform3D;
 use acacia_physics_core::RigidbodyError;
 use smallvec::SmallVec;
 
-use crate::components::Rigidbody3D;
-use crate::events::{CollisionEvent3D, ContactPoint3D};
-use crate::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
+use crate::components::{Collider3D, ColliderShape3D, Rigidbody3D};
+use crate::events::{CollisionEvent3D, ContactPoint3D, JointBrokenEvent3D, TriggerEvent3D};
+use crate::queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D, QueryTriggerMode3D};
 use crate::resources::settings::PhysicsSettings3D;
 
 pub fn check_set_gravity_scale(_current: &Rigidbody3D, value: f32) -> Result<f32, RigidbodyError> {
@@ -22,7 +22,7 @@ pub fn check_set_gravity_scale(_current: &Rigidbody3D, value: f32) -> Result<f32
 }
 
 pub fn apply_set_gravity_scale(target: &mut Rigidbody3D, value: f32) {
-    target.set_gravity_scale(value);
+    target.gravity_scale = value;
 }
 
 pub fn check_set_linear_damping(_current: &Rigidbody3D, value: f32) -> Result<f32, RigidbodyError> {
@@ -34,7 +34,7 @@ pub fn check_set_linear_damping(_current: &Rigidbody3D, value: f32) -> Result<f3
 }
 
 pub fn apply_set_linear_damping(target: &mut Rigidbody3D, value: f32) {
-    target.set_linear_damping(value);
+    target.linear_damping = value;
 }
 
 pub fn check_set_angular_damping(_current: &Rigidbody3D, value: f32) -> Result<f32, RigidbodyError> {
@@ -46,7 +46,7 @@ pub fn check_set_angular_damping(_current: &Rigidbody3D, value: f32) -> Result<f
 }
 
 pub fn apply_set_angular_damping(target: &mut Rigidbody3D, value: f32) {
-    target.set_angular_damping(value);
+    target.angular_damping = value;
 }
 
 pub fn check_set_mass_override(_current: &Rigidbody3D, value: Option<f32>) -> Result<Option<f32>, RigidbodyError> {
@@ -58,7 +58,19 @@ pub fn check_set_mass_override(_current: &Rigidbody3D, value: Option<f32>) -> Re
 }
 
 pub fn apply_set_mass_override(target: &mut Rigidbody3D, value: Option<f32>) {
-    target.set_mass_override(value);
+    target.mass_override = value;
+}
+
+/// Give `target` the shape `shape`, which the caller has checked or built
+/// itself. The backend warns about one it cannot represent.
+pub fn apply_set_collider_shape(target: &mut Collider3D, shape: ColliderShape3D) {
+    acacia_physics_core::engine::apply_set_shape(target, shape);
+}
+
+/// Give `target` a surface whose owner checked `friction` and `restitution`
+/// by its own rule.
+pub fn apply_set_collider_surface(target: &mut Collider3D, friction: f32, restitution: f32) {
+    acacia_physics_core::engine::apply_set_surface(target, friction, restitution);
 }
 
 pub fn apply_set_body_type(target: &mut Rigidbody3D, value: BodyType) {
@@ -126,6 +138,47 @@ pub fn collision_event_3d(
         total_tangent_impulse,
         relative_velocity,
     )
+}
+
+/// A [`TriggerEvent3D`]; only the engine builds one.
+pub fn trigger_event_3d(entity_a: Entity, entity_b: Entity, phase: PhysicsEventPhase) -> TriggerEvent3D {
+    TriggerEvent3D {
+        entity_a,
+        entity_b,
+        phase,
+    }
+}
+
+/// A [`JointBrokenEvent3D`]; only the engine builds one.
+pub fn joint_broken_event_3d(
+    joint_entity: Entity,
+    body_a: Entity,
+    body_b: Entity,
+    breaking_force: f32,
+    breaking_torque: f32,
+) -> JointBrokenEvent3D {
+    JointBrokenEvent3D {
+        joint_entity,
+        body_a,
+        body_b,
+        breaking_force,
+        breaking_torque,
+    }
+}
+
+/// A [`PhysicsHit3D`]; only the engine builds one.
+pub fn physics_hit_3d(entity: Entity, point: Vector3, normal: Vector3, distance: f32) -> PhysicsHit3D {
+    PhysicsHit3D {
+        entity,
+        point,
+        normal,
+        distance,
+    }
+}
+
+/// A [`PhysicsOverlap3D`]; only the engine builds one.
+pub fn physics_overlap_3d(entity: Entity) -> PhysicsOverlap3D {
+    PhysicsOverlap3D { entity }
 }
 
 /// Byte offset of `CollisionEvent3D`'s contact buffer for plugin layout checks.

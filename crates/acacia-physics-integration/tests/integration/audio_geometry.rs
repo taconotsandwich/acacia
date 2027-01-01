@@ -3,7 +3,7 @@ use acacia_audio::engine::AudioState;
 use acacia_audio::*;
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{BodyType, Entity, Vector2, Vector3};
-use acacia_ecs::{Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
+use acacia_ecs::{CollisionFilter, Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
 use acacia_node::{NodeDimension, NodePlugin, create_node};
 use acacia_physics2d::{Collider2D, ColliderShape2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
@@ -12,10 +12,7 @@ use acacia_physics3d_rapier::PhysicsPlugin3D;
 use glam::Vec3;
 
 fn body(app: &mut App, dimension: AudioGeometryDimension, position: Vec3, layer: u8, trigger: bool) -> Entity {
-    let filter = acacia_ecs::CollisionFilter {
-        membership: 1 << layer,
-        ..Default::default()
-    };
+    let filter = CollisionFilter::default().with_membership(1 << layer);
     let entity = create_node(
         &mut app.world,
         if dimension == AudioGeometryDimension::TwoD {
@@ -37,7 +34,8 @@ fn body(app: &mut App, dimension: AudioGeometryDimension, position: Vec3, layer:
             app.world.add_component(
                 entity,
                 Collider2D::default()
-                    .with_shape(ColliderShape2D::Circle { radius: 0.2 })
+                    .with_shape(ColliderShape2D::circle(0.2))
+                    .unwrap()
                     .with_is_trigger(trigger)
                     .with_filter(filter),
             );
@@ -54,7 +52,8 @@ fn body(app: &mut App, dimension: AudioGeometryDimension, position: Vec3, layer:
             app.world.add_component(
                 entity,
                 Collider3D::default()
-                    .with_shape(ColliderShape3D::Sphere { radius: 0.2 })
+                    .with_shape(ColliderShape3D::sphere(0.2))
+                    .unwrap()
                     .with_is_trigger(trigger)
                     .with_filter(filter),
             );

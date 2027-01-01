@@ -95,16 +95,12 @@ impl RapierBackend2D {
             &mut self.pending_collision_events,
             &mut self.pending_trigger_events,
             acacia_physics2d::engine::collision_event_2d,
-            |entity_a, entity_b, phase| TriggerEvent2D {
-                entity_a,
-                entity_b,
-                phase,
-            },
+            acacia_physics2d::engine::trigger_event_2d,
         );
     }
 
     fn query_membership_predicate(query: PhysicsQueryFilter2D) -> impl Fn(ColliderHandle, &Collider) -> bool {
-        RapierCore::query_membership_predicate(query.layers.map_or(u32::MAX, acacia_physics2d::PhysicsLayerMask::value))
+        RapierCore::query_membership_predicate(query.layers.map_or(u32::MAX, acacia_ecs::PhysicsLayerMask::value))
     }
 
     fn build_query_filter<'a>(

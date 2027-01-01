@@ -16,7 +16,7 @@ pub(super) fn build_rapier_body(rb: &Rigidbody2D, pose: rapier2d::math::Pose) ->
     let mut builder = match rb.body_type() {
         BodyType::Dynamic => RigidBodyBuilder::dynamic(),
         BodyType::Kinematic => RigidBodyBuilder::kinematic_position_based(),
-        BodyType::Static => RigidBodyBuilder::fixed(),
+        _ => RigidBodyBuilder::fixed(),
     };
     builder = builder
         .pose(pose)
@@ -55,11 +55,13 @@ pub(super) fn body_matches(body: &RigidBody, rb: &Rigidbody2D, pose: &rapier2d::
 /// `None`, after a `tracing::warn!`, for a shape rapier cannot represent.
 pub(super) fn build_rapier_shape(shape: &ColliderShape2D) -> Option<SharedShape> {
     match shape {
-        ColliderShape2D::Circle { radius } => Some(SharedShape::ball(*radius)),
-        ColliderShape2D::Box { half_extents } => Some(SharedShape::cuboid(half_extents.x, half_extents.y)),
-        ColliderShape2D::Capsule { half_height, radius } => Some(SharedShape::capsule_y(*half_height, *radius)),
-        ColliderShape2D::Polygon { vertices } => polygon_shape(vertices),
-        ColliderShape2D::Edge { points } => edge_shape(points),
+        ColliderShape2D::Circle { radius, .. } => Some(SharedShape::ball(*radius)),
+        ColliderShape2D::Box { half_extents, .. } => Some(SharedShape::cuboid(half_extents.x, half_extents.y)),
+        ColliderShape2D::Capsule {
+            half_height, radius, ..
+        } => Some(SharedShape::capsule_y(*half_height, *radius)),
+        ColliderShape2D::Polygon { vertices, .. } => polygon_shape(vertices),
+        ColliderShape2D::Edge { points, .. } => edge_shape(points),
         _ => {
             tracing::warn!("ColliderShape2D variant has no rapier shape, skipping shape");
             None
@@ -114,7 +116,7 @@ pub(crate) fn build_rapier_joint_2d(joint: &Joint2D) -> GenericJoint {
 
     match joint.kind() {
         JointKind2D::Fixed => fixed_joint(anchor_a, anchor_b),
-        JointKind2D::Revolute { limits, motor } => {
+        JointKind2D::Revolute { limits, motor, .. } => {
             let mut j = RevoluteJoint::new();
             j.set_local_anchor1(anchor_a);
             j.set_local_anchor2(anchor_b);
@@ -134,7 +136,9 @@ pub(crate) fn build_rapier_joint_2d(joint: &Joint2D) -> GenericJoint {
             );
             j.data
         }
-        JointKind2D::Prismatic { axis, limits, motor } => {
+        JointKind2D::Prismatic {
+            axis, limits, motor, ..
+        } => {
             let mut j = PrismaticJoint::new(acacia_physics_rapier::dim2::vec2_to_rapier(*axis));
             j.set_local_anchor1(anchor_a);
             j.set_local_anchor2(anchor_b);
@@ -154,7 +158,7 @@ pub(crate) fn build_rapier_joint_2d(joint: &Joint2D) -> GenericJoint {
             );
             j.data
         }
-        JointKind2D::Distance { max_distance } => {
+        JointKind2D::Distance { max_distance, .. } => {
             let mut j = RopeJoint::new(*max_distance);
             j.set_local_anchor1(anchor_a);
             j.set_local_anchor2(anchor_b);
@@ -164,6 +168,7 @@ pub(crate) fn build_rapier_joint_2d(joint: &Joint2D) -> GenericJoint {
             rest_length,
             stiffness,
             damping,
+            ..
         } => {
             let mut j = SpringJoint::new(*rest_length, *stiffness, *damping);
             j.set_local_anchor1(anchor_a);

@@ -160,10 +160,7 @@ fn get_resolutions_writes_heightmap_and_splatmap_resolution() {
                 collision_resolution: 0,
                 friction: 1.0,
                 restitution: 0.0,
-                collision_filter: acacia_ecs::CollisionFilter {
-                    membership: u32::MAX,
-                    mask: u32::MAX,
-                },
+                collision_filter: acacia_ecs::CollisionFilter::new(u32::MAX, u32::MAX),
                 tiles: std::collections::BTreeMap::new(),
             }
         },
@@ -212,10 +209,7 @@ fn get_physics_writes_the_terrain_data_collider_material() {
         acacia_terrain::engine::terrain3d::TerrainDataFields {
             friction: 0.25,
             restitution: 0.5,
-            collision_filter: acacia_ecs::CollisionFilter {
-                membership: 0b0101,
-                mask: 0b0011_0000,
-            },
+            collision_filter: acacia_ecs::CollisionFilter::new(0b0101, 0b0011_0000),
             ..acacia_terrain::engine::terrain3d::TerrainDataFields {
                 grid_size: UVec2::new(1, 1),
                 tile_world_size: 4.0,
@@ -227,10 +221,7 @@ fn get_physics_writes_the_terrain_data_collider_material() {
                 collision_resolution: 0,
                 friction: 1.0,
                 restitution: 0.0,
-                collision_filter: acacia_ecs::CollisionFilter {
-                    membership: u32::MAX,
-                    mask: u32::MAX,
-                },
+                collision_filter: acacia_ecs::CollisionFilter::new(u32::MAX, u32::MAX),
                 tiles: std::collections::BTreeMap::new(),
             }
         },

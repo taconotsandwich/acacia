@@ -77,7 +77,9 @@ fn grid_side(count: usize) -> usize {
 }
 
 fn cuboid(half_extents: Vector3) -> Collider3D {
-    Collider3D::default().with_shape(ColliderShape3D::Box { half_extents })
+    Collider3D::default()
+        .with_shape(ColliderShape3D::box_shape(half_extents))
+        .unwrap()
 }
 
 fn crate_collider() -> Collider3D {
@@ -357,7 +359,7 @@ fn step_cases(c: &mut Criterion<Instructions>) {
                 .world
                 .get_component::<CharacterController3D>(character)
                 .expect("a character keeps its controller");
-            assert!(controller.is_grounded, "a character left the ground");
+            assert!(controller.is_grounded(), "a character left the ground");
             let transform = app
                 .world
                 .get_component::<Transform3D>(character)

@@ -39,11 +39,15 @@ fn setup_world() -> World {
 }
 
 fn circle(radius: f32) -> Collider2D {
-    Collider2D::default().with_shape(ColliderShape2D::Circle { radius })
+    Collider2D::default()
+        .with_shape(ColliderShape2D::circle(radius))
+        .unwrap()
 }
 
 fn rect(half_extents: Vector2) -> Collider2D {
-    Collider2D::default().with_shape(ColliderShape2D::Box { half_extents })
+    Collider2D::default()
+        .with_shape(ColliderShape2D::box_shape(half_extents))
+        .unwrap()
 }
 
 /// A shape of `kind` with every scalar field zero.

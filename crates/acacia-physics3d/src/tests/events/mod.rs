@@ -7,12 +7,12 @@ fn collision_event_with_contacts() {
         Entity::new(1, 1),
         Entity::new(2, 1),
         PhysicsEventPhase::Enter,
-        SmallVec::from_vec(vec![ContactPoint3D {
-            position: Vector3::new(0.0, 1.0, 0.0),
-            normal: Vector3::UNIT_Y,
-            penetration: 0.01,
-            normal_impulse: 5.0,
-        }]),
+        SmallVec::from_vec(vec![acacia_physics_core::engine::contact_point(
+            Vector3::new(0.0, 1.0, 0.0),
+            Vector3::UNIT_Y,
+            0.01,
+            5.0,
+        )]),
         5.0,
         Vector3::ZERO,
         Vector3::ZERO,

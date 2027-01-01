@@ -63,7 +63,7 @@ pub(super) fn generate_colliders(
                 generated.push(GeneratedCollider {
                     chunk,
                     position,
-                    shape: ColliderShape2D::Polygon { vertices },
+                    shape: ColliderShape2D::polygon(vertices),
                 });
             }
         }
@@ -89,9 +89,7 @@ pub(super) fn generate_colliders(
                 generated.push(GeneratedCollider {
                     chunk,
                     position,
-                    shape: ColliderShape2D::Polygon {
-                        vertices: vertices.to_script(),
-                    },
+                    shape: ColliderShape2D::polygon(vertices.to_script()),
                 });
             }
         }
@@ -114,12 +112,7 @@ fn full_shape(layout: &GridLayout, x: u32, y: u32, width: u32, height: u32) -> (
             width as f32 * 0.5 * tile_world_size.x,
             height as f32 * 0.5 * tile_world_size.y,
         );
-        return (
-            position,
-            ColliderShape2D::Box {
-                half_extents: half_extents.to_script(),
-            },
-        );
+        return (position, ColliderShape2D::box_shape(half_extents.to_script()));
     }
     let points = run_points(
         layout,
@@ -128,5 +121,5 @@ fn full_shape(layout: &GridLayout, x: u32, y: u32, width: u32, height: u32) -> (
     );
     let position = (points[0] + points[2]) * 0.5;
     let vertices = points.into_iter().map(|point| (point - position).to_script()).collect();
-    (position, ColliderShape2D::Polygon { vertices })
+    (position, ColliderShape2D::polygon(vertices))
 }

@@ -38,10 +38,9 @@ fn spawn_floor(app: &mut App) -> Entity {
 }
 
 fn capsule_collider() -> Collider3D {
-    Collider3D::default().with_shape(ColliderShape3D::Capsule {
-        half_height: 0.5,
-        radius: 0.3,
-    })
+    Collider3D::default()
+        .with_shape(ColliderShape3D::capsule(0.5, 0.3))
+        .unwrap()
 }
 
 fn assert_stands_and_walks(with_kinematic_body: bool) {
@@ -49,7 +48,7 @@ fn assert_stands_and_walks(with_kinematic_body: bool) {
     let floor = spawn_floor(&mut app);
 
     let controller = CharacterController3D::default();
-    let start_y = 0.8 + controller.skin_width;
+    let start_y = 0.8 + controller.skin_width();
     let start = Vector3::new(0.0, start_y, 0.0);
 
     let character = spawn_placed(&mut app, start);
@@ -71,9 +70,9 @@ fn assert_stands_and_walks(with_kinematic_body: bool) {
             (stood_pos - start).length() < 1e-3,
             "character with own collider drifted while standing still: pos={stood_pos:?}, expected={start:?}"
         );
-        assert!(stood_ctrl.is_grounded, "standing character should stay grounded");
+        assert!(stood_ctrl.is_grounded(), "standing character should stay grounded");
         assert_eq!(
-            stood_ctrl.ground_entity,
+            stood_ctrl.ground_entity(),
             Some(floor),
             "character grounded on wrong entity while standing"
         );
@@ -106,9 +105,9 @@ fn assert_stands_and_walks(with_kinematic_body: bool) {
         "character drifted laterally while walking: z={}",
         walked_pos.z
     );
-    assert!(walked_ctrl.is_grounded, "walking character should stay grounded");
+    assert!(walked_ctrl.is_grounded(), "walking character should stay grounded");
     assert_eq!(
-        walked_ctrl.ground_entity,
+        walked_ctrl.ground_entity(),
         Some(floor),
         "character grounded on wrong entity while walking"
     );
@@ -140,7 +139,7 @@ fn spawn_static_box_3d(app: &mut App, position: Vector3, rotation: Quaternion, h
 #[test]
 fn shallow_floor_penetration_escapes_and_walks_full_distance_3d() {
     let rest_y = 0.8_f32;
-    let skin = CharacterController3D::default().skin_width;
+    let skin = CharacterController3D::default().skin_width();
 
     for pen in [0.0001_f32, 0.001, 0.01, skin] {
         let mut app = character_app();
@@ -171,8 +170,8 @@ fn shallow_floor_penetration_escapes_and_walks_full_distance_3d() {
             "3D floor pen={pen}: character ended at y={}, expected {expected_y}",
             pos.y
         );
-        assert!(ctrl.is_grounded, "3D floor pen={pen}: expected grounded");
-        assert_eq!(ctrl.ground_entity, Some(floor));
+        assert!(ctrl.is_grounded(), "3D floor pen={pen}: expected grounded");
+        assert_eq!(ctrl.ground_entity(), Some(floor));
     }
 }
 
@@ -180,7 +179,7 @@ fn shallow_floor_penetration_escapes_and_walks_full_distance_3d() {
 fn shallow_wall_penetration_escapes_and_walks_full_distance_3d() {
     let radius = 0.3_f32;
     let rest_y = 0.8_f32;
-    let skin = CharacterController3D::default().skin_width;
+    let skin = CharacterController3D::default().skin_width();
 
     for pen in [0.0001_f32, 0.001, 0.01, skin] {
         let mut app = character_app();
@@ -226,15 +225,15 @@ fn shallow_wall_penetration_escapes_and_walks_full_distance_3d() {
             pos.y,
             rest_y + skin
         );
-        assert!(ctrl.is_grounded);
-        assert_eq!(ctrl.ground_entity, Some(floor));
+        assert!(ctrl.is_grounded());
+        assert_eq!(ctrl.ground_entity(), Some(floor));
     }
 }
 
 #[test]
 fn resting_at_skin_gap_two_touching_boxes_and_slope_do_not_jitter_or_climb_3d() {
     let rest_y = 0.8_f32;
-    let skin = CharacterController3D::default().skin_width;
+    let skin = CharacterController3D::default().skin_width();
     let settle_y = rest_y + skin;
 
     // 1. Two touching floor boxes meeting seamlessly at x = 0 (top at y = 0).

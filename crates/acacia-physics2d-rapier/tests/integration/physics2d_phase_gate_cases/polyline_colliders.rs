@@ -36,9 +36,11 @@ fn drop_ball_onto(shape: Collider2D, start: Vector2, ticks: u32) -> (Vector2, bo
 fn edge_polyline_stops_a_ball_on_its_second_segment() {
     // The first segment slopes down from (-4, 3) to the origin and covers
     // only x <= 0; the second runs flat along y = 0 out to x = 4.
-    let edge = collider(ColliderShape2D::Edge {
-        points: vec![Vector2::new(-4.0, 3.0), Vector2::new(0.0, 0.0), Vector2::new(4.0, 0.0)],
-    });
+    let edge = collider(ColliderShape2D::edge(vec![
+        Vector2::new(-4.0, 3.0),
+        Vector2::new(0.0, 0.0),
+        Vector2::new(4.0, 0.0),
+    ]));
     let (rest, touched) = drop_ball_onto(edge, Vector2::new(2.0, 5.0), 240);
 
     assert!(touched, "the ball should Enter contact with the polyline");
@@ -76,7 +78,7 @@ fn ball_falls_into_the_notch_of_a_concave_polygon() {
     let cw: Vec<Vector2> = ccw.iter().rev().copied().collect();
 
     for (winding, vertices) in [("counter-clockwise", ccw), ("clockwise", cw)] {
-        let shape = collider(ColliderShape2D::Polygon { vertices });
+        let shape = collider(ColliderShape2D::polygon(vertices));
         let (rest, touched) = drop_ball_onto(shape, Vector2::new(0.0, 5.0), 240);
 
         assert!(touched, "{winding}: the ball should Enter contact with the polygon");
@@ -113,14 +115,12 @@ fn self_intersecting_polygon_is_skipped_with_a_warning() {
 
     let mut backend = RapierBackend2D::new();
     let bowtie = Entity::new(1, 0);
-    let outline = collider(ColliderShape2D::Polygon {
-        vertices: vec![
-            Vector2::new(-1.0, -1.0),
-            Vector2::new(1.0, 1.0),
-            Vector2::new(1.0, -1.0),
-            Vector2::new(-1.0, 1.0),
-        ],
-    });
+    let outline = collider(ColliderShape2D::polygon(vec![
+        Vector2::new(-1.0, -1.0),
+        Vector2::new(1.0, 1.0),
+        Vector2::new(1.0, -1.0),
+        Vector2::new(-1.0, 1.0),
+    ]));
     backend.sync_entity(bowtie, &make_static(), Vector2::ZERO, 0.0, Some(&outline));
     assert!(backend.lookup_body(bowtie).is_some());
     assert!(

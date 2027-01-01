@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Physics;
 
 namespace Acacia.Engine.Physics2D;
 
@@ -64,7 +65,7 @@ public sealed partial class Joint2D : Component2D
         }
     }
 
-    /// <summary>The positive force above which the joint breaks, or null for a joint that force never breaks.</summary>
+    /// <summary>The force above which the joint breaks, or null for a joint that force never breaks.</summary>
     public float? BreakForce
     {
         get
@@ -74,7 +75,7 @@ public sealed partial class Joint2D : Component2D
         }
         set
         {
-            float limit = value is float force ? PhysicsGuards.RequirePositive(force, nameof(value)) : 0f;
+            float limit = value is float force ? PhysicsGuards.RequireNonNegative(force, nameof(value)) : 0f;
             UpdateJoint(
                 (ref FfiJoint2D data) =>
                 {
@@ -86,7 +87,7 @@ public sealed partial class Joint2D : Component2D
     }
 
     /// <summary>
-    /// The positive torque above which the joint breaks, or null for a joint that torque never breaks.
+    /// The torque above which the joint breaks, or null for a joint that torque never breaks.
     /// </summary>
     public float? BreakTorque
     {
@@ -97,7 +98,7 @@ public sealed partial class Joint2D : Component2D
         }
         set
         {
-            float limit = value is float torque ? PhysicsGuards.RequirePositive(torque, nameof(value)) : 0f;
+            float limit = value is float torque ? PhysicsGuards.RequireNonNegative(torque, nameof(value)) : 0f;
             UpdateJoint(
                 (ref FfiJoint2D data) =>
                 {
@@ -137,9 +138,15 @@ public sealed partial class Joint2D : Component2D
             NativeMethods.acacia_joint2d_set,
             "Failed to read Joint2D",
             "Failed to write Joint2D",
-            update
+            update,
+            JointException.From
         );
 
     private FfiJoint2D ReadJoint() =>
-        PhysicsGuards.ReadNativeStruct<FfiJoint2D>(Entity, NativeMethods.acacia_joint2d_get, "Failed to read Joint2D");
+        PhysicsGuards.ReadNativeStruct<FfiJoint2D>(
+            Entity,
+            NativeMethods.acacia_joint2d_get,
+            "Failed to read Joint2D",
+            JointException.From
+        );
 }

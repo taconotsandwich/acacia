@@ -151,10 +151,7 @@
                 Vector3::ZERO,
                 Vector3::UNIT_Z,
                 100.0,
-                PhysicsQueryFilter3D {
-                    trigger_mode: QueryTriggerMode3D::Only,
-                    ..PhysicsQueryFilter3D::default()
-                },
+                PhysicsQueryFilter3D::default().with_trigger_mode(QueryTriggerMode3D::Only),
             )
             .expect("expected sensor hit");
         assert_eq!(trigger_only.entity, sensor_entity);
@@ -164,10 +161,7 @@
                 Vector3::ZERO,
                 Vector3::UNIT_Z,
                 100.0,
-                PhysicsQueryFilter3D {
-                    trigger_mode: QueryTriggerMode3D::Ignore,
-                    ..PhysicsQueryFilter3D::default()
-                },
+                PhysicsQueryFilter3D::default().with_trigger_mode(QueryTriggerMode3D::Ignore),
             )
             .expect("expected solid hit");
         assert_eq!(trigger_ignored.entity, solid_entity);
@@ -196,10 +190,7 @@
                 Vector3::ZERO,
                 Vector3::UNIT_Z,
                 100.0,
-                PhysicsQueryFilter3D {
-                    ignore: Some(near_entity),
-                    ..PhysicsQueryFilter3D::default()
-                },
+                PhysicsQueryFilter3D::default().with_ignore(near_entity),
             )
             .expect("expected far body hit after ignoring near body");
 
@@ -229,19 +220,13 @@
             Vector3::ZERO,
             Vector3::UNIT_Z,
             100.0,
-            PhysicsQueryFilter3D {
-                hit_backfaces: false,
-                ..PhysicsQueryFilter3D::default()
-            },
+            PhysicsQueryFilter3D::default().with_hit_backfaces(false),
         );
         let backface_included = world.raycast(
             Vector3::ZERO,
             Vector3::UNIT_Z,
             100.0,
-            PhysicsQueryFilter3D {
-                hit_backfaces: true,
-                ..PhysicsQueryFilter3D::default()
-            },
+            PhysicsQueryFilter3D::default().with_hit_backfaces(true),
         );
 
         assert!(
@@ -254,7 +239,7 @@
     #[test]
     fn shapecast_hit_returns_entity() {
         let (world, entity) = make_query_world();
-        let shape = ColliderShape3D::Sphere { radius: 0.5 };
+        let shape = ColliderShape3D::sphere(0.5);
         let hit = world.shape_cast(
             &shape,
             Vector3::ZERO,
@@ -270,7 +255,7 @@
     #[test]
     fn shapecast_computes_hit_point_and_distance() {
         let (world, entity) = make_query_world();
-        let shape = ColliderShape3D::Sphere { radius: 0.5 };
+        let shape = ColliderShape3D::sphere(0.5);
         let hit = world
             .shape_cast(
                 &shape,
@@ -351,10 +336,7 @@
         let triggers = world.overlap_sphere(
             Vector3::ZERO,
             1.0,
-            PhysicsQueryFilter3D {
-                trigger_mode: QueryTriggerMode3D::Only,
-                ..PhysicsQueryFilter3D::default()
-            },
+            PhysicsQueryFilter3D::default().with_trigger_mode(QueryTriggerMode3D::Only),
         );
         assert_eq!(triggers.len(), 1);
         assert_eq!(triggers[0].entity, sensor_entity);
@@ -362,10 +344,7 @@
         let solids = world.overlap_sphere(
             Vector3::ZERO,
             1.0,
-            PhysicsQueryFilter3D {
-                trigger_mode: QueryTriggerMode3D::Ignore,
-                ..PhysicsQueryFilter3D::default()
-            },
+            PhysicsQueryFilter3D::default().with_trigger_mode(QueryTriggerMode3D::Ignore),
         );
         assert_eq!(solids.len(), 1);
         assert_eq!(solids[0].entity, solid_entity);
@@ -390,10 +369,7 @@
         let hits = world.overlap_sphere(
             Vector3::ZERO,
             1.0,
-            PhysicsQueryFilter3D {
-                ignore: Some(ignored),
-                ..PhysicsQueryFilter3D::default()
-            },
+            PhysicsQueryFilter3D::default().with_ignore(ignored),
         );
 
         assert_eq!(hits.len(), 1);
@@ -511,30 +487,21 @@
 
         let triggers = world.point_inside(
             Vector3::ZERO,
-            PhysicsQueryFilter3D {
-                trigger_mode: QueryTriggerMode3D::Only,
-                ..PhysicsQueryFilter3D::default()
-            },
+            PhysicsQueryFilter3D::default().with_trigger_mode(QueryTriggerMode3D::Only),
         );
         assert_eq!(triggers.len(), 1);
         assert_eq!(triggers[0].entity, sensor_entity);
 
         let solids = world.point_inside(
             Vector3::ZERO,
-            PhysicsQueryFilter3D {
-                trigger_mode: QueryTriggerMode3D::Ignore,
-                ..PhysicsQueryFilter3D::default()
-            },
+            PhysicsQueryFilter3D::default().with_trigger_mode(QueryTriggerMode3D::Ignore),
         );
         assert_eq!(solids.len(), 1);
         assert_eq!(solids[0].entity, solid_entity);
 
         let filtered = world.point_inside(
             Vector3::ZERO,
-            PhysicsQueryFilter3D {
-                ignore: Some(solid_entity),
-                ..PhysicsQueryFilter3D::default()
-            },
+            PhysicsQueryFilter3D::default().with_ignore(solid_entity),
         );
         assert_eq!(filtered.len(), 1);
         assert_eq!(filtered[0].entity, sensor_entity);
@@ -552,7 +519,7 @@
         );
         step_world(&mut world, 1);
 
-        let shape = ColliderShape3D::Sphere { radius: 0.5 };
+        let shape = ColliderShape3D::sphere(0.5);
         let origin = Vector3::new(0.5, 0.0, 0.0);
 
         let ignored_sensor = world.depenetration(
@@ -560,10 +527,7 @@
             origin,
             Quaternion::IDENTITY,
             0.01,
-            PhysicsQueryFilter3D {
-                trigger_mode: QueryTriggerMode3D::Ignore,
-                ..PhysicsQueryFilter3D::default()
-            },
+            PhysicsQueryFilter3D::default().with_trigger_mode(QueryTriggerMode3D::Ignore),
         );
         assert_eq!(ignored_sensor, Vector3::ZERO);
 
@@ -572,10 +536,7 @@
             origin,
             Quaternion::IDENTITY,
             0.01,
-            PhysicsQueryFilter3D {
-                ignore: Some(sensor_entity),
-                ..PhysicsQueryFilter3D::default()
-            },
+            PhysicsQueryFilter3D::default().with_ignore(sensor_entity),
         );
         assert_eq!(ignored_entity, Vector3::ZERO);
 

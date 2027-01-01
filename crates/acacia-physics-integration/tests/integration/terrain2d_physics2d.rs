@@ -96,9 +96,12 @@ fn check_curved_ground(child: bool) {
     // cannot support the ball at the curve's central minimum, y = 0.
     app.world.add_component(
         ground,
-        Collider2D::default().with_shape(ColliderShape2D::Edge {
-            points: vec![Vector2::new(-4.0, -3.0), Vector2::new(4.0, -3.0)],
-        }),
+        Collider2D::default()
+            .with_shape(ColliderShape2D::edge(vec![
+                Vector2::new(-4.0, -3.0),
+                Vector2::new(4.0, -3.0),
+            ]))
+            .unwrap(),
     );
     insert_transform(&mut app.world, ground, Vec2::ZERO);
     clock.advance(&mut app);
@@ -115,11 +118,13 @@ fn check_curved_ground(child: bool) {
         ball,
         Rigidbody2D::default()
             .with_linear_damping(2.0)
-            .with_angular_damping(2.0),
+            .unwrap()
+            .with_angular_damping(2.0)
+            .unwrap(),
     );
     app.world.add_component(
         ball,
-        Collider2D::default().with_shape(ColliderShape2D::Circle { radius: 0.3 }),
+        Collider2D::default().with_shape(ColliderShape2D::circle(0.3)).unwrap(),
     );
     insert_transform(&mut app.world, ball, Vec2::new(0.0, 5.0));
 

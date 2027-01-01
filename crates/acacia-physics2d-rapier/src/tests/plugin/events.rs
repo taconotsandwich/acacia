@@ -378,3 +378,20 @@ fn event_pair_ordering_is_deterministic() {
         ev.entity_b
     );
 }
+
+#[test]
+fn contact_normals_point_from_the_first_entity_to_the_second() {
+    let (mut app, ball, _) = make_ball_on_floor(1.5);
+    let mut seen = 0;
+    for _ in 0..120 {
+        app.update();
+        for event in collision_events(&app) {
+            let up = if event.entity_b == ball { 1.0 } else { -1.0 };
+            for contact in event.contacts() {
+                assert!(contact.normal.y * up > 0.9, "{event:?}");
+                seen += 1;
+            }
+        }
+    }
+    assert!(seen > 0, "the ball must touch the floor");
+}

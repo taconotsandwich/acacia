@@ -10,7 +10,7 @@ namespace Acacia.Engine.Physics2D;
 /// Mirrors <c>Rigidbody3D</c> for the 2D physics world.
 /// </summary>
 /// <remarks>
-/// Every member throws <see cref="InvalidOperationException"/> when the entity is gone or has no rigidbody. The
+/// Every member throws <see cref="RigidbodyException"/> when the entity is gone or has no rigidbody. The
 /// physics body is created by the next physics step after the component is added; the settings and the velocities
 /// work before that.
 /// </remarks>
@@ -26,7 +26,10 @@ public sealed partial class Rigidbody2D : Component2D
     public static Rigidbody2D Of(Entity entity) =>
         ComponentRegistry.TryGet<Rigidbody2D>(entity, out var rigidbody)
             ? rigidbody!
-            : throw new InvalidOperationException("Entity does not have a Rigidbody2D component.");
+            : throw new RigidbodyException(
+                RigidbodyError.MissingRigidbody,
+                "Entity does not have a Rigidbody2D component."
+            );
 
     /// <summary>Gravity scale applied to this body. <c>0</c> disables gravity for this body.</summary>
     [Range(0f, 10f)]
@@ -182,14 +185,16 @@ public sealed partial class Rigidbody2D : Component2D
                 Entity,
                 NativeMethods.acacia_rigidbody2d_get_linear_velocity,
                 "Failed to read Rigidbody2D.LinearVelocity",
-                nameof(LinearVelocity)
+                nameof(LinearVelocity),
+                RigidbodyException.From
             );
         set
         {
             Vec2 velocity = ToVec2(PhysicsGuards.RequireFinite(value, nameof(value)));
             PhysicsGuards.ThrowIfFailed(
                 NativeMethods.acacia_rigidbody2d_set_linear_velocity(Entity, (nint)(&velocity)),
-                "Failed to set Rigidbody2D.LinearVelocity"
+                "Failed to set Rigidbody2D.LinearVelocity",
+                RigidbodyException.From
             );
         }
     }
@@ -206,7 +211,8 @@ public sealed partial class Rigidbody2D : Component2D
             float velocity;
             PhysicsGuards.ThrowIfFailed(
                 NativeMethods.acacia_rigidbody2d_get_angular_velocity(Entity, (nint)(&velocity)),
-                "Failed to read Rigidbody2D.AngularVelocity"
+                "Failed to read Rigidbody2D.AngularVelocity",
+                RigidbodyException.From
             );
             return velocity;
         }
@@ -216,7 +222,8 @@ public sealed partial class Rigidbody2D : Component2D
                     Entity,
                     PhysicsGuards.RequireFinite(value, nameof(value))
                 ),
-                "Failed to set Rigidbody2D.AngularVelocity"
+                "Failed to set Rigidbody2D.AngularVelocity",
+                RigidbodyException.From
             );
     }
 
@@ -226,7 +233,8 @@ public sealed partial class Rigidbody2D : Component2D
         Vec2 nativeForce = ToVec2(PhysicsGuards.RequireFinite(force, nameof(force)));
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_rigidbody2d_add_force(Entity, (nint)(&nativeForce)),
-            "Failed to add a force to Rigidbody2D"
+            "Failed to add a force to Rigidbody2D",
+            RigidbodyException.From
         );
     }
 
@@ -236,7 +244,8 @@ public sealed partial class Rigidbody2D : Component2D
         Vec2 nativeImpulse = ToVec2(PhysicsGuards.RequireFinite(impulse, nameof(impulse)));
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_rigidbody2d_add_impulse(Entity, (nint)(&nativeImpulse)),
-            "Failed to add an impulse to Rigidbody2D"
+            "Failed to add an impulse to Rigidbody2D",
+            RigidbodyException.From
         );
     }
 
@@ -244,7 +253,8 @@ public sealed partial class Rigidbody2D : Component2D
     public void AddTorque(float torque) =>
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_rigidbody2d_add_torque(Entity, PhysicsGuards.RequireFinite(torque, nameof(torque))),
-            "Failed to add a torque to Rigidbody2D"
+            "Failed to add a torque to Rigidbody2D",
+            RigidbodyException.From
         );
 
     /// <summary>Queue an instant torque impulse (scalar) for the next physics step.</summary>
@@ -254,7 +264,8 @@ public sealed partial class Rigidbody2D : Component2D
                 Entity,
                 PhysicsGuards.RequireFinite(impulse, nameof(impulse))
             ),
-            "Failed to add a torque impulse to Rigidbody2D"
+            "Failed to add a torque impulse to Rigidbody2D",
+            RigidbodyException.From
         );
 
     /// <summary>Queue a continuous force at a world-space position for the next physics step.</summary>
@@ -264,7 +275,8 @@ public sealed partial class Rigidbody2D : Component2D
         Vec2 nativePosition = ToVec2(PhysicsGuards.RequireFinite(position, nameof(position)));
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_rigidbody2d_add_force_at_point(Entity, (nint)(&nativeForce), (nint)(&nativePosition)),
-            "Failed to add a force at a position to Rigidbody2D"
+            "Failed to add a force at a position to Rigidbody2D",
+            RigidbodyException.From
         );
     }
 
@@ -279,19 +291,25 @@ public sealed partial class Rigidbody2D : Component2D
                 (nint)(&nativeImpulse),
                 (nint)(&nativePosition)
             ),
-            "Failed to add an impulse at a position to Rigidbody2D"
+            "Failed to add an impulse at a position to Rigidbody2D",
+            RigidbodyException.From
         );
     }
 
     /// <summary>Wake up a sleeping body so it participates in physics again.</summary>
     public void WakeUp() =>
-        PhysicsGuards.ThrowIfFailed(NativeMethods.acacia_rigidbody2d_wake_up(Entity), "Failed to wake up Rigidbody2D");
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_rigidbody2d_wake_up(Entity),
+            "Failed to wake up Rigidbody2D",
+            RigidbodyException.From
+        );
 
     private FfiRigidbody2D ReadData() =>
         PhysicsGuards.ReadNativeStruct<FfiRigidbody2D>(
             Entity,
             NativeMethods.acacia_rigidbody2d_get,
-            "Failed to read Rigidbody2D"
+            "Failed to read Rigidbody2D",
+            RigidbodyException.From
         );
 
     private void WriteData(in FfiRigidbody2D data) =>
@@ -299,7 +317,8 @@ public sealed partial class Rigidbody2D : Component2D
             Entity,
             in data,
             NativeMethods.acacia_rigidbody2d_set,
-            "Failed to write Rigidbody2D"
+            "Failed to write Rigidbody2D",
+            RigidbodyException.From
         );
 
     private static Vec2 ToVec2(Vector2 value) => new() { X = value.X, Y = value.Y };

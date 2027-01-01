@@ -30,7 +30,7 @@ fn body_color(body_type: BodyType, is_trigger: bool) -> [f32; 4] {
         match body_type {
             BodyType::Dynamic => COLOR_DYNAMIC,
             BodyType::Kinematic => COLOR_KINEMATIC,
-            BodyType::Static => COLOR_STATIC,
+            _ => COLOR_STATIC,
         }
     }
 }
@@ -98,7 +98,7 @@ pub fn physics_debug_draw(query: DebugQuery<'_>, config: Res<PhysicsDebugConfig>
         if flags.contains(PhysicsDebugFlags::CHARACTER_SHAPE)
             && let Some(cc) = character
         {
-            match &cc.shape {
+            match cc.shape() {
                 CharacterShape3D::Capsule { half_height, radius } => {
                     buffer.push(DebugDrawCommand::WireCapsule {
                         center: transform.local_position(),
@@ -114,6 +114,7 @@ pub fn physics_debug_draw(query: DebugQuery<'_>, config: Res<PhysicsDebugConfig>
                         color: COLOR_CHARACTER,
                     });
                 }
+                _ => {}
             }
         }
     }

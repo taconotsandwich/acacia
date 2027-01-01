@@ -163,7 +163,10 @@ fn mass_and_center_of_mass_come_from_the_body_or_stand_in_before_it_is_built() {
     let overridden = harness.spawn();
     let plain = harness.spawn();
     harness.add_component(built, Rigidbody3D::default());
-    harness.add_component(overridden, Rigidbody3D::default().with_mass_override(Some(3.0)));
+    harness.add_component(
+        overridden,
+        Rigidbody3D::default().with_mass_override(Some(3.0)).unwrap(),
+    );
     harness.add_component(plain, Rigidbody3D::default());
     harness.add_component(
         overridden,

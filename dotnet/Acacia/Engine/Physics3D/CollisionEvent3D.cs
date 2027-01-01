@@ -30,13 +30,16 @@ public readonly struct CollisionEvent3D
     /// <summary>The total normal impulse applied to resolve the collision.</summary>
     public float TotalNormalImpulse { get; }
 
-    /// <summary>The total tangent impulse applied to resolve the collision.</summary>
+    /// <summary>
+    /// The total tangent impulse applied to resolve the collision, from the receiver's side: the other node
+    /// receives its negation.
+    /// </summary>
     public Vector3 TotalTangentImpulse { get; }
 
     /// <summary>The phase of the collision event.</summary>
     public PhysicsEventPhase Phase { get; }
 
-    public CollisionEvent3D(
+    internal CollisionEvent3D(
         Node receiver,
         Node? other,
         ReadOnlyMemory<ContactPoint3D> contacts,

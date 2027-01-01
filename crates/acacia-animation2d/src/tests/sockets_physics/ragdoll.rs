@@ -152,7 +152,7 @@ impl PhysicsBackend2D for MockPhysicsBackend2D {
                         body.angle = a;
                     }
                 }
-                BodyType::Static => {}
+                _ => {}
             }
         }
     }

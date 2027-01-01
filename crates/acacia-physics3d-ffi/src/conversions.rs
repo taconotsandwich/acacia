@@ -1,9 +1,11 @@
 use crate::ffi_types::{FfiBVec3, FfiRigidbody3D};
 use acacia_core::BodyType;
+use acacia_physics_core::RigidbodyError;
 use acacia_physics3d::Rigidbody3D;
 use acacia_scripting_core::FfiBodyType;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::ffi::validation::{invalid_arg, require_non_negative, require_positive};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::validation::invalid_arg;
 
 pub fn body_type_to_ffi(bt: BodyType) -> FfiBodyType {
     FfiBodyType(bt as u8)
@@ -40,7 +42,7 @@ pub fn rigidbody_to_ffi(rb: Rigidbody3D) -> FfiRigidbody3D {
 }
 
 pub fn rigidbody_from_ffi(ffi: FfiRigidbody3D) -> Result<Rigidbody3D, StatusCode> {
-    let mut rb = Rigidbody3D::default()
+    let rb = Rigidbody3D::default()
         .with_freeze_rotation(acacia_core::BVec3::new(
             ffi.freeze_rotation.x != 0,
             ffi.freeze_rotation.y != 0,
@@ -53,16 +55,15 @@ pub fn rigidbody_from_ffi(ffi: FfiRigidbody3D) -> Result<Rigidbody3D, StatusCode
         ))
         .with_body_type(body_type_from_ffi(ffi.body_type)?)
         .with_ccd_enabled(ffi.ccd_enabled != 0);
-    rb.set_gravity_scale(require_non_negative(ffi.gravity_scale, "rigidbody gravity scale")?);
-    rb.set_linear_damping(require_non_negative(ffi.linear_damping, "rigidbody linear damping")?);
-    rb.set_angular_damping(require_non_negative(ffi.angular_damping, "rigidbody angular damping")?);
-    let mass_override = if ffi.has_mass_override != 0 {
-        Some(require_positive(ffi.mass_override, "rigidbody mass override")?)
-    } else {
-        None
-    };
-    rb.set_mass_override(mass_override);
-    Ok(rb)
+    let mass_override = (ffi.has_mass_override != 0).then_some(ffi.mass_override);
+    rb.with_gravity_scale(ffi.gravity_scale)
+        .and_then(|rb| rb.with_linear_damping(ffi.linear_damping))
+        .and_then(|rb| rb.with_angular_damping(ffi.angular_damping))
+        .and_then(|rb| rb.with_mass_override(mass_override))
+        .map_err(|error: RigidbodyError| {
+            set_last_error(&error.to_string());
+            StatusCode::InvalidArgument
+        })
 }
 
 // --- BVec3 ---

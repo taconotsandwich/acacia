@@ -259,21 +259,11 @@ fn event_vector_drains_reuse_pending_event_capacity() {
                 Vector3::ZERO,
                 Vector3::ZERO,
             ));
-        backend.pending_trigger_events.push(TriggerEvent3D {
-            entity_a: a,
-            entity_b: b,
-            phase: PhysicsEventPhase::Enter,
-        });
+        backend.pending_trigger_events.push(acacia_physics3d::engine::trigger_event_3d(a, b, PhysicsEventPhase::Enter));
     }
     world
         .pending_joint_broken_events
-        .push(acacia_physics3d::JointBrokenEvent3D {
-            joint_entity: Entity::new(3, 1),
-            body_a: a,
-            body_b: b,
-            breaking_force: 1.0,
-            breaking_torque: 0.0,
-        });
+        .push(acacia_physics3d::engine::joint_broken_event_3d(Entity::new(3, 1), a, b, 1.0, 0.0));
 
     assert_eq!(world.drain_collision_events().len(), 1);
     assert_eq!(world.drain_trigger_events().len(), 1);

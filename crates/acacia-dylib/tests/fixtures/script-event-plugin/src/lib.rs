@@ -143,9 +143,9 @@ fn respond_to_contacts(cx: &mut ScriptCtx) -> (usize, usize) {
         return (0, 0);
     }
     if let Some(body) = cx.get_mut::<Rigidbody3D>() {
-        body.set_gravity_scale(LANDED_GRAVITY_SCALE);
+        body.set_gravity_scale(LANDED_GRAVITY_SCALE).unwrap();
         if contacts > 0 {
-            body.set_linear_damping(contacts as f32);
+            body.set_linear_damping(contacts as f32).unwrap();
         }
     }
     (hits, contacts)

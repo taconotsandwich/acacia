@@ -17,7 +17,7 @@ public readonly struct TriggerEvent3D
     /// <summary>The phase of the trigger event.</summary>
     public PhysicsEventPhase Phase { get; }
 
-    public TriggerEvent3D(Node receiver, Node? other, PhysicsEventPhase phase)
+    internal TriggerEvent3D(Node receiver, Node? other, PhysicsEventPhase phase)
     {
         Receiver = receiver;
         Other = other;

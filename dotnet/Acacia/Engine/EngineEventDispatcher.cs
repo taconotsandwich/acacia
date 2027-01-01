@@ -631,8 +631,9 @@ internal static class EngineEventDispatcher
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>
     /// A 2D collision as each of its nodes receives it: the source node's event, then the
-    /// target node's. Either is null when its node is gone. The engine sends the target's
-    /// velocity relative to the source, so the target receives it negated.
+    /// target node's. Either is null when its node is gone. The engine sends the
+    /// contact normals, the tangent impulse and the relative velocity from the source's side, so the target
+    /// receives them negated.
     /// </summary>
     internal static (
         global::Acacia.Engine.Physics2D.CollisionEvent2D? ForSource,
@@ -664,14 +665,25 @@ internal static class EngineEventDispatcher
                 : new global::Acacia.Engine.Physics2D.CollisionEvent2D(
                     target,
                     source,
-                    contacts,
+                    Mirrored(contacts),
                     evt.F320,
-                    evt.F321,
+                    -evt.F321,
                     -relativeVelocity,
                     phase
                 )
         );
     }
+
+    /// <summary>The contacts as the other node of the pair sees them: each normal turned around.</summary>
+    private static global::Acacia.Engine.Physics2D.ContactPoint2D[] Mirrored(
+        global::Acacia.Engine.Physics2D.ContactPoint2D[] contacts
+    ) =>
+        Array.ConvertAll(contacts, contact => new global::Acacia.Engine.Physics2D.ContactPoint2D(
+            contact.Position,
+            -contact.Normal,
+            contact.Penetration,
+            contact.NormalImpulse
+        ));
 
     private static global::Acacia.Engine.Physics2D.ContactPoint2D[] DecodeContacts2D(
         ReadOnlySpan<byte> payload,
@@ -695,8 +707,9 @@ internal static class EngineEventDispatcher
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>
     /// A 3D collision as each of its nodes receives it: the source node's event, then the
-    /// target node's. Either is null when its node is gone. The engine sends the target's
-    /// velocity relative to the source, so the target receives it negated.
+    /// target node's. Either is null when its node is gone. The engine sends the
+    /// contact normals, the tangent impulse and the relative velocity from the source's side, so the target
+    /// receives them negated.
     /// </summary>
     internal static (
         global::Acacia.Engine.Physics3D.CollisionEvent3D? ForSource,
@@ -729,14 +742,25 @@ internal static class EngineEventDispatcher
                 : new global::Acacia.Engine.Physics3D.CollisionEvent3D(
                     target,
                     source,
-                    contacts,
+                    Mirrored(contacts),
                     evt.F320,
-                    tangentImpulse,
+                    -tangentImpulse,
                     -relativeVelocity,
                     phase
                 )
         );
     }
+
+    /// <summary>The contacts as the other node of the pair sees them: each normal turned around.</summary>
+    private static global::Acacia.Engine.Physics3D.ContactPoint3D[] Mirrored(
+        global::Acacia.Engine.Physics3D.ContactPoint3D[] contacts
+    ) =>
+        Array.ConvertAll(contacts, contact => new global::Acacia.Engine.Physics3D.ContactPoint3D(
+            contact.Position,
+            -contact.Normal,
+            contact.Penetration,
+            contact.NormalImpulse
+        ));
 
     private static global::Acacia.Engine.Physics3D.ContactPoint3D[] DecodeContacts3D(
         ReadOnlySpan<byte> payload,
