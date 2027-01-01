@@ -140,7 +140,7 @@ public abstract partial class AcaciaScript
                     id == Guid.Empty ? default!
                     : World.TryGetNode(new NodeId(id), out Node? node) && node is T typed ? typed
                     : default!,
-                value => value is Node { IsAlive: true } node ? node.Id.Value : Guid.Empty,
+                value => value is Node { IsAlive: true } node ? node.NodeId.Value : Guid.Empty,
                 requireResolvedHashReferences: isHashRole
             );
         }
@@ -156,7 +156,7 @@ public abstract partial class AcaciaScript
             return ScriptCollectionCodec<T>.CreateReference(
                 ScriptFieldTagContract.WorldRef,
                 resolve,
-                value => value is Component { IsAlive: true } component ? component.Node.Id.Value : Guid.Empty,
+                value => value is Component { IsAlive: true } component ? component.Node.NodeId.Value : Guid.Empty,
                 requireResolvedHashReferences: isHashRole
             );
         }

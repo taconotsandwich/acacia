@@ -145,7 +145,7 @@ pub fn encode_ui_event(event: &UIEvent) -> Result<Vec<u8>, UICodecError> {
     put_u64(&mut header, 16, entity_to_u64(event.canvas));
     put_u64(&mut header, 24, event.frame);
     put_u64(&mut header, 32, event.sequence);
-    put_u64(&mut header, 40, event.window);
+    put_u64(&mut header, 40, event.window.value());
     put_u64(&mut header, 48, optional_entity_bits(event.collection_view));
 
     let (col_key_kind, col_key_int, col_key_text_off, col_key_text_len) = match &event.collection_key {
@@ -326,7 +326,7 @@ pub fn decode_ui_event(
     let canvas = canvas_override.unwrap_or_else(|| u64_to_entity(get_u64(header, 16)));
     let frame = frame_override.unwrap_or_else(|| get_u64(header, 24));
     let sequence = sequence_override.unwrap_or_else(|| get_u64(header, 32));
-    let window = get_u64(header, 40);
+    let window = acacia_core::engine::window_id_from_raw(get_u64(header, 40));
     let collection_view = bits_to_optional_entity(get_u64(header, 48));
     let subject = get_u32(header, 92);
 

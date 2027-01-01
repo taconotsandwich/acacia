@@ -36,7 +36,7 @@ fn set_quarter_fill_class(world: &mut World, canvas: acacia_core::Entity, class_
         .expect("the document authors `#outer`");
     assert_eq!(
         outer.class_list().add(class_name),
-        Ok(true),
+        Ok(()),
         "the class write is taken"
     );
 }

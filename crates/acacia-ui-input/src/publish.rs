@@ -60,7 +60,7 @@ pub(super) fn keyboard_target(
         .and_then(|node| state.collection_focus_at(world, node))
         .is_some_and(|focus| focus.local == 0);
     if !keyboard.submit_activate
-        || !(keyboard.modifiers == UIActionModifiers::EMPTY || row)
+        || !(keyboard.modifiers == UIActionModifiers::NONE || row)
         || keyboard.modifiers.contains(UIActionModifiers::ALT)
     {
         return None;
@@ -230,7 +230,7 @@ fn push_synthetic_click(
         pointer: acacia_ui_api::UIPointerId::NONE,
         pointer_type: acacia_ui_api::UIPointerType::Mouse,
         button: UIPointerButton::None,
-        buttons: acacia_ui_api::UIPointerButtons::EMPTY,
+        buttons: acacia_ui_api::UIPointerButtons::NONE,
         window_x: 0.0,
         window_y: 0.0,
         delta_x: 0.0,

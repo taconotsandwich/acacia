@@ -28,11 +28,11 @@ fn element_state_is_written_and_read_by_dom_accessors() {
         let volume = doc.get_element_by_id("volume").unwrap();
         let field = doc.get_element_by_id("field").unwrap();
 
-        assert_eq!(caption.set_text_content("new"), Ok(true));
-        assert_eq!(switch.set_checked(true), Ok(true));
-        assert_eq!(volume.set_value_as_number(Some(7.0)), Ok(true));
-        assert_eq!(field.set_value("draft"), Ok(true));
-        assert_eq!(caption.set_hidden(true), Ok(true));
+        assert_eq!(caption.set_text_content("new"), Ok(()));
+        assert_eq!(switch.set_checked(true), Ok(()));
+        assert_eq!(volume.set_value_as_number(Some(7.0)), Ok(()));
+        assert_eq!(field.set_value("draft"), Ok(()));
+        assert_eq!(caption.set_hidden(true), Ok(()));
 
         assert_eq!(caption.text_content(), "new");
         assert!(switch.checked());
@@ -67,9 +67,9 @@ fn a_selection_reads_as_no_value_until_it_holds_one_and_clears_back_to_none() {
         "nothing selected reads as None, not a refusal"
     );
     let key = UICollectionKey::Text("green".into());
-    assert_eq!(menu.set_selected_key(Some(&key)), Ok(true));
+    assert_eq!(menu.set_selected_key(Some(&key)), Ok(()));
     assert_eq!(menu.selected_key(), Some(key));
-    assert_eq!(menu.set_selected_key(None), Ok(true));
+    assert_eq!(menu.set_selected_key(None), Ok(()));
     assert_eq!(menu.selected_key(), None);
 }
 
@@ -82,8 +82,8 @@ fn scroll_offset_and_read_only_control_properties_honor_their_contracts() {
         let view = doc.get_element_by_id("view").unwrap();
         let field = doc.get_element_by_id("field").unwrap();
 
-        assert_eq!(view.set_scroll_offset(Vec2::new(0.0, 30.0)), Ok(true));
-        assert_eq!(field.set_read_only(true), Ok(true));
+        assert_eq!(view.set_scroll_offset(Vec2::new(0.0, 30.0)), Ok(()));
+        assert_eq!(field.set_read_only(true), Ok(()));
         assert_eq!(
             view.set_scroll_offset(Vec2::new(0.0, f32::NAN)),
             Err(UICommandError::WrongValueKind),
@@ -128,7 +128,7 @@ fn text_ranges_are_written_and_validated_through_the_document() {
         let doc = document_from_world(&mut world, canvas);
         let field = doc.get_element_by_id("field").unwrap();
         let caption = doc.get_element_by_id("caption").unwrap();
-        assert_eq!(field.set_text_ranges(&[UITextRange::new(0, 3, "kw")]), Ok(true));
+        assert_eq!(field.set_text_ranges(&[UITextRange::new(0, 3, "kw")]), Ok(()));
         assert_eq!(
             field.set_text_ranges(&[UITextRange::new(0, 3, "missing")]),
             Err(UICommandError::WrongValueKind)
@@ -385,7 +385,7 @@ fn custom_material_properties_resolve_defaults_and_authored_class_parameters() {
             .unwrap()
             .class_list()
             .add("boosted"),
-        Ok(true)
+        Ok(())
     );
     frame(&mut world);
     assert_eq!(read_prop(&world, "mix"), Some(Value::Float(0.75)));
@@ -396,7 +396,7 @@ fn custom_material_properties_resolve_defaults_and_authored_class_parameters() {
             .unwrap()
             .class_list()
             .remove("boosted"),
-        Ok(true)
+        Ok(())
     );
     frame(&mut world);
     assert_eq!(read_prop(&world, "mix"), Some(Value::Float(0.5)));

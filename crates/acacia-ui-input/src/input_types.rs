@@ -73,7 +73,7 @@ impl UIInputPointerFrame {
             down: None,
             up: None,
             cancel: None,
-            buttons: UIPointerButtons::EMPTY,
+            buttons: UIPointerButtons::NONE,
             click_count: 1,
             away: true,
         }

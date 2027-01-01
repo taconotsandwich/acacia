@@ -2225,6 +2225,7 @@
     <Compile Include="UI/UICollectionKey.cs" />
     <Compile Include="UI/UICollectionKeyKind.cs" />
     <Compile Include="UI/UICommandError.cs" />
+    <Compile Include="UI/UICommandException.cs" />
     <Compile Include="UI/UIDispatchPhase.cs" />
     <Compile Include="UI/UIDomInterop.cs" />
     <Compile Include="UI/Element.cs" />
@@ -2238,6 +2239,7 @@
     <Compile Include="UI/UIListenerId.cs" />
     <Compile Include="UI/UIListenerOptions.cs" />
     <Compile Include="UI/UIPointerButton.cs" />
+    <Compile Include="UI/UIPointerId.cs" />
     <Compile Include="UI/UIPointerButtons.cs" />
     <Compile Include="UI/UIPointerFacts.cs" />
     <Compile Include="UI/UIPointerType.cs" />

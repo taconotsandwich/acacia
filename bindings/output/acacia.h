@@ -5982,6 +5982,7 @@ acacia_status_code acacia_ui_media_preferences_reset_text_scale(void);
 acacia_status_code acacia_ui_media_preferences_get_reduced_motion(uint8_t* out_reduced);
 acacia_status_code acacia_ui_media_preferences_set_reduced_motion(uint8_t reduced);
 acacia_status_code acacia_ui_media_preferences_reset_reduced_motion(void);
+uint32_t acacia_ui_last_error(void);
 acacia_status_code acacia_video_surface_of(acacia_entity element, uint64_t* out_surface);
 acacia_status_code acacia_video_read_snapshot(uint32_t abi_version, uint64_t surface, acacia_video_snapshot* out_snapshot);
 int32_t acacia_video_snapshot_message(uint8_t* buf, int32_t buf_len);

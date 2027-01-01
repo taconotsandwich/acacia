@@ -1,3 +1,5 @@
+use std::cell::Cell;
+
 use acacia_core::Entity;
 use acacia_ffi_abi::{ArgError, Out, out_slice, slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -177,7 +179,7 @@ pub(crate) fn validate_target_camera(
 pub(crate) fn validate_world_placement(
     world: &acacia_ecs::World,
     world_placement_bits: u64,
-) -> Result<Option<acacia_core::Entity>, StatusCode> {
+) -> Result<Option<acacia_ui_mount::UIWorldPlacement>, StatusCode> {
     let Some(world_placement) = bits_to_optional_entity(world_placement_bits) else {
         return Ok(None);
     };
@@ -191,14 +193,18 @@ pub(crate) fn validate_world_placement(
         .get_component::<acacia_ecs::transform2d::Transform2D>(world_placement)
         .is_some()
     {
-        return Ok(Some(world_placement));
+        return Ok(Some(acacia_ui_mount::engine::world_placement_from_entity_unchecked(
+            world_placement,
+        )));
     }
     #[cfg(feature = "dimension-3d")]
     if world
         .get_component::<acacia_ecs::Transform3D>(world_placement)
         .is_some()
     {
-        return Ok(Some(world_placement));
+        return Ok(Some(acacia_ui_mount::engine::world_placement_from_entity_unchecked(
+            world_placement,
+        )));
     }
 
     set_last_error("world placement entity has no transform in an enabled dimension");
@@ -218,7 +224,7 @@ pub(crate) fn validate_screen_space_camera_target(
 
 pub(crate) fn validate_world_space_placement(
     mode: acacia_ui_mount::RenderMode,
-    world_placement: Option<acacia_core::Entity>,
+    world_placement: Option<acacia_ui_mount::UIWorldPlacement>,
 ) -> Result<(), StatusCode> {
     if mode == acacia_ui_mount::RenderMode::WorldSpace && world_placement.is_none() {
         set_last_error("world-space UICanvas requires world_placement");
@@ -408,9 +414,28 @@ pub(crate) unsafe fn write_entities_out(
     StatusCode::Ok
 }
 
-/// The status `err` crosses the C ABI as, leaving its message in the last
-/// error buffer.
+/// What [`acacia_ui_last_error`] answers when no `UICommandError` is kept.
+const NO_ERROR: u32 = u32::MAX;
+
+thread_local! {
+    /// The `UICommandError` the last refused UI call on this thread failed
+    /// with, by its number, until it is read.
+    static REFUSED: Cell<u32> = const { Cell::new(NO_ERROR) };
+}
+
+/// Take the number of the `UICommandError` a UI call on this thread failed
+/// with, and forget it. The largest `u32` when there is none, as after a call
+/// that failed for another reason.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_ui_last_error() -> u32 {
+    acacia_ffi_abi::guard_or(|| NO_ERROR, || REFUSED.replace(NO_ERROR))
+}
+
+/// The status `err` crosses the C ABI as, keeping it for
+/// [`acacia_ui_last_error`] and its message as the last error.
 pub fn ui_error_status(err: UICommandError) -> StatusCode {
+    REFUSED.set(err as u32);
     set_last_error(&err.to_string());
     match err {
         UICommandError::UnknownElement | UICommandError::StaleGeneration => StatusCode::EntityDead,
@@ -430,11 +455,13 @@ pub fn ui_error_status(err: UICommandError) -> StatusCode {
 }
 
 pub(crate) fn codec_error_status(err: UICodecError) -> StatusCode {
+    REFUSED.set(NO_ERROR);
     set_last_error(&err.to_string());
     StatusCode::InvalidArgument
 }
 
 pub(crate) fn no_world_status() -> StatusCode {
+    REFUSED.set(NO_ERROR);
     if crate::fallback::with_dom_fallback(|_| ()).is_some() {
         set_last_error("UI operation requires the live world");
         StatusCode::Unsupported

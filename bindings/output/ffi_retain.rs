@@ -4729,6 +4729,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_toggle_popover();
         #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_last_error();
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_media_preferences_get_reduced_motion();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_media_preferences_get_text_scale();
@@ -9754,6 +9756,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_ui_element_tag_name as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_toggle_popover as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_last_error as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_media_preferences_get_reduced_motion as *const () as usize);
     #[cfg(feature = "acacia-ui")]

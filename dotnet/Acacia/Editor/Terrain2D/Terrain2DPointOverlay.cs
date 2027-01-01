@@ -112,20 +112,21 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
             SetText("point-height", next.Style.Height.ToString("R", CultureInfo.InvariantCulture));
             SetText("point-variant", next.Style.SpriteVariant.ToString(CultureInfo.InvariantCulture));
             foreach (string field in Fields)
-                SetEnabled(field, next.Editable);
+                SetDisabled(field, !next.Editable);
             foreach (var (id, mode) in Modes)
                 if (doc.GetElementById(id) is { } button)
                 {
                     button.ClassList.Set("selected", mode == next.Point.Mode);
-                    button.SetEnabled(next.Editable);
+                    button.SetDisabled(!next.Editable);
                 }
             if (doc.GetElementById("point-corner") is { } corner)
             {
                 corner.SetChecked(next.Style.Corner);
-                corner.SetEnabled(next.Editable);
+                corner.SetDisabled(!next.Editable);
             }
         }
-        catch (InvalidEntityException)
+        catch (UICommandException refused)
+            when (refused.Error is UICommandError.UnknownElement or UICommandError.StaleGeneration)
         {
             // Hiding or closing the viewport can retire its canvas before the
             // next snapshot. Its replacement hydrates when Mounted runs.
@@ -139,10 +140,10 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
             element.SetTextContent(value);
     }
 
-    private void SetEnabled(string id, bool enabled)
+    private void SetDisabled(string id, bool disabled)
     {
         if (_gui!.Document.GetElementById(id) is { } element)
-            element.SetEnabled(enabled);
+            element.SetDisabled(disabled);
     }
 
     private Target? CanEdit(UIEvent action)

@@ -6,7 +6,7 @@ public sealed record UICollectionChange
 {
     private UICollectionChange(
         UICollectionDiffKind kind,
-        UICollectionKey key,
+        UICollectionKey? key,
         UICollectionKey? after = null,
         IReadOnlyList<UICollectionField>? fields = null,
         UICollectionRecord? record = null
@@ -20,7 +20,9 @@ public sealed record UICollectionChange
     }
 
     public UICollectionDiffKind Kind { get; }
-    public UICollectionKey Key { get; }
+
+    /// <summary>The key of the record this changes, or null for <see cref="UICollectionDiffKind.Clear"/>.</summary>
+    public UICollectionKey? Key { get; }
     public UICollectionKey? After { get; }
     public IReadOnlyList<UICollectionField> Fields { get; }
     public UICollectionRecord? Record { get; }
@@ -36,5 +38,5 @@ public sealed record UICollectionChange
 
     public static UICollectionChange Remove(UICollectionKey key) => new(UICollectionDiffKind.Remove, key);
 
-    public static UICollectionChange Clear() => new(UICollectionDiffKind.Clear, default);
+    public static UICollectionChange Clear() => new(UICollectionDiffKind.Clear, null);
 }

@@ -38,7 +38,7 @@ fn row_context_survives_retirement_of_the_producing_frame() {
         },
         WINDOW,
         UIEventKey::change(UIPropertyId::TEXT),
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
         UIActionPayload::new(UIActionPayloadData::Value(UIValue::Text("new value".to_owned())))
     ));
     let events = published(&world);

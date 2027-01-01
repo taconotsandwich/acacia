@@ -212,7 +212,7 @@ fn screen_space_ui_keeps_animating_while_world_space_ui_freezes_at_game_scale_ze
             .with_target_window(PRIMARY_WINDOW_ID)
             .with_sort_layer(SortLayer::new(1))
             .with_sort_order(SortOrder::new(0))
-            .with_world_placement(placement)
+            .with_world_placement(placement.map(acacia_ui_mount::engine::world_placement_from_entity_unchecked))
             .with_reference_resolution([800.0, 600.0])
             .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)

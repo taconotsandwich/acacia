@@ -134,7 +134,7 @@ pub fn restore(
             state,
             node,
             window,
-            UIActionModifiers::EMPTY,
+            UIActionModifiers::NONE,
             delta,
         );
     }

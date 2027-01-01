@@ -57097,7 +57097,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Read text selection (anchor, focus) UTF-8 byte offsets on element.</summary>
+    /// <summary>Read text selection (anchor, focus) of an element in UTF-16 code units.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_text_selection")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_ui_element_get_text_selection_native(Entity canvas, Entity element, IntPtr out_has_value, IntPtr out_anchor, IntPtr out_focus);
@@ -57121,7 +57121,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Set text selection (anchor, focus) UTF-8 byte offsets on element.</summary>
+    /// <summary>Set text selection (anchor, focus) of an element in UTF-16 code units.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_text_selection")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_ui_element_set_text_selection_native(Entity canvas, Entity element, uint anchor, uint focus, IntPtr out_changed);
@@ -57169,7 +57169,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Replace styled text ranges on element.</summary>
+    /// <summary>Replace styled text ranges on element, their ends in UTF-16 code units.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_text_ranges")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_ui_element_set_text_ranges_native(Entity canvas, Entity element, IntPtr ranges_ptr, int ranges_len, IntPtr out_changed);
@@ -57980,6 +57980,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_media_preferences_reset_reduced_motion", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Take the number of the UICommandError a UI call on this thread failed with, or the largest u32 when there is none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial uint acacia_ui_last_error_native();
+
+    internal static uint acacia_ui_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_last_error", __ffiStart);
         }
     }
 

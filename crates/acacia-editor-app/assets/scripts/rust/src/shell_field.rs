@@ -128,7 +128,7 @@ impl<T> ShellFieldSession<T> {
             self.replacements.push((draft.source, value));
         }
         if transition == FieldEvent::Cancel {
-            self.clear_focus = Some(event.window());
+            self.clear_focus = Some(event.window().value());
         }
         if !effect.commit || !dirty {
             return Some(ShellFieldOutcome::Handled);

@@ -131,7 +131,7 @@ impl Projects {
     }
 
     pub fn handle(&mut self, event: &UIEvent, platform: &mut EditorPlatform) -> bool {
-        if platform.project_window != Some(event.window()) || platform.dialog_open {
+        if platform.project_window != Some(event.window().value()) || platform.dialog_open {
             return false;
         }
         if platform.rename_project.open {

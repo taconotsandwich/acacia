@@ -537,14 +537,14 @@ fn clear_canvas_focus(world: &mut World, window: WindowId, canvas: Entity) {
                 return;
             };
             let mut stream = queue.as_deref_mut().map(UIActionSink::new);
-            flush_field_commit(world, state, stream.as_mut(), canvas, window, UIActionModifiers::EMPTY);
+            flush_field_commit(world, state, stream.as_mut(), canvas, window, UIActionModifiers::NONE);
             push_focus_change(
                 world,
                 state,
                 stream.as_mut(),
                 canvas,
                 window,
-                UIActionModifiers::EMPTY,
+                UIActionModifiers::NONE,
                 previous.map(|node| UIActionSource::new(world, state, node)),
                 None,
             );
@@ -577,7 +577,7 @@ fn restore_saved_focus(world: &mut World, window: WindowId, saved: SavedFocus) {
                 stream.as_mut(),
                 saved.canvas,
                 window,
-                UIActionModifiers::EMPTY,
+                UIActionModifiers::NONE,
             );
             push_focus_change(
                 world,
@@ -585,7 +585,7 @@ fn restore_saved_focus(world: &mut World, window: WindowId, saved: SavedFocus) {
                 stream.as_mut(),
                 saved.canvas,
                 window,
-                UIActionModifiers::EMPTY,
+                UIActionModifiers::NONE,
                 previous.map(|prev| UIActionSource::new(world, state, prev)),
                 Some(UIActionSource::new(world, state, node)),
             );
@@ -624,14 +624,14 @@ fn seat_initial_focus(world: &mut World, window: WindowId, canvas: Entity) -> bo
                 return false;
             };
             let mut stream = queue.as_deref_mut().map(UIActionSink::new);
-            flush_field_commit(world, state, stream.as_mut(), canvas, window, UIActionModifiers::EMPTY);
+            flush_field_commit(world, state, stream.as_mut(), canvas, window, UIActionModifiers::NONE);
             push_focus_change(
                 world,
                 state,
                 stream.as_mut(),
                 canvas,
                 window,
-                UIActionModifiers::EMPTY,
+                UIActionModifiers::NONE,
                 previous.map(|prev| UIActionSource::new(world, state, prev)),
                 Some(UIActionSource::new(world, state, target)),
             );
@@ -689,7 +689,7 @@ fn commit_draft_to_field(
                     target_canvas,
                     source.clone(),
                     window,
-                    UIActionModifiers::EMPTY,
+                    UIActionModifiers::NONE,
                     &final_text,
                 );
                 push_text_changed(
@@ -699,7 +699,7 @@ fn commit_draft_to_field(
                     target_canvas,
                     source,
                     window,
-                    UIActionModifiers::EMPTY,
+                    UIActionModifiers::NONE,
                     &final_text,
                 );
             }
@@ -717,7 +717,7 @@ fn commit_draft_to_field(
                 UIActionSource::new(world, state, control),
                 window,
                 acacia_ui_api::UIEventId::Submit.at(acacia_ui_api::UIEventPhase::End),
-                UIActionModifiers::EMPTY,
+                UIActionModifiers::NONE,
                 acacia_ui_api::UIActionPayloadData::Command(acacia_ui_api::UIActionCommand { action, argument: None }),
             );
         });

@@ -46,7 +46,7 @@ pub(crate) fn type_field(
         source.clone(),
         0,
         acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
-        acacia_ui_api::UIActionModifiers::EMPTY,
+        acacia_ui_api::UIActionModifiers::NONE,
         acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(acacia_ui_api::UIValue::Text(
             value.to_owned()
         )))

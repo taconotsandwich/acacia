@@ -30,36 +30,29 @@ public partial class Element
     }
 
     /// <summary>Whether this control is disabled.</summary>
-    public bool Disabled
-    {
-        get => !Enabled;
-        set => Enabled = !value;
-    }
-
-    /// <summary>Whether this control is enabled.</summary>
-    public new unsafe bool Enabled
+    public unsafe bool Disabled
     {
         get
         {
             byte value = 0;
             StatusCode status = NativeMethods.acacia_ui_element_get_enabled(Canvas, Inner, (IntPtr)(&value));
-            UIDomInterop.ThrowIfFailed(status, Inner, "Failed to read UI element enabled state");
-            return value != 0;
+            UIDomInterop.ThrowIfFailed(status, Inner, "Failed to read UI element disabled state");
+            return value == 0;
         }
-        set => _ = WriteEnabled(value);
+        set => _ = WriteDisabled(value);
     }
 
-    /// <summary>Set <see cref="Enabled"/>, and say whether that changed it.</summary>
-    internal unsafe bool WriteEnabled(bool value)
+    /// <summary>Set <see cref="Disabled"/>, and say whether that changed it.</summary>
+    internal unsafe bool WriteDisabled(bool value)
     {
         byte changed = 0;
         StatusCode status = NativeMethods.acacia_ui_element_set_enabled(
             Canvas,
             Inner,
-            (byte)(value ? 1 : 0),
+            (byte)(value ? 0 : 1),
             (IntPtr)(&changed)
         );
-        UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI element enabled state");
+        UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI element disabled state");
         return changed != 0;
     }
 
@@ -357,8 +350,11 @@ public partial class Element
         return changed != 0;
     }
 
-    /// <summary>Text field selection (anchor, focus) UTF-8 byte offsets.</summary>
-    public unsafe (uint Anchor, uint Focus)? TextSelection
+    /// <summary>
+    /// Where the selection of a text field starts (anchor) and where its caret is (focus), as positions in
+    /// <see cref="Value"/>; <see langword="null"/> for an element that is no text field.
+    /// </summary>
+    public unsafe (int Anchor, int Focus)? TextSelection
     {
         get
         {
@@ -373,21 +369,28 @@ public partial class Element
                 (IntPtr)(&focus)
             );
             UIDomInterop.ThrowIfFailed(status, Inner, "Failed to read UI text selection");
-            return hasValue == 0 ? null : (anchor, focus);
+            return hasValue == 0 ? null : (checked((int)anchor), checked((int)focus));
         }
     }
 
     /// <summary>
-    /// Set text field selection (<paramref name="anchor"/>, <paramref name="focus"/>) UTF-8 byte offsets.
+    /// Select the text of a text field from <paramref name="anchor"/> to the caret at <paramref name="focus"/>,
+    /// positions in <see cref="Value"/>.
     /// </summary>
-    public unsafe bool SetTextSelection(uint anchor, uint focus)
+    /// <exception cref="ArgumentOutOfRangeException">A position is negative.</exception>
+    /// <exception cref="UICommandException">
+    /// The element is no text field, or a position is past the end of its text or inside a surrogate pair.
+    /// </exception>
+    public unsafe bool SetTextSelection(int anchor, int focus)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(anchor);
+        ArgumentOutOfRangeException.ThrowIfNegative(focus);
         byte changed = 0;
         StatusCode status = NativeMethods.acacia_ui_element_set_text_selection(
             Canvas,
             Inner,
-            anchor,
-            focus,
+            (uint)anchor,
+            (uint)focus,
             (IntPtr)(&changed)
         );
         UIDomInterop.ThrowIfFailed(status, Inner, "Failed to set UI text selection");

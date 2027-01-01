@@ -158,7 +158,7 @@ impl Slider {
             "pointerdown" if pointer.button == UIPointerButton::Primary => {
                 self.cancelled = false;
                 self.clicked = false;
-                self.capture = Some((event.target(), event.window()));
+                self.capture = Some((event.target(), event.window().value()));
                 self.press_point = point;
                 let fraction = acacia_ui_controls::fraction_of_value(context.minimum, context.maximum, context.value);
                 self.hold_value = self.slider_rect.is_some_and(|[sx, sy, sw, sh]| {

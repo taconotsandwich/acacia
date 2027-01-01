@@ -47,7 +47,7 @@ pub fn ui_motion_frame_system(world: &mut World) {
                 state,
                 node,
                 window,
-                UIActionModifiers::EMPTY,
+                UIActionModifiers::NONE,
                 delta,
             );
         }
@@ -70,7 +70,7 @@ pub fn ui_motion_frame_system(world: &mut World) {
                 UIActionSource::new(world, state, node),
                 state.target_window,
                 UIEventId::Scroll.at(UIEventPhase::End),
-                UIActionModifiers::EMPTY,
+                UIActionModifiers::NONE,
                 UIActionPayloadData::None,
             );
         }

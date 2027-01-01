@@ -79,7 +79,8 @@ impl<'w> Document<'w> {
     }
 
     /// Run `write` at once, or queue it when this document only reads the
-    /// world, answering `queued`.
+    /// world. What the write changed is not known while it is queued, so the
+    /// answer is only that it was taken, or why not.
     ///
     /// Queueing refuses what no later state can answer: a canvas that mounts
     /// no document and an `element` that is not in it. Callers ask
@@ -89,11 +90,10 @@ impl<'w> Document<'w> {
         &self,
         operation: &'static str,
         element: Option<Entity>,
-        queued: R,
         write: impl FnOnce(&mut World) -> Result<R, E> + Send + Sync + 'static,
-    ) -> Result<R, UICommandError> {
+    ) -> Result<(), UICommandError> {
         match &self.backend {
-            DomBackend::Direct(world) => write(&mut world.borrow_mut()).map_err(Into::into),
+            DomBackend::Direct(world) => write(&mut world.borrow_mut()).map(drop).map_err(Into::into),
             DomBackend::Deferred { push, .. } => {
                 self.check_target(element)?;
                 let canvas = self.canvas;
@@ -102,7 +102,7 @@ impl<'w> Document<'w> {
                         log_refused_write(world, None, operation, canvas, element, error);
                     }
                 }));
-                Ok(queued)
+                Ok(())
             }
         }
     }
@@ -112,11 +112,10 @@ impl<'w> Document<'w> {
         &self,
         operation: &'static str,
         element: Option<Entity>,
-        queued: R,
         write: impl FnOnce(&mut World, &mut MountedUIInstance) -> Result<R, UICommandError> + Send + Sync + 'static,
-    ) -> Result<R, UICommandError> {
+    ) -> Result<(), UICommandError> {
         let canvas = self.canvas;
-        self.write(operation, element, queued, move |world| {
+        self.write(operation, element, move |world| {
             UIDocumentStore::with_instance_mut(world, canvas, write).unwrap_or(Err(UICommandError::UnknownElement))
         })
     }
@@ -246,25 +245,25 @@ impl<'w> Document<'w> {
     }
 
     /// Write `value` into binding slot `binding`.
-    pub fn set_binding(&self, binding: UIBindingId, value: UIValue) -> Result<bool, UICommandError> {
+    pub fn set_binding(&self, binding: UIBindingId, value: UIValue) -> Result<(), UICommandError> {
         let converted = to_binding_value(&value)?;
         self.check_queued(None, |_, state| {
             state.declarations.check_binding(binding, &converted).map(drop)
         })?;
-        self.write_instance("set_binding", None, true, move |world, state| {
+        self.write_instance("set_binding", None, move |world, state| {
             set_presentation_binding(world, state, binding, converted)
         })
     }
 
     /// Apply a transactional batch of binding writes.
-    pub fn apply_bindings(&self, updates: &[UIBindingWrite]) -> Result<bool, UICommandError> {
+    pub fn apply_bindings(&self, updates: &[UIBindingWrite]) -> Result<(), UICommandError> {
         let converted: Vec<_> = updates.iter().map(to_binding_write).collect::<Result<Vec<_>, _>>()?;
         self.check_queued(None, |_, state| {
             converted
                 .iter()
                 .try_for_each(|write| state.declarations.check_binding(write.binding, &write.value).map(drop))
         })?;
-        self.write_instance("apply_bindings", None, true, move |world, state| {
+        self.write_instance("apply_bindings", None, move |world, state| {
             apply_presentation_bindings(world, state, &converted)
         })
     }
@@ -280,7 +279,7 @@ impl<'w> Document<'w> {
         &self,
         collection: UICollectionId,
         records: &[UICollectionRecord],
-    ) -> Result<bool, UICommandError> {
+    ) -> Result<(), UICommandError> {
         let converted: Vec<_> = records
             .iter()
             .map(to_collection_record)
@@ -288,7 +287,7 @@ impl<'w> Document<'w> {
         self.check_queued(None, |_, state| {
             state.declarations.check_collection_records(collection, &converted)
         })?;
-        self.write_instance("replace_collection", None, true, move |world, state| {
+        self.write_instance("replace_collection", None, move |world, state| {
             replace_presentation_collection(world, state, collection, converted)
         })
     }
@@ -298,7 +297,7 @@ impl<'w> Document<'w> {
         &self,
         collection: UICollectionId,
         changes: &[UICollectionChange],
-    ) -> Result<bool, UICommandError> {
+    ) -> Result<(), UICommandError> {
         let converted: Vec<_> = changes
             .iter()
             .map(to_collection_change)
@@ -306,7 +305,7 @@ impl<'w> Document<'w> {
         self.check_queued(None, |_, state| {
             state.declarations.check_collection_changes(collection, &converted)
         })?;
-        self.write_instance("apply_collection_diff", None, true, move |world, state| {
+        self.write_instance("apply_collection_diff", None, move |world, state| {
             apply_presentation_collection_diff(world, state, collection, &converted)
         })
     }
@@ -326,36 +325,29 @@ impl<'w> Document<'w> {
         Some(Element { doc: self, entity })
     }
 
-    /// Scroll and focus the element `local_id` in row `key` of collection view
-    /// `view`, materializing it if virtualized.
+    /// Scroll to and focus the element `local_id` in row `key` of collection
+    /// view `view`, materializing it if virtualized.
     pub fn focus_collection_item(
         &self,
         view: &Element<'_, 'w>,
         key: &UICollectionKey,
         local_id: &str,
-    ) -> Result<Element<'_, 'w>, UICommandError> {
+    ) -> Result<(), UICommandError> {
         let canvas = self.canvas;
-        let view_entity = view.entity;
-        let sel_key = to_selection_key(key);
+        let view = view.entity;
+        let key = to_selection_key(key);
         let local_id = local_id.to_owned();
-        let queued = Entity::PLACEHOLDER;
-        let entity = self.write_instance(
-            "focus_collection_item",
-            Some(view_entity),
-            queued,
-            move |world, state| {
-                with_action_sink(world, |world, stream| {
-                    try_presentation_collection_focus(world, state, stream, canvas, view_entity, &sel_key, &local_id)
-                })
-            },
-        )?;
-        Ok(Element { doc: self, entity })
+        self.write_instance("focus_collection_item", Some(view), move |world, state| {
+            with_action_sink(world, |world, stream| {
+                try_presentation_collection_focus(world, state, stream, canvas, view, &key, &local_id)
+            })
+        })
     }
 
     /// Clear focus on this document's canvas.
-    pub fn clear_focus(&self) -> Result<bool, UICommandError> {
+    pub fn clear_focus(&self) -> Result<(), UICommandError> {
         let canvas = self.canvas;
-        self.write_instance("clear_focus", None, true, move |world, state| {
+        self.write_instance("clear_focus", None, move |world, state| {
             Ok(with_action_sink(world, |world, stream| {
                 clear_presentation_focus(world, state, stream, canvas)
             }))
@@ -363,15 +355,13 @@ impl<'w> Document<'w> {
     }
 
     /// Move focus in `direction` on this document's canvas.
-    pub fn move_focus(&self, direction: UIFocusDirection) -> Option<Element<'_, 'w>> {
+    pub fn move_focus(&self, direction: UIFocusDirection) -> Result<(), UICommandError> {
         let canvas = self.canvas;
-        let moved = self.write_instance("move_focus", None, None, move |world, state| {
+        self.write_instance("move_focus", None, move |world, state| {
             Ok(with_action_sink(world, |world, stream| {
                 move_presentation_focus(world, state, stream, canvas, direction)
             }))
-        });
-        let entity = moved.ok().flatten()?;
-        Some(Element { doc: self, entity })
+        })
     }
 }
 
@@ -387,21 +377,26 @@ impl<'a, 'w> DomTokenList<'a, 'w> {
     }
 
     /// Add CSS class `token` if absent.
-    pub fn add(&self, token: &str) -> Result<bool, UICommandError> {
+    pub fn add(&self, token: &str) -> Result<(), UICommandError> {
         self.set(token, true)
     }
 
     /// Remove CSS class `token` if present.
-    pub fn remove(&self, token: &str) -> Result<bool, UICommandError> {
+    pub fn remove(&self, token: &str) -> Result<(), UICommandError> {
         self.set(token, false)
     }
 
-    /// Toggle CSS class `token` (optionally forced to `force`), returning
-    /// whether the class is present afterward.
-    pub fn toggle(&self, token: &str, force: Option<bool>) -> Result<bool, UICommandError> {
-        let next = force.unwrap_or_else(|| !self.contains(token));
-        let _ = self.set(token, next)?;
-        Ok(next)
+    /// Add CSS class `token` if absent and remove it if present, or do what
+    /// `force` names.
+    pub fn toggle(&self, token: &str, force: Option<bool>) -> Result<(), UICommandError> {
+        let token = token.to_owned();
+        self.element.write("class_list.toggle", move |world, state, entity| {
+            let enabled = match force {
+                Some(enabled) => enabled,
+                None => !class_contains(world, state, entity, &token)?,
+            };
+            set_presentation_class(world, state, entity, &token, enabled)
+        })
     }
 
     /// Whether CSS class `token` is present on this element.
@@ -413,7 +408,7 @@ impl<'a, 'w> DomTokenList<'a, 'w> {
     }
 
     /// Replace `old_token` with `new_token` when `old_token` is present.
-    pub fn replace(&self, old_token: &str, new_token: &str) -> Result<bool, UICommandError> {
+    pub fn replace(&self, old_token: &str, new_token: &str) -> Result<(), UICommandError> {
         let old_token = old_token.to_owned();
         let new_token = new_token.to_owned();
         self.element.write("class_list.replace", move |world, state, entity| {
@@ -421,7 +416,7 @@ impl<'a, 'w> DomTokenList<'a, 'w> {
         })
     }
 
-    fn set(&self, token: &str, enabled: bool) -> Result<bool, UICommandError> {
+    fn set(&self, token: &str, enabled: bool) -> Result<(), UICommandError> {
         let operation = if enabled { "class_list.add" } else { "class_list.remove" };
         let token = token.to_owned();
         self.element.write(operation, move |world, state, entity| {
@@ -452,7 +447,7 @@ impl<'a, 'w> CssStyleDeclaration<'a, 'w> {
     }
 
     /// Set inline CSS property `property` to `value` (empty removes it).
-    pub fn set_property(&self, property: &str, value: &str) -> Result<bool, UICommandError> {
+    pub fn set_property(&self, property: &str, value: &str) -> Result<(), UICommandError> {
         let property = property.to_owned();
         let value = value.to_owned();
         self.element.write("style.set_property", move |world, state, entity| {
@@ -460,14 +455,11 @@ impl<'a, 'w> CssStyleDeclaration<'a, 'w> {
         })
     }
 
-    /// Remove inline CSS property `property` and return its previous value.
-    pub fn remove_property(&self, property: &str) -> Result<String, UICommandError> {
-        let previous = self.get_property_value(property);
-        let entity = self.element.entity;
+    /// Remove inline CSS property `property`.
+    pub fn remove_property(&self, property: &str) -> Result<(), UICommandError> {
         let property = property.to_owned();
         self.element
-            .doc
-            .write_instance("style.remove_property", Some(entity), previous, move |world, state| {
+            .write("style.remove_property", move |world, state, entity| {
                 remove_inline_style_property(world, state, entity, &property)
             })
     }

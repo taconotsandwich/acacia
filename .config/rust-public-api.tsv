@@ -9139,6 +9139,7 @@ acacia-script-rs	Acacia.Engine	method	ScriptCtx	teleport_2d	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	teleport_3d	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	ui_document	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	ui_listener	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	ui_world_placement	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	unscaled_delta_time	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	unscaled_elapsed	self	script
 acacia-script-rs	Acacia.Engine	method	Start	start	trait	script
@@ -10092,8 +10093,8 @@ acacia-ui	Acacia.Engine	const	UIActionId	NONE		script
 acacia-ui	Acacia.Engine	const	UIActionModifiers	ALL		script
 acacia-ui	Acacia.Engine	const	UIActionModifiers	ALT		script
 acacia-ui	Acacia.Engine	const	UIActionModifiers	CONTROL		script
-acacia-ui	Acacia.Engine	const	UIActionModifiers	EMPTY		script
 acacia-ui	Acacia.Engine	const	UIActionModifiers	META		script
+acacia-ui	Acacia.Engine	const	UIActionModifiers	NONE		script
 acacia-ui	Acacia.Engine	const	UIActionModifiers	SHIFT		script
 acacia-ui	Acacia.Engine	const	UIBindingId	NONE		script
 acacia-ui	Acacia.Engine	const	UICollectionFieldId	NONE		script
@@ -10110,8 +10111,8 @@ acacia-ui	Acacia.Engine	const	UIPointerButton	ALL		script
 acacia-ui	Acacia.Engine	const	UIPointerButtons	ALL		script
 acacia-ui	Acacia.Engine	const	UIPointerButtons	AUXILIARY		script
 acacia-ui	Acacia.Engine	const	UIPointerButtons	BACK		script
-acacia-ui	Acacia.Engine	const	UIPointerButtons	EMPTY		script
 acacia-ui	Acacia.Engine	const	UIPointerButtons	FORWARD		script
+acacia-ui	Acacia.Engine	const	UIPointerButtons	NONE		script
 acacia-ui	Acacia.Engine	const	UIPointerButtons	PRIMARY		script
 acacia-ui	Acacia.Engine	const	UIPointerButtons	SECONDARY		script
 acacia-ui	Acacia.Engine	const	UIPointerId	NONE		script
@@ -10282,7 +10283,6 @@ acacia-ui	Acacia.Engine	method	Element	class_list	self	script
 acacia-ui	Acacia.Engine	method	Element	close	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	disabled	self	script
 acacia-ui	Acacia.Engine	method	Element	dispatch_event	self|fallible	script
-acacia-ui	Acacia.Engine	method	Element	enabled	self	script
 acacia-ui	Acacia.Engine	method	Element	entity	self	script
 acacia-ui	Acacia.Engine	method	Element	expanded	self	script
 acacia-ui	Acacia.Engine	method	Element	focus	self|fallible	script
@@ -10312,7 +10312,6 @@ acacia-ui	Acacia.Engine	method	Element	selected_keys	self	script
 acacia-ui	Acacia.Engine	method	Element	set_attribute	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	set_checked	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	set_disabled	self|fallible	script
-acacia-ui	Acacia.Engine	method	Element	set_enabled	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	set_expanded	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	set_hidden	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	set_image	self|fallible	script
@@ -10513,6 +10512,7 @@ acacia-ui	Acacia.Engine	method	UIValueKind	to_u32	self	script
 acacia-ui	Acacia.Engine	method	UIValueKind	value_shape	self|fallible	script
 acacia-ui	Acacia.Engine	method	UIWheelDeltaMode	from_u32	assoc|fallible	script
 acacia-ui	Acacia.Engine	method	UIWheelDeltaMode	to_u32	self	script
+acacia-ui	Acacia.Engine	method	UIWorldPlacement	entity	self	script
 acacia-ui	Acacia.Engine	struct	CascadingStyleSheets			script
 acacia-ui	Acacia.Engine	struct	CheckVisibilityOptions		pub_fields=visibility_property	script
 acacia-ui	Acacia.Engine	struct	CommandEvent		pub_fields=command,argument	script
@@ -10552,6 +10552,7 @@ acacia-ui	Acacia.Engine	struct	UIPosition2		pub_fields=x,y	script
 acacia-ui	Acacia.Engine	struct	UIPropertyId			script
 acacia-ui	Acacia.Engine	struct	UIStateId			script
 acacia-ui	Acacia.Engine	struct	UITextRange		pub_fields=start,end,class	script
+acacia-ui	Acacia.Engine	struct	UIWorldPlacement			script
 acacia-ui	Acacia.Engine	struct	WheelEvent		pub_fields=delta_x,delta_y,delta_mode,client_x,client_y	script
 acacia-ui	Acacia.Engine	variant	CanvasFrameMode	CameraFrame	unit	script
 acacia-ui	Acacia.Engine	variant	CanvasFrameMode	Window	unit	script
@@ -10673,8 +10674,8 @@ acacia-ui-api	Acacia.Engine	const	UIActionId	NONE		script
 acacia-ui-api	Acacia.Engine	const	UIActionModifiers	ALL		script
 acacia-ui-api	Acacia.Engine	const	UIActionModifiers	ALT		script
 acacia-ui-api	Acacia.Engine	const	UIActionModifiers	CONTROL		script
-acacia-ui-api	Acacia.Engine	const	UIActionModifiers	EMPTY		script
 acacia-ui-api	Acacia.Engine	const	UIActionModifiers	META		script
+acacia-ui-api	Acacia.Engine	const	UIActionModifiers	NONE		script
 acacia-ui-api	Acacia.Engine	const	UIActionModifiers	SHIFT		script
 acacia-ui-api	Acacia.Engine	const	UIBindingId	NONE		script
 acacia-ui-api	Acacia.Engine	const	UICollectionFieldId	NONE		script
@@ -10692,8 +10693,8 @@ acacia-ui-api	Acacia.Engine	const	UIPointerButton	ALL		script
 acacia-ui-api	Acacia.Engine	const	UIPointerButtons	ALL		script
 acacia-ui-api	Acacia.Engine	const	UIPointerButtons	AUXILIARY		script
 acacia-ui-api	Acacia.Engine	const	UIPointerButtons	BACK		script
-acacia-ui-api	Acacia.Engine	const	UIPointerButtons	EMPTY		script
 acacia-ui-api	Acacia.Engine	const	UIPointerButtons	FORWARD		script
+acacia-ui-api	Acacia.Engine	const	UIPointerButtons	NONE		script
 acacia-ui-api	Acacia.Engine	const	UIPointerButtons	PRIMARY		script
 acacia-ui-api	Acacia.Engine	const	UIPointerButtons	SECONDARY		script
 acacia-ui-api	Acacia.Engine	const	UIPointerId	NONE		script
@@ -11108,7 +11109,6 @@ acacia-ui-mount	Acacia.Engine	method	Element	class_list	self	script
 acacia-ui-mount	Acacia.Engine	method	Element	close	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	disabled	self	script
 acacia-ui-mount	Acacia.Engine	method	Element	dispatch_event	self|fallible	script
-acacia-ui-mount	Acacia.Engine	method	Element	enabled	self	script
 acacia-ui-mount	Acacia.Engine	method	Element	entity	self	script
 acacia-ui-mount	Acacia.Engine	method	Element	expanded	self	script
 acacia-ui-mount	Acacia.Engine	method	Element	focus	self|fallible	script
@@ -11138,7 +11138,6 @@ acacia-ui-mount	Acacia.Engine	method	Element	selected_keys	self	script
 acacia-ui-mount	Acacia.Engine	method	Element	set_attribute	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	set_checked	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	set_disabled	self|fallible	script
-acacia-ui-mount	Acacia.Engine	method	Element	set_enabled	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	set_expanded	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	set_hidden	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	set_image	self|fallible	script
@@ -11233,6 +11232,7 @@ acacia-ui-mount	Acacia.Engine	method	UIMediaPreferences	reset_text_scale	self	sc
 acacia-ui-mount	Acacia.Engine	method	UIMediaPreferences	set_reduced_motion	self	script
 acacia-ui-mount	Acacia.Engine	method	UIMediaPreferences	set_text_scale	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	UIMediaPreferences	text_scale	self	script
+acacia-ui-mount	Acacia.Engine	method	UIWorldPlacement	entity	self	script
 acacia-ui-mount	Acacia.Engine	struct	CheckVisibilityOptions		pub_fields=visibility_property	script
 acacia-ui-mount	Acacia.Engine	struct	CssStyleDeclaration			script
 acacia-ui-mount	Acacia.Engine	struct	Document			script
@@ -11242,6 +11242,7 @@ acacia-ui-mount	Acacia.Engine	struct	UICanvas			script
 acacia-ui-mount	Acacia.Engine	struct	UICanvasMount			script
 acacia-ui-mount	Acacia.Engine	struct	UIDrawItem		pub_fields=kind,fill_rule,bounds,fill,stroke,stroke_width,font_size,data	script
 acacia-ui-mount	Acacia.Engine	struct	UIMediaPreferences			script
+acacia-ui-mount	Acacia.Engine	struct	UIWorldPlacement			script
 acacia-ui-mount	Acacia.Engine	variant	CanvasFrameMode	CameraFrame	unit	script
 acacia-ui-mount	Acacia.Engine	variant	CanvasFrameMode	Window	unit	script
 acacia-ui-mount	Acacia.Engine	variant	CanvasScaleMode	ConstantPhysicalSize	unit	script

@@ -83,7 +83,7 @@ fn an_element_outside_the_document_is_not_visible() {
     let cell = {
         let doc = document_from_world(&mut world, canvas);
         let record = UICollectionRecord::new(1, vec![UICollectionField::new("label", "row")]);
-        assert_eq!(doc.replace_collection(rows, &[record]), Ok(true));
+        assert_eq!(doc.replace_collection(rows, &[record]), Ok(()));
         let view = doc.get_element_by_id("rows").expect("the page authors #rows");
         doc.find_collection_item(&view, &UICollectionKey::Integer(1), "cell")
             .expect("the published row holds its cell")
@@ -99,7 +99,7 @@ fn an_element_outside_the_document_is_not_visible() {
         }
         .check_visibility(options)
     );
-    assert_eq!(doc.replace_collection(rows, &[]), Ok(true));
+    assert_eq!(doc.replace_collection(rows, &[]), Ok(()));
     assert!(
         !crate::Element {
             doc: &doc,

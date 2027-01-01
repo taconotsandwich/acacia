@@ -1,5 +1,5 @@
 use crate::session::{AnimationEditing, AnimationKeys};
-use acacia_core::Entity;
+use acacia_core::{Entity, WindowId};
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
@@ -40,7 +40,7 @@ const SHOWN: CheckVisibilityOptions = CheckVisibilityOptions {
 #[derive(Clone)]
 struct Capture {
     source: Entity,
-    window: u64,
+    window: WindowId,
 }
 
 #[derive(Clone, Default)]
@@ -99,7 +99,7 @@ impl Animation {
         let cancelled = self.capture.as_ref().is_some_and(|capture| {
             changed
                 || acacia_editor_ui::presentation::element_hidden(doc, capture.source)
-                || acacia_editor_ui::presentation::escape_pressed(frames, capture.window, true)
+                || acacia_editor_ui::presentation::escape_pressed(frames, capture.window.value(), true)
         });
         if cancelled {
             self.capture = None;

@@ -9,7 +9,7 @@ use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_core::{Color, Entity};
 use acacia_ecs::World;
 use acacia_editor::session::ComponentEditorSection;
-use acacia_editor_rs::native::{EditorDomOp, EditorDrawItem, EditorElementImage};
+use acacia_editor_rs::native::{EditorDomOp, EditorDrawItem, EditorElementImage, EditorTextUnit};
 use acacia_ui_api::{UICommandError, UITextRange};
 use acacia_ui_mount::dom::log_refused_write;
 use acacia_ui_mount::dom::ops::{
@@ -25,8 +25,9 @@ use acacia_ui_mount::presentation::{
     set_presentation_checked, set_presentation_class, set_presentation_enabled, set_presentation_hidden,
     set_presentation_number, set_presentation_selected_index, set_presentation_selected_key,
     set_presentation_selected_keys, set_presentation_state, set_presentation_text_ranges,
-    set_presentation_text_selection, set_presentation_tree_expanded, set_presentation_value_as_number,
-    try_presentation_focus, try_presentation_replace_selection, try_presentation_set_scroll_offset,
+    set_presentation_text_ranges_utf16, set_presentation_text_selection, set_presentation_text_selection_utf16,
+    set_presentation_tree_expanded, set_presentation_value_as_number, try_presentation_focus,
+    try_presentation_replace_selection, try_presentation_set_scroll_offset,
 };
 use acacia_ui_mount::{
     MountedUIInstance, UIDocumentStore, UIElementImageRefusal, UIImage, UIImageParts, set_element_image,
@@ -224,19 +225,29 @@ fn apply_one(world: &mut World, canvas: Entity, element: Entity, op: &EditorDomO
                 set_presentation_selected_keys(w, s, element, &keys)
             })
         }
-        EditorDomOp::SetTextSelection { anchor, focus, .. } => with_instance(world, canvas, |w, s| {
-            set_presentation_text_selection(w, s, element, *anchor as usize, *focus as usize)
-        }),
+        EditorDomOp::SetTextSelection {
+            anchor, focus, unit, ..
+        } => {
+            let set = match unit {
+                EditorTextUnit::Utf8 => set_presentation_text_selection,
+                EditorTextUnit::Utf16 => set_presentation_text_selection_utf16,
+            };
+            with_instance(world, canvas, |w, s| {
+                set(w, s, element, *anchor as usize, *focus as usize)
+            })
+        }
         EditorDomOp::ReplaceSelection { text, .. } => with_instance(world, canvas, |w, s| {
             with_action_sink(w, |w, stream| {
                 try_presentation_replace_selection(w, s, stream, canvas, element, text)
             })
         }),
-        EditorDomOp::SetTextRanges { ranges, .. } => {
+        EditorDomOp::SetTextRanges { ranges, unit, .. } => {
             let ranges: Vec<_> = ranges.iter().map(to_text_range).collect();
-            with_instance(world, canvas, |w, s| {
-                set_presentation_text_ranges(w, s, element, &ranges)
-            })
+            let set = match unit {
+                EditorTextUnit::Utf8 => set_presentation_text_ranges,
+                EditorTextUnit::Utf16 => set_presentation_text_ranges_utf16,
+            };
+            with_instance(world, canvas, |w, s| set(w, s, element, &ranges))
         }
         EditorDomOp::SetTreeExpanded { key, expanded, .. } => with_instance(world, canvas, |w, s| {
             set_presentation_tree_expanded(w, s, element, &to_selection_key(key), *expanded)

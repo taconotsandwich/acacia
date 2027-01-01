@@ -21,7 +21,7 @@ pub(super) struct Grab {
     normal: Vec3,
     /// Where the preview had it before the press, if the preview had moved it.
     restore: Option<[f64; 3]>,
-    window: u64,
+    window: WindowId,
 }
 
 impl IKPanel {
@@ -60,14 +60,12 @@ impl IKPanel {
 
     pub(super) fn cancel_grab_on_escape(&mut self, frames: &WindowInputFrames, session: &SessionHandle) {
         let escaped = self.grab.as_ref().is_some_and(|grab| {
-            frames
-                .get(acacia_core::engine::window_id_from_raw(grab.window))
-                .is_some_and(|frame| {
-                    frame
-                        .key_transitions()
-                        .iter()
-                        .any(|edge| edge.pressed && edge.control_path == "Keyboard/Escape")
-                })
+            frames.get(grab.window).is_some_and(|frame| {
+                frame
+                    .key_transitions()
+                    .iter()
+                    .any(|edge| edge.pressed && edge.control_path == "Keyboard/Escape")
+            })
         });
         if escaped && let Some(grab) = self.grab.take() {
             restore(grab, session);
@@ -96,7 +94,7 @@ fn buffer_point(point: [f32; 2], bounds: [f32; 4], session: &SessionHandle) -> O
     Some([x, y])
 }
 
-fn press(point: [f32; 2], bounds: [f32; 4], window: u64, session: &SessionHandle) -> Option<Grab> {
+fn press(point: [f32; 2], bounds: [f32; 4], window: WindowId, session: &SessionHandle) -> Option<Grab> {
     let snapshot = session.read().snapshot;
     let view = snapshot.extensions.get::<IKPanelView>()?;
     let handles = view.pose.as_ref()?.handles.clone();

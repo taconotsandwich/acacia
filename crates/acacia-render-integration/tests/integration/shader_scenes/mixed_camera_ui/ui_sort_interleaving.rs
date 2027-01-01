@@ -197,7 +197,9 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
             .with_target_window(PRIMARY_WINDOW_ID)
             .with_sort_layer(mid)
             .with_sort_order(SortOrder::new(0))
-            .with_world_placement(Some(ui_placement))
+            .with_world_placement(Some(acacia_ui_mount::engine::world_placement_from_entity_unchecked(
+                ui_placement,
+            )))
             .with_reference_resolution([32.0, 32.0])
             .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)

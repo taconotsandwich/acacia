@@ -385,7 +385,7 @@ fn pointer_button_from_feed(button: FeedPointerButton) -> Option<UIPointerButton
 }
 
 fn pointer_buttons_from_mask(mask: u8) -> UIPointerButtons {
-    let mut out = UIPointerButtons::EMPTY;
+    let mut out = UIPointerButtons::NONE;
     if mask & 0x01 != 0 {
         out |= UIPointerButtons::PRIMARY;
     }
@@ -455,7 +455,7 @@ fn feed_pointer_frame(
 }
 
 fn modifiers_from_feed(mods: FeedKeyModifiers) -> UIActionModifiers {
-    let mut out = UIActionModifiers::EMPTY;
+    let mut out = UIActionModifiers::NONE;
     if mods.shift {
         out |= UIActionModifiers::SHIFT;
     }

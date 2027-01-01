@@ -10,7 +10,9 @@ pub fn world_space_canvas(placement: Entity, world_size: [f32; 2], sort_order: S
         .with_target_window(acacia_core::WindowId::PRIMARY)
         .with_sort_layer(SortLayer::new(1))
         .with_sort_order(sort_order)
-        .with_world_placement(Some(placement))
+        .with_world_placement(Some(acacia_ui_mount::engine::world_placement_from_entity_unchecked(
+            placement,
+        )))
         .with_reference_resolution([1280.0, 720.0])
         .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
         .with_match_width_or_height(0.0)

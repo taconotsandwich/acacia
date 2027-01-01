@@ -334,7 +334,7 @@ impl Update for EditorShell {
                 continue;
             }
             let menu_handled = self.menus.handle(event, &doc, text_focused, now);
-            self.run_menu_item(cx, &session, acacia_core::engine::window_id_from_raw(event.window()));
+            self.run_menu_item(cx, &session, event.window());
             if menu_handled {
                 changed = true;
                 continue;

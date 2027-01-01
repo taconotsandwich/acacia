@@ -1,6 +1,6 @@
 //! Engine-internal constructors and helpers that are not part of the script API.
 
-use acacia_core::Entity;
+use acacia_core::{Entity, WindowId};
 use acacia_events::PropagationOutcome;
 
 use crate::{
@@ -32,7 +32,7 @@ pub struct UIActionEventInit<'a> {
     pub canvas: Entity,
     pub frame: u64,
     pub sequence: u64,
-    pub window: u64,
+    pub window: WindowId,
     pub target: Entity,
     pub current_target: Entity,
     pub dispatch_phase: UIDispatchPhase,
@@ -102,7 +102,7 @@ pub struct UISyntheticEventInit {
     pub canvas: Entity,
     pub target: Entity,
     pub current_target: Entity,
-    pub window: u64,
+    pub window: WindowId,
     pub authored_id: String,
     pub dispatch_phase: UIDispatchPhase,
     pub passive: bool,

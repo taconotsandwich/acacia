@@ -12,7 +12,7 @@ pub use fallback::{UIDomFallback, UIDomFallbackGuard, bind_dom_fallback};
 #[path = "ui/helpers.rs"]
 mod helpers;
 
-pub use helpers::{FfiDomRect, FfiUICanvas, FfiUICanvasMount, ui_error_status};
+pub use helpers::{FfiDomRect, FfiUICanvas, FfiUICanvasMount, acacia_ui_last_error, ui_error_status};
 use helpers::{
     bits_to_optional_entity, frame_mode_to_u8, optional_entity_to_bits, render_mode_to_u8, require_canvas,
     scale_mode_to_u8, screen_match_mode_to_u8, u8_to_frame_mode, u8_to_render_mode, u8_to_scale_mode,
@@ -204,6 +204,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_ui_element_set_selected_keys,
         acacia_ui_element_get_text_selection,
         acacia_ui_element_set_text_selection,
+        acacia_ui_last_error,
         acacia_ui_element_replace_selection,
         acacia_ui_element_set_text_ranges,
         acacia_ui_element_get_tree_expanded,

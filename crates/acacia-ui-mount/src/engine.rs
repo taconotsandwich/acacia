@@ -20,6 +20,23 @@ pub fn set_canvas_target_camera(canvas: &mut crate::UICanvas, target_camera: Opt
     canvas.target_camera = target_camera;
 }
 
+/// The typed placement of `node` when it is a live 2D or 3D node, or `None`.
+pub fn world_placement_of(world: &World, node: Entity) -> Option<crate::UIWorldPlacement> {
+    use acacia_node::NodeDimension;
+
+    matches!(
+        acacia_node::node_dimension(world, node),
+        Some(NodeDimension::D2 | NodeDimension::D3)
+    )
+    .then(|| crate::UIWorldPlacement::from_entity_unchecked(node))
+}
+
+/// Name `entity` as a placement without looking at it, for engine code that
+/// has judged it already or decodes an authored scene.
+pub const fn world_placement_from_entity_unchecked(entity: Entity) -> crate::UIWorldPlacement {
+    crate::UIWorldPlacement::from_entity_unchecked(entity)
+}
+
 /// Construct a direct [`Document`] over exclusive `&mut World` access.
 pub fn document_from_world(world: &mut World, canvas: Entity) -> Document<'_> {
     Document::from_world(world, canvas)
@@ -37,8 +54,8 @@ pub fn document_generation(document: &Document<'_>) -> Option<u32> {
 }
 
 /// Target window id of `document`, or `None` when unmounted.
-pub fn document_window(document: &Document<'_>) -> Option<u64> {
-    document.with_instance(|_, state| state.target_window.value())
+pub fn document_window(document: &Document<'_>) -> Option<acacia_core::WindowId> {
+    document.with_instance(|_, state| state.target_window)
 }
 
 /// Bounding rectangle in logical window coordinates, or `None` before layout.
@@ -68,7 +85,7 @@ pub fn element_number(element: &Element<'_, '_>) -> Result<f64, UICommandError> 
 }
 
 /// Write numeric control value (slider, split view, progress, number input).
-pub fn set_element_number(element: &Element<'_, '_>, value: f64) -> Result<bool, UICommandError> {
+pub fn set_element_number(element: &Element<'_, '_>, value: f64) -> Result<(), UICommandError> {
     element.check_queued(|_, _| check::number(value))?;
     element.write("set_element_number", move |world, state, entity| {
         set_presentation_number(world, state, entity, value)
@@ -76,19 +93,19 @@ pub fn set_element_number(element: &Element<'_, '_>, value: f64) -> Result<bool,
 }
 
 /// Open a popover element anchored to `anchor`.
-pub fn show_popover_at(element: &Element<'_, '_>, anchor: Option<Entity>) -> Result<bool, UICommandError> {
+pub fn show_popover_at(element: &Element<'_, '_>, anchor: Option<Entity>) -> Result<(), UICommandError> {
     let canvas = element.doc.canvas();
     let entity = element.entity;
-    element.doc.write("show_popover_at", Some(entity), true, move |world| {
+    element.doc.write("show_popover_at", Some(entity), move |world| {
         show_popover(world, canvas, entity, anchor)
     })
 }
 
 /// Open a modal dialog element anchored to `anchor`.
-pub fn show_modal_at(element: &Element<'_, '_>, anchor: Option<Entity>) -> Result<bool, UICommandError> {
+pub fn show_modal_at(element: &Element<'_, '_>, anchor: Option<Entity>) -> Result<(), UICommandError> {
     let canvas = element.doc.canvas();
     let entity = element.entity;
-    element.doc.write("show_modal_at", Some(entity), true, move |world| {
+    element.doc.write("show_modal_at", Some(entity), move |world| {
         show_modal(world, canvas, entity, anchor)
     })
 }

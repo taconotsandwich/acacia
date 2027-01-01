@@ -117,11 +117,11 @@ public sealed class Tilemap3DToolTests
                     IsTrusted: true,
                     Frame: 1,
                     Sequence: 1,
-                    Window: 0,
+                    Window: default,
                     Modifiers: UIActionModifiers.None,
                     AuthoredId: "tile",
                     CollectionView: null,
-                    CollectionKey: new(UICollectionKeyKind.Integer, 8, string.Empty),
+                    CollectionKey: new UICollectionKey.Integer(8),
                     Subject: 0
                 )
             ),

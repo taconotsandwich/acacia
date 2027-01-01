@@ -284,12 +284,11 @@ impl Document {
     }
 
     /// Queue `op` for the main thread, or answer why it cannot take it.
-    pub(crate) fn apply(&self, op: EditorDomOp) -> Result<bool, EditorDomError> {
+    pub(crate) fn apply(&self, op: EditorDomOp) -> Result<(), EditorDomError> {
         let queued: Result<(), UICommandError> =
             serde_json::from_value(self.reach(PresentationOperation::Apply { op })?)
                 .map_err(EditorDomError::from_decode_response)?;
-        queued?;
-        Ok(true)
+        Ok(queued?)
     }
 
     /// Mounted document instance identifier, or `None` while unmounted.
@@ -338,7 +337,7 @@ impl Document {
     }
 
     /// Clear keyboard focus on this canvas.
-    pub fn clear_focus(&self) -> Result<bool, EditorDomError> {
+    pub fn clear_focus(&self) -> Result<(), EditorDomError> {
         self.apply(EditorDomOp::ClearFocus { canvas: self.canvas })
     }
 }

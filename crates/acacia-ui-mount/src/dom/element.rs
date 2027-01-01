@@ -112,7 +112,7 @@ impl<'a, 'w> Element<'a, 'w> {
     }
 
     /// Replace text content of this element.
-    pub fn set_text_content(&self, text: &str) -> Result<bool, UICommandError> {
+    pub fn set_text_content(&self, text: &str) -> Result<(), UICommandError> {
         let value = text.to_owned();
         self.write("set_text_content", move |world, state, entity| {
             set_text_content(world, state, entity, &value)
@@ -128,7 +128,7 @@ impl<'a, 'w> Element<'a, 'w> {
     }
 
     /// Write attribute `name` to `value`.
-    pub fn set_attribute(&self, name: &str, value: &str) -> Result<bool, UICommandError> {
+    pub fn set_attribute(&self, name: &str, value: &str) -> Result<(), UICommandError> {
         let name = name.to_owned();
         let value = value.to_owned();
         self.write("set_attribute", move |world, state, entity| {
@@ -137,7 +137,7 @@ impl<'a, 'w> Element<'a, 'w> {
     }
 
     /// Remove attribute `name`.
-    pub fn remove_attribute(&self, name: &str) -> Result<bool, UICommandError> {
+    pub fn remove_attribute(&self, name: &str) -> Result<(), UICommandError> {
         let name = name.to_owned();
         self.write("remove_attribute", move |world, state, entity| {
             remove_attribute(world, state, entity, &name)
@@ -159,7 +159,7 @@ impl<'a, 'w> Element<'a, 'w> {
     }
 
     /// Set or clear the HTML `hidden` attribute.
-    pub fn set_hidden(&self, value: bool) -> Result<bool, UICommandError> {
+    pub fn set_hidden(&self, value: bool) -> Result<(), UICommandError> {
         self.write("set_hidden", move |world, state, entity| {
             set_presentation_hidden(world, state, entity, value)
         })
@@ -167,25 +167,15 @@ impl<'a, 'w> Element<'a, 'w> {
 
     /// Whether this control is disabled.
     pub fn disabled(&self) -> bool {
-        !self.enabled()
+        self.doc
+            .with_instance(|world, state| !presentation_enabled(world, state, self.entity).unwrap_or(false))
+            .unwrap_or(true)
     }
 
     /// Set whether this control is disabled.
-    pub fn set_disabled(&self, value: bool) -> Result<bool, UICommandError> {
-        self.set_enabled(!value)
-    }
-
-    /// Whether this control is enabled.
-    pub fn enabled(&self) -> bool {
-        self.doc
-            .with_instance(|world, state| presentation_enabled(world, state, self.entity).unwrap_or(false))
-            .unwrap_or(false)
-    }
-
-    /// Set whether this control is enabled.
-    pub fn set_enabled(&self, value: bool) -> Result<bool, UICommandError> {
-        self.write("set_enabled", move |world, state, entity| {
-            set_presentation_enabled(world, state, entity, value)
+    pub fn set_disabled(&self, value: bool) -> Result<(), UICommandError> {
+        self.write("set_disabled", move |world, state, entity| {
+            set_presentation_enabled(world, state, entity, !value)
         })
     }
 
@@ -198,7 +188,7 @@ impl<'a, 'w> Element<'a, 'w> {
     }
 
     /// Write control value as string.
-    pub fn set_value(&self, value: &str) -> Result<bool, UICommandError> {
+    pub fn set_value(&self, value: &str) -> Result<(), UICommandError> {
         let value = value.to_owned();
         self.write("set_value", move |world, state, entity| {
             set_value_string(world, state, entity, &value)
@@ -214,7 +204,7 @@ impl<'a, 'w> Element<'a, 'w> {
     }
 
     /// Write HTML `valueAsNumber` (or clear with `None`).
-    pub fn set_value_as_number(&self, value: Option<f64>) -> Result<bool, UICommandError> {
+    pub fn set_value_as_number(&self, value: Option<f64>) -> Result<(), UICommandError> {
         self.check_queued(|_, _| value.map_or(Ok(()), check::number))?;
         self.write("set_value_as_number", move |world, state, entity| {
             set_presentation_value_as_number(world, state, entity, value)
@@ -229,7 +219,7 @@ impl<'a, 'w> Element<'a, 'w> {
     }
 
     /// Set checked state on a two-state control.
-    pub fn set_checked(&self, value: bool) -> Result<bool, UICommandError> {
+    pub fn set_checked(&self, value: bool) -> Result<(), UICommandError> {
         self.write("set_checked", move |world, state, entity| {
             set_presentation_checked(world, state, entity, value)
         })
@@ -243,7 +233,7 @@ impl<'a, 'w> Element<'a, 'w> {
     }
 
     /// Set or clear `readonly` on this control.
-    pub fn set_read_only(&self, value: bool) -> Result<bool, UICommandError> {
+    pub fn set_read_only(&self, value: bool) -> Result<(), UICommandError> {
         self.write("set_read_only", move |world, state, entity| {
             set_read_only(world, state, entity, value)
         })
@@ -258,7 +248,7 @@ impl<'a, 'w> Element<'a, 'w> {
     }
 
     /// Write `inputmode` attribute value.
-    pub fn set_input_mode(&self, value: &str) -> Result<bool, UICommandError> {
+    pub fn set_input_mode(&self, value: &str) -> Result<(), UICommandError> {
         let value = value.to_owned();
         self.write("set_input_mode", move |world, state, entity| {
             set_input_mode(world, state, entity, &value)
@@ -273,7 +263,7 @@ impl<'a, 'w> Element<'a, 'w> {
     }
 
     /// Set expanded state (`<details>` or `aria-expanded`).
-    pub fn set_expanded(&self, value: bool) -> Result<bool, UICommandError> {
+    pub fn set_expanded(&self, value: bool) -> Result<(), UICommandError> {
         self.write("set_expanded", move |world, state, entity| {
             set_expanded(world, state, entity, value)
         })
@@ -288,7 +278,7 @@ impl<'a, 'w> Element<'a, 'w> {
     }
 
     /// Set or clear selected index.
-    pub fn set_selected_index(&self, index: Option<i64>) -> Result<bool, UICommandError> {
+    pub fn set_selected_index(&self, index: Option<i64>) -> Result<(), UICommandError> {
         self.check_queued(|_, _| check::selected_index(index))?;
         self.write("set_selected_index", move |world, state, entity| {
             set_presentation_selected_index(world, state, entity, index)
@@ -308,7 +298,7 @@ impl<'a, 'w> Element<'a, 'w> {
     }
 
     /// Set or clear single selected key.
-    pub fn set_selected_key(&self, key: Option<&UICollectionKey>) -> Result<bool, UICommandError> {
+    pub fn set_selected_key(&self, key: Option<&UICollectionKey>) -> Result<(), UICommandError> {
         let key = key.map(to_selection_key);
         self.write("set_selected_key", move |world, state, entity| {
             set_presentation_selected_key(world, state, entity, key)
@@ -327,7 +317,7 @@ impl<'a, 'w> Element<'a, 'w> {
     }
 
     /// Replace selected keys on a selectable view or multi-select.
-    pub fn set_selected_keys(&self, keys: &[UICollectionKey]) -> Result<bool, UICommandError> {
+    pub fn set_selected_keys(&self, keys: &[UICollectionKey]) -> Result<(), UICommandError> {
         let converted: Vec<_> = keys.iter().map(to_selection_key).collect();
         self.check_queued(|_, _| check::selected_keys(&converted))?;
         self.write("set_selected_keys", move |world, state, entity| {
@@ -347,14 +337,14 @@ impl<'a, 'w> Element<'a, 'w> {
     }
 
     /// Set text field selection `(anchor, focus)` UTF-8 byte offsets.
-    pub fn set_text_selection(&self, anchor: u32, focus: u32) -> Result<bool, UICommandError> {
+    pub fn set_text_selection(&self, anchor: u32, focus: u32) -> Result<(), UICommandError> {
         self.write("set_text_selection", move |world, state, entity| {
             set_presentation_text_selection(world, state, entity, anchor as usize, focus as usize)
         })
     }
 
     /// Replace the current text selection in a text control with `text`.
-    pub fn replace_selection(&self, text: &str) -> Result<bool, UICommandError> {
+    pub fn replace_selection(&self, text: &str) -> Result<(), UICommandError> {
         let canvas = self.doc.canvas();
         let text = text.to_owned();
         self.write("replace_selection", move |world, state, entity| {
@@ -365,7 +355,7 @@ impl<'a, 'w> Element<'a, 'w> {
     }
 
     /// Replace styled text ranges on this element.
-    pub fn set_text_ranges(&self, ranges: &[UITextRange]) -> Result<bool, UICommandError> {
+    pub fn set_text_ranges(&self, ranges: &[UITextRange]) -> Result<(), UICommandError> {
         let owned: Vec<(std::ops::Range<usize>, String)> = ranges
             .iter()
             .map(|r| (r.start as usize..r.end as usize, r.class.clone()))
@@ -389,7 +379,7 @@ impl<'a, 'w> Element<'a, 'w> {
     }
 
     /// Expand or collapse tree branch `key` on a tree view.
-    pub fn set_tree_expanded(&self, key: &UICollectionKey, expanded: bool) -> Result<bool, UICommandError> {
+    pub fn set_tree_expanded(&self, key: &UICollectionKey, expanded: bool) -> Result<(), UICommandError> {
         let sel_key = to_selection_key(key);
         self.write("set_tree_expanded", move |world, state, entity| {
             set_presentation_tree_expanded(world, state, entity, &sel_key, expanded)
@@ -404,7 +394,7 @@ impl<'a, 'w> Element<'a, 'w> {
     }
 
     /// Set or clear custom CSS state `:state(name)` on this element.
-    pub fn set_state(&self, name: &str, enabled: bool) -> Result<bool, UICommandError> {
+    pub fn set_state(&self, name: &str, enabled: bool) -> Result<(), UICommandError> {
         let name = name.to_owned();
         self.write("set_state", move |world, state, entity| {
             set_presentation_state(world, state, entity, &name, enabled)
@@ -412,7 +402,7 @@ impl<'a, 'w> Element<'a, 'w> {
     }
 
     /// Replace the draw list of a `<canvas>` element.
-    pub fn replace_draw_list(&self, items: &[UIDrawItem]) -> Result<bool, UICommandError> {
+    pub fn replace_draw_list(&self, items: &[UIDrawItem]) -> Result<(), UICommandError> {
         self.check_queued(|_, _| {
             if self.tag_name() != DRAW_ELEMENT {
                 return Err(UICommandError::WrongValueKind);
@@ -432,7 +422,7 @@ impl<'a, 'w> Element<'a, 'w> {
     pub fn set_image(&self, image: UIImage) -> Result<(), UICommandError> {
         let canvas = self.doc.canvas();
         let entity = self.entity;
-        self.doc.write("set_image", Some(entity), (), move |world| {
+        self.doc.write("set_image", Some(entity), move |world| {
             set_element_image(world, canvas, entity, image)
         })
     }
@@ -483,7 +473,7 @@ impl<'a, 'w> Element<'a, 'w> {
     }
 
     /// Set scroll offset `(x, y)` in logical pixels.
-    pub fn set_scroll_offset(&self, offset: Vec2) -> Result<bool, UICommandError> {
+    pub fn set_scroll_offset(&self, offset: Vec2) -> Result<(), UICommandError> {
         self.check_queued(|_, _| check::scroll_offset(offset.into()))?;
         let canvas = self.doc.canvas();
         self.write("set_scroll_offset", move |world, state, entity| {
@@ -531,24 +521,19 @@ impl<'a, 'w> Element<'a, 'w> {
         }
     }
 
-    /// Dispatch a synthetic DOM event on this element, returning `true` if
-    /// default action was not canceled (`!event.default_prevented()`).
-    pub fn dispatch_event(&self, event: &mut UIEvent) -> Result<bool, UICommandError> {
+    /// Dispatch a synthetic DOM event on this element. A listener that
+    /// cancels it runs with the event, not before this returns.
+    pub fn dispatch_event(&self, event: &UIEvent) -> Result<(), UICommandError> {
         let canvas = self.doc.canvas();
         let entity = self.entity;
-        match self.doc.backend() {
-            DomBackend::Direct(world) => dispatch_event(&mut world.borrow_mut(), canvas, entity, event),
-            DomBackend::Deferred { .. } => {
-                let mut cloned = event.clone();
-                self.doc.write("dispatch_event", Some(entity), true, move |world| {
-                    dispatch_event(world, canvas, entity, &mut cloned)
-                })
-            }
-        }
+        let mut event = event.clone();
+        self.doc.write("dispatch_event", Some(entity), move |world| {
+            dispatch_event(world, canvas, entity, &mut event)
+        })
     }
 
     /// Move keyboard focus to this element.
-    pub fn focus(&self) -> Result<bool, UICommandError> {
+    pub fn focus(&self) -> Result<(), UICommandError> {
         let canvas = self.doc.canvas();
         self.write("focus", move |world, state, entity| {
             with_action_sink(world, |world, stream| {
@@ -558,65 +543,59 @@ impl<'a, 'w> Element<'a, 'w> {
     }
 
     /// Remove keyboard focus if this element currently holds it.
-    pub fn blur(&self) -> Result<bool, UICommandError> {
+    pub fn blur(&self) -> Result<(), UICommandError> {
         let canvas = self.doc.canvas();
         let entity = self.entity;
-        self.doc.write("blur", Some(entity), true, move |world| {
-            blur_element(world, canvas, entity)
-        })
+        self.doc
+            .write("blur", Some(entity), move |world| blur_element(world, canvas, entity))
     }
 
     /// Open this `<dialog>` element modally.
-    pub fn show_modal(&self) -> Result<bool, UICommandError> {
+    pub fn show_modal(&self) -> Result<(), UICommandError> {
         let canvas = self.doc.canvas();
         let entity = self.entity;
-        self.doc.write("show_modal", Some(entity), true, move |world| {
+        self.doc.write("show_modal", Some(entity), move |world| {
             show_modal(world, canvas, entity, None)
         })
     }
 
     /// Close this `<dialog>` or popup element.
-    pub fn close(&self) -> Result<bool, UICommandError> {
+    pub fn close(&self) -> Result<(), UICommandError> {
         let canvas = self.doc.canvas();
         let entity = self.entity;
-        self.doc.write("close", Some(entity), true, move |world| {
-            close_popup(world, canvas, entity)
-        })
+        self.doc
+            .write("close", Some(entity), move |world| close_popup(world, canvas, entity))
     }
 
     /// Show this popover element.
-    pub fn show_popover(&self) -> Result<bool, UICommandError> {
+    pub fn show_popover(&self) -> Result<(), UICommandError> {
         let canvas = self.doc.canvas();
         let entity = self.entity;
-        self.doc.write("show_popover", Some(entity), true, move |world| {
+        self.doc.write("show_popover", Some(entity), move |world| {
             show_popover(world, canvas, entity, None)
         })
     }
 
     /// Hide this popover element.
-    pub fn hide_popover(&self) -> Result<bool, UICommandError> {
+    pub fn hide_popover(&self) -> Result<(), UICommandError> {
         self.close()
     }
 
-    /// Toggle this popover element open or closed, returning whether it is open.
-    pub fn toggle_popover(&self, force: Option<bool>) -> Result<bool, UICommandError> {
+    /// Open this popover element if it is closed and close it if it is open,
+    /// or do what `force` names.
+    pub fn toggle_popover(&self, force: Option<bool>) -> Result<(), UICommandError> {
         let canvas = self.doc.canvas();
         let entity = self.entity;
-        self.doc
-            .write("toggle_popover", Some(entity), force.unwrap_or(true), move |world| {
-                toggle_popover(world, canvas, entity, force)
-            })
+        self.doc.write("toggle_popover", Some(entity), move |world| {
+            toggle_popover(world, canvas, entity, force)
+        })
     }
 
     /// Scroll this element into view inside its scroll ancestors.
-    pub fn scroll_into_view(
-        &self,
-        block: UIScrollAlignment,
-        inline: UIScrollAlignment,
-    ) -> Result<bool, UICommandError> {
+    pub fn scroll_into_view(&self, block: UIScrollAlignment, inline: UIScrollAlignment) -> Result<(), UICommandError> {
         let canvas = self.doc.canvas();
         let entity = self.entity;
-        self.doc.write("scroll_into_view", Some(entity), true, move |world| {
+        self.doc.write("scroll_into_view", Some(entity), move |world| {
             scroll_into_view(world, canvas, entity, block, inline)
         })
     }
@@ -631,19 +610,13 @@ impl<'a, 'w> Element<'a, 'w> {
 
     /// Write to this element through the instance that mounts it. What only
     /// shows when a queued write runs is logged, naming `operation`.
-    pub(crate) fn write(
-        &self,
-        operation: &'static str,
-        write: impl FnOnce(&mut World, &mut MountedUIInstance, Entity) -> Result<bool, UICommandError>
-        + Send
-        + Sync
-        + 'static,
-    ) -> Result<bool, UICommandError> {
+    pub(crate) fn write<R, F>(&self, operation: &'static str, write: F) -> Result<(), UICommandError>
+    where
+        F: FnOnce(&mut World, &mut MountedUIInstance, Entity) -> Result<R, UICommandError> + Send + Sync + 'static,
+    {
         let entity = self.entity;
         self.doc
-            .write_instance(operation, Some(entity), true, move |world, state| {
-                write(world, state, entity)
-            })
+            .write_instance(operation, Some(entity), move |world, state| write(world, state, entity))
     }
 
     /// Engine helper: scroll extent `[width, height]` in logical pixels.

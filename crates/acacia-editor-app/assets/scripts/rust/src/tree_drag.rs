@@ -157,7 +157,7 @@ impl TreeDrag {
                 project: model.project_path.clone(),
                 document: tree.document(&model).to_owned(),
                 element: event.target(),
-                window: event.window(),
+                window: event.window().value(),
             });
             self.gesture.transition(Event::Press, key, point, true, Policy::TREE);
             return Some(Ok(()));

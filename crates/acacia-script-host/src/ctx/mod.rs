@@ -284,6 +284,13 @@ impl<'w> ScriptCtx<'w> {
         )
     }
 
+    /// The placement of a world-space canvas at `node`, or `None` when `node`
+    /// is not a live 2D or 3D node.
+    #[cfg(feature = "ui")]
+    pub fn ui_world_placement(&self, node: Entity) -> Option<acacia_ui_mount::UIWorldPlacement> {
+        acacia_ui_mount::engine::world_placement_of(self.world_access().world(), node)
+    }
+
     /// Bind a method on the currently running script instance as a DOM
     /// [`acacia_ui_api::UIListener`].
     #[cfg(feature = "ui")]

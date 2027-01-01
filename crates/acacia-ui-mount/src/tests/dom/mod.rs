@@ -94,14 +94,14 @@ fn class_list_and_inline_style_declaration_operations() {
 
     classes.add("active").expect("add");
     assert!(classes.contains("active"));
-    assert_eq!(classes.toggle("active", None), Ok(false));
+    assert_eq!(classes.toggle("active", None), Ok(()));
     assert!(!classes.contains("active"));
-    assert_eq!(classes.toggle("active", Some(true)), Ok(true));
+    assert_eq!(classes.toggle("active", Some(true)), Ok(()));
     assert!(classes.contains("active"));
-    assert_eq!(classes.replace("primary", "secondary"), Ok(true));
+    assert_eq!(classes.replace("primary", "secondary"), Ok(()));
     assert!(!classes.contains("primary"));
     assert!(classes.contains("secondary"));
-    assert_eq!(classes.replace("missing", "other"), Ok(false));
+    assert_eq!(classes.replace("missing", "other"), Ok(()));
     classes.remove("secondary").expect("remove");
     assert!(!classes.contains("secondary"));
 
@@ -111,8 +111,7 @@ fn class_list_and_inline_style_declaration_operations() {
     assert_eq!(style.get_property_value("height"), "48px");
     style.set_property("--accent", "#ff0088").expect("set custom prop");
     assert_eq!(style.get_property_value("--accent"), "#ff0088");
-    let removed = style.remove_property("width").expect("remove width");
-    assert_eq!(removed, "120px");
+    style.remove_property("width").expect("remove width");
     assert_eq!(style.get_property_value("width"), "");
     // Empty value removes the property per CSSOM setProperty.
     style.set_property("height", "").expect("empty removes height");
@@ -138,11 +137,11 @@ fn control_properties_focus_and_popups() {
     assert!(!check.checked());
     check.set_checked(true).expect("set checked");
     assert!(check.checked());
-    assert!(check.enabled());
     assert!(!check.disabled());
     check.set_disabled(true).expect("disable");
     assert!(check.disabled());
-    assert!(!check.enabled());
+    check.set_disabled(false).expect("enable");
+    assert!(!check.disabled());
 
     let disc = doc.get_element_by_id("disc").expect("details");
     assert!(!disc.expanded());
@@ -152,18 +151,22 @@ fn control_properties_focus_and_popups() {
     let btn = doc.get_element_by_id("btn").expect("button");
     btn.focus().expect("focus button");
     assert_eq!(doc.active_element().map(|e| e.entity()), Some(btn.entity()));
-    assert_eq!(btn.blur(), Ok(true));
+    assert_eq!(btn.blur(), Ok(()));
     assert!(doc.active_element().is_none());
 
     let pop = doc.get_element_by_id("pop").expect("popover");
-    assert_eq!(pop.toggle_popover(None), Ok(true));
-    assert_eq!(pop.toggle_popover(None), Ok(false));
+    let open = || doc.with_instance(|_, state| state.popups.is_open(pop.entity()));
+    assert_eq!(open(), Some(false));
+    assert_eq!(pop.toggle_popover(None), Ok(()));
+    assert_eq!(open(), Some(true));
+    assert_eq!(pop.toggle_popover(None), Ok(()));
+    assert_eq!(open(), Some(false));
     pop.show_popover().expect("show popover");
-    assert_eq!(pop.hide_popover(), Ok(true));
+    assert_eq!(pop.hide_popover(), Ok(()));
 
     let dlg = doc.get_element_by_id("dlg").expect("dialog");
     dlg.show_modal().expect("show modal");
-    assert_eq!(dlg.close(), Ok(true));
+    assert_eq!(dlg.close(), Ok(()));
 }
 
 #[derive(Clone)]
@@ -239,30 +242,33 @@ fn dispatch_event_captures_targets_bubbles_and_cancels() {
         .add_event_listener("custom-ping", default_opts, bubble_cb)
         .expect("bubble listener");
 
+    let (panel, btn) = (panel.entity(), btn.entity());
     let mut event = UIEvent::new("custom-ping", true, true);
-    let not_canceled = btn.dispatch_event(&mut event).expect("dispatch");
+    let not_canceled = crate::dom::ops::dispatch_event(&mut world, canvas, btn, &mut event).expect("dispatch");
     assert!(!not_canceled);
     assert!(event.default_prevented());
     assert!(!event.is_trusted());
     assert_eq!(
         *log.lock().unwrap(),
         vec![
-            (panel.entity(), UIDispatchPhase::Capture, "custom-ping".to_owned()),
-            (btn.entity(), UIDispatchPhase::Target, "custom-ping".to_owned()),
-            (panel.entity(), UIDispatchPhase::Bubble, "custom-ping".to_owned()),
+            (panel, UIDispatchPhase::Capture, "custom-ping".to_owned()),
+            (btn, UIDispatchPhase::Target, "custom-ping".to_owned()),
+            (panel, UIDispatchPhase::Bubble, "custom-ping".to_owned()),
         ]
     );
 
-    assert!(panel.remove_event_listener(bubble_id));
+    let doc = document_from_world(&mut world, canvas);
+    let panel_element = doc.get_element(panel).expect("panel");
+    let btn_element = doc.get_element(btn).expect("btn");
+    assert!(panel_element.remove_event_listener(bubble_id));
     log.lock().unwrap().clear();
-    let mut non_bubbling = UIEvent::new("custom-ping", false, false);
-    assert_eq!(btn.dispatch_event(&mut non_bubbling), Ok(true));
-    assert!(!non_bubbling.default_prevented());
+    let non_bubbling = UIEvent::new("custom-ping", false, false);
+    assert_eq!(btn_element.dispatch_event(&non_bubbling), Ok(()));
     assert_eq!(
         *log.lock().unwrap(),
         vec![
-            (panel.entity(), UIDispatchPhase::Capture, "custom-ping".to_owned()),
-            (btn.entity(), UIDispatchPhase::Target, "custom-ping".to_owned()),
+            (panel, UIDispatchPhase::Capture, "custom-ping".to_owned()),
+            (btn, UIDispatchPhase::Target, "custom-ping".to_owned()),
         ]
     );
 }
@@ -312,8 +318,8 @@ fn deferred_document_queues_writes_and_applies_them_on_flush() {
     let resolved = doc.get_element(label_entity).expect("label is live");
     assert_eq!(resolved.get_attribute("data-from").as_deref(), Some("script"));
     assert_eq!(resolved.text_content(), "from-script");
-    let mut ping = UIEvent::new("deferred-ping", false, false);
-    assert_eq!(resolved.dispatch_event(&mut ping), Ok(true));
+    let ping = UIEvent::new("deferred-ping", false, false);
+    assert_eq!(resolved.dispatch_event(&ping), Ok(()));
     assert_eq!(
         *log.lock().unwrap(),
         vec![(label_entity, UIDispatchPhase::Target, "deferred-ping".to_owned())]

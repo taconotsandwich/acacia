@@ -126,7 +126,7 @@ impl crate::EditorShell {
         let Some(menu) = menu else {
             return false;
         };
-        let window = acacia_core::engine::window_id_from_raw(event.window());
+        let window = event.window();
         let scale = cx
             .resource::<Windows>()
             .and_then(|windows| windows.get(window).map(|state| state.scale_factor))

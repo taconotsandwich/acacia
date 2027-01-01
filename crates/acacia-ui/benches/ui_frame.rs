@@ -216,7 +216,7 @@ impl Mounted {
     fn set_text(&mut self, id: &str, text: &str) {
         let document = document_from_world(&mut self.app.world, self.canvas);
         let element = document.get_element_by_id(id).expect("the screen has the element");
-        assert_eq!(element.set_text_content(text), Ok(true));
+        assert_eq!(element.set_text_content(text), Ok(()));
     }
 
     fn width(&mut self, id: &str) -> f32 {
@@ -228,7 +228,7 @@ impl Mounted {
     fn add_class(&mut self, id: &str, class: &str) {
         let document = document_from_world(&mut self.app.world, self.canvas);
         let element = document.get_element_by_id(id).expect("the screen has the element");
-        assert_eq!(element.class_list().add(class), Ok(true));
+        assert_eq!(element.class_list().add(class), Ok(()));
     }
 
     fn row(&mut self, key: i64) -> Option<f32> {
@@ -394,7 +394,7 @@ fn screen_step(mounted: &mut Mounted, step: Step) {
 fn focus(mounted: &mut Mounted, id: &str) {
     let document = document_from_world(&mut mounted.app.world, mounted.canvas);
     let element = document.get_element_by_id(id).expect("the screen has the element");
-    assert_eq!(element.focus(), Ok(true));
+    assert_eq!(element.focus(), Ok(()));
 }
 
 fn screen_cases(c: &mut Criterion<Instructions>) {
@@ -447,12 +447,12 @@ fn list_cases(c: &mut Criterion<Instructions>) {
                             record: record(rows, "New lantern"),
                             after: None,
                         };
-                        assert_eq!(document.apply_collection_diff(rows_collection(), &[first]), Ok(true));
+                        assert_eq!(document.apply_collection_diff(rows_collection(), &[first]), Ok(()));
                         counted_frame(&mut mounted);
                         assert_eq!(mounted.row(rows), Some(0.0));
                     } else {
                         let list = document.get_element_by_id("list").expect("the list is mounted");
-                        assert_eq!(list.set_scroll_offset(Vec2::new(0.0, 12_000.0)), Ok(true));
+                        assert_eq!(list.set_scroll_offset(Vec2::new(0.0, 12_000.0)), Ok(()));
                         counted_frame(&mut mounted);
                         assert_eq!(mounted.row(500), Some(0.0));
                     }

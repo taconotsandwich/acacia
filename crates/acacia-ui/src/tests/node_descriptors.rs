@@ -234,7 +234,10 @@ parent = "{root}"
                 .unwrap();
         let entity = spawned.source_entities[&canvas];
         let placed_on = app.world.get_component::<UICanvas>(entity).unwrap().world_placement();
-        assert_eq!(placed_on, Some(spawned.source_entities[&placement]));
+        assert_eq!(
+            placed_on.map(|placed| placed.entity()),
+            Some(spawned.source_entities[&placement])
+        );
     }
 }
 

@@ -119,7 +119,7 @@ macro_rules! ui_mask {
 
         impl $name {
             /// No flags set.
-            pub const EMPTY: Self = Self(0);
+            pub const NONE: Self = Self(0);
             $(pub const $flag: Self = Self($bits);)+
             /// Every defined flag set.
             pub const ALL: Self = Self(0 $(| $bits)+);

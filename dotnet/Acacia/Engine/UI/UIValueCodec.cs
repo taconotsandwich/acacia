@@ -109,8 +109,10 @@ internal static class UIValueCodec
         WriteCount(writer, ranges.Length);
         for (int i = 0; i < ranges.Length; i++)
         {
-            WriteU32(writer, ranges[i].Start);
-            WriteU32(writer, ranges[i].End);
+            ArgumentOutOfRangeException.ThrowIfNegative(ranges[i].Start, nameof(ranges));
+            ArgumentOutOfRangeException.ThrowIfNegative(ranges[i].End, nameof(ranges));
+            WriteU32(writer, (uint)ranges[i].Start);
+            WriteU32(writer, (uint)ranges[i].End);
             WriteString(writer, ranges[i].Class ?? string.Empty);
         }
         return writer.WrittenSpan.ToArray();
@@ -161,17 +163,17 @@ internal static class UIValueCodec
                 break;
             case UICollectionDiffKind.Update:
                 WriteU8(writer, 1);
-                WriteKey(writer, change.Key);
+                WriteKey(writer, change.Key!);
                 WriteFields(writer, change.Fields);
                 break;
             case UICollectionDiffKind.Move:
                 WriteU8(writer, 2);
-                WriteKey(writer, change.Key);
+                WriteKey(writer, change.Key!);
                 WriteOptionalKey(writer, change.After);
                 break;
             case UICollectionDiffKind.Remove:
                 WriteU8(writer, 3);
-                WriteKey(writer, change.Key);
+                WriteKey(writer, change.Key!);
                 break;
             case UICollectionDiffKind.Clear:
                 WriteU8(writer, 4);
@@ -215,26 +217,25 @@ internal static class UIValueCodec
 
     private static void WriteKey(ArrayBufferWriter<byte> writer, UICollectionKey key)
     {
-        switch (key.Kind)
+        ArgumentNullException.ThrowIfNull(key);
+        switch (key)
         {
-            case UICollectionKeyKind.Integer:
+            case UICollectionKey.Integer(var integer):
                 WriteU8(writer, 0);
-                WriteI64(writer, key.Integer);
+                WriteI64(writer, integer);
                 break;
-            case UICollectionKeyKind.Text:
+            case UICollectionKey.Text(var text):
                 WriteU8(writer, 1);
-                WriteString(writer, key.Text ?? string.Empty);
+                WriteString(writer, text);
                 break;
-            default:
-                throw new ArgumentOutOfRangeException(nameof(key), $"Unknown UICollectionKeyKind {key.Kind}.");
         }
     }
 
     private static UICollectionKey ReadKey(ref Reader reader) =>
         reader.ReadU8() switch
         {
-            0 => new UICollectionKey(UICollectionKeyKind.Integer, reader.ReadI64(), string.Empty),
-            1 => new UICollectionKey(UICollectionKeyKind.Text, 0, reader.ReadString()),
+            0 => new UICollectionKey.Integer(reader.ReadI64()),
+            1 => new UICollectionKey.Text(reader.ReadString()),
             var tag => throw new InvalidDataException($"Invalid UICollectionKey discriminant {tag}."),
         };
 
@@ -272,7 +273,7 @@ internal static class UIValueCodec
             case UIValue.AssetId(var id):
                 WriteU8(writer, 6);
                 Span<byte> uuid = writer.GetSpan(16)[..16];
-                UuidConvert.ToBigEndian(id, uuid);
+                UuidConvert.ToBigEndian(id.Value, uuid);
                 writer.Advance(16);
                 break;
             case UIValue.CollectionKey(var k):
@@ -318,7 +319,7 @@ internal static class UIValueCodec
             3 => new UIValue.Number(reader.ReadF64()),
             4 => new UIValue.Text(reader.ReadString()),
             5 => new UIValue.Color(new Color(reader.ReadF32(), reader.ReadF32(), reader.ReadF32(), reader.ReadF32())),
-            6 => new UIValue.AssetId(UuidConvert.FromBigEndian(reader.Take(16))),
+            6 => new UIValue.AssetId(new AssetId(UuidConvert.FromBigEndian(reader.Take(16)))),
             7 => new UIValue.CollectionKey(ReadKey(ref reader)),
             8 => ReadCollectionKeysValue(ref reader),
             9 => new UIValue.Vec2(new Vector2(reader.ReadF32(), reader.ReadF32())),

@@ -140,7 +140,7 @@ fn ui_canvas_descriptor_accepts_world_space_with_node2d_placement() {
     result.unwrap();
     let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
     assert_eq!(canvas.mode(), RenderMode::WorldSpace);
-    assert_eq!(canvas.world_placement(), Some(placement));
+    assert_eq!(canvas.world_placement().map(|placed| placed.entity()), Some(placement));
 }
 
 #[test]
@@ -150,7 +150,7 @@ fn ui_canvas_descriptor_accepts_world_space_with_node3d_placement() {
     result.unwrap();
     let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
     assert_eq!(canvas.mode(), RenderMode::WorldSpace);
-    assert_eq!(canvas.world_placement(), Some(placement));
+    assert_eq!(canvas.world_placement().map(|placed| placed.entity()), Some(placement));
 }
 
 #[test]
@@ -216,7 +216,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             .with_target_window(acacia_window::PRIMARY_WINDOW_ID)
             .with_sort_layer(SortLayer::new(1))
             .with_sort_order(SortOrder::new(12))
-            .with_world_placement(Some(placement))
+            .with_world_placement(Some(acacia_ui_mount::engine::world_placement_from_entity_unchecked(placement)))
             .with_reference_resolution([960.0, 448.0])
             .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.0)
@@ -274,7 +274,8 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert_eq!(canvas.target_camera(), None);
     let placement = canvas
         .world_placement()
-        .expect("world-space canvas should preserve explicit placement");
+        .expect("world-space canvas should preserve explicit placement")
+        .entity();
     assert_ne!(placement, loaded);
     assert!(
         loaded_app

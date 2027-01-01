@@ -18,8 +18,8 @@ fn script_tree_parent_records_and_expansion_work_through_the_document() {
     {
         let doc = document_from_world(&mut world, canvas);
         let list = doc.get_element_by_id("list").unwrap();
-        assert_eq!(doc.replace_collection(collection, &[parent, child]), Ok(true));
-        assert_eq!(list.set_tree_expanded(&parent_key, true), Ok(true));
+        assert_eq!(doc.replace_collection(collection, &[parent, child]), Ok(()));
+        assert_eq!(list.set_tree_expanded(&parent_key, true), Ok(()));
         assert_eq!(list.get_tree_expanded(&parent_key), Ok(true));
     }
     frame(&mut world);

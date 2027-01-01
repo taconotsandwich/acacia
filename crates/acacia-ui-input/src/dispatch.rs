@@ -715,7 +715,7 @@ fn recognize_canvas_gestures(
                     pointer: UIPointerId::new(tap.pointer),
                     pointer_type: pointer_type_from_feed(tap.kind),
                     button: UIPointerButton::Primary,
-                    buttons: UIPointerButtons::EMPTY,
+                    buttons: UIPointerButtons::NONE,
                     window_x: tap.position[0],
                     window_y: tap.position[1],
                     delta_x: 0.0,

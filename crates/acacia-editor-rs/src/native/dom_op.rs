@@ -6,6 +6,17 @@ use acacia_ui_api::{
     UIFillRule, UIScrollAlignment, UITextRange, UIValue,
 };
 
+/// What the text positions of an operation count: the host holds the text, so
+/// it is the host that turns them into bytes.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum EditorTextUnit {
+    /// Bytes of the UTF-8 text, as Rust counts.
+    Utf8,
+    /// UTF-16 code units, as C# counts.
+    Utf16,
+}
+
 /// Serialized `<canvas>` draw list item recorded across the editor session
 /// boundary.
 #[doc(hidden)]
@@ -150,6 +161,7 @@ pub enum EditorDomOp {
         element: u64,
         anchor: u32,
         focus: u32,
+        unit: EditorTextUnit,
     },
     ReplaceSelection {
         canvas: u64,
@@ -160,6 +172,7 @@ pub enum EditorDomOp {
         canvas: u64,
         element: u64,
         ranges: Vec<UITextRange>,
+        unit: EditorTextUnit,
     },
     SetTreeExpanded {
         canvas: u64,

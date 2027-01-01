@@ -19,7 +19,7 @@ fn a_script_draw_list_reaches_its_element_through_the_document() {
         let doc = document_from_world(&mut world, canvas);
         let draw = doc.get_element_by_id("draw").unwrap();
         let other = doc.get_element_by_id("box").unwrap();
-        assert_eq!(draw.replace_draw_list(std::slice::from_ref(&path)), Ok(true));
+        assert_eq!(draw.replace_draw_list(std::slice::from_ref(&path)), Ok(()));
         assert_eq!(
             other.replace_draw_list(std::slice::from_ref(&path)),
             Err(UICommandError::WrongValueKind)

@@ -30,7 +30,7 @@ Package: none. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | crate root | Re-exports, the editor attributes among them, and the `__private` items the macros expand to |
-| `window`, `window_state`, `panels`, `gui` | Editor windows, overlays, settings pages, their DOM `Document`/`Element` GUI (`EditorGui`, `EditorDomOp`, `EditorDrawItem`, `EditorElementImage`) and saved window state |
+| `window`, `window_state`, `panels`, `gui` | Editor windows, overlays, settings pages, their DOM `Document`/`Element` GUI (`EditorGui`, `EditorDomOp`, `EditorTextUnit` (what its text positions count), `EditorDrawItem`, `EditorElementImage`) and saved window state |
 | `inspectors`, `curve` | Component editors, field drawers, `PropertyValue`, curve editing |
 | `tool`, `viewport`, `gizmos` | Viewport tools (`EditorTool`, `ToolDrawContext`, declarative `ToolHandle` / `ToolHandleEvent`), `SnapSettings`, and gizmo drawing (`EditorGizmos`, `GizmoMarkerShape`, `GizmoDepthMode`) |
 | `session`, `session_error` | `EditorPluginSession` and `EditorSessionError`; `src/session/` holds commands, previews, processors (requiring a single `processor` type-name selector per invocation), and tools |

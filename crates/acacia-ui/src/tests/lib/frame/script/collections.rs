@@ -16,7 +16,7 @@ fn script_collection_commands_address_one_mount_and_reject_invalid_batches() {
 
     assert_eq!(
         document_from_world(&mut world, canvas).replace_collection(collection, &[collection_record(1, "first")]),
-        Ok(true)
+        Ok(())
     );
     frame(&mut world);
 
@@ -53,7 +53,7 @@ fn script_collection_commands_address_one_mount_and_reject_invalid_batches() {
 
         assert_eq!(
             doc.replace_collection(collection, &[collection_record(2, "second")]),
-            Ok(true)
+            Ok(())
         );
         assert_eq!(
             label.set_text_content("stale write"),
@@ -98,7 +98,7 @@ fn collection_insertion_above_the_viewport_preserves_the_visible_row() {
         let row = doc
             .find_collection_item(&list, &UICollectionKey::Integer(4), "row")
             .unwrap();
-        assert_eq!(list.set_scroll_offset(Vec2::new(0.0, 60.0)), Ok(true));
+        assert_eq!(list.set_scroll_offset(Vec2::new(0.0, 60.0)), Ok(()));
         let before = row.get_bounding_client_rect();
         assert_eq!(
             doc.apply_collection_diff(
@@ -108,7 +108,7 @@ fn collection_insertion_above_the_viewport_preserves_the_visible_row() {
                     after: None,
                 }],
             ),
-            Ok(true)
+            Ok(())
         );
         before
     };

@@ -45,14 +45,14 @@ public static class UIPresentationProbe
         if (!condition) throw new InvalidOperationException(operation);
     }
 
-    private static void RequireThrows<T>(Action call, string operation) where T : Exception
+    private static void RequireRefused(UICommandError error, Action call, string operation)
     {
         try { call(); }
-        catch (T) { return; }
-        throw new InvalidOperationException($"{operation} did not throw {typeof(T).Name}");
+        catch (UICommandException refused) when (refused.Error == error) { return; }
+        throw new InvalidOperationException($"{operation} was not refused with {error}");
     }
 
-    private static UICollectionKey Key(long value) => new(UICollectionKeyKind.Integer, value, string.Empty);
+    private static UICollectionKey Key(long value) => new UICollectionKey.Integer(value);
 
     private static UICollectionRecord Row(long value) => new(Key(value),
         [new UICollectionField(UICollectionFieldId.FromName("label"), new UIValue.Text($"row {value}"))]);
@@ -76,6 +76,7 @@ public static class UIPresentationProbe
         var listener = _note.AddEventListener("click", new(Passive: true), static evt => evt.StopPropagation());
         Require(_note.RemoveEventListener(listener), "remove live listener");
         Require(!_note.RemoveEventListener(listener), "removed listener is absent");
+        CheckTextField(_secondary.GetElementById("field") ?? throw new InvalidOperationException("field lookup"));
         _view = _secondary.GetElementById("view") ?? throw new InvalidOperationException("collection view lookup");
         _note.TextContent = "managed café 樹";
         Require(_note.TextContent == "managed café 樹", "owned native text result");
@@ -91,6 +92,30 @@ public static class UIPresentationProbe
         Require(_secondary.FindCollectionItem(_view, Key(30), "edit") == _focused, "focused handle readback");
     }
 
+    private static void CheckTextField(Element field)
+    {
+        string value = field.Value;
+        Require(value == "a\U0001F600\u00E9", "authored field value");
+        Require(field.SetTextSelection(3, 1), "select the emoji backwards");
+        Require(field.TextSelection == (3, 1), "a selection counts as the string of the value counts");
+        Require(field.SetTextSelection(value.Length, value.Length), "caret at the end of the value");
+        RequireRefused(
+            UICommandError.WrongValueKind, () => field.SetTextSelection(2, 2),
+            "caret inside a surrogate pair"
+        );
+        RequireRefused(UICommandError.WrongValueKind, () => field.SetTextSelection(0, 5), "selection past the value");
+        RequireRefused(UICommandError.PropertyNotWritable, () => _note!.SetTextSelection(0, 0), "selection on a label");
+        Require(_note!.TextSelection is null, "a label has no selection");
+        Require(field.SetTextRanges([new(1, 3, "mark"), new(3, 4, "mark")]), "ranges up to the end of the value");
+        RequireRefused(
+            UICommandError.WrongValueKind, () => field.SetTextRanges([new(0, 2, "mark")]),
+            "range inside a pair"
+        );
+        Require(!field.Disabled, "an authored field is not disabled");
+        field.Disabled = true;
+        Require(field.Disabled, "disabled reads back");
+    }
+
     private static void CheckLayoutAndRecycle()
     {
         var ui = _secondary!;
@@ -100,9 +125,12 @@ public static class UIPresentationProbe
         CheckVisibilityAnswers(ui);
         Require(_title!.TextContent == "managed title", "bound title after frame");
         Require(ui.ReplaceCollection(Rows, [Row(100)]), "replace focused collection occupant");
-        RequireThrows<InvalidEntityException>(() => _focused.TextContent = "must not apply", "stale generation write refusal");
+        RequireRefused(
+            UICommandError.StaleGeneration, () => _focused.TextContent = "must not apply",
+            "stale generation write refusal"
+        );
         Require(_title.TextContent == "managed title", "successful read after stale refusal");
-        RequireThrows<InvalidEntityException>(() => _ = _focused.TextContent, "stale generation read refusal");
+        RequireRefused(UICommandError.StaleGeneration, () => _ = _focused.TextContent, "stale generation read refusal");
         Require(!_focused.CheckVisibility(), "a removed element is not visible");
         _replacement = ui.FindCollectionItem(_view!, Key(100), "edit");
         Require(_replacement is not null && _replacement != _focused, "new occupant has a fresh handle");
@@ -126,8 +154,11 @@ public static class UIPresentationProbe
         Require(_replacement!.TextContent == "after recycling", "replacement value survived frame");
         Require(ui.GetElementById("missing") is null, "missing authored ID returns null");
         Require(_note!.TextContent == "managed café 樹", "text read after missing lookup");
-        RequireThrows<ArgumentException>(() => _note.Checked = true, "non-checkbox checked refusal");
-        RequireThrows<ArgumentException>(() => ui.SetBinding(Caption, new UIValue.Color(new(1, 0, 0, 1))), "wrong binding kind refusal");
+        RequireRefused(UICommandError.PropertyNotWritable, () => _note.Checked = true, "non-checkbox checked refusal");
+        RequireRefused(
+            UICommandError.WrongValueKind, () => ui.SetBinding(Caption, new UIValue.Color(new(1, 0, 0, 1))),
+            "wrong binding kind refusal"
+        );
         Require(_note.ClassList.Remove("narrow"), "clear authored class width");
     }
 

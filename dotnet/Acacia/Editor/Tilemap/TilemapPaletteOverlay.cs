@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using Acacia.Editor.Viewports;
+using Acacia.Engine;
 using Acacia.Engine.UI;
 
 namespace Acacia.Editor.Tilemap;
@@ -81,13 +82,12 @@ internal sealed class TilemapPaletteOverlay : EditorOverlay
     {
         if (
             action.EventType != "click"
-            || action.CollectionKey is not { Kind: UICollectionKeyKind.Integer } key
-            || key.Integer is < 0 or > int.MaxValue
+            || action.CollectionKey is not UICollectionKey.Integer(>= 0 and <= int.MaxValue and var index)
             || TilemapPaintToolHost.ActiveSource is not { } source
-            || !source.PaletteTiles.Any(tile => tile.Id == key.Integer)
+            || !source.PaletteTiles.Any(tile => tile.Id == index)
         )
             return;
-        TilemapBrush.Current.TileId = (int)key.Integer;
+        TilemapBrush.Current.TileId = (int)index;
         source.ActivateFromPalette();
     }
 
@@ -110,12 +110,11 @@ internal sealed class TilemapPaletteOverlay : EditorOverlay
     {
         if (
             action.EventType != "click"
-            || action.CollectionKey is not { Kind: UICollectionKeyKind.Integer } key
-            || key.Integer is < 0 or > int.MaxValue
+            || action.CollectionKey is not UICollectionKey.Integer(>= 0 and <= int.MaxValue and var index)
             || TilemapPaintToolHost.ActiveSource is not { } source
         )
             return;
-        var set = source.AutoTileSets.FirstOrDefault(candidate => candidate.Index == key.Integer);
+        var set = source.AutoTileSets.FirstOrDefault(candidate => candidate.Index == index);
         if (set is null)
             return;
         var brush = TilemapBrush.Current;
@@ -130,18 +129,17 @@ internal sealed class TilemapPaletteOverlay : EditorOverlay
     {
         if (
             action.EventType != "click"
-            || action.CollectionKey is not { Kind: UICollectionKeyKind.Integer } key
-            || key.Integer is < 0 or > int.MaxValue
+            || action.CollectionKey is not UICollectionKey.Integer(>= 0 and <= int.MaxValue and var index)
             || TilemapPaintToolHost.ActiveSource is not { } source
         )
             return;
         var brush = TilemapBrush.Current;
         var set = source.AutoTileSets.FirstOrDefault(candidate => candidate.Index == brush.AutoTileSet)
             ?? source.AutoTileSets.FirstOrDefault();
-        if (set is null || !set.Terrains.Any(t => t.Index == key.Integer))
+        if (set is null || !set.Terrains.Any(t => t.Index == index))
             return;
         brush.AutoTileSet = set.Index;
-        brush.AutoTileTerrain = (int)key.Integer;
+        brush.AutoTileTerrain = (int)index;
         brush.Mode = TilemapPaintMode.AutoTile;
         source.ActivateFromPalette();
     }
@@ -155,11 +153,11 @@ internal sealed class TilemapPaletteOverlay : EditorOverlay
         var source = TilemapPaintToolHost.ActiveSource;
         var rows = Filter(source?.PaletteTiles ?? [], _search)
             .Select(tile => new UICollectionRecord(
-                new(UICollectionKeyKind.Integer, tile.Id, string.Empty),
+                new UICollectionKey.Integer(tile.Id),
                 [
                     Field("name", new UIValue.Text(tile.Name)),
                     Field("selected", new UIValue.Text(tile.Id == brush.TileId ? "selected" : string.Empty)),
-                    Field("preview", new UIValue.AssetId(tile.Preview)),
+                    Field("preview", new UIValue.AssetId(new AssetId(tile.Preview))),
                     Field("has-preview", new UIValue.Boolean(tile.Preview != Guid.Empty)),
                 ]
             ))
@@ -194,7 +192,7 @@ internal sealed class TilemapPaletteOverlay : EditorOverlay
         var activeSet = sets.FirstOrDefault(candidate => candidate.Index == brush.AutoTileSet) ?? sets.FirstOrDefault();
         int selectedSetIndex = activeSet?.Index ?? -1;
         var setRows = sets.Select(set => new UICollectionRecord(
-                new(UICollectionKeyKind.Integer, set.Index, string.Empty),
+                new UICollectionKey.Integer(set.Index),
                 [
                     Field("name", new UIValue.Text(set.Name)),
                     Field("selected", new UIValue.Text(set.Index == selectedSetIndex ? "selected" : string.Empty)),
@@ -210,7 +208,7 @@ internal sealed class TilemapPaletteOverlay : EditorOverlay
                 double b = terrain.Color.Length > 2 ? Math.Clamp(terrain.Color[2] * 255.0, 0.0, 255.0) : 255.0;
                 double a = terrain.Color.Length > 3 ? Math.Clamp(terrain.Color[3], 0.0, 1.0) : 1.0;
                 return new UICollectionRecord(
-                    new(UICollectionKeyKind.Integer, terrain.Index, string.Empty),
+                    new UICollectionKey.Integer(terrain.Index),
                     [
                         Field("name", new UIValue.Text(terrain.Name)),
                         Field(

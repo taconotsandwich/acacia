@@ -22,7 +22,7 @@ public sealed class PointerEvent : UIEvent
         ClickCount = facts.ClickCount;
     }
 
-    public ulong PointerId { get; }
+    public UIPointerId PointerId { get; }
     public UIPointerType PointerType { get; }
     public UIPointerButton Button { get; }
     public UIPointerButtons Buttons { get; }
@@ -31,5 +31,5 @@ public sealed class PointerEvent : UIEvent
     public float MovementX { get; }
     public float MovementY { get; }
     public float Pressure { get; }
-    public uint ClickCount { get; }
+    public int ClickCount { get; }
 }

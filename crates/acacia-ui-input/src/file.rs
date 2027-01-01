@@ -79,7 +79,7 @@ pub(super) fn serve_dialogs(world: &mut World) {
                                         entity,
                                         input,
                                         key,
-                                        UIActionModifiers::EMPTY,
+                                        UIActionModifiers::NONE,
                                     );
                                 }
                             } else {

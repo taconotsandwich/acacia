@@ -35,7 +35,7 @@ use acacia_ui_mount::{
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use glam::Vec2;
 
-const WINDOW: u64 = PRIMARY_WINDOW_ID.value();
+const WINDOW: acacia_core::WindowId = PRIMARY_WINDOW_ID;
 
 /// Asks for an element that is displayed and whose `visibility` shows it.
 const SHOWN: CheckVisibilityOptions = CheckVisibilityOptions {

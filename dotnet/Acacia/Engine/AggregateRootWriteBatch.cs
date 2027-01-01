@@ -51,7 +51,7 @@ public sealed partial class AggregateRootWriteBatch
 
     public void StageNodeRef<TNode>(uint fieldId, string name, int offset, TNode? value)
         where TNode : Node =>
-        StageFixed(fieldId, name, offset, 18, EncodeGuid(value is { IsAlive: true } ? value.Id.Value : Guid.Empty));
+        StageFixed(fieldId, name, offset, 18, EncodeGuid(value is { IsAlive: true } ? value.NodeId.Value : Guid.Empty));
 
     public void StageComponentRef<TComponent>(uint fieldId, string name, int offset, TComponent? value)
         where TComponent : Component =>
@@ -60,7 +60,7 @@ public sealed partial class AggregateRootWriteBatch
             name,
             offset,
             18,
-            EncodeGuid(value is { IsAlive: true } ? value.Node.Id.Value : Guid.Empty)
+            EncodeGuid(value is { IsAlive: true } ? value.Node.NodeId.Value : Guid.Empty)
         );
 
     public void StageSerializedReference<T>(uint fieldId, string name, int offset, T? value)

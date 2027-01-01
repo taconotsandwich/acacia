@@ -11,7 +11,7 @@ fn frame(down: Option<UIPointerButton>, up: Option<UIPointerButton>) -> UIInputP
 #[test]
 fn a_secondary_press_or_a_macos_control_click_asks_for_a_context_menu() {
     use UIPointerButton::{Auxiliary, Primary, Secondary};
-    let none = UIActionModifiers::EMPTY;
+    let none = UIActionModifiers::NONE;
     let control = UIActionModifiers::CONTROL;
     for macos in [false, true] {
         // The secondary press asks on every platform, held keys or not.

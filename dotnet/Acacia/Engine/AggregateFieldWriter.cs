@@ -49,7 +49,7 @@ public sealed class AggregateFieldWriter
         {
             throw new InvalidOperationException("A dead node cannot be encoded in an aggregate hash role.");
         }
-        WriteGuid(value is { IsAlive: true } ? value.Id.Value : Guid.Empty);
+        WriteGuid(value is { IsAlive: true } ? value.NodeId.Value : Guid.Empty);
     }
 
     public void WriteComponent<TComponent>(TComponent? value)
@@ -59,7 +59,7 @@ public sealed class AggregateFieldWriter
         {
             throw new InvalidOperationException("A dead component cannot be encoded in an aggregate hash role.");
         }
-        WriteGuid(value is { IsAlive: true } ? value.Node.Id.Value : Guid.Empty);
+        WriteGuid(value is { IsAlive: true } ? value.Node.NodeId.Value : Guid.Empty);
     }
 
     public void WriteSerializedReference<T>(T? value)

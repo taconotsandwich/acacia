@@ -30,7 +30,7 @@ impl EditorShell {
                         .iter()
                         .any(|name| acacia_ui_api::UIActionId::from_name(name) == *action)
                 }) {
-                    projects::Projects::command(action, event.window(), &mut platform, session);
+                    projects::Projects::command(action, event.window().value(), &mut platform, session);
                 }
                 return Some(Ok(()));
             }
@@ -48,7 +48,7 @@ impl EditorShell {
                         .iter()
                         .any(|name| acacia_ui_api::UIActionId::from_name(name) == *action)
                 }) {
-                    projects::Projects::command(action, event.window(), &mut platform, session);
+                    projects::Projects::command(action, event.window().value(), &mut platform, session);
                 }
                 return Some(Ok(()));
             }
@@ -57,13 +57,7 @@ impl EditorShell {
         let palette = self.palette.handle_event(event, &doc);
         if let Some(result) = palette {
             if let crate::command_palette::PaletteEvent::Activate(target) = result {
-                self.execute_palette_target(
-                    target,
-                    cx,
-                    session,
-                    Some(acacia_core::engine::window_id_from_raw(event.window())),
-                    metrics,
-                );
+                self.execute_palette_target(target, cx, session, Some(event.window()), metrics);
             }
             return Some(Ok(()));
         }

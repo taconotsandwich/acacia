@@ -107,7 +107,7 @@ pub(super) fn rows(
 #[derive(Clone)]
 struct Drag {
     source: Entity,
-    window: u64,
+    window: WindowId,
     index: usize,
     target: Target,
 }
@@ -148,14 +148,12 @@ impl Plane {
                     .graph_editor
                     .as_ref()
                     .is_some_and(|graph| drag.target.current(graph))
-                || frames
-                    .get(acacia_core::engine::window_id_from_raw(drag.window))
-                    .is_some_and(|frame| {
-                        frame
-                            .key_transitions()
-                            .iter()
-                            .any(|key| key.pressed && key.control_path == "Keyboard/Escape")
-                    })
+                || frames.get(drag.window).is_some_and(|frame| {
+                    frame
+                        .key_transitions()
+                        .iter()
+                        .any(|key| key.pressed && key.control_path == "Keyboard/Escape")
+                })
         });
         if cancelled {
             self.cancel();

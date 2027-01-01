@@ -22,7 +22,7 @@ fn facts(x: f32, y: f32) -> UIPointerFacts {
         pointer: UIPointerId::new(1),
         pointer_type: UIPointerType::Mouse,
         button: UIPointerButton::Primary,
-        buttons: UIPointerButtons::EMPTY,
+        buttons: UIPointerButtons::NONE,
         window_x: x,
         window_y: y,
         delta_x: 0.0,
@@ -39,9 +39,9 @@ fn push_click(stream: &mut EngineEventQueue, canvas: Entity, node: Entity) -> bo
             node,
             ..Default::default()
         },
-        0,
+        acacia_core::WindowId::PRIMARY,
         UIEventId::Click.at(UIEventPhase::End),
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
         UIActionPayload::new(UIActionPayloadData::Pointer(facts(1.0, 2.0))),
     )
 }
@@ -54,9 +54,9 @@ fn push_text(stream: &mut EngineEventQueue, canvas: Entity, node: Entity, text: 
             node,
             ..Default::default()
         },
-        0,
+        acacia_core::WindowId::PRIMARY,
         UIEventKey::change(UIPropertyId::TEXT),
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
         UIActionPayload::new(UIActionPayloadData::Value(UIValue::Text(text.to_owned()))),
     )
 }
@@ -134,9 +134,9 @@ fn a_payload_that_does_not_belong_to_the_kind_is_refused() {
                 node: Entity::new(1, 1),
                 ..Default::default()
             },
-            0,
+            acacia_core::WindowId::PRIMARY,
             UIEventId::Click.at(UIEventPhase::End),
-            UIActionModifiers::EMPTY,
+            UIActionModifiers::NONE,
             UIActionPayload::new(UIActionPayloadData::Scroll(UIActionScroll {
                 delta_x: 0.0,
                 delta_y: 1.0,
@@ -157,9 +157,9 @@ fn a_payload_that_breaks_a_field_constraint_is_refused() {
                 node: Entity::new(1, 1),
                 ..Default::default()
             },
-            0,
+            acacia_core::WindowId::PRIMARY,
             UIEventId::Hover.at(UIEventPhase::Update),
-            UIActionModifiers::EMPTY,
+            UIActionModifiers::NONE,
             UIActionPayload::new(UIActionPayloadData::Pointer(facts(f32::NAN, 0.0))),
         ),
         "a non-finite coordinate is not a decodable pointer position"
@@ -195,9 +195,9 @@ fn reset_events_stay_readable_from_a_later_frame() {
             node: Entity::new(1, 1),
             ..Default::default()
         },
-        0,
+        acacia_core::WindowId::PRIMARY,
         UIEventId::Reset.at(UIEventPhase::End),
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
         UIActionPayload::new(UIActionPayloadData::None),
     ));
 
@@ -219,9 +219,9 @@ fn target_event_carries_text_payload_and_single_target_record() {
             authored_id: "field".to_owned(),
             ..Default::default()
         },
-        0,
+        acacia_core::WindowId::PRIMARY,
         UIEventKey::change(UIPropertyId::TEXT),
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
         UIActionPayload::new(UIActionPayloadData::Value(UIValue::Text("héllo".to_owned()))),
     ));
 
@@ -413,9 +413,9 @@ fn push_node_enforces_capture_target_bubble_and_non_bubbling_rules_via_code_list
                 store.get(canvas).unwrap(),
                 canvas,
                 inner,
-                0,
+                acacia_core::WindowId::PRIMARY,
                 UIEventId::Click.at(UIEventPhase::End),
-                UIActionModifiers::EMPTY,
+                UIActionModifiers::NONE,
                 UIActionPayload::new(UIActionPayloadData::Pointer(facts(0.0, 0.0))),
             ));
         })
@@ -451,9 +451,9 @@ fn push_node_enforces_capture_target_bubble_and_non_bubbling_rules_via_code_list
                 store.get(canvas).unwrap(),
                 canvas,
                 inner,
-                0,
+                acacia_core::WindowId::PRIMARY,
                 UIEventId::Scroll.at(UIEventPhase::Update),
-                UIActionModifiers::EMPTY,
+                UIActionModifiers::NONE,
                 UIActionPayload::new(UIActionPayloadData::Scroll(acacia_ui_api::UIActionScroll {
                     delta_x: 0.0,
                     delta_y: 12.0,
@@ -533,7 +533,7 @@ fn focus_change_emits_blur_focusout_focus_focusin_in_web_order_and_bubbles_only_
                 Some(&mut sink),
                 canvas,
                 acacia_window::PRIMARY_WINDOW_ID,
-                UIActionModifiers::EMPTY,
+                UIActionModifiers::NONE,
                 Some(crate::UIActionSource::new(world, state, a)),
                 Some(crate::UIActionSource::new(world, state, b)),
             );

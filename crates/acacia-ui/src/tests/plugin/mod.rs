@@ -284,9 +284,9 @@ fn event_published_after_update_is_readable_from_the_next_frame() {
         assert!(sink.push(
             canvas,
             source,
-            0,
+            acacia_core::WindowId::PRIMARY,
             UIEventId::Reset.at(UIEventPhase::End),
-            acacia_ui_api::UIActionModifiers::EMPTY,
+            acacia_ui_api::UIActionModifiers::NONE,
             acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::None),
         ));
     }

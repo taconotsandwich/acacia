@@ -47,7 +47,7 @@ fn find_all_sees_the_writes_before_it() {
         let doc = document_from_world(&mut world, canvas);
         let third = doc.get_element_by_id("third").unwrap();
         assert!(doc.query_selector_all(".picked").is_empty());
-        assert_eq!(third.class_list().add("picked"), Ok(true));
+        assert_eq!(third.class_list().add("picked"), Ok(()));
         assert_eq!(
             doc.query_selector_all(".row.picked")
                 .iter()

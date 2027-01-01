@@ -7,10 +7,10 @@ fn script_select_writes_and_reads_the_same_canonical_option_record() {
     let pick_entity = {
         let doc = document_from_world(&mut world, canvas);
         let pick = doc.get_element_by_id("pick").unwrap();
-        assert_eq!(pick.set_selected_index(Some(1)), Ok(true));
+        assert_eq!(pick.set_selected_index(Some(1)), Ok(()));
         assert_eq!(pick.selected_key(), Some(UICollectionKey::Text("beta".into())));
         assert_eq!(pick.set_selected_index(Some(10)), Err(UICommandError::WrongValueKind));
-        assert_eq!(pick.show_popover(), Ok(true));
+        assert_eq!(pick.show_popover(), Ok(()));
         pick.entity()
     };
     frame(&mut world);

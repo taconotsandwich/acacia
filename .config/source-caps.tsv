@@ -405,7 +405,7 @@ crates/acacia-input/src/tests/lib/mod.rs	-	1
 crates/acacia-input/src/tests/plugin/action_mode.rs	-	1
 crates/acacia-input/src/tests/plugin/actions.rs	-	1
 crates/acacia-input/src/tests/plugin/devices.rs	-	3
-crates/acacia-input/src/tests/plugin/haptics.rs	-	4
+crates/acacia-input/src/tests/plugin/haptics.rs	-	3
 crates/acacia-input/src/tests/plugin/rebinding.rs	-	2
 crates/acacia-input/src/tests/plugin/schemes.rs	-	4
 crates/acacia-light3d/src/lighting_lookup/ltc/block_0.rs	-	512
@@ -514,7 +514,7 @@ crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/InputFixedStepScript.c
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/InputTimingScript.cs	-	1
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/NetworkActor.cs	-	3
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/NetworkActorOrders.cs	-	2
-crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/UIPresentationProbe.cs	-	3
+crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/UIPresentationProbe.cs	-	1
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/WovenCollectionReferenceScript.cs	-	1
 crates/acacia-script-cs/tests/script_lifecycle/aggregates_and_lookup.rs	-	1
 crates/acacia-script-cs/tests/script_lifecycle/basic_lifecycle.rs	-	1

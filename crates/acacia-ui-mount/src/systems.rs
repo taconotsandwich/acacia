@@ -312,7 +312,7 @@ pub fn push_ui_event(
         state,
         canvas,
         source,
-        window.value(),
+        window,
         key,
         modifiers,
         UIActionPayload::new(payload),
@@ -339,7 +339,7 @@ pub fn push_node_event(
         state,
         canvas,
         node,
-        window.value(),
+        window,
         key,
         modifiers,
         UIActionPayload::new(payload),
@@ -424,7 +424,7 @@ pub fn push_text_changed(
 
 /// The modifier keys a window reported, as an action states them.
 pub fn action_modifiers(facts: acacia_window::WindowKeyModifiers) -> UIActionModifiers {
-    let mut modifiers = UIActionModifiers::EMPTY;
+    let mut modifiers = UIActionModifiers::NONE;
     for (active, bit) in [
         (facts.shift, UIActionModifiers::SHIFT),
         (facts.control, UIActionModifiers::CONTROL),

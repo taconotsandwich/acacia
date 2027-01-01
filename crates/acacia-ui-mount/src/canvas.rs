@@ -288,6 +288,24 @@ pub struct UICanvas {
     pub(crate) clock: Option<ClockId>,
 }
 
+/// The 2D or 3D node a world-space [`UICanvas`] is placed at.
+///
+/// Scripts build one with `ScriptCtx::ui_world_placement`, which checks that
+/// the entity is a live 2D or 3D node.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct UIWorldPlacement(Entity);
+
+impl UIWorldPlacement {
+    /// The node the canvas is placed at.
+    pub const fn entity(&self) -> Entity {
+        self.0
+    }
+
+    pub(crate) const fn from_entity_unchecked(entity: Entity) -> Self {
+        Self(entity)
+    }
+}
+
 impl Default for UICanvas {
     fn default() -> Self {
         Self {
@@ -432,17 +450,23 @@ impl UICanvas {
         self
     }
 
-    pub const fn world_placement(&self) -> Option<Entity> {
-        self.world_placement
+    pub const fn world_placement(&self) -> Option<UIWorldPlacement> {
+        match self.world_placement {
+            Some(entity) => Some(UIWorldPlacement::from_entity_unchecked(entity)),
+            None => None,
+        }
     }
 
-    pub fn set_world_placement(&mut self, world_placement: Option<Entity>) {
-        self.world_placement = world_placement;
+    pub fn set_world_placement(&mut self, world_placement: Option<UIWorldPlacement>) {
+        self.world_placement = world_placement.map(|placement| placement.entity());
     }
 
     #[must_use]
-    pub const fn with_world_placement(mut self, world_placement: Option<Entity>) -> Self {
-        self.world_placement = world_placement;
+    pub const fn with_world_placement(mut self, world_placement: Option<UIWorldPlacement>) -> Self {
+        self.world_placement = match world_placement {
+            Some(placement) => Some(placement.entity()),
+            None => None,
+        };
         self
     }
 

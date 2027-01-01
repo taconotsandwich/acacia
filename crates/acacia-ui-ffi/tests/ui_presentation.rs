@@ -32,6 +32,7 @@ const MARKUP: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 #title, #note { display: block; width: 180px; height: 24px; }
 #note.narrow { width: 137px; }
+.mark { color: #00ff00; }
 acacia-list-view { width: 180px; height: 60px; overflow-y: scroll; }
 .row { display: block; height: 20px; }
 button { width: 160px; height: 20px; }
@@ -44,6 +45,7 @@ button { width: 160px; height: 20px; }
 <label id="note">authored note</label>
 <label id="faded"></label><label id="gone"></label>
 <acacia-list-view id="view" acacia-items="rows" acacia-item-template="row"></acacia-list-view>
+<input id="field" type="text" value="a😀é">
 </body></html>"#;
 
 fn staged() -> &'static ScriptTestAssemblyPaths {
@@ -230,7 +232,7 @@ fn click(app: &mut App, canvas: Entity, element: Entity) {
         pointer: UIPointerId::new(1),
         pointer_type: UIPointerType::Mouse,
         button: UIPointerButton::Primary,
-        buttons: UIPointerButtons::EMPTY,
+        buttons: UIPointerButtons::NONE,
         window_x: 1.0,
         window_y: 2.0,
         delta_x: 0.0,
@@ -244,9 +246,9 @@ fn click(app: &mut App, canvas: Entity, element: Entity) {
             node: element,
             ..Default::default()
         },
-        SECONDARY.value(),
+        SECONDARY,
         UIEventId::Click.at(UIEventPhase::End),
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
         UIActionPayload::new(UIActionPayloadData::Pointer(facts)),
     ));
 }

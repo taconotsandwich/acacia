@@ -74,4 +74,29 @@ public class UIPresentationApiValidationTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => UIMediaPreferences.TextScale = scale);
     }
+
+    [Fact]
+    public void ACollectionKeyIsEitherAWholeNumberOrAText()
+    {
+        UICollectionKey number = new UICollectionKey.Integer(7);
+        UICollectionKey text = new UICollectionKey.Text("7");
+        Assert.Equal(UICollectionKeyKind.Integer, number.Kind);
+        Assert.Equal(UICollectionKeyKind.Text, text.Kind);
+        Assert.NotEqual(number, text);
+        Assert.Equal(number, new UICollectionKey.Integer(7));
+        Assert.Equal(text, new UICollectionKey.Text("7"));
+        Assert.Equal(number, UIValueCodec.DecodeCollectionKey(UIValueCodec.EncodeCollectionKey(number)));
+        Assert.Equal(text, UIValueCodec.DecodeCollectionKey(UIValueCodec.EncodeCollectionKey(text)));
+        Assert.Throws<ArgumentNullException>(() => UIValueCodec.EncodeCollectionKey(null!));
+    }
+
+    [Fact]
+    public void ATextPositionIsNeverNegative()
+    {
+        var field = new Element(new Entity(1), new Entity(2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => field.SetTextSelection(-1, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => field.SetTextSelection(0, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => field.SetTextRanges([new(-1, 0, "")]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => field.SetTextRanges([new(0, -1, "")]));
+    }
 }

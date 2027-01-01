@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_events::EngineEventQueue;
 use acacia_ui_api::{
@@ -12,7 +12,6 @@ use acacia_ui_api::{
 };
 use acacia_ui_layout::DirtyFlags;
 use acacia_value::Value;
-use uuid::Uuid;
 
 use super::element::CheckVisibilityOptions;
 use crate::action_events::UIActionSink;
@@ -67,7 +66,7 @@ pub fn to_binding_value(value: &ApiValue) -> Result<UIBindingValue, UICommandErr
             Ok(UIBindingValue::number(*v))
         }
         ApiValue::Text(v) => Ok(UIBindingValue::text(v.clone())),
-        ApiValue::AssetId(bytes) => Ok(UIBindingValue::asset(AssetId::from_uuid(Uuid::from_bytes(*bytes)))),
+        ApiValue::AssetId(id) => Ok(UIBindingValue::asset(*id)),
         ApiValue::CollectionKey(key) => Ok(UIBindingValue::CollectionKey(to_selection_key(key))),
         ApiValue::CollectionKeys(keys) => Ok(UIBindingValue::CollectionKeys(
             keys.iter().map(to_selection_key).collect(),
@@ -85,7 +84,7 @@ pub fn from_binding_value(value: &UIBindingValue) -> ApiValue {
         UIBindingValue::Value(Value::Int(v)) => ApiValue::Integer(*v),
         UIBindingValue::Value(Value::Float(v)) => ApiValue::Number(*v),
         UIBindingValue::Value(Value::String(v)) => ApiValue::Text(v.clone()),
-        UIBindingValue::Value(Value::Asset(id)) => ApiValue::AssetId(*id.value().as_bytes()),
+        UIBindingValue::Value(Value::Asset(id)) => ApiValue::AssetId(*id),
         UIBindingValue::CollectionKey(key) => ApiValue::CollectionKey(from_selection_key(key)),
         UIBindingValue::CollectionKeys(keys) => ApiValue::CollectionKeys(keys.iter().map(from_selection_key).collect()),
         UIBindingValue::Value(_) => ApiValue::None,
@@ -774,7 +773,7 @@ pub fn dispatch_event(
             .get::<UIElement>(target)
             .and_then(|el| el.authored_id().map(str::to_owned))
             .unwrap_or_default();
-        (target, authored_id, state.target_window.value())
+        (target, authored_id, state.target_window)
     };
     let outcome = crate::action_events::dispatch::dispatch_synthetic(world, canvas, target, window, authored_id, event);
     Ok(!outcome.default_prevented)

@@ -1,7 +1,7 @@
 namespace Acacia.Engine.UI;
 
 /// <summary>Live inline CSS declaration block of a DOM <see cref="Element"/>.</summary>
-public readonly struct CssStyleDeclaration
+public sealed class CssStyleDeclaration
 {
     private readonly Element _element;
 

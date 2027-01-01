@@ -31,7 +31,7 @@ fn popup_commands_open_close_and_refuse_a_foreign_anchor_atomically() {
         let doc = document_from_world(&mut world, canvas);
         let dialog = doc.get_element_by_id("dialog").unwrap();
         let anchor = doc.get_element_by_id("opener").unwrap();
-        assert_eq!(show_popover_at(&dialog, Some(anchor.entity())), Ok(true));
+        assert_eq!(show_popover_at(&dialog, Some(anchor.entity())), Ok(()));
     }
     frame(&mut world);
     assert_eq!(
@@ -58,7 +58,7 @@ fn popup_commands_open_close_and_refuse_a_foreign_anchor_atomically() {
             .get_element_by_id("dialog")
             .unwrap()
             .close(),
-        Ok(true)
+        Ok(())
     );
     frame(&mut world);
     assert!(
@@ -74,7 +74,7 @@ fn popup_commands_open_close_and_refuse_a_foreign_anchor_atomically() {
         let doc = document_from_world(&mut world, canvas);
         let dialog = doc.get_element_by_id("dialog").unwrap();
         let anchor = doc.get_element_by_id("opener").unwrap();
-        assert_eq!(show_modal_at(&dialog, Some(anchor.entity())), Ok(true));
+        assert_eq!(show_modal_at(&dialog, Some(anchor.entity())), Ok(()));
     }
     frame(&mut world);
     assert_eq!(
@@ -93,7 +93,7 @@ fn popup_commands_open_close_and_refuse_a_foreign_anchor_atomically() {
             .get_element_by_id("dialog")
             .unwrap()
             .close(),
-        Ok(true)
+        Ok(())
     );
     frame(&mut world);
     assert!(

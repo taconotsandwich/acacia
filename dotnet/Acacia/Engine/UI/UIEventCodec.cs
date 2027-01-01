@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Text;
+using Acacia.Engine.Window;
 
 namespace Acacia.Engine.UI;
 
@@ -82,7 +83,7 @@ internal static class UIEventCodec
         var currentTarget = new Element(canvas, new Entity(GetU64(header, 8)));
         ulong frame = frameOverride ?? GetU64(header, 24);
         ulong sequence = sequenceOverride ?? GetU64(header, 32);
-        ulong window = GetU64(header, 40);
+        var window = new WindowId(GetU64(header, 40));
         Element? collectionView = ReadOptionalElement(canvas, GetU64(header, 48));
         uint subject = GetU32(header, 92);
 
@@ -92,12 +93,8 @@ internal static class UIEventCodec
         UICollectionKey? collectionKey = header[163] switch
         {
             KeyNone => null,
-            KeyInteger => new UICollectionKey(UICollectionKeyKind.Integer, GetI64(header, 56), string.Empty),
-            KeyText => new UICollectionKey(
-                UICollectionKeyKind.Text,
-                0,
-                SliceTailString(tail, GetU32(header, 112), GetU32(header, 116))
-            ),
+            KeyInteger => new UICollectionKey.Integer(GetI64(header, 56)),
+            KeyText => new UICollectionKey.Text(SliceTailString(tail, GetU32(header, 112), GetU32(header, 116))),
             var other => throw new InvalidDataException($"Invalid collection_key_kind {other}."),
         };
 
@@ -177,7 +174,7 @@ internal static class UIEventCodec
         PutU64(header, 16, uiEvent.Target?.Canvas.Bits ?? 0UL);
         PutU64(header, 24, uiEvent.Frame);
         PutU64(header, 32, uiEvent.Sequence);
-        PutU64(header, 40, uiEvent.Window);
+        PutU64(header, 40, uiEvent.Window.Value);
         PutU64(header, 48, uiEvent.CollectionView?.Inner.Bits ?? 0UL);
 
         byte colKeyKind;
@@ -185,17 +182,17 @@ internal static class UIEventCodec
         {
             colKeyKind = KeyNone;
         }
-        else if (key.Kind == UICollectionKeyKind.Integer)
+        else if (key is UICollectionKey.Text(var text))
         {
-            colKeyKind = KeyInteger;
-            PutI64(header, 56, key.Integer);
+            colKeyKind = KeyText;
+            var (off, len) = PushTailString(tail, text);
+            PutU32(header, 112, off);
+            PutU32(header, 116, len);
         }
         else
         {
-            colKeyKind = KeyText;
-            var (off, len) = PushTailString(tail, key.Text ?? string.Empty);
-            PutU32(header, 112, off);
-            PutU32(header, 116, len);
+            colKeyKind = KeyInteger;
+            PutI64(header, 56, ((UICollectionKey.Integer)key).Value);
         }
 
         PutU32(header, 88, (uint)uiEvent.Modifiers);
@@ -239,14 +236,14 @@ internal static class UIEventCodec
         switch (uiEvent)
         {
             case PointerEvent ptr:
-                PutU64(header, 64, ptr.PointerId);
+                PutU64(header, 64, ptr.PointerId.Value);
                 PutF32(header, 128, ptr.ClientX);
                 PutF32(header, 132, ptr.ClientY);
                 PutF32(header, 136, ptr.MovementX);
                 PutF32(header, 140, ptr.MovementY);
                 PutF32(header, 144, ptr.Pressure);
                 PutU32(header, 148, (uint)ptr.Buttons);
-                PutU32(header, 152, ptr.ClickCount);
+                PutU32(header, 152, (uint)ptr.ClickCount);
                 PutU32(header, 156, (uint)ptr.PointerType | ((uint)ptr.Button << 8));
                 return DetailPointer;
             case KeyboardEvent kb:
@@ -327,14 +324,14 @@ internal static class UIEventCodec
             throw new InvalidDataException($"Invalid UIPointerButtons 0x{buttonsBits:x8}.");
 
         var facts = new UIPointerFacts(
-            Pointer: GetU64(header, 64),
+            Pointer: new UIPointerId(GetU64(header, 64)),
             PointerType: (UIPointerType)rawType,
             Button: (UIPointerButton)rawButton,
             Buttons: (UIPointerButtons)buttonsBits,
             Window: new Vector2(GetF32(header, 128), GetF32(header, 132)),
             Delta: new Vector2(GetF32(header, 136), GetF32(header, 140)),
             Pressure: GetF32(header, 144),
-            ClickCount: GetU32(header, 152)
+            ClickCount: checked((int)GetU32(header, 152))
         );
         return new PointerEvent(in init, in facts);
     }

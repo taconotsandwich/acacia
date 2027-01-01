@@ -7,16 +7,18 @@
 use acacia_core::Entity;
 use acacia_ui_api::{
     UIBindingId, UIBindingWrite, UICollectionChange, UICollectionId, UICollectionKey, UICollectionRecord,
-    UIScrollAlignment, UIStateId, UITextRange, UIValue,
+    UICommandError, UIScrollAlignment, UIStateId, UITextRange, UIValue,
 };
 
 use super::{Document, EditorDomError, entity_to_wire};
-use crate::native::{EditorDomOp, EditorDrawItem, PresentationOperation};
+use crate::native::{EditorDomOp, EditorDrawItem, EditorTextUnit, PresentationOperation};
 
 fn validate_value(value: &UIValue) -> Result<(), EditorDomError> {
     match value {
         UIValue::Number(v) if !v.is_finite() => Err(EditorDomError::NonFiniteNumber),
-        UIValue::Color(c) if c.iter().any(|v| !v.is_finite()) => Err(EditorDomError::NonFiniteNumber),
+        UIValue::Color(c) if [c.r, c.g, c.b, c.a].iter().any(|v| !v.is_finite()) => {
+            Err(EditorDomError::NonFiniteNumber)
+        }
         UIValue::Vec2(v) if v.iter().any(|x| !x.is_finite()) => Err(EditorDomError::NonFiniteNumber),
         UIValue::Vec3(v) if v.iter().any(|x| !x.is_finite()) => Err(EditorDomError::NonFiniteNumber),
         UIValue::Vec4(v) if v.iter().any(|x| !x.is_finite()) => Err(EditorDomError::NonFiniteNumber),
@@ -60,13 +62,20 @@ impl Document {
             .ok_or(EditorDomError::UnresolvedState)
     }
 
+    /// Refuse a write while the canvas shows no document.
+    fn require_mounted(&self) -> Result<(), EditorDomError> {
+        if self.is_mounted()? {
+            Ok(())
+        } else {
+            Err(UICommandError::UnknownElement.into())
+        }
+    }
+
     /// Write the binding slot derived from authored name `binding`.
-    pub fn set_binding(&self, binding: &str, value: impl Into<UIValue>) -> Result<bool, EditorDomError> {
+    pub fn set_binding(&self, binding: &str, value: impl Into<UIValue>) -> Result<(), EditorDomError> {
         let value = value.into();
         validate_value(&value)?;
-        if !self.is_mounted()? {
-            return Ok(false);
-        }
+        self.require_mounted()?;
         self.apply(EditorDomOp::SetBinding {
             canvas: self.canvas_bits(),
             binding: UIBindingId::from_name(binding),
@@ -75,13 +84,11 @@ impl Document {
     }
 
     /// Write a transactional batch of binding slots.
-    pub fn apply_bindings(&self, writes: &[UIBindingWrite]) -> Result<bool, EditorDomError> {
+    pub fn apply_bindings(&self, writes: &[UIBindingWrite]) -> Result<(), EditorDomError> {
         for write in writes {
             validate_value(&write.value)?;
         }
-        if !self.is_mounted()? {
-            return Ok(false);
-        }
+        self.require_mounted()?;
         self.apply(EditorDomOp::ApplyBindings {
             canvas: self.canvas_bits(),
             writes: writes.to_vec(),
@@ -89,13 +96,11 @@ impl Document {
     }
 
     /// Replace all records in the collection derived from authored name `collection`.
-    pub fn replace_collection(&self, collection: &str, records: &[UICollectionRecord]) -> Result<bool, EditorDomError> {
+    pub fn replace_collection(&self, collection: &str, records: &[UICollectionRecord]) -> Result<(), EditorDomError> {
         for record in records {
             validate_record(record)?;
         }
-        if !self.is_mounted()? {
-            return Ok(false);
-        }
+        self.require_mounted()?;
         self.apply(EditorDomOp::ReplaceCollection {
             canvas: self.canvas_bits(),
             collection: UICollectionId::from_name(collection),
@@ -108,13 +113,11 @@ impl Document {
         &self,
         collection: &str,
         changes: &[UICollectionChange],
-    ) -> Result<bool, EditorDomError> {
+    ) -> Result<(), EditorDomError> {
         for change in changes {
             validate_change(change)?;
         }
-        if !self.is_mounted()? {
-            return Ok(false);
-        }
+        self.require_mounted()?;
         self.apply(EditorDomOp::ApplyCollectionDiff {
             canvas: self.canvas_bits(),
             collection: UICollectionId::from_name(collection),
@@ -155,7 +158,7 @@ impl Element {
     }
 
     /// Replace the text content of this element.
-    pub fn set_text_content(&self, text: &str) -> Result<bool, EditorDomError> {
+    pub fn set_text_content(&self, text: &str) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::SetTextContent {
             canvas,
@@ -165,7 +168,7 @@ impl Element {
     }
 
     /// Write attribute `name` to `value`.
-    pub fn set_attribute(&self, name: &str, value: &str) -> Result<bool, EditorDomError> {
+    pub fn set_attribute(&self, name: &str, value: &str) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::SetAttribute {
             canvas,
@@ -176,7 +179,7 @@ impl Element {
     }
 
     /// Remove attribute `name`.
-    pub fn remove_attribute(&self, name: &str) -> Result<bool, EditorDomError> {
+    pub fn remove_attribute(&self, name: &str) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::RemoveAttribute {
             canvas,
@@ -186,24 +189,23 @@ impl Element {
     }
 
     /// Set or clear the HTML `hidden` attribute.
-    pub fn set_hidden(&self, value: bool) -> Result<bool, EditorDomError> {
+    pub fn set_hidden(&self, value: bool) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::SetHidden { canvas, element, value })
     }
 
-    /// Set whether this control is enabled.
-    pub fn set_enabled(&self, value: bool) -> Result<bool, EditorDomError> {
-        let (canvas, element) = self.bits();
-        self.doc.apply(EditorDomOp::SetEnabled { canvas, element, value })
-    }
-
     /// Set whether this control is disabled.
-    pub fn set_disabled(&self, value: bool) -> Result<bool, EditorDomError> {
-        self.set_enabled(!value)
+    pub fn set_disabled(&self, value: bool) -> Result<(), EditorDomError> {
+        let (canvas, element) = self.bits();
+        self.doc.apply(EditorDomOp::SetEnabled {
+            canvas,
+            element,
+            value: !value,
+        })
     }
 
     /// Write string control value.
-    pub fn set_value(&self, value: &str) -> Result<bool, EditorDomError> {
+    pub fn set_value(&self, value: &str) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::SetValue {
             canvas,
@@ -213,7 +215,7 @@ impl Element {
     }
 
     /// Write numeric control value (for sliders, progress bars, or split views).
-    pub fn set_number(&self, value: f64) -> Result<bool, EditorDomError> {
+    pub fn set_number(&self, value: f64) -> Result<(), EditorDomError> {
         if !value.is_finite() {
             return Err(EditorDomError::NonFiniteNumber);
         }
@@ -222,7 +224,7 @@ impl Element {
     }
 
     /// Write or clear HTML `valueAsNumber`.
-    pub fn set_value_as_number(&self, value: Option<f64>) -> Result<bool, EditorDomError> {
+    pub fn set_value_as_number(&self, value: Option<f64>) -> Result<(), EditorDomError> {
         if let Some(v) = value
             && !v.is_finite()
         {
@@ -233,19 +235,19 @@ impl Element {
     }
 
     /// Set checked state on a two-state control.
-    pub fn set_checked(&self, value: bool) -> Result<bool, EditorDomError> {
+    pub fn set_checked(&self, value: bool) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::SetChecked { canvas, element, value })
     }
 
     /// Set or clear `readonly`.
-    pub fn set_read_only(&self, value: bool) -> Result<bool, EditorDomError> {
+    pub fn set_read_only(&self, value: bool) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::SetReadOnly { canvas, element, value })
     }
 
     /// Write `inputmode`.
-    pub fn set_input_mode(&self, value: &str) -> Result<bool, EditorDomError> {
+    pub fn set_input_mode(&self, value: &str) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::SetInputMode {
             canvas,
@@ -255,42 +257,43 @@ impl Element {
     }
 
     /// Set expanded state (`<details>` or `aria-expanded`).
-    pub fn set_expanded(&self, value: bool) -> Result<bool, EditorDomError> {
+    pub fn set_expanded(&self, value: bool) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::SetExpanded { canvas, element, value })
     }
 
     /// Set or clear selected index.
-    pub fn set_selected_index(&self, index: Option<i64>) -> Result<bool, EditorDomError> {
+    pub fn set_selected_index(&self, index: Option<i64>) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::SetSelectedIndex { canvas, element, index })
     }
 
     /// Set or clear single selected key.
-    pub fn set_selected_key(&self, key: Option<UICollectionKey>) -> Result<bool, EditorDomError> {
+    pub fn set_selected_key(&self, key: Option<UICollectionKey>) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::SetSelectedKey { canvas, element, key })
     }
 
     /// Replace selected keys on a multi-select or collection view.
-    pub fn set_selected_keys(&self, keys: Vec<UICollectionKey>) -> Result<bool, EditorDomError> {
+    pub fn set_selected_keys(&self, keys: Vec<UICollectionKey>) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::SetSelectedKeys { canvas, element, keys })
     }
 
     /// Set text selection `(anchor, focus)` UTF-8 byte offsets.
-    pub fn set_text_selection(&self, anchor: u32, focus: u32) -> Result<bool, EditorDomError> {
+    pub fn set_text_selection(&self, anchor: u32, focus: u32) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::SetTextSelection {
             canvas,
             element,
             anchor,
             focus,
+            unit: EditorTextUnit::Utf8,
         })
     }
 
     /// Replace the current text selection with `text`.
-    pub fn replace_selection(&self, text: &str) -> Result<bool, EditorDomError> {
+    pub fn replace_selection(&self, text: &str) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::ReplaceSelection {
             canvas,
@@ -300,17 +303,18 @@ impl Element {
     }
 
     /// Replace styled text ranges on this element.
-    pub fn set_text_ranges(&self, ranges: Vec<UITextRange>) -> Result<bool, EditorDomError> {
+    pub fn set_text_ranges(&self, ranges: Vec<UITextRange>) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::SetTextRanges {
             canvas,
             element,
             ranges,
+            unit: EditorTextUnit::Utf8,
         })
     }
 
     /// Expand or collapse tree branch `key`.
-    pub fn set_tree_expanded(&self, key: UICollectionKey, expanded: bool) -> Result<bool, EditorDomError> {
+    pub fn set_tree_expanded(&self, key: UICollectionKey, expanded: bool) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::SetTreeExpanded {
             canvas,
@@ -321,7 +325,7 @@ impl Element {
     }
 
     /// Set or clear custom CSS state `:state(name)`.
-    pub fn set_state(&self, name: &str, enabled: bool) -> Result<bool, EditorDomError> {
+    pub fn set_state(&self, name: &str, enabled: bool) -> Result<(), EditorDomError> {
         let trimmed = name.trim();
         if trimmed.is_empty() {
             return Err(EditorDomError::EmptyStateName);
@@ -336,7 +340,7 @@ impl Element {
     }
 
     /// Set scroll offset `(x, y)` in logical pixels.
-    pub fn set_scroll_offset(&self, offset: [f32; 2]) -> Result<bool, EditorDomError> {
+    pub fn set_scroll_offset(&self, offset: [f32; 2]) -> Result<(), EditorDomError> {
         if !offset[0].is_finite() || !offset[1].is_finite() {
             return Err(EditorDomError::NonFiniteNumber);
         }
@@ -349,52 +353,48 @@ impl Element {
     }
 
     /// Move keyboard focus to this element.
-    pub fn focus(&self) -> Result<bool, EditorDomError> {
+    pub fn focus(&self) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::Focus { canvas, element })
     }
 
     /// Remove keyboard focus if this element currently holds it.
-    pub fn blur(&self) -> Result<bool, EditorDomError> {
+    pub fn blur(&self) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::Blur { canvas, element })
     }
 
     /// Open this `<dialog>` element modally.
-    pub fn show_modal(&self) -> Result<bool, EditorDomError> {
+    pub fn show_modal(&self) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::ShowModal { canvas, element })
     }
 
     /// Close this `<dialog>` or popover element.
-    pub fn close(&self) -> Result<bool, EditorDomError> {
+    pub fn close(&self) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::Close { canvas, element })
     }
 
     /// Show this popover element.
-    pub fn show_popover(&self) -> Result<bool, EditorDomError> {
+    pub fn show_popover(&self) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::ShowPopover { canvas, element })
     }
 
     /// Hide this popover element.
-    pub fn hide_popover(&self) -> Result<bool, EditorDomError> {
+    pub fn hide_popover(&self) -> Result<(), EditorDomError> {
         self.close()
     }
 
     /// Toggle this popover element open or closed.
-    pub fn toggle_popover(&self, force: Option<bool>) -> Result<bool, EditorDomError> {
+    pub fn toggle_popover(&self, force: Option<bool>) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::TogglePopover { canvas, element, force })
     }
 
     /// Scroll this element into view inside its scroll ancestors.
-    pub fn scroll_into_view(
-        &self,
-        block: UIScrollAlignment,
-        inline: UIScrollAlignment,
-    ) -> Result<bool, EditorDomError> {
+    pub fn scroll_into_view(&self, block: UIScrollAlignment, inline: UIScrollAlignment) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::ScrollIntoView {
             canvas,
@@ -404,7 +404,7 @@ impl Element {
         })
     }
 
-    pub(crate) fn replace_draw_list_inner(&self, items: Vec<EditorDrawItem>) -> Result<bool, EditorDomError> {
+    pub(crate) fn replace_draw_list_inner(&self, items: Vec<EditorDrawItem>) -> Result<(), EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::ReplaceDrawList { canvas, element, items })
     }
@@ -418,17 +418,17 @@ pub struct DomTokenList {
 
 impl DomTokenList {
     /// Add CSS class `token`.
-    pub fn add(&self, token: &str) -> Result<bool, EditorDomError> {
+    pub fn add(&self, token: &str) -> Result<(), EditorDomError> {
         self.set(token, true)
     }
 
     /// Remove CSS class `token`.
-    pub fn remove(&self, token: &str) -> Result<bool, EditorDomError> {
+    pub fn remove(&self, token: &str) -> Result<(), EditorDomError> {
         self.set(token, false)
     }
 
     /// Add or remove CSS class `token`.
-    pub fn set(&self, token: &str, enabled: bool) -> Result<bool, EditorDomError> {
+    pub fn set(&self, token: &str, enabled: bool) -> Result<(), EditorDomError> {
         let (canvas, element) = self.element.bits();
         self.element.doc.apply(EditorDomOp::SetClass {
             canvas,
@@ -439,7 +439,7 @@ impl DomTokenList {
     }
 
     /// Replace `old_token` with `new_token` when present.
-    pub fn replace(&self, old_token: &str, new_token: &str) -> Result<bool, EditorDomError> {
+    pub fn replace(&self, old_token: &str, new_token: &str) -> Result<(), EditorDomError> {
         let (canvas, element) = self.element.bits();
         self.element.doc.apply(EditorDomOp::ReplaceClass {
             canvas,
@@ -458,7 +458,7 @@ pub struct CssStyleDeclaration {
 
 impl CssStyleDeclaration {
     /// Set inline CSS property `property` to `value` (empty removes it).
-    pub fn set_property(&self, property: &str, value: &str) -> Result<bool, EditorDomError> {
+    pub fn set_property(&self, property: &str, value: &str) -> Result<(), EditorDomError> {
         let (canvas, element) = self.element.bits();
         self.element.doc.apply(EditorDomOp::SetStyleProperty {
             canvas,
@@ -469,7 +469,7 @@ impl CssStyleDeclaration {
     }
 
     /// Remove inline CSS property `property`.
-    pub fn remove_property(&self, property: &str) -> Result<bool, EditorDomError> {
+    pub fn remove_property(&self, property: &str) -> Result<(), EditorDomError> {
         let (canvas, element) = self.element.bits();
         self.element.doc.apply(EditorDomOp::RemoveStyleProperty {
             canvas,

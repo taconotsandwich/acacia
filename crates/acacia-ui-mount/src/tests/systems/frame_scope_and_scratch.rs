@@ -44,9 +44,9 @@ fn action_stream_begin_frame_scopes_the_frame_and_bounds_retention() {
                 node: Entity::PLACEHOLDER,
                 ..Default::default()
             },
-            0,
+            acacia_core::WindowId::PRIMARY,
             UIEventId::Scroll.at(UIEventPhase::Update),
-            UIActionModifiers::EMPTY,
+            UIActionModifiers::NONE,
             UIActionPayload::new(UIActionPayloadData::Scroll(UIActionScroll {
                 delta_x: 0.0,
                 delta_y: 1.0,

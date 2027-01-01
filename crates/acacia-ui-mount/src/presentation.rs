@@ -15,6 +15,7 @@ mod scroll;
 mod selection;
 mod text_ranges;
 mod text_selection;
+mod text_utf16;
 mod tree;
 mod value;
 mod value_number;
@@ -24,7 +25,8 @@ use acacia_ecs::World;
 use acacia_ui_api::{UIActionId, UICommandError, UIStateId};
 
 use crate::components::{UIElement, UIHandleRefusal, UIText};
-use crate::ecs_dom::UITreeView;
+use crate::ecs_dom::{UITreeView, UIWorldViews};
+use crate::systems::controls::is_text_input;
 use crate::{MountedUIInstance, UIDocumentStore};
 
 pub use binding::{
@@ -47,6 +49,9 @@ pub use selection::{
 pub use text_ranges::set_presentation_text_ranges;
 pub use text_selection::{
     presentation_text_selection, set_presentation_text_selection, try_presentation_replace_selection,
+};
+pub use text_utf16::{
+    presentation_text_selection_utf16, set_presentation_text_ranges_utf16, set_presentation_text_selection_utf16,
 };
 pub use tree::{presentation_tree_expanded, set_presentation_tree_expanded};
 pub use value::{
@@ -93,6 +98,18 @@ pub fn element_owner(world: &World, store: &UIDocumentStore, element: Entity) ->
 /// The entity `element` names on this instance, or why it names none.
 pub fn element_of(world: &World, state: &MountedUIInstance, element: Entity) -> Result<Entity, UICommandError> {
     state.resolve(world, element).map_err(Into::into)
+}
+
+/// The text field `element` names, or why its value takes no selection and no
+/// ranges.
+fn writable_text_field(world: &World, state: &MountedUIInstance, element: Entity) -> Result<Entity, UICommandError> {
+    let node = element_of(world, state, element)?;
+    let views = UIWorldViews::new(world);
+    if is_text_input(views.tree(state), node) {
+        Ok(node)
+    } else {
+        Err(UICommandError::PropertyNotWritable)
+    }
 }
 
 /// The text of an element's writable text slot.

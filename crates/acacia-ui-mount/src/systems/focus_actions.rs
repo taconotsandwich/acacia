@@ -22,7 +22,7 @@ pub fn flush(world: &World, state: &mut MountedUIInstance, stream: &mut UIAction
         Some(stream),
         canvas,
         state.target_window,
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
     );
     super::focus::push_focus_change(
         world,
@@ -30,7 +30,7 @@ pub fn flush(world: &World, state: &mut MountedUIInstance, stream: &mut UIAction
         Some(stream),
         canvas,
         state.target_window,
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
         pending.previous,
         pending.next,
     );

@@ -150,6 +150,7 @@ pub trait UIDomFallback {
         Err(StatusCode::Unsupported)
     }
 
+    /// `anchor` and `focus` count UTF-16 code units of the field's value.
     fn set_text_selection(
         &self,
         _canvas: Entity,
@@ -164,6 +165,7 @@ pub trait UIDomFallback {
         Err(StatusCode::Unsupported)
     }
 
+    /// The ranges' ends count UTF-16 code units of the field's value.
     fn set_text_ranges(
         &self,
         _canvas: Entity,

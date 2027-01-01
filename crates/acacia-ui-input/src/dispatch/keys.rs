@@ -258,7 +258,7 @@ pub(super) fn context_menu(
         pointer: UIPointerId::NONE,
         pointer_type: UIPointerType::Mouse,
         button: UIPointerButton::None,
-        buttons: UIPointerButtons::EMPTY,
+        buttons: UIPointerButtons::NONE,
         window_x,
         window_y,
         delta_x: 0.0,

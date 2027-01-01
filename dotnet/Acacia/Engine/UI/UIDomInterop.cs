@@ -11,10 +11,12 @@ internal static class UIDomInterop
 
     internal static void ThrowIfFailed(StatusCode status, Entity entity, string operation)
     {
+        if (status == StatusCode.Ok)
+            return;
+        if (UICommandException.TakeLast(NativeErrors.Describe(operation, status)) is { } refused)
+            throw refused;
         switch (status)
         {
-            case StatusCode.Ok:
-                return;
             case StatusCode.EntityDead:
                 throw new InvalidEntityException((uint)(entity.Bits & 0xFFFFFFFF));
             case StatusCode.InvalidArgument:

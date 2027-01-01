@@ -247,7 +247,7 @@ impl AssetPreview {
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         if event.authored_id() == "asset-preview-input" {
             if event.event_type() == "pointerenter" {
-                self.hovered = Some(event.window());
+                self.hovered = Some(event.window().value());
             } else if event.event_type() == "pointerleave" {
                 self.hovered = None;
             }

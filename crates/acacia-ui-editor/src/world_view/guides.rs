@@ -12,18 +12,20 @@ pub(super) fn draw_canvas_guides(context: &WorldViewContext<'_>, painter: &mut d
                 acacia_ui_mount::RenderMode::WorldSpace => {
                     #[cfg(feature = "rendering2d")]
                     if let Some(rect) = context.projection.rect_2d() {
-                        if let Some(transform) = canvas
-                            .world_placement()
-                            .and_then(|entity| context.world.get_component::<acacia_ecs::WorldTransform2D>(entity))
-                        {
+                        if let Some(transform) = canvas.world_placement().and_then(|placement| {
+                            context
+                                .world
+                                .get_component::<acacia_ecs::WorldTransform2D>(placement.entity())
+                        }) {
                             painter.rectangle_2d(rect, &transform, glam::Vec2::from_array(canvas.world_size()), color);
                         }
                         return;
                     }
-                    if let Some(transform) = canvas
-                        .world_placement()
-                        .and_then(|entity| context.world.get_component::<acacia_ecs::WorldTransform3D>(entity))
-                    {
+                    if let Some(transform) = canvas.world_placement().and_then(|placement| {
+                        context
+                            .world
+                            .get_component::<acacia_ecs::WorldTransform3D>(placement.entity())
+                    }) {
                         painter.rectangle_3d(&transform, glam::Vec2::from_array(canvas.world_size()), color);
                     }
                 }

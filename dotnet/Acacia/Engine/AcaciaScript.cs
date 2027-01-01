@@ -386,7 +386,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     /// </summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteNodeRefField(uint fieldId, int offset, Node? node) =>
-        WriteRefFieldGuid(fieldId, offset, node is { IsAlive: true } ? node.Id.Value : Guid.Empty);
+        WriteRefFieldGuid(fieldId, offset, node is { IsAlive: true } ? node.NodeId.Value : Guid.Empty);
 
     /// <summary>
     /// Read a component reference field. The slot stores the OWNING node's NodeId;
@@ -412,7 +412,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     /// </summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteComponentRefField(uint fieldId, int offset, Component? component) =>
-        WriteRefFieldGuid(fieldId, offset, component is { IsAlive: true } ? component.Node.Id.Value : Guid.Empty);
+        WriteRefFieldGuid(fieldId, offset, component is { IsAlive: true } ? component.Node.NodeId.Value : Guid.Empty);
 
     // -----------------------------------------------------------------
     // Woven string-field accessors (Tier-3, first variable-size target)

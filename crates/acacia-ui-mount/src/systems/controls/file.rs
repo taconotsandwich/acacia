@@ -242,7 +242,7 @@ pub fn push_cancel(
         phase: UIEventPhase::Cancel,
         subject: UIPropertyId::VALUE.value(),
     };
-    push_value_event(world, stream, state, canvas, input, key, UIActionModifiers::EMPTY);
+    push_value_event(world, stream, state, canvas, input, key, UIActionModifiers::NONE);
 }
 
 /// Show `input` holding nothing, when it is a file input: a node that comes

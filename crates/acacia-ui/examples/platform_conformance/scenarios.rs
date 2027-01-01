@@ -217,7 +217,7 @@ pub fn pointers(fixture: &mut Fixture) {
             })
             .cloned()
             .expect("the contact reaches its control");
-        assert_eq!(action.event.window, SECONDARY.value());
+        assert_eq!(action.event.window, SECONDARY);
         assert!(action.event.modifiers.contains(UIActionModifiers::META));
         let UIActionPayloadData::Pointer(facts) = action.event.payload.data() else {
             panic!("pointer payload");

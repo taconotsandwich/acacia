@@ -228,7 +228,7 @@ fn click(world: &World, canvas: Entity, element: Entity) {
         pointer: UIPointerId::new(1),
         pointer_type: UIPointerType::Mouse,
         button: UIPointerButton::Primary,
-        buttons: UIPointerButtons::EMPTY,
+        buttons: UIPointerButtons::NONE,
         window_x: 0.0,
         window_y: 0.0,
         delta_x: 0.0,
@@ -241,9 +241,9 @@ fn click(world: &World, canvas: Entity, element: Entity) {
         state,
         canvas,
         node,
-        0,
+        acacia_core::WindowId::PRIMARY,
         UIEventId::Click.at(UIEventPhase::End),
-        UIActionModifiers::EMPTY,
+        UIActionModifiers::NONE,
         UIActionPayload::new(UIActionPayloadData::Pointer(pointer)),
     ));
 }

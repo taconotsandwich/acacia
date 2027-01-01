@@ -56,8 +56,8 @@ public sealed class EditorElement : IEquatable<EditorElement>
     /// <summary>Set or clear the HTML <c>hidden</c> attribute.</summary>
     public bool SetHidden(bool value) => Current().WriteHidden(value);
 
-    /// <summary>Set whether this control is enabled.</summary>
-    public bool SetEnabled(bool value) => Current().WriteEnabled(value);
+    /// <summary>Set whether this control is disabled.</summary>
+    public bool SetDisabled(bool value) => Current().WriteDisabled(value);
 
     /// <summary>Write string control value.</summary>
     public bool SetValue(string value) => Current().WriteValue(value);
@@ -87,9 +87,10 @@ public sealed class EditorElement : IEquatable<EditorElement>
     public bool SetSelectedKeys(IReadOnlyList<UICollectionKey> keys) => Current().WriteSelectedKeys(keys);
 
     /// <summary>
-    /// Set text field selection (<paramref name="anchor"/>, <paramref name="focus"/>) UTF-8 byte offsets.
+    /// Select the text of a text field from <paramref name="anchor"/> to the caret at <paramref name="focus"/>,
+    /// positions in its value.
     /// </summary>
-    public bool SetTextSelection(uint anchor, uint focus) => Current().SetTextSelection(anchor, focus);
+    public bool SetTextSelection(int anchor, int focus) => Current().SetTextSelection(anchor, focus);
 
     /// <summary>Replace the current text selection in a text control with <paramref name="text"/>.</summary>
     public bool ReplaceSelection(string text) => Current().ReplaceSelection(text);

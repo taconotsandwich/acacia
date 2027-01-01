@@ -22,7 +22,7 @@ use acacia_editor_ui::{
 pub(super) struct Menus {
     pub owner: Option<DockWindow>,
     pub view: GraphMenuView,
-    window: u64,
+    window: WindowId,
     pub(super) current: Option<&'static str>,
     shown: Option<&'static str>,
     pub(super) point: [f32; 2],
@@ -363,7 +363,7 @@ impl Menus {
         let current = self.current?;
         // Slint's popovers stay open when their window loses focus: only
         // Escape, a choice or a click outside closes them.
-        let frame = frames.get(acacia_core::engine::window_id_from_raw(self.window))?;
+        let frame = frames.get(self.window)?;
         let owner = self.owner.clone()?;
         // Each press steps, auto-repeats included, as Slint's popovers take
         // every `KeyPressed` (`create.slint` 70-78).
