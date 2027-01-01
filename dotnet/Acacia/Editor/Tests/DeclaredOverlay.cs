@@ -12,7 +12,7 @@ public sealed class DeclaredOverlay : EditorOverlay
 
     protected override void OnCreated(Viewport viewport) => Events.Add("created " + viewport.Id.Value);
 
-    protected override void CreatePanelContent(EditorGui gui)
+    protected override void CreateGui(EditorGui gui)
     {
         Events.Add("panel " + Viewport.Id.Value);
         gui.Load(Document);

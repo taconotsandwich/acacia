@@ -81,7 +81,7 @@ public sealed class CameraTool : EditorTool
 [EditorTool("fixture.tool.unavailable", DisplayName = "Unavailable", Icon = "assets/icons/unavailable.png")]
 public sealed class UnavailableTool : EditorTool
 {
-    public override bool IsAvailable() => Selection.Nodes.Count < 0;
+    protected override bool IsAvailable() => Selection.Nodes.Count < 0;
 }
 
 [EditorTool("fixture.tool.scope", DisplayName = "Scoped Drag", Icon = "assets/icons/drag.png")]

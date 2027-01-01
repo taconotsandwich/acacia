@@ -583,7 +583,7 @@ internal static partial class EditorPluginBootstrap
             {
                 case "assetPreviewOpen":
                     return AssetPreviewReply.Of(
-                        provider.Open(
+                        provider.CallOpen(
                             new AssetPreviewRequest(
                                 arguments.Request,
                                 arguments.Project
@@ -594,9 +594,9 @@ internal static partial class EditorPluginBootstrap
                         )
                     );
                 case "assetPreviewPoll":
-                    return AssetPreviewReply.Of(provider.Poll(arguments.Request));
+                    return AssetPreviewReply.Of(provider.CallPoll(arguments.Request));
                 case "assetPreviewRelease":
-                    provider.Release(arguments.Request);
+                    provider.CallRelease(arguments.Request);
                     return new AssetPreviewReply();
                 default:
                     throw new InvalidOperationException($"Unknown asset preview operation '{call.Operation}'.");

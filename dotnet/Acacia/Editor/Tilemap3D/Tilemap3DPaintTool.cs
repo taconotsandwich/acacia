@@ -52,7 +52,7 @@ internal sealed class Tilemap3DPaintTool : TilemapPaintTool<Vector3Int, BoundsIn
 
     protected override Tilemap3DTransformState CaptureTransform() => Transform3D.SnapshotState();
 
-    public override bool IsAvailable() =>
+    protected override bool IsAvailable() =>
         Selection.Nodes.Count == 1
         && Selection.Active is { } target
         && Inspector.GetComponentSchemas(target).Any(schema => schema.ComponentType == Tilemap3DValues.Component)

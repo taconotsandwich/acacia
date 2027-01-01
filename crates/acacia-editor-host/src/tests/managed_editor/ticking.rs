@@ -133,7 +133,7 @@ using Acacia.Editor.Windows;
 public sealed class RefreshWindow : EditorWindow
 {
     internal static RefreshWindow? Current;
-    public override void OnEnable() => Current = this;
+    protected override void OnEnable() => Current = this;
 
     [MenuItem("Fixture/RepaintWindow")]
     private static void RepaintWindow() => Current?.Repaint();

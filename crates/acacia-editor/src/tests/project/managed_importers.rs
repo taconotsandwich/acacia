@@ -212,7 +212,7 @@ using Acacia.Editor.Assets;
 [AssetImporter("fixture.wiring", Version = "{version}", Extensions = new[] {{ ".wiring" }})]
 public sealed class TableImporter : AssetImporter
 {{
-    public override void Import(AssetImportContext context) =>
+    protected override void Import(AssetImportContext context) =>
         context.SetMain(File.ReadAllText(context.SourcePath) + " version={version}");
 }}
 "#

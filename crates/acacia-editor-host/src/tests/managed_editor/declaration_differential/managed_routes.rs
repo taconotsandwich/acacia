@@ -120,7 +120,7 @@ using Acacia.Editor.Windows;
 [EditorWindow("route-monitor")]
 public sealed class RouteMonitorWindow : EditorWindow {{
     internal static RouteMonitorWindow? Current;
-    public override void OnEnable() => Current = this;
+    protected override void OnEnable() => Current = this;
     internal void MarkUpdated(string title) {{
         Title = title;
         Repaint();

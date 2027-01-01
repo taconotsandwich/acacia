@@ -43,7 +43,7 @@ pub struct PresentedOverlay {
     pub title: String,
     /// The managed instance; a new one after a reload.
     pub instance: u64,
-    /// The project-relative document its `CreatePanelContent` loaded.
+    /// The project-relative document its `CreateGui` loaded.
     pub document: Option<String>,
     /// How many repaints the panel content asked for; a change republishes it.
     pub repaints: u64,

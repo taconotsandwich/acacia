@@ -126,7 +126,7 @@ namespace Fixture.Import;
 [AssetImporter("acme.csv-table", Version = FixtureVersion.Value, Extensions = new[] {{ ".csv" }})]
 public sealed class CsvTableImporter : AssetImporter
 {{
-    public override void Import(AssetImportContext context)
+    protected override void Import(AssetImportContext context)
     {{
         context.SetMain("{tag}:" + File.ReadAllText(context.SourcePath).Trim());
     }}
@@ -143,14 +143,14 @@ namespace Fixture.Import;
 [AssetImporter("acme.csv-table", Version = "{csv_version}", Extensions = new[] {{ ".csv" }})]
 public sealed class CsvTableImporter : AssetImporter
 {{
-    public override void Import(AssetImportContext context) =>
+    protected override void Import(AssetImportContext context) =>
         context.SetMain("csv-v{csv_version}");
 }}
 
 [AssetImporter("acme.notes", Version = "{note_version}", Extensions = new[] {{ ".note" }})]
 public sealed class NotesImporter : AssetImporter
 {{
-    public override void Import(AssetImportContext context) =>
+    protected override void Import(AssetImportContext context) =>
         context.SetMain("note-v{note_version}");
 }}
 "#
@@ -170,7 +170,7 @@ namespace Fixture.Import;
 [AssetImporter("acme.csv-table", Version = FixtureVersion.Value, Extensions = new[] {{ ".csv" }})]
 public sealed class CsvTableImporter : AssetImporter
 {{
-    public override void Import(AssetImportContext context)
+    protected override void Import(AssetImportContext context)
     {{
         {body}
     }}

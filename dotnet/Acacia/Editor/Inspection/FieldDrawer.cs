@@ -12,5 +12,7 @@ public abstract class FieldDrawer
     /// Build the field's GUI on <paramref name="gui"/>. A GUI that loads no
     /// document leaves the field its default row.
     /// </summary>
-    public virtual void CreateFieldGui(EditorGui gui, FieldHandle field) { }
+    protected virtual void CreateGui(EditorGui gui, FieldHandle field) { }
+
+    internal void BuildGui(EditorGui gui, FieldHandle field) => CreateGui(gui, field);
 }

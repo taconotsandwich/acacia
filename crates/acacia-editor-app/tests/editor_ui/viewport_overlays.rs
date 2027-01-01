@@ -1,4 +1,4 @@
-//! A C# overlay's panel in the world viewport: its `CreatePanelContent`
+//! A C# overlay's panel in the world viewport: its `CreateGui`
 //! document drawn inside the panel, shown while its `Visible` holds and the
 //! user keeps it displayed, and taking the pointer only inside its box.
 

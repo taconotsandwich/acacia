@@ -344,7 +344,7 @@ public sealed partial class EditorApiSurfaceTests
 
         public bool DisabledCalled { get; private set; }
 
-        public override void OnEnable()
+        protected override void OnEnable()
         {
             EnabledCalled = true;
         }
@@ -354,7 +354,7 @@ public sealed partial class EditorApiSurfaceTests
             CreatedCalled = true;
         }
 
-        public override void OnDisable()
+        protected override void OnDisable()
         {
             DisabledCalled = true;
         }
@@ -488,26 +488,26 @@ public sealed partial class EditorApiSurfaceTests
 
     private sealed class ExtensionTestPreviewProvider(string id, IReadOnlyList<string> extensions) : TestPreviewProvider
     {
-        public override AssetPreviewProviderDescriptor Descriptor => new(id, "Extensions", extensions, 0);
+        protected override AssetPreviewProviderDescriptor Descriptor => new(id, "Extensions", extensions, 0);
     }
 
     private sealed class BlankDataTypePreviewProvider : TestPreviewProvider
     {
-        public override AssetPreviewProviderDescriptor Descriptor =>
+        protected override AssetPreviewProviderDescriptor Descriptor =>
             new("acacia.tests.blank", "Blank", Array.Empty<string>(), 0, new[] { " " });
     }
 
     internal class TestPreviewProvider : AssetPreviewProvider
     {
-        public override AssetPreviewProviderDescriptor Descriptor =>
+        protected override AssetPreviewProviderDescriptor Descriptor =>
             new("acacia.tests.preview", "Test Preview", new[] { ".css" }, 0);
 
-        public override AssetPreviewAnswer Open(AssetPreviewRequest request) =>
+        protected override AssetPreviewAnswer Open(AssetPreviewRequest request) =>
             AssetPreviewAnswer.Ready(request.Request, request.Asset.DataType ?? "untyped", request.Project);
 
-        public override AssetPreviewAnswer Poll(ulong request) => throw new InvalidOperationException("no decoder");
+        protected override AssetPreviewAnswer Poll(ulong request) => throw new InvalidOperationException("no decoder");
 
-        public override void Release(ulong request) { }
+        protected override void Release(ulong request) { }
     }
 
     internal sealed class TestOverlay : EditorOverlay { }
@@ -679,7 +679,7 @@ public sealed partial class EditorApiSurfaceTests
     {
         protected override void OnCreated(Viewport viewport) => events.Add($"created:{viewport.Id.Value}");
 
-        protected override void CreatePanelContent(EditorGui gui)
+        protected override void CreateGui(EditorGui gui)
         {
             events.Add($"panel:{Viewport.Id.Value}");
             gui.Load("assets/editor/Live.html");

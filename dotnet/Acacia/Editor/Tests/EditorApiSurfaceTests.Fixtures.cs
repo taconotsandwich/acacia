@@ -385,12 +385,12 @@ public sealed partial class EditorApiSurfaceTests
 
         public static int PostprocessCalls { get; private set; }
 
-        public override void OnPreprocessBuild(BuildProfile profile)
+        protected override void OnPreprocessBuild(BuildProfile profile)
         {
             PreprocessCalls++;
         }
 
-        public override void OnPostprocessBuild(BuildReport report)
+        protected override void OnPostprocessBuild(BuildReport report)
         {
             PostprocessCalls++;
         }
@@ -400,7 +400,7 @@ public sealed partial class EditorApiSurfaceTests
     {
         public static int ImportedCount { get; private set; }
 
-        public override void OnPostprocessAllAssets(AssetChanges changes)
+        protected override void OnPostprocessAllAssets(AssetChanges changes)
         {
             ImportedCount += changes.Changes.Count(change => change.Kind == AssetChangeKind.Imported);
         }

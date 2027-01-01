@@ -20,7 +20,7 @@ public sealed class RestoredWindow : EditorWindow
     [NonSerialized]
     public string SeenOnEnable = "";
 
-    public override void OnEnable() => SeenOnEnable = $"{Count}|{label}|{Transient}";
+    protected override void OnEnable() => SeenOnEnable = $"{Count}|{label}|{Transient}";
 
     [OnCodeInitializing]
     private static void Register() =>

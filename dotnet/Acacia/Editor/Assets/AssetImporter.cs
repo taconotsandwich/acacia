@@ -10,7 +10,11 @@ public abstract class AssetImporter
     /// <summary>
     /// Declares additional source inputs and asset dependencies before <see cref="Import"/> runs.
     /// </summary>
-    public virtual void Analyze(AssetImportAnalysisContext context) { }
+    protected virtual void Analyze(AssetImportAnalysisContext context) { }
 
-    public abstract void Import(AssetImportContext context);
+    protected abstract void Import(AssetImportContext context);
+
+    internal void CallAnalyze(AssetImportAnalysisContext context) => Analyze(context);
+
+    internal void CallImport(AssetImportContext context) => Import(context);
 }

@@ -11,7 +11,7 @@ using Acacia.Editor.Assets;
 [AssetImporter("fixture.wiring", Version = "1", Extensions = new[] { ".wiring" })]
 public sealed class WiringImporter : AssetImporter
 {
-    public override void Import(AssetImportContext context) =>
+    protected override void Import(AssetImportContext context) =>
         context.SetMain(File.ReadAllText(context.SourcePath) + " imported");
 }
 #endif

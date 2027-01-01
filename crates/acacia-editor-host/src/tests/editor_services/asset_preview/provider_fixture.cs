@@ -22,10 +22,10 @@ public sealed class SwatchPreview : AssetPreviewProvider
 {
     private readonly Queue<(ulong Request, string Asset)> opened = new();
 
-    public override AssetPreviewProviderDescriptor Descriptor =>
+    protected override AssetPreviewProviderDescriptor Descriptor =>
         new("fixture.preview", "Swatch Preview", new[] { ".wavefixture", ".acaciadata" }, 0, new[] { "PaletteSwatch" });
 
-    public override AssetPreviewAnswer Open(AssetPreviewRequest request)
+    protected override AssetPreviewAnswer Open(AssetPreviewRequest request)
     {
         SwatchPreviewHooks.Log($"open:{request.Request}:{request.Asset.Id}:{request.Asset.DataType ?? "none"}");
         if (request.Asset.Id == "broken")
@@ -37,7 +37,7 @@ public sealed class SwatchPreview : AssetPreviewProvider
         return AssetPreviewAnswer.Pending(request.Request);
     }
 
-    public override AssetPreviewAnswer Poll(ulong request)
+    protected override AssetPreviewAnswer Poll(ulong request)
     {
         SwatchPreviewHooks.Log($"poll:{request}");
         return opened.TryDequeue(out var next)
@@ -45,5 +45,5 @@ public sealed class SwatchPreview : AssetPreviewProvider
             : AssetPreviewAnswer.Pending(request);
     }
 
-    public override void Release(ulong request) => SwatchPreviewHooks.Log($"release:{request}");
+    protected override void Release(ulong request) => SwatchPreviewHooks.Log($"release:{request}");
 }

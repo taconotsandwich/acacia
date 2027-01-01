@@ -10,8 +10,12 @@ namespace Acacia.Editor.Build;
 public abstract class BuildProcessor
 {
     /// <summary>Before the player build starts. A throw fails the build, which then does not run.</summary>
-    public virtual void OnPreprocessBuild(BuildProfile profile) { }
+    protected virtual void OnPreprocessBuild(BuildProfile profile) { }
 
     /// <summary>After the player build finished, with its report, whether it succeeded or not.</summary>
-    public virtual void OnPostprocessBuild(BuildReport report) { }
+    protected virtual void OnPostprocessBuild(BuildReport report) { }
+
+    internal void CallPreprocessBuild(BuildProfile profile) => OnPreprocessBuild(profile);
+
+    internal void CallPostprocessBuild(BuildReport report) => OnPostprocessBuild(report);
 }

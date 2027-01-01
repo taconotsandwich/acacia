@@ -39,7 +39,7 @@ public sealed class Window : EditorWindow {
     public int Value = 1;
     private static Window? cached;
     private static void Log(string message) => System.IO.File.AppendAllText(MARKER, message + "\n");
-    public override void OnEnable() => Log("enable:" + Value);
+    protected override void OnEnable() => Log("enable:" + Value);
     LOADED_HOOK
     [OnCodeInitializing] private static void Initialize() {
         RUNTIME_REGISTRATION

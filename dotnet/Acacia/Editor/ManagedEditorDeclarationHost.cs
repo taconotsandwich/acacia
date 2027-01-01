@@ -385,7 +385,7 @@ internal sealed partial class ManagedEditorDeclarationHost
         ArgumentNullException.ThrowIfNull(factory);
         var provider = factory()
             ?? throw new InvalidOperationException("Asset preview provider factory returned null.");
-        var descriptor = provider.Descriptor;
+        var descriptor = provider.CallDescriptor();
         ValidatePreviewProviderDescriptor(descriptor);
         var registration = new AssetPreviewProviderRegistration(descriptor, provider);
         if (!_previewProviders.TryAdd(descriptor.Id, registration))

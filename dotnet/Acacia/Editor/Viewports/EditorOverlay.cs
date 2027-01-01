@@ -24,7 +24,7 @@ public abstract class EditorOverlay
     /// panel in the viewport shows. The document <paramref name="gui"/> loads
     /// is drawn inside the panel and takes the pointer only there.
     /// </summary>
-    protected virtual void CreatePanelContent(EditorGui gui) { }
+    protected virtual void CreateGui(EditorGui gui) { }
 
     /// <summary>Runs once, before the viewport drops this instance.</summary>
     protected virtual void OnWillBeDestroyed() { }
@@ -37,7 +37,7 @@ public abstract class EditorOverlay
         OnCreated(viewport);
     }
 
-    internal void BuildPanelContent(EditorGui gui) => CreatePanelContent(gui);
+    internal void BuildPanelContent(EditorGui gui) => CreateGui(gui);
 
     internal void Destroy() => OnWillBeDestroyed();
 }

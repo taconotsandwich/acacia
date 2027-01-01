@@ -203,7 +203,7 @@ using Acacia.Editor.Windows;
 public sealed class DrawTargetWindow : EditorWindow
 {
     internal static DrawTargetWindow? Current;
-    public override void OnEnable() => Current = this;
+    protected override void OnEnable() => Current = this;
 }
 
 [EditorTool("fixture.draw-repainter", DisplayName = "Draw Repainter", Icon = "assets/icons/draw.png")]
@@ -320,7 +320,7 @@ using Acacia.Editor.Windows;
 public sealed class IdleTargetWindow : EditorWindow
 {
     internal static IdleTargetWindow? Current;
-    public override void OnEnable() => Current = this;
+    protected override void OnEnable() => Current = this;
 }
 
 public static class IdleUpdateFixture

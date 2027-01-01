@@ -152,7 +152,7 @@ using Acacia.Editor.Windows;
 [EditorWindow("monitor")]
 public sealed class MonitorWindow : EditorWindow {{
     internal static MonitorWindow? Current;
-    public override void OnEnable() => Current = this;
+    protected override void OnEnable() => Current = this;
 }}
 
 public static class DynamicSubscriberFixture {{

@@ -45,7 +45,7 @@ internal sealed class Tilemap2DPaintTool : TilemapPaintTool<Vector2Int, RectInt,
 
     protected override Tilemap2DTransformState CaptureTransform() => Transform2D.SnapshotState();
 
-    public override bool IsAvailable() =>
+    protected override bool IsAvailable() =>
         Selection.Nodes.Count == 1
         && Selection.Active is { } target
         && Inspector.GetComponentSchemas(target).Any(schema => schema.ComponentType == Tilemap2DValues.Component)

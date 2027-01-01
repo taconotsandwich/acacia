@@ -61,8 +61,8 @@ public sealed class AudioDocumentsWindow : EditorWindow
         OnClick("audio-doc-close", CloseDocument);
     }
 
-    protected override void OnAssetOpened(string assetId, string path) =>
-        Open(AssetId.Parse(assetId), path);
+    protected override void OnAssetOpened(AssetId asset, string path) =>
+        Open(asset, path);
 
     private void OnClick(string id, Action run) =>
         gui!.OnAction(id, action =>

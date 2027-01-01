@@ -32,7 +32,7 @@ internal sealed class Terrain3DSculptTool : EditorTool
 
     internal bool IsStroking => _scope is not null;
 
-    public override bool IsAvailable() =>
+    protected override bool IsAvailable() =>
         Selection.Nodes.Count == 1
         && Selection.Active is { } target
         && Inspector.GetComponentSchemas(target).Any(schema => schema.ComponentType == ComponentTypes.Terrain3D)

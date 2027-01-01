@@ -14,7 +14,7 @@ public sealed class SliderTestDrawer : FieldDrawer
 
     private int _built;
 
-    public override void CreateFieldGui(EditorGui gui, FieldHandle field)
+    protected override void CreateGui(EditorGui gui, FieldHandle field)
     {
         _built++;
         var step = field.HasArgument("Step") ? $"step {field.Argument<float>("Step")}" : "no step";

@@ -136,7 +136,7 @@ public sealed class MountWindow : EditorWindow
 [Overlay("fixture.mount-overlay", DisplayName = "Mount Overlay", DefaultDisplay = true)]
 public sealed class MountOverlay : EditorOverlay
 {
-    protected override void CreatePanelContent(EditorGui gui)
+    protected override void CreateGui(EditorGui gui)
     {
         MountState.OverlayGui = gui;
         gui.Mounted += doc => MountState.OverlayDoc = doc;

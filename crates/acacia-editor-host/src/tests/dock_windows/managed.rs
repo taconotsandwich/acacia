@@ -25,7 +25,7 @@ public sealed class DirtyWindow : EditorWindow
         if (FailSave) throw new System.InvalidOperationException("save failed");
     }
     protected override void DiscardChanges() { Log("discard"); base.DiscardChanges(); }
-    public override void OnDisable() => Log("disable");
+    protected override void OnDisable() => Log("disable");
     protected override void OnClosed() => Log("closed");
 }
 "#;

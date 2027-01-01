@@ -8,9 +8,9 @@ public sealed class PaletteWindow : EditorWindow
 {
     private EditorGui? gui;
 
-    public override void OnFocus() => gui!.RequestRepaint();
+    protected override void OnFocus() => gui!.RequestRepaint();
 
-    protected override void OnAssetOpened(string assetId, string path)
+    protected override void OnAssetOpened(AssetId asset, string path)
     {
         gui!.Load(path.Replace(".acaciadata", ".html"));
         gui.RequestRepaint();

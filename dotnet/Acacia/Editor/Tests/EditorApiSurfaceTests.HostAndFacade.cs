@@ -139,7 +139,7 @@ public sealed partial class EditorApiSurfaceTests
 
     private sealed class StateFailingWindow : EditorWindow
     {
-        public override void OnEnable() => _ = EditorApplication.Session;
+        protected override void OnEnable() => _ = EditorApplication.Session;
     }
 
     private sealed class FactoryFailingWindow : EditorWindow { }
@@ -462,7 +462,7 @@ public sealed partial class EditorApiSurfaceTests
     [AssetImporter("acacia.test.dotted", Version = "1", Extensions = new[] { ".CSV", "tsv" })]
     internal sealed class DottedTestImporter : AssetImporter
     {
-        public override void Import(AssetImportContext context) { }
+        protected override void Import(AssetImportContext context) { }
     }
 
     [Fact]

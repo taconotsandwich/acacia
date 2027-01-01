@@ -22,7 +22,7 @@ public class FixtureWindow(string id) : EditorWindow
 {
     internal static FixtureWindow? Main;
     private static bool failed;
-    public override void OnEnable()
+    protected override void OnEnable()
     {
         WindowFixture.Log(id + ":enable");
         if (id == "main") Main = this;
@@ -38,7 +38,7 @@ public class FixtureWindow(string id) : EditorWindow
             throw new InvalidOperationException("fixture GUI failed");
         }
     }
-    public override void OnDisable() => WindowFixture.Log(id + ":disable");
+    protected override void OnDisable() => WindowFixture.Log(id + ":disable");
 }
 
 [EditorWindow("main", DisplayName = "GENERATION main", Category = "Fixture", Dock = DockArea.Right)]

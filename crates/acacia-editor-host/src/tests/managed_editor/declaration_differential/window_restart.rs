@@ -119,7 +119,7 @@ public sealed class PersistentWindow : EditorWindow
     private static void Hook(string phase, PersistentWindow window) =>
         System.IO.File.AppendAllText(HOOKS, $"{phase}:{window.Value}|{window.label}\n");
     [OnCodeInitializing] private static void Initialize() => Hook("initialize", EditorWindows.Open<PersistentWindow>());
-    public override void OnEnable() => Hook("enable", this);
+    protected override void OnEnable() => Hook("enable", this);
     [MenuItem("Tests/Set Fields")]
     public static void SetFields()
     {

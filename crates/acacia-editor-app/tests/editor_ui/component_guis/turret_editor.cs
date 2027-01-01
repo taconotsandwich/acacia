@@ -12,7 +12,7 @@ public sealed partial class Turret : AcaciaScript
 
 public sealed class TurretEditor : ComponentEditor<Turret>
 {
-    protected override void CreateInspectorGui(InspectorGui gui)
+    protected override void CreateGui(InspectorGui gui)
     {
         gui.Load("assets/editor/Turret.html");
         gui.OnAction("turret-fire", action =>

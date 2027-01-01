@@ -215,14 +215,14 @@ public static class InterleavedLog
 [ExecutionOrder(-15)]
 public sealed class CsEarlyBuild : BuildProcessor
 {{
-    public override void OnPreprocessBuild(BuildProfile profile)
+    protected override void OnPreprocessBuild(BuildProfile profile)
     {{
         InterleavedLog.Write("cs:pre.early");
         if (InterleavedLog.Control() == "cs-pre")
             throw new InvalidOperationException("cs refused pre");
     }}
 
-    public override void OnPostprocessBuild(BuildReport report)
+    protected override void OnPostprocessBuild(BuildReport report)
     {{
         InterleavedLog.Write("cs:post.early");
         if (InterleavedLog.Control() == "post")
@@ -233,23 +233,23 @@ public sealed class CsEarlyBuild : BuildProcessor
 [ExecutionOrder(0)]
 public sealed class CsMiddleBuild : BuildProcessor
 {{
-    public override void OnPreprocessBuild(BuildProfile profile) => InterleavedLog.Write("cs:pre.middle");
+    protected override void OnPreprocessBuild(BuildProfile profile) => InterleavedLog.Write("cs:pre.middle");
 
-    public override void OnPostprocessBuild(BuildReport report) => InterleavedLog.Write("cs:post.middle");
+    protected override void OnPostprocessBuild(BuildReport report) => InterleavedLog.Write("cs:post.middle");
 }}
 
 [ExecutionOrder(20)]
 public sealed class CsLateBuild : BuildProcessor
 {{
-    public override void OnPreprocessBuild(BuildProfile profile) => InterleavedLog.Write("cs:pre.late");
+    protected override void OnPreprocessBuild(BuildProfile profile) => InterleavedLog.Write("cs:pre.late");
 
-    public override void OnPostprocessBuild(BuildReport report) => InterleavedLog.Write("cs:post.late");
+    protected override void OnPostprocessBuild(BuildReport report) => InterleavedLog.Write("cs:post.late");
 }}
 
 [ExecutionOrder(-15)]
 public sealed class CsEarlyAssets : AssetPostprocessor
 {{
-    public override void OnPostprocessAllAssets(AssetChanges changes)
+    protected override void OnPostprocessAllAssets(AssetChanges changes)
     {{
         InterleavedLog.Write("cs:assets.early");
         if (InterleavedLog.Control() == "assets")
@@ -260,13 +260,13 @@ public sealed class CsEarlyAssets : AssetPostprocessor
 [ExecutionOrder(0)]
 public sealed class CsMiddleAssets : AssetPostprocessor
 {{
-    public override void OnPostprocessAllAssets(AssetChanges changes) => InterleavedLog.Write("cs:assets.middle");
+    protected override void OnPostprocessAllAssets(AssetChanges changes) => InterleavedLog.Write("cs:assets.middle");
 }}
 
 [ExecutionOrder(20)]
 public sealed class CsLateAssets : AssetPostprocessor
 {{
-    public override void OnPostprocessAllAssets(AssetChanges changes) => InterleavedLog.Write("cs:assets.late");
+    protected override void OnPostprocessAllAssets(AssetChanges changes) => InterleavedLog.Write("cs:assets.late");
 }}
 "#
     );

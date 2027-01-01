@@ -467,8 +467,8 @@ public partial class SourceGeneratorTests
 
             public abstract class AssetImporter
             {
-                public virtual void Analyze(AssetImportAnalysisContext context) { }
-                public abstract void Import(AssetImportContext context);
+                protected virtual void Analyze(AssetImportAnalysisContext context) { }
+                protected abstract void Import(AssetImportContext context);
             }
 
             public sealed record AssetImporterDescriptor(
@@ -509,8 +509,8 @@ public partial class SourceGeneratorTests
 
             public abstract class BuildProcessor
             {
-                public virtual void OnPreprocessBuild(BuildProfile profile) { }
-                public virtual void OnPostprocessBuild(BuildReport report) { }
+                protected virtual void OnPreprocessBuild(BuildProfile profile) { }
+                protected virtual void OnPostprocessBuild(BuildReport report) { }
             }
         }
 
@@ -520,7 +520,7 @@ public partial class SourceGeneratorTests
 
             public abstract class AssetPostprocessor
             {
-                public virtual void OnPostprocessAllAssets(AssetChanges changes) { }
+                protected virtual void OnPostprocessAllAssets(AssetChanges changes) { }
             }
         }
         """;

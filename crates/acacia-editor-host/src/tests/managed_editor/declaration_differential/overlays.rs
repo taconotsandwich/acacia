@@ -19,7 +19,7 @@ public sealed class LifecycleOverlay : EditorOverlay
 
     protected override void OnCreated(Viewport viewport) => Log("created " + viewport.Id.Value);
 
-    protected override void CreatePanelContent(EditorGui gui)
+    protected override void CreateGui(EditorGui gui)
     {
         Log("panel " + Viewport.Id.Value);
         gui.Load("assets/editor/Lifecycle.html");

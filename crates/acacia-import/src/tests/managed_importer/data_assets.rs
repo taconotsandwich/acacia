@@ -156,7 +156,7 @@ public sealed class EditorOnlySecretData : AcaciaDataAsset
 [AssetImporter("acme.weapon-csv", Version = FixtureVersion.Value, Extensions = new[] { ".wdat" })]
 public sealed class WeaponCsvImporter : AssetImporter
 {
-    public override void Import(AssetImportContext context)
+    protected override void Import(AssetImportContext context)
     {
         var mode = File.ReadAllText(context.SourcePath).Trim();
         if (mode == "editor-type")

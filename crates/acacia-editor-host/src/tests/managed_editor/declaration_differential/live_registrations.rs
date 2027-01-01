@@ -16,7 +16,7 @@ public sealed class LiveRegisteredWindow : EditorWindow { }
 
 public sealed class LiveRegisteredOverlay : EditorOverlay
 {
-    protected override void CreatePanelContent(EditorGui gui) => gui.Load("assets/editor/LiveOverlay.html");
+    protected override void CreateGui(EditorGui gui) => gui.Load("assets/editor/LiveOverlay.html");
 }
 
 public static class LiveRegistrationsPlugin
@@ -150,7 +150,7 @@ public sealed class ClashStatusWindow : EditorWindow
 {
     public static ClashStatusWindow? Current { get; private set; }
 
-    public override void OnEnable() => Current = this;
+    protected override void OnEnable() => Current = this;
 }
 
 public static class ClashingRegistrationsPlugin

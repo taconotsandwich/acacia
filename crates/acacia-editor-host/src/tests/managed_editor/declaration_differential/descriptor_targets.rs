@@ -68,7 +68,7 @@ public sealed class Camera3DDescriptorEditor : ComponentEditor
     protected override Aabb3D? GetFrameBounds(InspectorTarget target) =>
         Aabb3D.FromCenterHalfExtents(Vector3.Zero, new Vector3(1f, 1f, target.Get<float>(Far) / 100f));
 
-    protected override void CreateInspectorGui(InspectorGui gui) => gui.AddDefaultFields();
+    protected override void CreateGui(InspectorGui gui) => gui.AddDefaultFields();
 }
 
 [CustomComponentEditor("script://Rust/game::RustTurret")]

@@ -44,7 +44,7 @@ internal sealed class ManagedEditorOverlayHost
     /// <summary>
     /// Create every registered overlay for <paramref name="viewport"/> and
     /// build its panel content. An overlay whose factory, <c>OnCreated</c> or
-    /// <c>CreatePanelContent</c> throws is left out, destroyed if it was
+    /// <c>CreateGui</c> throws is left out, destroyed if it was
     /// created, and named with its exception in the exception thrown once the
     /// others are created.
     /// </summary>

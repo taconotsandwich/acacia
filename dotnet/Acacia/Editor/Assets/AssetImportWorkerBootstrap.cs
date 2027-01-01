@@ -212,7 +212,7 @@ internal static class AssetImportWorkerBootstrap
                 DecodeFramedRequest(requestPtr, requestLen, out WorkerAnalyzeRequest request, out var settingsAval);
                 var importer = CreateConfiguredImporter(loaded, settingsAval);
                 var context = new AssetImportAnalysisContext(request.SourcePath, request.AssetPath);
-                importer.Analyze(context);
+                importer.CallAnalyze(context);
                 var payload = JsonSerializer.SerializeToUtf8Bytes(
                     new WorkerAnalysisResult(context.SourceInputs, context.Dependencies),
                     JsonOptions
@@ -273,7 +273,7 @@ internal static class AssetImportWorkerBootstrap
                 );
                 try
                 {
-                    importer.Import(context);
+                    importer.CallImport(context);
                 }
                 finally
                 {

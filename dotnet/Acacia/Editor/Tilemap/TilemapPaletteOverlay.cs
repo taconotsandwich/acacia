@@ -23,7 +23,7 @@ internal sealed class TilemapPaletteOverlay : EditorOverlay
         TilemapPaintToolHost.ContentChanged += Refresh;
     }
 
-    protected override void CreatePanelContent(EditorGui content)
+    protected override void CreateGui(EditorGui content)
     {
         _gui = content;
         _gui.Load("package://acacia-tilemap-editor/Palette.html");

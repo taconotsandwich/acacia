@@ -42,7 +42,7 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
         }
     }
 
-    protected override void CreatePanelContent(EditorGui content)
+    protected override void CreateGui(EditorGui content)
     {
         _gui = content;
         content.Load("package://acacia-terrain2d/PointOverlay.html");

@@ -80,7 +80,7 @@ internal sealed class EditorToolHost
             throw new InvalidOperationException($"Editor tool '{id}' is not enabled.");
         }
 
-        if (!tool.IsAvailable())
+        if (!tool.CallIsAvailable())
         {
             return false;
         }
@@ -99,7 +99,7 @@ internal sealed class EditorToolHost
         return true;
     }
 
-    public bool IsAvailable(string id) => _tools.TryGetValue(id, out var tool) && tool.IsAvailable();
+    public bool IsAvailable(string id) => _tools.TryGetValue(id, out var tool) && tool.CallIsAvailable();
 
     public ToolResponse Pointer(in ToolPointerEvent e) => _active?.Pointer(e) ?? ToolResponse.Ignored;
 

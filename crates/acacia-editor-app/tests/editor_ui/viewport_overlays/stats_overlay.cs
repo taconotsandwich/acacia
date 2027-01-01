@@ -9,7 +9,7 @@ public sealed class StatsOverlay : EditorOverlay
 {
     protected override bool Visible => Selection.Nodes.Count > 0;
 
-    protected override void CreatePanelContent(EditorGui gui)
+    protected override void CreateGui(EditorGui gui)
     {
         gui.Load("assets/editor/Stats.html");
         gui.OnAction("stats-apply", action =>

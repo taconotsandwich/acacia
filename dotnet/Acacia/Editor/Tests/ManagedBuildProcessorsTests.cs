@@ -328,13 +328,13 @@ public sealed class ManagedBuildProcessorsTests
 
         public static BuildReport? LastReport { get; private set; }
 
-        public override void OnPreprocessBuild(BuildProfile profile)
+        protected override void OnPreprocessBuild(BuildProfile profile)
         {
             LastProfile = profile;
             Log.Add("stamp pre");
         }
 
-        public override void OnPostprocessBuild(BuildReport report)
+        protected override void OnPostprocessBuild(BuildReport report)
         {
             LastReport = report;
             Log.Add("stamp post");
@@ -343,14 +343,14 @@ public sealed class ManagedBuildProcessorsTests
 
     internal sealed class RefuseProcessor : BuildProcessor
     {
-        public override void OnPreprocessBuild(BuildProfile profile)
+        protected override void OnPreprocessBuild(BuildProfile profile)
         {
             Log.Add("refuse pre");
             if (profile.Name == "Refused")
                 throw new InvalidOperationException("no signing key");
         }
 
-        public override void OnPostprocessBuild(BuildReport report)
+        protected override void OnPostprocessBuild(BuildReport report)
         {
             Log.Add("refuse post");
             if (report.Result == BuildResultKind.Failed)
@@ -360,8 +360,8 @@ public sealed class ManagedBuildProcessorsTests
 
     internal sealed class ArchiveProcessor : BuildProcessor
     {
-        public override void OnPreprocessBuild(BuildProfile profile) => Log.Add("archive pre");
+        protected override void OnPreprocessBuild(BuildProfile profile) => Log.Add("archive pre");
 
-        public override void OnPostprocessBuild(BuildReport report) => Log.Add("archive post");
+        protected override void OnPostprocessBuild(BuildReport report) => Log.Add("archive post");
     }
 }

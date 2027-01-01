@@ -347,7 +347,7 @@ internal sealed partial class ManagedEditorWindowHost
             using var callback = EditorSessionContext.Running(CallbackName(window));
             try
             {
-                window.OnDisable();
+                window.CallDisable();
             }
             catch (Exception error)
             {
@@ -472,7 +472,7 @@ internal sealed partial class ManagedEditorWindowHost
         using var callback = EditorSessionContext.Running(open.Callback);
         try
         {
-            window.OnEnable();
+            window.CallEnable();
             if (_openWindows.TryGetValue(id, out var current) && ReferenceEquals(current, open))
                 window.BuildGui(open.Gui);
         }
@@ -485,7 +485,7 @@ internal sealed partial class ManagedEditorWindowHost
                 NotifyWindowPresenceChanged();
                 try
                 {
-                    window.OnDisable();
+                    window.CallDisable();
                 }
                 catch (Exception cleanup)
                 {
@@ -612,12 +612,12 @@ internal sealed partial class ManagedEditorWindowHost
         if (_focusedWindow == id)
         {
             _focusedWindow = null;
-            RunCallback(id, open, window => window.OnLostFocus());
+            RunCallback(id, open, window => window.CallLostFocus());
         }
         if (open.Visible)
             RunCallback(id, open, window => window.BecameInvisible());
         if (open.Enabled)
-            RunCallback(id, open, window => window.OnDisable());
+            RunCallback(id, open, window => window.CallDisable());
         if (userClose)
             RunCallback(id, open, window => window.Closed());
     }
@@ -918,11 +918,11 @@ internal sealed partial class ManagedEditorWindowHost
         var lost = _focusedWindow;
         _focusedWindow = null;
         if (lost is not null && _openWindows.TryGetValue(lost, out var old))
-            RunCallback(lost, old, window => window.OnLostFocus());
+            RunCallback(lost, old, window => window.CallLostFocus());
         if (current is not null && _openWindows.TryGetValue(current, out var next) && next.Visible)
         {
             _focusedWindow = current;
-            RunCallback(current, next, window => window.OnFocus());
+            RunCallback(current, next, window => window.CallFocus());
         }
     }
 

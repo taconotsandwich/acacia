@@ -680,7 +680,7 @@ using Acacia.Engine.Tilemap3D;
 [EditorWindow("brush-monitor")]
 public sealed class BrushMonitorWindow : EditorWindow {{
     internal static BrushMonitorWindow? Current;
-    public override void OnEnable() => Current = this;
+    protected override void OnEnable() => Current = this;
     internal void ShowTile(int tileId) {{
         Title = "Brush " + tileId.ToString(CultureInfo.InvariantCulture);
         Repaint();

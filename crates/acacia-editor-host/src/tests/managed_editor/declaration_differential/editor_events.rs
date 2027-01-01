@@ -221,11 +221,11 @@ public static class AssetsFixture {{
     private static void Subscribe() => EditorEvents.AssetsChanged += changes => Log("changed", changes);
 }}
 public sealed class Refuse : AssetPostprocessor {{
-    public override void OnPostprocessAllAssets(AssetChanges changes) =>
+    protected override void OnPostprocessAllAssets(AssetChanges changes) =>
         throw new System.InvalidOperationException("no room");
 }}
 public sealed class Stamp : AssetPostprocessor {{
-    public override void OnPostprocessAllAssets(AssetChanges changes) => AssetsFixture.Log("postprocess", changes);
+    protected override void OnPostprocessAllAssets(AssetChanges changes) => AssetsFixture.Log("postprocess", changes);
 }}
 "#
     )

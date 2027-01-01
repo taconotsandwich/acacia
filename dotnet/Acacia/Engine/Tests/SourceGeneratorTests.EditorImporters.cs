@@ -15,13 +15,13 @@ public partial class SourceGeneratorTests
                 [AssetImporter("acme.csv-table", Version = "2.1-beta", Extensions = new[] { ".CSV", "tsv" })]
                 public sealed class CsvTableImporter : AssetImporter
                 {
-                    public override void Import(AssetImportContext context) { }
+                    protected override void Import(AssetImportContext context) { }
                 }
 
                 [AssetImporter("acme.notes", Extensions = new[] { ".note" })]
                 internal sealed class NotesImporter : AssetImporter
                 {
-                    public override void Import(AssetImportContext context) { }
+                    protected override void Import(AssetImportContext context) { }
                 }
             }
             """;
@@ -57,55 +57,55 @@ public partial class SourceGeneratorTests
             [AssetImporter("Acme Upper", Extensions = new[] { "up" })]
             public sealed class UpperImporter : AssetImporter
             {
-                public override void Import(AssetImportContext context) { }
+                protected override void Import(AssetImportContext context) { }
             }
 
             [AssetImporter("acme.none")]
             public sealed class NoExtensionImporter : AssetImporter
             {
-                public override void Import(AssetImportContext context) { }
+                protected override void Import(AssetImportContext context) { }
             }
 
             [AssetImporter("acme.dotted", Extensions = new[] { "tar.gz" })]
             public sealed class DottedImporter : AssetImporter
             {
-                public override void Import(AssetImportContext context) { }
+                protected override void Import(AssetImportContext context) { }
             }
 
             [AssetImporter("acme.dot-only", Extensions = new[] { "." })]
             public sealed class DotOnlyImporter : AssetImporter
             {
-                public override void Import(AssetImportContext context) { }
+                protected override void Import(AssetImportContext context) { }
             }
 
             [AssetImporter("acme.double-dot", Extensions = new[] { "..csv" })]
             public sealed class DoubleDotImporter : AssetImporter
             {
-                public override void Import(AssetImportContext context) { }
+                protected override void Import(AssetImportContext context) { }
             }
 
             [AssetImporter("acme.dup-ext", Extensions = new[] { ".CSV", "csv" })]
             public sealed class DuplicateExtensionImporter : AssetImporter
             {
-                public override void Import(AssetImportContext context) { }
+                protected override void Import(AssetImportContext context) { }
             }
 
             [AssetImporter("acme.zero", Version = " 1", Extensions = new[] { "zero" })]
             public sealed class ZeroImporter : AssetImporter
             {
-                public override void Import(AssetImportContext context) { }
+                protected override void Import(AssetImportContext context) { }
             }
 
             [AssetImporter("acme.twice", Extensions = new[] { "one" })]
             public sealed class FirstImporter : AssetImporter
             {
-                public override void Import(AssetImportContext context) { }
+                protected override void Import(AssetImportContext context) { }
             }
 
             [AssetImporter("acme.twice", Extensions = new[] { "two" })]
             public sealed class SecondImporter : AssetImporter
             {
-                public override void Import(AssetImportContext context) { }
+                protected override void Import(AssetImportContext context) { }
             }
             """;
 
@@ -173,7 +173,7 @@ public partial class SourceGeneratorTests
                     [NonSerialized]
                     public object? IgnoredRuntimeCache;
 
-                    public override void Import(AssetImportContext context) { }
+                    protected override void Import(AssetImportContext context) { }
                 }
             }
             """;
@@ -270,7 +270,7 @@ public partial class SourceGeneratorTests
 
                     public int SettingsVersion = 0;
 
-                    public override void Import(AssetImportContext context) { }
+                    protected override void Import(AssetImportContext context) { }
                 }
             }
             """;

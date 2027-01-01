@@ -324,8 +324,7 @@ public sealed class EditorReportTests
     {
         public const string Id = "acacia.tests.unbuildable-overlay";
 
-        protected override void CreatePanelContent(EditorGui gui) =>
-            ThrowFromExtension("the overlay cannot build its panel");
+        protected override void CreateGui(EditorGui gui) => ThrowFromExtension("the overlay cannot build its panel");
 
         protected override void OnWillBeDestroyed() => ThrowFromExtension("the overlay cannot be destroyed");
     }

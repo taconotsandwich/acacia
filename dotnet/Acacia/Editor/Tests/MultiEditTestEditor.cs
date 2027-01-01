@@ -14,7 +14,7 @@ public sealed class MultiEditTestEditor : ComponentEditor<MultiEditTestScript>
 
     protected override void OnEnable() => Record("enable");
 
-    protected override void CreateInspectorGui(InspectorGui gui) =>
+    protected override void CreateGui(InspectorGui gui) =>
         Record($"create {gui.Node.Value} [{string.Join(' ', gui.Nodes.Select(node => node.Value))}]");
 
     protected override void OnDisable() => Record("disable");

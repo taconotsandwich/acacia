@@ -13,7 +13,7 @@ public sealed class FixtureWindow : EditorWindow
 [AssetImporter("fixture.worker-editor-api", Version = FixtureVersion.Value, Extensions = new[] { ".csv" })]
 public sealed class EditorApiImporter : AssetImporter
 {
-    public override void Import(AssetImportContext context)
+    protected override void Import(AssetImportContext context)
     {
         switch (File.ReadAllText(context.SourcePath))
         {

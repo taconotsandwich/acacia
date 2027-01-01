@@ -50,7 +50,7 @@ namespace Fixture.Import;
 [AssetImporter("acme.large-error", Version = "1", Extensions = new[] { ".largeerr" })]
 public sealed class LargeErrorImporter : AssetImporter
 {
-    public override void Import(AssetImportContext context)
+    protected override void Import(AssetImportContext context)
     {
         throw new System.InvalidOperationException(new string('x', 2 * 1024 * 1024) + ":tail-sentinel");
     }

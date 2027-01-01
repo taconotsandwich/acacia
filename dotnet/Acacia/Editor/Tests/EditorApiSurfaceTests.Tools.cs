@@ -228,7 +228,7 @@ public sealed partial class EditorApiSurfaceTests
 
         public bool ThrowOnActivated { get; init; }
 
-        public override bool IsAvailable()
+        protected override bool IsAvailable()
         {
             _log.Add(_name + ":available");
             return Available;

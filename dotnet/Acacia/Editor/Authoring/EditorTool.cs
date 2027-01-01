@@ -10,7 +10,7 @@ namespace Acacia.Editor.Authoring;
 public abstract class EditorTool
 {
     /// <summary>Whether the tool can be activated now; checked on activation.</summary>
-    public virtual bool IsAvailable() => true;
+    protected virtual bool IsAvailable() => true;
 
     protected virtual void OnEnable() { }
 
@@ -46,6 +46,8 @@ public abstract class EditorTool
     protected virtual void OnWillBeDeactivated() { }
 
     protected virtual void OnDisable() { }
+
+    internal bool CallIsAvailable() => IsAvailable();
 
     internal void Enable() => OnEnable();
 

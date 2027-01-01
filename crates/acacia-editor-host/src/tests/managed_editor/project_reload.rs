@@ -83,7 +83,7 @@ public sealed class OrderWindow : EditorWindow
 
     public OrderWindow() => ReloadOrder.Log("construct");
 
-    public override void OnEnable() => ReloadOrder.Log("enable " + Kept);
+    protected override void OnEnable() => ReloadOrder.Log("enable " + Kept);
 
     protected override void CreateGui(EditorGui gui)
     {{
@@ -91,7 +91,7 @@ public sealed class OrderWindow : EditorWindow
         Kept = "{generation}";
     }}
 
-    public override void OnDisable() => ReloadOrder.Log("disable " + Kept);
+    protected override void OnDisable() => ReloadOrder.Log("disable " + Kept);
 }}
 "#
     )
@@ -187,7 +187,7 @@ public sealed class UnloadWindow : EditorWindow
     internal static UnloadWindow? Current;
     public string Kept = "fresh";
 
-    public override void OnEnable()
+    protected override void OnEnable()
     {{
         Current = this;
         UnloadWriteFixture.Log("enable " + Kept);
