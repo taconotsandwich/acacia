@@ -10,6 +10,7 @@ use crate::{
 };
 
 use super::ProjectImportStore;
+use super::checked_documents::CheckedDocuments;
 use super::layout::{
     GENERATION_FILE, GENERATIONS_DIR, HEAD_FILE, LOCK_FILE, MANIFESTS_DIR, OBJECTS_DIR, REGISTRY_FILE, SHA256_DIR,
     STAGING_DIR, StoreLayout, WRITE_FENCE_MARKER_FILE, is_ignorable_os_metadata, object_path, optional_metadata,
@@ -100,6 +101,12 @@ pub(super) fn read_head(layout: &StoreLayout) -> Result<Option<HeadFile>, AssetR
     Ok(Some(HeadFile::parse(&source, &layout.root)?))
 }
 
+static REGISTRIES: CheckedDocuments<AssetRegistry> = CheckedDocuments::new();
+static MANIFESTS: CheckedDocuments<ImportManifest> = CheckedDocuments::new();
+
+/// Load a generation and check all of it. What its documents say is taken
+/// from an earlier load when their text still hashes the same; the objects
+/// they name are looked at every time.
 pub(super) fn load_generation(
     layout: &StoreLayout,
     generation_sha256: &Sha256Digest,
@@ -131,12 +138,7 @@ pub(super) fn load_generation(
             "project import registry hash does not match generation descriptor".to_owned(),
         ));
     }
-    let registry = AssetRegistry::from_toml(&registry_source)?;
-    if registry.to_toml()? != registry_source {
-        return Err(AssetRegistryError::Import(
-            "project import registry is not canonical".to_owned(),
-        ));
-    }
+    let registry = REGISTRIES.value(&descriptor.registry_sha256, &registry_source, canonical_registry)?;
 
     let manifest_dir = generation_dir.join(MANIFESTS_DIR);
     require_directory(&manifest_dir, "project import manifests")?;
@@ -159,13 +161,9 @@ pub(super) fn load_generation(
                 entry.target_key
             )));
         }
-        let manifest = ImportManifest::from_toml(&source)?;
-        if manifest.to_toml()? != source {
-            return Err(AssetRegistryError::Import(format!(
-                "manifest for target '{}' is not canonical",
-                entry.target_key
-            )));
-        }
+        let manifest = MANIFESTS.value(&entry.manifest_sha256, &source, |source| {
+            canonical_manifest(source, &entry.target_key)
+        })?;
         if manifest.target() != &entry.target || manifest.target().cache_key() != entry.target_key {
             return Err(AssetRegistryError::Import(format!(
                 "manifest target '{}' does not match filename and generation descriptor",
@@ -195,6 +193,26 @@ pub(super) fn load_generation(
         registry,
         manifests,
     ))
+}
+
+fn canonical_registry(source: &str) -> Result<AssetRegistry, AssetRegistryError> {
+    let registry = AssetRegistry::from_toml(source)?;
+    if registry.to_toml()? != source {
+        return Err(AssetRegistryError::Import(
+            "project import registry is not canonical".to_owned(),
+        ));
+    }
+    Ok(registry)
+}
+
+fn canonical_manifest(source: &str, target_key: &str) -> Result<ImportManifest, AssetRegistryError> {
+    let manifest = ImportManifest::from_toml(source)?;
+    if manifest.to_toml()? != source {
+        return Err(AssetRegistryError::Import(format!(
+            "manifest for target '{target_key}' is not canonical"
+        )));
+    }
+    Ok(manifest)
 }
 
 /// The hash of an object of the store, from its path and the file open there.

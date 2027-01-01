@@ -1,17 +1,43 @@
-use alloc::collections::BTreeSet;
+use alloc::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-use crate::{AssetRegistryError, Sha256Digest};
+use crate::{AssetRegistryError, ImportManifest, Sha256Digest};
 
+use super::ProjectImportStore;
 use super::layout::{
     SHA256_DIR, StoreLayout, is_ignorable_os_metadata, optional_metadata, require_confined_directory, require_file,
     sync_directory,
 };
 use super::read::load_generation;
 
-pub(super) fn collect_unreferenced_objects(layout: &StoreLayout) -> Result<usize, AssetRegistryError> {
-    let referenced = collect_referenced_objects(layout)?;
+/// The objects a loaded generation of the live store names.
+pub(super) struct GenerationObjects {
+    generation_sha256: Sha256Digest,
+    objects: BTreeSet<Sha256Digest>,
+}
+
+impl GenerationObjects {
+    /// `None` for a store without a generation or read from the tracked
+    /// baseline, whose copy in the live store was not read.
+    pub(super) fn of(store: &ProjectImportStore) -> Option<Self> {
+        if store.is_baseline() {
+            return None;
+        }
+        Some(Self {
+            generation_sha256: store.generation_sha256.clone()?,
+            objects: referenced_objects(&store.manifests),
+        })
+    }
+}
+
+/// `loaded` is a generation the caller's transaction has loaded, which its
+/// writer lock keeps as it was.
+pub(super) fn collect_unreferenced_objects(
+    layout: &StoreLayout,
+    loaded: Option<&GenerationObjects>,
+) -> Result<usize, AssetRegistryError> {
+    let referenced = collect_referenced_objects(layout, loaded)?;
     let ObjectInventory { prefixes, objects } = collect_object_inventory(layout)?;
     let unreferenced = objects
         .into_iter()
@@ -39,7 +65,28 @@ struct StoredObject {
     path: PathBuf,
 }
 
-fn collect_referenced_objects(layout: &StoreLayout) -> Result<BTreeSet<Sha256Digest>, AssetRegistryError> {
+fn referenced_objects(manifests: &BTreeMap<String, ImportManifest>) -> BTreeSet<Sha256Digest> {
+    let mut referenced = BTreeSet::new();
+    for manifest in manifests.values() {
+        for record in manifest.all_records() {
+            referenced.extend(record.outputs.iter().map(|output| output.object_sha256.clone()));
+        }
+        for compiled in manifest.compiled_outputs() {
+            if let Some(digest) = compiled.state.object_sha256() {
+                referenced.insert(digest.clone());
+            }
+        }
+        if let Some(library) = manifest.shader_library() {
+            referenced.insert(library.object_sha256.clone());
+        }
+    }
+    referenced
+}
+
+fn collect_referenced_objects(
+    layout: &StoreLayout,
+    loaded: Option<&GenerationObjects>,
+) -> Result<BTreeSet<Sha256Digest>, AssetRegistryError> {
     let generations = layout.generations();
     let Some(metadata) = optional_metadata(&generations)? else {
         return Ok(BTreeSet::new());
@@ -77,19 +124,9 @@ fn collect_referenced_objects(layout: &StoreLayout) -> Result<BTreeSet<Sha256Dig
                 path.display()
             )));
         }
-        let generation = load_generation(layout, &digest)?;
-        for manifest in generation.manifests.values() {
-            for record in manifest.all_records() {
-                referenced.extend(record.outputs.iter().map(|output| output.object_sha256.clone()));
-            }
-            for compiled in manifest.compiled_outputs() {
-                if let Some(digest) = compiled.state.object_sha256() {
-                    referenced.insert(digest.clone());
-                }
-            }
-            if let Some(library) = manifest.shader_library() {
-                referenced.insert(library.object_sha256.clone());
-            }
+        match loaded {
+            Some(loaded) if loaded.generation_sha256 == digest => referenced.extend(loaded.objects.iter().cloned()),
+            _ => referenced.extend(referenced_objects(&load_generation(layout, &digest)?.manifests)),
         }
     }
     Ok(referenced)

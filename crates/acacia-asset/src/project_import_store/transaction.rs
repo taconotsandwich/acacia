@@ -15,6 +15,7 @@ use crate::{
 
 use super::ProjectImportStore;
 use super::fence::{ExclusiveFenceInner, ProjectImportFenceGuard};
+use super::garbage_collection::{GenerationObjects, collect_unreferenced_objects};
 use super::layout::{
     GENERATION_FILE, MANIFESTS_DIR, REGISTRY_FILE, StoreLayout, create_confined_directory, optional_metadata,
     require_confined_directory, sync_directory,
@@ -45,6 +46,7 @@ pub struct ProjectImportWrite {
     layout: StoreLayout,
     transaction_id: String,
     base_generation_sha256: Option<Sha256Digest>,
+    base_objects: Option<GenerationObjects>,
     published_generation_sha256: Option<Sha256Digest>,
     staging_root: PathBuf,
     registry: AssetRegistry,
@@ -197,6 +199,7 @@ impl ProjectImportWrite {
     fn begin_locked(layout: StoreLayout, write_fence: ProjectImportFenceGuard) -> Result<Self, AssetRegistryError> {
         let snapshot = load_current(&layout)?;
         let base_generation_sha256 = snapshot.generation_sha256.clone();
+        let base_objects = GenerationObjects::of(&snapshot);
         let transaction_id = AssetId::new().to_string();
         create_confined_directory(&layout.project_root, &layout.staging())?;
         let staging_root = layout.staging().join(&transaction_id);
@@ -205,6 +208,7 @@ impl ProjectImportWrite {
             layout,
             transaction_id,
             base_generation_sha256,
+            base_objects,
             published_generation_sha256: None,
             staging_root,
             registry: snapshot.registry,
@@ -342,7 +346,7 @@ impl ProjectImportWrite {
                 "cannot collect project import objects after object publication has started".to_owned(),
             ));
         }
-        super::garbage_collection::collect_unreferenced_objects(&self.layout)
+        collect_unreferenced_objects(&self.layout, self.base_objects.as_ref())
     }
 
     fn verify_staged_object(&self, object: &PreparedObject) -> Result<(), AssetRegistryError> {

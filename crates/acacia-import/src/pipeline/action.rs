@@ -22,7 +22,12 @@ pub(crate) fn validate_action_request(
 ) -> Result<ValidatedActionRequest, AssetRegistryError> {
     let asset_root = canonical_asset_root(Path::new(request.asset_root()))?;
     let primary_path = canonical_existing_input(Path::new(request.source_path()), &asset_root, "primary source")?;
-    let primary_key = project_key_for_input(&primary_path, &asset_root)?;
+    let project_path = project_path_for_input(&primary_path, &asset_root)?;
+    let primary_key = if is_key_of(request.source_key(), &project_path) {
+        request.source_key().clone()
+    } else {
+        project_key(project_path)?
+    };
     if &primary_key != request.source_key() {
         return Err(AssetRegistryError::Import(format!(
             "primary source path `{}` resolves to `{primary_key}`, not declared key `{}`",
@@ -167,7 +172,21 @@ fn project_key_for_declared_input(path: &Path, asset_root: &Path) -> Result<Asse
     }
 }
 
+/// Whether `key` is the one `project_key` makes of `project_path`, seen
+/// without making it.
+fn is_key_of(key: &AssetKey, project_path: &str) -> bool {
+    key.scheme() == "project" && key.fragment().is_none() && key.path_without_scheme() == project_path
+}
+
+fn project_key(project_path: String) -> Result<AssetKey, AssetRegistryError> {
+    AssetKey::project(project_path).map_err(|error| AssetRegistryError::InvalidAssetKey(error.to_string()))
+}
+
 fn project_key_for_input(path: &Path, asset_root: &Path) -> Result<AssetKey, AssetRegistryError> {
+    project_key(project_path_for_input(path, asset_root)?)
+}
+
+fn project_path_for_input(path: &Path, asset_root: &Path) -> Result<String, AssetRegistryError> {
     let relative = path.strip_prefix(asset_root).map_err(|_| {
         AssetRegistryError::Import(format!(
             "import input `{}` is outside asset root `{}`",
@@ -182,8 +201,7 @@ fn project_key_for_input(path: &Path, asset_root: &Path) -> Result<AssetKey, Ass
         )));
     }
     let relative = super::paths::canonical_project_relative_path(relative, path, "import input")?;
-    let project_path = format!("assets/{relative}");
-    AssetKey::project(project_path).map_err(|error| AssetRegistryError::InvalidAssetKey(error.to_string()))
+    Ok(format!("assets/{relative}"))
 }
 
 fn canonical_missing_input(path: &Path, asset_root: &Path, kind: &str) -> Result<PathBuf, AssetRegistryError> {

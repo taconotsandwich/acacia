@@ -187,7 +187,9 @@ impl ProjectImportStore {
                     &plan.registry_source,
                     &plan.manifest_sources,
                 )?;
-                write.publish_generation(&plan.generation_sha256, &staged)?;
+                if !write.publish_generation(&plan.generation_sha256, &staged)? {
+                    write.open_generation(&plan.generation_sha256)?;
+                }
             }
             rebased.insert(original, plan.generation_sha256);
         }

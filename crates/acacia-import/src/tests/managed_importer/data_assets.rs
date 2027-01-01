@@ -287,7 +287,7 @@ fn build_game_data_and_importer() -> (tempfile::TempDir, PathBuf, ImporterFixtur
     write(&imp_dir.join("WeaponImporter.cs"), DATA_IMPORTER_SOURCE);
     write(
         &imp_dir.join("FixtureVersion.cs"),
-        "namespace Fixture.Import;\ninternal static class FixtureVersion { public const int Value = 1; }\n",
+        "namespace Fixture.Import;\ninternal static class FixtureVersion { public const string Value = \"1\"; }\n",
     );
     dotnet_build(&imp_csproj, &imp_dir, &[]);
     let imp_dll = imp_dir

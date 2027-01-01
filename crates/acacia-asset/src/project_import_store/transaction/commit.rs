@@ -258,6 +258,9 @@ impl ProjectImportWrite {
         Ok(generation)
     }
 
+    /// Move `staged_generation` into the store. False when the store holds a
+    /// generation of that digest: it stays as it is, for the caller to load
+    /// before relying on it.
     pub(super) fn publish_generation(
         &mut self,
         generation_sha256: &Sha256Digest,
@@ -266,7 +269,6 @@ impl ProjectImportWrite {
         create_confined_directory(&self.layout.project_root, &self.layout.generations())?;
         let destination = self.layout.generation(generation_sha256);
         if optional_metadata(&destination)?.is_some() {
-            load_generation(&self.layout, generation_sha256)?;
             return Ok(false);
         }
         std::fs::rename(staged_generation, &destination)?;

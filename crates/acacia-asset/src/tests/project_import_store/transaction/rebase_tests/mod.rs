@@ -109,6 +109,31 @@ fn rebasing_carries_an_independent_import_into_every_history_generation() {
 }
 
 #[test]
+fn rebasing_again_refuses_a_damaged_generation_it_published_before() {
+    let history = history();
+    let rebase = || {
+        ProjectImportStore::rebase_independent_history(
+            history.project.path(),
+            &history.before,
+            &history.current,
+            &history.generations(),
+            &BTreeSet::new(),
+        )
+    };
+    let rebased = rebase().expect("rebase").expect("independent history");
+    assert_eq!(rebase().expect("rebase again"), Some(rebased.clone()));
+    let damaged = history
+        .project
+        .path()
+        .join("caches/imports/generations")
+        .join(rebased[&history.historical].as_str())
+        .join("registry.toml");
+    std::fs::write(damaged, b"damaged").expect("damaged registry");
+
+    assert!(rebase().is_err());
+}
+
+#[test]
 fn rebasing_refuses_a_stale_current_generation_and_a_protected_source() {
     let history = history();
 
