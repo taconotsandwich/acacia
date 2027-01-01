@@ -31,6 +31,7 @@ impl ArchetypeTable {
             positions: self.positions.clone(),
             activity: self.activity.clone(),
             self_disabled: self.self_disabled,
+            in_hierarchy: self.in_hierarchy,
         }
     }
 }

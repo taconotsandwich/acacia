@@ -145,7 +145,10 @@ impl World {
             return true;
         }
 
-        self.cleanup_hierarchy_references_for_despawn(entity);
+        let (archetype_id, _) = self.entity_location(entity).expect("entity liveness checked above");
+        if self.archetypes.get(archetype_id).in_hierarchy() {
+            self.cleanup_hierarchy_references_for_despawn(entity);
+        }
 
         let meta = self.entities[entity.index() as usize];
         let archetype_id = meta.archetype_id;

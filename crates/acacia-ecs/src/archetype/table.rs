@@ -11,6 +11,7 @@ use crate::column::{
     ComponentSource, OwnedColumn, SplitBorrow, TypedColumn,
 };
 use crate::disable::Disabled;
+use crate::hierarchy::{Children, Parent};
 use crate::id_map::IdMap;
 use crate::query::ActivityPolicy;
 
@@ -43,6 +44,9 @@ pub struct ArchetypeTable {
     /// Whether `Disabled` is one of `component_types`. A table's components
     /// never change, and every row's activity asks this.
     pub(super) self_disabled: bool,
+    /// Whether `Parent` or `Children` is one of `component_types`, which every
+    /// despawn asks.
+    pub(super) in_hierarchy: bool,
 }
 
 impl ArchetypeTable {
@@ -86,6 +90,10 @@ impl ArchetypeTable {
             .filter(|id| registrations.get(id).expect("registered column").enableable)
             .collect();
         let self_disabled = component_types.contains(&ComponentTypeId::of::<Disabled>());
+        let in_hierarchy = !component_types.is_empty()
+            && [ComponentTypeId::of::<Parent>(), ComponentTypeId::of::<Children>()]
+                .iter()
+                .any(|link| component_types.contains(link));
         Self {
             enableable,
             id,
@@ -95,6 +103,7 @@ impl ArchetypeTable {
             positions,
             activity: ActivityBits::default(),
             self_disabled,
+            in_hierarchy,
         }
     }
 
@@ -510,6 +519,12 @@ impl ArchetypeTable {
     #[inline]
     pub(crate) fn is_self_disabled(&self) -> bool {
         self.self_disabled
+    }
+
+    /// Return `true` if this table stores entities with a parent or children.
+    #[inline]
+    pub(crate) fn in_hierarchy(&self) -> bool {
+        self.in_hierarchy
     }
 
     /// Return `true` if the entity at `row` is active in the hierarchy.
