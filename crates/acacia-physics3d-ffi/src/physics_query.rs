@@ -1,4 +1,4 @@
-use acacia_core::engine::ToScript;
+use acacia_core::Vector3;
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_physics3d::engine::resolve_query_filter_3d;
@@ -7,7 +7,6 @@ use acacia_physics3d::{PhysicsHit3D, PhysicsLayerMask, PhysicsSettings3D};
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::validation::{invalid_arg, require_finite_vec3};
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, checked_write, report};
-use glam::Vec3;
 
 use crate::ffi_types::{FfiPhysicsQueryFfi, FfiRaycastHitFfi};
 
@@ -47,8 +46,8 @@ fn physics_query_filter(world: &World, query: FfiPhysicsQueryFfi) -> Result<Phys
 impl From<PhysicsHit3D> for FfiRaycastHitFfi {
     fn from(hit: PhysicsHit3D) -> Self {
         Self {
-            point: hit.point.to_script(),
-            normal: hit.normal.to_script(),
+            point: hit.point,
+            normal: hit.normal,
             distance: hit.distance,
             entity: FfiEntity::from(hit.entity).0,
         }
@@ -82,7 +81,7 @@ pub extern "C" fn acacia_physics3d_get_gravity(out_gravity: Out<'_, FfiVec3>) ->
 pub extern "C" fn acacia_physics3d_set_gravity(gravity: In<'_, FfiVec3>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let gravity = match required(gravity) {
-            Ok(gravity) => require_finite_vec3(Vec3::from(*gravity), "gravity"),
+            Ok(gravity) => require_finite_vec3(Vector3::from(*gravity), "gravity"),
             Err(err) => return report("gravity", err),
         };
         let gravity = match gravity {

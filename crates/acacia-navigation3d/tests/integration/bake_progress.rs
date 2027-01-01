@@ -2,21 +2,21 @@
 //! quad with a callback that records every reported stage, then asserts
 //! the sequence and fraction monotonicity.
 
+use acacia_core::Vector3;
 use std::sync::{Arc, Mutex};
 
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation3d::BakeSurface;
 use acacia_navigation3d::bake::{BakeStage, NavMeshBakeSettings3D, NavMeshBuilder3D};
-use glam::Vec3;
 
 fn small_quad_builder() -> NavMeshBuilder3D {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(BakeSurface {
         vertices: vec![
-            Vec3::new(0.0, 0.0, 0.0),
-            Vec3::new(10.0, 0.0, 0.0),
-            Vec3::new(10.0, 0.0, 10.0),
-            Vec3::new(0.0, 0.0, 10.0),
+            Vector3::new(0.0, 0.0, 0.0),
+            Vector3::new(10.0, 0.0, 0.0),
+            Vector3::new(10.0, 0.0, 10.0),
+            Vector3::new(0.0, 0.0, 10.0),
         ],
         // Upward-facing winding in glam's right-handed coordinate system.
         indices: vec![0, 2, 1, 0, 3, 2],

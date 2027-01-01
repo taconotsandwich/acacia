@@ -6,13 +6,13 @@ use acacia_app::{PreparedSettingsApply, SettingsError, SettingsProvider};
 use acacia_binary::Table;
 #[cfg(any(feature = "authoring", test))]
 use acacia_binary::Value;
+use acacia_core::Vector2;
 use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, FixedTimestep, Resource};
 use acacia_physics_core::config::{
     fixed_update_delta, load_config_from_table, prepare_config_apply, validate_base_config,
 };
 #[cfg(any(feature = "authoring", test))]
 use acacia_physics_core::gravity_to_value_array;
-use glam::Vec2;
 use serde::Deserialize;
 #[cfg(any(feature = "authoring", test))]
 use serde::Serialize;
@@ -34,7 +34,7 @@ pub enum SimulationMode2D {
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(default, deny_unknown_fields)]
 pub struct PhysicsSettings2D {
-    pub gravity: Vec2,
+    pub gravity: Vector2,
     pub fixed_timestep: f32,
     pub simulation_mode: SimulationMode2D,
     pub velocity_iterations: u32,
@@ -44,7 +44,7 @@ pub struct PhysicsSettings2D {
 impl Default for PhysicsSettings2D {
     fn default() -> Self {
         Self {
-            gravity: Vec2::new(0.0, -9.81),
+            gravity: Vector2::new(0.0, -9.81),
             fixed_timestep: DEFAULT_FIXED_DELTA_SECS,
             simulation_mode: SimulationMode2D::FixedUpdate,
             velocity_iterations: 4,

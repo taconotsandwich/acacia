@@ -1,6 +1,5 @@
 use super::*;
-use crate::montage::Montage3D;
-use crate::montage::MontagePlayOptions;
+use crate::montage::{Montage3D, MontagePlayOptions};
 use acacia_animation_core::SlotReplacement;
 use acacia_core::playback::PlaybackStop;
 use acacia_curve::Ease;
@@ -15,8 +14,7 @@ fn make_layout() -> ParameterLayout {
 }
 
 fn make_montage() -> Montage3D {
-    use crate::montage::BlendParams;
-    use crate::montage::MontageSection3D;
+    use crate::montage::{BlendParams, MontageSection3D};
 
     Montage3D {
         slot: "UpperBody".to_string(),
@@ -198,7 +196,7 @@ fn typed_parameters_write_and_read_what_the_graph_declares() {
     assert!(animator.set_float(&acacia_animation_core::engine::animation_float_named("speed"), 2.5));
     assert!(animator.set_bool(&acacia_animation_core::engine::animation_bool_named("grounded"), true));
     assert!(animator.set_int(&acacia_animation_core::engine::animation_int_named("combo"), -3));
-    assert!(animator.set_vector3(&AnimationVector3::named("aim"), Vec3::new(1.0, 2.0, 3.0)));
+    assert!(animator.set_vector3(&AnimationVector3::named("aim"), Vector3::new(1.0, 2.0, 3.0)));
     assert!(animator.trigger(&acacia_animation_core::engine::animation_trigger_named("jump")));
 
     assert_eq!(
@@ -215,7 +213,7 @@ fn typed_parameters_write_and_read_what_the_graph_declares() {
     );
     assert_eq!(
         animator.get_vector3(&AnimationVector3::named("aim")),
-        Some(Vec3::new(1.0, 2.0, 3.0))
+        Some(Vec3::new(1.0, 2.0, 3.0)).to_script()
     );
     assert!(acacia_animation_core::engine::animation_parameters_triggers(&animator.parameters)[0]);
 }
@@ -230,7 +228,7 @@ fn typed_parameters_refuse_unknown_names_kinds_and_non_finite_values() {
     assert!(!animator.set_float(&acacia_animation_core::engine::animation_float_named("speed"), f32::NAN));
     assert!(!animator.set_bool(&acacia_animation_core::engine::animation_bool_named("speed"), true));
     assert!(!animator.set_int(&acacia_animation_core::engine::animation_int_named("missing"), 1));
-    assert!(!animator.set_vector3(&AnimationVector3::named("aim"), Vec3::splat(f32::INFINITY)));
+    assert!(!animator.set_vector3(&AnimationVector3::named("aim"), Vector3::splat(f32::INFINITY)));
     assert!(!animator.trigger(&acacia_animation_core::engine::animation_trigger_named("speed")));
 
     assert_eq!(
@@ -250,7 +248,10 @@ fn typed_parameters_refuse_unknown_names_kinds_and_non_finite_values() {
         None
     );
     assert_eq!(animator.get_vector3(&AnimationVector3::named("speed")), None);
-    assert_eq!(animator.get_vector3(&AnimationVector3::named("aim")), Some(Vec3::ZERO));
+    assert_eq!(
+        animator.get_vector3(&AnimationVector3::named("aim")),
+        Some(Vec3::ZERO).to_script()
+    );
 }
 
 #[test]
@@ -272,7 +273,7 @@ fn owned_typed_parameters_leave_with_their_owner() {
         true
     ));
     assert!(animator.set_owned_int(owner, &acacia_animation_core::engine::animation_int_named("combo"), 6));
-    assert!(animator.set_owned_vector3(owner, &AnimationVector3::named("aim"), Vec3::Y));
+    assert!(animator.set_owned_vector3(owner, &AnimationVector3::named("aim"), Vector3::UNIT_Y));
     assert!(!animator.set_owned_float(
         PlaybackOwner::NONE,
         &acacia_animation_core::engine::animation_float_named("speed"),
@@ -283,7 +284,10 @@ fn owned_typed_parameters_leave_with_their_owner() {
         animator.get_float(&acacia_animation_core::engine::animation_float_named("speed")),
         Some(4.0)
     );
-    assert_eq!(animator.get_vector3(&AnimationVector3::named("aim")), Some(Vec3::Y));
+    assert_eq!(
+        animator.get_vector3(&AnimationVector3::named("aim")),
+        Some(Vec3::Y).to_script()
+    );
 
     animator.release_owner(owner);
     assert_eq!(
@@ -298,7 +302,10 @@ fn owned_typed_parameters_leave_with_their_owner() {
         animator.get_int(&acacia_animation_core::engine::animation_int_named("combo")),
         Some(0)
     );
-    assert_eq!(animator.get_vector3(&AnimationVector3::named("aim")), Some(Vec3::ZERO));
+    assert_eq!(
+        animator.get_vector3(&AnimationVector3::named("aim")),
+        Some(Vec3::ZERO).to_script()
+    );
 }
 
 #[test]

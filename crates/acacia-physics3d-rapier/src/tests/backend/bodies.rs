@@ -57,7 +57,7 @@
         let entity = Entity::new(20, 1);
         world.insert_body(entity, make_kinematic_body());
 
-        let target = Vec3::new(5.0, 10.0, 3.0);
+        let target = Vector3::new(5.0, 10.0, 3.0);
         world.move_position(entity, target);
 
         let body = world.body(entity).unwrap();
@@ -85,7 +85,7 @@
         let entity = Entity::new(21, 1);
         world.insert_body(entity, make_dynamic_body());
 
-        world.move_position(entity, Vec3::new(99.0, 99.0, 99.0));
+        world.move_position(entity, Vector3::new(99.0, 99.0, 99.0));
 
         let body = world.body(entity).unwrap();
         let pos = body.position().translation;
@@ -101,7 +101,7 @@
         let entity = Entity::new(22, 1);
         world.insert_body(entity, make_kinematic_body());
 
-        let target = glam::Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+        let target = acacia_core::Quaternion::create_from_axis_angle(Vector3::UNIT_Y, std::f32::consts::FRAC_PI_2);
         world.move_rotation(entity, target);
 
         let body = world.body(entity).unwrap();
@@ -121,8 +121,9 @@
         let entity = Entity::new(23, 1);
         world.insert_body(entity, make_kinematic_body());
 
-        let target_position = Vec3::new(5.0, 10.0, 3.0);
-        let target_rotation = glam::Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+        let target_position = Vector3::new(5.0, 10.0, 3.0);
+        let target_rotation =
+            acacia_core::Quaternion::create_from_axis_angle(Vector3::UNIT_Y, std::f32::consts::FRAC_PI_2);
         world.move_position(entity, target_position);
         world.move_rotation(entity, target_rotation);
 
@@ -271,8 +272,8 @@
         step_world(&mut world, 1);
 
         let hit = world.raycast(
-            Vec3::ZERO,
-            Vec3::Z,
+            Vector3::ZERO,
+            Vector3::UNIT_Z,
             100.0,
             acacia_physics3d::queries::PhysicsQueryFilter3D {
                 layers: Some(acacia_physics3d::PhysicsLayerMask::new(Group::GROUP_1.bits())),
@@ -301,8 +302,8 @@
         step_world(&mut world, 1);
 
         let hit = world.raycast(
-            Vec3::ZERO,
-            Vec3::Z,
+            Vector3::ZERO,
+            Vector3::UNIT_Z,
             100.0,
             acacia_physics3d::queries::PhysicsQueryFilter3D {
                 layers: Some(acacia_physics3d::PhysicsLayerMask::new(Group::GROUP_1.bits())),

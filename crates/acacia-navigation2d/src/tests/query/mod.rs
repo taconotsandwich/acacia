@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToGlam;
 
 fn square(min: Vec2) -> (Vec<Vec2>, u8) {
     (vec![min, min + Vec2::X, min + Vec2::ONE, min + Vec2::Y], 0)
@@ -34,7 +35,7 @@ fn two_rows() -> NavMeshQuery2D {
 fn assert_waypoints(path: &NavPath2D, expected: &[Vec2]) {
     assert_eq!(path.waypoints().len(), expected.len(), "{path:?}");
     for (waypoint, expected) in path.waypoints().iter().zip(expected) {
-        assert!(waypoint.abs_diff_eq(*expected, 1e-5), "{path:?}");
+        assert!(waypoint.to_glam().abs_diff_eq(*expected, 1e-5), "{path:?}");
     }
 }
 
@@ -120,8 +121,8 @@ fn samples_the_closest_point_with_its_polygon() {
     assert_eq!(
         query.sample_position(Vec2::new(0.5, 0.5), 1.0),
         Some(NavMeshHit2D {
-            position: Vec2::new(0.5, 0.5),
-            normal: Vec2::ZERO,
+            position: Vector2::new(0.5, 0.5),
+            normal: Vector2::ZERO,
             distance: 0.0,
             polygon_index: 0,
             area: NavAreaId(0),
@@ -130,8 +131,8 @@ fn samples_the_closest_point_with_its_polygon() {
     assert_eq!(
         query.sample_position(Vec2::new(1.5, 1.5), 1.0),
         Some(NavMeshHit2D {
-            position: Vec2::new(1.5, 1.0),
-            normal: Vec2::Y,
+            position: Vector2::new(1.5, 1.0),
+            normal: Vector2::UNIT_Y,
             distance: 0.5,
             polygon_index: 1,
             area: NavAreaId(3),

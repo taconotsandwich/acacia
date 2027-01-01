@@ -3,8 +3,7 @@
 //! rapier floor built in a `RapierBackend2D`, so they belong to the backend
 //! crate. The pure buffer / shape-mapping tests stay in the API crate.
 
-use acacia_core::Entity;
-use glam::Vec2;
+use acacia_core::{Entity, Vector2};
 
 use acacia_physics_core::CollisionFlags;
 use acacia_physics2d::systems::character::resolve_motion;
@@ -15,9 +14,9 @@ use crate::backend::RapierBackend2D;
 #[test]
 fn resolve_motion_no_obstacles() {
     let controller = CharacterController2D::default();
-    let physics_world = PhysicsWorld2D::from_backend(Box::new(RapierBackend2D::new()), Vec2::new(0.0, -9.81));
-    let motion = Vec2::new(1.0, 0.0);
-    let start = Vec2::ZERO;
+    let physics_world = PhysicsWorld2D::from_backend(Box::new(RapierBackend2D::new()), Vector2::new(0.0, -9.81));
+    let motion = Vector2::new(1.0, 0.0);
+    let start = Vector2::ZERO;
 
     let (new_pos, flags, ground_entity, _ground_normal) =
         resolve_motion(&controller, start, motion, &physics_world, None);
@@ -33,7 +32,7 @@ fn make_floor_world() -> (PhysicsWorld2D, Entity) {
 
     let mut backend = RapierBackend2D::new();
     let entity = Entity::new(5, 1);
-    let body = RigidBodyBuilder::fixed().translation(Vec2::new(0.0, -1.0)).build();
+    let body = RigidBodyBuilder::fixed().translation(Vector2::new(0.0, -1.0)).build();
     let body_handle = backend.core.rigid_body_set.insert(body);
     // Half-extents 10 x 1, centered at y = -1, so the top edge is at y = 0.
     let collider = ColliderBuilder::cuboid(10.0, 1.0).build();
@@ -42,12 +41,9 @@ fn make_floor_world() -> (PhysicsWorld2D, Entity) {
         .collider_set
         .insert_with_parent(collider, body_handle, &mut backend.core.rigid_body_set);
     backend.core.collider_to_entity.insert(ch, entity);
-    // `Vec2` in this function resolves to rapier's glam (via the `use
-    // rapier2d::prelude::*` above); these two calls take the engine's glam
-    // type, so qualify them explicitly.
-    backend.step_simulation(1.0 / 60.0, glam::Vec2::ZERO);
+    backend.step_simulation(1.0 / 60.0, acacia_core::Vector2::ZERO);
     (
-        PhysicsWorld2D::from_backend(Box::new(backend), glam::Vec2::ZERO),
+        PhysicsWorld2D::from_backend(Box::new(backend), acacia_core::Vector2::ZERO),
         entity,
     )
 }
@@ -58,15 +54,15 @@ fn make_floor_world() -> (PhysicsWorld2D, Entity) {
 #[test]
 fn penetrating_box_escapes_and_walks_2d() {
     let (world, _floor) = make_floor_world();
-    let half = Vec2::new(0.4, 0.9);
+    let half = Vector2::new(0.4, 0.9);
     let controller = CharacterController2D {
         shape: CharacterShape2D::Box { half_extents: half },
         step_height: 0.0,
         ..CharacterController2D::default()
     };
     let rest_y = half.y; // bottom edge rests on the floor at y = 0.
-    let mut position = Vec2::new(0.0, rest_y - 0.45);
-    let walk = Vec2::new(0.2, 0.0);
+    let mut position = Vector2::new(0.0, rest_y - 0.45);
+    let walk = Vector2::new(0.2, 0.0);
 
     let mut total_x = 0.0;
     let mut escaped = false;
@@ -93,8 +89,8 @@ fn resting_contact_does_not_jitter_2d() {
     let (world, _floor) = make_floor_world();
     let controller = CharacterController2D::default();
     let rest_y = 0.8;
-    let mut position = Vec2::new(0.0, rest_y + controller.skin_width);
-    let walk = Vec2::new(0.05, 0.0);
+    let mut position = Vector2::new(0.0, rest_y + controller.skin_width);
+    let walk = Vector2::new(0.05, 0.0);
 
     let mut min_y = f32::MAX;
     let mut max_y = f32::MIN;
@@ -117,8 +113,8 @@ fn slow_rise_is_not_snapped_to_ground_2d() {
     let (world, _floor) = make_floor_world();
     let controller = CharacterController2D::default();
     let rest_y = 0.8;
-    let start = Vec2::new(0.0, rest_y + controller.skin_width);
-    let motion = Vec2::new(0.0, 0.03);
+    let start = Vector2::new(0.0, rest_y + controller.skin_width);
+    let motion = Vector2::new(0.0, 0.03);
 
     let (new_pos, flags, ground_entity, _ground_normal) = resolve_motion(&controller, start, motion, &world, None);
 
@@ -138,8 +134,8 @@ fn lateral_motion_still_snaps_to_ground_2d() {
     let controller = CharacterController2D::default();
     let rest_y = 0.8;
     let settle_y = rest_y + controller.skin_width;
-    let start = Vec2::new(0.0, rest_y + 0.05);
-    let motion = Vec2::new(0.1, 0.0);
+    let start = Vector2::new(0.0, rest_y + 0.05);
+    let motion = Vector2::new(0.1, 0.0);
 
     let (new_pos, flags, ground_entity, _ground_normal) = resolve_motion(&controller, start, motion, &world, None);
 
@@ -160,8 +156,8 @@ fn descent_still_snaps_to_ground_2d() {
     let controller = CharacterController2D::default();
     let rest_y = 0.8;
     let settle_y = rest_y + controller.skin_width;
-    let start = Vec2::new(0.0, rest_y + 0.05);
-    let motion = Vec2::new(0.0, -0.02);
+    let start = Vector2::new(0.0, rest_y + 0.05);
+    let motion = Vector2::new(0.0, -0.02);
 
     let (new_pos, flags, ground_entity, _ground_normal) = resolve_motion(&controller, start, motion, &world, None);
 

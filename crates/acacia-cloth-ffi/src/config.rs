@@ -1,6 +1,7 @@
 use acacia_cloth::{Cloth, engine};
+use acacia_core::Vector3;
+use acacia_core::engine::ToGlam;
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use glam::Vec3;
 
 use super::common::{reject_error, write_cloth, write_cloth_infallible};
 
@@ -57,13 +58,13 @@ pub extern "C" fn acacia_cloth_set_damping(entity: FfiEntity, value: f32) -> Sta
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_external_acceleration(entity: FfiEntity, x: f32, y: f32, z: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let value = Vec3::new(x, y, z);
-        if let Err(err) = engine::check_set_external_acceleration(&Cloth::default(), value) {
+        let value = Vector3::new(x, y, z);
+        if let Err(err) = engine::check_set_external_acceleration(&Cloth::default(), value.to_glam()) {
             return reject_error(err);
         }
         write_cloth(
             entity,
-            |cloth| engine::check_set_external_acceleration(cloth, value),
+            |cloth| engine::check_set_external_acceleration(cloth, value.to_glam()),
             engine::apply_set_external_acceleration,
         )
     })
@@ -74,13 +75,13 @@ pub extern "C" fn acacia_cloth_set_external_acceleration(entity: FfiEntity, x: f
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_gravity(entity: FfiEntity, x: f32, y: f32, z: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let value = Vec3::new(x, y, z);
-        if let Err(err) = engine::check_set_gravity(&Cloth::default(), value) {
+        let value = Vector3::new(x, y, z);
+        if let Err(err) = engine::check_set_gravity(&Cloth::default(), value.to_glam()) {
             return reject_error(err);
         }
         write_cloth(
             entity,
-            |cloth| engine::check_set_gravity(cloth, value),
+            |cloth| engine::check_set_gravity(cloth, value.to_glam()),
             engine::apply_set_gravity,
         )
     })

@@ -2,6 +2,7 @@
 //! avoid via RVO instead of penetrating.
 
 use acacia_app::{App, Time};
+use acacia_core::Vector3;
 use acacia_core::engine::ToScript;
 use acacia_ecs::{FixedTimestep, Transform3D};
 use acacia_navigation::agent_type::NavAgentTypeId;
@@ -136,7 +137,7 @@ fn two_agents_walking_through_each_other_avoid() {
     agent_a.set_avoidance_enabled(true);
     agent_a.set_avoidance_priority(50);
     agent_a.set_acceleration(100.0);
-    agent_a.set_destination(Vec3::new(18.0, 0.0, 10.0));
+    agent_a.set_destination(Vector3::new(18.0, 0.0, 10.0));
 
     let mut agent_b = NavMeshAgent3D::default();
     agent_b.set_speed(3.0);
@@ -144,7 +145,7 @@ fn two_agents_walking_through_each_other_avoid() {
     agent_b.set_avoidance_enabled(true);
     agent_b.set_avoidance_priority(50);
     agent_b.set_acceleration(100.0);
-    agent_b.set_destination(Vec3::new(2.0, 0.0, 10.0));
+    agent_b.set_destination(Vector3::new(2.0, 0.0, 10.0));
 
     let a = spawn_agent(&mut app, Vec3::new(2.0, 0.0, 10.0), agent_a);
     let b = spawn_agent(&mut app, Vec3::new(18.0, 0.0, 10.0), agent_b);

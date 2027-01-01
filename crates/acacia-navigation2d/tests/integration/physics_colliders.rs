@@ -1,5 +1,5 @@
 use acacia_app::{App, Time};
-use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::engine::{ToGlam, ToScript, script_slice};
 use acacia_core::{BodyType, Entity, Vector2};
 use acacia_ecs::{Children, CollisionFilter, FixedTimestep, Parent, WorldTransform2D};
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
@@ -41,7 +41,7 @@ fn app() -> App {
 fn surface(app: &mut App) -> Entity {
     let entity = app.world.spawn();
     app.world
-        .add_component(entity, NavMeshSurface2D::default().with_outline(room()));
+        .add_component(entity, NavMeshSurface2D::default().with_outline(room().to_script()));
     entity
 }
 
@@ -79,7 +79,7 @@ fn closed_shapes_keep_their_outlines_offsets_and_world_transforms() {
         ),
         (
             ColliderShape2D::Box {
-                half_extents: Vec2::new(2.0, 0.5),
+                half_extents: Vector2::new(2.0, 0.5),
             },
             Vec2::new(1.8, 0.3),
             Vec2::new(0.0, 0.8),
@@ -103,12 +103,12 @@ fn closed_shapes_keep_their_outlines_offsets_and_world_transforms() {
         (
             ColliderShape2D::Polygon {
                 vertices: vec![
-                    Vec2::new(-1.0, -1.0),
-                    Vec2::new(1.0, -1.0),
-                    Vec2::new(1.0, 0.0),
-                    Vec2::ZERO,
-                    Vec2::new(0.0, 1.0),
-                    Vec2::new(-1.0, 1.0),
+                    Vector2::new(-1.0, -1.0),
+                    Vector2::new(1.0, -1.0),
+                    Vector2::new(1.0, 0.0),
+                    Vector2::ZERO,
+                    Vector2::new(0.0, 1.0),
+                    Vector2::new(-1.0, 1.0),
                 ],
             },
             Vec2::new(-0.5, 0.5),
@@ -129,7 +129,7 @@ fn closed_shapes_keep_their_outlines_offsets_and_world_transforms() {
         app.world
             .get_component_mut::<Collider2D>(entity)
             .unwrap()
-            .set_offset(offset);
+            .set_offset(offset.to_script());
         bake(&mut app);
         assert!(!contains(
             &app,
@@ -151,14 +151,14 @@ fn edge_colliders_are_open_barriers_grown_by_the_agent_radius() {
     let entity = collider(
         &mut app,
         ColliderShape2D::Edge {
-            points: vec![Vec2::new(-2.0, 0.0), Vec2::ZERO, Vec2::new(0.0, 2.0)],
+            points: vec![Vector2::new(-2.0, 0.0), Vector2::ZERO, Vector2::new(0.0, 2.0)],
         },
         Vec2::new(3.0, 4.0),
     );
     app.world
         .get_component_mut::<Collider2D>(entity)
         .unwrap()
-        .set_offset(Vec2::new(0.0, 1.0));
+        .set_offset(Vector2::new(0.0, 1.0));
     bake(&mut app);
     assert!(!contains(&app, Vec2::new(2.0, 5.1)));
     assert!(!contains(&app, Vec2::new(3.1, 6.0)));
@@ -166,7 +166,7 @@ fn edge_colliders_are_open_barriers_grown_by_the_agent_radius() {
     let hit = app
         .world
         .resource::<NavigationWorld2D>()
-        .raycast(Vec2::new(2.0, 4.0), Vec2::new(2.0, 6.0), NavAgentTypeId(0))
+        .raycast(Vector2::new(2.0, 4.0), Vector2::new(2.0, 6.0), NavAgentTypeId(0))
         .expect("the ray leaves the navmesh at the collider");
     assert!(hit.position.y < 5.0);
 }
@@ -249,7 +249,7 @@ fn rooted_sources_exclude_outside_colliders_and_direct_collection_uses_its_mask(
     assert!(mesh.locate(Vec2::new(8.0, 0.0)).is_some());
     for mask in [0, 1] {
         builder.clear();
-        builder.add_outline(&room(), NavAreaId(0));
+        builder.add_outline(script_slice(&room()), NavAreaId(0));
         acacia_navigation2d::physics::collect_collider_obstacles(&app.world, mask, &mut builder);
         let mesh = engine::builder_bake(&builder, &agent, &NavMeshBakeSettings2D::default()).unwrap();
         assert_eq!(mesh.locate(Vec2::ZERO).is_none(), mask == 1);
@@ -294,7 +294,7 @@ fn auto_bake_tracks_collider_changes_and_removal() {
     app.world.add_component(
         entity,
         Collider2D::default().with_shape(ColliderShape2D::Box {
-            half_extents: Vec2::splat(2.0),
+            half_extents: Vector2::splat(2.0),
         }),
     );
     tick(&mut app);

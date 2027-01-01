@@ -30,12 +30,12 @@ fn assert_affine_close(actual: Affine2, expected: Affine2) {
 #[test]
 fn bone_pose_to_affine_matches_node_pose_and_applies_shear() {
     let trs = NodePose2D::new(Vector2::new(12.0, -5.0), 0.35, Vector2::new(2.0, 3.0));
-    let unsheared = BonePose2D::new(trs, Vec2::ZERO);
+    let unsheared = BonePose2D::new(trs, Vector2::ZERO);
     assert_affine_close(unsheared.to_affine(), trs.to_matrix().to_glam());
 
     let sheared = BonePose2D::new(
         NodePose2D::new(Vector2::ZERO, 0.0, Vector2::ONE),
-        Vec2::new(0.25, -0.15),
+        Vector2::new(0.25, -0.15),
     );
     let m = sheared.to_affine().matrix2;
     assert_vec2_close(m.x_axis, Vec2::new(0.25_f32.cos(), 0.25_f32.sin()));
@@ -47,7 +47,10 @@ fn compute_bone_world_affine_implements_all_five_inherit_modes_and_flips() {
     let parent = NodePose2D::new(Vector2::new(10.0, 20.0), FRAC_PI_2, Vector2::new(2.0, 4.0))
         .to_matrix()
         .to_glam();
-    let child = BonePose2D::new(NodePose2D::new(Vector2::new(3.0, 1.0), 0.0, Vector2::ONE), Vec2::ZERO);
+    let child = BonePose2D::new(
+        NodePose2D::new(Vector2::new(3.0, 1.0), 0.0, Vector2::ONE),
+        Vector2::ZERO,
+    );
 
     let expected_pos = parent.transform_point2(Vec2::new(3.0, 1.0));
     assert_vec2_close(expected_pos, Vec2::new(6.0, 26.0));
@@ -96,7 +99,7 @@ fn compute_bone_world_affine_implements_all_five_inherit_modes_and_flips() {
     // Skeleton root flip_x mirrors X translation and X row.
     let root_pose = BonePose2D::new(
         NodePose2D::new(Vector2::new(5.0, 7.0), FRAC_PI_4, Vector2::ONE),
-        Vec2::ZERO,
+        Vector2::ZERO,
     );
     let flipped_root = compute_bone_world_affine(root_pose, BoneInheritMode::Normal, None, true, false);
     assert_vec2_close(flipped_root.translation, Vec2::new(-5.0, 7.0));
@@ -122,7 +125,10 @@ fn pose_instance_tracks_skin_required_activity_draw_order_and_attachment_fallbac
     let setup_bone5 = pose.bone_world_affine(5).unwrap();
     assert!(pose.set_bone_local_pose(
         5,
-        BonePose2D::new(NodePose2D::new(Vector2::new(99.0, 0.0), 0.0, Vector2::ONE), Vec2::ZERO)
+        BonePose2D::new(
+            NodePose2D::new(Vector2::new(99.0, 0.0), 0.0, Vector2::ONE),
+            Vector2::ZERO
+        )
     ));
     let mut invoked_ops = Vec::new();
     pose.evaluate_world_transforms_with(&skeleton, |_, op| invoked_ops.push(op));
@@ -147,7 +153,7 @@ fn pose_instance_tracks_skin_required_activity_draw_order_and_attachment_fallbac
                 slot: 2,
                 name: "bow".to_owned(),
                 attachment: Attachment2D::Point(PointAttachment2D {
-                    position: Vec2::new(7.0, 3.0),
+                    position: Vector2::new(7.0, 3.0),
                     rotation: 0.5,
                 }),
             }],
@@ -181,7 +187,7 @@ fn pose_instance_tracks_skin_required_activity_draw_order_and_attachment_fallbac
                 slot: 2,
                 name: "bow".to_owned(),
                 attachment: Attachment2D::Point(PointAttachment2D {
-                    position: Vec2::new(42.0, 0.0),
+                    position: Vector2::new(42.0, 0.0),
                     rotation: 0.0,
                 }),
             }],
@@ -192,11 +198,11 @@ fn pose_instance_tracks_skin_required_activity_draw_order_and_attachment_fallbac
     custom.add_skin(&override_skin).unwrap();
 
     match pose.resolve_slot_attachment(&skeleton, 2, Some(&cape_skin), Some(&custom)) {
-        Some(ResolvedAttachment2D::Point(pt)) => assert_vec2_close(pt.position, Vec2::new(42.0, 0.0)),
+        Some(ResolvedAttachment2D::Point(pt)) => assert_vec2_close(pt.position.to_glam(), Vec2::new(42.0, 0.0)),
         other => panic!("expected runtime skin point override, got {other:?}"),
     }
     match pose.resolve_slot_attachment(&skeleton, 2, Some(&cape_skin), None) {
-        Some(ResolvedAttachment2D::Point(pt)) => assert_vec2_close(pt.position, Vec2::new(7.0, 3.0)),
+        Some(ResolvedAttachment2D::Point(pt)) => assert_vec2_close(pt.position.to_glam(), Vec2::new(7.0, 3.0)),
         other => panic!("expected active skin point override, got {other:?}"),
     }
     assert!(matches!(
@@ -223,11 +229,17 @@ fn pose_deforms_local_and_weighted_vertices_and_evaluates_regions_points_and_col
     // Zero out rotations and set bone 1 at (10, 20), bone 2 at local (30, 0) -> world (40, 20).
     pose.set_bone_local_pose(
         1,
-        BonePose2D::new(NodePose2D::new(Vector2::new(10.0, 20.0), 0.0, Vector2::ONE), Vec2::ZERO),
+        BonePose2D::new(
+            NodePose2D::new(Vector2::new(10.0, 20.0), 0.0, Vector2::ONE),
+            Vector2::ZERO,
+        ),
     );
     pose.set_bone_local_pose(
         2,
-        BonePose2D::new(NodePose2D::new(Vector2::new(30.0, 0.0), 0.0, Vector2::ONE), Vec2::ZERO),
+        BonePose2D::new(
+            NodePose2D::new(Vector2::new(30.0, 0.0), 0.0, Vector2::ONE),
+            Vector2::ZERO,
+        ),
     );
     pose.evaluate_world_transforms(&skeleton);
 
@@ -241,7 +253,7 @@ fn pose_deforms_local_and_weighted_vertices_and_evaluates_regions_points_and_col
         .compute_point_pose(
             2,
             PointAttachment2D {
-                position: Vec2::new(5.0, -3.0),
+                position: Vector2::new(5.0, -3.0),
                 rotation: 0.5,
             },
         )
@@ -292,7 +304,10 @@ fn pose_composes_bone_transforms_with_ecs_transform2d_and_preserves_y_flip() {
     let mut pose = SkeletonPose2D::new(&skeleton);
     pose.set_bone_local_pose(
         1,
-        BonePose2D::new(NodePose2D::new(Vector2::new(10.0, 5.0), 0.2, Vector2::ONE), Vec2::ZERO),
+        BonePose2D::new(
+            NodePose2D::new(Vector2::new(10.0, 5.0), 0.2, Vector2::ONE),
+            Vector2::ZERO,
+        ),
     );
     pose.evaluate_world_transforms(&skeleton);
 

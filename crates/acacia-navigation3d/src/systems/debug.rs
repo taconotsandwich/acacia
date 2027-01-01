@@ -1,7 +1,7 @@
 //! 3D agent and obstacle overlays appended to the shared navmesh debug draw.
 
-use acacia_core::Entity;
 use acacia_core::engine::ToGlam;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, WorldTransform3D};
 use acacia_navigation::debug::{
@@ -39,13 +39,13 @@ pub fn nav_debug_draw_3d(
     ) {
         for (entity, agent, transform) in agents.iter() {
             let preferred = match avoidance.simulation.preferred_velocity(entity) {
-                Some(velocity) => Vec3::new(velocity.x, 0.0, velocity.y),
+                Some(velocity) => Vector3::new(velocity.x, 0.0, velocity.y),
                 None => agent.desired_velocity(),
             };
             push_agent_debug(
                 NavDebugPlane::Xz,
                 flags,
-                transform.position().to_glam(),
+                transform.position(),
                 &agent.state,
                 agent.radius,
                 preferred,
@@ -93,7 +93,7 @@ fn push_obstacle_carve(center: Vec3, shape: &ObstacleShape3D, agent_radius: f32,
 use acacia_navigation::debug::next_waypoint_point;
 
 #[cfg(test)]
-fn next_waypoint(agent: &NavMeshAgent3D, position: Vec3) -> Option<Vec3> {
+fn next_waypoint(agent: &NavMeshAgent3D, position: Vector3) -> Option<Vector3> {
     next_waypoint_point(&agent.state, position)
 }
 

@@ -1,3 +1,5 @@
+use acacia_core::Vector3;
+use acacia_core::engine::{ToGlam, glam_slice};
 use acacia_ecs::World;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::debug::{NavDebugConfig, NavDebugDrawBuffer};
@@ -6,7 +8,6 @@ use acacia_navigation3d::{NavBvh, NavigationWorld3D};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiVec3, StatusCode};
-use glam::Vec3;
 
 use crate::navigation_debug::{FfiNavMeshStats3D, acacia_nav3d_get_stats, acacia_nav3d_loaded_agent_types};
 use acacia_ffi_abi::{Out, out_value};
@@ -14,9 +15,9 @@ use acacia_navigation::agent_type::NavAgentTypeId;
 
 fn simple_nav_mesh() -> NavMesh3D {
     let vertices = vec![
-        Vec3::new(0.0, 0.0, 0.0),
-        Vec3::new(1.0, 0.0, 0.0),
-        Vec3::new(0.0, 0.0, 1.0),
+        Vector3::new(0.0, 0.0, 0.0),
+        Vector3::new(1.0, 0.0, 0.0),
+        Vector3::new(0.0, 0.0, 1.0),
     ];
     let mut poly = NavMeshPolygon3D::default();
     poly.vertex_indices[..3].copy_from_slice(&[0, 1, 2]);
@@ -24,9 +25,9 @@ fn simple_nav_mesh() -> NavMesh3D {
     poly.area = AREA_WALKABLE;
     let polys = vec![poly];
     let areas = vec![AREA_WALKABLE];
-    let bvh = NavBvh::build(&polys, &vertices);
+    let bvh = NavBvh::build(&polys, glam_slice(&vertices));
     let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
-    mesh.set_for_test(vertices, polys, areas, bvh);
+    mesh.set_for_test(vertices.to_glam(), polys, areas, bvh);
     mesh
 }
 

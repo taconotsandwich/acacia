@@ -1,10 +1,11 @@
 //! World-space UI placement math, raster pixel metrics, and UI render feature
 //! registration onto `acacia-render` pipelines.
 
-use acacia_core::engine::ToGlam;
 use std::collections::HashMap;
 
 use acacia_core::Entity;
+#[cfg(feature = "dimension-3d")]
+use acacia_core::engine::ToGlam;
 use acacia_ecs::World;
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::{

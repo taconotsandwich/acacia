@@ -1,8 +1,7 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_ffi_abi::{ArgError, In, Out};
 use acacia_scripting_core::ffi::validation::require_finite;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
-use glam::Vec2;
 
 use super::access::{finite_vec2, read_body, write_body};
 
@@ -22,7 +21,7 @@ pub extern "C" fn acacia_rigidbody2d_get_linear_velocity(entity: FfiEntity, out:
             |physics| physics.linear_velocity(entity),
         ) {
             Ok(velocity) => {
-                out.write(FfiVec2::from(velocity.unwrap_or(Vec2::ZERO)));
+                out.write(FfiVec2::from(velocity.unwrap_or(Vector2::ZERO)));
                 StatusCode::Ok
             }
             Err(status) => status,

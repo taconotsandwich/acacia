@@ -1,16 +1,15 @@
 use super::*;
-use acacia_core::engine::ToGlam;
 
 /// Drop a radius-0.3 ball from `start` onto a static body carrying `shape`
 /// at the origin, step `ticks` frames, and return the ball's final position
 /// and whether it ever entered contact with the shape.
-fn drop_ball_onto(shape: Collider2D, start: Vec2, ticks: u32) -> (Vec2, bool) {
+fn drop_ball_onto(shape: Collider2D, start: Vector2, ticks: u32) -> (Vector2, bool) {
     let mut app = new_app();
 
     let ground = app.world.spawn();
     app.world.insert(ground, make_static());
     app.world.insert(ground, shape);
-    insert_transform_2d(&mut app.world, ground, Vec2::ZERO);
+    insert_transform_2d(&mut app.world, ground, Vector2::ZERO);
 
     let ball = app.world.spawn();
     app.world.insert(ball, make_dynamic(1.0));
@@ -25,7 +24,7 @@ fn drop_ball_onto(shape: Collider2D, start: Vec2, ticks: u32) -> (Vec2, bool) {
             .any(|(_, _, kind)| *kind == "Enter");
     }
     let position = app.world.get::<WorldTransform2D>(ball).unwrap().position();
-    (position.to_glam(), touched)
+    (position, touched)
 }
 
 // -------------------------------------------------------------------------
@@ -38,9 +37,9 @@ fn edge_polyline_stops_a_ball_on_its_second_segment() {
     // The first segment slopes down from (-4, 3) to the origin and covers
     // only x <= 0; the second runs flat along y = 0 out to x = 4.
     let edge = collider(ColliderShape2D::Edge {
-        points: vec![Vec2::new(-4.0, 3.0), Vec2::new(0.0, 0.0), Vec2::new(4.0, 0.0)],
+        points: vec![Vector2::new(-4.0, 3.0), Vector2::new(0.0, 0.0), Vector2::new(4.0, 0.0)],
     });
-    let (rest, touched) = drop_ball_onto(edge, Vec2::new(2.0, 5.0), 240);
+    let (rest, touched) = drop_ball_onto(edge, Vector2::new(2.0, 5.0), 240);
 
     assert!(touched, "the ball should Enter contact with the polyline");
     assert!(
@@ -65,20 +64,20 @@ fn ball_falls_into_the_notch_of_a_concave_polygon() {
     // down from the top centre, so the notch floor sits at y = 1 and the
     // rims at y = 3.
     let ccw = vec![
-        Vec2::new(-3.0, 0.0),
-        Vec2::new(3.0, 0.0),
-        Vec2::new(3.0, 3.0),
-        Vec2::new(1.0, 3.0),
-        Vec2::new(1.0, 1.0),
-        Vec2::new(-1.0, 1.0),
-        Vec2::new(-1.0, 3.0),
-        Vec2::new(-3.0, 3.0),
+        Vector2::new(-3.0, 0.0),
+        Vector2::new(3.0, 0.0),
+        Vector2::new(3.0, 3.0),
+        Vector2::new(1.0, 3.0),
+        Vector2::new(1.0, 1.0),
+        Vector2::new(-1.0, 1.0),
+        Vector2::new(-1.0, 3.0),
+        Vector2::new(-3.0, 3.0),
     ];
-    let cw: Vec<Vec2> = ccw.iter().rev().copied().collect();
+    let cw: Vec<Vector2> = ccw.iter().rev().copied().collect();
 
     for (winding, vertices) in [("counter-clockwise", ccw), ("clockwise", cw)] {
         let shape = collider(ColliderShape2D::Polygon { vertices });
-        let (rest, touched) = drop_ball_onto(shape, Vec2::new(0.0, 5.0), 240);
+        let (rest, touched) = drop_ball_onto(shape, Vector2::new(0.0, 5.0), 240);
 
         assert!(touched, "{winding}: the ball should Enter contact with the polygon");
         assert!(
@@ -116,13 +115,13 @@ fn self_intersecting_polygon_is_skipped_with_a_warning() {
     let bowtie = Entity::new(1, 0);
     let outline = collider(ColliderShape2D::Polygon {
         vertices: vec![
-            Vec2::new(-1.0, -1.0),
-            Vec2::new(1.0, 1.0),
-            Vec2::new(1.0, -1.0),
-            Vec2::new(-1.0, 1.0),
+            Vector2::new(-1.0, -1.0),
+            Vector2::new(1.0, 1.0),
+            Vector2::new(1.0, -1.0),
+            Vector2::new(-1.0, 1.0),
         ],
     });
-    backend.sync_entity(bowtie, &make_static(), Vec2::ZERO, 0.0, Some(&outline));
+    backend.sync_entity(bowtie, &make_static(), Vector2::ZERO, 0.0, Some(&outline));
     assert!(backend.lookup_body(bowtie).is_some());
     assert!(
         backend.lookup_collider(bowtie).is_none(),

@@ -14,7 +14,6 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
 fn bake(vertices: &[f32], indices: &[u32], params: &NavBakeParams) -> Result<NavBakeReport, PlayError> {
     use acacia_navigation::agent_type::AgentType;
     use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D};
-    use glam::Vec3;
 
     if vertices.is_empty() || indices.is_empty() {
         return Err(PlayError::backend(
@@ -31,12 +30,7 @@ fn bake(vertices: &[f32], indices: &[u32], params: &NavBakeParams) -> Result<Nav
             "navmesh bake 'indices' length must be a multiple of 3 (triangles)",
         ));
     }
-    let positions: Vec<Vec3> = vertices
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .map(|c| Vec3::new(c[0], c[1], c[2]))
-        .collect();
+    let positions = vertices.as_chunks::<3>().0;
     let vertex_count = positions.len() as u32;
     if let Some(bad) = indices.iter().copied().find(|&i| i >= vertex_count) {
         return Err(PlayError::backend(format!(
@@ -67,7 +61,7 @@ fn bake(vertices: &[f32], indices: &[u32], params: &NavBakeParams) -> Result<Nav
 
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(BakeSurface {
-        vertices: positions,
+        vertices: positions.iter().map(|&position| position.into()).collect(),
         indices: indices.to_vec(),
         area_override: None,
     });

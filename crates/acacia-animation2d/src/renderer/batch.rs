@@ -1,7 +1,7 @@
 //! CPU slot/attachment batching, two-color tint combination, deformed 2D
 //! tangent-frame computation, and [`SkeletonClipper2D`] polygon clipping.
 
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, glam_slice};
 use std::sync::Arc;
 
 use acacia_app::{SortLayer, SortOrder};
@@ -473,7 +473,13 @@ fn batch_single_entity(
             } => {
                 if clip_state.culled_end_slot.is_some() {
                     prepared.culled_attachments += 1;
-                } else if let Some(quad) = pose.compute_region_quad(slot_data.bone, *offset, *rotation, *scale, *size) {
+                } else if let Some(quad) = pose.compute_region_quad(
+                    slot_data.bone,
+                    offset.to_glam(),
+                    *rotation,
+                    scale.to_glam(),
+                    size.to_glam(),
+                ) {
                     scratch.world_positions.clear();
                     scratch
                         .world_positions
@@ -553,7 +559,7 @@ fn batch_single_entity(
                             if let Some((tex_binding, region_bounds, effective_pma)) =
                                 resolve_slot_texture(renderer, chosen_sprite, ctx)
                             {
-                                remap_uvs_into(uvs, region_bounds, &mut scratch.remapped_uvs);
+                                remap_uvs_into(glam_slice(uvs), region_bounds, &mut scratch.remapped_uvs);
                                 emit_clipped_attachment(
                                     entity,
                                     entity_rank,

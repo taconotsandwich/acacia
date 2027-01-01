@@ -1,6 +1,7 @@
 use super::*;
 use crate::cloth_data::{BendConstraint, Cloth, ClothParticle, DistanceConstraint};
 use crate::constraint::compute_dihedral_angle;
+use acacia_core::Vector3;
 use glam::{Quat, Vec3};
 
 fn make_two_particle_cloth(distance: f32, rest_length: f32) -> Cloth {
@@ -26,7 +27,7 @@ fn gravity_drops_particles() {
     let mut cloth = Cloth {
         solver_frequency: 1,
         use_gravity: true,
-        gravity: Vec3::new(0.0, -9.81, 0.0),
+        gravity: Vector3::new(0.0, -9.81, 0.0),
         particles: vec![ClothParticle::new(Vec3::new(0.0, 10.0, 0.0), 1.0)],
         ..Default::default()
     };
@@ -46,8 +47,8 @@ fn pinned_particle_does_not_move() {
     let mut cloth = Cloth {
         solver_frequency: 10,
         use_gravity: true,
-        gravity: Vec3::new(0.0, -9.81, 0.0),
-        external_acceleration: Vec3::new(5.0, 0.0, 3.0),
+        gravity: Vector3::new(0.0, -9.81, 0.0),
+        external_acceleration: Vector3::new(5.0, 0.0, 3.0),
         particles: vec![
             ClothParticle::new(pinned_pos, 0.0), // pinned
             ClothParticle::new(Vec3::new(2.0, 2.0, 3.0), 1.0),
@@ -233,7 +234,7 @@ fn energy_non_increasing_without_external_forces() {
     // A chain of particles with some initial velocity
     let mut cloth = Cloth {
         use_gravity: false,
-        external_acceleration: Vec3::ZERO,
+        external_acceleration: Vector3::ZERO,
         damping: 0.0,
         solver_frequency: 5,
         stretch_stiffness: 1.0,
@@ -306,7 +307,7 @@ fn sphere_collision_pushout() {
     // Particle above a sphere at origin
     let mut cloth = Cloth {
         use_gravity: true,
-        gravity: Vec3::new(0.0, -9.81, 0.0),
+        gravity: Vector3::new(0.0, -9.81, 0.0),
         solver_frequency: 10,
         stretch_stiffness: 1.0,
         world_collision_distance: 0.0,

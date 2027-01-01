@@ -14,7 +14,7 @@ fn ticking_app() -> App {
     app
 }
 
-fn spawn_floating(app: &mut App, pos: Vec2) -> Entity {
+fn spawn_floating(app: &mut App, pos: Vector2) -> Entity {
     let e = app.world.spawn();
     app.world.insert(e, Rigidbody2D::default().with_gravity_scale(0.0));
     app.world.insert(e, circle(0.5));
@@ -32,7 +32,7 @@ fn default_world(app: &App, check: impl FnOnce(&acacia_physics2d::resources::Phy
 #[test]
 fn a_disabled_collider_leaves_the_simulation_and_returns_on_enable() {
     let mut app = ticking_app();
-    let e = spawn_floating(&mut app, Vec2::ZERO);
+    let e = spawn_floating(&mut app, Vector2::ZERO);
     app.update();
     assert!(default_world(&app, |world| world.has_collider(e)));
 
@@ -53,7 +53,7 @@ fn a_disabled_collider_leaves_the_simulation_and_returns_on_enable() {
 fn a_disabled_collider_leaves_a_script_driven_simulation() {
     let mut app = make_app();
     app.world.resource_mut::<PhysicsSettings2D>().simulation_mode = SimulationMode2D::Script;
-    let e = spawn_floating(&mut app, Vec2::ZERO);
+    let e = spawn_floating(&mut app, Vector2::ZERO);
     app.physics_2d_simulate(0.016);
     assert!(default_world(&app, |world| world.has_collider(e)));
 
@@ -75,8 +75,8 @@ fn a_disabled_joint_on_a_body_leaves_the_simulation_and_returns_on_enable() {
     use acacia_physics2d::components::{Joint2D, JointKind2D};
 
     let mut app = ticking_app();
-    let body_a = spawn_floating(&mut app, Vec2::ZERO);
-    let body_b = spawn_floating(&mut app, Vec2::new(2.0, 0.0));
+    let body_a = spawn_floating(&mut app, Vector2::ZERO);
+    let body_b = spawn_floating(&mut app, Vector2::new(2.0, 0.0));
     app.world.insert(
         body_b,
         Joint2D::default()
@@ -102,8 +102,8 @@ fn a_disabled_joint_on_a_body_leaves_the_simulation_and_returns_on_enable() {
 fn spawn_joint_on_its_own_entity(app: &mut App) -> Entity {
     use acacia_physics2d::components::{Joint2D, JointKind2D};
 
-    let body_a = spawn_floating(app, Vec2::ZERO);
-    let body_b = spawn_floating(app, Vec2::new(2.0, 0.0));
+    let body_a = spawn_floating(app, Vector2::ZERO);
+    let body_b = spawn_floating(app, Vector2::new(2.0, 0.0));
     let joint = app.world.spawn();
     app.world.insert(
         joint,

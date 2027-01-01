@@ -18,6 +18,7 @@
 //!   demonstrating that the clipped boundary is meaningfully tighter
 //!   than the original grid cell edges.
 
+use acacia_core::engine::ToScript;
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
@@ -232,7 +233,7 @@ fn path_around_retriangulated_obstacle_tracks_boundary() {
 
     let start = Vec3::new(1.0, 0.0, 4.45);
     let goal = Vec3::new(9.0, 0.0, 4.45);
-    let path = nav.find_path(start, goal, NavAgentTypeId(0));
+    let path = nav.find_path(start.to_script(), goal.to_script(), NavAgentTypeId(0));
     assert!(!path.is_empty(), "carved mesh must yield a path");
     assert!(path.is_complete(), "carved mesh must yield a complete path");
 

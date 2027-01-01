@@ -1,12 +1,11 @@
 use std::any::Any;
 
-use acacia_core::{BodyType, Entity};
+use acacia_core::{BodyType, Entity, Quaternion, Vector3};
 use acacia_ecs::{Resource, World, WorldTransform3D};
 use acacia_physics_core::inspection::{
     PhysicsDimensionInspection, PhysicsStepStats, PhysicsWorldSummary, configure_physics_inspection,
 };
 use acacia_physics_core::{PhysicsLiveEntities, PhysicsMaterial};
-use glam::{Quat, Vec3};
 use hashbrown::{HashMap, HashSet};
 
 use crate::backend::PhysicsBackend3D;
@@ -46,18 +45,18 @@ pub struct PhysicsWorld3D {
 /// that builds it.
 #[derive(Default)]
 struct UnbuiltBody3D {
-    linear_velocity: Option<Vec3>,
-    angular_velocity: Option<Vec3>,
-    target_position: Option<Vec3>,
-    target_rotation: Option<Quat>,
+    linear_velocity: Option<Vector3>,
+    angular_velocity: Option<Vector3>,
+    target_position: Option<Vector3>,
+    target_rotation: Option<Quaternion>,
     asleep: bool,
 }
 
 /// Where a built kinematic body was asked to move and turn by its next step.
 #[derive(Default)]
 struct KinematicTarget3D {
-    position: Option<Vec3>,
-    rotation: Option<Quat>,
+    position: Option<Vector3>,
+    rotation: Option<Quaternion>,
 }
 
 impl PhysicsWorld3D {
@@ -193,7 +192,7 @@ impl PhysicsWorld3D {
         child_entity: Entity,
         parent_entity: Entity,
         collider: &Collider3D,
-        local_position: Option<Vec3>,
+        local_position: Option<Vector3>,
     ) {
         self.backend
             .sync_child_collider(child_entity, parent_entity, collider, local_position);
@@ -281,7 +280,7 @@ impl PhysicsWorld3D {
 
     /// Linear velocity of a body, or the one it will start with when the
     /// backend has not built it.
-    pub fn linear_velocity(&self, entity: Entity) -> Option<Vec3> {
+    pub fn linear_velocity(&self, entity: Entity) -> Option<Vector3> {
         self.unbuilt_bodies
             .get(&entity)
             .and_then(|unbuilt| unbuilt.linear_velocity)
@@ -290,7 +289,7 @@ impl PhysicsWorld3D {
 
     /// Angular velocity of a body, or the one it will start with when the
     /// backend has not built it.
-    pub fn angular_velocity(&self, entity: Entity) -> Option<Vec3> {
+    pub fn angular_velocity(&self, entity: Entity) -> Option<Vector3> {
         self.unbuilt_bodies
             .get(&entity)
             .and_then(|unbuilt| unbuilt.angular_velocity)
@@ -299,10 +298,10 @@ impl PhysicsWorld3D {
 
     /// Set the linear velocity of a body. A body the backend has not built
     /// starts with it.
-    pub fn set_linear_velocity(&mut self, entity: Entity, velocity: Vec3) {
+    pub fn set_linear_velocity(&mut self, entity: Entity, velocity: Vector3) {
         if let Some(unbuilt) = self.unbuilt_body_mut(entity) {
             unbuilt.linear_velocity = Some(velocity);
-            unbuilt.asleep &= velocity == Vec3::ZERO;
+            unbuilt.asleep &= velocity == Vector3::ZERO;
         } else {
             self.backend.set_linear_velocity(entity, velocity);
         }
@@ -310,10 +309,10 @@ impl PhysicsWorld3D {
 
     /// Set the angular velocity of a body. A body the backend has not built
     /// starts with it.
-    pub fn set_angular_velocity(&mut self, entity: Entity, angular_velocity: Vec3) {
+    pub fn set_angular_velocity(&mut self, entity: Entity, angular_velocity: Vector3) {
         if let Some(unbuilt) = self.unbuilt_body_mut(entity) {
             unbuilt.angular_velocity = Some(angular_velocity);
-            unbuilt.asleep &= angular_velocity == Vec3::ZERO;
+            unbuilt.asleep &= angular_velocity == Vector3::ZERO;
         } else {
             self.backend.set_angular_velocity(entity, angular_velocity);
         }
@@ -354,14 +353,14 @@ impl PhysicsWorld3D {
     }
 
     /// World-space center of mass of a body.
-    pub fn center_of_mass(&self, entity: Entity) -> Option<Vec3> {
+    pub fn center_of_mass(&self, entity: Entity) -> Option<Vector3> {
         self.backend.center_of_mass(entity)
     }
 
     /// Set the next target position for a kinematic body. A body the backend
     /// has not built moves there on its first step; a built one keeps it
     /// through the sync before its next step.
-    pub fn move_position(&mut self, entity: Entity, target: Vec3) {
+    pub fn move_position(&mut self, entity: Entity, target: Vector3) {
         if let Some(unbuilt) = self.unbuilt_body_mut(entity) {
             unbuilt.target_position = Some(target);
         } else {
@@ -373,7 +372,7 @@ impl PhysicsWorld3D {
     /// Set the next target rotation for a kinematic body. A body the backend
     /// has not built turns there on its first step; a built one keeps it
     /// through the sync before its next step.
-    pub fn move_rotation(&mut self, entity: Entity, target: Quat) {
+    pub fn move_rotation(&mut self, entity: Entity, target: Quaternion) {
         if let Some(unbuilt) = self.unbuilt_body_mut(entity) {
             unbuilt.target_rotation = Some(target);
         } else {
@@ -383,7 +382,7 @@ impl PhysicsWorld3D {
     }
 
     /// Current world-space pose of a body, if present.
-    pub fn body_pose(&self, entity: Entity) -> Option<(Vec3, Quat)> {
+    pub fn body_pose(&self, entity: Entity) -> Option<(Vector3, Quaternion)> {
         self.backend.body_pose(entity)
     }
 
@@ -447,8 +446,8 @@ impl PhysicsWorld3D {
     /// Cast a ray with a query filter and return the first hit.
     pub fn raycast(
         &self,
-        origin: Vec3,
-        direction: Vec3,
+        origin: Vector3,
+        direction: Vector3,
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
@@ -458,8 +457,8 @@ impl PhysicsWorld3D {
     /// Cast a ray with a query filter and return all hits, sorted by distance.
     pub fn raycast_all(
         &self,
-        origin: Vec3,
-        direction: Vec3,
+        origin: Vector3,
+        direction: Vector3,
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsHit3D> {
@@ -471,9 +470,9 @@ impl PhysicsWorld3D {
     pub fn shape_cast(
         &self,
         shape: &ColliderShape3D,
-        origin: Vec3,
-        rotation: Quat,
-        direction: Vec3,
+        origin: Vector3,
+        rotation: Quaternion,
+        direction: Vector3,
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
@@ -484,16 +483,16 @@ impl PhysicsWorld3D {
     /// Cast a sphere along a direction and return the first hit.
     pub fn sphere_cast(
         &self,
-        origin: Vec3,
+        origin: Vector3,
         radius: f32,
-        direction: Vec3,
+        direction: Vector3,
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
         self.shape_cast(
             &ColliderShape3D::Sphere { radius },
             origin,
-            Quat::IDENTITY,
+            Quaternion::IDENTITY,
             direction,
             max_distance,
             query,
@@ -504,10 +503,10 @@ impl PhysicsWorld3D {
     #[allow(clippy::too_many_arguments)]
     pub fn box_cast(
         &self,
-        center: Vec3,
-        half_extents: Vec3,
-        rotation: Quat,
-        direction: Vec3,
+        center: Vector3,
+        half_extents: Vector3,
+        rotation: Quaternion,
+        direction: Vector3,
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
@@ -525,11 +524,11 @@ impl PhysicsWorld3D {
     #[allow(clippy::too_many_arguments)]
     pub fn capsule_cast(
         &self,
-        center: Vec3,
+        center: Vector3,
         half_height: f32,
         radius: f32,
-        rotation: Quat,
-        direction: Vec3,
+        rotation: Quaternion,
+        direction: Vector3,
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
@@ -548,31 +547,37 @@ impl PhysicsWorld3D {
     pub fn depenetration(
         &self,
         shape: &ColliderShape3D,
-        origin: Vec3,
-        rotation: Quat,
+        origin: Vector3,
+        rotation: Quaternion,
         skin_width: f32,
         query: PhysicsQueryFilter3D,
-    ) -> Vec3 {
+    ) -> Vector3 {
         self.backend.depenetration(shape, origin, rotation, skin_width, query)
     }
 
     /// Return `true` when any collider overlaps a sphere, with a query filter.
-    pub fn check_sphere(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> bool {
+    pub fn check_sphere(&self, center: Vector3, radius: f32, query: PhysicsQueryFilter3D) -> bool {
         !self.overlap_sphere(center, radius, query).is_empty()
     }
 
     /// Return `true` when any collider overlaps a box, with a query filter.
-    pub fn check_box(&self, center: Vec3, half_extents: Vec3, rotation: Quat, query: PhysicsQueryFilter3D) -> bool {
+    pub fn check_box(
+        &self,
+        center: Vector3,
+        half_extents: Vector3,
+        rotation: Quaternion,
+        query: PhysicsQueryFilter3D,
+    ) -> bool {
         !self.overlap_box(center, half_extents, rotation, query).is_empty()
     }
 
     /// Return `true` when any collider overlaps a capsule, with a query filter.
     pub fn check_capsule(
         &self,
-        center: Vec3,
+        center: Vector3,
         half_height: f32,
         radius: f32,
-        rotation: Quat,
+        rotation: Quaternion,
         query: PhysicsQueryFilter3D,
     ) -> bool {
         !self
@@ -581,21 +586,21 @@ impl PhysicsWorld3D {
     }
 
     /// Return `true` when any collider contains a point, with a query filter.
-    pub fn check_point(&self, point: Vec3, query: PhysicsQueryFilter3D) -> bool {
+    pub fn check_point(&self, point: Vector3, query: PhysicsQueryFilter3D) -> bool {
         !self.point_inside(point, query).is_empty()
     }
 
     /// Find all colliders overlapping a sphere, with a query filter.
-    pub fn overlap_sphere(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
+    pub fn overlap_sphere(&self, center: Vector3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
         self.backend.overlap_sphere(center, radius, query)
     }
 
     /// Find all colliders overlapping a box, with a query filter.
     pub fn overlap_box(
         &self,
-        center: Vec3,
-        half_extents: Vec3,
-        rotation: Quat,
+        center: Vector3,
+        half_extents: Vector3,
+        rotation: Quaternion,
         query: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsOverlap3D> {
         self.backend.overlap_box(center, half_extents, rotation, query)
@@ -604,10 +609,10 @@ impl PhysicsWorld3D {
     /// Find all colliders overlapping a capsule, with a query filter.
     pub fn overlap_capsule(
         &self,
-        center: Vec3,
+        center: Vector3,
         half_height: f32,
         radius: f32,
-        rotation: Quat,
+        rotation: Quaternion,
         query: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsOverlap3D> {
         self.backend
@@ -615,7 +620,7 @@ impl PhysicsWorld3D {
     }
 
     /// Find all colliders containing a point, with a query filter.
-    pub fn point_inside(&self, point: Vec3, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
+    pub fn point_inside(&self, point: Vector3, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
         self.backend.point_inside(point, query)
     }
 

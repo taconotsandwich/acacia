@@ -1,8 +1,7 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector3};
 use acacia_ffi_abi::In;
 use acacia_physics3d::ForceBuffer3D;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
-use glam::Vec3;
 
 use super::access::{finite_vec3, write_resource};
 
@@ -18,7 +17,7 @@ fn force_and_point(
     force: In<'_, FfiVec3>,
     parameter: &'static str,
     point: In<'_, FfiVec3>,
-) -> Result<(Vec3, Vec3), StatusCode> {
+) -> Result<(Vector3, Vector3), StatusCode> {
     Ok((
         finite_vec3(force, parameter, parameter)?,
         finite_vec3(point, "point", "point")?,

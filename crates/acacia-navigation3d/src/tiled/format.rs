@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
@@ -96,10 +97,8 @@ impl NavMeshTile {
     /// per-tile-region directly. This helper lets us bake one big mesh and
     /// then slice it.
     pub(crate) fn from_nav_mesh(source: &NavMesh3D, coord: TileCoord, tile_size: f32) -> Self {
-        let tile_aabb = (
-            coord.world_origin(tile_size),
-            coord.world_origin(tile_size) + Vec3::new(tile_size, 0.0, tile_size),
-        );
+        let origin = coord.world_origin(tile_size).to_glam();
+        let tile_aabb = (origin, origin + Vec3::new(tile_size, 0.0, tile_size));
         partition_nav_mesh_into_tile(source, coord, tile_size, tile_aabb)
     }
 }

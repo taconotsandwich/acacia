@@ -17,13 +17,13 @@ fn mass_override_preserves_angular_response_to_force_at_point() {
             .with_angular_damping(0.0)
             .with_mass_override(Some(1.0)),
     );
-    app.world.insert(entity, box_collider(Vec3::splat(0.5)));
-    app.world.insert(entity, make_transform(Vec3::ZERO));
-    app.world.insert(entity, make_global_transform(Vec3::ZERO));
+    app.world.insert(entity, box_collider(Vector3::splat(0.5)));
+    app.world.insert(entity, make_transform(Vector3::ZERO));
+    app.world.insert(entity, make_global_transform(Vector3::ZERO));
     app.update();
     app.world
         .resource_mut::<ForceBuffer3D>()
-        .add_force_at_point(entity, Vec3::Y * 60.0, Vec3::X);
+        .add_force_at_point(entity, Vector3::UNIT_Y * 60.0, Vector3::UNIT_X);
     app.update();
     let physics = app.world.resource::<PhysicsWorld3D>();
     assert!((physics.mass(entity).unwrap() - 1.0).abs() < 1.0e-4);

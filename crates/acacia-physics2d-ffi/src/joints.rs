@@ -3,7 +3,6 @@
 //! when the dispatch ends. Only the physics step breaks a joint, so a write
 //! keeps the joint's `broken` state.
 
-use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{Entity, Vector2};
 use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_physics_core::JointMotor;
@@ -16,7 +15,6 @@ use acacia_scripting_core::ffi::validation::{
 };
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use glam::Vec2;
 
 use crate::ffi_types::{FfiJoint2D, FfiJointKind2D};
 use crate::overlays::{overlay_observe_joint, overlay_record_joint, overlay_record_joint_removed};
@@ -29,8 +27,8 @@ struct JointWrite {
     body_a: Entity,
     body_b: Entity,
     kind: JointKind2D,
-    anchor_a: Vec2,
-    anchor_b: Vec2,
+    anchor_a: Vector2,
+    anchor_b: Vector2,
     break_force: Option<f32>,
     break_torque: Option<f32>,
     enable_collision: bool,
@@ -120,7 +118,7 @@ fn kind_from_ffi(ffi: &FfiJoint2D) -> Result<JointKind2D, StatusCode> {
             motor: motor(ffi)?,
         }),
         FfiJointKind2D::PRISMATIC => Ok(JointKind2D::Prismatic {
-            axis: require_non_zero_vec2(ffi.axis.to_glam(), "prismatic joint axis")?,
+            axis: require_non_zero_vec2(ffi.axis, "prismatic joint axis")?,
             limits: limits(ffi.has_limits, ffi.min_limit, ffi.max_limit, "prismatic joint limits")?,
             motor: motor(ffi)?,
         }),
@@ -141,8 +139,8 @@ fn joint_from_ffi(ffi: &FfiJoint2D) -> Result<JointWrite, StatusCode> {
         body_a: Entity::from(FfiEntity(ffi.body_a)),
         body_b: Entity::from(FfiEntity(ffi.body_b)),
         kind: kind_from_ffi(ffi)?,
-        anchor_a: require_finite_vec2(ffi.anchor_a.to_glam(), "joint anchor a")?,
-        anchor_b: require_finite_vec2(ffi.anchor_b.to_glam(), "joint anchor b")?,
+        anchor_a: require_finite_vec2(ffi.anchor_a, "joint anchor a")?,
+        anchor_b: require_finite_vec2(ffi.anchor_b, "joint anchor b")?,
         break_force: break_limit(ffi.has_break_force, ffi.break_force, "joint break force")?,
         break_torque: break_limit(ffi.has_break_torque, ffi.break_torque, "joint break torque")?,
         enable_collision: bool_from_u8(ffi.enable_collision, "joint enable_collision")?,
@@ -173,8 +171,8 @@ fn joint_to_ffi(joint: &Joint2D) -> Result<FfiJoint2D, StatusCode> {
     let mut ffi = FfiJoint2D {
         body_a: FfiEntity::from(joint.body_a()).0,
         body_b: FfiEntity::from(joint.body_b()).0,
-        anchor_a: joint.anchor_a().to_script(),
-        anchor_b: joint.anchor_b().to_script(),
+        anchor_a: joint.anchor_a(),
+        anchor_b: joint.anchor_b(),
         axis: Vector2::UNIT_X,
         min_limit: 0.0,
         max_limit: 0.0,
@@ -206,7 +204,7 @@ fn joint_to_ffi(joint: &Joint2D) -> Result<FfiJoint2D, StatusCode> {
         }
         JointKind2D::Prismatic { axis, limits, motor } => {
             ffi.kind = FfiJointKind2D::PRISMATIC;
-            ffi.axis = axis.to_script();
+            ffi.axis = *axis;
             write_limits(&mut ffi, *limits);
             write_motor(&mut ffi, *motor);
         }

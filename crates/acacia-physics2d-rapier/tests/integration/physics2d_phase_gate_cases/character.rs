@@ -6,14 +6,14 @@ use acacia_core::engine::ToGlam;
 // Stage 8 — CharacterController2D
 // -------------------------------------------------------------------------
 
-fn spawn_character(app: &mut App, pos: Vec2) -> Entity {
+fn spawn_character(app: &mut App, pos: Vector2) -> Entity {
     let e = app.world.spawn();
     app.world
         .insert(e, Rigidbody2D::default().with_body_type(BodyType::Kinematic));
     // Box character shape is easier to reason about for the integration tests
     // (no capsule rounding interacting with axis-aligned floors). Mirrors the
     // 3D analogue, where the Box variant exists for the same reason.
-    let half = Vec2::new(0.3, 0.5);
+    let half = Vector2::new(0.3, 0.5);
     app.world.insert(e, rect(half));
     app.world.insert(
         e,
@@ -26,7 +26,7 @@ fn spawn_character(app: &mut App, pos: Vec2) -> Entity {
     e
 }
 
-fn spawn_static_box(app: &mut App, pos: Vec2, half: Vec2) -> Entity {
+fn spawn_static_box(app: &mut App, pos: Vector2, half: Vector2) -> Entity {
     let e = app.world.spawn();
     app.world.insert(e, make_static());
     app.world.insert(e, rect(half));
@@ -34,28 +34,27 @@ fn spawn_static_box(app: &mut App, pos: Vec2, half: Vec2) -> Entity {
     e
 }
 
-fn queue_motion(app: &mut App, entity: Entity, motion: Vec2) {
+fn queue_motion(app: &mut App, entity: Entity, motion: Vector2) {
     app.world
         .resource_mut::<CharacterMotionBuffer2D>()
         .move_by(entity, motion);
 }
 
-fn character_position(app: &App, e: Entity) -> Vec2 {
+fn character_position(app: &App, e: Entity) -> Vector2 {
     app.world
         .get_component::<Transform2D>(e)
         .map(|t| t.local_position())
         .unwrap_or(Vector2::ZERO)
-        .to_glam()
 }
 
 #[test]
 fn character_controller_2d_moves_through_free_space() {
     let mut app = new_app();
-    let cc = spawn_character(&mut app, Vec2::ZERO);
+    let cc = spawn_character(&mut app, Vector2::ZERO);
     // Tick once so sync sets up the rapier body before any motion is queued.
     app.update();
 
-    queue_motion(&mut app, cc, Vec2::new(1.0, 0.0));
+    queue_motion(&mut app, cc, Vector2::new(1.0, 0.0));
     app.update();
 
     let p = character_position(&app, cc);
@@ -77,17 +76,17 @@ fn character_controller_2d_moves_through_free_space() {
 #[test]
 fn character_controller_2d_blocked_by_static_collider() {
     let mut app = new_app();
-    let cc = spawn_character(&mut app, Vec2::ZERO);
+    let cc = spawn_character(&mut app, Vector2::ZERO);
     // Wall to the right at x = 1, half-width 0.1, very tall — guaranteed to
     // intersect the character's vertical extent.
-    let _wall = spawn_static_box(&mut app, Vec2::new(1.0, 0.0), Vec2::new(0.1, 5.0));
+    let _wall = spawn_static_box(&mut app, Vector2::new(1.0, 0.0), Vector2::new(0.1, 5.0));
     // One tick to register both bodies with rapier before queueing motion.
     app.update();
 
     // Push the character +5 in X. The wall's near face is at x = 0.9; the
     // character's half-width is 0.3, so the maximum reachable center x is
     // ≈ 0.6 (minus skin_width). Effective travel must be much less than 5.
-    queue_motion(&mut app, cc, Vec2::new(5.0, 0.0));
+    queue_motion(&mut app, cc, Vector2::new(5.0, 0.0));
     app.update();
 
     let p = character_position(&app, cc);
@@ -113,7 +112,7 @@ fn character_controller_2d_slides_along_slope() {
     // perpendicular to the up-left-pointing normal. Slope = π/6 < default
     // slope_limit (π/4), so the slide branch is taken instead of stopping
     // flat against the wall.
-    let half = Vec2::new(0.1, 5.0);
+    let half = Vector2::new(0.1, 5.0);
     let slope = app.world.spawn();
     app.world.insert(slope, make_static());
     app.world.insert(slope, rect(half));
@@ -125,13 +124,17 @@ fn character_controller_2d_slides_along_slope() {
     );
     app.world.insert(
         slope,
-        acacia_ecs::engine::world_transform_2d(Vec2::new(1.0, 0.0), -std::f32::consts::FRAC_PI_6, Vec2::ONE),
+        acacia_ecs::engine::world_transform_2d(
+            Vector2::new(1.0, 0.0).to_glam(),
+            -std::f32::consts::FRAC_PI_6,
+            Vector2::ONE.to_glam(),
+        ),
     );
 
-    let cc = spawn_character(&mut app, Vec2::ZERO);
+    let cc = spawn_character(&mut app, Vector2::ZERO);
     app.update();
 
-    queue_motion(&mut app, cc, Vec2::new(2.0, 0.0));
+    queue_motion(&mut app, cc, Vector2::new(2.0, 0.0));
     app.update();
 
     let p = character_position(&app, cc);
@@ -160,11 +163,11 @@ fn character_controller_2d_slides_along_slope() {
 fn character_controller_2d_is_grounded_on_static_floor() {
     let mut app = new_app();
     // Wide floor, half-height 0.1, top surface at y = 0.1.
-    let _floor = spawn_static_box(&mut app, Vec2::new(0.0, 0.0), Vec2::new(10.0, 0.1));
+    let _floor = spawn_static_box(&mut app, Vector2::new(0.0, 0.0), Vector2::new(10.0, 0.1));
     // Character: box half_extents (0.3, 0.5), so center at y = 0.6 puts its
     // bottom edge exactly on the floor's top. Use snap_to_ground to handle
     // any small initial gap.
-    let cc = spawn_character(&mut app, Vec2::new(0.0, 0.6));
+    let cc = spawn_character(&mut app, Vector2::new(0.0, 0.6));
     app.update();
 
     // Even with zero queued motion, character_move_2d runs each tick and
@@ -191,13 +194,13 @@ fn character_controller_2d_is_grounded_on_static_floor() {
 #[test]
 fn a_disabled_character_controller_2d_reports_no_motion_or_contact() {
     let mut app = new_app();
-    let _floor = spawn_static_box(&mut app, Vec2::new(0.0, 0.0), Vec2::new(10.0, 0.1));
+    let _floor = spawn_static_box(&mut app, Vector2::new(0.0, 0.0), Vector2::new(10.0, 0.1));
     // Start just above the floor so the lateral move is not blocked by the
     // floor's top face; snap_to_ground grounds it.
-    let cc = spawn_character(&mut app, Vec2::new(0.0, 0.65));
+    let cc = spawn_character(&mut app, Vector2::new(0.0, 0.65));
     app.update();
 
-    queue_motion(&mut app, cc, Vec2::new(0.5, 0.0));
+    queue_motion(&mut app, cc, Vector2::new(0.5, 0.0));
     app.update();
     {
         let controller = app.world.get_component::<CharacterController2D>(cc).unwrap();
@@ -208,8 +211,8 @@ fn a_disabled_character_controller_2d_reports_no_motion_or_contact() {
     app.world.set_component_enabled::<CharacterController2D>(cc, false);
     app.update();
     let controller = app.world.get_component::<CharacterController2D>(cc).unwrap();
-    assert_eq!(controller.velocity, Vec2::ZERO);
+    assert_eq!(controller.velocity, Vector2::ZERO);
     assert!(!controller.is_grounded);
-    assert_eq!(controller.ground_normal, Vec2::ZERO);
+    assert_eq!(controller.ground_normal, Vector2::ZERO);
     assert_eq!(controller.ground_entity, None);
 }

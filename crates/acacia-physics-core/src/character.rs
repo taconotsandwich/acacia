@@ -2,11 +2,10 @@
 
 use core::ops::{Deref, DerefMut};
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2, Vector3};
 use acacia_ecs::Resource;
 use acacia_ecs::component::{Component, ComponentClone, EnableableComponent, MapEntities};
 use bitflags::bitflags;
-use glam::{Vec2, Vec3};
 use hashbrown::HashMap;
 use serde::{Deserialize, Serialize};
 
@@ -35,7 +34,7 @@ bitflags! {
     }
 }
 
-/// Kinematic-body character controller parameterized over 2D (`Vec2`) or 3D (`Vec3`).
+/// Kinematic-body character controller parameterized over 2D (`Vector2`) or 3D (`Vector3`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, bound(serialize = "V: Serialize", deserialize = "V: Deserialize<'de>"))]
 pub struct CharacterController<V: PhysicsVector> {
@@ -181,12 +180,12 @@ macro_rules! motion_buffer {
 
 motion_buffer!(
     CharacterMotionBuffer2D,
-    Vec2,
+    Vector2,
     "The 2D character motions queued for the next update."
 );
 motion_buffer!(
     CharacterMotionBuffer3D,
-    Vec3,
+    Vector3,
     "The 3D character motions queued for the next update."
 );
 

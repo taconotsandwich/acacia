@@ -25,7 +25,6 @@ use acacia_physics3d::events::CollisionEvent3D;
 use acacia_physics3d::{Collider3D, ColliderShape3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_script_fields::PendingScriptFields;
-use glam::Vec3;
 
 use super::fixture_app;
 use super::fixtures::{self, BOUNCER, BUMPER, LANDED_GRAVITY_SCALE};
@@ -91,7 +90,7 @@ fn a_linked_script_responds_to_a_real_physics_collision() {
     app.world.insert(
         floor,
         Collider3D::default().with_shape(ColliderShape3D::Box {
-            half_extents: Vec3::new(10.0, 0.5, 10.0),
+            half_extents: Vector3::new(10.0, 0.5, 10.0),
         }),
     );
     let floor_transform = transform_at(0.0, 0.0);

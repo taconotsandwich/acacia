@@ -8,14 +8,14 @@ fn collision_event_with_contacts() {
         Entity::new(2, 1),
         PhysicsEventPhase::Enter,
         SmallVec::from_vec(vec![ContactPoint3D {
-            position: Vec3::new(0.0, 1.0, 0.0),
-            normal: Vec3::Y,
+            position: Vector3::new(0.0, 1.0, 0.0),
+            normal: Vector3::UNIT_Y,
             penetration: 0.01,
             normal_impulse: 5.0,
         }]),
         5.0,
-        Vec3::ZERO,
-        Vec3::ZERO,
+        Vector3::ZERO,
+        Vector3::ZERO,
     );
     assert_eq!(e.contacts().len(), 1);
 }

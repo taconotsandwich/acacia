@@ -1,4 +1,4 @@
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_physics2d::ColliderShape2D;
 use glam::{IVec2, UVec2, Vec2};
 
@@ -55,7 +55,11 @@ pub(super) fn generate_colliders(
                 let local = origin + UVec2::new(index as u32 % chunk_size.x, index as u32 / chunk_size.x);
                 let cell = min.to_glam() + local.as_ivec2();
                 let position = layout.center(cell);
-                let vertices = layout.outline(cell).into_iter().map(|point| point - position).collect();
+                let vertices = layout
+                    .outline(cell)
+                    .into_iter()
+                    .map(|point| (point - position).to_script())
+                    .collect();
                 generated.push(GeneratedCollider {
                     chunk,
                     position,
@@ -85,7 +89,9 @@ pub(super) fn generate_colliders(
                 generated.push(GeneratedCollider {
                     chunk,
                     position,
-                    shape: ColliderShape2D::Polygon { vertices },
+                    shape: ColliderShape2D::Polygon {
+                        vertices: vertices.to_script(),
+                    },
                 });
             }
         }
@@ -108,7 +114,12 @@ fn full_shape(layout: &GridLayout, x: u32, y: u32, width: u32, height: u32) -> (
             width as f32 * 0.5 * tile_world_size.x,
             height as f32 * 0.5 * tile_world_size.y,
         );
-        return (position, ColliderShape2D::Box { half_extents });
+        return (
+            position,
+            ColliderShape2D::Box {
+                half_extents: half_extents.to_script(),
+            },
+        );
     }
     let points = run_points(
         layout,
@@ -116,6 +127,6 @@ fn full_shape(layout: &GridLayout, x: u32, y: u32, width: u32, height: u32) -> (
         Vec2::new(width as f32, height as f32),
     );
     let position = (points[0] + points[2]) * 0.5;
-    let vertices = points.into_iter().map(|point| point - position).collect();
+    let vertices = points.into_iter().map(|point| (point - position).to_script()).collect();
     (position, ColliderShape2D::Polygon { vertices })
 }

@@ -50,7 +50,7 @@ fn a_world_without_physics_floats_nothing() {
 
 #[test]
 fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
-    use acacia_core::Entity;
+    use acacia_core::{Entity, Quaternion, Vector3};
     use acacia_physics3d::backend::PhysicsBackend3D;
     use acacia_physics3d::events::{CollisionEvent3D, TriggerEvent3D};
     use acacia_physics3d::queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D};
@@ -58,7 +58,6 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
         Collider3D, ColliderShape3D, ForceBuffer3D, ForceEntry3D, Joint3D, PhysicsLiveEntities, PhysicsSettings3D,
         PhysicsWorld3D, Rigidbody3D,
     };
-    use glam::{Quat, Vec3};
     use std::any::Any;
 
     struct StubBackend {
@@ -77,7 +76,7 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
         fn rebuild_collider(&mut self, _: Entity, _: &Collider3D, _: bool) -> bool {
             false
         }
-        fn sync_child_collider(&mut self, _: Entity, _: Entity, _: &Collider3D, _: Option<Vec3>) {}
+        fn sync_child_collider(&mut self, _: Entity, _: Entity, _: &Collider3D, _: Option<Vector3>) {}
         fn remove_body(&mut self, _: Entity) {}
         fn remove_collider(&mut self, _: Entity) {}
         fn cleanup_dead(&mut self, _: &PhysicsLiveEntities) {}
@@ -102,14 +101,14 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
         fn tracked_entities(&self) -> Vec<Entity> {
             vec![self.body]
         }
-        fn linear_velocity(&self, entity: Entity) -> Option<Vec3> {
-            (entity == self.body).then_some(Vec3::ZERO)
+        fn linear_velocity(&self, entity: Entity) -> Option<Vector3> {
+            (entity == self.body).then_some(Vector3::ZERO)
         }
-        fn angular_velocity(&self, entity: Entity) -> Option<Vec3> {
-            (entity == self.body).then_some(Vec3::ZERO)
+        fn angular_velocity(&self, entity: Entity) -> Option<Vector3> {
+            (entity == self.body).then_some(Vector3::ZERO)
         }
-        fn set_linear_velocity(&mut self, _: Entity, _: Vec3) {}
-        fn set_angular_velocity(&mut self, _: Entity, _: Vec3) {}
+        fn set_linear_velocity(&mut self, _: Entity, _: Vector3) {}
+        fn set_angular_velocity(&mut self, _: Entity, _: Vector3) {}
         fn mass(&self, entity: Entity) -> Option<f32> {
             (entity == self.body).then_some(10.0)
         }
@@ -118,13 +117,13 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
         }
         fn wake_up(&mut self, _: Entity) {}
         fn sleep(&mut self, _: Entity) {}
-        fn center_of_mass(&self, entity: Entity) -> Option<Vec3> {
-            (entity == self.body).then_some(Vec3::new(0.0, -1.0, 0.0))
+        fn center_of_mass(&self, entity: Entity) -> Option<Vector3> {
+            (entity == self.body).then_some(Vector3::new(0.0, -1.0, 0.0))
         }
-        fn move_position(&mut self, _: Entity, _: Vec3) {}
-        fn move_rotation(&mut self, _: Entity, _: Quat) {}
-        fn body_pose(&self, entity: Entity) -> Option<(Vec3, Quat)> {
-            (entity == self.body).then_some((Vec3::new(0.0, -1.0, 0.0), Quat::IDENTITY))
+        fn move_position(&mut self, _: Entity, _: Vector3) {}
+        fn move_rotation(&mut self, _: Entity, _: Quaternion) {}
+        fn body_pose(&self, entity: Entity) -> Option<(Vector3, Quaternion)> {
+            (entity == self.body).then_some((Vector3::new(0.0, -1.0, 0.0), Quaternion::IDENTITY))
         }
         fn apply_force_entry(&mut self, _: &ForceEntry3D) {}
         fn step(&mut self, _: &PhysicsSettings3D) {}
@@ -145,36 +144,50 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
         fn trigger_events(&self) -> &[TriggerEvent3D] {
             &[]
         }
-        fn raycast(&self, _: Vec3, _: Vec3, _: f32, _: PhysicsQueryFilter3D) -> Option<PhysicsHit3D> {
+        fn raycast(&self, _: Vector3, _: Vector3, _: f32, _: PhysicsQueryFilter3D) -> Option<PhysicsHit3D> {
             None
         }
-        fn raycast_all(&self, _: Vec3, _: Vec3, _: f32, _: PhysicsQueryFilter3D) -> Vec<PhysicsHit3D> {
+        fn raycast_all(&self, _: Vector3, _: Vector3, _: f32, _: PhysicsQueryFilter3D) -> Vec<PhysicsHit3D> {
             Vec::new()
         }
         fn shape_cast(
             &self,
             _: &ColliderShape3D,
-            _: Vec3,
-            _: Quat,
-            _: Vec3,
+            _: Vector3,
+            _: Quaternion,
+            _: Vector3,
             _: f32,
             _: PhysicsQueryFilter3D,
         ) -> Option<PhysicsHit3D> {
             None
         }
-        fn depenetration(&self, _: &ColliderShape3D, _: Vec3, _: Quat, _: f32, _: PhysicsQueryFilter3D) -> Vec3 {
-            Vec3::ZERO
+        fn depenetration(
+            &self,
+            _: &ColliderShape3D,
+            _: Vector3,
+            _: Quaternion,
+            _: f32,
+            _: PhysicsQueryFilter3D,
+        ) -> Vector3 {
+            Vector3::ZERO
         }
-        fn overlap_sphere(&self, _: Vec3, _: f32, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
+        fn overlap_sphere(&self, _: Vector3, _: f32, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
             Vec::new()
         }
-        fn overlap_box(&self, _: Vec3, _: Vec3, _: Quat, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
+        fn overlap_box(&self, _: Vector3, _: Vector3, _: Quaternion, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
             Vec::new()
         }
-        fn overlap_capsule(&self, _: Vec3, _: f32, _: f32, _: Quat, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
+        fn overlap_capsule(
+            &self,
+            _: Vector3,
+            _: f32,
+            _: f32,
+            _: Quaternion,
+            _: PhysicsQueryFilter3D,
+        ) -> Vec<PhysicsOverlap3D> {
             Vec::new()
         }
-        fn point_inside(&self, _: Vec3, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
+        fn point_inside(&self, _: Vector3, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
             Vec::new()
         }
         fn as_any(&self) -> &dyn Any {
@@ -203,15 +216,15 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
 
     let water = app.world.resource::<Water>();
     let snapshot = FloatingBody {
-        position: Vec3::new(0.0, -1.0, 0.0),
-        rotation: Quat::IDENTITY,
-        center_of_mass: Vec3::new(0.0, -1.0, 0.0),
-        velocity: Vec3::ZERO,
-        angular_velocity: Vec3::ZERO,
+        position: Vector3::new(0.0, -1.0, 0.0).to_glam(),
+        rotation: Quaternion::IDENTITY.to_glam(),
+        center_of_mass: Vector3::new(0.0, -1.0, 0.0).to_glam(),
+        velocity: Vector3::ZERO.to_glam(),
+        angular_velocity: Vector3::ZERO.to_glam(),
         mass: 10.0,
     };
     let expected_force_y: f32 = buoyancy
-        .compute_pushes(&snapshot, &water, gravity, STEP)
+        .compute_pushes(&snapshot, &water, gravity.to_glam(), STEP)
         .into_iter()
         .map(|push| push.impulse.y / STEP)
         .sum();

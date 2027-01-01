@@ -32,7 +32,6 @@ use acacia_scripting_core::{FfiEntity, FfiPlaybackHandle, FfiPlaybackStatus, Ffi
 use acacia_scripting_ffi::domain_commands::{clear_domain_commands, flush_domain_commands};
 use acacia_scripting_ffi::ffi::component_probe::acacia_component_exists;
 use acacia_scripting_ffi::ffi::curve::FfiEase;
-use glam::Vec2;
 
 use super::super::*;
 
@@ -77,7 +76,10 @@ fn setup_skeletal_world() -> (World, AssetId, AssetId, AssetId) {
                 name: "arm".into(),
                 parent: Some(0),
                 length: 10.0,
-                setup: BonePose2D::new(NodePose2D::new(Vector2::new(5.0, 0.0), 0.0, Vector2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(
+                    NodePose2D::new(Vector2::new(5.0, 0.0), 0.0, Vector2::ONE),
+                    Vector2::ZERO,
+                ),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -134,7 +136,7 @@ fn setup_skeletal_world() -> (World, AssetId, AssetId, AssetId) {
             slot: 0,
             name: "tip".into(),
             attachment: Attachment2D::Point(PointAttachment2D {
-                position: Vec2::new(7.0, 3.0),
+                position: Vector2::new(7.0, 3.0),
                 rotation: 0.0,
             }),
         }],

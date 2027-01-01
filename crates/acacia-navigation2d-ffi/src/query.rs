@@ -1,6 +1,7 @@
 //! The 2D world's path, sampling, raycast and reachability queries behind
 //! `NavigationWorld2D.cs`.
 
+use acacia_core::Vector2;
 use acacia_ffi_abi::{ArgError, Out, query_out_slice};
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation_ffi::query::{
@@ -9,7 +10,6 @@ use acacia_navigation_ffi::query::{
 use acacia_navigation_ffi::status::{ERROR_INVALID_ARG, FFI_ERROR, FFI_FALSE, FFI_TRUE, ffi_bool};
 use acacia_navigation2d::{NavMeshHit2D, NavigationWorld2D, PathHandle2D};
 use acacia_scripting_core::{FfiVec2, report};
-use glam::Vec2;
 
 use crate::agent::{vec2_from_ffi, vec2_to_ffi};
 
@@ -24,7 +24,7 @@ pub struct FfiNavMeshHit2D {
     pub area: u32,
 }
 
-static ASYNC_PATHS: AsyncPathTable<Vec2, PathHandle2D> = AsyncPathTable::new();
+static ASYNC_PATHS: AsyncPathTable<Vector2, PathHandle2D> = AsyncPathTable::new();
 
 fn hit_to_ffi(hit: &NavMeshHit2D) -> FfiNavMeshHit2D {
     FfiNavMeshHit2D {

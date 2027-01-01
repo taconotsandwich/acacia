@@ -5,7 +5,7 @@
 #[test]
 fn simulate_skips_step_when_mode_is_script() {
     let mut app = make_app();
-    let e = spawn_dynamic(&mut app, Vec2::new(0.0, 10.0));
+    let e = spawn_dynamic(&mut app, Vector2::new(0.0, 10.0));
 
     // Switch to Script mode AFTER the body is registered.
     app.world.resource_mut::<PhysicsSettings2D>().simulation_mode = SimulationMode2D::Script;
@@ -25,7 +25,7 @@ fn simulate_skips_step_when_mode_is_script() {
 #[test]
 fn simulate_warns_and_no_ops_in_fixed_update_mode() {
     let mut app = make_app();
-    let e = spawn_dynamic(&mut app, Vec2::new(0.0, 10.0));
+    let e = spawn_dynamic(&mut app, Vector2::new(0.0, 10.0));
     let initial = body_pos(&app, e).y;
     // Default mode is FixedUpdate.
     app.physics_2d_simulate(0.016);
@@ -46,12 +46,12 @@ fn simulate_with_variable_dt_scales_motion() {
         .world
         .insert(e_small, Rigidbody2D::default().with_gravity_scale(0.0));
     app_small.world.insert(e_small, circle(0.5));
-    app_small.world.insert(e_small, local(Vec2::ZERO));
-    app_small.world.insert(e_small, global(Vec2::ZERO));
+    app_small.world.insert(e_small, local(Vector2::ZERO));
+    app_small.world.insert(e_small, global(Vector2::ZERO));
     app_small
         .world
         .resource_mut::<ForceBuffer2D>()
-        .add_impulse(e_small, Vec2::new(10.0, 0.0));
+        .add_impulse(e_small, Vector2::new(10.0, 0.0));
     app_small.physics_2d_simulate(0.008);
     let dx_small = body_pos(&app_small, e_small).x;
 
@@ -63,12 +63,12 @@ fn simulate_with_variable_dt_scales_motion() {
         .world
         .insert(e_large, Rigidbody2D::default().with_gravity_scale(0.0));
     app_large.world.insert(e_large, circle(0.5));
-    app_large.world.insert(e_large, local(Vec2::ZERO));
-    app_large.world.insert(e_large, global(Vec2::ZERO));
+    app_large.world.insert(e_large, local(Vector2::ZERO));
+    app_large.world.insert(e_large, global(Vector2::ZERO));
     app_large
         .world
         .resource_mut::<ForceBuffer2D>()
-        .add_impulse(e_large, Vec2::new(10.0, 0.0));
+        .add_impulse(e_large, Vector2::new(10.0, 0.0));
     app_large.physics_2d_simulate(0.032);
     let dx_large = body_pos(&app_large, e_large).x;
 
@@ -91,7 +91,7 @@ fn engine_drives_simulation_in_fixed_update_mode() {
         app.world.resource::<PhysicsSettings2D>().simulation_mode,
         SimulationMode2D::FixedUpdate
     );
-    let e = spawn_dynamic(&mut app, Vec2::new(0.0, 10.0));
+    let e = spawn_dynamic(&mut app, Vector2::new(0.0, 10.0));
     for _ in 0..10 {
         app.update();
     }
@@ -112,15 +112,15 @@ fn fixed_update_uses_the_authoritative_clock_for_one_second() {
     let entity = app.world.spawn();
     app.world.insert(entity, Rigidbody2D::default().with_gravity_scale(0.0));
     app.world.insert(entity, circle(0.5));
-    app.world.insert(entity, local(Vec2::ZERO));
-    app.world.insert(entity, global(Vec2::ZERO));
+    app.world.insert(entity, local(Vector2::ZERO));
+    app.world.insert(entity, global(Vector2::ZERO));
 
     app.update();
     app.world
         .resource_mut::<PhysicsWorlds2D>()
         .get_mut(WorldId2D(0))
         .expect("the default 2D world should exist")
-        .set_linear_velocity(entity, Vec2::X);
+        .set_linear_velocity(entity, Vector2::UNIT_X);
 
     for _ in 0..60 {
         app.update();
@@ -154,8 +154,8 @@ fn multi_world_lazy_creation() {
 
     let e = app.world.spawn();
     app.world.insert(e, Rigidbody2D::default().with_world_id(7));
-    app.world.insert(e, local(Vec2::ZERO));
-    app.world.insert(e, global(Vec2::ZERO));
+    app.world.insert(e, local(Vector2::ZERO));
+    app.world.insert(e, global(Vector2::ZERO));
     app.update();
     assert!(app.world.resource::<PhysicsWorlds2D>().contains(WorldId2D(7)));
 }
@@ -168,14 +168,14 @@ fn worlds_isolate_simulation() {
     app.world
         .resource_mut::<PhysicsWorlds2D>()
         .get_or_default(WorldId2D(1))
-        .gravity = Vec2::ZERO;
+        .gravity = Vector2::ZERO;
 
-    let e0 = spawn_dynamic(&mut app, Vec2::new(0.0, 10.0));
+    let e0 = spawn_dynamic(&mut app, Vector2::new(0.0, 10.0));
     let e1 = app.world.spawn();
     app.world.insert(e1, Rigidbody2D::default().with_world_id(1));
     app.world.insert(e1, circle(0.5));
-    app.world.insert(e1, local(Vec2::new(0.0, 10.0)));
-    app.world.insert(e1, global(Vec2::new(0.0, 10.0)));
+    app.world.insert(e1, local(Vector2::new(0.0, 10.0)));
+    app.world.insert(e1, global(Vector2::new(0.0, 10.0)));
 
     for _ in 0..10 {
         app.update();
@@ -197,7 +197,7 @@ fn runtime_gravity_change_does_not_affect_existing_world() {
         .get(WorldId2D(0))
         .unwrap()
         .gravity;
-    app.world.resource_mut::<PhysicsSettings2D>().gravity = Vec2::new(0.0, -1.0);
+    app.world.resource_mut::<PhysicsSettings2D>().gravity = Vector2::new(0.0, -1.0);
     let after = app
         .world
         .resource::<PhysicsWorlds2D>()
@@ -214,7 +214,7 @@ fn default_gravity_propagates_to_new_worlds() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
     app.world.insert_resource(PhysicsSettings2D {
-        gravity: Vec2::new(0.0, -20.0),
+        gravity: Vector2::new(0.0, -20.0),
         ..Default::default()
     });
     app.add_plugin(PhysicsPlugin2D);
@@ -228,7 +228,7 @@ fn default_gravity_propagates_to_new_worlds() {
         .get(WorldId2D(0))
         .unwrap()
         .gravity;
-    assert_eq!(g0, Vec2::new(0.0, -20.0));
+    assert_eq!(g0, Vector2::new(0.0, -20.0));
 
     // A lazily-created world should also inherit it via default_gravity.
     let g3 = app
@@ -236,13 +236,13 @@ fn default_gravity_propagates_to_new_worlds() {
         .resource_mut::<PhysicsWorlds2D>()
         .get_or_default(WorldId2D(3))
         .gravity;
-    assert_eq!(g3, Vec2::new(0.0, -20.0));
+    assert_eq!(g3, Vector2::new(0.0, -20.0));
 }
 
 #[test]
 fn body_migrates_between_worlds() {
     let mut app = make_app();
-    let e = spawn_dynamic(&mut app, Vec2::ZERO);
+    let e = spawn_dynamic(&mut app, Vector2::ZERO);
     app.update();
     assert!(
         app.world
@@ -274,7 +274,7 @@ fn body_migrates_between_worlds() {
 #[test]
 fn interpolation_shadow_present_regardless_of_mode() {
     let mut app = make_app();
-    let e = spawn_dynamic(&mut app, Vec2::ZERO);
+    let e = spawn_dynamic(&mut app, Vector2::ZERO);
     app.update();
     assert!(app.world.get_component::<PrevWorldTransform2D>(e).is_some());
 }
@@ -304,7 +304,7 @@ fn physics_step_does_not_see_in_frame_spawns() {
         commands.insert(e, Transform2D::identity().with_local_position(Vector2::new(0.0, 10.0)));
         commands.insert(
             e,
-            acacia_ecs::engine::world_transform_2d(Vec2::new(0.0, 10.0), 0.0, Vec2::ONE),
+            acacia_ecs::engine::world_transform_2d(Vector2::new(0.0, 10.0).to_glam(), 0.0, Vector2::ONE.to_glam()),
         );
         state.0 = Some(e);
     }
@@ -354,8 +354,8 @@ fn interpolation_toggle_refreshes_prev() {
     app.world
         .insert(e, Rigidbody2D::default().with_interpolation(Interpolation::None));
     app.world.insert(e, circle(0.5));
-    app.world.insert(e, local(Vec2::new(0.0, 10.0)));
-    app.world.insert(e, global(Vec2::new(0.0, 10.0)));
+    app.world.insert(e, local(Vector2::new(0.0, 10.0)));
+    app.world.insert(e, global(Vector2::new(0.0, 10.0)));
     for _ in 0..30 {
         app.update();
     }
@@ -394,8 +394,8 @@ fn interpolation_shadow_writes_previous_frame_after_each_tick() {
     app.world
         .insert(e, Rigidbody2D::default().with_interpolation(Interpolation::Interpolate));
     app.world.insert(e, circle(0.5));
-    app.world.insert(e, local(Vec2::new(0.0, 10.0)));
-    app.world.insert(e, global(Vec2::new(0.0, 10.0)));
+    app.world.insert(e, local(Vector2::new(0.0, 10.0)));
+    app.world.insert(e, global(Vector2::new(0.0, 10.0)));
 
     app.update();
     let g1 = body_pos(&app, e).y;
@@ -422,7 +422,7 @@ fn game_clock_scale_zero_and_pause_freeze_fixed_step_physics_2d() {
 
     let mut app = make_app();
     app.add_plugins(DefaultPlugins);
-    let e = spawn_dynamic(&mut app, Vec2::new(0.0, 10.0));
+    let e = spawn_dynamic(&mut app, Vector2::new(0.0, 10.0));
 
     app.world.resource_mut::<Time>().set_scale(0.0).unwrap();
     acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.1);
@@ -465,12 +465,12 @@ fn teleport_transform_2d_resets_interpolation_and_physics_body() {
     app.world
         .insert(body, Rigidbody2D::default().with_interpolation(Interpolation::Interpolate));
     app.world.insert(body, circle(0.5));
-    app.world.insert(body, local(Vec2::new(0.0, 10.0)));
-    app.world.insert(body, global(Vec2::new(0.0, 10.0)));
+    app.world.insert(body, local(Vector2::new(0.0, 10.0)));
+    app.world.insert(body, global(Vector2::new(0.0, 10.0)));
 
     let child = app.world.spawn();
-    app.world.insert(child, local(Vec2::new(2.0, 0.0)));
-    app.world.insert(child, global(Vec2::new(2.0, 10.0)));
+    app.world.insert(child, local(Vector2::new(2.0, 0.0)));
+    app.world.insert(child, global(Vector2::new(2.0, 10.0)));
     app.world.insert(child, Parent(body));
     app.world.insert(body, Children(SmallVec::from_slice(&[child])));
 
@@ -488,10 +488,10 @@ fn teleport_transform_2d_resets_interpolation_and_physics_body() {
     assert!((pre_teleport_pos.y - pre_teleport_prev.y).abs() > 1e-4);
 
     // Teleport far away with a new rotation.
-    let dest_pos = Vec2::new(80.0, 40.0);
+    let dest_pos = Vector2::new(80.0, 40.0);
     let dest_rot = std::f32::consts::FRAC_PI_2;
     let dest = Transform2D::identity()
-        .with_local_position(dest_pos.to_script())
+        .with_local_position(dest_pos)
         .with_local_rotation(dest_rot);
     app.world.teleport_transform_2d(body, dest).unwrap();
 
@@ -503,7 +503,7 @@ fn teleport_transform_2d_resets_interpolation_and_physics_body() {
     let current = *app.world.get_component::<WorldTransform2D>(body).unwrap();
     let visual = visual_world_transform_2d(&app.world, body, &current, 0.5);
     assert!(
-        (visual.position().to_glam() - dest_pos).length() < 1e-4,
+        (visual.position() - dest_pos).length() < 1e-4,
         "visual pose at alpha=0.5 must sit at destination, not interpolate from {pre_teleport_prev:?}: got {:?}",
         visual.position()
     );
@@ -513,7 +513,7 @@ fn teleport_transform_2d_resets_interpolation_and_physics_body() {
     let child_current = *app.world.get_component::<WorldTransform2D>(child).unwrap();
     let child_visual = visual_world_transform_2d(&app.world, child, &child_current, 0.5);
     assert!(
-        (child_visual.position().to_glam() - Vec2::new(80.0, 42.0)).length() < 1e-4,
+        (child_visual.position() - Vector2::new(80.0, 42.0)).length() < 1e-4,
         "child visual pose must land on (80, 42), got {:?}",
         child_visual.position()
     );
@@ -543,12 +543,17 @@ fn teleport_transform_2d_resets_interpolation_and_physics_body() {
         let world0 = worlds.get(WorldId2D(0)).unwrap();
         assert!(
             world0
-                .raycast(pre_teleport_pos - Vec2::X * 2.0, Vec2::X, 4.0, PhysicsQueryFilter2D::default())
+                .raycast(
+                pre_teleport_pos - Vector2::UNIT_X * 2.0,
+                Vector2::UNIT_X,
+                4.0,
+                PhysicsQueryFilter2D::default(),
+            )
                 .is_none(),
             "old position must not hold the teleported body"
         );
         let hit = world0
-            .raycast(post_tick_pos - Vec2::X * 2.0, Vec2::X, 4.0, PhysicsQueryFilter2D::default())
+            .raycast(post_tick_pos - Vector2::UNIT_X * 2.0, Vector2::UNIT_X, 4.0, PhysicsQueryFilter2D::default())
             .expect("destination must hold the teleported body");
         assert_eq!(hit.entity, body);
     }
@@ -568,12 +573,12 @@ fn teleport_transform_2d_resets_kinematic_body_and_descendant_rigidbody() {
             .with_interpolation(Interpolation::Interpolate),
     );
     app.world.insert(kinematic, circle(0.5));
-    app.world.insert(kinematic, local(Vec2::new(1.0, 2.0)));
-    app.world.insert(kinematic, global(Vec2::new(1.0, 2.0)));
+    app.world.insert(kinematic, local(Vector2::new(1.0, 2.0)));
+    app.world.insert(kinematic, global(Vector2::new(1.0, 2.0)));
 
     let parent = app.world.spawn();
-    app.world.insert(parent, local(Vec2::ZERO));
-    app.world.insert(parent, global(Vec2::ZERO));
+    app.world.insert(parent, local(Vector2::ZERO));
+    app.world.insert(parent, global(Vector2::ZERO));
     let child_body = app.world.spawn();
     app.world.insert(
         child_body,
@@ -582,8 +587,8 @@ fn teleport_transform_2d_resets_kinematic_body_and_descendant_rigidbody() {
             .with_interpolation(Interpolation::Interpolate),
     );
     app.world.insert(child_body, circle(0.5));
-    app.world.insert(child_body, local(Vec2::new(3.0, 0.0)));
-    app.world.insert(child_body, global(Vec2::new(3.0, 0.0)));
+    app.world.insert(child_body, local(Vector2::new(3.0, 0.0)));
+    app.world.insert(child_body, global(Vector2::new(3.0, 0.0)));
     app.world.insert(child_body, Parent(parent));
     app.world.insert(parent, Children(SmallVec::from_slice(&[child_body])));
 
@@ -594,12 +599,12 @@ fn teleport_transform_2d_resets_kinematic_body_and_descendant_rigidbody() {
         .resource_mut::<PhysicsWorlds2D>()
         .get_mut(WorldId2D(0))
         .unwrap()
-        .move_position(kinematic, Vec2::new(10.0, 2.0));
+        .move_position(kinematic, Vector2::new(10.0, 2.0));
     app.world
-        .teleport_transform_2d(kinematic, local(Vec2::new(-30.0, 15.0)))
+        .teleport_transform_2d(kinematic, local(Vector2::new(-30.0, 15.0)))
         .unwrap();
     app.world
-        .teleport_transform_2d(parent, local(Vec2::new(50.0, -20.0)))
+        .teleport_transform_2d(parent, local(Vector2::new(50.0, -20.0)))
         .unwrap();
 
     // Both bodies sit at their teleported positions immediately and stay there after stepping.
@@ -607,14 +612,14 @@ fn teleport_transform_2d_resets_kinematic_body_and_descendant_rigidbody() {
         let worlds = app.world.resource::<PhysicsWorlds2D>();
         let world0 = worlds.get(WorldId2D(0)).unwrap();
         let (kin_pos, _) = world0.body_pose(kinematic).unwrap();
-        assert!((kin_pos - Vec2::new(-30.0, 15.0)).length() < 1e-4);
+        assert!((kin_pos - Vector2::new(-30.0, 15.0)).length() < 1e-4);
         let (child_pos, _) = world0.body_pose(child_body).unwrap();
-        assert!((child_pos - Vec2::new(53.0, -20.0)).length() < 1e-4);
+        assert!((child_pos - Vector2::new(53.0, -20.0)).length() < 1e-4);
     }
 
     app.update();
-    assert!((body_pos(&app, kinematic) - Vec2::new(-30.0, 15.0)).length() < 1e-4);
-    assert!((body_pos(&app, child_body) - Vec2::new(53.0, -20.0)).length() < 1e-4);
+    assert!((body_pos(&app, kinematic) - Vector2::new(-30.0, 15.0)).length() < 1e-4);
+    assert!((body_pos(&app, child_body) - Vector2::new(53.0, -20.0)).length() < 1e-4);
     let child_prev = app.world.get_component::<PrevWorldTransform2D>(child_body).unwrap().position;
-    assert!((child_prev - Vec2::new(53.0, -20.0)).length() < 1e-4);
+    assert!((child_prev - Vector2::new(53.0, -20.0)).length() < 1e-4);
 }

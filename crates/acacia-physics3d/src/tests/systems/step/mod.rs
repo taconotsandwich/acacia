@@ -1,5 +1,4 @@
-use acacia_core::Entity;
-use glam::Vec3;
+use acacia_core::{Entity, Vector3};
 
 use crate::resources::ForceBuffer3D;
 
@@ -7,7 +6,7 @@ use crate::resources::ForceBuffer3D;
 fn force_buffer_drained_after_step() {
     let mut buffer = ForceBuffer3D::new();
     let entity = Entity::new(1, 1);
-    buffer.add_force(entity, Vec3::X);
+    buffer.add_force(entity, Vector3::UNIT_X);
     assert_eq!(buffer.len(), 1);
 
     let entries = buffer.drain();

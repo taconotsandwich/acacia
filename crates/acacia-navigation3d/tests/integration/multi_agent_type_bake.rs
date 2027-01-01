@@ -3,6 +3,7 @@
 //! the same input geometry. Larger agents erode more from walls and so
 //! produce a different (smaller) polygon set.
 
+use acacia_core::engine::ToScript;
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::settings::NavigationSettings;
@@ -16,7 +17,7 @@ fn quad_surface(size: f32) -> BakeSurface {
     let v2 = Vec3::new(size, 0.0, size);
     let v3 = Vec3::new(0.0, 0.0, size);
     BakeSurface {
-        vertices: vec![v0, v1, v2, v3],
+        vertices: vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
         // Upward-facing winding in glam's right-handed coordinate system.
         indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,

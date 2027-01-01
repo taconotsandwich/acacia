@@ -39,7 +39,7 @@ use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use acacia_core::{Entity, HeightmapFormat, Resource};
+use acacia_core::{Entity, HeightmapFormat, Resource, Vector3};
 use acacia_ecs::Transform3D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Component};
@@ -144,7 +144,7 @@ pub fn create_terrain_collider(
     // widens to match.
     ColliderShape3D::Heightfield {
         heights,
-        scale: Vec3::new(tile_world_size, 1.0, tile_world_size),
+        scale: Vector3::new(tile_world_size, 1.0, tile_world_size),
     }
 }
 

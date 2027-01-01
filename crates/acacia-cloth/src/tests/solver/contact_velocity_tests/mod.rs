@@ -1,6 +1,6 @@
 use acacia_app::App;
-use acacia_core::Entity;
 use acacia_core::engine::ToScript;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::FixedTimestep;
 use acacia_physics3d::{Collider3D, ColliderShape3D};
 use glam::Vec3;
@@ -97,7 +97,7 @@ fn sweep_metrics(solver_frequency: u32) -> SweepMetrics {
         bend_stiffness: 0.2,
         damping: 0.1,
         use_gravity: true,
-        gravity: Vec3::new(0.0, -9.81, 0.0),
+        gravity: Vector3::new(0.0, -9.81, 0.0),
         colliders: vec![body],
         ..Default::default()
     };

@@ -3,7 +3,7 @@
 use acacia_core::engine::ToGlam;
 use std::fmt;
 
-use acacia_core::{Color, NodePose2D};
+use acacia_core::{Color, NodePose2D, Vector2};
 use glam::{Affine2, Vec2};
 use serde::{Deserialize, Serialize};
 
@@ -83,7 +83,7 @@ pub struct PhysicsConstraintIndex {
 #[serde(deny_unknown_fields)]
 pub struct BonePose2D {
     pub trs: NodePose2D,
-    pub shear: Vec2,
+    pub shear: Vector2,
 }
 
 impl Default for BonePose2D {
@@ -95,10 +95,10 @@ impl Default for BonePose2D {
 impl BonePose2D {
     pub const IDENTITY: Self = Self {
         trs: NodePose2D::IDENTITY,
-        shear: Vec2::ZERO,
+        shear: Vector2::ZERO,
     };
 
-    pub const fn new(trs: NodePose2D, shear: Vec2) -> Self {
+    pub const fn new(trs: NodePose2D, shear: Vector2) -> Self {
         Self { trs, shear }
     }
 
@@ -113,7 +113,7 @@ impl BonePose2D {
     /// [`NodePose2D::to_affine`] when unsheared and applying X/Y shear angles
     /// in radians when sheared.
     pub(crate) fn to_affine(self) -> Affine2 {
-        if self.shear == Vec2::ZERO {
+        if self.shear.to_glam() == Vec2::ZERO {
             return self.trs.to_matrix().to_glam();
         }
         let rx = self.trs.rotation + self.shear.x;

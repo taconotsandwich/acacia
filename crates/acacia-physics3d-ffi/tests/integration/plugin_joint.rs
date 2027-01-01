@@ -14,7 +14,6 @@ use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{clear_commands, exit_deferred};
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use glam::Vec3;
 
 use crate::joints::ffi_joint;
 
@@ -43,7 +42,7 @@ fn a_script_writes_a_joint_in_a_world_the_plugin_built() {
             .get_component::<Joint3D>(body)
             .map(|joint| joint.kind().clone()),
         Some(JointKind3D::Revolute {
-            axis: Vec3::Z,
+            axis: Vector3::UNIT_Z,
             limits: None,
             motor: None,
         })

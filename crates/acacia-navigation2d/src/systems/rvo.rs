@@ -1,11 +1,10 @@
 use acacia_app::Time;
-use acacia_core::Entity;
 use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Entity, Vector2};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep, Transform2D};
 use acacia_navigation::agent::{navigation_delta_secs, step_angle_toward};
 use acacia_navigation::rvo::RvoSimulation;
-use glam::Vec2;
 
 use crate::NavMeshAgent2D;
 use crate::world::Avoidance2D;
@@ -37,23 +36,23 @@ pub fn rvo_system_2d(
 pub fn integrate_rvo_agents_2d(mut agents: RvoAgentQuery2D<'_>, rvo: &RvoSimulation, dt: f32) {
     for (entity, mut agent, mut transform) in agents.iter_mut() {
         let pending_move = agent.state.take_pending_move();
-        if pending_move != Vec2::ZERO {
-            let moved = transform.local_position().to_glam() + pending_move;
+        if pending_move != Vector2::ZERO {
+            let moved = transform.local_position().to_glam() + pending_move.to_glam();
             transform.set_local_position(moved.to_script());
         }
 
         if agent.state.has_reached {
-            agent.state.velocity = Vec2::ZERO;
+            agent.state.velocity = Vector2::ZERO;
             continue;
         }
 
         if agent.avoidance_enabled
             && let Some(velocity) = rvo.velocity(entity)
         {
-            agent.state.velocity = velocity;
+            agent.state.velocity = velocity.to_script();
         }
 
-        let advanced = transform.local_position().to_glam() + agent.state.velocity * dt;
+        let advanced = transform.local_position().to_glam() + agent.state.velocity.to_glam() * dt;
         transform.set_local_position(advanced.to_script());
 
         if agent.state.velocity.length_squared() > 1e-6 {

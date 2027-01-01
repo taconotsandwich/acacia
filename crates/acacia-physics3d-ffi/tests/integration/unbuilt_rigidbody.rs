@@ -1,7 +1,8 @@
 //! The rigidbody entry points before a sync builds the body, and on entities
 //! that have no rigidbody.
 
-use acacia_core::{BodyType, Entity, Vector3};
+use acacia_core::engine::ToGlam;
+use acacia_core::{BodyType, Entity, Quaternion, Vector3};
 use acacia_ecs::transform3d::Transform3D;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
@@ -24,7 +25,6 @@ use acacia_scripting_core::script_commands::{
     take_commands,
 };
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3, StatusCode};
-use glam::{Quat, Vec3};
 
 use crate::{ZERO, written};
 
@@ -49,26 +49,30 @@ fn spawn(world: &mut World, rigidbody: Rigidbody3D) -> FfiEntity {
 fn build_body(world: &mut World, entity: FfiEntity) {
     let entity = Entity::from(entity);
     let rigidbody = *world.get_component::<Rigidbody3D>(entity).unwrap();
-    let global = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE);
+    let global = acacia_ecs::engine::world_transform_3d(
+        Vector3::ZERO.to_glam(),
+        Quaternion::IDENTITY.to_glam(),
+        Vector3::ONE.to_glam(),
+    );
     let mut physics = world.resource_mut::<PhysicsWorld3D>();
     physics.sync_entity(entity, &rigidbody, &global, None, &PhysicsSettings3D::default());
     assert!(physics.has_body(entity), "the body was built");
 }
 
-fn body_velocity(world: &World, entity: FfiEntity) -> (Option<Vec3>, Option<Vec3>) {
+fn body_velocity(world: &World, entity: FfiEntity) -> (Option<Vector3>, Option<Vector3>) {
     let entity = Entity::from(entity);
     let physics = world.resource::<PhysicsWorld3D>();
     (physics.linear_velocity(entity), physics.angular_velocity(entity))
 }
 
-fn velocity(entity: FfiEntity) -> (Vec3, Vec3) {
-    let unwritten = FfiVec3::from(Vec3::NAN);
+fn velocity(entity: FfiEntity) -> (Vector3, Vector3) {
+    let unwritten = FfiVec3::from(Vector3::splat(f32::NAN));
     let linear = written(unwritten, |out| acacia_rigidbody3d_get_linear_velocity(entity, out));
     let angular = written(unwritten, |out| acacia_rigidbody3d_get_angular_velocity(entity, out));
     (linear.unwrap().into(), angular.unwrap().into())
 }
 
-fn set_velocity(entity: FfiEntity, linear: Vec3, angular: Vec3) {
+fn set_velocity(entity: FfiEntity, linear: Vector3, angular: Vector3) {
     assert_eq!(
         acacia_rigidbody3d_set_linear_velocity(entity, Some(&linear.into())),
         StatusCode::Ok
@@ -90,7 +94,7 @@ fn mass(entity: FfiEntity) -> f32 {
 /// Calls every rigidbody export on `entity`, by name.
 fn call_every_export(entity: FfiEntity) -> Vec<(&'static str, StatusCode)> {
     let vector = FfiVec3 { x: 1.0, y: 2.0, z: 3.0 };
-    let turn = FfiQuat::from(Quat::IDENTITY);
+    let turn = FfiQuat::from(Quaternion::IDENTITY);
     let data = rigidbody_to_ffi(Rigidbody3D::default());
     let (mut read, mut read_vector, mut read_scalar, mut read_flag) = (data, vector, 0.0, 0);
     vec![
@@ -203,15 +207,18 @@ fn a_velocity_set_before_the_body_is_built_reads_back_and_starts_the_body() {
     let mut world = setup_world();
     let entity = spawn(&mut world, Rigidbody3D::default());
     enter_world(&mut world, |scope| {
-        assert_eq!(velocity(entity), (Vec3::ZERO, Vec3::ZERO), "nothing was set");
-        set_velocity(entity, Vec3::X, Vec3::Y);
-        assert_eq!(velocity(entity), (Vec3::X, Vec3::Y));
+        assert_eq!(velocity(entity), (Vector3::ZERO, Vector3::ZERO), "nothing was set");
+        set_velocity(entity, Vector3::UNIT_X, Vector3::UNIT_Y);
+        assert_eq!(velocity(entity), (Vector3::UNIT_X, Vector3::UNIT_Y));
 
         scope.with_mut(|world| {
             build_body(world, entity);
-            assert_eq!(body_velocity(world, entity), (Some(Vec3::X), Some(Vec3::Y)));
+            assert_eq!(
+                body_velocity(world, entity),
+                (Some(Vector3::UNIT_X), Some(Vector3::UNIT_Y))
+            );
         });
-        assert_eq!(velocity(entity), (Vec3::X, Vec3::Y));
+        assert_eq!(velocity(entity), (Vector3::UNIT_X, Vector3::UNIT_Y));
     })
     .expect("no world is bound");
 }
@@ -223,23 +230,34 @@ fn a_velocity_set_by_a_worker_before_the_body_is_built_starts_the_body() {
     enter_world(&mut world, |scope| {
         enter_deferred();
         begin_script_overlay();
-        assert_eq!(velocity(entity), (Vec3::ZERO, Vec3::ZERO), "nothing was set");
-        set_velocity(entity, Vec3::X, Vec3::Y);
-        assert_eq!(velocity(entity), (Vec3::X, Vec3::Y), "the script sees its write");
+        assert_eq!(velocity(entity), (Vector3::ZERO, Vector3::ZERO), "nothing was set");
+        set_velocity(entity, Vector3::UNIT_X, Vector3::UNIT_Y);
+        assert_eq!(
+            velocity(entity),
+            (Vector3::UNIT_X, Vector3::UNIT_Y),
+            "the script sees its write"
+        );
         end_script_overlay();
 
         begin_script_overlay();
-        assert_eq!(velocity(entity), (Vec3::ZERO, Vec3::ZERO), "another script does not");
+        assert_eq!(
+            velocity(entity),
+            (Vector3::ZERO, Vector3::ZERO),
+            "another script does not"
+        );
         end_script_overlay();
         exit_deferred();
 
         scope.with_mut(|world| {
             assert_eq!(flush_core_commands(world), StatusCode::Ok);
         });
-        assert_eq!(velocity(entity), (Vec3::X, Vec3::Y));
+        assert_eq!(velocity(entity), (Vector3::UNIT_X, Vector3::UNIT_Y));
         scope.with_mut(|world| {
             build_body(world, entity);
-            assert_eq!(body_velocity(world, entity), (Some(Vec3::X), Some(Vec3::Y)));
+            assert_eq!(
+                body_velocity(world, entity),
+                (Some(Vector3::UNIT_X), Some(Vector3::UNIT_Y))
+            );
         });
     })
     .expect("no world is bound");
@@ -251,21 +269,27 @@ fn a_velocity_set_on_a_built_body_reads_back_directly_and_from_a_worker() {
     let entity = spawn(&mut world, Rigidbody3D::default());
     build_body(&mut world, entity);
     enter_world(&mut world, |scope| {
-        set_velocity(entity, Vec3::X, Vec3::Y);
-        assert_eq!(velocity(entity), (Vec3::X, Vec3::Y));
+        set_velocity(entity, Vector3::UNIT_X, Vector3::UNIT_Y);
+        assert_eq!(velocity(entity), (Vector3::UNIT_X, Vector3::UNIT_Y));
 
         enter_deferred();
         begin_script_overlay();
-        assert_eq!(velocity(entity), (Vec3::X, Vec3::Y));
-        set_velocity(entity, Vec3::Y, Vec3::Z);
-        assert_eq!(velocity(entity), (Vec3::Y, Vec3::Z));
+        assert_eq!(velocity(entity), (Vector3::UNIT_X, Vector3::UNIT_Y));
+        set_velocity(entity, Vector3::UNIT_Y, Vector3::UNIT_Z);
+        assert_eq!(velocity(entity), (Vector3::UNIT_Y, Vector3::UNIT_Z));
         end_script_overlay();
         exit_deferred();
 
         scope.with_mut(|world| {
-            assert_eq!(body_velocity(world, entity), (Some(Vec3::X), Some(Vec3::Y)));
+            assert_eq!(
+                body_velocity(world, entity),
+                (Some(Vector3::UNIT_X), Some(Vector3::UNIT_Y))
+            );
             assert_eq!(flush_core_commands(world), StatusCode::Ok);
-            assert_eq!(body_velocity(world, entity), (Some(Vec3::Y), Some(Vec3::Z)));
+            assert_eq!(
+                body_velocity(world, entity),
+                (Some(Vector3::UNIT_Y), Some(Vector3::UNIT_Z))
+            );
         });
     })
     .expect("no world is bound");
@@ -280,16 +304,16 @@ fn a_body_put_to_sleep_before_it_is_built_starts_asleep() {
     let sleep_and_read = || {
         for entity in [sleeper, woken, moving] {
             assert!(!is_sleeping(entity), "nothing was asked of it");
-            set_velocity(entity, Vec3::X, Vec3::X);
+            set_velocity(entity, Vector3::UNIT_X, Vector3::UNIT_X);
             assert_eq!(acacia_rigidbody3d_sleep(entity), StatusCode::Ok);
             assert!(is_sleeping(entity));
-            assert_eq!(velocity(entity), (Vec3::ZERO, Vec3::ZERO), "sleep stops the body");
+            assert_eq!(velocity(entity), (Vector3::ZERO, Vector3::ZERO), "sleep stops the body");
         }
-        set_velocity(sleeper, Vec3::ZERO, Vec3::ZERO);
+        set_velocity(sleeper, Vector3::ZERO, Vector3::ZERO);
         assert!(is_sleeping(sleeper), "standing still wakes nothing");
         assert_eq!(acacia_rigidbody3d_wake_up(woken), StatusCode::Ok);
         assert!(!is_sleeping(woken));
-        set_velocity(moving, Vec3::X, Vec3::ZERO);
+        set_velocity(moving, Vector3::UNIT_X, Vector3::ZERO);
         assert!(!is_sleeping(moving), "a velocity wakes the body");
     };
     enter_world(&mut world, |scope| {
@@ -317,8 +341,8 @@ fn a_body_put_to_sleep_before_it_is_built_starts_asleep() {
 fn a_kinematic_move_asked_before_the_body_is_built_runs_on_its_first_step() {
     let mut world = setup_world();
     let entity = spawn(&mut world, Rigidbody3D::default().with_body_type(BodyType::Kinematic));
-    let target = Vec3::new(4.0, 5.0, 6.0);
-    let turn = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+    let target = Vector3::new(4.0, 5.0, 6.0);
+    let turn = Quaternion::create_from_axis_angle(Vector3::UNIT_Y, std::f32::consts::FRAC_PI_2);
     enter_world(&mut world, |scope| {
         assert_eq!(
             acacia_rigidbody3d_move_position(entity, Some(&target.into())),
@@ -334,7 +358,10 @@ fn a_kinematic_move_asked_before_the_body_is_built_runs_on_its_first_step() {
             physics.step(&PhysicsSettings3D::default());
             let (position, rotation) = physics.body_pose(Entity::from(entity)).unwrap();
             assert_eq!(position, target);
-            assert!(rotation.abs_diff_eq(turn, 1e-5), "{rotation} is not {turn}");
+            assert!(
+                rotation.to_glam().abs_diff_eq(turn.to_glam(), 1e-5),
+                "{rotation:?} is not {turn:?}"
+            );
         });
     })
     .expect("no world is bound");

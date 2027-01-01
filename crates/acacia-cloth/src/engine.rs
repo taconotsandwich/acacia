@@ -4,6 +4,7 @@
 //! enforcing validation before modifying `Cloth`; `cloth_particles_mut` gives
 //! other engine crates the simulated particles scripts never see.
 
+use acacia_core::engine::ToScript;
 use glam::Vec3;
 
 use crate::cloth_data::{Cloth, ClothConfigError, ClothParticle};
@@ -61,7 +62,7 @@ pub fn check_set_external_acceleration(_current: &Cloth, value: Vec3) -> Result<
 }
 
 pub fn apply_set_external_acceleration(target: &mut Cloth, value: Vec3) {
-    target.external_acceleration = value;
+    target.external_acceleration = value.to_script();
 }
 
 pub fn check_set_gravity(_current: &Cloth, value: Vec3) -> Result<Vec3, ClothConfigError> {
@@ -69,7 +70,7 @@ pub fn check_set_gravity(_current: &Cloth, value: Vec3) -> Result<Vec3, ClothCon
 }
 
 pub fn apply_set_gravity(target: &mut Cloth, value: Vec3) {
-    target.gravity = value;
+    target.gravity = value.to_script();
 }
 
 pub fn apply_set_use_gravity(target: &mut Cloth, value: bool) {

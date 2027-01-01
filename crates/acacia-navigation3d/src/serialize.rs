@@ -48,6 +48,7 @@
 //! ```
 
 use acacia_binary::{BinaryError, binary_io::ByteReader};
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::NavAreaId;
 use glam::Vec3;
@@ -240,8 +241,8 @@ fn write_detail_triangles(buf: &mut Vec<u8>, tris: &[[u8; 4]]) {
 
 fn write_off_mesh_links(buf: &mut Vec<u8>, links: &[OffMeshLink]) {
     for link in links {
-        write_vec3(buf, link.start);
-        write_vec3(buf, link.end);
+        write_vec3(buf, link.start.to_glam());
+        write_vec3(buf, link.end.to_glam());
         buf.push(if link.bidirectional { 1 } else { 0 });
         buf.push(link.area.0);
         buf.extend_from_slice(&link.width.to_le_bytes());
@@ -369,8 +370,8 @@ fn read_off_mesh_link(cursor: &mut Cursor<'_>) -> Result<OffMeshLink, NavMeshDes
         .map_err(|e| NavMeshDeserializeError::MalformedBody(format!("invalid utf-8 tag: {e}")))?
         .to_string();
     Ok(OffMeshLink {
-        start,
-        end,
+        start: start.to_script(),
+        end: end.to_script(),
         bidirectional,
         area: NavAreaId(area),
         width,

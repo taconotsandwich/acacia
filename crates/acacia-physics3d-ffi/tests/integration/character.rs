@@ -132,7 +132,7 @@ fn get_ground_normal_round_trip() {
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
         let cc = CharacterController3D {
-            ground_normal: glam::Vec3::new(0.0, 1.0, 0.0),
+            ground_normal: acacia_core::Vector3::new(0.0, 1.0, 0.0),
             ..CharacterController3D::default()
         };
         scope.with_mut(|world| world.add_component(e, cc));
@@ -162,7 +162,7 @@ fn get_velocity_round_trip() {
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
         let cc = CharacterController3D {
-            velocity: glam::Vec3::new(1.0, 2.0, 3.0),
+            velocity: acacia_core::Vector3::new(1.0, 2.0, 3.0),
             ..CharacterController3D::default()
         };
         scope.with_mut(|world| world.add_component(e, cc));

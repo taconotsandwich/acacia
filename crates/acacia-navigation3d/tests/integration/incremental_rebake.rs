@@ -15,7 +15,8 @@
 //! * Empty / zero-volume dirty AABB -- returns the existing mesh unchanged.
 //! * ANAV serialize round-trip -- the result deserializes intact.
 
-use acacia_core::{Aabb3D, Vector3};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Aabb3D, Quaternion, Vector3};
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
@@ -24,7 +25,7 @@ use acacia_navigation3d::bake::{BakeObstacle, BakeSurface, NavMeshBakeSettings3D
 use acacia_navigation3d::query::NavMeshQuery3D;
 use acacia_navigation3d::serialize::{read_nav_mesh, write_nav_mesh};
 use acacia_navigation3d::{NavBvh, NavMesh3D, NavMeshPolygon3D};
-use glam::{Quat, Vec3};
+use glam::Vec3;
 use std::sync::Arc;
 
 /// Build a flat XZ quad at `y=0`. Upward-facing winding so the slope filter
@@ -35,7 +36,7 @@ fn quad_surface(corner: Vec3, size: f32) -> BakeSurface {
     let v2 = Vec3::new(corner.x + size, corner.y, corner.z + size);
     let v3 = Vec3::new(corner.x, corner.y, corner.z + size);
     BakeSurface {
-        vertices: vec![v0, v1, v2, v3],
+        vertices: vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
         indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,
     }
@@ -107,9 +108,9 @@ fn rebake_with_obstacle_carves_only_dirty_region() {
     // surrounding region.
     builder.add_obstacle(BakeObstacle {
         shape: ObstacleShape3D::Box {
-            half_extents: Vec3::new(1.0, 1.0, 1.0),
+            half_extents: Vector3::new(1.0, 1.0, 1.0),
         },
-        transform: (Vec3::new(10.0, 0.5, 10.0), Quat::IDENTITY),
+        transform: (Vector3::new(10.0, 0.5, 10.0), Quaternion::IDENTITY),
     });
     let dirty = Aabb3D::from_min_max(Vector3::new(7.0, -1.0, 7.0), Vector3::new(13.0, 2.0, 13.0));
     let after = rebake_region(&builder, &agent, &settings, &initial, dirty).expect("rebake");
@@ -197,7 +198,7 @@ fn rebake_pathfinding_round_trip_across_seam() {
     // Every waypoint must land on a real polygon in the stitched mesh.
     for wp in path.waypoints() {
         let hit = query
-            .sample_position(*wp, 1.0)
+            .sample_position(wp.to_glam(), 1.0)
             .expect("waypoint should sample to a polygon");
         assert!(
             (hit.position - *wp).length() < 1.0,
@@ -265,9 +266,9 @@ fn rebake_result_anav_round_trip() {
 
     builder.add_obstacle(BakeObstacle {
         shape: ObstacleShape3D::Box {
-            half_extents: Vec3::new(0.5, 1.0, 0.5),
+            half_extents: Vector3::new(0.5, 1.0, 0.5),
         },
-        transform: (Vec3::new(7.5, 0.5, 7.5), Quat::IDENTITY),
+        transform: (Vector3::new(7.5, 0.5, 7.5), Quaternion::IDENTITY),
     });
     let dirty = Aabb3D::from_min_max(Vector3::new(5.0, -1.0, 5.0), Vector3::new(10.0, 2.0, 10.0));
     let after = rebake_region(&builder, &agent, &settings, &initial, dirty).expect("rebake");
@@ -337,7 +338,11 @@ fn rebake_keeps_the_part_of_a_straddling_polygon_outside_the_dirty_region() {
     let hit = NavMeshQuery3D::new(Arc::new(after))
         .sample_position(probe, 0.1)
         .expect("the marker's part below z = 4 survives");
-    assert!((hit.position - probe).length() < 1e-4, "hit at {:?}", hit.position);
+    assert!(
+        (hit.position.to_glam() - probe).length() < 1e-4,
+        "hit at {:?}",
+        hit.position
+    );
 }
 
 /// Walk every active polygon edge in `mesh`. For each edge, assert that

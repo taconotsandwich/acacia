@@ -1,7 +1,7 @@
 //! 3D ECS collection helpers for the shared navmesh baker.
 
 use acacia_core::Entity;
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::{Active, Parent, With, World, WorldTransform3D};
 use acacia_navigation::area::NavAreaId;
 use glam::{Affine3A, Quat, Vec3};
@@ -84,7 +84,7 @@ fn add_entities(world: &World, mut entities: Vec<Entity>, builder: &mut NavMeshB
                 });
                 builder.add_obstacle(BakeObstacle {
                     shape: scale_obstacle_shape(&obstacle.shape, scale),
-                    transform: (pos, rot),
+                    transform: (pos.to_script(), rot.to_script()),
                 });
             }
         }
@@ -106,8 +106,8 @@ fn add_entity_area_modifier(world: &World, entity: Entity, builder: &mut NavMesh
         builder.add_area_modifier(BakeAreaModifier {
             area: NavAreaId(modifier.area),
             shape: modifier.shape.clone(),
-            transform_pos: position,
-            transform_rot: rotation,
+            transform_pos: position.to_script(),
+            transform_rot: rotation.to_script(),
         });
     }
 }
@@ -136,7 +136,7 @@ pub(crate) fn transform_source_surface(
         }
     }
     Some(BakeSurface {
-        vertices,
+        vertices: vertices.to_script(),
         indices,
         area_override: area_override.or_else(|| part.area.map(NavAreaId)),
     })
@@ -146,7 +146,7 @@ fn scale_obstacle_shape(shape: &ObstacleShape3D, scale: Vec3) -> ObstacleShape3D
     let abs = scale.abs();
     match *shape {
         ObstacleShape3D::Box { half_extents } => ObstacleShape3D::Box {
-            half_extents: half_extents * abs,
+            half_extents: (half_extents.to_glam() * abs).to_script(),
         },
         ObstacleShape3D::Cylinder { radius, height } => ObstacleShape3D::Cylinder {
             radius: radius * abs.x.max(abs.z),

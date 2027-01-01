@@ -1,7 +1,7 @@
 //! Rest-pose and runtime bone/slot/vertex evaluation for [`super::Skeleton2D`].
 
 use acacia_core::engine::{ToGlam, ToScript};
-use acacia_core::{Color, NodePose2D};
+use acacia_core::{Color, NodePose2D, Vector2};
 #[cfg(feature = "render")]
 use acacia_ecs::{Transform2D, WorldTransform2D, decompose_affine_2d};
 use glam::{Affine2, Mat2, Vec2};
@@ -612,7 +612,7 @@ impl SkeletonPose2D {
     /// Evaluates a [`PointAttachment2D`] on `slot_bone` into `(skeleton_position, skeleton_rotation_rad)`.
     pub fn compute_point_pose(&self, slot_bone: u16, point: PointAttachment2D) -> Option<(Vec2, f32)> {
         let bone_affine = self.bone_world_affine(slot_bone)?;
-        let position = bone_affine.transform_point2(point.position);
+        let position = bone_affine.transform_point2(point.position.to_glam());
         let dir = bone_affine.matrix2 * Vec2::from_angle(point.rotation);
         let rotation = if dir.length_squared() > AXIS_EPSILON_SQ {
             dir.to_angle()
@@ -647,7 +647,7 @@ impl SkeletonPose2D {
                 out.clear();
                 out.reserve(points.len());
                 for (i, &p) in points.iter().enumerate() {
-                    let local = p + offsets.map_or(Vec2::ZERO, |o| o[i]);
+                    let local = p.to_glam() + offsets.map_or(Vector2::ZERO, |o| o[i].to_script()).to_glam();
                     out.push(bone_affine.transform_point2(local));
                 }
                 true
@@ -675,7 +675,7 @@ impl SkeletonPose2D {
                             out.clear();
                             return false;
                         };
-                        let local = bind + offsets.map_or(Vec2::ZERO, |o| o[cursor]);
+                        let local = bind.to_glam() + offsets.map_or(Vector2::ZERO, |o| o[cursor].to_script()).to_glam();
                         acc += bone_affine.transform_point2(local) * inf.weight;
                         cursor += 1;
                     }

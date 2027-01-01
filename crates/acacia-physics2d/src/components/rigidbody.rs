@@ -1,8 +1,7 @@
 //! `Rigidbody2D` and supporting component / value types.
 
-use acacia_core::BodyType;
+use acacia_core::{BVec2, BodyType, Vector2};
 use acacia_ecs::Component;
-use glam::{BVec2, Vec2};
 use serde::{Deserialize, Serialize};
 
 /// Multi-world physics registry key. Default `WorldId2D(0)` is the engine's
@@ -201,9 +200,9 @@ impl Default for Rigidbody2D {
 /// reads this only when the body's `interpolation` is `Interpolate`.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, Component)]
 pub struct PrevWorldTransform2D {
-    pub position: Vec2,
+    pub position: Vector2,
     pub rotation: f32,
-    pub scale: Vec2,
+    pub scale: Vector2,
 }
 
 #[cfg(feature = "native-scripts")]

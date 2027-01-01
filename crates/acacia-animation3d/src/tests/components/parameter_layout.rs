@@ -4,13 +4,14 @@ use acacia_animation_core::engine::{
     parameter_layout_int_names_mut, parameter_layout_trigger_names_mut, parameter_layout_vec3_names_mut,
 };
 use acacia_animation_core::{AnimationParameterName, ParameterLayout};
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Vector3};
 use glam::Vec3;
 
 use crate::components::Animator3D;
 use crate::engine;
 use crate::graph::node::AnimationGraph3D;
 use crate::graph::parameter::AnimationVector3;
-use acacia_core::AssetId;
 use std::sync::Arc;
 
 fn name(text: &str) -> AnimationParameterName {
@@ -43,7 +44,7 @@ fn handles_write_and_read_the_slots_their_names_have_in_the_animator_graph() {
     assert!(animator.set_float(&animation_float_named("shared"), -1.0));
     assert!(animator.set_int(&animation_int_named("shared"), 9));
     assert!(animator.set_bool(&animation_bool_named("grounded"), true));
-    assert!(animator.set_vector3(&AnimationVector3::named("aim"), Vec3::new(1.0, 2.0, 3.0)));
+    assert!(animator.set_vector3(&AnimationVector3::named("aim"), Vector3::new(1.0, 2.0, 3.0)));
     assert!(animator.trigger(&animation_trigger_named("jump")));
 
     assert_eq!(animation_parameters_floats(&animator.parameters), [0.0, 3.5, -1.0]);
@@ -61,14 +62,14 @@ fn handles_write_and_read_the_slots_their_names_have_in_the_animator_graph() {
     assert_eq!(animator.get_bool(&animation_bool_named("armed")), Some(false));
     assert_eq!(
         animator.get_vector3(&AnimationVector3::named("aim")),
-        Some(Vec3::new(1.0, 2.0, 3.0))
+        Some(Vec3::new(1.0, 2.0, 3.0)).to_script()
     );
 
     assert!(!animator.set_float(&animation_float_named("armed"), 1.0));
     assert!(!animator.set_bool(&animation_bool_named("speed"), true));
     assert!(!animator.set_int(&animation_int_named("jump"), 1));
     assert!(!animator.trigger(&animation_trigger_named("speed")));
-    assert!(!animator.set_vector3(&AnimationVector3::named("speed"), Vec3::ONE));
+    assert!(!animator.set_vector3(&AnimationVector3::named("speed"), Vector3::ONE));
     assert_eq!(animator.get_float(&animation_float_named("armed")), None);
     assert_eq!(animator.get_vector3(&AnimationVector3::named("speed")), None);
 }

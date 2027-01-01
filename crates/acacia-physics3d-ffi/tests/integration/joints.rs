@@ -1,7 +1,6 @@
 //! The `Joint3D` exports: every joint kind through set and get, the joint's
 //! own `broken` state, each joint a script cannot set, and deferred writes.
 
-use acacia_core::engine::ToScript;
 use acacia_core::{Entity, Vector3};
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
@@ -16,7 +15,6 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use glam::Vec3;
 
 use crate::written;
 
@@ -154,8 +152,8 @@ fn accepted_joints(a: FfiEntity, b: FfiEntity) -> Vec<Accepted> {
                 ..base(FfiJointKind3D::FIXED)
             },
             stored: joint(JointKind3D::Fixed)
-                .with_anchor_a(Vec3::new(0.5, 0.0, 0.0))
-                .with_anchor_b(Vec3::new(-0.5, 0.0, 0.0))
+                .with_anchor_a(Vector3::new(0.5, 0.0, 0.0))
+                .with_anchor_b(Vector3::new(-0.5, 0.0, 0.0))
                 .with_break_force(Some(100.0))
                 .with_enable_collision(true),
         },
@@ -170,7 +168,7 @@ fn accepted_joints(a: FfiEntity, b: FfiEntity) -> Vec<Accepted> {
                 ..with_motor(base(FfiJointKind3D::REVOLUTE), motor(12.0, 4.5))
             },
             stored: joint(JointKind3D::Revolute {
-                axis: Vec3::Z,
+                axis: Vector3::UNIT_Z,
                 limits: Some((-0.5, 0.5)),
                 motor: Some(motor(12.0, 4.5)),
             })
@@ -182,7 +180,7 @@ fn accepted_joints(a: FfiEntity, b: FfiEntity) -> Vec<Accepted> {
                 ..base(FfiJointKind3D::REVOLUTE)
             },
             stored: joint(JointKind3D::Revolute {
-                axis: Vec3::X,
+                axis: Vector3::UNIT_X,
                 limits: None,
                 motor: None,
             }),
@@ -200,7 +198,7 @@ fn accepted_joints(a: FfiEntity, b: FfiEntity) -> Vec<Accepted> {
                 ..with_motor(base(FfiJointKind3D::PRISMATIC), motor(8.0, 3.5))
             },
             stored: joint(JointKind3D::Prismatic {
-                axis: Vec3::X,
+                axis: Vector3::UNIT_X,
                 limits: Some((1.5, 1.5)),
                 motor: Some(motor(8.0, 3.5)),
             })
@@ -314,7 +312,7 @@ fn a_cleared_flag_ignores_the_values_it_gates() {
         assert_eq!(
             joint.kind(),
             &JointKind3D::Revolute {
-                axis: Vec3::Y,
+                axis: Vector3::UNIT_Y,
                 limits: None,
                 motor: None,
             }
@@ -411,7 +409,7 @@ fn joint_set_rejects_each_invalid_value_and_keeps_the_joint() {
     let cases = [
         (
             FfiJoint3D {
-                anchor_a: Vec3::NAN.to_script(),
+                anchor_a: Vector3::splat(f32::NAN),
                 ..fixed
             },
             "joint anchor a must contain only finite values",

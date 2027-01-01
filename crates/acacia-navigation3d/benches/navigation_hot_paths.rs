@@ -2,7 +2,7 @@ use acacia_core::engine::ToScript;
 use std::sync::Arc;
 
 use acacia_benchmark_support::{criterion_case, criterion_parameterized_cases};
-use acacia_core::{Aabb3D, Entity};
+use acacia_core::{Aabb3D, Entity, Quaternion, Vector3};
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::{
@@ -16,7 +16,7 @@ use acacia_navigation3d::query::NavMeshQuery3D;
 use acacia_navigation3d::tiled::{TileCoord, mesh::TiledNavMesh, query::TiledNavMeshQuery};
 use acacia_navigation3d::{NavBvh, NavMeshBuilder3D, NavigationWorld3D};
 use criterion::{BatchSize, Criterion, criterion_main};
-use glam::{Quat, Vec2, Vec3};
+use glam::{Vec2, Vec3};
 
 fn rvo_fixture(count: usize, sample_offset: f32) -> RvoSimulation {
     let mut simulation = RvoSimulation::new();
@@ -124,7 +124,7 @@ fn dense_bake_fixture(sample_offset: f32) -> (NavMeshBuilder3D, AgentType, NavMe
     }
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(BakeSurface {
-        vertices,
+        vertices: vertices.to_script(),
         indices,
         area_override: None,
     });
@@ -142,9 +142,9 @@ fn obstacle_bake_fixture(sample_offset: f32) -> (NavMeshBuilder3D, AgentType, Na
     builder.add_surface(quad_surface(Vec3::new(-10.0, 0.0, -10.0) + offset, 20.0));
     builder.add_obstacle(BakeObstacle {
         shape: ObstacleShape3D::Box {
-            half_extents: Vec3::ONE,
+            half_extents: Vector3::ONE,
         },
-        transform: (offset, Quat::IDENTITY),
+        transform: (offset.to_script(), Quaternion::IDENTITY),
     });
     (builder, AgentType::default(), NavMeshBakeSettings3D::default())
 }
@@ -175,10 +175,10 @@ fn recarve_fixture(sample_seed: u64) -> (NavigationWorld3D, Vec<ObstacleVolume>)
 fn quad_surface(corner: Vec3, size: f32) -> BakeSurface {
     BakeSurface {
         vertices: vec![
-            corner,
-            corner + Vec3::X * size,
-            corner + (Vec3::X + Vec3::Z) * size,
-            corner + Vec3::Z * size,
+            corner.to_script(),
+            (corner + Vec3::X * size).to_script(),
+            (corner + (Vec3::X + Vec3::Z) * size).to_script(),
+            (corner + Vec3::Z * size).to_script(),
         ],
         indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,
@@ -418,7 +418,7 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
         b.iter(|| {
             let completed = paths
                 .iter()
-                .filter(|(start, goal)| !tiled_query.find_path(*start, *goal).is_empty())
+                .filter(|(start, goal)| !tiled_query.find_path(start.to_script(), goal.to_script()).is_empty())
                 .count();
             std::hint::black_box(completed);
         });

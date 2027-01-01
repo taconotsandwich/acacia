@@ -45,7 +45,7 @@ fn joint_kind_2d_serde_round_trip_revolute_with_motor() {
 #[test]
 fn joint_kind_2d_serde_round_trip_prismatic() {
     let jt = JointKind2D::Prismatic {
-        axis: Vec2::new(1.0, 0.0),
+        axis: Vector2::new(1.0, 0.0),
         limits: Some((0.0, 3.0)),
         motor: None,
     };

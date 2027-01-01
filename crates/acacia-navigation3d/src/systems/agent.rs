@@ -4,8 +4,8 @@
 //! `"NavObstacleCarve"` and `"NavRvoStep"`.
 
 use acacia_app::Time;
-use acacia_core::Entity;
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::system::param::{EventWriter, Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep, WorldTransform3D};
 use acacia_navigation::agent::{
@@ -97,7 +97,7 @@ pub fn update_nav_mesh_agents_3d(
             agent.state.waypoint_index = 0;
         }
         if agent.state.path.is_empty() {
-            agent.state.path = nav_world.find_path(transform.position().to_glam(), destination, agent.agent_type_id);
+            agent.state.path = nav_world.find_path(transform.position(), destination, agent.agent_type_id);
             agent.state.waypoint_index = 0;
             agent.state.path_generation = current_generation;
             agent.last_tiled_generation = current_tiled_generation;
@@ -115,7 +115,7 @@ pub fn update_nav_mesh_agents_3d(
         let stopping_distance = agent.stopping_distance;
         if advance_agent_waypoints(
             &mut agent.state,
-            transform.position().to_glam(),
+            transform.position(),
             stopping_distance,
             entity,
             rvo,
@@ -132,15 +132,15 @@ pub fn update_nav_mesh_agents_3d(
         let agent_pos = transform.position();
         let mut entered_link: Option<(OffMeshLink, Vec3, Vec3)> = None;
         for link in nav_mesh_links.iter().chain(component_links.iter()) {
-            let trigger_start = horizontal_distance(agent_pos.to_glam(), link.start) <= OFF_MESH_LINK_TRIGGER_RADIUS;
-            let trigger_end = link.bidirectional
-                && horizontal_distance(agent_pos.to_glam(), link.end) <= OFF_MESH_LINK_TRIGGER_RADIUS;
+            let trigger_start = horizontal_distance(agent_pos, link.start) <= OFF_MESH_LINK_TRIGGER_RADIUS;
+            let trigger_end =
+                link.bidirectional && horizontal_distance(agent_pos, link.end) <= OFF_MESH_LINK_TRIGGER_RADIUS;
             if trigger_start {
-                entered_link = Some((link.clone(), link.start, link.end));
+                entered_link = Some((link.clone(), link.start.to_glam(), link.end.to_glam()));
                 break;
             }
             if trigger_end {
-                entered_link = Some((link.clone(), link.end, link.start));
+                entered_link = Some((link.clone(), link.end.to_glam(), link.start.to_glam()));
                 break;
             }
         }
@@ -149,8 +149,8 @@ pub fn update_nav_mesh_agents_3d(
             let tag = link.tag.clone();
             let bidirectional = link.bidirectional;
             let traversed = OffMeshLink {
-                start,
-                end,
+                start: start.to_script(),
+                end: end.to_script(),
                 bidirectional: link.bidirectional,
                 area: link.area,
                 width: link.width,
@@ -172,7 +172,7 @@ pub fn update_nav_mesh_agents_3d(
         let last_index = waypoints.len() - 1;
         let idx = agent.state.waypoint_index.min(last_index);
         let waypoint = waypoints[idx];
-        let dist_xz = horizontal_distance(agent_pos.to_glam(), waypoint);
+        let dist_xz = horizontal_distance(agent_pos, waypoint);
         let preferred_speed = auto_braking_speed(
             agent.speed,
             dist_xz,
@@ -186,7 +186,12 @@ pub fn update_nav_mesh_agents_3d(
             Vec3::ZERO
         };
         let acceleration = agent.acceleration;
-        steer_agent_velocity(&mut agent.state, direction * preferred_speed, acceleration, dt);
+        steer_agent_velocity(
+            &mut agent.state,
+            (direction * preferred_speed).to_script(),
+            acceleration,
+            dt,
+        );
 
         if agent.avoidance_enabled {
             let preferred = agent.state.preferred_velocity;
@@ -198,7 +203,7 @@ pub fn update_nav_mesh_agents_3d(
 }
 
 /// Distance between two points projected onto the XZ plane.
-fn horizontal_distance(a: Vec3, b: Vec3) -> f32 {
+fn horizontal_distance(a: Vector3, b: Vector3) -> f32 {
     let dx = b.x - a.x;
     let dz = b.z - a.z;
     (dx * dx + dz * dz).sqrt()

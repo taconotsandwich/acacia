@@ -3,16 +3,15 @@
 //! [`PhysicsBackend2D`] is the object-safe boundary between the engine-facing
 //! [`crate::PhysicsWorld2D`] facade and a concrete physics implementation
 //! (provided by a separate backend crate). It intentionally exposes only
-//! neutral, engine-native types (`Entity`, `Vec2`, angles as `f32`, the physics
+//! neutral, engine-native types (`Entity`, `Vector2`, angles as `f32`, the physics
 //! component / query / event types) and never a backend's own handle types, so
 //! that adding a new backend is a new crate rather than a change to this API
 //! crate.
 
 use std::any::Any;
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_physics_core::PhysicsLiveEntities;
-use glam::Vec2;
 
 use crate::components::{Collider2D, ColliderShape2D, Joint2D, Rigidbody2D};
 use crate::events::{CollisionEvent2D, TriggerEvent2D};
@@ -22,7 +21,7 @@ use crate::resources::force_buffer::ForceEntry2D;
 /// The neutral, object-safe contract a physics backend must satisfy to drive a
 /// single [`crate::PhysicsWorld2D`].
 ///
-/// Every method speaks in engine types (`Entity`, `Vec2`, `f32` angles, the
+/// Every method speaks in engine types (`Entity`, `Vector2`, `f32` angles, the
 /// physics component / query / event types) and never in backend-specific
 /// handles. The facade forwards to a `Box<dyn PhysicsBackend2D>`; because the
 /// trait is `Send + Sync`, the boxed backend is too, satisfying `Resource`.
@@ -34,7 +33,7 @@ pub trait PhysicsBackend2D: Send + Sync {
         &mut self,
         entity: Entity,
         rb: &Rigidbody2D,
-        global_pos: Vec2,
+        global_pos: Vector2,
         global_rot: f32,
         collider: Option<&Collider2D>,
     );
@@ -49,7 +48,7 @@ pub trait PhysicsBackend2D: Send + Sync {
         child_entity: Entity,
         parent_entity: Entity,
         collider: &Collider2D,
-        local_pos: Vec2,
+        local_pos: Vector2,
         local_rot: f32,
     );
 
@@ -85,13 +84,13 @@ pub trait PhysicsBackend2D: Send + Sync {
     fn joint_count(&self) -> usize;
 
     /// Linear velocity of a body.
-    fn linear_velocity(&self, entity: Entity) -> Option<Vec2>;
+    fn linear_velocity(&self, entity: Entity) -> Option<Vector2>;
 
     /// Angular velocity (scalar in 2D) of a body.
     fn angular_velocity(&self, entity: Entity) -> Option<f32>;
 
     /// Set the linear velocity of a body.
-    fn set_linear_velocity(&mut self, entity: Entity, velocity: Vec2);
+    fn set_linear_velocity(&mut self, entity: Entity, velocity: Vector2);
 
     /// Set the angular velocity (scalar in 2D) of a body.
     fn set_angular_velocity(&mut self, entity: Entity, velocity: f32);
@@ -100,7 +99,7 @@ pub trait PhysicsBackend2D: Send + Sync {
     fn wake_up(&mut self, entity: Entity);
 
     /// Set the next target position for a kinematic body.
-    fn move_position(&mut self, entity: Entity, target: Vec2);
+    fn move_position(&mut self, entity: Entity, target: Vector2);
 
     /// Set the next target rotation (radians) for a kinematic body.
     fn move_rotation(&mut self, entity: Entity, target: f32);
@@ -113,7 +112,7 @@ pub trait PhysicsBackend2D: Send + Sync {
 
     /// Advance the simulation by one step at `dt` under `gravity`, then collect
     /// events.
-    fn step(&mut self, dt: f32, gravity: Vec2);
+    fn step(&mut self, dt: f32, gravity: Vector2);
 
     /// Build and insert the backend joint for a joint entity. No-op when either
     /// body is absent or a joint already exists for the entity.
@@ -127,7 +126,7 @@ pub trait PhysicsBackend2D: Send + Sync {
     fn remove_joint(&mut self, entity: Entity);
 
     /// Current world-space pose (position, angle) of a body, if present.
-    fn body_pose(&self, entity: Entity) -> Option<(Vec2, f32)>;
+    fn body_pose(&self, entity: Entity) -> Option<(Vector2, f32)>;
 
     /// Drain pending collision events since the last call.
     fn drain_collision_events(&mut self) -> Vec<CollisionEvent2D>;
@@ -150,8 +149,8 @@ pub trait PhysicsBackend2D: Send + Sync {
     /// Cast a ray and return the first hit.
     fn raycast(
         &self,
-        origin: Vec2,
-        direction: Vec2,
+        origin: Vector2,
+        direction: Vector2,
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D>;
@@ -159,8 +158,8 @@ pub trait PhysicsBackend2D: Send + Sync {
     /// Cast a ray and return all hits sorted by distance.
     fn raycast_all(
         &self,
-        origin: Vec2,
-        direction: Vec2,
+        origin: Vector2,
+        direction: Vector2,
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Vec<PhysicsHit2D>;
@@ -169,9 +168,9 @@ pub trait PhysicsBackend2D: Send + Sync {
     fn shape_cast(
         &self,
         shape: &ColliderShape2D,
-        origin: Vec2,
+        origin: Vector2,
         angle: f32,
-        direction: Vec2,
+        direction: Vector2,
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D>;
@@ -181,26 +180,26 @@ pub trait PhysicsBackend2D: Send + Sync {
     fn depenetration(
         &self,
         shape: &ColliderShape2D,
-        origin: Vec2,
+        origin: Vector2,
         angle: f32,
         skin_width: f32,
         query: PhysicsQueryFilter2D,
-    ) -> Vec2;
+    ) -> Vector2;
 
     /// All colliders overlapping a circle.
-    fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D>;
+    fn overlap_circle(&self, center: Vector2, radius: f32, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D>;
 
     /// All colliders overlapping a box.
     fn overlap_box(
         &self,
-        center: Vec2,
-        half_extents: Vec2,
+        center: Vector2,
+        half_extents: Vector2,
         angle: f32,
         query: PhysicsQueryFilter2D,
     ) -> Vec<PhysicsOverlap2D>;
 
     /// All colliders containing a point.
-    fn point_inside(&self, point: Vec2, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D>;
+    fn point_inside(&self, point: Vector2, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D>;
 
     /// Downcast handle for white-box tests that need the concrete backend.
     fn as_any(&self) -> &dyn Any;

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector3;
 use acacia_navigation::agent_type::NavAgentTypeId;
 
 // ---------------------------------------------------------------------------
@@ -144,8 +145,8 @@ fn tick_streaming_lru_eviction_order() {
     // its LRU timestamp ahead of any tile we have not pathfound through.
     let q = TiledNavMeshQuery::new(tiled.clone());
     let _ = q.find_path(
-        Vec3::new(4.0, 0.0, 24.0), // inside tile (0, 1)
-        Vec3::new(6.0, 0.0, 24.5),
+        Vector3::new(4.0, 0.0, 24.0), // inside tile (0, 1)
+        Vector3::new(6.0, 0.0, 24.5),
     );
 
     // Second pass: move anchor far away, drop budget to 2. Eviction must

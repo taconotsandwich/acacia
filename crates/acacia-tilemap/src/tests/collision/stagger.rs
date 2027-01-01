@@ -16,7 +16,7 @@ fn hex_tilemap(bounds: RectInt, tiles: Vec<TileCell2D>, tileset: Handle<Tileset2
 
 fn polygon(world: &World, child: Entity) -> Vec<Vec2> {
     match world.get_component::<Collider2D>(child).unwrap().shape() {
-        ColliderShape2D::Polygon { vertices } => vertices.clone(),
+        ColliderShape2D::Polygon { vertices } => vertices.clone().to_glam(),
         other => panic!("expected a polygon, got {other:?}"),
     }
 }

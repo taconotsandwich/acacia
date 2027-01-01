@@ -1,6 +1,7 @@
 //! What the water does to the rigid bodies in it.
 
 use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::{Active, FixedTimestep, Query, Res, ResMut};
 use acacia_physics3d::{ForceBuffer3D, PhysicsSettings3D, PhysicsWorld3D};
 
@@ -42,8 +43,8 @@ pub fn float_bodies(
         let Some(body) = floating_body(&physics, entity) else {
             continue;
         };
-        for push in crate::engine::buoyancy_pushes(buoyancy, &body, &water, config.gravity, dt) {
-            forces.add_force_at_point(entity, push.impulse / dt, push.point);
+        for push in crate::engine::buoyancy_pushes(buoyancy, &body, &water, config.gravity.to_glam(), dt) {
+            forces.add_force_at_point(entity, (push.impulse / dt).to_script(), push.point.to_script());
         }
     }
 }
@@ -51,11 +52,11 @@ pub fn float_bodies(
 fn floating_body(physics: &PhysicsWorld3D, entity: Entity) -> Option<FloatingBody> {
     let (position, rotation) = physics.body_pose(entity)?;
     Some(FloatingBody {
-        position,
-        rotation,
-        center_of_mass: physics.center_of_mass(entity)?,
-        velocity: physics.linear_velocity(entity)?,
-        angular_velocity: physics.angular_velocity(entity)?,
+        position: position.to_glam(),
+        rotation: rotation.to_glam(),
+        center_of_mass: physics.center_of_mass(entity)?.to_glam(),
+        velocity: physics.linear_velocity(entity)?.to_glam(),
+        angular_velocity: physics.angular_velocity(entity)?.to_glam(),
         mass: physics.mass(entity)?,
     })
 }

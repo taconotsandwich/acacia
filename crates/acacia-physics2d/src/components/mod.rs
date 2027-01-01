@@ -4,8 +4,8 @@ pub mod collider;
 pub mod joint;
 pub mod rigidbody;
 
-pub type CharacterShape2D = acacia_physics_core::CharacterShape<glam::Vec2>;
-pub type CharacterController2D = acacia_physics_core::CharacterController<glam::Vec2>;
+pub type CharacterShape2D = acacia_physics_core::CharacterShape<acacia_core::Vector2>;
+pub type CharacterController2D = acacia_physics_core::CharacterController<acacia_core::Vector2>;
 
 pub use collider::{Collider2D, ColliderShape2D};
 pub use joint::{Joint2D, JointKind2D};

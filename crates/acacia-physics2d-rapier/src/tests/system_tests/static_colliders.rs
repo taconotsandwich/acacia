@@ -1,9 +1,8 @@
 use acacia_app::App;
-use acacia_core::Entity;
-use acacia_core::engine::ToScript;
+use acacia_core::engine::ToGlam;
+use acacia_core::{Entity, Vector2};
 use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_physics2d::{Collider2D, ColliderShape2D, PhysicsQueryFilter2D, PhysicsWorlds2D, WorldId2D};
-use glam::Vec2;
 use rapier2d::prelude::RigidBodyHandle;
 
 use crate::{PhysicsPlugin2D, RapierBackend2D};
@@ -19,16 +18,16 @@ fn make_app() -> App {
 
 fn thin_box() -> Collider2D {
     Collider2D::default().with_shape(ColliderShape2D::Box {
-        half_extents: Vec2::new(0.5, 0.1),
+        half_extents: Vector2::new(0.5, 0.1),
     })
 }
 
-fn local_transform(position: Vec2) -> Transform2D {
-    Transform2D::identity().with_local_position(position.to_script())
+fn local_transform(position: Vector2) -> Transform2D {
+    Transform2D::identity().with_local_position(position)
 }
 
-fn global_transform(position: Vec2) -> WorldTransform2D {
-    acacia_ecs::engine::world_transform_2d(position, 0.0, Vec2::ONE)
+fn global_transform(position: Vector2) -> WorldTransform2D {
+    acacia_ecs::engine::world_transform_2d(position.to_glam(), 0.0, Vector2::ONE.to_glam())
 }
 
 fn assert_downward_raycast_hits(app: &App, entity: Entity, x: f32) {
@@ -37,7 +36,12 @@ fn assert_downward_raycast_hits(app: &App, entity: Entity, x: f32) {
         .resource::<PhysicsWorlds2D>()
         .get(WorldId2D(0))
         .expect("default physics world")
-        .raycast(Vec2::new(x, 1.0), Vec2::NEG_Y, 2.0, PhysicsQueryFilter2D::default())
+        .raycast(
+            Vector2::new(x, 1.0),
+            -Vector2::UNIT_Y,
+            2.0,
+            PhysicsQueryFilter2D::default(),
+        )
         .expect("bare static collider should be raycastable in the default world");
     assert_eq!(hit.entity, entity);
     assert!(
@@ -64,7 +68,7 @@ fn parentless_bare_collider_is_static_in_default_world_across_cleanup_ticks() {
     let mut app = make_app();
     let collider = app.world.spawn();
     app.world.insert(collider, thin_box());
-    app.world.insert(collider, global_transform(Vec2::new(-2.0, 0.0)));
+    app.world.insert(collider, global_transform(Vector2::new(-2.0, 0.0)));
 
     app.update();
 
@@ -88,18 +92,18 @@ fn bare_collider_under_transform_only_ancestors_is_static_across_cleanup_ticks()
     let mut app = make_app();
 
     let root = app.world.spawn();
-    app.world.insert(root, local_transform(Vec2::new(3.0, 0.0)));
-    app.world.insert(root, global_transform(Vec2::new(3.0, 0.0)));
+    app.world.insert(root, local_transform(Vector2::new(3.0, 0.0)));
+    app.world.insert(root, global_transform(Vector2::new(3.0, 0.0)));
 
     let middle = app.world.spawn();
-    app.world.insert(middle, local_transform(Vec2::new(1.0, 0.0)));
-    app.world.insert(middle, global_transform(Vec2::new(4.0, 0.0)));
+    app.world.insert(middle, local_transform(Vector2::new(1.0, 0.0)));
+    app.world.insert(middle, global_transform(Vector2::new(4.0, 0.0)));
     app.world.set_parent(middle, root);
 
     let collider = app.world.spawn();
     app.world.insert(collider, thin_box());
-    app.world.insert(collider, local_transform(Vec2::new(1.0, 0.0)));
-    app.world.insert(collider, global_transform(Vec2::new(5.0, 0.0)));
+    app.world.insert(collider, local_transform(Vector2::new(1.0, 0.0)));
+    app.world.insert(collider, global_transform(Vector2::new(5.0, 0.0)));
     app.world.set_parent(collider, middle);
 
     app.update();

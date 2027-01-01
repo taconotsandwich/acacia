@@ -2,7 +2,6 @@ use super::*;
 use acacia_core::Vector2;
 use acacia_core::engine::ToGlam;
 use acacia_ecs::World;
-use glam::Vec2;
 
 #[test]
 fn sync_scratch_collectors_reuse_capacity() {
@@ -57,7 +56,11 @@ fn sync_scratch_collectors_reuse_capacity() {
     assert_eq!(scratch.interpolation_changes.capacity(), capacities.4);
 
     let mut global = world.get_component_mut::<WorldTransform2D>(body).unwrap();
-    *global = acacia_ecs::engine::world_transform_2d(Vec2::new(2.0, 3.0), global.rotation(), global.scale().to_glam());
+    *global = acacia_ecs::engine::world_transform_2d(
+        Vector2::new(2.0, 3.0).to_glam(),
+        global.rotation(),
+        global.scale().to_glam(),
+    );
     collect_rigidbody_snapshots_into(&world, &mut scratch.routing);
     collect_child_collider_snapshots_into(&world, &mut scratch.child_colliders);
     collect_parent_map_into(&world, &mut scratch.parent_map);
@@ -85,7 +88,7 @@ fn exclusive_sync_observes_component_enable_changes() {
     );
     world.add_component(
         entity,
-        acacia_ecs::engine::world_transform_2d(Vec2::ONE, 0.0, glam::Vec2::ONE),
+        acacia_ecs::engine::world_transform_2d(Vector2::ONE.to_glam(), 0.0, acacia_core::Vector2::ONE.to_glam()),
     );
     let mut scratch = PhysicsSyncScratch2D::default();
     world.set_component_enabled::<Collider2D>(entity, false);
@@ -154,7 +157,7 @@ fn scheduled_sync_bodies(build: impl FnOnce(&mut World)) -> Vec<Entity> {
     world.register_component::<acacia_ecs::hierarchy::Children>("Children");
     world.insert_resource(PhysicsWorlds2D::from_backend_factory(
         std::sync::Arc::new(|_| Box::new(TestBackend::default())),
-        Vec2::ZERO,
+        Vector2::ZERO,
     ));
     world.insert_resource(PhysicsSyncScratch2D::default());
     build(&mut world);

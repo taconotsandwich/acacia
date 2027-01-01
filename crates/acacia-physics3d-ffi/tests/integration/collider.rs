@@ -16,7 +16,6 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use glam::Vec3;
 
 use crate::collider_shape::{ShapeData, set_shape, shape_data, shape_of};
 use crate::{blank_shape, sphere_shape, written};
@@ -85,7 +84,7 @@ fn props_collider(shape: ColliderShape3D) -> Collider3D {
     Collider3D::default()
         .with_shape(shape)
         .with_filter(CollisionFilter { membership: 4, mask: 6 })
-        .with_offset(Vec3::new(1.0, 2.0, 3.0))
+        .with_offset(Vector3::new(1.0, 2.0, 3.0))
         .with_friction(0.3)
         .with_restitution(0.8)
         .with_density(5.0)
@@ -331,7 +330,7 @@ fn deferred_collider_writes_read_through_and_flush() {
     let mut world = setup_world();
     let start = Collider3D::default().with_shape(ColliderShape3D::Sphere { radius: 1.0 });
     let entity = spawn_collider(&mut world, start.clone());
-    let hull = vec![Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z];
+    let hull = vec![Vector3::ZERO, Vector3::UNIT_X, Vector3::UNIT_Y, Vector3::UNIT_Z];
     let hull_shape = blank_shape(FfiColliderShapeKind3D::CONVEX_HULL);
     let hull_data = ShapeData {
         points: hull.clone(),

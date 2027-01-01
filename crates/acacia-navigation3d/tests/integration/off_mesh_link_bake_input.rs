@@ -2,6 +2,8 @@
 //! authored [`OffMeshLink`] components from a live world so they survive
 //! into the baked navmesh.
 
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 use acacia_ecs::world::World;
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::area::NavAreaId;
@@ -17,8 +19,8 @@ fn add_off_mesh_links_from_world_picks_up_components() {
     world.add_component(
         entity,
         OffMeshLink::default()
-            .with_start(Vec3::new(0.0, 0.0, 0.0))
-            .with_end(Vec3::new(5.0, 0.0, 0.0))
+            .with_start(Vector3::new(0.0, 0.0, 0.0))
+            .with_end(Vector3::new(5.0, 0.0, 0.0))
             .with_bidirectional(false)
             .with_area(NavAreaId(2))
             .with_width(0.5)
@@ -34,8 +36,8 @@ fn add_off_mesh_links_from_world_picks_up_components() {
         mesh.off_mesh_links().len()
     );
     assert_eq!(mesh.off_mesh_links()[0].tag(), "jump");
-    assert_eq!(mesh.off_mesh_links()[0].start(), Vec3::new(0.0, 0.0, 0.0));
-    assert_eq!(mesh.off_mesh_links()[0].end(), Vec3::new(5.0, 0.0, 0.0));
+    assert_eq!(mesh.off_mesh_links()[0].start(), Vector3::new(0.0, 0.0, 0.0));
+    assert_eq!(mesh.off_mesh_links()[0].end(), Vector3::new(5.0, 0.0, 0.0));
 }
 
 #[test]
@@ -48,7 +50,7 @@ fn add_off_mesh_links_from_world_with_no_components_is_noop() {
     let v1 = Vec3::new(1.0, 0.0, 0.0);
     let v2 = Vec3::new(1.0, 0.0, 1.0);
     builder.add_surface(BakeSurface {
-        vertices: vec![v0, v1, v2],
+        vertices: vec![v0.to_script(), v1.to_script(), v2.to_script()],
         indices: vec![0, 1, 2],
         area_override: None,
     });
@@ -66,8 +68,8 @@ fn add_off_mesh_links_from_world_skips_inactive_links() {
         world.add_component(
             entity,
             OffMeshLink::default()
-                .with_start(Vec3::ZERO)
-                .with_end(Vec3::new(5.0, 0.0, 0.0))
+                .with_start(Vector3::ZERO)
+                .with_end(Vector3::new(5.0, 0.0, 0.0))
                 .with_bidirectional(false)
                 .with_area(NavAreaId(2))
                 .with_width(0.5)
@@ -93,7 +95,7 @@ fn bake_links_from(world: &World) -> NavMesh3D {
     let v2 = Vec3::new(1.0, 0.0, 1.0);
     let v3 = Vec3::new(-1.0, 0.0, 1.0);
     builder.add_surface(BakeSurface {
-        vertices: vec![v0, v1, v2, v3],
+        vertices: vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
         // Upward-facing winding in glam's right-handed coordinate system.
         indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,

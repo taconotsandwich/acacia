@@ -13,7 +13,7 @@ fn gravity_trace_snapshot() {
     let entity = app.world.spawn();
     app.world.insert(entity, make_dynamic(1.0));
     app.world.insert(entity, circle(0.5));
-    insert_transform_2d(&mut app.world, entity, Vec2::new(0.0, 100.0));
+    insert_transform_2d(&mut app.world, entity, Vector2::new(0.0, 100.0));
 
     let initial_y = 100.0_f32;
     let mut trace: Vec<f32> = vec![(initial_y * 100.0).round() / 100.0];
@@ -50,13 +50,13 @@ fn collision_event_sequence_snapshot() {
 
     let floor = app.world.spawn();
     app.world.insert(floor, make_static());
-    app.world.insert(floor, rect(Vec2::new(10.0, 0.5)));
-    insert_transform_2d(&mut app.world, floor, Vec2::new(0.0, 0.0));
+    app.world.insert(floor, rect(Vector2::new(10.0, 0.5)));
+    insert_transform_2d(&mut app.world, floor, Vector2::new(0.0, 0.0));
 
     let ball = app.world.spawn();
     app.world.insert(ball, make_dynamic(1.0));
     app.world.insert(ball, circle(0.5));
-    insert_transform_2d(&mut app.world, ball, Vec2::new(0.0, 5.0));
+    insert_transform_2d(&mut app.world, ball, Vector2::new(0.0, 5.0));
 
     let mut sequence: Vec<(u32, &'static str)> = Vec::new();
 
@@ -117,13 +117,13 @@ fn trigger_event_sequence_snapshot() {
     let sensor = app.world.spawn();
     app.world.insert(sensor, make_static());
     app.world
-        .insert(sensor, rect(Vec2::new(10.0, 0.5)).with_is_trigger(true));
-    insert_transform_2d(&mut app.world, sensor, Vec2::new(0.0, 0.0));
+        .insert(sensor, rect(Vector2::new(10.0, 0.5)).with_is_trigger(true));
+    insert_transform_2d(&mut app.world, sensor, Vector2::new(0.0, 0.0));
 
     let ball = app.world.spawn();
     app.world.insert(ball, make_dynamic(1.0));
     app.world.insert(ball, circle(0.5));
-    insert_transform_2d(&mut app.world, ball, Vec2::new(0.0, 5.0));
+    insert_transform_2d(&mut app.world, ball, Vector2::new(0.0, 5.0));
 
     let mut sequence: Vec<(u32, &'static str)> = Vec::new();
     let mut saw_collision_for_pair = false;

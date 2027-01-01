@@ -12,7 +12,7 @@ pub extern "C" fn acacia_character_controller3d_move_by(entity: FfiEntity, x: f3
             entity,
             "CharacterMotionBuffer resource not found",
             |e, buffer| {
-                buffer.move_by(e, glam::Vec3::new(x, y, z));
+                buffer.move_by(e, acacia_core::Vector3::new(x, y, z));
                 StatusCode::Ok
             },
         )

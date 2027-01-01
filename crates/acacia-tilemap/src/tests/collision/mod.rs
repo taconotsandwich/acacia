@@ -92,7 +92,7 @@ fn custom_shape_vertices_follow_cell_transforms() {
     };
     let expected = [Vec2::new(0.16, 0.0), Vec2::new(0.16, 0.16), Vec2::new(0.0, 0.08)];
     for (actual, expected) in vertices.iter().zip(expected) {
-        assert!((*actual - expected).abs().max_element() < 1e-5);
+        assert!((actual.to_glam() - expected).abs().max_element() < 1e-5);
     }
 }
 
@@ -169,10 +169,10 @@ fn iso_full_cell_emits_diamond_polygon_at_cell_centre() {
         ColliderShape2D::Polygon { vertices } => {
             assert_eq!(vertices.len(), 4);
             // The cell diamond, CCW: top, left, bottom, right.
-            assert_vec2_eq(vertices[0], Vec2::new(0.0, 0.04), "top corner");
-            assert_vec2_eq(vertices[1], Vec2::new(-0.08, 0.0), "left corner");
-            assert_vec2_eq(vertices[2], Vec2::new(0.0, -0.04), "bottom corner");
-            assert_vec2_eq(vertices[3], Vec2::new(0.08, 0.0), "right corner");
+            assert_vec2_eq(vertices[0].to_glam(), Vec2::new(0.0, 0.04), "top corner");
+            assert_vec2_eq(vertices[1].to_glam(), Vec2::new(-0.08, 0.0), "left corner");
+            assert_vec2_eq(vertices[2].to_glam(), Vec2::new(0.0, -0.04), "bottom corner");
+            assert_vec2_eq(vertices[3].to_glam(), Vec2::new(0.08, 0.0), "right corner");
         }
         other => panic!("expected Polygon for iso Full cell, got {other:?}"),
     };
@@ -196,10 +196,10 @@ fn iso_merged_block_emits_single_parallelogram() {
         ColliderShape2D::Polygon { vertices } => {
             assert_eq!(vertices.len(), 4);
             // A 2x2 grid block maps to a double-size diamond.
-            assert_vec2_eq(vertices[0], Vec2::new(0.0, 0.08), "grid-min corner");
-            assert_vec2_eq(vertices[1], Vec2::new(-0.16, 0.0), "grid +y corner");
-            assert_vec2_eq(vertices[2], Vec2::new(0.0, -0.08), "grid-max corner");
-            assert_vec2_eq(vertices[3], Vec2::new(0.16, 0.0), "grid +x corner");
+            assert_vec2_eq(vertices[0].to_glam(), Vec2::new(0.0, 0.08), "grid-min corner");
+            assert_vec2_eq(vertices[1].to_glam(), Vec2::new(-0.16, 0.0), "grid +y corner");
+            assert_vec2_eq(vertices[2].to_glam(), Vec2::new(0.0, -0.08), "grid-max corner");
+            assert_vec2_eq(vertices[3].to_glam(), Vec2::new(0.16, 0.0), "grid +x corner");
         }
         other => panic!("expected Polygon for merged iso block, got {other:?}"),
     };

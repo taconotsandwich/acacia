@@ -1,3 +1,5 @@
+use acacia_core::Vector3;
+use acacia_core::engine::{ToGlam, ToScript};
 use std::sync::Arc;
 
 use acacia_navigation::area::{MAX_AREAS, NavAreaId};
@@ -78,7 +80,7 @@ impl TiledNavMeshQuery {
     /// the supplied extents. Returns the located polygon + the projected
     /// position. Returns `None` when no loaded tile contains a polygon
     /// within range.
-    pub fn find_nearest_poly(&self, pos: Vec3, extents: Vec3) -> Option<(TiledPoly, Vec3)> {
+    pub fn find_nearest_poly(&self, pos: Vector3, extents: Vector3) -> Option<(TiledPoly, Vector3)> {
         let extents = extents.abs();
         let candidates = self.tiled.query_tiles_in_aabb(pos - extents, pos + extents);
         let mut best: Option<(TiledPoly, Vec3, f32)> = None;
@@ -87,7 +89,7 @@ impl TiledNavMeshQuery {
                 Some(t) => t,
                 None => continue,
             };
-            let nearest = find_nearest_in_tile(&tile, pos, extents);
+            let nearest = find_nearest_in_tile(&tile, pos.to_glam(), extents.to_glam());
             if let Some((poly, proj, d)) = nearest {
                 match best {
                     Some((_, _, best_d)) if best_d <= d => {}
@@ -97,7 +99,7 @@ impl TiledNavMeshQuery {
                 }
             }
         }
-        best.map(|(t, p, _)| (t, p))
+        best.map(|(t, p, _)| (t, p.to_script()))
     }
 
     /// Find a path between two world positions across the loaded tiles.
@@ -110,19 +112,25 @@ impl TiledNavMeshQuery {
     /// tile that an agent is actively traversing -- not just the start/goal
     /// endpoints, but every middle-of-corridor tile too. The bumps run in
     /// a single batched lock acquisition.
-    pub fn find_path(&self, start: Vec3, goal: Vec3) -> NavPath3D {
+    pub fn find_path(&self, start: Vector3, goal: Vector3) -> NavPath3D {
         let extents = Vec3::new(2.0, 4.0, 2.0);
-        let (start_tp, start_pos) = match self.find_nearest_poly(start, extents) {
+        let (start_tp, start_pos) = match self.find_nearest_poly(start, extents.to_script()) {
             Some(v) => v,
             None => return NavPath3D::empty(),
         };
-        let (goal_tp, goal_pos) = match self.find_nearest_poly(goal, extents) {
+        let (goal_tp, goal_pos) = match self.find_nearest_poly(goal, extents.to_script()) {
             Some(v) => v,
             None => return NavPath3D::empty(),
         };
 
-        let corridor = match cross_tile_corridor(&self.tiled, &self.area_costs, start_tp, start_pos, goal_tp, goal_pos)
-        {
+        let corridor = match cross_tile_corridor(
+            &self.tiled,
+            &self.area_costs,
+            start_tp,
+            start_pos.to_glam(),
+            goal_tp,
+            goal_pos.to_glam(),
+        ) {
             Some(c) => c,
             None => {
                 // Pathfind failed, but the endpoint tiles are still in
@@ -153,7 +161,7 @@ impl TiledNavMeshQuery {
         // Funnel smoothing across tiles. Reuses the same SSFA loop as the
         // single-mesh case by building a synthetic flat mesh that
         // concatenates the cross-tile vertices.
-        smooth_cross_tile_corridor(&self.tiled, &corridor, start_pos, goal_pos)
+        smooth_cross_tile_corridor(&self.tiled, &corridor, start_pos.to_glam(), goal_pos.to_glam())
     }
 }
 

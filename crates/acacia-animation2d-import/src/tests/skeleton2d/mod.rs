@@ -443,8 +443,8 @@ vertices = [
     let v0 = influences.vertex(0).unwrap();
     assert_eq!(v0[0].joint, 1);
     assert_eq!(v0[1].joint, 0);
-    assert_eq!(bind_positions[0], glam::Vec2::new(9.0, 8.0));
-    assert_eq!(bind_positions[1], glam::Vec2::new(1.0, 2.0));
+    assert_eq!(bind_positions[0], Vector2::new(9.0, 8.0));
+    assert_eq!(bind_positions[1], Vector2::new(1.0, 2.0));
 }
 
 #[test]

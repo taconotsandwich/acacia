@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, glam_slice, script_slice};
 use acacia_ecs::{Active, Parent, With, World, WorldTransform2D};
 use acacia_navigation::area::{AREA_WALKABLE, NavAreaId};
 use acacia_navigation::geometry::circle_footprint;
@@ -45,7 +45,7 @@ fn add_entities(world: &World, mut entities: Vec<Entity>, builder: &mut NavMeshB
             && !surface.outline.is_empty()
         {
             builder.add_filtered_outline(
-                &transform_points(&surface.outline, transform),
+                &transform_points(glam_slice(&surface.outline), transform),
                 surface.area_override.unwrap_or(NavAreaId(AREA_WALKABLE)),
                 &surface.agent_type_ids,
             );
@@ -68,14 +68,14 @@ fn add_entities(world: &World, mut entities: Vec<Entity>, builder: &mut NavMeshB
                     builder.add_filtered_outline(&transform_points(&outline.points, transform), area, agents);
                 }
                 for points in &source.obstructions {
-                    builder.add_obstacle_polygon(&transform_points(points, transform));
+                    builder.add_obstacle_polygon(script_slice(&transform_points(points, transform)));
                 }
             }
         }
         if let Some(obstacle) = world.query_one::<&NavMeshObstacle2D, Active, ()>(entity) {
             let obstacle = obstacle.get();
             if !obstacle.carve {
-                builder.add_obstacle_polygon(&obstacle_points(obstacle, transform));
+                builder.add_obstacle_polygon(script_slice(&obstacle_points(obstacle, transform)));
             }
         }
     }

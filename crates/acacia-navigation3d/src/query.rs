@@ -3,24 +3,25 @@
 //! SSFA funnel smoothing; spatial queries accelerate point/AABB lookups
 //! through the navmesh BVH.
 
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
 use glam::Vec3;
 use hashbrown::HashSet;
 
-use crate::NavPath3D;
 use crate::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
-use crate::pathfind;
+use crate::{NavPath3D, pathfind};
 use acacia_navigation::area::{MAX_AREAS, NavAreaId};
 
 /// Result of a spatial navmesh query (`SamplePosition`, `Raycast`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct NavMeshHit3D {
     /// World-space position on the navmesh.
-    pub position: Vec3,
+    pub position: Vector3,
     /// Surface normal at the hit point.
-    pub normal: Vec3,
+    pub normal: Vector3,
     /// Distance from the query origin.
     pub distance: f32,
     /// Index of the navmesh polygon containing the hit.
@@ -32,8 +33,8 @@ pub struct NavMeshHit3D {
 impl Default for NavMeshHit3D {
     fn default() -> Self {
         Self {
-            position: Vec3::ZERO,
-            normal: Vec3::Y,
+            position: Vector3::ZERO,
+            normal: Vector3::UNIT_Y,
             distance: 0.0,
             polygon_index: u32::MAX,
             area: NavAreaId::default(),
@@ -164,8 +165,8 @@ impl NavMeshQuery3D {
                             .map(|p| p.area)
                             .unwrap_or(0);
                         best = Some(NavMeshHit3D {
-                            position: projection.position,
-                            normal: projection.normal,
+                            position: projection.position.to_script(),
+                            normal: projection.normal.to_script(),
                             distance,
                             polygon_index: poly_index,
                             area: NavAreaId(area),

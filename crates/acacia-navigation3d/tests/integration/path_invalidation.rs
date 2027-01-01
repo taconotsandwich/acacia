@@ -3,8 +3,8 @@
 //! for gameplay code to call `reset_path() + set_destination(...)` again).
 
 use acacia_app::{App, Time};
-use acacia_core::Entity;
 use acacia_core::engine::ToScript;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::{FixedTimestep, Transform3D};
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
@@ -145,7 +145,7 @@ fn agent_path_auto_invalidates_when_nav_mesh_recarved() {
     agent.set_stopping_distance(0.5);
     agent.set_avoidance_enabled(false);
     agent.set_acceleration(100.0);
-    agent.set_destination(Vec3::new(15.0, 0.0, 1.0));
+    agent.set_destination(Vector3::new(15.0, 0.0, 1.0));
 
     let entity = spawn_agent(&mut app, Vec3::new(1.0, 0.0, 1.0), agent);
 

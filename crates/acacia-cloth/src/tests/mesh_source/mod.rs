@@ -89,7 +89,7 @@ fn the_solver_moves_generated_particles_under_gravity() {
             mesh: mesh_id,
             solver_frequency: 1,
             use_gravity: true,
-            gravity: Vec3::new(0.0, -9.81, 0.0),
+            gravity: Vector3::new(0.0, -9.81, 0.0),
             ..Default::default()
         },
     );
@@ -120,7 +120,7 @@ fn authored_pins_hold_a_generated_cloth_up() {
             mesh: mesh_id,
             solver_frequency: 4,
             use_gravity: true,
-            gravity: Vec3::new(0.0, -9.81, 0.0),
+            gravity: Vector3::new(0.0, -9.81, 0.0),
             coefficients: vec![ClothSkinningCoefficient::default(), ClothSkinningCoefficient::default()],
             ..Default::default()
         },
@@ -132,7 +132,7 @@ fn authored_pins_hold_a_generated_cloth_up() {
             mesh: mesh_id,
             solver_frequency: 4,
             use_gravity: true,
-            gravity: Vec3::new(0.0, -9.81, 0.0),
+            gravity: Vector3::new(0.0, -9.81, 0.0),
             ..Default::default()
         },
     );

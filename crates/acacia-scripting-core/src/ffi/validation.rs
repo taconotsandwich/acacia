@@ -4,7 +4,8 @@
 //! Every validator records a diagnostic via [`set_last_error`] and fails with
 //! [`StatusCode::InvalidArgument`].
 
-use glam::{Quat, Vec2, Vec3};
+use acacia_core::engine::ToGlam;
+use acacia_core::{Quaternion, Vector2, Vector3};
 
 use crate::error_buffer::set_last_error;
 use crate::status::StatusCode;
@@ -61,7 +62,7 @@ pub fn require_percent(value: f32, name: &str) -> Result<f32, StatusCode> {
 }
 
 /// Requires every component of `value` to be finite.
-pub fn require_finite_vec2(value: Vec2, name: &str) -> Result<Vec2, StatusCode> {
+pub fn require_finite_vec2(value: Vector2, name: &str) -> Result<Vector2, StatusCode> {
     if value.is_finite() {
         Ok(value)
     } else {
@@ -70,7 +71,7 @@ pub fn require_finite_vec2(value: Vec2, name: &str) -> Result<Vec2, StatusCode> 
 }
 
 /// Requires every component of `value` to be finite.
-pub fn require_finite_vec3(value: Vec3, name: &str) -> Result<Vec3, StatusCode> {
+pub fn require_finite_vec3(value: Vector3, name: &str) -> Result<Vector3, StatusCode> {
     if value.is_finite() {
         Ok(value)
     } else {
@@ -79,8 +80,8 @@ pub fn require_finite_vec3(value: Vec3, name: &str) -> Result<Vec3, StatusCode> 
 }
 
 /// Requires every component of `value` to be finite and `>= 0`.
-pub fn require_non_negative_vec2(value: Vec2, name: &str) -> Result<Vec2, StatusCode> {
-    if value.is_finite() && value.min_element() >= 0.0 {
+pub fn require_non_negative_vec2(value: Vector2, name: &str) -> Result<Vector2, StatusCode> {
+    if value.is_finite() && value.to_glam().min_element() >= 0.0 {
         Ok(value)
     } else {
         invalid_arg(&format!("{name} must be finite and non-negative"))
@@ -88,8 +89,8 @@ pub fn require_non_negative_vec2(value: Vec2, name: &str) -> Result<Vec2, Status
 }
 
 /// Requires every component of `value` to be finite and `>= 0`.
-pub fn require_non_negative_vec3(value: Vec3, name: &str) -> Result<Vec3, StatusCode> {
-    if value.is_finite() && value.min_element() >= 0.0 {
+pub fn require_non_negative_vec3(value: Vector3, name: &str) -> Result<Vector3, StatusCode> {
+    if value.is_finite() && value.to_glam().min_element() >= 0.0 {
         Ok(value)
     } else {
         invalid_arg(&format!("{name} must be finite and non-negative"))
@@ -106,7 +107,7 @@ pub fn bool_from_u8(value: u8, name: &str) -> Result<bool, StatusCode> {
 }
 
 /// Requires every component of `value` to be finite and strictly greater than zero.
-pub fn require_positive_vec2(value: Vec2, name: &str) -> Result<Vec2, StatusCode> {
+pub fn require_positive_vec2(value: Vector2, name: &str) -> Result<Vector2, StatusCode> {
     let value = require_finite_vec2(value, name)?;
     if value.x > 0.0 && value.y > 0.0 {
         Ok(value)
@@ -116,7 +117,7 @@ pub fn require_positive_vec2(value: Vec2, name: &str) -> Result<Vec2, StatusCode
 }
 
 /// Requires every component of `value` to be finite and strictly greater than zero.
-pub fn require_positive_vec3(value: Vec3, name: &str) -> Result<Vec3, StatusCode> {
+pub fn require_positive_vec3(value: Vector3, name: &str) -> Result<Vector3, StatusCode> {
     let value = require_finite_vec3(value, name)?;
     if value.x > 0.0 && value.y > 0.0 && value.z > 0.0 {
         Ok(value)
@@ -126,7 +127,7 @@ pub fn require_positive_vec3(value: Vec3, name: &str) -> Result<Vec3, StatusCode
 }
 
 /// Requires `value` to be finite and have strictly positive squared length.
-pub fn require_non_zero_vec2(value: Vec2, name: &str) -> Result<Vec2, StatusCode> {
+pub fn require_non_zero_vec2(value: Vector2, name: &str) -> Result<Vector2, StatusCode> {
     let value = require_finite_vec2(value, name)?;
     let length_squared = value.length_squared();
     if length_squared.is_finite() && length_squared > 0.0 {
@@ -137,7 +138,7 @@ pub fn require_non_zero_vec2(value: Vec2, name: &str) -> Result<Vec2, StatusCode
 }
 
 /// Requires `value` to be finite and have strictly positive squared length.
-pub fn require_non_zero_vec3(value: Vec3, name: &str) -> Result<Vec3, StatusCode> {
+pub fn require_non_zero_vec3(value: Vector3, name: &str) -> Result<Vector3, StatusCode> {
     let value = require_finite_vec3(value, name)?;
     let length_squared = value.length_squared();
     if length_squared.is_finite() && length_squared > 0.0 {
@@ -148,7 +149,7 @@ pub fn require_non_zero_vec3(value: Vec3, name: &str) -> Result<Vec3, StatusCode
 }
 
 /// Requires `value` to have finite components and strictly positive squared length.
-pub fn require_non_zero_quat(value: Quat, name: &str) -> Result<Quat, StatusCode> {
+pub fn require_non_zero_quat(value: Quaternion, name: &str) -> Result<Quaternion, StatusCode> {
     if !value.is_finite() {
         return invalid_arg(&format!("{name} must contain only finite values"));
     }

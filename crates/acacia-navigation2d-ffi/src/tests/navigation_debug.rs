@@ -1,19 +1,20 @@
+use acacia_core::engine::ToGlam;
 use std::mem::offset_of;
 
+use acacia_core::Vector2;
 use acacia_ecs::World;
 use acacia_ffi_abi::{Out, out_value};
 use acacia_navigation2d::{NavMesh2D, NavigationWorld2D};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiVec2, StatusCode};
-use glam::Vec2;
 
 use crate::navigation_debug::{FfiNavMeshStats2D, acacia_nav2d_get_stats, acacia_nav2d_loaded_agent_types};
 use acacia_navigation::agent_type::NavAgentTypeId;
 
 fn simple_nav_mesh_2d(agent_type_id: u32) -> NavMesh2D {
-    let tri = vec![Vec2::ZERO, Vec2::new(2.0, 0.0), Vec2::new(0.0, 3.0)];
-    NavMesh2D::from_convex_polygons(NavAgentTypeId(agent_type_id), &[(tri, 0)]).expect("valid triangle")
+    let tri = vec![Vector2::ZERO, Vector2::new(2.0, 0.0), Vector2::new(0.0, 3.0)];
+    NavMesh2D::from_convex_polygons(NavAgentTypeId(agent_type_id), &[(tri.to_glam(), 0)]).expect("valid triangle")
 }
 
 fn world_with_nav_2d(agent_type_id: u32) -> World {

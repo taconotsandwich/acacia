@@ -1,3 +1,4 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashMap;
 
 use acacia_app::App;
@@ -81,7 +82,7 @@ fn child(world: &World, entity: Entity, chunk: IVec3) -> Option<Entity> {
 
 fn trimesh(world: &World, child: Entity) -> (Vec<Vec3>, Vec<[u32; 3]>) {
     match world.get_component::<Collider3D>(child).unwrap().shape() {
-        ColliderShape3D::Mesh { vertices, indices } => (vertices.clone(), indices.clone()),
+        ColliderShape3D::Mesh { vertices, indices } => (vertices.clone().to_glam(), indices.clone()),
         other => panic!("not a trimesh: {other:?}"),
     }
 }
@@ -256,7 +257,10 @@ fn chunk_colliders_bake_the_tilemap_scale_and_copy_its_collider_settings() {
         "scale baked in, position left to the body"
     );
     assert!((signed_volume(&vertices, &indices) - 4.0).abs() < 1e-5);
-    let mesh = ColliderShape3D::Mesh { vertices, indices };
+    let mesh = ColliderShape3D::Mesh {
+        vertices: vertices.to_script(),
+        indices,
+    };
     assert_eq!(
         *world.get_component::<Collider3D>(first).unwrap(),
         trigger.with_shape(mesh),
@@ -271,6 +275,9 @@ fn chunk_colliders_bake_the_tilemap_scale_and_copy_its_collider_settings() {
     let (vertices, indices) = trimesh(world, second);
     assert_eq!(
         *world.get_component::<Collider3D>(second).unwrap(),
-        solid.with_shape(ColliderShape3D::Mesh { vertices, indices })
+        solid.with_shape(ColliderShape3D::Mesh {
+            vertices: vertices.to_script(),
+            indices
+        })
     );
 }

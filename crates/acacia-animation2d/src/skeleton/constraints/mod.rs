@@ -760,7 +760,7 @@ pub(super) fn effective_parent_affine(
     let local = pose.bone_local_pose(bone_index)?;
     let inherit = pose.bone_inherit_mode(bone_index)?;
     let parent_affine = bone.parent.and_then(|p| pose.bone_world_affine(p));
-    let neutral = BonePose2D::new(NodePose2D::new(local.trs.position, 0.0, Vector2::ONE), Vec2::ZERO);
+    let neutral = BonePose2D::new(NodePose2D::new(local.trs.position, 0.0, Vector2::ONE), Vector2::ZERO);
     Some(compute_bone_world_affine(
         neutral,
         inherit,

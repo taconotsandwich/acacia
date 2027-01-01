@@ -279,7 +279,7 @@ fn constraint_reload_base_skeleton() -> StoredSkeleton2D {
         length: 1.0,
         setup: BonePose2D::new(
             NodePose2D::new(Vector2::new(0.0, 10.0), core::f32::consts::FRAC_PI_2, Vector2::ONE),
-            Vec2::ZERO,
+            Vector2::ZERO,
         ),
         inherit: BoneInheritMode::Normal,
         skin_required: false,
@@ -290,12 +290,12 @@ fn constraint_reload_base_skeleton() -> StoredSkeleton2D {
         name: "guide".into(),
         attachment: Attachment2D::Path(PathAttachment2D {
             vertices: VertexVertices2D::Local(vec![
-                Vec2::new(0.0, 0.0),
-                Vec2::new(0.0, 0.0),
-                Vec2::new(10.0, 0.0),
-                Vec2::new(20.0, 0.0),
-                Vec2::new(30.0, 0.0),
-                Vec2::new(30.0, 0.0),
+                Vector2::new(0.0, 0.0),
+                Vector2::new(0.0, 0.0),
+                Vector2::new(10.0, 0.0),
+                Vector2::new(20.0, 0.0),
+                Vector2::new(30.0, 0.0),
+                Vector2::new(30.0, 0.0),
             ]),
             lengths: vec![30.0],
             closed: false,

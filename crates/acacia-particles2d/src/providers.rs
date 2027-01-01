@@ -16,8 +16,8 @@ impl CollisionProvider for PhysicsCollisionProvider2D<'_> {
             return None;
         }
         let hit = self.world.raycast(
-            origin,
-            delta / max_distance,
+            origin.to_script(),
+            (delta / max_distance).to_script(),
             max_distance,
             PhysicsQueryFilter2D {
                 layers: Some(PhysicsLayerMask::new(layers)),
@@ -26,8 +26,8 @@ impl CollisionProvider for PhysicsCollisionProvider2D<'_> {
             },
         )?;
         Some(CollisionHit::new(
-            hit.point.extend(0.0).to_script(),
-            hit.normal.extend(0.0).to_script(),
+            hit.point.to_glam().extend(0.0).to_script(),
+            hit.normal.to_glam().extend(0.0).to_script(),
             Some(hit.entity),
         ))
     }

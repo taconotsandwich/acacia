@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+#[cfg(feature = "runtime-render")]
 use acacia_core::engine::{ToGlam, ToScript};
 #[cfg(feature = "runtime-render")]
 use acacia_ecs::MutRef;

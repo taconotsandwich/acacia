@@ -15,7 +15,6 @@ use acacia_loader::catalog::TOML_CATALOG_SCHEMA;
 use acacia_loader::{AssetServer, Handle, TomlCatalog};
 use acacia_script_host::test_harness::ScriptHarness;
 use acacia_script_rs::script::{Assets, ScriptCtx, Update, script};
-use glam::Vec2;
 
 use super::{make_skeleton, stored_test_skeleton};
 use crate::script::{
@@ -46,7 +45,7 @@ fn build_rich_skeleton_and_assets() -> [(AssetId, Vec<u8>); 4] {
             slot: 0,
             name: "muzzle".into(),
             attachment: Attachment2D::Point(PointAttachment2D {
-                position: Vec2::new(4.0, 2.0),
+                position: Vector2::new(4.0, 2.0),
                 rotation: 0.25,
             }),
         },
@@ -55,10 +54,10 @@ fn build_rich_skeleton_and_assets() -> [(AssetId, Vec<u8>); 4] {
             name: "hitbox".into(),
             attachment: Attachment2D::BoundingBox(BoundingBoxAttachment2D {
                 vertices: VertexVertices2D::Local(vec![
-                    Vec2::new(-5.0, -5.0),
-                    Vec2::new(5.0, -5.0),
-                    Vec2::new(5.0, 5.0),
-                    Vec2::new(-5.0, 5.0),
+                    Vector2::new(-5.0, -5.0),
+                    Vector2::new(5.0, -5.0),
+                    Vector2::new(5.0, 5.0),
+                    Vector2::new(-5.0, 5.0),
                 ]),
             }),
         },
@@ -80,7 +79,7 @@ fn build_rich_skeleton_and_assets() -> [(AssetId, Vec<u8>); 4] {
             slot: 0,
             name: "muzzle".into(),
             attachment: Attachment2D::Point(PointAttachment2D {
-                position: Vec2::new(12.0, 6.0),
+                position: Vector2::new(12.0, 6.0),
                 rotation: 0.5,
             }),
         }],
@@ -219,7 +218,7 @@ fn script_ctx_animator2d_tracks_chaining_skins_overrides_and_queries() {
             .expect("copy slot entry");
         Animator2D::set_runtime_skin(ctx, node, Some(&custom)).expect("bind runtime skin");
 
-        let hit = Animator2D::hit_test_bounding_box(ctx, node, Vec2::new(100.0, 50.0));
+        let hit = Animator2D::hit_test_bounding_box(ctx, node, Vector2::new(100.0, 50.0));
 
         Animator2D::of(ctx, node)
             .expect("animator")
@@ -297,7 +296,7 @@ fn script_ctx_animator2d_tracks_chaining_skins_overrides_and_queries() {
 
             let override_pose = BonePose2D::new(
                 NodePose2D::new(Vector2::new(3.0, 4.0), 0.5, Vector2::ONE),
-                Vec2::new(0.1, 0.0),
+                Vector2::new(0.1, 0.0),
             );
             anim.set_bone_local_override(BoneIndex { value: 1 }, override_pose, 1.0)
                 .expect("bone override");
@@ -306,19 +305,20 @@ fn script_ctx_animator2d_tracks_chaining_skins_overrides_and_queries() {
             anim.set_transform_constraint_mix(
                 TransformConstraintIndex { value: 0 },
                 0.5,
-                Vec2::splat(0.5),
-                Vec2::ONE,
+                Vector2::splat(0.5),
+                Vector2::ONE,
                 0.25,
             )
             .expect("transform mix");
             anim.set_path_constraint_position(PathConstraintIndex { value: 0 }, 0.25, 1.0)
                 .expect("path pos");
-            anim.set_path_constraint_mix(PathConstraintIndex { value: 0 }, 0.5, Vec2::ONE)
+            anim.set_path_constraint_mix(PathConstraintIndex { value: 0 }, 0.5, Vector2::ONE)
                 .expect("path mix");
             anim.set_physics_constraint_mix(PhysicsConstraintIndex { value: 0 }, 0.9)
                 .expect("physics mix");
-            anim.physics_translate(Vec2::new(2.0, -1.0)).expect("physics translate");
-            anim.physics_rotate(Vec2::ZERO, 0.2).expect("physics rotate");
+            anim.physics_translate(Vector2::new(2.0, -1.0))
+                .expect("physics translate");
+            anim.physics_rotate(Vector2::ZERO, 0.2).expect("physics rotate");
             anim.reset_physics();
         }
 
@@ -457,9 +457,9 @@ fn script_ctx_companion_2d_components_round_trip() {
         let socket = SocketAttachment2D::of(ctx, node).expect("socket");
         socket.set_source(Some(node));
         socket.set_bone_name("tip");
-        socket.set_offset_position(Vec2::new(5.0, -3.0));
+        socket.set_offset_position(Vector2::new(5.0, -3.0));
         socket.set_offset_rotation(0.5);
-        socket.set_offset_scale(Vec2::splat(2.0));
+        socket.set_offset_scale(Vector2::splat(2.0));
         assert_eq!(socket.bone_name(), "tip");
 
         let target = TransformAnimationTarget2D::of(ctx, node).expect("target");

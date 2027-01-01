@@ -17,10 +17,10 @@
 //!
 //! [`QueryTriggerMode3D::UseGlobal`]: crate::QueryTriggerMode3D::UseGlobal
 
+use acacia_core::{Quaternion, Vector3};
 use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
-use glam::{Quat, Vec3};
 
 use crate::engine::resolve_query_filter_3d;
 use crate::{
@@ -47,14 +47,14 @@ impl CallAccess for Physics3D {
 impl Physics3D {
     /// The gravity of the 3D physics world, or `None` when there are no
     /// physics settings.
-    pub fn gravity(ctx: &ScriptCtx<'_>) -> Option<Vec3> {
+    pub fn gravity(ctx: &ScriptCtx<'_>) -> Option<Vector3> {
         ctx.resource::<PhysicsSettings3D>().map(|settings| settings.gravity)
     }
 
     /// Set the gravity of the 3D physics world. A gravity that is not finite
     /// is not written, since the physics step refuses such settings, and
     /// nothing is written when there are no physics settings.
-    pub fn set_gravity(ctx: &mut ScriptCtx<'_>, gravity: Vec3) {
+    pub fn set_gravity(ctx: &mut ScriptCtx<'_>, gravity: Vector3) {
         if !gravity.is_finite() {
             return;
         }
@@ -97,8 +97,8 @@ impl Physics3D {
     /// `max_distance`, or `None`.
     pub fn raycast(
         ctx: &ScriptCtx<'_>,
-        origin: Vec3,
-        direction: Vec3,
+        origin: Vector3,
+        direction: Vector3,
         max_distance: f32,
         filter: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
@@ -111,8 +111,8 @@ impl Physics3D {
     /// `max_distance`, closest first.
     pub fn raycast_all(
         ctx: &ScriptCtx<'_>,
-        origin: Vec3,
-        direction: Vec3,
+        origin: Vector3,
+        direction: Vector3,
         max_distance: f32,
         filter: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsHit3D> {
@@ -125,9 +125,9 @@ impl Physics3D {
     /// `direction` hits within `max_distance`, or `None`.
     pub fn sphere_cast(
         ctx: &ScriptCtx<'_>,
-        origin: Vec3,
+        origin: Vector3,
         radius: f32,
-        direction: Vec3,
+        direction: Vector3,
         max_distance: f32,
         filter: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
@@ -141,11 +141,11 @@ impl Physics3D {
     #[allow(clippy::too_many_arguments)]
     pub fn capsule_cast(
         ctx: &ScriptCtx<'_>,
-        center: Vec3,
+        center: Vector3,
         half_height: f32,
         radius: f32,
-        rotation: Quat,
-        direction: Vec3,
+        rotation: Quaternion,
+        direction: Vector3,
         max_distance: f32,
         filter: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
@@ -159,10 +159,10 @@ impl Physics3D {
     /// `None`.
     pub fn box_cast(
         ctx: &ScriptCtx<'_>,
-        center: Vec3,
-        half_extents: Vec3,
-        rotation: Quat,
-        direction: Vec3,
+        center: Vector3,
+        half_extents: Vector3,
+        rotation: Quaternion,
+        direction: Vector3,
         max_distance: f32,
         filter: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
@@ -176,9 +176,9 @@ impl Physics3D {
     pub fn shape_cast(
         ctx: &ScriptCtx<'_>,
         shape: &ColliderShape3D,
-        origin: Vec3,
-        rotation: Quat,
-        direction: Vec3,
+        origin: Vector3,
+        rotation: Quaternion,
+        direction: Vector3,
         max_distance: f32,
         filter: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
@@ -188,7 +188,7 @@ impl Physics3D {
     }
 
     /// Whether any collider overlaps a sphere of `radius` at `center`.
-    pub fn check_sphere(ctx: &ScriptCtx<'_>, center: Vec3, radius: f32, filter: PhysicsQueryFilter3D) -> bool {
+    pub fn check_sphere(ctx: &ScriptCtx<'_>, center: Vector3, radius: f32, filter: PhysicsQueryFilter3D) -> bool {
         query(ctx, filter, |world, filter| world.check_sphere(center, radius, filter))
     }
 
@@ -196,10 +196,10 @@ impl Physics3D {
     /// `rotation`.
     pub fn check_capsule(
         ctx: &ScriptCtx<'_>,
-        center: Vec3,
+        center: Vector3,
         half_height: f32,
         radius: f32,
-        rotation: Quat,
+        rotation: Quaternion,
         filter: PhysicsQueryFilter3D,
     ) -> bool {
         query(ctx, filter, |world, filter| {
@@ -211,9 +211,9 @@ impl Physics3D {
     /// turned by `rotation`.
     pub fn check_box(
         ctx: &ScriptCtx<'_>,
-        center: Vec3,
-        half_extents: Vec3,
-        rotation: Quat,
+        center: Vector3,
+        half_extents: Vector3,
+        rotation: Quaternion,
         filter: PhysicsQueryFilter3D,
     ) -> bool {
         query(ctx, filter, |world, filter| {
@@ -222,14 +222,14 @@ impl Physics3D {
     }
 
     /// Whether any collider contains `point`.
-    pub fn check_point(ctx: &ScriptCtx<'_>, point: Vec3, filter: PhysicsQueryFilter3D) -> bool {
+    pub fn check_point(ctx: &ScriptCtx<'_>, point: Vector3, filter: PhysicsQueryFilter3D) -> bool {
         query(ctx, filter, |world, filter| world.check_point(point, filter))
     }
 
     /// Every collider overlapping a sphere of `radius` at `center`.
     pub fn overlap_sphere(
         ctx: &ScriptCtx<'_>,
-        center: Vec3,
+        center: Vector3,
         radius: f32,
         filter: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsOverlap3D> {
@@ -242,10 +242,10 @@ impl Physics3D {
     /// `rotation`.
     pub fn overlap_capsule(
         ctx: &ScriptCtx<'_>,
-        center: Vec3,
+        center: Vector3,
         half_height: f32,
         radius: f32,
-        rotation: Quat,
+        rotation: Quaternion,
         filter: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsOverlap3D> {
         query(ctx, filter, |world, filter| {
@@ -257,9 +257,9 @@ impl Physics3D {
     /// by `rotation`.
     pub fn overlap_box(
         ctx: &ScriptCtx<'_>,
-        center: Vec3,
-        half_extents: Vec3,
-        rotation: Quat,
+        center: Vector3,
+        half_extents: Vector3,
+        rotation: Quaternion,
         filter: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsOverlap3D> {
         query(ctx, filter, |world, filter| {
@@ -268,7 +268,7 @@ impl Physics3D {
     }
 
     /// Every collider containing `point`.
-    pub fn point_inside(ctx: &ScriptCtx<'_>, point: Vec3, filter: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
+    pub fn point_inside(ctx: &ScriptCtx<'_>, point: Vector3, filter: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
         query(ctx, filter, |world, filter| world.point_inside(point, filter))
     }
 
@@ -278,11 +278,11 @@ impl Physics3D {
     pub fn depenetration(
         ctx: &ScriptCtx<'_>,
         shape: &ColliderShape3D,
-        origin: Vec3,
-        rotation: Quat,
+        origin: Vector3,
+        rotation: Quaternion,
         skin_width: f32,
         filter: PhysicsQueryFilter3D,
-    ) -> Option<Vec3> {
+    ) -> Option<Vector3> {
         query(ctx, filter, |world, filter| {
             Some(world.depenetration(shape, origin, rotation, skin_width, filter))
         })

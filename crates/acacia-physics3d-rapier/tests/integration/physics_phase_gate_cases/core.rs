@@ -1,5 +1,5 @@
 use super::*;
-use acacia_core::engine::ToScript;
+use acacia_core::engine::ToGlam;
 
 #[test]
 fn gravity_trace_300_ticks() {
@@ -8,7 +8,7 @@ fn gravity_trace_300_ticks() {
     let entity = app.world.spawn();
     app.world.insert(entity, make_dynamic(1.0));
     app.world.insert(entity, sphere_collider(0.5));
-    insert_transform(&mut app.world, entity, Vec3::new(0.0, 100.0, 0.0));
+    insert_transform(&mut app.world, entity, Vector3::new(0.0, 100.0, 0.0));
 
     let mut samples = Vec::with_capacity(7);
     samples.push(100.0_f32);
@@ -43,7 +43,7 @@ fn gravity_trace_300_ticks() {
     let e2 = app2.world.spawn();
     app2.world.insert(e2, make_dynamic(1.0));
     app2.world.insert(e2, sphere_collider(0.5));
-    insert_transform(&mut app2.world, e2, Vec3::new(0.0, 100.0, 0.0));
+    insert_transform(&mut app2.world, e2, Vector3::new(0.0, 100.0, 0.0));
 
     for _ in 0..300 {
         app2.update();
@@ -64,19 +64,19 @@ fn collision_event_correctness() {
     let entity_a = app.world.spawn();
     app.world.insert(entity_a, make_dynamic(0.0));
     app.world.insert(entity_a, sphere_collider(0.5));
-    insert_transform(&mut app.world, entity_a, Vec3::new(-3.0, 0.0, 0.0));
+    insert_transform(&mut app.world, entity_a, Vector3::new(-3.0, 0.0, 0.0));
 
     let entity_b = app.world.spawn();
     app.world.insert(entity_b, make_dynamic(0.0));
     app.world.insert(entity_b, sphere_collider(0.5));
-    insert_transform(&mut app.world, entity_b, Vec3::new(3.0, 0.0, 0.0));
+    insert_transform(&mut app.world, entity_b, Vector3::new(3.0, 0.0, 0.0));
 
     app.update();
 
     {
         let mut pw = app.world.resource_mut::<PhysicsWorld3D>();
-        pw.set_linear_velocity(entity_a, Vec3::new(20.0, 0.0, 0.0));
-        pw.set_linear_velocity(entity_b, Vec3::new(-20.0, 0.0, 0.0));
+        pw.set_linear_velocity(entity_a, Vector3::new(20.0, 0.0, 0.0));
+        pw.set_linear_velocity(entity_b, Vector3::new(-20.0, 0.0, 0.0));
     }
 
     let mut collision_found = false;
@@ -108,12 +108,12 @@ fn revolute_joint_constrains_to_axis() {
     let body_a = app.world.spawn();
     app.world.insert(body_a, Rigidbody3D::default().with_gravity_scale(0.0));
     app.world.insert(body_a, sphere_collider(0.5));
-    insert_transform(&mut app.world, body_a, Vec3::ZERO);
+    insert_transform(&mut app.world, body_a, Vector3::ZERO);
 
     let body_b = app.world.spawn();
     app.world.insert(body_b, Rigidbody3D::default().with_gravity_scale(0.0));
     app.world.insert(body_b, sphere_collider(0.5));
-    insert_transform(&mut app.world, body_b, Vec3::new(2.0, 0.0, 0.0));
+    insert_transform(&mut app.world, body_b, Vector3::new(2.0, 0.0, 0.0));
 
     let joint_entity = app.world.spawn();
     app.world.insert(
@@ -122,12 +122,12 @@ fn revolute_joint_constrains_to_axis() {
             .with_body_a(body_a)
             .with_body_b(body_b)
             .with_kind(JointKind3D::Revolute {
-                axis: Vec3::Y,
+                axis: Vector3::UNIT_Y,
                 limits: None,
                 motor: None,
             })
-            .with_anchor_a(Vec3::new(1.0, 0.0, 0.0))
-            .with_anchor_b(Vec3::new(-1.0, 0.0, 0.0)),
+            .with_anchor_a(Vector3::new(1.0, 0.0, 0.0))
+            .with_anchor_b(Vector3::new(-1.0, 0.0, 0.0)),
     );
 
     for _ in 0..5 {
@@ -136,7 +136,7 @@ fn revolute_joint_constrains_to_axis() {
 
     {
         let mut pw = app.world.resource_mut::<PhysicsWorld3D>();
-        pw.set_angular_velocity(body_a, Vec3::new(0.0, 10.0, 0.0));
+        pw.set_angular_velocity(body_a, Vector3::new(0.0, 10.0, 0.0));
     }
 
     for _ in 0..30 {
@@ -158,13 +158,13 @@ fn static_body_acts_as_floor() {
 
     let floor = app.world.spawn();
     app.world.insert(floor, make_static());
-    app.world.insert(floor, box_collider(Vec3::new(10.0, 0.5, 10.0)));
-    insert_transform(&mut app.world, floor, Vec3::new(0.0, 0.0, 0.0));
+    app.world.insert(floor, box_collider(Vector3::new(10.0, 0.5, 10.0)));
+    insert_transform(&mut app.world, floor, Vector3::new(0.0, 0.0, 0.0));
 
     let ball = app.world.spawn();
     app.world.insert(ball, make_dynamic(1.0));
     app.world.insert(ball, sphere_collider(0.5));
-    insert_transform(&mut app.world, ball, Vec3::new(0.0, 5.0, 0.0));
+    insert_transform(&mut app.world, ball, Vector3::new(0.0, 5.0, 0.0));
 
     for _ in 0..300 {
         app.update();
@@ -208,7 +208,7 @@ fn multi_body_stability_1000_ticks() {
         let e = app.world.spawn();
         app.world.insert(e, make_dynamic(1.0));
         app.world.insert(e, sphere_collider(0.5));
-        insert_transform(&mut app.world, e, Vec3::new(i as f32 * 2.0, 10.0, 0.0));
+        insert_transform(&mut app.world, e, Vector3::new(i as f32 * 2.0, 10.0, 0.0));
         dynamic_entities.push(e);
     }
 
@@ -216,9 +216,9 @@ fn multi_body_stability_1000_ticks() {
     for i in 0..3 {
         let e = app.world.spawn();
         app.world.insert(e, make_static());
-        app.world.insert(e, box_collider(Vec3::new(0.5, 0.5, 0.5)));
-        insert_transform(&mut app.world, e, Vec3::new(i as f32 * 4.0, -2.0, 0.0));
-        static_entities.push((e, Vec3::new(i as f32 * 4.0, -2.0, 0.0)));
+        app.world.insert(e, box_collider(Vector3::new(0.5, 0.5, 0.5)));
+        insert_transform(&mut app.world, e, Vector3::new(i as f32 * 4.0, -2.0, 0.0));
+        static_entities.push((e, Vector3::new(i as f32 * 4.0, -2.0, 0.0)));
     }
 
     let mut kinematic_entities = Vec::new();
@@ -226,7 +226,7 @@ fn multi_body_stability_1000_ticks() {
         let e = app.world.spawn();
         app.world.insert(e, make_kinematic());
         app.world.insert(e, sphere_collider(0.3));
-        insert_transform(&mut app.world, e, Vec3::new(i as f32 * 3.0, 20.0, 0.0));
+        insert_transform(&mut app.world, e, Vector3::new(i as f32 * 3.0, 20.0, 0.0));
         kinematic_entities.push(e);
     }
 
@@ -261,18 +261,18 @@ fn force_collision_event_pipeline() {
     let body_a = app.world.spawn();
     app.world.insert(body_a, make_dynamic(0.0));
     app.world.insert(body_a, sphere_collider(0.5));
-    insert_transform(&mut app.world, body_a, Vec3::new(-2.0, 0.0, 0.0));
+    insert_transform(&mut app.world, body_a, Vector3::new(-2.0, 0.0, 0.0));
 
     let body_b = app.world.spawn();
     app.world.insert(body_b, make_static());
     app.world.insert(body_b, sphere_collider(0.5));
-    insert_transform(&mut app.world, body_b, Vec3::new(2.0, 0.0, 0.0));
+    insert_transform(&mut app.world, body_b, Vector3::new(2.0, 0.0, 0.0));
 
     app.update();
 
     {
         let mut pw = app.world.resource_mut::<PhysicsWorld3D>();
-        pw.set_linear_velocity(body_a, Vec3::new(10.0, 0.0, 0.0));
+        pw.set_linear_velocity(body_a, Vector3::new(10.0, 0.0, 0.0));
     }
 
     let mut collision_found = false;
@@ -308,7 +308,7 @@ fn partitioning_equal_fixed_steps_preserves_bit_exact_transforms() {
                 .with_angular_damping(0.05),
         );
         app.world.insert(entity, sphere_collider(0.5));
-        insert_transform(&mut app.world, entity, Vec3::new(0.0, 10.0, 0.0));
+        insert_transform(&mut app.world, entity, Vector3::new(0.0, 10.0, 0.0));
         entity
     }
 
@@ -362,19 +362,19 @@ fn zero_gravity_free_body_preserves_authored_transform_bits() {
             .with_angular_damping(0.0),
     );
     app.world.insert(entity, sphere_collider(0.5));
-    let initial_pos = Vec3::new(2.0, 10.0, -3.0);
-    let initial_rot = Quat::from_xyzw(0.0, 1.0, 0.0, 0.0);
-    let initial_scale = Vec3::new(1.25, 0.75, 2.0);
+    let initial_pos = Vector3::new(2.0, 10.0, -3.0);
+    let initial_rot = Quaternion::new(0.0, 1.0, 0.0, 0.0);
+    let initial_scale = Vector3::new(1.25, 0.75, 2.0);
     app.world.insert(
         entity,
         Transform3D::identity()
-            .with_local_position(initial_pos.to_script())
-            .with_local_rotation(initial_rot.to_script())
-            .with_local_scale(initial_scale.to_script()),
+            .with_local_position(initial_pos)
+            .with_local_rotation(initial_rot)
+            .with_local_scale(initial_scale),
     );
     app.world.insert(
         entity,
-        acacia_ecs::engine::world_transform_3d(initial_pos, initial_rot, initial_scale),
+        acacia_ecs::engine::world_transform_3d(initial_pos.to_glam(), initial_rot.to_glam(), initial_scale.to_glam()),
     );
 
     for _ in 0..60 {

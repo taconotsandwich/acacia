@@ -12,12 +12,11 @@ use acacia_animation_core::{
 };
 use acacia_app::{App, Time};
 use acacia_core::playback::{PlaybackContribution, PlaybackOwner, PlaybackResult, PlaybackStop};
-use acacia_core::{AssetId, ClockId, Color, NodePose2D};
+use acacia_core::{AssetId, ClockId, Color, NodePose2D, Vector2};
 use acacia_curve::Ease;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::{AssetServer, Handle};
 use acacia_value::Value;
-use glam::Vec2;
 
 use crate::graph::descriptor::{
     AnimationBlendSpace1DEntry2D, AnimationBlendSpace2DEntry2D, AnimationGraph2DDescriptor, AnimationGraph2DLoader,
@@ -54,7 +53,7 @@ fn stored_two_bone_skeleton() -> StoredSkeleton2D {
                 name: "root".into(),
                 parent: None,
                 length: 1.0,
-                setup: BonePose2D::new(NodePose2D::IDENTITY, Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::IDENTITY, Vector2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -62,7 +61,7 @@ fn stored_two_bone_skeleton() -> StoredSkeleton2D {
                 name: "arm".into(),
                 parent: Some(0),
                 length: 1.0,
-                setup: BonePose2D::new(NodePose2D::IDENTITY, Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::IDENTITY, Vector2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },

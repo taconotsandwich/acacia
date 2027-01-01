@@ -4,9 +4,8 @@
 //! C ABI exports enforcing the same validation rules without side effects.
 
 use acacia_core::engine::ToGlam;
-use acacia_core::{BodyType, Entity, PhysicsEventPhase};
+use acacia_core::{BVec2, BodyType, Entity, PhysicsEventPhase, Vector2};
 use acacia_physics_core::RigidbodyError;
-use glam::{BVec2, Vec2};
 use smallvec::SmallVec;
 
 use crate::components::{Interpolation, Rigidbody2D, WorldId2D};
@@ -18,7 +17,7 @@ pub const EDGE_MIN_POINTS: usize = 2;
 /// Whether `points` form a usable edge polyline: at least [`EDGE_MIN_POINTS`]
 /// points, every coordinate finite. The C ABI and the backend both apply this
 /// rule.
-pub fn is_valid_edge(points: &[Vec2]) -> bool {
+pub fn is_valid_edge(points: &[Vector2]) -> bool {
     points.len() >= EDGE_MIN_POINTS && points.iter().all(|point| point.is_finite())
 }
 use crate::events::{CollisionEvent2D, ContactPoint2D};
@@ -116,7 +115,7 @@ pub fn collision_event_2d(
     contacts: SmallVec<[ContactPoint2D; 4]>,
     total_normal_impulse: f32,
     total_tangent_impulse: f32,
-    relative_velocity: Vec2,
+    relative_velocity: Vector2,
 ) -> CollisionEvent2D {
     CollisionEvent2D::from_parts(
         entity_a,
@@ -140,7 +139,7 @@ pub fn gravity_2d(
     worlds: Option<&PhysicsWorlds2D>,
     settings: Option<&PhysicsSettings2D>,
     id: WorldId2D,
-) -> Option<Vec2> {
+) -> Option<Vector2> {
     worlds
         .and_then(|worlds| worlds.get(id))
         .map(|world| world.gravity)
@@ -157,7 +156,7 @@ pub fn gravity_2d(
 ///
 /// With [`apply_set_settings_gravity_2d`] this is what a gravity write does,
 /// from the C ABI and from the Rust script `Physics2D::set_gravity`.
-pub fn apply_set_gravity_2d(worlds: &mut PhysicsWorlds2D, id: WorldId2D, gravity: Vec2) {
+pub fn apply_set_gravity_2d(worlds: &mut PhysicsWorlds2D, id: WorldId2D, gravity: Vector2) {
     if id == WorldId2D::default() {
         worlds.default_gravity = gravity;
     }
@@ -166,7 +165,7 @@ pub fn apply_set_gravity_2d(worlds: &mut PhysicsWorlds2D, id: WorldId2D, gravity
 
 /// Set the settings' gravity when `id` is the default world, whose gravity
 /// the settings hold; the gravity of any other world leaves them as they are.
-pub fn apply_set_settings_gravity_2d(settings: &mut PhysicsSettings2D, id: WorldId2D, gravity: Vec2) {
+pub fn apply_set_settings_gravity_2d(settings: &mut PhysicsSettings2D, id: WorldId2D, gravity: Vector2) {
     if id == WorldId2D::default() {
         settings.gravity = gravity;
     }
@@ -199,9 +198,9 @@ fn reset_physics_2d_on_teleport(world: &mut acacia_ecs::World, poses: &[(Entity,
     for &(entity, pose) in poses {
         if let Some(mut prev) = world.get_component_mut::<crate::components::PrevWorldTransform2D>(entity) {
             prev.write_if_changed(crate::components::PrevWorldTransform2D {
-                position: pose.position().to_glam(),
+                position: pose.position(),
                 rotation: pose.rotation(),
-                scale: pose.scale().to_glam(),
+                scale: pose.scale(),
             });
         }
         let rb = world.get_component::<Rigidbody2D>(entity).map(|rb| *rb);
@@ -223,19 +222,13 @@ fn reset_physics_2d_on_teleport(world: &mut acacia_ecs::World, poses: &[(Entity,
             if let Some(physics_world) = worlds.get_mut(crate::components::WorldId2D(rb.world_id()))
                 && physics_world.has_body(entity)
             {
-                physics_world.sync_entity(
-                    entity,
-                    &rb,
-                    pose.position().to_glam(),
-                    pose.rotation(),
-                    collider.as_ref(),
-                );
+                physics_world.sync_entity(entity, &rb, pose.position(), pose.rotation(), collider.as_ref());
             }
         } else if let Some(collider) = collider
             && let Some(physics_world) = worlds.get_mut(crate::components::WorldId2D(0))
             && physics_world.has_body(entity)
         {
-            physics_world.sync_bare_collider(entity, pose.position().to_glam(), pose.rotation(), &collider);
+            physics_world.sync_bare_collider(entity, pose.position(), pose.rotation(), &collider);
         }
     }
 }
@@ -248,7 +241,7 @@ fn read_interpolated_prev_world_transform_2d(
         world.query_one::<(&Rigidbody2D, &crate::components::PrevWorldTransform2D), acacia_ecs::Active, ()>(entity)?;
     let (rb, prev) = row.get();
     (rb.interpolation() == Interpolation::Interpolate)
-        .then(|| acacia_ecs::engine::world_transform_2d(prev.position, prev.rotation, prev.scale))
+        .then(|| acacia_ecs::engine::world_transform_2d(prev.position.to_glam(), prev.rotation, prev.scale.to_glam()))
 }
 
 fn poll_previous_pose_changes_2d(

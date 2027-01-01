@@ -20,7 +20,6 @@ use acacia_physics2d::{
     Collider2D, ColliderShape2D, CollisionEvent2D, ForceEntry2D, Joint2D, PhysicsHit2D, PhysicsOverlap2D,
     PhysicsQueryFilter2D, PhysicsWorlds2D, Rigidbody2D, TriggerEvent2D, WorldId2D,
 };
-use glam::Vec2;
 
 use crate::AnimationPlugin2D;
 use crate::node_descriptors::register_ragdoll_mapping_2d_descriptor;
@@ -32,16 +31,16 @@ use super::{make_two_bone_skeleton_with_attachments, tick_app};
 #[derive(Clone, Default)]
 struct MockBody {
     body_type: BodyType,
-    pos: Vec2,
+    pos: Vector2,
     angle: f32,
-    next_kinematic_pos: Option<Vec2>,
+    next_kinematic_pos: Option<Vector2>,
     next_kinematic_angle: Option<f32>,
 }
 
 #[derive(Clone, Default)]
 struct MockState {
     bodies: HashMap<Entity, MockBody>,
-    dynamic_overrides: HashMap<Entity, (Vec2, f32)>,
+    dynamic_overrides: HashMap<Entity, (Vector2, f32)>,
 }
 
 #[derive(Default)]
@@ -66,7 +65,7 @@ impl PhysicsBackend2D for MockPhysicsBackend2D {
         &mut self,
         entity: Entity,
         rb: &Rigidbody2D,
-        global_pos: Vec2,
+        global_pos: Vector2,
         global_rot: f32,
         _collider: Option<&Collider2D>,
     ) {
@@ -78,7 +77,7 @@ impl PhysicsBackend2D for MockPhysicsBackend2D {
     }
 
     fn rebuild_collider(&mut self, _: Entity, _: &Collider2D) {}
-    fn sync_child_collider(&mut self, _: Entity, _: Entity, _: &Collider2D, _: Vec2, _: f32) {}
+    fn sync_child_collider(&mut self, _: Entity, _: Entity, _: &Collider2D, _: Vector2, _: f32) {}
     fn remove_body(&mut self, entity: Entity) {
         self.state.lock().unwrap().bodies.remove(&entity);
     }
@@ -101,17 +100,17 @@ impl PhysicsBackend2D for MockPhysicsBackend2D {
     fn joint_count(&self) -> usize {
         0
     }
-    fn linear_velocity(&self, _: Entity) -> Option<Vec2> {
-        Some(Vec2::ZERO)
+    fn linear_velocity(&self, _: Entity) -> Option<Vector2> {
+        Some(Vector2::ZERO)
     }
     fn angular_velocity(&self, _: Entity) -> Option<f32> {
         Some(0.0)
     }
-    fn set_linear_velocity(&mut self, _: Entity, _: Vec2) {}
+    fn set_linear_velocity(&mut self, _: Entity, _: Vector2) {}
     fn set_angular_velocity(&mut self, _: Entity, _: f32) {}
     fn wake_up(&mut self, _: Entity) {}
 
-    fn move_position(&mut self, entity: Entity, target: Vec2) {
+    fn move_position(&mut self, entity: Entity, target: Vector2) {
         let mut s = self.state.lock().unwrap();
         if let Some(body) = s.bodies.get_mut(&entity)
             && body.body_type == BodyType::Kinematic
@@ -134,7 +133,7 @@ impl PhysicsBackend2D for MockPhysicsBackend2D {
     }
     fn apply_force_entry(&mut self, _: &ForceEntry2D) {}
 
-    fn step(&mut self, _: f32, _: Vec2) {
+    fn step(&mut self, _: f32, _: Vector2) {
         let mut s = self.state.lock().unwrap();
         let overrides = s.dynamic_overrides.clone();
         for (entity, body) in &mut s.bodies {
@@ -163,7 +162,7 @@ impl PhysicsBackend2D for MockPhysicsBackend2D {
         None
     }
     fn remove_joint(&mut self, _: Entity) {}
-    fn body_pose(&self, entity: Entity) -> Option<(Vec2, f32)> {
+    fn body_pose(&self, entity: Entity) -> Option<(Vector2, f32)> {
         self.state.lock().unwrap().bodies.get(&entity).map(|b| (b.pos, b.angle))
     }
     fn drain_collision_events(&mut self) -> Vec<CollisionEvent2D> {
@@ -184,33 +183,33 @@ impl PhysicsBackend2D for MockPhysicsBackend2D {
     fn trigger_events(&self) -> &[TriggerEvent2D] {
         &[]
     }
-    fn raycast(&self, _: Vec2, _: Vec2, _: f32, _: PhysicsQueryFilter2D) -> Option<PhysicsHit2D> {
+    fn raycast(&self, _: Vector2, _: Vector2, _: f32, _: PhysicsQueryFilter2D) -> Option<PhysicsHit2D> {
         None
     }
-    fn raycast_all(&self, _: Vec2, _: Vec2, _: f32, _: PhysicsQueryFilter2D) -> Vec<PhysicsHit2D> {
+    fn raycast_all(&self, _: Vector2, _: Vector2, _: f32, _: PhysicsQueryFilter2D) -> Vec<PhysicsHit2D> {
         Vec::new()
     }
     fn shape_cast(
         &self,
         _: &ColliderShape2D,
-        _: Vec2,
+        _: Vector2,
         _: f32,
-        _: Vec2,
+        _: Vector2,
         _: f32,
         _: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
         None
     }
-    fn depenetration(&self, _: &ColliderShape2D, _: Vec2, _: f32, _: f32, _: PhysicsQueryFilter2D) -> Vec2 {
-        Vec2::ZERO
+    fn depenetration(&self, _: &ColliderShape2D, _: Vector2, _: f32, _: f32, _: PhysicsQueryFilter2D) -> Vector2 {
+        Vector2::ZERO
     }
-    fn overlap_circle(&self, _: Vec2, _: f32, _: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
+    fn overlap_circle(&self, _: Vector2, _: f32, _: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
         Vec::new()
     }
-    fn overlap_box(&self, _: Vec2, _: Vec2, _: f32, _: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
+    fn overlap_box(&self, _: Vector2, _: Vector2, _: f32, _: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
         Vec::new()
     }
-    fn point_inside(&self, _: Vec2, _: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
+    fn point_inside(&self, _: Vector2, _: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
         Vec::new()
     }
     fn as_any(&self) -> &dyn Any {
@@ -240,7 +239,7 @@ fn setup_ragdoll_app() -> (App, Arc<Mutex<MockState>>) {
     let state_for_factory = state.clone();
     let mut worlds = PhysicsWorlds2D::from_backend_factory(
         Arc::new(move |_| Box::new(MockPhysicsBackend2D::new(state_for_factory.clone()))),
-        Vec2::new(0.0, -9.81),
+        Vector2::new(0.0, -9.81),
     );
     worlds.get_or_default(WorldId2D(0));
     app.add_resource(worlds);
@@ -418,7 +417,7 @@ fn ragdoll_2d_animated_kinematic_to_dynamic_handoff_and_blend_back_recovery() {
     );
     app.world.add_component(
         hand_body,
-        acacia_ecs::engine::world_transform_2d(Vec2::new(10.0, 0.0), 0.0, Vec2::ONE),
+        acacia_ecs::engine::world_transform_2d(Vector2::new(10.0, 0.0).to_glam(), 0.0, Vector2::ONE.to_glam()),
     );
 
     let mapping = RagdollMapping2D::default()
@@ -442,7 +441,7 @@ fn ragdoll_2d_animated_kinematic_to_dynamic_handoff_and_blend_back_recovery() {
     );
     assert_eq!(
         mock_state.lock().unwrap().bodies.get(&hand_body).map(|b| b.pos),
-        Some(Vec2::new(10.0, 0.0))
+        Some(Vector2::new(10.0, 0.0))
     );
 
     let mut rb_reader = ChangeReader::from_cursor(app.world.change_cursor());
@@ -462,8 +461,9 @@ fn ragdoll_2d_animated_kinematic_to_dynamic_handoff_and_blend_back_recovery() {
 
     {
         let mut s = mock_state.lock().unwrap();
-        s.dynamic_overrides.insert(root_body, (Vec2::new(5.0, -3.0), 0.0));
-        s.dynamic_overrides.insert(hand_body, (Vec2::new(15.0, 2.0), FRAC_PI_2));
+        s.dynamic_overrides.insert(root_body, (Vector2::new(5.0, -3.0), 0.0));
+        s.dynamic_overrides
+            .insert(hand_body, (Vector2::new(15.0, 2.0), FRAC_PI_2));
     }
     app.world
         .get_component_mut::<RagdollMapping2D>(controller)
@@ -490,10 +490,16 @@ fn ragdoll_2d_animated_kinematic_to_dynamic_handoff_and_blend_back_recovery() {
         let root_pos = pose.bone_world_affine(0).unwrap().translation;
         let hand_pos = pose.bone_world_affine(1).unwrap().translation;
         let finger_pos = pose.bone_world_affine(2).unwrap().translation;
-        assert!((root_pos - Vec2::new(5.0, -3.0)).length() < 1e-3, "root={root_pos:?}");
-        assert!((hand_pos - Vec2::new(15.0, 2.0)).length() < 1e-3, "hand={hand_pos:?}");
         assert!(
-            (finger_pos - Vec2::new(15.0, 7.0)).length() < 1e-3,
+            (root_pos - Vector2::new(5.0, -3.0).to_glam()).length() < 1e-3,
+            "root={root_pos:?}"
+        );
+        assert!(
+            (hand_pos - Vector2::new(15.0, 2.0).to_glam()).length() < 1e-3,
+            "hand={hand_pos:?}"
+        );
+        assert!(
+            (finger_pos - Vector2::new(15.0, 7.0).to_glam()).length() < 1e-3,
             "finger={finger_pos:?}"
         );
     }
@@ -513,7 +519,7 @@ fn ragdoll_2d_animated_kinematic_to_dynamic_handoff_and_blend_back_recovery() {
             .unwrap()
             .position();
         assert!(
-            (ctrl_pos.to_glam() - Vec2::new(5.0, -3.0)).length() < 1e-3,
+            (ctrl_pos - Vector2::new(5.0, -3.0)).length() < 1e-3,
             "ctrl_pos={ctrl_pos:?}"
         );
     }

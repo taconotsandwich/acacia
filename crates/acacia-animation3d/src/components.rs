@@ -1,11 +1,11 @@
 // Batch 5: ECS components
 
-use acacia_core::engine::ToScript;
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use acacia_core::playback::{PlaybackOwner, PlaybackTable};
-use acacia_core::{AssetId, AssetRef, AssetState, ClockId, Entity};
+use acacia_core::{AssetId, AssetRef, AssetState, ClockId, Entity, Vector3};
 use acacia_derive::Component;
 use acacia_loader::{AssetServer, Handle};
 use acacia_value::Value;
@@ -408,8 +408,8 @@ impl Animator3D {
 
     /// Set a three-component vector parameter. False when the graph declares
     /// no vector of that name or `value` is not finite.
-    pub fn set_vector3(&mut self, parameter: &AnimationVector3, value: Vec3) -> bool {
-        engine::check_set_vec3(self, parameter.interned(), value)
+    pub fn set_vector3(&mut self, parameter: &AnimationVector3, value: Vector3) -> bool {
+        engine::check_set_vec3(self, parameter.interned(), value.to_glam())
             .map(|checked| engine::apply_set_vec3(self, checked))
             .is_ok()
     }
@@ -442,8 +442,8 @@ impl Animator3D {
 
     /// A three-component vector parameter's value, or `None` when the graph
     /// declares no vector of that name.
-    pub fn get_vector3(&self, parameter: &AnimationVector3) -> Option<Vec3> {
-        self.vector3_named(parameter.interned())
+    pub fn get_vector3(&self, parameter: &AnimationVector3) -> Option<Vector3> {
+        self.vector3_named(parameter.interned()).to_script()
     }
 
     /// Override a float parameter until `owner` is released; when it leaves,
@@ -468,8 +468,8 @@ impl Animator3D {
 
     /// Override a three-component vector parameter until `owner` is released,
     /// as [`Self::set_owned_float`] does.
-    pub fn set_owned_vector3(&mut self, owner: PlaybackOwner, parameter: &AnimationVector3, value: Vec3) -> bool {
-        self.set_owned_parameter(owner, parameter.name(), Value::Vec3(value.to_script()))
+    pub fn set_owned_vector3(&mut self, owner: PlaybackOwner, parameter: &AnimationVector3, value: Vector3) -> bool {
+        self.set_owned_parameter(owner, parameter.name(), Value::Vec3(value))
     }
 
     pub(crate) fn float_named(&self, name: AnimationParameterName) -> Option<f32> {

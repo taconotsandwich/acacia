@@ -1,4 +1,4 @@
-use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::Vector2;
 use acacia_ecs::Transform2D;
 use acacia_ffi_abi::Out;
 use acacia_navigation_ffi::query::{
@@ -7,15 +7,14 @@ use acacia_navigation_ffi::query::{
 };
 use acacia_navigation2d::NavMeshAgent2D;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
-use glam::Vec2;
 
 const MISSING_AGENT: &str = "entity has no NavMeshAgent2D";
 
-pub(crate) fn vec2_from_ffi(v: FfiVec2) -> Vec2 {
-    Vec2::new(v.x, v.y)
+pub(crate) fn vec2_from_ffi(v: FfiVec2) -> Vector2 {
+    Vector2::new(v.x, v.y)
 }
 
-pub(crate) fn vec2_to_ffi(v: Vec2) -> FfiVec2 {
+pub(crate) fn vec2_to_ffi(v: Vector2) -> FfiVec2 {
     FfiVec2 { x: v.x, y: v.y }
 }
 
@@ -47,7 +46,7 @@ pub extern "C" fn acacia_nav_agent2d_move_by(entity: FfiEntity, offset: FfiVec2)
     acacia_ffi_abi::guard(|| {
         let off = vec2_from_ffi(offset);
         agent_move::<NavMeshAgent2D, Transform2D>(entity, MISSING_AGENT, "entity has no Transform2D", |local| {
-            local.set_local_position((local.local_position().to_glam() + off).to_script());
+            local.set_local_position(local.local_position() + off);
         })
     })
 }

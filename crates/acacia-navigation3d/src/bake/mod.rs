@@ -15,6 +15,7 @@
 //! obstacle's expanded footprint are marked non-walkable before the region
 //! pass runs). Off-mesh links pass through unchanged.
 
+use acacia_core::engine::{ToGlam, ToScript};
 pub(crate) mod carve;
 pub(crate) mod contour;
 pub(crate) mod detail;
@@ -37,7 +38,7 @@ pub(crate) use area_modifiers::apply_area_modifiers;
 pub use incremental::rebake_region;
 pub use progress::{BakeProgress, BakeProgressCallback, BakeStage};
 
-use acacia_core::{JobHandle, WorkerPool};
+use acacia_core::{JobHandle, Quaternion, Vector3, WorkerPool};
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
 use acacia_navigation::area::NavAreaId;
 use glam::{Quat, Vec3};
@@ -64,7 +65,7 @@ static BAKE_WORKERS: WorkerPool = WorkerPool::new("acacia-navigation3d-bake", MA
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BakeSurface {
     /// Triangle vertices.
-    pub vertices: Vec<Vec3>,
+    pub vertices: Vec<Vector3>,
     /// Triangle indices (3 per triangle).
     pub indices: Vec<u32>,
     /// Override area type. `None` = default Walkable.
@@ -78,7 +79,7 @@ pub struct BakeObstacle {
     /// Obstacle shape.
     pub shape: ObstacleShape3D,
     /// World-space transform (position, rotation).
-    pub transform: (Vec3, Quat),
+    pub transform: (Vector3, Quaternion),
 }
 
 /// Shape applied by a bake-time area modifier volume.
@@ -88,7 +89,7 @@ pub enum AreaModifierShape {
     /// Axis-aligned box volume defined by half-extents.
     Box {
         /// Half-extents along (x, y, z).
-        half_extents: Vec3,
+        half_extents: Vector3,
     },
     /// Spherical volume.
     Sphere {
@@ -100,7 +101,7 @@ pub enum AreaModifierShape {
 impl Default for AreaModifierShape {
     fn default() -> Self {
         Self::Box {
-            half_extents: Vec3::splat(1.0),
+            half_extents: Vector3::splat(1.0),
         }
     }
 }
@@ -114,14 +115,14 @@ pub struct BakeAreaModifier {
     /// Modifier volume shape.
     pub shape: AreaModifierShape,
     /// World-space position of the volume.
-    pub transform_pos: Vec3,
+    pub transform_pos: Vector3,
     /// World-space rotation of the volume.
-    pub transform_rot: Quat,
+    pub transform_rot: Quaternion,
 }
 
 impl BakeAreaModifier {
     /// Construct an axis-aligned box area modifier covering `[min, max]`.
-    pub fn from_bounds(min: Vec3, max: Vec3, area: NavAreaId) -> Self {
+    pub fn from_bounds(min: Vector3, max: Vector3, area: NavAreaId) -> Self {
         let lo = min.min(max);
         let hi = min.max(max);
         Self {
@@ -130,7 +131,7 @@ impl BakeAreaModifier {
                 half_extents: (hi - lo) * 0.5,
             },
             transform_pos: (lo + hi) * 0.5,
-            transform_rot: Quat::IDENTITY,
+            transform_rot: Quaternion::IDENTITY,
         }
     }
 }
@@ -158,7 +159,7 @@ pub struct NavMeshBakeSettings3D {
     /// Maximum error allowed in the detail mesh height.
     pub detail_sample_max_error: f32,
     /// Bake bounds (axis-aligned). `None` = auto-compute from input geometry.
-    pub bounds: Option<(Vec3, Vec3)>,
+    pub bounds: Option<(Vector3, Vector3)>,
     /// When `true`, both upward- and downward-facing triangles are eligible to
     /// become walkable (the slope test uses `normal.y.abs()`). This matches the
     /// original Recast behavior and is useful for input geometry whose winding
@@ -342,7 +343,7 @@ impl NavMeshBuilder3D {
     }
 
     /// Add a box obstacle centred at `center`, rotated around the Y axis.
-    pub fn add_obstacle_box(&mut self, center: Vec3, half_extents: Vec3, rotation_y: f32) {
+    pub fn add_obstacle_box(&mut self, center: Vector3, half_extents: Vector3, rotation_y: f32) {
         let rotation = if rotation_y.is_finite() && rotation_y != 0.0 {
             Quat::from_axis_angle(Vec3::Y, rotation_y)
         } else {
@@ -350,15 +351,15 @@ impl NavMeshBuilder3D {
         };
         self.add_obstacle(BakeObstacle {
             shape: ObstacleShape3D::Box { half_extents },
-            transform: (center, rotation),
+            transform: (center, rotation.to_script()),
         });
     }
 
     /// Add a vertically oriented cylinder obstacle.
-    pub fn add_obstacle_cylinder(&mut self, base: Vec3, height: f32, radius: f32) {
+    pub fn add_obstacle_cylinder(&mut self, base: Vector3, height: f32, radius: f32) {
         self.add_obstacle(BakeObstacle {
             shape: ObstacleShape3D::Cylinder { radius, height },
-            transform: (base, Quat::IDENTITY),
+            transform: (base, Quaternion::IDENTITY),
         });
     }
 
@@ -465,7 +466,7 @@ impl NavMeshBuilder3D {
 
         // Stage 0: bounds resolution.
         let (bmin, bmax) = match settings.bounds {
-            Some((mn, mx)) => (mn, mx),
+            Some(bounds) => bounds.to_glam(),
             None => match voxelize::compute_bounds(surfaces) {
                 Some(b) => b,
                 None => return Err(BakeError3D::NoGeometry),

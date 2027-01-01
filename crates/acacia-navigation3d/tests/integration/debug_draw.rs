@@ -3,6 +3,7 @@
 //! `NavDebugDrawBuffer` and that the buffer is cleared each tick.
 
 use acacia_app::{App, Time};
+use acacia_core::Vector3;
 use acacia_core::engine::ToScript;
 use acacia_ecs::{FixedTimestep, Transform3D};
 use acacia_navigation::agent_type::NavAgentTypeId;
@@ -156,8 +157,8 @@ fn debug_system_with_off_mesh_links_pushes_arcs() {
     let mut mesh = flat_grid_nav_mesh(4, 4);
     mesh.push_off_mesh_link(
         OffMeshLink::default()
-            .with_start(Vec3::new(1.0, 0.0, 1.0))
-            .with_end(Vec3::new(3.0, 0.0, 3.0))
+            .with_start(Vector3::new(1.0, 0.0, 1.0))
+            .with_end(Vector3::new(3.0, 0.0, 3.0))
             .with_bidirectional(true)
             .with_area(NavAreaId(2))
             .with_width(0.5)
@@ -186,7 +187,7 @@ fn debug_system_with_agent_paths_pushes_lines() {
     agent.set_speed(3.0);
     agent.set_avoidance_enabled(false);
     agent.set_acceleration(100.0);
-    agent.set_destination(Vec3::new(15.0, 0.0, 15.0));
+    agent.set_destination(Vector3::new(15.0, 0.0, 15.0));
     spawn_agent(&mut app, Vec3::new(2.0, 0.0, 2.0), agent);
 
     // First tick: agent computes the path (FixedUpdate before PreRender)

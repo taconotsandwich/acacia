@@ -131,8 +131,8 @@ fn agent_current_off_mesh_link_exposes_full_link_data() {
     // pauses at the link.
     let mut app = make_test_app();
     let link = OffMeshLink::default()
-        .with_start(Vec3::new(10.0, 0.0, 5.0))
-        .with_end(Vec3::new(13.0, 0.0, 5.0))
+        .with_start(Vector3::new(10.0, 0.0, 5.0))
+        .with_end(Vector3::new(13.0, 0.0, 5.0))
         .with_bidirectional(false)
         .with_area(NavAreaId(2))
         .with_width(0.5)
@@ -144,7 +144,7 @@ fn agent_current_off_mesh_link_exposes_full_link_data() {
     agent.set_stopping_distance(0.5);
     agent.set_avoidance_enabled(false);
     agent.set_acceleration(100.0);
-    agent.set_destination(Vec3::new(15.0, 0.0, 5.0));
+    agent.set_destination(Vector3::new(15.0, 0.0, 5.0));
 
     let entity = spawn_agent(&mut app, Vec3::new(1.0, 0.0, 5.0), agent);
 
@@ -178,8 +178,8 @@ fn off_mesh_link_pauses_agent_and_fires_event() {
     let mut app = make_test_app();
 
     let link = OffMeshLink::default()
-        .with_start(Vec3::new(10.0, 0.0, 10.0))
-        .with_end(Vec3::new(12.0, 0.0, 10.0))
+        .with_start(Vector3::new(10.0, 0.0, 10.0))
+        .with_end(Vector3::new(12.0, 0.0, 10.0))
         .with_bidirectional(false)
         .with_area(NavAreaId(2))
         .with_width(0.5)
@@ -191,7 +191,7 @@ fn off_mesh_link_pauses_agent_and_fires_event() {
     agent.set_stopping_distance(0.5);
     agent.set_avoidance_enabled(false);
     agent.set_acceleration(100.0);
-    agent.set_destination(Vec3::new(15.0, 0.0, 10.0));
+    agent.set_destination(Vector3::new(15.0, 0.0, 10.0));
 
     let entity = spawn_agent(&mut app, Vec3::new(1.0, 0.0, 10.0), agent);
 

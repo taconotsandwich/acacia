@@ -1,10 +1,9 @@
 //! Stored and resolved static 2D skeletal attachment definitions built on
 //! [`acacia_core::SkinInfluences`] and [`acacia_core::Color`].
 
-use acacia_core::{AssetId, Color, SkinInfluences};
+use acacia_core::{AssetId, Color, SkinInfluences, Vector2};
 use acacia_loader::Handle;
 use acacia_render2d::sprite_asset::Sprite;
-use glam::Vec2;
 use serde::{Deserialize, Serialize};
 
 use super::types::{
@@ -26,10 +25,10 @@ pub struct SkinEntryKey {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum VertexVertices2D {
-    Local(Vec<Vec2>),
+    Local(Vec<Vector2>),
     Weighted {
         influences: SkinInfluences,
-        bind_positions: Vec<Vec2>,
+        bind_positions: Vec<Vector2>,
     },
 }
 
@@ -97,10 +96,10 @@ impl VertexVertices2D {
 #[serde(deny_unknown_fields)]
 pub struct RegionAttachment2D {
     pub sprite: AssetId,
-    pub offset: Vec2,
+    pub offset: Vector2,
     pub rotation: f32,
-    pub scale: Vec2,
-    pub size: Vec2,
+    pub scale: Vector2,
+    pub size: Vector2,
     pub color: Color,
     pub sequence_frames: Vec<AssetId>,
 }
@@ -109,7 +108,7 @@ pub struct RegionAttachment2D {
 #[serde(deny_unknown_fields)]
 pub struct MeshAttachment2D {
     pub sprite: AssetId,
-    pub uvs: Vec<Vec2>,
+    pub uvs: Vec<Vector2>,
     pub vertices: VertexVertices2D,
     pub indices: Vec<u16>,
     pub hull_vertex_count: u16,
@@ -144,7 +143,7 @@ pub struct PathAttachment2D {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PointAttachment2D {
-    pub position: Vec2,
+    pub position: Vector2,
     pub rotation: f32,
 }
 
@@ -165,16 +164,16 @@ pub enum Attachment2D {
 pub enum ResolvedAttachment2D {
     Region {
         sprite: Handle<Sprite>,
-        offset: Vec2,
+        offset: Vector2,
         rotation: f32,
-        scale: Vec2,
-        size: Vec2,
+        scale: Vector2,
+        size: Vector2,
         color: Color,
         sequence_frames: Vec<Handle<Sprite>>,
     },
     Mesh {
         sprite: Handle<Sprite>,
-        uvs: Vec<Vec2>,
+        uvs: Vec<Vector2>,
         vertices: VertexVertices2D,
         indices: Vec<u16>,
         hull_vertex_count: u16,

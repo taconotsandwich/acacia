@@ -3,6 +3,7 @@
 //! integration tests without widening [`crate::script`].
 
 use acacia_core::AssetId;
+use acacia_core::engine::ToScript;
 use acacia_loader::{AssetServer, Handle};
 use glam::Affine2;
 
@@ -562,7 +563,13 @@ pub fn apply_animator_2d_transform_constraint_mix(
     scale_mix: Vec2,
     shear_y_mix: f32,
 ) {
-    let _ = animator.set_transform_constraint_mix(constraint, rotate_mix, translate_mix, scale_mix, shear_y_mix);
+    let _ = animator.set_transform_constraint_mix(
+        constraint,
+        rotate_mix,
+        translate_mix.to_script(),
+        scale_mix.to_script(),
+        shear_y_mix,
+    );
 }
 
 #[cfg(feature = "render")]
@@ -582,7 +589,7 @@ pub fn apply_animator_2d_path_constraint_mix(
     rotate_mix: f32,
     translate_mix: Vec2,
 ) {
-    let _ = animator.set_path_constraint_mix(constraint, rotate_mix, translate_mix);
+    let _ = animator.set_path_constraint_mix(constraint, rotate_mix, translate_mix.to_script());
 }
 
 #[cfg(feature = "render")]
@@ -596,12 +603,12 @@ pub fn apply_animator_2d_physics_constraint_mix(
 
 #[cfg(feature = "render")]
 pub fn apply_animator_2d_physics_translate(animator: &mut Animator2D, delta: Vec2) {
-    let _ = animator.physics_translate(delta);
+    let _ = animator.physics_translate(delta.to_script());
 }
 
 #[cfg(feature = "render")]
 pub fn apply_animator_2d_physics_rotate(animator: &mut Animator2D, origin: Vec2, radians: f32) {
-    let _ = animator.physics_rotate(origin, radians);
+    let _ = animator.physics_rotate(origin.to_script(), radians);
 }
 
 #[cfg(feature = "render")]
@@ -869,7 +876,7 @@ pub fn apply_socket_attachment_2d_slot_name(socket: &mut SocketAttachment2D, nam
 
 #[cfg(feature = "render")]
 pub fn apply_socket_attachment_2d_offset_position(socket: &mut SocketAttachment2D, position: Vec2) {
-    socket.set_offset_position(position);
+    socket.set_offset_position(position.to_script());
 }
 
 #[cfg(feature = "render")]
@@ -879,7 +886,7 @@ pub fn apply_socket_attachment_2d_offset_rotation(socket: &mut SocketAttachment2
 
 #[cfg(feature = "render")]
 pub fn apply_socket_attachment_2d_offset_scale(socket: &mut SocketAttachment2D, scale: Vec2) {
-    socket.set_offset_scale(scale);
+    socket.set_offset_scale(scale.to_script());
 }
 
 #[cfg(feature = "render")]

@@ -1,11 +1,11 @@
 use acacia_core::engine::{ToGlam, ToScript};
-use acacia_core::{BodyType, Entity};
+use acacia_core::{BodyType, Entity, Quaternion, Vector3};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::query::filter::With;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Transform3D, WorldTransform3D};
 use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
-use glam::{Affine3A, Quat, Vec3};
+use glam::Affine3A;
 use hashbrown::HashSet;
 
 use crate::components::Rigidbody3D;
@@ -46,7 +46,10 @@ pub fn physics_writeback_3d(
         let (local_pos, local_rot) =
             if let Some((parent_pos, parent_rot)) = parent.and_then(|parent| physics_world.body_pose(parent)) {
                 let inv_parent_rot = parent_rot.inverse();
-                (inv_parent_rot * (world_pos - parent_pos), inv_parent_rot * world_rot)
+                (
+                    (world_pos - parent_pos).transform_by_quaternion(inv_parent_rot),
+                    inv_parent_rot * world_rot,
+                )
             } else if let Some(parent_global) = parent.and_then(|parent| parent_transforms.get(parent)) {
                 local_from_parent_global(parent_global, world_pos, world_rot)
             } else {
@@ -88,10 +91,13 @@ pub fn physics_writeback_3d(
 
         // Update WorldTransform3D with the world-space position from
         // Rapier so that physics_sync_3d sees the current position.
-        *global_transform =
-            acacia_ecs::engine::world_transform_3d(world_pos, world_rot, global_transform.scale().to_glam());
-        transform.set_local_position(local_pos.to_script());
-        transform.set_local_rotation(local_rot.to_script());
+        *global_transform = acacia_ecs::engine::world_transform_3d(
+            world_pos.to_glam(),
+            world_rot.to_glam(),
+            global_transform.scale().to_glam(),
+        );
+        transform.set_local_position(local_pos);
+        transform.set_local_rotation(local_rot);
     }
 }
 
@@ -115,15 +121,22 @@ pub fn cache_parent_transforms(
     }
 }
 
-fn local_from_parent_global(parent: &WorldTransform3D, world_pos: Vec3, world_rot: Quat) -> (Vec3, Quat) {
+fn local_from_parent_global(
+    parent: &WorldTransform3D,
+    world_pos: Vector3,
+    world_rot: Quaternion,
+) -> (Vector3, Quaternion) {
     let parent_affine = Affine3A::from_scale_rotation_translation(
         parent.scale().to_glam(),
         parent.rotation().to_glam(),
         parent.position().to_glam(),
     );
     (
-        parent_affine.inverse().transform_point3(world_pos),
-        parent.rotation().inverse().to_glam() * world_rot,
+        parent_affine
+            .inverse()
+            .transform_point3(world_pos.to_glam())
+            .to_script(),
+        parent.rotation().inverse() * world_rot,
     )
 }
 

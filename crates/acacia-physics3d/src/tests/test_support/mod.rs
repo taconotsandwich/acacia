@@ -8,9 +8,8 @@ use std::any::Any;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Quaternion, Vector3};
 use acacia_ecs::WorldTransform3D;
-use glam::{Quat, Vec3};
 
 use crate::backend::PhysicsBackend3D;
 use crate::{
@@ -22,52 +21,52 @@ use crate::{
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Query {
     Raycast {
-        origin: Vec3,
-        direction: Vec3,
+        origin: Vector3,
+        direction: Vector3,
         max_distance: f32,
         filter: PhysicsQueryFilter3D,
     },
     RaycastAll {
-        origin: Vec3,
-        direction: Vec3,
+        origin: Vector3,
+        direction: Vector3,
         max_distance: f32,
         filter: PhysicsQueryFilter3D,
     },
     ShapeCast {
         shape: ColliderShape3D,
-        origin: Vec3,
-        rotation: Quat,
-        direction: Vec3,
+        origin: Vector3,
+        rotation: Quaternion,
+        direction: Vector3,
         max_distance: f32,
         filter: PhysicsQueryFilter3D,
     },
     Depenetration {
         shape: ColliderShape3D,
-        origin: Vec3,
-        rotation: Quat,
+        origin: Vector3,
+        rotation: Quaternion,
         skin_width: f32,
         filter: PhysicsQueryFilter3D,
     },
     OverlapSphere {
-        center: Vec3,
+        center: Vector3,
         radius: f32,
         filter: PhysicsQueryFilter3D,
     },
     OverlapBox {
-        center: Vec3,
-        half_extents: Vec3,
-        rotation: Quat,
+        center: Vector3,
+        half_extents: Vector3,
+        rotation: Quaternion,
         filter: PhysicsQueryFilter3D,
     },
     OverlapCapsule {
-        center: Vec3,
+        center: Vector3,
         half_height: f32,
         radius: f32,
-        rotation: Quat,
+        rotation: Quaternion,
         filter: PhysicsQueryFilter3D,
     },
     PointInside {
-        point: Vec3,
+        point: Vector3,
         filter: PhysicsQueryFilter3D,
     },
 }
@@ -77,8 +76,8 @@ pub(crate) enum Query {
 pub(crate) fn hit() -> PhysicsHit3D {
     PhysicsHit3D {
         entity: Entity::new(4, 1),
-        point: Vec3::new(1.0, 2.0, 3.0),
-        normal: Vec3::Y,
+        point: Vector3::new(1.0, 2.0, 3.0),
+        normal: Vector3::UNIT_Y,
         distance: 2.5,
     }
 }
@@ -87,8 +86,8 @@ pub(crate) fn hit() -> PhysicsHit3D {
 pub(crate) fn far_hit() -> PhysicsHit3D {
     PhysicsHit3D {
         entity: Entity::new(5, 2),
-        point: Vec3::new(1.0, 2.0, 9.0),
-        normal: Vec3::NEG_Z,
+        point: Vector3::new(1.0, 2.0, 9.0),
+        normal: -Vector3::UNIT_Z,
         distance: 8.5,
     }
 }
@@ -101,7 +100,7 @@ pub(crate) fn overlap() -> PhysicsOverlap3D {
 }
 
 /// The push every depenetration answers.
-pub(crate) const PUSH: Vec3 = Vec3::new(0.25, -0.5, 1.0);
+pub(crate) const PUSH: Vector3 = Vector3::new(0.25, -0.5, 1.0);
 
 /// The queries a [`TestBackend`] was asked, shared with the test that
 /// handed the backend to a world.
@@ -156,13 +155,13 @@ impl Cleanups {
 /// What a built body holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Body {
-    pub(crate) linear_velocity: Vec3,
-    pub(crate) angular_velocity: Vec3,
+    pub(crate) linear_velocity: Vector3,
+    pub(crate) angular_velocity: Vector3,
     pub(crate) asleep: bool,
-    pub(crate) target_position: Option<Vec3>,
-    pub(crate) target_rotation: Option<Quat>,
+    pub(crate) target_position: Option<Vector3>,
+    pub(crate) target_rotation: Option<Quaternion>,
     pub(crate) mass: f32,
-    pub(crate) center_of_mass: Vec3,
+    pub(crate) center_of_mass: Vector3,
 }
 
 /// A backend that keeps the bodies a test builds by hand and records the
@@ -211,7 +210,7 @@ impl PhysicsBackend3D for TestBackend {
     fn rebuild_collider(&mut self, entity: Entity, _: &Collider3D, _: bool) -> bool {
         self.colliders.contains(&entity)
     }
-    fn sync_child_collider(&mut self, _: Entity, _: Entity, _: &Collider3D, _: Option<Vec3>) {}
+    fn sync_child_collider(&mut self, _: Entity, _: Entity, _: &Collider3D, _: Option<Vector3>) {}
     fn remove_body(&mut self, entity: Entity) {
         self.bodies.remove(&entity);
     }
@@ -240,18 +239,18 @@ impl PhysicsBackend3D for TestBackend {
     fn tracked_entities(&self) -> Vec<Entity> {
         self.bodies.keys().copied().collect()
     }
-    fn linear_velocity(&self, entity: Entity) -> Option<Vec3> {
+    fn linear_velocity(&self, entity: Entity) -> Option<Vector3> {
         self.bodies.get(&entity).map(|body| body.linear_velocity)
     }
-    fn angular_velocity(&self, entity: Entity) -> Option<Vec3> {
+    fn angular_velocity(&self, entity: Entity) -> Option<Vector3> {
         self.bodies.get(&entity).map(|body| body.angular_velocity)
     }
-    fn set_linear_velocity(&mut self, entity: Entity, velocity: Vec3) {
+    fn set_linear_velocity(&mut self, entity: Entity, velocity: Vector3) {
         if let Some(body) = self.bodies.get_mut(&entity) {
             body.linear_velocity = velocity;
         }
     }
-    fn set_angular_velocity(&mut self, entity: Entity, velocity: Vec3) {
+    fn set_angular_velocity(&mut self, entity: Entity, velocity: Vector3) {
         if let Some(body) = self.bodies.get_mut(&entity) {
             body.angular_velocity = velocity;
         }
@@ -270,27 +269,27 @@ impl PhysicsBackend3D for TestBackend {
     fn sleep(&mut self, entity: Entity) {
         if let Some(body) = self.bodies.get_mut(&entity) {
             *body = Body {
-                linear_velocity: Vec3::ZERO,
-                angular_velocity: Vec3::ZERO,
+                linear_velocity: Vector3::ZERO,
+                angular_velocity: Vector3::ZERO,
                 asleep: true,
                 ..*body
             };
         }
     }
-    fn center_of_mass(&self, entity: Entity) -> Option<Vec3> {
+    fn center_of_mass(&self, entity: Entity) -> Option<Vector3> {
         self.bodies.get(&entity).map(|body| body.center_of_mass)
     }
-    fn move_position(&mut self, entity: Entity, target: Vec3) {
+    fn move_position(&mut self, entity: Entity, target: Vector3) {
         if let Some(body) = self.bodies.get_mut(&entity) {
             body.target_position = Some(target);
         }
     }
-    fn move_rotation(&mut self, entity: Entity, target: Quat) {
+    fn move_rotation(&mut self, entity: Entity, target: Quaternion) {
         if let Some(body) = self.bodies.get_mut(&entity) {
             body.target_rotation = Some(target);
         }
     }
-    fn body_pose(&self, _: Entity) -> Option<(Vec3, Quat)> {
+    fn body_pose(&self, _: Entity) -> Option<(Vector3, Quaternion)> {
         None
     }
     fn apply_force_entry(&mut self, _: &ForceEntry3D) {}
@@ -314,8 +313,8 @@ impl PhysicsBackend3D for TestBackend {
     }
     fn raycast(
         &self,
-        origin: Vec3,
-        direction: Vec3,
+        origin: Vector3,
+        direction: Vector3,
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
@@ -330,8 +329,8 @@ impl PhysicsBackend3D for TestBackend {
 
     fn raycast_all(
         &self,
-        origin: Vec3,
-        direction: Vec3,
+        origin: Vector3,
+        direction: Vector3,
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsHit3D> {
@@ -347,9 +346,9 @@ impl PhysicsBackend3D for TestBackend {
     fn shape_cast(
         &self,
         shape: &ColliderShape3D,
-        origin: Vec3,
-        rotation: Quat,
-        direction: Vec3,
+        origin: Vector3,
+        rotation: Quaternion,
+        direction: Vector3,
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
@@ -367,11 +366,11 @@ impl PhysicsBackend3D for TestBackend {
     fn depenetration(
         &self,
         shape: &ColliderShape3D,
-        origin: Vec3,
-        rotation: Quat,
+        origin: Vector3,
+        rotation: Quaternion,
         skin_width: f32,
         query: PhysicsQueryFilter3D,
-    ) -> Vec3 {
+    ) -> Vector3 {
         self.queries.record(Query::Depenetration {
             shape: shape.clone(),
             origin,
@@ -382,7 +381,7 @@ impl PhysicsBackend3D for TestBackend {
         PUSH
     }
 
-    fn overlap_sphere(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
+    fn overlap_sphere(&self, center: Vector3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
         self.queries.record(Query::OverlapSphere {
             center,
             radius,
@@ -393,9 +392,9 @@ impl PhysicsBackend3D for TestBackend {
 
     fn overlap_box(
         &self,
-        center: Vec3,
-        half_extents: Vec3,
-        rotation: Quat,
+        center: Vector3,
+        half_extents: Vector3,
+        rotation: Quaternion,
         query: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsOverlap3D> {
         self.queries.record(Query::OverlapBox {
@@ -409,10 +408,10 @@ impl PhysicsBackend3D for TestBackend {
 
     fn overlap_capsule(
         &self,
-        center: Vec3,
+        center: Vector3,
         half_height: f32,
         radius: f32,
-        rotation: Quat,
+        rotation: Quaternion,
         query: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsOverlap3D> {
         self.queries.record(Query::OverlapCapsule {
@@ -425,7 +424,7 @@ impl PhysicsBackend3D for TestBackend {
         vec![overlap()]
     }
 
-    fn point_inside(&self, point: Vec3, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
+    fn point_inside(&self, point: Vector3, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
         self.queries.record(Query::PointInside { point, filter: query });
         vec![overlap()]
     }

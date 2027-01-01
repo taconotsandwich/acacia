@@ -1,11 +1,10 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_ffi_abi::Out;
 use acacia_physics_core::CharacterMotionBuffer2D;
 use acacia_physics2d::components::CharacterController2D;
 use acacia_scripting_core::checked_write;
 use acacia_scripting_core::ffi::access::{read_component_out, with_alive_resource_mut};
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
-use glam::Vec2;
 
 const CHARACTER_CONTROLLER_2D_OVERLAY_KEY: &str = "acacia.character_controller2d.component";
 const MISSING_CONTROLLER: &str = "entity has no CharacterController2D";
@@ -21,7 +20,7 @@ pub extern "C" fn acacia_character_controller2d_move_by(entity: FfiEntity, x: f3
             entity,
             "CharacterMotionBuffer2D resource not found",
             |e, buffer| {
-                buffer.move_by(e, Vec2::new(x, y));
+                buffer.move_by(e, Vector2::new(x, y));
                 StatusCode::Ok
             },
         )

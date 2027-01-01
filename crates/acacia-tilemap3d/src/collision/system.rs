@@ -1,4 +1,4 @@
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -217,7 +217,7 @@ fn spawn_child(
 ) -> Entity {
     let child = world.spawn();
     let shape = ColliderShape3D::Mesh {
-        vertices: mesh.vertices,
+        vertices: mesh.vertices.to_script(),
         indices: mesh.indices,
     };
     world.add_component(child, placement.settings.clone().unwrap_or_default().with_shape(shape));

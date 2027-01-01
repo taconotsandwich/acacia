@@ -104,7 +104,7 @@ fn auto_bake_runs_async_and_still_scenes_do_zero_scene_rebuilds_even_with_moving
     spawn_floor(&mut app, None);
     let agent = app.world.spawn();
     let mut component = NavMeshAgent3D::default();
-    component.set_destination(Vec3::new(8.0, 0.0, 8.0));
+    component.set_destination(Vector3::new(8.0, 0.0, 8.0));
     app.world.add_component(agent, component);
     app.world.add_component(
         agent,
@@ -277,7 +277,7 @@ fn moving_source_waits_for_30_still_ticks_keeps_one_batch_in_flight_and_bakes_ot
         obstacle,
         NavMeshObstacle3D::default()
             .with_shape(ObstacleShape3D::Box {
-                half_extents: Vec3::splat(1.0),
+                half_extents: Vector3::splat(1.0),
             })
             .with_carve(false),
     );
@@ -288,7 +288,7 @@ fn moving_source_waits_for_30_still_ticks_keeps_one_batch_in_flight_and_bakes_ot
         NavMeshAreaModifier {
             area: 4,
             shape: AreaModifierShape::Box {
-                half_extents: Vec3::splat(2.0),
+                half_extents: Vector3::splat(2.0),
             },
         },
     );

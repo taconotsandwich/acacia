@@ -2,9 +2,10 @@
 //! default. Counterexamples that reveal regressions land in
 //! `proptest-regressions/` and become deterministic replay seeds.
 
+use acacia_core::engine::ToScript;
+use acacia_core::{Entity, Vector3};
 use std::sync::Arc;
 
-use acacia_core::Entity;
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::NavAreaId;
 use acacia_navigation::area::{AREA_NOT_WALKABLE, AREA_WALKABLE};
@@ -238,7 +239,7 @@ proptest! {
         }
         let mut builder = NavMeshBuilder3D::new();
         builder.add_surface(BakeSurface {
-            vertices: all_vertices,
+            vertices: all_vertices.to_script(),
             indices: all_indices,
             area_override: None,
         });
@@ -309,8 +310,8 @@ prop_compose! {
         -> OffMeshLink
     {
         OffMeshLink::default()
-            .with_start(Vec3::new(sx, sy, sz))
-            .with_end(Vec3::new(ex, ey, ez))
+            .with_start(Vector3::new(sx, sy, sz))
+            .with_end(Vector3::new(ex, ey, ez))
             .with_bidirectional(bidir)
             .with_area(NavAreaId(area))
             .with_width(width)

@@ -53,7 +53,7 @@ fn flat_tile_produces_flat_heightfield() {
                     assert!((h - -50.0).abs() < 1e-3, "expected min height, got {h}");
                 }
             }
-            assert_eq!(scale, Vec3::new(100.0, 1.0, 100.0));
+            assert_eq!(scale, Vector3::new(100.0, 1.0, 100.0));
         }
         other => panic!("expected Heightfield, got {other:?}"),
     }
@@ -114,7 +114,7 @@ fn all_holes_produces_all_sentinel_heights_without_panic() {
             assert_eq!(h, HOLE_SENTINEL_HEIGHT);
         }
     }
-    assert_eq!(scale, Vec3::new(256.0, 1.0, 256.0));
+    assert_eq!(scale, Vector3::new(256.0, 1.0, 256.0));
 }
 
 #[test]
@@ -271,7 +271,7 @@ fn collision_resolution_preserves_world_extent() {
     // Grid is coarser…
     assert_eq!(heights.len(), 16);
     // …but the tile still covers 64m on each side.
-    assert_eq!(scale, Vec3::new(64.0, 1.0, 64.0));
+    assert_eq!(scale, Vector3::new(64.0, 1.0, 64.0));
 }
 
 /// `resolve_collision_resolution` is the single source of truth
@@ -701,7 +701,7 @@ fn collider_updates_material_scale_and_origin_when_terrain_data_reloads() {
     let ColliderShape3D::Heightfield { scale, .. } = after_collider.shape() else {
         panic!("expected heightfield");
     };
-    assert_eq!(*scale, Vec3::new(128.0, 1.0, 128.0));
+    assert_eq!(*scale, Vector3::new(128.0, 1.0, 128.0));
     assert_eq!(
         world
             .get_component::<Transform3D>(tile_entity)

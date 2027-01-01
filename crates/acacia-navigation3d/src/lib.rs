@@ -35,7 +35,7 @@ pub use events::OffMeshLinkTraversal;
 pub use nav_mesh::{ClusterId, ClusterPortal, NavMesh3D, NavMeshPolygon3D, NavMeshStats3D};
 pub use obstacle::{NavigationObstacleObservations, ObstacleShape3D, ObstacleVolume, update_nav_mesh_obstacles_3d};
 pub use off_mesh_link::OffMeshLink;
-pub type NavPath3D = acacia_navigation::path::NavPath<glam::Vec3>;
+pub type NavPath3D = acacia_navigation::path::NavPath<acacia_core::Vector3>;
 pub use query::{NavMeshHit3D, NavMeshQuery3D, NavMeshRaycastResult3D};
 pub use resources::{Avoidance3D, NavigationWorld3D, PathHandle3D};
 pub use serialize::{MAGIC, NAVIGATION_MESH_VERSION, NavMeshDeserializeError, read_nav_mesh, write_nav_mesh};

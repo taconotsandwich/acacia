@@ -1,5 +1,4 @@
 use acacia_core::Vector3;
-use acacia_core::engine::{ToGlam, ToScript};
 use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
 use acacia_physics3d::{PhysicsLayerMask, PhysicsWorld3D};
 use acacia_vfx::engine::component_kit::{CollisionHit, CollisionProvider};
@@ -16,8 +15,8 @@ impl CollisionProvider for PhysicsCollisionProvider3D<'_> {
             return None;
         }
         let hit = self.world.raycast(
-            prev.to_glam(),
-            delta.to_glam(),
+            prev,
+            delta,
             max_distance,
             PhysicsQueryFilter3D {
                 layers: Some(PhysicsLayerMask::new(layers)),
@@ -26,10 +25,6 @@ impl CollisionProvider for PhysicsCollisionProvider3D<'_> {
                 ignore: None,
             },
         )?;
-        Some(CollisionHit::new(
-            hit.point.to_script(),
-            hit.normal.to_script(),
-            Some(hit.entity),
-        ))
+        Some(CollisionHit::new(hit.point, hit.normal, Some(hit.entity)))
     }
 }

@@ -4,18 +4,17 @@
 //! script that declared `Physics3D` for reading, or a query from one that
 //! left it out, faults the frame.
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::transform3d::Transform3D;
 use acacia_script_host::test_harness::ScriptHarness;
 use acacia_script_rs::script::{ScriptCtx, Update, script};
-use glam::Vec3;
 
 use super::{Answers, ask_every_query, filter, harness_with_world, settings};
 use crate::script::{Physics3D, PhysicsDebugFlags, PhysicsQueryFilter3D, QueryTriggerMode3D};
 use crate::test_support::{PUSH, Queries, Query, far_hit, hit, overlap};
 use crate::{PhysicsDebugConfig, PhysicsSettings3D};
 
-const GRAVITY: Vec3 = Vec3::new(0.5, -3.5, 1.25);
+const GRAVITY: Vector3 = Vector3::new(0.5, -3.5, 1.25);
 
 fn flags() -> PhysicsDebugFlags {
     PhysicsDebugFlags::CONTACT_POINTS | PhysicsDebugFlags::JOINT_LIMITS
@@ -54,7 +53,7 @@ fn filter_of(query: &Query) -> PhysicsQueryFilter3D {
 #[script(access(call_write(Physics3D)))]
 #[derive(Clone, Default)]
 struct SettingsWriter {
-    before: Option<(Option<Vec3>, bool, PhysicsDebugFlags)>,
+    before: Option<(Option<Vector3>, bool, PhysicsDebugFlags)>,
 }
 
 impl Update for SettingsWriter {
@@ -99,7 +98,13 @@ struct UndeclaredAsker;
 
 impl Update for UndeclaredAsker {
     fn update(&mut self, cx: &mut ScriptCtx) {
-        Physics3D::raycast(cx, Vec3::ZERO, Vec3::Z, 1.0, filter(QueryTriggerMode3D::UseGlobal));
+        Physics3D::raycast(
+            cx,
+            Vector3::ZERO,
+            Vector3::UNIT_Z,
+            1.0,
+            filter(QueryTriggerMode3D::UseGlobal),
+        );
     }
 }
 

@@ -1,7 +1,7 @@
+use acacia_core::{Quaternion, Vector3};
 use acacia_physics_rapier::dim3::{RapierCore, isometry_to_rapier, vec3_from_rapier, vec3_to_rapier};
 use acacia_physics3d::ColliderShape3D;
 use acacia_physics3d::queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D, QueryTriggerMode3D};
-use glam::{Quat, Vec3};
 use rapier3d::prelude::*;
 
 use super::RapierBackend3D;
@@ -40,8 +40,8 @@ impl RapierBackend3D {
 
     pub fn raycast(
         &self,
-        origin: Vec3,
-        direction: Vec3,
+        origin: Vector3,
+        direction: Vector3,
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
@@ -52,8 +52,8 @@ impl RapierBackend3D {
 
     fn raycast_all_unsorted_query(
         &self,
-        origin: Vec3,
-        direction: Vec3,
+        origin: Vector3,
+        direction: Vector3,
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsHit3D> {
@@ -86,8 +86,8 @@ impl RapierBackend3D {
 
     pub fn raycast_all(
         &self,
-        origin: Vec3,
-        direction: Vec3,
+        origin: Vector3,
+        direction: Vector3,
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsHit3D> {
@@ -99,9 +99,9 @@ impl RapierBackend3D {
     pub fn shape_cast(
         &self,
         shape: &ColliderShape3D,
-        origin: Vec3,
-        rotation: Quat,
-        direction: Vec3,
+        origin: Vector3,
+        rotation: Quaternion,
+        direction: Vector3,
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
@@ -141,11 +141,11 @@ impl RapierBackend3D {
     pub fn depenetration(
         &self,
         shape: &ColliderShape3D,
-        origin: Vec3,
-        rotation: Quat,
+        origin: Vector3,
+        rotation: Quaternion,
         skin_width: f32,
         query: PhysicsQueryFilter3D,
-    ) -> Vec3 {
+    ) -> Vector3 {
         let membership =
             Self::query_membership_predicate(query.layers.map_or(u32::MAX, acacia_physics3d::PhysicsLayerMask::value));
         let filter = self.make_query_filter(query, &membership);
@@ -177,7 +177,7 @@ impl RapierBackend3D {
             .collect()
     }
 
-    pub fn overlap_sphere(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
+    pub fn overlap_sphere(&self, center: Vector3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
         self.overlap_shape_with(
             Pose::translation(center.x, center.y, center.z),
             &Ball::new(radius),
@@ -187,9 +187,9 @@ impl RapierBackend3D {
 
     pub fn overlap_box(
         &self,
-        center: Vec3,
-        half_extents: Vec3,
-        rotation: Quat,
+        center: Vector3,
+        half_extents: Vector3,
+        rotation: Quaternion,
         query: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsOverlap3D> {
         self.overlap_shape_with(
@@ -201,10 +201,10 @@ impl RapierBackend3D {
 
     pub fn overlap_capsule(
         &self,
-        center: Vec3,
+        center: Vector3,
         half_height: f32,
         radius: f32,
-        rotation: Quat,
+        rotation: Quaternion,
         query: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsOverlap3D> {
         self.overlap_shape_with(
@@ -214,7 +214,7 @@ impl RapierBackend3D {
         )
     }
 
-    pub fn point_inside(&self, point: Vec3, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
+    pub fn point_inside(&self, point: Vector3, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
         let membership =
             Self::query_membership_predicate(query.layers.map_or(u32::MAX, acacia_physics3d::PhysicsLayerMask::value));
         let filter = self.make_query_filter(query, &membership);

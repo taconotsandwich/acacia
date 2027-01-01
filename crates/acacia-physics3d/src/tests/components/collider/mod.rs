@@ -7,10 +7,10 @@ fn a_collider_starts_as_a_unit_box() {
     assert_eq!(
         collider.shape(),
         &ColliderShape3D::Box {
-            half_extents: Vec3::splat(0.5)
+            half_extents: Vector3::splat(0.5)
         }
     );
-    assert_eq!(collider.offset(), Vec3::ZERO);
+    assert_eq!(collider.offset(), Vector3::ZERO);
     assert!(!collider.is_trigger());
     assert_eq!(collider.density(), 1.0);
     assert_eq!(collider.contact_skin(), 0.0);
@@ -38,9 +38,9 @@ fn collider_serde_round_trip() {
 fn collider_mesh_serde_round_trip() {
     let c = Collider3D::default().with_shape(ColliderShape3D::Mesh {
         vertices: vec![
-            Vec3::new(1.0, 2.0, 3.0),
-            Vec3::new(4.0, 5.0, 6.0),
-            Vec3::new(7.0, 8.0, 9.0),
+            Vector3::new(1.0, 2.0, 3.0),
+            Vector3::new(4.0, 5.0, 6.0),
+            Vector3::new(7.0, 8.0, 9.0),
         ],
         indices: vec![[0, 1, 2]],
     });
@@ -54,7 +54,7 @@ fn collider_toml_round_trip() {
     let shapes = vec![
         ColliderShape3D::Sphere { radius: 1.0 },
         ColliderShape3D::Box {
-            half_extents: Vec3::new(0.5, 1.0, 1.5),
+            half_extents: Vector3::new(0.5, 1.0, 1.5),
         },
         ColliderShape3D::Capsule {
             half_height: 0.5,
@@ -69,7 +69,7 @@ fn collider_toml_round_trip() {
             radius: 0.3,
         },
         ColliderShape3D::ConvexHull {
-            points: vec![Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z],
+            points: vec![Vector3::ZERO, Vector3::UNIT_X, Vector3::UNIT_Y, Vector3::UNIT_Z],
         },
     ];
     for shape in shapes {
@@ -84,7 +84,7 @@ fn collider_toml_round_trip() {
 fn collider_heightfield_serde_round_trip() {
     let c = Collider3D::default().with_shape(ColliderShape3D::Heightfield {
         heights: vec![vec![0.0, 1.0, 2.0], vec![3.0, 4.0, 5.0]],
-        scale: Vec3::new(10.0, 1.0, 10.0),
+        scale: Vector3::new(10.0, 1.0, 10.0),
     });
     let json = serde_json::to_string(&c).unwrap();
     let deserialized: Collider3D = serde_json::from_str(&json).unwrap();

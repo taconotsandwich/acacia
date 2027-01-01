@@ -1,9 +1,8 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_ffi_abi::In;
 use acacia_physics2d::resources::ForceBuffer2D;
 use acacia_scripting_core::ffi::validation::require_finite;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
-use glam::Vec2;
 
 use super::access::{finite_vec2, write_resource};
 
@@ -19,7 +18,7 @@ fn force_and_point(
     force: In<'_, FfiVec2>,
     parameter: &'static str,
     point: In<'_, FfiVec2>,
-) -> Result<(Vec2, Vec2), StatusCode> {
+) -> Result<(Vector2, Vector2), StatusCode> {
     Ok((
         finite_vec2(force, parameter, parameter)?,
         finite_vec2(point, "point", "point")?,

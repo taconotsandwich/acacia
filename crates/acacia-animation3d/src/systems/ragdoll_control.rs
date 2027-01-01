@@ -294,9 +294,15 @@ fn plan(
         let preserve = entering || (shift != Vec3::ZERO && was_simulating);
         if preserve {
             let simulated = (!entering).then(|| physics.body_pose(body)).flatten();
-            let (position, rotation) =
-                simulated.unwrap_or((target.world_from_body.translation, target.world_from_body.rotation));
-            global = acacia_ecs::engine::world_transform_3d(position, rotation, global.scale().to_glam());
+            let (position, rotation) = simulated.unwrap_or((
+                target.world_from_body.translation.to_script(),
+                target.world_from_body.rotation.to_script(),
+            ));
+            global = acacia_ecs::engine::world_transform_3d(
+                position.to_glam(),
+                rotation.to_glam(),
+                global.scale().to_glam(),
+            );
         }
         bodies.push((
             body,

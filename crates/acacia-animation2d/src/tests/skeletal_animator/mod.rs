@@ -18,7 +18,6 @@ use acacia_ecs::{Active, Changed, FixedTimestep, FrameExecution, World};
 use acacia_events::{ArenaReader, EngineEventQueue, EventDrainQuery, EventId, EventPhase, FfiEngineEvent};
 use acacia_loader::{AssetServer, Handle};
 use acacia_node::{NodeComponent, NodeComponentRegistry};
-use glam::Vec2;
 
 use crate::AnimationPlugin2D;
 use crate::node_descriptors::register_animator_2d_descriptor;
@@ -63,7 +62,10 @@ fn stored_test_skeleton(with_physics: bool) -> StoredSkeleton2D {
             name: "tip".into(),
             parent: Some(0),
             length: 20.0,
-            setup: BonePose2D::new(NodePose2D::new(Vector2::new(10.0, 0.0), 0.0, Vector2::ONE), Vec2::ZERO),
+            setup: BonePose2D::new(
+                NodePose2D::new(Vector2::new(10.0, 0.0), 0.0, Vector2::ONE),
+                Vector2::ZERO,
+            ),
             inherit: BoneInheritMode::Normal,
             skin_required: false,
         },

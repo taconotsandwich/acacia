@@ -3,8 +3,7 @@
 //! backend crate. The pure routing logic of `joint_sync_2d` /
 //! `joint_break_check_2d` stays in the API crate's systems module.
 
-use acacia_core::Entity;
-use glam::Vec2;
+use acacia_core::{Entity, Vector2};
 use rapier2d::prelude::*;
 
 use acacia_physics_core::JointMotor;
@@ -83,7 +82,7 @@ fn prismatic_joint_inserts() {
         ea,
         eb,
         JointKind2D::Prismatic {
-            axis: Vec2::new(1.0, 0.0),
+            axis: Vector2::new(1.0, 0.0),
             limits: Some((0.0, 5.0)),
             motor: None,
         },
@@ -209,7 +208,7 @@ fn fixed_joint_impulses_populated_under_continuous_force() {
             .get_mut(hb)
             .unwrap()
             .add_force(Vector::new(1000.0, 0.0), true);
-        w.step_simulation(1.0 / 60.0, Vec2::ZERO);
+        w.step_simulation(1.0 / 60.0, Vector2::ZERO);
     }
     let handle = w.lookup_joint(je).unwrap();
     let imp = w.core.impulse_joint_set.get(handle).unwrap().impulses;

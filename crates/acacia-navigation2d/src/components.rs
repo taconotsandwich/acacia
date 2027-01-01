@@ -1,10 +1,10 @@
 //! ECS components owned by the 2D navigation surface.
 
+use acacia_core::Vector2;
 use acacia_ecs::Component;
 use acacia_navigation::agent::{DEFAULT_CARVE_MOVE_THRESHOLD, NavAgentState};
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::NavAreaId;
-use glam::Vec2;
 use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
 
@@ -21,7 +21,7 @@ pub struct NavMeshSurface2D {
     pub(crate) area_override: Option<NavAreaId>,
     /// Whether to include child nodes' geometry.
     pub(crate) collect_children: bool,
-    pub(crate) outline: Vec<Vec2>,
+    pub(crate) outline: Vec<Vector2>,
 }
 
 impl NavMeshSurface2D {
@@ -64,15 +64,15 @@ impl NavMeshSurface2D {
         self
     }
 
-    pub fn outline(&self) -> &[Vec2] {
+    pub fn outline(&self) -> &[Vector2] {
         &self.outline
     }
 
-    pub fn set_outline(&mut self, value: Vec<Vec2>) {
+    pub fn set_outline(&mut self, value: Vec<Vector2>) {
         self.outline = value;
     }
 
-    pub fn with_outline(mut self, value: Vec<Vec2>) -> Self {
+    pub fn with_outline(mut self, value: Vec<Vector2>) -> Self {
         self.set_outline(value);
         self
     }
@@ -105,7 +105,7 @@ pub struct NavMeshAgent2D {
     pub(crate) avoidance_priority: u8,
     pub(crate) auto_braking: bool,
     #[serde(skip)]
-    pub(crate) state: NavAgentState<Vec2>,
+    pub(crate) state: NavAgentState<Vector2>,
 }
 
 impl Default for NavMeshAgent2D {
@@ -244,7 +244,7 @@ impl NavMeshAgent2D {
         self
     }
 
-    pub fn set_destination(&mut self, target: Vec2) -> bool {
+    pub fn set_destination(&mut self, target: Vector2) -> bool {
         self.state.set_destination(target)
     }
 
@@ -252,7 +252,7 @@ impl NavMeshAgent2D {
         self.state.reset_path();
     }
 
-    pub fn warp(&mut self, _position: Vec2) {
+    pub fn warp(&mut self, _position: Vector2) {
         self.state.reset_path();
         let _ = self.state.take_pending_move();
     }
@@ -260,11 +260,11 @@ impl NavMeshAgent2D {
     /// Move the agent by a relative 2D offset on the next navigation
     /// integration tick without touching its destination or cached path.
     /// Non-finite deltas are ignored.
-    pub fn move_by(&mut self, delta: Vec2) {
+    pub fn move_by(&mut self, delta: Vector2) {
         self.state.move_by(delta);
     }
 
-    pub fn destination(&self) -> Option<Vec2> {
+    pub fn destination(&self) -> Option<Vector2> {
         self.state.destination()
     }
 
@@ -283,11 +283,11 @@ impl NavMeshAgent2D {
         self.state.path_pending()
     }
 
-    pub fn velocity(&self) -> Vec2 {
+    pub fn velocity(&self) -> Vector2 {
         self.state.velocity()
     }
 
-    pub fn desired_velocity(&self) -> Vec2 {
+    pub fn desired_velocity(&self) -> Vector2 {
         self.state.desired_velocity()
     }
 
@@ -312,14 +312,14 @@ mod tests;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "shape", rename_all = "snake_case")]
 pub enum ObstacleShape2D {
-    Box { half_extents: Vec2 },
+    Box { half_extents: Vector2 },
     Circle { radius: f32 },
 }
 
 impl Default for ObstacleShape2D {
     fn default() -> Self {
         Self::Box {
-            half_extents: Vec2::splat(0.5),
+            half_extents: Vector2::splat(0.5),
         }
     }
 }

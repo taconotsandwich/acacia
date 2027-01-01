@@ -5,6 +5,7 @@
 //! (Y is "up" for ground navmeshes), and each corner takes the Y of the
 //! portal vertex it came from so the path follows the mesh surface height.
 
+use acacia_core::engine::ToScript;
 use acacia_navigation::corridor::Corridor;
 use acacia_navigation::funnel::{self, signed_area_2d};
 use glam::{Vec2, Vec3};
@@ -26,7 +27,7 @@ pub(crate) fn smooth_corridor(nav_mesh: &NavMesh3D, corridor: &Corridor, start: 
         if start.distance_squared(goal) > f32::EPSILON {
             pts.push(goal);
         }
-        return NavPath3D::from_waypoints(pts, goal);
+        return NavPath3D::from_waypoints(pts.to_script(), goal.to_script());
     }
 
     // Build the portal list. For each consecutive pair (A, B) in the
@@ -41,7 +42,7 @@ pub(crate) fn smooth_corridor(nav_mesh: &NavMesh3D, corridor: &Corridor, start: 
             // Adjacency missing between two polygons: fall back to a straight
             // line so we still return a non-empty path; but report it as not
             // complete.
-            return NavPath3D::new(vec![start, goal], false, start.distance(goal));
+            return NavPath3D::new(vec![start.to_script(), goal.to_script()], false, start.distance(goal));
         }
     };
 
@@ -176,7 +177,7 @@ fn funnel_walk(portals: &[Portal], start: Vec3, goal: Vec3) -> NavPath3D {
     // keep downstream code simple. Always preserve start and goal.
     let cleaned = dedupe_close(path);
 
-    NavPath3D::from_waypoints(cleaned, goal)
+    NavPath3D::from_waypoints(cleaned.to_script(), goal.to_script())
 }
 
 fn dedupe_close(mut pts: Vec<Vec3>) -> Vec<Vec3> {

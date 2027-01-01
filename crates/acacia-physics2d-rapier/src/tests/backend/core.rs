@@ -7,7 +7,7 @@ fn angular_velocity_reports_body_spin_and_none_for_missing_entity() {
     assert_eq!(backend.angular_velocity(missing), None);
 
     let entity = Entity::new(1, 1);
-    backend.sync_entity(entity, &Rigidbody2D::default(), Vec2::ZERO, 0.0, Some(&circle(0.5)));
+    backend.sync_entity(entity, &Rigidbody2D::default(), Vector2::ZERO, 0.0, Some(&circle(0.5)));
     assert_eq!(backend.angular_velocity(entity), Some(0.0));
 
     backend.set_angular_velocity(entity, 2.5);
@@ -29,7 +29,7 @@ fn built_collider_carries_every_collider_property() {
         .with_is_trigger(true)
         .with_density(2.5)
         .with_contact_skin(0.02)
-        .with_offset(Vec2::new(1.0, -2.0))
+        .with_offset(Vector2::new(1.0, -2.0))
         .with_friction(0.8)
         .with_restitution(0.4)
         .with_friction_combine(CombineMode::Minimum)
@@ -42,7 +42,7 @@ fn built_collider_carries_every_collider_property() {
     assert_eq!(built.density(), 2.5);
     assert_eq!(built.contact_skin(), 0.02);
     let offset = built.translation();
-    assert_eq!(Vec2::new(offset.x, offset.y), Vec2::new(1.0, -2.0));
+    assert_eq!(Vector2::new(offset.x, offset.y), Vector2::new(1.0, -2.0));
     assert_eq!(built.friction(), 0.8);
     assert_eq!(built.restitution(), 0.4);
     assert_eq!(built.friction_combine_rule(), CoefficientCombineRule::Min);
@@ -56,24 +56,27 @@ fn child_collider_sits_at_its_offset_plus_local_position_and_follows_property_ch
     let mut backend = RapierBackend2D::new();
     let parent = Entity::new(1, 1);
     let child = Entity::new(2, 1);
-    backend.sync_entity(parent, &Rigidbody2D::default(), Vec2::ZERO, 0.0, None);
+    backend.sync_entity(parent, &Rigidbody2D::default(), Vector2::ZERO, 0.0, None);
 
-    let local_position = Vec2::new(1.0, 0.0);
+    let local_position = Vector2::new(1.0, 0.0);
     backend.sync_child_collider(
         child,
         parent,
-        &circle(0.5).with_offset(Vec2::new(0.0, 1.0)),
+        &circle(0.5).with_offset(Vector2::new(0.0, 1.0)),
         local_position,
         0.0,
     );
     let handle = backend.lookup_collider(child).expect("the child collider is attached");
     let attached = backend.collider(child).expect("the child collider is attached");
     let pose = attached.position_wrt_parent().expect("the child collider has a parent");
-    assert_eq!(Vec2::new(pose.translation.x, pose.translation.y), Vec2::new(1.0, 1.0));
+    assert_eq!(
+        Vector2::new(pose.translation.x, pose.translation.y),
+        Vector2::new(1.0, 1.0)
+    );
     assert!(!attached.is_sensor());
 
     let changed = circle(0.5)
-        .with_offset(Vec2::new(0.0, 2.0))
+        .with_offset(Vector2::new(0.0, 2.0))
         .with_filter(acacia_ecs::CollisionFilter { membership: 4, mask: 8 })
         .with_is_trigger(true)
         .with_friction(0.9)
@@ -87,7 +90,10 @@ fn child_collider_sits_at_its_offset_plus_local_position_and_follows_property_ch
     );
     let updated = backend.collider(child).expect("the child collider stays attached");
     let pose = updated.position_wrt_parent().expect("the child collider has a parent");
-    assert_eq!(Vec2::new(pose.translation.x, pose.translation.y), Vec2::new(1.0, 2.0));
+    assert_eq!(
+        Vector2::new(pose.translation.x, pose.translation.y),
+        Vector2::new(1.0, 2.0)
+    );
     assert!(updated.is_sensor());
     assert_eq!(updated.friction(), 0.9);
     assert_eq!(updated.restitution(), 0.3);
@@ -105,18 +111,18 @@ fn kinematic_move_position_and_rotation_drive_next_step_pose() {
     backend.sync_entity(
         entity,
         &Rigidbody2D::default().with_body_type(BodyType::Kinematic),
-        Vec2::new(1.0, 2.0),
+        Vector2::new(1.0, 2.0),
         0.0,
         Some(&circle(0.5)),
     );
 
-    backend.move_position(entity, Vec2::new(6.0, -4.0));
+    backend.move_position(entity, Vector2::new(6.0, -4.0));
     backend.move_rotation(entity, FRAC_PI_4);
-    backend.step(0.1, Vec2::ZERO);
+    backend.step(0.1, Vector2::ZERO);
 
     let (pos, angle) = backend.body_pose(entity).expect("kinematic body exists");
     assert!(
-        (pos - Vec2::new(6.0, -4.0)).length() < 1e-4,
+        (pos - Vector2::new(6.0, -4.0)).length() < 1e-4,
         "expected kinematic position (6, -4), got {pos:?}"
     );
     assert!(

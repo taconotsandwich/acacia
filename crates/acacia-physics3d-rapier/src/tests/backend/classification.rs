@@ -7,7 +7,7 @@ fn every_query_matches_membership_independently_of_contact_mask() {
         for mask in [0, 1, u32::MAX] {
             let mut backend = RapierBackend3D::new();
             let entity = Entity::new(1, 1);
-            let center = Vec3::new(5.0, 0.0, 0.0);
+            let center = Vector3::new(5.0, 0.0, 0.0);
             let body = backend.insert_body(
                 entity,
                 RigidBodyBuilder::fixed()
@@ -33,18 +33,28 @@ fn every_query_matches_membership_independently_of_contact_mask() {
                 let expected = membership & layer_mask != 0;
                 let shape = ColliderShape3D::Sphere { radius: 0.5 };
                 let found = [
-                    backend.raycast(Vec3::ZERO, Vec3::X, 10.0, query).is_some(),
-                    !backend.raycast_all(Vec3::ZERO, Vec3::X, 10.0, query).is_empty(),
+                    backend.raycast(Vector3::ZERO, Vector3::UNIT_X, 10.0, query).is_some(),
+                    !backend
+                        .raycast_all(Vector3::ZERO, Vector3::UNIT_X, 10.0, query)
+                        .is_empty(),
                     backend
-                        .shape_cast(&shape, Vec3::ZERO, Quat::IDENTITY, Vec3::X, 10.0, query)
+                        .shape_cast(
+                            &shape,
+                            Vector3::ZERO,
+                            Quaternion::IDENTITY,
+                            Vector3::UNIT_X,
+                            10.0,
+                            query,
+                        )
                         .is_some(),
-                    backend.depenetration(&shape, center + Vec3::X, Quat::IDENTITY, 0.01, query) != Vec3::ZERO,
+                    backend.depenetration(&shape, center + Vector3::UNIT_X, Quaternion::IDENTITY, 0.01, query)
+                        != Vector3::ZERO,
                     !backend.overlap_sphere(center, 0.5, query).is_empty(),
                     !backend
-                        .overlap_box(center, Vec3::splat(0.5), Quat::IDENTITY, query)
+                        .overlap_box(center, Vector3::splat(0.5), Quaternion::IDENTITY, query)
                         .is_empty(),
                     !backend
-                        .overlap_capsule(center, 0.5, 0.5, Quat::IDENTITY, query)
+                        .overlap_capsule(center, 0.5, 0.5, Quaternion::IDENTITY, query)
                         .is_empty(),
                     !backend.point_inside(center, query).is_empty(),
                 ];

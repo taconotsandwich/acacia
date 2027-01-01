@@ -3,8 +3,8 @@
 //! `nav_mesh_agent_system_3d` has produced preferred velocities.
 
 use acacia_app::Time;
-use acacia_core::Entity;
 use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::system::param::{Query, Res};
 use acacia_ecs::{Active, FixedTimestep, Transform3D};
 use acacia_navigation::agent::navigation_delta_secs;
@@ -32,23 +32,23 @@ pub fn rvo_system_3d(
 pub fn integrate_rvo_agents_3d(mut agents: RvoAgentQuery3D<'_>, rvo: &RvoSimulation, dt: f32) {
     for (entity, mut agent, mut transform) in agents.iter_mut() {
         let pending_move = agent.state.take_pending_move();
-        if pending_move != Vec3::ZERO {
-            let moved = transform.local_position().to_glam() + pending_move;
+        if pending_move != Vector3::ZERO {
+            let moved = transform.local_position().to_glam() + pending_move.to_glam();
             transform.set_local_position(moved.to_script());
         }
 
         if agent.on_off_mesh_link || agent.state.has_reached {
-            agent.state.velocity = Vec3::ZERO;
+            agent.state.velocity = Vector3::ZERO;
             continue;
         }
 
         if agent.avoidance_enabled
             && let Some(v) = rvo.velocity(entity)
         {
-            agent.state.velocity = Vec3::new(v.x, agent.state.velocity.y, v.y);
+            agent.state.velocity = Vector3::new(v.x, agent.state.velocity.y, v.y);
         }
 
-        let advanced = transform.local_position().to_glam() + agent.state.velocity * dt;
+        let advanced = transform.local_position().to_glam() + agent.state.velocity.to_glam() * dt;
         transform.set_local_position(advanced.to_script());
 
         let horizontal = Vec3::new(agent.state.velocity.x, 0.0, agent.state.velocity.z);

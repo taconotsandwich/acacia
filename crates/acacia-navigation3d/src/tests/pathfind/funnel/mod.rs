@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 use acacia_navigation::agent_type::NavAgentTypeId;
 
 fn make_triangle(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon3D {
@@ -95,8 +97,8 @@ fn funnel_single_polygon_emits_start_and_goal() {
     let path = smooth_corridor(&mesh, &corridor, Vec3::new(0.1, 0.0, 0.5), Vec3::new(0.4, 0.0, 0.6));
     let wps = path.waypoints();
     assert_eq!(wps.len(), 2);
-    assert!(wps[0].distance(Vec3::new(0.1, 0.0, 0.5)) < 1e-5);
-    assert!(wps[1].distance(Vec3::new(0.4, 0.0, 0.6)) < 1e-5);
+    assert!(wps[0].distance(Vector3::new(0.1, 0.0, 0.5)) < 1e-5);
+    assert!(wps[1].distance(Vector3::new(0.4, 0.0, 0.6)) < 1e-5);
 }
 
 #[test]
@@ -124,8 +126,8 @@ fn funnel_on_corridor_within_bounds() {
             "waypoint z out of bounds: {wp:?}"
         );
     }
-    assert!(wps.first().unwrap().distance(start) < 1e-4);
-    assert!(wps.last().unwrap().distance(goal) < 1e-4);
+    assert!(wps.first().unwrap().distance(start.to_script()) < 1e-4);
+    assert!(wps.last().unwrap().distance(goal.to_script()) < 1e-4);
 }
 
 /// L-shaped corridor built from three quads: A at (0,0)-(2,2), B at
@@ -191,12 +193,12 @@ fn funnel_emits_apex_on_crossing() {
     // Path must include start, at least one intermediate apex, and goal.
     assert!(wps.len() >= 3, "expected bend waypoint, got {wps:?}");
     // First and last endpoints check out.
-    assert!(wps.first().unwrap().distance(start) < 1e-4);
-    assert!(wps.last().unwrap().distance(goal) < 1e-4);
+    assert!(wps.first().unwrap().distance(start.to_script()) < 1e-4);
+    assert!(wps.last().unwrap().distance(goal.to_script()) < 1e-4);
     // Intermediate waypoint should sit near the inner corner at (2, 0, 2).
     let middle = wps[1];
     assert!(
-        middle.distance(Vec3::new(2.0, 0.0, 2.0)) < 0.5,
+        middle.distance(Vector3::new(2.0, 0.0, 2.0)) < 0.5,
         "expected mid-waypoint near corner, got {middle:?}"
     );
 }

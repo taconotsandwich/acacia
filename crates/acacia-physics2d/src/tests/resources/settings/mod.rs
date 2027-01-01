@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn config_defaults() {
     let c = PhysicsSettings2D::default();
-    assert_eq!(c.gravity, Vec2::new(0.0, -9.81));
+    assert_eq!(c.gravity, Vector2::new(0.0, -9.81));
     assert_eq!(c.fixed_timestep, DEFAULT_FIXED_DELTA_SECS);
     assert_eq!(c.simulation_mode, SimulationMode2D::FixedUpdate);
     assert!(c.validate().is_ok());
@@ -67,7 +67,7 @@ fn missing_fields_use_exact_defaults() {
 #[test]
 fn toml_round_trip() {
     let c = PhysicsSettings2D {
-        gravity: Vec2::new(1.0, -5.0),
+        gravity: Vector2::new(1.0, -5.0),
         fixed_timestep: 1.0 / 120.0,
         simulation_mode: SimulationMode2D::Script,
         velocity_iterations: 8,
@@ -103,12 +103,12 @@ fn applying_settings_syncs_default_world_gravity_without_touching_other_worlds()
         PhysicsSettings2D::default().gravity,
     );
     worlds.get_or_default(WorldId2D(0));
-    worlds.get_or_default(WorldId2D(1)).gravity = Vec2::new(2.0, -1.0);
+    worlds.get_or_default(WorldId2D(1)).gravity = Vector2::new(2.0, -1.0);
     world.insert_resource(worlds);
     world.insert_resource(PhysicsSettings2D::default());
 
     let applied = PhysicsSettings2D {
-        gravity: Vec2::new(0.0, -3.0),
+        gravity: Vector2::new(0.0, -3.0),
         ..PhysicsSettings2D::default()
     };
     let apply = applied.prepare_apply(&world).expect("valid settings prepare");
@@ -116,16 +116,16 @@ fn applying_settings_syncs_default_world_gravity_without_touching_other_worlds()
 
     let worlds = world.resource::<PhysicsWorlds2D>();
     let settings = world.resource::<PhysicsSettings2D>();
-    assert_eq!(settings.gravity, Vec2::new(0.0, -3.0));
-    assert_eq!(worlds.default_gravity, Vec2::new(0.0, -3.0));
+    assert_eq!(settings.gravity, Vector2::new(0.0, -3.0));
+    assert_eq!(worlds.default_gravity, Vector2::new(0.0, -3.0));
     assert_eq!(
         gravity_2d(Some(&worlds), Some(&settings), WorldId2D(0)),
-        Some(Vec2::new(0.0, -3.0)),
+        Some(Vector2::new(0.0, -3.0)),
         "default world 0 reads back the applied settings gravity before any physics step"
     );
     assert_eq!(
         gravity_2d(Some(&worlds), Some(&settings), WorldId2D(1)),
-        Some(Vec2::new(2.0, -1.0)),
+        Some(Vector2::new(2.0, -1.0)),
         "existing non-default worlds keep their own gravity"
     );
     drop(worlds);
@@ -136,18 +136,18 @@ fn applying_settings_syncs_default_world_gravity_without_touching_other_worlds()
         .resource_mut::<PhysicsWorlds2D>()
         .get_or_default(WorldId2D(2))
         .gravity;
-    assert_eq!(created, Vec2::new(0.0, -3.0));
+    assert_eq!(created, Vector2::new(0.0, -3.0));
 
     // Invalid settings are rejected before mutating PhysicsWorlds2D or PhysicsSettings2D.
     let invalid = PhysicsSettings2D {
-        gravity: Vec2::new(f32::NAN, -1.0),
+        gravity: Vector2::new(f32::NAN, -1.0),
         ..PhysicsSettings2D::default()
     };
     assert!(invalid.prepare_apply(&world).is_err());
-    assert_eq!(world.resource::<PhysicsSettings2D>().gravity, Vec2::new(0.0, -3.0));
+    assert_eq!(world.resource::<PhysicsSettings2D>().gravity, Vector2::new(0.0, -3.0));
     assert_eq!(
         world.resource::<PhysicsWorlds2D>().default_gravity,
-        Vec2::new(0.0, -3.0)
+        Vector2::new(0.0, -3.0)
     );
 }
 
@@ -175,7 +175,7 @@ fn applying_settings_before_world_zero_exists_updates_default_gravity_without_mi
     ));
 
     let applied = PhysicsSettings2D {
-        gravity: Vec2::new(1.5, -4.0),
+        gravity: Vector2::new(1.5, -4.0),
         ..PhysicsSettings2D::default()
     };
     applied.prepare_apply(&world).expect("valid settings")(&mut world);
@@ -188,9 +188,9 @@ fn applying_settings_before_world_zero_exists_updates_default_gravity_without_mi
     let worlds = world.resource::<PhysicsWorlds2D>();
     let settings = world.resource::<PhysicsSettings2D>();
     assert!(!worlds.contains(WorldId2D(0)));
-    assert_eq!(worlds.default_gravity, Vec2::new(1.5, -4.0));
+    assert_eq!(worlds.default_gravity, Vector2::new(1.5, -4.0));
     assert_eq!(
         gravity_2d(Some(&worlds), Some(&settings), WorldId2D(0)),
-        Some(Vec2::new(1.5, -4.0))
+        Some(Vector2::new(1.5, -4.0))
     );
 }

@@ -1,7 +1,6 @@
 //! `Joint2D` through the joint exports, in both the immediate and the deferred
 //! path.
 
-use acacia_core::engine::ToGlam;
 use acacia_core::{Entity, Vector2};
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
@@ -15,7 +14,6 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands, take_commands,
 };
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use glam::Vec2;
 
 use super::{reset_dispatch_state, setup_world};
 
@@ -160,7 +158,7 @@ fn joint_round_trips_every_kind() {
         (
             prismatic,
             JointKind2D::Prismatic {
-                axis: Vec2::Y,
+                axis: Vector2::UNIT_Y,
                 limits: Some((0.0, 2.0)),
                 motor: None,
             },
@@ -186,8 +184,8 @@ fn joint_round_trips_every_kind() {
             assert_eq!(live.kind(), &kind);
             assert_eq!(live.body_a(), Entity::from(FfiEntity(data.body_a)), "{kind:?}");
             assert_eq!(live.body_b(), Entity::from(FfiEntity(data.body_b)), "{kind:?}");
-            assert_eq!(live.anchor_a(), data.anchor_a.to_glam(), "{kind:?}");
-            assert_eq!(live.anchor_b(), data.anchor_b.to_glam(), "{kind:?}");
+            assert_eq!(live.anchor_a(), data.anchor_a, "{kind:?}");
+            assert_eq!(live.anchor_b(), data.anchor_b, "{kind:?}");
             assert_eq!(
                 live.break_force(),
                 has(data.has_break_force, data.break_force),

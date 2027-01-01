@@ -1,6 +1,6 @@
 //! Collision and trigger events emitted by 2D physics. Mirrors
 //! [`crates/acacia-physics3d/src/events.rs`](crates/acacia-physics3d/src/events.rs)
-//! with 2D-appropriate types — `Vec2` positions/normals and a scalar
+//! with 2D-appropriate types — `Vector2` positions/normals and a scalar
 //! `total_tangent_impulse` (rapier2d's `TangentImpulse<f32>` is
 //! `na::Vector1<f32>`, i.e. a 1-component vector around the contact normal).
 //!
@@ -9,9 +9,8 @@
 //! diff of its own; a pair whose bodies are all asleep or static sends none
 //! ([`PhysicsEventPhase::Stay`]).
 
-use acacia_core::{Entity, PhysicsEventPhase};
+use acacia_core::{Entity, PhysicsEventPhase, Vector2};
 use acacia_ecs::Event;
-use glam::Vec2;
 use smallvec::SmallVec;
 
 /// One event per touching pair and step, less the `Stay` of a pair whose
@@ -32,7 +31,7 @@ pub struct CollisionEvent2D {
     /// `entity_b` moves as seen from `entity_a`. A collider without a body
     /// counts as still, and the `Exit` of a pair whose body was removed
     /// carries zero.
-    pub relative_velocity: Vec2,
+    pub relative_velocity: Vector2,
 }
 
 impl CollisionEvent2D {
@@ -47,7 +46,7 @@ impl CollisionEvent2D {
         contacts: SmallVec<[ContactPoint2D; 4]>,
         total_normal_impulse: f32,
         total_tangent_impulse: f32,
-        relative_velocity: Vec2,
+        relative_velocity: Vector2,
     ) -> Self {
         Self {
             entity_a,
@@ -63,7 +62,7 @@ impl CollisionEvent2D {
 
 impl Event for CollisionEvent2D {}
 
-pub type ContactPoint2D = acacia_physics_core::ContactPoint<Vec2>;
+pub type ContactPoint2D = acacia_physics_core::ContactPoint<Vector2>;
 
 /// One event per overlapping trigger pair and step, less the `Stay` of a
 /// pair whose bodies are all asleep or static ([`PhysicsEventPhase::Stay`]).

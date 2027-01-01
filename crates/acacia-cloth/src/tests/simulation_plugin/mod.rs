@@ -44,7 +44,7 @@ fn cloth_over(app: &mut App, body: acacia_core::Entity) -> Cloth {
     Cloth {
         solver_frequency: 10,
         use_gravity: true,
-        gravity: Vec3::new(0.0, -9.81, 0.0),
+        gravity: Vector3::new(0.0, -9.81, 0.0),
         particles: vec![ClothParticle::new(Vec3::new(0.0, 3.0, 0.0), 1.0)],
         colliders: vec![body],
         ..Default::default()

@@ -3,10 +3,10 @@ use acacia_physics3d::{PhysicsOverlap3D, PhysicsWorld3D};
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3, report};
 use core::mem::MaybeUninit;
 
+use acacia_core::{Quaternion, Vector3};
 use acacia_scripting_core::ffi::validation::{
     require_finite_vec3, require_non_negative, require_non_zero_quat, require_positive, require_positive_vec3,
 };
-use glam::{Quat, Vec3};
 
 use crate::ffi_types::FfiPhysicsQueryFfi;
 
@@ -36,7 +36,7 @@ pub unsafe extern "C" fn acacia_physics3d_overlap_sphere(
     buf_len: i32,
 ) -> i32 {
     acacia_ffi_abi::guard(|| {
-        let center = match require_finite_vec3(Vec3::from(center), "sphere center") {
+        let center = match require_finite_vec3(Vector3::from(center), "sphere center") {
             Ok(value) => value,
             Err(_) => return 0,
         };
@@ -97,15 +97,15 @@ pub unsafe extern "C" fn acacia_physics3d_overlap_box(
     buf_len: i32,
 ) -> i32 {
     acacia_ffi_abi::guard(|| {
-        let center = match require_finite_vec3(Vec3::from(center), "box center") {
+        let center = match require_finite_vec3(Vector3::from(center), "box center") {
             Ok(value) => value,
             Err(_) => return 0,
         };
-        let half_extents = match require_positive_vec3(Vec3::from(half_extents), "box half extents") {
+        let half_extents = match require_positive_vec3(Vector3::from(half_extents), "box half extents") {
             Ok(value) => value,
             Err(_) => return 0,
         };
-        let rotation = match require_non_zero_quat(Quat::from(rotation), "box rotation") {
+        let rotation = match require_non_zero_quat(Quaternion::from(rotation), "box rotation") {
             Ok(value) => value,
             Err(_) => return 0,
         };
@@ -163,7 +163,7 @@ pub unsafe extern "C" fn acacia_physics3d_overlap_capsule(
     buf_len: i32,
 ) -> i32 {
     acacia_ffi_abi::guard(|| {
-        let center = match require_finite_vec3(Vec3::from(center), "capsule center") {
+        let center = match require_finite_vec3(Vector3::from(center), "capsule center") {
             Ok(value) => value,
             Err(_) => return 0,
         };
@@ -175,7 +175,7 @@ pub unsafe extern "C" fn acacia_physics3d_overlap_capsule(
             Ok(value) => value,
             Err(_) => return 0,
         };
-        let rotation = match require_non_zero_quat(Quat::from(rotation), "capsule rotation") {
+        let rotation = match require_non_zero_quat(Quaternion::from(rotation), "capsule rotation") {
             Ok(value) => value,
             Err(_) => return 0,
         };
@@ -230,7 +230,7 @@ pub unsafe extern "C" fn acacia_physics3d_point_inside(
     buf_len: i32,
 ) -> i32 {
     acacia_ffi_abi::guard(|| {
-        let point = match require_finite_vec3(Vec3::from(point), "point") {
+        let point = match require_finite_vec3(Vector3::from(point), "point") {
             Ok(value) => value,
             Err(_) => return 0,
         };

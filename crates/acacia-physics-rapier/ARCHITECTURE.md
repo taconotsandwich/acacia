@@ -24,7 +24,7 @@ Package: `acacia-physics`. Zone: runtime.
 |---|---|
 | `backend_core` | `define_rapier_core_impl!`: `RapierCore`, `combine_rule`, `body_type_to_rapier`, `interaction_groups`, insert, lookup, remove, `cleanup_dead_live`, `step_pipeline`, `collect_events` |
 | `backend_queries` | `define_rapier_queries_impl!`: `query_membership_predicate`, `build_query_filter`, `query_pipeline`, `depenetrate_bvh` |
-| `dim2`, `dim3` | Each expands both macros over its Rapier crate and holds the glam conversions (`vec2_to_rapier`, `pose_from_pos_angle`, `quat_to_rapier`, `isometry_to_rapier`, ...) |
+| `dim2`, `dim3` | Each expands both macros over its Rapier crate and holds the conversions of maths types (`vec2_to_rapier`, `pose_from_pos_angle`, `quat_to_rapier`, `isometry_to_rapier`, ...) |
 | `common` | Entity packing (`entity_to_u64`, `pair_key`, `ordered_pair`), `max_toward`, `configure_joint_limits_and_motor` |
 | `plugin` | `with_node_registry_or_insert` and `MissingNodeComponentRegistryError` for the plugins' descriptor registration |
 | `proof_macros` | `define_rapier_group_proofs!` and `define_rapier_query_proof!`, Kani proof bodies the backends instantiate |

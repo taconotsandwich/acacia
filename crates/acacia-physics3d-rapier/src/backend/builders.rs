@@ -1,10 +1,8 @@
-use acacia_core::BodyType;
-use acacia_core::engine::ToGlam;
+use acacia_core::{BodyType, Vector3};
 use acacia_ecs::WorldTransform3D;
 use acacia_physics_rapier::common::configure_joint_limits_and_motor;
 use acacia_physics_rapier::dim3::{body_type_to_rapier, interaction_groups, isometry_to_rapier, vec3_to_rapier};
 use acacia_physics3d::{Collider3D, ColliderShape3D, Joint3D, JointKind3D, PhysicsSettings3D, Rigidbody3D};
-use glam::Vec3;
 use rapier3d::prelude::*;
 use smallvec::SmallVec;
 
@@ -79,7 +77,7 @@ pub fn build_rapier_body(rb: &Rigidbody3D, transform: &WorldTransform3D, config:
         BodyType::Static => RigidBodyBuilder::fixed(),
     };
 
-    let iso = isometry_to_rapier(transform.position().to_glam(), transform.rotation().to_glam());
+    let iso = isometry_to_rapier(transform.position(), transform.rotation());
     let mut body = builder
         .pose(iso)
         .gravity_scale(rb.gravity_scale())
@@ -153,7 +151,7 @@ pub fn build_rapier_collider(collider: &Collider3D) -> Collider {
 /// The Rapier collider for `collider`, placed at `offset` from its body.
 pub(super) fn build_rapier_collider_inner(
     collider: &Collider3D,
-    offset: Vec3,
+    offset: Vector3,
     force_convex_decomposition: bool,
 ) -> Collider {
     ColliderBuilder::new(shared_shape(collider.shape(), force_convex_decomposition))

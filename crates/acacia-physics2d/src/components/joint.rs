@@ -1,17 +1,17 @@
 //! 2D physics joint configuration matching the 3D joint model where meaningful in 2D.
 
+use acacia_core::Vector2;
 use acacia_physics_core::{Joint, JointMotor, joint_serde};
-use glam::Vec2;
 use serde::{Deserialize, Serialize};
 
 /// The axis of a stored joint that names none.
-pub const DEFAULT_JOINT_AXIS: Vec2 = Vec2::X;
+pub const DEFAULT_JOINT_AXIS: Vector2 = Vector2::UNIT_X;
 
-const fn default_axis() -> Vec2 {
+const fn default_axis() -> Vector2 {
     DEFAULT_JOINT_AXIS
 }
 
-pub type Joint2D = Joint<Vec2, JointKind2D>;
+pub type Joint2D = Joint<Vector2, JointKind2D>;
 
 /// What a [`Joint2D`] constrains between its two bodies. Mirrors the 3D
 /// `JointKind3D` minus `Spherical`, which is not meaningful in 2D.
@@ -35,7 +35,7 @@ pub enum JointKind2D {
     /// rotation is locked. Optional linear limits and an optional motor.
     Prismatic {
         #[serde(default = "default_axis", deserialize_with = "joint_serde::axis")]
-        axis: Vec2,
+        axis: Vector2,
         #[serde(default, with = "joint_serde::limits")]
         limits: Option<(f32, f32)>,
         #[serde(default)]

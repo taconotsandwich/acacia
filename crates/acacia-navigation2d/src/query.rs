@@ -2,6 +2,8 @@
 //! [`NavMesh2D`]. Paths run the base A* over the polygon graph, then the base
 //! funnel through the shared edges.
 
+use acacia_core::Vector2;
+use acacia_core::engine::ToScript;
 use std::sync::Arc;
 
 use acacia_navigation::agent_type::NavAgentTypeId;
@@ -22,10 +24,10 @@ const SNAP_DISTANCE: f32 = 2.0;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NavMeshHit2D {
     /// The point on the navmesh.
-    pub position: Vec2,
+    pub position: Vector2,
     /// From the navmesh toward the sampled point, or zero when the point was
     /// on the navmesh.
-    pub normal: Vec2,
+    pub normal: Vector2,
     /// Distance from the sampled point.
     pub distance: f32,
     /// The polygon holding [`Self::position`].
@@ -126,15 +128,15 @@ impl NavMeshQuery2D {
         funnel_walk(start, goal, &portals, &mut corners);
         let mut waypoints: Vec<Vec2> = corners.iter().map(|corner| corner.position).collect();
         waypoints.dedup_by(|b, a| a.distance_squared(*b) < 1e-10);
-        NavPath2D::from_waypoints(waypoints, goal)
+        NavPath2D::from_waypoints(waypoints.to_script(), goal.to_script())
     }
 
     /// The point of the navmesh closest to `pos`, within `max_distance`.
     pub fn sample_position(&self, pos: Vec2, max_distance: f32) -> Option<NavMeshHit2D> {
         let (polygon, position) = self.nav_mesh.closest_point(pos, max_distance)?;
         Some(NavMeshHit2D {
-            position,
-            normal: (pos - position).normalize_or_zero(),
+            position: position.to_script(),
+            normal: (pos - position).normalize_or_zero().to_script(),
             distance: pos.distance(position),
             polygon_index: polygon,
             area: NavAreaId(self.nav_mesh.polygons()[polygon as usize].area),

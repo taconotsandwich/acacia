@@ -119,11 +119,11 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
             .nav_mesh();
         assert!(mesh.locate(Vec2::new(31.0, 41.0)).is_none());
         assert!(mesh.locate(Vec2::new(28.0, 41.0)).is_some());
-        let path = nav.find_path(Vec2::new(28.0, 41.0), Vec2::new(38.0, 41.0), NavAgentTypeId(0));
+        let path = nav.find_path(Vector2::new(28.0, 41.0), Vector2::new(38.0, 41.0), NavAgentTypeId(0));
         assert!(path.is_complete());
         assert!(path.waypoints().len() > 2);
         assert!(
-            nav.raycast(Vec2::new(28.0, 41.0), Vec2::new(38.0, 41.0), NavAgentTypeId(0))
+            nav.raycast(Vector2::new(28.0, 41.0), Vector2::new(38.0, 41.0), NavAgentTypeId(0))
                 .is_some()
         );
     }

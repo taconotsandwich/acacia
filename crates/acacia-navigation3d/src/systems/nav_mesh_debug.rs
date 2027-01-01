@@ -1,5 +1,6 @@
 //! Shared navmesh debug drawing.
 
+use acacia_core::engine::ToGlam;
 use acacia_ecs::system::param::{Res, ResMut};
 use acacia_navigation::debug::{DebugArc, DebugLine, DebugTri, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags};
 use glam::Vec3;
@@ -64,8 +65,8 @@ pub fn nav_debug_draw_nav_mesh_3d(
             if flags.contains(NavDebugFlags::OFF_MESH_LINKS) {
                 for link in mesh.off_mesh_links() {
                     buffer.arcs.push(DebugArc {
-                        start: link.start,
-                        end: link.end,
+                        start: link.start.to_glam(),
+                        end: link.end.to_glam(),
                         bidirectional: link.bidirectional,
                         color: COLOR_LINK,
                     });

@@ -1,7 +1,7 @@
 //! Converts parsed Spine 4.2 [`SpineData`] and optional [`SpineAtlas`] into
 //! Acacia native `StoredSkeleton2D`, `StoredSkin2D`, and `StoredAnimationClip2D`.
 
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript};
 mod timelines;
 
 use std::collections::BTreeMap;
@@ -100,7 +100,7 @@ pub fn convert_spine_data(
                     b.rotation.to_radians(),
                     Vector2::new(b.scale_x, b.scale_y),
                 ),
-                Vec2::new(b.shear_x.to_radians(), b.shear_y.to_radians()),
+                Vector2::new(b.shear_x.to_radians(), b.shear_y.to_radians()),
             ),
             inherit: b.inherit,
             skin_required: b.skin_required,
@@ -251,7 +251,7 @@ fn convert_transform_constraints(data: &SpineData, scale: f32) -> Vec<TransformC
                     c.rotation.to_radians(),
                     Vector2::new(c.scale_x, c.scale_y),
                 ),
-                Vec2::new(0.0, c.shear_y.to_radians()),
+                Vector2::new(0.0, c.shear_y.to_radians()),
             ),
             local: c.local,
             relative: c.relative,
@@ -426,10 +426,10 @@ fn convert_attachment(
             }
             Ok(Attachment2D::Region(RegionAttachment2D {
                 sprite,
-                offset: Vec2::new(x * scale, y * scale),
+                offset: Vector2::new(x * scale, y * scale),
                 rotation: rotation.to_radians(),
-                scale: Vec2::new(*scale_x, *scale_y),
-                size: Vec2::new(width * scale, height * scale),
+                scale: Vector2::new(*scale_x, *scale_y),
+                size: Vector2::new(width * scale, height * scale),
                 color: att_color,
                 sequence_frames,
             }))
@@ -453,7 +453,7 @@ fn convert_attachment(
             );
             Ok(Attachment2D::Mesh(MeshAttachment2D {
                 sprite,
-                uvs: mapped_uvs,
+                uvs: mapped_uvs.to_script(),
                 vertices: converted_verts,
                 indices: triangles.clone(),
                 hull_vertex_count: *hull_length,
@@ -484,7 +484,7 @@ fn convert_attachment(
             );
             Ok(Attachment2D::Mesh(MeshAttachment2D {
                 sprite,
-                uvs: mapped_uvs,
+                uvs: mapped_uvs.to_script(),
                 vertices: converted_verts,
                 indices: parent_tris.to_vec(),
                 hull_vertex_count: parent_hull,
@@ -533,7 +533,7 @@ fn convert_attachment(
             }))
         }
         SpineAttachment::Point { x, y, rotation } => Ok(Attachment2D::Point(PointAttachment2D {
-            position: Vec2::new(x * scale, y * scale),
+            position: Vector2::new(x * scale, y * scale),
             rotation: rotation.to_radians(),
         })),
         SpineAttachment::Clipping { end_slot, vertices } => {
@@ -673,8 +673,8 @@ fn build_rotated_or_trimmed_region_mesh(
     };
     Attachment2D::Mesh(MeshAttachment2D {
         sprite,
-        uvs,
-        vertices: VertexVertices2D::Local(corners.to_vec()),
+        uvs: uvs.to_script(),
+        vertices: VertexVertices2D::Local(corners.to_script().to_vec()),
         indices: vec![0, 1, 2, 0, 2, 3],
         hull_vertex_count: 4,
         color,
@@ -758,7 +758,10 @@ fn resolve_attachment_atlas_region<'a>(
 fn convert_vertices(vertices: &SpineVertices, scale: f32) -> Result<VertexVertices2D, SpineConvertError> {
     match vertices {
         SpineVertices::Unweighted(points) => Ok(VertexVertices2D::Local(
-            points.iter().map(|&[x, y]| Vec2::new(x * scale, y * scale)).collect(),
+            points
+                .iter()
+                .map(|&[x, y]| Vector2::new(x * scale, y * scale))
+                .collect(),
         )),
         SpineVertices::Weighted(verts) => {
             let mut counts = Vec::with_capacity(verts.len());
@@ -795,7 +798,7 @@ fn convert_vertices(vertices: &SpineVertices, scale: f32) -> Result<VertexVertic
                 })?;
             Ok(VertexVertices2D::Weighted {
                 influences,
-                bind_positions,
+                bind_positions: bind_positions.to_script(),
             })
         }
     }

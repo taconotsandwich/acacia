@@ -1,4 +1,5 @@
 use acacia_audio_device::state::internal::AudioStateInternal as _;
+use acacia_core::engine::ToScript;
 use std::collections::HashMap;
 
 use super::spatial::SurfaceMaterials;
@@ -138,11 +139,13 @@ fn query_3d(world: &acacia_physics3d::PhysicsWorld3D, ray: &GeometryRay, listene
     // without losing a wall behind it. Physics owns these temporary hit buffers.
     if listener.is_some() {
         world
-            .raycast_all(ray.listener, direction, distance, filter)
+            .raycast_all(ray.listener.to_script(), direction.to_script(), distance, filter)
             .iter()
             .any(|hit| Some(hit.entity) != listener)
     } else {
-        world.raycast(ray.listener, direction, distance, filter).is_some()
+        world
+            .raycast(ray.listener.to_script(), direction.to_script(), distance, filter)
+            .is_some()
     }
 }
 
@@ -152,7 +155,7 @@ fn crossed_3d(world: &acacia_physics3d::PhysicsWorld3D, ray: &GeometryRay) -> Ve
         return Vec::new();
     };
     world
-        .raycast_all(ray.listener, direction, distance, filter)
+        .raycast_all(ray.listener.to_script(), direction.to_script(), distance, filter)
         .iter()
         .map(|hit| hit.entity)
         .collect()
@@ -189,11 +192,13 @@ fn query_2d(world: &acacia_physics2d::PhysicsWorld2D, ray: &GeometryRay, listene
     };
     if listener.is_some() {
         world
-            .raycast_all(origin, direction, distance, filter)
+            .raycast_all(origin.to_script(), direction.to_script(), distance, filter)
             .iter()
             .any(|hit| Some(hit.entity) != listener)
     } else {
-        world.raycast(origin, direction, distance, filter).is_some()
+        world
+            .raycast(origin.to_script(), direction.to_script(), distance, filter)
+            .is_some()
     }
 }
 
@@ -203,7 +208,7 @@ fn crossed_2d(world: &acacia_physics2d::PhysicsWorld2D, ray: &GeometryRay) -> Ve
         return Vec::new();
     };
     world
-        .raycast_all(origin, direction, distance, filter)
+        .raycast_all(origin.to_script(), direction.to_script(), distance, filter)
         .iter()
         .map(|hit| hit.entity)
         .collect()

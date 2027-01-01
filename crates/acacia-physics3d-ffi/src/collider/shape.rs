@@ -1,4 +1,3 @@
-use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{Entity, Vector3};
 use core::convert::Infallible;
 
@@ -10,7 +9,6 @@ use acacia_scripting_core::ffi::validation::{
     invalid_arg, require_finite_vec3, require_non_negative, require_positive, require_positive_vec3,
 };
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use glam::Vec3;
 
 use super::{COLLIDER_OVERLAY_KEY, MISSING_COLLIDER};
 use crate::ffi_types::{FfiColliderShape3D, FfiColliderShapeKind3D};
@@ -19,7 +17,7 @@ use crate::ffi_types::{FfiColliderShape3D, FfiColliderShapeKind3D};
 /// borrowed point, index and height buffers.
 pub(crate) struct ShapeArgs<'a> {
     shape: &'a FfiColliderShape3D,
-    points: &'a [Vec3],
+    points: &'a [Vector3],
     indices: &'a [u32],
     heights: &'a [f32],
 }
@@ -32,7 +30,7 @@ impl<'a> ShapeArgs<'a> {
     /// Each pointer comes with its count as [`slice`] requires.
     pub(crate) unsafe fn read(
         shape: In<'a, FfiColliderShape3D>,
-        points: *const Vec3,
+        points: *const Vector3,
         point_count: i32,
         indices: *const u32,
         index_count: i32,
@@ -64,7 +62,7 @@ impl<'a> ShapeArgs<'a> {
             })
         } else if kind == FfiColliderShapeKind3D::BOX {
             Ok(ColliderShape3D::Box {
-                half_extents: require_positive_vec3(shape.half_extents.to_glam(), "box half extents")?,
+                half_extents: require_positive_vec3(shape.half_extents, "box half extents")?,
             })
         } else if kind == FfiColliderShapeKind3D::CAPSULE {
             Ok(ColliderShape3D::Capsule {
@@ -94,7 +92,7 @@ impl<'a> ShapeArgs<'a> {
         } else if kind == FfiColliderShapeKind3D::HEIGHTFIELD {
             Ok(ColliderShape3D::Heightfield {
                 heights: height_rows(self.heights, shape.rows, shape.cols)?,
-                scale: require_positive_vec3(shape.scale.to_glam(), "heightfield scale")?,
+                scale: require_positive_vec3(shape.scale, "heightfield scale")?,
             })
         } else {
             invalid_arg("collider shape kind is not a ColliderShapeKind3D")
@@ -102,7 +100,7 @@ impl<'a> ShapeArgs<'a> {
     }
 }
 
-fn finite_points(points: &[Vec3], name: &str) -> Result<Vec<Vec3>, StatusCode> {
+fn finite_points(points: &[Vector3], name: &str) -> Result<Vec<Vector3>, StatusCode> {
     if points.is_empty() {
         return invalid_arg(&format!("{name} must not be empty"));
     }
@@ -166,7 +164,7 @@ fn shape_to_ffi(shape: &ColliderShape3D) -> Result<(FfiColliderShape3D, i32, i32
             ffi.kind = FfiColliderShapeKind3D::SPHERE;
             ffi.radius = *radius;
         }
-        ColliderShape3D::Box { half_extents } => ffi.half_extents = half_extents.to_script(),
+        ColliderShape3D::Box { half_extents } => ffi.half_extents = *half_extents,
         ColliderShape3D::Capsule { half_height, radius } => {
             ffi.kind = FfiColliderShapeKind3D::CAPSULE;
             ffi.half_height = *half_height;
@@ -203,7 +201,7 @@ fn shape_to_ffi(shape: &ColliderShape3D) -> Result<(FfiColliderShape3D, i32, i32
             }
             ffi.rows = count(heights.len(), "heightfield rows")?;
             ffi.cols = count(cols, "heightfield cols")?;
-            ffi.scale = scale.to_script();
+            ffi.scale = *scale;
         }
         _ => {
             set_last_error("collider shape has no C ABI form");
@@ -261,7 +259,7 @@ pub extern "C" fn acacia_collider3d_get_shape(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collider3d_get_shape_data(
     entity: FfiEntity,
-    out_points: *mut Vec3,
+    out_points: *mut Vector3,
     point_count: i32,
     out_indices: *mut u32,
     index_count: i32,
@@ -285,7 +283,7 @@ pub unsafe extern "C" fn acacia_collider3d_get_shape_data(
             Err(err) => return report("out_heights", err),
         };
         read_collider(entity, |collider| {
-            let (points, indices, heights): (&[Vec3], Vec<u32>, Vec<f32>) = match collider.shape() {
+            let (points, indices, heights): (&[Vector3], Vec<u32>, Vec<f32>) = match collider.shape() {
                 ColliderShape3D::ConvexHull { points } => (points, Vec::new(), Vec::new()),
                 ColliderShape3D::Mesh { vertices, indices } => (vertices, indices.concat(), Vec::new()),
                 ColliderShape3D::Heightfield { heights, .. } => (&[], Vec::new(), heights.concat()),
@@ -317,7 +315,7 @@ pub unsafe extern "C" fn acacia_collider3d_get_shape_data(
 pub unsafe extern "C" fn acacia_collider3d_set_shape(
     entity: FfiEntity,
     shape: In<'_, FfiColliderShape3D>,
-    points: *const Vec3,
+    points: *const Vector3,
     point_count: i32,
     indices: *const u32,
     index_count: i32,

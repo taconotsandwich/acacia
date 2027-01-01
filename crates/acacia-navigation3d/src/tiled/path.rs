@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use acacia_navigation::area::MAX_AREAS;
 use glam::Vec3;
 use hashbrown::HashMap;
@@ -238,7 +239,7 @@ pub(super) fn smooth_cross_tile_corridor(
         if start.distance_squared(goal) > f32::EPSILON {
             pts.push(goal);
         }
-        return NavPath3D::from_waypoints(pts, goal);
+        return NavPath3D::from_waypoints(pts.to_script(), goal.to_script());
     }
 
     // Build the per-step portal list. For consecutive corridor entries
@@ -250,7 +251,7 @@ pub(super) fn smooth_cross_tile_corridor(
         Some(p) => p,
         None => {
             // Adjacency missing: fall back to a single straight line.
-            return NavPath3D::new(vec![start, goal], false, start.distance(goal));
+            return NavPath3D::new(vec![start.to_script(), goal.to_script()], false, start.distance(goal));
         }
     };
 
@@ -416,7 +417,7 @@ fn cross_tile_funnel_walk(portals: &[PortalSegment], start: Vec3, goal: Vec3) ->
         path.push(goal);
     }
     let cleaned = dedupe_close(path);
-    NavPath3D::from_waypoints(cleaned, goal)
+    NavPath3D::from_waypoints(cleaned.to_script(), goal.to_script())
 }
 
 fn dedupe_close(mut pts: Vec<Vec3>) -> Vec<Vec3> {

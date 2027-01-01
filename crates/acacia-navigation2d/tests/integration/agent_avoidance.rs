@@ -75,14 +75,14 @@ fn an_agent_plans_on_the_2d_world_nav_mesh() {
     app.world
         .get_component_mut::<NavMeshAgent2D>(entity)
         .unwrap()
-        .set_destination(goal);
+        .set_destination(goal.to_script());
 
     tick(&mut app);
 
     let agent = app.world.get_component::<NavMeshAgent2D>(entity).unwrap();
     let end = agent.path().waypoints().last().copied();
     assert!(
-        end.is_some_and(|end| end.distance(goal) < 1e-4),
+        end.is_some_and(|end| end.distance(goal.to_script()) < 1e-4),
         "path should end at the goal, got {end:?}"
     );
     assert!(agent.velocity().x > 0.0, "the agent should head for the goal");
@@ -121,7 +121,7 @@ fn default_agent_turns_at_120_degrees_per_second() {
     let mut agent = NavMeshAgent2D::default();
     agent.set_avoidance_enabled(false);
     agent.set_acceleration(100.0);
-    agent.set_destination(Vec2::new(9.0, 1.0));
+    agent.set_destination(Vector2::new(9.0, 1.0));
     app.world.insert(entity, agent);
 
     tick(&mut app);
@@ -184,9 +184,9 @@ fn move_by_offsets_transform_without_clearing_destination() {
         acacia_ecs::engine::world_transform_2d(Vec2::new(2.0, 3.0), 0.0, glam::Vec2::ONE),
     );
     let mut agent = NavMeshAgent2D::default();
-    agent.set_destination(Vec2::new(8.0, 9.0));
-    agent.move_by(Vec2::new(1.5, -2.0));
-    agent.move_by(Vec2::new(0.5, 1.0));
+    agent.set_destination(Vector2::new(8.0, 9.0));
+    agent.move_by(Vector2::new(1.5, -2.0));
+    agent.move_by(Vector2::new(0.5, 1.0));
     app.world.insert(entity, agent);
 
     tick(&mut app);
@@ -197,7 +197,7 @@ fn move_by_offsets_transform_without_clearing_destination() {
     );
     assert_eq!(
         app.world.get_component::<NavMeshAgent2D>(entity).unwrap().destination(),
-        Some(Vec2::new(8.0, 9.0))
+        Some(Vec2::new(8.0, 9.0)).to_script()
     );
 
     // Subsequent ticks do not re-apply the consumed offset.

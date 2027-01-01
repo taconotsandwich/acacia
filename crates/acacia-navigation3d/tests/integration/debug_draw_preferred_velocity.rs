@@ -4,6 +4,7 @@
 //! the buffer after a single tick.
 
 use acacia_app::{App, Time};
+use acacia_core::Vector3;
 use acacia_core::engine::ToScript;
 use acacia_ecs::{FixedTimestep, Transform3D};
 use acacia_navigation::agent_type::NavAgentTypeId;
@@ -135,7 +136,7 @@ fn preferred_vs_actual_emits_both_velocity_arrows() {
     agent.set_speed(3.0);
     agent.set_avoidance_enabled(false);
     agent.set_acceleration(100.0);
-    agent.set_destination(Vec3::new(15.0, 0.0, 1.0));
+    agent.set_destination(Vector3::new(15.0, 0.0, 1.0));
 
     let _entity = spawn_agent(&mut app, Vec3::new(1.0, 0.0, 1.0), agent);
 

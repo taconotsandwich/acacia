@@ -1,6 +1,7 @@
 use super::*;
 use crate::cloth_data::{CapsuleColliderDef, Cloth, ClothParticle, ClothSkinningCoefficient, SphereColliderDef};
 use crate::solver::simulate;
+use acacia_core::Vector3;
 use glam::Vec3;
 
 /// A capsule laid along X is a rail: the contact normal is perpendicular to
@@ -10,7 +11,7 @@ fn slid_along_a_rail(friction: f32) -> Cloth {
     let mut cloth = Cloth {
         solver_frequency: 10,
         use_gravity: true,
-        gravity: Vec3::new(0.0, -9.81, 0.0),
+        gravity: Vector3::new(0.0, -9.81, 0.0),
         friction,
         particles: vec![ClothParticle {
             position: Vec3::new(0.0, 1.0, 0.0),
@@ -59,7 +60,7 @@ fn dropped_onto_a_sphere(coefficients: Vec<ClothSkinningCoefficient>) -> f32 {
     let mut cloth = Cloth {
         solver_frequency: 10,
         use_gravity: true,
-        gravity: Vec3::new(0.0, -9.81, 0.0),
+        gravity: Vector3::new(0.0, -9.81, 0.0),
         coefficients,
         particles: vec![ClothParticle::new(Vec3::new(0.0, 3.0, 0.0), 1.0)],
         resolved_spheres: vec![SphereColliderDef {

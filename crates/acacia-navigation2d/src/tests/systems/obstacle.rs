@@ -32,7 +32,7 @@ fn observed(index: u32, position: Vec2) -> ObservedObstacle2D {
 }
 
 fn walkable(world: &NavigationWorld2D, agent: NavAgentTypeId, point: Vec2) -> bool {
-    world.sample_position(point, 0.1, agent).is_some()
+    world.sample_position(point.to_script(), 0.1, agent).is_some()
 }
 
 fn carved_floor() -> NavigationWorld2D {

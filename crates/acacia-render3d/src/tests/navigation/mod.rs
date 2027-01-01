@@ -3,7 +3,7 @@ use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
 use acacia_app::{App, Time};
-use acacia_core::{Asset, AssetId, ComponentTypeId, Entity, PackCompression, Quaternion};
+use acacia_core::{Asset, AssetId, ComponentTypeId, Entity, PackCompression, Quaternion, Vector3};
 use acacia_ecs::{ChangeReader, Children, Component, FixedTimestep, Parent, Transform3D, World, WorldTransform3D};
 use acacia_loader::{AssetServer, Catalog, CatalogEntry, GroupDescriptor, GroupId, Handle, MemoryProvider};
 use acacia_mesh::{Mesh, MeshLoader, cube_mesh, encode_mesh};
@@ -327,7 +327,7 @@ fn agents_obstacles_and_their_descendants_are_excluded_from_mesh_nav_sources() {
         obstacle,
         NavMeshObstacle3D::default()
             .with_shape(ObstacleShape3D::Box {
-                half_extents: Vec3::splat(0.5),
+                half_extents: Vector3::splat(0.5),
             })
             .with_carve(false),
     );

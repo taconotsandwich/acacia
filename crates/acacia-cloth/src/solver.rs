@@ -1,3 +1,5 @@
+use acacia_core::Vector3;
+use acacia_core::engine::ToGlam;
 use glam::Vec3;
 
 use crate::cloth_data::{CapsuleColliderDef, Cloth, ClothParticle, DistanceConstraint, SphereColliderDef};
@@ -29,13 +31,17 @@ pub fn simulate(cloth: &mut Cloth, dt: f32) {
 
     for _ in 0..substeps {
         // 1. Apply external forces
-        let accel = if cloth.use_gravity { cloth.gravity } else { Vec3::ZERO } + cloth.external_acceleration;
+        let accel = if cloth.use_gravity {
+            cloth.gravity
+        } else {
+            Vector3::ZERO
+        } + cloth.external_acceleration;
 
         for p in &mut cloth.particles {
             if p.inv_mass == 0.0 {
                 continue;
             }
-            p.velocity += accel * sub_dt;
+            p.velocity += accel.to_glam() * sub_dt;
             p.velocity *= 1.0 - cloth.damping;
             p.prev_position = p.position;
             p.position += p.velocity * sub_dt;

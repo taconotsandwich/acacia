@@ -1,10 +1,9 @@
 use acacia_app::App;
-use acacia_core::BodyType;
-use acacia_core::engine::ToScript;
+use acacia_core::engine::ToGlam;
+use acacia_core::{BodyType, Quaternion, Vector3};
 use acacia_ecs::{Transform3D, WorldTransform3D};
 use acacia_physics3d::queries::PhysicsQueryFilter3D;
 use acacia_physics3d::{Collider3D, ColliderShape3D, PhysicsWorld3D, Rigidbody3D};
-use glam::{Quat, Vec3};
 
 use crate::{PhysicsPlugin3D, RapierBackend3D};
 
@@ -15,15 +14,19 @@ fn make_app() -> App {
     app
 }
 
-fn local_transform(position: Vec3) -> Transform3D {
-    Transform3D::identity().with_local_position(position.to_script())
+fn local_transform(position: Vector3) -> Transform3D {
+    Transform3D::identity().with_local_position(position)
 }
 
-fn global_transform(position: Vec3) -> WorldTransform3D {
-    acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE)
+fn global_transform(position: Vector3) -> WorldTransform3D {
+    acacia_ecs::engine::world_transform_3d(
+        position.to_glam(),
+        Quaternion::IDENTITY.to_glam(),
+        Vector3::ONE.to_glam(),
+    )
 }
 
-fn box_collider(half_extents: Vec3) -> Collider3D {
+fn box_collider(half_extents: Vector3) -> Collider3D {
     Collider3D::default().with_shape(ColliderShape3D::Box { half_extents })
 }
 
@@ -31,8 +34,8 @@ fn box_collider(half_extents: Vec3) -> Collider3D {
 fn bare_static_box_remains_raycastable_across_cleanup_ticks() {
     let mut app = make_app();
     let floor = app.world.spawn();
-    app.world.insert(floor, box_collider(Vec3::new(4.0, 0.1, 4.0)));
-    app.world.insert(floor, global_transform(Vec3::new(0.0, -0.1, 0.0)));
+    app.world.insert(floor, box_collider(Vector3::new(4.0, 0.1, 4.0)));
+    app.world.insert(floor, global_transform(Vector3::new(0.0, -0.1, 0.0)));
 
     app.update();
 
@@ -40,8 +43,8 @@ fn bare_static_box_remains_raycastable_across_cleanup_ticks() {
         .world
         .resource::<PhysicsWorld3D>()
         .raycast(
-            Vec3::new(2.5, 1.0, 0.0),
-            Vec3::NEG_Y,
+            Vector3::new(2.5, 1.0, 0.0),
+            -Vector3::UNIT_Y,
             2.0,
             PhysicsQueryFilter3D::default(),
         )
@@ -71,8 +74,8 @@ fn bare_static_box_remains_raycastable_across_cleanup_ticks() {
         .world
         .resource::<PhysicsWorld3D>()
         .raycast(
-            Vec3::new(2.5, 1.0, 0.0),
-            Vec3::NEG_Y,
+            Vector3::new(2.5, 1.0, 0.0),
+            -Vector3::UNIT_Y,
             2.0,
             PhysicsQueryFilter3D::default(),
         )
@@ -102,18 +105,19 @@ fn grandchild_collider_attaches_at_its_body_relative_world_position() {
     let body = app.world.spawn();
     app.world
         .insert(body, Rigidbody3D::default().with_body_type(BodyType::Static));
-    app.world.insert(body, local_transform(Vec3::new(10.0, 0.0, 0.0)));
-    app.world.insert(body, global_transform(Vec3::new(10.0, 0.0, 0.0)));
+    app.world.insert(body, local_transform(Vector3::new(10.0, 0.0, 0.0)));
+    app.world.insert(body, global_transform(Vector3::new(10.0, 0.0, 0.0)));
 
     let middle = app.world.spawn();
-    app.world.insert(middle, local_transform(Vec3::new(2.0, 0.0, 0.0)));
+    app.world.insert(middle, local_transform(Vector3::new(2.0, 0.0, 0.0)));
     app.world.set_parent(middle, body);
 
     let grandchild = app.world.spawn();
-    app.world.insert(grandchild, box_collider(Vec3::splat(0.5)));
-    app.world.insert(grandchild, local_transform(Vec3::new(3.0, 0.0, 0.0)));
+    app.world.insert(grandchild, box_collider(Vector3::splat(0.5)));
     app.world
-        .insert(grandchild, global_transform(Vec3::new(15.0, 0.0, 0.0)));
+        .insert(grandchild, local_transform(Vector3::new(3.0, 0.0, 0.0)));
+    app.world
+        .insert(grandchild, global_transform(Vector3::new(15.0, 0.0, 0.0)));
     app.world.set_parent(grandchild, middle);
 
     app.update();
@@ -143,8 +147,8 @@ fn grandchild_collider_attaches_at_its_body_relative_world_position() {
         .world
         .resource::<PhysicsWorld3D>()
         .raycast(
-            Vec3::new(15.0, 2.0, 0.0),
-            Vec3::NEG_Y,
+            Vector3::new(15.0, 2.0, 0.0),
+            -Vector3::UNIT_Y,
             4.0,
             PhysicsQueryFilter3D::default(),
         )
@@ -157,8 +161,8 @@ fn grandchild_collider_attaches_at_its_body_relative_world_position() {
     );
 
     let immediate_local_position_hit = app.world.resource::<PhysicsWorld3D>().raycast(
-        Vec3::new(13.0, 2.0, 0.0),
-        Vec3::NEG_Y,
+        Vector3::new(13.0, 2.0, 0.0),
+        -Vector3::UNIT_Y,
         4.0,
         PhysicsQueryFilter3D::default(),
     );
@@ -177,8 +181,8 @@ fn grandchild_collider_attaches_at_its_body_relative_world_position() {
         .world
         .resource::<PhysicsWorld3D>()
         .raycast(
-            Vec3::new(15.0, 2.0, 0.0),
-            Vec3::NEG_Y,
+            Vector3::new(15.0, 2.0, 0.0),
+            -Vector3::UNIT_Y,
             4.0,
             PhysicsQueryFilter3D::default(),
         )
@@ -195,8 +199,8 @@ fn grandchild_collider_attaches_at_its_body_relative_world_position() {
 fn moved_bare_static_collider_updates_its_fixed_body_pose() {
     let mut app = make_app();
     let collider = app.world.spawn();
-    app.world.insert(collider, box_collider(Vec3::splat(0.5)));
-    app.world.insert(collider, global_transform(Vec3::ZERO));
+    app.world.insert(collider, box_collider(Vector3::splat(0.5)));
+    app.world.insert(collider, global_transform(Vector3::ZERO));
 
     for _ in 0..3 {
         app.update();
@@ -206,18 +210,22 @@ fn moved_bare_static_collider_updates_its_fixed_body_pose() {
         .world
         .resource::<PhysicsWorld3D>()
         .raycast(
-            Vec3::new(0.0, 2.0, 0.0),
-            Vec3::NEG_Y,
+            Vector3::new(0.0, 2.0, 0.0),
+            -Vector3::UNIT_Y,
             4.0,
             PhysicsQueryFilter3D::default(),
         )
         .expect("bare collider should initially be raycastable");
     assert_eq!(old_position_hit.entity, collider);
 
-    let moved_rotation = Quat::from_rotation_y(std::f32::consts::FRAC_PI_4);
+    let moved_rotation = Quaternion::create_from_axis_angle(Vector3::UNIT_Y, std::f32::consts::FRAC_PI_4);
     app.world.insert(
         collider,
-        acacia_ecs::engine::world_transform_3d(Vec3::new(3.0, 0.0, 0.0), moved_rotation, Vec3::ONE),
+        acacia_ecs::engine::world_transform_3d(
+            Vector3::new(3.0, 0.0, 0.0).to_glam(),
+            moved_rotation.to_glam(),
+            Vector3::ONE.to_glam(),
+        ),
     );
     app.update();
 
@@ -225,8 +233,8 @@ fn moved_bare_static_collider_updates_its_fixed_body_pose() {
         .world
         .resource::<PhysicsWorld3D>()
         .raycast(
-            Vec3::new(3.0, 2.0, 0.0),
-            Vec3::NEG_Y,
+            Vector3::new(3.0, 2.0, 0.0),
+            -Vector3::UNIT_Y,
             4.0,
             PhysicsQueryFilter3D::default(),
         )
@@ -239,8 +247,8 @@ fn moved_bare_static_collider_updates_its_fixed_body_pose() {
     );
 
     let stale_position_hit = app.world.resource::<PhysicsWorld3D>().raycast(
-        Vec3::new(0.0, 2.0, 0.0),
-        Vec3::NEG_Y,
+        Vector3::new(0.0, 2.0, 0.0),
+        -Vector3::UNIT_Y,
         4.0,
         PhysicsQueryFilter3D::default(),
     );

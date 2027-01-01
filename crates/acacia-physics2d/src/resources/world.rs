@@ -14,13 +14,12 @@ use std::any::Any;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use acacia_core::{BodyType, Entity};
+use acacia_core::{BodyType, Entity, Vector2};
 use acacia_ecs::{Resource, World};
 use acacia_physics_core::PhysicsLiveEntities;
 use acacia_physics_core::inspection::{
     PhysicsDimensionInspection, PhysicsStepStats, PhysicsWorldSummary, configure_physics_inspection,
 };
-use glam::Vec2;
 use hashbrown::{HashMap, HashSet};
 
 use crate::backend::PhysicsBackend2D;
@@ -31,7 +30,7 @@ use crate::resources::force_buffer::ForceEntry2D;
 
 /// Factory that mints a fresh backend for a newly-created world, seeded with the
 /// world's gravity. Provided by the concrete backend crate (via the plugin).
-pub type PhysicsBackendFactory2D = Arc<dyn Fn(Vec2) -> Box<dyn PhysicsBackend2D> + Send + Sync>;
+pub type PhysicsBackendFactory2D = Arc<dyn Fn(Vector2) -> Box<dyn PhysicsBackend2D> + Send + Sync>;
 
 /// One world's simulation, driven through a boxed [`PhysicsBackend2D`].
 ///
@@ -41,7 +40,7 @@ pub type PhysicsBackendFactory2D = Arc<dyn Fn(Vec2) -> Box<dyn PhysicsBackend2D>
 pub struct PhysicsWorld2D {
     backend: Box<dyn PhysicsBackend2D>,
     /// Per-world gravity, user-mutable; read at each `step`.
-    pub gravity: Vec2,
+    pub gravity: Vector2,
     /// Filled by the joint-break-check system, drained by the publish system.
     pub pending_joint_broken_events: Vec<JointBrokenEvent2D>,
     unbuilt_bodies: HashMap<Entity, UnbuiltBody2D>,
@@ -54,13 +53,13 @@ pub struct PhysicsWorld2D {
 /// sync that builds it.
 #[derive(Clone, Copy, Default)]
 struct UnbuiltBody2D {
-    linear_velocity: Option<Vec2>,
+    linear_velocity: Option<Vector2>,
     angular_velocity: Option<f32>,
 }
 
 impl PhysicsWorld2D {
     /// Build a world around a concrete backend with the given gravity.
-    pub fn from_backend(backend: Box<dyn PhysicsBackend2D>, gravity: Vec2) -> Self {
+    pub fn from_backend(backend: Box<dyn PhysicsBackend2D>, gravity: Vector2) -> Self {
         Self {
             backend,
             gravity,
@@ -76,7 +75,7 @@ impl PhysicsWorld2D {
         &mut self,
         entity: Entity,
         rb: &Rigidbody2D,
-        global_pos: Vec2,
+        global_pos: Vector2,
         global_rot: f32,
         collider: Option<&Collider2D>,
     ) {
@@ -90,7 +89,7 @@ impl PhysicsWorld2D {
     pub(crate) fn sync_bare_collider(
         &mut self,
         entity: Entity,
-        global_pos: Vec2,
+        global_pos: Vector2,
         global_rot: f32,
         collider: &Collider2D,
     ) {
@@ -132,7 +131,7 @@ impl PhysicsWorld2D {
         child_entity: Entity,
         parent_entity: Entity,
         collider: &Collider2D,
-        local_pos: Vec2,
+        local_pos: Vector2,
         local_rot: f32,
     ) {
         self.backend
@@ -194,7 +193,7 @@ impl PhysicsWorld2D {
 
     /// Read the linear velocity of an entity's body, or the one it will start
     /// with when the backend has not built it.
-    pub fn linear_velocity(&self, entity: Entity) -> Option<Vec2> {
+    pub fn linear_velocity(&self, entity: Entity) -> Option<Vector2> {
         self.unbuilt_bodies
             .get(&entity)
             .and_then(|unbuilt| unbuilt.linear_velocity)
@@ -212,7 +211,7 @@ impl PhysicsWorld2D {
 
     /// Set the linear velocity of an entity's body. A body the backend has not
     /// built starts with it.
-    pub fn set_linear_velocity(&mut self, entity: Entity, velocity: Vec2) {
+    pub fn set_linear_velocity(&mut self, entity: Entity, velocity: Vector2) {
         if self.has_built_rigidbody(entity) {
             self.backend.set_linear_velocity(entity, velocity);
         } else {
@@ -237,7 +236,7 @@ impl PhysicsWorld2D {
     }
 
     /// Set the next target position for a kinematic body.
-    pub fn move_position(&mut self, entity: Entity, target: Vec2) {
+    pub fn move_position(&mut self, entity: Entity, target: Vector2) {
         self.backend.move_position(entity, target);
     }
 
@@ -280,7 +279,7 @@ impl PhysicsWorld2D {
     }
 
     /// Current world-space pose (position, angle) of a body, if present.
-    pub fn body_pose(&self, entity: Entity) -> Option<(Vec2, f32)> {
+    pub fn body_pose(&self, entity: Entity) -> Option<(Vector2, f32)> {
         self.backend.body_pose(entity)
     }
 
@@ -325,8 +324,8 @@ impl PhysicsWorld2D {
 
     pub fn raycast(
         &self,
-        origin: Vec2,
-        direction: Vec2,
+        origin: Vector2,
+        direction: Vector2,
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
@@ -335,8 +334,8 @@ impl PhysicsWorld2D {
 
     pub fn raycast_all(
         &self,
-        origin: Vec2,
-        direction: Vec2,
+        origin: Vector2,
+        direction: Vector2,
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Vec<PhysicsHit2D> {
@@ -346,9 +345,9 @@ impl PhysicsWorld2D {
     pub fn shape_cast(
         &self,
         shape: &ColliderShape2D,
-        origin: Vec2,
+        origin: Vector2,
         angle: f32,
-        direction: Vec2,
+        direction: Vector2,
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
@@ -359,9 +358,9 @@ impl PhysicsWorld2D {
     /// Cast a circle along a direction and return the first hit.
     pub fn circle_cast(
         &self,
-        origin: Vec2,
+        origin: Vector2,
         radius: f32,
-        direction: Vec2,
+        direction: Vector2,
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
@@ -379,10 +378,10 @@ impl PhysicsWorld2D {
     #[allow(clippy::too_many_arguments)]
     pub fn box_cast(
         &self,
-        center: Vec2,
-        half_extents: Vec2,
+        center: Vector2,
+        half_extents: Vector2,
         angle: f32,
-        direction: Vec2,
+        direction: Vector2,
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
@@ -401,44 +400,44 @@ impl PhysicsWorld2D {
     pub fn depenetration(
         &self,
         shape: &ColliderShape2D,
-        origin: Vec2,
+        origin: Vector2,
         angle: f32,
         skin_width: f32,
         query: PhysicsQueryFilter2D,
-    ) -> Vec2 {
+    ) -> Vector2 {
         self.backend.depenetration(shape, origin, angle, skin_width, query)
     }
 
     /// Return `true` when any collider overlaps a circle, with a query filter.
-    pub fn check_circle(&self, center: Vec2, radius: f32, query: PhysicsQueryFilter2D) -> bool {
+    pub fn check_circle(&self, center: Vector2, radius: f32, query: PhysicsQueryFilter2D) -> bool {
         !self.overlap_circle(center, radius, query).is_empty()
     }
 
     /// Return `true` when any collider overlaps a rotated box, with a query filter.
-    pub fn check_box(&self, center: Vec2, half_extents: Vec2, angle: f32, query: PhysicsQueryFilter2D) -> bool {
+    pub fn check_box(&self, center: Vector2, half_extents: Vector2, angle: f32, query: PhysicsQueryFilter2D) -> bool {
         !self.overlap_box(center, half_extents, angle, query).is_empty()
     }
 
     /// Return `true` when any collider contains a point, with a query filter.
-    pub fn check_point(&self, point: Vec2, query: PhysicsQueryFilter2D) -> bool {
+    pub fn check_point(&self, point: Vector2, query: PhysicsQueryFilter2D) -> bool {
         !self.point_inside(point, query).is_empty()
     }
 
-    pub fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
+    pub fn overlap_circle(&self, center: Vector2, radius: f32, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
         self.backend.overlap_circle(center, radius, query)
     }
 
     pub fn overlap_box(
         &self,
-        center: Vec2,
-        half_extents: Vec2,
+        center: Vector2,
+        half_extents: Vector2,
         angle: f32,
         query: PhysicsQueryFilter2D,
     ) -> Vec<PhysicsOverlap2D> {
         self.backend.overlap_box(center, half_extents, angle, query)
     }
 
-    pub fn point_inside(&self, point: Vec2, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
+    pub fn point_inside(&self, point: Vector2, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
         self.backend.point_inside(point, query)
     }
 
@@ -470,7 +469,7 @@ pub struct PhysicsWorlds2D {
     /// `PhysicsSettings2D.gravity` at plugin build and when `physics2d`
     /// settings are applied, or when default world gravity is set. Does not
     /// retroactively affect existing non-default worlds.
-    pub default_gravity: Vec2,
+    pub default_gravity: Vector2,
     backend_factory: PhysicsBackendFactory2D,
 }
 
@@ -479,7 +478,7 @@ impl Resource for PhysicsWorlds2D {}
 impl PhysicsWorlds2D {
     /// Build a registry that mints new worlds through `factory`, seeding each
     /// with the world's gravity (`default_gravity` unless overridden).
-    pub fn from_backend_factory(factory: PhysicsBackendFactory2D, default_gravity: Vec2) -> Self {
+    pub fn from_backend_factory(factory: PhysicsBackendFactory2D, default_gravity: Vector2) -> Self {
         Self {
             worlds: BTreeMap::new(),
             cleanup_live_entities: PhysicsLiveEntities::default(),

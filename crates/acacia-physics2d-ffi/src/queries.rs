@@ -1,5 +1,4 @@
-use acacia_core::Entity;
-use acacia_core::engine::ToScript;
+use acacia_core::{Entity, Vector2};
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, In, Out, out_slice, write_iter};
 use acacia_physics2d::PhysicsLayerMask;
@@ -14,7 +13,6 @@ use acacia_scripting_core::ffi::validation::{
     invalid_arg, require_finite_vec2, require_non_negative, require_non_zero_vec2, require_positive,
     require_positive_vec2,
 };
-use glam::Vec2;
 
 use crate::collider::ShapeArgs;
 use crate::ffi_types::{FfiColliderShape2D, FfiPhysicsQuery2DFfi, FfiRaycastHit2DFfi};
@@ -54,8 +52,8 @@ fn query_from_ffi(_world: &World, query: FfiPhysicsQuery2DFfi) -> Result<Physics
 
 fn hit_to_ffi(hit: PhysicsHit2D) -> FfiRaycastHit2DFfi {
     FfiRaycastHit2DFfi {
-        point: hit.point.to_script(),
-        normal: hit.normal.to_script(),
+        point: hit.point,
+        normal: hit.normal,
         distance: hit.distance,
         _padding: 0,
         entity: FfiEntity::from(hit.entity).0,
@@ -96,11 +94,11 @@ pub extern "C" fn acacia_physics2d_raycast(
             report("out_hit", ArgError::Null { len: None });
             return FfiBool::FALSE;
         }
-        let origin = match require_finite_vec2(Vec2::from(origin), "ray origin") {
+        let origin = match require_finite_vec2(Vector2::from(origin), "ray origin") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
-        let direction = match require_non_zero_vec2(Vec2::from(direction), "ray direction") {
+        let direction = match require_non_zero_vec2(Vector2::from(direction), "ray direction") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
@@ -145,11 +143,11 @@ pub unsafe extern "C" fn acacia_physics2d_raycast_all(
     buf_len: i32,
 ) -> i32 {
     acacia_ffi_abi::guard(|| {
-        let origin = match require_finite_vec2(Vec2::from(origin), "ray origin") {
+        let origin = match require_finite_vec2(Vector2::from(origin), "ray origin") {
             Ok(value) => value,
             Err(_) => return 0,
         };
-        let direction = match require_non_zero_vec2(Vec2::from(direction), "ray direction") {
+        let direction = match require_non_zero_vec2(Vector2::from(direction), "ray direction") {
             Ok(value) => value,
             Err(_) => return 0,
         };
@@ -202,7 +200,7 @@ pub extern "C" fn acacia_physics2d_circlecast(
             report("out_hit", ArgError::Null { len: None });
             return FfiBool::FALSE;
         }
-        let origin = match require_finite_vec2(Vec2::from(origin), "circlecast origin") {
+        let origin = match require_finite_vec2(Vector2::from(origin), "circlecast origin") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
@@ -210,7 +208,7 @@ pub extern "C" fn acacia_physics2d_circlecast(
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
-        let direction = match require_non_zero_vec2(Vec2::from(direction), "circlecast direction") {
+        let direction = match require_non_zero_vec2(Vector2::from(direction), "circlecast direction") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
@@ -255,11 +253,11 @@ pub extern "C" fn acacia_physics2d_boxcast(
             report("out_hit", ArgError::Null { len: None });
             return FfiBool::FALSE;
         }
-        let center = match require_finite_vec2(Vec2::from(center), "boxcast center") {
+        let center = match require_finite_vec2(Vector2::from(center), "boxcast center") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
-        let half_extents = match require_positive_vec2(Vec2::from(half_extents), "boxcast half extents") {
+        let half_extents = match require_positive_vec2(Vector2::from(half_extents), "boxcast half extents") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
@@ -267,7 +265,7 @@ pub extern "C" fn acacia_physics2d_boxcast(
             set_last_error("boxcast angle must be finite");
             return FfiBool::FALSE;
         }
-        let direction = match require_non_zero_vec2(Vec2::from(direction), "boxcast direction") {
+        let direction = match require_non_zero_vec2(Vector2::from(direction), "boxcast direction") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
@@ -311,7 +309,7 @@ pub unsafe extern "C" fn acacia_physics2d_overlap_circle(
     buf_len: i32,
 ) -> i32 {
     acacia_ffi_abi::guard(|| {
-        let center = match require_finite_vec2(Vec2::from(center), "circle center") {
+        let center = match require_finite_vec2(Vector2::from(center), "circle center") {
             Ok(value) => value,
             Err(_) => return 0,
         };
@@ -365,11 +363,11 @@ pub unsafe extern "C" fn acacia_physics2d_overlap_box(
     buf_len: i32,
 ) -> i32 {
     acacia_ffi_abi::guard(|| {
-        let center = match require_finite_vec2(Vec2::from(center), "box center") {
+        let center = match require_finite_vec2(Vector2::from(center), "box center") {
             Ok(value) => value,
             Err(_) => return 0,
         };
-        let half_extents = match require_positive_vec2(Vec2::from(half_extents), "box half extents") {
+        let half_extents = match require_positive_vec2(Vector2::from(half_extents), "box half extents") {
             Ok(value) => value,
             Err(_) => return 0,
         };
@@ -421,7 +419,7 @@ pub unsafe extern "C" fn acacia_physics2d_point_inside(
     buf_len: i32,
 ) -> i32 {
     acacia_ffi_abi::guard(|| {
-        let point = match require_finite_vec2(Vec2::from(point), "point") {
+        let point = match require_finite_vec2(Vector2::from(point), "point") {
             Ok(value) => value,
             Err(_) => return 0,
         };
@@ -465,7 +463,7 @@ pub unsafe extern "C" fn acacia_physics2d_point_inside(
 pub unsafe extern "C" fn acacia_physics2d_shapecast(
     world_id: u32,
     shape: In<'_, FfiColliderShape2D>,
-    points: *const Vec2,
+    points: *const Vector2,
     point_count: i32,
     origin: FfiVec2,
     angle: f32,
@@ -485,7 +483,7 @@ pub unsafe extern "C" fn acacia_physics2d_shapecast(
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
-        let origin = match require_finite_vec2(Vec2::from(origin), "shapecast origin") {
+        let origin = match require_finite_vec2(Vector2::from(origin), "shapecast origin") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
@@ -493,7 +491,7 @@ pub unsafe extern "C" fn acacia_physics2d_shapecast(
             set_last_error("shapecast angle must be finite");
             return FfiBool::FALSE;
         }
-        let direction = match require_non_zero_vec2(Vec2::from(direction), "shapecast direction") {
+        let direction = match require_non_zero_vec2(Vector2::from(direction), "shapecast direction") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
@@ -533,7 +531,7 @@ pub unsafe extern "C" fn acacia_physics2d_shapecast(
 pub unsafe extern "C" fn acacia_physics2d_depenetration(
     world_id: u32,
     shape: In<'_, FfiColliderShape2D>,
-    points: *const Vec2,
+    points: *const Vector2,
     point_count: i32,
     origin: FfiVec2,
     angle: f32,
@@ -551,7 +549,7 @@ pub unsafe extern "C" fn acacia_physics2d_depenetration(
             Ok(value) => value,
             Err(status) => return status,
         };
-        let origin = match require_finite_vec2(Vec2::from(origin), "depenetration origin") {
+        let origin = match require_finite_vec2(Vector2::from(origin), "depenetration origin") {
             Ok(value) => value,
             Err(status) => return status,
         };

@@ -1,13 +1,11 @@
-use acacia_core::Vector3;
-use acacia_core::engine::ToScript;
 use std::path::Path;
 
+use acacia_core::Vector3;
 use acacia_ffi_abi::Out;
 use acacia_physics3d_ffi::DOMAIN_FFI_EXPORTS;
 use acacia_physics3d_ffi::ffi_types::{FfiColliderShape3D, FfiColliderShapeKind3D};
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::{FfiVec3, StatusCode};
-use glam::Vec3;
 
 // Six descriptor domains share this target, so the cases stay in a module each
 // rather than being `include!`d into one namespace: several halves declare
@@ -60,9 +58,9 @@ fn sphere_shape(radius: f32) -> FfiColliderShape3D {
     }
 }
 
-fn box_shape(half_extents: Vec3) -> FfiColliderShape3D {
+fn box_shape(half_extents: Vector3) -> FfiColliderShape3D {
     FfiColliderShape3D {
-        half_extents: half_extents.to_script(),
+        half_extents,
         ..blank_shape(FfiColliderShapeKind3D::BOX)
     }
 }

@@ -75,14 +75,14 @@ fn place(world: &World, entity: Entity) -> Result<Placed, Skip> {
     let offset = collider.offset();
     match *collider.shape() {
         ColliderShape3D::Sphere { radius } => Ok(Placed::Sphere(SphereColliderDef {
-            center: placement.transform_point3(offset),
+            center: placement.transform_point3(offset.to_glam()),
             radius: scaled_radius(radius, &placement),
         })),
         ColliderShape3D::Capsule { half_height, radius } => {
             let half_axis = Vec3::Y * half_height;
             Ok(Placed::Capsule(CapsuleColliderDef {
-                start: placement.transform_point3(offset - half_axis),
-                end: placement.transform_point3(offset + half_axis),
+                start: placement.transform_point3(offset.to_glam() - half_axis),
+                end: placement.transform_point3(offset.to_glam() + half_axis),
                 radius: scaled_radius(radius, &placement),
             }))
         }

@@ -2,6 +2,7 @@
 //! admissibility, and SSFA path containment. Each test exercises one
 //! formally-verifiable property of the pathfinding pipeline.
 
+use acacia_core::engine::ToGlam;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -307,7 +308,7 @@ fn ssfa_waypoints_lie_in_corridor() {
                 .filter(|&&v| v != NavMeshPolygon3D::SENTINEL)
                 .map(|&v| mesh.vertices()[v as usize])
                 .collect();
-            if point_in_convex_polygon_xz(&verts, *waypoint) {
+            if point_in_convex_polygon_xz(&verts, waypoint.to_glam()) {
                 inside_any = true;
                 break;
             }

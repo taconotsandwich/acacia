@@ -27,8 +27,8 @@ fn setup_world() -> World {
     world.insert_resource(ForceBuffer2D::default());
     world.insert_resource(PhysicsWorlds2D::from_backend_factory(
         // No case here creates a physics world, so the factory is never called.
-        std::sync::Arc::new(|_gravity: glam::Vec2| -> Box<dyn PhysicsBackend2D> { unreachable!() }),
-        glam::Vec2::new(0.0, -9.81),
+        std::sync::Arc::new(|_gravity: acacia_core::Vector2| -> Box<dyn PhysicsBackend2D> { unreachable!() }),
+        acacia_core::Vector2::new(0.0, -9.81),
     ));
     world.insert_resource(PhysicsSettings2D::default());
     world

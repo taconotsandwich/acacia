@@ -175,7 +175,7 @@ fn replacing_a_collider_resets_its_resolved_history() {
 fn a_collider_offset_composes_with_the_entity_transform() {
     let mut world = cloth_world();
     let body = world.spawn();
-    world.add_component(body, sphere(1.0).with_offset(Vec3::new(0.0, 0.0, 2.0)));
+    world.add_component(body, sphere(1.0).with_offset(Vector3::new(0.0, 0.0, 2.0)));
     world.add_component(
         body,
         Transform3D::identity()
@@ -201,7 +201,7 @@ fn a_collider_offset_composes_with_the_entity_transform() {
 fn a_uniform_scale_carries_the_radius() {
     let mut world = cloth_world();
     let body = world.spawn();
-    world.add_component(body, sphere(0.5).with_offset(Vec3::X));
+    world.add_component(body, sphere(0.5).with_offset(Vector3::UNIT_X));
     world.add_component(
         body,
         Transform3D::identity().with_local_scale(Vector3::splat(2.0)).to_world(),
@@ -257,7 +257,7 @@ fn a_non_uniform_scale_grows_the_radius_by_the_largest_axis() {
 fn an_entity_without_a_transform_leaves_the_collider_at_its_offset() {
     let mut world = cloth_world();
     let body = world.spawn();
-    world.add_component(body, sphere(1.0).with_offset(Vec3::new(0.0, 4.0, 0.0)));
+    world.add_component(body, sphere(1.0).with_offset(Vector3::new(0.0, 4.0, 0.0)));
     let cloth = cloth_listing(&mut world, vec![body]);
 
     cloth_collider_sync_system(&mut world);

@@ -352,9 +352,9 @@ fn build_control_plan_2d(
                         .and_then(|pw| pw.body_pose(body))
                 })
                 .flatten();
-            let (pos, angle) = simulated.unwrap_or((targets[row].target_pos, targets[row].target_angle));
+            let (pos, angle) = simulated.unwrap_or((targets[row].target_pos.to_script(), targets[row].target_angle));
             Some(acacia_ecs::engine::world_transform_2d(
-                pos,
+                pos.to_glam(),
                 angle,
                 body_global.scale().to_glam(),
             ))
@@ -540,7 +540,7 @@ pub fn animation_drive_physics_2d(
         if let (Some(&(BodyType::Kinematic, _)), Some((world_id, pos, angle))) = (body_info.get(&body), target)
             && let Some(world) = worlds.get_mut(*world_id)
         {
-            world.move_position(body, *pos);
+            world.move_position(body, pos.to_script());
             world.move_rotation(body, *angle);
         }
     }
@@ -592,7 +592,8 @@ pub fn animation_blend_physics_2d(
                 if !body_targets.get(&body).is_some_and(Option::is_some) {
                     return None;
                 }
-                worlds.get(world_id)?.body_pose(body)
+                let (position, rotation) = worlds.get(world_id)?.body_pose(body)?;
+                Some((position.to_glam(), rotation))
             },
             (&mut scratch.blended_locals, &mut scratch.blended_world_affines),
         );

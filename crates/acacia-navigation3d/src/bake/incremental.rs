@@ -50,6 +50,7 @@
 //! meshes a level designer authors interactively.
 
 use acacia_core::Aabb3D;
+use acacia_core::engine::ToGlam;
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::geometry::{PolygonWithHoles, convex_partition, subtract};
 use glam::{Vec2, Vec3};
@@ -152,7 +153,7 @@ pub fn rebake_region(
         return Err(BakeError3D::NoGeometry);
     }
     let (full_bmin, full_bmax) = match settings.bounds {
-        Some((mn, mx)) => (mn, mx),
+        Some(bounds) => bounds.to_glam(),
         None => match compute_bounds(&builder.surfaces) {
             Some(b) => b,
             None => return Err(BakeError3D::NoGeometry),

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector3;
 
 /// A unit quad: two triangles sharing the 1-2 diagonal. Four vertices, five
 /// unique edges, one interior edge.
@@ -144,7 +145,7 @@ fn pinning_the_top_edge_holds_the_cloth_up() {
         let mut cloth = Cloth {
             solver_frequency: 4,
             use_gravity: true,
-            gravity: Vec3::new(0.0, -9.81, 0.0),
+            gravity: Vector3::new(0.0, -9.81, 0.0),
             bend_stiffness: 0.2,
             coefficients,
             ..Default::default()

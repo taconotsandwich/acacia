@@ -1,6 +1,6 @@
 use std::any::Any;
 
-use acacia_core::{Entity, PhysicsEventPhase};
+use acacia_core::{Entity, PhysicsEventPhase, Vector2};
 use acacia_physics_core::PhysicsLiveEntities;
 use acacia_physics_rapier::dim2::{body_type_to_rapier, pos_angle_from_pose, pose_from_pos_angle, vec2_from_rapier};
 use acacia_physics2d::backend::PhysicsBackend2D;
@@ -8,7 +8,6 @@ use acacia_physics2d::components::{Collider2D, ColliderShape2D, Joint2D, Rigidbo
 use acacia_physics2d::events::{CollisionEvent2D, TriggerEvent2D};
 use acacia_physics2d::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D};
 use acacia_physics2d::resources::force_buffer::ForceEntry2D;
-use glam::Vec2;
 use smallvec::SmallVec;
 
 use super::super::RapierBackend2D;
@@ -23,7 +22,7 @@ impl PhysicsBackend2D for RapierBackend2D {
         &mut self,
         entity: Entity,
         rb: &Rigidbody2D,
-        global_pos: Vec2,
+        global_pos: Vector2,
         global_rot: f32,
         collider: Option<&Collider2D>,
     ) {
@@ -91,7 +90,7 @@ impl PhysicsBackend2D for RapierBackend2D {
         child_entity: Entity,
         parent_entity: Entity,
         collider: &Collider2D,
-        local_pos: Vec2,
+        local_pos: Vector2,
         local_rot: f32,
     ) {
         let Some(body_handle) = self.lookup_body(parent_entity) else {
@@ -137,7 +136,7 @@ impl PhysicsBackend2D for RapierBackend2D {
                     SmallVec::new(),
                     0.0,
                     0.0,
-                    Vec2::ZERO,
+                    Vector2::ZERO,
                 ));
             },
             |entity_a, entity_b| {
@@ -163,7 +162,7 @@ impl PhysicsBackend2D for RapierBackend2D {
                     SmallVec::new(),
                     0.0,
                     0.0,
-                    Vec2::ZERO,
+                    Vector2::ZERO,
                 ));
             },
             |entity_a, entity_b| {
@@ -197,13 +196,13 @@ impl PhysicsBackend2D for RapierBackend2D {
     fn joint_count(&self) -> usize {
         self.core.joint_count()
     }
-    fn linear_velocity(&self, entity: Entity) -> Option<Vec2> {
+    fn linear_velocity(&self, entity: Entity) -> Option<Vector2> {
         self.body(entity).map(|b| vec2_from_rapier(b.linvel()))
     }
     fn angular_velocity(&self, entity: Entity) -> Option<f32> {
         self.body(entity).map(|b| b.angvel())
     }
-    fn set_linear_velocity(&mut self, entity: Entity, velocity: Vec2) {
+    fn set_linear_velocity(&mut self, entity: Entity, velocity: Vector2) {
         if let Some(body) = self.body_mut(entity) {
             body.set_linvel(acacia_physics_rapier::dim2::vec2_to_rapier(velocity), true);
         }
@@ -216,7 +215,7 @@ impl PhysicsBackend2D for RapierBackend2D {
     fn wake_up(&mut self, entity: Entity) {
         self.core.wake_up(entity);
     }
-    fn move_position(&mut self, entity: Entity, target: Vec2) {
+    fn move_position(&mut self, entity: Entity, target: Vector2) {
         if let Some(body) = self.body_mut(entity)
             && body.is_kinematic()
         {
@@ -255,7 +254,7 @@ impl PhysicsBackend2D for RapierBackend2D {
         }
     }
 
-    fn step(&mut self, dt: f32, gravity: Vec2) {
+    fn step(&mut self, dt: f32, gravity: Vector2) {
         self.step_simulation(dt, gravity);
     }
 
@@ -278,7 +277,7 @@ impl PhysicsBackend2D for RapierBackend2D {
         let handle = self.lookup_joint(joint_entity)?;
         let impulse_joint = self.core.impulse_joint_set.get(handle)?;
         let impulses = impulse_joint.impulses;
-        let force_mag = Vec2::new(impulses.x, impulses.y).length() * inv_dt;
+        let force_mag = Vector2::new(impulses.x, impulses.y).length() * inv_dt;
         let torque_mag = impulses.z.abs() * inv_dt;
         Some((force_mag, torque_mag))
     }
@@ -287,7 +286,7 @@ impl PhysicsBackend2D for RapierBackend2D {
         self.core.remove_joint(entity);
     }
 
-    fn body_pose(&self, entity: Entity) -> Option<(Vec2, f32)> {
+    fn body_pose(&self, entity: Entity) -> Option<(Vector2, f32)> {
         let body = self.body(entity)?;
         Some(pos_angle_from_pose(body.position()))
     }
@@ -317,8 +316,8 @@ impl PhysicsBackend2D for RapierBackend2D {
 
     fn raycast(
         &self,
-        origin: Vec2,
-        direction: Vec2,
+        origin: Vector2,
+        direction: Vector2,
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
@@ -327,8 +326,8 @@ impl PhysicsBackend2D for RapierBackend2D {
 
     fn raycast_all(
         &self,
-        origin: Vec2,
-        direction: Vec2,
+        origin: Vector2,
+        direction: Vector2,
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Vec<PhysicsHit2D> {
@@ -338,9 +337,9 @@ impl PhysicsBackend2D for RapierBackend2D {
     fn shape_cast(
         &self,
         shape: &ColliderShape2D,
-        origin: Vec2,
+        origin: Vector2,
         angle: f32,
-        direction: Vec2,
+        direction: Vector2,
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
@@ -350,29 +349,29 @@ impl PhysicsBackend2D for RapierBackend2D {
     fn depenetration(
         &self,
         shape: &ColliderShape2D,
-        origin: Vec2,
+        origin: Vector2,
         angle: f32,
         skin_width: f32,
         query: PhysicsQueryFilter2D,
-    ) -> Vec2 {
+    ) -> Vector2 {
         queries::depenetration(self, shape, origin, angle, skin_width, query)
     }
 
-    fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
+    fn overlap_circle(&self, center: Vector2, radius: f32, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
         queries::overlap_circle(self, center, radius, query)
     }
 
     fn overlap_box(
         &self,
-        center: Vec2,
-        half_extents: Vec2,
+        center: Vector2,
+        half_extents: Vector2,
         angle: f32,
         query: PhysicsQueryFilter2D,
     ) -> Vec<PhysicsOverlap2D> {
         queries::overlap_box(self, center, half_extents, angle, query)
     }
 
-    fn point_inside(&self, point: Vec2, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
+    fn point_inside(&self, point: Vector2, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
         queries::point_inside(self, point, query)
     }
 

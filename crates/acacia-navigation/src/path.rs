@@ -1,11 +1,13 @@
 //! Computed navigation path shared by 2D and 3D navigation surfaces.
 
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Vector2, Vector3};
 use glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 const GOAL_MATCH_EPS: f32 = 1e-3;
 
-/// Spatial point/vector operations shared between 2D (`Vec2`) and 3D (`Vec3`)
+/// Spatial point/vector operations shared between 2D (`Vector2`) and 3D (`Vector3`)
 /// navigation paths and agent steering.
 pub trait NavPoint: Copy + PartialEq + Default {
     /// Euclidean distance between `self` and `other`.
@@ -30,13 +32,13 @@ pub trait NavPoint: Copy + PartialEq + Default {
     fn to_rvo_vec2(self) -> Vec2;
 }
 
-impl NavPoint for Vec2 {
+impl NavPoint for Vector2 {
     fn distance(self, other: Self) -> f32 {
-        Vec2::distance(self, other)
+        Vector2::distance(self, other)
     }
 
     fn distance_squared(self, other: Self) -> f32 {
-        Vec2::distance_squared(self, other)
+        Vector2::distance_squared(self, other)
     }
 
     fn add(self, other: Self) -> Self {
@@ -52,33 +54,33 @@ impl NavPoint for Vec2 {
     }
 
     fn length(self) -> f32 {
-        Vec2::length(self)
+        Vector2::length(self)
     }
 
     fn normalized_or_zero(self) -> Self {
-        Vec2::normalize_or_zero(self)
+        self.to_glam().normalize_or_zero().to_script()
     }
 
     fn is_finite(self) -> bool {
-        Vec2::is_finite(self)
+        Vector2::is_finite(self)
     }
 
     fn to_debug_vec3(self) -> Vec3 {
-        self.extend(0.0)
+        self.to_glam().extend(0.0)
     }
 
     fn to_rvo_vec2(self) -> Vec2 {
-        self
+        self.to_glam()
     }
 }
 
-impl NavPoint for Vec3 {
+impl NavPoint for Vector3 {
     fn distance(self, other: Self) -> f32 {
-        Vec3::distance(self, other)
+        Vector3::distance(self, other)
     }
 
     fn distance_squared(self, other: Self) -> f32 {
-        Vec3::distance_squared(self, other)
+        Vector3::distance_squared(self, other)
     }
 
     fn add(self, other: Self) -> Self {
@@ -94,19 +96,19 @@ impl NavPoint for Vec3 {
     }
 
     fn length(self) -> f32 {
-        Vec3::length(self)
+        Vector3::length(self)
     }
 
     fn normalized_or_zero(self) -> Self {
-        Vec3::normalize_or_zero(self)
+        self.to_glam().normalize_or_zero().to_script()
     }
 
     fn is_finite(self) -> bool {
-        Vec3::is_finite(self)
+        Vector3::is_finite(self)
     }
 
     fn to_debug_vec3(self) -> Vec3 {
-        self
+        self.to_glam()
     }
 
     fn to_rvo_vec2(self) -> Vec2 {

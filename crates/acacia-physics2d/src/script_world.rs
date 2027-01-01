@@ -15,10 +15,10 @@
 //! C ABI follows. A query of a world that does not exist answers as the C ABI
 //! answers C#: no hit, no overlap, `false`.
 
+use acacia_core::Vector2;
 use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
-use glam::Vec2;
 
 use crate::engine::{apply_set_gravity_2d, apply_set_settings_gravity_2d, gravity_2d};
 use crate::{
@@ -44,7 +44,7 @@ impl CallAccess for Physics2D {
 impl Physics2D {
     /// The gravity of world `world_id`, or `None` when it does not exist. The
     /// default world answers the physics settings' gravity until it exists.
-    pub fn get_gravity(ctx: &ScriptCtx<'_>, world_id: u32) -> Option<Vec2> {
+    pub fn get_gravity(ctx: &ScriptCtx<'_>, world_id: u32) -> Option<Vector2> {
         let worlds = ctx.resource::<PhysicsWorlds2D>();
         let settings = ctx.resource::<PhysicsSettings2D>();
         gravity_2d(worlds.as_deref(), settings.as_deref(), WorldId2D(world_id))
@@ -55,7 +55,7 @@ impl Physics2D {
     /// gravity every world created later starts with. A gravity that is not
     /// finite is not written, as the C ABI refuses it, and nothing is written
     /// when there are no physics worlds.
-    pub fn set_gravity(ctx: &mut ScriptCtx<'_>, world_id: u32, gravity: Vec2) {
+    pub fn set_gravity(ctx: &mut ScriptCtx<'_>, world_id: u32, gravity: Vector2) {
         if !gravity.is_finite() {
             return;
         }
@@ -75,8 +75,8 @@ impl Physics2D {
     pub fn raycast(
         ctx: &ScriptCtx<'_>,
         world_id: u32,
-        origin: Vec2,
-        direction: Vec2,
+        origin: Vector2,
+        direction: Vector2,
         max_distance: f32,
         filter: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
@@ -90,8 +90,8 @@ impl Physics2D {
     pub fn raycast_all(
         ctx: &ScriptCtx<'_>,
         world_id: u32,
-        origin: Vec2,
-        direction: Vec2,
+        origin: Vector2,
+        direction: Vector2,
         max_distance: f32,
         filter: PhysicsQueryFilter2D,
     ) -> Vec<PhysicsHit2D> {
@@ -105,9 +105,9 @@ impl Physics2D {
     pub fn circle_cast(
         ctx: &ScriptCtx<'_>,
         world_id: u32,
-        origin: Vec2,
+        origin: Vector2,
         radius: f32,
-        direction: Vec2,
+        direction: Vector2,
         max_distance: f32,
         filter: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
@@ -123,10 +123,10 @@ impl Physics2D {
     pub fn box_cast(
         ctx: &ScriptCtx<'_>,
         world_id: u32,
-        center: Vec2,
-        half_extents: Vec2,
+        center: Vector2,
+        half_extents: Vector2,
         angle: f32,
-        direction: Vec2,
+        direction: Vector2,
         max_distance: f32,
         filter: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
@@ -142,9 +142,9 @@ impl Physics2D {
         ctx: &ScriptCtx<'_>,
         world_id: u32,
         shape: &ColliderShape2D,
-        origin: Vec2,
+        origin: Vector2,
         angle: f32,
-        direction: Vec2,
+        direction: Vector2,
         max_distance: f32,
         filter: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
@@ -160,11 +160,11 @@ impl Physics2D {
         ctx: &ScriptCtx<'_>,
         world_id: u32,
         shape: &ColliderShape2D,
-        origin: Vec2,
+        origin: Vector2,
         angle: f32,
         skin_width: f32,
         filter: PhysicsQueryFilter2D,
-    ) -> Option<Vec2> {
+    ) -> Option<Vector2> {
         query(ctx, world_id, |world| {
             Some(world.depenetration(shape, origin, angle, skin_width, filter))
         })
@@ -174,7 +174,7 @@ impl Physics2D {
     pub fn check_circle(
         ctx: &ScriptCtx<'_>,
         world_id: u32,
-        center: Vec2,
+        center: Vector2,
         radius: f32,
         filter: PhysicsQueryFilter2D,
     ) -> bool {
@@ -186,8 +186,8 @@ impl Physics2D {
     pub fn check_box(
         ctx: &ScriptCtx<'_>,
         world_id: u32,
-        center: Vec2,
-        half_extents: Vec2,
+        center: Vector2,
+        half_extents: Vector2,
         angle: f32,
         filter: PhysicsQueryFilter2D,
     ) -> bool {
@@ -197,7 +197,7 @@ impl Physics2D {
     }
 
     /// Whether any collider contains `point`.
-    pub fn check_point(ctx: &ScriptCtx<'_>, world_id: u32, point: Vec2, filter: PhysicsQueryFilter2D) -> bool {
+    pub fn check_point(ctx: &ScriptCtx<'_>, world_id: u32, point: Vector2, filter: PhysicsQueryFilter2D) -> bool {
         query(ctx, world_id, |world| world.check_point(point, filter))
     }
 
@@ -205,7 +205,7 @@ impl Physics2D {
     pub fn overlap_circle(
         ctx: &ScriptCtx<'_>,
         world_id: u32,
-        center: Vec2,
+        center: Vector2,
         radius: f32,
         filter: PhysicsQueryFilter2D,
     ) -> Vec<PhysicsOverlap2D> {
@@ -217,8 +217,8 @@ impl Physics2D {
     pub fn overlap_box(
         ctx: &ScriptCtx<'_>,
         world_id: u32,
-        center: Vec2,
-        half_extents: Vec2,
+        center: Vector2,
+        half_extents: Vector2,
         angle: f32,
         filter: PhysicsQueryFilter2D,
     ) -> Vec<PhysicsOverlap2D> {
@@ -231,7 +231,7 @@ impl Physics2D {
     pub fn point_inside(
         ctx: &ScriptCtx<'_>,
         world_id: u32,
-        point: Vec2,
+        point: Vector2,
         filter: PhysicsQueryFilter2D,
     ) -> Vec<PhysicsOverlap2D> {
         query(ctx, world_id, |world| world.point_inside(point, filter))

@@ -1,11 +1,12 @@
 use super::*;
+use acacia_core::Vector3;
 
 #[test]
 fn box_footprint_has_four_segments() {
     let segments = footprint_segments(
         Vec3::ZERO,
         &ObstacleShape3D::Box {
-            half_extents: Vec3::splat(1.0),
+            half_extents: Vector3::splat(1.0),
         },
     );
     assert_eq!(segments.len(), 4);

@@ -1,5 +1,6 @@
 use super::*;
 use acacia_app::App;
+use acacia_core::Vector3;
 use acacia_ecs::FixedTimestep;
 use glam::Vec3;
 
@@ -34,7 +35,7 @@ fn plugin_runs_cloth_solver_in_fixed_update() {
         Cloth {
             solver_frequency: 1,
             use_gravity: true,
-            gravity: Vec3::new(0.0, -9.81, 0.0),
+            gravity: Vector3::new(0.0, -9.81, 0.0),
             particles: vec![ClothParticle::new(Vec3::new(0.0, 1.0, 0.0), 1.0)],
             ..Default::default()
         },
@@ -83,7 +84,7 @@ fn fixed_update_uses_fixed_timestep_delta() {
         Cloth {
             solver_frequency: 1,
             use_gravity: false,
-            external_acceleration: Vec3::new(0.0, -4.0, 0.0),
+            external_acceleration: Vector3::new(0.0, -4.0, 0.0),
             particles: vec![ClothParticle::new(Vec3::ZERO, 1.0)],
             ..Default::default()
         },

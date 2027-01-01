@@ -21,10 +21,10 @@ fn shape_to_query_capsule() {
 #[test]
 fn shape_to_query_box() {
     let shape = CharacterShape3D::Box {
-        half_extents: Vec3::ONE,
+        half_extents: Vector3::ONE,
     };
     let query = shape_to_query(&shape);
-    assert!(matches!(query, ColliderShape3D::Box { half_extents } if half_extents == Vec3::ONE));
+    assert!(matches!(query, ColliderShape3D::Box { half_extents } if half_extents == Vector3::ONE));
 }
 
 #[test]
@@ -41,7 +41,7 @@ fn character_move_3d_ignores_character_entity_in_world_queries() {
     world.add_component(character, Transform3D::identity());
     world
         .resource_mut::<CharacterMotionBuffer3D>()
-        .move_by(character, Vec3::new(0.5, 0.0, 0.0));
+        .move_by(character, Vector3::new(0.5, 0.0, 0.0));
 
     let mut system = character_move_3d.into_system();
     system.initialize(&mut world);
@@ -85,8 +85,8 @@ fn resolve_motion_forwards_self_entity_to_queries() {
 
     let _ = resolve_motion(
         &controller,
-        Vec3::ZERO,
-        Vec3::new(0.5, 0.0, 0.0),
+        Vector3::ZERO,
+        Vector3::new(0.5, 0.0, 0.0),
         &physics_world,
         Some(entity),
     );
@@ -97,7 +97,13 @@ fn resolve_motion_forwards_self_entity_to_queries() {
         _ => false,
     }));
 
-    let _ = resolve_motion(&controller, Vec3::ZERO, Vec3::new(0.5, 0.0, 0.0), &physics_world, None);
+    let _ = resolve_motion(
+        &controller,
+        Vector3::ZERO,
+        Vector3::new(0.5, 0.0, 0.0),
+        &physics_world,
+        None,
+    );
     let recorded = queries.take();
     assert!(!recorded.is_empty());
     assert!(recorded.iter().all(|query| match query {

@@ -1,13 +1,11 @@
-use acacia_core::Entity;
-use acacia_core::engine::ToScript;
-use glam::Vec3;
+use acacia_core::{Entity, Vector3};
 use rapier3d::prelude::*;
 
 use crate::backend::RapierBackend3D;
 use acacia_physics_rapier::dim3::isometry_from_rapier;
 
-fn make_transform(pos: Vec3) -> acacia_ecs::Transform3D {
-    acacia_ecs::Transform3D::identity().with_local_position(pos.to_script())
+fn make_transform(pos: Vector3) -> acacia_ecs::Transform3D {
+    acacia_ecs::Transform3D::identity().with_local_position(pos)
 }
 
 #[test]
@@ -50,10 +48,10 @@ fn writeback_updates_dynamic_body_position() {
     let (pos, _) = isometry_from_rapier(rapier_body.position());
     assert!(pos.y < 10.0, "Body should have fallen, y was {}", pos.y);
 
-    let mut transform = make_transform(Vec3::new(0.0, 10.0, 0.0));
+    let mut transform = make_transform(Vector3::new(0.0, 10.0, 0.0));
     let (new_pos, new_rot) = isometry_from_rapier(rapier_body.position());
-    transform.set_local_position(new_pos.to_script());
-    transform.set_local_rotation(new_rot.to_script());
+    transform.set_local_position(new_pos);
+    transform.set_local_rotation(new_rot);
 
     assert!(transform.local_position().y < 10.0);
 }

@@ -1,8 +1,10 @@
 #![cfg(not(target_arch = "wasm32"))]
 
+use acacia_core::engine::ToGlam;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+use acacia_core::{Quaternion, Vector3};
 use acacia_ecs::world::World;
 use acacia_physics3d::{PhysicsSettings3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_rapier::RapierBackend3D;
@@ -13,7 +15,6 @@ use acacia_script_cs::test_harness::{
 use acacia_scripting_build::script_test_assembly::{ScriptTestAssemblyPaths, build_script_test_assembly};
 use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use glam::{Quat, Vec3};
 
 fn staged() -> &'static ScriptTestAssemblyPaths {
     static PATHS: OnceLock<ScriptTestAssemblyPaths> = OnceLock::new();
@@ -192,10 +193,14 @@ fn a_managed_script_sets_its_rigidbody_before_the_body_exists() {
 
     let rigidbody = *world.get_component::<Rigidbody3D>(entity).unwrap();
     assert_eq!((rigidbody.gravity_scale(), rigidbody.linear_damping()), (0.5, 0.25));
-    let global = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE);
+    let global = acacia_ecs::engine::world_transform_3d(
+        Vector3::ZERO.to_glam(),
+        Quaternion::IDENTITY.to_glam(),
+        Vector3::ONE.to_glam(),
+    );
     let mut physics = world.resource_mut::<PhysicsWorld3D>();
     assert!(!physics.has_body(entity), "the script ran before the body was built");
     physics.sync_entity(entity, &rigidbody, &global, None, &PhysicsSettings3D::default());
-    assert_eq!(physics.linear_velocity(entity), Some(Vec3::new(1.0, 2.0, 3.0)));
-    assert_eq!(physics.angular_velocity(entity), Some(Vec3::new(0.0, 4.0, 0.0)));
+    assert_eq!(physics.linear_velocity(entity), Some(Vector3::new(1.0, 2.0, 3.0)));
+    assert_eq!(physics.angular_velocity(entity), Some(Vector3::new(0.0, 4.0, 0.0)));
 }

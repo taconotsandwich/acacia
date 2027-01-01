@@ -1,6 +1,8 @@
+use acacia_core::engine::{ToGlam, glam_slice};
 use std::time::{Duration, Instant};
 
 use super::{ERROR_INVALID_HANDLE, ERROR_NO_WORLD, FFI_ERROR, FFI_TRUE, TRUNCATED};
+use acacia_core::Vector3;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::{Out, out_value};
 use acacia_navigation::agent_type::NavAgentTypeId;
@@ -14,17 +16,16 @@ use acacia_navigation3d_ffi::{
 };
 use acacia_scripting_core::FfiVec3;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use glam::Vec3;
 
 mod buffers;
 
 fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
     let cols = width + 1;
     let rows = depth + 1;
-    let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * rows);
+    let mut vertices: Vec<Vector3> = Vec::with_capacity(cols * rows);
     for r in 0..rows {
         for c in 0..cols {
-            vertices.push(Vec3::new(c as f32, 0.0, r as f32));
+            vertices.push(Vector3::new(c as f32, 0.0, r as f32));
         }
     }
     let idx = |c: usize, r: usize| -> u32 { (r * cols + c) as u32 };
@@ -67,8 +68,8 @@ fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
     }
 
     let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
-    let bvh = NavBvh::build(&polys, &vertices);
-    mesh.set_for_test(vertices, polys, area_ids, bvh);
+    let bvh = NavBvh::build(&polys, glam_slice(&vertices));
+    mesh.set_for_test(vertices.to_glam(), polys, area_ids, bvh);
     mesh
 }
 
@@ -285,7 +286,7 @@ fn ffi_is_reachable_within_nav_mesh_returns_true() {
 
 #[test]
 fn ffi_layout_size_align() {
-    // FfiNavMeshHit3D = 2*Vec3(12) + f32(4) + u32(4) + u32(4) = 36, align 4
+    // FfiNavMeshHit3D = 2*Vector3(12) + f32(4) + u32(4) + u32(4) = 36, align 4
     assert_eq!(std::mem::size_of::<FfiNavMeshHit3D>(), 36);
     assert_eq!(std::mem::align_of::<FfiNavMeshHit3D>(), 4);
 }

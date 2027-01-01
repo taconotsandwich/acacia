@@ -6,6 +6,8 @@
 //! matrix, which row vectors multiply, are the columns of the glam one. A
 //! conversion is at most a copy of the components.
 
+use alloc::vec::Vec;
+
 use glam::{Affine2, Affine3A, IVec2, IVec3, Mat4, Quat, Vec2, Vec3, Vec4};
 
 use crate::{BVec2, BVec3, Matrix3x2, Matrix4x4, Quaternion, Vector2, Vector2Int, Vector3, Vector3Int, Vector4};
@@ -125,6 +127,24 @@ impl<T: ToScript, const N: usize> ToScript for [T; N] {
     #[inline]
     fn to_script(self) -> Self::Script {
         self.map(T::to_script)
+    }
+}
+
+impl<T: ToGlam> ToGlam for Vec<T> {
+    type Glam = Vec<T::Glam>;
+
+    #[inline]
+    fn to_glam(self) -> Self::Glam {
+        self.into_iter().map(T::to_glam).collect()
+    }
+}
+
+impl<T: ToScript> ToScript for Vec<T> {
+    type Script = Vec<T::Script>;
+
+    #[inline]
+    fn to_script(self) -> Self::Script {
+        self.into_iter().map(T::to_script).collect()
     }
 }
 

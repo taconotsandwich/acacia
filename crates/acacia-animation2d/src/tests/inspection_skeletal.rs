@@ -9,7 +9,7 @@ use acacia_animation_core::{
 use acacia_app::{App, Time};
 use acacia_binary::typed_payload;
 use acacia_core::playback::{PLAYBACK_HISTORY_PAYLOAD, PlaybackHistoryEntry, PlaybackOwner};
-use acacia_core::{Asset, AssetId, Color, NodePose2D};
+use acacia_core::{Asset, AssetId, Color, NodePose2D, Vector2};
 use acacia_inspection::InspectionProvider;
 use acacia_loader::{AssetServer, Handle};
 use acacia_value::Value;
@@ -86,7 +86,7 @@ fn skeletal_inspection_records_tracks_deforms_graph_channels_montages_and_histor
             name: "root".into(),
             parent: None,
             length: 10.0,
-            setup: BonePose2D::new(NodePose2D::IDENTITY, Vec2::ZERO),
+            setup: BonePose2D::new(NodePose2D::IDENTITY, Vector2::ZERO),
             inherit: BoneInheritMode::Normal,
             skin_required: false,
         }],
@@ -112,8 +112,12 @@ fn skeletal_inspection_records_tracks_deforms_graph_channels_montages_and_histor
                 name: "cape_mesh".into(),
                 attachment: Attachment2D::Mesh(MeshAttachment2D {
                     sprite: AssetId::new(),
-                    uvs: vec![Vec2::ZERO, Vec2::X, Vec2::Y],
-                    vertices: VertexVertices2D::Local(vec![Vec2::ZERO, Vec2::new(10.0, 0.0), Vec2::new(0.0, 10.0)]),
+                    uvs: vec![Vector2::ZERO, Vector2::UNIT_X, Vector2::UNIT_Y],
+                    vertices: VertexVertices2D::Local(vec![
+                        Vector2::ZERO,
+                        Vector2::new(10.0, 0.0),
+                        Vector2::new(0.0, 10.0),
+                    ]),
                     indices: vec![0, 1, 2],
                     hull_vertex_count: 3,
                     color: Color::WHITE,

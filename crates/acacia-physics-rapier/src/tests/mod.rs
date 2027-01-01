@@ -24,9 +24,8 @@ fn max_toward_selects_larger_magnitude() {
 
 #[cfg(feature = "2d")]
 mod dim2_tests {
-    use acacia_core::{Entity, PhysicsEventPhase};
+    use acacia_core::{Entity, PhysicsEventPhase, Vector2};
     use acacia_physics_core::PhysicsLiveEntities;
-    use glam::Vec2;
     use rapier2d::prelude::{ColliderBuilder, Pose, QueryFilter, RigidBodyBuilder, SharedShape, Vector};
 
     use crate::dim2::{RapierCore, pose_from_pos_angle, vec2_from_rapier, vec2_to_rapier};
@@ -120,8 +119,8 @@ mod dim2_tests {
 
         let push = core.depenetrate_bvh(
             &SharedShape::ball(0.25),
-            &Pose::new(vec2_to_rapier(Vec2::new(0.0, 9.5)), 0.0),
-            Vec2::new(0.0, 9.5),
+            &Pose::new(vec2_to_rapier(Vector2::new(0.0, 9.5)), 0.0),
+            Vector2::new(0.0, 9.5),
             0.02,
             QueryFilter::default(),
         );
@@ -129,8 +128,8 @@ mod dim2_tests {
             push.y > 0.5,
             "expected upward push out of engulfed cuboid, got {push:?}"
         );
-        assert_eq!(vec2_from_rapier(vec2_to_rapier(Vec2::ONE)), Vec2::ONE);
-        let _ = pose_from_pos_angle(Vec2::ZERO, 0.0);
+        assert_eq!(vec2_from_rapier(vec2_to_rapier(Vector2::ONE)), Vector2::ONE);
+        let _ = pose_from_pos_angle(Vector2::ZERO, 0.0);
     }
 
     #[test]
@@ -241,7 +240,7 @@ mod dim2_tests {
 
             assert_eq!(
                 cols,
-                vec![(first, second, Vec2::new(4.0, 0.0))],
+                vec![(first, second, Vector2::new(4.0, 0.0))],
                 "`second` moves at 3 and `first` at -1, inserted second first: {second_inserted_first}"
             );
         }
@@ -266,21 +265,21 @@ mod dim2_tests {
         let gap_push = core.depenetrate_bvh(
             &shape,
             &Pose::translation(0.0, rest_y + skin),
-            Vec2::new(0.0, rest_y + skin),
+            Vector2::new(0.0, rest_y + skin),
             skin,
             QueryFilter::default(),
         );
-        assert_eq!(gap_push, Vec2::ZERO, "resting at skin gap must not push");
+        assert_eq!(gap_push, Vector2::ZERO, "resting at skin gap must not push");
 
         // Flush touching (zero penetration): no push.
         let flush_push = core.depenetrate_bvh(
             &shape,
             &Pose::translation(0.0, rest_y),
-            Vec2::new(0.0, rest_y),
+            Vector2::new(0.0, rest_y),
             skin,
             QueryFilter::default(),
         );
-        assert_eq!(flush_push, Vec2::ZERO, "flush contact must not push");
+        assert_eq!(flush_push, Vector2::ZERO, "flush contact must not push");
 
         // Shallow overlaps (0 < p <= skin_width) push out to the skin gap.
         for pen in [0.0001_f32, 0.001, 0.01, skin] {
@@ -288,7 +287,7 @@ mod dim2_tests {
             let push = core.depenetrate_bvh(
                 &shape,
                 &Pose::translation(0.0, y),
-                Vec2::new(0.0, y),
+                Vector2::new(0.0, y),
                 skin,
                 QueryFilter::default(),
             );
@@ -301,11 +300,11 @@ mod dim2_tests {
 
         // Rotated pose hitting the contact-manifold fallback transforms the local normal to world space.
         let horiz_capsule = SharedShape::capsule_x(0.5, 0.3);
-        let rot_pose = pose_from_pos_angle(Vec2::new(0.0, rest_y - 0.001), core::f32::consts::FRAC_PI_2);
+        let rot_pose = pose_from_pos_angle(Vector2::new(0.0, rest_y - 0.001), core::f32::consts::FRAC_PI_2);
         let rot_push = core.depenetrate_bvh(
             &horiz_capsule,
             &rot_pose,
-            Vec2::new(0.0, rest_y - 0.001),
+            Vector2::new(0.0, rest_y - 0.001),
             skin,
             QueryFilter::default(),
         );
@@ -317,13 +316,13 @@ mod dim2_tests {
 
         // Compound shape with a rotated subshape hitting the manifold fallback also transforms subshape normal.
         let compound = SharedShape::compound(vec![(
-            pose_from_pos_angle(Vec2::ZERO, core::f32::consts::FRAC_PI_2),
+            pose_from_pos_angle(Vector2::ZERO, core::f32::consts::FRAC_PI_2),
             SharedShape::capsule_x(0.5, 0.3),
         )]);
         let compound_push = core.depenetrate_bvh(
             &compound,
             &Pose::translation(0.0, rest_y - 0.001),
-            Vec2::new(0.0, rest_y - 0.001),
+            Vector2::new(0.0, rest_y - 0.001),
             skin,
             QueryFilter::default(),
         );
@@ -336,9 +335,8 @@ mod dim2_tests {
 
 #[cfg(feature = "3d")]
 mod dim3_tests {
-    use acacia_core::{Entity, PhysicsEventPhase};
+    use acacia_core::{Entity, PhysicsEventPhase, Vector3};
     use acacia_physics_core::PhysicsLiveEntities;
-    use glam::Vec3;
     use rapier3d::prelude::{ColliderBuilder, FixedJoint, Pose, QueryFilter, RigidBodyBuilder, SharedShape, Vector};
 
     use crate::dim3::{RapierCore, isometry_to_rapier, vec3_from_rapier};
@@ -488,7 +486,7 @@ mod dim3_tests {
         let push = core.depenetrate_bvh(
             &SharedShape::ball(0.25),
             &Pose::translation(0.0, 9.5, 0.0),
-            Vec3::new(0.0, 9.5, 0.0),
+            Vector3::new(0.0, 9.5, 0.0),
             0.02,
             QueryFilter::default(),
         );
@@ -619,21 +617,21 @@ mod dim3_tests {
         let gap_push = core.depenetrate_bvh(
             &shape,
             &Pose::translation(0.0, rest_y + skin, 0.0),
-            Vec3::new(0.0, rest_y + skin, 0.0),
+            Vector3::new(0.0, rest_y + skin, 0.0),
             skin,
             QueryFilter::default(),
         );
-        assert_eq!(gap_push, Vec3::ZERO, "resting at skin gap must not push");
+        assert_eq!(gap_push, Vector3::ZERO, "resting at skin gap must not push");
 
         // Flush touching (zero penetration): no push.
         let flush_push = core.depenetrate_bvh(
             &shape,
             &Pose::translation(0.0, rest_y, 0.0),
-            Vec3::new(0.0, rest_y, 0.0),
+            Vector3::new(0.0, rest_y, 0.0),
             skin,
             QueryFilter::default(),
         );
-        assert_eq!(flush_push, Vec3::ZERO, "flush contact must not push");
+        assert_eq!(flush_push, Vector3::ZERO, "flush contact must not push");
 
         // Shallow overlaps (0 < p <= skin_width) push out to the skin gap.
         for pen in [0.0001_f32, 0.001, 0.01, skin] {
@@ -641,7 +639,7 @@ mod dim3_tests {
             let push = core.depenetrate_bvh(
                 &shape,
                 &Pose::translation(0.0, y, 0.0),
-                Vec3::new(0.0, y, 0.0),
+                Vector3::new(0.0, y, 0.0),
                 skin,
                 QueryFilter::default(),
             );
@@ -655,13 +653,13 @@ mod dim3_tests {
         // Rotated pose hitting the contact-manifold fallback transforms the local normal to world space.
         let horiz_capsule = SharedShape::capsule_x(0.5, 0.3);
         let rot_pose = isometry_to_rapier(
-            Vec3::new(0.0, rest_y - 0.001, 0.0),
-            glam::Quat::from_rotation_z(core::f32::consts::FRAC_PI_2),
+            Vector3::new(0.0, rest_y - 0.001, 0.0),
+            acacia_core::Quaternion::create_from_axis_angle(Vector3::UNIT_Z, core::f32::consts::FRAC_PI_2),
         );
         let rot_push = core.depenetrate_bvh(
             &horiz_capsule,
             &rot_pose,
-            Vec3::new(0.0, rest_y - 0.001, 0.0),
+            Vector3::new(0.0, rest_y - 0.001, 0.0),
             skin,
             QueryFilter::default(),
         );

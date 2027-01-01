@@ -1,15 +1,13 @@
 //! `character_move_2d` — kinematic character motion resolution powered by
 //! [`acacia_physics_core::resolve_character_motion`].
 
-use acacia_core::Entity;
-use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Entity, Vector2};
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::{Active, Deactivated, IncludeInactive, Transform2D};
 use acacia_physics_core::{
     CharacterHit, CharacterMotionBuffer2D, CharacterWorldQuery, CollisionFlags, PhysicsLayerMask,
     clear_deactivated_controller_state, resolve_character_motion, update_character_controller_state,
 };
-use glam::Vec2;
 
 use crate::components::{CharacterController2D, CharacterShape2D, Rigidbody2D, WorldId2D};
 use crate::queries::PhysicsQueryFilter2D;
@@ -40,15 +38,15 @@ impl WorldQuery2D<'_> {
     }
 }
 
-impl CharacterWorldQuery<Vec2> for WorldQuery2D<'_> {
+impl CharacterWorldQuery<Vector2> for WorldQuery2D<'_> {
     fn depenetration(
         &self,
         shape: &CharacterShape2D,
-        position: Vec2,
+        position: Vector2,
         skin_width: f32,
         layers: u32,
         ignore: Option<Entity>,
-    ) -> Vec2 {
+    ) -> Vector2 {
         self.0.depenetration(
             &shape_to_query(shape),
             position,
@@ -61,12 +59,12 @@ impl CharacterWorldQuery<Vec2> for WorldQuery2D<'_> {
     fn shape_cast(
         &self,
         shape: &CharacterShape2D,
-        origin: Vec2,
-        direction: Vec2,
+        origin: Vector2,
+        direction: Vector2,
         max_distance: f32,
         layers: u32,
         ignore: Option<Entity>,
-    ) -> Option<CharacterHit<Vec2>> {
+    ) -> Option<CharacterHit<Vector2>> {
         self.0
             .shape_cast(
                 &shape_to_query(shape),
@@ -87,11 +85,11 @@ impl CharacterWorldQuery<Vec2> for WorldQuery2D<'_> {
 #[doc(hidden)]
 pub fn resolve_motion(
     controller: &CharacterController2D,
-    start_position: Vec2,
-    motion: Vec2,
+    start_position: Vector2,
+    motion: Vector2,
     physics_world: &PhysicsWorld2D,
     self_entity: Option<Entity>,
-) -> (Vec2, CollisionFlags, Option<Entity>, Vec2) {
+) -> (Vector2, CollisionFlags, Option<Entity>, Vector2) {
     resolve_character_motion(
         controller,
         start_position,
@@ -120,38 +118,38 @@ pub fn character_move_2d(
     motion_buffer.aggregate_motions();
 
     for (entity, mut controller, mut transform, rb) in query.iter_mut() {
-        let motion = motion_buffer.motion_map.remove(&entity).unwrap_or(Vec2::ZERO);
+        let motion = motion_buffer.motion_map.remove(&entity).unwrap_or(Vector2::ZERO);
         let world_id = rb.map(|r| WorldId2D(r.world_id())).unwrap_or_default();
         let Some(physics_world) = physics_worlds.get(world_id) else {
-            let new_position = transform.local_position().to_glam() + motion;
+            let new_position = transform.local_position() + motion;
             update_character_controller_state(
                 &mut controller,
-                transform.local_position().to_glam(),
+                transform.local_position(),
                 new_position,
                 CollisionFlags::NONE,
                 None,
-                Vec2::ZERO,
+                Vector2::ZERO,
             );
-            transform.set_local_position(new_position.to_script());
+            transform.set_local_position(new_position);
             continue;
         };
 
         let (new_position, flags, ground_entity, ground_normal) = resolve_motion(
             &controller,
-            transform.local_position().to_glam(),
+            transform.local_position(),
             motion,
             physics_world,
             Some(entity),
         );
         update_character_controller_state(
             &mut controller,
-            transform.local_position().to_glam(),
+            transform.local_position(),
             new_position,
             flags,
             ground_entity,
             ground_normal,
         );
-        transform.set_local_position(new_position.to_script());
+        transform.set_local_position(new_position);
     }
     motion_buffer.motion_map.clear();
 }

@@ -1,9 +1,9 @@
 //! `Collider2D` component and its `ColliderShape2D`.
 
-use glam::Vec2;
+use acacia_core::Vector2;
 use serde::{Deserialize, Serialize};
 
-pub type Collider2D = acacia_physics_core::Collider<Vec2, ColliderShape2D>;
+pub type Collider2D = acacia_physics_core::Collider<Vector2, ColliderShape2D>;
 
 /// The shape of a [`Collider2D`]; physics queries take the same shapes.
 ///
@@ -27,17 +27,17 @@ pub type Collider2D = acacia_physics_core::Collider<Vec2, ColliderShape2D>;
 #[non_exhaustive]
 pub enum ColliderShape2D {
     Circle { radius: f32 },
-    Box { half_extents: Vec2 },
+    Box { half_extents: Vector2 },
     Capsule { half_height: f32, radius: f32 },
-    Polygon { vertices: Vec<Vec2> },
-    Edge { points: Vec<Vec2> },
+    Polygon { vertices: Vec<Vector2> },
+    Edge { points: Vec<Vector2> },
 }
 
 /// A unit square, the shape a collider starts with.
 impl Default for ColliderShape2D {
     fn default() -> Self {
         Self::Box {
-            half_extents: Vec2::splat(0.5),
+            half_extents: Vector2::splat(0.5),
         }
     }
 }

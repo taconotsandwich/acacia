@@ -88,11 +88,13 @@ fn slices_read_as_the_counterpart_without_a_copy() {
 }
 
 #[test]
-fn options_arrays_and_pairs_convert_what_they_hold() {
+fn options_sequences_and_pairs_convert_what_they_hold() {
     assert_eq!(Some(Vector2::ONE).to_glam(), Some(Vec2::ONE));
     assert_eq!(None::<Vec3>.to_script(), None);
     assert_eq!([Vec2::X, Vec2::Y].to_script(), [Vector2::UNIT_X, Vector2::UNIT_Y]);
     assert_eq!([Vector2::UNIT_X].to_glam(), [Vec2::X]);
+    assert_eq!(vec![Vec2::X, Vec2::Y].to_script(), [Vector2::UNIT_X, Vector2::UNIT_Y]);
+    assert_eq!(vec![Vector2::UNIT_X].to_glam(), [Vec2::X]);
     assert_eq!((Vec2::X, Vec3::Y).to_script(), (Vector2::UNIT_X, Vector3::UNIT_Y));
     assert_eq!((Vector2::UNIT_X, Vector3::UNIT_Y).to_glam(), (Vec2::X, Vec3::Y));
 }

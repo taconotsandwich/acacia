@@ -1,3 +1,4 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::{HashMap, HashSet};
 
 #[cfg(feature = "physics")]
@@ -188,8 +189,8 @@ pub(crate) fn animation_drive_physics(
         if cache.body_types.get(&body) == Some(&BodyType::Kinematic)
             && let Some((position, rotation)) = target
         {
-            physics.move_position(body, *position);
-            physics.move_rotation(body, *rotation);
+            physics.move_position(body, position.to_script());
+            physics.move_rotation(body, rotation.to_script());
         }
     }
     for (entity, message) in &reports {
@@ -246,6 +247,7 @@ pub(crate) fn animation_blend_physics(
                     && body_targets.get(&body).is_some_and(Option::is_some))
                 .then(|| physics.body_pose(body))
                 .flatten()
+                .to_glam()
             },
             &mut scratch.blended,
             &mut scratch.model,

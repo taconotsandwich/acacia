@@ -1,6 +1,7 @@
 //! Polygon baking in the XY plane.
 
-use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, glam_slice, script_slice};
+use acacia_core::{Entity, Vector2};
 use acacia_ecs::World;
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
 use acacia_navigation::area::{AREA_NOT_WALKABLE, MAX_AREAS, NavAreaId};
@@ -73,8 +74,8 @@ impl NavMeshBuilder2D {
         Self::default()
     }
 
-    pub fn add_outline(&mut self, points: &[Vec2], area: NavAreaId) {
-        self.add_filtered_outline(points, area, &[]);
+    pub fn add_outline(&mut self, points: &[Vector2], area: NavAreaId) {
+        self.add_filtered_outline(glam_slice(points), area, &[]);
     }
 
     pub(crate) fn add_filtered_outline(&mut self, points: &[Vec2], area: NavAreaId, agents: &[NavAgentTypeId]) {
@@ -85,24 +86,27 @@ impl NavMeshBuilder2D {
         });
     }
 
-    pub fn add_obstacle_circle(&mut self, center: Vec2, radius: f32) {
-        self.obstructions.push(Obstruction::Circle { center, radius });
+    pub fn add_obstacle_circle(&mut self, center: Vector2, radius: f32) {
+        self.obstructions.push(Obstruction::Circle {
+            center: center.to_glam(),
+            radius,
+        });
     }
 
-    pub fn add_obstacle_box(&mut self, center: Vec2, half_extents: Vec2, rotation: f32) {
+    pub fn add_obstacle_box(&mut self, center: Vector2, half_extents: Vector2, rotation: f32) {
         self.obstructions.push(Obstruction::Box {
-            center,
-            half_extents,
+            center: center.to_glam(),
+            half_extents: half_extents.to_glam(),
             rotation,
         });
     }
 
-    pub fn add_obstacle_polygon(&mut self, points: &[Vec2]) {
-        self.obstructions.push(Obstruction::Polygon(points.to_vec()));
+    pub fn add_obstacle_polygon(&mut self, points: &[Vector2]) {
+        self.obstructions.push(Obstruction::Polygon(points.to_vec().to_glam()));
     }
 
-    pub fn add_obstacle_polyline(&mut self, points: &[Vec2]) {
-        self.obstructions.push(Obstruction::Polyline(points.to_vec()));
+    pub fn add_obstacle_polyline(&mut self, points: &[Vector2]) {
+        self.obstructions.push(Obstruction::Polyline(points.to_vec().to_glam()));
     }
 
     pub(crate) fn add_sources(&mut self, world: &World, root: Entity) {
@@ -111,10 +115,13 @@ impl NavMeshBuilder2D {
 
     pub(crate) fn add_source(&mut self, source: &NavMeshSource2D, transform: Affine2) {
         for outline in &source.outlines {
-            self.add_outline(&transform_points(&outline.points, transform), NavAreaId(outline.area));
+            self.add_outline(
+                script_slice(&transform_points(&outline.points, transform)),
+                NavAreaId(outline.area),
+            );
         }
         for points in &source.obstructions {
-            self.add_obstacle_polygon(&transform_points(points, transform));
+            self.add_obstacle_polygon(script_slice(&transform_points(points, transform)));
         }
     }
 

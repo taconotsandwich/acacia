@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::{Quaternion, Vector3};
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::NavAreaId;
 
@@ -17,10 +18,10 @@ fn area_modifier_covering_zero_percent_leaves_mesh_unchanged() {
     builder_b.add_area_modifier(BakeAreaModifier {
         area: NavAreaId(3),
         shape: AreaModifierShape::Box {
-            half_extents: Vec3::splat(0.5),
+            half_extents: Vector3::splat(0.5),
         },
-        transform_pos: Vec3::new(100.0, 0.0, 100.0),
-        transform_rot: Quat::IDENTITY,
+        transform_pos: Vector3::new(100.0, 0.0, 100.0),
+        transform_rot: Quaternion::IDENTITY,
     });
     let with_modifier =
         acacia_navigation3d::engine::builder_bake(&builder_b, &agent, &settings).expect("modifier bake");
@@ -39,10 +40,10 @@ fn area_modifier_covering_one_hundred_percent_marks_all_polygons() {
     builder.add_area_modifier(BakeAreaModifier {
         area: NavAreaId(5),
         shape: AreaModifierShape::Box {
-            half_extents: Vec3::splat(100.0),
+            half_extents: Vector3::splat(100.0),
         },
-        transform_pos: Vec3::ZERO,
-        transform_rot: Quat::IDENTITY,
+        transform_pos: Vector3::ZERO,
+        transform_rot: Quaternion::IDENTITY,
     });
     let agent = AgentType::default();
     let settings = NavMeshBakeSettings3D::default();
@@ -153,8 +154,8 @@ fn off_mesh_link_with_identical_start_end_does_not_create_zero_length_link() {
     let mut mesh = single_quad_nav_mesh();
     mesh.push_off_mesh_link(
         OffMeshLink::default()
-            .with_start(Vec3::new(1.0, 0.0, 1.0))
-            .with_end(Vec3::new(1.0, 0.0, 1.0))
+            .with_start(Vector3::new(1.0, 0.0, 1.0))
+            .with_end(Vector3::new(1.0, 0.0, 1.0))
             .with_bidirectional(true)
             .with_area(NavAreaId(2))
             .with_width(0.5)
@@ -163,7 +164,11 @@ fn off_mesh_link_with_identical_start_end_does_not_create_zero_length_link() {
     // The mesh still loads; queries on it must not panic.
     let mut world = NavigationWorld3D::new();
     acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), mesh);
-    let path = world.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(3.5, 0.0, 3.5), NavAgentTypeId(0));
+    let path = world.find_path(
+        Vector3::new(0.5, 0.0, 0.5),
+        Vector3::new(3.5, 0.0, 3.5),
+        NavAgentTypeId(0),
+    );
     for wp in path.waypoints() {
         assert!(wp.is_finite());
     }
@@ -174,8 +179,8 @@ fn off_mesh_link_far_from_nav_mesh_is_ignored_during_path() {
     let mut mesh = single_quad_nav_mesh();
     mesh.push_off_mesh_link(
         OffMeshLink::default()
-            .with_start(Vec3::new(1000.0, 0.0, 1000.0))
-            .with_end(Vec3::new(2000.0, 0.0, 2000.0))
+            .with_start(Vector3::new(1000.0, 0.0, 1000.0))
+            .with_end(Vector3::new(2000.0, 0.0, 2000.0))
             .with_bidirectional(false)
             .with_area(NavAreaId(2))
             .with_width(0.5)
@@ -183,7 +188,11 @@ fn off_mesh_link_far_from_nav_mesh_is_ignored_during_path() {
     );
     let mut world = NavigationWorld3D::new();
     acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), mesh);
-    let path = world.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(3.5, 0.0, 3.5), NavAgentTypeId(0));
+    let path = world.find_path(
+        Vector3::new(0.5, 0.0, 0.5),
+        Vector3::new(3.5, 0.0, 3.5),
+        NavAgentTypeId(0),
+    );
     // The link is unreachable; the path should land inside the quad.
     for wp in path.waypoints() {
         assert!(wp.x >= -0.5 && wp.x <= 4.5);
@@ -299,7 +308,7 @@ fn nav_mesh_area_modifier_default_is_box() {
     let m = NavMeshAreaModifier::default();
     match m.shape {
         AreaModifierShape::Box { half_extents } => {
-            assert_eq!(half_extents, Vec3::splat(1.0));
+            assert_eq!(half_extents, Vector3::splat(1.0));
         }
         AreaModifierShape::Sphere { .. } => panic!("default should be Box"),
     }

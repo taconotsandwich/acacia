@@ -1,3 +1,5 @@
+use acacia_core::Vector2;
+use acacia_core::engine::ToGlam;
 use acacia_ffi_abi::{SyncHandleTable, slice};
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::agent_type::NavAgentTypeId;
@@ -8,7 +10,6 @@ use acacia_navigation2d::{NavMeshBakeSettings2D, NavMeshBuilder2D, NavigationWor
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
-use glam::Vec2;
 
 use crate::agent::vec2_from_ffi;
 
@@ -59,7 +60,7 @@ pub extern "C" fn acacia_nav2d_builder_clear(handle: u64) -> bool {
     acacia_ffi_abi::guard(|| mutate(handle, NavMeshBuilder2D::clear))
 }
 
-unsafe fn points_from_ffi(ptr: *const FfiVec2, count: u32, minimum: usize) -> Option<Vec<Vec2>> {
+unsafe fn points_from_ffi(ptr: *const FfiVec2, count: u32, minimum: usize) -> Option<Vec<Vector2>> {
     // SAFETY: The caller forwards its readable pointer/count contract.
     let points = match unsafe { slice(ptr, count) } {
         Ok(points) => points,
@@ -126,7 +127,7 @@ pub extern "C" fn acacia_nav2d_builder_add_obstacle_box(
         let half_extents = vec2_from_ffi(half_extents);
         if !center.is_finite()
             || !half_extents.is_finite()
-            || half_extents.min_element() <= 0.0
+            || half_extents.to_glam().min_element() <= 0.0
             || !rotation.is_finite()
         {
             set_last_error("box requires finite geometry and positive half extents");

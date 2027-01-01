@@ -136,7 +136,7 @@ pub extern "C" fn acacia_animator2d_get_bone_local_pose(
                     out_position.write(to_ffi_vec2(pose.trs.position.to_glam()));
                     out_rotation.write(pose.trs.rotation);
                     out_scale.write(to_ffi_vec2(pose.trs.scale.to_glam()));
-                    out_shear.write(to_ffi_vec2(pose.shear));
+                    out_shear.write(to_ffi_vec2(pose.shear.to_glam()));
                 }
                 None => {
                     out_has.write(0);
@@ -235,7 +235,10 @@ pub extern "C" fn acacia_animator2d_set_bone_local_override(
             Ok(v) => v,
             Err(status) => return status,
         };
-        let pose = BonePose2D::new(NodePose2D::new(pos.to_script(), rotation, sc.to_script()), sh);
+        let pose = BonePose2D::new(
+            NodePose2D::new(pos.to_script(), rotation, sc.to_script()),
+            sh.to_script(),
+        );
         let bone = BoneIndex { value: bone };
         write_animator(
             Entity::from(entity),

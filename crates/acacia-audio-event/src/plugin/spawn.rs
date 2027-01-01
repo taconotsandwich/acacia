@@ -1,5 +1,7 @@
 use acacia_audio_mixer::state::options::{AudioPlacement, AudioPlayOptions};
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_core::engine::{ToGlam, ToScript};
+#[cfg(feature = "dimension-3d")]
 use acacia_core::{Quaternion, Vector3};
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

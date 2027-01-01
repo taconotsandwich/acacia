@@ -1,4 +1,5 @@
-use acacia_core::{AssetId, Entity};
+use acacia_core::engine::ToGlam;
+use acacia_core::{AssetId, Entity, Vector3};
 use acacia_ecs::Component;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -151,11 +152,11 @@ pub struct Cloth {
     /// Velocity damping factor, 0..1, default 0.0.
     pub(crate) damping: f32,
     /// Constant external acceleration applied to all particles (wind, etc.).
-    pub(crate) external_acceleration: Vec3,
+    pub(crate) external_acceleration: Vector3,
     /// Whether gravity is applied.
     pub(crate) use_gravity: bool,
     /// Gravity vector (only used when `use_gravity` is true).
-    pub(crate) gravity: Vec3,
+    pub(crate) gravity: Vector3,
     /// Surface friction coefficient, 0..1. The share of a contacting particle's
     /// motion along the collider surface that the contact rubs off; 0 (the
     /// default) leaves a contact frictionless.
@@ -227,9 +228,9 @@ impl Default for Cloth {
             stretch_stiffness: 1.0,
             bend_stiffness: 0.0,
             damping: 0.0,
-            external_acceleration: Vec3::ZERO,
+            external_acceleration: Vector3::ZERO,
             use_gravity: true,
-            gravity: Vec3::new(0.0, -9.81, 0.0),
+            gravity: Vector3::new(0.0, -9.81, 0.0),
             friction: 0.0,
             self_collision_distance: 0.0,
             world_collision_distance: 0.0,
@@ -304,19 +305,19 @@ impl Cloth {
     }
 
     /// Constant acceleration applied to every particle.
-    pub fn external_acceleration(&self) -> Vec3 {
+    pub fn external_acceleration(&self) -> Vector3 {
         self.external_acceleration
     }
 
     /// Set the constant acceleration; rejects a non-finite component.
-    pub fn set_external_acceleration(&mut self, value: Vec3) -> Result<(), ClothConfigError> {
-        let value = engine::check_set_external_acceleration(self, value)?;
+    pub fn set_external_acceleration(&mut self, value: Vector3) -> Result<(), ClothConfigError> {
+        let value = engine::check_set_external_acceleration(self, value.to_glam())?;
         engine::apply_set_external_acceleration(self, value);
         Ok(())
     }
 
     /// This cloth with the given constant acceleration.
-    pub fn with_external_acceleration(mut self, value: Vec3) -> Result<Self, ClothConfigError> {
+    pub fn with_external_acceleration(mut self, value: Vector3) -> Result<Self, ClothConfigError> {
         self.set_external_acceleration(value)?;
         Ok(self)
     }
@@ -339,19 +340,19 @@ impl Cloth {
     }
 
     /// Gravity applied to every particle while [`Self::use_gravity`] is on.
-    pub fn gravity(&self) -> Vec3 {
+    pub fn gravity(&self) -> Vector3 {
         self.gravity
     }
 
     /// Set the gravity vector; rejects a non-finite component.
-    pub fn set_gravity(&mut self, value: Vec3) -> Result<(), ClothConfigError> {
-        let value = engine::check_set_gravity(self, value)?;
+    pub fn set_gravity(&mut self, value: Vector3) -> Result<(), ClothConfigError> {
+        let value = engine::check_set_gravity(self, value.to_glam())?;
         engine::apply_set_gravity(self, value);
         Ok(())
     }
 
     /// This cloth with the given gravity vector.
-    pub fn with_gravity(mut self, value: Vec3) -> Result<Self, ClothConfigError> {
+    pub fn with_gravity(mut self, value: Vector3) -> Result<Self, ClothConfigError> {
         self.set_gravity(value)?;
         Ok(self)
     }

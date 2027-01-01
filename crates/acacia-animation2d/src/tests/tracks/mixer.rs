@@ -231,7 +231,7 @@ fn all_bone_and_slot_timelines_apply_setup_first_replace_and_add_blends() {
     // ScaleX opposite-sign blend (+1 -> -3 at alpha 0.5) -> -2.0;
     // ScaleY (2 -> 4 at 0.5 = 3.0) + Add (1.5 - 1.0 = +0.5) -> 3.5.
     assert_vec2_close(torso.trs.scale.to_glam(), Vec2::new(-2.0, 3.5), 1e-4);
-    assert_vec2_close(torso.shear, Vec2::new(0.3, 0.1), 1e-4);
+    assert_vec2_close(torso.shear.to_glam(), Vec2::new(0.3, 0.1), 1e-4);
     assert_eq!(pose.bone_inherit_mode(3), Some(BoneInheritMode::NoScale));
 
     // Multi-turn spin at t = 0.5 is PI, scaled by alpha = 0.5 -> PI / 2; step another 0.5s to t = 1.0 (TAU * 0.5 = PI)!
@@ -278,7 +278,10 @@ fn all_bone_and_slot_timelines_apply_setup_first_replace_and_add_blends() {
     pose.reset_to_setup_pose(&skel);
     pose.set_bone_local_pose(
         1,
-        BonePose2D::new(NodePose2D::new(Vector2::new(20.0, 20.0), 0.0, Vector2::ONE), Vec2::ZERO),
+        BonePose2D::new(
+            NodePose2D::new(Vector2::new(20.0, 20.0), 0.0, Vector2::ONE),
+            Vector2::ZERO,
+        ),
     );
     // Track 0 with First @ alpha 0.5 resets from setup: X = 0 + 10*0.5 = 5.0, Y = -10 + 10*0.5 = -5.0!
     proc_mixer
@@ -307,7 +310,10 @@ fn all_bone_and_slot_timelines_apply_setup_first_replace_and_add_blends() {
     // With Replace @ alpha 0.5, blends over procedural (20, 20) toward target (10, 0) -> (15, 10)!
     pose.set_bone_local_pose(
         1,
-        BonePose2D::new(NodePose2D::new(Vector2::new(20.0, 20.0), 0.0, Vector2::ONE), Vec2::ZERO),
+        BonePose2D::new(
+            NodePose2D::new(Vector2::new(20.0, 20.0), 0.0, Vector2::ONE),
+            Vector2::ZERO,
+        ),
     );
     proc_mixer
         .set_animation(

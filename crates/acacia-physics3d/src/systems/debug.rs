@@ -1,8 +1,6 @@
-use acacia_core::engine::ToGlam;
-use acacia_core::{BodyType, Entity};
+use acacia_core::{BodyType, Entity, Vector3};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Transform3D};
-use glam::Vec3;
 
 use crate::components::{CharacterController3D, CharacterShape3D, Collider3D, ColliderShape3D, Rigidbody3D};
 use crate::resources::debug::{DebugDrawBuffer, DebugDrawCommand, PhysicsDebugConfig, PhysicsDebugFlags};
@@ -47,8 +45,8 @@ pub fn physics_debug_draw(query: DebugQuery<'_>, config: Res<PhysicsDebugConfig>
     for (_entity, rb, collider, character, transform) in query.iter() {
         let body_type = rb.map(|r| r.body_type()).unwrap_or(BodyType::Static);
         let is_trigger = collider.is_some_and(|c| c.is_trigger());
-        let offset = collider.map_or(Vec3::ZERO, |c| c.offset());
-        let center = transform.local_position().to_glam() + offset;
+        let offset = collider.map_or(Vector3::ZERO, |c| c.offset());
+        let center = transform.local_position() + offset;
 
         if flags.contains(PhysicsDebugFlags::COLLIDER_SHAPES)
             && let Some(collider) = collider
@@ -103,7 +101,7 @@ pub fn physics_debug_draw(query: DebugQuery<'_>, config: Res<PhysicsDebugConfig>
             match &cc.shape {
                 CharacterShape3D::Capsule { half_height, radius } => {
                     buffer.push(DebugDrawCommand::WireCapsule {
-                        center: transform.local_position().to_glam(),
+                        center: transform.local_position(),
                         half_height: *half_height,
                         radius: *radius,
                         color: COLOR_CHARACTER,
@@ -111,7 +109,7 @@ pub fn physics_debug_draw(query: DebugQuery<'_>, config: Res<PhysicsDebugConfig>
                 }
                 CharacterShape3D::Box { half_extents } => {
                     buffer.push(DebugDrawCommand::WireCube {
-                        center: transform.local_position().to_glam(),
+                        center: transform.local_position(),
                         half_extents: *half_extents,
                         color: COLOR_CHARACTER,
                     });

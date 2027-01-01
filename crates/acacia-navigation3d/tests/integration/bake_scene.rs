@@ -57,7 +57,7 @@ fn unconfigured_agent_types_use_the_builtin_humanoid_but_explicit_lists_are_auth
     assert!(
         app.world
             .resource::<NavigationWorld3D>()
-            .sample_position(Vec3::new(4.0, 0.0, 4.0), 1.0, NavAgentTypeId(0))
+            .sample_position(Vector3::new(4.0, 0.0, 4.0), 1.0, NavAgentTypeId(0))
             .is_some()
     );
     app.world.resource_mut::<NavigationSettings>().agent_types = vec![AgentType {
@@ -73,7 +73,7 @@ fn unconfigured_agent_types_use_the_builtin_humanoid_but_explicit_lists_are_auth
     assert!(
         app.world
             .resource::<NavigationWorld3D>()
-            .sample_position(Vec3::new(4.0, 0.0, 4.0), 1.0, NavAgentTypeId(3))
+            .sample_position(Vector3::new(4.0, 0.0, 4.0), 1.0, NavAgentTypeId(3))
             .is_some()
     );
 }
@@ -96,7 +96,7 @@ fn scene_bake_collects_active_transformed_sources_static_obstacles_and_links() {
         obstacle,
         NavMeshObstacle3D::default()
             .with_shape(ObstacleShape3D::Box {
-                half_extents: Vec3::new(1.5, 2.0, 1.5),
+                half_extents: Vector3::new(1.5, 2.0, 1.5),
             })
             .with_carve(false),
     );
@@ -112,8 +112,8 @@ fn scene_bake_collects_active_transformed_sources_static_obstacles_and_links() {
     app.world.add_component(
         link_entity,
         OffMeshLink::default()
-            .with_start(Vec3::new(11.0, 0.0, 21.0))
-            .with_end(Vec3::new(17.0, 0.0, 27.0)),
+            .with_start(Vector3::new(11.0, 0.0, 21.0))
+            .with_end(Vector3::new(17.0, 0.0, 27.0)),
     );
     engine::bake_scene(&mut app.world, NavAgentTypeId(0)).unwrap();
     {

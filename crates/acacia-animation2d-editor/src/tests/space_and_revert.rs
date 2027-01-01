@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 use std::io::Cursor;
@@ -400,7 +401,7 @@ fn local_to_weighted_upgrade_preserves_integer_coords_binds_slot_bone_and_keeps_
     );
     let v2_cursor = influences.vertex(0).unwrap().len() + influences.vertex(1).unwrap().len();
     assert!(
-        (bind_positions[v2_cursor] - Vec2::new(-10.0, 0.0)).length() < 1e-4,
+        (bind_positions[v2_cursor].to_glam() - Vec2::new(-10.0, 0.0)).length() < 1e-4,
         "integer coordinates [-10, 0] must be preserved, got {:?}",
         bind_positions[v2_cursor]
     );

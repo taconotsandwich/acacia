@@ -7,7 +7,7 @@ use acacia_core::Entity;
 #[cfg(feature = "physics-2d")]
 use acacia_core::Resource;
 #[cfg(feature = "physics-2d")]
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, glam_slice, script_slice};
 use acacia_ecs::Component;
 #[cfg(feature = "physics-2d")]
 use acacia_ecs::{Active, Parent, World, WorldTransform2D};
@@ -191,7 +191,8 @@ fn sync_skeleton_colliders_impl(world: &mut World) {
 #[cfg(feature = "physics-2d")]
 fn apply_active_polygon(world: &mut World, entity: Entity, is_trigger: bool, vertices: &[Vec2]) {
     let existing = world.get_component::<Collider2D>(entity).map(|collider| {
-        let same_shape = matches!(collider.shape(), ColliderShape2D::Polygon { vertices: cur } if cur == vertices);
+        let same_shape =
+            matches!(collider.shape(), ColliderShape2D::Polygon { vertices: cur } if glam_slice(cur) == vertices);
         let same_trigger = collider.is_trigger() == is_trigger;
         (same_shape, same_trigger)
     });
@@ -203,7 +204,7 @@ fn apply_active_polygon(world: &mut World, entity: Entity, is_trigger: bool, ver
             {
                 if !same_shape {
                     collider.set_shape(ColliderShape2D::Polygon {
-                        vertices: vertices.to_vec(),
+                        vertices: script_slice(vertices).to_vec(),
                     });
                 }
                 if !same_trigger {
@@ -218,7 +219,7 @@ fn apply_active_polygon(world: &mut World, entity: Entity, is_trigger: bool, ver
                 entity,
                 Collider2D::default()
                     .with_shape(ColliderShape2D::Polygon {
-                        vertices: vertices.to_vec(),
+                        vertices: script_slice(vertices).to_vec(),
                     })
                     .with_is_trigger(is_trigger),
             );

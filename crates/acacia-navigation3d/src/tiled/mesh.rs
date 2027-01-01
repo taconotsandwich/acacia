@@ -1,9 +1,10 @@
+use acacia_core::engine::ToGlam;
+use acacia_core::{Aabb3D, Vector3};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Instant;
 
-use acacia_core::Aabb3D;
 use acacia_navigation::agent_type::NavAgentTypeId;
 use glam::Vec3;
 use hashbrown::{HashMap, HashSet};
@@ -344,11 +345,11 @@ impl TiledNavMesh {
 
     /// Lookup of all currently-loaded tiles whose world AABB overlaps the
     /// query AABB. The result is in deterministic (BTreeMap) order.
-    pub fn query_tiles_in_aabb(&self, min: Vec3, max: Vec3) -> Vec<TileCoord> {
+    pub fn query_tiles_in_aabb(&self, min: Vector3, max: Vector3) -> Vec<TileCoord> {
         let inner = self.inner_read();
         inner
             .tile_bvh
-            .query_aabb(min, max)
+            .query_aabb(min.to_glam(), max.to_glam())
             .into_iter()
             .filter_map(|leaf| inner.tile_bvh.coord_of(leaf))
             .collect()

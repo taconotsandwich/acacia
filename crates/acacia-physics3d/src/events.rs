@@ -1,9 +1,8 @@
-use acacia_core::{Entity, PhysicsEventPhase};
+use acacia_core::{Entity, PhysicsEventPhase, Vector3};
 use acacia_ecs::Event;
-use glam::Vec3;
 use smallvec::SmallVec;
 
-pub type ContactPoint3D = acacia_physics_core::ContactPoint<Vec3>;
+pub type ContactPoint3D = acacia_physics_core::ContactPoint<Vector3>;
 
 /// One event per touching pair and step, less the `Stay` of a pair whose
 /// bodies are all asleep or static ([`PhysicsEventPhase::Stay`]).
@@ -14,13 +13,13 @@ pub struct CollisionEvent3D {
     pub phase: PhysicsEventPhase,
     contacts: SmallVec<[ContactPoint3D; 4]>,
     pub total_normal_impulse: f32,
-    pub total_tangent_impulse: Vec3,
+    pub total_tangent_impulse: Vector3,
     /// The linear velocity of `entity_b`'s body minus that of `entity_a`'s
     /// body, at the start of the step that reported the contact: how fast
     /// `entity_b` moves as seen from `entity_a`. A collider without a body
     /// counts as still, and the `Exit` of a pair whose body was removed
     /// carries zero.
-    pub relative_velocity: Vec3,
+    pub relative_velocity: Vector3,
 }
 
 impl CollisionEvent3D {
@@ -34,8 +33,8 @@ impl CollisionEvent3D {
         phase: PhysicsEventPhase,
         contacts: SmallVec<[ContactPoint3D; 4]>,
         total_normal_impulse: f32,
-        total_tangent_impulse: Vec3,
-        relative_velocity: Vec3,
+        total_tangent_impulse: Vector3,
+        relative_velocity: Vector3,
     ) -> Self {
         Self {
             entity_a,

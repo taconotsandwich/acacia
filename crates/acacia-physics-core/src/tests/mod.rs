@@ -1,8 +1,7 @@
 use crate::*;
-use acacia_core::{CombineMode, Entity};
+use acacia_core::{CombineMode, Entity, Vector2, Vector3};
 use acacia_ecs::FixedTimestep;
 use acacia_ecs::component::Component;
-use glam::{Vec2, Vec3};
 use hashbrown::HashMap;
 
 mod clone;
@@ -47,8 +46,8 @@ fn joint_motor_and_component_names() {
     let motor = JointMotor::default();
     assert_eq!(motor.target_velocity, 0.0);
     assert_eq!(motor.max_force, f32::MAX);
-    assert_eq!(Joint::<Vec2, ()>::name(), "Joint2D");
-    assert_eq!(Joint::<Vec3, ()>::name(), "Joint3D");
+    assert_eq!(Joint::<Vector2, ()>::name(), "Joint2D");
+    assert_eq!(Joint::<Vector3, ()>::name(), "Joint3D");
     assert!(evaluate_joint_break(Some(10.0), None, 11.0, 0.0));
     assert!(evaluate_joint_break(None, Some(5.0), 0.0, 6.0));
     assert!(!evaluate_joint_break(Some(10.0), Some(5.0), 10.0, 5.0));
@@ -56,49 +55,49 @@ fn joint_motor_and_component_names() {
 
 #[test]
 fn character_controller_defaults_and_serde() {
-    assert_eq!(CharacterController::<Vec2>::name(), "CharacterController2D");
-    assert_eq!(CharacterController::<Vec3>::name(), "CharacterController3D");
-    let cc = CharacterController::<Vec3> {
+    assert_eq!(CharacterController::<Vector2>::name(), "CharacterController2D");
+    assert_eq!(CharacterController::<Vector3>::name(), "CharacterController3D");
+    let cc = CharacterController::<Vector3> {
         is_grounded: true,
-        ground_normal: Vec3::Y,
-        velocity: Vec3::ONE,
+        ground_normal: Vector3::UNIT_Y,
+        velocity: Vector3::ONE,
         ground_entity: Some(Entity::new(42, 1)),
         ..Default::default()
     };
     let json = serde_json::to_string(&cc).unwrap();
-    let back: CharacterController<Vec3> = serde_json::from_str(&json).unwrap();
+    let back: CharacterController<Vector3> = serde_json::from_str(&json).unwrap();
     assert!(!back.is_grounded);
-    assert_eq!(back.ground_normal, Vec3::ZERO);
-    assert_eq!(back.velocity, Vec3::ZERO);
+    assert_eq!(back.ground_normal, Vector3::ZERO);
+    assert_eq!(back.velocity, Vector3::ZERO);
     assert!(back.ground_entity.is_none());
 }
 
 #[test]
 fn force_buffer_and_motion_buffer_reuse_capacity() {
-    let mut fb = ForceBuffer::<Vec3, Vec3>::new();
+    let mut fb = ForceBuffer::<Vector3, Vector3>::new();
     fb.reserve_capacity(4);
     let fb_cap = fb.capacity();
     let e = Entity::new(1, 1);
-    fb.add_force(e, Vec3::Y);
-    fb.add_impulse(e, Vec3::X);
+    fb.add_force(e, Vector3::UNIT_Y);
+    fb.add_impulse(e, Vector3::UNIT_X);
     let drained: Vec<_> = fb.drain_entries().collect();
     assert_eq!(drained.len(), 2);
     assert_eq!(drained[0].entity(), e);
     assert!(fb.is_empty());
     assert_eq!(fb.capacity(), fb_cap);
 
-    let mut mb = CharacterMotionBuffer::<Vec2>::new();
+    let mut mb = CharacterMotionBuffer::<Vector2>::new();
     mb.motions.reserve(4);
     mb.motion_map.reserve(4);
     let m_cap = mb.motions.capacity();
     let map_cap = mb.motion_map.capacity();
     let second = Entity::new(2, 1);
-    mb.move_by(e, Vec2::X);
-    mb.move_by(e, Vec2::Y);
-    mb.move_by(second, Vec2::NEG_X);
+    mb.move_by(e, Vector2::UNIT_X);
+    mb.move_by(e, Vector2::UNIT_Y);
+    mb.move_by(second, -Vector2::UNIT_X);
     mb.aggregate_motions();
-    assert_eq!(mb.motion_map.get(&e), Some(&(Vec2::X + Vec2::Y)));
-    assert_eq!(mb.motion_map.get(&second), Some(&Vec2::NEG_X));
+    assert_eq!(mb.motion_map.get(&e), Some(&(Vector2::UNIT_X + Vector2::UNIT_Y)));
+    assert_eq!(mb.motion_map.get(&second), Some(&-Vector2::UNIT_X));
     assert_eq!(mb.motions.capacity(), m_cap);
     assert_eq!(mb.motion_map.capacity(), map_cap);
 }
@@ -150,20 +149,20 @@ struct MockFloorWorld {
     floor_entity: Entity,
 }
 
-impl CharacterWorldQuery<Vec2> for MockFloorWorld {
-    fn depenetration(&self, _: &CharacterShape<Vec2>, _: Vec2, _: f32, _: u32, _: Option<Entity>) -> Vec2 {
-        Vec2::ZERO
+impl CharacterWorldQuery<Vector2> for MockFloorWorld {
+    fn depenetration(&self, _: &CharacterShape<Vector2>, _: Vector2, _: f32, _: u32, _: Option<Entity>) -> Vector2 {
+        Vector2::ZERO
     }
 
     fn shape_cast(
         &self,
-        shape: &CharacterShape<Vec2>,
-        origin: Vec2,
-        direction: Vec2,
+        shape: &CharacterShape<Vector2>,
+        origin: Vector2,
+        direction: Vector2,
         max_distance: f32,
         _: u32,
         _: Option<Entity>,
-    ) -> Option<CharacterHit<Vec2>> {
+    ) -> Option<CharacterHit<Vector2>> {
         let half_ext_y = match *shape {
             CharacterShape::Capsule { half_height, radius } => half_height + radius,
             CharacterShape::Box { half_extents } => half_extents.y,
@@ -174,7 +173,7 @@ impl CharacterWorldQuery<Vec2> for MockFloorWorld {
             if dist >= 0.0 && dist <= max_distance {
                 return Some(CharacterHit {
                     entity: self.floor_entity,
-                    normal: Vec2::Y,
+                    normal: Vector2::UNIT_Y,
                     distance: dist,
                 });
             }
@@ -190,9 +189,9 @@ fn character_motion_does_not_snap_to_ground_while_rising() {
         floor_top: 0.0,
         floor_entity: floor,
     };
-    let controller = CharacterController::<Vec2> {
+    let controller = CharacterController::<Vector2> {
         shape: CharacterShape::Box {
-            half_extents: Vec2::splat(0.5),
+            half_extents: Vector2::splat(0.5),
         },
         skin_width: 0.01,
         snap_to_ground: 0.25,
@@ -200,15 +199,25 @@ fn character_motion_does_not_snap_to_ground_while_rising() {
     };
 
     // Moving slightly upward must stay ungrounded instead of snapping back down.
-    let (up_pos, up_flags, up_ground, _) =
-        resolve_character_motion(&controller, Vec2::new(0.0, 0.55), Vec2::new(0.0, 0.05), &world, None);
+    let (up_pos, up_flags, up_ground, _) = resolve_character_motion(
+        &controller,
+        Vector2::new(0.0, 0.55),
+        Vector2::new(0.0, 0.05),
+        &world,
+        None,
+    );
     assert!(!up_flags.contains(CollisionFlags::BELOW));
     assert!(up_ground.is_none());
     assert!(up_pos.y > 0.59);
 
     // Moving purely laterally still snaps down to the floor.
-    let (lat_pos, lat_flags, lat_ground, _) =
-        resolve_character_motion(&controller, Vec2::new(0.0, 0.6), Vec2::new(0.2, 0.0), &world, None);
+    let (lat_pos, lat_flags, lat_ground, _) = resolve_character_motion(
+        &controller,
+        Vector2::new(0.0, 0.6),
+        Vector2::new(0.2, 0.0),
+        &world,
+        None,
+    );
     assert!(lat_flags.contains(CollisionFlags::BELOW));
     assert_eq!(lat_ground, Some(floor));
     assert!(lat_pos.y < 0.6);
@@ -227,10 +236,10 @@ fn collision_flags_bits_and_force_mode_add() {
     assert!(flags.contains(CollisionFlags::SIDES));
     assert!(!flags.contains(CollisionFlags::ABOVE));
 
-    let mut fb = ForceBuffer::<Vec2, f32>::new();
+    let mut fb = ForceBuffer::<Vector2, f32>::new();
     let e = Entity::new(5, 1);
-    fb.add_force(e, Vec2::X);
-    fb.add_impulse(e, Vec2::Y);
+    fb.add_force(e, Vector2::UNIT_X);
+    fb.add_impulse(e, Vector2::UNIT_Y);
     let entries = fb.drain();
     assert_eq!(entries.len(), 2);
     assert!(matches!(entries[0], ForceEntry::Force { .. }));
@@ -239,10 +248,10 @@ fn collision_flags_bits_and_force_mode_add() {
 
 #[test]
 fn collider_binary_value_round_trip() {
-    let collider = Collider::<Vec2, f32>::default()
+    let collider = Collider::<Vector2, f32>::default()
         .with_shape(0.25)
         .with_filter(acacia_ecs::CollisionFilter { membership: 2, mask: 6 })
-        .with_offset(Vec2::new(1.0, 2.0))
+        .with_offset(Vector2::new(1.0, 2.0))
         .with_is_trigger(true)
         .with_friction(0.7)
         .with_restitution(0.4)
@@ -251,13 +260,13 @@ fn collider_binary_value_round_trip() {
         .with_density(2.5)
         .with_contact_skin(0.01);
     let value = acacia_binary::to_value(collider.clone()).expect("serialize");
-    let back: Collider<Vec2, f32> = acacia_binary::from_value(value).expect("deserialize");
+    let back: Collider<Vector2, f32> = acacia_binary::from_value(value).expect("deserialize");
     assert_eq!(collider, back);
 }
 
 #[test]
 fn collider_defaults_match_the_default_material() {
-    let collider = Collider::<Vec3, f32>::default();
+    let collider = Collider::<Vector3, f32>::default();
     let material = PhysicsMaterial::default();
     assert_eq!(collider.shape(), &0.0);
     assert!(!collider.is_trigger());
@@ -266,14 +275,14 @@ fn collider_defaults_match_the_default_material() {
     assert_eq!(collider.friction_combine(), material.friction_combine);
     assert_eq!(collider.restitution_combine(), material.restitution_combine);
     assert_eq!(collider.filter(), acacia_ecs::CollisionFilter::default());
-    assert_eq!(collider.offset(), Vec3::ZERO);
+    assert_eq!(collider.offset(), Vector3::ZERO);
     assert_eq!(collider.density(), 1.0);
     assert_eq!(collider.contact_skin(), 0.0);
 }
 
 #[test]
 fn collider_setters_write_what_the_getters_read() {
-    let mut collider = Collider::<Vec3, f32>::default();
+    let mut collider = Collider::<Vector3, f32>::default();
     collider.set_shape(3.0);
     collider.set_is_trigger(true);
     collider.set_friction(0.2);
@@ -281,7 +290,7 @@ fn collider_setters_write_what_the_getters_read() {
     collider.set_friction_combine(CombineMode::Minimum);
     collider.set_restitution_combine(CombineMode::Maximum);
     collider.set_filter(acacia_ecs::CollisionFilter { membership: 4, mask: 8 });
-    collider.set_offset(Vec3::ONE);
+    collider.set_offset(Vector3::ONE);
     collider.set_density(4.0);
     collider.set_contact_skin(0.05);
     assert_eq!(collider.shape(), &3.0);
@@ -294,18 +303,18 @@ fn collider_setters_write_what_the_getters_read() {
         collider.filter(),
         acacia_ecs::CollisionFilter { membership: 4, mask: 8 }
     );
-    assert_eq!(collider.offset(), Vec3::ONE);
+    assert_eq!(collider.offset(), Vector3::ONE);
     assert_eq!(collider.density(), 4.0);
     assert_eq!(collider.contact_skin(), 0.05);
 }
 
 #[test]
 fn collider_and_joint_names_follow_the_dimension() {
-    assert_eq!(<Collider<Vec2, f32> as Component>::name(), "Collider2D");
-    assert_eq!(<Collider<Vec3, f32> as Component>::name(), "Collider3D");
-    assert_eq!(<Joint<Vec2, f32> as Component>::name(), "Joint2D");
-    assert_eq!(<Joint<Vec3, f32> as Component>::name(), "Joint3D");
-    assert!(enableable::<Collider<Vec3, f32>>());
+    assert_eq!(<Collider<Vector2, f32> as Component>::name(), "Collider2D");
+    assert_eq!(<Collider<Vector3, f32> as Component>::name(), "Collider3D");
+    assert_eq!(<Joint<Vector2, f32> as Component>::name(), "Joint2D");
+    assert_eq!(<Joint<Vector3, f32> as Component>::name(), "Joint3D");
+    assert!(enableable::<Collider<Vector3, f32>>());
 }
 
 fn enableable<T: Component>() -> bool {
@@ -316,23 +325,23 @@ fn enableable<T: Component>() -> bool {
 fn joint_setters_write_what_the_getters_read_and_break_joint_breaks_it() {
     let a = Entity::new(1, 0);
     let b = Entity::new(2, 0);
-    let mut joint = Joint::<Vec3, f32>::default();
+    let mut joint = Joint::<Vector3, f32>::default();
     assert_eq!(joint.body_a(), Entity::PLACEHOLDER);
     assert_eq!(joint.body_b(), Entity::PLACEHOLDER);
     assert!(!joint.broken());
     joint.set_body_a(a);
     joint.set_body_b(b);
     joint.set_kind(2.0);
-    joint.set_anchor_a(Vec3::X);
-    joint.set_anchor_b(Vec3::Y);
+    joint.set_anchor_a(Vector3::UNIT_X);
+    joint.set_anchor_b(Vector3::UNIT_Y);
     joint.set_break_force(Some(5.0));
     joint.set_break_torque(Some(6.0));
     joint.set_enable_collision(true);
     assert_eq!(joint.body_a(), a);
     assert_eq!(joint.body_b(), b);
     assert_eq!(joint.kind(), &2.0);
-    assert_eq!(joint.anchor_a(), Vec3::X);
-    assert_eq!(joint.anchor_b(), Vec3::Y);
+    assert_eq!(joint.anchor_a(), Vector3::UNIT_X);
+    assert_eq!(joint.anchor_b(), Vector3::UNIT_Y);
     assert_eq!(joint.break_force(), Some(5.0));
     assert_eq!(joint.break_torque(), Some(6.0));
     assert!(joint.enable_collision());
