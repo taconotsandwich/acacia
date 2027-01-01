@@ -17,10 +17,7 @@ public readonly struct NearestResult3D<T>
     /// <summary>The squared Euclidean distance from the query point to <see cref="Position"/>.</summary>
     public float DistanceSq { get; }
 
-    /// <summary>
-    /// Construct a result. Intended for use by the wrapper layer; callers receive these from query methods.
-    /// </summary>
-    public NearestResult3D(T value, Vector3 position, float distanceSq)
+    internal NearestResult3D(T value, Vector3 position, float distanceSq)
     {
         Value = value;
         Position = position;

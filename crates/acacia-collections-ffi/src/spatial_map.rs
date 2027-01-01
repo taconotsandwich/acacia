@@ -1,3 +1,5 @@
+use std::num::NonZeroU32;
+
 use crate::ffi_types::{
     FfiAabb3D, FfiFrustum, FfiNearestResult2D, FfiNearestResult3D, FfiRayHit, FfiRect, FfiSpatialHandle,
 };
@@ -40,15 +42,14 @@ pub extern "C" fn acacia_collections_spatial_map3d_new(
         if !validate_aabb(bounds) {
             return 0;
         }
-        if max_leaf_elements == 0 {
+        let Some(max_leaf_elements) = NonZeroU32::new(max_leaf_elements) else {
             set_last_error("max leaf elements must be positive");
             return 0;
-        }
-        let config = SpatialMapConfig3D {
-            bounds: aabb_from_ffi(bounds),
-            max_leaf_elements,
-            max_depth,
         };
+        let config = SpatialMapConfig3D::default()
+            .with_bounds(aabb_from_ffi(bounds))
+            .with_max_leaf_elements(max_leaf_elements)
+            .with_max_depth(max_depth);
         MAPS.insert_or_error(SpatialMap3D::new(config), "every container handle is in use")
     })
 }
@@ -152,17 +153,21 @@ pub extern "C" fn acacia_collections_spatial_map3d_remove(
     })
 }
 
-/// Update the AABB of an existing element. No-op for stale element handles
-/// or a `map` that is not live.
+/// Update the AABB of an existing element. Returns whether the element was
+/// found: `false` for a stale element handle, an invalid AABB (with the
+/// last error set) or a `map` that is not live, which change nothing.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_spatial_map3d_update(map: u64, handle: FfiSpatialHandle, new_aabb: FfiAabb3D) {
+pub extern "C" fn acacia_collections_spatial_map3d_update(
+    map: u64,
+    handle: FfiSpatialHandle,
+    new_aabb: FfiAabb3D,
+) -> bool {
     acacia_ffi_abi::guard(|| {
         MAPS.with_mut(map, |map| {
-            if validate_aabb(new_aabb) {
-                map.update(spatial_handle_from_ffi(handle), aabb_from_ffi(new_aabb));
-            }
-        });
+            validate_aabb(new_aabb) && map.update(spatial_handle_from_ffi(handle), aabb_from_ffi(new_aabb))
+        })
+        .unwrap_or(false)
     })
 }
 
@@ -175,8 +180,8 @@ pub extern "C" fn acacia_collections_spatial_map3d_clear(map: u64) {
     })
 }
 
-/// Rebuild the map from its current live element set. Invalidates all
-/// outstanding element handles. No-op when `map` is not live.
+/// Rebuild the map from its current live element set. Every element
+/// handle stays good. No-op when `map` is not live.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map3d_rebuild(map: u64) {
@@ -435,15 +440,14 @@ pub extern "C" fn acacia_collections_spatial_map2d_new(bounds: FfiRect, max_leaf
         if !validate_rect(bounds) {
             return 0;
         }
-        if max_leaf_elements == 0 {
+        let Some(max_leaf_elements) = NonZeroU32::new(max_leaf_elements) else {
             set_last_error("max leaf elements must be positive");
             return 0;
-        }
-        let config = SpatialMapConfig2D {
-            bounds: rect_from_ffi(bounds),
-            max_leaf_elements,
-            max_depth,
         };
+        let config = SpatialMapConfig2D::default()
+            .with_bounds(rect_from_ffi(bounds))
+            .with_max_leaf_elements(max_leaf_elements)
+            .with_max_depth(max_depth);
         MAPS_2D.insert_or_error(SpatialMap2D::new(config), "every container handle is in use")
     })
 }
@@ -551,17 +555,22 @@ pub extern "C" fn acacia_collections_spatial_map2d_remove(
     })
 }
 
-/// Update the rectangle of an existing element. No-op for stale element
-/// handles, an invalid rectangle or a `map` that is not live.
+/// Update the rectangle of an existing element. Returns whether the element was
+/// found: `false` for a stale element handle, an invalid rectangle (with the
+/// last error set) or a `map` that is not live, which change nothing.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_spatial_map2d_update(map: u64, handle: FfiSpatialHandle, new_rect: FfiRect) {
+pub extern "C" fn acacia_collections_spatial_map2d_update(
+    map: u64,
+    handle: FfiSpatialHandle,
+    new_rect: FfiRect,
+) -> bool {
     acacia_ffi_abi::guard(|| {
-        MAPS_2D.with_mut(map, |map| {
-            if validate_rect(new_rect) {
-                map.update(spatial_handle_from_ffi(handle), rect_from_ffi(new_rect));
-            }
-        });
+        MAPS_2D
+            .with_mut(map, |map| {
+                validate_rect(new_rect) && map.update(spatial_handle_from_ffi(handle), rect_from_ffi(new_rect))
+            })
+            .unwrap_or(false)
     })
 }
 
@@ -574,8 +583,8 @@ pub extern "C" fn acacia_collections_spatial_map2d_clear(map: u64) {
     })
 }
 
-/// Rebuild the map from its current live element set. Invalidates all
-/// outstanding element handles. No-op when `map` is not live.
+/// Rebuild the map from its current live element set. Every element
+/// handle stays good. No-op when `map` is not live.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map2d_rebuild(map: u64) {

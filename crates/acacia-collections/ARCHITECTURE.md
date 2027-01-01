@@ -51,8 +51,8 @@ Package: `acacia-collections`. Zone: runtime.
   free list over the `parry2d` or `parry3d` `Bvh`; `build`, `empty`,
   `insert`, `insert_batch`, `remove`, `update`, `rebuild`.
 - Every multi-result query comes in two forms: one returns an iterator, and
-  its `_into` twin appends to a caller `Vec` and returns how many it
-  appended, so a hot path reuses one buffer.
+  its `_into` twin clears a caller `Vec`, fills it and returns how many
+  results there are, so a hot path reuses one buffer.
 - `NearestResult2D`, `NearestResult3D` and `RayHit`: a borrowed value with
   its squared distance or ray entry distance. A k-d tree's nearest result
   is a stored point; a map's or BVH's is the closest point of the nearest
@@ -60,10 +60,12 @@ Package: `acacia-collections`. Zone: runtime.
 
 ## Invariants and decisions
 
-1. Handles are generational: removing an element bumps its slot's
-   generation, so a stale handle returns `None` from `remove` and is
-   ignored by `update` instead of reaching the slot's next occupant.
-   A spatial map's `rebuild` invalidates every outstanding handle.
+1. Handles are generational: a slot's generation moves on when its next
+   element moves in, so a stale handle gets `None` from `remove` and
+   `false` from `update` instead of reaching the slot's next occupant.
+   Generations start at 1 and skip 0 when they wrap, so an all-zero handle
+   names nothing. `clear` keeps the slots and their generations, so it
+   makes every handle stale; `rebuild` keeps every handle good.
 2. A spatial map places an element in the deepest quadrant or octant whose
    single child contains it, so an element straddling a centre line or
    plane stays at the parent. Elements reaching past the root bounds stay

@@ -21,13 +21,12 @@ public sealed class SpatialMap2D<T> : IDisposable
     /// <summary>Create a map with the default <see cref="SpatialMapConfig2D"/>.</summary>
     /// <exception cref="InvalidOperationException">The native allocator returned null.</exception>
     public SpatialMap2D()
-        : this(new SpatialMapConfig2D()) { }
+        : this(default) { }
 
     /// <summary>Create a map whose quadtree subdivides as <paramref name="config"/> says.</summary>
     /// <exception cref="InvalidOperationException">The native allocator returned null.</exception>
     public SpatialMap2D(SpatialMapConfig2D config)
     {
-        ArgumentNullException.ThrowIfNull(config);
         ulong raw = NativeMethods.acacia_collections_spatial_map2d_new(
             config.Bounds.AsFfi(),
             (uint)config.MaxLeafElements,
@@ -117,11 +116,14 @@ public sealed class SpatialMap2D<T> : IDisposable
             }
         });
 
-    /// <summary>Update the rectangle of an existing element. No-op for stale handles.</summary>
-    public void Update(SpatialHandle handle, Rect newRect) => _handle.WithHandle(nameof(SpatialMap2D<T>), raw =>
+    /// <summary>
+    /// Move an element to <paramref name="newRect"/>. Returns whether it moved: <c>false</c> for a stale handle or an
+    /// inverted or non-finite rectangle, which change nothing.
+    /// </summary>
+    public bool Update(SpatialHandle handle, Rect newRect) => _handle.WithHandle(nameof(SpatialMap2D<T>), raw =>
         {
             var ffi = new FfiSpatialHandle { Index = handle.Index, Generation = handle.Generation };
-            NativeMethods.acacia_collections_spatial_map2d_update(raw, ffi, newRect.AsFfi());
+            return NativeMethods.acacia_collections_spatial_map2d_update(raw, ffi, newRect.AsFfi()) != 0;
         });
 
     /// <summary>
@@ -284,13 +286,13 @@ public sealed class SpatialMap2D<T> : IDisposable
         });
     }
 
-    /// <summary>Rebuild the quadtree from the current live element set. Invalidates outstanding handles.</summary>
+    /// <summary>Rebuild the quadtree from the current live element set. Every handle stays good.</summary>
     public void Rebuild() =>
         _handle.WithHandle(nameof(SpatialMap2D<T>), static raw =>
             NativeMethods.acacia_collections_spatial_map2d_rebuild(raw)
         );
 
-    /// <summary>Remove all elements.</summary>
+    /// <summary>Remove all elements. Every handle from before is stale.</summary>
     public void Clear()
     {
         _handle.WithHandle(nameof(SpatialMap2D<T>), static raw =>

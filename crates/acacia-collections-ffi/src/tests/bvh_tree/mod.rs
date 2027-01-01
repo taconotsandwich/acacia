@@ -45,7 +45,11 @@ fn bvh_tree2d_ignores_dead_handles() {
         acacia_collections_bvh_tree2d_dispose(dead);
         acacia_collections_bvh_tree2d_clear(dead);
         acacia_collections_bvh_tree2d_rebuild(dead);
-        acacia_collections_bvh_tree2d_update(dead, blank_handle(), unit_rect_at(Vector2::ZERO));
+        assert!(!acacia_collections_bvh_tree2d_update(
+            dead,
+            blank_handle(),
+            unit_rect_at(Vector2::ZERO)
+        ));
         assert_eq!(acacia_collections_bvh_tree2d_len(dead), 0);
         let mut handle = blank_handle();
         assert!(!acacia_collections_bvh_tree2d_insert(
@@ -172,7 +176,12 @@ fn bvh_tree2d_refuses_bad_rects_and_takes_a_batch_whole_or_not_at_all() {
     ));
     assert!(!acacia_collections_bvh_tree2d_remove(tree, handle, Out::null()));
     assert_eq!(peek_last_error(), "out_value: null pointer");
-    acacia_collections_bvh_tree2d_update(tree, handle, inverted);
+    assert!(!acacia_collections_bvh_tree2d_update(tree, handle, inverted));
+    assert!(!acacia_collections_bvh_tree2d_update(
+        tree,
+        blank_handle(),
+        unit_rect_at(Vector2::ZERO)
+    ));
     let mut buf = [0u64; 2];
     // SAFETY: every pointer is a live local of the stated length, or null with
     // a length the call refuses before reading.

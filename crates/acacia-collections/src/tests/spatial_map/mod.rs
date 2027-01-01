@@ -2,6 +2,10 @@ use super::*;
 use acacia_core::engine::{ToGlam, rect_between};
 use acacia_core::{Vector2, Vector3};
 
+fn leaf_size(elements: u32) -> NonZeroU32 {
+    NonZeroU32::new(elements).expect("a leaf holds an element")
+}
+
 fn cube_at(min: Vector3, size: f32) -> Aabb3D {
     Aabb3D::from_min_max(min, min + Vector3::splat(size))
 }
@@ -75,7 +79,7 @@ fn insert_out_of_bounds_stores_in_root() {
 fn an_element_crossing_the_root_bounds_stays_findable_after_a_split() {
     let config = SpatialMapConfig3D {
         bounds: Aabb3D::from_min_max(Vector3::splat(-10.0), Vector3::splat(10.0)),
-        max_leaf_elements: 1,
+        max_leaf_elements: leaf_size(1),
         max_depth: 4,
     };
     let mut map: SpatialMap3D<u32> = SpatialMap3D::new(config);
@@ -94,8 +98,8 @@ fn an_element_crossing_the_root_bounds_stays_findable_after_a_split() {
     );
 
     // Moving it inside and back out again keeps it findable.
-    map.update(handle, cube_at(Vector3::splat(6.0), 1.0));
-    map.update(handle, crossing);
+    assert!(map.update(handle, cube_at(Vector3::splat(6.0), 1.0)));
+    assert!(map.update(handle, crossing));
     assert_eq!(map.query_aabb(beyond).copied().collect::<Vec<_>>(), vec![1]);
 }
 
@@ -116,7 +120,7 @@ fn update_moves_element_to_new_location() {
     let old_aabb = cube_at(Vector3::new(-200.0, -200.0, -200.0), 1.0);
     let new_aabb = cube_at(Vector3::new(300.0, 300.0, 300.0), 1.0);
     let h = map.insert(old_aabb, 4);
-    map.update(h, new_aabb);
+    assert!(map.update(h, new_aabb));
     let old_hits: Vec<u32> = map.query_aabb(old_aabb).copied().collect();
     let new_hits: Vec<u32> = map.query_aabb(new_aabb).copied().collect();
     assert!(old_hits.is_empty());
@@ -167,6 +171,70 @@ fn rebuild_preserves_live_elements() {
 }
 
 #[test]
+fn rebuild_keeps_every_handle() {
+    let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
+    let handles: Vec<_> = (0..40)
+        .map(|i| map.insert(cube_at(Vector3::splat(i as f32 * 8.0), 0.5), i))
+        .collect();
+    assert_eq!(map.remove(handles[0]), Some(0));
+    map.rebuild();
+    assert_eq!(map.len(), 39);
+    assert_eq!(map.remove(handles[0]), None);
+    let moved = cube_at(Vector3::splat(-500.0), 0.5);
+    assert!(map.update(handles[39], moved));
+    assert_eq!(map.query_aabb(moved).copied().collect::<Vec<_>>(), vec![39]);
+    for (value, handle) in handles.into_iter().enumerate().skip(1) {
+        assert_eq!(map.remove(handle), Some(value as u32));
+    }
+    assert!(map.is_empty());
+}
+
+#[test]
+fn clear_leaves_old_handles_stale_when_slots_are_used_again() {
+    let mut map: SpatialMap2D<u32> = SpatialMap2D::new(SpatialMapConfig2D::default());
+    let unset = SpatialHandle::from_raw_parts(0, 0);
+    let old = map.insert(square_at(Vector2::ZERO, 1.0), 1);
+    assert_ne!(old, unset);
+    assert_eq!(map.remove(unset), None);
+    map.clear();
+    assert!(!map.update(old, square_at(Vector2::ZERO, 1.0)));
+    let new = map.insert(square_at(Vector2::ZERO, 1.0), 2);
+    assert_eq!(new.index(), old.index());
+    assert_eq!(map.remove(old), None);
+    assert_eq!(map.remove(new), Some(2));
+}
+
+#[test]
+fn a_config_builds_from_its_defaults() {
+    let bounds = Rect::from_min_max(Vector2::ZERO, Vector2::splat(4.0));
+    let config = SpatialMapConfig2D::default()
+        .with_bounds(bounds)
+        .with_max_leaf_elements(leaf_size(3))
+        .with_max_depth(0);
+    assert_eq!(
+        config,
+        SpatialMapConfig2D {
+            bounds,
+            max_leaf_elements: leaf_size(3),
+            max_depth: 0,
+        }
+    );
+    let bounds = cube_at(Vector3::ZERO, 4.0);
+    let config = SpatialMapConfig3D::default()
+        .with_bounds(bounds)
+        .with_max_leaf_elements(leaf_size(3))
+        .with_max_depth(0);
+    assert_eq!(
+        config,
+        SpatialMapConfig3D {
+            bounds,
+            max_leaf_elements: leaf_size(3),
+            max_depth: 0,
+        }
+    );
+}
+
+#[test]
 fn query_sphere_matches_containing_element() {
     let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     let aabb = cube_at(Vector3::new(5.0, 0.0, 0.0), 1.0);
@@ -177,7 +245,7 @@ fn query_sphere_matches_containing_element() {
 }
 
 #[test]
-fn query_aabb_into_is_append_mode() {
+fn query_aabb_into_clears_first() {
     let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     let aabb = cube_at(Vector3::ZERO, 1.0);
     map.insert(aabb, 1);
@@ -185,13 +253,11 @@ fn query_aabb_into_is_append_mode() {
     let mut out: Vec<&u32> = vec![&sentinel];
     let n = map.query_aabb_into(aabb, &mut out);
     assert_eq!(n, 1);
-    assert_eq!(out.len(), 2);
-    assert_eq!(*out[0], 999);
-    assert_eq!(*out[1], 1);
+    assert_eq!(out, vec![&1]);
 }
 
 #[test]
-fn query_sphere_into_is_append_mode() {
+fn query_sphere_into_clears_first() {
     let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     let aabb = cube_at(Vector3::ZERO, 1.0);
     map.insert(aabb, 7);
@@ -199,8 +265,7 @@ fn query_sphere_into_is_append_mode() {
     let mut out: Vec<&u32> = vec![&sentinel];
     let n = map.query_sphere_into(Vector3::new(0.5, 0.5, 0.5), 0.1, &mut out);
     assert_eq!(n, 1);
-    assert_eq!(out.len(), 2);
-    assert_eq!(*out[1], 7);
+    assert_eq!(out, vec![&7]);
 }
 
 fn box_frustum_at(c: Vector3, r: f32) -> Frustum {
@@ -220,7 +285,7 @@ fn box_frustum(r: f32) -> Frustum {
 }
 
 #[test]
-fn query_frustum_into_is_append_mode() {
+fn query_frustum_into_clears_first() {
     let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     map.insert(cube_at(Vector3::splat(-0.5), 1.0), 3);
     map.insert(cube_at(Vector3::splat(50.0), 1.0), 4);
@@ -228,7 +293,7 @@ fn query_frustum_into_is_append_mode() {
     let mut out: Vec<&u32> = vec![&sentinel];
     let n = map.query_frustum_into(&box_frustum(2.0), &mut out);
     assert_eq!(n, 1);
-    assert_eq!(out.iter().map(|v| **v).collect::<Vec<_>>(), vec![999, 3]);
+    assert_eq!(out.iter().map(|v| **v).collect::<Vec<_>>(), vec![3]);
 }
 
 #[test]
@@ -293,12 +358,12 @@ fn query_frustum_culls_and_recurses_on_subdivided_tree() {
 #[test]
 fn update_no_op_and_relocate_branches() {
     let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
-    // Out-of-range handle: `slots.get` is None, silent no-op.
-    map.update(SpatialHandle::from_raw_parts(9999, 0), cube_at(Vector3::ZERO, 1.0));
-    // Removed handle: generation mismatch, silent no-op.
+    // Out-of-range handle.
+    assert!(!map.update(SpatialHandle::from_raw_parts(9999, 1), cube_at(Vector3::ZERO, 1.0)));
+    // Removed handle.
     let h = map.insert(cube_at(Vector3::ZERO, 1.0), 1);
     assert!(map.remove(h).is_some());
-    map.update(h, cube_at(Vector3::splat(50.0), 1.0));
+    assert!(!map.update(h, cube_at(Vector3::splat(50.0), 1.0)));
     assert_eq!(map.len(), 0);
 
     // Live element relocated far enough to move to a different octant.
@@ -306,7 +371,7 @@ fn update_no_op_and_relocate_branches() {
     for i in 0..40 {
         map.insert(cube_at(Vector3::splat(i as f32 * 8.0), 0.5), 100 + i);
     }
-    map.update(h2, cube_at(Vector3::splat(180.0), 0.5));
+    assert!(map.update(h2, cube_at(Vector3::splat(180.0), 0.5)));
     let hits: Vec<u32> = map.query_aabb(cube_at(Vector3::splat(180.0), 0.5)).copied().collect();
     assert!(hits.contains(&2));
 }
@@ -410,7 +475,7 @@ proptest! {
     ) {
         let config = SpatialMapConfig3D {
             bounds: Aabb3D::from_min_max(Vector3::splat(-128.0), Vector3::splat(128.0)),
-            max_leaf_elements: 4,
+            max_leaf_elements: leaf_size(4),
             max_depth: 5,
         };
         let map: SpatialMap3D<usize> =
@@ -464,7 +529,7 @@ fn config_2d_defaults_match_the_3d_ones() {
         config.bounds,
         Rect::from_min_max(Vector2::splat(-1024.0), Vector2::splat(1024.0))
     );
-    assert_eq!(config.max_leaf_elements, 16);
+    assert_eq!(config.max_leaf_elements.get(), 16);
     assert_eq!(config.max_depth, 8);
 }
 
@@ -472,7 +537,7 @@ fn config_2d_defaults_match_the_3d_ones() {
 fn map_2d_inserts_queries_moves_and_removes() {
     let config = SpatialMapConfig2D {
         bounds: Rect::from_min_max(Vector2::splat(-64.0), Vector2::splat(64.0)),
-        max_leaf_elements: 2,
+        max_leaf_elements: leaf_size(2),
         max_depth: 4,
     };
     let mut map: SpatialMap2D<u32> = SpatialMap2D::new(config);
@@ -498,20 +563,21 @@ fn map_2d_inserts_queries_moves_and_removes() {
     assert_eq!(hits, vec![4]);
     assert_eq!(map.query_circle(Vector2::ZERO, -1.0).count(), 0);
 
-    map.update(origin, square_at(Vector2::splat(-30.5), 1.0));
+    assert!(map.update(origin, square_at(Vector2::splat(-30.5), 1.0)));
     let mut out = vec![&99];
     assert_eq!(map.query_rect_into(square_at(Vector2::splat(-31.0), 2.0), &mut out), 2);
-    out[1..].sort();
-    assert_eq!(out, vec![&99, &1, &3]);
+    out.sort();
+    assert_eq!(out, vec![&1, &3]);
     let mut out = Vec::new();
     assert_eq!(map.query_circle_into(Vector2::ZERO, 1.0, &mut out), 0);
     assert_eq!(map.query_circle_into(Vector2::splat(10.5), 1.0, &mut out), 1);
-    assert_eq!(map.query_circle_into(Vector2::ZERO, -1.0, &mut out), 0);
     assert_eq!(out, vec![&2]);
+    assert_eq!(map.query_circle_into(Vector2::ZERO, -1.0, &mut out), 0);
+    assert!(out.is_empty());
 
     assert_eq!(map.remove(origin), Some(1));
     assert_eq!(map.remove(origin), None);
-    map.update(origin, square_at(Vector2::ZERO, 1.0));
+    assert!(!map.update(origin, square_at(Vector2::ZERO, 1.0)));
     assert_eq!(map.len(), 3);
 
     map.rebuild();
@@ -582,7 +648,7 @@ fn point_ray_and_nearest_queries_match_brute_force_in_3d() {
     ));
     let config = SpatialMapConfig3D {
         bounds: Aabb3D::from_min_max(Vector3::splat(-256.0), Vector3::splat(256.0)),
-        max_leaf_elements: 4,
+        max_leaf_elements: leaf_size(4),
         max_depth: 6,
     };
     let map = SpatialMap3D::build(config, entities.iter().copied().zip(0usize..));
@@ -604,7 +670,7 @@ fn point_ray_and_nearest_queries_match_brute_force_in_3d() {
         assert_eq!(hits, brute, "point {point:?}");
         let mut out = vec![&usize::MAX];
         assert_eq!(map.query_point_into(point, &mut out), brute.len());
-        assert_eq!(out.len(), brute.len() + 1);
+        assert_eq!(out.len(), brute.len());
 
         let nearest = map.nearest(point).expect("the map is not empty");
         let lowest = entities
@@ -662,7 +728,7 @@ fn point_ray_and_nearest_queries_match_brute_force_in_2d() {
     ));
     let config = SpatialMapConfig2D {
         bounds: Rect::from_min_max(Vector2::splat(-256.0), Vector2::splat(256.0)),
-        max_leaf_elements: 4,
+        max_leaf_elements: leaf_size(4),
         max_depth: 6,
     };
     let map = SpatialMap2D::build(config, entities.iter().copied().zip(0usize..));
@@ -677,7 +743,7 @@ fn point_ray_and_nearest_queries_match_brute_force_in_2d() {
         assert_eq!(hits, brute, "point {point:?}");
         let mut out = vec![&usize::MAX];
         assert_eq!(map.query_point_into(point, &mut out), brute.len());
-        assert_eq!(out.len(), brute.len() + 1);
+        assert_eq!(out.len(), brute.len());
 
         let nearest = map.nearest(point).expect("the map is not empty");
         let lowest = entities
@@ -715,7 +781,7 @@ fn point_ray_and_nearest_queries_match_brute_force_in_2d() {
 fn coincident_points_without_a_depth_limit_stop_splitting_at_f32_precision() {
     let config = SpatialMapConfig3D {
         bounds: Aabb3D::from_min_max(Vector3::splat(-1024.0), Vector3::splat(1024.0)),
-        max_leaf_elements: 1,
+        max_leaf_elements: leaf_size(1),
         max_depth: u32::MAX,
     };
     let mut map: SpatialMap3D<u32> = SpatialMap3D::new(config);
@@ -744,7 +810,7 @@ fn coincident_points_stop_splitting_where_the_center_overflows() {
             Vector2::new(-3.0e38, 1.0e38).to_glam(),
             Vector2::new(3.0e38, 3.0e38).to_glam(),
         ),
-        max_leaf_elements: 1,
+        max_leaf_elements: leaf_size(1),
         max_depth: u32::MAX,
     };
     let mut map: SpatialMap2D<u32> = SpatialMap2D::new(config);

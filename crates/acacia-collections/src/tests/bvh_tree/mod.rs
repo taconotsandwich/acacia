@@ -34,9 +34,9 @@ fn default_is_empty() {
 }
 
 #[test]
-fn update_out_of_range_handle_is_noop() {
+fn update_out_of_range_handle_finds_nothing() {
     let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
-    tree.update(BvhHandle::from_raw_parts(9999, 0), cube_at(Vector3::ZERO, 1.0));
+    assert!(!tree.update(BvhHandle::from_raw_parts(9999, 1), cube_at(Vector3::ZERO, 1.0)));
     assert!(tree.is_empty());
 }
 
@@ -125,7 +125,7 @@ fn update_moves_element() {
     let old_aabb = cube_at(Vector3::new(-200.0, -200.0, -200.0), 1.0);
     let new_aabb = cube_at(Vector3::new(300.0, 300.0, 300.0), 1.0);
     let h = tree.insert(old_aabb, 4);
-    tree.update(h, new_aabb);
+    assert!(tree.update(h, new_aabb));
     let old_hits: Vec<u32> = tree.query_aabb(old_aabb).copied().collect();
     let new_hits: Vec<u32> = tree.query_aabb(new_aabb).copied().collect();
     assert!(old_hits.is_empty(), "old location must be empty after update");
@@ -133,12 +133,11 @@ fn update_moves_element() {
 }
 
 #[test]
-fn update_with_stale_handle_is_silent_noop() {
+fn update_with_stale_handle_finds_nothing() {
     let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     let h = tree.insert(cube_at(Vector3::ZERO, 1.0), 11);
     let _ = tree.remove(h);
-    // h is now stale. Update must not panic, must not resurrect.
-    tree.update(h, cube_at(Vector3::splat(50.0), 1.0));
+    assert!(!tree.update(h, cube_at(Vector3::splat(50.0), 1.0)));
     assert_eq!(tree.len(), 0);
 }
 
@@ -321,7 +320,7 @@ fn insert_query_and_remove_2d() {
 }
 
 #[test]
-fn query_rect_into_2d_appends() {
+fn query_rect_into_2d_clears_first() {
     let mut tree: BvhTree2D<u32> = BvhTree2D::empty();
     let mut out: Vec<&u32> = Vec::new();
     assert_eq!(tree.query_rect_into(square_at(Vector2::ZERO, 1.0), &mut out), 0);
@@ -329,7 +328,7 @@ fn query_rect_into_2d_appends() {
     let sentinel = 999u32;
     let mut out: Vec<&u32> = vec![&sentinel];
     assert_eq!(tree.query_rect_into(square_at(Vector2::splat(-1.0), 3.0), &mut out), 1);
-    assert_eq!(out.iter().map(|v| **v).collect::<Vec<_>>(), vec![999, 7]);
+    assert_eq!(out.iter().map(|v| **v).collect::<Vec<_>>(), vec![7]);
 }
 
 #[test]
@@ -346,36 +345,26 @@ fn query_circle_2d_includes_near_excludes_far_in_bounding_rect() {
     let sentinel = 999u32;
     let mut out: Vec<&u32> = vec![&sentinel];
     assert_eq!(tree.query_circle_into(Vector2::ZERO, 2.0, &mut out), 1);
-    assert_eq!(out.iter().map(|v| **v).collect::<Vec<_>>(), vec![999, 1]);
+    assert_eq!(out.iter().map(|v| **v).collect::<Vec<_>>(), vec![1]);
     assert_eq!(tree.query_circle_into(Vector2::ZERO, -1.0, &mut out), 0);
     assert_eq!(tree.query_circle(Vector2::ZERO, -1.0).count(), 0);
-    assert_eq!(out.len(), 2);
+    assert!(out.is_empty());
 }
 
 #[test]
-fn query_circle_2d_nan_radius_counts_as_zero() {
+fn query_circle_2d_nan_radius_finds_nothing() {
     let mut tree: BvhTree2D<u32> = BvhTree2D::empty();
     tree.insert(square_at(Vector2::ZERO, 1.0), 1);
-    tree.insert(square_at(Vector2::splat(5.0), 1.0), 2);
-    assert_eq!(
-        tree.query_circle(Vector2::splat(0.5), f32::NAN)
-            .copied()
-            .collect::<Vec<_>>(),
-        vec![1]
-    );
+    assert_eq!(tree.query_circle(Vector2::splat(0.5), f32::NAN).count(), 0);
+    assert_eq!(tree.query_circle(Vector2::splat(0.5), 0.0).count(), 1);
 }
 
 #[test]
-fn query_sphere_nan_radius_counts_as_zero() {
+fn query_sphere_nan_radius_finds_nothing() {
     let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     tree.insert(cube_at(Vector3::ZERO, 1.0), 1);
-    tree.insert(cube_at(Vector3::splat(5.0), 1.0), 2);
-    assert_eq!(
-        tree.query_sphere(Vector3::splat(0.5), f32::NAN)
-            .copied()
-            .collect::<Vec<_>>(),
-        vec![1]
-    );
+    assert_eq!(tree.query_sphere(Vector3::splat(0.5), f32::NAN).count(), 0);
+    assert_eq!(tree.query_sphere(Vector3::splat(0.5), 0.0).count(), 1);
 }
 
 #[test]
@@ -388,7 +377,7 @@ fn query_point_2d_includes_edges() {
     assert_eq!(hits, vec![1, 2]);
     let mut out = vec![&u32::MAX];
     assert_eq!(tree.query_point_into(Vector2::new(0.5, 0.5), &mut out), 1);
-    assert_eq!(out.iter().map(|v| **v).collect::<Vec<_>>(), vec![u32::MAX, 1]);
+    assert_eq!(out.iter().map(|v| **v).collect::<Vec<_>>(), vec![1]);
     assert_eq!(tree.query_point(Vector2::splat(9.0)).count(), 0);
 }
 
@@ -398,14 +387,14 @@ fn update_2d_moves_element_and_ignores_stale_handles() {
     let old_rect = square_at(Vector2::splat(-200.0), 1.0);
     let new_rect = square_at(Vector2::splat(300.0), 1.0);
     let h = tree.insert(old_rect, 4);
-    tree.update(h, new_rect);
+    assert!(tree.update(h, new_rect));
     assert_eq!(tree.query_rect(old_rect).count(), 0);
     assert_eq!(tree.query_rect(new_rect).copied().collect::<Vec<_>>(), vec![4]);
     assert_eq!(tree.remove(h), Some(4));
-    tree.update(h, old_rect);
+    assert!(!tree.update(h, old_rect));
     assert!(tree.is_empty());
     assert_eq!(tree.query_rect(old_rect).count(), 0);
-    tree.update(BvhHandle::from_raw_parts(9999, 0), old_rect);
+    assert!(!tree.update(BvhHandle::from_raw_parts(9999, 1), old_rect));
     assert!(tree.is_empty());
 }
 
@@ -418,6 +407,20 @@ fn stale_handle_2d_after_slot_reuse_returns_none() {
     assert_eq!(tree.remove(h0), None);
     assert_ne!(h0, h1);
     assert_eq!(tree.len(), 1);
+}
+
+#[test]
+fn clear_2d_leaves_old_handles_stale_and_rebuild_keeps_them() {
+    let mut tree: BvhTree2D<u32> = BvhTree2D::empty();
+    let old = tree.insert(square_at(Vector2::ZERO, 1.0), 1);
+    assert_eq!(tree.remove(BvhHandle::from_raw_parts(0, 0)), None);
+    tree.clear();
+    assert!(!tree.update(old, square_at(Vector2::ZERO, 1.0)));
+    let new = tree.insert(square_at(Vector2::ZERO, 1.0), 2);
+    assert_eq!(new.index(), old.index());
+    assert_eq!(tree.remove(old), None);
+    tree.rebuild();
+    assert_eq!(tree.remove(new), Some(2));
 }
 
 #[test]

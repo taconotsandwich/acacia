@@ -4,25 +4,33 @@ using Acacia.Engine.Mathematics;
 namespace Acacia.Engine.Collections;
 
 /// <summary>
-/// How a <see cref="SpatialMap3D{T}"/> subdivides its octree. A map reads its configuration once,
-/// when it is created.
+/// How a <see cref="SpatialMap3D{T}"/> subdivides its octree. An unset configuration
+/// (<c>default</c>) holds the defaults.
 /// </summary>
-public sealed class SpatialMapConfig3D
+public struct SpatialMapConfig3D
 {
-    private int _maxLeafElements = 16;
-    private int _maxDepth = 8;
+    private const int DefaultMaxLeafElements = 16;
+    private const int DefaultMaxDepth = 8;
+
+    private Aabb3D? _bounds;
+    private int? _maxLeafElements;
+    private int? _maxDepth;
 
     /// <summary>
     /// World-space bounds of the root octant: -1024 to 1024 on each axis by default. Elements
     /// outside the bounds are stored at the root, kept but not spatially pruned.
     /// </summary>
-    public Aabb3D Bounds { get; set; } = Aabb3D.FromMinMax(new Vector3(-1024f), new Vector3(1024f));
+    public Aabb3D Bounds
+    {
+        readonly get => _bounds ?? Aabb3D.FromMinMax(new Vector3(-1024f), new Vector3(1024f));
+        set => _bounds = value;
+    }
 
     /// <summary>How many elements a leaf holds before it subdivides: 16 by default.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is not positive.</exception>
     public int MaxLeafElements
     {
-        get => _maxLeafElements;
+        readonly get => _maxLeafElements ?? DefaultMaxLeafElements;
         set =>
             _maxLeafElements =
                 value > 0
@@ -37,7 +45,7 @@ public sealed class SpatialMapConfig3D
     /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
     public int MaxDepth
     {
-        get => _maxDepth;
+        readonly get => _maxDepth ?? DefaultMaxDepth;
         set =>
             _maxDepth =
                 value >= 0

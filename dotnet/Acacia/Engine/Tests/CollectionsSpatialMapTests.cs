@@ -82,9 +82,8 @@ public class CollectionsSpatialMapTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             Aabb3D.FromMinMax(new Vector3(float.NaN, 0f, 0f), Vector3.One)
         );
-        Assert.Throws<ArgumentException>(() => Aabb3D.FromMinMax(new Vector3(2f, 0f, 0f), Vector3.One));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Aabb3D.FromCenterHalfExtents(Vector3.Zero, new Vector3(1f, -0.01f, 1f))
+            Aabb3D.FromCenterHalfExtents(Vector3.Zero, new Vector3(1f, float.NaN, 1f))
         );
 
         var unit = Aabb3D.FromMinMax(Vector3.Zero, Vector3.One);
@@ -175,10 +174,14 @@ public class CollectionsSpatialMapTests
     }
 
     [Fact]
-    public void Constructor_RefusesAMissingConfig()
+    public void Config_LeftUnsetHoldsTheDefaults()
     {
-        Assert.Throws<ArgumentNullException>(() => new SpatialMap3D<long>(null!));
-        Assert.Throws<ArgumentNullException>(() => new SpatialMap2D<long>(null!));
+        SpatialMapConfig3D box = default;
+        SpatialMapConfig2D rect = default;
+        Assert.Equal(new Vector3(1024f), box.Bounds.Max);
+        Assert.Equal((16, 8), (box.MaxLeafElements, box.MaxDepth));
+        Assert.Equal(new Vector2(1024f), rect.Bounds.Max);
+        Assert.Equal((16, 8), (rect.MaxLeafElements, rect.MaxDepth));
     }
 
     [Fact]
@@ -349,7 +352,10 @@ public class CollectionsSpatialMapTests
             Assert.True(names.Remove(origin));
             Assert.False(names.Remove(origin));
             names.Insert(Aabb3D.FromCenterHalfExtents(new Vector3(-5f), unit), "near");
+            SpatialHandle kept = names.Insert(Aabb3D.FromCenterHalfExtents(new Vector3(9f), unit), "kept");
             names.Rebuild();
+            Assert.False(names.Remove(default));
+            Assert.True(names.Remove(kept));
             Assert.Equal(2, names.QueryAabb(everything, found));
             Assert.Equal(["far", "near"], found.Order());
             Assert.Equal(1, names.QueryPoint(new Vector3(5.25f), found));
@@ -389,11 +395,12 @@ public class CollectionsSpatialMapTests
             Assert.Equal(["a", "b"], inPlane.Order());
             Assert.Equal(1, plane.QueryCircle(new Vector2(5f), 0.25f, inPlane));
             Assert.Equal(["c"], inPlane);
-            plane.Update(a, Rect.FromCenterHalfExtents(new Vector2(-5f), half));
+            Assert.True(plane.Update(a, Rect.FromCenterHalfExtents(new Vector2(-5f), half)));
             Assert.Equal(1, plane.QueryCircle(new Vector2(-5f), 0.25f, slot));
             Assert.Equal("a", slot[0]);
             Assert.True(plane.Remove(a));
             Assert.False(plane.Remove(a));
+            Assert.False(plane.Update(a, Rect.FromCenterHalfExtents(Vector2.Zero, half)));
             plane.Rebuild();
             Assert.Equal(2, plane.Count);
             Assert.Equal(1, plane.QueryPoint(new Vector2(5.25f), inPlane));

@@ -3220,6 +3220,12 @@ acacia-collections	Acacia.Engine	method	SpatialMap3D	raycast	self|fallible	scrip
 acacia-collections	Acacia.Engine	method	SpatialMap3D	rebuild	self	script
 acacia-collections	Acacia.Engine	method	SpatialMap3D	remove	self|fallible	script
 acacia-collections	Acacia.Engine	method	SpatialMap3D	update	self	script
+acacia-collections	Acacia.Engine	method	SpatialMapConfig2D	with_bounds	self	script
+acacia-collections	Acacia.Engine	method	SpatialMapConfig2D	with_max_depth	self	script
+acacia-collections	Acacia.Engine	method	SpatialMapConfig2D	with_max_leaf_elements	self	script
+acacia-collections	Acacia.Engine	method	SpatialMapConfig3D	with_bounds	self	script
+acacia-collections	Acacia.Engine	method	SpatialMapConfig3D	with_max_depth	self	script
+acacia-collections	Acacia.Engine	method	SpatialMapConfig3D	with_max_leaf_elements	self	script
 acacia-collections	Acacia.Engine	struct	BvhHandle			script
 acacia-collections	Acacia.Engine	struct	BvhTree2D			script
 acacia-collections	Acacia.Engine	struct	BvhTree3D			script

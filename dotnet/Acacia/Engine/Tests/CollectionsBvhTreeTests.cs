@@ -58,11 +58,11 @@ public class CollectionsBvhTreeTests
         var results = new RayHit<int>[1];
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            tree.Raycast(new Vector3(float.NaN, 0f, 0f), Vector3.UnitX, 1f, results)
+            tree.RaycastAll(new Vector3(float.NaN, 0f, 0f), Vector3.UnitX, 1f, results)
         );
-        Assert.Throws<ArgumentOutOfRangeException>(() => tree.Raycast(Vector3.Zero, Vector3.Zero, 1f, results));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tree.RaycastAll(Vector3.Zero, Vector3.Zero, 1f, results));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            tree.Raycast(Vector3.Zero, Vector3.UnitX, 0f, Array.Empty<RayHit<int>>())
+            tree.RaycastAll(Vector3.Zero, Vector3.UnitX, 0f, Array.Empty<RayHit<int>>())
         );
         Assert.Throws<ArgumentOutOfRangeException>(() => tree.Raycast(Vector3.Zero, Vector3.UnitX, float.NaN, out _));
         Assert.Throws<ArgumentOutOfRangeException>(() => tree.Raycast(Vector3.Zero, Vector3.Zero, 1f, out _));
@@ -104,7 +104,7 @@ public class CollectionsBvhTreeTests
             Assert.Equal(2L, overlaps[0]);
 
             Span<RayHit<long>> hits = stackalloc RayHit<long>[8];
-            int hitCount = tree.Raycast(
+            int hitCount = tree.RaycastAll(
                 origin: new Vector3(-2f, 0f, 0f),
                 direction: new Vector3(1f, 0f, 0f),
                 maxDistance: 100f,
@@ -120,12 +120,12 @@ public class CollectionsBvhTreeTests
 
             // A span too short for every hit takes the nearest and still learns the total.
             Span<RayHit<long>> nearest = stackalloc RayHit<long>[1];
-            Assert.Equal(3, tree.Raycast(new Vector3(-2f, 0f, 0f), Vector3.UnitX, 100f, nearest));
+            Assert.Equal(3, tree.RaycastAll(new Vector3(-2f, 0f, 0f), Vector3.UnitX, 100f, nearest));
             Assert.Equal(1L, nearest[0].Value);
 
             // A list is cleared and grown to hold every hit.
             var hitList = new List<RayHit<long>> { new(99L, 0f) };
-            Assert.Equal(3, tree.Raycast(new Vector3(-2f, 0f, 0f), Vector3.UnitX, 100f, hitList));
+            Assert.Equal(3, tree.RaycastAll(new Vector3(-2f, 0f, 0f), Vector3.UnitX, 100f, hitList));
             Assert.Equal([1L, 2L, 3L], hitList.Select(hit => hit.Value));
 
             var overlapList = new List<long> { 99L };
@@ -142,7 +142,7 @@ public class CollectionsBvhTreeTests
             var sphereHits = new List<long>();
             Assert.Equal(1, tree.QuerySphere(new Vector3(9f, 0f, 0f), 0.25f, sphereHits));
             Assert.Equal([4L], sphereHits);
-            tree.Update(h, Aabb3D.FromCenterHalfExtents(new Vector3(20f, 0f, 0f), new Vector3(0.5f)));
+            Assert.True(tree.Update(h, Aabb3D.FromCenterHalfExtents(new Vector3(20f, 0f, 0f), new Vector3(0.5f))));
             Assert.Equal(0, tree.QuerySphere(new Vector3(9f, 0f, 0f), 0.25f, sphereHits));
             Assert.Empty(sphereHits);
             Span<long> one = stackalloc long[1];
@@ -183,7 +183,7 @@ public class CollectionsBvhTreeTests
                 (Aabb3D.FromCenterHalfExtents(new Vector3(3f, 0f, 0f), new Vector3(0.5f)), "second"),
             ]);
             var named = new List<RayHit<string>>();
-            Assert.Equal(2, names.Raycast(new Vector3(-2f, 0f, 0f), Vector3.UnitX, 100f, named));
+            Assert.Equal(2, names.RaycastAll(new Vector3(-2f, 0f, 0f), Vector3.UnitX, 100f, named));
             Assert.Equal(["first", "second"], named.Select(hit => hit.Value));
             BvhHandle third = names.Insert(
                 Aabb3D.FromCenterHalfExtents(new Vector3(6f, 0f, 0f), new Vector3(0.5f)),

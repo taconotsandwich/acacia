@@ -21,13 +21,12 @@ public sealed class SpatialMap3D<T> : IDisposable
     /// <summary>Create a map with the default <see cref="SpatialMapConfig3D"/>.</summary>
     /// <exception cref="InvalidOperationException">The native allocator returned null.</exception>
     public SpatialMap3D()
-        : this(new SpatialMapConfig3D()) { }
+        : this(default) { }
 
     /// <summary>Create a map whose octree subdivides as <paramref name="config"/> says.</summary>
     /// <exception cref="InvalidOperationException">The native allocator returned null.</exception>
     public SpatialMap3D(SpatialMapConfig3D config)
     {
-        ArgumentNullException.ThrowIfNull(config);
         ulong raw = NativeMethods.acacia_collections_spatial_map3d_new(
             config.Bounds.AsFfi(),
             (uint)config.MaxLeafElements,
@@ -117,11 +116,14 @@ public sealed class SpatialMap3D<T> : IDisposable
             }
         });
 
-    /// <summary>Update the AABB of an existing element. No-op for stale handles.</summary>
-    public void Update(SpatialHandle handle, Aabb3D newAabb) => _handle.WithHandle(nameof(SpatialMap3D<T>), raw =>
+    /// <summary>
+    /// Move an element to <paramref name="newAabb"/>. Returns whether it moved: <c>false</c> for a stale handle or an
+    /// inverted or non-finite box, which change nothing.
+    /// </summary>
+    public bool Update(SpatialHandle handle, Aabb3D newAabb) => _handle.WithHandle(nameof(SpatialMap3D<T>), raw =>
         {
             var ffi = new FfiSpatialHandle { Index = handle.Index, Generation = handle.Generation };
-            NativeMethods.acacia_collections_spatial_map3d_update(raw, ffi, newAabb.AsFfi());
+            return NativeMethods.acacia_collections_spatial_map3d_update(raw, ffi, newAabb.AsFfi()) != 0;
         });
 
     /// <summary>
@@ -319,13 +321,13 @@ public sealed class SpatialMap3D<T> : IDisposable
         });
     }
 
-    /// <summary>Rebuild the octree from the current live element set. Invalidates outstanding handles.</summary>
+    /// <summary>Rebuild the octree from the current live element set. Every handle stays good.</summary>
     public void Rebuild() =>
         _handle.WithHandle(nameof(SpatialMap3D<T>), static raw =>
             NativeMethods.acacia_collections_spatial_map3d_rebuild(raw)
         );
 
-    /// <summary>Remove all elements.</summary>
+    /// <summary>Remove all elements. Every handle from before is stale.</summary>
     public void Clear()
     {
         _handle.WithHandle(nameof(SpatialMap3D<T>), static raw =>
