@@ -466,8 +466,6 @@ mod wiring {
             resources.register::<acacia_net::rpc::RpcContext>();
             resources.register::<acacia_script_host::lifecycle::NativeScriptStates>();
         }
-        #[cfg(feature = "acacia-http-server")]
-        resources.register::<acacia_http_server::HttpServer>();
         #[cfg(feature = "acacia-rendering")]
         {
             resources.register::<acacia_gpu::GraphicsRuntimeInfo>();

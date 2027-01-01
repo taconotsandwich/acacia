@@ -18,7 +18,10 @@ public sealed partial class HttpServer
         {
             ThrowIfDisposalStarted();
             if (_state is not HttpServerState.Stopped and not HttpServerState.Faulted)
-                throw new InvalidOperationException("HTTP routes can only be changed while the server is stopped.");
+                throw new HttpServerException(
+                    HttpServerError.AlreadyRunning,
+                    "HTTP routes can only be changed while the server is stopped."
+                );
             if (routeEpoch != _routeEpoch)
                 throw new InvalidOperationException("The HTTP route handle belongs to a retired gameplay scope.");
             RegisterForPlayExit(this);

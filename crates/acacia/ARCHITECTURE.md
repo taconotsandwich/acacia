@@ -42,7 +42,7 @@ Package: none. Zone: runtime.
   `acacia-zone`'s script module, on with `std`, which the crate needs; C# gates Zones on the core.
 - Optional modules take the names of their C# namespaces, not of their crates: `networking` is `acacia-net`,
   `tweening` `acacia-tween`, `lighting2d` and `lighting3d` `acacia-light2d` and `acacia-light3d`, `environments`
-  `acacia-environment`, `http` `acacia-http-server`, `particles` `acacia-vfx` (on either particle feature).
+  `acacia-environment`, `particles` `acacia-vfx` (on either particle feature).
   `tilemap` (`acacia-tilemap-core`), `tilemap2d` (`acacia-tilemap`) and `tilemap3d` (`acacia-tilemap3d`) each turn
   on with their package (`tilemap` on either); `terrain2d` and `terrain3d` are `acacia-terrain2d` and `acacia-terrain`.
 - Modules listing items by name per C# namespace: `animation` (`acacia-core`'s `Playback*` and `acacia-animation-core`'s shared graph, tag, checkpoint, bone, root-motion and ragdoll items; either animation package),

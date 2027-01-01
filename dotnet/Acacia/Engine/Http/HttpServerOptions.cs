@@ -5,7 +5,13 @@ namespace Acacia.Engine.Http;
 public sealed record HttpServerOptions
 {
     public bool Required { get; init; } = true;
-    public string Host { get; init; } = "127.0.0.1";
+    /// <summary>
+    /// The IP address to listen on. There is no default: <c>127.0.0.1</c> serves this computer only, and
+    /// <c>0.0.0.0</c> or <c>::</c> serves every network the computer is on.
+    /// </summary>
+    public required string Host { get; init; }
+
+    /// <summary>The port to listen on. Port 0 takes a free port.</summary>
     public ushort Port { get; init; } = 8080;
     public int MaxRequestTargetBytes { get; init; } = 8 * 1024;
     public int MaxRequestHeaders { get; init; } = 64;
@@ -27,14 +33,14 @@ public sealed record HttpServerOptions
 
     /// <summary>
     /// The default options, with <see cref="Host"/> and <see cref="Port"/> read from the launch value
-    /// <c>http.listen</c> when it is set. Change any other setting with a <c>with</c> expression.
+    /// <c>http.listen</c>. Change any other setting with a <c>with</c> expression.
     /// </summary>
     /// <remarks>
     /// The value is one <c>&lt;ip&gt;:&lt;port&gt;</c> address, such as <c>127.0.0.1:0</c> or <c>[::1]:8080</c>; port
-    /// 0 takes a free port.
+    /// 0 takes a free port. The key is required.
     /// </remarks>
     /// <exception cref="HttpServerException">
-    /// <c>http.listen</c> is set to any other text, or no world is running. The message names the key and not the
+    /// <c>http.listen</c> is not set or holds any other text, or no world is running. The message names the key and not the
     /// value, because a launch value can be a secret.
     /// </exception>
     public static HttpServerOptions FromLaunch()
@@ -42,15 +48,13 @@ public sealed record HttpServerOptions
 #if ACACIA_BROWSER
         throw new PlatformNotSupportedException("Browser builds cannot start an HTTP server.");
 #else
-        var options = new HttpServerOptions();
-        var address = NativeHttpServerBackend.ReadLaunchAddress();
-        return address is null
-            ? options
-            : options with
-            {
-                Host = address.Address.ToString(),
-                Port = checked((ushort)address.Port),
-            };
+        var address =
+            NativeHttpServerBackend.ReadLaunchAddress()
+            ?? throw new HttpServerException(
+                HttpServerError.InvalidConfig,
+                "Launch key `http.listen` is not set: it names the `<ip>:<port>` address the server listens on."
+            );
+        return new HttpServerOptions { Host = address.Address.ToString(), Port = checked((ushort)address.Port) };
 #endif
     }
 

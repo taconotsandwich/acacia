@@ -21,9 +21,8 @@ pub fn headers_into_map(headers: HttpHeaders) -> HeaderMap {
     headers.inner
 }
 
-/// The address the launch value `http.listen` holds, as
-/// [`HttpServerOptions::from_launch`](crate::HttpServerOptions::from_launch)
-/// reads it, or `None` when the key is not set.
+/// The address the launch value `http.listen` holds, or `None` when the key is
+/// not set. C# `HttpServerOptions.FromLaunch` starts from it.
 pub fn launch_address(values: &LaunchValues) -> Result<Option<SocketAddr>, HttpServerError> {
     crate::config::launch_address(values)
 }

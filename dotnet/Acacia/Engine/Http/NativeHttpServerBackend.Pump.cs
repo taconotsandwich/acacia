@@ -327,7 +327,7 @@ internal sealed partial class NativeHttpServerBackend
 
     internal void ConfigureCompletionBudgetForTests(long maxPendingBytes)
     {
-        _options = new HttpServerOptions { MaxPendingBytes = maxPendingBytes };
+        _options = new HttpServerOptions { Host = "127.0.0.1", MaxPendingBytes = maxPendingBytes };
     }
 
     internal bool QueueErrorCompletionForTests(ulong requestId, ushort statusCode) =>
@@ -551,7 +551,7 @@ internal sealed partial class NativeHttpServerBackend
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         if (Volatile.Read(ref _started) == 0)
-            throw new InvalidOperationException("The native HTTP server is not running.");
+            throw new HttpServerException(HttpServerError.NotRunning, "The native HTTP server is not running.");
     }
 }
 #endif

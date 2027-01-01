@@ -12,6 +12,8 @@ namespace Acacia.Engine.Tests;
 
 public sealed partial class HttpFoundationTests
 {
+    private static readonly HttpServerOptions LocalServer = new() { Host = "127.0.0.1" };
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference ConfigureAndReleaseGameplayHttpClient()
     {

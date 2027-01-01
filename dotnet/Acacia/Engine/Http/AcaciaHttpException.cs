@@ -3,7 +3,7 @@ using System.Net;
 
 namespace Acacia.Engine.Http;
 
-public sealed class AcaciaHttpException : Exception
+public sealed class AcaciaHttpException : InvalidOperationException
 {
     internal AcaciaHttpException(
         AcaciaHttpError error,

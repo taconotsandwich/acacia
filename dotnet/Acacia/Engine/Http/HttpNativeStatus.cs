@@ -9,7 +9,7 @@ internal static class HttpNativeStatus
     {
         if (status == 0)
             return;
-        throw new HttpServerException(operation, status, TakeLastError());
+        throw Failure(status, operation, TakeLastError());
     }
 
     /// <summary>
@@ -19,8 +19,31 @@ internal static class HttpNativeStatus
     internal static void ThrowIfEngineError(uint status, string operation)
     {
         if (status != 0)
-            throw new HttpServerException(operation, status, NativeErrors.TakeLastError());
+            throw Failure(status, operation, NativeErrors.TakeLastError());
     }
+
+    private static HttpServerException Failure(uint status, string operation, string? detail) =>
+        new(
+            ErrorOf(status),
+            string.IsNullOrEmpty(detail)
+                ? $"{operation} failed with native status {status}."
+                : $"{operation} failed with native status {status}: {detail}"
+        );
+
+    private static HttpServerError ErrorOf(uint status) =>
+        status switch
+        {
+            (uint)StatusCode.InvalidArgument => HttpServerError.InvalidConfig,
+            200 => HttpServerError.AlreadyRunning,
+            201 => HttpServerError.NotRunning,
+            202 => HttpServerError.Backpressure,
+            203 or 205 or 206 => HttpServerError.StaleRequest,
+            207 => HttpServerError.RouteConflict,
+            208 => HttpServerError.BindFailed,
+            209 => HttpServerError.InvalidResponse,
+            210 or 211 => HttpServerError.WorldUnavailable,
+            _ => HttpServerError.Runtime,
+        };
 
     internal static void ConsumeLastError()
     {

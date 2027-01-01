@@ -85,7 +85,7 @@ internal static class ConformanceServerRole
                 ServerHttp.Stop();
             }
             Interlocked.Exchange(ref s_readinessRequested, 0);
-            ServerHttp.Start(s_httpOptions);
+            ServerHttp.Start(s_httpOptions!);
         }
 
         if (ServerHttp.IsRunning

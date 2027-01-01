@@ -1307,6 +1307,7 @@ requirements = [["acacia-http-server"]]
 files = [
   "Http/HttpContext.cs",
   "Http/ServerHttpRequest.cs",
+  "Http/HttpServerError.cs",
   "Http/HttpServerException.cs",
   "Http/NativeHttpServerBackend.cs",
   "Http/FfiHttpLimits.cs",

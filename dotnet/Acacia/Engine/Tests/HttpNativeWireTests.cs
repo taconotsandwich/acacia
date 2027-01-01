@@ -18,7 +18,7 @@ public sealed class HttpNativeWireTests
             frame,
             expectedGeneration: 9,
             expectedRequestId: 17,
-            new HttpServerOptions()
+            new HttpServerOptions { Host = "127.0.0.1" }
         );
 
         Assert.Equal("POST", request.Method);
@@ -30,7 +30,7 @@ public sealed class HttpNativeWireTests
         Assert.Equal(new[] { "one", "two" }, request.Headers["x-test"]);
         Assert.Equal("payload", Encoding.UTF8.GetString(request.Body.Span));
         Assert.Throws<InvalidDataException>(() =>
-            HttpNativeWire.DecodeRequest(frame, expectedGeneration: 10, expectedRequestId: 17, new HttpServerOptions())
+            HttpNativeWire.DecodeRequest(frame, expectedGeneration: 10, expectedRequestId: 17, new HttpServerOptions { Host = "127.0.0.1" })
         );
     }
 
@@ -42,7 +42,7 @@ public sealed class HttpNativeWireTests
         BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(4, 2), unsupported);
 
         var error = Assert.Throws<InvalidDataException>(() =>
-            HttpNativeWire.DecodeRequest(frame, expectedGeneration: 9, expectedRequestId: 17, new HttpServerOptions())
+            HttpNativeWire.DecodeRequest(frame, expectedGeneration: 9, expectedRequestId: 17, new HttpServerOptions { Host = "127.0.0.1" })
         );
         Assert.Equal(
             $"Native HTTP request frame: unsupported version {unsupported}; expected {HttpNativeWire.Version}.",
@@ -267,6 +267,7 @@ public sealed class HttpNativeWireTests
 
         var options = new HttpServerOptions
         {
+            Host = "127.0.0.1",
             MaxRequestTargetBytes = 101,
             MaxRequestHeaders = 102,
             MaxRequestHeaderBytes = 103,
@@ -299,13 +300,16 @@ public sealed class HttpNativeWireTests
     }
 
     [Fact]
-    public void FromLaunch_WithoutTheKeyIsTheDefault()
+    public void FromLaunch_RequiresTheKey()
     {
         WithLaunchValues(() =>
         {
             LaunchValues.Publish("net.listen", "192.0.2.7:1");
 
-            Assert.Equal(new HttpServerOptions(), HttpServerOptions.FromLaunch());
+            var error = Assert.Throws<HttpServerException>(() => HttpServerOptions.FromLaunch());
+
+            Assert.Equal(HttpServerError.InvalidConfig, error.Error);
+            Assert.Contains("http.listen", error.Message, StringComparison.Ordinal);
         });
     }
 
@@ -336,9 +340,9 @@ public sealed class HttpNativeWireTests
 
             var error = Assert.Throws<HttpServerException>(() => HttpServerOptions.FromLaunch());
 
-            Assert.Equal((uint)StatusCode.InvalidArgument, error.Status);
+            Assert.Equal(HttpServerError.InvalidConfig, error.Error);
             Assert.Equal(
-                $"acacia_http_server_launch_address failed with native status {error.Status}: invalid HTTP server "
+                $"acacia_http_server_launch_address failed with native status {(uint)StatusCode.InvalidArgument}: invalid HTTP server "
                     + "configuration: launch key `http.listen` needs one `<ip>:<port>` address, such as `127.0.0.1:0` "
                     + "or `[::1]:8080`",
                 error.Message

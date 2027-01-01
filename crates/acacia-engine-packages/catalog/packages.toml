@@ -800,8 +800,6 @@ crates = ["acacia-http-server", "acacia-http-server-ffi", "acacia-http-server-cd
 runtime_features = []
 server_runtime_features = ["acacia-http-server"]
 editor_features = ["editor-package-acacia-http-server"]
-facade_features = ["acacia-http-server"]
-facade_feature_entries = ["dep:acacia-http-server"]
 
 [[packages]]
 id = "acacia-persistence"

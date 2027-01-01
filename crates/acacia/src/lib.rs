@@ -135,8 +135,6 @@ pub mod compute {
 pub use acacia_environment::script as environments;
 #[cfg(feature = "acacia-rendering")]
 pub use acacia_gizmos::script as gizmos;
-#[cfg(feature = "acacia-http-server")]
-pub use acacia_http_server::script as http;
 #[cfg(feature = "acacia-input")]
 pub use acacia_input::script as input;
 #[cfg(feature = "acacia-lighting2d")]

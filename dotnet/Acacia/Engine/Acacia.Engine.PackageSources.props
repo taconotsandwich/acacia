@@ -1242,6 +1242,7 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER;'))))">
     <Compile Include="Http/HttpContext.cs" />
     <Compile Include="Http/ServerHttpRequest.cs" />
+    <Compile Include="Http/HttpServerError.cs" />
     <Compile Include="Http/HttpServerException.cs" />
     <Compile Include="Http/NativeHttpServerBackend.cs" />
     <Compile Include="Http/FfiHttpLimits.cs" />

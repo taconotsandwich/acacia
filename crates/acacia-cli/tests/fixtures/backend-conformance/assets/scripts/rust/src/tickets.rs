@@ -1,12 +1,13 @@
 use std::time::Duration;
 
-use acacia::http::{HttpResponse, StatusCode};
 use acacia::networking::{JoinTicketIssuer, JoinTicketSigningKey};
 use base64::{
     engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
     Engine,
 };
 use serde_json::{json, Value};
+
+use super::http::Response;
 
 pub const AUDIENCE: &str = "acacia-backend-conformance";
 
@@ -24,16 +25,13 @@ impl Tickets {
         }
     }
 
-    pub fn issue(&self, body: &[u8]) -> HttpResponse {
+    pub fn issue(&self, body: &[u8]) -> Response {
         let request: Value = match serde_json::from_slice(body) {
             Ok(request) => request,
-            Err(_) => return HttpResponse::new(StatusCode::BAD_REQUEST, "invalid ticket request"),
+            Err(_) => return Response::new(400, "invalid ticket request"),
         };
         let Some(nonce) = request.get("ClientNonce").and_then(Value::as_u64) else {
-            return HttpResponse::new(
-                StatusCode::BAD_REQUEST,
-                "ClientNonce must be an unsigned integer",
-            );
+            return Response::new(400, "ClientNonce must be an unsigned integer");
         };
         let subject = uuid::Uuid::new_v4();
         let ticket = self
@@ -44,8 +42,7 @@ impl Tickets {
                 &nonce.to_le_bytes(),
             )
             .expect("bounded fixture ticket");
-        HttpResponse::json(
-            StatusCode::OK,
+        Response::json(
             json!({
                 "Ticket": URL_SAFE_NO_PAD.encode(ticket.as_bytes()),
                 "Subject": subject.to_string(),
@@ -59,7 +56,7 @@ impl Tickets {
 
 /// Lets a page of `origin` read the response when `allowed`, the comma-separated value of
 /// `net.ws.origins`, names it.
-pub fn with_cors(mut response: HttpResponse, origin: Option<&str>, allowed: &str) -> HttpResponse {
+pub fn with_cors(mut response: Response, origin: Option<&str>, allowed: &str) -> Response {
     let Some(origin) = origin else {
         return response;
     };
@@ -67,17 +64,12 @@ pub fn with_cors(mut response: HttpResponse, origin: Option<&str>, allowed: &str
         .split(',')
         .any(|candidate| candidate.trim() == origin)
     {
-        response
-            .headers
-            .insert("access-control-allow-origin", origin)
-            .unwrap();
-        for (name, value) in [
-            ("vary", "Origin"),
-            ("access-control-allow-methods", "POST"),
-            ("access-control-allow-headers", "Content-Type"),
-        ] {
-            response.headers.insert(name, value).unwrap();
-        }
+        response.headers.extend([
+            ("access-control-allow-origin", origin.to_owned()),
+            ("vary", "Origin".to_owned()),
+            ("access-control-allow-methods", "POST".to_owned()),
+            ("access-control-allow-headers", "Content-Type".to_owned()),
+        ]);
     }
     response
 }
@@ -92,8 +84,8 @@ mod tests {
         let key = JoinTicketSigningKey::from_bytes(1, &[7; 32]).unwrap();
         let service = Tickets::new(key.clone(), &[1, 2, 3]);
         let response = service.issue(br#"{"ClientNonce":18446744073709551615}"#);
-        assert_eq!(response.status, StatusCode::OK);
-        let body: Value = serde_json::from_slice(&response.body).unwrap();
+        assert_eq!(response.status, 200);
+        let body: Value = serde_json::from_str(&response.body).unwrap();
         let token = URL_SAFE_NO_PAD
             .decode(body["Ticket"].as_str().unwrap())
             .unwrap();
@@ -113,7 +105,7 @@ mod tests {
         assert!(auth.try_validate(&token).is_err());
         assert_eq!(
             service.issue(br#"{"ClientNonce":-1}"#).status,
-            StatusCode::BAD_REQUEST
+            400
         );
     }
 
@@ -121,14 +113,14 @@ mod tests {
     fn only_an_allowed_origin_may_read_the_ticket() {
         let allowed = "https://127.0.0.1:4433, https://game.test";
         let headers = |origin| {
-            let response = with_cors(HttpResponse::new(StatusCode::OK, ""), origin, allowed);
+            let response = with_cors(Response::new(200, ""), origin, allowed);
             [
                 "access-control-allow-origin",
                 "vary",
                 "access-control-allow-methods",
                 "access-control-allow-headers",
             ]
-            .map(|name| response.headers.get(name).map(str::to_owned))
+            .map(|name| response.header(name).map(str::to_owned))
         };
         for origin in ["https://127.0.0.1:4433", "https://game.test"] {
             assert_eq!(
