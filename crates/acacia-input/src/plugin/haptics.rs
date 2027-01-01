@@ -10,7 +10,7 @@ pub enum InputRumbleError {
     User(#[from] InputUserError),
     #[error("rumble intensities must be finite and between zero and one")]
     InvalidIntensity,
-    #[error("a rumble curve needs at least one key, each at a finite time")]
+    #[error("a rumble curve needs at least one key")]
     InvalidCurve,
     #[error("trigger effect positions, strengths and amplitudes must be between zero and one")]
     InvalidTriggerEffect,
@@ -110,7 +110,7 @@ fn effect_fits(effect: InputTriggerEffect) -> bool {
 }
 
 fn check_curve(curve: &Curve<f32>) -> Result<(), InputRumbleError> {
-    if curve.is_empty() || curve.keys().any(|key| !key.time.is_finite()) {
+    if curve.is_empty() {
         return Err(InputRumbleError::InvalidCurve);
     }
     if !curve.keys().all(|key| unit(key.value)) {

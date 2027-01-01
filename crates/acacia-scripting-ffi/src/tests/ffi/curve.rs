@@ -374,7 +374,7 @@ fn a_rotation_derivative_crosses_as_its_angular_velocity() {
 }
 
 #[test]
-fn a_scalar_curve_keeps_its_span_of_time_modes_and_refuses_bad_keys() {
+fn a_scalar_curve_keeps_its_span_and_modes_sorts_its_keys_and_refuses_bad_ones() {
     let keys = [float_key(0.5, 1.0, 0.0, 0.0), float_key(2.0, 0.25, 0.0, 0.0)];
     let modes = [
         CurveInterpolation::Linear as u8,
@@ -390,8 +390,13 @@ fn a_scalar_curve_keeps_its_span_of_time_modes_and_refuses_bad_keys() {
 
     let unordered = [keys[1], keys[0]];
     assert_eq!(
-        scalar_curve_from_ffi(&unordered, modes[0], modes[1], modes[2]).err(),
-        Some(StatusCode::InvalidArgument)
+        scalar_curve_from_ffi(&unordered, modes[0], modes[1], modes[2]),
+        Ok(curve)
+    );
+    let same_time = [keys[0], keys[0]];
+    assert_eq!(
+        scalar_curve_from_ffi(&same_time, modes[0], modes[1], modes[2]),
+        Err(StatusCode::InvalidArgument)
     );
     assert!(scalar_curve_from_ffi(&keys, u8::MAX, modes[1], modes[2]).is_err());
     assert!(scalar_curve_from_ffi(&keys, modes[0], u8::MAX, modes[2]).is_err());

@@ -131,17 +131,15 @@ fn a_later_rumble_a_stop_a_removal_or_play_end_ends_the_curves() {
 }
 
 #[test]
-fn rumble_curves_refuse_an_empty_curve_an_unfinite_time_or_a_value_off_the_motor_range() {
+fn rumble_curves_refuse_an_empty_curve_or_a_value_off_the_motor_range() {
     let (mut input, user, calls) = rumble_state();
     let valid = step_curve(&[(0.0, 0.0), (1.0, 1.0)]);
     let empty = step_curve(&[]);
-    let unfinite = step_curve(&[(0.0, 0.5), (f32::INFINITY, 0.5)]);
     let above = step_curve(&[(0.0, 0.5), (1.0, 1.25)]);
     let below = step_curve(&[(0.0, -0.25)]);
     for (low, high, error) in [
         (&empty, &valid, crate::InputRumbleError::InvalidCurve),
         (&valid, &empty, crate::InputRumbleError::InvalidCurve),
-        (&unfinite, &valid, crate::InputRumbleError::InvalidCurve),
         (&above, &valid, crate::InputRumbleError::InvalidIntensity),
         (&valid, &below, crate::InputRumbleError::InvalidIntensity),
     ] {

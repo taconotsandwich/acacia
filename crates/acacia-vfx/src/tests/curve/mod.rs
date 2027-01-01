@@ -1,4 +1,4 @@
-use acacia_curve::{Curve, CurveKey};
+use acacia_curve::{Curve, CurveError, CurveKey};
 use glam::{Vec2, Vec4};
 use proptest::prelude::*;
 
@@ -32,10 +32,9 @@ fn interpolates_piecewise_linear_and_clamps_outside() {
 }
 
 #[test]
-fn duplicate_times_do_not_divide_by_zero() {
-    let c = Curve::from_keys(vec![CurveKey::new(0.5, 1.0f32), CurveKey::new(0.5, 3.0)]).unwrap();
-    let v = c.sample(0.5);
-    assert!(v.is_finite());
+fn two_keys_at_one_time_are_refused() {
+    let keys = vec![CurveKey::new(0.5, 1.0f32), CurveKey::new(0.5, 3.0)];
+    assert_eq!(Curve::from_keys(keys), Err(CurveError::DuplicateTime));
 }
 
 #[test]
@@ -52,16 +51,13 @@ fn unsorted_input_keys_are_sorted() {
 }
 
 #[test]
-fn nan_keys_sort_without_panicking() {
-    let c = Curve::from_keys(vec![
+fn a_key_at_a_nan_time_is_refused() {
+    let keys = vec![
         CurveKey::new(1.0, 1.0f32),
         CurveKey::new(f32::NAN, 0.5),
         CurveKey::new(0.0, 0.0),
-    ])
-    .unwrap();
-    let ts: Vec<f32> = c.keys().map(|k| k.time).collect();
-    assert_eq!(ts.len(), 3);
-    assert!(c.sample(0.5).is_finite());
+    ];
+    assert_eq!(Curve::from_keys(keys), Err(CurveError::NonFiniteTime));
 }
 
 #[test]
