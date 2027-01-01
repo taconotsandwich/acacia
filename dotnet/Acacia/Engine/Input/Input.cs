@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Numerics;
+using Acacia.Engine.Window;
 
 namespace Acacia.Engine.Input;
 
@@ -15,8 +16,8 @@ public static partial class Input
     /// <summary>The current input frame number.</summary>
     public static ulong FrameNumber => NativeMethods.acacia_input_get_frame_number();
 
-    /// <summary>The elapsed time in the current input frame.</summary>
-    public static TimeSpan FrameTime
+    /// <summary>The seconds the current input frame lasted.</summary>
+    public static double FrameTime
     {
         get
         {
@@ -24,7 +25,7 @@ public static partial class Input
             RuntimeReferenceGuards.RequireFinite(seconds, nameof(FrameTime));
             if (seconds < 0.0)
                 throw new InvalidOperationException("Input frame delta must be non-negative.");
-            return TimeSpan.FromSeconds(seconds);
+            return seconds;
         }
     }
 
@@ -64,19 +65,19 @@ public static partial class Input
     /// player drives the game with a controller, which composes its draft and
     /// commits it on Done.
     /// </summary>
-    public static TextInputSession BeginTextInput(in TextInputOptions options) =>
+    public static TextInputSession BeginTextInput(in TextInputOptions options = default) =>
         InputSession.Current.BeginText(options);
 
     /// <summary>
-    /// Copies pan gestures recognized on <paramref name="windowId"/> (<c>0</c> = primary window)
+    /// Copies pan gestures recognized on <paramref name="window"/>
     /// during the latest frame into <paramref name="destination"/>, returning the total available count.
     /// At most <c>destination.Length</c> entries are written.
     /// </summary>
-    public static unsafe int ReadPanGestures(Span<PanGesture> destination, ulong windowId = 0)
+    public static unsafe int ReadPanGestures(Span<PanGesture> destination, WindowId window = default)
     {
         if (destination.IsEmpty)
         {
-            int available = NativeMethods.acacia_input_read_pan_gestures(windowId, IntPtr.Zero, 0);
+            int available = NativeMethods.acacia_input_read_pan_gestures(window.Value, IntPtr.Zero, 0);
             if (available < 0)
                 throw new InvalidOperationException(NativeErrors.Describe("Input pan gesture count read failed"));
             return available;
@@ -91,7 +92,7 @@ public static partial class Input
         int count;
         fixed (FfiPanGesture* ptr = raw)
         {
-            count = NativeMethods.acacia_input_read_pan_gestures(windowId, (IntPtr)ptr, raw.Length);
+            count = NativeMethods.acacia_input_read_pan_gestures(window.Value, (IntPtr)ptr, raw.Length);
         }
         if (count < 0)
             throw new InvalidOperationException(NativeErrors.Describe("Input pan gesture read failed"));
@@ -102,7 +103,7 @@ public static partial class Input
             InputGuards.RequireGesturePhase(entry.Phase, nameof(destination));
             destination[i] = new PanGesture(
                 entry.Phase,
-                entry.Pointer,
+                new(entry.Pointer),
                 new Vector2(entry.PositionX, entry.PositionY),
                 new Vector2(entry.DeltaX, entry.DeltaY)
             );
@@ -112,15 +113,15 @@ public static partial class Input
     }
 
     /// <summary>
-    /// Copies pinch gestures recognized on <paramref name="windowId"/> (<c>0</c> = primary window)
+    /// Copies pinch gestures recognized on <paramref name="window"/>
     /// during the latest frame into <paramref name="destination"/>, returning the total available count.
     /// At most <c>destination.Length</c> entries are written.
     /// </summary>
-    public static unsafe int ReadPinchGestures(Span<PinchGesture> destination, ulong windowId = 0)
+    public static unsafe int ReadPinchGestures(Span<PinchGesture> destination, WindowId window = default)
     {
         if (destination.IsEmpty)
         {
-            int available = NativeMethods.acacia_input_read_pinch_gestures(windowId, IntPtr.Zero, 0);
+            int available = NativeMethods.acacia_input_read_pinch_gestures(window.Value, IntPtr.Zero, 0);
             if (available < 0)
                 throw new InvalidOperationException(NativeErrors.Describe("Input pinch gesture count read failed"));
             return available;
@@ -135,7 +136,7 @@ public static partial class Input
         int count;
         fixed (FfiPinchGesture* ptr = raw)
         {
-            count = NativeMethods.acacia_input_read_pinch_gestures(windowId, (IntPtr)ptr, raw.Length);
+            count = NativeMethods.acacia_input_read_pinch_gestures(window.Value, (IntPtr)ptr, raw.Length);
         }
         if (count < 0)
             throw new InvalidOperationException(NativeErrors.Describe("Input pinch gesture read failed"));
@@ -146,8 +147,8 @@ public static partial class Input
             InputGuards.RequireGesturePhase(entry.Phase, nameof(destination));
             destination[i] = new PinchGesture(
                 entry.Phase,
-                entry.FirstPointer,
-                entry.SecondPointer,
+                new(entry.FirstPointer),
+                new(entry.SecondPointer),
                 new Vector2(entry.CenterX, entry.CenterY),
                 entry.Scale,
                 entry.RotationRadians
@@ -250,7 +251,7 @@ public static partial class Input
             id,
             new InputDeviceLayout(NativeMethods.acacia_input_device_layout(id)),
             ReadNativeString(id, NativeMethods.acacia_input_device_name),
-            new PlatformUserId(NativeMethods.acacia_input_device_platform_user(id))
+            PlatformUserId.FromNative(NativeMethods.acacia_input_device_platform_user(id))
         );
 
     internal static InputDevice FirstDevice(InputDeviceLayout layout)
@@ -397,15 +398,14 @@ public static partial class Input
     {
         int index = NativeMethods.acacia_input_add_user();
         if (index < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Input user creation failed"));
+            throw InputErrors.LastFailure("Input user creation failed");
         return new InputUser(index);
     }
 
     public static void RemoveUser(InputUser user)
     {
         StatusCode status = NativeMethods.acacia_input_remove_user(user.Index);
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Input user removal failed", status));
+        InputErrors.ThrowIfFailed("Input user removal failed", status);
     }
 
     public static event InputDeviceChangedHandler DeviceChanged

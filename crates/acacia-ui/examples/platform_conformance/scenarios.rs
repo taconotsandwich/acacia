@@ -1,5 +1,6 @@
+use acacia_input_core::PointerId;
 use acacia_window::{
-    PRIMARY_WINDOW_ID, PointerButton, PointerId, PointerKind, WindowAccessibility, WindowAccessibilityRequest,
+    PRIMARY_WINDOW_ID, PointerButton, PointerKind, WindowAccessibility, WindowAccessibilityRequest,
     WindowAccessibilityRole, WindowAccessibilityValue, WindowClipboardOutcome, WindowClipboardRequestId,
     WindowClipboardResult, WindowCommand, WindowEventKind, WindowInputFrames, WindowTextEvent,
 };

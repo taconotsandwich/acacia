@@ -68,8 +68,8 @@ impl RawDeviceState {
     }
 
     pub fn set_generic(&mut self, id: ControlId, value: InputValue) {
-        let before = self.generic_controls.get(&id).is_some_and(InputValue::as_bool);
-        let after = value.as_bool();
+        let before = self.generic_controls.get(&id).is_some_and(InputValue::button);
+        let after = value.button();
         if after && !before {
             self.generic_started.insert(id);
         }

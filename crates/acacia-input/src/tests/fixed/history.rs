@@ -3,7 +3,7 @@ use super::*;
 fn record(action: u64, value: InputValue, is_delta: bool, presses: u32, releases: u32) -> FixedActionRecord {
     FixedActionRecord {
         action: ActionId(action),
-        pressed: value.as_bool(),
+        pressed: value.button(),
         active: true,
         value,
         is_delta,
@@ -18,7 +18,7 @@ fn frame(frame: u64, actions: Vec<FixedActionRecord>) -> FixedFrameRecord {
 
 #[test]
 fn subframe_press_and_release_are_seen_once_across_two_samples() {
-    let history = VecDeque::from([frame(1, vec![record(1, InputValue::Bool(false), false, 1, 1)])]);
+    let history = VecDeque::from([frame(1, vec![record(1, InputValue::Button(false), false, 1, 1)])]);
     let mut cursor = FrameCursor::default();
     let first = sample(&history, &mut cursor, 9, &[ActionId(1)]);
     assert_eq!(first.tick, 9);
@@ -35,7 +35,7 @@ fn subframe_press_and_release_are_seen_once_across_two_samples() {
 
     let second = sample(&history, &mut cursor, 10, &[ActionId(1)]);
     assert_eq!(second.tick, 10);
-    assert_eq!(second.actions[0].value, InputValue::Bool(false));
+    assert_eq!(second.actions[0].value, InputValue::Button(false));
     assert_eq!(second.actions[0].button, InputButtonState::default());
     assert_eq!(cursor.last_frame, 1);
 }
@@ -100,14 +100,14 @@ fn latest_absolute_value_and_held_state_survive_an_empty_span() {
 
 #[test]
 fn blocked_record_is_neutral_and_reports_the_release_once() {
-    let mut history = VecDeque::from([frame(1, vec![record(1, InputValue::Bool(true), false, 1, 0)])]);
+    let mut history = VecDeque::from([frame(1, vec![record(1, InputValue::Button(true), false, 1, 0)])]);
     let mut cursor = FrameCursor::default();
     sample(&history, &mut cursor, 1, &[ActionId(1)]);
-    let mut blocked_record = record(1, InputValue::Bool(false), false, 0, 1);
+    let mut blocked_record = record(1, InputValue::Button(false), false, 0, 1);
     blocked_record.active = false;
     history.push_back(frame(2, vec![blocked_record]));
     let blocked = sample(&history, &mut cursor, 2, &[ActionId(1)]);
-    assert_eq!(blocked.actions[0].value, InputValue::Bool(false));
+    assert_eq!(blocked.actions[0].value, InputValue::Button(false));
     assert_eq!(
         blocked.actions[0].button,
         InputButtonState {
@@ -125,21 +125,21 @@ fn blocked_record_is_neutral_and_reports_the_release_once() {
 fn a_block_discards_earlier_deltas_and_presses_but_keeps_the_release() {
     let mut delta_block = record(1, InputValue::Axis(0.0), true, 0, 1);
     delta_block.active = false;
-    let mut button_block = record(2, InputValue::Bool(false), false, 0, 1);
+    let mut button_block = record(2, InputValue::Button(false), false, 0, 1);
     button_block.active = false;
     let mut history = VecDeque::from([
         frame(
             1,
             vec![
                 record(1, InputValue::Axis(2.0), true, 1, 0),
-                record(2, InputValue::Bool(true), false, 1, 0),
+                record(2, InputValue::Button(true), false, 1, 0),
             ],
         ),
         frame(2, vec![delta_block, button_block]),
     ]);
     let blocked = sample(&history, &mut FrameCursor::default(), 1, &[ActionId(1), ActionId(2)]);
     assert_eq!(blocked.actions[0].value, InputValue::Axis(0.0));
-    assert_eq!(blocked.actions[1].value, InputValue::Bool(false));
+    assert_eq!(blocked.actions[1].value, InputValue::Button(false));
     for action in &blocked.actions {
         assert_eq!(
             action.button,
@@ -154,7 +154,7 @@ fn a_block_discards_earlier_deltas_and_presses_but_keeps_the_release() {
         3,
         vec![
             record(1, InputValue::Axis(3.0), true, 1, 0),
-            record(2, InputValue::Bool(true), false, 1, 0),
+            record(2, InputValue::Button(true), false, 1, 0),
         ],
     ));
     let active = sample(&history, &mut FrameCursor::default(), 2, &[ActionId(1), ActionId(2)]);
@@ -168,8 +168,8 @@ fn a_block_discards_earlier_deltas_and_presses_but_keeps_the_release() {
 #[test]
 fn history_overrun_is_explicit_and_resynchronizes_the_reader() {
     let history = VecDeque::from([
-        frame(3, vec![record(1, InputValue::Bool(true), false, 2, 1)]),
-        frame(4, vec![record(1, InputValue::Bool(true), false, 1, 0)]),
+        frame(3, vec![record(1, InputValue::Button(true), false, 2, 1)]),
+        frame(4, vec![record(1, InputValue::Button(true), false, 1, 0)]),
     ]);
     let mut cursor = FrameCursor::default();
     let overrun = sample(&history, &mut cursor, 80, &[ActionId(1)]);
@@ -202,7 +202,7 @@ fn selection_keeps_the_supplied_action_order_and_omits_other_maps() {
     let history = VecDeque::from([frame(
         1,
         vec![
-            record(1, InputValue::Bool(true), false, 1, 0),
+            record(1, InputValue::Button(true), false, 1, 0),
             record(2, InputValue::Axis(0.5), false, 0, 0),
             record(4, InputValue::Axis(9.0), false, 0, 0),
         ],

@@ -6,6 +6,8 @@ namespace Acacia.Engine.Input;
 /// </summary>
 public enum Key
 {
+    /// <summary>No key: what an unset binding holds. It is never down.</summary>
+    None = 0,
     Backquote,
     Backslash,
     BracketLeft,

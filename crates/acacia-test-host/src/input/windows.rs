@@ -1,10 +1,11 @@
 use super::{PendingInput, TestCommand, TestInputError, queue_pending, window_id};
 use acacia_core::WindowId;
 use acacia_ecs::{Resource, World};
+use acacia_input::PointerId;
 use acacia_input::injection::PendingInputEvent;
 use acacia_window::{
-    PRIMARY_WINDOW_ID, PointerId, WindowEvent, WindowEventKind, WindowInputFrames, Windows,
-    engine::advance_window_input_frames, injection::window_events,
+    PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames, Windows, engine::advance_window_input_frames,
+    injection::window_events,
 };
 use std::collections::BTreeMap;
 

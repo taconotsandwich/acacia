@@ -71,7 +71,7 @@ fn quick_click(leave: bool) {
         frames.ingest(&acacia_window::WindowEvent {
             id: PRIMARY_WINDOW_ID,
             kind: acacia_window::WindowEventKind::PointerLeft {
-                pointer: acacia_window::PointerId::MOUSE,
+                pointer: acacia_input::PointerId::MOUSE,
                 ends_press: false,
             },
         });
@@ -107,7 +107,7 @@ fn leaving_the_window_keeps_the_menu_open() {
     frames.ingest(&acacia_window::WindowEvent {
         id: PRIMARY_WINDOW_ID,
         kind: acacia_window::WindowEventKind::PointerLeft {
-            pointer: acacia_window::PointerId::MOUSE,
+            pointer: acacia_input::PointerId::MOUSE,
             ends_press: false,
         },
     });
@@ -250,7 +250,10 @@ pub(super) fn float(app: &mut App, entity: acacia_core::Entity, panel: &str) -> 
     leaf.selected_panel = panel.into();
     (leaf.x, leaf.y, leaf.w, leaf.h) = (0.0, 0.0, 520.0, 620.0);
     frame.splitters.clear();
-    app.world.resource_mut::<EditorDock>().frames.insert(window.value(), frame);
+    app.world
+        .resource_mut::<EditorDock>()
+        .frames
+        .insert(window.value(), frame);
     run_until_idle(app);
     run_until_idle(app);
     window

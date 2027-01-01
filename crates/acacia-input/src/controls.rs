@@ -3,6 +3,8 @@
 
 use std::marker::PhantomData;
 
+use acacia_input_core::engine::input_value_kind_type_id;
+
 use crate::fixed::{FixedFrameSample, InputButtonState};
 use crate::{ActionId, InputUser, InputValue, InputValueKind, MapId};
 
@@ -32,7 +34,7 @@ impl InputActionMap {
 /// The value type an input asset declares for an action, and the type `T`
 /// a handle reads it as.
 pub struct InputValueType<T> {
-    /// The kind, numbered as `InputValueKind::ffi_kind` numbers it.
+    /// The kind, numbered as `input_value_kind_number` numbers it.
     kind: u8,
     name: &'static str,
     value: PhantomData<fn() -> T>,
@@ -70,7 +72,7 @@ impl<T> InputValueType<T> {
     /// The id of a custom value type, the hash of its name; 0 for a built-in
     /// kind.
     pub fn type_id(self) -> u64 {
-        self.kind().type_id()
+        input_value_kind_type_id(&self.kind())
     }
 
     /// The same value type, read as an untyped value.
@@ -231,12 +233,12 @@ pub trait InputActionValue: Sized {
 
 impl InputActionValue for bool {
     fn from_value(value: &InputValue) -> Self {
-        value.as_bool()
+        value.button()
     }
 
     fn try_from_value(value: &InputValue) -> Option<Self> {
         match value {
-            InputValue::Bool(value) => Some(*value),
+            InputValue::Button(value) => Some(*value),
             _ => None,
         }
     }
@@ -244,7 +246,7 @@ impl InputActionValue for bool {
 
 impl InputActionValue for f32 {
     fn from_value(value: &InputValue) -> Self {
-        value.as_f32()
+        value.axis()
     }
 
     fn try_from_value(value: &InputValue) -> Option<Self> {
@@ -257,7 +259,7 @@ impl InputActionValue for f32 {
 
 impl InputActionValue for [f32; 2] {
     fn from_value(value: &InputValue) -> Self {
-        value.as_vec2()
+        value.vector2()
     }
 
     fn try_from_value(value: &InputValue) -> Option<Self> {

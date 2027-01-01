@@ -8,7 +8,7 @@ fn has_mouse_is_false_without_a_mouse_device() {
     let mut world = World::new();
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_input_has_mouse(), FfiBool::FALSE);
-        scope.with_mut(|world| world.insert_resource(Input::new()));
+        scope.with_mut(|world| world.insert_resource(acacia_input::engine::input_new()));
         assert_eq!(acacia_input_has_mouse(), FfiBool::FALSE);
         assert_eq!(acacia_input_has_keyboard(), FfiBool::FALSE);
         let devices = MockProvider::with_keyboard_and_mouse().devices().to_vec();

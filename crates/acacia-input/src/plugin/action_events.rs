@@ -1,7 +1,4 @@
-use std::time::Duration;
-
 use super::InputState;
-use crate::snapshot::FrameInput;
 use crate::{ActionId, ActionPhase, InputDeviceId, InputUser, InputValue};
 use acacia_ecs::system::param::EventWriter;
 
@@ -20,18 +17,13 @@ pub struct ActionEvent {
     pub event: InputActionEvent,
     pub value: InputValue,
     pub device: Option<InputDeviceId>,
-    /// The input time of the frame the event happened in.
-    pub timestamp: Duration,
+    /// The input time of the frame the event happened in, in seconds.
+    pub timestamp: f64,
     /// The input frame the event happened in.
     pub frame: u64,
 }
 
 impl acacia_ecs::Event for ActionEvent {}
-
-/// The input time of the frame `snapshot` records.
-fn frame_time(snapshot: &FrameInput) -> Duration {
-    Duration::try_from_secs_f64(snapshot.timestamp).unwrap_or_default()
-}
 
 pub(super) fn publish_action_events(input: &InputState, events: &mut EventWriter<ActionEvent>) {
     let mut phases = Vec::new();
@@ -62,7 +54,7 @@ pub(super) fn publish_action_events(input: &InputState, events: &mut EventWriter
                     event,
                     value: action.value.clone(),
                     device: source.and_then(|source| source.device),
-                    timestamp: frame_time(snapshot),
+                    timestamp: snapshot.timestamp,
                     frame: snapshot.frame,
                 },
             ));
@@ -84,7 +76,7 @@ pub(super) fn publish_action_events(input: &InputState, events: &mut EventWriter
                 event: InputActionEvent::Actuated,
                 value: action.value.clone(),
                 device: state.intent_log.action_device(action.action_id),
-                timestamp: frame_time(snapshot),
+                timestamp: snapshot.timestamp,
                 frame: snapshot.frame,
             });
         }

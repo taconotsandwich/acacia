@@ -516,7 +516,7 @@ fn winit_provider_syncs_pen_motion_sensors_pause_and_drops_queued_events_on_disa
         q.push_control(QueuedInputEvent {
             device_id: KEYBOARD_DEVICE_ID,
             control_path: "Keyboard/Space".into(),
-            value: InputValue::Bool(true),
+            value: InputValue::Button(true),
         });
     }
     provider.set_motion_sensors_enabled(false);

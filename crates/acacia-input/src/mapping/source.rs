@@ -101,10 +101,10 @@ pub(super) fn evaluate_sources(
         }
         result.changed |= input.changed_from_capture();
         let value = binding_value(maps, binding, &input, sample.frame_delta);
-        if (value.as_bool() && !result.value.as_bool())
-            || (value.as_bool() == result.value.as_bool() && value.as_f32().abs() > result.value.as_f32().abs())
+        if (value.button() && !result.value.button())
+            || (value.button() == result.value.button() && value.axis().abs() > result.value.axis().abs())
         {
-            result.device = input.source_device(controls, value.as_bool());
+            result.device = input.source_device(controls, value.button());
             result.value = value;
         }
     }

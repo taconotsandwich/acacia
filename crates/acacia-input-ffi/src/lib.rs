@@ -36,6 +36,8 @@ pub use providers::{
     acacia_input_provider_remove_device, acacia_input_provider_take_rumble, acacia_input_test_world_poll_providers,
 };
 mod common;
+mod errors;
+pub use errors::acacia_input_last_error;
 mod helpers;
 
 mod action_lookup;
@@ -230,6 +232,7 @@ pub fn register() {
 acacia_scripting_core::domain_ffi_exports! {
     domain: "input",
     exports: [
+        acacia_input_last_error,
         acacia_input_get_phase,
         acacia_input_was_performed_within,
         acacia_input_was_released_within,

@@ -56,7 +56,7 @@ fn system_reads_performed_once_and_actuated_every_held_frame() {
     let user = input.add_user().unwrap();
     input.pair(user, InputDeviceId(10)).unwrap();
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
-    let mut app = u9_event_app(input, &[(10, "Gamepad/South", InputValue::Bool(true))]);
+    let mut app = u9_event_app(input, &[(10, "Gamepad/South", InputValue::Button(true))]);
     for _ in 0..3 {
         app.update();
     }
@@ -77,7 +77,7 @@ fn system_reads_performed_once_and_actuated_every_held_frame() {
     for event in reads.first.iter().flatten() {
         assert_eq!(event.user, user);
         assert_eq!(event.action, fire);
-        assert_eq!(event.value, InputValue::Bool(true));
+        assert_eq!(event.value, InputValue::Button(true));
         assert_eq!(event.device, Some(InputDeviceId(10)));
     }
 }
@@ -87,7 +87,7 @@ fn two_systems_both_read_every_action_event() {
     let mut input = users_fixture();
     let user = input.add_user().unwrap();
     input.pair(user, InputDeviceId(10)).unwrap();
-    let mut app = u9_event_app(input, &[(10, "Gamepad/South", InputValue::Bool(true))]);
+    let mut app = u9_event_app(input, &[(10, "Gamepad/South", InputValue::Button(true))]);
     for _ in 0..3 {
         app.update();
     }
@@ -122,8 +122,8 @@ fn every_users_phase_events_precede_all_users_actuated_events() {
     let mut app = u9_event_app(
         input,
         &[
-            (10, "Gamepad/South", InputValue::Bool(true)),
-            (20, "Gamepad/South", InputValue::Bool(true)),
+            (10, "Gamepad/South", InputValue::Button(true)),
+            (20, "Gamepad/South", InputValue::Button(true)),
         ],
     );
     app.update();
@@ -166,8 +166,8 @@ fn a_subframe_tap_publishes_all_phases_without_actuated_and_keeps_its_source() {
     let mut app = u9_event_app(
         input,
         &[
-            (10, "Gamepad/South", InputValue::Bool(true)),
-            (10, "Gamepad/South", InputValue::Bool(false)),
+            (10, "Gamepad/South", InputValue::Button(true)),
+            (10, "Gamepad/South", InputValue::Button(false)),
         ],
     );
     app.update();
@@ -185,9 +185,9 @@ fn a_subframe_tap_publishes_all_phases_without_actuated_and_keeps_its_source() {
             .map(|event| event.value.clone())
             .collect::<Vec<_>>(),
         vec![
-            InputValue::Bool(true),
-            InputValue::Bool(true),
-            InputValue::Bool(false)
+            InputValue::Button(true),
+            InputValue::Button(true),
+            InputValue::Button(false)
         ],
     );
     assert!(reads.first[0].iter().all(|event| {
@@ -201,7 +201,7 @@ fn rejected_injected_input_does_not_republish_previous_action_events() {
     let user = input.add_user().unwrap();
     input.pair(user, InputDeviceId(10)).unwrap();
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
-    let mut app = u9_event_app(input, &[(10, "Gamepad/South", InputValue::Bool(true))]);
+    let mut app = u9_event_app(input, &[(10, "Gamepad/South", InputValue::Button(true))]);
     app.update();
     InputState::of_mut(&mut app.world.resource_mut::<Input>())
         .user_mut(user)
@@ -334,8 +334,8 @@ fn phase_order_follows_raw_events_across_users_before_actuated() {
     let mut app = u9_event_app(
         input,
         &[
-            (20, "Gamepad/South", InputValue::Bool(true)),
-            (10, "Gamepad/South", InputValue::Bool(true)),
+            (20, "Gamepad/South", InputValue::Button(true)),
+            (10, "Gamepad/South", InputValue::Button(true)),
         ],
     );
     app.update();
@@ -362,9 +362,9 @@ fn cancellation_keeps_the_released_winning_pad_instead_of_an_idle_first_pad() {
     let user = input.add_user().unwrap();
     input.pair(user, InputDeviceId(10)).unwrap();
     input.pair(user, InputDeviceId(11)).unwrap();
-    let mut app = u9_event_app(input, &[(11, "Gamepad/South", InputValue::Bool(true))]);
+    let mut app = u9_event_app(input, &[(11, "Gamepad/South", InputValue::Button(true))]);
     app.update();
-    u9_queue_events(&mut app, &[(11, "Gamepad/South", InputValue::Bool(false))]);
+    u9_queue_events(&mut app, &[(11, "Gamepad/South", InputValue::Button(false))]);
     app.update();
     let reads = app.world.resource::<U9ActionReads>();
     assert_eq!(reads.first[1].len(), 1);
@@ -387,7 +387,7 @@ parts={modifier="Keyboard/Shift",binding="Mouse/axis/Position"}
     );
     let mut provider = MockProvider::with_keyboard_and_mouse();
     for (device, path, value) in [
-        (0, "Keyboard/Shift", InputValue::Bool(true)),
+        (0, "Keyboard/Shift", InputValue::Button(true)),
         (1, "Mouse/Position", InputValue::Vector2([3.0, 4.0])),
     ] {
         provider.enqueue(QueuedInputEvent {
@@ -408,7 +408,7 @@ parts={modifier="Keyboard/Shift",binding="Mouse/axis/Position"}
     provider.enqueue(QueuedInputEvent {
         device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyQ".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     });
     InputState::of_mut(&mut app.world.resource_mut::<Input>())
         .set_provider(Box::new(provider));
@@ -439,8 +439,8 @@ interaction="Hold(0.4)"
     let mut app = u9_event_app(
         input,
         &[
-            (10, "Gamepad/South", InputValue::Bool(true)),
-            (11, "Gamepad/South", InputValue::Bool(true)),
+            (10, "Gamepad/South", InputValue::Button(true)),
+            (11, "Gamepad/South", InputValue::Button(true)),
         ],
     );
     app.update();

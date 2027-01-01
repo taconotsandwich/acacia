@@ -19,7 +19,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 /// its contact button held. Contacts are their own window pointers, so this is
 /// what a touchscreen backend reports -- never the cursor's record.
 fn drive_touch_contact(world: &mut World, slot: u64, position: [f32; 2], pressure: f32) {
-    let pointer = acacia_window::PointerId(slot);
+    let pointer = acacia_input_core::PointerId(slot);
     let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.ingest(&acacia_window::WindowEvent {
@@ -153,7 +153,8 @@ fn the_cursor_routes_while_a_contact_is_also_down() {
 
 #[test]
 fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
-    use acacia_window::{PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind};
+    use acacia_window::{PointerButton, PointerKind, WindowEvent, WindowEventKind};
+    use acacia_input_core::PointerId;
     for (kind, public_kind) in [
         (PointerKind::Touch, acacia_ui_api::UIPointerType::Touch),
         (PointerKind::Pen, acacia_ui_api::UIPointerType::Pen),
@@ -442,7 +443,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 #[test]
 fn mouse_back_and_forward_buttons_reach_ui_actions_and_held_mask() {
     use acacia_ui_api::{UIPointerButton, UIPointerButtons};
-    use acacia_window::{PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind};
+    use acacia_window::{PointerButton, PointerKind, WindowEvent, WindowEventKind};
+    use acacia_input_core::PointerId;
 
     let ingest = |world: &mut World, kind| {
         world

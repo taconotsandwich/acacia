@@ -3,13 +3,15 @@
 use glam::Vec2;
 
 use crate::Input;
+use crate::PointerId;
 use crate::device::{InputDevice, InputLayouts};
 use crate::raw::touch::{TouchPhase, TouchState};
 
 /// One finger on the touchscreen.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Touch {
-    pub finger_id: i32,
+    /// The finger's pointer, the one a gesture of the same finger names.
+    pub finger_id: PointerId,
     pub phase: TouchPhase,
     pub position: Vec2,
     pub delta: Vec2,
@@ -53,7 +55,7 @@ impl TouchscreenDevice<'_> {
     pub fn get_touch(&self, index: usize) -> Option<Touch> {
         let finger = self.state()?.active_touches().nth(index)?;
         finger.phase.map(|phase| Touch {
-            finger_id: finger.id as i32,
+            finger_id: finger.pointer(),
             phase,
             position: Vec2::from(finger.position),
             delta: Vec2::from(finger.delta),

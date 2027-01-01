@@ -38,11 +38,11 @@ fn device(input: &Input, id: InputDeviceId) -> InputDevice {
 fn a_pen_reads_its_tip_barrel_tilt_twist_and_hover() {
     let input = pen_input(&[&[
         ("Pen/Position", InputValue::Vector2([40.0, 30.0])),
-        ("Pen/Tip", InputValue::Bool(true)),
+        ("Pen/Tip", InputValue::Button(true)),
         ("Pen/Pressure", InputValue::Axis(0.5)),
         ("Pen/Tilt", InputValue::Vector2([0.25, -0.5])),
         ("Pen/Twist", InputValue::Axis(0.75)),
-        ("Pen/FirstBarrel", InputValue::Bool(true)),
+        ("Pen/FirstBarrel", InputValue::Button(true)),
     ]]);
     assert!(PenDevice::of(&input, &device(&input, InputDeviceId(0))).is_none());
     let pen = PenDevice::of(&input, &device(&input, PEN)).unwrap();
@@ -62,12 +62,12 @@ fn a_pen_reads_its_tip_barrel_tilt_twist_and_hover() {
 
     let input = pen_input(&[
         &[
-            ("Pen/Tip", InputValue::Bool(true)),
-            ("Pen/Eraser", InputValue::Bool(true)),
+            ("Pen/Tip", InputValue::Button(true)),
+            ("Pen/Eraser", InputValue::Button(true)),
         ],
         &[
-            ("Pen/Tip", InputValue::Bool(false)),
-            ("Pen/Hover", InputValue::Bool(true)),
+            ("Pen/Tip", InputValue::Button(false)),
+            ("Pen/Hover", InputValue::Button(true)),
         ],
     ]);
     let pen = PenDevice::of(&input, &device(&input, PEN)).unwrap();

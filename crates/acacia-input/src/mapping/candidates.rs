@@ -40,7 +40,7 @@ impl BindingInput {
             && self
                 .values
                 .keys()
-                .any(|path| !self.path_unavailable(path) && self.control(path).as_bool());
+                .any(|path| !self.path_unavailable(path) && self.control(path).button());
         self.devices
             .iter()
             .filter_map(|assignment| {
@@ -52,7 +52,7 @@ impl BindingInput {
                     .keys()
                     .filter(|path| {
                         !self.path_unavailable(path)
-                            && (!has_actuated || self.control(path).as_bool())
+                            && (!has_actuated || self.control(path).button())
                             && path
                                 .split_once('/')
                                 .is_some_and(|(layout, _)| layout == assignment.layout)

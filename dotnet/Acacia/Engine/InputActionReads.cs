@@ -15,43 +15,41 @@ internal static class InputActionReads
         return phase;
     }
 
-    internal static TimeSpan PhaseDuration(int user, ulong actionId) =>
-        TimeSpan.FromSeconds(
-            RequireDuration(NativeMethods.acacia_input_phase_duration(user, actionId), nameof(PhaseDuration))
-        );
+    internal static double PhaseDuration(int user, ulong actionId) =>
+        RequireDuration(NativeMethods.acacia_input_phase_duration(user, actionId), nameof(PhaseDuration));
 
-    internal static bool WasPerformedWithin(int user, ulong actionId, TimeSpan window) =>
+    internal static bool WasPerformedWithin(int user, ulong actionId, double seconds) =>
         ReadNativeBool(
             NativeMethods.acacia_input_was_performed_within(
                 user,
                 actionId,
-                InputGuards.RequireWindow(window, nameof(window))
+                InputGuards.RequireSeconds(seconds, nameof(seconds))
             ),
             nameof(WasPerformedWithin)
         );
 
-    internal static bool WasCanceledWithin(int user, ulong actionId, TimeSpan window) =>
+    internal static bool WasCanceledWithin(int user, ulong actionId, double seconds) =>
         ReadNativeBool(
             NativeMethods.acacia_input_was_released_within(
                 user,
                 actionId,
-                InputGuards.RequireWindow(window, nameof(window))
+                InputGuards.RequireSeconds(seconds, nameof(seconds))
             ),
             nameof(WasCanceledWithin)
         );
 
-    internal static int PressCount(int user, ulong actionId, TimeSpan window) =>
+    internal static int PressCount(int user, ulong actionId, double seconds) =>
         checked(
             (int)
                 NativeMethods.acacia_input_press_count(
                     user,
                     actionId,
-                    InputGuards.RequireWindow(window, nameof(window))
+                    InputGuards.RequireSeconds(seconds, nameof(seconds))
                 )
         );
 
-    internal static int ReadHistory(int user, ulong actionId, Span<InputIntent> destination, TimeSpan window) =>
-        InputIntentReads.History(user, actionId, destination, InputGuards.RequireWindow(window, nameof(window)));
+    internal static int ReadHistory(int user, ulong actionId, Span<InputIntent> destination, double seconds) =>
+        InputIntentReads.History(user, actionId, destination, InputGuards.RequireSeconds(seconds, nameof(seconds)));
 
     internal static InputValue ReadValue(
         int user,
@@ -125,7 +123,7 @@ internal static class InputActionReads
             if (typeId == 0UL || schemaHash == 0UL)
                 throw new InvalidOperationException("Input custom action schema is missing.");
             InputGuards.RequireBoolByte(value.CustomActuated, nameof(value));
-            return ReadCustomValue(user, actionId, typeId, schemaHash, value.CustomActuated != 0);
+            return ReadCustomValue(user, actionId, typeId, schemaHash, (value.CustomActuated != 0, value.ValueF0));
         }
 
         return InputValue.FromNative(
@@ -145,7 +143,7 @@ internal static class InputActionReads
         ulong actionId,
         ulong customTypeId,
         ulong customSchemaHash,
-        bool? customActuated = null
+        (bool Actuated, float Amount)? actuation = null
     )
     {
         ulong typeId =
@@ -157,8 +155,8 @@ internal static class InputActionReads
         if (typeId == 0UL || schemaHash == 0UL)
             throw new InvalidOperationException("Input custom action schema is missing.");
 
-        bool isActuated = customActuated ?? false;
-        if (!customActuated.HasValue)
+        (bool isActuated, float amount) = actuation.GetValueOrDefault();
+        if (!actuation.HasValue)
         {
             ControlValue tagged;
             StatusCode taggedStatus = NativeMethods.acacia_input_get_value_tagged(user, actionId, (IntPtr)(&tagged));
@@ -169,7 +167,7 @@ internal static class InputActionReads
             if (tagged.ValueType == 255)
             {
                 InputGuards.RequireBoolByte(tagged.CustomActuated, nameof(tagged));
-                isActuated = tagged.CustomActuated != 0;
+                (isActuated, amount) = (tagged.CustomActuated != 0, tagged.ValueF0);
             }
         }
 
@@ -190,7 +188,7 @@ internal static class InputActionReads
         if (required < 0)
             throw new InvalidOperationException("Input action custom value size read failed.");
         if (required == 0)
-            return InputValue.FromCustom(typeId, schemaHash, isActuated, ReadOnlySpan<byte>.Empty);
+            return InputValue.FromCustom(typeId, schemaHash, isActuated, amount, ReadOnlySpan<byte>.Empty);
 
         byte[] payload = new byte[required];
         fixed (byte* payloadPtr = payload)
@@ -209,7 +207,7 @@ internal static class InputActionReads
             throw new InvalidOperationException(NativeErrors.Describe("Input action custom value read failed", status));
         if (required < 0 || required > payload.Length)
             throw new InvalidOperationException("Input action custom value read failed.");
-        return InputValue.FromCustom(typeId, schemaHash, isActuated, payload);
+        return InputValue.FromCustom(typeId, schemaHash, isActuated, amount, payload);
     }
 
     private static double RequireDuration(double seconds, string name)

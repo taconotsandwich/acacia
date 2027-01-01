@@ -31492,6 +31492,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Take the input error a call on this thread failed with: its type above the low byte and its number in it, or 0 when there is none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial uint acacia_input_last_error_native();
+
+    internal static uint acacia_input_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_last_error", __ffiStart);
+        }
+    }
+
     /// <summary>Check whether a keyboard is available.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_has_keyboard")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

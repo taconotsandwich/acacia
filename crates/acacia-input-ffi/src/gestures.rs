@@ -15,7 +15,7 @@ fn phase_to_ffi(phase: GesturePhase) -> FfiGesturePhase {
 fn pan_to_ffi(pan: PanGesture) -> FfiPanGesture {
     FfiPanGesture {
         phase: phase_to_ffi(pan.phase),
-        pointer: pan.pointer,
+        pointer: pan.pointer.0,
         position_x: pan.position.x,
         position_y: pan.position.y,
         delta_x: pan.delta.x,
@@ -26,8 +26,8 @@ fn pan_to_ffi(pan: PanGesture) -> FfiPanGesture {
 fn pinch_to_ffi(pinch: PinchGesture) -> FfiPinchGesture {
     FfiPinchGesture {
         phase: phase_to_ffi(pinch.phase),
-        first_pointer: pinch.first_pointer,
-        second_pointer: pinch.second_pointer,
+        first_pointer: pinch.first_pointer.0,
+        second_pointer: pinch.second_pointer.0,
         center_x: pinch.center.x,
         center_y: pinch.center.y,
         scale: pinch.scale,

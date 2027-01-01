@@ -70,7 +70,7 @@ fn mouse_buttons_remain_rebind_candidates() {
     let mut state = RebindState::new();
     state.start(request(InputControlBindingKind::Button, None, 0.0), 0.0);
     assert_eq!(
-        poll_rebind(&mut state, &[event("Mouse/Left", InputValue::Bool(true))], 1.0),
+        poll_rebind(&mut state, &[event("Mouse/Left", InputValue::Button(true))], 1.0),
         InputRebindStatus::Completed {
             path: "Mouse/Left".into(),
         }
@@ -168,13 +168,13 @@ fn cancel_release_is_ignored_and_cancel_press_can_have_a_different_value_kind() 
         0.0,
     );
     assert_eq!(
-        poll_rebind(&mut state, &[event("Keyboard/Escape", InputValue::Bool(false))], 1.0),
+        poll_rebind(&mut state, &[event("Keyboard/Escape", InputValue::Button(false))], 1.0),
         InputRebindStatus::Listening
     );
     assert!(state.is_active());
     assert_eq!(state.take_consumed(), None);
     assert_eq!(
-        poll_rebind(&mut state, &[event("Keyboard/Escape", InputValue::Bool(true))], 2.0),
+        poll_rebind(&mut state, &[event("Keyboard/Escape", InputValue::Button(true))], 2.0),
         InputRebindStatus::Canceled
     );
     assert!(!state.is_active());
@@ -217,7 +217,7 @@ fn zero_timeout_keeps_listening_until_a_candidate_arrives() {
     assert_eq!(poll_rebind(&mut state, &[], 10003.0), InputRebindStatus::Listening);
     assert!(state.is_active());
     assert_eq!(
-        poll_rebind(&mut state, &[event("Keyboard/Space", InputValue::Bool(true))], 20003.0),
+        poll_rebind(&mut state, &[event("Keyboard/Space", InputValue::Button(true))], 20003.0),
         InputRebindStatus::Completed {
             path: "Keyboard/Space".into(),
         }
@@ -230,7 +230,7 @@ fn positive_timeout_still_expires_without_consuming_a_control() {
     state.start(request(InputControlBindingKind::Button, None, 2.0), 3.0);
     assert_eq!(poll_rebind(&mut state, &[], 5.0), InputRebindStatus::Listening);
     assert_eq!(
-        poll_rebind(&mut state, &[event("Keyboard/Space", InputValue::Bool(true))], 5.01),
+        poll_rebind(&mut state, &[event("Keyboard/Space", InputValue::Button(true))], 5.01),
         InputRebindStatus::TimedOut
     );
     assert!(!state.is_active());
@@ -241,14 +241,14 @@ fn positive_timeout_still_expires_without_consuming_a_control() {
 fn completion_records_only_the_accepted_control_for_one_consuming_read() {
     let mut state = RebindState::new();
     state.start(request(InputControlBindingKind::Button, None, 0.0), 0.0);
-    let mut accepted = event("Keyboard/Space", InputValue::Bool(true));
+    let mut accepted = event("Keyboard/Space", InputValue::Button(true));
     accepted.device_id = InputDeviceId(24);
     assert_eq!(
         poll_rebind(&mut state,
             &[
-                event("Keyboard/Enter", InputValue::Bool(false)),
+                event("Keyboard/Enter", InputValue::Button(false)),
                 accepted,
-                event("Mouse/Left", InputValue::Bool(true)),
+                event("Mouse/Left", InputValue::Button(true)),
             ],
             1.0,
         ),
@@ -269,7 +269,7 @@ fn starting_or_manually_canceling_discards_old_consumption() {
     let mut state = RebindState::new();
     for restart in [true, false] {
         state.start(request(InputControlBindingKind::Button, None, 0.0), 0.0);
-        poll_rebind(&mut state, &[event("Keyboard/Space", InputValue::Bool(true))], 1.0);
+        poll_rebind(&mut state, &[event("Keyboard/Space", InputValue::Button(true))], 1.0);
         if restart {
             state.start(request(InputControlBindingKind::Button, None, 0.0), 2.0);
         } else {

@@ -1878,7 +1878,7 @@ internal struct FixedActionSample
 [StructLayout(LayoutKind.Sequential)]
 internal struct InputTouch
 {
-    public int FingerId;
+    public ulong FingerId;
     public byte Phase;
     public float PositionX;
     public float PositionY;

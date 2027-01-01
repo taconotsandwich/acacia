@@ -10,7 +10,7 @@ let input = InputState::of_mut(&mut input);
             .push(acacia_input::InputIntent {
                 action_id: ActionId(action),
                 phase: ActionPhase::Performed,
-                value: InputValue::Bool(true),
+                value: InputValue::Button(true),
                 timestamp: 0.0,
                 frame: 0,
                 ..Default::default()

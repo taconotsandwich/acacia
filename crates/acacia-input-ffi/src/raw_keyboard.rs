@@ -105,9 +105,9 @@ pub unsafe extern "C" fn acacia_input_keyboard_text(out_ptr: *mut u8, out_capaci
     })
 }
 
-/// Copies the name of key `index` in the native key table, the order of
-/// the C# `Key` enum, for the managed test suite. Returns the required UTF-8
-/// byte count, or zero past the last key.
+/// Copies the name of key number `index`, counted from 1, for the managed
+/// test suite to check the C# `Key` enum's numbers with. Returns the required
+/// UTF-8 byte count, or zero past the last key.
 ///
 /// # Safety
 /// `out_ptr` is null or points to `out_capacity` writable bytes.
@@ -128,7 +128,7 @@ pub unsafe extern "C" fn acacia_input_test_key_name(index: i32, out_ptr: *mut u8
         };
         usize::try_from(index)
             .ok()
-            .and_then(|index| acacia_input::raw::KEY_NAMES.get(index))
-            .map_or(0, |name| copy_truncating(out, name.as_bytes()).required as i32)
+            .and_then(acacia_input::raw::Key::from_index)
+            .map_or(0, |key| copy_truncating(out, key.code().as_bytes()).required as i32)
     })
 }

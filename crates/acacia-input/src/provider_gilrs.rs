@@ -251,7 +251,7 @@ impl<K: Copy + Eq + Hash> Pads<K> {
                     self.disconnect(pad);
                     continue;
                 }
-                PadEvent::Button(button, pressed) => (map_button(button), InputValue::Bool(pressed)),
+                PadEvent::Button(button, pressed) => (map_button(button), InputValue::Button(pressed)),
                 PadEvent::Axis(axis, value) => (map_axis(axis), InputValue::Axis(value)),
             };
             let (Some(&device_id), Some(path)) = (self.ids.get(&pad), path) else {

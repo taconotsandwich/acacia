@@ -72,7 +72,11 @@ pub fn poll_input_for_test(world: &mut World) {
     use acacia_input::{Input, InputProvider, engine::InputState};
     use acacia_input_core::window_feed::WindowFramesFeed;
 
-    let mut input = InputState::from_input(world.remove_resource::<Input>().unwrap_or_default());
+    let mut input = InputState::from_input(
+        world
+            .remove_resource::<Input>()
+            .unwrap_or_else(acacia_input::engine::input_new),
+    );
     if world.get_resource::<CursorState>().is_none() {
         world.insert_resource(CursorState::new());
     }

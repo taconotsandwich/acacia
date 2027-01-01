@@ -4,7 +4,7 @@ use acacia_ui_mount::UIBindingValue;
 
 pub fn key_claims_are_reported_without_stopping_ui_navigation() {
     let (mut world, canvas) = navigation_world(PAGE);
-    world.insert_resource(acacia_input::Input::new());
+    world.insert_resource(acacia_input::engine::input_new());
     let target = node_index(&world, canvas, "#target");
     with_canvas_mut(&mut world, canvas, |world, state| {
         acacia_ui_mount::try_presentation_focus(world, state, None, canvas, target).unwrap();
@@ -17,7 +17,7 @@ pub fn key_claims_are_reported_without_stopping_ui_navigation() {
 
 fn report(world: &mut World) -> (bool, Vec<String>) {
     if world.get_resource::<acacia_input::Input>().is_none() {
-        world.insert_resource(acacia_input::Input::new());
+        world.insert_resource(acacia_input::engine::input_new());
     }
     crate::publish_ui_context_claims(world);
     let input_res = world.resource::<acacia_input::Input>();
@@ -39,7 +39,7 @@ fn report(world: &mut World) -> (bool, Vec<String>) {
 pub fn bound_key_claims_update_the_gameplay_report() {
     let html = PAGE.replace("acacia-key-claims=\"*\"", "acacia-bind-key-claims=\"claim\"");
     let (mut world, canvas) = navigation_world(&html);
-    world.insert_resource(acacia_input::Input::new());
+    world.insert_resource(acacia_input::engine::input_new());
     let target = node_index(&world, canvas, "#target");
     for keys in ["*", "", "ArrowLeft", ""] {
         with_canvas_mut(&mut world, canvas, |world, state| {

@@ -71,7 +71,7 @@ fn aria_keyshortcuts_label_does_not_fire_with_key_claims() {
 /// the keys named one by one.
 fn reported_claims(world: &mut World) -> (bool, Vec<String>) {
     if world.get_resource::<acacia_input::Input>().is_none() {
-        world.insert_resource(acacia_input::Input::new());
+        world.insert_resource(acacia_input::engine::input_new());
     }
     publish_ui_context_claims(world);
     let input_res = world.resource::<acacia_input::Input>();

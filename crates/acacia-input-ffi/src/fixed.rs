@@ -30,7 +30,7 @@ use acacia_scripting_core::{FfiBool, report};
 pub extern "C" fn acacia_input_fixed_reader_create(user_index: i32, map_id: u64) -> u64 {
     acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, map_id), 0, {
-            write_user(user_index, |input, user| {
+            write_user(user_index, acacia_input::InputUserError::InvalidUser, |input, user| {
                 input
                     .allocate_fixed_reader(user, MapId(map_id), None)
                     .unwrap_or_else(|error| {

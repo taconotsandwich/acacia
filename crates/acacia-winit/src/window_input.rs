@@ -13,13 +13,12 @@
 //! the platform is told it.
 
 use acacia_core::{CursorLockMode, Rect};
+use acacia_input_core::PointerId;
 use acacia_input_core::control_path::InputDeviceId;
 use acacia_input_core::provider::QueuedInputEvent;
 use acacia_input_core::raw::TextInputEvent;
 use acacia_input_core::types::InputValue;
-use acacia_window::{
-    PointerButton, PointerId, WindowEvent, WindowEventKind, WindowInputFrame, WindowTextEvent, Windows,
-};
+use acacia_window::{PointerButton, WindowEvent, WindowEventKind, WindowInputFrame, WindowTextEvent, Windows};
 use std::borrow::Cow;
 
 pub(crate) fn mouse_button(button: winit::event::MouseButton) -> PointerButton {
@@ -85,7 +84,7 @@ pub(crate) fn adapt_gameplay_input(frame: &WindowInputFrame, mut emit: impl FnMu
         }
         for edge in pointer.transitions() {
             if let Some(name) = edge.button.control_name() {
-                raw(format!("Mouse/{name}").into(), InputValue::Bool(edge.pressed));
+                raw(format!("Mouse/{name}").into(), InputValue::Button(edge.pressed));
             }
         }
         let wheel = pointer.wheel();
@@ -95,7 +94,7 @@ pub(crate) fn adapt_gameplay_input(frame: &WindowInputFrame, mut emit: impl FnMu
     }
 
     for edge in frame.key_transitions() {
-        raw(edge.control_path.clone().into(), InputValue::Bool(edge.pressed));
+        raw(edge.control_path.clone().into(), InputValue::Button(edge.pressed));
     }
 }
 

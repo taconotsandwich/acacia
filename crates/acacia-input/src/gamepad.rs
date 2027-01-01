@@ -117,7 +117,7 @@ impl<'a> GamepadDevice<'a> {
 
     /// Whether `button` is down.
     pub fn is_pressed(&self, button: GamepadButton) -> bool {
-        self.value(&InputControlPath::of_gamepad_button(button)).as_bool()
+        self.value(&InputControlPath::of_gamepad_button(button)).button()
     }
 
     /// The axis's value: -1 to 1 for a stick or the d-pad, 0 to 1 for a

@@ -1,8 +1,6 @@
 //! What a script reads from a typed action: its value, phase and recent
 //! history, for the user the handle names.
 
-use std::time::Duration;
-
 use crate::controls::{InputAction, InputActionValue};
 use crate::intent_log::{InputIntent, IntentLog};
 use crate::mapping::ControlScheme;
@@ -26,12 +24,10 @@ impl<T: InputActionValue> InputAction<T> {
             .map_or(ActionPhase::Waiting, |log| log.phase(self.id(), input.state.frame))
     }
 
-    /// How long the action has been in its phase.
-    pub fn phase_duration(self, input: &Input) -> Duration {
-        let seconds = self
-            .log(input)
-            .map_or(0.0, |log| log.phase_duration(self.id(), input.state.time));
-        Duration::try_from_secs_f64(seconds).unwrap_or_default()
+    /// How long the action has been in its phase, in seconds.
+    pub fn phase_duration(self, input: &Input) -> f64 {
+        self.log(input)
+            .map_or(0.0, |log| log.phase_duration(self.id(), input.state.time))
     }
 
     /// The action's value as the user's bindings produced it, of any kind.
@@ -62,35 +58,35 @@ impl<T: InputActionValue> InputAction<T> {
         self.read(input).unwrap_or(default)
     }
 
-    /// Whether the action performed within the last `window`.
-    pub fn was_performed_within(self, input: &Input, window: Duration) -> bool {
+    /// Whether the action performed within the last `window` seconds.
+    pub fn was_performed_within(self, input: &Input, window: f64) -> bool {
         self.log(input)
-            .is_some_and(|log| log.was_performed_within(self.id(), input.state.time, window.as_secs_f64()))
+            .is_some_and(|log| log.was_performed_within(self.id(), input.state.time, window))
     }
 
-    /// Whether the action was canceled within the last `window`.
-    pub fn was_canceled_within(self, input: &Input, window: Duration) -> bool {
+    /// Whether the action was canceled within the last `window` seconds.
+    pub fn was_canceled_within(self, input: &Input, window: f64) -> bool {
         self.log(input)
-            .is_some_and(|log| log.was_released_within(self.id(), input.state.time, window.as_secs_f64()))
+            .is_some_and(|log| log.was_released_within(self.id(), input.state.time, window))
     }
 
-    /// How many times the action started within the last `window`.
-    pub fn press_count(self, input: &Input, window: Duration) -> u32 {
-        self.log(input).map_or(0, |log| {
-            log.press_count(self.id(), input.state.time, window.as_secs_f64())
-        })
+    /// How many times the action started within the last `window` seconds.
+    pub fn press_count(self, input: &Input, window: f64) -> u32 {
+        self.log(input)
+            .map_or(0, |log| log.press_count(self.id(), input.state.time, window))
     }
 
-    /// Copies the action's intents within the last `window` into
-    /// `destination`, oldest first, and returns how many it copied.
-    pub fn read_history(self, input: &Input, destination: &mut [InputIntent], window: Duration) -> usize {
+    /// Copies the action's intents within the last `window` seconds
+    /// into `destination`, oldest first, and returns how many there are in
+    /// all.
+    pub fn read_history(self, input: &Input, destination: &mut [InputIntent], window: f64) -> usize {
         let Some(log) = self.log(input) else {
             return 0;
         };
-        let history = log.read_history(self.id(), input.state.time, window.as_secs_f64());
+        let history = log.read_history(self.id(), input.state.time, window);
         let count = history.len().min(destination.len());
         destination[..count].clone_from_slice(&history[..count]);
-        count
+        history.len()
     }
 
     /// How many bindings the action has under `scheme`.

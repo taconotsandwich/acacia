@@ -45,7 +45,7 @@ impl Pad {
     }
 
     fn button(&self, pad: u32, button: &str, pressed: bool) {
-        self.push(pad, button, InputValue::Bool(pressed));
+        self.push(pad, button, InputValue::Button(pressed));
     }
 
     fn axis(&self, pad: u32, axis: &str, value: f32) {

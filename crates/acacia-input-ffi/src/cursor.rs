@@ -166,7 +166,7 @@ pub extern "C" fn acacia_cursor_set_icon(icon: u8) -> StatusCode {
                 Err(error) => return unsupported(error),
             };
             if world.get_resource::<acacia_input::Input>().is_none() {
-                world.insert_resource(acacia_input::Input::new());
+                world.insert_resource(acacia_input::engine::input_new());
             }
             apply_set_cursor_icon(&mut world.resource_mut::<acacia_input::Input>(), primary_window(), icon);
             if world

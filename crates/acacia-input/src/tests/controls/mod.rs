@@ -63,7 +63,7 @@ fn controls_macro_frame_reads_typed_values() {
             },
             FixedActionSample {
                 action: gameplay.jump.id(),
-                value: InputValue::Bool(true),
+                value: InputValue::Button(true),
                 button: jump.clone(),
             },
         ],

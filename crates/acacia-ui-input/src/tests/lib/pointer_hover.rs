@@ -54,7 +54,7 @@ fn leave_window(world: &mut World, window: acacia_core::WindowId, ends_press: bo
     frames.ingest(&acacia_window::WindowEvent {
         id: window,
         kind: acacia_window::WindowEventKind::PointerLeft {
-            pointer: acacia_window::PointerId::MOUSE,
+            pointer: acacia_input_core::PointerId::MOUSE,
             ends_press,
         },
     });

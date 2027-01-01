@@ -140,13 +140,13 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
         queue.lock().unwrap().push(QueuedInputEvent {
             device_id: InputDeviceId(2),
             control_path: control.into(),
-            value: InputValue::Bool(true),
+            value: InputValue::Button(true),
         });
         step_ui_input(world);
         queue.lock().unwrap().push(QueuedInputEvent {
             device_id: InputDeviceId(2),
             control_path: control.into(),
-            value: InputValue::Bool(false),
+            value: InputValue::Button(false),
         });
         world.resource_mut::<WindowInputFrames>().begin_frame();
         step_ui_input(world);

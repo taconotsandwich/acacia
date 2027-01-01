@@ -95,7 +95,7 @@ fn winit_input_provider_drains_composition_events_separately() {
         .push_control(acacia_input_core::provider::QueuedInputEvent {
             device_id: InputDeviceId(0),
             control_path: std::borrow::Cow::Borrowed("Keyboard/KeyA"),
-            value: acacia_input_core::types::InputValue::Bool(true),
+            value: acacia_input_core::types::InputValue::Button(true),
         });
     queue.lock().unwrap().push_text(TextInputEvent::Preedit {
         text: "ni".to_owned(),
@@ -111,7 +111,7 @@ fn winit_input_provider_drains_composition_events_separately() {
 
     assert_eq!(controls.len(), 1);
     assert_eq!(controls[0].control, acacia_input_core::ControlId(key_a));
-    assert_eq!(controls[0].value, acacia_input_core::types::InputValue::Bool(true));
+    assert_eq!(controls[0].value, acacia_input_core::types::InputValue::Button(true));
     assert_eq!(
         text_events,
         vec![TextInputEvent::Preedit {
@@ -657,10 +657,10 @@ fn prepare_app_queues_input_only_for_a_registered_consumer() {
 fn a_touch_contact_is_its_own_window_pointer() {
     // Slot 0 is contact one: the mouse keeps identity zero, so a finger never
     // arrives as the cursor.
-    assert_eq!(touch_pointer_id(0), acacia_window::PointerId(1));
+    assert_eq!(touch_pointer_id(0), acacia_input_core::PointerId(1));
     assert_ne!(
         touch_pointer_id(0),
-        acacia_window::PointerId::MOUSE,
+        acacia_input_core::PointerId::MOUSE,
         "a contact must never take the mouse identity"
     );
 
@@ -669,14 +669,14 @@ fn a_touch_contact_is_its_own_window_pointer() {
         began,
         vec![
             acacia_window::WindowEventKind::PointerMoved {
-                pointer: acacia_window::PointerId(2),
+                pointer: acacia_input_core::PointerId(2),
                 kind: acacia_window::PointerKind::Touch,
                 x: 12.0,
                 y: 34.0,
                 pressure: Some(0.5),
             },
             acacia_window::WindowEventKind::PointerButton {
-                pointer: acacia_window::PointerId(2),
+                pointer: acacia_input_core::PointerId(2),
                 kind: acacia_window::PointerKind::Touch,
                 button: acacia_window::PointerButton::Left,
                 pressed: true,
@@ -695,7 +695,7 @@ fn a_touch_contact_is_its_own_window_pointer() {
     assert_eq!(
         canceled,
         vec![acacia_window::WindowEventKind::PointerCancel {
-            pointer: acacia_window::PointerId(2),
+            pointer: acacia_input_core::PointerId(2),
             kind: acacia_window::PointerKind::Touch,
         }]
     );

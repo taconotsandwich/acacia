@@ -64,7 +64,7 @@ pub(crate) enum BindingIdentity {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum BindingError {
     #[error(transparent)]
-    User(#[from] InputUserError),
+    InvalidUser(#[from] InputUserError),
     #[error("binding slot does not identify an authored binding")]
     InvalidSlot,
     #[error("binding does not contain the requested composite part")]
@@ -79,6 +79,8 @@ pub enum BindingError {
     UnknownAction,
     #[error("processor override scales must be finite and above zero, and a deadzone at least zero and below one")]
     InvalidProcessorOverrides,
+    #[error("a rebind timeout must be a finite number of seconds, zero or more")]
+    InvalidTimeout,
 }
 
 impl BindingSlotKey {

@@ -4,17 +4,17 @@ fn press_on_an_unpaired_pad_is_reported_once_and_stick_motion_is_not() {
     users_poll(
         &mut input,
         &[
-            (10, "Gamepad/South", InputValue::Bool(true)),
-            (10, "Gamepad/South", InputValue::Bool(true)),
+            (10, "Gamepad/South", InputValue::Button(true)),
+            (10, "Gamepad/South", InputValue::Button(true)),
             (11, "Gamepad/LeftStickX", InputValue::Axis(0.75)),
         ],
     );
-    let south = ControlId(input.interner.lookup("Gamepad/South").unwrap());
+    let device = crate::device::InputDevice::of(input.layouts(), input.device_description(InputDeviceId(10)).unwrap());
     assert_eq!(
         input.pending_unpaired_device_uses,
         vec![crate::InputUnpairedDeviceUse {
-            device: InputDeviceId(10),
-            control: south,
+            device,
+            control: crate::device_control::InputControlPath::of_gamepad_button(crate::gamepad::GamepadButton::South),
         }]
     );
     users_poll(&mut input, &[]);
@@ -29,15 +29,15 @@ fn only_unowned_device_presses_are_reported_even_when_primary_reads_them() {
     users_poll(
         &mut input,
         &[
-            (10, "Gamepad/South", InputValue::Bool(true)),
-            (20, "Gamepad/South", InputValue::Bool(true)),
+            (10, "Gamepad/South", InputValue::Button(true)),
+            (20, "Gamepad/South", InputValue::Button(true)),
         ],
     );
     assert_eq!(
         input
             .pending_unpaired_device_uses
             .iter()
-            .map(|event| event.device)
+            .map(|event| event.device.id())
             .collect::<Vec<_>>(),
         vec![InputDeviceId(20)]
     );
@@ -53,24 +53,24 @@ fn an_unpaired_device_must_release_before_joining_again_after_its_user_is_remove
     input.pair(user, InputDeviceId(10)).unwrap();
     users_poll(
         &mut input,
-        &[(10, "Gamepad/South", InputValue::Bool(true))],
+        &[(10, "Gamepad/South", InputValue::Button(true))],
     );
     assert!(input.pending_unpaired_device_uses.is_empty());
     input.remove_user(user).unwrap();
     users_poll(
         &mut input,
-        &[(10, "Gamepad/South", InputValue::Bool(true))],
+        &[(10, "Gamepad/South", InputValue::Button(true))],
     );
     assert!(input.pending_unpaired_device_uses.is_empty());
     users_poll(
         &mut input,
         &[
-            (10, "Gamepad/South", InputValue::Bool(false)),
-            (10, "Gamepad/South", InputValue::Bool(true)),
+            (10, "Gamepad/South", InputValue::Button(false)),
+            (10, "Gamepad/South", InputValue::Button(true)),
         ],
     );
     assert_eq!(input.pending_unpaired_device_uses.len(), 1);
-    assert_eq!(input.pending_unpaired_device_uses[0].device, InputDeviceId(10));
+    assert_eq!(input.pending_unpaired_device_uses[0].device.id(), InputDeviceId(10));
 }
 
 #[derive(Default)]
@@ -101,7 +101,7 @@ fn unpaired_press_reaches_both_systems_in_its_frame_without_replay() {
     provider.enqueue(QueuedInputEvent {
         device_id: InputDeviceId(10),
         control_path: "Gamepad/South".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     });
     input.set_provider(Box::new(provider));
     let mut app = App::new();
@@ -119,7 +119,7 @@ fn unpaired_press_reaches_both_systems_in_its_frame_without_replay() {
         vec![1, 0]
     );
     assert_eq!(reads.second, reads.first);
-    assert_eq!(reads.first[0][0].device, InputDeviceId(10));
+    assert_eq!(reads.first[0][0].device.id(), InputDeviceId(10));
 }
 
 #[test]
@@ -130,7 +130,7 @@ fn rejected_injected_input_does_not_republish_the_previous_unpaired_press() {
     provider.enqueue(QueuedInputEvent {
         device_id: InputDeviceId(10),
         control_path: "Gamepad/South".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     });
     input.set_provider(Box::new(provider));
     let mut app = App::new();

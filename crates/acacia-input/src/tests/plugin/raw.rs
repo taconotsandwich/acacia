@@ -212,7 +212,11 @@ fn process_raw_event_routes_keyboard_press() {
     let mut raw = RawDeviceState::new();
     let mut interner = ControlPathInterner::new();
 
-    process_raw_event(&make_event("Keyboard/Space", InputValue::Bool(true)).intern(&mut interner), &mut raw, &interner);
+    process_raw_event(
+        &make_event("Keyboard/Space", InputValue::Button(true)).intern(&mut interner),
+        &mut raw,
+        &interner,
+    );
 
     let id = interner.lookup("Keyboard/Space").unwrap();
     assert!(raw.keyboard.is_held(crate::control_path::ControlId(id)));
@@ -223,9 +227,13 @@ fn process_raw_event_routes_keyboard_release() {
     let mut raw = RawDeviceState::new();
     let mut interner = ControlPathInterner::new();
 
-    process_raw_event(&make_event("Keyboard/Space", InputValue::Bool(true)).intern(&mut interner), &mut raw, &interner);
     process_raw_event(
-        &make_event("Keyboard/Space", InputValue::Bool(false)).intern(&mut interner),
+        &make_event("Keyboard/Space", InputValue::Button(true)).intern(&mut interner),
+        &mut raw,
+        &interner,
+    );
+    process_raw_event(
+        &make_event("Keyboard/Space", InputValue::Button(false)).intern(&mut interner),
         &mut raw,
         &interner,
     );
@@ -240,7 +248,7 @@ fn process_raw_event_routes_mouse_button() {
     let mut interner = ControlPathInterner::new();
 
     process_raw_event(
-        &make_event("Mouse/LeftButton", InputValue::Bool(true)).intern(&mut interner),
+        &make_event("Mouse/LeftButton", InputValue::Button(true)).intern(&mut interner),
         &mut raw,
         &interner,
     );

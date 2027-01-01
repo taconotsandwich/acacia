@@ -22,6 +22,7 @@ use acacia_app::{App, FrameExecution};
 use acacia_benchmark_support::{Instructions, criterion_parameterized_cases};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
+use acacia_input_core::PointerId;
 use acacia_loader::Handle;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_node::{NodeAsset, NodeAssetLoader};
@@ -31,8 +32,8 @@ use acacia_ui_mount::engine::document_from_world;
 use acacia_ui_mount::{CanvasScaleMode, RenderMode, UICanvas};
 use acacia_ui_paint::UIDrawList;
 use acacia_window::{
-    PRIMARY_WINDOW_ID, PointerId, PointerKind, WindowCommands, WindowEvent, WindowEventKind, WindowInputFrames,
-    WindowState, WindowTextEvent, Windows,
+    PRIMARY_WINDOW_ID, PointerKind, WindowCommands, WindowEvent, WindowEventKind, WindowInputFrames, WindowState,
+    WindowTextEvent, Windows,
 };
 use criterion::measurement::Measurement;
 use criterion::{Criterion, criterion_main};

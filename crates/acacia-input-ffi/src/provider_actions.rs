@@ -76,7 +76,7 @@ pub unsafe extern "C" fn acacia_input_provider_write_action(
                 let Some(expected) = input.action_maps.action_value_type(action) else {
                     return StatusCode::InvalidArgument;
                 };
-                if expected.ffi_kind() != value.value_type
+                if acacia_input::engine::input_value_kind_number(expected) != value.value_type
                     || !input.action_maps.validate_action_value(expected, &decoded)
                 {
                     return StatusCode::InvalidArgument;
@@ -98,7 +98,8 @@ pub unsafe extern "C" fn acacia_input_provider_write_action(
     })
 }
 
-/// Decodes a control value; a custom value's bytes are `payload`, which must
+/// Decodes a control value; a custom value's first number is its actuation
+/// amount, and its bytes are `payload`, which must
 /// hold exactly its `payload_len` bytes.
 pub(super) fn decode_value(value: &FfiControlValue, payload: &[u8]) -> Option<InputValue> {
     let values = [
@@ -115,7 +116,7 @@ pub(super) fn decode_value(value: &FfiControlValue, payload: &[u8]) -> Option<In
     }
     let [x, y, z, a, b, c, d] = values;
     Some(match value.value_type {
-        1 if x == 0.0 || x == 1.0 => InputValue::Bool(x != 0.0),
+        1 if x == 0.0 || x == 1.0 => InputValue::Button(x != 0.0),
         2 => InputValue::Axis(x),
         3 => InputValue::Vector2([x, y]),
         4 => InputValue::Vector3([x, y, z]),
@@ -132,7 +133,7 @@ pub(super) fn decode_value(value: &FfiControlValue, payload: &[u8]) -> Option<In
                 value.custom_type_id,
                 value.custom_schema_hash,
                 value.custom_actuated != 0,
-                f32::from(value.custom_actuated),
+                x,
                 payload.to_vec(),
             )
         }

@@ -2394,6 +2394,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_input_keyboard_text();
         #[cfg(feature = "acacia-input")]
+        fn acacia_input_last_error();
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_layout_base();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_layout_is();
@@ -7417,6 +7419,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_input_keyboard_is_up as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_keyboard_text as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_last_error as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_layout_base as *const () as usize);
     #[cfg(feature = "acacia-input")]

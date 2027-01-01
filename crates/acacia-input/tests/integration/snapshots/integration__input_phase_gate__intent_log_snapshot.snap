@@ -6,7 +6,7 @@ expression: stable
     StableIntent {
         action_name: "Jump",
         phase: Started,
-        value: Bool(
+        value: Button(
             true,
         ),
         frame: 1,
@@ -14,7 +14,7 @@ expression: stable
     StableIntent {
         action_name: "Jump",
         phase: Performed,
-        value: Bool(
+        value: Button(
             true,
         ),
         frame: 1,
@@ -22,7 +22,7 @@ expression: stable
     StableIntent {
         action_name: "Jump",
         phase: Canceled,
-        value: Bool(
+        value: Button(
             false,
         ),
         frame: 3,
@@ -30,7 +30,7 @@ expression: stable
     StableIntent {
         action_name: "Jump",
         phase: Started,
-        value: Bool(
+        value: Button(
             true,
         ),
         frame: 4,
@@ -38,7 +38,7 @@ expression: stable
     StableIntent {
         action_name: "Jump",
         phase: Performed,
-        value: Bool(
+        value: Button(
             true,
         ),
         frame: 4,

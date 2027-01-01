@@ -93,7 +93,7 @@ public sealed class InputContextTests
 
         Assert.False(context.IsActive);
         context.Pop();
-        Assert.Throws<InvalidOperationException>(() => default(InputUser).PushContext(Map("Menu")));
+        Assert.Throws<InputUserException>(() => default(InputUser).PushContext(Map("Menu")));
         Assert.Throws<ArgumentException>(() => Input.Input.PrimaryUser.PushContext(default));
     }
 }

@@ -203,12 +203,17 @@ fn apply_projection(world: &mut World, state: &mut DockWindows, inputs: u64, res
         let Some(native) = world.resource::<Windows>().get(*id).cloned() else {
             continue;
         };
-        let rect = world.resource::<EditorDock>().bounds.get(&id.value()).copied().unwrap_or([
-            0.0,
-            0.0,
-            native.width as f32 / native.scale_factor as f32,
-            native.height as f32 / native.scale_factor as f32,
-        ]);
+        let rect = world
+            .resource::<EditorDock>()
+            .bounds
+            .get(&id.value())
+            .copied()
+            .unwrap_or([
+                0.0,
+                0.0,
+                native.width as f32 / native.scale_factor as f32,
+                native.height as f32 / native.scale_factor as f32,
+            ]);
         let info = floating.iter().find(|info| info.panel == window.panel);
         let title = info.map(|info| info.title.clone()).unwrap_or_default();
         if native.title != title {

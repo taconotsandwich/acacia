@@ -5,7 +5,7 @@ namespace Acacia.Engine.Input;
 /// <summary>
 /// How one user's values of one action are processed on top of its authored processors: the
 /// sensitivity, invert and dead zone settings of an options menu. The authored action map never
-/// changes. <see langword="new"/>() scales by one and changes nothing else.
+/// changes. <c>default</c> scales by one and changes nothing.
 /// </summary>
 /// <param name="Scale">
 /// Multiplies an Axis action's value by X, or a Vector2 action's value per component, after every
@@ -26,6 +26,15 @@ public readonly record struct InputProcessorOverrides(
     float? Deadzone = null
 )
 {
+    // Null while the scale is one, so the zero value is the one that changes nothing.
+    private readonly Vector2? _scale = Scale == Vector2.One ? null : Scale;
+
+    public Vector2 Scale
+    {
+        get => _scale ?? Vector2.One;
+        init => _scale = value == Vector2.One ? null : value;
+    }
+
     public InputProcessorOverrides()
         : this(Vector2.One) { }
 

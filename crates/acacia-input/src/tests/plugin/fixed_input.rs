@@ -41,7 +41,7 @@ fn u11_app(fixed_delta_secs: f32) -> App {
     input.set_provider(Box::new(u9_provider(&[(
         10,
         "Gamepad/South",
-        InputValue::Bool(true),
+        InputValue::Button(true),
     )])));
     let user = input.add_user().unwrap();
     input.pair(user, InputDeviceId(10)).unwrap();

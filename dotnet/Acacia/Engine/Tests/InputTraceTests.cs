@@ -28,9 +28,9 @@ public sealed class InputTraceTests
         Assert.Equal(0, user.ReadTrace(all[2].Sequence, all));
         Assert.All(all, entry => Assert.Null(entry.DeviceId));
         var history = new InputIntent[3];
-        Assert.Equal(3, InputActionReads.ReadHistory(user.Index, 17, history, TimeSpan.FromSeconds(1)));
+        Assert.Equal(3, InputActionReads.ReadHistory(user.Index, 17, history, 1));
         Assert.Equal(all.Select(entry => entry.Sequence), history.Select(entry => entry.Sequence));
-        Assert.Throws<InvalidOperationException>(() => default(InputUser).ReadTrace(0, Array.Empty<InputIntent>()));
+        Assert.Throws<InputUserException>(() => default(InputUser).ReadTrace(0, Array.Empty<InputIntent>()));
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class InputTraceTests
             Sequence = 9,
         };
         var intent = new InputIntent(raw);
-        Assert.Equal(uint.MaxValue, intent.DeviceId);
+        Assert.Equal(new InputDeviceId(uint.MaxValue), intent.DeviceId);
         Assert.Equal(9UL, intent.Sequence);
         raw.HasDevice = 0;
         Assert.Null(new InputIntent(raw).DeviceId);

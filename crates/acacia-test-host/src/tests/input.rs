@@ -4,7 +4,7 @@ use acacia_input::{ControlId, Input, engine::InputState, injection::InputQueue};
 #[test]
 fn invalid_commands_leave_queued_controls_unchanged() {
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(Input::new());
+    world.insert_resource(acacia_input::engine::input_new());
     let mut pending = PendingInput::default();
     queue(
         &mut world,
@@ -131,7 +131,7 @@ fn accepted_commands_use_normal_polling_and_release_controls_on_cleanup() {
 #[test]
 fn nonzero_window_input_commands_fail_without_window_package() {
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(Input::new());
+    world.insert_resource(acacia_input::engine::input_new());
     let mut pending = PendingInput::default();
     let error = queue(
         &mut world,
@@ -150,7 +150,7 @@ fn invalid_control_error_exposes_input_validation_source() {
     use std::error::Error;
 
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(Input::new());
+    world.insert_resource(acacia_input::engine::input_new());
     let mut pending = PendingInput::default();
     let error = queue(
         &mut world,

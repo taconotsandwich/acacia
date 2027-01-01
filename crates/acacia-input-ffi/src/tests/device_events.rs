@@ -13,7 +13,7 @@ fn device_events_reach_unified_queue_without_losing_rust_unpaired_event() {
     provider.enqueue(QueuedInputEvent {
         device_id: InputDeviceId(7),
         control_path: "Gamepad/South".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     });
     let mut input = InputState::new();
     input.set_provider(Box::new(provider));
@@ -91,7 +91,10 @@ fn scheme_events_reach_both_consumers_once() {
         .read_events::<acacia_input::plugin::ControlSchemeChanged>()
         .unwrap();
     assert_eq!(
-        events.iter().map(|event| event.new_scheme.as_str()).collect::<Vec<_>>(),
+        events
+            .iter()
+            .map(|event| event.current.name.as_str())
+            .collect::<Vec<_>>(),
         vec!["first", "second"]
     );
     drop(events);

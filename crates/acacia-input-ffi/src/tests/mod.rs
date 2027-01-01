@@ -15,7 +15,7 @@ use super::*;
 
 fn setup_world_with_input() -> World {
     let mut world = World::new();
-    world.insert_resource(Input::new());
+    world.insert_resource(acacia_input::engine::input_new());
     world
 }
 
@@ -36,9 +36,10 @@ fn setup_world_with_typed_value_action(action_name: &str, action_type: &str, val
         .map(|value| format!("value = \"{value}\""))
         .unwrap_or_default();
     let schema_lines = value_type
-        .and_then(|value| match acacia_input::InputValueKind::from_editor_name(value) {
-            acacia_input::InputValueKind::Custom(_) => Some(format!(
-                r#"[valueTypes.{value}]
+        .and_then(
+            |value| match acacia_input::engine::input_value_kind_from_editor_name(value) {
+                acacia_input::InputValueKind::Custom(_) => Some(format!(
+                    r#"[valueTypes.{value}]
 fields = [
   {{ name = "B0", type = "Button" }},
   {{ name = "B1", type = "Button" }},
@@ -46,9 +47,10 @@ fields = [
   {{ name = "B3", type = "Button" }},
 ]
 "#
-            )),
-            _ => None,
-        })
+                )),
+                _ => None,
+            },
+        )
         .unwrap_or_default();
     let toml_str = format!(
         r#"
@@ -207,6 +209,7 @@ mod binding_events;
 
 mod providers;
 
+mod errors;
 mod haptics;
 
 mod processor_overrides;

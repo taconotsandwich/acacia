@@ -6,7 +6,9 @@ use std::sync::Arc;
 #[cfg(target_os = "macos")]
 use acacia_core::WindowId as AcaciaWindowId;
 #[cfg(target_os = "macos")]
-use acacia_window::{PointerId, PointerKind, WindowEventKind, WindowInputFrames, WindowMenus};
+use acacia_input_core::PointerId;
+#[cfg(target_os = "macos")]
+use acacia_window::{PointerKind, WindowEventKind, WindowInputFrames, WindowMenus};
 
 use super::super::AcaciaApp;
 #[cfg(target_os = "macos")]

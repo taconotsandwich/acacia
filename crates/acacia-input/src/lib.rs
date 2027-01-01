@@ -87,6 +87,7 @@ pub use plugin::ActionPhaseEvent;
 #[cfg(feature = "action-maps")]
 pub use plugin::{ActionEvent, ControlSchemeChanged, FixedInput, InputActionEvent, InputUnpairedDeviceUse};
 pub use plugin::{INPUT_POLL_SET, Input, InputPlugin, InputPollError, InputValueLocation};
+pub use pointer::PointerId;
 pub use provider::{
     InputProvider, InputProviderRegistry, InputResolution, ProviderActionEvent, QueuedInputEvent, RawInputEvent,
 };
@@ -94,10 +95,9 @@ pub use provider::{
 pub use snapshot::{FrameActionState, FrameInput};
 pub use text_session::{TextInputError, TextInputOptions, TextInputSession};
 pub use types::{
-    AccessibilityMode, ActionPhase, ActionType, ActionValueParts, CustomValueActuation, CustomValueActuationMode,
-    CustomValueFieldSchema, CustomValueSchema, GamepadModel, GamepadStick, GamepadTrigger, InputControlBindingKind,
-    InputTriggerEffect, InputValue, InputValueKind, MotionSensorPermission, custom_value_schema_hash,
-    custom_value_type_id,
+    AccessibilityMode, ActionPhase, ActionType, CustomValueActuation, CustomValueActuationMode, CustomValueFieldSchema,
+    CustomValueSchema, GamepadModel, GamepadStick, GamepadTrigger, InputControlBindingKind, InputTriggerEffect,
+    InputValue, InputValueKind, MotionSensorPermission, custom_value_schema_hash, custom_value_type_id,
 };
 
 pub mod engine;
@@ -114,7 +114,7 @@ pub mod __private {
     pub use crate::{ActionId, InputValue, MapId};
 
     /// The handle of action `id` at `path`, whose value type is `kind`
-    /// (numbered as `InputValueKind::ffi_kind` numbers it) named `value`.
+    /// (numbered as `input_value_kind_number` numbers it) named `value`.
     #[cfg(feature = "action-maps")]
     pub const fn input_action_from_generated<T>(
         id: u64,

@@ -8,7 +8,7 @@ use crate::gamepad::{GamepadAxis, GamepadButton};
 use crate::mouse::MouseButton;
 use crate::pen::PenButton;
 use crate::provider::ControlInfo;
-use crate::raw::{KEY_PATHS, Key};
+use crate::raw::Key;
 use crate::types::{GamepadStick, InputControlBindingKind, InputValue, InputValueKind};
 use crate::{ControlId, Input};
 
@@ -70,8 +70,9 @@ impl InputControlPath {
             .then(|| Self::from_path(text.to_owned()))
     }
 
+    /// The key's path; [`Self::NONE`] for [`Key::None`].
     pub fn of_key(key: Key) -> Self {
-        Self::builtin(KEY_PATHS[key as usize])
+        Self::builtin(key.path())
     }
 
     pub fn of_mouse_button(button: MouseButton) -> Self {
@@ -162,7 +163,7 @@ impl InputControl {
 
     /// The id of a custom value's type; 0 for a built-in kind.
     pub fn custom_type_id(&self) -> u64 {
-        self.value_kind.type_id()
+        acacia_input_core::engine::input_value_kind_type_id(&self.value_kind)
     }
 
     /// The schema hash of a custom value's type; 0 for a built-in kind.
@@ -181,7 +182,7 @@ impl InputControl {
 
     /// Whether the control's value is away from rest.
     pub fn is_actuated(&self, input: &Input) -> bool {
-        self.value(input).as_bool()
+        self.value(input).button()
     }
 
     /// Whether the button went down this frame; `None` for a control that is

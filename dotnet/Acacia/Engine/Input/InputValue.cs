@@ -62,10 +62,20 @@ public readonly struct InputValue
     public static InputValue FromPose(InputPose value) => CreatePose(value);
 
     public static InputValue FromCustom(ulong typeId, ulong schemaHash, ReadOnlySpan<byte> data) =>
-        FromCustom(typeId, schemaHash, data.Length > 0, data);
+        FromCustom(typeId, schemaHash, data.Length > 0, data.Length > 0 ? 1f : 0f, data);
 
-    public static InputValue FromCustom(ulong typeId, ulong schemaHash, bool isActuated, ReadOnlySpan<byte> data) =>
-        CreateCustom(typeId, schemaHash, isActuated, data);
+    /// <param name="typeId">The id of the value type.</param>
+    /// <param name="schemaHash">The hash of the value type's layout.</param>
+    /// <param name="isActuated">What <see cref="Button"/> and <see cref="IsActuated"/> read.</param>
+    /// <param name="actuationAmount">What <see cref="Axis"/> reads.</param>
+    /// <param name="data">The value's bytes.</param>
+    public static InputValue FromCustom(
+        ulong typeId,
+        ulong schemaHash,
+        bool isActuated,
+        float actuationAmount,
+        ReadOnlySpan<byte> data
+    ) => CreateCustom(typeId, schemaHash, isActuated, actuationAmount, data);
 
     internal static InputValue FromNative(byte valueType, float f0, float f1)
     {
@@ -115,7 +125,7 @@ public readonly struct InputValue
         if (valueType == 255)
         {
             InputGuards.RequireCustomSchema(customTypeId, customSchemaHash, nameof(InputValue));
-            return FromCustom(customTypeId, customSchemaHash, customActuated, payload);
+            return FromCustom(customTypeId, customSchemaHash, customActuated, f0, payload);
         }
 
         return FromNative(valueType, f0, f1, f2, f3, f4, f5, f6);
@@ -157,7 +167,9 @@ public readonly struct InputValue
     /// <summary>Returns this value interpreted as a button actuation.</summary>
     public bool Button => IsActuated;
 
-    /// <summary>Returns this value interpreted as a scalar axis.</summary>
+    /// <summary>
+    /// Returns this value interpreted as a scalar axis: a vector's length, and how far a custom value is actuated.
+    /// </summary>
     public float Axis =>
         Kind switch
         {
@@ -165,6 +177,7 @@ public readonly struct InputValue
             InputValueKind.Axis => _f0,
             InputValueKind.Vector2 => MathF.Sqrt(_f0 * _f0 + _f1 * _f1),
             InputValueKind.Vector3 => MathF.Sqrt(_f0 * _f0 + _f1 * _f1 + _f2 * _f2),
+            InputValueKind.Custom => _f0,
             _ => 0f,
         };
 
@@ -297,10 +310,30 @@ public readonly struct InputValue
         );
     }
 
-    private static InputValue CreateCustom(ulong typeId, ulong schemaHash, bool isActuated, ReadOnlySpan<byte> data)
+    private static InputValue CreateCustom(
+        ulong typeId,
+        ulong schemaHash,
+        bool isActuated,
+        float actuationAmount,
+        ReadOnlySpan<byte> data
+    )
     {
         InputGuards.RequireCustomSchema(typeId, schemaHash, nameof(InputValue));
-        return new(InputValueKind.Custom, 0f, 0f, 0f, 0f, 0f, 0f, 0f, typeId, schemaHash, data.ToArray(), isActuated);
+        RuntimeReferenceGuards.RequireFinite(actuationAmount, nameof(actuationAmount));
+        return new(
+            InputValueKind.Custom,
+            actuationAmount,
+            0f,
+            0f,
+            0f,
+            0f,
+            0f,
+            0f,
+            typeId,
+            schemaHash,
+            data.ToArray(),
+            isActuated
+        );
     }
 
     private static bool ReadNativeButtonFloat(float value)

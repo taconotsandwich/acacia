@@ -79,7 +79,7 @@ impl TestEvent {
     /// The one value the event carries.
     fn value(&self) -> Option<InputValue> {
         let values = [
-            self.button.map(InputValue::Bool),
+            self.button.map(InputValue::Button),
             self.axis.map(InputValue::Axis),
             self.vector2.map(InputValue::Vector2),
             self.vector3.map(InputValue::Vector3),

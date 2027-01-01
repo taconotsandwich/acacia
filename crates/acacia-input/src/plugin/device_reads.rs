@@ -79,9 +79,9 @@ impl InputState {
         });
         let kind = self.layouts.control(path).map(|control| control.control.value);
         match (kind, value) {
-            (Some(crate::layout::LayoutValue::Axis), InputValue::Bool(false)) => InputValue::Axis(0.0),
+            (Some(crate::layout::LayoutValue::Axis), InputValue::Button(false)) => InputValue::Axis(0.0),
             (Some(kind), InputValue::None) => match kind {
-                crate::layout::LayoutValue::Button => InputValue::Bool(false),
+                crate::layout::LayoutValue::Button => InputValue::Button(false),
                 crate::layout::LayoutValue::Axis => InputValue::Axis(0.0),
                 crate::layout::LayoutValue::Vector2 => InputValue::Vector2([0.0; 2]),
                 crate::layout::LayoutValue::Vector3 => InputValue::Vector3([0.0; 3]),

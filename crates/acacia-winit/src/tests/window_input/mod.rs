@@ -1,9 +1,10 @@
 use super::*;
 
 use acacia_core::WindowId;
+use acacia_input_core::PointerId;
 use acacia_window::{
-    PRIMARY_WINDOW_ID, PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind, WindowInputFrames,
-    WindowWheelPhase, WindowWheelUnit,
+    PRIMARY_WINDOW_ID, PointerButton, PointerKind, WindowEvent, WindowEventKind, WindowInputFrames, WindowWheelPhase,
+    WindowWheelUnit,
 };
 
 const SECONDARY: WindowId = acacia_core::engine::window_id_from_raw(1);
@@ -122,8 +123,8 @@ fn primary_gameplay_input_reads_the_window_frame() {
         adapted,
         vec![
             ("Mouse/Position".to_string(), InputValue::Vector2([40.0, 60.0])),
-            ("Mouse/LeftButton".to_string(), InputValue::Bool(true)),
-            ("Keyboard/Space".to_string(), InputValue::Bool(true)),
+            ("Mouse/LeftButton".to_string(), InputValue::Button(true)),
+            ("Keyboard/Space".to_string(), InputValue::Button(true)),
         ]
     );
 }
@@ -143,10 +144,10 @@ fn a_press_and_release_inside_one_frame_stays_two_edges_in_order() {
     assert_eq!(
         adapted,
         vec![
-            ("Mouse/RightButton".to_string(), InputValue::Bool(true)),
-            ("Mouse/RightButton".to_string(), InputValue::Bool(false)),
-            ("Keyboard/KeyA".to_string(), InputValue::Bool(true)),
-            ("Keyboard/KeyA".to_string(), InputValue::Bool(false)),
+            ("Mouse/RightButton".to_string(), InputValue::Button(true)),
+            ("Mouse/RightButton".to_string(), InputValue::Button(false)),
+            ("Keyboard/KeyA".to_string(), InputValue::Button(true)),
+            ("Keyboard/KeyA".to_string(), InputValue::Button(false)),
         ]
     );
 }
@@ -164,7 +165,7 @@ fn a_held_key_reaches_gameplay_as_one_press() {
         ],
     );
 
-    assert_eq!(adapted, vec![("Keyboard/KeyA".to_string(), InputValue::Bool(true))]);
+    assert_eq!(adapted, vec![("Keyboard/KeyA".to_string(), InputValue::Button(true))]);
 }
 
 #[test]
@@ -231,7 +232,7 @@ fn focus_loss_releases_held_keys_and_leaves_the_pointer_press_to_its_release() {
     };
     assert_eq!(
         adapted(&frames),
-        vec![("Keyboard/KeyW".to_string(), InputValue::Bool(false))]
+        vec![("Keyboard/KeyW".to_string(), InputValue::Button(false))]
     );
 
     // The platform keeps following the pointer that pressed in the window and
@@ -240,7 +241,7 @@ fn focus_loss_releases_held_keys_and_leaves_the_pointer_press_to_its_release() {
     frames.ingest(&button(PRIMARY_WINDOW_ID, PointerButton::Left, false));
     assert_eq!(
         adapted(&frames),
-        vec![("Mouse/LeftButton".to_string(), InputValue::Bool(false))]
+        vec![("Mouse/LeftButton".to_string(), InputValue::Button(false))]
     );
 }
 
@@ -256,7 +257,7 @@ fn buttons_without_a_gameplay_control_are_dropped() {
 
     assert_eq!(
         adapted,
-        vec![("Mouse/MiddleButton".to_string(), InputValue::Bool(true))]
+        vec![("Mouse/MiddleButton".to_string(), InputValue::Button(true))]
     );
 }
 
@@ -587,8 +588,8 @@ fn back_button_produces_mouse_button4() {
                 ]
             ),
             vec![
-                (path.to_string(), InputValue::Bool(true)),
-                (path.to_string(), InputValue::Bool(false))
+                (path.to_string(), InputValue::Button(true)),
+                (path.to_string(), InputValue::Button(false))
             ]
         );
     }

@@ -24,7 +24,7 @@ public readonly struct TouchscreenDevice
             found == 0
                 ? default
                 : new(
-                    value.FingerId,
+                    new(value.FingerId),
                     (TouchPhase)value.Phase,
                     new(value.PositionX, value.PositionY),
                     new(value.DeltaX, value.DeltaY),

@@ -29,8 +29,6 @@ pub enum InputValueKind {
 }
 
 impl InputValueKind {
-    pub const CUSTOM_HASH_PREFIX: &'static [u8] = b"Acacia.InputValueType:";
-
     pub fn from_action_type(action_type: ActionType) -> Self {
         match action_type {
             ActionType::Button => InputValueKind::Button,
@@ -48,45 +46,12 @@ impl InputValueKind {
             InputControlBindingKind::Vector2 => InputValueKind::Vector2,
         }
     }
-
-    pub fn from_editor_name(name: &str) -> Self {
-        match name {
-            "None" => InputValueKind::None,
-            "InputValue" => InputValueKind::None,
-            "Button" => InputValueKind::Button,
-            "Axis" => InputValueKind::Axis,
-            "Vector2" => InputValueKind::Vector2,
-            "Vector3" => InputValueKind::Vector3,
-            "Quaternion" => InputValueKind::Quaternion,
-            "Pose" => InputValueKind::Pose,
-            other => InputValueKind::Custom(other.to_string()),
-        }
-    }
-
-    pub fn ffi_kind(&self) -> u8 {
-        match self {
-            InputValueKind::None => 0,
-            InputValueKind::Button => 1,
-            InputValueKind::Axis => 2,
-            InputValueKind::Vector2 => 3,
-            InputValueKind::Vector3 => 4,
-            InputValueKind::Quaternion => 5,
-            InputValueKind::Pose => 6,
-            InputValueKind::Custom(_) => 255,
-        }
-    }
-
-    pub fn type_id(&self) -> u64 {
-        match self {
-            InputValueKind::Custom(name) => custom_value_type_id(name),
-            _ => 0,
-        }
-    }
 }
 
 pub fn custom_value_type_id(name: &str) -> u64 {
-    let mut bytes = Vec::with_capacity(InputValueKind::CUSTOM_HASH_PREFIX.len() + name.len());
-    bytes.extend_from_slice(InputValueKind::CUSTOM_HASH_PREFIX);
+    const PREFIX: &[u8] = b"Acacia.InputValueType:";
+    let mut bytes = Vec::with_capacity(PREFIX.len() + name.len());
+    bytes.extend_from_slice(PREFIX);
     bytes.extend_from_slice(name.as_bytes());
     xxhash_rust::xxh64::xxh64(&bytes, 0)
 }
@@ -303,7 +268,7 @@ fn quaternion_angle_from_identity(bytes: &[u8], offset: usize) -> Option<f32> {
 pub enum InputValue {
     #[default]
     None,
-    Bool(bool),
+    Button(bool),
     Axis(f32),
     Vector2([f32; 2]),
     Vector3([f32; 3]),
@@ -348,10 +313,11 @@ impl InputValue {
         Self::custom(custom_value_type_id(name), schema_hash, bytes)
     }
 
-    pub fn as_bool(&self) -> bool {
+    /// The value as a button: whether it is away from rest.
+    pub fn button(&self) -> bool {
         match self {
             InputValue::None => false,
-            InputValue::Bool(v) => *v,
+            InputValue::Button(v) => *v,
             InputValue::Axis(v) => *v != 0.0,
             InputValue::Vector2([x, y]) => *x != 0.0 || *y != 0.0,
             InputValue::Vector3([x, y, z]) => *x != 0.0 || *y != 0.0 || *z != 0.0,
@@ -369,10 +335,12 @@ impl InputValue {
         }
     }
 
-    pub fn as_f32(&self) -> f32 {
+    /// The value as an axis: a button reads 0 or 1, a vector its length and a
+    /// custom value its actuation amount.
+    pub fn axis(&self) -> f32 {
         match self {
             InputValue::None => 0.0,
-            InputValue::Bool(v) => {
+            InputValue::Button(v) => {
                 if *v {
                     1.0
                 } else {
@@ -387,10 +355,11 @@ impl InputValue {
         }
     }
 
-    pub fn as_vec2(&self) -> [f32; 2] {
+    /// The value as a 2D vector, its missing parts zero.
+    pub fn vector2(&self) -> [f32; 2] {
         match self {
             InputValue::None => [0.0, 0.0],
-            InputValue::Bool(v) => {
+            InputValue::Button(v) => {
                 if *v {
                     [1.0, 0.0]
                 } else {
@@ -417,88 +386,6 @@ impl InputValue {
             _ => None,
         }
     }
-
-    pub fn ffi_parts(&self) -> ActionValueParts<'_> {
-        match self {
-            InputValue::None => ActionValueParts {
-                value_type: InputValueKind::None.ffi_kind(),
-                ..ActionValueParts::EMPTY
-            },
-            InputValue::Bool(value) => ActionValueParts {
-                value_type: InputValueKind::Button.ffi_kind(),
-                values: [if *value { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-                ..ActionValueParts::EMPTY
-            },
-            InputValue::Axis(value) => ActionValueParts {
-                value_type: InputValueKind::Axis.ffi_kind(),
-                values: [*value, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-                ..ActionValueParts::EMPTY
-            },
-            InputValue::Vector2([x, y]) => ActionValueParts {
-                value_type: InputValueKind::Vector2.ffi_kind(),
-                values: [*x, *y, 0.0, 0.0, 0.0, 0.0, 0.0],
-                ..ActionValueParts::EMPTY
-            },
-            InputValue::Vector3([x, y, z]) => ActionValueParts {
-                value_type: InputValueKind::Vector3.ffi_kind(),
-                values: [*x, *y, *z, 0.0, 0.0, 0.0, 0.0],
-                ..ActionValueParts::EMPTY
-            },
-            InputValue::Quaternion([x, y, z, w]) => ActionValueParts {
-                value_type: InputValueKind::Quaternion.ffi_kind(),
-                values: [*x, *y, *z, *w, 0.0, 0.0, 0.0],
-                ..ActionValueParts::EMPTY
-            },
-            InputValue::Pose { position, rotation } => ActionValueParts {
-                value_type: InputValueKind::Pose.ffi_kind(),
-                values: [
-                    position[0],
-                    position[1],
-                    position[2],
-                    rotation[0],
-                    rotation[1],
-                    rotation[2],
-                    rotation[3],
-                ],
-                ..ActionValueParts::EMPTY
-            },
-            InputValue::Custom {
-                type_id,
-                schema_hash,
-                actuated,
-                actuation_amount: _,
-                bytes,
-            } => ActionValueParts {
-                value_type: 255,
-                values: [0.0; 7],
-                custom_type_id: *type_id,
-                custom_schema_hash: *schema_hash,
-                custom_actuated: u8::from(*actuated),
-                payload: bytes.as_slice(),
-            },
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ActionValueParts<'a> {
-    pub value_type: u8,
-    pub values: [f32; 7],
-    pub custom_type_id: u64,
-    pub custom_schema_hash: u64,
-    pub custom_actuated: u8,
-    pub payload: &'a [u8],
-}
-
-impl ActionValueParts<'static> {
-    const EMPTY: Self = Self {
-        value_type: 0,
-        values: [0.0; 7],
-        custom_type_id: 0,
-        custom_schema_hash: 0,
-        custom_actuated: 0,
-        payload: &[],
-    };
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -524,17 +411,6 @@ pub enum InputControlBindingKind {
     Button,
     Axis,
     Vector2,
-}
-
-impl InputControlBindingKind {
-    pub fn ffi_kind(self) -> u8 {
-        match self {
-            InputControlBindingKind::None => 0,
-            InputControlBindingKind::Button => 1,
-            InputControlBindingKind::Axis => 2,
-            InputControlBindingKind::Vector2 => 3,
-        }
-    }
 }
 
 #[cfg(test)]

@@ -14,7 +14,7 @@ use std::ops::Range;
 
 use acacia_core::Rect;
 use acacia_input_core::ControlId;
-use acacia_input_core::raw::{KEY_PATHS, Key, TextInputPurpose};
+use acacia_input_core::raw::{Key, TextInputPurpose};
 
 use crate::Input;
 use crate::engine::InputState;
@@ -178,7 +178,7 @@ impl InputState {
         }
         let down = |key: Key| {
             self.interner
-                .lookup(KEY_PATHS[key as usize])
+                .lookup(key.path())
                 .is_some_and(|id| keyboard.is_down(ControlId(id)))
         };
         let submitted = down(Key::Enter) || down(Key::NumpadEnter);

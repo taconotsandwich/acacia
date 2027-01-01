@@ -34,7 +34,7 @@ fn project_default_is_reevaluated_until_the_first_device_press() {
     provider.enqueue(QueuedInputEvent {
         device_id: InputDeviceId(0),
         control_path: "Gamepad/South".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     });
     input.set_provider(Box::new(provider));
     input.poll_tick(0.125).unwrap();
@@ -137,7 +137,7 @@ fn pick_poll(
         provider.enqueue(QueuedInputEvent {
             device_id: InputDeviceId(*device),
             control_path: (*path).into(),
-            value: InputValue::Bool(true),
+            value: InputValue::Button(true),
         });
     }
     input.set_provider(Box::new(provider));

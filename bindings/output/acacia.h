@@ -1942,6 +1942,17 @@ struct acacia_pinch_gesture {
     acacia_gesture_phase phase;
 };
 
+struct acacia_input_touch {
+    uint64_t finger_id;
+    uint8_t phase;
+    float position_x;
+    float position_y;
+    float delta_x;
+    float delta_y;
+    float pressure;
+    float radius;
+};
+
 struct acacia_mesh_ref {
     uint8_t kind;
     uint8_t _pad[7];
@@ -2463,17 +2474,6 @@ struct acacia_fixed_action_sample {
     uint32_t press_count;
     acacia_control_value value;
     int32_t payload_offset;
-};
-
-struct acacia_input_touch {
-    int32_t finger_id;
-    uint8_t phase;
-    float position_x;
-    float position_y;
-    float delta_x;
-    float delta_y;
-    float pressure;
-    float radius;
 };
 
 struct acacia_decal {
@@ -4860,6 +4860,7 @@ uint64_t acacia_input_device_control_value_schema_hash(uint32_t device_id, int32
 acacia_status_code acacia_input_read_control(const uint8_t* path_ptr, int32_t path_len, acacia_control_value* out_value);
 acacia_status_code acacia_input_read_control_custom(const uint8_t* path_ptr, int32_t path_len, uint64_t type_id, uint64_t schema_hash, uint8_t* out_ptr, int32_t out_capacity, int32_t* out_required);
 int32_t acacia_input_active_scheme(int32_t user_index, uint8_t* out_ptr, int32_t out_capacity);
+uint32_t acacia_input_last_error(void);
 uint8_t acacia_input_has_keyboard(void);
 uint8_t acacia_input_has_mouse(void);
 uint32_t acacia_input_push_context(int32_t user_index, const uint8_t* name_ptr, int32_t name_len, int32_t priority, const uint8_t* map_ptr, int32_t map_len, uint8_t blocking, uint64_t session);

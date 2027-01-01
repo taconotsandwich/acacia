@@ -85,7 +85,7 @@ pub(super) fn status(result: Result<(), BindingError>) -> StatusCode {
     match result {
         Ok(()) => StatusCode::Ok,
         Err(error) => {
-            set_last_error(&error.to_string());
+            crate::errors::refuse(&error);
             StatusCode::InvalidArgument
         }
     }
@@ -115,11 +115,19 @@ pub unsafe extern "C" fn acacia_input_binding_count(
                 }
             };
             crate::read_input(|input| {
-                let user = input.user_at(u32::try_from(user_index).ok()?)?;
-                i32::try_from(input.binding_count(user, ActionId(action_id), scheme).ok()?).ok()
+                let count = u32::try_from(user_index)
+                    .ok()
+                    .and_then(|index| input.user_at(index))
+                    .ok_or(BindingError::InvalidUser(acacia_input::InputUserError::InvalidUser))
+                    .and_then(|user| input.binding_count(user, ActionId(action_id), scheme));
+                match count {
+                    Ok(count) => i32::try_from(count).unwrap_or(i32::MAX),
+                    Err(error) => {
+                        crate::errors::refuse(&error);
+                        -1
+                    }
+                }
             })
-            .ok()
-            .flatten()
             .unwrap_or(-1)
         })
     })
@@ -272,8 +280,12 @@ pub extern "C" fn acacia_input_binding_reset(key: In<'_, FfiInputBindingKey>) ->
 pub extern "C" fn acacia_input_bindings_reset(user_index: i32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index), StatusCode::Unsupported, {
-            super::user_access::write_user(user_index, |input, user| status(input.reset_all_bindings(user)))
-                .unwrap_or_else(|status| status)
+            super::user_access::write_user(
+                user_index,
+                BindingError::InvalidUser(acacia_input::InputUserError::InvalidUser),
+                |input, user| status(input.reset_all_bindings(user)),
+            )
+            .unwrap_or_else(|status| status)
         })
     })
 }
@@ -324,7 +336,10 @@ pub extern "C" fn acacia_input_processor_overrides_get(
                 Ok(user) => status(input.processor_overrides(user, ActionId(action_id)).map(|overrides| {
                     out_overrides.write(ffi_processor_overrides(overrides));
                 })),
-                Err(status) => status,
+                Err(status) => {
+                    crate::errors::refuse(&BindingError::InvalidUser(acacia_input::InputUserError::InvalidUser));
+                    status
+                }
             })
             .unwrap_or(StatusCode::InternalError)
         })
@@ -344,9 +359,11 @@ pub extern "C" fn acacia_input_processor_overrides_set(
                 set_last_error("processor override flags must be 0 or 1");
                 return StatusCode::InvalidArgument;
             };
-            super::user_access::write_user(user_index, |input, user| {
-                status(input.set_processor_overrides(user, ActionId(action_id), overrides))
-            })
+            super::user_access::write_user(
+                user_index,
+                BindingError::InvalidUser(acacia_input::InputUserError::InvalidUser),
+                |input, user| status(input.set_processor_overrides(user, ActionId(action_id), overrides)),
+            )
             .unwrap_or_else(|status| status)
         })
     })

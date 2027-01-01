@@ -205,7 +205,10 @@ fn open_panel_window(
     leaf.selected_panel = panel.into();
     (leaf.x, leaf.y, leaf.w, leaf.h) = (0.0, 0.0, 520.0, 620.0);
     frame.splitters.clear();
-    app.world.resource_mut::<EditorDock>().frames.insert(window.value(), frame);
+    app.world
+        .resource_mut::<EditorDock>()
+        .frames
+        .insert(window.value(), frame);
     let document = app.world.get_component::<UICanvas>(main).unwrap().document_id().clone();
     let canvas = app.world.spawn();
     app.world.add_component(
@@ -285,7 +288,7 @@ fn each_window_keeps_its_own_hover() {
         frames.ingest(&acacia_window::WindowEvent {
             id: window,
             kind: acacia_window::WindowEventKind::PointerLeft {
-                pointer: acacia_window::PointerId::MOUSE,
+                pointer: acacia_input::PointerId::MOUSE,
                 ends_press: false,
             },
         });

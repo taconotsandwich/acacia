@@ -14,9 +14,9 @@ pub fn resolve_control_value(path: &str, raw_state: &RawDeviceState, interner: &
     match device_type {
         "Keyboard" => {
             let Some(id) = interner.lookup(path) else {
-                return InputValue::Bool(false);
+                return InputValue::Button(false);
             };
-            InputValue::Bool(raw_state.keyboard.is_held(ControlId(id)))
+            InputValue::Button(raw_state.keyboard.is_held(ControlId(id)))
         }
 
         "Mouse" => match control_name {
@@ -25,9 +25,9 @@ pub fn resolve_control_value(path: &str, raw_state: &RawDeviceState, interner: &
             "ScrollDelta" => InputValue::Vector2(raw_state.mouse.scroll_delta),
             _ => {
                 let Some(id) = interner.lookup(path) else {
-                    return InputValue::Bool(false);
+                    return InputValue::Button(false);
                 };
-                InputValue::Bool(raw_state.mouse.is_held(ControlId(id)))
+                InputValue::Button(raw_state.mouse.is_held(ControlId(id)))
             }
         },
 
@@ -99,10 +99,10 @@ pub(crate) fn resolve_gamepad_control_value(
         );
     }
     let Some(id) = interner.lookup(path).map(ControlId) else {
-        return InputValue::Bool(false);
+        return InputValue::Button(false);
     };
     gamepad.axes.get(&id).map_or_else(
-        || InputValue::Bool(gamepad.is_held(id)),
+        || InputValue::Button(gamepad.is_held(id)),
         |value| InputValue::Axis(*value),
     )
 }

@@ -57,13 +57,17 @@ pub unsafe extern "C" fn acacia_input_set_scheme(
                 Ok(scheme) => scheme,
                 Err(err) => return report("scheme_ptr", err),
             };
-            write_user(user_index, |input, user| match input.set_scheme(user, scheme) {
-                Ok(()) => StatusCode::Ok,
-                Err(error) => {
-                    set_last_error(&error.to_string());
-                    StatusCode::InvalidArgument
-                }
-            })
+            write_user(
+                user_index,
+                acacia_input::InputUserError::InvalidUser,
+                |input, user| match input.set_scheme(user, scheme) {
+                    Ok(()) => StatusCode::Ok,
+                    Err(error) => {
+                        set_last_error(&error.to_string());
+                        StatusCode::InvalidArgument
+                    }
+                },
+            )
             .unwrap_or_else(|status| status)
         })
     })

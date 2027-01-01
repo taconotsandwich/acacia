@@ -88,7 +88,7 @@ impl Input {
     }
 
     /// Copies the user's intents after sequence `since` into `destination`,
-    /// oldest first, and returns how many it copied.
+    /// oldest first, and returns how many there are in all.
     pub fn read_trace(&self, user: InputUser, since: u64, destination: &mut [InputIntent]) -> usize {
         let Ok(state) = self.state.user(user) else {
             return 0;
@@ -96,7 +96,7 @@ impl Input {
         let trace = state.intent_log.read_trace(since);
         let count = trace.len().min(destination.len());
         destination[..count].clone_from_slice(&trace[..count]);
-        count
+        trace.len()
     }
 
     /// The name the bound device shows for the slot's control.

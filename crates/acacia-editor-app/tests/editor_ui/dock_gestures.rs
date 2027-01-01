@@ -140,7 +140,10 @@ fn floating_tab_retains_its_window_and_logical_position_outside_its_bounds() {
     frame.leaves[0].tabs.retain(|tab| tab.panel_id == "log");
     frame.leaves[0].selected_panel = "log".into();
     frame.splitters.clear();
-    app.world.resource_mut::<EditorDock>().frames.insert(window.value(), frame);
+    app.world
+        .resource_mut::<EditorDock>()
+        .frames
+        .insert(window.value(), frame);
     run_until_idle(&mut app);
     run_until_idle(&mut app);
     let point = tab_point(&app, entity);

@@ -5,7 +5,7 @@ fn make_intent(action_id: u64, phase: ActionPhase) -> InputIntent {
     InputIntent {
         action_id: ActionId(action_id),
         phase,
-        value: InputValue::Bool(phase == ActionPhase::Started || phase == ActionPhase::Performed),
+        value: InputValue::Button(phase == ActionPhase::Started || phase == ActionPhase::Performed),
         timestamp: 1.0,
         frame: 1,
         ..Default::default()

@@ -137,7 +137,10 @@ fn escape_clears_the_selection_in_a_floating_hierarchy_window() {
     frame.leaves[0].tabs.retain(|tab| tab.panel_id == "world-hierarchy");
     frame.leaves[0].selected_panel = "world-hierarchy".into();
     frame.splitters.clear();
-    app.world.resource_mut::<EditorDock>().frames.insert(window.value(), frame);
+    app.world
+        .resource_mut::<EditorDock>()
+        .frames
+        .insert(window.value(), frame);
     run_until_idle(&mut app);
     run_until_idle(&mut app);
     viewport::keys_in(&mut app, window, &[("Escape", true), ("Escape", false)]);

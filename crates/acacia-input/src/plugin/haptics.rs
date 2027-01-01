@@ -2,14 +2,15 @@ use super::InputState;
 use crate::{GamepadTrigger, InputDeviceId, InputProvider, InputTriggerEffect, InputUser, InputUserError};
 use acacia_core::Color;
 use acacia_curve::Curve;
-use std::time::Duration;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum InputRumbleError {
     #[error(transparent)]
-    User(#[from] InputUserError),
+    InvalidUser(#[from] InputUserError),
     #[error("rumble intensities must be finite and between zero and one")]
     InvalidIntensity,
+    #[error("a rumble duration must be a finite number of seconds, zero or more")]
+    InvalidDuration,
     #[error("a rumble curve needs at least one key, each at a finite time")]
     InvalidCurve,
     #[error("trigger effect positions, strengths and amplitudes must be between zero and one")]
@@ -109,6 +110,14 @@ fn effect_fits(effect: InputTriggerEffect) -> bool {
     }
 }
 
+fn check_duration(seconds: f64) -> Result<(), InputRumbleError> {
+    if seconds.is_finite() && seconds >= 0.0 {
+        Ok(())
+    } else {
+        Err(InputRumbleError::InvalidDuration)
+    }
+}
+
 fn check_curve(curve: &Curve<f32>) -> Result<(), InputRumbleError> {
     if curve.is_empty() || curve.keyframes().any(|key| !key.time.is_finite()) {
         return Err(InputRumbleError::InvalidCurve);
@@ -175,17 +184,18 @@ impl InputState {
     }
 
     /// Rumbles the low- and high-frequency motors of every device `user`
-    /// holds, ending any motor curves the user plays.
-    pub fn rumble(&mut self, user: InputUser, low: f32, high: f32, duration: Duration) -> Result<(), InputRumbleError> {
+    /// holds for `duration` seconds, ending any motor curves the user plays.
+    pub fn rumble(&mut self, user: InputUser, low: f32, high: f32, duration: f64) -> Result<(), InputRumbleError> {
         let devices = self.rumble_devices(user)?;
         if !unit(low) || !unit(high) {
             return Err(InputRumbleError::InvalidIntensity);
         }
+        check_duration(duration)?;
         self.end_rumble_curves(user);
         let strength = self.rumble.strength;
         for device in devices {
             self.providers
-                .set_haptics(device, low * strength, high * strength, duration.as_secs_f32());
+                .set_haptics(device, low * strength, high * strength, duration as f32);
         }
         Ok(())
     }
@@ -201,22 +211,24 @@ impl InputState {
         Ok(())
     }
 
-    /// Rumbles the motors in the triggers of every device `user` holds.
+    /// Rumbles the motors in the triggers of every device `user` holds, for
+    /// `duration` seconds.
     pub fn rumble_triggers(
         &mut self,
         user: InputUser,
         left: f32,
         right: f32,
-        duration: Duration,
+        duration: f64,
     ) -> Result<(), InputRumbleError> {
         let devices = self.rumble_devices(user)?;
         if !unit(left) || !unit(right) {
             return Err(InputRumbleError::InvalidIntensity);
         }
+        check_duration(duration)?;
         let strength = self.rumble.strength;
         for device in devices {
             self.providers
-                .set_trigger_haptics(device, left * strength, right * strength, duration.as_secs_f32());
+                .set_trigger_haptics(device, left * strength, right * strength, duration as f32);
         }
         Ok(())
     }

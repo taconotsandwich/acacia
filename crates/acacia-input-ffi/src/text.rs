@@ -51,7 +51,7 @@ fn purpose_from_ffi(purpose: FfiTextInputPurpose) -> Option<TextInputPurpose> {
 }
 
 fn report_text_error(error: TextInputError) -> StatusCode {
-    set_last_error(&error.to_string());
+    crate::errors::refuse(&error);
     match error {
         TextInputError::NonFiniteArea => StatusCode::InvalidArgument,
         TextInputError::Ended => StatusCode::InvalidHandle,

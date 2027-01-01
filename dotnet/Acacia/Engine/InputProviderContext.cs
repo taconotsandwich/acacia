@@ -193,20 +193,20 @@ internal sealed partial class InputProviderContext
             throw new InvalidOperationException(NativeErrors.Describe("Input provider operation failed", status));
     }
 
-    private readonly record struct ActionWrite(InputUser User, InputAction Action, InputValue Value);
+    private readonly record struct ActionWrite(InputUser User, InputAction<InputValue> Action, InputValue Value);
 
     private List<ActionWrite> _pendingActions = new(),
         _readyActions = new();
     internal ulong Handle => _handle;
 
-    internal void QueueAction(InputUser user, InputAction action, InputValue value)
+    internal void QueueAction(InputUser user, InputAction<InputValue> action, InputValue value)
     {
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_closed, this);
             if (_resolution != InputResolution.Actions)
                 throw new InvalidOperationException("Only action-mode providers write actions.");
-            if (user.Index < 0 || action.Id == 0 || action.ValueKind != value.Kind)
+            if (user.Index < 0 || action.Id.Value == 0 || action.ValueType.Kind != value.Kind)
                 throw new ArgumentException("The user, action and value must identify a declared action.");
             _pendingActions.Add(new(user, action, value));
         }
@@ -223,7 +223,7 @@ internal sealed partial class InputProviderContext
                 var status = NativeMethods.acacia_input_provider_write_action(
                     _handle,
                     write.User.Index,
-                    write.Action.Id,
+                    write.Action.Id.Value,
                     (IntPtr)(&value),
                     (IntPtr)bytes
                 );

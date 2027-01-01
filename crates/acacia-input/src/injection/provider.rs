@@ -70,9 +70,11 @@ impl InputQueue {
         let mut motion = None;
         for event in pending.events() {
             let (device, path, value) = match event {
-                PendingInputEvent::Key { name, pressed } => {
-                    (u32::MAX, format!("Keyboard/{name}").into(), InputValue::Bool(*pressed))
-                }
+                PendingInputEvent::Key { name, pressed } => (
+                    u32::MAX,
+                    format!("Keyboard/{name}").into(),
+                    InputValue::Button(*pressed),
+                ),
                 PendingInputEvent::Text(text) | PendingInputEvent::KeyText(text) => {
                     if text_input_claimed {
                         frame.text.push(TextInputEvent::Commit(text.clone()));
@@ -102,9 +104,11 @@ impl InputQueue {
                     pointer = Some(*position);
                     (u32::MAX - 1, "Mouse/Position".into(), InputValue::Vector2(*position))
                 }
-                PendingInputEvent::MouseButton { name, pressed } => {
-                    (u32::MAX - 1, format!("Mouse/{name}").into(), InputValue::Bool(*pressed))
-                }
+                PendingInputEvent::MouseButton { name, pressed } => (
+                    u32::MAX - 1,
+                    format!("Mouse/{name}").into(),
+                    InputValue::Button(*pressed),
+                ),
                 PendingInputEvent::Wheel(delta) => {
                     wheel = [wheel[0] + delta[0], wheel[1] + delta[1]];
                     continue;
@@ -115,7 +119,7 @@ impl InputQueue {
                     continue;
                 }
                 PendingInputEvent::GamepadButton { device, name, pressed } => {
-                    (*device, format!("Gamepad/{name}").into(), InputValue::Bool(*pressed))
+                    (*device, format!("Gamepad/{name}").into(), InputValue::Button(*pressed))
                 }
                 PendingInputEvent::GamepadAxis { device, name, value } => {
                     (*device, format!("Gamepad/{name}").into(), InputValue::Axis(*value))

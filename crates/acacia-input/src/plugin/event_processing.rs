@@ -1,4 +1,6 @@
 use super::*;
+#[cfg(feature = "action-maps")]
+use crate::mapping::ControlScheme;
 
 /// The user's scheme: the scheme of the device it pressed last; else, once
 /// it has pressed, its current scheme while connected; else the default
@@ -14,7 +16,7 @@ pub(super) fn detect_scheme(
     devices: &[(InputDeviceId, std::borrow::Cow<'static, str>)],
     scheme_used: bool,
 ) -> (Option<String>, bool) {
-    let available = |scheme: &&crate::mapping::ControlScheme| scheme.is_connected(layouts, devices);
+    let available = |scheme: &&ControlScheme| scheme.is_connected(layouts, devices);
     for event in presses(events, interner, scheme_used) {
         let Some((_, layout)) = devices.iter().find(|(id, _)| *id == event.device_id) else {
             continue;
@@ -56,7 +58,7 @@ pub(super) fn presses<'a>(
 ) -> impl Iterator<Item = &'a RawInputEvent> {
     let path = move |event: &RawInputEvent| interner.resolve(event.control.0).unwrap_or_default();
     let is_press = move |event: &RawInputEvent| {
-        matches!(event.value, InputValue::Bool(true))
+        matches!(event.value, InputValue::Button(true))
             || (matches!(event.value, InputValue::Axis(value) if value == 1.0)
                 && path(event).starts_with("TouchScreen/Finger")
                 && path(event).ends_with("/Phase"))
@@ -65,7 +67,7 @@ pub(super) fn presses<'a>(
     events
         .iter()
         .rev()
-        .filter(move |event| is_press(event) || (has_press && event.value.as_bool()))
+        .filter(move |event| is_press(event) || (has_press && event.value.button()))
 }
 
 #[cfg(feature = "action-maps")]
@@ -78,11 +80,11 @@ pub(super) fn apply_detected_scheme(
     if state.active_scheme == new_scheme {
         return;
     }
-    let old_scheme = std::mem::replace(&mut state.active_scheme, new_scheme.clone());
+    let previous = std::mem::replace(&mut state.active_scheme, new_scheme.clone());
     state.pending_scheme_changes.push(ControlSchemeChanged {
         user: handle,
-        old_scheme,
-        new_scheme: new_scheme.unwrap_or_default(),
+        previous: ControlScheme::named(previous.unwrap_or_default()),
+        current: ControlScheme::named(new_scheme.unwrap_or_default()),
         frame,
     });
 }
@@ -96,8 +98,8 @@ pub fn process_raw_event(event: &RawInputEvent, raw_state: &mut RawDeviceState, 
 
     match device_type {
         "Keyboard" => match &event.value {
-            InputValue::Bool(true) => raw_state.keyboard.press(control_id),
-            InputValue::Bool(false) => raw_state.keyboard.release(control_id),
+            InputValue::Button(true) => raw_state.keyboard.press(control_id),
+            InputValue::Button(false) => raw_state.keyboard.release(control_id),
             _ => {}
         },
         "Mouse" => match control_name {
@@ -118,8 +120,8 @@ pub fn process_raw_event(event: &RawInputEvent, raw_state: &mut RawDeviceState, 
                 }
             }
             _ => match &event.value {
-                InputValue::Bool(true) => raw_state.mouse.press(control_id),
-                InputValue::Bool(false) => raw_state.mouse.release(control_id),
+                InputValue::Button(true) => raw_state.mouse.press(control_id),
+                InputValue::Button(false) => raw_state.mouse.release(control_id),
                 _ => {}
             },
         },
@@ -143,8 +145,8 @@ pub fn process_raw_event(event: &RawInputEvent, raw_state: &mut RawDeviceState, 
             }
             match &event.value {
                 InputValue::None => {}
-                InputValue::Bool(true) => gamepad.press(control_id),
-                InputValue::Bool(false) => gamepad.release(control_id),
+                InputValue::Button(true) => gamepad.press(control_id),
+                InputValue::Button(false) => gamepad.release(control_id),
                 InputValue::Axis(value) => gamepad.set_axis(control_id, *value),
                 InputValue::Vector2(_)
                 | InputValue::Vector3(_)

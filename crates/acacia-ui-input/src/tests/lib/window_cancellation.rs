@@ -6,8 +6,9 @@ use acacia_ui_mount::UIActionQueueExt;
 // is outside the window as well ends there, cancelled over nothing.
 
 use super::*;
+use acacia_input_core::PointerId;
 use acacia_ui_style::PseudoState;
-use acacia_window::{PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind, WindowInputFrames};
+use acacia_window::{PointerButton, PointerKind, WindowEvent, WindowEventKind, WindowInputFrames};
 
 fn begin(world: &mut World) {
     world.resource_mut::<WindowInputFrames>().begin_frame();

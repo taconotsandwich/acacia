@@ -53,11 +53,11 @@ parts = { up="Keyboard/KeyW", down="Keyboard/KeyS", left="Keyboard/KeyA", right=
     poll_button_events(
         &mut input,
         vec![
-            make_event("Keyboard/KeyI", InputValue::Bool(true)),
-            make_event("Keyboard/KeyD", InputValue::Bool(true)),
+            make_event("Keyboard/KeyI", InputValue::Button(true)),
+            make_event("Keyboard/KeyD", InputValue::Button(true)),
         ],
     );
-    let [x, y] = input.primary().intent_log.current_value(action).as_vec2();
+    let [x, y] = input.primary().intent_log.current_value(action).vector2();
     assert!((x - std::f32::consts::FRAC_1_SQRT_2).abs() < 0.0001);
     assert!((y - std::f32::consts::FRAC_1_SQRT_2).abs() < 0.0001);
     assert!(
@@ -131,13 +131,13 @@ fn one_users_override_does_not_change_another_users_authored_binding() {
     users_poll(
         &mut input,
         &[
-            (10, "Gamepad/South", InputValue::Bool(true)),
-            (20, "Gamepad/South", InputValue::Bool(true)),
+            (10, "Gamepad/South", InputValue::Button(true)),
+            (20, "Gamepad/South", InputValue::Button(true)),
         ],
     );
     assert!(!input.user(first).unwrap().intent_log.is_pressed(fire));
     assert!(input.user(second).unwrap().intent_log.is_pressed(fire));
-    users_poll(&mut input, &[(10, "Gamepad/East", InputValue::Bool(true))]);
+    users_poll(&mut input, &[(10, "Gamepad/East", InputValue::Button(true))]);
     assert!(input.user(first).unwrap().intent_log.is_pressed(fire));
     assert!(input.user(second).unwrap().intent_log.is_pressed(fire));
 }
@@ -183,7 +183,7 @@ path = "Keyboard/Space"
     );
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Enter", InputValue::Bool(true))],
+        vec![make_event("Keyboard/Enter", InputValue::Button(true))],
     );
     assert!(input.primary().intent_log.is_pressed(submit));
     assert!(!input.primary().intent_log.is_pressed(jump));

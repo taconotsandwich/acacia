@@ -25,7 +25,12 @@ internal static class SchemeChangedDispatcher
         string previous = reader.ReadString();
         string current = reader.ReadString();
         var user = new InputUser(checked((int)evt.SourceId));
-        var change = new ControlSchemeChanged(user, ControlScheme.FromName(previous), ControlScheme.FromName(current));
+        var change = new ControlSchemeChanged(
+            user,
+            ControlScheme.FromName(previous),
+            ControlScheme.FromName(current),
+            ((ulong)evt.U321 << 32) | evt.U320
+        );
         var invoker = new SchemeInvoker(change);
         InputSession.Current.Handlers.Dispatch(user.Index, 0, InputHandlerEvent.SchemeChanged, ref invoker);
     }

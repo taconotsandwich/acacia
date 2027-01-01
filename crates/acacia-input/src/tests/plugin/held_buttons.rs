@@ -54,11 +54,11 @@ fn is_pressed(input: &InputState, action: &str) -> bool {
 }
 
 fn press(path: &'static str) -> QueuedInputEvent {
-    make_event(path, InputValue::Bool(true))
+    make_event(path, InputValue::Button(true))
 }
 
 fn release(path: &'static str) -> QueuedInputEvent {
-    make_event(path, InputValue::Bool(false))
+    make_event(path, InputValue::Button(false))
 }
 
 #[test]
@@ -196,7 +196,7 @@ fn a_provider_action_held_while_its_map_was_inactive_needs_a_new_press() {
     let user = input.add_user().unwrap();
     input.pair(user, InputDeviceId(30)).unwrap();
     let submit = input.action_maps.action_id("Menu/Submit").unwrap();
-    write_action(&steam, user, submit, InputValue::Bool(true));
+    write_action(&steam, user, submit, InputValue::Button(true));
     input.poll_tick(0.125).unwrap();
     input
         .user_mut(user)
@@ -211,9 +211,9 @@ fn a_provider_action_held_while_its_map_was_inactive_needs_a_new_press() {
         .unwrap();
     input.poll_tick(0.125).unwrap();
     assert!(!input.user(user).unwrap().intent_log.is_pressed(submit));
-    write_action(&steam, user, submit, InputValue::Bool(false));
+    write_action(&steam, user, submit, InputValue::Button(false));
     input.poll_tick(0.125).unwrap();
-    write_action(&steam, user, submit, InputValue::Bool(true));
+    write_action(&steam, user, submit, InputValue::Button(true));
     input.poll_tick(0.125).unwrap();
     assert!(input.user(user).unwrap().intent_log.is_pressed(submit));
 }

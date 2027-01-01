@@ -65,7 +65,7 @@ fn releasing_one_keyboard_does_not_release_another_keyboard() {
         provider.enqueue(QueuedInputEvent {
             device_id: InputDeviceId(device),
             control_path: "Keyboard/Space".into(),
-            value: InputValue::Bool(pressed),
+            value: InputValue::Button(pressed),
         });
     }
     input.set_provider(Box::new(provider));
@@ -89,7 +89,7 @@ fn disconnected_device_releases_its_global_raw_contribution() {
     provider.enqueue(QueuedInputEvent {
         device_id: InputDeviceId(30),
         control_path: "Keyboard/Space".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     });
     input.set_provider(Box::new(provider));
     input.poll_tick(0.125).unwrap();

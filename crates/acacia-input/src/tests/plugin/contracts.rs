@@ -7,14 +7,14 @@ fn keyboard_device_edges_last_for_one_poll() {
     let control = ControlId(input.interner.intern("Keyboard/Space"));
     for (events, started, canceled, held) in [
         (
-            vec![make_event("Keyboard/Space", InputValue::Bool(true))],
+            vec![make_event("Keyboard/Space", InputValue::Button(true))],
             true,
             false,
             true,
         ),
         (vec![], false, false, true),
         (
-            vec![make_event("Keyboard/Space", InputValue::Bool(false))],
+            vec![make_event("Keyboard/Space", InputValue::Button(false))],
             false,
             true,
             false,
@@ -26,7 +26,7 @@ fn keyboard_device_edges_last_for_one_poll() {
         assert_eq!(input.device_control_edge(InputDeviceId(0), control, false), canceled);
         assert_eq!(
             input.device_control_value(InputDeviceId(0), control),
-            InputValue::Bool(held)
+            InputValue::Button(held)
         );
         assert!(!input.device_control_edge(InputDeviceId(1), control, true));
         assert!(!input.device_control_edge(InputDeviceId(1), control, false));
@@ -66,8 +66,8 @@ fn scheme_publication_waits_for_the_frame_boundary_and_emits_once() {
     let user = input.primary_user();
     input.primary_mut().pending_scheme_changes.push(ControlSchemeChanged {
         user,
-        old_scheme: None,
-        new_scheme: "Queued".into(),
+        previous: crate::mapping::ControlScheme::NONE,
+        current: crate::mapping::ControlScheme::named("Queued"),
         frame: 1,
     });
     let mut app = u9_event_app(input, &[]);
@@ -80,7 +80,7 @@ fn scheme_publication_waits_for_the_frame_boundary_and_emits_once() {
                 events
                     .read()
                     .iter()
-                    .map(|event| (event.new_scheme.clone(), event.frame))
+                    .map(|event| (event.current.name.clone(), event.frame))
                     .collect(),
             );
         },
@@ -106,7 +106,7 @@ fn action_publication_uses_only_current_nonwaiting_sources() {
             order: 2,
             action_id: action,
             phase: ActionPhase::Performed,
-            value: InputValue::Bool(true),
+            value: InputValue::Button(true),
             timestamp: 0.125,
             frame: 1,
         };
@@ -127,7 +127,7 @@ fn action_publication_uses_only_current_nonwaiting_sources() {
             actions: vec![FrameActionState {
                 action_id: action,
                 phase: ActionPhase::Performed,
-                value: InputValue::Bool(true),
+                value: InputValue::Button(true),
             }],
         });
         let mut app = App::new();
@@ -151,9 +151,9 @@ fn action_publication_uses_only_current_nonwaiting_sources() {
                 user: app.world.resource::<Input>().primary_user(),
                 action,
                 event: crate::InputActionEvent::Performed,
-                value: InputValue::Bool(true),
+                value: InputValue::Button(true),
                 device: Some(InputDeviceId(20)),
-                timestamp: std::time::Duration::from_millis(125),
+                timestamp: 0.125,
                 frame: 1,
             }]
         );

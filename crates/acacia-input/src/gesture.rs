@@ -5,6 +5,7 @@
 //! [`GestureRecognizer::recognize_gameplay`], and UI canvases execute the same
 //! state machine through [`GestureRecognizer::recognize_surface`].
 
+use acacia_input_core::PointerId;
 use acacia_input_core::window_feed::{FeedPointer, FeedPointerKind};
 use glam::Vec2;
 
@@ -193,7 +194,7 @@ enum SurfaceEvent {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PanGesture {
     pub phase: GesturePhase,
-    pub pointer: u64,
+    pub pointer: PointerId,
     pub position: Vec2,
     pub delta: Vec2,
 }
@@ -202,8 +203,8 @@ pub struct PanGesture {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PinchGesture {
     pub phase: GesturePhase,
-    pub first_pointer: u64,
-    pub second_pointer: u64,
+    pub first_pointer: PointerId,
+    pub second_pointer: PointerId,
     pub center: Vec2,
     pub scale: f32,
     pub rotation_radians: f32,
@@ -360,8 +361,8 @@ impl SurfaceGestures {
             }
             events.push(SurfaceEvent::Pinch(PinchGesture {
                 phase: GesturePhase::Started,
-                first_pointer: pinch.pointers[0],
-                second_pointer: pinch.pointers[1],
+                first_pointer: PointerId(pinch.pointers[0]),
+                second_pointer: PointerId(pinch.pointers[1]),
                 center: reported.center,
                 scale: reported.scale,
                 rotation_radians: reported.rotation_radians,
@@ -379,8 +380,8 @@ impl SurfaceGestures {
         self.pinch = Some(PinchState { reported, ..pinch });
         events.push(SurfaceEvent::Pinch(PinchGesture {
             phase: GesturePhase::Updated,
-            first_pointer: pinch.pointers[0],
-            second_pointer: pinch.pointers[1],
+            first_pointer: PointerId(pinch.pointers[0]),
+            second_pointer: PointerId(pinch.pointers[1]),
             center: reported.center,
             scale: reported.scale,
             rotation_radians: reported.rotation_radians,
@@ -421,8 +422,8 @@ impl SurfaceGestures {
         if pinch.active {
             events.push(SurfaceEvent::Pinch(PinchGesture {
                 phase,
-                first_pointer: pinch.pointers[0],
-                second_pointer: pinch.pointers[1],
+                first_pointer: PointerId(pinch.pointers[0]),
+                second_pointer: PointerId(pinch.pointers[1]),
                 center: pinch.reported.center,
                 scale: pinch.reported.scale,
                 rotation_radians: pinch.reported.rotation_radians,
@@ -461,7 +462,7 @@ impl SurfaceGestures {
         let pos = sample.position.unwrap_or([0.0, 0.0]);
         events.push(SurfaceEvent::Pan(PanGesture {
             phase: GesturePhase::Updated,
-            pointer: sample.pointer,
+            pointer: PointerId(sample.pointer),
             position: Vec2::new(pos[0], pos[1]),
             delta: Vec2::new(delta[0], delta[1]),
         }));
@@ -488,7 +489,7 @@ impl SurfaceGestures {
         });
         events.push(SurfaceEvent::Pan(PanGesture {
             phase: GesturePhase::Started,
-            pointer: contact.pointer,
+            pointer: PointerId(contact.pointer),
             position: Vec2::new(contact.position[0], contact.position[1]),
             delta: Vec2::ZERO,
         }));
@@ -504,7 +505,7 @@ impl SurfaceGestures {
         };
         events.push(SurfaceEvent::Pan(PanGesture {
             phase,
-            pointer: contact.pointer,
+            pointer: PointerId(contact.pointer),
             position: Vec2::new(contact.position[0], contact.position[1]),
             delta: Vec2::ZERO,
         }));
@@ -580,11 +581,11 @@ impl GestureRecognizer {
         for event in raw_events {
             match event {
                 SurfaceEvent::Pan(pan) if pan.phase == GesturePhase::Started => {
-                    events.push(SurfaceGestureEvent::PanStarted { pointer: pan.pointer });
+                    events.push(SurfaceGestureEvent::PanStarted { pointer: pan.pointer.0 });
                 }
                 SurfaceEvent::Pinch(pinch) if pinch.phase == GesturePhase::Started => {
                     events.push(SurfaceGestureEvent::PinchStarted {
-                        pointers: [pinch.first_pointer, pinch.second_pointer],
+                        pointers: [pinch.first_pointer.0, pinch.second_pointer.0],
                     });
                 }
                 SurfaceEvent::Tap(tap) => {

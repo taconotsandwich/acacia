@@ -1,3 +1,5 @@
+use crate::pointer::PointerId;
+
 /// Maximum number of simultaneous touch contacts tracked.
 pub const MAX_FINGERS: usize = 10;
 
@@ -52,6 +54,14 @@ pub struct Touch {
     pub radius: f32,
     /// `None` while the slot holds no contact.
     pub phase: Option<TouchPhase>,
+}
+
+impl Touch {
+    /// The finger's pointer. A window numbers its touches from 1, after the
+    /// mouse cursor.
+    pub fn pointer(&self) -> PointerId {
+        PointerId(u64::from(self.id) + 1)
+    }
 }
 
 impl Default for Touch {

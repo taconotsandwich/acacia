@@ -201,7 +201,7 @@ fn preview_wheel_zoom_is_owned_by_the_hovered_window() {
         frames.ingest(&acacia_window::WindowEvent {
             id: window,
             kind: acacia_window::WindowEventKind::PointerWheel {
-                pointer: acacia_window::PointerId::MOUSE,
+                pointer: acacia_input::PointerId::MOUSE,
                 kind: acacia_window::PointerKind::Mouse,
                 unit: acacia_window::WindowWheelUnit::Lines,
                 phase: acacia_window::WindowWheelPhase::Moved,

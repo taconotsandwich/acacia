@@ -149,7 +149,7 @@ mod input {
     /// A game with a main window and the input system.
     fn harness_with_input(capabilities: PointerCapabilities) -> (ScriptHarness, acacia_ecs::Entity) {
         let (mut harness, node) = harness_with(capabilities);
-        harness.insert_resource(Input::new());
+        harness.insert_resource(acacia_input::engine::input_new());
         (harness, node)
     }
 
@@ -236,7 +236,7 @@ mod input {
     #[test]
     fn the_request_needs_only_the_input_system() {
         let mut harness = ScriptHarness::new();
-        harness.insert_resource(Input::new());
+        harness.insert_resource(acacia_input::engine::input_new());
         harness.insert_resource(hides_and_draws_shapes());
         let node = harness.spawn();
         harness.ctx(node, |ctx| {

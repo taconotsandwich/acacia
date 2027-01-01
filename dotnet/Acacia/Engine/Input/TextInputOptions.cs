@@ -5,7 +5,7 @@ namespace Acacia.Engine.Input;
 /// <summary>How a <see cref="TextInputSession"/> takes text.</summary>
 /// <param name="CandidateArea">
 /// Where the input method composes, in the main window's physical pixels; the
-/// platform shows its candidates next to it. The default rectangle lets the
+/// platform shows its candidates next to it. <see langword="null"/> lets the
 /// platform place them.
 /// </param>
 /// <param name="BlockGameplayKeys">
@@ -19,7 +19,17 @@ namespace Acacia.Engine.Input;
 /// shows a password's draft hidden.
 /// </param>
 public readonly record struct TextInputOptions(
-    Rect CandidateArea,
+    Rect? CandidateArea = null,
     bool BlockGameplayKeys = true,
     TextInputPurpose Purpose = TextInputPurpose.Text
-);
+)
+{
+    // Stored the other way round, so the zero value blocks them.
+    private readonly bool _passesGameplayKeys = !BlockGameplayKeys;
+
+    public bool BlockGameplayKeys
+    {
+        get => !_passesGameplayKeys;
+        init => _passesGameplayKeys = !value;
+    }
+}

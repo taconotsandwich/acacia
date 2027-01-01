@@ -64,6 +64,7 @@ fn the_trace_copies_the_users_intents_after_a_sequence() {
     let count = input.read_trace(user, 0, &mut trace);
     assert!(count > 0);
     assert!(trace[..count].iter().all(|intent| intent.action_id == jump));
+    assert_eq!(input.read_trace(user, 0, &mut []), count);
     let last = trace[count - 1].sequence;
     assert_eq!(input.read_trace(user, last, &mut trace), 0);
     assert_eq!(input.read_trace(InputUser::from_index(7).unwrap(), 0, &mut trace), 0);

@@ -4659,6 +4659,7 @@ acacia-image	Acacia.Engine	method	Texture	mip_level_count	self	script
 acacia-image	Acacia.Engine	method	Texture	width	self	script
 acacia-image	Acacia.Engine	struct	Texture			script
 acacia-input	Acacia.Engine	attribute		controls	proc_macro_attribute	script
+acacia-input	Acacia.Engine	const	ControlScheme	NONE		script
 acacia-input	Acacia.Engine	const	InputControlPath	MOUSE_DELTA		script
 acacia-input	Acacia.Engine	const	InputControlPath	MOUSE_POSITION		script
 acacia-input	Acacia.Engine	const	InputControlPath	MOUSE_SCROLL		script
@@ -4676,8 +4677,8 @@ acacia-input	Acacia.Engine	const	InputUsages	CANCEL		script
 acacia-input	Acacia.Engine	const	InputUsages	MENU		script
 acacia-input	Acacia.Engine	const	InputUsages	NAVIGATE		script
 acacia-input	Acacia.Engine	const	InputUsages	SUBMIT		script
-acacia-input	Acacia.Engine	const	InputValueKind	CUSTOM_HASH_PREFIX		script
 acacia-input	Acacia.Engine	const	Key	ALL		script
+acacia-input	Acacia.Engine	const	PointerId	MOUSE		script
 acacia-input	Acacia.Engine	data_enum	BindingError			script
 acacia-input	Acacia.Engine	data_enum	InputRebindStatus			script
 acacia-input	Acacia.Engine	data_enum	InputRumbleError			script
@@ -4714,12 +4715,10 @@ acacia-input	Acacia.Engine	field	ActionEvent	timestamp		script
 acacia-input	Acacia.Engine	field	ActionEvent	user		script
 acacia-input	Acacia.Engine	field	ActionEvent	value		script
 acacia-input	Acacia.Engine	field	ControlScheme	name		script
+acacia-input	Acacia.Engine	field	ControlSchemeChanged	current		script
 acacia-input	Acacia.Engine	field	ControlSchemeChanged	frame		script
-acacia-input	Acacia.Engine	field	ControlSchemeChanged	new_scheme		script
-acacia-input	Acacia.Engine	field	ControlSchemeChanged	old_scheme		script
+acacia-input	Acacia.Engine	field	ControlSchemeChanged	previous		script
 acacia-input	Acacia.Engine	field	ControlSchemeChanged	user		script
-acacia-input	Acacia.Engine	field	InputContext	id		script
-acacia-input	Acacia.Engine	field	InputContext	session		script
 acacia-input	Acacia.Engine	field	InputDeviceChange	device		script
 acacia-input	Acacia.Engine	field	InputDeviceChange	kind		script
 acacia-input	Acacia.Engine	field	InputIntent	action_id		script
@@ -4808,7 +4807,6 @@ acacia-input	Acacia.Engine	method	Input	frame_time	self	script
 acacia-input	Acacia.Engine	method	Input	load_binding_overrides	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	motion_sensor_permission	self	script
 acacia-input	Acacia.Engine	method	Input	motion_sensors_enabled	self	script
-acacia-input	Acacia.Engine	method	Input	new	assoc	script
 acacia-input	Acacia.Engine	method	Input	open_binding_panel	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	override_binding	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	pair	self|fallible	script
@@ -4896,7 +4894,6 @@ acacia-input	Acacia.Engine	method	InputControl	started_this_frame	self|fallible	
 acacia-input	Acacia.Engine	method	InputControl	usages	self	script
 acacia-input	Acacia.Engine	method	InputControl	value	self	script
 acacia-input	Acacia.Engine	method	InputControl	value_kind	self	script
-acacia-input	Acacia.Engine	method	InputControlBindingKind	ffi_kind	self	script
 acacia-input	Acacia.Engine	method	InputControlPath	control_name	self	script
 acacia-input	Acacia.Engine	method	InputControlPath	is_none	self	script
 acacia-input	Acacia.Engine	method	InputControlPath	layout	self	script
@@ -4933,19 +4930,15 @@ acacia-input	Acacia.Engine	method	InputUsage	parse	assoc|fallible	script
 acacia-input	Acacia.Engine	method	InputUser	from_index	assoc|fallible	script
 acacia-input	Acacia.Engine	method	InputUser	index	self|fallible	script
 acacia-input	Acacia.Engine	method	InputUser	is_primary	self	script
-acacia-input	Acacia.Engine	method	InputValue	as_bool	self	script
-acacia-input	Acacia.Engine	method	InputValue	as_f32	self	script
-acacia-input	Acacia.Engine	method	InputValue	as_vec2	self	script
+acacia-input	Acacia.Engine	method	InputValue	axis	self	script
+acacia-input	Acacia.Engine	method	InputValue	button	self	script
 acacia-input	Acacia.Engine	method	InputValue	custom	assoc	script
 acacia-input	Acacia.Engine	method	InputValue	custom_named	assoc	script
 acacia-input	Acacia.Engine	method	InputValue	custom_payload	self|fallible	script
 acacia-input	Acacia.Engine	method	InputValue	custom_with_actuation	assoc	script
-acacia-input	Acacia.Engine	method	InputValue	ffi_parts	self	script
-acacia-input	Acacia.Engine	method	InputValueKind	ffi_kind	self	script
+acacia-input	Acacia.Engine	method	InputValue	vector2	self	script
 acacia-input	Acacia.Engine	method	InputValueKind	from_action_type	assoc	script
 acacia-input	Acacia.Engine	method	InputValueKind	from_binding_kind	assoc	script
-acacia-input	Acacia.Engine	method	InputValueKind	from_editor_name	assoc	script
-acacia-input	Acacia.Engine	method	InputValueKind	type_id	self	script
 acacia-input	Acacia.Engine	method	InputValueType	kind	self	script
 acacia-input	Acacia.Engine	method	InputValueType	name	self	script
 acacia-input	Acacia.Engine	method	InputValueType	read	self|fallible	script
@@ -4953,6 +4946,7 @@ acacia-input	Acacia.Engine	method	InputValueType	type_id	self	script
 acacia-input	Acacia.Engine	method	Key	code	self	script
 acacia-input	Acacia.Engine	method	Key	from_code	assoc|fallible	script
 acacia-input	Acacia.Engine	method	Key	from_index	assoc|fallible	script
+acacia-input	Acacia.Engine	method	Key	path	self	script
 acacia-input	Acacia.Engine	method	Keyboard	current	assoc	script
 acacia-input	Acacia.Engine	method	KeyboardDevice	canceled_this_frame	self	script
 acacia-input	Acacia.Engine	method	KeyboardDevice	device	self|fallible	script
@@ -4984,6 +4978,7 @@ acacia-input	Acacia.Engine	method	PenDevice	tilt	self	script
 acacia-input	Acacia.Engine	method	PenDevice	twist	self	script
 acacia-input	Acacia.Engine	method	PlatformUserId	new	assoc|fallible	script
 acacia-input	Acacia.Engine	method	PlatformUserId	value	self	script
+acacia-input	Acacia.Engine	method	PointerId	is_mouse	self	script
 acacia-input	Acacia.Engine	method	TextInputSession	cancelled_this_frame	self	script
 acacia-input	Acacia.Engine	method	TextInputSession	committed_this_frame	self	script
 acacia-input	Acacia.Engine	method	TextInputSession	composition	self	script
@@ -5004,9 +4999,8 @@ acacia-input	Acacia.Engine	struct	AccelerometerDevice			script
 acacia-input	Acacia.Engine	struct	ActionEvent		pub_fields=user,action,event,value,device,timestamp,frame	script
 acacia-input	Acacia.Engine	struct	ActionId			script
 acacia-input	Acacia.Engine	struct	AttitudeSensorDevice			script
-acacia-input	Acacia.Engine	struct	ControlId			script
 acacia-input	Acacia.Engine	struct	ControlScheme			script
-acacia-input	Acacia.Engine	struct	ControlSchemeChanged		pub_fields=user,old_scheme,new_scheme,frame	script
+acacia-input	Acacia.Engine	struct	ControlSchemeChanged		pub_fields=user,previous,current,frame	script
 acacia-input	Acacia.Engine	struct	GamepadDevice			script
 acacia-input	Acacia.Engine	struct	GyroscopeDevice			script
 acacia-input	Acacia.Engine	struct	Input			script
@@ -5043,6 +5037,7 @@ acacia-input	Acacia.Engine	struct	PanGesture		pub_fields=phase,pointer,position,
 acacia-input	Acacia.Engine	struct	PenDevice			script
 acacia-input	Acacia.Engine	struct	PinchGesture		pub_fields=phase,first_pointer,second_pointer,center,scale,rotation_radians	script
 acacia-input	Acacia.Engine	struct	PlatformUserId			script
+acacia-input	Acacia.Engine	struct	PointerId			script
 acacia-input	Acacia.Engine	struct	TextInputOptions		pub_fields=candidate_area,block_gameplay_keys,purpose	script
 acacia-input	Acacia.Engine	struct	TextInputSession			script
 acacia-input	Acacia.Engine	struct	Touch		pub_fields=finger_id,phase,position,delta,pressure,radius	script
@@ -5057,9 +5052,10 @@ acacia-input	Acacia.Engine	variant	BindingError	EmptyPath	unit	script
 acacia-input	Acacia.Engine	variant	BindingError	InvalidPart	unit	script
 acacia-input	Acacia.Engine	variant	BindingError	InvalidProcessorOverrides	unit	script
 acacia-input	Acacia.Engine	variant	BindingError	InvalidSlot	unit	script
+acacia-input	Acacia.Engine	variant	BindingError	InvalidTimeout	unit	script
+acacia-input	Acacia.Engine	variant	BindingError	InvalidUser	data	script
 acacia-input	Acacia.Engine	variant	BindingError	ReservedForTextEditing	data	script
 acacia-input	Acacia.Engine	variant	BindingError	UnknownAction	unit	script
-acacia-input	Acacia.Engine	variant	BindingError	User	data	script
 acacia-input	Acacia.Engine	variant	FixedFrameError	HandlesExhausted	unit	script
 acacia-input	Acacia.Engine	variant	FixedFrameError	InvalidMap	unit	script
 acacia-input	Acacia.Engine	variant	FixedFrameError	InvalidReader	unit	script
@@ -5131,9 +5127,10 @@ acacia-input	Acacia.Engine	variant	InputRebindStatus	Rejected	data	script
 acacia-input	Acacia.Engine	variant	InputRebindStatus	TimedOut	unit	script
 acacia-input	Acacia.Engine	variant	InputRumbleError	InvalidColor	unit	script
 acacia-input	Acacia.Engine	variant	InputRumbleError	InvalidCurve	unit	script
+acacia-input	Acacia.Engine	variant	InputRumbleError	InvalidDuration	unit	script
 acacia-input	Acacia.Engine	variant	InputRumbleError	InvalidIntensity	unit	script
 acacia-input	Acacia.Engine	variant	InputRumbleError	InvalidTriggerEffect	unit	script
-acacia-input	Acacia.Engine	variant	InputRumbleError	User	data	script
+acacia-input	Acacia.Engine	variant	InputRumbleError	InvalidUser	data	script
 acacia-input	Acacia.Engine	variant	InputTriggerEffect	Off	unit	script
 acacia-input	Acacia.Engine	variant	InputTriggerEffect	Resistance	data	script
 acacia-input	Acacia.Engine	variant	InputTriggerEffect	Vibration	data	script
@@ -5144,7 +5141,7 @@ acacia-input	Acacia.Engine	variant	InputUserError	InvalidUser	unit	script
 acacia-input	Acacia.Engine	variant	InputUserError	PrimaryRemoval	unit	script
 acacia-input	Acacia.Engine	variant	InputUserError	UndeclaredScheme	unit	script
 acacia-input	Acacia.Engine	variant	InputValue	Axis	data	script
-acacia-input	Acacia.Engine	variant	InputValue	Bool	data	script
+acacia-input	Acacia.Engine	variant	InputValue	Button	data	script
 acacia-input	Acacia.Engine	variant	InputValue	Custom	data	script
 acacia-input	Acacia.Engine	variant	InputValue	None	unit	script
 acacia-input	Acacia.Engine	variant	InputValue	Pose	data	script
@@ -5297,6 +5294,7 @@ acacia-input	Acacia.Engine	variant	Key	MetaLeft	unit	script
 acacia-input	Acacia.Engine	variant	Key	MetaRight	unit	script
 acacia-input	Acacia.Engine	variant	Key	Minus	unit	script
 acacia-input	Acacia.Engine	variant	Key	NonConvert	unit	script
+acacia-input	Acacia.Engine	variant	Key	None	unit	script
 acacia-input	Acacia.Engine	variant	Key	NumLock	unit	script
 acacia-input	Acacia.Engine	variant	Key	Numpad0	unit	script
 acacia-input	Acacia.Engine	variant	Key	Numpad1	unit	script
@@ -5400,8 +5398,8 @@ acacia-input	Acacia.Engine	variant_field	InputValue::Custom	type_id		script
 acacia-input	Acacia.Engine	variant_field	InputValue::Pose	position		script
 acacia-input	Acacia.Engine	variant_field	InputValue::Pose	rotation		script
 acacia-input-core	Acacia.Engine	const	CursorIcon	ALL		script
-acacia-input-core	Acacia.Engine	const	InputValueKind	CUSTOM_HASH_PREFIX		script
 acacia-input-core	Acacia.Engine	const	Key	ALL		script
+acacia-input-core	Acacia.Engine	const	PointerId	MOUSE		script
 acacia-input-core	Acacia.Engine	data_enum	InputTriggerEffect			script
 acacia-input-core	Acacia.Engine	data_enum	InputValue			script
 acacia-input-core	Acacia.Engine	data_enum	InputValueKind			script
@@ -5416,36 +5414,33 @@ acacia-input-core	Acacia.Engine	enum	MotionSensorPermission			script
 acacia-input-core	Acacia.Engine	enum	TextInputPurpose			script
 acacia-input-core	Acacia.Engine	enum	TouchPhase			script
 acacia-input-core	Acacia.Engine	method	ActionId	from_key	assoc	script
-acacia-input-core	Acacia.Engine	method	InputControlBindingKind	ffi_kind	self	script
 acacia-input-core	Acacia.Engine	method	InputUser	from_index	assoc|fallible	script
 acacia-input-core	Acacia.Engine	method	InputUser	index	self|fallible	script
 acacia-input-core	Acacia.Engine	method	InputUser	is_primary	self	script
-acacia-input-core	Acacia.Engine	method	InputValue	as_bool	self	script
-acacia-input-core	Acacia.Engine	method	InputValue	as_f32	self	script
-acacia-input-core	Acacia.Engine	method	InputValue	as_vec2	self	script
+acacia-input-core	Acacia.Engine	method	InputValue	axis	self	script
+acacia-input-core	Acacia.Engine	method	InputValue	button	self	script
 acacia-input-core	Acacia.Engine	method	InputValue	custom	assoc	script
 acacia-input-core	Acacia.Engine	method	InputValue	custom_named	assoc	script
 acacia-input-core	Acacia.Engine	method	InputValue	custom_payload	self|fallible	script
 acacia-input-core	Acacia.Engine	method	InputValue	custom_with_actuation	assoc	script
-acacia-input-core	Acacia.Engine	method	InputValue	ffi_parts	self	script
-acacia-input-core	Acacia.Engine	method	InputValueKind	ffi_kind	self	script
+acacia-input-core	Acacia.Engine	method	InputValue	vector2	self	script
 acacia-input-core	Acacia.Engine	method	InputValueKind	from_action_type	assoc	script
 acacia-input-core	Acacia.Engine	method	InputValueKind	from_binding_kind	assoc	script
-acacia-input-core	Acacia.Engine	method	InputValueKind	from_editor_name	assoc	script
-acacia-input-core	Acacia.Engine	method	InputValueKind	type_id	self	script
 acacia-input-core	Acacia.Engine	method	Key	code	self	script
 acacia-input-core	Acacia.Engine	method	Key	from_code	assoc|fallible	script
 acacia-input-core	Acacia.Engine	method	Key	from_index	assoc|fallible	script
+acacia-input-core	Acacia.Engine	method	Key	path	self	script
 acacia-input-core	Acacia.Engine	method	MapId	from_key	assoc	script
 acacia-input-core	Acacia.Engine	method	PlatformUserId	new	assoc|fallible	script
 acacia-input-core	Acacia.Engine	method	PlatformUserId	value	self	script
+acacia-input-core	Acacia.Engine	method	PointerId	is_mouse	self	script
 acacia-input-core	Acacia.Engine	method	TouchPhase	is_active	self	script
 acacia-input-core	Acacia.Engine	struct	ActionId			script
-acacia-input-core	Acacia.Engine	struct	ControlId			script
 acacia-input-core	Acacia.Engine	struct	InputDeviceId			script
 acacia-input-core	Acacia.Engine	struct	InputUser			script
 acacia-input-core	Acacia.Engine	struct	MapId			script
 acacia-input-core	Acacia.Engine	struct	PlatformUserId			script
+acacia-input-core	Acacia.Engine	struct	PointerId			script
 acacia-input-core	Acacia.Engine	variant	ActionPhase	Canceled	unit	script
 acacia-input-core	Acacia.Engine	variant	ActionPhase	Performed	unit	script
 acacia-input-core	Acacia.Engine	variant	ActionPhase	Started	unit	script
@@ -5483,7 +5478,7 @@ acacia-input-core	Acacia.Engine	variant	InputTriggerEffect	Resistance	data	scrip
 acacia-input-core	Acacia.Engine	variant	InputTriggerEffect	Vibration	data	script
 acacia-input-core	Acacia.Engine	variant	InputTriggerEffect	Weapon	data	script
 acacia-input-core	Acacia.Engine	variant	InputValue	Axis	data	script
-acacia-input-core	Acacia.Engine	variant	InputValue	Bool	data	script
+acacia-input-core	Acacia.Engine	variant	InputValue	Button	data	script
 acacia-input-core	Acacia.Engine	variant	InputValue	Custom	data	script
 acacia-input-core	Acacia.Engine	variant	InputValue	None	unit	script
 acacia-input-core	Acacia.Engine	variant	InputValue	Pose	data	script
@@ -5636,6 +5631,7 @@ acacia-input-core	Acacia.Engine	variant	Key	MetaLeft	unit	script
 acacia-input-core	Acacia.Engine	variant	Key	MetaRight	unit	script
 acacia-input-core	Acacia.Engine	variant	Key	Minus	unit	script
 acacia-input-core	Acacia.Engine	variant	Key	NonConvert	unit	script
+acacia-input-core	Acacia.Engine	variant	Key	None	unit	script
 acacia-input-core	Acacia.Engine	variant	Key	NumLock	unit	script
 acacia-input-core	Acacia.Engine	variant	Key	Numpad0	unit	script
 acacia-input-core	Acacia.Engine	variant	Key	Numpad1	unit	script

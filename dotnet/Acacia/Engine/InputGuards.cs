@@ -35,14 +35,12 @@ internal static class InputGuards
         RequireFinite(value.Rotation, $"{name}.{nameof(InputPose.Rotation)}");
     }
 
-    internal static double RequireWindow(TimeSpan value, string name)
+    /// <summary>A span of time: finite and zero or more seconds.</summary>
+    internal static double RequireSeconds(double value, string name)
     {
-        if (value < TimeSpan.Zero)
-            throw new ArgumentOutOfRangeException(name, value, $"{name} must be non-negative.");
-
-        double seconds = value.TotalSeconds;
-        RuntimeReferenceGuards.RequireFinite(seconds, name);
-        return seconds;
+        RuntimeReferenceGuards.RequireFinite(value, name);
+        ArgumentOutOfRangeException.ThrowIfNegative(value, name);
+        return value;
     }
 
     internal static void RequireValueKind(InputValueKind value, string name) =>

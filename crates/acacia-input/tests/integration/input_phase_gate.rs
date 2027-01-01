@@ -92,7 +92,7 @@ fn spacebar_press_was_pressed_this_frame() {
         vec![QueuedInputEvent {
             device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: InputValue::Bool(true),
+            value: InputValue::Button(true),
         }],
     );
 
@@ -124,7 +124,7 @@ fn hold_and_release() {
         vec![QueuedInputEvent {
             device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: InputValue::Bool(true),
+            value: InputValue::Button(true),
         }],
     );
 
@@ -150,7 +150,7 @@ fn hold_and_release() {
         vec![QueuedInputEvent {
             device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: InputValue::Bool(false),
+            value: InputValue::Button(false),
         }],
     );
 
@@ -191,7 +191,7 @@ fn modal_context_blocks_gameplay() {
         vec![QueuedInputEvent {
             device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: InputValue::Bool(true),
+            value: InputValue::Button(true),
         }],
     );
 
@@ -201,7 +201,10 @@ fn modal_context_blocks_gameplay() {
     );
 
     // Pop the modal context
-    input.primary_mut().context_stack.pop(ui_ctx.id);
+    input
+        .primary_mut()
+        .context_stack
+        .pop(acacia_input::engine::input_context_id(&ui_ctx));
 
     // Release and re-press
     tick(
@@ -209,7 +212,7 @@ fn modal_context_blocks_gameplay() {
         vec![QueuedInputEvent {
             device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: InputValue::Bool(false),
+            value: InputValue::Button(false),
         }],
     );
     tick(
@@ -217,7 +220,7 @@ fn modal_context_blocks_gameplay() {
         vec![QueuedInputEvent {
             device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: InputValue::Bool(true),
+            value: InputValue::Button(true),
         }],
     );
 
@@ -242,7 +245,7 @@ fn frame_input_round_trip() {
         vec![QueuedInputEvent {
             device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: InputValue::Bool(true),
+            value: InputValue::Button(true),
         }],
     );
 
@@ -282,7 +285,7 @@ fn intent_log_snapshot() {
         vec![QueuedInputEvent {
             device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: InputValue::Bool(true),
+            value: InputValue::Button(true),
         }],
     );
     tick(&mut input, vec![]);
@@ -291,7 +294,7 @@ fn intent_log_snapshot() {
         vec![QueuedInputEvent {
             device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: InputValue::Bool(false),
+            value: InputValue::Button(false),
         }],
     );
     tick(
@@ -299,7 +302,7 @@ fn intent_log_snapshot() {
         vec![QueuedInputEvent {
             device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: InputValue::Bool(true),
+            value: InputValue::Button(true),
         }],
     );
 
@@ -340,7 +343,7 @@ fn frame_input_snapshot() {
         vec![QueuedInputEvent {
             device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: InputValue::Bool(true),
+            value: InputValue::Button(true),
         }],
     );
 
@@ -473,7 +476,7 @@ fn input_fifo_ordering() {
         vec![QueuedInputEvent {
             device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: InputValue::Bool(true),
+            value: InputValue::Button(true),
         }],
     );
     let frame_press = input.frame;
@@ -484,7 +487,7 @@ fn input_fifo_ordering() {
         vec![QueuedInputEvent {
             device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: InputValue::Bool(false),
+            value: InputValue::Button(false),
         }],
     );
     let frame_release = input.frame;
@@ -495,7 +498,7 @@ fn input_fifo_ordering() {
         vec![QueuedInputEvent {
             device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: InputValue::Bool(true),
+            value: InputValue::Button(true),
         }],
     );
     let frame_repress = input.frame;
@@ -533,7 +536,7 @@ fn independent_history_readers_each_observe_the_full_press() {
         vec![QueuedInputEvent {
             device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: InputValue::Bool(true),
+            value: InputValue::Button(true),
         }],
     );
     let first = input.primary().intent_log.read_history(jump, input.time, 1.0);

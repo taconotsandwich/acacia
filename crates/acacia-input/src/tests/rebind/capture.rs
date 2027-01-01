@@ -29,7 +29,7 @@ fn two_subthreshold_components_make_one_actuated_stick_candidate() {
     assert_eq!(candidate.device_id, InputDeviceId(10));
     assert_eq!(interner.resolve(candidate.control.0), Some("Gamepad/LeftStick"));
     assert_eq!(candidate.value, InputValue::Vector2([0.4, 0.4]));
-    assert!(candidate.value.as_f32() > 0.5);
+    assert!(candidate.value.axis() > 0.5);
 }
 
 #[test]
@@ -47,7 +47,7 @@ fn a_stick_candidate_never_uses_another_pads_component() {
     .unwrap();
     assert_eq!(candidate.device_id, InputDeviceId(20));
     assert_eq!(candidate.value, InputValue::Vector2([0.1, 0.4]));
-    assert!(candidate.value.as_f32() < 0.5);
+    assert!(candidate.value.axis() < 0.5);
 }
 
 #[test]
@@ -122,13 +122,13 @@ fn consumed_group_observes_aggregate_release_then_reactuation() {
     let release = event(&mut interner, 10, "Gamepad/axis/LeftStickY", InputValue::Axis(0.0));
     let released = candidate_for_path("Gamepad/LeftStick", &release, &previous, &interner).unwrap();
     assert_eq!(released, InputValue::Vector2([0.4, 0.0]));
-    assert!(released.as_f32() <= 0.5);
+    assert!(released.axis() <= 0.5);
 
     seed(&mut previous, &mut interner, 10, "Gamepad/LeftStickY", 0.0);
     let press = event(&mut interner, 10, "Gamepad/LeftStickY", InputValue::Axis(0.4));
     let rearmed = candidate_for_path("Gamepad/LeftStick", &press, &previous, &interner).unwrap();
     assert_eq!(rearmed, InputValue::Vector2([0.4, 0.4]));
-    assert!(rearmed.as_f32() > 0.5);
+    assert!(rearmed.axis() > 0.5);
 }
 
 #[test]
@@ -140,10 +140,10 @@ fn candidate_lookup_matches_exact_and_alias_paths_without_crossing_controls() {
         candidate_for_path("Gamepad/LeftTrigger", &axis, &previous, &interner),
         Some(InputValue::Axis(0.7))
     );
-    let release = event(&mut interner, 10, "Keyboard/Space", InputValue::Bool(false));
+    let release = event(&mut interner, 10, "Keyboard/Space", InputValue::Button(false));
     assert_eq!(
         candidate_for_path("Keyboard/Space", &release, &previous, &interner),
-        Some(InputValue::Bool(false))
+        Some(InputValue::Button(false))
     );
     for path in ["Keyboard/Enter", "Gamepad/LeftStick", "Mouse/Left"] {
         assert_eq!(candidate_for_path(path, &release, &previous, &interner), None);

@@ -67,12 +67,12 @@ impl<'a> PenDevice<'a> {
     /// Whether `button` is down; the tip is down while it touches the
     /// surface.
     pub fn is_pressed(&self, button: PenButton) -> bool {
-        self.value(button.path()).as_bool()
+        self.value(button.path()).button()
     }
 
     /// Whether the pen is in range above the surface without touching it.
     pub fn is_hovering(&self) -> bool {
-        self.value("Pen/Hover").as_bool()
+        self.value("Pen/Hover").button()
     }
 
     /// Where the pen points, in the primary window's physical pixels.

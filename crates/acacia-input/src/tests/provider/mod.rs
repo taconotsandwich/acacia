@@ -26,12 +26,12 @@ fn mock_provider_enqueue_and_poll_drains() {
     provider.enqueue(QueuedInputEvent {
         device_id: InputDeviceId(0),
         control_path: "Keyboard/Space".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     });
     provider.enqueue(QueuedInputEvent {
         device_id: InputDeviceId(0),
         control_path: "Keyboard/Enter".into(),
-        value: InputValue::Bool(false),
+        value: InputValue::Button(false),
     });
 
     let mut events: Vec<RawInputEvent> = Vec::new();
@@ -53,14 +53,14 @@ fn mock_provider_poll_appends_to_existing_vec() {
     provider.enqueue(QueuedInputEvent {
         device_id: InputDeviceId(0),
         control_path: "Keyboard/Space".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     });
 
     let mut controls = ControlPathInterner::new();
     let mut events: Vec<RawInputEvent> = vec![RawInputEvent {
         device_id: InputDeviceId(1),
         control: ControlId(controls.intern("Mouse/LeftButton")),
-        value: InputValue::Bool(false),
+        value: InputValue::Button(false),
     }];
     let mut text_events = Vec::new();
     provider.poll(&mut events, &mut text_events, &mut controls);
@@ -205,7 +205,7 @@ fn mock_provider_polled_events_match_declared_controls() {
     provider.enqueue(QueuedInputEvent {
         device_id: InputDeviceId(0),
         control_path: "Keyboard/Space".into(),
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
     });
     provider.enqueue(QueuedInputEvent {
         device_id: InputDeviceId(1),
@@ -319,25 +319,25 @@ actuation = { field = "Value", mode = "non_default" }
     let (action_maps, _, _) = config.build(&mut interner).unwrap();
 
     let marker = action_maps.custom_value_schema(custom_value_type_id("Marker")).unwrap();
-    assert!(marker.value([]).as_bool());
-    assert_eq!(marker.value([]).as_f32(), 1.0);
+    assert!(marker.value([]).button());
+    assert_eq!(marker.value([]).axis(), 1.0);
 
     let disabled = action_maps
         .custom_value_schema(custom_value_type_id("Disabled"))
         .unwrap();
-    assert!(!disabled.value([]).as_bool());
-    assert_eq!(disabled.value([]).as_f32(), 0.0);
+    assert!(!disabled.value([]).button());
+    assert_eq!(disabled.value([]).axis(), 0.0);
 
     let tracked = action_maps
         .custom_value_schema(custom_value_type_id("Tracked"))
         .unwrap();
-    assert!(tracked.value([1]).as_bool());
-    assert!(!tracked.value([0]).as_bool());
+    assert!(tracked.value([1]).button());
+    assert!(!tracked.value([0]).button());
 
     let grip = action_maps.custom_value_schema(custom_value_type_id("Grip")).unwrap();
-    assert!(!grip.value(0.49f32.to_le_bytes()).as_bool());
-    assert!(grip.value(0.5f32.to_le_bytes()).as_bool());
-    assert_eq!(grip.value(0.75f32.to_le_bytes()).as_f32(), 0.75);
+    assert!(!grip.value(0.49f32.to_le_bytes()).button());
+    assert!(grip.value(0.5f32.to_le_bytes()).button());
+    assert_eq!(grip.value(0.75f32.to_le_bytes()).axis(), 0.75);
 
     let velocity = action_maps
         .custom_value_schema(custom_value_type_id("Velocity"))
@@ -346,12 +346,12 @@ actuation = { field = "Value", mode = "non_default" }
     for value in [0.0f32, 0.0, 0.0] {
         payload.extend_from_slice(&value.to_le_bytes());
     }
-    assert!(!velocity.value(payload.clone()).as_bool());
+    assert!(!velocity.value(payload.clone()).button());
     payload.clear();
     for value in [1.0f32, 0.0, 0.0] {
         payload.extend_from_slice(&value.to_le_bytes());
     }
-    assert!(velocity.value(payload).as_bool());
+    assert!(velocity.value(payload).button());
 }
 
 #[test]

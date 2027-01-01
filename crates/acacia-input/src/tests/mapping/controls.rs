@@ -11,7 +11,7 @@ fn resolve_control_value_keyboard_press() {
     let mut raw = RawDeviceState::new();
     raw.keyboard.press(ControlId(id));
     let value = resolve_control_value("Keyboard/Space", &raw, &interner);
-    assert_eq!(value, InputValue::Bool(true));
+    assert_eq!(value, InputValue::Button(true));
 }
 
 #[test]
@@ -20,7 +20,7 @@ fn resolve_control_value_keyboard_not_pressed() {
     interner.intern("Keyboard/Space");
     let raw = RawDeviceState::new();
     let value = resolve_control_value("Keyboard/Space", &raw, &interner);
-    assert_eq!(value, InputValue::Bool(false));
+    assert_eq!(value, InputValue::Button(false));
 }
 
 #[test]
@@ -75,23 +75,23 @@ fn resolve_control_value_rejects_mouse_aliases() {
 
     assert_eq!(
         resolve_control_value("Mouse/position", &raw, &interner),
-        InputValue::Bool(false)
+        InputValue::Button(false)
     );
     assert_eq!(
         resolve_control_value("Mouse/delta", &raw, &interner),
-        InputValue::Bool(false)
+        InputValue::Button(false)
     );
     assert_eq!(
         resolve_control_value("Mouse/scrollDelta", &raw, &interner),
-        InputValue::Bool(false)
+        InputValue::Button(false)
     );
     assert_eq!(
         resolve_control_value("Mouse/scroll_delta", &raw, &interner),
-        InputValue::Bool(false)
+        InputValue::Button(false)
     );
     assert_eq!(
         resolve_control_value("Mouse/scroll", &raw, &interner),
-        InputValue::Bool(false)
+        InputValue::Button(false)
     );
 }
 
@@ -287,7 +287,7 @@ fn phase_transition_nonzero_to_nonzero_keeps_live_value_without_a_phase() {
     map_set.maps.insert("gameplay".to_string(), action_map);
 
     let mut prev_values: HashMap<ActionId, InputValue> = HashMap::default();
-    prev_values.insert(action_id, InputValue::Bool(true));
+    prev_values.insert(action_id, InputValue::Button(true));
 
     let mut raw = RawDeviceState::new();
     raw.keyboard.press(ControlId(id));
@@ -313,7 +313,7 @@ fn phase_transition_nonzero_to_nonzero_keeps_live_value_without_a_phase() {
 
     let history = log.read_history(action_id, 2.0, 1.0);
     assert!(history.is_empty());
-    assert_eq!(log.current_value(action_id), InputValue::Bool(true));
+    assert_eq!(log.current_value(action_id), InputValue::Button(true));
 }
 
 #[test]
@@ -350,7 +350,7 @@ fn phase_transition_nonzero_to_zero_is_canceled() {
     map_set.maps.insert("gameplay".to_string(), action_map);
 
     let mut prev_values: HashMap<ActionId, InputValue> = HashMap::default();
-    prev_values.insert(action_id, InputValue::Bool(true));
+    prev_values.insert(action_id, InputValue::Button(true));
 
     let raw = RawDeviceState::new();
     let mut log = IntentLog::new(16);

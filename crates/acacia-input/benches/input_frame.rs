@@ -219,8 +219,8 @@ fn burst(count: usize) -> Vec<QueuedInputEvent> {
     (0..count)
         .map(|index| match (index % 8, index / 8) {
             (0, _) => event(MOUSE, "Mouse/Position", InputValue::Vector2([index as f32, 40.0])),
-            (6, group) if group > 0 => event(KEYBOARD, key(burst_key(group - 1)), InputValue::Bool(false)),
-            (7, group) => event(KEYBOARD, key(burst_key(group)), InputValue::Bool(true)),
+            (6, group) if group > 0 => event(KEYBOARD, key(burst_key(group - 1)), InputValue::Button(false)),
+            (7, group) => event(KEYBOARD, key(burst_key(group)), InputValue::Button(true)),
             _ => event(MOUSE, "Mouse/Delta", InputValue::Vector2([1.0, -0.5])),
         })
         .collect()
@@ -277,10 +277,10 @@ impl Players {
             users
         };
         result.queue([
-            event(PADS[0], "Gamepad/South", InputValue::Bool(true)),
-            event(PADS[0], "Gamepad/South", InputValue::Bool(false)),
-            event(KEYBOARD, key(60), InputValue::Bool(true)),
-            event(KEYBOARD, key(60), InputValue::Bool(false)),
+            event(PADS[0], "Gamepad/South", InputValue::Button(true)),
+            event(PADS[0], "Gamepad/South", InputValue::Button(false)),
+            event(KEYBOARD, key(60), InputValue::Button(true)),
+            event(KEYBOARD, key(60), InputValue::Button(false)),
         ]);
         result.settle();
         result
@@ -350,9 +350,9 @@ fn frame_cases(c: &mut Criterion<Instructions>) {
                         Play::Nothing => {}
                         Play::Holding => {
                             game.queue([
-                                event(KEYBOARD, key(0), InputValue::Bool(true)),
-                                event(KEYBOARD, key(1), InputValue::Bool(true)),
-                                event(MOUSE, "Mouse/LeftButton", InputValue::Bool(true)),
+                                event(KEYBOARD, key(0), InputValue::Button(true)),
+                                event(KEYBOARD, key(1), InputValue::Button(true)),
+                                event(MOUSE, "Mouse/LeftButton", InputValue::Button(true)),
                             ]);
                             game.settle();
                         }

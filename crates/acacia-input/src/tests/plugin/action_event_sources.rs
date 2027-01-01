@@ -20,7 +20,7 @@ fn u9_mixed_provider(with_pad: bool, events: &[(u32, &str, bool)]) -> MockProvid
         provider.enqueue(QueuedInputEvent {
             device_id: InputDeviceId(*device),
             control_path: (*path).to_owned().into(),
-            value: InputValue::Bool(*held),
+            value: InputValue::Button(*held),
         });
     }
     provider
@@ -178,7 +178,7 @@ parts={modifier="Keyboard/Shift",binding="Mouse/Position"}
     action.action_type = crate::ActionType::PassThrough;
     let mut provider = MockProvider::with_keyboard_and_mouse();
     for (device, path, value) in [
-        (0, "Keyboard/Shift", InputValue::Bool(true)),
+        (0, "Keyboard/Shift", InputValue::Button(true)),
         (1, "Mouse/Position", InputValue::Vector2([3.0, 4.0])),
     ] {
         provider.enqueue(QueuedInputEvent {

@@ -64,13 +64,13 @@ public partial class SourceGeneratorTests
 
             InputAction<bool> jump = Read(primary);
             Assert.Equal(Input.Input.PrimaryUser, jump.User);
-            Assert.Equal(XxHash64.Hash(Encoding.UTF8.GetBytes("Gameplay/Jump")), jump.Untyped.Id);
-            Assert.Equal(map + "/" + action, jump.Untyped.Path);
-            Assert.Equal(InputValueKind.Button, jump.Untyped.ValueKind);
+            Assert.Equal(XxHash64.Hash(Encoding.UTF8.GetBytes("Gameplay/Jump")), jump.Id.Value);
+            Assert.Equal(map + "/" + action, jump.Path);
+            Assert.Equal(InputValueKind.Button, jump.ValueType.Kind);
 
             InputAction<bool> secondJump = Read(second);
             Assert.Equal(1, secondJump.User.Index);
-            Assert.Equal(jump.Untyped, secondJump.Untyped);
+            Assert.Equal(jump.Id, secondJump.Id);
         }
         finally
         {

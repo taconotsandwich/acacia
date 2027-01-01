@@ -21,7 +21,7 @@ internal sealed class InputEventWriter
     public void Write(InputDevice device, InputControlPath control, InputValue value) =>
         _context.Queue(device, control, value);
 
-    public void WriteAction(InputUser user, InputAction action, InputValue value) =>
+    public void WriteAction(InputUser user, InputAction<InputValue> action, InputValue value) =>
         _context.QueueAction(user, action, value);
 
     internal static ControlValue NativeValue(InputValue value)
@@ -66,6 +66,7 @@ internal sealed class InputEventWriter
             case InputValueKind.Custom:
                 native.CustomTypeId = value.CustomTypeId;
                 native.CustomSchemaHash = value.CustomSchemaHash;
+                native.ValueF0 = value.Axis;
                 native.CustomActuated = value.IsActuated ? (byte)1 : (byte)0;
                 value.TryGetCustom(value.CustomTypeId, value.CustomSchemaHash, out var payload);
                 native.PayloadLen = payload.Length;

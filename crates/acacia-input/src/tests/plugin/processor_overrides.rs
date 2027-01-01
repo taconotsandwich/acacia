@@ -112,7 +112,7 @@ fn processor_overrides_refuse_a_missing_user_or_action_and_values_off_their_rang
     let turn = gameplay_action(&input, "Turn");
     let gone = crate::InputUser::from_index(9).unwrap();
     let valid = crate::InputProcessorOverrides::default();
-    let user_error = Err(crate::BindingError::User(crate::InputUserError::InvalidUser));
+    let user_error = Err(crate::BindingError::InvalidUser(crate::InputUserError::InvalidUser));
     assert_eq!(input.processor_overrides(gone, turn), user_error.clone().map(|()| valid));
     assert_eq!(input.set_processor_overrides(gone, turn, valid), user_error);
     assert_eq!(

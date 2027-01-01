@@ -49,7 +49,7 @@ pub(super) fn action_value_to_ffi_control_value(value: &InputValue) -> FfiContro
 #[cfg(feature = "input-maps")]
 pub(super) fn ffi_control_value_none() -> FfiControlValue {
     FfiControlValue {
-        value_type: InputValueKind::None.ffi_kind(),
+        value_type: acacia_input::engine::input_value_kind_number(&InputValueKind::None),
         value_f0: 0.0,
         value_f1: 0.0,
         value_f2: 0.0,

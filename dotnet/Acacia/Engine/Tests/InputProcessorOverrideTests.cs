@@ -84,7 +84,8 @@ public sealed class InputProcessorOverrideTests : IDisposable
     [Fact]
     public void OverridesRefuseValuesOffTheirRangeAndUnknownActions()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => Look.SetProcessorOverrides(default));
+        Look.SetProcessorOverrides(default);
+        Assert.Equal(new InputProcessorOverrides(), Look.ProcessorOverrides);
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             Look.SetProcessorOverrides(new InputProcessorOverrides(new Vector2(1, float.NaN)))
         );
@@ -97,8 +98,8 @@ public sealed class InputProcessorOverrideTests : IDisposable
             "Gameplay/Gone",
             InputTypes.Axis
         );
-        Assert.Throws<InvalidOperationException>(() => _ = gone.ProcessorOverrides);
-        Assert.Throws<InvalidOperationException>(() => gone.SetProcessorOverrides(new InputProcessorOverrides()));
+        Assert.Throws<BindingException>(() => _ = gone.ProcessorOverrides);
+        Assert.Throws<BindingException>(() => gone.SetProcessorOverrides(new InputProcessorOverrides()));
         Assert.Throws<InvalidOperationException>(() => _ = default(InputAction<float>).ProcessorOverrides);
     }
 }

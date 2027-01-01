@@ -25,7 +25,7 @@ fn capture_started_action() {
     log.push(InputIntent {
         action_id,
         phase: ActionPhase::Started,
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
         timestamp: 1.0,
         frame: 10,
         ..Default::default()
@@ -36,7 +36,7 @@ fn capture_started_action() {
     assert_eq!(fi.timestamp, 1.0);
     assert_eq!(fi.actions.len(), 1);
     assert_eq!(fi.actions[0].phase, ActionPhase::Started);
-    assert_eq!(fi.actions[0].value, InputValue::Bool(true));
+    assert_eq!(fi.actions[0].value, InputValue::Button(true));
 }
 
 #[test]
@@ -55,7 +55,7 @@ fn capture_performed_action() {
     log.push(InputIntent {
         action_id,
         phase: ActionPhase::Started,
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
         timestamp: 1.0,
         frame: 5,
         ..Default::default()
@@ -63,7 +63,7 @@ fn capture_performed_action() {
     log.push(InputIntent {
         action_id,
         phase: ActionPhase::Performed,
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
         timestamp: 2.0,
         frame: 6,
         ..Default::default()
@@ -80,7 +80,7 @@ fn capture_canceled_action() {
     log.push(InputIntent {
         action_id,
         phase: ActionPhase::Started,
-        value: InputValue::Bool(true),
+        value: InputValue::Button(true),
         timestamp: 1.0,
         frame: 5,
         ..Default::default()
@@ -88,7 +88,7 @@ fn capture_canceled_action() {
     log.push(InputIntent {
         action_id,
         phase: ActionPhase::Canceled,
-        value: InputValue::Bool(false),
+        value: InputValue::Button(false),
         timestamp: 2.0,
         frame: 6,
         ..Default::default()
@@ -109,7 +109,7 @@ fn inject_pushes_intents_to_log() {
         actions: vec![FrameActionState {
             action_id,
             phase: ActionPhase::Started,
-            value: InputValue::Bool(true),
+            value: InputValue::Button(true),
         }],
     };
 
@@ -173,7 +173,7 @@ fn held_button_has_no_phase_entry_after_the_press_frame() {
         log.push(InputIntent {
             action_id: action,
             phase,
-            value: InputValue::Bool(true),
+            value: InputValue::Button(true),
             timestamp: 0.1,
             frame: 1,
             ..Default::default()
@@ -195,7 +195,7 @@ fn injecting_a_held_only_snapshot_retains_its_phase_without_history() {
         actuated: vec![FrameActionState {
             action_id: action,
             phase: ActionPhase::Started,
-            value: InputValue::Bool(true),
+            value: InputValue::Button(true),
         }],
     };
     let mut log = IntentLog::new(16);

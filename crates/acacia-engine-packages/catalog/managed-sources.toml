@@ -1373,6 +1373,20 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-input"]]
 files = [
+  "InputErrors.cs",
+  "Input/ActionId.cs",
+  "Input/BindingError.cs",
+  "Input/BindingException.cs",
+  "Input/InputContextError.cs",
+  "Input/InputContextException.cs",
+  "Input/InputRumbleError.cs",
+  "Input/InputRumbleException.cs",
+  "Input/InputUserError.cs",
+  "Input/InputUserException.cs",
+  "Input/MapId.cs",
+  "Input/PointerId.cs",
+  "Input/TextInputError.cs",
+  "Input/TextInputException.cs",
   "Input/AccelerometerDevice.cs",
   "Input/AttitudeSensorDevice.cs",
   "Input/ControlScheme.cs",

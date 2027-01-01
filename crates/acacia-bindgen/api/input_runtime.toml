@@ -132,6 +132,12 @@ params = [
 doc = "Get the active input scheme name. Returns byte count."
 
 [[functions]]
+name = "acacia_input_last_error"
+returns = "u32"
+params = []
+doc = "Take the input error a call on this thread failed with: its type above the low byte and its number in it, or 0 when there is none."
+
+[[functions]]
 name = "acacia_input_has_keyboard"
 returns = "bool"
 params = []

@@ -49,7 +49,7 @@ internal sealed partial class InputSession
                     Generation
                 );
                 if (id == uint.MaxValue)
-                    throw new InvalidOperationException(NativeErrors.Describe("Input context push failed"));
+                    throw InputErrors.LastFailure("Input context push failed");
                 _pushedContexts = true;
                 return new InputContext(this, userIndex, id, map);
             }
@@ -59,20 +59,19 @@ internal sealed partial class InputSession
     internal TextInputSession BeginText(in TextInputOptions options)
     {
         EnumGuards.ThrowIfUndefined(options.Purpose, nameof(options));
-        Mathematics.Rect area = options.CandidateArea;
-        bool hasArea = area != default;
+        Mathematics.Rect area = options.CandidateArea.GetValueOrDefault();
         ulong handle = NativeMethods.acacia_input_text_session_begin(
             Generation,
             area.X,
             area.Y,
             area.Width,
             area.Height,
-            hasArea ? (byte)1 : (byte)0,
+            options.CandidateArea.HasValue ? (byte)1 : (byte)0,
             options.BlockGameplayKeys ? (byte)1 : (byte)0,
             options.Purpose
         );
         if (handle == 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Text input session begin failed"));
+            throw InputErrors.LastFailure("Text input session begin failed");
         _beganText = true;
         return new TextInputSession(this, handle);
     }
@@ -111,18 +110,17 @@ internal sealed partial class InputSession
 
     internal unsafe InputRebind StartRebind(InputBindingSlot slot, in InputRebindOptions options)
     {
-        if (options.Timeout < TimeSpan.Zero)
-            throw new ArgumentOutOfRangeException(nameof(options));
+        InputGuards.RequireSeconds(options.Timeout, nameof(options));
         EnumGuards.ThrowIfUndefined(options.Conflicts, nameof(options));
         InputBindingKey key = slot.Key;
         ulong handle = NativeMethods.acacia_input_rebind_start(
             (IntPtr)(&key),
             options.CancelWith.Id,
-            options.Timeout.TotalSeconds,
+            options.Timeout,
             (byte)options.Conflicts
         );
         if (handle == 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Input rebind start failed"));
+            throw InputErrors.LastFailure("Input rebind start failed");
         var operation = new InputRebindOperation(this, slot, handle);
         _rebinds.Add(operation);
         return new(operation);

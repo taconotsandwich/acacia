@@ -30,7 +30,8 @@ public readonly partial struct InputUser : IEquatable<InputUser>
     /// <summary>Whether this is the primary user.</summary>
     public bool IsPrimary => _slot == 1;
 
-    public PlatformUserId PlatformUser => new(NativeMethods.acacia_input_user_platform_user(RequireIndex()));
+    public PlatformUserId PlatformUser =>
+        PlatformUserId.FromNative(NativeMethods.acacia_input_user_platform_user(RequireIndex()));
 
     public ControlScheme Scheme =>
         ControlScheme.FromName(Input.ReadNativeString(RequireIndex(), NativeMethods.acacia_input_active_scheme));
@@ -63,8 +64,7 @@ public readonly partial struct InputUser : IEquatable<InputUser>
     {
         byte opened = 0;
         var status = NativeMethods.acacia_input_open_binding_panel(RequireIndex(), (IntPtr)(&opened));
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Input binding panel failed", status));
+        InputErrors.ThrowIfFailed("Input binding panel failed", status);
         return opened != 0;
     }
 
@@ -80,12 +80,13 @@ public readonly partial struct InputUser : IEquatable<InputUser>
         StatusCode status = pair
             ? NativeMethods.acacia_input_pair_device(index, device.Id.Value)
             : NativeMethods.acacia_input_unpair_device(index, device.Id.Value);
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Input device pairing change failed", status));
+        InputErrors.ThrowIfFailed("Input device pairing change failed", status);
     }
 
     private int RequireIndex() =>
-        _slot > 0 ? Index : throw new InvalidOperationException("Input user is default; take users from Input.");
+        _slot > 0
+            ? Index
+            : throw new InputUserException(InputUserError.InvalidUser, "Input user is default; take users from Input.");
 
     /// <summary>
     /// Activates <paramref name="map"/> for this user until the returned context is popped or the
@@ -98,12 +99,11 @@ public readonly partial struct InputUser : IEquatable<InputUser>
         InputBlocking blocking = InputBlocking.BoundControls
     )
     {
-        if (_slot <= 0)
-            throw new InvalidOperationException("Input user is default; take users from Input.");
+        int index = RequireIndex();
         InputGuards.RequireName(map.Name, nameof(map));
         if (!EnumGuards.IsDefined(blocking))
             throw new ArgumentOutOfRangeException(nameof(blocking), blocking, "Invalid input blocking mode.");
-        return InputSession.Current.PushContext(Index, map, priority, blocking);
+        return InputSession.Current.PushContext(index, map, priority, blocking);
     }
 
     /// <summary>
@@ -113,9 +113,7 @@ public readonly partial struct InputUser : IEquatable<InputUser>
     /// </summary>
     public int ReadTrace(ulong since, Span<InputIntent> destination)
     {
-        if (_slot <= 0)
-            throw new InvalidOperationException("Input user is default; take users from Input.");
-        return InputIntentReads.Trace(Index, since, destination);
+        return InputIntentReads.Trace(RequireIndex(), since, destination);
     }
 
     public bool Equals(InputUser other) => _slot == other._slot;
@@ -137,23 +135,19 @@ public readonly partial struct InputUser : IEquatable<InputUser>
         remove => InputEventSubscription.Remove(Index, InputHandlerEvent.RebindFinished, value);
     }
 
-    public void Rumble(float lowFrequency, float highFrequency, TimeSpan duration)
+    /// <summary>
+    /// Runs the motors of the user's devices, each strength 0 to 1, for <paramref name="seconds"/>.
+    /// </summary>
+    public void Rumble(float lowFrequency, float highFrequency, double seconds)
     {
         int user = RequireIndex();
         if (!float.IsFinite(lowFrequency) || lowFrequency is < 0 or > 1)
             throw new ArgumentOutOfRangeException(nameof(lowFrequency));
         if (!float.IsFinite(highFrequency) || highFrequency is < 0 or > 1)
             throw new ArgumentOutOfRangeException(nameof(highFrequency));
-        if (duration < TimeSpan.Zero)
-            throw new ArgumentOutOfRangeException(nameof(duration));
-        StatusCode status = NativeMethods.acacia_input_user_rumble(
-            user,
-            lowFrequency,
-            highFrequency,
-            duration.TotalSeconds
-        );
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Input rumble failed", status));
+        InputGuards.RequireSeconds(seconds, nameof(seconds));
+        StatusCode status = NativeMethods.acacia_input_user_rumble(user, lowFrequency, highFrequency, seconds);
+        InputErrors.ThrowIfFailed("Input rumble failed", status);
     }
 
     /// <summary>
@@ -163,8 +157,7 @@ public readonly partial struct InputUser : IEquatable<InputUser>
     public void StopRumble()
     {
         StatusCode status = NativeMethods.acacia_input_user_stop_rumble(RequireIndex());
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Input rumble stop failed", status));
+        InputErrors.ThrowIfFailed("Input rumble stop failed", status);
     }
 
     /// <summary>
@@ -200,17 +193,18 @@ public readonly partial struct InputUser : IEquatable<InputUser>
         ThrowOnHapticsFailure(status, "Input rumble curves failed", argument: null);
     }
 
-    /// <summary>Rumbles the motors in the triggers of the user's devices, each 0 to 1.</summary>
-    public void RumbleTriggers(float left, float right, TimeSpan duration)
+    /// <summary>
+    /// Rumbles the motors in the triggers of the user's devices, each 0 to 1, for <paramref name="seconds"/>.
+    /// </summary>
+    public void RumbleTriggers(float left, float right, double seconds)
     {
         int user = RequireIndex();
         if (!float.IsFinite(left) || left is < 0 or > 1)
             throw new ArgumentOutOfRangeException(nameof(left));
         if (!float.IsFinite(right) || right is < 0 or > 1)
             throw new ArgumentOutOfRangeException(nameof(right));
-        if (duration < TimeSpan.Zero)
-            throw new ArgumentOutOfRangeException(nameof(duration));
-        StatusCode status = NativeMethods.acacia_input_user_rumble_triggers(user, left, right, duration.TotalSeconds);
+        InputGuards.RequireSeconds(seconds, nameof(seconds));
+        StatusCode status = NativeMethods.acacia_input_user_rumble_triggers(user, left, right, seconds);
         ThrowOnHapticsFailure(status, "Input trigger rumble failed", argument: null);
     }
 
@@ -236,7 +230,6 @@ public readonly partial struct InputUser : IEquatable<InputUser>
     {
         if (status == StatusCode.InvalidArgument)
             throw new ArgumentOutOfRangeException(argument, NativeErrors.Describe(message, status));
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe(message, status));
+        InputErrors.ThrowIfFailed(message, status);
     }
 }

@@ -222,7 +222,7 @@ fn resolve_bindings_impl<'a>(
                     processed = value.clone();
                     winning_binding = None;
                 }
-                if processed.as_bool() {
+                if processed.button() {
                     intent_log.set_sample_delta(
                         action_id,
                         winning_binding
@@ -512,7 +512,7 @@ fn resolve_passthrough(
 
 fn preferred_value(candidate: &InputValue, current: &InputValue) -> bool {
     (is_active(candidate) && !is_active(current))
-        || (is_active(candidate) == is_active(current) && candidate.as_f32().abs() > current.as_f32().abs())
+        || (is_active(candidate) == is_active(current) && candidate.axis().abs() > current.axis().abs())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -571,13 +571,13 @@ fn live_action_value(
 }
 
 fn is_active(value: &InputValue) -> bool {
-    value.as_bool()
+    value.button()
 }
 
 pub(crate) fn neutral_value(value: &InputValue) -> InputValue {
     match value {
         InputValue::None => InputValue::None,
-        InputValue::Bool(_) => InputValue::Bool(false),
+        InputValue::Button(_) => InputValue::Button(false),
         InputValue::Axis(_) => InputValue::Axis(0.0),
         InputValue::Vector2(_) => InputValue::Vector2([0.0; 2]),
         InputValue::Vector3(_) => InputValue::Vector3([0.0; 3]),

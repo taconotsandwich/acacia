@@ -58,7 +58,7 @@ impl HeldButtons {
         let Some(held) = self.sources.get_mut(&action) else {
             return false;
         };
-        if !value.as_bool() {
+        if !value.button() {
             held.remove(&BindingSourceKey::Provider);
         }
         held.contains(&BindingSourceKey::Provider)
@@ -128,7 +128,7 @@ impl ReadableActions<'_> {
     fn provides(&self, action: &ActionDef) -> bool {
         self.provided
             .get(&action.action_id)
-            .is_some_and(|provided| provided.value.as_bool())
+            .is_some_and(|provided| provided.value.button())
     }
 }
 
@@ -161,6 +161,6 @@ fn pressed_sources(
 fn is_pressed(binding: &Binding, value: &InputValue, was_pressed: bool) -> bool {
     match &binding.interaction {
         Some(interaction) => interaction.is_pressed(value, was_pressed),
-        None => value.as_bool(),
+        None => value.button(),
     }
 }

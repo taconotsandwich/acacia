@@ -7,6 +7,7 @@ use acacia_app::{PresentMode, WindowMode};
 use acacia_core::engine::window_id_from_raw;
 use acacia_core::{CursorLockMode, Rect, WindowId};
 use acacia_ecs::Resource;
+use acacia_input_core::PointerId;
 use acacia_input_core::raw::TextInputPurpose;
 
 mod accessibility;
@@ -61,9 +62,9 @@ pub use file_dialog::{
 };
 pub use icon::{WindowIconImage, WindowIcons};
 pub use input::{
-    PointerButtons, PointerId, PointerKind, WindowButtonTransition, WindowDoubleClickConfig, WindowInputFrame,
-    WindowInputFrames, WindowKeyModifiers, WindowKeyPress, WindowKeyTransition, WindowPointer, WindowPointerRay,
-    WindowPointerSample, WindowWheel, WindowWheelPhase, WindowWheelUnit, sync_window_input_feed,
+    PointerButtons, PointerKind, WindowButtonTransition, WindowDoubleClickConfig, WindowInputFrame, WindowInputFrames,
+    WindowKeyModifiers, WindowKeyPress, WindowKeyTransition, WindowPointer, WindowPointerRay, WindowPointerSample,
+    WindowWheel, WindowWheelPhase, WindowWheelUnit, sync_window_input_feed,
 };
 pub use menu::{
     WindowContextMenuError, WindowContextMenuId, WindowContextMenuRequest, WindowContextMenuResult, WindowMenu,

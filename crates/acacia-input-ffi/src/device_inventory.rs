@@ -194,7 +194,7 @@ pub extern "C" fn acacia_input_device_control_value_kind(device_id: u32, control
             device
                 .controls
                 .get(control_index as usize)
-                .map(|control| control.value_type.ffi_kind())
+                .map(|control| acacia_input::engine::input_value_kind_number(&control.value_type))
                 .unwrap_or(0)
         })
         .unwrap_or(0)
@@ -222,7 +222,7 @@ pub extern "C" fn acacia_input_device_control_binding_kind(device_id: u32, contr
             device
                 .controls
                 .get(control_index as usize)
-                .map(|control| control.binding_kind.ffi_kind())
+                .map(|control| acacia_input::engine::input_control_binding_kind_number(control.binding_kind))
                 .unwrap_or(0)
         })
         .unwrap_or(0)
@@ -250,7 +250,7 @@ pub extern "C" fn acacia_input_device_control_value_type_id(device_id: u32, cont
             device
                 .controls
                 .get(control_index as usize)
-                .map(|control| control.value_type.type_id())
+                .map(|control| acacia_input::engine::input_value_kind_type_id(&control.value_type))
                 .unwrap_or(0)
         })
         .unwrap_or(0)

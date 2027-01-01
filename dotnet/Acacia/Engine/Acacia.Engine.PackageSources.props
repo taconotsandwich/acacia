@@ -1305,6 +1305,20 @@
     <Compile Include="Http/ServerHttp.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))))">
+    <Compile Include="InputErrors.cs" />
+    <Compile Include="Input/ActionId.cs" />
+    <Compile Include="Input/BindingError.cs" />
+    <Compile Include="Input/BindingException.cs" />
+    <Compile Include="Input/InputContextError.cs" />
+    <Compile Include="Input/InputContextException.cs" />
+    <Compile Include="Input/InputRumbleError.cs" />
+    <Compile Include="Input/InputRumbleException.cs" />
+    <Compile Include="Input/InputUserError.cs" />
+    <Compile Include="Input/InputUserException.cs" />
+    <Compile Include="Input/MapId.cs" />
+    <Compile Include="Input/PointerId.cs" />
+    <Compile Include="Input/TextInputError.cs" />
+    <Compile Include="Input/TextInputException.cs" />
     <Compile Include="Input/AccelerometerDevice.cs" />
     <Compile Include="Input/AttitudeSensorDevice.cs" />
     <Compile Include="Input/ControlScheme.cs" />

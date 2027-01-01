@@ -102,7 +102,7 @@ fn a_later_rumble_a_stop_a_removal_or_play_end_ends_the_curves() {
     let pad = InputDeviceId(10);
     let curve = step_curve(&[(0.0, 0.5), (1.0, 0.5)]);
     input.rumble_curves(user, &curve, &curve).unwrap();
-    input.rumble(user, 0.25, 0.25, std::time::Duration::from_secs(1)).unwrap();
+    input.rumble(user, 0.25, 0.25, 1.0).unwrap();
     take_calls(&calls);
     input.poll_tick(0.25).unwrap();
     assert!(take_calls(&calls).is_empty());
@@ -150,7 +150,7 @@ fn rumble_curves_refuse_an_empty_curve_an_unfinite_time_or_a_value_off_the_motor
     let gone = crate::InputUser::from_index(9).unwrap();
     assert_eq!(
         input.rumble_curves(gone, &valid, &valid),
-        Err(crate::InputRumbleError::User(crate::InputUserError::InvalidUser))
+        Err(crate::InputRumbleError::InvalidUser(crate::InputUserError::InvalidUser))
     );
     assert!(take_calls(&calls).is_empty());
     let single = step_curve(&[(0.0, 1.0)]);
@@ -164,7 +164,7 @@ fn trigger_motors_effects_and_light_bar_reach_the_users_pads_once_valid() {
     use crate::InputTriggerEffect::{Resistance, Weapon};
     let (mut input, user, calls) = rumble_state();
     let pad = InputDeviceId(10);
-    let half = std::time::Duration::from_millis(500);
+    let half = 0.5;
     for (left, right) in [(1.25, 0.5), (0.5, -0.25), (f32::NAN, 0.5)] {
         assert_eq!(input.rumble_triggers(user, left, right, half), Err(InvalidIntensity));
     }
@@ -193,7 +193,7 @@ fn trigger_motors_effects_and_light_bar_reach_the_users_pads_once_valid() {
         ]
     );
     let gone = crate::InputUser::from_index(9).unwrap();
-    let user_error = Err(crate::InputRumbleError::User(crate::InputUserError::InvalidUser));
+    let user_error = Err(crate::InputRumbleError::InvalidUser(crate::InputUserError::InvalidUser));
     assert_eq!(input.rumble_triggers(gone, 0.5, 0.5, half), user_error);
     assert_eq!(input.set_trigger_effect(gone, crate::GamepadTrigger::Left, effect), user_error);
     assert_eq!(input.set_light_bar_color(gone, color), user_error);
@@ -206,9 +206,13 @@ fn user_rumble_stops_at_play_exit_and_rejects_invalid_intensity() {
     input.set_provider(Box::new(UserRumbleProvider { inner: MockProvider::with_devices(user_test_devices()), calls: calls.clone() }));
     let user = input.primary_user();
     input.pair(user, InputDeviceId(10)).unwrap();
-    assert_eq!(input.rumble(user, f32::NAN, 0.5, std::time::Duration::ZERO), Err(crate::InputRumbleError::InvalidIntensity));
+    assert_eq!(input.rumble(user, f32::NAN, 0.5, 0.0), Err(crate::InputRumbleError::InvalidIntensity));
+    for seconds in [-0.1, f64::NAN, f64::INFINITY] {
+        assert_eq!(input.rumble(user, 0.5, 0.5, seconds), Err(crate::InputRumbleError::InvalidDuration));
+        assert_eq!(input.rumble_triggers(user, 0.5, 0.5, seconds), Err(crate::InputRumbleError::InvalidDuration));
+    }
     assert!(calls.lock().unwrap().is_empty());
-    input.rumble(user, 0.25, 0.75, std::time::Duration::from_millis(500)).unwrap();
+    input.rumble(user, 0.25, 0.75, 0.5).unwrap();
     input.end_play();
     assert_eq!(*calls.lock().unwrap(), vec![UserRumbleCall::Start(InputDeviceId(10), 0.25, 0.75, 0.5), UserRumbleCall::Stop(InputDeviceId(10))]);
     input.stop_rumble(user).unwrap();
@@ -258,7 +262,7 @@ fn rumble_off_checks_each_call_but_reaches_no_device_and_stops_what_plays() {
     let (mut input, user, calls) = rumble_state();
     let second = input.add_user().unwrap();
     input.pair(second, InputDeviceId(11)).unwrap();
-    let half = std::time::Duration::from_millis(500);
+    let half = 0.5;
     let curve = step_curve(&[(0.0, 0.5), (1.0, 0.5)]);
     input.rumble_curves(user, &curve, &curve).unwrap();
     take_calls(&calls);
@@ -276,7 +280,7 @@ fn rumble_off_checks_each_call_but_reaches_no_device_and_stops_what_plays() {
     let color = acacia_core::Color::new(0.0, 0.5, 1.0, 1.0);
     assert_eq!(input.rumble(user, 1.5, 0.0, half), Err(crate::InputRumbleError::InvalidIntensity));
     let gone = crate::InputUser::from_index(9).unwrap();
-    let user_error = Err(crate::InputRumbleError::User(crate::InputUserError::InvalidUser));
+    let user_error = Err(crate::InputRumbleError::InvalidUser(crate::InputUserError::InvalidUser));
     assert_eq!(input.rumble_triggers(gone, 0.5, 0.5, half), user_error);
     input.rumble(user, 0.5, 0.5, half).unwrap();
     input.rumble_triggers(user, 0.5, 0.5, half).unwrap();
@@ -299,7 +303,7 @@ fn rumble_strength_scales_motors_trigger_motors_curves_and_effects_but_not_the_l
     use UserRumbleCall::{Effect, LightBar, Start, Triggers};
     let (mut input, user, calls) = rumble_state();
     let pad = InputDeviceId(10);
-    let half = std::time::Duration::from_millis(500);
+    let half = 0.5;
     for strength in [-0.25, 1.5, f32::NAN] {
         assert_eq!(input.set_rumble_strength(strength), Err(crate::InputRumbleError::InvalidIntensity));
     }

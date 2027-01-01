@@ -3,6 +3,11 @@
 #[cfg(feature = "action-maps")]
 use acacia_input_core::cursor::CursorRequest;
 
+pub use acacia_input_core::engine::{
+    ActionValueParts, action_value_parts, input_control_binding_kind_number, input_value_kind_from_editor_name,
+    input_value_kind_number, input_value_kind_type_id,
+};
+
 pub use crate::plugin::InputState;
 pub use crate::script_cursor::{
     CheckedCursorIcon, CheckedCursorPicture, apply_set_cursor, apply_set_cursor_icon, check_set_cursor,
@@ -10,6 +15,7 @@ pub use crate::script_cursor::{
 };
 pub use crate::script_session::RUST_SCRIPT_SESSION;
 
+use crate::Input;
 #[cfg(feature = "action-maps")]
 use crate::InputUser;
 #[cfg(feature = "action-maps")]
@@ -18,6 +24,17 @@ use crate::context::{InputContext, InputContextDescriptor};
 use crate::mapping::{ActionMapSet, ControlScheme};
 #[cfg(feature = "action-maps")]
 use crate::rebind::{InputBindingOverrides, InputRebind};
+
+/// An input service with no providers and no action maps.
+pub fn input_new() -> Input {
+    Input::new()
+}
+
+/// The number a context keeps for as long as it is on its user's stack.
+#[cfg(feature = "action-maps")]
+pub fn input_context_id(context: &InputContext) -> u32 {
+    context.id
+}
 
 #[cfg(feature = "action-maps")]
 pub fn input_context_descriptor(context: &InputContext) -> &InputContextDescriptor {
