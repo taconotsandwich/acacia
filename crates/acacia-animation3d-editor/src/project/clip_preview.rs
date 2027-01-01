@@ -250,7 +250,7 @@ fn key_views(id: &str, lane_index: usize, keys: &CurveKeys) -> Vec<AnimationKeyV
 /// Add a curve's keys after those already read. Neighbouring segments share
 /// their boundary key.
 fn append_keys<T: Clone>(curve: &Curve<T>, keys: &mut CurveKeys, format: impl Fn(T) -> String) {
-    for key in curve.keyframes() {
+    for key in curve.keys() {
         if keys.last().is_none_or(|(time, _)| *time < key.time) {
             keys.push((key.time, format(key.value)));
         }

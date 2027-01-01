@@ -116,7 +116,6 @@ impl TweenSettings {
     pub(crate) fn validate(&self, duration: f64) -> Result<(), TweenError> {
         validate_time(self.delay)?;
         validate_time(self.time_scale)?;
-        self.ease.validate().map_err(|_| TweenError::InvalidValue)?;
         if let Some(curve) = &self.curve {
             acacia_curve::engine::curve_validate_normalized(curve).map_err(|_| TweenError::InvalidValue)?;
         }

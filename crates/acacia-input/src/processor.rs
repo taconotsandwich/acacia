@@ -113,7 +113,9 @@ impl Processor {
                 if points.is_empty() {
                     return Err(ProcessorParseError::InvalidParameter(rest.to_string()));
                 }
-                Ok(Processor::Curve(Curve::from_pairs(points)))
+                Curve::from_pairs(points)
+                    .map(Processor::Curve)
+                    .map_err(|_| ProcessorParseError::InvalidParameter(rest.to_string()))
             }
             "StickDeadzone" => {
                 let parts: Vec<&str> = rest.split(',').collect();

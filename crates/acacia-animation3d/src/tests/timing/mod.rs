@@ -210,15 +210,16 @@ fn scene_with(mode: AnimationUpdateMode, ids: SceneIds) -> (App, Entity) {
     let translations = Curve::new(
         vec![CurveKey::new(0.0, Vec3::ZERO), CurveKey::new(1.0, Vec3::X)],
         CurveInterpolation::Linear,
-    );
-    let rotations = Curve::new(vec![CurveKey::new(0.0, Quat::IDENTITY)], CurveInterpolation::Linear);
+    )
+    .unwrap();
+    let rotations = Curve::new(vec![CurveKey::new(0.0, Quat::IDENTITY)], CurveInterpolation::Linear).unwrap();
     let mut clip = AnimationClip3D::new(skeleton.id(), 1.0, 30.0);
     clip.loop_mode = LoopMode::Once;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: translations.clone(),
         rotations: rotations.clone(),
-        scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
+        scales: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
     });
     clip.root_motion = Some(RootMotionTrack {
         translations,
@@ -229,7 +230,8 @@ fn scene_with(mode: AnimationUpdateMode, ids: SceneIds) -> (App, Entity) {
         weights: Curve::new(
             vec![CurveKey::new(0.0, 0.0), CurveKey::new(1.0, 1.0)],
             CurveInterpolation::Linear,
-        ),
+        )
+        .unwrap(),
     });
     clip.tags.push(acacia_animation_core::engine::animation_tag_new(
         "active".into(),

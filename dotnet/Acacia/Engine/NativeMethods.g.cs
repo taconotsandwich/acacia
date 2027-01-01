@@ -27338,28 +27338,6 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Validate an Ease specification.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_curve_ease_validate")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_curve_ease_validate_native(FfiEase ease);
-
-    internal static StatusCode acacia_curve_ease_validate(FfiEase ease)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_curve_ease_validate_native(ease);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_curve_ease_validate_native(ease);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_curve_ease_validate", __ffiStart);
-        }
-    }
-
     /// <summary>Validate typed Curve keys (finite, strictly increasing, bounded Hermite extrema).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_curve_validate_keys")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

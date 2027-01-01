@@ -643,7 +643,7 @@ pub fn apply_animator_2d_speed(animator: &mut Animator2D, speed: f32) {
 
 #[cfg(feature = "render")]
 pub fn check_animator_2d_fade(fade: AnimationFade) -> Result<AnimationFade, Animator2DError> {
-    if !fade.seconds.is_finite() || fade.seconds < 0.0 || fade.curve.validate().is_err() {
+    if !fade.seconds.is_finite() || fade.seconds < 0.0 {
         return Err(Animator2DError::InvalidFade);
     }
     Ok(fade)

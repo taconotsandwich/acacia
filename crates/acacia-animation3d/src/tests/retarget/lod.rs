@@ -32,15 +32,17 @@ fn compact_retarget_preserves_ancestor_rotations_rest_offsets_and_scale() {
                     CurveKey::new(1.0, Vec3::Y * (bone as f32 + 0.7)),
                 ],
                 CurveInterpolation::Linear,
-            ),
+            )
+            .unwrap(),
             rotations: Curve::new(
                 vec![
                     CurveKey::new(0.0, Quat::from_rotation_y(0.1 * bone as f32)),
                     CurveKey::new(1.0, Quat::from_rotation_z(0.8)),
                 ],
                 CurveInterpolation::Linear,
-            ),
-            scales: Curve::new(vec![CurveKey::new(0.0, Vec3::splat(1.1))], CurveInterpolation::Linear),
+            )
+            .unwrap(),
+            scales: Curve::new(vec![CurveKey::new(0.0, Vec3::splat(1.1))], CurveInterpolation::Linear).unwrap(),
         });
     }
     let loaded = LoadedClipSource::from_assets(

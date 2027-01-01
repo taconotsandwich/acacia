@@ -84,14 +84,6 @@ params = [
 doc = "Validate and evaluate an Ease curve at normalized time in [0, 1]."
 
 [[functions]]
-name = "acacia_curve_ease_validate"
-returns = "StatusCode"
-params = [
-    { name = "ease", type = "FfiEase" },
-]
-doc = "Validate an Ease specification."
-
-[[functions]]
 name = "acacia_curve_validate_keys"
 returns = "StatusCode"
 params = [

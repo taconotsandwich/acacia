@@ -94,7 +94,7 @@ fn blend_distance_fades_the_zone_out_to_its_edge() {
 /// A falloff that holds most of the weight through the first half of the
 /// band, then drops away.
 fn shoulder() -> Curve<f32> {
-    Curve::from_pairs([(0.0, 1.0), (0.5, 0.75), (1.0, 0.0)])
+    Curve::from_pairs([(0.0, 1.0), (0.5, 0.75), (1.0, 0.0)]).unwrap()
 }
 
 #[test]
@@ -114,7 +114,7 @@ fn a_falloff_curve_shapes_the_fade_across_the_blend_band() {
 #[test]
 fn a_falloff_curve_is_clamped_to_the_unit_interval_and_scaled_by_weight() {
     let mut world = world();
-    let overshoot = Curve::from_pairs([(0.0, 2.0), (0.5, -1.0), (1.0, 0.0)]);
+    let overshoot = Curve::from_pairs([(0.0, 2.0), (0.5, -1.0), (1.0, 0.0)]).unwrap();
     let zone = Zone3D {
         weight: 0.5,
         ..sphere(1.0, 2.0, 1.0).with_falloff(Some(overshoot))
@@ -129,7 +129,7 @@ fn a_falloff_curve_is_clamped_to_the_unit_interval_and_scaled_by_weight() {
 #[test]
 fn a_falloff_that_is_not_normalized_fades_linearly_and_fails_validation() {
     let mut world = world();
-    let stretched = Curve::from_pairs([(0.0, 1.0), (2.0, 1.0)]);
+    let stretched = Curve::from_pairs([(0.0, 1.0), (2.0, 1.0)]).unwrap();
     let zone = sphere(1.0, 2.0, 1.0).with_falloff(Some(stretched));
     let error = zone.validate().unwrap_err();
     assert_eq!(error.code, crate::ZoneErrorCode::InvalidValue);

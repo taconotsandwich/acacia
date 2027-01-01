@@ -45,7 +45,7 @@ public readonly struct Ease : IEquatable<Ease>
     private const uint TagCubicBezier = 34;
     private const uint TagSteps = 35;
 
-    public const int BuiltInCount = 32;
+    public static int BuiltInCount => BuiltInAllArray.Length;
 
     internal readonly FfiEase Wire;
 
@@ -102,7 +102,7 @@ public readonly struct Ease : IEquatable<Ease>
     public static Ease SmoothStep => CubicBezier(1.0f / 3.0f, 0.0f, 2.0f / 3.0f, 1.0f);
 
     private static readonly Ease[] BuiltInAllArray = Enumerable
-        .Range(0, BuiltInCount)
+        .Range(0, (int)TagSpring + 1)
         .Select(i => BuiltIn((uint)i))
         .ToArray();
 
@@ -172,10 +172,10 @@ public readonly struct Ease : IEquatable<Ease>
         );
     }
 
-    public static Ease Steps(uint count, StepPosition position = StepPosition.JumpEnd)
+    public static Ease Steps(int count, StepPosition position = StepPosition.JumpEnd)
     {
         EnumGuards.ThrowIfUndefined(position, nameof(position));
-        if (count == 0 || (position == StepPosition.JumpNone && count < 2))
+        if (count < 1 || (position == StepPosition.JumpNone && count < 2))
             throw new ArgumentOutOfRangeException(
                 nameof(count),
                 count,
@@ -185,7 +185,7 @@ public readonly struct Ease : IEquatable<Ease>
             new FfiEase
             {
                 Tag = TagSteps,
-                A = count,
+                A = (uint)count,
                 B = (uint)position,
             }
         );
@@ -201,12 +201,6 @@ public readonly struct Ease : IEquatable<Ease>
     /// <summary>This ease's index in <see cref="BuiltInAll"/>, or <c>null</c> for a parameterized ease.</summary>
     public byte? BuiltInIndex =>
         Wire.Tag <= TagSpring && Wire.A == 0 && Wire.B == 0 && Wire.C == 0 && Wire.D == 0 ? (byte)Wire.Tag : null;
-
-    /// <summary>Whether this ease's parameters are valid.</summary>
-    public bool IsValid => NativeMethods.acacia_curve_ease_validate(Wire) == StatusCode.Ok;
-
-    /// <summary>Return this ease, or throw when its parameters are invalid.</summary>
-    public Ease Validate() => IsValid ? this : throw new ArgumentException("Invalid Ease parameters.");
 
     /// <summary>Evaluate this easing curve through the engine's canonical native evaluator.</summary>
     public float Evaluate(float normalizedTime)
@@ -228,8 +222,7 @@ public readonly struct Ease : IEquatable<Ease>
         return result;
     }
 
-    /// <summary>Evaluate at <paramref name="normalizedTime"/>, or return false for invalid parameters
-    /// or a non-finite time.</summary>
+    /// <summary>Evaluate at <paramref name="normalizedTime"/>, or return false for a non-finite time.</summary>
     public bool TryEvaluate(float normalizedTime, out float value)
     {
         bool evaluated = EvaluateNative(normalizedTime, out value) == StatusCode.Ok;
@@ -512,7 +505,7 @@ public readonly struct Ease : IEquatable<Ease>
         if (element.TryGetProperty("Steps", out JsonElement steps))
         {
             return Steps(
-                steps.GetProperty("count").GetUInt32(),
+                steps.GetProperty("count").GetInt32(),
                 Enum.Parse<StepPosition>(steps.GetProperty("position").GetString()!)
             );
         }

@@ -21,10 +21,9 @@ mod weights;
 
 #[test]
 fn all_penner_and_spring_endpoints_match() {
-    for ease in Ease::BUILT_IN_ALL {
+    for &ease in Ease::BUILT_IN_ALL {
         assert!((ease.evaluate(0.0) - 0.0).abs() < 1e-6, "{ease:?} at 0");
         assert!((ease.evaluate(1.0) - 1.0).abs() < 1e-6, "{ease:?} at 1");
-        assert!(ease.is_valid(), "{ease:?} valid");
         let wire = crate::engine::ease_to_wire(ease);
         assert_eq!(crate::engine::ease_from_wire(wire), Ok(ease));
     }
@@ -135,8 +134,8 @@ fn steps_evaluation_matches_css_positions() {
 
 #[test]
 fn hermite_and_per_key_ease_curves_evaluate_and_validate() {
-    let hermite = Curve::try_normalized(
-        &[
+    let hermite = Curve::normalized(
+        vec![
             CurveKey::hermite(0.0, 0.0_f32, 0.0, 0.0),
             CurveKey::hermite(0.25, 0.0625, 0.5, 0.5),
             CurveKey::hermite(1.0, 1.0, 2.0, 2.0),
@@ -148,8 +147,8 @@ fn hermite_and_per_key_ease_curves_evaluate_and_validate() {
     assert!((hermite.sample(0.125) - 0.015625).abs() < 1e-6);
 
     assert_eq!(
-        Curve::try_normalized(
-            &[
+        Curve::normalized(
+            vec![
                 CurveKey::hermite(0.0, f32::MAX, f32::MAX, f32::MAX),
                 CurveKey::hermite(1.0, f32::MAX, -f32::MAX, -f32::MAX),
             ],
@@ -162,16 +161,18 @@ fn hermite_and_per_key_ease_curves_evaluate_and_validate() {
     let per_key = Curve::from_keys(vec![
         CurveKey::with_ease(0.0, 0.0_f32, Ease::InQuad),
         CurveKey::new(1.0, 10.0),
-    ]);
+    ])
+    .unwrap();
     assert!((per_key.sample(0.5) - 2.5).abs() < 1e-6);
 }
 
 #[test]
 fn value_curve_interpolates_every_shape_through_acacia_value() {
-    let float_curve = ValueCurve::from_pairs([(0.0, Value::from_f32(0.0)), (1.0, Value::from_f32(10.0))]);
+    let float_curve = ValueCurve::from_pairs([(0.0, Value::from_f32(0.0)), (1.0, Value::from_f32(10.0))]).unwrap();
     assert_eq!(float_curve.sample(0.25), Value::Float(2.5));
 
-    let color_curve = ValueCurve::from_pairs([(0.0, Value::Color(Color::BLACK)), (1.0, Value::Color(Color::WHITE))]);
+    let color_curve =
+        ValueCurve::from_pairs([(0.0, Value::Color(Color::BLACK)), (1.0, Value::Color(Color::WHITE))]).unwrap();
     let mid_color = color_curve.sample(0.5);
     assert_eq!(
         mid_color,
@@ -183,10 +184,11 @@ fn value_curve_interpolates_every_shape_through_acacia_value() {
     let len_curve = ValueCurve::from_pairs([
         (0.0, Value::Length(Length::px(10.0))),
         (1.0, Value::Length(Length::px(30.0))),
-    ]);
+    ])
+    .unwrap();
     assert_eq!(len_curve.sample(0.5), Value::Length(Length::px(20.0)));
 
-    let discrete_curve = ValueCurve::from_pairs([(0.0, Value::Int(1)), (1.0, Value::Int(2))]);
+    let discrete_curve = ValueCurve::from_pairs([(0.0, Value::Int(1)), (1.0, Value::Int(2))]).unwrap();
     assert_eq!(discrete_curve.sample(0.49), Value::Int(1));
     assert_eq!(discrete_curve.sample(0.5), Value::Int(2));
 }
@@ -198,7 +200,8 @@ fn catmull_rom_and_quaternion_slerp_match_contract() {
     let q_curve = Curve::new(
         vec![CurveKey::new(0.0, a), CurveKey::new(1.0, b)],
         CurveInterpolation::CubicSpline,
-    );
+    )
+    .unwrap();
     let expected = a.slerp(Quat::from_rotation_y(FRAC_PI_2), 0.5);
     assert!(q_curve.sample(0.5).dot(expected).abs() > 0.999);
 
@@ -209,17 +212,18 @@ fn catmull_rom_and_quaternion_slerp_match_contract() {
             CurveKey::new(2.0, Vec2::new(4.0, 0.0)),
         ],
         CurveInterpolation::CubicSpline,
-    );
+    )
+    .unwrap();
     assert!((v_curve.sample(0.0) - Vec2::ZERO).length() < 1e-6);
     assert!((v_curve.sample(1.0) - Vec2::new(2.0, 4.0)).length() < 1e-6);
 }
 
 #[test]
 fn serde_round_trip_and_invalid_deserialization() {
-    let curve = Curve::from_pairs([(1.0, Vec3::ONE), (0.0, Vec3::ZERO), (0.5, Vec3::X)]);
+    let curve = Curve::from_pairs([(1.0, Vec3::ONE), (0.0, Vec3::ZERO), (0.5, Vec3::X)]).unwrap();
     let json = serde_json::to_string(&curve).unwrap();
     let roundtrip: Curve<Vec3> = serde_json::from_str(&json).unwrap();
-    assert_eq!(roundtrip.as_keys().unwrap()[0].time, 0.0);
+    assert_eq!(roundtrip.lossless_keys_internal().unwrap()[0].time, 0.0);
     assert_eq!(roundtrip, curve);
 
     let toml_text = r#"
@@ -237,7 +241,8 @@ keys = [
     let wired = Curve::from_keys(vec![
         CurveKey::with_ease(0.0, Vec4::ZERO, Ease::EASE_IN_OUT),
         CurveKey::new(1.0, Vec4::ONE),
-    ]);
+    ])
+    .unwrap();
     let round_wired: Curve<Vec4> = serde_json::from_str(&serde_json::to_string(&wired).unwrap()).unwrap();
     assert_eq!(round_wired, wired);
 }

@@ -4672,7 +4672,6 @@ acacia_status_code acacia_readback_poll(uint64_t handle, uint8_t* out_status, ui
 acacia_status_code acacia_readback_get_data(uint64_t handle, uint8_t* out_ptr, int32_t buf_len);
 acacia_status_code acacia_readback_release(uint64_t handle);
 acacia_status_code acacia_curve_ease_evaluate(acacia_ffi_ease ease, float time, float* output);
-acacia_status_code acacia_curve_ease_validate(acacia_ffi_ease ease);
 acacia_status_code acacia_curve_validate_keys(const acacia_ffi_curve_key* keys, uint32_t count, uint8_t interpolation, uint8_t shape, uint8_t normalized);
 acacia_status_code acacia_curve_sample(const acacia_ffi_curve_key* keys, uint32_t count, uint8_t interpolation, uint8_t pre_extrapolation, uint8_t post_extrapolation, uint8_t shape, float time, acacia_ffi_curve_value* output);
 acacia_status_code acacia_curve_sample_derivative(const acacia_ffi_curve_key* keys, uint32_t count, uint8_t interpolation, uint8_t pre_extrapolation, uint8_t post_extrapolation, uint8_t shape, float time, acacia_ffi_curve_value* output);

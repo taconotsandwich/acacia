@@ -105,7 +105,7 @@ fn zone3d_round_trips_all_shapes_through_node_encoding() {
             shape,
             priority: -3,
             blend_distance: 2.5,
-            falloff: Some(Curve::from_pairs([(0.0, 1.0), (0.25, 0.5), (1.0, 0.0)])),
+            falloff: Some(Curve::from_pairs([(0.0, 1.0), (0.25, 0.5), (1.0, 0.0)]).unwrap()),
             weight: 0.75,
             layers: 0b101,
             profile: Handle::new(AssetId::new()),

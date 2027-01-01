@@ -2077,7 +2077,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_cursor_set_icon();
         fn acacia_curve_ease_evaluate();
-        fn acacia_curve_ease_validate();
         fn acacia_curve_find_segment();
         fn acacia_curve_sample();
         fn acacia_curve_sample_derivative();
@@ -7099,7 +7098,6 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-input")]
     black_box(acacia_cursor_set_icon as *const () as usize);
     black_box(acacia_curve_ease_evaluate as *const () as usize);
-    black_box(acacia_curve_ease_validate as *const () as usize);
     black_box(acacia_curve_find_segment as *const () as usize);
     black_box(acacia_curve_sample as *const () as usize);
     black_box(acacia_curve_sample_derivative as *const () as usize);

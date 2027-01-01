@@ -173,7 +173,7 @@ fn reserved_expressions_and_non_finite_numbers_are_errors() {
 fn empty_curves_are_errors() {
     let effect = ParticleEffect {
         modifiers: vec![ModifierDesc::SizeOverLifetime(SizeModifier::new(ParticleValue::curve(
-            Curve::from_pairs(Vec::<(f32, f32)>::new()),
+            Curve::from_pairs(Vec::<(f32, f32)>::new()).unwrap(),
         )))],
         ..Default::default()
     };

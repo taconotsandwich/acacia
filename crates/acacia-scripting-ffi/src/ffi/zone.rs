@@ -220,14 +220,14 @@ unsafe fn read_falloff<Z: ZoneFfiComponent>(
         };
         out_count.write(count);
         let [interpolation, pre_extrapolation, post_extrapolation] = sampling;
-        interpolation.write(curve.interpolation as u8);
-        pre_extrapolation.write(curve.pre_extrapolation as u8);
-        post_extrapolation.write(curve.post_extrapolation as u8);
+        interpolation.write(curve.interpolation() as u8);
+        pre_extrapolation.write(curve.pre_extrapolation() as u8);
+        post_extrapolation.write(curve.post_extrapolation() as u8);
         if out.len() < curve.len() {
             set_last_error("InsufficientCapacity: insufficient zone falloff key capacity");
             return StatusCode::InvalidArgument;
         }
-        write_iter(out, curve.keyframes().map(|key| scalar_key_to_ffi(&key)));
+        write_iter(out, curve.keys().map(|key| scalar_key_to_ffi(&key)));
         StatusCode::Ok
     })
 }

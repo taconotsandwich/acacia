@@ -41,7 +41,7 @@ impl FloatCurve {
     /// key is refused.
     ///
     /// The curve must be one C# `Curve<float>` holds too, so the asset samples
-    /// the same in both languages: its keys pass [`Curve::try_new`], and none
+    /// the same in both languages: its keys pass [`Curve::new`], and none
     /// has both an ease and a tangent, which a C# key cannot carry. A curve
     /// without keys is accepted and samples as zero.
     pub(crate) fn read<'de, D: Deserializer<'de>>(document: D) -> Result<Self, D::Error> {
@@ -61,7 +61,7 @@ impl FloatCurve {
                 "float curve schema {schema} is not the schema this build reads, {SCHEMA}"
             )));
         }
-        let keys: Vec<CurveKey<f32>> = curve.keyframes().collect();
+        let keys: Vec<CurveKey<f32>> = curve.keys().collect();
         let eased_tangent =
             |key: &&CurveKey<f32>| key.ease.is_some() && (key.has_in_tangent() || key.has_out_tangent());
         if let Some(key) = keys.iter().find(eased_tangent) {
@@ -70,11 +70,13 @@ impl FloatCurve {
                 key.time
             )));
         }
-        if !keys.is_empty() {
-            Curve::try_new(&keys, curve.interpolation)
-                .map_err(|error| de::Error::custom(format!("float curve: {error}")))?;
-        }
-        Ok(Self { curve })
+        let checked = Curve::new(keys, curve.interpolation())
+            .map_err(|error| de::Error::custom(format!("float curve: {error}")))?;
+        Ok(Self {
+            curve: checked
+                .with_pre_extrapolation(curve.pre_extrapolation())
+                .with_post_extrapolation(curve.post_extrapolation()),
+        })
     }
 }
 

@@ -18,7 +18,8 @@ fn source_clip() -> AnimationClip3D {
             })
             .collect(),
         CurveInterpolation::Linear,
-    );
+    )
+    .unwrap();
     let rotations = Curve::new(
         (0..128)
             .map(|i| {
@@ -27,19 +28,21 @@ fn source_clip() -> AnimationClip3D {
             })
             .collect(),
         CurveInterpolation::Linear,
-    );
+    )
+    .unwrap();
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: translations.clone(),
         rotations: rotations.clone(),
-        scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
+        scales: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
     });
     clip.tracks.resident_mut().unwrap().morphs.push(MorphTrack {
         target_name: "smile".into(),
         weights: Curve::new(
             (0..128).map(|i| kf(i as f32 / 30.0, (i as f32 * 0.02).sin())).collect(),
             CurveInterpolation::CubicSpline,
-        ),
+        )
+        .unwrap(),
     });
     clip.root_motion = Some(RootMotionTrack {
         translations,
@@ -164,7 +167,7 @@ fn per_track_error_overrides_and_diagnostics_are_explicit() {
     ));
     let mut malformed = source.clone();
     malformed.tracks.resident_mut().unwrap().bones[0].translations =
-        Curve::new(vec![kf(0.0, Vec3::NAN)], CurveInterpolation::Linear);
+        acacia_curve::engine::curve_from_unchecked_keys(vec![kf(0.0, Vec3::NAN)], CurveInterpolation::Linear);
     assert!(matches!(
         malformed.compressed(&Default::default()),
         Err(ClipCompressionError::Curve {

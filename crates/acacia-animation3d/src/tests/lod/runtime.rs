@@ -115,9 +115,10 @@ fn animated_clip(id: AssetId, bones: u16, offset: f32) -> AnimationClip3D {
                     CurveKey::new(2.0, Vec3::X * (bone as f32 + offset + 2.0)),
                 ],
                 CurveInterpolation::Linear,
-            ),
-            rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
-            scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
+            )
+            .unwrap(),
+            rotations: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
+            scales: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
         });
     }
     clip

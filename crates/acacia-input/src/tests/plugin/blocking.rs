@@ -235,7 +235,7 @@ fn fully_blocked_composites_do_not_reactuate_a_latch_through_processors() {
         binding.processors = vec![crate::processor::Processor::Curve(acacia_curve::Curve::from_pairs([
             (0.0, 1.0),
             (1.0, 1.0),
-        ]))];
+        ]).unwrap())];
     }
     {
         let menu = input.action_maps.maps.get_mut("Menu").unwrap();

@@ -20,7 +20,6 @@ public sealed record TweenSettings
     {
         RequireTime(Delay, nameof(Delay));
         RequireTime(TimeScale, nameof(TimeScale));
-        TweenGuards.RequireEase(Ease, nameof(Ease));
         if (Curve is { } curve && !curve.IsNormalized)
             throw TweenErrors.Create(
                 TweenError.InvalidValue,

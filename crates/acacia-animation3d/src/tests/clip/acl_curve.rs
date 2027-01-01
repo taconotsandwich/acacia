@@ -59,17 +59,19 @@ fn compressed_scalar_vector_rotation_and_constant_curves_use_the_shared_sampler(
         let scalar = Curve::new(
             (0..256).map(|i| kf(i as f32 / 60.0, (i as f32 * 0.09).sin())).collect(),
             interpolation,
-        );
+        )
+        .unwrap();
         let vector = Curve::new(
             scalar
-                .keyframes()
+                .keys()
                 .map(|key| kf(key.time, Vec3::new(key.value, key.value * 2.0, 4.0)))
                 .collect(),
             interpolation,
-        );
+        )
+        .unwrap();
         let rotation = Curve::new(
             scalar
-                .keyframes()
+                .keys()
                 .map(|key| {
                     kf(
                         key.time,
@@ -78,7 +80,8 @@ fn compressed_scalar_vector_rotation_and_constant_curves_use_the_shared_sampler(
                 })
                 .collect(),
             interpolation,
-        );
+        )
+        .unwrap();
         let scalar_packed = roundtrip(&compress_curve(&scalar, 0.001).unwrap());
         let vector_packed = roundtrip(&compress_curve(&vector, 0.001).unwrap());
         let rotation_packed = roundtrip(&compress_curve(&rotation, 0.001).unwrap());
@@ -103,7 +106,8 @@ fn compressed_scalar_vector_rotation_and_constant_curves_use_the_shared_sampler(
     let constant = Curve::new(
         (0..128).map(|i| kf(i as f32, Vec3::ONE)).collect(),
         CurveInterpolation::Linear,
-    );
+    )
+    .unwrap();
     let packed = compress_curve(&constant, 0.001).unwrap();
     let backing = acacia_curve::engine::curve_compressed_backing(&packed)
         .and_then(|b| b.as_any().downcast_ref::<AclCurveBacking<Vec3>>())
@@ -114,17 +118,18 @@ fn compressed_scalar_vector_rotation_and_constant_curves_use_the_shared_sampler(
 
 #[test]
 fn compressed_curves_keep_their_extrapolation() {
-    let mut source = Curve::new(
+    let source = Curve::new(
         (0..128).map(|i| kf(i as f32 / 60.0, (i as f32 * 0.09).sin())).collect(),
         CurveInterpolation::Linear,
-    );
-    source.pre_extrapolation = CurveExtrapolation::PingPong;
-    source.post_extrapolation = CurveExtrapolation::LoopWithOffset;
+    )
+    .unwrap()
+    .with_pre_extrapolation(CurveExtrapolation::PingPong)
+    .with_post_extrapolation(CurveExtrapolation::LoopWithOffset);
     let packed = compress_curve(&source, 0.001).unwrap();
     assert!(acacia_curve::engine::curve_is_compressed(&packed));
     for curve in [packed.clone(), roundtrip(&packed), roundtrip(&source)] {
-        assert_eq!(curve.pre_extrapolation, CurveExtrapolation::PingPong);
-        assert_eq!(curve.post_extrapolation, CurveExtrapolation::LoopWithOffset);
+        assert_eq!(curve.pre_extrapolation(), CurveExtrapolation::PingPong);
+        assert_eq!(curve.post_extrapolation(), CurveExtrapolation::LoopWithOffset);
     }
     let after = 127.0 / 60.0 + 0.5;
     assert!((source.sample(after) - roundtrip(&packed).sample(after)).abs() <= 0.003);
@@ -135,7 +140,8 @@ fn strict_bounds_keep_lossless_values_and_invalid_sources_report_errors() {
     let source = Curve::new(
         (0..128).map(|i| kf(i as f32, (i as f32).sin() * 1e6)).collect(),
         CurveInterpolation::CubicSpline,
-    );
+    )
+    .unwrap();
     let packed = compress_curve(&source, 1e-8).unwrap();
     assert!(!acacia_curve::engine::curve_is_compressed(&packed));
     for time in [0.0, 32.54, 100.78, 128.0] {
@@ -157,11 +163,14 @@ fn strict_bounds_keep_lossless_values_and_invalid_sources_report_errors() {
         vec![kf(f32::INFINITY, 0.0)],
     ] {
         assert!(matches!(
-            compress_curve(&Curve::new(source, CurveInterpolation::Linear), 0.001),
+            compress_curve(
+                &acacia_curve::engine::curve_from_unchecked_keys(source, CurveInterpolation::Linear),
+                0.001
+            ),
             Err(CurveCompressionError::InvalidCurve(_))
         ));
     }
-    let empty = Curve::<Vec3>::new(Vec::new(), CurveInterpolation::Linear);
+    let empty = Curve::<Vec3>::new(Vec::new(), CurveInterpolation::Linear).unwrap();
     assert!(roundtrip(&compress_curve(&empty, 0.001).unwrap()).is_empty());
 }
 
@@ -191,7 +200,7 @@ fn compressed_payload_rejects_malformed_headers_ranges_and_keys() {
         .unwrap()
         .0;
     assert_eq!(accepted.sample(0.5), 0.5);
-    assert_eq!(accepted.post_extrapolation, CurveExtrapolation::Loop);
+    assert_eq!(accepted.post_extrapolation(), CurveExtrapolation::Loop);
     assert_eq!(accepted.sample(1.25), 0.25);
     let bytes = encode(&valid);
     for end in 0..bytes.len() {
@@ -259,13 +268,13 @@ proptest! {
         let source = Curve::new(
             values.into_iter().enumerate().map(|(i, value)| kf(i as f32, value)).collect(),
             CurveInterpolation::CubicSpline,
-        );
+        ).unwrap();
         let packed = roundtrip(&compress_curve(&source, 0.001).unwrap());
         prop_assert!(acacia_curve::engine::curve_is_compressed(&packed));
         prop_assert!(source.sample(time).error(packed.sample(time)) <= 0.001);
         prop_assert_eq!(
-            packed.keyframes().map(|key| key.time.to_bits()).collect::<Vec<_>>(),
-            source.keyframes().map(|key| key.time.to_bits()).collect::<Vec<_>>()
+            packed.keys().map(|key| key.time.to_bits()).collect::<Vec<_>>(),
+            source.keys().map(|key| key.time.to_bits()).collect::<Vec<_>>()
         );
     }
 }
@@ -283,10 +292,10 @@ fn off_grid_keys_preserve_step_boundaries_cubic_shape_and_rotation_arc() {
                 kf(time, (i as f32 * 0.7).sin())
             })
             .collect();
-        let source = Curve::new(keys, mode);
+        let source = Curve::new(keys, mode).unwrap();
         let packed = roundtrip(&compress_curve(&source, 0.001).unwrap());
         assert!(acacia_curve::engine::curve_is_compressed(&packed));
-        for key in source.keyframes() {
+        for key in source.keys() {
             for time in [key.time.next_down(), key.time, key.time.next_up(), key.time + 0.019] {
                 assert!(
                     source.sample(time).error(packed.sample(time)) <= 0.001,
@@ -296,11 +305,12 @@ fn off_grid_keys_preserve_step_boundaries_cubic_shape_and_rotation_arc() {
         }
         let rotation = Curve::new(
             source
-                .keyframes()
+                .keys()
                 .map(|key| kf(key.time, Quat::from_rotation_y(key.value * 2.5)))
                 .collect(),
             mode,
-        );
+        )
+        .unwrap();
         let packed_rotation = roundtrip(&compress_curve(&rotation, 0.001).unwrap());
         for i in 0..4096 {
             let time = (i * 173 % 4096) as f32 * 0.003;

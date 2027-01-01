@@ -190,20 +190,12 @@ fn parses_every_easing_function_the_engine_implements() {
     );
     assert_eq!(
         timings("cubic-bezier(0.1, -0.5, 0.9, 2)"),
-        [Ease::CubicBezier {
-            x1: 0.1,
-            y1: -0.5,
-            x2: 0.9,
-            y2: 2.0,
-        }],
+        [Ease::cubic_bezier(0.1, -0.5, 0.9, 2.0).unwrap()],
         "only the coordinates time runs along are bounded"
     );
     assert_eq!(
         timings("steps(4, jump-both)"),
-        [Ease::Steps {
-            count: 4,
-            position: StepPosition::JumpBoth,
-        }]
+        [Ease::steps(4, StepPosition::JumpBoth).unwrap()]
     );
 }
 
@@ -232,22 +224,10 @@ fn a_staircase_needs_a_step_to_climb() {
     assert_eq!(
         timings("steps(1), steps(2, start), steps(2, end), steps(2, jump-none)"),
         [
-            Ease::Steps {
-                count: 1,
-                position: StepPosition::JumpEnd,
-            },
-            Ease::Steps {
-                count: 2,
-                position: StepPosition::JumpStart,
-            },
-            Ease::Steps {
-                count: 2,
-                position: StepPosition::JumpEnd,
-            },
-            Ease::Steps {
-                count: 2,
-                position: StepPosition::JumpNone,
-            },
+            Ease::steps(1, StepPosition::JumpEnd).unwrap(),
+            Ease::steps(2, StepPosition::JumpStart).unwrap(),
+            Ease::steps(2, StepPosition::JumpEnd).unwrap(),
+            Ease::steps(2, StepPosition::JumpNone).unwrap(),
         ],
         "`end` is the position left out, and `start`/`end` are the older spellings"
     );

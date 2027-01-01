@@ -98,25 +98,22 @@ public class CurveParityTests
     }
 
     [Fact]
-    public void ValidEases_ValidateToThemselves()
+    public void Steps_RefuseACountThatCannotClimb()
     {
-        Ease ease = Ease.CubicBezier(0.25f, 0.1f, 0.25f, 1f);
-        Assert.True(ease.IsValid);
-        Assert.Equal(ease, ease.Validate());
+        Assert.Throws<ArgumentOutOfRangeException>(() => Ease.Steps(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Ease.Steps(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Ease.Steps(1, StepPosition.JumpNone));
+        Assert.Equal(0.5f, Ease.Steps(2).Evaluate(0.6f), 1e-6f);
     }
 
     [Fact]
-    public void BezierWithTimeOutsideTheUnitRange_IsInvalid()
+    public void Normalized_SortsItsKeysAndNeedsTheUnitSpan()
     {
-        var wire = new FfiEase
-        {
-            Tag = 34,
-            A = BitConverter.SingleToUInt32Bits(1.5f),
-            D = BitConverter.SingleToUInt32Bits(1f),
-        };
-        var ease = new Ease(wire);
-        Assert.False(ease.IsValid);
-        Assert.Throws<ArgumentException>(() => ease.Validate());
-        Assert.False(ease.TryEvaluate(0.5f, out _));
+        var curve = Curve<float>.Normalized([new(1f, 4f), new(0f, 2f)], CurveInterpolation.Linear);
+        Assert.Equal([0f, 1f], curve.Keys.Select(key => key.Time));
+        Assert.Equal(3f, curve.Sample(0.5f), 1e-6f);
+        Assert.ThrowsAny<ArgumentException>(() =>
+            Curve<float>.Normalized([new(0f, 2f), new(0.5f, 4f)], CurveInterpolation.Linear)
+        );
     }
 }

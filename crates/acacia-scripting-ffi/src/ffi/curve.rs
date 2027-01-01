@@ -261,14 +261,16 @@ fn scalar_curve_from_ffi_keys(
         .map(|key| to_curve_key(key, unpack_float))
         .collect::<Result<Vec<_>, _>>()?;
     let curve = if normalized {
-        Curve::try_normalized(&keys, interpolation)
+        Curve::normalized(keys, interpolation)
+    } else if keys.is_empty() {
+        Err(CurveError::EmptyKeys)
     } else {
-        Curve::try_new(&keys, interpolation)
+        Curve::new(keys, interpolation)
     };
-    let mut curve = curve.map_err(curve_err)?;
-    curve.pre_extrapolation = pre_extrapolation;
-    curve.post_extrapolation = post_extrapolation;
-    Ok(curve)
+    Ok(curve
+        .map_err(curve_err)?
+        .with_pre_extrapolation(pre_extrapolation)
+        .with_post_extrapolation(post_extrapolation))
 }
 
 fn validate_typed<T: CurveValue>(
@@ -282,9 +284,9 @@ fn validate_typed<T: CurveValue>(
         keys.push(to_curve_key(k, unpack)?);
     }
     let result = if normalized {
-        Curve::try_normalized(&keys, interpolation)
+        Curve::normalized(keys, interpolation)
     } else {
-        Curve::try_new(&keys, interpolation)
+        Curve::new(keys, interpolation)
     };
     result.map(|_| ()).map_err(curve_err)
 }
@@ -486,17 +488,6 @@ pub unsafe extern "C" fn acacia_curve_ease_evaluate(ease: FfiEase, time: f32, ou
 }
 
 /// # Safety
-/// Calling convention matches the C ABI declaration for `acacia_curve_ease_validate`.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_curve_ease_validate(ease: FfiEase) -> StatusCode {
-    guard(|| match decode_ease(ease) {
-        Ok(_) => StatusCode::Ok,
-        Err(status) => status,
-    })
-}
-
-/// # Safety
 /// `keys` addresses `count` readable `FfiCurveKey` entries when `count > 0`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
@@ -529,9 +520,6 @@ pub unsafe extern "C" fn acacia_curve_validate_keys(
             }
         };
         let normalized = normalized != 0;
-        if !normalized && keys.is_empty() {
-            return StatusCode::Ok;
-        }
         let res = match shape {
             ValueShape::Float => validate_typed(keys, unpack_float, interpolation, normalized),
             ValueShape::Vec2 => validate_typed(keys, unpack_vec2, interpolation, normalized),
@@ -686,7 +674,8 @@ pub unsafe extern "C" fn acacia_curve_wrap_time(
             return curve_err(CurveError::NonFiniteTime);
         }
         if first > last {
-            return curve_err(CurveError::UnsortedTime);
+            set_last_error("the first key of a curve comes after its last");
+            return StatusCode::InvalidArgument;
         }
         let pre = match decode_extrapolation(pre_extrapolation) {
             Ok(e) => e,
@@ -743,14 +732,14 @@ pub unsafe extern "C" fn acacia_float_curve_asset_curve(
         let curve = asset.curve();
         // A `FloatCurve` holds at most `MAX_CURVE_KEYS` keys, which fits a `u32`.
         out_count.write(curve.len() as u32);
-        out_interpolation.write(curve.interpolation as u8);
-        out_pre_extrapolation.write(curve.pre_extrapolation as u8);
-        out_post_extrapolation.write(curve.post_extrapolation as u8);
+        out_interpolation.write(curve.interpolation() as u8);
+        out_pre_extrapolation.write(curve.pre_extrapolation() as u8);
+        out_post_extrapolation.write(curve.post_extrapolation() as u8);
         if out.len() < curve.len() {
             set_last_error("InsufficientCapacity: insufficient float curve key capacity");
             return StatusCode::InvalidArgument;
         }
-        write_iter(out, curve.keyframes().map(|key| scalar_key_to_ffi(&key)));
+        write_iter(out, curve.keys().map(|key| scalar_key_to_ffi(&key)));
         StatusCode::Ok
     })
 }

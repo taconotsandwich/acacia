@@ -17,6 +17,18 @@ pub fn curve_from_compressed<T>(backing: Arc<dyn CurveBacking<T>>, interpolation
     Curve::from_compressed_internal(backing, interpolation)
 }
 
+/// A [`Curve`] through keys an importer, a codec or an editor view took from elsewhere,
+/// sorted by time but without the checks of [`Curve::new`]: keys that share a time are
+/// kept, and sampling stays total.
+pub fn curve_from_unchecked_keys<T>(keys: Vec<CurveKey<T>>, interpolation: CurveInterpolation) -> Curve<T> {
+    Curve::from_unchecked_keys_internal(keys, interpolation)
+}
+
+/// Borrow the keys of a losslessly stored `curve`, or `None` when its storage is compressed.
+pub fn curve_lossless_keys<T>(curve: &Curve<T>) -> Option<&[CurveKey<T>]> {
+    curve.lossless_keys_internal()
+}
+
 /// Whether `curve` uses compressed or external key storage.
 pub fn curve_is_compressed<T>(curve: &Curve<T>) -> bool {
     curve.is_compressed_internal()
@@ -73,13 +85,13 @@ pub fn hermite_slope(k0: &CurveKey<f32>, k1: &CurveKey<f32>, fraction: f32) -> f
 /// Append the times where a lossless scalar curve may change direction: each key but the
 /// last, and the turning points inside each `CubicHermite` segment.
 pub fn curve_push_critical_points(curve: &Curve<f32>, points: &mut Vec<f64>) {
-    let Some(keys) = curve.as_keys() else {
+    let Some(keys) = curve.lossless_keys_internal() else {
         return;
     };
     for pair in keys.windows(2) {
         let start = f64::from(pair[0].time);
         points.push(start);
-        if curve.interpolation == CurveInterpolation::CubicHermite {
+        if curve.interpolation() == CurveInterpolation::CubicHermite {
             let span = f64::from(pair[1].time) - start;
             points.extend(
                 crate::curve::hermite_turning_fractions(&pair[0], &pair[1]).map(|fraction| start + fraction * span),
@@ -100,7 +112,7 @@ pub const fn step_position_from_u8(raw: u8) -> Option<StepPosition> {
 
 /// Read a [`FloatCurve`] from its saved document, as the asset loader does:
 /// the document names the asset's type and schema, a curve with keys passes
-/// [`Curve::try_new`], and no key has both an ease and a tangent.
+/// [`Curve::new`], and no key has both an ease and a tangent.
 pub fn read_float_curve<'de, D: serde::Deserializer<'de>>(document: D) -> Result<FloatCurve, D::Error> {
     FloatCurve::read(document)
 }

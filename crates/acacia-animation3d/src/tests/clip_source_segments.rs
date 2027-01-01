@@ -6,7 +6,7 @@ use acacia_animation_core::LoopMode;
 use acacia_benchmark_support::allocations_during;
 use acacia_core::AssetId;
 use acacia_core::playback::PlaybackHandle;
-use acacia_curve::engine::curve_from_compressed;
+use acacia_curve::engine::{curve_from_compressed, curve_from_unchecked_keys};
 use acacia_curve::{Curve, CurveBacking, CurveExtrapolation, CurveInterpolation, CurveKey, CurveValue};
 use acacia_loader::{AssetError, AssetLoader, AssetServer, LoadContext};
 use glam::{Mat4, Quat, Vec3};
@@ -73,7 +73,7 @@ fn track(
     [pre, post]: [CurveExtrapolation; 2],
     seed: f32,
 ) -> BoneTrack {
-    fn curve<T: Copy>(
+    fn curve<T: acacia_curve::CurveValue>(
         times: &[f32],
         value: impl Fn(f32) -> T,
         interpolation: CurveInterpolation,
@@ -83,10 +83,9 @@ fn track(
             let at = index as f32;
             CurveKey::hermite(time, value(at), value(at + 0.5), value(at + 0.75))
         });
-        let mut curve = Curve::new(keys.collect(), interpolation);
-        curve.pre_extrapolation = pre;
-        curve.post_extrapolation = post;
-        curve
+        curve_from_unchecked_keys(keys.collect(), interpolation)
+            .with_pre_extrapolation(pre)
+            .with_post_extrapolation(post)
     }
     let wave = move |at: f32| Vec3::new((at * 0.7 + seed).sin(), (at * 1.3).cos() * seed, at * 0.1);
     let ends = [pre, post];
@@ -278,10 +277,10 @@ const COUNTED_CURVES: usize = 3 * COUNTED_BONES as usize;
 fn counted() -> (AnimationClip3D, Arc<AtomicUsize>) {
     fn count<T: CurveValue + Copy + Send + Sync + 'static>(curve: &Curve<T>, searches: &Arc<AtomicUsize>) -> Curve<T> {
         let backing = Counted {
-            keys: curve.keyframes().collect(),
+            keys: curve.keys().collect(),
             searches: Arc::clone(searches),
         };
-        curve_from_compressed(Arc::new(backing), curve.interpolation)
+        curve_from_compressed(Arc::new(backing), curve.interpolation())
     }
     let searches = Arc::new(AtomicUsize::new(0));
     let mut clip = AnimationClip3D::new(AssetId::NIL, 2.0, 30.0);

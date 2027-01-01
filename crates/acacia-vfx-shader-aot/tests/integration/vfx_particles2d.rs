@@ -47,10 +47,9 @@ fn spray(shape: EmitterShapeDesc, space: SimulationSpace) -> ParticleEffect {
         ModifierDesc::Gravity(GravityModifier::new(Vec3::new(0.0, -4.0, 0.0))),
         ModifierDesc::LinearDrag(DragModifier::new(0.3)),
         ModifierDesc::Noise(noise),
-        ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(Curve::from_pairs([
-            (0.0, Vec4::ONE),
-            (1.0, Vec4::new(0.0, 0.0, 1.0, 0.0)),
-        ])))),
+        ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(
+            Curve::from_pairs([(0.0, Vec4::ONE), (1.0, Vec4::new(0.0, 0.0, 1.0, 0.0))]).unwrap(),
+        ))),
     ];
     effect
 }

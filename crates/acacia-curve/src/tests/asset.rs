@@ -39,14 +39,15 @@ keys = [
 ]
 "#;
     let asset = read(toml::from_str(text).unwrap()).unwrap();
-    let mut expected = Curve::new(
+    let expected = Curve::new(
         vec![
             CurveKey::hermite(0.0, 0.0, 0.0, 0.0),
             CurveKey::hermite(1.0, 4.0, 0.0, 0.0),
         ],
         CurveInterpolation::CubicHermite,
-    );
-    expected.post_extrapolation = CurveExtrapolation::PingPong;
+    )
+    .unwrap()
+    .with_post_extrapolation(CurveExtrapolation::PingPong);
     assert_eq!(asset.curve(), &expected);
     assert_close(asset.curve().sample(0.5), 2.0, "the middle of the rise");
     assert_close(
@@ -71,16 +72,17 @@ keys = [
     { time = 2.0, value = -1.0, in_tangent = 0.5, out_tangent = 0.0, in_weight = 0.25, out_weight = 0.75 },
 ]
 "#;
-    let mut expected = Curve::new(
+    let expected = Curve::new(
         vec![
             CurveKey::new(0.0, 1.0),
             CurveKey::with_ease(0.5, 3.0, Ease::EASE_IN_OUT),
             CurveKey::weighted(2.0, -1.0, 0.5, 0.0, 0.25, 0.75),
         ],
         CurveInterpolation::Linear,
-    );
-    expected.pre_extrapolation = CurveExtrapolation::Loop;
-    expected.post_extrapolation = CurveExtrapolation::Linear;
+    )
+    .unwrap()
+    .with_pre_extrapolation(CurveExtrapolation::Loop)
+    .with_post_extrapolation(CurveExtrapolation::Linear);
     assert_eq!(read(toml::from_str(text).unwrap()).unwrap().curve(), &expected);
 }
 
@@ -94,9 +96,9 @@ fn an_asset_without_keys_keeps_its_settings_and_samples_zero() {
     })))
     .unwrap();
     assert!(asset.curve().is_empty());
-    assert_eq!(asset.curve().interpolation, CurveInterpolation::Step);
-    assert_eq!(asset.curve().pre_extrapolation, CurveExtrapolation::Loop);
-    assert_eq!(asset.curve().post_extrapolation, CurveExtrapolation::PingPong);
+    assert_eq!(asset.curve().interpolation(), CurveInterpolation::Step);
+    assert_eq!(asset.curve().pre_extrapolation(), CurveExtrapolation::Loop);
+    assert_eq!(asset.curve().post_extrapolation(), CurveExtrapolation::PingPong);
     assert_eq!(asset.curve().sample(3.0), 0.0);
 }
 
@@ -129,7 +131,7 @@ fn keys_the_strict_constructor_refuses_are_refused() {
     let repeated = document(json!({
         "keys": [{ "time": 0.0, "value": 0.0 }, { "time": 0.0, "value": 1.0 }],
     }));
-    assert!(refusal(repeated).contains(&CurveError::UnsortedTime.to_string()));
+    assert!(refusal(repeated).contains(&CurveError::DuplicateTime.to_string()));
 
     let overflowing = document(json!({
         "interpolation": "CubicHermite",

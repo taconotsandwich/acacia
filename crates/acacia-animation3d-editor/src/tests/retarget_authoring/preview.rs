@@ -55,9 +55,10 @@ fn fixture() -> (RetargetMapDocument, Skeleton3D, Skeleton3D, AnimationClip3D) {
             translations: Curve::new(
                 vec![CurveKey::new(0.0, Vec3::ZERO), CurveKey::new(1.0, Vec3::X * 4.0)],
                 CurveInterpolation::Linear,
-            ),
-            rotations: Curve::new(vec![], CurveInterpolation::Linear),
-            scales: Curve::new(vec![], CurveInterpolation::Linear),
+            )
+            .unwrap(),
+            rotations: Curve::new(vec![], CurveInterpolation::Linear).unwrap(),
+            scales: Curve::new(vec![], CurveInterpolation::Linear).unwrap(),
         });
     (RetargetMapDocument::new(descriptor).unwrap(), source, target, clip)
 }

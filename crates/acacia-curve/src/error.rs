@@ -23,8 +23,8 @@ pub enum CurveError {
     TooManyKeys,
     #[error("normalized curve keys must start at 0.0 and end at 1.0")]
     InvalidEndpoints,
-    #[error("curve key times must be strictly increasing")]
-    UnsortedTime,
+    #[error("two curve keys share one time")]
+    DuplicateTime,
     #[error("cubic Hermite segment extrema overflow f32 range")]
     HermiteOverflow,
     #[error("curve key weights must lie in [0, 1]")]

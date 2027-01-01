@@ -57,16 +57,18 @@ fn fixture() -> Fixture {
         translations: Curve::new(
             vec![CurveKey::new(0.0, Vec3::ZERO), CurveKey::new(1.0, Vec3::X * 4.0)],
             CurveInterpolation::Linear,
-        ),
-        rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
-        scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
+        )
+        .unwrap(),
+        rotations: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
+        scales: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
     });
     clip.root_motion = Some(RootMotionTrack {
         translations: Curve::new(
             vec![CurveKey::new(0.0, Vec3::ZERO), CurveKey::new(1.0, Vec3::X * 2.0)],
             CurveInterpolation::Linear,
-        ),
-        rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
+        )
+        .unwrap(),
+        rotations: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
     });
     let mut server = AssetServer::new();
     server.register_loader(Skeleton3DLoader);

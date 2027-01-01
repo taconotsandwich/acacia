@@ -114,7 +114,6 @@ struct WireSettings {
 
 impl WireSettings {
     fn decode(&self) -> Result<TweenSettings, TweenError> {
-        self.ease.validate().map_err(|_| TweenError::InvalidValue)?;
         if let Some(curve) = &self.curve {
             acacia_curve::engine::curve_validate_normalized(curve).map_err(|_| TweenError::InvalidValue)?;
         }

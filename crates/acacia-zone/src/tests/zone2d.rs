@@ -310,7 +310,7 @@ fn zone2d_saves_and_loads_through_its_node_registration() {
             shape,
             priority: -3,
             blend_distance: 2.5,
-            falloff: Some(Curve::from_pairs([(0.0, 1.0), (0.25, 0.5), (1.0, 0.0)])),
+            falloff: Some(Curve::from_pairs([(0.0, 1.0), (0.25, 0.5), (1.0, 0.0)]).unwrap()),
             weight: 0.75,
             layers: 0b101,
             profile: Handle::new(AssetId::new()),

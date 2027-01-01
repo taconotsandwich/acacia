@@ -26,7 +26,8 @@ fn fixture(mode: CurveInterpolation) -> (Arc<Skeleton3D>, AnimationClip3D) {
             })
             .collect(),
         mode,
-    );
+    )
+    .unwrap();
     let rotation = Curve::new(
         (0..129)
             .map(|i| {
@@ -35,7 +36,8 @@ fn fixture(mode: CurveInterpolation) -> (Arc<Skeleton3D>, AnimationClip3D) {
             })
             .collect(),
         mode,
-    );
+    )
+    .unwrap();
     let morph = Curve::new(
         (0..129)
             .map(|i| {
@@ -44,14 +46,15 @@ fn fixture(mode: CurveInterpolation) -> (Arc<Skeleton3D>, AnimationClip3D) {
             })
             .collect(),
         mode,
-    );
+    )
+    .unwrap();
     let mut clip = AnimationClip3D::new(AssetId::NIL, 4.0, 32.0);
     let tracks = clip.tracks.resident_mut().unwrap();
     tracks.bones.push(BoneTrack {
         bone_index: 0,
         translations: vector.clone(),
         rotations: rotation.clone(),
-        scales: Curve::new(Vec::new(), mode),
+        scales: Curve::new(Vec::new(), mode).unwrap(),
     });
     tracks.morphs.push(MorphTrack {
         target_name: "smile".into(),

@@ -96,7 +96,7 @@ public class CurveWeightTests
     [Fact]
     public void ScalarJson_CarriesWeightsAndLeavesOutUnsetOnes()
     {
-        var curve = Curve<float>.CreateNormalized(
+        var curve = Curve<float>.Normalized(
             new[]
             {
                 CurveKey<float>.Hermite(0f, 0f, 0f, 0f) with

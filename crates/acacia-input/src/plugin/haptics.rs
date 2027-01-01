@@ -110,10 +110,10 @@ fn effect_fits(effect: InputTriggerEffect) -> bool {
 }
 
 fn check_curve(curve: &Curve<f32>) -> Result<(), InputRumbleError> {
-    if curve.is_empty() || curve.keyframes().any(|key| !key.time.is_finite()) {
+    if curve.is_empty() || curve.keys().any(|key| !key.time.is_finite()) {
         return Err(InputRumbleError::InvalidCurve);
     }
-    if !curve.keyframes().all(|key| unit(key.value)) {
+    if !curve.keys().all(|key| unit(key.value)) {
         return Err(InputRumbleError::InvalidIntensity);
     }
     Ok(())

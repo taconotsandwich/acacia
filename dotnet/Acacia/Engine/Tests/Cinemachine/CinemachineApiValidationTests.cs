@@ -38,26 +38,20 @@ public class CinemachineApiValidationTests
     }
 
     [Fact]
-    public void CameraBlend3D_RejectsInvalidDurationEaseAndDelta()
+    public void CameraBlend3D_RejectsInvalidDurationAndDelta()
     {
         var blend = new CameraBlend3D();
 
         Assert.Throws<ArgumentOutOfRangeException>(() => blend.SetTarget(Valid3D, -0.1f, Ease.Linear));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            blend.SetTarget(Valid3D, 0.1f, new Ease(new FfiEase { Tag = 200 }))
-        );
         Assert.Throws<ArgumentOutOfRangeException>(() => blend.Advance(float.NaN));
     }
 
     [Fact]
-    public void CameraBlend2D_RejectsInvalidDurationEaseAndDelta()
+    public void CameraBlend2D_RejectsInvalidDurationAndDelta()
     {
         var blend = new CameraBlend2D();
 
         Assert.Throws<ArgumentOutOfRangeException>(() => blend.SetTarget(Valid2D, -0.1f, Ease.Linear));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            blend.SetTarget(Valid2D, 0.1f, new Ease(new FfiEase { Tag = 200 }))
-        );
         Assert.Throws<ArgumentOutOfRangeException>(() => blend.Advance(-0.1f));
     }
 
@@ -65,7 +59,6 @@ public class CinemachineApiValidationTests
     public void EaseEvaluator_RejectsUndefinedEaseAndNonFiniteT()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => Ease.FromBuiltInIndex(200));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new Ease(new FfiEase { Tag = 200 }).Evaluate(0.5f));
         Assert.Throws<ArgumentOutOfRangeException>(() => Ease.Linear.Evaluate(float.NaN));
     }
 

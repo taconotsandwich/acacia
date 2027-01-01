@@ -350,7 +350,7 @@ public sealed partial class TweenNativeTimelineTests
     {
         WithWorld(() =>
         {
-            var curve = Curve<float>.CreateNormalized(
+            var curve = Curve<float>.Normalized(
                 [new(0, 0, 0, 0), new(0.25f, 0.0625f, 0.5f, 0.5f), new(1, 1, 2, 2)],
                 CurveInterpolation.CubicHermite
             );
@@ -368,7 +368,7 @@ public sealed partial class TweenNativeTimelineTests
             Assert.Equal(1, Ease.Elastic(EaseDirection.Out, 2, 0.5f).Evaluate(1));
             Assert.Throws<ArgumentOutOfRangeException>(() => Ease.Elastic(EaseDirection.In, 1, 0));
             Assert.Throws<ArgumentOutOfRangeException>(() =>
-                Curve<float>.CreateNormalized(
+                Curve<float>.Normalized(
                     [
                         new(0, float.MaxValue, float.MaxValue, float.MaxValue),
                         new(1, float.MaxValue, -float.MaxValue, -float.MaxValue),

@@ -180,7 +180,7 @@ fn rumble_curves_retune_a_pads_motors_each_poll_and_stop_them_at_the_end() {
             .iter()
             .map(|&(time, value)| acacia_curve::CurveKey::new(time, value))
             .collect();
-        acacia_curve::Curve::new(keys, acacia_curve::CurveInterpolation::Step)
+        acacia_curve::Curve::new(keys, acacia_curve::CurveInterpolation::Step).unwrap()
     };
 
     let low = step(&[(0.0, 1.0), (0.25, 0.5), (0.5, 0.0)]);

@@ -49,18 +49,15 @@ fn fountain(space: SimulationSpace) -> ParticleEffect {
     *acacia_vfx::engine::effect::modifiers_mut(&mut effect) = vec![
         ModifierDesc::Gravity(GravityModifier::new(Vec3::new(0.0, -9.81, 0.0))),
         ModifierDesc::LinearDrag(DragModifier::new(0.5)),
-        ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(Curve::from_pairs([
-            (0.0, Vec4::ONE),
-            (1.0, Vec4::new(1.0, 0.0, 0.0, 0.0)),
-        ])))),
-        ModifierDesc::SizeOverLifetime(SizeModifier::new(ParticleValue::curve(Curve::from_pairs([
-            (0.0, 1.0),
-            (1.0, 0.25),
-        ])))),
-        ModifierDesc::RotationOverLifetime(RotationModifier::new(ParticleValue::curve(Curve::from_pairs([
-            (0.0, 0.0),
-            (1.0, 1.5),
-        ])))),
+        ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(
+            Curve::from_pairs([(0.0, Vec4::ONE), (1.0, Vec4::new(1.0, 0.0, 0.0, 0.0))]).unwrap(),
+        ))),
+        ModifierDesc::SizeOverLifetime(SizeModifier::new(ParticleValue::curve(
+            Curve::from_pairs([(0.0, 1.0), (1.0, 0.25)]).unwrap(),
+        ))),
+        ModifierDesc::RotationOverLifetime(RotationModifier::new(ParticleValue::curve(
+            Curve::from_pairs([(0.0, 0.0), (1.0, 1.5)]).unwrap(),
+        ))),
     ];
     effect
 }

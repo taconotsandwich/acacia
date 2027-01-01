@@ -367,7 +367,7 @@ fn a_3d_zone_falloff_round_trips_as_curve_keys_and_clears_with_no_keys() {
             let zone = world.get_component::<Zone3D>(Entity::from(entity)).unwrap();
             let curve = zone.falloff().unwrap();
             assert_eq!(curve.len(), 3);
-            assert_eq!(curve.post_extrapolation, acacia_curve::CurveExtrapolation::Linear);
+            assert_eq!(curve.post_extrapolation(), acacia_curve::CurveExtrapolation::Linear);
             let end = curve.key(2).unwrap();
             assert_eq!(
                 (end.in_tangent, end.out_tangent, end.in_weight),

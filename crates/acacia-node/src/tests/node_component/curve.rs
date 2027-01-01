@@ -9,7 +9,7 @@ use super::OptionalCurveField;
 use crate::node_component::DescriptorFieldGroup;
 
 fn falloff() -> Curve<f32> {
-    let mut curve = Curve::new(
+    Curve::new(
         vec![
             CurveKey {
                 in_tangent: Some(0.0),
@@ -22,9 +22,9 @@ fn falloff() -> Curve<f32> {
             },
         ],
         CurveInterpolation::CubicHermite,
-    );
-    curve.post_extrapolation = CurveExtrapolation::Linear;
-    curve
+    )
+    .unwrap()
+    .with_post_extrapolation(CurveExtrapolation::Linear)
 }
 
 fn decode(table: &Table) -> Result<Option<Curve<f32>>, crate::error::NodeError> {

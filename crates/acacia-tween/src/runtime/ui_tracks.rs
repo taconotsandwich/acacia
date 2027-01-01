@@ -234,7 +234,7 @@ impl UIAnimationTrack {
     }
 
     fn sample_track(&self, track: &UIPropertyTrackCurve, progress: f32, backend: &dyn UIPropertyBackend) -> Value {
-        let keys = track.curve.as_keys().unwrap_or(&[]);
+        let keys = acacia_curve::engine::curve_lossless_keys(&track.curve).unwrap_or(&[]);
         if keys.is_empty() {
             return Value::from_f32(0.0);
         }

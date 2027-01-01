@@ -52,8 +52,8 @@ fn sample_effect() -> ParticleEffect {
     effect.shape_options.randomize_direction = 0.25;
     effect.initial.speed = ParticleValue::range(2.0, 5.0);
     effect.initial.lifetime = ParticleValue::RangeCurve {
-        min: Curve::from_pairs([(0.0, 1.0f32), (1.0, 2.0)]),
-        max: Curve::from_pairs([(0.0, 2.0f32), (1.0, 3.0)]),
+        min: Curve::from_pairs([(0.0, 1.0f32), (1.0, 2.0)]).unwrap(),
+        max: Curve::from_pairs([(0.0, 2.0f32), (1.0, 3.0)]).unwrap(),
         multiplier: 1.5,
         random: RandomMode::Uniform,
     };
@@ -66,24 +66,20 @@ fn sample_effect() -> ParticleEffect {
         parameter: "tint".into(),
         intensity: 2.0,
     };
-    let mut force = ForceModifier::new(ParticleValue::curve(Curve::from_pairs([
-        (0.0, Vec3::X),
-        (1.0, Vec3::ZERO),
-    ])));
+    let mut force = ForceModifier::new(ParticleValue::curve(
+        Curve::from_pairs([(0.0, Vec3::X), (1.0, Vec3::ZERO)]).unwrap(),
+    ));
     force.space = SimulationSpace::Local;
     effect.modifiers = vec![
         ModifierDesc::Gravity(GravityModifier::new(Vec3::new(0.0, -9.81, 0.0))),
         ModifierDesc::ForceOverLifetime(force),
         ModifierDesc::LinearDrag(DragModifier::new(0.5)),
-        ModifierDesc::SizeOverLifetime(SizeModifier::new(ParticleValue::curve(Curve::from_pairs([
-            (0.0, 0.1f32),
-            (0.3, 0.5),
-            (1.0, 0.2),
-        ])))),
-        ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(Curve::from_pairs([
-            (0.0, Vec4::ONE),
-            (1.0, Vec4::new(1.0, 1.0, 1.0, 0.0)),
-        ])))),
+        ModifierDesc::SizeOverLifetime(SizeModifier::new(ParticleValue::curve(
+            Curve::from_pairs([(0.0, 0.1f32), (0.3, 0.5), (1.0, 0.2)]).unwrap(),
+        ))),
+        ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(
+            Curve::from_pairs([(0.0, Vec4::ONE), (1.0, Vec4::new(1.0, 1.0, 1.0, 0.0))]).unwrap(),
+        ))),
         ModifierDesc::TextureSheetAnimation(TextureSheetModifier::new(UVec2::new(4, 4))),
     ];
     effect.render.mode = RenderMode::Trail;

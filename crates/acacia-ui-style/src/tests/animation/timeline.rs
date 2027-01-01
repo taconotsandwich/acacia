@@ -89,10 +89,7 @@ fn a_track_holds_the_nearest_key_outside_the_ones_it_has() {
 #[test]
 fn a_key_paces_the_movement_that_leaves_it() {
     let mut keys = vec![key(0.0, 0.0), key(0.5, 1.0), key(1.0, 0.0)];
-    keys[0].ease = Some(Ease::Steps {
-        count: 2,
-        position: StepPosition::JumpEnd,
-    });
+    keys[0].ease = Some(Ease::steps(2, StepPosition::JumpEnd).unwrap());
     let timeline = animation(Track::new(animated("opacity"), keys).expect("a track with keys"));
     assert_eq!(
         opacity_at(&timeline, 0.1),

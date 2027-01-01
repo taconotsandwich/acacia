@@ -135,12 +135,12 @@ fn valid_seconds(seconds: f32) -> bool {
 
 impl PlayStateOptions {
     pub fn is_valid(&self) -> bool {
-        valid_seconds(self.fade) && self.curve.validate().is_ok()
+        valid_seconds(self.fade)
     }
 }
 
 impl FollowOnOptions {
     pub fn is_valid(&self) -> bool {
-        valid_seconds(self.fade) && valid_seconds(self.early_fade) && self.curve.validate().is_ok()
+        valid_seconds(self.fade) && valid_seconds(self.early_fade)
     }
 }

@@ -429,10 +429,9 @@ pub fn check_play_state(
     owner: PlaybackOwner,
 ) -> Result<PlayStateOptions, &'static str> {
     let seconds = check_fade_seconds(fade.seconds)?;
-    let curve = fade.curve.validate().map_err(|_| "unknown blend curve")?;
     Ok(PlayStateOptions {
         fade: seconds,
-        curve,
+        curve: fade.curve,
         restart,
         sync,
         owner,

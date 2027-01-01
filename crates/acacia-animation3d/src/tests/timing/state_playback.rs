@@ -22,9 +22,10 @@ fn clip_with(skeleton: AssetId, tags: Vec<AnimationTag>) -> AnimationClip3D {
         translations: Curve::new(
             vec![CurveKey::new(0.0, Vec3::ZERO), CurveKey::new(1.0, Vec3::X)],
             CurveInterpolation::Linear,
-        ),
-        rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
-        scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
+        )
+        .unwrap(),
+        rotations: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
+        scales: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
     });
     clip.tags = tags;
     clip
@@ -255,23 +256,6 @@ fn a_state_play_or_seek_with_invalid_input_queues_nothing() {
         );
         assert_eq!(played, None);
     }
-    let bad_curve = AnimationFade {
-        seconds: 0.25,
-        curve: acacia_curve::Ease::Steps {
-            count: 0,
-            position: acacia_curve::StepPosition::JumpEnd,
-        },
-    };
-    assert_eq!(
-        animator.play_state(
-            &state,
-            bad_curve,
-            AnimationRestart::Restart,
-            AnimationSync::None,
-            PlaybackOwner::NONE
-        ),
-        None
-    );
     assert!(!animator.seek_state(&state, f32::NAN, AnimationSeekEvents::Silent));
     assert_eq!(queued(&animator), before);
     assert_eq!(before, (0, false));

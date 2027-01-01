@@ -154,13 +154,7 @@ fn a_key_may_pace_the_movement_that_leaves_it() {
         &ComputedStyle::default(),
     );
     let keys = track(&timeline, "opacity").keys();
-    assert_eq!(
-        keys[0].ease,
-        Some(Ease::Steps {
-            count: 2,
-            position: StepPosition::JumpEnd,
-        })
-    );
+    assert_eq!(keys[0].ease, Some(Ease::steps(2, StepPosition::JumpEnd).unwrap()));
     assert_eq!(keys[1].ease, None, "a key that states no pacing takes the animation's");
     assert_eq!(
         moved(&timeline),

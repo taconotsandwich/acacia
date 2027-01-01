@@ -90,14 +90,16 @@ fn keyed_workload(bones: u16, keys: u16) -> (Skeleton3D, AnimationGraph3D, Asset
                         .map(|time| CurveKey::new(time, Vec3::Y * (bone as f32 * 0.001 + time * direction)))
                         .collect(),
                     CurveInterpolation::Linear,
-                ),
+                )
+                .unwrap(),
                 rotations: Curve::new(
                     times()
                         .map(|time| CurveKey::new(time, Quat::from_rotation_y(time * direction * 0.1)))
                         .collect(),
                     CurveInterpolation::Linear,
-                ),
-                scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
+                )
+                .unwrap(),
+                scales: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
             });
         }
         clips.push(super::assets::load(&mut server, AssetId::new(), &clip).id());

@@ -43,7 +43,7 @@ Package: `acacia-core`. Zone: runtime.
 ## Key types
 
 - `Ease`: `evaluate` clamps finite input to 0..1 and returns 0 for
-  non-finite input; `try_evaluate` validates; `from_name` reads names.
+  non-finite input; `from_name` reads names, `BUILT_IN_ALL` lists them.
 - `Curve<T>`: lossless keys or an `Arc<dyn CurveBacking<T>>`
   (`engine::curve_from_compressed`, for `acacia-animation3d`'s ACL clips);
   `try_evaluate` refuses non-finite time and empty curves.
@@ -81,17 +81,17 @@ in a backwards `PingPong` repeat.
 
 ## Invariants and decisions
 
-1. `Curve::new` sorts keys by `f32::total_cmp`, so lookup never panics.
-   `try_new` and `try_normalized` refuse unsorted, duplicate-time,
-   non-finite or overflowing Hermite keys, more than `MAX_CURVE_KEYS` and
-   weights outside 0..=1; `try_normalized` also needs ends at 0 and 1.
+1. Every public way to build a `Curve` sorts its keys and refuses two at
+   one time, non-finite or overflowing Hermite keys, more than
+   `MAX_CURVE_KEYS` and weights outside 0..=1; `Curve::normalized` also
+   needs ends at 0 and 1. The fields are private, so a curve stays checked.
 2. Deserialization refuses non-finite times, bad eases and weights, then
-   sorts through `Curve::new`; human-readable formats omit `Linear` and
+   sorts; keys at one time load and hold. Human-readable formats omit `Linear` and
    `Clamp`, and a compressed curve serializes its decoded keys.
 3. `EaseWire` tags are the built-in indices with parameters as raw `f32`
    bits; the scripting and tween C ABIs and `acacia-ui-api` read them.
-4. `Ease` constructors validate their parameters; `validate` checks one
-   built from fields directly.
+4. Outside the crate an `Ease` with parameters comes only from a checked
+   constructor, wire or saved form: its variants are `#[non_exhaustive]`.
 5. No `unsafe` code (`forbid(unsafe_code)`).
 6. An unweighted Hermite or a Catmull-Rom segment is read at the key
    fraction directly: its time axis is linear. A segment either of whose
@@ -105,7 +105,7 @@ in a backwards `PingPong` repeat.
 9. `Curve<Color>` with `Step` is the gradient of hard color bands; there
    is no gradient type.
 10. A `FloatCurve` document is schema 0 and refuses any other schema, type
-    or key. It samples the same in C#: its keys pass `try_new`, the rule
+    or key. It samples the same in C#: its keys pass `Curve::new`, the rule
     C# `Curve<float>` checks, and a key with both an ease and a tangent is
     refused, since a C# key holds one of them. No keys is allowed, as in
     C#. Nothing outside a document read builds one.

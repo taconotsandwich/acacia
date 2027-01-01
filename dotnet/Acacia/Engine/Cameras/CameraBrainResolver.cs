@@ -42,7 +42,6 @@ internal sealed class CameraBrainResolver<TCandidate, TState>
 
         (float defaultBlendDuration, Ease defaultBlendEase, CameraChannel channelMask) = _readSettings();
         CinemachineGuards.RequireBlendDuration(defaultBlendDuration, "DefaultBlendDuration");
-        CinemachineGuards.RequireEase(defaultBlendEase, "DefaultBlendEase");
         CinemachineGuards.RequireCameraChannel(channelMask, "ChannelMask");
 
         TCandidate first = candidates[0];

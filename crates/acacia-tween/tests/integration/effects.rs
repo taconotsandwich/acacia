@@ -84,8 +84,8 @@ fn seeded_shake_depends_on_playhead_instead_of_frame_partition_or_seek_history()
 #[test]
 fn custom_ease_endpoints_cannot_prevent_effect_baseline_restoration() {
     let (mut world, e) = world();
-    let curve = Curve::try_normalized(
-        &[CurveKey::new(0., 0.), CurveKey::new(1., 0.25)],
+    let curve = Curve::normalized(
+        vec![CurveKey::new(0., 0.), CurveKey::new(1., 0.25)],
         CurveInterpolation::Linear,
     )
     .unwrap();

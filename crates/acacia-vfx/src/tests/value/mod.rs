@@ -73,8 +73,8 @@ fn curves_default_their_multiplier_to_one_and_sort_their_keys() {
     };
     assert_eq!(multiplier, 1.0);
     assert_eq!(
-        curve.as_keys().unwrap(),
-        &[CurveKey::new(0.0, 2.0), CurveKey::new(1.0, 0.0)]
+        curve.keys().collect::<Vec<_>>(),
+        [CurveKey::new(0.0, 2.0), CurveKey::new(1.0, 0.0)]
     );
 }
 
@@ -103,7 +103,7 @@ fn constants_serialize_bare_and_other_modes_as_tagged_tables() {
 
 #[test]
 fn every_mode_round_trips() {
-    let curve = Curve::from_pairs([(0.0, 1.0f32), (1.0, 0.0)]);
+    let curve = Curve::from_pairs([(0.0, 1.0f32), (1.0, 0.0)]).unwrap();
     let values: Vec<ParticleValue<f32>> = vec![
         ParticleValue::Constant(3.0),
         ParticleValue::range(1.0, 2.0),
@@ -113,7 +113,7 @@ fn every_mode_round_trips() {
         },
         ParticleValue::RangeCurve {
             min: curve.clone(),
-            max: Curve::constant(5.0),
+            max: Curve::constant(5.0).unwrap(),
             multiplier: 1.0,
             random: RandomMode::PerComponent,
         },
@@ -129,7 +129,7 @@ fn every_mode_round_trips() {
         assert_eq!(round_trip(&value), value);
     }
 
-    let gradient = Curve::from_pairs([(0.0, Vec4::ONE), (1.0, Vec4::ZERO)]);
+    let gradient = Curve::from_pairs([(0.0, Vec4::ONE), (1.0, Vec4::ZERO)]).unwrap();
     let colors = vec![
         ParticleColor::Constant(Vec4::new(1.0, 0.0, 0.0, 1.0)),
         ParticleColor::Range {
@@ -156,7 +156,7 @@ fn every_mode_round_trips() {
 #[test]
 fn authored_numbers_cover_every_key_and_multiplier() {
     let value = ParticleValue::Curve {
-        curve: Curve::from_pairs([(0.0, Vec2::new(1.0, 2.0)), (1.0, Vec2::new(3.0, 4.0))]),
+        curve: Curve::from_pairs([(0.0, Vec2::new(1.0, 2.0)), (1.0, Vec2::new(3.0, 4.0))]).unwrap(),
         multiplier: 5.0,
     };
     assert_eq!(value.authored_numbers(), vec![1.0, 2.0, 3.0, 4.0, 5.0]);
@@ -167,8 +167,8 @@ fn authored_numbers_cover_every_key_and_multiplier() {
 fn color_authored_numbers_cover_every_variant() {
     let a = Vec4::new(1.0, 2.0, 3.0, 4.0);
     let b = Vec4::new(5.0, 6.0, 7.0, 8.0);
-    let curve_a = Curve::from_pairs([(0.0, a)]);
-    let curve_b = Curve::from_pairs([(0.0, b)]);
+    let curve_a = Curve::from_pairs([(0.0, a)]).unwrap();
+    let curve_b = Curve::from_pairs([(0.0, b)]).unwrap();
 
     assert_eq!(ParticleColor::Constant(a).authored_numbers(), vec![1.0, 2.0, 3.0, 4.0]);
     assert_eq!(

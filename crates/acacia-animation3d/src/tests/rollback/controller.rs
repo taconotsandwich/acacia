@@ -25,11 +25,12 @@ use acacia_loader::{AssetServer, Handle};
 use acacia_value::Value;
 use glam::{Mat4, Quat, Vec3};
 
-fn curve<T: Serialize>(a: T, b: T) -> Curve<T> {
+fn curve<T: Serialize + acacia_curve::CurveValue>(a: T, b: T) -> Curve<T> {
     Curve::new(
         vec![CurveKey::new(0.0, a), CurveKey::new(5.0, b)],
         CurveInterpolation::Linear,
     )
+    .unwrap()
 }
 
 struct Fixture {

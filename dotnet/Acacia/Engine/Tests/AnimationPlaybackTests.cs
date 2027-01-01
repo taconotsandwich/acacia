@@ -198,9 +198,6 @@ public class AnimationPlaybackTests
         Assert.Throws<ArgumentException>(() => animator.PlayState(empty, Fade(0.1f)).Then(empty, Fade(0.15f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.PlayState(state, Fade(-1f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.PlayState(state, Fade(float.NaN)));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            animator.PlayState(state, new AnimationFade(0f, new Ease(new FfiEase { Tag = 200 })))
-        );
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.PlayState(state, restart: (AnimationRestart)9));
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.PlayState(state, sync: (AnimationSync)9));
         Assert.Throws<ArgumentException>(() => animator.SeekState(empty, 0.5f));

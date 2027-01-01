@@ -260,9 +260,6 @@ pub(crate) fn validate_animation_fade(fade: AnimationFade) -> Result<(), TrackMi
             "fade seconds must be finite and >= 0",
         ));
     }
-    if fade.curve.validate().is_err() {
-        return Err(TrackMixerError2D::InvalidParameter("fade curve parameters are invalid"));
-    }
     Ok(())
 }
 

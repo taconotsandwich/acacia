@@ -59,8 +59,8 @@ impl CurveKeys {
         if curve.is_empty() {
             return;
         }
-        self.interpolation.get_or_insert(curve.interpolation);
-        for key in curve.keyframes() {
+        self.interpolation.get_or_insert(curve.interpolation());
+        for key in curve.keys() {
             // Neighbouring segments share their boundary key.
             let time = f32_to_decimal_f64(key.time);
             if self.keys.last().is_none_or(|(last, _)| *last < time) {

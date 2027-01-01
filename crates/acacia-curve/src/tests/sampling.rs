@@ -120,7 +120,10 @@ fn a_step_read_asks_for_the_held_value_alone() {
 fn a_linear_read_asks_for_two_values_and_both_eases() {
     let watched = Watched::new(&keys(), &[]);
     let (value, asked) = watched.sample(CurveInterpolation::Linear, 1.5);
-    assert_eq!(value, Ok(Curve::new(keys(), CurveInterpolation::Linear).sample(1.5)));
+    assert_eq!(
+        value,
+        Ok(Curve::new(keys(), CurveInterpolation::Linear).unwrap().sample(1.5))
+    );
     assert_eq!(
         sorted(asked),
         [Asked::Ease(1), Asked::Ease(2), Asked::Value(1), Asked::Value(2)]
@@ -182,7 +185,7 @@ fn watched_keys_sample_as_a_curve_of_the_same_keys_does() {
         .into_iter()
         .chain(BLENDED)
     {
-        let curve = Curve::new(keys(), interpolation);
+        let curve = Curve::new(keys(), interpolation).unwrap();
         for time in [0.0, 0.25, 1.0, 1.5, 2.0, 2.75, 3.0] {
             let (value, _) = watched.sample(interpolation, time);
             assert_eq!(value, Ok(curve.sample(time)), "{interpolation:?} at {time}");
@@ -195,12 +198,12 @@ fn only_the_ease_of_the_key_that_starts_a_segment_shapes_it() {
     let mut plain_end = keys();
     plain_end[2].ease = None;
     for interpolation in BLENDED {
-        let eased = Curve::new(keys(), interpolation).sample(1.5);
-        assert_eq!(eased, Curve::new(plain_end.clone(), interpolation).sample(1.5));
+        let eased = Curve::new(keys(), interpolation).unwrap().sample(1.5);
+        assert_eq!(eased, Curve::new(plain_end.clone(), interpolation).unwrap().sample(1.5));
 
         let mut plain_start = keys();
         plain_start[1].ease = None;
-        assert_ne!(eased, Curve::new(plain_start, interpolation).sample(1.5));
+        assert_ne!(eased, Curve::new(plain_start, interpolation).unwrap().sample(1.5));
     }
 }
 

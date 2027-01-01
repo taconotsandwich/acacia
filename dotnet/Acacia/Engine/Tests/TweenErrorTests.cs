@@ -14,9 +14,6 @@ public sealed class TweenErrorTests
         Error(TweenError.InvalidTime, () => TweenClip.Delay(-1));
         Error(TweenError.InvalidValue, () => TweenRepeat.Restart(0));
         Error(TweenError.InvalidValue, () =>
-            TweenClip.Delay(1).With(new() { Ease = new Ease(new FfiEase { Tag = 200 }) })
-        );
-        Error(TweenError.InvalidValue, () =>
             TweenClip.To(TweenTarget<Vector3>.Named("value"), new Vector3(float.NaN), 1)
         );
         Error(TweenError.InvalidValue, () =>

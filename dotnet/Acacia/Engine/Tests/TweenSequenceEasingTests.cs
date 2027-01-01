@@ -53,7 +53,7 @@ public sealed class TweenSequenceEasingTests
         {
             var first = NativeMethods.acacia_node_create_with_dimension(2);
             var second = NativeMethods.acacia_node_create_with_dimension(2);
-            var curve = Curve<float>.CreateNormalized(
+            var curve = Curve<float>.Normalized(
                 [new(0, 0), new(0.25f, 1), new(0.5f, 0), new(1, 1)],
                 CurveInterpolation.Linear
             );

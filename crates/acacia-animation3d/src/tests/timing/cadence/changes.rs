@@ -266,7 +266,8 @@ fn hold_drawn_at_full_alpha_replaces_history_without_blending_from_stale_pose() 
             CurveKey::new(1.0, Vec3::X * 0.3),
         ],
         CurveInterpolation::Linear,
-    );
+    )
+    .unwrap();
     // Blending from an antipodal prior rotation flips `slerp` sign even at alpha 1.
     jumped.tracks.resident_mut().unwrap().bones[0].rotations = Curve::new(
         vec![
@@ -278,7 +279,8 @@ fn hold_drawn_at_full_alpha_replaces_history_without_blending_from_stale_pose() 
             CurveKey::new(1.0, Quat::from_rotation_y(-1.2)),
         ],
         CurveInterpolation::Linear,
-    );
+    )
+    .unwrap();
     assert!(acacia_loader::engine::handle_reload_with(&clip, jumped));
     align(&mut app, entity, 4);
 

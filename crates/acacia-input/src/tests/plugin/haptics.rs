@@ -57,7 +57,7 @@ fn take_calls(calls: &RumbleCalls) -> Vec<UserRumbleCall> {
 
 fn step_curve(keys: &[(f32, f32)]) -> acacia_curve::Curve<f32> {
     let keys = keys.iter().map(|&(time, value)| acacia_curve::CurveKey::new(time, value)).collect();
-    acacia_curve::Curve::new(keys, acacia_curve::CurveInterpolation::Step)
+    acacia_curve::Curve::new(keys, acacia_curve::CurveInterpolation::Step).unwrap()
 }
 
 #[test]
@@ -88,7 +88,7 @@ fn rumble_curves_hold_a_spline_within_the_motor_range() {
                 acacia_curve::CurveKey::hermite(1.0, value, 0.0, 0.0),
             ],
             acacia_curve::CurveInterpolation::CubicHermite,
-        )
+        ).unwrap()
     };
     input.rumble_curves(user, &hermite(1.0, 10.0), &hermite(0.0, -10.0)).unwrap();
     take_calls(&calls);

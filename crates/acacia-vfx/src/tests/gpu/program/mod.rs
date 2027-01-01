@@ -63,7 +63,7 @@ fn ops_keep_their_authored_order() {
 fn curves_reference_rows_of_the_lut_texture() {
     let mut effect = ParticleEffect::default();
     effect.initial.size =
-        ParticleValue::curve(Curve::from_keys(vec![CurveKey::new(0.0, 1.0), CurveKey::new(1.0, 0.0)]));
+        ParticleValue::curve(Curve::from_keys(vec![CurveKey::new(0.0, 1.0), CurveKey::new(1.0, 0.0)]).unwrap());
     let compiled = CompiledEffect::compile(&effect);
     let program = GpuProgram::encode(&compiled, &[], 0, ProgramRole::default()).expect("encodes");
     let size = &program.values[program.initial[2] as usize];
@@ -78,8 +78,8 @@ fn curves_reference_rows_of_the_lut_texture() {
 fn a_range_curve_reads_its_two_rows_with_its_multiplier() {
     let mut effect = ParticleEffect::default();
     effect.initial.lifetime = ParticleValue::RangeCurve {
-        min: Curve::from_pairs([(0.0, 1.0f32), (1.0, 1.0)]),
-        max: Curve::from_pairs([(0.0, 3.0f32), (1.0, 3.0)]),
+        min: Curve::from_pairs([(0.0, 1.0f32), (1.0, 1.0)]).unwrap(),
+        max: Curve::from_pairs([(0.0, 3.0f32), (1.0, 3.0)]).unwrap(),
         multiplier: 1.5,
         random: RandomMode::PerComponent,
     };

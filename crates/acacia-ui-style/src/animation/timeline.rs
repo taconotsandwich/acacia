@@ -12,7 +12,7 @@
 
 use std::sync::Arc;
 
-use acacia_curve::{CurveKey, Ease, ValueCurve};
+use acacia_curve::{CurveInterpolation, CurveKey, Ease, ValueCurve};
 use acacia_value::Value;
 
 use crate::animation::{AnimationTarget, Segment};
@@ -37,7 +37,7 @@ impl Track {
         }
         Some(Self {
             target: target.into(),
-            curve: ValueCurve::from_keys(keys),
+            curve: acacia_curve::engine::curve_from_unchecked_keys(keys, CurveInterpolation::Linear),
         })
     }
 
@@ -66,7 +66,7 @@ impl Track {
 
     /// The keys, in offset order.
     pub fn keys(&self) -> &[CurveKey<Value>] {
-        self.curve.as_keys().unwrap_or(&[])
+        acacia_curve::engine::curve_lossless_keys(&self.curve).unwrap_or(&[])
     }
 
     /// The movement `progress` through a run falls in, and how far into that

@@ -98,7 +98,7 @@ impl ParticleColor {
 
     /// Every number this color is authored with, for finiteness checks.
     pub(crate) fn authored_numbers(&self) -> Vec<f32> {
-        let gradient = |g: &Curve<Vec4>| -> Vec<f32> { g.keyframes().flat_map(|key| key.value.to_array()).collect() };
+        let gradient = |g: &Curve<Vec4>| -> Vec<f32> { g.keys().flat_map(|key| key.value.to_array()).collect() };
         match self {
             Self::Constant(color) => color.to_array().to_vec(),
             Self::Range { min, max, .. } => [min.to_array(), max.to_array()].concat(),

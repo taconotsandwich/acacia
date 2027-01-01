@@ -110,12 +110,13 @@ fn retarget_goal_chain_the_level_omits_reaches_its_goal() {
     for (bone, angle) in [(2, 0.4), (3, -1.2)] {
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
             bone_index: bone,
-            translations: Curve::new(Vec::new(), CurveInterpolation::Linear),
+            translations: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
             rotations: Curve::new(
                 vec![CurveKey::new(0.0, Quat::from_rotation_z(angle))],
                 CurveInterpolation::Linear,
-            ),
-            scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
+            )
+            .unwrap(),
+            scales: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
         });
     }
     let clip = crate::test_assets::load(&mut server, AssetId::new(), &clip);

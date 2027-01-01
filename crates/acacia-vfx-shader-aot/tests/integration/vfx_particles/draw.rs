@@ -295,7 +295,7 @@ fn cpu_and_gpu_trails_draw_the_same_pixels() {
     acacia_vfx::engine::effect::render_mut(&mut effect).mode = RenderMode::Trail;
     acacia_vfx::engine::effect::render_mut(&mut effect).trail.lifetime = 0.4;
     acacia_vfx::engine::effect::render_mut(&mut effect).trail.width =
-        ParticleValue::curve(Curve::from_pairs([(0.0, 1.5), (1.0, 0.25)]));
+        ParticleValue::curve(Curve::from_pairs([(0.0, 1.5), (1.0, 0.25)]).unwrap());
 
     let render_backend = |backend| {
         let (mut app, target, emitter, _) = spawn_draw_app(&gpu, &effect, backend, WorldTransform3D::default(), false);
