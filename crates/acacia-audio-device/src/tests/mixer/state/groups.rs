@@ -193,6 +193,7 @@ fn stopping_one_member_after_the_group_starts_keeps_other_members_playing() {
             fade: AudioFade::IMMEDIATE,
         })
         .unwrap();
+    render(&mut engine, 240);
     let output = render(&mut engine, 32);
     assert!(
         output

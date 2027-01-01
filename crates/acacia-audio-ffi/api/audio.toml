@@ -3037,6 +3037,7 @@ params = [
     { name = "fade_ms", type = "u32" },
     { name = "shape", type = "u8" },
 ]
+doc = "Shape 255 takes the authored fade-in of the snapshot."
 
 [[functions]]
 name = "acacia_audio_snapshot_deactivate"
@@ -3048,6 +3049,7 @@ params = [
     { name = "fade_ms", type = "u32" },
     { name = "shape", type = "u8" },
 ]
+doc = "Shape 255 takes the authored fade-out of the snapshot."
 
 [[functions]]
 name = "acacia_audio_snapshot_is_active"

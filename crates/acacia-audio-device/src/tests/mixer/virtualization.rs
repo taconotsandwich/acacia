@@ -96,7 +96,7 @@ fn virtual_oscillator_preserves_phase_and_resumes_without_restarting() {
     assert_eq!(high_monitor.read().state, AudioRenderState::Playing);
     assert_eq!(h.audio.voice_state(low), AudioPlaybackState::Virtualized);
     assert_eq!(low_monitor.position_seconds(), 13.0 / 48_000.0);
-    h.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
+    h.audio.stop_at(high, 0.into(), AudioFade::IMMEDIATE).unwrap();
     let resumed = h.render(11);
     assert_eq!(low_monitor.read().state, AudioRenderState::Playing);
     assert_eq!(h.audio.voice_state(low), AudioPlaybackState::Playing);
@@ -199,7 +199,7 @@ fn virtual_voices_skip_inserts_and_physical_slots_survive_slot_reuse() {
     h.audio.resume(high).unwrap();
     h.render(8);
     assert_eq!(blocks.load(Ordering::Relaxed), 1);
-    h.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
+    h.audio.stop_at(high, 0.into(), AudioFade::IMMEDIATE).unwrap();
     h.render(8);
     assert_eq!(blocks.load(Ordering::Relaxed), 2);
 }
@@ -323,7 +323,7 @@ fn virtual_state_is_published_with_device_consumption_and_can_be_promoted() {
     batch.finish();
     assert_eq!(monitor.read().state, AudioRenderState::Virtualized);
     assert_eq!(monitor.position_seconds(), 8.0 / 48_000.0);
-    h.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
+    h.audio.stop_at(high, 0.into(), AudioFade::IMMEDIATE).unwrap();
     h.render(8);
     assert_eq!(monitor.read().state, AudioRenderState::Virtualized);
     delivery.take(&mut batch);
@@ -359,7 +359,7 @@ fn virtual_resampling_keeps_fractional_phase_and_loop_history_for_promotion() {
                     reference.audio.voice_monitor(expected).unwrap().position_seconds()
                 );
             }
-            h.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
+            h.audio.stop_at(high, 0.into(), AudioFade::IMMEDIATE).unwrap();
             assert_eq!(h.render(13), reference.render(13), "rate={rate} looping={looping}");
         }
     }
@@ -390,6 +390,6 @@ fn virtual_stream_resampling_preserves_history_when_it_becomes_physical() {
         acacia_audio_pcm::engine::pcm_stream_completion(&actual).position_seconds(),
         acacia_audio_pcm::engine::pcm_stream_completion(&expected).position_seconds()
     );
-    h.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
+    h.audio.stop_at(high, 0.into(), AudioFade::IMMEDIATE).unwrap();
     assert_eq!(h.render(13), reference.render(13));
 }

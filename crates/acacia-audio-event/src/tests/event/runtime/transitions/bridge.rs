@@ -130,6 +130,7 @@ fn stopping_during_a_bridge_cancels_the_prepared_destination() {
     assert!(!h.events.cancel_transition(id).unwrap());
     h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
     h.tick();
+    h.render(240);
     assert!(h.render(512).iter().all(|value| *value == 0.0));
     h.tick();
     assert_eq!(h.events.state(id), EventState::Stopped);

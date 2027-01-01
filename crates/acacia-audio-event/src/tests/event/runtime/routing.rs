@@ -90,7 +90,7 @@ fn authored_sends_start_atomically_with_modulation_and_survive_restart() {
     assert_level(&h.render(8), 0.25);
     h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
     h.tick();
-    h.render(1);
+    h.render(240);
     h.tick();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();

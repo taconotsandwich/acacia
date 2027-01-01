@@ -121,7 +121,7 @@ fn step_mode_plays_the_next_entry_on_each_start_and_wraps_at_the_end() {
         level(&h.render(64), expected);
         h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
         h.tick();
-        h.render(64);
+        h.render(240);
         h.tick();
         assert_eq!(h.events.state(id), EventState::Stopped);
     }

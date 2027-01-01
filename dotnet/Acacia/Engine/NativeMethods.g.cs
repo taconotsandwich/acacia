@@ -13489,6 +13489,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Shape 255 takes the authored fade-in of the snapshot.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_snapshot_activate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_snapshot_activate_native(IntPtr name, int len, uint fade_ms, byte shape);
@@ -13512,6 +13513,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Shape 255 takes the authored fade-out of the snapshot.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_snapshot_deactivate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_snapshot_deactivate_native(IntPtr name, int len, uint fade_ms, byte shape);

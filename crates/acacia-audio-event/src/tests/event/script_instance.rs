@@ -466,7 +466,7 @@ fn the_default_handle_names_no_event() {
         assert!(is_released_error(none.volume(ctx)));
         assert!(is_released_error(none.set_volume(ctx, 0.5)));
         assert!(is_released_error(none.start(ctx, Quantization::Immediate)));
-        assert!(is_released_error(none.stop_default(ctx)));
+        assert!(is_released_error(none.stop(ctx, AudioFade::IMMEDIATE)));
         assert!(is_released_error(none.child(ctx)));
         assert!(is_released_error(none.on_marker(ctx, no_marker)));
         assert!(is_released_error(none.on_stopped(ctx, no_stop)));
@@ -558,31 +558,31 @@ fn create_play_and_release_lifecycle() {
 }
 
 #[test]
-fn a_stop_with_the_default_fade_fades_over_a_tenth_of_a_second() {
+fn a_stop_takes_the_fade_it_is_given() {
     let (mut rig, event_ref) = rig_with_event();
-    let (default_stop, explicit_stop) = rig.harness.ctx(rig.node, |ctx| {
+    let (faded, plain) = rig.harness.ctx(rig.node, |ctx| {
         let asset = Assets::load::<AudioEvent>(ctx, event_ref).unwrap();
-        let default_stop = Audio::play_event(ctx, &asset, &AudioEventPlayOptions::default()).unwrap();
-        let explicit_stop = Audio::play_event(ctx, &asset, &AudioEventPlayOptions::default()).unwrap();
-        (default_stop, explicit_stop)
+        let faded = Audio::play_event(ctx, &asset, &AudioEventPlayOptions::default()).unwrap();
+        let plain = Audio::play_event(ctx, &asset, &AudioEventPlayOptions::default()).unwrap();
+        (faded, plain)
     });
     rig.tick_audio(256);
     rig.harness.ctx(rig.node, |ctx| {
-        default_stop.stop_default(ctx).unwrap();
-        explicit_stop.stop(ctx, AudioFade::IMMEDIATE).unwrap();
+        faded.stop(ctx, AudioFade::linear(0.1)).unwrap();
+        plain.stop(ctx, AudioFade::IMMEDIATE).unwrap();
     });
-    // 4,800 frames are the tenth of a second: the unfaded stop is over after
-    // the first block, the default one only once the fade ran out.
+    // 4,800 frames are the tenth of a second: the plain stop is over after the
+    // first block, the other one only once its fade ran out.
     rig.tick_audio(2_400);
     rig.tick_audio(0);
     rig.harness.ctx(rig.node, |ctx| {
-        assert_eq!(explicit_stop.state(ctx).unwrap(), EventState::Stopped);
-        assert_eq!(default_stop.state(ctx).unwrap(), EventState::Stopping);
+        assert_eq!(plain.state(ctx).unwrap(), EventState::Stopped);
+        assert_eq!(faded.state(ctx).unwrap(), EventState::Stopping);
     });
     rig.tick_audio(4_800);
     rig.tick_audio(0);
     rig.harness.ctx(rig.node, |ctx| {
-        assert_eq!(default_stop.state(ctx).unwrap(), EventState::Stopped);
+        assert_eq!(faded.state(ctx).unwrap(), EventState::Stopped);
     });
 }
 

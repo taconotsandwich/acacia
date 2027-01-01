@@ -10,7 +10,7 @@ public class AudioSnapshotApiTests
     {
         Assert.Equal(
             "invalid audio event: unknown snapshot ''",
-            AudioExceptionTests.Refused<AudioError.InvalidEvent>(() => AudioMixer.ActivateSnapshot("", 0)).Message
+            AudioExceptionTests.Refused<AudioError.InvalidEvent>(() => AudioMixer.ActivateSnapshot("")).Message
         );
         Assert.Equal(
             "invalid audio event: unknown active snapshot ''",
@@ -19,8 +19,8 @@ public class AudioSnapshotApiTests
                 .Message
         );
         Assert.Throws<ArgumentException>(() => AudioMixer.ActivateSnapshot(" ", AudioFade.Immediate));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.ActivateSnapshot("room", float.NaN));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.DeactivateSnapshot("room", -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.ActivateSnapshot("room", AudioFade.Linear(float.NaN)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.DeactivateSnapshot("room", AudioFade.Linear(-1)));
         foreach (float seconds in new[] { float.NaN, -1f })
         {
             var fade = new AudioFade { Seconds = seconds };

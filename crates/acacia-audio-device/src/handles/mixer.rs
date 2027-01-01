@@ -1,19 +1,22 @@
-//! How a script finds the buses and VCAs of the mixer.
+//! How a script finds the buses and VCAs of the mixer, and blends snapshot
+//! assets.
 
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioBusId, AudioError};
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal;
-use acacia_script_host::ctx::ScriptCtx;
+use acacia_script_host::ctx::{AssetHandle, ScriptCtx};
 
 use super::sealed::Sealed;
 use super::{AudioBus, AudioVca};
 use crate::AudioMixer;
-use crate::engine::access::read_mixer;
+use crate::engine::access::{read_mixer, resolve_loaded_asset, write_mixer};
 
 impl Sealed for AudioMixer {}
 
-/// The bus and VCA lookups of [`AudioMixer`], the Rust twins of the statics on
-/// C# `AudioMixer`. The lookups that take the context read the `AudioMixer`
-/// resource.
+/// The bus and VCA lookups of [`AudioMixer`] and its calls that take a snapshot
+/// asset, the Rust twins of the statics on C# `AudioMixer`. The calls that take
+/// the context use the `AudioMixer` resource.
 pub trait AudioMixerScriptExt: Sealed {
     /// The master bus every other bus ends in.
     fn master_bus() -> AudioBus;
@@ -44,6 +47,22 @@ pub trait AudioMixerScriptExt: Sealed {
 
     /// Every VCA.
     fn get_all_vcas(ctx: &ScriptCtx<'_>) -> Result<Vec<AudioVca>, AudioError>;
+
+    /// Register `snapshot` and blend it in, over its authored fade-in unless
+    /// `fade` gives another one.
+    fn activate_snapshot_asset(
+        ctx: &mut ScriptCtx<'_>,
+        snapshot: &AssetHandle<AudioSnapshot>,
+        fade: impl Into<Option<AudioFade>>,
+    ) -> Result<(), AudioError>;
+
+    /// Blend `snapshot` out, over its authored fade-out unless `fade` gives
+    /// another one.
+    fn deactivate_snapshot_asset(
+        ctx: &mut ScriptCtx<'_>,
+        snapshot: &AssetHandle<AudioSnapshot>,
+        fade: impl Into<Option<AudioFade>>,
+    ) -> Result<(), AudioError>;
 }
 
 impl AudioMixerScriptExt for AudioMixer {
@@ -99,5 +118,26 @@ impl AudioMixerScriptExt for AudioMixer {
         read_mixer(ctx, |mixer| {
             Ok(mixer.vcas().iter().map(|vca| AudioVca::of(vca.id)).collect())
         })
+    }
+
+    fn activate_snapshot_asset(
+        ctx: &mut ScriptCtx<'_>,
+        snapshot: &AssetHandle<AudioSnapshot>,
+        fade: impl Into<Option<AudioFade>>,
+    ) -> Result<(), AudioError> {
+        let snapshot = resolve_loaded_asset(snapshot, "snapshot")?;
+        write_mixer(ctx, |mixer| {
+            mixer.register_snapshot(&snapshot)?;
+            mixer.activate_snapshot(&snapshot.name, fade)
+        })
+    }
+
+    fn deactivate_snapshot_asset(
+        ctx: &mut ScriptCtx<'_>,
+        snapshot: &AssetHandle<AudioSnapshot>,
+        fade: impl Into<Option<AudioFade>>,
+    ) -> Result<(), AudioError> {
+        let snapshot = resolve_loaded_asset(snapshot, "snapshot")?;
+        write_mixer(ctx, |mixer| mixer.deactivate_snapshot(&snapshot.name, fade))
     }
 }

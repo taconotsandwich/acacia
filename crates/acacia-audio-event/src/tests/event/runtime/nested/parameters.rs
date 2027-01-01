@@ -90,7 +90,7 @@ fn nested_parameter_inheritance_drives_audio_and_restores_child_base() {
     level(&h.render(16), 0.25);
     h.events.stop(root, AudioFade::IMMEDIATE).unwrap();
     h.tick();
-    h.render(1);
+    h.render(240);
     h.tick();
     assert!(h.events.instance(child).is_none());
     h.events.start(root, Quantization::Immediate).unwrap();

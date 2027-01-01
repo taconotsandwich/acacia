@@ -171,6 +171,7 @@ fn stopping_the_monitor_ends_the_voice_and_frees_the_ring() {
 
     rig.input.stop_monitor(&mut rig.audio, AudioFade::IMMEDIATE).unwrap();
     rig.apply_commands();
+    rig.render(240, 1);
     let output = rig.render(BLOCK, 1);
 
     assert_eq!(monitor_voice(&rig.input), None);
@@ -404,6 +405,7 @@ fn monitor_budget_rejection_preserves_the_previous_monitor_and_retires_after_rec
     assert_eq!(rig.render(BLOCK, 1), vec![0.25; BLOCK]);
     rig.input.stop_monitor(&mut rig.audio, AudioFade::IMMEDIATE).unwrap();
     rig.apply_commands();
+    rig.render(240, 1);
     acacia_audio_io::engine::lock_input_session(&rig.input).reap_monitor();
     assert_eq!(memory.usage(None).reserved_bytes, bytes);
     rig.mixer.drain_reclaims();

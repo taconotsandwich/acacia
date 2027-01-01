@@ -144,7 +144,10 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         }
     }
 
-    /// <summary>Stop this voice, optionally fading out over the given duration in seconds.</summary>
+    /// <summary>
+    /// Stops at once, with a few milliseconds of ramp so that it does not click, or fades out over
+    /// <paramref name="fadeSeconds"/>.
+    /// </summary>
     public void Stop(float fadeSeconds = 0f) => Stop(AudioFade.Linear(fadeSeconds));
 
     public void Stop(AudioFade fade)

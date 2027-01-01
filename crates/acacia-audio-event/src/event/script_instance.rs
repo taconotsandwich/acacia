@@ -390,11 +390,6 @@ impl AudioEventInstance {
         self.write_events(ctx, |events, id| events.stop(id, fade))
     }
 
-    /// Stop playback with the default fade, linear over a tenth of a second.
-    pub fn stop_default(&self, ctx: &mut ScriptCtx<'_>) -> Result<(), AudioError> {
-        self.stop(ctx, AudioFade::linear(0.1))
-    }
-
     /// Trigger an authored transition by name. `None` uses the event's
     /// authored late-stream policy.
     pub fn trigger_transition(

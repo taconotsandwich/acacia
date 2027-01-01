@@ -374,7 +374,7 @@ fn a_virtual_voice_reads_zero_and_its_level_again_on_return() {
     let quieter = 0.25 * FRAC_1_SQRT_2;
     assert_reads(&mix.reading(high), FRAC_1_SQRT_2, quieter, quieter);
 
-    mix.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
+    mix.audio.stop_at(high, 0.into(), AudioFade::IMMEDIATE).unwrap();
     mix.render(BLOCK);
     assert_reads(&mix.reading(low), FRAC_1_SQRT_2, level, level);
 }

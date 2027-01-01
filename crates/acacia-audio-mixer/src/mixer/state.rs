@@ -116,6 +116,10 @@ pub struct ActiveVoice {
     pub fade: FadeState,
     pub seek_ramp: FadeState,
     pub transition_out: bool,
+    /// Whether any block of this voice was mixed.
+    pub sounded: bool,
+    /// Whether this is only the ramp of a stop that was already reported.
+    pub cut: bool,
     pub pending_seek: Option<playhead::PendingSeek>,
     pub start_at: Option<acacia_audio_clock::AudioScheduledTime>,
     pub pending_stop: Option<stop::PendingStop>,
@@ -134,6 +138,9 @@ impl ActiveVoice {
         }
     }
     pub(crate) fn report(&self, state: acacia_audio_core::AudioRenderState, sample: u64) {
+        if self.cut {
+            return;
+        }
         if state.is_terminal() {
             if let Some(group) = &self.group_start {
                 if state == acacia_audio_core::AudioRenderState::Rejected {

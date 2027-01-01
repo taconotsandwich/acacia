@@ -304,7 +304,7 @@ fn compensation_tracks_physical_slots_when_retained_voice_indices_exceed_the_bud
     assert_eq!(h.audio.voice_state(low), AudioPlaybackState::Virtualized);
     assert_eq!(h.mixer.latency_compensation().state, LatencyCompensationState::Active);
     for voice in high {
-        h.audio.stop(voice, AudioFade::IMMEDIATE).unwrap();
+        h.audio.stop_at(voice, 0.into(), AudioFade::IMMEDIATE).unwrap();
     }
     assert_eq!(h.render::<8>(), [0.0; 8]);
     assert_eq!(h.render::<1>(), [0.25]);

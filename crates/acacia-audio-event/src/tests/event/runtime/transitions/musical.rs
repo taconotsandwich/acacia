@@ -102,6 +102,7 @@ fn cancellation_before_a_retimed_fade_releases_the_retained_grid() {
     h.beat.set_bpm(60.0).unwrap();
     h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
     h.tick();
+    h.render(240);
     assert!(h.render(50_000).iter().all(|value| *value == 0.0));
     h.tick();
     assert_eq!(h.events.state(id), EventState::Stopped);

@@ -62,7 +62,7 @@ fn promotion_does_not_replay_insert_history_and_preserves_effect_parameters() {
     assert_eq!(h.render(4), [0.0; 8]);
     let high = h.tone(255);
     render_without_memory_operations(&mut h, &mut [0.0; 64]);
-    h.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
+    h.audio.stop_at(high, 0.into(), AudioFade::IMMEDIATE).unwrap();
     let mut promoted = [0.0; 128];
     render_without_memory_operations(&mut h, &mut promoted);
     for (frame, stereo) in promoted.as_chunks::<2>().0.iter().enumerate() {
@@ -157,7 +157,7 @@ fn custom_spatializer_history_is_reset_once_when_demoted() {
         resets.load(Ordering::Relaxed),
         acacia_audio_spatial::spatial::listeners::MAX_LISTENERS
     );
-    h.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
+    h.audio.stop_at(high, 0.into(), AudioFade::IMMEDIATE).unwrap();
     assert_eq!(h.render(1), [0.0; 2]);
     assert_eq!(
         resets.load(Ordering::Relaxed),
@@ -194,7 +194,9 @@ fn promotion_clears_compensation_history_even_if_the_intervening_voice_starves()
         })
         .unwrap();
     assert_eq!(h.render(32), [0.0; 64]);
-    h.audio.stop(pcm_stream_voice(&high), AudioFade::IMMEDIATE).unwrap();
+    h.audio
+        .stop_at(pcm_stream_voice(&high), 0.into(), AudioFade::IMMEDIATE)
+        .unwrap();
     let mut promoted = [0.0; 32];
     render_without_memory_operations(&mut h, &mut promoted);
     assert_eq!(promoted, [0.0; 32]);

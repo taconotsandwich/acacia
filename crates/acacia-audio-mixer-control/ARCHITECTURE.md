@@ -33,7 +33,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `control::effect_control`, `control::handles`, `control::effects` | `EffectControl`, `EffectParameters`, `AudioEffectLoadState`; add, move, remove, bypass and cost queries by `AudioEffect`; slot replacement |
 | `control::impulse_response`, `control::preset` | `PendingImpulse` and `update_impulse_responses` (`convolution`); `apply_preset` and its asset `loading` |
 | `control::routing`, `control::modulation`, `control::automation` | Sends and `Sidechain` settings; bus modulators; bus automation |
-| `control::snapshots`, `control::compensation` | Snapshot registration, activation and `update_snapshots`; `set_latency_compensation` |
+| `control::snapshots`, `control::compensation` | Snapshot registration, activation (over the authored fades unless one is passed) and `update_snapshots`; `set_latency_compensation` |
 | `control::spectrum`, `control::constant_q`, `control::onset`, `control::loudness`, `control::envelope` | Analysis taps per bus; spectrum, constant-Q and onset need `analysis` |
 | `control::pcm`, `control::capture` | `subscribe_pcm`, `start_recording`, `reap_pcm`; WAV bus capture (`wav`) |
 | `control::internal` | `AudioMixerInternal`: every call that takes a bus, VCA, effect or automation id, graph reset, bus inspection, snapshot events and updates, latency and sample rate, impulse response updates, PCM reaping, memory and render resources, and the bus structure edits, for engine crates |

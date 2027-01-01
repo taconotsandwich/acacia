@@ -109,6 +109,32 @@ fn snapshot_fade_continues_on_the_audio_clock_and_preserves_base_volume() {
 }
 
 #[test]
+fn a_snapshot_blends_over_its_authored_fades_unless_one_is_passed() {
+    let level = |db: f32| 10.0_f32.powf(db / 20.0);
+    let mut h = Harness::new(32);
+    h.play();
+    let mut room = snapshot("room", -12.0, 1.0);
+    room.fade_out_seconds = 0.5;
+    h.mixer.register_snapshot(&room).unwrap();
+
+    h.mixer.activate_snapshot("room", None).unwrap();
+    h.mixer.update_snapshots().unwrap();
+    let output = h.render(1_001);
+    assert!((output[500] - level(-6.0)).abs() < 1e-6);
+    assert!((output[1_000] - level(-12.0)).abs() < 1e-6);
+
+    h.mixer.deactivate_snapshot("room", None).unwrap();
+    h.mixer.update_snapshots().unwrap();
+    let output = h.render(501);
+    assert!((output[250] - level(-6.0)).abs() < 1e-6);
+    assert!((output[500] - 1.0).abs() < 1e-6);
+
+    h.mixer.activate_snapshot("room", AudioFade::IMMEDIATE).unwrap();
+    h.mixer.update_snapshots().unwrap();
+    assert!((h.render(1)[0] - level(-12.0)).abs() < 1e-6);
+}
+
+#[test]
 fn highest_priority_snapshot_wins_and_removing_it_restores_the_lower_one() {
     let mut h = Harness::new(32);
     h.play();

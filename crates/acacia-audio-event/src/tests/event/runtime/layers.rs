@@ -154,6 +154,7 @@ fn queue_saturation_retries_the_whole_group_without_partial_starts() {
         h.render(1);
     }
     assert_eq!(h.events.state(id), EventState::Stopped);
+    h.render(240);
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     level(&h.render(8), 0.375);

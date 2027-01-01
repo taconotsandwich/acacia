@@ -95,11 +95,13 @@ reclaim queue drops retired objects off the audio thread.
    runs library initializers and is `unsafe`.
 7. A real-time bus capture drops and counts frames when its ring is full;
    only manual rendering waits for the writer.
-8. One ASIO driver is loaded at a time, and its input and output streams
-   share it. Its callback only tries locks, and plays silence on a miss.
+8. One ASIO driver at a time serves input and output. Its callback only
+   tries locks, and plays silence on a miss.
 9. A device id starts with the `AudioBackend` name; `device_id` alone
    turns it into the id `cpal` uses. The project spatializer is `panning` or
    `hrtf`; one a plugin registers is chosen on the running device.
+10. A plain stop is reported at once; the sound ramps for 5 ms (`cut`) in a
+    slot a new voice can take. A scheduled stop cuts on its sample.
 
 ## Dependencies
 
@@ -129,8 +131,7 @@ reclaim queue drops retired objects off the audio thread.
 - `asio`: the ASIO host; `jack`, `pipewire`, `pulseaudio`: the matching
   `cpal` hosts; turned on by `acacia-audio-io` and `acacia-audio-event`.
 - `dimension-2d`, `dimension-3d`: source components and node descriptors.
-- `web-worklet`, `server`: carry no code here; `acacia-audio-io`,
-  `acacia-audio-device` and `acacia-audio-event` forward them.
+- `web-worklet`, `server`: no code here; the io, device and event crates forward them.
 - `test-support`: makes engine internals public; turned on by the
   `test-support` features of the capture, io, mixer-control, device,
   event and ffi crates.
@@ -141,9 +142,8 @@ reclaim queue drops retired objects off the audio thread.
   `proptest` and `insta`: analysis, backend (ASIO on a fake driver),
   commands, components, config schemas, effect chains, event ducking,
   parameters and snapshots, input rings, mixer buses, topology, snapshot
-  ramps, captures, compensation, graph memory and clips, mixer state (command
-  limits, reclaims, bus presets, HDR windows, reverb zones, tape progress,
-  time stretch), spatial rendering, streams and voices;
+  ramps, captures, compensation, graph memory and clips, mixer state,
+  spatial rendering, streams and voices;
   `benches/constant_q.rs` (`analysis`, `test-support`).
 - Steps: `breadth.acacia-audio-mixer.full`, `isolation.audio-backend-tests-check`, `formal.reachability.benchmark-workloads`, and `isolation.audio-{default,2d,3d,ffi,wasm}-lint`.
 

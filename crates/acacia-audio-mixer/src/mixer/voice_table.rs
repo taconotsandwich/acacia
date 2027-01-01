@@ -59,6 +59,15 @@ impl VoiceTable {
             return TableInsert::Inserted;
         }
 
+        if let Some(slot) = self
+            .slots
+            .iter_mut()
+            .find(|slot| slot.as_ref().is_some_and(|voice| voice.cut))
+        {
+            let cut = slot.replace(voice).expect("matched slot contains a voice");
+            return TableInsert::Evicted(cut);
+        }
+
         let Some((index, lowest)) = self
             .slots
             .iter()

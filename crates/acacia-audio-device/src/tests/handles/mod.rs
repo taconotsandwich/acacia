@@ -23,6 +23,7 @@ mod automation;
 mod bank;
 mod bus;
 mod effect;
+mod mixer;
 mod voice;
 
 /// A world with an `Audio` and an `AudioMixer`, and the engine that renders

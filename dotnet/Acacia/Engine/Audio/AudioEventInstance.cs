@@ -464,7 +464,11 @@ public sealed partial class AudioEventInstance : IDisposable
         );
     }
 
-    public void Stop(float fadeSeconds = 0.1f) => Stop(AudioFade.Linear(fadeSeconds));
+    /// <summary>
+    /// Stops at once, with a few milliseconds of ramp so that it does not click, or fades out over
+    /// <paramref name="fadeSeconds"/>.
+    /// </summary>
+    public void Stop(float fadeSeconds = 0f) => Stop(AudioFade.Linear(fadeSeconds));
 
     /// <summary>Trigger a matching transition. A null policy uses the event definition.</summary>
     public unsafe void TriggerTransition(AudioTransition transition, AudioTransitionLatePolicy? latePolicy = null)

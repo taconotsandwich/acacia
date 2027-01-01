@@ -88,7 +88,7 @@ fn nested_bus_inheritance_routes_audio_and_changes_only_between_starts() {
     level(&h.render(16), 0.25); // Inherited 0.5 bus times child's own 0.5 insert.
     h.events.stop(root, AudioFade::IMMEDIATE).unwrap();
     h.tick();
-    h.render(1);
+    h.render(240);
     h.tick();
     h.events.set_inherit_bus(root, false).unwrap();
     h.events.start(root, Quantization::Immediate).unwrap();

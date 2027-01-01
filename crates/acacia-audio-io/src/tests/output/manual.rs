@@ -291,8 +291,9 @@ fn stop_reuses_consumed_delivery_storage_without_budget_headroom() {
     sender
         .try_send(RuntimeAudioCommand {
             generation: control.current_generation(),
-            command: AudioCommand::StopVoice {
+            command: AudioCommand::StopVoiceAt {
                 voice_id: AudioVoiceId::from_raw(1),
+                at: 0.into(),
                 fade: acacia_audio_clock::AudioFade::IMMEDIATE,
             },
         })

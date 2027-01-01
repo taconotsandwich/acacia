@@ -118,6 +118,8 @@ impl AudioState {
         self.send_control(AudioCommand::KeyOffVoice { voice_id })
     }
 
+    /// Stop a voice over `fade`. Without one it stops at once, with a few
+    /// milliseconds of ramp so that it does not click.
     pub fn stop(&mut self, voice_id: AudioVoiceId, fade: AudioFade) -> Result<(), AudioError> {
         fade.validate()?;
         self.send_control(AudioCommand::StopVoice { voice_id, fade })?;

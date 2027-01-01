@@ -506,57 +506,61 @@ public static unsafe partial class AudioMixer
         );
     }
 
+    /// <summary>
+    /// Registers a snapshot and blends it in, over its authored fade-in unless <paramref name="fade"/> gives another
+    /// one.
+    /// </summary>
     public static void ActivateSnapshot(AudioSnapshotAsset snapshot, AudioFade? fade = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        AudioFade transition = fade ?? AudioFade.Linear(snapshot.FadeInSeconds);
-        _ = AudioGuards.FadeMilliseconds(transition, nameof(fade));
+        _ = SnapshotFade(fade);
         string name = snapshot.Name;
         RegisterSnapshot(snapshot);
-        ActivateSnapshot(name, transition);
+        ActivateSnapshot(name, fade);
     }
 
-    public static void ActivateSnapshot(string name, float fadeSeconds = 0.5f) =>
-        ActivateSnapshot(name, AudioFade.Linear(fadeSeconds));
-
-    public static unsafe void ActivateSnapshot(string name, AudioFade fade)
+    /// <summary>
+    /// Blends a registered snapshot in, over its authored fade-in unless <paramref name="fade"/> gives another one.
+    /// </summary>
+    public static unsafe void ActivateSnapshot(string name, AudioFade? fade = null)
     {
         ArgumentNullException.ThrowIfNull(name);
-        uint milliseconds = AudioGuards.FadeMilliseconds(fade, nameof(fade));
+        (uint milliseconds, byte shape) = SnapshotFade(fade);
         AudioGuards.RequireEvent(name.Length != 0, "unknown snapshot ''");
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
         fixed (byte* data = bytes)
             AudioInterop.Check(
-                NativeMethods.acacia_audio_snapshot_activate(
-                    (IntPtr)data,
-                    bytes.Length,
-                    milliseconds,
-                    (byte)fade.Shape
-                ),
+                NativeMethods.acacia_audio_snapshot_activate((IntPtr)data, bytes.Length, milliseconds, shape),
                 "Audio snapshot activation failed"
             );
     }
 
-    public static void DeactivateSnapshot(string name, float fadeSeconds = 0.5f) =>
-        DeactivateSnapshot(name, AudioFade.Linear(fadeSeconds));
+    /// <summary>
+    /// Blends a snapshot out, over its authored fade-out unless <paramref name="fade"/> gives another one.
+    /// </summary>
+    public static void DeactivateSnapshot(AudioSnapshotAsset snapshot, AudioFade? fade = null)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        DeactivateSnapshot(snapshot.Name, fade);
+    }
 
-    public static unsafe void DeactivateSnapshot(string name, AudioFade fade)
+    /// <inheritdoc cref="DeactivateSnapshot(AudioSnapshotAsset, AudioFade?)"/>
+    public static unsafe void DeactivateSnapshot(string name, AudioFade? fade = null)
     {
         ArgumentNullException.ThrowIfNull(name);
-        uint milliseconds = AudioGuards.FadeMilliseconds(fade, nameof(fade));
+        (uint milliseconds, byte shape) = SnapshotFade(fade);
         AudioGuards.RequireEvent(name.Length != 0, "unknown active snapshot ''");
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
         fixed (byte* data = bytes)
             AudioInterop.Check(
-                NativeMethods.acacia_audio_snapshot_deactivate(
-                    (IntPtr)data,
-                    bytes.Length,
-                    milliseconds,
-                    (byte)fade.Shape
-                ),
+                NativeMethods.acacia_audio_snapshot_deactivate((IntPtr)data, bytes.Length, milliseconds, shape),
                 "Audio snapshot deactivation failed"
             );
     }
+
+    /// <summary>Shape 255 leaves the fade to the snapshot.</summary>
+    private static (uint Milliseconds, byte Shape) SnapshotFade(AudioFade? fade) =>
+        fade is { } chosen ? (AudioGuards.FadeMilliseconds(chosen, nameof(fade)), (byte)chosen.Shape) : (0, byte.MaxValue);
 
     public static unsafe bool IsSnapshotActive(string name)
     {

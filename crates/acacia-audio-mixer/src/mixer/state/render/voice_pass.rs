@@ -162,6 +162,7 @@ impl MixerEngine {
             if bus.is_some() {
                 let rendered_samples = finished.map_or(sample_count, |frames| frames * channels);
                 let voice = slot.as_mut().expect("rendered voice");
+                voice.sounded = true;
                 mix_rendered_voice(
                     voice,
                     buses,
@@ -211,7 +212,7 @@ fn mix_rendered_voice(
     compensation: Option<&mut LatencyCompensation>,
     windows: VoiceWindows<'_>,
 ) {
-    for tap in voice.pcm.iter_mut().flatten() {
+    for tap in voice.pcm.iter_mut().flatten().filter(|_| !voice.cut) {
         tap.analyze(
             &scratch.processed[..shape.sample_count],
             shape.channels,

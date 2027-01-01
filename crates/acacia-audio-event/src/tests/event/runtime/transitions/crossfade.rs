@@ -155,7 +155,7 @@ fn crossfade_keeps_its_deadline_when_a_destination_must_be_virtual() {
     assert!(h.engine.active_voices.contains_key(&unrelated));
     assert_eq!(h.events.transition_status(id).unwrap().unwrap().start_sample, Some(50));
     assert!((h.events.timeline_position(id) - (0.75 + 166.0 / 48_000.0)).abs() < 1e-8);
-    h.audio.stop(unrelated, AudioFade::IMMEDIATE).unwrap();
+    h.audio.stop_at(unrelated, 0.into(), AudioFade::IMMEDIATE).unwrap();
     for value in h.render(96) {
         near(value, 0.5 * std::f32::consts::FRAC_1_SQRT_2);
     }

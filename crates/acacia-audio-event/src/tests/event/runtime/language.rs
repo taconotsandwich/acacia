@@ -111,7 +111,7 @@ fn assert_level(h: &mut Harness, amplitude: f32) {
 fn finish(h: &mut Harness, event: AudioEventId) {
     h.events.stop(event, AudioFade::default()).unwrap();
     h.tick();
-    h.render(64);
+    h.render(240);
     h.tick();
     assert_eq!(h.events.state(event), EventState::Stopped);
 }

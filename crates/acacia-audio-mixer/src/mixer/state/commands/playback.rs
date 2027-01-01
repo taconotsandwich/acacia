@@ -11,7 +11,7 @@ impl MixerEngine {
             }
             AudioCommand::StopVoice { voice_id, fade } => {
                 let sample = self.clock.current_samples();
-                self.stop_voice(voice_id, fade, sample);
+                self.request_stop(voice_id, fade, sample);
             }
             AudioCommand::StopVoiceAt { voice_id, at, fade } => {
                 self.stop_voice_at(voice_id, at, fade);
