@@ -1,6 +1,6 @@
 use acacia_app::RenderLayerMask;
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
-use acacia_core::{AssetId, Entity, Vector2};
+use acacia_core::{AssetId, Entity, Vector2, Vector2Int};
 use acacia_ecs::{World, WorldTransform2D};
 use acacia_render::camera::AcaciaRenderer2DId;
 use acacia_render::{
@@ -528,7 +528,7 @@ fn pixel_perfect_viewport_camera_sets_render_extent_exact_letterbox_pixels_and_c
     world.insert_resource(ScreenSize::new(1366, 768));
     let authored = Camera2D::default()
         .with_scaling_mode(crate::PixelScalingMode::PixelPerfectViewport)
-        .with_reference_resolution(glam::UVec2::new(320, 180))
+        .with_reference_resolution(Vector2Int::new(320, 180))
         .with_framing_mode(crate::PixelFramingMode::Letterbox)
         .with_background_color(BACKGROUND);
     let entity = spawn_camera(&mut world, authored, Vec2::ZERO);
@@ -568,7 +568,7 @@ fn camera2d_render_output_inherits_project_default_upscale_filter_and_respects_o
     });
     let base = Camera2D::default()
         .with_scaling_mode(crate::PixelScalingMode::PixelPerfectViewport)
-        .with_reference_resolution(glam::UVec2::new(320, 180));
+        .with_reference_resolution(Vector2Int::new(320, 180));
     let inherited_entity = spawn_camera(&mut world, base, Vec2::ZERO);
     let override_cam = base.with_upscale_filter(Some(PixelUpscaleFilter::Nearest));
     let override_entity = spawn_camera(&mut world, override_cam, Vec2::ZERO);

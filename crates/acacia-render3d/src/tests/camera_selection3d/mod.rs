@@ -224,14 +224,18 @@ fn active_camera_frustum_uses_current_3d_view_and_rejects_2d() {
 
     // Without CurrentRenderView, falls back to canonical render_camera_3d.
     let (render_frustum, view_proj) = render_camera_3d_frustum(&world);
-    assert_eq!(view_proj, camera.projection_matrix() * camera.view_matrix(&transform));
+    assert_eq!(
+        view_proj,
+        (camera.view_matrix(&transform) * camera.projection_matrix()).to_glam()
+    );
     assert_eq!(render_frustum, camera.frustum(&transform));
     assert_eq!(active_camera_frustum(&world).unwrap(), render_frustum);
 
     // With World3D view, uses unjittered_view_projection.
     let mut view = crate::current_render_view_from_camera_3d(entity, &camera, &transform, None);
     view.jitter = glam::Vec2::new(0.01, -0.02);
-    view.view_projection = view.jitter_projection(camera.projection_matrix()) * camera.view_matrix(&transform);
+    view.view_projection =
+        view.jitter_projection(camera.projection_matrix().to_glam()) * camera.view_matrix(&transform).to_glam();
     world.insert_resource(view);
     assert_eq!(
         active_camera_frustum(&world).unwrap(),

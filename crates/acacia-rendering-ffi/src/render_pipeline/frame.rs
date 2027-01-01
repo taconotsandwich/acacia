@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
 
@@ -292,7 +293,8 @@ pub unsafe extern "C" fn acacia_render_pipeline_frame_cull(
             return StatusCode::InvalidArgument;
         }
 
-        let mut params = CullingParams::new(view, projection).with_culling_mask(culling_mask.into());
+        let mut params =
+            CullingParams::new(view.to_script(), projection.to_script()).with_culling_mask(culling_mask.into());
         if let Some(kind) = parsed_kind {
             params = params.with_kind(kind);
         }

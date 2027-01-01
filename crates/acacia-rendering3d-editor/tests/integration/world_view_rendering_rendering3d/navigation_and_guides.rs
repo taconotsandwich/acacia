@@ -156,7 +156,7 @@ fn rect_light_guide_outlines_the_light_at_its_size() {
             r.app.world.add_component(
                 entity,
                 acacia_light3d::RectLight::default()
-                    .with_size(glam::Vec2::splat(size))
+                    .with_size(Vector2::splat(size))
                     .unwrap(),
             )
         })

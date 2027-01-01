@@ -1,5 +1,6 @@
 use super::*;
 use crate::ffi_types::{FfiDiscLight, FfiLightBakeMode, FfiRectLight};
+use acacia_core::Vector2;
 
 /// The getter of a value an area light derives.
 type Derived = for<'a> extern "C" fn(FfiEntity, Out<'a, f32>) -> StatusCode;
@@ -50,7 +51,7 @@ fn rect_light_round_trips_its_shape_and_derives_luminance_and_range() {
             RectLight::default()
                 .with_intensity(data.intensity)
                 .unwrap()
-                .with_size(glam::Vec2::new(data.size_x, data.size_y))
+                .with_size(Vector2::new(data.size_x, data.size_y))
                 .unwrap()
                 .range()
         };

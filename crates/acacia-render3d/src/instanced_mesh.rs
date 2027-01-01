@@ -6,17 +6,15 @@ use std::sync::Arc;
 
 use acacia_app::{SortLayer, SortOrder};
 use acacia_binary::Value;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Matrix4x4, ShadowCastingMode};
 use acacia_derive::Component;
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
 use acacia_node::{DescriptorField, NodeComponentRegistry, NodeError};
-use glam::Mat4;
 
 use crate::components::MaterialId;
 use crate::mesh_ref::{MeshRef, MeshRefParts};
 use crate::runtime_mesh::RuntimeMeshHandle;
-use acacia_core::ShadowCastingMode;
 use acacia_node::node_component::reject_legacy_casts_shadows;
 
 mod sync;
@@ -138,7 +136,7 @@ pub struct InstancedMeshRenderer {
     pub(crate) runtime_mesh: Option<RuntimeMeshHandle>,
     /// Per-instance transform matrices, populated at runtime by scripts.
     #[node_component(skip)]
-    pub(crate) transforms: Vec<Mat4>,
+    pub(crate) transforms: Vec<Matrix4x4>,
     /// Drawn prefix length (`0..=transforms.len()`).
     #[node_component(skip)]
     pub(crate) visible_count: usize,
@@ -334,7 +332,7 @@ impl InstancedMeshRenderer {
     /// device with a smaller storage buffer binding limit may hold fewer; a
     /// batch that exceeds the device limit is skipped with an error log while
     /// the rest of the scene continues drawing.
-    pub fn set_transforms(&mut self, transforms: &[Mat4]) -> Result<(), InstancedMeshError> {
+    pub fn set_transforms(&mut self, transforms: &[Matrix4x4]) -> Result<(), InstancedMeshError> {
         check_set_transforms(transforms)?;
         apply_set_transforms(self, transforms.to_vec());
         Ok(())
@@ -342,21 +340,21 @@ impl InstancedMeshRenderer {
 
     /// Overwrite a contiguous slice of instance transforms starting at `start`
     /// without changing [`Self::instance_count`] or [`Self::visible_count`].
-    pub fn set_transforms_range(&mut self, start: usize, transforms: &[Mat4]) -> Result<(), InstancedMeshError> {
+    pub fn set_transforms_range(&mut self, start: usize, transforms: &[Matrix4x4]) -> Result<(), InstancedMeshError> {
         check_set_transforms_range(self.transforms.len(), start, transforms)?;
         apply_set_transforms_range(self, start, transforms);
         Ok(())
     }
 
     /// Overwrite one instance transform at `index`.
-    pub fn set_transform(&mut self, index: usize, transform: Mat4) -> Result<(), InstancedMeshError> {
+    pub fn set_transform(&mut self, index: usize, transform: Matrix4x4) -> Result<(), InstancedMeshError> {
         let validated = check_set_transform(self.transforms.len(), index, transform)?;
         apply_set_transform(self, index, validated);
         Ok(())
     }
 
     /// Read the stored instance transform at `index`.
-    pub fn get_transform(&self, index: usize) -> Result<Mat4, InstancedMeshError> {
+    pub fn get_transform(&self, index: usize) -> Result<Matrix4x4, InstancedMeshError> {
         let count = self.transforms.len();
         self.transforms
             .get(index)
@@ -422,7 +420,7 @@ pub(crate) fn apply_set_visible_count(target: &mut InstancedMeshRenderer, visibl
 }
 
 /// Pure validation for [`InstancedMeshRenderer::set_transforms`].
-pub(crate) fn check_set_transforms(transforms: &[Mat4]) -> Result<(), InstancedMeshError> {
+pub(crate) fn check_set_transforms(transforms: &[Matrix4x4]) -> Result<(), InstancedMeshError> {
     if transforms.len() > MAX_INSTANCED_MESH_INSTANCES {
         return Err(InstancedMeshError::InstanceLimitExceeded {
             count: transforms.len(),
@@ -438,7 +436,7 @@ pub(crate) fn check_set_transforms(transforms: &[Mat4]) -> Result<(), InstancedM
 }
 
 /// Infallible apply for [`InstancedMeshRenderer::set_transforms`].
-pub(crate) fn apply_set_transforms(target: &mut InstancedMeshRenderer, transforms: Vec<Mat4>) {
+pub(crate) fn apply_set_transforms(target: &mut InstancedMeshRenderer, transforms: Vec<Matrix4x4>) {
     target.visible_count = transforms.len();
     target.transforms = transforms;
 }
@@ -447,7 +445,7 @@ pub(crate) fn apply_set_transforms(target: &mut InstancedMeshRenderer, transform
 pub(crate) fn check_set_transforms_range(
     count: usize,
     start: usize,
-    transforms: &[Mat4],
+    transforms: &[Matrix4x4],
 ) -> Result<(), InstancedMeshError> {
     let end = start.checked_add(transforms.len());
     if end.is_none_or(|end| end > count) {
@@ -466,14 +464,18 @@ pub(crate) fn check_set_transforms_range(
 }
 
 /// Infallible apply for [`InstancedMeshRenderer::set_transforms_range`].
-pub(crate) fn apply_set_transforms_range(target: &mut InstancedMeshRenderer, start: usize, transforms: &[Mat4]) {
+pub(crate) fn apply_set_transforms_range(target: &mut InstancedMeshRenderer, start: usize, transforms: &[Matrix4x4]) {
     if let Some(slot) = target.transforms.get_mut(start..start + transforms.len()) {
         slot.copy_from_slice(transforms);
     }
 }
 
 /// Pure validation for [`InstancedMeshRenderer::set_transform`].
-pub(crate) fn check_set_transform(count: usize, index: usize, transform: Mat4) -> Result<Mat4, InstancedMeshError> {
+pub(crate) fn check_set_transform(
+    count: usize,
+    index: usize,
+    transform: Matrix4x4,
+) -> Result<Matrix4x4, InstancedMeshError> {
     if index >= count {
         return Err(InstancedMeshError::IndexOutOfBounds { index, count });
     }
@@ -484,7 +486,7 @@ pub(crate) fn check_set_transform(count: usize, index: usize, transform: Mat4) -
 }
 
 /// Infallible apply for [`InstancedMeshRenderer::set_transform`].
-pub(crate) fn apply_set_transform(target: &mut InstancedMeshRenderer, index: usize, transform: Mat4) {
+pub(crate) fn apply_set_transform(target: &mut InstancedMeshRenderer, index: usize, transform: Matrix4x4) {
     if let Some(slot) = target.transforms.get_mut(index) {
         *slot = transform;
     }

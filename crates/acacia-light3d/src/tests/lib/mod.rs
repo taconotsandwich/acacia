@@ -1,5 +1,6 @@
 use super::*;
 use acacia_app::App;
+use acacia_core::{Vector2, Vector3};
 use acacia_node::{NodeComponentRegistry, NodePlugin};
 
 #[test]
@@ -37,7 +38,7 @@ fn atmosphere_roles_round_trip_through_scene_serialization() {
 fn area_light_luminance_follows_flux_and_emitting_area() {
     let rect = RectLight {
         intensity: 600.0 * std::f32::consts::PI,
-        size: glam::Vec2::new(2.0, 3.0),
+        size: Vector2::new(2.0, 3.0),
         ..Default::default()
     };
     assert!((rect.luminance() - 100.0).abs() < 1e-4);
@@ -71,7 +72,7 @@ fn area_light_range_ends_where_the_light_falls_under_the_cutoff() {
     let reach = (300.0 / (PI * AREA_LIGHT_CUTOFF_LUX)).sqrt();
     let rect = RectLight {
         intensity: 300.0,
-        size: glam::Vec2::new(1.0, 0.5),
+        size: Vector2::new(1.0, 0.5),
         ..Default::default()
     };
     assert!((rect.range() - (reach + 0.5 * 1.25f32.sqrt())).abs() < 1e-4);
@@ -105,7 +106,7 @@ fn area_light_range_ends_where_the_light_falls_under_the_cutoff() {
             ..rect.clone()
         },
         RectLight {
-            size: glam::Vec2::new(0.0, 1.0),
+            size: Vector2::new(0.0, 1.0),
             ..rect.clone()
         },
     ] {
@@ -133,7 +134,7 @@ fn area_light_shapes_and_settings_round_trip_through_node_descriptors() {
     let source = app.world.spawn();
     let target = app.world.spawn();
     let rect = RectLight {
-        size: glam::Vec2::new(2.0, 3.0),
+        size: Vector2::new(2.0, 3.0),
         intensity: 1200.0,
         contact_shadows: true,
         ..Default::default()
@@ -240,8 +241,8 @@ fn reflection_probe_settings_round_trip_through_the_scene_descriptor() {
         update: ReflectionProbeUpdate::OnDemand,
         time_sliced: false,
         influence: ReflectionProbeInfluence::Sphere,
-        center: glam::Vec3::new(1.0, 2.0, 3.0),
-        size: glam::Vec3::new(8.0, 6.0, 4.0),
+        center: Vector3::new(1.0, 2.0, 3.0),
+        size: Vector3::new(8.0, 6.0, 4.0),
         radius: 4.0,
         blend_distance: 0.5,
         box_projection: false,

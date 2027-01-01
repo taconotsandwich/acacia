@@ -1,15 +1,15 @@
+use acacia_core::engine::ToGlam;
 mod compute;
 mod filters;
 
+use acacia_core::{Color, Matrix4x4, Vector4};
 pub use compute::ComputePassBuilder;
 pub(crate) use filters::to_rhi_color;
 use filters::{clone_depth_access, execute_blit, push_unique, record_blur_axis, validate_depth, validate_param_name};
 
 use std::any::Any;
 
-use acacia_core::Color;
 use acacia_rhi::TextureFormat as RhiTextureFormat;
-use glam::{Mat4, Vec4};
 
 use crate::error::RenderGraphError;
 use crate::filters::{BlurAxis, FilterGpuCell, FilterUniformSlot};
@@ -152,23 +152,23 @@ impl<'g> RasterPassBuilder<'g> {
         Ok(())
     }
 
-    /// Bind a per-pass `Vec4` global.
-    pub fn set_global_vector(&mut self, name: &str, value: Vec4) -> Result<(), RenderGraphError> {
+    /// Bind a per-pass `Vector4` global.
+    pub fn set_global_vector(&mut self, name: &str, value: Vector4) -> Result<(), RenderGraphError> {
         validate_param_name(name)?;
         if !value.is_finite() {
             return Err(RenderGraphError::InvalidParameterValue { name: name.to_owned() });
         }
-        self.globals.set_vector(name, value);
+        self.globals.set_vector(name, value.to_glam());
         Ok(())
     }
 
-    /// Bind a per-pass `Mat4` global.
-    pub fn set_global_matrix(&mut self, name: &str, value: Mat4) -> Result<(), RenderGraphError> {
+    /// Bind a per-pass `Matrix4x4` global.
+    pub fn set_global_matrix(&mut self, name: &str, value: Matrix4x4) -> Result<(), RenderGraphError> {
         validate_param_name(name)?;
         if !value.is_finite() {
             return Err(RenderGraphError::InvalidParameterValue { name: name.to_owned() });
         }
-        self.globals.set_matrix(name, value);
+        self.globals.set_matrix(name, value.to_glam());
         Ok(())
     }
 

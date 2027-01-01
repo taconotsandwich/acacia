@@ -1,3 +1,4 @@
+use acacia_core::Vector2;
 use acacia_ecs::world::World;
 
 use super::component::{encode_directional, encode_disc, encode_point, encode_rect, encode_spot};
@@ -156,7 +157,7 @@ fn punctual_lights_round_trip_through_their_own_exports() {
             assert_eq!((bias.depth, bias.slope, bias.normal), (0.01, 2.0, 0.04));
             assert_eq!(live.layer_mask(), acacia_app::RenderLayerMask::new(0b0101));
             assert_eq!(live.cookie(), cookie_asset);
-            assert_eq!(live.cookie_size(), glam::Vec2::new(12.0, 8.0));
+            assert_eq!(live.cookie_size(), Vector2::new(12.0, 8.0));
             assert!(!live.casts_shadows());
             assert!(live.contact_shadows());
             let live = world.get_component::<PointLight3D>(entity).unwrap();

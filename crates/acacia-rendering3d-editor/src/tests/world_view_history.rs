@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Matrix4x4;
 
 /// Whether a world with `component` can start over, and that world.
 fn start_over<C: acacia_ecs::Component>(component: C) -> (bool, World) {
@@ -23,7 +24,7 @@ fn only_a_load_restarts_a_trail_and_a_probe_that_captures_the_scene() {
 fn only_a_load_restarts_instances() {
     let mut many = InstancedMeshRenderer::default();
     assert!(start_over(many.clone()).0);
-    many.set_transforms(&[glam::Mat4::IDENTITY]).unwrap();
+    many.set_transforms(&[Matrix4x4::IDENTITY]).unwrap();
     assert!(!start_over(many).0);
 }
 

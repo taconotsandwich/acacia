@@ -368,7 +368,7 @@ fn smooth_camera_capture_matches_visible_window_at_whole_texel_position() {
             [0.0, 0.0, 0.0, 1.0],
         )
         .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
-        .with_reference_resolution(UVec2::new(16, 16))
+        .with_reference_resolution(Vector2Int::new(16, 16))
         .with_framing_mode(PixelFramingMode::Letterbox)
         .with_upscale_filter(Some(PixelUpscaleFilter::Nearest))
         .with_smooth_camera(smooth_camera);

@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use acacia_app::{SortLayer, SortOrder};
 use acacia_benchmark_support::{BenchmarkSamples, Instructions, criterion_parameterized_cases_with_setup};
-use acacia_core::{Asset, AssetId, Color, Entity, Rect, Vector2};
+use acacia_core::{Asset, AssetId, Color, Entity, Matrix4x4, Rect, Vector2};
 use acacia_ecs::engine::{PreviousPoseReader2D, PreviousPoseWatch2D};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, Added, Changed, Children, Component, FixedTimestep, Parent, Transform2D, World};
@@ -27,7 +27,7 @@ use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_test_support::{shader_backend, texture};
 use criterion::{BenchmarkGroup, Criterion, Throughput, criterion_main, measurement::Measurement};
-use glam::{Mat4, Vec2};
+use glam::Vec2;
 
 static SAMPLE_SEED: OnceLock<u64> = OnceLock::new();
 
@@ -190,7 +190,7 @@ impl Fixture {
             &SCREEN,
             &acacia_render2d::Render2DSettings::from_ppu(PixelsPerUnit(1.0)),
         );
-        let culled = cull_2d_entities(&self.world, &CullingParams::new(Mat4::IDENTITY, vp));
+        let culled = cull_2d_entities(&self.world, &CullingParams::new(Matrix4x4::IDENTITY, vp.to_script()));
         let collected = collect_sprites(&self.world);
         (culled.len(), collected.sprites.len())
     }

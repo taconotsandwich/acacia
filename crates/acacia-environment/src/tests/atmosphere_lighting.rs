@@ -140,7 +140,7 @@ fn zones_change_each_outputs_atmosphere_without_changing_the_scene() {
         .medium()
         .transmittance_to_top(view.radius, view.lights[0].direction().y);
     assert!(
-        actual.abs_diff_eq(expected, 1e-6),
+        actual.abs_diff_eq(expected.to_glam(), 1e-6),
         "zoned transmission {actual:?}, expected {expected:?}"
     );
     assert!(actual.cmplt(clear).all());

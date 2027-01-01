@@ -6,7 +6,7 @@ use acacia_core::engine::ToGlam;
 use std::collections::BTreeSet;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_3};
 
-use acacia_core::{AlphaMode, AssetId, Color as CoreColor};
+use acacia_core::{AlphaMode, AssetId, Color as CoreColor, Vector2};
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::api::{
     CommandEncoderDescriptor, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
@@ -110,8 +110,8 @@ fn cpu_reference_transform_tangent(model: Mat4, tangent: Vec4, world_normal: Vec
 }
 
 fn build_camera_uniforms(camera: &Camera3D, transform: &WorldTransform3D) -> (CameraUniforms, Mat4) {
-    let view_matrix = camera.view_matrix(transform);
-    let proj = camera.projection_matrix();
+    let view_matrix = camera.view_matrix(transform).to_glam();
+    let proj = camera.projection_matrix().to_glam();
     let view_proj = proj * view_matrix;
     let view = CurrentRenderView::new(
         None,
@@ -512,7 +512,7 @@ fn live_app_billboards_face_orbiting_cameras_without_instance_rewrites() {
         billboard,
         BillboardRenderer::default()
             .with_material(material)
-            .with_size(Vec2::splat(24.0)),
+            .with_size(Vector2::splat(24.0)),
     );
     app.world.add_component(
         billboard,

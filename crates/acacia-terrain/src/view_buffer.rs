@@ -106,7 +106,7 @@ fn active_camera_view_uniform(world: &World) -> Option<ViewUniform> {
     }
     let (_, camera, transform) = render_camera_3d(world)?;
     let view_projection = view.map_or_else(
-        || camera.projection_matrix() * camera.view_matrix(&transform),
+        || (camera.view_matrix(&transform) * camera.projection_matrix()).to_glam(),
         |view| view.view_projection,
     );
     let position = transform.position();

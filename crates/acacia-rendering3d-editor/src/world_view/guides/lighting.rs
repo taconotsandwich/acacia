@@ -2,6 +2,7 @@
 //! grids with their baked samples, and the active mesh's lightmap texel
 //! density.
 
+use acacia_core::Vector3;
 use acacia_core::engine::ToGlam;
 use acacia_ecs::{Active, Entity, WorldTransform3D};
 use acacia_editor_host::world_view::extensions::WorldViewGuidePainter;
@@ -17,12 +18,15 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
     let world = guide.world;
     world.query_each::<(&ReflectionProbe, &WorldTransform3D, Entity), Active, ()>(|(probe, transform, entity)| {
         let color = guide.color(entity);
-        let center = transform.position().to_glam() + transform.rotation().to_glam() * probe.center();
+        let center = transform.position().to_glam() + transform.rotation().to_glam() * probe.center().to_glam();
         let mut segment = |from, to| painter.segment_3d(from, to, color);
         match probe.influence() {
-            ReflectionProbeInfluence::Box => {
-                geometry::wire_box(center, transform.rotation().to_glam(), probe.size(), &mut segment)
-            }
+            ReflectionProbeInfluence::Box => geometry::wire_box(
+                center,
+                transform.rotation().to_glam(),
+                probe.size().to_glam(),
+                &mut segment,
+            ),
             ReflectionProbeInfluence::Sphere => geometry::wire_sphere(center, probe.radius(), &mut segment),
         }
         if guide.selected(entity) {
@@ -31,7 +35,7 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
                 ReflectionProbeInfluence::Box => geometry::wire_box(
                     center,
                     transform.rotation().to_glam(),
-                    (probe.size() - Vec3::splat(blend * 2.0)).max(Vec3::ZERO),
+                    (probe.size().to_glam() - Vec3::splat(blend * 2.0)).max(Vector3::ZERO.to_glam()),
                     &mut segment,
                 ),
                 ReflectionProbeInfluence::Sphere => {
@@ -45,7 +49,7 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
             return;
         }
         let color = guide.color(entity);
-        let size = volume.size();
+        let size = volume.size().to_glam();
         geometry::wire_box(
             transform.position().to_glam(),
             transform.rotation().to_glam(),
@@ -87,7 +91,7 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
                 let x = index as u32 % counts[0];
                 let y = index as u32 / counts[0] % counts[1];
                 let z = index as u32 / (counts[0] * counts[1]);
-                let local = -half
+                let local = (-half)
                     + size
                         * Vec3::new(
                             x as f32 / (counts[0] - 1) as f32,

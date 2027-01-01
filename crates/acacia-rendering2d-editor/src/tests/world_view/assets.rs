@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector2;
 
 /// Whether a world with `layer` can start over.
 fn starts_over(layer: ParallaxLayer) -> bool {
@@ -12,6 +13,6 @@ fn starts_over(layer: ParallaxLayer) -> bool {
 #[test]
 fn only_a_load_restarts_a_layer_that_scrolls_by_itself() {
     assert!(starts_over(ParallaxLayer::default()));
-    let scrolling = ParallaxLayer::default().with_autoscroll(glam::Vec2::X).unwrap();
+    let scrolling = ParallaxLayer::default().with_autoscroll(Vector2::UNIT_X).unwrap();
     assert!(!starts_over(scrolling));
 }

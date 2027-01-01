@@ -9,7 +9,8 @@
 //! records written by the importer pipeline. The animation clip loader lives
 //! in `acacia-animation2d`.
 
-use acacia_core::AssetId;
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Vector2};
 #[cfg(feature = "render")]
 use acacia_image::Texture;
 use acacia_loader::Handle;
@@ -69,9 +70,9 @@ impl AssetLoader for SpriteLoader {
             atlas,
             rect: stored.rect,
             trim_rect: stored.trim_rect,
-            pivot: Vec2::new(stored.pivot[0], stored.pivot[1]),
+            pivot: Vector2::new(stored.pivot[0], stored.pivot[1]),
             pixels_per_unit: stored.pixels_per_unit,
-            border,
+            border: border.to_script(),
             mesh,
             physics_shape,
             #[cfg(feature = "render")]

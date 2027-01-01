@@ -1,19 +1,17 @@
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Resource};
+use acacia_core::{AssetId, Resource, ShadowCastingMode, Vector2};
 use acacia_ecs::{Component, ComponentClone};
 use acacia_gpu::{BufferStore, GpuDevice};
 use acacia_loader::Handle;
 use acacia_mesh::{Mesh, MeshVertexAttributes, SurfaceVertex};
 use acacia_node::DescriptorField;
 use acacia_rhi::BufferUsages;
-use glam::Vec2;
 
 use crate::GlobalIllumination;
 use crate::gpu_mesh::GpuMesh;
 use crate::mesh_ref::{MeshRef, MeshRefParts};
 use crate::runtime_mesh::{RuntimeMeshHandle, RuntimeMeshRegistry};
-use acacia_core::ShadowCastingMode;
 
 /// Identifies a material. Wraps `AssetId` (UUID v4) for stable serialization.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -303,7 +301,7 @@ impl MeshRenderer {
 #[component(enableable)]
 pub struct BillboardRenderer {
     pub(crate) material: MaterialId,
-    pub(crate) size: Vec2,
+    pub(crate) size: Vector2,
     pub(crate) sort_layer: acacia_app::SortLayer,
     pub(crate) sort_order: acacia_app::SortOrder,
 }
@@ -312,7 +310,7 @@ impl Default for BillboardRenderer {
     fn default() -> Self {
         Self {
             material: MaterialId(AssetId::NIL),
-            size: Vec2::ONE,
+            size: Vector2::ONE,
             sort_layer: acacia_app::SortLayer::new(0),
             sort_order: acacia_app::SortOrder::new(0),
         }
@@ -334,16 +332,16 @@ impl BillboardRenderer {
         self
     }
 
-    pub const fn size(&self) -> Vec2 {
+    pub const fn size(&self) -> Vector2 {
         self.size
     }
 
-    pub fn set_size(&mut self, size: Vec2) {
+    pub fn set_size(&mut self, size: Vector2) {
         self.size = size;
     }
 
     #[must_use]
-    pub const fn with_size(mut self, size: Vec2) -> Self {
+    pub const fn with_size(mut self, size: Vector2) -> Self {
         self.size = size;
         self
     }

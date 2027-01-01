@@ -21,7 +21,9 @@ fn view_uniform_uses_camera_view_projection_and_position() {
         acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 5.0), glam::Quat::IDENTITY, glam::Vec3::ONE);
 
     let uniform = LineViewUniform::from_camera(&camera, &transform);
-    let expected = (camera.projection_matrix() * camera.view_matrix(&transform)).to_cols_array_2d();
+    let expected = (camera.view_matrix(&transform) * camera.projection_matrix())
+        .to_glam()
+        .to_cols_array_2d();
 
     assert_eq!(uniform.view_projection, expected);
     assert_eq!(uniform.camera_position, [0.0, 0.0, 5.0, 1.0]);

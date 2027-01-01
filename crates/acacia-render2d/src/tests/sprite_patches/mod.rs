@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use acacia_core::{Asset, AssetId, Rect, Vector2};
 use acacia_loader::Handle;
 use glam::{Vec2, Vec4};
@@ -22,7 +23,7 @@ fn make_atlas_and_sprite(rect: Rect, ppu: f32, border: Option<Vec4>) -> (Texture
     };
     let atlas_handle = loaded(atlas.clone());
     let mut sprite = crate::engine::sprite_from_atlas(atlas_handle, rect, Vec2::splat(0.5), ppu);
-    sprite.border = border;
+    sprite.border = border.to_script();
     (atlas, sprite)
 }
 

@@ -1,7 +1,7 @@
 use super::*;
 use acacia_binary::Value;
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
-use acacia_core::{AssetId, TextureRef};
+use acacia_core::{AssetId, TextureRef, Vector2Int};
 use acacia_ecs::World;
 use acacia_node::NodeComponent;
 use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
@@ -182,7 +182,7 @@ fn descriptor_round_trips() {
     assert_eq!(camera.clear_mode, 3);
     assert_eq!(camera.renderer.asset(), Some(renderer_asset()));
     assert_eq!(camera.scaling_mode(), PixelScalingMode::PixelPerfectViewport);
-    assert_eq!(camera.reference_resolution(), glam::UVec2::new(640, 360));
+    assert_eq!(camera.reference_resolution(), Vector2Int::new(640, 360));
     assert_eq!(camera.framing_mode(), PixelFramingMode::Expand);
     assert_eq!(camera.pixel_snap_mode(), Some(PixelSnapMode::Vertex));
     assert_eq!(camera.upscale_filter(), Some(PixelUpscaleFilter::SharpBilinear));
@@ -253,7 +253,7 @@ fn absent_group_keys_decode_to_their_own_defaults() {
     assert_eq!(camera.zoom, 1.0);
     assert_eq!(camera.culling_mask, u32::MAX);
     assert_eq!(camera.scaling_mode(), PixelScalingMode::Free);
-    assert_eq!(camera.reference_resolution(), glam::UVec2::new(320, 180));
+    assert_eq!(camera.reference_resolution(), Vector2Int::new(320, 180));
     assert_eq!(camera.framing_mode(), PixelFramingMode::Letterbox);
     assert_eq!(camera.pixel_snap_mode(), None);
     assert_eq!(camera.upscale_filter(), None);

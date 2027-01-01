@@ -1,6 +1,6 @@
 //! Cloud extinction filters the primary sun, while local light is unchanged.
 
-use acacia_core::Color;
+use acacia_core::{Color, Vector2};
 use acacia_ecs::WorldTransform3D;
 use acacia_environment::VolumetricClouds;
 use acacia_gpu::GpuDevice;
@@ -95,7 +95,7 @@ fn qualify(gpu: &GpuDevice) {
             .with_coverage(1.0)
             .with_extinction(0.1)
             .with_casts_shadows(false)
-            .with_wind(glam::Vec2::ZERO);
+            .with_wind(Vector2::ZERO);
         acacia_environment::engine::validate_volumetric_clouds(&field).unwrap();
         let field = scene.spawn(field, WorldTransform3D::default());
         // Settle the initial cloud capture before comparing a fixed field.

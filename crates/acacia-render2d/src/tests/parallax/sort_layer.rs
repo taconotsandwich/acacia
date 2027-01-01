@@ -33,9 +33,9 @@ fn every_copy_of_a_repeating_layer_sorts_by_its_sort_layer_around_a_sprite() {
     world.add_component(
         backdrop,
         ParallaxLayer::default()
-            .with_scroll_factor(Vec2::splat(0.5))
+            .with_scroll_factor(Vector2::splat(0.5))
             .unwrap()
-            .with_repeat_size(Vec2::new(100.0, 0.0))
+            .with_repeat_size(Vector2::new(100.0, 0.0))
             .unwrap(),
     );
     let actor = world.spawn();

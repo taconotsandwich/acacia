@@ -113,7 +113,9 @@ fn camera() -> (Camera3D, WorldTransform3D) {
 /// and how far it runs per metre of depth in front of the camera.
 pub(in crate::lighting) fn view_ray(x: f32, y: f32, width: u32, height: u32) -> (Vec3, Vec3) {
     let (camera, transform) = camera();
-    let inverse: Mat4 = (camera.projection_matrix() * camera.view_matrix(&transform)).inverse();
+    let inverse: Mat4 = (camera.view_matrix(&transform) * camera.projection_matrix())
+        .to_glam()
+        .inverse();
     let ndc_x = x / width as f32 * 2.0 - 1.0;
     let ndc_y = 1.0 - y / height as f32 * 2.0;
     let near = inverse.project_point3(Vec3::new(ndc_x, ndc_y, 0.3));
@@ -351,8 +353,8 @@ impl LitScene {
         }
         let authored = self.app.world.get_component::<Camera3D>(self.camera).unwrap().clone();
         let transform = *self.app.world.get_component::<WorldTransform3D>(self.camera).unwrap();
-        let view = authored.view_matrix(&transform);
-        let proj = authored.projection_matrix();
+        let view = authored.view_matrix(&transform).to_glam();
+        let proj = authored.projection_matrix().to_glam();
         let view_proj = proj * view;
         let inverse = view_proj.inverse();
         assert!(

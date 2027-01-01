@@ -7,8 +7,8 @@
 //! write through them, refuse the same values.
 
 use acacia_binary::BinaryError;
-use acacia_core::engine::ToGlam;
-use acacia_core::{Color, Entity, TextureRef};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Color, Entity, TextureRef, Vector3};
 use acacia_ecs::World;
 use glam::{Vec2, Vec3};
 
@@ -237,7 +237,7 @@ fn check_shadow_bias(shadow_bias: Option<ShadowBias>) -> Result<Option<ShadowBia
 }
 
 pub fn apply_set_directional_light_3d_color(target: &mut DirectionalLight3D, color: Color) {
-    target.color = Vec3::new(color.r(), color.g(), color.b());
+    target.color = Vector3::new(color.r(), color.g(), color.b());
 }
 
 pub fn check_set_directional_light_3d_intensity(
@@ -325,11 +325,11 @@ pub fn check_set_directional_light_3d_cookie_size(
 }
 
 pub fn apply_set_directional_light_3d_cookie_size(target: &mut DirectionalLight3D, cookie_size: Vec2) {
-    target.cookie_size = cookie_size;
+    target.cookie_size = cookie_size.to_script();
 }
 
 pub fn apply_set_point_light_3d_color(target: &mut PointLight3D, color: Color) {
-    target.color = Vec3::new(color.r(), color.g(), color.b());
+    target.color = Vector3::new(color.r(), color.g(), color.b());
 }
 
 pub fn check_set_point_light_3d_intensity(_current: &PointLight3D, intensity: f32) -> Result<f32, Light3DError> {
@@ -412,7 +412,7 @@ pub fn apply_set_point_light_3d_ies_profile(target: &mut PointLight3D, ies_profi
 }
 
 pub fn apply_set_spot_light_3d_color(target: &mut SpotLight3D, color: Color) {
-    target.color = Vec3::new(color.r(), color.g(), color.b());
+    target.color = Vector3::new(color.r(), color.g(), color.b());
 }
 
 pub fn check_set_spot_light_3d_intensity(_current: &SpotLight3D, intensity: f32) -> Result<f32, Light3DError> {
@@ -516,7 +516,7 @@ pub fn apply_set_spot_light_3d_ies_profile(target: &mut SpotLight3D, ies_profile
 }
 
 pub fn apply_set_rect_light_color(target: &mut RectLight, color: Color) {
-    target.color = Vec3::new(color.r(), color.g(), color.b());
+    target.color = Vector3::new(color.r(), color.g(), color.b());
 }
 
 pub fn check_set_rect_light_intensity(_current: &RectLight, intensity: f32) -> Result<f32, Light3DError> {
@@ -535,7 +535,7 @@ pub fn check_set_rect_light_size(_current: &RectLight, size: Vec2) -> Result<Vec
 }
 
 pub fn apply_set_rect_light_size(target: &mut RectLight, size: Vec2) {
-    target.size = size;
+    target.size = size.to_script();
 }
 
 pub fn check_set_rect_light_shadow_resolution(
@@ -576,7 +576,7 @@ pub fn apply_set_rect_light_cookie(target: &mut RectLight, cookie: TextureRef) {
 }
 
 pub fn apply_set_disc_light_color(target: &mut DiscLight, color: Color) {
-    target.color = Vec3::new(color.r(), color.g(), color.b());
+    target.color = Vector3::new(color.r(), color.g(), color.b());
 }
 
 pub fn check_set_disc_light_intensity(_current: &DiscLight, intensity: f32) -> Result<f32, Light3DError> {
@@ -636,7 +636,7 @@ pub fn check_set_reflection_probe_center(_current: &ReflectionProbe, center: Vec
 }
 
 pub fn apply_set_reflection_probe_center(target: &mut ReflectionProbe, center: Vec3) {
-    target.center = center;
+    target.center = center.to_script();
 }
 
 pub fn check_set_reflection_probe_size(_current: &ReflectionProbe, size: Vec3) -> Result<Vec3, Light3DError> {
@@ -647,7 +647,7 @@ pub fn check_set_reflection_probe_size(_current: &ReflectionProbe, size: Vec3) -
 }
 
 pub fn apply_set_reflection_probe_size(target: &mut ReflectionProbe, size: Vec3) {
-    target.size = size;
+    target.size = size.to_script();
 }
 
 pub fn check_set_reflection_probe_radius(_current: &ReflectionProbe, radius: f32) -> Result<f32, Light3DError> {
@@ -698,7 +698,7 @@ pub fn check_set_probe_volume_size(_current: &ProbeVolume, size: Vec3) -> Result
 }
 
 pub fn apply_set_probe_volume_size(target: &mut ProbeVolume, size: Vec3) {
-    target.size = size;
+    target.size = size.to_script();
 }
 
 pub fn check_set_probe_volume_spacing(_current: &ProbeVolume, spacing: f32) -> Result<f32, Light3DError> {

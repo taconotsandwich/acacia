@@ -1,8 +1,9 @@
 use acacia_app::RenderLayerMask;
-use acacia_core::{AssetId, Color};
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Color, Matrix4x4, Vector4};
 use acacia_gpu::{GpuTextureId, TextureFormat};
 use acacia_rhi::LoadOp;
-use glam::{Mat4, Vec4};
+use glam::Mat4;
 
 use crate::engine::{
     RenderGraphContextDesc, RhiRenderGraph, buffer_handle_from_raw, buffer_handle_to_raw, make_render_graph_context,
@@ -180,8 +181,8 @@ fn depth_and_color_type_safety_and_clear_values() {
             pass.write_color_cleared(color, Color::new(0.25, 0.5, 0.75, 1.0))?;
             pass.write_depth_cleared(depth, 0.5)?;
             pass.set_global_float("exposure", 1.5)?;
-            pass.set_global_vector("tint", Vec4::ONE)?;
-            pass.set_global_matrix("mvp", Mat4::IDENTITY)?;
+            pass.set_global_vector("tint", Vector4::ONE)?;
+            pass.set_global_matrix("mvp", Matrix4x4::IDENTITY)?;
             pass.set_keyword("USE_FOG", true)?;
             Ok(())
         })
@@ -337,14 +338,14 @@ fn descriptors_context_and_engine_conversions() {
         .with_override_material(AssetId::new())
         .with_override_material_pass_index(1)
         .with_override_state(state)
-        .with_view_matrix(Mat4::IDENTITY)
-        .with_projection_matrix(Mat4::IDENTITY);
+        .with_view_matrix(Matrix4x4::IDENTITY)
+        .with_projection_matrix(Matrix4x4::IDENTITY);
     assert_eq!(list.pass_tag(), &MaterialPassTag::OPAQUE);
     assert_eq!(list.sort_criteria(), RenderSortCriteria::FrontToBack);
     assert_eq!(list.culling_mask(), Some(RenderLayerMask::new(0b101)));
     assert_eq!(list.override_material_pass_index(), 1);
 
-    let draw = DrawMeshDesc::new(AssetId::new(), AssetId::new(), Mat4::IDENTITY)
+    let draw = DrawMeshDesc::new(AssetId::new(), AssetId::new(), Matrix4x4::IDENTITY)
         .with_submesh_index(2)
         .with_pass_index(1)
         .with_instance_count(4)
@@ -394,8 +395,8 @@ fn descriptors_context_and_engine_conversions() {
     assert_eq!(ctx.camera(), Some(&cam));
     assert_eq!(ctx.frame_index(), 5);
     assert!(ctx.history_valid());
-    assert_eq!(ctx.previous_view_projection(), Some(Mat4::IDENTITY));
-    assert_eq!(ctx.view_projection(), Some(Mat4::IDENTITY));
+    assert_eq!(ctx.previous_view_projection(), Some(Mat4::IDENTITY).to_script());
+    assert_eq!(ctx.view_projection(), Some(Mat4::IDENTITY).to_script());
     assert_eq!(ctx.render_width(), 640);
     assert_eq!(ctx.render_height(), 360);
     assert_eq!(ctx.sample_count(), 4);

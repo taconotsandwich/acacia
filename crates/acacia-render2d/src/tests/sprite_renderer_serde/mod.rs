@@ -1,5 +1,6 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::Vector2;
 use acacia_ecs::World;
 
 #[test]
@@ -17,9 +18,9 @@ fn descriptor_round_trips() {
         .with_flip(true, false)
         .with_sort_layer(SortLayer::new(2))
         .with_sort_order(SortOrder::new(-3))
-        .with_pivot_mode(crate::renderer::PivotMode::Override(Vec2::new(0.1, 0.9)))
+        .with_pivot_mode(crate::renderer::PivotMode::Override(Vector2::new(0.1, 0.9)))
         .with_draw_mode(SpriteDrawMode::Tiled)
-        .with_size(Vec2::new(3.5, 2.25))
+        .with_size(Vector2::new(3.5, 2.25))
         .expect("valid size")
         .with_filter_mode(SpriteFilterMode::Linear)
         .with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask)
@@ -43,7 +44,7 @@ fn descriptor_round_trips() {
     assert!((r2.pivot.x - 0.1).abs() < 1e-5);
     assert!((r2.pivot.y - 0.9).abs() < 1e-5);
     assert_eq!(r2.draw_mode(), SpriteDrawMode::Tiled);
-    assert_eq!(r2.size(), Vec2::new(3.5, 2.25));
+    assert_eq!(r2.size(), Vector2::new(3.5, 2.25));
     assert_eq!(r2.filter_mode(), SpriteFilterMode::Linear);
     assert_eq!(r2.mask_interaction(), SpriteMaskInteraction::VisibleInsideMask);
     assert_eq!(r2.material().map(Handle::id), Some(material_id));
@@ -63,7 +64,7 @@ fn missing_new_keys_default_and_invalid_values_error() {
     (d.deserialize_fn)(&mut world, e, &empty).expect("empty table deserializes with defaults");
     let r = world.get_component::<SpriteRenderer>(e).unwrap();
     assert_eq!(r.draw_mode(), SpriteDrawMode::Simple);
-    assert_eq!(r.size(), Vec2::ONE);
+    assert_eq!(r.size(), Vector2::ONE);
     assert_eq!(r.filter_mode(), SpriteFilterMode::Atlas);
     assert_eq!(r.mask_interaction(), SpriteMaskInteraction::None);
     assert!(r.material().is_none());

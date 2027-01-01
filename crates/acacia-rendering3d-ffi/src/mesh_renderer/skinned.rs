@@ -1,5 +1,5 @@
 use crate::ffi_types::FfiSkinInfluence;
-use acacia_core::{SkinInfluence, SkinInfluences};
+use acacia_core::{Matrix4x4, SkinInfluence, SkinInfluences};
 use acacia_ffi_abi::{ArgError, Out, slice};
 use acacia_render3d::SkinnedMeshRenderer;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -44,7 +44,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_matrices(
             Ok(values) => values,
             Err(err) => return report("matrices", err),
         };
-        let skin_matrices: Vec<glam::Mat4> = values.iter().map(glam::Mat4::from_cols_array).collect();
+        let skin_matrices: Vec<Matrix4x4> = values.iter().copied().map(Matrix4x4::from_array).collect();
 
         write_skinned_renderer(entity, |renderer| renderer.set_skin_matrices(skin_matrices))
     })

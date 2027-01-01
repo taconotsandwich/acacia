@@ -2,13 +2,13 @@ use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashMap;
 
 use acacia_app::{RenderLayerMask, Time};
-use acacia_core::{AssetId, Entity, Frustum, Ray, TextureRef};
+use acacia_core::{AssetId, Entity, Frustum, Matrix4x4, Ray, TextureRef, Vector2, Vector3};
 use acacia_ecs::{Active, Component, Resource, World, WorldTransform3D};
 use acacia_render::TargetTextureError;
 use acacia_render::render_texture_asset::{check_camera_target_texture, resolve_camera_target};
 use glam::camera::rh::proj::directx::{orthographic, perspective};
 use glam::camera::rh::view::look_at_mat4;
-use glam::{Mat4, Vec2, Vec3, Vec4};
+use glam::{Vec2, Vec3, Vec4};
 
 #[cfg(feature = "native-scripts")]
 mod script_world;
@@ -556,7 +556,7 @@ impl Camera3D {
         self
     }
 
-    pub fn projection_matrix(&self) -> Mat4 {
+    pub fn projection_matrix(&self) -> Matrix4x4 {
         let CameraLens {
             field_of_view,
             near_clip,
@@ -564,17 +564,19 @@ impl Camera3D {
             ..
         } = self.lens;
         match self.projection_type {
-            ProjectionType::Perspective { aspect } => perspective(field_of_view, aspect, near_clip, far_clip),
+            ProjectionType::Perspective { aspect } => {
+                perspective(field_of_view, aspect, near_clip, far_clip).to_script()
+            }
             ProjectionType::Orthographic {
                 left,
                 right,
                 bottom,
                 top,
-            } => orthographic(left, right, bottom, top, near_clip, far_clip),
+            } => orthographic(left, right, bottom, top, near_clip, far_clip).to_script(),
         }
     }
 
-    pub fn view_matrix(&self, transform: &WorldTransform3D) -> Mat4 {
+    pub fn view_matrix(&self, transform: &WorldTransform3D) -> Matrix4x4 {
         let forward = transform.rotation().to_glam() * Vec3::Z;
         let up = transform.rotation().to_glam() * Vec3::Y;
         look_at_mat4(
@@ -582,10 +584,11 @@ impl Camera3D {
             transform.position().to_glam() + forward,
             up,
         )
+        .to_script()
     }
 
     pub fn frustum(&self, transform: &WorldTransform3D) -> Frustum {
-        Frustum::from_view_proj((self.projection_matrix() * self.view_matrix(transform)).to_script())
+        Frustum::from_view_proj(self.view_matrix(transform) * self.projection_matrix())
     }
 
     /// Build the world-space ray through a screen point (pixels, top-left
@@ -610,7 +613,7 @@ impl Camera3D {
         let ndc_x = screen_point.x / viewport_width * 2.0 - 1.0;
         let ndc_y = 1.0 - screen_point.y / viewport_height * 2.0;
 
-        let vp = self.projection_matrix() * self.view_matrix(transform);
+        let vp = (self.view_matrix(transform) * self.projection_matrix()).to_glam();
         if vp.determinant().abs() < 1e-10 {
             return Err(Camera3DError::SingularViewProjection);
         }
@@ -641,10 +644,10 @@ impl Camera3D {
     pub fn world_to_screen_point(
         &self,
         transform: &WorldTransform3D,
-        world_point: Vec3,
+        world_point: Vector3,
         viewport_width: f32,
         viewport_height: f32,
-    ) -> Result<Vec3, Camera3DError> {
+    ) -> Result<Vector3, Camera3DError> {
         if !world_point.is_finite() {
             return Err(Camera3DError::NonFiniteInput);
         }
@@ -655,8 +658,8 @@ impl Camera3D {
         {
             return Err(Camera3DError::InvalidViewport);
         }
-        let vp = self.projection_matrix() * self.view_matrix(transform);
-        let clip = vp * Vec4::new(world_point.x, world_point.y, world_point.z, 1.0);
+        let vp = (self.view_matrix(transform) * self.projection_matrix()).to_glam();
+        let clip = vp * world_point.to_glam().extend(1.0);
         if clip.w.abs() < 1e-6 {
             return Err(Camera3DError::PointAtCameraPlane);
         }
@@ -665,8 +668,8 @@ impl Camera3D {
         let screen_x = (ndc_x + 1.0) * 0.5 * viewport_width;
         let screen_y = (1.0 - ndc_y) * 0.5 * viewport_height;
         let forward = transform.rotation().to_glam() * Vec3::Z;
-        let depth = (world_point - transform.position().to_glam()).dot(forward);
-        Ok(Vec3::new(screen_x, screen_y, depth))
+        let depth = (world_point.to_glam() - transform.position().to_glam()).dot(forward);
+        Ok(Vector3::new(screen_x, screen_y, depth))
     }
 
     /// Unproject a screen-space point (pixels, top-left origin) to world
@@ -677,21 +680,26 @@ impl Camera3D {
     pub fn screen_to_world_point(
         &self,
         transform: &WorldTransform3D,
-        screen_point: Vec3,
+        screen_point: Vector3,
         viewport_width: f32,
         viewport_height: f32,
-    ) -> Result<Vec3, Camera3DError> {
+    ) -> Result<Vector3, Camera3DError> {
         if !screen_point.is_finite() {
             return Err(Camera3DError::NonFiniteInput);
         }
-        let ray = self.pixel_ray(transform, screen_point.truncate(), viewport_width, viewport_height)?;
+        let ray = self.pixel_ray(
+            transform,
+            screen_point.to_glam().truncate(),
+            viewport_width,
+            viewport_height,
+        )?;
         let forward = transform.rotation().to_glam() * Vec3::Z;
         let depth_at_origin = (ray.origin().to_glam() - transform.position().to_glam()).dot(forward);
         let depth_rate = ray.direction().dot(forward.to_script());
         if depth_rate.abs() < 1e-6 {
             return Err(Camera3DError::RayParallelToCameraPlane);
         }
-        Ok((ray.origin() + ray.direction() * ((screen_point.z - depth_at_origin) / depth_rate)).to_glam())
+        Ok(ray.origin() + ray.direction() * ((screen_point.z - depth_at_origin) / depth_rate))
     }
 
     /// Build a world-space picking ray through a screen point (pixels,
@@ -700,11 +708,11 @@ impl Camera3D {
     pub fn screen_point_to_ray(
         &self,
         transform: &WorldTransform3D,
-        screen_point: Vec2,
+        screen_point: Vector2,
         viewport_width: f32,
         viewport_height: f32,
     ) -> Result<Ray, Camera3DError> {
-        self.pixel_ray(transform, screen_point, viewport_width, viewport_height)
+        self.pixel_ray(transform, screen_point.to_glam(), viewport_width, viewport_height)
     }
 
     /// The focal length in millimetres the lens sensor and its vertical field
@@ -765,7 +773,7 @@ pub fn current_render_view_from_camera_3d(
     CurrentRenderView::new(
         Some(entity),
         RenderViewSpace::World3D,
-        camera.projection_matrix() * camera.view_matrix(transform),
+        (camera.view_matrix(transform) * camera.projection_matrix()).to_glam(),
         transform.rotation().to_glam(),
         target_texture,
     )

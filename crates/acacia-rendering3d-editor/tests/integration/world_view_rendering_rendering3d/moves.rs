@@ -1,6 +1,6 @@
 //! Moving nodes of the shown world draws what loading the world again does.
 
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Matrix4x4};
 use acacia_ecs::IncludeInactive;
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_test_support::world_view::{TEST_CAPTURE_TIMEOUT, node_3d, test_world};
@@ -15,7 +15,7 @@ use acacia_rendering_editor::viewport::test_support::asset_hydration::{
     configure_import_store, material_artifact, record_import_output,
 };
 use acacia_rendering_editor::viewport::test_support::moves::{assert_a_move_draws_as_a_reload, moved_nodes};
-use glam::{Mat4, Quat};
+use glam::Quat;
 use uuid::Uuid;
 
 const LIT: &str = "type = \"acacia.material.pbrmaterial\"\n\nbase_color = [0.9, 0.4, 0.2, 1.0]\n";
@@ -301,7 +301,7 @@ fn what_components_gathered_is_left_to_a_reload() {
             edit_every::<ReflectionProbe>(view, |probe| probe.set_mode(ReflectionProbeMode::Realtime));
         }),
         ("instances a script filled in", |view| {
-            edit_every::<InstancedMeshRenderer>(view, |many| many.set_transforms(&[Mat4::IDENTITY]).unwrap());
+            edit_every::<InstancedMeshRenderer>(view, |many| many.set_transforms(&[Matrix4x4::IDENTITY]).unwrap());
         }),
         ("a trail", |view| {
             let entity = view.world_entities[0];

@@ -150,7 +150,7 @@ pub fn frustum_cull_system(
         if !entity_layers.intersects(camera.culling_mask) {
             continue;
         }
-        let radius = billboard_bounding_radius(billboard.size, transform.scale().to_glam());
+        let radius = billboard_bounding_radius(billboard.size.to_glam(), transform.scale().to_glam());
         if frustum.contains_sphere(transform.position(), radius) {
             visibility.set(entity.index(), true);
         }
@@ -164,7 +164,7 @@ pub fn cull_3d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
     if culling_mask == 0 || !params.view_matrix().is_finite() || !params.projection_matrix().is_finite() {
         return Vec::new();
     }
-    let frustum = Frustum::from_view_proj((params.projection_matrix() * params.view_matrix()).to_script());
+    let frustum = Frustum::from_view_proj(params.view_matrix() * params.projection_matrix());
     let runtime_meshes = world.get_resource::<RuntimeMeshRegistry>();
     let mut visible = Vec::new();
 
@@ -200,7 +200,7 @@ pub fn cull_3d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
             if !entity_layers.intersects(culling_mask) {
                 return;
             }
-            let radius = billboard_bounding_radius(billboard.size, transform.scale().to_glam());
+            let radius = billboard_bounding_radius(billboard.size.to_glam(), transform.scale().to_glam());
             if frustum.contains_sphere(transform.position(), radius) {
                 visible.push(entity);
             }

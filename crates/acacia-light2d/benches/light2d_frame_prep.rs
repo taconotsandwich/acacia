@@ -10,8 +10,8 @@
 
 use acacia_app::{App, DefaultPlugins, Time};
 use acacia_benchmark_support::{Instructions, criterion_parameterized_cases};
-use acacia_core::Entity;
 use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Entity, Vector2};
 use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_light2d::frame_prep::SHADOW_LIGHT_SOFT_CAP;
 use acacia_light2d::shadow::ShadowLightSlot;
@@ -79,10 +79,10 @@ impl Game {
                     caster,
                     ShadowCaster::default()
                         .with_shape(vec![
-                            Vec2::new(-half, -half),
-                            Vec2::new(half, -half),
-                            Vec2::new(half, half),
-                            Vec2::new(-half, half),
+                            Vector2::new(-half, -half),
+                            Vector2::new(half, -half),
+                            Vector2::new(half, half),
+                            Vector2::new(-half, half),
                         ])
                         .expect("shadow caster vertices are finite"),
                 );

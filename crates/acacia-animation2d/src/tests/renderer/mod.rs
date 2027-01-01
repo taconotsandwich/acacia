@@ -569,7 +569,7 @@ fn shadow_occluders_preserve_authored_caster_and_clear_on_disable_or_remove() {
     let mut animator = Animator2D::new(skel_handle.clone());
     *animator.pose_mut() = crate::skeleton::SkeletonPose2D::new(&skel_arc);
 
-    let authored = vec![Vec2::ZERO, Vec2::new(9.0, 0.0), Vec2::new(9.0, 9.0)];
+    let authored = vec![Vector2::ZERO, Vector2::new(9.0, 0.0), Vector2::new(9.0, 9.0)];
     let entity = world.spawn();
     world.add_component(entity, WorldTransform2D::default());
     world.add_component(entity, animator);

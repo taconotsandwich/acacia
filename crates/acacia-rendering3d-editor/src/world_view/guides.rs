@@ -3,6 +3,7 @@
 //! painter shows their gizmo kind.
 
 use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::{Active, World, WorldTransform3D};
 use acacia_editor_host::world_view::extensions::WorldViewGuidePainter;
 use acacia_editor_protocol::viewport::GizmoKind;
@@ -70,7 +71,7 @@ fn draw_camera3d_frustum(
     transform: &WorldTransform3D,
     color: [u8; 4],
 ) {
-    let camera_view_proj = camera.projection_matrix() * camera.view_matrix(transform);
+    let camera_view_proj = (camera.view_matrix(transform) * camera.projection_matrix()).to_glam();
     let inv = camera_view_proj.inverse();
     let corners = [
         Vec3::new(-1.0, -1.0, 0.0),

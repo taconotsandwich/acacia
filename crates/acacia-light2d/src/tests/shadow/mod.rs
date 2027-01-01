@@ -1,13 +1,15 @@
 use super::*;
+use acacia_core::Vector2;
+use acacia_core::engine::ToScript;
 use glam::Vec2;
 
 fn caster_square(half: f32) -> ShadowCaster {
     ShadowCaster {
         shape: vec![
-            Vec2::new(-half, -half),
-            Vec2::new(half, -half),
-            Vec2::new(half, half),
-            Vec2::new(-half, half),
+            Vector2::new(-half, -half),
+            Vector2::new(half, -half),
+            Vector2::new(half, half),
+            Vector2::new(-half, half),
         ],
     }
 }
@@ -357,7 +359,12 @@ fn prepare_caps_edges_at_max_shadow_edges_2d() {
             let theta = k as f32 / 256.0 * std::f32::consts::TAU;
             shape.push(Vec2::new(theta.cos() * 0.1, theta.sin() * 0.1));
         }
-        world.add_component(occluder, ShadowCaster { shape });
+        world.add_component(
+            occluder,
+            ShadowCaster {
+                shape: shape.to_script(),
+            },
+        );
     }
 
     // 4 wide-radius lights so every edge passes AABB cull.

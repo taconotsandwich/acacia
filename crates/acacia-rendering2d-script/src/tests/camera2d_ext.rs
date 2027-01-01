@@ -1,4 +1,5 @@
 use acacia_core::Vector2;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::Transform2D;
 use acacia_render::{CameraViewport, ScreenSize};
 use acacia_render2d::{Camera2D, PixelsPerUnit};
@@ -34,24 +35,24 @@ fn fit_viewport_updates_camera_zoom_and_refuses_invalid_inputs() {
     harness.destroy(dead);
 
     harness.ctx(cam, |ctx| {
-        Camera2D::fit_viewport(ctx, cam, Vec2::new(5.12, 3.84)).expect("fit succeeds");
+        Camera2D::fit_viewport(ctx, cam, Vector2::new(5.12, 3.84)).expect("fit succeeds");
         let zoom = ctx.get_on::<Camera2D>(cam).unwrap().zoom();
         assert!((zoom - 1.25).abs() < 1e-5, "zoom = {zoom}, want 1.25");
 
         assert_eq!(
-            Camera2D::fit_viewport(ctx, cam, Vec2::new(0.0, 4.0)),
+            Camera2D::fit_viewport(ctx, cam, Vector2::new(0.0, 4.0)),
             Err(Camera2DError::InvalidViewportFit)
         );
         assert_eq!(
-            Camera2D::fit_viewport(ctx, cam, Vec2::new(f32::NAN, 4.0)),
+            Camera2D::fit_viewport(ctx, cam, Vector2::new(f32::NAN, 4.0)),
             Err(Camera2DError::NonFiniteInput)
         );
         assert_eq!(
-            Camera2D::fit_viewport(ctx, plain, Vec2::new(4.0, 4.0)),
+            Camera2D::fit_viewport(ctx, plain, Vector2::new(4.0, 4.0)),
             Err(Camera2DError::MissingCamera)
         );
         assert_eq!(
-            Camera2D::fit_viewport(ctx, dead, Vec2::new(4.0, 4.0)),
+            Camera2D::fit_viewport(ctx, dead, Vector2::new(4.0, 4.0)),
             Err(Camera2DError::EntityDead)
         );
     });
@@ -85,29 +86,36 @@ fn world_and_screen_point_conversions_round_trip_and_validate() {
 
     harness.ctx(world_cam, |ctx| {
         let world_pt = Vec2::new(4.5, -0.5);
-        let screen_pt = Camera2D::world_to_screen_point(ctx, world_cam, world_pt).expect("project");
-        assert!(approx(screen_pt, Vec2::new(700.0, 100.0)), "screen = {screen_pt:?}");
+        let screen_pt = Camera2D::world_to_screen_point(ctx, world_cam, world_pt.to_script()).expect("project");
+        assert!(
+            approx(screen_pt.to_glam(), Vec2::new(700.0, 100.0)),
+            "screen = {screen_pt:?}"
+        );
         let back = Camera2D::screen_to_world_point(ctx, world_cam, screen_pt).expect("unproject");
-        assert!(approx(back, world_pt), "back = {back:?}, want {world_pt:?}");
+        assert!(approx(back.to_glam(), world_pt), "back = {back:?}, want {world_pt:?}");
 
         // Fallback to Transform2D when WorldTransform2D is absent.
-        let center_px = Camera2D::world_to_screen_point(ctx, local_cam, Vec2::new(-2.0, 4.0)).expect("local project");
-        assert!(approx(center_px, Vec2::new(400.0, 300.0)), "center = {center_px:?}");
+        let center_px =
+            Camera2D::world_to_screen_point(ctx, local_cam, Vector2::new(-2.0, 4.0)).expect("local project");
+        assert!(
+            approx(center_px.to_glam(), Vec2::new(400.0, 300.0)),
+            "center = {center_px:?}"
+        );
 
         assert_eq!(
-            Camera2D::world_to_screen_point(ctx, world_cam, Vec2::new(f32::INFINITY, 0.0)),
+            Camera2D::world_to_screen_point(ctx, world_cam, Vector2::new(f32::INFINITY, 0.0)),
             Err(Camera2DError::NonFiniteInput)
         );
         assert_eq!(
-            Camera2D::screen_to_world_point(ctx, world_cam, Vec2::new(0.0, f32::NAN)),
+            Camera2D::screen_to_world_point(ctx, world_cam, Vector2::new(0.0, f32::NAN)),
             Err(Camera2DError::NonFiniteInput)
         );
         assert_eq!(
-            Camera2D::world_to_screen_point(ctx, plain, Vec2::ZERO),
+            Camera2D::world_to_screen_point(ctx, plain, Vector2::ZERO),
             Err(Camera2DError::MissingCamera)
         );
         assert_eq!(
-            Camera2D::screen_to_world_point(ctx, dead, Vec2::ZERO),
+            Camera2D::screen_to_world_point(ctx, dead, Vector2::ZERO),
             Err(Camera2DError::EntityDead)
         );
     });
@@ -148,9 +156,15 @@ fn world_and_screen_point_inherit_project_default_snap_mode() {
     );
 
     harness.ctx(inherited, |ctx| {
-        let snapped = Camera2D::world_to_screen_point(ctx, inherited, Vec2::ZERO).unwrap();
-        assert!(approx(snapped, Vec2::new(160.0, 90.0)), "snapped = {snapped:?}");
-        let unsnapped = Camera2D::world_to_screen_point(ctx, explicit_none, Vec2::ZERO).unwrap();
-        assert!(approx(unsnapped, Vec2::new(159.6, 90.0)), "unsnapped = {unsnapped:?}");
+        let snapped = Camera2D::world_to_screen_point(ctx, inherited, Vector2::ZERO).unwrap();
+        assert!(
+            approx(snapped.to_glam(), Vec2::new(160.0, 90.0)),
+            "snapped = {snapped:?}"
+        );
+        let unsnapped = Camera2D::world_to_screen_point(ctx, explicit_none, Vector2::ZERO).unwrap();
+        assert!(
+            approx(unsnapped.to_glam(), Vec2::new(159.6, 90.0)),
+            "unsnapped = {unsnapped:?}"
+        );
     });
 }

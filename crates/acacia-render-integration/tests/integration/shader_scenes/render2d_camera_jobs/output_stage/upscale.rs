@@ -30,7 +30,7 @@ fn a_virtual_resolution_picture_and_its_bars_are_shown_through_the_filter_at_the
             &mut app,
             camera(1, [0.0, 0.0, 1.0, 1.0], CameraClearMode::SolidColor, TEAL)
                 .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
-                .with_reference_resolution(UVec2::new(16, 8))
+                .with_reference_resolution(Vector2Int::new(16, 8))
                 .with_framing_mode(PixelFramingMode::Letterbox),
             Vec2::new(32.0, 0.0),
         );

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToGlam;
 
 pub(super) type CollectDrawGpuResources<'a> = (
     Option<Res<'a, GpuDevice>>,
@@ -320,8 +321,8 @@ pub(super) fn camera_uniforms(
     view: &CurrentRenderView,
     frame_index: u64,
 ) -> CameraUniforms {
-    let view_matrix = camera.view_matrix(transform);
-    let proj = view.jitter_projection(camera.projection_matrix());
+    let view_matrix = camera.view_matrix(transform).to_glam();
+    let proj = view.jitter_projection(camera.projection_matrix().to_glam());
     let view_proj = proj * view_matrix;
 
     CameraUniforms {

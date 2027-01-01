@@ -284,7 +284,7 @@ fn spawn_camera(world: &mut World) -> Mat4 {
         .with_local_rotation(Quat::from_rotation_x(PITCH.to_radians()))
         .with_local_scale(Vec3::ONE)
         .to_world();
-    let view_proj = camera.projection_matrix() * camera.view_matrix(&transform);
+    let view_proj = (camera.view_matrix(&transform) * camera.projection_matrix()).to_glam();
     let entity = world.spawn();
     world.add_component(entity, camera);
     world.add_component(entity, transform);

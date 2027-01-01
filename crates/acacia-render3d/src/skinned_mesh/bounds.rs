@@ -27,7 +27,7 @@ impl SkinnedMeshRenderer {
             let Some(matrix) = self.skin_matrices.get(joint as usize) else {
                 continue;
             };
-            let (joint_min, joint_max) = transform_bounds(*matrix, center.to_glam(), extents.to_glam())?;
+            let (joint_min, joint_max) = transform_bounds(matrix.to_glam(), center.to_glam(), extents.to_glam())?;
             min = min.min(joint_min.to_script());
             max = max.max(joint_max.to_script());
         }

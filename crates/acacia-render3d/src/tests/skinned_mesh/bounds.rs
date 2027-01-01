@@ -20,7 +20,7 @@ fn deformed_bounds_cover_weighted_skinning_morphs_and_negative_scale() {
         ),
     ];
     renderer.set_skinning(
-        matrices.clone(),
+        matrices.clone().to_script(),
         SkinInfluences::new(
             vec![2],
             vec![
@@ -53,7 +53,10 @@ fn deformed_bounds_cover_weighted_skinning_morphs_and_negative_scale() {
 fn unused_joints_do_not_inflate_bounds_and_invalid_inputs_are_uncullable() {
     let base = Aabb3D::new(Vec3::NEG_ONE.to_script(), Vector3::ONE);
     let mut renderer = renderer();
-    renderer.set_skin_matrices(vec![Mat4::IDENTITY, Mat4::from_translation(Vec3::splat(1000.0))]);
+    renderer.set_skin_matrices(vec![
+        Matrix4x4::IDENTITY,
+        Mat4::from_translation(Vec3::splat(1000.0)).to_script(),
+    ]);
     let bounds = renderer.local_bounds(&base).unwrap();
     assert_eq!(bounds.min(), base.min());
     assert_eq!(bounds.max(), base.max());
@@ -92,7 +95,7 @@ fn cpu_visibility_follows_skin_motion_outside_bind_pose() {
     ));
     world.insert(entity, MeshFilter::from_asset_handle(mesh));
     let mut renderer = triangle_renderer();
-    renderer.set_skin_matrices(vec![Mat4::from_translation(Vec3::new(-100.0, 0.0, 0.0))]);
+    renderer.set_skin_matrices(vec![Mat4::from_translation(Vec3::new(-100.0, 0.0, 0.0)).to_script()]);
     world.insert(entity, renderer);
     let mut cull = crate::systems::frustum_cull_system.into_system();
     cull.initialize(&mut world);

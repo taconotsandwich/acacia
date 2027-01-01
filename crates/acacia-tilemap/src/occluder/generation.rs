@@ -79,7 +79,7 @@ pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32
 }
 
 fn spawn_child(world: &mut World, tilemap_entity: Entity, generated: GeneratedOccluder) {
-    let Ok(caster) = ShadowCaster::default().with_shape(generated.vertices) else {
+    let Ok(caster) = ShadowCaster::default().with_shape(generated.vertices.to_script()) else {
         return;
     };
     let child = world.spawn();

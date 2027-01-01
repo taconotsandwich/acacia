@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToGlam;
 
 #[test]
 fn active_camera_viewport_uses_highest_priority_camera() {
@@ -298,7 +299,7 @@ fn camera_uniforms_computation() {
 fn camera_uniforms_draw_through_the_jittered_view_and_keep_the_previous_frame() {
     let camera = make_camera();
     let transform = acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 5.0, 10.0), Quat::IDENTITY, Vec3::ONE);
-    let unjittered = camera.projection_matrix() * camera.view_matrix(&transform);
+    let unjittered = (camera.view_matrix(&transform) * camera.projection_matrix()).to_glam();
     let previous = Mat4::from_translation(Vec3::new(0.5, 0.0, 0.0)) * unjittered;
     let jitter = Vec2::new(0.01, -0.02);
     let view = CurrentRenderView {
@@ -315,7 +316,7 @@ fn camera_uniforms_draw_through_the_jittered_view_and_keep_the_previous_frame() 
     assert!(near(&uniforms.view_proj, view.view_projection));
     assert!(near(
         &uniforms.proj,
-        Mat4::from_translation(jitter.extend(0.0)) * camera.projection_matrix()
+        Mat4::from_translation(jitter.extend(0.0)) * camera.projection_matrix().to_glam()
     ));
     assert!(near(&uniforms.inv_view_proj, view.view_projection.inverse()));
     assert!(near(&uniforms.unjittered_view_proj, unjittered));

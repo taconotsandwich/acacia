@@ -53,7 +53,7 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
     });
     world.query_each::<(&WorldTransform2D, &DirectionalLight2D), Active, ()>(|(_, light)| {
         if lights.len() < MAX_LIGHTS_2D {
-            let direction = light.direction.normalize_or_zero();
+            let direction = light.direction.to_glam().normalize_or_zero();
             let (target_layers_lo, target_layers_hi) = target_layer_masks(light.target_sort_layers());
             lights.push(GpuLight2D {
                 position_range: [0.0; 4],

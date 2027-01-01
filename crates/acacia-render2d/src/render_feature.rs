@@ -7,7 +7,7 @@
 //! on-demand CPU reader for editor stats, picking tests, and GPU readback
 //! reference comparisons.
 
-use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::engine::ToGlam;
 mod contributor;
 pub(crate) mod cull_pass;
 pub mod feature;
@@ -19,7 +19,7 @@ pub(crate) mod world_lighting;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Entity, FilterMode, Frustum, Rect};
+use acacia_core::{AssetId, Entity, FilterMode, Frustum, Rect, Vector2};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, RenderLayers};
@@ -128,7 +128,7 @@ pub fn cull_2d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
     if culling_mask == 0 || !params.view_matrix().is_finite() || !params.projection_matrix().is_finite() {
         return Vec::new();
     }
-    let frustum = Frustum::from_view_proj((params.projection_matrix() * params.view_matrix()).to_script());
+    let frustum = Frustum::from_view_proj(params.view_matrix() * params.projection_matrix());
     let any_previous = acacia_ecs::engine::has_any_previous_pose_2d(world);
     let alpha = if any_previous {
         acacia_ecs::engine::world_interpolation_alpha(world)
@@ -422,7 +422,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
                 &sprite,
                 &atlas,
                 renderer.draw_mode(),
-                renderer.size(),
+                renderer.size().to_glam(),
                 renderer.flip_x(),
                 renderer.flip_y(),
                 &mut patches,
@@ -497,7 +497,7 @@ fn build_patch_instance(
         position,
         rotation,
         scale,
-        renderer.size(),
+        renderer.size().to_glam(),
         pivot,
         patch.local_min,
         patch.local_max,
@@ -574,7 +574,7 @@ pub(crate) fn effective_pivot(renderer: &SpriteRenderer, sprite: &Sprite) -> Vec
     } else {
         renderer.pivot
     };
-    pivot.clamp(Vec2::ZERO, Vec2::ONE)
+    pivot.clamp(Vector2::ZERO, Vector2::ONE).to_glam()
 }
 
 /// A sprite's size in world units: its rect's pixels over its pixels per

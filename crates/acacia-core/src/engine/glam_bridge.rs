@@ -195,12 +195,22 @@ mod tests;
 /// A size that scripts give as whole numbers, which cannot be below zero: a
 /// negative component counts as zero.
 #[must_use]
-pub fn unsigned_size(size: Vector2Int) -> [u32; 2] {
-    size.to_array().map(|side| u32::try_from(side).unwrap_or(0))
+pub const fn unsigned_size(size: Vector2Int) -> [u32; 2] {
+    const fn side(value: i32) -> u32 {
+        if value < 0 { 0 } else { value.unsigned_abs() }
+    }
+    [side(size.x), side(size.y)]
 }
 
 /// A size as scripts read it. A component above `i32::MAX` reads as `i32::MAX`.
 #[must_use]
-pub fn script_size(size: [u32; 2]) -> Vector2Int {
-    Vector2Int::from_array(size.map(|side| i32::try_from(side).unwrap_or(i32::MAX)))
+pub const fn script_size(size: [u32; 2]) -> Vector2Int {
+    const fn side(value: u32) -> i32 {
+        if value > i32::MAX.unsigned_abs() {
+            i32::MAX
+        } else {
+            value.cast_signed()
+        }
+    }
+    Vector2Int::new(side(size[0]), side(size[1]))
 }

@@ -1,7 +1,7 @@
 use super::*;
 use crate::cloud_noise_upload::CloudNoiseState;
 use crate::cloud_render::inputs::CloudInputs;
-use acacia_core::ShaderBackend;
+use acacia_core::{ShaderBackend, Vector2};
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BufferInitDescriptor, ComputePipelineDescriptor, PipelineLayoutDescriptor,
     ShaderModuleDescriptor,
@@ -158,7 +158,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     component.coverage = 0.7;
     component.extinction = 0.001;
     component.scattering_albedo = 0.0;
-    component.wind = glam::Vec2::ZERO;
+    component.wind = Vector2::ZERO;
     component.casts_shadows = true;
     app.world.insert(cloud, component);
     // Regenerate the actual procedural pair through the existing upload owner,

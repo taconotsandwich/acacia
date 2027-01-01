@@ -2,14 +2,15 @@
 //! [`RuntimeMeshRegistry`] without entering `AssetServer`, with RAII drop
 //! cleanup and GPU upload keyed by `(handle, revision)`.
 
+use acacia_core::engine::glam_slice;
 use std::sync::Arc;
 
-use acacia_core::{Aabb3D, Color, SlotTable};
+use acacia_core::{Aabb3D, Color, SlotTable, Vector2, Vector3, Vector4};
 use acacia_ecs::Resource;
 use acacia_gpu::{DroppedHandles, FinalizeOutcome, FinalizerRouter, RegisteredDroppedHandles};
 use acacia_mesh::{Mesh, MeshVertexAttributes, bounds_from_positions, generate_normals, generate_tangents};
 use acacia_rhi::Handle;
-use glam::{Vec2, Vec3, Vec4};
+use glam::Vec3;
 
 #[cfg(feature = "native-scripts")]
 mod script_world;
@@ -21,13 +22,13 @@ mod script_world;
 /// `tangents`) must be either empty or the same length as `positions`.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MeshData<'a> {
-    pub positions: &'a [Vec3],
+    pub positions: &'a [Vector3],
     pub indices: &'a [u32],
-    pub normals: &'a [Vec3],
-    pub uvs: &'a [Vec2],
+    pub normals: &'a [Vector3],
+    pub uvs: &'a [Vector2],
     /// Per-vertex linear color multipliers, not sRGB.
     pub colors: &'a [Color],
-    pub tangents: &'a [Vec4],
+    pub tangents: &'a [Vector4],
 }
 
 impl MeshData<'_> {
@@ -35,12 +36,12 @@ impl MeshData<'_> {
     /// and counter-clockwise triangle-list `indices`.
     ///
     /// Uses the engine's canonical normal generator (`acacia_mesh::generate_normals`).
-    /// Vertices with zero accumulated area fall back to `Vec3::Y`.
-    pub fn generate_normals(positions: &[Vec3], indices: &[u32]) -> Result<Vec<Vec3>, RuntimeMeshError> {
-        validate_positions_and_indices(positions, indices)?;
+    /// Vertices with zero accumulated area fall back to `Vector3::UNIT_Y`.
+    pub fn generate_normals(positions: &[Vector3], indices: &[u32]) -> Result<Vec<Vector3>, RuntimeMeshError> {
+        validate_positions_and_indices(glam_slice(positions), indices)?;
         let raw_positions: Vec<[f32; 3]> = positions.iter().map(|p| p.to_array()).collect();
         let raw_normals = generate_normals(&raw_positions, indices);
-        Ok(raw_normals.into_iter().map(Vec3::from_array).collect())
+        Ok(raw_normals.into_iter().map(Vector3::from_array).collect())
     }
 }
 
@@ -286,7 +287,7 @@ fn check_optional_len(channel: &'static str, expected: usize, found: usize) -> R
 
 /// Validate `data` and build an in-memory [`Mesh`] without binary encoding.
 fn build_runtime_mesh(data: &MeshData<'_>) -> Result<Mesh, RuntimeMeshError> {
-    validate_positions_and_indices(data.positions, data.indices)?;
+    validate_positions_and_indices(glam_slice(data.positions), data.indices)?;
     let vertex_count = data.positions.len();
 
     check_optional_len("normals", vertex_count, data.normals.len())?;

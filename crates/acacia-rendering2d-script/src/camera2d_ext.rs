@@ -1,7 +1,7 @@
 //! Sealed script extension on [`acacia_render2d::Camera2D`] for viewport
 //! fitting and world/screen coordinate conversion through [`ScriptCtx`].
 
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{Entity, Vector2};
 use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_render::ScreenSize;
@@ -33,15 +33,23 @@ pub trait Camera2DScriptExt: crate::engine::Sealed {
     /// Set `entity`'s [`Camera2D`] zoom to fit the complete positive
     /// world-space extent `world_size` into its viewport using the current
     /// [`ScreenSize`] and [`PixelsPerUnit`].
-    fn fit_viewport(ctx: &mut ScriptCtx<'_>, entity: Entity, world_size: Vec2) -> Result<(), Camera2DError>;
+    fn fit_viewport(ctx: &mut ScriptCtx<'_>, entity: Entity, world_size: Vector2) -> Result<(), Camera2DError>;
 
     /// Project a world-space point into screen-space pixel coordinates
     /// (top-left origin, +Y down) for `entity`'s [`Camera2D`].
-    fn world_to_screen_point(ctx: &ScriptCtx<'_>, entity: Entity, world_point: Vec2) -> Result<Vec2, Camera2DError>;
+    fn world_to_screen_point(
+        ctx: &ScriptCtx<'_>,
+        entity: Entity,
+        world_point: Vector2,
+    ) -> Result<Vector2, Camera2DError>;
 
     /// Unproject a screen-space pixel point (top-left origin, +Y down) into
     /// world space for `entity`'s [`Camera2D`].
-    fn screen_to_world_point(ctx: &ScriptCtx<'_>, entity: Entity, screen_point: Vec2) -> Result<Vec2, Camera2DError>;
+    fn screen_to_world_point(
+        ctx: &ScriptCtx<'_>,
+        entity: Entity,
+        screen_point: Vector2,
+    ) -> Result<Vector2, Camera2DError>;
 }
 
 fn read_render_settings(ctx: &ScriptCtx<'_>) -> Render2DSettings {
@@ -73,7 +81,7 @@ fn read_camera_context(
 }
 
 impl Camera2DScriptExt for Camera2D {
-    fn fit_viewport(ctx: &mut ScriptCtx<'_>, entity: Entity, world_size: Vec2) -> Result<(), Camera2DError> {
+    fn fit_viewport(ctx: &mut ScriptCtx<'_>, entity: Entity, world_size: Vector2) -> Result<(), Camera2DError> {
         if !world_size.is_finite() {
             return Err(Camera2DError::NonFiniteInput);
         }
@@ -83,38 +91,34 @@ impl Camera2DScriptExt for Camera2D {
         let screen = ctx.resource::<ScreenSize>().map(|screen| *screen).unwrap_or_default();
         let settings = read_render_settings(ctx);
         let camera = ctx.get_on_mut::<Camera2D>(entity).ok_or(Camera2DError::MissingCamera)?;
-        let zoom = acacia_render2d::engine::camera_2d_fit_zoom(camera, world_size, &screen, &settings)
+        let zoom = acacia_render2d::engine::camera_2d_fit_zoom(camera, world_size.to_glam(), &screen, &settings)
             .ok_or(Camera2DError::InvalidViewportFit)?;
         camera.set_zoom(zoom);
         Ok(())
     }
 
-    fn world_to_screen_point(ctx: &ScriptCtx<'_>, entity: Entity, world_point: Vec2) -> Result<Vec2, Camera2DError> {
+    fn world_to_screen_point(
+        ctx: &ScriptCtx<'_>,
+        entity: Entity,
+        world_point: Vector2,
+    ) -> Result<Vector2, Camera2DError> {
         if !world_point.is_finite() {
             return Err(Camera2DError::NonFiniteInput);
         }
         let (camera, position, screen, settings) = read_camera_context(ctx, entity)?;
-        Ok(acacia_render2d::world_to_screen(
-            &camera,
-            position,
-            world_point,
-            &screen,
-            &settings,
-        ))
+        Ok(acacia_render2d::world_to_screen(&camera, position, world_point.to_glam(), &screen, &settings).to_script())
     }
 
-    fn screen_to_world_point(ctx: &ScriptCtx<'_>, entity: Entity, screen_point: Vec2) -> Result<Vec2, Camera2DError> {
+    fn screen_to_world_point(
+        ctx: &ScriptCtx<'_>,
+        entity: Entity,
+        screen_point: Vector2,
+    ) -> Result<Vector2, Camera2DError> {
         if !screen_point.is_finite() {
             return Err(Camera2DError::NonFiniteInput);
         }
         let (camera, position, screen, settings) = read_camera_context(ctx, entity)?;
-        Ok(acacia_render2d::screen_to_world(
-            &camera,
-            position,
-            screen_point,
-            &screen,
-            &settings,
-        ))
+        Ok(acacia_render2d::screen_to_world(&camera, position, screen_point.to_glam(), &screen, &settings).to_script())
     }
 }
 

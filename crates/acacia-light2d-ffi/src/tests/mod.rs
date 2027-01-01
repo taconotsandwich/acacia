@@ -1,7 +1,7 @@
 use crate::component::{encode_ambient, encode_directional, encode_point, encode_spot};
 use crate::ffi_types::{FfiAmbientLight, FfiDirectionalLight2D, FfiPointLight2D, FfiSpotLight2D};
-use acacia_core::AssetId;
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+use acacia_core::{AssetId, Vector2};
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
 use acacia_light2d::{AmbientLight, DirectionalLight2D, PointLight2D, ShadowCaster, SpotLight2D};
@@ -13,7 +13,6 @@ use acacia_scripting_core::script_commands::{
 };
 use acacia_scripting_core::types::FfiTextureRef;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
-use glam::Vec2;
 
 use super::*;
 
@@ -198,7 +197,7 @@ fn lights_round_trip_through_their_own_exports() {
                 vec![1, 32]
             );
             let dir_light = world.get_component::<DirectionalLight2D>(entity).unwrap();
-            assert_eq!(dir_light.direction(), Vec2::new(0.0, -1.0));
+            assert_eq!(dir_light.direction(), Vector2::new(0.0, -1.0));
             assert_eq!(
                 dir_light
                     .target_sort_layers()
@@ -638,7 +637,7 @@ fn shadow_caster2d_round_trip() {
 fn shadow_caster2d_set_same_shape_does_not_mark_component_changed() {
     let mut world = setup_world();
     let entity = world.spawn();
-    let shape = vec![Vec2::ZERO, Vec2::X];
+    let shape = vec![Vector2::ZERO, Vector2::UNIT_X];
     world.add_component(entity, ShadowCaster::default().with_shape(shape).unwrap());
     let mut reader = acacia_ecs::change_detection::ChangeReader::from_cursor(world.change_cursor());
     enter_world(&mut world, |scope| {
@@ -668,7 +667,9 @@ fn shadow_caster2d_clear() {
         scope.with_mut(|world| {
             world.add_component(
                 acacia_core::Entity::from(entity),
-                ShadowCaster::default().with_shape(vec![Vec2::ZERO, Vec2::ONE]).unwrap(),
+                ShadowCaster::default()
+                    .with_shape(vec![Vector2::ZERO, Vector2::ONE])
+                    .unwrap(),
             );
         });
 
@@ -693,7 +694,7 @@ fn shadow_caster2d_get_query_only_cap_zero() {
         scope.with_mut(|world| {
             world.add_component(
                 acacia_core::Entity::from(entity),
-                ShadowCaster::default().with_shape(vec![Vec2::ZERO; 5]).unwrap(),
+                ShadowCaster::default().with_shape(vec![Vector2::ZERO; 5]).unwrap(),
             );
         });
 

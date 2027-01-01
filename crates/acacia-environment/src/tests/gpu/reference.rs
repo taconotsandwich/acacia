@@ -3,6 +3,7 @@
 //! transmittance with the CPU model where the shaders read it from their
 //! table, so the comparison also covers the tables' own interpolation.
 
+use acacia_core::engine::ToGlam;
 use std::f32::consts::{PI, TAU};
 
 use glam::{Vec2, Vec3};
@@ -38,7 +39,7 @@ pub(super) fn transmittance(medium: &AtmosphereMedium, x: u32, y: u32, size: [u3
     } else {
         1.0
     };
-    medium.transmittance(r, mu, medium.distance_to_top(r, mu))
+    medium.transmittance(r, mu, medium.distance_to_top(r, mu)).to_glam()
 }
 
 /// What a step of `dt` km through a homogeneous slab adds of `source`.
@@ -79,20 +80,27 @@ pub(super) fn multiscattering(medium: &AtmosphereMedium, x: u32, y: u32, size: [
                 let height = position.length();
                 let sample = medium.sample(medium.altitude_along(r, mu, t));
                 let scattering = sample.rayleigh_scattering + sample.mie_scattering;
-                let step_transmittance = (-sample.extinction * dt).exp();
+                let step_transmittance = (-sample.extinction * dt).to_glam().exp();
                 let sun_light = medium.transmittance_to_top(height, sun.dot(position) / height);
                 let scattered = sun_light * scattering / (4.0 * PI);
-                luminance += throughput * integrate_step(scattered, sample.extinction, step_transmittance, dt);
-                transfer += throughput * integrate_step(scattering, sample.extinction, step_transmittance, dt);
+                luminance += throughput
+                    * integrate_step(scattered.to_glam(), sample.extinction.to_glam(), step_transmittance, dt);
+                transfer += throughput
+                    * integrate_step(
+                        scattering.to_glam(),
+                        sample.extinction.to_glam(),
+                        step_transmittance,
+                        dt,
+                    );
                 throughput *= step_transmittance;
             }
             if hits_ground {
                 let up = (origin + ray_length * direction).normalize();
                 let sun_mu = sun.dot(up);
                 luminance += throughput
-                    * medium.transmittance_to_top(medium.bottom_radius, sun_mu)
+                    * medium.transmittance_to_top(medium.bottom_radius, sun_mu).to_glam()
                     * sun_mu.clamp(0.0, 1.0)
-                    * medium.ground_albedo
+                    * medium.ground_albedo.to_glam()
                     / PI;
             }
         }
@@ -205,7 +213,7 @@ pub(super) fn segment(
         let up = position / height;
         let sample = medium.sample(medium.altitude_along(r, mu, t));
         let scattering = sample.rayleigh_scattering + sample.mie_scattering;
-        let step_transmittance = (-sample.extinction * dt).exp();
+        let step_transmittance = (-sample.extinction * dt).to_glam().exp();
         let mut source = Vec3::ZERO;
         for light in &view.lights {
             let towards = light.direction();
@@ -217,9 +225,9 @@ pub(super) fn segment(
             let single = direct
                 * (sample.rayleigh_scattering * rayleigh_phase(cos_theta)
                     + sample.mie_scattering * mie_phase(cos_theta, medium.mie_anisotropy));
-            source += light.illuminance() * (single + multiple * scattering);
+            source += light.illuminance() * (single.to_glam() + multiple * scattering.to_glam());
         }
-        luminance += throughput * integrate_step(source, sample.extinction, step_transmittance, dt);
+        luminance += throughput * integrate_step(source, sample.extinction.to_glam(), step_transmittance, dt);
         throughput *= step_transmittance;
     }
     (luminance.min(Vec3::splat(HALF_MAX)), throughput)

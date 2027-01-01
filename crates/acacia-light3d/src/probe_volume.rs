@@ -1,3 +1,5 @@
+use acacia_core::Vector3;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::Component;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -25,7 +27,7 @@ pub enum ProbeVolumeMode {
 pub struct ProbeVolume {
     pub(crate) mode: ProbeVolumeMode,
     /// Full box dimensions in metres.
-    pub(crate) size: Vec3,
+    pub(crate) size: Vector3,
     /// The distance between neighbouring probes the grid aims for, in
     /// metres.
     pub(crate) spacing: f32,
@@ -39,7 +41,7 @@ impl Default for ProbeVolume {
     fn default() -> Self {
         Self {
             mode: ProbeVolumeMode::Baked,
-            size: Vec3::splat(10.0),
+            size: Vector3::splat(10.0),
             spacing: 1.0,
             blend_distance: 1.0,
             priority: 0,
@@ -55,7 +57,7 @@ impl ProbeVolume {
         self.mode
     }
 
-    pub fn size(&self) -> Vec3 {
+    pub fn size(&self) -> Vector3 {
         self.size
     }
 
@@ -98,7 +100,7 @@ impl ProbeVolume {
     /// Whether every setter would take the value the volume has. A volume
     /// loaded from a file goes through no setter.
     pub(crate) fn is_valid(&self) -> bool {
-        engine::check_set_probe_volume_size(self, self.size).is_ok()
+        engine::check_set_probe_volume_size(self, self.size.to_glam()).is_ok()
             && engine::check_set_probe_volume_spacing(self, self.spacing).is_ok()
             && engine::check_set_probe_volume_blend_distance(self, self.blend_distance).is_ok()
     }
@@ -118,13 +120,13 @@ impl ProbeVolume {
     /// y, then z.
     pub(crate) fn probe_positions(&self) -> Vec<Vec3> {
         let [nx, ny, nz] = self.probe_counts();
-        let step = self.size / Vec3::new((nx - 1) as f32, (ny - 1) as f32, (nz - 1) as f32);
+        let step = self.size.to_glam() / Vec3::new((nx - 1) as f32, (ny - 1) as f32, (nz - 1) as f32);
         let corner = self.size * -0.5;
         let mut positions = Vec::with_capacity((nx * ny * nz) as usize);
         for z in 0..nz {
             for y in 0..ny {
                 for x in 0..nx {
-                    positions.push(corner + Vec3::new(x as f32, y as f32, z as f32) * step);
+                    positions.push(corner.to_glam() + Vec3::new(x as f32, y as f32, z as f32) * step);
                 }
             }
         }

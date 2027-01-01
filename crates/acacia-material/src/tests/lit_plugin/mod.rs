@@ -1,10 +1,11 @@
 use super::*;
+use acacia_core::Vector2;
 use acacia_ecs::{IntoSystem, System, World};
 use acacia_gpu::{FrameUploadBatch, GpuDevice};
 use acacia_light3d::{AtmosphereLight, DiscLight, RectLight};
 use acacia_render::AcaciaRenderer;
 use acacia_rhi::{BufferDescriptor, BufferUsages};
-use glam::{Quat, Vec2, Vec3};
+use glam::{Quat, Vec3};
 
 use crate::light_buffer::{
     LIGHT_FLAG_CASTS_SHADOWS, LIGHT_FLAG_CONTACT_SHADOWS, LIGHT_PARAM_NONE, SHADOW_SLOT_DISABLED,
@@ -602,7 +603,7 @@ fn prepare_lights_uploads_rect_and_disc_shapes_after_punctual_lights() {
     let rect_light = RectLight::default()
         .with_intensity(1_000.0)
         .unwrap()
-        .with_size(Vec2::new(2.0, 1.0))
+        .with_size(Vector2::new(2.0, 1.0))
         .unwrap()
         .with_casts_shadows(false)
         .with_contact_shadows(true);

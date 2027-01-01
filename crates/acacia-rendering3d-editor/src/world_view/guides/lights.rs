@@ -125,7 +125,7 @@ pub(super) fn draw(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter
         geometry::wire_rect(
             transform.position().to_glam(),
             transform.rotation().to_glam(),
-            light.size(),
+            light.size().to_glam(),
             &mut segment,
         );
         area_direction(Frame::of(&transform), &mut segment);

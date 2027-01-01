@@ -3,7 +3,7 @@
 
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::engine::ToGlam;
-use acacia_core::{AssetId, ComponentTypeId, Entity, FilterMode};
+use acacia_core::{AssetId, ComponentTypeId, Entity, FilterMode, Vector2};
 use acacia_ecs::engine::{has_any_previous_pose_2d, visual_world_transform_2d, world_interpolation_alpha};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, Component, RenderLayers, World};
@@ -427,14 +427,14 @@ pub(crate) fn collect_visible_sprite_masks(
             if size_world.x <= 0.0 || size_world.y <= 0.0 {
                 return;
             }
-            let pivot = sprite.pivot.clamp(Vec2::ZERO, Vec2::ONE);
+            let pivot = sprite.pivot.clamp(Vector2::ZERO, Vector2::ONE);
             let affine = compose_affine(
                 visual.position().to_glam(),
                 visual.rotation(),
                 visual.scale().to_glam(),
                 size_world,
             );
-            if params.cull_bounds != 0 && !quad_bounds(affine, pivot).intersects_open(viewport) {
+            if params.cull_bounds != 0 && !quad_bounds(affine, pivot.to_glam()).intersects_open(viewport) {
                 return;
             }
 

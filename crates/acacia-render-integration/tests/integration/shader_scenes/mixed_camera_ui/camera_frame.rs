@@ -129,7 +129,7 @@ fn run_camera_frame_case(gpu: &GpuDevice, case: &FrameCase) {
             .with_clear_mode(CameraClearMode::SolidColor)
             .with_background_color([0.0, 0.0, 0.0, 1.0])
             .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
-            .with_reference_resolution(glam::UVec2::new(320, 180))
+            .with_reference_resolution(Vector2Int::new(320, 180))
             .with_framing_mode(PixelFramingMode::Letterbox),
     );
     app.world.add_component(camera, WorldTransform2D::default());

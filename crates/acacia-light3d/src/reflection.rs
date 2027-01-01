@@ -1,6 +1,7 @@
 use acacia_app::RenderLayerMask;
+use acacia_core::Vector3;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::Component;
-use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
 use crate::engine;
@@ -38,9 +39,9 @@ pub struct ReflectionProbe {
     pub(crate) time_sliced: bool,
     pub(crate) influence: ReflectionProbeInfluence,
     /// Local-space offset of the influence volume from the capture position.
-    pub(crate) center: Vec3,
+    pub(crate) center: Vector3,
     /// Full box dimensions in metres.
-    pub(crate) size: Vec3,
+    pub(crate) size: Vector3,
     pub(crate) radius: f32,
     pub(crate) blend_distance: f32,
     pub(crate) box_projection: bool,
@@ -55,8 +56,8 @@ impl Default for ReflectionProbe {
             update: ReflectionProbeUpdate::OnLoad,
             time_sliced: true,
             influence: ReflectionProbeInfluence::Box,
-            center: Vec3::ZERO,
-            size: Vec3::splat(10.0),
+            center: Vector3::ZERO,
+            size: Vector3::splat(10.0),
             radius: 5.0,
             blend_distance: 1.0,
             box_projection: true,
@@ -146,37 +147,37 @@ impl ReflectionProbe {
         self
     }
 
-    pub fn center(&self) -> Vec3 {
+    pub fn center(&self) -> Vector3 {
         self.center
     }
 
     /// Set the local-space center. Refuses a non-finite component.
-    pub fn set_center(&mut self, center: Vec3) -> Result<(), Light3DError> {
-        let center = engine::check_set_reflection_probe_center(self, center)?;
+    pub fn set_center(&mut self, center: Vector3) -> Result<(), Light3DError> {
+        let center = engine::check_set_reflection_probe_center(self, center.to_glam())?;
         engine::apply_set_reflection_probe_center(self, center);
         Ok(())
     }
 
     /// This probe with the given center.
-    pub fn with_center(mut self, center: Vec3) -> Result<Self, Light3DError> {
+    pub fn with_center(mut self, center: Vector3) -> Result<Self, Light3DError> {
         self.set_center(center)?;
         Ok(self)
     }
 
-    pub fn size(&self) -> Vec3 {
+    pub fn size(&self) -> Vector3 {
         self.size
     }
 
     /// Set the size in metres. Refuses a side that is not a finite value
     /// above 0.
-    pub fn set_size(&mut self, size: Vec3) -> Result<(), Light3DError> {
-        let size = engine::check_set_reflection_probe_size(self, size)?;
+    pub fn set_size(&mut self, size: Vector3) -> Result<(), Light3DError> {
+        let size = engine::check_set_reflection_probe_size(self, size.to_glam())?;
         engine::apply_set_reflection_probe_size(self, size);
         Ok(())
     }
 
     /// This probe with the given size.
-    pub fn with_size(mut self, size: Vec3) -> Result<Self, Light3DError> {
+    pub fn with_size(mut self, size: Vector3) -> Result<Self, Light3DError> {
         self.set_size(size)?;
         Ok(self)
     }

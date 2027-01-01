@@ -65,7 +65,14 @@ fn place_sprite(
         acacia_render2d::PivotMode::Override(pivot) => pivot,
     };
     let size = acacia_render2d::engine::effective_sprite_size_world(sprite_renderer, &sprite);
-    Some((SpriteQuad { transform, size, pivot }, atlas))
+    Some((
+        SpriteQuad {
+            transform,
+            size,
+            pivot: pivot.to_glam(),
+        },
+        atlas,
+    ))
 }
 
 /// Resolve the effective, loaded sprite for picking, mirroring the render

@@ -4,7 +4,7 @@ use crate::ffi_types::{
 };
 use acacia_app::RenderLayerMask;
 use acacia_core::engine::{asset_id_from_bytes, texture_ref_from_wire};
-use acacia_core::{Color, TextureRef};
+use acacia_core::{Color, TextureRef, Vector2};
 use acacia_ffi_abi::{ArgError, In, Out};
 use acacia_light3d::{
     AtmosphereLight, DirectionalLight3D, DiscLight, Light3DError, LightBakeMode, PointLight3D, RectLight, ShadowBias,
@@ -13,7 +13,6 @@ use acacia_light3d::{
 use acacia_scripting_core::checked_write::read_component_with;
 use acacia_scripting_core::types::FfiTextureRef;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use glam::Vec2;
 
 use super::record::{RecordError, set_record};
 
@@ -118,7 +117,7 @@ fn decode_directional(
         .with_shadow_bias(shadow_bias)?
         .with_volumetric_intensity(data.volumetric_intensity)?
         .with_cookie(cookie)
-        .with_cookie_size(Vec2::new(data.cookie_size_x, data.cookie_size_y))?
+        .with_cookie_size(Vector2::new(data.cookie_size_x, data.cookie_size_y))?
         .with_layer_mask(RenderLayerMask::new(data.layer_mask))
         .with_bake_mode(current.bake_mode()))
 }
@@ -305,7 +304,7 @@ fn decode_rect(current: &RectLight, data: &FfiRectLight) -> Result<RectLight, Re
         .with_intensity(data.intensity)?
         .with_use_color_temperature(use_color_temperature)
         .with_color_temperature(data.color_temperature)?
-        .with_size(Vec2::new(data.size_x, data.size_y))?
+        .with_size(Vector2::new(data.size_x, data.size_y))?
         .with_casts_shadows(casts_shadows)
         .with_contact_shadows(contact_shadows)
         .with_shadow_resolution(data.shadow_resolution)?

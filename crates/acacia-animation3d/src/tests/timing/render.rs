@@ -33,7 +33,7 @@ fn mesh_on_animator_consumes_interpolated_skinning_and_morphs() {
     app.world.insert(entity, SkinnedMeshRenderer::default());
     tick(&mut app, 0.25, FrameExecution::UpdateAndRender);
     let renderer = app.world.get::<SkinnedMeshRenderer>(entity).unwrap();
-    close(renderer.skin_matrices()[0].w_axis.x, 0.15);
+    close(renderer.skin_matrices()[0].translation().x, 0.15);
     let targets = acacia_render3d::engine::skinned_mesh_morph_targets(&renderer).expect("morph targets synced");
     let [weight] = acacia_render3d::engine::skinned_mesh_morph_weights(&renderer) else {
         panic!("one active morph target expected");

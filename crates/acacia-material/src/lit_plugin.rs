@@ -281,7 +281,7 @@ pub fn prepare_lights(
                     light.color_temperature(),
                     light.luminance(),
                 ),
-                light.size() * 0.5,
+                (light.size() * 0.5).to_glam(),
                 light.range(),
                 light_params(light.casts_shadows(), light.contact_shadows(), false, 0),
                 light_extra(light.layer_mask().value(), cookie_slot(entity), LIGHT_PARAM_NONE, 1.0),

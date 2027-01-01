@@ -36,7 +36,7 @@ pub fn camera_of(pose: ViewPose) -> (WorldTransform3D, ProjectionType, CameraLen
 /// `lens`, as `Camera3D` draws it.
 pub fn view_projection(transform: &WorldTransform3D, projection: ProjectionType, lens: CameraLens) -> Mat4 {
     let camera = Camera3D::default().with_projection_type(projection).with_lens(lens);
-    camera.projection_matrix() * camera.view_matrix(transform)
+    (camera.view_matrix(transform) * camera.projection_matrix()).to_glam()
 }
 
 /// `lens`'s optics framed by `framing`'s field of view and clip planes.

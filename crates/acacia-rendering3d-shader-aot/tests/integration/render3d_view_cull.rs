@@ -367,7 +367,7 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
             .with_update(ReflectionProbeUpdate::EveryFrame)
             .with_time_sliced(false)
             .with_culling_mask(RenderLayerMask::new(1 << 1))
-            .with_size(Vec3::splat(30.0))
+            .with_size(Vector3::splat(30.0))
             .unwrap()
             .with_radius(20.0)
             .unwrap()

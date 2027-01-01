@@ -440,7 +440,7 @@ impl AcaciaRenderFeature for CustomPass {
                 pass.write_color(color)?;
                 pass.write_depth(depth)?;
                 if let Some(gain) = self.gain {
-                    pass.set_global_vector("gain", gain)?;
+                    pass.set_global_vector("gain", gain.to_script())?;
                 }
                 pass.draw_renderer_list(RendererListDesc::new(MaterialPassTag::new(CUSTOM_TAG)))
             })

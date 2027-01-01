@@ -1,6 +1,7 @@
 //! Engine-facing sealed material trait, GPU bind-group/uniform helpers, and
 //! validation entry points for built-in material assets and diffusion profiles.
 
+use acacia_core::engine::{ToGlam, ToScript};
 pub mod builtin_fields;
 
 use std::any::Any;
@@ -77,11 +78,11 @@ impl Default for DiffusionProfileData {
     fn default() -> Self {
         let profile = DiffusionProfile::default();
         Self {
-            scatter_color: profile.scatter_color,
+            scatter_color: profile.scatter_color.to_glam(),
             scatter_distance: profile.scatter_distance,
-            transmission_tint: profile.transmission_tint,
+            transmission_tint: profile.transmission_tint.to_glam(),
             ior: profile.ior,
-            thickness_range: profile.thickness_range,
+            thickness_range: profile.thickness_range.to_glam(),
         }
     }
 }
@@ -89,16 +90,16 @@ impl Default for DiffusionProfileData {
 /// Construct a [`DiffusionProfile`] from engine [`DiffusionProfileData`].
 pub fn diffusion_profile_from_data(data: DiffusionProfileData) -> DiffusionProfile {
     DiffusionProfile {
-        scatter_color: data.scatter_color,
+        scatter_color: data.scatter_color.to_script(),
         scatter_distance: data.scatter_distance,
-        transmission_tint: data.transmission_tint,
+        transmission_tint: data.transmission_tint.to_script(),
         ior: data.ior,
-        thickness_range: data.thickness_range,
+        thickness_range: data.thickness_range.to_script(),
     }
 }
 
 pub fn set_diffusion_profile_scatter_color(profile: &mut DiffusionProfile, scatter_color: Vec3) {
-    profile.scatter_color = scatter_color;
+    profile.scatter_color = scatter_color.to_script();
 }
 
 pub fn set_diffusion_profile_scatter_distance(profile: &mut DiffusionProfile, scatter_distance: f32) {
@@ -106,7 +107,7 @@ pub fn set_diffusion_profile_scatter_distance(profile: &mut DiffusionProfile, sc
 }
 
 pub fn set_diffusion_profile_transmission_tint(profile: &mut DiffusionProfile, transmission_tint: Vec3) {
-    profile.transmission_tint = transmission_tint;
+    profile.transmission_tint = transmission_tint.to_script();
 }
 
 pub fn set_diffusion_profile_ior(profile: &mut DiffusionProfile, ior: f32) {
@@ -114,7 +115,7 @@ pub fn set_diffusion_profile_ior(profile: &mut DiffusionProfile, ior: f32) {
 }
 
 pub fn set_diffusion_profile_thickness_range(profile: &mut DiffusionProfile, thickness_range: Vec2) {
-    profile.thickness_range = thickness_range;
+    profile.thickness_range = thickness_range.to_script();
 }
 
 /// Validate a [`DiffusionProfile`].
@@ -124,7 +125,7 @@ pub fn validate_diffusion_profile(profile: &DiffusionProfile) -> Result<(), Inva
 
 /// Return per-channel Burley scattering distances of `profile`, in metres.
 pub fn diffusion_profile_channel_distances(profile: &DiffusionProfile) -> Vec3 {
-    profile.channel_distances()
+    profile.channel_distances().to_glam()
 }
 
 pub fn unlit_to_uniforms(material: &UnlitMaterial) -> UnlitMaterialUniforms {

@@ -9,7 +9,7 @@ use crate::sprite_asset::SpriteMesh;
 use crate::sprite_mask::{SpriteMask, SpriteMaskInteraction};
 use crate::{RenderDraw2D, RenderDrawContributor2D, RenderDrawRegistry2D, RenderPassTarget2D};
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::Vector2;
+use acacia_core::{Vector2, Vector4};
 use acacia_ecs::Parent;
 use acacia_gpu::api::RenderPass;
 
@@ -701,7 +701,7 @@ fn sprite_mask_sliced_tiled_polygon_and_contributor() {
             Vec2::splat(0.5),
             1.0,
         );
-        bordered_green.border = Some(glam::Vec4::splat(1.0));
+        bordered_green.border = Some(Vector4::splat(1.0));
         let bordered_sprite = loaded(AssetId::new(), bordered_green);
 
         let blue_atlas = filter_mode::upload_rgba8_atlas(
@@ -745,7 +745,7 @@ fn sprite_mask_sliced_tiled_polygon_and_contributor() {
             sliced,
             SpriteRenderer::new(bordered_sprite.clone())
                 .with_draw_mode(SpriteDrawMode::Sliced)
-                .with_size(Vec2::splat(16.0))
+                .with_size(Vector2::splat(16.0))
                 .expect("size")
                 .with_sort_order(SortOrder::new(0))
                 .with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask),
@@ -758,7 +758,7 @@ fn sprite_mask_sliced_tiled_polygon_and_contributor() {
             tiled,
             SpriteRenderer::new(bordered_sprite)
                 .with_draw_mode(SpriteDrawMode::Tiled)
-                .with_size(Vec2::splat(8.0))
+                .with_size(Vector2::splat(8.0))
                 .expect("size")
                 .with_color(acacia_core::Color::new(1.0, 1.0, 0.0, 1.0))
                 .with_sort_order(SortOrder::new(1))

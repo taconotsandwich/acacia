@@ -131,7 +131,7 @@ fn world_polygon(world: &World, child: Entity) -> Vec<Vec2> {
         .unwrap()
         .shape()
         .iter()
-        .map(|&v| v + pos.to_glam())
+        .map(|&v| v.to_glam() + pos.to_glam())
         .collect()
 }
 

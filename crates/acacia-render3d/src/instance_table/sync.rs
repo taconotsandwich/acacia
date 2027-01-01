@@ -370,14 +370,20 @@ fn refresh(table: &mut InstanceTable, world: &World, entity: Entity) {
         return;
     };
 
-    let (slot, fresh) = table.assign(entity, billboard.map(|(_, size)| size));
+    let (slot, fresh) = table.assign(entity, billboard.map(|(_, size)| size).to_glam());
     let mut record = *table.record(slot);
     record.entity_index = entity.index();
     record.material_id = hash_material_id(&material);
     record.layer_mask = layer_mask(world, entity);
     let lod_level = world.get_component::<LodIndex>(entity).map_or(0, |lod| lod.0);
     record.lod_level = u32::from(lod_level);
-    let bounds = entity_bounds(world, entity, &transform, lod_level, billboard.map(|(_, size)| size));
+    let bounds = entity_bounds(
+        world,
+        entity,
+        &transform,
+        lod_level,
+        billboard.map(|(_, size)| size).to_glam(),
+    );
     record.bounds_center = bounds.center.to_array();
     record.bounds_radius = bounds.radius;
     if bounds.awaits_mesh {
@@ -388,7 +394,7 @@ fn refresh(table: &mut InstanceTable, world: &World, entity: Entity) {
         record.flags = pack_instance_flags(INSTANCE_FLAG_BILLBOARD, override_slot);
         billboard_instance_matrix(
             transform.position().to_glam(),
-            billboard_extents(size, transform.scale().to_glam()),
+            billboard_extents(size.to_glam(), transform.scale().to_glam()),
         )
         .to_cols_array_2d()
     } else {

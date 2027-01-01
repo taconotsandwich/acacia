@@ -4,6 +4,7 @@
 //! `RuntimeMesh` instances (including in-place updates and drop), and drawing
 //! with `StylizedMaterial` and authored opaque `MaterialInstance` materials.
 
+use acacia_core::engine::{ToScript, script_slice};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -63,7 +64,11 @@ fn instanced_mesh_draws_local_world_visible_count_and_clear() {
         .with_sort_order(SortOrder::new(5));
     // Owner at +16; local x = -32, -16, 0 -> world x = -16 (px 16), 0 (px 32), +16 (px 48).
     renderer
-        .set_transforms(&[tile_mat(-32.0), tile_mat(-16.0), tile_mat(0.0)])
+        .set_transforms(&[
+            tile_mat(-32.0).to_script(),
+            tile_mat(-16.0).to_script(),
+            tile_mat(0.0).to_script(),
+        ])
         .unwrap();
     app.world.add_component(entity, renderer);
 
@@ -108,7 +113,7 @@ fn instanced_mesh_draws_local_world_visible_count_and_clear() {
     {
         let mut comp = app.world.get_component_mut::<InstancedMeshRenderer>(entity).unwrap();
         comp.set_space(InstanceSpace::World);
-        comp.set_transforms(&[tile_mat(16.0)]).unwrap();
+        comp.set_transforms(&[tile_mat(16.0).to_script()]).unwrap();
     }
     let frame3 = render(&mut app, &target, &gpu);
     assert!(Pixel::Reddish.matches(pixel(&frame3, 16)));
@@ -149,7 +154,7 @@ fn instanced_mesh_with_runtime_mesh_draws_updates_and_stops_after_drop() {
         Vec3::new(-4.0, 4.0, 0.0),
     ];
     let indices = [0u32, 1, 2, 0, 2, 3];
-    let normals = MeshData::generate_normals(&positions, &indices).unwrap();
+    let normals = MeshData::generate_normals(script_slice(&positions), &indices).unwrap();
     let uvs = [
         Vec2::new(0.0, 0.0),
         Vec2::new(1.0, 0.0),
@@ -161,10 +166,10 @@ fn instanced_mesh_with_runtime_mesh_draws_updates_and_stops_after_drop() {
         .world
         .resource_mut::<RuntimeMeshRegistry>()
         .create(&MeshData {
-            positions: &positions,
+            positions: script_slice(&positions),
             indices: &indices,
             normals: &normals,
-            uvs: &uvs,
+            uvs: script_slice(&uvs),
             colors: &[Color::GREEN; 4],
             tangents: &[],
         })
@@ -178,8 +183,8 @@ fn instanced_mesh_with_runtime_mesh_draws_updates_and_stops_after_drop() {
         .with_space(InstanceSpace::World);
     renderer
         .set_transforms(&[
-            Mat4::from_translation(Vec3::new(-16.0, 0.0, 0.0)),
-            Mat4::from_translation(Vec3::new(16.0, 0.0, 0.0)),
+            Mat4::from_translation(Vec3::new(-16.0, 0.0, 0.0)).to_script(),
+            Mat4::from_translation(Vec3::new(16.0, 0.0, 0.0)).to_script(),
         ])
         .unwrap();
     app.world.add_component(entity, renderer);
@@ -202,10 +207,10 @@ fn instanced_mesh_with_runtime_mesh_draws_updates_and_stops_after_drop() {
         .update(
             handle,
             &MeshData {
-                positions: &positions,
+                positions: script_slice(&positions),
                 indices: &indices,
                 normals: &normals,
-                uvs: &uvs,
+                uvs: script_slice(&uvs),
                 colors: &[Color::BLUE; 4],
                 tangents: &[],
             },
@@ -274,7 +279,9 @@ fn instanced_mesh_draws_with_stylized_material() {
         .with_material(mat_id)
         .unwrap()
         .with_space(InstanceSpace::World);
-    renderer.set_transforms(&[tile_mat(-16.0), tile_mat(16.0)]).unwrap();
+    renderer
+        .set_transforms(&[tile_mat(-16.0).to_script(), tile_mat(16.0).to_script()])
+        .unwrap();
     app.world.add_component(entity, renderer);
 
     let frame = render(&mut app, &target, &gpu);
@@ -394,7 +401,9 @@ fn instanced_mesh_draws_with_authored_opaque_material() {
         .with_material(mat_id)
         .unwrap()
         .with_space(InstanceSpace::World);
-    renderer.set_transforms(&[tile_mat(-16.0), tile_mat(16.0)]).unwrap();
+    renderer
+        .set_transforms(&[tile_mat(-16.0).to_script(), tile_mat(16.0).to_script()])
+        .unwrap();
     app.world.add_component(entity, renderer);
 
     let bytes = render(&mut app, &target, &gpu);
@@ -498,7 +507,9 @@ fn instanced_mesh_authored_material_emits_opaque_and_custom_pass_and_skips_trans
         .with_material(mat_id)
         .unwrap()
         .with_space(InstanceSpace::World);
-    renderer.set_transforms(&[tile_mat(-16.0), tile_mat(16.0)]).unwrap();
+    renderer
+        .set_transforms(&[tile_mat(-16.0).to_script(), tile_mat(16.0).to_script()])
+        .unwrap();
     app.world.add_component(entity, renderer);
 
     let _bytes = render(&mut app, &target, &gpu);

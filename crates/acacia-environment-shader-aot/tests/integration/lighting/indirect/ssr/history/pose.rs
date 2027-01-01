@@ -46,7 +46,7 @@ impl AcaciaRenderFeature for ObserveOutput {
                     frame: history.frame_index(),
                     extent: [graph.viewport_width(), graph.viewport_height()],
                     canonical: render_camera_3d(world)
-                        .map(|(_, camera, pose)| camera.projection_matrix() * camera.view_matrix(&pose)),
+                        .map(|(_, camera, pose)| (camera.view_matrix(&pose) * camera.projection_matrix()).to_glam()),
                 });
             *world.resource::<Witness>().0.lock().unwrap() = observed;
         });

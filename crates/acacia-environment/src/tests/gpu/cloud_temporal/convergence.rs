@@ -1,10 +1,11 @@
 use super::*;
+use acacia_core::Vector2;
 
 fn patterned(gpu: &GpuDevice) -> (Fixture, View) {
     let mut fixture = Fixture::new(gpu, 1.0, true);
     super::super::clouds::noise(&mut fixture.scene.app, gpu, [128; 2]);
     fixture.clouds().scattering_albedo = 0.9;
-    fixture.clouds().wind = glam::Vec2::new(1000.0, 0.0);
+    fixture.clouds().wind = Vector2::new(1000.0, 0.0);
     super::super::sky_view::spawn_light(
         &mut fixture.scene.app,
         super::super::sky_view::sun(acacia_light3d::AtmosphereLight::Primary, Vec3::ONE, 10.0),

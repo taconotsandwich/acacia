@@ -1,7 +1,7 @@
 use acacia_core::engine::ToScript;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use acacia_core::{Asset, AssetId, Rect, ShaderBackend, Vector2};
+use acacia_core::{Asset, AssetId, Rect, ShaderBackend, Vector2, Vector4};
 use acacia_ecs::RenderLayers;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::World;
@@ -468,7 +468,6 @@ fn world_sprite_motion_pass_records_frame_and_draws() {
 #[test]
 fn sliced_nine_patch_preserves_corners_stretches_center_and_mirrors_on_flip() {
     use crate::renderer::SpriteDrawMode;
-    use glam::Vec4;
 
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
@@ -501,7 +500,7 @@ fn sliced_nine_patch_preserves_corners_stretches_center_and_mirrors_on_flip() {
         Vec2::splat(0.5),
         1.0,
     );
-    inner.border = Some(Vec4::new(1.0, 1.0, 1.0, 1.0));
+    inner.border = Some(Vector4::new(1.0, 1.0, 1.0, 1.0));
     let sprite = loaded(AssetId::new(), inner);
 
     let mut world = sprite_world();
@@ -512,7 +511,7 @@ fn sliced_nine_patch_preserves_corners_stretches_center_and_mirrors_on_flip() {
         e,
         SpriteRenderer::new(sprite)
             .with_draw_mode(SpriteDrawMode::Sliced)
-            .with_size(Vec2::new(12.0, 8.0))
+            .with_size(Vector2::new(12.0, 8.0))
             .unwrap(),
     );
     world.add_component(e, WorldTransform2D::default());
@@ -563,7 +562,7 @@ fn sliced_nine_patch_preserves_corners_stretches_center_and_mirrors_on_flip() {
     world
         .get_component_mut::<SpriteRenderer>(e)
         .unwrap()
-        .set_size(Vec2::new(0.0, 8.0))
+        .set_size(Vector2::new(0.0, 8.0))
         .unwrap();
     let empty = filter_mode::render_sprites_rgba8(&mut world, &gpu, &shaders, &mut textures, 16, 16, true);
     let bg = px(&empty, 0, 0);

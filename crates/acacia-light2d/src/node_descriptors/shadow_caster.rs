@@ -1,25 +1,25 @@
 //! Derived node descriptor and codec for `ShadowCaster`.
 //!
-//! `shape` is a `Vec<Vec2>` serialized as a TOML array of `[x, y]` sub-arrays.
+//! `shape` is a `Vec<Vector2>` serialized as a TOML array of `[x, y]` sub-arrays.
 //! The field type uses `FieldType::Array { element: Box::new(FieldType::Vec2) }`
 //! so the editor knows the element shape.
 
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};
+use acacia_core::Vector2;
 use acacia_node::node_component::field_error;
 use acacia_node::{DescriptorFieldGroup, NodeComponentRegistry, NodeError};
-use glam::Vec2;
 
 use crate::components::ShadowCaster;
 
 #[cfg(test)]
 const SCHEMA_NAME: &str = "ShadowCaster";
 
-/// The authored `Shape` array stored in the shadow caster's `Vec<Vec2>` field.
+/// The authored `Shape` array stored in the shadow caster's `Vec<Vector2>` field.
 pub(crate) struct ShadowShapeKey;
 
 impl DescriptorFieldGroup for ShadowShapeKey {
-    type Value = Vec<Vec2>;
+    type Value = Vec<Vector2>;
 
     fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
         vec![desc::field_descriptor!(
@@ -59,7 +59,7 @@ impl DescriptorFieldGroup for ShadowShapeKey {
     }
 }
 
-fn decode_point(component: &str, value: &Value, index: usize) -> Result<Vec2, NodeError> {
+fn decode_point(component: &str, value: &Value, index: usize) -> Result<Vector2, NodeError> {
     let arr = value.as_array().ok_or_else(|| NodeError::ComponentDeserialize {
         component: component.to_string(),
         message: format!("shape[{index}] must be an array of [x, y]"),
@@ -78,7 +78,7 @@ fn decode_point(component: &str, value: &Value, index: usize) -> Result<Vec2, No
         .as_float()
         .or_else(|| arr[1].as_integer().map(|i| i as f64))
         .ok_or_else(|| field_error(component, "shape[y]", "must be a float"))? as f32;
-    Ok(Vec2::new(x, y))
+    Ok(Vector2::new(x, y))
 }
 
 pub fn register_shadow_caster_descriptor(registry: &mut NodeComponentRegistry) {

@@ -1,5 +1,5 @@
 use acacia_core::engine::{ToGlam, ToScript};
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, Vector2};
 use acacia_ecs::{Borrow, RenderLayers, World, WorldTransform3D};
 use bytemuck::Zeroable;
 use glam::{Mat4, Quat, Vec3};
@@ -258,7 +258,7 @@ fn billboards_sync_base_extents_settle_motion_and_support_teleports() {
         entity,
         BillboardRenderer {
             material,
-            size: Vec2::new(5.0, 7.0),
+            size: Vector2::new(5.0, 7.0),
             ..BillboardRenderer::default()
         },
     );
@@ -305,7 +305,7 @@ fn billboards_sync_base_extents_settle_motion_and_support_teleports() {
         entity,
         BillboardRenderer {
             material,
-            size: Vec2::new(8.0, 9.0),
+            size: Vector2::new(8.0, 9.0),
             ..BillboardRenderer::default()
         },
     );
@@ -361,7 +361,7 @@ fn billboards_sync_base_extents_settle_motion_and_support_teleports() {
         switched,
         BillboardRenderer {
             material,
-            size: Vec2::splat(2.0),
+            size: Vector2::splat(2.0),
             ..BillboardRenderer::default()
         },
     );
@@ -615,7 +615,6 @@ fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
     use acacia_core::Aabb3D;
     use acacia_loader::Handle;
     use acacia_mesh::Mesh;
-    use glam::Vec2;
 
     let mesh_with_bounds = |min: Vec3, max: Vec3| -> Handle<Mesh> {
         let handle = Handle::new(AssetId::new());
@@ -659,7 +658,7 @@ fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
     world.insert(skinned_entity, MeshRenderer::default());
     let mut skin = SkinnedMeshRenderer::default();
     skin.set_skinning(
-        vec![Mat4::from_translation(Vec3::new(20.0, 0.0, 0.0))],
+        vec![Mat4::from_translation(Vec3::new(20.0, 0.0, 0.0)).to_script()],
         acacia_core::SkinInfluences::new(vec![1], vec![acacia_core::SkinInfluence { joint: 0, weight: 1.0 }])
             .expect("one influence"),
     );
@@ -673,7 +672,7 @@ fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
     world.insert(
         billboard,
         BillboardRenderer {
-            size: Vec2::new(4.0, 2.0),
+            size: Vector2::new(4.0, 2.0),
             ..BillboardRenderer::default()
         },
     );
@@ -714,7 +713,7 @@ fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
     }
 
     // Non-finite billboard sizes sanitize to 1.0 before computing radius.
-    world.get_component_mut::<BillboardRenderer>(billboard).unwrap().size = Vec2::new(f32::NAN, f32::INFINITY);
+    world.get_component_mut::<BillboardRenderer>(billboard).unwrap().size = Vector2::new(f32::NAN, f32::INFINITY);
     frame(&mut world);
     let t = table(&world);
     let bb_rec = t.record(t.slot_of(billboard).unwrap());

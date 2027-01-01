@@ -26,6 +26,7 @@
 //! than duplicated here; the SSR temporal shader uses the identical NDC<->UV
 //! convention.
 
+use acacia_core::engine::ToGlam;
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicU32, Ordering},
@@ -82,8 +83,8 @@ pub(crate) struct SsrCamera {
 impl SsrCamera {
     fn of(world: &World, prepared: &CurrentRenderView) -> Option<Self> {
         let (_, camera, transform) = render_camera_3d(world)?;
-        let projection = camera.projection_matrix();
-        let view = camera.view_matrix(&transform);
+        let projection = camera.projection_matrix().to_glam();
+        let view = camera.view_matrix(&transform).to_glam();
         // This is the identical unjittered construction used by the canonical
         // 3D output provider. Never accept a different pose via scaled epsilon.
         if prepared.space != acacia_render::RenderViewSpace::World3D

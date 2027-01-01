@@ -1,5 +1,5 @@
 use acacia_benchmark_support::criterion_case;
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{AssetId, Entity, MaterialPipelineKind, SkinInfluence, SkinInfluences};
 use acacia_ecs::{IntoSystem, System, World, WorldTransform3D};
 use acacia_gpu::GpuTextureId;
@@ -231,13 +231,13 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     black_box(samples.workload_seed("sample-3d-minimal").unwrap());
     let (matrices, influences) = synthetic_skinning();
     let mut renderer = SkinnedMeshRenderer::default();
-    renderer.set_skinning(matrices.clone(), influences.clone());
+    renderer.set_skinning(matrices.clone().to_script(), influences.clone());
 
     let mut group = c.benchmark_group("render3d_frame_preparation");
     group.sample_size(10);
     criterion_case!(group, "render3d.skinning.static-inputs.16384", |bencher| {
         bencher.iter(|| {
-            renderer.set_skinning(matrices.clone(), influences.clone());
+            renderer.set_skinning(matrices.clone().to_script(), influences.clone());
             black_box(acacia_render3d::engine::skinned_mesh_geometry_revision(&renderer));
         });
     },);
@@ -247,7 +247,7 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
             frame = frame.wrapping_add(1);
             let mut animated = matrices.clone();
             animated[1] = Mat4::from_rotation_y(frame as f32 * 0.0001);
-            renderer.set_skin_matrices(animated);
+            renderer.set_skin_matrices(animated.to_script());
             black_box(acacia_render3d::engine::skinned_mesh_geometry_revision(&renderer));
         });
     },);

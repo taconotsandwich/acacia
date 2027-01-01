@@ -32,8 +32,11 @@ fn canonical_prepared_pose_admits_jitter_without_associativity_comparison() {
     let admitted = SsrCamera::of(&world, &actual).expect("same canonical pose is admissible");
     let camera = world.get_component::<Camera3D>(entity).unwrap();
     let pose = world.get_component::<WorldTransform3D>(entity).unwrap();
-    assert_eq!(admitted.proj, actual.jitter_projection(camera.projection_matrix()));
-    assert_eq!(admitted.view, camera.view_matrix(&pose));
+    assert_eq!(
+        admitted.proj,
+        actual.jitter_projection(camera.projection_matrix().to_glam())
+    );
+    assert_eq!(admitted.view, camera.view_matrix(&pose).to_glam());
     assert!(admitted.inv_proj.is_finite() && admitted.inv_view.is_finite());
 }
 

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector3;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::read_world;
@@ -41,9 +42,9 @@ fn reflection_probe_round_trips_settings_discovery_and_deferred_writes() {
         .with_update(ReflectionProbeUpdate::OnDemand)
         .with_time_sliced(false)
         .with_influence(ReflectionProbeInfluence::Sphere)
-        .with_center(glam::Vec3::new(1.0, 2.0, 3.0))
+        .with_center(Vector3::new(1.0, 2.0, 3.0))
         .unwrap()
-        .with_size(glam::Vec3::new(8.0, 6.0, 4.0))
+        .with_size(Vector3::new(8.0, 6.0, 4.0))
         .unwrap()
         .with_radius(4.0)
         .unwrap()

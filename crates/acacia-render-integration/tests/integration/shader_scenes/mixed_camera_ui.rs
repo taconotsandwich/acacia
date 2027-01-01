@@ -621,7 +621,7 @@ fn screen_space_camera_ui_on_pixel_perfect_camera_with_post_chain_fills_framed_a
             cam,
             Camera2D::default()
                 .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
-                .with_reference_resolution(UVec2::new(32, 32))
+                .with_reference_resolution(Vector2Int::new(32, 32))
                 .with_framing_mode(PixelFramingMode::Letterbox)
                 .with_upscale_filter(Some(PixelUpscaleFilter::Nearest))
                 .with_smooth_camera(smooth_camera)

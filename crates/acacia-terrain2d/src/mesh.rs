@@ -170,7 +170,7 @@ impl SpriteFrame {
             #[cfg(not(feature = "render-2d"))]
             normal_map: None,
             rect: sprite.rect(),
-            pivot: sprite.pivot(),
+            pivot: sprite.pivot().to_glam(),
             size: (size / ppu).to_glam(),
         })
     }

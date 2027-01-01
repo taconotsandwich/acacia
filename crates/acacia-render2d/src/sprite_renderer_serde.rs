@@ -4,6 +4,7 @@
 //! Flag bits are serialized as four `Bool` fields (`Visible`, `FlipX`,
 //! `FlipY`, `UseAssetPivot`) so editor TOML is human-readable.
 
+use acacia_core::engine::ToScript;
 use std::sync::Arc;
 
 use acacia_api_desc as desc;
@@ -191,14 +192,14 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
 
         let renderer = SpriteRenderer {
             sprite,
-            pivot,
+            pivot: pivot.to_script(),
             color,
             fill,
             sort_layer,
             sort_order,
             flags,
             draw_mode,
-            size,
+            size: size.to_script(),
             filter_mode,
             mask_interaction,
             material,

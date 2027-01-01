@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Entity, FilterMode, Rect, TextureColorSpace, TextureWrapMode};
+use acacia_core::{AssetId, Entity, FilterMode, Rect, TextureColorSpace, TextureWrapMode, Vector2, Vector2Int};
 use acacia_ecs::{Transform2D, World, WorldTransform2D, WorldTransform3D};
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::{EditorState, Node, NodeDimension};
@@ -17,7 +17,7 @@ use acacia_node::{NodeHeader, NodeSettings};
 use acacia_render2d::{
     Camera2D, PixelFramingMode, PixelScalingMode, PixelsPerUnit, Sprite, SpriteDrawMode, SpriteRenderer,
 };
-use glam::{UVec2, Vec2, Vec3, Vec4};
+use glam::{Vec2, Vec3, Vec4};
 use uuid::Uuid;
 
 use super::Guides2dExtension;
@@ -176,7 +176,7 @@ fn camera_2d_safe_frame_brackets_draw_only_for_non_free_authored_cameras() {
         editor_cam,
         Camera2D::default()
             .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
-            .with_reference_resolution(UVec2::new(320, 180)),
+            .with_reference_resolution(Vector2Int::new(320, 180)),
     );
     world.add_component(editor_cam, Transform2D::identity().to_world());
     world.insert_resource(Editor2dCameraEntity(editor_cam));
@@ -187,7 +187,7 @@ fn camera_2d_safe_frame_brackets_draw_only_for_non_free_authored_cameras() {
         Camera2D::default()
             .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
             .with_framing_mode(PixelFramingMode::Expand)
-            .with_reference_resolution(UVec2::new(160, 160)),
+            .with_reference_resolution(Vector2Int::new(160, 160)),
     );
     world.add_component(authored, Transform2D::identity().to_world());
 
@@ -244,7 +244,7 @@ fn selected_sprite_draws_pivot_nine_slice_and_size_handles() {
         entity,
         SpriteRenderer::new(sprite)
             .with_draw_mode(SpriteDrawMode::Sliced)
-            .with_size(Vec2::new(4.0, 2.0))
+            .with_size(Vector2::new(4.0, 2.0))
             .unwrap(),
     );
     world.insert(entity, Transform2D::identity().to_world());
@@ -288,7 +288,7 @@ fn pivot_and_sliced_size_drags_commit_single_undoable_edits_with_pixel_snap() {
         entity,
         SpriteRenderer::new(sprite)
             .with_draw_mode(SpriteDrawMode::Sliced)
-            .with_size(Vec2::new(4.0, 2.0))
+            .with_size(Vector2::new(4.0, 2.0))
             .unwrap(),
     );
     world.insert(entity, Transform2D::identity().to_world());
@@ -430,7 +430,7 @@ fn sprite_pivot_and_size_handles_yield_to_transform_gizmo_tools() {
         entity,
         SpriteRenderer::new(sprite)
             .with_draw_mode(SpriteDrawMode::Sliced)
-            .with_size(Vec2::new(4.0, 2.0))
+            .with_size(Vector2::new(4.0, 2.0))
             .unwrap(),
     );
     world.insert(entity, Transform2D::identity().to_world());

@@ -5,6 +5,7 @@
 //! direction, in its own graph, and draws its physical sky behind its scene,
 //! and the environment capture lights the scene with the same sky.
 
+use acacia_core::engine::ToGlam;
 mod aerial;
 mod gpu;
 mod sky;
@@ -427,6 +428,7 @@ pub(crate) fn prepare_atmosphere_lighting(world: &mut World) {
                 lights: view.lights.map(|light| {
                     medium
                         .transmittance_to_top(view.radius, light.direction().y)
+                        .to_glam()
                         .extend(0.0)
                         .to_array()
                 }),

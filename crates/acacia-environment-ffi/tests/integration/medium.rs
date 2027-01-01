@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use acacia_environment::{Atmosphere, AtmosphereMedium};
 use acacia_environment_ffi::{
     FfiAtmosphere, FfiAtmosphereMedium, FfiMediumSample, acacia_environment_atmosphere_medium,
@@ -109,13 +110,13 @@ fn medium_queries_share_the_rust_model_without_a_world() {
         ),
     ] {
         let output = queried(NEGATIVE, |out| query(Some(&medium), r, mu, 10.0, out)).unwrap();
-        assert_eq!(vector(output), expected);
+        assert_eq!(vector(output), expected.to_glam());
     }
     let output = queried(NEGATIVE, |out| {
         acacia_environment_medium_transmittance_to_top(Some(&medium), r, mu, out)
     })
     .unwrap();
-    assert_eq!(vector(output), native.transmittance_to_top(r, mu));
+    assert_eq!(vector(output), native.transmittance_to_top(r, mu).to_glam());
     assert_eq!(
         queried(
             FfiMediumSample {

@@ -1,6 +1,7 @@
 //! Per-entity slot allocation, quad/patch/polygon record updates, and atlas
 //! metadata refresh for [`SpriteGpuTable`].
 
+use acacia_core::engine::ToGlam;
 use acacia_core::{AssetId, Entity, FilterMode};
 use acacia_ecs::Active;
 use acacia_ecs::RenderLayers;
@@ -441,7 +442,7 @@ impl SpriteGpuTable {
                     &sprite,
                     &atlas,
                     renderer.draw_mode(),
-                    renderer.size(),
+                    renderer.size().to_glam(),
                     renderer.flip_x(),
                     renderer.flip_y(),
                     &mut patches,
@@ -522,7 +523,7 @@ impl SpriteGpuTable {
                     &sprite,
                     &atlas,
                     renderer.draw_mode(),
-                    renderer.size(),
+                    renderer.size().to_glam(),
                     renderer.flip_x(),
                     renderer.flip_y(),
                     &mut patches,
@@ -684,7 +685,7 @@ impl SpriteGpuTable {
                 &sprite,
                 &atlas,
                 renderer.draw_mode(),
-                renderer.size(),
+                renderer.size().to_glam(),
                 renderer.flip_x(),
                 renderer.flip_y(),
                 &mut patches,

@@ -1,10 +1,10 @@
 use acacia_app::{App, MinimalPlugins, SortLayer, SortOrder};
-use acacia_core::{AssetId, AssetRef, ShadowCastingMode, Vector3};
+use acacia_core::engine::ToGlam;
+use acacia_core::{AssetId, AssetRef, Matrix4x4, Quaternion, ShadowCastingMode, Vector3};
 use acacia_ecs::{RenderLayers, World, WorldTransform3D};
 use acacia_loader::Handle;
 use acacia_mesh::{Mesh, cube_mesh};
 use acacia_node::{NodeComponent, NodeComponentRegistry};
-use glam::{Mat4, Quat, Vec3};
 
 use crate::components::MaterialId;
 use crate::engine::{
@@ -100,7 +100,7 @@ fn defaults_builders_and_validation_rules() {
         Err(InstancedMeshError::IndexOutOfBounds { index: 0, count: 0 })
     );
     assert_eq!(
-        renderer.set_transform(0, Mat4::IDENTITY),
+        renderer.set_transform(0, Matrix4x4::IDENTITY),
         Err(InstancedMeshError::IndexOutOfBounds { index: 0, count: 0 })
     );
     assert_eq!(
@@ -108,9 +108,9 @@ fn defaults_builders_and_validation_rules() {
         Err(InstancedMeshError::VisibleCountExceedsInstanceCount { visible: 1, count: 0 })
     );
 
-    let t0 = Mat4::from_translation(Vec3::new(1.0, 2.0, 3.0));
-    let t1 = Mat4::from_translation(Vec3::new(4.0, 5.0, 6.0));
-    let t2 = Mat4::from_translation(Vec3::new(7.0, 8.0, 9.0));
+    let t0 = Matrix4x4::create_translation(Vector3::new(1.0, 2.0, 3.0));
+    let t1 = Matrix4x4::create_translation(Vector3::new(4.0, 5.0, 6.0));
+    let t2 = Matrix4x4::create_translation(Vector3::new(7.0, 8.0, 9.0));
     renderer.set_transforms(&[t0, t1, t2]).unwrap();
     assert_eq!(renderer.instance_count(), 3);
     assert_eq!(renderer.visible_count(), 3);
@@ -121,8 +121,8 @@ fn defaults_builders_and_validation_rules() {
         Err(InstancedMeshError::IndexOutOfBounds { index: 3, count: 3 })
     );
 
-    let nan_mat = Mat4::from_translation(Vec3::new(f32::NAN, 0.0, 0.0));
-    let inf_mat = Mat4::from_translation(Vec3::new(0.0, f32::INFINITY, 0.0));
+    let nan_mat = Matrix4x4::create_translation(Vector3::new(f32::NAN, 0.0, 0.0));
+    let inf_mat = Matrix4x4::create_translation(Vector3::new(0.0, f32::INFINITY, 0.0));
     assert_eq!(
         renderer.set_transforms(&[t0, nan_mat]),
         Err(InstancedMeshError::NonFiniteTransform { index: 1 })
@@ -164,7 +164,7 @@ fn defaults_builders_and_validation_rules() {
         "failed range update mutates no earlier element"
     );
 
-    let updated = Mat4::from_translation(Vec3::new(-3.0, 0.0, 5.0));
+    let updated = Matrix4x4::create_translation(Vector3::new(-3.0, 0.0, 5.0));
     renderer.set_transforms_range(1, &[updated]).unwrap();
     assert_eq!(renderer.get_transform(1), Ok(updated));
     assert_eq!(renderer.visible_count(), 3);
@@ -183,7 +183,7 @@ fn defaults_builders_and_validation_rules() {
 
 #[test]
 fn instance_limit_and_error_codes_are_enforced() {
-    let too_many = vec![Mat4::IDENTITY; MAX_INSTANCED_MESH_INSTANCES + 1];
+    let too_many = vec![Matrix4x4::IDENTITY; MAX_INSTANCED_MESH_INSTANCES + 1];
     assert_eq!(
         check_set_instanced_mesh_transforms(&too_many),
         Err(InstancedMeshError::InstanceLimitExceeded {
@@ -271,7 +271,7 @@ fn node_descriptor_serializes_authored_fields_and_skips_runtime_state() {
         .with_sort_order(SortOrder::new(-5))
         .with_space(InstanceSpace::World);
     renderer
-        .set_transforms(&[Mat4::from_translation(Vec3::new(1.0, 2.0, 3.0))])
+        .set_transforms(&[Matrix4x4::create_translation(Vector3::new(1.0, 2.0, 3.0))])
         .unwrap();
     world.add_component(entity, renderer);
 
@@ -309,7 +309,11 @@ fn sync_uploads_local_and_world_space_handles_motion_and_pooling() {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        acacia_ecs::engine::world_transform_3d(Vec3::new(10.0, 0.0, 0.0), Quat::IDENTITY, Vec3::ONE),
+        acacia_ecs::engine::world_transform_3d(
+            Vector3::new(10.0, 0.0, 0.0).to_glam(),
+            Quaternion::IDENTITY.to_glam(),
+            Vector3::ONE.to_glam(),
+        ),
     );
     app.world.add_component(entity, RenderLayers(0b101));
 
@@ -320,9 +324,9 @@ fn sync_uploads_local_and_world_space_handles_motion_and_pooling() {
         .with_sort_order(SortOrder::new(7));
     renderer
         .set_transforms(&[
-            Mat4::from_translation(Vec3::new(1.0, 0.0, 0.0)),
-            Mat4::from_translation(Vec3::new(5.0, 0.0, 0.0)),
-            Mat4::from_translation(Vec3::new(9.0, 0.0, 0.0)),
+            Matrix4x4::create_translation(Vector3::new(1.0, 0.0, 0.0)),
+            Matrix4x4::create_translation(Vector3::new(5.0, 0.0, 0.0)),
+            Matrix4x4::create_translation(Vector3::new(9.0, 0.0, 0.0)),
         ])
         .unwrap();
     app.world.add_component(entity, renderer);
@@ -405,7 +409,7 @@ fn sync_uploads_local_and_world_space_handles_motion_and_pooling() {
     app.world
         .get_component_mut::<InstancedMeshRenderer>(entity)
         .unwrap()
-        .set_transform(1, Mat4::from_translation(Vec3::new(20.0, 0.0, 0.0)))
+        .set_transform(1, Matrix4x4::create_translation(Vector3::new(20.0, 0.0, 0.0)))
         .unwrap();
     sync_and_upload(&mut app.world);
     {
@@ -491,8 +495,11 @@ fn sync_uploads_local_and_world_space_handles_motion_and_pooling() {
         ShadowCastingMode::On
     );
     app.world.resource_mut::<InstanceTable>().mark_uploaded();
-    *app.world.get_component_mut::<WorldTransform3D>(entity).unwrap() =
-        acacia_ecs::engine::world_transform_3d(Vec3::new(999.0, 0.0, 0.0), Quat::IDENTITY, Vec3::ONE);
+    *app.world.get_component_mut::<WorldTransform3D>(entity).unwrap() = acacia_ecs::engine::world_transform_3d(
+        Vector3::new(999.0, 0.0, 0.0).to_glam(),
+        Quaternion::IDENTITY.to_glam(),
+        Vector3::ONE.to_glam(),
+    );
     sync_and_upload(&mut app.world);
     assert_eq!(app.world.resource::<InstanceTable>().record(0).model_matrix[3][0], 1.0);
     assert!(app.world.resource_mut::<InstanceTable>().take_dirty_runs().is_empty());
@@ -509,14 +516,14 @@ fn sync_tracks_runtime_mesh_updates_and_drop() {
     let mut app = setup_app();
     install_instanced_mesh_sync(&mut app.world);
     let small_positions = [
-        Vec3::new(-0.5, -0.5, 0.0),
-        Vec3::new(0.5, -0.5, 0.0),
-        Vec3::new(0.0, 0.5, 0.0),
+        Vector3::new(-0.5, -0.5, 0.0),
+        Vector3::new(0.5, -0.5, 0.0),
+        Vector3::new(0.0, 0.5, 0.0),
     ];
     let large_positions = [
-        Vec3::new(-5.0, -5.0, 0.0),
-        Vec3::new(5.0, -5.0, 0.0),
-        Vec3::new(0.0, 5.0, 0.0),
+        Vector3::new(-5.0, -5.0, 0.0),
+        Vector3::new(5.0, -5.0, 0.0),
+        Vector3::new(0.0, 5.0, 0.0),
     ];
     let indices = [0u32, 1, 2];
 
@@ -536,7 +543,7 @@ fn sync_tracks_runtime_mesh_updates_and_drop() {
         .with_material(MaterialId(AssetId::new()))
         .unwrap()
         .with_space(InstanceSpace::World);
-    renderer.set_transforms(&[Mat4::IDENTITY]).unwrap();
+    renderer.set_transforms(&[Matrix4x4::IDENTITY]).unwrap();
     app.world.add_component(entity, renderer);
 
     sync_and_upload(&mut app.world);
@@ -592,15 +599,19 @@ fn sheared_local_instance_bounding_sphere_encloses_every_transformed_corner() {
     acacia_loader::engine::handle_set_loading(&mesh_handle);
     acacia_loader::engine::handle_set_loaded(&mesh_handle, geometry);
 
-    let owner_scale = Vec3::new(10.0, 1.0, 1.0);
-    let copy_rot = Quat::from_rotation_z(std::f32::consts::FRAC_PI_4);
-    let local_mat = Mat4::from_quat(copy_rot);
-    let world_mat = Mat4::from_scale(owner_scale) * local_mat;
+    let owner_scale = Vector3::new(10.0, 1.0, 1.0);
+    let copy_rot = Quaternion::create_from_axis_angle(Vector3::UNIT_Z, std::f32::consts::FRAC_PI_4);
+    let local_mat = Matrix4x4::create_from_quaternion(copy_rot);
+    let world_mat = local_mat * Matrix4x4::create_scale(owner_scale);
 
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::IDENTITY, owner_scale),
+        acacia_ecs::engine::world_transform_3d(
+            Vector3::ZERO.to_glam(),
+            Quaternion::IDENTITY.to_glam(),
+            owner_scale.to_glam(),
+        ),
     );
     let mut renderer = InstancedMeshRenderer::default()
         .with_material(MaterialId(AssetId::new()))
@@ -613,13 +624,13 @@ fn sheared_local_instance_bounding_sphere_encloses_every_transformed_corner() {
     sync_and_upload(&mut app.world);
 
     let record = *app.world.resource::<InstanceTable>().record(0);
-    let center = Vec3::from_array(record.bounds_center);
+    let center = Vector3::from_array(record.bounds_center);
     let radius = record.bounds_radius;
     for sx in [-1.0_f32, 1.0] {
         for sy in [-1.0_f32, 1.0] {
             for sz in [-1.0_f32, 1.0] {
-                let corner = world_mat.transform_point3(Vec3::new(sx, sy, sz));
-                let dist = (corner - center).length();
+                let corner = world_mat.to_glam().transform_point3(Vector3::new(sx, sy, sz).to_glam());
+                let dist = (corner - center.to_glam()).length();
                 assert!(
                     dist <= radius + 1e-4,
                     "InstancedMeshRenderer sphere radius {radius} misses sheared corner {corner:?} (dist {dist})"
@@ -632,7 +643,7 @@ fn sheared_local_instance_bounding_sphere_encloses_every_transformed_corner() {
     let mut table = InstanceTable::new();
     let mut batches = StaticInstanceBatches::new();
     let mut raw = crate::InstanceData::zeroed();
-    raw.model_matrix = world_mat.to_cols_array_2d();
+    raw.model_matrix = world_mat.to_glam().to_cols_array_2d();
     batches.insert(
         StaticInstanceOwner { entity, key: 42 },
         vec![raw],
@@ -650,13 +661,13 @@ fn sheared_local_instance_bounding_sphere_encloses_every_transformed_corner() {
     );
     batches.upload(&mut table, |_| 1);
     let static_record = table.record(0);
-    let static_center = Vec3::from_array(static_record.bounds_center);
+    let static_center = Vector3::from_array(static_record.bounds_center);
     let static_radius = static_record.bounds_radius;
     for sx in [-1.0_f32, 1.0] {
         for sy in [-1.0_f32, 1.0] {
             for sz in [-1.0_f32, 1.0] {
-                let corner = world_mat.transform_point3(Vec3::new(sx, sy, sz));
-                let dist = (corner - static_center).length();
+                let corner = world_mat.to_glam().transform_point3(Vector3::new(sx, sy, sz).to_glam());
+                let dist = (corner - static_center.to_glam()).length();
                 assert!(
                     dist <= static_radius + 1e-4,
                     "populate_static_instance_bounds radius {static_radius} misses corner {corner:?} (dist {dist})"

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_core::Color;
+use acacia_core::{Color, Vector2};
 use acacia_environment::VolumetricClouds;
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
 use acacia_render::{AcaciaRenderer, FrameTarget};
@@ -53,7 +53,7 @@ fn qualify(gpu: &GpuDevice) {
                     .with_coverage(1.0)
                     .with_extinction(0.1)
                     .with_scattering_albedo(0.0)
-                    .with_wind(glam::Vec2::ZERO)
+                    .with_wind(Vector2::ZERO)
                     .with_casts_shadows(false),
                 WorldTransform3D::default(),
             );

@@ -1,5 +1,5 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{Asset, Color, Rect, Vector2};
+use acacia_core::{Asset, Color, Rect, Vector2, Vector4};
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Component, RenderLayers};
 use acacia_gpu::GpuTextureId;
@@ -842,7 +842,6 @@ fn per_renderer_filter_override_survives_atlas_metadata_refresh() {
 fn sliced_zero_size_and_polygon_mode_manage_slots_and_polygon_records() {
     use crate::renderer::SpriteDrawMode;
     use crate::sprite_asset::SpriteMesh;
-    use glam::Vec4;
 
     let mut world = base_world();
     let [atlas_id] = sorted_asset_ids::<1>();
@@ -863,7 +862,7 @@ fn sliced_zero_size_and_polygon_mode_manage_slots_and_polygon_records() {
         Vec2::splat(0.5),
         1.0,
     );
-    inner.border = Some(Vec4::new(2.0, 2.0, 2.0, 2.0));
+    inner.border = Some(Vector4::new(2.0, 2.0, 2.0, 2.0));
     inner.mesh = Some(SpriteMesh {
         vertices: vec![Vec2::new(0.0, 0.0), Vec2::new(8.0, 0.0), Vec2::new(0.0, 8.0)],
         uvs: vec![Vec2::new(0.0, 0.0), Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.0)],
@@ -876,7 +875,7 @@ fn sliced_zero_size_and_polygon_mode_manage_slots_and_polygon_records() {
         e,
         SpriteRenderer::new(sprite)
             .with_draw_mode(SpriteDrawMode::Sliced)
-            .with_size(Vec2::new(12.0, 10.0))
+            .with_size(Vector2::new(12.0, 10.0))
             .unwrap(),
     );
     world.add_component(e, WorldTransform2D::default());
@@ -893,7 +892,7 @@ fn sliced_zero_size_and_polygon_mode_manage_slots_and_polygon_records() {
     world
         .get_component_mut::<SpriteRenderer>(e)
         .unwrap()
-        .set_size(Vec2::new(0.0, 10.0))
+        .set_size(Vector2::new(0.0, 10.0))
         .unwrap();
     table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
     assert_eq!(table.quad_live_count_for_mask(1), 0);

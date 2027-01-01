@@ -1,6 +1,7 @@
 //! Every engine shader that declares the 3D light record reads the layout
 //! `acacia_material::prepare_lights` uploads.
 
+use acacia_core::engine::ToGlam;
 use acacia_shader::validate_variant_set;
 use acacia_shader_test_support::light_layout::{LIGHT_RECORD_SIZE, light_declaring_sets};
 
@@ -90,7 +91,7 @@ fn contact_receiver_continuation_preserves_projected_planes_and_rejects_steps() 
                 far_clip: 10.0,
                 ..CameraLens::default()
             });
-        let matrix = camera.projection_matrix() * camera.view_matrix(&WorldTransform3D::default());
+        let matrix = (camera.view_matrix(&WorldTransform3D::default()) * camera.projection_matrix()).to_glam();
         let vp = DMat4::from_cols_array(&matrix.to_cols_array().map(f64::from));
         let inverse = vp.inverse();
         let origin = DVec3::new(0.0, 0.0, 3.0);

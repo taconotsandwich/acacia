@@ -1,5 +1,5 @@
 use acacia_app::RenderLayerMask;
-use acacia_core::engine::ToScript;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{Aabb3D, AssetId, AssetState, Vector3};
 use acacia_ecs::{RenderLayers, WorldTransform3D};
 use acacia_loader::{AssetServer, Handle};
@@ -385,8 +385,8 @@ fn script_cull_3d_entities_filters_by_frustum_layers_and_activity() {
 
     let camera = make_camera();
     let cam_tx = WorldTransform3D::identity();
-    let view = camera.view_matrix(&cam_tx);
-    let proj = camera.projection_matrix();
+    let view = camera.view_matrix(&cam_tx).to_glam();
+    let proj = camera.projection_matrix().to_glam();
 
     let visible_mesh = app.world.spawn();
     app.world.add_component(
@@ -424,7 +424,7 @@ fn script_cull_3d_entities_filters_by_frustum_layers_and_activity() {
 
     let all_results = app.world.resource::<CameraRenderers>().cull(
         &app.world,
-        &CullingParams::new(view, proj).with_kind(CameraSourceKind::Camera3D),
+        &CullingParams::new(view.to_script(), proj.to_script()).with_kind(CameraSourceKind::Camera3D),
     );
     assert!(all_results.is_visible(visible_mesh));
     assert!(all_results.is_visible(masked_billboard));
@@ -433,7 +433,7 @@ fn script_cull_3d_entities_filters_by_frustum_layers_and_activity() {
 
     let layer0_only = app.world.resource::<CameraRenderers>().cull(
         &app.world,
-        &CullingParams::new(view, proj)
+        &CullingParams::new(view.to_script(), proj.to_script())
             .with_kind(CameraSourceKind::Camera3D)
             .with_culling_mask(RenderLayerMask::new(0b0001)),
     );

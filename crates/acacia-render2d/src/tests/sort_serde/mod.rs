@@ -69,9 +69,9 @@ fn absent_scroll_keys_decode_to_their_own_defaults() {
     (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(Table::new())).unwrap();
 
     let layer = *world.get_component::<ParallaxLayer>(entity).unwrap();
-    assert_eq!(layer.scroll_factor(), Vec2::ONE);
-    assert_eq!(layer.repeat_size(), Vec2::ZERO);
-    assert_eq!(layer.autoscroll(), Vec2::ZERO);
+    assert_eq!(layer.scroll_factor(), Vector2::ONE);
+    assert_eq!(layer.repeat_size(), Vector2::ZERO);
+    assert_eq!(layer.autoscroll(), Vector2::ZERO);
     assert_eq!(layer.clock(), "game");
 }
 
@@ -92,9 +92,9 @@ fn legacy_scroll_only_table_loads_with_new_defaults_and_rejects_negative_repeat(
     let entity = world.spawn();
     (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(legacy)).unwrap();
     let layer = *world.get_component::<ParallaxLayer>(entity).unwrap();
-    assert_eq!(layer.scroll_factor(), Vec2::new(0.25, 0.75));
-    assert_eq!(layer.repeat_size(), Vec2::ZERO);
-    assert_eq!(layer.autoscroll(), Vec2::ZERO);
+    assert_eq!(layer.scroll_factor(), Vector2::new(0.25, 0.75));
+    assert_eq!(layer.repeat_size(), Vector2::ZERO);
+    assert_eq!(layer.autoscroll(), Vector2::ZERO);
     assert_eq!(layer.clock(), "game");
 
     let bad_repeat = Table::from([("RepeatSizeX".to_owned(), Value::Float(-1.0))]);
@@ -134,11 +134,11 @@ fn parallax_descriptor_round_trips() {
     world.add_component(
         e,
         ParallaxLayer::default()
-            .with_scroll_factor(Vec2::new(0.5, 0.7))
+            .with_scroll_factor(Vector2::new(0.5, 0.7))
             .unwrap()
-            .with_repeat_size(Vec2::new(64.0, 32.0))
+            .with_repeat_size(Vector2::new(64.0, 32.0))
             .unwrap()
-            .with_autoscroll(Vec2::new(-12.0, 3.5))
+            .with_autoscroll(Vector2::new(-12.0, 3.5))
             .unwrap()
             .with_clock("real")
             .unwrap(),
@@ -150,8 +150,8 @@ fn parallax_descriptor_round_trips() {
     (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
 
     let p = world.get_component::<ParallaxLayer>(loaded).unwrap();
-    assert_eq!(p.scroll_factor(), Vec2::new(0.5, 0.7));
-    assert_eq!(p.repeat_size(), Vec2::new(64.0, 32.0));
-    assert_eq!(p.autoscroll(), Vec2::new(-12.0, 3.5));
+    assert_eq!(p.scroll_factor(), Vector2::new(0.5, 0.7));
+    assert_eq!(p.repeat_size(), Vector2::new(64.0, 32.0));
+    assert_eq!(p.autoscroll(), Vector2::new(-12.0, 3.5));
     assert_eq!(p.clock(), "real");
 }

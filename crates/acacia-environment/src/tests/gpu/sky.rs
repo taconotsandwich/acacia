@@ -247,7 +247,7 @@ fn expected(
         }
         if along >= cosine {
             region = Region::Disc;
-            luminance += light.illuminance() * medium.transmittance_to_top(r, direction.y) / solid_angle;
+            luminance += light.illuminance() * medium.transmittance_to_top(r, direction.y).to_glam() / solid_angle;
         }
     }
     Some((luminance.min(Vec3::splat(HALF_MAX)), region))

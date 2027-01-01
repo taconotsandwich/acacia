@@ -12,10 +12,9 @@ use acacia_api_desc as desc;
 use acacia_app::SortLayer;
 use acacia_binary::{Table, Value};
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts, texture_ref_parts};
-use acacia_core::{AssetId, TextureRef};
+use acacia_core::{AssetId, TextureRef, Vector2, Vector3};
 use acacia_node::node_component::{field_error, group_key};
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, NodeError};
-use glam::{Vec2, Vec3};
 
 use crate::components::{AmbientLight, DirectionalLight2D, PointLight2D, SpotLight2D};
 
@@ -30,7 +29,7 @@ use crate::components::{AmbientLight, DirectionalLight2D, PointLight2D, SpotLigh
 pub struct LightColorKeys;
 
 impl DescriptorFieldGroup for LightColorKeys {
-    type Value = Vec3;
+    type Value = Vector3;
 
     fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
         ["R", "G", "B"]
@@ -52,7 +51,7 @@ impl DescriptorFieldGroup for LightColorKeys {
     }
 
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
-        Ok(Vec3::new(
+        Ok(Vector3::new(
             group_key(component, &format!("{field}R"), table, 1.0)?,
             group_key(component, &format!("{field}G"), table, 1.0)?,
             group_key(component, &format!("{field}B"), table, 1.0)?,
@@ -67,7 +66,7 @@ impl DescriptorFieldGroup for LightColorKeys {
 pub struct LightDirectionKeys;
 
 impl DescriptorFieldGroup for LightDirectionKeys {
-    type Value = Vec2;
+    type Value = Vector2;
 
     fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
         ["X", "Y"]
@@ -89,7 +88,7 @@ impl DescriptorFieldGroup for LightDirectionKeys {
     }
 
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
-        Ok(Vec2::new(
+        Ok(Vector2::new(
             group_key(component, &format!("{field}X"), table, 0.0)?,
             group_key(component, &format!("{field}Y"), table, -1.0)?,
         ))

@@ -3,6 +3,7 @@
 //! integration tests without widening [`crate::script`].
 
 use acacia_core::AssetId;
+#[cfg(feature = "render")]
 use acacia_core::engine::ToScript;
 use acacia_loader::{AssetServer, Handle};
 use glam::Affine2;

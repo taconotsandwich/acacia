@@ -112,7 +112,7 @@ fn view_projection_matches_camera_helpers() {
     world.add_component(e, cam.clone());
     world.add_component(e, transform);
     let uniform = active_camera_view_uniform(&world).unwrap();
-    let expected_vp = cam.projection_matrix() * cam.view_matrix(&transform);
+    let expected_vp = (cam.view_matrix(&transform) * cam.projection_matrix()).to_glam();
     assert_eq!(uniform.view_projection, expected_vp.to_cols_array_2d());
 }
 
@@ -193,7 +193,8 @@ fn terrain_output(
     let transform = *world.get_component::<WorldTransform3D>(entity).unwrap();
     let mut view = acacia_render3d::current_render_view_from_camera_3d(entity, &camera, &transform, None);
     view.jitter = jitter;
-    view.view_projection = view.jitter_projection(camera.projection_matrix()) * camera.view_matrix(&transform);
+    view.view_projection =
+        view.jitter_projection(camera.projection_matrix().to_glam()) * camera.view_matrix(&transform).to_glam();
     world.insert_resource(acacia_render::CurrentRenderCamera {
         entity: Some(entity),
         is_main: false,

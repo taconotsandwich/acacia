@@ -1,9 +1,8 @@
 //! The `MaterialOverrides` calls of a Rust script, through a script context:
 //! each reads the renderer and the layouts, and writes the set.
 
-use acacia_core::{AssetId, Color, Entity, TextureRef};
+use acacia_core::{AssetId, Color, Entity, TextureRef, Vector2, Vector3, Vector4};
 use acacia_script_host::test_harness::ScriptHarness;
-use glam::{Vec2, Vec3, Vec4};
 
 use super::*;
 
@@ -48,9 +47,9 @@ fn every_kind_reads_back_what_was_set() {
     let foam = texture();
     let read = harness.ctx(renderer, |ctx| {
         MaterialOverrides::set_float(ctx, renderer, key("f"), 0.5).unwrap();
-        MaterialOverrides::set_vec2(ctx, renderer, key("v2"), Vec2::new(1.0, 2.0)).unwrap();
-        MaterialOverrides::set_vec3(ctx, renderer, key("v3"), Vec3::new(1.0, 2.0, 3.0)).unwrap();
-        MaterialOverrides::set_vec4(ctx, renderer, key("v4"), Vec4::new(1.0, 2.0, 3.0, 4.0)).unwrap();
+        MaterialOverrides::set_vec2(ctx, renderer, key("v2"), Vector2::new(1.0, 2.0)).unwrap();
+        MaterialOverrides::set_vec3(ctx, renderer, key("v3"), Vector3::new(1.0, 2.0, 3.0)).unwrap();
+        MaterialOverrides::set_vec4(ctx, renderer, key("v4"), Vector4::new(1.0, 2.0, 3.0, 4.0)).unwrap();
         MaterialOverrides::set_color(ctx, renderer, key("c"), Color::new(0.1, 0.2, 0.3, 0.4)).unwrap();
         MaterialOverrides::set_int(ctx, renderer, key("i"), -7).unwrap();
         MaterialOverrides::set_uint(ctx, renderer, key("u"), 7).unwrap();
@@ -72,9 +71,9 @@ fn every_kind_reads_back_what_was_set() {
         read,
         (
             Ok(Some(0.5)),
-            Ok(Some(Vec2::new(1.0, 2.0))),
-            Ok(Some(Vec3::new(1.0, 2.0, 3.0))),
-            Ok(Some(Vec4::new(1.0, 2.0, 3.0, 4.0))),
+            Ok(Some(Vector2::new(1.0, 2.0))),
+            Ok(Some(Vector3::new(1.0, 2.0, 3.0))),
+            Ok(Some(Vector4::new(1.0, 2.0, 3.0, 4.0))),
             Ok(Some(Color::new(0.1, 0.2, 0.3, 0.4))),
             Ok(Some(-7)),
             Ok(Some(7)),
@@ -127,7 +126,7 @@ fn a_loaded_material_refuses_unknown_keys_and_other_kinds() {
             MaterialOverrides::set_float(ctx, renderer, key("c"), 1.0),
             MaterialOverrides::get_vec2(ctx, renderer, key("v3")),
             MaterialOverrides::set_texture(ctx, renderer, key("t"), TextureRef::nil()),
-            MaterialOverrides::set_vec3(ctx, renderer, key("v3"), Vec3::new(0.0, f32::NAN, 0.0)),
+            MaterialOverrides::set_vec3(ctx, renderer, key("v3"), Vector3::new(0.0, f32::NAN, 0.0)),
         )
     });
     assert_eq!(

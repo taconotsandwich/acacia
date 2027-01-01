@@ -4,11 +4,11 @@
 //! - Selected `SpriteRenderer` pivot crosshair/ring, 9-slice inner border
 //!   lines, and interactive drag handles for pivot and `Sliced`/`Tiled` size.
 
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Entity, Vector4};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use acacia_core::Entity;
 use acacia_ecs::{Active, World, WorldTransform2D};
 use acacia_editor::state::{BuiltinTool, EditorPanelSnapshot};
 use acacia_editor_host::viewport_contract::ViewportViewMode;
@@ -104,7 +104,7 @@ impl Guides2dExtension {
         let mut size = acacia_render2d::engine::effective_sprite_size_world(&renderer, &sprite);
         if let Some(drag) = self.drag.as_ref().filter(|drag| drag.entity == entity) {
             match drag.handle {
-                SpriteHandle::Pivot => pivot = drag.current_pivot,
+                SpriteHandle::Pivot => pivot = drag.current_pivot.to_script(),
                 SpriteHandle::Size { .. } => size = drag.current_size,
             }
         }
@@ -114,7 +114,7 @@ impl Guides2dExtension {
             transform,
             renderer,
             sprite,
-            pivot,
+            pivot: pivot.to_glam(),
             size,
         })
     }
@@ -166,7 +166,7 @@ impl Guides2dExtension {
         };
         let quad_point = |u: f32, v: f32| sprite_world_point(&selected.transform, selected.size, quad_pivot, u, v);
 
-        let raw_border = selected.sprite.border().unwrap_or(Vec4::ZERO);
+        let raw_border = selected.sprite.border().unwrap_or(Vector4::ZERO);
         let has_border = raw_border.x > 0.0 || raw_border.y > 0.0 || raw_border.z > 0.0 || raw_border.w > 0.0;
         if has_border || selected.renderer.draw_mode() == SpriteDrawMode::Sliced {
             draw_nine_slice_lines(
@@ -174,7 +174,7 @@ impl Guides2dExtension {
                 painter,
                 &quad_point,
                 selected.size,
-                raw_border,
+                raw_border.to_glam(),
                 selected.sprite.pixels_per_unit(),
                 scale,
                 slice_color,

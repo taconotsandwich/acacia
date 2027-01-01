@@ -329,8 +329,8 @@ fn sync_one(
 
     for (index, &local_mat) in renderer.transforms[..visible_count].iter().enumerate() {
         let world_mat = match renderer.space {
-            InstanceSpace::Local => owner_world * local_mat,
-            InstanceSpace::World => local_mat,
+            InstanceSpace::Local => owner_world * local_mat.to_glam(),
+            InstanceSpace::World => local_mat.to_glam(),
         };
         let model_cols = world_mat.to_cols_array_2d();
         let prev_cols = match previous_matrices.get(index) {

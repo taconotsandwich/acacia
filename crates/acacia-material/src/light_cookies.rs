@@ -334,7 +334,7 @@ fn collect_requests_into(world: &World, requests: &mut Vec<LightCookieRequest>) 
                 origin: transform.position().to_glam(),
                 rotation: transform.rotation().to_glam(),
                 cookie: light.cookie(),
-                cookie_size: light.cookie_size(),
+                cookie_size: light.cookie_size().to_glam(),
             });
         }
     });
@@ -366,7 +366,7 @@ fn collect_requests_into(world: &World, requests: &mut Vec<LightCookieRequest>) 
                 entity,
                 origin: transform.position().to_glam(),
                 rotation: transform.rotation().to_glam(),
-                size: light.size(),
+                size: light.size().to_glam(),
                 cookie: light.cookie(),
             });
         }

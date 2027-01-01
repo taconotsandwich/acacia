@@ -3,7 +3,7 @@ use std::mem::size_of;
 use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution, RenderLayerMask};
-use acacia_core::{AlphaMode, AssetId, Color, Entity, ShaderBackend, Vector3};
+use acacia_core::{AlphaMode, AssetId, Color, Entity, ShaderBackend, Vector2, Vector3};
 use acacia_ecs::{RenderLayers, World, WorldTransform3D};
 use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, TexturePool, TextureStore,
@@ -22,7 +22,7 @@ use acacia_render3d::{
 };
 use acacia_rhi::{BufferDescriptor, BufferUsages};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
-use glam::{Quat, Vec2, Vec3};
+use glam::{Quat, Vec3};
 
 pub(super) const SIZE: u32 = 64;
 
@@ -153,7 +153,7 @@ impl TestScene {
             entity,
             BillboardRenderer::default()
                 .with_material(material)
-                .with_size(Vec2::splat(size))
+                .with_size(Vector2::splat(size))
                 .with_sort_layer(acacia_app::SortLayer::new(sort.0))
                 .with_sort_order(acacia_app::SortOrder::new(sort.1)),
         );

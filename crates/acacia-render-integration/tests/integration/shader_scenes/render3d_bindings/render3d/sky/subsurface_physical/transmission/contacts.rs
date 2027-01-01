@@ -237,7 +237,7 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
             let view_proj = {
                 let camera = app.world.get_component::<Camera3D>(cameras[0]).unwrap();
                 let transform = app.world.get_component::<WorldTransform3D>(cameras[0]).unwrap();
-                camera.projection_matrix() * camera.view_matrix(&transform)
+                (camera.view_matrix(&transform) * camera.projection_matrix()).to_glam()
             };
             let centre = if row.fine() { Vec3::new(-0.0005, 0.0, 3.0) }
                 else { Vec3::new(-0.45, 0.0, 3.0) };
@@ -474,7 +474,7 @@ fn contact_receiver_projection_and_mapped_basis_face_the_backlight() {
             far_clip: 10.0,
             ..CameraLens::default()
         });
-    let view_proj = camera.projection_matrix() * camera.view_matrix(&WorldTransform3D::default());
+    let view_proj = (camera.view_matrix(&WorldTransform3D::default()) * camera.projection_matrix()).to_glam();
     let centre = project(view_proj, Vec3::new(-0.45, 0.0, 3.0));
     assert_eq!(centre, (23, 16));
     let region = Region {

@@ -7,9 +7,8 @@
 //! in a post-pass.
 
 use acacia_app::SortLayer;
-use acacia_core::{Color, TextureRef};
+use acacia_core::{Color, TextureRef, Vector2, Vector3};
 use acacia_ecs::Component;
-use glam::{Vec2, Vec3};
 
 use crate::engine;
 use crate::error::Light2DError;
@@ -44,7 +43,7 @@ const fn default_spot_outer_angle() -> f32 {
 #[component(enableable)]
 pub struct PointLight2D {
     #[node_component(rename = "Color", group = crate::node_descriptors::lights::LightColorKeys)]
-    pub(crate) color: Vec3,
+    pub(crate) color: Vector3,
     #[node_component(rename = "Intensity", default = 1.0)]
     pub(crate) intensity: f32,
     /// Attenuation cutoff distance in world units.
@@ -97,7 +96,7 @@ pub struct PointLight2D {
 impl Default for PointLight2D {
     fn default() -> Self {
         Self {
-            color: Vec3::ONE,
+            color: Vector3::ONE,
             intensity: 1.0,
             radius: 5.0,
             falloff: 1.0,
@@ -353,7 +352,7 @@ impl PointLight2D {
 #[component(enableable)]
 pub struct SpotLight2D {
     #[node_component(rename = "Color", group = crate::node_descriptors::lights::LightColorKeys)]
-    pub(crate) color: Vec3,
+    pub(crate) color: Vector3,
     #[node_component(rename = "Intensity", default = 1.0)]
     pub(crate) intensity: f32,
     /// Attenuation cutoff distance in world units.
@@ -430,7 +429,7 @@ pub struct SpotLight2D {
 impl Default for SpotLight2D {
     fn default() -> Self {
         Self {
-            color: Vec3::ONE,
+            color: Vector3::ONE,
             intensity: 1.0,
             radius: 5.0,
             falloff: 1.0,
@@ -729,7 +728,7 @@ impl SpotLight2D {
 #[component(enableable)]
 pub struct DirectionalLight2D {
     #[node_component(rename = "Color", group = crate::node_descriptors::lights::LightColorKeys)]
-    pub(crate) color: Vec3,
+    pub(crate) color: Vector3,
     #[node_component(rename = "Intensity", default = 1.0)]
     pub(crate) intensity: f32,
     /// Direction the light travels (not the direction it faces), of any length.
@@ -737,7 +736,7 @@ pub struct DirectionalLight2D {
         rename = "Direction",
         group = crate::node_descriptors::lights::LightDirectionKeys
     )]
-    pub(crate) direction: Vec2,
+    pub(crate) direction: Vector2,
     /// Sort layers this light affects. Empty lights every sort layer.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[node_component(
@@ -750,9 +749,9 @@ pub struct DirectionalLight2D {
 impl Default for DirectionalLight2D {
     fn default() -> Self {
         Self {
-            color: Vec3::ONE,
+            color: Vector3::ONE,
             intensity: 1.0,
-            direction: Vec2::NEG_Y,
+            direction: -Vector2::UNIT_Y,
             target_sort_layers: Vec::new(),
         }
     }
@@ -793,20 +792,20 @@ impl DirectionalLight2D {
         Ok(self)
     }
 
-    pub fn direction(&self) -> Vec2 {
+    pub fn direction(&self) -> Vector2 {
         self.direction
     }
 
     /// Set the direction the light travels, of any length but 0. Refuses a
     /// zero or non-finite one.
-    pub fn set_direction(&mut self, direction: Vec2) -> Result<(), Light2DError> {
+    pub fn set_direction(&mut self, direction: Vector2) -> Result<(), Light2DError> {
         let direction = engine::check_set_directional_light_2d_direction(self, direction)?;
         engine::apply_set_directional_light_2d_direction(self, direction);
         Ok(())
     }
 
     /// This light with the given direction.
-    pub fn with_direction(mut self, direction: Vec2) -> Result<Self, Light2DError> {
+    pub fn with_direction(mut self, direction: Vector2) -> Result<Self, Light2DError> {
         self.set_direction(direction)?;
         Ok(self)
     }
@@ -861,7 +860,7 @@ impl DirectionalLight2D {
 #[component(enableable)]
 pub struct AmbientLight {
     #[node_component(rename = "Color", group = crate::node_descriptors::lights::LightColorKeys)]
-    pub(crate) color: Vec3,
+    pub(crate) color: Vector3,
     #[node_component(rename = "Intensity", default = 1.0)]
     pub(crate) intensity: f32,
     /// Sort layers this light affects. Empty lights every sort layer.
@@ -876,7 +875,7 @@ pub struct AmbientLight {
 impl Default for AmbientLight {
     fn default() -> Self {
         Self {
-            color: Vec3::ONE,
+            color: Vector3::ONE,
             intensity: 1.0,
             target_sort_layers: Vec::new(),
         }
@@ -974,23 +973,23 @@ pub struct ShadowCaster {
         rename = "Shape",
         group = crate::node_descriptors::shadow_caster::ShadowShapeKey
     )]
-    pub(crate) shape: Vec<Vec2>,
+    pub(crate) shape: Vec<Vector2>,
 }
 
 impl ShadowCaster {
-    pub fn shape(&self) -> &[Vec2] {
+    pub fn shape(&self) -> &[Vector2] {
         &self.shape
     }
 
     /// Replace the polygon vertices. Refuses any non-finite point.
-    pub fn set_shape(&mut self, shape: Vec<Vec2>) -> Result<(), Light2DError> {
+    pub fn set_shape(&mut self, shape: Vec<Vector2>) -> Result<(), Light2DError> {
         let shape = engine::check_set_shadow_caster_shape(self, shape)?;
         engine::apply_set_shadow_caster_shape(self, shape);
         Ok(())
     }
 
     /// This caster with the given polygon vertices.
-    pub fn with_shape(mut self, shape: Vec<Vec2>) -> Result<Self, Light2DError> {
+    pub fn with_shape(mut self, shape: Vec<Vector2>) -> Result<Self, Light2DError> {
         self.set_shape(shape)?;
         Ok(self)
     }

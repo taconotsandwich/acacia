@@ -30,7 +30,9 @@ struct LineViewUniform {
 impl LineViewUniform {
     fn from_camera(camera: &Camera3D, transform: &WorldTransform3D) -> Self {
         Self {
-            view_projection: (camera.projection_matrix() * camera.view_matrix(transform)).to_cols_array_2d(),
+            view_projection: (camera.view_matrix(transform) * camera.projection_matrix())
+                .to_glam()
+                .to_cols_array_2d(),
             camera_position: transform.position().to_glam().extend(1.0).into(),
         }
     }

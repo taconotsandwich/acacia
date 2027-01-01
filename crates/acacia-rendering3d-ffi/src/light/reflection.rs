@@ -3,6 +3,7 @@ use crate::ffi_types::FfiReflectionProbeInfluence;
 use crate::ffi_types::FfiReflectionProbeMode;
 use crate::ffi_types::FfiReflectionProbeUpdate;
 use acacia_app::RenderLayerMask;
+use acacia_core::Vector3;
 use acacia_ffi_abi::{ArgError, In, Out};
 use acacia_light3d::engine;
 use acacia_light3d::{ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeUpdate};
@@ -42,8 +43,8 @@ fn decode(data: &FfiReflectionProbe) -> Result<ReflectionProbe, RecordError> {
         .with_update(update)
         .with_time_sliced(data.time_sliced != 0)
         .with_influence(influence)
-        .with_center(glam::Vec3::new(data.center_x, data.center_y, data.center_z))?
-        .with_size(glam::Vec3::new(data.size_x, data.size_y, data.size_z))?
+        .with_center(Vector3::new(data.center_x, data.center_y, data.center_z))?
+        .with_size(Vector3::new(data.size_x, data.size_y, data.size_z))?
         .with_radius(data.radius)?
         .with_blend_distance(data.blend_distance)?
         .with_box_projection(data.box_projection != 0)

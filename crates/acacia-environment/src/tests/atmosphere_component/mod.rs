@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use glam::Vec3;
 
 use super::*;
@@ -18,11 +19,15 @@ fn the_default_atmosphere_is_earths_medium() {
     assert!(atmosphere.validate().is_ok());
     assert_eq!(medium.bottom_radius, earth.bottom_radius);
     assert_eq!(medium.top_radius, earth.top_radius);
-    assert_close(medium.rayleigh_scattering, earth.rayleigh_scattering, 0.0);
-    assert_close(medium.mie_scattering, earth.mie_scattering, 0.0);
-    assert_close(medium.mie_absorption, earth.mie_absorption, 1e-9);
-    assert_close(medium.ozone_absorption, earth.ozone_absorption, 0.0);
-    assert_close(medium.ground_albedo, earth.ground_albedo, 0.0);
+    assert_close(
+        medium.rayleigh_scattering.to_glam(),
+        earth.rayleigh_scattering.to_glam(),
+        0.0,
+    );
+    assert_close(medium.mie_scattering.to_glam(), earth.mie_scattering.to_glam(), 0.0);
+    assert_close(medium.mie_absorption.to_glam(), earth.mie_absorption.to_glam(), 1e-9);
+    assert_close(medium.ozone_absorption.to_glam(), earth.ozone_absorption.to_glam(), 0.0);
+    assert_close(medium.ground_albedo.to_glam(), earth.ground_albedo.to_glam(), 0.0);
     assert_eq!(medium.rayleigh_scale_height, earth.rayleigh_scale_height);
     assert_eq!(medium.mie_scale_height, earth.mie_scale_height);
     assert_eq!(medium.mie_anisotropy, earth.mie_anisotropy);
@@ -42,11 +47,23 @@ fn haze_scales_what_the_aerosols_scatter_and_absorb_together() {
     }
     .medium();
 
-    assert_close(hazy.mie_scattering, clear.mie_scattering * 3.0, 1e-9);
-    assert_close(hazy.mie_absorption, clear.mie_absorption * 3.0, 1e-9);
-    assert_close(hazy.rayleigh_scattering, clear.rayleigh_scattering, 0.0);
-    assert_eq!(clean.mie_scattering, Vec3::ZERO);
-    assert_eq!(clean.mie_absorption, Vec3::ZERO);
+    assert_close(
+        hazy.mie_scattering.to_glam(),
+        (clear.mie_scattering * 3.0).to_glam(),
+        1e-9,
+    );
+    assert_close(
+        hazy.mie_absorption.to_glam(),
+        (clear.mie_absorption * 3.0).to_glam(),
+        1e-9,
+    );
+    assert_close(
+        hazy.rayleigh_scattering.to_glam(),
+        clear.rayleigh_scattering.to_glam(),
+        0.0,
+    );
+    assert_eq!(clean.mie_scattering, Vector3::ZERO);
+    assert_eq!(clean.mie_absorption, Vector3::ZERO);
 }
 
 #[test]
@@ -61,8 +78,8 @@ fn a_hazier_sky_lets_less_light_reach_the_ground() {
         .transmittance_to_top(earth.bottom_radius, 1.0)
     };
 
-    assert!(zenith(0.0).cmpgt(zenith(1.0)).all());
-    assert!(zenith(1.0).cmpgt(zenith(4.0)).all());
+    assert!(zenith(0.0).to_glam().cmpgt(zenith(1.0).to_glam()).all());
+    assert!(zenith(1.0).to_glam().cmpgt(zenith(4.0).to_glam()).all());
 }
 
 #[test]
@@ -124,21 +141,21 @@ fn validation_names_the_first_field_out_of_range() {
         (
             "rayleigh",
             Atmosphere {
-                rayleigh: Vec3::new(1e-3, -1e-3, 1e-3),
+                rayleigh: Vector3::new(1e-3, -1e-3, 1e-3),
                 ..Atmosphere::default()
             },
         ),
         (
             "mie",
             Atmosphere {
-                mie: Vec3::splat(f32::INFINITY),
+                mie: Vector3::splat(f32::INFINITY),
                 ..Atmosphere::default()
             },
         ),
         (
             "ozone",
             Atmosphere {
-                ozone: Vec3::new(0.0, 0.0, f32::NAN),
+                ozone: Vector3::new(0.0, 0.0, f32::NAN),
                 ..Atmosphere::default()
             },
         ),
@@ -152,7 +169,7 @@ fn validation_names_the_first_field_out_of_range() {
         (
             "ground_albedo",
             Atmosphere {
-                ground_albedo: Vec3::new(0.3, 1.5, 0.3),
+                ground_albedo: Vector3::new(0.3, 1.5, 0.3),
                 ..Atmosphere::default()
             },
         ),
@@ -170,7 +187,7 @@ fn serialized_atmospheres_round_trip_and_fill_missing_fields_with_earths() {
     let atmosphere = Atmosphere {
         sea_level: 12.0,
         haze: 2.5,
-        ground_albedo: Vec3::new(0.1, 0.2, 0.3),
+        ground_albedo: Vector3::new(0.1, 0.2, 0.3),
         ..Atmosphere::default()
     };
     let json = serde_json::to_string(&atmosphere).unwrap();
@@ -197,13 +214,13 @@ fn deserialization_refuses_an_atmosphere_the_medium_rejects() {
 fn validation_rejects_non_finite_derived_media() {
     for atmosphere in [
         Atmosphere {
-            mie: Vec3::splat(f32::MAX),
+            mie: Vector3::splat(f32::MAX),
             haze: 2.0,
             ..Atmosphere::default()
         },
         Atmosphere {
-            rayleigh: Vec3::splat(f32::MAX),
-            mie: Vec3::splat(f32::MAX),
+            rayleigh: Vector3::splat(f32::MAX),
+            mie: Vector3::splat(f32::MAX),
             ..Atmosphere::default()
         },
         Atmosphere {
@@ -236,17 +253,17 @@ fn altitude_keeps_finite_world_coordinates_finite() {
 fn validation_rejects_overflowing_rayleigh_and_aerosol_sum() {
     for atmosphere in [
         Atmosphere {
-            rayleigh: Vec3::splat(f32::MAX * 0.6),
-            mie: Vec3::splat(f32::MAX * 0.6),
+            rayleigh: Vector3::splat(f32::MAX * 0.6),
+            mie: Vector3::splat(f32::MAX * 0.6),
             haze: 1.0,
-            ozone: Vec3::ZERO,
+            ozone: Vector3::ZERO,
             ..Atmosphere::default()
         },
         Atmosphere {
-            rayleigh: Vec3::ZERO,
-            mie: Vec3::splat(f32::MAX * 0.95),
+            rayleigh: Vector3::ZERO,
+            mie: Vector3::splat(f32::MAX * 0.95),
             haze: 1.0,
-            ozone: Vec3::ZERO,
+            ozone: Vector3::ZERO,
             ..Atmosphere::default()
         },
     ] {

@@ -4,7 +4,7 @@ use crate::renderer::SpriteRenderer;
 use crate::sorting_group::SortingGroup;
 use crate::sprite_mask::{SpriteMask, SpriteMaskInteraction};
 use acacia_app::SortOrder;
-use acacia_core::Vector2;
+use acacia_core::{Vector2, Vector4};
 use acacia_ecs::Parent;
 
 #[test]
@@ -648,7 +648,7 @@ fn custom_sprite_material_palette_swap_outline_draw_modes_sorting_group_and_mask
 
             let red_4 = solid_sprite(&gpu, &mut textures, [255, 0, 0, 255], 4);
             let mut bordered = (*red_4.get().unwrap()).clone();
-            bordered.border = Some(glam::Vec4::splat(1.0));
+            bordered.border = Some(Vector4::splat(1.0));
             let bordered_sprite = loaded(AssetId::new(), bordered);
 
             let mut poly = (*solid_sprite(&gpu, &mut textures, [255, 0, 0, 255], 8).get().unwrap()).clone();
@@ -698,7 +698,7 @@ fn custom_sprite_material_palette_swap_outline_draw_modes_sorting_group_and_mask
                 sliced,
                 SpriteRenderer::new(bordered_sprite.clone())
                     .with_draw_mode(SpriteDrawMode::Sliced)
-                    .with_size(Vec2::splat(16.0))
+                    .with_size(Vector2::splat(16.0))
                     .expect("size")
                     .with_sort_order(SortOrder::new(0))
                     .with_material(Some(handles[1].clone())),
@@ -712,7 +712,7 @@ fn custom_sprite_material_palette_swap_outline_draw_modes_sorting_group_and_mask
                 tiled,
                 SpriteRenderer::new(bordered_sprite)
                     .with_draw_mode(SpriteDrawMode::Tiled)
-                    .with_size(Vec2::splat(8.0))
+                    .with_size(Vector2::splat(8.0))
                     .expect("size")
                     .with_sort_order(SortOrder::new(100))
                     .with_material(Some(handles[0].clone())),

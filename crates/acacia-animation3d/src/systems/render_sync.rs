@@ -1,3 +1,4 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashMap;
 use std::sync::Arc;
 #[cfg(feature = "runtime-render")]
@@ -86,19 +87,23 @@ pub fn sync_skinned_mesh_renderers(
                     .skin_matrices()
                     .iter()
                     .zip(matrices.iter().zip(&skin.bind_correction))
-                    .any(|(current, (matrix, correction))| *current != *matrix * *correction)
+                    .any(|(current, (matrix, correction))| current.to_glam() != (*matrix * *correction))
         } else {
-            renderer.skin_matrices() != matrices
+            !renderer
+                .skin_matrices()
+                .iter()
+                .copied()
+                .eq(matrices.iter().map(|matrix| matrix.to_script()))
         };
         if matrices_changed {
             let skin_matrices = if corrected {
                 matrices
                     .iter()
                     .zip(skin.bind_correction.iter())
-                    .map(|(matrix, correction)| *matrix * *correction)
+                    .map(|(matrix, correction)| (*matrix * *correction).to_script())
                     .collect()
             } else {
-                matrices.to_vec()
+                matrices.iter().map(|matrix| matrix.to_script()).collect()
             };
             renderer.set_skin_matrices(skin_matrices);
         }

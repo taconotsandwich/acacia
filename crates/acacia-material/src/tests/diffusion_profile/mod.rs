@@ -12,11 +12,11 @@ fn load(source: &str) -> Result<DiffusionProfile, AssetError> {
 
 fn skin() -> DiffusionProfile {
     DiffusionProfile {
-        scatter_color: Vec3::new(1.0, 0.4, 0.25),
+        scatter_color: Vector3::new(1.0, 0.4, 0.25),
         scatter_distance: 0.004,
-        transmission_tint: Vec3::new(0.9, 0.3, 0.2),
+        transmission_tint: Vector3::new(0.9, 0.3, 0.2),
         ior: 1.33,
-        thickness_range: Vec2::new(0.001, 0.01),
+        thickness_range: Vector2::new(0.001, 0.01),
     }
 }
 
@@ -35,10 +35,10 @@ fn the_default_profile_is_valid() {
 #[test]
 fn boundary_values_and_a_non_scattering_channel_are_valid() {
     let profile = DiffusionProfile {
-        scatter_color: Vec3::new(0.0, 0.5, 1.0),
-        transmission_tint: Vec3::new(1.0, 0.0, 0.5),
+        scatter_color: Vector3::new(0.0, 0.5, 1.0),
+        transmission_tint: Vector3::new(1.0, 0.0, 0.5),
         ior: 1.0,
-        thickness_range: Vec2::ZERO,
+        thickness_range: Vector2::ZERO,
         ..DiffusionProfile::default()
     };
     assert_eq!(profile.validate(), Ok(()));
@@ -55,21 +55,21 @@ fn every_field_out_of_range_is_refused() {
         (
             "scatter_color",
             DiffusionProfile {
-                scatter_color: Vec3::new(1.1, 0.5, 0.5),
+                scatter_color: Vector3::new(1.1, 0.5, 0.5),
                 ..base
             },
         ),
         (
             "scatter_color",
             DiffusionProfile {
-                scatter_color: Vec3::new(0.5, -0.1, 0.5),
+                scatter_color: Vector3::new(0.5, -0.1, 0.5),
                 ..base
             },
         ),
         (
             "scatter_color",
             DiffusionProfile {
-                scatter_color: Vec3::new(0.5, 0.5, f32::NAN),
+                scatter_color: Vector3::new(0.5, 0.5, f32::NAN),
                 ..base
             },
         ),
@@ -90,7 +90,7 @@ fn every_field_out_of_range_is_refused() {
         (
             "transmission_tint",
             DiffusionProfile {
-                transmission_tint: Vec3::new(0.5, 2.0, 0.5),
+                transmission_tint: Vector3::new(0.5, 2.0, 0.5),
                 ..base
             },
         ),
@@ -100,21 +100,21 @@ fn every_field_out_of_range_is_refused() {
         (
             "thickness_range",
             DiffusionProfile {
-                thickness_range: Vec2::new(-0.001, 0.01),
+                thickness_range: Vector2::new(-0.001, 0.01),
                 ..base
             },
         ),
         (
             "thickness_range",
             DiffusionProfile {
-                thickness_range: Vec2::new(0.02, 0.01),
+                thickness_range: Vector2::new(0.02, 0.01),
                 ..base
             },
         ),
         (
             "thickness_range",
             DiffusionProfile {
-                thickness_range: Vec2::new(0.0, f32::INFINITY),
+                thickness_range: Vector2::new(0.0, f32::INFINITY),
                 ..base
             },
         ),
@@ -168,7 +168,13 @@ fn a_misspelt_field_does_not_load() {
 #[test]
 fn each_channel_scatters_its_share_of_the_distance() {
     let distances = skin().channel_distances();
-    assert!((distances - Vec3::new(0.004, 0.0016, 0.001)).abs().max_element() < 1.0e-7);
+    assert!(
+        (distances - Vector3::new(0.004, 0.0016, 0.001))
+            .abs()
+            .to_glam()
+            .max_element()
+            < 1.0e-7
+    );
 }
 
 #[test]

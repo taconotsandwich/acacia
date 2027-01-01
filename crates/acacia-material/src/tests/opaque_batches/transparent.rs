@@ -431,7 +431,7 @@ fn extract_and_resolve_view_params_handle_2d_rejection_and_opaque_batches_overri
     assert_eq!(fallback.camera_position, [0.0, 0.0, 0.0, 1.0]);
     assert!(extract_view_cull_params(&empty).is_none());
 
-    let view_proj = Camera3D::default().projection_matrix();
+    let view_proj = Camera3D::default().projection_matrix().to_glam();
     empty.insert_resource(CurrentRenderView {
         entity: None,
         space: RenderViewSpace::World2D,

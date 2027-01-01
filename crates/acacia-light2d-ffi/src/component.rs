@@ -3,13 +3,12 @@ use core::fmt;
 
 use crate::ffi_types::{FfiAmbientLight, FfiDirectionalLight2D, FfiPointLight2D, FfiSpotLight2D};
 use acacia_core::engine::{TextureRefWireError, asset_id_from_bytes, texture_ref_from_wire};
-use acacia_core::{Color, TextureRef};
+use acacia_core::{Color, TextureRef, Vector2};
 use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_light2d::{AmbientLight, DirectionalLight2D, Light2DError, PointLight2D, SpotLight2D};
 use acacia_scripting_core::checked_write::{read_component_with, write_component_with_status};
 use acacia_scripting_core::types::FfiTextureRef;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use glam::Vec2;
 
 const POINT_OVERLAY: &str = "acacia.light2d.point";
 const POINT_MISSING: &str = "entity has no PointLight2D component";
@@ -154,7 +153,7 @@ fn decode_directional(data: &FfiDirectionalLight2D) -> Result<DirectionalLight2D
     Ok(DirectionalLight2D::default()
         .with_color(decode_color(data.color_r, data.color_g, data.color_b)?)?
         .with_intensity(data.intensity)?
-        .with_direction(Vec2::new(data.direction_x, data.direction_y))?
+        .with_direction(Vector2::new(data.direction_x, data.direction_y))?
         .with_target_sort_layers(acacia_light2d::engine::bitset_to_sort_layers(data.target_sort_layers)))
 }
 

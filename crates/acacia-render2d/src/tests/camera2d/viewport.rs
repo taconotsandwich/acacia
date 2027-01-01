@@ -1,6 +1,6 @@
 use super::*;
 use acacia_core::Vector2;
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript};
 
 #[test]
 fn offset_viewport_projects_camera_to_its_center_and_limits_visible_world() {
@@ -64,7 +64,7 @@ fn fitting_keeps_world_extent_constant_across_retina_and_fractional_dpi() {
             zoom: 17.0,
             ..Default::default()
         };
-        camera.zoom = camera.fit_zoom(world_size, &screen, &settings).unwrap();
+        camera.zoom = camera.fit_zoom(world_size.to_script(), &screen, &settings).unwrap();
         assert!(approx_eq(camera.zoom, expected_zoom));
         let rect = viewport_rect(&camera, Vec2::ZERO, &screen, &settings);
         assert!(vec2_approx_eq((rect.max() - rect.min()).to_glam(), world_size));
@@ -77,7 +77,7 @@ fn fitting_contains_wider_content_and_recalculates_after_resize() {
     let settings = Render2DSettings::from_ppu(PixelsPerUnit(100.0));
     let world_size = Vec2::new(10.0, 4.0);
     for screen in [ScreenSize::new(1000, 500), ScreenSize::new(500, 1000)] {
-        camera.zoom = camera.fit_zoom(world_size, &screen, &settings).unwrap();
+        camera.zoom = camera.fit_zoom(world_size.to_script(), &screen, &settings).unwrap();
         let size = viewport_rect(&camera, Vec2::ZERO, &screen, &settings).max() * 2.0;
         assert!(size.x >= world_size.x && size.y >= world_size.y);
         assert!(approx_eq(size.x, world_size.x) || approx_eq(size.y, world_size.y));
@@ -96,18 +96,18 @@ fn fitting_rejects_invalid_extents_and_density() {
         Vec2::splat(f32::NAN),
         Vec2::splat(f32::INFINITY),
     ] {
-        assert!(camera.fit_zoom(size, &screen, &settings_100).is_none());
+        assert!(camera.fit_zoom(size.to_script(), &screen, &settings_100).is_none());
     }
     for ppu in [0.0, -1.0, f32::NAN, f32::INFINITY] {
         assert!(
             camera
-                .fit_zoom(Vec2::ONE, &screen, &Render2DSettings::from_ppu(PixelsPerUnit(ppu)))
+                .fit_zoom(Vector2::ONE, &screen, &Render2DSettings::from_ppu(PixelsPerUnit(ppu)))
                 .is_none()
         );
     }
     assert!(
         camera
-            .fit_zoom(Vec2::ONE, &ScreenSize::new(0, 600), &settings_100)
+            .fit_zoom(Vector2::ONE, &ScreenSize::new(0, 600), &settings_100)
             .is_none()
     );
 }
@@ -120,7 +120,7 @@ fn fitting_tall_content_uses_the_viewport_height() {
     };
     let screen = ScreenSize::new(800, 600);
     let settings = Render2DSettings::from_ppu(PixelsPerUnit(25.0));
-    camera.zoom = camera.fit_zoom(Vec2::new(4.0, 12.0), &screen, &settings).unwrap();
+    camera.zoom = camera.fit_zoom(Vector2::new(4.0, 12.0), &screen, &settings).unwrap();
 
     assert_eq!(camera.zoom, 1.0);
     let bounds = viewport_rect(&camera, Vec2::ZERO, &screen, &settings);

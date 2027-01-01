@@ -2,7 +2,7 @@ use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, PI};
 
-use acacia_core::{AssetId, Color, Vector3};
+use acacia_core::{AssetId, Color, Vector2, Vector3};
 use acacia_ecs::Entity;
 use acacia_light3d::{
     DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight, SpotLight3D, luminous_intensity,
@@ -10,7 +10,7 @@ use acacia_light3d::{
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_render3d::components::{MaterialId, MeshRenderer};
-use glam::{Affine3A, Quat, Vec2};
+use glam::{Affine3A, Quat};
 
 use super::gather::{VolumeToBake, gather_lights, gather_scene};
 use super::load::bake_app;
@@ -259,7 +259,7 @@ fn lights_gather_in_the_renderers_units() {
     let rect = RectLight::default()
         .with_intensity(800.0)
         .unwrap()
-        .with_size(Vec2::new(2.0, 4.0))
+        .with_size(Vector2::new(2.0, 4.0))
         .unwrap();
     app.world.add_component(panel, rect.clone());
     let round = spawn_at(&mut app, Vec3::NEG_X, turn, 1.0);
@@ -503,7 +503,9 @@ fn materials_bake_as_their_base_colour_and_emission() {
     let baked = gather::bake_material(Some(&store), metal);
     // A quarter of the linear light of sRGB 1, 0.5 and 0.25.
     assert!(
-        baked.albedo.abs_diff_eq(Vec3::new(0.25, 0.053_510_286, 0.25), 1e-6),
+        baked
+            .albedo
+            .abs_diff_eq(Vec3::new(0.25, 0.053_510_286, 0.012_719_02), 1e-6),
         "{baked:?}"
     );
     assert_eq!(baked.emission, Vec3::new(4.0, 2.0, 0.0));

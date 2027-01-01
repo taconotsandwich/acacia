@@ -1,11 +1,10 @@
-use acacia_core::Color;
+use acacia_core::{Color, Vector2, Vector3, Vector4};
 use acacia_ffi_abi::{ArgError, Out, out_slice, slice};
 use acacia_render3d::engine::{destroy_runtime_mesh, queue_finalized_runtime_mesh, runtime_mesh_handle_from_bits};
 use acacia_render3d::{MeshData, RuntimeMeshError, RuntimeMeshRegistry};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world};
 use acacia_scripting_core::{StatusCode, report};
-use glam::{Vec2, Vec3, Vec4};
 
 use crate::ffi_types::FfiRuntimeMeshInfo;
 
@@ -22,11 +21,11 @@ struct ChannelBuffers<'a> {
 
 /// Owned copies of the caller's channels converted into `MeshData` element types.
 struct OwnedChannels {
-    positions: Vec<Vec3>,
-    normals: Vec<Vec3>,
-    uvs: Vec<Vec2>,
+    positions: Vec<Vector3>,
+    normals: Vec<Vector3>,
+    uvs: Vec<Vector2>,
     colors: Vec<Color>,
-    tangents: Vec<Vec4>,
+    tangents: Vec<Vector4>,
     indices: Vec<u32>,
 }
 
@@ -87,9 +86,9 @@ fn read_channels(buffers: ChannelBuffers<'_>) -> Result<OwnedChannels, StatusCod
     check_optional_len("tangents", vertex_count, tangents.len())?;
 
     Ok(OwnedChannels {
-        positions: positions.iter().copied().map(Vec3::from_array).collect(),
-        normals: normals.iter().copied().map(Vec3::from_array).collect(),
-        uvs: uvs.iter().copied().map(Vec2::from_array).collect(),
+        positions: positions.iter().copied().map(Vector3::from_array).collect(),
+        normals: normals.iter().copied().map(Vector3::from_array).collect(),
+        uvs: uvs.iter().copied().map(Vector2::from_array).collect(),
         colors: colors
             .iter()
             .map(|&[r, g, b, a]| acacia_core::Color::try_new(r, g, b, a))
@@ -98,7 +97,7 @@ fn read_channels(buffers: ChannelBuffers<'_>) -> Result<OwnedChannels, StatusCod
                 set_last_error("mesh colors must have channels in 0..=1");
                 StatusCode::InvalidArgument
             })?,
-        tangents: tangents.iter().copied().map(Vec4::from_array).collect(),
+        tangents: tangents.iter().copied().map(Vector4::from_array).collect(),
         indices: indices.to_vec(),
     })
 }
@@ -383,7 +382,7 @@ pub unsafe extern "C" fn acacia_runtime_mesh_generate_normals(
             return StatusCode::InvalidArgument;
         }
 
-        let position_vecs: Vec<Vec3> = positions.iter().copied().map(Vec3::from_array).collect();
+        let position_vecs: Vec<Vector3> = positions.iter().copied().map(Vector3::from_array).collect();
         let normals = match MeshData::generate_normals(&position_vecs, indices) {
             Ok(normals) => normals,
             Err(err) => {

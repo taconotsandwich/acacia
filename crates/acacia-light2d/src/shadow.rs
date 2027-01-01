@@ -8,7 +8,7 @@
 //! range to populate the 1D shadow map.
 
 use acacia_core::Entity;
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, glam_slice};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, Resource};
@@ -238,7 +238,7 @@ fn collect_world_edges_from_shape(transform: &WorldTransform2D, shape: &[Vec2], 
 }
 
 fn collect_world_edges(transform: &WorldTransform2D, caster: &ShadowCaster, out: &mut Vec<ShadowCasterEdge>) {
-    collect_world_edges_from_shape(transform, &caster.shape, out);
+    collect_world_edges_from_shape(transform, glam_slice(&caster.shape), out);
 }
 
 /// Returns `true` when an edge could potentially shadow a circle.

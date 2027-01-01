@@ -31,7 +31,7 @@ fn sync_one_skin(skin: Handle<Skin3D>, matrices: Vec<Mat4>) -> Vec<Mat4> {
         .unwrap();
     let matrices = renderer.skin_matrices().to_vec();
     drop(renderer);
-    matrices
+    matrices.to_glam()
 }
 
 #[test]

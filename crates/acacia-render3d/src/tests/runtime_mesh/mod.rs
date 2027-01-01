@@ -1,11 +1,11 @@
+use acacia_core::engine::ToGlam;
 use std::collections::HashSet;
 
-use acacia_core::{Aabb3D, AssetId, AssetRef, Color, Vector3};
+use acacia_core::{Aabb3D, AssetId, AssetRef, Color, Quaternion, Vector2, Vector3, Vector4};
 use acacia_ecs::{IntoSystem, System, World, WorldTransform3D};
 use acacia_gpu::BufferStore;
 use acacia_mesh::{Mesh, MeshVertexAttributes};
 use acacia_node::{NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string};
-use glam::{Quat, Vec2, Vec3, Vec4};
 use uuid::Uuid;
 
 use super::*;
@@ -20,11 +20,11 @@ use crate::plugin::RenderPlugin3D;
 use crate::systems::frustum_cull_system;
 use crate::visibility::VisibilityBitset3D;
 
-fn triangle_positions() -> [Vec3; 3] {
+fn triangle_positions() -> [Vector3; 3] {
     [
-        Vec3::new(0.0, 0.0, 0.0),
-        Vec3::new(1.0, 0.0, 0.0),
-        Vec3::new(0.0, 2.0, 0.0),
+        Vector3::new(0.0, 0.0, 0.0),
+        Vector3::new(1.0, 0.0, 0.0),
+        Vector3::new(0.0, 2.0, 0.0),
     ]
 }
 
@@ -39,8 +39,8 @@ fn registry_create_update_destroy_and_generational_handle_invalidation() {
     assert_eq!(registry.change_revision(), 0);
 
     let positions = triangle_positions();
-    let normals = [Vec3::Z; 3];
-    let uvs = [Vec2::ZERO, Vec2::X, Vec2::Y];
+    let normals = [Vector3::UNIT_Z; 3];
+    let uvs = [Vector2::ZERO, Vector2::UNIT_X, Vector2::UNIT_Y];
     let colors = [Color::RED, Color::GREEN, Color::BLUE];
     let indices = triangle_indices();
 
@@ -73,21 +73,21 @@ fn registry_create_update_destroy_and_generational_handle_invalidation() {
     assert_eq!(acacia_mesh::engine::colors(entry.mesh())[2], Color::BLUE);
 
     let quad_positions = [
-        Vec3::new(-1.0, -1.0, 0.0),
-        Vec3::new(3.0, -1.0, 0.0),
-        Vec3::new(3.0, 5.0, 0.0),
-        Vec3::new(-1.0, 5.0, 0.0),
+        Vector3::new(-1.0, -1.0, 0.0),
+        Vector3::new(3.0, -1.0, 0.0),
+        Vector3::new(3.0, 5.0, 0.0),
+        Vector3::new(-1.0, 5.0, 0.0),
     ];
     let quad_indices = [0u32, 1, 2, 0, 2, 3];
-    let explicit_tangents = [Vec4::new(1.0, 0.0, 0.0, -1.0); 4];
+    let explicit_tangents = [Vector4::new(1.0, 0.0, 0.0, -1.0); 4];
     registry
         .update(
             handle,
             &MeshData {
                 positions: &quad_positions,
                 indices: &quad_indices,
-                normals: &[Vec3::Z; 4],
-                uvs: &[Vec2::ZERO; 4],
+                normals: &[Vector3::UNIT_Z; 4],
+                uvs: &[Vector2::ZERO; 4],
                 colors: &[],
                 tangents: &explicit_tangents,
             },
@@ -181,7 +181,7 @@ fn validation_rejects_every_malformed_channel_and_preserves_existing_entry() {
         registry.create(&MeshData {
             positions: &positions,
             indices: &indices,
-            normals: &[Vec3::Z; 2],
+            normals: &[Vector3::UNIT_Z; 2],
             ..Default::default()
         }),
         Err(RuntimeMeshError::ChannelLengthMismatch {
@@ -194,7 +194,7 @@ fn validation_rejects_every_malformed_channel_and_preserves_existing_entry() {
         registry.create(&MeshData {
             positions: &positions,
             indices: &indices,
-            uvs: &[Vec2::ZERO],
+            uvs: &[Vector2::ZERO],
             ..Default::default()
         }),
         Err(RuntimeMeshError::ChannelLengthMismatch {
@@ -220,7 +220,7 @@ fn validation_rejects_every_malformed_channel_and_preserves_existing_entry() {
         registry.create(&MeshData {
             positions: &positions,
             indices: &indices,
-            tangents: &[Vec4::X; 2],
+            tangents: &[Vector4::UNIT_X; 2],
             ..Default::default()
         }),
         Err(RuntimeMeshError::ChannelLengthMismatch {
@@ -231,7 +231,7 @@ fn validation_rejects_every_malformed_channel_and_preserves_existing_entry() {
     );
     assert_eq!(
         registry.create(&MeshData {
-            positions: &[Vec3::new(f32::NAN, 0.0, 0.0), Vec3::X, Vec3::Y],
+            positions: &[Vector3::new(f32::NAN, 0.0, 0.0), Vector3::UNIT_X, Vector3::UNIT_Y],
             indices: &indices,
             ..Default::default()
         }),
@@ -241,7 +241,7 @@ fn validation_rejects_every_malformed_channel_and_preserves_existing_entry() {
         registry.create(&MeshData {
             positions: &positions,
             indices: &indices,
-            normals: &[Vec3::Z, Vec3::new(0.0, f32::INFINITY, 0.0), Vec3::Z],
+            normals: &[Vector3::UNIT_Z, Vector3::new(0.0, f32::INFINITY, 0.0), Vector3::UNIT_Z],
             ..Default::default()
         }),
         Err(RuntimeMeshError::NonFiniteVertexData { channel: "normals" })
@@ -250,7 +250,7 @@ fn validation_rejects_every_malformed_channel_and_preserves_existing_entry() {
         registry.create(&MeshData {
             positions: &positions,
             indices: &indices,
-            uvs: &[Vec2::ZERO, Vec2::new(f32::NAN, 0.0), Vec2::ONE],
+            uvs: &[Vector2::ZERO, Vector2::new(f32::NAN, 0.0), Vector2::ONE],
             ..Default::default()
         }),
         Err(RuntimeMeshError::NonFiniteVertexData { channel: "uvs" })
@@ -259,7 +259,7 @@ fn validation_rejects_every_malformed_channel_and_preserves_existing_entry() {
         registry.create(&MeshData {
             positions: &positions,
             indices: &indices,
-            tangents: &[Vec4::X, Vec4::new(1.0, 0.0, 0.0, f32::NAN), Vec4::X],
+            tangents: &[Vector4::UNIT_X, Vector4::new(1.0, 0.0, 0.0, f32::NAN), Vector4::UNIT_X],
             ..Default::default()
         }),
         Err(RuntimeMeshError::NonFiniteVertexData { channel: "tangents" })
@@ -293,17 +293,17 @@ fn generate_normals_computes_smooth_area_weighted_normals_and_validates() {
     // Face 1 in XY plane (+Z normal): (0,0,0)->(1,0,0)->(0,1,0),
     // Face 2 in YZ plane (+X normal): (0,0,0)->(0,1,0)->(0,0,1), equal area.
     let positions = [
-        Vec3::new(0.0, 0.0, 0.0),
-        Vec3::new(1.0, 0.0, 0.0),
-        Vec3::new(0.0, 1.0, 0.0),
-        Vec3::new(0.0, 0.0, 1.0),
+        Vector3::new(0.0, 0.0, 0.0),
+        Vector3::new(1.0, 0.0, 0.0),
+        Vector3::new(0.0, 1.0, 0.0),
+        Vector3::new(0.0, 0.0, 1.0),
     ];
     let indices = [0u32, 1, 2, 0, 2, 3];
     let normals = MeshData::generate_normals(&positions, &indices).expect("valid smooth normals");
     assert_eq!(normals.len(), 4);
-    assert!((normals[1] - Vec3::Z).length() < 1e-5);
-    assert!((normals[3] - Vec3::X).length() < 1e-5);
-    let diagonal = Vec3::new(1.0, 0.0, 1.0).normalize();
+    assert!((normals[1] - Vector3::UNIT_Z).length() < 1e-5);
+    assert!((normals[3] - Vector3::UNIT_X).length() < 1e-5);
+    let diagonal = Vector3::new(1.0, 0.0, 1.0).normalize();
     assert!((normals[0] - diagonal).length() < 1e-5);
     assert!((normals[2] - diagonal).length() < 1e-5);
 
@@ -327,7 +327,10 @@ fn generate_normals_computes_smooth_area_weighted_normals_and_validates() {
         })
     );
     assert_eq!(
-        MeshData::generate_normals(&[Vec3::NAN, Vec3::X, Vec3::Y], &[0, 1, 2]),
+        MeshData::generate_normals(
+            &[Vector3::splat(f32::NAN), Vector3::UNIT_X, Vector3::UNIT_Y],
+            &[0, 1, 2]
+        ),
         Err(RuntimeMeshError::NonFiniteVertexData { channel: "positions" })
     );
 }
@@ -460,9 +463,9 @@ fn runtime_mesh_bounds_feed_frustum_culling_and_instance_table_updates() {
         .resource_mut::<RuntimeMeshRegistry>()
         .create(&MeshData {
             positions: &[
-                Vec3::new(-1.0, -1.0, -1.0),
-                Vec3::new(1.0, -1.0, -1.0),
-                Vec3::new(1.0, 1.0, 1.0),
+                Vector3::new(-1.0, -1.0, -1.0),
+                Vector3::new(1.0, -1.0, -1.0),
+                Vector3::new(1.0, 1.0, 1.0),
             ],
             indices: &[0, 1, 2],
             ..Default::default()
@@ -472,7 +475,11 @@ fn runtime_mesh_bounds_feed_frustum_culling_and_instance_table_updates() {
     let entity = world.spawn();
     world.add_component(
         entity,
-        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 5.0), Quat::IDENTITY, Vec3::ONE),
+        acacia_ecs::engine::world_transform_3d(
+            Vector3::new(0.0, 0.0, 5.0).to_glam(),
+            Quaternion::IDENTITY.to_glam(),
+            Vector3::ONE.to_glam(),
+        ),
     );
     world.add_component(
         entity,
@@ -497,9 +504,9 @@ fn runtime_mesh_bounds_feed_frustum_culling_and_instance_table_updates() {
             handle,
             &MeshData {
                 positions: &[
-                    Vec3::new(-4.0, -4.0, -4.0),
-                    Vec3::new(4.0, -4.0, -4.0),
-                    Vec3::new(4.0, 4.0, 4.0),
+                    Vector3::new(-4.0, -4.0, -4.0),
+                    Vector3::new(4.0, -4.0, -4.0),
+                    Vector3::new(4.0, 4.0, 4.0),
                 ],
                 indices: &[0, 1, 2],
                 ..Default::default()
@@ -630,10 +637,10 @@ fn rust_script_runtime_mesh_create_update_assign_and_drop() {
         assert_eq!(ctx.get::<MeshFilter>().unwrap().mesh(), mesh_ref);
 
         let quad = [
-            Vec3::new(-2.0, 0.0, 0.0),
-            Vec3::new(2.0, 0.0, 0.0),
-            Vec3::new(2.0, 3.0, 0.0),
-            Vec3::new(-2.0, 3.0, 0.0),
+            Vector3::new(-2.0, 0.0, 0.0),
+            Vector3::new(2.0, 0.0, 0.0),
+            Vector3::new(2.0, 3.0, 0.0),
+            Vector3::new(-2.0, 3.0, 0.0),
         ];
         mesh.update(
             ctx,

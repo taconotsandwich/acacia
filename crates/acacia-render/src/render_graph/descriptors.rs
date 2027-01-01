@@ -1,9 +1,8 @@
 use std::ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign, Not};
 
 use acacia_app::RenderLayerMask;
-use acacia_core::{AssetId, Color};
+use acacia_core::{AssetId, Color, Matrix4x4};
 use acacia_gpu::TextureFormat;
-use glam::Mat4;
 
 use crate::culling::CullingResults;
 use crate::material::MaterialPassTag;
@@ -532,8 +531,8 @@ pub struct RendererListDesc {
     override_material: Option<AssetId>,
     override_material_pass_index: u32,
     override_state: Option<RenderStateBlock>,
-    view_matrix: Option<Mat4>,
-    projection_matrix: Option<Mat4>,
+    view_matrix: Option<Matrix4x4>,
+    projection_matrix: Option<Matrix4x4>,
     culling_results: Option<Box<CullingResults>>,
 }
 
@@ -590,14 +589,14 @@ impl RendererListDesc {
 
     /// Override the camera view matrix for draws in this list.
     #[must_use]
-    pub fn with_view_matrix(mut self, view_matrix: Mat4) -> Self {
+    pub fn with_view_matrix(mut self, view_matrix: Matrix4x4) -> Self {
         self.view_matrix = Some(view_matrix);
         self
     }
 
     /// Override the camera projection matrix for draws in this list.
     #[must_use]
-    pub fn with_projection_matrix(mut self, projection_matrix: Mat4) -> Self {
+    pub fn with_projection_matrix(mut self, projection_matrix: Matrix4x4) -> Self {
         self.projection_matrix = Some(projection_matrix);
         self
     }
@@ -633,11 +632,11 @@ impl RendererListDesc {
         self.override_state
     }
 
-    pub fn view_matrix(&self) -> Option<Mat4> {
+    pub fn view_matrix(&self) -> Option<Matrix4x4> {
         self.view_matrix
     }
 
-    pub fn projection_matrix(&self) -> Option<Mat4> {
+    pub fn projection_matrix(&self) -> Option<Matrix4x4> {
         self.projection_matrix
     }
 
@@ -651,7 +650,7 @@ impl RendererListDesc {
 pub struct DrawMeshDesc {
     mesh: AssetId,
     material: AssetId,
-    transform: Mat4,
+    transform: Matrix4x4,
     submesh_index: u32,
     pass_index: u32,
     instance_count: u32,
@@ -660,7 +659,7 @@ pub struct DrawMeshDesc {
 
 impl DrawMeshDesc {
     /// Create a draw descriptor for `mesh` shaded by `material` at `transform`.
-    pub const fn new(mesh: AssetId, material: AssetId, transform: Mat4) -> Self {
+    pub const fn new(mesh: AssetId, material: AssetId, transform: Matrix4x4) -> Self {
         Self {
             mesh,
             material,
@@ -708,7 +707,7 @@ impl DrawMeshDesc {
         self.material
     }
 
-    pub const fn transform(&self) -> Mat4 {
+    pub const fn transform(&self) -> Matrix4x4 {
         self.transform
     }
 

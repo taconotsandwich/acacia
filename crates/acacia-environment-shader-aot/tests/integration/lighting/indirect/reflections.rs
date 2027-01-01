@@ -1,7 +1,8 @@
 use super::reflection_assets::{cube, packed_probes, solid};
 use crate::lighting::direct::scene::{LitScene, configs, shader_library, wall_point};
 use crate::lighting::fixture::{fill_sky, reflection_sky as sky};
-use acacia_core::engine::ToGlam;
+use acacia_core::Vector3;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{EnvironmentLighting, ReflectionProbe, ReflectionProbeInfluence};
@@ -128,7 +129,7 @@ fn check_blending(gpu: &GpuDevice) {
                 .get_component_mut::<ReflectionProbe>(blue_entity)
                 .unwrap();
             probe.set_influence(influence);
-            probe.set_size(Vec3::splat(4.0)).unwrap();
+            probe.set_size(Vector3::splat(4.0)).unwrap();
             probe.set_radius(2.0).unwrap();
             probe.set_blend_distance(1.0).unwrap();
             near(
@@ -154,7 +155,7 @@ fn check_blending(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<ReflectionProbe>(blue_entity)
             .unwrap()
-            .set_center(Vec3::X * 10.0)
+            .set_center((Vec3::X * 10.0).to_script())
             .unwrap();
         near(
             center(&mut scene),

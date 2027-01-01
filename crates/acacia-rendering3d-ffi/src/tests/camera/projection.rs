@@ -461,8 +461,8 @@ fn projection_and_view_matrix_exports_match_rust_and_deferred_overlay() {
             .with_local_position(pos.to_script())
             .with_local_rotation(rot.to_script())
             .to_world();
-        assert_eq!(proj, expected_cam.projection_matrix().to_cols_array());
-        assert_eq!(view, expected_cam.view_matrix(&expected_tx).to_cols_array());
+        assert_eq!(proj, expected_cam.projection_matrix().to_glam().to_cols_array());
+        assert_eq!(view, expected_cam.view_matrix(&expected_tx).to_glam().to_cols_array());
 
         // Null output pointer rejected.
         assert_eq!(
@@ -490,7 +490,7 @@ fn projection_and_view_matrix_exports_match_rust_and_deferred_overlay() {
         );
         assert_eq!(
             deferred_proj,
-            camera_from_ffi(updated).unwrap().projection_matrix().to_cols_array()
+            camera_from_ffi(updated).unwrap().projection_matrix().to_glam().to_cols_array()
         );
         exit_deferred();
         end_script_overlay();

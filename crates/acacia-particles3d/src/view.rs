@@ -49,13 +49,13 @@ fn camera(world: &World) -> VfxViewCamera {
             position: transform.position().to_glam(),
             facing: (transform.rotation().to_glam() * Vec3::Z).normalize_or_zero(),
             mask,
-            depth_view_projection: Some(camera.projection_matrix() * camera.view_matrix(&transform)),
+            depth_view_projection: Some((camera.view_matrix(&transform) * camera.projection_matrix()).to_glam()),
         },
     )
 }
 
 pub(crate) fn build_view_uniform(camera: &Camera3D, transform: &WorldTransform3D) -> VfxViewUniform {
-    let vp = camera.projection_matrix() * camera.view_matrix(transform);
+    let vp = (camera.view_matrix(transform) * camera.projection_matrix()).to_glam();
     let right = (transform.rotation().to_glam() * Vec3::X).normalize_or_zero();
     let up = (transform.rotation().to_glam() * Vec3::Y).normalize_or_zero();
     VfxViewUniform {

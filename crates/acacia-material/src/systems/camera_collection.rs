@@ -193,7 +193,8 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
                 if !entity_layers.intersects(job.camera.culling_mask().value()) {
                     continue;
                 }
-                let radius = acacia_render3d::billboard_bounding_radius(renderer.size(), transform.scale().to_glam());
+                let radius =
+                    acacia_render3d::billboard_bounding_radius(renderer.size().to_glam(), transform.scale().to_glam());
                 if !frustum.contains_sphere(transform.position(), radius) {
                     continue;
                 }

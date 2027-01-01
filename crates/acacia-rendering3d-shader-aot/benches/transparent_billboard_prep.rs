@@ -8,7 +8,7 @@ use std::{env, fs};
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_benchmark_support::Instructions;
-use acacia_core::{AlphaMode, Asset, AssetId, Color};
+use acacia_core::{AlphaMode, Asset, AssetId, Color, Vector2};
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::Handle;
@@ -141,7 +141,7 @@ fn setup_app(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, objects: Objects) -> 
                 entity,
                 BillboardRenderer::default()
                     .with_material(material)
-                    .with_size(Vec2::splat(spacing * 0.8)),
+                    .with_size(Vector2::splat(spacing * 0.8)),
             );
         } else {
             app.world

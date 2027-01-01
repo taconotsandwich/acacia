@@ -38,7 +38,7 @@ impl Lamp {
             .unwrap()
             .with_intensity(POWER)
             .unwrap()
-            .with_size(size)
+            .with_size(size.to_script())
             .unwrap()
             .with_casts_shadows(false)
     }

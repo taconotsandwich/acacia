@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use acacia_ffi_abi::utf8;
 use acacia_render::engine::{
     buffer_handle_from_raw, texture_handle_from_raw, validate_buffer_handle, validate_color_texture_handle,
@@ -64,8 +65,8 @@ pub extern "C" fn acacia_compute_pass_end() -> StatusCode {
                         StagedComputeStep::ReadBuffer(h) => pass.read_buffer(h)?,
                         StagedComputeStep::WriteBuffer(h) => pass.write_buffer(h)?,
                         StagedComputeStep::SetGlobalFloat(n, v) => pass.set_global_float(&n, v)?,
-                        StagedComputeStep::SetGlobalVector(n, v) => pass.set_global_vector(&n, v)?,
-                        StagedComputeStep::SetGlobalMatrix(n, m) => pass.set_global_matrix(&n, m)?,
+                        StagedComputeStep::SetGlobalVector(n, v) => pass.set_global_vector(&n, v.to_script())?,
+                        StagedComputeStep::SetGlobalMatrix(n, m) => pass.set_global_matrix(&n, m.to_script())?,
                         StagedComputeStep::SetGlobalTexture(n, h) => pass.set_global_texture(&n, h)?,
                         StagedComputeStep::SetKeyword(n, e) => pass.set_keyword(&n, e)?,
                         StagedComputeStep::AllowPassCulling(a) => pass.allow_pass_culling(a),

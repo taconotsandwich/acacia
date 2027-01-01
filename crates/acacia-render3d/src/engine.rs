@@ -1,6 +1,7 @@
 //! Engine-facing 3D camera, morph, exposure, and cloud helpers that sit
 //! outside the game script API.
 
+use acacia_core::Matrix4x4;
 use std::sync::Arc;
 
 use acacia_loader::Handle;
@@ -243,12 +244,12 @@ pub fn apply_set_instanced_mesh_visible_count(target: &mut InstancedMeshRenderer
 }
 
 /// Pure validation for [`InstancedMeshRenderer::set_transforms`].
-pub fn check_set_instanced_mesh_transforms(transforms: &[glam::Mat4]) -> Result<(), InstancedMeshError> {
+pub fn check_set_instanced_mesh_transforms(transforms: &[Matrix4x4]) -> Result<(), InstancedMeshError> {
     instanced_mesh::check_set_transforms(transforms)
 }
 
 /// Infallible apply for [`InstancedMeshRenderer::set_transforms`].
-pub fn apply_set_instanced_mesh_transforms(target: &mut InstancedMeshRenderer, transforms: Vec<glam::Mat4>) {
+pub fn apply_set_instanced_mesh_transforms(target: &mut InstancedMeshRenderer, transforms: Vec<Matrix4x4>) {
     instanced_mesh::apply_set_transforms(target, transforms);
 }
 
@@ -256,7 +257,7 @@ pub fn apply_set_instanced_mesh_transforms(target: &mut InstancedMeshRenderer, t
 pub fn check_set_instanced_mesh_transforms_range(
     count: usize,
     start: usize,
-    transforms: &[glam::Mat4],
+    transforms: &[Matrix4x4],
 ) -> Result<(), InstancedMeshError> {
     instanced_mesh::check_set_transforms_range(count, start, transforms)
 }
@@ -265,7 +266,7 @@ pub fn check_set_instanced_mesh_transforms_range(
 pub fn apply_set_instanced_mesh_transforms_range(
     target: &mut InstancedMeshRenderer,
     start: usize,
-    transforms: &[glam::Mat4],
+    transforms: &[Matrix4x4],
 ) {
     instanced_mesh::apply_set_transforms_range(target, start, transforms);
 }
@@ -274,13 +275,13 @@ pub fn apply_set_instanced_mesh_transforms_range(
 pub fn check_set_instanced_mesh_transform(
     count: usize,
     index: usize,
-    transform: glam::Mat4,
-) -> Result<glam::Mat4, InstancedMeshError> {
+    transform: Matrix4x4,
+) -> Result<Matrix4x4, InstancedMeshError> {
     instanced_mesh::check_set_transform(count, index, transform)
 }
 
 /// Infallible apply for [`InstancedMeshRenderer::set_transform`].
-pub fn apply_set_instanced_mesh_transform(target: &mut InstancedMeshRenderer, index: usize, transform: glam::Mat4) {
+pub fn apply_set_instanced_mesh_transform(target: &mut InstancedMeshRenderer, index: usize, transform: Matrix4x4) {
     instanced_mesh::apply_set_transform(target, index, transform);
 }
 

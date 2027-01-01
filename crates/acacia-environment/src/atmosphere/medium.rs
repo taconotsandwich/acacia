@@ -1,4 +1,4 @@
-use glam::Vec3;
+use acacia_core::Vector3;
 
 /// The gases and aerosols of a planet's atmosphere, layered by altitude.
 ///
@@ -15,39 +15,39 @@ pub struct AtmosphereMedium {
     /// Distance from the planet's centre to the top of the atmosphere, km.
     pub top_radius: f32,
     /// Rayleigh scattering at the ground, per km.
-    pub rayleigh_scattering: Vec3,
+    pub rayleigh_scattering: Vector3,
     /// Altitude over which the molecular density falls by 1/e, km.
     pub rayleigh_scale_height: f32,
     /// Mie scattering at the ground, per km.
-    pub mie_scattering: Vec3,
+    pub mie_scattering: Vector3,
     /// Mie absorption at the ground, per km.
-    pub mie_absorption: Vec3,
+    pub mie_absorption: Vector3,
     /// Altitude over which the aerosol density falls by 1/e, km.
     pub mie_scale_height: f32,
     /// Cornette-Shanks asymmetry of Mie scattering, in (-1, 1); positive
     /// values scatter forward.
     pub mie_anisotropy: f32,
     /// Ozone absorption at the layer's peak, per km.
-    pub ozone_absorption: Vec3,
+    pub ozone_absorption: Vector3,
     /// Altitude of the ozone layer's peak density, km.
     pub ozone_peak_altitude: f32,
     /// Full width of the ozone layer, km. The density falls linearly from the
     /// peak to zero half this width above and below it.
     pub ozone_width: f32,
     /// Diffuse reflectance of the ground under the atmosphere.
-    pub ground_albedo: Vec3,
+    pub ground_albedo: Vector3,
 }
 
 /// What the medium does to light at one altitude.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MediumSample {
     /// Rayleigh scattering, per km.
-    pub rayleigh_scattering: Vec3,
+    pub rayleigh_scattering: Vector3,
     /// Mie scattering, per km.
-    pub mie_scattering: Vec3,
+    pub mie_scattering: Vector3,
     /// Total extinction: both scatterings plus Mie and ozone absorption, per
     /// km.
-    pub extinction: Vec3,
+    pub extinction: Vector3,
 }
 
 impl AtmosphereMedium {
@@ -56,16 +56,16 @@ impl AtmosphereMedium {
     pub const EARTH: Self = Self {
         bottom_radius: 6360.0,
         top_radius: 6460.0,
-        rayleigh_scattering: Vec3::new(5.802e-3, 13.558e-3, 33.1e-3),
+        rayleigh_scattering: Vector3::new(5.802e-3, 13.558e-3, 33.1e-3),
         rayleigh_scale_height: 8.0,
-        mie_scattering: Vec3::splat(3.996e-3),
-        mie_absorption: Vec3::splat(0.444e-3),
+        mie_scattering: Vector3::splat(3.996e-3),
+        mie_absorption: Vector3::splat(0.444e-3),
         mie_scale_height: 1.2,
         mie_anisotropy: 0.8,
-        ozone_absorption: Vec3::new(0.650e-3, 1.881e-3, 0.085e-3),
+        ozone_absorption: Vector3::new(0.650e-3, 1.881e-3, 0.085e-3),
         ozone_peak_altitude: 25.0,
         ozone_width: 30.0,
-        ground_albedo: Vec3::splat(0.3),
+        ground_albedo: Vector3::splat(0.3),
     };
 
     /// Height of the atmosphere above the ground, km.

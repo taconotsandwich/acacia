@@ -1,6 +1,5 @@
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Vector2};
 use acacia_ecs::Component;
-use glam::Vec2;
 use serde::{Deserialize, Serialize};
 
 /// A layer of procedural volumetric clouds, authored independently of its
@@ -23,7 +22,7 @@ pub struct VolumetricClouds {
     /// Fraction of extinguished light scattered, in [0, 1].
     pub(crate) scattering_albedo: f32,
     /// Horizontal velocity along world X and Z, in metres per second.
-    pub(crate) wind: Vec2,
+    pub(crate) wind: Vector2,
     /// Optional weather texture asset, with coverage and type in RG.
     pub(crate) weather_map: AssetId,
     /// Whether this layer attenuates the sun's light on the scene.
@@ -39,7 +38,7 @@ impl Default for VolumetricClouds {
             cloud_type: 0.5,
             extinction: 0.01,
             scattering_albedo: 0.9,
-            wind: Vec2::ZERO,
+            wind: Vector2::ZERO,
             weather_map: AssetId::NIL,
             casts_shadows: true,
         }
@@ -139,16 +138,16 @@ impl VolumetricClouds {
         self
     }
 
-    pub fn wind(&self) -> Vec2 {
+    pub fn wind(&self) -> Vector2 {
         self.wind
     }
 
-    pub fn set_wind(&mut self, wind: Vec2) {
+    pub fn set_wind(&mut self, wind: Vector2) {
         self.wind = wind;
     }
 
     #[must_use]
-    pub fn with_wind(mut self, wind: Vec2) -> Self {
+    pub fn with_wind(mut self, wind: Vector2) -> Self {
         self.wind = wind;
         self
     }
@@ -222,7 +221,7 @@ struct CloudFields {
     cloud_type: f32,
     extinction: f32,
     scattering_albedo: f32,
-    wind: Vec2,
+    wind: Vector2,
     weather_map: AssetId,
     casts_shadows: bool,
 }

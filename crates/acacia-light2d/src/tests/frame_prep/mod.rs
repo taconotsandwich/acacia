@@ -27,7 +27,7 @@ fn records_with_color(color: Color) -> [GpuLight2D; 3] {
         DirectionalLight2D::default()
             .with_color(color)
             .and_then(|light| light.with_intensity(2.0))
-            .and_then(|light| light.with_direction(Vec2::new(3.0, 4.0)))
+            .and_then(|light| light.with_direction(Vector2::new(3.0, 4.0)))
             .unwrap(),
     );
     let point = world.spawn();

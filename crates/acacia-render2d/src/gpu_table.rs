@@ -396,7 +396,7 @@ pub(crate) fn build_gpu_sprite_patch_record(
         effective_position,
         transform.rotation(),
         transform.scale().to_glam(),
-        renderer.size(),
+        renderer.size().to_glam(),
         pivot,
         patch.local_min,
         patch.local_max,

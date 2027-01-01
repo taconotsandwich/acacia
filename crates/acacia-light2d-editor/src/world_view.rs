@@ -139,7 +139,7 @@ impl WorldViewExtension for LightShapes2D {
             };
             let (Some(start), Some(toward)) = (
                 projection.screen_point(origin.to_glam().extend(0.0)),
-                projection.screen_point((origin.to_glam() + light.direction()).extend(0.0)),
+                projection.screen_point((origin.to_glam() + light.direction().to_glam()).extend(0.0)),
             ) else {
                 return;
             };

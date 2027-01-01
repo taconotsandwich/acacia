@@ -6,6 +6,7 @@ use crate::overlays::{
     overlay_record_sprite_renderer_sort_order, overlay_record_sprite_renderer_visible,
 };
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::ToScript;
 use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_render2d::{PivotMode, engine};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
@@ -308,7 +309,7 @@ pub extern "C" fn acacia_sprite_renderer_set_pivot_mode(
                     set_last_error("sprite pivot must be finite");
                     return StatusCode::InvalidArgument;
                 }
-                PivotMode::Override(vec)
+                PivotMode::Override(vec.to_script())
             }
             _ => {
                 set_last_error("pivot_mode is_override must be 0 (Asset) or 1 (Override)");

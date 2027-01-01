@@ -1,4 +1,4 @@
-use acacia_core::TextureRef;
+use acacia_core::{TextureRef, Vector4};
 use acacia_ecs::{Borrow, BorrowMut};
 use acacia_gpu::{
     ComputeBufferRegistry, ComputeDispatchQueue, ComputeDispatchSize, ComputeShaderEntry, ComputeShaderHandle,
@@ -12,7 +12,6 @@ use acacia_script_host::ctx::{AssetHandle, ScriptCtx};
 use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
 use acacia_shader::engine::shader_compute_package;
 use acacia_shader::{Shader, ShaderVariantCache};
-use glam::Vec4;
 
 use crate::{ComputeBuffer, ComputeShaderError};
 
@@ -101,7 +100,7 @@ impl ComputeShader {
     }
 
     /// Set the vec4 uniform `name`, whose components must be finite.
-    pub fn set_vector(&self, ctx: &mut ScriptCtx<'_>, name: &str, value: Vec4) -> Result<(), ComputeShaderError> {
+    pub fn set_vector(&self, ctx: &mut ScriptCtx<'_>, name: &str, value: Vector4) -> Result<(), ComputeShaderError> {
         Ok(shaders_mut(ctx)?.set_vector(self.handle, name, value.to_array())?)
     }
 

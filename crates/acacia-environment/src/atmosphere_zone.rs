@@ -1,5 +1,5 @@
-use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{SettingOverride, Vector3};
+#[cfg(feature = "runtime-render")]
 use glam::Vec3;
 
 use crate::Atmosphere;
@@ -60,22 +60,22 @@ impl AtmosphereOverride {
         sea_level: f32,
         planet_radius: f32,
         thickness: f32,
-        rayleigh: Vec3,
-        mie: Vec3,
-        ozone: Vec3,
+        rayleigh: Vector3,
+        mie: Vector3,
+        ozone: Vector3,
         haze: f32,
-        ground_albedo: Vec3,
+        ground_albedo: Vector3,
     ) -> Self {
         Self {
             enabled: SettingOverride::inherit(enabled),
             sea_level: SettingOverride::inherit(sea_level),
             planet_radius: SettingOverride::inherit(planet_radius),
             thickness: SettingOverride::inherit(thickness),
-            rayleigh: SettingOverride::inherit(rayleigh.to_script()),
-            mie: SettingOverride::inherit(mie.to_script()),
-            ozone: SettingOverride::inherit(ozone.to_script()),
+            rayleigh: SettingOverride::inherit(rayleigh),
+            mie: SettingOverride::inherit(mie),
+            ozone: SettingOverride::inherit(ozone),
             haze: SettingOverride::inherit(haze),
-            ground_albedo: SettingOverride::inherit(ground_albedo.to_script()),
+            ground_albedo: SettingOverride::inherit(ground_albedo),
         }
     }
 
@@ -110,11 +110,11 @@ impl AtmosphereOverride {
             sea_level: self.sea_level.value,
             planet_radius: self.planet_radius.value,
             thickness: self.thickness.value,
-            rayleigh: self.rayleigh.value.to_glam(),
-            mie: self.mie.value.to_glam(),
-            ozone: self.ozone.value.to_glam(),
+            rayleigh: self.rayleigh.value,
+            mie: self.mie.value,
+            ozone: self.ozone.value,
             haze: self.haze.value,
-            ground_albedo: self.ground_albedo.value.to_glam(),
+            ground_albedo: self.ground_albedo.value,
         };
         Some(if resolved.validate().is_ok() {
             resolved

@@ -1,10 +1,10 @@
 //! 3D direct lighting filters receivers by `(light.layer_mask & receiver.RenderLayers) != 0`
 //! on both forward and deferred paths, while shadow casters stay unfiltered.
 
+use acacia_core::{Color, Vector2};
 use std::f32::consts::PI;
 
 use acacia_app::RenderLayerMask;
-use acacia_core::Color;
 use acacia_ecs::RenderLayers;
 use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight3D};
 use acacia_material::{LitMaterial, PbrMaterial, StylizedMaterial};
@@ -12,7 +12,7 @@ use acacia_mesh::primitives::cube_mesh;
 use acacia_render::RenderingPath;
 use acacia_render3d::{Camera3D, MaterialId, MeshRenderer};
 use acacia_shader_test_support::loaded;
-use glam::{Quat, Vec2, Vec3};
+use glam::{Quat, Vec3};
 
 use super::lamps::placed;
 use super::scene::{Config, LitScene, shader_library};
@@ -93,7 +93,7 @@ fn spawn_kind(scene: &mut LitScene, kind: &str, mask: RenderLayerMask) -> acacia
                 .unwrap()
                 .with_intensity(40.0)
                 .unwrap()
-                .with_size(Vec2::new(1.0, 1.0))
+                .with_size(Vector2::new(1.0, 1.0))
                 .unwrap()
                 .with_casts_shadows(false)
                 .with_layer_mask(mask),

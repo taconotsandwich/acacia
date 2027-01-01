@@ -1,4 +1,5 @@
 use acacia_core::SkinInfluence;
+use acacia_core::engine::ToGlam;
 use acacia_gpu::{BufferStore, FrameUploadBatch, GpuBufferId, GpuError};
 use acacia_mesh::{Mesh, SURFACE_VERTEX_STRIDE};
 use acacia_rhi::BufferUsages;
@@ -146,7 +147,7 @@ pub(super) fn valid_deformation_inputs(
     renderer
         .skin_matrices()
         .iter()
-        .all(|matrix| matrix.to_cols_array().iter().all(|value| value.is_finite()))
+        .all(|matrix| matrix.to_glam().to_cols_array().iter().all(|value| value.is_finite()))
         && (0..influences.vertex_count()).all(|vertex| {
             let mut total = 0.0;
             for influence in influences.vertex(vertex).unwrap_or_default() {
@@ -188,10 +189,10 @@ pub(super) fn pack_weights(weights: &[MorphWeight]) -> Vec<u32> {
         .collect()
 }
 
-pub(super) fn pack_matrices(matrices: &[glam::Mat4]) -> Vec<u32> {
+pub(super) fn pack_matrices(matrices: &[acacia_core::Matrix4x4]) -> Vec<u32> {
     let mut words = Vec::with_capacity(matrices.len() * MATRIX_WORDS);
     for matrix in matrices {
-        words.extend(matrix.to_cols_array().map(f32::to_bits));
+        words.extend(matrix.to_array().map(f32::to_bits));
     }
     words
 }

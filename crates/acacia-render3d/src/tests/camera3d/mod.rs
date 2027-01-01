@@ -37,7 +37,7 @@ fn viewport_aspect_tracks_target_size() {
 #[test]
 fn perspective_projection_matrix_is_finite() {
     let cam = default_camera();
-    let proj = cam.projection_matrix();
+    let proj = cam.projection_matrix().to_glam();
     for i in 0..4 {
         for j in 0..4 {
             assert!(proj.col(i)[j].is_finite());
@@ -55,7 +55,7 @@ fn perspective_projection_keeps_ndc_y_up() {
     // cannot catch it: that test builds its expectation from the same glam call
     // the production code makes, so it agrees with itself under either module.
     let cam = default_camera();
-    let proj = cam.projection_matrix();
+    let proj = cam.projection_matrix().to_glam();
     assert!(
         proj.col(1)[1] > 0.0,
         "projection flips Y; expected a Y-up NDC, got proj[1][1] = {}",
@@ -86,7 +86,7 @@ fn orthographic_projection_matrix_is_finite() {
         },
         ..Default::default()
     };
-    let proj = cam.projection_matrix();
+    let proj = cam.projection_matrix().to_glam();
     for i in 0..4 {
         for j in 0..4 {
             assert!(proj.col(i)[j].is_finite());
@@ -98,7 +98,7 @@ fn orthographic_projection_matrix_is_finite() {
 fn view_matrix_at_origin_looking_pos_z() {
     let cam = default_camera();
     let transform = identity_transform();
-    let view = cam.view_matrix(&transform);
+    let view = cam.view_matrix(&transform).to_glam();
     // At identity the camera looks along +Z (the node-forward convention).
     let expected = look_at_mat4(Vec3::ZERO, Vec3::Z, Vec3::Y);
     for i in 0..4 {
@@ -134,7 +134,7 @@ fn both_projections_clip_at_the_lens_planes() {
             },
             ..Default::default()
         };
-        let proj = cam.projection_matrix();
+        let proj = cam.projection_matrix().to_glam();
         let depth = |distance: f32| {
             let point = proj * Vec4::new(0.0, 0.0, -distance, 1.0);
             point.z / point.w
@@ -148,7 +148,7 @@ fn both_projections_clip_at_the_lens_planes() {
 
         let mut wide = cam.clone();
         wide.lens.field_of_view = 2.0;
-        let framed = wide.projection_matrix() != proj;
+        let framed = wide.projection_matrix().to_glam() != proj;
         assert_eq!(
             framed,
             matches!(projection, ProjectionType::Perspective { .. }),
@@ -281,7 +281,7 @@ fn projection_matches_glam_reference() {
         ..Default::default()
     };
     let expected = perspective(fov_y, aspect, near, far);
-    let got = cam.projection_matrix();
+    let got = cam.projection_matrix().to_glam();
     for i in 0..4 {
         for j in 0..4 {
             assert!(

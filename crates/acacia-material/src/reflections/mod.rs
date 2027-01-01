@@ -82,7 +82,7 @@ fn valid(probe: &ReflectionProbe, transform: &WorldTransform3D) -> bool {
         && probe.radius().is_finite()
         && probe.blend_distance().is_finite()
         && match probe.influence() {
-            ReflectionProbeInfluence::Box => probe.size().min_element() > 0.0,
+            ReflectionProbeInfluence::Box => probe.size().to_glam().min_element() > 0.0,
             ReflectionProbeInfluence::Sphere => probe.radius() > 0.0,
         }
 }
@@ -95,15 +95,15 @@ fn record(probe: &ReflectionProbe, transform: &WorldTransform3D, layer: i32) -> 
         ReflectionProbeInfluence::Box => half.length(),
         ReflectionProbeInfluence::Sphere => probe.radius(),
     };
-    let center = transform.position().to_glam() + rotation.to_glam() * probe.center();
+    let center = transform.position().to_glam() + rotation.to_glam() * probe.center().to_glam();
     GpuReflectionProbe {
         world_to_probe: [
             inverse.row(0).to_array(),
             inverse.row(1).to_array(),
             inverse.row(2).to_array(),
         ],
-        center_radius: probe.center().extend(probe.radius()).to_array(),
-        half_size_blend: half.extend(probe.blend_distance().max(0.0)).to_array(),
+        center_radius: probe.center().to_glam().extend(probe.radius()).to_array(),
+        half_size_blend: half.to_glam().extend(probe.blend_distance().max(0.0)).to_array(),
         world_center_radius: center.extend(radius).to_array(),
         metadata: [
             layer,

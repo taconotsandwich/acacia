@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::path::Path;
 
-use acacia_core::{AssetId, Color, ShadowCastingMode, Vector3};
+use acacia_core::{AssetId, Color, ShadowCastingMode, Vector2, Vector3};
 use acacia_ecs::Entity;
 use acacia_light3d::{
     DirectionalLight3D, DiscLight, LightBakeMode, LightingBakeProfile, PointLight3D, ProbeVolume, RectLight,
@@ -13,7 +13,7 @@ use acacia_loader::Handle;
 use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_mesh::Mesh;
 use acacia_render3d::{GlobalIllumination, MaterialId, MeshRenderer};
-use glam::{Quat, Vec2, Vec3};
+use glam::{Quat, Vec3};
 use uuid::Uuid;
 
 use super::super::bake_volumes;
@@ -285,7 +285,7 @@ fn all_five_baked_light_kinds_project_direct_light_into_probes() {
                 RectLight::default()
                     .with_intensity(4_000.0)
                     .unwrap()
-                    .with_size(Vec2::new(1.0, 1.0))
+                    .with_size(Vector2::new(1.0, 1.0))
                     .unwrap()
                     .with_bake_mode(mode),
             );

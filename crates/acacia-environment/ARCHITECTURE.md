@@ -106,7 +106,7 @@ With `runtime-render`, in `PreRender`:
 
 ## Dependencies
 
-- Always `glam`. `runtime`: `acacia-ecs`, `acacia-app`, `acacia-core`,
+- Always `acacia-core`, `glam`. `runtime`: `acacia-ecs`, `acacia-app`,
   `acacia-derive`, `acacia-api-desc`, `acacia-node`, `acacia-zone`,
   `serde`, `thiserror`. `runtime-render`: `acacia-render`, `acacia-render3d`,
   `acacia-light3d`, `acacia-material`, `acacia-gpu`, `acacia-rhi`,

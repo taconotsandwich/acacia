@@ -937,7 +937,7 @@ fn tiled_sprite_repeats_and_crops_partial_edges_without_atlas_bleed() {
         e,
         SpriteRenderer::new(sprite)
             .with_draw_mode(SpriteDrawMode::Tiled)
-            .with_size(Vec2::new(5.0, 3.0))
+            .with_size(Vector2::new(5.0, 3.0))
             .unwrap(),
     );
     world.add_component(
