@@ -5,6 +5,7 @@
 //! `InvalidArgument` on id `0` and `InvalidHandle` on an id that is not
 //! live.
 
+use crate::errors::call;
 use acacia_core::Vector3Int;
 use acacia_ffi_abi::SyncHandleTable;
 use acacia_ffi_abi::{ArgError, Out, out_slice};
@@ -208,7 +209,7 @@ pub extern "C" fn acacia_tilemap3d_tile_data_set_tile(
     tile_id: i32,
     orientation: u8,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    call(|| {
         let tile = match unchecked_cell(tile_id, orientation) {
             Ok(tile) => tile,
             Err(status) => return status,
@@ -238,7 +239,7 @@ pub extern "C" fn acacia_tilemap3d_tile_data_box_fill(
     tile_id: i32,
     orientation: u8,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    call(|| {
         let area = match checked_bounds(Vector3Int::new(x, y, z), Vector3Int::new(width, height, depth)) {
             Ok(area) => area,
             Err(status) => return status,

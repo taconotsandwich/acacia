@@ -223,17 +223,18 @@ pub fn crowded_world() -> World {
     for index in 0..ZONES {
         let shape = match index % 3 {
             0 => ZoneShape3D::Global,
-            1 => ZoneShape3D::Box {
-                size: Vector3::splat(8.0),
-            },
-            _ => ZoneShape3D::Sphere { radius: 2.0 },
+            1 => ZoneShape3D::cuboid(Vector3::splat(8.0)),
+            _ => ZoneShape3D::sphere(2.0),
         };
         let offset = index as f32 / ZONES as f32;
         let zone = Zone3D::default()
             .with_shape(shape)
+            .unwrap()
             .with_priority((index * 7 % 13) as i32 - 6)
             .with_blend_distance(4.0)
+            .unwrap()
             .with_weight(0.5 + offset * 0.5)
+            .unwrap()
             .with_profile(loaded(fog_profile(&world, offset)));
         let entity = world.spawn();
         world.add_component(entity, zone);
@@ -255,17 +256,18 @@ pub fn crowded_world_2d() -> World {
     for index in 0..ZONES {
         let shape = match index % 3 {
             0 => ZoneShape2D::Global,
-            1 => ZoneShape2D::Rect {
-                size: Vector2::splat(8.0),
-            },
-            _ => ZoneShape2D::Circle { radius: 2.0 },
+            1 => ZoneShape2D::rect(Vector2::splat(8.0)),
+            _ => ZoneShape2D::circle(2.0),
         };
         let offset = index as f32 / ZONES as f32;
         let zone = Zone2D::default()
             .with_shape(shape)
+            .unwrap()
             .with_priority((index * 7 % 13) as i32 - 6)
             .with_blend_distance(4.0)
+            .unwrap()
             .with_weight(0.5 + offset * 0.5)
+            .unwrap()
             .with_profile(loaded(fog_profile(&world, offset)));
         let entity = world.spawn();
         world.add_component(entity, zone);
@@ -285,10 +287,8 @@ pub fn crowded_multi_type_world_3d() -> (World, BenchBindings) {
     for index in 0..ZONES {
         let shape = match index % 3 {
             0 => ZoneShape3D::Global,
-            1 => ZoneShape3D::Box {
-                size: Vector3::splat(8.0),
-            },
-            _ => ZoneShape3D::Sphere { radius: 2.0 },
+            1 => ZoneShape3D::cuboid(Vector3::splat(8.0)),
+            _ => ZoneShape3D::sphere(2.0),
         };
         let offset = index as f32 / ZONES as f32;
         let entity = world.spawn();
@@ -296,9 +296,12 @@ pub fn crowded_multi_type_world_3d() -> (World, BenchBindings) {
             entity,
             Zone3D::default()
                 .with_shape(shape)
+                .unwrap()
                 .with_priority((index * 7 % 13) as i32 - 6)
                 .with_blend_distance(4.0)
+                .unwrap()
                 .with_weight(0.5 + offset * 0.5)
+                .unwrap()
                 .with_profile(handles[index % handles.len()].clone()),
         );
         world.add_component(
@@ -322,10 +325,8 @@ pub fn crowded_multi_type_world_2d() -> (World, BenchBindings) {
     for index in 0..ZONES {
         let shape = match index % 3 {
             0 => ZoneShape2D::Global,
-            1 => ZoneShape2D::Rect {
-                size: Vector2::splat(8.0),
-            },
-            _ => ZoneShape2D::Circle { radius: 2.0 },
+            1 => ZoneShape2D::rect(Vector2::splat(8.0)),
+            _ => ZoneShape2D::circle(2.0),
         };
         let offset = index as f32 / ZONES as f32;
         let entity = world.spawn();
@@ -333,9 +334,12 @@ pub fn crowded_multi_type_world_2d() -> (World, BenchBindings) {
             entity,
             Zone2D::default()
                 .with_shape(shape)
+                .unwrap()
                 .with_priority((index * 7 % 13) as i32 - 6)
                 .with_blend_distance(4.0)
+                .unwrap()
                 .with_weight(0.5 + offset * 0.5)
+                .unwrap()
                 .with_profile(handles[index % handles.len()].clone()),
         );
         world.add_component(
@@ -358,35 +362,15 @@ pub fn sparse_world_3d() -> (World, BenchBindings) {
     let focal: [(ZoneShape3D, Vec3, f32, i32); 5] = [
         (ZoneShape3D::Global, Vec3::ZERO, 0.0, -10),
         (
-            ZoneShape3D::Box {
-                size: Vector3::new(1.1, 1.5, 1.5),
-            },
+            ZoneShape3D::cuboid(Vector3::new(1.1, 1.5, 1.5)),
             Vec3::new(0.15, 0.5, 0.0),
             0.35,
             1,
         ),
+        (ZoneShape3D::capsule(0.35, 0.35), Vec3::new(0.75, 0.5, 0.0), 0.25, 2),
+        (ZoneShape3D::cylinder(0.4, 0.4), Vec3::new(0.90, 0.5, 0.0), 0.30, 3),
         (
-            ZoneShape3D::Capsule {
-                radius: 0.35,
-                half_height: 0.35,
-            },
-            Vec3::new(0.75, 0.5, 0.0),
-            0.25,
-            2,
-        ),
-        (
-            ZoneShape3D::Cylinder {
-                radius: 0.4,
-                half_height: 0.4,
-            },
-            Vec3::new(0.90, 0.5, 0.0),
-            0.30,
-            3,
-        ),
-        (
-            ZoneShape3D::ConvexHull {
-                points: hull_points.clone().to_script(),
-            },
+            ZoneShape3D::convex_hull(hull_points.clone().to_script()),
             Vec3::new(1.35, 0.5, 0.0),
             0.30,
             4,
@@ -398,10 +382,13 @@ pub fn sparse_world_3d() -> (World, BenchBindings) {
             e,
             Zone3D::default()
                 .with_shape(shape)
+                .unwrap()
                 .with_priority(priority)
                 .with_blend_distance(blend_distance)
+                .unwrap()
                 .with_weight(0.8)
-                .with_layers(1)
+                .unwrap()
+                .with_layers(ZoneLayerMask::new(1))
                 .with_profile(handles[idx].clone()),
         );
         world.add_component(
@@ -412,21 +399,11 @@ pub fn sparse_world_3d() -> (World, BenchBindings) {
 
     for i in 0..(SPARSE_ZONES - 5) {
         let shape = match i % 5 {
-            0 => ZoneShape3D::Box {
-                size: Vector3::splat(3.0),
-            },
-            1 => ZoneShape3D::Sphere { radius: 1.5 },
-            2 => ZoneShape3D::Capsule {
-                radius: 0.8,
-                half_height: 1.0,
-            },
-            3 => ZoneShape3D::Cylinder {
-                radius: 1.0,
-                half_height: 1.2,
-            },
-            _ => ZoneShape3D::ConvexHull {
-                points: hull_points.clone().to_script(),
-            },
+            0 => ZoneShape3D::cuboid(Vector3::splat(3.0)),
+            1 => ZoneShape3D::sphere(1.5),
+            2 => ZoneShape3D::capsule(0.8, 1.0),
+            3 => ZoneShape3D::cylinder(1.0, 1.2),
+            _ => ZoneShape3D::convex_hull(hull_points.clone().to_script()),
         };
         let gx = (i % 16) as f32;
         let gy = ((i / 16) % 16) as f32;
@@ -442,10 +419,13 @@ pub fn sparse_world_3d() -> (World, BenchBindings) {
             e,
             Zone3D::default()
                 .with_shape(shape)
+                .unwrap()
                 .with_priority((i % 11) as i32 - 5)
                 .with_blend_distance(2.0)
+                .unwrap()
                 .with_weight(0.75)
-                .with_layers(layers)
+                .unwrap()
+                .with_layers(ZoneLayerMask::new(layers))
                 .with_profile(handles[i % handles.len()].clone()),
         );
         world.add_component(
@@ -466,32 +446,15 @@ pub fn sparse_world_2d() -> (World, BenchBindings) {
 
     let focal: [(ZoneShape2D, Vec2, f32, i32); 5] = [
         (ZoneShape2D::Global, Vec2::ZERO, 0.0, -10),
+        (ZoneShape2D::rect(Vector2::new(1.1, 1.5)), Vec2::new(0.15, 0.5), 0.35, 1),
+        (ZoneShape2D::capsule(0.35, 0.35), Vec2::new(0.75, 0.5), 0.25, 2),
         (
-            ZoneShape2D::Rect {
-                size: Vector2::new(1.1, 1.5),
-            },
-            Vec2::new(0.15, 0.5),
-            0.35,
-            1,
-        ),
-        (
-            ZoneShape2D::Capsule {
-                radius: 0.35,
-                half_height: 0.35,
-            },
-            Vec2::new(0.75, 0.5),
-            0.25,
-            2,
-        ),
-        (
-            ZoneShape2D::Polygon {
-                points: poly_points.clone().to_script(),
-            },
+            ZoneShape2D::polygon(poly_points.clone().to_script()),
             Vec2::new(0.90, 0.5),
             0.30,
             3,
         ),
-        (ZoneShape2D::Circle { radius: 0.55 }, Vec2::new(1.35, 0.5), 0.30, 4),
+        (ZoneShape2D::circle(0.55), Vec2::new(1.35, 0.5), 0.30, 4),
     ];
     for (idx, (shape, position, blend_distance, priority)) in focal.into_iter().enumerate() {
         let e = world.spawn();
@@ -499,10 +462,13 @@ pub fn sparse_world_2d() -> (World, BenchBindings) {
             e,
             Zone2D::default()
                 .with_shape(shape)
+                .unwrap()
                 .with_priority(priority)
                 .with_blend_distance(blend_distance)
+                .unwrap()
                 .with_weight(0.8)
-                .with_layers(1)
+                .unwrap()
+                .with_layers(ZoneLayerMask::new(1))
                 .with_profile(handles[idx].clone()),
         );
         world.add_component(
@@ -513,17 +479,10 @@ pub fn sparse_world_2d() -> (World, BenchBindings) {
 
     for i in 0..(SPARSE_ZONES - 5) {
         let shape = match i % 4 {
-            0 => ZoneShape2D::Rect {
-                size: Vector2::splat(3.0),
-            },
-            1 => ZoneShape2D::Circle { radius: 1.5 },
-            2 => ZoneShape2D::Capsule {
-                radius: 0.8,
-                half_height: 1.0,
-            },
-            _ => ZoneShape2D::Polygon {
-                points: poly_points.clone().to_script(),
-            },
+            0 => ZoneShape2D::rect(Vector2::splat(3.0)),
+            1 => ZoneShape2D::circle(1.5),
+            2 => ZoneShape2D::capsule(0.8, 1.0),
+            _ => ZoneShape2D::polygon(poly_points.clone().to_script()),
         };
         let gx = (i % 64) as f32;
         let gy = (i / 64) as f32;
@@ -538,10 +497,13 @@ pub fn sparse_world_2d() -> (World, BenchBindings) {
             e,
             Zone2D::default()
                 .with_shape(shape)
+                .unwrap()
                 .with_priority((i % 11) as i32 - 5)
                 .with_blend_distance(2.0)
+                .unwrap()
                 .with_weight(0.75)
-                .with_layers(layers)
+                .unwrap()
+                .with_layers(ZoneLayerMask::new(layers))
                 .with_profile(handles[i % handles.len()].clone()),
         );
         world.add_component(
@@ -561,17 +523,9 @@ pub fn complex_shapes_world_3d() -> (World, BenchBindings) {
     let hull_points = chamfered_prism_hull(1.0);
     for index in 0..ZONES {
         let shape = match index % 3 {
-            0 => ZoneShape3D::Capsule {
-                radius: 0.75,
-                half_height: 0.8,
-            },
-            1 => ZoneShape3D::Cylinder {
-                radius: 0.8,
-                half_height: 0.8,
-            },
-            _ => ZoneShape3D::ConvexHull {
-                points: hull_points.clone().to_script(),
-            },
+            0 => ZoneShape3D::capsule(0.75, 0.8),
+            1 => ZoneShape3D::cylinder(0.8, 0.8),
+            _ => ZoneShape3D::convex_hull(hull_points.clone().to_script()),
         };
         let offset = index as f32 / ZONES as f32;
         let e = world.spawn();
@@ -579,10 +533,13 @@ pub fn complex_shapes_world_3d() -> (World, BenchBindings) {
             e,
             Zone3D::default()
                 .with_shape(shape)
+                .unwrap()
                 .with_priority((index * 7 % 13) as i32 - 6)
                 .with_blend_distance(4.0)
+                .unwrap()
                 .with_weight(0.5 + offset * 0.5)
-                .with_layers(1)
+                .unwrap()
+                .with_layers(ZoneLayerMask::new(1))
                 .with_profile(handles[index % handles.len()].clone()),
         );
         world.add_component(
@@ -606,13 +563,8 @@ pub fn complex_shapes_world_2d() -> (World, BenchBindings) {
     let poly_points = notched_comb_polygon(1.0);
     for index in 0..ZONES {
         let shape = match index % 2 {
-            0 => ZoneShape2D::Capsule {
-                radius: 0.75,
-                half_height: 0.8,
-            },
-            _ => ZoneShape2D::Polygon {
-                points: poly_points.clone().to_script(),
-            },
+            0 => ZoneShape2D::capsule(0.75, 0.8),
+            _ => ZoneShape2D::polygon(poly_points.clone().to_script()),
         };
         let offset = index as f32 / ZONES as f32;
         let e = world.spawn();
@@ -620,10 +572,13 @@ pub fn complex_shapes_world_2d() -> (World, BenchBindings) {
             e,
             Zone2D::default()
                 .with_shape(shape)
+                .unwrap()
                 .with_priority((index * 7 % 13) as i32 - 6)
                 .with_blend_distance(4.0)
+                .unwrap()
                 .with_weight(0.5 + offset * 0.5)
-                .with_layers(1)
+                .unwrap()
+                .with_layers(ZoneLayerMask::new(1))
                 .with_profile(handles[index % handles.len()].clone()),
         );
         world.add_component(

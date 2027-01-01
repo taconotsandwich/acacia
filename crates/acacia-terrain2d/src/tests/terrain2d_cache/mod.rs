@@ -6,7 +6,7 @@ use acacia_loader::Handle;
 use acacia_spline::{Spline2D, SplineData, SplineError, SplinePoint2D, SplineTangentMode};
 use glam::Vec2;
 
-use crate::{ShapeAngleRange, ShapeFill, ShapePointStyle, TerrainError, TerrainPlugin2D};
+use crate::{ShapeAngleRange, ShapeFill, ShapePointStyle, Terrain2DError, TerrainPlugin2D};
 
 fn ready<T: Asset>(value: T) -> Handle<T> {
     let handle = Handle::new(AssetId::new());
@@ -180,17 +180,17 @@ fn continuous_point_edits_preserve_the_other_tangents_length() {
     };
     terrain.set_point(0, point, style()).unwrap();
 
-    let mut point = terrain.point(0).unwrap();
+    let mut point = terrain.get_point(0).unwrap();
     point.out_tangent = Vector2::new(0.0, 10.0);
     terrain.set_point(0, point, style()).unwrap();
-    let point = terrain.point(0).unwrap();
+    let point = terrain.get_point(0).unwrap();
     assert_eq!(point.in_tangent, Vector2::new(0.0, -3.0));
     assert_eq!(point.out_tangent, Vector2::new(0.0, 10.0));
 
     let mut point = point;
     point.in_tangent = Vector2::new(4.0, 0.0);
     terrain.set_point(0, point, style()).unwrap();
-    let point = terrain.point(0).unwrap();
+    let point = terrain.get_point(0).unwrap();
     assert_eq!(point.in_tangent, Vector2::new(4.0, 0.0));
     assert_eq!(point.out_tangent, Vector2::new(-10.0, 0.0));
     assert_eq!(point.mode, SplineTangentMode::Continuous);
@@ -206,7 +206,7 @@ fn continuous_point_edits_preserve_the_other_tangents_length() {
         ..point
     };
     terrain.set_point(0, broken, style()).unwrap();
-    assert_eq!(terrain.point(0), Some(broken));
+    assert_eq!(terrain.get_point(0), Some(broken));
 }
 
 #[test]
@@ -221,29 +221,29 @@ fn points_and_styles_edit_together() {
     terrain.insert_point(1, linear(Vec2::new(2.0, -1.0)), raised).unwrap();
     assert_eq!(terrain.spline().points().len(), 5);
     assert_eq!(terrain.point_styles().len(), 5);
-    assert_eq!(terrain.point(1).unwrap().position, Vector2::new(2.0, -1.0));
+    assert_eq!(terrain.get_point(1).unwrap().position, Vector2::new(2.0, -1.0));
     assert_eq!(terrain.point_styles().get(1), Some(&raised));
     assert_eq!(terrain.point_styles().get(2), Some(&style()));
     assert!(terrain.spline().closed());
 
     terrain.insert_point(5, linear(Vec2::new(-1.0, 2.0)), style()).unwrap();
-    assert_eq!(terrain.point(5).unwrap().position, Vector2::new(-1.0, 2.0));
+    assert_eq!(terrain.get_point(5).unwrap().position, Vector2::new(-1.0, 2.0));
     terrain.remove_point(1).unwrap();
     terrain.remove_point(4).unwrap();
     assert_eq!(terrain.spline(), original.spline());
     assert_eq!(terrain.point_styles(), original.point_styles());
     assert_eq!(terrain.revision(), 5);
 
-    assert_eq!(terrain.point(4), None);
+    assert_eq!(terrain.get_point(4), None);
     assert_eq!(terrain.point_styles().get(4), None);
     assert_eq!(
         terrain.insert_point(5, linear(Vec2::ZERO), style()),
-        Err(TerrainError::PointIndex)
+        Err(Terrain2DError::PointIndex)
     );
-    assert_eq!(terrain.remove_point(4), Err(TerrainError::PointIndex));
+    assert_eq!(terrain.remove_point(4), Err(Terrain2DError::PointIndex));
     assert_eq!(
         terrain.set_point(4, linear(Vec2::ZERO), style()),
-        Err(TerrainError::PointIndex)
+        Err(Terrain2DError::PointIndex)
     );
     assert_eq!(terrain.revision(), 5);
 
@@ -268,7 +268,7 @@ fn invalid_point_replacements_leave_points_and_revision_unchanged() {
         assert_eq!(terrain.point_styles(), &styles);
         assert_eq!(terrain.revision(), revision);
     };
-    let non_finite = Err(TerrainError::Spline(SplineError::NonFinitePoint));
+    let non_finite = Err(Terrain2DError::Spline(SplineError::NonFinitePoint));
     for invalid in [
         linear(Vec2::new(f32::NAN, 0.0)),
         SplinePoint2D {
@@ -289,25 +289,25 @@ fn invalid_point_replacements_leave_points_and_revision_unchanged() {
         let invalid = ShapePointStyle { height, ..style() };
         assert_eq!(
             terrain.set_point(0, linear(Vec2::ZERO), invalid),
-            Err(TerrainError::PointHeight)
+            Err(Terrain2DError::PointHeight)
         );
         unchanged(&terrain);
         assert_eq!(
             terrain.insert_point(0, linear(Vec2::ZERO), invalid),
-            Err(TerrainError::PointHeight)
+            Err(Terrain2DError::PointHeight)
         );
         unchanged(&terrain);
         let mut replacement = styles.values().to_vec();
         replacement[3] = invalid;
         assert_eq!(
             terrain.set_spline(spline.clone(), SplineData::new(replacement)),
-            Err(TerrainError::PointHeight)
+            Err(Terrain2DError::PointHeight)
         );
         unchanged(&terrain);
     }
     assert_eq!(
         terrain.set_spline(spline.clone(), SplineData::new(vec![style(); 3])),
-        Err(TerrainError::PointStyleCount)
+        Err(Terrain2DError::PointStyleCount)
     );
     unchanged(&terrain);
     let flat = ShapePointStyle { height: 0.0, ..style() };
@@ -332,7 +332,7 @@ fn invalid_settings_are_rejected_without_changing_points() {
         terrain.collider_detail = detail;
         rejected(terrain);
     }
-    for angle in [-1.0, 181.0, f32::NAN, f32::INFINITY] {
+    for angle in [-0.1, core::f32::consts::PI + 0.001, f32::NAN, f32::INFINITY] {
         let mut terrain = original.clone();
         terrain.corner_angle_threshold = angle;
         rejected(terrain);
@@ -350,7 +350,7 @@ fn invalid_settings_are_rejected_without_changing_points() {
 
     let mut short = original.clone();
     short.shape.styles = SplineData::new(vec![style(); 3]);
-    assert_eq!(short.validate_fields(), Err(TerrainError::PointStyleCount));
+    assert_eq!(short.validate_fields(), Err(Terrain2DError::PointStyleCount));
     let mut negative = original.clone();
     negative.shape.styles = SplineData::new(vec![
         ShapePointStyle {
@@ -359,7 +359,7 @@ fn invalid_settings_are_rejected_without_changing_points() {
         };
         4
     ]);
-    assert_eq!(negative.validate_fields(), Err(TerrainError::PointHeight));
+    assert_eq!(negative.validate_fields(), Err(Terrain2DError::PointHeight));
 
     let mut boundary = original;
     boundary.spline_detail = 1;
@@ -368,7 +368,7 @@ fn invalid_settings_are_rejected_without_changing_points() {
     boundary.fill_pixels_per_unit = 0.5;
     boundary.collider_offset = -1.0;
     assert!(boundary.validate_fields().is_ok());
-    boundary.corner_angle_threshold = 180.0;
+    boundary.corner_angle_threshold = core::f32::consts::PI;
     assert!(boundary.validate_fields().is_ok());
 }
 

@@ -27,7 +27,10 @@ public sealed partial class WaterSurface : Component3D
 
     private unsafe void WriteData(FfiWaterSurface data)
     {
-        ThrowIfFailed(NativeMethods.acacia_water_surface_set(Entity, (nint)(&data)));
+        NativeErrors.ThrowIfRefused(
+            NativeMethods.acacia_water_surface_set(Entity, (nint)(&data)),
+            "WaterSurface refused the value"
+        );
     }
 
     /// <summary>Whether the water is open or enclosed.</summary>
@@ -57,7 +60,7 @@ public sealed partial class WaterSurface : Component3D
         }
     }
 
-    /// <summary>Direction the wind blows towards, in degrees from world +X towards world +Z.</summary>
+    /// <summary>Direction the wind blows towards, in radians from world +X towards world +Z.</summary>
     public float WindDirection
     {
         get => ReadData().WindDirection;

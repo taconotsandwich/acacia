@@ -9,8 +9,9 @@ use crate::resolve::RawZoneHit;
 /// is global, and the factor it applies with there, its weight times its
 /// falloff.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct ZoneHit {
-    pub source: Entity,
+    pub entity: Entity,
     pub profile: AssetRef<ZoneProfile>,
     pub priority: i32,
     pub is_global: bool,
@@ -21,7 +22,7 @@ pub struct ZoneHit {
 impl ZoneHit {
     pub(crate) fn from_raw(hit: &RawZoneHit) -> Self {
         Self {
-            source: hit.entity,
+            entity: hit.entity,
             profile: AssetRef::new(hit.profile_id),
             priority: hit.priority,
             is_global: hit.is_global,

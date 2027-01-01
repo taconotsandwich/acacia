@@ -3,11 +3,12 @@
 use acacia_spline::{Spline2D, SplineData};
 use serde::{Deserialize, Serialize};
 
-use super::TerrainError;
+use super::Terrain2DError;
 
 /// How a Terrain2D draws one point of its spline. A terrain keeps one style per
 /// spline point, in a [`SplineData`] beside the spline.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ShapePointStyle {
     /// Edge thickness scale at this point, `>= 0`.
     pub height: f32,
@@ -28,10 +29,25 @@ impl Default for ShapePointStyle {
 }
 
 impl ShapePointStyle {
+    pub fn with_height(mut self, height: f32) -> Self {
+        self.height = height;
+        self
+    }
+
+    pub fn with_sprite_variant(mut self, sprite_variant: i32) -> Self {
+        self.sprite_variant = sprite_variant;
+        self
+    }
+
+    pub fn with_corner(mut self, corner: bool) -> Self {
+        self.corner = corner;
+        self
+    }
+
     /// Refuses a height that is not finite or is negative.
-    pub(crate) fn validate(&self) -> Result<(), TerrainError> {
+    pub(crate) fn validate(&self) -> Result<(), Terrain2DError> {
         if !self.height.is_finite() || self.height < 0.0 {
-            return Err(TerrainError::PointHeight);
+            return Err(Terrain2DError::PointHeight);
         }
         Ok(())
     }
@@ -68,9 +84,9 @@ impl Default for ShapeSpline {
 
 impl ShapeSpline {
     /// Refuses styles that do not number the spline's points, or an invalid style.
-    pub fn validate(&self) -> Result<(), TerrainError> {
+    pub fn validate(&self) -> Result<(), Terrain2DError> {
         if self.styles.len() != self.spline.points().len() {
-            return Err(TerrainError::PointStyleCount);
+            return Err(Terrain2DError::PointStyleCount);
         }
         self.styles.values().iter().try_for_each(ShapePointStyle::validate)
     }

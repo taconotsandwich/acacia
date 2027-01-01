@@ -99,7 +99,7 @@ internal sealed class ZoneSnapshot2D : IDisposable
     private void RequireLive()
     {
         if (_disposed || _handle == 0)
-            throw new ZoneError(ZoneErrorCode.StaleHandle, "2D zone snapshot handle was disposed.");
+            throw new ZoneException(ZoneErrorCode.StaleHandle, "2D zone snapshot handle was disposed.");
     }
 
     public void Dispose()

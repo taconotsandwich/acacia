@@ -12,25 +12,42 @@ use crate::validation::{check_non_negative_scalar, check_positive_scalar, invali
 
 /// The geometric region a 2D zone covers.
 #[derive(Debug, Clone, PartialEq, Default)]
+#[non_exhaustive]
 pub enum ZoneShape2D {
     #[default]
     Global,
-    Rect {
-        size: Vector2,
-    },
-    Circle {
-        radius: f32,
-    },
-    Capsule {
-        radius: f32,
-        half_height: f32,
-    },
-    Polygon {
-        points: Vec<Vector2>,
-    },
+    #[non_exhaustive]
+    Rect { size: Vector2 },
+    #[non_exhaustive]
+    Circle { radius: f32 },
+    #[non_exhaustive]
+    Capsule { radius: f32, half_height: f32 },
+    #[non_exhaustive]
+    Polygon { points: Vec<Vector2> },
 }
 
 impl ZoneShape2D {
+    /// A rectangle centred on the zone, `size` from edge to edge.
+    pub const fn rect(size: Vector2) -> Self {
+        Self::Rect { size }
+    }
+
+    /// A circle centred on the zone.
+    pub const fn circle(radius: f32) -> Self {
+        Self::Circle { radius }
+    }
+
+    /// A capsule along the zone's Y axis, its caps `half_height` from the
+    /// centre.
+    pub const fn capsule(radius: f32, half_height: f32) -> Self {
+        Self::Capsule { radius, half_height }
+    }
+
+    /// The area inside a closed outline that does not cross itself.
+    pub fn polygon(points: impl Into<Vec<Vector2>>) -> Self {
+        Self::Polygon { points: points.into() }
+    }
+
     /// Validate intrinsic authored dimensions and boundary data.
     pub fn validate(&self) -> Result<(), ZoneError> {
         match self {

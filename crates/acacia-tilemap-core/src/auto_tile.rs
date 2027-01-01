@@ -26,10 +26,13 @@ pub const DEFAULT_AUTO_TILE_WEIGHT: f32 = 1.0;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum AutoTileError {
     #[error("auto-tile set {set} is out of range for tileset with {count} set(s)")]
+    #[non_exhaustive]
     SetOutOfRange { set: u32, count: usize },
     #[error("auto-tile terrain {terrain} is out of range for set {set} with {count} terrain(s)")]
+    #[non_exhaustive]
     TerrainOutOfRange { set: u32, terrain: u32, count: usize },
     #[error("auto-tile set {set} has no tile for terrain {terrain}")]
+    #[non_exhaustive]
     NoTile { set: u32, terrain: u32 },
     #[error("auto-tile operation would overflow tilemap cell bounds")]
     BoundsOverflow,

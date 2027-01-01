@@ -71,18 +71,22 @@ fn spawn_terrain(world: &mut World, world_origin: Vec2, grid: UVec2) -> Entity {
         Terrain3D::default()
             .with_terrain_data(handle)
             .with_world_origin_xz(world_origin.to_script())
-            .with_streaming_config(StreamingConfig {
-                load_distance: 1_000.0,
-                hysteresis_margin: 50.0,
-                memory_budget_mb: 0,
-                // A cap no grid here reaches, so the multi-terrain test
-                // still promotes every tile to Active in a single tick.
-                max_concurrent_loads: u32::MAX,
-                mip_streaming: true,
-            })
+            .unwrap()
+            .with_streaming_config(
+                StreamingConfig::default()
+                    .with_load_distance(1_000.0)
+                    .with_hysteresis_margin(50.0)
+                    .with_memory_budget_mb(0)
+                    .with_max_concurrent_loads(u32::MAX)
+                    .with_mip_streaming(true),
+            )
+            .unwrap()
             .with_clipmap_levels(6)
+            .unwrap()
             .with_clipmap_base_resolution(64)
-            .with_collision_resolution(0),
+            .unwrap()
+            .with_collision_resolution(0)
+            .unwrap(),
     );
     entity
 }

@@ -22,7 +22,9 @@ use crate::ZoneHit;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::registry::Inventory;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use crate::resolve::{CompiledProfile, RawZoneHit, collect_contributions, resolve_contributions};
+use crate::resolve::{
+    CompiledProfile, RawZoneHit, ResolveSource, WarnedConflicts, collect_contributions, resolve_contributions,
+};
 #[cfg(feature = "dimension-2d")]
 use crate::{ZoneBounds2D, ZoneGeometry2D};
 #[cfg(feature = "dimension-3d")]
@@ -61,6 +63,7 @@ pub(crate) struct SnapshotData<G, B> {
     pub profiles: Vec<CompiledProfile>,
     pub globals: Vec<GlobalZoneRow>,
     pub bounded: Vec<BoundedZoneRow<G, B>>,
+    pub warned: WarnedConflicts,
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -73,7 +76,17 @@ impl<G, B> SnapshotData<G, B> {
             profiles: Vec::new(),
             globals: Vec::new(),
             bounded: Vec::new(),
+            warned: WarnedConflicts::default(),
         })
+    }
+
+    fn resolve_source(&self) -> ResolveSource<'_> {
+        ResolveSource {
+            registry: self.registry.as_ref(),
+            inventory: &self.inventory,
+            profiles: &self.profiles,
+            warned: &self.warned,
+        }
     }
 
     pub(crate) fn zone_count(&self) -> usize {
@@ -202,10 +215,11 @@ pub enum ZoneDimension {
     ThreeD,
 }
 
-/// A single active zone source's contribution to an evaluated override type.
+/// One zone's contribution to an evaluated override type.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct ZoneContribution<T> {
-    pub source: Entity,
+    pub entity: Entity,
     pub profile: AssetRef<ZoneProfile>,
     pub priority: i32,
     pub is_global: bool,
@@ -515,13 +529,7 @@ impl<G, B> SnapshotData<G, B> {
     }
 
     fn raw_override<T>(&self, binding: &ZoneType<T>, profile_slot: usize) -> Result<Option<T>, ZoneError> {
-        crate::resolve::resolve_profile_override(
-            self.registry.as_ref(),
-            &self.inventory,
-            &self.profiles,
-            profile_slot,
-            binding,
-        )
+        crate::resolve::resolve_profile_override(self.resolve_source(), profile_slot, binding)
     }
 }
 
@@ -652,10 +660,11 @@ impl ZoneQuery2D<'_> {
         self.hits.as_slice().iter().map(ZoneHit::from_raw)
     }
 
-    /// Append the zones covering the point to `out`, in the order
-    /// [`Self::hits`] gives them, and return how many there are.
+    /// Clear `out` and fill it with the zones covering the point, in the
+    /// order [`Self::hits`] gives them. Returns how many there are.
     pub fn hits_into(&self, out: &mut Vec<ZoneHit>) -> usize {
         let hits = self.hits.as_slice();
+        out.clear();
         out.extend(hits.iter().map(ZoneHit::from_raw));
         hits.len()
     }
@@ -666,9 +675,7 @@ impl ZoneQuery2D<'_> {
         eligibility: Option<&dyn Fn(&T) -> bool>,
     ) -> Result<Vec<ZoneContribution<T>>, ZoneError> {
         collect_contributions(
-            self.snapshot.registry.as_ref(),
-            &self.snapshot.inventory,
-            &self.snapshot.profiles,
+            self.snapshot.resolve_source(),
             self.hits.as_slice(),
             binding,
             eligibility,
@@ -682,9 +689,7 @@ impl ZoneQuery2D<'_> {
         eligibility: Option<&dyn Fn(&T) -> bool>,
     ) -> Result<T, ZoneError> {
         resolve_contributions(
-            self.snapshot.registry.as_ref(),
-            &self.snapshot.inventory,
-            &self.snapshot.profiles,
+            self.snapshot.resolve_source(),
             self.hits.as_slice(),
             binding,
             base,
@@ -756,10 +761,11 @@ impl ZoneQuery3D<'_> {
         self.hits.as_slice().iter().map(ZoneHit::from_raw)
     }
 
-    /// Append the zones covering the point to `out`, in the order
-    /// [`Self::hits`] gives them, and return how many there are.
+    /// Clear `out` and fill it with the zones covering the point, in the
+    /// order [`Self::hits`] gives them. Returns how many there are.
     pub fn hits_into(&self, out: &mut Vec<ZoneHit>) -> usize {
         let hits = self.hits.as_slice();
+        out.clear();
         out.extend(hits.iter().map(ZoneHit::from_raw));
         hits.len()
     }
@@ -770,9 +776,7 @@ impl ZoneQuery3D<'_> {
         eligibility: Option<&dyn Fn(&T) -> bool>,
     ) -> Result<Vec<ZoneContribution<T>>, ZoneError> {
         collect_contributions(
-            self.snapshot.registry.as_ref(),
-            &self.snapshot.inventory,
-            &self.snapshot.profiles,
+            self.snapshot.resolve_source(),
             self.hits.as_slice(),
             binding,
             eligibility,
@@ -786,9 +790,7 @@ impl ZoneQuery3D<'_> {
         eligibility: Option<&dyn Fn(&T) -> bool>,
     ) -> Result<T, ZoneError> {
         resolve_contributions(
-            self.snapshot.registry.as_ref(),
-            &self.snapshot.inventory,
-            &self.snapshot.profiles,
+            self.snapshot.resolve_source(),
             self.hits.as_slice(),
             binding,
             base,
@@ -870,11 +872,12 @@ impl ZoneQuery {
         self.raw_hits().iter().map(ZoneHit::from_raw)
     }
 
-    /// Append the zones covering the point to `out`, in the order
-    /// [`Self::hits`] gives them, and return how many there are.
+    /// Clear `out` and fill it with the zones covering the point, in the
+    /// order [`Self::hits`] gives them. Returns how many there are.
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     pub fn hits_into(&self, out: &mut Vec<ZoneHit>) -> usize {
         let hits = self.raw_hits();
+        out.clear();
         out.extend(hits.iter().map(ZoneHit::from_raw));
         hits.len()
     }

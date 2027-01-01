@@ -18,7 +18,10 @@ public sealed partial class VolumetricFog : Component3D
     }
 
     private unsafe void WriteData(FfiVolumetricFog data) =>
-        ThrowIfFailed(NativeMethods.acacia_environment_fog_set(Entity, (nint)(&data)));
+        NativeErrors.ThrowIfRefused(
+            NativeMethods.acacia_environment_fog_set(Entity, (nint)(&data)),
+            "VolumetricFog refused the value"
+        );
 
     public float Density
     {

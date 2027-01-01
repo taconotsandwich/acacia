@@ -12,7 +12,7 @@ pub struct Skybox {
     pub cubemap: GpuTextureId,
     /// Multiplier applied to the sampled cubemap color (HDR intensity).
     pub intensity: f32,
-    /// Yaw in degrees around world +Y.
+    /// Yaw in radians around world +Y.
     pub rotation: f32,
     /// Whether the skybox pass should execute.
     pub enabled: bool,
@@ -39,6 +39,7 @@ pub struct SkyCubemapSource {
     pub faces: [AssetId; 6],
     /// Luminance of a face texel of one, in cd/m^2.
     pub luminance: f32,
+    /// Yaw in radians around world +Y.
     pub rotation: f32,
 }
 

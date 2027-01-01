@@ -177,13 +177,15 @@ fn renaming_or_deleting_referenced_tile_warns_and_renamed_tile_still_loads() {
         terrain_entity,
         Terrain3D::default()
             .with_terrain_data(terrain_handle.clone())
-            .with_streaming_config(StreamingConfig {
-                load_distance: 128.0,
-                hysteresis_margin: 16.0,
-                memory_budget_mb: 64,
-                max_concurrent_loads: 16,
-                mip_streaming: true,
-            }),
+            .with_streaming_config(
+                StreamingConfig::default()
+                    .with_load_distance(128.0)
+                    .with_hysteresis_margin(16.0)
+                    .with_memory_budget_mb(64)
+                    .with_max_concurrent_loads(16)
+                    .with_mip_streaming(true),
+            )
+            .unwrap(),
     );
     let source = app.world.spawn();
     app.world.add_component(source, TerrainStreamingSource {});

@@ -24,7 +24,6 @@
 //! every `TintPalette` entry are sRGBA arrays the tilemap's tint rules
 //! accept.
 
-use acacia_core::RectInt;
 use std::sync::Arc;
 
 use acacia_api_desc as desc;
@@ -152,21 +151,17 @@ pub fn register_tilemap_2d_descriptor(registry: &mut NodeComponentRegistry) {
             (ts, td)
         };
 
-        let mut tilemap = Tilemap2D::empty(
-            tileset_handle,
-            tile_data_handle,
-            RectInt::default(),
-            sort_layer,
-            sort_order,
-        )
-        .with_projection(projection)
-        .with_stagger_axis(stagger_axis)
-        .with_stagger_index(stagger_index)
-        .with_hex_side_length(hex_side_length)
-        .with_auto_tile_seed(auto_tile_seed);
-        tilemap
-            .set_color(color)
-            .map_err(|error| field_error(SCHEMA_NAME, "Color", format!("is refused: {error}")))?;
+        let mut tilemap = Tilemap2D::default()
+            .with_tileset(tileset_handle)
+            .with_tile_data(tile_data_handle)
+            .with_sort_layer(sort_layer)
+            .with_sort_order(sort_order)
+            .with_color(color)
+            .with_projection(projection)
+            .with_stagger_axis(stagger_axis)
+            .with_stagger_index(stagger_index)
+            .with_hex_side_length(hex_side_length)
+            .with_auto_tile_seed(auto_tile_seed);
         tilemap
             .set_tint_palette(&tint_palette)
             .map_err(|error| field_error(SCHEMA_NAME, "TintPalette", format!("is refused: {error}")))?;

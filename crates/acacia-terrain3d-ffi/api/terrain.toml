@@ -268,3 +268,15 @@ params = [
     { name = "out_state", type = "*mut u32" },
 ]
 doc = "Write the tile state at (x, y) as a u32: 0 = Unloaded, 1 = Loading, 2 = Loaded, 3 = Active."
+
+[[functions]]
+name = "acacia_terrain3d_last_error"
+returns = "u8"
+params = []
+doc = "The Terrain3DError the last settings write on this thread failed with, or 255 when there is none."
+
+[[functions]]
+name = "acacia_terrain3d_tile_last_error"
+returns = "u8"
+params = []
+doc = "The TerrainTileError the last tile call on this thread failed with, or 255 when there is none."

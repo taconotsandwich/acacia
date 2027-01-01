@@ -14,7 +14,7 @@ internal sealed class ZoneGeometry3D : IDisposable
 
     private ulong Handle =>
         _disposed || _handle == 0
-            ? throw new ZoneError(ZoneErrorCode.StaleHandle, "Zone geometry handle was disposed.")
+            ? throw new ZoneException(ZoneErrorCode.StaleHandle, "Zone geometry handle was disposed.")
             : _handle;
 
     public static unsafe ZoneGeometry3D Prepare(
@@ -66,7 +66,7 @@ internal sealed class ZoneGeometry3D : IDisposable
                 points = hull.PointSpan;
                 break;
             default:
-                throw new ZoneError(ZoneErrorCode.InvalidShape, "Unsupported 3D zone shape.");
+                throw new ZoneException(ZoneErrorCode.InvalidShape, "Unsupported 3D zone shape.");
         }
 
         ulong handle = 0;
@@ -109,7 +109,7 @@ internal sealed class ZoneGeometry3D : IDisposable
     public unsafe ZoneProjection3D Project(Vector3 point)
     {
         if (!float.IsFinite(point.X) || !float.IsFinite(point.Y) || !float.IsFinite(point.Z))
-            throw new ZoneError(ZoneErrorCode.InvalidValue, "Projection point must be finite.", field: "point");
+            throw new ZoneException(ZoneErrorCode.InvalidValue, "Projection point must be finite.", field: "point");
         FfiZoneProjection3D proj = default;
         ZoneNative.Check(
             NativeMethods.acacia_zone_geometry3d_project(

@@ -113,7 +113,7 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         "CpuParticleSystem2D" | "GpuParticleSystem2D" => Some("acacia-particles2d"),
         "WaterSurface" | "Buoyancy" => Some("acacia-water"),
         "Rigidbody2D" | "CharacterController2D" | "Collider2D" | "Joint2D" => Some("acacia-physics2d"),
-        "TextRenderer" | "CameraRenderOverrides" => Some("acacia-rendering"),
+        "TextRenderer" | "CameraRenderOverrides" | "GizmoRenderer2D" | "GizmoRenderer3D" => Some("acacia-rendering"),
         "UICanvas" => Some("acacia-ui"),
         "NavMeshAgent3D" | "NavMeshSurface3D" | "NavMeshObstacle3D" => Some("acacia-navigation3d"),
         "NavMeshAgent2D" | "NavMeshSurface2D" | "NavMeshObstacle2D" => Some("acacia-navigation2d"),
@@ -212,7 +212,7 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&str> {
         | "FfiParticle"
         | "FfiParticleParameterValue" => Some("acacia-particles"),
         "FfiTweenDebugInfo" => Some("acacia-tweening"),
-        "FfiTextRenderer" => Some("acacia-rendering"),
+        "FfiTextRenderer" | "FfiGizmoRenderer" => Some("acacia-rendering"),
         "FfiRenderMode"
         | "FfiCanvasFrameMode"
         | "FfiCanvasScaleMode"

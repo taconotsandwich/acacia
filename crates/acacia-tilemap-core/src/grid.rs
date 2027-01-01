@@ -23,18 +23,22 @@ mod fields;
 /// The axis along which a staggered or hexagonal grid shifts every other
 /// line by half a cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[repr(u8)]
+#[non_exhaustive]
 pub enum TilemapStaggerAxis {
-    /// Columns alternate: the columns [`TilemapStaggerIndex`] names sit half
-    /// a cell lower than the others. Hexagons are flat-topped.
-    X,
     /// Rows alternate: the rows [`TilemapStaggerIndex`] names sit half a cell
     /// right of the others. Hexagons are pointy-topped.
     #[default]
     Y,
+    /// Columns alternate: the columns [`TilemapStaggerIndex`] names sit half
+    /// a cell lower than the others. Hexagons are flat-topped.
+    X,
 }
 
 /// Which lines of a staggered or hexagonal grid sit shifted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[repr(u8)]
+#[non_exhaustive]
 pub enum TilemapStaggerIndex {
     /// Odd rows or columns shift.
     #[default]

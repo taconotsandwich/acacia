@@ -45,20 +45,19 @@ impl From<AtmosphereMedium> for FfiAtmosphereMedium {
 
 impl From<FfiAtmosphereMedium> for AtmosphereMedium {
     fn from(value: FfiAtmosphereMedium) -> Self {
-        Self {
-            bottom_radius: value.bottom_radius,
-            top_radius: value.top_radius,
-            rayleigh_scattering: vec3(value.rayleigh_scattering).to_script(),
-            rayleigh_scale_height: value.rayleigh_scale_height,
-            mie_scattering: vec3(value.mie_scattering).to_script(),
-            mie_absorption: vec3(value.mie_absorption).to_script(),
-            mie_scale_height: value.mie_scale_height,
-            mie_anisotropy: value.mie_anisotropy,
-            ozone_absorption: vec3(value.ozone_absorption).to_script(),
-            ozone_peak_altitude: value.ozone_peak_altitude,
-            ozone_width: value.ozone_width,
-            ground_albedo: vec3(value.ground_albedo).to_script(),
-        }
+        Self::EARTH
+            .with_bottom_radius(value.bottom_radius)
+            .with_top_radius(value.top_radius)
+            .with_rayleigh_scattering(vec3(value.rayleigh_scattering).to_script())
+            .with_rayleigh_scale_height(value.rayleigh_scale_height)
+            .with_mie_scattering(vec3(value.mie_scattering).to_script())
+            .with_mie_absorption(vec3(value.mie_absorption).to_script())
+            .with_mie_scale_height(value.mie_scale_height)
+            .with_mie_anisotropy(value.mie_anisotropy)
+            .with_ozone_absorption(vec3(value.ozone_absorption).to_script())
+            .with_ozone_peak_altitude(value.ozone_peak_altitude)
+            .with_ozone_width(value.ozone_width)
+            .with_ground_albedo(vec3(value.ground_albedo).to_script())
     }
 }
 
@@ -132,11 +131,13 @@ pub extern "C" fn acacia_environment_atmosphere_medium(
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        let atmosphere = Atmosphere::from(data);
-        if let Err(error) = acacia_environment::engine::validate_atmosphere(&atmosphere) {
-            set_last_error(&error.to_string());
-            return StatusCode::InvalidArgument;
-        }
+        let atmosphere = match Atmosphere::try_from(data) {
+            Ok(atmosphere) => atmosphere,
+            Err(error) => {
+                set_last_error(&error.to_string());
+                return StatusCode::InvalidArgument;
+            }
+        };
         out.write(atmosphere.medium().into());
         StatusCode::Ok
     })

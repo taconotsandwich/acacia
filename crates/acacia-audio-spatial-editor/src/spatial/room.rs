@@ -111,28 +111,23 @@ pub(crate) fn authored_shape_2d(zone: &Fields) -> ZoneShape2D {
             if size == Vec2::ZERO {
                 size = DEFAULT_SIZE_2D;
             }
-            ZoneShape2D::Rect { size: size.to_script() }
+            ZoneShape2D::rect(size.to_script())
         }
         "Circle" => {
             let mut radius = zone.scalar(RADIUS);
             if radius == 0.0 {
                 radius = DEFAULT_RADIUS;
             }
-            ZoneShape2D::Circle { radius }
+            ZoneShape2D::circle(radius)
         }
         "Capsule" => {
             let mut radius = zone.scalar(RADIUS);
             if radius == 0.0 {
                 radius = DEFAULT_RADIUS;
             }
-            ZoneShape2D::Capsule {
-                radius,
-                half_height: zone.scalar(HALF_HEIGHT),
-            }
+            ZoneShape2D::capsule(radius, zone.scalar(HALF_HEIGHT))
         }
-        "Polygon" => ZoneShape2D::Polygon {
-            points: zone.vec2s(POINTS).to_script(),
-        },
+        "Polygon" => ZoneShape2D::polygon(zone.vec2s(POINTS).to_script()),
         _ => ZoneShape2D::Global,
     }
 }
@@ -145,24 +140,21 @@ pub(crate) fn authored_shape(zone: &Fields) -> ZoneShape3D {
             if size == Vec3::ZERO {
                 size = DEFAULT_SIZE_3D;
             }
-            ZoneShape3D::Box { size: size.to_script() }
+            ZoneShape3D::cuboid(size.to_script())
         }
         "Sphere" => {
             let mut radius = zone.scalar(RADIUS);
             if radius == 0.0 {
                 radius = DEFAULT_RADIUS;
             }
-            ZoneShape3D::Sphere { radius }
+            ZoneShape3D::sphere(radius)
         }
         "Capsule" => {
             let mut radius = zone.scalar(RADIUS);
             if radius == 0.0 {
                 radius = DEFAULT_RADIUS;
             }
-            ZoneShape3D::Capsule {
-                radius,
-                half_height: zone.scalar(HALF_HEIGHT),
-            }
+            ZoneShape3D::capsule(radius, zone.scalar(HALF_HEIGHT))
         }
         "Cylinder" => {
             let mut radius = zone.scalar(RADIUS);
@@ -173,11 +165,9 @@ pub(crate) fn authored_shape(zone: &Fields) -> ZoneShape3D {
             if half_height == 0.0 {
                 half_height = DEFAULT_HALF_HEIGHT;
             }
-            ZoneShape3D::Cylinder { radius, half_height }
+            ZoneShape3D::cylinder(radius, half_height)
         }
-        "ConvexHull" => ZoneShape3D::ConvexHull {
-            points: zone.vectors(POINTS).to_script(),
-        },
+        "ConvexHull" => ZoneShape3D::convex_hull(zone.vectors(POINTS).to_script()),
         _ => ZoneShape3D::Global,
     }
 }

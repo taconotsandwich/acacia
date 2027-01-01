@@ -177,10 +177,15 @@ trait ZoneFfiComponent: Sized + 'static {
     fn decode(raw: &Self::Raw, points: &[Self::Point]) -> Result<Self::Shape, StatusCode>;
     fn current_profile(zone: &Self) -> AssetId;
     fn raw_profile(raw: &Self::Raw) -> [u8; 16];
-    fn apply(zone: &mut Self, shape: Self::Shape, raw: &Self::Raw, profile: Option<Handle<ZoneProfile>>);
+    fn apply(
+        zone: &mut Self,
+        shape: Self::Shape,
+        raw: &Self::Raw,
+        profile: Option<Handle<ZoneProfile>>,
+    ) -> Result<(), ZoneError>;
     fn bump_rev(revisions: &mut ZoneRevisions, entity: Entity);
     fn falloff(zone: &Self) -> Option<&Curve<f32>>;
-    fn set_falloff(zone: &mut Self, falloff: Option<Curve<f32>>);
+    fn set_falloff(zone: &mut Self, falloff: Option<Curve<f32>>) -> Result<(), ZoneError>;
 }
 
 /// Write a zone's falloff curve through `out_keys` as C ABI curve keys, its
@@ -256,8 +261,10 @@ fn write_falloff<Z: ZoneFfiComponent>(entity: FfiEntity, keys: &[FfiCurveKey], s
             set_last_error(Z::MISSING);
             return StatusCode::ComponentNotFound;
         };
-        Z::set_falloff(&mut zone, falloff);
-        StatusCode::Ok
+        match Z::set_falloff(&mut zone, falloff) {
+            Ok(()) => StatusCode::Ok,
+            Err(error) => zone_error(error),
+        }
     })
     .unwrap_or_else(|| {
         set_last_error("no world pointer set");
@@ -291,7 +298,9 @@ fn set_zone<Z: ZoneFfiComponent>(entity: FfiEntity, data: In<'_, Z::Raw>, points
             set_last_error(Z::MISSING);
             return StatusCode::ComponentNotFound;
         };
-        Z::apply(&mut zone, shape, &data, handle);
+        if let Err(error) = Z::apply(&mut zone, shape, &data, handle) {
+            return zone_error(error);
+        }
         if world.get_resource::<ZoneRevisions>().is_none() {
             world.insert_resource(ZoneRevisions::default());
         }

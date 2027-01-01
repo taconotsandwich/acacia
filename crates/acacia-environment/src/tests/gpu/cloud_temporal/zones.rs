@@ -28,9 +28,11 @@ fn zone(fixture: &mut Fixture, center: Vec3, radius: f32, coverage: f32, weight:
     fixture.scene.app.world.insert(
         entity,
         Zone3D::default()
-            .with_shape(ZoneShape3D::Sphere { radius })
+            .with_shape(ZoneShape3D::sphere(radius))
+            .unwrap()
             .with_weight(weight)
-            .with_layers(2)
+            .unwrap()
+            .with_layers(acacia_zone::ZoneLayerMask::new(2))
             .with_profile(profile),
     );
     fixture.scene.app.world.insert(

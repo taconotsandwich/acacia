@@ -1,7 +1,7 @@
 //! Engine-internal helpers and validated check/apply hooks for `acacia-tilemap3d`.
 
-use acacia_core::Vector3Int;
-use acacia_core::engine::ToScript;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Vector3, Vector3Int};
 use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_tilemap_core::engine::{Stagger, validate_runtime_auto_tiles};
 use acacia_tilemap_core::{AutoTileError, AutoTileSet, TilemapStaggerAxis, TilemapStaggerIndex};
@@ -10,7 +10,7 @@ use glam::{IVec3, Vec3};
 use crate::tileset_loader::auto_tile_validation_to_tileset_error;
 use crate::{
     CellHit, Chunk3D, TileCell3D, TileData3D, TileData3DDecodeError, TileDef3D, Tilemap3D, Tilemap3DSettingError,
-    TilemapCellLayout, Tileset3D, Tileset3DError,
+    TilemapBoundsError3D, TilemapCellLayout, Tileset3D, Tileset3DError,
 };
 
 pub fn tilemap_3d_revision(tilemap: &Tilemap3D) -> u64 {
@@ -117,8 +117,40 @@ pub fn stagger_3d_from_names(axis: &str, index: &str) -> Result<Stagger, String>
     Ok(Stagger { axis, index })
 }
 
+/// Refuse a cell size that is not finite or not above zero.
+pub(crate) fn check_cell_size(cell_size: Vector3) -> Result<(), Tilemap3DSettingError> {
+    if !cell_size.is_finite() || cell_size.to_glam().cmple(Vec3::ZERO).any() {
+        return Err(Tilemap3DSettingError::CellSize(cell_size));
+    }
+    Ok(())
+}
+
+/// Refuse a tile anchor that is not finite.
+pub(crate) fn check_tile_anchor(tile_anchor: Vector3) -> Result<(), Tilemap3DSettingError> {
+    if !tile_anchor.is_finite() {
+        return Err(Tilemap3DSettingError::TileAnchor(tile_anchor));
+    }
+    Ok(())
+}
+
+/// Refuse a hex side length that is not finite or below zero.
+pub(crate) fn check_hex_side_length(hex_side_length: f32) -> Result<(), Tilemap3DSettingError> {
+    if !hex_side_length.is_finite() || hex_side_length < 0.0 {
+        return Err(Tilemap3DSettingError::HexSideLength(hex_side_length));
+    }
+    Ok(())
+}
+
+/// The place of `error` in C# `TilemapBoundsError3D`.
+pub const fn tilemap_3d_bounds_error_code(error: &TilemapBoundsError3D) -> u8 {
+    match error {
+        TilemapBoundsError3D::Overflow { .. } => 0,
+        TilemapBoundsError3D::Allocation { .. } => 1,
+    }
+}
+
 pub fn check_tilemap_3d_cell_size(_tilemap: &Tilemap3D, cell_size: Vec3) -> Result<Vec3, Tilemap3DSettingError> {
-    Tilemap3DSettingError::check_cell_size(cell_size.to_script())?;
+    check_cell_size(cell_size.to_script())?;
     Ok(cell_size)
 }
 
@@ -129,7 +161,7 @@ pub fn apply_tilemap_3d_cell_size(tilemap: &mut Tilemap3D, cell_size: Vec3) {
 }
 
 pub fn check_tilemap_3d_tile_anchor(_tilemap: &Tilemap3D, tile_anchor: Vec3) -> Result<Vec3, Tilemap3DSettingError> {
-    Tilemap3DSettingError::check_tile_anchor(tile_anchor.to_script())?;
+    check_tile_anchor(tile_anchor.to_script())?;
     Ok(tile_anchor)
 }
 
@@ -201,7 +233,7 @@ pub fn check_tilemap_3d_hex_side_length(
     _tilemap: &Tilemap3D,
     hex_side_length: f32,
 ) -> Result<f32, Tilemap3DSettingError> {
-    Tilemap3DSettingError::check_hex_side_length(hex_side_length)?;
+    check_hex_side_length(hex_side_length)?;
     Ok(hex_side_length)
 }
 

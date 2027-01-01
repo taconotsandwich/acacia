@@ -1,3 +1,5 @@
+use core::f32::consts::FRAC_PI_2;
+
 use super::fixture::Fixture;
 
 use acacia_gpu::{GpuDevice, api};
@@ -16,8 +18,8 @@ pub(super) const FACE_COLORS: [[u8; 4]; 6] = [
     [255, 255, 0, 255],
 ];
 
-fn inverse_yaw(direction: Vec3, degrees: f32) -> Vec3 {
-    Mat4::from_rotation_y(-degrees.to_radians()).transform_vector3(direction)
+fn inverse_yaw(direction: Vec3, yaw: f32) -> Vec3 {
+    Mat4::from_rotation_y(-yaw).transform_vector3(direction)
 }
 
 pub(super) fn cube_face(direction: Vec3) -> usize {
@@ -308,7 +310,7 @@ pub(super) fn cubemap_sky_turns_with_its_rotation(fixture: &Fixture) {
     let (_camera_buffer, camera) = camera_group(fixture, Vec3::ZERO, Vec3::NEG_Z, 1.0);
     let forward = Vec3::NEG_Z;
     let initial_face = cube_face(forward);
-    let rotated_face = cube_face(inverse_yaw(forward, 90.0));
+    let rotated_face = cube_face(inverse_yaw(forward, FRAC_PI_2));
     assert_ne!(initial_face, rotated_face);
     for samples in [1, 4] {
         for scale in [1.0, 0.75] {
@@ -330,7 +332,7 @@ pub(super) fn cubemap_sky_turns_with_its_rotation(fixture: &Fixture) {
             );
 
             let rotated =
-                SkyboxPipelineRes::new(gpu, &fixture.shaders, camera_layout, &cube, 1.0, 90.0, &settings).unwrap();
+                SkyboxPipelineRes::new(gpu, &fixture.shaders, camera_layout, &cube, 1.0, FRAC_PI_2, &settings).unwrap();
             assert_rgb(
                 target.draw(gpu, &rotated, &camera),
                 face_rgb(rotated_face, 1.0),
@@ -338,7 +340,7 @@ pub(super) fn cubemap_sky_turns_with_its_rotation(fixture: &Fixture) {
                 &context,
             );
 
-            initial.update_parameters(gpu, 0.5, 90.0).unwrap();
+            initial.update_parameters(gpu, 0.5, FRAC_PI_2).unwrap();
             assert_rgb(
                 target.draw(gpu, &initial, &camera),
                 face_rgb(rotated_face, 0.5),

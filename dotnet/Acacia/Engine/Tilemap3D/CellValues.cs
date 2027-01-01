@@ -54,12 +54,14 @@ internal static class CellValues
         );
 
     /// <summary>Replace <paramref name="results"/> with the first
-    /// <paramref name="count"/> x, y, z triples of <paramref name="cells"/>.</summary>
-    internal static void Fill(List<Vector3Int> results, ReadOnlySpan<int> cells, int count)
+    /// <paramref name="count"/> x, y, z triples of <paramref name="cells"/>, and
+    /// return that count.</summary>
+    internal static int Fill(List<Vector3Int> results, ReadOnlySpan<int> cells, int count)
     {
         results.Clear();
         results.EnsureCapacity(count);
         for (int i = 0; i < count; i++)
             results.Add(new Vector3Int(cells[i * 3], cells[i * 3 + 1], cells[i * 3 + 2]));
+        return count;
     }
 }

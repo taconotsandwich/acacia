@@ -4,11 +4,12 @@ use serde::{Deserialize, Serialize};
 
 /// Depth testing behavior for gizmo primitives.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum GizmoDepthMode {
     /// Occluded fragments are discarded normally by scene depth.
     #[default]
     DepthTested,
-    /// Occluded fragments remain faintly visible with `dimmed_alpha` (`0..=1`).
+    /// Occluded fragments stay visible, their alpha multiplied by this (`0..=1`).
     Occluded(f32),
     /// Drawn in overlay pass without scene depth testing.
     Overlay,
@@ -25,6 +26,7 @@ impl GizmoDepthMode {
 /// Stroke dash pattern for gizmo lines and outlines.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum GizmoLineStyle {
     #[default]
     Solid = 0,
@@ -48,6 +50,7 @@ impl GizmoLineStyle {
 /// Corner join geometry hint for polylines.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum GizmoLineJoin {
     #[default]
     Miter = 0,
@@ -71,6 +74,7 @@ impl GizmoLineJoin {
 /// Endpoint decoration placed on open lines and rays.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum GizmoCap {
     #[default]
     None = 0,
@@ -98,6 +102,7 @@ impl GizmoCap {
 /// Screen-space SDF marker glyph shape.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum GizmoMarkerShape {
     #[default]
     Dot = 0,

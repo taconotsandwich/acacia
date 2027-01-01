@@ -1,11 +1,10 @@
 use super::*;
-use acacia_app::{SortLayer, SortOrder};
 use acacia_core::engine::ToScript;
 use acacia_core::{AssetId, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_loader::Handle;
 use acacia_render2d::Camera2D;
-use acacia_tilemap::{TileCell2D, prepare_tilemap};
+use acacia_tilemap::{TileCell2D, TileData2D, prepare_tilemap};
 use glam::{IVec2, UVec2, Vec2};
 
 /// A 4x4 tilemap of 16-pixel tiles occupying `cells`.
@@ -14,15 +13,10 @@ fn tilemap(cells: &[IVec2]) -> Tilemap2D {
     for cell in cells {
         tiles[(cell.y * 4 + cell.x) as usize] = TileCell2D::new(0);
     }
-    Tilemap2D::with_tiles(
-        Handle::new(AssetId::new()),
-        Handle::new(AssetId::new()),
-        RectInt::new(Vector2Int::ZERO, IVec2::splat(4).to_script()),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        tiles,
-    )
-    .unwrap()
+    Tilemap2D::default()
+        .with_tileset(Handle::new(AssetId::new()))
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(TileData2D::new(RectInt::new(Vector2Int::ZERO, IVec2::splat(4).to_script()), tiles).unwrap())
 }
 
 #[test]

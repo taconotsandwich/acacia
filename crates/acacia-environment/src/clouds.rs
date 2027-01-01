@@ -48,6 +48,7 @@ impl Default for VolumetricClouds {
 /// A cloud field outside its physical or finite range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("VolumetricClouds {field} must be {requirement}")]
+#[non_exhaustive]
 pub struct InvalidVolumetricClouds {
     pub field: &'static str,
     pub requirement: &'static str,
@@ -58,98 +59,109 @@ impl VolumetricClouds {
         self.bottom_altitude
     }
 
-    pub fn set_bottom_altitude(&mut self, bottom_altitude: f32) {
-        self.bottom_altitude = bottom_altitude;
+    pub fn set_bottom_altitude(&mut self, bottom_altitude: f32) -> Result<(), InvalidVolumetricClouds> {
+        self.replace(Self {
+            bottom_altitude,
+            ..self.clone()
+        })
     }
 
-    #[must_use]
-    pub fn with_bottom_altitude(mut self, bottom_altitude: f32) -> Self {
-        self.bottom_altitude = bottom_altitude;
-        self
+    pub fn with_bottom_altitude(mut self, bottom_altitude: f32) -> Result<Self, InvalidVolumetricClouds> {
+        self.set_bottom_altitude(bottom_altitude)?;
+        Ok(self)
     }
 
     pub fn thickness(&self) -> f32 {
         self.thickness
     }
 
-    pub fn set_thickness(&mut self, thickness: f32) {
-        self.thickness = thickness;
+    pub fn set_thickness(&mut self, thickness: f32) -> Result<(), InvalidVolumetricClouds> {
+        self.replace(Self {
+            thickness,
+            ..self.clone()
+        })
     }
 
-    #[must_use]
-    pub fn with_thickness(mut self, thickness: f32) -> Self {
-        self.thickness = thickness;
-        self
+    pub fn with_thickness(mut self, thickness: f32) -> Result<Self, InvalidVolumetricClouds> {
+        self.set_thickness(thickness)?;
+        Ok(self)
     }
 
     pub fn coverage(&self) -> f32 {
         self.coverage
     }
 
-    pub fn set_coverage(&mut self, coverage: f32) {
-        self.coverage = coverage;
+    pub fn set_coverage(&mut self, coverage: f32) -> Result<(), InvalidVolumetricClouds> {
+        self.replace(Self {
+            coverage,
+            ..self.clone()
+        })
     }
 
-    #[must_use]
-    pub fn with_coverage(mut self, coverage: f32) -> Self {
-        self.coverage = coverage;
-        self
+    pub fn with_coverage(mut self, coverage: f32) -> Result<Self, InvalidVolumetricClouds> {
+        self.set_coverage(coverage)?;
+        Ok(self)
     }
 
     pub fn cloud_type(&self) -> f32 {
         self.cloud_type
     }
 
-    pub fn set_cloud_type(&mut self, cloud_type: f32) {
-        self.cloud_type = cloud_type;
+    pub fn set_cloud_type(&mut self, cloud_type: f32) -> Result<(), InvalidVolumetricClouds> {
+        self.replace(Self {
+            cloud_type,
+            ..self.clone()
+        })
     }
 
-    #[must_use]
-    pub fn with_cloud_type(mut self, cloud_type: f32) -> Self {
-        self.cloud_type = cloud_type;
-        self
+    pub fn with_cloud_type(mut self, cloud_type: f32) -> Result<Self, InvalidVolumetricClouds> {
+        self.set_cloud_type(cloud_type)?;
+        Ok(self)
     }
 
     pub fn extinction(&self) -> f32 {
         self.extinction
     }
 
-    pub fn set_extinction(&mut self, extinction: f32) {
-        self.extinction = extinction;
+    pub fn set_extinction(&mut self, extinction: f32) -> Result<(), InvalidVolumetricClouds> {
+        self.replace(Self {
+            extinction,
+            ..self.clone()
+        })
     }
 
-    #[must_use]
-    pub fn with_extinction(mut self, extinction: f32) -> Self {
-        self.extinction = extinction;
-        self
+    pub fn with_extinction(mut self, extinction: f32) -> Result<Self, InvalidVolumetricClouds> {
+        self.set_extinction(extinction)?;
+        Ok(self)
     }
 
     pub fn scattering_albedo(&self) -> f32 {
         self.scattering_albedo
     }
 
-    pub fn set_scattering_albedo(&mut self, scattering_albedo: f32) {
-        self.scattering_albedo = scattering_albedo;
+    pub fn set_scattering_albedo(&mut self, scattering_albedo: f32) -> Result<(), InvalidVolumetricClouds> {
+        self.replace(Self {
+            scattering_albedo,
+            ..self.clone()
+        })
     }
 
-    #[must_use]
-    pub fn with_scattering_albedo(mut self, scattering_albedo: f32) -> Self {
-        self.scattering_albedo = scattering_albedo;
-        self
+    pub fn with_scattering_albedo(mut self, scattering_albedo: f32) -> Result<Self, InvalidVolumetricClouds> {
+        self.set_scattering_albedo(scattering_albedo)?;
+        Ok(self)
     }
 
     pub fn wind(&self) -> Vector2 {
         self.wind
     }
 
-    pub fn set_wind(&mut self, wind: Vector2) {
-        self.wind = wind;
+    pub fn set_wind(&mut self, wind: Vector2) -> Result<(), InvalidVolumetricClouds> {
+        self.replace(Self { wind, ..self.clone() })
     }
 
-    #[must_use]
-    pub fn with_wind(mut self, wind: Vector2) -> Self {
-        self.wind = wind;
-        self
+    pub fn with_wind(mut self, wind: Vector2) -> Result<Self, InvalidVolumetricClouds> {
+        self.set_wind(wind)?;
+        Ok(self)
     }
 
     pub fn weather_map(&self) -> AssetId {
@@ -178,6 +190,13 @@ impl VolumetricClouds {
     pub fn with_casts_shadows(mut self, casts_shadows: bool) -> Self {
         self.casts_shadows = casts_shadows;
         self
+    }
+
+    /// Take `next` when every field of it is accepted, else change nothing.
+    fn replace(&mut self, next: Self) -> Result<(), InvalidVolumetricClouds> {
+        next.validate()?;
+        *self = next;
+        Ok(())
     }
 
     /// Validate the authored values before loading or writing the layer.
@@ -212,18 +231,20 @@ impl VolumetricClouds {
     }
 }
 
+/// Every field of a [`VolumetricClouds`] layer, checked together when it becomes
+/// one: the layer's bottom and thickness are valid only as a pair.
 #[derive(Deserialize)]
 #[serde(default)]
-struct CloudFields {
-    bottom_altitude: f32,
-    thickness: f32,
-    coverage: f32,
-    cloud_type: f32,
-    extinction: f32,
-    scattering_albedo: f32,
-    wind: Vector2,
-    weather_map: AssetId,
-    casts_shadows: bool,
+pub struct CloudFields {
+    pub bottom_altitude: f32,
+    pub thickness: f32,
+    pub coverage: f32,
+    pub cloud_type: f32,
+    pub extinction: f32,
+    pub scattering_albedo: f32,
+    pub wind: Vector2,
+    pub weather_map: AssetId,
+    pub casts_shadows: bool,
 }
 
 impl Default for CloudFields {

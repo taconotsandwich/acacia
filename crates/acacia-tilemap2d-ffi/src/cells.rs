@@ -8,9 +8,9 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use acacia_tilemap::{Tilemap2D, TilemapBoundsError2D};
 
 use crate::common::{
-    BoundsOut, TileOut, bounds_error_status, cell_from, checked_tile_id, loaded_tileset, observed_tile, with_tilemap,
-    with_world,
+    BoundsOut, TileOut, cell_from, checked_tile_id, loaded_tileset, observed_tile, with_tilemap, with_world,
 };
+use crate::errors::{call, status};
 
 /// Read the cell bounds of an entity's `Tilemap2D`: the min cell and the
 /// size. During deferred dispatch this reads the committed bounds; growth
@@ -45,7 +45,7 @@ pub extern "C" fn acacia_tilemap2d_resize_bounds(
     width: i32,
     height: i32,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    call(|| {
         let Some(bounds) = RectInt::try_new(Vector2Int::new(x, y), Vector2Int::new(width, height)) else {
             set_last_error(&format!("bounds ({x}, {y}, {width}, {height}) are not representable"));
             return StatusCode::InvalidArgument;
@@ -61,7 +61,7 @@ pub extern "C" fn acacia_tilemap2d_resize_bounds(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap2d_compress_bounds(entity: FfiEntity) -> StatusCode {
-    acacia_ffi_abi::guard(|| edit_bounds(entity, Tilemap2D::compress_bounds))
+    call(|| edit_bounds(entity, Tilemap2D::compress_bounds))
 }
 
 /// Apply a bounds edit to the entity's `Tilemap2D` now, or queue it during
@@ -70,9 +70,9 @@ fn edit_bounds<F>(entity: FfiEntity, edit: F) -> StatusCode
 where
     F: FnOnce(&mut Tilemap2D) -> Result<(), TilemapBoundsError2D> + Send + Sync + 'static,
 {
-    let status = with_tilemap(entity, |_, _, _| StatusCode::Ok);
-    if status != StatusCode::Ok {
-        return status;
+    let found = with_tilemap(entity, |_, _, _| StatusCode::Ok);
+    if found != StatusCode::Ok {
+        return found;
     }
 
     let e = acacia_core::Entity::from(entity);
@@ -94,7 +94,7 @@ where
         };
         match edit(&mut tilemap) {
             Ok(()) => StatusCode::Ok,
-            Err(err) => bounds_error_status(err),
+            Err(err) => status(&err),
         }
     }) {
         Some(status) => status,
@@ -176,7 +176,7 @@ pub extern "C" fn acacia_tilemap2d_set_tile(
     flips: u8,
     tint: u8,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    call(|| {
         // Validate against a read-only view first so the deferred path rejects
         // bad writes at call time instead of dropping them at flush time.
         let validated = with_world(|world| {
@@ -197,7 +197,7 @@ pub extern "C" fn acacia_tilemap2d_set_tile(
             // at flush (bounds moved meanwhile, or no memory) is dropped.
             let bounds = tilemap.cell_bounds();
             if !tile.is_empty() && bounds.encapsulate(cell).is_none() {
-                return Err(bounds_error_status(TilemapBoundsError2D::Overflow { bounds, cell }));
+                return Err(status(&TilemapBoundsError2D::Overflow { bounds, cell }));
             }
             Ok((cell, tile))
         });
@@ -231,7 +231,7 @@ pub extern "C" fn acacia_tilemap2d_set_tile(
             };
             match tilemap.set_tile(cell, tile) {
                 Ok(()) => StatusCode::Ok,
-                Err(err) => bounds_error_status(err),
+                Err(err) => status(&err),
             }
         }) {
             Some(status) => status,

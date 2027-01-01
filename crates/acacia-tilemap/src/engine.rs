@@ -12,7 +12,7 @@ pub mod tilemap2d {
 
     #[cfg(feature = "tilemap2d")]
     use crate::TileCell2D;
-    use crate::{TileData2D, TileData2DDecodeError};
+    use crate::{TileData2D, TileData2DDecodeError, TilemapBoundsError2D};
     #[cfg(feature = "tilemap2d")]
     use crate::{
         TileDef2D, Tilemap2D, TilemapAnimationClip, TilemapAnimationClipError, TilemapAnimationFrame, TilemapTintError,
@@ -33,6 +33,14 @@ pub mod tilemap2d {
 
     pub fn tile_data_2d_from_bytes(bytes: &[u8]) -> Result<TileData2D, TileData2DDecodeError> {
         TileData2D::decode_bytes(bytes)
+    }
+
+    /// The place of `error` in C# `TilemapBoundsError2D`.
+    pub const fn tilemap_2d_bounds_error_code(error: &TilemapBoundsError2D) -> u8 {
+        match error {
+            TilemapBoundsError2D::Overflow { .. } => 0,
+            TilemapBoundsError2D::Allocation { .. } => 1,
+        }
     }
 
     #[cfg(feature = "tilemap2d")]
@@ -179,7 +187,7 @@ pub mod tilemap2d {
 
     #[cfg(feature = "tilemap2d")]
     pub fn apply_tilemap_2d_color(tilemap: &mut Tilemap2D, color: Color) {
-        tilemap.set_color(color).expect("validated color must apply");
+        tilemap.set_color(color);
     }
 
     #[cfg(feature = "tilemap2d")]

@@ -1,4 +1,4 @@
-use acacia_app::{App, SortLayer, SortOrder, Time};
+use acacia_app::{App, Time};
 use acacia_core::engine::ToScript;
 use acacia_core::{AssetId, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ecs::{FixedTimestep, WorldTransform2D};
@@ -53,15 +53,16 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
             vec![floor, wall],
         ),
     );
-    let map = Tilemap2D::with_tiles(
-        tileset,
-        Handle::<TileData2D>::new(AssetId::new()),
-        RectInt::new(Vector2Int::ZERO, IVec2::splat(32).to_script()),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        vec![TileCell2D::new(0); 1024],
-    )
-    .unwrap();
+    let map = Tilemap2D::default()
+        .with_tileset(tileset)
+        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_cells(
+            TileData2D::new(
+                RectInt::new(Vector2Int::ZERO, IVec2::splat(32).to_script()),
+                vec![TileCell2D::new(0); 1024],
+            )
+            .unwrap(),
+        );
     let entity = app.world.spawn();
     app.world.add_component(entity, map);
     app.world.add_component(

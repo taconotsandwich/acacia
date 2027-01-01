@@ -1,6 +1,7 @@
 use super::*;
 use acacia_core::Vector2;
-use acacia_environment::VolumetricClouds;
+use acacia_environment::engine::CloudFields;
+use acacia_environment::{InvalidVolumetricClouds, VolumetricClouds};
 use acacia_scripting_core::FfiVec2;
 
 impl ScriptedComponent for FfiVolumetricClouds {
@@ -43,18 +44,23 @@ impl From<&VolumetricClouds> for FfiVolumetricClouds {
     }
 }
 
-impl From<FfiVolumetricClouds> for VolumetricClouds {
-    fn from(data: FfiVolumetricClouds) -> Self {
-        Self::default()
-            .with_bottom_altitude(data.bottom_altitude)
-            .with_thickness(data.thickness)
-            .with_coverage(data.coverage)
-            .with_cloud_type(data.cloud_type)
-            .with_extinction(data.extinction)
-            .with_scattering_albedo(data.scattering_albedo)
-            .with_wind(Vector2::new(data.wind.x, data.wind.y))
-            .with_weather_map(asset_id(data.weather_map))
-            .with_casts_shadows(data.casts_shadows != 0)
+impl TryFrom<FfiVolumetricClouds> for VolumetricClouds {
+    type Error = InvalidVolumetricClouds;
+
+    /// The component `data` describes, checked the way a scene load checks it.
+    fn try_from(data: FfiVolumetricClouds) -> Result<Self, Self::Error> {
+        CloudFields {
+            bottom_altitude: data.bottom_altitude,
+            thickness: data.thickness,
+            coverage: data.coverage,
+            cloud_type: data.cloud_type,
+            extinction: data.extinction,
+            scattering_albedo: data.scattering_albedo,
+            wind: Vector2::new(data.wind.x, data.wind.y),
+            weather_map: asset_id(data.weather_map),
+            casts_shadows: data.casts_shadows != 0,
+        }
+        .try_into()
     }
 }
 
@@ -77,7 +83,7 @@ pub extern "C" fn acacia_environment_clouds_set(entity: FfiEntity, data: In<'_, 
             if data.casts_shadows > 1 {
                 return Err("VolumetricClouds casts_shadows must be zero or one".to_string());
             }
-            checked(data, acacia_environment::engine::validate_volumetric_clouds).map_err(|invalid| invalid.to_string())
+            VolumetricClouds::try_from(data).map_err(|invalid| invalid.to_string())
         })
     })
 }

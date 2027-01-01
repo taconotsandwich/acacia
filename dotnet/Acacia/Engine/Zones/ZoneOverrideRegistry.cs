@@ -11,7 +11,7 @@ public static class ZoneOverrideRegistry
     {
         Zones.Install();
         if (_active != null)
-            throw new ZoneError(ZoneErrorCode.SchemaConflict, "Another owner registration is pending.");
+            throw new ZoneException(ZoneErrorCode.SchemaConflict, "Another owner registration is pending.");
         unsafe
         {
             byte[] bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(owner);
@@ -44,7 +44,7 @@ public static class ZoneOverrideRegistry
     internal static ZoneType<T> BindTyped<T>()
         where T : struct, IZoneOverride
     {
-        var schema = ZoneError.Translate(() => T.Schema);
+        var schema = ZoneException.Translate(() => T.Schema);
         ulong handle = BindHandle(schema.TypeName);
         return new ZoneType<T>(
             handle,
@@ -77,7 +77,7 @@ public static class ZoneOverrideRegistry
             byte[] bytes = ZoneNative.Read(NativeMethods.acacia_zone_registry_schemas);
             var schemas = (IReadOnlyList<object>)BinaryValueReader.DecodeValue(bytes);
             var decoded = schemas.Select(value =>
-                ZoneError.Translate(() => ZoneWire.Schema((IReadOnlyDictionary<string, object>)value))
+                ZoneException.Translate(() => ZoneWire.Schema((IReadOnlyDictionary<string, object>)value))
             );
             return Array.AsReadOnly(decoded.ToArray());
         }

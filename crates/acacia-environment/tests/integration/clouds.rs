@@ -4,12 +4,19 @@ use acacia_environment::VolumetricClouds;
 fn authored() -> VolumetricClouds {
     VolumetricClouds::default()
         .with_bottom_altitude(800.0)
+        .unwrap()
         .with_thickness(3200.0)
+        .unwrap()
         .with_coverage(0.8)
+        .unwrap()
         .with_cloud_type(0.7)
+        .unwrap()
         .with_extinction(0.02)
+        .unwrap()
         .with_scattering_albedo(0.95)
+        .unwrap()
         .with_wind(Vector2::new(-4.0, 3.0))
+        .unwrap()
         .with_weather_map(AssetId::from_stable_name("test://clouds/weather"))
         .with_casts_shadows(false)
 }
@@ -32,16 +39,12 @@ fn clouds_validate_loaded_scene_fields() {
     for json in [r#"{"thickness":0}"#, r#"{"extinction":-0.01}"#] {
         assert!(serde_json::from_str::<VolumetricClouds>(json).is_err());
     }
-    let mut invalid = clouds.clone();
-    invalid.set_wind(Vector2::new(f32::NAN, invalid.wind().y));
-    assert!(acacia_environment::engine::validate_volumetric_clouds(&invalid).is_err());
-    invalid = clouds.clone();
-    invalid.set_bottom_altitude(f32::INFINITY);
-    assert!(acacia_environment::engine::validate_volumetric_clouds(&invalid).is_err());
-    invalid = clouds;
-    invalid.set_bottom_altitude(f32::MAX);
-    invalid.set_thickness(f32::MAX);
-    assert!(acacia_environment::engine::validate_volumetric_clouds(&invalid).is_err());
+    let mut changed = clouds.clone();
+    assert!(changed.set_wind(Vector2::new(f32::NAN, 3.0)).is_err());
+    assert!(changed.set_bottom_altitude(f32::INFINITY).is_err());
+    assert!(changed.set_thickness(f32::MAX).is_ok());
+    assert!(changed.set_bottom_altitude(f32::MAX).is_err());
+    assert_eq!(changed, clouds.with_thickness(f32::MAX).unwrap());
 }
 
 #[test]
@@ -111,7 +114,7 @@ fn clouds_reject_non_finite_fields_but_accept_clear_and_absorbing_layers() {
     ] {
         for value in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
             let mut clouds = VolumetricClouds::default();
-            match field {
+            let set = match field {
                 "bottom_altitude" => clouds.set_bottom_altitude(value),
                 "thickness" => clouds.set_thickness(value),
                 "coverage" => clouds.set_coverage(value),
@@ -121,29 +124,18 @@ fn clouds_reject_non_finite_fields_but_accept_clear_and_absorbing_layers() {
                 "wind_x" => clouds.set_wind(Vector2::new(value, clouds.wind().y)),
                 "wind_y" => clouds.set_wind(Vector2::new(clouds.wind().x, value)),
                 _ => unreachable!(),
-            }
-            assert!(
-                acacia_environment::engine::validate_volumetric_clouds(&clouds).is_err(),
-                "accepted non-finite {field}"
-            );
+            };
+            assert!(set.is_err(), "accepted non-finite {field}");
+            assert_eq!(clouds, VolumetricClouds::default());
         }
     }
     assert!(
-        acacia_environment::engine::validate_volumetric_clouds(
-            &VolumetricClouds::default()
-                .with_coverage(0.0)
-                .with_cloud_type(0.0)
-                .with_extinction(0.0)
-                .with_scattering_albedo(0.0)
-        )
-        .is_ok()
+        VolumetricClouds::default()
+            .with_coverage(0.0)
+            .and_then(|clouds| clouds.with_cloud_type(0.0))
+            .and_then(|clouds| clouds.with_extinction(0.0))
+            .and_then(|clouds| clouds.with_scattering_albedo(0.0))
+            .is_ok()
     );
-    assert!(
-        acacia_environment::engine::validate_volumetric_clouds(
-            &VolumetricClouds::default()
-                .with_bottom_altitude(f32::MAX)
-                .with_thickness(1.0)
-        )
-        .is_err()
-    );
+    assert!(VolumetricClouds::default().with_bottom_altitude(f32::MAX).is_err());
 }

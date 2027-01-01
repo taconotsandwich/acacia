@@ -89,26 +89,26 @@ fn every_layout_setter_moves_the_live_tilemap_and_refuses_unknown_codes() {
             let transform = acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, Vec2::ONE);
             w.add_component(acacia_core::Entity::from(entity), transform);
         });
-        assert_eq!(layout_codes(entity), (0, 1, 0, 0));
+        assert_eq!(layout_codes(entity), (0, 0, 0, 0));
 
         let writes: [LayoutWrite; 5] = [
-            ("projection", |e| acacia_tilemap2d_set_projection(e, 3), (3, 1, 0, 0)),
+            ("projection", |e| acacia_tilemap2d_set_projection(e, 3), (3, 0, 0, 0)),
             (
                 "hex side length",
                 |e| acacia_tilemap2d_set_hex_side_length(e, 8),
-                (3, 1, 0, 8),
+                (3, 0, 0, 8),
             ),
             (
                 "stagger index",
                 |e| acacia_tilemap2d_set_stagger_index(e, 1),
-                (3, 1, 1, 8),
+                (3, 0, 1, 8),
             ),
             (
                 "stagger axis",
-                |e| acacia_tilemap2d_set_stagger_axis(e, 0),
-                (3, 0, 1, 8),
+                |e| acacia_tilemap2d_set_stagger_axis(e, 1),
+                (3, 1, 1, 8),
             ),
-            ("projection", |e| acacia_tilemap2d_set_projection(e, 2), (2, 0, 1, 8)),
+            ("projection", |e| acacia_tilemap2d_set_projection(e, 2), (2, 1, 1, 8)),
         ];
         for (setting, write, codes) in writes {
             let revision = live(entity, tilemap_2d_revision);
@@ -144,7 +144,7 @@ fn every_layout_setter_moves_the_live_tilemap_and_refuses_unknown_codes() {
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "stagger index 2 is not below 2");
-        assert_eq!(layout_codes(entity), (2, 0, 1, 8));
+        assert_eq!(layout_codes(entity), (2, 1, 1, 8));
         assert_eq!(
             live(entity, tilemap_2d_revision),
             revision,
@@ -181,14 +181,14 @@ fn deferred_layout_writes_read_back_and_land_at_the_flush() {
         begin_script_overlay();
 
         assert_eq!(acacia_tilemap2d_set_projection(entity, 3), StatusCode::Ok);
-        assert_eq!(acacia_tilemap2d_set_stagger_axis(entity, 0), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_stagger_axis(entity, 1), StatusCode::Ok);
         assert_eq!(acacia_tilemap2d_set_stagger_index(entity, 1), StatusCode::Ok);
         assert_eq!(acacia_tilemap2d_set_hex_side_length(entity, 6), StatusCode::Ok);
         // A refusal still comes at call time.
         assert_eq!(acacia_tilemap2d_set_projection(entity, 9), StatusCode::InvalidArgument);
 
         // The calling script reads its own pending writes...
-        assert_eq!(layout_codes(entity), (3, 0, 1, 6));
+        assert_eq!(layout_codes(entity), (3, 1, 1, 6));
         // ...while the live component is untouched until the flush.
         assert_eq!(
             live_layout(entity),
@@ -215,7 +215,7 @@ fn deferred_layout_writes_read_back_and_land_at_the_flush() {
             )
         );
         assert!(live(entity, tilemap_2d_revision) > revision);
-        assert_eq!(layout_codes(entity), (3, 0, 1, 6));
+        assert_eq!(layout_codes(entity), (3, 1, 1, 6));
     })
     .expect("no world is bound");
     reset_dispatch_state();
@@ -299,7 +299,7 @@ fn layout_getters_report_every_projection_and_the_stagger() {
     enter_world(&mut world, |_| {
         let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![open_def()]);
         let entity = spawn_tilemap(tileset, UVec2::new(2, 2), vec![TileCell2D::EMPTY; 4]);
-        assert_eq!(read_u8(|out| acacia_tilemap2d_get_stagger_axis(entity, out)), 1);
+        assert_eq!(read_u8(|out| acacia_tilemap2d_get_stagger_axis(entity, out)), 0);
         assert_eq!(read_u8(|out| acacia_tilemap2d_get_stagger_index(entity, out)), 0);
 
         for (projection, code) in [(TilemapProjection::Staggered, 2), (TilemapProjection::Hexagonal, 3)] {
@@ -311,7 +311,7 @@ fn layout_getters_report_every_projection_and_the_stagger() {
             tilemap.set_stagger_index(TilemapStaggerIndex::Even);
             tilemap.set_hex_side_length(6);
         });
-        assert_eq!(read_u8(|out| acacia_tilemap2d_get_stagger_axis(entity, out)), 0);
+        assert_eq!(read_u8(|out| acacia_tilemap2d_get_stagger_axis(entity, out)), 1);
         assert_eq!(read_u8(|out| acacia_tilemap2d_get_stagger_index(entity, out)), 1);
         let mut side = Slot::new(u32::MAX);
         assert_eq!(acacia_tilemap2d_get_hex_side_length(entity, side.out()), StatusCode::Ok);

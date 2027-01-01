@@ -34,11 +34,11 @@ fn spawn_zone(world: &mut World, profile: ZoneProfile, weight: f32) {
     world.add_component(
         zone,
         Zone3D::default()
-            .with_shape(ZoneShape3D::Box {
-                size: Vector3::splat(10.0),
-            })
+            .with_shape(ZoneShape3D::cuboid(Vector3::splat(10.0)))
+            .unwrap()
             .with_weight(weight)
-            .with_layers(1)
+            .unwrap()
+            .with_layers(acacia_zone::ZoneLayerMask::new(1))
             .with_profile(loaded(profile)),
     );
     world.add_component(

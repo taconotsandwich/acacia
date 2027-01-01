@@ -17,7 +17,7 @@ fn sky(name: &str, luminance: f32) -> SkyCubemap {
         positive_z: face(name, "pz"),
         negative_z: face(name, "nz"),
         luminance,
-        rotation: 45.0,
+        rotation: 0.75,
     }
 }
 
@@ -116,11 +116,11 @@ fn changing_only_rotation_updates_the_authored_renderer_source() {
     let entity = spawn_sky(&mut app, sky("rotated", 2.0));
     app.update();
     let before = authored(&app).unwrap();
-    app.world.get_component_mut::<SkyCubemap>(entity).unwrap().rotation = 90.0;
+    app.world.get_component_mut::<SkyCubemap>(entity).unwrap().rotation = 1.5;
     app.update();
     let after = authored(&app).unwrap();
     assert_eq!(before.faces, after.faces);
     assert_eq!(before.luminance, after.luminance);
-    assert_eq!(after.rotation, 90.0);
+    assert_eq!(after.rotation, 1.5);
     assert_ne!(before, after);
 }

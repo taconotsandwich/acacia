@@ -639,3 +639,9 @@ params = [
     { name = "out_found", type = "*mut u8" },
 ]
 doc = "Cast a ray in the grid's local space, cells of cell_size, through a TileData3D handle, finding the first cell that holds a tile within max_distance. Writes like acacia_tilemap3d_raycast."
+
+[[functions]]
+name = "acacia_tilemap3d_last_error"
+returns = "u8"
+params = []
+doc = "The TilemapBoundsError3D the last call on this thread failed with, or 255 when there is none."

@@ -142,8 +142,8 @@ pub(crate) fn checked_neighbors_3d(
             let flat = IVec2::new(cell.x, cell.z);
             let near = if stagger.shifts(stagger.line(flat)) { 0 } else { -1 };
             let deltas = match stagger.axis {
-                TilemapStaggerAxis::Y => [(1, 0), (near + 1, -1), (near, -1), (-1, 0), (near, 1), (near + 1, 1)],
                 TilemapStaggerAxis::X => [(1, near), (0, -1), (-1, near), (-1, near + 1), (0, 1), (1, near + 1)],
+                _ => [(1, 0), (near + 1, -1), (near, -1), (-1, 0), (near, 1), (near + 1, 1)],
             };
             let mut ring = [None; 8];
             for (slot, &(dx, dz)) in deltas.iter().enumerate() {

@@ -11,11 +11,10 @@
 //! `tests/integration/main.rs` asserts it names every export this crate
 //! declares.
 
-use acacia_core::engine::{ToGlam, ToScript};
-use std::fmt::Display;
-
 use acacia_core::AssetId;
-use acacia_environment::{Atmosphere, SkyCubemap};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_environment::engine::AtmosphereFields;
+use acacia_environment::{Atmosphere, InvalidAtmosphere, InvalidSkyCubemap, SkyCubemap};
 use acacia_ffi_abi::{In, Out};
 use acacia_scripting_core::scripted_component::{ScriptedComponent, get_component, set_component};
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
@@ -90,17 +89,22 @@ impl From<&Atmosphere> for FfiAtmosphere {
     }
 }
 
-impl From<FfiAtmosphere> for Atmosphere {
-    fn from(data: FfiAtmosphere) -> Self {
-        Self::default()
-            .with_sea_level(data.sea_level)
-            .with_planet_radius(data.planet_radius)
-            .with_thickness(data.thickness)
-            .with_rayleigh(vec3(data.rayleigh).to_script())
-            .with_mie(vec3(data.mie).to_script())
-            .with_ozone(vec3(data.ozone).to_script())
-            .with_haze(data.haze)
-            .with_ground_albedo(vec3(data.ground_albedo).to_script())
+impl TryFrom<FfiAtmosphere> for Atmosphere {
+    type Error = InvalidAtmosphere;
+
+    /// The component `data` describes, checked the way a scene load checks it.
+    fn try_from(data: FfiAtmosphere) -> Result<Self, Self::Error> {
+        AtmosphereFields {
+            sea_level: data.sea_level,
+            planet_radius: data.planet_radius,
+            thickness: data.thickness,
+            rayleigh: vec3(data.rayleigh).to_script(),
+            mie: vec3(data.mie).to_script(),
+            ozone: vec3(data.ozone).to_script(),
+            haze: data.haze,
+            ground_albedo: vec3(data.ground_albedo).to_script(),
+        }
+        .try_into()
     }
 }
 
@@ -142,8 +146,11 @@ impl From<&SkyCubemap> for FfiSkyCubemap {
     }
 }
 
-impl From<FfiSkyCubemap> for SkyCubemap {
-    fn from(data: FfiSkyCubemap) -> Self {
+impl TryFrom<FfiSkyCubemap> for SkyCubemap {
+    type Error = InvalidSkyCubemap;
+
+    /// The component `data` describes, checked the way a scene load checks it.
+    fn try_from(data: FfiSkyCubemap) -> Result<Self, Self::Error> {
         Self::default()
             .with_positive_x(asset_id(data.positive_x))
             .with_negative_x(asset_id(data.negative_x))
@@ -151,15 +158,9 @@ impl From<FfiSkyCubemap> for SkyCubemap {
             .with_negative_y(asset_id(data.negative_y))
             .with_positive_z(asset_id(data.positive_z))
             .with_negative_z(asset_id(data.negative_z))
-            .with_luminance(data.luminance)
+            .with_luminance(data.luminance)?
             .with_rotation(data.rotation)
     }
-}
-
-/// The component `data` describes, once `validate` accepts it.
-fn checked<F, C: From<F>, E: Display>(data: F, validate: impl FnOnce(&C) -> Result<(), E>) -> Result<C, E> {
-    let component = C::from(data);
-    validate(&component).map(|()| component)
 }
 
 /// Read the entity's [`Atmosphere`] into `out_data`.
@@ -174,11 +175,7 @@ pub extern "C" fn acacia_environment_atmosphere_get(entity: FfiEntity, out_data:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_atmosphere_set(entity: FfiEntity, data: In<'_, FfiAtmosphere>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        set_component(entity, data, |data| {
-            checked(data, acacia_environment::engine::validate_atmosphere)
-        })
-    })
+    acacia_ffi_abi::guard(|| set_component(entity, data, Atmosphere::try_from))
 }
 
 /// Read the entity's [`SkyCubemap`] into `out_data`.
@@ -196,11 +193,7 @@ pub extern "C" fn acacia_environment_sky_cubemap_get(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_sky_cubemap_set(entity: FfiEntity, data: In<'_, FfiSkyCubemap>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        set_component(entity, data, |data| {
-            checked(data, acacia_environment::engine::validate_sky_cubemap)
-        })
-    })
+    acacia_ffi_abi::guard(|| set_component(entity, data, SkyCubemap::try_from))
 }
 
 acacia_scripting_core::domain_ffi_exports! {

@@ -109,7 +109,7 @@ public sealed class TileData2D : IDisposable
             data.ResizeBounds(bounds);
             return;
         }
-        ThrowIfFailed(
+        ThrowIfBoundsFailed(
             NativeMethods.acacia_tilemap2d_tile_data_resize_bounds(
                 _handle,
                 bounds.Position.X,
@@ -131,7 +131,7 @@ public sealed class TileData2D : IDisposable
             data.CompressBounds();
             return;
         }
-        ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_data_compress_bounds(_handle));
+        ThrowIfBoundsFailed(NativeMethods.acacia_tilemap2d_tile_data_compress_bounds(_handle));
     }
 
     /// <summary>The cell value, <see cref="TileCell2D.Empty"/> for an empty
@@ -171,7 +171,7 @@ public sealed class TileData2D : IDisposable
             data.SetTile(cell, tile);
             return;
         }
-        ThrowIfFailed(
+        ThrowIfBoundsFailed(
             NativeMethods.acacia_tilemap2d_tile_data_set_tile(
                 _handle,
                 cell.X,
@@ -210,6 +210,9 @@ public sealed class TileData2D : IDisposable
         if (_disposed || (_handle == 0 && _editorData is null))
             throw new ObjectDisposedException(nameof(TileData2D));
     }
+
+    private static void ThrowIfBoundsFailed(StatusCode status) =>
+        TilemapBoundsException2D.ThrowIfFailed(status, "Native TileData2D call failed");
 
     private static void ThrowIfFailed(StatusCode status) =>
         NativeErrors.ThrowIfFailed(status, "Native TileData2D call failed");

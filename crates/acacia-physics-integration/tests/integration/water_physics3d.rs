@@ -33,7 +33,8 @@ fn floating_app() -> App {
 
 fn still_water(app: &mut App) {
     let water = app.world.spawn();
-    app.world.insert(water, WaterSurface::default().with_wind_speed(0.0));
+    app.world
+        .insert(water, WaterSurface::default().with_wind_speed(0.0).unwrap());
     app.world.insert(water, WorldTransform3D::identity());
 }
 
@@ -62,8 +63,14 @@ fn raft(app: &mut App, mass: f32, position: Vec3) -> Entity {
             .with_local_position(position.to_script())
             .to_world(),
     );
-    app.world
-        .insert(body, Buoyancy::default().with_size(size.to_script()).with_drag(4.0));
+    app.world.insert(
+        body,
+        Buoyancy::default()
+            .with_size(size.to_script())
+            .unwrap()
+            .with_drag(4.0)
+            .unwrap(),
+    );
     body
 }
 

@@ -291,7 +291,7 @@ public sealed partial class Tilemap3D : Component3D
     public void SetTile(Vector3Int cell, int tileId, CellOrientation orientation = default)
     {
         CellValues.RequireTileId(tileId);
-        ThrowIfFailed(
+        ThrowIfBoundsFailed(
             NativeMethods.acacia_tilemap3d_set_tile(Entity, cell.X, cell.Y, cell.Z, tileId, (byte)orientation.Index)
         );
     }
@@ -316,7 +316,7 @@ public sealed partial class Tilemap3D : Component3D
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="set"/> or
     /// <paramref name="terrain"/> is negative or out of range for the loaded
     /// tileset.</exception>
-    /// <exception cref="InvalidOperationException">The tileset is not loaded,
+    /// <exception cref="AutoTileException">The tileset is not loaded,
     /// the set has no tile for the terrain, or growing the bounds fails.</exception>
     public unsafe void SetAutoTile(Vector3Int cell, int set, int terrain)
     {
@@ -346,7 +346,7 @@ public sealed partial class Tilemap3D : Component3D
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="set"/> or
     /// <paramref name="terrain"/> is negative or out of range for the loaded
     /// tileset.</exception>
-    /// <exception cref="InvalidOperationException">The tileset is not loaded,
+    /// <exception cref="AutoTileException">The tileset is not loaded,
     /// the set has no tile for the terrain, or growing the bounds fails.</exception>
     public unsafe void SetAutoTiles(ReadOnlySpan<Vector3Int> cells, int set, int terrain)
     {
@@ -421,7 +421,7 @@ public sealed partial class Tilemap3D : Component3D
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="set"/> is
     /// negative or out of range for the loaded tileset.</exception>
-    /// <exception cref="InvalidOperationException">The tileset is not loaded or
+    /// <exception cref="AutoTileException">The tileset is not loaded or
     /// the native call fails.</exception>
     public unsafe void EraseAutoTile(Vector3Int cell, int set)
     {
@@ -448,7 +448,7 @@ public sealed partial class Tilemap3D : Component3D
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="set"/> is
     /// negative or out of range for the loaded tileset.</exception>
-    /// <exception cref="InvalidOperationException">The tileset is not loaded or
+    /// <exception cref="AutoTileException">The tileset is not loaded or
     /// the native call fails.</exception>
     public unsafe void EraseAutoTiles(ReadOnlySpan<Vector3Int> cells, int set)
     {
@@ -511,7 +511,7 @@ public sealed partial class Tilemap3D : Component3D
     public void BoxFill(BoundsInt area, int tileId, CellOrientation orientation = default)
     {
         CellValues.RequireTileId(tileId);
-        ThrowIfFailed(
+        ThrowIfBoundsFailed(
             NativeMethods.acacia_tilemap3d_box_fill(
                 Entity,
                 area.Position.X,
@@ -540,8 +540,9 @@ public sealed partial class Tilemap3D : Component3D
         }
     }
 
-    /// <summary>Replace <paramref name="results"/> with the cells that hold a tile.</summary>
-    public unsafe void GetUsedCells(List<Vector3Int> results)
+    /// <summary>Replace <paramref name="results"/> with the cells that hold a tile
+    /// and return how many there are.</summary>
+    public unsafe int GetUsedCells(List<Vector3Int> results)
     {
         ArgumentNullException.ThrowIfNull(results);
         int count;
@@ -549,12 +550,12 @@ public sealed partial class Tilemap3D : Component3D
         int[] cells = new int[count * 3];
         fixed (int* ptr = cells)
             ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_used_cells(Entity, (IntPtr)ptr, count, (IntPtr)(&count)));
-        CellValues.Fill(results, cells, count);
+        return CellValues.Fill(results, cells, count);
     }
 
     /// <summary>Replace <paramref name="results"/> with the cells that hold
-    /// <paramref name="tileId"/>.</summary>
-    public unsafe void GetUsedCellsByTile(int tileId, List<Vector3Int> results)
+    /// <paramref name="tileId"/> and return how many there are.</summary>
+    public unsafe int GetUsedCellsByTile(int tileId, List<Vector3Int> results)
     {
         ThrowIfNegativeTileId(tileId);
         ArgumentNullException.ThrowIfNull(results);
@@ -573,14 +574,14 @@ public sealed partial class Tilemap3D : Component3D
                     (IntPtr)(&count)
                 )
             );
-        CellValues.Fill(results, cells, count);
+        return CellValues.Fill(results, cells, count);
     }
 
     /// <summary>The most cells <see cref="Neighbors"/> lists.</summary>
     private const int MaxNeighbors = 10;
 
     /// <summary>Replace <paramref name="results"/> with the cells around
-    /// <paramref name="cell"/>.</summary>
+    /// <paramref name="cell"/> and return how many there are.</summary>
     /// <remarks>
     /// The cells sharing a face come first: the ones beside it in its layer,
     /// counter-clockwise seen from above from +X, then the one above and the
@@ -589,7 +590,7 @@ public sealed partial class Tilemap3D : Component3D
     /// edges; hexagonal cells six and none. Pure math: cells outside
     /// <see cref="CellBounds"/> are listed.
     /// </remarks>
-    public unsafe void Neighbors(Vector3Int cell, List<Vector3Int> results)
+    public unsafe int Neighbors(Vector3Int cell, List<Vector3Int> results)
     {
         ArgumentNullException.ThrowIfNull(results);
         int* cells = stackalloc int[MaxNeighbors * 3];
@@ -605,7 +606,7 @@ public sealed partial class Tilemap3D : Component3D
                 (IntPtr)(&count)
             )
         );
-        CellValues.Fill(results, new ReadOnlySpan<int>(cells, MaxNeighbors * 3), count);
+        return CellValues.Fill(results, new ReadOnlySpan<int>(cells, MaxNeighbors * 3), count);
     }
 
     /// <summary>Cell containing the world position.</summary>
@@ -838,6 +839,9 @@ public sealed partial class Tilemap3D : Component3D
         if (tileId < 0)
             throw new ArgumentOutOfRangeException(nameof(tileId), tileId, "Tile id must be a tileset index.");
     }
+
+    private static void ThrowIfBoundsFailed(StatusCode status) =>
+        TilemapBoundsException3D.ThrowIfFailed(status, "Native Tilemap3D call failed");
 
     private static void ThrowIfFailed(StatusCode status) =>
         NativeErrors.ThrowIfFailed(status, "Native Tilemap3D call failed");

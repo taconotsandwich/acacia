@@ -725,7 +725,7 @@ const _: () = {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiZoneContributionHeader {
-    pub source: FfiEntity,
+    pub entity: FfiEntity,
     pub profile_id: [u8; 16],
     pub resolved_weight: f64,
     pub factor: f32,
@@ -740,7 +740,7 @@ pub struct FfiZoneContributionHeader {
 }
 const _: () = {
     assert!(core::mem::size_of::<FfiZoneContributionHeader>() == 56);
-    assert!(core::mem::offset_of!(FfiZoneContributionHeader, source) == 0);
+    assert!(core::mem::offset_of!(FfiZoneContributionHeader, entity) == 0);
     assert!(core::mem::offset_of!(FfiZoneContributionHeader, profile_id) == 8);
     assert!(core::mem::offset_of!(FfiZoneContributionHeader, resolved_weight) == 24);
     assert!(core::mem::offset_of!(FfiZoneContributionHeader, factor) == 32);
@@ -757,7 +757,7 @@ const _: () = {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiZoneHit {
-    pub source: FfiEntity,
+    pub entity: FfiEntity,
     pub profile_id: [u8; 16],
     pub factor: f32,
     pub priority: i32,
@@ -769,7 +769,7 @@ pub struct FfiZoneHit {
 }
 const _: () = {
     assert!(core::mem::size_of::<FfiZoneHit>() == 40);
-    assert!(core::mem::offset_of!(FfiZoneHit, source) == 0);
+    assert!(core::mem::offset_of!(FfiZoneHit, entity) == 0);
     assert!(core::mem::offset_of!(FfiZoneHit, profile_id) == 8);
     assert!(core::mem::offset_of!(FfiZoneHit, factor) == 24);
     assert!(core::mem::offset_of!(FfiZoneHit, priority) == 28);

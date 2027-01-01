@@ -22,7 +22,7 @@ public sealed class ZoneProfileAsset : Asset, IDisposable
         get
         {
             if (_disposed)
-                throw new ZoneError(ZoneErrorCode.StaleHandle, "Zone profile was disposed.");
+                throw new ZoneException(ZoneErrorCode.StaleHandle, "Zone profile was disposed.");
             if (_handle == 0)
             {
                 unsafe
@@ -58,7 +58,7 @@ public sealed class ZoneProfileAsset : Asset, IDisposable
                 return status;
             }
         );
-        return presence == 0 ? null : ZoneError.Translate(() => SettingBlock.Decode(schema, bytes));
+        return presence == 0 ? null : ZoneException.Translate(() => SettingBlock.Decode(schema, bytes));
     }
 
     public T? Get<T>(ZoneType<T> type)

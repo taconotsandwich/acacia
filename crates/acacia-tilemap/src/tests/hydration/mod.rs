@@ -1,5 +1,4 @@
 use super::*;
-use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, RectInt, Vector2Int};
 use acacia_ecs::World;
 use acacia_loader::Handle;
@@ -23,13 +22,9 @@ fn make_loaded_tile_data_handle(bounds: RectInt, tiles: Vec<TileCell2D>) -> Hand
 
 /// A tilemap as a node file loads it: no bounds until hydration.
 fn unhydrated_tilemap(tile_data: Handle<TileData2D>) -> Tilemap2D {
-    Tilemap2D::empty(
-        Handle::<Tileset2D>::new(AssetId::new()),
-        tile_data,
-        RectInt::default(),
-        SortLayer::new(0),
-        SortOrder::new(0),
-    )
+    Tilemap2D::default()
+        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data(tile_data)
 }
 
 fn register_components(world: &mut World) {
@@ -63,13 +58,11 @@ fn hydration_replaces_placeholder_bounds() {
     let entity = world.spawn();
     world.add_component(
         entity,
-        Tilemap2D::empty(
-            Handle::<Tileset2D>::new(AssetId::new()),
-            handle,
-            rect(0, 0, 2, 2),
-            SortLayer::new(0),
-            SortOrder::new(0),
-        ),
+        Tilemap2D::default()
+            .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
+            .with_tile_data(handle)
+            .with_cell_bounds(rect(0, 0, 2, 2))
+            .unwrap(),
     );
 
     hydrate_tilemap_2d_tiles_system(&mut world);
@@ -180,30 +173,26 @@ fn matches_tile_data_requires_matching_bounds_and_tiles() {
 
     let tiles = (0..4).map(TileCell2D::new).collect::<Vec<_>>();
     let data = tile_data(rect(0, 0, 2, 2), tiles.clone());
-    let matching = Tilemap2D::with_tiles(
-        Handle::<Tileset2D>::new(AssetId::new()),
-        Handle::new(AssetId::new()),
-        rect(0, 0, 2, 2),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        tiles,
-    )
-    .unwrap();
+    let matching = Tilemap2D::default()
+        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(TileData2D::new(rect(0, 0, 2, 2), tiles).unwrap());
     assert!(matching.matches_tile_data(&data));
 
-    let different_tiles = Tilemap2D::with_tiles(
-        Handle::<Tileset2D>::new(AssetId::new()),
-        Handle::new(AssetId::new()),
-        rect(0, 0, 2, 2),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        vec![
-            TileCell2D::new(9),
-            TileCell2D::new(1),
-            TileCell2D::new(2),
-            TileCell2D::new(3),
-        ],
-    )
-    .unwrap();
+    let different_tiles = Tilemap2D::default()
+        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(
+            TileData2D::new(
+                rect(0, 0, 2, 2),
+                vec![
+                    TileCell2D::new(9),
+                    TileCell2D::new(1),
+                    TileCell2D::new(2),
+                    TileCell2D::new(3),
+                ],
+            )
+            .unwrap(),
+        );
     assert!(!different_tiles.matches_tile_data(&data));
 }

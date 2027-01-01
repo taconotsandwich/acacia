@@ -186,7 +186,7 @@ fn a_voice_heard_through_a_door_reads_its_route() {
 
     let kitchen_at = Vec3::new(10.0, 0.0, 0.0);
     let ball = |center, radius| {
-        ZoneGeometry3D::prepare(&ZoneShape3D::Sphere { radius }, center, Quat::IDENTITY, Vec3::ONE).unwrap()
+        ZoneGeometry3D::prepare(&ZoneShape3D::sphere(radius), center, Quat::IDENTITY, Vec3::ONE).unwrap()
     };
     let room = |name: &str, center| {
         (

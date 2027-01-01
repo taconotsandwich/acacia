@@ -28483,6 +28483,150 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Read the tint, group and layers of an entity's GizmoRenderer2D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_gizmos_renderer2d_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_gizmos_renderer2d_get_native(Entity entity, IntPtr out_data);
+
+    internal static StatusCode acacia_gizmos_renderer2d_get(Entity entity, IntPtr out_data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_gizmos_renderer2d_get_native(entity, out_data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_gizmos_renderer2d_get_native(entity, out_data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_gizmos_renderer2d_get", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Replace the tint, group and layers of an entity's GizmoRenderer2D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_gizmos_renderer2d_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_gizmos_renderer2d_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_gizmos_renderer2d_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_gizmos_renderer2d_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_gizmos_renderer2d_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_gizmos_renderer2d_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Replace what an entity's GizmoRenderer2D draws with an encoded gizmo command stream.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_gizmos_renderer2d_set_gizmo")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_gizmos_renderer2d_set_gizmo_native(Entity entity, IntPtr data, nuint len);
+
+    internal static StatusCode acacia_gizmos_renderer2d_set_gizmo(Entity entity, IntPtr data, nuint len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_gizmos_renderer2d_set_gizmo_native(entity, data, len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_gizmos_renderer2d_set_gizmo_native(entity, data, len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_gizmos_renderer2d_set_gizmo", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Read the tint, group and layers of an entity's GizmoRenderer3D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_gizmos_renderer3d_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_gizmos_renderer3d_get_native(Entity entity, IntPtr out_data);
+
+    internal static StatusCode acacia_gizmos_renderer3d_get(Entity entity, IntPtr out_data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_gizmos_renderer3d_get_native(entity, out_data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_gizmos_renderer3d_get_native(entity, out_data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_gizmos_renderer3d_get", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Replace the tint, group and layers of an entity's GizmoRenderer3D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_gizmos_renderer3d_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_gizmos_renderer3d_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_gizmos_renderer3d_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_gizmos_renderer3d_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_gizmos_renderer3d_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_gizmos_renderer3d_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Replace what an entity's GizmoRenderer3D draws with an encoded gizmo command stream.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_gizmos_renderer3d_set_gizmo")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_gizmos_renderer3d_set_gizmo_native(Entity entity, IntPtr data, nuint len);
+
+    internal static StatusCode acacia_gizmos_renderer3d_set_gizmo(Entity entity, IntPtr data, nuint len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_gizmos_renderer3d_set_gizmo_native(entity, data, len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_gizmos_renderer3d_set_gizmo_native(entity, data, len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_gizmos_renderer3d_set_gizmo", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
     /// <summary>Copy the current backend, selected-adapter, topology, capability, and selection-diagnostic snapshot as UTF-8 JSON. Returns bytes written, a negative required length, or i32::MIN on error.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_snapshot")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -48988,6 +49132,54 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
+    /// <summary>The Terrain3DError the last settings write on this thread failed with, or 255 when there is none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_terrain3d_last_error_native();
+
+    internal static byte acacia_terrain3d_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain3d_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain3d_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_last_error", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
+    /// <summary>The TerrainTileError the last tile call on this thread failed with, or 255 when there is none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_tile_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_terrain3d_tile_last_error_native();
+
+    internal static byte acacia_terrain3d_tile_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain3d_tile_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain3d_tile_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_tile_last_error", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_spline_detail")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -49816,6 +50008,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_test_world_attach", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+    /// <summary>The Terrain2DError the last terrain call on this thread failed with, or 255 when there is none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_terrain2d_last_error_native();
+
+    internal static byte acacia_terrain2d_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain2d_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain2d_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_last_error", __ffiStart);
         }
     }
 
@@ -51618,6 +51834,30 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>The TilemapBoundsError2D the last call on this thread failed with, or 255 when there is none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_tilemap2d_last_error_native();
+
+    internal static byte acacia_tilemap2d_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_last_error", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
     /// <summary>Read the cell bounds of an entity's Tilemap3D into six i32s: the min cell, then the size. During deferred dispatch this reads the committed bounds.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_get_cell_bounds")]
@@ -53007,6 +53247,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap3d_tile_data_raycast", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>The TilemapBoundsError3D the last call on this thread failed with, or 255 when there is none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_tilemap3d_last_error_native();
+
+    internal static byte acacia_tilemap3d_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_last_error", __ffiStart);
         }
     }
 

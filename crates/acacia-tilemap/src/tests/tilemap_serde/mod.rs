@@ -1,6 +1,6 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::Vector2Int;
+use acacia_core::{RectInt, Vector2Int};
 use acacia_ecs::World;
 
 #[test]
@@ -13,13 +13,13 @@ fn descriptor_round_trips() {
     let tileset_id = AssetId::new();
     let tile_data_id = AssetId::new();
     let e = world.spawn();
-    let m = Tilemap2D::empty(
-        Handle::<Tileset2D>::new(tileset_id),
-        Handle::<TileData2D>::new(tile_data_id),
-        RectInt::new(Vector2Int::new(-4, 2), Vector2Int::new(64, 32)),
-        SortLayer::new(2),
-        SortOrder::new(-3),
-    );
+    let m = Tilemap2D::default()
+        .with_tileset(Handle::<Tileset2D>::new(tileset_id))
+        .with_tile_data(Handle::<TileData2D>::new(tile_data_id))
+        .with_cell_bounds(RectInt::new(Vector2Int::new(-4, 2), Vector2Int::new(64, 32)))
+        .unwrap()
+        .with_sort_layer(SortLayer::new(2))
+        .with_sort_order(SortOrder::new(-3));
     world.add_component(e, m);
 
     let d = registry.get_by_name(SCHEMA_NAME).unwrap();
@@ -63,17 +63,15 @@ fn projection_and_stagger_round_trip_under_their_canonical_names() {
         register_tilemap_2d_descriptor(&mut registry);
 
         let e = world.spawn();
-        let m = Tilemap2D::empty(
-            Handle::<Tileset2D>::new(AssetId::new()),
-            Handle::<TileData2D>::new(AssetId::new()),
-            RectInt::new(Vector2Int::ZERO, Vector2Int::new(8, 8)),
-            SortLayer::new(0),
-            SortOrder::new(0),
-        )
-        .with_projection(projection)
-        .with_stagger_axis(axis)
-        .with_stagger_index(stagger_index)
-        .with_hex_side_length(hex_side_length);
+        let m = Tilemap2D::default()
+            .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
+            .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+            .with_cell_bounds(RectInt::new(Vector2Int::ZERO, Vector2Int::new(8, 8)))
+            .unwrap()
+            .with_projection(projection)
+            .with_stagger_axis(axis)
+            .with_stagger_index(stagger_index)
+            .with_hex_side_length(hex_side_length);
         world.add_component(e, m);
 
         let d = registry.get_by_name(SCHEMA_NAME).unwrap();
@@ -356,18 +354,14 @@ fn a_hexagonal_tilemap_keeps_its_tint_through_a_round_trip() {
 
     let color = Color::new(0.5, 0.25, 1.0, 0.75);
     let palette = [Color::WHITE, Color::new(1.0, 0.0, 0.0, 1.0)];
-    let mut m = Tilemap2D::empty(
-        Handle::<Tileset2D>::new(AssetId::new()),
-        Handle::<TileData2D>::new(AssetId::new()),
-        RectInt::default(),
-        SortLayer::new(0),
-        SortOrder::new(0),
-    )
-    .with_projection(TilemapProjection::Hexagonal)
-    .with_stagger_axis(TilemapStaggerAxis::X)
-    .with_stagger_index(TilemapStaggerIndex::Even)
-    .with_hex_side_length(12);
-    m.set_color(color).unwrap();
+    let mut m = Tilemap2D::default()
+        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_projection(TilemapProjection::Hexagonal)
+        .with_stagger_axis(TilemapStaggerAxis::X)
+        .with_stagger_index(TilemapStaggerIndex::Even)
+        .with_hex_side_length(12);
+    m.set_color(color);
     m.set_tint_palette(&palette).unwrap();
     let e = world.spawn();
     world.add_component(e, m);
@@ -422,14 +416,10 @@ fn color_and_tint_palette_round_trip() {
         Color::new(1.0, 0.0, 0.0, 1.0),
         Color::new(0.0, 0.5, 0.0, 0.5),
     ];
-    let mut m = Tilemap2D::empty(
-        Handle::<Tileset2D>::new(AssetId::new()),
-        Handle::<TileData2D>::new(AssetId::new()),
-        RectInt::default(),
-        SortLayer::new(0),
-        SortOrder::new(0),
-    );
-    m.set_color(color).unwrap();
+    let mut m = Tilemap2D::default()
+        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()));
+    m.set_color(color);
     m.set_tint_palette(&palette).unwrap();
     let e = world.spawn();
     world.add_component(e, m);
@@ -535,14 +525,10 @@ fn auto_tile_seed_defaults_to_zero_when_absent_and_round_trips() {
     assert_eq!(world.get_component::<Tilemap2D>(e0).unwrap().auto_tile_seed(), 0);
 
     let e1 = world.spawn();
-    let seeded = Tilemap2D::empty(
-        Handle::<Tileset2D>::new(AssetId::NIL),
-        Handle::<TileData2D>::new(AssetId::NIL),
-        RectInt::default(),
-        SortLayer::new(0),
-        SortOrder::new(0),
-    )
-    .with_auto_tile_seed(0xDEAD_BEEF_CAFE_BABE);
+    let seeded = Tilemap2D::default()
+        .with_tileset(Handle::<Tileset2D>::new(AssetId::NIL))
+        .with_tile_data(Handle::<TileData2D>::new(AssetId::NIL))
+        .with_auto_tile_seed(0xDEAD_BEEF_CAFE_BABE);
     world.add_component(e1, seeded);
     let encoded = (d.serialize_fn.as_ref().unwrap())(&world, e1).unwrap().unwrap();
     let e2 = world.spawn();

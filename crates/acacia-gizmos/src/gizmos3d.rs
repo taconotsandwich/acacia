@@ -9,7 +9,6 @@ use crate::recorder::{
     style_with_duration, style_with_group, style_with_join, style_with_line_style, style_with_line_width,
 };
 use crate::retained::RetainedGizmo3D;
-use crate::stream::GizmoBatchTransform;
 use crate::style::{GizmoCap, GizmoDepthMode, GizmoGroup, GizmoLineJoin, GizmoLineStyle, GizmoMarkerShape, GizmoStyle};
 use crate::tessellate::{self, TessellateTarget};
 
@@ -140,15 +139,8 @@ impl Gizmos3D {
     where
         F: FnOnce(&mut TessellateTarget<'_>),
     {
-        self.recorder.emit(|batch, style, matrix, is_2d| {
-            let mut ctx = TessellateTarget {
-                batch,
-                style,
-                matrix,
-                is_2d,
-            };
-            draw(&mut ctx);
-        });
+        self.recorder
+            .emit(|batch, style, matrix, is_2d| tessellate::record(batch, style, matrix, is_2d, draw));
     }
 
     /// Draw a filled 3D triangle with vertices `a`, `b`, `c`.
@@ -236,7 +228,7 @@ impl Gizmos3D {
                 ctx,
                 pose.position.to_glam(),
                 pose.rotation.to_glam(),
-                size.to_glam() * pose.scale.to_glam(),
+                size.to_glam() * pose.scale.to_glam().abs(),
                 false,
                 color,
             );
@@ -250,7 +242,7 @@ impl Gizmos3D {
                 ctx,
                 pose.position.to_glam(),
                 pose.rotation.to_glam(),
-                size.to_glam() * pose.scale.to_glam(),
+                size.to_glam() * pose.scale.to_glam().abs(),
                 true,
                 color,
             );
@@ -395,28 +387,14 @@ impl Gizmos3D {
     /// Record a deferred world-space 3D label with an explicit pixel font size.
     pub fn label(&mut self, position: Vector3, text: impl Into<String>, color: Color, font_size_px: f32) {
         let text = text.into();
-        let font_size_px = font_size_px.max(1.0);
         self.emit_target(|ctx| tessellate::push_label(ctx, position.to_glam(), text, color, font_size_px));
     }
 
-    /// Stamp a [`RetainedGizmo3D`] at `pose` using the current style group, tint, and matrix.
+    /// Stamp a [`RetainedGizmo3D`] at `pose`. Each shape keeps the style it was
+    /// recorded with; the current style gives the group and duration, multiplies
+    /// the color and sets the layers.
     pub fn stamp(&mut self, pose: NodePose3D, gizmo: &RetainedGizmo3D) {
-        if gizmo.is_empty() {
-            return;
-        }
-        let pose_mat = pose.to_matrix().to_glam();
-        self.recorder.emit(|batch, style, mat, _| {
-            batch.extend_filtered(
-                &gizmo.batch,
-                &GizmoBatchTransform {
-                    matrix: mat * pose_mat,
-                    tint: Some(style.color),
-                    layer_override: Some(style.layer_mask.value()),
-                    is_2d_override: Some(false),
-                    ..Default::default()
-                },
-            );
-        });
+        self.recorder.stamp(pose.to_matrix().to_glam(), &gizmo.batch);
     }
 
     #[cfg(test)]
@@ -463,6 +441,9 @@ pub(crate) mod draw3d_primitive {
     }
 
     pub(crate) fn plane(ctx: &mut TessellateTarget<'_>, point: Vec3, normal: Vec3, size: f32, color: Color) {
+        if size < 0.0 {
+            return;
+        }
         let (u, v, n) = tessellate::basis_from_normal(normal);
         let h = size * 0.5;
         let corners = [
@@ -479,6 +460,9 @@ pub(crate) mod draw3d_primitive {
     }
 
     pub(crate) fn cross(ctx: &mut TessellateTarget<'_>, center: Vec3, size: f32, color: Color) {
+        if size < 0.0 {
+            return;
+        }
         let h = size * 0.5;
         let saved = ctx.style;
         ctx.style = saved.with_cap(GizmoCap::None);
@@ -489,6 +473,9 @@ pub(crate) mod draw3d_primitive {
     }
 
     pub(crate) fn axes(ctx: &mut TessellateTarget<'_>, origin: Vec3, rot: Quat, size: f32) {
+        if size < 0.0 {
+            return;
+        }
         let head = (size * 0.18).max(0.05);
         tessellate::push_arrow(
             ctx,

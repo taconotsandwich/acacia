@@ -104,10 +104,9 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                                 app.world.insert(
                                     zone,
                                     Zone3D::default()
-                                        .with_shape(ZoneShape3D::Box {
-                                            size: Vector3::splat(20.0),
-                                        })
-                                        .with_layers(1)
+                                        .with_shape(ZoneShape3D::cuboid(Vector3::splat(20.0)))
+                                        .unwrap()
+                                        .with_layers(acacia_zone::ZoneLayerMask::new(1))
                                         .with_profile(profile),
                                 );
                                 app.world.insert(
@@ -118,7 +117,9 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                                 );
                             } else {
                                 app.world.query_each_mut::<(&mut Atmosphere,), acacia_ecs::Active, ()>(
-                                    |(mut atmosphere,)| atmosphere.set_haze(if layers == 1 { 4.0 } else { 1.0 }),
+                                    |(mut atmosphere,)| {
+                                        atmosphere.set_haze(if layers == 1 { 4.0 } else { 1.0 }).unwrap()
+                                    },
                                 );
                             }
                             app.world.resource_mut::<AcaciaRenderer>().shape_for(Some(path));

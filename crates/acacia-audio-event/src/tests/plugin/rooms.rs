@@ -109,15 +109,16 @@ fn spawn_room_at(
         entity,
         Zone3D::default()
             .with_shape(shape)
+            .unwrap()
             .with_priority(priority)
-            .with_layers(ZoneLayerMask::ALL.value())
+            .with_layers(ZoneLayerMask::ALL)
             .with_profile(profile.unwrap_or_else(|| Handle::new(AssetId::NIL))),
     );
     entity
 }
 
 fn spawn_room(app: &mut App, component: AudioRoom, center: Vec3) -> Entity {
-    spawn_room_at(app, component, center, ZoneShape3D::Sphere { radius: 4.0 }, 0, None)
+    spawn_room_at(app, component, center, ZoneShape3D::sphere(4.0), 0, None)
 }
 
 fn spawn_room_2d(
@@ -139,8 +140,9 @@ fn spawn_room_2d(
         entity,
         Zone2D::default()
             .with_shape(shape)
+            .unwrap()
             .with_priority(priority)
-            .with_layers(ZoneLayerMask::ALL.value())
+            .with_layers(ZoneLayerMask::ALL)
             .with_profile(profile.unwrap_or_else(|| Handle::new(AssetId::NIL))),
     );
     entity
@@ -154,17 +156,13 @@ fn spawn_portal_at(app: &mut App, component: AudioPortal, center: Vec3, shape: Z
             .with_local_position(center.to_script())
             .to_world(),
     );
-    app.world.add_component(entity, Zone3D::default().with_shape(shape));
+    app.world
+        .add_component(entity, Zone3D::default().with_shape(shape).unwrap());
     entity
 }
 
 fn spawn_door(app: &mut App, openness: f32) -> Entity {
-    spawn_portal_at(
-        app,
-        door(openness),
-        Vec3::new(5.0, 0.0, 0.0),
-        ZoneShape3D::Sphere { radius: 1.0 },
-    )
+    spawn_portal_at(app, door(openness), Vec3::new(5.0, 0.0, 0.0), ZoneShape3D::sphere(1.0))
 }
 
 fn loaded<T: acacia_core::Asset>(value: T) -> Handle<T> {
@@ -372,7 +370,7 @@ fn route_commands_are_sent_only_when_a_route_changes() {
     assert_eq!(drain(), 0, "no rooms, no commands");
 
     let sphere_geom = |center, radius| {
-        ZoneGeometry3D::prepare(&ZoneShape3D::Sphere { radius }, center, Quat::IDENTITY, Vec3::ONE).unwrap()
+        ZoneGeometry3D::prepare(&ZoneShape3D::sphere(radius), center, Quat::IDENTITY, Vec3::ONE).unwrap()
     };
     let (hall, hall_geom) = (room("Hall"), sphere_geom(HALL, 4.0));
     let (kitchen, kitchen_geom) = (room("Kitchen"), sphere_geom(KITCHEN, 4.0));
@@ -435,14 +433,7 @@ fn reverb_app() -> App {
 fn a_room_owns_one_reverb_zone_that_follows_it() {
     let mut app = reverb_app();
     let profile = reverb_profile(&app.world, "Verb", 0.5, 0xFF, 0.0);
-    let entity = spawn_room_at(
-        &mut app,
-        room("Hall"),
-        HALL,
-        ZoneShape3D::Sphere { radius: 4.0 },
-        7,
-        Some(profile),
-    );
+    let entity = spawn_room_at(&mut app, room("Hall"), HALL, ZoneShape3D::sphere(4.0), 7, Some(profile));
     app.run_once();
     app.run_once();
     {
@@ -495,14 +486,7 @@ fn a_room_owns_one_reverb_zone_that_follows_it() {
 fn an_unknown_reverb_bus_is_reported_and_makes_no_zone() {
     let mut app = reverb_app();
     let profile = reverb_profile(&app.world, "Nowhere", 0.5, 0xFF, 0.0);
-    spawn_room_at(
-        &mut app,
-        room("Hall"),
-        HALL,
-        ZoneShape3D::Sphere { radius: 4.0 },
-        0,
-        Some(profile),
-    );
+    spawn_room_at(&mut app, room("Hall"), HALL, ZoneShape3D::sphere(4.0), 0, Some(profile));
     app.run_once();
     let audio_audio = app.world.resource::<Audio>();
     let audio = AudioState::of(&audio_audio);
@@ -528,14 +512,7 @@ fn a_listener_in_a_room_sends_to_the_room_reverb_bus() {
             )
             .unwrap();
         let profile = with_bus.then(|| reverb_profile(&app.world, "Verb", 0.5, 0xFF, 0.0));
-        spawn_room_at(
-            &mut app,
-            room("Hall"),
-            HALL,
-            ZoneShape3D::Sphere { radius: 4.0 },
-            0,
-            profile,
-        );
+        spawn_room_at(&mut app, room("Hall"), HALL, ZoneShape3D::sphere(4.0), 0, profile);
         app.run_once();
         render(&app, 9_600);
         level(&mut app)
@@ -696,7 +673,7 @@ fn a_corner_sounds_from_the_virtual_position_with_the_curve_applied() {
         &mut app,
         room("Kitchen"),
         Vec3::new(5.0, 7.0, 0.0),
-        ZoneShape3D::Sphere { radius: 3.0 },
+        ZoneShape3D::sphere(3.0),
         0,
         None,
     );
@@ -704,7 +681,7 @@ fn a_corner_sounds_from_the_virtual_position_with_the_curve_applied() {
         &mut app,
         door(1.0),
         Vec3::new(5.0, 0.0, 0.0),
-        ZoneShape3D::Sphere { radius: 0.001 },
+        ZoneShape3D::sphere(0.001),
     );
     let routed = level(&mut app);
     close(routed, at_the_virtual_position * 0.8);
@@ -746,7 +723,7 @@ fn invalid_room_and_portal_zone_setups_emit_diagnostics() {
 
     let dual = spawn_room(&mut app, room("DualZone"), HALL);
     app.world
-        .add_component(dual, Zone2D::default().with_shape(ZoneShape2D::Circle { radius: 2.0 }));
+        .add_component(dual, Zone2D::default().with_shape(ZoneShape2D::circle(2.0)).unwrap());
 
     spawn_room_at(&mut app, room("GlobalRoom"), HALL, ZoneShape3D::Global, 0, None);
     spawn_portal_at(&mut app, door(1.0), HALL, ZoneShape3D::Global);
@@ -757,10 +734,7 @@ fn invalid_room_and_portal_zone_setups_emit_diagnostics() {
             ..door(1.0)
         },
         HALL,
-        ZoneShape3D::Capsule {
-            radius: 1.0,
-            half_height: 1.0,
-        },
+        ZoneShape3D::capsule(1.0, 1.0),
     );
 
     spawn_room(&mut app, room("Hall3D"), HALL);
@@ -768,7 +742,7 @@ fn invalid_room_and_portal_zone_setups_emit_diagnostics() {
         &mut app,
         room("Yard2D"),
         Vec2::new(10.0, 0.0),
-        ZoneShape2D::Circle { radius: 4.0 },
+        ZoneShape2D::circle(4.0),
         0,
         None,
     );
@@ -781,7 +755,7 @@ fn invalid_room_and_portal_zone_setups_emit_diagnostics() {
             openness: 1.0,
         },
         Vec3::new(5.0, 0.0, 0.0),
-        ZoneShape3D::Sphere { radius: 1.0 },
+        ZoneShape3D::sphere(1.0),
     );
 
     app.run_once();
@@ -841,7 +815,7 @@ fn room_and_soft_region_compose_without_double_counting_the_room_entity() {
         &mut app,
         room("Hall"),
         HALL,
-        ZoneShape3D::Sphere { radius: 4.0 },
+        ZoneShape3D::sphere(4.0),
         0,
         Some(room_profile),
     );
@@ -850,9 +824,10 @@ fn room_and_soft_region_compose_without_double_counting_the_room_entity() {
     app.world.add_component(
         soft,
         Zone3D::default()
-            .with_shape(ZoneShape3D::Sphere { radius: 4.0 })
+            .with_shape(ZoneShape3D::sphere(4.0))
+            .unwrap()
             .with_priority(0)
-            .with_layers(ZoneLayerMask::ALL.value())
+            .with_layers(ZoneLayerMask::ALL)
             .with_profile(soft_profile),
     );
 
@@ -881,11 +856,14 @@ fn listener_2d_zone_layers_filter_reverb_and_2d_room_tones_do_not_restart() {
             ..room("Hall2D")
         },
         Vec2::ZERO,
-        ZoneShape2D::Circle { radius: 4.0 },
+        ZoneShape2D::circle(4.0),
         0,
         Some(profile_layer2),
     );
-    app.world.get_component_mut::<Zone2D>(hall).unwrap().set_layers(0b10);
+    app.world
+        .get_component_mut::<Zone2D>(hall)
+        .unwrap()
+        .set_layers(acacia_zone::ZoneLayerMask::new(0b10));
     spawn_room_2d(
         &mut app,
         AudioRoom {
@@ -893,7 +871,7 @@ fn listener_2d_zone_layers_filter_reverb_and_2d_room_tones_do_not_restart() {
             ..room("Yard2D")
         },
         Vec2::new(10.0, 0.0),
-        ZoneShape2D::Circle { radius: 4.0 },
+        ZoneShape2D::circle(4.0),
         0,
         None,
     );

@@ -27,7 +27,7 @@ internal static class ZoneNative
             int end = message.IndexOf("')", start, StringComparison.Ordinal);
             return end < 0 ? null : message[start..end];
         }
-        throw new ZoneError(code, message, typeName: Context("type"), field: Context("field"));
+        throw new ZoneException(code, message, typeName: Context("type"), field: Context("field"));
     }
 
     internal static unsafe byte[] Read(BufferCall call)
@@ -42,7 +42,7 @@ internal static class ZoneNative
         fixed (byte* ptr = bytes)
             Check(call((IntPtr)ptr, required, (IntPtr)(&required)));
         if (required != bytes.Length)
-            throw new ZoneError(ZoneErrorCode.InvalidValue, "Native zone output length changed.");
+            throw new ZoneException(ZoneErrorCode.InvalidValue, "Native zone output length changed.");
         return bytes;
     }
 }

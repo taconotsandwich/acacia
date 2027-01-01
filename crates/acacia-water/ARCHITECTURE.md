@@ -50,8 +50,8 @@ Package: `acacia-water`. Zone: runtime.
 - `Water`: the world's surfaces at the fixed step being run, a resource
   scripts read. Where surfaces overlap, the one vertically nearest the
   point answers. A batch query yields one sample per position, `None`
-  where no water covers it; `sample_many_into` appends them and counts
-  the positions with water.
+  where no water covers it; `sample_many_into` clears the list first and
+  counts the positions with water.
 - `Buoyancy`: a box in the body's frame cut into columns; each column
   pushes up with the weight of the water it displaces and drags against
   it. Only a dynamic body moves.

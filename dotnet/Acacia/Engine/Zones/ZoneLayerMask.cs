@@ -14,9 +14,9 @@ public readonly record struct ZoneLayerMask(uint Value)
 
     public static string? LayerToName(int layer) => LayerNameLookup.LayerToName(2, layer);
 
-    public static uint GetMask(int layer) => LayerNameLookup.GetMask(layer);
+    public static ZoneLayerMask GetMask(int layer) => new(LayerNameLookup.GetMask(layer));
 
-    public static uint NamesToMask(params string[] names) => LayerNameLookup.GetMask(2, names);
+    public static ZoneLayerMask NamesToMask(params string[] names) => new(LayerNameLookup.GetMask(2, names));
 
     public static implicit operator uint(ZoneLayerMask mask) => mask.Value;
 

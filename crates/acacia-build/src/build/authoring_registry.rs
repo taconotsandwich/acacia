@@ -27,6 +27,10 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
             .register_component::<acacia_render::TextRenderer>("TextRenderer");
         app.world
             .register_component::<acacia_render::CameraRenderOverrides>("CameraRenderOverrides");
+        app.world
+            .register_component::<acacia_gizmos::GizmoRenderer2D>("GizmoRenderer2D");
+        app.world
+            .register_component::<acacia_gizmos::GizmoRenderer3D>("GizmoRenderer3D");
     }
 
     #[cfg(feature = "acacia-rendering3d")]

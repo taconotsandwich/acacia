@@ -52,14 +52,7 @@ pub(crate) fn clone_binding_in_world(world: &World, id: u64) -> Result<ZoneType<
 }
 
 pub(crate) fn error(code: ZoneErrorCode, message: impl Into<String>) -> ZoneError {
-    ZoneError {
-        code,
-        message: message.into(),
-        source: None,
-        profile: None,
-        type_name: None,
-        field: None,
-    }
+    acacia_zone::engine::zone_error(code, message)
 }
 pub(crate) fn stale() -> ZoneError {
     error(

@@ -436,7 +436,6 @@ fn runtime_and_inspector_shadow_changes_show_on_next_frame() {
 
 #[test]
 fn tilemap_same_as_collision_and_flipped_custom_occluders_cast_2d_shadows() {
-    use acacia_app::{SortLayer, SortOrder};
     use acacia_core::{AssetId, RectInt};
     use acacia_loader::Handle;
     use acacia_tilemap::{
@@ -472,15 +471,16 @@ fn tilemap_same_as_collision_and_flipped_custom_occluders_cast_2d_shadows() {
     app.world.add_component(wall_map, wall_tf.to_world());
     app.world.add_component(
         wall_map,
-        Tilemap2D::with_tiles(
-            wall_tileset,
-            Handle::<TileData2D>::new(AssetId::new()),
-            RectInt::new(Vector2Int::ZERO, Vector2Int::new(1, 8)),
-            SortLayer::new(0),
-            SortOrder::new(0),
-            vec![TileCell2D::new(0); 8],
-        )
-        .unwrap(),
+        Tilemap2D::default()
+            .with_tileset(wall_tileset)
+            .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+            .with_cells(
+                TileData2D::new(
+                    RectInt::new(Vector2Int::ZERO, Vector2Int::new(1, 8)),
+                    vec![TileCell2D::new(0); 8],
+                )
+                .unwrap(),
+            ),
     );
 
     let wall_frame = step_and_read(&mut app, &gpu, output);
@@ -531,15 +531,16 @@ fn tilemap_same_as_collision_and_flipped_custom_occluders_cast_2d_shadows() {
     app.world.add_component(custom_map, custom_tf.to_world());
     app.world.add_component(
         custom_map,
-        Tilemap2D::with_tiles(
-            custom_tileset,
-            Handle::<TileData2D>::new(AssetId::new()),
-            RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
-            SortLayer::new(0),
-            SortOrder::new(0),
-            vec![TileCell2D::new(0)],
-        )
-        .unwrap(),
+        Tilemap2D::default()
+            .with_tileset(custom_tileset)
+            .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+            .with_cells(
+                TileData2D::new(
+                    RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
+                    vec![TileCell2D::new(0)],
+                )
+                .unwrap(),
+            ),
     );
 
     let unflipped = step_and_read(&mut app, &gpu, output);

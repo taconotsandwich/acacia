@@ -430,8 +430,8 @@ fn build_active_contributions(
     contribs
         .iter()
         .map(|entry| ZoneContributionReport {
-            source_bits: entity_bits(entry.source),
-            source_name: entity_label(world, entry.source),
+            source_bits: entity_bits(entry.entity),
+            source_name: entity_label(world, entry.entity),
             profile_id: entry.profile.id().to_string(),
             priority: entry.priority,
             is_global: entry.is_global,

@@ -102,7 +102,7 @@ fn shoulder() -> Curve<f32> {
 #[test]
 fn a_falloff_curve_shapes_the_fade_across_the_blend_band() {
     let mut world = world();
-    let zone = sphere(1.0, 2.0, 1.0).with_falloff(Some(shoulder()));
+    let zone = sphere(1.0, 2.0, 1.0).with_falloff(Some(shoulder())).unwrap();
     spawn(&mut world, zone, Some(transform(Vec3::ZERO)));
 
     assert_eq!(density_at(&mut world, Vec3::new(0.5, 0.0, 0.0)), 1.0, "inside");
@@ -119,7 +119,7 @@ fn a_falloff_curve_is_clamped_to_the_unit_interval_and_scaled_by_weight() {
     let overshoot = Curve::from_pairs([(0.0, 2.0), (0.5, -1.0), (1.0, 0.0)]).unwrap();
     let zone = Zone3D {
         weight: 0.5,
-        ..sphere(1.0, 2.0, 1.0).with_falloff(Some(overshoot))
+        ..sphere(1.0, 2.0, 1.0).with_falloff(Some(overshoot)).unwrap()
     };
     spawn(&mut world, zone, Some(transform(Vec3::ZERO)));
 
@@ -132,14 +132,25 @@ fn a_falloff_curve_is_clamped_to_the_unit_interval_and_scaled_by_weight() {
 fn a_falloff_that_is_not_normalized_fades_linearly_and_fails_validation() {
     let mut world = world();
     let stretched = Curve::from_pairs([(0.0, 1.0), (2.0, 1.0)]).unwrap();
-    let zone = sphere(1.0, 2.0, 1.0).with_falloff(Some(stretched));
+    let error = sphere(1.0, 2.0, 1.0).with_falloff(Some(stretched.clone())).unwrap_err();
+    assert_eq!(error.field.as_deref(), Some("falloff"));
+    let zone = Zone3D {
+        falloff: Some(stretched),
+        ..sphere(1.0, 2.0, 1.0)
+    };
     let error = zone.validate().unwrap_err();
     assert_eq!(error.code, crate::ZoneErrorCode::InvalidValue);
     assert_eq!(error.field.as_deref(), Some("falloff"));
     spawn(&mut world, zone, Some(transform(Vec3::ZERO)));
 
     assert_eq!(density_at(&mut world, Vec3::new(2.0, 0.0, 0.0)), 0.5, "linear halfway");
-    assert!(sphere(1.0, 2.0, 1.0).with_falloff(Some(shoulder())).validate().is_ok());
+    assert!(
+        sphere(1.0, 2.0, 1.0)
+            .with_falloff(Some(shoulder()))
+            .unwrap()
+            .validate()
+            .is_ok()
+    );
 }
 
 #[test]
@@ -147,13 +158,13 @@ fn a_hit_reports_the_factor_its_falloff_gives() {
     let mut world = world();
     let near = spawn(
         &mut world,
-        sphere(1.0, 2.0, 1.0).with_falloff(Some(shoulder())),
+        sphere(1.0, 2.0, 1.0).with_falloff(Some(shoulder())).unwrap(),
         Some(transform(Vec3::ZERO)),
     );
     prepare_zones(&mut world);
 
     let query = query_zones_3d(&world, Vec3::new(2.0, 0.0, 0.0), ZoneLayerMask::ALL).unwrap();
-    let hits: Vec<(Entity, f32)> = query.hits().map(|hit| (hit.source, hit.factor)).collect();
+    let hits: Vec<(Entity, f32)> = query.hits().map(|hit| (hit.entity, hit.factor)).collect();
     assert_eq!(hits, [(near, 0.75)]);
 }
 
@@ -667,7 +678,7 @@ fn a_query_lists_the_zones_it_hits_in_resolution_order() {
     assert_eq!(query.hits().len(), 3);
     assert_eq!(
         hits.iter()
-            .map(|hit| (hit.source, hit.priority, hit.is_global, hit.factor))
+            .map(|hit| (hit.entity, hit.priority, hit.is_global, hit.factor))
             .collect::<Vec<_>>(),
         [(low, -1, true, 0.5), (everywhere, 2, true, 1.0), (near, 2, false, 0.5)]
     );
@@ -676,8 +687,7 @@ fn a_query_lists_the_zones_it_hits_in_resolution_order() {
 
     let mut out = vec![hits[1]];
     assert_eq!(query.hits_into(&mut out), 3);
-    assert_eq!(out[0], hits[1]);
-    assert_eq!(&out[1..], &hits[..]);
+    assert_eq!(out, hits);
 
     let shared = crate::ZoneQuery::Query3D(query.clone());
     assert_eq!(shared.hits().len(), 3);
@@ -689,5 +699,5 @@ fn a_query_lists_the_zones_it_hits_in_resolution_order() {
     let outside = query_zones_3d(&world, Vec3::new(20.0, 0.0, 0.0), ZoneLayerMask::NONE).unwrap();
     assert_eq!(outside.hits().len(), 0);
     assert_eq!(outside.hits_into(&mut out), 0);
-    assert_eq!(out.len(), 4);
+    assert!(out.is_empty());
 }

@@ -1,9 +1,11 @@
 use acacia_core::Entity;
 use acacia_ffi_abi::{ArgError, Out};
-use acacia_scripting_core::checked_write::{read_component_with, write_component};
+use acacia_scripting_core::checked_write::{read_component_with, write_component_with_status};
 use acacia_scripting_core::{StatusCode, report, types::FfiEntity};
 use acacia_terrain2d::engine::{apply_terrain_2d, check_terrain_2d};
-use acacia_terrain2d::{Terrain2D, TerrainError};
+use acacia_terrain2d::{Terrain2D, Terrain2DError};
+
+use crate::errors::status;
 
 const OVERLAY: &str = "acacia.terrain.Terrain2D";
 const MISSING: &str = "entity has no Terrain2D";
@@ -33,11 +35,11 @@ pub(super) fn get_property<T>(
 
 pub(super) fn mutate(
     entity: FfiEntity,
-    change: impl Fn(&mut Terrain2D) -> Result<(), TerrainError> + Send + Sync + 'static,
+    change: impl Fn(&mut Terrain2D) -> Result<(), Terrain2DError> + Send + Sync + 'static,
 ) -> StatusCode {
     let change = std::sync::Arc::new(change);
     let check_change = std::sync::Arc::clone(&change);
-    write_component(
+    write_component_with_status(
         Entity::from(entity),
         OVERLAY,
         MISSING,
@@ -47,5 +49,6 @@ pub(super) fn mutate(
                 apply_terrain_2d(target, updated);
             }
         },
+        status,
     )
 }

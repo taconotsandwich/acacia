@@ -64,4 +64,18 @@ public class AtmosphereMediumTests
         Assert.True(AtmosphereMedium.MiePhase(1f, 0.9999f) > 1_000_000f);
         Assert.Equal(AtmosphereMedium.RayleighPhase(0.3f), AtmosphereMedium.MiePhase(0.3f, 0f), 6);
     }
+
+    [Fact]
+    public void AnUnsetMediumIsTheEarthAndACopyKeepsItsOwnValues()
+    {
+        if (!Available())
+            return;
+        AtmosphereMedium unset = default;
+        Assert.Equal(AtmosphereMedium.Earth, unset);
+        Assert.Equal(1f, unset.RayleighDensity(0f));
+        AtmosphereMedium copy = unset;
+        copy.BottomRadius = unset.BottomRadius + 1f;
+        Assert.True(copy != unset);
+        Assert.Equal(AtmosphereMedium.Earth, unset);
+    }
 }

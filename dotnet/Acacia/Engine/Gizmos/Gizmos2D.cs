@@ -38,8 +38,8 @@ public static class Gizmos2D
     public static GizmoScope2D WithLineWidth(float lineWidthPx) =>
         WithStyle(Writer.CurrentStyle.WithLineWidth(lineWidthPx));
 
-    public static GizmoScope2D WithDepthMode(GizmoDepthMode depthMode, float? occludedAlpha = null) =>
-        WithStyle(Writer.CurrentStyle.WithDepthMode(depthMode, occludedAlpha));
+    public static GizmoScope2D WithDepthMode(GizmoDepthMode depthMode) =>
+        WithStyle(Writer.CurrentStyle.WithDepthMode(depthMode));
 
     public static GizmoScope2D WithLineStyle(GizmoLineStyle lineStyle) =>
         WithStyle(Writer.CurrentStyle.WithLineStyle(lineStyle));
@@ -134,10 +134,10 @@ public static class Gizmos2D
     public static void Marker(Vector2 position, float sizePx, GizmoMarkerShape shape, Color color) =>
         Writer.WriteMarker2D(position, sizePx, shape, color);
 
-    public static void Grid(Vector2 center, Vector2 cellSize, uint cellsX, uint cellsY, Color color) =>
+    public static void Grid(Vector2 center, Vector2 cellSize, int cellsX, int cellsY, Color color) =>
         Writer.WriteGrid2D(center, cellSize, cellsX, cellsY, color);
 
-    public static void Bezier(Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3, uint segments, Color color) =>
+    public static void Bezier(Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3, int segments, Color color) =>
         Writer.WriteBezier2D(p0, p1, p2, p3, segments, color);
 
     public static void Axes(NodePose2D pose, float size) => Writer.WriteAxes2D(pose, size);
@@ -149,15 +149,15 @@ public static class Gizmos2D
     public static void Label(Vector2 position, string text, Color color, float fontSizePx = 12f) =>
         Writer.WriteLabel(new Vector3(position, 0f), text, fontSizePx, color);
 
-    /// <summary>Stamp a <see cref="RetainedGizmo2D"/> at <paramref name="pose"/>.</summary>
+    /// <summary>
+    /// Stamp a <see cref="RetainedGizmo2D"/> at <paramref name="pose"/>. Each shape keeps the style it
+    /// was recorded with; the current style gives the group and duration, multiplies the color and
+    /// sets the layers.
+    /// </summary>
     public static void Stamp(NodePose2D pose, RetainedGizmo2D gizmo)
     {
         ArgumentNullException.ThrowIfNull(gizmo);
-        ReadOnlySpan<byte> body = gizmo.GetBodySpan();
-        if (gizmo.IsEmpty || body.IsEmpty)
-            return;
-        using GizmoScope2D _ = WithPose(pose);
-        Writer.AppendRawBody(body);
+        Writer.WriteStamp(new Matrix4x4(pose.ToMatrix()), gizmo.Recording);
     }
 
     /// <summary>Clear all buffered, immediate, and timed 2D gizmos.</summary>

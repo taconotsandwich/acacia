@@ -66,6 +66,7 @@ impl Default for Atmosphere {
 /// An [`Atmosphere`] field outside the values the medium accepts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("Atmosphere {field} must be {requirement}")]
+#[non_exhaustive]
 pub struct InvalidAtmosphere {
     /// The offending field.
     pub field: &'static str,
@@ -78,112 +79,126 @@ impl Atmosphere {
         self.sea_level
     }
 
-    pub fn set_sea_level(&mut self, sea_level: f32) {
-        self.sea_level = sea_level;
+    pub fn set_sea_level(&mut self, sea_level: f32) -> Result<(), InvalidAtmosphere> {
+        self.replace(Self {
+            sea_level,
+            ..self.clone()
+        })
     }
 
-    #[must_use]
-    pub fn with_sea_level(mut self, sea_level: f32) -> Self {
-        self.sea_level = sea_level;
-        self
+    pub fn with_sea_level(mut self, sea_level: f32) -> Result<Self, InvalidAtmosphere> {
+        self.set_sea_level(sea_level)?;
+        Ok(self)
     }
 
     pub fn planet_radius(&self) -> f32 {
         self.planet_radius
     }
 
-    pub fn set_planet_radius(&mut self, planet_radius: f32) {
-        self.planet_radius = planet_radius;
+    pub fn set_planet_radius(&mut self, planet_radius: f32) -> Result<(), InvalidAtmosphere> {
+        self.replace(Self {
+            planet_radius,
+            ..self.clone()
+        })
     }
 
-    #[must_use]
-    pub fn with_planet_radius(mut self, planet_radius: f32) -> Self {
-        self.planet_radius = planet_radius;
-        self
+    pub fn with_planet_radius(mut self, planet_radius: f32) -> Result<Self, InvalidAtmosphere> {
+        self.set_planet_radius(planet_radius)?;
+        Ok(self)
     }
 
     pub fn thickness(&self) -> f32 {
         self.thickness
     }
 
-    pub fn set_thickness(&mut self, thickness: f32) {
-        self.thickness = thickness;
+    pub fn set_thickness(&mut self, thickness: f32) -> Result<(), InvalidAtmosphere> {
+        self.replace(Self {
+            thickness,
+            ..self.clone()
+        })
     }
 
-    #[must_use]
-    pub fn with_thickness(mut self, thickness: f32) -> Self {
-        self.thickness = thickness;
-        self
+    pub fn with_thickness(mut self, thickness: f32) -> Result<Self, InvalidAtmosphere> {
+        self.set_thickness(thickness)?;
+        Ok(self)
     }
 
     pub fn rayleigh(&self) -> Vector3 {
         self.rayleigh
     }
 
-    pub fn set_rayleigh(&mut self, rayleigh: Vector3) {
-        self.rayleigh = rayleigh;
+    pub fn set_rayleigh(&mut self, rayleigh: Vector3) -> Result<(), InvalidAtmosphere> {
+        self.replace(Self {
+            rayleigh,
+            ..self.clone()
+        })
     }
 
-    #[must_use]
-    pub fn with_rayleigh(mut self, rayleigh: Vector3) -> Self {
-        self.rayleigh = rayleigh;
-        self
+    pub fn with_rayleigh(mut self, rayleigh: Vector3) -> Result<Self, InvalidAtmosphere> {
+        self.set_rayleigh(rayleigh)?;
+        Ok(self)
     }
 
     pub fn mie(&self) -> Vector3 {
         self.mie
     }
 
-    pub fn set_mie(&mut self, mie: Vector3) {
-        self.mie = mie;
+    pub fn set_mie(&mut self, mie: Vector3) -> Result<(), InvalidAtmosphere> {
+        self.replace(Self { mie, ..self.clone() })
     }
 
-    #[must_use]
-    pub fn with_mie(mut self, mie: Vector3) -> Self {
-        self.mie = mie;
-        self
+    pub fn with_mie(mut self, mie: Vector3) -> Result<Self, InvalidAtmosphere> {
+        self.set_mie(mie)?;
+        Ok(self)
     }
 
     pub fn ozone(&self) -> Vector3 {
         self.ozone
     }
 
-    pub fn set_ozone(&mut self, ozone: Vector3) {
-        self.ozone = ozone;
+    pub fn set_ozone(&mut self, ozone: Vector3) -> Result<(), InvalidAtmosphere> {
+        self.replace(Self { ozone, ..self.clone() })
     }
 
-    #[must_use]
-    pub fn with_ozone(mut self, ozone: Vector3) -> Self {
-        self.ozone = ozone;
-        self
+    pub fn with_ozone(mut self, ozone: Vector3) -> Result<Self, InvalidAtmosphere> {
+        self.set_ozone(ozone)?;
+        Ok(self)
     }
 
     pub fn haze(&self) -> f32 {
         self.haze
     }
 
-    pub fn set_haze(&mut self, haze: f32) {
-        self.haze = haze;
+    pub fn set_haze(&mut self, haze: f32) -> Result<(), InvalidAtmosphere> {
+        self.replace(Self { haze, ..self.clone() })
     }
 
-    #[must_use]
-    pub fn with_haze(mut self, haze: f32) -> Self {
-        self.haze = haze;
-        self
+    pub fn with_haze(mut self, haze: f32) -> Result<Self, InvalidAtmosphere> {
+        self.set_haze(haze)?;
+        Ok(self)
     }
 
     pub fn ground_albedo(&self) -> Vector3 {
         self.ground_albedo
     }
 
-    pub fn set_ground_albedo(&mut self, ground_albedo: Vector3) {
-        self.ground_albedo = ground_albedo;
+    pub fn set_ground_albedo(&mut self, ground_albedo: Vector3) -> Result<(), InvalidAtmosphere> {
+        self.replace(Self {
+            ground_albedo,
+            ..self.clone()
+        })
     }
 
-    #[must_use]
-    pub fn with_ground_albedo(mut self, ground_albedo: Vector3) -> Self {
-        self.ground_albedo = ground_albedo;
-        self
+    pub fn with_ground_albedo(mut self, ground_albedo: Vector3) -> Result<Self, InvalidAtmosphere> {
+        self.set_ground_albedo(ground_albedo)?;
+        Ok(self)
+    }
+
+    /// Take `next` when every field of it is accepted, else change nothing.
+    fn replace(&mut self, next: Self) -> Result<(), InvalidAtmosphere> {
+        next.validate()?;
+        *self = next;
+        Ok(())
     }
 
     /// Check every field against what the medium accepts.
@@ -253,15 +268,15 @@ impl Atmosphere {
 /// rejects.
 #[derive(Deserialize)]
 #[serde(default)]
-struct AtmosphereFields {
-    sea_level: f32,
-    planet_radius: f32,
-    thickness: f32,
-    rayleigh: Vector3,
-    mie: Vector3,
-    ozone: Vector3,
-    haze: f32,
-    ground_albedo: Vector3,
+pub struct AtmosphereFields {
+    pub sea_level: f32,
+    pub planet_radius: f32,
+    pub thickness: f32,
+    pub rayleigh: Vector3,
+    pub mie: Vector3,
+    pub ozone: Vector3,
+    pub haze: f32,
+    pub ground_albedo: Vector3,
 }
 
 impl Default for AtmosphereFields {

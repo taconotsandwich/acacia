@@ -1,4 +1,4 @@
-use acacia_app::{SortLayer, SortOrder};
+use acacia_app::SortLayer;
 use acacia_core::engine::ToScript;
 use acacia_core::{AssetId, Vector2, Vector2Int};
 use acacia_editor_test_support::rendering2d_fixtures::loaded_sprite_2d;
@@ -372,13 +372,14 @@ fn pick_2d_sprite_over_tilemap_higher_layer_wins() {
             .with_local_scale(Vector2::ONE)
             .to_world(),
     );
-    let tilemap = acacia_tilemap::Tilemap2D::empty(
-        loaded_tileset_2d(glam::UVec2::splat(16)),
-        Handle::<acacia_tilemap::TileData2D>::new(AssetId::new()),
-        acacia_core::RectInt::new(Vector2Int::ZERO, glam::IVec2::splat(4).to_script()),
-        SortLayer::new(0),
-        SortOrder::new(0),
-    );
+    let tilemap = acacia_tilemap::Tilemap2D::default()
+        .with_tileset(loaded_tileset_2d(glam::UVec2::splat(16)))
+        .with_tile_data(Handle::<acacia_tilemap::TileData2D>::new(AssetId::new()))
+        .with_cell_bounds(acacia_core::RectInt::new(
+            Vector2Int::ZERO,
+            glam::IVec2::splat(4).to_script(),
+        ))
+        .unwrap();
     r.app.world.add_component(map_entity, tilemap);
     r.entity_to_node.insert(map_entity, "map".to_string());
 

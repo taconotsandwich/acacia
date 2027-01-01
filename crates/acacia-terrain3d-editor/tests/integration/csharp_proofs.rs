@@ -147,13 +147,15 @@ pub(crate) fn spawn_terrain_with_source(app: &mut App, terrain_handle: Handle<Te
         terrain,
         Terrain3D::default()
             .with_terrain_data(terrain_handle)
-            .with_streaming_config(StreamingConfig {
-                load_distance: 128.0,
-                hysteresis_margin: 16.0,
-                memory_budget_mb: 64,
-                max_concurrent_loads: 16,
-                mip_streaming: true,
-            }),
+            .with_streaming_config(
+                StreamingConfig::default()
+                    .with_load_distance(128.0)
+                    .with_hysteresis_margin(16.0)
+                    .with_memory_budget_mb(64)
+                    .with_max_concurrent_loads(16)
+                    .with_mip_streaming(true),
+            )
+            .unwrap(),
     );
     let source = app.world.spawn();
     app.world.add_component(source, TerrainStreamingSource {});

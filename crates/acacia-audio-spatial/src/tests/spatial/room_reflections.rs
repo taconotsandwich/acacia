@@ -21,9 +21,7 @@ fn lattice(rotation: Quat, max_order: u8) -> Vec<(Vec3, u32)> {
 
 fn room(rotation: Quat, absorption: f32) -> (RoomGraph3D, Vec<ReflectiveRoom3D>) {
     let geometry = ZoneGeometry3D::prepare(
-        &ZoneShape3D::Box {
-            size: (HALF * 2.0).to_script(),
-        },
+        &ZoneShape3D::cuboid((HALF * 2.0).to_script()),
         CENTER,
         rotation,
         Vec3::ONE,
@@ -206,23 +204,15 @@ fn only_a_box_reflects_in_3d_round_shapes_and_convex_hulls_emit_none() {
     assert!(reflections.is_empty());
 
     let non_box_shapes = [
-        ZoneShape3D::Sphere { radius: 8.0 },
-        ZoneShape3D::Capsule {
-            radius: 6.0,
-            half_height: 4.0,
-        },
-        ZoneShape3D::Cylinder {
-            radius: 6.0,
-            half_height: 4.0,
-        },
-        ZoneShape3D::ConvexHull {
-            points: vec![
-                Vector3::new(-8.0, -8.0, -8.0),
-                Vector3::new(8.0, -8.0, -8.0),
-                Vector3::new(0.0, 8.0, -8.0),
-                Vector3::new(0.0, 0.0, 8.0),
-            ],
-        },
+        ZoneShape3D::sphere(8.0),
+        ZoneShape3D::capsule(6.0, 4.0),
+        ZoneShape3D::cylinder(6.0, 4.0),
+        ZoneShape3D::convex_hull(vec![
+            Vector3::new(-8.0, -8.0, -8.0),
+            Vector3::new(8.0, -8.0, -8.0),
+            Vector3::new(0.0, 8.0, -8.0),
+            Vector3::new(0.0, 0.0, 8.0),
+        ]),
     ];
     for shape in non_box_shapes {
         let geometry = ZoneGeometry3D::prepare(&shape, CENTER, Quat::IDENTITY, Vec3::ONE).unwrap();
@@ -275,30 +265,20 @@ fn rect_and_polygon_emit_reflections_in_2d_while_round_shapes_emit_none() {
         scene.taps(reflections)
     };
 
-    let rect_taps = collect_2d(ZoneShape2D::Rect {
-        size: Vector2::new(10.0, 6.0),
-    });
+    let rect_taps = collect_2d(ZoneShape2D::rect(Vector2::new(10.0, 6.0)));
     assert_eq!(rect_taps.len(), 4);
     assert!(rect_taps.iter().all(|tap| tap.path.offset.z == 0.0));
 
-    let poly_taps = collect_2d(ZoneShape2D::Polygon {
-        points: vec![
-            Vector2::new(-5.0, -5.0),
-            Vector2::new(5.0, -5.0),
-            Vector2::new(5.0, 5.0),
-            Vector2::new(-5.0, 5.0),
-        ],
-    });
+    let poly_taps = collect_2d(ZoneShape2D::polygon(vec![
+        Vector2::new(-5.0, -5.0),
+        Vector2::new(5.0, -5.0),
+        Vector2::new(5.0, 5.0),
+        Vector2::new(-5.0, 5.0),
+    ]));
     assert!(!poly_taps.is_empty());
     assert!(poly_taps.iter().all(|tap| tap.path.offset.z == 0.0));
 
-    for round in [
-        ZoneShape2D::Circle { radius: 8.0 },
-        ZoneShape2D::Capsule {
-            radius: 5.0,
-            half_height: 3.0,
-        },
-    ] {
+    for round in [ZoneShape2D::circle(8.0), ZoneShape2D::capsule(5.0, 3.0)] {
         assert!(collect_2d(round).is_empty());
     }
 }
@@ -310,15 +290,8 @@ fn rect_image_ids_are_unique_across_orders_and_listeners() {
     use acacia_zone::{ZoneGeometry2D, ZoneShape2D};
     use glam::Vec2;
 
-    let geometry = ZoneGeometry2D::prepare(
-        &ZoneShape2D::Rect {
-            size: Vector2::new(10.0, 6.0),
-        },
-        Vec2::ZERO,
-        0.0,
-        Vec2::ONE,
-    )
-    .unwrap();
+    let geometry =
+        ZoneGeometry2D::prepare(&ZoneShape2D::rect(Vector2::new(10.0, 6.0)), Vec2::ZERO, 0.0, Vec2::ONE).unwrap();
     let room = AudioRoom {
         name: "Room2D".into(),
         ..Default::default()

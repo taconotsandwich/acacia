@@ -1,9 +1,10 @@
 use super::*;
-use acacia_app::{SortLayer, SortOrder};
+use acacia_app::SortLayer;
 use acacia_core::{Entity, Vector2};
 use acacia_render2d::{Camera2D, ScreenSize};
 use glam::UVec2;
 
+use crate::tile_data::TileData2D;
 use crate::tileset::TileDef2D;
 
 fn loaded_tileset() -> Handle<Tileset2D> {
@@ -28,15 +29,10 @@ fn loaded_tileset() -> Handle<Tileset2D> {
 
 fn spawn_tilemap(world: &mut World, tileset: &Handle<Tileset2D>, x: f32) -> Entity {
     let entity = world.spawn();
-    let tilemap = Tilemap2D::with_tiles(
-        tileset.clone(),
-        Handle::new(AssetId::new()),
-        bounds(0, 0, 1, 1),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        vec![cell(0)],
-    )
-    .unwrap();
+    let tilemap = Tilemap2D::default()
+        .with_tileset(tileset.clone())
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(TileData2D::new(bounds(0, 0, 1, 1), vec![cell(0)]).unwrap());
     world.add_component(entity, tilemap);
     world.add_component(
         entity,
@@ -84,15 +80,10 @@ fn a_camera_pan_points_the_cached_tilemap_at_the_new_visible_range() {
     let tilemap = world.spawn();
     world.add_component(
         tilemap,
-        Tilemap2D::with_tiles(
-            loaded_tileset(),
-            Handle::new(AssetId::new()),
-            bounds(0, 0, 64, 64),
-            SortLayer::new(0),
-            SortOrder::new(0),
-            vec![cell(0); 64 * 64],
-        )
-        .unwrap(),
+        Tilemap2D::default()
+            .with_tileset(loaded_tileset())
+            .with_tile_data(Handle::new(AssetId::new()))
+            .with_cells(TileData2D::new(bounds(0, 0, 64, 64), vec![cell(0); 64 * 64]).unwrap()),
     );
     world.add_component(tilemap, WorldTransform2D::default());
     let prepared = |world: &mut World| {
@@ -130,17 +121,12 @@ fn every_layout_setting_redraws_the_cached_tilemap() {
     let tilemap = world.spawn();
     world.add_component(
         tilemap,
-        Tilemap2D::with_tiles(
-            loaded_tileset(),
-            Handle::new(AssetId::new()),
-            bounds(0, 0, 4, 4),
-            SortLayer::new(0),
-            SortOrder::new(0),
-            vec![cell(0); 16],
-        )
-        .unwrap()
-        .with_projection(TilemapProjection::Hexagonal)
-        .with_hex_side_length(8),
+        Tilemap2D::default()
+            .with_tileset(loaded_tileset())
+            .with_tile_data(Handle::new(AssetId::new()))
+            .with_cells(TileData2D::new(bounds(0, 0, 4, 4), vec![cell(0); 16]).unwrap())
+            .with_projection(TilemapProjection::Hexagonal)
+            .with_hex_side_length(8),
     );
     world.add_component(tilemap, WorldTransform2D::default());
     let prepared = |world: &mut World| {

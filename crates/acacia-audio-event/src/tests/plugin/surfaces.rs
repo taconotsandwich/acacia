@@ -48,14 +48,7 @@ fn behind_a_wall(app: &mut App, reference: &str) -> Entity {
 fn direct_level() -> f32 {
     let mut app = offline_app();
     spawn_room(&mut app, room("Hall"), HALL);
-    spawn_room_at(
-        &mut app,
-        room("Hall"),
-        KITCHEN,
-        ZoneShape3D::Sphere { radius: 4.0 },
-        1,
-        None,
-    );
+    spawn_room_at(&mut app, room("Hall"), KITCHEN, ZoneShape3D::sphere(4.0), 1, None);
     play_at(&mut app, HALL + Vec3::new(0.0, 0.0, -2.0));
     set_listener(&app, KITCHEN);
     level(&mut app)

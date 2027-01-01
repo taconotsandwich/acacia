@@ -44,8 +44,14 @@ pub(super) const FOG: Extra = Extra {
     setup: |app| {
         app.add_plugin(EnvironmentPlugin);
         let entity = app.world.spawn();
-        app.world
-            .add_component(entity, VolumetricFog::default().with_density(0.02).with_anisotropy(0.3));
+        app.world.add_component(
+            entity,
+            VolumetricFog::default()
+                .with_density(0.02)
+                .unwrap()
+                .with_anisotropy(0.3)
+                .unwrap(),
+        );
         let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
         pipeline.add_feature(Box::new(AcaciaVolumetricFeature::with_config(VolumetricConfig {
             grid_size: UVec3::new(16, 16, 32),

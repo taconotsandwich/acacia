@@ -209,7 +209,7 @@ scale = [1.0, 1.0]
 [node.components.Terrain2D]
 Closed = true
 SplineDetail = 16
-CornerAngleThreshold = 30.0
+CornerAngleThreshold = 0.5235988
 FillPixelsPerUnit = 100.0
 ColorR = 1.0
 ColorG = 1.0

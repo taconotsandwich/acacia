@@ -1,4 +1,4 @@
-use acacia_app::{App, SortLayer, SortOrder};
+use acacia_app::App;
 use acacia_core::engine::ToGlam;
 use acacia_core::{AssetId, BodyType, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ecs::{Transform2D, WorldTransform2D};
@@ -42,15 +42,16 @@ fn tilemap_generated_colliders_block_the_xy_nav_mesh_under_their_static_parent()
             vec![full, polygon],
         ),
     );
-    let map = Tilemap2D::with_tiles(
-        tileset,
-        Handle::<TileData2D>::new(AssetId::new()),
-        RectInt::new(Vector2Int::ZERO, Vector2Int::new(2, 1)),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        vec![TileCell2D::new(0), TileCell2D::new(1)],
-    )
-    .unwrap();
+    let map = Tilemap2D::default()
+        .with_tileset(tileset)
+        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_cells(
+            TileData2D::new(
+                RectInt::new(Vector2Int::ZERO, Vector2Int::new(2, 1)),
+                vec![TileCell2D::new(0), TileCell2D::new(1)],
+            )
+            .unwrap(),
+        );
     let entity = app.world.spawn();
     app.world.add_component(entity, map);
     let transform = Transform2D::identity()

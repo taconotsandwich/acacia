@@ -1,4 +1,5 @@
-use super::common::{coord_in_grid, find_tile_child, tile_error_status, tile_state_to_u32};
+use super::common::{coord_in_grid, find_tile_child, tile_state_to_u32};
+use crate::errors::{tile_call, tile_status};
 use acacia_core::engine::unsigned_size;
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -20,7 +21,7 @@ use glam::UVec2;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain3d_release_tile(entity: FfiEntity, x: u32, y: u32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    tile_call(|| {
         with_world_mut(|world| {
             let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {
@@ -42,7 +43,7 @@ pub extern "C" fn acacia_terrain3d_release_tile(entity: FfiEntity, x: u32, y: u3
                 release_script_tile(&mut tile)
             });
             if let Err(error) = released {
-                return tile_error_status(error);
+                return tile_status(error);
             }
             if let Some(mut queue) = world.get_resource_mut::<TerrainGpuReleaseQueue>() {
                 queue.enqueue(e, coord);
@@ -71,7 +72,7 @@ pub extern "C" fn acacia_terrain3d_get_tile_state(
     y: u32,
     out_state: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    tile_call(|| {
         if out_state.is_null() {
             return report("out_state", ArgError::Null { len: None });
         }

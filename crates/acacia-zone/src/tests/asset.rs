@@ -138,7 +138,6 @@ overrides = { "acacia.zone.tests.Fog" = {} }"#,
     }
     for fields in [
         r#"[{ name = "thickness", overrides = true, value = 1.0 }]"#,
-        r#"[{ name = "density", overrides = true, value = "thick" }]"#,
         r#"[{ name = "density", value = 0.5 }]"#,
         r#"[{ name = "density", overrides = true, value = 0.5, curve = 2 }]"#,
         concat!(

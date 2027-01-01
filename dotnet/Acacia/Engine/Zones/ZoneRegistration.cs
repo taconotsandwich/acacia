@@ -37,8 +37,8 @@ internal sealed class ZoneRegistration : IDisposable
         where T : struct, IZoneOverride
     {
         if (_handle == 0)
-            throw new ZoneError(ZoneErrorCode.StaleHandle, "Registration has ended.");
-        var schema = ZoneError.Translate(() => T.Schema);
+            throw new ZoneException(ZoneErrorCode.StaleHandle, "Registration has ended.");
+        var schema = ZoneException.Translate(() => T.Schema);
         var resolveMode = T.ResolveMode;
         byte[] bytes = ZoneWire.EncodeSchema(schema, resolveMode);
         ulong handle;
@@ -65,7 +65,7 @@ internal sealed class ZoneRegistration : IDisposable
     public void Commit()
     {
         if (_handle == 0)
-            throw new ZoneError(ZoneErrorCode.StaleHandle, "Registration has ended.");
+            throw new ZoneException(ZoneErrorCode.StaleHandle, "Registration has ended.");
         ulong handle = _handle;
         _handle = 0;
         ZoneOverrideRegistry.End(this);

@@ -98,7 +98,7 @@ public class Tilemap2DApiTests
                 (nameof(TilemapComponent.Projection), typeof(TilemapProjection)),
                 (nameof(TilemapComponent.StaggerAxis), typeof(TilemapStaggerAxis)),
                 (nameof(TilemapComponent.StaggerIndex), typeof(TilemapStaggerIndex)),
-                (nameof(TilemapComponent.HexSideLength), typeof(uint)),
+                (nameof(TilemapComponent.HexSideLength), typeof(int)),
             }
         )
         {
@@ -108,8 +108,8 @@ public class Tilemap2DApiTests
         }
         Assert.Equal((byte)2, (byte)TilemapProjection.Staggered);
         Assert.Equal((byte)3, (byte)TilemapProjection.Hexagonal);
-        Assert.Equal((byte)0, (byte)TilemapStaggerAxis.X);
-        Assert.Equal((byte)1, (byte)TilemapStaggerAxis.Y);
+        Assert.Equal((byte)1, (byte)TilemapStaggerAxis.X);
+        Assert.Equal((byte)0, (byte)TilemapStaggerAxis.Y);
         Assert.Equal((byte)0, (byte)TilemapStaggerIndex.Odd);
         Assert.Equal((byte)1, (byte)TilemapStaggerIndex.Even);
     }
@@ -252,18 +252,19 @@ public class Tilemap2DApiTests
         Assert.Equal("terrain", terrainErr.ParamName);
 
         foreach (
-            var code in new[]
+            var (code, error) in new[]
             {
-                AutoTileFfiError.NoTile,
-                AutoTileFfiError.BoundsOverflow,
-                AutoTileFfiError.BoundsAllocation,
-                AutoTileFfiError.TilesetNotLoaded,
+                (AutoTileFfiError.NoTile, AutoTileError.NoTile),
+                (AutoTileFfiError.BoundsOverflow, AutoTileError.BoundsOverflow),
+                (AutoTileFfiError.BoundsAllocation, AutoTileError.BoundsAllocation),
+                (AutoTileFfiError.TilesetNotLoaded, AutoTileError.TilesetNotLoaded),
             }
         )
         {
-            Assert.Throws<InvalidOperationException>(() =>
+            var thrown = Assert.Throws<AutoTileException>(() =>
                 AutoTileNativeErrors.ThrowIfFailed(StatusCode.InvalidArgument, (byte)code, 0, 0, "op")
             );
+            Assert.Equal(error, thrown.Error);
         }
 
         Assert.Throws<InvalidOperationException>(() =>

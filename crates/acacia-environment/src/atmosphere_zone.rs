@@ -7,7 +7,11 @@ use crate::Atmosphere;
 // This is the native schema of the existing ZoneProfile asset, consumed by
 // both Rust and managed Zone3D profile references.
 #[derive(Clone, Debug, PartialEq, acacia_derive::ZoneOverride)]
-#[zone_override(type_name = "acacia.environment.Atmosphere", resolve_mode = Ordered)]
+#[zone_override(
+    type_name = "acacia.environment.Atmosphere",
+    resolve_mode = Ordered,
+    conflicts = AtmosphereOverride::conflicting_fields
+)]
 #[non_exhaustive]
 pub struct AtmosphereOverride {
     #[zone_field(blend = Step)]
@@ -101,12 +105,9 @@ impl Default for AtmosphereOverride {
 }
 
 impl AtmosphereOverride {
-    #[cfg(feature = "runtime-render")]
-    fn apply(&self, base: &Atmosphere) -> Option<Atmosphere> {
-        if !self.enabled.value {
-            return None;
-        }
-        let resolved = Atmosphere {
+    /// The atmosphere this override's values describe, whatever `enabled` says.
+    fn atmosphere(&self) -> Atmosphere {
+        Atmosphere {
             sea_level: self.sea_level.value,
             planet_radius: self.planet_radius.value,
             thickness: self.thickness.value,
@@ -115,12 +116,26 @@ impl AtmosphereOverride {
             ozone: self.ozone.value,
             haze: self.haze.value,
             ground_albedo: self.ground_albedo.value,
-        };
-        Some(if resolved.validate().is_ok() {
-            resolved
-        } else {
-            base.clone()
-        })
+        }
+    }
+
+    fn conflicting_fields(&self) -> &'static [&'static str] {
+        if self.planet_radius.value <= 0.0 {
+            return &["planet_radius"];
+        }
+        if self.thickness.value <= 0.0 {
+            return &["thickness"];
+        }
+        match self.atmosphere().validate() {
+            Ok(()) => &[],
+            Err(error) if error.field == "thickness" => &["planet_radius", "thickness"],
+            Err(_) => &["rayleigh", "mie", "ozone", "haze"],
+        }
+    }
+
+    #[cfg(feature = "runtime-render")]
+    fn apply(&self) -> Option<Atmosphere> {
+        self.enabled.value.then(|| self.atmosphere())
     }
 }
 
@@ -130,7 +145,7 @@ pub(crate) fn at_point(world: &acacia_ecs::World, base: &Atmosphere, point: Vec3
     match acacia_zone::engine::query_zones_3d(world, point, acacia_zone::ZoneLayerMask::new(layers)).and_then(|query| {
         acacia_zone::engine::zone_query_resolve_override(&acacia_zone::ZoneQuery::Query3D(query), base_override)
     }) {
-        Ok(resolved) => resolved.apply(base),
+        Ok(resolved) => resolved.apply(),
         Err(error) => {
             tracing::warn!("atmosphere point zone evaluation failed: {error}");
             Some(base.clone())
@@ -145,7 +160,7 @@ pub(crate) fn for_query(base: &Atmosphere, zones: Option<&acacia_render::Current
     };
     let base_override = AtmosphereOverride::from_base(base);
     match acacia_zone::engine::zone_query_resolve_override(&zones.query, base_override) {
-        Ok(resolved) => resolved.apply(base),
+        Ok(resolved) => resolved.apply(),
         Err(error) => {
             tracing::warn!("atmosphere zone evaluation failed: {error}");
             Some(base.clone())

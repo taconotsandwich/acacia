@@ -22,12 +22,19 @@ fn moving_cloud_capture_finishes_history_while_interactive_animation_stays_live(
         clouds,
         acacia_environment::VolumetricClouds::default()
             .with_bottom_altitude(-1000.0)
+            .unwrap()
             .with_thickness(2000.0)
+            .unwrap()
             .with_coverage(1.0)
+            .unwrap()
             .with_cloud_type(0.5)
+            .unwrap()
             .with_extinction(0.001)
+            .unwrap()
             .with_scattering_albedo(0.0)
+            .unwrap()
             .with_wind([2.0, 0.0].into())
+            .unwrap()
             .with_casts_shadows(false),
     );
     renderer

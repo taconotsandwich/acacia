@@ -1,4 +1,3 @@
-use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Rect, RectInt, Vector2, Vector2Int};
 use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
@@ -35,15 +34,16 @@ fn loaded_tileset(collision: Option<TileCollision2D>) -> Handle<Tileset2D> {
 }
 
 fn tilemap(tileset: Handle<Tileset2D>) -> Tilemap2D {
-    Tilemap2D::with_tiles(
-        tileset,
-        Handle::<TileData2D>::new(AssetId::new()),
-        RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        vec![TileCell2D::new(0)],
-    )
-    .unwrap()
+    Tilemap2D::default()
+        .with_tileset(tileset)
+        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_cells(
+            TileData2D::new(
+                RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
+                vec![TileCell2D::new(0)],
+            )
+            .unwrap(),
+        )
 }
 
 #[test]

@@ -223,11 +223,14 @@ fn normalized_send_scales_above_one_and_preserves_priority_occlusion() {
         world.add_component(
             e,
             Zone3D::default()
-                .with_shape(ZoneShape3D::Sphere { radius })
+                .with_shape(ZoneShape3D::sphere(radius))
+                .unwrap()
                 .with_priority(priority)
                 .with_blend_distance(2.0)
+                .unwrap()
                 .with_weight(1.0)
-                .with_layers(ZoneLayerMask::ALL.value())
+                .unwrap()
+                .with_layers(ZoneLayerMask::ALL)
                 .with_profile(profile_handle(&bindings, send_value)),
         );
     };
@@ -286,9 +289,12 @@ fn zone_weight_scales_its_send_inside_and_across_the_blend() {
     world.add_component(
         zone,
         Zone3D::default()
-            .with_shape(ZoneShape3D::Sphere { radius: 1.0 })
+            .with_shape(ZoneShape3D::sphere(1.0))
+            .unwrap()
             .with_blend_distance(2.0)
+            .unwrap()
             .with_weight(0.5)
+            .unwrap()
             .with_profile(profile_handle(&bindings, send("half", 1.0, 0xFF, 0.1))),
     );
     let mut prepared = compile_world(
@@ -319,9 +325,11 @@ fn eligibility_filters_out_high_priority_zones_before_group_coverage() {
         e_masked,
         Zone3D::default()
             .with_shape(ZoneShape3D::Global)
+            .unwrap()
             .with_priority(100)
             .with_weight(1.0)
-            .with_layers(0b01)
+            .unwrap()
+            .with_layers(acacia_zone::ZoneLayerMask::new(0b01))
             .with_profile(profile_handle(&bindings, send("high", 1.0, 0x02, 0.2))),
     );
 
@@ -331,9 +339,11 @@ fn eligibility_filters_out_high_priority_zones_before_group_coverage() {
         e_zero_weight,
         Zone3D::default()
             .with_shape(ZoneShape3D::Global)
+            .unwrap()
             .with_priority(100)
             .with_weight(0.0)
-            .with_layers(0b10)
+            .unwrap()
+            .with_layers(acacia_zone::ZoneLayerMask::new(0b10))
             .with_profile(profile_handle(&bindings, send("high", 1.0, 0x01, 0.2))),
     );
 
@@ -343,9 +353,11 @@ fn eligibility_filters_out_high_priority_zones_before_group_coverage() {
         e_low,
         Zone3D::default()
             .with_shape(ZoneShape3D::Global)
+            .unwrap()
             .with_priority(0)
             .with_weight(1.0)
-            .with_layers(0b01)
+            .unwrap()
+            .with_layers(acacia_zone::ZoneLayerMask::new(0b01))
             .with_profile(profile_handle(&bindings, send("low", 0.8, 0x01, 0.1))),
     );
 
@@ -385,12 +397,13 @@ fn rotated_boxes_listener_masks_and_disabled_zones_work() {
     world.add_component(
         entity,
         Zone3D::default()
-            .with_shape(ZoneShape3D::Box {
-                size: Vector3::new(4.0, 2.0, 2.0),
-            })
+            .with_shape(ZoneShape3D::cuboid(Vector3::new(4.0, 2.0, 2.0)))
+            .unwrap()
             .with_blend_distance(2.0)
+            .unwrap()
             .with_weight(1.0)
-            .with_layers(0x04)
+            .unwrap()
+            .with_layers(acacia_zone::ZoneLayerMask::new(0x04))
             .with_profile(profile_handle(&bindings, send("box_bus", 1.0, 0x80, 0.05))),
     );
 
@@ -445,7 +458,8 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
         world.add_component(
             e,
             Zone3D::default()
-                .with_shape(ZoneShape3D::Sphere { radius: 1.0 })
+                .with_shape(ZoneShape3D::sphere(1.0))
+                .unwrap()
                 .with_priority(i)
                 .with_profile(profile_handle(&bindings, send("shared", 1.0, 0xFF, 0.05))),
         );
@@ -474,6 +488,7 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
             e,
             Zone3D::default()
                 .with_shape(ZoneShape3D::Global)
+                .unwrap()
                 .with_profile(profile_handle(&bindings8, send(&format!("b{bus}"), 1.0, 0xFF, 0.05))),
         );
         entities.push(e);
@@ -498,6 +513,7 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
         e8,
         Zone3D::default()
             .with_shape(ZoneShape3D::Global)
+            .unwrap()
             .with_profile(profile_handle(&bindings8, send("b8", 1.0, 0xFF, 0.05))),
     );
     let replacement = compile_world(&mut world8, &full, &HashMap::new(), parse_bus).unwrap();
@@ -515,6 +531,7 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
         e9,
         Zone3D::default()
             .with_shape(ZoneShape3D::Global)
+            .unwrap()
             .with_profile(profile_handle(&bindings8, send("b9", 1.0, 0xFF, 0.05))),
     );
     assert!(compile_world(&mut world8, &replacement, &HashMap::new(), parse_bus).is_err());
@@ -531,6 +548,7 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
         e_empty,
         Zone3D::default()
             .with_shape(ZoneShape3D::Global)
+            .unwrap()
             .with_profile(profile_handle(&empty_bindings, send("", 1.0, 0xFF, 0.05))),
     );
     assert!(
@@ -565,11 +583,14 @@ fn room_entity_evaluates_once_via_hard_membership_alongside_soft_zones() {
     world.add_component(
         e_hall,
         Zone3D::default()
-            .with_shape(ZoneShape3D::Sphere { radius: 10.0 })
+            .with_shape(ZoneShape3D::sphere(10.0))
+            .unwrap()
             .with_priority(1)
             .with_blend_distance(5.0)
+            .unwrap()
             .with_weight(0.6)
-            .with_layers(ZoneLayerMask::ALL.value())
+            .unwrap()
+            .with_layers(ZoneLayerMask::ALL)
             .with_profile(profile_handle(&bindings, send("hall", 1.0, 0xFF, 0.05))),
     );
 
@@ -578,11 +599,14 @@ fn room_entity_evaluates_once_via_hard_membership_alongside_soft_zones() {
     world.add_component(
         e_closet,
         Zone3D::default()
-            .with_shape(ZoneShape3D::Sphere { radius: 2.0 })
+            .with_shape(ZoneShape3D::sphere(2.0))
+            .unwrap()
             .with_priority(10)
             .with_blend_distance(0.0)
+            .unwrap()
             .with_weight(1.0)
-            .with_layers(ZoneLayerMask::ALL.value()),
+            .unwrap()
+            .with_layers(ZoneLayerMask::ALL),
     );
 
     let e_soft = world.spawn();
@@ -591,9 +615,11 @@ fn room_entity_evaluates_once_via_hard_membership_alongside_soft_zones() {
         e_soft,
         Zone3D::default()
             .with_shape(ZoneShape3D::Global)
+            .unwrap()
             .with_priority(0)
             .with_weight(1.0)
-            .with_layers(ZoneLayerMask::ALL.value())
+            .unwrap()
+            .with_layers(ZoneLayerMask::ALL)
             .with_profile(profile_handle(&bindings, send("outdoors", 1.0, 0xFF, 0.05))),
     );
 
@@ -642,9 +668,7 @@ fn polygon_stack_depth_and_zero_alloc_for_complex_2d_and_3d_shapes() {
             Vec2::new(angle.cos() * r, angle.sin() * r)
         })
         .collect();
-    let poly_shape = ZoneShape2D::Polygon {
-        points: vertices.to_script(),
-    };
+    let poly_shape = ZoneShape2D::polygon(vertices.to_script());
     let poly_geom = acacia_zone::ZoneGeometry2D::prepare(&poly_shape, Vec2::ZERO, 0.0, Vec2::ONE).unwrap();
     assert!(poly_geom.internal_traversal_depth() <= MAX_PARRY_STACK_DEPTH);
 
@@ -654,10 +678,13 @@ fn polygon_stack_depth_and_zero_alloc_for_complex_2d_and_3d_shapes() {
         e_2d,
         Zone2D::default()
             .with_shape(poly_shape)
+            .unwrap()
             .with_priority(1)
             .with_blend_distance(2.0)
+            .unwrap()
             .with_weight(1.0)
-            .with_layers(ZoneLayerMask::ALL.value())
+            .unwrap()
+            .with_layers(ZoneLayerMask::ALL)
             .with_profile(profile_handle(&bindings, send("poly", 1.0, 0xFF, 0.05))),
     );
     let _ = compile_world(
@@ -683,9 +710,7 @@ fn polygon_stack_depth_and_zero_alloc_for_complex_2d_and_3d_shapes() {
             }
         }
         acacia_zone::ZoneGeometry3D::prepare(
-            &ZoneShape3D::ConvexHull {
-                points: points.to_script(),
-            },
+            &ZoneShape3D::convex_hull(points.to_script()),
             Vec3::ZERO,
             Quat::IDENTITY,
             Vec3::ONE,

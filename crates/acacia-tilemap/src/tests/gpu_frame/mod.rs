@@ -112,15 +112,16 @@ fn prepare_collected_tilemap(
         gpu_texture: atlas_texture,
         ..Default::default()
     });
-    let tilemap = Tilemap2D::with_tiles(
-        Handle::new(AssetId::new()),
-        Handle::new(AssetId::new()),
-        RectInt::new(Vector2Int::ZERO, grid_size.to_script()),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        vec![TileCell2D::new(0); cell_count],
-    )
-    .unwrap();
+    let tilemap = Tilemap2D::default()
+        .with_tileset(Handle::new(AssetId::new()))
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(
+            TileData2D::new(
+                RectInt::new(Vector2Int::ZERO, grid_size.to_script()),
+                vec![TileCell2D::new(0); cell_count],
+            )
+            .unwrap(),
+        );
     let collected = crate::frame_prep::prepare_tilemap(
         entity,
         &tilemap,
@@ -301,13 +302,11 @@ fn upload_keeps_a_slot_per_tilemap_entity_while_it_holds_a_tilemap() {
 }
 
 fn tilemap(bounds: RectInt) -> Tilemap2D {
-    Tilemap2D::empty(
-        Handle::<Tileset2D>::new(AssetId::new()),
-        Handle::<TileData2D>::new(AssetId::new()),
-        bounds,
-        SortLayer::new(0),
-        SortOrder::new(0),
-    )
+    Tilemap2D::default()
+        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_cell_bounds(bounds)
+        .unwrap()
 }
 
 fn rect(x: i32, y: i32, w: i32, h: i32) -> RectInt {
@@ -447,7 +446,7 @@ fn slot_upload_rewrites_the_tint_table_only_when_the_tint_changes() {
     upload(&mut slot, &tilemap);
     assert_eq!(slot.tint.write_revision, 2);
 
-    tilemap.set_color(acacia_core::Color::new(1.0, 1.0, 1.0, 0.5)).unwrap();
+    tilemap.set_color(acacia_core::Color::new(1.0, 1.0, 1.0, 0.5));
     let last = upload(&mut slot, &tilemap);
     assert_eq!(slot.tint.write_revision, 3);
     assert!(
@@ -581,15 +580,10 @@ fn cell_grid_uploads_a_grid_larger_than_one_write_chunk() {
     let width = 1025;
     let height = WRITE_CHUNK_CELLS / 1024 + 1;
     let cells = (0..width * height).map(|cell| TileCell2D::new(cell as u32)).collect();
-    let map = Tilemap2D::with_tiles(
-        Handle::new(AssetId::new()),
-        Handle::new(AssetId::new()),
-        rect(0, 0, width as i32, height as i32),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        cells,
-    )
-    .unwrap();
+    let map = Tilemap2D::default()
+        .with_tileset(Handle::new(AssetId::new()))
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(TileData2D::new(rect(0, 0, width as i32, height as i32), cells).unwrap());
     assert!(map.tiles().len() > WRITE_CHUNK_CELLS);
     let mut grid = TilemapCellGrid::new();
 

@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Water;
 
 /// <summary>What body of water a <see cref="WaterSurface"/> is.</summary>
-public enum WaterKind
+public enum WaterKind : byte
 {
     /// <summary>Open water that covers the whole horizontal plane.</summary>
     Ocean = 0,

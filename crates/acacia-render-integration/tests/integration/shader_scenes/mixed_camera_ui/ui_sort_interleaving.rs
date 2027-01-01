@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution, SortLayer, SortOrder};
-use acacia_core::{AssetId, ClockId, Rect, RectInt, Vector2, Vector2Int};
+use acacia_core::{AssetId, ClockId, Rect, Vector2, Vector2Int};
 use acacia_ecs::Entity;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{GpuDevice, TextureStore};
@@ -72,13 +72,11 @@ fn spawn_sorted_tilemap(
             Vector2::splat(SIZE as f32),
         ))],
     ));
-    let mut tilemap = Tilemap2D::empty(
-        tileset,
-        Handle::<TileData2D>::new(AssetId::new()),
-        RectInt::default(),
-        sort_layer,
-        SortOrder::new(sort_order),
-    );
+    let mut tilemap = Tilemap2D::default()
+        .with_tileset(tileset)
+        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_sort_layer(sort_layer)
+        .with_sort_order(SortOrder::new(sort_order));
     tilemap.set_tile(Vector2Int::ZERO, TileCell2D::new(0)).unwrap();
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);

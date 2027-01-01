@@ -13,7 +13,11 @@ use crate::camera3d::Camera3D;
 /// zone's blend factor, as every zone override does; the rest keep the
 /// camera's own.
 #[derive(Debug, Clone, Copy, PartialEq, acacia_derive::ZoneOverride)]
-#[zone_override(type_name = "acacia.render3d.Exposure", resolve_mode = Ordered)]
+#[zone_override(
+    type_name = "acacia.render3d.Exposure",
+    resolve_mode = Ordered,
+    conflicts = ExposureOverride::conflicting_fields
+)]
 pub struct ExposureOverride {
     /// The EV100 a Fixed camera exposes at, and an Automatic one starts from.
     #[zone_field(blend = Lerp, units = "EV100")]
@@ -38,6 +42,15 @@ impl ExposureOverride {
             max_ev100: SettingOverride::inherit(max_ev100),
         }
     }
+    /// The automatic range needs its darkest EV100 at most at its brightest.
+    fn conflicting_fields(&self) -> &'static [&'static str] {
+        if self.min_ev100.value > self.max_ev100.value {
+            &["min_ev100", "max_ev100"]
+        } else {
+            &[]
+        }
+    }
+
     /// The override that sets nothing and holds `settings`' values.
     pub(crate) fn from_base(settings: &ExposureSettings) -> Self {
         Self {

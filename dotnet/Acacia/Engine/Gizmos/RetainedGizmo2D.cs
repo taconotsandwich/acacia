@@ -65,5 +65,9 @@ public sealed class RetainedGizmo2D
     public void Label(Vector2 position, string text, Color color, float fontSizePx = 12f) =>
         _writer.WriteLabel(new Vector3(position, 0f), text, fontSizePx, color);
 
+    internal GizmoCommandWriter Recording => _writer;
+
     internal ReadOnlySpan<byte> GetBodySpan() => _writer.GetBodySpan();
+
+    internal ReadOnlySpan<byte> GetRecording() => _writer.GetRecording();
 }

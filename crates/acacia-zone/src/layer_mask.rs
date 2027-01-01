@@ -3,7 +3,6 @@ use std::ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign, Not};
 use serde::{Deserialize, Serialize};
 
 use crate::snapshot::Zones;
-use crate::{ZoneError, ZoneErrorCode};
 
 /// Bitmask selecting which of the 32 named zone layers participate in a query
 /// or zone contribution.
@@ -30,66 +29,46 @@ impl ZoneLayerMask {
     }
 
     /// The index (`0..32`) of the zone layer named `name` in `zones`' layer
-    /// names, or `-1` when no layer has that name.
-    pub fn name_to_layer(zones: &Zones, name: &str) -> Result<i32, ZoneError> {
-        if name.trim().is_empty() {
-            return Err(ZoneError::new(
-                ZoneErrorCode::InvalidValue,
-                "zone layer name must not be blank",
-            ));
+    /// names, or `None` when no layer has that name.
+    pub fn name_to_layer(zones: &Zones, name: &str) -> Option<i32> {
+        zones.layer_names().index_of(name).map(i32::from)
+    }
+
+    /// The name `zones` gives zone layer `layer`, or `None` when the layer is
+    /// unnamed or outside `0..32`.
+    pub fn layer_to_name(zones: &Zones, layer: i32) -> Option<String> {
+        let layer = u8::try_from(layer).ok().filter(|layer| *layer < 32)?;
+        zones.layer_names().get(layer).map(str::to_string)
+    }
+
+    /// The mask with only `layer` (`0..32`) set, or `None` when `layer` is
+    /// outside `0..32`.
+    #[must_use]
+    pub const fn get_mask(layer: i32) -> Option<Self> {
+        match layer {
+            0..32 => Some(Self(1_u32 << layer)),
+            _ => None,
         }
-        Ok(zones.layer_names().index_of(name).map_or(-1, i32::from))
     }
 
-    /// The name `zones` gives zone layer `layer` (`0..32`), or `None` when the
-    /// layer is unnamed.
-    pub fn layer_to_name(zones: &Zones, layer: i32) -> Result<Option<String>, ZoneError> {
-        validate_layer_index(layer)?;
-        Ok(zones.layer_names().get(layer as u8).map(str::to_string))
-    }
-
-    /// Returns a bitmask with only `layer` (`0..32`) enabled.
-    pub fn get_mask(layer: i32) -> Result<Self, ZoneError> {
-        validate_layer_index(layer)?;
-        Ok(Self(1_u32 << layer))
-    }
-
-    /// The mask of the zone layers `names` name in `zones`' layer names. An
-    /// unknown name fails with `InvalidValue`.
-    pub fn names_to_mask<I>(zones: &Zones, names: I) -> Result<Self, ZoneError>
+    /// The mask of the zone layers `names` name in `zones`' layer names, or
+    /// `None` when a name matches no layer.
+    pub fn names_to_mask<I>(zones: &Zones, names: I) -> Option<Self>
     where
         I: IntoIterator,
         I::Item: AsRef<str>,
     {
         let mut mask = 0_u32;
         for name in names {
-            let name = name.as_ref();
-            let index = Self::name_to_layer(zones, name)?;
-            if index < 0 {
-                return Err(ZoneError::new(
-                    ZoneErrorCode::InvalidValue,
-                    format!("unknown zone layer '{name}'"),
-                ));
-            }
-            mask |= 1_u32 << index;
+            mask |= 1_u32 << zones.layer_names().index_of(name.as_ref())?;
         }
-        Ok(Self(mask))
+        Some(Self(mask))
     }
-}
-
-fn validate_layer_index(layer: i32) -> Result<(), ZoneError> {
-    if !(0..32).contains(&layer) {
-        return Err(ZoneError::new(
-            ZoneErrorCode::InvalidValue,
-            format!("zone layer index {layer} must be in 0..32"),
-        ));
-    }
-    Ok(())
 }
 
 impl Default for ZoneLayerMask {
     fn default() -> Self {
-        Self::DEFAULT
+        Self::NONE
     }
 }
 

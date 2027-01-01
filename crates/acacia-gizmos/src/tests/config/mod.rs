@@ -1,4 +1,3 @@
-use crate::engine::depth_override_from_raw;
 use crate::{GizmoConfig, GizmoConfigStore, GizmoDepthMode, GizmoGroup, GizmoGroupStyleError};
 
 #[test]
@@ -62,19 +61,19 @@ fn gizmo_config_refuses_an_invalid_group_style_and_keeps_the_old_one() {
             1.0,
             1.0,
             Some(GizmoDepthMode::Occluded(1.5)),
-            GizmoGroupStyleError::InvalidDepthTagOrAlpha,
+            GizmoGroupStyleError::InvalidOccludedAlpha,
         ),
         (
             1.0,
             1.0,
             Some(GizmoDepthMode::Occluded(-0.5)),
-            GizmoGroupStyleError::InvalidDepthTagOrAlpha,
+            GizmoGroupStyleError::InvalidOccludedAlpha,
         ),
         (
             1.0,
             1.0,
             Some(GizmoDepthMode::Occluded(f32::NAN)),
-            GizmoGroupStyleError::InvalidDepthTagOrAlpha,
+            GizmoGroupStyleError::InvalidOccludedAlpha,
         ),
     ];
     for (line_width_scale, opacity, depth_override, error) in cases {
@@ -88,29 +87,13 @@ fn gizmo_config_refuses_an_invalid_group_style_and_keeps_the_old_one() {
 }
 
 #[test]
-fn raw_depth_overrides_decode_or_name_what_is_wrong() {
-    assert_eq!(depth_override_from_raw(-1, 0.0), Ok(None));
-    assert_eq!(depth_override_from_raw(0, 0.0), Ok(Some(GizmoDepthMode::DepthTested)));
-    assert_eq!(
-        depth_override_from_raw(1, 0.25),
-        Ok(Some(GizmoDepthMode::Occluded(0.25)))
-    );
-    assert_eq!(depth_override_from_raw(1, 4.0), Ok(Some(GizmoDepthMode::Occluded(1.0))));
-    assert_eq!(depth_override_from_raw(2, 0.0), Ok(Some(GizmoDepthMode::Overlay)));
-    assert_eq!(
-        depth_override_from_raw(-2, 0.0),
-        Err(GizmoGroupStyleError::InvalidDepthOverride)
-    );
-    assert_eq!(
-        depth_override_from_raw(256, 0.0),
-        Err(GizmoGroupStyleError::DepthOverrideOutOfRange)
-    );
-    assert_eq!(
-        depth_override_from_raw(3, 0.0),
-        Err(GizmoGroupStyleError::InvalidDepthTagOrAlpha)
-    );
-    assert_eq!(
-        depth_override_from_raw(1, -0.5),
-        Err(GizmoGroupStyleError::InvalidDepthTagOrAlpha)
-    );
+fn a_raw_depth_mode_reads_the_occluded_alpha_only_for_occluded() {
+    use crate::engine::depth_mode_from_raw;
+    assert_eq!(depth_mode_from_raw(0, f32::NAN), Some(GizmoDepthMode::DepthTested));
+    assert_eq!(depth_mode_from_raw(1, 0.0), Some(GizmoDepthMode::Occluded(0.0)));
+    assert_eq!(depth_mode_from_raw(1, 1.0), Some(GizmoDepthMode::Occluded(1.0)));
+    assert_eq!(depth_mode_from_raw(2, 7.0), Some(GizmoDepthMode::Overlay));
+    for refused in [(1, -0.01), (1, 1.01), (1, f32::NAN), (3, 0.5)] {
+        assert_eq!(depth_mode_from_raw(refused.0, refused.1), None, "{refused:?}");
+    }
 }

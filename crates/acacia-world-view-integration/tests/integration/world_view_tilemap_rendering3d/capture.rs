@@ -1,5 +1,4 @@
-use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, RectInt, Vector2, Vector2Int};
+use acacia_core::{AssetId, Vector2, Vector2Int};
 use acacia_ecs::WorldTransform2D;
 use acacia_ecs::WorldTransform3D;
 use acacia_loader::Handle;
@@ -38,13 +37,9 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
         acacia_ecs::RenderLayers::DEFAULT,
         second_layer,
     ] {
-        let mut tilemap = Tilemap2D::empty(
-            tileset.clone(),
-            Handle::<TileData2D>::new(AssetId::new()),
-            RectInt::default(),
-            SortLayer::new(0),
-            SortOrder::new(0),
-        );
+        let mut tilemap = Tilemap2D::default()
+            .with_tileset(tileset.clone())
+            .with_tile_data(Handle::<TileData2D>::new(AssetId::new()));
         tilemap.set_tile(Vector2Int::new(0, 0), TileCell2D::new(0)).unwrap();
         let entity = renderer.app.world.spawn();
         renderer.app.world.add_component(entity, WorldTransform2D::default());

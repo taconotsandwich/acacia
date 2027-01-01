@@ -2,7 +2,7 @@ use acacia_core::engine::{ToGlam, ToScript};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
-use acacia_app::{App, FrameExecution, SortLayer, SortOrder};
+use acacia_app::{App, FrameExecution};
 use acacia_core::{
     Asset, AssetId, AssetRef, ComponentTypeId, Entity, PackCompression, Rect, RectInt, Vector2, Vector2Int,
 };
@@ -16,7 +16,7 @@ use acacia_render2d::{PixelsPerUnit, TextureAtlas};
 use glam::{IVec2, UVec2, Vec2};
 
 use super::{TilemapSceneTileChild2D, TilemapSceneTileState2D, sync_tilemap_2d_scene_tiles_system};
-use crate::{TileCell2D, TileDef2D, Tilemap2D, TilemapPlugin2D, Tileset2D};
+use crate::{TileCell2D, TileData2D, TileDef2D, Tilemap2D, TilemapPlugin2D, Tileset2D};
 
 #[cfg(feature = "render")]
 mod refusals;
@@ -84,15 +84,12 @@ fn loaded_tileset(defs: Vec<TileDef2D>) -> Handle<Tileset2D> {
 }
 
 fn spawn_tilemap(world: &mut World, tileset: Handle<Tileset2D>, size: IVec2, tiles: Vec<TileCell2D>) -> Entity {
-    let tilemap = Tilemap2D::with_tiles(
-        tileset,
-        Handle::new(AssetId::new()),
-        RectInt::new(Vector2Int::ZERO, size.to_script()),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        tiles,
-    )
-    .expect("one cell per bounds cell");
+    let tilemap = Tilemap2D::default()
+        .with_tileset(tileset)
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(
+            TileData2D::new(RectInt::new(Vector2Int::ZERO, size.to_script()), tiles).expect("one cell per bounds cell"),
+        );
     let entity = acacia_node::create_node(world, acacia_node::NodeDimension::D2);
     world.add_component(entity, tilemap);
     entity

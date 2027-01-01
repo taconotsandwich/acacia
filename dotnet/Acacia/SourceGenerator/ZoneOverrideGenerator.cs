@@ -130,6 +130,15 @@ namespace Acacia.SourceGenerator
             internal List<EnumEntry> EnumEntries = new();
         }
 
+        // A private `SettingOverride<T>?` holds the value of a property whose
+        // default an unset struct reads; the property carries the schema.
+        private static bool IsBackingField(ISymbol member, ITypeSymbol type) =>
+            member is IFieldSymbol
+            && member.DeclaredAccessibility == Accessibility.Private
+            && type is INamedTypeSymbol nullable
+            && nullable.ConstructedFrom.SpecialType == SpecialType.System_Nullable_T
+            && nullable.TypeArguments[0].Name == "SettingOverride";
+
         private static (Model Model, string Source) Generate(INamedTypeSymbol type)
         {
             if (
@@ -162,7 +171,7 @@ namespace Acacia.SourceGenerator
                     member is IFieldSymbol field ? field.Type
                     : member is IPropertySymbol property ? property.Type
                     : null;
-                if (fieldType == null)
+                if (fieldType == null || IsBackingField(member, fieldType))
                     continue;
                 if (
                     fieldType is not INamedTypeSymbol wrapper

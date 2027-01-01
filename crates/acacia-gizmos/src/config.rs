@@ -61,17 +61,14 @@ impl Resource for GizmoConfig {}
 
 /// Why a per-group gizmo style was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum GizmoGroupStyleError {
     #[error("gizmo group line_width_scale must be finite and > 0")]
     InvalidLineWidthScale,
     #[error("gizmo group opacity must be in 0..=1")]
     InvalidOpacity,
-    #[error("gizmo depth_override must be -1 or 0..=2")]
-    InvalidDepthOverride,
-    #[error("invalid gizmo depth_override tag or occluded_alpha")]
-    InvalidDepthTagOrAlpha,
-    #[error("gizmo depth_override out of range")]
-    DepthOverrideOutOfRange,
+    #[error("gizmo group occluded alpha must be in 0..=1")]
+    InvalidOccludedAlpha,
 }
 
 /// Per-group visibility and visual override settings in [`GizmoConfigStore`].

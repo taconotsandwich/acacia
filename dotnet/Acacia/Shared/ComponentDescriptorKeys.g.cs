@@ -38,6 +38,8 @@ namespace Acacia.Shared
             "BillboardRenderer" => "acacia.render3d.BillboardRenderer",
             "TextRenderer" => "acacia.render.TextRenderer",
             "CameraRenderOverrides" => "acacia.render.CameraRenderOverrides",
+            "GizmoRenderer2D" => "acacia.gizmos.GizmoRenderer2D",
+            "GizmoRenderer3D" => "acacia.gizmos.GizmoRenderer3D",
             "Decal" => "acacia.render3d.Decal",
             "ParticleSystem3D" => "acacia.particles3d.ParticleSystem3D",
             "ParticleSystem2D" => "acacia.particles2d.ParticleSystem2D",

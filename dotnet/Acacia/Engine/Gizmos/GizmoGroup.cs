@@ -17,8 +17,10 @@ public readonly record struct GizmoGroup(ushort Value)
     public static readonly GizmoGroup UI = new(9);
     public static readonly GizmoGroup Gameplay = new(10);
     public static readonly GizmoGroup EditorHandles = new(11);
-    public const ushort UserStart = 100;
+
+    /// <summary>The first group a game defines; the ones below it are the engine's.</summary>
+    public static readonly GizmoGroup UserStart = new(100);
 
     /// <summary>Create a user-defined gizmo group starting at <see cref="UserStart"/>.</summary>
-    public static GizmoGroup User(ushort offset) => checked(new GizmoGroup((ushort)(UserStart + offset)));
+    public static GizmoGroup User(ushort offset) => checked(new GizmoGroup((ushort)(UserStart.Value + offset)));
 }

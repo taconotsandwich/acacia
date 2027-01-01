@@ -44,10 +44,15 @@ fn script_create_tile_refuses_listed_cell_and_update_changes_running_copy_only()
         Terrain3D::default()
             .with_terrain_data(terrain_data)
             .with_world_origin_xz(Vector2::ZERO)
+            .unwrap()
             .with_streaming_config(StreamingConfig::default())
+            .unwrap()
             .with_clipmap_levels(6)
+            .unwrap()
             .with_clipmap_base_resolution(64)
+            .unwrap()
             .with_collision_resolution(0)
+            .unwrap()
     });
 
     // Seed a resident streamed tile at (0, 0) backed by a shared asset handle.

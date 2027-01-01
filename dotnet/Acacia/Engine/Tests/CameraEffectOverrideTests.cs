@@ -72,7 +72,7 @@ public sealed class CameraEffectOverrideTests
     }
 
     [Fact]
-    public void CameraEffectProfilesWithInvalidValuesDoNotLoad()
+    public void CameraEffectProfilesLoadWithoutTheirInvalidValues()
     {
         ZoneOverrideRuntimeTests.WithTestWorld(() =>
         {
@@ -81,28 +81,31 @@ public sealed class CameraEffectOverrideTests
 
             foreach (float radius in new[] { -1f, -0.001f })
             {
-                ZoneOverrideRuntimeTests.AssertProfileRejects(
+                ZoneOverrideRuntimeTests.AssertProfileDrops(
                     ZoneOverrideRuntimeTests.ProfileDocument(
                         ZoneOverrideRuntimeTests.ProfileBlock("acacia.post.DepthOfField", ("max_blur_radius", radius))
                     ),
+                    dof,
                     "max_blur_radius"
                 );
             }
 
             foreach (float amount in new[] { 1.01f, -0.01f, 2f })
             {
-                ZoneOverrideRuntimeTests.AssertProfileRejects(
+                ZoneOverrideRuntimeTests.AssertProfileDrops(
                     ZoneOverrideRuntimeTests.ProfileDocument(
                         ZoneOverrideRuntimeTests.ProfileBlock("acacia.post.MotionBlur", ("amount", amount))
                     ),
+                    blur,
                     "amount"
                 );
             }
 
-            ZoneOverrideRuntimeTests.AssertProfileRejects(
+            ZoneOverrideRuntimeTests.AssertProfileDrops(
                 ZoneOverrideRuntimeTests.ProfileDocument(
                     ZoneOverrideRuntimeTests.ProfileBlock("acacia.post.MotionBlur", ("max_blur_radius", -1f))
                 ),
+                blur,
                 "max_blur_radius"
             );
         });

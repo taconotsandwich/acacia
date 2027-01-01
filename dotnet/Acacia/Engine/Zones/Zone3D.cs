@@ -123,7 +123,7 @@ public sealed partial class Zone3D : Component3D
         DecodeShape(points, data).Validate();
         if (!float.IsFinite(data.BlendDistance) || data.BlendDistance < 0f)
         {
-            throw new ZoneError(
+            throw new ZoneException(
                 ZoneErrorCode.InvalidValue,
                 "BlendDistance must be finite and not negative.",
                 typeName: nameof(Zone3D),
@@ -132,7 +132,7 @@ public sealed partial class Zone3D : Component3D
         }
         if (!float.IsFinite(data.Weight) || data.Weight < 0f || data.Weight > 1f)
         {
-            throw new ZoneError(
+            throw new ZoneException(
                 ZoneErrorCode.InvalidValue,
                 "Weight must be finite and in [0, 1].",
                 typeName: nameof(Zone3D),
@@ -170,7 +170,7 @@ public sealed partial class Zone3D : Component3D
             FfiZoneShape3D.Capsule => new ZoneShape3D.Capsule(data.Radius, data.HalfHeight),
             FfiZoneShape3D.Cylinder => new ZoneShape3D.Cylinder(data.Radius, data.HalfHeight),
             FfiZoneShape3D.ConvexHull => new ZoneShape3D.ConvexHull(points),
-            _ => throw new ZoneError(
+            _ => throw new ZoneException(
                 ZoneErrorCode.InvalidShape,
                 "Unsupported 3D zone shape tag.",
                 typeName: nameof(Zone3D),
@@ -219,7 +219,7 @@ public sealed partial class Zone3D : Component3D
                 data.PointCount = (uint)points.Length;
                 break;
             default:
-                throw new ZoneError(
+                throw new ZoneException(
                     ZoneErrorCode.InvalidShape,
                     "Unsupported 3D zone shape.",
                     typeName: nameof(Zone3D),

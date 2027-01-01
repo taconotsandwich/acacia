@@ -13,13 +13,18 @@ use glam::Vec3;
 
 use crate::snapshot::Zones;
 use crate::{
-    ZoneError, ZoneLayerMask, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneQuery, ZoneRegistration,
-    ZoneResolveMode, ZoneType,
+    ZoneError, ZoneErrorCode, ZoneLayerMask, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneQuery,
+    ZoneRegistration, ZoneResolveMode, ZoneType,
 };
 #[cfg(feature = "dimension-2d")]
 use crate::{ZoneQuery2D, ZoneSnapshot2D};
 #[cfg(feature = "dimension-3d")]
 use crate::{ZoneQuery3D, ZoneSnapshot3D};
+
+/// A [`ZoneError`] with `code` that names no zone, profile, type or field.
+pub fn zone_error(code: ZoneErrorCode, message: impl Into<String>) -> ZoneError {
+    ZoneError::new(code, message)
+}
 
 /// Install zones into `world`: the override registry, the zone components,
 /// the [`Zones`] resource and, with an `AssetServer`, the profile loader.

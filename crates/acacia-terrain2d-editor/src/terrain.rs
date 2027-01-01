@@ -27,19 +27,13 @@ fn query(route: Terrain2DRoute, request: &EditorHostRequest) -> Result<Value, St
         }
         Terrain2DRoute::Terrain2DSplitStyle => {
             let styles: Vec<ShapePointStyle> = arg(request, "styles")?;
-            if styles.len() != spline.points().len() {
-                return Err("Terrain2D needs one point style per spline point".into());
-            }
-            for style in &styles {
-                acacia_terrain2d::engine::validate_shape_point_style(style).map_err(|error| error.to_string())?;
-            }
             let fraction = finite(request, "fraction")?;
-            Ok(
-                match Terrain2D::split_style(&spline, &SplineData::new(styles), fraction) {
-                    Some((index, style)) => json!({"found": true, "index": index, "style": style}),
-                    None => json!({"found": false, "index": 0, "style": ShapePointStyle::default()}),
-                },
-            )
+            let split = Terrain2D::split_style(&spline, &SplineData::new(styles), fraction)
+                .map_err(|error| error.to_string())?;
+            Ok(match split {
+                Some((index, style)) => json!({"found": true, "index": index, "style": style}),
+                None => json!({"found": false, "index": 0, "style": ShapePointStyle::default()}),
+            })
         }
         _ => Err("not a Terrain2D query".into()),
     }

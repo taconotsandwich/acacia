@@ -180,7 +180,7 @@ fn a_scene_tile_spawns_one_instance_placed_as_its_parts_and_a_second_sync_adds_n
     assert_eq!(placed.local_scale(), Vector3::ONE);
     let placed = local(&app.world, turned_root);
     assert_eq!(placed.local_position(), Vector3::new(-1.0, 0.0, 13.5));
-    let expected_turn = turned.to_quat();
+    let expected_turn = turned.to_quaternion();
     assert!(
         placed.local_rotation().dot(expected_turn).abs() > 1.0 - 1e-6,
         "{:?} is not {expected_turn:?}",
@@ -513,7 +513,7 @@ fn each_setting_that_moves_cells_spawns_every_instance_again_at_its_new_place() 
             .get_component::<Tilemap3D>(tilemap)
             .unwrap()
             .tile_placement(cell.to_script(), CellOrientation::IDENTITY)
-            .translation();
+            .position;
         assert_eq!(local(&app.world, next).local_position(), expected, "{name}");
         assert_eq!(instance_roots(&app.world, tilemap), vec![next], "{name}");
         current = next;

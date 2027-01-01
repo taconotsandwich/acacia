@@ -6,10 +6,10 @@ namespace Acacia.Engine.Zones;
 
 internal static class ZoneShapeValidation
 {
-    private static ZoneError InvalidShape(string message, string typeName, string field) =>
+    private static ZoneException InvalidShape(string message, string typeName, string field) =>
         new(ZoneErrorCode.InvalidShape, message, typeName: typeName, field: field);
 
-    private static ZoneError InvalidTransform(string message, string typeName, string field) =>
+    private static ZoneException InvalidTransform(string message, string typeName, string field) =>
         new(ZoneErrorCode.InvalidTransform, message, typeName: typeName, field: field);
 
     private static void RequirePositive(float value, string typeName, string field)

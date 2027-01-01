@@ -7,11 +7,11 @@ use acacia_loader::Handle;
 use acacia_node::node_component::{OptionalCurveField, group_key};
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, NodeError};
 
-use crate::ZoneError;
 use crate::geometry2d::ZoneShape2D;
 use crate::profile::ZoneProfile;
-use crate::validation::check_zone_falloff;
+use crate::validation::{check_blend_distance, check_falloff, check_weight, check_zone_falloff};
 use crate::zone::{Zone, decode_coord_list, decode_coords, encode_coords, register_descriptor, shape_error};
+use crate::{ZoneError, ZoneLayerMask};
 
 /// A 2D counterpart of [`crate::Zone3D`]: an area that blends settings from
 /// a [`ZoneProfile`] into anything evaluated at a 2D point.
@@ -63,13 +63,18 @@ impl Zone2D {
         &self.shape
     }
 
-    pub fn set_shape(&mut self, shape: ZoneShape2D) {
+    /// Set the region the zone covers. Fails with `InvalidShape`, changing
+    /// nothing, when `shape` has no valid size or outline.
+    pub fn set_shape(&mut self, shape: ZoneShape2D) -> Result<(), ZoneError> {
+        check_shape(&shape)?;
         self.shape = shape;
+        Ok(())
     }
 
-    pub fn with_shape(mut self, shape: ZoneShape2D) -> Self {
-        self.shape = shape;
-        self
+    /// This zone with the region [`Self::set_shape`] sets.
+    pub fn with_shape(mut self, shape: ZoneShape2D) -> Result<Self, ZoneError> {
+        self.set_shape(shape)?;
+        Ok(self)
     }
 
     pub fn priority(&self) -> i32 {
@@ -89,13 +94,18 @@ impl Zone2D {
         self.blend_distance
     }
 
-    pub fn set_blend_distance(&mut self, blend_distance: f32) {
+    /// Set how far outside its shape the zone fades. Fails with `InvalidValue`, changing
+    /// nothing, when it is negative or not finite.
+    pub fn set_blend_distance(&mut self, blend_distance: f32) -> Result<(), ZoneError> {
+        check_blend_distance("Zone2D", blend_distance)?;
         self.blend_distance = blend_distance;
+        Ok(())
     }
 
-    pub fn with_blend_distance(mut self, blend_distance: f32) -> Self {
-        self.blend_distance = blend_distance;
-        self
+    /// This zone with the value [`Self::set_blend_distance`] sets.
+    pub fn with_blend_distance(mut self, blend_distance: f32) -> Result<Self, ZoneError> {
+        self.set_blend_distance(blend_distance)?;
+        Ok(self)
     }
 
     /// How the zone fades across its blend distance: a curve over `[0, 1]`,
@@ -106,38 +116,50 @@ impl Zone2D {
         self.falloff.as_ref()
     }
 
-    pub fn set_falloff(&mut self, falloff: Option<Curve<f32>>) {
+    /// Set the fade curve. Fails with `InvalidValue`, changing
+    /// nothing, when its keys do not span `[0, 1]`.
+    pub fn set_falloff(&mut self, falloff: Option<Curve<f32>>) -> Result<(), ZoneError> {
+        check_falloff("Zone2D", falloff.as_ref())?;
         self.falloff = falloff;
+        Ok(())
     }
 
-    pub fn with_falloff(mut self, falloff: Option<Curve<f32>>) -> Self {
-        self.falloff = falloff;
-        self
+    /// This zone with the value [`Self::set_falloff`] sets.
+    pub fn with_falloff(mut self, falloff: Option<Curve<f32>>) -> Result<Self, ZoneError> {
+        self.set_falloff(falloff)?;
+        Ok(self)
     }
 
     pub fn weight(&self) -> f32 {
         self.weight
     }
 
-    pub fn set_weight(&mut self, weight: f32) {
+    /// Set the share the zone applies with. Fails with `InvalidValue`, changing
+    /// nothing, when it is outside `[0, 1]`.
+    pub fn set_weight(&mut self, weight: f32) -> Result<(), ZoneError> {
+        check_weight("Zone2D", weight)?;
         self.weight = weight;
+        Ok(())
     }
 
-    pub fn with_weight(mut self, weight: f32) -> Self {
-        self.weight = weight;
-        self
+    /// This zone with the value [`Self::set_weight`] sets.
+    pub fn with_weight(mut self, weight: f32) -> Result<Self, ZoneError> {
+        self.set_weight(weight)?;
+        Ok(self)
     }
 
-    pub fn layers(&self) -> u32 {
-        self.layers
+    /// The zone layers the zone is on; a query sees it when its mask shares
+    /// one of them.
+    pub fn layers(&self) -> ZoneLayerMask {
+        ZoneLayerMask::new(self.layers)
     }
 
-    pub fn set_layers(&mut self, layers: u32) {
-        self.layers = layers;
+    pub fn set_layers(&mut self, layers: ZoneLayerMask) {
+        self.layers = layers.value();
     }
 
-    pub fn with_layers(mut self, layers: u32) -> Self {
-        self.layers = layers;
+    pub fn with_layers(mut self, layers: ZoneLayerMask) -> Self {
+        self.set_layers(layers);
         self
     }
 
@@ -156,12 +178,16 @@ impl Zone2D {
 
     /// Validate the authored fields and inline shape data on this component.
     pub fn validate(&self) -> Result<(), ZoneError> {
-        self.shape.validate().map_err(|err| ZoneError {
-            type_name: Some("Zone2D".into()),
-            ..err
-        })?;
+        check_shape(&self.shape)?;
         check_zone_falloff("Zone2D", self.blend_distance, self.weight, self.falloff.as_ref())
     }
+}
+
+fn check_shape(shape: &ZoneShape2D) -> Result<(), ZoneError> {
+    shape.validate().map_err(|err| ZoneError {
+        type_name: Some("Zone2D".into()),
+        ..err
+    })
 }
 
 impl Zone for Zone2D {

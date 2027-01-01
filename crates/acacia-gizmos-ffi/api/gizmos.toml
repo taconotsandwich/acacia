@@ -81,3 +81,69 @@ name = "acacia_gizmos_clear"
 returns = "StatusCode"
 params = []
 doc = "Clear all immediate and timed gizmos in both Gizmos2D and Gizmos3D."
+
+[[types]]
+name = "FfiGizmoRenderer"
+kind = "struct"
+fields = [
+    { name = "tint", type = "Color" },
+    { name = "layer_mask", type = "u32" },
+    { name = "group", type = "u16" },
+]
+doc = "The tint, render layers and group of a GizmoRenderer2D or GizmoRenderer3D component."
+
+[[functions]]
+name = "acacia_gizmos_renderer2d_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_data", type = "*mut FfiGizmoRenderer", web_single_value = true },
+]
+doc = "Read the tint, group and layers of an entity's GizmoRenderer2D."
+
+[[functions]]
+name = "acacia_gizmos_renderer2d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const FfiGizmoRenderer" },
+]
+doc = "Replace the tint, group and layers of an entity's GizmoRenderer2D."
+
+[[functions]]
+name = "acacia_gizmos_renderer2d_set_gizmo"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const u8", web_length = "len" },
+    { name = "len", type = "usize" },
+]
+doc = "Replace what an entity's GizmoRenderer2D draws with an encoded gizmo command stream."
+
+[[functions]]
+name = "acacia_gizmos_renderer3d_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_data", type = "*mut FfiGizmoRenderer", web_single_value = true },
+]
+doc = "Read the tint, group and layers of an entity's GizmoRenderer3D."
+
+[[functions]]
+name = "acacia_gizmos_renderer3d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const FfiGizmoRenderer" },
+]
+doc = "Replace the tint, group and layers of an entity's GizmoRenderer3D."
+
+[[functions]]
+name = "acacia_gizmos_renderer3d_set_gizmo"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const u8", web_length = "len" },
+    { name = "len", type = "usize" },
+]
+doc = "Replace what an entity's GizmoRenderer3D draws with an encoded gizmo command stream."

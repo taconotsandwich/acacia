@@ -53,7 +53,7 @@ public sealed class ContactShadowOverrideTests
     }
 
     [Fact]
-    public void ProfilesKeepUnknownTypesAndRejectInvalidLengths()
+    public void ProfilesKeepUnknownTypesAndDropInvalidLengths()
     {
         ZoneOverrideRuntimeTests.WithTestWorld(() =>
         {
@@ -70,10 +70,11 @@ public sealed class ContactShadowOverrideTests
                 }
             )
             {
-                ZoneOverrideRuntimeTests.AssertProfileRejects(
+                ZoneOverrideRuntimeTests.AssertProfileDrops(
                     ZoneOverrideRuntimeTests.ProfileDocument(
                         ZoneOverrideRuntimeTests.ProfileBlock("acacia.material.ContactShadow", (field, bad))
                     ),
+                    contact,
                     field
                 );
             }

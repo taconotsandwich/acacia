@@ -16,7 +16,9 @@ fn a_script_samples_the_water_through_the_water_resource() {
     let lake = WaterSurface::default()
         .with_kind(WaterKind::Lake)
         .with_wind_speed(0.0)
-        .with_footprint(Vector2::splat(10.0));
+        .unwrap()
+        .with_footprint(Vector2::splat(10.0))
+        .unwrap();
     let mut water = Water::default();
     water_place(&mut water, [(Entity::new(1, 0), &lake, Vec3::Y * 2.0)], 0.0);
     app.add_resource(water);

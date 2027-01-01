@@ -15,7 +15,7 @@ const BRICK: AudioOcclusion = AudioOcclusion {
 };
 
 fn sphere(center: Vec3, radius: f32) -> ZoneGeometry3D {
-    ZoneGeometry3D::prepare(&ZoneShape3D::Sphere { radius }, center, Quat::IDENTITY, Vec3::ONE).unwrap()
+    ZoneGeometry3D::prepare(&ZoneShape3D::sphere(radius), center, Quat::IDENTITY, Vec3::ONE).unwrap()
 }
 
 fn room(name: &str, priority: i32, center: Vec3, wall: Option<&str>) -> (AudioRoom, i32, ZoneGeometry3D) {

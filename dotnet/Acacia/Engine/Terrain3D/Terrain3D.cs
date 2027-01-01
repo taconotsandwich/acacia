@@ -41,7 +41,7 @@ public sealed partial class Terrain3D : Component3D
     /// indices up front so a multi-layer paint loop cannot silently
     /// no-op against a non-existent layer.
     /// </summary>
-    public const int MaxLayers = 16;
+    public static int MaxLayers => 16;
 
     internal Terrain3D(Entity entity)
     {
@@ -322,20 +322,19 @@ public sealed partial class Terrain3D : Component3D
             {
                 LoadDistance = settings.LoadDistance,
                 HysteresisMargin = settings.HysteresisMargin,
-                MemoryBudgetMb = settings.MemoryBudgetMb,
-                MaxConcurrentLoads = settings.MaxConcurrentLoads,
+                MemoryBudgetMb = (int)Math.Min(settings.MemoryBudgetMb, int.MaxValue),
+                MaxConcurrentLoads = (int)Math.Min(settings.MaxConcurrentLoads, int.MaxValue),
                 MipStreaming = settings.MipStreaming != 0,
             };
         }
         set
         {
-            ArgumentNullException.ThrowIfNull(value);
-            value.Validate();
+            _ = value.UnloadDistance;
             var settings = ReadSettings();
             settings.LoadDistance = value.LoadDistance;
             settings.HysteresisMargin = value.HysteresisMargin;
-            settings.MemoryBudgetMb = value.MemoryBudgetMb;
-            settings.MaxConcurrentLoads = value.MaxConcurrentLoads;
+            settings.MemoryBudgetMb = (uint)value.MemoryBudgetMb;
+            settings.MaxConcurrentLoads = (uint)value.MaxConcurrentLoads;
             settings.MipStreaming = value.MipStreaming ? (byte)1 : (byte)0;
             WriteSettings(settings);
         }
@@ -361,7 +360,7 @@ public sealed partial class Terrain3D : Component3D
         {
             status = NativeMethods.acacia_terrain3d_set_settings(Entity, (nint)(&settings));
         }
-        ThrowIfContentFailed(status, "Settings");
+        Terrain3DException.ThrowIfFailed(status, "Terrain3D.Settings failed");
     }
 
     // --- Queries (FFI-backed) -------------------------------------------
@@ -537,52 +536,53 @@ public sealed partial class Terrain3D : Component3D
 
     /// <summary>
     /// Check whether a world-space XZ position falls on a terrain
-    /// hole. Returns <c>false</c> for solid terrain and throws for
-    /// native error states.
+    /// hole. Throws where there is no terrain or its tile has not been
+    /// streamed in yet; use <see cref="TryIsHole"/> for the non-throwing
+    /// probe.
     /// </summary>
     public bool IsHole(Vector3 worldPosition)
+    {
+        if (!TryIsHole(worldPosition, out bool hole))
+            throw new InvalidOperationException("Terrain3D.IsHole failed: no terrain at the requested position.");
+        return hole;
+    }
+
+    /// <summary>
+    /// Try to check whether a world-space XZ position falls on a terrain
+    /// hole. Returns <c>false</c> where there is no terrain or its tile has
+    /// not been streamed in yet.
+    /// </summary>
+    public bool TryIsHole(Vector3 worldPosition, out bool hole)
     {
         ValidateQueryPosition(worldPosition);
         EnsureAttached();
         int result = NativeMethods.acacia_terrain3d_is_hole(Entity, worldPosition.X, worldPosition.Z);
+        hole = result == 1;
         return result switch
         {
-            0 => false,
-            1 => true,
-            _ => throw new InvalidOperationException("Terrain3D.IsHole failed."),
+            0 or 1 => true,
+            2 => false,
+            _ => throw new InvalidOperationException("Terrain3D.TryIsHole failed."),
         };
     }
 
     /// <summary>
-    /// Raycast against the terrain heightmap (CPU-side, independent
-    /// of physics). Returns true if the ray hits the terrain, with
-    /// the hit point and normal written into the out parameters.
+    /// Raycast against the terrain heightmap, on the CPU and apart from
+    /// physics. Returns whether the ray meets the terrain within
+    /// <paramref name="maxDistance"/>, and where in <paramref name="hit"/>.
+    /// <paramref name="direction"/> needs no unit length.
     /// </summary>
-    public unsafe bool Raycast(
-        Vector3 origin,
-        Vector3 direction,
-        float maxDistance,
-        out Vector3 hitPoint,
-        out Vector3 hitNormal
-    )
+    public unsafe bool Raycast(Vector3 origin, Vector3 direction, float maxDistance, out TerrainHit hit)
     {
         RuntimeReferenceGuards.RequireFinite(origin, nameof(origin));
         RuntimeReferenceGuards.RequireNonZero(direction, nameof(direction));
         RuntimeReferenceGuards.RequirePositive(maxDistance, nameof(maxDistance));
         EnsureAttached();
 
-        float hx = 0.0f,
-            hy = 0.0f,
-            hz = 0.0f;
-        float nx = 0.0f,
-            ny = 1.0f,
-            nz = 0.0f;
-        float dist = 0.0f;
-        // Default `step_size` to the per-vertex spacing
-        // suggestion (`tile_world_size / heightmap_resolution`).
-        // For a 256m tile at 1025 verts that's ~0.25m — fine for
-        // character physics; AI / long-range queries may want a
-        // larger value via a direct FFI call.
+        Vector3 point = default;
+        Vector3 normal = default;
+        float distance = 0f;
+        // One heightmap vertex a step misses no feature of the surface.
         float stepSize = TileWorldSize / (float)(HeightmapResolution - 1);
         int result = NativeMethods.acacia_terrain3d_raycast(
             Entity,
@@ -594,31 +594,27 @@ public sealed partial class Terrain3D : Component3D
             direction.Z,
             maxDistance,
             stepSize,
-            (nint)(&hx),
-            (nint)(&hy),
-            (nint)(&hz),
-            (nint)(&nx),
-            (nint)(&ny),
-            (nint)(&nz),
-            (nint)(&dist)
+            (nint)(&point.X),
+            (nint)(&point.Y),
+            (nint)(&point.Z),
+            (nint)(&normal.X),
+            (nint)(&normal.Y),
+            (nint)(&normal.Z),
+            (nint)(&distance)
         );
+        hit = default;
         if (result == 0)
-        {
-            hitPoint = default;
-            hitNormal = default;
             return false;
-        }
         if (result != 1)
             throw new InvalidOperationException("Terrain3D.Raycast failed.");
 
-        hitPoint = new Vector3(hx, hy, hz);
-        hitNormal = new Vector3(nx, ny, nz);
-        RuntimeReferenceGuards.RequireFinite(hitPoint, nameof(hitPoint));
-        RequireTerrainNormal(hitNormal, nameof(hitNormal));
-        RequireTerrainHeight(hitPoint.Y, nameof(hitPoint));
-        RuntimeReferenceGuards.RequireNonNegative(dist, nameof(dist));
-        if (dist > maxDistance)
+        RuntimeReferenceGuards.RequireFinite(point, nameof(point));
+        RequireTerrainNormal(normal, nameof(normal));
+        RequireTerrainHeight(point.Y, nameof(point));
+        RuntimeReferenceGuards.RequireNonNegative(distance, nameof(distance));
+        if (distance > maxDistance)
             throw new InvalidOperationException("Terrain3D.Raycast returned a hit beyond maxDistance.");
+        hit = new TerrainHit(point, normal, distance);
         return true;
     }
 
@@ -680,7 +676,7 @@ public sealed partial class Terrain3D : Component3D
     /// reloaded terrain asset later lists a cell that a script already
     /// filled, the script's tile stays until released and logs one warning.
     /// </summary>
-    /// <exception cref="InvalidOperationException">
+    /// <exception cref="TerrainTileException">
     /// The cell is already occupied or listed by the terrain asset (no
     /// silent overwrite), or the FFI rejected the request.
     /// </exception>
@@ -700,7 +696,7 @@ public sealed partial class Terrain3D : Component3D
     /// disk and shared asset cache are untouched, and streaming still owns
     /// the tile's residency.
     /// </summary>
-    /// <exception cref="InvalidOperationException">
+    /// <exception cref="TerrainTileException">
     /// The tile is not resident, or the FFI rejected the request.
     /// </exception>
     public void UpdateTile(int x, int y, in TerrainTileContent data)
@@ -746,7 +742,7 @@ public sealed partial class Terrain3D : Component3D
                 );
             }
         }
-        ThrowIfContentFailed(status, nameof(WriteHeights));
+        ThrowIfTileFailed(status, nameof(WriteHeights));
     }
 
     /// <summary>
@@ -787,7 +783,7 @@ public sealed partial class Terrain3D : Component3D
                 );
             }
         }
-        ThrowIfContentFailed(status, nameof(ReadHeights));
+        ThrowIfTileFailed(status, nameof(ReadHeights));
     }
 
     /// <summary>
@@ -797,7 +793,7 @@ public sealed partial class Terrain3D : Component3D
     /// the only exit for script-created tiles; streamed tiles are
     /// managed by the camera-distance system and cannot be released.
     /// </summary>
-    /// <exception cref="InvalidOperationException">
+    /// <exception cref="TerrainTileException">
     /// There is no script-created tile at the cell, or the FFI rejected
     /// the request.
     /// </exception>
@@ -806,7 +802,7 @@ public sealed partial class Terrain3D : Component3D
         RequireNonNegativeTileCoord(x, y, nameof(ReleaseTile));
         ValidateAttachedTileCoord(x, y, nameof(ReleaseTile));
         StatusCode status = NativeMethods.acacia_terrain3d_release_tile(Entity, (uint)x, (uint)y);
-        ThrowIfContentFailed(status, nameof(ReleaseTile));
+        ThrowIfTileFailed(status, nameof(ReleaseTile));
     }
 
     /// <summary>
@@ -824,7 +820,7 @@ public sealed partial class Terrain3D : Component3D
         {
             status = NativeMethods.acacia_terrain3d_get_tile_state(Entity, (uint)x, (uint)y, (nint)(&raw));
         }
-        ThrowIfContentFailed(status, nameof(GetTileState));
+        ThrowIfTileFailed(status, nameof(GetTileState));
         return raw switch
         {
             0 => TerrainTileState.Unloaded,
@@ -881,7 +877,7 @@ public sealed partial class Terrain3D : Component3D
                 }
             }
         }
-        ThrowIfContentFailed(status, method);
+        ThrowIfTileFailed(status, method);
     }
 
     /// <summary>
@@ -990,6 +986,9 @@ public sealed partial class Terrain3D : Component3D
                 throw new ArgumentException($"{name} contains a non-finite value at index {i}.", name);
         }
     }
+
+    private static void ThrowIfTileFailed(StatusCode status, string method) =>
+        TerrainTileException.ThrowIfFailed(status, $"Terrain3D.{method} failed");
 
     private static void ThrowIfContentFailed(StatusCode status, string method)
     {

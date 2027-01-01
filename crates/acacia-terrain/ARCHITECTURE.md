@@ -29,7 +29,7 @@ Package: `acacia-terrain3d`. Zone: runtime.
 | `authoring` | `TerrainBrush`, the `TerrainTool` sculpt tools, `PaintTool`, `HoleTool`, `NoiseTool`, `StampTool`, `crop_heightmap`, `BrushGizmo` |
 | `gpu_storage`, `upload`, `upload_system`, `layer_upload`, `render`, `forward`, `pipeline`, `render_resources`, `grid_mesh`, `view_buffer`, `debug`, `render_plugin` | `TerrainGpuStorage` (texture arrays and slot map per terrain), tile and layer uploads; forward, G-buffer, shadow (using `acacia_light3d::engine::shadow_depth_bias_state` with a bounded bias-keyed pipeline cache) and debug LOD features and pipelines, `ClipmapGridMesh`, per-view uniforms, `TerrainRenderSettings`, `TerrainRenderPlugin3D` |
 | `src/shaders/` | `terrain/*.wgsl`; `build.rs` minifies them and the shared `shaders/` modules they include into `OUT_DIR` |
-| `src/script.rs`, `src/engine.rs`, `tile_content`, `src/script_world.rs` | `script` re-exports; `engine::terrain3d` validated check/apply hooks, asset accessors and script tile writes (`check_tile_content`, `fill_script_tile`, `replace_tile_content`, `release_script_tile`); `TerrainTileContent`, `TerrainTileError`; `ScriptCtx` twins (`native-scripts`) |
+| `src/script.rs`, `src/engine.rs`, `tile_content`, `src/script_world.rs` | `script` re-exports; `engine::terrain3d` validated check/apply hooks, asset accessors and script tile writes (`check_tile_content`, `fill_script_tile`, `replace_tile_content`, `release_script_tile`); `TerrainTileContent`, `TerrainTileError`; `Terrain3DError`, what a `Terrain3D` setter refuses; `TerrainHit`; `ScriptCtx` twins (`native-scripts`) |
 
 ## Key types
 

@@ -39,6 +39,7 @@ Package: `acacia-terrain2d`. Zone: runtime.
    `acacia_terrain2d::engine::{check_terrain_2d, apply_terrain_2d}`:
    each edit copies, validates and rejects invalid shapes before mutation,
    and deferred flushes preserve errors instead of swallowing them.
+   `acacia_terrain2d_last_error` names the `Terrain2DError` of a refusal.
 3. A spline and its styles cross together with one count, so the two
    stay the same length; a closed flag or corner flag other than zero or
    one is refused.

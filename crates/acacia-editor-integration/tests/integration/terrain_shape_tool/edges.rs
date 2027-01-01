@@ -93,11 +93,10 @@ fn live_facade_edits_selected_metadata_in_one_undo_step_and_rejects_other_indice
         position: Vector2::new(0.5, -0.5),
         ..original[1]
     };
-    let style = ShapePointStyle {
-        height: 2.0,
-        sprite_variant: 3,
-        corner: false,
-    };
+    let style = ShapePointStyle::default()
+        .with_height(2.0)
+        .with_sprite_variant(3)
+        .with_corner(false);
     let rejected = tools.request(
         acacia_terrain2d_editor::routes::api::EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT,
         json!({"index": 0, "point": point, "style": style}),

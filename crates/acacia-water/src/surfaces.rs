@@ -62,14 +62,13 @@ impl Water {
         positions.iter().map(|&position| self.try_sample(position))
     }
 
-    /// Append the surface over each of `positions` to `samples`, in order,
+    /// Replace `samples` with the surface over each of `positions`, in order,
     /// `None` where no water covers a position. Returns how many of the
     /// positions have water over them.
     pub fn sample_many_into(&self, positions: &[Vector3], samples: &mut Vec<Option<WaterSample>>) -> usize {
-        samples.reserve(positions.len());
-        let before = samples.len();
+        samples.clear();
         samples.extend(self.sample_many(positions));
-        samples[before..].iter().filter(|sample| sample.is_some()).count()
+        samples.iter().filter(|sample| sample.is_some()).count()
     }
 
     /// The moment the waves stand at, s on the fixed clock.

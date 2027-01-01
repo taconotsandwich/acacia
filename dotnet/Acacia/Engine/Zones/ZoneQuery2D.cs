@@ -4,49 +4,28 @@ using System.Numerics;
 
 namespace Acacia.Engine.Zones;
 
-public sealed class ZoneQuery2D : IDisposable
+/// <summary>The 2D zones that cover one point.</summary>
+public sealed class ZoneQuery2D : ZoneQuery
 {
-    private ulong _handle;
-    private bool _disposed;
-    private readonly ZoneQueryBuffer? _leasedBuffer;
     private readonly FfiZoneQuery2DInfo _info;
 
     internal unsafe ZoneQuery2D(ulong handle, ZoneQueryBuffer? leasedBuffer)
+        : base(handle, leasedBuffer)
     {
-        _handle = handle;
-        _leasedBuffer = leasedBuffer;
+        FfiZoneQuery2DInfo info = default;
         try
         {
-            FfiZoneQuery2DInfo info = default;
             ZoneNative.Check(NativeMethods.acacia_zone_query2d_info(handle, (IntPtr)(&info)));
-            _info = info;
         }
         catch
         {
-            _handle = 0;
-            _disposed = true;
-            try
-            {
-                NativeMethods.acacia_zone_query2d_release(handle);
-            }
-            finally
-            {
-                _leasedBuffer?.EndLease();
-            }
+            Dispose();
             throw;
         }
+        _info = info;
     }
 
     internal static ZoneQuery2D FromNativeHandle(ulong handle) => new(handle, null);
-
-    public ulong SnapshotRevision
-    {
-        get
-        {
-            RequireLive();
-            return _info.SnapshotRevision;
-        }
-    }
 
     public Vector2 Point
     {
@@ -57,81 +36,16 @@ public sealed class ZoneQuery2D : IDisposable
         }
     }
 
-    public ZoneLayerMask Layers
-    {
-        get
-        {
-            RequireLive();
-            return new ZoneLayerMask(_info.Layers);
-        }
-    }
+    private protected override ulong QueriedRevision => _info.SnapshotRevision;
 
-    /// <summary>
-    /// Copy the zones covering <see cref="Point"/> into
-    /// <paramref name="destination"/>, in the order resolution applies them:
-    /// ascending priority, a global zone before a bounded one at a tie.
-    /// </summary>
-    /// <returns>
-    /// How many zones cover the point. When that is more than the span
-    /// holds, only the first ones were copied.
-    /// </returns>
-    public int Hits(Span<ZoneHit> destination)
-    {
-        RequireLive();
-        return ZoneQueryWire.Hits(_handle, destination, NativeMethods.acacia_zone_query2d_hits);
-    }
+    private protected override ZoneLayerMask QueriedLayers => new(_info.Layers);
 
-    /// <summary>
-    /// Clear <paramref name="destination"/> and fill it with the zones
-    /// covering <see cref="Point"/>, in the order resolution applies them.
-    /// </summary>
-    /// <returns>How many zones cover the point, the list's new length.</returns>
-    public int Hits(List<ZoneHit> destination)
-    {
-        RequireLive();
-        return ZoneQueryWire.Hits(_handle, destination, NativeMethods.acacia_zone_query2d_hits);
-    }
+    private protected override ZoneQueryWire.HitsCall HitsCall => NativeMethods.acacia_zone_query2d_hits;
 
-    public IReadOnlyList<ZoneContribution<T>> Contributions<T>(ZoneType<T> type, Func<T, bool>? eligibility = null)
-    {
-        RequireLive();
-        return ZoneQueryWire.Contributions(_handle, type, eligibility, NativeMethods.acacia_zone_query2d_contributions);
-    }
+    private protected override ZoneQueryWire.ContributionsCall ContributionsCall =>
+        NativeMethods.acacia_zone_query2d_contributions;
 
-    public T Resolve<T>(ZoneType<T> type, T @base, Func<T, bool>? eligibility = null)
-    {
-        RequireLive();
-        return ZoneQueryWire.Resolve(
-            _handle,
-            type,
-            @base,
-            eligibility,
-            NativeMethods.acacia_zone_query2d_contributions,
-            NativeMethods.acacia_zone_query2d_resolve
-        );
-    }
+    private protected override ZoneQueryWire.ResolveCall ResolveCall => NativeMethods.acacia_zone_query2d_resolve;
 
-    internal void RequireLive()
-    {
-        if (_disposed || _handle == 0)
-            throw new ZoneError(ZoneErrorCode.StaleHandle, "2D zone query handle was disposed.");
-    }
-
-    public void Dispose()
-    {
-        if (_disposed)
-            return;
-        _disposed = true;
-        ulong handle = _handle;
-        _handle = 0;
-        try
-        {
-            if (handle != 0)
-                ZoneNative.Check(NativeMethods.acacia_zone_query2d_release(handle));
-        }
-        finally
-        {
-            _leasedBuffer?.EndLease();
-        }
-    }
+    private protected override StatusCode Release(ulong handle) => NativeMethods.acacia_zone_query2d_release(handle);
 }

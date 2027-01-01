@@ -7,6 +7,8 @@ use acacia_spline_ffi::{FfiSplinePoint2D, read_spline2d};
 use acacia_terrain2d::ShapePointStyle;
 use glam::Vec2;
 
+use crate::errors::refuse;
+
 /// The wire form of a [`ShapePointStyle`]: `corner` is zero or one, and the padding
 /// is written as zero.
 #[repr(C)]
@@ -27,12 +29,11 @@ impl FfiShapePointStyle {
         if self.corner > 1 {
             return Err(invalid("shape corner must be zero or one"));
         }
-        let style = ShapePointStyle {
-            height: self.height,
-            sprite_variant: self.sprite_variant,
-            corner: self.corner != 0,
-        };
-        acacia_terrain2d::engine::validate_shape_point_style(&style).map_err(|error| invalid(error.to_string()))?;
+        let style = ShapePointStyle::default()
+            .with_height(self.height)
+            .with_sprite_variant(self.sprite_variant)
+            .with_corner(self.corner != 0);
+        acacia_terrain2d::engine::validate_shape_point_style(&style).map_err(refuse)?;
         Ok(style)
     }
 

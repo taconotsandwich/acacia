@@ -11,7 +11,6 @@ use crate::recorder::{
     style_with_duration, style_with_group, style_with_join, style_with_line_style, style_with_line_width,
 };
 use crate::retained::{RetainedGizmo2D, affine2_to_mat4};
-use crate::stream::GizmoBatchTransform;
 use crate::style::{GizmoCap, GizmoDepthMode, GizmoGroup, GizmoLineJoin, GizmoLineStyle, GizmoMarkerShape, GizmoStyle};
 use crate::tessellate::{self, TessellateTarget};
 
@@ -142,15 +141,8 @@ impl Gizmos2D {
     where
         F: FnOnce(&mut TessellateTarget<'_>),
     {
-        self.recorder.emit(|batch, style, matrix, is_2d| {
-            let mut ctx = TessellateTarget {
-                batch,
-                style,
-                matrix,
-                is_2d,
-            };
-            draw(&mut ctx);
-        });
+        self.recorder
+            .emit(|batch, style, matrix, is_2d| tessellate::record(batch, style, matrix, is_2d, draw));
     }
 
     /// Draw a filled 2D triangle with vertices `a`, `b`, `c`.
@@ -331,28 +323,15 @@ impl Gizmos2D {
     /// Record a deferred world-space 2D label with an explicit pixel font size.
     pub fn label(&mut self, position: Vector2, text: impl Into<String>, color: Color, font_size_px: f32) {
         let text = text.into();
-        let font_size_px = font_size_px.max(1.0);
         self.emit_target(|ctx| tessellate::push_label(ctx, position.to_glam().extend(0.0), text, color, font_size_px));
     }
 
-    /// Stamp a [`RetainedGizmo2D`] at `pose` using the current style group, tint, and matrix.
+    /// Stamp a [`RetainedGizmo2D`] at `pose`. Each shape keeps the style it was
+    /// recorded with; the current style gives the group and duration, multiplies
+    /// the color and sets the layers.
     pub fn stamp(&mut self, pose: NodePose2D, gizmo: &RetainedGizmo2D) {
-        if gizmo.is_empty() {
-            return;
-        }
-        let pose_mat = affine2_to_mat4(pose.to_matrix().to_glam());
-        self.recorder.emit(|batch, style, mat, _| {
-            batch.extend_filtered(
-                &gizmo.batch,
-                &GizmoBatchTransform {
-                    matrix: mat * pose_mat,
-                    tint: Some(style.color),
-                    layer_override: Some(style.layer_mask.value()),
-                    is_2d_override: Some(true),
-                    ..Default::default()
-                },
-            );
-        });
+        self.recorder
+            .stamp(affine2_to_mat4(pose.to_matrix().to_glam()), &gizmo.batch);
     }
 
     #[cfg(test)]
@@ -429,6 +408,9 @@ pub(crate) mod draw2d_primitive {
     }
 
     pub(crate) fn cross(ctx: &mut TessellateTarget<'_>, center: Vec2, size: f32, color: Color) {
+        if size < 0.0 {
+            return;
+        }
         let h = size * 0.5;
         let saved = ctx.style;
         ctx.style = saved.with_cap(GizmoCap::None);
@@ -454,6 +436,9 @@ pub(crate) mod draw2d_primitive {
     }
 
     pub(crate) fn axes(ctx: &mut TessellateTarget<'_>, origin: Vec2, rotation_rad: f32, size: f32) {
+        if size < 0.0 {
+            return;
+        }
         let (s, c) = rotation_rad.sin_cos();
         let x_dir = Vec2::new(c, s) * size;
         let y_dir = Vec2::new(-s, c) * size;

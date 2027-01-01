@@ -58,6 +58,7 @@ impl Default for Buoyancy {
 /// A [`Buoyancy`] field outside the values the water accepts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("Buoyancy {field} must be {requirement}")]
+#[non_exhaustive]
 pub struct InvalidBuoyancy {
     /// The offending field.
     pub field: &'static str,
@@ -96,65 +97,78 @@ impl Buoyancy {
         self.center
     }
 
-    pub fn set_center(&mut self, center: Vector3) {
-        self.center = center;
+    pub fn set_center(&mut self, center: Vector3) -> Result<(), InvalidBuoyancy> {
+        self.replace(Self { center, ..self.clone() })
     }
 
-    pub fn with_center(mut self, center: Vector3) -> Self {
-        self.center = center;
-        self
+    pub fn with_center(mut self, center: Vector3) -> Result<Self, InvalidBuoyancy> {
+        self.set_center(center)?;
+        Ok(self)
     }
 
     pub fn size(&self) -> Vector3 {
         self.size
     }
 
-    pub fn set_size(&mut self, size: Vector3) {
-        self.size = size;
+    pub fn set_size(&mut self, size: Vector3) -> Result<(), InvalidBuoyancy> {
+        self.replace(Self { size, ..self.clone() })
     }
 
-    pub fn with_size(mut self, size: Vector3) -> Self {
-        self.size = size;
-        self
+    pub fn with_size(mut self, size: Vector3) -> Result<Self, InvalidBuoyancy> {
+        self.set_size(size)?;
+        Ok(self)
     }
 
     pub fn resolution(&self) -> u32 {
         self.resolution
     }
 
-    pub fn set_resolution(&mut self, resolution: u32) {
-        self.resolution = resolution;
+    pub fn set_resolution(&mut self, resolution: u32) -> Result<(), InvalidBuoyancy> {
+        self.replace(Self {
+            resolution,
+            ..self.clone()
+        })
     }
 
-    pub fn with_resolution(mut self, resolution: u32) -> Self {
-        self.resolution = resolution;
-        self
+    pub fn with_resolution(mut self, resolution: u32) -> Result<Self, InvalidBuoyancy> {
+        self.set_resolution(resolution)?;
+        Ok(self)
     }
 
     pub fn water_density(&self) -> f32 {
         self.water_density
     }
 
-    pub fn set_water_density(&mut self, water_density: f32) {
-        self.water_density = water_density;
+    pub fn set_water_density(&mut self, water_density: f32) -> Result<(), InvalidBuoyancy> {
+        self.replace(Self {
+            water_density,
+            ..self.clone()
+        })
     }
 
-    pub fn with_water_density(mut self, water_density: f32) -> Self {
-        self.water_density = water_density;
-        self
+    pub fn with_water_density(mut self, water_density: f32) -> Result<Self, InvalidBuoyancy> {
+        self.set_water_density(water_density)?;
+        Ok(self)
     }
 
     pub fn drag(&self) -> f32 {
         self.drag
     }
 
-    pub fn set_drag(&mut self, drag: f32) {
-        self.drag = drag;
+    pub fn set_drag(&mut self, drag: f32) -> Result<(), InvalidBuoyancy> {
+        self.replace(Self { drag, ..self.clone() })
     }
 
-    pub fn with_drag(mut self, drag: f32) -> Self {
-        self.drag = drag;
-        self
+    pub fn with_drag(mut self, drag: f32) -> Result<Self, InvalidBuoyancy> {
+        self.set_drag(drag)?;
+        Ok(self)
+    }
+
+    /// Take `next` when every field of it is accepted, else change nothing.
+    fn replace(&mut self, next: Self) -> Result<(), InvalidBuoyancy> {
+        next.validate_fields()?;
+        *self = next;
+        Ok(())
     }
 
     /// Check every field against what the water accepts.

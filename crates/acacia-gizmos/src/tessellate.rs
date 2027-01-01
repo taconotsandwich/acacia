@@ -29,6 +29,27 @@ impl TessellateTarget<'_> {
     }
 }
 
+/// Record the shape `draw` makes into `batch`. A shape with a value that is not
+/// finite is left out whole.
+pub(crate) fn record(
+    batch: &mut GizmoPrimitiveBatch,
+    style: GizmoStyle,
+    matrix: Mat4,
+    is_2d: bool,
+    draw: impl FnOnce(&mut TessellateTarget<'_>),
+) {
+    let start = batch.mark();
+    draw(&mut TessellateTarget {
+        batch,
+        style,
+        matrix,
+        is_2d,
+    });
+    if !batch.is_finite_from(start) {
+        batch.truncate(start);
+    }
+}
+
 /// Compute an orthonormal basis `(tangent, bitangent, unit_normal)` from `normal`.
 #[must_use]
 pub(crate) fn basis_from_normal(normal: Vec3) -> (Vec3, Vec3, Vec3) {
@@ -85,6 +106,9 @@ pub(crate) fn push_marker(
     shape: GizmoMarkerShape,
     color: Color,
 ) {
+    if size_px <= 0.0 {
+        return;
+    }
     let p = ctx.matrix.transform_point3(pos);
     let rgba = ctx.style.resolve_color(color).to_linear().to_array();
     ctx.batch.markers.push(GizmoMarker {
@@ -261,7 +285,10 @@ pub(crate) fn push_annulus_2d(
     angles: [f32; 2],
     color: Color,
 ) {
-    let r_in = radii[0].max(0.0);
+    if radii[0] < 0.0 || radii[1] < 0.0 {
+        return;
+    }
+    let r_in = radii[0];
     let r_out = radii[1].max(r_in);
     let [start_rad, sweep_rad] = angles;
     if r_out <= 1e-6 || sweep_rad.abs() <= 1e-6 {
@@ -303,6 +330,9 @@ pub(crate) fn push_rect_2d(
     filled: bool,
     color: Color,
 ) {
+    if size.min_element() < 0.0 {
+        return;
+    }
     let half = size * 0.5;
     let rot = Mat4::from_translation(Vec3::new(center.x, center.y, 0.0)) * Mat4::from_rotation_z(angle_rad);
     let m = ctx.matrix * rot;
@@ -332,8 +362,11 @@ pub(crate) fn push_capsule_2d(
     angle_rad: f32,
     color: Color,
 ) {
-    let r = radius.max(0.0);
-    let h = half_height.max(0.0);
+    if radius < 0.0 || half_height < 0.0 {
+        return;
+    }
+    let r = radius;
+    let h = half_height;
     let m = ctx.matrix * Mat4::from_translation(center.extend(0.0)) * Mat4::from_rotation_z(angle_rad);
     let mut sub = ctx.rebind(ctx.style, m);
     if h <= 1e-6 {
@@ -371,6 +404,9 @@ pub(crate) fn push_box_3d(
     filled: bool,
     color: Color,
 ) {
+    if size.min_element() < 0.0 {
+        return;
+    }
     let m = ctx.matrix * Mat4::from_scale_rotation_translation(size, rot, center);
     let v = [
         Vec3::new(-0.5, -0.5, -0.5),
@@ -465,8 +501,11 @@ pub(crate) fn push_capsule_3d(
     half_height: f32,
     color: Color,
 ) {
-    let r = radius.max(0.0);
-    let h = half_height.max(0.0);
+    if radius < 0.0 || half_height < 0.0 {
+        return;
+    }
+    let r = radius;
+    let h = half_height;
     let m = ctx.matrix * Mat4::from_rotation_translation(rot, center);
     let mut sub = ctx.rebind(ctx.style, m);
     if h <= 1e-6 {
@@ -542,8 +581,11 @@ pub(crate) fn push_cylinder_3d(
     half_height: f32,
     color: Color,
 ) {
-    let r = radius.max(0.0);
-    let h = half_height.max(0.0);
+    if radius < 0.0 || half_height < 0.0 {
+        return;
+    }
+    let r = radius;
+    let h = half_height;
     let m = ctx.matrix * Mat4::from_rotation_translation(rot, center);
     let mut sub = ctx.rebind(ctx.style, m);
     push_arc_3d(
@@ -659,6 +701,9 @@ pub(crate) fn push_grid(
     cells: [u32; 2],
     color: Color,
 ) {
+    if cell_size.min_element() < 0.0 {
+        return;
+    }
     let [u_axis, v_axis] = axes;
     let nx = cells[0].clamp(1, 256) as i32;
     let ny = cells[1].clamp(1, 256) as i32;
@@ -681,6 +726,9 @@ pub(crate) fn push_grid(
 }
 
 pub(crate) fn push_arrow(ctx: &mut TessellateTarget<'_>, start: Vec3, end: Vec3, head_size: f32, color: Color) {
+    if head_size < 0.0 {
+        return;
+    }
     let dir = (end - start).try_normalize();
     let is_2d = ctx.is_2d;
     let mut sub = ctx.rebind(ctx.style.with_cap(GizmoCap::None), ctx.matrix);
@@ -709,7 +757,7 @@ pub(crate) fn push_icon(
     size_px: f32,
     tint: Color,
 ) {
-    if texture.is_nil() {
+    if texture.is_nil() || size_px <= 0.0 {
         return;
     }
     ctx.batch.icons.push(GizmoIconDraw {
@@ -730,6 +778,9 @@ pub(crate) fn push_label(
     color: Color,
     font_size_px: f32,
 ) {
+    if font_size_px <= 0.0 {
+        return;
+    }
     ctx.batch.labels.push(GizmoTextLabel {
         position: ctx.matrix.transform_point3(position),
         text,

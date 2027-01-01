@@ -1,6 +1,6 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, RectInt, Vector2};
+use acacia_core::{AssetId, Vector2};
 use glam::UVec2;
 
 use crate::TileCell2D;
@@ -121,13 +121,9 @@ fn prepared_cache_key_ignores_subtile_viewport_jitter() {
 
 #[test]
 fn empty_tilemap_yields_no_collected_draw() {
-    let tilemap = Tilemap2D::empty(
-        Handle::<Tileset2D>::new(AssetId::new()),
-        Handle::new(AssetId::new()),
-        RectInt::default(),
-        SortLayer::new(0),
-        SortOrder::new(0),
-    );
+    let tilemap = Tilemap2D::default()
+        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data(Handle::new(AssetId::new()));
     let tileset = make_tileset(UVec2::new(16, 16));
     let atlas = make_atlas(256, 256);
     let viewport = Rect::from_min_max(Vector2::splat(-100.0), Vector2::splat(100.0));

@@ -96,12 +96,12 @@ public sealed class ZoneQueryRuntimeTests
             Assert.True(snap2d.Revision >= 1ul);
             Assert.True(snap3d.Revision >= 1ul);
 
-            var bad2d = Assert.Throws<ZoneError>(() =>
+            var bad2d = Assert.Throws<ZoneException>(() =>
             {
                 _ = snap2d.Query(new Vector2(float.NaN, 0f), ZoneLayerMask.All);
             });
             Assert.Equal(ZoneErrorCode.InvalidValue, bad2d.Code);
-            var bad3d = Assert.Throws<ZoneError>(() =>
+            var bad3d = Assert.Throws<ZoneException>(() =>
             {
                 _ = snap3d.Query(new Vector3(0f, float.PositiveInfinity, 0f), ZoneLayerMask.All);
             });
@@ -128,11 +128,11 @@ public sealed class ZoneQueryRuntimeTests
                 var baseOverride = new ParityZoneOverride { Distance = SettingOverride<float>.Set(9.5f) };
                 Assert.Equal(9.5f, q2d.Resolve(parity, baseOverride).Distance.Value);
 
-                var reserveErr = Assert.Throws<ZoneError>(() => buffer.Reserve(16));
+                var reserveErr = Assert.Throws<ZoneException>(() => buffer.Reserve(16));
                 Assert.Equal(ZoneErrorCode.InvalidValue, reserveErr.Code);
-                var disposeErr = Assert.Throws<ZoneError>(() => buffer.Dispose());
+                var disposeErr = Assert.Throws<ZoneException>(() => buffer.Dispose());
                 Assert.Equal(ZoneErrorCode.InvalidValue, disposeErr.Code);
-                var reuseErr = Assert.Throws<ZoneError>(() =>
+                var reuseErr = Assert.Throws<ZoneException>(() =>
                 {
                     _ = snap3d.QueryInto(Vector3.Zero, ZoneLayerMask.All, buffer);
                 });
@@ -140,14 +140,11 @@ public sealed class ZoneQueryRuntimeTests
             }
 
             using (var q3d = snap3d.QueryInto(new Vector3(1f, 2f, 3f), ZoneLayerMask.Default, buffer))
-            using (var shared = new ZoneQuery(q3d))
             {
-                Assert.Equal(ZoneDimension.ThreeD, shared.Dimension);
-                Assert.Null(shared.Query2D);
-                Assert.Same(q3d, shared.Query3D);
-                Assert.Equal(snap3d.Revision, q3d.SnapshotRevision);
+                ZoneQuery shared = q3d;
+                Assert.Equal(snap3d.Revision, shared.SnapshotRevision);
                 Assert.Equal(new Vector3(1f, 2f, 3f), q3d.Point);
-                Assert.Equal(ZoneLayerMask.Default, q3d.Layers);
+                Assert.Equal(ZoneLayerMask.Default, shared.Layers);
                 Assert.Empty(shared.Contributions(parity));
                 Assert.Equal(0, shared.Hits(Span<ZoneHit>.Empty));
                 var sharedHits = new List<ZoneHit> { default, default };
@@ -187,14 +184,18 @@ public sealed class ZoneQueryRuntimeTests
             released.Dispose();
             Assert.Equal(
                 ZoneErrorCode.StaleHandle,
-                Assert.Throws<ZoneError>(() => released.Hits(new List<ZoneHit>())).Code
+                Assert.Throws<ZoneException>(() => released.Hits(new List<ZoneHit>())).Code
             );
+            Assert.Throws<ZoneException>(() => released.Point);
+            Assert.Throws<ZoneException>(() => released.Layers);
+            Assert.Throws<ZoneException>(() => released.SnapshotRevision);
+            released.Dispose();
 
             snap2d.Dispose();
             Assert.Equal(
                 ZoneErrorCode.StaleHandle,
                 Assert
-                    .Throws<ZoneError>(() =>
+                    .Throws<ZoneException>(() =>
                     {
                         _ = snap2d.Revision;
                     })
@@ -266,7 +267,7 @@ public sealed class ZoneQueryRuntimeTests
             Assert.Equal(11.5f, unqueried.Ev100);
             Assert.Equal(-0.5f, unqueried.Compensation);
 
-            using (var unregisteredQuery = new ZoneQuery(ZoneRuntime.Query3D(Vector3.Zero, ZoneLayerMask.All)))
+            using (var unregisteredQuery = ZoneRuntime.Query3D(Vector3.Zero, ZoneLayerMask.All))
             {
                 var fallback = cam3d.ExposureSettings(unregisteredQuery);
                 Assert.Equal(11.5f, fallback.Ev100);
@@ -277,13 +278,13 @@ public sealed class ZoneQueryRuntimeTests
             using var exp = batch.Register<ExposureOverride>();
             batch.Commit();
 
-            var staleQuery = new ZoneQuery(ZoneRuntime.Query3D(Vector3.Zero, ZoneLayerMask.All));
+            var staleQuery = ZoneRuntime.Query3D(Vector3.Zero, ZoneLayerMask.All);
             var queried = cam3d.ExposureSettings(staleQuery);
             Assert.Equal(11.5f, queried.Ev100);
             Assert.Equal(-0.5f, queried.Compensation);
 
             staleQuery.Dispose();
-            var staleErr = Assert.Throws<ZoneError>(() => cam3d.ExposureSettings(staleQuery));
+            var staleErr = Assert.Throws<ZoneException>(() => cam3d.ExposureSettings(staleQuery));
             Assert.Equal(ZoneErrorCode.StaleHandle, staleErr.Code);
         });
     }

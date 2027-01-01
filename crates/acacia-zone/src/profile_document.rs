@@ -4,6 +4,7 @@ use std::sync::Arc;
 use acacia_binary::{Table, Value};
 use acacia_core::{Asset, SettingBlock, SettingOverride, SettingSchema, SettingValue, SettingValueKind};
 
+use crate::registry::BlockConflicts;
 use crate::{ZoneError, ZoneErrorCode, ZoneProfile, ZoneType};
 
 fn invalid(message: impl Into<String>) -> ZoneError {
@@ -90,7 +91,35 @@ fn validate_fields(fields: &[Value]) -> Result<(), ZoneError> {
     Ok(())
 }
 
+/// A value a profile holds that its type cannot take. The block it belongs to
+/// goes on without it.
+#[derive(Debug, Clone)]
+pub(crate) struct DroppedValue {
+    pub error: ZoneError,
+    /// The value, as the warning of a zone that uses the profile names it.
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+    pub value: String,
+}
+
+/// The block `fields` describe, with every value in it valid.
 pub(crate) fn decode_fields(schema: Arc<SettingSchema>, fields: &[Value]) -> Result<SettingBlock, ZoneError> {
+    let mut dropped = Vec::new();
+    let block = decode_valid_fields(schema, fields, None, &mut dropped)?;
+    match dropped.into_iter().next() {
+        Some(value) => Err(value.error),
+        None => Ok(block),
+    }
+}
+
+/// The block `fields` describe without the values its type cannot take, which
+/// go to `dropped`: a value of the wrong kind or outside its range on its
+/// own, and values that do not work together as a group.
+pub(crate) fn decode_valid_fields(
+    schema: Arc<SettingSchema>,
+    fields: &[Value],
+    conflicts: Option<BlockConflicts>,
+    dropped: &mut Vec<DroppedValue>,
+) -> Result<SettingBlock, ZoneError> {
     validate_fields(fields)?;
     let mut block = SettingBlock::new(schema.clone())?;
     let mut seen = vec![false; schema.fields.len()];
@@ -103,19 +132,55 @@ pub(crate) fn decode_fields(schema: Arc<SettingSchema>, fields: &[Value]) -> Res
         if std::mem::replace(&mut seen[index], true) {
             return Err(invalid("duplicate field").context(&schema.type_name, Some(name)));
         }
-        let value = decode_value(schema.fields[index].value_kind, field["value"].clone())
-            .map_err(|e| e.context(&schema.type_name, Some(name)))?;
-        block
-            .set(
-                name,
-                SettingOverride {
-                    overrides: field["overrides"].as_bool().expect("flag validated"),
-                    value,
-                },
-            )
-            .map_err(ZoneError::from)?;
+        let overrides = field["overrides"].as_bool().expect("flag validated");
+        let set = decode_value(schema.fields[index].value_kind, field["value"].clone())
+            .and_then(|value| Ok(block.set(name, SettingOverride { overrides, value })?));
+        if let Err(error) = set {
+            dropped.push(DroppedValue {
+                error: error.context(&schema.type_name, Some(name)),
+                #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+                value: format!("{:?}", field["value"]),
+            });
+        }
+    }
+    if let Some(conflicts) = conflicts {
+        while let Some(names) = conflicting_overrides(&block, conflicts) {
+            for name in names {
+                let index = schema.field_index(name).expect("conflicts name schema fields");
+                dropped.push(DroppedValue {
+                    error: conflict_error(names).context(&schema.type_name, Some(name)),
+                    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+                    value: format!("{:?}", block.values()[index].value),
+                });
+                block.values_mut()[index] = SettingOverride::inherit(schema.fields[index].default_value.clone());
+            }
+        }
     }
     Ok(block)
+}
+
+/// The fields `conflicts` names in `block`, when the block overrides all of
+/// them. A conflict with a field the block leaves alone shows once the block
+/// is applied to the values it overrides.
+pub(crate) fn conflicting_overrides(
+    block: &SettingBlock,
+    conflicts: BlockConflicts,
+) -> Option<&'static [&'static str]> {
+    let names = conflicts(block);
+    let overridden = |name: &&str| {
+        block
+            .schema()
+            .field_index(name)
+            .is_some_and(|index| block.values()[index].overrides)
+    };
+    (!names.is_empty() && names.iter().all(overridden)).then_some(names)
+}
+
+pub(crate) fn conflict_error(names: &[&str]) -> ZoneError {
+    match names {
+        [_] => invalid("field value does not work"),
+        _ => invalid(format!("values of {} do not work together", names.join(", "))),
+    }
 }
 
 fn decode_value(kind: SettingValueKind, value: Value) -> Result<SettingValue, ZoneError> {

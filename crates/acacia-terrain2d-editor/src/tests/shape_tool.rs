@@ -20,10 +20,7 @@ fn point() -> SplinePoint2D {
 }
 
 fn style() -> ShapePointStyle {
-    ShapePointStyle {
-        height: 2.5,
-        ..ShapePointStyle::default()
-    }
+    ShapePointStyle::default().with_height(2.5)
 }
 
 #[menu_item("Tools/Terrain Shape Tool Fixture/Edit Selected Point")]
@@ -32,15 +29,8 @@ fn edit_selected_point() {
     assert_eq!(tool.selected_points().unwrap(), [1, 3]);
     tool.set_selected_point(3, point(), style()).unwrap();
     assert!(matches!(
-        tool.set_selected_point(
-            3,
-            point(),
-            ShapePointStyle {
-                height: -1.0,
-                ..style()
-            }
-        ),
-        Err(Terrain2DShapeToolError::InvalidPoint(TerrainError::PointHeight))
+        tool.set_selected_point(3, point(), style().with_height(-1.0)),
+        Err(Terrain2DShapeToolError::InvalidPoint(Terrain2DError::PointHeight))
     ));
     assert!(matches!(
         tool.set_selected_point(
@@ -51,7 +41,7 @@ fn edit_selected_point() {
             },
             style()
         ),
-        Err(Terrain2DShapeToolError::InvalidPoint(TerrainError::Spline(_)))
+        Err(Terrain2DShapeToolError::InvalidPoint(Terrain2DError::Spline(_)))
     ));
     TOOL.set(Some(tool));
 }

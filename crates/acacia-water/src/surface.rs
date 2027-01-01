@@ -11,6 +11,7 @@ use crate::WaveSpectrum;
 /// What body of water a [`WaterSurface`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[repr(u8)]
 #[non_exhaustive]
 pub enum WaterKind {
     /// Open water that covers the whole horizontal plane.
@@ -21,8 +22,6 @@ pub enum WaterKind {
     /// raise only across it.
     Lake,
 }
-
-impl WaterKind {}
 
 /// A body of water whose waves the wind raises.
 ///
@@ -41,7 +40,7 @@ pub struct WaterSurface {
     pub(crate) kind: WaterKind,
     /// Wind speed ten metres above the water, m/s.
     pub(crate) wind_speed: f32,
-    /// Direction the wind blows towards, in degrees from world +X towards
+    /// Direction the wind blows towards, in radians from world +X towards
     /// world +Z.
     pub(crate) wind_direction: f32,
     /// Distance the wind has blown over open water, m. Longer fetches raise
@@ -84,6 +83,7 @@ impl Default for WaterSurface {
 /// A [`WaterSurface`] field outside the values the waves accept.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("WaterSurface {field} must be {requirement}")]
+#[non_exhaustive]
 pub struct InvalidWaterSurface {
     /// The offending field.
     pub field: &'static str,
@@ -109,52 +109,61 @@ impl WaterSurface {
         self.wind_speed
     }
 
-    pub fn set_wind_speed(&mut self, wind_speed: f32) {
-        self.wind_speed = wind_speed;
+    pub fn set_wind_speed(&mut self, wind_speed: f32) -> Result<(), InvalidWaterSurface> {
+        self.replace(Self {
+            wind_speed,
+            ..self.clone()
+        })
     }
 
-    pub fn with_wind_speed(mut self, wind_speed: f32) -> Self {
-        self.wind_speed = wind_speed;
-        self
+    pub fn with_wind_speed(mut self, wind_speed: f32) -> Result<Self, InvalidWaterSurface> {
+        self.set_wind_speed(wind_speed)?;
+        Ok(self)
     }
 
     pub fn wind_direction(&self) -> f32 {
         self.wind_direction
     }
 
-    pub fn set_wind_direction(&mut self, wind_direction: f32) {
-        self.wind_direction = wind_direction;
+    pub fn set_wind_direction(&mut self, wind_direction: f32) -> Result<(), InvalidWaterSurface> {
+        self.replace(Self {
+            wind_direction,
+            ..self.clone()
+        })
     }
 
-    pub fn with_wind_direction(mut self, wind_direction: f32) -> Self {
-        self.wind_direction = wind_direction;
-        self
+    pub fn with_wind_direction(mut self, wind_direction: f32) -> Result<Self, InvalidWaterSurface> {
+        self.set_wind_direction(wind_direction)?;
+        Ok(self)
     }
 
     pub fn fetch(&self) -> f32 {
         self.fetch
     }
 
-    pub fn set_fetch(&mut self, fetch: f32) {
-        self.fetch = fetch;
+    pub fn set_fetch(&mut self, fetch: f32) -> Result<(), InvalidWaterSurface> {
+        self.replace(Self { fetch, ..self.clone() })
     }
 
-    pub fn with_fetch(mut self, fetch: f32) -> Self {
-        self.fetch = fetch;
-        self
+    pub fn with_fetch(mut self, fetch: f32) -> Result<Self, InvalidWaterSurface> {
+        self.set_fetch(fetch)?;
+        Ok(self)
     }
 
     pub fn choppiness(&self) -> f32 {
         self.choppiness
     }
 
-    pub fn set_choppiness(&mut self, choppiness: f32) {
-        self.choppiness = choppiness;
+    pub fn set_choppiness(&mut self, choppiness: f32) -> Result<(), InvalidWaterSurface> {
+        self.replace(Self {
+            choppiness,
+            ..self.clone()
+        })
     }
 
-    pub fn with_choppiness(mut self, choppiness: f32) -> Self {
-        self.choppiness = choppiness;
-        self
+    pub fn with_choppiness(mut self, choppiness: f32) -> Result<Self, InvalidWaterSurface> {
+        self.set_choppiness(choppiness)?;
+        Ok(self)
     }
 
     pub fn seed(&self) -> u32 {
@@ -174,39 +183,55 @@ impl WaterSurface {
         self.absorption
     }
 
-    pub fn set_absorption(&mut self, absorption: Vector3) {
-        self.absorption = absorption;
+    pub fn set_absorption(&mut self, absorption: Vector3) -> Result<(), InvalidWaterSurface> {
+        self.replace(Self {
+            absorption,
+            ..self.clone()
+        })
     }
 
-    pub fn with_absorption(mut self, absorption: Vector3) -> Self {
-        self.absorption = absorption;
-        self
+    pub fn with_absorption(mut self, absorption: Vector3) -> Result<Self, InvalidWaterSurface> {
+        self.set_absorption(absorption)?;
+        Ok(self)
     }
 
     pub fn scattering(&self) -> Vector3 {
         self.scattering
     }
 
-    pub fn set_scattering(&mut self, scattering: Vector3) {
-        self.scattering = scattering;
+    pub fn set_scattering(&mut self, scattering: Vector3) -> Result<(), InvalidWaterSurface> {
+        self.replace(Self {
+            scattering,
+            ..self.clone()
+        })
     }
 
-    pub fn with_scattering(mut self, scattering: Vector3) -> Self {
-        self.scattering = scattering;
-        self
+    pub fn with_scattering(mut self, scattering: Vector3) -> Result<Self, InvalidWaterSurface> {
+        self.set_scattering(scattering)?;
+        Ok(self)
     }
 
     pub fn footprint(&self) -> Vector2 {
         self.footprint
     }
 
-    pub fn set_footprint(&mut self, footprint: Vector2) {
-        self.footprint = footprint;
+    pub fn set_footprint(&mut self, footprint: Vector2) -> Result<(), InvalidWaterSurface> {
+        self.replace(Self {
+            footprint,
+            ..self.clone()
+        })
     }
 
-    pub fn with_footprint(mut self, footprint: Vector2) -> Self {
-        self.footprint = footprint;
-        self
+    pub fn with_footprint(mut self, footprint: Vector2) -> Result<Self, InvalidWaterSurface> {
+        self.set_footprint(footprint)?;
+        Ok(self)
+    }
+
+    /// Take `next` when every field of it is accepted, else change nothing.
+    fn replace(&mut self, next: Self) -> Result<(), InvalidWaterSurface> {
+        next.validate_fields()?;
+        *self = next;
+        Ok(())
     }
 
     /// Check every field against what the waves accept.
@@ -236,7 +261,7 @@ impl WaterSurface {
 
     /// Unit vector `(x, z)` the wind blows towards.
     pub(crate) fn wind_vector(&self) -> Vec2 {
-        Vec2::from_angle(self.wind_direction.to_radians())
+        Vec2::from_angle(self.wind_direction)
     }
 
     /// Distance the wind blows over this water, m: the authored fetch, cut

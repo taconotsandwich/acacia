@@ -442,7 +442,7 @@ fn convex_turn_above_threshold_places_an_outer_corner() {
 
     // A 90 degree turn under the threshold keeps the joint.
     let settings = ShapeMeshSettings {
-        corner_angle_threshold: 95.0,
+        corner_angle_threshold: 95f32.to_radians(),
         ..ShapeMeshSettings::default()
     };
     let mesh = sprites.build(&square(), &settings, &profile);

@@ -97,9 +97,13 @@ pub(super) fn add_terrain(app: &mut App, clipmap_base_resolution: u32, patches: 
             Terrain3D::default()
                 .with_terrain_data(loaded(data))
                 .with_world_origin_xz((centre - Vec2::splat(TILE_SIZE / 2.0)).to_script())
+                .unwrap()
                 .with_clipmap_levels(1)
+                .unwrap()
                 .with_clipmap_base_resolution(clipmap_base_resolution)
-                .with_collision_resolution(0),
+                .unwrap()
+                .with_collision_resolution(0)
+                .unwrap(),
         );
         let tile_entity = app.world.spawn();
         app.world.add_component(
@@ -483,22 +487,25 @@ fn render_streamed_far_terrain(gpu: &GpuDevice, load_distance: f32, mip_streamin
         },
         tiles: std::collections::BTreeMap::from([([0, 0], tile.id())]),
     });
-    let streaming = StreamingConfig {
-        load_distance,
-        hysteresis_margin: 50.0,
-        mip_streaming,
-        ..StreamingConfig::default()
-    };
+    let streaming = StreamingConfig::default()
+        .with_load_distance(load_distance)
+        .with_hysteresis_margin(50.0)
+        .with_mip_streaming(mip_streaming);
     let terrain = app.world.spawn();
     app.world.add_component(
         terrain,
         Terrain3D::default()
             .with_terrain_data(loaded(data))
             .with_world_origin_xz(Vector2::splat(-tile_size * 0.5))
+            .unwrap()
             .with_clipmap_levels(4)
+            .unwrap()
             .with_clipmap_base_resolution(32)
+            .unwrap()
             .with_collision_resolution(0)
-            .with_streaming_config(streaming),
+            .unwrap()
+            .with_streaming_config(streaming)
+            .unwrap(),
     );
     let tile_entity = app.world.spawn();
     app.world.add_component(
@@ -592,9 +599,13 @@ fn spawn_two_tile_step_terrain(app: &mut App, clipmap_levels: u32) -> acacia_cor
         Terrain3D::default()
             .with_terrain_data(loaded(data))
             .with_world_origin_xz(Vector2::new(-tile_size, -tile_size * 0.5))
+            .unwrap()
             .with_clipmap_levels(clipmap_levels)
+            .unwrap()
             .with_clipmap_base_resolution(64)
-            .with_collision_resolution(0),
+            .unwrap()
+            .with_collision_resolution(0)
+            .unwrap(),
     );
     // Tile (0, 0) gets slot 0 at y = -20; tile (1, 0) gets slot 1 at y = +10.
     for (coord, raw_height) in [(UVec2::new(0, 0), 0_u16), (UVec2::new(1, 0), u16::MAX)] {
@@ -925,16 +936,22 @@ fn asset_server_loaded_single_tile_terrain_renders_non_empty_pixels() {
         Terrain3D::default()
             .with_terrain_data(terrain_handle)
             .with_world_origin_xz(Vector2::splat(-TILE_SIZE * 0.5))
+            .unwrap()
             .with_clipmap_levels(1)
+            .unwrap()
             .with_clipmap_base_resolution(64)
+            .unwrap()
             .with_collision_resolution(0)
-            .with_streaming_config(StreamingConfig {
-                load_distance: 1024.0,
-                hysteresis_margin: 64.0,
-                memory_budget_mb: 64,
-                max_concurrent_loads: 4,
-                mip_streaming: false,
-            }),
+            .unwrap()
+            .with_streaming_config(
+                StreamingConfig::default()
+                    .with_load_distance(1024.0)
+                    .with_hysteresis_margin(64.0)
+                    .with_memory_budget_mb(64)
+                    .with_max_concurrent_loads(4)
+                    .with_mip_streaming(false),
+            )
+            .unwrap(),
     );
 
     let deadline = Instant::now() + Duration::from_secs(5);

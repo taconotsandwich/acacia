@@ -14,53 +14,36 @@ use glam::{Quat, Vec2, Vec3};
 
 fn all_2d_shapes() -> Vec<ZoneShape2D> {
     vec![
-        ZoneShape2D::Rect {
-            size: Vector2::new(6.0, 4.0),
-        },
-        ZoneShape2D::Circle { radius: 3.0 },
-        ZoneShape2D::Capsule {
-            radius: 1.5,
-            half_height: 2.5,
-        },
+        ZoneShape2D::rect(Vector2::new(6.0, 4.0)),
+        ZoneShape2D::circle(3.0),
+        ZoneShape2D::capsule(1.5, 2.5),
         // Concave L-shape polygon.
-        ZoneShape2D::Polygon {
-            points: vec![
-                Vector2::new(-3.0, -3.0),
-                Vector2::new(3.0, -3.0),
-                Vector2::new(3.0, -0.5),
-                Vector2::new(0.0, -0.5),
-                Vector2::new(0.0, 3.0),
-                Vector2::new(-3.0, 3.0),
-            ],
-        },
+        ZoneShape2D::polygon(vec![
+            Vector2::new(-3.0, -3.0),
+            Vector2::new(3.0, -3.0),
+            Vector2::new(3.0, -0.5),
+            Vector2::new(0.0, -0.5),
+            Vector2::new(0.0, 3.0),
+            Vector2::new(-3.0, 3.0),
+        ]),
         ZoneShape2D::Global,
     ]
 }
 
 fn all_3d_shapes() -> Vec<ZoneShape3D> {
     vec![
-        ZoneShape3D::Box {
-            size: Vector3::new(6.0, 4.0, 8.0),
-        },
-        ZoneShape3D::Sphere { radius: 2.5 },
-        ZoneShape3D::Capsule {
-            radius: 1.25,
-            half_height: 2.0,
-        },
-        ZoneShape3D::Cylinder {
-            radius: 2.0,
-            half_height: 3.0,
-        },
-        ZoneShape3D::ConvexHull {
-            points: vec![
-                Vector3::new(2.0, 0.0, 0.0),
-                Vector3::new(-2.0, 0.0, 0.0),
-                Vector3::new(0.0, 3.0, 0.0),
-                Vector3::new(0.0, -3.0, 0.0),
-                Vector3::new(0.0, 0.0, 1.5),
-                Vector3::new(0.0, 0.0, -1.5),
-            ],
-        },
+        ZoneShape3D::cuboid(Vector3::new(6.0, 4.0, 8.0)),
+        ZoneShape3D::sphere(2.5),
+        ZoneShape3D::capsule(1.25, 2.0),
+        ZoneShape3D::cylinder(2.0, 3.0),
+        ZoneShape3D::convex_hull(vec![
+            Vector3::new(2.0, 0.0, 0.0),
+            Vector3::new(-2.0, 0.0, 0.0),
+            Vector3::new(0.0, 3.0, 0.0),
+            Vector3::new(0.0, -3.0, 0.0),
+            Vector3::new(0.0, 0.0, 1.5),
+            Vector3::new(0.0, 0.0, -1.5),
+        ]),
         ZoneShape3D::Global,
     ]
 }
@@ -128,16 +111,14 @@ fn all_2d_and_3d_shapes_emit_exact_boundary_and_falloff_gizmos_across_scales() {
 
 #[test]
 fn concave_polygon_falloff_matches_parry_distance_and_3d_hull_extracts_exact_manifold_edges() {
-    let l_shape = ZoneShape2D::Polygon {
-        points: vec![
-            Vector2::new(-3.0, -3.0),
-            Vector2::new(3.0, -3.0),
-            Vector2::new(3.0, -0.5),
-            Vector2::new(0.0, -0.5),
-            Vector2::new(0.0, 3.0),
-            Vector2::new(-3.0, 3.0),
-        ],
-    };
+    let l_shape = ZoneShape2D::polygon(vec![
+        Vector2::new(-3.0, -3.0),
+        Vector2::new(3.0, -3.0),
+        Vector2::new(3.0, -0.5),
+        Vector2::new(0.0, -0.5),
+        Vector2::new(0.0, 3.0),
+        Vector2::new(-3.0, 3.0),
+    ]);
     let trans = Vec2::new(1.0, 2.0);
     let rot = 0.4;
     let scale = Vec2::new(1.5, -0.8);
@@ -171,9 +152,7 @@ fn concave_polygon_falloff_matches_parry_distance_and_3d_hull_extracts_exact_man
     assert_eq!(edges.len(), 12);
 
     // Non-uniform + negative scale keeps 3D geometry & gizmos valid.
-    let hull_shape = ZoneShape3D::ConvexHull {
-        points: oct_points.to_script(),
-    };
+    let hull_shape = ZoneShape3D::convex_hull(oct_points.to_script());
     let hull_geom =
         ZoneGeometry3D::prepare(&hull_shape, Vec3::ZERO, Quat::IDENTITY, Vec3::new(1.5, -1.0, 2.0)).unwrap();
     assert!(!hull_geom.is_global());
@@ -190,9 +169,7 @@ fn zone_drag_handles_describe_and_update_2d_and_3d_shapes_and_blend_distance() {
     assert!(build_handles_3d(&ZoneShape3D::Global, Vec3::ZERO, Quat::IDENTITY, Vec3::ONE, 1.0).is_empty());
 
     // 2D Rect axis handle + declarative ToolHandle + blend handle.
-    let rect = ZoneShape2D::Rect {
-        size: Vector2::new(4.0, 2.0),
-    };
+    let rect = ZoneShape2D::rect(Vector2::new(4.0, 2.0));
     let handles_2d = build_handles_2d(&rect, Vec2::new(1.0, 0.0), 0.0, Vec2::ONE, 0.5);
     let right = handles_2d
         .iter()
@@ -209,7 +186,7 @@ fn zone_drag_handles_describe_and_update_2d_and_3d_shapes_and_blend_distance() {
     );
 
     // 3D Sphere radius handle + AxisSlider descriptor + blend handle.
-    let sphere = ZoneShape3D::Sphere { radius: 2.0 };
+    let sphere = ZoneShape3D::sphere(2.0);
     let handles_3d = build_handles_3d(&sphere, Vec3::ZERO, Quat::IDENTITY, Vec3::ONE, 1.0);
     let radius_h = handles_3d
         .iter()
@@ -237,9 +214,7 @@ fn zone_drag_handles_describe_and_update_2d_and_3d_shapes_and_blend_distance() {
 fn gizmo_geometry_handles_and_hull_preserve_exact_extents_and_orientations() {
     use acacia_zone_editor::gizmos::geometry::HARD_EDGE_COLOR;
 
-    let rect = ZoneShape2D::Rect {
-        size: Vector2::new(6.0, 4.0),
-    };
+    let rect = ZoneShape2D::rect(Vector2::new(6.0, 4.0));
     let rect_center = Vec2::new(4.0, -2.5);
     let rect_zero = build_zone_2d_gizmos(&rect, rect_center, 0.0, Vec2::ONE, 0.0, 0.0).unwrap();
     let min_x = rect_zero
@@ -286,10 +261,7 @@ fn gizmo_geometry_handles_and_hull_preserve_exact_extents_and_orientations() {
         }
     }
 
-    let cap_2d = ZoneShape2D::Capsule {
-        radius: 1.0,
-        half_height: 2.5,
-    };
+    let cap_2d = ZoneShape2D::capsule(1.0, 2.5);
     let cap_2d_gizmo = build_zone_2d_gizmos(&cap_2d, Vec2::ZERO, 0.0, Vec2::ONE, 0.0, 0.0).unwrap();
     let cap_max_y = cap_2d_gizmo
         .boundary_segments
@@ -300,14 +272,8 @@ fn gizmo_geometry_handles_and_hull_preserve_exact_extents_and_orientations() {
     assert!(cap_max_y > 3.4, "2D capsule top cap reached {cap_max_y}");
 
     let sphere_center = Vec3::new(-3.0, 5.0, 2.0);
-    let sphere_gizmo = build_zone_3d_gizmos(
-        &ZoneShape3D::Sphere { radius: 2.5 },
-        sphere_center,
-        Quat::IDENTITY,
-        Vec3::ONE,
-        1.0,
-    )
-    .unwrap();
+    let sphere_gizmo =
+        build_zone_3d_gizmos(&ZoneShape3D::sphere(2.5), sphere_center, Quat::IDENTITY, Vec3::ONE, 1.0).unwrap();
     for (a, b) in &sphere_gizmo.boundary_segments {
         assert!((*a - *b).length() < 1.0, "sphere segment became a chord");
     }
@@ -317,9 +283,7 @@ fn gizmo_geometry_handles_and_hull_preserve_exact_extents_and_orientations() {
         assert!((ra - 3.5).abs() < 1e-3 && (rb - 3.5).abs() < 1e-3, "{ra}, {rb}");
     }
 
-    let box_shape = ZoneShape3D::Box {
-        size: Vector3::new(6.0, 4.0, 8.0),
-    };
+    let box_shape = ZoneShape3D::cuboid(Vector3::new(6.0, 4.0, 8.0));
     let box_gizmo = build_zone_3d_gizmos(&box_shape, Vec3::ZERO, Quat::IDENTITY, Vec3::ONE, 1.5).unwrap();
     let box_max_x = box_gizmo
         .falloff_segments
@@ -337,10 +301,7 @@ fn gizmo_geometry_handles_and_hull_preserve_exact_extents_and_orientations() {
         "expected corner arc on back -Z face"
     );
 
-    let cap_3d = ZoneShape3D::Capsule {
-        radius: 1.5,
-        half_height: 3.0,
-    };
+    let cap_3d = ZoneShape3D::capsule(1.5, 3.0);
     let cap_3d_gizmo = build_zone_3d_gizmos(&cap_3d, Vec3::ZERO, Quat::IDENTITY, Vec3::ONE, 0.0).unwrap();
     let cap3_max_y = cap_3d_gizmo
         .boundary_segments
@@ -363,10 +324,7 @@ fn gizmo_geometry_handles_and_hull_preserve_exact_extents_and_orientations() {
         "expected vertical capsule rail"
     );
 
-    let cyl = ZoneShape3D::Cylinder {
-        radius: 2.0,
-        half_height: 3.0,
-    };
+    let cyl = ZoneShape3D::cylinder(2.0, 3.0);
     let cyl_gizmo = build_zone_3d_gizmos(&cyl, Vec3::ZERO, Quat::IDENTITY, Vec3::ONE, 1.0).unwrap();
     let cyl_min_x = cyl_gizmo
         .falloff_segments
@@ -384,9 +342,7 @@ fn gizmo_geometry_handles_and_hull_preserve_exact_extents_and_orientations() {
     );
 
     let rect_handles = build_handles_2d(
-        &ZoneShape2D::Rect {
-            size: Vector2::new(4.0, 2.0),
-        },
+        &ZoneShape2D::rect(Vector2::new(4.0, 2.0)),
         Vec2::ZERO,
         0.0,
         Vec2::ONE,
@@ -399,9 +355,12 @@ fn gizmo_geometry_handles_and_hull_preserve_exact_extents_and_orientations() {
     assert!((blend_2d.position.y - 1.5).abs() < 1e-3, "{}", blend_2d.position.y);
 
     let hull_handles = build_handles_3d(
-        &ZoneShape3D::ConvexHull {
-            points: vec![Vector3::UNIT_X, -Vector3::UNIT_X, Vector3::UNIT_Y, Vector3::UNIT_Z],
-        },
+        &ZoneShape3D::convex_hull(vec![
+            Vector3::UNIT_X,
+            -Vector3::UNIT_X,
+            Vector3::UNIT_Y,
+            Vector3::UNIT_Z,
+        ]),
         Vec3::new(1.0, 2.0, 3.0),
         Quat::IDENTITY,
         Vec3::splat(2.0),
@@ -413,9 +372,11 @@ fn gizmo_geometry_handles_and_hull_preserve_exact_extents_and_orientations() {
         .unwrap();
     assert!((hp.position - Vec3::new(3.0, 2.0, 3.0)).length() < 1e-4);
 
-    let poly = ZoneShape2D::Polygon {
-        points: vec![Vector2::new(1.0, 1.0), Vector2::new(-1.0, 0.0), Vector2::new(0.0, -1.0)],
-    };
+    let poly = ZoneShape2D::polygon(vec![
+        Vector2::new(1.0, 1.0),
+        Vector2::new(-1.0, 0.0),
+        Vector2::new(0.0, -1.0),
+    ]);
     let poly_handles = build_handles_2d(&poly, Vec2::ZERO, 0.0, Vec2::splat(2.0), 0.0);
     let pp = poly_handles
         .iter()
@@ -458,9 +419,7 @@ fn gizmo_geometry_handles_and_hull_preserve_exact_extents_and_orientations() {
     assert_eq!(convex_hull_edges(&shallow_wedge).len(), 9);
 
     let rect_gizmo = build_zone_2d_gizmos(
-        &ZoneShape2D::Rect {
-            size: Vector2::new(6.0, 4.0),
-        },
+        &ZoneShape2D::rect(Vector2::new(6.0, 4.0)),
         Vec2::new(10.0, 20.0),
         0.0,
         Vec2::ONE,
@@ -477,18 +436,7 @@ fn gizmo_geometry_handles_and_hull_preserve_exact_extents_and_orientations() {
     let expected_chord = 2.0 * 1.5 * (std::f32::consts::FRAC_PI_2 / 16.0).sin();
     assert!((arc_step - expected_chord).abs() < 1e-3, "got {arc_step}");
 
-    let cap_2d = build_zone_2d_gizmos(
-        &ZoneShape2D::Capsule {
-            radius: 1.5,
-            half_height: 2.5,
-        },
-        Vec2::ZERO,
-        0.0,
-        Vec2::ONE,
-        0.0,
-        1.0,
-    )
-    .unwrap();
+    let cap_2d = build_zone_2d_gizmos(&ZoneShape2D::capsule(1.5, 2.5), Vec2::ZERO, 0.0, Vec2::ONE, 0.0, 1.0).unwrap();
     assert!(
         (cap_2d.boundary_segments[2].0 - Vec2::new(1.5, 2.5)).length() < 1e-4,
         "got {:?}",
@@ -496,9 +444,7 @@ fn gizmo_geometry_handles_and_hull_preserve_exact_extents_and_orientations() {
     );
 
     let box_3d = build_zone_3d_gizmos(
-        &ZoneShape3D::Box {
-            size: Vector3::new(6.0, 4.0, 8.0),
-        },
+        &ZoneShape3D::cuboid(Vector3::new(6.0, 4.0, 8.0)),
         Vec3::ZERO,
         Quat::IDENTITY,
         Vec3::ONE,
@@ -513,10 +459,7 @@ fn gizmo_geometry_handles_and_hull_preserve_exact_extents_and_orientations() {
     );
 
     let cap_3d = build_zone_3d_gizmos(
-        &ZoneShape3D::Capsule {
-            radius: 1.5,
-            half_height: 2.0,
-        },
+        &ZoneShape3D::capsule(1.5, 2.0),
         Vec3::ZERO,
         Quat::IDENTITY,
         Vec3::ONE,
@@ -526,10 +469,7 @@ fn gizmo_geometry_handles_and_hull_preserve_exact_extents_and_orientations() {
     assert!(cap_3d.boundary_segments.iter().any(|(_, b)| b.y > 3.45));
 
     let cyl_3d = build_zone_3d_gizmos(
-        &ZoneShape3D::Cylinder {
-            radius: 2.0,
-            half_height: 3.0,
-        },
+        &ZoneShape3D::cylinder(2.0, 3.0),
         Vec3::ZERO,
         Quat::IDENTITY,
         Vec3::ONE,

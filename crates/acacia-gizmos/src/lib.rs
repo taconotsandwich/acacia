@@ -4,6 +4,7 @@
 
 pub mod codec;
 pub mod config;
+mod descriptor;
 pub mod engine;
 pub mod gizmos2d;
 pub mod gizmos3d;
@@ -22,6 +23,7 @@ pub use codec::{
     MAX_COMMAND_ELEMENTS, MAX_STACK_DEPTH,
 };
 pub use config::{GizmoConfig, GizmoConfigStore, GizmoGroupConfig, GizmoGroupStyleError};
+pub use descriptor::register_gizmo_renderer_descriptors;
 pub use gizmos2d::{GizmoScope2D, Gizmos2D};
 pub use gizmos3d::{GizmoScope3D, Gizmos3D};
 pub use handles::{HandleChange, HandleInput, HandleState, Handles2D, Handles3D};

@@ -194,7 +194,7 @@ generate_ffi = true
 csharp_name = "FfiZoneContributionHeader"
 doc = "Fixed ABI header for one zone contribution inside a contribution byte buffer."
 fields = [
-    { name = "source", type = "Entity" },
+    { name = "entity", type = "Entity" },
     { name = "profile_id", type = "AssetRef<ZoneProfile>" },
     { name = "resolved_weight", type = "f64" },
     { name = "factor", type = "f32" },
@@ -215,7 +215,7 @@ generate_ffi = true
 csharp_name = "FfiZoneHit"
 doc = "One zone a query hits: its entity, profile, priority, whether it is global, and its factor."
 fields = [
-    { name = "source", type = "Entity" },
+    { name = "entity", type = "Entity" },
     { name = "profile_id", type = "AssetRef<ZoneProfile>" },
     { name = "factor", type = "f32" },
     { name = "priority", type = "i32" },

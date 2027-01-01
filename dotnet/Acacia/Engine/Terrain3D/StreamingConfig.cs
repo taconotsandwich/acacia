@@ -1,12 +1,3 @@
-// C# wrapper for the Rust `acacia_terrain::StreamingConfig`.
-//
-// A plain-old-data record carrying the load/unload distances and GPU
-// memory budget the streaming system reads each tick.
-//
-// `Terrain3D.StreamingConfig` (see `Terrain3D.cs`) reads it from the
-// native component and writes it back through the FFI. The Rust
-// struct's editor-only `auto_save` flag is not exposed here, and a
-// write leaves it unchanged.
 #nullable enable
 
 namespace Acacia.Engine.Terrain3D;
@@ -14,68 +5,80 @@ namespace Acacia.Engine.Terrain3D;
 /// <summary>
 /// Streaming configuration for a single <see cref="Terrain3D"/>.
 /// Distances are in world-space metres; the memory budget is in
-/// megabytes.
+/// megabytes. What is left unset has its default.
 /// </summary>
-public sealed record StreamingConfig
+public readonly struct StreamingConfig : IEquatable<StreamingConfig>
 {
-    private float _loadDistance = 1_000.0f;
-    private float _hysteresisMargin = 128.0f;
+    private readonly float? _loadDistance;
+    private readonly float? _hysteresisMargin;
+    private readonly int? _memoryBudgetMb;
+    private readonly int? _maxConcurrentLoads;
+    private readonly bool _singleMip;
 
     /// <summary>
-    /// Distance inside which an <c>Unloaded</c> tile begins loading.
+    /// Distance inside which a tile that is not resident begins loading.
     /// Defaults to <c>1000.0</c>.
     /// </summary>
     public float LoadDistance
     {
-        get => _loadDistance;
+        get => _loadDistance ?? 1_000f;
         init => _loadDistance = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
     }
 
     /// <summary>
     /// Extra distance past <see cref="LoadDistance"/> a tile must
-    /// travel before transitioning back to <c>Unloaded</c>. Drives
-    /// the hysteresis guarantee that prevents oscillation
-    /// when the camera sits on the boundary. Defaults to
+    /// travel before it unloads, which keeps it from loading and unloading
+    /// in turns while the camera sits on the boundary. Defaults to
     /// <c>128.0</c>.
     /// </summary>
     public float HysteresisMargin
     {
-        get => _hysteresisMargin;
+        get => _hysteresisMargin ?? 128f;
         init => _hysteresisMargin = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
     }
 
     /// <summary>
     /// Soft GPU memory budget in megabytes. The streaming system
-    /// evicts the most-distant <c>Active</c> tiles when total tile
-    /// residency would exceed this limit. Setting to <c>0</c>
-    /// disables the eviction path. Defaults to <c>512</c>.
+    /// evicts the most distant tiles when the resident ones would exceed
+    /// it; <c>0</c> sets no budget. Defaults to <c>512</c>.
     /// </summary>
-    public uint MemoryBudgetMb { get; init; } = 512;
+    public int MemoryBudgetMb
+    {
+        get => _memoryBudgetMb ?? 512;
+        init
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            _memoryBudgetMb = value;
+        }
+    }
 
     /// <summary>
-    /// Maximum number of tiles in the <c>Loading</c> state at any
-    /// one time. Caps concurrent async tile loads issued each tick;
-    /// further candidates wait (still <c>Unloaded</c>) until a slot
-    /// frees up. Defaults to <c>4</c>. Must be at least <c>1</c>:
-    /// assigning a configuration with <c>0</c> to a terrain is refused.
+    /// The most tiles that load at the same time, at least <c>1</c>;
+    /// further ones wait until a slot frees up. Defaults to <c>4</c>.
     /// </summary>
-    public uint MaxConcurrentLoads { get; init; } = 4;
+    public int MaxConcurrentLoads
+    {
+        get => _maxConcurrentLoads ?? 4;
+        init
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
+            _maxConcurrentLoads = value;
+        }
+    }
 
     /// <summary>
-    /// Toggle the per-tile mip-streaming policy. When <c>true</c>
-    /// (the default) distant tiles upload a coarser heightmap
-    /// mip first and refine to the base mip as the camera
-    /// approaches — capping peak GPU memory and letting streaming
-    /// finish sooner for far-away grid cells. When <c>false</c>,
-    /// every tile uploads mip 0 only, matching the legacy
-    /// single-mip behaviour for users who disabled mip generation
-    /// in their asset pipeline.
+    /// Whether a distant tile uploads a coarser heightmap mip first and
+    /// refines it as the camera approaches, as it does unless set. When
+    /// <c>false</c>, every tile uploads its full heightmap.
     /// </summary>
-    public bool MipStreaming { get; init; } = true;
+    public bool MipStreaming
+    {
+        get => !_singleMip;
+        init => _singleMip = !value;
+    }
 
     /// <summary>
-    /// Distance at which a loaded tile transitions back to
-    /// <c>Unloaded</c>. Always
+    /// Distance at which a resident tile unloads:
     /// <c>LoadDistance + HysteresisMargin</c>.
     /// </summary>
     public float UnloadDistance
@@ -89,11 +92,19 @@ public sealed record StreamingConfig
         }
     }
 
-    /// <summary>The defaults (1 km / 128 m / 512 MB / 4 loads).</summary>
-    public static StreamingConfig Default => new();
+    public bool Equals(StreamingConfig other) =>
+        LoadDistance.Equals(other.LoadDistance)
+        && HysteresisMargin.Equals(other.HysteresisMargin)
+        && MemoryBudgetMb == other.MemoryBudgetMb
+        && MaxConcurrentLoads == other.MaxConcurrentLoads
+        && MipStreaming == other.MipStreaming;
 
-    internal void Validate()
-    {
-        _ = UnloadDistance;
-    }
+    public override bool Equals(object? obj) => obj is StreamingConfig other && Equals(other);
+
+    public override int GetHashCode() =>
+        HashCode.Combine(LoadDistance, HysteresisMargin, MemoryBudgetMb, MaxConcurrentLoads, MipStreaming);
+
+    public static bool operator ==(StreamingConfig left, StreamingConfig right) => left.Equals(right);
+
+    public static bool operator !=(StreamingConfig left, StreamingConfig right) => !left.Equals(right);
 }

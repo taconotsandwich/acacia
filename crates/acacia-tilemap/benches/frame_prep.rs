@@ -6,7 +6,7 @@ use acacia_core::engine::{ToGlam, ToScript};
 use std::hint::black_box;
 use std::sync::OnceLock;
 
-use acacia_app::{SortLayer, SortOrder};
+use acacia_app::SortOrder;
 use acacia_benchmark_support::criterion_parameterized_cases_with_setup;
 use acacia_core::{Asset, AssetId, Entity, Rect, RectInt, Vector2Int};
 use acacia_ecs::World;
@@ -15,7 +15,7 @@ use acacia_loader::Handle;
 use acacia_render::ScreenSize;
 use acacia_render2d::{Camera2D, PixelsPerUnit};
 use acacia_tilemap::{
-    TileCell2D, TileDef2D, Tilemap2D, TilemapPreparedFrame, TilemapProjection, prepare_tilemap_frame_system,
+    TileCell2D, TileData2D, TileDef2D, Tilemap2D, TilemapPreparedFrame, TilemapProjection, prepare_tilemap_frame_system,
 };
 use criterion::{BenchmarkGroup, Criterion, Throughput, criterion_main};
 use glam::{IVec2, UVec2, Vec2};
@@ -126,15 +126,17 @@ fn fixture(side: u32, layers: u32, projection: TilemapProjection) -> Fixture {
                 }
             })
             .collect();
-        let mut tilemap = Tilemap2D::with_tiles(
-            tileset.clone(),
-            Handle::new(AssetId::new()),
-            RectInt::new(Vector2Int::ZERO, IVec2::splat(side as i32).to_script()),
-            SortLayer::new(0),
-            SortOrder::new(layer as i16),
-            cells,
-        )
-        .expect("benchmark tile count matches its dimensions");
+        let mut tilemap = Tilemap2D::default()
+            .with_tileset(tileset.clone())
+            .with_tile_data(Handle::new(AssetId::new()))
+            .with_cells(
+                TileData2D::new(
+                    RectInt::new(Vector2Int::ZERO, IVec2::splat(side as i32).to_script()),
+                    cells,
+                )
+                .expect("benchmark tile count matches its dimensions"),
+            )
+            .with_sort_order(SortOrder::new(layer as i16));
         if projection == HEX {
             tilemap = tilemap.with_projection(HEX).with_hex_side_length(HEX_SIDE);
         }

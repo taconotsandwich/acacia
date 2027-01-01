@@ -26,19 +26,20 @@ public sealed partial class Terrain2D : Component2D
             ? terrain!
             : throw new InvalidOperationException("Entity does not have a Terrain2D component.");
 
-    public unsafe ShapeProfileAsset? Profile
+    /// <summary>The fill and edge sprites the terrain draws with, or null for none.</summary>
+    public unsafe AssetRef<ShapeProfileAsset>? Profile
     {
         get
         {
             byte* bytes = stackalloc byte[16];
             Check(NativeMethods.acacia_terrain2d_get_profile(Entity, (nint)bytes));
             Guid id = UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(bytes, 16));
-            return id == Guid.Empty ? null : new ShapeProfileAsset { Id = AssetId.FromUuid(id) };
+            return id == Guid.Empty ? null : AssetRef<ShapeProfileAsset>.From(id);
         }
         set
         {
             if (value is not null)
-                RuntimeReferenceGuards.RequireAssetId(value.Id, nameof(value));
+                RuntimeReferenceGuards.RequireAssetId(value.Value.Id, nameof(value));
             byte* bytes = stackalloc byte[16];
             UuidConvert.ToBigEndian(value?.Id.Value ?? Guid.Empty, new Span<byte>(bytes, 16));
             Check(NativeMethods.acacia_terrain2d_set_profile(Entity, (nint)bytes));
@@ -55,12 +56,16 @@ public sealed partial class Terrain2D : Component2D
         }
     }
 
+    /// <summary>
+    /// The turn, in radians from 0 through pi, above which a corner sprite replaces the
+    /// joint at a point.
+    /// </summary>
     public float CornerAngleThreshold
     {
         get => Read<float>(NativeMethods.acacia_terrain2d_get_corner_angle_threshold);
         set
         {
-            if (!float.IsFinite(value) || value < 0f || value > 180f)
+            if (!float.IsFinite(value) || value < 0f || value > MathF.PI)
                 throw new ArgumentOutOfRangeException(nameof(value));
             Check(NativeMethods.acacia_terrain2d_set_corner_angle_threshold(Entity, value));
         }
@@ -94,13 +99,6 @@ public sealed partial class Terrain2D : Component2D
         get => Read<Color>(NativeMethods.acacia_terrain2d_get_color);
         set
         {
-            if (
-                !float.IsFinite(value.R)
-                || !float.IsFinite(value.G)
-                || !float.IsFinite(value.B)
-                || !float.IsFinite(value.A)
-            )
-                throw new ArgumentOutOfRangeException(nameof(value));
             Color color = value;
             Check(NativeMethods.acacia_terrain2d_set_color(Entity, (nint)(&color)));
         }
@@ -185,6 +183,7 @@ public sealed partial class Terrain2D : Component2D
 
     public int PointCount => RequireCount(NativeMethods.acacia_terrain2d_get_point_count(Entity));
 
+    /// <summary>Point <paramref name="index"/> of <see cref="Spline"/>.</summary>
     public unsafe SplinePoint2D GetPoint(int index)
     {
         RequireIndex(index, false);
@@ -220,7 +219,11 @@ public sealed partial class Terrain2D : Component2D
         Check(NativeMethods.acacia_terrain2d_remove_point(Entity, index));
     }
 
-    public unsafe void GetOutline(List<Vector2> results)
+    /// <summary>
+    /// Fills <paramref name="results"/> (cleared first) with the outline the terrain draws,
+    /// flattened at its <see cref="SplineDetail"/>, and returns the number of its points.
+    /// </summary>
+    public unsafe int GetOutline(List<Vector2> results)
     {
         ArgumentNullException.ThrowIfNull(results);
         int count = RequireCount(NativeMethods.acacia_terrain2d_get_outline(Entity, 0, 0));
@@ -231,6 +234,7 @@ public sealed partial class Terrain2D : Component2D
             results.Clear();
             for (int index = 0; index < written; index++)
                 results.Add(outline[index]);
+            return written;
         }
     }
 
@@ -250,8 +254,9 @@ public sealed partial class Terrain2D : Component2D
     /// curved segment to <paramref name="detail"/> samples, taken within 1 through 64. A
     /// closed outline runs counterclockwise from the first point without repeating it; a
     /// closed spline needs three points and an open one two, or the outline is empty.
+    /// Returns the number of its points.
     /// </summary>
-    public static unsafe void ComputeOutline(Spline2D spline, int detail, List<Vector2> results)
+    public static unsafe int ComputeOutline(Spline2D spline, int detail, List<Vector2> results)
     {
         ArgumentNullException.ThrowIfNull(spline);
         ArgumentNullException.ThrowIfNull(results);
@@ -260,7 +265,7 @@ public sealed partial class Terrain2D : Component2D
             var computed = query.ComputeOutline(spline.Points, spline.Closed, detail);
             results.Clear();
             results.AddRange(computed);
-            return;
+            return computed.Length;
         }
         var points = ToNative(spline.Points);
         fixed (FfiSplinePoint2D* pointer = points)
@@ -291,6 +296,7 @@ public sealed partial class Terrain2D : Component2D
                 results.Clear();
                 for (int index = 0; index < written; index++)
                     results.Add(outline[index]);
+                return written;
             }
         }
     }
@@ -418,7 +424,8 @@ public sealed partial class Terrain2D : Component2D
     private static int RequireCount(int count) =>
         count >= 0 ? count : throw new InvalidOperationException(NativeErrors.Describe("Native Terrain2D call failed"));
 
-    private static void Check(StatusCode status) => NativeErrors.ThrowIfFailed(status, "Native Terrain2D call failed");
+    private static void Check(StatusCode status) =>
+        Terrain2DException.ThrowIfFailed(status, "Native Terrain2D call failed");
 
     private static void RequireDetail(int value)
     {

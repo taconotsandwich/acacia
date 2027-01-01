@@ -1,5 +1,4 @@
 use super::*;
-use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, RectInt, Vector2Int};
 
 use crate::TileCell2D;
@@ -112,13 +111,11 @@ fn selection_replaces_the_tile_data_and_clears_the_cells() {
     acacia_loader::engine::handle_set_loaded(&clip_handle, clip.clone());
     let mut animator = TilemapAnimator::new(clip_handle);
     animator.seek(0.15);
-    let mut tilemap = Tilemap2D::empty(
-        Handle::new(AssetId::new()),
-        Handle::new(ids[0]),
-        RectInt::new(Vector2Int::new(-2, 3), Vector2Int::new(2, 1)),
-        SortLayer::new(0),
-        SortOrder::new(0),
-    );
+    let mut tilemap = Tilemap2D::default()
+        .with_tileset(Handle::new(AssetId::new()))
+        .with_tile_data(Handle::new(ids[0]))
+        .with_cell_bounds(RectInt::new(Vector2Int::new(-2, 3), Vector2Int::new(2, 1)))
+        .unwrap();
     tilemap.set_tile(Vector2Int::new(-1, 3), TileCell2D::new(5)).unwrap();
 
     apply_selected_frame(&animator, &clip, &mut tilemap);

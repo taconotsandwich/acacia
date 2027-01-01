@@ -129,10 +129,15 @@ fn spawn_terrain_node(world: &mut World) -> Entity {
         Terrain3D::default()
             .with_terrain_data(terrain_data)
             .with_world_origin_xz(Vector2::ZERO)
+            .unwrap()
             .with_streaming_config(StreamingConfig::default())
+            .unwrap()
             .with_clipmap_levels(6)
+            .unwrap()
             .with_clipmap_base_resolution(64)
+            .unwrap()
             .with_collision_resolution(0)
+            .unwrap()
     });
 
     let tile_data = Handle::<TerrainTileData>::new(AssetId::new());

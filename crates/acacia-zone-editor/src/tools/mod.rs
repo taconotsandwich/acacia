@@ -347,58 +347,50 @@ fn read_selected_zone_3d() -> Result<Option<SelectedZone3D>, EditorContextError>
 
 fn parse_zone_shape_2d(fields: &serde_json::Map<String, Value>) -> ZoneShape2D {
     match fields.get("Shape").and_then(Value::as_str).unwrap_or("Global") {
-        "Rect" => ZoneShape2D::Rect {
-            size: parse_vec2(fields.get("Size")).unwrap_or(Vec2::ONE).to_script(),
-        },
-        "Circle" => ZoneShape2D::Circle {
-            radius: fields.get("Radius").and_then(Value::as_f64).unwrap_or(0.5) as f32,
-        },
-        "Capsule" => ZoneShape2D::Capsule {
-            radius: fields.get("Radius").and_then(Value::as_f64).unwrap_or(0.5) as f32,
-            half_height: fields.get("HalfHeight").and_then(Value::as_f64).unwrap_or(0.5) as f32,
-        },
-        "Polygon" => ZoneShape2D::Polygon {
-            points: fields
+        "Rect" => ZoneShape2D::rect(parse_vec2(fields.get("Size")).unwrap_or(Vec2::ONE).to_script()),
+        "Circle" => ZoneShape2D::circle(fields.get("Radius").and_then(Value::as_f64).unwrap_or(0.5) as f32),
+        "Capsule" => ZoneShape2D::capsule(
+            fields.get("Radius").and_then(Value::as_f64).unwrap_or(0.5) as f32,
+            fields.get("HalfHeight").and_then(Value::as_f64).unwrap_or(0.5) as f32,
+        ),
+        "Polygon" => ZoneShape2D::polygon(
+            fields
                 .get("Points")
                 .and_then(Value::as_array)
                 .map(|arr| {
                     arr.iter()
                         .filter_map(|item| parse_vec2(Some(item)).to_script())
-                        .collect()
+                        .collect::<Vec<_>>()
                 })
                 .unwrap_or_default(),
-        },
+        ),
         _ => ZoneShape2D::Global,
     }
 }
 
 fn parse_zone_shape_3d(fields: &serde_json::Map<String, Value>) -> ZoneShape3D {
     match fields.get("Shape").and_then(Value::as_str).unwrap_or("Global") {
-        "Box" => ZoneShape3D::Box {
-            size: parse_vec3(fields.get("Size")).unwrap_or(Vec3::ONE).to_script(),
-        },
-        "Sphere" => ZoneShape3D::Sphere {
-            radius: fields.get("Radius").and_then(Value::as_f64).unwrap_or(0.5) as f32,
-        },
-        "Capsule" => ZoneShape3D::Capsule {
-            radius: fields.get("Radius").and_then(Value::as_f64).unwrap_or(0.5) as f32,
-            half_height: fields.get("HalfHeight").and_then(Value::as_f64).unwrap_or(0.5) as f32,
-        },
-        "Cylinder" => ZoneShape3D::Cylinder {
-            radius: fields.get("Radius").and_then(Value::as_f64).unwrap_or(0.5) as f32,
-            half_height: fields.get("HalfHeight").and_then(Value::as_f64).unwrap_or(0.5) as f32,
-        },
-        "ConvexHull" => ZoneShape3D::ConvexHull {
-            points: fields
+        "Box" => ZoneShape3D::cuboid(parse_vec3(fields.get("Size")).unwrap_or(Vec3::ONE).to_script()),
+        "Sphere" => ZoneShape3D::sphere(fields.get("Radius").and_then(Value::as_f64).unwrap_or(0.5) as f32),
+        "Capsule" => ZoneShape3D::capsule(
+            fields.get("Radius").and_then(Value::as_f64).unwrap_or(0.5) as f32,
+            fields.get("HalfHeight").and_then(Value::as_f64).unwrap_or(0.5) as f32,
+        ),
+        "Cylinder" => ZoneShape3D::cylinder(
+            fields.get("Radius").and_then(Value::as_f64).unwrap_or(0.5) as f32,
+            fields.get("HalfHeight").and_then(Value::as_f64).unwrap_or(0.5) as f32,
+        ),
+        "ConvexHull" => ZoneShape3D::convex_hull(
+            fields
                 .get("Points")
                 .and_then(Value::as_array)
                 .map(|arr| {
                     arr.iter()
                         .filter_map(|item| parse_vec3(Some(item)).to_script())
-                        .collect()
+                        .collect::<Vec<_>>()
                 })
                 .unwrap_or_default(),
-        },
+        ),
         _ => ZoneShape3D::Global,
     }
 }

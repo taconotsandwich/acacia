@@ -47,25 +47,27 @@ public static class GizmoConfig
         }
     }
 
+    /// <summary>
+    /// Scale the line width and opacity of <paramref name="group"/> and, with
+    /// <paramref name="depthOverride"/>, replace the depth mode of its gizmos.
+    /// </summary>
     public static void SetGroupStyle(
         GizmoGroup group,
         float lineWidthScale,
         float opacity,
-        GizmoDepthMode? depthOverride = null,
-        float occludedAlpha = 0.25f
+        GizmoDepthMode? depthOverride = null
     )
     {
         RuntimeReferenceGuards.RequirePositive(lineWidthScale, nameof(lineWidthScale));
         GizmoValidation.RequireUnitInterval(opacity, nameof(opacity));
-        GizmoValidation.RequireUnitInterval(occludedAlpha, nameof(occludedAlpha));
-        int rawDepth = -1;
-        if (depthOverride.HasValue)
-        {
-            EnumGuards.ThrowIfUndefined(depthOverride.Value, nameof(depthOverride));
-            rawDepth = (int)depthOverride.Value;
-        }
         NativeErrors.ThrowIfFailed(
-            NativeMethods.acacia_gizmos_set_group_style(group.Value, lineWidthScale, opacity, rawDepth, occludedAlpha),
+            NativeMethods.acacia_gizmos_set_group_style(
+                group.Value,
+                lineWidthScale,
+                opacity,
+                depthOverride?.Tag ?? -1,
+                depthOverride?.OccludedAlpha ?? 1f
+            ),
             "GizmoConfig.SetGroupStyle failed"
         );
     }

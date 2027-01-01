@@ -326,13 +326,15 @@ mod role_terrain3d {
             terrain_entity,
             Terrain3D::default()
                 .with_terrain_data(terrain_handle)
-                .with_streaming_config(StreamingConfig {
-                    load_distance: 256.0,
-                    hysteresis_margin: 32.0,
-                    memory_budget_mb: 64,
-                    max_concurrent_loads: 4,
-                    mip_streaming: true,
-                }),
+                .with_streaming_config(
+                    StreamingConfig::default()
+                        .with_load_distance(256.0)
+                        .with_hysteresis_margin(32.0)
+                        .with_memory_budget_mb(64)
+                        .with_max_concurrent_loads(4)
+                        .with_mip_streaming(true),
+                )
+                .unwrap(),
         );
         let source = app.world.spawn();
         app.world.add_component(source, TerrainStreamingSource {});

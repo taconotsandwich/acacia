@@ -1,13 +1,17 @@
+use core::f32::consts::PI;
+
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{AssetId, Color, Rect, Vector2};
 use acacia_ecs::Component;
 use acacia_loader::Handle;
 use acacia_spline::engine::spline_segment_at;
-use acacia_spline::{Spline2D, SplineData, SplineError, SplinePoint2D, SplineTangentMode};
+use acacia_spline::{Spline2D, SplineData, SplinePoint2D, SplineTangentMode};
 
 use super::point_style::ShapeSpline;
-use super::{ShapeMeshSettings, ShapePointStyle, ShapeProfile, outline};
+use super::{
+    DEFAULT_CORNER_ANGLE_THRESHOLD, ShapeMeshSettings, ShapePointStyle, ShapeProfile, Terrain2DError, outline,
+};
 
 #[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
 #[node_component(
@@ -22,7 +26,7 @@ pub struct Terrain2D {
     pub(crate) profile: Handle<ShapeProfile>,
     #[node_component(rename = "SplineDetail", default = 16)]
     pub(crate) spline_detail: u32,
-    #[node_component(rename = "CornerAngleThreshold", default = 30.0)]
+    #[node_component(rename = "CornerAngleThreshold", default = DEFAULT_CORNER_ANGLE_THRESHOLD)]
     pub(crate) corner_angle_threshold: f32,
     #[node_component(rename = "FillPixelsPerUnit", default = 100.0)]
     pub(crate) fill_pixels_per_unit: f32,
@@ -55,7 +59,7 @@ impl Default for Terrain2D {
         Self {
             profile: Handle::new(AssetId::NIL),
             spline_detail: 16,
-            corner_angle_threshold: 30.0,
+            corner_angle_threshold: DEFAULT_CORNER_ANGLE_THRESHOLD,
             fill_pixels_per_unit: 100.0,
             world_space_uv: false,
             stretch_uv: false,
@@ -70,26 +74,6 @@ impl Default for Terrain2D {
             bounds: Rect::ZERO,
         }
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum TerrainError {
-    #[error(transparent)]
-    Spline(#[from] SplineError),
-    #[error("shape point height must be finite and non-negative")]
-    PointHeight,
-    #[error("shape point styles must number the spline's points")]
-    PointStyleCount,
-    #[error("shape point index is out of range")]
-    PointIndex,
-    #[error("shape detail must be in 1..=64")]
-    Detail,
-    #[error("corner angle threshold must be finite and in 0..=180")]
-    CornerAngle,
-    #[error("fill pixels per unit must be finite and positive")]
-    FillPixelsPerUnit,
-    #[error("shape tint and collider offset must be finite")]
-    NonFinite,
 }
 
 impl Terrain2D {
@@ -110,32 +94,34 @@ impl Terrain2D {
         self.spline_detail
     }
 
-    pub fn set_spline_detail(&mut self, spline_detail: u32) -> Result<(), TerrainError> {
+    pub fn set_spline_detail(&mut self, spline_detail: u32) -> Result<(), Terrain2DError> {
         if !(1..=64).contains(&spline_detail) {
-            return Err(TerrainError::Detail);
+            return Err(Terrain2DError::Detail);
         }
         self.spline_detail = spline_detail;
         Ok(())
     }
 
-    pub fn with_spline_detail(mut self, spline_detail: u32) -> Result<Self, TerrainError> {
+    pub fn with_spline_detail(mut self, spline_detail: u32) -> Result<Self, Terrain2DError> {
         self.set_spline_detail(spline_detail)?;
         Ok(self)
     }
 
+    /// The turn, in radians, above which a corner sprite replaces the joint at a point.
     pub fn corner_angle_threshold(&self) -> f32 {
         self.corner_angle_threshold
     }
 
-    pub fn set_corner_angle_threshold(&mut self, corner_angle_threshold: f32) -> Result<(), TerrainError> {
-        if !(0.0..=180.0).contains(&corner_angle_threshold) {
-            return Err(TerrainError::CornerAngle);
+    /// Refuses an angle outside 0 to pi radians.
+    pub fn set_corner_angle_threshold(&mut self, corner_angle_threshold: f32) -> Result<(), Terrain2DError> {
+        if !(0.0..=PI).contains(&corner_angle_threshold) {
+            return Err(Terrain2DError::CornerAngle);
         }
         self.corner_angle_threshold = corner_angle_threshold;
         Ok(())
     }
 
-    pub fn with_corner_angle_threshold(mut self, corner_angle_threshold: f32) -> Result<Self, TerrainError> {
+    pub fn with_corner_angle_threshold(mut self, corner_angle_threshold: f32) -> Result<Self, Terrain2DError> {
         self.set_corner_angle_threshold(corner_angle_threshold)?;
         Ok(self)
     }
@@ -144,15 +130,15 @@ impl Terrain2D {
         self.fill_pixels_per_unit
     }
 
-    pub fn set_fill_pixels_per_unit(&mut self, fill_pixels_per_unit: f32) -> Result<(), TerrainError> {
+    pub fn set_fill_pixels_per_unit(&mut self, fill_pixels_per_unit: f32) -> Result<(), Terrain2DError> {
         if !fill_pixels_per_unit.is_finite() || fill_pixels_per_unit <= 0.0 {
-            return Err(TerrainError::FillPixelsPerUnit);
+            return Err(Terrain2DError::FillPixelsPerUnit);
         }
         self.fill_pixels_per_unit = fill_pixels_per_unit;
         Ok(())
     }
 
-    pub fn with_fill_pixels_per_unit(mut self, fill_pixels_per_unit: f32) -> Result<Self, TerrainError> {
+    pub fn with_fill_pixels_per_unit(mut self, fill_pixels_per_unit: f32) -> Result<Self, Terrain2DError> {
         self.set_fill_pixels_per_unit(fill_pixels_per_unit)?;
         Ok(self)
     }
@@ -187,14 +173,13 @@ impl Terrain2D {
         self.color
     }
 
-    pub fn set_color(&mut self, color: Color) -> Result<(), TerrainError> {
+    pub fn set_color(&mut self, color: Color) {
         self.color = color;
-        Ok(())
     }
 
-    pub fn with_color(mut self, color: Color) -> Result<Self, TerrainError> {
-        self.set_color(color)?;
-        Ok(self)
+    pub fn with_color(mut self, color: Color) -> Self {
+        self.color = color;
+        self
     }
 
     pub fn sort_layer(&self) -> SortLayer {
@@ -240,15 +225,15 @@ impl Terrain2D {
         self.collider_detail
     }
 
-    pub fn set_collider_detail(&mut self, collider_detail: u32) -> Result<(), TerrainError> {
+    pub fn set_collider_detail(&mut self, collider_detail: u32) -> Result<(), Terrain2DError> {
         if !(1..=64).contains(&collider_detail) {
-            return Err(TerrainError::Detail);
+            return Err(Terrain2DError::Detail);
         }
         self.collider_detail = collider_detail;
         Ok(())
     }
 
-    pub fn with_collider_detail(mut self, collider_detail: u32) -> Result<Self, TerrainError> {
+    pub fn with_collider_detail(mut self, collider_detail: u32) -> Result<Self, Terrain2DError> {
         self.set_collider_detail(collider_detail)?;
         Ok(self)
     }
@@ -257,15 +242,15 @@ impl Terrain2D {
         self.collider_offset
     }
 
-    pub fn set_collider_offset(&mut self, collider_offset: f32) -> Result<(), TerrainError> {
+    pub fn set_collider_offset(&mut self, collider_offset: f32) -> Result<(), Terrain2DError> {
         if !collider_offset.is_finite() {
-            return Err(TerrainError::NonFinite);
+            return Err(Terrain2DError::NonFinite);
         }
         self.collider_offset = collider_offset;
         Ok(())
     }
 
-    pub fn with_collider_offset(mut self, collider_offset: f32) -> Result<Self, TerrainError> {
+    pub fn with_collider_offset(mut self, collider_offset: f32) -> Result<Self, Terrain2DError> {
         self.set_collider_offset(collider_offset)?;
         Ok(self)
     }
@@ -287,7 +272,7 @@ impl Terrain2D {
         &mut self,
         spline: Spline2D,
         point_styles: SplineData<ShapePointStyle>,
-    ) -> Result<(), TerrainError> {
+    ) -> Result<(), Terrain2DError> {
         let shape = ShapeSpline {
             spline,
             styles: point_styles,
@@ -297,7 +282,8 @@ impl Terrain2D {
         Ok(())
     }
 
-    pub fn point(&self, index: usize) -> Option<SplinePoint2D> {
+    /// Point `index` of [`Self::spline`], or `None` past its end.
+    pub fn get_point(&self, index: usize) -> Option<SplinePoint2D> {
         self.shape.spline.points().get(index).copied()
     }
 
@@ -308,9 +294,9 @@ impl Terrain2D {
         index: usize,
         mut point: SplinePoint2D,
         style: ShapePointStyle,
-    ) -> Result<(), TerrainError> {
+    ) -> Result<(), Terrain2DError> {
         style.validate()?;
-        let previous = self.point(index).ok_or(TerrainError::PointIndex)?;
+        let previous = self.get_point(index).ok_or(Terrain2DError::PointIndex)?;
         if point.mode == SplineTangentMode::Continuous {
             if point.out_tangent != previous.out_tangent && point.in_tangent == previous.in_tangent {
                 point.in_tangent =
@@ -331,10 +317,10 @@ impl Terrain2D {
         index: usize,
         point: SplinePoint2D,
         style: ShapePointStyle,
-    ) -> Result<(), TerrainError> {
+    ) -> Result<(), Terrain2DError> {
         style.validate()?;
         if index > self.shape.spline.points().len() {
-            return Err(TerrainError::PointIndex);
+            return Err(Terrain2DError::PointIndex);
         }
         self.edit_points(|points, styles| {
             points.insert(index, point);
@@ -342,9 +328,9 @@ impl Terrain2D {
         })
     }
 
-    pub fn remove_point(&mut self, index: usize) -> Result<(), TerrainError> {
+    pub fn remove_point(&mut self, index: usize) -> Result<(), Terrain2DError> {
         if index >= self.shape.spline.points().len() {
-            return Err(TerrainError::PointIndex);
+            return Err(Terrain2DError::PointIndex);
         }
         self.edit_points(|points, styles| {
             points.remove(index);
@@ -352,35 +338,46 @@ impl Terrain2D {
         })
     }
 
-    /// Fills `results` with the outline the terrain draws, flattened at its spline
-    /// detail.
-    pub fn get_outline(&self, results: &mut Vec<Vector2>) {
-        outline::compute(&self.shape.spline, self.spline_detail, results);
+    /// Fills `results` (cleared first) with the outline the terrain draws, flattened at
+    /// its spline detail, and returns the number of its points.
+    pub fn get_outline(&self, results: &mut Vec<Vector2>) -> usize {
+        Self::compute_outline(&self.shape.spline, self.spline_detail, results)
     }
 
     /// Fills `results` (cleared first) with the outline a terrain on `spline` draws: a
     /// straight side flattens to its end point and a curved segment to `detail` samples,
     /// `detail` taken within 1..=64. A closed outline runs counterclockwise from the
     /// first point without repeating it; a closed spline needs three points and an open
-    /// one two, or the outline is empty.
-    pub fn compute_outline(spline: &Spline2D, detail: u32, results: &mut Vec<Vector2>) {
+    /// one two, or the outline is empty. Returns the number of its points.
+    pub fn compute_outline(spline: &Spline2D, detail: u32, results: &mut Vec<Vector2>) -> usize {
         outline::compute(spline, detail, results);
+        results.len()
     }
 
     /// Where `Spline2D::split` at `fraction` inserts its point, and the style that
     /// point takes: the height blends between the segment's ends, the sprite variant is
-    /// the segment start's and the corner flag is set. A point without a style reads
-    /// as the default style; `None` when the spline has no segment.
+    /// the segment start's and the corner flag is set. `None` when the spline has no
+    /// segment; refused when the styles do not number the points, a height is invalid or
+    /// the fraction is not finite.
     pub fn split_style(
         spline: &Spline2D,
         point_styles: &SplineData<ShapePointStyle>,
         fraction: f32,
-    ) -> Option<(usize, ShapePointStyle)> {
+    ) -> Result<Option<(usize, ShapePointStyle)>, Terrain2DError> {
         let count = spline.points().len();
-        let (segment, u) = spline_segment_at(count, spline.closed(), fraction)?;
-        let style = |index: usize| point_styles.get(index).copied().unwrap_or_default();
-        let inserted = ShapePointStyle::between(&style(segment), &style((segment + 1) % count), u);
-        Some((segment + 1, inserted))
+        let styles = point_styles.values();
+        if styles.len() != count {
+            return Err(Terrain2DError::PointStyleCount);
+        }
+        styles.iter().try_for_each(ShapePointStyle::validate)?;
+        if !fraction.is_finite() {
+            return Err(Terrain2DError::NonFinite);
+        }
+        let Some((segment, u)) = spline_segment_at(count, spline.closed(), fraction) else {
+            return Ok(None);
+        };
+        let inserted = ShapePointStyle::between(&styles[segment], &styles[(segment + 1) % count], u);
+        Ok(Some((segment + 1, inserted)))
     }
 
     pub fn local_bounds(&self) -> Rect {
@@ -391,18 +388,18 @@ impl Terrain2D {
         self.revision
     }
 
-    pub(crate) fn validate_fields(&self) -> Result<(), TerrainError> {
+    pub(crate) fn validate_fields(&self) -> Result<(), Terrain2DError> {
         if !(1..=64).contains(&self.spline_detail) || !(1..=64).contains(&self.collider_detail) {
-            return Err(TerrainError::Detail);
+            return Err(Terrain2DError::Detail);
         }
-        if !(0.0..=180.0).contains(&self.corner_angle_threshold) {
-            return Err(TerrainError::CornerAngle);
+        if !(0.0..=PI).contains(&self.corner_angle_threshold) {
+            return Err(Terrain2DError::CornerAngle);
         }
         if !self.fill_pixels_per_unit.is_finite() || self.fill_pixels_per_unit <= 0.0 {
-            return Err(TerrainError::FillPixelsPerUnit);
+            return Err(Terrain2DError::FillPixelsPerUnit);
         }
         if !self.collider_offset.is_finite() {
-            return Err(TerrainError::NonFinite);
+            return Err(Terrain2DError::NonFinite);
         }
         self.shape.validate()
     }
@@ -412,7 +409,7 @@ impl Terrain2D {
     fn edit_points(
         &mut self,
         edit: impl FnOnce(&mut Vec<SplinePoint2D>, &mut Vec<ShapePointStyle>),
-    ) -> Result<(), TerrainError> {
+    ) -> Result<(), Terrain2DError> {
         let mut points = self.shape.spline.points().to_vec();
         let mut styles = self.shape.styles.values().to_vec();
         edit(&mut points, &mut styles);

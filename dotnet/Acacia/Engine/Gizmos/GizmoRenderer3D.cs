@@ -6,23 +6,87 @@ using Acacia.Engine.Rendering;
 namespace Acacia.Engine.Gizmos;
 
 /// <summary>
-/// Managed renderer helper submitting a <see cref="RetainedGizmo3D"/> with tint and group filtering.
+/// Draws a <see cref="RetainedGizmo3D"/> at the entity's transform each frame. Its tint multiplies
+/// the recorded colors and its layers replace the recorded ones; the rest of each shape's recorded
+/// style stays. The gizmo is recorded at run time and is not saved with the node.
 /// </summary>
-public sealed class GizmoRenderer3D
+public sealed partial class GizmoRenderer3D : Component3D
 {
-    public RetainedGizmo3D Gizmo { get; set; } = new();
-    public Color Tint { get; set; } = Color.White;
-    public bool Enabled { get; set; } = true;
-    public GizmoGroup Group { get; set; } = GizmoGroup.General;
-    public RenderLayerMask LayerMask { get; set; } = RenderLayerMask.All;
-
-    public void Draw(NodePose3D pose)
+    internal GizmoRenderer3D(Entity entity)
     {
-        if (!Enabled || Gizmo.IsEmpty)
-            return;
-        using GizmoScope3D styleScope = Gizmos3D.WithStyle(
-            GizmoStyle.Default.WithColor(Tint).WithGroup(Group).WithLayerMask(LayerMask)
+        Entity = entity;
+        Transform3D = Transform3D.For(entity);
+    }
+
+    /// <summary>Multiplies the color of each shape of the gizmo.</summary>
+    public Color Tint
+    {
+        get => ReadData().Tint;
+        set
+        {
+            FfiGizmoRenderer data = ReadData();
+            data.Tint = value;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>The group <see cref="GizmoConfig"/> switches and styles the gizmo by.</summary>
+    public GizmoGroup Group
+    {
+        get => new(ReadData().Group);
+        set
+        {
+            FfiGizmoRenderer data = ReadData();
+            data.Group = value.Value;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>The render layers the gizmo is on.</summary>
+    public RenderLayerMask LayerMask
+    {
+        get => new(ReadData().LayerMask);
+        set
+        {
+            FfiGizmoRenderer data = ReadData();
+            data.LayerMask = value.Value;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>
+    /// Draw what <paramref name="gizmo"/> holds now. Shapes recorded into it afterwards are drawn once
+    /// it is set again; an empty gizmo draws nothing.
+    /// </summary>
+    public unsafe void SetGizmo(RetainedGizmo3D gizmo)
+    {
+        ArgumentNullException.ThrowIfNull(gizmo);
+        fixed (byte* recording = gizmo.GetRecording())
+            NativeErrors.ThrowIfFailed(
+                NativeMethods.acacia_gizmos_renderer3d_set_gizmo(
+                    Entity,
+                    (IntPtr)recording,
+                    (UIntPtr)gizmo.GetRecording().Length
+                ),
+                "GizmoRenderer3D.SetGizmo failed"
+            );
+    }
+
+    private unsafe FfiGizmoRenderer ReadData()
+    {
+        FfiGizmoRenderer data;
+        NativeErrors.ThrowIfFailed(
+            NativeMethods.acacia_gizmos_renderer3d_get(Entity, (IntPtr)(&data)),
+            "GizmoRenderer3D read failed"
         );
-        Gizmos3D.Stamp(pose, Gizmo);
+        return data;
+    }
+
+    private unsafe void WriteData(FfiGizmoRenderer data)
+    {
+        NativeErrors.ThrowIfRefused(
+            NativeMethods.acacia_gizmos_renderer3d_set(Entity, (IntPtr)(&data)),
+            "GizmoRenderer3D refused the value"
+        );
     }
 }

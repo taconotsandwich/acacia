@@ -73,7 +73,7 @@ fn orientation_table_matches_the_shared_fixture() {
         identity.rotate_x(1),
         identity.rotate_x(-1),
     ];
-    for (up, tilt) in CellAxis::ALL.into_iter().zip(tilts) {
+    for (up, tilt) in CellAxis::ALL.iter().copied().zip(tilts) {
         for turns in 0..4u8 {
             let o = CellOrientation::from_up(up, turns).unwrap();
             assert_eq!(o.index(), up as u8 * 4 + turns);
@@ -89,13 +89,13 @@ fn orientation_table_matches_the_shared_fixture() {
 fn from_rotation_snaps_to_the_nearest_orientation() {
     let wobble = Quat::from_axis_angle(Vec3::new(1.0, 2.0, 3.0).normalize(), 0.3);
     for o in all() {
-        assert_eq!(CellOrientation::from_rotation(o.to_quat()), o);
+        assert_eq!(CellOrientation::from_rotation(o.to_quaternion()), o);
         assert_eq!(
-            CellOrientation::from_rotation((wobble * o.to_quat().to_glam()).to_script()),
+            CellOrientation::from_rotation((wobble * o.to_quaternion().to_glam()).to_script()),
             o
         );
         assert_eq!(
-            CellOrientation::from_rotation((o.to_quat().to_glam() * wobble.inverse()).to_script()),
+            CellOrientation::from_rotation((o.to_quaternion().to_glam() * wobble.inverse()).to_script()),
             o
         );
     }
@@ -127,7 +127,7 @@ fn turns_rotate_offsets_and_compose_like_matrices() {
         assert_eq!(a.rotate_z(1).rotate_z(-1), a);
         let turned = a.rotate(offset.to_script());
         assert_eq!(a.to_mat3() * offset.as_vec3(), turned.to_glam().as_vec3());
-        assert!((a.to_quat().to_glam() * offset.as_vec3()).abs_diff_eq(turned.to_glam().as_vec3(), 1e-5));
+        assert!((a.to_quaternion().to_glam() * offset.as_vec3()).abs_diff_eq(turned.to_glam().as_vec3(), 1e-5));
         for b in all() {
             assert_eq!(
                 (a * b).rotate(offset.to_script()),

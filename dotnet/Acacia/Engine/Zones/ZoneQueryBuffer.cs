@@ -51,7 +51,7 @@ internal sealed class ZoneQueryBuffer : IDisposable
     private void RequireLive()
     {
         if (_disposed || _handle == 0)
-            throw new ZoneError(ZoneErrorCode.StaleHandle, "Zone query buffer handle was disposed.");
+            throw new ZoneException(ZoneErrorCode.StaleHandle, "Zone query buffer handle was disposed.");
     }
 
     private void RequireNotLeased(string action)
@@ -59,7 +59,7 @@ internal sealed class ZoneQueryBuffer : IDisposable
         RequireLive();
         if (_leased)
         {
-            throw new ZoneError(
+            throw new ZoneException(
                 ZoneErrorCode.InvalidValue,
                 $"Cannot {action} a ZoneQueryBuffer while a ZoneQuery leases it."
             );
@@ -72,7 +72,7 @@ internal sealed class ZoneQueryBuffer : IDisposable
             return;
         if (_leased)
         {
-            throw new ZoneError(
+            throw new ZoneException(
                 ZoneErrorCode.InvalidValue,
                 "Cannot dispose a ZoneQueryBuffer while a ZoneQuery leases it."
             );

@@ -474,3 +474,15 @@ id = 98
 name = "SpotLight2D"
 enableable = true
 csharp_type = "global::Acacia.Engine.Lighting2D.SpotLight2D"
+
+[[managed_components]]
+id = 99
+name = "GizmoRenderer2D"
+enableable = true
+csharp_type = "global::Acacia.Engine.Gizmos.GizmoRenderer2D"
+
+[[managed_components]]
+id = 100
+name = "GizmoRenderer3D"
+enableable = true
+csharp_type = "global::Acacia.Engine.Gizmos.GizmoRenderer3D"

@@ -1,31 +1,12 @@
-//! Engine-facing validation and cubemap helpers for environment components.
+//! Engine-facing whole-component forms and cubemap helpers for environment
+//! components.
 
 use acacia_core::AssetId;
 
-use crate::atmosphere_component::{Atmosphere, InvalidAtmosphere};
-use crate::clouds::{InvalidVolumetricClouds, VolumetricClouds};
-use crate::fog::{InvalidVolumetricFog, VolumetricFog};
-use crate::sky_cubemap::{InvalidSkyCubemap, SkyCubemap};
-
-/// Validate an [`Atmosphere`] against the participating medium constraints.
-pub fn validate_atmosphere(atmosphere: &Atmosphere) -> Result<(), InvalidAtmosphere> {
-    atmosphere.validate()
-}
-
-/// Validate a [`VolumetricClouds`] layer.
-pub fn validate_volumetric_clouds(clouds: &VolumetricClouds) -> Result<(), InvalidVolumetricClouds> {
-    clouds.validate()
-}
-
-/// Validate a [`VolumetricFog`] medium.
-pub fn validate_volumetric_fog(fog: &VolumetricFog) -> Result<(), InvalidVolumetricFog> {
-    fog.validate()
-}
-
-/// Validate a [`SkyCubemap`] component.
-pub fn validate_sky_cubemap(sky: &SkyCubemap) -> Result<(), InvalidSkyCubemap> {
-    sky.validate()
-}
+pub use crate::atmosphere_component::AtmosphereFields;
+pub use crate::clouds::CloudFields;
+pub use crate::fog::FogFields;
+use crate::sky_cubemap::SkyCubemap;
 
 /// Return the six face asset ids of `sky` in cube layer order:
 /// +X, -X, +Y, -Y, +Z, -Z.

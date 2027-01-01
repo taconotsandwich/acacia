@@ -20,9 +20,7 @@ fn spawn_walled(app: &mut App, hall: AudioRoom, center: Vec3) -> Entity {
         app,
         hall,
         center,
-        ZoneShape3D::Box {
-            size: (HALF * 2.0).to_script(),
-        },
+        ZoneShape3D::cuboid((HALF * 2.0).to_script()),
         0,
         None,
     )
@@ -194,9 +192,7 @@ fn a_2d_rect_and_polygon_room_reflect_in_xy_while_circle_does_not() {
         &mut app,
         room("Hall2D"),
         Vec2::ZERO,
-        ZoneShape2D::Rect {
-            size: Vector2::new(10.0, 6.0),
-        },
+        ZoneShape2D::rect(Vector2::new(10.0, 6.0)),
         0,
         None,
     );
@@ -213,14 +209,12 @@ fn a_2d_rect_and_polygon_room_reflect_in_xy_while_circle_does_not() {
         &mut app,
         room("Poly2D"),
         Vec2::ZERO,
-        ZoneShape2D::Polygon {
-            points: vec![
-                Vector2::new(-4.0, -4.0),
-                Vector2::new(4.0, -4.0),
-                Vector2::new(4.0, 4.0),
-                Vector2::new(-4.0, 4.0),
-            ],
-        },
+        ZoneShape2D::polygon(vec![
+            Vector2::new(-4.0, -4.0),
+            Vector2::new(4.0, -4.0),
+            Vector2::new(4.0, 4.0),
+            Vector2::new(-4.0, 4.0),
+        ]),
         0,
         None,
     );
@@ -236,7 +230,7 @@ fn a_2d_rect_and_polygon_room_reflect_in_xy_while_circle_does_not() {
         &mut app,
         room("Circle2D"),
         Vec2::ZERO,
-        ZoneShape2D::Circle { radius: 8.0 },
+        ZoneShape2D::circle(8.0),
         0,
         None,
     );

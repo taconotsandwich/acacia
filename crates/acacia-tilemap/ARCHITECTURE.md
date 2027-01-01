@@ -21,7 +21,7 @@ Package: `acacia-tilemap`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `tilemap`, `tile_data` | `Tilemap2D` and `TilemapProjection`; `TileCell2D`, `TileData2D` and `TileData2DLoader`; cell tints, tint palette, layer color and `TilemapTintError` (`src/tilemap/tint.rs`); revision-stamped dirty marks (`src/tilemap/dirty_marks.rs`) and collision chunks (`src/tilemap/collision_dirty.rs`) |
+| `tilemap`, `tile_data` | `Tilemap2D` and `TilemapProjection`; `TileCell2D`, `TileData2D`, `TilemapBoundsError2D` and `TileData2DLoader`; cell tints, tint palette, layer color and `TilemapTintError` (`src/tilemap/tint.rs`); revision-stamped dirty marks (`src/tilemap/dirty_marks.rs`) and collision chunks (`src/tilemap/collision_dirty.rs`) |
 | `tileset`, `loader`, `auto_tile` | `Tileset2D` (`auto_tile_sets`), `TileDef2D` (`auto_tile`, `scene`, `draw`), collision/navigation types, `TileOccluder2D` and `Stored*` forms; `Tileset2DLoader`; 2D flip-group peering transforms and `solve_auto_tiles_2d` / `apply_auto_tiles_2d` / `erase_auto_tiles_2d` |
 | `tilemap_animation`, `tilemap_animation_loader`, `tilemap_animation_serde` | `TilemapAnimationClip` (frames of `TileData2D` assets), `TilemapAnimator` and its tick, `TilemapAnimationClipLoader`, the animator's node descriptor |
 | `tilemap_serde`, `hydration`, `plugin` | The `Tilemap2D` node descriptor; `hydrate_tilemap_2d_tiles_system` over `acacia-tilemap-core`; `TilemapPlugin2D` |

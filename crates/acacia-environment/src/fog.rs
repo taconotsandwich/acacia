@@ -27,94 +27,107 @@ impl Default for VolumetricFog {
     }
 }
 
+/// A [`VolumetricFog`] field outside the values the medium accepts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("invalid VolumetricFog {0}")]
-pub struct InvalidVolumetricFog(pub &'static str);
+#[error("VolumetricFog {field} must be {requirement}")]
+#[non_exhaustive]
+pub struct InvalidVolumetricFog {
+    /// The offending field.
+    pub field: &'static str,
+    /// What the field must be.
+    pub requirement: &'static str,
+}
 
 impl VolumetricFog {
     pub fn density(&self) -> f32 {
         self.density
     }
 
-    pub fn set_density(&mut self, density: f32) {
-        self.density = density;
+    pub fn set_density(&mut self, density: f32) -> Result<(), InvalidVolumetricFog> {
+        self.replace(Self { density, ..*self })
     }
 
-    #[must_use]
-    pub fn with_density(mut self, density: f32) -> Self {
-        self.density = density;
-        self
+    pub fn with_density(mut self, density: f32) -> Result<Self, InvalidVolumetricFog> {
+        self.set_density(density)?;
+        Ok(self)
     }
 
     pub fn scattering(&self) -> f32 {
         self.scattering
     }
 
-    pub fn set_scattering(&mut self, scattering: f32) {
-        self.scattering = scattering;
+    pub fn set_scattering(&mut self, scattering: f32) -> Result<(), InvalidVolumetricFog> {
+        self.replace(Self { scattering, ..*self })
     }
 
-    #[must_use]
-    pub fn with_scattering(mut self, scattering: f32) -> Self {
-        self.scattering = scattering;
-        self
+    pub fn with_scattering(mut self, scattering: f32) -> Result<Self, InvalidVolumetricFog> {
+        self.set_scattering(scattering)?;
+        Ok(self)
     }
 
     pub fn absorption(&self) -> f32 {
         self.absorption
     }
 
-    pub fn set_absorption(&mut self, absorption: f32) {
-        self.absorption = absorption;
+    pub fn set_absorption(&mut self, absorption: f32) -> Result<(), InvalidVolumetricFog> {
+        self.replace(Self { absorption, ..*self })
     }
 
-    #[must_use]
-    pub fn with_absorption(mut self, absorption: f32) -> Self {
-        self.absorption = absorption;
-        self
+    pub fn with_absorption(mut self, absorption: f32) -> Result<Self, InvalidVolumetricFog> {
+        self.set_absorption(absorption)?;
+        Ok(self)
     }
 
     pub fn anisotropy(&self) -> f32 {
         self.anisotropy
     }
 
-    pub fn set_anisotropy(&mut self, anisotropy: f32) {
-        self.anisotropy = anisotropy;
+    pub fn set_anisotropy(&mut self, anisotropy: f32) -> Result<(), InvalidVolumetricFog> {
+        self.replace(Self { anisotropy, ..*self })
     }
 
-    #[must_use]
-    pub fn with_anisotropy(mut self, anisotropy: f32) -> Self {
-        self.anisotropy = anisotropy;
-        self
+    pub fn with_anisotropy(mut self, anisotropy: f32) -> Result<Self, InvalidVolumetricFog> {
+        self.set_anisotropy(anisotropy)?;
+        Ok(self)
+    }
+
+    /// Take `next` when every field of it is accepted, else change nothing.
+    fn replace(&mut self, next: Self) -> Result<(), InvalidVolumetricFog> {
+        next.validate()?;
+        *self = next;
+        Ok(())
     }
 
     pub(crate) fn validate(&self) -> Result<(), InvalidVolumetricFog> {
+        let fail = |field, requirement| Err(InvalidVolumetricFog { field, requirement });
         for (field, value) in [
             ("density", self.density),
             ("scattering", self.scattering),
             ("absorption", self.absorption),
         ] {
             if !value.is_finite() || value < 0.0 {
-                return Err(InvalidVolumetricFog(field));
+                return fail(field, "finite and non-negative");
             }
         }
         if !self.anisotropy.is_finite() || !(-0.99..=0.99).contains(&self.anisotropy) {
-            return Err(InvalidVolumetricFog("anisotropy"));
+            return fail("anisotropy", "in [-0.99, 0.99]");
         }
         if !((self.scattering + self.absorption) * self.density).is_finite() {
-            return Err(InvalidVolumetricFog("extinction"));
+            return fail("density", "small enough to keep the derived extinction finite");
         }
         Ok(())
     }
 }
 
+/// Every field of a [`VolumetricFog`] medium, checked together when it becomes
+/// one: its coefficients must give a finite extinction.
 #[derive(Deserialize)]
 #[serde(default)]
-struct FogFields {
-    density: f32,
-    scattering: f32,
-    absorption: f32,
-    anisotropy: f32,
+pub struct FogFields {
+    pub density: f32,
+    pub scattering: f32,
+    pub absorption: f32,
+    pub anisotropy: f32,
 }
 impl Default for FogFields {
     fn default() -> Self {

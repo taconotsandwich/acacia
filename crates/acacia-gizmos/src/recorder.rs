@@ -50,6 +50,9 @@ pub(crate) struct GizmoRecorder {
     pub(crate) matrix_stack: Vec<Mat4>,
     pub(crate) immediate: GroupedBatches,
     pub(crate) timed: Vec<TimedBucket>,
+    /// What a retained gizmo records: one batch, whatever the group and
+    /// duration of its styles. `None` for the world's own recorders.
+    pub(crate) retained: Option<GizmoPrimitiveBatch>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -68,7 +71,37 @@ impl GizmoRecorder {
             matrix_stack: vec![Mat4::IDENTITY],
             immediate: GroupedBatches::default(),
             timed: Vec::new(),
+            retained: None,
         }
+    }
+
+    /// A recorder whose draws all land in one retained batch.
+    pub(crate) fn retaining(is_2d: bool, draws: bool) -> Self {
+        Self {
+            draws,
+            retained: Some(GizmoPrimitiveBatch::default()),
+            ..Self::new(is_2d)
+        }
+    }
+
+    /// Draw `gizmo` at `pose`: its shapes keep the style they were recorded
+    /// with, tinted by the current color and on the current layers.
+    pub(crate) fn stamp(&mut self, pose: Mat4, gizmo: &GizmoPrimitiveBatch) {
+        if gizmo.is_empty() {
+            return;
+        }
+        self.emit(|batch, style, matrix, is_2d| {
+            batch.extend_filtered(
+                gizmo,
+                &GizmoBatchTransform {
+                    matrix: matrix * pose,
+                    tint: Some(style.color),
+                    layer_override: Some(style.layer_mask.value()),
+                    is_2d_override: Some(is_2d),
+                    ..Default::default()
+                },
+            );
+        });
     }
 
     pub(crate) fn current_style(&self) -> GizmoStyle {
@@ -128,6 +161,10 @@ impl GizmoRecorder {
         let style = self.current_style();
         let matrix = self.current_matrix();
         let is_2d = self.is_2d;
+        if let Some(batch) = &mut self.retained {
+            draw(batch, style, matrix, is_2d);
+            return;
+        }
         if style.duration_secs > 0.0 {
             if let Some(last) = self.timed.last_mut()
                 && last.group == style.group
@@ -196,6 +233,12 @@ impl GizmoRecorder {
     #[cfg(test)]
     pub(crate) fn timed_count(&self) -> usize {
         self.timed.len()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn batch_for_test(&self, group: crate::GizmoGroup) -> GizmoPrimitiveBatch {
+        let mut batches = self.immediate.by_group.iter().filter(|(g, _)| *g == group);
+        batches.next().map(|(_, batch)| batch.clone()).unwrap_or_default()
     }
 
     #[cfg(test)]

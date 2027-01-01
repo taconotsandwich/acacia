@@ -160,7 +160,7 @@ impl Landscape {
         let mut terrain = terrain.expect("the terrain");
         let mut config = terrain.streaming_config();
         change(&mut config);
-        terrain.set_streaming_config(config);
+        terrain.set_streaming_config(config).unwrap();
     }
 
     fn tiles(&self) -> Vec<TerrainTile> {

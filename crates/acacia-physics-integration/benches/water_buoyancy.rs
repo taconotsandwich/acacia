@@ -50,8 +50,14 @@ fn sea(count: usize, buoyant: bool) -> (App, Vec<Entity>) {
                     half_extents: (RAFT * 0.5).to_script(),
                 }),
             );
-            app.world
-                .insert(raft, Buoyancy::default().with_size(RAFT.to_script()).with_drag(4.0));
+            app.world.insert(
+                raft,
+                Buoyancy::default()
+                    .with_size(RAFT.to_script())
+                    .unwrap()
+                    .with_drag(4.0)
+                    .unwrap(),
+            );
             app.world.set_component_enabled::<Buoyancy>(raft, buoyant);
             raft
         })

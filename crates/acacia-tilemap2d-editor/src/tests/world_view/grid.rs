@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 
-use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Entity, RectInt, Vector2Int};
 use acacia_ecs::{World, WorldTransform3D};
 use acacia_editor_host::world_view::extensions::{WorldViewInfo, WorldViewProjection};
@@ -8,7 +7,7 @@ use acacia_editor_protocol::viewport::GizmoKind;
 use acacia_editor_theme::viewport::ViewportPalette;
 use acacia_loader::Handle;
 use acacia_tilemap::engine::tilemap2d::new_tileset_2d;
-use acacia_tilemap::{TileCell2D, TilemapProjection, Tileset2D};
+use acacia_tilemap::{TileCell2D, TileData2D, TilemapProjection, Tileset2D};
 use glam::{UVec2, Vec2, Vec3};
 
 use super::*;
@@ -69,17 +68,12 @@ fn scene() -> (World, HashMap<Entity, String>) {
         new_tileset_2d(Handle::new(AssetId::new()), UVec2::splat(32), Vec::new()),
     );
     let bounds = RectInt::new(Vector2Int::ZERO, Vector2Int::new(3, 2));
-    let tilemap = Tilemap2D::with_tiles(
-        tileset,
-        Handle::new(AssetId::new()),
-        bounds,
-        SortLayer::new(0),
-        SortOrder::new(0),
-        vec![TileCell2D::EMPTY; 6],
-    )
-    .expect("one cell per bounds cell")
-    .with_projection(TilemapProjection::Hexagonal)
-    .with_hex_side_length(16);
+    let tilemap = Tilemap2D::default()
+        .with_tileset(tileset)
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(TileData2D::new(bounds, vec![TileCell2D::EMPTY; 6]).expect("one cell per bounds cell"))
+        .with_projection(TilemapProjection::Hexagonal)
+        .with_hex_side_length(16);
     let entity = world.spawn();
     world.add_component(entity, tilemap);
     world.add_component(

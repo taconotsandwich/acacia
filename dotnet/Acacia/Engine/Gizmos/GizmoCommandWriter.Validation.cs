@@ -11,13 +11,11 @@ internal sealed partial class GizmoCommandWriter
     {
         RequireValidColor(style.Color, nameof(style));
         RuntimeReferenceGuards.RequirePositive(style.LineWidthPx, nameof(style));
-        EnumGuards.ThrowIfUndefined(style.DepthMode, nameof(style));
         EnumGuards.ThrowIfUndefined(style.LineStyle, nameof(style));
         EnumGuards.ThrowIfUndefined(style.Join, nameof(style));
         EnumGuards.ThrowIfUndefined(style.Cap, nameof(style));
         RuntimeReferenceGuards.RequirePositive(style.DashPeriodPx, nameof(style));
         RuntimeReferenceGuards.RequireNonNegative(style.DurationSeconds, nameof(style));
-        GizmoValidation.RequireUnitInterval(style.OccludedAlpha, nameof(style));
     }
 
     private static void RequireValidColor(Color color, string name)
@@ -104,6 +102,7 @@ internal sealed partial class GizmoCommandWriter
         PopStyle = 0x02,
         PushMatrix = 0x03,
         PopMatrix = 0x04,
+        Stamp = 0x05,
         Line2D = 0x10,
         Ray2D = 0x11,
         Polyline2D = 0x12,

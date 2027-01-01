@@ -14,6 +14,8 @@ mod clouds;
 mod gpu;
 mod sh;
 
+use core::f32::consts::TAU;
+
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -191,7 +193,7 @@ impl EnvironmentCapture {
                     rotation,
                     luminance,
                 } => {
-                    let (rotation_sin, rotation_cos) = rotation.rem_euclid(360.0).to_radians().sin_cos();
+                    let (rotation_sin, rotation_cos) = rotation.rem_euclid(TAU).sin_cos();
                     let texture = textures.texture(handle)?;
                     let lod = (texture.width() as f32 / CAPTURE_SIZE as f32)
                         .log2()

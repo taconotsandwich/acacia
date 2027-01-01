@@ -131,6 +131,7 @@ impl Chunk3D {
 /// Cells a [`TileData3D`], or the [`Tilemap3D`](crate::Tilemap3D) that
 /// edits one, cannot take.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum TilemapBoundsError3D {
     /// Growing `bounds` to hold `cell` overflows `i32`.
     #[error("cell ({}, {}, {}) is too far from tilemap bounds {bounds} to grow them", .cell.x, .cell.y, .cell.z)]

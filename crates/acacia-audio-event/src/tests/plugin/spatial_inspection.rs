@@ -12,18 +12,11 @@ fn spatial_inspection_tracks_listener_eligibility_rooms_portals_fades_and_retiri
         &mut app,
         room("Hall"),
         HALL,
-        ZoneShape3D::Sphere { radius: 4.0 },
+        ZoneShape3D::sphere(4.0),
         5,
         Some(hall_profile),
     );
-    spawn_room_at(
-        &mut app,
-        room("Kitchen"),
-        KITCHEN,
-        ZoneShape3D::Sphere { radius: 4.0 },
-        1,
-        None,
-    );
+    spawn_room_at(&mut app, room("Kitchen"), KITCHEN, ZoneShape3D::sphere(4.0), 1, None);
     spawn_door(&mut app, 0.75);
 
     // Add a standalone higher-priority soft reverb send zone on layer bit 0b10.
@@ -31,9 +24,10 @@ fn spatial_inspection_tracks_listener_eligibility_rooms_portals_fades_and_retiri
     let soft_entity = spawn(
         &mut app,
         Zone3D::default()
-            .with_shape(ZoneShape3D::Sphere { radius: 6.0 })
+            .with_shape(ZoneShape3D::sphere(6.0))
+            .unwrap()
             .with_priority(10)
-            .with_layers(0b10)
+            .with_layers(acacia_zone::ZoneLayerMask::new(0b10))
             .with_profile(soft_profile),
     );
     app.world.add_component(

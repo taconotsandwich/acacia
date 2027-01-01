@@ -2217,6 +2217,18 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering")]
         fn acacia_gizmos_get_group_enabled();
         #[cfg(feature = "acacia-rendering")]
+        fn acacia_gizmos_renderer2d_get();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_gizmos_renderer2d_set();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_gizmos_renderer2d_set_gizmo();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_gizmos_renderer3d_get();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_gizmos_renderer3d_set();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_gizmos_renderer3d_set_gizmo();
+        #[cfg(feature = "acacia-rendering")]
         fn acacia_gizmos_set_enabled();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_gizmos_set_group_enabled();
@@ -4011,6 +4023,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-terrain2d")]
         fn acacia_terrain2d_insert_point();
         #[cfg(feature = "acacia-terrain2d")]
+        fn acacia_terrain2d_last_error();
+        #[cfg(feature = "acacia-terrain2d")]
         fn acacia_terrain2d_remove_point();
         #[cfg(feature = "acacia-terrain2d")]
         fn acacia_terrain2d_set_collider_detail();
@@ -4065,6 +4079,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain3d_is_hole();
         #[cfg(feature = "acacia-terrain3d")]
+        fn acacia_terrain3d_last_error();
+        #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain3d_raycast();
         #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain3d_read_heights();
@@ -4076,6 +4092,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_terrain3d_sample_splat();
         #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain3d_set_settings();
+        #[cfg(feature = "acacia-terrain3d")]
+        fn acacia_terrain3d_tile_last_error();
         #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain3d_try_sample_height();
         #[cfg(feature = "acacia-terrain3d")]
@@ -4145,6 +4163,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_tilemap2d_get_tint_palette();
         #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap2d_instance_at();
+        #[cfg(feature = "acacia-tilemap")]
+        fn acacia_tilemap2d_last_error();
         #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap2d_local_to_tile();
         #[cfg(feature = "acacia-tilemap")]
@@ -4251,6 +4271,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_tilemap3d_get_used_cells_by_tile();
         #[cfg(feature = "acacia-tilemap3d")]
         fn acacia_tilemap3d_instance_at();
+        #[cfg(feature = "acacia-tilemap3d")]
+        fn acacia_tilemap3d_last_error();
         #[cfg(feature = "acacia-tilemap3d")]
         fn acacia_tilemap3d_local_to_tile();
         #[cfg(feature = "acacia-tilemap3d")]
@@ -7250,6 +7272,18 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_gizmos_get_group_enabled as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_gizmos_renderer2d_get as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_gizmos_renderer2d_set as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_gizmos_renderer2d_set_gizmo as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_gizmos_renderer3d_get as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_gizmos_renderer3d_set as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_gizmos_renderer3d_set_gizmo as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
     black_box(acacia_gizmos_set_enabled as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_gizmos_set_group_enabled as *const () as usize);
@@ -9044,6 +9078,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-terrain2d")]
     black_box(acacia_terrain2d_insert_point as *const () as usize);
     #[cfg(feature = "acacia-terrain2d")]
+    black_box(acacia_terrain2d_last_error as *const () as usize);
+    #[cfg(feature = "acacia-terrain2d")]
     black_box(acacia_terrain2d_remove_point as *const () as usize);
     #[cfg(feature = "acacia-terrain2d")]
     black_box(acacia_terrain2d_set_collider_detail as *const () as usize);
@@ -9098,6 +9134,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain3d_is_hole as *const () as usize);
     #[cfg(feature = "acacia-terrain3d")]
+    black_box(acacia_terrain3d_last_error as *const () as usize);
+    #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain3d_raycast as *const () as usize);
     #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain3d_read_heights as *const () as usize);
@@ -9109,6 +9147,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_terrain3d_sample_splat as *const () as usize);
     #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain3d_set_settings as *const () as usize);
+    #[cfg(feature = "acacia-terrain3d")]
+    black_box(acacia_terrain3d_tile_last_error as *const () as usize);
     #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain3d_try_sample_height as *const () as usize);
     #[cfg(feature = "acacia-terrain3d")]
@@ -9178,6 +9218,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_tilemap2d_get_tint_palette as *const () as usize);
     #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap2d_instance_at as *const () as usize);
+    #[cfg(feature = "acacia-tilemap")]
+    black_box(acacia_tilemap2d_last_error as *const () as usize);
     #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap2d_local_to_tile as *const () as usize);
     #[cfg(feature = "acacia-tilemap")]
@@ -9284,6 +9326,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_tilemap3d_get_used_cells_by_tile as *const () as usize);
     #[cfg(feature = "acacia-tilemap3d")]
     black_box(acacia_tilemap3d_instance_at as *const () as usize);
+    #[cfg(feature = "acacia-tilemap3d")]
+    black_box(acacia_tilemap3d_last_error as *const () as usize);
     #[cfg(feature = "acacia-tilemap3d")]
     black_box(acacia_tilemap3d_local_to_tile as *const () as usize);
     #[cfg(feature = "acacia-tilemap3d")]

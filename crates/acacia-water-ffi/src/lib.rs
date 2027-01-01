@@ -21,7 +21,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world;
 use acacia_scripting_core::{FfiEntity, FfiVec2, FfiVec3, StatusCode, report};
 use acacia_water::engine;
-use acacia_water::{Buoyancy, Water, WaterSample, WaterSurface};
+use acacia_water::{Buoyancy, InvalidBuoyancy, InvalidWaterSurface, Water, WaterKind, WaterSample, WaterSurface};
 use glam::Vec3;
 
 mod component_probe;
@@ -86,6 +86,19 @@ impl From<&WaterSurface> for FfiWaterSurface {
     }
 }
 
+fn water_surface(kind: WaterKind, data: FfiWaterSurface) -> Result<WaterSurface, InvalidWaterSurface> {
+    WaterSurface::default()
+        .with_kind(kind)
+        .with_seed(data.seed)
+        .with_wind_speed(data.wind_speed)?
+        .with_wind_direction(data.wind_direction)?
+        .with_fetch(data.fetch)?
+        .with_choppiness(data.choppiness)?
+        .with_absorption(vec3(data.absorption).to_script())?
+        .with_scattering(vec3(data.scattering).to_script())?
+        .with_footprint(Vector2::new(data.footprint.x, data.footprint.y))
+}
+
 impl TryFrom<FfiWaterSurface> for WaterSurface {
     type Error = String;
 
@@ -93,18 +106,7 @@ impl TryFrom<FfiWaterSurface> for WaterSurface {
     fn try_from(data: FfiWaterSurface) -> Result<Self, Self::Error> {
         let kind = engine::water_kind_from_index(data.kind)
             .ok_or_else(|| "WaterSurface kind must be 0 (ocean) or 1 (lake)".to_string())?;
-        let surface = Self::default()
-            .with_kind(kind)
-            .with_seed(data.seed)
-            .with_wind_speed(data.wind_speed)
-            .with_wind_direction(data.wind_direction)
-            .with_fetch(data.fetch)
-            .with_choppiness(data.choppiness)
-            .with_absorption(vec3(data.absorption).to_script())
-            .with_scattering(vec3(data.scattering).to_script())
-            .with_footprint(Vector2::new(data.footprint.x, data.footprint.y));
-        engine::validate_water_surface(&surface).map_err(|invalid| invalid.to_string())?;
-        Ok(surface)
+        water_surface(kind, data).map_err(|invalid| invalid.to_string())
     }
 }
 
@@ -142,18 +144,16 @@ impl From<&Buoyancy> for FfiBuoyancy {
 }
 
 impl TryFrom<FfiBuoyancy> for Buoyancy {
-    type Error = String;
+    type Error = InvalidBuoyancy;
 
     /// The buoyancy `data` describes, checked the way a scene load checks it.
     fn try_from(data: FfiBuoyancy) -> Result<Self, Self::Error> {
-        let buoyancy = Self::default()
-            .with_center(vec3(data.center).to_script())
-            .with_size(vec3(data.size).to_script())
-            .with_resolution(data.resolution)
-            .with_water_density(data.water_density)
-            .with_drag(data.drag);
-        engine::validate_buoyancy(&buoyancy).map_err(|invalid| invalid.to_string())?;
-        Ok(buoyancy)
+        Self::default()
+            .with_center(vec3(data.center).to_script())?
+            .with_size(vec3(data.size).to_script())?
+            .with_resolution(data.resolution)?
+            .with_water_density(data.water_density)?
+            .with_drag(data.drag)
     }
 }
 
@@ -244,7 +244,7 @@ pub extern "C" fn acacia_water_buoyancy_set(entity: FfiEntity, data: In<'_, FfiB
         let buoyancy = match Buoyancy::try_from(data) {
             Ok(buoyancy) => buoyancy,
             Err(invalid) => {
-                set_last_error(&invalid);
+                set_last_error(&invalid.to_string());
                 return StatusCode::InvalidArgument;
             }
         };

@@ -340,10 +340,9 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
     app.world.insert(
         zone,
         Zone3D::default()
-            .with_shape(ZoneShape3D::Box {
-                size: Vector3::splat(10.0),
-            })
-            .with_layers(1)
+            .with_shape(ZoneShape3D::cuboid(Vector3::splat(10.0)))
+            .unwrap()
+            .with_layers(acacia_zone::ZoneLayerMask::new(1))
             .with_profile(profile),
     );
     app.world.insert(

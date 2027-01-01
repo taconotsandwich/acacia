@@ -13,7 +13,7 @@ fn complete_sky() -> SkyCubemap {
         positive_z: face("pz"),
         negative_z: face("nz"),
         luminance: 2.0,
-        rotation: 31.0,
+        rotation: 0.5,
     }
 }
 
@@ -103,7 +103,7 @@ fn deserialization_refuses_a_sky_with_negative_luminance() {
 
 #[test]
 fn rotation_accepts_finite_yaw_and_rejects_non_finite_values_at_scene_load() {
-    for rotation in [-450.0, 0.0, 90.0, f32::MAX] {
+    for rotation in [-8.0, 0.0, 1.5, f32::MAX] {
         let sky = SkyCubemap {
             rotation,
             ..complete_sky()

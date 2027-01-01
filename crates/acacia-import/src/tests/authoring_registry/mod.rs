@@ -77,6 +77,10 @@ fn authoring_registry_resolves_authorable_component_names() {
         "TextRenderer",
         #[cfg(feature = "acacia-rendering")]
         "CameraRenderOverrides",
+        #[cfg(feature = "acacia-rendering")]
+        "GizmoRenderer2D",
+        #[cfg(feature = "acacia-rendering")]
+        "GizmoRenderer3D",
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
         "AudioSource2D",
         #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]

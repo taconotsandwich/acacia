@@ -1,3 +1,5 @@
+use core::f32::consts::{FRAC_PI_2, PI};
+
 use acacia_core::engine::ToScript;
 use glam::Vec2;
 
@@ -22,16 +24,16 @@ fn the_default_surface_is_a_valid_open_sea() {
 
 #[test]
 fn the_wind_direction_is_measured_from_x_towards_z() {
-    let towards = |degrees: f32| {
+    let towards = |radians: f32| {
         WaterSurface {
-            wind_direction: degrees,
+            wind_direction: radians,
             ..WaterSurface::default()
         }
         .wind_vector()
     };
     assert!((towards(0.0) - Vec2::X).length() < 1.0e-6);
-    assert!((towards(90.0) - Vec2::Y).length() < 1.0e-6);
-    assert!((towards(-180.0) + Vec2::X).length() < 1.0e-6);
+    assert!((towards(FRAC_PI_2) - Vec2::Y).length() < 1.0e-6);
+    assert!((towards(-PI) + Vec2::X).length() < 1.0e-6);
 }
 
 #[test]
@@ -198,4 +200,29 @@ fn serialized_surfaces_round_trip_and_fill_missing_fields_with_defaults() {
 fn deserialization_refuses_a_surface_the_waves_reject() {
     let error = serde_json::from_str::<WaterSurface>(r#"{"fetch": -5.0}"#).expect_err("a negative fetch must not load");
     assert!(error.to_string().contains("WaterSurface fetch must be"));
+}
+
+#[test]
+fn a_refused_setter_names_the_field_and_keeps_the_value() {
+    use acacia_core::Vector2;
+
+    let mut surface = crate::WaterSurface::default();
+    let before = surface.clone();
+    let refusals = [
+        (surface.set_wind_speed(-1.0), "wind_speed"),
+        (surface.set_wind_direction(f32::NAN), "wind_direction"),
+        (surface.set_fetch(f32::INFINITY), "fetch"),
+        (surface.set_choppiness(-0.5), "choppiness"),
+        (surface.set_footprint(Vector2::new(-1.0, 1.0)), "footprint"),
+    ];
+    for (refusal, field) in refusals {
+        assert_eq!(refusal.map_err(|error| error.field), Err(field));
+    }
+    assert_eq!(surface, before);
+    assert_eq!(
+        surface
+            .with_wind_direction(core::f32::consts::FRAC_PI_2)
+            .map(|surface| surface.wind_direction()),
+        Ok(core::f32::consts::FRAC_PI_2)
+    );
 }

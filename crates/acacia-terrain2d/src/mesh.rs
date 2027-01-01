@@ -25,8 +25,8 @@ use super::profile::ShapeProfile;
 
 /// The default samples per curved segment.
 pub const DEFAULT_SPLINE_DETAIL: u32 = 16;
-/// The default turn, in degrees, above which a corner sprite may be placed.
-pub const DEFAULT_CORNER_ANGLE_THRESHOLD: f32 = 30.0;
+/// The default turn, in radians, above which a corner sprite may be placed.
+pub const DEFAULT_CORNER_ANGLE_THRESHOLD: f32 = core::f32::consts::FRAC_PI_6;
 /// The default fill texels per world unit.
 pub const DEFAULT_FILL_PIXELS_PER_UNIT: f32 = 100.0;
 
@@ -41,7 +41,7 @@ const MERGE_DISTANCE_SQUARED: f32 = 1e-12;
 pub struct ShapeMeshSettings {
     /// Samples per curved segment, clamped to the outline's detail range.
     pub spline_detail: u32,
-    /// The turn, in degrees, a joint must exceed to take a corner sprite.
+    /// The turn, in radians, a joint must exceed to take a corner sprite.
     pub corner_angle_threshold: f32,
     /// Fill texels per world unit.
     pub fill_pixels_per_unit: f32,

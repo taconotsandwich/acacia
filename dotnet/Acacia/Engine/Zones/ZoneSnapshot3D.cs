@@ -109,7 +109,7 @@ internal sealed class ZoneSnapshot3D : IDisposable
     private void RequireLive()
     {
         if (_disposed || _handle == 0)
-            throw new ZoneError(ZoneErrorCode.StaleHandle, "3D zone snapshot handle was disposed.");
+            throw new ZoneException(ZoneErrorCode.StaleHandle, "3D zone snapshot handle was disposed.");
     }
 
     public void Dispose()

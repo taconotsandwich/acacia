@@ -4,6 +4,7 @@ use acacia_core::{AssetId, Entity, SettingError, SettingErrorCode};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum ZoneErrorCode {
     InvalidShape,
     InvalidTransform,
@@ -20,27 +21,33 @@ pub enum ZoneErrorCode {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ZoneError {
     pub code: ZoneErrorCode,
     pub message: String,
-    pub source: Option<Entity>,
+    /// The zone at fault, when one zone is.
+    pub entity: Option<Entity>,
     pub profile: Option<AssetId>,
     pub type_name: Option<String>,
     pub field: Option<String>,
 }
 
 impl ZoneError {
+    /// An error that names no zone, profile, type or field yet.
     pub(crate) fn new(code: ZoneErrorCode, message: impl Into<String>) -> Self {
         Self {
             code,
             message: message.into(),
-            source: None,
+            entity: None,
             profile: None,
             type_name: None,
             field: None,
         }
     }
 
+    /// This error about the override type `type_name` and, when given, its
+    /// `field`.
+    #[must_use]
     pub(crate) fn context(mut self, type_name: &str, field: Option<&str>) -> Self {
         self.type_name = Some(type_name.into());
         if let Some(field) = field {
@@ -77,7 +84,7 @@ impl From<SettingError> for ZoneError {
                 SettingErrorCode::UnknownField => ZoneErrorCode::UnknownField,
             },
             message: error.message,
-            source: None,
+            entity: None,
             profile: None,
             type_name: error.type_name,
             field: error.field,

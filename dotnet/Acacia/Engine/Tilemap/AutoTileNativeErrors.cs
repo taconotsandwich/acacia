@@ -47,10 +47,13 @@ internal static class AutoTileNativeErrors
             case AutoTileFfiError.TerrainOutOfRange when terrain is { } terrainValue:
                 throw new ArgumentOutOfRangeException(nameof(terrain), terrainValue, detail);
             case AutoTileFfiError.NoTile:
+                throw new AutoTileException(AutoTileError.NoTile, detail);
             case AutoTileFfiError.BoundsOverflow:
+                throw new AutoTileException(AutoTileError.BoundsOverflow, detail);
             case AutoTileFfiError.BoundsAllocation:
+                throw new AutoTileException(AutoTileError.BoundsAllocation, detail);
             case AutoTileFfiError.TilesetNotLoaded:
-                throw new InvalidOperationException(detail);
+                throw new AutoTileException(AutoTileError.TilesetNotLoaded, detail);
             default:
                 throw new InvalidOperationException($"{detail} (unknown auto-tile error code {errorCode})");
         }

@@ -122,7 +122,7 @@ internal static unsafe class ZoneInterop
     internal static void RequireFalloff(Curve<float>? falloff, string typeName)
     {
         if (falloff is not null && !falloff.IsNormalized)
-            throw new ZoneError(
+            throw new ZoneException(
                 ZoneErrorCode.InvalidValue,
                 "Falloff must be a curve normalized over [0, 1].",
                 typeName: typeName,

@@ -380,6 +380,8 @@ pub const DEFAULT_COMPONENT_DESCRIPTOR_KEYS: &[(&str, &str)] = &[
     ("BillboardRenderer", "acacia.render3d.BillboardRenderer"),
     ("TextRenderer", "acacia.render.TextRenderer"),
     ("CameraRenderOverrides", "acacia.render.CameraRenderOverrides"),
+    ("GizmoRenderer2D", "acacia.gizmos.GizmoRenderer2D"),
+    ("GizmoRenderer3D", "acacia.gizmos.GizmoRenderer3D"),
     ("Decal", "acacia.render3d.Decal"),
     // The parent of the CPU and GPU particle systems of a dimension.
     ("ParticleSystem3D", "acacia.particles3d.ParticleSystem3D"),

@@ -5,37 +5,86 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Gizmos;
 
-/// <summary>Hierarchical drawing style applied by <see cref="Gizmos2D"/> and <see cref="Gizmos3D"/>.</summary>
+/// <summary>
+/// Hierarchical drawing style applied by <see cref="Gizmos2D"/> and <see cref="Gizmos3D"/>. Every
+/// value left unset, in <c>default(GizmoStyle)</c> too, is the one <see cref="Default"/> has.
+/// </summary>
 public readonly record struct GizmoStyle
 {
-    public Color Color { get; init; }
-    public float LineWidthPx { get; init; }
+    private readonly Color? _color;
+    private readonly float? _lineWidthPx;
+    private readonly float? _dashPeriodPx;
+    private readonly RenderLayerMask? _layerMask;
+
+    /// <summary>Multiplies the color of each shape; white unless set.</summary>
+    public Color Color
+    {
+        get => _color ?? Color.White;
+        init => _color = value;
+    }
+
+    /// <summary>Line width in screen pixels; 1.5 unless set.</summary>
+    public float LineWidthPx
+    {
+        get => _lineWidthPx ?? 1.5f;
+        init => _lineWidthPx = value;
+    }
+
+    /// <summary>How the scene's depth hides the shapes.</summary>
     public GizmoDepthMode DepthMode { get; init; }
+
     public GizmoLineStyle LineStyle { get; init; }
     public GizmoLineJoin Join { get; init; }
     public GizmoCap Cap { get; init; }
-    public float DashPeriodPx { get; init; }
-    public float DurationSeconds { get; init; }
-    public float OccludedAlpha { get; init; }
-    public GizmoGroup Group { get; init; }
-    public RenderLayerMask LayerMask { get; init; }
 
-    /// <summary>Default single-frame, 1.5px solid depth-tested gizmo style.</summary>
-    public static GizmoStyle Default { get; } = new();
-
-    public GizmoStyle()
+    /// <summary>Length of one dash and its gap in screen pixels; 12 unless set.</summary>
+    public float DashPeriodPx
     {
-        Color = Color.White;
-        LineWidthPx = 1.5f;
-        DepthMode = GizmoDepthMode.DepthTested;
-        LineStyle = GizmoLineStyle.Solid;
-        Join = GizmoLineJoin.Miter;
-        Cap = GizmoCap.None;
-        DashPeriodPx = 12f;
-        DurationSeconds = 0f;
-        OccludedAlpha = 0.25f;
-        Group = GizmoGroup.General;
-        LayerMask = RenderLayerMask.All;
+        get => _dashPeriodPx ?? 12f;
+        init => _dashPeriodPx = value;
+    }
+
+    /// <summary>How long the shapes stay, in seconds; 0 draws them for one frame.</summary>
+    public float DurationSeconds { get; init; }
+
+    public GizmoGroup Group { get; init; }
+
+    /// <summary>The render layers the shapes are on; all of them unless set.</summary>
+    public RenderLayerMask LayerMask
+    {
+        get => _layerMask ?? RenderLayerMask.All;
+        init => _layerMask = value;
+    }
+
+    /// <summary>White single-frame, 1.5px solid depth-tested lines on every layer.</summary>
+    public static GizmoStyle Default => default;
+
+    public bool Equals(GizmoStyle other) =>
+        Color == other.Color
+        && LineWidthPx.Equals(other.LineWidthPx)
+        && DepthMode == other.DepthMode
+        && LineStyle == other.LineStyle
+        && Join == other.Join
+        && Cap == other.Cap
+        && DashPeriodPx.Equals(other.DashPeriodPx)
+        && DurationSeconds.Equals(other.DurationSeconds)
+        && Group == other.Group
+        && LayerMask == other.LayerMask;
+
+    public override int GetHashCode()
+    {
+        HashCode hash = default;
+        hash.Add(Color);
+        hash.Add(LineWidthPx);
+        hash.Add(DepthMode);
+        hash.Add(LineStyle);
+        hash.Add(Join);
+        hash.Add(Cap);
+        hash.Add(DashPeriodPx);
+        hash.Add(DurationSeconds);
+        hash.Add(Group);
+        hash.Add(LayerMask);
+        return hash.ToHashCode();
     }
 
     public GizmoStyle WithColor(Color color) => this with { Color = color };
@@ -46,13 +95,7 @@ public readonly record struct GizmoStyle
         return this with { LineWidthPx = MathF.Max(lineWidthPx, 0.25f) };
     }
 
-    public GizmoStyle WithDepthMode(GizmoDepthMode depthMode, float? occludedAlpha = null)
-    {
-        EnumGuards.ThrowIfUndefined(depthMode, nameof(depthMode));
-        float resolvedAlpha = occludedAlpha ?? OccludedAlpha;
-        GizmoValidation.RequireUnitInterval(resolvedAlpha, nameof(occludedAlpha));
-        return this with { DepthMode = depthMode, OccludedAlpha = resolvedAlpha };
-    }
+    public GizmoStyle WithDepthMode(GizmoDepthMode depthMode) => this with { DepthMode = depthMode };
 
     public GizmoStyle WithLineStyle(GizmoLineStyle lineStyle)
     {
@@ -82,12 +125,6 @@ public readonly record struct GizmoStyle
     {
         RuntimeReferenceGuards.RequireNonNegative(durationSeconds, nameof(durationSeconds));
         return this with { DurationSeconds = durationSeconds };
-    }
-
-    public GizmoStyle WithOccludedAlpha(float occludedAlpha)
-    {
-        GizmoValidation.RequireUnitInterval(occludedAlpha, nameof(occludedAlpha));
-        return this with { OccludedAlpha = occludedAlpha };
     }
 
     public GizmoStyle WithGroup(GizmoGroup group) => this with { Group = group };

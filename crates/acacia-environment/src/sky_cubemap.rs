@@ -29,7 +29,7 @@ pub struct SkyCubemap {
     pub(crate) negative_z: AssetId,
     /// Luminance of a face texel of one, cd/m^2.
     pub(crate) luminance: f32,
-    /// Yaw in degrees around world +Y.
+    /// Yaw in radians around world +Y.
     pub(crate) rotation: f32,
 }
 
@@ -51,6 +51,7 @@ impl Default for SkyCubemap {
 /// A [`SkyCubemap`] field outside the values a sky accepts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("SkyCubemap {field} must be {requirement}")]
+#[non_exhaustive]
 pub struct InvalidSkyCubemap {
     /// The offending field.
     pub field: &'static str,
@@ -147,28 +148,39 @@ impl SkyCubemap {
         self.luminance
     }
 
-    pub fn set_luminance(&mut self, luminance: f32) {
-        self.luminance = luminance;
+    pub fn set_luminance(&mut self, luminance: f32) -> Result<(), InvalidSkyCubemap> {
+        self.replace(Self {
+            luminance,
+            ..self.clone()
+        })
     }
 
-    #[must_use]
-    pub fn with_luminance(mut self, luminance: f32) -> Self {
-        self.luminance = luminance;
-        self
+    pub fn with_luminance(mut self, luminance: f32) -> Result<Self, InvalidSkyCubemap> {
+        self.set_luminance(luminance)?;
+        Ok(self)
     }
 
     pub fn rotation(&self) -> f32 {
         self.rotation
     }
 
-    pub fn set_rotation(&mut self, rotation: f32) {
-        self.rotation = rotation;
+    pub fn set_rotation(&mut self, rotation: f32) -> Result<(), InvalidSkyCubemap> {
+        self.replace(Self {
+            rotation,
+            ..self.clone()
+        })
     }
 
-    #[must_use]
-    pub fn with_rotation(mut self, rotation: f32) -> Self {
-        self.rotation = rotation;
-        self
+    pub fn with_rotation(mut self, rotation: f32) -> Result<Self, InvalidSkyCubemap> {
+        self.set_rotation(rotation)?;
+        Ok(self)
+    }
+
+    /// Take `next` when every field of it is accepted, else change nothing.
+    fn replace(&mut self, next: Self) -> Result<(), InvalidSkyCubemap> {
+        next.validate()?;
+        *self = next;
+        Ok(())
     }
 
     /// Check every field against what a sky accepts. Unset faces are

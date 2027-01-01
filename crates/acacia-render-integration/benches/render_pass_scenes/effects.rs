@@ -3,8 +3,8 @@ use super::{
     Extent3d, FrameExecution, FrameTargetDescriptor, GpuDevice, HEIGHT, Handle, IVec2, LineRenderer, Origin3d,
     ParticleEffect, ParticlePlugin3D, ParticleRenderPlugin3D, ParticleValue, Rect, RectInt, RenderMode,
     SimulationSpace, SortLayer, SortMode, SortOrder, Sprite, SpriteRenderer, TextureAspect, TextureDescriptor,
-    TextureDimension, TextureFormat, TextureStore, TextureUsages, TileCell2D, TileDef2D, Tilemap2D, TilemapProjection,
-    Time, UVec2, Vec2, WIDTH, WorldTransform2D, YSort, base_app, base_app_with, loaded,
+    TextureDimension, TextureFormat, TextureStore, TextureUsages, TileCell2D, TileData2D, TileDef2D, Tilemap2D,
+    TilemapProjection, Time, UVec2, Vec2, WIDTH, WorldTransform2D, YSort, base_app, base_app_with, loaded,
 };
 use acacia_core::engine::ToScript;
 use acacia_core::{Vector2, Vector2Int, Vector3};
@@ -83,15 +83,11 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
     ));
 
     let middle = IVec2::splat(side as i32 / 2);
-    let centre = Tilemap2D::empty(
-        tileset.clone(),
-        Handle::new(AssetId::new()),
-        RectInt::default(),
-        SortLayer::new(0),
-        SortOrder::new(0),
-    )
-    .with_projection(projection)
-    .tile_to_local(middle.to_script(), &tileset.get().expect("the tileset is loaded"), 1.0);
+    let centre = Tilemap2D::default()
+        .with_tileset(tileset.clone())
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_projection(projection)
+        .tile_to_local(middle.to_script(), &tileset.get().expect("the tileset is loaded"), 1.0);
     let camera = app.world.spawn();
     app.world.add_component(camera, Camera2D::default());
     app.world.add_component(
@@ -106,16 +102,18 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
         let cells = (0..side * side)
             .map(|cell| TileCell2D::new((cell * 7 + layer * 13) % tiles))
             .collect();
-        let tilemap = Tilemap2D::with_tiles(
-            tileset.clone(),
-            Handle::new(AssetId::new()),
-            RectInt::new(Vector2Int::ZERO, IVec2::splat(side as i32).to_script()),
-            SortLayer::new(0),
-            SortOrder::new(layer as i16),
-            cells,
-        )
-        .unwrap()
-        .with_projection(projection);
+        let tilemap = Tilemap2D::default()
+            .with_tileset(tileset.clone())
+            .with_tile_data(Handle::new(AssetId::new()))
+            .with_cells(
+                TileData2D::new(
+                    RectInt::new(Vector2Int::ZERO, IVec2::splat(side as i32).to_script()),
+                    cells,
+                )
+                .unwrap(),
+            )
+            .with_sort_order(SortOrder::new(layer as i16))
+            .with_projection(projection);
         let entity = app.world.spawn();
         app.world.add_component(entity, tilemap);
         app.world.add_component(entity, WorldTransform2D::default());
