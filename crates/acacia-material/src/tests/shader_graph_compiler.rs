@@ -243,9 +243,12 @@ fn a_pbr_graph_publishes_named_properties_explicit_samplers_and_no_lobes() {
         .unwrap();
 
     let wgsl = String::from_utf8(output.bytes.clone()).unwrap();
-    assert!(wgsl.contains("Rough_ness: f32,"));
-    assert!(wgsl.contains("var Base_Map_texture: texture_2d<f32>;"));
-    assert!(wgsl.contains("var Base_Map_sampler: sampler;"));
+    assert!(wgsl.contains("= material.Rough_ness;"), "{wgsl}");
+    assert!(
+        wgsl.contains("textureSample(Base_Map_texture, Base_Map_sampler,"),
+        "{wgsl}"
+    );
+    assert!(!wgsl.contains("@binding"), "the engine declares the inputs: {wgsl}");
     assert_eq!(
         material_of(&output),
         MaterialShaderDescriptor {
@@ -400,7 +403,8 @@ fn int_uint_and_bool_parameters_publish_sint_uint_and_bool_properties() {
     let output = ShaderGraphCompiler::new().compile(&graph, &mut context).unwrap();
 
     let wgsl = String::from_utf8(output.bytes.clone()).unwrap();
-    assert!(wgsl.contains("Count: i32,\n    Mask: u32,\n    Flip: u32,"));
+    assert!(wgsl.contains("= material.Count;"), "{wgsl}");
+    assert!(!wgsl.contains("@binding"), "the engine declares the inputs: {wgsl}");
     assert_eq!(
         material_of(&output).properties,
         [

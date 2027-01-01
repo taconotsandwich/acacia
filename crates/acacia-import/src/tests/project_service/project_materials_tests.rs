@@ -545,7 +545,8 @@ fn stage2_non_macos_macos_target_allows_include_only_and_rejects_runnable() {
         .import_all()
         .expect("project with only include-only WGSL must import for macOS off macOS");
 
-    fs::write(root.join("assets/shaders/surface.wgsl"), surface_wgsl()).expect("write runnable shader");
+    let runnable = surface_wgsl().replace(" * material.tint", "");
+    fs::write(root.join("assets/shaders/surface.wgsl"), runnable).expect("write runnable shader");
     let error = service
         .import_all()
         .expect_err("project with runnable WGSL must fail for macOS target off macOS")

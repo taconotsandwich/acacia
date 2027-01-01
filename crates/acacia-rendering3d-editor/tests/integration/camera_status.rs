@@ -36,7 +36,7 @@ fn the_highest_priority_camera3d_is_described_with_its_projection() {
         Camera3D::default()
             .with_priority(3)
             .with_projection_type(ProjectionType::Orthographic)
-            .with_aspect(1.3333333333333333)
+            .with_aspect(4.0 / 3.0)
             .unwrap()
             .with_orthographic_size(3.0)
             .unwrap()
