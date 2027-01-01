@@ -22,8 +22,9 @@ use serde::{Deserialize, Deserializer};
 use serde::{Serialize, Serializer};
 use uuid::Uuid;
 
+pub(crate) use self::fields::StoredFields;
 pub use self::fields::normalize_component_field_value;
-use self::fields::{encode_component_fields, field_path_by_id, set_nested_value};
+use self::fields::{encode_component_fields, set_nested_value};
 use self::metadata::{component_fields_without_metadata, component_table_enabled, validate_component_table_metadata};
 #[cfg(feature = "dimension-2d")]
 use self::transforms::TransformData2D;
@@ -585,6 +586,15 @@ pub fn decode_component_fields(
     descriptor: &ComponentDescriptor,
     fields: &acacia_binary::Value,
 ) -> Result<acacia_binary::Table, ComponentPayloadError> {
+    decode_stored_fields(descriptor, &StoredFields::new(descriptor), fields)
+}
+
+/// [`decode_component_fields`] with the stored fields of `descriptor` at hand.
+pub(crate) fn decode_stored_fields(
+    descriptor: &ComponentDescriptor,
+    stored: &StoredFields,
+    fields: &acacia_binary::Value,
+) -> Result<acacia_binary::Table, ComponentPayloadError> {
     let Some(stable_fields) = fields.as_table() else {
         return Err(ComponentPayloadError::ComponentFieldsMustBeKeyedTable {
             component: descriptor.name.clone(),
@@ -599,11 +609,13 @@ pub fn decode_component_fields(
                 component: descriptor.name.clone(),
                 source,
             })?;
-        let path = field_path_by_id(descriptor, field_id).ok_or_else(|| ComponentPayloadError::UndeclaredFieldId {
-            component: descriptor.name.clone(),
-            field_id,
-        })?;
-        set_nested_value(&mut decoded, &path, value.clone())?;
+        let path = stored
+            .path(field_id)
+            .ok_or_else(|| ComponentPayloadError::UndeclaredFieldId {
+                component: descriptor.name.clone(),
+                field_id,
+            })?;
+        set_nested_value(&mut decoded, path, value.clone())?;
     }
 
     Ok(decoded)

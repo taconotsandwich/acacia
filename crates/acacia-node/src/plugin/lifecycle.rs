@@ -15,7 +15,7 @@ use acacia_loader::{AssetServer, GroupHandle};
 use uuid::Uuid;
 
 use crate::error::NodeError;
-use crate::file::{COMPONENT_FIELDS_FIELD, NodeFile, try_decode_component_payload};
+use crate::file::{COMPONENT_FIELDS_FIELD, NodeFile, StoredFields, try_decode_component_payload};
 use crate::load::validation::NodeLoadResult;
 use crate::operation::NodeLoadOpState;
 #[cfg(feature = "std")]
@@ -181,9 +181,7 @@ fn process_queued_operations(world: &mut World) {
 
     for op in queued {
         let node_path = op.node_path().to_string();
-        let result = std::fs::read(&node_path)
-            .map_err(NodeError::from)
-            .and_then(|bytes| crate::binary::read::read_binary(&bytes))
+        let result = current_node_file(&node_path, op.take_decoded_file())
             .and_then(|node_file| load_registered_node_file(world, &node_path, &node_file));
         match result {
             Ok(load) => {
@@ -197,6 +195,24 @@ fn process_queued_operations(world: &mut World) {
 
 #[cfg(not(feature = "std"))]
 fn process_queued_operations(_world: &mut World) {}
+
+/// A node file as decoded from `bytes`.
+#[cfg(feature = "std")]
+pub(crate) struct DecodedFile {
+    bytes: Vec<u8>,
+    node_file: NodeFile,
+}
+
+/// The node file at `path` as it is on disk now: `decoded` when the file still
+/// holds the bytes that was decoded from.
+#[cfg(feature = "std")]
+fn current_node_file(path: &str, decoded: Option<DecodedFile>) -> Result<NodeFile, NodeError> {
+    let bytes = std::fs::read(path)?;
+    match decoded {
+        Some(decoded) if decoded.bytes == bytes => Ok(decoded.node_file),
+        _ => crate::binary::read::read_binary(&bytes),
+    }
+}
 
 /// One asset id a node file references, with the authoring location that
 /// spelled it.
@@ -364,8 +380,7 @@ fn collect_references(
                 })?;
             collect_asset_refs_from_fields(
                 &descriptor.component_descriptor.key,
-                &descriptor.component_descriptor.fields,
-                Vec::new(),
+                registry.stored_fields(descriptor.name),
                 stable_fields,
                 &NodeAssetSite {
                     node: &node.name,
@@ -382,30 +397,18 @@ fn collect_references(
 
 fn collect_asset_refs_from_fields(
     component_key: &desc::DescriptorKey,
-    fields: &[desc::FieldDescriptor],
-    prefix: Vec<String>,
+    fields: &StoredFields,
     stable_fields: &acacia_binary::Table,
     site: &NodeAssetSite<'_>,
     policy: WalkPolicy,
     refs: &mut Vec<NodeAssetReference>,
 ) -> Result<(), NodeError> {
-    for field in fields {
-        if !field.visibility.serializable {
-            continue;
-        }
-        let mut path = prefix.clone();
-        path.push(field.name.clone());
-        if let desc::FieldType::Table { fields } = &field.ty {
-            collect_asset_refs_from_fields(component_key, fields, path, stable_fields, site, policy, refs)?;
-            continue;
-        }
-        let field_path = path.join(".");
-        let field_id = desc::FieldId::from_component_field(component_key, &field_path);
-        if let Some(value) = stable_fields.get(&field_id.to_string()) {
+    for field in &fields.references {
+        if let Some(value) = stable_fields.get(&field.key) {
             // A field this walk cannot read is a defect in its own right, and
             // one a lenient caller has not been asked to report. Keep whatever
             // the field yielded before the stop and move to the next one.
-            match collect_asset_refs_from_value(&field.ty, value, site, &field_path, refs) {
+            match collect_asset_refs_from_value(&field.ty, value, site, &field.path, refs) {
                 Ok(()) => {}
                 Err(_) if policy == WalkPolicy::SkipUnreadable => continue,
                 Err(message) => {
@@ -485,16 +488,12 @@ fn collect_asset_refs_from_value(
 fn node_dependency_group(
     world: &mut World,
     node_path: &str,
-) -> Result<(GroupHandle, super::readiness::SceneAssets), NodeError> {
+) -> Result<(GroupHandle, super::readiness::SceneAssets, DecodedFile), NodeError> {
     let bytes = std::fs::read(node_path)?;
-    let mut node_file = crate::binary::read::read_binary(&bytes)?;
+    let node_file = crate::binary::read::read_binary(&bytes)?;
     let (asset_refs, assets) = {
         let registry = world.resource::<NodeComponentRegistry>();
-        crate::policy::apply_node_load_policy(world, &registry, &mut node_file)?;
-        (
-            collect_node_asset_refs(&registry, &node_file)?,
-            super::readiness::SceneAssets::new(world, &registry, &node_file)?,
-        )
+        super::readiness::SceneAssets::with_references(world, &registry, &node_file)?
     };
 
     let server = world.resource_mut::<AssetServer>();
@@ -509,7 +508,7 @@ fn node_dependency_group(
             }
         }
     }
-    Ok((GroupHandle::new(handles), assets))
+    Ok((GroupHandle::new(handles), assets, DecodedFile { bytes, node_file }))
 }
 
 /// Start an async node load. Returns a `NodeLoadOperation` that tracks progress.
@@ -518,16 +517,19 @@ fn node_dependency_group(
 /// `op.allow_activation()` to queue node activation for end-of-frame.
 #[cfg(feature = "std")]
 pub fn load_node_async(world: &mut World, node_path: &str) -> NodeLoadOperation {
-    let (group, assets) = match node_dependency_group(world, node_path) {
-        Ok((group, assets)) => (group, Some(assets)),
+    let (group, prepared) = match node_dependency_group(world, node_path) {
+        Ok((group, assets, decoded)) => (group, Some((assets, decoded))),
         Err(error) => {
             tracing::error!("node file '{node_path}' cannot be loaded: {error}");
             (GroupHandle::new(vec![]), None)
         }
     };
     let op = NodeLoadOperation::new(group, node_path.to_string());
-    match assets {
-        Some(assets) => op.set_scene_assets(assets),
+    match prepared {
+        Some((assets, decoded)) => {
+            op.set_scene_assets(assets);
+            op.set_decoded_file(decoded);
+        }
         None => op.mark_failed(),
     }
 
@@ -543,3 +545,7 @@ pub fn unload_node(world: &mut World, node_id: Uuid) -> bool {
     let mut manager = world.resource_mut::<LoadedNodeRegistry>();
     manager.request_unload(node_id)
 }
+
+#[cfg(all(test, feature = "std"))]
+#[path = "../tests/plugin/async_file_changes.rs"]
+mod async_file_change_tests;

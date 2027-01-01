@@ -58,7 +58,7 @@ Package: `acacia-core`. Zone: runtime.
   assets, producing `NodeAsset`.
 - `NodeLoadOperation`: an asynchronous load over an asset group; states
   Loading, Ready, Queued, Complete, Failed and Cancelled; progress up to
-  0.9 while assets load.
+  0.9 while assets load. Activation decodes its file again only if it changed.
 
 ## Flow
 

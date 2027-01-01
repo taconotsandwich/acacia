@@ -8,7 +8,7 @@ use acacia_ecs::World;
 use uuid::Uuid;
 
 use crate::error::NodeError;
-use crate::file::{DecodedComponentPayload, NodeData, NodeFile, decode_component_fields, try_decode_component_payload};
+use crate::file::{DecodedComponentPayload, NodeData, NodeFile, decode_stored_fields, try_decode_component_payload};
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
 
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
@@ -109,12 +109,14 @@ pub(super) fn deserialize_node_components(
             })?;
         let descriptor = resolve_component_for_payload(registry, component_name, &payload)?;
         validate_component_enablement(world, descriptor, value)?;
-        let fields = decode_component_fields(&descriptor.component_descriptor, &payload.fields).map_err(|error| {
-            NodeError::ComponentDeserialize {
-                component: descriptor.name.to_string(),
-                message: error.to_string(),
-            }
-        })?;
+        let stored = registry.stored_fields(descriptor.name);
+        let fields =
+            decode_stored_fields(&descriptor.component_descriptor, stored, &payload.fields).map_err(|error| {
+                NodeError::ComponentDeserialize {
+                    component: descriptor.name.to_string(),
+                    message: error.to_string(),
+                }
+            })?;
         deserialize_fields(world, entity, descriptor, fields, authoring_to_new)?;
         if world.component_is_enableable(descriptor.type_id) {
             world.set_instance_enabled_by_id(entity, descriptor.type_id, 0, payload.enabled);

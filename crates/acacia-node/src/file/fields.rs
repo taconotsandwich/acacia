@@ -3,7 +3,7 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use acacia_api_desc::{ComponentDescriptor, FieldDescriptor, FieldId, FieldType};
-use acacia_core::__private::collections::HashSet;
+use acacia_core::__private::collections::{HashMap, HashSet};
 
 use super::ComponentPayloadError;
 
@@ -111,33 +111,57 @@ pub fn normalize_component_field_value(ty: &FieldType, value: &acacia_binary::Va
     }
 }
 
-pub(super) fn field_path_by_id(descriptor: &ComponentDescriptor, field_id: FieldId) -> Option<Vec<String>> {
-    field_path_by_id_inner(&descriptor.key, &descriptor.fields, Vec::new(), field_id)
+/// The keys a stored component holds its fields under: what the field ids of
+/// one component descriptor name.
+pub(crate) struct StoredFields {
+    /// The path of each serializable field. The first field declared under an
+    /// id has it.
+    paths: HashMap<FieldId, Vec<String>>,
+    /// The fields that may hold asset references, in declaration order.
+    pub(crate) references: Vec<StoredReferenceField>,
 }
 
-fn field_path_by_id_inner(
-    component_key: &acacia_api_desc::DescriptorKey,
-    fields: &[FieldDescriptor],
-    prefix: Vec<String>,
-    field_id: FieldId,
-) -> Option<Vec<String>> {
-    for field in fields {
-        if !field.visibility.serializable {
-            continue;
-        }
+/// A field that holds an asset reference, or a list whose elements may.
+pub(crate) struct StoredReferenceField {
+    /// The field id as the stored table spells it.
+    pub(crate) key: String,
+    /// The dotted field path.
+    pub(crate) path: String,
+    pub(crate) ty: FieldType,
+}
 
-        let mut path = prefix.clone();
-        path.push(field.name.clone());
-        if FieldId::from_component_field(component_key, &path.join(".")) == field_id {
-            return Some(path);
-        }
-        if let FieldType::Table { fields } = &field.ty
-            && let Some(found) = field_path_by_id_inner(component_key, fields, path, field_id)
-        {
-            return Some(found);
+impl StoredFields {
+    pub(crate) fn new(descriptor: &ComponentDescriptor) -> Self {
+        let mut stored = Self {
+            paths: HashMap::new(),
+            references: Vec::new(),
+        };
+        stored.add(descriptor, &descriptor.fields, &[]);
+        stored
+    }
+
+    fn add(&mut self, descriptor: &ComponentDescriptor, fields: &[FieldDescriptor], prefix: &[String]) {
+        for field in fields.iter().filter(|field| field.visibility.serializable) {
+            let mut segments = prefix.to_vec();
+            segments.push(field.name.clone());
+            let path = segments.join(".");
+            let id = FieldId::from_component_field(&descriptor.key, &path);
+            self.paths.entry(id).or_insert_with(|| segments.clone());
+            match &field.ty {
+                FieldType::Table { fields } => self.add(descriptor, fields, &segments),
+                FieldType::AssetRef { .. } | FieldType::Array { .. } => self.references.push(StoredReferenceField {
+                    key: id.to_string(),
+                    path,
+                    ty: field.ty.clone(),
+                }),
+                _ => {}
+            }
         }
     }
-    None
+
+    pub(super) fn path(&self, id: FieldId) -> Option<&[String]> {
+        self.paths.get(&id).map(Vec::as_slice)
+    }
 }
 
 pub(super) fn set_nested_value(
@@ -160,3 +184,7 @@ pub(super) fn set_nested_value(
     current.insert(last.clone(), value);
     Ok(())
 }
+
+#[cfg(all(test, feature = "std"))]
+#[path = "../tests/file/stored_fields.rs"]
+mod tests;
