@@ -1,6 +1,7 @@
 use acacia_core::engine::ToGlam;
 use std::mem::offset_of;
 mod builder;
+mod components;
 mod navigation_debug;
 use std::time::{Duration, Instant};
 
@@ -42,6 +43,19 @@ fn blank_hit() -> FfiNavMeshHit2D {
     }
 }
 
+/// A raycast hit no query writes, so a test sees what the query filled in.
+fn blank_ray() -> FfiNavRaycastHit2D {
+    FfiNavRaycastHit2D {
+        point: ffi_vec2(f32::NAN, f32::NAN),
+        normal: ffi_vec2(f32::NAN, f32::NAN),
+        distance: f32::NAN,
+        reason: 7,
+        _pad0: 0,
+        _pad1: 0,
+        _pad2: 0,
+    }
+}
+
 /// A world whose 2D navmesh for agent type 0 is the strip (0,0)..(10,2),
 /// split into two squares of area 0 and 3.
 fn strip_world() -> World {
@@ -57,10 +71,11 @@ fn strip_world() -> World {
         Vector2::new(10.0, 2.0),
         Vector2::new(5.0, 2.0),
     ];
-    let nav_mesh = NavMesh2D::from_convex_polygons(NavAgentTypeId(0), &[(left.to_glam(), 0), (right.to_glam(), 3)])
-        .expect("valid strip");
-    let mut nav = NavigationWorld2D::new();
-    acacia_navigation2d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), nav_mesh);
+    let nav_mesh =
+        NavMesh2D::from_convex_polygons(NavAgentTypeId::new(0), &[(left.to_glam(), 0), (right.to_glam(), 3)])
+            .expect("valid strip");
+    let mut nav = acacia_navigation2d::engine::navigation_world_2d();
+    acacia_navigation2d::engine::load_nav_mesh(&mut nav, NavAgentTypeId::new(0), nav_mesh);
     let mut world = World::new();
     world.insert_resource(nav);
     world
@@ -217,16 +232,25 @@ fn sample_raycast_and_reachability_read_the_2d_nav_mesh() {
         assert!((hit.distance - 1.0).abs() < 1e-5, "got {}", hit.distance);
         assert_eq!((hit.polygon_index, hit.area), (1, 3));
 
-        let mut hit = blank_hit();
+        let mut hit = blank_ray();
         let left = acacia_nav2d_raycast(ffi_vec2(1.0, 1.0), ffi_vec2(1.0, 5.0), 0, Out::from(&mut hit));
         assert_eq!(left, FFI_TRUE, "the ray leaves through the top edge");
-        assert_near(hit.position, 1.0, 2.0);
-        assert_eq!((hit.polygon_index, hit.area), (u32::MAX, 0));
-        let mut hit = blank_hit();
+        assert_near(hit.point, 1.0, 2.0);
+        assert_near(hit.normal, 0.0, 1.0);
+        assert_eq!((hit.distance, hit.reason), (1.0, 0));
+        let off = acacia_nav2d_raycast(ffi_vec2(50.0, 1.0), ffi_vec2(60.0, 1.0), 0, Out::from(&mut hit));
+        assert_eq!(
+            (off, hit.distance, hit.reason),
+            (FFI_TRUE, 0.0, 1),
+            "the start is off the mesh"
+        );
+        let unbaked = acacia_nav2d_raycast(ffi_vec2(1.0, 1.0), ffi_vec2(9.0, 1.0), 9, Out::from(&mut hit));
+        assert_eq!((unbaked, hit.reason), (FFI_TRUE, 2), "the agent type has no navmesh");
+        let mut hit = blank_ray();
         let left = acacia_nav2d_raycast(ffi_vec2(1.0, 1.0), ffi_vec2(9.0, 1.0), 0, Out::from(&mut hit));
         assert_eq!(left, FFI_FALSE, "the ray reaches its end across both squares");
         assert!(
-            hit.position.x.is_nan(),
+            hit.point.x.is_nan(),
             "a ray that stays on the mesh leaves the hit untouched"
         );
 
@@ -313,7 +337,7 @@ fn scripting_access_mutates_navigation_agent_2d() {
     enter_world(&mut world, |_| {
         let target = Vector2::new(3.0, 4.0);
         write_component_or_report::<NavMeshAgent2D, _>(entity, "entity has no NavMeshAgent2D", |agent| {
-            agent.set_destination(target)
+            agent.set_destination(target).unwrap()
         })
         .expect("the scripting bridge can mutate the moved component");
 

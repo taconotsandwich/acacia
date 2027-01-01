@@ -1430,6 +1430,7 @@
     <Compile Include="Navigation2D/NavMeshAgent2D.cs" />
     <Compile Include="Enablement/NavMeshAgent2D.g.cs" />
     <Compile Include="Navigation2D/NavMeshHit2D.cs" />
+    <Compile Include="Navigation2D/NavRaycastHit2D.cs" />
     <Compile Include="Navigation2D/ObstacleShape2DKind.cs" />
     <Compile Include="Navigation2D/ObstacleShape2D.cs" />
     <Compile Include="Navigation2D/NavMeshObstacle2D.cs" />
@@ -1442,6 +1443,11 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION;'))))">
     <Compile Include="Navigation/NavDebugFlags.cs" />
     <Compile Include="Navigation/NavAgentTypeId.cs" />
+    <Compile Include="Navigation/NavAgentError.cs" />
+    <Compile Include="Navigation/NavAgentException.cs" />
+    <Compile Include="Navigation/NavObstacleError.cs" />
+    <Compile Include="Navigation/NavObstacleException.cs" />
+    <Compile Include="Navigation/NavRaycastReason.cs" />
     <Compile Include="Navigation/NavAreaCosts.cs" />
     <Compile Include="Navigation/NavAreaId.cs" />
     <Compile Include="Navigation/NavigationErrorCodes.cs" />
@@ -1466,11 +1472,13 @@
     <Compile Include="Navigation3D/TileRetryPolicy.cs" />
     <Compile Include="Navigation3D/TiledNavMesh.cs" />
     <Compile Include="Navigation3D/TiledPoly.cs" />
+    <Compile Include="Navigation3D/TiledNavMeshHit.cs" />
     <Compile Include="Navigation3D/TiledNavMeshQuery.cs" />
     <Compile Include="Navigation3D/NavigationWorld3D.cs" />
     <Compile Include="Navigation3D/NavMeshAgent3D.cs" />
     <Compile Include="Enablement/NavMeshAgent3D.g.cs" />
     <Compile Include="Navigation3D/NavMeshHit3D.cs" />
+    <Compile Include="Navigation3D/NavRaycastHit3D.cs" />
     <Compile Include="Navigation3D/ObstacleShape3DKind.cs" />
     <Compile Include="Navigation3D/ObstacleShape3D.cs" />
     <Compile Include="Navigation3D/NavMeshObstacle3D.cs" />
@@ -1479,6 +1487,9 @@
     <Compile Include="Enablement/NavMeshSurface3D.g.cs" />
     <Compile Include="Navigation3D/NavPath3D.cs" />
     <Compile Include="Navigation3D/OffMeshLink.cs" />
+    <Compile Include="Navigation3D/OffMeshLinkData.cs" />
+    <Compile Include="Navigation3D/OffMeshLinkError.cs" />
+    <Compile Include="Navigation3D/OffMeshLinkException.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING;'))))">
     <Compile Include="Networking/FfiAuthenticatedIdentity.cs" />
@@ -1648,17 +1659,6 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))))">
     <Compile Include="Persistence/SaveThumbnail.Capture.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D;'))))">
-    <Compile Include="Physics2D/TriggerEvent2D.cs" />
-    <Compile Include="Physics2D/JointBrokenEvent2D.cs" />
-    <Compile Include="Physics2D/CollisionEvent2D.cs" />
-    <Compile Include="Physics2D/CharacterController2D.cs" />
-    <Compile Include="Enablement/CharacterController2D.g.cs" />
-    <Compile Include="Physics2D/Collider2D.cs" />
-    <Compile Include="Physics2D/ColliderShape2D.cs" />
-    <Compile Include="Enablement/Collider2D.g.cs" />
-    <Compile Include="Physics2D/Joint2D.cs" />
-    <Compile Include="Physics2D/JointKind2D.cs" />
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D;'))))">
     <Compile Include="Physics/CharacterControllerError.cs" />
     <Compile Include="Physics/CharacterControllerException.cs" />
@@ -1671,6 +1671,17 @@
     <Compile Include="Physics/RigidbodyError.cs" />
     <Compile Include="Physics/RigidbodyException.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D;'))))">
+    <Compile Include="Physics2D/TriggerEvent2D.cs" />
+    <Compile Include="Physics2D/JointBrokenEvent2D.cs" />
+    <Compile Include="Physics2D/CollisionEvent2D.cs" />
+    <Compile Include="Physics2D/CharacterController2D.cs" />
+    <Compile Include="Enablement/CharacterController2D.g.cs" />
+    <Compile Include="Physics2D/Collider2D.cs" />
+    <Compile Include="Physics2D/ColliderShape2D.cs" />
+    <Compile Include="Enablement/Collider2D.g.cs" />
+    <Compile Include="Physics2D/Joint2D.cs" />
+    <Compile Include="Physics2D/JointKind2D.cs" />
     <Compile Include="Enablement/Joint2D.g.cs" />
     <Compile Include="Physics2D/Physics2D.cs" />
     <Compile Include="Physics2D/PhysicsHit2D.cs" />

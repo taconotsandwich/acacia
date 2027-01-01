@@ -53,27 +53,27 @@ fn unconfigured_agent_types_use_the_builtin_humanoid_but_explicit_lists_are_auth
     app.add_plugin(NavigationPlugin3D);
     let source = app.world.spawn();
     app.world.add_component(source, floor_source(None));
-    engine::bake_scene(&mut app.world, NavAgentTypeId(0)).unwrap();
+    engine::bake_scene(&mut app.world, NavAgentTypeId::new(0)).unwrap();
     assert!(
         app.world
             .resource::<NavigationWorld3D>()
-            .sample_position(Vector3::new(4.0, 0.0, 4.0), 1.0, NavAgentTypeId(0))
+            .sample_position(Vector3::new(4.0, 0.0, 4.0), 1.0, NavAgentTypeId::new(0))
             .is_some()
     );
     app.world.resource_mut::<NavigationSettings>().agent_types = vec![AgentType {
-        id: NavAgentTypeId(3),
+        id: NavAgentTypeId::new(3),
         radius: 0.0,
         ..Default::default()
     }];
     assert!(matches!(
-        engine::bake_scene(&mut app.world, NavAgentTypeId(0)),
+        engine::bake_scene(&mut app.world, NavAgentTypeId::new(0)),
         Err(BakeError3D::UnknownAgentType(0))
     ));
-    engine::bake_scene(&mut app.world, NavAgentTypeId(3)).unwrap();
+    engine::bake_scene(&mut app.world, NavAgentTypeId::new(3)).unwrap();
     assert!(
         app.world
             .resource::<NavigationWorld3D>()
-            .sample_position(Vector3::new(4.0, 0.0, 4.0), 1.0, NavAgentTypeId(3))
+            .sample_position(Vector3::new(4.0, 0.0, 4.0), 1.0, NavAgentTypeId::new(3))
             .is_some()
     );
 }
@@ -95,9 +95,8 @@ fn scene_bake_collects_active_transformed_sources_static_obstacles_and_links() {
     app.world.add_component(
         obstacle,
         NavMeshObstacle3D::default()
-            .with_shape(ObstacleShape3D::Box {
-                half_extents: Vector3::new(1.5, 2.0, 1.5),
-            })
+            .with_shape(ObstacleShape3D::box_shape(Vector3::new(1.5, 2.0, 1.5)))
+            .unwrap()
             .with_carve(false),
     );
     app.world.add_component(
@@ -113,12 +112,14 @@ fn scene_bake_collects_active_transformed_sources_static_obstacles_and_links() {
         link_entity,
         OffMeshLink::default()
             .with_start(Vector3::new(11.0, 0.0, 21.0))
-            .with_end(Vector3::new(17.0, 0.0, 27.0)),
+            .unwrap()
+            .with_end(Vector3::new(17.0, 0.0, 27.0))
+            .unwrap(),
     );
-    engine::bake_scene(&mut app.world, NavAgentTypeId(0)).unwrap();
+    engine::bake_scene(&mut app.world, NavAgentTypeId::new(0)).unwrap();
     {
         let nav_world = app.world.resource::<NavigationWorld3D>();
-        let query = engine::query(&nav_world, NavAgentTypeId(0)).unwrap();
+        let query = engine::query(&nav_world, NavAgentTypeId::new(0)).unwrap();
         assert_eq!(query.nav_mesh().off_mesh_links().len(), 1);
         assert!(
             query
@@ -132,20 +133,20 @@ fn scene_bake_collects_active_transformed_sources_static_obstacles_and_links() {
         );
     }
     app.world.set_component_enabled::<NavMeshObstacle3D>(obstacle, false);
-    engine::bake_scene(&mut app.world, NavAgentTypeId(0)).unwrap();
+    engine::bake_scene(&mut app.world, NavAgentTypeId::new(0)).unwrap();
     assert!(
-        engine::query(&app.world.resource::<NavigationWorld3D>(), NavAgentTypeId(0))
+        engine::query(&app.world.resource::<NavigationWorld3D>(), NavAgentTypeId::new(0))
             .unwrap()
             .find_nearest_poly(Vec3::new(14.0, 0.0, 24.0), Vec3::new(0.2, 1.0, 0.2))
             .is_some()
     );
     app.world.set_active(source, false);
     assert!(matches!(
-        engine::bake_scene(&mut app.world, NavAgentTypeId(0)),
+        engine::bake_scene(&mut app.world, NavAgentTypeId::new(0)),
         Err(BakeError3D::NoGeometry)
     ));
     assert!(matches!(
-        engine::bake_scene(&mut app.world, NavAgentTypeId(12)),
+        engine::bake_scene(&mut app.world, NavAgentTypeId::new(12)),
         Err(BakeError3D::UnknownAgentType(12))
     ));
 }
@@ -157,8 +158,8 @@ fn rooted_sources_honor_surface_area_agent_filter_and_collect_children() {
     app.world.add_component(
         root,
         NavMeshSurface3D::default()
-            .with_agent_type_ids(vec![NavAgentTypeId(3)])
-            .with_area_override(Some(NavAreaId(4))),
+            .with_agent_type_ids(vec![NavAgentTypeId::new(3)])
+            .with_area_override(Some(NavAreaId::new(4).unwrap())),
     );
     let source = app.world.spawn();
     app.world.add_component(source, floor_source(Some(2)));
@@ -173,7 +174,7 @@ fn rooted_sources_honor_surface_area_agent_filter_and_collect_children() {
         engine::builder_bake(&builder, &agent, &NavMeshBakeSettings3D::default()),
         Err(BakeError3D::NoGeometry)
     ));
-    agent.id = NavAgentTypeId(3);
+    agent.id = NavAgentTypeId::new(3);
     let mesh = engine::builder_bake(&builder, &agent, &NavMeshBakeSettings3D::default()).unwrap();
     assert!(!mesh.polygons().is_empty());
     assert!(mesh.polygons().iter().all(|polygon| polygon.area == 4));

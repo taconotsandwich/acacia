@@ -42,9 +42,9 @@ fn integrate_rvo_agents_3d_applies_move_by_even_when_arrived_or_on_link() {
         acacia_ecs::engine::world_transform_3d(Vec3::new(5.0, 0.0, 7.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
     let mut agent = NavMeshAgent3D::default();
-    agent.set_destination(Vector3::new(10.0, 0.0, 10.0));
+    agent.set_destination(Vector3::new(10.0, 0.0, 10.0)).unwrap();
     agent.on_off_mesh_link = true;
-    agent.move_by(Vector3::new(1.0, 2.0, -3.0));
+    agent.move_by(Vector3::new(1.0, 2.0, -3.0)).unwrap();
     app.world.insert(entity, agent);
 
     app.update();

@@ -1,5 +1,6 @@
 use acacia_core::engine::ToScript;
 use acacia_navigation::area::MAX_AREAS;
+use acacia_navigation::engine::{nav_path, nav_path_from_waypoints};
 use glam::Vec3;
 use hashbrown::HashMap;
 
@@ -39,6 +40,14 @@ pub(super) fn cross_tile_corridor(
             cost: 0.0,
         });
     }
+
+    // The cheapest area that can be crossed bounds every step's cost per unit,
+    // so the scaled straight line never overestimates.
+    let heuristic_scale = area_costs
+        .iter()
+        .copied()
+        .filter(|cost| *cost > 0.0)
+        .fold(1.0_f32, f32::min);
 
     let goal_tile = tiled.tile(goal.tile)?;
     let goal_centroid = polygon_centroid(&goal_tile.mesh, goal.poly);
@@ -81,7 +90,7 @@ pub(super) fn cross_tile_corridor(
 
     g_score.insert(start, 0.0);
     open.push(OpenNode {
-        f: start_pos.distance(goal_centroid),
+        f: start_pos.distance(goal_centroid) * heuristic_scale,
         g: 0.0,
         node: start,
     });
@@ -143,7 +152,7 @@ pub(super) fn cross_tile_corridor(
             if better {
                 g_score.insert(neighbor_node, tentative);
                 came_from.insert(neighbor_node, current.node);
-                let h = nbr_centroid.distance(goal_centroid);
+                let h = nbr_centroid.distance(goal_centroid) * heuristic_scale;
                 open.push(OpenNode {
                     f: tentative + h,
                     g: tentative,
@@ -196,7 +205,7 @@ pub(super) fn cross_tile_corridor(
             if better {
                 g_score.insert(neighbor_node, tentative);
                 came_from.insert(neighbor_node, current.node);
-                let h = neighbor_centroid.distance(goal_centroid);
+                let h = neighbor_centroid.distance(goal_centroid) * heuristic_scale;
                 open.push(OpenNode {
                     f: tentative + h,
                     g: tentative,
@@ -239,7 +248,7 @@ pub(super) fn smooth_cross_tile_corridor(
         if start.distance_squared(goal) > f32::EPSILON {
             pts.push(goal);
         }
-        return NavPath3D::from_waypoints(pts.to_script(), goal.to_script());
+        return nav_path_from_waypoints(pts.to_script(), goal.to_script());
     }
 
     // Build the per-step portal list. For consecutive corridor entries
@@ -251,7 +260,7 @@ pub(super) fn smooth_cross_tile_corridor(
         Some(p) => p,
         None => {
             // Adjacency missing: fall back to a single straight line.
-            return NavPath3D::new(vec![start.to_script(), goal.to_script()], false, start.distance(goal));
+            return nav_path(vec![start.to_script(), goal.to_script()], false, start.distance(goal));
         }
     };
 
@@ -417,7 +426,7 @@ fn cross_tile_funnel_walk(portals: &[PortalSegment], start: Vec3, goal: Vec3) ->
         path.push(goal);
     }
     let cleaned = dedupe_close(path);
-    NavPath3D::from_waypoints(cleaned.to_script(), goal.to_script())
+    nav_path_from_waypoints(cleaned.to_script(), goal.to_script())
 }
 
 fn dedupe_close(mut pts: Vec<Vec3>) -> Vec<Vec3> {

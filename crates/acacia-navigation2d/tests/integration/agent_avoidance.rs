@@ -64,10 +64,10 @@ fn an_agent_plans_on_the_2d_world_nav_mesh() {
         Vec2::new(10.0, 2.0),
         Vec2::new(0.0, 2.0),
     ];
-    let nav_mesh = NavMesh2D::from_convex_polygons(NavAgentTypeId(0), &[(strip, 0)]).expect("valid strip");
+    let nav_mesh = NavMesh2D::from_convex_polygons(NavAgentTypeId::new(0), &[(strip, 0)]).expect("valid strip");
     acacia_navigation2d::engine::load_nav_mesh(
         &mut app.world.resource_mut::<NavigationWorld2D>(),
-        NavAgentTypeId(0),
+        NavAgentTypeId::new(0),
         nav_mesh,
     );
     let entity = spawn_agent_2d(&mut app, Vec2::new(1.0, 1.0));
@@ -75,7 +75,8 @@ fn an_agent_plans_on_the_2d_world_nav_mesh() {
     app.world
         .get_component_mut::<NavMeshAgent2D>(entity)
         .unwrap()
-        .set_destination(goal.to_script());
+        .set_destination(goal.to_script())
+        .unwrap();
 
     tick(&mut app);
 
@@ -97,10 +98,10 @@ fn default_agent_turns_at_120_degrees_per_second() {
         Vec2::new(10.0, 2.0),
         Vec2::new(0.0, 2.0),
     ];
-    let nav_mesh = NavMesh2D::from_convex_polygons(NavAgentTypeId(0), &[(strip, 0)]).expect("valid strip");
+    let nav_mesh = NavMesh2D::from_convex_polygons(NavAgentTypeId::new(0), &[(strip, 0)]).expect("valid strip");
     acacia_navigation2d::engine::load_nav_mesh(
         &mut app.world.resource_mut::<NavigationWorld2D>(),
-        NavAgentTypeId(0),
+        NavAgentTypeId::new(0),
         nav_mesh,
     );
 
@@ -120,8 +121,8 @@ fn default_agent_turns_at_120_degrees_per_second() {
         .insert(entity, acacia_ecs::engine::world_transform_2d(start, facing, Vec2::ONE));
     let mut agent = NavMeshAgent2D::default();
     agent.set_avoidance_enabled(false);
-    agent.set_acceleration(100.0);
-    agent.set_destination(Vector2::new(9.0, 1.0));
+    agent.set_acceleration(100.0).unwrap();
+    agent.set_destination(Vector2::new(9.0, 1.0)).unwrap();
     app.world.insert(entity, agent);
 
     tick(&mut app);
@@ -184,9 +185,9 @@ fn move_by_offsets_transform_without_clearing_destination() {
         acacia_ecs::engine::world_transform_2d(Vec2::new(2.0, 3.0), 0.0, glam::Vec2::ONE),
     );
     let mut agent = NavMeshAgent2D::default();
-    agent.set_destination(Vector2::new(8.0, 9.0));
-    agent.move_by(Vector2::new(1.5, -2.0));
-    agent.move_by(Vector2::new(0.5, 1.0));
+    agent.set_destination(Vector2::new(8.0, 9.0)).unwrap();
+    agent.move_by(Vector2::new(1.5, -2.0)).unwrap();
+    agent.move_by(Vector2::new(0.5, 1.0)).unwrap();
     app.world.insert(entity, agent);
 
     tick(&mut app);

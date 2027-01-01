@@ -559,7 +559,7 @@ import_feature_entries = ["dep:acacia-physics2d", "dimension-2d"]
 editor_manifest_feature_entries = ["acacia-audio?/physics-2d", "dep:acacia-physics2d", "dep:acacia-physics2d-rapier", "acacia-physics2d/authoring", "acacia-animation2d?/physics-2d", "acacia-tilemap?/physics-2d", "acacia-terrain2d?/physics-2d", "acacia-particles2d?/physics-2d"]
 editor_app_feature_entries = ["acacia-physics2d-editor/world-view"]
 facade_features = ["acacia-physics2d"]
-facade_feature_entries = ["acacia-audio?/physics-2d", "dep:acacia-physics2d", "dimension-2d", "acacia-animation-core?/physics", "acacia-animation2d?/physics-2d", "acacia-tilemap?/physics-2d", "acacia-terrain2d?/physics-2d", "acacia-particles2d?/physics-2d", "acacia-navigation2d?/physics-2d"]
+facade_feature_entries = ["acacia-audio?/physics-2d", "dep:acacia-physics-core", "dep:acacia-physics2d", "dimension-2d", "acacia-animation-core?/physics", "acacia-animation2d?/physics-2d", "acacia-tilemap?/physics-2d", "acacia-terrain2d?/physics-2d", "acacia-particles2d?/physics-2d", "acacia-navigation2d?/physics-2d"]
 build_feature_entries = ["dep:acacia-physics2d"]
 
 [[packages]]
@@ -578,7 +578,7 @@ runtime_feature_entries = ["acacia-audio?/physics-3d", "acacia-audio-ffi?/physic
 import_feature_entries = ["dep:acacia-physics3d", "dimension-3d"]
 editor_manifest_feature_entries = ["acacia-audio?/physics-3d", "dep:acacia-physics3d", "dep:acacia-physics3d-rapier", "acacia-physics3d/authoring", "acacia-particles3d?/physics-3d", "acacia-terrain?/physics-3d", "acacia-water?/physics-3d", "acacia-tilemap3d?/physics-3d"]
 facade_features = ["acacia-physics3d"]
-facade_feature_entries = ["acacia-audio?/physics-3d", "dep:acacia-physics3d", "dimension-3d", "acacia-animation-core?/physics", "acacia-animation3d?/physics", "acacia-particles3d?/physics-3d", "acacia-terrain-runtime?/physics-3d", "acacia-water?/physics-3d", "acacia-tilemap3d?/physics-3d"]
+facade_feature_entries = ["acacia-audio?/physics-3d", "dep:acacia-physics-core", "dep:acacia-physics3d", "dimension-3d", "acacia-animation-core?/physics", "acacia-animation3d?/physics", "acacia-particles3d?/physics-3d", "acacia-terrain-runtime?/physics-3d", "acacia-water?/physics-3d", "acacia-tilemap3d?/physics-3d"]
 build_feature_entries = ["dep:acacia-physics3d"]
 
 [[packages]]

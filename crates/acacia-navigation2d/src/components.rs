@@ -5,6 +5,7 @@ use acacia_ecs::Component;
 use acacia_navigation::agent::{DEFAULT_CARVE_MOVE_THRESHOLD, NavAgentState};
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::NavAreaId;
+use acacia_navigation::component::{NavAgentError, NavObstacleError, avoidance_priority, non_negative, positive_shape};
 use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
 
@@ -144,65 +145,75 @@ impl NavMeshAgent2D {
         self.speed
     }
 
-    pub fn set_speed(&mut self, value: f32) {
-        self.speed = value;
+    /// Refuses a negative, NaN or infinite value.
+    pub fn set_speed(&mut self, value: f32) -> Result<(), NavAgentError> {
+        self.speed = non_negative(value, NavAgentError::InvalidSpeed)?;
+        Ok(())
     }
 
-    pub fn with_speed(mut self, value: f32) -> Self {
-        self.set_speed(value);
-        self
+    pub fn with_speed(mut self, value: f32) -> Result<Self, NavAgentError> {
+        self.set_speed(value)?;
+        Ok(self)
     }
 
     pub fn angular_speed(&self) -> f32 {
         self.angular_speed
     }
 
-    pub fn set_angular_speed(&mut self, value: f32) {
-        self.angular_speed = value;
+    /// Refuses a negative, NaN or infinite value.
+    pub fn set_angular_speed(&mut self, value: f32) -> Result<(), NavAgentError> {
+        self.angular_speed = non_negative(value, NavAgentError::InvalidAngularSpeed)?;
+        Ok(())
     }
 
-    pub fn with_angular_speed(mut self, value: f32) -> Self {
-        self.set_angular_speed(value);
-        self
+    pub fn with_angular_speed(mut self, value: f32) -> Result<Self, NavAgentError> {
+        self.set_angular_speed(value)?;
+        Ok(self)
     }
 
     pub fn acceleration(&self) -> f32 {
         self.acceleration
     }
 
-    pub fn set_acceleration(&mut self, value: f32) {
-        self.acceleration = value;
+    /// Refuses a negative, NaN or infinite value.
+    pub fn set_acceleration(&mut self, value: f32) -> Result<(), NavAgentError> {
+        self.acceleration = non_negative(value, NavAgentError::InvalidAcceleration)?;
+        Ok(())
     }
 
-    pub fn with_acceleration(mut self, value: f32) -> Self {
-        self.set_acceleration(value);
-        self
+    pub fn with_acceleration(mut self, value: f32) -> Result<Self, NavAgentError> {
+        self.set_acceleration(value)?;
+        Ok(self)
     }
 
     pub fn stopping_distance(&self) -> f32 {
         self.stopping_distance
     }
 
-    pub fn set_stopping_distance(&mut self, value: f32) {
-        self.stopping_distance = value;
+    /// Refuses a negative, NaN or infinite value.
+    pub fn set_stopping_distance(&mut self, value: f32) -> Result<(), NavAgentError> {
+        self.stopping_distance = non_negative(value, NavAgentError::InvalidStoppingDistance)?;
+        Ok(())
     }
 
-    pub fn with_stopping_distance(mut self, value: f32) -> Self {
-        self.set_stopping_distance(value);
-        self
+    pub fn with_stopping_distance(mut self, value: f32) -> Result<Self, NavAgentError> {
+        self.set_stopping_distance(value)?;
+        Ok(self)
     }
 
     pub fn radius(&self) -> f32 {
         self.radius
     }
 
-    pub fn set_radius(&mut self, value: f32) {
-        self.radius = value;
+    /// Refuses a negative, NaN or infinite value.
+    pub fn set_radius(&mut self, value: f32) -> Result<(), NavAgentError> {
+        self.radius = non_negative(value, NavAgentError::InvalidRadius)?;
+        Ok(())
     }
 
-    pub fn with_radius(mut self, value: f32) -> Self {
-        self.set_radius(value);
-        self
+    pub fn with_radius(mut self, value: f32) -> Result<Self, NavAgentError> {
+        self.set_radius(value)?;
+        Ok(self)
     }
 
     pub fn avoidance_enabled(&self) -> bool {
@@ -222,13 +233,15 @@ impl NavMeshAgent2D {
         self.avoidance_priority
     }
 
-    pub fn set_avoidance_priority(&mut self, value: u8) {
-        self.avoidance_priority = value;
+    /// Refuses a value above 99. Priority 0 is the highest.
+    pub fn set_avoidance_priority(&mut self, value: u8) -> Result<(), NavAgentError> {
+        self.avoidance_priority = avoidance_priority(value)?;
+        Ok(())
     }
 
-    pub fn with_avoidance_priority(mut self, value: u8) -> Self {
-        self.set_avoidance_priority(value);
-        self
+    pub fn with_avoidance_priority(mut self, value: u8) -> Result<Self, NavAgentError> {
+        self.set_avoidance_priority(value)?;
+        Ok(self)
     }
 
     pub fn auto_braking(&self) -> bool {
@@ -244,24 +257,22 @@ impl NavMeshAgent2D {
         self
     }
 
-    pub fn set_destination(&mut self, target: Vector2) -> bool {
+    /// Head for `target`, in world space, and answer whether that is a change.
+    /// Refuses a target that is not finite.
+    pub fn set_destination(&mut self, target: Vector2) -> Result<bool, NavAgentError> {
         self.state.set_destination(target)
     }
 
+    /// Cancel any active path: the destination, path and speed are cleared.
     pub fn reset_path(&mut self) {
         self.state.reset_path();
     }
 
-    pub fn warp(&mut self, _position: Vector2) {
-        self.state.reset_path();
-        let _ = self.state.take_pending_move();
-    }
-
     /// Move the agent by a relative 2D offset on the next navigation
     /// integration tick without touching its destination or cached path.
-    /// Non-finite deltas are ignored.
-    pub fn move_by(&mut self, delta: Vector2) {
-        self.state.move_by(delta);
+    /// Refuses an offset that is not finite.
+    pub fn move_by(&mut self, delta: Vector2) -> Result<(), NavAgentError> {
+        self.state.move_by(delta)
     }
 
     pub fn destination(&self) -> Option<Vector2> {
@@ -311,9 +322,32 @@ mod tests;
 /// 2D obstacle shape for navigation carving and RVO avoidance.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "shape", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum ObstacleShape2D {
+    #[non_exhaustive]
     Box { half_extents: Vector2 },
+    #[non_exhaustive]
     Circle { radius: f32 },
+}
+
+impl ObstacleShape2D {
+    /// A box of `half_extents` along the node's axes.
+    pub fn box_shape(half_extents: Vector2) -> Self {
+        Self::Box { half_extents }
+    }
+
+    /// A circle of `radius` around the node.
+    pub fn circle(radius: f32) -> Self {
+        Self::Circle { radius }
+    }
+
+    /// Whether every dimension is finite and positive.
+    pub(crate) fn check(&self) -> Result<(), NavObstacleError> {
+        match self {
+            Self::Box { half_extents } => positive_shape("half_extents", &[half_extents.x, half_extents.y]),
+            Self::Circle { radius } => positive_shape("radius", &[*radius]),
+        }
+    }
 }
 
 impl Default for ObstacleShape2D {
@@ -339,13 +373,16 @@ impl NavMeshObstacle2D {
         &self.shape
     }
 
-    pub fn set_shape(&mut self, value: ObstacleShape2D) {
+    /// Refuses a shape with a dimension that is not finite and positive.
+    pub fn set_shape(&mut self, value: ObstacleShape2D) -> Result<(), NavObstacleError> {
+        value.check()?;
         self.shape = value;
+        Ok(())
     }
 
-    pub fn with_shape(mut self, value: ObstacleShape2D) -> Self {
-        self.set_shape(value);
-        self
+    pub fn with_shape(mut self, value: ObstacleShape2D) -> Result<Self, NavObstacleError> {
+        self.set_shape(value)?;
+        Ok(self)
     }
 
     pub fn carve(&self) -> bool {
@@ -365,13 +402,15 @@ impl NavMeshObstacle2D {
         self.carve_move_threshold
     }
 
-    pub fn set_carve_move_threshold(&mut self, value: f32) {
-        self.carve_move_threshold = value;
+    /// Refuses a negative, NaN or infinite value.
+    pub fn set_carve_move_threshold(&mut self, value: f32) -> Result<(), NavObstacleError> {
+        self.carve_move_threshold = non_negative(value, NavObstacleError::InvalidCarveMoveThreshold)?;
+        Ok(())
     }
 
-    pub fn with_carve_move_threshold(mut self, value: f32) -> Self {
-        self.set_carve_move_threshold(value);
-        self
+    pub fn with_carve_move_threshold(mut self, value: f32) -> Result<Self, NavObstacleError> {
+        self.set_carve_move_threshold(value)?;
+        Ok(self)
     }
 }
 

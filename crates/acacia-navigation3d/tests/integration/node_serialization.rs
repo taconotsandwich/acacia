@@ -38,8 +38,8 @@ fn nav_mesh_surface_roundtrips_through_toml() {
     app.world.add_component(
         entity,
         NavMeshSurface3D::default()
-            .with_agent_type_ids(vec![NavAgentTypeId(0u32), NavAgentTypeId(1)])
-            .with_area_override(Some(NavAreaId(3)))
+            .with_agent_type_ids(vec![NavAgentTypeId::new(0u32), NavAgentTypeId::new(1)])
+            .with_area_override(Some(NavAreaId::new(3).unwrap()))
             .with_collect_children(false),
     );
 
@@ -56,8 +56,11 @@ fn nav_mesh_surface_roundtrips_through_toml() {
         .world
         .get_component::<NavMeshSurface3D>(loaded_entity)
         .expect("NavMeshSurface3D restored");
-    assert_eq!(surface.agent_type_ids(), &[NavAgentTypeId(0), NavAgentTypeId(1)]);
-    assert_eq!(surface.area_override(), Some(NavAreaId(3)));
+    assert_eq!(
+        surface.agent_type_ids(),
+        &[NavAgentTypeId::new(0), NavAgentTypeId::new(1)]
+    );
+    assert_eq!(surface.area_override(), Some(NavAreaId::new(3).unwrap()));
     assert!(!surface.collect_children());
 }
 
@@ -67,17 +70,17 @@ fn nav_mesh_agent_roundtrips_through_toml() {
 
     let entity = spawn_3d_node(&mut app);
     let mut agent = NavMeshAgent3D::default();
-    agent.set_agent_type_id(NavAgentTypeId(7));
-    agent.set_speed(2.25);
-    agent.set_angular_speed(60.0);
-    agent.set_acceleration(12.5);
-    agent.set_stopping_distance(0.75);
+    agent.set_agent_type_id(NavAgentTypeId::new(7));
+    agent.set_speed(2.25).unwrap();
+    agent.set_angular_speed(60.0).unwrap();
+    agent.set_acceleration(12.5).unwrap();
+    agent.set_stopping_distance(0.75).unwrap();
     agent.set_avoidance_enabled(false);
-    agent.set_avoidance_priority(11);
+    agent.set_avoidance_priority(11).unwrap();
     agent.set_auto_braking(false);
     // Mutate runtime fields too: they should NOT round-trip (they are
     // `#[serde(skip)]` on the component) but must not break the save.
-    agent.set_destination(Vector3::new(1.0, 0.0, 1.0));
+    agent.set_destination(Vector3::new(1.0, 0.0, 1.0)).unwrap();
     app.world.add_component(entity, agent);
 
     let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
@@ -93,7 +96,7 @@ fn nav_mesh_agent_roundtrips_through_toml() {
         .world
         .get_component::<NavMeshAgent3D>(loaded_entity)
         .expect("NavMeshAgent3D restored");
-    assert_eq!(loaded.agent_type_id(), NavAgentTypeId(7));
+    assert_eq!(loaded.agent_type_id(), NavAgentTypeId::new(7));
     assert!((loaded.speed() - 2.25).abs() < 1e-6);
     assert!((loaded.angular_speed() - 60.0).abs() < 1e-6);
     assert!((loaded.acceleration() - 12.5).abs() < 1e-6);
@@ -117,12 +120,11 @@ fn nav_mesh_obstacle_roundtrips_through_toml() {
     app.world.add_component(
         entity,
         NavMeshObstacle3D::default()
-            .with_shape(ObstacleShape3D::Cylinder {
-                radius: 1.25,
-                height: 2.5,
-            })
+            .with_shape(ObstacleShape3D::cylinder(1.25, 2.5))
+            .unwrap()
             .with_carve(false)
-            .with_carve_move_threshold(0.25),
+            .with_carve_move_threshold(0.25)
+            .unwrap(),
     );
 
     let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
@@ -138,13 +140,7 @@ fn nav_mesh_obstacle_roundtrips_through_toml() {
         .world
         .get_component::<NavMeshObstacle3D>(loaded_entity)
         .expect("NavMeshObstacle3D restored");
-    assert_eq!(
-        *obstacle.shape(),
-        ObstacleShape3D::Cylinder {
-            radius: 1.25,
-            height: 2.5
-        }
-    );
+    assert_eq!(*obstacle.shape(), ObstacleShape3D::cylinder(1.25, 2.5));
     assert!(!obstacle.carve());
     assert!((obstacle.carve_move_threshold() - 0.25).abs() < 1e-6);
 }
@@ -158,10 +154,13 @@ fn off_mesh_link_roundtrips_through_toml() {
         entity,
         OffMeshLink::default()
             .with_start(Vector3::new(1.0, 2.0, 3.0))
+            .unwrap()
             .with_end(Vector3::new(4.0, 5.0, 6.0))
+            .unwrap()
             .with_bidirectional(true)
-            .with_area(NavAreaId(4))
+            .with_area(NavAreaId::new(4).unwrap())
             .with_width(1.5)
+            .unwrap()
             .with_tag("ladder".to_string()),
     );
 
@@ -181,7 +180,7 @@ fn off_mesh_link_roundtrips_through_toml() {
     assert_eq!(link.start(), Vector3::new(1.0, 2.0, 3.0));
     assert_eq!(link.end(), Vector3::new(4.0, 5.0, 6.0));
     assert!(link.bidirectional());
-    assert_eq!(link.area(), NavAreaId(4));
+    assert_eq!(link.area(), NavAreaId::new(4).unwrap());
     assert!((link.width() - 1.5).abs() < 1e-6);
     assert_eq!(link.tag(), "ladder");
 }

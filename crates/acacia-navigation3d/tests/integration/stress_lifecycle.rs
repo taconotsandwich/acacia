@@ -72,7 +72,7 @@ fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
             area_ids.push(AREA_WALKABLE);
         }
     }
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
@@ -96,17 +96,16 @@ fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolyg
 }
 
 fn flat_quad_surface() -> BakeSurface {
-    BakeSurface {
-        vertices: vec![
+    BakeSurface::new(
+        vec![
             Vector3::new(-2.0, 0.0, -2.0),
             Vector3::new(2.0, 0.0, -2.0),
             Vector3::new(2.0, 0.0, 2.0),
             Vector3::new(-2.0, 0.0, 2.0),
         ],
         // Upward-facing winding in glam's right-handed coordinate system.
-        indices: vec![0, 2, 1, 0, 3, 2],
-        area_override: None,
-    }
+        vec![0, 2, 1, 0, 3, 2],
+    )
 }
 
 fn make_app_with_grid() -> App {
@@ -122,7 +121,7 @@ fn make_app_with_grid() -> App {
     });
     app.add_plugin(NavigationPlugin3D);
     let mut nav = app.world.resource_mut::<NavigationWorld3D>();
-    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), flat_grid_nav_mesh(20, 20));
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId::new(0), flat_grid_nav_mesh(20, 20));
     app
 }
 
@@ -168,12 +167,12 @@ fn drop_bake_handle_mid_bake_does_not_panic() {
 
 #[test]
 fn drop_path_handle_mid_query_does_not_panic() {
-    let mut world = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), flat_grid_nav_mesh(10, 10));
+    let mut world = acacia_navigation3d::engine::navigation_world_3d();
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId::new(0), flat_grid_nav_mesh(10, 10));
     let handle = world.find_path_async(
         Vector3::new(0.5, 0.0, 0.5),
         Vector3::new(8.5, 0.0, 8.5),
-        NavAgentTypeId(0),
+        NavAgentTypeId::new(0),
     );
     drop(handle);
     thread::sleep(Duration::from_millis(100));
@@ -181,12 +180,12 @@ fn drop_path_handle_mid_query_does_not_panic() {
 
 #[test]
 fn multiple_async_path_queries_in_parallel_all_resolve() {
-    let mut world = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), flat_grid_nav_mesh(10, 10));
+    let mut world = acacia_navigation3d::engine::navigation_world_3d();
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId::new(0), flat_grid_nav_mesh(10, 10));
     let sync_path = world.find_path(
         Vector3::new(0.5, 0.0, 0.5),
         Vector3::new(8.5, 0.0, 8.5),
-        NavAgentTypeId(0),
+        NavAgentTypeId::new(0),
     );
     assert!(!sync_path.waypoints().is_empty());
 
@@ -195,7 +194,7 @@ fn multiple_async_path_queries_in_parallel_all_resolve() {
         handles.push(world.find_path_async(
             Vector3::new(0.5, 0.0, 0.5),
             Vector3::new(8.5, 0.0, 8.5),
-            NavAgentTypeId(0),
+            NavAgentTypeId::new(0),
         ));
     }
 
@@ -229,13 +228,13 @@ fn bake_async_during_query_operations_does_not_deadlock() {
     let mut bake_handle = acacia_navigation3d::engine::builder_bake_async(&builder, &agent, &settings);
 
     // Simultaneously run sync queries on a different navigation world.
-    let mut world = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), flat_grid_nav_mesh(10, 10));
+    let mut world = acacia_navigation3d::engine::navigation_world_3d();
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId::new(0), flat_grid_nav_mesh(10, 10));
     for _ in 0..10 {
         let path = world.find_path(
             Vector3::new(0.5, 0.0, 0.5),
             Vector3::new(8.5, 0.0, 8.5),
-            NavAgentTypeId(0),
+            NavAgentTypeId::new(0),
         );
         assert!(!path.waypoints().is_empty());
     }
@@ -284,19 +283,19 @@ fn shared_arc_nav_mesh_concurrent_queries_no_deadlock() {
 
 #[test]
 fn navigation_world_load_unload_load_preserves_invariants() {
-    let mut world = NavigationWorld3D::new();
-    assert!(acacia_navigation3d::engine::query(&world, NavAgentTypeId(0)).is_none());
-    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), flat_grid_nav_mesh(5, 5));
-    let g1 = world.nav_mesh_generation(NavAgentTypeId(0));
+    let mut world = acacia_navigation3d::engine::navigation_world_3d();
+    assert!(acacia_navigation3d::engine::query(&world, NavAgentTypeId::new(0)).is_none());
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId::new(0), flat_grid_nav_mesh(5, 5));
+    let g1 = world.nav_mesh_generation(NavAgentTypeId::new(0));
     assert!(g1 > 0);
-    assert!(acacia_navigation3d::engine::query(&world, NavAgentTypeId(0)).is_some());
-    acacia_navigation3d::engine::unload_nav_mesh(&mut world, NavAgentTypeId(0));
-    assert!(acacia_navigation3d::engine::query(&world, NavAgentTypeId(0)).is_none());
-    let g2 = world.nav_mesh_generation(NavAgentTypeId(0));
+    assert!(acacia_navigation3d::engine::query(&world, NavAgentTypeId::new(0)).is_some());
+    acacia_navigation3d::engine::unload_nav_mesh(&mut world, NavAgentTypeId::new(0));
+    assert!(acacia_navigation3d::engine::query(&world, NavAgentTypeId::new(0)).is_none());
+    let g2 = world.nav_mesh_generation(NavAgentTypeId::new(0));
     assert!(g2 > g1, "unload should bump generation");
-    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), flat_grid_nav_mesh(5, 5));
-    assert!(acacia_navigation3d::engine::query(&world, NavAgentTypeId(0)).is_some());
-    let g3 = world.nav_mesh_generation(NavAgentTypeId(0));
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId::new(0), flat_grid_nav_mesh(5, 5));
+    assert!(acacia_navigation3d::engine::query(&world, NavAgentTypeId::new(0)).is_some());
+    let g3 = world.nav_mesh_generation(NavAgentTypeId::new(0));
     assert!(g3 > g2);
 }
 
@@ -308,8 +307,8 @@ fn navigation_world_load_unload_load_preserves_invariants() {
 fn agent_destroyed_mid_path_does_not_leave_dangling_rvo_entry() {
     let mut app = make_app_with_grid();
     let mut agent = NavMeshAgent3D::default();
-    agent.set_speed(3.0);
-    agent.set_destination(Vector3::new(15.0, 0.0, 15.0));
+    agent.set_speed(3.0).unwrap();
+    agent.set_destination(Vector3::new(15.0, 0.0, 15.0)).unwrap();
     let entity = spawn_agent(&mut app, Vec3::new(1.0, 0.0, 1.0), agent);
 
     tick(&mut app, 10);
@@ -353,14 +352,14 @@ fn app_with_navigation_plugin_added_twice_does_not_register_twice() {
     app.add_plugin(NavigationPlugin3D);
     {
         let mut nav = app.world.resource_mut::<NavigationWorld3D>();
-        acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), flat_grid_nav_mesh(20, 20));
+        acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId::new(0), flat_grid_nav_mesh(20, 20));
     }
 
     let mut agent = NavMeshAgent3D::default();
-    agent.set_speed(1.0);
-    agent.set_acceleration(1000.0); // reach full speed in one tick
+    agent.set_speed(1.0).unwrap();
+    agent.set_acceleration(1000.0).unwrap(); // reach full speed in one tick
     agent.set_avoidance_enabled(false);
-    agent.set_destination(Vector3::new(15.0, 0.0, 1.0));
+    agent.set_destination(Vector3::new(15.0, 0.0, 1.0)).unwrap();
     let entity = spawn_agent(&mut app, Vec3::new(1.0, 0.0, 1.0), agent);
 
     tick(&mut app, 1);
@@ -414,13 +413,13 @@ fn changing_agent_type_id_at_runtime_re_plans_with_new_nav_mesh() {
     {
         let mut nav = app.world.resource_mut::<NavigationWorld3D>();
         // Load a second navmesh at agent_type_id 7 with a different layout.
-        acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(7), flat_grid_nav_mesh(5, 5));
+        acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId::new(7), flat_grid_nav_mesh(5, 5));
     }
 
     let mut agent = NavMeshAgent3D::default();
-    agent.set_agent_type_id(NavAgentTypeId(0));
-    agent.set_speed(3.0);
-    agent.set_destination(Vector3::new(15.0, 0.0, 15.0));
+    agent.set_agent_type_id(NavAgentTypeId::new(0));
+    agent.set_speed(3.0).unwrap();
+    agent.set_destination(Vector3::new(15.0, 0.0, 15.0)).unwrap();
     let entity = spawn_agent(&mut app, Vec3::new(1.0, 0.0, 1.0), agent);
 
     tick(&mut app, 10);
@@ -429,9 +428,9 @@ fn changing_agent_type_id_at_runtime_re_plans_with_new_nav_mesh() {
     // navmesh so the new path should fail / clamp to inside that navmesh.
     {
         let mut agent_component = app.world.get_component_mut::<NavMeshAgent3D>(entity).unwrap();
-        agent_component.set_agent_type_id(NavAgentTypeId(7));
+        agent_component.set_agent_type_id(NavAgentTypeId::new(7));
         // Force a re-plan by setting a destination inside the small mesh.
-        agent_component.set_destination(Vector3::new(4.0, 0.0, 4.0));
+        agent_component.set_destination(Vector3::new(4.0, 0.0, 4.0)).unwrap();
     }
     tick(&mut app, 30);
 

@@ -56,7 +56,7 @@ fn flat_quad_grid(n: usize) -> NavMesh3D {
         }
     }
     let area_ids = vec![AREA_WALKABLE; n * n];
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
@@ -75,7 +75,7 @@ fn make_test_app() -> App {
     });
     app.add_plugin(NavigationPlugin3D);
     let mut nav = app.world.resource_mut::<NavigationWorld3D>();
-    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), flat_quad_grid(10));
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId::new(0), flat_quad_grid(10));
     app
 }
 
@@ -94,11 +94,11 @@ fn spawn_obstacle(app: &mut App, pos: Vec3) -> acacia_core::Entity {
     let local = Transform3D::identity().with_local_position(pos.to_script());
     let global = acacia_ecs::engine::world_transform_3d(pos, Quat::IDENTITY, Vec3::ONE);
     let obstacle = NavMeshObstacle3D::default()
-        .with_shape(ObstacleShape3D::Box {
-            half_extents: Vector3::new(1.0, 1.0, 1.0),
-        })
+        .with_shape(ObstacleShape3D::box_shape(Vector3::new(1.0, 1.0, 1.0)))
+        .unwrap()
         .with_carve(true)
-        .with_carve_move_threshold(0.1);
+        .with_carve_move_threshold(0.1)
+        .unwrap();
     app.world.insert(entity, local);
     app.world.insert(entity, global);
     app.world.insert(entity, obstacle);
@@ -122,11 +122,11 @@ fn agent_navigates_around_dynamically_placed_obstacle() {
     let mut app = make_test_app();
 
     let mut agent = NavMeshAgent3D::default();
-    agent.set_speed(4.0);
-    agent.set_acceleration(100.0);
-    agent.set_stopping_distance(0.5);
+    agent.set_speed(4.0).unwrap();
+    agent.set_acceleration(100.0).unwrap();
+    agent.set_stopping_distance(0.5).unwrap();
     agent.set_avoidance_enabled(false);
-    agent.set_destination(Vector3::new(9.0, 0.0, 9.0));
+    agent.set_destination(Vector3::new(9.0, 0.0, 9.0)).unwrap();
     let agent_entity = spawn_agent(&mut app, Vec3::new(1.0, 0.0, 1.0), agent);
 
     // First 60 ticks: agent walks along the unobstructed mesh. Track the
@@ -142,7 +142,7 @@ fn agent_navigates_around_dynamically_placed_obstacle() {
     // agent system runs again with the new mesh.
     tick(&mut app, 2);
     assert!(
-        acacia_navigation3d::engine::is_carved(&app.world.resource::<NavigationWorld3D>(), NavAgentTypeId(0)),
+        acacia_navigation3d::engine::is_carved(&app.world.resource::<NavigationWorld3D>(), NavAgentTypeId::new(0)),
         "obstacle spawn must trigger carving"
     );
 
@@ -155,7 +155,7 @@ fn agent_navigates_around_dynamically_placed_obstacle() {
     {
         let mut nav_agent = app.world.get_component_mut::<NavMeshAgent3D>(agent_entity).unwrap();
         nav_agent.reset_path();
-        nav_agent.set_destination(Vector3::new(9.0, 0.0, 9.0));
+        nav_agent.set_destination(Vector3::new(9.0, 0.0, 9.0)).unwrap();
     }
 
     // Now drive the agent for several seconds and track the closest

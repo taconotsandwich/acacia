@@ -8,7 +8,19 @@ use serde::{Deserialize, Serialize};
 /// paths over. The default, 0, is the built-in humanoid type.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct NavAgentTypeId(pub u32);
+pub struct NavAgentTypeId(u32);
+
+impl NavAgentTypeId {
+    /// The agent type numbered `value` in the project's navigation settings.
+    pub const fn new(value: u32) -> Self {
+        Self(value)
+    }
+
+    /// The number the navigation settings give this agent type.
+    pub const fn value(self) -> u32 {
+        self.0
+    }
+}
 
 /// Physical characteristics of a navigating entity. Drives navmesh baking and
 /// path-following constraints. Multiple agent types can coexist in a scene.

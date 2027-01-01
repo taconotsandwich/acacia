@@ -31,7 +31,6 @@ public class NavMeshBuilderTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             new BakeSurface(new[] { Vector3.Zero, new Vector3(float.NaN, 0f, 0f), Vector3.UnitZ }, inds)
         );
-        Assert.Throws<ArgumentOutOfRangeException>(() => new BakeSurface(verts, inds, areaOverride: new NavAreaId(64)));
     }
 
     [Fact]
@@ -42,7 +41,7 @@ public class NavMeshBuilderTests
         Assert.Equal(AreaModifierShapeKind.Box, box.Shape.Kind);
         Assert.Equal(Vector3.One, box.Shape.HalfExtents);
         Assert.Throws<InvalidOperationException>(() => _ = box.Shape.Radius);
-        Assert.Equal(Quaternion.Identity, box.TransformRot);
+        Assert.Equal(Quaternion.Identity, box.Rotation);
 
         var sphere = new BakeAreaModifier(
             new NavAreaId(2),
@@ -64,14 +63,11 @@ public class NavMeshBuilderTests
         Assert.Equal(new NavAreaId(5), fromBounds.Area);
         Assert.Equal(AreaModifierShapeKind.Box, fromBounds.Shape.Kind);
         Assert.Equal(new Vector3(2f, 2f, 3f), fromBounds.Shape.HalfExtents);
-        Assert.Equal(new Vector3(0f, 1f, 7f), fromBounds.TransformPos);
-        Assert.Equal(Quaternion.Identity, fromBounds.TransformRot);
+        Assert.Equal(new Vector3(0f, 1f, 7f), fromBounds.Position);
+        Assert.Equal(Quaternion.Identity, fromBounds.Rotation);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => AreaModifierShape.Box(new Vector3(1f, 0f, 1f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => AreaModifierShape.Sphere(0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new BakeAreaModifier(new NavAreaId(64), AreaModifierShape.Default, Vector3.Zero)
-        );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             new BakeAreaModifier(new NavAreaId(1), AreaModifierShape.Default, new Vector3(float.NaN, 0f, 0f))
         );
@@ -126,10 +122,10 @@ public class NavMeshBuilderTests
             return;
         using var builder = new NavMeshBuilder3D();
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            builder.AddOffMeshLink(new OffMeshLink(Vector3.Zero, Vector3.UnitX, true, new NavAreaId(2), 0f))
+            builder.AddOffMeshLink(new OffMeshLinkData(Vector3.Zero, Vector3.UnitX, true, new NavAreaId(2), 0f))
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            builder.AddOffMeshLink(new OffMeshLink(Vector3.Zero, Vector3.UnitX, true, new NavAreaId(2), float.NaN))
+            builder.AddOffMeshLink(new OffMeshLinkData(Vector3.Zero, Vector3.UnitX, true, new NavAreaId(2), float.NaN))
         );
     }
 
@@ -143,7 +139,6 @@ public class NavMeshBuilderTests
         Assert.Throws<ArgumentException>(() => builder.AddSurface(default));
         Assert.Throws<ArgumentOutOfRangeException>(() => builder.AddObstacle(default));
         Assert.Throws<ArgumentOutOfRangeException>(() => builder.AddAreaModifier(default));
-        Assert.Throws<ArgumentOutOfRangeException>(() => builder.AddOffMeshLink(default));
     }
 
     [Fact]
@@ -156,7 +151,7 @@ public class NavMeshBuilderTests
         var surface = new BakeSurface(new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitZ }, new uint[] { 0, 1, 2 });
         var obstacle = new BakeObstacle(ObstacleShape3D.Box(Vector3.One), Vector3.Zero);
         var modifier = new BakeAreaModifier(new NavAreaId(1), AreaModifierShape.Default, Vector3.Zero);
-        var link = new OffMeshLink(Vector3.Zero, Vector3.UnitX, true, new NavAreaId(2), 0.5f, "jump");
+        var link = new OffMeshLinkData(Vector3.Zero, Vector3.UnitX, true, new NavAreaId(2), 0.5f, "jump");
         Assert.Throws<ObjectDisposedException>(() => builder.AddSurface(surface));
         Assert.Throws<ObjectDisposedException>(() => builder.AddObstacle(obstacle));
         Assert.Throws<ObjectDisposedException>(() => builder.AddAreaModifier(modifier));
@@ -178,6 +173,7 @@ public class NavMeshBuilderTests
     [Fact]
     public void BakeProgress_ForStage_Reports_Stage_And_Fraction()
     {
+        Assert.Equal(5, BakeProgress.StageCount);
         var progress = BakeProgress.ForStage(BakeStage.DetailMesh);
         Assert.Equal(BakeStage.DetailMesh, progress.Stage);
         Assert.Equal(4f / 5f, progress.Fraction);
@@ -216,7 +212,7 @@ public class NavMeshBuilderTests
         bool ok = query.TryFindPath(new Vector3(2f, 0f, 2f), new Vector3(60f, 0f, 60f), out NavPath3D path);
         Assert.True(ok);
         Assert.True(path.IsComplete);
-        Assert.NotEmpty(path.Waypoints);
+        Assert.False(path.Waypoints.IsEmpty);
     }
 
     [Fact]
@@ -309,7 +305,7 @@ public class NavMeshBuilderTests
                 new BakeAreaModifier(new NavAreaId(3), AreaModifierShape.Sphere(2f), new Vector3(8f, 0f, 8f))
             );
             builder.AddOffMeshLink(
-                new OffMeshLink(
+                new OffMeshLinkData(
                     new Vector3(2f, 0f, 2f),
                     new Vector3(14f, 0f, 14f),
                     true,

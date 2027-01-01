@@ -19,7 +19,7 @@ public readonly struct ObstacleShape3D : IEquatable<ObstacleShape3D>
     /// <summary>Half-extents along (x, y, z) when <see cref="Kind"/> is Box.</summary>
     public Vector3 HalfExtents =>
         Kind == ObstacleShape3DKind.Box
-            ? _halfExtents
+            ? Extents
             : throw new InvalidOperationException("HalfExtents is only valid when Kind is Box.");
 
     /// <summary>Cylinder radius when <see cref="Kind"/> is <see cref="ObstacleShape3DKind.Cylinder"/>.</summary>
@@ -35,7 +35,11 @@ public readonly struct ObstacleShape3D : IEquatable<ObstacleShape3D>
             : throw new InvalidOperationException("Height is only valid when Kind is Cylinder.");
 
     /// <summary>Default box shape with half-extents (0.5, 0.5, 0.5), matching Rust's default.</summary>
-    public static ObstacleShape3D Default => Box(new Vector3(0.5f, 0.5f, 0.5f));
+    public static ObstacleShape3D Default => default;
+
+    /// <summary>The default value is the default box, whose half-extents no constructor wrote.</summary>
+    private Vector3 Extents =>
+        Kind == ObstacleShape3DKind.Box && _halfExtents == Vector3.Zero ? new Vector3(0.5f, 0.5f, 0.5f) : _halfExtents;
 
     private ObstacleShape3D(ObstacleShape3DKind kind, Vector3 halfExtents, float radius, float height)
     {
@@ -61,34 +65,15 @@ public readonly struct ObstacleShape3D : IEquatable<ObstacleShape3D>
         return new ObstacleShape3D(ObstacleShape3DKind.Cylinder, Vector3.Zero, radius, height);
     }
 
-    internal void Validate(string name)
-    {
-        switch (Kind)
-        {
-            case ObstacleShape3DKind.Box:
-                NavigationGuards.RequireFinite(_halfExtents, name);
-                NavigationGuards.RequirePositive(_halfExtents.X, name);
-                NavigationGuards.RequirePositive(_halfExtents.Y, name);
-                NavigationGuards.RequirePositive(_halfExtents.Z, name);
-                break;
-            case ObstacleShape3DKind.Cylinder:
-                NavigationGuards.RequirePositive(_radius, name);
-                NavigationGuards.RequirePositive(_height, name);
-                break;
-            default:
-                throw new ArgumentOutOfRangeException(name, Kind, "Unsupported 3D obstacle shape.");
-        }
-    }
-
     public bool Equals(ObstacleShape3D other) =>
         Kind == other.Kind
-        && _halfExtents.Equals(other._halfExtents)
+        && Extents.Equals(other.Extents)
         && _radius.Equals(other._radius)
         && _height.Equals(other._height);
 
     public override bool Equals(object? obj) => obj is ObstacleShape3D other && Equals(other);
 
-    public override int GetHashCode() => HashCode.Combine(Kind, _halfExtents, _radius, _height);
+    public override int GetHashCode() => HashCode.Combine(Kind, Extents, _radius, _height);
 
     public static bool operator ==(ObstacleShape3D left, ObstacleShape3D right) => left.Equals(right);
 

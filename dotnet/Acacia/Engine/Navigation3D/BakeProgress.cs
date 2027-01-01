@@ -10,7 +10,7 @@ namespace Acacia.Engine.Navigation3D;
 public readonly struct BakeProgress : IEquatable<BakeProgress>
 {
     /// <summary>Total number of pipeline steps excluding <see cref="BakeStage.Complete"/>.</summary>
-    public const uint StageCount = 5;
+    public static int StageCount => 5;
 
     public BakeStage Stage { get; }
     public float Fraction { get; }

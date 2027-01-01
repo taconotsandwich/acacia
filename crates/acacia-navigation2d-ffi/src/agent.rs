@@ -1,14 +1,23 @@
-use acacia_core::Vector2;
+use acacia_core::{Entity, Vector2};
 use acacia_ecs::Transform2D;
-use acacia_ffi_abi::Out;
+use acacia_ffi_abi::{ArgError, In, Out};
+use acacia_navigation_ffi::component::{FfiNavMeshAgent, read_settings, write_settings};
 use acacia_navigation_ffi::query::{
     agent_move, agent_mutate, agent_set_destination, read_agent_bool, read_agent_f32, read_agent_option,
     read_agent_out, read_agent_path,
 };
-use acacia_navigation2d::NavMeshAgent2D;
-use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
+use acacia_navigation_ffi::status::ffi_bool;
+use acacia_navigation2d::{NavMeshAgent2D, engine};
+use acacia_scripting_core::checked_write::read_component_with;
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::read_world;
+use acacia_scripting_core::ffi::transform2d::local::{acacia_transform2d_get, acacia_transform2d_teleport};
+use acacia_scripting_core::{FfiEntity, FfiTransform2D, FfiVec2, StatusCode, report};
 
 const MISSING_AGENT: &str = "entity has no NavMeshAgent2D";
+const AGENT_OVERLAY_KEY: &str = "NavMeshAgent2D";
+
+acacia_navigation_ffi::nav_agent_settings!(NavMeshAgent2D);
 
 pub(crate) fn vec2_from_ffi(v: FfiVec2) -> Vector2 {
     Vector2::new(v.x, v.y)
@@ -16,6 +25,21 @@ pub(crate) fn vec2_from_ffi(v: FfiVec2) -> Vector2 {
 
 pub(crate) fn vec2_to_ffi(v: Vector2) -> FfiVec2 {
     FfiVec2 { x: v.x, y: v.y }
+}
+
+/// Copy the settings of the entity's NavMeshAgent2D into `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav_agent2d_get(entity: FfiEntity, out: Out<'_, FfiNavMeshAgent>) -> StatusCode {
+    acacia_ffi_abi::guard(|| read_settings(entity, AGENT_OVERLAY_KEY, MISSING_AGENT, out, agent_to_ffi))
+}
+
+/// Overwrite the settings of the entity's NavMeshAgent2D, or change nothing when one
+/// of them is out of its range. Its destination and path stay.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav_agent2d_set(entity: FfiEntity, data: In<'_, FfiNavMeshAgent>) -> StatusCode {
+    acacia_ffi_abi::guard(|| write_settings(entity, AGENT_OVERLAY_KEY, MISSING_AGENT, data, write_agent))
 }
 
 /// Set the destination for an entity's NavMeshAgent2D. Returns true if the
@@ -35,7 +59,7 @@ pub extern "C" fn acacia_nav_agent2d_set_destination(entity: FfiEntity, target: 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_reset_path(entity: FfiEntity) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        agent_mutate::<NavMeshAgent2D>(entity, "NavMeshAgent2D", MISSING_AGENT, NavMeshAgent2D::reset_path)
+        agent_mutate::<NavMeshAgent2D>(entity, AGENT_OVERLAY_KEY, MISSING_AGENT, NavMeshAgent2D::reset_path)
     })
 }
 
@@ -51,16 +75,60 @@ pub extern "C" fn acacia_nav_agent2d_move_by(entity: FfiEntity, offset: FfiVec2)
     })
 }
 
-/// Teleport the entity's NavMeshAgent2D and invalidate its cached path.
+/// Teleport the entity's NavMeshAgent2D to the walkable point nearest to `position`
+/// and clear its path and speed. `out_warped` gets 1, or 0 when nothing
+/// walkable is near and the agent stays where it is.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_agent2d_warp(entity: FfiEntity, position: FfiVec2) -> StatusCode {
+pub extern "C" fn acacia_nav_agent2d_warp(entity: FfiEntity, position: FfiVec2, out_warped: Out<'_, u8>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let position = vec2_from_ffi(position);
-        agent_mutate::<NavMeshAgent2D>(entity, "NavMeshAgent2D", MISSING_AGENT, move |agent| {
-            agent.warp(position)
-        })
+        if out_warped.is_null() {
+            return report("out_warped", ArgError::Null { len: None });
+        }
+        match warp(entity, vec2_from_ffi(position)) {
+            Ok(warped) => {
+                out_warped.write(ffi_bool(warped));
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
     })
+}
+
+/// Moves the node through the script teleport and stops the agent with a
+/// component write, so both follow the order of the script's other writes.
+fn warp(entity: FfiEntity, position: Vector2) -> Result<bool, StatusCode> {
+    if !position.is_finite() {
+        set_last_error("position must contain only finite values");
+        return Err(StatusCode::InvalidArgument);
+    }
+    let node = Entity::from(entity);
+    let agent_type_id = read_component_with(node, AGENT_OVERLAY_KEY, MISSING_AGENT, NavMeshAgent2D::agent_type_id)?;
+    let mut local = FfiTransform2D {
+        position: vec2_to_ffi(Vector2::ZERO),
+        rotation: 0.0,
+        scale: vec2_to_ffi(Vector2::ONE),
+    };
+    match acacia_transform2d_get(entity, Out::from(&mut local)) {
+        StatusCode::Ok | StatusCode::ComponentNotFound => {}
+        status => return Err(status),
+    }
+    let pose = Transform2D::identity()
+        .with_local_position(vec2_from_ffi(local.position))
+        .with_local_rotation(local.rotation)
+        .with_local_scale(vec2_from_ffi(local.scale));
+    let Some(pose) = read_world(|world| engine::warp_pose(world, node, agent_type_id, pose, position)).flatten() else {
+        return Ok(false);
+    };
+    local.position = vec2_to_ffi(pose.local_position());
+    match acacia_transform2d_teleport(entity, Some(&local)) {
+        StatusCode::Ok => {}
+        status => return Err(status),
+    }
+    match agent_mutate::<NavMeshAgent2D>(entity, AGENT_OVERLAY_KEY, MISSING_AGENT, engine::stop_after_warp) {
+        StatusCode::Ok => Ok(true),
+        status => Err(status),
+    }
 }
 
 /// Read the current velocity of the entity's NavMeshAgent2D.

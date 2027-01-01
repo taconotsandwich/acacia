@@ -29,8 +29,6 @@ public readonly struct BakeSurface
         if (indices.IsEmpty)
             throw new ArgumentException("indices must not be empty.", nameof(indices));
         NavigationGuards.RequireTriangleIndices(indices, vertices.Length, nameof(indices));
-        if (areaOverride.HasValue)
-            NavigationGuards.RequireArea(areaOverride.Value, nameof(areaOverride));
 
         var copiedVertices = new Vector3[vertices.Length];
         for (int i = 0; i < vertices.Length; i++)

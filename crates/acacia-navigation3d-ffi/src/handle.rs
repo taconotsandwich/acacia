@@ -5,14 +5,15 @@ use std::sync::Arc;
 use crate::agent::{vec3_from_ffi, vec3_to_ffi};
 use crate::registry;
 use acacia_ffi_abi::{ArgError, Out, copy_truncating, out_slice, query_out_slice, slice};
-use acacia_navigation::area::MAX_AREAS;
+use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation_ffi::query::write_path_into_buffer;
 use acacia_navigation_ffi::status::{
     ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, FFI_ERROR, FFI_FALSE, FFI_TRUE, ffi_bool,
 };
-use acacia_navigation3d::TileCoord;
 use acacia_navigation3d::tiled::format::read_tile;
+use acacia_navigation3d::{TileCoord, TiledNavMeshQuery};
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::read_resource_optional;
 use acacia_scripting_core::{FfiVec3, StatusCode, report};
 
 /// FFI-safe mirror of [`acacia_navigation3d::TileCoord`].
@@ -97,7 +98,7 @@ pub extern "C" fn acacia_nav3d_tile_destroy(handle: u64) {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_tiled_create(tile_size: f32, agent_type_id: u32) -> u64 {
     acacia_ffi_abi::guard(|| {
-        let agent_type_id = NavAgentTypeId(agent_type_id);
+        let agent_type_id = NavAgentTypeId::new(agent_type_id);
         if tile_size.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
             set_last_error("tile_size must be > 0");
             return 0;
@@ -150,7 +151,7 @@ pub extern "C" fn acacia_nav3d_tiled_get_agent_type_id(handle: u64, out_id: Out<
             set_last_error("tiled navmesh handle not found");
             return FFI_ERROR;
         };
-        out_id.write(tiled.agent_type_id().0);
+        out_id.write(tiled.agent_type_id().value());
         FFI_TRUE
     })
 }
@@ -483,8 +484,9 @@ pub extern "C" fn acacia_nav3d_tiled_unload_tile(handle: u64, x: i32, z: i32) ->
     })
 }
 
-/// Allocate a new [`TiledNavMeshQuery`] over `tiled_handle`. Returns `0` when
-/// `tiled_handle` is invalid.
+/// Allocate a new [`TiledNavMeshQuery`] over `tiled_handle` that starts with the
+/// area costs the world has for its agent type. Returns `0` when `tiled_handle`
+/// is invalid.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_tiled_query_create(tiled_handle: u64) -> u64 {
@@ -493,7 +495,10 @@ pub extern "C" fn acacia_nav3d_tiled_query_create(tiled_handle: u64) -> u64 {
             set_last_error("tiled navmesh handle must not be zero");
             return 0;
         }
-        let handle = registry::insert_new_query(tiled_handle);
+        let costs = read_resource_optional::<NavAreaCosts, _>(NavAreaCosts::clone)
+            .flatten()
+            .unwrap_or_default();
+        let handle = registry::insert_new_query(tiled_handle, &costs);
         if handle == 0 {
             set_last_error("tiled navmesh handle not found");
         }
@@ -518,20 +523,18 @@ pub extern "C" fn acacia_nav3d_tiled_query_destroy(query_handle: u64) {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_tiled_query_set_area_cost(query_handle: u64, area: u8, cost: f32) -> u8 {
     acacia_ffi_abi::guard(|| {
-        if usize::from(area) >= MAX_AREAS {
-            set_last_error("area index must be below 64");
-            return FFI_ERROR;
+        let set = |query: &mut TiledNavMeshQuery| query.set_area_cost(NavAreaId::new(area)?, cost);
+        match registry::with_query_mut(query_handle, set) {
+            Some(Ok(())) => FFI_TRUE,
+            Some(Err(error)) => {
+                set_last_error(&error.to_string());
+                FFI_ERROR
+            }
+            None => {
+                set_last_error("tiled navmesh query handle not found");
+                FFI_ERROR
+            }
         }
-        if !cost.is_finite() || cost < 0.0 {
-            set_last_error("area cost must be finite and non-negative");
-            return FFI_ERROR;
-        }
-        let Some(()) = registry::with_query_mut(query_handle, |query| query.set_area_cost(NavAreaId(area), cost))
-        else {
-            set_last_error("tiled navmesh query handle not found");
-            return FFI_ERROR;
-        };
-        FFI_TRUE
     })
 }
 
@@ -544,11 +547,14 @@ pub extern "C" fn acacia_nav3d_tiled_query_get_area_cost(query_handle: u64, area
             report("out_cost", ArgError::Null { len: None });
             return FFI_ERROR;
         }
-        if usize::from(area) >= MAX_AREAS {
-            set_last_error("area index must be below 64");
-            return FFI_ERROR;
-        }
-        let Some(cost) = registry::with_query_mut(query_handle, |query| query.area_cost(NavAreaId(area))) else {
+        let area = match NavAreaId::new(area) {
+            Ok(area) => area,
+            Err(error) => {
+                set_last_error(&error.to_string());
+                return FFI_ERROR;
+            }
+        };
+        let Some(cost) = registry::with_query_mut(query_handle, |query| query.area_cost(area)) else {
             set_last_error("tiled navmesh query handle not found");
             return FFI_ERROR;
         };
@@ -558,7 +564,8 @@ pub extern "C" fn acacia_nav3d_tiled_query_get_area_cost(query_handle: u64, area
 }
 
 /// Find the nearest polygon across loaded tiles to `pos` within `extents`.
-/// Returns `1` when found, `0` when none is within range, `255` on invalid
+/// Returns `1` and fills the out parameters, each of which may be null, with the
+/// polygon, its nearest point and the distance to it, `0` when none is in range, `255` on invalid
 /// handle or arguments.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
@@ -568,7 +575,8 @@ pub extern "C" fn acacia_nav3d_tiled_query_find_nearest_poly(
     extents: FfiVec3,
     out_tile: Out<'_, FfiTileCoord>,
     out_poly: Out<'_, u32>,
-    out_projected: Out<'_, FfiVec3>,
+    out_position: Out<'_, FfiVec3>,
+    out_distance: Out<'_, f32>,
 ) -> u8 {
     acacia_ffi_abi::guard(|| {
         let pos = vec3_from_ffi(pos);
@@ -581,12 +589,13 @@ pub extern "C" fn acacia_nav3d_tiled_query_find_nearest_poly(
             set_last_error("tiled navmesh query handle not found");
             return FFI_ERROR;
         };
-        let Some((tiled_poly, projected)) = found else {
+        let Some(hit) = found else {
             return FFI_FALSE;
         };
-        out_tile.write(FfiTileCoord::from(tiled_poly.tile));
-        out_poly.write(tiled_poly.poly);
-        out_projected.write(vec3_to_ffi(projected));
+        out_tile.write(FfiTileCoord::from(hit.poly.tile));
+        out_poly.write(hit.poly.poly);
+        out_position.write(vec3_to_ffi(hit.position));
+        out_distance.write(hit.distance);
         FFI_TRUE
     })
 }

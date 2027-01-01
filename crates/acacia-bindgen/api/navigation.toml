@@ -193,9 +193,9 @@ params = [
     { name = "start", type = "Vec3" },
     { name = "end", type = "Vec3" },
     { name = "agent_type_id", type = "u32" },
-    { name = "out_hit", type = "*mut NavMeshHitFfi" },
+    { name = "out_hit", type = "*mut NavRaycastHit3DFfi" },
 ]
-doc = "Trace a ray across the navmesh surface. Returns 1 if the ray exited the mesh, 0 if it did not, 255 for invalid runtime state."
+doc = "Trace a ray across the navmesh. Returns 0 when the whole way to end is walkable, 1 when out_hit says where and why the ray stopped, 255 for invalid runtime state."
 
 [[functions]]
 name = "acacia_nav3d_is_reachable"
@@ -226,6 +226,302 @@ params = [
 ]
 doc = "Read the current traversal cost for the given navmesh area on the given agent type. Returns NaN for areas from 64 up or invalid runtime state."
 
+# ---------------------------------------------------------------------------
+# The settings of agents, obstacles, surfaces and off-mesh links.
+# ---------------------------------------------------------------------------
+
+[[types]]
+name = "NavMeshAgentFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiNavMeshAgent"
+fields = [
+    { name = "agent_type_id", type = "u32" },
+    { name = "speed", type = "f32" },
+    { name = "angular_speed", type = "f32" },
+    { name = "acceleration", type = "f32" },
+    { name = "stopping_distance", type = "f32" },
+    { name = "radius", type = "f32" },
+    { name = "avoidance_enabled", type = "u8" },
+    { name = "avoidance_priority", type = "u8" },
+    { name = "auto_braking", type = "u8" },
+    { name = "_pad0", type = "u8" },
+]
+
+[[types]]
+name = "NavMeshSurfaceFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiNavMeshSurface"
+fields = [
+    { name = "area_override", type = "u8" },
+    { name = "has_area_override", type = "u8" },
+    { name = "collect_children", type = "u8" },
+    { name = "_pad0", type = "u8" },
+]
+
+[[types]]
+name = "NavMeshObstacle2DFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiNavMeshObstacle2D"
+fields = [
+    { name = "half_extents", type = "Vec2" },
+    { name = "radius", type = "f32" },
+    { name = "carve_move_threshold", type = "f32" },
+    { name = "shape_kind", type = "u8" },
+    { name = "carve", type = "u8" },
+    { name = "_pad0", type = "u8" },
+    { name = "_pad1", type = "u8" },
+]
+
+[[types]]
+name = "NavRaycastHit2DFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiNavRaycastHit2D"
+fields = [
+    { name = "point", type = "Vec2" },
+    { name = "normal", type = "Vec2" },
+    { name = "distance", type = "f32" },
+    { name = "reason", type = "u8" },
+    { name = "_pad0", type = "u8" },
+    { name = "_pad1", type = "u8" },
+    { name = "_pad2", type = "u8" },
+]
+
+[[types]]
+name = "NavMeshObstacle3DFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiNavMeshObstacle3D"
+fields = [
+    { name = "half_extents", type = "Vec3" },
+    { name = "radius", type = "f32" },
+    { name = "height", type = "f32" },
+    { name = "carve_move_threshold", type = "f32" },
+    { name = "shape_kind", type = "u8" },
+    { name = "carve", type = "u8" },
+    { name = "_pad0", type = "u8" },
+    { name = "_pad1", type = "u8" },
+]
+
+[[types]]
+name = "NavRaycastHit3DFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiNavRaycastHit3D"
+fields = [
+    { name = "point", type = "Vec3" },
+    { name = "normal", type = "Vec3" },
+    { name = "distance", type = "f32" },
+    { name = "reason", type = "u8" },
+    { name = "_pad0", type = "u8" },
+    { name = "_pad1", type = "u8" },
+    { name = "_pad2", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_nav_agent2d_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut NavMeshAgentFfi" },
+]
+doc = "Copy the settings of the entity's NavMeshAgent2D into out."
+
+[[functions]]
+name = "acacia_nav_agent2d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const NavMeshAgentFfi" },
+]
+doc = "Overwrite the settings of the entity's NavMeshAgent2D, or change nothing when one of them is out of its range."
+
+[[functions]]
+name = "acacia_nav_obstacle2d_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut NavMeshObstacle2DFfi" },
+]
+doc = "Copy the settings of the entity's NavMeshObstacle2D into out."
+
+[[functions]]
+name = "acacia_nav_obstacle2d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const NavMeshObstacle2DFfi" },
+]
+doc = "Overwrite the settings of the entity's NavMeshObstacle2D, or change nothing when one of them is out of its range."
+
+[[functions]]
+name = "acacia_nav_surface2d_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut NavMeshSurfaceFfi" },
+]
+doc = "Copy the settings of the entity's NavMeshSurface2D into out."
+
+[[functions]]
+name = "acacia_nav_surface2d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const NavMeshSurfaceFfi" },
+]
+doc = "Overwrite the settings of the entity's NavMeshSurface2D, or change nothing when one of them is out of its range."
+
+[[functions]]
+name = "acacia_nav_surface2d_get_agent_types"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_ids", type = "*mut u32" },
+    { name = "out_capacity", type = "u32" },
+    { name = "out_required", type = "*mut u32" },
+]
+doc = "Copy the agent types of the entity's NavMeshSurface2D into out_ids and their count into out_required."
+
+[[functions]]
+name = "acacia_nav_surface2d_set_agent_types"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "ids", type = "*const u32" },
+    { name = "count", type = "u32" },
+]
+doc = "Give the entity's NavMeshSurface2D the agent types at ids; none means every agent type."
+
+[[functions]]
+name = "acacia_nav_agent3d_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut NavMeshAgentFfi" },
+]
+doc = "Copy the settings of the entity's NavMeshAgent3D into out."
+
+[[functions]]
+name = "acacia_nav_agent3d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const NavMeshAgentFfi" },
+]
+doc = "Overwrite the settings of the entity's NavMeshAgent3D, or change nothing when one of them is out of its range."
+
+[[functions]]
+name = "acacia_nav_obstacle3d_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut NavMeshObstacle3DFfi" },
+]
+doc = "Copy the settings of the entity's NavMeshObstacle3D into out."
+
+[[functions]]
+name = "acacia_nav_obstacle3d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const NavMeshObstacle3DFfi" },
+]
+doc = "Overwrite the settings of the entity's NavMeshObstacle3D, or change nothing when one of them is out of its range."
+
+[[functions]]
+name = "acacia_nav_surface3d_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut NavMeshSurfaceFfi" },
+]
+doc = "Copy the settings of the entity's NavMeshSurface3D into out."
+
+[[functions]]
+name = "acacia_nav_surface3d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const NavMeshSurfaceFfi" },
+]
+doc = "Overwrite the settings of the entity's NavMeshSurface3D, or change nothing when one of them is out of its range."
+
+[[functions]]
+name = "acacia_nav_surface3d_get_agent_types"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_ids", type = "*mut u32" },
+    { name = "out_capacity", type = "u32" },
+    { name = "out_required", type = "*mut u32" },
+]
+doc = "Copy the agent types of the entity's NavMeshSurface3D into out_ids and their count into out_required."
+
+[[functions]]
+name = "acacia_nav_surface3d_set_agent_types"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "ids", type = "*const u32" },
+    { name = "count", type = "u32" },
+]
+doc = "Give the entity's NavMeshSurface3D the agent types at ids; none means every agent type."
+
+[[functions]]
+name = "acacia_nav_surface2d_get_outline"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_points", type = "*mut Vec2" },
+    { name = "out_capacity", type = "u32" },
+    { name = "out_required", type = "*mut u32" },
+]
+doc = "Copy the outline of the entity's NavMeshSurface2D into out_points and its length into out_required."
+
+[[functions]]
+name = "acacia_nav_surface2d_set_outline"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "points", type = "*const Vec2" },
+    { name = "count", type = "u32" },
+]
+doc = "Give the entity's NavMeshSurface2D the outline at points."
+
+[[functions]]
+name = "acacia_nav_off_mesh_link_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut OffMeshLinkDataFfi" },
+]
+doc = "Copy the entity's OffMeshLink into out, its tag apart."
+
+[[functions]]
+name = "acacia_nav_off_mesh_link_get_tag"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_tag", type = "*mut u8" },
+    { name = "out_capacity", type = "u32" },
+    { name = "out_required", type = "*mut u32" },
+]
+doc = "Copy the UTF-8 tag of the entity's OffMeshLink into out_tag and its length into out_required."
+
+[[functions]]
+name = "acacia_nav_off_mesh_link_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const OffMeshLinkDataFfi" },
+    { name = "tag", type = "*const u8" },
+]
+doc = "Overwrite the entity's OffMeshLink with the value at data, whose tag is the tag_len bytes at tag, or change nothing when a value is out of its range."
+
 [[functions]]
 name = "acacia_nav_agent3d_set_destination"
 returns = "u8"
@@ -249,8 +545,9 @@ returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "position", type = "Vec3" },
+    { name = "out_warped", type = "*mut u8" },
 ]
-doc = "Teleport the entity's NavMeshAgent3D and invalidate its cached path."
+doc = "Teleport the entity's NavMeshAgent3D to the walkable point nearest to position and clear its path and speed. out_warped gets 0 when nothing walkable is near."
 
 [[functions]]
 name = "acacia_nav_agent3d_move_by"
@@ -409,8 +706,9 @@ returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "position", type = "Vec2" },
+    { name = "out_warped", type = "*mut u8" },
 ]
-doc = "Teleport the entity's NavMeshAgent2D and invalidate its cached path."
+doc = "Teleport the entity's NavMeshAgent2D to the walkable point nearest to position and clear its path and speed. out_warped gets 0 when nothing walkable is near."
 
 [[functions]]
 name = "acacia_nav_agent2d_move_by"
@@ -591,9 +889,9 @@ params = [
     { name = "start", type = "Vec2" },
     { name = "end", type = "Vec2" },
     { name = "agent_type_id", type = "u32" },
-    { name = "out_hit", type = "*mut NavMeshHit2DFfi" },
+    { name = "out_hit", type = "*mut NavRaycastHit2DFfi" },
 ]
-doc = "Trace a ray across the 2D navmesh. Returns 1 if the ray left the mesh, 0 if it did not, 255 for invalid runtime state."
+doc = "Trace a ray across the navmesh. Returns 0 when the whole way to end is walkable, 1 when out_hit says where and why the ray stopped, 255 for invalid runtime state."
 
 [[functions]]
 name = "acacia_nav2d_is_reachable"
@@ -834,7 +1132,8 @@ params = [
     { name = "extents", type = "Vec3" },
     { name = "out_tile", type = "*mut TileCoordFfi" },
     { name = "out_poly", type = "*mut u32" },
-    { name = "out_projected", type = "*mut Vec3" },
+    { name = "out_position", type = "*mut Vec3" },
+    { name = "out_distance", type = "*mut f32" },
 ]
 doc = "Find the nearest polygon across loaded tiles within `extents` of `pos`. Returns 1 when found, 0 when none, 255 on error."
 
@@ -859,8 +1158,9 @@ returns = "u8"
 params = [
     { name = "agent_type_id", type = "u32" },
     { name = "tiled_handle", type = "u64" },
+    { name = "out_replaced", type = "*mut u64" },
 ]
-doc = "Register the tiled navmesh identified by `tiled_handle` with the world's NavigationWorld so spawned navigation agents of `agent_type_id` path against it. Returns 1 on success, 255 on invalid handle or missing world."
+doc = "Register the tiled navmesh identified by `tiled_handle` with the world's NavigationWorld so spawned navigation agents of `agent_type_id` path against it. `out_replaced` gets a handle to the tiled navmesh it replaces, or 0. Returns 1 on success, 255 on invalid handle or missing world."
 
 [[functions]]
 name = "acacia_nav3d_world_unregister_tiled"

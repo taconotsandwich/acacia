@@ -10,7 +10,9 @@ use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::{MAX_AREAS, NavAreaId};
 use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::corridor::find_corridor;
+use acacia_navigation::engine::{nav_path_from_waypoints, stored_area};
 use acacia_navigation::funnel::{FunnelCorner, funnel_walk};
+use acacia_navigation::raycast::NavRaycastReason;
 use glam::Vec2;
 
 use crate::NavPath2D;
@@ -22,6 +24,7 @@ const SNAP_DISTANCE: f32 = 2.0;
 
 /// The point of a navmesh found by [`NavMeshQuery2D::sample_position`].
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct NavMeshHit2D {
     /// The point on the navmesh.
     pub position: Vector2,
@@ -36,17 +39,32 @@ pub struct NavMeshHit2D {
     pub area: NavAreaId,
 }
 
-/// The result of [`NavMeshQuery2D::raycast`].
+/// Where a navmesh raycast stopped before its end point, and why.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct NavMeshRaycastResult2D {
-    /// Whether the ray reached its end without leaving the navmesh.
-    pub hit: bool,
-    /// The farthest point reached on the navmesh.
-    pub position: Vec2,
-    /// The outward normal of the wall the ray stopped at, or zero.
-    pub normal: Vec2,
-    /// Distance from the ray's start to [`Self::position`].
+#[non_exhaustive]
+pub struct NavRaycastHit2D {
+    /// The farthest point the ray reached, or its start when it never got on
+    /// the navmesh.
+    pub point: Vector2,
+    /// Out of the navmesh across the edge the ray stopped at, or zero when it
+    /// stopped at none.
+    pub normal: Vector2,
+    /// Distance from the ray's start to [`Self::point`].
     pub distance: f32,
+    /// Why the ray stopped.
+    pub reason: NavRaycastReason,
+}
+
+impl NavRaycastHit2D {
+    /// A ray from `start` that never got on a navmesh, for `reason`.
+    pub(crate) fn at_start(start: Vector2, reason: NavRaycastReason) -> Self {
+        Self {
+            point: start,
+            normal: Vector2::ZERO,
+            distance: 0.0,
+            reason,
+        }
+    }
 }
 
 /// Queries over a shared [`NavMesh2D`] with one area cost table. Clones share
@@ -62,7 +80,10 @@ impl NavMeshQuery2D {
     pub fn new(nav_mesh: Arc<NavMesh2D>) -> Self {
         Self {
             nav_mesh,
-            area_costs: *acacia_navigation::engine::area_costs_for_agent(&NavAreaCosts::default(), NavAgentTypeId(0)),
+            area_costs: *acacia_navigation::engine::area_costs_for_agent(
+                &NavAreaCosts::default(),
+                NavAgentTypeId::new(0),
+            ),
         }
     }
 
@@ -128,7 +149,7 @@ impl NavMeshQuery2D {
         funnel_walk(start, goal, &portals, &mut corners);
         let mut waypoints: Vec<Vec2> = corners.iter().map(|corner| corner.position).collect();
         waypoints.dedup_by(|b, a| a.distance_squared(*b) < 1e-10);
-        NavPath2D::from_waypoints(waypoints.to_script(), goal.to_script())
+        nav_path_from_waypoints(waypoints.to_script(), goal.to_script())
     }
 
     /// The point of the navmesh closest to `pos`, within `max_distance`.
@@ -139,36 +160,32 @@ impl NavMeshQuery2D {
             normal: (pos - position).normalize_or_zero().to_script(),
             distance: pos.distance(position),
             polygon_index: polygon,
-            area: NavAreaId(self.nav_mesh.polygons()[polygon as usize].area),
+            area: stored_area(self.nav_mesh.polygons()[polygon as usize].area),
         })
     }
 
     /// Walk the straight line from `start` (moved onto the navmesh) toward
-    /// `end` and stop at the first wall. Area costs do not stop the ray.
-    pub fn raycast(&self, start: Vec2, end: Vec2) -> NavMeshRaycastResult2D {
+    /// `end` and stop at the first wall. `None` means the whole line is
+    /// walkable. Area costs do not stop the ray.
+    pub fn raycast(&self, start: Vec2, end: Vec2) -> Option<NavRaycastHit2D> {
         let nav_mesh = &*self.nav_mesh;
         let Some((mut polygon, mut position)) = nav_mesh.closest_point(start, SNAP_DISTANCE) else {
-            return NavMeshRaycastResult2D {
-                hit: false,
-                position: start,
-                normal: Vec2::ZERO,
-                distance: 0.0,
-            };
+            return Some(NavRaycastHit2D::at_start(
+                start.to_script(),
+                NavRaycastReason::StartOffMesh,
+            ));
         };
-        let stop = |at: Vec2, normal: Vec2| NavMeshRaycastResult2D {
-            hit: false,
-            position: at,
-            normal,
-            distance: start.distance(at),
+        let stop = |at: Vec2, normal: Vec2| {
+            Some(NavRaycastHit2D {
+                point: at.to_script(),
+                normal: normal.to_script(),
+                distance: start.distance(at),
+                reason: NavRaycastReason::Edge,
+            })
         };
         for _ in 0..=nav_mesh.polygons().len() {
             if nav_mesh.contains(polygon, end) {
-                return NavMeshRaycastResult2D {
-                    hit: true,
-                    position: end,
-                    normal: Vec2::ZERO,
-                    distance: start.distance(end),
-                };
+                return None;
             }
             let direction = end - position;
             // The ray leaves a convex polygon through the edge it crosses
@@ -193,6 +210,14 @@ impl NavMeshQuery2D {
             polygon = neighbor;
         }
         stop(position, Vec2::ZERO)
+    }
+
+    /// The point nearest to `position`, within reach of a path's end points, on
+    /// a polygon whose area is not blocked.
+    pub(crate) fn nearest_walkable(&self, position: Vec2) -> Option<Vec2> {
+        self.nav_mesh
+            .closest_point_where(position, SNAP_DISTANCE, |polygon| self.polygon_passable(polygon))
+            .map(|(_, point)| point)
     }
 
     /// Whether [`Self::find_path`] from `start` to `goal` finds a path.

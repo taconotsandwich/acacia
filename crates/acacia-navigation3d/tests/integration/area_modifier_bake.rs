@@ -20,30 +20,21 @@ fn quad_surface() -> BakeSurface {
     let v1 = Vec3::new(5.0, 0.0, -5.0);
     let v2 = Vec3::new(5.0, 0.0, 5.0);
     let v3 = Vec3::new(-5.0, 0.0, 5.0);
-    BakeSurface {
-        vertices: vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
+    BakeSurface::new(
+        vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
         // Upward-facing winding in glam's right-handed coordinate system;
         // (v2-v0) x (v1-v0) yields +Y so the quad is walkable under the
         // default one-sided slope filter.
-        indices: vec![0, 2, 1, 0, 3, 2],
-        area_override: None,
-    }
+        vec![0, 2, 1, 0, 3, 2],
+    )
 }
 
 fn bake_settings() -> NavMeshBakeSettings3D {
-    NavMeshBakeSettings3D {
-        cell_size: 0.5,
-        cell_height: 0.2,
-        min_region_area: 4,
-        merge_region_area: 8,
-        max_edge_length: 12.0,
-        max_simplification_error: 1.3,
-        max_verts_per_poly: 6,
-        detail_sample_distance: 6.0,
-        detail_sample_max_error: 1.0,
-        bounds: None,
-        two_sided_surfaces: false,
-    }
+    NavMeshBakeSettings3D::default()
+        .with_cell_size(0.5)
+        .unwrap()
+        .with_min_region_area(4)
+        .with_merge_region_area(8)
 }
 
 #[test]
@@ -52,14 +43,12 @@ fn area_modifier_applies_area_to_overlapping_cells() {
     builder.add_surface(quad_surface());
     // Box volume covering roughly the central 6x6 patch (Y is large to be
     // sure the floor cells fall inside).
-    builder.add_area_modifier(BakeAreaModifier {
-        area: NavAreaId(3),
-        shape: AreaModifierShape::Box {
-            half_extents: Vector3::new(3.0, 5.0, 3.0),
-        },
-        transform_pos: Vector3::new(0.0, 0.0, 0.0),
-        transform_rot: Quaternion::IDENTITY,
-    });
+    builder.add_area_modifier(BakeAreaModifier::new(
+        NavAreaId::new(3).unwrap(),
+        AreaModifierShape::box_shape(Vector3::new(3.0, 5.0, 3.0)),
+        Vector3::new(0.0, 0.0, 0.0),
+        Quaternion::IDENTITY,
+    ));
     let agent = AgentType::default();
     let mesh =
         acacia_navigation3d::engine::builder_bake(&builder, &agent, &bake_settings()).expect("bake should succeed");
@@ -80,14 +69,12 @@ fn area_modifier_routes_path_through_cheap_road() {
     // prefer the central road.
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface());
-    builder.add_area_modifier(BakeAreaModifier {
-        area: NavAreaId(3),
-        shape: AreaModifierShape::Box {
-            half_extents: Vector3::new(5.0, 5.0, 1.0),
-        },
-        transform_pos: Vector3::new(0.0, 0.0, 0.0),
-        transform_rot: Quaternion::IDENTITY,
-    });
+    builder.add_area_modifier(BakeAreaModifier::new(
+        NavAreaId::new(3).unwrap(),
+        AreaModifierShape::box_shape(Vector3::new(5.0, 5.0, 1.0)),
+        Vector3::new(0.0, 0.0, 0.0),
+        Quaternion::IDENTITY,
+    ));
     let agent = AgentType::default();
     let mesh =
         acacia_navigation3d::engine::builder_bake(&builder, &agent, &bake_settings()).expect("bake should succeed");

@@ -12,10 +12,34 @@ use serde::{Deserialize, Serialize};
 use crate::nav_mesh::NavMesh2D;
 use crate::source::NavMeshSource2D;
 
+/// How a [`NavMeshBuilder2D`] turns free space into navmesh polygons.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default)]
 pub struct NavMeshBakeSettings2D {
-    pub max_verts_per_poly: u8,
+    pub(crate) max_verts_per_poly: u8,
+}
+
+impl NavMeshBakeSettings2D {
+    /// The most vertices one navmesh polygon has.
+    pub fn max_verts_per_poly(&self) -> u8 {
+        self.max_verts_per_poly
+    }
+
+    /// These settings with polygons of up to `value` vertices, which must be
+    /// at least 3.
+    pub fn with_max_verts_per_poly(mut self, value: u8) -> Result<Self, BakeError2D> {
+        self.max_verts_per_poly = value;
+        self.check()?;
+        Ok(self)
+    }
+
+    /// A settings file can hold any number, so a bake checks as well.
+    fn check(&self) -> Result<(), BakeError2D> {
+        if self.max_verts_per_poly < 3 {
+            return Err(BakeError2D::InvalidSettings("max_verts_per_poly must be at least 3"));
+        }
+        Ok(())
+    }
 }
 
 impl Default for NavMeshBakeSettings2D {
@@ -26,6 +50,7 @@ impl Default for NavMeshBakeSettings2D {
 
 /// Why a [`NavMesh2D`](crate::nav_mesh::NavMesh2D) could not be built.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum BakeError2D {
     /// No polygon was given.
     #[error("no walkable area")]
@@ -75,13 +100,13 @@ impl NavMeshBuilder2D {
     }
 
     pub fn add_outline(&mut self, points: &[Vector2], area: NavAreaId) {
-        self.add_filtered_outline(glam_slice(points), area, &[]);
+        self.add_filtered_outline(glam_slice(points), area.value(), &[]);
     }
 
-    pub(crate) fn add_filtered_outline(&mut self, points: &[Vec2], area: NavAreaId, agents: &[NavAgentTypeId]) {
+    pub(crate) fn add_filtered_outline(&mut self, points: &[Vec2], area: u8, agents: &[NavAgentTypeId]) {
         self.outlines.push(Outline {
             points: points.to_vec(),
-            area: area.0,
+            area,
             agent_type_ids: agents.to_vec(),
         });
     }
@@ -115,10 +140,7 @@ impl NavMeshBuilder2D {
 
     pub(crate) fn add_source(&mut self, source: &NavMeshSource2D, transform: Affine2) {
         for outline in &source.outlines {
-            self.add_outline(
-                script_slice(&transform_points(&outline.points, transform)),
-                NavAreaId(outline.area),
-            );
+            self.add_filtered_outline(&transform_points(&outline.points, transform), outline.area, &[]);
         }
         for points in &source.obstructions {
             self.add_obstacle_polygon(script_slice(&transform_points(points, transform)));
@@ -135,9 +157,7 @@ impl NavMeshBuilder2D {
         agent_type: &AgentType,
         settings: &NavMeshBakeSettings2D,
     ) -> Result<NavMesh2D, BakeError2D> {
-        if settings.max_verts_per_poly < 3 {
-            return Err(BakeError2D::InvalidSettings("max_verts_per_poly must be at least 3"));
-        }
+        settings.check()?;
         if !agent_type.radius.is_finite() || agent_type.radius < 0.0 {
             return Err(BakeError2D::InvalidSettings(
                 "agent radius must be finite and non-negative",

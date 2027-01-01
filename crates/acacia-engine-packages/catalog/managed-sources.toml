@@ -1507,6 +1507,7 @@ files = [
   "Navigation2D/NavMeshAgent2D.cs",
   "Enablement/NavMeshAgent2D.g.cs",
   "Navigation2D/NavMeshHit2D.cs",
+  "Navigation2D/NavRaycastHit2D.cs",
   "Navigation2D/ObstacleShape2DKind.cs",
   "Navigation2D/ObstacleShape2D.cs",
   "Navigation2D/NavMeshObstacle2D.cs",
@@ -1522,6 +1523,11 @@ requirements = [["acacia-navigation"]]
 files = [
   "Navigation/NavDebugFlags.cs",
   "Navigation/NavAgentTypeId.cs",
+  "Navigation/NavAgentError.cs",
+  "Navigation/NavAgentException.cs",
+  "Navigation/NavObstacleError.cs",
+  "Navigation/NavObstacleException.cs",
+  "Navigation/NavRaycastReason.cs",
   "Navigation/NavAreaCosts.cs",
   "Navigation/NavAreaId.cs",
   "Navigation/NavigationErrorCodes.cs",
@@ -1549,11 +1555,13 @@ files = [
   "Navigation3D/TileRetryPolicy.cs",
   "Navigation3D/TiledNavMesh.cs",
   "Navigation3D/TiledPoly.cs",
+  "Navigation3D/TiledNavMeshHit.cs",
   "Navigation3D/TiledNavMeshQuery.cs",
   "Navigation3D/NavigationWorld3D.cs",
   "Navigation3D/NavMeshAgent3D.cs",
   "Enablement/NavMeshAgent3D.g.cs",
   "Navigation3D/NavMeshHit3D.cs",
+  "Navigation3D/NavRaycastHit3D.cs",
   "Navigation3D/ObstacleShape3DKind.cs",
   "Navigation3D/ObstacleShape3D.cs",
   "Navigation3D/NavMeshObstacle3D.cs",
@@ -1562,6 +1570,9 @@ files = [
   "Enablement/NavMeshSurface3D.g.cs",
   "Navigation3D/NavPath3D.cs",
   "Navigation3D/OffMeshLink.cs",
+  "Navigation3D/OffMeshLinkData.cs",
+  "Navigation3D/OffMeshLinkError.cs",
+  "Navigation3D/OffMeshLinkException.cs",
 ]
 
 [[projects.groups]]
@@ -1751,17 +1762,6 @@ files = [
 ]
 
 [[projects.groups]]
-requirements = [["acacia-physics2d"]]
-files = [
-  "Physics2D/TriggerEvent2D.cs",
-  "Physics2D/JointBrokenEvent2D.cs",
-  "Physics2D/CollisionEvent2D.cs",
-  "Physics2D/CharacterController2D.cs",
-  "Enablement/CharacterController2D.g.cs",
-  "Physics2D/Collider2D.cs",
-  "Physics2D/ColliderShape2D.cs",
-  "Enablement/Collider2D.g.cs",
-[[projects.groups]]
 requirements = [["acacia-physics2d", "acacia-physics3d"]]
 files = [
   "Physics/CharacterControllerError.cs",
@@ -1776,6 +1776,17 @@ files = [
   "Physics/RigidbodyException.cs",
 ]
 
+[[projects.groups]]
+requirements = [["acacia-physics2d"]]
+files = [
+  "Physics2D/TriggerEvent2D.cs",
+  "Physics2D/JointBrokenEvent2D.cs",
+  "Physics2D/CollisionEvent2D.cs",
+  "Physics2D/CharacterController2D.cs",
+  "Enablement/CharacterController2D.g.cs",
+  "Physics2D/Collider2D.cs",
+  "Physics2D/ColliderShape2D.cs",
+  "Enablement/Collider2D.g.cs",
   "Physics2D/Joint2D.cs",
   "Physics2D/JointKind2D.cs",
   "Enablement/Joint2D.g.cs",
@@ -3757,6 +3768,12 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-navigation2d"], ["acacia-navigation3d"]]
+files = [
+  "NavigationComponentTests.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-navigation2d"]]
 files = [
   "NavMeshBuilder2DTests.cs",
@@ -3884,6 +3901,12 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-cloth"], ["acacia-physics2d"], ["acacia-physics3d"]]
+files = [
+  "PhysicsExceptionTests.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-physics2d"]]
 files = [
   "Collider2DTests.cs",
@@ -3898,12 +3921,6 @@ files = [
   "Joint3DTests.cs",
   "PhysicsTransactionHandler.cs",
   "ScriptReferenceTransactionPacketTests.Physics3D.cs",
-]
-
-[[projects.groups]]
-requirements = [["acacia-cloth"], ["acacia-physics2d"], ["acacia-physics3d"]]
-files = [
-  "PhysicsExceptionTests.cs",
 ]
 
 [[projects.groups]]

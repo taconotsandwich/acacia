@@ -10,6 +10,7 @@ use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::settings::NavigationSettings;
 use glam::Affine3A;
 
+use crate::NavMeshAgent3D;
 use crate::bake::{
     BakeError3D, BakeHandle, BakeProgressCallback, NavMeshBakeSettings3D, NavMeshBuilder3D, TiledBakeOutput,
 };
@@ -30,6 +31,12 @@ use crate::tiled_streaming::{StreamingTickResult, TileSource, TileStreamingPolic
 /// The `PreRender` set that warns once per active [`crate::NavMeshSurface3D`]
 /// that settles with no navigation source geometry.
 pub const CHECK_EMPTY_NAV_SURFACES_3D_SET: &str = CHECK_EMPTY_SURFACES_SET;
+
+/// An empty navigation world: no navmesh loaded, the built-in area costs and
+/// the default agent type.
+pub fn navigation_world_3d() -> NavigationWorld3D {
+    NavigationWorld3D::new()
+}
 
 pub fn bake_scene(world: &mut World, agent_type_id: NavAgentTypeId) -> Result<(), BakeError3D> {
     NavigationWorld3D::bake_scene(world, agent_type_id)
@@ -178,4 +185,22 @@ pub fn tiled_set_streaming_policy(tiled: &TiledNavMesh, policy: TileStreamingPol
 
 pub fn tiled_tick_streaming(tiled: &TiledNavMesh, runtime: &tokio::runtime::Handle) -> StreamingTickResult {
     tiled.tick_streaming(runtime)
+}
+
+/// `pose`, the local pose of `entity`, moved to the walkable point nearest to
+/// `position`, or nothing when `agent_type_id` has no navmesh or no walkable
+/// point near `position`.
+pub fn warp_pose(
+    world: &World,
+    entity: Entity,
+    agent_type_id: NavAgentTypeId,
+    pose: acacia_ecs::Transform3D,
+    position: acacia_core::Vector3,
+) -> Option<acacia_ecs::Transform3D> {
+    crate::warp::warp_pose(world, entity, agent_type_id, pose, position)
+}
+
+/// Clear the destination, path and speed of an agent that a warp moved.
+pub fn stop_after_warp(agent: &mut NavMeshAgent3D) {
+    agent.stop_after_warp();
 }

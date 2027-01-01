@@ -17,10 +17,10 @@ fn an_enabled_overlay_draws_the_loaded_nav_mesh_at_z_zero() {
         Vec2::new(3.0, 4.0),
         Vec2::new(1.0, 4.0),
     ];
-    let nav_mesh = NavMesh2D::from_convex_polygons(NavAgentTypeId(0), &[(square, 0)]).expect("valid square");
+    let nav_mesh = NavMesh2D::from_convex_polygons(NavAgentTypeId::new(0), &[(square, 0)]).expect("valid square");
     acacia_navigation2d::engine::load_nav_mesh(
         &mut app.world.resource_mut::<NavigationWorld2D>(),
-        NavAgentTypeId(0),
+        NavAgentTypeId::new(0),
         nav_mesh,
     );
     let mut config = app.world.resource_mut::<NavDebugConfig>();

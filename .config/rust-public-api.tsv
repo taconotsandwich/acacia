@@ -6493,18 +6493,50 @@ acacia-mesh	Acacia.Engine	method	Mesh	bounds	self	script
 acacia-mesh	Acacia.Engine	method	Mesh	index_count	self	script
 acacia-mesh	Acacia.Engine	method	Mesh	vertex_count	self	script
 acacia-mesh	Acacia.Engine	struct	Mesh			script
+acacia-navigation	Acacia.Engine	const	NavAreaId	JUMP		script
+acacia-navigation	Acacia.Engine	const	NavAreaId	NOT_WALKABLE		script
+acacia-navigation	Acacia.Engine	const	NavAreaId	WALKABLE		script
+acacia-navigation	Acacia.Engine	data_enum	NavAgentError			script
+acacia-navigation	Acacia.Engine	data_enum	NavObstacleError			script
+acacia-navigation	Acacia.Engine	enum	AreaCostError			script
+acacia-navigation	Acacia.Engine	enum	NavRaycastReason			script
+acacia-navigation	Acacia.Engine	method	NavAgentTypeId	new	assoc	script
+acacia-navigation	Acacia.Engine	method	NavAgentTypeId	value	self	script
 acacia-navigation	Acacia.Engine	method	NavAreaCosts	get	self	script
-acacia-navigation	Acacia.Engine	method	NavAreaCosts	set	self	script
+acacia-navigation	Acacia.Engine	method	NavAreaCosts	set	self|fallible	script
+acacia-navigation	Acacia.Engine	method	NavAreaId	new	assoc|fallible	script
+acacia-navigation	Acacia.Engine	method	NavAreaId	value	self	script
 acacia-navigation	Acacia.Engine	struct	NavAgentTypeId			script
 acacia-navigation	Acacia.Engine	struct	NavAreaCosts			script
 acacia-navigation	Acacia.Engine	struct	NavAreaId			script
+acacia-navigation	Acacia.Engine	variant	AreaCostError	AreaOutOfRange	unit	script
+acacia-navigation	Acacia.Engine	variant	AreaCostError	InvalidCost	unit	script
+acacia-navigation	Acacia.Engine	variant	NavAgentError	InvalidAcceleration	data	script
+acacia-navigation	Acacia.Engine	variant	NavAgentError	InvalidAngularSpeed	data	script
+acacia-navigation	Acacia.Engine	variant	NavAgentError	InvalidAvoidancePriority	data	script
+acacia-navigation	Acacia.Engine	variant	NavAgentError	InvalidRadius	data	script
+acacia-navigation	Acacia.Engine	variant	NavAgentError	InvalidSpeed	data	script
+acacia-navigation	Acacia.Engine	variant	NavAgentError	InvalidStoppingDistance	data	script
+acacia-navigation	Acacia.Engine	variant	NavAgentError	MissingAgent	unit	script
+acacia-navigation	Acacia.Engine	variant	NavAgentError	NotFinite	data	script
+acacia-navigation	Acacia.Engine	variant	NavAgentError	WorldInUse	unit	script
+acacia-navigation	Acacia.Engine	variant	NavObstacleError	InvalidCarveMoveThreshold	data	script
+acacia-navigation	Acacia.Engine	variant	NavObstacleError	InvalidShape	data	script
+acacia-navigation	Acacia.Engine	variant	NavObstacleError	MissingObstacle	unit	script
+acacia-navigation	Acacia.Engine	variant	NavRaycastReason	Edge	unit	script
+acacia-navigation	Acacia.Engine	variant	NavRaycastReason	NoNavMesh	unit	script
+acacia-navigation	Acacia.Engine	variant	NavRaycastReason	StartOffMesh	unit	script
+acacia-navigation2d	Acacia.Engine	data_enum	BakeError2D			script
 acacia-navigation2d	Acacia.Engine	data_enum	ObstacleShape2D			script
-acacia-navigation2d	Acacia.Engine	field	NavMeshBakeSettings2D	max_verts_per_poly		script
 acacia-navigation2d	Acacia.Engine	field	NavMeshHit2D	area		script
 acacia-navigation2d	Acacia.Engine	field	NavMeshHit2D	distance		script
 acacia-navigation2d	Acacia.Engine	field	NavMeshHit2D	normal		script
 acacia-navigation2d	Acacia.Engine	field	NavMeshHit2D	polygon_index		script
 acacia-navigation2d	Acacia.Engine	field	NavMeshHit2D	position		script
+acacia-navigation2d	Acacia.Engine	field	NavRaycastHit2D	distance		script
+acacia-navigation2d	Acacia.Engine	field	NavRaycastHit2D	normal		script
+acacia-navigation2d	Acacia.Engine	field	NavRaycastHit2D	point		script
+acacia-navigation2d	Acacia.Engine	field	NavRaycastHit2D	reason		script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	acceleration	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	agent_type_id	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	angular_speed	self	script
@@ -6515,36 +6547,38 @@ acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	desired_velocity	self	sc
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	destination	self|fallible	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	has_path	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	has_reached_destination	self	script
-acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	move_by	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	move_by	self|fallible	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	path	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	path_generation	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	path_pending	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	radius	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	remaining_distance	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	reset_path	self	script
-acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_acceleration	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_acceleration	self|fallible	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_agent_type_id	self	script
-acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_angular_speed	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_angular_speed	self|fallible	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_auto_braking	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_avoidance_enabled	self	script
-acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_avoidance_priority	self	script
-acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_destination	self	script
-acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_radius	self	script
-acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_speed	self	script
-acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_stopping_distance	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_avoidance_priority	self|fallible	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_destination	self|fallible	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_radius	self|fallible	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_speed	self|fallible	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_stopping_distance	self|fallible	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	speed	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	stopping_distance	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	velocity	self	script
-acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	warp	self	script
-acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_acceleration	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	warp	assoc|fallible	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_acceleration	self|fallible	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_agent_type_id	self	script
-acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_angular_speed	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_angular_speed	self|fallible	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_auto_braking	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_avoidance_enabled	self	script
-acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_avoidance_priority	self	script
-acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_radius	self	script
-acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_speed	self	script
-acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_stopping_distance	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_avoidance_priority	self|fallible	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_radius	self|fallible	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_speed	self|fallible	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_stopping_distance	self|fallible	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshBakeSettings2D	max_verts_per_poly	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshBakeSettings2D	with_max_verts_per_poly	self|fallible	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshBuilder2D	add_obstacle_box	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshBuilder2D	add_obstacle_circle	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshBuilder2D	add_obstacle_polygon	self	script
@@ -6555,12 +6589,12 @@ acacia-navigation2d	Acacia.Engine	method	NavMeshBuilder2D	new	assoc	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshObstacle2D	carve	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshObstacle2D	carve_move_threshold	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshObstacle2D	set_carve	self	script
-acacia-navigation2d	Acacia.Engine	method	NavMeshObstacle2D	set_carve_move_threshold	self	script
-acacia-navigation2d	Acacia.Engine	method	NavMeshObstacle2D	set_shape	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshObstacle2D	set_carve_move_threshold	self|fallible	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshObstacle2D	set_shape	self|fallible	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshObstacle2D	shape	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshObstacle2D	with_carve	self	script
-acacia-navigation2d	Acacia.Engine	method	NavMeshObstacle2D	with_carve_move_threshold	self	script
-acacia-navigation2d	Acacia.Engine	method	NavMeshObstacle2D	with_shape	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshObstacle2D	with_carve_move_threshold	self|fallible	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshObstacle2D	with_shape	self|fallible	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshSurface2D	agent_type_ids	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshSurface2D	area_override	self|fallible	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshSurface2D	collect_children	self	script
@@ -6583,61 +6617,73 @@ acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	find_path_async	self	
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	is_reachable	self	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	loaded_agent_types	self	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	nav_mesh_generation	self	script
-acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	new	assoc	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	raycast	self|fallible	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	sample_position	self|fallible	script
+acacia-navigation2d	Acacia.Engine	method	ObstacleShape2D	box_shape	assoc	script
+acacia-navigation2d	Acacia.Engine	method	ObstacleShape2D	circle	assoc	script
 acacia-navigation2d	Acacia.Engine	method	PathHandle2D	is_complete	self	script
 acacia-navigation2d	Acacia.Engine	method	PathHandle2D	try_take	self|fallible	script
 acacia-navigation2d	Acacia.Engine	struct	NavMeshAgent2D			script
-acacia-navigation2d	Acacia.Engine	struct	NavMeshBakeSettings2D		pub_fields=max_verts_per_poly	script
+acacia-navigation2d	Acacia.Engine	struct	NavMeshBakeSettings2D			script
 acacia-navigation2d	Acacia.Engine	struct	NavMeshBuilder2D			script
 acacia-navigation2d	Acacia.Engine	struct	NavMeshHit2D		pub_fields=position,normal,distance,polygon_index,area	script
 acacia-navigation2d	Acacia.Engine	struct	NavMeshObstacle2D			script
 acacia-navigation2d	Acacia.Engine	struct	NavMeshSurface2D			script
+acacia-navigation2d	Acacia.Engine	struct	NavRaycastHit2D		pub_fields=point,normal,distance,reason	script
 acacia-navigation2d	Acacia.Engine	struct	NavigationWorld2D			script
 acacia-navigation2d	Acacia.Engine	struct	PathHandle2D			script
 acacia-navigation2d	Acacia.Engine	type_alias	NavPath2D		alias_of=acacia-navigation::NavPath|alias_kind=struct	script
+acacia-navigation2d	Acacia.Engine	variant	BakeError2D	InvalidPolygon	data	script
+acacia-navigation2d	Acacia.Engine	variant	BakeError2D	InvalidSettings	data	script
+acacia-navigation2d	Acacia.Engine	variant	BakeError2D	NoWalkableArea	unit	script
+acacia-navigation2d	Acacia.Engine	variant	BakeError2D	UnknownAgentType	data	script
 acacia-navigation2d	Acacia.Engine	variant	ObstacleShape2D	Box	data	script
 acacia-navigation2d	Acacia.Engine	variant	ObstacleShape2D	Circle	data	script
+acacia-navigation2d	Acacia.Engine	variant_field	BakeError2D::InvalidPolygon	index		script
 acacia-navigation2d	Acacia.Engine	variant_field	ObstacleShape2D::Box	half_extents		script
 acacia-navigation2d	Acacia.Engine	variant_field	ObstacleShape2D::Circle	radius		script
 acacia-navigation3d	Acacia.Engine	const	BakeProgress	STAGE_COUNT		script
 acacia-navigation3d	Acacia.Engine	data_enum	AreaModifierShape			script
+acacia-navigation3d	Acacia.Engine	data_enum	BakeError3D			script
 acacia-navigation3d	Acacia.Engine	data_enum	ObstacleShape3D			script
+acacia-navigation3d	Acacia.Engine	data_enum	OffMeshLinkError			script
 acacia-navigation3d	Acacia.Engine	enum	BakeStage			script
 acacia-navigation3d	Acacia.Engine	field	BakeAreaModifier	area		script
+acacia-navigation3d	Acacia.Engine	field	BakeAreaModifier	position		script
+acacia-navigation3d	Acacia.Engine	field	BakeAreaModifier	rotation		script
 acacia-navigation3d	Acacia.Engine	field	BakeAreaModifier	shape		script
-acacia-navigation3d	Acacia.Engine	field	BakeAreaModifier	transform_pos		script
-acacia-navigation3d	Acacia.Engine	field	BakeAreaModifier	transform_rot		script
+acacia-navigation3d	Acacia.Engine	field	BakeObstacle	position		script
+acacia-navigation3d	Acacia.Engine	field	BakeObstacle	rotation		script
 acacia-navigation3d	Acacia.Engine	field	BakeObstacle	shape		script
-acacia-navigation3d	Acacia.Engine	field	BakeObstacle	transform		script
 acacia-navigation3d	Acacia.Engine	field	BakeProgress	fraction		script
 acacia-navigation3d	Acacia.Engine	field	BakeProgress	stage		script
 acacia-navigation3d	Acacia.Engine	field	BakeSurface	area_override		script
 acacia-navigation3d	Acacia.Engine	field	BakeSurface	indices		script
 acacia-navigation3d	Acacia.Engine	field	BakeSurface	vertices		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshBakeSettings3D	bounds		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshBakeSettings3D	cell_height		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshBakeSettings3D	cell_size		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshBakeSettings3D	detail_sample_distance		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshBakeSettings3D	detail_sample_max_error		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshBakeSettings3D	max_edge_length		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshBakeSettings3D	max_simplification_error		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshBakeSettings3D	max_verts_per_poly		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshBakeSettings3D	merge_region_area		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshBakeSettings3D	min_region_area		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshBakeSettings3D	two_sided_surfaces		script
 acacia-navigation3d	Acacia.Engine	field	NavMeshHit3D	area		script
 acacia-navigation3d	Acacia.Engine	field	NavMeshHit3D	distance		script
 acacia-navigation3d	Acacia.Engine	field	NavMeshHit3D	normal		script
 acacia-navigation3d	Acacia.Engine	field	NavMeshHit3D	polygon_index		script
 acacia-navigation3d	Acacia.Engine	field	NavMeshHit3D	position		script
+acacia-navigation3d	Acacia.Engine	field	NavRaycastHit3D	distance		script
+acacia-navigation3d	Acacia.Engine	field	NavRaycastHit3D	normal		script
+acacia-navigation3d	Acacia.Engine	field	NavRaycastHit3D	point		script
+acacia-navigation3d	Acacia.Engine	field	NavRaycastHit3D	reason		script
 acacia-navigation3d	Acacia.Engine	field	TileCoord	x		script
 acacia-navigation3d	Acacia.Engine	field	TileCoord	z		script
+acacia-navigation3d	Acacia.Engine	field	TiledNavMeshHit	distance		script
+acacia-navigation3d	Acacia.Engine	field	TiledNavMeshHit	poly		script
+acacia-navigation3d	Acacia.Engine	field	TiledNavMeshHit	position		script
 acacia-navigation3d	Acacia.Engine	field	TiledPoly	poly		script
 acacia-navigation3d	Acacia.Engine	field	TiledPoly	tile		script
+acacia-navigation3d	Acacia.Engine	method	AreaModifierShape	box_shape	assoc	script
+acacia-navigation3d	Acacia.Engine	method	AreaModifierShape	sphere	assoc	script
 acacia-navigation3d	Acacia.Engine	method	BakeAreaModifier	from_bounds	assoc	script
+acacia-navigation3d	Acacia.Engine	method	BakeAreaModifier	new	assoc	script
+acacia-navigation3d	Acacia.Engine	method	BakeObstacle	new	assoc	script
 acacia-navigation3d	Acacia.Engine	method	BakeProgress	for_stage	assoc	script
+acacia-navigation3d	Acacia.Engine	method	BakeSurface	new	assoc	script
+acacia-navigation3d	Acacia.Engine	method	BakeSurface	with_area_override	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	acceleration	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	agent_type_id	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	angular_speed	self	script
@@ -6652,36 +6698,58 @@ acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	has_path	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	has_reached_destination	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	is_on_off_mesh_link	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	last_tiled_generation	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	move_by	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	move_by	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	path	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	path_generation	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	path_pending	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	radius	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	remaining_distance	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	reset_path	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_acceleration	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_acceleration	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_agent_type_id	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_angular_speed	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_angular_speed	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_auto_braking	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_avoidance_enabled	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_avoidance_priority	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_destination	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_radius	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_speed	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_stopping_distance	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_avoidance_priority	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_destination	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_radius	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_speed	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_stopping_distance	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	speed	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	stopping_distance	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	velocity	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	warp	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_acceleration	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	warp	assoc|fallible	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_acceleration	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_agent_type_id	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_angular_speed	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_angular_speed	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_auto_braking	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_avoidance_enabled	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_avoidance_priority	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_radius	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_speed	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_stopping_distance	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_avoidance_priority	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_radius	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_speed	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_stopping_distance	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshBakeSettings3D	bounds	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshBakeSettings3D	cell_height	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshBakeSettings3D	cell_size	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshBakeSettings3D	detail_sample_distance	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshBakeSettings3D	detail_sample_max_error	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshBakeSettings3D	max_edge_length	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshBakeSettings3D	max_simplification_error	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshBakeSettings3D	max_verts_per_poly	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshBakeSettings3D	merge_region_area	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshBakeSettings3D	min_region_area	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshBakeSettings3D	two_sided_surfaces	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshBakeSettings3D	with_bounds	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshBakeSettings3D	with_cell_height	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshBakeSettings3D	with_cell_size	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshBakeSettings3D	with_detail_sample_distance	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshBakeSettings3D	with_detail_sample_max_error	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshBakeSettings3D	with_max_edge_length	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshBakeSettings3D	with_max_simplification_error	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshBakeSettings3D	with_max_verts_per_poly	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshBakeSettings3D	with_merge_region_area	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshBakeSettings3D	with_min_region_area	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshBakeSettings3D	with_two_sided_surfaces	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	add_area_modifier	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	add_obstacle	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	add_obstacle_box	self	script
@@ -6693,12 +6761,12 @@ acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	new	assoc	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshObstacle3D	carve	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshObstacle3D	carve_move_threshold	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshObstacle3D	set_carve	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshObstacle3D	set_carve_move_threshold	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshObstacle3D	set_shape	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshObstacle3D	set_carve_move_threshold	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshObstacle3D	set_shape	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshObstacle3D	shape	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshObstacle3D	with_carve	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshObstacle3D	with_carve_move_threshold	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshObstacle3D	with_shape	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshObstacle3D	with_carve_move_threshold	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshObstacle3D	with_shape	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshSurface3D	agent_type_ids	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshSurface3D	area_override	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshSurface3D	collect_children	self	script
@@ -6720,23 +6788,30 @@ acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	find_path_async	self	
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	is_reachable	self	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	loaded_agent_types	self	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	nav_mesh_generation	self	script
-acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	new	assoc	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	raycast	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	register_tiled_nav_mesh	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	sample_position	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	unregister_tiled_nav_mesh	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	ObstacleShape3D	box_shape	assoc	script
+acacia-navigation3d	Acacia.Engine	method	ObstacleShape3D	cylinder	assoc	script
 acacia-navigation3d	Acacia.Engine	method	OffMeshLink	area	self	script
 acacia-navigation3d	Acacia.Engine	method	OffMeshLink	bidirectional	self	script
 acacia-navigation3d	Acacia.Engine	method	OffMeshLink	end	self	script
+acacia-navigation3d	Acacia.Engine	method	OffMeshLink	set_area	self	script
+acacia-navigation3d	Acacia.Engine	method	OffMeshLink	set_bidirectional	self	script
+acacia-navigation3d	Acacia.Engine	method	OffMeshLink	set_end	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	OffMeshLink	set_start	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	OffMeshLink	set_tag	self	script
+acacia-navigation3d	Acacia.Engine	method	OffMeshLink	set_width	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	OffMeshLink	start	self	script
 acacia-navigation3d	Acacia.Engine	method	OffMeshLink	tag	self	script
 acacia-navigation3d	Acacia.Engine	method	OffMeshLink	width	self	script
 acacia-navigation3d	Acacia.Engine	method	OffMeshLink	with_area	self	script
 acacia-navigation3d	Acacia.Engine	method	OffMeshLink	with_bidirectional	self	script
-acacia-navigation3d	Acacia.Engine	method	OffMeshLink	with_end	self	script
-acacia-navigation3d	Acacia.Engine	method	OffMeshLink	with_start	self	script
+acacia-navigation3d	Acacia.Engine	method	OffMeshLink	with_end	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	OffMeshLink	with_start	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	OffMeshLink	with_tag	self	script
-acacia-navigation3d	Acacia.Engine	method	OffMeshLink	with_width	self	script
+acacia-navigation3d	Acacia.Engine	method	OffMeshLink	with_width	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	PathHandle3D	is_complete	self	script
 acacia-navigation3d	Acacia.Engine	method	PathHandle3D	try_take	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	TileCoord	from_world	assoc	script
@@ -6760,29 +6835,38 @@ acacia-navigation3d	Acacia.Engine	method	TiledNavMeshQuery	area_cost	self	script
 acacia-navigation3d	Acacia.Engine	method	TiledNavMeshQuery	find_nearest_poly	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	TiledNavMeshQuery	find_path	self	script
 acacia-navigation3d	Acacia.Engine	method	TiledNavMeshQuery	new	assoc	script
-acacia-navigation3d	Acacia.Engine	method	TiledNavMeshQuery	set_area_cost	self	script
+acacia-navigation3d	Acacia.Engine	method	TiledNavMeshQuery	raycast	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	TiledNavMeshQuery	set_area_cost	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	TiledNavMeshQuery	tiled	self	script
-acacia-navigation3d	Acacia.Engine	struct	BakeAreaModifier		pub_fields=area,shape,transform_pos,transform_rot	script
-acacia-navigation3d	Acacia.Engine	struct	BakeObstacle		pub_fields=shape,transform	script
+acacia-navigation3d	Acacia.Engine	method	TiledNavMeshQuery	with_costs	assoc	script
+acacia-navigation3d	Acacia.Engine	struct	BakeAreaModifier		pub_fields=area,shape,position,rotation	script
+acacia-navigation3d	Acacia.Engine	struct	BakeObstacle		pub_fields=shape,position,rotation	script
 acacia-navigation3d	Acacia.Engine	struct	BakeProgress		pub_fields=stage,fraction	script
 acacia-navigation3d	Acacia.Engine	struct	BakeSurface		pub_fields=vertices,indices,area_override	script
 acacia-navigation3d	Acacia.Engine	struct	NavMeshAgent3D			script
-acacia-navigation3d	Acacia.Engine	struct	NavMeshBakeSettings3D		pub_fields=cell_size,cell_height,min_region_area,merge_region_area,max_edge_length,max_simplification_error,max_verts_per_poly,detail_sample_distance,detail_sample_max_error,bounds,two_sided_surfaces	script
+acacia-navigation3d	Acacia.Engine	struct	NavMeshBakeSettings3D			script
 acacia-navigation3d	Acacia.Engine	struct	NavMeshBuilder3D			script
 acacia-navigation3d	Acacia.Engine	struct	NavMeshHit3D		pub_fields=position,normal,distance,polygon_index,area	script
 acacia-navigation3d	Acacia.Engine	struct	NavMeshObstacle3D			script
 acacia-navigation3d	Acacia.Engine	struct	NavMeshSurface3D			script
 acacia-navigation3d	Acacia.Engine	struct	NavMeshTile			script
+acacia-navigation3d	Acacia.Engine	struct	NavRaycastHit3D		pub_fields=point,normal,distance,reason	script
 acacia-navigation3d	Acacia.Engine	struct	NavigationWorld3D			script
 acacia-navigation3d	Acacia.Engine	struct	OffMeshLink			script
 acacia-navigation3d	Acacia.Engine	struct	PathHandle3D			script
 acacia-navigation3d	Acacia.Engine	struct	TileCoord		pub_fields=x,z	script
 acacia-navigation3d	Acacia.Engine	struct	TiledNavMesh			script
+acacia-navigation3d	Acacia.Engine	struct	TiledNavMeshHit		pub_fields=poly,position,distance	script
 acacia-navigation3d	Acacia.Engine	struct	TiledNavMeshQuery			script
 acacia-navigation3d	Acacia.Engine	struct	TiledPoly		pub_fields=tile,poly	script
 acacia-navigation3d	Acacia.Engine	type_alias	NavPath3D		alias_of=acacia-navigation::NavPath|alias_kind=struct	script
 acacia-navigation3d	Acacia.Engine	variant	AreaModifierShape	Box	data	script
 acacia-navigation3d	Acacia.Engine	variant	AreaModifierShape	Sphere	data	script
+acacia-navigation3d	Acacia.Engine	variant	BakeError3D	DegenerateInput	data	script
+acacia-navigation3d	Acacia.Engine	variant	BakeError3D	InternalError	data	script
+acacia-navigation3d	Acacia.Engine	variant	BakeError3D	InvalidSettings	data	script
+acacia-navigation3d	Acacia.Engine	variant	BakeError3D	NoGeometry	unit	script
+acacia-navigation3d	Acacia.Engine	variant	BakeError3D	UnknownAgentType	data	script
 acacia-navigation3d	Acacia.Engine	variant	BakeStage	BuildRegions	unit	script
 acacia-navigation3d	Acacia.Engine	variant	BakeStage	Complete	unit	script
 acacia-navigation3d	Acacia.Engine	variant	BakeStage	DetailMesh	unit	script
@@ -6791,8 +6875,12 @@ acacia-navigation3d	Acacia.Engine	variant	BakeStage	TraceContours	unit	script
 acacia-navigation3d	Acacia.Engine	variant	BakeStage	Voxelize	unit	script
 acacia-navigation3d	Acacia.Engine	variant	ObstacleShape3D	Box	data	script
 acacia-navigation3d	Acacia.Engine	variant	ObstacleShape3D	Cylinder	data	script
+acacia-navigation3d	Acacia.Engine	variant	OffMeshLinkError	InvalidWidth	data	script
+acacia-navigation3d	Acacia.Engine	variant	OffMeshLinkError	MissingLink	unit	script
+acacia-navigation3d	Acacia.Engine	variant	OffMeshLinkError	NotFinite	data	script
 acacia-navigation3d	Acacia.Engine	variant_field	AreaModifierShape::Box	half_extents		script
 acacia-navigation3d	Acacia.Engine	variant_field	AreaModifierShape::Sphere	radius		script
+acacia-navigation3d	Acacia.Engine	variant_field	BakeError3D::InvalidSettings	reason		script
 acacia-navigation3d	Acacia.Engine	variant_field	ObstacleShape3D::Box	half_extents		script
 acacia-navigation3d	Acacia.Engine	variant_field	ObstacleShape3D::Cylinder	height		script
 acacia-navigation3d	Acacia.Engine	variant_field	ObstacleShape3D::Cylinder	radius		script

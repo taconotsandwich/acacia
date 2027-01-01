@@ -1,6 +1,5 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
-using Acacia.Engine.Mathematics;
 using Acacia.Engine.Navigation;
 using Acacia.Engine.Navigation2D;
 using Acacia.Engine.Navigation3D;
@@ -62,7 +61,7 @@ public class NavMeshTests
     {
         var p = NavPath3D.Empty;
         Assert.True(p.IsEmpty);
-        Assert.Empty(p.Waypoints);
+        Assert.True(p.Waypoints.IsEmpty);
         Assert.Equal(0f, p.TotalLength);
         Assert.False(p.IsComplete);
     }
@@ -79,9 +78,9 @@ public class NavMeshTests
     }
 
     [Fact]
-    public void OffMeshLink_Constructor_Roundtrip()
+    public void OffMeshLinkData_Constructor_Roundtrip()
     {
-        var link = new OffMeshLink(
+        var link = new OffMeshLinkData(
             new Vector3(1, 2, 3),
             new Vector3(4, 5, 6),
             bidirectional: true,
@@ -98,85 +97,81 @@ public class NavMeshTests
     }
 
     [Fact]
-    public void NavMeshSurface3D_Defaults()
+    public void Shapes_Read_Their_Own_Dimensions_And_Default_To_A_Box()
     {
-        // We can't instantiate Component subclasses directly (the engine owns the
-        // entity-ref), but we can sanity-check the inspector defaults exposed.
-        var surface = new NavMeshSurface3D(new Entity());
-        Assert.Empty(surface.AgentTypeIds);
-        Assert.Null(surface.AreaOverride);
-        Assert.True(surface.CollectChildren);
+        Assert.Equal(ObstacleShape2D.Box(new Vector2(0.5f, 0.5f)), default);
+        Assert.Equal(new Vector2(0.5f, 0.5f), default(ObstacleShape2D).HalfExtents);
+        Assert.Equal(ObstacleShape2D.Default.GetHashCode(), ObstacleShape2D.Box(new Vector2(0.5f, 0.5f)).GetHashCode());
+        Assert.Throws<InvalidOperationException>(() => _ = default(ObstacleShape2D).Radius);
+        var circle = ObstacleShape2D.Circle(1.5f);
+        Assert.Equal(ObstacleShape2DKind.Circle, circle.Kind);
+        Assert.Equal(1.5f, circle.Radius);
+        Assert.Throws<InvalidOperationException>(() => _ = circle.HalfExtents);
+        Assert.NotEqual(ObstacleShape2D.Default, circle);
+        Assert.Equal(circle.GetHashCode(), ObstacleShape2D.Circle(1.5f).GetHashCode());
+
+        Assert.Equal(ObstacleShape3D.Box(new Vector3(0.5f, 0.5f, 0.5f)), default);
+        Assert.Equal(new Vector3(0.5f, 0.5f, 0.5f), default(ObstacleShape3D).HalfExtents);
+        Assert.Throws<InvalidOperationException>(() => _ = default(ObstacleShape3D).Radius);
+        Assert.Throws<InvalidOperationException>(() => _ = default(ObstacleShape3D).Height);
+        var cylinder = ObstacleShape3D.Cylinder(1.25f, 3.0f);
+        Assert.Equal(ObstacleShape3DKind.Cylinder, cylinder.Kind);
+        Assert.Equal(1.25f, cylinder.Radius);
+        Assert.Equal(3.0f, cylinder.Height);
+        Assert.Throws<InvalidOperationException>(() => _ = cylinder.HalfExtents);
+        Assert.NotEqual(ObstacleShape3D.Default, cylinder);
+        Assert.Equal(cylinder.GetHashCode(), ObstacleShape3D.Cylinder(1.25f, 3.0f).GetHashCode());
+
+        Assert.Equal(AreaModifierShape.Box(Vector3.One), default);
+        Assert.Equal(Vector3.One, default(AreaModifierShape).HalfExtents);
     }
 
     [Fact]
-    public void NavMeshObstacle2D_And_3D_Defaults_And_Shapes()
+    public void NavAreaId_Refuses_An_Area_Above_63()
     {
-        var obstacle2D = new NavMeshObstacle2D(new Entity());
-        Assert.Equal(ObstacleShape2D.Box(new Vector2(0.5f, 0.5f)), obstacle2D.Shape);
-        Assert.Equal(ObstacleShape2DKind.Box, obstacle2D.Shape.Kind);
-        Assert.Equal(new Vector2(0.5f, 0.5f), obstacle2D.Shape.HalfExtents);
-        Assert.Throws<InvalidOperationException>(() => _ = obstacle2D.Shape.Radius);
-        var circle2D = ObstacleShape2D.Circle(1.5f);
-        obstacle2D.Shape = circle2D;
-        Assert.Equal(ObstacleShape2DKind.Circle, obstacle2D.Shape.Kind);
-        Assert.Equal(1.5f, obstacle2D.Shape.Radius);
-        Assert.Throws<InvalidOperationException>(() => _ = obstacle2D.Shape.HalfExtents);
-        Assert.NotEqual(ObstacleShape2D.Default, circle2D);
-        Assert.Equal(circle2D.GetHashCode(), ObstacleShape2D.Circle(1.5f).GetHashCode());
-        Assert.True(obstacle2D.Carve);
-        Assert.Equal(0.1f, obstacle2D.CarveMoveThreshold);
-
-        var obstacle3D = new NavMeshObstacle3D(new Entity());
-        Assert.Equal(ObstacleShape3D.Box(new Vector3(0.5f, 0.5f, 0.5f)), obstacle3D.Shape);
-        Assert.Equal(ObstacleShape3DKind.Box, obstacle3D.Shape.Kind);
-        Assert.Equal(new Vector3(0.5f, 0.5f, 0.5f), obstacle3D.Shape.HalfExtents);
-        Assert.Throws<InvalidOperationException>(() => _ = obstacle3D.Shape.Radius);
-        Assert.Throws<InvalidOperationException>(() => _ = obstacle3D.Shape.Height);
-        var cylinder3D = ObstacleShape3D.Cylinder(1.25f, 3.0f);
-        obstacle3D.Shape = cylinder3D;
-        Assert.Equal(ObstacleShape3DKind.Cylinder, obstacle3D.Shape.Kind);
-        Assert.Equal(1.25f, obstacle3D.Shape.Radius);
-        Assert.Equal(3.0f, obstacle3D.Shape.Height);
-        Assert.Throws<InvalidOperationException>(() => _ = obstacle3D.Shape.HalfExtents);
-        Assert.NotEqual(ObstacleShape3D.Default, cylinder3D);
-        Assert.Equal(cylinder3D.GetHashCode(), ObstacleShape3D.Cylinder(1.25f, 3.0f).GetHashCode());
-        Assert.True(obstacle3D.Carve);
-        Assert.Equal(0.1f, obstacle3D.CarveMoveThreshold);
+        Assert.Equal((byte)63, new NavAreaId(63).Value);
+        Assert.Equal(NavAreaId.Walkable, default);
+        Assert.Equal(new NavAreaId(1), NavAreaId.NotWalkable);
+        Assert.Equal(new NavAreaId(2), NavAreaId.Jump);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new NavAreaId(64));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new NavAreaId(255));
     }
 
     [Fact]
-    public void NavMeshAgent3D_Config_Defaults()
+    public void Unset_Bake_Settings_Read_As_Their_Defaults()
     {
-        var agent = new NavMeshAgent3D(new Entity());
-        Assert.Equal(default(NavAgentTypeId), agent.AgentTypeId);
-        Assert.Equal(3.5f, agent.Speed);
-        Assert.Equal(120f * AcaciaMath.Deg2Rad, agent.AngularSpeed);
-        Assert.Equal(8.0f, agent.Acceleration);
-        Assert.Equal(0.1f, agent.StoppingDistance);
-        Assert.True(agent.AvoidanceEnabled);
-        Assert.Equal(50, agent.AvoidancePriority);
-        Assert.True(agent.AutoBraking);
+        NavMeshBakeSettings3D settings = default;
+        Assert.Equal((0.3f, 0.2f), (settings.CellSize, settings.CellHeight));
+        Assert.Equal((8, 20), (settings.MinRegionArea, settings.MergeRegionArea));
+        Assert.Equal((12f, 1.3f), (settings.MaxEdgeLength, settings.MaxSimplificationError));
+        Assert.Equal(6, settings.MaxVertsPerPoly);
+        Assert.Equal((6f, 1f), (settings.DetailSampleDistance, settings.DetailSampleMaxError));
+        Assert.False(settings.TwoSidedSurfaces);
+        Assert.Equal(6, default(NavMeshBakeSettings2D).MaxVertsPerPoly);
     }
 
     [Fact]
-    public void NavMeshAgent2D_AngularSpeed_Defaults_To_120_Degrees_Per_Second()
+    public void Bake_Settings_Refuse_What_A_Bake_Refuses()
     {
-        var agent = new NavMeshAgent2D(new Entity());
-        Assert.Equal(120f * AcaciaMath.Deg2Rad, agent.AngularSpeed);
-    }
-
-    [Fact]
-    public void NavAreaCosts_Get_OutOfRange_Throws()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Get(default, new NavAreaId(64)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Get(default, new NavAreaId(255)));
+        NavMeshBakeSettings3D settings = default;
+        Assert.Throws<ArgumentOutOfRangeException>(() => settings.CellSize = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => settings.CellHeight = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => settings.MinRegionArea = -1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => settings.MergeRegionArea = -1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => settings.MaxEdgeLength = -1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => settings.MaxSimplificationError = -1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => settings.MaxVertsPerPoly = 2);
+        Assert.Throws<ArgumentOutOfRangeException>(() => settings.MaxVertsPerPoly = 7);
+        Assert.Throws<ArgumentOutOfRangeException>(() => settings.DetailSampleDistance = -1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => settings.DetailSampleMaxError = float.PositiveInfinity);
+        NavMeshBakeSettings2D flat = default;
+        Assert.Throws<ArgumentOutOfRangeException>(() => flat.MaxVertsPerPoly = 2);
+        Assert.Throws<ArgumentOutOfRangeException>(() => flat.MaxVertsPerPoly = 256);
     }
 
     [Fact]
     public void NavAreaCosts_Set_InvalidInput_ThrowsBeforeNativeCall()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(default, new NavAreaId(64), 1.0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(default, new NavAreaId(255), 1.0f));
         Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(default, default, -1.0f));
         Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(default, default, float.NaN));
     }
@@ -185,20 +180,6 @@ public class NavMeshTests
     public void Navigation_Surface_Exposes_Public_API()
     {
         Assert.False(typeof(FfiNavMeshBakeSettings3D).IsPublic);
-    }
-
-    [Fact]
-    public void NavMeshAgent3D_Radius_Default_Is_HalfMeter()
-    {
-        var agent = new NavMeshAgent3D(new Entity());
-        Assert.Equal(0.5f, agent.Radius);
-    }
-
-    [Fact]
-    public void NavMeshAgent3D_Radius_Setter_Round_Trips()
-    {
-        var agent = new NavMeshAgent3D(new Entity()) { Radius = 1.25f };
-        Assert.Equal(1.25f, agent.Radius);
     }
 
     [Fact]
@@ -229,39 +210,15 @@ public class NavMeshTests
     }
 
     [Fact]
-    public void NavigationComponents_RejectInvalidAuthoringValues()
+    public void Shapes_Refuse_Dimensions_That_Are_Not_Positive()
     {
-        var agent = new NavMeshAgent3D(new Entity());
-        Assert.Throws<ArgumentOutOfRangeException>(() => agent.Speed = float.NaN);
-        Assert.Throws<ArgumentOutOfRangeException>(() => agent.AngularSpeed = -1f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => agent.Acceleration = float.PositiveInfinity);
-        Assert.Throws<ArgumentOutOfRangeException>(() => agent.StoppingDistance = -0.1f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => agent.Radius = float.NaN);
-        Assert.Throws<ArgumentOutOfRangeException>(() => agent.AvoidancePriority = 100);
-
-        var surface = new NavMeshSurface3D(new Entity());
-        Assert.Throws<ArgumentNullException>(() => surface.AgentTypeIds = null!);
-        surface.AgentTypeIds = new[] { new NavAgentTypeId(1) };
-        var ids = surface.AgentTypeIds;
-        ids[0] = new NavAgentTypeId(99);
-        Assert.Equal(new NavAgentTypeId(1), surface.AgentTypeIds[0]);
-        Assert.Throws<ArgumentOutOfRangeException>(() => surface.AreaOverride = new NavAreaId(64));
-        Assert.Throws<ArgumentOutOfRangeException>(() => surface.AreaOverride = new NavAreaId(255));
-
-        var obstacle2D = new NavMeshObstacle2D(new Entity());
-        Assert.Throws<ArgumentOutOfRangeException>(() => obstacle2D.Shape = default);
         Assert.Throws<ArgumentOutOfRangeException>(() => ObstacleShape2D.Box(new Vector2(1f, 0f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => ObstacleShape2D.Box(new Vector2(float.NaN, 1f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => ObstacleShape2D.Circle(0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => obstacle2D.CarveMoveThreshold = -0.1f);
-
-        var obstacle = new NavMeshObstacle3D(new Entity());
-        Assert.Throws<ArgumentOutOfRangeException>(() => obstacle.Shape = default);
         Assert.Throws<ArgumentOutOfRangeException>(() => ObstacleShape3D.Box(new Vector3(1f, 0f, 1f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => ObstacleShape3D.Box(new Vector3(1f, float.NaN, 1f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => ObstacleShape3D.Cylinder(0f, 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => ObstacleShape3D.Cylinder(1f, -1f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => obstacle.CarveMoveThreshold = -0.1f);
     }
 
     [Fact]
@@ -272,9 +229,9 @@ public class NavMeshTests
     }
 
     [Fact]
-    public void OffMeshLink_Tag_Roundtrip_For_Jump()
+    public void OffMeshLinkData_Tag_Roundtrip_For_Jump()
     {
-        var link = new OffMeshLink(new Vector3(0, 0, 0), new Vector3(5, 0, 0), bidirectional: false, tag: "jump");
+        var link = new OffMeshLinkData(new Vector3(0, 0, 0), new Vector3(5, 0, 0), bidirectional: false, tag: "jump");
         Assert.Equal("jump", link.Tag);
     }
 }

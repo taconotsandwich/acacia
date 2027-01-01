@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 /// Integer coordinate identifying a tile in the navigation plane.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct TileCoord {
     /// First navigation-plane tile index.
     pub x: i32,

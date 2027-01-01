@@ -1,17 +1,25 @@
 use acacia_core::{Entity, Vector3};
 use acacia_ecs::Transform3D;
-use acacia_ffi_abi::{Out, copy_truncating, query_out_slice};
+use acacia_ffi_abi::{ArgError, In, Out, copy_truncating, query_out_slice};
+use acacia_navigation_ffi::component::{FfiNavMeshAgent, read_settings, write_settings};
 use acacia_navigation_ffi::query::{
     agent_move, agent_mutate, agent_set_destination, read_agent_bool, read_agent_f32, read_agent_option,
     read_agent_out, read_agent_path,
 };
-use acacia_navigation_ffi::status::{ERROR_INVALID_ARG, ERROR_NO_WORLD, TRUNCATED};
-use acacia_navigation3d::NavMeshAgent3D;
+use acacia_navigation_ffi::status::{ERROR_INVALID_ARG, ERROR_NO_WORLD, TRUNCATED, ffi_bool};
+use acacia_navigation3d::{NavMeshAgent3D, engine};
+use acacia_scripting_core::checked_write::read_component_with;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::read_world as with_world;
-use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
+use acacia_scripting_core::ffi::access::read_world;
+use acacia_scripting_core::ffi::transform3d::local::{acacia_transform3d_get, acacia_transform3d_teleport};
+use acacia_scripting_core::{FfiEntity, FfiQuat, FfiTransform3D, FfiVec3, StatusCode, report};
+
+use crate::off_mesh_link::link_to_ffi;
 
 const MISSING_AGENT: &str = "entity has no NavMeshAgent3D";
+const AGENT_OVERLAY_KEY: &str = "NavMeshAgent3D";
+
+acacia_navigation_ffi::nav_agent_settings!(NavMeshAgent3D);
 
 pub(crate) fn vec3_from_ffi(v: FfiVec3) -> Vector3 {
     Vector3::new(v.x, v.y, v.z)
@@ -35,6 +43,21 @@ pub struct FfiOffMeshLinkData {
     pub tag_len: u32,
 }
 
+/// Copy the settings of the entity's NavMeshAgent3D into `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav_agent3d_get(entity: FfiEntity, out: Out<'_, FfiNavMeshAgent>) -> StatusCode {
+    acacia_ffi_abi::guard(|| read_settings(entity, AGENT_OVERLAY_KEY, MISSING_AGENT, out, agent_to_ffi))
+}
+
+/// Overwrite the settings of the entity's NavMeshAgent3D, or change nothing when one
+/// of them is out of its range. Its destination and path stay.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav_agent3d_set(entity: FfiEntity, data: In<'_, FfiNavMeshAgent>) -> StatusCode {
+    acacia_ffi_abi::guard(|| write_settings(entity, AGENT_OVERLAY_KEY, MISSING_AGENT, data, write_agent))
+}
+
 /// Set the destination for an entity's NavMeshAgent3D. Returns true if the
 /// destination changed.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -52,7 +75,7 @@ pub extern "C" fn acacia_nav_agent3d_set_destination(entity: FfiEntity, target: 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_reset_path(entity: FfiEntity) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        agent_mutate::<NavMeshAgent3D>(entity, "NavMeshAgent3D", MISSING_AGENT, NavMeshAgent3D::reset_path)
+        agent_mutate::<NavMeshAgent3D>(entity, AGENT_OVERLAY_KEY, MISSING_AGENT, NavMeshAgent3D::reset_path)
     })
 }
 
@@ -68,16 +91,62 @@ pub extern "C" fn acacia_nav_agent3d_move_by(entity: FfiEntity, offset: FfiVec3)
     })
 }
 
-/// Teleport the entity's NavMeshAgent3D and invalidate its cached path.
+/// Teleport the entity's NavMeshAgent3D to the walkable point nearest to `position`
+/// and clear its path and speed. `out_warped` gets 1, or 0 when nothing
+/// walkable is near and the agent stays where it is.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_agent3d_warp(entity: FfiEntity, position: FfiVec3) -> StatusCode {
+pub extern "C" fn acacia_nav_agent3d_warp(entity: FfiEntity, position: FfiVec3, out_warped: Out<'_, u8>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let position = vec3_from_ffi(position);
-        agent_mutate::<NavMeshAgent3D>(entity, "NavMeshAgent3D", MISSING_AGENT, move |agent| {
-            agent.warp(position)
-        })
+        if out_warped.is_null() {
+            return report("out_warped", ArgError::Null { len: None });
+        }
+        match warp(entity, vec3_from_ffi(position)) {
+            Ok(warped) => {
+                out_warped.write(ffi_bool(warped));
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
     })
+}
+
+/// Moves the node through the script teleport and stops the agent with a
+/// component write, so both follow the order of the script's other writes.
+fn warp(entity: FfiEntity, position: Vector3) -> Result<bool, StatusCode> {
+    if !position.is_finite() {
+        set_last_error("position must contain only finite values");
+        return Err(StatusCode::InvalidArgument);
+    }
+    let node = Entity::from(entity);
+    let agent_type_id = read_component_with(node, AGENT_OVERLAY_KEY, MISSING_AGENT, NavMeshAgent3D::agent_type_id)?;
+    let mut local = FfiTransform3D {
+        position: vec3_to_ffi(Vector3::ZERO),
+        rotation: FfiQuat {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+            w: 1.0,
+        },
+        scale: vec3_to_ffi(Vector3::ONE),
+    };
+    match acacia_transform3d_get(entity, Out::from(&mut local)) {
+        StatusCode::Ok | StatusCode::ComponentNotFound => {}
+        status => return Err(status),
+    }
+    let pose = Transform3D::from(local);
+    let Some(pose) = read_world(|world| engine::warp_pose(world, node, agent_type_id, pose, position)).flatten() else {
+        return Ok(false);
+    };
+    local.position = vec3_to_ffi(pose.local_position());
+    match acacia_transform3d_teleport(entity, Some(&local)) {
+        StatusCode::Ok => {}
+        status => return Err(status),
+    }
+    match agent_mutate::<NavMeshAgent3D>(entity, AGENT_OVERLAY_KEY, MISSING_AGENT, engine::stop_after_warp) {
+        StatusCode::Ok => Ok(true),
+        status => Err(status),
+    }
 }
 
 /// Mark the active off-mesh link traversal complete on the entity's NavMeshAgent3D.
@@ -87,7 +156,7 @@ pub extern "C" fn acacia_nav_agent3d_complete_off_mesh_link(entity: FfiEntity) -
     acacia_ffi_abi::guard(|| {
         agent_mutate::<NavMeshAgent3D>(
             entity,
-            "NavMeshAgent3D",
+            AGENT_OVERLAY_KEY,
             MISSING_AGENT,
             NavMeshAgent3D::complete_off_mesh_link,
         )
@@ -146,16 +215,7 @@ pub extern "C" fn acacia_nav_agent3d_get_current_off_mesh_link(
 ) -> u8 {
     acacia_ffi_abi::guard(|| {
         read_agent_option::<NavMeshAgent3D, _>(entity, out_data, "out_data", MISSING_AGENT, |agent| {
-            agent.current_off_mesh_link().map(|link| FfiOffMeshLinkData {
-                start: vec3_to_ffi(link.start()),
-                end: vec3_to_ffi(link.end()),
-                bidirectional: link.bidirectional() as u8,
-                area: link.area().0,
-                _pad0: 0,
-                _pad1: 0,
-                width: link.width(),
-                tag_len: link.tag().len() as u32,
-            })
+            agent.current_off_mesh_link().map(link_to_ffi)
         })
     })
 }
@@ -183,7 +243,7 @@ pub unsafe extern "C" fn acacia_nav_agent3d_get_current_off_mesh_link_tag(
             }
         };
         let e = Entity::from(entity);
-        let tag = with_world(|world| {
+        let tag = read_world(|world| {
             world
                 .get_component::<NavMeshAgent3D>(e)
                 .map(|agent| agent.current_off_mesh_link().map(|l| l.tag().to_string()))

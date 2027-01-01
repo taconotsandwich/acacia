@@ -16,9 +16,9 @@ public sealed class NavMeshTile : IDisposable
     public TileCoord Coord { get; }
 
     /// <summary>Number of polygons in this tile's mesh.</summary>
-    public uint PolygonCount { get; }
+    public int PolygonCount { get; }
 
-    internal NavMeshTile(ulong handle, TileCoord coord, uint polygonCount)
+    internal NavMeshTile(ulong handle, TileCoord coord, int polygonCount)
     {
         _handle = handle;
         Coord = coord;
@@ -51,7 +51,7 @@ public sealed class NavMeshTile : IDisposable
         if (handle == 0)
             throw new ArgumentException(NativeErrors.Describe("Failed to decode tile blob"), nameof(bytes));
 
-        return new NavMeshTile(handle, new TileCoord(x, z), polygonCount);
+        return new NavMeshTile(handle, new TileCoord(x, z), checked((int)polygonCount));
     }
 
     internal ulong Handle

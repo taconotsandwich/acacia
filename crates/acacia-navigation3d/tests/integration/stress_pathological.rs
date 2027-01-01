@@ -11,7 +11,7 @@ use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::rvo::{RvoAgentParams, RvoSimulation};
 use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::query::NavMeshQuery3D;
-use acacia_navigation3d::{NavBvh, NavigationWorld3D, ObstacleVolume};
+use acacia_navigation3d::{NavBvh, ObstacleVolume};
 use glam::{Vec2, Vec3};
 
 // ---------------------------------------------------------------------------
@@ -70,7 +70,7 @@ fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
         }
     }
 
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
@@ -114,7 +114,7 @@ fn single_quad_nav_mesh(side: f32) -> NavMesh3D {
     }];
     let area_ids = vec![AREA_WALKABLE];
     let bvh = NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
 }
@@ -197,8 +197,8 @@ fn rvo_three_agent_rotational_deadlock_resolves_or_documents_failure() {
 
 #[test]
 fn obstacle_bisecting_nav_mesh_disconnects_regions() {
-    let mut world = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), flat_grid_nav_mesh(10, 10));
+    let mut world = acacia_navigation3d::engine::navigation_world_3d();
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId::new(0), flat_grid_nav_mesh(10, 10));
     // A vertical strip x in [4.5, 5.5], z in [-0.5, 10.5] split into a CCW
     // polygon. With agent radius 0 the carved area exactly covers x=[4.5, 5.5].
     let obstacle: Vec<Vec2> = vec![
@@ -207,19 +207,23 @@ fn obstacle_bisecting_nav_mesh_disconnects_regions() {
         Vec2::new(5.5, 10.5),
         Vec2::new(4.5, 10.5),
     ];
-    acacia_navigation3d::engine::recarve(&mut world, NavAgentTypeId(0), &[ObstacleVolume::unbounded(obstacle)]);
+    acacia_navigation3d::engine::recarve(
+        &mut world,
+        NavAgentTypeId::new(0),
+        &[ObstacleVolume::unbounded(obstacle)],
+    );
     let reachable = world.is_reachable(
         Vector3::new(1.0, 0.0, 5.0),
         Vector3::new(9.0, 0.0, 5.0),
-        NavAgentTypeId(0),
+        NavAgentTypeId::new(0),
     );
     assert!(!reachable, "bisecting obstacle should disconnect the mesh");
 }
 
 #[test]
 fn multiple_overlapping_obstacles_carve_correctly() {
-    let mut world = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), flat_grid_nav_mesh(10, 10));
+    let mut world = acacia_navigation3d::engine::navigation_world_3d();
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId::new(0), flat_grid_nav_mesh(10, 10));
     // Three boxes with pairwise overlap, all near the center.
     let a: Vec<Vec2> = vec![
         Vec2::new(3.0, 3.0),
@@ -241,14 +245,14 @@ fn multiple_overlapping_obstacles_carve_correctly() {
     ];
     acacia_navigation3d::engine::recarve(
         &mut world,
-        NavAgentTypeId(0),
+        NavAgentTypeId::new(0),
         &[
             ObstacleVolume::unbounded(a),
             ObstacleVolume::unbounded(b),
             ObstacleVolume::unbounded(c),
         ],
     );
-    let query = acacia_navigation3d::engine::query(&world, NavAgentTypeId(0)).expect("query");
+    let query = acacia_navigation3d::engine::query(&world, NavAgentTypeId::new(0)).expect("query");
     // Any point strictly inside the union (use 5.5, 0, 4.5 -- inside both a
     // and c) must not be reachable from a clearly-outside point.
     let path = query.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(5.5, 0.0, 4.5));
@@ -266,9 +270,9 @@ fn multiple_overlapping_obstacles_carve_correctly() {
 fn obstacle_exactly_matching_one_polygon_removes_only_that_polygon() {
     // Build a 3x3 grid (18 triangles). Recarve with a footprint covering the
     // (1,1) cell's two triangles.
-    let mut world = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), flat_grid_nav_mesh(3, 3));
-    let base_poly_count = acacia_navigation3d::engine::query(&world, NavAgentTypeId(0))
+    let mut world = acacia_navigation3d::engine::navigation_world_3d();
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId::new(0), flat_grid_nav_mesh(3, 3));
+    let base_poly_count = acacia_navigation3d::engine::query(&world, NavAgentTypeId::new(0))
         .unwrap()
         .nav_mesh()
         .polygons()
@@ -279,8 +283,12 @@ fn obstacle_exactly_matching_one_polygon_removes_only_that_polygon() {
         Vec2::new(2.0, 2.0),
         Vec2::new(1.0, 2.0),
     ];
-    acacia_navigation3d::engine::recarve(&mut world, NavAgentTypeId(0), &[ObstacleVolume::unbounded(footprint)]);
-    let carved_poly_count = acacia_navigation3d::engine::query(&world, NavAgentTypeId(0))
+    acacia_navigation3d::engine::recarve(
+        &mut world,
+        NavAgentTypeId::new(0),
+        &[ObstacleVolume::unbounded(footprint)],
+    );
+    let carved_poly_count = acacia_navigation3d::engine::query(&world, NavAgentTypeId::new(0))
         .unwrap()
         .nav_mesh()
         .polygons()
@@ -338,29 +346,29 @@ fn pathfind_with_collinear_portals_does_not_emit_duplicate_waypoints() {
 
 #[test]
 fn bake_then_immediately_recarve_with_no_obstacles_returns_original() {
-    let mut world = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), flat_grid_nav_mesh(5, 5));
-    let original_poly_count = acacia_navigation3d::engine::query(&world, NavAgentTypeId(0))
+    let mut world = acacia_navigation3d::engine::navigation_world_3d();
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId::new(0), flat_grid_nav_mesh(5, 5));
+    let original_poly_count = acacia_navigation3d::engine::query(&world, NavAgentTypeId::new(0))
         .unwrap()
         .nav_mesh()
         .polygons()
         .len();
-    acacia_navigation3d::engine::recarve(&mut world, NavAgentTypeId(0), &[]);
-    let restored_poly_count = acacia_navigation3d::engine::query(&world, NavAgentTypeId(0))
+    acacia_navigation3d::engine::recarve(&mut world, NavAgentTypeId::new(0), &[]);
+    let restored_poly_count = acacia_navigation3d::engine::query(&world, NavAgentTypeId::new(0))
         .unwrap()
         .nav_mesh()
         .polygons()
         .len();
     assert_eq!(original_poly_count, restored_poly_count);
     assert!(
-        !acacia_navigation3d::engine::is_carved(&world, NavAgentTypeId(0)),
+        !acacia_navigation3d::engine::is_carved(&world, NavAgentTypeId::new(0)),
         "empty recarve should drop the carved variant"
     );
 }
 
 #[test]
 fn recarve_with_no_loaded_nav_mesh_is_noop() {
-    let mut world = NavigationWorld3D::new();
+    let mut world = acacia_navigation3d::engine::navigation_world_3d();
     // No navmesh loaded for agent type 0. Recarve must not panic.
     let footprint: Vec<Vec2> = vec![
         Vec2::new(0.0, 0.0),
@@ -368,9 +376,13 @@ fn recarve_with_no_loaded_nav_mesh_is_noop() {
         Vec2::new(1.0, 1.0),
         Vec2::new(0.0, 1.0),
     ];
-    acacia_navigation3d::engine::recarve(&mut world, NavAgentTypeId(0), &[ObstacleVolume::unbounded(footprint)]);
+    acacia_navigation3d::engine::recarve(
+        &mut world,
+        NavAgentTypeId::new(0),
+        &[ObstacleVolume::unbounded(footprint)],
+    );
     // World still has no navmesh.
-    assert!(acacia_navigation3d::engine::query(&world, NavAgentTypeId(0)).is_none());
+    assert!(acacia_navigation3d::engine::query(&world, NavAgentTypeId::new(0)).is_none());
 }
 
 #[test]

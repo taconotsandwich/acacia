@@ -109,7 +109,7 @@ fn build_grid_nav_mesh(total_cells: usize) -> acacia_navigation3d::nav_mesh::Nav
         }
     }
     let bvh = NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     mesh.set_for_test(vertices, polys, areas, bvh);
     mesh
 }

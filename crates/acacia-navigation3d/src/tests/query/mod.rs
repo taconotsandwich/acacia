@@ -22,7 +22,7 @@ fn square_query() -> NavMeshQuery3D {
         ..Default::default()
     }];
     let bvh = NavBvh::build(&polygons, &vertices);
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     mesh.set_for_test(vertices, polygons, vec![AREA_WALKABLE], bvh);
     NavMeshQuery3D::new(Arc::new(mesh))
 }
@@ -66,10 +66,85 @@ fn closest_point_on_a_segment_interpolates_its_height() {
 fn raycast_leaving_through_the_far_edge_stops_on_it() {
     let query = square_query();
 
-    let result = query.raycast(Vec3::new(2.0, 0.0, 1.0), Vec3::new(2.0, 0.0, 10.0));
+    let hit = query
+        .raycast(Vec3::new(2.0, 0.0, 1.0), Vec3::new(2.0, 0.0, 10.0))
+        .expect("the ray leaves the navmesh");
 
-    assert!(!result.hit, "the ray leaves the navmesh");
-    assert_vec3_near(result.position, Vec3::new(2.0, 0.0, 4.0));
-    assert_vec3_near(result.normal, Vec3::Z);
-    assert!((result.distance - 3.0).abs() < 1e-5, "distance {}", result.distance);
+    assert_eq!(hit.reason, NavRaycastReason::Edge);
+    assert_vec3_near(hit.point.to_glam(), Vec3::new(2.0, 0.0, 4.0));
+    assert_vec3_near(hit.normal.to_glam(), Vec3::Z);
+    assert!((hit.distance - 3.0).abs() < 1e-5, "distance {}", hit.distance);
+}
+
+#[test]
+fn a_walkable_ray_has_no_hit_and_one_from_off_the_mesh_stops_at_its_start() {
+    let query = square_query();
+
+    assert_eq!(query.raycast(Vec3::new(1.0, 0.0, 1.0), Vec3::new(3.0, 0.0, 3.0)), None);
+
+    let start = Vector3::new(20.0, 0.0, 1.0);
+    assert_eq!(
+        query.raycast(start.to_glam(), Vec3::new(2.0, 0.0, 1.0)),
+        Some(NavRaycastHit3D::at_start(start, NavRaycastReason::StartOffMesh))
+    );
+}
+
+#[test]
+fn the_nearest_walkable_point_skips_blocked_areas() {
+    let mut query = square_query();
+    let above = Vec3::new(2.0, 1.0, 2.0);
+    assert_vec3_near(
+        query.nearest_walkable(above).expect("the square is below"),
+        Vec3::new(2.0, 0.0, 2.0),
+    );
+    assert_eq!(query.nearest_walkable(Vec3::new(20.0, 0.0, 2.0)), None);
+
+    query.set_area_cost(AREA_WALKABLE, 0.0);
+    assert_eq!(query.nearest_walkable(above), None);
+}
+
+/// Two triangles of the square from (0, 0) to (4, 4), sharing the diagonal from
+/// (4, 0) to (0, 4).
+fn split_square_query() -> NavMeshQuery3D {
+    let vertices = vec![
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(4.0, 0.0, 0.0),
+        Vec3::new(4.0, 0.0, 4.0),
+        Vec3::new(0.0, 0.0, 4.0),
+    ];
+    let triangle = |corners: [u32; 3], shared_edge: usize, neighbor: u32| {
+        let mut polygon = NavMeshPolygon3D {
+            vertex_indices: [NavMeshPolygon3D::SENTINEL; 6],
+            neighbors: [NavMeshPolygon3D::SENTINEL; 6],
+            vertex_count: 3,
+            area: AREA_WALKABLE,
+        };
+        polygon.vertex_indices[..3].copy_from_slice(&corners);
+        polygon.neighbors[shared_edge] = neighbor;
+        polygon
+    };
+    let polygons = vec![triangle([0, 1, 3], 1, 1), triangle([1, 2, 3], 2, 0)];
+    let bvh = NavBvh::build(&polygons, &vertices);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
+    mesh.set_for_test(vertices, polygons, vec![AREA_WALKABLE; 2], bvh);
+    NavMeshQuery3D::new(Arc::new(mesh))
+}
+
+#[test]
+fn a_ray_that_starts_or_ends_on_a_shared_edge_is_walkable() {
+    let query = split_square_query();
+    let shared = Vec3::new(2.0, 0.0, 2.0);
+    for other in [
+        Vec3::new(3.0, 0.0, 3.0),
+        Vec3::new(1.0, 0.0, 1.0),
+        Vec3::new(3.0, 0.0, 1.0),
+    ] {
+        assert_eq!(query.raycast(shared, other), None, "from the edge to {other:?}");
+        assert_eq!(query.raycast(other, shared), None, "from {other:?} to the edge");
+    }
+    let hit = query
+        .raycast(shared, Vec3::new(9.0, 0.0, 2.0))
+        .expect("the square ends at x = 4");
+    assert_vec3_near(hit.point.to_glam(), Vec3::new(4.0, 0.0, 2.0));
+    assert_vec3_near(hit.normal.to_glam(), Vec3::X);
 }

@@ -139,7 +139,7 @@ public class TiledNavMeshTests
         Assert.Equal(10f, mesh.TileSize);
         Assert.Equal(new NavAgentTypeId(3), mesh.AgentTypeId);
         ulong genBefore = mesh.Generation;
-        Assert.Equal(0u, mesh.LoadedTileCount);
+        Assert.Equal(0, mesh.LoadedTileCount);
         Assert.Empty(mesh.LoadedTiles);
         Assert.Null(mesh.Bounds);
         Assert.False(mesh.HasStreamingConfig);
@@ -149,11 +149,11 @@ public class TiledNavMeshTests
 
         using var tile = NavMeshTile.FromBytes(TiledNavMeshFfiAvailability.BakeGridTile(0, 0));
         Assert.Equal(new TileCoord(0, 0), tile.Coord);
-        Assert.True(tile.PolygonCount > 0u);
+        Assert.True(tile.PolygonCount > 0);
         mesh.LoadTile(tile);
 
         Assert.True(mesh.Generation > genBefore);
-        Assert.Equal(1u, mesh.LoadedTileCount);
+        Assert.Equal(1, mesh.LoadedTileCount);
         Assert.Equal(new[] { new TileCoord(0, 0) }, mesh.LoadedTiles);
         Assert.NotNull(mesh.Bounds);
         Assert.True(mesh.IsLoaded(new TileCoord(0, 0)));
@@ -173,11 +173,16 @@ public class TiledNavMeshTests
         var nearest = query.FindNearestPoly(new Vector3(5f, 0.5f, 5f), new Vector3(2f, 4f, 2f));
         Assert.NotNull(nearest);
         Assert.Equal(new TileCoord(0, 0), nearest!.Value.Poly.Tile);
+        Assert.Equal(
+            Vector3.Distance(new Vector3(5f, 0.5f, 5f), nearest.Value.Position),
+            nearest.Value.Distance,
+            precision: 5
+        );
 
         bool ok = query.TryFindPath(new Vector3(1.5f, 0f, 1.5f), new Vector3(8.5f, 0f, 8.5f), out NavPath3D path);
         Assert.True(ok);
         Assert.True(path.IsComplete);
-        Assert.NotEmpty(path.Waypoints);
+        Assert.False(path.Waypoints.IsEmpty);
         Assert.True(path.TotalLength > 0f);
     }
 
@@ -248,8 +253,18 @@ public class TiledNavMeshTests
         try
         {
             using var mesh = new TiledNavMesh(10f, default);
-            bool registered = NavigationWorld3D.RegisterTiledNavMesh(new NavAgentTypeId(7), mesh);
-            Assert.True(registered, "register must succeed with a NavigationWorld pinned");
+            Assert.Null(NavigationWorld3D.RegisterTiledNavMesh(new NavAgentTypeId(7), mesh));
+            using var second = new TiledNavMesh(20f, default);
+            using (TiledNavMesh? replaced = NavigationWorld3D.RegisterTiledNavMesh(new NavAgentTypeId(7), second))
+            {
+                Assert.NotNull(replaced);
+                Assert.Equal(10f, replaced.TileSize);
+            }
+            Assert.Equal(10f, mesh.TileSize);
+
+            NavAreaCosts.Set(default, new NavAreaId(3), 6f);
+            using var priced = new TiledNavMeshQuery(mesh);
+            Assert.Equal(6f, priced.AreaCost(new NavAreaId(3)));
 
             bool unregistered = NavigationWorld3D.UnregisterTiledNavMesh(new NavAgentTypeId(7));
             Assert.True(unregistered, "unregister must remove the entry installed above");
@@ -329,11 +344,11 @@ public class TiledNavMeshTests
 
         using var mesh = new TiledNavMesh(10f, default);
         StreamingTickResult r = mesh.TickStreaming();
-        Assert.Equal(0u, r.Loaded);
-        Assert.Equal(0u, r.Unloaded);
-        Assert.Equal(0u, r.Pending);
-        Assert.Equal(0u, r.Failed);
-        Assert.Equal(0u, r.ExcessInRange);
+        Assert.Equal(0, r.Loaded);
+        Assert.Equal(0, r.Unloaded);
+        Assert.Equal(0, r.Pending);
+        Assert.Equal(0, r.Failed);
+        Assert.Equal(0, r.ExcessInRange);
         Assert.True(r.IsSteadyState);
     }
 
@@ -345,7 +360,7 @@ public class TiledNavMeshTests
 
         using var mesh = new TiledNavMesh(10f, default);
         var retry = new TileRetryPolicy(
-            maxRetries: 3u,
+            maxRetries: 3,
             initialBackoffMs: 50u,
             backoffMultiplier: 2.0f,
             maxBackoffMs: 1000u
@@ -360,19 +375,21 @@ public class TiledNavMeshTests
             return;
 
         using var mesh = new TiledNavMesh(10f, default);
-        var bad = new TileRetryPolicy(1u, 100u, 0.5f, 5000u);
+        var bad = new TileRetryPolicy(1, 100u, 0.5f, 5000u);
         Assert.Throws<ArgumentOutOfRangeException>(() => mesh.SetStreamingPolicy(Vector3.Zero, 1f, 4, bad));
-        var nanMult = new TileRetryPolicy(1u, 100u, float.NaN, 5000u);
+        var nanMult = new TileRetryPolicy(1, 100u, float.NaN, 5000u);
         Assert.Throws<ArgumentOutOfRangeException>(() => mesh.SetStreamingPolicy(Vector3.Zero, 1f, 4, nanMult));
-        var badMaxBackoff = new TileRetryPolicy(1u, 100u, 2.0f, 50u);
+        var badMaxBackoff = new TileRetryPolicy(1, 100u, 2.0f, 50u);
         Assert.Throws<ArgumentOutOfRangeException>(() => mesh.SetStreamingPolicy(Vector3.Zero, 1f, 4, badMaxBackoff));
+        var negative = new TileRetryPolicy(-1, 100u, 2.0f, 5000u);
+        Assert.Throws<ArgumentOutOfRangeException>(() => mesh.SetStreamingPolicy(Vector3.Zero, 1f, 4, negative));
     }
 
     [Fact]
     public void TileRetryPolicy_Default_MatchesNativeDefaults()
     {
         var d = TileRetryPolicy.Default;
-        Assert.Equal(0u, d.MaxRetries);
+        Assert.Equal(0, d.MaxRetries);
         Assert.Equal(100u, d.InitialBackoffMs);
         Assert.Equal(2.0f, d.BackoffMultiplier);
         Assert.Equal(5000u, d.MaxBackoffMs);

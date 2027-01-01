@@ -128,7 +128,7 @@ pub fn read_nav_mesh(bytes: &[u8]) -> Result<NavMesh3D, NavMeshDeserializeError>
     if version != NAVIGATION_MESH_VERSION {
         return Err(NavMeshDeserializeError::UnsupportedVersion(version));
     }
-    let agent_type_id = NavAgentTypeId(cursor.read_u32()?);
+    let agent_type_id = NavAgentTypeId::new(cursor.read_u32()?);
     let num_vertices = cursor.read_u32()? as usize;
     let num_polygons = cursor.read_u32()? as usize;
     let num_detail_verts = cursor.read_u32()? as usize;
@@ -202,7 +202,7 @@ pub fn read_nav_mesh(bytes: &[u8]) -> Result<NavMesh3D, NavMeshDeserializeError>
 fn write_header(buf: &mut Vec<u8>, nav_mesh: &NavMesh3D) {
     buf.extend_from_slice(&MAGIC);
     buf.extend_from_slice(&NAVIGATION_MESH_VERSION.to_le_bytes());
-    buf.extend_from_slice(&nav_mesh.agent_type_id().0.to_le_bytes());
+    buf.extend_from_slice(&nav_mesh.agent_type_id().value().to_le_bytes());
     buf.extend_from_slice(&(nav_mesh.vertices().len() as u32).to_le_bytes());
     buf.extend_from_slice(&(nav_mesh.polygons().len() as u32).to_le_bytes());
     buf.extend_from_slice(&(nav_mesh.detail_vertices().len() as u32).to_le_bytes());
@@ -244,7 +244,7 @@ fn write_off_mesh_links(buf: &mut Vec<u8>, links: &[OffMeshLink]) {
         write_vec3(buf, link.start.to_glam());
         write_vec3(buf, link.end.to_glam());
         buf.push(if link.bidirectional { 1 } else { 0 });
-        buf.push(link.area.0);
+        buf.push(link.area.value());
         buf.extend_from_slice(&link.width.to_le_bytes());
         let tag_bytes = link.tag.as_bytes();
         buf.extend_from_slice(&(tag_bytes.len() as u32).to_le_bytes());
@@ -362,7 +362,7 @@ fn read_off_mesh_link(cursor: &mut Cursor<'_>) -> Result<OffMeshLink, NavMeshDes
     let end = cursor.read_vec3()?;
     let flags = cursor.read_bytes(2)?;
     let bidirectional = flags[0] != 0;
-    let area = flags[1];
+    let area = NavAreaId::new(flags[1]).map_err(|error| NavMeshDeserializeError::MalformedBody(error.to_string()))?;
     let width = cursor.read_f32()?;
     let tag_len = cursor.read_u32()? as usize;
     let tag_bytes = cursor.read_bytes(tag_len)?;
@@ -373,7 +373,7 @@ fn read_off_mesh_link(cursor: &mut Cursor<'_>) -> Result<OffMeshLink, NavMeshDes
         start: start.to_script(),
         end: end.to_script(),
         bidirectional,
-        area: NavAreaId(area),
+        area,
         width,
         tag,
     })

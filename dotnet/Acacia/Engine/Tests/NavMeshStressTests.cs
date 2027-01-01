@@ -66,58 +66,55 @@ public class NavMeshStressTests
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void OffMeshLink_Long_Tag_Round_Trips_Verbatim_On_Managed_Side()
+    public void OffMeshLinkData_Long_Tag_Round_Trips_Verbatim_On_Managed_Side()
     {
         var longTag = new string('x', 2048);
-        var link = new OffMeshLink(Vector3.Zero, Vector3.One, bidirectional: false, tag: longTag);
+        var link = new OffMeshLinkData(Vector3.Zero, Vector3.One, bidirectional: false, tag: longTag);
         Assert.Equal(2048, link.Tag.Length);
         Assert.Equal(longTag, link.Tag);
     }
 
     [Fact]
-    public void OffMeshLink_Empty_Tag_Round_Trips()
+    public void OffMeshLinkData_Empty_Tag_Round_Trips()
     {
-        var link = new OffMeshLink(Vector3.Zero, Vector3.One, bidirectional: true, tag: string.Empty);
+        var link = new OffMeshLinkData(Vector3.Zero, Vector3.One, bidirectional: true, tag: string.Empty);
         Assert.Equal(string.Empty, link.Tag);
         Assert.True(link.Bidirectional);
     }
 
     [Fact]
-    public void OffMeshLink_Null_Tag_Is_Not_Allowed()
+    public void OffMeshLinkData_Null_Tag_Is_Not_Allowed()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            new OffMeshLink(Vector3.Zero, Vector3.One, bidirectional: false, tag: null!)
+            new OffMeshLinkData(Vector3.Zero, Vector3.One, bidirectional: false, tag: null!)
         );
     }
 
     [Fact]
-    public void OffMeshLink_Non_Ascii_Tag_Encodes_As_Utf8()
+    public void OffMeshLinkData_Non_Ascii_Tag_Encodes_As_Utf8()
     {
         var tag = "ladderé中文";
-        var link = new OffMeshLink(Vector3.Zero, Vector3.One, bidirectional: false, tag: tag);
+        var link = new OffMeshLinkData(Vector3.Zero, Vector3.One, bidirectional: false, tag: tag);
         Assert.Equal(tag, link.Tag);
         var utf8 = Encoding.UTF8.GetBytes(tag);
         Assert.Equal(utf8.Length, Encoding.UTF8.GetByteCount(link.Tag));
     }
 
     [Fact]
-    public void OffMeshLink_With_Invalid_Inputs_Throws()
+    public void OffMeshLinkData_With_Invalid_Inputs_Throws()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new OffMeshLink(new Vector3(float.NaN, 0f, 0f), Vector3.Zero, bidirectional: false, tag: "weird")
+            new OffMeshLinkData(new Vector3(float.NaN, 0f, 0f), Vector3.Zero, bidirectional: false, tag: "weird")
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new OffMeshLink(
+            new OffMeshLinkData(
                 Vector3.Zero,
                 new Vector3(float.PositiveInfinity, 0f, 0f),
                 bidirectional: false,
                 tag: "weird"
             )
         );
-        Assert.Throws<ArgumentOutOfRangeException>(() => new OffMeshLink(Vector3.Zero, Vector3.One, width: 0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new OffMeshLink(Vector3.Zero, Vector3.One, area: new NavAreaId(64))
-        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OffMeshLinkData(Vector3.Zero, Vector3.One, width: 0f));
     }
 
     // ---------------------------------------------------------------------
@@ -129,14 +126,6 @@ public class NavMeshStressTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             new NavMeshHit3D(Vector3.Zero, Vector3.UnitY, float.NaN, 0u, default)
-        );
-    }
-
-    [Fact]
-    public void NavMeshHit3D_Area_Above_63_Throws()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new NavMeshHit3D(Vector3.Zero, Vector3.UnitY, 1.0f, 0u, new NavAreaId(64))
         );
     }
 
@@ -174,46 +163,12 @@ public class NavMeshStressTests
     }
 
     [Fact]
-    public void NavPath3D_Empty_Singleton_Is_Always_Same_Reference()
+    public void NavPath3D_Gives_Out_No_Writable_Waypoints()
     {
-        Assert.Same(NavPath3D.Empty.Waypoints, NavPath3D.Empty.Waypoints);
-    }
-
-    // ---------------------------------------------------------------------
-    // NavMeshAgent3D property surface (managed-only)
-    // ---------------------------------------------------------------------
-
-    [Fact]
-    public void NavMeshAgent3D_Speed_Setter_Round_Trips()
-    {
-        var agent = new NavMeshAgent3D(new Entity()) { Speed = 7.25f };
-        Assert.Equal(7.25f, agent.Speed);
-    }
-
-    [Fact]
-    public void NavMeshAgent3D_AvoidancePriority_Setter_Round_Trips()
-    {
-        var agent = new NavMeshAgent3D(new Entity()) { AvoidancePriority = 5 };
-        Assert.Equal(5, agent.AvoidancePriority);
-    }
-
-    [Fact]
-    public void NavMeshAgent3D_AgentTypeId_Setter_Round_Trips()
-    {
-        var agent = new NavMeshAgent3D(new Entity()) { AgentTypeId = new NavAgentTypeId(42) };
-        Assert.Equal(new NavAgentTypeId(42), agent.AgentTypeId);
-    }
-
-    [Fact]
-    public void NavMeshAgent3D_Invalid_Config_Throws()
-    {
-        var agent = new NavMeshAgent3D(new Entity());
-        Assert.Throws<ArgumentOutOfRangeException>(() => agent.Speed = -1f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => agent.AngularSpeed = float.NaN);
-        Assert.Throws<ArgumentOutOfRangeException>(() => agent.Acceleration = float.PositiveInfinity);
-        Assert.Throws<ArgumentOutOfRangeException>(() => agent.StoppingDistance = -1f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => agent.Radius = -1f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => agent.AvoidancePriority = -1);
+        Assert.Equal(
+            typeof(ReadOnlySpan<Vector3>),
+            typeof(NavPath3D).GetProperty(nameof(NavPath3D.Waypoints))!.PropertyType
+        );
     }
 
     // ---------------------------------------------------------------------
@@ -234,7 +189,7 @@ public class NavMeshStressTests
     // The remaining managed-only assertions below cover:
     //   - input validation before the P/Invoke
     //   - struct layout / round-trip
-    //   - Path / Hit / Agent property handling
+    //   - Path / Hit property handling
     // which together exercise every C# code path the wrappers introduce.
     // ---------------------------------------------------------------------
 
@@ -253,14 +208,18 @@ public class NavMeshStressTests
     }
 
     [Fact]
-    public void OffMeshLink_Constructor_With_Zero_Positions_Defaults_Cleanly()
+    public void OffMeshLinkData_Constructor_With_Zero_Positions_Defaults_Cleanly()
     {
-        var link = new OffMeshLink(default, default);
+        var link = new OffMeshLinkData(default, default);
         Assert.Equal(Vector3.Zero, link.Start);
         Assert.Equal(Vector3.Zero, link.End);
         Assert.False(link.Bidirectional);
         Assert.Equal(new NavAreaId(2), link.Area);
         Assert.Equal(0.5f, link.Width);
         Assert.Equal(string.Empty, link.Tag);
+        Assert.Equal(link, default);
+        Assert.Equal(NavAreaId.Jump, default(OffMeshLinkData).Area);
+        Assert.Equal(0.5f, default(OffMeshLinkData).Width);
+        Assert.Equal(string.Empty, default(OffMeshLinkData).Tag);
     }
 }

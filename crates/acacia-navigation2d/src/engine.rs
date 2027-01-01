@@ -6,11 +6,17 @@ use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
 use acacia_navigation::area_costs::NavAreaCosts;
 use glam::{Affine2, Vec2};
 
+use crate::NavMeshAgent2D;
 use crate::bake::{BakeError2D, NavMeshBakeSettings2D, NavMeshBuilder2D};
 use crate::nav_mesh::{NavMesh2D, NavMeshStats2D};
 use crate::query::NavMeshQuery2D;
 use crate::source::NavMeshSource2D;
 use crate::world::NavigationWorld2D;
+
+/// An empty navigation world: no navmesh loaded and the built-in area costs.
+pub fn navigation_world_2d() -> NavigationWorld2D {
+    NavigationWorld2D::new()
+}
 
 pub fn bake_scene(world: &mut World, agent_type_id: NavAgentTypeId) -> Result<(), BakeError2D> {
     NavigationWorld2D::bake_scene(world, agent_type_id)
@@ -58,4 +64,22 @@ pub fn builder_bake(
     settings: &NavMeshBakeSettings2D,
 ) -> Result<NavMesh2D, BakeError2D> {
     builder.bake(agent_type, settings)
+}
+
+/// `pose`, the local pose of `entity`, moved to the walkable point nearest to
+/// `position`, or nothing when `agent_type_id` has no navmesh or no walkable
+/// point near `position`.
+pub fn warp_pose(
+    world: &World,
+    entity: Entity,
+    agent_type_id: NavAgentTypeId,
+    pose: acacia_ecs::Transform2D,
+    position: acacia_core::Vector2,
+) -> Option<acacia_ecs::Transform2D> {
+    crate::warp::warp_pose(world, entity, agent_type_id, pose, position)
+}
+
+/// Stop an agent that a warp moved.
+pub fn stop_after_warp(agent: &mut NavMeshAgent2D) {
+    agent.stop_after_warp();
 }

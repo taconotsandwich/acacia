@@ -17,6 +17,7 @@ Package: `acacia-navigation`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `area_costs`, `navigation_debug` | The seven exports, each reading or writing one resource on the script's world |
+| `component` | `FfiNavMeshAgent` and `FfiNavMeshSurface`, one layout for both dimensions, `nav_agent_settings!`, and reading and writing a component's settings and lists |
 | `query` | `write_path_into_buffer`, `AsyncPathTable` and `AsyncPathState`, `query_world_resource`, and the agent helpers (`agent_set_destination`, `agent_move`, `read_agent_out`, ...) |
 | `status` | The shared status codes (`TRUNCATED`, `ERROR_NO_WORLD`, `ERROR_PENDING`, ...) and the `u8` booleans `FFI_TRUE`, `FFI_FALSE`, `FFI_ERROR` |
 
@@ -39,7 +40,10 @@ Package: `acacia-navigation`. Zone: runtime.
    at the export.
 3. Resource writes route through `acacia_navigation::engine` check/apply
    helpers and `acacia_scripting_core::checked_write::write_resource`.
-4. The `u8` helpers here (`ffi_bool`, `read_agent_bool`,
+4. A component's settings cross as one struct. A write sets what differs
+   from the component, so a value a file brought in out of range refuses
+   only a write of that value, and a refused write changes nothing.
+5. The `u8` helpers here (`ffi_bool`, `read_agent_bool`,
    `sample_world_resource`) answer `FFI_TRUE` or `FFI_FALSE`, and
    `FFI_ERROR` when they cannot answer, so a failure is never read as a
    valid boolean.

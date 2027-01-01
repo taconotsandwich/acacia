@@ -165,6 +165,20 @@ impl RvoSimulation {
         index
     }
 
+    /// Replace the avoidance settings of an agent, keeping its motion. No-ops
+    /// if the entity is not registered.
+    pub fn set_params(&mut self, entity: Entity, params: RvoAgentParams) {
+        if let Some(&index) = self.agent_index.get(&entity)
+            && let Some(agent) = self.agents.get_mut(index)
+        {
+            agent.radius = params.radius;
+            agent.max_speed = params.max_speed;
+            agent.max_neighbors = params.max_neighbors;
+            agent.neighbor_distance = params.neighbor_distance;
+            agent.priority = params.priority;
+        }
+    }
+
     /// Remove an agent from the simulation. No-ops if the entity is not
     /// registered.
     pub fn remove_agent(&mut self, entity: Entity) {

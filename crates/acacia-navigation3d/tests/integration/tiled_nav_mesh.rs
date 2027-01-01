@@ -85,7 +85,7 @@ fn build_grid_nav_mesh(w: usize, h: usize) -> NavMesh3D {
     }
 
     let bvh = NavBvh::build(&polygons, &vertices);
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     mesh.set_for_test(vertices, polygons, area_ids, bvh);
     mesh
 }
@@ -94,7 +94,7 @@ fn build_grid_nav_mesh(w: usize, h: usize) -> NavMesh3D {
 /// TiledNavMesh from it. Returns the tiled container plus the source mesh so
 /// callers can compare results.
 fn split_into_tiled(mesh: &NavMesh3D, tile_size: f32, cols: i32, rows: i32) -> TiledNavMesh {
-    let tiled = TiledNavMesh::new(tile_size, NavAgentTypeId(0));
+    let tiled = TiledNavMesh::new(tile_size, NavAgentTypeId::new(0));
     for z in 0..rows {
         for x in 0..cols {
             let coord = TileCoord::new(x, z);
@@ -197,7 +197,7 @@ fn approx_eq(a: Vec3, b: Vec3) -> bool {
 fn unloaded_tile_blocks_paths() {
     let mesh = build_grid_nav_mesh(30, 30);
     let tile_size = 10.0;
-    let tiled = TiledNavMesh::new(tile_size, NavAgentTypeId(0));
+    let tiled = TiledNavMesh::new(tile_size, NavAgentTypeId::new(0));
     // Load (0,0) and (1,0). Don't load (0,1).
     tiled.load_tile(
         TileCoord::new(0, 0),
@@ -225,7 +225,7 @@ fn unloaded_tile_blocks_paths() {
 fn load_unload_mutates_query_results() {
     let mesh = build_grid_nav_mesh(20, 20);
     let tile_size = 10.0;
-    let tiled = Arc::new(TiledNavMesh::new(tile_size, NavAgentTypeId(0)));
+    let tiled = Arc::new(TiledNavMesh::new(tile_size, NavAgentTypeId::new(0)));
     let coord = TileCoord::new(0, 0);
     tiled.load_tile(
         coord,
@@ -296,7 +296,7 @@ fn per_tile_anav_round_trip_preserves_path() {
         serialized.push((coord, write_tile(&tile)));
     }
 
-    let rebuilt = TiledNavMesh::new(tile_size, NavAgentTypeId(0));
+    let rebuilt = TiledNavMesh::new(tile_size, NavAgentTypeId::new(0));
     for (_coord, bytes) in &serialized {
         let tile = read_tile(bytes).expect("tile blob must round-trip");
         rebuilt.load_tile(tile.coord(), tile);
@@ -335,7 +335,7 @@ fn funnel_across_three_tiles_matches_single_mesh() {
     // because the path is a straight line across a flat surface.
     let mesh = build_grid_nav_mesh(30, 10);
     let tile_size = 10.0;
-    let tiled = TiledNavMesh::new(tile_size, NavAgentTypeId(0));
+    let tiled = TiledNavMesh::new(tile_size, NavAgentTypeId::new(0));
     for x in 0..3 {
         let coord = TileCoord::new(x, 0);
         tiled.load_tile(
@@ -394,12 +394,12 @@ fn single_triangle_tiled(verts: [Vec3; 3]) -> TiledNavMesh {
         area: AREA_WALKABLE,
     }];
     let bvh = NavBvh::build(&polygons, &vertices);
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     mesh.set_for_test(vertices, polygons, vec![AREA_WALKABLE], bvh);
 
     let tile_size = 10.0;
     let coord = TileCoord::new(0, 0);
-    let tiled = TiledNavMesh::new(tile_size, NavAgentTypeId(0));
+    let tiled = TiledNavMesh::new(tile_size, NavAgentTypeId::new(0));
     tiled.load_tile(
         coord,
         acacia_navigation3d::engine::tile_from_nav_mesh(&mesh, coord, tile_size),
@@ -418,15 +418,18 @@ fn find_nearest_poly_classifies_interior_exterior_and_slanted_edges() {
         Vec3::new(4.0, 0.0, 2.0),
         Vec3::new(0.0, 0.0, 4.0),
     ])));
-    let (_, proj_vertex_z) = q1
+    let proj_vertex_z = q1
         .find_nearest_poly(Vector3::new(-1.0, 0.0, 2.0), extents.to_script())
         .expect("vertex-z exterior point within extents");
+    assert!((proj_vertex_z.distance - 1.0).abs() < 1e-5);
+    let proj_vertex_z = proj_vertex_z.position;
     assert!(approx_eq(proj_vertex_z.to_glam(), Vec3::new(0.0, 0.0, 2.0)));
 
     let outside_slanted = Vec3::new(2.2, 0.0, 1.0);
-    let (_, proj_slanted) = q1
+    let proj_slanted = q1
         .find_nearest_poly(outside_slanted.to_script(), extents.to_script())
-        .expect("slanted-edge exterior point within extents");
+        .expect("slanted-edge exterior point within extents")
+        .position;
     assert!(
         proj_slanted.distance(outside_slanted.to_script()) > 0.05,
         "outside point near slanted edge must snap to boundary, got {proj_slanted:?}"
@@ -439,9 +442,10 @@ fn find_nearest_poly_classifies_interior_exterior_and_slanted_edges() {
         Vec3::new(0.0, 0.0, 5.0),
     ])));
     let inside_offset = Vec3::new(1.7, 0.0, 2.0);
-    let (_, proj_inside) = q2
+    let proj_inside = q2
         .find_nearest_poly(inside_offset.to_script(), extents.to_script())
-        .expect("interior point must project to itself");
+        .expect("interior point must project to itself")
+        .position;
     assert_eq!(proj_inside, inside_offset.to_script());
 
     // Point sitting exactly on the slanted left edge (0,0)-(1,3) at z = 1.0 is
@@ -452,9 +456,10 @@ fn find_nearest_poly_classifies_interior_exterior_and_slanted_edges() {
         Vec3::new(1.0, 0.0, 3.0),
     ])));
     let on_left_edge = Vec3::new(1.0_f32 / 3.0_f32, 0.0, 1.0);
-    let (_, proj_edge) = q3
+    let proj_edge = q3
         .find_nearest_poly(on_left_edge.to_script(), extents.to_script())
-        .expect("slanted edge point within extents");
+        .expect("slanted edge point within extents")
+        .position;
     assert_eq!(proj_edge, on_left_edge.to_script());
 }
 
@@ -498,11 +503,11 @@ fn cross_tile_funnel_omits_goal_when_distance_squared_equals_threshold() {
         },
     ];
     let bvh = NavBvh::build(&polygons, &vertices);
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     mesh.set_for_test(vertices, polygons, vec![AREA_WALKABLE; 3], bvh);
 
     let tile_size = 10.0;
-    let tiled = TiledNavMesh::new(tile_size, NavAgentTypeId(0));
+    let tiled = TiledNavMesh::new(tile_size, NavAgentTypeId::new(0));
     for coord in [TileCoord::new(-1, 0), TileCoord::new(0, 0), TileCoord::new(0, -1)] {
         tiled.load_tile(
             coord,

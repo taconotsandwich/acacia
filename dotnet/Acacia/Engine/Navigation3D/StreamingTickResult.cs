@@ -8,13 +8,13 @@ namespace Acacia.Engine.Navigation3D;
 /// </summary>
 internal readonly struct StreamingTickResult
 {
-    public uint Loaded { get; }
-    public uint Unloaded { get; }
-    public uint Pending { get; }
-    public uint Failed { get; }
-    public uint ExcessInRange { get; }
+    public int Loaded { get; }
+    public int Unloaded { get; }
+    public int Pending { get; }
+    public int Failed { get; }
+    public int ExcessInRange { get; }
 
-    public StreamingTickResult(uint loaded, uint unloaded, uint pending, uint failed, uint excessInRange)
+    public StreamingTickResult(int loaded, int unloaded, int pending, int failed, int excessInRange)
     {
         Loaded = loaded;
         Unloaded = unloaded;

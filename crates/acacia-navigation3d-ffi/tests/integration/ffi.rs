@@ -103,7 +103,7 @@ fn grid_tile_bytes() -> Vec<u8> {
         }
     }
     let bvh = NavBvh::build(&polys, glam_slice(&vertices));
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     mesh.set_for_test(vertices.to_glam(), polys, areas, bvh);
     write_tile(&acacia_navigation3d::engine::tile_from_nav_mesh(
         &mesh,

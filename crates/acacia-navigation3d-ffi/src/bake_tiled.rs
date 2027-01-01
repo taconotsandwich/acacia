@@ -2,7 +2,8 @@ use acacia_ffi_abi::SyncHandleTable;
 use acacia_ffi_abi::{Out, copy_truncating, query_out_slice};
 use acacia_navigation_ffi::status::{ERROR_INVALID_ARG, TRUNCATED};
 use acacia_navigation3d::TileCoord;
-use acacia_navigation3d::bake::{NavMeshBakeSettings3D, TiledBakeOutput};
+use acacia_navigation3d::bake::{BakeError3D, NavMeshBakeSettings3D, TiledBakeOutput};
+use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
 
 // =========================================================================
@@ -35,22 +36,31 @@ pub struct FfiNavMeshBakeSettings3D {
     pub _pad5: u8,
 }
 
-impl From<FfiNavMeshBakeSettings3D> for NavMeshBakeSettings3D {
-    fn from(value: FfiNavMeshBakeSettings3D) -> Self {
-        Self {
-            cell_size: value.cell_size,
-            cell_height: value.cell_height,
-            min_region_area: value.min_region_area,
-            merge_region_area: value.merge_region_area,
-            max_edge_length: value.max_edge_length,
-            max_simplification_error: value.max_simplification_error,
-            max_verts_per_poly: value.max_verts_per_poly,
-            detail_sample_distance: value.detail_sample_distance,
-            detail_sample_max_error: value.detail_sample_max_error,
-            bounds: None,
-            two_sided_surfaces: value.two_sided_surfaces != 0,
-        }
+impl TryFrom<FfiNavMeshBakeSettings3D> for NavMeshBakeSettings3D {
+    type Error = BakeError3D;
+
+    fn try_from(value: FfiNavMeshBakeSettings3D) -> Result<Self, BakeError3D> {
+        Ok(Self::default()
+            .with_cell_size(value.cell_size)?
+            .with_cell_height(value.cell_height)?
+            .with_min_region_area(value.min_region_area)
+            .with_merge_region_area(value.merge_region_area)
+            .with_max_edge_length(value.max_edge_length)?
+            .with_max_simplification_error(value.max_simplification_error)?
+            .with_max_verts_per_poly(value.max_verts_per_poly)?
+            .with_detail_sample_distance(value.detail_sample_distance)?
+            .with_detail_sample_max_error(value.detail_sample_max_error)?
+            .with_two_sided_surfaces(value.two_sided_surfaces != 0))
     }
+}
+
+/// The bake settings a script passed, or nothing with the reason in the last
+/// error.
+pub(crate) fn bake_settings(value: FfiNavMeshBakeSettings3D) -> Option<NavMeshBakeSettings3D> {
+    value
+        .try_into()
+        .map_err(|error: BakeError3D| set_last_error(&error.to_string()))
+        .ok()
 }
 
 static BAKE_TILED_REGISTRY: SyncHandleTable<Vec<(TileCoord, Vec<u8>)>> = SyncHandleTable::new();

@@ -12,23 +12,21 @@ public readonly struct BakeAreaModifier : IEquatable<BakeAreaModifier>
 {
     public NavAreaId Area { get; }
     public AreaModifierShape Shape { get; }
-    public Vector3 TransformPos { get; }
-    public Quaternion TransformRot { get; }
+    public Vector3 Position { get; }
+    public Quaternion Rotation { get; }
 
-    public BakeAreaModifier(NavAreaId area, AreaModifierShape shape, Vector3 transformPos, Quaternion transformRot)
+    public BakeAreaModifier(NavAreaId area, AreaModifierShape shape, Vector3 position, Quaternion rotation)
     {
-        NavigationGuards.RequireArea(area, nameof(area));
-        shape.Validate(nameof(shape));
-        NavigationGuards.RequireFinite(transformPos, nameof(transformPos));
-        RequireFiniteRotation(transformRot, nameof(transformRot));
+        NavigationGuards.RequireFinite(position, nameof(position));
+        NavigationGuards.RequireFiniteRotation(rotation, nameof(rotation));
         Area = area;
         Shape = shape;
-        TransformPos = transformPos;
-        TransformRot = transformRot;
+        Position = position;
+        Rotation = rotation;
     }
 
-    public BakeAreaModifier(NavAreaId area, AreaModifierShape shape, Vector3 transformPos)
-        : this(area, shape, transformPos, Quaternion.Identity) { }
+    public BakeAreaModifier(NavAreaId area, AreaModifierShape shape, Vector3 position)
+        : this(area, shape, position, Quaternion.Identity) { }
 
     /// <summary>
     /// Construct an axis-aligned box area modifier covering <c>[min, max]</c>.
@@ -44,37 +42,17 @@ public readonly struct BakeAreaModifier : IEquatable<BakeAreaModifier>
         return new BakeAreaModifier(area, AreaModifierShape.Box(halfExtents), center, Quaternion.Identity);
     }
 
-    internal void Validate(string name)
-    {
-        NavigationGuards.RequireArea(Area, name);
-        Shape.Validate(name);
-        NavigationGuards.RequireFinite(TransformPos, name);
-        RequireFiniteRotation(TransformRot, name);
-    }
-
-    private static void RequireFiniteRotation(Quaternion rotation, string name)
-    {
-        if (
-            !float.IsFinite(rotation.X)
-            || !float.IsFinite(rotation.Y)
-            || !float.IsFinite(rotation.Z)
-            || !float.IsFinite(rotation.W)
-            || rotation.LengthSquared() <= 0f
-        )
-        {
-            throw new ArgumentOutOfRangeException(name, rotation, "Rotation must be a finite non-zero quaternion.");
-        }
-    }
+    internal void Validate(string name) => NavigationGuards.RequireFiniteRotation(Rotation, name);
 
     public bool Equals(BakeAreaModifier other) =>
         Area == other.Area
         && Shape.Equals(other.Shape)
-        && TransformPos.Equals(other.TransformPos)
-        && TransformRot.Equals(other.TransformRot);
+        && Position.Equals(other.Position)
+        && Rotation.Equals(other.Rotation);
 
     public override bool Equals(object? obj) => obj is BakeAreaModifier other && Equals(other);
 
-    public override int GetHashCode() => HashCode.Combine(Area, Shape, TransformPos, TransformRot);
+    public override int GetHashCode() => HashCode.Combine(Area, Shape, Position, Rotation);
 
     public static bool operator ==(BakeAreaModifier left, BakeAreaModifier right) => left.Equals(right);
 

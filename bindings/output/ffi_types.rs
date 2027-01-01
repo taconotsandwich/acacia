@@ -196,6 +196,140 @@ const _: () = {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiNavMeshAgentFfi {
+    pub agent_type_id: u32,
+    pub speed: f32,
+    pub angular_speed: f32,
+    pub acceleration: f32,
+    pub stopping_distance: f32,
+    pub radius: f32,
+    pub avoidance_enabled: u8,
+    pub avoidance_priority: u8,
+    pub auto_braking: u8,
+    pub _pad0: u8,
+}
+const _: () = {
+    assert!(core::mem::size_of::<FfiNavMeshAgentFfi>() == 28);
+    assert!(core::mem::offset_of!(FfiNavMeshAgentFfi, agent_type_id) == 0);
+    assert!(core::mem::offset_of!(FfiNavMeshAgentFfi, speed) == 4);
+    assert!(core::mem::offset_of!(FfiNavMeshAgentFfi, angular_speed) == 8);
+    assert!(core::mem::offset_of!(FfiNavMeshAgentFfi, acceleration) == 12);
+    assert!(core::mem::offset_of!(FfiNavMeshAgentFfi, stopping_distance) == 16);
+    assert!(core::mem::offset_of!(FfiNavMeshAgentFfi, radius) == 20);
+    assert!(core::mem::offset_of!(FfiNavMeshAgentFfi, avoidance_enabled) == 24);
+    assert!(core::mem::offset_of!(FfiNavMeshAgentFfi, avoidance_priority) == 25);
+    assert!(core::mem::offset_of!(FfiNavMeshAgentFfi, auto_braking) == 26);
+    assert!(core::mem::offset_of!(FfiNavMeshAgentFfi, _pad0) == 27);
+};
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiNavMeshSurfaceFfi {
+    pub area_override: u8,
+    pub has_area_override: u8,
+    pub collect_children: u8,
+    pub _pad0: u8,
+}
+const _: () = {
+    assert!(core::mem::size_of::<FfiNavMeshSurfaceFfi>() == 4);
+    assert!(core::mem::offset_of!(FfiNavMeshSurfaceFfi, area_override) == 0);
+    assert!(core::mem::offset_of!(FfiNavMeshSurfaceFfi, has_area_override) == 1);
+    assert!(core::mem::offset_of!(FfiNavMeshSurfaceFfi, collect_children) == 2);
+    assert!(core::mem::offset_of!(FfiNavMeshSurfaceFfi, _pad0) == 3);
+};
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiNavMeshObstacle2DFfi {
+    pub half_extents: Vector2,
+    pub radius: f32,
+    pub carve_move_threshold: f32,
+    pub shape_kind: u8,
+    pub carve: u8,
+    pub _pad0: u8,
+    pub _pad1: u8,
+}
+const _: () = {
+    assert!(core::mem::size_of::<FfiNavMeshObstacle2DFfi>() == 20);
+    assert!(core::mem::offset_of!(FfiNavMeshObstacle2DFfi, half_extents) == 0);
+    assert!(core::mem::offset_of!(FfiNavMeshObstacle2DFfi, radius) == 8);
+    assert!(core::mem::offset_of!(FfiNavMeshObstacle2DFfi, carve_move_threshold) == 12);
+    assert!(core::mem::offset_of!(FfiNavMeshObstacle2DFfi, shape_kind) == 16);
+    assert!(core::mem::offset_of!(FfiNavMeshObstacle2DFfi, carve) == 17);
+    assert!(core::mem::offset_of!(FfiNavMeshObstacle2DFfi, _pad0) == 18);
+    assert!(core::mem::offset_of!(FfiNavMeshObstacle2DFfi, _pad1) == 19);
+};
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiNavRaycastHit2DFfi {
+    pub point: Vector2,
+    pub normal: Vector2,
+    pub distance: f32,
+    pub reason: u8,
+    pub _pad0: u8,
+    pub _pad1: u8,
+    pub _pad2: u8,
+}
+const _: () = {
+    assert!(core::mem::size_of::<FfiNavRaycastHit2DFfi>() == 24);
+    assert!(core::mem::offset_of!(FfiNavRaycastHit2DFfi, point) == 0);
+    assert!(core::mem::offset_of!(FfiNavRaycastHit2DFfi, normal) == 8);
+    assert!(core::mem::offset_of!(FfiNavRaycastHit2DFfi, distance) == 16);
+    assert!(core::mem::offset_of!(FfiNavRaycastHit2DFfi, reason) == 20);
+    assert!(core::mem::offset_of!(FfiNavRaycastHit2DFfi, _pad0) == 21);
+    assert!(core::mem::offset_of!(FfiNavRaycastHit2DFfi, _pad1) == 22);
+    assert!(core::mem::offset_of!(FfiNavRaycastHit2DFfi, _pad2) == 23);
+};
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiNavMeshObstacle3DFfi {
+    pub half_extents: Vector3,
+    pub radius: f32,
+    pub height: f32,
+    pub carve_move_threshold: f32,
+    pub shape_kind: u8,
+    pub carve: u8,
+    pub _pad0: u8,
+    pub _pad1: u8,
+}
+const _: () = {
+    assert!(core::mem::size_of::<FfiNavMeshObstacle3DFfi>() == 28);
+    assert!(core::mem::offset_of!(FfiNavMeshObstacle3DFfi, half_extents) == 0);
+    assert!(core::mem::offset_of!(FfiNavMeshObstacle3DFfi, radius) == 12);
+    assert!(core::mem::offset_of!(FfiNavMeshObstacle3DFfi, height) == 16);
+    assert!(core::mem::offset_of!(FfiNavMeshObstacle3DFfi, carve_move_threshold) == 20);
+    assert!(core::mem::offset_of!(FfiNavMeshObstacle3DFfi, shape_kind) == 24);
+    assert!(core::mem::offset_of!(FfiNavMeshObstacle3DFfi, carve) == 25);
+    assert!(core::mem::offset_of!(FfiNavMeshObstacle3DFfi, _pad0) == 26);
+    assert!(core::mem::offset_of!(FfiNavMeshObstacle3DFfi, _pad1) == 27);
+};
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiNavRaycastHit3DFfi {
+    pub point: Vector3,
+    pub normal: Vector3,
+    pub distance: f32,
+    pub reason: u8,
+    pub _pad0: u8,
+    pub _pad1: u8,
+    pub _pad2: u8,
+}
+const _: () = {
+    assert!(core::mem::size_of::<FfiNavRaycastHit3DFfi>() == 32);
+    assert!(core::mem::offset_of!(FfiNavRaycastHit3DFfi, point) == 0);
+    assert!(core::mem::offset_of!(FfiNavRaycastHit3DFfi, normal) == 12);
+    assert!(core::mem::offset_of!(FfiNavRaycastHit3DFfi, distance) == 24);
+    assert!(core::mem::offset_of!(FfiNavRaycastHit3DFfi, reason) == 28);
+    assert!(core::mem::offset_of!(FfiNavRaycastHit3DFfi, _pad0) == 29);
+    assert!(core::mem::offset_of!(FfiNavRaycastHit3DFfi, _pad1) == 30);
+    assert!(core::mem::offset_of!(FfiNavRaycastHit3DFfi, _pad2) == 31);
+};
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiNavMeshHit2DFfi {
     pub position: Vector2,
     pub normal: Vector2,

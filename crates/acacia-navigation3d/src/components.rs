@@ -6,6 +6,7 @@ use acacia_ecs::Component;
 use acacia_navigation::agent::{DEFAULT_CARVE_MOVE_THRESHOLD, NavAgentState};
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::NavAreaId;
+use acacia_navigation::component::{NavAgentError, NavObstacleError, avoidance_priority, non_negative};
 use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
 
@@ -172,65 +173,75 @@ impl NavMeshAgent3D {
         self.speed
     }
 
-    pub fn set_speed(&mut self, value: f32) {
-        self.speed = value;
+    /// Refuses a negative, NaN or infinite value.
+    pub fn set_speed(&mut self, value: f32) -> Result<(), NavAgentError> {
+        self.speed = non_negative(value, NavAgentError::InvalidSpeed)?;
+        Ok(())
     }
 
-    pub fn with_speed(mut self, value: f32) -> Self {
-        self.set_speed(value);
-        self
+    pub fn with_speed(mut self, value: f32) -> Result<Self, NavAgentError> {
+        self.set_speed(value)?;
+        Ok(self)
     }
 
     pub fn angular_speed(&self) -> f32 {
         self.angular_speed
     }
 
-    pub fn set_angular_speed(&mut self, value: f32) {
-        self.angular_speed = value;
+    /// Refuses a negative, NaN or infinite value.
+    pub fn set_angular_speed(&mut self, value: f32) -> Result<(), NavAgentError> {
+        self.angular_speed = non_negative(value, NavAgentError::InvalidAngularSpeed)?;
+        Ok(())
     }
 
-    pub fn with_angular_speed(mut self, value: f32) -> Self {
-        self.set_angular_speed(value);
-        self
+    pub fn with_angular_speed(mut self, value: f32) -> Result<Self, NavAgentError> {
+        self.set_angular_speed(value)?;
+        Ok(self)
     }
 
     pub fn acceleration(&self) -> f32 {
         self.acceleration
     }
 
-    pub fn set_acceleration(&mut self, value: f32) {
-        self.acceleration = value;
+    /// Refuses a negative, NaN or infinite value.
+    pub fn set_acceleration(&mut self, value: f32) -> Result<(), NavAgentError> {
+        self.acceleration = non_negative(value, NavAgentError::InvalidAcceleration)?;
+        Ok(())
     }
 
-    pub fn with_acceleration(mut self, value: f32) -> Self {
-        self.set_acceleration(value);
-        self
+    pub fn with_acceleration(mut self, value: f32) -> Result<Self, NavAgentError> {
+        self.set_acceleration(value)?;
+        Ok(self)
     }
 
     pub fn stopping_distance(&self) -> f32 {
         self.stopping_distance
     }
 
-    pub fn set_stopping_distance(&mut self, value: f32) {
-        self.stopping_distance = value;
+    /// Refuses a negative, NaN or infinite value.
+    pub fn set_stopping_distance(&mut self, value: f32) -> Result<(), NavAgentError> {
+        self.stopping_distance = non_negative(value, NavAgentError::InvalidStoppingDistance)?;
+        Ok(())
     }
 
-    pub fn with_stopping_distance(mut self, value: f32) -> Self {
-        self.set_stopping_distance(value);
-        self
+    pub fn with_stopping_distance(mut self, value: f32) -> Result<Self, NavAgentError> {
+        self.set_stopping_distance(value)?;
+        Ok(self)
     }
 
     pub fn radius(&self) -> f32 {
         self.radius
     }
 
-    pub fn set_radius(&mut self, value: f32) {
-        self.radius = value;
+    /// Refuses a negative, NaN or infinite value.
+    pub fn set_radius(&mut self, value: f32) -> Result<(), NavAgentError> {
+        self.radius = non_negative(value, NavAgentError::InvalidRadius)?;
+        Ok(())
     }
 
-    pub fn with_radius(mut self, value: f32) -> Self {
-        self.set_radius(value);
-        self
+    pub fn with_radius(mut self, value: f32) -> Result<Self, NavAgentError> {
+        self.set_radius(value)?;
+        Ok(self)
     }
 
     pub fn avoidance_enabled(&self) -> bool {
@@ -250,13 +261,15 @@ impl NavMeshAgent3D {
         self.avoidance_priority
     }
 
-    pub fn set_avoidance_priority(&mut self, value: u8) {
-        self.avoidance_priority = value;
+    /// Refuses a value above 99. Priority 0 is the highest.
+    pub fn set_avoidance_priority(&mut self, value: u8) -> Result<(), NavAgentError> {
+        self.avoidance_priority = avoidance_priority(value)?;
+        Ok(())
     }
 
-    pub fn with_avoidance_priority(mut self, value: u8) -> Self {
-        self.set_avoidance_priority(value);
-        self
+    pub fn with_avoidance_priority(mut self, value: u8) -> Result<Self, NavAgentError> {
+        self.set_avoidance_priority(value)?;
+        Ok(self)
     }
 
     pub fn auto_braking(&self) -> bool {
@@ -276,8 +289,9 @@ impl NavMeshAgent3D {
     /// the previously requested target (and therefore will be re-pathed on the
     /// next tick) or there was no prior destination. The actual nearest-
     /// navmesh-point projection happens in the agent system; this method only
-    /// stores the requested target and resets the cached path.
-    pub fn set_destination(&mut self, target: Vector3) -> bool {
+    /// stores the requested target and resets the cached path. Refuses a target
+    /// that is not finite.
+    pub fn set_destination(&mut self, target: Vector3) -> Result<bool, NavAgentError> {
         self.state.set_destination(target)
     }
 
@@ -288,21 +302,11 @@ impl NavMeshAgent3D {
         self.state.reset_path();
     }
 
-    /// Teleport the agent to a new position and clear its current path.
-    /// Authored gameplay code that moves the agent's transform directly
-    /// should call this so the cached path is invalidated.
-    pub fn warp(&mut self, _position: Vector3) {
-        self.state.reset_path();
-        let _ = self.state.take_pending_move();
-        self.on_off_mesh_link = false;
-        self.current_off_mesh_link = None;
-    }
-
     /// Move the agent by a relative 3D offset on the next navigation
     /// integration tick without touching its destination or cached path.
-    /// Non-finite deltas are ignored.
-    pub fn move_by(&mut self, delta: Vector3) {
-        self.state.move_by(delta);
+    /// Refuses an offset that is not finite.
+    pub fn move_by(&mut self, delta: Vector3) -> Result<(), NavAgentError> {
+        self.state.move_by(delta)
     }
 
     /// Mark the current off-mesh link traversal complete. Resumes pathing on
@@ -400,13 +404,16 @@ impl NavMeshObstacle3D {
         &self.shape
     }
 
-    pub fn set_shape(&mut self, value: ObstacleShape3D) {
+    /// Refuses a shape with a dimension that is not finite and positive.
+    pub fn set_shape(&mut self, value: ObstacleShape3D) -> Result<(), NavObstacleError> {
+        value.check()?;
         self.shape = value;
+        Ok(())
     }
 
-    pub fn with_shape(mut self, value: ObstacleShape3D) -> Self {
-        self.set_shape(value);
-        self
+    pub fn with_shape(mut self, value: ObstacleShape3D) -> Result<Self, NavObstacleError> {
+        self.set_shape(value)?;
+        Ok(self)
     }
 
     pub fn carve(&self) -> bool {
@@ -426,13 +433,15 @@ impl NavMeshObstacle3D {
         self.carve_move_threshold
     }
 
-    pub fn set_carve_move_threshold(&mut self, value: f32) {
-        self.carve_move_threshold = value;
+    /// Refuses a negative, NaN or infinite value.
+    pub fn set_carve_move_threshold(&mut self, value: f32) -> Result<(), NavObstacleError> {
+        self.carve_move_threshold = non_negative(value, NavObstacleError::InvalidCarveMoveThreshold)?;
+        Ok(())
     }
 
-    pub fn with_carve_move_threshold(mut self, value: f32) -> Self {
-        self.set_carve_move_threshold(value);
-        self
+    pub fn with_carve_move_threshold(mut self, value: f32) -> Result<Self, NavObstacleError> {
+        self.set_carve_move_threshold(value)?;
+        Ok(self)
     }
 }
 
@@ -451,7 +460,7 @@ impl Default for NavMeshObstacle3D {
 #[serde(default)]
 pub struct NavMeshAreaModifier {
     /// Area index applied to navmesh polygons that fall inside the volume.
-    pub area: u8,
+    pub area: NavAreaId,
     /// Shape of the volume.
     pub shape: AreaModifierShape,
 }

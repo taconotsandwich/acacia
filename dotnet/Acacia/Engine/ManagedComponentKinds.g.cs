@@ -88,6 +88,7 @@ internal enum ManagedComponentKind : uint
     RagdollMapping2D = 96,
     InstancedMeshRenderer = 97,
     SpotLight2D = 98,
+    OffMeshLink = 99,
 }
 
 internal enum NativeComponentCategory : uint
@@ -347,6 +348,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
         RegisterNativeKind<global::Acacia.Engine.Lighting2D.SpotLight2D>(ManagedComponentKind.SpotLight2D);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+        RegisterNativeKind<global::Acacia.Engine.Navigation3D.OffMeshLink>(ManagedComponentKind.OffMeshLink);
 #endif
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
@@ -620,6 +624,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
             ManagedComponentKind.SpotLight2D => new global::Acacia.Engine.Lighting2D.SpotLight2D(entity),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+            ManagedComponentKind.OffMeshLink => new global::Acacia.Engine.Navigation3D.OffMeshLink(entity),
 #endif
             _ => null,
         };

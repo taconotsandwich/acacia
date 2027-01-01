@@ -57,20 +57,20 @@ fn single_quad_nav_mesh() -> NavMesh3D {
     }];
     let area_ids = vec![AREA_WALKABLE];
     let bvh = NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
 }
 
 fn loaded_world() -> NavigationWorld3D {
-    let mut world = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), single_quad_nav_mesh());
+    let mut world = acacia_navigation3d::engine::navigation_world_3d();
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId::new(0), single_quad_nav_mesh());
     world
 }
 
 fn flat_quad_surface() -> BakeSurface {
-    BakeSurface {
-        vertices: vec![
+    BakeSurface::new(
+        vec![
             Vector3::new(-2.0, 0.0, -2.0),
             Vector3::new(2.0, 0.0, -2.0),
             Vector3::new(2.0, 0.0, 2.0),
@@ -79,9 +79,8 @@ fn flat_quad_surface() -> BakeSurface {
         // Upward-facing winding in glam's right-handed system: cross product
         // of (v2-v0) x (v1-v0) yields +Y, marking the quad walkable under
         // the default one-sided slope filter.
-        indices: vec![0, 2, 1, 0, 3, 2],
-        area_override: None,
-    }
+        vec![0, 2, 1, 0, 3, 2],
+    )
 }
 
 // ---------------------------------------------------------------------------

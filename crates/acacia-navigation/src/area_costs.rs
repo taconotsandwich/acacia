@@ -16,8 +16,9 @@ use crate::area::{
 };
 use crate::settings::NavigationSettings;
 
-/// Why [`crate::engine::set_area_cost`] refused a cost.
+/// Why [`NavAreaId::new`] refused an area or [`NavAreaCosts::set`] a cost.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum AreaCostError {
     #[error("area index must be below {MAX_AREAS}")]
     AreaOutOfRange,
@@ -96,25 +97,24 @@ impl NavAreaCosts {
         self.generation += 1;
     }
 
-    /// Override one area's cost for one agent type. Ignores out-of-range
-    /// area indices and negative or non-finite costs.
-    pub fn set(&mut self, agent_type: NavAgentTypeId, area: NavAreaId, cost: f32) {
-        if crate::engine::check_set_area_cost(area, cost).is_ok() {
-            self.set_unchecked(agent_type, area, cost);
-        }
+    /// Override one area's cost for one agent type. A cost of 0 blocks the
+    /// area; a negative, NaN or infinite one is refused.
+    pub fn set(&mut self, agent_type: NavAgentTypeId, area: NavAreaId, cost: f32) -> Result<(), AreaCostError> {
+        crate::engine::check_area_cost(cost)?;
+        self.set_unchecked(agent_type, area, cost);
+        Ok(())
     }
 
     pub(crate) fn set_unchecked(&mut self, agent_type: NavAgentTypeId, area: NavAreaId, cost: f32) {
-        let index = usize::from(area.0);
+        let index = usize::from(area.value());
         let defaults = self.defaults;
         self.agents.entry(agent_type).or_insert(defaults)[index] = cost;
         self.generation += 1;
     }
 
-    /// One area's cost for one agent type, or `0.0` for an index from
-    /// [`MAX_AREAS`] up.
+    /// One area's cost for one agent type.
     pub fn get(&self, agent_type: NavAgentTypeId, area: NavAreaId) -> f32 {
-        self.costs(agent_type).get(usize::from(area.0)).copied().unwrap_or(0.0)
+        self.costs(agent_type)[usize::from(area.value())]
     }
 
     /// Every area's cost for one agent type.

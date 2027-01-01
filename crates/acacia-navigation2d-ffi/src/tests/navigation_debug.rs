@@ -14,15 +14,15 @@ use acacia_navigation::agent_type::NavAgentTypeId;
 
 fn simple_nav_mesh_2d(agent_type_id: u32) -> NavMesh2D {
     let tri = vec![Vector2::ZERO, Vector2::new(2.0, 0.0), Vector2::new(0.0, 3.0)];
-    NavMesh2D::from_convex_polygons(NavAgentTypeId(agent_type_id), &[(tri.to_glam(), 0)]).expect("valid triangle")
+    NavMesh2D::from_convex_polygons(NavAgentTypeId::new(agent_type_id), &[(tri.to_glam(), 0)]).expect("valid triangle")
 }
 
 fn world_with_nav_2d(agent_type_id: u32) -> World {
     let mut world = World::new();
-    let mut nav = NavigationWorld2D::new();
+    let mut nav = acacia_navigation2d::engine::navigation_world_2d();
     acacia_navigation2d::engine::load_nav_mesh(
         &mut nav,
-        NavAgentTypeId(agent_type_id),
+        NavAgentTypeId::new(agent_type_id),
         simple_nav_mesh_2d(agent_type_id),
     );
     world.insert_resource(nav);
@@ -58,7 +58,7 @@ fn loaded_agent_types_truncated_reports_total_and_succeeds() {
     let mut world = world_with_nav_2d(7);
     acacia_navigation2d::engine::load_nav_mesh(
         &mut world.resource_mut::<NavigationWorld2D>(),
-        NavAgentTypeId(8),
+        NavAgentTypeId::new(8),
         simple_nav_mesh_2d(8),
     );
     enter_world(&mut world, |_| {

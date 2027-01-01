@@ -119,12 +119,13 @@ fn voxelize_low_ceiling_blocks_clearance() {
 fn obstacle_carving_marks_spans_non_walkable() {
     // 4x4 floor quad with a 1x1 box obstacle in the center.
     let floor = quad_surface(Vec3::ZERO, Vec3::new(4.0, 0.0, 4.0), 0.0);
-    let obstacle = BakeObstacle {
-        shape: ObstacleShape3D::Box {
+    let obstacle = BakeObstacle::new(
+        ObstacleShape3D::Box {
             half_extents: Vector3::new(0.5, 1.0, 0.5),
         },
-        transform: (Vector3::new(2.0, 0.5, 2.0), Quaternion::IDENTITY),
-    };
+        Vector3::new(2.0, 0.5, 2.0),
+        Quaternion::IDENTITY,
+    );
     let agent = AgentType::default();
     let settings = default_settings_with_cs(0.5, 0.2);
     let (bmin, bmax) = compute_bounds(std::slice::from_ref(&floor)).unwrap();

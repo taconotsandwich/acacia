@@ -17,6 +17,7 @@ pub mod query;
 pub mod settings;
 pub mod source;
 pub mod systems;
+mod warp;
 pub mod world;
 
 pub use bake::{BakeError2D, NavMeshBakeSettings2D, NavMeshBuilder2D};
@@ -29,7 +30,7 @@ pub use node_descriptors::{
 pub use settings::NavigationSettings2D;
 pub type NavPath2D = acacia_navigation::path::NavPath<acacia_core::Vector2>;
 pub use plugin::{NavigationPlugin2D, register_navigation_2d_components, register_navigation_2d_node_descriptors};
-pub use query::{NavMeshHit2D, NavMeshQuery2D, NavMeshRaycastResult2D};
+pub use query::{NavMeshHit2D, NavMeshQuery2D, NavRaycastHit2D};
 pub use source::{NavMeshSource2D, SourceOutline};
 pub use systems::{
     AgentQuery2D, ObservedObstacle2D, ObstacleQuery2D, RvoAgentQuery2D, auto_bake_system,

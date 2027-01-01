@@ -19,7 +19,7 @@ fn push_circle_xz_zero_segments_emits_nothing() {
 #[test]
 fn next_waypoint_returns_destination_when_path_empty() {
     let mut agent = NavMeshAgent3D::default();
-    agent.set_destination(Vector3::new(5.0, 0.0, 0.0));
+    agent.set_destination(Vector3::new(5.0, 0.0, 0.0)).unwrap();
     assert_eq!(
         next_waypoint(&agent, Vector3::ZERO),
         Some(Vec3::new(5.0, 0.0, 0.0)).to_script()

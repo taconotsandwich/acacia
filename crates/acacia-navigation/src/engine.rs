@@ -2,9 +2,9 @@
 
 use crate::agent_type::NavAgentTypeId;
 use crate::area::{MAX_AREAS, NavAreaId};
-pub use crate::area_costs::AreaCostError;
-use crate::area_costs::NavAreaCosts;
+use crate::area_costs::{AreaCostError, NavAreaCosts};
 use crate::debug::{NavDebugConfig, NavDebugFlags};
+use crate::path::{NavPath, NavPoint};
 use crate::settings::NavigationSettings;
 
 /// Construct [`NavAreaCosts`] from project settings.
@@ -22,11 +22,14 @@ pub fn area_costs_generation(costs: &NavAreaCosts) -> u64 {
     costs.generation()
 }
 
-/// Validate an area index and traversal cost before writing [`NavAreaCosts`].
-pub fn check_set_area_cost(area: NavAreaId, cost: f32) -> Result<(), AreaCostError> {
-    if usize::from(area.0) >= MAX_AREAS {
-        return Err(AreaCostError::AreaOutOfRange);
-    }
+/// The area of a polygon or source that stores it as a number. A number from
+/// [`MAX_AREAS`] up has no cost of its own and reads as not walkable.
+pub fn stored_area(index: u8) -> NavAreaId {
+    NavAreaId::new(index).unwrap_or(NavAreaId::NOT_WALKABLE)
+}
+
+/// Whether [`NavAreaCosts`] and the tiled queries take `cost`.
+pub fn check_area_cost(cost: f32) -> Result<(), AreaCostError> {
     if !cost.is_finite() || cost < 0.0 {
         return Err(AreaCostError::InvalidCost);
     }
@@ -38,16 +41,14 @@ pub fn apply_set_area_cost(costs: &mut NavAreaCosts, agent_type: NavAgentTypeId,
     costs.set_unchecked(agent_type, area, cost);
 }
 
-/// Validate and override one area's cost for one agent type.
-pub fn set_area_cost(
-    costs: &mut NavAreaCosts,
-    agent_type: NavAgentTypeId,
-    area: NavAreaId,
-    cost: f32,
-) -> Result<(), AreaCostError> {
-    check_set_area_cost(area, cost)?;
-    apply_set_area_cost(costs, agent_type, area, cost);
-    Ok(())
+/// A path through `waypoints`, complete when it ends at `requested_goal`.
+pub fn nav_path_from_waypoints<V: NavPoint>(waypoints: Vec<V>, requested_goal: V) -> NavPath<V> {
+    NavPath::from_waypoints(waypoints, requested_goal)
+}
+
+/// A path of parts the path search has worked out itself.
+pub fn nav_path<V: NavPoint>(waypoints: Vec<V>, is_complete: bool, total_length: f32) -> NavPath<V> {
+    NavPath::new(waypoints, is_complete, total_length)
 }
 
 /// Validate and clamp a navigation debug overlay alpha value.

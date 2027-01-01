@@ -1,11 +1,12 @@
 use super::*;
 use acacia_core::engine::ToScript;
+use acacia_navigation::area::NavAreaId;
 
 /// Squares at `[0, 1]²` and `[1, 2] x [0, 1]`, the second with area 3.
 fn two_squares(agent_type_id: u32) -> NavMesh2D {
     let square = |min: Vec2| vec![min, min + Vec2::X, min + Vec2::ONE, min + Vec2::Y];
     NavMesh2D::from_convex_polygons(
-        NavAgentTypeId(agent_type_id),
+        NavAgentTypeId::new(agent_type_id),
         &[(square(Vec2::ZERO), 0), (square(Vec2::X), 3)],
     )
     .expect("the test mesh is valid")
@@ -17,54 +18,50 @@ const GOAL: Vec2 = Vec2::new(1.5, 0.5);
 #[test]
 fn loads_and_unloads_bump_the_generation() {
     let mut world = NavigationWorld2D::new();
-    assert_eq!(world.nav_mesh_generation(NavAgentTypeId(3)), 0);
+    assert_eq!(world.nav_mesh_generation(NavAgentTypeId::new(3)), 0);
 
-    world.load_nav_mesh(NavAgentTypeId(3), two_squares(3));
-    world.load_nav_mesh(NavAgentTypeId(1), two_squares(1));
-    assert_eq!(world.nav_mesh_generation(NavAgentTypeId(3)), 1);
-    assert_eq!(world.loaded_agent_types(), vec![NavAgentTypeId(1), NavAgentTypeId(3)]);
+    world.load_nav_mesh(NavAgentTypeId::new(3), two_squares(3));
+    world.load_nav_mesh(NavAgentTypeId::new(1), two_squares(1));
+    assert_eq!(world.nav_mesh_generation(NavAgentTypeId::new(3)), 1);
+    assert_eq!(
+        world.loaded_agent_types(),
+        vec![NavAgentTypeId::new(1), NavAgentTypeId::new(3)]
+    );
 
-    world.load_nav_mesh(NavAgentTypeId(3), two_squares(3));
-    assert_eq!(world.nav_mesh_generation(NavAgentTypeId(3)), 2);
+    world.load_nav_mesh(NavAgentTypeId::new(3), two_squares(3));
+    assert_eq!(world.nav_mesh_generation(NavAgentTypeId::new(3)), 2);
 
-    world.unload_nav_mesh(NavAgentTypeId(3));
-    assert_eq!(world.nav_mesh_generation(NavAgentTypeId(3)), 3);
-    assert!(world.query(NavAgentTypeId(3)).is_none());
-    assert_eq!(world.loaded_agent_types(), vec![NavAgentTypeId(1)]);
-    assert_eq!(world.nav_mesh_generation(NavAgentTypeId(1)), 1);
+    world.unload_nav_mesh(NavAgentTypeId::new(3));
+    assert_eq!(world.nav_mesh_generation(NavAgentTypeId::new(3)), 3);
+    assert!(world.query(NavAgentTypeId::new(3)).is_none());
+    assert_eq!(world.loaded_agent_types(), vec![NavAgentTypeId::new(1)]);
+    assert_eq!(world.nav_mesh_generation(NavAgentTypeId::new(1)), 1);
 }
 
 #[test]
 fn queries_answer_through_the_agent_type_nav_mesh() {
     let mut world = NavigationWorld2D::new();
-    world.load_nav_mesh(NavAgentTypeId(2), two_squares(2));
-    let query = world.query(NavAgentTypeId(2)).expect("loaded");
+    world.load_nav_mesh(NavAgentTypeId::new(2), two_squares(2));
+    let query = world.query(NavAgentTypeId::new(2)).expect("loaded");
 
     assert_eq!(
-        world.find_path(START.to_script(), GOAL.to_script(), NavAgentTypeId(2)),
+        world.find_path(START.to_script(), GOAL.to_script(), NavAgentTypeId::new(2)),
         query.find_path(START, GOAL)
     );
     assert_eq!(
-        world.sample_position(Vector2::new(0.5, -0.5), 1.0, NavAgentTypeId(2)),
+        world.sample_position(Vector2::new(0.5, -0.5), 1.0, NavAgentTypeId::new(2)),
         query.sample_position(Vec2::new(0.5, -0.5), 1.0)
     );
     assert_eq!(
-        world.raycast(START.to_script(), GOAL.to_script(), NavAgentTypeId(2)),
+        world.raycast(START.to_script(), GOAL.to_script(), NavAgentTypeId::new(2)),
         None,
         "a ray that reaches its end on the navmesh leaves it nowhere"
     );
     let outside = Vec2::new(0.5, 3.0);
-    let ray = query.raycast(START, outside);
-    let hit = world
-        .raycast(START.to_script(), outside.to_script(), NavAgentTypeId(2))
-        .expect("the ray leaves the navmesh");
-    assert_eq!(
-        ((hit.position, hit.normal).to_glam(), hit.distance),
-        ((ray.position, ray.normal), ray.distance)
-    );
-    assert_eq!(hit.polygon_index, u32::MAX);
-    assert_eq!(hit.area, NavAreaId::default());
-    assert!(world.is_reachable(START.to_script(), GOAL.to_script(), NavAgentTypeId(2)));
+    let hit = world.raycast(START.to_script(), outside.to_script(), NavAgentTypeId::new(2));
+    assert_eq!(hit, query.raycast(START, outside));
+    assert_eq!(hit.expect("the ray leaves the navmesh").reason, NavRaycastReason::Edge);
+    assert!(world.is_reachable(START.to_script(), GOAL.to_script(), NavAgentTypeId::new(2)));
 }
 
 #[test]
@@ -73,38 +70,42 @@ fn queries_without_a_nav_mesh_find_nothing() {
 
     assert!(
         world
-            .find_path(START.to_script(), GOAL.to_script(), NavAgentTypeId(0))
+            .find_path(START.to_script(), GOAL.to_script(), NavAgentTypeId::new(0))
             .is_empty()
     );
     assert!(
         world
-            .find_path_async(START.to_script(), GOAL.to_script(), NavAgentTypeId(0))
+            .find_path_async(START.to_script(), GOAL.to_script(), NavAgentTypeId::new(0))
             .wait()
             .is_empty()
     );
-    assert_eq!(world.sample_position(START.to_script(), 1.0, NavAgentTypeId(0)), None);
     assert_eq!(
-        world.raycast(START.to_script(), GOAL.to_script(), NavAgentTypeId(0)),
+        world.sample_position(START.to_script(), 1.0, NavAgentTypeId::new(0)),
         None
     );
-    assert!(!world.is_reachable(START.to_script(), GOAL.to_script(), NavAgentTypeId(0)));
+    let hit = world
+        .raycast(START.to_script(), GOAL.to_script(), NavAgentTypeId::new(0))
+        .expect("nothing is walkable without a navmesh");
+    assert_eq!(hit.reason, NavRaycastReason::NoNavMesh);
+    assert_eq!((hit.point, hit.distance), (START.to_script(), 0.0));
+    assert!(!world.is_reachable(START.to_script(), GOAL.to_script(), NavAgentTypeId::new(0)));
 }
 
 #[test]
 fn async_paths_match_sync_paths_and_are_taken_once() {
     let mut world = NavigationWorld2D::new();
-    world.load_nav_mesh(NavAgentTypeId(0), two_squares(0));
-    let expected = world.find_path(START.to_script(), GOAL.to_script(), NavAgentTypeId(0));
+    world.load_nav_mesh(NavAgentTypeId::new(0), two_squares(0));
+    let expected = world.find_path(START.to_script(), GOAL.to_script(), NavAgentTypeId::new(0));
     assert!(!expected.is_empty());
 
     assert_eq!(
         world
-            .find_path_async(START.to_script(), GOAL.to_script(), NavAgentTypeId(0))
+            .find_path_async(START.to_script(), GOAL.to_script(), NavAgentTypeId::new(0))
             .wait(),
         expected
     );
 
-    let mut handle = world.find_path_async(START.to_script(), GOAL.to_script(), NavAgentTypeId(0));
+    let mut handle = world.find_path_async(START.to_script(), GOAL.to_script(), NavAgentTypeId::new(0));
     let path = loop {
         if let Some(path) = handle.try_take() {
             break path;
@@ -119,11 +120,11 @@ fn async_paths_match_sync_paths_and_are_taken_once() {
 #[test]
 fn async_paths_share_a_few_worker_threads() {
     let mut world = NavigationWorld2D::new();
-    world.load_nav_mesh(NavAgentTypeId(0), two_squares(0));
-    let expected = world.find_path(START.to_script(), GOAL.to_script(), NavAgentTypeId(0));
+    world.load_nav_mesh(NavAgentTypeId::new(0), two_squares(0));
+    let expected = world.find_path(START.to_script(), GOAL.to_script(), NavAgentTypeId::new(0));
 
     let handles: Vec<PathHandle2D> = (0..16)
-        .map(|_| world.find_path_async(START.to_script(), GOAL.to_script(), NavAgentTypeId(0)))
+        .map(|_| world.find_path_async(START.to_script(), GOAL.to_script(), NavAgentTypeId::new(0)))
         .collect();
     let workers = world.path_workers.worker_count();
     assert!(
@@ -137,7 +138,7 @@ fn async_paths_share_a_few_worker_threads() {
 
 #[test]
 fn ready_handles_hold_their_path() {
-    let mut handle = PathHandle2D::ready(NavPath2D::from_waypoints(
+    let mut handle = PathHandle2D::ready(acacia_navigation::engine::nav_path_from_waypoints(
         vec![START.to_script(), GOAL.to_script()],
         GOAL.to_script(),
     ));
@@ -151,38 +152,42 @@ fn ready_handles_hold_their_path() {
 #[test]
 fn synced_area_costs_reach_loaded_and_later_nav_meshes() {
     let mut world = NavigationWorld2D::new();
-    world.load_nav_mesh(NavAgentTypeId(5), two_squares(5));
+    world.load_nav_mesh(NavAgentTypeId::new(5), two_squares(5));
     let mut costs = NavAreaCosts::default();
-    costs.set(NavAgentTypeId(5), NavAreaId(3), 0.0);
+    costs
+        .set(NavAgentTypeId::new(5), NavAreaId::new(3).unwrap(), 0.0)
+        .unwrap();
 
     world.sync_area_costs(&costs);
     assert!(
         world
-            .find_path(START.to_script(), GOAL.to_script(), NavAgentTypeId(5))
+            .find_path(START.to_script(), GOAL.to_script(), NavAgentTypeId::new(5))
             .is_empty()
     );
 
-    world.load_nav_mesh(NavAgentTypeId(5), two_squares(5));
-    world.load_nav_mesh(NavAgentTypeId(6), two_squares(6));
+    world.load_nav_mesh(NavAgentTypeId::new(5), two_squares(5));
+    world.load_nav_mesh(NavAgentTypeId::new(6), two_squares(6));
     assert_eq!(
-        world.query(NavAgentTypeId(5)).map(|query| query.area_cost(3)),
+        world.query(NavAgentTypeId::new(5)).map(|query| query.area_cost(3)),
         Some(0.0)
     );
     assert_eq!(
-        world.query(NavAgentTypeId(6)).map(|query| query.area_cost(3)),
+        world.query(NavAgentTypeId::new(6)).map(|query| query.area_cost(3)),
         Some(1.0)
     );
-    assert!(!world.is_reachable(START.to_script(), GOAL.to_script(), NavAgentTypeId(5)));
-    assert!(world.is_reachable(START.to_script(), GOAL.to_script(), NavAgentTypeId(6)));
+    assert!(!world.is_reachable(START.to_script(), GOAL.to_script(), NavAgentTypeId::new(5)));
+    assert!(world.is_reachable(START.to_script(), GOAL.to_script(), NavAgentTypeId::new(6)));
 }
 
 #[test]
 fn nav_mesh_stats_report_loaded_and_carved_meshes() {
     let mut world = NavigationWorld2D::new();
-    assert_eq!(world.nav_mesh_stats(NavAgentTypeId(0)), None);
+    assert_eq!(world.nav_mesh_stats(NavAgentTypeId::new(0)), None);
 
-    world.load_nav_mesh(NavAgentTypeId(0), two_squares(0));
-    let stats = world.nav_mesh_stats(NavAgentTypeId(0)).expect("stats for loaded mesh");
+    world.load_nav_mesh(NavAgentTypeId::new(0), two_squares(0));
+    let stats = world
+        .nav_mesh_stats(NavAgentTypeId::new(0))
+        .expect("stats for loaded mesh");
     assert_eq!(stats.vertex_count, 6);
     assert_eq!(stats.polygon_count, 2);
     assert!(stats.estimated_bytes > 0);
@@ -195,13 +200,15 @@ fn nav_mesh_stats_report_loaded_and_carved_meshes() {
         Vec2::new(0.6, 0.8),
         Vec2::new(0.4, 0.8),
     ];
-    world.recarve(NavAgentTypeId(0), &[hole]);
-    let carved = world.nav_mesh_stats(NavAgentTypeId(0)).expect("stats for carved mesh");
+    world.recarve(NavAgentTypeId::new(0), &[hole]);
+    let carved = world
+        .nav_mesh_stats(NavAgentTypeId::new(0))
+        .expect("stats for carved mesh");
     assert!(carved.polygon_count > stats.polygon_count);
     assert!(carved.estimated_bytes > stats.estimated_bytes);
 
-    world.unload_nav_mesh(NavAgentTypeId(0));
-    assert_eq!(world.nav_mesh_stats(NavAgentTypeId(0)), None);
+    world.unload_nav_mesh(NavAgentTypeId::new(0));
+    assert_eq!(world.nav_mesh_stats(NavAgentTypeId::new(0)), None);
 }
 
 fn capture_warnings(run: impl FnOnce()) -> Vec<String> {
@@ -264,7 +271,7 @@ fn box_hole(min_x: f32, max_x: f32) -> Vec<Vec2> {
 
 #[test]
 fn refused_carve_warns_once_and_skips_unchanged_footprints_until_changed_or_cleared() {
-    let agent = NavAgentTypeId(0);
+    let agent = NavAgentTypeId::new(0);
     let mut world = NavigationWorld2D::new();
     world.load_nav_mesh(agent, two_squares(0));
     let hole_a = vec![box_hole(0.3, 0.5)];
@@ -361,7 +368,7 @@ fn refused_carve_warns_once_and_skips_unchanged_footprints_until_changed_or_clea
 
 #[test]
 fn footprints_equality_handles_nan_and_shape_differences() {
-    let agent = NavAgentTypeId(0);
+    let agent = NavAgentTypeId::new(0);
     let mut world = NavigationWorld2D::new();
     world.load_nav_mesh(agent, two_squares(0));
     let nan_footprint = vec![vec![Vec2::NAN, Vec2::X, Vec2::Y]];

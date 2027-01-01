@@ -132,7 +132,7 @@ fn area_cost_set_before_any_nav_mesh_is_kept_for_that_agent_type() {
         assert_eq!(acacia_nav_get_area_cost(0, 7), 1.0);
         scope.with_mut(|world| {
             let costs = world.resource::<NavAreaCosts>();
-            assert_eq!(costs.get(NavAgentTypeId(4), NavAreaId(7)), 3.0);
+            assert_eq!(costs.get(NavAgentTypeId::new(4), NavAreaId::new(7).unwrap()), 3.0);
             assert_eq!(acacia_navigation::engine::area_costs_generation(&costs), 1);
         });
     })

@@ -4,6 +4,7 @@ use crate::resources::{Avoidance3D, NavigationWorld3D};
 use acacia_core::{Entity, Resource, Vector3};
 use acacia_ecs::system::param::{Res, ResMut};
 use acacia_navigation::agent_type::NavAgentTypeId;
+use acacia_navigation::component::{NavObstacleError, positive_shape};
 use acacia_navigation::geometry::{circle_footprint, rounded_box_footprint};
 use glam::{Quat, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
@@ -16,19 +17,47 @@ pub use shared::{ObservedNavigationObstacle, ObstacleVolume};
 /// only shapes supported by the carving pipeline.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "shape", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum ObstacleShape3D {
     /// Axis-aligned box obstacle defined by half-extents.
+    #[non_exhaustive]
     Box {
         /// Half-extents along (x, y, z).
         half_extents: Vector3,
     },
     /// Vertical cylinder obstacle.
+    #[non_exhaustive]
     Cylinder {
         /// Cylinder radius.
         radius: f32,
         /// Cylinder height.
         height: f32,
     },
+}
+
+impl ObstacleShape3D {
+    /// A box of `half_extents` along the node's axes.
+    pub fn box_shape(half_extents: Vector3) -> Self {
+        Self::Box { half_extents }
+    }
+
+    /// A cylinder along the vertical axis, its middle on the node.
+    pub fn cylinder(radius: f32, height: f32) -> Self {
+        Self::Cylinder { radius, height }
+    }
+
+    /// Whether every dimension is finite and positive.
+    pub(crate) fn check(&self) -> Result<(), NavObstacleError> {
+        match self {
+            Self::Box { half_extents } => {
+                positive_shape("half_extents", &[half_extents.x, half_extents.y, half_extents.z])
+            }
+            Self::Cylinder { radius, height } => {
+                positive_shape("radius", &[*radius])?;
+                positive_shape("height", &[*height])
+            }
+        }
+    }
 }
 
 impl Default for ObstacleShape3D {

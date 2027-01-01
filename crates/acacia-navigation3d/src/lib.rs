@@ -21,6 +21,7 @@ pub mod source;
 pub mod systems;
 pub mod tiled;
 pub mod tiled_streaming;
+mod warp;
 
 pub mod components;
 pub mod node_descriptors;
@@ -34,9 +35,9 @@ pub use bvh::{NavBvh, NavBvhNode};
 pub use events::OffMeshLinkTraversal;
 pub use nav_mesh::{ClusterId, ClusterPortal, NavMesh3D, NavMeshPolygon3D, NavMeshStats3D};
 pub use obstacle::{NavigationObstacleObservations, ObstacleShape3D, ObstacleVolume, update_nav_mesh_obstacles_3d};
-pub use off_mesh_link::OffMeshLink;
+pub use off_mesh_link::{OffMeshLink, OffMeshLinkError};
 pub type NavPath3D = acacia_navigation::path::NavPath<acacia_core::Vector3>;
-pub use query::{NavMeshHit3D, NavMeshQuery3D, NavMeshRaycastResult3D};
+pub use query::{NavMeshHit3D, NavMeshQuery3D, NavRaycastHit3D};
 pub use resources::{Avoidance3D, NavigationWorld3D, PathHandle3D};
 pub use serialize::{MAGIC, NAVIGATION_MESH_VERSION, NavMeshDeserializeError, read_nav_mesh, write_nav_mesh};
 pub use systems::nav_debug_draw_nav_mesh_3d;
@@ -44,7 +45,7 @@ pub use tiled::{
     TileCoord,
     format::{NavMeshTile, TileDeserializeError, TilePortal, read_tile, write_tile},
     mesh::TiledNavMesh,
-    query::{TiledNavMeshQuery, TiledPoly},
+    query::{TiledNavMeshHit, TiledNavMeshQuery, TiledPoly},
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use tiled_streaming::FilesystemTileSource;

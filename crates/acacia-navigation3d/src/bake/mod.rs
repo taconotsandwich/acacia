@@ -23,6 +23,7 @@ pub mod incremental;
 pub(crate) mod mesh;
 pub mod progress;
 pub(crate) mod region;
+mod settings;
 pub(crate) mod voxelize;
 
 mod area_modifiers;
@@ -37,6 +38,7 @@ pub use output::TiledBakeOutput;
 pub(crate) use area_modifiers::apply_area_modifiers;
 pub use incremental::rebake_region;
 pub use progress::{BakeProgress, BakeProgressCallback, BakeStage};
+pub use settings::NavMeshBakeSettings3D;
 
 use acacia_core::{JobHandle, Quaternion, Vector3, WorkerPool};
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
@@ -49,7 +51,6 @@ use crate::bvh::NavBvh;
 use crate::nav_mesh::NavMesh3D;
 use crate::obstacle::ObstacleShape3D;
 use crate::off_mesh_link::OffMeshLink;
-use crate::settings::NavigationBakeDefaults;
 use acacia_ecs::Active;
 
 /// The most threads async bakes run on.
@@ -63,6 +64,7 @@ static BAKE_WORKERS: WorkerPool = WorkerPool::new("acacia-navigation3d-bake", MA
 /// `indices`. Optional area override applies a non-default area type to the
 /// resulting polygons.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct BakeSurface {
     /// Triangle vertices.
     pub vertices: Vec<Vector3>,
@@ -72,30 +74,78 @@ pub struct BakeSurface {
     pub area_override: Option<NavAreaId>,
 }
 
+impl BakeSurface {
+    /// The triangles `indices` name in `vertices`, three to each, of the
+    /// walkable area.
+    pub fn new(vertices: Vec<Vector3>, indices: Vec<u32>) -> Self {
+        Self {
+            vertices,
+            indices,
+            area_override: None,
+        }
+    }
+
+    /// This surface with polygons of `area`, or of the walkable area for
+    /// `None`.
+    pub fn with_area_override(mut self, area: Option<NavAreaId>) -> Self {
+        self.area_override = area;
+        self
+    }
+}
+
 /// Input obstacle volume for baking. Carves the heightfield before region
 /// building.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct BakeObstacle {
     /// Obstacle shape.
     pub shape: ObstacleShape3D,
-    /// World-space transform (position, rotation).
-    pub transform: (Vector3, Quaternion),
+    /// World-space position of the shape's middle.
+    pub position: Vector3,
+    /// World-space rotation.
+    pub rotation: Quaternion,
+}
+
+impl BakeObstacle {
+    /// An obstacle of `shape` at `position`, turned by `rotation`.
+    pub fn new(shape: ObstacleShape3D, position: Vector3, rotation: Quaternion) -> Self {
+        Self {
+            shape,
+            position,
+            rotation,
+        }
+    }
 }
 
 /// Shape applied by a bake-time area modifier volume.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "shape", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum AreaModifierShape {
     /// Axis-aligned box volume defined by half-extents.
+    #[non_exhaustive]
     Box {
         /// Half-extents along (x, y, z).
         half_extents: Vector3,
     },
     /// Spherical volume.
+    #[non_exhaustive]
     Sphere {
         /// Sphere radius.
         radius: f32,
     },
+}
+
+impl AreaModifierShape {
+    /// A box of `half_extents` along the volume's axes.
+    pub fn box_shape(half_extents: Vector3) -> Self {
+        Self::Box { half_extents }
+    }
+
+    /// A sphere of `radius`.
+    pub fn sphere(radius: f32) -> Self {
+        Self::Sphere { radius }
+    }
 }
 
 impl Default for AreaModifierShape {
@@ -109,18 +159,30 @@ impl Default for AreaModifierShape {
 /// Bake-time area override applied to walkable surface cells whose world
 /// position falls inside the volume.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct BakeAreaModifier {
     /// Area index to apply.
     pub area: NavAreaId,
     /// Modifier volume shape.
     pub shape: AreaModifierShape,
     /// World-space position of the volume.
-    pub transform_pos: Vector3,
+    pub position: Vector3,
     /// World-space rotation of the volume.
-    pub transform_rot: Quaternion,
+    pub rotation: Quaternion,
 }
 
 impl BakeAreaModifier {
+    /// A volume of `shape` at `position`, turned by `rotation`, that gives the
+    /// polygons inside it `area`.
+    pub fn new(area: NavAreaId, shape: AreaModifierShape, position: Vector3, rotation: Quaternion) -> Self {
+        Self {
+            area,
+            shape,
+            position,
+            rotation,
+        }
+    }
+
     /// Construct an axis-aligned box area modifier covering `[min, max]`.
     pub fn from_bounds(min: Vector3, max: Vector3, area: NavAreaId) -> Self {
         let lo = min.min(max);
@@ -130,56 +192,15 @@ impl BakeAreaModifier {
             shape: AreaModifierShape::Box {
                 half_extents: (hi - lo) * 0.5,
             },
-            transform_pos: (lo + hi) * 0.5,
-            transform_rot: Quaternion::IDENTITY,
+            position: (lo + hi) * 0.5,
+            rotation: Quaternion::IDENTITY,
         }
-    }
-}
-
-/// Bake-time parameters controlling voxelization granularity, region size,
-/// and detail mesh accuracy. Defaults follow the Recast reference values.
-#[derive(Clone, Debug, PartialEq)]
-pub struct NavMeshBakeSettings3D {
-    /// Voxel cell size (horizontal). Smaller = more accurate, slower bake.
-    pub cell_size: f32,
-    /// Voxel cell height (vertical).
-    pub cell_height: f32,
-    /// Minimum region area in voxel cells. Regions smaller than this are removed.
-    pub min_region_area: u32,
-    /// Regions smaller than this are merged into larger neighbors.
-    pub merge_region_area: u32,
-    /// Maximum edge length in the polygon mesh (world units).
-    pub max_edge_length: f32,
-    /// Maximum distance the simplified contour may deviate from the raw contour.
-    pub max_simplification_error: f32,
-    /// Maximum number of vertices per polygon (3-6).
-    pub max_verts_per_poly: u8,
-    /// Detail mesh sampling distance.
-    pub detail_sample_distance: f32,
-    /// Maximum error allowed in the detail mesh height.
-    pub detail_sample_max_error: f32,
-    /// Bake bounds (axis-aligned). `None` = auto-compute from input geometry.
-    pub bounds: Option<(Vector3, Vector3)>,
-    /// When `true`, both upward- and downward-facing triangles are eligible to
-    /// become walkable (the slope test uses `normal.y.abs()`). This matches the
-    /// original Recast behavior and is useful for input geometry whose winding
-    /// is inconsistent.
-    ///
-    /// Defaults to `false` so that only upward-facing surfaces are walkable,
-    /// matching the rule "slopes steeper than `max_slope`
-    /// are non-walkable" and preventing ceilings / backward-facing quads from
-    /// generating spurious walkable polygons.
-    pub two_sided_surfaces: bool,
-}
-
-impl Default for NavMeshBakeSettings3D {
-    fn default() -> Self {
-        NavigationBakeDefaults::default().to_bake_settings()
     }
 }
 
 /// Errors produced by the baking pipeline.
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum BakeError3D {
     /// No input geometry was provided.
     #[error("no input geometry to bake")]
@@ -349,18 +370,20 @@ impl NavMeshBuilder3D {
         } else {
             Quat::IDENTITY
         };
-        self.add_obstacle(BakeObstacle {
-            shape: ObstacleShape3D::Box { half_extents },
-            transform: (center, rotation.to_script()),
-        });
+        self.add_obstacle(BakeObstacle::new(
+            ObstacleShape3D::box_shape(half_extents),
+            center,
+            rotation.to_script(),
+        ));
     }
 
     /// Add a vertically oriented cylinder obstacle.
     pub fn add_obstacle_cylinder(&mut self, base: Vector3, height: f32, radius: f32) {
-        self.add_obstacle(BakeObstacle {
-            shape: ObstacleShape3D::Cylinder { radius, height },
-            transform: (base, Quaternion::IDENTITY),
-        });
+        self.add_obstacle(BakeObstacle::new(
+            ObstacleShape3D::cylinder(radius, height),
+            base,
+            Quaternion::IDENTITY,
+        ));
     }
 
     /// Remove all staged bake input while retaining the progress callback.
@@ -446,27 +469,13 @@ impl NavMeshBuilder3D {
             return Err(BakeError3D::NoGeometry);
         }
 
-        // Reject non-positive / non-finite voxel granularity up-front. A
-        // silent clamp to 1e-3 (as the voxelizer previously did) blows up the
-        // grid count for normal-sized surfaces -- a 4x4 m surface becomes
-        // 4000x4000 voxels with a multi-minute bake. Returning
-        // DegenerateInput surfaces the bad input to the caller immediately.
-        if !settings.cell_size.is_finite() || settings.cell_size <= 0.0 {
-            return Err(BakeError3D::DegenerateInput(format!(
-                "cell_size must be positive and finite, got {}",
-                settings.cell_size
-            )));
-        }
-        if !settings.cell_height.is_finite() || settings.cell_height <= 0.0 {
-            return Err(BakeError3D::DegenerateInput(format!(
-                "cell_height must be positive and finite, got {}",
-                settings.cell_height
-            )));
-        }
+        // The project's settings file can hold any number, so a bake checks as
+        // well as the builders do.
+        settings.check()?;
 
         // Stage 0: bounds resolution.
         let (bmin, bmax) = match settings.bounds {
-            Some(bounds) => bounds.to_glam(),
+            Some(bounds) => (bounds.min().to_glam(), bounds.max().to_glam()),
             None => match voxelize::compute_bounds(surfaces) {
                 Some(b) => b,
                 None => return Err(BakeError3D::NoGeometry),

@@ -181,7 +181,23 @@ impl NavMesh2D {
     /// itself when it lies on the navmesh, otherwise the closest point on a
     /// polygon edge, within `max_distance`.
     pub fn closest_point(&self, point: Vec2, max_distance: f32) -> Option<(u32, Vec2)> {
-        if let Some(polygon) = self.locate(point) {
+        self.closest_point_where(point, max_distance, |_| true)
+    }
+
+    /// [`Self::closest_point`] over the polygons `accept` takes.
+    pub(crate) fn closest_point_where(
+        &self,
+        point: Vec2,
+        max_distance: f32,
+        accept: impl Fn(u32) -> bool,
+    ) -> Option<(u32, Vec2)> {
+        let holder = self
+            .grid
+            .polygons_at(point)
+            .iter()
+            .copied()
+            .find(|&polygon| self.contains(polygon, point) && accept(polygon));
+        if let Some(polygon) = holder {
             return Some((polygon, point));
         }
         let max_distance = max_distance.max(0.0);
@@ -189,7 +205,7 @@ impl NavMesh2D {
         let mut candidates = Vec::new();
         self.grid.polygons_in(point - reach, point + reach, &mut candidates);
         let mut best: Option<(u32, Vec2, f32)> = None;
-        for polygon in candidates {
+        for polygon in candidates.into_iter().filter(|&polygon| accept(polygon)) {
             let closest = self
                 .edges(polygon)
                 .map(|(a, b)| closest_on_segment(a, b, point))

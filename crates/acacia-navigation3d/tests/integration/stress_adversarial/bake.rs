@@ -1,14 +1,13 @@
 use super::*;
-use acacia_core::{Quaternion, Vector3};
+use acacia_core::{Aabb3D, Quaternion, Vector3};
 
 #[test]
 fn bake_with_zero_volume_bounds_returns_error() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_quad_surface());
-    let settings = NavMeshBakeSettings3D {
-        bounds: Some((Vector3::ZERO, Vector3::ZERO)),
-        ..NavMeshBakeSettings3D::default()
-    };
+    let settings = NavMeshBakeSettings3D::default()
+        .with_bounds(Some(Aabb3D::from_min_max(Vector3::ZERO, Vector3::ZERO)))
+        .unwrap();
     let agent = AgentType::default();
     // Empty-volume bounds collapse to a single voxel cell -- the bake must
     // not panic. It is allowed to produce an empty navmesh OR an error.
@@ -27,96 +26,27 @@ fn bake_with_zero_volume_bounds_returns_error() {
 }
 
 #[test]
-fn bake_with_cell_size_zero_does_not_panic() {
-    let mut builder = NavMeshBuilder3D::new();
-    builder.add_surface(flat_quad_surface());
-    let settings = NavMeshBakeSettings3D {
-        cell_size: 0.0,
-        ..NavMeshBakeSettings3D::default()
-    };
-    let agent = AgentType::default();
-    // cell_size=0 is rejected up-front so the bake returns immediately
-    // instead of clamping and blowing the voxel grid up to millions of
-    // cells.
-    match acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings) {
-        Err(BakeError3D::DegenerateInput(_)) => {}
-        other => panic!("expected DegenerateInput for cell_size=0, got {other:?}"),
-    }
-}
-
-#[test]
-fn bake_with_negative_cell_size_does_not_panic() {
-    let mut builder = NavMeshBuilder3D::new();
-    builder.add_surface(flat_quad_surface());
-    let settings = NavMeshBakeSettings3D {
-        cell_size: -0.5,
-        cell_height: -1.0,
-        ..NavMeshBakeSettings3D::default()
-    };
-    let agent = AgentType::default();
-    // Negative cell_size / cell_height is rejected up-front instead of being
-    // silently clamped to a positive sentinel.
-    match acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings) {
-        Err(BakeError3D::DegenerateInput(_)) => {}
-        other => panic!("expected DegenerateInput for negative cell_size, got {other:?}"),
-    }
-}
-
-#[test]
-fn bake_with_zero_cell_size_on_tiny_surface_does_not_panic() {
-    // Same shape as `bake_with_cell_size_zero_does_not_panic` but on a tiny
-    // surface; both now short-circuit via DegenerateInput so the surface
-    // size doesn't actually matter, only the rejection contract.
-    let mut builder = NavMeshBuilder3D::new();
-    builder.add_surface(BakeSurface {
-        vertices: vec![
-            Vector3::new(-0.05, 0.0, -0.05),
-            Vector3::new(0.05, 0.0, -0.05),
-            Vector3::new(0.05, 0.0, 0.05),
-            Vector3::new(-0.05, 0.0, 0.05),
-        ],
-        // Upward-facing winding (see flat_quad_surface for derivation).
-        indices: vec![0, 2, 1, 0, 3, 2],
-        area_override: None,
-    });
-    let settings = NavMeshBakeSettings3D {
-        cell_size: 0.0,
-        cell_height: 0.0,
-        ..NavMeshBakeSettings3D::default()
-    };
-    let agent = AgentType::default();
-    match acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings) {
-        Err(BakeError3D::DegenerateInput(_)) => {}
-        other => panic!("expected DegenerateInput for cell_size=0, got {other:?}"),
-    }
-}
-
-#[test]
-fn bake_with_nan_cell_size_returns_degenerate_input() {
-    let mut builder = NavMeshBuilder3D::new();
-    builder.add_surface(flat_quad_surface());
-    let settings = NavMeshBakeSettings3D {
-        cell_size: f32::NAN,
-        ..NavMeshBakeSettings3D::default()
-    };
-    let agent = AgentType::default();
-    // NaN cell_size must be rejected up-front for the same reasons as
-    // <= 0: it would otherwise propagate through the voxelizer's
-    // divisions and produce a nonsensical / impossibly large grid.
-    match acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings) {
-        Err(BakeError3D::DegenerateInput(_)) => {}
-        other => panic!("expected DegenerateInput for NaN cell_size, got {other:?}"),
+fn a_cell_size_or_height_that_makes_no_grid_is_refused() {
+    for value in [0.0, -0.5, f32::NAN, f32::INFINITY] {
+        for refused in [
+            NavMeshBakeSettings3D::default().with_cell_size(value),
+            NavMeshBakeSettings3D::default().with_cell_height(value),
+        ] {
+            assert!(
+                matches!(refused, Err(BakeError3D::InvalidSettings { .. })),
+                "{value} gives {refused:?}"
+            );
+        }
     }
 }
 
 #[test]
 fn bake_with_degenerate_zero_area_triangle_skips_or_errors() {
     let mut builder = NavMeshBuilder3D::new();
-    builder.add_surface(BakeSurface {
-        vertices: vec![Vector3::ZERO, Vector3::ZERO, Vector3::ZERO],
-        indices: vec![0, 1, 2],
-        area_override: None,
-    });
+    builder.add_surface(BakeSurface::new(
+        vec![Vector3::ZERO, Vector3::ZERO, Vector3::ZERO],
+        vec![0, 1, 2],
+    ));
     let agent = AgentType::default();
     let settings = NavMeshBakeSettings3D::default();
     // A single zero-area triangle has no volume to rasterize. Bake may
@@ -129,15 +59,14 @@ fn bake_with_degenerate_zero_area_triangle_skips_or_errors() {
 #[test]
 fn bake_with_nan_vertex_returns_degenerate_input_error() {
     let mut builder = NavMeshBuilder3D::new();
-    builder.add_surface(BakeSurface {
-        vertices: vec![
+    builder.add_surface(BakeSurface::new(
+        vec![
             Vector3::new(0.0, 0.0, 0.0),
             Vector3::new(1.0, 0.0, 0.0),
             Vector3::new(f32::NAN, f32::NAN, f32::NAN),
         ],
-        indices: vec![0, 1, 2],
-        area_override: None,
-    });
+        vec![0, 1, 2],
+    ));
     let agent = AgentType::default();
     let settings = NavMeshBakeSettings3D::default();
     match acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings) {
@@ -150,15 +79,14 @@ fn bake_with_nan_vertex_returns_degenerate_input_error() {
 #[test]
 fn bake_with_inf_vertex_returns_degenerate_input_error() {
     let mut builder = NavMeshBuilder3D::new();
-    builder.add_surface(BakeSurface {
-        vertices: vec![
+    builder.add_surface(BakeSurface::new(
+        vec![
             Vector3::new(0.0, 0.0, 0.0),
             Vector3::new(1.0, 0.0, 0.0),
             Vector3::splat(f32::INFINITY),
         ],
-        indices: vec![0, 1, 2],
-        area_override: None,
-    });
+        vec![0, 1, 2],
+    ));
     let agent = AgentType::default();
     let settings = NavMeshBakeSettings3D::default();
     match acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings) {
@@ -188,16 +116,15 @@ fn bake_with_backward_facing_triangles_produces_no_walkable_area() {
     // filter the bake must reject these spans, producing zero walkable
     // polygons.
     let mut builder = NavMeshBuilder3D::new();
-    builder.add_surface(BakeSurface {
-        vertices: vec![
+    builder.add_surface(BakeSurface::new(
+        vec![
             Vector3::new(-2.0, 0.0, -2.0),
             Vector3::new(2.0, 0.0, -2.0),
             Vector3::new(2.0, 0.0, 2.0),
             Vector3::new(-2.0, 0.0, 2.0),
         ],
-        indices: vec![0, 1, 2, 0, 2, 3],
-        area_override: None,
-    });
+        vec![0, 1, 2, 0, 2, 3],
+    ));
     let agent = AgentType::default();
     let settings = NavMeshBakeSettings3D::default();
     let result = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings);
@@ -218,21 +145,17 @@ fn bake_with_backward_facing_triangles_walkable_when_two_sided_enabled() {
     // Enabling `two_sided_surfaces` makes the slope filter
     // accepts either orientation so the quad becomes walkable again.
     let mut builder = NavMeshBuilder3D::new();
-    builder.add_surface(BakeSurface {
-        vertices: vec![
+    builder.add_surface(BakeSurface::new(
+        vec![
             Vector3::new(-2.0, 0.0, -2.0),
             Vector3::new(2.0, 0.0, -2.0),
             Vector3::new(2.0, 0.0, 2.0),
             Vector3::new(-2.0, 0.0, 2.0),
         ],
-        indices: vec![0, 1, 2, 0, 2, 3],
-        area_override: None,
-    });
+        vec![0, 1, 2, 0, 2, 3],
+    ));
     let agent = AgentType::default();
-    let settings = NavMeshBakeSettings3D {
-        two_sided_surfaces: true,
-        ..NavMeshBakeSettings3D::default()
-    };
+    let settings = NavMeshBakeSettings3D::default().with_two_sided_surfaces(true);
     let mesh = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings)
         .expect("two-sided bake should succeed on backward-facing quad");
     assert!(
@@ -255,12 +178,11 @@ fn bake_with_overlapping_coplanar_surfaces_does_not_panic() {
 fn bake_with_obstacle_larger_than_bounds_carves_full_mesh_or_errors() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_quad_surface());
-    builder.add_obstacle(BakeObstacle {
-        shape: ObstacleShape3D::Box {
-            half_extents: Vector3::new(100.0, 100.0, 100.0),
-        },
-        transform: (Vector3::ZERO, Quaternion::IDENTITY),
-    });
+    builder.add_obstacle(BakeObstacle::new(
+        ObstacleShape3D::box_shape(Vector3::new(100.0, 100.0, 100.0)),
+        Vector3::ZERO,
+        Quaternion::IDENTITY,
+    ));
     let agent = AgentType::default();
     let settings = NavMeshBakeSettings3D::default();
     if let Ok(mesh) = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings) {
@@ -277,12 +199,11 @@ fn bake_with_obstacle_exactly_on_boundary_does_not_panic() {
     builder.add_surface(flat_quad_surface());
     // Surface is [-2, 2] x [-2, 2]. Place obstacle whose face exactly
     // touches the boundary at z=2.
-    builder.add_obstacle(BakeObstacle {
-        shape: ObstacleShape3D::Box {
-            half_extents: Vector3::new(0.5, 1.0, 0.5),
-        },
-        transform: (Vector3::new(0.0, 0.0, 2.0), Quaternion::IDENTITY),
-    });
+    builder.add_obstacle(BakeObstacle::new(
+        ObstacleShape3D::box_shape(Vector3::new(0.5, 1.0, 0.5)),
+        Vector3::new(0.0, 0.0, 2.0),
+        Quaternion::IDENTITY,
+    ));
     let agent = AgentType::default();
     let settings = NavMeshBakeSettings3D::default();
     let _ = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings);

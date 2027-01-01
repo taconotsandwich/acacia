@@ -1,22 +1,35 @@
 mod query;
 pub use query::{
-    FfiNavMeshHit3D, acacia_nav3d_find_path, acacia_nav3d_find_path_async, acacia_nav3d_is_reachable,
-    acacia_nav3d_path_handle_destroy, acacia_nav3d_path_handle_is_complete, acacia_nav3d_path_handle_try_take,
-    acacia_nav3d_raycast, acacia_nav3d_sample_position,
+    FfiNavMeshHit3D, FfiNavRaycastHit3D, acacia_nav3d_find_path, acacia_nav3d_find_path_async,
+    acacia_nav3d_is_reachable, acacia_nav3d_path_handle_destroy, acacia_nav3d_path_handle_is_complete,
+    acacia_nav3d_path_handle_try_take, acacia_nav3d_raycast, acacia_nav3d_sample_position,
 };
 
 mod agent;
 pub use agent::{
-    FfiOffMeshLinkData, acacia_nav_agent3d_complete_off_mesh_link, acacia_nav_agent3d_get_current_off_mesh_link,
-    acacia_nav_agent3d_get_current_off_mesh_link_tag, acacia_nav_agent3d_get_desired_velocity,
-    acacia_nav_agent3d_get_destination, acacia_nav_agent3d_get_last_tiled_generation, acacia_nav_agent3d_get_path,
-    acacia_nav_agent3d_get_path_generation, acacia_nav_agent3d_get_velocity, acacia_nav_agent3d_has_path,
-    acacia_nav_agent3d_has_reached, acacia_nav_agent3d_is_on_off_mesh_link, acacia_nav_agent3d_move_by,
-    acacia_nav_agent3d_path_pending, acacia_nav_agent3d_remaining_distance, acacia_nav_agent3d_reset_path,
+    FfiOffMeshLinkData, acacia_nav_agent3d_complete_off_mesh_link, acacia_nav_agent3d_get,
+    acacia_nav_agent3d_get_current_off_mesh_link, acacia_nav_agent3d_get_current_off_mesh_link_tag,
+    acacia_nav_agent3d_get_desired_velocity, acacia_nav_agent3d_get_destination,
+    acacia_nav_agent3d_get_last_tiled_generation, acacia_nav_agent3d_get_path, acacia_nav_agent3d_get_path_generation,
+    acacia_nav_agent3d_get_velocity, acacia_nav_agent3d_has_path, acacia_nav_agent3d_has_reached,
+    acacia_nav_agent3d_is_on_off_mesh_link, acacia_nav_agent3d_move_by, acacia_nav_agent3d_path_pending,
+    acacia_nav_agent3d_remaining_distance, acacia_nav_agent3d_reset_path, acacia_nav_agent3d_set,
     acacia_nav_agent3d_set_destination, acacia_nav_agent3d_warp,
 };
 
 mod component_probe;
+
+mod obstacle;
+pub use obstacle::{FfiNavMeshObstacle3D, acacia_nav_obstacle3d_get, acacia_nav_obstacle3d_set};
+
+mod off_mesh_link;
+pub use off_mesh_link::{acacia_nav_off_mesh_link_get, acacia_nav_off_mesh_link_get_tag, acacia_nav_off_mesh_link_set};
+
+mod surface;
+pub use surface::{
+    acacia_nav_surface3d_get, acacia_nav_surface3d_get_agent_types, acacia_nav_surface3d_set,
+    acacia_nav_surface3d_set_agent_types,
+};
 
 mod bake_tiled;
 pub use bake_tiled::{
@@ -81,6 +94,17 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_nav3d_raycast,
         acacia_nav3d_sample_position,
 
+        acacia_nav_agent3d_get,
+        acacia_nav_agent3d_set,
+        acacia_nav_obstacle3d_get,
+        acacia_nav_obstacle3d_set,
+        acacia_nav_surface3d_get,
+        acacia_nav_surface3d_set,
+        acacia_nav_surface3d_get_agent_types,
+        acacia_nav_surface3d_set_agent_types,
+        acacia_nav_off_mesh_link_get,
+        acacia_nav_off_mesh_link_get_tag,
+        acacia_nav_off_mesh_link_set,
         acacia_nav_agent3d_set_destination,
         acacia_nav_agent3d_reset_path,
         acacia_nav_agent3d_move_by,

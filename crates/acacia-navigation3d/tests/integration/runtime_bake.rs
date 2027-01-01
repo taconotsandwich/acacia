@@ -86,11 +86,11 @@ fn spawn_floor(app: &mut App, area: Option<u8>) -> Entity {
 fn generation(app: &App) -> u32 {
     app.world
         .resource::<NavigationWorld3D>()
-        .nav_mesh_generation(NavAgentTypeId(0))
+        .nav_mesh_generation(NavAgentTypeId::new(0))
 }
 
 fn contains(app: &App, point: Vec3, id: u32) -> bool {
-    engine::query(&app.world.resource::<NavigationWorld3D>(), NavAgentTypeId(id))
+    engine::query(&app.world.resource::<NavigationWorld3D>(), NavAgentTypeId::new(id))
         .is_some_and(|query| query.find_nearest_poly(point, Vec3::new(0.25, 1.0, 0.25)).is_some())
 }
 
@@ -106,11 +106,10 @@ fn load_nav_mesh_by_script_during_running_bake_is_not_overwritten() {
 
     let (vertices, indices) = floor_quad(50.0, 0.0, 60.0, 10.0, 0.0);
     let mut builder = NavMeshBuilder3D::new();
-    builder.add_surface(BakeSurface {
-        vertices: vertices.to_script(),
-        indices,
-        area_override: Some(acacia_navigation::area::NavAreaId(7)),
-    });
+    builder.add_surface(
+        BakeSurface::new(vertices.to_script(), indices)
+            .with_area_override(Some(acacia_navigation::area::NavAreaId::new(7).unwrap())),
+    );
     let script_mesh = engine::builder_bake(
         &builder,
         &AgentType {
@@ -122,7 +121,7 @@ fn load_nav_mesh_by_script_during_running_bake_is_not_overwritten() {
     .unwrap();
     engine::load_nav_mesh(
         &mut app.world.resource_mut::<NavigationWorld3D>(),
-        NavAgentTypeId(0),
+        NavAgentTypeId::new(0),
         script_mesh,
     );
 
@@ -151,7 +150,7 @@ fn auto_bake_loads_in_flight_result_then_bakes_newest_input_when_scene_changes_m
     settle_auto_bake(&mut app);
     assert_eq!(generation(&app), 2);
     let nav_world = app.world.resource::<NavigationWorld3D>();
-    let polygons = engine::query(&nav_world, NavAgentTypeId(0))
+    let polygons = engine::query(&nav_world, NavAgentTypeId::new(0))
         .unwrap()
         .nav_mesh()
         .polygons();
@@ -166,7 +165,7 @@ fn auto_bake_tracks_sources_transforms_surfaces_modifiers_and_removed_agent_type
         .resource_mut::<NavigationSettings>()
         .agent_types
         .push(AgentType {
-            id: NavAgentTypeId(3),
+            id: NavAgentTypeId::new(3),
             radius: 2.5,
             ..Default::default()
         });
@@ -175,9 +174,8 @@ fn auto_bake_tracks_sources_transforms_surfaces_modifiers_and_removed_agent_type
     app.world.add_component(
         wall,
         NavMeshObstacle3D::default()
-            .with_shape(ObstacleShape3D::Box {
-                half_extents: Vector3::new(0.5, 1.0, 6.0),
-            })
+            .with_shape(ObstacleShape3D::box_shape(Vector3::new(0.5, 1.0, 6.0)))
+            .unwrap()
             .with_carve(false),
     );
     app.world.add_component(
@@ -210,10 +208,8 @@ fn auto_bake_tracks_sources_transforms_surfaces_modifiers_and_removed_agent_type
     app.world.add_component(
         modifier,
         NavMeshAreaModifier {
-            area: 6,
-            shape: acacia_navigation3d::AreaModifierShape::Box {
-                half_extents: Vector3::splat(20.0),
-            },
+            area: acacia_navigation::area::NavAreaId::new(6).unwrap(),
+            shape: acacia_navigation3d::AreaModifierShape::box_shape(Vector3::splat(20.0)),
         },
     );
     app.world.add_component(
@@ -226,9 +222,9 @@ fn auto_bake_tracks_sources_transforms_surfaces_modifiers_and_removed_agent_type
     settle_auto_bake(&mut app);
     {
         let nav_world = app.world.resource::<NavigationWorld3D>();
-        assert_eq!(nav_world.loaded_agent_types(), vec![NavAgentTypeId(0)]);
+        assert_eq!(nav_world.loaded_agent_types(), vec![NavAgentTypeId::new(0)]);
         assert!(
-            engine::query(&nav_world, NavAgentTypeId(0))
+            engine::query(&nav_world, NavAgentTypeId::new(0))
                 .unwrap()
                 .nav_mesh()
                 .polygons()
@@ -292,11 +288,7 @@ fn empty_scene_does_not_unload_a_manually_loaded_mesh() {
     let mut app = app();
     let (vertices, indices) = floor_quad(0.0, 0.0, 10.0, 10.0, 0.0);
     let mut builder = NavMeshBuilder3D::new();
-    builder.add_surface(BakeSurface {
-        vertices: vertices.to_script(),
-        indices,
-        area_override: None,
-    });
+    builder.add_surface(BakeSurface::new(vertices.to_script(), indices));
     let manual = engine::builder_bake(
         &builder,
         &AgentType {
@@ -308,7 +300,7 @@ fn empty_scene_does_not_unload_a_manually_loaded_mesh() {
     .unwrap();
     engine::load_nav_mesh(
         &mut app.world.resource_mut::<NavigationWorld3D>(),
-        NavAgentTypeId(0),
+        NavAgentTypeId::new(0),
         manual,
     );
     settle_auto_bake(&mut app);
@@ -329,7 +321,7 @@ fn empty_scene_does_not_unload_a_manually_loaded_mesh() {
     .unwrap();
     engine::load_nav_mesh(
         &mut app.world.resource_mut::<NavigationWorld3D>(),
-        NavAgentTypeId(0),
+        NavAgentTypeId::new(0),
         reloaded,
     );
     app.world.despawn(entity);
@@ -343,12 +335,12 @@ fn static_and_carving_obstacles_apply_correctly_across_async_bakes() {
     let mut app = app();
     app.world.resource_mut::<NavigationSettings>().agent_types = vec![
         AgentType {
-            id: NavAgentTypeId(0),
+            id: NavAgentTypeId::new(0),
             radius: 0.0,
             ..Default::default()
         },
         AgentType {
-            id: NavAgentTypeId(1),
+            id: NavAgentTypeId::new(1),
             radius: 0.6,
             ..Default::default()
         },
@@ -358,9 +350,8 @@ fn static_and_carving_obstacles_apply_correctly_across_async_bakes() {
     app.world.add_component(
         obstacle,
         NavMeshObstacle3D::default()
-            .with_shape(ObstacleShape3D::Box {
-                half_extents: Vector3::new(1.0, 2.0, 1.0),
-            })
+            .with_shape(ObstacleShape3D::box_shape(Vector3::new(1.0, 2.0, 1.0)))
+            .unwrap()
             .with_carve(false),
     );
     app.world.add_component(

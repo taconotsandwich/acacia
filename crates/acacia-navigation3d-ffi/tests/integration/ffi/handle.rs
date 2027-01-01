@@ -333,6 +333,7 @@ fn tiled_inspectors_and_query_operations_round_trip() {
     let mut nearest_tile = FfiTileCoord { x: -1, z: -1 };
     let mut nearest_poly = u32::MAX;
     let mut nearest_pos = ZERO;
+    let mut nearest_distance = f32::NAN;
     let found = acacia_nav3d_tiled_query_find_nearest_poly(
         q1,
         FfiVec3 { x: 5.0, y: 0.5, z: 5.0 },
@@ -340,10 +341,14 @@ fn tiled_inspectors_and_query_operations_round_trip() {
         Out::from(&mut nearest_tile),
         Out::from(&mut nearest_poly),
         Out::from(&mut nearest_pos),
+        Out::from(&mut nearest_distance),
     );
     assert_eq!(found, FFI_TRUE);
     assert_eq!(nearest_tile, FfiTileCoord { x: 0, z: 0 });
     assert_ne!(nearest_poly, u32::MAX);
+    let apart = [nearest_pos.x - 5.0, nearest_pos.y - 0.5, nearest_pos.z - 5.0];
+    let expected = apart.iter().map(|axis| axis * axis).sum::<f32>().sqrt();
+    assert!((nearest_distance - expected).abs() < 1e-5, "got {nearest_distance}");
 
     acacia_nav3d_tiled_query_destroy(q1);
     acacia_nav3d_tiled_query_destroy(q2);

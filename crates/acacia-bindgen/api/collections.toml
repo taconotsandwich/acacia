@@ -161,13 +161,13 @@ doc = "Remove an element by handle. Returns true if removed; out_value receives 
 
 [[functions]]
 name = "acacia_collections_spatial_map3d_update"
-returns = "void"
+returns = "bool"
 params = [
     { name = "map", type = "u64" },
     { name = "handle", type = "SpatialHandle" },
     { name = "new_aabb", type = "Aabb3D" },
 ]
-doc = "Update the AABB of an existing element. No-op for stale handles."
+doc = "Update the AABB of an existing element. Returns false for a stale handle or an invalid AABB."
 
 [[functions]]
 name = "acacia_collections_spatial_map3d_clear"
@@ -183,7 +183,7 @@ returns = "void"
 params = [
     { name = "map", type = "u64" },
 ]
-doc = "Rebuild the SpatialMap3D from its current live element set. Invalidates all outstanding handles."
+doc = "Rebuild the SpatialMap3D from its current live element set. Every handle stays good."
 
 [[functions]]
 name = "acacia_collections_spatial_map3d_len"
@@ -325,13 +325,13 @@ doc = "Remove an element by handle. Returns true if removed; out_value receives 
 
 [[functions]]
 name = "acacia_collections_spatial_map2d_update"
-returns = "void"
+returns = "bool"
 params = [
     { name = "map", type = "u64" },
     { name = "handle", type = "SpatialHandle" },
     { name = "new_rect", type = "Rect" },
 ]
-doc = "Update the rectangle of an existing element. No-op for stale handles."
+doc = "Update the rectangle of an existing element. Returns false for a stale handle or an invalid rectangle."
 
 [[functions]]
 name = "acacia_collections_spatial_map2d_clear"
@@ -347,7 +347,7 @@ returns = "void"
 params = [
     { name = "map", type = "u64" },
 ]
-doc = "Rebuild the SpatialMap2D from its current live element set. Invalidates all outstanding handles."
+doc = "Rebuild the SpatialMap2D from its current live element set. Every handle stays good."
 
 [[functions]]
 name = "acacia_collections_spatial_map2d_len"
@@ -599,13 +599,13 @@ doc = "Remove an element by handle. Returns true if removed; out_value receives 
 
 [[functions]]
 name = "acacia_collections_bvh_tree3d_update"
-returns = "void"
+returns = "bool"
 params = [
     { name = "tree", type = "u64" },
     { name = "handle", type = "BvhHandle" },
     { name = "new_aabb", type = "Aabb3D" },
 ]
-doc = "Update the AABB of an existing element. No-op for stale handles. Triggers a BVH rebuild."
+doc = "Update the AABB of an existing element. Returns false for a stale handle or an invalid AABB. Triggers a BVH rebuild."
 
 [[functions]]
 name = "acacia_collections_bvh_tree3d_clear"
@@ -754,13 +754,13 @@ doc = "Remove an element by handle. Returns true if removed; out_value receives 
 
 [[functions]]
 name = "acacia_collections_bvh_tree2d_update"
-returns = "void"
+returns = "bool"
 params = [
     { name = "tree", type = "u64" },
     { name = "handle", type = "BvhHandle" },
     { name = "new_rect", type = "Rect" },
 ]
-doc = "Update the rectangle of an existing element. No-op for stale handles. Triggers a BVH rebuild."
+doc = "Update the rectangle of an existing element. Returns false for a stale handle or an invalid rectangle. Triggers a BVH rebuild."
 
 [[functions]]
 name = "acacia_collections_bvh_tree2d_clear"

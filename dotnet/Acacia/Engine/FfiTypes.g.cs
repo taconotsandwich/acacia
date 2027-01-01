@@ -2336,6 +2336,91 @@ internal struct FfiOffMeshLinkData
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiNavMeshAgent
+{
+    public uint AgentTypeId;
+    public float Speed;
+    public float AngularSpeed;
+    public float Acceleration;
+    public float StoppingDistance;
+    public float Radius;
+    public byte AvoidanceEnabled;
+    public byte AvoidancePriority;
+    public byte AutoBraking;
+    public byte Pad0;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiNavMeshSurface
+{
+    public byte AreaOverride;
+    public byte HasAreaOverride;
+    public byte CollectChildren;
+    public byte Pad0;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiNavMeshObstacle2D
+{
+    public Vec2 HalfExtents;
+    public float Radius;
+    public float CarveMoveThreshold;
+    public byte ShapeKind;
+    public byte Carve;
+    public byte Pad0;
+    public byte Pad1;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiNavRaycastHit2D
+{
+    public Vec2 Point;
+    public Vec2 Normal;
+    public float Distance;
+    public byte Reason;
+    public byte Pad0;
+    public byte Pad1;
+    public byte Pad2;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiNavMeshObstacle3D
+{
+    public Vec3 HalfExtents;
+    public float Radius;
+    public float Height;
+    public float CarveMoveThreshold;
+    public byte ShapeKind;
+    public byte Carve;
+    public byte Pad0;
+    public byte Pad1;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiNavRaycastHit3D
+{
+    public Vec3 Point;
+    public Vec3 Normal;
+    public float Distance;
+    public byte Reason;
+    public byte Pad0;
+    public byte Pad1;
+    public byte Pad2;
+}
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiNavMeshHit2D

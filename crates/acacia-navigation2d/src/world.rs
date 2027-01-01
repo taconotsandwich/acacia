@@ -1,21 +1,21 @@
 //! The loaded 2D navmeshes, one per agent type, and the queries over them.
 
-use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::engine::ToGlam;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use acacia_core::{JobHandle, Vector2, WorkerPool};
 use acacia_ecs::{Resource, World};
 use acacia_navigation::agent_type::NavAgentTypeId;
-use acacia_navigation::area::NavAreaId;
 use acacia_navigation::area_costs::NavAreaCosts;
+use acacia_navigation::raycast::NavRaycastReason;
 use acacia_navigation::rvo::{RvoAgentRegistry, RvoSimulation};
 use glam::Vec2;
 
 use crate::NavPath2D;
 use crate::bake::BakeError2D;
 use crate::nav_mesh::NavMesh2D;
-use crate::query::{NavMeshHit2D, NavMeshQuery2D};
+use crate::query::{NavMeshHit2D, NavMeshQuery2D, NavRaycastHit2D};
 use crate::settings::NavigationSettings2D;
 use crate::systems::ObservedObstacle2D;
 
@@ -44,8 +44,9 @@ pub struct NavigationWorld2D {
     path_workers: WorkerPool,
 }
 
-impl Default for NavigationWorld2D {
-    fn default() -> Self {
+impl NavigationWorld2D {
+    /// A world with no navmesh loaded and the built-in area costs.
+    pub(crate) fn new() -> Self {
         Self {
             queries: HashMap::new(),
             base_meshes: HashMap::new(),
@@ -74,11 +75,6 @@ pub struct Avoidance2D {
 impl Resource for Avoidance2D {}
 
 impl NavigationWorld2D {
-    /// A world with no navmesh loaded and the built-in area costs.
-    pub fn new() -> Self {
-        Self::default()
-    }
-
     pub(crate) fn bake_scene(world: &mut World, agent_type_id: NavAgentTypeId) -> Result<(), BakeError2D> {
         let mut config = world
             .get_resource::<acacia_navigation::settings::NavigationSettings>()
@@ -93,7 +89,7 @@ impl NavigationWorld2D {
             .agent_types
             .iter()
             .find(|agent| agent.id == agent_type_id)
-            .ok_or(BakeError2D::UnknownAgentType(agent_type_id.0))?;
+            .ok_or(BakeError2D::UnknownAgentType(agent_type_id.value()))?;
         let settings = world
             .get_resource::<NavigationSettings2D>()
             .map(|config| config.clone())
@@ -262,7 +258,7 @@ impl NavigationWorld2D {
                 self.queries.remove(&agent_type_id);
             }
             Err(error) => {
-                tracing::warn!("2D navmesh carving failed for agent {}: {error}", agent_type_id.0);
+                tracing::warn!("2D navmesh carving failed for agent {}: {error}", agent_type_id.value());
                 self.failed_carve_footprints.insert(agent_type_id, footprints.to_vec());
                 return;
             }
@@ -327,18 +323,14 @@ impl NavigationWorld2D {
     }
 
     /// Trace a segment from `start` to `end` over the navmesh of
-    /// `agent_type_id`. Returns where the segment leaves the navmesh, or
-    /// `None` when it stays on the navmesh up to `end` or no navmesh is
-    /// loaded. The hit names no polygon: its `polygon_index` is `u32::MAX`.
-    pub fn raycast(&self, start: Vector2, end: Vector2, agent_type_id: NavAgentTypeId) -> Option<NavMeshHit2D> {
-        let result = self.query(agent_type_id)?.raycast(start.to_glam(), end.to_glam());
-        (!result.hit).then(|| NavMeshHit2D {
-            position: result.position.to_script(),
-            normal: result.normal.to_script(),
-            distance: result.distance,
-            polygon_index: u32::MAX,
-            area: NavAreaId::default(),
-        })
+    /// `agent_type_id`. `None` means the whole segment is walkable. A hit says
+    /// where the segment stopped and why: at an edge of the navmesh, or at its
+    /// start because that is off the navmesh or no navmesh is loaded.
+    pub fn raycast(&self, start: Vector2, end: Vector2, agent_type_id: NavAgentTypeId) -> Option<NavRaycastHit2D> {
+        match self.query(agent_type_id) {
+            Some(query) => query.raycast(start.to_glam(), end.to_glam()),
+            None => Some(NavRaycastHit2D::at_start(start, NavRaycastReason::NoNavMesh)),
+        }
     }
 
     /// [`NavMeshQuery2D::is_reachable`] for `agent_type_id`; `false` when no

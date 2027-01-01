@@ -26,31 +26,61 @@ pub struct OffMeshLink {
     pub(crate) tag: String,
 }
 
+/// Why an [`OffMeshLink`] setter or script call was refused.
+#[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
+#[non_exhaustive]
+pub enum OffMeshLinkError {
+    /// The named end has a component that is NaN or infinite.
+    #[error("{0} must contain only finite values")]
+    NotFinite(&'static str),
+    #[error("width must be finite and positive, got {0}")]
+    InvalidWidth(f32),
+    /// The node is dead or has no off-mesh link.
+    #[error("the node is dead or has no off-mesh link")]
+    MissingLink,
+}
+
 impl OffMeshLink {
     pub fn start(&self) -> Vector3 {
         self.start
     }
 
-    pub fn with_start(mut self, value: Vector3) -> Self {
-        self.start = value;
-        self
+    /// Refuses a point with a component that is NaN or infinite.
+    pub fn set_start(&mut self, value: Vector3) -> Result<(), OffMeshLinkError> {
+        self.start = finite_end(value, "start")?;
+        Ok(())
+    }
+
+    pub fn with_start(mut self, value: Vector3) -> Result<Self, OffMeshLinkError> {
+        self.set_start(value)?;
+        Ok(self)
     }
 
     pub fn end(&self) -> Vector3 {
         self.end
     }
 
-    pub fn with_end(mut self, value: Vector3) -> Self {
-        self.end = value;
-        self
+    /// Refuses a point with a component that is NaN or infinite.
+    pub fn set_end(&mut self, value: Vector3) -> Result<(), OffMeshLinkError> {
+        self.end = finite_end(value, "end")?;
+        Ok(())
+    }
+
+    pub fn with_end(mut self, value: Vector3) -> Result<Self, OffMeshLinkError> {
+        self.set_end(value)?;
+        Ok(self)
     }
 
     pub fn bidirectional(&self) -> bool {
         self.bidirectional
     }
 
-    pub fn with_bidirectional(mut self, value: bool) -> Self {
+    pub fn set_bidirectional(&mut self, value: bool) {
         self.bidirectional = value;
+    }
+
+    pub fn with_bidirectional(mut self, value: bool) -> Self {
+        self.set_bidirectional(value);
         self
     }
 
@@ -58,8 +88,12 @@ impl OffMeshLink {
         self.area
     }
 
-    pub fn with_area(mut self, value: NavAreaId) -> Self {
+    pub fn set_area(&mut self, value: NavAreaId) {
         self.area = value;
+    }
+
+    pub fn with_area(mut self, value: NavAreaId) -> Self {
+        self.set_area(value);
         self
     }
 
@@ -67,20 +101,45 @@ impl OffMeshLink {
         self.width
     }
 
-    pub fn with_width(mut self, value: f32) -> Self {
+    /// Refuses a width that is not finite and positive.
+    pub fn set_width(&mut self, value: f32) -> Result<(), OffMeshLinkError> {
+        if !value.is_finite() || value <= 0.0 {
+            return Err(OffMeshLinkError::InvalidWidth(value));
+        }
         self.width = value;
-        self
+        Ok(())
+    }
+
+    pub fn with_width(mut self, value: f32) -> Result<Self, OffMeshLinkError> {
+        self.set_width(value)?;
+        Ok(self)
     }
 
     pub fn tag(&self) -> &str {
         &self.tag
     }
 
-    pub fn with_tag(mut self, value: String) -> Self {
+    pub fn set_tag(&mut self, value: String) {
         self.tag = value;
+    }
+
+    pub fn with_tag(mut self, value: String) -> Self {
+        self.set_tag(value);
         self
     }
 }
+
+fn finite_end(value: Vector3, name: &'static str) -> Result<Vector3, OffMeshLinkError> {
+    if value.is_finite() {
+        Ok(value)
+    } else {
+        Err(OffMeshLinkError::NotFinite(name))
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/off_mesh_link/mod.rs"]
+mod tests;
 
 impl Default for OffMeshLink {
     fn default() -> Self {
@@ -88,7 +147,7 @@ impl Default for OffMeshLink {
             start: Vector3::ZERO,
             end: Vector3::ZERO,
             bidirectional: false,
-            area: NavAreaId(acacia_navigation::area::AREA_JUMP),
+            area: NavAreaId::JUMP,
             width: 0.5,
             tag: String::new(),
         }

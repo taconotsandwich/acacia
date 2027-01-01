@@ -613,7 +613,7 @@ fn apply_finished_bake(world: &mut World, current_agents: &[AgentType], mut batc
                     nav_world.unload_nav_mesh(id);
                 }
             }
-            Err(error) => tracing::warn!("3D scene auto-bake failed for agent {}: {error}", id.0),
+            Err(error) => tracing::warn!("3D scene auto-bake failed for agent {}: {error}", id.value()),
         }
     }
 }

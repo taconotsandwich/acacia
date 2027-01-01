@@ -11,7 +11,7 @@ fn with_area((points, _): (Vec<Vec2>, u8), area: u8) -> (Vec<Vec2>, u8) {
 
 fn query(polygons: &[(Vec<Vec2>, u8)]) -> NavMeshQuery2D {
     NavMeshQuery2D::new(Arc::new(
-        NavMesh2D::from_convex_polygons(NavAgentTypeId(0), polygons).expect("the test mesh is valid"),
+        NavMesh2D::from_convex_polygons(NavAgentTypeId::new(0), polygons).expect("the test mesh is valid"),
     ))
 }
 
@@ -125,7 +125,7 @@ fn samples_the_closest_point_with_its_polygon() {
             normal: Vector2::ZERO,
             distance: 0.0,
             polygon_index: 0,
-            area: NavAreaId(0),
+            area: NavAreaId::WALKABLE,
         })
     );
     assert_eq!(
@@ -135,7 +135,7 @@ fn samples_the_closest_point_with_its_polygon() {
             normal: Vector2::UNIT_Y,
             distance: 0.5,
             polygon_index: 1,
-            area: NavAreaId(3),
+            area: NavAreaId::new(3).unwrap(),
         })
     );
     assert_eq!(query.sample_position(Vec2::new(0.5, -2.0), 1.0), None);
@@ -148,39 +148,35 @@ fn raycasts_stop_at_the_first_wall() {
 
     assert_eq!(
         query.raycast(start, Vec2::new(1.5, 0.5)),
-        NavMeshRaycastResult2D {
-            hit: true,
-            position: Vec2::new(1.5, 0.5),
-            normal: Vec2::ZERO,
-            distance: 1.0,
-        }
+        None,
+        "the whole ray is walkable"
     );
     assert_eq!(
         query.raycast(start, Vec2::new(0.5, 3.0)),
-        NavMeshRaycastResult2D {
-            hit: false,
-            position: Vec2::new(0.5, 1.0),
-            normal: Vec2::Y,
+        Some(NavRaycastHit2D {
+            point: Vector2::new(0.5, 1.0),
+            normal: Vector2::UNIT_Y,
             distance: 0.5,
-        }
+            reason: NavRaycastReason::Edge,
+        })
     );
     assert_eq!(
         query.raycast(start, Vec2::new(3.0, 0.5)),
-        NavMeshRaycastResult2D {
-            hit: false,
-            position: Vec2::new(2.0, 0.5),
-            normal: Vec2::X,
+        Some(NavRaycastHit2D {
+            point: Vector2::new(2.0, 0.5),
+            normal: Vector2::UNIT_X,
             distance: 1.5,
-        }
+            reason: NavRaycastReason::Edge,
+        })
     );
     assert_eq!(
         query.raycast(Vec2::new(-5.0, 0.5), start),
-        NavMeshRaycastResult2D {
-            hit: false,
-            position: Vec2::new(-5.0, 0.5),
-            normal: Vec2::ZERO,
+        Some(NavRaycastHit2D {
+            point: Vector2::new(-5.0, 0.5),
+            normal: Vector2::ZERO,
             distance: 0.0,
-        }
+            reason: NavRaycastReason::StartOffMesh,
+        })
     );
 }
 
@@ -189,5 +185,16 @@ fn raycasts_ignore_area_costs() {
     let mut query = two_squares();
     query.set_area_cost(3, 0.0);
 
-    assert!(query.raycast(Vec2::new(0.5, 0.5), Vec2::new(1.5, 0.5)).hit);
+    assert_eq!(query.raycast(Vec2::new(0.5, 0.5), Vec2::new(1.5, 0.5)), None);
+}
+
+#[test]
+fn the_nearest_walkable_point_skips_blocked_areas() {
+    let mut query = two_squares();
+    let on_second = Vec2::new(1.25, 0.5);
+    assert_eq!(query.nearest_walkable(on_second), Some(on_second));
+
+    query.set_area_cost(3, 0.0);
+    assert_eq!(query.nearest_walkable(on_second), Some(Vec2::new(1.0, 0.5)));
+    assert_eq!(query.nearest_walkable(Vec2::new(50.0, 0.5)), None);
 }

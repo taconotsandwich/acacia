@@ -5,8 +5,8 @@ using Acacia.Engine.Navigation;
 namespace Acacia.Engine.Navigation2D;
 
 /// <summary>
-/// Result of a 2D navmesh spatial query. Reports the hit point in 2D world
-/// coordinates and the area type at that point.
+/// Result of <c>NavigationWorld2D.SamplePosition</c>: the nearest point on the
+/// navmesh and the area at that point.
 /// </summary>
 public readonly struct NavMeshHit2D
 {
@@ -19,10 +19,7 @@ public readonly struct NavMeshHit2D
     /// <summary>The distance from the query origin to the hit point.</summary>
     public float Distance { get; }
 
-    /// <summary>
-    /// The navmesh polygon at the hit point, or <see cref="uint.MaxValue"/>
-    /// when the query does not name one (a raycast exit point).
-    /// </summary>
+    /// <summary>The navmesh polygon at the hit point.</summary>
     public uint PolygonIndex { get; }
 
     /// <summary>The navmesh area at the hit point.</summary>
@@ -33,7 +30,6 @@ public readonly struct NavMeshHit2D
         NavigationGuards.RequireFinite(position, nameof(position));
         NavigationGuards.RequireFinite(normal, nameof(normal));
         NavigationGuards.RequireNonNegative(distance, nameof(distance));
-        NavigationGuards.RequireArea(area, nameof(area));
         Position = position;
         Normal = normal;
         Distance = distance;

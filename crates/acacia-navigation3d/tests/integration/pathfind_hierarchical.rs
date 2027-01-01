@@ -35,11 +35,10 @@ fn bake_flat_quad(size: f32) -> NavMesh3D {
     let v1 = Vec3::new(size, 0.0, 0.0);
     let v2 = Vec3::new(size, 0.0, size);
     let v3 = Vec3::new(0.0, 0.0, size);
-    let surface = BakeSurface {
-        vertices: vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
-        indices: vec![0, 2, 1, 0, 3, 2],
-        area_override: None,
-    };
+    let surface = BakeSurface::new(
+        vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
+        vec![0, 2, 1, 0, 3, 2],
+    );
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(surface);
     let agent = AgentType::default();
@@ -57,34 +56,36 @@ fn bake_dumbbell() -> NavMesh3D {
     let v1 = Vec3::new(size, 0.0, 0.0);
     let v2 = Vec3::new(size, 0.0, size);
     let v3 = Vec3::new(0.0, 0.0, size);
-    let surface = BakeSurface {
-        vertices: vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
-        indices: vec![0, 2, 1, 0, 3, 2],
-        area_override: None,
-    };
+    let surface = BakeSurface::new(
+        vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
+        vec![0, 2, 1, 0, 3, 2],
+    );
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(surface);
     let agent = AgentType::default();
-    let settings = NavMeshBakeSettings3D {
-        // Aggressive voxelization + tight edge limit produces several
-        // hundred small polygons over an 80x80 surface so the BFS clustering
-        // pass spreads them across multiple clusters.
-        cell_size: 0.5,
-        cell_height: 0.2,
-        max_edge_length: 1.0,
-        max_simplification_error: 0.5,
-        max_verts_per_poly: 3,
-        min_region_area: 1,
-        merge_region_area: 1,
-        ..Default::default()
-    };
+    let settings = NavMeshBakeSettings3D::default()
+        .with_cell_size(
+            // Aggressive voxelization + tight edge limit produces several
+            // hundred small polygons over an 80x80 surface so the BFS clustering
+            // pass spreads them across multiple clusters.
+            0.5,
+        )
+        .unwrap()
+        .with_max_edge_length(1.0)
+        .unwrap()
+        .with_max_simplification_error(0.5)
+        .unwrap()
+        .with_max_verts_per_poly(3)
+        .unwrap()
+        .with_min_region_area(1)
+        .with_merge_region_area(1);
     acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("large surface bake")
 }
 
 /// Manually-clustered fixture: a 3-polygon strip with each polygon in its own
 /// cluster so the hierarchical A* must cross all three to reach the goal.
 fn three_cluster_chain() -> NavMesh3D {
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     // Three triangles in a strip:
     //   t0: (v0,v1,v2)   cluster 0
     //   t1: (v1,v3,v2)   cluster 1

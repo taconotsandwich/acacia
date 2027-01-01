@@ -4,7 +4,6 @@ use std::ffi::c_void;
 
 use acacia_core::{Quaternion, Vector3};
 use acacia_ffi_abi::{slice, utf8};
-use acacia_navigation::area::MAX_AREAS;
 use acacia_navigation3d::bake::{BakeAreaModifier, BakeObstacle, BakeProgress, BakeSurface};
 use acacia_navigation3d::off_mesh_link::OffMeshLink;
 use acacia_navigation3d::{AreaModifierShape, ObstacleShape3D};
@@ -12,6 +11,8 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBool, FfiQuat, FfiVec3, report};
 
 use super::registry;
+use crate::agent::FfiOffMeshLinkData;
+use crate::off_mesh_link::write_link;
 
 const OBSTACLE_SHAPE_BOX: u8 = 0;
 const OBSTACLE_SHAPE_CYLINDER: u8 = 1;
@@ -60,10 +61,14 @@ pub unsafe extern "C" fn acacia_nav3d_builder_add_surface(
             set_last_error("add_surface requires non-empty vertices and indices");
             return false;
         }
-        if area_id != u8::MAX && usize::from(area_id) >= MAX_AREAS {
-            set_last_error("add_surface area_id must be below 64 or 255");
-            return false;
-        }
+        // `u8::MAX` is the FFI sentinel for "no override".
+        let area = match (area_id != u8::MAX).then(|| NavAreaId::new(area_id)).transpose() {
+            Ok(area) => area,
+            Err(_) => {
+                set_last_error("add_surface area_id must be below 64 or 255");
+                return false;
+            }
+        };
         // SAFETY: C# passes `vertices_ptr` as `vertex_count` readable vertices.
         let raw_verts = match unsafe { slice(vertices_ptr, vertex_count) } {
             Ok(verts) => verts,
@@ -83,17 +88,7 @@ pub unsafe extern "C" fn acacia_nav3d_builder_add_surface(
         let verts: Vec<Vector3> = raw_verts.iter().map(|v| Vector3::new(v.x, v.y, v.z)).collect();
 
         registry::with_builder_mut(handle, |entry| {
-            entry.add_surface(BakeSurface {
-                vertices: verts,
-                indices: raw_indices.to_vec(),
-                // `u8::MAX` is the FFI sentinel for "no override"; any other value
-                // becomes the per-surface area override.
-                area_override: if area_id == u8::MAX {
-                    None
-                } else {
-                    Some(NavAreaId(area_id))
-                },
-            });
+            entry.add_surface(BakeSurface::new(verts, raw_indices.to_vec()).with_area_override(area));
         })
         .is_some()
     })
@@ -133,14 +128,14 @@ pub extern "C" fn acacia_nav3d_builder_add_obstacle(
                     set_last_error("add_obstacle box half_extents must be positive and finite");
                     return false;
                 }
-                ObstacleShape3D::Box { half_extents: half }
+                ObstacleShape3D::box_shape(half)
             }
             OBSTACLE_SHAPE_CYLINDER => {
                 if !radius.is_finite() || radius <= 0.0 || !height.is_finite() || height <= 0.0 {
                     set_last_error("add_obstacle cylinder requires positive finite radius and height");
                     return false;
                 }
-                ObstacleShape3D::Cylinder { radius, height }
+                ObstacleShape3D::cylinder(radius, height)
             }
             _ => {
                 set_last_error("add_obstacle shape_kind must be 0 (box) or 1 (cylinder)");
@@ -148,10 +143,7 @@ pub extern "C" fn acacia_nav3d_builder_add_obstacle(
             }
         };
         registry::with_builder_mut(handle, |entry| {
-            entry.add_obstacle(BakeObstacle {
-                shape,
-                transform: (pos, rot),
-            });
+            entry.add_obstacle(BakeObstacle::new(shape, pos, rot));
         })
         .is_some()
     })
@@ -175,10 +167,10 @@ pub extern "C" fn acacia_nav3d_builder_add_area_modifier(
         if handle == 0 {
             return false;
         }
-        if usize::from(area_id) >= MAX_AREAS {
+        let Ok(area) = NavAreaId::new(area_id) else {
             set_last_error("add_area_modifier area_id must be below 64");
             return false;
-        }
+        };
         let pos = vec3_from_ffi(transform_pos);
         if !pos.is_finite() {
             set_last_error("add_area_modifier transform_pos must be finite");
@@ -195,14 +187,14 @@ pub extern "C" fn acacia_nav3d_builder_add_area_modifier(
                     set_last_error("add_area_modifier box half_extents must be positive and finite");
                     return false;
                 }
-                AreaModifierShape::Box { half_extents: half }
+                AreaModifierShape::box_shape(half)
             }
             AREA_MODIFIER_SHAPE_SPHERE => {
                 if !radius.is_finite() || radius <= 0.0 {
                     set_last_error("add_area_modifier sphere radius must be positive and finite");
                     return false;
                 }
-                AreaModifierShape::Sphere { radius }
+                AreaModifierShape::sphere(radius)
             }
             _ => {
                 set_last_error("add_area_modifier shape_kind must be 0 (box) or 1 (sphere)");
@@ -210,12 +202,7 @@ pub extern "C" fn acacia_nav3d_builder_add_area_modifier(
             }
         };
         registry::with_builder_mut(handle, |entry| {
-            entry.add_area_modifier(BakeAreaModifier {
-                area: NavAreaId(area_id),
-                shape,
-                transform_pos: pos,
-                transform_rot: rot,
-            });
+            entry.add_area_modifier(BakeAreaModifier::new(area, shape, pos, rot));
         })
         .is_some()
     })
@@ -242,20 +229,6 @@ pub unsafe extern "C" fn acacia_nav3d_builder_add_off_mesh_link(
         if handle == 0 {
             return false;
         }
-        let start = vec3_from_ffi(start);
-        let end = vec3_from_ffi(end);
-        if !(start.is_finite() && end.is_finite()) {
-            set_last_error("add_off_mesh_link endpoints must be finite");
-            return false;
-        }
-        if !width.is_finite() || width <= 0.0 {
-            set_last_error("add_off_mesh_link width must be positive and finite");
-            return false;
-        }
-        if usize::from(area_id) >= MAX_AREAS {
-            set_last_error("add_off_mesh_link area_id must be below 64");
-            return false;
-        }
         let tag = if tag_len == 0 {
             String::new()
         } else {
@@ -268,18 +241,22 @@ pub unsafe extern "C" fn acacia_nav3d_builder_add_off_mesh_link(
                 }
             }
         };
-        registry::with_builder_mut(handle, |entry| {
-            entry.add_off_mesh_link(
-                OffMeshLink::default()
-                    .with_start(start)
-                    .with_end(end)
-                    .with_bidirectional(bool::from(bidirectional))
-                    .with_area(NavAreaId(area_id))
-                    .with_width(width)
-                    .with_tag(tag),
-            );
-        })
-        .is_some()
+        let data = FfiOffMeshLinkData {
+            start,
+            end,
+            bidirectional: bool::from(bidirectional) as u8,
+            area: area_id,
+            _pad0: 0,
+            _pad1: 0,
+            width,
+            tag_len,
+        };
+        let mut link = OffMeshLink::default();
+        if let Err(error) = write_link(&mut link, &data, &tag) {
+            set_last_error(&format!("add_off_mesh_link: {error}"));
+            return false;
+        }
+        registry::with_builder_mut(handle, |entry| entry.add_off_mesh_link(link)).is_some()
     })
 }
 

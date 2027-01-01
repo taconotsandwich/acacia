@@ -1,6 +1,6 @@
 use acacia_core::engine::ToGlam;
 use acacia_core::{Aabb3D, Vector3};
-use acacia_navigation::area::{AREA_JUMP, AREA_NOT_WALKABLE, AREA_WALKABLE, MAX_AREAS};
+use acacia_navigation::area::{AREA_WALKABLE, MAX_AREAS};
 use glam::Vec3;
 
 use crate::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
@@ -14,6 +14,7 @@ use super::mesh::TiledNavMesh;
 use super::query::TiledNavMeshQuery;
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::NavAreaId;
+use acacia_navigation::area_costs::AreaCostError;
 
 #[test]
 fn tile_coord_floor_semantics_negative() {
@@ -29,14 +30,14 @@ fn tile_coord_origin() {
 
 #[test]
 fn empty_tiled_nav_mesh_has_no_loaded_tiles() {
-    let tiled = TiledNavMesh::new(10.0, NavAgentTypeId(0));
+    let tiled = TiledNavMesh::new(10.0, NavAgentTypeId::new(0));
     assert_eq!(tiled.loaded_tile_count(), 0);
     assert!(tiled.bounds().is_none());
 }
 
 #[test]
 fn load_unload_changes_query_set() {
-    let tiled = TiledNavMesh::new(10.0, NavAgentTypeId(0));
+    let tiled = TiledNavMesh::new(10.0, NavAgentTypeId::new(0));
     let coord = TileCoord::new(0, 0);
     let tile = NavMeshTile::empty(coord, (Vec3::ZERO, Vec3::new(10.0, 0.0, 10.0)));
     tiled.load_tile(coord, tile);
@@ -48,7 +49,7 @@ fn load_unload_changes_query_set() {
 
 #[test]
 fn load_and_unload_advance_generation() {
-    let tiled = TiledNavMesh::new(10.0, NavAgentTypeId(0));
+    let tiled = TiledNavMesh::new(10.0, NavAgentTypeId::new(0));
     let gen0 = tiled.generation();
     assert!(gen0 >= 1, "fresh TiledNavMesh starts with generation >= 1");
     let coord = TileCoord::new(0, 0);
@@ -70,7 +71,7 @@ fn load_and_unload_advance_generation() {
 
 #[test]
 fn load_tile_from_bytes_decodes_and_loads_tile() {
-    let tiled = TiledNavMesh::new(10.0, NavAgentTypeId(0));
+    let tiled = TiledNavMesh::new(10.0, NavAgentTypeId::new(0));
     let coord = TileCoord::new(2, -1);
     let tile = NavMeshTile::empty(coord, (Vec3::new(20.0, 0.0, -10.0), Vec3::new(30.0, 1.0, 0.0)));
     let bytes = write_tile(&tile);
@@ -157,7 +158,7 @@ fn query_tiles_in_aabb_orders_leaves_along_major_bvh_axis() {
 
     // Z-major layout: BTreeMap yields (0, 15), (1, 10), (2, 12), which is out of
     // Z order and keeps Z span larger than X span on the right child too.
-    let z_major = TiledNavMesh::new(tile_size, NavAgentTypeId(0));
+    let z_major = TiledNavMesh::new(tile_size, NavAgentTypeId::new(0));
     for coord in [TileCoord::new(0, 15), TileCoord::new(1, 10), TileCoord::new(2, 12)] {
         let min = coord.world_origin(tile_size);
         let max = min.to_glam() + Vec3::new(tile_size, 0.0, tile_size);
@@ -170,7 +171,7 @@ fn query_tiles_in_aabb_orders_leaves_along_major_bvh_axis() {
     );
 
     // X-major layout: verify leaves remain ordered by X when X span dominates.
-    let x_major = TiledNavMesh::new(tile_size, NavAgentTypeId(0));
+    let x_major = TiledNavMesh::new(tile_size, NavAgentTypeId::new(0));
     for coord in [TileCoord::new(10, 2), TileCoord::new(11, 0), TileCoord::new(14, 1)] {
         let min = coord.world_origin(tile_size);
         let max = min.to_glam() + Vec3::new(tile_size, 0.0, tile_size);
@@ -185,21 +186,26 @@ fn query_tiles_in_aabb_orders_leaves_along_major_bvh_axis() {
 
 #[test]
 fn tiled_query_area_cost_respects_bounds_and_overrides() {
-    let tiled = std::sync::Arc::new(TiledNavMesh::new(10.0, NavAgentTypeId(0)));
+    let tiled = std::sync::Arc::new(TiledNavMesh::new(10.0, NavAgentTypeId::new(0)));
     let mut query = TiledNavMeshQuery::new(tiled);
 
-    assert_eq!(query.area_cost(NavAreaId(AREA_WALKABLE)), 1.0);
-    assert_eq!(query.area_cost(NavAreaId(AREA_NOT_WALKABLE)), 0.0);
-    assert_eq!(query.area_cost(NavAreaId(AREA_JUMP)), 2.0);
+    assert_eq!(query.area_cost(NavAreaId::WALKABLE), 1.0);
+    assert_eq!(query.area_cost(NavAreaId::NOT_WALKABLE), 0.0);
+    assert_eq!(query.area_cost(NavAreaId::JUMP), 2.0);
 
     let last_valid = (MAX_AREAS - 1) as u8;
-    query.set_area_cost(NavAreaId(5), 3.5);
-    query.set_area_cost(NavAreaId(last_valid), 4.25);
-    assert_eq!(query.area_cost(NavAreaId(5)), 3.5);
-    assert_eq!(query.area_cost(NavAreaId(last_valid)), 4.25);
+    query.set_area_cost(NavAreaId::new(5).unwrap(), 3.5).unwrap();
+    query.set_area_cost(NavAreaId::new(last_valid).unwrap(), 4.25).unwrap();
+    assert_eq!(query.area_cost(NavAreaId::new(5).unwrap()), 3.5);
+    assert_eq!(query.area_cost(NavAreaId::new(last_valid).unwrap()), 4.25);
 
-    assert_eq!(query.area_cost(NavAreaId(MAX_AREAS as u8)), 0.0);
-    assert_eq!(query.area_cost(NavAreaId(200)), 0.0);
+    for cost in [-1.0, f32::NAN, f32::INFINITY] {
+        assert_eq!(
+            query.set_area_cost(NavAreaId::WALKABLE, cost),
+            Err(AreaCostError::InvalidCost)
+        );
+    }
+    assert_eq!(query.area_cost(NavAreaId::WALKABLE), 1.0);
 }
 
 /// A tile at `coord` whose polygons are the quads `[min_x, min_z, max_x,
@@ -228,7 +234,7 @@ fn quad_tile(coord: TileCoord, quads: &[[f32; 4]], portals: Vec<TilePortal>) -> 
     }
     let areas = vec![AREA_WALKABLE; polygons.len()];
     let bvh = crate::bvh::NavBvh::build(&polygons, &vertices);
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     mesh.set_for_test(vertices, polygons, areas, bvh);
     NavMeshTile {
         mesh,
@@ -298,7 +304,7 @@ fn portal_targets(tiled: &TiledNavMesh, coord: TileCoord) -> Option<Vec<Option<u
 #[test]
 fn portals_lead_to_the_polygon_across_them_whichever_tile_loads_first() {
     for west_first in [true, false] {
-        let tiled = TiledNavMesh::new(10.0, NavAgentTypeId(0));
+        let tiled = TiledNavMesh::new(10.0, NavAgentTypeId::new(0));
         if west_first {
             tiled.load_tile(WEST, west_tile());
             assert_eq!(portal_targets(&tiled, WEST), Some(vec![None, None, None]));
@@ -316,7 +322,7 @@ fn portals_lead_to_the_polygon_across_them_whichever_tile_loads_first() {
 
 #[test]
 fn a_tile_loaded_over_another_moves_the_portals_into_it() {
-    let tiled = TiledNavMesh::new(10.0, NavAgentTypeId(0));
+    let tiled = TiledNavMesh::new(10.0, NavAgentTypeId::new(0));
     tiled.load_tile(WEST, west_tile());
     tiled.load_tile(NORTH, north_tile());
     tiled.load_tile(EAST, east_tile(false));
@@ -330,7 +336,7 @@ fn a_tile_loaded_over_another_moves_the_portals_into_it() {
 
 #[test]
 fn an_unloaded_tile_takes_only_the_portals_into_it() {
-    let tiled = TiledNavMesh::new(10.0, NavAgentTypeId(0));
+    let tiled = TiledNavMesh::new(10.0, NavAgentTypeId::new(0));
     tiled.load_tile(WEST, west_tile());
     tiled.load_tile(NORTH, north_tile());
     tiled.load_tile(EAST, east_tile(false));
@@ -345,7 +351,7 @@ fn an_unloaded_tile_takes_only_the_portals_into_it() {
 /// The target of a portal out of `WEST` with the given endpoints, into a
 /// tile at `EAST` holding `quads`.
 fn target_of(edge_a: [f32; 3], edge_b: [f32; 3], quads: &[[f32; 4]]) -> Option<u32> {
-    let tiled = TiledNavMesh::new(10.0, NavAgentTypeId(0));
+    let tiled = TiledNavMesh::new(10.0, NavAgentTypeId::new(0));
     tiled.load_tile(EAST, quad_tile(EAST, quads, Vec::new()));
     tiled.load_tile(
         WEST,
@@ -409,7 +415,7 @@ fn a_portal_takes_the_first_polygon_with_its_edge_and_skips_broken_ones() {
     let vertices = east.mesh.vertices().to_vec();
     let bvh = crate::bvh::NavBvh::build(&polygons[1..], &vertices);
     east.mesh.set_for_test(vertices, polygons, vec![AREA_WALKABLE; 2], bvh);
-    let tiled = TiledNavMesh::new(10.0, NavAgentTypeId(0));
+    let tiled = TiledNavMesh::new(10.0, NavAgentTypeId::new(0));
     tiled.load_tile(EAST, east);
     tiled.load_tile(
         WEST,

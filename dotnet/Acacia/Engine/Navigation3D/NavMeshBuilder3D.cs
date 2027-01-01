@@ -42,7 +42,7 @@ public sealed class NavMeshBuilder3D : IDisposable
         ReadOnlySpan<uint> indices = surface.Indices;
         var ffiVerts = new Vec3[vertices.Length];
         for (int i = 0; i < vertices.Length; i++)
-            ffiVerts[i] = ToVec3(vertices[i]);
+            ffiVerts[i] = NavigationGuards.ToVec3(vertices[i]);
 
         byte nativeAreaId = surface.AreaOverride?.Value ?? AreaInheritNative;
 
@@ -79,10 +79,10 @@ public sealed class NavMeshBuilder3D : IDisposable
         byte ok = NativeMethods.acacia_nav3d_builder_add_obstacle(
             _handle,
             (byte)obstacle.Shape.Kind,
-            ToVec3(halfExtents),
+            NavigationGuards.ToVec3(halfExtents),
             radius,
             height,
-            ToVec3(obstacle.Position),
+            NavigationGuards.ToVec3(obstacle.Position),
             ToQuat(obstacle.Rotation)
         );
         if (!NavigationGuards.ReadBoolByte(ok, nameof(AddObstacle)))
@@ -101,33 +101,28 @@ public sealed class NavMeshBuilder3D : IDisposable
             _handle,
             modifier.Area.Value,
             (byte)modifier.Shape.Kind,
-            ToVec3(halfExtents),
+            NavigationGuards.ToVec3(halfExtents),
             radius,
-            ToVec3(modifier.TransformPos),
-            ToQuat(modifier.TransformRot)
+            NavigationGuards.ToVec3(modifier.Position),
+            ToQuat(modifier.Rotation)
         );
         if (!NavigationGuards.ReadBoolByte(ok, nameof(AddAreaModifier)))
             throw new InvalidOperationException(NativeErrors.Describe("acacia_nav3d_builder_add_area_modifier failed"));
     }
 
     /// <summary>Append an off-mesh link to the builder.</summary>
-    public void AddOffMeshLink(OffMeshLink link)
+    public void AddOffMeshLink(OffMeshLinkData link)
     {
         ThrowIfDisposed();
-        NavigationGuards.RequireFinite(link.Start, nameof(link));
-        NavigationGuards.RequireFinite(link.End, nameof(link));
-        NavigationGuards.RequireArea(link.Area, nameof(link));
-        NavigationGuards.RequirePositive(link.Width, nameof(link));
-        string tag = link.Tag ?? string.Empty;
-        byte[] tagBytes = tag.Length == 0 ? Array.Empty<byte>() : Encoding.UTF8.GetBytes(tag);
+        byte[] tagBytes = Encoding.UTF8.GetBytes(link.Tag);
         unsafe
         {
             fixed (byte* tagPtr = tagBytes)
             {
                 byte ok = NativeMethods.acacia_nav3d_builder_add_off_mesh_link(
                     _handle,
-                    ToVec3(link.Start),
-                    ToVec3(link.End),
+                    NavigationGuards.ToVec3(link.Start),
+                    NavigationGuards.ToVec3(link.End),
                     link.Width,
                     link.Bidirectional ? (byte)1 : (byte)0,
                     link.Area.Value,
@@ -199,7 +194,6 @@ public sealed class NavMeshBuilder3D : IDisposable
     public void Bake(NavAgentTypeId agentTypeId, NavMeshBakeSettings3D settings)
     {
         ThrowIfDisposed();
-        RequireBakeSettings(settings, nameof(settings));
         NavigationGuards.ThrowIfFailed(
             NativeMethods.acacia_nav3d_builder_bake(_handle, settings.ToNative(), agentTypeId.Value),
             $"NavMeshBuilder3D.{nameof(Bake)} failed"
@@ -219,7 +213,6 @@ public sealed class NavMeshBuilder3D : IDisposable
     )
     {
         ThrowIfDisposed();
-        RequireBakeSettings(settings, nameof(settings));
         ulong bakeHandle = NativeMethods.acacia_nav3d_builder_bake_async(
             _handle,
             settings.ToNative(),
@@ -301,7 +294,6 @@ public sealed class NavMeshBuilder3D : IDisposable
     public void RebakeRegion(NavAgentTypeId agentTypeId, NavMeshBakeSettings3D settings, Aabb3D dirtyBounds)
     {
         ThrowIfDisposed();
-        RequireBakeSettings(settings, nameof(settings));
         NavigationGuards.RequireFinite(dirtyBounds.Min, nameof(dirtyBounds));
         NavigationGuards.RequireFinite(dirtyBounds.Max, nameof(dirtyBounds));
         if (dirtyBounds.IsEmpty)
@@ -311,8 +303,8 @@ public sealed class NavMeshBuilder3D : IDisposable
                 _handle,
                 settings.ToNative(),
                 agentTypeId.Value,
-                ToVec3(dirtyBounds.Min),
-                ToVec3(dirtyBounds.Max)
+                NavigationGuards.ToVec3(dirtyBounds.Min),
+                NavigationGuards.ToVec3(dirtyBounds.Max)
             ),
             $"NavMeshBuilder3D.{nameof(RebakeRegion)} failed"
         );
@@ -326,7 +318,6 @@ public sealed class NavMeshBuilder3D : IDisposable
     {
         ThrowIfDisposed();
         NavigationGuards.RequirePositive(tileSize, nameof(tileSize));
-        RequireBakeSettings(settings, nameof(settings));
 
         ulong iterHandle = NativeMethods.acacia_nav3d_builder_bake_tiled(
             _handle,
@@ -433,14 +424,6 @@ public sealed class NavMeshBuilder3D : IDisposable
             throw new ObjectDisposedException(nameof(NavMeshBuilder3D));
     }
 
-    private static Vec3 ToVec3(Vector3 v) =>
-        new()
-        {
-            X = v.X,
-            Y = v.Y,
-            Z = v.Z,
-        };
-
     private static Quat ToQuat(Quaternion q) =>
         new()
         {
@@ -449,20 +432,4 @@ public sealed class NavMeshBuilder3D : IDisposable
             Z = q.Z,
             W = q.W,
         };
-
-    internal static void RequireBakeSettings(NavMeshBakeSettings3D settings, string name)
-    {
-        NavigationGuards.RequirePositive(settings.CellSize, name);
-        NavigationGuards.RequirePositive(settings.CellHeight, name);
-        NavigationGuards.RequireNonNegative(settings.MaxEdgeLength, name);
-        NavigationGuards.RequireNonNegative(settings.MaxSimplificationError, name);
-        if (settings.MaxVertsPerPoly < 3 || settings.MaxVertsPerPoly > 6)
-            throw new ArgumentOutOfRangeException(
-                name,
-                settings.MaxVertsPerPoly,
-                "MaxVertsPerPoly must be between 3 and 6."
-            );
-        NavigationGuards.RequireNonNegative(settings.DetailSampleDistance, name);
-        NavigationGuards.RequireNonNegative(settings.DetailSampleMaxError, name);
-    }
 }
