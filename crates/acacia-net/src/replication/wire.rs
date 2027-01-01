@@ -231,6 +231,11 @@ impl SnapshotBatch {
     pub fn scripts(&self) -> &[Vec<u8>] {
         &self.scripts
     }
+
+    /// Takes the scripts out of the batch, which keeps the rest.
+    pub(crate) fn take_scripts(&mut self) -> Vec<Vec<u8>> {
+        std::mem::take(&mut self.scripts)
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]

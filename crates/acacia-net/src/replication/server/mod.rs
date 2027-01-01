@@ -29,5 +29,8 @@ pub const MAX_REPLICATION_SERVER_REFERENCE_IDENTITIES: usize = 1_048_576;
 mod tests;
 
 #[cfg(test)]
+#[path = "../../tests/replication/server/sent_entities.rs"]
+mod sent_entities;
+#[cfg(test)]
 #[path = "../../tests/replication/server/wire_bytes.rs"]
 mod wire_bytes;

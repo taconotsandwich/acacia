@@ -18,6 +18,7 @@ pub(super) struct PeerBaseline {
     pub(super) fully_emitted_interest_source: Option<InterestSourceRevision>,
     pub(super) known_entities: BTreeSet<NetworkEntityId>,
     pub(super) owners: BTreeMap<NetworkEntityId, Option<ConnectionId>>,
+    /// The entity of each script is in `known_entities`.
     pub(super) scripts: BTreeMap<NetworkScriptKey, SentScript>,
     /// The keys in `scripts` that were last sent with an input acknowledgement.
     pub(super) acknowledging: BTreeSet<NetworkScriptKey>,
@@ -53,7 +54,9 @@ impl PeerBaseline {
                 added_entities.insert(*entity);
             }
         }
-        for key in script_keys {
+        let mut added_scripts = 0;
+        for key in script_keys.iter().filter(|key| !self.scripts.contains_key(key)) {
+            added_scripts += 1;
             if !self.known_entities.contains(&key.entity()) {
                 added_entities.insert(key.entity());
             }
@@ -79,7 +82,6 @@ impl PeerBaseline {
                 .iter()
                 .filter(|key| self.scripts.contains_key(key))
                 .count();
-        let added_scripts = script_keys.iter().filter(|key| !self.scripts.contains_key(key)).count();
         let projected_scripts = self
             .scripts
             .len()
@@ -117,8 +119,9 @@ impl PeerBaseline {
             self.owners.insert(owner.entity(), owner.owner());
         }
         for (key, sent) in scripts {
-            self.known_entities.insert(key.entity());
-            self.scripts.insert(*key, *sent);
+            if self.scripts.insert(*key, *sent).is_none() {
+                self.known_entities.insert(key.entity());
+            }
             if sent.input_ack.is_some() {
                 self.acknowledging.insert(*key);
             } else {
