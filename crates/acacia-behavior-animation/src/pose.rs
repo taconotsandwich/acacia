@@ -151,7 +151,7 @@ impl PlayMontage {
         };
         let options = match engine::check_play_montage(config.speed, owner, config.replacement, config.on_exit) {
             Ok(options) => options,
-            Err(message) => return fail(PLAY_MONTAGE, TaskFailure::InvalidConfiguration, message),
+            Err(error) => return fail(PLAY_MONTAGE, TaskFailure::InvalidConfiguration, &error.to_string()),
         };
         context.world().write::<Animator3D>(entity, move |animator| {
             engine::animator_play_montage_as(animator, handle, &montage, config.montage, options);
@@ -258,7 +258,7 @@ impl PlayState {
         };
         let options = match acacia_animation_core::engine::check_play_state(fade, config.restart, config.sync, owner) {
             Ok(options) => options,
-            Err(message) => return fail(PLAY_STATE, TaskFailure::InvalidConfiguration, message),
+            Err(error) => return fail(PLAY_STATE, TaskFailure::InvalidConfiguration, &error.to_string()),
         };
         context.world().write::<Animator3D>(entity, move |animator| {
             engine::animator_play_state_as(animator, handle, target, options);
@@ -350,10 +350,10 @@ impl QueueState {
         let Some(curve) = known_curve(QUEUE_STATE, config.curve) else {
             return LayerStatus::Failure;
         };
-        if let Err(message) = acacia_animation_core::engine::check_fade_seconds(config.fade)
+        if let Err(error) = acacia_animation_core::engine::check_fade_seconds(config.fade)
             .and(acacia_animation_core::engine::check_fade_seconds(config.early_fade))
         {
-            return fail(QUEUE_STATE, TaskFailure::InvalidConfiguration, message);
+            return fail(QUEUE_STATE, TaskFailure::InvalidConfiguration, &error.to_string());
         }
         let Some(handle) = read_entity(
             context,

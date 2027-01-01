@@ -14,7 +14,7 @@ use crate::montage::BlendParams;
 use crate::montage::Montage3D;
 use crate::montage::Montage3DLoader;
 use crate::montage::MontageInterruption;
-use acacia_animation_core::{MontageSectionError, SlotReplacement};
+use acacia_animation_core::{AnimationPlayError, MontageSectionError, SlotReplacement};
 
 const SLOT: &str = "UpperBody";
 
@@ -84,12 +84,16 @@ fn scene() -> Scene {
 
 fn play(ctx: &mut ScriptCtx<'_>, node: Entity, id: AssetId, replacement: SlotReplacement) -> Option<PlaybackHandle> {
     let montage = Assets::load(ctx, AssetRef::<Montage3D>::new(id)).expect("the catalog files the montage");
-    Animator3D::of(ctx, node)?.play_montage(&montage, replacement, 1.0, PlaybackOwner::NONE, PlaybackStop::BlendOut)
+    Animator3D::of(ctx, node)?
+        .play_montage(&montage, replacement, 1.0, PlaybackOwner::NONE, PlaybackStop::BlendOut)
+        .ok()
 }
 
 fn play_authored(ctx: &mut ScriptCtx<'_>, node: Entity, id: AssetId) -> Option<PlaybackHandle> {
     let montage = Assets::load(ctx, AssetRef::<Montage3D>::new(id)).expect("the catalog files the montage");
-    Animator3D::of(ctx, node)?.play_montage_authored(&montage, 1.0, PlaybackOwner::NONE)
+    Animator3D::of(ctx, node)?
+        .play_montage_authored(&montage, 1.0, PlaybackOwner::NONE)
+        .ok()
 }
 
 fn status(ctx: &ScriptCtx<'_>, node: Entity, handle: PlaybackHandle) -> PlaybackStatus {
@@ -143,7 +147,7 @@ fn a_speed_that_is_not_finite_plays_nothing() {
         (refused, slot_held(ctx, node))
     });
 
-    assert_eq!(refused, [None, None]);
+    assert_eq!(refused, [Err(AnimationPlayError::InvalidSpeed); 2]);
     assert!(!held);
 }
 
@@ -202,7 +206,7 @@ fn an_authored_play_refuses_a_speed_that_is_not_finite() {
         (refused, slot_held(ctx, node))
     });
 
-    assert_eq!(refused, None);
+    assert_eq!(refused, Err(AnimationPlayError::InvalidSpeed));
     assert!(!held);
 }
 

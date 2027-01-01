@@ -38,7 +38,7 @@ fn make_default_solver() -> AnimationFullBodyIKSolverSettings {
         iterations: 20,
         mass_multiplier: 1.0,
         allow_stretch: false,
-        max_angle: 180.0, // degrees — converted to radians by solver
+        max_angle: std::f32::consts::PI,
         over_relaxation: 1.0,
         root_behavior: FullBodyIKRootBehavior::Free,
     }

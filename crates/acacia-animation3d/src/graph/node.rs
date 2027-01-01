@@ -338,7 +338,9 @@ pub struct LookAtConfig {
     pub bone_chain: Vec<u16>,
     pub chain_weights: Vec<f32>,
     pub target_param: u16,
+    /// The furthest the chain turns to either side, in radians.
     pub clamp_horizontal: f32,
+    /// The furthest the chain turns up or down, in radians.
     pub clamp_vertical: f32,
     pub speed: f32,
 }
@@ -395,7 +397,7 @@ pub struct AnimationFullBodyIKBoneSetting {
     pub z_limit: AnimationAxisLimit,
 }
 
-/// Describes angular freedom on a single axis.
+/// Describes angular freedom on a single axis, in radians.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum AnimationAxisLimit {
     Free,
@@ -409,6 +411,7 @@ pub struct AnimationFullBodyIKSolverSettings {
     pub iterations: u8,
     pub mass_multiplier: f32,
     pub allow_stretch: bool,
+    /// The furthest one iteration turns a bone, in radians.
     pub max_angle: f32,
     pub over_relaxation: f32,
     pub root_behavior: FullBodyIKRootBehavior,

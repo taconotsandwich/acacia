@@ -5,30 +5,50 @@ namespace Acacia.Engine.Animation2D;
 
 /// <summary>
 /// Options for playing or chaining an <see cref="AnimationClip2DAsset"/> on a
-/// track of an <see cref="Animator2D"/>.
+/// track of an <see cref="Animator2D"/>. Options left unset play the clip once at its own speed and
+/// full weight.
 /// </summary>
 public struct TrackPlayOptions
 {
+    private float? _alpha;
+    private float? _speed;
+    private bool? _shortestRotation;
+
     /// <summary>Whether the clip loops continuously.</summary>
     public bool Looped { get; set; }
 
-    /// <summary>Crossfade duration and easing curve from the previous entry.</summary>
-    public AnimationFade Fade { get; set; }
+    /// <summary>
+    /// The crossfade from the clip the track shows, or null for the one <see cref="Animator2D.SetMix"/>
+    /// holds for the two clips. A fade of 0 seconds cuts.
+    /// </summary>
+    public AnimationFade? Fade { get; set; }
 
     /// <summary>How this track entry combines with lower tracks.</summary>
     public TrackMixBlend MixBlend { get; set; }
 
-    /// <summary>Track weight multiplier in [0, 1].</summary>
-    public float Alpha { get; set; }
+    /// <summary>Track weight multiplier in [0, 1], 1 unless set.</summary>
+    public float Alpha
+    {
+        get => _alpha ?? 1f;
+        set => _alpha = value;
+    }
 
-    /// <summary>Playback speed multiplier.</summary>
-    public float Speed { get; set; }
+    /// <summary>Playback speed multiplier, 1 unless set.</summary>
+    public float Speed
+    {
+        get => _speed ?? 1f;
+        set => _speed = value;
+    }
 
     /// <summary>Hold the outgoing pose during crossfade instead of resetting to setup.</summary>
     public bool HoldPrevious { get; set; }
 
-    /// <summary>Interpolate rotations along the shortest angular arc.</summary>
-    public bool ShortestRotation { get; set; }
+    /// <summary>Interpolate rotations along the shortest angular arc, as they do unless set.</summary>
+    public bool ShortestRotation
+    {
+        get => _shortestRotation ?? true;
+        set => _shortestRotation = value;
+    }
 
     /// <summary>Minimum mix weight required for animation tag events to fire.</summary>
     public float EventThreshold { get; set; }
@@ -42,24 +62,9 @@ public struct TrackPlayOptions
     /// <summary>Optional owner that tracks and cancels this playback on exit.</summary>
     public PlaybackOwner Owner { get; set; }
 
-    public TrackPlayOptions()
-    {
-        Looped = false;
-        Fade = default;
-        MixBlend = TrackMixBlend.Replace;
-        Alpha = 1f;
-        Speed = 1f;
-        HoldPrevious = false;
-        ShortestRotation = true;
-        EventThreshold = 0f;
-        AttachmentThreshold = 0f;
-        DrawOrderThreshold = 0f;
-        Owner = default;
-    }
-
     public TrackPlayOptions(
         bool looped,
-        AnimationFade fade = default,
+        AnimationFade? fade = null,
         TrackMixBlend mixBlend = TrackMixBlend.Replace,
         float alpha = 1f,
         float speed = 1f,

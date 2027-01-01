@@ -451,8 +451,8 @@ internal static class AnimationGraphBinary
         writer.Write((byte)limit.Kind);
         if (limit.Kind != AnimationAxisLimitKind.Limited)
             return;
-        writer.Write(limit.MinDegrees);
-        writer.Write(limit.MaxDegrees);
+        writer.Write(limit.Min);
+        writer.Write(limit.Max);
     }
 
     private static void WriteAsset(BinaryWriter writer, AssetId id)

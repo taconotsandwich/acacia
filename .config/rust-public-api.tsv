@@ -3,6 +3,7 @@
 # Columns: crate	target	kind	type_name	member_name	detail	script
 acacia-animation-core	Acacia.Engine	data_enum	AnimationCheckpointError			script
 acacia-animation-core	Acacia.Engine	enum	AnimationLodMode			script
+acacia-animation-core	Acacia.Engine	enum	AnimationPlayError			script
 acacia-animation-core	Acacia.Engine	enum	AnimationRestart			script
 acacia-animation-core	Acacia.Engine	enum	AnimationSeekEvents			script
 acacia-animation-core	Acacia.Engine	enum	AnimationSync			script
@@ -64,6 +65,9 @@ acacia-animation-core	Acacia.Engine	variant	AnimationCheckpointError	RestoreReje
 acacia-animation-core	Acacia.Engine	variant	AnimationCheckpointError	WorldDropped	unit	script
 acacia-animation-core	Acacia.Engine	variant	AnimationLodMode	Manual	unit	script
 acacia-animation-core	Acacia.Engine	variant	AnimationLodMode	View	unit	script
+acacia-animation-core	Acacia.Engine	variant	AnimationPlayError	InvalidFade	unit	script
+acacia-animation-core	Acacia.Engine	variant	AnimationPlayError	InvalidSpeed	unit	script
+acacia-animation-core	Acacia.Engine	variant	AnimationPlayError	MontageNotLoaded	unit	script
 acacia-animation-core	Acacia.Engine	variant	AnimationRestart	Continue	unit	script
 acacia-animation-core	Acacia.Engine	variant	AnimationRestart	Restart	unit	script
 acacia-animation-core	Acacia.Engine	variant	AnimationSeekEvents	ResolveRanges	unit	script

@@ -42,6 +42,21 @@ pub struct AnimationFade {
     pub curve: Ease,
 }
 
+/// Why an animator did not play a state or a montage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum AnimationPlayError {
+    /// The fade's seconds are negative or not finite.
+    #[error("fade must be finite and not negative")]
+    InvalidFade,
+    /// The speed is not finite.
+    #[error("montage speed must be finite")]
+    InvalidSpeed,
+    /// The montage asset is not loaded.
+    #[error("montage asset is not loaded")]
+    MontageNotLoaded,
+}
+
 /// What a play does when its state already shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[repr(u8)]

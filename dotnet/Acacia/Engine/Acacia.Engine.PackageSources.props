@@ -531,6 +531,8 @@
     <Compile Include="Animation/AnimationBool.cs" />
     <Compile Include="Animation/AnimationCheckpoint.cs" />
     <Compile Include="Animation/AnimationFade.cs" />
+    <Compile Include="Animation/AnimationGraphParameters.cs" />
+    <Compile Include="Animation/AnimationParameterKind.cs" />
     <Compile Include="Animation/AnimationFloat.cs" />
     <Compile Include="Animation/AnimationGuards.cs" />
     <Compile Include="Animation/AnimationInt.cs" />
@@ -555,6 +557,7 @@
     <Compile Include="Animation/PlaybackContribution.cs" />
     <Compile Include="Animation/PlaybackHandle.cs" />
     <Compile Include="Animation/PlaybackOwner.cs" />
+    <Compile Include="Animation/LoopMode.cs" />
     <Compile Include="Animation/PlaybackResult.cs" />
     <Compile Include="Animation/PlaybackStatus.cs" />
     <Compile Include="Animation/PlaybackStop.cs" />
@@ -606,7 +609,6 @@
     <Compile Include="Animation3D/AnimationNodeDescriptor.cs" />
     <Compile Include="Animation3D/AnimationNodeKind.cs" />
     <Compile Include="Animation3D/AnimationParameterDescriptor.cs" />
-    <Compile Include="Animation3D/AnimationParameterKind.cs" />
     <Compile Include="Animation3D/AnimationPlaybackChannelNodeDescriptor.cs" />
     <Compile Include="Animation3D/AnimationPose.cs" />
     <Compile Include="Animation3D/AnimationSelectNodeDescriptor.cs" />
@@ -636,7 +638,6 @@
     <Compile Include="Enablement/Animator3D.g.cs" />
     <Compile Include="Animation3D/AnimationPlayback.cs" />
     <Compile Include="Animation3D/Animator3D.Playback.cs" />
-    <Compile Include="Animation3D/LoopMode.cs" />
     <Compile Include="Animation3D/PoseParameterLookup.cs" />
     <Compile Include="Animation3D/Montage3DAsset.cs" />
   </ItemGroup>

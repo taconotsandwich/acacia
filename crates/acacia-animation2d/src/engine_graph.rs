@@ -73,6 +73,10 @@ pub fn animator_2d_reset_graph_state(animator: &mut Animator2D) {
     animator.reset_graph_state();
 }
 
+pub fn graph_2d_parameter_layout(graph: &AnimationGraph2D) -> &acacia_animation_core::ParameterLayout {
+    &graph.parameter_layout
+}
+
 #[cfg(feature = "render")]
 pub fn animator_2d_parameter_layout(animator: &Animator2D) -> &ParameterLayout {
     animator.parameter_layout()
@@ -246,12 +250,9 @@ pub fn check_play_montage_2d(
     owner: PlaybackOwner,
     replacement: SlotReplacement,
     on_owner_exit: PlaybackStop,
-) -> Result<MontagePlayOptions2D, &'static str> {
-    if !speed.is_finite() {
-        return Err("montage playback speed must be finite");
-    }
+) -> Result<MontagePlayOptions2D, acacia_animation_core::AnimationPlayError> {
     Ok(MontagePlayOptions2D {
-        speed,
+        speed: acacia_animation_core::engine::check_montage_speed(speed)?,
         owner,
         replacement,
         on_owner_exit,
@@ -263,7 +264,7 @@ pub fn check_play_montage_2d_authored(
     montage: &Montage2D,
     speed: f32,
     owner: PlaybackOwner,
-) -> Result<MontagePlayOptions2D, &'static str> {
+) -> Result<MontagePlayOptions2D, acacia_animation_core::AnimationPlayError> {
     let interruption = montage.interruption();
     check_play_montage_2d(speed, owner, interruption.replacement, interruption.on_owner_exit)
 }

@@ -174,7 +174,7 @@ fn push_field(rows: &mut Vec<IKRow>, field: Field, value: Option<&GraphValue>, p
             if !limited {
                 return;
             }
-            for (part, label) in [("min", "Minimum"), ("max", "Maximum")] {
+            for (part, label) in [("min", "Minimum (Radians)"), ("max", "Maximum (Radians)")] {
                 rows.push(IKRow {
                     path: format!("{path}/{part}"),
                     label: label.to_owned(),
@@ -378,8 +378,10 @@ fn set(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str], text: &str) ->
             let map = limit_map(value)?;
             map.insert("kind".to_owned(), GraphValue::String(text.to_owned()));
             if text == "limited" {
-                map.entry("min".to_owned()).or_insert(GraphValue::F64(-45.0));
-                map.entry("max".to_owned()).or_insert(GraphValue::F64(45.0));
+                map.entry("min".to_owned())
+                    .or_insert(GraphValue::F64(-std::f64::consts::FRAC_PI_4));
+                map.entry("max".to_owned())
+                    .or_insert(GraphValue::F64(std::f64::consts::FRAC_PI_4));
             }
             Ok(())
         }

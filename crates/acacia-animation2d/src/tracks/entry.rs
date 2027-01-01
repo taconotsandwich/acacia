@@ -19,15 +19,15 @@ pub const MAX_MIX_TABLE_ENTRIES_2D: usize = 1024;
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TrackMixBlend {
-    /// Always blends from the skeleton's authored setup pose.
-    Setup = 0,
-    /// Blends from the setup pose on the first track touching a property in this
-    /// evaluation pass, and blends over the accumulated pose on subsequent touches.
-    First = 1,
     /// Blends over the current accumulated pose (or setup pose when `TrackMixer2D::apply`
     /// resets the pose at the start of the frame).
     #[default]
-    Replace = 2,
+    Replace = 0,
+    /// Always blends from the skeleton's authored setup pose.
+    Setup = 1,
+    /// Blends from the setup pose on the first track touching a property in this
+    /// evaluation pass, and blends over the accumulated pose on subsequent touches.
+    First = 2,
     /// Adds the clip's setup-relative delta onto the current accumulated pose.
     Add = 3,
 }
@@ -35,9 +35,9 @@ pub enum TrackMixBlend {
 impl TrackMixBlend {
     pub(crate) const fn from_raw(raw: u8) -> Option<Self> {
         match raw {
-            0 => Some(Self::Setup),
-            1 => Some(Self::First),
-            2 => Some(Self::Replace),
+            0 => Some(Self::Replace),
+            1 => Some(Self::Setup),
+            2 => Some(Self::First),
             3 => Some(Self::Add),
             _ => None,
         }
@@ -49,7 +49,9 @@ impl TrackMixBlend {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TrackPlayOptions {
     pub looped: bool,
-    pub fade: AnimationFade,
+    /// The blend from the clip the track shows, or `None` for the one the
+    /// animator's mix table holds for the two clips. A fade of 0 seconds cuts.
+    pub fade: Option<AnimationFade>,
     pub mix_blend: TrackMixBlend,
     pub alpha: f32,
     pub speed: f32,
@@ -65,7 +67,7 @@ impl Default for TrackPlayOptions {
     fn default() -> Self {
         Self {
             looped: false,
-            fade: AnimationFade::default(),
+            fade: None,
             mix_blend: TrackMixBlend::Replace,
             alpha: 1.0,
             speed: 1.0,
@@ -82,14 +84,9 @@ impl Default for TrackPlayOptions {
 impl TrackPlayOptions {
     #[cfg(any(test, feature = "render"))]
     pub(crate) fn to_internal(self) -> TrackPlayOptions2D {
-        let fade = if self.fade == AnimationFade::default() {
-            None
-        } else {
-            Some(self.fade)
-        };
         TrackPlayOptions2D {
             loop_mode: if self.looped { LoopMode::Loop } else { LoopMode::Once },
-            fade,
+            fade: self.fade,
             mix_blend: self.mix_blend,
             alpha: self.alpha,
             time_scale: self.speed,

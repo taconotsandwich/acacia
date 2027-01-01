@@ -5,8 +5,8 @@ use super::*;
 use crate::graph::descriptor::*;
 use acacia_animation_core::TagEventType;
 use acacia_animation_core::{
-    AnimationFade, AnimationNodeId, AnimationParameterDescriptor, AnimationParameterId, AnimationRestart,
-    AnimationSeekEvents, AnimationState, AnimationSync, PlayStateOptions, StateTarget,
+    AnimationFade, AnimationNodeId, AnimationParameterDescriptor, AnimationParameterId, AnimationPlayError,
+    AnimationRestart, AnimationSeekEvents, AnimationState, AnimationSync, PlayStateOptions, StateTarget,
 };
 use acacia_core::playback::{PlaybackContribution, PlaybackOwner, PlaybackResult};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
@@ -254,7 +254,7 @@ fn a_state_play_or_seek_with_invalid_input_queues_nothing() {
             AnimationSync::None,
             PlaybackOwner::NONE,
         );
-        assert_eq!(played, None);
+        assert_eq!(played, Err(AnimationPlayError::InvalidFade));
     }
     assert!(!animator.seek_state(&state, f32::NAN, AnimationSeekEvents::Silent));
     assert_eq!(queued(&animator), before);

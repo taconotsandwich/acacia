@@ -11,7 +11,8 @@ use acacia_app::App;
 use acacia_benchmark_support::{allocations_during, bytes_allocated_during};
 use acacia_core::{AssetId, Entity};
 use acacia_ffi_abi::{IdOut, Out};
-use acacia_loader::Handle;
+use acacia_loader::{Handle, UntypedHandle};
+use acacia_scripting_core::assets::alloc_asset_handle;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
@@ -357,4 +358,39 @@ fn a_dispatch_copies_an_animator_once_and_for_no_parameter_set() {
         );
     });
     clear_commands();
+}
+
+#[test]
+fn a_graph_answers_for_the_parameters_it_declares() {
+    let graph = compile_descriptor_2d(&AnimationGraph2DDescriptor {
+        skeleton_id: AssetId::NIL,
+        parameters: vec![AnimationParameterDescriptor {
+            id: AnimationParameterId(1),
+            name: "combo".into(),
+            kind: AnimationParameterKind::Int,
+            default_value: Value::Int(0),
+        }],
+        slots: Vec::new(),
+        nodes: vec![AnimationNode2DDescriptor::RestPose { id: AnimationNodeId(1) }],
+        output: AnimationNodeId(1),
+        source_nodes: Vec::new(),
+    })
+    .unwrap();
+    let handle = alloc_asset_handle(UntypedHandle::from_typed(&Handle::from_loaded(
+        AssetId::new(),
+        Arc::new(graph),
+    )));
+    let kind = |handle: u64, name: &str| {
+        let mut out = u8::MAX;
+        // SAFETY: `name` outlives the call.
+        let status = unsafe {
+            acacia_animation_graph2d_parameter_kind(handle, name.as_ptr(), name.len() as i32, Out::from(&mut out))
+        };
+        (status, out)
+    };
+    assert_eq!(kind(handle, "combo"), (StatusCode::Ok, 2));
+    assert_eq!(kind(handle, "speed"), (StatusCode::InvalidArgument, u8::MAX));
+    assert_eq!(peek_last_error(), "unknown parameter");
+    assert_eq!(kind(0, "combo"), (StatusCode::NotReady, u8::MAX));
+    assert_eq!(peek_last_error(), "animation graph is not loaded");
 }

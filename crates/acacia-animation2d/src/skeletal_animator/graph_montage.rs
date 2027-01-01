@@ -9,9 +9,10 @@ use acacia_animation_core::engine::{
     check_play_state, check_seek_state, remap_parameters,
 };
 use acacia_animation_core::{
-    AnimationBool, AnimationFade, AnimationFloat, AnimationInt, AnimationParameterName, AnimationRestart,
-    AnimationSeekEvents, AnimationSlot, AnimationState, AnimationSync, AnimationTrigger, AnimatorParameterLayout,
-    FollowOnOptions, MontageSectionError, ParameterLayout, PlayStateOptions, SlotReplacement, StateTarget,
+    AnimationBool, AnimationFade, AnimationFloat, AnimationInt, AnimationParameterName, AnimationPlayError,
+    AnimationRestart, AnimationSeekEvents, AnimationSlot, AnimationState, AnimationSync, AnimationTrigger,
+    AnimatorParameterLayout, FollowOnOptions, MontageSectionError, ParameterLayout, PlayStateOptions, SlotReplacement,
+    StateTarget,
 };
 use acacia_core::playback::{
     PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStop, PlaybackTable,
@@ -185,6 +186,10 @@ impl Animator2D {
 
     // --- State playback channels -------------------------------------------
 
+    /// Ask a state's channel to show it. The channel applies the request in its
+    /// next evaluation; the handle is valid at once and reads the outcome.
+    /// Nothing is queued when it fails, which a fade that is negative or not
+    /// finite does.
     pub fn play_state(
         &mut self,
         state: &AnimationState,
@@ -192,9 +197,9 @@ impl Animator2D {
         restart: AnimationRestart,
         sync: AnimationSync,
         owner: PlaybackOwner,
-    ) -> Option<PlaybackHandle> {
-        let options = check_play_state(fade, restart, sync, owner).ok()?;
-        Some(self.play_state_target(animation_state_target(state), options))
+    ) -> Result<PlaybackHandle, AnimationPlayError> {
+        let options = check_play_state(fade, restart, sync, owner)?;
+        Ok(self.play_state_target(animation_state_target(state), options))
     }
 
     pub fn seek_state(&mut self, state: &AnimationState, normalized_time: f32, events: AnimationSeekEvents) -> bool {

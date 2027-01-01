@@ -1,6 +1,6 @@
 #nullable enable
 
-namespace Acacia.Engine.Animation3D;
+namespace Acacia.Engine.Animation;
 
 public enum AnimationParameterKind : byte
 {

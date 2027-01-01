@@ -17,7 +17,7 @@ Package: `acacia-animation3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs`, `parameters`, `graph`, `lod`, `skeleton` | Speed, update mode, clock, root motion, tags; parameters; graph binding; bone LOD; bones |
+| `src/lib.rs`, `parameters`, `graph`, `lod`, `skeleton` | Speed, update mode, clock, root motion, tags; parameters of an animator and of a loaded graph; graph binding; bone LOD; bones |
 | `playback`, `state_playback`, `montage` | Play, follow, seek and stop; query and release `PlaybackHandle` results |
 | `checkpoints`, `runtime`, `ragdoll`, `blend_shapes` | `acacia_animator3d_capture_checkpoint`; streaming, cadence, diagnostics; ragdolls; morph weights |
 | `commands`, `conversions`, `registration` | `AnimationCommand` and its `apply`; `Ffi*` conversions; `register` |

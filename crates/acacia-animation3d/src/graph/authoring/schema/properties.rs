@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::f64::consts::{FRAC_PI_2, FRAC_PI_3, FRAC_PI_4};
 
 use acacia_core::AssetId;
 use acacia_graph::{
@@ -82,8 +83,8 @@ pub(super) fn properties(kind: &str) -> Vec<PropertyDescriptor> {
                 Keys::TYPE_FLOAT,
             ),
             target(),
-            float(Keys::PROPERTY_CLAMP_HORIZONTAL, "Horizontal Clamp", 90.0),
-            float(Keys::PROPERTY_CLAMP_VERTICAL, "Vertical Clamp", 60.0),
+            float(Keys::PROPERTY_CLAMP_HORIZONTAL, "Horizontal Clamp (Radians)", FRAC_PI_2),
+            float(Keys::PROPERTY_CLAMP_VERTICAL, "Vertical Clamp (Radians)", FRAC_PI_3),
             float(Keys::PROPERTY_SPEED, "Speed", 10.0),
         ],
         Keys::NODE_FOOT_PLACEMENT => vec![
@@ -127,7 +128,7 @@ pub(super) fn properties(kind: &str) -> Vec<PropertyDescriptor> {
                 Keys::TYPE_BOOL,
                 GraphValue::Bool(false),
             ),
-            float(Keys::PROPERTY_MAX_ANGLE, "Maximum Angle", 45.0),
+            float(Keys::PROPERTY_MAX_ANGLE, "Maximum Angle (Radians)", FRAC_PI_4),
             float(Keys::PROPERTY_OVER_RELAXATION, "Over Relaxation", 1.3),
             string(Keys::PROPERTY_ROOT_BEHAVIOR, "Root Behavior", "PrePull"),
         ],

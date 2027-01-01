@@ -98,10 +98,11 @@ pub mod mathematics {
 pub mod animation {
     pub use acacia_animation_core::script::{
         AnimationBool, AnimationCheckpoint, AnimationCheckpointError, AnimationFade, AnimationFloat, AnimationInt,
-        AnimationLodMode, AnimationNodeId, AnimationParameterId, AnimationRestart, AnimationSeekEvents, AnimationSlot,
-        AnimationSlotId, AnimationState, AnimationSync, AnimationTag, AnimationTagEvent, AnimationTrigger,
-        AnimationUpdateMode, BoneIndex, BoneMask, GraphInstanceError, MontageSection, MontageSectionError,
-        ParameterLayout, RagdollPhase, RootMotionMode, SlotReplacement, TagEventType,
+        AnimationLodMode, AnimationNodeId, AnimationParameterId, AnimationPlayError, AnimationRestart,
+        AnimationSeekEvents, AnimationSlot, AnimationSlotId, AnimationState, AnimationSync, AnimationTag,
+        AnimationTagEvent, AnimationTrigger, AnimationUpdateMode, BoneIndex, BoneMask, GraphInstanceError,
+        MontageSection, MontageSectionError, ParameterLayout, RagdollPhase, RootMotionMode, SlotReplacement,
+        TagEventType,
     };
     #[cfg(any(feature = "acacia-physics2d", feature = "acacia-physics3d"))]
     pub use acacia_animation_core::script::{RagdollState, RagdollTransitionError};
@@ -111,8 +112,15 @@ pub mod animation {
 }
 #[cfg(feature = "acacia-animation2d")]
 pub use acacia_animation2d::script as animation2d;
+/// `Acacia.Engine.Animation3D`: 3D animators, their graphs, clips and montages,
+/// and the data that fits them to a skeleton.
 #[cfg(feature = "acacia-animation3d")]
-pub use acacia_animation3d::script as animation3d;
+pub mod animation3d {
+    pub use acacia_animation3d::script::{
+        AnimationClip3D, AnimationGraph3D, AnimationVector3, Animator3D, ChainIKSolver, MirrorMapping, Montage3D,
+        MorphTargetData, MotionDatabase, RetargetMap, Skeleton3D, Skin3D,
+    };
+}
 #[cfg(feature = "acacia-audio")]
 pub use acacia_audio::script as audio;
 #[cfg(feature = "acacia-behavior")]
@@ -228,6 +236,10 @@ pub mod rendering2d {
 /// trails, decals, skinning and the 3D render settings.
 #[cfg(feature = "acacia-rendering3d")]
 pub mod rendering3d {
+    #[cfg(feature = "acacia-animation3d")]
+    pub use acacia_animation3d::script::BlendShapeError;
+    #[cfg(all(feature = "acacia-animation3d", feature = "script"))]
+    pub use acacia_animation3d::script::BlendShapes;
     pub use acacia_core::script::{ShadowCastingMode, SkinInfluence, SkinInfluences, SkinInfluencesError};
     pub use acacia_line::script::{LineAlignment, LineRenderer, TextureMode, TrailRenderer};
     pub use acacia_material::script::{ContactShadowOverride, DiffusionProfile};

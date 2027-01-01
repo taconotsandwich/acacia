@@ -49,7 +49,7 @@ fn chain_pole_and_axis_limits_reach_the_compiled_graph() {
     let setting = root_setting(vec![
         ("x_limit", limit("free")),
         ("y_limit", limit("locked")),
-        ("z_limit", limited(-30.0, 45.0)),
+        ("z_limit", limited(-0.5, 0.75)),
     ]);
     let solve = full_body_ik(&mut builder, &chain, target, rotation, setting);
     builder.output(&solve);
@@ -70,7 +70,7 @@ fn chain_pole_and_axis_limits_reach_the_compiled_graph() {
         [
             AnimationAxisLimit::Free,
             AnimationAxisLimit::Locked,
-            AnimationAxisLimit::Limited { min: -30.0, max: 45.0 },
+            AnimationAxisLimit::Limited { min: -0.5, max: 0.75 },
         ]
     );
 }
@@ -115,7 +115,7 @@ fn authored_axis_limits_constrain_the_solve_after_the_binary_round_trip() {
     let locked = solved_root_degrees(vec![("z_limit", limit("locked"))]);
     assert!(locked.abs_diff_eq(Vec3::ZERO, 1e-4), "{locked}");
 
-    let limited = solved_root_degrees(vec![("z_limit", limited(-25.0, 45.0))]);
+    let limited = solved_root_degrees(vec![("z_limit", limited((-25_f64).to_radians(), 45_f64.to_radians()))]);
     assert!((limited.z + 25.0).abs() < 1e-3, "{limited}");
 }
 
@@ -145,7 +145,7 @@ fn full_body_ik(
             (Keys::PROPERTY_EFFECTORS, list(vec![effector])),
             (Keys::PROPERTY_BONE_SETTINGS, list(vec![setting])),
             (Keys::PROPERTY_ITERATIONS, GraphValue::U64(20)),
-            (Keys::PROPERTY_MAX_ANGLE, GraphValue::F64(180.0)),
+            (Keys::PROPERTY_MAX_ANGLE, GraphValue::F64(std::f64::consts::PI)),
             (Keys::PROPERTY_ROOT_BEHAVIOR, GraphValue::String("Pinned".to_string())),
         ]),
     );

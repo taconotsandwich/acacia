@@ -14,8 +14,8 @@ use glam::Vec3;
 use crate::bone::BoneMask;
 use crate::graph::{
     AnimationBool, AnimationFade, AnimationFloat, AnimationInt, AnimationParameterKind, AnimationParameterName,
-    AnimationParameters, AnimationRestart, AnimationSeekEvents, AnimationState, AnimationSync, AnimationTrigger,
-    OverriddenParameter, ParameterLayout, PlayStateOptions, StateTarget,
+    AnimationParameters, AnimationPlayError, AnimationRestart, AnimationSeekEvents, AnimationState, AnimationSync,
+    AnimationTrigger, OverriddenParameter, ParameterLayout, PlayStateOptions, StateTarget,
 };
 use crate::montage::SlotReplacement;
 use crate::tags::{ActiveTagTracker, AnimationTag, AnimationTagEvent, TagEventType, TagPayload};
@@ -234,6 +234,18 @@ pub fn parameter_layout_kind_of(layout: &ParameterLayout, name: &str) -> Option<
     layout.kind_of(name)
 }
 
+/// The byte a parameter kind crosses the C ABI as: the value of the C#
+/// `AnimationParameterKind` member of the same name.
+pub const fn animation_parameter_kind_raw(kind: AnimationParameterKind) -> u8 {
+    match kind {
+        AnimationParameterKind::Float => 0,
+        AnimationParameterKind::Bool => 1,
+        AnimationParameterKind::Int => 2,
+        AnimationParameterKind::Trigger => 3,
+        AnimationParameterKind::Vec3 => 4,
+    }
+}
+
 pub fn parameter_layout_float_index(layout: &ParameterLayout, name: &str) -> Option<u16> {
     layout.float_index(name)
 }
@@ -413,11 +425,11 @@ pub const fn slot_replacement_from_raw(raw: u8) -> Option<SlotReplacement> {
 }
 
 /// Fade seconds as a state play or follow-on takes them: finite and not negative.
-pub fn check_fade_seconds(seconds: f32) -> Result<f32, &'static str> {
+pub fn check_fade_seconds(seconds: f32) -> Result<f32, AnimationPlayError> {
     if seconds.is_finite() && seconds >= 0.0 {
         Ok(seconds)
     } else {
-        Err("fade must be finite and not negative")
+        Err(AnimationPlayError::InvalidFade)
     }
 }
 
@@ -427,7 +439,7 @@ pub fn check_play_state(
     restart: AnimationRestart,
     sync: AnimationSync,
     owner: PlaybackOwner,
-) -> Result<PlayStateOptions, &'static str> {
+) -> Result<PlayStateOptions, AnimationPlayError> {
     let seconds = check_fade_seconds(fade.seconds)?;
     Ok(PlayStateOptions {
         fade: seconds,
@@ -436,6 +448,15 @@ pub fn check_play_state(
         sync,
         owner,
     })
+}
+
+/// A montage play's speed, which must be finite.
+pub fn check_montage_speed(speed: f32) -> Result<f32, AnimationPlayError> {
+    if speed.is_finite() {
+        Ok(speed)
+    } else {
+        Err(AnimationPlayError::InvalidSpeed)
+    }
 }
 
 /// A state seek's normalized time, which must be finite.

@@ -57,7 +57,7 @@ pub extern "C" fn acacia_animator3d_play_state(
         let owner = acacia_core::engine::playback_owner_from_raw(owner);
         let options = match check_play_state(fade, restart, sync, owner) {
             Ok(options) => options,
-            Err(message) => return invalid_argument(message),
+            Err(error) => return invalid_argument(&error.to_string()),
         };
 
         if is_deferred() {

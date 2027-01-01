@@ -29,7 +29,7 @@ Package: `acacia-animation2d`, `acacia-animation3d`, `acacia-tilemap`. Zone: run
 | `update_mode`, `lod_mode`, `root_motion` | `AnimationUpdateMode` and `AnimationLodMode` (with `DescriptorField`); `RootMotionMode` |
 | `bone`, `montage`, `ragdoll` | `BoneIndex`, `BoneMask` and `BoneMaskLoader`; `SlotReplacement`, `MontageSection` and `MontageSectionError`; `RagdollPhase`, `RagdollState` and `RagdollTransitionError` |
 | `tags`, `sync`, `state_codec` | `TagPayload`, `AnimationTag`, `TagEventType`, `AnimationTagEvent`, `AnimationTagSample`, `ActiveTagTracker`; `SyncMarker`, `SyncGroupConfig`, `compute_sync_time`, `synced_follower_cursor`; canonical `ordered_map` serializer |
-| `graph` | `AnimationNodeId`, `AnimationParameterId`, `AnimationSlotId`, `AnimationSlot`, `AnimationSlotDescriptor`, `AnimationParameterKind`, `AnimationParameterDescriptor`, `AnimationParameterName`, `ParameterLayout`, `AnimatorParameterLayout`, `AnimationParameters`, `OverriddenParameter`, typed parameter handles (`AnimationFloat`, `AnimationBool`, `AnimationInt`, `AnimationTrigger`), `AnimationState`, `AnimationFade`, `AnimationRestart`, `AnimationSeekEvents`, `AnimationSync`, `PlayStateOptions`, `FollowOnOptions`, `StateTarget`, `GraphInstanceError` |
+| `graph` | `AnimationNodeId`, `AnimationParameterId`, `AnimationSlotId`, `AnimationSlot`, `AnimationSlotDescriptor`, `AnimationParameterKind`, `AnimationParameterDescriptor`, `AnimationParameterName`, `ParameterLayout`, `AnimatorParameterLayout`, `AnimationPlayError`, `AnimationParameters`, `OverriddenParameter`, typed parameter handles (`AnimationFloat`, `AnimationBool`, `AnimationInt`, `AnimationTrigger`), `AnimationState`, `AnimationFade`, `AnimationRestart`, `AnimationSeekEvents`, `AnimationSync`, `PlayStateOptions`, `FollowOnOptions`, `StateTarget`, `GraphInstanceError` |
 | `checkpoints` | `AnimationCheckpoint`, `AnimationCheckpointError`, `AnimationCheckpoints`, `CapturedCheckpoint`, `CheckpointCaptureFn` and `CheckpointDomains` |
 | `engine`, `src/script.rs` | Engine-internal field accessors, constructors, parameter-override stack helpers, `SPRITE_PLAYBACK_INSPECTION_DOMAIN`, checkpoint install/capture hooks, `EngineEventQueue` tag payload encoder and state-play validators; explicit opt-in script surface |
 
@@ -46,6 +46,8 @@ Package: `acacia-animation2d`, `acacia-animation3d`, `acacia-tilemap`. Zone: run
 - `AnimatorParameterLayout`: a `ParameterLayout` with the index of each
   interned name per kind, which `Animator2D` and `Animator3D` hold. It never
   changes once built and its clones share it.
+- `AnimationPlayError`: why an animator of either dimension played no state or
+  montage.
 - `ActiveTagTracker` and `AnimationTagEvent`: raw-cursor point and range tag
   detection across `Once`, `Loop` and `PingPong` clips.
 - `AnimationCheckpoints` and `AnimationCheckpoint`: host-vtable store for

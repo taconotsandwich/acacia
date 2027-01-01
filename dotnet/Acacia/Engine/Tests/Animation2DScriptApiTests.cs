@@ -32,7 +32,7 @@ public sealed class Animation2DScriptApiTests
     {
         Assert.Equal(
             new byte[] { 0, 1, 2, 3 },
-            new[] { TrackMixBlend.Setup, TrackMixBlend.First, TrackMixBlend.Replace, TrackMixBlend.Add }.Select(v =>
+            new[] { TrackMixBlend.Replace, TrackMixBlend.Setup, TrackMixBlend.First, TrackMixBlend.Add }.Select(v =>
                 (byte)v
             )
         );
@@ -42,13 +42,32 @@ public sealed class Animation2DScriptApiTests
         Assert.Equal(NodePose2D.Identity, identity.Trs);
         Assert.Equal(Vector2.Zero, identity.Shear);
 
-        var options = new TrackPlayOptions();
-        Assert.False(options.Looped);
-        Assert.Equal(TrackMixBlend.Replace, options.MixBlend);
-        Assert.Equal(1f, options.Alpha);
-        Assert.Equal(1f, options.Speed);
-        Assert.False(options.HoldPrevious);
-        Assert.True(options.ShortestRotation);
+        foreach (var options in new[] { default, new TrackPlayOptions(), new TrackPlayOptions(looped: false) })
+        {
+            Assert.False(options.Looped);
+            Assert.Null(options.Fade);
+            Assert.Equal(TrackMixBlend.Replace, options.MixBlend);
+            Assert.Equal(1f, options.Alpha);
+            Assert.Equal(1f, options.Speed);
+            Assert.False(options.HoldPrevious);
+            Assert.True(options.ShortestRotation);
+        }
+        var set = new TrackPlayOptions
+        {
+            Alpha = 0f,
+            Speed = 0f,
+            ShortestRotation = false,
+            Fade = default(AnimationFade),
+        };
+        Assert.Equal(0f, set.Alpha);
+        Assert.Equal(0f, set.Speed);
+        Assert.False(set.ShortestRotation);
+        Assert.Equal(0f, set.Fade!.Value.Seconds);
+        foreach (var options in new[] { default, new SpritePlayOptions(), new SpritePlayOptions(1f) })
+        {
+            Assert.Equal(1f, options.Speed);
+            Assert.Equal(SpriteReplacement.Interrupt, options.Replacement);
+        }
 
         var playback = default(AnimationPlayback2D);
         Assert.Equal(PlaybackStatus.Unknown, playback.Status);

@@ -79,13 +79,13 @@ fn ik_graph() -> AnimationGraphDescriptor {
                     use_preferred_angles: true,
                     x_limit: AnimationAxisLimit::Free,
                     y_limit: AnimationAxisLimit::Locked,
-                    z_limit: AnimationAxisLimit::Limited { min: -30.0, max: 45.0 },
+                    z_limit: AnimationAxisLimit::Limited { min: -0.5, max: 0.75 },
                 }],
                 solver: AnimationFullBodyIKSolverSettings {
                     iterations: 10,
                     mass_multiplier: 1.2,
                     allow_stretch: false,
-                    max_angle: 60.0,
+                    max_angle: 1.0,
                     over_relaxation: 1.1,
                     root_behavior: FullBodyIKRootBehavior::Pinned,
                 },
@@ -128,7 +128,7 @@ fn pole_and_axis_limits_reach_the_runtime_nodes() {
         [
             AnimationAxisLimit::Free,
             AnimationAxisLimit::Locked,
-            AnimationAxisLimit::Limited { min: -30.0, max: 45.0 },
+            AnimationAxisLimit::Limited { min: -0.5, max: 0.75 },
         ]
     );
 }

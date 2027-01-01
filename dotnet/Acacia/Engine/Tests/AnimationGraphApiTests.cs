@@ -211,7 +211,11 @@ public class AnimationGraphApiTests
     [Fact]
     public void AnimationGraphAsset_NamesTypedParameterHandles()
     {
-        var graph = new AnimationGraph3DAsset(AssetId.FromStableName("graph:hero"));
+        if (!NativeFfiFixture.IsAvailable("graph parameters", GraphParameterExports))
+            return;
+        using var world = new AnimationNativeWorld();
+        using AssetHandle<AnimationGraph3DAsset> handle = LoadHeroGraph(world);
+        AnimationGraph3DAsset graph = handle.Asset;
 
         Assert.Equal("speed", graph.Float("speed").Name);
         Assert.Equal("grounded", graph.Bool("grounded").Name);
@@ -219,12 +223,51 @@ public class AnimationGraphApiTests
         Assert.Equal("jump", graph.Trigger("jump").Name);
         Assert.Equal("aim", graph.Vector3("aim").Name);
         Assert.Equal(graph.Float("speed"), graph.Float("speed"));
-        Assert.NotEqual(graph.Float("speed"), graph.Float("walk"));
+        Assert.NotEqual(graph.Float("speed"), graph.Float("lean"));
         Assert.Throws<ArgumentException>(() => graph.Float(" "));
         Assert.Throws<ArgumentException>(() => graph.Bool(""));
         Assert.Throws<ArgumentException>(() => graph.Int(" "));
         Assert.Throws<ArgumentException>(() => graph.Trigger(""));
         Assert.Throws<ArgumentNullException>(() => graph.Vector3(null!));
+    }
+
+    [Fact]
+    public void AnimationGraphAsset_RefusesAParameterTheGraphDoesNotDeclare()
+    {
+        if (!NativeFfiFixture.IsAvailable("graph parameters", GraphParameterExports))
+            return;
+        using var world = new AnimationNativeWorld();
+        using AssetHandle<AnimationGraph3DAsset> handle = LoadHeroGraph(world);
+        AnimationGraph3DAsset graph = handle.Asset;
+
+        Assert.Contains("'sped'", Assert.Throws<ArgumentException>(() => graph.Float("sped")).Message);
+        Assert.Throws<ArgumentException>(() => graph.Bool("speed"));
+        Assert.Throws<ArgumentException>(() => graph.Int("speed"));
+        Assert.Throws<ArgumentException>(() => graph.Trigger("grounded"));
+        Assert.Throws<ArgumentException>(() => graph.Vector3("speed"));
+        Assert.Throws<InvalidOperationException>(() =>
+            new AnimationGraph3DAsset(AssetId.New(), ulong.MaxValue).Float("speed")
+        );
+    }
+
+    private static readonly string[] GraphParameterExports =
+    [
+        "acacia_animation_graph3d_parameter_kind",
+        "acacia_asset_load_ref",
+        .. AnimationNativeWorld.Exports,
+    ];
+
+    private static AssetHandle<AnimationGraph3DAsset> LoadHeroGraph(AnimationNativeWorld world)
+    {
+        AnimationGraph3D graph = AnimationGraph3D.Create("hero");
+        graph.Float("speed");
+        graph.Float("lean");
+        graph.Bool("grounded");
+        graph.Int("combo");
+        graph.Trigger("jump");
+        graph.Vector3("aim");
+        graph.Output(graph.Clip(world.PoseClip(1f, "idle")));
+        return Assets.Load(world.Graph(graph));
     }
 
     [Fact]
@@ -443,14 +486,14 @@ public class AnimationGraphApiTests
             UsePreferredAngles: true,
             XLimit: AnimationAxisLimit.Free,
             YLimit: AnimationAxisLimit.Locked,
-            ZLimit: AnimationAxisLimit.Limited(-30f, 45f)
+            ZLimit: AnimationAxisLimit.Limited(-0.5f, 0.75f)
         );
         graph.Output(
             graph.FullBodyIK(
                 chain,
                 new[] { graph.FullBodyIKEffector(4, target, targetRotation, 0.9f, 0.5f, 0.75f, 3) },
                 new[] { boneSetting },
-                new AnimationFullBodyIKSolverSettings(10, 1.2f, false, 60f, 1.1f, FullBodyIKRootBehavior.Pinned)
+                new AnimationFullBodyIKSolverSettings(10, 1.2f, false, 1f, 1.1f, FullBodyIKRootBehavior.Pinned)
             )
         );
 

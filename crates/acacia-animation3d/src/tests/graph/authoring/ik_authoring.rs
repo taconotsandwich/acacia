@@ -366,8 +366,8 @@ fn full_body_records_author_what_lowering_reads() {
     let z_limit = format!("{settings}/0/z_limit");
     assert_eq!(value_of(&body, &z_limit), "free");
     set(&mut body, &z_limit, "limited");
-    assert_eq!(value_of(&body, &format!("{z_limit}/min")), "-45");
-    assert_eq!(value_of(&body, &format!("{z_limit}/max")), "45");
+    assert_eq!(value_of(&body, &format!("{z_limit}/min")), "-0.7853981633974483");
+    assert_eq!(value_of(&body, &format!("{z_limit}/max")), "0.7853981633974483");
     set(&mut body, &format!("{settings}/0/preferred_angles"), "1, 2, 3");
     assert_eq!(value_of(&body, &format!("{settings}/0/preferred_angles")), "1, 2, 3");
     set(&mut body, &format!("{settings}/0/use_preferred_angles"), "true");

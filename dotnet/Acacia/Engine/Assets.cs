@@ -116,8 +116,8 @@ public static partial class Assets
         RegisterCatalogType<ParameterLayoutAsset>("acacia.animation3d.parameterlayout");
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-        RegisterAssetServerAsset<AnimationGraph3DAsset>("acacia.animation3d.animationgraph", static (id, _) =>
-            new AnimationGraph3DAsset(id)
+        RegisterAssetServerAsset<AnimationGraph3DAsset>("acacia.animation3d.animationgraph", static (id, handle) =>
+            new AnimationGraph3DAsset(id, handle)
         );
         RegisterCatalogType<Skeleton3DAsset>("acacia.animation3d.skeleton");
         RegisterCatalogType<MirrorMappingAsset>("acacia.animation3d.mirrormapping");
@@ -156,8 +156,8 @@ public static partial class Assets
         RegisterAssetServerAsset<AnimationClip2DAsset>("acacia.animation2d.animationclip2d", static (id, handle) =>
             new AnimationClip2DAsset(id, handle)
         );
-        RegisterAssetServerAsset<AnimationGraph2DAsset>("acacia.animation2d.animationgraph", static (id, _) =>
-            new AnimationGraph2DAsset(id)
+        RegisterAssetServerAsset<AnimationGraph2DAsset>("acacia.animation2d.animationgraph", static (id, handle) =>
+            new AnimationGraph2DAsset(id, handle)
         );
         RegisterAssetServerAsset<Montage2DAsset>("acacia.animation2d.montage", static (id, handle) =>
             new Montage2DAsset(id, handle)

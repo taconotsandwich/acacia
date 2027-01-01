@@ -12,15 +12,15 @@ use crate::graph::eval::{ChannelCommand, PlayChannel, PlaybackOutcome, StateSeek
 use crate::graph::node::GraphNode;
 use acacia_animation_core::engine::{animation_state_target, check_play_state, check_seek_state};
 use acacia_animation_core::{
-    AnimationFade, AnimationRestart, AnimationSeekEvents, AnimationState, AnimationSync, FollowOnOptions,
-    PlayStateOptions, StateTarget,
+    AnimationFade, AnimationPlayError, AnimationRestart, AnimationSeekEvents, AnimationState, AnimationSync,
+    FollowOnOptions, PlayStateOptions, StateTarget,
 };
 
 impl Animator3D {
     /// Ask a state's channel to show it. The channel applies the request in its
     /// next evaluation; the handle is valid at once and reads the outcome.
-    /// `None`, and nothing queued, when the fade is negative or not finite or
-    /// its curve's parameters are invalid.
+    /// Nothing is queued when it fails, which a fade that is negative or not
+    /// finite does.
     pub fn play_state(
         &mut self,
         state: &AnimationState,
@@ -28,9 +28,9 @@ impl Animator3D {
         restart: AnimationRestart,
         sync: AnimationSync,
         owner: PlaybackOwner,
-    ) -> Option<PlaybackHandle> {
-        let options = check_play_state(fade, restart, sync, owner).ok()?;
-        Some(engine::animator_play_state(
+    ) -> Result<PlaybackHandle, AnimationPlayError> {
+        let options = check_play_state(fade, restart, sync, owner)?;
+        Ok(engine::animator_play_state(
             self,
             animation_state_target(state),
             options,

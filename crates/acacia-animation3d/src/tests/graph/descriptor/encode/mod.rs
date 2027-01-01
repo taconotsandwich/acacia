@@ -555,9 +555,9 @@ fn full_body_ik_axis_limits_survive_round_trip() {
     let AnimationNodeDescriptor::FullBodyIK { bone_settings, .. } = &mut graph.nodes[0] else {
         unreachable!();
     };
-    bone_settings[0].x_limit = AnimationAxisLimit::Limited { min: -35.0, max: 50.0 };
+    bone_settings[0].x_limit = AnimationAxisLimit::Limited { min: -0.6, max: 0.9 };
     bone_settings[0].y_limit = AnimationAxisLimit::Locked;
-    bone_settings[0].z_limit = AnimationAxisLimit::Limited { min: -10.0, max: 15.0 };
+    bone_settings[0].z_limit = AnimationAxisLimit::Limited { min: -0.2, max: 0.3 };
 
     let decoded = decode_animation_graph_descriptor(&encode_animation_graph_descriptor(&graph))
         .expect("decode encoded full-body IK");

@@ -195,8 +195,8 @@ pub(super) fn apply_look_at(
     }
 
     let skeleton = ctx.skeleton;
-    let horizontal_limit = config.clamp_horizontal.max(0.0).to_radians();
-    let vertical_limit = config.clamp_vertical.max(0.0).to_radians();
+    let horizontal_limit = config.clamp_horizontal.max(0.0);
+    let vertical_limit = config.clamp_vertical.max(0.0);
     let response = config.speed.max(0.0);
     let response_alpha = (1.0 - (-response * ctx.delta_time.max(0.0)).exp()).clamp(0.0, 1.0);
 

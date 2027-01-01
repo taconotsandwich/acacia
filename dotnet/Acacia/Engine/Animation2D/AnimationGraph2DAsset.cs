@@ -12,23 +12,35 @@ namespace Acacia.Engine.Animation2D;
 [AssetCatalogType("acacia.animation2d.animationgraph")]
 public sealed class AnimationGraph2DAsset : Asset
 {
-    internal AnimationGraph2DAsset(AssetId id) => Id = id;
+    private readonly AssetServerAssetState _state;
+
+    internal AnimationGraph2DAsset(AssetId id, ulong handle)
+    {
+        Id = id;
+        _state = new AssetServerAssetState(handle);
+    }
 
     /// <summary>The graph's float parameter named <paramref name="name"/>.</summary>
-    public AnimationFloat Float(string name) => new(default, RequireName(name));
+    /// <exception cref="ArgumentException">The graph declares no such parameter.</exception>
+    public AnimationFloat Float(string name) => new(default, Require(name, AnimationParameterKind.Float));
 
     /// <summary>The graph's bool parameter named <paramref name="name"/>.</summary>
-    public AnimationBool Bool(string name) => new(default, RequireName(name));
+    /// <exception cref="ArgumentException">The graph declares no such parameter.</exception>
+    public AnimationBool Bool(string name) => new(default, Require(name, AnimationParameterKind.Bool));
 
     /// <summary>The graph's int parameter named <paramref name="name"/>.</summary>
-    public AnimationInt Int(string name) => new(default, RequireName(name));
+    /// <exception cref="ArgumentException">The graph declares no such parameter.</exception>
+    public AnimationInt Int(string name) => new(default, Require(name, AnimationParameterKind.Int));
 
     /// <summary>The graph's trigger parameter named <paramref name="name"/>.</summary>
-    public AnimationTrigger Trigger(string name) => new(default, RequireName(name));
+    /// <exception cref="ArgumentException">The graph declares no such parameter.</exception>
+    public AnimationTrigger Trigger(string name) => new(default, Require(name, AnimationParameterKind.Trigger));
 
-    private static string RequireName(string name)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        return name;
-    }
+    private unsafe string Require(string name, AnimationParameterKind kind) =>
+        AnimationGraphParameters.Require(
+            _state.Handle,
+            name,
+            kind,
+            &NativeMethods.acacia_animation_graph2d_parameter_kind
+        );
 }

@@ -431,7 +431,9 @@ pub fn animator_2d_then_empty_track_as(
 
 #[cfg(feature = "render")]
 pub fn check_track_play_options(options: TrackPlayOptions) -> Result<TrackPlayOptions2D, Animator2DError> {
-    check_animator_2d_fade(options.fade)?;
+    if let Some(fade) = options.fade {
+        check_animator_2d_fade(fade)?;
+    }
     check_animator_2d_speed_err(options.speed)?;
     check_animator_2d_unit_weight(options.alpha)?;
     check_animator_2d_unit_weight(options.event_threshold)?;
