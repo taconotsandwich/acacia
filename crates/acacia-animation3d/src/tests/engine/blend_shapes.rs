@@ -1,8 +1,8 @@
 use acacia_core::AssetState;
 
 use super::{
-    check_known_shape, check_node, check_shape_index, check_weight, clear_scripted_weights, find_shape, load_state,
-    scripted_weight, shape_count, shape_name, unready_error,
+    check_known_shape, check_node, check_shape_index, check_weight, clear_scripted_weights, error_byte, find_shape,
+    load_state, scripted_weight, shape_count, shape_name, unready_error,
 };
 use crate::blend_shapes::BlendShapeError;
 use crate::engine::morph_target_data_new;
@@ -146,4 +146,22 @@ fn each_refusal_says_its_rule() {
         BlendShapeError::IndexOutOfRange.to_string(),
         "blend shape index is out of range"
     );
+}
+
+#[test]
+fn error_bytes_are_the_places_of_the_csharp_enum() {
+    let errors = [
+        BlendShapeError::DeadNode,
+        BlendShapeError::MissingRenderer,
+        BlendShapeError::MissingTargets,
+        BlendShapeError::UnassignedTargets,
+        BlendShapeError::UncatalogedTargets,
+        BlendShapeError::TargetsLoading,
+        BlendShapeError::TargetsUnreadable,
+        BlendShapeError::TargetsWithoutData,
+        BlendShapeError::UnknownShape,
+        BlendShapeError::IndexOutOfRange,
+        BlendShapeError::WeightOutOfRange,
+    ];
+    assert_eq!(errors.map(error_byte), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 }

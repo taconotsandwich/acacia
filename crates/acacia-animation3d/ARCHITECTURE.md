@@ -33,7 +33,7 @@ Package: `acacia-animation3d`. Zone: runtime.
 | `systems`, `state_codec` | `evaluation` (`evaluate_single_entity`, `SkinnedMorphSyncCache`), `render_sync` (`runtime-render`), `cadence`, `lod`, `simulation`, `evaluation_cache`, `evaluation_samples`, `controller_outputs`, `presentation`, `clip_evictions`, `root_motion`, `socket_attachments`, `physics_coupling`, `frame_demand`, `AnimationSnapshot`, `checkpoints` (`CHECKPOINT_DOMAIN_3D` capture), `benchmarks`; snapshot identity hashing |
 | `runtime_plugin`, `plugin`, `node_descriptors` | `AnimationRuntimePlugin`, `AnimationPlugin3D` (`runtime-render`), node component descriptors |
 | `inspection`, `debug`, `hydrate` | `AnimatorInspectionProvider`, `AnimationPreview`; `AnimatorDebug3D`; loading import-store artifacts into an editor world through an `ArtifactReader`, which hears of each that does not decode |
-| `engine` | Engine-internal asset/animator constructors, accessors and `checked_write` validation/apply helpers; `engine::ragdoll`, the ragdoll transition check and state read, both keyed on the authored mapping; `engine::blend_shapes`, the node, asset-state, name, index and weight rules of a blend-shape call and the reads and clear of `ScriptedMorphWeights` |
+| `engine` | Engine-internal asset/animator constructors, accessors and `checked_write` validation/apply helpers; `engine::ragdoll`, the ragdoll transition check and state read, both keyed on the authored mapping; `engine::blend_shapes`, the node, asset-state, name, index and weight rules of a blend-shape call, the byte its error crosses the C ABI as, and the reads and clear of `ScriptedMorphWeights` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types

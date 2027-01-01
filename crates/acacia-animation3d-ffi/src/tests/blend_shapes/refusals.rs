@@ -7,7 +7,7 @@
     }
 
     fn refused(status: StatusCode, error: BlendShapeError) -> (StatusCode, u8) {
-        (status, error_byte(error))
+        (status, blend_shapes::error_byte(error))
     }
 
     #[test]
@@ -70,7 +70,7 @@
             );
             assert_eq!(
                 acacia_skinned_mesh_renderer_blend_shape_last_error(),
-                error_byte(BlendShapeError::TargetsLoading),
+                blend_shapes::error_byte(BlendShapeError::TargetsLoading),
                 "reading does not clear it"
             );
 
@@ -124,23 +124,4 @@
             assert_eq!(peek_last_error(), BlendShapeError::DeadNode.to_string());
         })
         .expect("no world is bound");
-    }
-
-    #[test]
-    fn each_blend_shape_error_crosses_as_the_value_of_its_managed_member() {
-        let managed_order = [
-            BlendShapeError::DeadNode,
-            BlendShapeError::MissingRenderer,
-            BlendShapeError::MissingTargets,
-            BlendShapeError::UnassignedTargets,
-            BlendShapeError::UncatalogedTargets,
-            BlendShapeError::TargetsLoading,
-            BlendShapeError::TargetsUnreadable,
-            BlendShapeError::TargetsWithoutData,
-            BlendShapeError::UnknownShape,
-            BlendShapeError::IndexOutOfRange,
-            BlendShapeError::WeightOutOfRange,
-        ];
-        let bytes: Vec<u8> = managed_order.into_iter().map(error_byte).collect();
-        assert_eq!(bytes, (0..=10).collect::<Vec<u8>>());
     }

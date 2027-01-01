@@ -101,6 +101,24 @@ pub fn clear_scripted_weights(weights: &mut ScriptedMorphWeights) {
     weights.weights.clear();
 }
 
+/// The byte a `BlendShapeError` crosses the C ABI as: the value of the C#
+/// `BlendShapeError` member of the same name.
+pub const fn error_byte(error: BlendShapeError) -> u8 {
+    match error {
+        BlendShapeError::DeadNode => 0,
+        BlendShapeError::MissingRenderer => 1,
+        BlendShapeError::MissingTargets => 2,
+        BlendShapeError::UnassignedTargets => 3,
+        BlendShapeError::UncatalogedTargets => 4,
+        BlendShapeError::TargetsLoading => 5,
+        BlendShapeError::TargetsUnreadable => 6,
+        BlendShapeError::TargetsWithoutData => 7,
+        BlendShapeError::UnknownShape => 8,
+        BlendShapeError::IndexOutOfRange => 9,
+        BlendShapeError::WeightOutOfRange => 10,
+    }
+}
+
 #[cfg(test)]
 #[path = "../tests/engine/blend_shapes.rs"]
 mod tests;
