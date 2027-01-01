@@ -8,6 +8,8 @@ use acacia_render::material::{MaterialInstance, MaterialInstanceDescriptor, Mate
 use acacia_shader_aot::{ShaderLibraryBuildError, compiler_fingerprint, project_shader_abi_digest, sha256_hash_field};
 use sha2::{Digest, Sha256};
 
+use crate::declared_inputs::material_inputs;
+use crate::material_shader;
 use crate::surfaces::{compiled_abi_digest, material_abi_digest};
 
 use super::cache::{
@@ -192,6 +194,25 @@ fn compile_one_material_shader(
         return Ok(());
     }
 
+    let inputs = match material_inputs(descriptor) {
+        Ok(inputs) => inputs,
+        Err(error) => {
+            record_material_shader_failure(
+                input.asset_id,
+                &input.virtual_path,
+                format!("material shader '{}' ({}): {error}", input.virtual_path, input.asset_id),
+                input_sha256,
+                request,
+                &shaders_stage.active_interface_digests,
+                outputs,
+                failures,
+                states,
+                active_material_shaders,
+            );
+            return Ok(());
+        }
+    };
+
     let (program_digest, interface_digest, source) = match target_state {
         Some(ShaderCompileState::Ready {
             program_digest,
@@ -280,7 +301,7 @@ fn compile_one_material_shader(
         return Ok(());
     }
 
-    match crate::compile_material_shader_descriptor(descriptor, source, &shaders_stage.imports) {
+    match material_shader::compile(descriptor, source, &inputs, &shaders_stage.imports) {
         Ok(compiled) => {
             let compiled_bytes = encode_compiled_material_shader(&compiled).map_err(ShaderLibraryBuildError::Build)?;
             save_material_shader_unit(

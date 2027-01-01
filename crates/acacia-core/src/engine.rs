@@ -1,13 +1,18 @@
 //! Cross-crate engine helpers for `acacia-core` types.
 //!
-//! Holds raw FFI/wire conversions, backend constructors and the texture asset
-//! seal that engine crates need without exposing them on the game-facing
+//! Holds raw FFI/wire conversions, backend constructors and the texture and
+//! mesh asset seals that engine crates need without exposing them on the game-facing
 //! `script` surface.
 
 mod glam_bridge;
+mod mesh_ref;
 mod shapes;
 
 pub use glam_bridge::{SameLayout, ToGlam, ToScript, glam_slice, script_size, script_slice, unsigned_size};
+pub use mesh_ref::{
+    MeshAssetType, MeshRefParts, MeshRefWireError, mesh_ref_from_parts, mesh_ref_from_wire, mesh_ref_parts,
+    mesh_ref_to_wire,
+};
 pub use shapes::{aabb3d, checked_color, color, frustum, frustum_planes, ray, rect, rect_between};
 
 use alloc::string::String;

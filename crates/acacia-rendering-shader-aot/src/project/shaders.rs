@@ -20,10 +20,12 @@ use acacia_shader_aot::{
 };
 use sha2::{Digest, Sha256};
 
+use crate::declared_inputs::DeclaredInputs;
 use crate::surfaces::{SurfaceProviders, program_digest};
 
 use super::cache::{
-    CachedShaderUnit, backend_id, load_shader_unit, save_shader_unit, shader_unit_key, shader_variant_key,
+    CachedShaderUnit, backend_id, hash_shader_effective_input, hash_shader_preprocess_failure, load_shader_unit,
+    save_shader_unit, shader_unit_key, shader_variant_key,
 };
 use super::{
     AssetFailure, CompiledAssetOutput, PreviousProjectMaterialState, ProjectMaterialCompileRequest,
@@ -129,15 +131,22 @@ enum DirtyTaskOutcome {
     },
 }
 
+/// What the material shaders of a project say about its WGSL.
+pub(super) struct MaterialLists {
+    pub surfaces: SurfaceProviders,
+    pub declared: DeclaredInputs,
+}
+
 pub(super) fn compile_project_shaders(
     request: &ProjectMaterialCompileRequest<'_>,
-    surfaces: &SurfaceProviders,
+    lists: MaterialLists,
     sorted_backends: &[ShaderBackend],
     metal_fingerprint: Option<[u8; 32]>,
     outputs: &mut HashMap<AssetId, CompiledAssetOutput>,
     failures: &mut Vec<AssetFailure>,
     stats: &mut ProjectMaterialCompileStats,
 ) -> Result<CompiledShadersStage, ShaderLibraryBuildError> {
+    let MaterialLists { surfaces, mut declared } = lists;
     let mut ordered: Vec<&ProjectShaderInput> = request.shaders.iter().collect();
     ordered.sort_by_key(|shader| shader.asset_id.value());
 
@@ -147,6 +156,8 @@ pub(super) fn compile_project_shaders(
             imports.insert(shader.virtual_path.clone(), shader.source.clone());
         }
     }
+
+    declared.add_imports(&ordered, &surfaces, &imports);
 
     let mut stage = CompiledShadersStage {
         imports,
@@ -175,7 +186,12 @@ pub(super) fn compile_project_shaders(
                     source: shader.source.clone(),
                 };
                 let define_sets = source.define_sets();
-                ShaderProgram::preprocess(source, &stage.imports).map_err(|error| (error.to_string(), define_sets))
+                declared
+                    .declare(shader.asset_id, source, &stage.imports)
+                    .and_then(|source| {
+                        ShaderProgram::preprocess(source, &stage.imports).map_err(|error| error.to_string())
+                    })
+                    .map_err(|error| (error, define_sets))
             }
             Err(error) => Err((error.to_string(), NO_DEFINE_SETS)),
         };
@@ -973,52 +989,4 @@ fn unchanged_failure_message(
         .get(&asset_id)
         .filter(|previous| previous.input_sha256 == input_sha256)
         .map(|previous| previous.message.clone())
-}
-
-#[allow(clippy::too_many_arguments)]
-fn hash_shader_effective_input(
-    compiler_fp: [u8; 32],
-    abi_digest: [u8; 32],
-    sorted_backends: &[ShaderBackend],
-    metal_fingerprint: Option<[u8; 32]>,
-    allow_compute: bool,
-    library_key: &str,
-    virtual_path: &str,
-    program_digest: [u8; 32],
-) -> [u8; 32] {
-    let mut hasher = Sha256::new();
-    sha256_hash_field(&mut hasher, b"acacia-shader-effective-input-v1");
-    sha256_hash_field(&mut hasher, &compiler_fp);
-    sha256_hash_field(&mut hasher, &abi_digest);
-    sha256_hash_field(&mut hasher, &(sorted_backends.len() as u64).to_le_bytes());
-    for backend in sorted_backends {
-        sha256_hash_field(&mut hasher, backend.name().as_bytes());
-    }
-    if let Some(metal_fp) = metal_fingerprint {
-        sha256_hash_field(&mut hasher, &metal_fp);
-    }
-    sha256_hash_field(&mut hasher, &[u8::from(allow_compute)]);
-    sha256_hash_field(&mut hasher, library_key.as_bytes());
-    sha256_hash_field(&mut hasher, virtual_path.as_bytes());
-    sha256_hash_field(&mut hasher, &program_digest);
-    hasher.finalize().into()
-}
-
-fn hash_shader_preprocess_failure(
-    compiler_fp: [u8; 32],
-    abi_digest: [u8; 32],
-    library_key: &str,
-    virtual_path: &str,
-    source_sha256: [u8; 32],
-    error: &str,
-) -> [u8; 32] {
-    let mut hasher = Sha256::new();
-    sha256_hash_field(&mut hasher, b"acacia-shader-preprocess-failure-v1");
-    sha256_hash_field(&mut hasher, &compiler_fp);
-    sha256_hash_field(&mut hasher, &abi_digest);
-    sha256_hash_field(&mut hasher, library_key.as_bytes());
-    sha256_hash_field(&mut hasher, virtual_path.as_bytes());
-    sha256_hash_field(&mut hasher, &source_sha256);
-    sha256_hash_field(&mut hasher, error.as_bytes());
-    hasher.finalize().into()
 }

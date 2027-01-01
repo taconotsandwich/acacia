@@ -1681,25 +1681,11 @@ internal struct FfiGizmoRenderer
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiGraphicsDeviceLimits
 {
-    public ulong MaxUniformBufferBindingSize;
-    public ulong MaxStorageBufferBindingSize;
     public ulong MaxBufferSize;
     public uint MaxTextureDimension1d;
     public uint MaxTextureDimension2d;
     public uint MaxTextureDimension3d;
     public uint MaxTextureArrayLayers;
-    public uint MaxBindGroups;
-    public uint MaxBindingsPerBindGroup;
-    public uint MaxSampledTexturesPerShaderStage;
-    public uint MaxSamplersPerShaderStage;
-    public uint MaxStorageBuffersPerShaderStage;
-    public uint MaxStorageTexturesPerShaderStage;
-    public uint MaxUniformBuffersPerShaderStage;
-    public uint MinUniformBufferOffsetAlignment;
-    public uint MinStorageBufferOffsetAlignment;
-    public uint MaxVertexBuffers;
-    public uint MaxVertexAttributes;
-    public uint MaxVertexBufferArrayStride;
     public uint MaxColorAttachments;
     public uint MaxComputeWorkgroupStorageSize;
     public uint MaxComputeWorkgroupSizeX;

@@ -21,7 +21,7 @@ public sealed class AcaciaTonemapFeatureAsset : AcaciaRenderFeatureAsset
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Tonemap;
-    public override string DisplayName => "Tonemap";
+    public override string Name => "Tonemap";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[] { Setting(nameof(_contrast), Contrast) };

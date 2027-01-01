@@ -320,23 +320,49 @@ pub(super) fn collect_override_candidates(
     }
 }
 
+/// The vertex and index buffers of `mesh` and how many indices it has, or
+/// `None` while the mesh is not loaded or after it is gone. A mesh that no
+/// renderer has uploaded gets buffers for this draw alone.
 pub(super) fn resolve_mesh_buffers(
     world: &World,
     res: &RenderResources<'_>,
-    mesh_id: AssetId,
+    mesh: MeshRef,
 ) -> Option<(Buffer, Buffer, u32)> {
-    if let Some(store) = world.get_resource::<MeshGpuStore>()
-        && let Some(gpu_mesh) = store.get(mesh_id)
-    {
-        let vb = res.buffers.get(gpu_mesh.vertex_buffer).ok()?.clone();
-        let ib = res.buffers.get(gpu_mesh.index_buffer).ok()?.clone();
-        return Some((vb, ib, gpu_mesh.index_count));
+    let store = world.get_resource::<MeshGpuStore>();
+    match mesh_ref_parts(mesh) {
+        MeshRefParts::Nil => None,
+        MeshRefParts::Asset(id) => {
+            if let Some(gpu_mesh) = store.as_ref().and_then(|store| store.get(id)) {
+                return uploaded_mesh_buffers(res, gpu_mesh);
+            }
+            let server = world.get_resource::<AssetServer>()?;
+            let mesh = server.get_handle::<Mesh>(id)?.get()?;
+            transient_mesh_buffers(res, &mesh)
+        }
+        MeshRefParts::Runtime(bits) => {
+            let handle = RuntimeMeshHandle::from_bits(bits)?;
+            let registry = world.get_resource::<RuntimeMeshRegistry>()?;
+            let entry = registry.get(handle)?;
+            if let Some(gpu_mesh) = store
+                .as_ref()
+                .and_then(|store| store.get_runtime(handle, entry.revision()))
+            {
+                return uploaded_mesh_buffers(res, gpu_mesh);
+            }
+            transient_mesh_buffers(res, entry.mesh())
+        }
     }
-    let server = world.get_resource::<AssetServer>()?;
-    let handle = server.get_handle::<Mesh>(mesh_id)?;
-    let mesh = handle.get()?;
-    let vertex_data = acacia_mesh::engine::interleaved_vertex_data(&mesh);
-    let index_data = bytemuck::cast_slice::<u32, u8>(acacia_mesh::engine::indices(&mesh));
+}
+
+fn uploaded_mesh_buffers(res: &RenderResources<'_>, gpu_mesh: &GpuMesh) -> Option<(Buffer, Buffer, u32)> {
+    let vb = res.buffers.get(gpu_mesh.vertex_buffer).ok()?.clone();
+    let ib = res.buffers.get(gpu_mesh.index_buffer).ok()?.clone();
+    Some((vb, ib, gpu_mesh.index_count))
+}
+
+fn transient_mesh_buffers(res: &RenderResources<'_>, mesh: &Mesh) -> Option<(Buffer, Buffer, u32)> {
+    let vertex_data = acacia_mesh::engine::interleaved_vertex_data(mesh);
+    let index_data = bytemuck::cast_slice::<u32, u8>(acacia_mesh::engine::indices(mesh));
     let vb = res
         .gpu
         .create_buffer_init(&BufferInitDescriptor {
@@ -662,7 +688,7 @@ pub(super) fn resolve_authored_bind_group(
     globals: &PassGlobals,
     object: Option<AuthoredObjectValues<'_>>,
     blit_source: Option<&TextureView>,
-    blit_tint: Option<Color>,
+    blit_tint: Option<Vector4>,
 ) -> Option<BindGroup> {
     if globals.is_empty() && blit_source.is_none() && blit_tint.is_none() {
         let authored_gpu = world.get_resource::<AuthoredMaterialGpuStore>()?;
@@ -769,7 +795,7 @@ pub(super) fn patch_authored_uniforms(
     properties: &[acacia_render::material::MaterialProperty],
     uniform_words: &mut [u32],
     globals: &PassGlobals,
-    blit_tint: Option<Color>,
+    blit_tint: Option<Vector4>,
 ) {
     for prop in properties {
         let offset = (prop.offset / 4) as usize;
@@ -793,7 +819,7 @@ pub(super) fn patch_authored_uniforms(
                     && matches!(prop.name(), "tint" | "color" | "base_color")
                     && let Some(slice) = uniform_words.get_mut(offset..offset + 4)
                 {
-                    let arr = [tint.r(), tint.g(), tint.b(), tint.a()];
+                    let arr = tint.to_array();
                     for (dst, src) in slice.iter_mut().zip(arr) {
                         *dst = src.to_bits();
                     }

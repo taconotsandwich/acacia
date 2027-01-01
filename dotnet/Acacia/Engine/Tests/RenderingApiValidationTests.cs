@@ -328,21 +328,21 @@ public class RenderingApiValidationTests
     [Fact]
     public void GraphicsDeviceLimits_WireLayoutAndConversionMatchNativeStruct()
     {
-        Assert.Equal(120, System.Runtime.InteropServices.Marshal.SizeOf<FfiGraphicsDeviceLimits>());
+        Assert.Equal(56, System.Runtime.InteropServices.Marshal.SizeOf<FfiGraphicsDeviceLimits>());
         Assert.Equal(
             0,
             System.Runtime.InteropServices.Marshal.OffsetOf<FfiGraphicsDeviceLimits>(
-                nameof(FfiGraphicsDeviceLimits.MaxUniformBufferBindingSize)
+                nameof(FfiGraphicsDeviceLimits.MaxBufferSize)
             )
         );
         Assert.Equal(
-            24,
+            8,
             System.Runtime.InteropServices.Marshal.OffsetOf<FfiGraphicsDeviceLimits>(
                 nameof(FfiGraphicsDeviceLimits.MaxTextureDimension1d)
             )
         );
         Assert.Equal(
-            112,
+            48,
             System.Runtime.InteropServices.Marshal.OffsetOf<FfiGraphicsDeviceLimits>(
                 nameof(FfiGraphicsDeviceLimits.MaxComputeWorkgroupsPerDimension)
             )
@@ -350,25 +350,11 @@ public class RenderingApiValidationTests
 
         var raw = new FfiGraphicsDeviceLimits
         {
-            MaxUniformBufferBindingSize = 112,
-            MaxStorageBufferBindingSize = 113,
             MaxBufferSize = 116,
             MaxTextureDimension1d = 101,
             MaxTextureDimension2d = 102,
             MaxTextureDimension3d = 103,
             MaxTextureArrayLayers = 104,
-            MaxBindGroups = 105,
-            MaxBindingsPerBindGroup = 106,
-            MaxSampledTexturesPerShaderStage = 107,
-            MaxSamplersPerShaderStage = 108,
-            MaxStorageBuffersPerShaderStage = 109,
-            MaxStorageTexturesPerShaderStage = 110,
-            MaxUniformBuffersPerShaderStage = 111,
-            MinUniformBufferOffsetAlignment = 114,
-            MinStorageBufferOffsetAlignment = 115,
-            MaxVertexBuffers = 117,
-            MaxVertexAttributes = 118,
-            MaxVertexBufferArrayStride = 119,
             MaxColorAttachments = 120,
             MaxComputeWorkgroupStorageSize = 121,
             MaxComputeWorkgroupSizeX = 122,
@@ -378,32 +364,18 @@ public class RenderingApiValidationTests
             MaxComputeWorkgroupsPerDimension = 126,
         };
         GraphicsDeviceLimits converted = GraphicsDeviceLimits.FromFfi(raw);
-        Assert.Equal(101u, converted.MaxTextureDimension1D);
-        Assert.Equal(102u, converted.MaxTextureDimension2D);
-        Assert.Equal(103u, converted.MaxTextureDimension3D);
-        Assert.Equal(104u, converted.MaxTextureArrayLayers);
-        Assert.Equal(105u, converted.MaxBindGroups);
-        Assert.Equal(106u, converted.MaxBindingsPerBindGroup);
-        Assert.Equal(107u, converted.MaxSampledTexturesPerShaderStage);
-        Assert.Equal(108u, converted.MaxSamplersPerShaderStage);
-        Assert.Equal(109u, converted.MaxStorageBuffersPerShaderStage);
-        Assert.Equal(110u, converted.MaxStorageTexturesPerShaderStage);
-        Assert.Equal(111u, converted.MaxUniformBuffersPerShaderStage);
-        Assert.Equal(112ul, converted.MaxUniformBufferBindingSize);
-        Assert.Equal(113ul, converted.MaxStorageBufferBindingSize);
-        Assert.Equal(114u, converted.MinUniformBufferOffsetAlignment);
-        Assert.Equal(115u, converted.MinStorageBufferOffsetAlignment);
-        Assert.Equal(116ul, converted.MaxBufferSize);
-        Assert.Equal(117u, converted.MaxVertexBuffers);
-        Assert.Equal(118u, converted.MaxVertexAttributes);
-        Assert.Equal(119u, converted.MaxVertexBufferArrayStride);
-        Assert.Equal(120u, converted.MaxColorAttachments);
-        Assert.Equal(121u, converted.MaxComputeWorkgroupStorageSize);
-        Assert.Equal(122u, converted.MaxComputeWorkgroupSizeX);
-        Assert.Equal(123u, converted.MaxComputeWorkgroupSizeY);
-        Assert.Equal(124u, converted.MaxComputeWorkgroupSizeZ);
-        Assert.Equal(125u, converted.MaxComputeInvocationsPerWorkgroup);
-        Assert.Equal(126u, converted.MaxComputeWorkgroupsPerDimension);
+        Assert.Equal(101, converted.MaxTextureDimension1D);
+        Assert.Equal(102, converted.MaxTextureDimension2D);
+        Assert.Equal(103, converted.MaxTextureDimension3D);
+        Assert.Equal(104, converted.MaxTextureArrayLayers);
+        Assert.Equal(116L, converted.MaxBufferSize);
+        Assert.Equal(120, converted.MaxColorAttachments);
+        Assert.Equal(121, converted.MaxComputeWorkgroupStorageSize);
+        Assert.Equal(122, converted.MaxComputeWorkgroupSizeX);
+        Assert.Equal(123, converted.MaxComputeWorkgroupSizeY);
+        Assert.Equal(124, converted.MaxComputeWorkgroupSizeZ);
+        Assert.Equal(125, converted.MaxComputeInvocationsPerWorkgroup);
+        Assert.Equal(126, converted.MaxComputeWorkgroupsPerDimension);
     }
 
     [Fact]

@@ -40,7 +40,7 @@ internal sealed class AcaciaSsrFeatureAsset : AcaciaRenderFeature3DAsset
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Ssr;
-    public override string DisplayName => "Screen-Space Reflections";
+    public override string Name => "Screen-Space Reflections";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[]

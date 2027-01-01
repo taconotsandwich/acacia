@@ -7,61 +7,37 @@ namespace Acacia.Engine.Rendering;
 /// </summary>
 public readonly record struct GraphicsDeviceLimits
 {
-    public uint MaxTextureDimension1D { get; init; }
-    public uint MaxTextureDimension2D { get; init; }
-    public uint MaxTextureDimension3D { get; init; }
-    public uint MaxTextureArrayLayers { get; init; }
-    public uint MaxBindGroups { get; init; }
-    public uint MaxBindingsPerBindGroup { get; init; }
-    public uint MaxSampledTexturesPerShaderStage { get; init; }
-    public uint MaxSamplersPerShaderStage { get; init; }
-    public uint MaxStorageBuffersPerShaderStage { get; init; }
-    public uint MaxStorageTexturesPerShaderStage { get; init; }
-    public uint MaxUniformBuffersPerShaderStage { get; init; }
-    public ulong MaxUniformBufferBindingSize { get; init; }
-    public ulong MaxStorageBufferBindingSize { get; init; }
-    public uint MinUniformBufferOffsetAlignment { get; init; }
-    public uint MinStorageBufferOffsetAlignment { get; init; }
-    public ulong MaxBufferSize { get; init; }
-    public uint MaxVertexBuffers { get; init; }
-    public uint MaxVertexAttributes { get; init; }
-    public uint MaxVertexBufferArrayStride { get; init; }
-    public uint MaxColorAttachments { get; init; }
-    public uint MaxComputeWorkgroupStorageSize { get; init; }
-    public uint MaxComputeWorkgroupSizeX { get; init; }
-    public uint MaxComputeWorkgroupSizeY { get; init; }
-    public uint MaxComputeWorkgroupSizeZ { get; init; }
-    public uint MaxComputeInvocationsPerWorkgroup { get; init; }
-    public uint MaxComputeWorkgroupsPerDimension { get; init; }
+    public int MaxTextureDimension1D { get; init; }
+    public int MaxTextureDimension2D { get; init; }
+    public int MaxTextureDimension3D { get; init; }
+    public int MaxTextureArrayLayers { get; init; }
+
+    /// <summary>The size in bytes of the largest buffer a shader can use.</summary>
+    public long MaxBufferSize { get; init; }
+    public int MaxColorAttachments { get; init; }
+    public int MaxComputeWorkgroupStorageSize { get; init; }
+    public int MaxComputeWorkgroupSizeX { get; init; }
+    public int MaxComputeWorkgroupSizeY { get; init; }
+    public int MaxComputeWorkgroupSizeZ { get; init; }
+    public int MaxComputeInvocationsPerWorkgroup { get; init; }
+    public int MaxComputeWorkgroupsPerDimension { get; init; }
 
     internal static GraphicsDeviceLimits FromFfi(FfiGraphicsDeviceLimits raw) =>
         new()
         {
-            MaxTextureDimension1D = raw.MaxTextureDimension1d,
-            MaxTextureDimension2D = raw.MaxTextureDimension2d,
-            MaxTextureDimension3D = raw.MaxTextureDimension3d,
-            MaxTextureArrayLayers = raw.MaxTextureArrayLayers,
-            MaxBindGroups = raw.MaxBindGroups,
-            MaxBindingsPerBindGroup = raw.MaxBindingsPerBindGroup,
-            MaxSampledTexturesPerShaderStage = raw.MaxSampledTexturesPerShaderStage,
-            MaxSamplersPerShaderStage = raw.MaxSamplersPerShaderStage,
-            MaxStorageBuffersPerShaderStage = raw.MaxStorageBuffersPerShaderStage,
-            MaxStorageTexturesPerShaderStage = raw.MaxStorageTexturesPerShaderStage,
-            MaxUniformBuffersPerShaderStage = raw.MaxUniformBuffersPerShaderStage,
-            MaxUniformBufferBindingSize = raw.MaxUniformBufferBindingSize,
-            MaxStorageBufferBindingSize = raw.MaxStorageBufferBindingSize,
-            MinUniformBufferOffsetAlignment = raw.MinUniformBufferOffsetAlignment,
-            MinStorageBufferOffsetAlignment = raw.MinStorageBufferOffsetAlignment,
-            MaxBufferSize = raw.MaxBufferSize,
-            MaxVertexBuffers = raw.MaxVertexBuffers,
-            MaxVertexAttributes = raw.MaxVertexAttributes,
-            MaxVertexBufferArrayStride = raw.MaxVertexBufferArrayStride,
-            MaxColorAttachments = raw.MaxColorAttachments,
-            MaxComputeWorkgroupStorageSize = raw.MaxComputeWorkgroupStorageSize,
-            MaxComputeWorkgroupSizeX = raw.MaxComputeWorkgroupSizeX,
-            MaxComputeWorkgroupSizeY = raw.MaxComputeWorkgroupSizeY,
-            MaxComputeWorkgroupSizeZ = raw.MaxComputeWorkgroupSizeZ,
-            MaxComputeInvocationsPerWorkgroup = raw.MaxComputeInvocationsPerWorkgroup,
-            MaxComputeWorkgroupsPerDimension = raw.MaxComputeWorkgroupsPerDimension,
+            MaxTextureDimension1D = Count(raw.MaxTextureDimension1d),
+            MaxTextureDimension2D = Count(raw.MaxTextureDimension2d),
+            MaxTextureDimension3D = Count(raw.MaxTextureDimension3d),
+            MaxTextureArrayLayers = Count(raw.MaxTextureArrayLayers),
+            MaxBufferSize = (long)Math.Min(raw.MaxBufferSize, long.MaxValue),
+            MaxColorAttachments = Count(raw.MaxColorAttachments),
+            MaxComputeWorkgroupStorageSize = Count(raw.MaxComputeWorkgroupStorageSize),
+            MaxComputeWorkgroupSizeX = Count(raw.MaxComputeWorkgroupSizeX),
+            MaxComputeWorkgroupSizeY = Count(raw.MaxComputeWorkgroupSizeY),
+            MaxComputeWorkgroupSizeZ = Count(raw.MaxComputeWorkgroupSizeZ),
+            MaxComputeInvocationsPerWorkgroup = Count(raw.MaxComputeInvocationsPerWorkgroup),
+            MaxComputeWorkgroupsPerDimension = Count(raw.MaxComputeWorkgroupsPerDimension),
         };
+
+    private static int Count(uint limit) => (int)Math.Min(limit, int.MaxValue);
 }

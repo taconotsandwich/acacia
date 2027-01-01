@@ -44096,7 +44096,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Get the active scene color RenderTextureHandle on the scoped RenderGraph (writes 0 when absent).</summary>
+    /// <summary>Get the active scene color GraphTextureHandle on the scoped RenderGraph (writes 0 when absent).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_camera_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_render_graph_camera_color_native(IntPtr out_handle);
@@ -44120,7 +44120,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Get the active camera depth RenderTextureHandle on the scoped RenderGraph (writes 0 when absent).</summary>
+    /// <summary>Get the active camera depth GraphTextureHandle on the scoped RenderGraph (writes 0 when absent).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_camera_depth")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_render_graph_camera_depth_native(IntPtr out_handle);
@@ -44144,7 +44144,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Get the active camera LDR RenderTextureHandle on the scoped RenderGraph (writes 0 when absent).</summary>
+    /// <summary>Get the active camera LDR GraphTextureHandle on the scoped RenderGraph (writes 0 when absent).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_camera_ldr")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_render_graph_camera_ldr_native(IntPtr out_handle);
@@ -44168,7 +44168,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Get the frame output RenderTextureHandle on the scoped RenderGraph (writes 0 when absent).</summary>
+    /// <summary>Get the frame output GraphTextureHandle on the scoped RenderGraph (writes 0 when absent).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_frame_output")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_render_graph_frame_output_native(IntPtr out_handle);
@@ -44192,7 +44192,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Look up a named RenderTextureHandle on the scoped RenderGraph (writes 0 when absent).</summary>
+    /// <summary>Look up a named GraphTextureHandle on the scoped RenderGraph (writes 0 when absent).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_render_graph_texture_native(IntPtr name_ptr, int name_len, IntPtr out_handle);
@@ -44243,18 +44243,18 @@ internal static partial class NativeMethods
     /// <summary>Declare a transient GPU buffer on the scoped RenderGraph.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_create_buffer")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render_graph_create_buffer_native(IntPtr name_ptr, int name_len, ulong size, uint usage_bits, IntPtr out_handle);
+    private static partial StatusCode acacia_render_graph_create_buffer_native(IntPtr name_ptr, int name_len, ulong size, IntPtr out_handle);
 
-    internal static StatusCode acacia_render_graph_create_buffer(IntPtr name_ptr, int name_len, ulong size, uint usage_bits, IntPtr out_handle)
+    internal static StatusCode acacia_render_graph_create_buffer(IntPtr name_ptr, int name_len, ulong size, IntPtr out_handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render_graph_create_buffer_native(name_ptr, name_len, size, usage_bits, out_handle);
+            return acacia_render_graph_create_buffer_native(name_ptr, name_len, size, out_handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render_graph_create_buffer_native(name_ptr, name_len, size, usage_bits, out_handle);
+            return acacia_render_graph_create_buffer_native(name_ptr, name_len, size, out_handle);
         }
         finally
         {
@@ -44964,18 +44964,18 @@ internal static partial class NativeMethods
     /// <summary>Record a single-mesh draw command on the active RasterPassBuilder.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_draw_mesh")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_raster_pass_draw_mesh_native(IntPtr mesh_id_ptr, IntPtr material_id_ptr, IntPtr transform_ptr, uint submesh_index, uint pass_index, uint instance_count, byte topology);
+    private static partial StatusCode acacia_raster_pass_draw_mesh_native(byte mesh_kind, ulong mesh_handle, IntPtr mesh_id_ptr, IntPtr material_id_ptr, IntPtr transform_ptr, uint submesh_index, uint pass_index, uint instance_count, byte topology);
 
-    internal static StatusCode acacia_raster_pass_draw_mesh(IntPtr mesh_id_ptr, IntPtr material_id_ptr, IntPtr transform_ptr, uint submesh_index, uint pass_index, uint instance_count, byte topology)
+    internal static StatusCode acacia_raster_pass_draw_mesh(byte mesh_kind, ulong mesh_handle, IntPtr mesh_id_ptr, IntPtr material_id_ptr, IntPtr transform_ptr, uint submesh_index, uint pass_index, uint instance_count, byte topology)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_raster_pass_draw_mesh_native(mesh_id_ptr, material_id_ptr, transform_ptr, submesh_index, pass_index, instance_count, topology);
+            return acacia_raster_pass_draw_mesh_native(mesh_kind, mesh_handle, mesh_id_ptr, material_id_ptr, transform_ptr, submesh_index, pass_index, instance_count, topology);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_raster_pass_draw_mesh_native(mesh_id_ptr, material_id_ptr, transform_ptr, submesh_index, pass_index, instance_count, topology);
+            return acacia_raster_pass_draw_mesh_native(mesh_kind, mesh_handle, mesh_id_ptr, material_id_ptr, transform_ptr, submesh_index, pass_index, instance_count, topology);
         }
         finally
         {
@@ -45154,21 +45154,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Bind a per-pass float global on the active ComputePassBuilder.</summary>
+    /// <summary>Set a scalar float input on the active ComputePassBuilder.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_pass_set_global_float")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_compute_pass_set_global_float_native(IntPtr name_ptr, int name_len, float value);
+    private static partial StatusCode acacia_compute_pass_set_global_float_native(ulong input_shader, uint input_slot, float value);
 
-    internal static StatusCode acacia_compute_pass_set_global_float(IntPtr name_ptr, int name_len, float value)
+    internal static StatusCode acacia_compute_pass_set_global_float(ulong input_shader, uint input_slot, float value)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_compute_pass_set_global_float_native(name_ptr, name_len, value);
+            return acacia_compute_pass_set_global_float_native(input_shader, input_slot, value);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_compute_pass_set_global_float_native(name_ptr, name_len, value);
+            return acacia_compute_pass_set_global_float_native(input_shader, input_slot, value);
         }
         finally
         {
@@ -45178,21 +45178,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Bind a per-pass vec4 global on the active ComputePassBuilder.</summary>
+    /// <summary>Set a vec4 input on the active ComputePassBuilder.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_pass_set_global_vector")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_compute_pass_set_global_vector_native(IntPtr name_ptr, int name_len, float x, float y, float z, float w);
+    private static partial StatusCode acacia_compute_pass_set_global_vector_native(ulong input_shader, uint input_slot, float x, float y, float z, float w);
 
-    internal static StatusCode acacia_compute_pass_set_global_vector(IntPtr name_ptr, int name_len, float x, float y, float z, float w)
+    internal static StatusCode acacia_compute_pass_set_global_vector(ulong input_shader, uint input_slot, float x, float y, float z, float w)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_compute_pass_set_global_vector_native(name_ptr, name_len, x, y, z, w);
+            return acacia_compute_pass_set_global_vector_native(input_shader, input_slot, x, y, z, w);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_compute_pass_set_global_vector_native(name_ptr, name_len, x, y, z, w);
+            return acacia_compute_pass_set_global_vector_native(input_shader, input_slot, x, y, z, w);
         }
         finally
         {
@@ -45202,21 +45202,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Bind a per-pass mat4 global on the active ComputePassBuilder.</summary>
+    /// <summary>Set a mat4 input on the active ComputePassBuilder.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_pass_set_global_matrix")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_compute_pass_set_global_matrix_native(IntPtr name_ptr, int name_len, IntPtr matrix_ptr);
+    private static partial StatusCode acacia_compute_pass_set_global_matrix_native(ulong input_shader, uint input_slot, IntPtr matrix_ptr);
 
-    internal static StatusCode acacia_compute_pass_set_global_matrix(IntPtr name_ptr, int name_len, IntPtr matrix_ptr)
+    internal static StatusCode acacia_compute_pass_set_global_matrix(ulong input_shader, uint input_slot, IntPtr matrix_ptr)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_compute_pass_set_global_matrix_native(name_ptr, name_len, matrix_ptr);
+            return acacia_compute_pass_set_global_matrix_native(input_shader, input_slot, matrix_ptr);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_compute_pass_set_global_matrix_native(name_ptr, name_len, matrix_ptr);
+            return acacia_compute_pass_set_global_matrix_native(input_shader, input_slot, matrix_ptr);
         }
         finally
         {
@@ -45226,49 +45226,25 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Bind a per-pass texture global and declare its read on the active ComputePassBuilder.</summary>
+    /// <summary>Bind a graph texture to a sampled texture input and declare its read on the active ComputePassBuilder.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_pass_set_global_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_compute_pass_set_global_texture_native(IntPtr name_ptr, int name_len, ulong texture_handle);
+    private static partial StatusCode acacia_compute_pass_set_global_texture_native(ulong input_shader, uint input_slot, ulong texture_handle);
 
-    internal static StatusCode acacia_compute_pass_set_global_texture(IntPtr name_ptr, int name_len, ulong texture_handle)
+    internal static StatusCode acacia_compute_pass_set_global_texture(ulong input_shader, uint input_slot, ulong texture_handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_compute_pass_set_global_texture_native(name_ptr, name_len, texture_handle);
+            return acacia_compute_pass_set_global_texture_native(input_shader, input_slot, texture_handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_compute_pass_set_global_texture_native(name_ptr, name_len, texture_handle);
+            return acacia_compute_pass_set_global_texture_native(input_shader, input_slot, texture_handle);
         }
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_pass_set_global_texture", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Set a per-pass shader keyword on the active ComputePassBuilder.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_pass_set_keyword")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_compute_pass_set_keyword_native(IntPtr name_ptr, int name_len, byte enabled);
-
-    internal static StatusCode acacia_compute_pass_set_keyword(IntPtr name_ptr, int name_len, byte enabled)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_compute_pass_set_keyword_native(name_ptr, name_len, enabled);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_compute_pass_set_keyword_native(name_ptr, name_len, enabled);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_pass_set_keyword", __ffiStart);
         }
     }
 

@@ -18,6 +18,7 @@ use acacia_shader_aot::{
 };
 use sha2::{Digest, Sha256};
 
+use crate::declared_inputs::DeclaredInputs;
 use crate::surfaces::{SurfaceProviders, SurfaceShaderContracts};
 use cache::material_compiler_fingerprint;
 
@@ -221,10 +222,16 @@ pub fn compile_project_materials(
         descriptors.values().filter_map(|descriptor| descriptor.as_ref().ok()),
         request.surface_contracts,
     );
+    let mut ordered_materials: Vec<_> = request.material_shaders.iter().collect();
+    ordered_materials.sort_by_key(|input| input.asset_id.value());
+    let declared = DeclaredInputs::declared_by(ordered_materials.into_iter().filter_map(|input| {
+        let descriptor = descriptors[&input.asset_id].as_ref().ok()?;
+        Some((input.virtual_path.as_str(), descriptor))
+    }));
     let mut failures = Vec::new();
     let shaders_stage = shaders::compile_project_shaders(
         request,
-        &surfaces,
+        shaders::MaterialLists { surfaces, declared },
         &sorted_backends,
         metal_fingerprint,
         &mut outputs,

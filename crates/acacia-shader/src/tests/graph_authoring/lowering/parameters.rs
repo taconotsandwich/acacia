@@ -59,12 +59,10 @@ fn int_uint_and_bool_parameters_become_typed_uniform_members() {
         let graph = graph(integer_variables(), alpha);
         let lowered = lower_graph(&graph).unwrap();
         let compiled = compile(&lowered);
-        assert!(
-            compiled.wgsl.contains(
-                "struct MaterialUniforms {\n    Count: i32,\n    Mask: u32,\n    Flip: u32,\n    Unset: i32,\n"
-            ),
-            "{name}"
-        );
+        let composed = compiled.compose(&Default::default()).unwrap();
+        for member in ["Count: i32", "Mask: u32", "Flip: u32", "Unset: i32"] {
+            assert!(composed.contains(&format!("\n    {member},\n")), "{name}: {member}");
+        }
         let symbol = format!("n{}", ir_id(&lowered, &graph.nodes[0]));
         assert!(
             compiled.wgsl.contains(&format!("let {symbol} = material.{name};")),

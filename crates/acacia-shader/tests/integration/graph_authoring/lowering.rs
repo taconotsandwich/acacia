@@ -1,3 +1,5 @@
+use acacia_shader::ShaderGraphValue;
+
 use super::*;
 
 fn compile_error(graph: &GraphDocument) -> GraphCompileError {
@@ -66,7 +68,12 @@ fn a_vec4_parameter_feeds_an_unlit_color() {
 
     let (compiled, diagnostics) = compile(&graph).expect("a vec4 parameter graph compiles");
     let wgsl = &compiled.wgsl;
-    assert!(wgsl.contains("Glow: vec4<f32>"), "{wgsl}");
+    assert!(wgsl.contains("= material.Glow;"), "{wgsl}");
+    let [glow] = &compiled.reflection.uniforms[..] else {
+        panic!("one uniform expected: {:?}", compiled.reflection.uniforms);
+    };
+    assert_eq!(glow.shader_name, "Glow");
+    assert!(matches!(glow.default, ShaderGraphValue::Vec4(_)), "{:?}", glow.default);
     assert!(diagnostics.is_empty());
 }
 

@@ -9,7 +9,7 @@ use acacia_node::{NodeComponent, NodeComponentRegistry};
 use crate::components::MaterialId;
 use crate::engine::{
     InstancedMeshHeader, check_set_instanced_mesh_header, check_set_instanced_mesh_transforms,
-    instanced_mesh_error_code, instanced_mesh_renderer_from_handle, mesh_ref_from_parts,
+    instanced_mesh_error_code, instanced_mesh_renderer_from_handle,
 };
 use crate::instance_buffer::INSTANCE_FLAG_NO_RECEIVE_SHADOWS;
 use crate::instance_table::{InstanceTable, sync_instance_table};
@@ -20,12 +20,13 @@ use crate::instanced_mesh::{
     InstanceSpace, InstancedMeshError, InstancedMeshRenderer, MAX_INSTANCED_MESH_INSTANCES,
     register_instanced_mesh_renderer_descriptor,
 };
-use crate::mesh_ref::{MeshKind, MeshRef, MeshRefParts};
 use crate::plugin::RenderPlugin3D;
 use crate::runtime_mesh::{MeshData, RuntimeMeshRegistry};
 use crate::static_instances::{
     InstanceRange, StaticInstanceBatches, StaticInstanceOwner, upload_static_instance_batches_system,
 };
+use acacia_core::engine::{MeshRefParts, mesh_ref_from_parts};
+use acacia_core::{MeshKind, MeshRef};
 
 fn loaded_cube_handle() -> Handle<Mesh> {
     let handle = Handle::new(AssetId::new());

@@ -106,9 +106,7 @@ impl SurfaceProject {
 
 fn provider(swizzle: &str) -> String {
     format!(
-        "struct Params {{ tint: vec4<f32>, _acacia_alpha_cutoff: f32, _acacia_double_sided: u32 }};\n\
-         @group(3) @binding(0) var<uniform> material: Params;\n\
-         fn sample_unlit_surface(input: VertexOutput) -> vec4<f32> {{\n\
+        "fn sample_unlit_surface(input: VertexOutput) -> vec4<f32> {{\n\
              return vec4<f32>(material.tint.{swizzle}, 1.0);\n\
          }}\n\
          fn material_alpha_cutoff(input: VertexOutput) -> f32 {{ return material._acacia_alpha_cutoff; }}\n"

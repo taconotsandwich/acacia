@@ -61,7 +61,7 @@ public sealed class AcaciaSkyFeatureAsset : AcaciaRenderFeature3DAsset
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Sky;
-    public override string DisplayName => "Sky";
+    public override string Name => "Sky";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[]

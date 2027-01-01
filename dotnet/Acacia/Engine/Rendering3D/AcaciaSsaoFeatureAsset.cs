@@ -41,7 +41,7 @@ public sealed class AcaciaSsaoFeatureAsset : AcaciaRenderFeature3DAsset
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Ssao;
-    public override string DisplayName => "SSAO";
+    public override string Name => "SSAO";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[]

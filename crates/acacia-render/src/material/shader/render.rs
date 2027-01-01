@@ -3,9 +3,6 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, de, ser::Serialize
 
 use super::{MaterialPass, MaterialPassDescriptor, MaterialShader};
 
-pub const MATERIAL_ALPHA_CUTOFF_FIELD: &str = "_acacia_alpha_cutoff";
-pub const MATERIAL_DOUBLE_SIDED_FIELD: &str = "_acacia_double_sided";
-
 #[derive(Debug, Clone, PartialEq)]
 pub enum MaterialShaderRenderDescriptor {
     Passes { passes: Vec<MaterialPassDescriptor> },

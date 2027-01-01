@@ -1,65 +1,89 @@
 use std::any::Any;
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Color};
+use acacia_core::{AssetRef, Vector4};
 use acacia_ecs::{Resource, World};
-use acacia_gpu::{BufferStore, GpuBufferId, GpuDevice};
+use acacia_gpu::{BufferStore, ComputeInput, GpuBufferId, GpuDevice};
 use glam::{Mat4, Vec4};
 
 use crate::builder::PassBuilder;
 use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
+use crate::material::Material;
 use crate::resource::VirtualResourceId;
 
 use super::descriptors::{ComputeDispatchDesc, DrawMeshDesc, RendererListDesc};
 
-/// Per-pass shader global values bound during a raster or compute pass.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct PassGlobals {
-    pub floats: Vec<(String, f32)>,
-    pub vectors: Vec<(String, Vec4)>,
-    pub matrices: Vec<(String, Mat4)>,
-    pub textures: Vec<(String, VirtualResourceId)>,
+/// Per-pass shader global values bound during a raster or compute pass. A
+/// raster pass keys them by name, which its materials may or may not have. A
+/// compute pass keys them by an input of a shader it dispatches.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PassGlobals<K = String> {
+    pub floats: Vec<(K, f32)>,
+    pub vectors: Vec<(K, Vec4)>,
+    pub matrices: Vec<(K, Mat4)>,
+    pub textures: Vec<(K, VirtualResourceId)>,
 }
 
-impl PassGlobals {
-    pub fn set_float(&mut self, name: &str, value: f32) {
-        if let Some((_, existing)) = self.floats.iter_mut().find(|(k, _)| k == name) {
+impl<K> Default for PassGlobals<K> {
+    fn default() -> Self {
+        Self {
+            floats: Vec::new(),
+            vectors: Vec::new(),
+            matrices: Vec::new(),
+            textures: Vec::new(),
+        }
+    }
+}
+
+impl<K: PartialEq> PassGlobals<K> {
+    pub fn set_float(&mut self, key: K, value: f32) {
+        if let Some((_, existing)) = self.floats.iter_mut().find(|(k, _)| *k == key) {
             *existing = value;
         } else {
-            self.floats.push((name.to_owned(), value));
+            self.floats.push((key, value));
         }
     }
 
-    pub fn set_vector(&mut self, name: &str, value: Vec4) {
-        if let Some((_, existing)) = self.vectors.iter_mut().find(|(k, _)| k == name) {
+    pub fn set_vector(&mut self, key: K, value: Vec4) {
+        if let Some((_, existing)) = self.vectors.iter_mut().find(|(k, _)| *k == key) {
             *existing = value;
         } else {
-            self.vectors.push((name.to_owned(), value));
+            self.vectors.push((key, value));
         }
     }
 
-    pub fn set_matrix(&mut self, name: &str, value: Mat4) {
-        if let Some((_, existing)) = self.matrices.iter_mut().find(|(k, _)| k == name) {
+    pub fn set_matrix(&mut self, key: K, value: Mat4) {
+        if let Some((_, existing)) = self.matrices.iter_mut().find(|(k, _)| *k == key) {
             *existing = value;
         } else {
-            self.matrices.push((name.to_owned(), value));
+            self.matrices.push((key, value));
         }
     }
 
-    pub fn set_texture(&mut self, name: &str, texture: VirtualResourceId) {
-        if let Some((_, existing)) = self.textures.iter_mut().find(|(k, _)| k == name) {
+    pub fn set_texture(&mut self, key: K, texture: VirtualResourceId) {
+        if let Some((_, existing)) = self.textures.iter_mut().find(|(k, _)| *k == key) {
             *existing = texture;
         } else {
-            self.textures.push((name.to_owned(), texture));
+            self.textures.push((key, texture));
         }
     }
 
     pub fn is_empty(&self) -> bool {
         self.floats.is_empty() && self.vectors.is_empty() && self.matrices.is_empty() && self.textures.is_empty()
     }
+
+    /// The key of every value set, in no order that means anything.
+    pub fn keys(&self) -> impl Iterator<Item = &K> {
+        self.floats
+            .iter()
+            .map(|(key, _)| key)
+            .chain(self.vectors.iter().map(|(key, _)| key))
+            .chain(self.matrices.iter().map(|(key, _)| key))
+            .chain(self.textures.iter().map(|(key, _)| key))
+    }
 }
 
-/// Per-pass shader keyword overrides active during a raster or compute pass.
+/// Per-pass shader keyword overrides active during a raster pass.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PassKeywords {
     pub entries: Vec<(String, bool)>,
@@ -91,8 +115,8 @@ pub struct RenderGraphBlitInvocation<'a> {
     pub source: VirtualResourceId,
     pub destination: VirtualResourceId,
     /// A linear factor.
-    pub tint: Color,
-    pub material: AssetId,
+    pub tint: Vector4,
+    pub material: AssetRef<Material>,
     pub pass_index: u32,
     pub globals: &'a PassGlobals,
     pub keywords: &'a PassKeywords,
@@ -125,8 +149,8 @@ pub struct RenderGraphComputeInvocation<'a> {
     pub texture_writes: &'a [(String, VirtualResourceId)],
     pub buffer_reads: &'a [VirtualResourceId],
     pub buffer_writes: &'a [VirtualResourceId],
-    pub globals: &'a PassGlobals,
-    pub keywords: &'a PassKeywords,
+    /// The inputs the pass sets, of every shader it dispatches.
+    pub globals: &'a PassGlobals<ComputeInput>,
 }
 
 /// Engine-only backend installed by `acacia-material` to execute material blits,

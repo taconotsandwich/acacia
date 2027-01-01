@@ -3335,6 +3335,7 @@ acacia-core	Acacia.Engine	enum	BodyType			script
 acacia-core	Acacia.Engine	enum	CombineMode			script
 acacia-core	Acacia.Engine	enum	CursorLockMode			script
 acacia-core	Acacia.Engine	enum	FilterMode			script
+acacia-core	Acacia.Engine	enum	MeshKind			script
 acacia-core	Acacia.Engine	enum	PhysicsEventPhase			script
 acacia-core	Acacia.Engine	enum	PlaybackContribution			script
 acacia-core	Acacia.Engine	enum	PlaybackResult			script
@@ -3611,6 +3612,9 @@ acacia-core	Acacia.Engine	method	Matrix4x4	is_identity	self	script
 acacia-core	Acacia.Engine	method	Matrix4x4	to_array	self	script
 acacia-core	Acacia.Engine	method	Matrix4x4	translation	self	script
 acacia-core	Acacia.Engine	method	Matrix4x4	transpose	self	script
+acacia-core	Acacia.Engine	method	MeshRef	is_nil	self	script
+acacia-core	Acacia.Engine	method	MeshRef	kind	self|fallible	script
+acacia-core	Acacia.Engine	method	MeshRef	nil	assoc	script
 acacia-core	Acacia.Engine	method	NodePose2D	new	assoc	script
 acacia-core	Acacia.Engine	method	NodePose2D	to_matrix	self	script
 acacia-core	Acacia.Engine	method	NodePose3D	from_matrix	assoc|fallible	script
@@ -3879,6 +3883,7 @@ acacia-core	Acacia.Engine	struct	Geometry2D			script
 acacia-core	Acacia.Engine	struct	Geometry3D			script
 acacia-core	Acacia.Engine	struct	Matrix3x2		pub_fields=m11,m12,m21,m22,m31,m32	script
 acacia-core	Acacia.Engine	struct	Matrix4x4		pub_fields=m11,m12,m13,m14,m21,m22,m23,m24,m31,m32,m33,m34,m41,m42,m43,m44	script
+acacia-core	Acacia.Engine	struct	MeshRef			script
 acacia-core	Acacia.Engine	struct	NodePose2D		pub_fields=position,rotation,scale	script
 acacia-core	Acacia.Engine	struct	NodePose3D		pub_fields=position,rotation,scale	script
 acacia-core	Acacia.Engine	struct	Noise			script
@@ -3943,6 +3948,8 @@ acacia-core	Acacia.Engine	variant	CursorLockMode	Locked	unit	script
 acacia-core	Acacia.Engine	variant	CursorLockMode	None	unit	script
 acacia-core	Acacia.Engine	variant	FilterMode	Linear	unit	script
 acacia-core	Acacia.Engine	variant	FilterMode	Nearest	unit	script
+acacia-core	Acacia.Engine	variant	MeshKind	Asset	unit	script
+acacia-core	Acacia.Engine	variant	MeshKind	Runtime	unit	script
 acacia-core	Acacia.Engine	variant	PersistenceError	FlushTimedOut	data	script
 acacia-core	Acacia.Engine	variant	PersistenceError	IO	data	script
 acacia-core	Acacia.Engine	variant	PersistenceError	InvalidArgument	data	script
@@ -8017,15 +8024,8 @@ acacia-render	Acacia.Engine	const	EnvironmentEffects	NONE		script
 acacia-render	Acacia.Engine	const	EnvironmentEffects	SKY		script
 acacia-render	Acacia.Engine	const	EnvironmentEffects	WATER		script
 acacia-render	Acacia.Engine	const	ExposureMode	ALL		script
-acacia-render	Acacia.Engine	const	GraphBufferUsage	ALL		script
-acacia-render	Acacia.Engine	const	GraphBufferUsage	COPY_DST		script
-acacia-render	Acacia.Engine	const	GraphBufferUsage	COPY_SRC		script
-acacia-render	Acacia.Engine	const	GraphBufferUsage	INDEX		script
-acacia-render	Acacia.Engine	const	GraphBufferUsage	INDIRECT		script
-acacia-render	Acacia.Engine	const	GraphBufferUsage	NONE		script
-acacia-render	Acacia.Engine	const	GraphBufferUsage	STORAGE		script
-acacia-render	Acacia.Engine	const	GraphBufferUsage	UNIFORM		script
-acacia-render	Acacia.Engine	const	GraphBufferUsage	VERTEX		script
+acacia-render	Acacia.Engine	const	GraphBufferHandle	INVALID		script
+acacia-render	Acacia.Engine	const	GraphTextureHandle	INVALID		script
 acacia-render	Acacia.Engine	const	MaterialPassTag	BUILT_IN		script
 acacia-render	Acacia.Engine	const	MaterialPassTag	DEPTH_ONLY		script
 acacia-render	Acacia.Engine	const	MaterialPassTag	OPAQUE		script
@@ -8033,9 +8033,7 @@ acacia-render	Acacia.Engine	const	MaterialPassTag	SHADOW		script
 acacia-render	Acacia.Engine	const	MaterialPassTag	SPRITE		script
 acacia-render	Acacia.Engine	const	MaterialPassTag	TRANSPARENT		script
 acacia-render	Acacia.Engine	const	MaterialPassTag	UI		script
-acacia-render	Acacia.Engine	const	RenderBufferHandle	INVALID		script
 acacia-render	Acacia.Engine	const	RenderPassEvent	ALL		script
-acacia-render	Acacia.Engine	const	RenderTextureHandle	INVALID		script
 acacia-render	Acacia.Engine	const	RenderingPaths	ALL		script
 acacia-render	Acacia.Engine	const	RenderingPaths	NONE		script
 acacia-render	Acacia.Engine	data_enum	ColorVisionError			script
@@ -8049,6 +8047,7 @@ acacia-render	Acacia.Engine	enum	CameraSourceKind			script
 acacia-render	Acacia.Engine	enum	ColorVisionDeficiency			script
 acacia-render	Acacia.Engine	enum	ColorVisionMode			script
 acacia-render	Acacia.Engine	enum	ExposureMode			script
+acacia-render	Acacia.Engine	enum	Material			script
 acacia-render	Acacia.Engine	enum	MsaaSampleCount			script
 acacia-render	Acacia.Engine	enum	PrimitiveTopology			script
 acacia-render	Acacia.Engine	enum	RenderPassEvent			script
@@ -8059,8 +8058,6 @@ acacia-render	Acacia.Engine	field	CameraViewport	height		script
 acacia-render	Acacia.Engine	field	CameraViewport	width		script
 acacia-render	Acacia.Engine	field	CameraViewport	x		script
 acacia-render	Acacia.Engine	field	CameraViewport	y		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_bind_groups		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_bindings_per_bind_group		script
 acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_buffer_size		script
 acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_color_attachments		script
 acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_compute_invocations_per_workgroup		script
@@ -8069,22 +8066,10 @@ acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_compute_workgroup_siz
 acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_compute_workgroup_size_z		script
 acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_compute_workgroup_storage_size		script
 acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_compute_workgroups_per_dimension		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_sampled_textures_per_shader_stage		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_samplers_per_shader_stage		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_storage_buffer_binding_size		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_storage_buffers_per_shader_stage		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_storage_textures_per_shader_stage		script
 acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_texture_array_layers		script
 acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_texture_dimension_1d		script
 acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_texture_dimension_2d		script
 acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_texture_dimension_3d		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_uniform_buffer_binding_size		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_uniform_buffers_per_shader_stage		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_vertex_attributes		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_vertex_buffer_array_stride		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_vertex_buffers		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	min_storage_buffer_offset_alignment		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	min_uniform_buffer_offset_alignment		script
 acacia-render	Acacia.Engine	method	AcaciaRenderCamera	clear_mode	self	script
 acacia-render	Acacia.Engine	method	AcaciaRenderCamera	culling_mask	self	script
 acacia-render	Acacia.Engine	method	AcaciaRenderCamera	entity	self|fallible	script
@@ -8177,7 +8162,6 @@ acacia-render	Acacia.Engine	method	ComputePassBuilder	set_global_float	self|fall
 acacia-render	Acacia.Engine	method	ComputePassBuilder	set_global_matrix	self|fallible	script
 acacia-render	Acacia.Engine	method	ComputePassBuilder	set_global_texture	self|fallible	script
 acacia-render	Acacia.Engine	method	ComputePassBuilder	set_global_vector	self|fallible	script
-acacia-render	Acacia.Engine	method	ComputePassBuilder	set_keyword	self|fallible	script
 acacia-render	Acacia.Engine	method	ComputePassBuilder	write_buffer	self|fallible	script
 acacia-render	Acacia.Engine	method	ComputePassBuilder	write_texture	self|fallible	script
 acacia-render	Acacia.Engine	method	CullingParams	camera_entity	self|fallible	script
@@ -8215,14 +8199,7 @@ acacia-render	Acacia.Engine	method	ExposureMode	name	self	script
 acacia-render	Acacia.Engine	method	GraphBufferDesc	name	self	script
 acacia-render	Acacia.Engine	method	GraphBufferDesc	new	assoc	script
 acacia-render	Acacia.Engine	method	GraphBufferDesc	size	self	script
-acacia-render	Acacia.Engine	method	GraphBufferDesc	usage	self	script
-acacia-render	Acacia.Engine	method	GraphBufferDesc	with_usage	self	script
-acacia-render	Acacia.Engine	method	GraphBufferUsage	bits	self	script
-acacia-render	Acacia.Engine	method	GraphBufferUsage	contains	self	script
-acacia-render	Acacia.Engine	method	GraphBufferUsage	from_bits	assoc|fallible	script
-acacia-render	Acacia.Engine	method	GraphBufferUsage	intersection	self	script
-acacia-render	Acacia.Engine	method	GraphBufferUsage	is_empty	self	script
-acacia-render	Acacia.Engine	method	GraphBufferUsage	union	self	script
+acacia-render	Acacia.Engine	method	GraphBufferHandle	is_valid	self	script
 acacia-render	Acacia.Engine	method	GraphTextureDesc	clear_color	self|fallible	script
 acacia-render	Acacia.Engine	method	GraphTextureDesc	format	self	script
 acacia-render	Acacia.Engine	method	GraphTextureDesc	mip_levels	self	script
@@ -8234,6 +8211,7 @@ acacia-render	Acacia.Engine	method	GraphTextureDesc	with_clear_color	self	script
 acacia-render	Acacia.Engine	method	GraphTextureDesc	with_mip_levels	self	script
 acacia-render	Acacia.Engine	method	GraphTextureDesc	with_sample_count	self	script
 acacia-render	Acacia.Engine	method	GraphTextureDesc	with_size	self	script
+acacia-render	Acacia.Engine	method	GraphTextureHandle	is_valid	self	script
 acacia-render	Acacia.Engine	method	Graphics	brightness	self	script
 acacia-render	Acacia.Engine	method	Graphics	msaa_sample_count	self|fallible	script
 acacia-render	Acacia.Engine	method	Graphics	render_scale	self|fallible	script
@@ -8263,7 +8241,6 @@ acacia-render	Acacia.Engine	method	RasterPassBuilder	write_color	self|fallible	s
 acacia-render	Acacia.Engine	method	RasterPassBuilder	write_color_cleared	self|fallible	script
 acacia-render	Acacia.Engine	method	RasterPassBuilder	write_depth	self|fallible	script
 acacia-render	Acacia.Engine	method	RasterPassBuilder	write_depth_cleared	self|fallible	script
-acacia-render	Acacia.Engine	method	RenderBufferHandle	is_valid	self	script
 acacia-render	Acacia.Engine	method	RenderGraph	add_compute_pass	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	add_raster_pass	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	camera_color	self|fallible	script
@@ -8305,7 +8282,6 @@ acacia-render	Acacia.Engine	method	RenderStateBlock	with_depth_test	self	script
 acacia-render	Acacia.Engine	method	RenderStateBlock	with_depth_write	self	script
 acacia-render	Acacia.Engine	method	RenderStateBlock	with_double_sided	self	script
 acacia-render	Acacia.Engine	method	RenderStateBlock	with_stencil_reference	self	script
-acacia-render	Acacia.Engine	method	RenderTextureHandle	is_valid	self	script
 acacia-render	Acacia.Engine	method	RendererListDesc	culling_mask	self|fallible	script
 acacia-render	Acacia.Engine	method	RendererListDesc	culling_results	self|fallible	script
 acacia-render	Acacia.Engine	method	RendererListDesc	new	assoc	script
@@ -8380,21 +8356,20 @@ acacia-render	Acacia.Engine	struct	CullingResults			script
 acacia-render	Acacia.Engine	struct	DrawMeshDesc			script
 acacia-render	Acacia.Engine	struct	EnvironmentEffects			script
 acacia-render	Acacia.Engine	struct	GraphBufferDesc			script
-acacia-render	Acacia.Engine	struct	GraphBufferUsage			script
+acacia-render	Acacia.Engine	struct	GraphBufferHandle			script
 acacia-render	Acacia.Engine	struct	GraphTextureDesc			script
+acacia-render	Acacia.Engine	struct	GraphTextureHandle			script
 acacia-render	Acacia.Engine	struct	Graphics			script
-acacia-render	Acacia.Engine	struct	GraphicsDeviceLimits		pub_fields=max_texture_dimension_1d,max_texture_dimension_2d,max_texture_dimension_3d,max_texture_array_layers,max_bind_groups,max_bindings_per_bind_group,max_sampled_textures_per_shader_stage,max_samplers_per_shader_stage,max_storage_buffers_per_shader_stage,max_storage_textures_per_shader_stage,max_uniform_buffers_per_shader_stage,max_uniform_buffer_binding_size,max_storage_buffer_binding_size,min_uniform_buffer_offset_alignment,min_storage_buffer_offset_alignment,max_buffer_size,max_vertex_buffers,max_vertex_attributes,max_vertex_buffer_array_stride,max_color_attachments,max_compute_workgroup_storage_size,max_compute_workgroup_size_x,max_compute_workgroup_size_y,max_compute_workgroup_size_z,max_compute_invocations_per_workgroup,max_compute_workgroups_per_dimension	script
+acacia-render	Acacia.Engine	struct	GraphicsDeviceLimits		pub_fields=max_texture_dimension_1d,max_texture_dimension_2d,max_texture_dimension_3d,max_texture_array_layers,max_buffer_size,max_color_attachments,max_compute_workgroup_storage_size,max_compute_workgroup_size_x,max_compute_workgroup_size_y,max_compute_workgroup_size_z,max_compute_invocations_per_workgroup,max_compute_workgroups_per_dimension	script
 acacia-render	Acacia.Engine	struct	MaterialInstance			script
 acacia-render	Acacia.Engine	struct	MaterialPassTag			script
 acacia-render	Acacia.Engine	struct	RasterPassBuilder			script
-acacia-render	Acacia.Engine	struct	RenderBufferHandle			script
 acacia-render	Acacia.Engine	struct	RenderGraph			script
 acacia-render	Acacia.Engine	struct	RenderGraphContext			script
 acacia-render	Acacia.Engine	struct	RenderPipelineEvent			script
 acacia-render	Acacia.Engine	struct	RenderPipelineEvents			script
 acacia-render	Acacia.Engine	struct	RenderStateBlock			script
 acacia-render	Acacia.Engine	struct	RenderTexture			script
-acacia-render	Acacia.Engine	struct	RenderTextureHandle			script
 acacia-render	Acacia.Engine	struct	RendererListDesc			script
 acacia-render	Acacia.Engine	struct	RenderingPaths			script
 acacia-render	Acacia.Engine	struct	ScreenSize			script
@@ -8448,10 +8423,10 @@ acacia-render	Acacia.Engine	variant	PrimitiveTopology	TriangleStrip	unit	script
 acacia-render	Acacia.Engine	variant	RenderGraphError	CyclicDependency	unit	script
 acacia-render	Acacia.Engine	variant	RenderGraphError	DepthResolveUnavailable	data	script
 acacia-render	Acacia.Engine	variant	RenderGraphError	DuplicateResource	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	ForeignInput	unit	script
 acacia-render	Acacia.Engine	variant	RenderGraphError	ForeignKernel	unit	script
 acacia-render	Acacia.Engine	variant	RenderGraphError	GpuFailure	data	script
 acacia-render	Acacia.Engine	variant	RenderGraphError	IncompatibleTarget	data	script
-acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidBufferUsage	unit	script
 acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidColor	unit	script
 acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidDepth	data	script
 acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidDimensions	data	script
@@ -8809,7 +8784,6 @@ acacia-render3d	Acacia.Engine	enum	CloudQuality			script
 acacia-render3d	Acacia.Engine	enum	ExposureMetering			script
 acacia-render3d	Acacia.Engine	enum	GlobalIllumination			script
 acacia-render3d	Acacia.Engine	enum	InstanceSpace			script
-acacia-render3d	Acacia.Engine	enum	MeshKind			script
 acacia-render3d	Acacia.Engine	enum	SkyEnvironmentUpdate			script
 acacia-render3d	Acacia.Engine	field	CameraLens	aperture		script
 acacia-render3d	Acacia.Engine	field	CameraLens	blade_count		script
@@ -9002,9 +8976,6 @@ acacia-render3d	Acacia.Engine	method	MeshData	generate_normals	assoc|fallible	sc
 acacia-render3d	Acacia.Engine	method	MeshFilter	mesh	self	script
 acacia-render3d	Acacia.Engine	method	MeshFilter	set_mesh	self	script
 acacia-render3d	Acacia.Engine	method	MeshFilter	with_mesh	self	script
-acacia-render3d	Acacia.Engine	method	MeshRef	is_nil	self	script
-acacia-render3d	Acacia.Engine	method	MeshRef	kind	self|fallible	script
-acacia-render3d	Acacia.Engine	method	MeshRef	nil	assoc	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	global_illumination	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	lightmap_scale	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	material	self	script
@@ -9048,7 +9019,6 @@ acacia-render3d	Acacia.Engine	struct	MaterialOverrides			script
 acacia-render3d	Acacia.Engine	struct	MaterialPropertyKey			script
 acacia-render3d	Acacia.Engine	struct	MeshData		pub_fields=positions,indices,normals,uvs,colors,tangents	script
 acacia-render3d	Acacia.Engine	struct	MeshFilter			script
-acacia-render3d	Acacia.Engine	struct	MeshRef			script
 acacia-render3d	Acacia.Engine	struct	MeshRenderer			script
 acacia-render3d	Acacia.Engine	struct	RuntimeMesh			script
 acacia-render3d	Acacia.Engine	struct	SkinnedMeshRenderer			script
@@ -9091,8 +9061,6 @@ acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	PropertyKindMismatch
 acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	SeveralRenderers	unit	script
 acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	TooManyOverrides	unit	script
 acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	UnknownProperty	data	script
-acacia-render3d	Acacia.Engine	variant	MeshKind	Asset	unit	script
-acacia-render3d	Acacia.Engine	variant	MeshKind	Runtime	unit	script
 acacia-render3d	Acacia.Engine	variant	ProjectionType	Orthographic	data	script
 acacia-render3d	Acacia.Engine	variant	ProjectionType	Perspective	data	script
 acacia-render3d	Acacia.Engine	variant	RuntimeMeshError	ChannelLengthMismatch	data	script

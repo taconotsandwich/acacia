@@ -58,7 +58,7 @@ internal sealed class RecordingPipeline : AcaciaRenderPipeline
                     graph.AddRasterPass("csharp_custom_clear", pass =>
                     {
                         pass.WriteColor(output);
-                        pass.Clear(new ClearDesc { Color = Color.Blue });
+                        pass.Clear(new ClearDesc { Color = Color.Blue.ToLinear() });
                     });
                 }
             );

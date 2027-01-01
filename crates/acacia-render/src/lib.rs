@@ -136,8 +136,8 @@ pub use pipeline_events::{
 pub use plugin::RenderCorePlugin;
 pub use render_graph::{
     BlitDesc, BlurDesc, ClearDesc, ComputeDispatchDesc, ComputePassBuilder, DrawMeshDesc, GraphBufferDesc,
-    GraphBufferUsage, GraphTextureDesc, GraphTextureSize, PrimitiveTopology, RasterPassBuilder, RenderBufferHandle,
-    RenderGraph, RenderGraphContext, RenderSortCriteria, RenderStateBlock, RenderTextureHandle, RendererListDesc,
+    GraphBufferHandle, GraphTextureDesc, GraphTextureHandle, GraphTextureSize, PrimitiveTopology, RasterPassBuilder,
+    RenderGraph, RenderGraphContext, RenderSortCriteria, RenderStateBlock, RendererListDesc,
 };
 pub use render_texture_asset::TargetTextureError;
 pub use resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};

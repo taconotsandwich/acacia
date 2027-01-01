@@ -37,7 +37,7 @@ public sealed class AcaciaMotionBlurFeatureAsset : AcaciaRenderFeature3DAsset
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.MotionBlur;
-    public override string DisplayName => "Motion Blur";
+    public override string Name => "Motion Blur";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[]

@@ -8,5 +8,5 @@ namespace Acacia.Engine.Post;
 public sealed class AcaciaCompositeFeatureAsset : AcaciaRenderFeatureAsset
 {
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Composite;
-    public override string DisplayName => "Composite";
+    public override string Name => "Composite";
 }

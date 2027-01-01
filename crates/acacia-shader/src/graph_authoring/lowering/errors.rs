@@ -27,6 +27,7 @@ pub(crate) fn compile_failure(error: CompileError, lowered: &LoweredGraph) -> Gr
         CompileError::Validation(_) => "shader.compile.validation",
         CompileError::Preprocess(_) => "shader.compile.preprocess",
         CompileError::NagaValidation(_) => "shader.compile.wgsl",
+        CompileError::MaterialInputs(_) => "shader.compile.material_inputs",
     };
     let mut diagnostic = GraphDiagnostic::error(code, error.to_string());
     if let Some(element) = compile_error_element(&error, lowered) {
@@ -72,7 +73,8 @@ fn compile_error_element(error: &CompileError, lowered: &LoweredGraph) -> Option
         | CompileError::InvalidSwizzle(_)
         | CompileError::Validation(_)
         | CompileError::Preprocess(_)
-        | CompileError::NagaValidation(_) => None,
+        | CompileError::NagaValidation(_)
+        | CompileError::MaterialInputs(_) => None,
     }
 }
 

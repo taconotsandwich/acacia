@@ -6,14 +6,14 @@ use std::sync::Arc;
 
 use acacia_app::{SortLayer, SortOrder};
 use acacia_binary::Value;
-use acacia_core::{AssetId, Matrix4x4, ShadowCastingMode};
+use acacia_core::engine::{MeshRefParts, mesh_ref_from_parts, mesh_ref_parts};
+use acacia_core::{AssetId, Matrix4x4, MeshRef, ShadowCastingMode};
 use acacia_derive::Component;
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
 use acacia_node::{DescriptorField, NodeComponentRegistry, NodeError};
 
 use crate::components::MaterialId;
-use crate::mesh_ref::{MeshRef, MeshRefParts};
 use crate::runtime_mesh::RuntimeMeshHandle;
 use acacia_node::node_component::reject_legacy_casts_shadows;
 
@@ -178,13 +178,13 @@ impl InstancedMeshRenderer {
     /// [`crate::RuntimeMesh`], or [`MeshRef::nil()`].
     pub fn mesh(&self) -> MeshRef {
         if let Some(handle) = self.runtime_mesh {
-            return MeshRef::from_parts(MeshRefParts::Runtime(handle.value()));
+            return mesh_ref_from_parts(MeshRefParts::Runtime(handle.value()));
         }
         let id = self.mesh.id();
         if id == AssetId::NIL {
             MeshRef::nil()
         } else {
-            MeshRef::from_parts(MeshRefParts::Asset(id))
+            mesh_ref_from_parts(MeshRefParts::Asset(id))
         }
     }
 
@@ -388,7 +388,7 @@ pub(crate) fn apply_set_material(target: &mut InstancedMeshRenderer, material: M
 
 /// Infallible apply for [`InstancedMeshRenderer::set_mesh`].
 pub(crate) fn apply_set_mesh(target: &mut InstancedMeshRenderer, mesh: MeshRef) {
-    match mesh.parts() {
+    match mesh_ref_parts(mesh) {
         MeshRefParts::Nil => {
             target.mesh = Handle::new(AssetId::NIL);
             target.runtime_mesh = None;

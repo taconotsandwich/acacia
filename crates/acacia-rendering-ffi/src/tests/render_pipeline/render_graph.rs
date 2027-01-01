@@ -8,8 +8,7 @@ use acacia_render::engine::{
     wrap_rhi_graph, wrap_rhi_graph_with_history,
 };
 use acacia_render::{
-    AcaciaRenderCamera, AcaciaRenderer, CameraClearMode, CameraSourceKind, CameraViewport, GraphBufferUsage,
-    RenderGraphError,
+    AcaciaRenderCamera, AcaciaRenderer, CameraClearMode, CameraSourceKind, CameraViewport, RenderGraphError,
 };
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -186,15 +185,7 @@ fn render_graph_context_and_resource_exports_round_trip() {
         let buf_name = b"temp_buf";
         let (status, temp_buf) = out_value(|out| {
             // SAFETY: valid UTF-8 byte slice.
-            unsafe {
-                acacia_render_graph_create_buffer(
-                    buf_name.as_ptr(),
-                    buf_name.len() as i32,
-                    256,
-                    GraphBufferUsage::STORAGE.bits(),
-                    out,
-                )
-            }
+            unsafe { acacia_render_graph_create_buffer(buf_name.as_ptr(), buf_name.len() as i32, 256, out) }
         });
         assert_eq!(status, StatusCode::Ok);
         assert_ne!(temp_buf, 0);
@@ -231,8 +222,16 @@ fn render_graph_context_and_resource_exports_round_trip() {
             assert_eq!(acacia_raster_pass_begin(b"custom_raster".as_ptr(), 13), StatusCode::Ok);
             assert_eq!(acacia_raster_pass_read_texture(hist), StatusCode::Ok);
             assert_eq!(
-                acacia_raster_pass_write_color_cleared(temp_tex, 0.1, 0.2, 0.3, 1.0),
+                acacia_raster_pass_write_color_cleared(temp_tex, 0.1, 12.0, 0.3, 1.0),
                 StatusCode::Ok
+            );
+            assert_eq!(
+                acacia_raster_pass_write_color_cleared(temp_tex, 0.1, f32::NAN, 0.3, 1.0),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(
+                acacia_render_graph_last_error_code(),
+                render_graph_error_code(&RenderGraphError::InvalidColor) as i32
             );
             assert_eq!(acacia_raster_pass_read_buffer(temp_buf), StatusCode::Ok);
             assert_eq!(
@@ -269,7 +268,7 @@ fn render_graph_context_and_resource_exports_round_trip() {
                 acacia_raster_pass_draw_renderer_list(
                     b"opaque".as_ptr(),
                     6,
-                    1,
+                    0,
                     1,
                     0xFF,
                     std::ptr::null(),
@@ -293,7 +292,7 @@ fn render_graph_context_and_resource_exports_round_trip() {
                 acacia_raster_pass_draw_renderer_list(
                     b"opaque".as_ptr(),
                     6,
-                    1,
+                    0,
                     0,
                     0,
                     std::ptr::null(),
@@ -316,7 +315,7 @@ fn render_graph_context_and_resource_exports_round_trip() {
                 acacia_raster_pass_draw_renderer_list(
                     b"opaque".as_ptr(),
                     6,
-                    1,
+                    0,
                     0,
                     0,
                     std::ptr::null(),
@@ -337,18 +336,19 @@ fn render_graph_context_and_resource_exports_round_trip() {
             );
             let mesh_id = AssetId::new();
             let mat_id = AssetId::new();
-            assert_eq!(
-                acacia_raster_pass_draw_mesh(
-                    acacia_core::engine::asset_id_as_bytes(&mesh_id).as_ptr(),
-                    acacia_core::engine::asset_id_as_bytes(&mat_id).as_ptr(),
-                    mat.as_ptr(),
-                    0,
-                    0,
-                    2,
-                    3,
-                ),
-                StatusCode::Ok
-            );
+            let runtime_mesh = 1_u64 << 32;
+            let draw_mesh = |kind, handle, mesh_id: *const u8, material: *const u8| {
+                acacia_raster_pass_draw_mesh(kind, handle, mesh_id, material, mat.as_ptr(), 0, 0, 2, 0)
+            };
+            let mesh_bytes = acacia_core::engine::asset_id_as_bytes(&mesh_id).as_ptr();
+            let material_bytes = acacia_core::engine::asset_id_as_bytes(&mat_id).as_ptr();
+            let none = std::ptr::null();
+            assert_eq!(draw_mesh(1, 0, mesh_bytes, material_bytes), StatusCode::Ok);
+            assert_eq!(draw_mesh(2, runtime_mesh, none, material_bytes), StatusCode::Ok);
+            assert_eq!(draw_mesh(0, 0, none, material_bytes), StatusCode::InvalidHandle);
+            assert_eq!(draw_mesh(1, 0, mesh_bytes, none), StatusCode::InvalidHandle);
+            assert_eq!(draw_mesh(2, 0, none, material_bytes), StatusCode::InvalidArgument);
+            assert_eq!(draw_mesh(9, 0, none, material_bytes), StatusCode::InvalidArgument);
             assert_eq!(acacia_raster_pass_end(), StatusCode::Ok);
 
             // Compute pass: dispatch + buffer write + rollback on abort.
@@ -359,8 +359,32 @@ fn render_graph_context_and_resource_exports_round_trip() {
             assert_eq!(acacia_compute_pass_read_texture(temp_tex), StatusCode::Ok);
             assert_eq!(acacia_compute_pass_write_buffer(temp_buf), StatusCode::Ok);
             assert_eq!(acacia_compute_pass_allow_pass_culling(0), StatusCode::Ok);
+            assert_eq!(acacia_compute_pass_set_global_float(77, 0, 1.5), StatusCode::Ok);
+            assert_eq!(
+                acacia_compute_pass_set_global_float(77, 0, f32::NAN),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(
+                acacia_compute_pass_set_global_vector(77, 1, 1.0, 0.5, 0.25, 1.0),
+                StatusCode::Ok
+            );
+            assert_eq!(
+                acacia_compute_pass_set_global_matrix(77, 2, mat.as_ptr()),
+                StatusCode::Ok
+            );
+            assert_eq!(acacia_compute_pass_set_global_texture(77, 3, temp_tex), StatusCode::Ok);
             assert_eq!(acacia_compute_pass_dispatch(77, 77, 0, 4, 2, 1), StatusCode::Ok);
             assert_eq!(acacia_compute_pass_end(), StatusCode::Ok);
+
+            // An input of a shader that the pass does not dispatch.
+            assert_eq!(acacia_compute_pass_begin(b"foreign_input".as_ptr(), 13), StatusCode::Ok);
+            assert_eq!(acacia_compute_pass_set_global_float(78, 0, 1.5), StatusCode::Ok);
+            assert_eq!(acacia_compute_pass_dispatch(77, 77, 0, 4, 2, 1), StatusCode::Ok);
+            assert_eq!(acacia_compute_pass_end(), StatusCode::InvalidArgument);
+            assert_eq!(
+                acacia_render_graph_last_error_code(),
+                render_graph_error_code(&RenderGraphError::ForeignInput) as i32
+            );
 
             // Invalid handle records exact RenderGraphError code.
             assert_eq!(acacia_raster_pass_begin(b"bad_pass".as_ptr(), 8), StatusCode::Ok);

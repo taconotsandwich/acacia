@@ -121,7 +121,7 @@ public sealed class AcaciaShadowFeatureAsset : AcaciaRenderFeature3DAsset
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Shadow;
-    public override string DisplayName => "Shadow Maps";
+    public override string Name => "Shadow Maps";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[]

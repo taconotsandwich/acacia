@@ -2,9 +2,9 @@ use acacia_core::engine::ToGlam;
 mod compute;
 mod filters;
 
-use acacia_core::{Color, Matrix4x4, Vector4};
+use acacia_core::{AssetRef, Matrix4x4, Vector4};
 pub use compute::ComputePassBuilder;
-pub(crate) use filters::to_rhi_color;
+pub(crate) use filters::finite_rhi_color;
 use filters::{clone_depth_access, execute_blit, push_unique, record_blur_axis, validate_depth, validate_param_name};
 
 use std::any::Any;
@@ -13,11 +13,12 @@ use acacia_rhi::TextureFormat as RhiTextureFormat;
 
 use crate::error::RenderGraphError;
 use crate::filters::{BlurAxis, FilterGpuCell, FilterUniformSlot};
+use crate::material::Material;
 use crate::resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 
 use super::descriptors::{BlitDesc, BlurDesc, ClearDesc, DrawMeshDesc, RendererListDesc};
 use super::graph::RenderGraph;
-use super::handles::{RenderBufferHandle, RenderTextureHandle};
+use super::handles::{GraphBufferHandle, GraphTextureHandle};
 use super::hooks::{
     PassGlobals, PassKeywords, RenderGraphDrawMeshInvocation, RenderGraphMaterialExecutor,
     RenderGraphRendererListInvocation,
@@ -27,8 +28,8 @@ pub(crate) enum RasterOp {
     Blit {
         source: VirtualResourceId,
         destination: VirtualResourceId,
-        tint: Color,
-        material: Option<acacia_core::AssetId>,
+        tint: Vector4,
+        material: Option<AssetRef<Material>>,
         pass_index: u32,
     },
     Blur {
@@ -85,43 +86,44 @@ impl<'g> RasterPassBuilder<'g> {
     }
 
     /// Declare that this pass samples `handle`.
-    pub fn read_texture(&mut self, handle: RenderTextureHandle) -> Result<(), RenderGraphError> {
+    pub fn read_texture(&mut self, handle: GraphTextureHandle) -> Result<(), RenderGraphError> {
         let id = self.graph.validate_texture_handle(handle)?;
         push_unique(&mut self.texture_reads, id);
         Ok(())
     }
 
     /// Declare that this pass renders into color attachment `handle` without clearing it.
-    pub fn write_color(&mut self, handle: RenderTextureHandle) -> Result<(), RenderGraphError> {
+    pub fn write_color(&mut self, handle: GraphTextureHandle) -> Result<(), RenderGraphError> {
         let id = self.graph.validate_color_texture_handle(handle)?;
         self.record_color_write(id, None);
         Ok(())
     }
 
     /// Declare that this pass renders into color attachment `handle`, clearing it to `color`,
-    /// which is linear and not sRGB.
-    pub fn write_color_cleared(&mut self, handle: RenderTextureHandle, color: Color) -> Result<(), RenderGraphError> {
+    /// whose numbers are linear and may exceed `1`.
+    pub fn write_color_cleared(&mut self, handle: GraphTextureHandle, color: Vector4) -> Result<(), RenderGraphError> {
+        let color = finite_rhi_color(color)?;
         let id = self.graph.validate_color_texture_handle(handle)?;
-        self.record_color_write(id, Some(to_rhi_color(color)));
+        self.record_color_write(id, Some(color));
         Ok(())
     }
 
     /// Declare that this pass depth-tests against `handle` without modifying it.
-    pub fn read_depth(&mut self, handle: RenderTextureHandle) -> Result<(), RenderGraphError> {
+    pub fn read_depth(&mut self, handle: GraphTextureHandle) -> Result<(), RenderGraphError> {
         let id = self.graph.validate_depth_texture_handle(handle)?;
         self.depth = Some(DepthAccess::Read(id));
         Ok(())
     }
 
     /// Declare that this pass writes to depth attachment `handle`.
-    pub fn write_depth(&mut self, handle: RenderTextureHandle) -> Result<(), RenderGraphError> {
+    pub fn write_depth(&mut self, handle: GraphTextureHandle) -> Result<(), RenderGraphError> {
         let id = self.graph.validate_depth_texture_handle(handle)?;
         self.depth = Some(DepthAccess::Write { id, clear: None });
         Ok(())
     }
 
     /// Declare that this pass clears depth attachment `handle` to `depth` and writes to it.
-    pub fn write_depth_cleared(&mut self, handle: RenderTextureHandle, depth: f32) -> Result<(), RenderGraphError> {
+    pub fn write_depth_cleared(&mut self, handle: GraphTextureHandle, depth: f32) -> Result<(), RenderGraphError> {
         validate_depth(depth)?;
         let id = self.graph.validate_depth_texture_handle(handle)?;
         self.depth = Some(DepthAccess::Write { id, clear: Some(depth) });
@@ -129,14 +131,14 @@ impl<'g> RasterPassBuilder<'g> {
     }
 
     /// Declare that this pass reads buffer `handle`.
-    pub fn read_buffer(&mut self, handle: RenderBufferHandle) -> Result<(), RenderGraphError> {
+    pub fn read_buffer(&mut self, handle: GraphBufferHandle) -> Result<(), RenderGraphError> {
         let id = self.graph.validate_buffer_handle(handle)?;
         push_unique(&mut self.buffer_reads, id);
         Ok(())
     }
 
     /// Declare that this pass writes buffer `handle`.
-    pub fn write_buffer(&mut self, handle: RenderBufferHandle) -> Result<(), RenderGraphError> {
+    pub fn write_buffer(&mut self, handle: GraphBufferHandle) -> Result<(), RenderGraphError> {
         let id = self.graph.validate_buffer_handle(handle)?;
         push_unique(&mut self.buffer_writes, id);
         Ok(())
@@ -148,7 +150,7 @@ impl<'g> RasterPassBuilder<'g> {
         if !value.is_finite() {
             return Err(RenderGraphError::InvalidParameterValue { name: name.to_owned() });
         }
-        self.globals.set_float(name, value);
+        self.globals.set_float(name.to_owned(), value);
         Ok(())
     }
 
@@ -158,7 +160,7 @@ impl<'g> RasterPassBuilder<'g> {
         if !value.is_finite() {
             return Err(RenderGraphError::InvalidParameterValue { name: name.to_owned() });
         }
-        self.globals.set_vector(name, value.to_glam());
+        self.globals.set_vector(name.to_owned(), value.to_glam());
         Ok(())
     }
 
@@ -168,16 +170,16 @@ impl<'g> RasterPassBuilder<'g> {
         if !value.is_finite() {
             return Err(RenderGraphError::InvalidParameterValue { name: name.to_owned() });
         }
-        self.globals.set_matrix(name, value.to_glam());
+        self.globals.set_matrix(name.to_owned(), value.to_glam());
         Ok(())
     }
 
     /// Bind a per-pass sampled texture global and register it as a pass read.
-    pub fn set_global_texture(&mut self, name: &str, texture: RenderTextureHandle) -> Result<(), RenderGraphError> {
+    pub fn set_global_texture(&mut self, name: &str, texture: GraphTextureHandle) -> Result<(), RenderGraphError> {
         validate_param_name(name)?;
         let id = self.graph.validate_texture_handle(texture)?;
         push_unique(&mut self.texture_reads, id);
-        self.globals.set_texture(name, id);
+        self.globals.set_texture(name.to_owned(), id);
         Ok(())
     }
 
@@ -195,6 +197,9 @@ impl<'g> RasterPassBuilder<'g> {
 
     /// Clear the pass's declared color and/or depth attachments at pass start.
     pub fn clear(&mut self, desc: ClearDesc) -> Result<(), RenderGraphError> {
+        if let Some(color) = desc.color() {
+            finite_rhi_color(color)?;
+        }
         if let Some(depth) = desc.depth() {
             validate_depth(depth)?;
         }
@@ -216,6 +221,7 @@ impl<'g> RasterPassBuilder<'g> {
 
     /// Record a fullscreen texture blit (optionally tinted or shaded with a material).
     pub fn blit(&mut self, desc: BlitDesc) -> Result<(), RenderGraphError> {
+        finite_rhi_color(desc.tint())?;
         let source = self.graph.validate_color_texture_handle(desc.source())?;
         let destination = self.graph.validate_color_texture_handle(desc.destination())?;
         if source == destination {
@@ -285,7 +291,7 @@ impl<'g> RasterPassBuilder<'g> {
 
     /// Record a single mesh draw call.
     pub fn draw_mesh(&mut self, desc: DrawMeshDesc) -> Result<(), RenderGraphError> {
-        if desc.mesh() == acacia_core::AssetId::NIL || desc.material() == acacia_core::AssetId::NIL {
+        if desc.mesh().is_nil() || desc.material().is_nil() {
             return Err(RenderGraphError::InvalidHandle);
         }
         if !desc.transform().is_finite() {
@@ -319,7 +325,7 @@ impl<'g> RasterPassBuilder<'g> {
                         reason: "clear color requires at least one color output on the pass",
                     });
                 }
-                let rhi_color = to_rhi_color(color);
+                let rhi_color = finite_rhi_color(color)?;
                 for (_, existing_clear) in &mut self.color_writes {
                     if existing_clear.is_none() {
                         *existing_clear = Some(rhi_color);

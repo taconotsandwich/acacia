@@ -9,6 +9,8 @@ pub mod engine;
 pub mod error;
 mod library_codec;
 mod lit_sprite;
+#[cfg(feature = "authoring")]
+mod material_inputs;
 // Build-time graph compiler, its private lowering IR and what it reflects.
 // All stay behind the explicit authoring feature so runtime/default users do
 // not depend on graph sources.
@@ -23,6 +25,8 @@ mod graph_reflection;
 pub mod preprocessor;
 #[cfg(feature = "authoring")]
 pub mod registry;
+#[cfg(feature = "authoring")]
+mod reserved_names;
 pub mod script;
 #[cfg(feature = "authoring")]
 pub mod source_map;
@@ -30,9 +34,16 @@ pub mod source_map;
 pub mod source_provider;
 mod target_pipelines;
 pub mod variant_cache;
+#[cfg(feature = "authoring")]
+mod wgsl_text;
 
 /// The supported version of the baked shader asset header.
 pub const SHADER_ASSET_VERSION: u32 = 0;
+
+/// The uniform member that holds the alpha a surface is cut off at.
+pub const MATERIAL_ALPHA_CUTOFF_FIELD: &str = "_acacia_alpha_cutoff";
+/// The uniform member that says whether a surface is lit from both sides.
+pub const MATERIAL_DOUBLE_SIDED_FIELD: &str = "_acacia_double_sided";
 
 #[cfg(feature = "compute")]
 pub use asset::ComputePackageError;
@@ -56,6 +67,10 @@ pub use graph_reflection::{
 pub use library_codec::{EMPTY_SHADER_LIBRARY, ShaderLibraryCodecError};
 pub use lit_sprite::LitSpriteCoverage;
 #[cfg(feature = "authoring")]
+pub use material_inputs::{
+    AuthoredMaterialBinding, MaterialInputError, MaterialInputType, MaterialInputs, refuse_authored_material_bindings,
+};
+#[cfg(feature = "authoring")]
 pub use preprocessor::{PreprocessOutput, preprocess};
 #[cfg(feature = "authoring")]
 pub use registry::{
@@ -68,6 +83,8 @@ pub use source_map::{SourceMap, SourceMapping};
 pub use source_provider::{InMemorySourceProvider, ShaderSourceProvider};
 pub use target_pipelines::{PipelineBatch, TargetPipelines};
 pub use variant_cache::{ShaderLibrary, ShaderLibraryError, ShaderVariantCache, VariantKey};
+#[cfg(feature = "authoring")]
+pub use wgsl_text::without_comments;
 
 use std::sync::Arc;
 

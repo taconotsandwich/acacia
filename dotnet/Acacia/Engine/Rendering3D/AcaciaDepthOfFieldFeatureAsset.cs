@@ -30,7 +30,7 @@ public sealed class AcaciaDepthOfFieldFeatureAsset : AcaciaRenderFeature3DAsset
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.DepthOfField;
-    public override string DisplayName => "Depth of Field";
+    public override string Name => "Depth of Field";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[] { Setting(nameof(_maxBlurRadius), MaxBlurRadius) };

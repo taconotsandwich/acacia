@@ -1,8 +1,9 @@
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetId;
+use acacia_core::MeshRef;
 use acacia_core::ShadowCastingMode;
-use acacia_render3d::engine::{mesh_ref_from_wire, mesh_ref_to_wire};
-use acacia_render3d::{MaterialId, MeshFilter, MeshRef, MeshRenderer};
+use acacia_core::engine::{mesh_ref_from_wire, mesh_ref_to_wire};
+use acacia_render3d::{MaterialId, MeshFilter, MeshRenderer};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 

@@ -5,9 +5,9 @@ namespace Acacia.Engine.Rendering;
 /// <summary>Primitive assembly topology for <see cref="DrawMeshDesc"/>.</summary>
 public enum PrimitiveTopology : byte
 {
-    PointList = 0,
-    LineList = 1,
-    LineStrip = 2,
-    TriangleList = 3,
-    TriangleStrip = 4,
+    TriangleList = 0,
+    TriangleStrip = 1,
+    LineList = 2,
+    LineStrip = 3,
+    PointList = 4,
 }

@@ -166,7 +166,8 @@ fn the_3d_renderer_draws_opaque_and_transparent_passes_and_skips_other_tags() {
 
 #[test]
 fn surface_system_words_are_protected_from_runtime_property_overrides() {
-    use acacia_render::material::{MATERIAL_ALPHA_CUTOFF_FIELD, MaterialSystemUniforms};
+    use acacia_render::material::MaterialSystemUniforms;
+    use acacia_shader::MATERIAL_ALPHA_CUTOFF_FIELD;
     let mut asset = keyed_asset();
     let shader = Arc::make_mut(&mut asset.shader);
     shader.uniform_size = 32;

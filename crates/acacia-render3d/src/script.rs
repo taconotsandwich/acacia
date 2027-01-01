@@ -20,8 +20,6 @@ pub use crate::MaterialOverrides;
 pub use crate::MaterialPropertyKey;
 pub use crate::MeshData;
 pub use crate::MeshFilter;
-pub use crate::MeshKind;
-pub use crate::MeshRef;
 pub use crate::MeshRenderer;
 pub use crate::ProjectionType;
 pub use crate::RuntimeMesh;

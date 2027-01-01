@@ -251,13 +251,6 @@ pub(super) fn project_box(app: &mut App, tint: Color) -> acacia_core::Entity {
         format!(
             r#"#import "{SURFACE_SHADER_IMPORT}"
 
-struct Material {{
-    tint: vec4<f32>,
-}}
-
-@group(3) @binding(0)
-var<uniform> material: Material;
-
 @vertex
 fn vs_surface(
     input: AcaciaSurfaceVertexInput,

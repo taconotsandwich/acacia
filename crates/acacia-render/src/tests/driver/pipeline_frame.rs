@@ -9,7 +9,7 @@ use crate::engine::{NativeRenderFeature, with_rhi_and_world};
 use crate::error::RenderGraphError;
 use crate::feature::RenderPassEvent;
 use crate::frame_target::{FrameTargetDescriptor, FrameTargetKind};
-use crate::render_graph::{ClearDesc, RenderGraph, RenderGraphContext, RenderTextureHandle};
+use crate::render_graph::{ClearDesc, GraphTextureHandle, RenderGraph, RenderGraphContext};
 use crate::script_feature::AcaciaRenderCamera;
 
 fn camera_desc(id: u32, kind: CameraSourceKind, is_main: bool) -> RenderOutputDescriptor {
@@ -186,7 +186,7 @@ impl AcaciaRenderPipeline for ExecuteGraphPipeline {
         *self.bad_graph_err.lock().unwrap() = frame
             .execute_graph(|graph, _ctx| {
                 graph.add_raster_pass("bad", |pass| {
-                    pass.write_color(RenderTextureHandle::INVALID)?;
+                    pass.write_color(GraphTextureHandle::INVALID)?;
                     Ok(())
                 })
             })
@@ -198,7 +198,7 @@ impl AcaciaRenderPipeline for ExecuteGraphPipeline {
             let output = graph.frame_output().ok_or(RenderGraphError::InvalidHandle)?;
             graph.add_raster_pass("custom_frame_clear", |pass| {
                 pass.write_color(output)?;
-                pass.clear(ClearDesc::new().with_color(Color::BLUE))?;
+                pass.clear(ClearDesc::new().with_color(Color::BLUE.to_linear()))?;
                 Ok(())
             })
         }));

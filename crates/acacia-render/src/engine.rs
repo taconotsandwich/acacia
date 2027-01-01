@@ -5,15 +5,15 @@ use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Color, Entity};
 use acacia_ecs::World;
 use acacia_gpu::{ComputeKernel, GpuError, GpuTextureId};
-use acacia_rhi::{BufferUsages, PrimitiveTopology as RhiPrimitiveTopology};
+use acacia_rhi::PrimitiveTopology as RhiPrimitiveTopology;
 
 use crate::camera::{CameraRef, CameraViewport, CameraViewportPixels};
 use crate::error::RenderGraphError;
 use crate::feature::RenderingPath;
 use crate::material::{MaterialInstance, MaterialInstanceTexture, MaterialShader, TextureSampler};
 use crate::render_graph::{
-    ComputeDispatchDesc, GraphBufferUsage, PrimitiveTopology, RenderBufferHandle, RenderGraph, RenderGraphContext,
-    RenderSortCriteria, RenderTextureHandle,
+    ComputeDispatchDesc, GraphBufferHandle, GraphTextureHandle, PrimitiveTopology, RenderGraph, RenderGraphContext,
+    RenderSortCriteria,
 };
 use crate::world_text::TextRenderer;
 
@@ -211,28 +211,28 @@ pub fn make_render_graph_context<'w>(desc: RenderGraphContextDesc, world: Option
     RenderGraphContext::standalone(desc, world)
 }
 
-/// Pack a [`RenderTextureHandle`] into its raw `u64` FFI representation.
-pub const fn texture_handle_to_raw(handle: RenderTextureHandle) -> u64 {
+/// Pack a [`GraphTextureHandle`] into its raw `u64` FFI representation.
+pub const fn texture_handle_to_raw(handle: GraphTextureHandle) -> u64 {
     handle.to_raw()
 }
 
-/// Unpack a [`RenderTextureHandle`] from its raw `u64` FFI representation.
-pub const fn texture_handle_from_raw(raw: u64) -> RenderTextureHandle {
-    RenderTextureHandle::from_raw(raw)
+/// Unpack a [`GraphTextureHandle`] from its raw `u64` FFI representation.
+pub const fn texture_handle_from_raw(raw: u64) -> GraphTextureHandle {
+    GraphTextureHandle::from_raw(raw)
 }
 
-/// Pack a [`RenderBufferHandle`] into its raw `u64` FFI representation.
-pub const fn buffer_handle_to_raw(handle: RenderBufferHandle) -> u64 {
+/// Pack a [`GraphBufferHandle`] into its raw `u64` FFI representation.
+pub const fn buffer_handle_to_raw(handle: GraphBufferHandle) -> u64 {
     handle.to_raw()
 }
 
-/// Unpack a [`RenderBufferHandle`] from its raw `u64` FFI representation.
-pub const fn buffer_handle_from_raw(raw: u64) -> RenderBufferHandle {
-    RenderBufferHandle::from_raw(raw)
+/// Unpack a [`GraphBufferHandle`] from its raw `u64` FFI representation.
+pub const fn buffer_handle_from_raw(raw: u64) -> GraphBufferHandle {
+    GraphBufferHandle::from_raw(raw)
 }
 
 /// Look up an existing named buffer in a [`RenderGraph`] for engine features.
-pub fn buffer_handle(graph: &RenderGraph, name: &str) -> Option<RenderBufferHandle> {
+pub fn buffer_handle(graph: &RenderGraph, name: &str) -> Option<GraphBufferHandle> {
     graph.buffer_handle(name)
 }
 
@@ -242,7 +242,7 @@ pub fn render_graph_import_texture(
     graph: &mut RenderGraph,
     name: &str,
     texture: u64,
-) -> Result<RenderTextureHandle, RenderGraphError> {
+) -> Result<GraphTextureHandle, RenderGraphError> {
     graph.import_texture_raw(name, texture)
 }
 
@@ -251,55 +251,28 @@ pub fn render_graph_import_buffer(
     graph: &mut RenderGraph,
     name: &str,
     buffer: u64,
-) -> Result<RenderBufferHandle, RenderGraphError> {
+) -> Result<GraphBufferHandle, RenderGraphError> {
     graph.import_buffer_raw(name, buffer)
 }
 
 /// Validate a texture handle against `graph` for immediate FFI boundary checks.
-pub fn validate_texture_handle(graph: &RenderGraph, handle: RenderTextureHandle) -> Result<(), RenderGraphError> {
+pub fn validate_texture_handle(graph: &RenderGraph, handle: GraphTextureHandle) -> Result<(), RenderGraphError> {
     graph.validate_texture_handle(handle).map(|_| ())
 }
 
 /// Validate a color texture handle against `graph` for immediate FFI boundary checks.
-pub fn validate_color_texture_handle(graph: &RenderGraph, handle: RenderTextureHandle) -> Result<(), RenderGraphError> {
+pub fn validate_color_texture_handle(graph: &RenderGraph, handle: GraphTextureHandle) -> Result<(), RenderGraphError> {
     graph.validate_color_texture_handle(handle).map(|_| ())
 }
 
 /// Validate a depth texture handle against `graph` for immediate FFI boundary checks.
-pub fn validate_depth_texture_handle(graph: &RenderGraph, handle: RenderTextureHandle) -> Result<(), RenderGraphError> {
+pub fn validate_depth_texture_handle(graph: &RenderGraph, handle: GraphTextureHandle) -> Result<(), RenderGraphError> {
     graph.validate_depth_texture_handle(handle).map(|_| ())
 }
 
 /// Validate a buffer handle against `graph` for immediate FFI boundary checks.
-pub fn validate_buffer_handle(graph: &RenderGraph, handle: RenderBufferHandle) -> Result<(), RenderGraphError> {
+pub fn validate_buffer_handle(graph: &RenderGraph, handle: GraphBufferHandle) -> Result<(), RenderGraphError> {
     graph.validate_buffer_handle(handle).map(|_| ())
-}
-
-/// Convert [`GraphBufferUsage`] flags into RHI [`BufferUsages`].
-pub fn graph_buffer_usage_to_rhi(usage: GraphBufferUsage) -> BufferUsages {
-    let mut out = BufferUsages::empty();
-    if usage.contains(GraphBufferUsage::STORAGE) {
-        out |= BufferUsages::STORAGE;
-    }
-    if usage.contains(GraphBufferUsage::UNIFORM) {
-        out |= BufferUsages::UNIFORM;
-    }
-    if usage.contains(GraphBufferUsage::VERTEX) {
-        out |= BufferUsages::VERTEX;
-    }
-    if usage.contains(GraphBufferUsage::INDEX) {
-        out |= BufferUsages::INDEX;
-    }
-    if usage.contains(GraphBufferUsage::INDIRECT) {
-        out |= BufferUsages::INDIRECT;
-    }
-    if usage.contains(GraphBufferUsage::COPY_SRC) {
-        out |= BufferUsages::COPY_SRC;
-    }
-    if usage.contains(GraphBufferUsage::COPY_DST) {
-        out |= BufferUsages::COPY_DST;
-    }
-    out
 }
 
 /// Convert [`PrimitiveTopology`] into RHI [`RhiPrimitiveTopology`].
@@ -316,11 +289,11 @@ pub const fn primitive_topology_to_rhi(topology: PrimitiveTopology) -> RhiPrimit
 /// Convert a raw `u8` discriminant into [`PrimitiveTopology`].
 pub const fn primitive_topology_from_u8(value: u8) -> Option<PrimitiveTopology> {
     match value {
-        0 => Some(PrimitiveTopology::PointList),
-        1 => Some(PrimitiveTopology::LineList),
-        2 => Some(PrimitiveTopology::LineStrip),
-        3 => Some(PrimitiveTopology::TriangleList),
-        4 => Some(PrimitiveTopology::TriangleStrip),
+        0 => Some(PrimitiveTopology::TriangleList),
+        1 => Some(PrimitiveTopology::TriangleStrip),
+        2 => Some(PrimitiveTopology::LineList),
+        3 => Some(PrimitiveTopology::LineStrip),
+        4 => Some(PrimitiveTopology::PointList),
         _ => None,
     }
 }
@@ -328,11 +301,11 @@ pub const fn primitive_topology_from_u8(value: u8) -> Option<PrimitiveTopology> 
 /// Convert a raw `u8` discriminant into [`RenderSortCriteria`].
 pub const fn render_sort_criteria_from_u8(value: u8) -> Option<RenderSortCriteria> {
     match value {
-        0 => Some(RenderSortCriteria::None),
-        1 => Some(RenderSortCriteria::CommonOpaque),
-        2 => Some(RenderSortCriteria::CommonTransparent),
-        3 => Some(RenderSortCriteria::FrontToBack),
-        4 => Some(RenderSortCriteria::BackToFront),
+        0 => Some(RenderSortCriteria::CommonOpaque),
+        1 => Some(RenderSortCriteria::CommonTransparent),
+        2 => Some(RenderSortCriteria::FrontToBack),
+        3 => Some(RenderSortCriteria::BackToFront),
+        4 => Some(RenderSortCriteria::None),
         _ => None,
     }
 }

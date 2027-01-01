@@ -1,6 +1,7 @@
 use acacia_app::RenderLayerMask;
 use acacia_core::engine::ToScript;
-use acacia_core::{AssetId, Color, Matrix4x4, Vector4};
+use acacia_core::engine::{MeshRefParts, mesh_ref_from_parts};
+use acacia_core::{AssetId, AssetRef, Matrix4x4, MeshRef, Vector4};
 use acacia_gpu::{GpuTextureId, TextureFormat};
 use acacia_rhi::LoadOp;
 use glam::Mat4;
@@ -14,13 +15,13 @@ use crate::error::RenderGraphError;
 use crate::material::MaterialPassTag;
 use crate::pass::{PassId, PassKind};
 use crate::render_graph::{
-    BlitDesc, BlurDesc, ClearDesc, ComputeDispatchDesc, DrawMeshDesc, GraphBufferDesc, GraphBufferUsage,
-    GraphTextureDesc, GraphTextureSize, PrimitiveTopology, RenderBufferHandle, RenderSortCriteria, RenderStateBlock,
-    RenderTextureHandle, RendererListDesc,
+    BlitDesc, BlurDesc, ClearDesc, ComputeDispatchDesc, DrawMeshDesc, GraphBufferDesc, GraphBufferHandle,
+    GraphTextureDesc, GraphTextureHandle, GraphTextureSize, PrimitiveTopology, RenderSortCriteria, RenderStateBlock,
+    RendererListDesc,
 };
 use crate::resource::{ResourceSizing, VirtualResourceDesc};
 use crate::script_feature::AcaciaRenderCamera;
-use acacia_gpu::engine::compute_kernel_from_parts;
+use acacia_gpu::engine::{compute_input_from_parts, compute_kernel_from_parts};
 
 mod compute_writes;
 
@@ -42,10 +43,10 @@ fn graph_with_frame_output() -> crate::RenderGraph {
 
 #[test]
 fn invalid_and_cross_graph_handles_are_rejected() {
-    assert!(!RenderTextureHandle::INVALID.is_valid());
-    assert!(!RenderBufferHandle::INVALID.is_valid());
-    assert_eq!(texture_handle_to_raw(RenderTextureHandle::INVALID), 0);
-    assert_eq!(buffer_handle_to_raw(RenderBufferHandle::INVALID), 0);
+    assert!(!GraphTextureHandle::INVALID.is_valid());
+    assert!(!GraphBufferHandle::INVALID.is_valid());
+    assert_eq!(texture_handle_to_raw(GraphTextureHandle::INVALID), 0);
+    assert_eq!(buffer_handle_to_raw(GraphBufferHandle::INVALID), 0);
 
     let mut graph_a = graph_with_frame_output();
     let mut graph_b = graph_with_frame_output();
@@ -65,7 +66,7 @@ fn invalid_and_cross_graph_handles_are_rejected() {
     let cross_buf = graph_b.add_compute_pass("bad_buf", |pass| pass.read_buffer(buf_a));
     assert!(matches!(cross_buf, Err(RenderGraphError::InvalidHandle)));
 
-    let invalid_tex = graph_a.add_raster_pass("invalid_tex", |pass| pass.write_color(RenderTextureHandle::INVALID));
+    let invalid_tex = graph_a.add_raster_pass("invalid_tex", |pass| pass.write_color(GraphTextureHandle::INVALID));
     assert!(matches!(invalid_tex, Err(RenderGraphError::InvalidHandle)));
 }
 
@@ -117,7 +118,7 @@ fn create_texture_and_buffer_validate_descriptors() {
                     scale: 0.5,
                 })
                 .with_mip_levels(3)
-                .with_clear_color(Some(Color::new(0.1, 0.2, 0.3, 1.0))),
+                .with_clear_color(Some(Vector4::new(0.1, 12.0, 0.3, 1.0))),
         )
         .unwrap();
     assert_eq!(graph.texture("half_out"), Some(matched));
@@ -132,6 +133,7 @@ fn create_texture_and_buffer_validate_descriptors() {
             assert_eq!(mip_levels, 3);
             assert!((scale - 0.5).abs() < f32::EPSILON);
             assert!((clear.r - 0.1).abs() < 1e-5);
+            assert_eq!(clear.g, 12.0, "a clear holds the number it was given");
         }
         _ => panic!("expected texture descriptor"),
     }
@@ -140,17 +142,16 @@ fn create_texture_and_buffer_validate_descriptors() {
         graph.create_buffer(GraphBufferDesc::new("empty_name", 0)),
         Err(RenderGraphError::InvalidSize { size: 0 })
     ));
-    assert!(matches!(
-        graph.create_buffer(GraphBufferDesc::new("no_usage", 64).with_usage(GraphBufferUsage::NONE)),
-        Err(RenderGraphError::InvalidBufferUsage)
-    ));
 
-    let buf = graph
-        .create_buffer(
-            GraphBufferDesc::new("scratch", 1024).with_usage(GraphBufferUsage::STORAGE | GraphBufferUsage::COPY_DST),
-        )
-        .unwrap();
+    let buf = graph.create_buffer(GraphBufferDesc::new("scratch", 1024)).unwrap();
     assert!(buf.is_valid());
+    assert!(matches!(
+        rhi_graph(&graph).resources[buf.virtual_id().0 as usize].desc,
+        VirtualResourceDesc::Buffer {
+            usage: acacia_rhi::BufferUsages::STORAGE,
+            size: 1024,
+        }
+    ));
     assert!(graph.texture("scratch").is_none());
 }
 
@@ -178,7 +179,7 @@ fn depth_and_color_type_safety_and_clear_values() {
     ));
     assert!(matches!(
         graph.add_raster_pass("clear_without_color", |pass| {
-            pass.clear(ClearDesc::new().with_color(Color::RED))
+            pass.clear(ClearDesc::new().with_color(Vector4::ONE))
         }),
         Err(RenderGraphError::IncompatibleTarget { .. })
     ));
@@ -188,7 +189,7 @@ fn depth_and_color_type_safety_and_clear_values() {
 
     graph
         .add_raster_pass("scene", |pass| {
-            pass.write_color_cleared(color, Color::new(0.25, 0.5, 0.75, 1.0))?;
+            pass.write_color_cleared(color, Vector4::new(0.25, 4.0, 0.75, 1.0))?;
             pass.write_depth_cleared(depth, 0.5)?;
             pass.set_global_float("exposure", 1.5)?;
             pass.set_global_vector("tint", Vector4::ONE)?;
@@ -213,12 +214,77 @@ fn depth_and_color_type_safety_and_clear_values() {
     match rhi.color_load(PassId(0), color.virtual_id()) {
         LoadOp::Clear(c) => {
             assert!((c.r - 0.25).abs() < 1e-5);
-            assert!((c.g - 0.5).abs() < 1e-5);
+            assert_eq!(c.g, 4.0);
         }
         other => panic!("expected color clear, got {other:?}"),
     }
     let compiled = rhi.compile().unwrap();
     assert_eq!(compiled.pass_order.len(), 2);
+}
+
+#[test]
+fn clears_and_tints_refuse_numbers_that_are_not_finite() {
+    let mut graph = graph_with_frame_output();
+    let color = graph
+        .create_texture(GraphTextureDesc::new("hdr", TextureFormat::Rgba16Float))
+        .unwrap();
+    let out = graph.frame_output().unwrap();
+    for bad in [
+        Vector4::new(f32::NAN, 0.0, 0.0, 1.0),
+        Vector4::new(0.0, 0.0, 0.0, f32::INFINITY),
+    ] {
+        assert_eq!(
+            graph.create_texture(GraphTextureDesc::new("bad", TextureFormat::Rgba16Float).with_clear_color(Some(bad))),
+            Err(RenderGraphError::InvalidColor)
+        );
+        assert_eq!(
+            graph.add_raster_pass("cleared", |pass| pass.write_color_cleared(color, bad)),
+            Err(RenderGraphError::InvalidColor)
+        );
+        assert_eq!(
+            graph.add_raster_pass("clear", |pass| {
+                pass.write_color(color)?;
+                pass.clear(ClearDesc::new().with_color(bad))
+            }),
+            Err(RenderGraphError::InvalidColor)
+        );
+        assert_eq!(
+            graph.add_raster_pass("tint", |pass| pass.blit(BlitDesc::new(color, out).with_tint(bad))),
+            Err(RenderGraphError::InvalidColor)
+        );
+    }
+}
+
+#[test]
+fn a_mesh_draw_needs_a_mesh_and_a_material() {
+    let mut graph = graph_with_frame_output();
+    let mesh = mesh_ref_from_parts(MeshRefParts::Asset(AssetId::new()));
+    let material = AssetRef::new(AssetId::new());
+    for (mesh, material, expected) in [
+        (MeshRef::nil(), material, Err(RenderGraphError::InvalidHandle)),
+        (mesh, AssetRef::nil(), Err(RenderGraphError::InvalidHandle)),
+        (mesh, material, Ok(())),
+    ] {
+        let desc = DrawMeshDesc::new(mesh, material, Matrix4x4::IDENTITY);
+        assert_eq!(graph.add_raster_pass("draw", |pass| pass.draw_mesh(desc)), expected);
+    }
+}
+
+#[test]
+fn a_compute_pass_sets_inputs_of_the_shaders_it_dispatches_alone() {
+    let mut graph = graph_with_frame_output();
+    let dispatch =
+        |shader| ComputeDispatchDesc::new(&ShaderBits(shader), compute_kernel_from_parts(shader, 0), 1, 1, 1);
+    let set_input_of = |graph: &mut crate::RenderGraph, shader| {
+        graph.add_compute_pass("simulate", |pass| {
+            pass.set_global_vector(compute_input_from_parts(shader, 0), Vector4::ONE)?;
+            pass.dispatch(dispatch(7))?;
+            pass.dispatch(dispatch(8))
+        })
+    };
+    assert_eq!(set_input_of(&mut graph, 7), Ok(()));
+    assert_eq!(set_input_of(&mut graph, 8), Ok(()));
+    assert_eq!(set_input_of(&mut graph, 9), Err(RenderGraphError::ForeignInput));
 }
 
 #[test]
@@ -233,7 +299,7 @@ fn blur_lowers_to_two_passes_and_publishes_scene_color() {
     let out = graph.frame_output().unwrap();
 
     graph
-        .add_raster_pass("scene", |pass| pass.write_color_cleared(hdr, Color::BLACK))
+        .add_raster_pass("scene", |pass| pass.write_color_cleared(hdr, Vector4::UNIT_W))
         .unwrap();
 
     assert!(matches!(
@@ -295,8 +361,8 @@ fn history_and_imports_and_compute_pass_compile() {
             pass.read_texture(ext_tex)?;
             pass.write_texture(curr)?;
             pass.read_buffer(ext_buf)?;
-            pass.set_global_texture("u_prev", prev)?;
-            pass.set_global_float("u_blend", 0.9)?;
+            pass.set_global_texture(compute_input_from_parts(7, 0), prev)?;
+            pass.set_global_float(compute_input_from_parts(7, 1), 0.9)?;
             pass.dispatch(ComputeDispatchDesc::new(
                 &ShaderBits(7),
                 compute_kernel_from_parts(7, 0),
@@ -325,13 +391,6 @@ fn history_and_imports_and_compute_pass_compile() {
 
 #[test]
 fn descriptors_context_and_engine_conversions() {
-    let flags = GraphBufferUsage::STORAGE | GraphBufferUsage::INDIRECT;
-    assert!(flags.contains(GraphBufferUsage::STORAGE));
-    assert!(flags.contains(GraphBufferUsage::INDIRECT));
-    assert!(!flags.contains(GraphBufferUsage::VERTEX));
-    assert_eq!(GraphBufferUsage::from_bits(flags.bits()), Some(flags));
-    assert_eq!(GraphBufferUsage::from_bits(u32::MAX), None);
-
     let state = RenderStateBlock::new()
         .with_depth_test(true)
         .with_depth_write(false)
@@ -351,7 +410,7 @@ fn descriptors_context_and_engine_conversions() {
     let list = RendererListDesc::new(MaterialPassTag::OPAQUE)
         .with_sort_criteria(RenderSortCriteria::FrontToBack)
         .with_culling_mask(RenderLayerMask::new(0b101))
-        .with_override_material(AssetId::new())
+        .with_override_material(AssetRef::new(AssetId::new()))
         .with_override_material_pass_index(1)
         .with_override_state(state)
         .with_view_matrix(Matrix4x4::IDENTITY)
@@ -361,35 +420,43 @@ fn descriptors_context_and_engine_conversions() {
     assert_eq!(list.culling_mask(), Some(RenderLayerMask::new(0b101)));
     assert_eq!(list.override_material_pass_index(), 1);
 
-    let draw = DrawMeshDesc::new(AssetId::new(), AssetId::new(), Matrix4x4::IDENTITY)
+    let mesh = mesh_ref_from_parts(MeshRefParts::Runtime(1 << 32));
+    let material = AssetRef::new(AssetId::new());
+    let draw = DrawMeshDesc::new(mesh, material, Matrix4x4::IDENTITY)
         .with_submesh_index(2)
         .with_pass_index(1)
         .with_instance_count(4)
         .with_topology(PrimitiveTopology::LineList);
+    assert_eq!(draw.mesh(), mesh);
+    assert_eq!(draw.material(), material);
     assert_eq!(draw.submesh_index(), 2);
     assert_eq!(draw.pass_index(), 1);
     assert_eq!(draw.instance_count(), 4);
     assert_eq!(draw.topology(), PrimitiveTopology::LineList);
 
     for (code, topo) in [
-        (0, PrimitiveTopology::PointList),
-        (1, PrimitiveTopology::LineList),
-        (2, PrimitiveTopology::LineStrip),
-        (3, PrimitiveTopology::TriangleList),
-        (4, PrimitiveTopology::TriangleStrip),
+        (0, PrimitiveTopology::default()),
+        (0, PrimitiveTopology::TriangleList),
+        (1, PrimitiveTopology::TriangleStrip),
+        (2, PrimitiveTopology::LineList),
+        (3, PrimitiveTopology::LineStrip),
+        (4, PrimitiveTopology::PointList),
     ] {
         assert_eq!(primitive_topology_from_u8(code), Some(topo));
+        assert_eq!(topo as u8, code);
         let _ = primitive_topology_to_rhi(topo);
     }
     assert_eq!(primitive_topology_from_u8(5), None);
 
     for (code, criteria) in [
-        (0, RenderSortCriteria::None),
-        (1, RenderSortCriteria::CommonOpaque),
-        (2, RenderSortCriteria::CommonTransparent),
-        (3, RenderSortCriteria::FrontToBack),
-        (4, RenderSortCriteria::BackToFront),
+        (0, RenderSortCriteria::default()),
+        (0, RenderSortCriteria::CommonOpaque),
+        (1, RenderSortCriteria::CommonTransparent),
+        (2, RenderSortCriteria::FrontToBack),
+        (3, RenderSortCriteria::BackToFront),
+        (4, RenderSortCriteria::None),
     ] {
+        assert_eq!(criteria as u8, code);
         assert_eq!(render_sort_criteria_from_u8(code), Some(criteria));
     }
     assert_eq!(render_sort_criteria_from_u8(5), None);

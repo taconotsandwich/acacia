@@ -858,25 +858,11 @@ fn device_limits_match_real_gpu_and_active_msaa_reports_lowered_count() {
         let _guard = WORLD_PTR_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         enter_world(&mut app.world, |_| {
             let mut raw = FfiGraphicsDeviceLimits {
-                max_uniform_buffer_binding_size: 0,
-                max_storage_buffer_binding_size: 0,
                 max_buffer_size: 0,
                 max_texture_dimension_1d: 0,
                 max_texture_dimension_2d: 0,
                 max_texture_dimension_3d: 0,
                 max_texture_array_layers: 0,
-                max_bind_groups: 0,
-                max_bindings_per_bind_group: 0,
-                max_sampled_textures_per_shader_stage: 0,
-                max_samplers_per_shader_stage: 0,
-                max_storage_buffers_per_shader_stage: 0,
-                max_storage_textures_per_shader_stage: 0,
-                max_uniform_buffers_per_shader_stage: 0,
-                min_uniform_buffer_offset_alignment: 0,
-                min_storage_buffer_offset_alignment: 0,
-                max_vertex_buffers: 0,
-                max_vertex_attributes: 0,
-                max_vertex_buffer_array_stride: 0,
                 max_color_attachments: 0,
                 max_compute_workgroup_storage_size: 0,
                 max_compute_workgroup_size_x: 0,
@@ -892,50 +878,9 @@ fn device_limits_match_real_gpu_and_active_msaa_reports_lowered_count() {
             assert_eq!(raw.max_texture_dimension_2d, expected.max_texture_dimension_2d);
             assert_eq!(raw.max_texture_dimension_3d, expected.max_texture_dimension_3d);
             assert_eq!(raw.max_texture_array_layers, expected.max_texture_array_layers);
-            assert_eq!(raw.max_bind_groups, expected.max_bind_groups);
-            assert_eq!(raw.max_bindings_per_bind_group, expected.max_bindings_per_bind_group);
             assert_eq!(
-                raw.max_sampled_textures_per_shader_stage,
-                expected.max_sampled_textures_per_shader_stage
-            );
-            assert_eq!(
-                raw.max_samplers_per_shader_stage,
-                expected.max_samplers_per_shader_stage
-            );
-            assert_eq!(
-                raw.max_storage_buffers_per_shader_stage,
-                expected.max_storage_buffers_per_shader_stage
-            );
-            assert_eq!(
-                raw.max_storage_textures_per_shader_stage,
-                expected.max_storage_textures_per_shader_stage
-            );
-            assert_eq!(
-                raw.max_uniform_buffers_per_shader_stage,
-                expected.max_uniform_buffers_per_shader_stage
-            );
-            assert_eq!(
-                raw.max_uniform_buffer_binding_size,
-                expected.max_uniform_buffer_binding_size
-            );
-            assert_eq!(
-                raw.max_storage_buffer_binding_size,
-                expected.max_storage_buffer_binding_size
-            );
-            assert_eq!(
-                raw.min_uniform_buffer_offset_alignment,
-                expected.min_uniform_buffer_offset_alignment
-            );
-            assert_eq!(
-                raw.min_storage_buffer_offset_alignment,
-                expected.min_storage_buffer_offset_alignment
-            );
-            assert_eq!(raw.max_buffer_size, expected.max_buffer_size);
-            assert_eq!(raw.max_vertex_buffers, expected.max_vertex_buffers);
-            assert_eq!(raw.max_vertex_attributes, expected.max_vertex_attributes);
-            assert_eq!(
-                raw.max_vertex_buffer_array_stride,
-                expected.max_vertex_buffer_array_stride
+                raw.max_buffer_size,
+                expected.max_buffer_size.min(expected.max_storage_buffer_binding_size)
             );
             assert_eq!(raw.max_color_attachments, expected.max_color_attachments);
             assert_eq!(

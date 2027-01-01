@@ -1,4 +1,5 @@
 #nullable enable
+using System.Numerics;
 using Acacia.Engine.Compute;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Post;
@@ -42,11 +43,28 @@ public sealed class ScriptRenderFeatureTests
 
         bloom.Event = RenderPassEvent.PostProcessing;
         bloom.Order = 50;
+        Assert.True(bloom.IsEnabledAndActive);
         bloom.Enabled = false;
         Assert.Equal(RenderPassEvent.PostProcessing, bloom.Event);
         Assert.Equal(50, bloom.Order);
-        Assert.False(bloom.IsActive);
+        Assert.True(bloom.IsActive);
+        Assert.False(bloom.IsEnabledAndActive);
         Assert.Throws<ArgumentOutOfRangeException>(() => bloom.Event = (RenderPassEvent)999);
+    }
+
+    [Fact]
+    public void AFeature_DrawsWhileItIsBothEnabledAndActive()
+    {
+        foreach (bool enabled in new[] { false, true })
+        foreach (bool active in new[] { false, true })
+        {
+            var feature = new CustomOutlineFeatureAsset { Enabled = enabled, Active = active };
+            Assert.Equal(enabled && active, feature.IsEnabledAndActive);
+        }
+
+        var outline = new CustomOutlineFeatureAsset();
+        Assert.Equal(typeof(CustomOutlineFeatureAsset).FullName, outline.Name);
+        Assert.Equal("Bloom", new AcaciaBloomFeatureAsset().Name);
     }
 
     [Fact]
@@ -99,12 +117,12 @@ public sealed class ScriptRenderFeatureTests
     public void RenderGraph_ValidatesDescriptorsAndHandles()
     {
         var graph = RenderGraph.CreateRecording();
-        RenderTextureHandle color = graph.CameraColor()!.Value;
+        GraphTextureHandle color = graph.CameraColor()!.Value;
         Assert.True(color.IsValid);
-        Assert.False(RenderTextureHandle.Invalid.IsValid);
-        Assert.False(RenderBufferHandle.Invalid.IsValid);
+        Assert.False(GraphTextureHandle.Invalid.IsValid);
+        Assert.False(GraphBufferHandle.Invalid.IsValid);
 
-        RenderTextureHandle temp = graph.CreateTexture(
+        GraphTextureHandle temp = graph.CreateTexture(
             new GraphTextureDesc("temp_depth", TextureFormat.Depth32Float)
             {
                 Size = new GraphTextureSize.Fixed(128, 128),
@@ -113,9 +131,7 @@ public sealed class ScriptRenderFeatureTests
         Assert.True(temp.IsValid);
         Assert.Equal(temp, graph.Texture("temp_depth"));
 
-        RenderBufferHandle buf = graph.CreateBuffer(
-            new GraphBufferDesc("scratch", 256) { Usage = GraphBufferUsage.Storage | GraphBufferUsage.CopySrc }
-        );
+        GraphBufferHandle buf = graph.CreateBuffer(new GraphBufferDesc("scratch", 256));
         Assert.True(buf.IsValid);
 
         Assert.Throws<RenderGraphException>(() =>
@@ -124,6 +140,81 @@ public sealed class ScriptRenderFeatureTests
         Assert.Throws<RenderGraphException>(() =>
             graph.AddRasterPass("bad_blur", pass => pass.Blur(new BlurDesc(color, temp, -1.0f)))
         );
+    }
+
+    [Fact]
+    public void RenderGraphException_IsAnInvalidOperationThatNamesItsError()
+    {
+        var graph = RenderGraph.CreateRecording();
+
+        Assert.Equal(RenderGraphError.InvalidSize, Refused(() => graph.CreateBuffer(new("empty", 0))));
+        Assert.Equal(RenderGraphError.InvalidSize, Refused(() => graph.CreateBuffer(new("negative", -1))));
+        Assert.Equal(RenderGraphError.InvalidMipLevels, Refused(() => graph.CreateTexture(Texture(mipLevels: -1))));
+        Assert.Equal(RenderGraphError.InvalidSampleCount, Refused(() => graph.CreateTexture(Texture(samples: -1))));
+        Assert.Equal(RenderGraphError.InvalidDimensions, Refused(() => graph.CreateTexture(Texture(width: -1))));
+        Assert.Equal(RenderGraphError.InvalidDimensions, Refused(() => graph.CreateTexture(Texture(height: 0))));
+
+        static GraphTextureDesc Texture(int mipLevels = 1, int samples = 1, int width = 8, int height = 8) =>
+            new("texture", TextureFormat.Rgba16Float)
+            {
+                MipLevels = mipLevels,
+                SampleCount = samples,
+                Size = new GraphTextureSize.Fixed(width, height),
+            };
+
+        static RenderGraphError Refused(Action create)
+        {
+            InvalidOperationException failure = Assert.ThrowsAny<InvalidOperationException>(create);
+            return Assert.IsType<RenderGraphException>(failure).Error;
+        }
+    }
+
+    [Fact]
+    public void GraphDescriptors_ThatNothingWasSetOnHoldTheRustDefaults()
+    {
+        Assert.Equal(Vector4.One, default(BlitDesc).Tint);
+        Assert.Null(default(BlitDesc).Material);
+        Assert.Equal(1, default(DrawMeshDesc).InstanceCount);
+        Assert.Equal(PrimitiveTopology.TriangleList, default(DrawMeshDesc).Topology);
+        Assert.Equal(PrimitiveTopology.TriangleList, default);
+        Assert.Equal(RenderSortCriteria.CommonOpaque, default);
+        Assert.Equal(RenderSortCriteria.CommonOpaque, new RendererListDesc(MaterialPassTag.Opaque).SortCriteria);
+        Assert.Null(default(ClearDesc).Color);
+
+        var texture = new GraphTextureDesc("texture", TextureFormat.Rgba16Float);
+        Assert.Equal((1, 1), (texture.MipLevels, texture.SampleCount));
+        Assert.Equal(new GraphTextureSize.ViewportRelative(1.0f), texture.Size);
+
+        var untinted = new BlitDesc(default, default) { Tint = Vector4.Zero };
+        Assert.Equal(Vector4.Zero, untinted.Tint);
+    }
+
+    [Fact]
+    public void DrawMesh_TakesAMeshAndAMaterial()
+    {
+        var graph = RenderGraph.CreateRecording();
+        var mesh = new AssetRef<MeshAsset>(new AssetId(Guid.NewGuid()));
+        var material = new AssetRef<MaterialAsset>(new AssetId(Guid.NewGuid()));
+        var desc = new DrawMeshDesc(mesh, material, Matrix4x4.Identity);
+        Assert.Equal((MeshRef)mesh, desc.Mesh);
+        Assert.Equal(material, desc.Material);
+
+        graph.AddRasterPass("draw", pass => pass.DrawMesh(desc));
+        Refuses(RenderGraphError.InvalidHandle, new DrawMeshDesc(MeshRef.Empty, material, Matrix4x4.Identity));
+        Refuses(RenderGraphError.InvalidHandle, new DrawMeshDesc(mesh, default, Matrix4x4.Identity));
+        Refuses(RenderGraphError.InvalidInstanceCount, desc with { InstanceCount = 0 });
+        Refuses(RenderGraphError.InvalidInstanceCount, desc with { InstanceCount = -1 });
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            graph.AddRasterPass("submesh", pass => pass.DrawMesh(desc with { SubmeshIndex = -1 }))
+        );
+
+        void Refuses(RenderGraphError error, DrawMeshDesc refused)
+        {
+            var failure = Assert.Throws<RenderGraphException>(() =>
+                graph.AddRasterPass("refused", pass => pass.DrawMesh(refused))
+            );
+            Assert.Equal(error, failure.Error);
+        }
     }
 
     [Fact]
@@ -172,7 +263,7 @@ public sealed class ScriptRenderFeatureTests
         Assert.Throws<ArgumentNullException>(() => graph.ImportTexture("ext", null!));
         Assert.Throws<RenderGraphException>(() => graph.ImportTexture("   ", rt));
 
-        RenderTextureHandle imported = graph.ImportTexture("ext_rt", rt);
+        GraphTextureHandle imported = graph.ImportTexture("ext_rt", rt);
         Assert.True(imported.IsValid);
         Assert.Equal(imported, graph.Texture("ext_rt"));
 

@@ -1,5 +1,5 @@
 #nullable enable
-using Acacia.Engine.Mathematics;
+using System.Numerics;
 
 namespace Acacia.Engine.Rendering;
 
@@ -8,7 +8,10 @@ public readonly struct ClearDesc
 {
     public ClearDesc() { }
 
-    public Color? Color { get; init; }
+    /// <summary>
+    /// The numbers the pass's color outputs hold after the clear. They are linear and may exceed 1.
+    /// </summary>
+    public Vector4? Color { get; init; }
 
     public float? Depth { get; init; }
 }

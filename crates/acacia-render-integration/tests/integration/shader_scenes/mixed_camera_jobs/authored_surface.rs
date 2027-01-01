@@ -27,20 +27,6 @@ use acacia_shader_test_support::material_authoring::surface;
 /// The surface of the built-in PBR material without textures, as its G-buffer
 /// shader samples it.
 const PBR_SURFACE: &str = r#"
-struct Params {
-    base_color: vec4<f32>,
-    emissive_color: vec4<f32>,
-    metallic: f32,
-    roughness: f32,
-    emissive_strength: f32,
-    ior: f32,
-    _acacia_alpha_cutoff: f32,
-    _acacia_double_sided: u32,
-};
-
-@group(3) @binding(0)
-var<uniform> material: Params;
-
 fn sample_pbr_surface(input: VertexOutput) -> PbrSurface {
     var surface = pbr_surface_base(
         material.base_color * input.color,
@@ -69,15 +55,6 @@ fn material_attenuation_distance(input: VertexOutput) -> f32 { return 0.0; }
 
 /// The surface of the built-in unlit material without a texture.
 const UNLIT_SURFACE: &str = r#"
-struct Params {
-    base_color: vec4<f32>,
-    _acacia_alpha_cutoff: f32,
-    _acacia_double_sided: u32,
-};
-
-@group(3) @binding(0)
-var<uniform> material: Params;
-
 fn sample_unlit_surface(input: VertexOutput) -> vec4<f32> {
     return material.base_color * input.color;
 }

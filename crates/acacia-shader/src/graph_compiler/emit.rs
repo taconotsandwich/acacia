@@ -5,10 +5,11 @@
 //! values. Inputs are resolved through the graph's edges and implicitly
 //! coerced via the type lattice ([`crate::graph_compiler::types`]).
 //!
-//! The emitter produces a surface provider: the material's bindings, helpers
-//! and the surface functions its master's passes call. It imports nothing;
-//! the surface contract places the engine sources before it and the passes
-//! after it, as it does for a hand-written provider.
+//! The emitter produces a surface provider: helpers and the surface functions
+//! its master's passes call. It reads its properties by name and imports
+//! nothing; the engine declares the properties, and the surface contract
+//! places the engine sources before it and the passes after it, as for a
+//! hand-written provider.
 
 mod masters;
 mod nodes;
@@ -27,7 +28,7 @@ use crate::graph_compiler::ir::{GraphIR, MasterType, NodeId, PortType};
 use crate::graph_compiler::layout::{GraphMaterialLayout, compute_layout};
 use crate::graph_compiler::types::coerce_expr;
 
-use support::{emit_bindings, node_by_id, vec4_literal, wgsl_f32};
+use support::{node_by_id, vec4_literal, wgsl_f32};
 
 /// Emit the surface provider, the extension lobes its master turns on, the
 /// property layout, and any non-fatal warnings.
@@ -52,8 +53,7 @@ pub fn emit(
     };
 
     let mut out = String::new();
-    let _ = writeln!(out, "// {}", graph.name);
-    out.push_str(&emit_bindings(&ctx.layout));
+    let _ = writeln!(out, "// {}\n", graph.name);
     // Shared helper functions, emitted once, in deterministic order, before the
     // surface functions so they are declared before use.
     for id in &ctx.helpers {

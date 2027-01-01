@@ -29,9 +29,7 @@ default = { color = { r = 0.2, g = 0.4, b = 0.6, a = 1.0 } }
 /// An unlit surface provider that returns its tint scaled by `scale`.
 fn unlit_provider(scale: &str) -> String {
     format!(
-        "struct Params {{ tint: vec4<f32>, _acacia_alpha_cutoff: f32, _acacia_double_sided: u32 }};\n\
-         @group(3) @binding(0) var<uniform> material: Params;\n\
-         fn sample_unlit_surface(input: VertexOutput) -> vec4<f32> {{ return material.tint * {scale}; }}\n\
+        "fn sample_unlit_surface(input: VertexOutput) -> vec4<f32> {{ return material.tint * {scale}; }}\n\
          fn material_alpha_cutoff(input: VertexOutput) -> f32 {{ return material._acacia_alpha_cutoff; }}\n"
     )
 }

@@ -77,6 +77,7 @@ impl Resource for Mesh {}
 impl Asset for Mesh {
     const TYPE_NAME: &'static str = "acacia.mesh.mesh";
 }
+impl acacia_core::engine::MeshAssetType for Mesh {}
 
 impl Mesh {
     pub fn bounds(&self) -> Aabb3D {

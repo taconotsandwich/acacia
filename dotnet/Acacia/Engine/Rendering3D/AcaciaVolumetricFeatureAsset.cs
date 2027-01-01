@@ -33,7 +33,7 @@ public sealed class AcaciaVolumetricFeatureAsset : AcaciaRenderFeature3DAsset
         set => _depthSlices = value;
     }
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Volumetric;
-    public override string DisplayName => "Volumetric Fog";
+    public override string Name => "Volumetric Fog";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[]

@@ -68,6 +68,19 @@ pub(super) fn material_compiler_fingerprint() -> [u8; 32] {
         sha256_hash_field(&mut hasher, &MATERIAL_SHADER_SCHEMA.to_le_bytes());
         sha256_hash_field(&mut hasher, &MATERIAL_INSTANCE_SCHEMA.to_le_bytes());
         for (name, bytes) in [
+            ("declared_inputs.rs", include_bytes!("../declared_inputs.rs").as_slice()),
+            (
+                "acacia-shader/src/material_inputs.rs",
+                include_bytes!("../../../acacia-shader/src/material_inputs.rs").as_slice(),
+            ),
+            (
+                "acacia-shader/src/reserved_names.rs",
+                include_bytes!("../../../acacia-shader/src/reserved_names.rs").as_slice(),
+            ),
+            (
+                "acacia-shader/src/wgsl_text.rs",
+                include_bytes!("../../../acacia-shader/src/wgsl_text.rs").as_slice(),
+            ),
             ("material_shader.rs", include_bytes!("../material_shader.rs").as_slice()),
             (
                 "material_shader/passes.rs",
@@ -76,10 +89,6 @@ pub(super) fn material_compiler_fingerprint() -> [u8; 32] {
             (
                 "material_shader/properties.rs",
                 include_bytes!("../material_shader/properties.rs").as_slice(),
-            ),
-            (
-                "material_shader/system_uniforms.rs",
-                include_bytes!("../material_shader/system_uniforms.rs").as_slice(),
             ),
             (
                 "material_shader/visibility.rs",
@@ -140,6 +149,54 @@ pub(super) fn material_instance_unit_key(raw_bytes: &[u8], shader_descriptor_dig
     sha256_hash_field(&mut hasher, &material_compiler_fingerprint());
     sha256_hash_field(&mut hasher, raw_bytes);
     sha256_hash_field(&mut hasher, &shader_descriptor_digest);
+    hasher.finalize().into()
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn hash_shader_effective_input(
+    compiler_fp: [u8; 32],
+    abi_digest: [u8; 32],
+    sorted_backends: &[ShaderBackend],
+    metal_fingerprint: Option<[u8; 32]>,
+    allow_compute: bool,
+    library_key: &str,
+    virtual_path: &str,
+    program_digest: [u8; 32],
+) -> [u8; 32] {
+    let mut hasher = Sha256::new();
+    sha256_hash_field(&mut hasher, b"acacia-shader-effective-input-v1");
+    sha256_hash_field(&mut hasher, &compiler_fp);
+    sha256_hash_field(&mut hasher, &abi_digest);
+    sha256_hash_field(&mut hasher, &(sorted_backends.len() as u64).to_le_bytes());
+    for backend in sorted_backends {
+        sha256_hash_field(&mut hasher, backend.name().as_bytes());
+    }
+    if let Some(metal_fp) = metal_fingerprint {
+        sha256_hash_field(&mut hasher, &metal_fp);
+    }
+    sha256_hash_field(&mut hasher, &[u8::from(allow_compute)]);
+    sha256_hash_field(&mut hasher, library_key.as_bytes());
+    sha256_hash_field(&mut hasher, virtual_path.as_bytes());
+    sha256_hash_field(&mut hasher, &program_digest);
+    hasher.finalize().into()
+}
+
+pub(super) fn hash_shader_preprocess_failure(
+    compiler_fp: [u8; 32],
+    abi_digest: [u8; 32],
+    library_key: &str,
+    virtual_path: &str,
+    source_sha256: [u8; 32],
+    error: &str,
+) -> [u8; 32] {
+    let mut hasher = Sha256::new();
+    sha256_hash_field(&mut hasher, b"acacia-shader-preprocess-failure-v1");
+    sha256_hash_field(&mut hasher, &compiler_fp);
+    sha256_hash_field(&mut hasher, &abi_digest);
+    sha256_hash_field(&mut hasher, library_key.as_bytes());
+    sha256_hash_field(&mut hasher, virtual_path.as_bytes());
+    sha256_hash_field(&mut hasher, &source_sha256);
+    sha256_hash_field(&mut hasher, error.as_bytes());
     hasher.finalize().into()
 }
 

@@ -27,7 +27,6 @@ pub mod lod;
 pub mod material_overrides;
 pub mod mesh_filter_serde;
 pub mod mesh_pool;
-pub mod mesh_ref;
 pub mod mesh_renderer_serde;
 #[cfg(feature = "navigation-3d")]
 pub mod navigation;
@@ -95,7 +94,6 @@ pub use material_overrides::material_property_keys::{
 pub use material_overrides::{MaterialOverrideError, MaterialOverrides, MaterialPropertyKey};
 pub use mesh_filter_serde::register_mesh_filter_descriptor;
 pub use mesh_pool::{FreeSpan, MeshPool, SpanAllocator, next_pool_capacity};
-pub use mesh_ref::{MeshKind, MeshRef};
 pub use mesh_renderer_serde::register_mesh_renderer_descriptor;
 pub use node_descriptors::{
     register_billboard_renderer_descriptor, register_decal_descriptor, register_skinned_mesh_renderer_descriptor,

@@ -1,6 +1,5 @@
 #nullable enable
 using System.Numerics;
-using Acacia.Engine.Mathematics;
 using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Rendering;
@@ -9,7 +8,7 @@ namespace Acacia.Engine.Rendering;
 /// Pass builder for declaring inputs, outputs, shader globals, keywords, and
 /// raster commands inside <see cref="RenderGraph.AddRasterPass"/>.
 /// </summary>
-public sealed class RasterPassBuilder
+public sealed partial class RasterPassBuilder
 {
     private const uint StatePresentBlock = 1u << 0;
     private const uint StateDepthTest = 1u << 1;
@@ -27,7 +26,7 @@ public sealed class RasterPassBuilder
         _mock = mock;
     }
 
-    public void ReadTexture(RenderTextureHandle handle)
+    public void ReadTexture(GraphTextureHandle handle)
     {
         if (_mock is not null)
         {
@@ -40,7 +39,7 @@ public sealed class RasterPassBuilder
         );
     }
 
-    public void WriteColor(RenderTextureHandle handle)
+    public void WriteColor(GraphTextureHandle handle)
     {
         if (_mock is not null)
         {
@@ -55,9 +54,9 @@ public sealed class RasterPassBuilder
 
     /// <summary>
     /// Declare that this pass renders into <paramref name="handle"/>, clearing it to <paramref name="color"/>,
-    /// which is linear and not sRGB.
+    /// whose numbers are linear and may exceed 1.
     /// </summary>
-    public void WriteColorCleared(RenderTextureHandle handle, Color color)
+    public void WriteColorCleared(GraphTextureHandle handle, Vector4 color)
     {
         if (_mock is not null)
         {
@@ -65,12 +64,12 @@ public sealed class RasterPassBuilder
             return;
         }
         RenderGraph.ThrowIfFailed(
-            NativeMethods.acacia_raster_pass_write_color_cleared(handle.Raw, color.R, color.G, color.B, color.A),
+            NativeMethods.acacia_raster_pass_write_color_cleared(handle.Raw, color.X, color.Y, color.Z, color.W),
             "Failed to declare cleared raster color write"
         );
     }
 
-    public void ReadDepth(RenderTextureHandle handle)
+    public void ReadDepth(GraphTextureHandle handle)
     {
         if (_mock is not null)
         {
@@ -83,7 +82,7 @@ public sealed class RasterPassBuilder
         );
     }
 
-    public void WriteDepth(RenderTextureHandle handle)
+    public void WriteDepth(GraphTextureHandle handle)
     {
         if (_mock is not null)
         {
@@ -96,7 +95,7 @@ public sealed class RasterPassBuilder
         );
     }
 
-    public void WriteDepthCleared(RenderTextureHandle handle, float depth)
+    public void WriteDepthCleared(GraphTextureHandle handle, float depth)
     {
         if (_mock is not null)
         {
@@ -109,7 +108,7 @@ public sealed class RasterPassBuilder
         );
     }
 
-    public void ReadBuffer(RenderBufferHandle handle)
+    public void ReadBuffer(GraphBufferHandle handle)
     {
         if (_mock is not null)
         {
@@ -122,7 +121,7 @@ public sealed class RasterPassBuilder
         );
     }
 
-    public void WriteBuffer(RenderBufferHandle handle)
+    public void WriteBuffer(GraphBufferHandle handle)
     {
         if (_mock is not null)
         {
@@ -208,7 +207,7 @@ public sealed class RasterPassBuilder
         }
     }
 
-    public void SetGlobalTexture(string name, RenderTextureHandle texture)
+    public void SetGlobalTexture(string name, GraphTextureHandle texture)
     {
         ArgumentNullException.ThrowIfNull(name);
         if (_mock is not null)
@@ -271,17 +270,18 @@ public sealed class RasterPassBuilder
             return;
         }
         byte hasColor = desc.Color.HasValue ? (byte)1 : (byte)0;
-        Color color = desc.Color ?? default;
+        Vector4 color = desc.Color ?? default;
         byte hasDepth = desc.Depth.HasValue ? (byte)1 : (byte)0;
         float depth = desc.Depth ?? 1.0f;
         RenderGraph.ThrowIfFailed(
-            NativeMethods.acacia_raster_pass_clear(hasColor, color.R, color.G, color.B, color.A, hasDepth, depth),
+            NativeMethods.acacia_raster_pass_clear(hasColor, color.X, color.Y, color.Z, color.W, hasDepth, depth),
             "Failed to record raster clear"
         );
     }
 
     public void Blit(BlitDesc desc)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(desc.PassIndex, nameof(desc));
         if (_mock is not null)
         {
             if (desc.Source == desc.Destination)
@@ -293,9 +293,9 @@ public sealed class RasterPassBuilder
             return;
         }
         Span<byte> materialBytes = stackalloc byte[16];
-        bool hasMaterial = desc.Material.HasValue && !desc.Material.Value.IsEmpty;
+        bool hasMaterial = desc.MaterialAssetId is { IsEmpty: false };
         if (hasMaterial)
-            UuidConvert.ToBigEndian(desc.Material!.Value.Value, materialBytes);
+            UuidConvert.ToBigEndian(desc.MaterialAssetId!.Value.Value, materialBytes);
         unsafe
         {
             fixed (byte* matPtr = materialBytes)
@@ -304,12 +304,12 @@ public sealed class RasterPassBuilder
                     NativeMethods.acacia_raster_pass_blit(
                         desc.Source.Raw,
                         desc.Destination.Raw,
-                        desc.Tint.R,
-                        desc.Tint.G,
-                        desc.Tint.B,
-                        desc.Tint.A,
+                        desc.Tint.X,
+                        desc.Tint.Y,
+                        desc.Tint.Z,
+                        desc.Tint.W,
                         hasMaterial ? (nint)matPtr : IntPtr.Zero,
-                        desc.PassIndex
+                        (uint)desc.PassIndex
                     ),
                     "Failed to record raster blit"
                 );
@@ -344,6 +344,9 @@ public sealed class RasterPassBuilder
     {
         ArgumentNullException.ThrowIfNull(desc);
         EnumGuards.ThrowIfUndefined(desc.SortCriteria, nameof(desc));
+        ArgumentOutOfRangeException.ThrowIfNegative(desc.OverrideMaterialPassIndex, nameof(desc));
+        if (desc.OverrideState?.StencilReference is { } stencil)
+            ArgumentOutOfRangeException.ThrowIfNegative(stencil, nameof(desc));
         if (_mock is not null)
         {
             _mock.Record("draw_renderer_list", desc);
@@ -351,9 +354,9 @@ public sealed class RasterPassBuilder
         }
         byte[] tagBytes = System.Text.Encoding.UTF8.GetBytes(desc.PassTag.Name);
         Span<byte> overrideMatBytes = stackalloc byte[16];
-        bool hasOverrideMat = desc.OverrideMaterial.HasValue && !desc.OverrideMaterial.Value.IsEmpty;
+        bool hasOverrideMat = desc.OverrideMaterialAssetId is { IsEmpty: false };
         if (hasOverrideMat)
-            UuidConvert.ToBigEndian(desc.OverrideMaterial!.Value.Value, overrideMatBytes);
+            UuidConvert.ToBigEndian(desc.OverrideMaterialAssetId!.Value.Value, overrideMatBytes);
 
         uint presentMask = 0;
         uint boolMask = 0;
@@ -400,7 +403,7 @@ public sealed class RasterPassBuilder
             if (state.StencilReference is { } sr)
             {
                 presentMask |= StateStencilRef;
-                stencilRef = sr;
+                stencilRef = (uint)sr;
             }
         }
 
@@ -434,7 +437,7 @@ public sealed class RasterPassBuilder
                         desc.CullingMask.HasValue ? (byte)1 : (byte)0,
                         desc.CullingMask?.Value ?? 0u,
                         hasOverrideMat ? (nint)matPtr : IntPtr.Zero,
-                        desc.OverrideMaterialPassIndex,
+                        (uint)desc.OverrideMaterialPassIndex,
                         presentMask,
                         boolMask,
                         depthBias,
@@ -448,47 +451,6 @@ public sealed class RasterPassBuilder
                         cullingResultsMask
                     ),
                     "Failed to record renderer list draw"
-                );
-            }
-        }
-    }
-
-    public void DrawMesh(DrawMeshDesc desc)
-    {
-        EnumGuards.ThrowIfUndefined(desc.Topology, nameof(desc));
-        if (_mock is not null)
-        {
-            if (desc.InstanceCount == 0)
-                throw new RenderGraphException(
-                    RenderGraphError.InvalidInstanceCount,
-                    "DrawMesh instance count must be at least 1."
-                );
-            _mock.Record("draw_mesh", desc);
-            return;
-        }
-        Span<byte> meshBytes = stackalloc byte[16];
-        Span<byte> materialBytes = stackalloc byte[16];
-        UuidConvert.ToBigEndian(desc.Mesh.Value, meshBytes);
-        UuidConvert.ToBigEndian(desc.Material.Value, materialBytes);
-        Span<float> transform = stackalloc float[16];
-        RenderGraph.WriteMatrix(desc.Transform, transform);
-        unsafe
-        {
-            fixed (byte* meshPtr = meshBytes)
-            fixed (byte* matPtr = materialBytes)
-            fixed (float* xformPtr = transform)
-            {
-                RenderGraph.ThrowIfFailed(
-                    NativeMethods.acacia_raster_pass_draw_mesh(
-                        (nint)meshPtr,
-                        (nint)matPtr,
-                        (nint)xformPtr,
-                        desc.SubmeshIndex,
-                        desc.PassIndex,
-                        desc.InstanceCount,
-                        (byte)desc.Topology
-                    ),
-                    "Failed to record mesh draw"
                 );
             }
         }

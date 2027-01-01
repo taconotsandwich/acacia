@@ -95,21 +95,6 @@ pub(super) fn importing_surface_wgsl(import_path: &str, field_name: &str) -> Str
         r#"#import "{SURFACE_SHADER_IMPORT}"
 #import "{import_path}"
 
-struct MaterialParams {{
-    {field_name}: vec4<f32>,
-    intensity: f32,
-    _pad0: f32,
-    _pad1: f32,
-    _pad2: f32,
-}};
-
-@group(3) @binding(0)
-var<uniform> material: MaterialParams;
-@group(3) @binding(1)
-var albedo_texture: texture_2d<f32>;
-@group(3) @binding(2)
-var main_sampler: sampler;
-
 @vertex
 fn vs_main(
     input: AcaciaSurfaceVertexInput,
@@ -131,13 +116,6 @@ pub(super) fn standalone_surface_wgsl() -> String {
     format!(
         r#"#import "{SURFACE_SHADER_IMPORT}"
 
-struct MaterialParams {{
-    tint: vec4<f32>,
-}};
-
-@group(3) @binding(0)
-var<uniform> material: MaterialParams;
-
 @vertex
 fn vs_main(
     input: AcaciaSurfaceVertexInput,
@@ -149,6 +127,31 @@ fn vs_main(
 @fragment
 fn fs_main(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
     return input.color * material.tint;
+}}
+"#
+    )
+}
+
+/// A surface that reads no material input, so that it needs no material shader.
+pub(super) fn plain_surface_wgsl(import_path: Option<&str>) -> String {
+    let (import, color) = match import_path {
+        Some(path) => (format!("#import \"{path}\"\n"), "tint_scale(input.color)"),
+        None => (String::new(), "input.color"),
+    };
+    format!(
+        r#"#import "{SURFACE_SHADER_IMPORT}"
+{import}
+@vertex
+fn vs_main(
+    input: AcaciaSurfaceVertexInput,
+    @builtin(instance_index) instance_index: u32,
+) -> AcaciaSurfaceVertexOutput {{
+    return acacia_surface_vertex(input, instance_index);
+}}
+
+@fragment
+fn fs_main(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
+    return {color};
 }}
 "#
     )

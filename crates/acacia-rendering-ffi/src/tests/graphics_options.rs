@@ -216,62 +216,30 @@ fn screen_size_reads_resource_defaults_when_absent_and_rejects_null() {
 fn ffi_graphics_device_limits_layout_and_offsets_are_fixed() {
     use core::mem::{align_of, offset_of, size_of};
 
-    assert_eq!(size_of::<FfiGraphicsDeviceLimits>(), 120);
+    assert_eq!(size_of::<FfiGraphicsDeviceLimits>(), 56);
     assert_eq!(align_of::<FfiGraphicsDeviceLimits>(), 8);
-    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_uniform_buffer_binding_size), 0);
-    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_storage_buffer_binding_size), 8);
-    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_buffer_size), 16);
-    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_texture_dimension_1d), 24);
-    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_texture_dimension_2d), 28);
-    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_texture_dimension_3d), 32);
-    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_texture_array_layers), 36);
-    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_bind_groups), 40);
-    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_bindings_per_bind_group), 44);
-    assert_eq!(
-        offset_of!(FfiGraphicsDeviceLimits, max_sampled_textures_per_shader_stage),
-        48
-    );
-    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_samplers_per_shader_stage), 52);
-    assert_eq!(
-        offset_of!(FfiGraphicsDeviceLimits, max_storage_buffers_per_shader_stage),
-        56
-    );
-    assert_eq!(
-        offset_of!(FfiGraphicsDeviceLimits, max_storage_textures_per_shader_stage),
-        60
-    );
-    assert_eq!(
-        offset_of!(FfiGraphicsDeviceLimits, max_uniform_buffers_per_shader_stage),
-        64
-    );
-    assert_eq!(
-        offset_of!(FfiGraphicsDeviceLimits, min_uniform_buffer_offset_alignment),
-        68
-    );
-    assert_eq!(
-        offset_of!(FfiGraphicsDeviceLimits, min_storage_buffer_offset_alignment),
-        72
-    );
-    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_vertex_buffers), 76);
-    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_vertex_attributes), 80);
-    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_vertex_buffer_array_stride), 84);
-    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_color_attachments), 88);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_buffer_size), 0);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_texture_dimension_1d), 8);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_texture_dimension_2d), 12);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_texture_dimension_3d), 16);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_texture_array_layers), 20);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_color_attachments), 24);
     assert_eq!(
         offset_of!(FfiGraphicsDeviceLimits, max_compute_workgroup_storage_size),
-        92
+        28
     );
-    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_compute_workgroup_size_x), 96);
-    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_compute_workgroup_size_y), 100);
-    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_compute_workgroup_size_z), 104);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_compute_workgroup_size_x), 32);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_compute_workgroup_size_y), 36);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_compute_workgroup_size_z), 40);
     assert_eq!(
         offset_of!(FfiGraphicsDeviceLimits, max_compute_invocations_per_workgroup),
-        108
+        44
     );
     assert_eq!(
         offset_of!(FfiGraphicsDeviceLimits, max_compute_workgroups_per_dimension),
-        112
+        48
     );
-    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, _pad), 116);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, _pad), 52);
 }
 
 #[test]

@@ -236,23 +236,6 @@ fn sorting_group_atomic_multi_atlas_nested_tie_break_and_scoped_mask() {
 const PALETTE_OUTLINE_WGSL: &str = r#"
 #import "@acacia/render2d/sprite_material.wgsl"
 
-struct PaletteOutlineParams {
-    outline_color: vec4<f32>,
-    palette_row: f32,
-    use_outline: f32,
-    _pad0: f32,
-    _pad1: f32,
-};
-
-@group(2) @binding(0)
-var<uniform> material: PaletteOutlineParams;
-
-@group(2) @binding(1)
-var palette_lut: texture_2d<f32>;
-
-@group(2) @binding(2)
-var palette_sampler: sampler;
-
 @vertex
 fn vs_sprite(input: AcaciaSpriteVertexInput) -> AcaciaSpriteVertexOutput {
     return acacia_sprite_vertex(input);
@@ -318,6 +301,7 @@ fn compile_sprite_material_fixture(gpu: &GpuDevice) -> SpriteMaterialFixture {
         MaterialSampler, MaterialShader, MaterialTextureBinding, TextureSampler,
     };
     use acacia_rhi::ShaderStages;
+    use acacia_shader::{MaterialInputType, MaterialInputs};
     use acacia_shader_aot::{ProjectShaderSource, build_player_shader_library};
 
     let backend = match gpu.backend().id {
@@ -330,7 +314,19 @@ fn compile_sprite_material_fixture(gpu: &GpuDevice) -> SpriteMaterialFixture {
         surface: None,
         library_key: "project://palette_outline_sprite".to_string(),
         virtual_path: "assets/shaders/palette_outline_sprite.wgsl".to_string(),
-        source: PALETTE_OUTLINE_WGSL.to_string(),
+        source: MaterialInputs::new(
+            2,
+            false,
+            [
+                ("outline_color", MaterialInputType::Vec4),
+                ("palette_row", MaterialInputType::Float),
+                ("use_outline", MaterialInputType::Float),
+                ("palette_lut", MaterialInputType::Texture2D),
+            ],
+            ["palette_sampler"],
+        )
+        .unwrap()
+        .declare_after(PALETTE_OUTLINE_WGSL),
     }];
     let (library, built) = build_player_shader_library(
         &[

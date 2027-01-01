@@ -99,7 +99,7 @@ impl AcaciaRenderFeature for RecordingRustFeature {
         graph
             .add_raster_pass(&self.pass_name, |pass| {
                 pass.write_color(color)?;
-                pass.clear(ClearDesc::new().with_color(Color::RED))?;
+                pass.clear(ClearDesc::new().with_color(Color::RED.to_linear()))?;
                 Ok(())
             })
             .unwrap();

@@ -3,6 +3,7 @@ use acacia_rhi::ShaderStages;
 use acacia_value::Value;
 
 use super::*;
+use acacia_shader::MATERIAL_ALPHA_CUTOFF_FIELD;
 
 #[test]
 fn streaming_binding_signature_preserves_the_existing_wire_hash() {

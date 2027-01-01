@@ -4,10 +4,13 @@
 //! releasing cleanly after drop without panics.
 
 use acacia_core::engine::script_slice;
-use acacia_core::{AssetId, Color, Vector3};
+use acacia_core::engine::{MeshRefParts, mesh_ref_from_parts};
+use acacia_core::{AssetId, AssetRef, Color, Matrix4x4, Vector3};
 use acacia_light3d::DirectionalLight3D;
 use acacia_material::{LitMaterial, MaterialStore, UnlitMaterial};
-use acacia_render3d::engine::{MeshRefParts, mesh_ref_from_parts};
+use acacia_render::{
+    AcaciaRenderFeature, AcaciaRenderer, DrawMeshDesc, RenderGraph, RenderGraphContext, RenderPassEvent,
+};
 use acacia_render3d::{MaterialId, MeshData, MeshFilter, MeshRenderer, RuntimeMeshRegistry};
 use glam::{Quat, Vec2, Vec3};
 
@@ -29,6 +32,78 @@ const QUAD_UVS: [Vec2; 4] = [
     Vec2::new(1.0, 1.0),
     Vec2::new(0.0, 1.0),
 ];
+
+/// Draws one mesh over the scene, which no renderer of the scene shows.
+struct DrawOneMesh(DrawMeshDesc);
+
+impl AcaciaRenderFeature for DrawOneMesh {
+    fn id(&self) -> &'static str {
+        "test::draw_one_mesh"
+    }
+
+    fn name(&self) -> &str {
+        "Draw one mesh"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterOpaques)
+    }
+
+    fn add_passes(&self, graph: &mut RenderGraph, _: &RenderGraphContext<'_>) {
+        let color = graph.camera_color().unwrap();
+        graph
+            .add_raster_pass("draw_one_mesh", |pass| {
+                pass.write_color(color)?;
+                pass.draw_mesh(self.0)
+            })
+            .unwrap();
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for DrawOneMesh {}
+
+#[test]
+fn a_graph_pass_draws_a_runtime_mesh_that_no_renderer_shows() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, target, camera) = composed_mixed_app(&gpu, false, &[], false, 1);
+    look_orthographically(&mut app, camera);
+    let material = MaterialId(AssetId::new());
+    app.world
+        .resource_mut::<MaterialStore>()
+        .insert(material, UnlitMaterial::default().with_base_color(Color::GREEN));
+    let positions = quad_positions(-24.0, -8.0);
+    let handle = app
+        .world
+        .resource_mut::<RuntimeMeshRegistry>()
+        .create(&MeshData {
+            positions: script_slice(&positions),
+            indices: &QUAD_INDICES,
+            ..Default::default()
+        })
+        .unwrap();
+    let mesh = mesh_ref_from_parts(MeshRefParts::Runtime(handle.value()));
+    app.world
+        .resource_mut::<AcaciaRenderer>()
+        .add_feature(Box::new(DrawOneMesh(DrawMeshDesc::new(
+            mesh,
+            AssetRef::new(material.0),
+            Matrix4x4::IDENTITY,
+        ))));
+
+    let drawn = render(&mut app, &target, &gpu);
+    assert!(
+        Pixel::Greenish.matches(pixel(&drawn, 16)),
+        "got {:?}",
+        pixel(&drawn, 16)
+    );
+    assert!(Pixel::Reddish.matches(pixel(&drawn, 48)), "got {:?}", pixel(&drawn, 48));
+
+    assert!(app.world.resource_mut::<RuntimeMeshRegistry>().destroy(handle));
+    let gone = render(&mut app, &target, &gpu);
+    assert!(Pixel::Reddish.matches(pixel(&gone, 16)), "got {:?}", pixel(&gone, 16));
+}
 
 #[test]
 fn runtime_mesh_draws_updates_in_place_and_stops_drawing_after_drop() {

@@ -18,12 +18,12 @@ pub(crate) fn next_graph_id() -> u32 {
 /// Handles are scoped to the graph instance that produced them; passing a handle
 /// from an earlier frame or another graph returns [`crate::RenderGraphError::InvalidHandle`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub struct RenderTextureHandle {
+pub struct GraphTextureHandle {
     pub(crate) graph_id: u32,
     pub(crate) resource_id: u32,
 }
 
-impl RenderTextureHandle {
+impl GraphTextureHandle {
     /// Sentinel invalid texture handle.
     pub const INVALID: Self = Self {
         graph_id: 0,
@@ -63,12 +63,12 @@ impl RenderTextureHandle {
 /// Handles are scoped to the graph instance that produced them; passing a handle
 /// from an earlier frame or another graph returns [`crate::RenderGraphError::InvalidHandle`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub struct RenderBufferHandle {
+pub struct GraphBufferHandle {
     pub(crate) graph_id: u32,
     pub(crate) resource_id: u32,
 }
 
-impl RenderBufferHandle {
+impl GraphBufferHandle {
     /// Sentinel invalid buffer handle.
     pub const INVALID: Self = Self {
         graph_id: 0,

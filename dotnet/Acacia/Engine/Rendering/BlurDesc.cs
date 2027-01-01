@@ -7,16 +7,16 @@ namespace Acacia.Engine.Rendering;
 /// </summary>
 public readonly struct BlurDesc
 {
-    public BlurDesc(RenderTextureHandle source, RenderTextureHandle destination, float sigma)
+    public BlurDesc(GraphTextureHandle source, GraphTextureHandle destination, float sigma)
     {
         Source = source;
         Destination = destination;
         Sigma = sigma;
     }
 
-    public RenderTextureHandle Source { get; }
+    public GraphTextureHandle Source { get; }
 
-    public RenderTextureHandle Destination { get; }
+    public GraphTextureHandle Destination { get; }
 
     public float Sigma { get; init; }
 }

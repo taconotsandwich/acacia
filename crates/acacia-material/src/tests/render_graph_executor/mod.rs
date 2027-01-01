@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acacia_app::RenderLayerMask;
-use acacia_core::{AlphaMode, AssetId, Color, Entity, MaterialPipelineKind, Matrix4x4};
+use acacia_core::{AlphaMode, AssetId, AssetRef, Entity, MaterialPipelineKind, Matrix4x4, Vector4};
 use acacia_ecs::World;
 use acacia_gpu::{GpuBindGroupId, GpuBufferId};
 use acacia_mesh::MeshVertexAttributes;
@@ -92,7 +92,7 @@ fn default_opaque_predicate_distinguishes_fast_and_custom_renderer_lists() {
         &RendererListDesc::new(MaterialPassTag::OPAQUE).with_culling_mask(RenderLayerMask::new(0b11))
     ));
     assert!(!is_default_opaque_list(
-        &RendererListDesc::new(MaterialPassTag::OPAQUE).with_override_material(AssetId::new())
+        &RendererListDesc::new(MaterialPassTag::OPAQUE).with_override_material(AssetRef::new(AssetId::new()))
     ));
     assert!(!is_default_opaque_list(
         &RendererListDesc::new(MaterialPassTag::OPAQUE)
@@ -119,14 +119,14 @@ fn patch_authored_uniforms_applies_pass_globals_and_blit_tint() {
     ];
     let mut words = vec![0u32; 8];
     let mut globals = PassGlobals::default();
-    globals.set_float("strength", 2.5);
-    globals.set_vector("offset", Vec4::new(0.25, 0.75, 0.0, 0.0));
+    globals.set_float("strength".to_owned(), 2.5);
+    globals.set_vector("offset".to_owned(), Vec4::new(0.25, 0.75, 0.0, 0.0));
 
     patch_authored_uniforms(
         &properties,
         &mut words,
         &globals,
-        Some(Color::new(0.5, 0.25, 0.125, 1.0)),
+        Some(Vector4::new(0.5, 0.25, 0.125, 1.0)),
     );
 
     assert_eq!(f32::from_bits(words[0]), 2.5);

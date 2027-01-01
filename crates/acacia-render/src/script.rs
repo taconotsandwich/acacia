@@ -30,11 +30,11 @@ pub use crate::SortLayerSettings;
 pub use crate::TextRenderer;
 pub use crate::camera::ExposureMode;
 pub use crate::driver::{AcaciaRenderPipeline, AcaciaRenderPipelineFrame};
-pub use crate::material::{MaterialInstance, MaterialPassTag};
+pub use crate::material::{Material, MaterialInstance, MaterialPassTag};
 pub use crate::render_graph::{
     BlitDesc, BlurDesc, ClearDesc, ComputeDispatchDesc, ComputePassBuilder, DrawMeshDesc, GraphBufferDesc,
-    GraphBufferUsage, GraphTextureDesc, GraphTextureSize, PrimitiveTopology, RasterPassBuilder, RenderBufferHandle,
-    RenderGraph, RenderGraphContext, RenderSortCriteria, RenderStateBlock, RenderTextureHandle, RendererListDesc,
+    GraphBufferHandle, GraphTextureDesc, GraphTextureHandle, GraphTextureSize, PrimitiveTopology, RasterPassBuilder,
+    RenderGraph, RenderGraphContext, RenderSortCriteria, RenderStateBlock, RendererListDesc,
 };
 pub use crate::render_texture_asset::{RenderTexture, TargetTextureError};
 pub use crate::script_feature::AcaciaRenderCamera;

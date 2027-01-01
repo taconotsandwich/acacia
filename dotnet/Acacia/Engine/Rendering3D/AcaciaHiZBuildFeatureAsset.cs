@@ -20,7 +20,7 @@ internal sealed class AcaciaHiZBuildFeatureAsset : AcaciaRenderFeature3DAsset
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.HiZBuild;
-    public override string DisplayName => "Hi-Z Build";
+    public override string Name => "Hi-Z Build";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[] { Setting(nameof(_maxMipLevels), MaxMipLevels) };

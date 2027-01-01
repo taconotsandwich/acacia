@@ -247,7 +247,7 @@ returns = "StatusCode"
 params = [
     { name = "out_handle", type = "*mut u64", web_single_value = true },
 ]
-doc = "Get the active scene color RenderTextureHandle on the scoped RenderGraph (writes 0 when absent)."
+doc = "Get the active scene color GraphTextureHandle on the scoped RenderGraph (writes 0 when absent)."
 
 [[functions]]
 name = "acacia_render_graph_camera_depth"
@@ -256,7 +256,7 @@ returns = "StatusCode"
 params = [
     { name = "out_handle", type = "*mut u64", web_single_value = true },
 ]
-doc = "Get the active camera depth RenderTextureHandle on the scoped RenderGraph (writes 0 when absent)."
+doc = "Get the active camera depth GraphTextureHandle on the scoped RenderGraph (writes 0 when absent)."
 
 [[functions]]
 name = "acacia_render_graph_camera_ldr"
@@ -265,7 +265,7 @@ returns = "StatusCode"
 params = [
     { name = "out_handle", type = "*mut u64", web_single_value = true },
 ]
-doc = "Get the active camera LDR RenderTextureHandle on the scoped RenderGraph (writes 0 when absent)."
+doc = "Get the active camera LDR GraphTextureHandle on the scoped RenderGraph (writes 0 when absent)."
 
 [[functions]]
 name = "acacia_render_graph_frame_output"
@@ -274,7 +274,7 @@ returns = "StatusCode"
 params = [
     { name = "out_handle", type = "*mut u64", web_single_value = true },
 ]
-doc = "Get the frame output RenderTextureHandle on the scoped RenderGraph (writes 0 when absent)."
+doc = "Get the frame output GraphTextureHandle on the scoped RenderGraph (writes 0 when absent)."
 
 [[functions]]
 name = "acacia_render_graph_texture"
@@ -285,7 +285,7 @@ params = [
     { name = "name_len", type = "i32" },
     { name = "out_handle", type = "*mut u64", web_single_value = true },
 ]
-doc = "Look up a named RenderTextureHandle on the scoped RenderGraph (writes 0 when absent)."
+doc = "Look up a named GraphTextureHandle on the scoped RenderGraph (writes 0 when absent)."
 
 [[functions]]
 name = "acacia_render_graph_create_texture"
@@ -319,7 +319,6 @@ params = [
     { name = "name_ptr", type = "*const u8" },
     { name = "name_len", type = "i32" },
     { name = "size", type = "u64" },
-    { name = "usage_bits", type = "u32" },
     { name = "out_handle", type = "*mut u64", web_single_value = true },
 ]
 doc = "Declare a transient GPU buffer on the scoped RenderGraph."
@@ -660,6 +659,8 @@ name = "acacia_raster_pass_draw_mesh"
 package = "acacia-rendering"
 returns = "StatusCode"
 params = [
+    { name = "mesh_kind", type = "u8" },
+    { name = "mesh_handle", type = "u64" },
     { name = "mesh_id_ptr", type = "*const u8", web_fixed_elements = 16 },
     { name = "material_id_ptr", type = "*const u8", web_fixed_elements = 16 },
     { name = "transform_ptr", type = "*const f32", web_fixed_elements = 16 },
@@ -735,58 +736,47 @@ name = "acacia_compute_pass_set_global_float"
 package = "acacia-rendering"
 returns = "StatusCode"
 params = [
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "input_shader", type = "u64" },
+    { name = "input_slot", type = "u32" },
     { name = "value", type = "f32" },
 ]
-doc = "Bind a per-pass float global on the active ComputePassBuilder."
+doc = "Set a scalar float input on the active ComputePassBuilder."
 
 [[functions]]
 name = "acacia_compute_pass_set_global_vector"
 package = "acacia-rendering"
 returns = "StatusCode"
 params = [
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "input_shader", type = "u64" },
+    { name = "input_slot", type = "u32" },
     { name = "x", type = "f32" },
     { name = "y", type = "f32" },
     { name = "z", type = "f32" },
     { name = "w", type = "f32" },
 ]
-doc = "Bind a per-pass vec4 global on the active ComputePassBuilder."
+doc = "Set a vec4 input on the active ComputePassBuilder."
 
 [[functions]]
 name = "acacia_compute_pass_set_global_matrix"
 package = "acacia-rendering"
 returns = "StatusCode"
 params = [
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "input_shader", type = "u64" },
+    { name = "input_slot", type = "u32" },
     { name = "matrix_ptr", type = "*const f32", web_fixed_elements = 16 },
 ]
-doc = "Bind a per-pass mat4 global on the active ComputePassBuilder."
+doc = "Set a mat4 input on the active ComputePassBuilder."
 
 [[functions]]
 name = "acacia_compute_pass_set_global_texture"
 package = "acacia-rendering"
 returns = "StatusCode"
 params = [
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "input_shader", type = "u64" },
+    { name = "input_slot", type = "u32" },
     { name = "texture_handle", type = "u64" },
 ]
-doc = "Bind a per-pass texture global and declare its read on the active ComputePassBuilder."
-
-[[functions]]
-name = "acacia_compute_pass_set_keyword"
-package = "acacia-rendering"
-returns = "StatusCode"
-params = [
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
-    { name = "enabled", type = "u8" },
-]
-doc = "Set a per-pass shader keyword on the active ComputePassBuilder."
+doc = "Bind a graph texture to a sampled texture input and declare its read on the active ComputePassBuilder."
 
 [[functions]]
 name = "acacia_compute_pass_allow_pass_culling"

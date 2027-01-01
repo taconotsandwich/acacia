@@ -5,7 +5,7 @@ namespace Acacia.Engine.Rendering;
 /// <summary>Descriptor for a transient buffer created via <see cref="RenderGraph.CreateBuffer"/>.</summary>
 public sealed class GraphBufferDesc
 {
-    public GraphBufferDesc(string name, ulong size)
+    public GraphBufferDesc(string name, long size)
     {
         ArgumentNullException.ThrowIfNull(name);
         Name = name;
@@ -14,7 +14,6 @@ public sealed class GraphBufferDesc
 
     public string Name { get; }
 
-    public ulong Size { get; }
-
-    public GraphBufferUsage Usage { get; init; } = GraphBufferUsage.Storage;
+    /// <summary>The size in bytes, which is positive.</summary>
+    public long Size { get; }
 }

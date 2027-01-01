@@ -80,7 +80,7 @@ public sealed class AcaciaColorGradingFeatureAsset : AcaciaRenderFeatureAsset
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.ColorGrading;
-    public override string DisplayName => "Color Grading";
+    public override string Name => "Color Grading";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[]

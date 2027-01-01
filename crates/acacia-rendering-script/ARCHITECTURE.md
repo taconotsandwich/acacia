@@ -87,7 +87,7 @@ Package: `acacia-rendering`. Zone: runtime.
   `engine` reference constructors; `acacia-ecs` for `ScriptCtx` borrows;
   `acacia-gpu` for the registries, `DroppedHandles`, `TextureFormat`,
   `TextureFilterMode` and error types; `acacia-render` for `Graphics`,
-  `GraphicsError`, `RenderGraph`, `RenderTextureHandle`, `RenderGraphError`,
+  `GraphicsError`, `RenderGraph`, `GraphTextureHandle`, `RenderGraphError`,
   `RenderTexture`, `GraphicsBlitQueue` and `engine::render_graph_import_texture`;
   `acacia-rhi` for `Handle`; `acacia-script-host` (`std`) for `ScriptCtx` and `CallAccess`.
   External: `thiserror`. Dev: `acacia-script-host` (`test-harness`) and

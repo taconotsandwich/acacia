@@ -7,9 +7,12 @@ namespace Acacia.Engine.Tests;
 public sealed class CustomOutlineFeatureAsset : AcaciaRenderFeatureAsset
 {
     public Color Tint { get; set; } = Color.White;
+    public bool Active { get; init; } = true;
     public int AddPassesCallCount { get; private set; }
     public int AddFramePassesCallCount { get; private set; }
     public AcaciaRenderCamera? LastCamera { get; private set; }
+
+    public override bool IsActive => Active;
 
     protected override void AddPasses(RenderGraph graph, RenderGraphContext context)
     {
@@ -18,7 +21,7 @@ public sealed class CustomOutlineFeatureAsset : AcaciaRenderFeatureAsset
 
         if (graph.CameraColor() is not { } color)
             return;
-        RenderTextureHandle? depth = graph.CameraDepth();
+        GraphTextureHandle? depth = graph.CameraDepth();
 
         graph.AddRasterPass("custom_outline", pass =>
         {
@@ -30,14 +33,14 @@ public sealed class CustomOutlineFeatureAsset : AcaciaRenderFeatureAsset
             );
         });
 
-        RenderTextureHandle tinted = graph.CreateTexture(
+        GraphTextureHandle tinted = graph.CreateTexture(
             new GraphTextureDesc("outline_tinted", TextureFormat.Rgba16Float)
         );
         graph.AddRasterPass("outline_tint", pass =>
         {
             pass.ReadTexture(color);
             pass.WriteColor(tinted);
-            pass.Blit(new BlitDesc(color, tinted) { Tint = Tint });
+            pass.Blit(new BlitDesc(color, tinted) { Tint = Tint.ToLinear() });
         });
         graph.PublishSceneColor(tinted);
     }

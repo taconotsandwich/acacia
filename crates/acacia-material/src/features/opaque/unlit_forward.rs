@@ -66,12 +66,11 @@ impl AcaciaOpaqueFeature {
             },
         };
 
-        let cluster_handles: Option<[acacia_render::RenderBufferHandle; 2]> =
-            ["light_cluster_params", "light_clusters"]
-                .iter()
-                .map(|name| acacia_render::engine::buffer_handle(graph, name))
-                .collect::<Option<Vec<_>>>()
-                .and_then(|v| v.try_into().ok());
+        let cluster_handles: Option<[acacia_render::GraphBufferHandle; 2]> = ["light_cluster_params", "light_clusters"]
+            .iter()
+            .map(|name| acacia_render::engine::buffer_handle(graph, name))
+            .collect::<Option<Vec<_>>>()
+            .and_then(|v| v.try_into().ok());
         let compact_handles = acacia_render::engine::buffer_handle(graph, OPAQUE_INDIRECT_ARGS_BUFFER).zip(
             acacia_render::engine::buffer_handle(graph, OPAQUE_COMPACTED_INSTANCES_BUFFER),
         );

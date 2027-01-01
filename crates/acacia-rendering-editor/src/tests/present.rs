@@ -305,13 +305,6 @@ mod authored_material_gpu_tests {
     const SURFACE_WGSL: &str = r#"#import "@acacia/render/surface.wgsl"
 #import "palette.wgsl"
 
-struct MaterialParams {
-    tint: vec4<f32>,
-};
-
-@group(3) @binding(0)
-var<uniform> material: MaterialParams;
-
 @vertex
 fn vs_main(
     input: AcaciaSurfaceVertexInput,

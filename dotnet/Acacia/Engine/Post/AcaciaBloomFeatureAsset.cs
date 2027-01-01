@@ -52,7 +52,7 @@ public sealed class AcaciaBloomFeatureAsset : AcaciaRenderFeatureAsset
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Bloom;
-    public override string DisplayName => "Bloom";
+    public override string Name => "Bloom";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[]

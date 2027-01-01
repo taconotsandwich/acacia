@@ -12,5 +12,5 @@ namespace Acacia.Engine.Rendering2D;
 public sealed class AcaciaSpritesFeatureAsset : AcaciaRenderFeature2DAsset
 {
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Sprites;
-    public override string DisplayName => "Sprites";
+    public override string Name => "Sprites";
 }

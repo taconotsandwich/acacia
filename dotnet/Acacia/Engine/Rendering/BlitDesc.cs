@@ -1,29 +1,36 @@
 #nullable enable
-using Acacia.Engine.Mathematics;
+using System.Numerics;
 
 namespace Acacia.Engine.Rendering;
 
 /// <summary>Descriptor for a fullscreen texture blit, optionally shaded with a material.</summary>
-public readonly struct BlitDesc
+public readonly partial struct BlitDesc
 {
-    public BlitDesc(RenderTextureHandle source, RenderTextureHandle destination)
+    private readonly Vector4? _tint;
+
+    public BlitDesc(GraphTextureHandle source, GraphTextureHandle destination)
     {
         Source = source;
         Destination = destination;
-        Tint = Color.White;
     }
 
-    public RenderTextureHandle Source { get; }
+    public GraphTextureHandle Source { get; }
 
-    public RenderTextureHandle Destination { get; }
+    public GraphTextureHandle Destination { get; }
 
     /// <summary>
-    /// The factor sampled pixels are multiplied by, linear and not sRGB. A material with a <c>tint</c>,
-    /// <c>color</c> or <c>base_color</c> property reads the same numbers there.
+    /// The factor sampled pixels are multiplied by, 1 in every channel unless set. Its numbers are linear and
+    /// may exceed 1. A material with a <c>tint</c>, <c>color</c> or <c>base_color</c> property reads the same
+    /// numbers there.
     /// </summary>
-    public Color Tint { get; init; }
+    public Vector4 Tint
+    {
+        get => _tint ?? Vector4.One;
+        init => _tint = value;
+    }
 
-    public AssetId? Material { get; init; }
+    /// <summary>The asset of the material that shades the blit, which 3D rendering gives a type.</summary>
+    internal AssetId? MaterialAssetId { get; init; }
 
-    public uint PassIndex { get; init; }
+    public int PassIndex { get; init; }
 }

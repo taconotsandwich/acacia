@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::{MeshRefParts, mesh_ref_from_parts};
 use acacia_core::{AssetId, AssetRef, Color, CompareFunction, FrontFace};
 use acacia_light3d::DirectionalLight3D;
 use acacia_loader::Handle;
@@ -20,7 +21,7 @@ use acacia_render::material::{
     MATERIAL_SHADER_SCHEMA, MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassTag, MaterialShader,
     MaterialShaderRender,
 };
-use acacia_render3d::engine::{MeshRefParts, instanced_mesh_renderer_from_handle, mesh_ref_from_parts};
+use acacia_render3d::engine::instanced_mesh_renderer_from_handle;
 use acacia_render3d::{InstanceSpace, InstancedMeshRenderer, MaterialId, MeshData, RuntimeMeshRegistry};
 use acacia_shader::{ShaderVariantSet, VariantKey};
 use glam::{Mat4, Quat, Vec2, Vec3};

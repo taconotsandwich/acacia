@@ -58,10 +58,7 @@ pub enum RenderGraphError {
     #[error("invalid buffer size: {size}")]
     InvalidSize { size: u64 },
 
-    #[error("graph buffer usage must include at least one flag")]
-    InvalidBufferUsage,
-
-    #[error("color components must lie in 0..=1")]
+    #[error("the numbers of a clear color or a blit tint must be finite")]
     InvalidColor,
 
     #[error("depth clear value must be finite and in [0.0, 1.0]: {depth}")]
@@ -78,6 +75,9 @@ pub enum RenderGraphError {
 
     #[error("the compute kernel belongs to another shader than the dispatch names")]
     ForeignKernel,
+
+    #[error("a compute pass sets an input of a shader that it does not dispatch")]
+    ForeignInput,
 
     #[error("invalid compute workgroup dimensions: ({x}, {y}, {z})")]
     InvalidWorkgroups { x: u32, y: u32, z: u32 },
@@ -115,13 +115,13 @@ impl RenderGraphError {
             Self::InvalidScale { .. } => 14,
             Self::InvalidSampleCount { .. } => 15,
             Self::InvalidSize { .. } => 16,
-            Self::InvalidBufferUsage => 17,
-            Self::InvalidColor => 18,
-            Self::InvalidDepth { .. } => 19,
-            Self::InvalidSigma { .. } => 20,
-            Self::IncompatibleTarget { .. } => 21,
-            Self::SameSourceAndDestination { .. } => 22,
-            Self::ForeignKernel => 23,
+            Self::InvalidColor => 17,
+            Self::InvalidDepth { .. } => 18,
+            Self::InvalidSigma { .. } => 19,
+            Self::IncompatibleTarget { .. } => 20,
+            Self::SameSourceAndDestination { .. } => 21,
+            Self::ForeignKernel => 22,
+            Self::ForeignInput => 23,
             Self::InvalidWorkgroups { .. } => 24,
             Self::InvalidParameterName { .. } => 25,
             Self::InvalidParameterValue { .. } => 26,

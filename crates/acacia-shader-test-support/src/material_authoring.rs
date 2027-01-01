@@ -14,7 +14,9 @@ use acacia_material::shader_registry::surface_shader_contract;
 use acacia_render::material::{
     MATERIAL_INSTANCE_SCHEMA, MaterialInstance, MaterialInstanceDescriptor, MaterialShader, MaterialShaderDescriptor,
 };
-use acacia_rendering_shader_aot::{compile_material_instance_descriptor, compile_material_shader_descriptor};
+use acacia_rendering_shader_aot::{
+    compile_material_instance_descriptor, compile_material_shader_descriptor, declare_material_inputs,
+};
 use acacia_shader::{Shader, ShaderLibrary, ShaderLoader, ShaderVariantCache};
 use acacia_shader_aot::{ProjectShaderSource, build_player_shader_library};
 use serde_json::{Value, json};
@@ -45,10 +47,12 @@ pub fn load_material(
     };
     let material_shader = compile_material_shader_descriptor(descriptor, &source, &BTreeMap::new())
         .unwrap_or_else(|error| panic!("{error}"));
+    let declared =
+        declare_material_inputs(descriptor, &source, &BTreeMap::new()).unwrap_or_else(|error| panic!("{error}"));
     let gpu = app.world.resource::<GpuDevice>().clone();
     let (project, built) = build_player_shader_library(
         &[],
-        std::slice::from_ref(&source),
+        std::slice::from_ref(&declared),
         &[],
         &[shader_backend(&gpu)],
         None,

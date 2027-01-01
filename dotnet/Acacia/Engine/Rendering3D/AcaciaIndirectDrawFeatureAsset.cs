@@ -31,7 +31,7 @@ public sealed class AcaciaIndirectDrawFeatureAsset : AcaciaRenderFeature3DAsset
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.IndirectDraw;
-    public override string DisplayName => "Indirect Draw";
+    public override string Name => "Indirect Draw";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[] { Setting(nameof(_maxDraws), MaxDraws), Setting(nameof(_compactDraws), CompactDraws) };
