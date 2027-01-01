@@ -1,58 +1,48 @@
 use core::convert::Infallible;
 
-use acacia_core::{CombineMode, Entity, Vector3};
+use acacia_core::{CombineMode, Entity};
 use acacia_ecs::CollisionFilter;
 use acacia_ffi_abi::{ArgError, In, Out, required};
+use acacia_physics_core::ColliderError;
+use acacia_physics_core::engine::copy_collider_surface;
 use acacia_physics3d::Collider3D;
 use acacia_scripting_core::checked_write;
-use acacia_scripting_core::ffi::validation::{
-    bool_from_u8, invalid_arg, require_finite_vec3, require_non_negative, require_positive,
-};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::validation::{bool_from_u8, invalid_arg};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use super::{COLLIDER_OVERLAY_KEY, MISSING_COLLIDER};
 use crate::ffi_types::FfiColliderProps3D;
-
-/// Every `Collider3D` property but the shape, validated.
-#[derive(Clone, Copy)]
-struct Props {
-    filter: CollisionFilter,
-    offset: Vector3,
-    friction: f32,
-    restitution: f32,
-    density: f32,
-    contact_skin: f32,
-    is_trigger: bool,
-    friction_combine: CombineMode,
-    restitution_combine: CombineMode,
-}
 
 fn combine_mode(value: u8, name: &str) -> Result<CombineMode, StatusCode> {
     acacia_core::engine::combine_mode_from_u8(value)
         .map_or_else(|| invalid_arg(&format!("{name} must be a CombineMode")), Ok)
 }
 
-fn props_from_ffi(ffi: &FfiColliderProps3D) -> Result<Props, StatusCode> {
-    Ok(Props {
-        filter: CollisionFilter {
-            membership: ffi.collision_membership,
-            mask: ffi.collision_mask,
-        },
-        offset: require_finite_vec3(ffi.offset, "collider offset")?,
-        friction: require_non_negative(ffi.friction, "collider friction")?,
-        restitution: require_non_negative(ffi.restitution, "collider restitution")?,
-        density: require_positive(ffi.density, "collider density")?,
-        contact_skin: require_non_negative(ffi.contact_skin, "collider contact skin")?,
-        is_trigger: bool_from_u8(ffi.is_trigger, "collider is_trigger")?,
-        friction_combine: combine_mode(ffi.friction_combine, "collider friction combine")?,
-        restitution_combine: combine_mode(ffi.restitution_combine, "collider restitution combine")?,
-    })
+fn refused(error: ColliderError) -> StatusCode {
+    set_last_error(&error.to_string());
+    StatusCode::InvalidArgument
+}
+
+/// A collider with every property of `ffi`, validated, on the default shape.
+fn props_from_ffi(ffi: &FfiColliderProps3D) -> Result<Collider3D, StatusCode> {
+    Collider3D::default()
+        .with_filter(CollisionFilter::new(ffi.collision_membership, ffi.collision_mask))
+        .with_is_trigger(bool_from_u8(ffi.is_trigger, "collider is_trigger")?)
+        .with_friction_combine(combine_mode(ffi.friction_combine, "collider friction combine")?)
+        .with_restitution_combine(combine_mode(ffi.restitution_combine, "collider restitution combine")?)
+        .with_offset(ffi.offset)
+        .and_then(|collider| collider.with_friction(ffi.friction))
+        .and_then(|collider| collider.with_restitution(ffi.restitution))
+        .and_then(|collider| collider.with_density(ffi.density))
+        .and_then(|collider| collider.with_contact_skin(ffi.contact_skin))
+        .map_err(refused)
 }
 
 fn props_to_ffi(collider: &Collider3D) -> FfiColliderProps3D {
     FfiColliderProps3D {
-        collision_membership: collider.filter().membership,
-        collision_mask: collider.filter().mask,
+        collision_membership: collider.filter().membership.value(),
+        collision_mask: collider.filter().mask.value(),
         offset: collider.offset(),
         friction: collider.friction(),
         restitution: collider.restitution(),
@@ -62,18 +52,6 @@ fn props_to_ffi(collider: &Collider3D) -> FfiColliderProps3D {
         friction_combine: collider.friction_combine() as u8,
         restitution_combine: collider.restitution_combine() as u8,
     }
-}
-
-fn apply_props(collider: &mut Collider3D, props: Props) {
-    collider.set_filter(props.filter);
-    collider.set_offset(props.offset);
-    collider.set_friction(props.friction);
-    collider.set_restitution(props.restitution);
-    collider.set_density(props.density);
-    collider.set_contact_skin(props.contact_skin);
-    collider.set_is_trigger(props.is_trigger);
-    collider.set_friction_combine(props.friction_combine);
-    collider.set_restitution_combine(props.restitution_combine);
 }
 
 /// Copy every property of the entity's `Collider3D` but its shape into `out`.
@@ -118,7 +96,7 @@ pub extern "C" fn acacia_collider3d_set_props(entity: FfiEntity, data: In<'_, Ff
             COLLIDER_OVERLAY_KEY,
             MISSING_COLLIDER,
             |_: &Collider3D| Ok::<_, Infallible>(props),
-            apply_props,
+            |collider: &mut Collider3D, props: Collider3D| copy_collider_surface(collider, &props),
         )
     })
 }

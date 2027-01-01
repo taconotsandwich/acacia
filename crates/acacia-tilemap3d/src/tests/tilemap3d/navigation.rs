@@ -119,7 +119,7 @@ fn floor(xs: RangeInclusive<i32>, zs: RangeInclusive<i32>, id: u32) -> Vec<(IVec
 
 fn ground(app: &App, point: Vec3) -> Option<Vec3> {
     let nav = app.world.resource::<NavigationWorld3D>();
-    let query = acacia_navigation3d::engine::query(&nav, NavAgentTypeId(0))?;
+    let query = acacia_navigation3d::engine::query(&nav, NavAgentTypeId::new(0))?;
     query
         .find_nearest_poly(point, Vec3::new(0.1, 0.5, 0.1))
         .map(|(_, at)| at)
@@ -141,7 +141,7 @@ fn painted_floor_auto_bakes_and_tile_edits_update_the_world_mesh() {
     assert!(ground(&app, center).is_some(), "center cell starts walkable");
     {
         let nav = app.world.resource::<NavigationWorld3D>();
-        let query = acacia_navigation3d::engine::query(&nav, NavAgentTypeId(0)).unwrap();
+        let query = acacia_navigation3d::engine::query(&nav, NavAgentTypeId::new(0)).unwrap();
         assert!(query.nav_mesh().polygons().iter().all(|poly| poly.area == 4));
     }
 
@@ -349,7 +349,7 @@ fn mesh_tiles_wait_for_loading_assets_and_bake_into_their_area_once_loaded() {
     let walkable = ground(&app, Vec3::new(0.5, 1.0, 0.5)).expect("the cube tops are walkable");
     assert!((walkable.y - 1.0).abs() < 0.25, "{walkable}");
     let nav = app.world.resource::<NavigationWorld3D>();
-    let polygons = acacia_navigation3d::engine::query(&nav, NavAgentTypeId(0))
+    let polygons = acacia_navigation3d::engine::query(&nav, NavAgentTypeId::new(0))
         .unwrap()
         .nav_mesh()
         .polygons();

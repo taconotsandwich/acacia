@@ -30,7 +30,7 @@ public readonly struct NavPath3D
     public static NavPath3D Empty => default;
 
     /// <summary>The ordered list of waypoints from start to goal.</summary>
-    public Vector3[] Waypoints => _waypoints ?? Array.Empty<Vector3>();
+    public ReadOnlySpan<Vector3> Waypoints => _waypoints;
 
     /// <summary>True when the path reaches the requested goal (false for partial paths).</summary>
     public bool IsComplete => _isComplete;

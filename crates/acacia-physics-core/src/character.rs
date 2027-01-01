@@ -3,23 +3,61 @@
 use core::ops::{Deref, DerefMut};
 
 use acacia_core::{Entity, Vector2, Vector3};
-use acacia_ecs::Resource;
 use acacia_ecs::component::{Component, ComponentClone, EnableableComponent, MapEntities};
+use acacia_ecs::{PhysicsLayerMask, Resource};
 use bitflags::bitflags;
 use hashbrown::HashMap;
 use serde::{Deserialize, Serialize};
 
+use crate::engine;
 use crate::math::PhysicsVector;
 
 /// Maximum distance a character is pushed out of an initial overlap in a single
 /// frame so deep penetrations resolve smoothly over multiple steps.
 pub const MAX_DEPENETRATION_PER_FRAME: f32 = 2.0;
 
+/// Why a `CharacterController2D` or `CharacterController3D` setter or script
+/// call was refused.
+#[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
+#[non_exhaustive]
+pub enum CharacterControllerError {
+    /// The named value has a component that is NaN or infinite.
+    #[error("{0} must contain only finite values")]
+    NotFinite(&'static str),
+    /// The node is dead.
+    #[error("the node is dead")]
+    DeadNode,
+    /// The app has no character motion buffer of the call's dimension, or does
+    /// not expose it to scripts.
+    #[error("the character motion buffer is not in this app")]
+    MissingMotionBuffer,
+    /// The node has no character controller.
+    #[error("the node has no character controller")]
+    MissingController,
+    /// The named field of the shape is out of its range.
+    #[error("the character shape is refused: {0}")]
+    InvalidShape(&'static str),
+    #[error("skin_width must be finite and positive, got {0}")]
+    InvalidSkinWidth(f32),
+    #[error("slope_limit must be finite and non-negative, got {0}")]
+    InvalidSlopeLimit(f32),
+    #[error("step_height must be finite and non-negative, got {0}")]
+    InvalidStepHeight(f32),
+    #[error("snap_to_ground must be finite and non-negative, got {0}")]
+    InvalidSnapToGround(f32),
+    #[error("max_iterations must be at least 1")]
+    InvalidMaxIterations,
+}
+
 /// Shape swept by a [`CharacterController`] during motion resolution.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(bound(serialize = "V: Serialize", deserialize = "V: Deserialize<'de>"))]
+#[non_exhaustive]
 pub enum CharacterShape<V> {
+    /// A capsule along the up axis: a segment of `half_height` to each side
+    /// of the middle, with caps of `radius`.
     Capsule { half_height: f32, radius: f32 },
+    /// A box of `half_extents`.
     Box { half_extents: V },
 }
 
@@ -34,25 +72,27 @@ bitflags! {
     }
 }
 
-/// Kinematic-body character controller parameterized over 2D (`Vector2`) or 3D (`Vector3`).
+/// Kinematic-body character controller parameterized over 2D (`Vector2`) or
+/// 3D (`Vector3`). The shape, limits and layers are settings; the ground and
+/// velocity are what the last move left and only the engine writes them.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, bound(serialize = "V: Serialize", deserialize = "V: Deserialize<'de>"))]
 pub struct CharacterController<V: PhysicsVector> {
-    pub shape: CharacterShape<V>,
-    pub skin_width: f32,
-    pub slope_limit: f32,
-    pub step_height: f32,
-    pub snap_to_ground: f32,
-    pub layers: u32,
-    pub max_iterations: u32,
+    shape: CharacterShape<V>,
+    pub(crate) skin_width: f32,
+    pub(crate) slope_limit: f32,
+    pub(crate) step_height: f32,
+    snap_to_ground: f32,
+    layers: PhysicsLayerMask,
+    max_iterations: u32,
     #[serde(skip)]
-    pub is_grounded: bool,
+    is_grounded: bool,
     #[serde(skip)]
-    pub ground_normal: V,
+    ground_normal: V,
     #[serde(skip)]
-    pub velocity: V,
+    velocity: V,
     #[serde(skip)]
-    pub ground_entity: Option<Entity>,
+    ground_entity: Option<Entity>,
 }
 
 impl<V: PhysicsVector> Default for CharacterController<V> {
@@ -66,13 +106,140 @@ impl<V: PhysicsVector> Default for CharacterController<V> {
             slope_limit: core::f32::consts::FRAC_PI_4,
             step_height: 0.3,
             snap_to_ground: 0.1,
-            layers: u32::MAX,
+            layers: PhysicsLayerMask::ALL,
             max_iterations: 4,
             is_grounded: false,
             ground_normal: V::ZERO,
             velocity: V::ZERO,
             ground_entity: None,
         }
+    }
+}
+
+impl<V: PhysicsVector> CharacterController<V> {
+    /// The shape the character sweeps.
+    pub fn shape(&self) -> &CharacterShape<V> {
+        &self.shape
+    }
+
+    pub fn set_shape(&mut self, value: CharacterShape<V>) -> Result<(), CharacterControllerError> {
+        engine::check_character_shape(&value)?;
+        self.shape = value;
+        Ok(())
+    }
+
+    pub fn with_shape(mut self, value: CharacterShape<V>) -> Result<Self, CharacterControllerError> {
+        self.set_shape(value)?;
+        Ok(self)
+    }
+
+    /// The gap the character keeps to the colliders around it.
+    pub fn skin_width(&self) -> f32 {
+        self.skin_width
+    }
+
+    pub fn set_skin_width(&mut self, value: f32) -> Result<(), CharacterControllerError> {
+        self.skin_width = engine::check_skin_width(value)?;
+        Ok(())
+    }
+
+    pub fn with_skin_width(mut self, value: f32) -> Result<Self, CharacterControllerError> {
+        self.set_skin_width(value)?;
+        Ok(self)
+    }
+
+    /// The steepest slope the character walks up, in radians.
+    pub fn slope_limit(&self) -> f32 {
+        self.slope_limit
+    }
+
+    pub fn set_slope_limit(&mut self, value: f32) -> Result<(), CharacterControllerError> {
+        self.slope_limit = engine::check_slope_limit(value)?;
+        Ok(())
+    }
+
+    pub fn with_slope_limit(mut self, value: f32) -> Result<Self, CharacterControllerError> {
+        self.set_slope_limit(value)?;
+        Ok(self)
+    }
+
+    /// The highest obstacle the character steps over.
+    pub fn step_height(&self) -> f32 {
+        self.step_height
+    }
+
+    pub fn set_step_height(&mut self, value: f32) -> Result<(), CharacterControllerError> {
+        self.step_height = engine::check_step_height(value)?;
+        Ok(())
+    }
+
+    pub fn with_step_height(mut self, value: f32) -> Result<Self, CharacterControllerError> {
+        self.set_step_height(value)?;
+        Ok(self)
+    }
+
+    /// How far below the character the ground still pulls it down.
+    pub fn snap_to_ground(&self) -> f32 {
+        self.snap_to_ground
+    }
+
+    pub fn set_snap_to_ground(&mut self, value: f32) -> Result<(), CharacterControllerError> {
+        self.snap_to_ground = engine::check_snap_to_ground(value)?;
+        Ok(())
+    }
+
+    pub fn with_snap_to_ground(mut self, value: f32) -> Result<Self, CharacterControllerError> {
+        self.set_snap_to_ground(value)?;
+        Ok(self)
+    }
+
+    /// The layers the character collides with.
+    pub fn layers(&self) -> PhysicsLayerMask {
+        self.layers
+    }
+
+    pub fn set_layers(&mut self, value: PhysicsLayerMask) {
+        self.layers = value;
+    }
+
+    pub fn with_layers(mut self, value: PhysicsLayerMask) -> Self {
+        self.layers = value;
+        self
+    }
+
+    /// How many surfaces one move slides along at most.
+    pub fn max_iterations(&self) -> u32 {
+        self.max_iterations
+    }
+
+    pub fn set_max_iterations(&mut self, value: u32) -> Result<(), CharacterControllerError> {
+        self.max_iterations = engine::check_max_iterations(value)?;
+        Ok(())
+    }
+
+    pub fn with_max_iterations(mut self, value: u32) -> Result<Self, CharacterControllerError> {
+        self.set_max_iterations(value)?;
+        Ok(self)
+    }
+
+    /// Whether the last move left the character on the ground.
+    pub fn is_grounded(&self) -> bool {
+        self.is_grounded
+    }
+
+    /// The normal of the ground the character stands on; zero in the air.
+    pub fn ground_normal(&self) -> V {
+        self.ground_normal
+    }
+
+    /// The displacement of the last move.
+    pub fn velocity(&self) -> V {
+        self.velocity
+    }
+
+    /// The entity the character stands on.
+    pub fn ground_entity(&self) -> Option<Entity> {
+        self.ground_entity
     }
 }
 
@@ -189,22 +356,6 @@ motion_buffer!(
     "The 3D character motions queued for the next update."
 );
 
-/// Why a character controller script call was refused.
-#[cfg(feature = "native-scripts")]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum CharacterControllerError {
-    /// The named value has a component that is NaN or infinite.
-    #[error("{0} must contain only finite values")]
-    NotFinite(&'static str),
-    /// The node is dead.
-    #[error("the node is dead")]
-    DeadNode,
-    /// The app has no character motion buffer of the call's dimension, or does
-    /// not expose it to scripts.
-    #[error("the character motion buffer is not in this app")]
-    MissingMotionBuffer,
-}
-
 #[cfg(feature = "native-scripts")]
 mod script_world;
 
@@ -223,7 +374,7 @@ pub trait CharacterWorldQuery<V: PhysicsVector> {
         shape: &CharacterShape<V>,
         position: V,
         skin_width: f32,
-        layers: u32,
+        layers: PhysicsLayerMask,
         ignore: Option<Entity>,
     ) -> V;
 
@@ -233,7 +384,7 @@ pub trait CharacterWorldQuery<V: PhysicsVector> {
         origin: V,
         direction: V,
         max_distance: f32,
-        layers: u32,
+        layers: PhysicsLayerMask,
         ignore: Option<Entity>,
     ) -> Option<CharacterHit<V>>;
 }

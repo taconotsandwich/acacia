@@ -24,30 +24,21 @@ fn quad_surface(corner: Vec3, size: f32) -> BakeSurface {
     let v1 = Vec3::new(corner.x + size, corner.y, corner.z);
     let v2 = Vec3::new(corner.x + size, corner.y, corner.z + size);
     let v3 = Vec3::new(corner.x, corner.y, corner.z + size);
-    BakeSurface {
-        vertices: vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
-        indices: vec![0, 2, 1, 0, 3, 2],
-        area_override: None,
-    }
+    BakeSurface::new(
+        vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
+        vec![0, 2, 1, 0, 3, 2],
+    )
 }
 
 /// Settings tuned for the 10x10 flat-quad tests below: cs=1.0 produces ~100
 /// cells, so `min_region_area=4` keeps the whole quad in one region without
 /// being filtered out.
 fn small_grid_settings() -> NavMeshBakeSettings3D {
-    NavMeshBakeSettings3D {
-        cell_size: 1.0,
-        cell_height: 0.2,
-        min_region_area: 4,
-        merge_region_area: 8,
-        max_edge_length: 12.0,
-        max_simplification_error: 1.3,
-        max_verts_per_poly: 6,
-        detail_sample_distance: 6.0,
-        detail_sample_max_error: 1.0,
-        bounds: None,
-        two_sided_surfaces: false,
-    }
+    NavMeshBakeSettings3D::default()
+        .with_cell_size(1.0)
+        .unwrap()
+        .with_min_region_area(4)
+        .with_merge_region_area(8)
 }
 
 #[test]
@@ -105,12 +96,11 @@ fn bake_with_box_obstacle_carves_nav_mesh() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface(Vec3::ZERO, 10.0));
     // 2x2 m box obstacle centered at (5, 0.5, 5) - the middle of the quad.
-    builder.add_obstacle(BakeObstacle {
-        shape: ObstacleShape3D::Box {
-            half_extents: Vector3::new(1.0, 1.0, 1.0),
-        },
-        transform: (Vector3::new(5.0, 0.5, 5.0), Quaternion::IDENTITY),
-    });
+    builder.add_obstacle(BakeObstacle::new(
+        ObstacleShape3D::box_shape(Vector3::new(1.0, 1.0, 1.0)),
+        Vector3::new(5.0, 0.5, 5.0),
+        Quaternion::IDENTITY,
+    ));
     let agent = AgentType::default();
     let settings = small_grid_settings();
     let mesh = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("bake should succeed");

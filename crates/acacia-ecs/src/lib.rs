@@ -100,7 +100,7 @@ pub use system::{
     resource_exists,
 };
 pub mod layers;
-pub use layers::{CollisionFilter, RenderLayers};
+pub use layers::{CollisionFilter, PhysicsLayerMask, RenderLayers};
 pub use tags::{Name, TagError, TagId, TagMatch, TagQuery, TagQueryMode, TagRegistry, Tags};
 pub use transform_motion::{TransformMotionResets, TransformTeleportError};
 #[cfg(feature = "dimension-2d")]

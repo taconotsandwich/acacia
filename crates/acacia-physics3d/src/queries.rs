@@ -1,7 +1,8 @@
 use acacia_core::{Entity, Vector3};
-use acacia_physics_core::PhysicsLayerMask;
+use acacia_ecs::PhysicsLayerMask;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum QueryTriggerMode3D {
     #[default]
     UseGlobal,
@@ -12,6 +13,7 @@ pub enum QueryTriggerMode3D {
 
 /// Filter for 3D physics queries. `None` for `layers` means all layers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub struct PhysicsQueryFilter3D {
     pub layers: Option<PhysicsLayerMask>,
     pub trigger_mode: QueryTriggerMode3D,
@@ -19,8 +21,40 @@ pub struct PhysicsQueryFilter3D {
     pub ignore: Option<Entity>,
 }
 
+impl PhysicsQueryFilter3D {
+    /// This filter seeing only colliders that are on a layer of `layers`.
+    #[must_use]
+    pub fn with_layers(mut self, layers: PhysicsLayerMask) -> Self {
+        self.layers = Some(layers);
+        self
+    }
+
+    /// This filter with the trigger rule `trigger_mode`.
+    #[must_use]
+    pub fn with_trigger_mode(mut self, trigger_mode: QueryTriggerMode3D) -> Self {
+        self.trigger_mode = trigger_mode;
+        self
+    }
+
+    /// This filter seeing the back faces of meshes as well when
+    /// `hit_backfaces`.
+    #[must_use]
+    pub fn with_hit_backfaces(mut self, hit_backfaces: bool) -> Self {
+        self.hit_backfaces = hit_backfaces;
+        self
+    }
+
+    /// This filter not seeing the colliders of `entity`.
+    #[must_use]
+    pub fn with_ignore(mut self, entity: Entity) -> Self {
+        self.ignore = Some(entity);
+        self
+    }
+}
+
 /// Result of a spatial query (raycast, shapecast, etc.).
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct PhysicsHit3D {
     pub entity: Entity,
     pub point: Vector3,
@@ -29,6 +63,7 @@ pub struct PhysicsHit3D {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PhysicsOverlap3D {
     pub entity: Entity,
 }

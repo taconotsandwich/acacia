@@ -45,7 +45,7 @@ fn flat_tile_produces_flat_heightfield() {
     // dedicated tests below.
     let collider = create_terrain_collider(&tile, 100.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 5);
     match collider {
-        ColliderShape3D::Heightfield { heights, scale } => {
+        ColliderShape3D::Heightfield { heights, scale, .. } => {
             assert_eq!(heights.len(), 5);
             for row in &heights {
                 assert_eq!(row.len(), 5);
@@ -105,7 +105,7 @@ fn all_holes_produces_all_sentinel_heights_without_panic() {
         }
     }
     let collider = create_terrain_collider(&tile, 256.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 8);
-    let ColliderShape3D::Heightfield { heights, scale } = collider else {
+    let ColliderShape3D::Heightfield { heights, scale, .. } = collider else {
         panic!("expected Heightfield");
     };
     assert_eq!(heights.len(), 8);
@@ -265,7 +265,7 @@ fn collision_resolution_clamped_to_heightmap_res() {
 fn collision_resolution_preserves_world_extent() {
     let tile = build_tile(64, HeightmapFormat::R16Unorm);
     let collider = create_terrain_collider(&tile, 64.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 16);
-    let ColliderShape3D::Heightfield { heights, scale } = collider else {
+    let ColliderShape3D::Heightfield { heights, scale, .. } = collider else {
         panic!("expected Heightfield");
     };
     // Grid is coarser…
@@ -337,10 +337,7 @@ fn terrain_data_fixture() -> TerrainData {
         collision_resolution: 0,
         friction: 1.0,
         restitution: 0.0,
-        collision_filter: CollisionFilter {
-            membership: u32::MAX,
-            mask: u32::MAX,
-        },
+        collision_filter: CollisionFilter::new(u32::MAX, u32::MAX),
         tiles: std::collections::BTreeMap::new(),
     }
 }
@@ -395,22 +392,13 @@ fn restitution_propagates_from_asset() {
 fn collision_filter_default_is_all() {
     let data = terrain_data_fixture();
     let props = create_terrain_physics_props(&data);
-    assert_eq!(
-        props.filter(),
-        CollisionFilter {
-            membership: u32::MAX,
-            mask: u32::MAX,
-        }
-    );
+    assert_eq!(props.filter(), CollisionFilter::new(u32::MAX, u32::MAX));
 }
 
 #[test]
 fn collision_filter_propagates_to_collider() {
     let mut data = terrain_data_fixture();
-    let filter = CollisionFilter {
-        membership: 0b1010,
-        mask: 0b0101,
-    };
+    let filter = CollisionFilter::new(0b1010, 0b0101);
     data.collision_filter = filter;
     let props = create_terrain_physics_props(&data);
     assert_eq!(props.filter(), filter);
@@ -458,10 +446,7 @@ fn spawn_terrain_with_loaded_data(world: &mut World) -> Entity {
         collision_resolution: 0,
         friction: 1.0,
         restitution: 0.0,
-        collision_filter: CollisionFilter {
-            membership: u32::MAX,
-            mask: u32::MAX,
-        },
+        collision_filter: CollisionFilter::new(u32::MAX, u32::MAX),
         tiles: std::collections::BTreeMap::new(),
     };
     let handle = Handle::<TerrainData>::new(AssetId::new());
@@ -678,10 +663,7 @@ fn collider_updates_material_scale_and_origin_when_terrain_data_reloads() {
     reloaded_data.tile_world_size = 128.0;
     reloaded_data.friction = 0.25;
     reloaded_data.restitution = 0.6;
-    reloaded_data.collision_filter = CollisionFilter {
-        membership: 0b11,
-        mask: 0b10,
-    };
+    reloaded_data.collision_filter = CollisionFilter::new(0b11, 0b10);
     assert!(acacia_loader::engine::handle_reload_with(
         &terrain_handle,
         reloaded_data
@@ -691,13 +673,7 @@ fn collider_updates_material_scale_and_origin_when_terrain_data_reloads() {
     let after_collider = world.get_component::<Collider3D>(tile_entity).unwrap().clone();
     assert!((after_collider.friction() - 0.25).abs() < f32::EPSILON);
     assert!((after_collider.restitution() - 0.6).abs() < f32::EPSILON);
-    assert_eq!(
-        after_collider.filter(),
-        CollisionFilter {
-            membership: 0b11,
-            mask: 0b10,
-        }
-    );
+    assert_eq!(after_collider.filter(), CollisionFilter::new(0b11, 0b10));
     let ColliderShape3D::Heightfield { scale, .. } = after_collider.shape() else {
         panic!("expected heightfield");
     };

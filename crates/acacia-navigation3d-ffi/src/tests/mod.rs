@@ -1,3 +1,5 @@
+mod components;
+
 use super::*;
 use acacia_core::{Entity, Vector3};
 use acacia_ecs::{Transform3D, World};
@@ -62,39 +64,6 @@ fn destination_and_move_update_a_3d_agent() {
 }
 
 #[test]
-fn warp_clears_destination() {
-    let mut world = World::new();
-    world.register_component::<acacia_navigation3d::NavMeshAgent3D>("NavMeshAgent3D");
-    let entity = world.spawn();
-    world.add_component(entity, acacia_navigation3d::NavMeshAgent3D::default());
-    let entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
-
-    enter_world(&mut world, |_| {
-        assert_eq!(
-            acacia_nav_agent3d_set_destination(entity, FfiVec3 { x: 3.0, y: 0.0, z: 4.0 }),
-            FFI_TRUE
-        );
-        assert_eq!(
-            acacia_nav_agent3d_warp(
-                entity,
-                FfiVec3 {
-                    x: 10.0,
-                    y: 0.0,
-                    z: 10.0,
-                }
-            ),
-            StatusCode::Ok
-        );
-        let mut destination = ffi_vec3(0.0, 0.0, 0.0);
-        assert_eq!(
-            acacia_nav_agent3d_get_destination(entity, Out::from(&mut destination)),
-            FFI_FALSE
-        );
-    })
-    .expect("world pointer set");
-}
-
-#[test]
 fn agent_without_component_reports_errors() {
     let mut world = World::new();
     world.register_component::<acacia_navigation3d::NavMeshAgent3D>("NavMeshAgent3D");
@@ -136,7 +105,8 @@ fn move_offsets_local_transform_without_clearing_destination() {
     world
         .get_component_mut::<acacia_navigation3d::NavMeshAgent3D>(entity)
         .unwrap()
-        .set_destination(Vector3::new(10.0, 0.0, 10.0));
+        .set_destination(Vector3::new(10.0, 0.0, 10.0))
+        .unwrap();
     let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
 
     enter_world(&mut world, |scope| {

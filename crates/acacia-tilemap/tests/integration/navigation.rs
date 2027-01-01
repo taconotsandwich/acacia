@@ -84,7 +84,7 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
     tick(&mut app);
     {
         let nav = app.world.resource::<NavigationWorld2D>();
-        let mesh = acacia_navigation2d::engine::query(&nav, NavAgentTypeId(0))
+        let mesh = acacia_navigation2d::engine::query(&nav, NavAgentTypeId::new(0))
             .unwrap()
             .nav_mesh();
         assert_eq!(mesh.polygons().len(), 1);
@@ -115,17 +115,25 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
     tick(&mut app);
     {
         let nav = app.world.resource::<NavigationWorld2D>();
-        let mesh = acacia_navigation2d::engine::query(&nav, NavAgentTypeId(0))
+        let mesh = acacia_navigation2d::engine::query(&nav, NavAgentTypeId::new(0))
             .unwrap()
             .nav_mesh();
         assert!(mesh.locate(Vec2::new(31.0, 41.0)).is_none());
         assert!(mesh.locate(Vec2::new(28.0, 41.0)).is_some());
-        let path = nav.find_path(Vector2::new(28.0, 41.0), Vector2::new(38.0, 41.0), NavAgentTypeId(0));
+        let path = nav.find_path(
+            Vector2::new(28.0, 41.0),
+            Vector2::new(38.0, 41.0),
+            NavAgentTypeId::new(0),
+        );
         assert!(path.is_complete());
         assert!(path.waypoints().len() > 2);
         assert!(
-            nav.raycast(Vector2::new(28.0, 41.0), Vector2::new(38.0, 41.0), NavAgentTypeId(0))
-                .is_some()
+            nav.raycast(
+                Vector2::new(28.0, 41.0),
+                Vector2::new(38.0, 41.0),
+                NavAgentTypeId::new(0)
+            )
+            .is_some()
         );
     }
     app.world.set_component_enabled::<Tilemap2D>(entity, false);

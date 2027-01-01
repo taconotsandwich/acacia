@@ -3,6 +3,7 @@ use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::transform2d::Transform2D;
 use acacia_ecs::world::World;
 use acacia_physics2d::Collider2D;
+use acacia_physics2d::engine::apply_set_collider_shape;
 
 use crate::tilemap::dirty_marks::DirtyInvalidation;
 use crate::tilemap::{Tilemap2D, TilemapCollisionChunk};
@@ -61,8 +62,10 @@ pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32
 }
 
 fn spawn_child(world: &mut World, tilemap_entity: Entity, generated: GeneratedCollider) {
+    let mut collider = Collider2D::default();
+    apply_set_collider_shape(&mut collider, generated.shape);
     let child = world.spawn();
-    world.add_component(child, Collider2D::default().with_shape(generated.shape));
+    world.add_component(child, collider);
     world.add_component(
         child,
         Transform2D::identity().with_local_position(generated.position.to_script()),

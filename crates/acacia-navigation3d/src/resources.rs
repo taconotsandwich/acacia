@@ -14,14 +14,15 @@ use crate::bake::carve::carve_nav_mesh;
 use crate::bake::{BakeError3D, NavMeshBakeSettings3D, NavMeshBuilder3D, collect_world_into_builder, scene_builder};
 use crate::nav_mesh::NavMesh3D;
 use crate::obstacle::ObstacleVolume;
-use crate::query::{NavMeshHit3D, NavMeshQuery3D};
+use crate::query::{NavMeshHit3D, NavMeshQuery3D, NavRaycastHit3D};
 use crate::settings::NavigationSettings3D;
 use crate::tiled::{mesh::TiledNavMesh, query::TiledNavMeshQuery};
 use crate::{NavPath3D, pathfind};
 use acacia_ecs::World;
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
-use acacia_navigation::area::{MAX_AREAS, NavAreaId};
+use acacia_navigation::area::MAX_AREAS;
 use acacia_navigation::area_costs::NavAreaCosts;
+use acacia_navigation::raycast::NavRaycastReason;
 use acacia_navigation::rvo::{RvoAgentRegistry, RvoSimulation};
 use acacia_navigation::settings::NavigationSettings;
 
@@ -74,7 +75,7 @@ pub struct NavigationWorld3D {
 impl NavigationWorld3D {
     /// Construct an empty navigation world with built-in area definitions and
     /// the default humanoid agent type registered.
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             nav_meshes: HashMap::new(),
             queries: HashMap::new(),
@@ -103,7 +104,7 @@ impl NavigationWorld3D {
             .iter()
             .find(|candidate| candidate.id == agent_type_id)
             .cloned()
-            .ok_or(BakeError3D::UnknownAgentType(agent_type_id.0))?;
+            .ok_or(BakeError3D::UnknownAgentType(agent_type_id.value()))?;
         let settings = world
             .get_resource::<NavigationSettings3D>()
             .map(|config| config.bake.to_bake_settings())
@@ -362,14 +363,29 @@ impl NavigationWorld3D {
         self.tiled_nav_meshes.get(&agent_type_id)
     }
 
+    /// A query over `tiled` with the area costs of `agent_type_id`.
+    fn tiled_query(&self, tiled: &Arc<TiledNavMesh>, agent_type_id: NavAgentTypeId) -> TiledNavMeshQuery {
+        TiledNavMeshQuery::for_agent(tiled.clone(), &self.area_costs, agent_type_id)
+    }
+
+    /// The point nearest to `position` that an agent of `agent_type_id` can
+    /// stand on, within reach of a path's end points.
+    pub(crate) fn nearest_walkable(&self, position: Vector3, agent_type_id: NavAgentTypeId) -> Option<Vector3> {
+        if let Some(tiled) = self.tiled_nav_meshes.get(&agent_type_id) {
+            return self.tiled_query(tiled, agent_type_id).nearest_walkable(position);
+        }
+        self.query(agent_type_id)?
+            .nearest_walkable(position.to_glam())
+            .map(ToScript::to_script)
+    }
+
     /// Synchronous pathfinding through the query engine. When a tiled navmesh
     /// is registered for the requested agent type, the query is routed
     /// through [`TiledNavMeshQuery`]; otherwise the single-mesh
     /// [`NavMeshQuery3D`] is used.
     pub fn find_path(&self, start: Vector3, goal: Vector3, agent_type_id: NavAgentTypeId) -> NavPath3D {
         if let Some(tiled) = self.tiled_nav_meshes.get(&agent_type_id) {
-            let query = TiledNavMeshQuery::new(tiled.clone());
-            return query.find_path(start, goal);
+            return self.tiled_query(tiled, agent_type_id).find_path(start, goal);
         }
         match self.query(agent_type_id) {
             Some(query) => query.find_path(start.to_glam(), goal.to_glam()),
@@ -384,7 +400,7 @@ impl NavigationWorld3D {
     /// to the path found here when no worker thread can start.
     pub fn find_path_async(&self, start: Vector3, goal: Vector3, agent_type_id: NavAgentTypeId) -> PathHandle3D {
         let job = if let Some(tiled) = self.tiled_nav_meshes.get(&agent_type_id) {
-            let query = TiledNavMeshQuery::new(tiled.clone());
+            let query = self.tiled_query(tiled, agent_type_id);
             self.path_workers.spawn(move || query.find_path(start, goal))
         } else if let Some(query) = self.query(agent_type_id) {
             let nav_mesh = query.nav_mesh().clone();
@@ -411,19 +427,19 @@ impl NavigationWorld3D {
             .and_then(|q| q.sample_position(pos.to_glam(), max_distance))
     }
 
-    /// Trace a segment from `start` to `end` over the navmesh for the given
-    /// agent type. Returns where the segment leaves the navmesh, or `None`
-    /// when it stays on the navmesh up to `end` or no navmesh is loaded. The
-    /// hit names no polygon: its `polygon_index` is `u32::MAX`.
-    pub fn raycast(&self, start: Vector3, end: Vector3, agent_type_id: NavAgentTypeId) -> Option<NavMeshHit3D> {
-        let result = self.query(agent_type_id)?.raycast(start.to_glam(), end.to_glam());
-        (!result.hit).then(|| NavMeshHit3D {
-            position: result.position.to_script(),
-            normal: result.normal.to_script(),
-            distance: result.distance,
-            polygon_index: u32::MAX,
-            area: NavAreaId::default(),
-        })
+    /// Trace a segment from `start` to `end` over the navmesh of
+    /// `agent_type_id`, the tiled one when one is registered. `None` means the
+    /// whole segment is walkable. A hit says where the segment stopped and why:
+    /// at an edge of the navmesh, or at its start because that is off the
+    /// navmesh or no navmesh is loaded.
+    pub fn raycast(&self, start: Vector3, end: Vector3, agent_type_id: NavAgentTypeId) -> Option<NavRaycastHit3D> {
+        if let Some(tiled) = self.tiled_nav_meshes.get(&agent_type_id) {
+            return self.tiled_query(tiled, agent_type_id).raycast(start, end);
+        }
+        match self.query(agent_type_id) {
+            Some(query) => query.raycast(start.to_glam(), end.to_glam()),
+            None => Some(NavRaycastHit3D::at_start(start, NavRaycastReason::NoNavMesh)),
+        }
     }
 
     /// Whether `goal` is reachable from `start` for the given agent type.
@@ -472,12 +488,6 @@ impl NavigationWorld3D {
             }
         }
         out
-    }
-}
-
-impl Default for NavigationWorld3D {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

@@ -32,21 +32,21 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         entity,
         Rigidbody2D::default()
             .with_body_type(BodyType::Kinematic)
-            .with_gravity_scale(0.5)
-            .with_linear_damping(0.1)
-            .with_angular_damping(0.2)
+            .with_gravity_scale(0.5).unwrap()
+            .with_linear_damping(0.1).unwrap()
+            .with_angular_damping(0.2).unwrap()
             .with_freeze_rotation(true)
             .with_freeze_position(BVec2::new(false, true))
             .with_ccd_enabled(true)
-            .with_mass_override(Some(12.0))
+            .with_mass_override(Some(12.0)).unwrap()
             .with_world_id(7)
             .with_interpolation(Interpolation::Interpolate),
     );
     let collider = circle(0.5)
-        .with_offset(Vector2::new(1.0, 2.0))
+        .with_offset(Vector2::new(1.0, 2.0)).unwrap()
         .with_is_trigger(true)
-        .with_density(2.5)
-        .with_contact_skin(0.01);
+        .with_density(2.5).unwrap()
+        .with_contact_skin(0.01).unwrap();
     app.world.add_component(entity, collider.clone());
     let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
     let node_file = save_node(&app.world, &registry, Uuid::new_v4(), "Physics2DNode", &[entity])
@@ -77,7 +77,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .world
         .get_component::<Collider2D>(loaded)
         .expect("collider2d should load");
-    assert_eq!(*col.shape(), ColliderShape2D::Circle { radius: 0.5 });
+    assert_eq!(*col.shape(), ColliderShape2D::circle(0.5));
     assert_eq!(col.offset(), Vector2::new(1.0, 2.0));
     assert!(col.is_trigger());
     assert_eq!(col.density(), 2.5);

@@ -41,11 +41,7 @@ fn a_script_writes_a_joint_in_a_world_the_plugin_built() {
         app.world
             .get_component::<Joint3D>(body)
             .map(|joint| joint.kind().clone()),
-        Some(JointKind3D::Revolute {
-            axis: Vector3::UNIT_Z,
-            limits: None,
-            motor: None,
-        })
+        Some(JointKind3D::revolute(Vector3::UNIT_Z, None, None))
     );
     assert!(app.world.component_is_enableable(ComponentTypeId::of::<Joint3D>()));
 }

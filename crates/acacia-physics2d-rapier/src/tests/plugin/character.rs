@@ -37,7 +37,9 @@ fn spawn_static_box(app: &mut App, position: Vector2, rotation: f32, half_extent
         .insert(entity, Rigidbody2D::default().with_body_type(BodyType::Static));
     app.world.insert(
         entity,
-        Collider2D::default().with_shape(ColliderShape2D::Box { half_extents }),
+        Collider2D::default()
+            .with_shape(ColliderShape2D::box_shape(half_extents))
+            .unwrap(),
     );
     entity
 }
@@ -45,7 +47,7 @@ fn spawn_static_box(app: &mut App, position: Vector2, rotation: f32, half_extent
 #[test]
 fn shallow_floor_penetration_escapes_and_walks_full_distance_2d() {
     let rest_y = 0.8_f32;
-    let skin = CharacterController2D::default().skin_width;
+    let skin = CharacterController2D::default().skin_width();
 
     for (floor_center, floor_half) in [
         (Vector2::new(0.0, -0.5), Vector2::new(20.0, 0.5)),
@@ -80,8 +82,11 @@ fn shallow_floor_penetration_escapes_and_walks_full_distance_2d() {
                 "2D floor {floor_half:?} pen={pen}: character ended at y={}, expected {expected_y}",
                 pos.y
             );
-            assert!(ctrl.is_grounded, "2D floor {floor_half:?} pen={pen}: expected grounded");
-            assert_eq!(ctrl.ground_entity, Some(floor));
+            assert!(
+                ctrl.is_grounded(),
+                "2D floor {floor_half:?} pen={pen}: expected grounded"
+            );
+            assert_eq!(ctrl.ground_entity(), Some(floor));
         }
     }
 }
@@ -90,7 +95,7 @@ fn shallow_floor_penetration_escapes_and_walks_full_distance_2d() {
 fn shallow_wall_penetration_escapes_and_walks_full_distance_2d() {
     let radius = 0.3_f32;
     let rest_y = 0.8_f32;
-    let skin = CharacterController2D::default().skin_width;
+    let skin = CharacterController2D::default().skin_width();
 
     for pen in [0.001_f32, 0.01, skin] {
         let mut app = character_app();
@@ -160,7 +165,7 @@ fn shallow_wall_penetration_escapes_and_walks_full_distance_2d() {
 #[test]
 fn resting_at_skin_gap_two_touching_boxes_and_slope_do_not_jitter_or_climb_2d() {
     let rest_y = 0.8_f32;
-    let skin = CharacterController2D::default().skin_width;
+    let skin = CharacterController2D::default().skin_width();
     let settle_y = rest_y + skin;
 
     // 1. Two touching floor boxes meeting seamlessly at x = 0 (top at y = 0).

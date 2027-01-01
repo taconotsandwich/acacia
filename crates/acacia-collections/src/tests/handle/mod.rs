@@ -2,6 +2,12 @@ use super::*;
 use std::collections::HashMap;
 
 #[test]
+fn a_slot_never_returns_to_generation_zero() {
+    assert_eq!(next_generation(FIRST_GENERATION), 2);
+    assert_eq!(next_generation(u32::MAX), FIRST_GENERATION);
+}
+
+#[test]
 fn spatial_handle_roundtrip() {
     let h = SpatialHandle::new(42, 7);
     assert_eq!(h.index(), 42);

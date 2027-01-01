@@ -20,10 +20,13 @@ fn add_off_mesh_links_from_world_picks_up_components() {
         entity,
         OffMeshLink::default()
             .with_start(Vector3::new(0.0, 0.0, 0.0))
+            .unwrap()
             .with_end(Vector3::new(5.0, 0.0, 0.0))
+            .unwrap()
             .with_bidirectional(false)
-            .with_area(NavAreaId(2))
+            .with_area(NavAreaId::JUMP)
             .with_width(0.5)
+            .unwrap()
             .with_tag("jump".to_string()),
     );
 
@@ -49,11 +52,10 @@ fn add_off_mesh_links_from_world_with_no_components_is_noop() {
     let v0 = Vec3::new(0.0, 0.0, 0.0);
     let v1 = Vec3::new(1.0, 0.0, 0.0);
     let v2 = Vec3::new(1.0, 0.0, 1.0);
-    builder.add_surface(BakeSurface {
-        vertices: vec![v0.to_script(), v1.to_script(), v2.to_script()],
-        indices: vec![0, 1, 2],
-        area_override: None,
-    });
+    builder.add_surface(BakeSurface::new(
+        vec![v0.to_script(), v1.to_script(), v2.to_script()],
+        vec![0, 1, 2],
+    ));
     let settings = NavMeshBakeSettings3D::default();
     let result = acacia_navigation3d::engine::builder_bake(&builder, &AgentType::default(), &settings);
     assert!(result.is_ok(), "bake without links should still succeed");
@@ -69,10 +71,13 @@ fn add_off_mesh_links_from_world_skips_inactive_links() {
             entity,
             OffMeshLink::default()
                 .with_start(Vector3::ZERO)
+                .unwrap()
                 .with_end(Vector3::new(5.0, 0.0, 0.0))
+                .unwrap()
                 .with_bidirectional(false)
-                .with_area(NavAreaId(2))
+                .with_area(NavAreaId::JUMP)
                 .with_width(0.5)
+                .unwrap()
                 .with_tag(tag.to_string()),
         );
         world.set_active(entity, tag == "active");
@@ -94,25 +99,16 @@ fn bake_links_from(world: &World) -> NavMesh3D {
     let v1 = Vec3::new(1.0, 0.0, -1.0);
     let v2 = Vec3::new(1.0, 0.0, 1.0);
     let v3 = Vec3::new(-1.0, 0.0, 1.0);
-    builder.add_surface(BakeSurface {
-        vertices: vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
+    builder.add_surface(BakeSurface::new(
+        vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
         // Upward-facing winding in glam's right-handed coordinate system.
-        indices: vec![0, 2, 1, 0, 3, 2],
-        area_override: None,
-    });
+        vec![0, 2, 1, 0, 3, 2],
+    ));
 
-    let settings = NavMeshBakeSettings3D {
-        cell_size: 0.5,
-        cell_height: 0.2,
-        min_region_area: 4,
-        merge_region_area: 8,
-        max_edge_length: 12.0,
-        max_simplification_error: 1.3,
-        max_verts_per_poly: 6,
-        detail_sample_distance: 6.0,
-        detail_sample_max_error: 1.0,
-        bounds: None,
-        two_sided_surfaces: false,
-    };
+    let settings = NavMeshBakeSettings3D::default()
+        .with_cell_size(0.5)
+        .unwrap()
+        .with_min_region_area(4)
+        .with_merge_region_area(8);
     acacia_navigation3d::engine::builder_bake(&builder, &AgentType::default(), &settings).expect("bake should succeed")
 }

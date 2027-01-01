@@ -55,11 +55,11 @@ fn make_floor_world() -> (PhysicsWorld2D, Entity) {
 fn penetrating_box_escapes_and_walks_2d() {
     let (world, _floor) = make_floor_world();
     let half = Vector2::new(0.4, 0.9);
-    let controller = CharacterController2D {
-        shape: CharacterShape2D::Box { half_extents: half },
-        step_height: 0.0,
-        ..CharacterController2D::default()
-    };
+    let controller = CharacterController2D::default()
+        .with_shape(CharacterShape2D::Box { half_extents: half })
+        .unwrap()
+        .with_step_height(0.0)
+        .unwrap();
     let rest_y = half.y; // bottom edge rests on the floor at y = 0.
     let mut position = Vector2::new(0.0, rest_y - 0.45);
     let walk = Vector2::new(0.2, 0.0);
@@ -89,7 +89,7 @@ fn resting_contact_does_not_jitter_2d() {
     let (world, _floor) = make_floor_world();
     let controller = CharacterController2D::default();
     let rest_y = 0.8;
-    let mut position = Vector2::new(0.0, rest_y + controller.skin_width);
+    let mut position = Vector2::new(0.0, rest_y + controller.skin_width());
     let walk = Vector2::new(0.05, 0.0);
 
     let mut min_y = f32::MAX;
@@ -113,7 +113,7 @@ fn slow_rise_is_not_snapped_to_ground_2d() {
     let (world, _floor) = make_floor_world();
     let controller = CharacterController2D::default();
     let rest_y = 0.8;
-    let start = Vector2::new(0.0, rest_y + controller.skin_width);
+    let start = Vector2::new(0.0, rest_y + controller.skin_width());
     let motion = Vector2::new(0.0, 0.03);
 
     let (new_pos, flags, ground_entity, _ground_normal) = resolve_motion(&controller, start, motion, &world, None);
@@ -133,7 +133,7 @@ fn lateral_motion_still_snaps_to_ground_2d() {
     let (world, floor) = make_floor_world();
     let controller = CharacterController2D::default();
     let rest_y = 0.8;
-    let settle_y = rest_y + controller.skin_width;
+    let settle_y = rest_y + controller.skin_width();
     let start = Vector2::new(0.0, rest_y + 0.05);
     let motion = Vector2::new(0.1, 0.0);
 
@@ -155,7 +155,7 @@ fn descent_still_snaps_to_ground_2d() {
     let (world, floor) = make_floor_world();
     let controller = CharacterController2D::default();
     let rest_y = 0.8;
-    let settle_y = rest_y + controller.skin_width;
+    let settle_y = rest_y + controller.skin_width();
     let start = Vector2::new(0.0, rest_y + 0.05);
     let motion = Vector2::new(0.0, -0.02);
 

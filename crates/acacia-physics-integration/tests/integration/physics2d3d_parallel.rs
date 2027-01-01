@@ -22,7 +22,7 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
     app.world.insert(e3d, Rigidbody3D::default());
     app.world.insert(
         e3d,
-        Collider3D::default().with_shape(ColliderShape3D::Sphere { radius: 0.5 }),
+        Collider3D::default().with_shape(ColliderShape3D::sphere(0.5)).unwrap(),
     );
     app.world.insert(
         e3d,
@@ -45,7 +45,7 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
     app.world.insert(e2d, Rigidbody2D::default());
     app.world.insert(
         e2d,
-        Collider2D::default().with_shape(ColliderShape2D::Circle { radius: 0.5 }),
+        Collider2D::default().with_shape(ColliderShape2D::circle(0.5)).unwrap(),
     );
     app.world.insert(
         e2d,

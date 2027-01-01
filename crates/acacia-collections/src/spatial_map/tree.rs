@@ -1,5 +1,6 @@
 use alloc::{vec, vec::Vec};
 
+use crate::handle::{FIRST_GENERATION, next_generation};
 use crate::space::Space;
 
 /// Index of the root node in `nodes`.
@@ -133,31 +134,37 @@ impl<S: Space, T: Clone> RegionTree<S, T> {
         self.live
     }
 
+    /// Free every slot and keep its generation, so a handle from before the
+    /// clear stays stale once the slot is used again.
     pub(super) fn clear(&mut self) {
-        self.slots.clear();
+        for slot in &mut self.slots {
+            slot.alive = false;
+            slot.value = None;
+        }
         self.free_slots.clear();
+        self.free_slots.extend((0..self.slots.len() as u32).rev());
         self.nodes.clear();
         self.nodes.push(Node::leaf(self.bounds, 0));
         self.live = 0;
     }
 
-    /// Re-insert every live element into a fresh tree with the same
-    /// configuration, reassigning every slot index and generation.
+    /// Place every live element again in a tree of one root node. The slots
+    /// stay, so every handle stays good.
     pub(super) fn rebuild(&mut self) {
-        let mut fresh = Self::new(self.bounds, self.max_leaf_elements, self.max_depth);
-        for slot in &self.slots {
-            if let Some(value) = slot.value.as_ref().filter(|_| slot.alive) {
-                fresh.insert(slot.bounds, value.clone());
+        self.nodes.clear();
+        self.nodes.push(Node::leaf(self.bounds, 0));
+        for index in 0..self.slots.len() {
+            if self.slots[index].alive {
+                self.place(index as u32);
             }
         }
-        *self = fresh;
     }
 
     /// Allocate a slot, returning `(slot_index, generation)`.
     fn allocate_slot(&mut self, bounds: S::Bounds, value: T) -> (u32, u32) {
         if let Some(idx) = self.free_slots.pop() {
             let slot = &mut self.slots[idx as usize];
-            slot.generation = slot.generation.wrapping_add(1);
+            slot.generation = next_generation(slot.generation);
             slot.bounds = bounds;
             slot.value = Some(value);
             slot.node = ROOT;
@@ -169,22 +176,27 @@ impl<S: Space, T: Clone> RegionTree<S, T> {
                 bounds,
                 value: Some(value),
                 node: ROOT,
-                generation: 0,
+                generation: FIRST_GENERATION,
                 alive: true,
             });
-            (idx, 0)
+            (idx, FIRST_GENERATION)
         }
     }
 
     /// Insert an element and return the stable `(slot_index, generation)`.
     pub(super) fn insert(&mut self, bounds: S::Bounds, value: T) -> (u32, u32) {
         let (slot_idx, generation) = self.allocate_slot(bounds, value);
-        let target = self.descend_for_insert(bounds);
+        self.place(slot_idx);
+        self.live += 1;
+        (slot_idx, generation)
+    }
+
+    /// Hand a slot that no node holds to the node its bounds belong in.
+    fn place(&mut self, slot_idx: u32) {
+        let target = self.descend_for_insert(self.slots[slot_idx as usize].bounds);
         self.slots[slot_idx as usize].node = target;
         self.nodes[target as usize].element_slots.push(slot_idx);
-        self.live += 1;
         self.maybe_subdivide(target);
-        (slot_idx, generation)
     }
 
     /// Walk down from the root looking for the deepest existing node whose
@@ -301,22 +313,22 @@ impl<S: Space, T: Clone> RegionTree<S, T> {
         value
     }
 
-    /// Update the bounds of an existing element. Silent no-op for stale
-    /// handles.
-    pub(super) fn update(&mut self, index: u32, generation: u32, new_bounds: S::Bounds) {
+    /// Update the bounds of an existing element; `false` when the handle is
+    /// stale.
+    pub(super) fn update(&mut self, index: u32, generation: u32, new_bounds: S::Bounds) -> bool {
         let Some(slot) = self.live_slot(index, generation) else {
-            return;
+            return false;
         };
         let old_node = slot.node;
         self.slots[index as usize].bounds = new_bounds;
         let target = self.descend_for_insert(new_bounds);
-        if target == old_node {
-            return;
+        if target != old_node {
+            self.detach_slot_from_node(index);
+            self.slots[index as usize].node = target;
+            self.nodes[target as usize].element_slots.push(index);
+            self.maybe_subdivide(target);
         }
-        self.detach_slot_from_node(index);
-        self.slots[index as usize].node = target;
-        self.nodes[target as usize].element_slots.push(index);
-        self.maybe_subdivide(target);
+        true
     }
 }
 

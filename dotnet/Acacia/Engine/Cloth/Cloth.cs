@@ -200,7 +200,7 @@ public sealed partial class Cloth : Component3D
     }
 
     /// <summary>Number of constraint solver substeps per tick. Default 10.</summary>
-    public uint SolverFrequency
+    public int SolverFrequency
     {
         get
         {
@@ -209,23 +209,23 @@ public sealed partial class Cloth : Component3D
             {
                 ThrowIfFailed(NativeMethods.acacia_cloth_get_solver_frequency(Entity, (nint)(&value)));
             }
-            return value;
+            return checked((int)value);
         }
         set
         {
-            if (value == 0)
+            if (value <= 0)
                 throw new ArgumentOutOfRangeException(
                     nameof(value),
                     value,
                     $"{nameof(value)} must be greater than zero."
                 );
-            ThrowIfFailed(NativeMethods.acacia_cloth_set_solver_frequency(Entity, value));
+            ThrowIfFailed(NativeMethods.acacia_cloth_set_solver_frequency(Entity, (uint)value));
         }
     }
 
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native Cloth call failed", status));
+            throw ClothConfigException.From(status, NativeErrors.Describe("Native Cloth call failed", status));
     }
 }

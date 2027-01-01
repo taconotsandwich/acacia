@@ -29,7 +29,7 @@ fn navigation_overlay_rasterizes_loaded_debug_mesh() {
     );
     acacia_navigation3d::engine::load_nav_mesh(
         &mut renderer.app.world.resource_mut::<NavigationWorld3D>(),
-        acacia_navigation::agent_type::NavAgentTypeId(0),
+        acacia_navigation::agent_type::NavAgentTypeId::new(0),
         square_nav_mesh(),
     );
     {

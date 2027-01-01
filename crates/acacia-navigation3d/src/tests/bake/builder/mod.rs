@@ -77,19 +77,19 @@ fn obstacle_helpers_stage_shapes_and_clear_every_input() {
     builder.add_obstacle_box(Vector3::new(1.0, 2.0, 3.0), Vector3::new(4.0, 5.0, 6.0), 0.5);
     builder.add_obstacle_cylinder(Vector3::new(7.0, 8.0, 9.0), 10.0, 11.0);
     builder.add_off_mesh_link(OffMeshLink::default());
-    builder.add_area_modifier(BakeAreaModifier {
-        area: NavAreaId(2),
-        shape: AreaModifierShape::default(),
-        transform_pos: Vector3::ZERO,
-        transform_rot: Quaternion::IDENTITY,
-    });
+    builder.add_area_modifier(BakeAreaModifier::new(
+        NavAreaId::JUMP,
+        AreaModifierShape::default(),
+        Vector3::ZERO,
+        Quaternion::IDENTITY,
+    ));
 
     assert!(matches!(
         builder.obstacles[0].shape,
         ObstacleShape3D::Box { half_extents } if half_extents.to_glam() == Vec3::new(4.0, 5.0, 6.0)
     ));
-    assert_eq!(builder.obstacles[0].transform.0, Vector3::new(1.0, 2.0, 3.0));
-    assert_eq!(builder.obstacles[0].transform.1, Quat::from_rotation_y(0.5).to_script());
+    assert_eq!(builder.obstacles[0].position, Vector3::new(1.0, 2.0, 3.0));
+    assert_eq!(builder.obstacles[0].rotation, Quat::from_rotation_y(0.5).to_script());
     assert!(matches!(
         builder.obstacles[1].shape,
         ObstacleShape3D::Cylinder {
@@ -97,10 +97,8 @@ fn obstacle_helpers_stage_shapes_and_clear_every_input() {
             height: 10.0
         }
     ));
-    assert_eq!(
-        builder.obstacles[1].transform,
-        (Vector3::new(7.0, 8.0, 9.0), Quaternion::IDENTITY)
-    );
+    assert_eq!(builder.obstacles[1].position, Vector3::new(7.0, 8.0, 9.0));
+    assert_eq!(builder.obstacles[1].rotation, Quaternion::IDENTITY);
 
     builder.clear();
     assert!(builder.surfaces.is_empty());
@@ -115,15 +113,15 @@ fn bake_area_modifier_from_bounds_builds_axis_aligned_box() {
     let modifier = BakeAreaModifier::from_bounds(
         Vector3::new(2.0, -1.0, 4.0),
         Vector3::new(-2.0, 3.0, 10.0),
-        NavAreaId(5),
+        NavAreaId::new(5).unwrap(),
     );
-    assert_eq!(modifier.area, NavAreaId(5));
+    assert_eq!(modifier.area, NavAreaId::new(5).unwrap());
     assert_eq!(
         modifier.shape,
         AreaModifierShape::Box {
             half_extents: Vector3::new(2.0, 2.0, 3.0),
         }
     );
-    assert_eq!(modifier.transform_pos, Vector3::new(0.0, 1.0, 7.0));
-    assert_eq!(modifier.transform_rot, Quaternion::IDENTITY);
+    assert_eq!(modifier.position, Vector3::new(0.0, 1.0, 7.0));
+    assert_eq!(modifier.rotation, Quaternion::IDENTITY);
 }

@@ -7,7 +7,6 @@ use acacia_core::engine::ToScript;
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::settings::NavigationSettings;
-use acacia_navigation3d::NavigationWorld3D;
 use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D};
 use glam::Vec3;
 
@@ -16,28 +15,19 @@ fn quad_surface(size: f32) -> BakeSurface {
     let v1 = Vec3::new(size, 0.0, 0.0);
     let v2 = Vec3::new(size, 0.0, size);
     let v3 = Vec3::new(0.0, 0.0, size);
-    BakeSurface {
-        vertices: vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
+    BakeSurface::new(
+        vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
         // Upward-facing winding in glam's right-handed coordinate system.
-        indices: vec![0, 2, 1, 0, 3, 2],
-        area_override: None,
-    }
+        vec![0, 2, 1, 0, 3, 2],
+    )
 }
 
 fn bake_settings() -> NavMeshBakeSettings3D {
-    NavMeshBakeSettings3D {
-        cell_size: 0.5,
-        cell_height: 0.2,
-        min_region_area: 4,
-        merge_region_area: 8,
-        max_edge_length: 12.0,
-        max_simplification_error: 1.3,
-        max_verts_per_poly: 6,
-        detail_sample_distance: 6.0,
-        detail_sample_max_error: 1.0,
-        bounds: None,
-        two_sided_surfaces: false,
-    }
+    NavMeshBakeSettings3D::default()
+        .with_cell_size(0.5)
+        .unwrap()
+        .with_min_region_area(4)
+        .with_merge_region_area(8)
 }
 
 #[test]
@@ -46,7 +36,7 @@ fn bake_for_agent_types_produces_one_nav_mesh_per_type() {
     builder.add_surface(quad_surface(20.0));
 
     let humanoid = AgentType {
-        id: NavAgentTypeId(1),
+        id: NavAgentTypeId::new(1),
         name: "Humanoid".to_string(),
         radius: 0.5,
         height: 2.0,
@@ -54,7 +44,7 @@ fn bake_for_agent_types_produces_one_nav_mesh_per_type() {
         max_slope: 0.785,
     };
     let large = AgentType {
-        id: NavAgentTypeId(2),
+        id: NavAgentTypeId::new(2),
         name: "Large".to_string(),
         radius: 2.0,
         height: 2.0,
@@ -68,8 +58,8 @@ fn bake_for_agent_types_produces_one_nav_mesh_per_type() {
         &bake_settings(),
     );
     assert_eq!(results.len(), 2, "one bake per agent type");
-    assert_eq!(results[0].0, NavAgentTypeId(1));
-    assert_eq!(results[1].0, NavAgentTypeId(2));
+    assert_eq!(results[0].0, NavAgentTypeId::new(1));
+    assert_eq!(results[1].0, NavAgentTypeId::new(2));
 
     let humanoid_mesh = results[0].1.as_ref().expect("humanoid bake should succeed");
     let large_mesh = results[1].1.as_ref().expect("large bake should succeed");
@@ -97,7 +87,7 @@ fn bake_all_from_config_loads_nav_meshes_into_world() {
     let cfg = NavigationSettings {
         agent_types: vec![
             AgentType {
-                id: NavAgentTypeId(10),
+                id: NavAgentTypeId::new(10),
                 name: "Humanoid".to_string(),
                 radius: 0.5,
                 height: 2.0,
@@ -105,7 +95,7 @@ fn bake_all_from_config_loads_nav_meshes_into_world() {
                 max_slope: 0.785,
             },
             AgentType {
-                id: NavAgentTypeId(11),
+                id: NavAgentTypeId::new(11),
                 name: "Large".to_string(),
                 radius: 1.0,
                 height: 2.0,
@@ -116,7 +106,7 @@ fn bake_all_from_config_loads_nav_meshes_into_world() {
         ..NavigationSettings::default()
     };
 
-    let mut nav = NavigationWorld3D::new();
+    let mut nav = acacia_navigation3d::engine::navigation_world_3d();
     let results = acacia_navigation3d::engine::bake_all_from_config(&mut nav, &builder, &cfg, &bake_settings());
     assert_eq!(results.len(), 2);
     for (id, result) in &results {
@@ -125,11 +115,11 @@ fn bake_all_from_config_loads_nav_meshes_into_world() {
             .unwrap_or_else(|e| panic!("bake for agent type {id:?} failed: {e:?}"));
     }
     assert!(
-        acacia_navigation3d::engine::query(&nav, NavAgentTypeId(10)).is_some(),
+        acacia_navigation3d::engine::query(&nav, NavAgentTypeId::new(10)).is_some(),
         "agent type 10 navmesh should be loaded"
     );
     assert!(
-        acacia_navigation3d::engine::query(&nav, NavAgentTypeId(11)).is_some(),
+        acacia_navigation3d::engine::query(&nav, NavAgentTypeId::new(11)).is_some(),
         "agent type 11 navmesh should be loaded"
     );
 }

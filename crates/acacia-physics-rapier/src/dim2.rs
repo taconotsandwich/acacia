@@ -44,7 +44,9 @@ crate::define_rapier_core_impl!(
     f32,
     0.0_f32,
     |p: &rapier2d::parry::query::TrackedContact<rapier2d::geometry::ContactData>| p.data.warmstart_tangent_impulse[0],
-    |acc: &mut f32, val: f32| *acc += val
+    |acc: &mut f32, val: f32| *acc += val,
+    // The tangent turns with the normal, so its sign is the same from either side.
+    |impulse: f32| impulse
 );
 
 crate::define_rapier_queries_impl!(

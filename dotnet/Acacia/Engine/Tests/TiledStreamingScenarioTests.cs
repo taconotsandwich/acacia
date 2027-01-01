@@ -77,7 +77,7 @@ public class TiledStreamingScenarioTests
                 System.Threading.Thread.Sleep(10);
             }
             Assert.True(iterations < 30, "streaming never reached steady state");
-            Assert.Equal(0u, tickResult.Pending);
+            Assert.Equal(0, tickResult.Pending);
 
             // 5. Pathing on the loaded centre+cardinals set must succeed.
             //    Path from inside the centre tile to inside the cardinal
@@ -93,8 +93,8 @@ public class TiledStreamingScenarioTests
             //    pass should now load it (and may evict a tile that has
             //    drifted out of range to stay under MaxLoaded).
             mesh.SetStreamingPolicy(CenterOfTile(4, 4), TileSize * 0.6f, maxLoaded);
-            uint loadedAfterMove = 0;
-            uint unloadedAfterMove = 0;
+            int loadedAfterMove = 0;
+            int unloadedAfterMove = 0;
             for (int j = 0; j < 30; j++)
             {
                 StreamingTickResult r = mesh.TickStreaming();
@@ -105,7 +105,7 @@ public class TiledStreamingScenarioTests
                 System.Threading.Thread.Sleep(10);
             }
             Assert.True(
-                loadedAfterMove > 0u || unloadedAfterMove > 0u,
+                loadedAfterMove > 0 || unloadedAfterMove > 0,
                 "moving the anchor must trigger at least one streaming event"
             );
 
@@ -175,7 +175,7 @@ public class TiledStreamingScenarioTests
             // are now far out of range. The streaming subsystem must
             // unload them and load the new set.
             mesh.SetStreamingPolicy(CenterOfTile(4, 4), TileSize * 0.6f, 3);
-            uint totalUnloaded = 0;
+            int totalUnloaded = 0;
             for (int i = 0; i < 30; i++)
             {
                 StreamingTickResult r = mesh.TickStreaming();
@@ -184,7 +184,7 @@ public class TiledStreamingScenarioTests
                     break;
                 System.Threading.Thread.Sleep(10);
             }
-            Assert.True(totalUnloaded > 0u, "out-of-range tiles must be unloaded");
+            Assert.True(totalUnloaded > 0, "out-of-range tiles must be unloaded");
 
             // Pathing in the new region must succeed and crucially the old
             // start (in the unloaded region) must NOT path-find any more.

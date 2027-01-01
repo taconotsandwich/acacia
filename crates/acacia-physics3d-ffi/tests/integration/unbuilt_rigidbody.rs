@@ -372,7 +372,10 @@ fn mass_and_center_of_mass_come_from_the_components_before_the_body_is_built() {
     let mut world = setup_world();
     world.register_component::<Transform3D>("Transform3D");
     let plain = spawn(&mut world, Rigidbody3D::default());
-    let heavy = spawn(&mut world, Rigidbody3D::default().with_mass_override(Some(4.0)));
+    let heavy = spawn(
+        &mut world,
+        Rigidbody3D::default().with_mass_override(Some(4.0)).unwrap(),
+    );
     let mut transform = Transform3D::default();
     transform.set_local_position(Vector3::new(1.0, 2.0, 3.0));
     world.add_component(Entity::from(heavy), transform);
@@ -385,7 +388,7 @@ fn mass_and_center_of_mass_come_from_the_components_before_the_body_is_built() {
 
         enter_deferred();
         begin_script_overlay();
-        let lighter = rigidbody_to_ffi(Rigidbody3D::default().with_mass_override(Some(2.0)));
+        let lighter = rigidbody_to_ffi(Rigidbody3D::default().with_mass_override(Some(2.0)).unwrap());
         assert_eq!(acacia_rigidbody3d_set(heavy, Some(&lighter)), StatusCode::Ok);
         assert_eq!(mass(heavy), 2.0, "the script sees its write");
         end_script_overlay();

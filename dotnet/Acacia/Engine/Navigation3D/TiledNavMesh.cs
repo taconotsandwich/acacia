@@ -31,6 +31,9 @@ public sealed class TiledNavMesh : IDisposable
         _handle = handle;
     }
 
+    /// <summary>Own a native handle that the engine returned.</summary>
+    internal TiledNavMesh(ulong handle) => _handle = handle;
+
     /// <summary>Uniform tile size in world units.</summary>
     public float TileSize
     {
@@ -89,7 +92,7 @@ public sealed class TiledNavMesh : IDisposable
     }
 
     /// <summary>Number of currently loaded tiles.</summary>
-    public uint LoadedTileCount
+    public int LoadedTileCount
     {
         get
         {
@@ -102,7 +105,7 @@ public sealed class TiledNavMesh : IDisposable
                     throw new InvalidOperationException(
                         NativeErrors.Describe("acacia_nav3d_tiled_loaded_tile_count failed")
                     );
-                return count;
+                return checked((int)count);
             }
         }
     }
@@ -152,7 +155,7 @@ public sealed class TiledNavMesh : IDisposable
                 ),
                 "acacia_nav3d_tiled_get_tile failed"
             );
-            return tileHandle == 0 ? null : new NavMeshTile(tileHandle, coord, polygonCount);
+            return tileHandle == 0 ? null : new NavMeshTile(tileHandle, coord, checked((int)polygonCount));
         }
     }
 
@@ -321,6 +324,7 @@ public sealed class TiledNavMesh : IDisposable
         ThrowIfDisposed();
         NavigationGuards.RequireFinite(anchor, nameof(anchor));
         ValidateBasePolicy(radius, maxTiles);
+        ArgumentOutOfRangeException.ThrowIfNegative(retryPolicy.MaxRetries, nameof(retryPolicy));
         if (!float.IsFinite(retryPolicy.BackoffMultiplier) || retryPolicy.BackoffMultiplier < 1f)
             throw new ArgumentOutOfRangeException(
                 nameof(retryPolicy),
@@ -340,7 +344,7 @@ public sealed class TiledNavMesh : IDisposable
             anchor.Z,
             radius,
             (uint)maxTiles,
-            retryPolicy.MaxRetries,
+            (uint)retryPolicy.MaxRetries,
             retryPolicy.InitialBackoffMs,
             retryPolicy.BackoffMultiplier,
             retryPolicy.MaxBackoffMs
@@ -396,7 +400,13 @@ public sealed class TiledNavMesh : IDisposable
         }
         if (!NavigationGuards.ReadBoolByte(ok, nameof(TickStreaming)))
             throw new InvalidOperationException(NativeErrors.Describe("acacia_nav3d_tiled_tick_streaming failed"));
-        return new StreamingTickResult(loaded, unloaded, pending, failed, excessInRange);
+        return new StreamingTickResult(
+            checked((int)loaded),
+            checked((int)unloaded),
+            checked((int)pending),
+            checked((int)failed),
+            checked((int)excessInRange)
+        );
     }
 
     /// <summary>Release the native handle. Idempotent.</summary>

@@ -3,22 +3,18 @@ using System.Runtime.InteropServices;
 namespace Acacia.Engine.Collections;
 
 /// <summary>
-/// A stable, generational handle to an element in a <see cref="SpatialMap3D{T}"/>.
-/// Layout-compatible with the native <c>FfiSpatialHandle</c> struct.
+/// A stable handle to an element in a <see cref="SpatialMap2D{T}"/> or <see cref="SpatialMap3D{T}"/>.
+/// It goes stale when its element is removed or the container is cleared, and an unset handle
+/// (<c>default</c>) names no element.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 public readonly struct SpatialHandle : IEquatable<SpatialHandle>
 {
-    /// <summary>The slot index in the owning map.</summary>
-    public uint Index { get; }
+    internal uint Index { get; }
 
-    /// <summary>The generation counter, bumped whenever the slot is reused.</summary>
-    public uint Generation { get; }
+    internal uint Generation { get; }
 
-    /// <summary>
-    /// Construct a handle from its raw parts. Intended for FFI plumbing; do not fabricate handles in user code.
-    /// </summary>
-    public SpatialHandle(uint index, uint generation)
+    internal SpatialHandle(uint index, uint generation)
     {
         Index = index;
         Generation = generation;

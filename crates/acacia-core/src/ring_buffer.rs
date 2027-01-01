@@ -7,6 +7,7 @@ use core::ops::{Index, IndexMut};
 
 /// What [`RingBuffer::push`] does when the buffer is full.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum OverflowPolicy {
     /// Refuse the value: `push` hands it back and the buffer keeps what it
     /// holds.

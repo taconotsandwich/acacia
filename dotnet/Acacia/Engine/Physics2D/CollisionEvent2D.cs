@@ -30,13 +30,16 @@ public readonly struct CollisionEvent2D
     /// <summary>The total normal impulse applied to resolve the collision.</summary>
     public float TotalNormalImpulse { get; }
 
-    /// <summary>The total tangent impulse applied to resolve the collision.</summary>
+    /// <summary>
+    /// The total tangent impulse applied to resolve the collision, from the receiver's side: the other node
+    /// receives its negation.
+    /// </summary>
     public float TotalTangentImpulse { get; }
 
     /// <summary>The phase of the collision event.</summary>
     public PhysicsEventPhase Phase { get; }
 
-    public CollisionEvent2D(
+    internal CollisionEvent2D(
         Node receiver,
         Node? other,
         ReadOnlyMemory<ContactPoint2D> contacts,

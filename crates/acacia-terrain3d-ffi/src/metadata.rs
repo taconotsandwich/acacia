@@ -203,8 +203,8 @@ pub extern "C" fn acacia_terrain3d_get_physics(entity: FfiEntity, out: Out<'_, F
             out.write(FfiTerrainPhysics {
                 friction,
                 restitution,
-                collision_membership: filter.membership,
-                collision_mask: filter.mask,
+                collision_membership: filter.membership.value(),
+                collision_mask: filter.mask.value(),
             });
             StatusCode::Ok
         })

@@ -18,7 +18,7 @@ public readonly struct AreaModifierShape : IEquatable<AreaModifierShape>
     /// <summary>Half-extents along (x, y, z) when <see cref="Kind"/> is Box.</summary>
     public Vector3 HalfExtents =>
         Kind == AreaModifierShapeKind.Box
-            ? _halfExtents
+            ? Extents
             : throw new InvalidOperationException("HalfExtents is only valid when Kind is Box.");
 
     /// <summary>Sphere radius when <see cref="Kind"/> is Sphere.</summary>
@@ -28,7 +28,11 @@ public readonly struct AreaModifierShape : IEquatable<AreaModifierShape>
             : throw new InvalidOperationException("Radius is only valid when Kind is Sphere.");
 
     /// <summary>Default box shape with unit half-extents, matching Rust's default.</summary>
-    public static AreaModifierShape Default => Box(Vector3.One);
+    public static AreaModifierShape Default => default;
+
+    /// <summary>The default value is the default box, whose half-extents no constructor wrote.</summary>
+    private Vector3 Extents =>
+        Kind == AreaModifierShapeKind.Box && _halfExtents == Vector3.Zero ? new Vector3(1f, 1f, 1f) : _halfExtents;
 
     private AreaModifierShape(AreaModifierShapeKind kind, Vector3 halfExtents, float radius)
     {
@@ -52,30 +56,12 @@ public readonly struct AreaModifierShape : IEquatable<AreaModifierShape>
         return new AreaModifierShape(AreaModifierShapeKind.Sphere, Vector3.Zero, radius);
     }
 
-    internal void Validate(string name)
-    {
-        switch (Kind)
-        {
-            case AreaModifierShapeKind.Box:
-                NavigationGuards.RequireFinite(_halfExtents, name);
-                NavigationGuards.RequirePositive(_halfExtents.X, name);
-                NavigationGuards.RequirePositive(_halfExtents.Y, name);
-                NavigationGuards.RequirePositive(_halfExtents.Z, name);
-                break;
-            case AreaModifierShapeKind.Sphere:
-                NavigationGuards.RequirePositive(_radius, name);
-                break;
-            default:
-                throw new ArgumentOutOfRangeException(name, Kind, "Unsupported area modifier shape.");
-        }
-    }
-
     public bool Equals(AreaModifierShape other) =>
-        Kind == other.Kind && _halfExtents.Equals(other._halfExtents) && _radius.Equals(other._radius);
+        Kind == other.Kind && Extents.Equals(other.Extents) && _radius.Equals(other._radius);
 
     public override bool Equals(object? obj) => obj is AreaModifierShape other && Equals(other);
 
-    public override int GetHashCode() => HashCode.Combine(Kind, _halfExtents, _radius);
+    public override int GetHashCode() => HashCode.Combine(Kind, Extents, _radius);
 
     public static bool operator ==(AreaModifierShape left, AreaModifierShape right) => left.Equals(right);
 

@@ -31,7 +31,8 @@ public sealed partial class Collider3D : Component3D
                     (nint)(&pointCount),
                     (nint)(&indexCount)
                 ),
-                "Failed to read Collider3D.Shape"
+                "Failed to read Collider3D.Shape",
+                ColliderException.From
             );
             var points = new Vector3[pointCount];
             var indices = new uint[indexCount];
@@ -50,7 +51,8 @@ public sealed partial class Collider3D : Component3D
                         (nint)heightsPtr,
                         heights.Length
                     ),
-                    "Failed to read Collider3D.Shape"
+                    "Failed to read Collider3D.Shape",
+                    ColliderException.From
                 );
             }
             return ColliderShape3D.FromNative(shape, points, indices, heights);
@@ -75,7 +77,8 @@ public sealed partial class Collider3D : Component3D
                         (nint)heightsPtr,
                         native.Heights.Length
                     ),
-                    "Failed to write Collider3D.Shape"
+                    "Failed to write Collider3D.Shape",
+                    ColliderException.From
                 );
             }
         }
@@ -214,7 +217,8 @@ public sealed partial class Collider3D : Component3D
         PhysicsGuards.ReadNativeStruct<FfiColliderProps3D>(
             Entity,
             NativeMethods.acacia_collider3d_get_props,
-            "Failed to read Collider3D properties"
+            "Failed to read Collider3D properties",
+            ColliderException.From
         );
 
     private void WriteProps(FfiColliderProps3D data) =>
@@ -222,6 +226,7 @@ public sealed partial class Collider3D : Component3D
             Entity,
             in data,
             NativeMethods.acacia_collider3d_set_props,
-            "Failed to write Collider3D properties"
+            "Failed to write Collider3D properties",
+            ColliderException.From
         );
 }

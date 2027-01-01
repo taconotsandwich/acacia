@@ -18,6 +18,7 @@
 //! [`QueryTriggerMode3D::UseGlobal`]: crate::QueryTriggerMode3D::UseGlobal
 
 use acacia_core::{Quaternion, Vector3};
+use acacia_physics_core::PhysicsError;
 use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
@@ -51,16 +52,16 @@ impl Physics3D {
         ctx.resource::<PhysicsSettings3D>().map(|settings| settings.gravity)
     }
 
-    /// Set the gravity of the 3D physics world. A gravity that is not finite
-    /// is not written, since the physics step refuses such settings, and
-    /// nothing is written when there are no physics settings.
-    pub fn set_gravity(ctx: &mut ScriptCtx<'_>, gravity: Vector3) {
+    /// Set the gravity of the 3D physics world. Refuses a gravity that is
+    /// not finite, and fails when there are no physics settings.
+    pub fn set_gravity(ctx: &mut ScriptCtx<'_>, gravity: Vector3) -> Result<(), PhysicsError> {
         if !gravity.is_finite() {
-            return;
+            return Err(PhysicsError::NotFinite("gravity"));
         }
-        if let Some(mut settings) = ctx.resource_mut::<PhysicsSettings3D>() {
-            settings.gravity = gravity;
-        }
+        ctx.resource_mut::<PhysicsSettings3D>()
+            .ok_or(PhysicsError::MissingPhysicsWorld)?
+            .gravity = gravity;
+        Ok(())
     }
 
     /// Whether the physics debug shapes are drawn; `false` when there is no

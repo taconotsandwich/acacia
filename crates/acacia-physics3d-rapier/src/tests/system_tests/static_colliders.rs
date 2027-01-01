@@ -27,7 +27,9 @@ fn global_transform(position: Vector3) -> WorldTransform3D {
 }
 
 fn box_collider(half_extents: Vector3) -> Collider3D {
-    Collider3D::default().with_shape(ColliderShape3D::Box { half_extents })
+    Collider3D::default()
+        .with_shape(ColliderShape3D::box_shape(half_extents))
+        .unwrap()
 }
 
 #[test]
@@ -173,7 +175,7 @@ fn grandchild_collider_attaches_at_its_body_relative_world_position() {
 
     app.world.insert(
         grandchild,
-        Collider3D::default().with_shape(ColliderShape3D::Sphere { radius: 0.75 }),
+        Collider3D::default().with_shape(ColliderShape3D::sphere(0.75)).unwrap(),
     );
     app.update();
 

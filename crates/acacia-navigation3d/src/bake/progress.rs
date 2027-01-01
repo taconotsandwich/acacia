@@ -11,10 +11,12 @@
 /// [`Self::Complete`] variant is emitted once after stage 5 finishes so
 /// the editor can clear the progress bar without polling.
 #[repr(u8)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum BakeStage {
     /// Stage 1 -- rasterize input triangles into the heightfield, apply
     /// slope / clearance filters, and apply obstacle carving.
+    #[default]
     Voxelize = 0,
     /// Stage 2 -- distance field + watershed/monotone partition into
     /// contiguous walkable regions.
@@ -32,6 +34,7 @@ pub enum BakeStage {
 
 /// Snapshot of bake progress passed to the [`BakeProgressCallback`].
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct BakeProgress {
     /// Current pipeline stage being entered.
     pub stage: BakeStage,

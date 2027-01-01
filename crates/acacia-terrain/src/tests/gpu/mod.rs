@@ -67,10 +67,7 @@ fn sample_terrain_data(layers: Vec<TerrainLayer>) -> TerrainData {
         collision_resolution: 0,
         friction: 1.0,
         restitution: 0.0,
-        collision_filter: acacia_ecs::CollisionFilter {
-            membership: u32::MAX,
-            mask: u32::MAX,
-        },
+        collision_filter: acacia_ecs::CollisionFilter::new(u32::MAX, u32::MAX),
         tiles: std::collections::BTreeMap::new(),
     }
 }

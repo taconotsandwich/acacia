@@ -1,6 +1,7 @@
 use acacia_core::Entity;
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::{Active, Component, World};
+use acacia_physics2d::engine::apply_set_collider_shape;
 use acacia_physics2d::{Collider2D, ColliderShape2D};
 use glam::Vec2;
 
@@ -45,20 +46,16 @@ pub fn sync_terrain_2d_collider_system(world: &mut World) {
             if closed && let Some(&first) = points.first() {
                 points.push(first);
             }
-            ColliderShape2D::Edge {
-                points: points.to_script(),
-            }
+            ColliderShape2D::edge(points.to_script())
         } else {
-            ColliderShape2D::Polygon {
-                vertices: points.to_script(),
-            }
+            ColliderShape2D::polygon(points.to_script())
         };
         // Only the shape follows the outline; the collider's trigger flag,
         // surface, filter and other settings stay as authored.
         if replacement != current
             && let Some(mut collider) = world.get_component_mut::<Collider2D>(entity)
         {
-            collider.set_shape(replacement);
+            apply_set_collider_shape(&mut collider, replacement);
         }
     }
 }

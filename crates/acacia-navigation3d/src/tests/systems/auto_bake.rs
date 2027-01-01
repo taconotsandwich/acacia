@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use acacia_app::{App, Time};
 use acacia_ecs::{Children, FixedTimestep, Parent, Transform3D, World, WorldTransform3D};
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
+use acacia_navigation::area::NavAreaId;
 use acacia_navigation::settings::NavigationSettings;
 use glam::Vec3;
 
@@ -78,7 +79,7 @@ fn spawn_floor(app: &mut App, area: Option<u8>) -> Entity {
 fn generation(app: &App) -> u32 {
     app.world
         .resource::<NavigationWorld3D>()
-        .nav_mesh_generation(NavAgentTypeId(0))
+        .nav_mesh_generation(NavAgentTypeId::new(0))
 }
 
 fn scene_builds(world: &World) -> u64 {
@@ -94,7 +95,7 @@ fn evaluated_entities(world: &World) -> u64 {
 }
 
 fn contains(app: &App, point: Vec3) -> bool {
-    engine::query(&app.world.resource::<NavigationWorld3D>(), NavAgentTypeId(0))
+    engine::query(&app.world.resource::<NavigationWorld3D>(), NavAgentTypeId::new(0))
         .is_some_and(|query| query.find_nearest_poly(point, Vec3::new(0.25, 1.0, 0.25)).is_some())
 }
 
@@ -104,7 +105,7 @@ fn auto_bake_runs_async_and_still_scenes_do_zero_scene_rebuilds_even_with_moving
     spawn_floor(&mut app, None);
     let agent = app.world.spawn();
     let mut component = NavMeshAgent3D::default();
-    component.set_destination(Vector3::new(8.0, 0.0, 8.0));
+    component.set_destination(Vector3::new(8.0, 0.0, 8.0)).unwrap();
     app.world.add_component(agent, component);
     app.world.add_component(
         agent,
@@ -279,6 +280,7 @@ fn moving_source_waits_for_30_still_ticks_keeps_one_batch_in_flight_and_bakes_ot
             .with_shape(ObstacleShape3D::Box {
                 half_extents: Vector3::splat(1.0),
             })
+            .unwrap()
             .with_carve(false),
     );
     app.world.add_component(obstacle, WorldTransform3D::default());
@@ -286,7 +288,7 @@ fn moving_source_waits_for_30_still_ticks_keeps_one_batch_in_flight_and_bakes_ot
     app.world.add_component(
         modifier,
         NavMeshAreaModifier {
-            area: 4,
+            area: NavAreaId::new(4).unwrap(),
             shape: AreaModifierShape::Box {
                 half_extents: Vector3::splat(2.0),
             },

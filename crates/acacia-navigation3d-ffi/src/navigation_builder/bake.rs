@@ -5,12 +5,12 @@ use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation_ffi::status::{FFI_ERROR, ffi_bool};
 use acacia_navigation3d::NavigationWorld3D;
-use acacia_navigation3d::bake::{NavMeshBakeSettings3D, TiledBakeOutput, rebake_region};
+use acacia_navigation3d::bake::{TiledBakeOutput, rebake_region};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::{FfiVec3, StatusCode};
 
-use crate::bake_tiled::{FfiNavMeshBakeSettings3D, insert_bake_tiled_output_for_builder};
+use crate::bake_tiled::{FfiNavMeshBakeSettings3D, bake_settings, insert_bake_tiled_output_for_builder};
 
 use super::registry;
 
@@ -48,7 +48,7 @@ pub extern "C" fn acacia_nav3d_builder_bake(
     agent_type_id: u32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let agent_type_id = NavAgentTypeId(agent_type_id);
+        let agent_type_id = NavAgentTypeId::new(agent_type_id);
         let Some(builder) = registry::clone_builder(handle) else {
             set_last_error("invalid 3D navmesh builder handle");
             return StatusCode::InvalidHandle;
@@ -56,7 +56,9 @@ pub extern "C" fn acacia_nav3d_builder_bake(
         let Some(agent) = read_world(|world| resolve_agent_type(world, agent_type_id)) else {
             return no_world();
         };
-        let bake_settings: NavMeshBakeSettings3D = settings.into();
+        let Some(bake_settings) = bake_settings(settings) else {
+            return StatusCode::InvalidArgument;
+        };
         let mesh = match acacia_navigation3d::engine::builder_bake(&builder, &agent, &bake_settings) {
             Ok(mesh) => mesh,
             Err(err) => {
@@ -81,7 +83,7 @@ pub extern "C" fn acacia_nav3d_builder_rebake_region(
     dirty_max: FfiVec3,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let agent_type_id = NavAgentTypeId(agent_type_id);
+        let agent_type_id = NavAgentTypeId::new(agent_type_id);
         let min = Vector3::new(dirty_min.x, dirty_min.y, dirty_min.z);
         let max = Vector3::new(dirty_max.x, dirty_max.y, dirty_max.z);
         if !(min.is_finite() && max.is_finite()) || min.x > max.x || min.y > max.y || min.z > max.z {
@@ -105,7 +107,9 @@ pub extern "C" fn acacia_nav3d_builder_rebake_region(
             set_last_error("no loaded 3D navmesh for agent type");
             return StatusCode::InvalidArgument;
         };
-        let bake_settings: NavMeshBakeSettings3D = settings.into();
+        let Some(bake_settings) = bake_settings(settings) else {
+            return StatusCode::InvalidArgument;
+        };
         let updated = match rebake_region(
             &builder,
             &agent,
@@ -136,7 +140,7 @@ pub extern "C" fn acacia_nav3d_builder_bake_tiled(
     agent_type_id: u32,
 ) -> u64 {
     acacia_ffi_abi::guard(|| {
-        let agent_type_id = NavAgentTypeId(agent_type_id);
+        let agent_type_id = NavAgentTypeId::new(agent_type_id);
         if handle == 0 {
             set_last_error("bake_tiled requires a valid builder handle");
             return 0;
@@ -158,7 +162,9 @@ pub extern "C" fn acacia_nav3d_builder_bake_tiled(
             id: agent_type_id,
             ..AgentType::default()
         };
-        let bake_settings: NavMeshBakeSettings3D = settings.into();
+        let Some(bake_settings) = bake_settings(settings) else {
+            return 0;
+        };
         let output: TiledBakeOutput =
             match acacia_navigation3d::engine::builder_bake_tiled(&builder, tile_size, &agent, &bake_settings) {
                 Ok(o) => o,
@@ -179,7 +185,7 @@ fn install_nav_mesh_in_world(agent_type_id: NavAgentTypeId, mesh: acacia_navigat
             .map(|costs| costs.clone())
             .unwrap_or_default();
         if world.get_resource::<NavigationWorld3D>().is_none() {
-            world.insert_resource(NavigationWorld3D::new());
+            world.insert_resource(acacia_navigation3d::engine::navigation_world_3d());
         }
         let mut nav_world = world.resource_mut::<NavigationWorld3D>();
         acacia_navigation3d::engine::sync_area_costs(&mut nav_world, &costs);
@@ -200,7 +206,7 @@ pub extern "C" fn acacia_nav3d_builder_bake_async(
     agent_type_id: u32,
 ) -> u64 {
     acacia_ffi_abi::guard(|| {
-        let agent_type_id = NavAgentTypeId(agent_type_id);
+        let agent_type_id = NavAgentTypeId::new(agent_type_id);
         let Some(builder) = registry::clone_builder(handle) else {
             set_last_error("invalid 3D navmesh builder handle");
             return 0;
@@ -209,7 +215,9 @@ pub extern "C" fn acacia_nav3d_builder_bake_async(
             set_last_error("no world pointer set");
             return 0;
         };
-        let bake_settings: NavMeshBakeSettings3D = settings.into();
+        let Some(bake_settings) = bake_settings(settings) else {
+            return 0;
+        };
         let bake_handle = acacia_navigation3d::engine::builder_bake_async(&builder, &agent, &bake_settings);
         let id = registry::insert_async_bake(agent_type_id, bake_handle);
         if id == 0 {

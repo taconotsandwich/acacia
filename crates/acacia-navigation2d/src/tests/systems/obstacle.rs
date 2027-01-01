@@ -5,7 +5,7 @@ use acacia_navigation::agent_type::NavAgentTypeId;
 use super::*;
 use crate::nav_mesh::NavMesh2D;
 
-const AGENT: NavAgentTypeId = NavAgentTypeId(0);
+const AGENT: NavAgentTypeId = NavAgentTypeId::new(0);
 const FIRST: Vec2 = Vec2::new(3.0, 3.0);
 const SECOND: Vec2 = Vec2::new(7.0, 7.0);
 
@@ -94,7 +94,7 @@ fn a_nav_mesh_loaded_over_a_carved_one_is_carved_by_the_standing_obstacles() {
 #[test]
 fn a_nav_mesh_loaded_for_another_agent_type_is_carved_without_carving_the_first_again() {
     let mut world = carved_floor();
-    let other = NavAgentTypeId(1);
+    let other = NavAgentTypeId::new(1);
     world.load_nav_mesh(other, floor(other));
 
     update_nav_mesh_obstacles_2d(&[observed(1, FIRST)], &mut world);

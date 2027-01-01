@@ -22,7 +22,9 @@ fn default_config() -> PhysicsSettings3D {
 }
 
 fn sphere_collider(radius: f32) -> Collider3D {
-    Collider3D::default().with_shape(ColliderShape3D::Sphere { radius })
+    Collider3D::default()
+        .with_shape(ColliderShape3D::sphere(radius))
+        .unwrap()
 }
 
 #[test]
@@ -56,7 +58,7 @@ fn build_rapier_body_dynamic_position() {
 
 #[test]
 fn build_rapier_body_gravity_scale() {
-    let rb = make_dynamic_rb().with_gravity_scale(0.5);
+    let rb = make_dynamic_rb().with_gravity_scale(0.5).unwrap();
     let body = build_rapier_body(&rb, &make_transform(Vector3::ZERO), &default_config());
     assert!((body.gravity_scale() - 0.5).abs() < 1e-6);
 }
@@ -84,9 +86,9 @@ fn build_rapier_collider_sphere() {
 
 #[test]
 fn build_rapier_collider_box() {
-    let collider = Collider3D::default().with_shape(ColliderShape3D::Box {
-        half_extents: Vector3::new(1.0, 2.0, 3.0),
-    });
+    let collider = Collider3D::default()
+        .with_shape(ColliderShape3D::box_shape(Vector3::new(1.0, 2.0, 3.0)))
+        .unwrap();
     let rapier_col = build_rapier_collider(&collider);
     let cuboid = rapier_col.shape().as_cuboid().unwrap();
     assert!((cuboid.half_extents.x - 1.0).abs() < 1e-6);
@@ -96,56 +98,60 @@ fn build_rapier_collider_box() {
 
 #[test]
 fn build_rapier_collider_capsule() {
-    let collider = Collider3D::default().with_shape(ColliderShape3D::Capsule {
-        half_height: 1.0,
-        radius: 0.5,
-    });
+    let collider = Collider3D::default()
+        .with_shape(ColliderShape3D::capsule(1.0, 0.5))
+        .unwrap();
     let rapier_col = build_rapier_collider(&collider);
     assert!(rapier_col.shape().as_capsule().is_some());
 }
 
 #[test]
 fn build_rapier_collider_cylinder() {
-    let collider = Collider3D::default().with_shape(ColliderShape3D::Cylinder {
-        half_height: 1.0,
-        radius: 0.5,
-    });
+    let collider = Collider3D::default()
+        .with_shape(ColliderShape3D::cylinder(1.0, 0.5))
+        .unwrap();
     let rapier_col = build_rapier_collider(&collider);
     assert!(rapier_col.shape().as_cylinder().is_some());
 }
 
 #[test]
 fn build_rapier_collider_cone() {
-    let collider = Collider3D::default().with_shape(ColliderShape3D::Cone {
-        half_height: 1.0,
-        radius: 0.5,
-    });
+    let collider = Collider3D::default()
+        .with_shape(ColliderShape3D::cone(1.0, 0.5))
+        .unwrap();
     let rapier_col = build_rapier_collider(&collider);
     assert!(rapier_col.shape().as_cone().is_some());
 }
 
 #[test]
 fn build_rapier_collider_convex_hull() {
-    let collider = Collider3D::default().with_shape(ColliderShape3D::ConvexHull {
-        points: vec![Vector3::ZERO, Vector3::UNIT_X, Vector3::UNIT_Y, Vector3::UNIT_Z],
-    });
+    let collider = Collider3D::default()
+        .with_shape(ColliderShape3D::convex_hull(vec![
+            Vector3::ZERO,
+            Vector3::UNIT_X,
+            Vector3::UNIT_Y,
+            Vector3::UNIT_Z,
+        ]))
+        .unwrap();
     let rapier_col = build_rapier_collider(&collider);
     assert!(rapier_col.shape().as_convex_polyhedron().is_some());
 }
 
 #[test]
 fn build_rapier_collider_heightfield() {
-    let collider = Collider3D::default().with_shape(ColliderShape3D::Heightfield {
-        heights: vec![vec![0.0, 0.0], vec![0.0, 0.0]],
-        scale: Vector3::new(4.0, 1.0, 4.0),
-    });
+    let collider = Collider3D::default()
+        .with_shape(ColliderShape3D::heightfield(
+            vec![vec![0.0, 0.0], vec![0.0, 0.0]],
+            Vector3::new(4.0, 1.0, 4.0),
+        ))
+        .unwrap();
     let rapier_col = build_rapier_collider(&collider);
     assert!(rapier_col.shape().as_heightfield().is_some());
 }
 
 #[test]
 fn build_rapier_collider_with_properties() {
-    let collider = sphere_collider(1.0).with_density(2.5).with_is_trigger(true);
+    let collider = sphere_collider(1.0).with_density(2.5).unwrap().with_is_trigger(true);
     let rapier_col = build_rapier_collider(&collider);
     assert!(rapier_col.is_sensor());
 }
@@ -161,7 +167,7 @@ fn build_rapier_collider_with_layers_sets_interaction_groups() {
 
 #[test]
 fn build_rapier_collider_layer_filtering_uses_own_mask() {
-    let collider = sphere_collider(1.0).with_filter(acacia_ecs::CollisionFilter { membership: 1, mask: 2 });
+    let collider = sphere_collider(1.0).with_filter(acacia_ecs::CollisionFilter::new(1, 2));
     let rapier_col = build_rapier_collider(&collider);
     let groups = rapier_col.collision_groups();
     assert_eq!(groups.memberships.bits(), 1 << 0);
@@ -267,15 +273,15 @@ fn sync_applies_each_changed_setting_to_an_existing_body() {
     let position = backend.body(entity).unwrap().position().translation;
     assert_eq!((position.x, position.y, position.z), (1.0, 2.0, 3.0));
 
-    rb.set_gravity_scale(0.25);
+    rb.set_gravity_scale(0.25).unwrap();
     backend.sync_entity(entity, &rb, &transform, None, &config);
     assert_eq!(backend.body(entity).unwrap().gravity_scale(), 0.25);
 
-    rb.set_linear_damping(0.5);
+    rb.set_linear_damping(0.5).unwrap();
     backend.sync_entity(entity, &rb, &transform, None, &config);
     assert_eq!(backend.body(entity).unwrap().linear_damping(), 0.5);
 
-    rb.set_angular_damping(0.75);
+    rb.set_angular_damping(0.75).unwrap();
     backend.sync_entity(entity, &rb, &transform, None, &config);
     assert_eq!(backend.body(entity).unwrap().angular_damping(), 0.75);
 
@@ -360,14 +366,8 @@ fn sync_entity_updates_changed_collider_collision_groups() {
     };
     let rb = Rigidbody3D::default().with_body_type(BodyType::Static);
     let transform = make_transform(Vector3::new(0.0, 0.0, 5.0));
-    let collider_a = sphere_collider(1.0).with_filter(CollisionFilter {
-        membership: 1,
-        mask: u32::MAX,
-    });
-    let collider_b = sphere_collider(1.0).with_filter(CollisionFilter {
-        membership: 2,
-        mask: u32::MAX,
-    });
+    let collider_a = sphere_collider(1.0).with_filter(CollisionFilter::new(1, u32::MAX));
+    let collider_b = sphere_collider(1.0).with_filter(CollisionFilter::new(2, u32::MAX));
 
     backend.sync_entity(entity, &rb, &transform, Some(&collider_a), &config);
     backend.step(&config);
@@ -377,10 +377,7 @@ fn sync_entity_updates_changed_collider_collision_groups() {
                 Vector3::ZERO,
                 Vector3::UNIT_Z,
                 10.0,
-                PhysicsQueryFilter3D {
-                    layers: Some(acacia_physics3d::PhysicsLayerMask::new(1)),
-                    ..Default::default()
-                },
+                PhysicsQueryFilter3D::default().with_layers(acacia_ecs::PhysicsLayerMask::new(1)),
             )
             .is_some()
     );
@@ -390,10 +387,7 @@ fn sync_entity_updates_changed_collider_collision_groups() {
                 Vector3::ZERO,
                 Vector3::UNIT_Z,
                 10.0,
-                PhysicsQueryFilter3D {
-                    layers: Some(acacia_physics3d::PhysicsLayerMask::new(2)),
-                    ..Default::default()
-                },
+                PhysicsQueryFilter3D::default().with_layers(acacia_ecs::PhysicsLayerMask::new(2)),
             )
             .is_none()
     );
@@ -406,10 +400,7 @@ fn sync_entity_updates_changed_collider_collision_groups() {
                 Vector3::ZERO,
                 Vector3::UNIT_Z,
                 10.0,
-                PhysicsQueryFilter3D {
-                    layers: Some(acacia_physics3d::PhysicsLayerMask::new(2)),
-                    ..Default::default()
-                },
+                PhysicsQueryFilter3D::default().with_layers(acacia_ecs::PhysicsLayerMask::new(2)),
             )
             .is_some(),
         "updated collision groups should match new layer mask"
@@ -420,10 +411,7 @@ fn sync_entity_updates_changed_collider_collision_groups() {
                 Vector3::ZERO,
                 Vector3::UNIT_Z,
                 10.0,
-                PhysicsQueryFilter3D {
-                    layers: Some(acacia_physics3d::PhysicsLayerMask::new(1)),
-                    ..Default::default()
-                },
+                PhysicsQueryFilter3D::default().with_layers(acacia_ecs::PhysicsLayerMask::new(1)),
             )
             .is_none(),
         "old collision group bit should no longer match"
@@ -456,10 +444,12 @@ fn heightfield_collider_builds_and_receives_raycast() {
     let entity = Entity::new(4, 1);
     let config = default_config();
     let rb = Rigidbody3D::default().with_body_type(BodyType::Static);
-    let heightfield = Collider3D::default().with_shape(ColliderShape3D::Heightfield {
-        heights: vec![vec![0.0, 0.0], vec![0.0, 0.0]],
-        scale: Vector3::new(4.0, 1.0, 4.0),
-    });
+    let heightfield = Collider3D::default()
+        .with_shape(ColliderShape3D::heightfield(
+            vec![vec![0.0, 0.0], vec![0.0, 0.0]],
+            Vector3::new(4.0, 1.0, 4.0),
+        ))
+        .unwrap();
 
     backend.sync_entity(entity, &rb, &make_transform(Vector3::ZERO), Some(&heightfield), &config);
     backend.step(&config);
@@ -484,15 +474,17 @@ fn sync_child_collider_keeps_static_trimesh_un_decomposed() {
     let rb = Rigidbody3D::default().with_body_type(BodyType::Static);
     backend.sync_entity(parent, &rb, &make_transform(Vector3::ZERO), None, &config);
 
-    let trimesh = Collider3D::default().with_shape(ColliderShape3D::Mesh {
-        vertices: vec![
-            Vector3::new(-1.0, -1.0, 5.0),
-            Vector3::new(1.0, -1.0, 5.0),
-            Vector3::new(0.0, 1.0, 5.0),
-            Vector3::new(0.0, 0.0, 7.0),
-        ],
-        indices: vec![[0, 1, 2], [0, 3, 1], [1, 3, 2], [2, 3, 0]],
-    });
+    let trimesh = Collider3D::default()
+        .with_shape(ColliderShape3D::mesh(
+            vec![
+                Vector3::new(-1.0, -1.0, 5.0),
+                Vector3::new(1.0, -1.0, 5.0),
+                Vector3::new(0.0, 1.0, 5.0),
+                Vector3::new(0.0, 0.0, 7.0),
+            ],
+            vec![[0, 1, 2], [0, 3, 1], [1, 3, 2], [2, 3, 0]],
+        ))
+        .unwrap();
     backend.sync_child_collider(child, parent, &trimesh, None);
     backend.step(&config);
 
@@ -513,10 +505,7 @@ fn sync_child_collider_keeps_static_trimesh_un_decomposed() {
         Vector3::ZERO,
         Vector3::UNIT_Z,
         10.0,
-        PhysicsQueryFilter3D {
-            hit_backfaces: false,
-            ..PhysicsQueryFilter3D::default()
-        },
+        PhysicsQueryFilter3D::default().with_hit_backfaces(false),
     );
     assert!(
         backface_filtered.is_none(),

@@ -20,9 +20,6 @@ namespace Acacia.Engine.Navigation3D;
 /// </remarks>
 public sealed partial class NavMeshSurface3D : Component3D
 {
-    private NavAgentTypeId[] _agentTypeIds = Array.Empty<NavAgentTypeId>();
-    private NavAreaId? _areaOverride;
-
     internal NavMeshSurface3D(Entity entity)
     {
         Entity = entity;
@@ -35,11 +32,28 @@ public sealed partial class NavMeshSurface3D : Component3D
     /// </summary>
     public NavAgentTypeId[] AgentTypeIds
     {
-        get => _agentTypeIds.ToArray();
+        get
+        {
+            uint[] ids = NavigationGuards.ReadList<uint>(
+                (buffer, capacity, required) =>
+                    NativeMethods.acacia_nav_surface3d_get_agent_types(Entity, buffer, capacity, required),
+                "NavMeshSurface3D agent types read failed",
+                NavigationGuards.Plain
+            );
+            return Array.ConvertAll(ids, static id => new NavAgentTypeId(id));
+        }
         set
         {
             ArgumentNullException.ThrowIfNull(value);
-            _agentTypeIds = value.ToArray();
+            uint[] ids = Array.ConvertAll(value, static id => id.Value);
+            unsafe
+            {
+                fixed (uint* ptr = ids)
+                    NavigationGuards.ThrowIfFailed(
+                        NativeMethods.acacia_nav_surface3d_set_agent_types(Entity, (nint)ptr, (uint)ids.Length),
+                        "NavMeshSurface3D agent types write failed"
+                    );
+            }
         }
     }
 
@@ -49,15 +63,48 @@ public sealed partial class NavMeshSurface3D : Component3D
     /// </summary>
     public NavAreaId? AreaOverride
     {
-        get => _areaOverride;
+        get
+        {
+            FfiNavMeshSurface data = ReadData();
+            return data.HasAreaOverride != 0 ? new NavAreaId(data.AreaOverride) : null;
+        }
         set
         {
-            if (value.HasValue)
-                NavigationGuards.RequireArea(value.Value, nameof(value));
-            _areaOverride = value;
+            FfiNavMeshSurface data = ReadData();
+            data.HasAreaOverride = value.HasValue ? (byte)1 : (byte)0;
+            data.AreaOverride = value.GetValueOrDefault().Value;
+            WriteData(in data);
         }
     }
 
     /// <summary>Whether to include child nodes' geometry.</summary>
-    public bool CollectChildren { get; set; } = true;
+    public bool CollectChildren
+    {
+        get => ReadData().CollectChildren != 0;
+        set
+        {
+            FfiNavMeshSurface data = ReadData();
+            data.CollectChildren = value ? (byte)1 : (byte)0;
+            WriteData(in data);
+        }
+    }
+
+    private unsafe FfiNavMeshSurface ReadData()
+    {
+        FfiNavMeshSurface data;
+        NavigationGuards.ThrowIfFailed(
+            NativeMethods.acacia_nav_surface3d_get(Entity, (nint)(&data)),
+            "NavMeshSurface3D read failed"
+        );
+        return data;
+    }
+
+    private unsafe void WriteData(in FfiNavMeshSurface data)
+    {
+        FfiNavMeshSurface copy = data;
+        NavigationGuards.ThrowIfFailed(
+            NativeMethods.acacia_nav_surface3d_set(Entity, (nint)(&copy)),
+            "NavMeshSurface3D write failed"
+        );
+    }
 }

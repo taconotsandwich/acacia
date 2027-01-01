@@ -15,9 +15,10 @@ use super::parry::BvhSpace;
 use super::store::BvhStore;
 
 /// A raycast hit from a BVH or spatial map: the element's value and the
-/// distance along the ray, in multiples of its direction, at which it entered
-/// the element's bounds; 0 when it started inside.
+/// distance along the ray at which it entered the element's bounds; 0 when it
+/// started inside.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct RayHit<'a, T> {
     pub value: &'a T,
     pub distance: f32,

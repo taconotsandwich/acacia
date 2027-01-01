@@ -6,6 +6,7 @@ use std::mem::MaybeUninit;
 use acacia_core::Entity;
 use acacia_ecs::Resource;
 use acacia_ffi_abi::{ArgError, Out, SyncHandleTable, query_out_slice, write_iter};
+use acacia_navigation::component::NavAgentError;
 use acacia_navigation::path::{NavPath, NavPoint};
 use acacia_scripting_core::checked_write::write_component;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -170,13 +171,19 @@ pub fn sample_world_resource<W: Resource, T>(missing_resource: &str, query: impl
 pub fn agent_set_destination<A: 'static>(
     entity: FfiEntity,
     missing_agent: &str,
-    update: impl FnOnce(&mut A) -> bool,
+    update: impl FnOnce(&mut A) -> Result<bool, NavAgentError>,
 ) -> u8 {
-    write_component_or_report::<A, _>(Entity::from(entity), missing_agent, |agent| ffi_bool(update(agent)))
-        .unwrap_or(FFI_ERROR)
+    match write_component_or_report::<A, _>(Entity::from(entity), missing_agent, update) {
+        Ok(Ok(changed)) => ffi_bool(changed),
+        Ok(Err(error)) => {
+            set_last_error(&error.to_string());
+            FFI_ERROR
+        }
+        Err(_) => FFI_ERROR,
+    }
 }
 
-/// Resets/warps an agent component through `checked_write` and returns a `StatusCode`.
+/// Changes an agent component through `checked_write` and returns a `StatusCode`.
 pub fn agent_mutate<A: acacia_ecs::Component + Clone>(
     entity: FfiEntity,
     overlay_key: &'static str,

@@ -9,6 +9,7 @@ pub(crate) fn exists(
         56 => component_exists!(56, world, entity, acacia_navigation3d::NavMeshAgent3D),
         57 => component_exists!(57, world, entity, acacia_navigation3d::NavMeshSurface3D),
         58 => component_exists!(58, world, entity, acacia_navigation3d::NavMeshObstacle3D),
+        101 => component_exists!(101, world, entity, acacia_navigation3d::OffMeshLink),
         _ => None,
     }
 }

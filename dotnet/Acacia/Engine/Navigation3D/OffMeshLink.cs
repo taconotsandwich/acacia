@@ -1,69 +1,126 @@
 #nullable enable
 using System.Numerics;
+using System.Text;
 using Acacia.Engine.Navigation;
 
 namespace Acacia.Engine.Navigation3D;
 
 /// <summary>
-/// Connection between two 3D navmesh points that are not geometrically adjacent
-/// (jumps, ladders, teleporters). Mirrors Rust's <c>OffMeshLink</c>.
+/// Connects two navmesh points that are not next to each other, such as the ends of a jump, a ladder or a
+/// teleporter. Agents cross it when the way over it is the cheapest.
 /// </summary>
-public readonly struct OffMeshLink : IEquatable<OffMeshLink>
+/// <remarks>Every member throws <see cref="OffMeshLinkException"/> when the node is gone or has no link.</remarks>
+public sealed partial class OffMeshLink : Component3D
 {
-    /// <summary>The traversal start point in world space.</summary>
-    public Vector3 Start { get; }
-
-    /// <summary>The traversal end point in world space.</summary>
-    public Vector3 End { get; }
-
-    /// <summary>Whether the link can be traversed in either direction.</summary>
-    public bool Bidirectional { get; }
-
-    /// <summary>Area for traversal cost calculation; Jump (2) by default.</summary>
-    public NavAreaId Area { get; }
-
-    /// <summary>Width of the link (agents wider than this cannot use it).</summary>
-    public float Width { get; }
-
-    /// <summary>A user-defined tag describing the link kind (e.g. "jump", "ladder").</summary>
-    public string Tag { get; }
-
-    public OffMeshLink(
-        Vector3 start,
-        Vector3 end,
-        bool bidirectional = false,
-        NavAreaId? area = null,
-        float width = 0.5f,
-        string tag = ""
-    )
+    internal OffMeshLink(Entity entity)
     {
-        NavigationGuards.RequireFinite(start, nameof(start));
-        NavigationGuards.RequireFinite(end, nameof(end));
-        NavAreaId linkArea = area ?? new NavAreaId(2);
-        NavigationGuards.RequireArea(linkArea, nameof(area));
-        NavigationGuards.RequirePositive(width, nameof(width));
-        ArgumentNullException.ThrowIfNull(tag);
-        Start = start;
-        End = end;
-        Bidirectional = bidirectional;
-        Area = linkArea;
-        Width = width;
-        Tag = tag;
+        Entity = entity;
+        if (entity.Bits != 0)
+            Transform3D = Transform3D.For(entity);
     }
 
-    public bool Equals(OffMeshLink other) =>
-        Start.Equals(other.Start)
-        && End.Equals(other.End)
-        && Bidirectional == other.Bidirectional
-        && Area == other.Area
-        && Width.Equals(other.Width)
-        && string.Equals(Tag, other.Tag, StringComparison.Ordinal);
+    /// <summary>The traversal start point in world space.</summary>
+    public Vector3 Start
+    {
+        get => NavigationGuards.ToVector3(ReadData().Start);
+        set
+        {
+            NavigationGuards.RequireFinite(value, nameof(value));
+            FfiOffMeshLinkData data = ReadData();
+            data.Start = NavigationGuards.ToVec3(value);
+            WriteData(data, Tag);
+        }
+    }
 
-    public override bool Equals(object? obj) => obj is OffMeshLink other && Equals(other);
+    /// <summary>The traversal end point in world space.</summary>
+    public Vector3 End
+    {
+        get => NavigationGuards.ToVector3(ReadData().End);
+        set
+        {
+            NavigationGuards.RequireFinite(value, nameof(value));
+            FfiOffMeshLinkData data = ReadData();
+            data.End = NavigationGuards.ToVec3(value);
+            WriteData(data, Tag);
+        }
+    }
 
-    public override int GetHashCode() => HashCode.Combine(Start, End, Bidirectional, Area, Width, Tag);
+    /// <summary>Whether the link can be traversed in either direction.</summary>
+    public bool Bidirectional
+    {
+        get => ReadData().Bidirectional != 0;
+        set
+        {
+            FfiOffMeshLinkData data = ReadData();
+            data.Bidirectional = value ? (byte)1 : (byte)0;
+            WriteData(data, Tag);
+        }
+    }
 
-    public static bool operator ==(OffMeshLink left, OffMeshLink right) => left.Equals(right);
+    /// <summary>Area for traversal cost calculation; <see cref="NavAreaId.Jump"/> by default.</summary>
+    public NavAreaId Area
+    {
+        get => new(ReadData().Area);
+        set
+        {
+            FfiOffMeshLinkData data = ReadData();
+            data.Area = value.Value;
+            WriteData(data, Tag);
+        }
+    }
 
-    public static bool operator !=(OffMeshLink left, OffMeshLink right) => !left.Equals(right);
+    /// <summary>Width of the link (agents wider than this cannot use it).</summary>
+    public float Width
+    {
+        get => ReadData().Width;
+        set
+        {
+            NavigationGuards.RequirePositive(value, nameof(value));
+            FfiOffMeshLinkData data = ReadData();
+            data.Width = value;
+            WriteData(data, Tag);
+        }
+    }
+
+    /// <summary>A user-defined tag describing the link kind (e.g. "jump", "ladder").</summary>
+    public string Tag
+    {
+        get =>
+            RuntimeReferenceGuards.StrictUtf8.GetString(
+                NavigationGuards.ReadList<byte>(
+                    (buffer, capacity, required) =>
+                        NativeMethods.acacia_nav_off_mesh_link_get_tag(Entity, buffer, capacity, required),
+                    "OffMeshLink tag read failed",
+                    OffMeshLinkException.From
+                )
+            );
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            WriteData(ReadData(), value);
+        }
+    }
+
+    private unsafe FfiOffMeshLinkData ReadData()
+    {
+        FfiOffMeshLinkData data;
+        NavigationGuards.ThrowIfFailed(
+            NativeMethods.acacia_nav_off_mesh_link_get(Entity, (nint)(&data)),
+            "OffMeshLink read failed",
+            OffMeshLinkException.From
+        );
+        return data;
+    }
+
+    private unsafe void WriteData(FfiOffMeshLinkData data, string tag)
+    {
+        byte[] tagBytes = Encoding.UTF8.GetBytes(tag);
+        data.TagLen = (uint)tagBytes.Length;
+        fixed (byte* tagPtr = tagBytes)
+            NavigationGuards.ThrowIfFailed(
+                NativeMethods.acacia_nav_off_mesh_link_set(Entity, (nint)(&data), (nint)tagPtr),
+                "OffMeshLink write failed",
+                OffMeshLinkException.From
+            );
+    }
 }

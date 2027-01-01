@@ -92,13 +92,14 @@ impl<T: Clone> BvhTree3D<T> {
         self.inner.remove(handle)
     }
 
-    /// Update the AABB of an existing element. Silent no-op for stale handles.
-    /// Eagerly rebuilds the BVH when the handle is valid.
-    pub fn update(&mut self, handle: BvhHandle, new_aabb: Aabb3D) {
-        self.inner.update(handle, new_aabb);
+    /// Update the AABB of an existing element. Returns whether the element was
+    /// found: `false` for a stale handle, which changes nothing. Eagerly
+    /// rebuilds the BVH when the handle is valid.
+    pub fn update(&mut self, handle: BvhHandle, new_aabb: Aabb3D) -> bool {
+        self.inner.update(handle, new_aabb)
     }
 
-    /// Remove all elements.
+    /// Remove all elements. Every handle from before is stale.
     pub fn clear(&mut self) {
         self.inner.clear();
     }
@@ -127,20 +128,18 @@ impl<T: Clone> BvhTree3D<T> {
         buf.into_iter()
     }
 
-    /// Append AABB-query results to `out`. Returns the number of results
-    /// appended by this call.
+    /// Clear `out` and fill it with the AABB-query results. Returns how many there are.
     pub fn query_aabb_into<'a>(&'a self, query: Aabb3D, out: &mut Vec<&'a T>) -> usize {
-        let before = out.len();
+        out.clear();
         query::overlapping(&self.inner, &query, |_| true, out);
-        out.len() - before
+        out.len()
     }
 
-    /// Append sphere-query results to `out`. Returns the number of results
-    /// appended by this call.
+    /// Clear `out` and fill it with the sphere-query results. Returns how many there are.
     pub fn query_sphere_into<'a>(&'a self, center: Vector3, radius: f32, out: &mut Vec<&'a T>) -> usize {
-        let before = out.len();
+        out.clear();
         self.collect_sphere(center.to_glam(), radius, out);
-        out.len() - before
+        out.len()
     }
 
     /// Iterate over all elements whose AABBs contain `point`, faces included.
@@ -148,8 +147,7 @@ impl<T: Clone> BvhTree3D<T> {
         self.query_aabb(acacia_core::engine::aabb3d(point.to_glam(), point.to_glam()))
     }
 
-    /// Append point-query results to `out`. Returns the number of results
-    /// appended by this call.
+    /// Clear `out` and fill it with the point-query results. Returns how many there are.
     pub fn query_point_into<'a>(&'a self, point: Vector3, out: &mut Vec<&'a T>) -> usize {
         self.query_aabb_into(acacia_core::engine::aabb3d(point.to_glam(), point.to_glam()), out)
     }
@@ -180,9 +178,8 @@ impl<T: Clone> BvhTree3D<T> {
             .into_iter()
     }
 
-    /// Append every element whose AABB the ray intersects to `out`, ordered
-    /// by ascending entry distance, keeping what `out` already holds. Returns
-    /// the number of hits appended by this call.
+    /// Clear `out` and fill it with every element whose AABB the ray
+    /// intersects, by ascending entry distance. Returns how many there are.
     pub fn raycast_all_into<'a>(
         &'a self,
         origin: Vector3,
@@ -190,9 +187,9 @@ impl<T: Clone> BvhTree3D<T> {
         max_distance: f32,
         out: &mut Vec<RayHit<'a, T>>,
     ) -> usize {
-        let before = out.len();
+        out.clear();
         out.extend(self.ray_hits(origin.to_glam(), direction.to_glam(), max_distance));
-        out.len() - before
+        out.len()
     }
 
     /// The element nearest `point`: the one whose AABB comes closest, with
@@ -210,18 +207,17 @@ impl<T: Clone> BvhTree3D<T> {
     }
 
     /// Sphere query: parry prunes by the sphere's bounding box, then each
-    /// element passes the exact sphere-against-box test. A negative radius
-    /// finds nothing, and a NaN radius counts as 0.
+    /// element passes the exact sphere-against-box test. A negative or
+    /// NaN radius finds nothing.
     fn collect_sphere<'a>(&'a self, center: Vec3, radius: f32, out: &mut impl Extend<&'a T>) {
-        if radius < 0.0 {
+        if radius.is_nan() || radius < 0.0 {
             return;
         }
-        let r = radius.max(0.0);
-        let bounds = acacia_core::engine::aabb3d(center - Vec3::splat(r), center + Vec3::splat(r));
+        let bounds = acacia_core::engine::aabb3d(center - Vec3::splat(radius), center + Vec3::splat(radius));
         query::overlapping(
             &self.inner,
             &bounds,
-            |b: &Aabb3D| b.intersects_sphere(center.to_script(), r),
+            |b: &Aabb3D| b.intersects_sphere(center.to_script(), radius),
             out,
         );
     }
@@ -296,13 +292,14 @@ impl<T: Clone> BvhTree2D<T> {
         self.inner.remove(handle)
     }
 
-    /// Update the rectangle of an existing element. Silent no-op for stale
-    /// handles. Eagerly rebuilds the BVH when the handle is valid.
-    pub fn update(&mut self, handle: BvhHandle, new_rect: Rect) {
-        self.inner.update(handle, new_rect);
+    /// Update the rectangle of an existing element. Returns whether the
+    /// element was found: `false` for a stale handle, which changes nothing.
+    /// Eagerly rebuilds the BVH when the handle is valid.
+    pub fn update(&mut self, handle: BvhHandle, new_rect: Rect) -> bool {
+        self.inner.update(handle, new_rect)
     }
 
-    /// Remove all elements.
+    /// Remove all elements. Every handle from before is stale.
     pub fn clear(&mut self) {
         self.inner.clear();
     }
@@ -331,20 +328,18 @@ impl<T: Clone> BvhTree2D<T> {
         buf.into_iter()
     }
 
-    /// Append rectangle-query results to `out`. Returns the number of
-    /// results appended by this call.
+    /// Clear `out` and fill it with the rectangle-query results. Returns how many there are.
     pub fn query_rect_into<'a>(&'a self, query: Rect, out: &mut Vec<&'a T>) -> usize {
-        let before = out.len();
+        out.clear();
         query::overlapping(&self.inner, &query, |_| true, out);
-        out.len() - before
+        out.len()
     }
 
-    /// Append circle-query results to `out`. Returns the number of results
-    /// appended by this call.
+    /// Clear `out` and fill it with the circle-query results. Returns how many there are.
     pub fn query_circle_into<'a>(&'a self, center: Vector2, radius: f32, out: &mut Vec<&'a T>) -> usize {
-        let before = out.len();
+        out.clear();
         self.collect_circle(center.to_glam(), radius, out);
-        out.len() - before
+        out.len()
     }
 
     /// Iterate over all elements whose rectangles contain `point`, edges
@@ -353,8 +348,7 @@ impl<T: Clone> BvhTree2D<T> {
         self.query_rect(acacia_core::engine::rect_between(point.to_glam(), point.to_glam()))
     }
 
-    /// Append point-query results to `out`. Returns the number of results
-    /// appended by this call.
+    /// Clear `out` and fill it with the point-query results. Returns how many there are.
     pub fn query_point_into<'a>(&'a self, point: Vector2, out: &mut Vec<&'a T>) -> usize {
         self.query_rect_into(acacia_core::engine::rect_between(point.to_glam(), point.to_glam()), out)
     }
@@ -385,9 +379,8 @@ impl<T: Clone> BvhTree2D<T> {
             .into_iter()
     }
 
-    /// Append every element whose rectangle the ray intersects to `out`,
-    /// ordered by ascending entry distance, keeping what `out` already holds.
-    /// Returns the number of hits appended by this call.
+    /// Clear `out` and fill it with every element whose rectangle the ray
+    /// intersects, by ascending entry distance. Returns how many there are.
     pub fn raycast_all_into<'a>(
         &'a self,
         origin: Vector2,
@@ -395,9 +388,9 @@ impl<T: Clone> BvhTree2D<T> {
         max_distance: f32,
         out: &mut Vec<RayHit<'a, T>>,
     ) -> usize {
-        let before = out.len();
+        out.clear();
         out.extend(self.ray_hits(origin.to_glam(), direction.to_glam(), max_distance));
-        out.len() - before
+        out.len()
     }
 
     /// The element nearest `point`: the one whose rectangle comes closest,
@@ -416,17 +409,16 @@ impl<T: Clone> BvhTree2D<T> {
 
     /// Circle query: parry prunes by the circle's bounding rectangle, then
     /// each element passes the exact circle-against-rectangle test. A
-    /// negative radius finds nothing, and a NaN radius counts as 0.
+    /// negative or NaN radius finds nothing.
     fn collect_circle<'a>(&'a self, center: Vec2, radius: f32, out: &mut impl Extend<&'a T>) {
-        if radius < 0.0 {
+        if radius.is_nan() || radius < 0.0 {
             return;
         }
-        let r = radius.max(0.0);
-        let bounds = acacia_core::engine::rect_between(center - Vec2::splat(r), center + Vec2::splat(r));
+        let bounds = acacia_core::engine::rect_between(center - Vec2::splat(radius), center + Vec2::splat(radius));
         query::overlapping(
             &self.inner,
             &bounds,
-            |b: &Rect| b.intersects_circle(center.to_script(), r),
+            |b: &Rect| b.intersects_circle(center.to_script(), radius),
             out,
         );
     }

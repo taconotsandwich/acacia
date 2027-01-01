@@ -43,7 +43,7 @@ fn within_radius_zero_returns_only_query_position() {
 }
 
 #[test]
-fn within_radius_into_is_append_mode() {
+fn within_radius_into_clears_first() {
     let tree = small_tree();
     let stash = NearestResult3D {
         value: &99u32,
@@ -53,9 +53,8 @@ fn within_radius_into_is_append_mode() {
     let mut out = vec![stash.clone()];
     let n = tree.within_radius_into(Vector3::ZERO, 0.5, &mut out);
     assert_eq!(n, 1);
-    assert_eq!(out.len(), 2);
-    assert_eq!(*out[0].value, 99);
-    assert_eq!(*out[1].value, 0);
+    assert_eq!(out.len(), 1);
+    assert_eq!(*out[0].value, 0);
 }
 
 #[test]

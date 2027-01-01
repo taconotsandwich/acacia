@@ -24,7 +24,7 @@ use crate::resources::PhysicsWorlds2D;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(rename_all = "snake_case")]
-pub enum SimulationMode2D {
+pub enum SimulationMode {
     #[default]
     FixedUpdate,
     Script,
@@ -36,7 +36,7 @@ pub enum SimulationMode2D {
 pub struct PhysicsSettings2D {
     pub gravity: Vector2,
     pub fixed_timestep: f32,
-    pub simulation_mode: SimulationMode2D,
+    pub simulation_mode: SimulationMode,
     pub velocity_iterations: u32,
     pub position_iterations: u32,
 }
@@ -46,7 +46,7 @@ impl Default for PhysicsSettings2D {
         Self {
             gravity: Vector2::new(0.0, -9.81),
             fixed_timestep: DEFAULT_FIXED_DELTA_SECS,
-            simulation_mode: SimulationMode2D::FixedUpdate,
+            simulation_mode: SimulationMode::FixedUpdate,
             velocity_iterations: 4,
             position_iterations: 1,
         }
@@ -107,8 +107,8 @@ impl AuthoringSettingsProvider for PhysicsSettings2D {
         );
         table.insert("fixed_timestep".into(), Value::Float(self.fixed_timestep as f64));
         let mode = match self.simulation_mode {
-            SimulationMode2D::FixedUpdate => "fixed_update",
-            SimulationMode2D::Script => "script",
+            SimulationMode::FixedUpdate => "fixed_update",
+            SimulationMode::Script => "script",
         };
         table.insert("simulation_mode".into(), Value::String(mode.to_string()));
         table.insert(

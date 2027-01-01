@@ -1,5 +1,5 @@
 use super::*;
-use crate::PhysicsLayerMask;
+use acacia_ecs::PhysicsLayerMask;
 
 /// A filter whose fields besides the trigger mode are all set, so a test sees
 /// that resolution passes them through.

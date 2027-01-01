@@ -82,7 +82,8 @@ fn a_disabled_joint_leaves_the_simulation_and_returns_on_enable() {
         Joint3D::default()
             .with_body_a(body_a)
             .with_body_b(body_b)
-            .with_kind(JointKind3D::Fixed),
+            .with_kind(JointKind3D::Fixed)
+            .unwrap(),
     );
     app.update();
     app.update();
@@ -104,7 +105,8 @@ fn spawn_fixed_joint(app: &mut App, body_a: Entity, body_b: Entity) -> Entity {
         Joint3D::default()
             .with_body_a(body_a)
             .with_body_b(body_b)
-            .with_kind(JointKind3D::Fixed),
+            .with_kind(JointKind3D::Fixed)
+            .unwrap(),
     );
     joint
 }
@@ -178,16 +180,16 @@ fn a_disabled_character_controller_reports_no_motion_or_contact() {
     app.update();
     {
         let controller = app.world.get_component::<CharacterController3D>(character).unwrap();
-        assert!(controller.is_grounded);
-        assert!(controller.velocity.x > 0.4, "{:?}", controller.velocity);
+        assert!(controller.is_grounded());
+        assert!(controller.velocity().x > 0.4, "{:?}", controller.velocity());
     }
 
     app.world
         .set_component_enabled::<CharacterController3D>(character, false);
     app.update();
     let controller = app.world.get_component::<CharacterController3D>(character).unwrap();
-    assert_eq!(controller.velocity, Vector3::ZERO);
-    assert!(!controller.is_grounded);
-    assert_eq!(controller.ground_normal, Vector3::ZERO);
-    assert_eq!(controller.ground_entity, None);
+    assert_eq!(controller.velocity(), Vector3::ZERO);
+    assert!(!controller.is_grounded());
+    assert_eq!(controller.ground_normal(), Vector3::ZERO);
+    assert_eq!(controller.ground_entity(), None);
 }

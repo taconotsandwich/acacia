@@ -25,14 +25,15 @@ Package: `acacia-navigation2d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `bake`, `bake_mesh`, `collect` | `NavMeshBuilder2D`, `NavMeshBakeSettings2D`, `BakeError2D`; building a `NavMesh2D` from convex polygons; gathering a scene's surfaces, sources and obstacles |
-| `nav_mesh`, `query` | `NavMesh2D`, `NavMeshPolygon2D` and `NavMeshStats2D`; `NavMeshQuery2D`, `NavMeshHit2D`, `NavMeshRaycastResult2D` |
+| `nav_mesh`, `query` | `NavMesh2D`, `NavMeshPolygon2D` and `NavMeshStats2D`; `NavMeshQuery2D`, `NavMeshHit2D`, `NavRaycastHit2D` |
 | `world` | `NavigationWorld2D` (navmeshes per agent type, carving, async paths through `PathHandle2D`) and `Avoidance2D` |
-| `components`, `source`, `node_descriptors` | The four components and the three descriptor functions |
+| `components`, `source`, `node_descriptors` | The four components and the three descriptor functions; a setter refuses what the C ABI refuses |
+| `warp` | `NavMeshAgent2D::warp`: the nearest walkable point, the teleport of the node and the cleared path |
 | `settings` | `NavigationSettings2D`: auto bake, obstacle layers, bake settings |
 | `systems` | Auto bake, area-cost sync, obstacles, agents, the RVO step and integration, debug draw |
 | `physics` | `collect_collider_obstacles`, compiled with `physics-2d` |
 | `plugin` | `NavigationPlugin2D`, `register_navigation_2d_components`, `register_navigation_2d_node_descriptors` |
-| `src/engine.rs` | Engine-internal APIs for `NavigationWorld2D` and `NavMeshBuilder2D` |
+| `src/engine.rs` | Engine-internal APIs for `NavigationWorld2D`, `NavMeshBuilder2D` and the two halves of a warp the C ABI defers |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -88,7 +89,12 @@ Package: `acacia-navigation2d`. Zone: runtime.
    a `NodeComponentRegistry` when the app has none.
 6. `authoring` is a tooling feature no game-linked edge turns on
    (`edge-feature-purity`).
-7. `find_path_async` searches on the world's own `WorkerPool`, whose
+7. `raycast` answers `None` only when the whole way is walkable; a ray that
+   starts off the mesh, or an agent type with no navmesh, is a
+   `NavRaycastHit2D` at the start with its `NavRaycastReason`.
+8. A warp moves the node through the `acacia-ecs` teleport, so the physics
+   body follows and nothing is interpolated.
+9. `find_path_async` searches on the world's own `WorkerPool`, whose
    threads the first query starts; with no thread it answers at once.
 
 ## Dependencies
@@ -117,7 +123,7 @@ Package: `acacia-navigation2d`. Zone: runtime.
 ## Testing
 
 - `src/tests/` covers `bake`, `bake_mesh`, settings, components, `nav_mesh`,
-  node descriptors, query, world and the obstacle system.
+  node descriptors, query, warp, world and the obstacle system.
   `tests/integration/` runs apps for
   avoidance, scene bakes, debug draw, plugin registration and runtime
   bakes, and with `physics-2d` for collider obstacles.

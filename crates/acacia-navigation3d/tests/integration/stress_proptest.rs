@@ -19,7 +19,7 @@ use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::off_mesh_link::OffMeshLink;
 use acacia_navigation3d::query::NavMeshQuery3D;
 use acacia_navigation3d::serialize::{read_nav_mesh, write_nav_mesh};
-use acacia_navigation3d::{NavMeshBuilder3D, NavigationWorld3D, ObstacleVolume};
+use acacia_navigation3d::{NavMeshBuilder3D, ObstacleVolume};
 use glam::{Vec2, Vec3};
 use proptest::prelude::*;
 
@@ -73,7 +73,7 @@ fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
             area_ids.push(AREA_WALKABLE);
         }
     }
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
@@ -238,16 +238,9 @@ proptest! {
             all_indices.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
         }
         let mut builder = NavMeshBuilder3D::new();
-        builder.add_surface(BakeSurface {
-            vertices: all_vertices.to_script(),
-            indices: all_indices,
-            area_override: None,
-        });
+        builder.add_surface(BakeSurface::new(all_vertices.to_script(), all_indices));
         let agent = AgentType::default();
-        let settings = NavMeshBakeSettings3D {
-            cell_size: 0.5,
-            ..NavMeshBakeSettings3D::default()
-        };
+        let settings = NavMeshBakeSettings3D::default().with_cell_size(0.5).unwrap();
         let _ = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings);
     }
 }
@@ -278,8 +271,8 @@ proptest! {
     #[test]
     fn proptest_recarve_with_random_obstacles_monotonically_reduces_walkable_area(
         footprints in proptest::collection::vec(arb_obstacle_footprint(), 1..6)) {
-        let mut world = NavigationWorld3D::new();
-        let agent = NavAgentTypeId(0);
+        let mut world = acacia_navigation3d::engine::navigation_world_3d();
+        let agent = NavAgentTypeId::new(0);
         acacia_navigation3d::engine::load_nav_mesh(&mut world, agent, flat_grid_nav_mesh(10, 10));
         let base_count = acacia_navigation3d::engine::query(&world, agent).unwrap().nav_mesh().polygons().len();
         let volumes = footprints
@@ -310,11 +303,11 @@ prop_compose! {
         -> OffMeshLink
     {
         OffMeshLink::default()
-            .with_start(Vector3::new(sx, sy, sz))
-            .with_end(Vector3::new(ex, ey, ez))
+            .with_start(Vector3::new(sx, sy, sz)).unwrap()
+            .with_end(Vector3::new(ex, ey, ez)).unwrap()
             .with_bidirectional(bidir)
-            .with_area(NavAreaId(area))
-            .with_width(width)
+            .with_area(NavAreaId::new(area).unwrap())
+            .with_width(width).unwrap()
             .with_tag(tag)
     }
 }

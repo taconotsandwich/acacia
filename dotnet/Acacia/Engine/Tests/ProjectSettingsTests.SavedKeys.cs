@@ -118,7 +118,7 @@ public partial class ProjectSettingsTests
             { typeof(RenderLayerSettingsAsset), new[] { "layer_names" } },
             { typeof(AudioSendConfig), new[] { "level", "source", "tap", "target" } },
             { typeof(AudioRetiredBusConfig), new[] { "id", "name", "replacement" } },
-            { typeof(CollisionPreset), new[] { "mask", "membership" } },
+            { typeof(CollisionFilter), new[] { "mask", "membership" } },
         };
 
     [Theory]

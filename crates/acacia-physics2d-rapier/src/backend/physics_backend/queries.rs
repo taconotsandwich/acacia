@@ -1,5 +1,5 @@
 use acacia_core::Vector2;
-use acacia_physics_rapier::dim2::{pose_from_pos_angle, vec2_from_rapier};
+use acacia_physics_rapier::dim2::{pose_from_pos_angle, vec2_from_rapier, vec2_to_rapier};
 use acacia_physics2d::components::ColliderShape2D;
 use acacia_physics2d::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D};
 use rapier2d::parry::query::ShapeCastOptions;
@@ -8,6 +8,15 @@ use rapier2d::prelude::{Ball, Cuboid, Ray};
 use super::super::RapierBackend2D;
 use super::super::builders::build_rapier_shape;
 
+/// Shorter than this, a cast direction points nowhere and hits nothing.
+const MIN_DIRECTION_LENGTH: f32 = 1e-10;
+
+/// `direction` at length one, so that a cast measures distances in metres.
+fn unit_direction(direction: Vector2) -> Option<Vector2> {
+    let length = direction.length();
+    (length >= MIN_DIRECTION_LENGTH).then(|| direction / length)
+}
+
 pub(super) fn raycast(
     backend: &RapierBackend2D,
     origin: Vector2,
@@ -15,19 +24,19 @@ pub(super) fn raycast(
     max_distance: f32,
     query: PhysicsQueryFilter2D,
 ) -> Option<PhysicsHit2D> {
+    let direction = unit_direction(direction)?;
     let membership = RapierBackend2D::query_membership_predicate(query);
     let filter = backend.build_query_filter(query, &membership);
     let pipeline = backend.core.query_pipeline(filter);
-    let to_r = acacia_physics_rapier::dim2::vec2_to_rapier;
-    let ray = Ray::new(to_r(origin), to_r(direction));
+    let ray = Ray::new(vec2_to_rapier(origin), vec2_to_rapier(direction));
     let (handle, intersection) = pipeline.cast_ray_and_get_normal(&ray, max_distance, true)?;
     let entity = *backend.core.collider_to_entity.get(&handle)?;
-    Some(PhysicsHit2D {
+    Some(acacia_physics2d::engine::physics_hit_2d(
         entity,
-        point: vec2_from_rapier(ray.point_at(intersection.time_of_impact)),
-        normal: vec2_from_rapier(intersection.normal),
-        distance: intersection.time_of_impact,
-    })
+        vec2_from_rapier(ray.point_at(intersection.time_of_impact)),
+        vec2_from_rapier(intersection.normal),
+        intersection.time_of_impact,
+    ))
 }
 
 pub(super) fn raycast_all(
@@ -37,21 +46,23 @@ pub(super) fn raycast_all(
     max_distance: f32,
     query: PhysicsQueryFilter2D,
 ) -> Vec<PhysicsHit2D> {
+    let Some(direction) = unit_direction(direction) else {
+        return Vec::new();
+    };
     let membership = RapierBackend2D::query_membership_predicate(query);
     let filter = backend.build_query_filter(query, &membership);
     let pipeline = backend.core.query_pipeline(filter);
-    let to_r = acacia_physics_rapier::dim2::vec2_to_rapier;
-    let ray = Ray::new(to_r(origin), to_r(direction));
+    let ray = Ray::new(vec2_to_rapier(origin), vec2_to_rapier(direction));
     let mut hits: Vec<PhysicsHit2D> = pipeline
         .intersect_ray(ray, max_distance, true)
         .filter_map(|(handle, _, intersection)| {
             let entity = backend.core.collider_to_entity.get(&handle).copied()?;
-            Some(PhysicsHit2D {
+            Some(acacia_physics2d::engine::physics_hit_2d(
                 entity,
-                point: vec2_from_rapier(ray.point_at(intersection.time_of_impact)),
-                normal: vec2_from_rapier(intersection.normal),
-                distance: intersection.time_of_impact,
-            })
+                vec2_from_rapier(ray.point_at(intersection.time_of_impact)),
+                vec2_from_rapier(intersection.normal),
+                intersection.time_of_impact,
+            ))
         })
         .collect();
     hits.sort_by(|a, b| a.distance.partial_cmp(&b.distance).unwrap_or(std::cmp::Ordering::Equal));
@@ -69,6 +80,7 @@ pub(super) fn shape_cast(
     max_distance: f32,
     query: PhysicsQueryFilter2D,
 ) -> Option<PhysicsHit2D> {
+    let direction = unit_direction(direction)?;
     let shape = build_rapier_shape(shape)?;
     let membership = RapierBackend2D::query_membership_predicate(query);
     let filter = backend.build_query_filter(query, &membership);
@@ -78,15 +90,14 @@ pub(super) fn shape_cast(
         max_time_of_impact: max_distance,
         ..Default::default()
     };
-    let direction = acacia_physics_rapier::dim2::vec2_to_rapier(direction);
-    let (handle, hit) = pipeline.cast_shape(&pose, direction, &*shape, options)?;
+    let (handle, hit) = pipeline.cast_shape(&pose, vec2_to_rapier(direction), &*shape, options)?;
     let entity = backend.core.collider_to_entity.get(&handle).copied()?;
-    Some(PhysicsHit2D {
+    Some(acacia_physics2d::engine::physics_hit_2d(
         entity,
-        point: vec2_from_rapier(hit.witness1),
-        normal: vec2_from_rapier(hit.normal1),
-        distance: hit.time_of_impact,
-    })
+        vec2_from_rapier(hit.witness1),
+        vec2_from_rapier(hit.normal1),
+        hit.time_of_impact,
+    ))
 }
 
 /// Push that moves `shape` out of the colliders it overlaps; zero when the
@@ -125,7 +136,7 @@ pub(super) fn overlap_circle(
                 .collider_to_entity
                 .get(&handle)
                 .copied()
-                .map(|entity| PhysicsOverlap2D { entity })
+                .map(acacia_physics2d::engine::physics_overlap_2d)
         })
         .collect()
 }
@@ -143,7 +154,7 @@ pub(super) fn overlap_box(
     pipeline
         .intersect_shape(
             pose_from_pos_angle(center, angle),
-            &Cuboid::new(acacia_physics_rapier::dim2::vec2_to_rapier(half_extents)),
+            &Cuboid::new(vec2_to_rapier(half_extents)),
         )
         .filter_map(|(handle, _)| {
             backend
@@ -151,7 +162,7 @@ pub(super) fn overlap_box(
                 .collider_to_entity
                 .get(&handle)
                 .copied()
-                .map(|entity| PhysicsOverlap2D { entity })
+                .map(acacia_physics2d::engine::physics_overlap_2d)
         })
         .collect()
 }
@@ -165,14 +176,14 @@ pub(super) fn point_inside(
     let filter = backend.build_query_filter(query, &membership);
     let pipeline = backend.core.query_pipeline(filter);
     pipeline
-        .intersect_point(acacia_physics_rapier::dim2::vec2_to_rapier(point))
+        .intersect_point(vec2_to_rapier(point))
         .filter_map(|(handle, _)| {
             backend
                 .core
                 .collider_to_entity
                 .get(&handle)
                 .copied()
-                .map(|entity| PhysicsOverlap2D { entity })
+                .map(acacia_physics2d::engine::physics_overlap_2d)
         })
         .collect()
 }

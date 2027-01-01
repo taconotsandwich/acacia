@@ -8,12 +8,15 @@ namespace Acacia.Engine.Cloth;
 /// can deviate from its base skinned position.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
-public struct ClothSkinningCoefficient
+public readonly struct ClothSkinningCoefficient
 {
+    private readonly float _maxDistance;
+    private readonly float _collisionSphereDistance;
+
     public ClothSkinningCoefficient(float maxDistance, float collisionSphereDistance)
     {
-        MaxDistance = RuntimeReferenceGuards.RequireNonNegative(maxDistance, nameof(maxDistance));
-        CollisionSphereDistance = RuntimeReferenceGuards.RequireNonNegative(
+        _maxDistance = RuntimeReferenceGuards.RequireNonNegative(maxDistance, nameof(maxDistance));
+        _collisionSphereDistance = RuntimeReferenceGuards.RequireNonNegative(
             collisionSphereDistance,
             nameof(collisionSphereDistance)
         );
@@ -23,10 +26,18 @@ public struct ClothSkinningCoefficient
     /// Maximum distance the vertex can move from its skinned position.
     /// 0 = fully pinned, float.MaxValue = fully simulated.
     /// </summary>
-    public float MaxDistance;
+    public float MaxDistance
+    {
+        get => _maxDistance;
+        init => _maxDistance = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
+    }
 
     /// <summary>
     /// Collision sphere radius at this vertex.
     /// </summary>
-    public float CollisionSphereDistance;
+    public float CollisionSphereDistance
+    {
+        get => _collisionSphereDistance;
+        init => _collisionSphereDistance = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
+    }
 }

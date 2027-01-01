@@ -11,34 +11,25 @@ use acacia_navigation3d::bake::{BakeStage, NavMeshBakeSettings3D, NavMeshBuilder
 
 fn small_quad_builder() -> NavMeshBuilder3D {
     let mut builder = NavMeshBuilder3D::new();
-    builder.add_surface(BakeSurface {
-        vertices: vec![
+    builder.add_surface(BakeSurface::new(
+        vec![
             Vector3::new(0.0, 0.0, 0.0),
             Vector3::new(10.0, 0.0, 0.0),
             Vector3::new(10.0, 0.0, 10.0),
             Vector3::new(0.0, 0.0, 10.0),
         ],
         // Upward-facing winding in glam's right-handed coordinate system.
-        indices: vec![0, 2, 1, 0, 3, 2],
-        area_override: None,
-    });
+        vec![0, 2, 1, 0, 3, 2],
+    ));
     builder
 }
 
 fn small_quad_settings() -> NavMeshBakeSettings3D {
-    NavMeshBakeSettings3D {
-        cell_size: 1.0,
-        cell_height: 0.2,
-        min_region_area: 4,
-        merge_region_area: 8,
-        max_edge_length: 12.0,
-        max_simplification_error: 1.3,
-        max_verts_per_poly: 6,
-        detail_sample_distance: 6.0,
-        detail_sample_max_error: 1.0,
-        bounds: None,
-        two_sided_surfaces: false,
-    }
+    NavMeshBakeSettings3D::default()
+        .with_cell_size(1.0)
+        .unwrap()
+        .with_min_region_area(4)
+        .with_merge_region_area(8)
 }
 
 #[test]

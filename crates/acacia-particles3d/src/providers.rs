@@ -1,6 +1,7 @@
 use acacia_core::Vector3;
+use acacia_ecs::PhysicsLayerMask;
+use acacia_physics3d::PhysicsWorld3D;
 use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
-use acacia_physics3d::{PhysicsLayerMask, PhysicsWorld3D};
 use acacia_vfx::engine::component_kit::{CollisionHit, CollisionProvider};
 
 pub(crate) struct PhysicsCollisionProvider3D<'a> {
@@ -18,12 +19,10 @@ impl CollisionProvider for PhysicsCollisionProvider3D<'_> {
             prev,
             delta,
             max_distance,
-            PhysicsQueryFilter3D {
-                layers: Some(PhysicsLayerMask::new(layers)),
-                trigger_mode: QueryTriggerMode3D::Collide,
-                hit_backfaces: false,
-                ignore: None,
-            },
+            PhysicsQueryFilter3D::default()
+                .with_layers(PhysicsLayerMask::new(layers))
+                .with_trigger_mode(QueryTriggerMode3D::Collide)
+                .with_hit_backfaces(false),
         )?;
         Some(CollisionHit::new(hit.point, hit.normal, Some(hit.entity)))
     }

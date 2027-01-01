@@ -85,10 +85,7 @@ pub(super) fn add_terrain(app: &mut App, clipmap_base_resolution: u32, patches: 
             collision_resolution: 0,
             friction: 1.0,
             restitution: 0.0,
-            collision_filter: acacia_ecs::CollisionFilter {
-                membership: u32::MAX,
-                mask: u32::MAX,
-            },
+            collision_filter: acacia_ecs::CollisionFilter::new(u32::MAX, u32::MAX),
             tiles: std::collections::BTreeMap::new(),
         });
         let terrain = app.world.spawn();
@@ -481,10 +478,7 @@ fn render_streamed_far_terrain(gpu: &GpuDevice, load_distance: f32, mip_streamin
         collision_resolution: 0,
         friction: 1.0,
         restitution: 0.0,
-        collision_filter: acacia_ecs::CollisionFilter {
-            membership: u32::MAX,
-            mask: u32::MAX,
-        },
+        collision_filter: acacia_ecs::CollisionFilter::new(u32::MAX, u32::MAX),
         tiles: std::collections::BTreeMap::from([([0, 0], tile.id())]),
     });
     let streaming = StreamingConfig::default()
@@ -587,10 +581,7 @@ fn spawn_two_tile_step_terrain(app: &mut App, clipmap_levels: u32) -> acacia_cor
         collision_resolution: 0,
         friction: 1.0,
         restitution: 0.0,
-        collision_filter: acacia_ecs::CollisionFilter {
-            membership: u32::MAX,
-            mask: u32::MAX,
-        },
+        collision_filter: acacia_ecs::CollisionFilter::new(u32::MAX, u32::MAX),
         tiles: std::collections::BTreeMap::new(),
     });
     let terrain = app.world.spawn();
@@ -809,10 +800,7 @@ fn asset_server_loaded_single_tile_terrain_renders_non_empty_pixels() {
         physics: StoredPhysicsSection {
             friction: 1.0,
             restitution: 0.0,
-            collision_filter: acacia_ecs::CollisionFilter {
-                membership: u32::MAX,
-                mask: u32::MAX,
-            },
+            collision_filter: acacia_ecs::CollisionFilter::new(u32::MAX, u32::MAX),
         },
         tiles: vec![StoredTerrainTile {
             coord: [0, 0],

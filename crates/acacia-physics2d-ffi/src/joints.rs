@@ -5,13 +5,13 @@
 
 use acacia_core::{Entity, Vector2};
 use acacia_ffi_abi::{ArgError, In, Out, required};
-use acacia_physics_core::JointMotor;
+use acacia_physics_core::engine::copy_joint_settings;
+use acacia_physics_core::{JointError, JointMotor};
 use acacia_physics2d::{Joint2D, JointKind2D};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::ffi::validation::{
-    bool_from_u8, invalid_arg, require_finite, require_finite_vec2, require_non_negative, require_non_zero_vec2,
-    require_positive,
+    bool_from_u8, invalid_arg, require_finite, require_non_negative, require_non_zero_vec2, require_positive,
 };
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -20,30 +20,6 @@ use crate::ffi_types::{FfiJoint2D, FfiJointKind2D};
 use crate::overlays::{overlay_observe_joint, overlay_record_joint, overlay_record_joint_removed};
 
 const MISSING_JOINT: &str = "entity has no Joint2D";
-
-/// Every writable `Joint2D` field, validated.
-#[derive(Clone)]
-struct JointWrite {
-    body_a: Entity,
-    body_b: Entity,
-    kind: JointKind2D,
-    anchor_a: Vector2,
-    anchor_b: Vector2,
-    break_force: Option<f32>,
-    break_torque: Option<f32>,
-    enable_collision: bool,
-}
-
-fn apply_joint(joint: &mut Joint2D, write: JointWrite) {
-    joint.set_body_a(write.body_a);
-    joint.set_body_b(write.body_b);
-    joint.set_kind(write.kind);
-    joint.set_anchor_a(write.anchor_a);
-    joint.set_anchor_b(write.anchor_b);
-    joint.set_break_force(write.break_force);
-    joint.set_break_torque(write.break_torque);
-    joint.set_enable_collision(write.enable_collision);
-}
 
 fn no_world() -> StatusCode {
     set_last_error("no world pointer set");
@@ -93,18 +69,25 @@ fn motor(ffi: &FfiJoint2D) -> Result<Option<JointMotor>, StatusCode> {
     if !bool_from_u8(ffi.has_motor, "joint motor flag")? {
         return Ok(None);
     }
-    Ok(Some(JointMotor {
-        target_velocity: require_finite(ffi.motor_target_velocity, "joint motor target velocity")?,
-        target_position: require_finite(ffi.motor_target_position, "joint motor target position")?,
-        stiffness: require_non_negative(ffi.motor_stiffness, "joint motor stiffness")?,
-        damping: require_non_negative(ffi.motor_damping, "joint motor damping")?,
-        max_force: require_positive(ffi.motor_max_force, "joint motor max force")?,
-    }))
+    Ok(Some(
+        JointMotor::default()
+            .with_target_velocity(require_finite(
+                ffi.motor_target_velocity,
+                "joint motor target velocity",
+            )?)
+            .with_target_position(require_finite(
+                ffi.motor_target_position,
+                "joint motor target position",
+            )?)
+            .with_stiffness(require_non_negative(ffi.motor_stiffness, "joint motor stiffness")?)
+            .with_damping(require_non_negative(ffi.motor_damping, "joint motor damping")?)
+            .with_max_force(require_non_negative(ffi.motor_max_force, "joint motor max force")?),
+    ))
 }
 
 fn break_limit(has: u8, value: f32, name: &str) -> Result<Option<f32>, StatusCode> {
     if bool_from_u8(has, &format!("{name} flag"))? {
-        require_positive(value, name).map(Some)
+        require_non_negative(value, name).map(Some)
     } else {
         Ok(None)
     }
@@ -113,38 +96,47 @@ fn break_limit(has: u8, value: f32, name: &str) -> Result<Option<f32>, StatusCod
 fn kind_from_ffi(ffi: &FfiJoint2D) -> Result<JointKind2D, StatusCode> {
     match ffi.kind {
         FfiJointKind2D::FIXED => Ok(JointKind2D::Fixed),
-        FfiJointKind2D::REVOLUTE => Ok(JointKind2D::Revolute {
-            limits: limits(ffi.has_limits, ffi.min_limit, ffi.max_limit, "revolute joint limits")?,
-            motor: motor(ffi)?,
-        }),
-        FfiJointKind2D::PRISMATIC => Ok(JointKind2D::Prismatic {
-            axis: require_non_zero_vec2(ffi.axis, "prismatic joint axis")?,
-            limits: limits(ffi.has_limits, ffi.min_limit, ffi.max_limit, "prismatic joint limits")?,
-            motor: motor(ffi)?,
-        }),
-        FfiJointKind2D::DISTANCE => Ok(JointKind2D::Distance {
-            max_distance: require_positive(ffi.max_limit, "distance joint maximum distance")?,
-        }),
-        FfiJointKind2D::SPRING => Ok(JointKind2D::Spring {
-            rest_length: require_positive(ffi.rest_length, "spring joint rest length")?,
-            stiffness: require_non_negative(ffi.stiffness, "spring joint stiffness")?,
-            damping: require_non_negative(ffi.damping, "spring joint damping")?,
-        }),
+        FfiJointKind2D::REVOLUTE => Ok(JointKind2D::revolute(
+            limits(ffi.has_limits, ffi.min_limit, ffi.max_limit, "revolute joint limits")?,
+            motor(ffi)?,
+        )),
+        FfiJointKind2D::PRISMATIC => Ok(JointKind2D::prismatic(
+            require_non_zero_vec2(ffi.axis, "prismatic joint axis")?,
+            limits(ffi.has_limits, ffi.min_limit, ffi.max_limit, "prismatic joint limits")?,
+            motor(ffi)?,
+        )),
+        FfiJointKind2D::DISTANCE => Ok(JointKind2D::distance(require_positive(
+            ffi.max_limit,
+            "distance joint maximum distance",
+        )?)),
+        FfiJointKind2D::SPRING => Ok(JointKind2D::spring(
+            require_positive(ffi.rest_length, "spring joint rest length")?,
+            require_non_negative(ffi.stiffness, "spring joint stiffness")?,
+            require_non_negative(ffi.damping, "spring joint damping")?,
+        )),
         _ => invalid_arg("joint kind is not a JointKind2D"),
     }
 }
 
-fn joint_from_ffi(ffi: &FfiJoint2D) -> Result<JointWrite, StatusCode> {
-    Ok(JointWrite {
-        body_a: Entity::from(FfiEntity(ffi.body_a)),
-        body_b: Entity::from(FfiEntity(ffi.body_b)),
-        kind: kind_from_ffi(ffi)?,
-        anchor_a: require_finite_vec2(ffi.anchor_a, "joint anchor a")?,
-        anchor_b: require_finite_vec2(ffi.anchor_b, "joint anchor b")?,
-        break_force: break_limit(ffi.has_break_force, ffi.break_force, "joint break force")?,
-        break_torque: break_limit(ffi.has_break_torque, ffi.break_torque, "joint break torque")?,
-        enable_collision: bool_from_u8(ffi.enable_collision, "joint enable_collision")?,
-    })
+fn refused(error: JointError) -> StatusCode {
+    set_last_error(&error.to_string());
+    StatusCode::InvalidArgument
+}
+
+/// A joint with every writable field of `ffi`, validated.
+fn joint_from_ffi(ffi: &FfiJoint2D) -> Result<Joint2D, StatusCode> {
+    let break_force = break_limit(ffi.has_break_force, ffi.break_force, "joint break force")?;
+    let break_torque = break_limit(ffi.has_break_torque, ffi.break_torque, "joint break torque")?;
+    Joint2D::default()
+        .with_body_a(Entity::from(FfiEntity(ffi.body_a)))
+        .with_body_b(Entity::from(FfiEntity(ffi.body_b)))
+        .with_enable_collision(bool_from_u8(ffi.enable_collision, "joint enable_collision")?)
+        .with_kind(kind_from_ffi(ffi)?)
+        .and_then(|joint| joint.with_anchor_a(ffi.anchor_a))
+        .and_then(|joint| joint.with_anchor_b(ffi.anchor_b))
+        .and_then(|joint| joint.with_break_force(break_force))
+        .and_then(|joint| joint.with_break_torque(break_torque))
+        .map_err(refused)
 }
 
 fn write_limits(ffi: &mut FfiJoint2D, limits: Option<(f32, f32)>) {
@@ -197,18 +189,20 @@ fn joint_to_ffi(joint: &Joint2D) -> Result<FfiJoint2D, StatusCode> {
     };
     match joint.kind() {
         JointKind2D::Fixed => {}
-        JointKind2D::Revolute { limits, motor } => {
+        JointKind2D::Revolute { limits, motor, .. } => {
             ffi.kind = FfiJointKind2D::REVOLUTE;
             write_limits(&mut ffi, *limits);
             write_motor(&mut ffi, *motor);
         }
-        JointKind2D::Prismatic { axis, limits, motor } => {
+        JointKind2D::Prismatic {
+            axis, limits, motor, ..
+        } => {
             ffi.kind = FfiJointKind2D::PRISMATIC;
             ffi.axis = *axis;
             write_limits(&mut ffi, *limits);
             write_motor(&mut ffi, *motor);
         }
-        JointKind2D::Distance { max_distance } => {
+        JointKind2D::Distance { max_distance, .. } => {
             ffi.kind = FfiJointKind2D::DISTANCE;
             ffi.max_limit = *max_distance;
         }
@@ -216,6 +210,7 @@ fn joint_to_ffi(joint: &Joint2D) -> Result<FfiJoint2D, StatusCode> {
             rest_length,
             stiffness,
             damping,
+            ..
         } => {
             ffi.kind = FfiJointKind2D::SPRING;
             ffi.rest_length = *rest_length;
@@ -267,13 +262,13 @@ pub extern "C" fn acacia_joint2d_set(entity: FfiEntity, data: In<'_, FfiJoint2D>
                 Ok(joint) => joint,
                 Err(status) => return status,
             };
-            apply_joint(&mut joint, write.clone());
+            copy_joint_settings(&mut joint, &write);
             overlay_record_joint(entity, joint);
             script_commands::push_world_command(move |world| {
                 if world.is_alive(entity)
                     && let Some(mut joint) = world.get_component_mut::<Joint2D>(entity)
                 {
-                    apply_joint(&mut joint, write);
+                    copy_joint_settings(&mut joint, &write);
                 }
             });
             return StatusCode::Ok;
@@ -285,7 +280,7 @@ pub extern "C" fn acacia_joint2d_set(entity: FfiEntity, data: In<'_, FfiJoint2D>
             }
             match world.get_component_mut::<Joint2D>(entity) {
                 Some(mut joint) => {
-                    apply_joint(&mut joint, write);
+                    copy_joint_settings(&mut joint, &write);
                     StatusCode::Ok
                 }
                 None => missing_joint(),

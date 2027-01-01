@@ -521,7 +521,11 @@ fn two_d_containers_ignore_dead_handles() {
     acacia_collections_spatial_map2d_dispose(0);
     acacia_collections_spatial_map2d_clear(0);
     acacia_collections_spatial_map2d_rebuild(0);
-    acacia_collections_spatial_map2d_update(0, blank_spatial_handle(), unit_rect_at(Vector2::ZERO));
+    assert!(!acacia_collections_spatial_map2d_update(
+        0,
+        blank_spatial_handle(),
+        unit_rect_at(Vector2::ZERO)
+    ));
     assert_eq!(acacia_collections_spatial_map2d_len(0), 0);
     let mut handle = blank_spatial_handle();
     assert!(!acacia_collections_spatial_map2d_insert(
@@ -619,7 +623,12 @@ fn two_d_containers_refuse_bad_geometry_and_buffers() {
     ));
     assert!(!acacia_collections_spatial_map2d_remove(map, handle, Out::null()));
     assert_eq!(peek_last_error(), "out_value: null pointer");
-    acacia_collections_spatial_map2d_update(map, handle, not_finite);
+    assert!(!acacia_collections_spatial_map2d_update(map, handle, not_finite));
+    assert!(!acacia_collections_spatial_map2d_update(
+        map,
+        blank_spatial_handle(),
+        unit_rect_at(Vector2::ZERO)
+    ));
 
     let mut buf = [0u64; 2];
     let batch = [unit_rect_at(Vector2::splat(0.25)), inverted];

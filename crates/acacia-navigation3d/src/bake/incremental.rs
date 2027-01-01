@@ -153,7 +153,7 @@ pub fn rebake_region(
         return Err(BakeError3D::NoGeometry);
     }
     let (full_bmin, full_bmax) = match settings.bounds {
-        Some(bounds) => bounds.to_glam(),
+        Some(bounds) => (bounds.min().to_glam(), bounds.max().to_glam()),
         None => match compute_bounds(&builder.surfaces) {
             Some(b) => b,
             None => return Err(BakeError3D::NoGeometry),

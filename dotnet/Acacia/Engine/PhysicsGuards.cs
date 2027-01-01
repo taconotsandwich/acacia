@@ -7,10 +7,13 @@ namespace Acacia.Engine;
 
 internal static class PhysicsGuards
 {
-    internal static void ThrowIfFailed(StatusCode status, string context)
+    /// <summary>The exception of one physics type for a failed native call.</summary>
+    internal delegate InvalidOperationException Failure(StatusCode status, string message);
+
+    internal static void ThrowIfFailed(StatusCode status, string context, Failure failure)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe(context, status));
+            throw failure(status, NativeErrors.Describe(context, status));
     }
 
     internal static bool ReadBoolByte(byte value, string name) => RuntimeReferenceGuards.ReadBoolByte(value, name);
@@ -119,11 +122,16 @@ internal static class PhysicsGuards
     ) => EnumGuards.RequireDefined(value, name);
 #endif
 
-    internal static unsafe T ReadNativeStruct<T>(Entity entity, Func<Entity, IntPtr, StatusCode> reader, string context)
+    internal static unsafe T ReadNativeStruct<T>(
+        Entity entity,
+        Func<Entity, IntPtr, StatusCode> reader,
+        string context,
+        Failure failure
+    )
         where T : unmanaged
     {
         T data;
-        ThrowIfFailed(reader(entity, (nint)(&data)), context);
+        ThrowIfFailed(reader(entity, (nint)(&data)), context, failure);
         return data;
     }
 
@@ -131,23 +139,25 @@ internal static class PhysicsGuards
         Entity entity,
         in T data,
         Func<Entity, IntPtr, StatusCode> writer,
-        string context
+        string context,
+        Failure failure
     )
         where T : unmanaged
     {
         fixed (T* ptr = &data)
-            ThrowIfFailed(writer(entity, (nint)ptr), context);
+            ThrowIfFailed(writer(entity, (nint)ptr), context, failure);
     }
 
     internal static unsafe bool ReadNativeBool(
         Entity entity,
         Func<Entity, IntPtr, StatusCode> reader,
         string context,
-        string propertyName
+        string propertyName,
+        Failure failure
     )
     {
         byte value;
-        ThrowIfFailed(reader(entity, (nint)(&value)), context);
+        ThrowIfFailed(reader(entity, (nint)(&value)), context, failure);
         return ReadBoolByte(value, propertyName);
     }
 
@@ -155,11 +165,12 @@ internal static class PhysicsGuards
         Entity entity,
         Func<Entity, IntPtr, StatusCode> reader,
         string context,
-        string propertyName
+        string propertyName,
+        Failure failure
     )
     {
         Vec2 value;
-        ThrowIfFailed(reader(entity, (nint)(&value)), context);
+        ThrowIfFailed(reader(entity, (nint)(&value)), context, failure);
         return RequireFinite(new Vector2(value.X, value.Y), propertyName);
     }
 
@@ -167,11 +178,12 @@ internal static class PhysicsGuards
         Entity entity,
         Func<Entity, IntPtr, StatusCode> reader,
         string context,
-        string propertyName
+        string propertyName,
+        Failure failure
     )
     {
         Vec3 value;
-        ThrowIfFailed(reader(entity, (nint)(&value)), context);
+        ThrowIfFailed(reader(entity, (nint)(&value)), context, failure);
         return RequireFinite(new Vector3(value.X, value.Y, value.Z), propertyName);
     }
 
@@ -184,12 +196,13 @@ internal static class PhysicsGuards
         Func<Entity, IntPtr, StatusCode> writer,
         string readContext,
         string writeContext,
-        NativeStructUpdate<T> update
+        NativeStructUpdate<T> update,
+        Failure failure
     )
         where T : unmanaged
     {
-        T data = ReadNativeStruct<T>(entity, reader, readContext);
+        T data = ReadNativeStruct<T>(entity, reader, readContext, failure);
         update(ref data);
-        WriteNativeStruct(entity, in data, writer, writeContext);
+        WriteNativeStruct(entity, in data, writer, writeContext, failure);
     }
 }

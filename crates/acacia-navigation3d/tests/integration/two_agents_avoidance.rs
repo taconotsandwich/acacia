@@ -61,7 +61,7 @@ fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
     }
 
     let bvh = NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     mesh.set_for_test(vertices, polys, areas, bvh);
     mesh
 }
@@ -97,7 +97,7 @@ fn make_test_app() -> App {
 fn install_nav_mesh(app: &mut App, width: usize, depth: usize) {
     let mesh = flat_grid_nav_mesh(width, depth);
     let mut nav = app.world.resource_mut::<NavigationWorld3D>();
-    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), mesh);
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId::new(0), mesh);
 }
 
 fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> acacia_core::Entity {
@@ -132,20 +132,20 @@ fn two_agents_walking_through_each_other_avoid() {
     install_nav_mesh(&mut app, 20, 20);
 
     let mut agent_a = NavMeshAgent3D::default();
-    agent_a.set_speed(3.0);
-    agent_a.set_stopping_distance(0.5);
+    agent_a.set_speed(3.0).unwrap();
+    agent_a.set_stopping_distance(0.5).unwrap();
     agent_a.set_avoidance_enabled(true);
-    agent_a.set_avoidance_priority(50);
-    agent_a.set_acceleration(100.0);
-    agent_a.set_destination(Vector3::new(18.0, 0.0, 10.0));
+    agent_a.set_avoidance_priority(50).unwrap();
+    agent_a.set_acceleration(100.0).unwrap();
+    agent_a.set_destination(Vector3::new(18.0, 0.0, 10.0)).unwrap();
 
     let mut agent_b = NavMeshAgent3D::default();
-    agent_b.set_speed(3.0);
-    agent_b.set_stopping_distance(0.5);
+    agent_b.set_speed(3.0).unwrap();
+    agent_b.set_stopping_distance(0.5).unwrap();
     agent_b.set_avoidance_enabled(true);
-    agent_b.set_avoidance_priority(50);
-    agent_b.set_acceleration(100.0);
-    agent_b.set_destination(Vector3::new(2.0, 0.0, 10.0));
+    agent_b.set_avoidance_priority(50).unwrap();
+    agent_b.set_acceleration(100.0).unwrap();
+    agent_b.set_destination(Vector3::new(2.0, 0.0, 10.0)).unwrap();
 
     let a = spawn_agent(&mut app, Vec3::new(2.0, 0.0, 10.0), agent_a);
     let b = spawn_agent(&mut app, Vec3::new(18.0, 0.0, 10.0), agent_b);

@@ -62,10 +62,7 @@ fn valid_stored(
         physics: StoredPhysicsSection {
             friction: 0.6,
             restitution: 0.1,
-            collision_filter: CollisionFilter {
-                membership: u32::MAX,
-                mask: u32::MAX,
-            },
+            collision_filter: CollisionFilter::new(u32::MAX, u32::MAX),
         },
         tiles,
     }
@@ -136,10 +133,7 @@ fn terrain_data_loader_round_trips_and_records_only_layer_dependencies() {
 #[test]
 fn terrain_data_loader_reads_collision_filter() {
     let mut stored = valid_stored(AssetId::new(), AssetId::new(), AssetId::new(), Vec::new());
-    stored.physics.collision_filter = CollisionFilter {
-        membership: 2,
-        mask: 12,
-    };
+    stored.physics.collision_filter = CollisionFilter::new(2, 12);
     let bytes = encode_stored(&stored);
 
     let mut ctx = LoadContext::new(AssetId::new());
@@ -148,13 +142,7 @@ fn terrain_data_loader_reads_collision_filter() {
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(&handle, data);
     let terrain = Terrain3D::default().with_terrain_data(handle);
-    assert_eq!(
-        terrain.collision_filter(),
-        Some(CollisionFilter {
-            membership: 2,
-            mask: 12,
-        })
-    );
+    assert_eq!(terrain.collision_filter(), Some(CollisionFilter::new(2, 12)));
     assert_eq!(terrain.grid_size(), acacia_core::Vector2Int::new(2, 2));
     assert_eq!(terrain.tile_world_size(), 128.0);
 }

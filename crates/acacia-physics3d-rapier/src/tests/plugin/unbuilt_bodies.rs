@@ -11,7 +11,11 @@ fn spawn_free(app: &mut App, position: Vector3) -> Entity {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        Rigidbody3D::default().with_gravity_scale(0.0).with_angular_damping(0.0),
+        Rigidbody3D::default()
+            .with_gravity_scale(0.0)
+            .unwrap()
+            .with_angular_damping(0.0)
+            .unwrap(),
     );
     app.world.add_component(entity, make_transform(position));
     app.world.add_component(entity, make_global_transform(position));

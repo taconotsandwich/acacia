@@ -4,7 +4,7 @@
 use alloc::vec::Vec;
 
 use super::parry::BvhSpace;
-use crate::handle::BvhHandle;
+use crate::handle::{BvhHandle, FIRST_GENERATION, next_generation};
 
 /// One stored element. Slots are addressed by stable `u32` indices so that
 /// `BvhHandle` survives reuse of unrelated slots.
@@ -82,21 +82,29 @@ impl<S: BvhSpace, T> BvhStore<S, T> {
         value
     }
 
-    pub(super) fn update(&mut self, handle: BvhHandle, new_bounds: S::Bounds) {
+    /// Moves the element of `handle`; `false` when the handle is stale.
+    pub(super) fn update(&mut self, handle: BvhHandle, new_bounds: S::Bounds) -> bool {
         let idx = handle.index() as usize;
         let Some(slot) = self.slots.get_mut(idx) else {
-            return;
+            return false;
         };
         if !slot.alive || slot.generation != handle.generation() {
-            return;
+            return false;
         }
         slot.bounds = new_bounds;
         self.rebuild();
+        true
     }
 
+    /// Frees every slot and keeps its generation, so a handle from before the
+    /// clear stays stale once the slot is used again.
     pub(super) fn clear(&mut self) {
-        self.slots.clear();
+        for slot in &mut self.slots {
+            slot.alive = false;
+            slot.value = None;
+        }
         self.free_slots.clear();
+        self.free_slots.extend((0..self.slots.len() as u32).rev());
         self.live = 0;
         self.bvh = S::Bvh::default();
         self.leaf_to_slot.clear();
@@ -153,7 +161,7 @@ impl<S: BvhSpace, T> BvhStore<S, T> {
         self.live += 1;
         if let Some(idx) = self.free_slots.pop() {
             let slot = &mut self.slots[idx as usize];
-            slot.generation = slot.generation.wrapping_add(1);
+            slot.generation = next_generation(slot.generation);
             slot.bounds = bounds;
             slot.value = Some(value);
             slot.alive = true;
@@ -163,10 +171,10 @@ impl<S: BvhSpace, T> BvhStore<S, T> {
             self.slots.push(Slot {
                 bounds,
                 value: Some(value),
-                generation: 0,
+                generation: FIRST_GENERATION,
                 alive: true,
             });
-            (idx, 0)
+            (idx, FIRST_GENERATION)
         }
     }
 }

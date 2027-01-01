@@ -7,7 +7,8 @@ Package: `acacia-navigation3d`. Zone: runtime.
 
 ## Responsibilities
 
-- Exports `NavMeshAgent3D` control and off-mesh links, and path, sampling,
+- Exports the settings of `NavMeshAgent3D`, `NavMeshObstacle3D`,
+  `NavMeshSurface3D` and `OffMeshLink`, agent control, and path, sampling,
   raycast and reachability queries on `NavigationWorld3D`.
 - Exports builders, tiled bakes, and tiled navmeshes with streaming.
 
@@ -15,10 +16,11 @@ Package: `acacia-navigation3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `agent`, `query` | `acacia_nav_agent3d_*` and `FfiOffMeshLinkData`; `acacia_nav3d_find_path`, async path handles over `AsyncPathTable`, `FfiNavMeshHit3D` |
+| `agent`, `obstacle`, `surface`, `off_mesh_link` | `acacia_nav_agent3d_*`, `acacia_nav_obstacle3d_*`, `acacia_nav_surface3d_*`, `acacia_nav_off_mesh_link_*`; `FfiOffMeshLinkData` |
+| `query` | `acacia_nav3d_find_path`, async path handles over `AsyncPathTable`, `FfiNavMeshHit3D`, `FfiNavRaycastHit3D` |
 | `navigation_builder`, `bake_tiled` | `acacia_nav3d_builder_*` staging surfaces, obstacles, area modifiers, links and progress callbacks, single-mesh sync/async bakes (`acacia_nav3d_bake_handle_*`), incremental region rebake, and tiled bake results read tile by tile; `FfiNavMeshBakeSettings3D` |
 | `handle`, `registry`, `streaming`, `world` | `FfiTileCoord`, `acacia_nav3d_tile_*`, `acacia_nav3d_tiled_*`, and `acacia_nav3d_tiled_query_*` over handle tables of decoded tiles, tiled navmeshes and independent queries; streaming policies, filesystem sources and ticks; `acacia_nav3d_world_register_tiled` |
-| `navigation_debug`, `component_probe` | Loaded-navmesh stats (`FfiNavMeshStats3D`, `acacia_nav3d_loaded_agent_types`, `acacia_nav3d_get_stats`); kinds 56 to 58 for the agent, surface and obstacle components |
+| `navigation_debug`, `component_probe` | Loaded-navmesh stats (`FfiNavMeshStats3D`, `acacia_nav3d_loaded_agent_types`, `acacia_nav3d_get_stats`); kinds 56 to 58 for the agent, surface and obstacle components, 101 for the off-mesh link |
 | `test_fixtures` | Test grid tile bake and free exports, with `test-fixtures` |
 
 ## Key types
@@ -31,11 +33,14 @@ Package: `acacia-navigation3d`. Zone: runtime.
    table in `src/lib.rs`.
 2. A tiled handle and `NavigationWorld3D` share one `TiledNavMesh`, so
    tiles loaded or streamed through the C ABI reach agents of that type.
+   Registering a mesh hands the one it replaces back as a handle the caller
+   destroys.
 3. Streaming runs on one lazily built tokio runtime per process; on
    wasm32 it has one thread and refuses filesystem sources.
 4. Agent mutations (`reset_path`, `warp`, `complete_off_mesh_link`) route
    through `acacia_navigation_ffi::query::agent_mutate` and
-   `checked_write`.
+   `checked_write`. A warp moves the node through the script teleport, so it
+   keeps its place among the script's other deferred writes.
 5. The C ABI carries agent type and area ids as bare integers and wraps
    them in `NavAgentTypeId` and `NavAreaId` at the export.
 

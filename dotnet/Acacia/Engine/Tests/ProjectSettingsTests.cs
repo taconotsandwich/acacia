@@ -99,7 +99,7 @@ public partial class ProjectSettingsTests
         var s = new PhysicsSettings2DAsset();
         Assert.Equal(new System.Numerics.Vector2(0f, -9.81f), s.Gravity);
         Assert.Equal(1f / 60f, s.FixedTimestep);
-        Assert.Equal(SimulationMode2D.FixedUpdate, s.SimulationMode);
+        Assert.Equal(SimulationMode.FixedUpdate, s.SimulationMode);
         Assert.Equal(4, s.VelocityIterations);
         Assert.Equal(1, s.PositionIterations);
     }

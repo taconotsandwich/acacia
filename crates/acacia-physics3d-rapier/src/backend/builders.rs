@@ -74,7 +74,7 @@ pub fn build_rapier_body(rb: &Rigidbody3D, transform: &WorldTransform3D, config:
     let builder = match rb.body_type() {
         BodyType::Dynamic => RigidBodyBuilder::dynamic(),
         BodyType::Kinematic => RigidBodyBuilder::kinematic_position_based(),
-        BodyType::Static => RigidBodyBuilder::fixed(),
+        _ => RigidBodyBuilder::fixed(),
     };
 
     let iso = isometry_to_rapier(transform.position(), transform.rotation());
@@ -114,16 +114,24 @@ fn fallback_shape() -> SharedShape {
 /// keeping it a trimesh.
 pub(super) fn shared_shape(shape: &ColliderShape3D, force_convex_decomposition: bool) -> SharedShape {
     match shape {
-        ColliderShape3D::Sphere { radius } => SharedShape::ball(*radius),
-        ColliderShape3D::Box { half_extents } => SharedShape::cuboid(half_extents.x, half_extents.y, half_extents.z),
-        ColliderShape3D::Capsule { half_height, radius } => SharedShape::capsule_y(*half_height, *radius),
-        ColliderShape3D::Cylinder { half_height, radius } => SharedShape::cylinder(*half_height, *radius),
-        ColliderShape3D::Cone { half_height, radius } => SharedShape::cone(*half_height, *radius),
-        ColliderShape3D::ConvexHull { points } => {
+        ColliderShape3D::Sphere { radius, .. } => SharedShape::ball(*radius),
+        ColliderShape3D::Box { half_extents, .. } => {
+            SharedShape::cuboid(half_extents.x, half_extents.y, half_extents.z)
+        }
+        ColliderShape3D::Capsule {
+            half_height, radius, ..
+        } => SharedShape::capsule_y(*half_height, *radius),
+        ColliderShape3D::Cylinder {
+            half_height, radius, ..
+        } => SharedShape::cylinder(*half_height, *radius),
+        ColliderShape3D::Cone {
+            half_height, radius, ..
+        } => SharedShape::cone(*half_height, *radius),
+        ColliderShape3D::ConvexHull { points, .. } => {
             let rapier_points: Vec<Vector> = points.iter().map(|p| vec3_to_rapier(*p)).collect();
             SharedShape::convex_hull(&rapier_points).unwrap_or_else(fallback_shape)
         }
-        ColliderShape3D::Mesh { vertices, indices } => {
+        ColliderShape3D::Mesh { vertices, indices, .. } => {
             let rapier_verts: Vec<Vector> = vertices.iter().map(|v| vec3_to_rapier(*v)).collect();
             if force_convex_decomposition {
                 SharedShape::convex_decomposition(&rapier_verts, indices)
@@ -131,7 +139,7 @@ pub(super) fn shared_shape(shape: &ColliderShape3D, force_convex_decomposition: 
                 SharedShape::trimesh(rapier_verts, indices.clone()).unwrap_or_else(|_| fallback_shape())
             }
         }
-        ColliderShape3D::Heightfield { heights, scale } => {
+        ColliderShape3D::Heightfield { heights, scale, .. } => {
             let nrows = heights.len();
             let ncols = if nrows > 0 { heights[0].len() } else { 0 };
             let flat: Vec<f32> = heights.iter().flat_map(|row| row.iter().copied()).collect();
@@ -171,7 +179,9 @@ pub fn build_rapier_joint(joint: &Joint3D) -> GenericJoint {
     let anchor_b = vec3_to_rapier(joint.anchor_b());
 
     match joint.kind() {
-        JointKind3D::Revolute { axis, limits, motor } => {
+        JointKind3D::Revolute {
+            axis, limits, motor, ..
+        } => {
             let mut j = RevoluteJoint::new(vec3_to_rapier(*axis));
             j.set_local_anchor1(anchor_a);
             j.set_local_anchor2(anchor_b);
@@ -191,7 +201,9 @@ pub fn build_rapier_joint(joint: &Joint3D) -> GenericJoint {
             );
             j.data
         }
-        JointKind3D::Prismatic { axis, limits, motor } => {
+        JointKind3D::Prismatic {
+            axis, limits, motor, ..
+        } => {
             let mut j = PrismaticJoint::new(vec3_to_rapier(*axis));
             j.set_local_anchor1(anchor_a);
             j.set_local_anchor2(anchor_b);
@@ -214,6 +226,7 @@ pub fn build_rapier_joint(joint: &Joint3D) -> GenericJoint {
         JointKind3D::Spherical {
             swing_limit,
             twist_limits,
+            ..
         } => {
             let mut j = SphericalJoint::new();
             j.set_local_anchor1(anchor_a);
@@ -230,6 +243,7 @@ pub fn build_rapier_joint(joint: &Joint3D) -> GenericJoint {
         JointKind3D::Rope {
             min_distance,
             max_distance,
+            ..
         } => {
             let mut j = RopeJoint::new(*max_distance);
             j.set_local_anchor1(anchor_a);
@@ -241,6 +255,7 @@ pub fn build_rapier_joint(joint: &Joint3D) -> GenericJoint {
             rest_length,
             stiffness,
             damping,
+            ..
         } => {
             let mut j = SpringJoint::new(*rest_length, *stiffness, *damping);
             j.set_local_anchor1(anchor_a);

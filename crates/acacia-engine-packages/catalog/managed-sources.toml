@@ -194,7 +194,6 @@ files = [
   "Physics/CollisionFilter.cs",
   "Physics/JointMotor.cs",
   "Rendering/RenderLayerSettingsAsset.cs",
-  "Physics/CollisionPreset.cs",
   "Physics/CollisionSettingsAsset.cs",
   "ManagedAbi.cs",
   "ManagedBootstrapError.cs",
@@ -1231,6 +1230,8 @@ requirements = [["acacia-cloth"]]
 files = [
   "Cloth/Cloth.cs",
   "Enablement/Cloth.g.cs",
+  "Cloth/ClothConfigError.cs",
+  "Cloth/ClothConfigException.cs",
   "Cloth/ClothSkinningCoefficient.cs",
 ]
 
@@ -1535,6 +1536,7 @@ files = [
   "Navigation2D/NavMeshAgent2D.cs",
   "Enablement/NavMeshAgent2D.g.cs",
   "Navigation2D/NavMeshHit2D.cs",
+  "Navigation2D/NavRaycastHit2D.cs",
   "Navigation2D/ObstacleShape2DKind.cs",
   "Navigation2D/ObstacleShape2D.cs",
   "Navigation2D/NavMeshObstacle2D.cs",
@@ -1550,6 +1552,11 @@ requirements = [["acacia-navigation"]]
 files = [
   "Navigation/NavDebugFlags.cs",
   "Navigation/NavAgentTypeId.cs",
+  "Navigation/NavAgentError.cs",
+  "Navigation/NavAgentException.cs",
+  "Navigation/NavObstacleError.cs",
+  "Navigation/NavObstacleException.cs",
+  "Navigation/NavRaycastReason.cs",
   "Navigation/NavAreaCosts.cs",
   "Navigation/NavAreaId.cs",
   "Navigation/NavigationErrorCodes.cs",
@@ -1577,11 +1584,13 @@ files = [
   "Navigation3D/TileRetryPolicy.cs",
   "Navigation3D/TiledNavMesh.cs",
   "Navigation3D/TiledPoly.cs",
+  "Navigation3D/TiledNavMeshHit.cs",
   "Navigation3D/TiledNavMeshQuery.cs",
   "Navigation3D/NavigationWorld3D.cs",
   "Navigation3D/NavMeshAgent3D.cs",
   "Enablement/NavMeshAgent3D.g.cs",
   "Navigation3D/NavMeshHit3D.cs",
+  "Navigation3D/NavRaycastHit3D.cs",
   "Navigation3D/ObstacleShape3DKind.cs",
   "Navigation3D/ObstacleShape3D.cs",
   "Navigation3D/NavMeshObstacle3D.cs",
@@ -1590,6 +1599,9 @@ files = [
   "Enablement/NavMeshSurface3D.g.cs",
   "Navigation3D/NavPath3D.cs",
   "Navigation3D/OffMeshLink.cs",
+  "Navigation3D/OffMeshLinkData.cs",
+  "Navigation3D/OffMeshLinkError.cs",
+  "Navigation3D/OffMeshLinkException.cs",
 ]
 
 [[projects.groups]]
@@ -1785,6 +1797,21 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-physics2d", "acacia-physics3d"]]
+files = [
+  "Physics/CharacterControllerError.cs",
+  "Physics/CharacterControllerException.cs",
+  "Physics/ColliderError.cs",
+  "Physics/ColliderException.cs",
+  "Physics/JointError.cs",
+  "Physics/JointException.cs",
+  "Physics/PhysicsError.cs",
+  "Physics/PhysicsException.cs",
+  "Physics/RigidbodyError.cs",
+  "Physics/RigidbodyException.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-physics2d"]]
 files = [
   "Physics2D/TriggerEvent2D.cs",
@@ -1804,7 +1831,7 @@ files = [
   "Physics2D/PhysicsQueryFilter2D.cs",
   "Physics2D/QueryTriggerMode2D.cs",
   "Physics2D/PhysicsSettings2DAsset.cs",
-  "Physics2D/SimulationMode2D.cs",
+  "Physics2D/SimulationMode.cs",
   "Physics2D/Interpolation.cs",
   "Physics2D/Rigidbody2D.cs",
   "Enablement/Rigidbody2D.g.cs",
@@ -3800,6 +3827,12 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-navigation2d"], ["acacia-navigation3d"]]
+files = [
+  "NavigationComponentTests.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-navigation2d"]]
 files = [
   "NavMeshBuilder2DTests.cs",
@@ -3924,6 +3957,12 @@ requirements = [["acacia-physics2d"], ["acacia-physics3d"]]
 files = [
   "NativeStatusTests.cs",
   "PhysicsApiTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-cloth"], ["acacia-physics2d"], ["acacia-physics3d"]]
+files = [
+  "PhysicsExceptionTests.cs",
 ]
 
 [[projects.groups]]

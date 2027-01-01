@@ -7,7 +7,8 @@ Package: `acacia-navigation2d`. Zone: runtime.
 
 ## Responsibilities
 
-- Exports `NavMeshAgent2D` control and state, path queries (sync and
+- Exports the settings of `NavMeshAgent2D`, `NavMeshObstacle2D` and
+  `NavMeshSurface2D`, agent control and state, path queries (sync and
   async), sampling, raycasts and reachability on `NavigationWorld2D`, and
   navmesh building and scene bakes.
 - Builds on `acacia-navigation-ffi`; bakes and queries run in the 2D crate.
@@ -16,8 +17,8 @@ Package: `acacia-navigation2d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `agent` | `acacia_nav_agent2d_*`: destination, `move_by`, warp, velocities, path state |
-| `query` | `acacia_nav2d_find_path`, the async path handles over `AsyncPathTable`, `FfiNavMeshHit2D`, sampling, raycast, reachability |
+| `agent`, `obstacle`, `surface` | `acacia_nav_agent2d_*`, `acacia_nav_obstacle2d_*`, `acacia_nav_surface2d_*`: settings and lists, destination, `move_by`, warp, velocities, path state |
+| `query` | `acacia_nav2d_find_path`, the async path handles over `AsyncPathTable`, `FfiNavMeshHit2D`, `FfiNavRaycastHit2D`, sampling, raycast, reachability |
 | `builder` | `acacia_nav2d_builder_*` over handle-keyed `NavMeshBuilder2D`s, `FfiNavMeshBakeSettings2D`, `acacia_nav2d_bake_scene` |
 | `navigation_debug` | Loaded-navmesh stats (`FfiNavMeshStats2D`, `acacia_nav2d_loaded_agent_types`, `acacia_nav2d_get_stats`) |
 | `component_probe` | Kinds 62 to 64 for the agent, surface and obstacle components |
@@ -35,7 +36,9 @@ Package: `acacia-navigation2d`. Zone: runtime.
    `NavigationWorld2D` with the current `NavAreaCosts`, inserting the
    world when it is missing.
 3. Agent mutations (`reset_path`, `warp`) route through
-   `acacia_navigation_ffi::query::agent_mutate` and `checked_write`.
+   `acacia_navigation_ffi::query::agent_mutate` and `checked_write`. A warp
+   moves the node through the script teleport, so it keeps its place among
+   the script's other deferred writes.
 4. The C ABI carries agent type and area ids as bare integers and wraps
    them in `NavAgentTypeId` and `NavAreaId` at the export.
 

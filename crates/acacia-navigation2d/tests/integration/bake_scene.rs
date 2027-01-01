@@ -40,26 +40,26 @@ fn unconfigured_agent_types_use_the_builtin_humanoid_but_explicit_lists_are_auth
     let surface = app.world.spawn();
     app.world
         .add_component(surface, NavMeshSurface2D::default().with_outline(outline().to_script()));
-    engine::bake_scene(&mut app.world, NavAgentTypeId(0)).unwrap();
+    engine::bake_scene(&mut app.world, NavAgentTypeId::new(0)).unwrap();
     assert_eq!(
-        engine::query(&app.world.resource::<NavigationWorld2D>(), NavAgentTypeId(0))
+        engine::query(&app.world.resource::<NavigationWorld2D>(), NavAgentTypeId::new(0))
             .unwrap()
             .nav_mesh()
             .bounds(),
         (Vec2::splat(0.5), Vec2::splat(7.5))
     );
     app.world.resource_mut::<NavigationSettings>().agent_types = vec![AgentType {
-        id: NavAgentTypeId(3),
+        id: NavAgentTypeId::new(3),
         radius: 0.0,
         ..Default::default()
     }];
     assert_eq!(
-        engine::bake_scene(&mut app.world, NavAgentTypeId(0)),
+        engine::bake_scene(&mut app.world, NavAgentTypeId::new(0)),
         Err(BakeError2D::UnknownAgentType(0))
     );
-    engine::bake_scene(&mut app.world, NavAgentTypeId(3)).unwrap();
+    engine::bake_scene(&mut app.world, NavAgentTypeId::new(3)).unwrap();
     assert_eq!(
-        engine::query(&app.world.resource::<NavigationWorld2D>(), NavAgentTypeId(3))
+        engine::query(&app.world.resource::<NavigationWorld2D>(), NavAgentTypeId::new(3))
             .unwrap()
             .nav_mesh()
             .bounds(),
@@ -81,26 +81,25 @@ fn scene_bake_collects_active_transformed_surfaces_and_static_obstacles() {
     app.world.add_component(
         obstacle,
         NavMeshObstacle2D::default()
-            .with_shape(ObstacleShape2D::Box {
-                half_extents: Vector2::ONE,
-            })
+            .with_shape(ObstacleShape2D::box_shape(Vector2::ONE))
+            .unwrap()
             .with_carve(false),
     );
     app.world.add_component(
         obstacle,
         acacia_ecs::engine::world_transform_2d(Vec2::new(14.0, 24.0), 0.0, glam::Vec2::ONE),
     );
-    engine::bake_scene(&mut app.world, NavAgentTypeId(0)).unwrap();
-    let mesh = engine::query(&app.world.resource::<NavigationWorld2D>(), NavAgentTypeId(0))
+    engine::bake_scene(&mut app.world, NavAgentTypeId::new(0)).unwrap();
+    let mesh = engine::query(&app.world.resource::<NavigationWorld2D>(), NavAgentTypeId::new(0))
         .unwrap()
         .nav_mesh()
         .clone();
     assert_eq!(mesh.bounds(), (Vec2::new(10.0, 20.0), Vec2::new(18.0, 28.0)));
     assert!(mesh.locate(Vec2::new(14.0, 24.0)).is_none());
     app.world.set_component_enabled::<NavMeshObstacle2D>(obstacle, false);
-    engine::bake_scene(&mut app.world, NavAgentTypeId(0)).unwrap();
+    engine::bake_scene(&mut app.world, NavAgentTypeId::new(0)).unwrap();
     assert!(
-        engine::query(&app.world.resource::<NavigationWorld2D>(), NavAgentTypeId(0))
+        engine::query(&app.world.resource::<NavigationWorld2D>(), NavAgentTypeId::new(0))
             .unwrap()
             .nav_mesh()
             .locate(Vec2::new(14.0, 24.0))
@@ -108,11 +107,11 @@ fn scene_bake_collects_active_transformed_surfaces_and_static_obstacles() {
     );
     app.world.set_component_enabled::<NavMeshSurface2D>(surface, false);
     assert_eq!(
-        engine::bake_scene(&mut app.world, NavAgentTypeId(0)),
+        engine::bake_scene(&mut app.world, NavAgentTypeId::new(0)),
         Err(BakeError2D::NoWalkableArea)
     );
     assert_eq!(
-        engine::bake_scene(&mut app.world, NavAgentTypeId(12)),
+        engine::bake_scene(&mut app.world, NavAgentTypeId::new(12)),
         Err(BakeError2D::UnknownAgentType(12))
     );
 }
@@ -124,8 +123,8 @@ fn rooted_sources_honor_surface_area_agent_filter_and_collect_children() {
     app.world.add_component(
         root,
         NavMeshSurface2D::default()
-            .with_agent_type_ids(vec![NavAgentTypeId(3)])
-            .with_area_override(Some(NavAreaId(4))),
+            .with_agent_type_ids(vec![NavAgentTypeId::new(3)])
+            .with_area_override(Some(NavAreaId::new(4).unwrap())),
     );
     let source = app.world.spawn();
     app.world.add_component(
@@ -158,7 +157,7 @@ fn rooted_sources_honor_surface_area_agent_filter_and_collect_children() {
         engine::builder_bake(&builder, &agent, &NavMeshBakeSettings2D::default()).unwrap_err(),
         BakeError2D::NoWalkableArea
     );
-    agent.id = NavAgentTypeId(3);
+    agent.id = NavAgentTypeId::new(3);
     let mesh = engine::builder_bake(&builder, &agent, &NavMeshBakeSettings2D::default()).unwrap();
     assert!(mesh.polygons().iter().all(|polygon| polygon.area == 4));
     app.world
@@ -184,15 +183,15 @@ fn navigation2d_settings_roundtrip_and_scene_bake_uses_vertex_cap() {
     let config = NavigationSettings2D::from_value_table(&table).unwrap();
     assert_eq!(NavigationSettings2D::KEY, "navigation2d");
     assert!(!config.auto_bake);
-    assert_eq!(config.obstacle_layers, 5);
+    assert_eq!(config.obstacle_layers, acacia_ecs::PhysicsLayerMask(5));
     let mut app = app();
     app.world.insert_resource(config);
     let surface = app.world.spawn();
     app.world
         .add_component(surface, NavMeshSurface2D::default().with_outline(outline().to_script()));
-    engine::bake_scene(&mut app.world, NavAgentTypeId(0)).unwrap();
+    engine::bake_scene(&mut app.world, NavAgentTypeId::new(0)).unwrap();
     assert!(
-        engine::query(&app.world.resource::<NavigationWorld2D>(), NavAgentTypeId(0))
+        engine::query(&app.world.resource::<NavigationWorld2D>(), NavAgentTypeId::new(0))
             .unwrap()
             .nav_mesh()
             .polygons()

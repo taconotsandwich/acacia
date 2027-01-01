@@ -83,12 +83,18 @@ fn props() -> FfiColliderProps3D {
 fn props_collider(shape: ColliderShape3D) -> Collider3D {
     Collider3D::default()
         .with_shape(shape)
-        .with_filter(CollisionFilter { membership: 4, mask: 6 })
+        .unwrap()
+        .with_filter(CollisionFilter::new(4, 6))
         .with_offset(Vector3::new(1.0, 2.0, 3.0))
+        .unwrap()
         .with_friction(0.3)
+        .unwrap()
         .with_restitution(0.8)
+        .unwrap()
         .with_density(5.0)
+        .unwrap()
         .with_contact_skin(0.01)
+        .unwrap()
         .with_is_trigger(true)
         .with_friction_combine(CombineMode::Maximum)
         .with_restitution_combine(CombineMode::Multiply)
@@ -97,8 +103,8 @@ fn props_collider(shape: ColliderShape3D) -> Collider3D {
 #[test]
 fn collider_props_round_trip() {
     let mut world = setup_world();
-    let shape = ColliderShape3D::Sphere { radius: 0.25 };
-    let entity = spawn_collider(&mut world, Collider3D::default().with_shape(shape.clone()));
+    let shape = ColliderShape3D::sphere(0.25);
+    let entity = spawn_collider(&mut world, Collider3D::default().with_shape(shape.clone()).unwrap());
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_collider3d_set_props(entity, Some(&props())), StatusCode::Ok);
         assert_eq!(
@@ -141,7 +147,7 @@ fn collider_props_get_reports_a_default_collider() {
 #[test]
 fn collider_props_reject_each_invalid_value_and_keep_the_collider() {
     let mut world = setup_world();
-    let start = Collider3D::default().with_friction(0.2);
+    let start = Collider3D::default().with_friction(0.2).unwrap();
     let entity = spawn_collider(&mut world, start.clone());
     let valid = props();
     let cases = [
@@ -150,32 +156,32 @@ fn collider_props_reject_each_invalid_value_and_keep_the_collider() {
                 offset: Vector3::new(0.0, f32::NAN, 0.0),
                 ..valid
             },
-            "collider offset must contain only finite values",
+            "offset must contain only finite values",
         ),
         (
             FfiColliderProps3D {
                 friction: -0.1,
                 ..valid
             },
-            "collider friction must be finite and non-negative",
+            "friction must be between 0 and 1, got -0.1",
         ),
         (
             FfiColliderProps3D {
                 restitution: -0.1,
                 ..valid
             },
-            "collider restitution must be finite and non-negative",
+            "restitution must be between 0 and 1, got -0.1",
         ),
         (
             FfiColliderProps3D { density: 0.0, ..valid },
-            "collider density must be finite and greater than zero",
+            "density must be finite and positive, got 0",
         ),
         (
             FfiColliderProps3D {
                 contact_skin: -0.01,
                 ..valid
             },
-            "collider contact skin must be finite and non-negative",
+            "contact_skin must be finite and non-negative, got -0.01",
         ),
         (
             FfiColliderProps3D { is_trigger: 2, ..valid },
@@ -328,7 +334,7 @@ fn collider_exports_without_a_world_return_internal_error() {
 fn deferred_collider_writes_read_through_and_flush() {
     reset_dispatch_state();
     let mut world = setup_world();
-    let start = Collider3D::default().with_shape(ColliderShape3D::Sphere { radius: 1.0 });
+    let start = Collider3D::default().with_shape(ColliderShape3D::sphere(1.0)).unwrap();
     let entity = spawn_collider(&mut world, start.clone());
     let hull = vec![Vector3::ZERO, Vector3::UNIT_X, Vector3::UNIT_Y, Vector3::UNIT_Z];
     let hull_shape = blank_shape(FfiColliderShapeKind3D::CONVEX_HULL);
@@ -371,7 +377,7 @@ fn deferred_collider_writes_read_through_and_flush() {
 
         assert_eq!(
             stored(scope, entity),
-            Some(props_collider(ColliderShape3D::ConvexHull { points: hull.clone() })),
+            Some(props_collider(ColliderShape3D::convex_hull(hull.clone()))),
             "both deferred writes land at the flush"
         );
         reset_dispatch_state();

@@ -56,7 +56,7 @@ fn flat_quad_grid(n: usize) -> NavMesh3D {
     }
     let area_ids = vec![AREA_WALKABLE; n * n];
     let bvh = NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
 }
@@ -74,7 +74,7 @@ fn make_test_app() -> App {
     });
     app.add_plugin(NavigationPlugin3D);
     let mut nav = app.world.resource_mut::<NavigationWorld3D>();
-    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), flat_quad_grid(20));
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId::new(0), flat_quad_grid(20));
     app
 }
 
@@ -102,24 +102,32 @@ fn tick(app: &mut App, ticks: usize) {
 
 #[test]
 fn nav_mesh_generation_bumps_on_load() {
-    let mut nav = NavigationWorld3D::new();
-    assert_eq!(nav.nav_mesh_generation(NavAgentTypeId(0)), 0);
-    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), NavMesh3D::new(NavAgentTypeId(0)));
-    let g1 = nav.nav_mesh_generation(NavAgentTypeId(0));
+    let mut nav = acacia_navigation3d::engine::navigation_world_3d();
+    assert_eq!(nav.nav_mesh_generation(NavAgentTypeId::new(0)), 0);
+    acacia_navigation3d::engine::load_nav_mesh(
+        &mut nav,
+        NavAgentTypeId::new(0),
+        NavMesh3D::new(NavAgentTypeId::new(0)),
+    );
+    let g1 = nav.nav_mesh_generation(NavAgentTypeId::new(0));
     assert!(g1 > 0, "load should bump generation");
 
-    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), NavMesh3D::new(NavAgentTypeId(0)));
+    acacia_navigation3d::engine::load_nav_mesh(
+        &mut nav,
+        NavAgentTypeId::new(0),
+        NavMesh3D::new(NavAgentTypeId::new(0)),
+    );
     assert!(
-        nav.nav_mesh_generation(NavAgentTypeId(0)) > g1,
+        nav.nav_mesh_generation(NavAgentTypeId::new(0)) > g1,
         "second load should bump again"
     );
 }
 
 #[test]
 fn nav_mesh_generation_bumps_on_recarve_and_clear() {
-    let mut nav = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), flat_quad_grid(10));
-    let g_initial = nav.nav_mesh_generation(NavAgentTypeId(0));
+    let mut nav = acacia_navigation3d::engine::navigation_world_3d();
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId::new(0), flat_quad_grid(10));
+    let g_initial = nav.nav_mesh_generation(NavAgentTypeId::new(0));
 
     let footprint: Vec<Vec2> = vec![
         Vec2::new(3.0, 3.0),
@@ -127,12 +135,16 @@ fn nav_mesh_generation_bumps_on_recarve_and_clear() {
         Vec2::new(5.0, 5.0),
         Vec2::new(3.0, 5.0),
     ];
-    acacia_navigation3d::engine::recarve(&mut nav, NavAgentTypeId(0), &[ObstacleVolume::unbounded(footprint)]);
-    let g_after_recarve = nav.nav_mesh_generation(NavAgentTypeId(0));
+    acacia_navigation3d::engine::recarve(
+        &mut nav,
+        NavAgentTypeId::new(0),
+        &[ObstacleVolume::unbounded(footprint)],
+    );
+    let g_after_recarve = nav.nav_mesh_generation(NavAgentTypeId::new(0));
     assert!(g_after_recarve > g_initial, "recarve should bump generation");
 
-    acacia_navigation3d::engine::clear_carved(&mut nav, NavAgentTypeId(0));
-    let g_after_clear = nav.nav_mesh_generation(NavAgentTypeId(0));
+    acacia_navigation3d::engine::clear_carved(&mut nav, NavAgentTypeId::new(0));
+    let g_after_clear = nav.nav_mesh_generation(NavAgentTypeId::new(0));
     assert!(g_after_clear > g_after_recarve, "clear_carved should bump generation");
 }
 
@@ -141,11 +153,11 @@ fn agent_path_auto_invalidates_when_nav_mesh_recarved() {
     let mut app = make_test_app();
 
     let mut agent = NavMeshAgent3D::default();
-    agent.set_speed(3.0);
-    agent.set_stopping_distance(0.5);
+    agent.set_speed(3.0).unwrap();
+    agent.set_stopping_distance(0.5).unwrap();
     agent.set_avoidance_enabled(false);
-    agent.set_acceleration(100.0);
-    agent.set_destination(Vector3::new(15.0, 0.0, 1.0));
+    agent.set_acceleration(100.0).unwrap();
+    agent.set_destination(Vector3::new(15.0, 0.0, 1.0)).unwrap();
 
     let entity = spawn_agent(&mut app, Vec3::new(1.0, 0.0, 1.0), agent);
 
@@ -162,7 +174,7 @@ fn agent_path_auto_invalidates_when_nav_mesh_recarved() {
     let pre_gen = {
         let nav = app.world.resource::<NavigationWorld3D>();
         let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
-        (nav.nav_mesh_generation(NavAgentTypeId(0)), agent.path_generation())
+        (nav.nav_mesh_generation(NavAgentTypeId::new(0)), agent.path_generation())
     };
     assert_eq!(
         pre_gen.0, pre_gen.1,
@@ -178,7 +190,11 @@ fn agent_path_auto_invalidates_when_nav_mesh_recarved() {
             Vec2::new(12.0, 3.0),
             Vec2::new(8.0, 3.0),
         ];
-        acacia_navigation3d::engine::recarve(&mut nav, NavAgentTypeId(0), &[ObstacleVolume::unbounded(footprint)]);
+        acacia_navigation3d::engine::recarve(
+            &mut nav,
+            NavAgentTypeId::new(0),
+            &[ObstacleVolume::unbounded(footprint)],
+        );
     }
 
     // One tick is enough to observe the cached path was cleared and replanned.
@@ -186,7 +202,7 @@ fn agent_path_auto_invalidates_when_nav_mesh_recarved() {
     let post_gen = {
         let nav = app.world.resource::<NavigationWorld3D>();
         let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
-        (nav.nav_mesh_generation(NavAgentTypeId(0)), agent.path_generation())
+        (nav.nav_mesh_generation(NavAgentTypeId::new(0)), agent.path_generation())
     };
     assert!(post_gen.0 > pre_gen.0, "recarve should bump generation");
     assert_eq!(

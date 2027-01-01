@@ -1,10 +1,7 @@
-use super::{CollisionFilter, RenderLayers};
+use super::{CollisionFilter, PhysicsLayerMask, RenderLayers};
 
 fn filter() -> CollisionFilter {
-    CollisionFilter {
-        membership: kani::any(),
-        mask: kani::any(),
-    }
+    CollisionFilter::new(kani::any::<u32>(), kani::any::<u32>())
 }
 
 fn shares_bit(left: u32, right: u32) -> bool {
@@ -16,8 +13,8 @@ fn contact_symmetry() {
     let a = filter();
     let b = filter();
     assert_eq!(a.allows(b), b.allows(a));
-    let query_mask = kani::any();
-    let other_mask = CollisionFilter { mask: kani::any(), ..a };
+    let query_mask = PhysicsLayerMask::new(kani::any());
+    let other_mask = a.with_mask(kani::any::<u32>());
     assert_eq!(a.matches_query(query_mask), other_mask.matches_query(query_mask));
     kani::cover!(true, "proof input is reachable");
 }
@@ -29,7 +26,7 @@ fn contact_requires_both_permissions() {
     let b = filter();
     assert_eq!(
         a.allows(b),
-        shares_bit(a.membership, b.mask) && shares_bit(b.membership, a.mask)
+        shares_bit(a.membership.value(), b.mask.value()) && shares_bit(b.membership.value(), a.mask.value())
     );
     kani::cover!(true, "proof input is reachable");
 }
@@ -38,12 +35,18 @@ fn contact_requires_both_permissions() {
 #[kani::unwind(33)]
 fn query_and_render_membership() {
     let target = filter();
-    let mask = kani::any();
-    let expected = shares_bit(target.membership, mask);
+    let mask = PhysicsLayerMask::new(kani::any());
+    let expected = shares_bit(target.membership.value(), mask.value());
     assert_eq!(target.matches_query(mask), expected);
-    assert_eq!(RenderLayers(target.membership).intersects(mask), expected);
-    assert!(!target.matches_query(0));
-    assert_eq!(target.matches_query(u32::MAX), target.membership != 0);
+    assert_eq!(
+        RenderLayers(target.membership.value()).intersects(mask.value()),
+        expected
+    );
+    assert!(!target.matches_query(PhysicsLayerMask::NONE));
+    assert_eq!(
+        target.matches_query(PhysicsLayerMask::ALL),
+        target.membership != PhysicsLayerMask::NONE
+    );
     kani::cover!(true, "proof input is reachable");
 }
 

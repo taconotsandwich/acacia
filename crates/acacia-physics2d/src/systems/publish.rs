@@ -16,7 +16,7 @@ fn physics_phase_and_kind(kind: PhysicsEventPhase) -> (EventPhase, u32) {
     match kind {
         PhysicsEventPhase::Enter => (EventPhase::Start, 0),
         PhysicsEventPhase::Stay => (EventPhase::Update, 1),
-        PhysicsEventPhase::Exit => (EventPhase::End, 2),
+        _ => (EventPhase::End, 2),
     }
 }
 

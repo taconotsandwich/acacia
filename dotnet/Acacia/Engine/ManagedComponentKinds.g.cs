@@ -90,6 +90,7 @@ internal enum ManagedComponentKind : uint
     SpotLight2D = 98,
     GizmoRenderer2D = 99,
     GizmoRenderer3D = 100,
+    OffMeshLink = 101,
 }
 
 internal enum NativeComponentCategory : uint
@@ -355,6 +356,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
         RegisterNativeKind<global::Acacia.Engine.Gizmos.GizmoRenderer3D>(ManagedComponentKind.GizmoRenderer3D);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+        RegisterNativeKind<global::Acacia.Engine.Navigation3D.OffMeshLink>(ManagedComponentKind.OffMeshLink);
 #endif
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
@@ -634,6 +638,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
             ManagedComponentKind.GizmoRenderer3D => new global::Acacia.Engine.Gizmos.GizmoRenderer3D(entity),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+            ManagedComponentKind.OffMeshLink => new global::Acacia.Engine.Navigation3D.OffMeshLink(entity),
 #endif
             _ => null,
         };

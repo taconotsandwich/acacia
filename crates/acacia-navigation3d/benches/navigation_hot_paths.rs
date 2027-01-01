@@ -93,7 +93,7 @@ fn triangle_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
     }
     let area_ids = vec![AREA_WALKABLE; polygons.len()];
     let bvh = NavBvh::build(&polygons, &vertices);
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     mesh.set_for_test(vertices, polygons, area_ids, bvh);
     mesh
 }
@@ -123,16 +123,12 @@ fn dense_bake_fixture(sample_offset: f32) -> (NavMeshBuilder3D, AgentType, NavMe
         }
     }
     let mut builder = NavMeshBuilder3D::new();
-    builder.add_surface(BakeSurface {
-        vertices: vertices.to_script(),
-        indices,
-        area_override: None,
-    });
-    let settings = NavMeshBakeSettings3D {
-        cell_size: 0.5,
-        cell_height: 0.2,
-        ..NavMeshBakeSettings3D::default()
-    };
+    builder.add_surface(BakeSurface::new(vertices.to_script(), indices));
+    let settings = NavMeshBakeSettings3D::default()
+        .with_cell_size(0.5)
+        .unwrap()
+        .with_cell_height(0.2)
+        .unwrap();
     (builder, AgentType::default(), settings)
 }
 
@@ -140,18 +136,17 @@ fn obstacle_bake_fixture(sample_offset: f32) -> (NavMeshBuilder3D, AgentType, Na
     let mut builder = NavMeshBuilder3D::new();
     let offset = Vec3::new(sample_offset, 0.0, sample_offset);
     builder.add_surface(quad_surface(Vec3::new(-10.0, 0.0, -10.0) + offset, 20.0));
-    builder.add_obstacle(BakeObstacle {
-        shape: ObstacleShape3D::Box {
-            half_extents: Vector3::ONE,
-        },
-        transform: (offset.to_script(), Quaternion::IDENTITY),
-    });
+    builder.add_obstacle(BakeObstacle::new(
+        ObstacleShape3D::box_shape(Vector3::ONE),
+        offset.to_script(),
+        Quaternion::IDENTITY,
+    ));
     (builder, AgentType::default(), NavMeshBakeSettings3D::default())
 }
 
 fn recarve_fixture(sample_seed: u64) -> (NavigationWorld3D, Vec<ObstacleVolume>) {
-    let mut world = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), triangle_grid_nav_mesh(50, 50));
+    let mut world = acacia_navigation3d::engine::navigation_world_3d();
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId::new(0), triangle_grid_nav_mesh(50, 50));
     let mut seed = sample_seed as u32;
     let mut next = || {
         seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
@@ -173,32 +168,23 @@ fn recarve_fixture(sample_seed: u64) -> (NavigationWorld3D, Vec<ObstacleVolume>)
 }
 
 fn quad_surface(corner: Vec3, size: f32) -> BakeSurface {
-    BakeSurface {
-        vertices: vec![
+    BakeSurface::new(
+        vec![
             corner.to_script(),
             (corner + Vec3::X * size).to_script(),
             (corner + (Vec3::X + Vec3::Z) * size).to_script(),
             (corner + Vec3::Z * size).to_script(),
         ],
-        indices: vec![0, 2, 1, 0, 3, 2],
-        area_override: None,
-    }
+        vec![0, 2, 1, 0, 3, 2],
+    )
 }
 
 fn rebake_settings() -> NavMeshBakeSettings3D {
-    NavMeshBakeSettings3D {
-        cell_size: 1.0,
-        cell_height: 0.2,
-        min_region_area: 4,
-        merge_region_area: 8,
-        max_edge_length: 12.0,
-        max_simplification_error: 1.3,
-        max_verts_per_poly: 6,
-        detail_sample_distance: 6.0,
-        detail_sample_max_error: 1.0,
-        bounds: None,
-        two_sided_surfaces: false,
-    }
+    NavMeshBakeSettings3D::default()
+        .with_cell_size(1.0)
+        .unwrap()
+        .with_min_region_area(4)
+        .with_merge_region_area(8)
 }
 
 struct RebakeFixture {
@@ -269,14 +255,14 @@ fn quad_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
     }
     let area_ids = vec![AREA_WALKABLE; polygons.len()];
     let bvh = NavBvh::build(&polygons, &vertices);
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     mesh.set_for_test(vertices, polygons, area_ids, bvh);
     mesh
 }
 
 fn tiled_fixture(sample_seed: u64) -> (TiledNavMeshQuery, Vec<(Vec3, Vec3)>) {
     let mesh = quad_grid_nav_mesh(100, 100);
-    let tiled = TiledNavMesh::new(10.0, NavAgentTypeId(0));
+    let tiled = TiledNavMesh::new(10.0, NavAgentTypeId::new(0));
     for row in 0..10 {
         for column in 0..10 {
             let coordinate = TileCoord::new(column, row);
@@ -365,8 +351,8 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
         b.iter_batched(
             || recarve_fixture(sample_seed),
             |(mut world, footprints)| {
-                acacia_navigation3d::engine::recarve(&mut world, NavAgentTypeId(0), &footprints);
-                std::hint::black_box(world.nav_mesh_generation(NavAgentTypeId(0)));
+                acacia_navigation3d::engine::recarve(&mut world, NavAgentTypeId::new(0), &footprints);
+                std::hint::black_box(world.nav_mesh_generation(NavAgentTypeId::new(0)));
             },
             BatchSize::LargeInput,
         );

@@ -86,15 +86,15 @@ fn single_point_k_nearest_more_than_len() {
 }
 
 #[test]
-fn k_nearest_into_appends_by_distance() {
+fn k_nearest_into_clears_first_and_sorts_by_distance() {
     let tree = KdTree3D::build((0..10).map(|i| (Vector3::new(i as f32, 0.0, 0.0), i as u32)));
     let first = tree.nearest(Vector3::new(9.0, 0.0, 0.0)).expect("a point");
     let mut out = vec![first];
     let n = tree.k_nearest_into(Vector3::new(5.2, 0.0, 0.0), 3, &mut out);
     assert_eq!(n, 3);
-    assert_eq!(out.iter().map(|r| *r.value).collect::<Vec<_>>(), vec![9, 5, 6, 4]);
+    assert_eq!(out.iter().map(|r| *r.value).collect::<Vec<_>>(), vec![5, 6, 4]);
     assert_eq!(tree.k_nearest_into(Vector3::ZERO, 0, &mut out), 0);
-    assert_eq!(out.len(), 4);
+    assert!(out.is_empty());
 }
 
 #[test]
@@ -149,8 +149,7 @@ fn kd_tree_2d_matches_brute_force() {
             distance_sq: 0.0,
         }];
         assert_eq!(tree.k_nearest_into(q, 5, &mut out), 5);
-        assert_eq!(*out[0].value, u32::MAX);
-        assert_eq!(out[1..].iter().map(|r| *r.value).collect::<Vec<_>>(), k);
+        assert_eq!(out.iter().map(|r| *r.value).collect::<Vec<_>>(), k);
 
         let radius = 25.0;
         let mut within: Vec<u32> = tree.within_radius(q, radius).map(|r| *r.value).collect();

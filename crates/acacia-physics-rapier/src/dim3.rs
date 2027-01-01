@@ -60,7 +60,8 @@ crate::define_rapier_core_impl!(
     |p: &rapier3d::parry::query::TrackedContact<rapier3d::geometry::ContactData>| vec3_from_rapier(
         p.data.warmstart_tangent_world
     ),
-    |acc: &mut Vector3, val: Vector3| *acc += val
+    |acc: &mut Vector3, val: Vector3| *acc += val,
+    |impulse: Vector3| -impulse
 );
 
 crate::define_rapier_queries_impl!(

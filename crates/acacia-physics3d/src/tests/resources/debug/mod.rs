@@ -30,7 +30,7 @@ fn flags_contains() {
 fn flags_from_bits_truncate() {
     let flags = PhysicsDebugFlags::from_bits_truncate(0b11);
     assert!(flags.contains(PhysicsDebugFlags::COLLIDER_SHAPES));
-    assert!(flags.contains(PhysicsDebugFlags::COLLIDER_AABBS));
+    assert!(flags.contains(PhysicsDebugFlags::COLLIDER_BOUNDS));
     assert!(!flags.contains(PhysicsDebugFlags::CONTACT_POINTS));
 }
 

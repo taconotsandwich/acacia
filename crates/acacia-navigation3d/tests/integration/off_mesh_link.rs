@@ -63,7 +63,7 @@ fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
     }
 
     let bvh = NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     mesh.set_for_test(vertices, polys, areas, bvh);
     mesh
 }
@@ -100,7 +100,7 @@ fn install_mesh_with_link(app: &mut App, link: OffMeshLink) {
     let mut mesh = flat_grid_nav_mesh(20, 20);
     mesh.push_off_mesh_link(link);
     let mut nav = app.world.resource_mut::<NavigationWorld3D>();
-    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), mesh);
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId::new(0), mesh);
 }
 
 fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> Entity {
@@ -132,19 +132,22 @@ fn agent_current_off_mesh_link_exposes_full_link_data() {
     let mut app = make_test_app();
     let link = OffMeshLink::default()
         .with_start(Vector3::new(10.0, 0.0, 5.0))
+        .unwrap()
         .with_end(Vector3::new(13.0, 0.0, 5.0))
+        .unwrap()
         .with_bidirectional(false)
-        .with_area(NavAreaId(2))
+        .with_area(NavAreaId::JUMP)
         .with_width(0.5)
+        .unwrap()
         .with_tag("jump".to_string());
     install_mesh_with_link(&mut app, link);
 
     let mut agent = NavMeshAgent3D::default();
-    agent.set_speed(4.0);
-    agent.set_stopping_distance(0.5);
+    agent.set_speed(4.0).unwrap();
+    agent.set_stopping_distance(0.5).unwrap();
     agent.set_avoidance_enabled(false);
-    agent.set_acceleration(100.0);
-    agent.set_destination(Vector3::new(15.0, 0.0, 5.0));
+    agent.set_acceleration(100.0).unwrap();
+    agent.set_destination(Vector3::new(15.0, 0.0, 5.0)).unwrap();
 
     let entity = spawn_agent(&mut app, Vec3::new(1.0, 0.0, 5.0), agent);
 
@@ -179,19 +182,22 @@ fn off_mesh_link_pauses_agent_and_fires_event() {
 
     let link = OffMeshLink::default()
         .with_start(Vector3::new(10.0, 0.0, 10.0))
+        .unwrap()
         .with_end(Vector3::new(12.0, 0.0, 10.0))
+        .unwrap()
         .with_bidirectional(false)
-        .with_area(NavAreaId(2))
+        .with_area(NavAreaId::JUMP)
         .with_width(0.5)
+        .unwrap()
         .with_tag("jump".to_string());
     install_mesh_with_link(&mut app, link);
 
     let mut agent = NavMeshAgent3D::default();
-    agent.set_speed(4.0);
-    agent.set_stopping_distance(0.5);
+    agent.set_speed(4.0).unwrap();
+    agent.set_stopping_distance(0.5).unwrap();
     agent.set_avoidance_enabled(false);
-    agent.set_acceleration(100.0);
-    agent.set_destination(Vector3::new(15.0, 0.0, 10.0));
+    agent.set_acceleration(100.0).unwrap();
+    agent.set_destination(Vector3::new(15.0, 0.0, 10.0)).unwrap();
 
     let entity = spawn_agent(&mut app, Vec3::new(1.0, 0.0, 10.0), agent);
 

@@ -24,11 +24,11 @@ public class CollectionsBvhTree2DTests
         var results = new RayHit<int>[1];
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            tree.Raycast(new Vector2(float.NaN, 0f), Vector2.UnitX, 1f, results)
+            tree.RaycastAll(new Vector2(float.NaN, 0f), Vector2.UnitX, 1f, results)
         );
-        Assert.Throws<ArgumentOutOfRangeException>(() => tree.Raycast(Vector2.Zero, Vector2.Zero, 1f, results));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tree.RaycastAll(Vector2.Zero, Vector2.Zero, 1f, results));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            tree.Raycast(Vector2.Zero, Vector2.UnitX, 0f, new List<RayHit<int>>())
+            tree.RaycastAll(Vector2.Zero, Vector2.UnitX, 0f, new List<RayHit<int>>())
         );
         Assert.Throws<ArgumentOutOfRangeException>(() => tree.Raycast(Vector2.Zero, Vector2.UnitX, float.NaN, out _));
         Assert.Throws<ArgumentOutOfRangeException>(() => tree.Raycast(Vector2.Zero, Vector2.Zero, 1f, out _));
@@ -78,11 +78,11 @@ public class CollectionsBvhTree2DTests
             Assert.Equal(2, tree.QueryCircle(new Vector2(1.5f, 0f), 1.25f, one));
 
             var hits = new List<RayHit<string>> { new("stale", 0f) };
-            Assert.Equal(3, tree.Raycast(new Vector2(-2f, 0f), Vector2.UnitX, 100f, hits));
+            Assert.Equal(3, tree.RaycastAll(new Vector2(-2f, 0f), Vector2.UnitX, 100f, hits));
             Assert.Equal(["a", "b", "c"], hits.Select(hit => hit.Value));
             Assert.Equal([1.5f, 4.5f, 7.5f], hits.Select(hit => hit.Distance));
             Span<RayHit<string>> nearestHit = new RayHit<string>[1];
-            Assert.Equal(3, tree.Raycast(new Vector2(-2f, 0f), Vector2.UnitX, 100f, nearestHit));
+            Assert.Equal(3, tree.RaycastAll(new Vector2(-2f, 0f), Vector2.UnitX, 100f, nearestHit));
             Assert.Equal("a", nearestHit[0].Value);
 
             Assert.True(tree.Raycast(new Vector2(10f, 0f), -Vector2.UnitX, 100f, out RayHit<string> first));
@@ -100,12 +100,14 @@ public class CollectionsBvhTree2DTests
 
             BvhHandle d = tree.Insert(Rect.FromCenterHalfExtents(new Vector2(9f, 0f), half), "d");
             Assert.Equal(4, tree.Count);
-            tree.Update(d, Rect.FromCenterHalfExtents(new Vector2(20f, 0f), half));
+            Assert.True(tree.Update(d, Rect.FromCenterHalfExtents(new Vector2(20f, 0f), half)));
             Assert.Equal(0, tree.QueryCircle(new Vector2(9f, 0f), 0.25f, circle));
             Assert.Equal(1, tree.QueryPoint(new Vector2(20f, 0f), atPoint));
             Assert.Equal(["d"], atPoint);
             Assert.True(tree.Remove(d));
             Assert.False(tree.Remove(d));
+            Assert.False(tree.Update(d, Rect.FromCenterHalfExtents(Vector2.Zero, half)));
+            Assert.False(tree.Remove(default));
             Assert.Equal(3, tree.Count);
 
             tree.InsertBatch([
@@ -113,7 +115,9 @@ public class CollectionsBvhTree2DTests
                 (Rect.FromCenterHalfExtents(new Vector2(31f), half), "f"),
             ]);
             Assert.Equal(5, tree.Count);
+            BvhHandle kept = tree.Insert(Rect.FromCenterHalfExtents(new Vector2(40f), half), "kept");
             tree.Rebuild();
+            Assert.True(tree.Update(kept, Rect.FromCenterHalfExtents(new Vector2(41f), half)));
             Assert.Equal(2, tree.QueryCircle(new Vector2(30.5f), 0.1f, circle));
             Assert.Equal(["e", "f"], circle.Order());
             Assert.Throws<InvalidOperationException>(() => tree.Insert(new Rect(0f, 0f, -1f, 1f), "inverted"));
@@ -121,6 +125,8 @@ public class CollectionsBvhTree2DTests
             tree.Clear();
             Assert.True(tree.IsEmpty);
             Assert.Null(tree.Nearest(Vector2.Zero));
+            tree.Insert(Rect.FromCenterHalfExtents(Vector2.Zero, half), "after");
+            Assert.False(tree.Remove(kept));
         }
         finally
         {

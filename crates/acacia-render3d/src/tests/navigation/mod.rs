@@ -86,7 +86,7 @@ fn app() -> App {
     app.world.register_component::<Parent>("Parent");
     app.world.register_component::<Children>("Children");
     app.world.resource_mut::<NavigationSettings>().agent_types = vec![AgentType {
-        id: NavAgentTypeId(0),
+        id: NavAgentTypeId::new(0),
         radius: 0.25,
         ..AgentType::default()
     }];
@@ -189,12 +189,12 @@ fn active_surface_mesh_filter_on_self_and_children_auto_bakes_with_overrides_and
     let mut app = app();
     app.world.resource_mut::<NavigationSettings>().agent_types = vec![
         AgentType {
-            id: NavAgentTypeId(0),
+            id: NavAgentTypeId::new(0),
             radius: 0.25,
             ..AgentType::default()
         },
         AgentType {
-            id: NavAgentTypeId(1),
+            id: NavAgentTypeId::new(1),
             radius: 0.25,
             ..AgentType::default()
         },
@@ -205,8 +205,8 @@ fn active_surface_mesh_filter_on_self_and_children_auto_bakes_with_overrides_and
     app.world.add_component(
         self_surface,
         NavMeshSurface3D::default()
-            .with_area_override(Some(NavAreaId(5)))
-            .with_agent_type_ids(vec![NavAgentTypeId(0)])
+            .with_area_override(Some(NavAreaId::new(5).unwrap()))
+            .with_agent_type_ids(vec![NavAgentTypeId::new(0)])
             .with_collect_children(true),
     );
     app.world.add_component(
@@ -248,18 +248,18 @@ fn active_surface_mesh_filter_on_self_and_children_auto_bakes_with_overrides_and
     assert_eq!(child_source.surfaces[0].area, None);
     drop(child_source);
 
-    let (area_self, _) = ground(&app, NavAgentTypeId(0), Vec3::new(0.0, 0.0, 0.0))
+    let (area_self, _) = ground(&app, NavAgentTypeId::new(0), Vec3::new(0.0, 0.0, 0.0))
         .expect("self MeshFilter should auto-bake for agent 0");
     assert_eq!(area_self, 5);
-    let (area_child, _) = ground(&app, NavAgentTypeId(0), Vec3::new(20.0, 0.0, 0.0))
+    let (area_child, _) = ground(&app, NavAgentTypeId::new(0), Vec3::new(20.0, 0.0, 0.0))
         .expect("mirrored non-indexed child MeshFilter should auto-bake for agent 0");
     assert_eq!(area_child, 5);
     assert!(
-        ground(&app, NavAgentTypeId(1), Vec3::new(0.0, 0.0, 0.0)).is_none(),
+        ground(&app, NavAgentTypeId::new(1), Vec3::new(0.0, 0.0, 0.0)).is_none(),
         "agent_type_ids=[0] must exclude agent 1"
     );
     assert!(
-        ground(&app, NavAgentTypeId(0), Vec3::new(40.0, 0.0, 0.0)).is_none(),
+        ground(&app, NavAgentTypeId::new(0), Vec3::new(40.0, 0.0, 0.0)).is_none(),
         "orphan MeshFilter outside any NavMeshSurface3D must not bake"
     );
 
@@ -270,8 +270,8 @@ fn active_surface_mesh_filter_on_self_and_children_auto_bakes_with_overrides_and
         .set_collect_children(false);
     settle(&mut app);
     assert!(app.world.get_component::<NavMeshSource3D>(child_floor).is_none());
-    assert!(ground(&app, NavAgentTypeId(0), Vec3::new(0.0, 0.0, 0.0)).is_some());
-    assert!(ground(&app, NavAgentTypeId(0), Vec3::new(20.0, 0.0, 0.0)).is_none());
+    assert!(ground(&app, NavAgentTypeId::new(0), Vec3::new(0.0, 0.0, 0.0)).is_some());
+    assert!(ground(&app, NavAgentTypeId::new(0), Vec3::new(20.0, 0.0, 0.0)).is_none());
 
     // Runtime transform move & mesh replacement auto-bake without a script call.
     app.world
@@ -281,8 +281,8 @@ fn active_surface_mesh_filter_on_self_and_children_auto_bakes_with_overrides_and
     *app.world.get_component_mut::<WorldTransform3D>(self_surface).unwrap() =
         world_transform(Vec3::new(0.0, 0.0, 30.0), Vec3::ONE);
     settle(&mut app);
-    assert!(ground(&app, NavAgentTypeId(0), Vec3::new(0.0, 0.0, 0.0)).is_none());
-    assert!(ground(&app, NavAgentTypeId(0), Vec3::new(0.0, 0.0, 30.0)).is_some());
+    assert!(ground(&app, NavAgentTypeId::new(0), Vec3::new(0.0, 0.0, 0.0)).is_none());
+    assert!(ground(&app, NavAgentTypeId::new(0), Vec3::new(0.0, 0.0, 30.0)).is_some());
 }
 
 #[test]
@@ -326,9 +326,8 @@ fn agents_obstacles_and_their_descendants_are_excluded_from_mesh_nav_sources() {
     app.world.add_component(
         obstacle,
         NavMeshObstacle3D::default()
-            .with_shape(ObstacleShape3D::Box {
-                half_extents: Vector3::splat(0.5),
-            })
+            .with_shape(ObstacleShape3D::box_shape(Vector3::splat(0.5)))
+            .unwrap()
             .with_carve(false),
     );
     app.world.add_component(
@@ -360,11 +359,11 @@ fn agents_obstacles_and_their_descendants_are_excluded_from_mesh_nav_sources() {
             .get_component::<NavMeshSource3D>(obstacle_mesh_child)
             .is_none()
     );
-    assert!(ground(&app, NavAgentTypeId(0), Vec3::ZERO).is_some());
-    assert!(ground(&app, NavAgentTypeId(0), Vec3::new(30.0, 0.0, 0.0)).is_none());
-    assert!(ground(&app, NavAgentTypeId(0), Vec3::new(50.0, 0.0, 0.0)).is_none());
-    assert!(ground(&app, NavAgentTypeId(0), Vec3::new(70.0, 0.0, 0.0)).is_none());
-    assert!(ground(&app, NavAgentTypeId(0), Vec3::new(90.0, 0.0, 0.0)).is_none());
+    assert!(ground(&app, NavAgentTypeId::new(0), Vec3::ZERO).is_some());
+    assert!(ground(&app, NavAgentTypeId::new(0), Vec3::new(30.0, 0.0, 0.0)).is_none());
+    assert!(ground(&app, NavAgentTypeId::new(0), Vec3::new(50.0, 0.0, 0.0)).is_none());
+    assert!(ground(&app, NavAgentTypeId::new(0), Vec3::new(70.0, 0.0, 0.0)).is_none());
+    assert!(ground(&app, NavAgentTypeId::new(0), Vec3::new(90.0, 0.0, 0.0)).is_none());
 
     // Adding NavMeshObstacle3D to an existing floor node later clears its render3d NavMeshSource3D.
     app.world.add_component(floor, NavMeshObstacle3D::default());

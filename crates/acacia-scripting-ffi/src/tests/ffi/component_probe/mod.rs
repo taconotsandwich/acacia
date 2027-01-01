@@ -134,6 +134,7 @@ fn managed_component_kind_in_category_classifies_every_category() {
         (97, 0, true),
         (99, 0, true),
         (100, 0, true),
+        (101, 0, true),
         (16, 1, true),
         (32, 1, true),
         (97, 1, true),

@@ -36,7 +36,7 @@ public class Joint2DTests
             { new JointKind2D.Revolute((0f, float.PositiveInfinity)), "value.Limits.Max" },
             { new JointKind2D.Revolute(Motor: new JointMotor(0f, float.NaN, 0f, 0f)), "value.Motor.TargetPosition" },
             { new JointKind2D.Revolute(Motor: new JointMotor(0f, 0f, 0f, -1f)), "value.Motor.Damping" },
-            { new JointKind2D.Revolute(Motor: new JointMotor(0f, 0f, 0f, 0f, 0f)), "value.Motor.MaxForce" },
+            { new JointKind2D.Revolute(Motor: new JointMotor(0f, 0f, 0f, 0f, -1f)), "value.Motor.MaxForce" },
             { new JointKind2D.Prismatic(Vector2.Zero), "value.Axis" },
             { new JointKind2D.Distance(0f), "value.MaxDistance" },
             { new JointKind2D.Spring(0f, 1f, 1f), "value.RestLength" },
@@ -71,7 +71,7 @@ public class Joint2DTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => joint.AnchorA = new Vector2(float.NaN, 0f));
         Assert.Throws<ArgumentOutOfRangeException>(() => joint.AnchorB = new Vector2(0f, float.NegativeInfinity));
-        Assert.Throws<ArgumentOutOfRangeException>(() => joint.BreakForce = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => joint.BreakForce = float.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() => joint.BreakTorque = -1f);
     }
 

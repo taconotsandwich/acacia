@@ -4,8 +4,9 @@
 use acacia_core::{Entity, Vector3};
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
+use acacia_physics_core::JointMotor;
 use acacia_physics_core::engine::break_joint;
-use acacia_physics3d::{Joint3D, JointKind3D, JointMotor};
+use acacia_physics3d::{Joint3D, JointKind3D};
 use acacia_physics3d_ffi::ffi_types::{FfiJoint3D, FfiJointKind3D};
 use acacia_physics3d_ffi::joints::{acacia_joint3d_get, acacia_joint3d_remove, acacia_joint3d_set};
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -105,13 +106,12 @@ fn rope(body: FfiEntity, max_distance: f32) -> FfiJoint3D {
 /// A motor whose target velocity, target position and max force differ from
 /// the default motor's.
 fn motor(stiffness: f32, damping: f32) -> JointMotor {
-    JointMotor {
-        target_velocity: 2.0,
-        target_position: 0.25,
-        stiffness,
-        damping,
-        max_force: 50.0,
-    }
+    JointMotor::default()
+        .with_target_velocity(2.0)
+        .with_target_position(0.25)
+        .with_stiffness(stiffness)
+        .with_damping(damping)
+        .with_max_force(50.0)
 }
 
 /// `ffi` driven by `motor`.
@@ -140,6 +140,7 @@ fn accepted_joints(a: FfiEntity, b: FfiEntity) -> Vec<Accepted> {
             .with_body_a(Entity::from(a))
             .with_body_b(Entity::from(b))
             .with_kind(kind)
+            .unwrap()
     };
     vec![
         Accepted {
@@ -153,8 +154,11 @@ fn accepted_joints(a: FfiEntity, b: FfiEntity) -> Vec<Accepted> {
             },
             stored: joint(JointKind3D::Fixed)
                 .with_anchor_a(Vector3::new(0.5, 0.0, 0.0))
+                .unwrap()
                 .with_anchor_b(Vector3::new(-0.5, 0.0, 0.0))
+                .unwrap()
                 .with_break_force(Some(100.0))
+                .unwrap()
                 .with_enable_collision(true),
         },
         Accepted {
@@ -167,23 +171,20 @@ fn accepted_joints(a: FfiEntity, b: FfiEntity) -> Vec<Accepted> {
                 break_torque: 40.0,
                 ..with_motor(base(FfiJointKind3D::REVOLUTE), motor(12.0, 4.5))
             },
-            stored: joint(JointKind3D::Revolute {
-                axis: Vector3::UNIT_Z,
-                limits: Some((-0.5, 0.5)),
-                motor: Some(motor(12.0, 4.5)),
-            })
-            .with_break_torque(Some(40.0)),
+            stored: joint(JointKind3D::revolute(
+                Vector3::UNIT_Z,
+                Some((-0.5, 0.5)),
+                Some(motor(12.0, 4.5)),
+            ))
+            .with_break_torque(Some(40.0))
+            .unwrap(),
         },
         Accepted {
             ffi: FfiJoint3D {
                 axis: Vector3::UNIT_X,
                 ..base(FfiJointKind3D::REVOLUTE)
             },
-            stored: joint(JointKind3D::Revolute {
-                axis: Vector3::UNIT_X,
-                limits: None,
-                motor: None,
-            }),
+            stored: joint(JointKind3D::revolute(Vector3::UNIT_X, None, None)),
         },
         Accepted {
             ffi: FfiJoint3D {
@@ -197,13 +198,15 @@ fn accepted_joints(a: FfiEntity, b: FfiEntity) -> Vec<Accepted> {
                 break_torque: 20.0,
                 ..with_motor(base(FfiJointKind3D::PRISMATIC), motor(8.0, 3.5))
             },
-            stored: joint(JointKind3D::Prismatic {
-                axis: Vector3::UNIT_X,
-                limits: Some((1.5, 1.5)),
-                motor: Some(motor(8.0, 3.5)),
-            })
+            stored: joint(JointKind3D::prismatic(
+                Vector3::UNIT_X,
+                Some((1.5, 1.5)),
+                Some(motor(8.0, 3.5)),
+            ))
             .with_break_force(Some(10.0))
-            .with_break_torque(Some(20.0)),
+            .unwrap()
+            .with_break_torque(Some(20.0))
+            .unwrap(),
         },
         Accepted {
             ffi: FfiJoint3D {
@@ -214,17 +217,11 @@ fn accepted_joints(a: FfiEntity, b: FfiEntity) -> Vec<Accepted> {
                 twist_max: 0.4,
                 ..base(FfiJointKind3D::SPHERICAL)
             },
-            stored: joint(JointKind3D::Spherical {
-                swing_limit: Some(0.7),
-                twist_limits: Some((-0.3, 0.4)),
-            }),
+            stored: joint(JointKind3D::spherical(Some(0.7), Some((-0.3, 0.4)))),
         },
         Accepted {
             ffi: base(FfiJointKind3D::SPHERICAL),
-            stored: joint(JointKind3D::Spherical {
-                swing_limit: None,
-                twist_limits: None,
-            }),
+            stored: joint(JointKind3D::spherical(None, None)),
         },
         Accepted {
             ffi: FfiJoint3D {
@@ -232,10 +229,7 @@ fn accepted_joints(a: FfiEntity, b: FfiEntity) -> Vec<Accepted> {
                 max_limit: 5.0,
                 ..base(FfiJointKind3D::ROPE)
             },
-            stored: joint(JointKind3D::Rope {
-                min_distance: 0.5,
-                max_distance: 5.0,
-            }),
+            stored: joint(JointKind3D::rope(0.5, 5.0)),
         },
         Accepted {
             ffi: FfiJoint3D {
@@ -243,10 +237,7 @@ fn accepted_joints(a: FfiEntity, b: FfiEntity) -> Vec<Accepted> {
                 max_limit: 2.0,
                 ..base(FfiJointKind3D::ROPE)
             },
-            stored: joint(JointKind3D::Rope {
-                min_distance: 2.0,
-                max_distance: 2.0,
-            }),
+            stored: joint(JointKind3D::rope(2.0, 2.0)),
         },
         Accepted {
             ffi: FfiJoint3D {
@@ -255,11 +246,7 @@ fn accepted_joints(a: FfiEntity, b: FfiEntity) -> Vec<Accepted> {
                 damping: 1.5,
                 ..base(FfiJointKind3D::SPRING)
             },
-            stored: joint(JointKind3D::Spring {
-                rest_length: 2.0,
-                stiffness: 50.0,
-                damping: 1.5,
-            }),
+            stored: joint(JointKind3D::spring(2.0, 50.0, 1.5)),
         },
     ]
 }
@@ -309,25 +296,12 @@ fn a_cleared_flag_ignores_the_values_it_gates() {
     enter_world(&mut world, |scope| {
         assert_eq!(set(revolute_owner, revolute), StatusCode::Ok);
         let joint = stored(scope, revolute_owner).expect("the revolute joint stays");
-        assert_eq!(
-            joint.kind(),
-            &JointKind3D::Revolute {
-                axis: Vector3::UNIT_Y,
-                limits: None,
-                motor: None,
-            }
-        );
+        assert_eq!(joint.kind(), &JointKind3D::revolute(Vector3::UNIT_Y, None, None));
         assert_eq!((joint.break_force(), joint.break_torque()), (None, None));
 
         assert_eq!(set(spherical_owner, spherical), StatusCode::Ok);
         let joint = stored(scope, spherical_owner).expect("the spherical joint stays");
-        assert_eq!(
-            joint.kind(),
-            &JointKind3D::Spherical {
-                swing_limit: None,
-                twist_limits: None,
-            }
-        );
+        assert_eq!(joint.kind(), &JointKind3D::spherical(None, None));
     })
     .expect("no world is bound");
 }
@@ -348,13 +322,7 @@ fn joint_set_keeps_the_broken_state_the_joint_holds() {
         assert_eq!(read(broken_owner), Ok(FfiJoint3D { broken: 1, ..short }));
         let joint = stored(scope, broken_owner).expect("the broken joint stays");
         assert!(joint.broken(), "a script write never mends a broken joint");
-        assert_eq!(
-            joint.kind(),
-            &JointKind3D::Rope {
-                min_distance: 0.0,
-                max_distance: 3.0,
-            }
-        );
+        assert_eq!(joint.kind(), &JointKind3D::rope(0.0, 3.0));
 
         assert_eq!(set(intact_owner, FfiJoint3D { broken: 1, ..short }), StatusCode::Ok);
         assert_eq!(read(intact_owner), Ok(short));
@@ -375,13 +343,7 @@ fn joint_set_keeps_the_broken_state_the_joint_holds() {
 
         let joint = stored(scope, broken_owner).expect("the broken joint stays");
         assert!(joint.broken(), "a deferred write never mends a broken joint");
-        assert_eq!(
-            joint.kind(),
-            &JointKind3D::Rope {
-                min_distance: 0.0,
-                max_distance: 6.0,
-            }
-        );
+        assert_eq!(joint.kind(), &JointKind3D::rope(0.0, 6.0));
         reset_dispatch_state();
     })
     .expect("no world is bound");
@@ -393,10 +355,8 @@ fn joint_set_rejects_each_invalid_value_and_keeps_the_joint() {
     let body = FfiEntity::from(world.spawn());
     let start = Joint3D::default()
         .with_body_a(Entity::from(body))
-        .with_kind(JointKind3D::Rope {
-            min_distance: 0.0,
-            max_distance: 1.0,
-        });
+        .with_kind(JointKind3D::rope(0.0, 1.0))
+        .unwrap();
     let owner = spawn_joint(&mut world, start.clone());
     let base = |kind| ffi_joint(kind, body, body);
     let fixed = base(FfiJointKind3D::FIXED);
@@ -412,14 +372,14 @@ fn joint_set_rejects_each_invalid_value_and_keeps_the_joint() {
                 anchor_a: Vector3::splat(f32::NAN),
                 ..fixed
             },
-            "joint anchor a must contain only finite values",
+            "anchor_a must contain only finite values",
         ),
         (
             FfiJoint3D {
                 anchor_b: Vector3::new(0.0, f32::INFINITY, 0.0),
                 ..fixed
             },
-            "joint anchor b must contain only finite values",
+            "anchor_b must contain only finite values",
         ),
         (
             FfiJoint3D {
@@ -689,10 +649,7 @@ fn deferred_joint_reads_through_and_flushes() {
         assert_eq!(read(entity), Ok(joint), "the deferred joint reads through");
         assert_eq!(
             stored(scope, entity).map(|joint| joint.kind().clone()),
-            Some(JointKind3D::Rope {
-                min_distance: 0.0,
-                max_distance: 1.0,
-            }),
+            Some(JointKind3D::rope(0.0, 1.0)),
             "a deferred write leaves the live joint until the flush"
         );
 
@@ -702,10 +659,7 @@ fn deferred_joint_reads_through_and_flushes() {
 
         assert_eq!(
             stored(scope, entity).map(|joint| joint.kind().clone()),
-            Some(JointKind3D::Rope {
-                min_distance: 0.0,
-                max_distance: 5.0,
-            })
+            Some(JointKind3D::rope(0.0, 5.0))
         );
         reset_dispatch_state();
     })

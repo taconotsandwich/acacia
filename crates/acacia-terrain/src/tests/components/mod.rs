@@ -171,10 +171,9 @@ fn mark_dirty_unions_with_existing_rect() {
 // Terrain3D collider material and collision filter
 // -----------------------------------------------------------------
 
-const LOADED_FILTER: CollisionFilter = CollisionFilter {
-    membership: 0b0101,
-    mask: 0b0011,
-};
+fn loaded_filter() -> CollisionFilter {
+    CollisionFilter::new(0b0101, 0b0011)
+}
 
 fn terrain_with_loaded_physics() -> Terrain3D {
     let data = TerrainData {
@@ -188,7 +187,7 @@ fn terrain_with_loaded_physics() -> Terrain3D {
         collision_resolution: 0,
         friction: 0.25,
         restitution: 0.75,
-        collision_filter: LOADED_FILTER,
+        collision_filter: loaded_filter(),
         tiles: std::collections::BTreeMap::new(),
     };
     let handle = Handle::<TerrainData>::new(acacia_core::AssetId::new());
@@ -202,7 +201,7 @@ fn collider_material_and_filter_read_the_loaded_terrain_data() {
     let terrain = terrain_with_loaded_physics();
     assert_eq!(terrain.friction(), Some(0.25));
     assert_eq!(terrain.restitution(), Some(0.75));
-    assert_eq!(terrain.collision_filter(), Some(LOADED_FILTER));
+    assert_eq!(terrain.collision_filter(), Some(loaded_filter()));
 }
 
 #[test]

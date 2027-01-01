@@ -14,7 +14,7 @@ public readonly struct JointBrokenEvent2D
 
     public float BreakingTorque { get; }
 
-    public JointBrokenEvent2D(Node? joint, Node? bodyA, Node? bodyB, float breakingForce, float breakingTorque)
+    internal JointBrokenEvent2D(Node? joint, Node? bodyA, Node? bodyB, float breakingForce, float breakingTorque)
     {
         JointEntity = joint;
         BodyA = bodyA;

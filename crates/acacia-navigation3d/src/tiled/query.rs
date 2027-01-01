@@ -2,12 +2,16 @@ use acacia_core::Vector3;
 use acacia_core::engine::{ToGlam, ToScript};
 use std::sync::Arc;
 
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::{MAX_AREAS, NavAreaId};
+use acacia_navigation::area_costs::{AreaCostError, NavAreaCosts};
+use acacia_navigation::engine::{area_costs_for_agent, check_area_cost};
 use glam::Vec3;
 use hashbrown::HashSet;
 
 use crate::NavPath3D;
 use crate::nav_mesh::NavMeshPolygon3D;
+use crate::query::default_extents;
 
 use super::TileCoord;
 use super::format::NavMeshTile;
@@ -40,6 +44,7 @@ pub struct TiledNavMeshQuery {
 
 /// A polygon located inside a specific tile.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct TiledPoly {
     /// Tile the polygon lives in.
     pub tile: TileCoord,
@@ -47,28 +52,51 @@ pub struct TiledPoly {
     pub poly: u32,
 }
 
+/// The point of a tiled navmesh found by
+/// [`TiledNavMeshQuery::find_nearest_poly`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct TiledNavMeshHit {
+    /// The polygon holding [`Self::position`].
+    pub poly: TiledPoly,
+    /// The point on the navmesh.
+    pub position: Vector3,
+    /// Distance from the point asked for.
+    pub distance: f32,
+}
+
 impl TiledNavMeshQuery {
-    /// Construct a query engine over the given tiled navmesh.
+    /// A query over `tiled` with the built-in area costs.
     pub fn new(tiled: Arc<TiledNavMesh>) -> Self {
-        let mut area_costs = [1.0; MAX_AREAS];
-        area_costs[acacia_navigation::area::AREA_WALKABLE as usize] = acacia_navigation::area::COST_WALKABLE;
-        area_costs[acacia_navigation::area::AREA_NOT_WALKABLE as usize] = acacia_navigation::area::COST_NOT_WALKABLE;
-        area_costs[acacia_navigation::area::AREA_JUMP as usize] = acacia_navigation::area::COST_JUMP;
-        Self { tiled, area_costs }
+        Self::with_costs(tiled, &NavAreaCosts::default())
     }
 
-    /// Override the cost for an area.
-    pub fn set_area_cost(&mut self, area: NavAreaId, cost: f32) {
-        let idx = usize::from(area.0);
-        if idx < MAX_AREAS {
-            self.area_costs[idx] = cost;
+    /// A query over `tiled` with the costs `costs` holds for the agent type the
+    /// navmesh was made for.
+    pub fn with_costs(tiled: Arc<TiledNavMesh>, costs: &NavAreaCosts) -> Self {
+        let agent_type_id = tiled.agent_type_id();
+        Self::for_agent(tiled, costs, agent_type_id)
+    }
+
+    /// A query over `tiled` with the costs `costs` holds for `agent_type_id`.
+    pub(crate) fn for_agent(tiled: Arc<TiledNavMesh>, costs: &NavAreaCosts, agent_type_id: NavAgentTypeId) -> Self {
+        Self {
+            tiled,
+            area_costs: *area_costs_for_agent(costs, agent_type_id),
         }
+    }
+
+    /// Override the cost of an area for this query. A cost of 0 blocks the
+    /// area; a negative, NaN or infinite one is refused.
+    pub fn set_area_cost(&mut self, area: NavAreaId, cost: f32) -> Result<(), AreaCostError> {
+        check_area_cost(cost)?;
+        self.area_costs[usize::from(area.value())] = cost;
+        Ok(())
     }
 
     /// Current cost for the given area.
     pub fn area_cost(&self, area: NavAreaId) -> f32 {
-        let idx = usize::from(area.0);
-        if idx < MAX_AREAS { self.area_costs[idx] } else { 0.0 }
+        self.area_costs[usize::from(area.value())]
     }
 
     /// Underlying tiled navmesh.
@@ -77,10 +105,28 @@ impl TiledNavMeshQuery {
     }
 
     /// Find the nearest polygon (across all loaded tiles) to `pos` within
-    /// the supplied extents. Returns the located polygon + the projected
-    /// position. Returns `None` when no loaded tile contains a polygon
-    /// within range.
-    pub fn find_nearest_poly(&self, pos: Vector3, extents: Vector3) -> Option<(TiledPoly, Vector3)> {
+    /// the supplied extents. Returns `None` when no loaded tile contains a
+    /// polygon within range.
+    pub fn find_nearest_poly(&self, pos: Vector3, extents: Vector3) -> Option<TiledNavMeshHit> {
+        self.nearest_poly_where(pos, extents, |_| true)
+    }
+
+    /// The point nearest to `position`, within reach of a path's end points, on
+    /// a polygon whose area is not blocked.
+    pub(crate) fn nearest_walkable(&self, position: Vector3) -> Option<Vector3> {
+        self.nearest_poly_where(position, default_extents().to_script(), |area| {
+            self.area_costs.get(usize::from(area)).is_some_and(|cost| *cost > 0.0)
+        })
+        .map(|hit| hit.position)
+    }
+
+    /// [`Self::find_nearest_poly`] over the polygons whose area `accept` takes.
+    fn nearest_poly_where(
+        &self,
+        pos: Vector3,
+        extents: Vector3,
+        accept: impl Fn(u8) -> bool,
+    ) -> Option<TiledNavMeshHit> {
         let extents = extents.abs();
         let candidates = self.tiled.query_tiles_in_aabb(pos - extents, pos + extents);
         let mut best: Option<(TiledPoly, Vec3, f32)> = None;
@@ -89,7 +135,7 @@ impl TiledNavMeshQuery {
                 Some(t) => t,
                 None => continue,
             };
-            let nearest = find_nearest_in_tile(&tile, pos.to_glam(), extents.to_glam());
+            let nearest = find_nearest_in_tile(&tile, pos.to_glam(), extents.to_glam(), &accept);
             if let Some((poly, proj, d)) = nearest {
                 match best {
                     Some((_, _, best_d)) if best_d <= d => {}
@@ -99,7 +145,11 @@ impl TiledNavMeshQuery {
                 }
             }
         }
-        best.map(|(t, p, _)| (t, p.to_script()))
+        best.map(|(poly, position, distance)| TiledNavMeshHit {
+            poly,
+            position: position.to_script(),
+            distance,
+        })
     }
 
     /// Find a path between two world positions across the loaded tiles.
@@ -113,15 +163,15 @@ impl TiledNavMeshQuery {
     /// endpoints, but every middle-of-corridor tile too. The bumps run in
     /// a single batched lock acquisition.
     pub fn find_path(&self, start: Vector3, goal: Vector3) -> NavPath3D {
-        let extents = Vec3::new(2.0, 4.0, 2.0);
-        let (start_tp, start_pos) = match self.find_nearest_poly(start, extents.to_script()) {
-            Some(v) => v,
-            None => return NavPath3D::empty(),
+        let extents = default_extents().to_script();
+        let (Some(start), Some(goal)) = (
+            self.find_nearest_poly(start, extents),
+            self.find_nearest_poly(goal, extents),
+        ) else {
+            return NavPath3D::empty();
         };
-        let (goal_tp, goal_pos) = match self.find_nearest_poly(goal, extents.to_script()) {
-            Some(v) => v,
-            None => return NavPath3D::empty(),
-        };
+        let (start_tp, start_pos) = (start.poly, start.position);
+        let (goal_tp, goal_pos) = (goal.poly, goal.position);
 
         let corridor = match cross_tile_corridor(
             &self.tiled,
@@ -167,7 +217,12 @@ impl TiledNavMeshQuery {
 
 /// Find the nearest polygon in a single tile to `pos` within `extents`.
 /// Mirrors the per-mesh logic in [`NavMeshQuery3D::find_nearest_poly`].
-fn find_nearest_in_tile(tile: &NavMeshTile, pos: Vec3, extents: Vec3) -> Option<(u32, Vec3, f32)> {
+fn find_nearest_in_tile(
+    tile: &NavMeshTile,
+    pos: Vec3,
+    extents: Vec3,
+    accept: impl Fn(u8) -> bool,
+) -> Option<(u32, Vec3, f32)> {
     let bvh = tile.mesh.bvh();
     let candidates = if !bvh.nodes.is_empty() {
         bvh.query_aabb(pos - extents, pos + extents)
@@ -176,6 +231,14 @@ fn find_nearest_in_tile(tile: &NavMeshTile, pos: Vec3, extents: Vec3) -> Option<
     };
     let mut best: Option<(u32, Vec3, f32)> = None;
     for poly_index in candidates {
+        if !tile
+            .mesh
+            .polygons()
+            .get(poly_index as usize)
+            .is_some_and(|poly| accept(poly.area))
+        {
+            continue;
+        }
         let projection = match project_point_to_polygon_tile(tile, poly_index, pos) {
             Some(p) => p,
             None => continue,

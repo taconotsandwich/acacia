@@ -188,20 +188,16 @@ fn backend_with_target_circle() -> (RapierBackend2D, Entity) {
 }
 
 fn unit_square() -> ColliderShape2D {
-    ColliderShape2D::Polygon {
-        vertices: vec![
-            Vector2::new(-0.5, -0.5),
-            Vector2::new(0.5, -0.5),
-            Vector2::new(0.5, 0.5),
-            Vector2::new(-0.5, 0.5),
-        ],
-    }
+    ColliderShape2D::polygon(vec![
+        Vector2::new(-0.5, -0.5),
+        Vector2::new(0.5, -0.5),
+        Vector2::new(0.5, 0.5),
+        Vector2::new(-0.5, 0.5),
+    ])
 }
 
 fn vertical_edge() -> ColliderShape2D {
-    ColliderShape2D::Edge {
-        points: vec![Vector2::new(0.0, -1.0), Vector2::new(0.0, 1.0)],
-    }
+    ColliderShape2D::edge(vec![Vector2::new(0.0, -1.0), Vector2::new(0.0, 1.0)])
 }
 
 #[test]
@@ -251,12 +247,8 @@ fn query_shapes_rapier_refuses_give_no_hit_and_no_push() {
     let (backend, _) = backend_with_target_circle();
     let centre = Vector2::new(5.0, 0.0);
     for shape in [
-        ColliderShape2D::Polygon {
-            vertices: vec![Vector2::ZERO, Vector2::UNIT_X],
-        },
-        ColliderShape2D::Edge {
-            points: vec![Vector2::ZERO],
-        },
+        ColliderShape2D::polygon(vec![Vector2::ZERO, Vector2::UNIT_X]),
+        ColliderShape2D::edge(vec![Vector2::ZERO]),
     ] {
         assert!(
             backend

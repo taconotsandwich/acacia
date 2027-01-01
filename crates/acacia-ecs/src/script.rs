@@ -5,6 +5,7 @@ pub use crate::CollisionFilter;
 pub use crate::ComponentClone;
 pub use crate::EnableableComponent;
 pub use crate::MapEntities;
+pub use crate::PhysicsLayerMask;
 pub use crate::TagError;
 pub use crate::TagId;
 pub use crate::TagMatch;

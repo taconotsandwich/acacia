@@ -3,6 +3,7 @@
 //! queries stay with the navigation world they read.
 
 mod area_costs;
+pub mod component;
 mod navigation_debug;
 pub mod query;
 pub mod status;

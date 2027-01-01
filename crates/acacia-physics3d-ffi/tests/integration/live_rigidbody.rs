@@ -59,8 +59,10 @@ fn sync_kinematic(world: &mut World, e: acacia_core::Entity) {
 /// A collider of a unit sphere with `density`.
 fn unit_sphere(density: f32) -> Collider3D {
     Collider3D::default()
-        .with_shape(ColliderShape3D::Sphere { radius: 1.0 })
+        .with_shape(ColliderShape3D::sphere(1.0))
+        .unwrap()
         .with_density(density)
+        .unwrap()
 }
 
 fn is_sleeping(entity: FfiEntity) -> u8 {
@@ -91,7 +93,7 @@ fn get_mass_prefers_live_physics_body() {
             sync_body(world, e, Rigidbody3D::default(), Vector3::ZERO, Some(unit_sphere(2.0)));
         });
         scope.with_mut(|world| {
-            world.add_component(e, Rigidbody3D::default().with_mass_override(Some(2.0)));
+            world.add_component(e, Rigidbody3D::default().with_mass_override(Some(2.0)).unwrap());
         });
 
         let mass = written(0.0, |out| acacia_rigidbody3d_get_mass(entity, out)).expect("the mass is readable");

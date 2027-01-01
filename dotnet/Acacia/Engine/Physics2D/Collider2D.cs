@@ -24,14 +24,16 @@ public sealed partial class Collider2D : Component2D
             int pointCount;
             PhysicsGuards.ThrowIfFailed(
                 NativeMethods.acacia_collider2d_get_shape(Entity, (nint)(&shape), (nint)(&pointCount)),
-                "Failed to read Collider2D.Shape"
+                "Failed to read Collider2D.Shape",
+                ColliderException.From
             );
             var points = new Vector2[pointCount];
             fixed (Vector2* pointsPtr = points)
             {
                 PhysicsGuards.ThrowIfFailed(
                     NativeMethods.acacia_collider2d_get_shape_points(Entity, (nint)pointsPtr, points.Length),
-                    "Failed to read Collider2D.Shape"
+                    "Failed to read Collider2D.Shape",
+                    ColliderException.From
                 );
             }
             return ColliderShape2D.FromNative(shape, points);
@@ -50,7 +52,8 @@ public sealed partial class Collider2D : Component2D
                         (nint)pointsPtr,
                         native.Points.Length
                     ),
-                    "Failed to write Collider2D.Shape"
+                    "Failed to write Collider2D.Shape",
+                    ColliderException.From
                 );
             }
         }
@@ -185,7 +188,8 @@ public sealed partial class Collider2D : Component2D
         PhysicsGuards.ReadNativeStruct<FfiColliderProps2D>(
             Entity,
             NativeMethods.acacia_collider2d_get_props,
-            "Failed to read Collider2D properties"
+            "Failed to read Collider2D properties",
+            ColliderException.From
         );
 
     private void WriteProps(FfiColliderProps2D data) =>
@@ -193,6 +197,7 @@ public sealed partial class Collider2D : Component2D
             Entity,
             in data,
             NativeMethods.acacia_collider2d_set_props,
-            "Failed to write Collider2D properties"
+            "Failed to write Collider2D properties",
+            ColliderException.From
         );
 }

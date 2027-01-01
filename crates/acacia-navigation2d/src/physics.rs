@@ -1,6 +1,6 @@
 use acacia_core::engine::{ToGlam, glam_slice, script_slice};
 use acacia_core::{BodyType, Entity};
-use acacia_ecs::{Active, Parent, With, World, WorldTransform2D};
+use acacia_ecs::{Active, Parent, PhysicsLayerMask, With, World, WorldTransform2D};
 use acacia_navigation::geometry::circle_footprint;
 use acacia_physics2d::{Collider2D, ColliderShape2D, Rigidbody2D};
 use glam::{Affine2, Vec2};
@@ -8,7 +8,7 @@ use glam::{Affine2, Vec2};
 use crate::NavMeshBuilder2D;
 use crate::bake::transform_points;
 
-pub fn collect_collider_obstacles(world: &World, layers: u32, builder: &mut NavMeshBuilder2D) {
+pub fn collect_collider_obstacles(world: &World, layers: PhysicsLayerMask, builder: &mut NavMeshBuilder2D) {
     let mut entities = Vec::new();
     world.query_each::<Entity, Active, With<Collider2D>>(|entity| entities.push(entity));
     entities.sort_unstable();
@@ -17,7 +17,7 @@ pub fn collect_collider_obstacles(world: &World, layers: u32, builder: &mut NavM
     }
 }
 
-pub(crate) fn collect_entity(world: &World, entity: Entity, layers: u32, builder: &mut NavMeshBuilder2D) {
+pub(crate) fn collect_entity(world: &World, entity: Entity, layers: PhysicsLayerMask, builder: &mut NavMeshBuilder2D) {
     let Some(collider) = world.query_one::<&Collider2D, Active, ()>(entity) else {
         return;
     };
@@ -33,16 +33,18 @@ pub(crate) fn collect_entity(world: &World, entity: Entity, layers: u32, builder
         .map_or(Affine2::IDENTITY, |transform| transform.to_matrix().to_glam())
         * Affine2::from_translation(collider.offset().to_glam());
     let points = match collider.shape() {
-        ColliderShape2D::Circle { radius } => circle_footprint(Vec2::ZERO, *radius),
-        ColliderShape2D::Box { half_extents } => vec![
+        ColliderShape2D::Circle { radius, .. } => circle_footprint(Vec2::ZERO, *radius),
+        ColliderShape2D::Box { half_extents, .. } => vec![
             Vec2::new(-half_extents.x, -half_extents.y),
             Vec2::new(half_extents.x, -half_extents.y),
             Vec2::new(half_extents.x, half_extents.y),
             Vec2::new(-half_extents.x, half_extents.y),
         ],
-        ColliderShape2D::Capsule { half_height, radius } => capsule_points(*half_height, *radius),
-        ColliderShape2D::Polygon { vertices } => vertices.clone().to_glam(),
-        ColliderShape2D::Edge { points } => {
+        ColliderShape2D::Capsule {
+            half_height, radius, ..
+        } => capsule_points(*half_height, *radius),
+        ColliderShape2D::Polygon { vertices, .. } => vertices.clone().to_glam(),
+        ColliderShape2D::Edge { points, .. } => {
             builder.add_obstacle_polyline(script_slice(&transform_points(glam_slice(points), transform)));
             return;
         }

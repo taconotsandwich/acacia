@@ -47,7 +47,9 @@ pub(super) fn spawn_collider(world: &mut World, collider: Collider2D) -> FfiEnti
 }
 
 pub(super) fn circle_collider(radius: f32) -> Collider2D {
-    Collider2D::default().with_shape(ColliderShape2D::Circle { radius })
+    Collider2D::default()
+        .with_shape(ColliderShape2D::circle(radius))
+        .unwrap()
 }
 
 /// The entity's live `Collider2D`.
@@ -162,16 +164,14 @@ fn collider_shape_round_trips_every_kind() {
     ];
     let polyline = [Vector2::new(-4.0, 3.0), Vector2::ZERO, Vector2::new(4.0, 0.0)];
     let cases: [(FfiColliderShape2D, &[Vector2], ColliderShape2D); 5] = [
-        (circle(2.0), &[], ColliderShape2D::Circle { radius: 2.0 }),
+        (circle(2.0), &[], ColliderShape2D::circle(2.0)),
         (
             FfiColliderShape2D {
                 half_extents: Vector2::new(0.5, 1.5),
                 ..shape(FfiColliderShapeKind2D::BOX)
             },
             &[],
-            ColliderShape2D::Box {
-                half_extents: Vector2::new(0.5, 1.5),
-            },
+            ColliderShape2D::box_shape(Vector2::new(0.5, 1.5)),
         ),
         (
             FfiColliderShape2D {
@@ -180,24 +180,17 @@ fn collider_shape_round_trips_every_kind() {
                 ..shape(FfiColliderShapeKind2D::CAPSULE)
             },
             &[],
-            ColliderShape2D::Capsule {
-                half_height: 1.0,
-                radius: 0.25,
-            },
+            ColliderShape2D::capsule(1.0, 0.25),
         ),
         (
             shape(FfiColliderShapeKind2D::POLYGON),
             &square,
-            ColliderShape2D::Polygon {
-                vertices: square.to_vec(),
-            },
+            ColliderShape2D::polygon(square.to_vec()),
         ),
         (
             shape(FfiColliderShapeKind2D::EDGE),
             &polyline,
-            ColliderShape2D::Edge {
-                points: polyline.to_vec(),
-            },
+            ColliderShape2D::edge(polyline.to_vec()),
         ),
     ];
     enter_world(&mut world, |scope| {
@@ -223,13 +216,7 @@ fn collider_props_round_trip() {
         assert_eq!(get_props(entity), Ok(props()));
         scope.with_mut(|world| {
             let collider = live_collider(world, entity);
-            assert_eq!(
-                collider.filter(),
-                CollisionFilter {
-                    membership: 0x8000_0002,
-                    mask: 0x8000_0004,
-                }
-            );
+            assert_eq!(collider.filter(), CollisionFilter::new(0x8000_0002, 0x8000_0004));
             assert_eq!(collider.offset(), Vector2::new(1.0, -2.0));
             assert_eq!(collider.friction(), 0.3);
             assert_eq!(collider.restitution(), 0.8);
@@ -240,7 +227,7 @@ fn collider_props_round_trip() {
             assert_eq!(collider.restitution_combine(), CombineMode::Multiply);
             assert_eq!(
                 collider.shape(),
-                &ColliderShape2D::Circle { radius: 1.0 },
+                &ColliderShape2D::circle(1.0),
                 "a props write keeps the shape"
             );
         });
@@ -296,11 +283,11 @@ fn collider_props_reject_invalid_values_and_change_nothing() {
     let mut world = setup_world();
     let entity = spawn_collider(&mut world, circle_collider(1.0));
     let cases: [(&str, PropsEdit); 8] = [
-        ("collider offset", |p| p.offset.x = f32::NAN),
-        ("collider friction", |p| p.friction = -1.0),
-        ("collider restitution", |p| p.restitution = f32::INFINITY),
-        ("collider density", |p| p.density = 0.0),
-        ("collider contact skin", |p| p.contact_skin = -0.1),
+        ("offset", |p| p.offset.x = f32::NAN),
+        ("friction", |p| p.friction = -1.0),
+        ("restitution", |p| p.restitution = f32::INFINITY),
+        ("density", |p| p.density = 0.0),
+        ("contact_skin", |p| p.contact_skin = -0.1),
         ("collider is_trigger", |p| p.is_trigger = 2),
         ("collider friction combine", |p| p.friction_combine = 4),
         ("collider restitution combine", |p| p.restitution_combine = u8::MAX),
@@ -374,7 +361,7 @@ fn collider_shape_rejects_invalid_scalars_and_kinds_and_changes_nothing() {
             exit_deferred();
             assert!(take_commands().is_empty(), "a rejected write must not be queued");
         }
-        scope.with_mut(|world| assert_eq!(live_shape(world, entity), ColliderShape2D::Circle { radius: 1.0 }));
+        scope.with_mut(|world| assert_eq!(live_shape(world, entity), ColliderShape2D::circle(1.0)));
         reset_dispatch_state();
     })
     .expect("no world is bound");
@@ -391,13 +378,7 @@ fn a_capsule_may_have_no_straight_section() {
         };
         assert_eq!(set_shape(entity, &ball, &[]), StatusCode::Ok);
         scope.with_mut(|world| {
-            assert_eq!(
-                live_shape(world, entity),
-                ColliderShape2D::Capsule {
-                    half_height: 0.0,
-                    radius: 0.5,
-                }
-            );
+            assert_eq!(live_shape(world, entity), ColliderShape2D::capsule(0.0, 0.5));
         });
     })
     .expect("no world is bound");
@@ -425,7 +406,7 @@ fn deferred_collider_shape_2d_reads_through_and_flushes() {
         scope.with_mut(|world| {
             assert_eq!(
                 live_shape(world, entity),
-                ColliderShape2D::Circle { radius: 1.0 },
+                ColliderShape2D::circle(1.0),
                 "deferred 2D collider write must not touch the live world before flush"
             );
         });
@@ -437,9 +418,7 @@ fn deferred_collider_shape_2d_reads_through_and_flushes() {
         scope.with_mut(|world| {
             assert_eq!(
                 live_shape(world, entity),
-                ColliderShape2D::Box {
-                    half_extents: Vector2::new(3.0, 4.0),
-                }
+                ColliderShape2D::box_shape(Vector2::new(3.0, 4.0))
             );
         });
         assert_eq!(get_props(entity), Ok(props()));
@@ -477,10 +456,7 @@ fn deferred_collider_props_2d_reads_through_and_flushes() {
 
         assert_eq!(
             scope.with_mut(|world| live_collider(world, entity).filter()),
-            CollisionFilter {
-                membership: 0x10,
-                mask: 0x20,
-            }
+            CollisionFilter::new(0x10, 0x20)
         );
 
         reset_dispatch_state();

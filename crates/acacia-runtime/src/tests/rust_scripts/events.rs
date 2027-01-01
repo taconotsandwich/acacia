@@ -43,7 +43,7 @@ fn spawn_ball(world: &mut World, x: f32, y: f32) -> Entity {
     world.insert(ball, Rigidbody3D::default());
     world.insert(
         ball,
-        Collider3D::default().with_shape(ColliderShape3D::Sphere { radius: 0.5 }),
+        Collider3D::default().with_shape(ColliderShape3D::sphere(0.5)).unwrap(),
     );
     let local = transform_at(x, y);
     world.insert(ball, local);
@@ -89,9 +89,9 @@ fn a_linked_script_responds_to_a_real_physics_collision() {
         .insert(floor, Rigidbody3D::default().with_body_type(BodyType::Static));
     app.world.insert(
         floor,
-        Collider3D::default().with_shape(ColliderShape3D::Box {
-            half_extents: Vector3::new(10.0, 0.5, 10.0),
-        }),
+        Collider3D::default()
+            .with_shape(ColliderShape3D::box_shape(Vector3::new(10.0, 0.5, 10.0)))
+            .unwrap(),
     );
     let floor_transform = transform_at(0.0, 0.0);
     app.world.insert(floor, floor_transform);

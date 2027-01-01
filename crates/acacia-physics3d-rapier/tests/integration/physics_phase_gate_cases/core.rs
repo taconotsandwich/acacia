@@ -106,12 +106,14 @@ fn revolute_joint_constrains_to_axis() {
     let mut app = new_app();
 
     let body_a = app.world.spawn();
-    app.world.insert(body_a, Rigidbody3D::default().with_gravity_scale(0.0));
+    app.world
+        .insert(body_a, Rigidbody3D::default().with_gravity_scale(0.0).unwrap());
     app.world.insert(body_a, sphere_collider(0.5));
     insert_transform(&mut app.world, body_a, Vector3::ZERO);
 
     let body_b = app.world.spawn();
-    app.world.insert(body_b, Rigidbody3D::default().with_gravity_scale(0.0));
+    app.world
+        .insert(body_b, Rigidbody3D::default().with_gravity_scale(0.0).unwrap());
     app.world.insert(body_b, sphere_collider(0.5));
     insert_transform(&mut app.world, body_b, Vector3::new(2.0, 0.0, 0.0));
 
@@ -121,13 +123,12 @@ fn revolute_joint_constrains_to_axis() {
         Joint3D::default()
             .with_body_a(body_a)
             .with_body_b(body_b)
-            .with_kind(JointKind3D::Revolute {
-                axis: Vector3::UNIT_Y,
-                limits: None,
-                motor: None,
-            })
+            .with_kind(JointKind3D::revolute(Vector3::UNIT_Y, None, None))
+            .unwrap()
             .with_anchor_a(Vector3::new(1.0, 0.0, 0.0))
-            .with_anchor_b(Vector3::new(-1.0, 0.0, 0.0)),
+            .unwrap()
+            .with_anchor_b(Vector3::new(-1.0, 0.0, 0.0))
+            .unwrap(),
     );
 
     for _ in 0..5 {
@@ -304,8 +305,11 @@ fn partitioning_equal_fixed_steps_preserves_bit_exact_transforms() {
             entity,
             Rigidbody3D::default()
                 .with_gravity_scale(1.0)
+                .unwrap()
                 .with_linear_damping(0.0)
-                .with_angular_damping(0.05),
+                .unwrap()
+                .with_angular_damping(0.05)
+                .unwrap(),
         );
         app.world.insert(entity, sphere_collider(0.5));
         insert_transform(&mut app.world, entity, Vector3::new(0.0, 10.0, 0.0));
@@ -358,8 +362,11 @@ fn zero_gravity_free_body_preserves_authored_transform_bits() {
         Rigidbody3D::default()
             .with_body_type(BodyType::Dynamic)
             .with_gravity_scale(0.0)
+            .unwrap()
             .with_linear_damping(0.0)
-            .with_angular_damping(0.0),
+            .unwrap()
+            .with_angular_damping(0.0)
+            .unwrap(),
     );
     app.world.insert(entity, sphere_collider(0.5));
     let initial_pos = Vector3::new(2.0, 10.0, -3.0);

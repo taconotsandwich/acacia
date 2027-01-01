@@ -7,12 +7,14 @@ pub type ContactPoint3D = acacia_physics_core::ContactPoint<Vector3>;
 /// One event per touching pair and step, less the `Stay` of a pair whose
 /// bodies are all asleep or static ([`PhysicsEventPhase::Stay`]).
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct CollisionEvent3D {
     pub entity_a: Entity,
     pub entity_b: Entity,
     pub phase: PhysicsEventPhase,
     contacts: SmallVec<[ContactPoint3D; 4]>,
     pub total_normal_impulse: f32,
+    /// As `entity_a` sees it; `entity_b` feels its negation.
     pub total_tangent_impulse: Vector3,
     /// The linear velocity of `entity_b`'s body minus that of `entity_a`'s
     /// body, at the start of the step that reported the contact: how fast
@@ -23,6 +25,8 @@ pub struct CollisionEvent3D {
 }
 
 impl CollisionEvent3D {
+    /// The contact points, each normal pointing from `entity_a` to
+    /// `entity_b`.
     pub fn contacts(&self) -> &[ContactPoint3D] {
         &self.contacts
     }
@@ -57,6 +61,7 @@ impl Event for CollisionEvent3D {}
 /// One event per overlapping trigger pair and step, less the `Stay` of a
 /// pair whose bodies are all asleep or static ([`PhysicsEventPhase::Stay`]).
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct TriggerEvent3D {
     pub entity_a: Entity,
     pub entity_b: Entity,
@@ -66,6 +71,7 @@ pub struct TriggerEvent3D {
 impl Event for TriggerEvent3D {}
 
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct JointBrokenEvent3D {
     pub joint_entity: Entity,
     pub body_a: Entity,

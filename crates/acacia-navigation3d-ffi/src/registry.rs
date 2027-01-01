@@ -1,4 +1,5 @@
 use acacia_navigation::agent_type::NavAgentTypeId;
+use acacia_navigation::area_costs::NavAreaCosts;
 use std::sync::Arc;
 
 use acacia_ffi_abi::SyncHandleTable;
@@ -11,7 +12,10 @@ static TILED_QUERY_REGISTRY: SyncHandleTable<TiledNavMeshQuery> = SyncHandleTabl
 static TILE_REGISTRY: SyncHandleTable<Arc<NavMeshTile>> = SyncHandleTable::new();
 
 pub(super) fn insert_new_tiled(tile_size: f32, agent_type_id: NavAgentTypeId) -> u64 {
-    let tiled = Arc::new(TiledNavMesh::new(tile_size, agent_type_id));
+    insert_tiled(Arc::new(TiledNavMesh::new(tile_size, agent_type_id)))
+}
+
+pub(super) fn insert_tiled(tiled: Arc<TiledNavMesh>) -> u64 {
     TILED_REGISTRY.insert(tiled).unwrap_or(0)
 }
 
@@ -23,11 +27,13 @@ pub(super) fn tiled(handle: u64) -> Option<Arc<TiledNavMesh>> {
     TILED_REGISTRY.with_mut(handle, |entry| entry.clone())
 }
 
-pub(super) fn insert_new_query(tiled_handle: u64) -> u64 {
+pub(super) fn insert_new_query(tiled_handle: u64, costs: &NavAreaCosts) -> u64 {
     let Some(tiled) = tiled(tiled_handle) else {
         return 0;
     };
-    TILED_QUERY_REGISTRY.insert(TiledNavMeshQuery::new(tiled)).unwrap_or(0)
+    TILED_QUERY_REGISTRY
+        .insert(TiledNavMeshQuery::with_costs(tiled, costs))
+        .unwrap_or(0)
 }
 
 pub(super) fn remove_query(handle: u64) {

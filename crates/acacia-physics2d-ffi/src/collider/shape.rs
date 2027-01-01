@@ -2,6 +2,7 @@ use acacia_core::{Entity, Vector2};
 use core::convert::Infallible;
 
 use acacia_ffi_abi::{ArgError, In, Out, copy_exact, out_slice, required, slice};
+use acacia_physics2d::engine::apply_set_collider_shape;
 use acacia_physics2d::{Collider2D, ColliderShape2D, engine};
 use acacia_scripting_core::checked_write;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -44,22 +45,20 @@ impl<'a> ShapeArgs<'a> {
     pub(crate) fn to_shape(&self) -> Result<ColliderShape2D, StatusCode> {
         let shape = self.shape;
         match shape.kind {
-            FfiColliderShapeKind2D::CIRCLE => Ok(ColliderShape2D::Circle {
-                radius: require_positive(shape.radius, "circle radius")?,
-            }),
-            FfiColliderShapeKind2D::BOX => Ok(ColliderShape2D::Box {
-                half_extents: require_positive_vec2(shape.half_extents, "box half extents")?,
-            }),
-            FfiColliderShapeKind2D::CAPSULE => Ok(ColliderShape2D::Capsule {
-                half_height: require_non_negative(shape.half_height, "capsule half height")?,
-                radius: require_positive(shape.radius, "capsule radius")?,
-            }),
-            FfiColliderShapeKind2D::POLYGON => Ok(ColliderShape2D::Polygon {
-                vertices: polygon_vertices(self.points)?,
-            }),
-            FfiColliderShapeKind2D::EDGE => Ok(ColliderShape2D::Edge {
-                points: edge_points(self.points)?,
-            }),
+            FfiColliderShapeKind2D::CIRCLE => Ok(ColliderShape2D::circle(require_positive(
+                shape.radius,
+                "circle radius",
+            )?)),
+            FfiColliderShapeKind2D::BOX => Ok(ColliderShape2D::box_shape(require_positive_vec2(
+                shape.half_extents,
+                "box half extents",
+            )?)),
+            FfiColliderShapeKind2D::CAPSULE => Ok(ColliderShape2D::capsule(
+                require_non_negative(shape.half_height, "capsule half height")?,
+                require_positive(shape.radius, "capsule radius")?,
+            )),
+            FfiColliderShapeKind2D::POLYGON => Ok(ColliderShape2D::polygon(polygon_vertices(self.points)?)),
+            FfiColliderShapeKind2D::EDGE => Ok(ColliderShape2D::edge(edge_points(self.points)?)),
             _ => invalid_arg("collider shape kind is not a ColliderShapeKind2D"),
         }
     }
@@ -104,21 +103,23 @@ fn shape_to_ffi(shape: &ColliderShape2D) -> Result<(FfiColliderShape2D, i32), St
     };
     let mut points = 0;
     match shape {
-        ColliderShape2D::Circle { radius } => {
+        ColliderShape2D::Circle { radius, .. } => {
             ffi.kind = FfiColliderShapeKind2D::CIRCLE;
             ffi.radius = *radius;
         }
-        ColliderShape2D::Box { half_extents } => ffi.half_extents = *half_extents,
-        ColliderShape2D::Capsule { half_height, radius } => {
+        ColliderShape2D::Box { half_extents, .. } => ffi.half_extents = *half_extents,
+        ColliderShape2D::Capsule {
+            half_height, radius, ..
+        } => {
             ffi.kind = FfiColliderShapeKind2D::CAPSULE;
             ffi.half_height = *half_height;
             ffi.radius = *radius;
         }
-        ColliderShape2D::Polygon { vertices } => {
+        ColliderShape2D::Polygon { vertices, .. } => {
             ffi.kind = FfiColliderShapeKind2D::POLYGON;
             points = count(vertices.len(), "polygon vertices")?;
         }
-        ColliderShape2D::Edge { points: edge } => {
+        ColliderShape2D::Edge { points: edge, .. } => {
             ffi.kind = FfiColliderShapeKind2D::EDGE;
             points = count(edge.len(), "edge points")?;
         }
@@ -133,8 +134,8 @@ fn shape_to_ffi(shape: &ColliderShape2D) -> Result<(FfiColliderShape2D, i32), St
 /// The polygon vertices or edge points of `shape`; none for every other shape.
 fn shape_points(shape: &ColliderShape2D) -> &[Vector2] {
     match shape {
-        ColliderShape2D::Polygon { vertices } => vertices,
-        ColliderShape2D::Edge { points } => points,
+        ColliderShape2D::Polygon { vertices, .. } => vertices,
+        ColliderShape2D::Edge { points, .. } => points,
         _ => &[],
     }
 }
@@ -232,7 +233,7 @@ pub unsafe extern "C" fn acacia_collider2d_set_shape(
             COLLIDER_OVERLAY_KEY,
             MISSING_COLLIDER,
             |_: &Collider2D| Ok::<_, Infallible>(shape),
-            |collider: &mut Collider2D, shape| collider.set_shape(shape),
+            apply_set_collider_shape,
         )
     })
 }

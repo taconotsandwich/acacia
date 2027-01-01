@@ -38,8 +38,8 @@ struct GravityWriter {
 
 impl Update for GravityWriter {
     fn update(&mut self, cx: &mut ScriptCtx) {
-        self.before = Some(Physics2D::get_gravity(cx, 0));
-        Physics2D::set_gravity(cx, 0, GRAVITY);
+        self.before = Some(Physics2D::gravity(cx, 0));
+        Physics2D::set_gravity(cx, 0, GRAVITY).expect("the gravity is finite");
     }
 }
 
@@ -51,7 +51,7 @@ struct ReadOnlyGravityWriter;
 
 impl Update for ReadOnlyGravityWriter {
     fn update(&mut self, cx: &mut ScriptCtx) {
-        Physics2D::set_gravity(cx, 0, GRAVITY);
+        Physics2D::set_gravity(cx, 0, GRAVITY).expect("the gravity is finite");
     }
 }
 
@@ -63,7 +63,7 @@ struct UndeclaredGravityReader;
 
 impl Update for UndeclaredGravityReader {
     fn update(&mut self, cx: &mut ScriptCtx) {
-        Physics2D::get_gravity(cx, 0);
+        Physics2D::gravity(cx, 0);
     }
 }
 
@@ -99,7 +99,7 @@ fn a_script_declaring_physics_writable_sets_gravity() {
     let before = harness.script::<GravityWriter, _>(node, |writer, _| writer.before);
     let after = harness.ctx(node, |ctx| {
         let settings = ctx.resource::<PhysicsSettings2D>().map(|settings| settings.gravity);
-        (Physics2D::get_gravity(ctx, 0), settings)
+        (Physics2D::gravity(ctx, 0), settings)
     });
     assert_eq!(before, Some(Some(SETTINGS_GRAVITY)));
     assert_eq!(after, (Some(GRAVITY), Some(GRAVITY)));

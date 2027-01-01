@@ -8,7 +8,7 @@ fn simulate_skips_step_when_mode_is_script() {
     let e = spawn_dynamic(&mut app, Vector2::new(0.0, 10.0));
 
     // Switch to Script mode AFTER the body is registered.
-    app.world.resource_mut::<PhysicsSettings2D>().simulation_mode = SimulationMode2D::Script;
+    app.world.resource_mut::<PhysicsSettings2D>().simulation_mode = SimulationMode::Script;
 
     for _ in 0..10 {
         app.update();
@@ -40,11 +40,11 @@ fn simulate_with_variable_dt_scales_motion() {
     // ~4× as far (displacement is linear in dt for constant velocity).
     let mut app_small = make_app();
     app_small.add_resource(FixedTimestep::with_fixed_delta(0.1));
-    app_small.world.resource_mut::<PhysicsSettings2D>().simulation_mode = SimulationMode2D::Script;
+    app_small.world.resource_mut::<PhysicsSettings2D>().simulation_mode = SimulationMode::Script;
     let e_small = app_small.world.spawn();
     app_small
         .world
-        .insert(e_small, Rigidbody2D::default().with_gravity_scale(0.0));
+        .insert(e_small, Rigidbody2D::default().with_gravity_scale(0.0).unwrap());
     app_small.world.insert(e_small, circle(0.5));
     app_small.world.insert(e_small, local(Vector2::ZERO));
     app_small.world.insert(e_small, global(Vector2::ZERO));
@@ -57,11 +57,11 @@ fn simulate_with_variable_dt_scales_motion() {
 
     let mut app_large = make_app();
     app_large.add_resource(FixedTimestep::with_fixed_delta(0.1));
-    app_large.world.resource_mut::<PhysicsSettings2D>().simulation_mode = SimulationMode2D::Script;
+    app_large.world.resource_mut::<PhysicsSettings2D>().simulation_mode = SimulationMode::Script;
     let e_large = app_large.world.spawn();
     app_large
         .world
-        .insert(e_large, Rigidbody2D::default().with_gravity_scale(0.0));
+        .insert(e_large, Rigidbody2D::default().with_gravity_scale(0.0).unwrap());
     app_large.world.insert(e_large, circle(0.5));
     app_large.world.insert(e_large, local(Vector2::ZERO));
     app_large.world.insert(e_large, global(Vector2::ZERO));
@@ -89,7 +89,7 @@ fn engine_drives_simulation_in_fixed_update_mode() {
     let mut app = make_app();
     assert_eq!(
         app.world.resource::<PhysicsSettings2D>().simulation_mode,
-        SimulationMode2D::FixedUpdate
+        SimulationMode::FixedUpdate
     );
     let e = spawn_dynamic(&mut app, Vector2::new(0.0, 10.0));
     for _ in 0..10 {
@@ -110,7 +110,7 @@ fn fixed_update_uses_the_authoritative_clock_for_one_second() {
     app.world.resource_mut::<PhysicsSettings2D>().fixed_timestep = 1.0 / 120.0;
 
     let entity = app.world.spawn();
-    app.world.insert(entity, Rigidbody2D::default().with_gravity_scale(0.0));
+    app.world.insert(entity, Rigidbody2D::default().with_gravity_scale(0.0).unwrap());
     app.world.insert(entity, circle(0.5));
     app.world.insert(entity, local(Vector2::ZERO));
     app.world.insert(entity, global(Vector2::ZERO));

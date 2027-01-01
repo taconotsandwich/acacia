@@ -1,5 +1,6 @@
 #nullable enable
 using System.Numerics;
+using Acacia.Engine.Physics;
 
 namespace Acacia.Engine.Physics2D;
 
@@ -24,7 +25,7 @@ public static class Physics2D
     {
         Vec2 gravity;
         StatusCode status = NativeMethods.acacia_physics2d_get_gravity(worldId, (nint)(&gravity));
-        PhysicsGuards.ThrowIfFailed(status, "Failed to read the 2D gravity");
+        PhysicsGuards.ThrowIfFailed(status, "Failed to read the 2D gravity", PhysicsException.From);
         return new Vector2(gravity.X, gravity.Y);
     }
 
@@ -34,7 +35,7 @@ public static class Physics2D
         gravity = PhysicsGuards.RequireFinite(gravity, nameof(gravity));
         var v = new Vec2 { X = gravity.X, Y = gravity.Y };
         StatusCode status = NativeMethods.acacia_physics2d_set_gravity(worldId, (nint)(&v));
-        PhysicsGuards.ThrowIfFailed(status, "Failed to set the 2D gravity");
+        PhysicsGuards.ThrowIfFailed(status, "Failed to set the 2D gravity", PhysicsException.From);
     }
 
     // -- Raycast ----------------------------------------------------------
@@ -122,10 +123,10 @@ public static class Physics2D
                     capacity
                 );
             }
-            if (count < capacity)
+            if (count <= capacity)
                 break;
-            capacity = GrowQueryCapacity(capacity);
-        } while (capacity > 0);
+            capacity = count;
+        } while (true);
 
         int written = ClampNativeCount(count, ffiHits.Length);
         if (written <= 0)
@@ -138,16 +139,18 @@ public static class Physics2D
     }
 
     /// <summary>Cast a 2D ray in the default world and write hits into a caller-provided span.</summary>
-    public static int Raycast(
+    /// <returns>How many there are in total, which exceeds the span length when the span is too short.</returns>
+    public static int RaycastAll(
         Vector2 origin,
         Vector2 direction,
         Span<PhysicsHit2D> hits,
         float maxDistance = float.PositiveInfinity,
         PhysicsQueryFilter2D query = default
-    ) => Raycast(DefaultWorldId, origin, direction, hits, maxDistance, query);
+    ) => RaycastAll(DefaultWorldId, origin, direction, hits, maxDistance, query);
 
     /// <summary>Cast a 2D ray in a specific world and write hits into a caller-provided span.</summary>
-    public static unsafe int Raycast(
+    /// <returns>How many there are in total, which exceeds the span length when the span is too short.</returns>
+    public static unsafe int RaycastAll(
         uint worldId,
         Vector2 origin,
         Vector2 direction,
@@ -160,9 +163,6 @@ public static class Physics2D
         direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
         float nativeMaxDistance = NormalizeMaxDistance(maxDistance);
         FfiPhysicsQuery2D nativeQuery = ToFfiQuery(query);
-        if (hits.IsEmpty)
-            return 0;
-
         var ffiOrigin = ToVec2(origin);
         var ffiDir = ToVec2(direction);
         Span<FfiRaycastHit2D> ffiHits =
@@ -186,7 +186,7 @@ public static class Physics2D
         for (int i = 0; i < written; i++)
             hits[i] = ToPhysicsHit(ffiHits[i]);
 
-        return written;
+        return count;
     }
 
     // -- Shapecast --------------------------------------------------------
@@ -388,7 +388,7 @@ public static class Physics2D
                 (nint)(&push)
             );
         }
-        PhysicsGuards.ThrowIfFailed(status, nameof(Depenetration));
+        PhysicsGuards.ThrowIfFailed(status, nameof(Depenetration), PhysicsException.From);
         return new Vector2(push.X, push.Y);
     }
 
@@ -407,7 +407,11 @@ public static class Physics2D
         Vector2 center,
         float radius,
         PhysicsQueryFilter2D query = default
-    ) => OverlapArray(capacity => RawOverlapCircle(worldId, center, radius, ToFfiQuery(query), capacity));
+    ) =>
+        OverlapArray(
+            (int capacity, out int total) =>
+                RawOverlapCircle(worldId, center, radius, ToFfiQuery(query), capacity, out total)
+        );
 
     /// <summary>Find all entities whose colliders overlap a (rotated) box (default world).</summary>
     public static PhysicsOverlap2D[] OverlapBox(
@@ -424,7 +428,11 @@ public static class Physics2D
         Vector2 halfExtents,
         float angle = 0f,
         PhysicsQueryFilter2D query = default
-    ) => OverlapArray(capacity => RawOverlapBox(worldId, center, halfExtents, angle, ToFfiQuery(query), capacity));
+    ) =>
+        OverlapArray(
+            (int capacity, out int total) =>
+                RawOverlapBox(worldId, center, halfExtents, angle, ToFfiQuery(query), capacity, out total)
+        );
 
     /// <summary>Find all entities whose colliders contain the given 2D point (default world).</summary>
     public static PhysicsOverlap2D[] PointInside(Vector2 point, PhysicsQueryFilter2D query = default) =>
@@ -432,7 +440,9 @@ public static class Physics2D
 
     /// <summary>Find all entities whose colliders contain the given 2D point in a specific world.</summary>
     public static PhysicsOverlap2D[] PointInside(uint worldId, Vector2 point, PhysicsQueryFilter2D query = default) =>
-        OverlapArray(capacity => RawPointInside(worldId, point, ToFfiQuery(query), capacity));
+        OverlapArray(
+            (int capacity, out int total) => RawPointInside(worldId, point, ToFfiQuery(query), capacity, out total)
+        );
 
     /// <summary>Return true when any collider overlaps a circle in the default world.</summary>
     public static bool CheckCircle(Vector2 center, float radius, PhysicsQueryFilter2D query = default) =>
@@ -440,7 +450,7 @@ public static class Physics2D
 
     /// <summary>Return true when any collider overlaps a circle in a specific world.</summary>
     public static bool CheckCircle(uint worldId, Vector2 center, float radius, PhysicsQueryFilter2D query = default) =>
-        RawOverlapCircle(worldId, center, radius, ToFfiQuery(query), capacity: 1).Length > 0;
+        RawOverlapCircle(worldId, center, radius, ToFfiQuery(query), capacity: 1, out _).Length > 0;
 
     /// <summary>Return true when any collider overlaps a rotated box in the default world.</summary>
     public static bool CheckBox(
@@ -457,7 +467,7 @@ public static class Physics2D
         Vector2 halfExtents,
         float angle = 0f,
         PhysicsQueryFilter2D query = default
-    ) => RawOverlapBox(worldId, center, halfExtents, angle, ToFfiQuery(query), capacity: 1).Length > 0;
+    ) => RawOverlapBox(worldId, center, halfExtents, angle, ToFfiQuery(query), capacity: 1, out _).Length > 0;
 
     /// <summary>Return true when any collider contains the point in the default world.</summary>
     public static bool CheckPoint(Vector2 point, PhysicsQueryFilter2D query = default) =>
@@ -465,9 +475,10 @@ public static class Physics2D
 
     /// <summary>Return true when any collider contains the point in a specific world.</summary>
     public static bool CheckPoint(uint worldId, Vector2 point, PhysicsQueryFilter2D query = default) =>
-        RawPointInside(worldId, point, ToFfiQuery(query), capacity: 1).Length > 0;
+        RawPointInside(worldId, point, ToFfiQuery(query), capacity: 1, out _).Length > 0;
 
     /// <summary>Find circle overlaps in the default world and write them into a caller-provided span.</summary>
+    /// <returns>How many there are in total, which exceeds the span length when the span is too short.</returns>
     public static int OverlapCircle(
         Vector2 center,
         float radius,
@@ -476,15 +487,22 @@ public static class Physics2D
     ) => OverlapCircle(DefaultWorldId, center, radius, results, query);
 
     /// <summary>Find circle overlaps in a specific world and write them into a caller-provided span.</summary>
+    /// <returns>How many there are in total, which exceeds the span length when the span is too short.</returns>
     public static int OverlapCircle(
         uint worldId,
         Vector2 center,
         float radius,
         Span<PhysicsOverlap2D> results,
         PhysicsQueryFilter2D query = default
-    ) => FillOverlaps(results, RawOverlapCircle(worldId, center, radius, ToFfiQuery(query), results.Length));
+    ) =>
+        FillOverlaps(
+            results,
+            RawOverlapCircle(worldId, center, radius, ToFfiQuery(query), results.Length, out int total),
+            total
+        );
 
     /// <summary>Find box overlaps in the default world and write them into a caller-provided span.</summary>
+    /// <returns>How many there are in total, which exceeds the span length when the span is too short.</returns>
     public static int OverlapBox(
         Vector2 center,
         Vector2 halfExtents,
@@ -494,6 +512,7 @@ public static class Physics2D
     ) => OverlapBox(DefaultWorldId, center, halfExtents, results, angle, query);
 
     /// <summary>Find box overlaps in a specific world and write them into a caller-provided span.</summary>
+    /// <returns>How many there are in total, which exceeds the span length when the span is too short.</returns>
     public static int OverlapBox(
         uint worldId,
         Vector2 center,
@@ -501,11 +520,17 @@ public static class Physics2D
         Span<PhysicsOverlap2D> results,
         float angle = 0f,
         PhysicsQueryFilter2D query = default
-    ) => FillOverlaps(results, RawOverlapBox(worldId, center, halfExtents, angle, ToFfiQuery(query), results.Length));
+    ) =>
+        FillOverlaps(
+            results,
+            RawOverlapBox(worldId, center, halfExtents, angle, ToFfiQuery(query), results.Length, out int total),
+            total
+        );
 
     /// <summary>
     /// Find point-containing colliders in the default world and write them into a caller-provided span.
     /// </summary>
+    /// <returns>How many there are in total, which exceeds the span length when the span is too short.</returns>
     public static int PointInside(
         Vector2 point,
         Span<PhysicsOverlap2D> results,
@@ -515,12 +540,13 @@ public static class Physics2D
     /// <summary>
     /// Find point-containing colliders in a specific world and write them into a caller-provided span.
     /// </summary>
+    /// <returns>How many there are in total, which exceeds the span length when the span is too short.</returns>
     public static int PointInside(
         uint worldId,
         Vector2 point,
         Span<PhysicsOverlap2D> results,
         PhysicsQueryFilter2D query = default
-    ) => FillOverlaps(results, RawPointInside(worldId, point, ToFfiQuery(query), results.Length));
+    ) => FillOverlaps(results, RawPointInside(worldId, point, ToFfiQuery(query), results.Length, out int total), total);
 
     // -- Helpers ----------------------------------------------------------
 
@@ -529,19 +555,17 @@ public static class Physics2D
         Vector2 center,
         float radius,
         FfiPhysicsQuery2D query,
-        int capacity
+        int capacity,
+        out int total
     )
     {
         center = PhysicsGuards.RequireFinite(center, nameof(center));
         radius = PhysicsGuards.RequirePositive(radius, nameof(radius));
-        if (capacity <= 0)
-            return Array.Empty<Entity>();
-
         var ffiCenter = ToVec2(center);
         var entities = new Entity[capacity];
         fixed (Entity* ptr = entities)
         {
-            int count = NativeMethods.acacia_physics2d_overlap_circle(
+            total = NativeMethods.acacia_physics2d_overlap_circle(
                 worldId,
                 ffiCenter,
                 radius,
@@ -549,7 +573,7 @@ public static class Physics2D
                 (nint)ptr,
                 capacity
             );
-            int written = ClampNativeCount(count, entities.Length);
+            int written = ClampNativeCount(total, entities.Length);
             if (written < entities.Length)
                 Array.Resize(ref entities, written);
         }
@@ -562,21 +586,19 @@ public static class Physics2D
         Vector2 halfExtents,
         float angle,
         FfiPhysicsQuery2D query,
-        int capacity
+        int capacity,
+        out int total
     )
     {
         center = PhysicsGuards.RequireFinite(center, nameof(center));
         halfExtents = PhysicsGuards.RequirePositive(halfExtents, nameof(halfExtents));
         angle = PhysicsGuards.RequireFinite(angle, nameof(angle));
-        if (capacity <= 0)
-            return Array.Empty<Entity>();
-
         var ffiCenter = ToVec2(center);
         var ffiHalf = ToVec2(halfExtents);
         var entities = new Entity[capacity];
         fixed (Entity* ptr = entities)
         {
-            int count = NativeMethods.acacia_physics2d_overlap_box(
+            total = NativeMethods.acacia_physics2d_overlap_box(
                 worldId,
                 ffiCenter,
                 ffiHalf,
@@ -585,42 +607,48 @@ public static class Physics2D
                 (nint)ptr,
                 capacity
             );
-            int written = ClampNativeCount(count, entities.Length);
+            int written = ClampNativeCount(total, entities.Length);
             if (written < entities.Length)
                 Array.Resize(ref entities, written);
         }
         return entities;
     }
 
-    private static unsafe Entity[] RawPointInside(uint worldId, Vector2 point, FfiPhysicsQuery2D query, int capacity)
+    private static unsafe Entity[] RawPointInside(
+        uint worldId,
+        Vector2 point,
+        FfiPhysicsQuery2D query,
+        int capacity,
+        out int total
+    )
     {
         point = PhysicsGuards.RequireFinite(point, nameof(point));
-        if (capacity <= 0)
-            return Array.Empty<Entity>();
-
         var ffiPoint = ToVec2(point);
         var entities = new Entity[capacity];
         fixed (Entity* ptr = entities)
         {
-            int count = NativeMethods.acacia_physics2d_point_inside(worldId, ffiPoint, query, (nint)ptr, capacity);
-            int written = ClampNativeCount(count, entities.Length);
+            total = NativeMethods.acacia_physics2d_point_inside(worldId, ffiPoint, query, (nint)ptr, capacity);
+            int written = ClampNativeCount(total, entities.Length);
             if (written < entities.Length)
                 Array.Resize(ref entities, written);
         }
         return entities;
     }
 
-    private static PhysicsOverlap2D[] OverlapArray(Func<int, Entity[]> rawQuery)
+    /// <summary>Runs an overlap query into a buffer of <paramref name="capacity"/> and reports the total.</summary>
+    private delegate Entity[] RawOverlapQuery(int capacity, out int total);
+
+    private static PhysicsOverlap2D[] OverlapArray(RawOverlapQuery rawQuery)
     {
         int capacity = 16;
         Entity[] entities;
         do
         {
-            entities = rawQuery(capacity);
-            if (entities.Length < capacity)
+            entities = rawQuery(capacity, out int total);
+            if (total <= capacity)
                 break;
-            capacity = GrowQueryCapacity(capacity);
-        } while (capacity > 0);
+            capacity = total;
+        } while (true);
 
         if (entities.Length == 0)
             return Array.Empty<PhysicsOverlap2D>();
@@ -631,12 +659,12 @@ public static class Physics2D
         return overlaps;
     }
 
-    private static int FillOverlaps(Span<PhysicsOverlap2D> results, Entity[] entities)
+    private static int FillOverlaps(Span<PhysicsOverlap2D> results, Entity[] entities, int total)
     {
         int written = Math.Min(entities.Length, results.Length);
         for (int i = 0; i < written; i++)
             results[i] = new PhysicsOverlap2D(entities[i]);
-        return written;
+        return total;
     }
 
     private static FfiPhysicsQuery2D ToFfiQuery(PhysicsQueryFilter2D query)
@@ -674,11 +702,4 @@ public static class Physics2D
         PhysicsGuards.NormalizeMaxDistance(maxDistance, nameof(maxDistance));
 
     private static int ClampNativeCount(int count, int capacity) => Math.Clamp(count, 0, capacity);
-
-    private static int GrowQueryCapacity(int capacity)
-    {
-        if (capacity > int.MaxValue / 2)
-            throw new InvalidOperationException("Physics2D query result capacity exceeded Int32 range.");
-        return capacity * 2;
-    }
 }

@@ -32,28 +32,19 @@ fn flat_surface(size: f32) -> BakeSurface {
     let v1 = Vec3::new(size, 0.0, 0.0);
     let v2 = Vec3::new(size, 0.0, size);
     let v3 = Vec3::new(0.0, 0.0, size);
-    BakeSurface {
-        vertices: vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
+    BakeSurface::new(
+        vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
         // Upward-facing winding (right-handed, Y-up).
-        indices: vec![0, 2, 1, 0, 3, 2],
-        area_override: None,
-    }
+        vec![0, 2, 1, 0, 3, 2],
+    )
 }
 
 fn default_bake_settings() -> NavMeshBakeSettings3D {
-    NavMeshBakeSettings3D {
-        cell_size: 1.0,
-        cell_height: 0.2,
-        min_region_area: 4,
-        merge_region_area: 8,
-        max_edge_length: 12.0,
-        max_simplification_error: 1.3,
-        max_verts_per_poly: 6,
-        detail_sample_distance: 6.0,
-        detail_sample_max_error: 1.0,
-        bounds: None,
-        two_sided_surfaces: false,
-    }
+    NavMeshBakeSettings3D::default()
+        .with_cell_size(1.0)
+        .unwrap()
+        .with_min_region_area(4)
+        .with_merge_region_area(8)
 }
 
 fn build_builder_with_flat_surface(size: f32) -> NavMeshBuilder3D {
@@ -285,12 +276,11 @@ fn bake_tiled_load_then_pathfind_matches_full_mesh() {
 fn bake_tiled_obstacle_at_tile_seam_allows_diagonal_path() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_surface(64.0));
-    builder.add_obstacle(BakeObstacle {
-        shape: ObstacleShape3D::Box {
-            half_extents: Vector3::new(2.0, 2.0, 2.0),
-        },
-        transform: (Vector3::new(32.0, 1.0, 32.0), Quaternion::IDENTITY),
-    });
+    builder.add_obstacle(BakeObstacle::new(
+        ObstacleShape3D::box_shape(Vector3::new(2.0, 2.0, 2.0)),
+        Vector3::new(32.0, 1.0, 32.0),
+        Quaternion::IDENTITY,
+    ));
     let agent = AgentType::default();
     let settings = default_bake_settings();
 
@@ -316,12 +306,11 @@ fn bake_tiled_obstacle_at_tile_seam_allows_diagonal_path() {
 fn bake_single_mesh_obstacle_at_seam_allows_diagonal_path() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_surface(64.0));
-    builder.add_obstacle(BakeObstacle {
-        shape: ObstacleShape3D::Box {
-            half_extents: Vector3::new(2.0, 2.0, 2.0),
-        },
-        transform: (Vector3::new(32.0, 1.0, 32.0), Quaternion::IDENTITY),
-    });
+    builder.add_obstacle(BakeObstacle::new(
+        ObstacleShape3D::box_shape(Vector3::new(2.0, 2.0, 2.0)),
+        Vector3::new(32.0, 1.0, 32.0),
+        Quaternion::IDENTITY,
+    ));
     let agent = AgentType::default();
     let settings = default_bake_settings();
 
@@ -387,12 +376,11 @@ fn bake_tiled_with_obstacle_splits_polygons_consistently() {
     // Place a 4x4m box (half_extents 2x2x2) straddling the tile boundary at
     // x=32, z=32. The boundary cuts through the obstacle, so any tile-aware
     // partition must agree on which polygons are carved across the seam.
-    builder.add_obstacle(BakeObstacle {
-        shape: ObstacleShape3D::Box {
-            half_extents: Vector3::new(2.0, 2.0, 2.0),
-        },
-        transform: (Vector3::new(32.0, 1.0, 32.0), Quaternion::IDENTITY),
-    });
+    builder.add_obstacle(BakeObstacle::new(
+        ObstacleShape3D::box_shape(Vector3::new(2.0, 2.0, 2.0)),
+        Vector3::new(32.0, 1.0, 32.0),
+        Quaternion::IDENTITY,
+    ));
 
     let agent = AgentType::default();
     let settings = default_bake_settings();
@@ -469,14 +457,12 @@ fn bake_tiled_with_area_modifier_preserves_area_ids() {
     builder.add_surface(flat_surface(64.0));
     // A "road" strip spanning the X axis at z in [30, 34]. Box half-extents
     // (32, 5, 2) centered at (32, 0, 32) covers that band.
-    builder.add_area_modifier(BakeAreaModifier {
-        area: NavAreaId(ROAD_AREA),
-        shape: AreaModifierShape::Box {
-            half_extents: Vector3::new(32.0, 5.0, 2.0),
-        },
-        transform_pos: Vector3::new(32.0, 0.0, 32.0),
-        transform_rot: Quaternion::IDENTITY,
-    });
+    builder.add_area_modifier(BakeAreaModifier::new(
+        NavAreaId::new(ROAD_AREA).unwrap(),
+        AreaModifierShape::box_shape(Vector3::new(32.0, 5.0, 2.0)),
+        Vector3::new(32.0, 0.0, 32.0),
+        Quaternion::IDENTITY,
+    ));
     let agent = AgentType::default();
     let settings = default_bake_settings();
 
@@ -514,10 +500,13 @@ fn bake_tiled_with_off_mesh_link_assigns_to_tile() {
         builder.add_off_mesh_link(
             OffMeshLink::default()
                 .with_start(Vector3::new(4.0, 0.0, 4.0))
+                .unwrap()
                 .with_end(Vector3::new(8.0, 0.0, 8.0))
+                .unwrap()
                 .with_bidirectional(true)
-                .with_area(NavAreaId(2))
+                .with_area(NavAreaId::JUMP)
                 .with_width(1.0)
+                .unwrap()
                 .with_tag(String::new()),
         );
         let agent = AgentType::default();
@@ -559,10 +548,13 @@ fn bake_tiled_with_off_mesh_link_assigns_to_tile() {
         builder.add_off_mesh_link(
             OffMeshLink::default()
                 .with_start(Vector3::new(28.0, 0.0, 16.0))
+                .unwrap()
                 .with_end(Vector3::new(36.0, 0.0, 16.0))
+                .unwrap()
                 .with_bidirectional(false)
-                .with_area(NavAreaId(2))
+                .with_area(NavAreaId::JUMP)
                 .with_width(1.0)
+                .unwrap()
                 .with_tag(String::new()),
         );
         let agent = AgentType::default();

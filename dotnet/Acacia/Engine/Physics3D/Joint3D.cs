@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Physics;
 
 namespace Acacia.Engine.Physics3D;
 
@@ -140,9 +141,15 @@ public sealed partial class Joint3D : Component3D
             NativeMethods.acacia_joint3d_set,
             "Failed to read Joint3D",
             "Failed to write Joint3D",
-            update
+            update,
+            JointException.From
         );
 
     private FfiJoint3D ReadJoint() =>
-        PhysicsGuards.ReadNativeStruct<FfiJoint3D>(Entity, NativeMethods.acacia_joint3d_get, "Failed to read Joint3D");
+        PhysicsGuards.ReadNativeStruct<FfiJoint3D>(
+            Entity,
+            NativeMethods.acacia_joint3d_get,
+            "Failed to read Joint3D",
+            JointException.From
+        );
 }

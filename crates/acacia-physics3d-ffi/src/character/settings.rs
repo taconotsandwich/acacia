@@ -1,4 +1,8 @@
 use acacia_core::Entity;
+use acacia_physics_core::engine::{
+    apply_set_skin_width, apply_set_slope_limit, apply_set_step_height, check_skin_width, check_slope_limit,
+    check_step_height,
+};
 use acacia_physics3d::CharacterController3D;
 use acacia_scripting_core::checked_write;
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -11,14 +15,12 @@ const MISSING_CONTROLLER: &str = "entity has no CharacterController3D";
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller3d_set_skin_width(entity: FfiEntity, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        checked_write::write_component::<CharacterController3D, _, &'static str>(
+        checked_write::write_component(
             Entity::from(entity),
             CHARACTER_CONTROLLER_3D_OVERLAY_KEY,
             MISSING_CONTROLLER,
-            |_| Ok(value),
-            |cc, val| {
-                cc.skin_width = val;
-            },
+            |_: &CharacterController3D| check_skin_width(value),
+            apply_set_skin_width,
         )
     })
 }
@@ -28,14 +30,12 @@ pub extern "C" fn acacia_character_controller3d_set_skin_width(entity: FfiEntity
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller3d_set_slope_limit(entity: FfiEntity, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        checked_write::write_component::<CharacterController3D, _, &'static str>(
+        checked_write::write_component(
             Entity::from(entity),
             CHARACTER_CONTROLLER_3D_OVERLAY_KEY,
             MISSING_CONTROLLER,
-            |_| Ok(value),
-            |cc, val| {
-                cc.slope_limit = val;
-            },
+            |_: &CharacterController3D| check_slope_limit(value),
+            apply_set_slope_limit,
         )
     })
 }
@@ -45,14 +45,12 @@ pub extern "C" fn acacia_character_controller3d_set_slope_limit(entity: FfiEntit
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller3d_set_step_height(entity: FfiEntity, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        checked_write::write_component::<CharacterController3D, _, &'static str>(
+        checked_write::write_component(
             Entity::from(entity),
             CHARACTER_CONTROLLER_3D_OVERLAY_KEY,
             MISSING_CONTROLLER,
-            |_| Ok(value),
-            |cc, val| {
-                cc.step_height = val;
-            },
+            |_: &CharacterController3D| check_step_height(value),
+            apply_set_step_height,
         )
     })
 }

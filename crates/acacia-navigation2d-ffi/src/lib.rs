@@ -1,19 +1,28 @@
 mod agent;
 pub use agent::{
-    acacia_nav_agent2d_get_desired_velocity, acacia_nav_agent2d_get_destination, acacia_nav_agent2d_get_path,
-    acacia_nav_agent2d_get_path_generation, acacia_nav_agent2d_get_velocity, acacia_nav_agent2d_has_path,
-    acacia_nav_agent2d_has_reached, acacia_nav_agent2d_move_by, acacia_nav_agent2d_path_pending,
-    acacia_nav_agent2d_remaining_distance, acacia_nav_agent2d_reset_path, acacia_nav_agent2d_set_destination,
-    acacia_nav_agent2d_warp,
+    acacia_nav_agent2d_get, acacia_nav_agent2d_get_desired_velocity, acacia_nav_agent2d_get_destination,
+    acacia_nav_agent2d_get_path, acacia_nav_agent2d_get_path_generation, acacia_nav_agent2d_get_velocity,
+    acacia_nav_agent2d_has_path, acacia_nav_agent2d_has_reached, acacia_nav_agent2d_move_by,
+    acacia_nav_agent2d_path_pending, acacia_nav_agent2d_remaining_distance, acacia_nav_agent2d_reset_path,
+    acacia_nav_agent2d_set, acacia_nav_agent2d_set_destination, acacia_nav_agent2d_warp,
 };
 
 mod component_probe;
 
+mod obstacle;
+pub use obstacle::{FfiNavMeshObstacle2D, acacia_nav_obstacle2d_get, acacia_nav_obstacle2d_set};
+
+mod surface;
+pub use surface::{
+    acacia_nav_surface2d_get, acacia_nav_surface2d_get_agent_types, acacia_nav_surface2d_get_outline,
+    acacia_nav_surface2d_set, acacia_nav_surface2d_set_agent_types, acacia_nav_surface2d_set_outline,
+};
+
 mod query;
 pub use query::{
-    FfiNavMeshHit2D, acacia_nav2d_find_path, acacia_nav2d_find_path_async, acacia_nav2d_is_reachable,
-    acacia_nav2d_path_handle_destroy, acacia_nav2d_path_handle_is_complete, acacia_nav2d_path_handle_try_take,
-    acacia_nav2d_raycast, acacia_nav2d_sample_position,
+    FfiNavMeshHit2D, FfiNavRaycastHit2D, acacia_nav2d_find_path, acacia_nav2d_find_path_async,
+    acacia_nav2d_is_reachable, acacia_nav2d_path_handle_destroy, acacia_nav2d_path_handle_is_complete,
+    acacia_nav2d_path_handle_try_take, acacia_nav2d_raycast, acacia_nav2d_sample_position,
 };
 
 mod builder;
@@ -36,6 +45,16 @@ pub fn register() {
 acacia_scripting_core::domain_ffi_exports! {
     domain: "acacia-navigation2d-ffi",
     exports: [
+        acacia_nav_agent2d_get,
+        acacia_nav_agent2d_set,
+        acacia_nav_obstacle2d_get,
+        acacia_nav_obstacle2d_set,
+        acacia_nav_surface2d_get,
+        acacia_nav_surface2d_set,
+        acacia_nav_surface2d_get_agent_types,
+        acacia_nav_surface2d_set_agent_types,
+        acacia_nav_surface2d_get_outline,
+        acacia_nav_surface2d_set_outline,
         acacia_nav_agent2d_set_destination,
         acacia_nav_agent2d_reset_path,
         acacia_nav_agent2d_move_by,

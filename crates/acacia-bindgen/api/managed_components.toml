@@ -486,3 +486,9 @@ id = 100
 name = "GizmoRenderer3D"
 enableable = true
 csharp_type = "global::Acacia.Engine.Gizmos.GizmoRenderer3D"
+
+[[managed_components]]
+id = 101
+name = "OffMeshLink"
+enableable = false
+csharp_type = "global::Acacia.Engine.Navigation3D.OffMeshLink"

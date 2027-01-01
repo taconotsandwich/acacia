@@ -81,7 +81,7 @@ fn l_shape_mesh() -> NavMesh3D {
         ),
     ];
     let area_ids = vec![AREA_WALKABLE; 4];
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh

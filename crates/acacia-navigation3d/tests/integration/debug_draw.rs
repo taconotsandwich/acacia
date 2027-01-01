@@ -64,7 +64,7 @@ fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
     }
 
     let bvh = NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     mesh.set_for_test(vertices, polys, areas, bvh);
     mesh
 }
@@ -99,7 +99,7 @@ fn make_test_app() -> App {
 
 fn install_nav(app: &mut App, mesh: NavMesh3D) {
     let mut nav = app.world.resource_mut::<NavigationWorld3D>();
-    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), mesh);
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId::new(0), mesh);
 }
 
 fn enable_debug(app: &mut App, flags: NavDebugFlags) {
@@ -158,10 +158,13 @@ fn debug_system_with_off_mesh_links_pushes_arcs() {
     mesh.push_off_mesh_link(
         OffMeshLink::default()
             .with_start(Vector3::new(1.0, 0.0, 1.0))
+            .unwrap()
             .with_end(Vector3::new(3.0, 0.0, 3.0))
+            .unwrap()
             .with_bidirectional(true)
-            .with_area(NavAreaId(2))
+            .with_area(NavAreaId::JUMP)
             .with_width(0.5)
+            .unwrap()
             .with_tag("jump".to_string()),
     );
     install_nav(&mut app, mesh);
@@ -184,10 +187,10 @@ fn debug_system_with_agent_paths_pushes_lines() {
     enable_debug(&mut app, NavDebugFlags::AGENT_PATHS);
 
     let mut agent = NavMeshAgent3D::default();
-    agent.set_speed(3.0);
+    agent.set_speed(3.0).unwrap();
     agent.set_avoidance_enabled(false);
-    agent.set_acceleration(100.0);
-    agent.set_destination(Vector3::new(15.0, 0.0, 15.0));
+    agent.set_acceleration(100.0).unwrap();
+    agent.set_destination(Vector3::new(15.0, 0.0, 15.0)).unwrap();
     spawn_agent(&mut app, Vec3::new(2.0, 0.0, 2.0), agent);
 
     // First tick: agent computes the path (FixedUpdate before PreRender)

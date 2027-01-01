@@ -61,6 +61,7 @@ pub mod mesh;
 mod partition;
 mod path;
 pub mod query;
+mod raycast;
 mod tile_bvh;
 
 pub use coord::TileCoord;

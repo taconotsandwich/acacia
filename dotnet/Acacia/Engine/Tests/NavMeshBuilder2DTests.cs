@@ -10,27 +10,11 @@ public class NavMeshBuilder2DTests
     private static readonly Vector2[] Room = [Vector2.Zero, new(12f, 0f), new(12f, 12f), new(0f, 12f)];
 
     [Fact]
-    public void Outline_CopiesInputAndOutputAndRejectsNonFinitePoints()
-    {
-        var surface = new NavMeshSurface2D(default);
-        Vector2[] input = [Vector2.Zero, Vector2.UnitX, Vector2.UnitY];
-        surface.Outline = input;
-        input[0] = Vector2.One;
-        Assert.Equal(Vector2.Zero, surface.Outline[0]);
-        Vector2[] output = surface.Outline;
-        output[1] = Vector2.One;
-        Assert.Equal(Vector2.UnitX, surface.Outline[1]);
-        Assert.Throws<ArgumentNullException>(() => surface.Outline = null!);
-        Assert.Throws<ArgumentOutOfRangeException>(() => surface.Outline = [new(float.NaN, 0f)]);
-    }
-
-    [Fact]
     public void Builder_ValidatesInputsAndEveryDisposedOperation()
     {
-        Assert.Equal((byte)6, NavMeshBakeSettings2D.Default.MaxVertsPerPoly);
+        Assert.Equal(6, NavMeshBakeSettings2D.Default.MaxVertsPerPoly);
         var builder = new NavMeshBuilder2D();
         Assert.Throws<ArgumentException>(() => builder.AddOutline([]));
-        Assert.Throws<ArgumentOutOfRangeException>(() => builder.AddOutline(Room, new NavAreaId(64)));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             builder.AddOutline([Vector2.Zero, Vector2.One, new(float.NaN, 1f)])
         );
@@ -39,7 +23,6 @@ public class NavMeshBuilder2DTests
         Assert.Throws<ArgumentOutOfRangeException>(() => builder.AddObstacleBox(Vector2.Zero, Vector2.One, float.NaN));
         Assert.Throws<ArgumentException>(() => builder.AddObstaclePolygon([Vector2.Zero, Vector2.One]));
         Assert.Throws<ArgumentException>(() => builder.AddObstaclePolyline([Vector2.Zero]));
-        Assert.Throws<ArgumentOutOfRangeException>(() => builder.Bake(default, default));
         builder.Dispose();
         builder.Dispose();
         Assert.Throws<ObjectDisposedException>(() => builder.AddOutline(Room));

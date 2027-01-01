@@ -30,7 +30,7 @@ fn splits_thin_polygon_with_many_t_junctions_far_from_origin_without_steiner_ver
     }
 
     let input_vertices: Vec<Vec2> = polygons.iter().flat_map(|(pts, _)| pts.iter().copied()).collect();
-    let mesh = build_mesh(NavAgentTypeId(0), polygons, 6).expect("thin polygon with seam splits cleanly");
+    let mesh = build_mesh(NavAgentTypeId::new(0), polygons, 6).expect("thin polygon with seam splits cleanly");
 
     assert!(mesh.polygons().iter().all(|poly| poly.vertex_indices.len() <= 6));
     assert!(
@@ -71,12 +71,12 @@ fn balanced_chord_split_minimizes_pieces_and_respects_max_verts() {
         ));
     }
 
-    let mesh_six = build_mesh(NavAgentTypeId(0), polygons.clone(), 6).expect("8-gon splits at cap 6");
+    let mesh_six = build_mesh(NavAgentTypeId::new(0), polygons.clone(), 6).expect("8-gon splits at cap 6");
     let area_zero_six = mesh_six.polygons().iter().filter(|poly| poly.area == 0).count();
     assert_eq!(area_zero_six, 2, "8-gon at max_verts=6 splits into two 5-gons");
     assert!(mesh_six.polygons().iter().all(|poly| poly.vertex_indices.len() <= 6));
 
-    let mesh_tri = build_mesh(NavAgentTypeId(0), polygons, 3).expect("splits down to triangles");
+    let mesh_tri = build_mesh(NavAgentTypeId::new(0), polygons, 3).expect("splits down to triangles");
     assert!(mesh_tri.polygons().iter().all(|poly| poly.vertex_indices.len() == 3));
     let area_zero_tri = mesh_tri.polygons().iter().filter(|poly| poly.area == 0).count();
     assert_eq!(area_zero_tri, 6, "8-gon triangulates into n - 2 = 6 triangles");
@@ -90,7 +90,7 @@ fn balanced_chord_split_minimizes_pieces_and_respects_max_verts() {
         Vec2::new(1.0, 2.0),
         Vec2::new(0.0, 1.0),
     ];
-    let hex_mesh = build_mesh(NavAgentTypeId(0), vec![(hexagon, 0)], 6).expect("6-gon fits max_verts=6");
+    let hex_mesh = build_mesh(NavAgentTypeId::new(0), vec![(hexagon, 0)], 6).expect("6-gon fits max_verts=6");
     assert_eq!(hex_mesh.polygons().len(), 1);
 
     // Triangle with collinear T-junctions on its closing edge so start = 0 has
@@ -109,7 +109,7 @@ fn balanced_chord_split_minimizes_pieces_and_respects_max_verts() {
             3,
         ));
     }
-    let right_zero_mesh = build_mesh(NavAgentTypeId(0), right_zero, 4).expect("skips zero-area right half");
+    let right_zero_mesh = build_mesh(NavAgentTypeId::new(0), right_zero, 4).expect("skips zero-area right half");
     assert!(
         right_zero_mesh
             .polygons()
@@ -127,7 +127,7 @@ fn degenerate_boundary_exceeding_cap_is_rejected_without_looping() {
         Vec2::new(3.0, 0.0),
     ];
     assert_eq!(
-        build_mesh(NavAgentTypeId(0), vec![(degenerate, 0)], 3).err(),
+        build_mesh(NavAgentTypeId::new(0), vec![(degenerate, 0)], 3).err(),
         Some(BakeError2D::InvalidPolygon { index: 0 })
     );
 }
@@ -148,7 +148,7 @@ fn seam_vertices_on_vertical_and_right_to_left_edges_join_the_polygons_beside_th
         (square(Vec2::new(1.0, 2.0), Vec2::new(2.0, 4.0)), 3),
     ];
 
-    let mesh = build_mesh(NavAgentTypeId(0), polygons, 6).expect("the squares form a mesh");
+    let mesh = build_mesh(NavAgentTypeId::new(0), polygons, 6).expect("the squares form a mesh");
 
     let middle = mesh
         .polygons()

@@ -1,9 +1,9 @@
 use acacia_core::Vector3;
-use acacia_ecs::World;
+use acacia_ecs::{PhysicsLayerMask, World};
 use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_physics3d::engine::resolve_query_filter_3d;
 use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
-use acacia_physics3d::{PhysicsHit3D, PhysicsLayerMask, PhysicsSettings3D};
+use acacia_physics3d::{PhysicsHit3D, PhysicsSettings3D};
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::validation::{invalid_arg, require_finite_vec3};
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, checked_write, report};
@@ -28,17 +28,15 @@ fn validate_query(query: FfiPhysicsQueryFfi) -> Result<(), StatusCode> {
 }
 
 fn physics_query_filter(world: &World, query: FfiPhysicsQueryFfi) -> Result<PhysicsQueryFilter3D, StatusCode> {
-    let layers = if query.layer_mask == u32::MAX {
-        None
-    } else {
-        Some(PhysicsLayerMask::new(query.layer_mask))
-    };
-    let filter = PhysicsQueryFilter3D {
-        layers,
-        trigger_mode: trigger_mode_from_ffi(query.trigger_mode)?,
-        hit_backfaces: query.hit_backfaces != 0,
-        ignore: (query.has_ignore != 0).then(|| FfiEntity(query.ignore_entity).into()),
-    };
+    let mut filter = PhysicsQueryFilter3D::default()
+        .with_trigger_mode(trigger_mode_from_ffi(query.trigger_mode)?)
+        .with_hit_backfaces(query.hit_backfaces != 0);
+    if query.layer_mask != u32::MAX {
+        filter.layers = Some(PhysicsLayerMask::new(query.layer_mask));
+    }
+    if query.has_ignore != 0 {
+        filter.ignore = Some(FfiEntity(query.ignore_entity).into());
+    }
     let settings = world.get_resource::<PhysicsSettings3D>();
     Ok(resolve_query_filter_3d(filter, settings.as_deref()))
 }

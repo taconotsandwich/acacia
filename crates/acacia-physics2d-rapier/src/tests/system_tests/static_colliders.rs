@@ -17,9 +17,9 @@ fn make_app() -> App {
 }
 
 fn thin_box() -> Collider2D {
-    Collider2D::default().with_shape(ColliderShape2D::Box {
-        half_extents: Vector2::new(0.5, 0.1),
-    })
+    Collider2D::default()
+        .with_shape(ColliderShape2D::box_shape(Vector2::new(0.5, 0.1)))
+        .unwrap()
 }
 
 fn local_transform(position: Vector2) -> Transform2D {

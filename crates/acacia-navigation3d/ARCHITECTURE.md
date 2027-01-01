@@ -29,15 +29,16 @@ Package: `acacia-navigation3d`. Zone: runtime.
 | `bake` | `NavMeshBuilder3D`, `NavMeshBakeSettings3D`, `BakeError3D`, `BakeHandle`, `TiledBakeOutput`, progress through `BakeStage`, `BakeProgress` and `BakeProgressCallback`; the stage modules, incremental rebakes and runtime carving |
 | `nav_mesh`, `bvh`, `cluster` | `NavMesh3D`, `NavMeshPolygon3D` and `NavMeshStats3D`; `NavBvh`, the polygon BVH; the cluster index for hierarchical search |
 | `pathfind` | The hierarchical corridor search, flat A* and funnel smoothing |
-| `query` | `NavMeshQuery3D`, `NavMeshHit3D`, `NavMeshRaycastResult3D` |
+| `query` | `NavMeshQuery3D`, `NavMeshHit3D`, `NavRaycastHit3D` |
 | `resources` | `NavigationWorld3D`, `Avoidance3D`, `PathHandle3D`, `bake_all_from_world` |
 | `serialize` | `read_nav_mesh` and `write_nav_mesh` for the ANAV format (`MAGIC`, `NAVIGATION_MESH_VERSION`) |
-| `tiled`, `tiled_streaming` | `TileCoord`, `format` (`NavMeshTile`, `read_tile`, `write_tile`), `mesh::TiledNavMesh`, `query::TiledNavMeshQuery`, `path`, `partition`, `tile_bvh`; `TileSource`, `FilesystemTileSource`, `TileStreamingPolicy`, `TileRetryPolicy` |
+| `tiled`, `tiled_streaming` | `TileCoord`, `format` (`NavMeshTile`, `read_tile`, `write_tile`), `mesh::TiledNavMesh`, `query::TiledNavMeshQuery` and its `TiledNavMeshHit`, `raycast`, `path`, `partition`, `tile_bvh`; `TileSource`, `FilesystemTileSource`, `TileStreamingPolicy`, `TileRetryPolicy` |
 | `obstacle`, `off_mesh_link`, `events` | `ObstacleShape3D`, `ObstacleVolume`, `NavigationObstacleObservations`; `OffMeshLink`; `OffMeshLinkTraversal` |
 | `components`, `source`, `node_descriptors`, `settings` | The four node components, `NavMeshSource3D`, the five descriptor functions, `NavigationSettings3D` (`auto_bake`, `bake`) |
 | `systems`, `runtime` | Async revision-driven auto bake, area-cost sync, obstacles, agents, RVO, debug draw, empty-surface warn-once (`CHECK_EMPTY_NAV_SURFACES_3D_SET`); installing the world once per app |
+| `warp` | `NavMeshAgent3D::warp`: the nearest walkable point, the teleport of the node and the cleared path |
 | `plugin` | `NavigationPlugin3D`, `register_navigation_3d_components`, `register_navigation_3d_node_descriptors` |
-| `src/engine.rs` | Engine-internal APIs for `NavigationWorld3D`, `NavMeshBuilder3D`, `NavMeshTile`, `TiledNavMesh`, `owning_nav_surface_3d` and pending-source tracking |
+| `src/engine.rs` | Engine-internal APIs for `NavigationWorld3D`, `NavMeshBuilder3D`, `NavMeshTile`, `TiledNavMesh`, `owning_nav_surface_3d`, pending-source tracking and the two halves of a warp the C ABI defers |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -94,13 +95,14 @@ Package: `acacia-navigation3d`. Zone: runtime.
    Carving subtracts each footprint, grown by the agent radius, from the
    base polygons it overlaps in XZ and height, and rebuilds adjacency.
 5. `find_path`, and `find_path_async` on the world's `WorkerPool`, use the
-   tiled navmesh when one is registered for the agent type. `raycast`
-   traces the single mesh and reports where the segment leaves it.
+   tiled navmesh when one is registered for the agent type, and so does
+   `raycast`, which ends at an unloaded tile. `raycast` answers `None` only
+   when the whole way is walkable. A `TiledNavMeshQuery` starts with the
+   area costs it is given and keeps its own from then on.
 6. A failed bake in `bake_all_from_config` leaves the loaded navmesh in
    place. An empty agent type list in the config bakes every type the
    world knows.
-7. `TileSource` returns a boxed future, so sources stay object-safe and
-   shareable. Past the tile budget, streaming evicts the least recently
+7. `TileSource` returns a boxed future, so sources stay object-safe. Past the tile budget, streaming evicts the least recently
    used tiles outside the prefetch radius, ordered by a counter, not by
    clock time.
 8. An agent reaching an off-mesh link stops, sends

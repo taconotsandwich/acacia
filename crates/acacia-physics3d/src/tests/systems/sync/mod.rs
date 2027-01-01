@@ -12,7 +12,9 @@ use crate::{Collider3D, PhysicsSettings3D, PhysicsWorld3D, Rigidbody3D};
 type SyncedColliders = Vec<(Entity, Option<Collider3D>)>;
 
 /// The filter a test gives a collider after adding it, a layer of its own.
-const CHANGED_FILTER: CollisionFilter = CollisionFilter { membership: 4, mask: 2 };
+fn changed_filter() -> CollisionFilter {
+    CollisionFilter::new(4, 2)
+}
 
 /// A placed collider whose filter was written after it was added, so the
 /// sync sees a changed collider.
@@ -30,7 +32,7 @@ fn spawn_changed_collider(world: &mut World) -> Entity {
     world
         .get_component_mut::<Collider3D>(entity)
         .expect("the collider was just added")
-        .set_filter(CHANGED_FILTER);
+        .set_filter(changed_filter());
     entity
 }
 
@@ -78,7 +80,7 @@ fn the_sync_of_a_body_hands_over_the_collider_it_just_rebuilt() {
 
     assert_eq!(
         synced,
-        [(body, Some(Collider3D::default().with_filter(CHANGED_FILTER)))],
+        [(body, Some(Collider3D::default().with_filter(changed_filter())))],
         "the backend takes the collision groups of a body's collider from the collider the sync hands it"
     );
 }
@@ -89,7 +91,7 @@ fn the_sync_of_a_bare_collider_hands_over_the_collider_it_just_rebuilt() {
 
     assert_eq!(
         synced,
-        [(bare_collider, Some(Collider3D::default().with_filter(CHANGED_FILTER)))],
+        [(bare_collider, Some(Collider3D::default().with_filter(changed_filter())))],
         "the backend takes the collision groups of a bare collider from the collider the sync hands it"
     );
 }

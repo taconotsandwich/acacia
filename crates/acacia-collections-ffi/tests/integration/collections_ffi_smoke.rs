@@ -503,7 +503,11 @@ fn spatial_map_2d_round_trip_counts_every_match() {
         let n = acacia_collections_spatial_map2d_query_circle(map, Vector2::splat(30.0), 1.0, circle.as_mut_ptr(), 4);
         assert_eq!(&circle[..n as usize], &[30]);
 
-        acacia_collections_spatial_map2d_update(map, origin, unit_rect_at(Vector2::new(-30.0, 0.0)));
+        assert!(acacia_collections_spatial_map2d_update(
+            map,
+            origin,
+            unit_rect_at(Vector2::new(-30.0, 0.0))
+        ));
         let n =
             acacia_collections_spatial_map2d_query_circle(map, Vector2::new(-30.0, 0.0), 0.25, circle.as_mut_ptr(), 4);
         assert_eq!(&circle[..n as usize], &[10]);
@@ -807,7 +811,11 @@ fn bvh_tree_2d_round_trip_counts_every_match() {
             (3, Vector2::new(9.0, 1.0), 5.0)
         );
 
-        acacia_collections_bvh_tree2d_update(tree, handle, unit_rect_at(Vector2::new(0.0, 20.0)));
+        assert!(acacia_collections_bvh_tree2d_update(
+            tree,
+            handle,
+            unit_rect_at(Vector2::new(0.0, 20.0))
+        ));
         let n = acacia_collections_bvh_tree2d_query_point(tree, Vector2::new(0.0, 20.0), buf.as_mut_ptr(), 4);
         assert_eq!((n, buf[0]), (1, 3));
         let mut removed = 0u64;

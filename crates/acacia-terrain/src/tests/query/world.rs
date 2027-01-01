@@ -700,10 +700,7 @@ fn terrain_surface_normal_is_continuous_across_tile_border() {
         collision_resolution: 0,
         friction: 1.0,
         restitution: 0.0,
-        collision_filter: acacia_ecs::CollisionFilter {
-            membership: u32::MAX,
-            mask: u32::MAX,
-        },
+        collision_filter: acacia_ecs::CollisionFilter::new(u32::MAX, u32::MAX),
         tiles: BTreeMap::new(),
     });
     let data_handle = Handle::<TerrainData>::new(AssetId::new());

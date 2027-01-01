@@ -16,7 +16,7 @@ use acacia_app::{App, DefaultPlugins, Time};
 use acacia_benchmark_support::{Instructions, criterion_parameterized_cases};
 use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, FixedTimestep, Transform2D};
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
-use acacia_navigation::area::{AREA_WALKABLE, NavAreaId};
+use acacia_navigation::area::NavAreaId;
 use acacia_navigation2d::{
     Avoidance2D, NavMeshAgent2D, NavMeshBakeSettings2D, NavMeshBuilder2D, NavMeshObstacle2D, NavMeshSurface2D,
     NavigationPlugin2D, NavigationWorld2D, ObstacleShape2D, engine,
@@ -25,9 +25,11 @@ use acacia_node::NodePlugin;
 use criterion::{Criterion, criterion_main};
 use glam::Vec2;
 
-const AGENT: NavAgentTypeId = NavAgentTypeId(0);
+const AGENT: NavAgentTypeId = NavAgentTypeId::new(0);
 /// The area of the roads, which a game makes cheaper to walk.
-const ROAD: NavAreaId = NavAreaId(3);
+fn road_area() -> NavAreaId {
+    NavAreaId::new(3).unwrap()
+}
 /// The side of a cell of the level, with an obstacle at its middle.
 const CELL: f32 = 10.0;
 /// Fixed steps a frame case counts.
@@ -84,9 +86,9 @@ impl Level {
 
     fn builder(self) -> NavMeshBuilder2D {
         let mut builder = NavMeshBuilder2D::new();
-        builder.add_outline(script_slice(&self.floor()), NavAreaId(AREA_WALKABLE));
+        builder.add_outline(script_slice(&self.floor()), NavAreaId::WALKABLE);
         for road in self.roads() {
-            builder.add_outline(script_slice(&road), ROAD);
+            builder.add_outline(script_slice(&road), road_area());
         }
         for index in 0..self.obstacle_count() {
             let at = self.obstacle_position(index);
@@ -127,28 +129,31 @@ impl Game {
                 .with_area_override(Some(area));
             app.world.insert(entity, surface);
         };
-        surface(level.floor().to_script(), NavAreaId(AREA_WALKABLE));
+        surface(level.floor().to_script(), NavAreaId::WALKABLE);
         for road in level.roads() {
-            surface(road.to_script(), ROAD);
+            surface(road.to_script(), road_area());
         }
         let obstacles = (0..level.obstacle_count())
             .map(|index| {
                 // Only round obstacles carve in this number: the mesh that
                 // so many carved boxes leave is refused as invalid.
                 let shape = if index % 2 == 0 && !carve {
-                    ObstacleShape2D::Box {
-                        half_extents: Vector2::new(2.0, 1.0),
-                    }
+                    ObstacleShape2D::box_shape(Vector2::new(2.0, 1.0))
                 } else {
-                    ObstacleShape2D::Circle { radius: 1.5 }
+                    ObstacleShape2D::circle(1.5)
                 };
                 let entity = place(
                     &mut app,
                     level.obstacle_position(index),
                     Level::obstacle_rotation(index),
                 );
-                app.world
-                    .insert(entity, NavMeshObstacle2D::default().with_shape(shape).with_carve(carve));
+                app.world.insert(
+                    entity,
+                    NavMeshObstacle2D::default()
+                        .with_shape(shape)
+                        .unwrap()
+                        .with_carve(carve),
+                );
                 entity
             })
             .collect();
@@ -217,7 +222,7 @@ impl Game {
                 let mut agent = NavMeshAgent2D::default();
                 if walk {
                     let across = (position.x + level.size() / 2.0) % level.size();
-                    assert!(agent.set_destination(Vector2::new(across, position.y)));
+                    assert!(agent.set_destination(Vector2::new(across, position.y)).unwrap());
                 }
                 let entity = place(&mut self.app, position, 0.0);
                 self.app.world.insert(entity, agent);

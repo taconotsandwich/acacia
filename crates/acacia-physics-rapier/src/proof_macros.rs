@@ -7,22 +7,16 @@ macro_rules! define_rapier_group_proofs {
     ($collider_ty:ty, $fn_name:ident) => {
         #[kani::proof]
         fn contact_group_mapping() {
-            let a = acacia_ecs::CollisionFilter {
-                membership: kani::any(),
-                mask: kani::any(),
-            };
-            let b = acacia_ecs::CollisionFilter {
-                membership: kani::any(),
-                mask: kani::any(),
-            };
+            let a = acacia_ecs::CollisionFilter::new(kani::any::<u32>(), kani::any::<u32>());
+            let b = acacia_ecs::CollisionFilter::new(kani::any::<u32>(), kani::any::<u32>());
             let mut left_collider = <$collider_ty>::default();
             left_collider.set_filter(a);
             let mut right_collider = <$collider_ty>::default();
             right_collider.set_filter(b);
             let left = $fn_name(Some(&left_collider));
             let right = $fn_name(Some(&right_collider));
-            assert_eq!(left.memberships.bits(), a.membership);
-            assert_eq!(left.filter.bits(), a.mask);
+            assert_eq!(left.memberships.bits(), a.membership.value());
+            assert_eq!(left.filter.bits(), a.mask.value());
             assert_eq!(left.test(right), a.allows(b));
             let default = $fn_name(None);
             assert_eq!(default.memberships.bits(), 1);
@@ -39,15 +33,12 @@ macro_rules! define_rapier_query_proof {
         #[kani::proof]
         #[kani::unwind(9)]
         fn query_membership_predicate() {
-            let filter = acacia_ecs::CollisionFilter {
-                membership: kani::any(),
-                mask: kani::any(),
-            };
+            let filter = acacia_ecs::CollisionFilter::new(kani::any::<u32>(), kani::any::<u32>());
             let mask: u32 = kani::any();
             let query = ($make_query)(mask);
             let groups = InteractionGroups::new(
-                Group::from_bits_retain(filter.membership),
-                Group::from_bits_retain(filter.mask),
+                Group::from_bits_retain(filter.membership.value()),
+                Group::from_bits_retain(filter.mask.value()),
                 InteractionTestMode::And,
             );
             let collider = ColliderBuilder::ball(1.0).collision_groups(groups).build();

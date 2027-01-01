@@ -1,19 +1,22 @@
 use acacia_core::{BVec3, BodyType};
 use acacia_ecs::Component;
+use acacia_physics_core::RigidbodyError;
 use serde::{Deserialize, Serialize};
+
+use crate::engine;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Component)]
 #[serde(default)]
 #[component(enableable)]
 pub struct Rigidbody3D {
     body_type: BodyType,
-    gravity_scale: f32,
-    linear_damping: f32,
-    angular_damping: f32,
+    pub(crate) gravity_scale: f32,
+    pub(crate) linear_damping: f32,
+    pub(crate) angular_damping: f32,
     freeze_rotation: BVec3,
     freeze_position: BVec3,
     ccd_enabled: bool,
-    mass_override: Option<f32>,
+    pub(crate) mass_override: Option<f32>,
 }
 
 impl Rigidbody3D {
@@ -34,39 +37,48 @@ impl Rigidbody3D {
         self.gravity_scale
     }
 
-    pub fn set_gravity_scale(&mut self, value: f32) {
-        self.gravity_scale = value;
+    /// Refuses a value unless it is finite and not negative.
+    pub fn set_gravity_scale(&mut self, value: f32) -> Result<(), RigidbodyError> {
+        self.gravity_scale = engine::check_set_gravity_scale(self, value)?;
+        Ok(())
     }
 
-    pub fn with_gravity_scale(mut self, value: f32) -> Self {
-        self.gravity_scale = value;
-        self
+    /// Refuses what [`Self::set_gravity_scale`] refuses.
+    pub fn with_gravity_scale(mut self, value: f32) -> Result<Self, RigidbodyError> {
+        self.set_gravity_scale(value)?;
+        Ok(self)
     }
 
     pub fn linear_damping(&self) -> f32 {
         self.linear_damping
     }
 
-    pub fn set_linear_damping(&mut self, value: f32) {
-        self.linear_damping = value;
+    /// Refuses a value unless it is finite and not negative.
+    pub fn set_linear_damping(&mut self, value: f32) -> Result<(), RigidbodyError> {
+        self.linear_damping = engine::check_set_linear_damping(self, value)?;
+        Ok(())
     }
 
-    pub fn with_linear_damping(mut self, value: f32) -> Self {
-        self.linear_damping = value;
-        self
+    /// Refuses what [`Self::set_linear_damping`] refuses.
+    pub fn with_linear_damping(mut self, value: f32) -> Result<Self, RigidbodyError> {
+        self.set_linear_damping(value)?;
+        Ok(self)
     }
 
     pub fn angular_damping(&self) -> f32 {
         self.angular_damping
     }
 
-    pub fn set_angular_damping(&mut self, value: f32) {
-        self.angular_damping = value;
+    /// Refuses a value unless it is finite and not negative.
+    pub fn set_angular_damping(&mut self, value: f32) -> Result<(), RigidbodyError> {
+        self.angular_damping = engine::check_set_angular_damping(self, value)?;
+        Ok(())
     }
 
-    pub fn with_angular_damping(mut self, value: f32) -> Self {
-        self.angular_damping = value;
-        self
+    /// Refuses what [`Self::set_angular_damping`] refuses.
+    pub fn with_angular_damping(mut self, value: f32) -> Result<Self, RigidbodyError> {
+        self.set_angular_damping(value)?;
+        Ok(self)
     }
 
     pub fn freeze_rotation(&self) -> BVec3 {
@@ -112,13 +124,16 @@ impl Rigidbody3D {
         self.mass_override
     }
 
-    pub fn set_mass_override(&mut self, value: Option<f32>) {
-        self.mass_override = value;
+    /// Refuses a value unless it is finite and positive, or `None`.
+    pub fn set_mass_override(&mut self, value: Option<f32>) -> Result<(), RigidbodyError> {
+        self.mass_override = engine::check_set_mass_override(self, value)?;
+        Ok(())
     }
 
-    pub fn with_mass_override(mut self, value: Option<f32>) -> Self {
-        self.mass_override = value;
-        self
+    /// Refuses what [`Self::set_mass_override`] refuses.
+    pub fn with_mass_override(mut self, value: Option<f32>) -> Result<Self, RigidbodyError> {
+        self.set_mass_override(value)?;
+        Ok(self)
     }
 
     pub(crate) fn field_offsets() -> (usize, usize) {

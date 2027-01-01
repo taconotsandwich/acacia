@@ -68,7 +68,8 @@ fn a_kinematic_move_reaches_its_target_when_the_same_tick_changes_a_body_setting
     app.world
         .get_component_mut::<Rigidbody3D>(entity)
         .unwrap()
-        .set_linear_damping(0.5);
+        .set_linear_damping(0.5)
+        .unwrap();
     app.update();
 
     assert_eq!(pose(&app, entity).0, target);

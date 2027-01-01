@@ -48,25 +48,24 @@ fn bake(vertices: &[f32], indices: &[u32], params: &NavBakeParams) -> Result<Nav
             .unwrap_or(AgentType::default().max_slope),
         ..AgentType::default()
     };
+    let refused = |err| PlayError::backend(format!("navmesh bake failed: {err}"));
     let mut settings = NavMeshBakeSettings3D::default();
     if let Some(cell_size) = params.cell_size {
-        settings.cell_size = cell_size;
+        settings = settings.with_cell_size(cell_size).map_err(refused)?;
     }
     if let Some(cell_height) = params.cell_height {
-        settings.cell_height = cell_height;
+        settings = settings.with_cell_height(cell_height).map_err(refused)?;
     }
     if let Some(two_sided) = params.two_sided_surfaces {
-        settings.two_sided_surfaces = two_sided;
+        settings = settings.with_two_sided_surfaces(two_sided);
     }
 
     let mut builder = NavMeshBuilder3D::new();
-    builder.add_surface(BakeSurface {
-        vertices: positions.iter().map(|&position| position.into()).collect(),
-        indices: indices.to_vec(),
-        area_override: None,
-    });
-    let nav_mesh = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings)
-        .map_err(|err| PlayError::backend(format!("navmesh bake failed: {err}")))?;
+    builder.add_surface(BakeSurface::new(
+        positions.iter().map(|&position| position.into()).collect(),
+        indices.to_vec(),
+    ));
+    let nav_mesh = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).map_err(refused)?;
 
     let (min, max) = nav_mesh.bounds();
     Ok(NavBakeReport {

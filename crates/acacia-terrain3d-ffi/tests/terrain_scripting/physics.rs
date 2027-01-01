@@ -28,10 +28,7 @@ fn script_reads_its_terrains_collider_material_from_the_terrain_data() {
         collision_resolution: 0,
         friction: 0.25,
         restitution: 0.5,
-        collision_filter: acacia_ecs::CollisionFilter {
-            membership: 0b0101,
-            mask: 0b0011_0000,
-        },
+        collision_filter: acacia_ecs::CollisionFilter::new(0b0101, 0b0011_0000),
         tiles: std::collections::BTreeMap::new(),
     });
     let _ = terrain_data();

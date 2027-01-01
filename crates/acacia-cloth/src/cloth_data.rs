@@ -67,9 +67,28 @@ pub struct BendConstraint {
 /// documented the field as a radius since it was declared.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 #[repr(C)]
+#[non_exhaustive]
 pub struct ClothSkinningCoefficient {
     pub max_distance: f32,
     pub collision_sphere_distance: f32,
+}
+
+impl ClothSkinningCoefficient {
+    /// This coefficient letting the vertex move `max_distance` from its
+    /// skinned position.
+    #[must_use]
+    pub fn with_max_distance(mut self, max_distance: f32) -> Self {
+        self.max_distance = max_distance;
+        self
+    }
+
+    /// This coefficient with a collision sphere of radius
+    /// `collision_sphere_distance` around the vertex.
+    #[must_use]
+    pub fn with_collision_sphere_distance(mut self, collision_sphere_distance: f32) -> Self {
+        self.collision_sphere_distance = collision_sphere_distance;
+        self
+    }
 }
 
 /// World-space capsule the contact stage resolves a particle against.
@@ -95,6 +114,7 @@ pub struct SphereColliderDef {
 
 /// Why a write to a [`Cloth`] setting was rejected.
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
+#[non_exhaustive]
 pub enum ClothConfigError {
     #[error("{field} must be finite and in 0..=1, got {value}")]
     OutOfUnitInterval { field: &'static str, value: f32 },
@@ -104,6 +124,9 @@ pub enum ClothConfigError {
     NonFiniteVec3 { field: &'static str },
     #[error("solver frequency must be > 0")]
     ZeroSolverFrequency,
+    /// The node is dead or has no cloth.
+    #[error("the node is dead or has no cloth")]
+    MissingCloth,
 }
 
 /// Main cloth simulation component.

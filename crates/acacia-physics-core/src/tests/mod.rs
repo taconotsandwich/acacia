@@ -1,10 +1,26 @@
+use crate::engine::{CheckJointKind, CheckShape, kind_field, shape_field};
 use crate::*;
 use acacia_core::{CombineMode, Entity, Vector2, Vector3};
-use acacia_ecs::FixedTimestep;
 use acacia_ecs::component::Component;
+use acacia_ecs::{FixedTimestep, PhysicsLayerMask};
 use hashbrown::HashMap;
 
 mod clone;
+mod setters;
+
+/// A bare number stands for a shape and a joint kind of the generic
+/// components: a negative one is out of range.
+impl CheckShape for f32 {
+    fn check_shape(&self) -> Result<(), ColliderError> {
+        shape_field(*self >= 0.0, "must not be negative")
+    }
+}
+
+impl CheckJointKind for f32 {
+    fn check_kind(&self) -> Result<(), JointError> {
+        kind_field(*self >= 0.0, "must not be negative")
+    }
+}
 
 #[test]
 fn material_defaults_and_combine_rules() {
@@ -57,19 +73,23 @@ fn joint_motor_and_component_names() {
 fn character_controller_defaults_and_serde() {
     assert_eq!(CharacterController::<Vector2>::name(), "CharacterController2D");
     assert_eq!(CharacterController::<Vector3>::name(), "CharacterController3D");
-    let cc = CharacterController::<Vector3> {
-        is_grounded: true,
-        ground_normal: Vector3::UNIT_Y,
-        velocity: Vector3::ONE,
-        ground_entity: Some(Entity::new(42, 1)),
-        ..Default::default()
-    };
+    let mut cc = CharacterController::<Vector3>::default();
+    update_character_controller_state(
+        &mut cc,
+        Vector3::ZERO,
+        Vector3::ONE,
+        CollisionFlags::BELOW,
+        Some(Entity::new(42, 1)),
+        Vector3::UNIT_Y,
+    );
+    assert!(cc.is_grounded());
+    assert_eq!(cc.velocity(), Vector3::ONE);
     let json = serde_json::to_string(&cc).unwrap();
     let back: CharacterController<Vector3> = serde_json::from_str(&json).unwrap();
-    assert!(!back.is_grounded);
-    assert_eq!(back.ground_normal, Vector3::ZERO);
-    assert_eq!(back.velocity, Vector3::ZERO);
-    assert!(back.ground_entity.is_none());
+    assert!(!back.is_grounded());
+    assert_eq!(back.ground_normal(), Vector3::ZERO);
+    assert_eq!(back.velocity(), Vector3::ZERO);
+    assert!(back.ground_entity().is_none());
 }
 
 #[test]
@@ -150,7 +170,14 @@ struct MockFloorWorld {
 }
 
 impl CharacterWorldQuery<Vector2> for MockFloorWorld {
-    fn depenetration(&self, _: &CharacterShape<Vector2>, _: Vector2, _: f32, _: u32, _: Option<Entity>) -> Vector2 {
+    fn depenetration(
+        &self,
+        _: &CharacterShape<Vector2>,
+        _: Vector2,
+        _: f32,
+        _: PhysicsLayerMask,
+        _: Option<Entity>,
+    ) -> Vector2 {
         Vector2::ZERO
     }
 
@@ -160,7 +187,7 @@ impl CharacterWorldQuery<Vector2> for MockFloorWorld {
         origin: Vector2,
         direction: Vector2,
         max_distance: f32,
-        _: u32,
+        _: PhysicsLayerMask,
         _: Option<Entity>,
     ) -> Option<CharacterHit<Vector2>> {
         let half_ext_y = match *shape {
@@ -189,14 +216,13 @@ fn character_motion_does_not_snap_to_ground_while_rising() {
         floor_top: 0.0,
         floor_entity: floor,
     };
-    let controller = CharacterController::<Vector2> {
-        shape: CharacterShape::Box {
+    let controller = CharacterController::<Vector2>::default()
+        .with_shape(CharacterShape::Box {
             half_extents: Vector2::splat(0.5),
-        },
-        skin_width: 0.01,
-        snap_to_ground: 0.25,
-        ..Default::default()
-    };
+        })
+        .and_then(|controller| controller.with_skin_width(0.01))
+        .and_then(|controller| controller.with_snap_to_ground(0.25))
+        .unwrap();
 
     // Moving slightly upward must stay ungrounded instead of snapping back down.
     let (up_pos, up_flags, up_ground, _) = resolve_character_motion(
@@ -250,15 +276,21 @@ fn collision_flags_bits_and_force_mode_add() {
 fn collider_binary_value_round_trip() {
     let collider = Collider::<Vector2, f32>::default()
         .with_shape(0.25)
-        .with_filter(acacia_ecs::CollisionFilter { membership: 2, mask: 6 })
+        .unwrap()
+        .with_filter(acacia_ecs::CollisionFilter::new(2, 6))
         .with_offset(Vector2::new(1.0, 2.0))
+        .unwrap()
         .with_is_trigger(true)
         .with_friction(0.7)
+        .unwrap()
         .with_restitution(0.4)
+        .unwrap()
         .with_friction_combine(CombineMode::Maximum)
         .with_restitution_combine(CombineMode::Multiply)
         .with_density(2.5)
-        .with_contact_skin(0.01);
+        .unwrap()
+        .with_contact_skin(0.01)
+        .unwrap();
     let value = acacia_binary::to_value(collider.clone()).expect("serialize");
     let back: Collider<Vector2, f32> = acacia_binary::from_value(value).expect("deserialize");
     assert_eq!(collider, back);
@@ -283,26 +315,23 @@ fn collider_defaults_match_the_default_material() {
 #[test]
 fn collider_setters_write_what_the_getters_read() {
     let mut collider = Collider::<Vector3, f32>::default();
-    collider.set_shape(3.0);
+    collider.set_shape(3.0).unwrap();
     collider.set_is_trigger(true);
-    collider.set_friction(0.2);
-    collider.set_restitution(0.9);
+    collider.set_friction(0.2).unwrap();
+    collider.set_restitution(0.9).unwrap();
     collider.set_friction_combine(CombineMode::Minimum);
     collider.set_restitution_combine(CombineMode::Maximum);
-    collider.set_filter(acacia_ecs::CollisionFilter { membership: 4, mask: 8 });
-    collider.set_offset(Vector3::ONE);
-    collider.set_density(4.0);
-    collider.set_contact_skin(0.05);
+    collider.set_filter(acacia_ecs::CollisionFilter::new(4, 8));
+    collider.set_offset(Vector3::ONE).unwrap();
+    collider.set_density(4.0).unwrap();
+    collider.set_contact_skin(0.05).unwrap();
     assert_eq!(collider.shape(), &3.0);
     assert!(collider.is_trigger());
     assert_eq!(collider.friction(), 0.2);
     assert_eq!(collider.restitution(), 0.9);
     assert_eq!(collider.friction_combine(), CombineMode::Minimum);
     assert_eq!(collider.restitution_combine(), CombineMode::Maximum);
-    assert_eq!(
-        collider.filter(),
-        acacia_ecs::CollisionFilter { membership: 4, mask: 8 }
-    );
+    assert_eq!(collider.filter(), acacia_ecs::CollisionFilter::new(4, 8));
     assert_eq!(collider.offset(), Vector3::ONE);
     assert_eq!(collider.density(), 4.0);
     assert_eq!(collider.contact_skin(), 0.05);
@@ -331,11 +360,11 @@ fn joint_setters_write_what_the_getters_read_and_break_joint_breaks_it() {
     assert!(!joint.broken());
     joint.set_body_a(a);
     joint.set_body_b(b);
-    joint.set_kind(2.0);
-    joint.set_anchor_a(Vector3::UNIT_X);
-    joint.set_anchor_b(Vector3::UNIT_Y);
-    joint.set_break_force(Some(5.0));
-    joint.set_break_torque(Some(6.0));
+    joint.set_kind(2.0).unwrap();
+    joint.set_anchor_a(Vector3::UNIT_X).unwrap();
+    joint.set_anchor_b(Vector3::UNIT_Y).unwrap();
+    joint.set_break_force(Some(5.0)).unwrap();
+    joint.set_break_torque(Some(6.0)).unwrap();
     joint.set_enable_collision(true);
     assert_eq!(joint.body_a(), a);
     assert_eq!(joint.body_b(), b);
@@ -347,28 +376,4 @@ fn joint_setters_write_what_the_getters_read_and_break_joint_breaks_it() {
     assert!(joint.enable_collision());
     crate::engine::break_joint(&mut joint);
     assert!(joint.broken());
-}
-
-#[test]
-fn physics_layer_mask_constants_conversions_and_bitwise_ops() {
-    assert_eq!(PhysicsLayerMask::NONE.value(), 0);
-    assert_eq!(PhysicsLayerMask::DEFAULT.value(), 1);
-    assert_eq!(PhysicsLayerMask::ALL.value(), u32::MAX);
-    assert_eq!(PhysicsLayerMask::default(), PhysicsLayerMask::DEFAULT);
-
-    let mask = PhysicsLayerMask::new(0b0101);
-    assert_eq!(mask.value(), 0b0101);
-    assert_eq!(PhysicsLayerMask::from(0b0101), mask);
-    assert_eq!(u32::from(mask), 0b0101);
-
-    let other = PhysicsLayerMask::new(0b0011);
-    assert_eq!((mask | other).value(), 0b0111);
-    assert_eq!((mask & other).value(), 0b0001);
-    assert_eq!((!mask).value(), !0b0101);
-
-    let mut acc = mask;
-    acc |= other;
-    assert_eq!(acc.value(), 0b0111);
-    acc &= PhysicsLayerMask::new(0b0110);
-    assert_eq!(acc.value(), 0b0110);
 }

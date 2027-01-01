@@ -205,7 +205,7 @@ fn enter_hydrates_authored_classification_settings_at_play_start() {
     assert_eq!(world.resource::<PhysicsLayerNames>().get(1), Some("Enemy"));
     assert_eq!(
         world.resource::<acacia_app::CollisionSettings>().presets()["Player"],
-        acacia_ecs::CollisionFilter { membership: 1, mask: 2 }
+        acacia_ecs::CollisionFilter::new(1, 2)
     );
 }
 

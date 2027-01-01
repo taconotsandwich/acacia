@@ -8,14 +8,15 @@ fn install_navigation_runtime_installs_the_shared_resources_once() {
     install_navigation_runtime(&mut app);
     app.world
         .resource_mut::<NavAreaCosts>()
-        .set(NavAgentTypeId(0), NavAreaId(3), 2.0);
+        .set(NavAgentTypeId::new(0), NavAreaId::new(3).unwrap(), 2.0)
+        .unwrap();
 
     install_navigation_runtime(&mut app);
 
     assert_eq!(
         app.world
             .resource::<NavAreaCosts>()
-            .get(NavAgentTypeId(0), NavAreaId(3)),
+            .get(NavAgentTypeId::new(0), NavAreaId::new(3).unwrap()),
         2.0
     );
     assert!(app.world.get_resource::<NavigationSettings>().is_some());

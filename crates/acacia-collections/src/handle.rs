@@ -1,4 +1,14 @@
-/// A stable handle to an element in a `SpatialMap3D`.
+/// The generation of a slot that holds its first element. A handle never
+/// carries generation 0, so an all-zero handle of the C ABI names nothing.
+pub(crate) const FIRST_GENERATION: u32 = 1;
+
+/// The generation a slot takes when its next element moves in: never 0, also
+/// after the counter wraps.
+pub(crate) fn next_generation(generation: u32) -> u32 {
+    generation.checked_add(1).unwrap_or(FIRST_GENERATION)
+}
+
+/// A stable handle to an element in a `SpatialMap2D` or `SpatialMap3D`.
 ///
 /// Handles are generational: when an element is removed and its slot is later
 /// reused, the slot's generation is bumped. A lookup with a stale handle

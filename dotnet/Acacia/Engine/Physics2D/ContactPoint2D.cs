@@ -9,7 +9,7 @@ public readonly struct ContactPoint2D
     /// <summary>The world-space position of the contact.</summary>
     public Vector2 Position { get; }
 
-    /// <summary>The contact normal pointing from the reporting entity toward the other.</summary>
+    /// <summary>The contact normal, pointing from the receiver toward the other node.</summary>
     public Vector2 Normal { get; }
 
     /// <summary>The penetration depth at this contact point.</summary>
@@ -18,7 +18,7 @@ public readonly struct ContactPoint2D
     /// <summary>The impulse magnitude applied at this contact point.</summary>
     public float NormalImpulse { get; }
 
-    public ContactPoint2D(Vector2 position, Vector2 normal, float penetration, float normalImpulse)
+    internal ContactPoint2D(Vector2 position, Vector2 normal, float penetration, float normalImpulse)
     {
         Position = position;
         Normal = normal;

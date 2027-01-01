@@ -140,11 +140,11 @@ impl PhysicsBackend2D for RapierBackend2D {
                 ));
             },
             |entity_a, entity_b| {
-                pending_triggers.push(TriggerEvent2D {
+                pending_triggers.push(acacia_physics2d::engine::trigger_event_2d(
                     entity_a,
                     entity_b,
-                    phase: PhysicsEventPhase::Exit,
-                });
+                    PhysicsEventPhase::Exit,
+                ));
             },
         );
     }
@@ -166,11 +166,11 @@ impl PhysicsBackend2D for RapierBackend2D {
                 ));
             },
             |entity_a, entity_b| {
-                pending_triggers.push(TriggerEvent2D {
+                pending_triggers.push(acacia_physics2d::engine::trigger_event_2d(
                     entity_a,
                     entity_b,
-                    phase: PhysicsEventPhase::Exit,
-                });
+                    PhysicsEventPhase::Exit,
+                ));
             },
         );
     }

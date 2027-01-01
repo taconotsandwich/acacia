@@ -56,7 +56,7 @@ pub unsafe extern "C" fn acacia_nav3d_loaded_agent_types(
         let ids = match read_resource_optional::<NavigationWorld3D, _>(|nav| {
             nav.loaded_agent_types()
                 .into_iter()
-                .map(|id| id.0)
+                .map(|id| id.value())
                 .collect::<Vec<u32>>()
         }) {
             Some(Some(ids)) => ids,
@@ -86,7 +86,7 @@ pub unsafe extern "C" fn acacia_nav3d_loaded_agent_types(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_get_stats(agent_type_id: u32, out_stats: Out<'_, FfiNavMeshStats3D>) -> u8 {
     acacia_ffi_abi::guard(|| {
-        let agent_type_id = NavAgentTypeId(agent_type_id);
+        let agent_type_id = NavAgentTypeId::new(agent_type_id);
         if out_stats.is_null() {
             report("out_stats", ArgError::Null { len: None });
             return 0;

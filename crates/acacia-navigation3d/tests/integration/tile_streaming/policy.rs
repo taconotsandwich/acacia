@@ -9,7 +9,7 @@ use acacia_navigation::agent_type::NavAgentTypeId;
 #[test]
 fn tick_streaming_loads_tiles_within_radius() {
     let dir = write_grid_tiles_to_tempdir();
-    let tiled = TiledNavMesh::new(TILE_SIZE, NavAgentTypeId(0));
+    let tiled = TiledNavMesh::new(TILE_SIZE, NavAgentTypeId::new(0));
     acacia_navigation3d::engine::tiled_set_streaming_source(&tiled, Arc::new(FilesystemTileSource::new(dir.path())));
     acacia_navigation3d::engine::tiled_set_streaming_policy(
         &tiled,
@@ -36,7 +36,7 @@ fn tick_streaming_loads_tiles_within_radius() {
 #[test]
 fn tick_streaming_unloads_tiles_outside_radius() {
     let dir = write_grid_tiles_to_tempdir();
-    let tiled = TiledNavMesh::new(TILE_SIZE, NavAgentTypeId(0));
+    let tiled = TiledNavMesh::new(TILE_SIZE, NavAgentTypeId::new(0));
     // Pre-load all 9 tiles from the same hand-built grid so the count is
     // deterministic regardless of Recast behaviour.
     let parent_mesh = build_grid_nav_mesh(48);
@@ -72,7 +72,7 @@ fn tick_streaming_unloads_tiles_outside_radius() {
 #[test]
 fn tick_streaming_respects_max_loaded_tiles() {
     let dir = write_grid_tiles_to_tempdir();
-    let tiled = TiledNavMesh::new(TILE_SIZE, NavAgentTypeId(0));
+    let tiled = TiledNavMesh::new(TILE_SIZE, NavAgentTypeId::new(0));
     acacia_navigation3d::engine::tiled_set_streaming_source(&tiled, Arc::new(FilesystemTileSource::new(dir.path())));
     // Cover the full 3x3 grid: anchor at the centre with a large radius.
     acacia_navigation3d::engine::tiled_set_streaming_policy(
@@ -120,7 +120,7 @@ fn tick_streaming_respects_max_loaded_tiles() {
 #[test]
 fn tick_streaming_lru_eviction_order() {
     let dir = write_grid_tiles_to_tempdir();
-    let tiled = Arc::new(TiledNavMesh::new(TILE_SIZE, NavAgentTypeId(0)));
+    let tiled = Arc::new(TiledNavMesh::new(TILE_SIZE, NavAgentTypeId::new(0)));
     acacia_navigation3d::engine::tiled_set_streaming_source(&tiled, Arc::new(FilesystemTileSource::new(dir.path())));
     // First pass: load the full 3x3 grid.
     acacia_navigation3d::engine::tiled_set_streaming_policy(
@@ -179,7 +179,7 @@ fn tick_streaming_lru_eviction_order() {
 fn tick_streaming_filesystem_source_handles_missing_file() {
     // Empty tempdir: every load will return TileSourceError::NotFound.
     let dir = tempfile::tempdir().expect("tempdir");
-    let tiled = TiledNavMesh::new(TILE_SIZE, NavAgentTypeId(0));
+    let tiled = TiledNavMesh::new(TILE_SIZE, NavAgentTypeId::new(0));
     acacia_navigation3d::engine::tiled_set_streaming_source(&tiled, Arc::new(FilesystemTileSource::new(dir.path())));
     acacia_navigation3d::engine::tiled_set_streaming_policy(
         &tiled,
@@ -200,7 +200,7 @@ fn tick_streaming_filesystem_source_handles_missing_file() {
 #[test]
 fn tick_streaming_idempotent_when_steady_state() {
     let dir = write_grid_tiles_to_tempdir();
-    let tiled = TiledNavMesh::new(TILE_SIZE, NavAgentTypeId(0));
+    let tiled = TiledNavMesh::new(TILE_SIZE, NavAgentTypeId::new(0));
     acacia_navigation3d::engine::tiled_set_streaming_source(&tiled, Arc::new(FilesystemTileSource::new(dir.path())));
     acacia_navigation3d::engine::tiled_set_streaming_policy(
         &tiled,
@@ -230,7 +230,7 @@ fn arc_dyn_tile_source_dispatches_through_trait_object() {
     let source: Arc<dyn TileSource> = Arc::new(CountingSource {
         counter: std::sync::Mutex::new(Vec::new()),
     });
-    let tiled = TiledNavMesh::new(TILE_SIZE, NavAgentTypeId(0));
+    let tiled = TiledNavMesh::new(TILE_SIZE, NavAgentTypeId::new(0));
     acacia_navigation3d::engine::tiled_set_streaming_source(&tiled, source.clone());
     acacia_navigation3d::engine::tiled_set_streaming_policy(
         &tiled,
@@ -278,7 +278,7 @@ fn tick_streaming_handles_corrupt_bytes() {
     let bogus_path = dir.path().join("tile_0_0.atil");
     std::fs::write(&bogus_path, b"this is not atil, just junk bytes here").expect("write bogus");
 
-    let tiled = TiledNavMesh::new(TILE_SIZE, NavAgentTypeId(0));
+    let tiled = TiledNavMesh::new(TILE_SIZE, NavAgentTypeId::new(0));
     acacia_navigation3d::engine::tiled_set_streaming_source(&tiled, Arc::new(FilesystemTileSource::new(dir.path())));
     acacia_navigation3d::engine::tiled_set_streaming_policy(
         &tiled,
@@ -372,7 +372,7 @@ fn capture_warn_messages<R>(run: impl FnOnce() -> R) -> (R, Vec<String>) {
 #[test]
 fn tick_streaming_warns_only_when_in_range_exceeds_budget() {
     let dir = write_grid_tiles_to_tempdir();
-    let tiled = TiledNavMesh::new(TILE_SIZE, NavAgentTypeId(0));
+    let tiled = TiledNavMesh::new(TILE_SIZE, NavAgentTypeId::new(0));
     let parent_mesh = build_grid_nav_mesh(48);
     for tx in 0..3 {
         for tz in 0..3 {

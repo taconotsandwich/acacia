@@ -17,7 +17,7 @@ fn insert_transform(world: &mut World, entity: Entity, pos: Vector3) {
 }
 
 fn make_dynamic(gravity_scale: f32) -> Rigidbody3D {
-    Rigidbody3D::default().with_gravity_scale(gravity_scale)
+    Rigidbody3D::default().with_gravity_scale(gravity_scale).unwrap()
 }
 
 fn make_static() -> Rigidbody3D {
@@ -29,11 +29,15 @@ fn make_kinematic() -> Rigidbody3D {
 }
 
 fn sphere_collider(radius: f32) -> Collider3D {
-    Collider3D::default().with_shape(ColliderShape3D::Sphere { radius })
+    Collider3D::default()
+        .with_shape(ColliderShape3D::sphere(radius))
+        .unwrap()
 }
 
 fn box_collider(half_extents: Vector3) -> Collider3D {
-    Collider3D::default().with_shape(ColliderShape3D::Box { half_extents })
+    Collider3D::default()
+        .with_shape(ColliderShape3D::box_shape(half_extents))
+        .unwrap()
 }
 
 fn new_app() -> App {

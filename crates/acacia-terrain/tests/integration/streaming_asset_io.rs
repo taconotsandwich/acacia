@@ -163,10 +163,7 @@ fn streaming_loads_tile_blob_via_asset_server_load_by_id() {
             collision_resolution: 0,
             friction: 1.0,
             restitution: 0.0,
-            collision_filter: acacia_ecs::CollisionFilter {
-                membership: u32::MAX,
-                mask: u32::MAX,
-            },
+            collision_filter: acacia_ecs::CollisionFilter::new(u32::MAX, u32::MAX),
             tiles,
         });
     let terrain_data_handle = Handle::<TerrainData>::new(AssetId::new());
@@ -275,10 +272,7 @@ fn streaming_handles_missing_tile_blob_gracefully() {
             collision_resolution: 0,
             friction: 1.0,
             restitution: 0.0,
-            collision_filter: acacia_ecs::CollisionFilter {
-                membership: u32::MAX,
-                mask: u32::MAX,
-            },
+            collision_filter: acacia_ecs::CollisionFilter::new(u32::MAX, u32::MAX),
             tiles: BTreeMap::from([([0, 0], AssetId::new())]),
         });
     let handle = Handle::<TerrainData>::new(AssetId::new());
@@ -432,10 +426,7 @@ fn make_test_terrain_data(
         collision_resolution: 0,
         friction: 1.0,
         restitution: 0.0,
-        collision_filter: acacia_ecs::CollisionFilter {
-            membership: u32::MAX,
-            mask: u32::MAX,
-        },
+        collision_filter: acacia_ecs::CollisionFilter::new(u32::MAX, u32::MAX),
         tiles,
     })
 }

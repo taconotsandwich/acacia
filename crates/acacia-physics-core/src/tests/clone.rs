@@ -1,12 +1,33 @@
 use acacia_core::{Entity, Vector3};
 use acacia_ecs::{Children, Parent, World};
 
-use crate::{CharacterController, Joint};
+use crate::engine::CheckJointKind;
+use crate::{CharacterController, CollisionFlags, Joint, JointError, update_character_controller_state};
 
 /// A joint kind for the generic joint, as a dimension crate supplies one.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Hinge {
     axis: Vector3,
+}
+
+impl CheckJointKind for Hinge {
+    fn check_kind(&self) -> Result<(), JointError> {
+        Ok(())
+    }
+}
+
+/// A controller that stands on `ground`.
+fn standing_on(ground: Entity) -> CharacterController<Vector3> {
+    let mut controller = CharacterController::default();
+    update_character_controller_state(
+        &mut controller,
+        Vector3::ZERO,
+        Vector3::ZERO,
+        CollisionFlags::BELOW,
+        Some(ground),
+        Vector3::UNIT_Y,
+    );
+    controller
 }
 
 fn world() -> World {
@@ -25,9 +46,13 @@ fn joint(body_a: Entity, body_b: Entity) -> Joint<Vector3, Hinge> {
         .with_body_a(body_a)
         .with_body_b(body_b)
         .with_kind(Hinge { axis: Vector3::UNIT_Z })
+        .unwrap()
         .with_anchor_a(Vector3::UNIT_X)
+        .unwrap()
         .with_anchor_b(-Vector3::UNIT_X)
+        .unwrap()
         .with_break_force(Some(10.0))
+        .unwrap()
 }
 
 #[test]
@@ -77,21 +102,9 @@ fn a_cloned_character_stands_on_the_copy_of_ground_the_clone_copied() {
     let character = world.spawn();
     world.set_parent(character, platform);
     let outside_ground = world.spawn();
-    world.insert(
-        character,
-        CharacterController::<Vector3> {
-            ground_entity: Some(platform),
-            ..CharacterController::default()
-        },
-    );
+    world.insert(character, standing_on(platform));
     let lone = world.spawn();
-    world.insert(
-        lone,
-        CharacterController::<Vector3> {
-            ground_entity: Some(outside_ground),
-            ..CharacterController::default()
-        },
-    );
+    world.insert(lone, standing_on(outside_ground));
 
     let platform_copy = world
         .clone_entity_recursive(platform, None)
@@ -101,7 +114,12 @@ fn a_cloned_character_stands_on_the_copy_of_ground_the_clone_copied() {
     let [character_copy] = children(&world, platform_copy)[..] else {
         panic!("the copy has the character");
     };
-    let ground = |entity| world.get::<CharacterController<Vector3>>(entity).unwrap().ground_entity;
+    let ground = |entity| {
+        world
+            .get::<CharacterController<Vector3>>(entity)
+            .unwrap()
+            .ground_entity()
+    };
     assert_eq!(ground(character_copy), Some(platform_copy));
     assert_eq!(ground(character), Some(platform));
     assert_eq!(ground(lone_copy), Some(outside_ground));

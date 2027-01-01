@@ -26,7 +26,7 @@ Package: `acacia-physics2d`. Zone: runtime.
 | `resources` | `PhysicsWorld2D`, `PhysicsWorlds2D`, `PhysicsBackendFactory2D`, `PhysicsSettings2D`, `ForceBuffer2D`, `PhysicsRoutingCache2D`, `PhysicsParentTransformCache2D`, `register_physics_2d_inspection` |
 | `systems` | cleanup, sync (scheduled and exclusive), step, joints, writeback, publish, character |
 | `app_ext` | `AppPhysicsExt2D` (script-driven stepping) |
-| `engine` | Pure `check_*` and infallible `apply_*` write helpers for `Rigidbody2D`, `register_previous_pose_reader_2d` hooking `PrevWorldTransform2D` into `acacia_ecs::engine::PreviousPoseReader2D` and `TransformTeleportHooks2D` (resetting interpolation and backend bodies on 2D teleport), `is_valid_edge`, the `CollisionEvent2D` backend constructor, and the gravity rule: `gravity_2d`, `apply_set_gravity_2d` and `apply_set_settings_gravity_2d` |
+| `engine` | Pure `check_*` and infallible `apply_*` write helpers for `Rigidbody2D`, `register_previous_pose_reader_2d` hooking `PrevWorldTransform2D` into `acacia_ecs::engine::PreviousPoseReader2D` and `TransformTeleportHooks2D` (resetting interpolation and backend bodies on 2D teleport), `is_valid_edge`, the constructors of the events and query results a backend answers with, and the gravity rule: `gravity_2d`, `apply_set_gravity_2d` and `apply_set_settings_gravity_2d` |
 | `node_descriptors` | `register_rigidbody_descriptor_2d` and the collider, joint and character-controller descriptors |
 | `script_world` (`native-scripts`) | `Physics2D`, the Rust script twin of the C# `Physics2D` statics: each world's gravity and scene queries, reached through `ScriptCtx` resources |
 | `src/script.rs` | Explicit opt-in script API re-exports |
@@ -44,7 +44,7 @@ Package: `acacia-physics2d`. Zone: runtime.
   `step_all` steps every world. Every walk goes in id order, so the events
   of several worlds are published in the same order on every run.
 - `PhysicsSettings2D`: the `physics2d` settings table (gravity, fixed
-  timestep, `SimulationMode2D`, solver iterations), validated through
+  timestep, `SimulationMode`, solver iterations), validated through
   `acacia-physics-core`.
 
 ## Flow
@@ -69,7 +69,7 @@ Package: `acacia-physics2d`. Zone: runtime.
 6. `physics_publish_events_2d` drains every world's events into ECS
    events and, when the resource exists, the `EngineEventQueue`.
 
-In `SimulationMode2D::Script`, `physics_step_2d` does nothing; the game
+In `SimulationMode::Script`, `physics_step_2d` does nothing; the game
 calls `physics_2d_simulate`, which runs the exclusive cleanup, sync,
 force routing, step, writeback and publish once at the given dt.
 
@@ -87,10 +87,10 @@ force routing, step, writeback and publish once at the given dt.
    `acacia_physics_core::engine::break_joint` before the event is sent.
    `ColliderShape2D` and `JointKind2D` are `#[non_exhaustive]`.
 5. `CollisionEvent2D` orders `entity_a` and `entity_b` by id, sends Stay
-   while a body of the pair is awake, and carries a scalar tangent impulse and
-   `relative_velocity`, `entity_b`'s body velocity minus `entity_a`'s as
-   the step began. The engine event carries the velocity in `f32_2..3`;
-   C# gives each receiver the other node's velocity relative to its own.
+   while a body of the pair is awake, and holds the contact normals, scalar tangent impulse and `relative_velocity`
+   from `entity_a`'s side; C# turns them around for `entity_b`. The velocity is `entity_b`'s minus `entity_a`'s as the
+   step began, in `f32_2..3` of the engine event.
+   Query directions are normalized, so every distance is in metres.
 6. `inspection_snapshot` sorts worlds by id, so inspection output does
    not depend on map order.
 7. Writeback leaves an unmoved body's transforms untouched, so change
@@ -146,5 +146,4 @@ force routing, step, writeback and publish once at the given dt.
 - The public systems, scheduled by `PhysicsPlugin2D` in `acacia-physics2d-rapier`.
 - `register_rigidbody_descriptor_2d` and its sibling descriptor functions, for a node component registry.
 - `script`: opt-in script surface re-exporting 2D physics components, events, `ContactPoint2D`, `ColliderShape2D`,
-  `JointKind2D`, `JointMotor`, `PhysicsLayerMask` and query types, and with `native-scripts` `Physics2D`,
-  `RigidbodyError` and `CharacterControllerError`.
+  `JointKind2D` and query types, and with `native-scripts` `Physics2D`.

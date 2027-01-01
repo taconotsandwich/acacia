@@ -115,7 +115,7 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         "Rigidbody2D" | "CharacterController2D" | "Collider2D" | "Joint2D" => Some("acacia-physics2d"),
         "TextRenderer" | "CameraRenderOverrides" | "GizmoRenderer2D" | "GizmoRenderer3D" => Some("acacia-rendering"),
         "UICanvas" => Some("acacia-ui"),
-        "NavMeshAgent3D" | "NavMeshSurface3D" | "NavMeshObstacle3D" => Some("acacia-navigation3d"),
+        "NavMeshAgent3D" | "NavMeshSurface3D" | "NavMeshObstacle3D" | "OffMeshLink" => Some("acacia-navigation3d"),
         "NavMeshAgent2D" | "NavMeshSurface2D" | "NavMeshObstacle2D" => Some("acacia-navigation2d"),
         "Transform2D" | "Transform3D" => Some("acacia-core"),
         _ => None,
@@ -201,10 +201,18 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&str> {
         | "FfiRigidbody2D" => Some("acacia-physics2d"),
         "BodyType" => Some("internal-physics"),
         "ActionPhase" | "GamepadModel" | "ActionEvent" | "IntentEntry" | "ControlValue" => Some("acacia-input"),
-        "FfiNavMeshHit3D" | "FfiNavMeshBakeSettings3D" | "FfiNavMeshStats3D" | "FfiTileCoord" => {
-            Some("acacia-navigation3d")
-        }
-        "FfiNavMeshHit2D" | "FfiNavMeshBakeSettings2D" | "FfiNavMeshStats2D" => Some("acacia-navigation2d"),
+        "FfiNavMeshAgent" | "FfiNavMeshSurface" => Some("acacia-navigation"),
+        "FfiNavMeshHit3D"
+        | "FfiNavRaycastHit3D"
+        | "FfiNavMeshObstacle3D"
+        | "FfiNavMeshBakeSettings3D"
+        | "FfiNavMeshStats3D"
+        | "FfiTileCoord" => Some("acacia-navigation3d"),
+        "FfiNavMeshHit2D"
+        | "FfiNavRaycastHit2D"
+        | "FfiNavMeshObstacle2D"
+        | "FfiNavMeshBakeSettings2D"
+        | "FfiNavMeshStats2D" => Some("acacia-navigation2d"),
         "FfiOffMeshLinkData" => Some("acacia-navigation3d"),
         "FfiParticleSystem"
         | "FfiParticleSystemStatus"

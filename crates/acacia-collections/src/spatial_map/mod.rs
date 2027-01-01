@@ -19,6 +19,7 @@
 #[cfg(test)]
 use alloc::vec;
 use alloc::vec::Vec;
+use core::num::NonZeroU32;
 use glam::{Vec2, Vec3};
 use smallvec::SmallVec;
 
@@ -33,24 +34,52 @@ mod tree;
 
 use tree::RegionTree;
 
+/// How many elements a leaf holds before it subdivides, unless told otherwise.
+const DEFAULT_MAX_LEAF_ELEMENTS: NonZeroU32 = NonZeroU32::new(16).unwrap();
+
 /// Configuration governing octree subdivision.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct SpatialMapConfig3D {
     /// World-space bounds of the root octant. Elements outside these bounds
     /// are stored at the root (not rejected, just not spatially pruned).
     pub bounds: Aabb3D,
     /// Maximum elements per leaf before subdivision is triggered. Default 16.
-    pub max_leaf_elements: u32,
+    pub max_leaf_elements: NonZeroU32,
     /// Maximum octree depth. Prevents infinite subdivision for tightly
     /// overlapping elements. Default 8.
     pub max_depth: u32,
+}
+
+impl SpatialMapConfig3D {
+    /// This configuration with `bounds` as the root bounds.
+    #[must_use]
+    pub fn with_bounds(mut self, bounds: Aabb3D) -> Self {
+        self.bounds = bounds;
+        self
+    }
+
+    /// This configuration with leaves that hold `max_leaf_elements` elements
+    /// before they subdivide.
+    #[must_use]
+    pub fn with_max_leaf_elements(mut self, max_leaf_elements: NonZeroU32) -> Self {
+        self.max_leaf_elements = max_leaf_elements;
+        self
+    }
+
+    /// This configuration with a tree at most `max_depth` levels deep.
+    #[must_use]
+    pub fn with_max_depth(mut self, max_depth: u32) -> Self {
+        self.max_depth = max_depth;
+        self
+    }
 }
 
 impl Default for SpatialMapConfig3D {
     fn default() -> Self {
         Self {
             bounds: acacia_core::engine::aabb3d(Vec3::splat(-1024.0), Vec3::splat(1024.0)),
-            max_leaf_elements: 16,
+            max_leaf_elements: DEFAULT_MAX_LEAF_ELEMENTS,
             max_depth: 8,
         }
     }
@@ -60,11 +89,9 @@ impl Default for SpatialMapConfig3D {
 ///
 /// Elements are stored with an AABB and queried by AABB overlap, sphere
 /// overlap, or frustum containment. Handles are generational: a removed
-/// element's slot may be reused later, and stale handles return `None` from
-/// `remove` (or are silently ignored by `update`).
-///
-/// `rebuild` invalidates all outstanding handles by clearing and re-inserting
-/// every element.
+/// element's slot may be reused later, and a stale handle gets `None` from
+/// `remove` and `false` from `update`. `clear` makes every handle stale and
+/// `rebuild` keeps them all.
 pub struct SpatialMap3D<T> {
     inner: RegionTree<Space3D, T>,
 }
@@ -73,7 +100,7 @@ impl<T: Clone> SpatialMap3D<T> {
     /// Create an empty spatial map with the given configuration.
     pub fn new(config: SpatialMapConfig3D) -> Self {
         Self {
-            inner: RegionTree::new(config.bounds, config.max_leaf_elements, config.max_depth),
+            inner: RegionTree::new(config.bounds, config.max_leaf_elements.get(), config.max_depth),
         }
     }
 
@@ -106,21 +133,20 @@ impl<T: Clone> SpatialMap3D<T> {
         self.inner.remove(handle.index(), handle.generation())
     }
 
-    /// Update the AABB of an existing element. Silent no-op for stale handles.
-    pub fn update(&mut self, handle: SpatialHandle, new_aabb: Aabb3D) {
-        self.inner.update(handle.index(), handle.generation(), new_aabb);
+    /// Update the AABB of an existing element. Returns whether the element was
+    /// found: `false` for a stale handle, which changes nothing.
+    pub fn update(&mut self, handle: SpatialHandle, new_aabb: Aabb3D) -> bool {
+        self.inner.update(handle.index(), handle.generation(), new_aabb)
     }
 
     /// Remove all elements and reset the tree to a single root octant.
+    /// Every handle from before is stale.
     pub fn clear(&mut self) {
         self.inner.clear();
     }
 
-    /// Rebuild the entire octree from the current element set.
-    ///
-    /// Invalidates **all** outstanding handles — collected `(aabb, value)`
-    /// pairs are re-inserted into a fresh tree, so slot indices and
-    /// generations are reassigned from scratch.
+    /// Rebuild the entire octree from the current element set. Every handle
+    /// stays good.
     pub fn rebuild(&mut self) {
         self.inner.rebuild();
     }
@@ -156,30 +182,27 @@ impl<T: Clone> SpatialMap3D<T> {
         buf.into_iter()
     }
 
-    /// Append AABB-query results to `out`. Returns the number of results
-    /// appended by this call (not the final length of `out`).
+    /// Clear `out` and fill it with the AABB-query results. Returns how many there are.
     pub fn query_aabb_into<'a>(&'a self, query: Aabb3D, out: &mut Vec<&'a T>) -> usize {
-        let before = out.len();
+        out.clear();
         query::collect(&self.inner, &|b: &Aabb3D| b.intersects(&query), out);
-        out.len() - before
+        out.len()
     }
 
-    /// Append sphere-query results to `out`. Returns the number of results
-    /// appended by this call.
+    /// Clear `out` and fill it with the sphere-query results. Returns how many there are.
     pub fn query_sphere_into<'a>(&'a self, center: Vector3, radius: f32, out: &mut Vec<&'a T>) -> usize {
-        let before = out.len();
+        out.clear();
         if radius >= 0.0 {
             query::collect(&self.inner, &|b: &Aabb3D| b.intersects_sphere(center, radius), out);
         }
-        out.len() - before
+        out.len()
     }
 
-    /// Append frustum-query results to `out`. Returns the number of results
-    /// appended by this call.
+    /// Clear `out` and fill it with the frustum-query results. Returns how many there are.
     pub fn query_frustum_into<'a>(&'a self, frustum: &Frustum, out: &mut Vec<&'a T>) -> usize {
-        let before = out.len();
+        out.clear();
         query::collect(&self.inner, &|b: &Aabb3D| frustum.intersects_aabb(b), out);
-        out.len() - before
+        out.len()
     }
 
     /// Iterate over all elements whose AABBs contain `point`, faces included.
@@ -188,12 +211,11 @@ impl<T: Clone> SpatialMap3D<T> {
         buf.into_iter()
     }
 
-    /// Append point-query results to `out`. Returns the number of results
-    /// appended by this call.
+    /// Clear `out` and fill it with the point-query results. Returns how many there are.
     pub fn query_point_into<'a>(&'a self, point: Vector3, out: &mut Vec<&'a T>) -> usize {
-        let before = out.len();
+        out.clear();
         query::collect(&self.inner, &|b: &Aabb3D| b.contains_point(point), out);
-        out.len() - before
+        out.len()
     }
 
     /// The first element a ray hits: the one whose AABB it enters soonest,
@@ -223,23 +245,48 @@ impl<T: Clone> SpatialMap3D<T> {
 }
 
 /// Configuration governing quadtree subdivision.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct SpatialMapConfig2D {
     /// World-space bounds of the root quadrant. Elements outside these bounds
     /// are stored at the root (not rejected, just not spatially pruned).
     pub bounds: Rect,
     /// Maximum elements per leaf before subdivision is triggered. Default 16.
-    pub max_leaf_elements: u32,
+    pub max_leaf_elements: NonZeroU32,
     /// Maximum quadtree depth. Prevents infinite subdivision for tightly
     /// overlapping elements. Default 8.
     pub max_depth: u32,
+}
+
+impl SpatialMapConfig2D {
+    /// This configuration with `bounds` as the root bounds.
+    #[must_use]
+    pub fn with_bounds(mut self, bounds: Rect) -> Self {
+        self.bounds = bounds;
+        self
+    }
+
+    /// This configuration with leaves that hold `max_leaf_elements` elements
+    /// before they subdivide.
+    #[must_use]
+    pub fn with_max_leaf_elements(mut self, max_leaf_elements: NonZeroU32) -> Self {
+        self.max_leaf_elements = max_leaf_elements;
+        self
+    }
+
+    /// This configuration with a tree at most `max_depth` levels deep.
+    #[must_use]
+    pub fn with_max_depth(mut self, max_depth: u32) -> Self {
+        self.max_depth = max_depth;
+        self
+    }
 }
 
 impl Default for SpatialMapConfig2D {
     fn default() -> Self {
         Self {
             bounds: acacia_core::engine::rect_between(Vec2::splat(-1024.0), Vec2::splat(1024.0)),
-            max_leaf_elements: 16,
+            max_leaf_elements: DEFAULT_MAX_LEAF_ELEMENTS,
             max_depth: 8,
         }
     }
@@ -249,11 +296,8 @@ impl Default for SpatialMapConfig2D {
 ///
 /// Elements are stored with a rectangle and queried by rectangle or circle
 /// overlap. Handles are generational: a removed element's slot may be reused
-/// later, and stale handles return `None` from `remove` (or are silently
-/// ignored by `update`).
-///
-/// `rebuild` invalidates all outstanding handles by clearing and re-inserting
-/// every element.
+/// later, and a stale handle gets `None` from `remove` and `false` from
+/// `update`. `clear` makes every handle stale and `rebuild` keeps them all.
 pub struct SpatialMap2D<T> {
     inner: RegionTree<Space2D, T>,
 }
@@ -262,7 +306,7 @@ impl<T: Clone> SpatialMap2D<T> {
     /// Create an empty spatial map with the given configuration.
     pub fn new(config: SpatialMapConfig2D) -> Self {
         Self {
-            inner: RegionTree::new(config.bounds, config.max_leaf_elements, config.max_depth),
+            inner: RegionTree::new(config.bounds, config.max_leaf_elements.get(), config.max_depth),
         }
     }
 
@@ -293,22 +337,20 @@ impl<T: Clone> SpatialMap2D<T> {
         self.inner.remove(handle.index(), handle.generation())
     }
 
-    /// Update the rectangle of an existing element. Silent no-op for stale
-    /// handles.
-    pub fn update(&mut self, handle: SpatialHandle, new_rect: Rect) {
-        self.inner.update(handle.index(), handle.generation(), new_rect);
+    /// Update the rectangle of an existing element. Returns whether the
+    /// element was found: `false` for a stale handle, which changes nothing.
+    pub fn update(&mut self, handle: SpatialHandle, new_rect: Rect) -> bool {
+        self.inner.update(handle.index(), handle.generation(), new_rect)
     }
 
     /// Remove all elements and reset the tree to a single root quadrant.
+    /// Every handle from before is stale.
     pub fn clear(&mut self) {
         self.inner.clear();
     }
 
-    /// Rebuild the entire quadtree from the current element set.
-    ///
-    /// Invalidates **all** outstanding handles — collected `(rect, value)`
-    /// pairs are re-inserted into a fresh tree, so slot indices and
-    /// generations are reassigned from scratch.
+    /// Rebuild the entire quadtree from the current element set. Every handle
+    /// stays good.
     pub fn rebuild(&mut self) {
         self.inner.rebuild();
     }
@@ -338,22 +380,20 @@ impl<T: Clone> SpatialMap2D<T> {
         buf.into_iter()
     }
 
-    /// Append rectangle-query results to `out`. Returns the number of
-    /// results appended by this call (not the final length of `out`).
+    /// Clear `out` and fill it with the rectangle-query results. Returns how many there are.
     pub fn query_rect_into<'a>(&'a self, query: Rect, out: &mut Vec<&'a T>) -> usize {
-        let before = out.len();
+        out.clear();
         query::collect(&self.inner, &|b: &Rect| b.intersects(query), out);
-        out.len() - before
+        out.len()
     }
 
-    /// Append circle-query results to `out`. Returns the number of results
-    /// appended by this call.
+    /// Clear `out` and fill it with the circle-query results. Returns how many there are.
     pub fn query_circle_into<'a>(&'a self, center: Vector2, radius: f32, out: &mut Vec<&'a T>) -> usize {
-        let before = out.len();
+        out.clear();
         if radius >= 0.0 {
             query::collect(&self.inner, &|b: &Rect| b.intersects_circle(center, radius), out);
         }
-        out.len() - before
+        out.len()
     }
 
     /// Iterate over all elements whose rectangles contain `point`, edges
@@ -363,12 +403,11 @@ impl<T: Clone> SpatialMap2D<T> {
         buf.into_iter()
     }
 
-    /// Append point-query results to `out`. Returns the number of results
-    /// appended by this call.
+    /// Clear `out` and fill it with the point-query results. Returns how many there are.
     pub fn query_point_into<'a>(&'a self, point: Vector2, out: &mut Vec<&'a T>) -> usize {
-        let before = out.len();
+        out.clear();
         query::collect(&self.inner, &|b: &Rect| b.contains(point), out);
-        out.len() - before
+        out.len()
     }
 
     /// The first element a ray hits: the one whose rectangle it enters

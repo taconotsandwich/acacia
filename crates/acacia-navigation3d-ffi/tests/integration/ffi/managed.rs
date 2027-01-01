@@ -1,21 +1,24 @@
 use acacia_core::engine::{ToGlam, glam_slice};
 use std::time::{Duration, Instant};
 
-use super::{ERROR_INVALID_HANDLE, ERROR_NO_WORLD, FFI_ERROR, FFI_TRUE, TRUNCATED};
+use super::{ERROR_INVALID_HANDLE, ERROR_NO_WORLD, FFI_ERROR, FFI_FALSE, FFI_TRUE, TRUNCATED};
 use acacia_core::Vector3;
+use acacia_ecs::Transform3D;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::{Out, out_value};
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
-use acacia_navigation3d::{NavBvh, NavigationWorld3D};
-use acacia_navigation3d_ffi::FfiNavMeshHit3D;
+use acacia_navigation3d::{NavBvh, NavMeshAgent3D};
+use acacia_navigation3d_ffi::{FfiNavMeshHit3D, FfiNavRaycastHit3D};
 use acacia_navigation3d_ffi::{
+    acacia_nav_agent3d_get_destination, acacia_nav_agent3d_set_destination, acacia_nav_agent3d_warp,
     acacia_nav3d_find_path, acacia_nav3d_find_path_async, acacia_nav3d_is_reachable, acacia_nav3d_path_handle_destroy,
-    acacia_nav3d_path_handle_is_complete, acacia_nav3d_path_handle_try_take, acacia_nav3d_sample_position,
+    acacia_nav3d_path_handle_is_complete, acacia_nav3d_path_handle_try_take, acacia_nav3d_raycast,
+    acacia_nav3d_sample_position,
 };
-use acacia_scripting_core::FfiVec3;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
+use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
 
 mod buffers;
 
@@ -67,7 +70,7 @@ fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
         }
     }
 
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     let bvh = NavBvh::build(&polys, glam_slice(&vertices));
     mesh.set_for_test(vertices.to_glam(), polys, area_ids, bvh);
     mesh
@@ -92,8 +95,8 @@ fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolyg
 
 fn setup_world_with_nav_mesh() -> World {
     let mut world = World::new();
-    let mut nav = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), flat_grid_nav_mesh(10, 10));
+    let mut nav = acacia_navigation3d::engine::navigation_world_3d();
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId::new(0), flat_grid_nav_mesh(10, 10));
     world.insert_resource(nav);
     world
 }
@@ -280,6 +283,83 @@ fn ffi_is_reachable_within_nav_mesh_returns_true() {
     enter_world(&mut world, |_| {
         let reachable = acacia_nav3d_is_reachable(ffi_vec3(0.5, 0.0, 0.5), ffi_vec3(8.5, 0.0, 8.5), 0);
         assert_eq!(reachable, FFI_TRUE);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn a_raycast_says_where_and_why_it_stopped() {
+    let mut world = setup_world_with_nav_mesh();
+    enter_world(&mut world, |_| {
+        let mut hit = FfiNavRaycastHit3D {
+            point: ffi_vec3(0.0, 0.0, 0.0),
+            normal: ffi_vec3(0.0, 0.0, 0.0),
+            distance: f32::NAN,
+            reason: 9,
+            _pad0: 0,
+            _pad1: 0,
+            _pad2: 0,
+        };
+        let inside = acacia_nav3d_raycast(ffi_vec3(2.0, 0.0, 2.5), ffi_vec3(8.0, 0.0, 2.5), 0, Out::from(&mut hit));
+        assert_eq!((inside, hit.reason), (FFI_FALSE, 9), "a walkable way writes no hit");
+        let edge = acacia_nav3d_raycast(
+            ffi_vec3(2.0, 0.0, 2.5),
+            ffi_vec3(20.0, 0.0, 2.5),
+            0,
+            Out::from(&mut hit),
+        );
+        assert_eq!((edge, hit.reason), (FFI_TRUE, 0));
+        assert!((hit.point.x - 10.0).abs() < 1e-3, "got {:?}", hit.point);
+        assert!((hit.distance - 8.0).abs() < 1e-3, "got {}", hit.distance);
+        let off = acacia_nav3d_raycast(
+            ffi_vec3(90.0, 0.0, 2.5),
+            ffi_vec3(95.0, 0.0, 2.5),
+            0,
+            Out::from(&mut hit),
+        );
+        assert_eq!((off, hit.reason, hit.distance), (FFI_TRUE, 1, 0.0));
+        let unbaked = acacia_nav3d_raycast(ffi_vec3(2.0, 0.0, 2.5), ffi_vec3(8.0, 0.0, 2.5), 7, Out::from(&mut hit));
+        assert_eq!((unbaked, hit.reason), (FFI_TRUE, 2));
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn a_warp_moves_the_node_onto_the_mesh_and_clears_the_destination() {
+    let mut world = setup_world_with_nav_mesh();
+    world.register_component::<NavMeshAgent3D>("NavMeshAgent3D");
+    world.register_component::<Transform3D>("Transform3D");
+    world.register_component::<acacia_ecs::WorldTransform3D>("WorldTransform3D");
+    let node = world.spawn();
+    world.add_component(node, NavMeshAgent3D::default());
+    world.add_component(node, Transform3D::identity());
+    let entity = FfiEntity::from(node);
+    enter_world(&mut world, |scope| {
+        assert_eq!(
+            acacia_nav_agent3d_set_destination(entity, ffi_vec3(3.0, 0.0, 4.0)),
+            FFI_TRUE
+        );
+        let far = out_value(|out| acacia_nav_agent3d_warp(entity, ffi_vec3(500.0, 0.0, 0.0), out));
+        assert_eq!(far, (StatusCode::Ok, FFI_FALSE), "nothing walkable is near");
+        let mut destination = ffi_vec3(0.0, 0.0, 0.0);
+        assert_eq!(
+            acacia_nav_agent3d_get_destination(entity, Out::from(&mut destination)),
+            FFI_TRUE,
+            "a warp that finds nothing changes nothing"
+        );
+        let near = out_value(|out| acacia_nav_agent3d_warp(entity, ffi_vec3(6.0, 0.25, 7.0), out));
+        assert_eq!(near, (StatusCode::Ok, FFI_TRUE));
+        assert_eq!(
+            acacia_nav_agent3d_get_destination(entity, Out::from(&mut destination)),
+            FFI_FALSE
+        );
+        scope.with_mut(|world| {
+            let position = world.get_component::<Transform3D>(node).unwrap().local_position();
+            assert!(
+                (position - Vector3::new(6.0, 0.0, 7.0)).length() < 1e-3,
+                "got {position:?}"
+            );
+        });
     })
     .expect("no world is bound");
 }

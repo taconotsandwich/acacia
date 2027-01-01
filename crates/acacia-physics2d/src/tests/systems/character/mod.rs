@@ -6,7 +6,7 @@ fn shape_to_query_capsule() {
         half_height: 0.5,
         radius: 0.3,
     };
-    let query = shape_to_query(&shape);
+    let query = shape_to_query(&shape).expect("the shape has a collider form");
     assert!(matches!(
         query,
         crate::components::ColliderShape2D::Capsule { half_height, radius }
@@ -19,6 +19,6 @@ fn shape_to_query_box() {
     let shape = CharacterShape2D::Box {
         half_extents: Vector2::ONE,
     };
-    let query = shape_to_query(&shape);
+    let query = shape_to_query(&shape).expect("the shape has a collider form");
     assert!(matches!(query, crate::components::ColliderShape2D::Box { half_extents } if half_extents == Vector2::ONE));
 }

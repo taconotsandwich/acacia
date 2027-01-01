@@ -54,6 +54,7 @@ impl<S: Space, T> PointTree<S, T> {
 /// Result of a nearest query in 3D: a k-d tree point, or the closest point
 /// of a spatial map or BVH element's bounds.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct NearestResult3D<'a, T> {
     /// Reference to the stored value.
     pub value: &'a T,
@@ -115,13 +116,12 @@ impl<T: Clone> KdTree3D<T> {
             .map(|(idx, d2)| self.result(idx, d2))
     }
 
-    /// Append the `k` nearest points to `out`, ordered by ascending squared
-    /// distance, keeping what `out` already holds. Returns the number of
-    /// results appended by this call.
+    /// Clear `out` and fill it with the `k` nearest points, by ascending
+    /// squared distance. Returns how many there are.
     pub fn k_nearest_into<'a>(&'a self, query: Vector3, k: usize, out: &mut Vec<NearestResult3D<'a, T>>) -> usize {
-        let before = out.len();
+        out.clear();
         out.extend(self.k_nearest(query, k));
-        out.len() - before
+        out.len()
     }
 
     /// Iterate over all points within `radius` of `query`, unordered.
@@ -135,23 +135,19 @@ impl<T: Clone> KdTree3D<T> {
         buf.into_iter()
     }
 
-    /// Append all points within `radius` of `query` to `out`. Returns the
-    /// number of results appended by this call.
-    ///
-    /// This method does **not** clear `out` first; existing contents are
-    /// preserved. Callers that want a fresh result list must clear the buffer
-    /// before calling.
+    /// Clear `out` and fill it with all points within `radius` of `query`.
+    /// Returns how many there are.
     pub fn within_radius_into<'a>(
         &'a self,
         query: Vector3,
         radius: f32,
         out: &mut Vec<NearestResult3D<'a, T>>,
     ) -> usize {
-        let before = out.len();
+        out.clear();
         query::within_radius(&self.inner, query.to_glam(), radius, &mut |idx, d2| {
             out.push(self.result(idx, d2))
         });
-        out.len() - before
+        out.len()
     }
 
     fn result(&self, idx: u32, distance_sq: f32) -> NearestResult3D<'_, T> {
@@ -167,6 +163,7 @@ impl<T: Clone> KdTree3D<T> {
 /// Result of a nearest query in 2D: a k-d tree point, or the closest point
 /// of a spatial map or BVH element's bounds.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct NearestResult2D<'a, T> {
     /// Reference to the stored value.
     pub value: &'a T,
@@ -228,13 +225,12 @@ impl<T: Clone> KdTree2D<T> {
             .map(|(idx, d2)| self.result(idx, d2))
     }
 
-    /// Append the `k` nearest points to `out`, ordered by ascending squared
-    /// distance, keeping what `out` already holds. Returns the number of
-    /// results appended by this call.
+    /// Clear `out` and fill it with the `k` nearest points, by ascending
+    /// squared distance. Returns how many there are.
     pub fn k_nearest_into<'a>(&'a self, query: Vector2, k: usize, out: &mut Vec<NearestResult2D<'a, T>>) -> usize {
-        let before = out.len();
+        out.clear();
         out.extend(self.k_nearest(query, k));
-        out.len() - before
+        out.len()
     }
 
     /// Iterate over all points within `radius` of `query`, unordered.
@@ -248,20 +244,19 @@ impl<T: Clone> KdTree2D<T> {
         buf.into_iter()
     }
 
-    /// Append all points within `radius` of `query` to `out`, keeping what
-    /// `out` already holds. Returns the number of results appended by this
-    /// call.
+    /// Clear `out` and fill it with all points within `radius` of `query`.
+    /// Returns how many there are.
     pub fn within_radius_into<'a>(
         &'a self,
         query: Vector2,
         radius: f32,
         out: &mut Vec<NearestResult2D<'a, T>>,
     ) -> usize {
-        let before = out.len();
+        out.clear();
         query::within_radius(&self.inner, query.to_glam(), radius, &mut |idx, d2| {
             out.push(self.result(idx, d2))
         });
-        out.len() - before
+        out.len()
     }
 
     fn result(&self, idx: u32, distance_sq: f32) -> NearestResult2D<'_, T> {

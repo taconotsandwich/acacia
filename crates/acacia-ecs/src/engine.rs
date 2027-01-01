@@ -16,7 +16,7 @@ use crate::transform_propagation::changed_since_propagation;
 use crate::transform2d::{Space2D, blend_2d};
 #[cfg(feature = "dimension-3d")]
 use crate::transform3d::Space3D;
-use crate::{ActivityPolicy, CollisionFilter, Component, Resource, Tags, World};
+use crate::{ActivityPolicy, CollisionFilter, Component, PhysicsLayerMask, Resource, Tags, World};
 #[cfg(feature = "dimension-2d")]
 use crate::{Transform2D, WorldTransform2D};
 #[cfg(feature = "dimension-3d")]
@@ -35,7 +35,7 @@ pub trait QueryPolicySeal {
 
 /// Whether `filter` matches a query layer mask.
 #[inline]
-pub const fn collision_filter_matches_query(filter: CollisionFilter, mask: u32) -> bool {
+pub const fn collision_filter_matches_query(filter: CollisionFilter, mask: PhysicsLayerMask) -> bool {
     filter.matches_query(mask)
 }
 

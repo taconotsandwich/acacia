@@ -65,8 +65,8 @@ pub extern "C" fn acacia_physics3d_raycast(
 
 /// Cast a ray and collect all hits into the caller-provided buffer.
 ///
-/// Returns the number of hits written (capped at `buf_len`). If `out_buf` is
-/// null or `buf_len` <= 0, returns 0.
+/// Returns the total hit count, which exceeds `buf_len` when the buffer is too
+/// small. A null `out_buf` with a zero `buf_len` only counts.
 ///
 /// # Safety
 ///
@@ -107,10 +107,6 @@ pub unsafe extern "C" fn acacia_physics3d_raycast_all(
                 return 0;
             }
         };
-        if out.is_empty() {
-            return 0;
-        }
-
         let hits = super::with_world(|world| {
             let query = match physics_query_filter(world, query) {
                 Ok(value) => value,
@@ -122,7 +118,11 @@ pub unsafe extern "C" fn acacia_physics3d_raycast_all(
         });
 
         match hits {
-            Some(Some(hits)) => write_iter(out, hits.into_iter().map(FfiRaycastHitFfi::from)) as i32,
+            Some(Some(hits)) => {
+                let total = hits.len();
+                write_iter(out, hits.into_iter().map(FfiRaycastHitFfi::from));
+                i32::try_from(total).unwrap_or(i32::MAX)
+            }
             _ => 0,
         }
     })

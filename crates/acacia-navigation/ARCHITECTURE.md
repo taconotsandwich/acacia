@@ -24,13 +24,14 @@ Package: `acacia-navigation`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `agent`, `path` | `NavAgentState<V>` and the steering helpers both agent systems call (`sync_rvo_agent`, `advance_agent_waypoints`, `steer_agent_velocity`, `auto_braking_speed`, `navigation_delta_secs`); `NavPoint` over `Vector2` and `Vector3`; `NavPath` |
+| `component`, `raycast` | `NavAgentError`, `NavObstacleError` and the checks the components of both dimensions share; `NavRaycastReason` |
 | `agent_type`, `area`, `area_costs`, `settings` | `AgentType` and `NavAgentTypeId`; `NavAreaId`, `NavMeshArea` with the built-in areas 0-2 and `MAX_AREAS`; `NavAreaCosts` per agent type; `NavigationSettings` and `NavigationAvoidanceDefaults` as a settings provider |
 | `corridor`, `funnel` | `find_corridor` and `Corridor`; `funnel_walk`, `FunnelCorner`, `signed_area_2d` |
 | `geometry` | `PolygonWithHoles` and `union`, `subtract`, `intersect`, `erode`, `stroke_polyline`, `convex_partition`, `rounded_box_footprint`, `circle_footprint` over `i_overlay` and `i_triangle` |
 | `rvo` | `RvoSimulation` and `RvoAgentParams`; `orca` builds half-planes, `linear_program` solves them, `kdtree` finds neighbours through `kiddo`; `RvoAgentRegistry` |
 | `debug` | `NavDebugFlags`, `NavDebugConfig`, `NavDebugDrawBuffer` and its primitives (`DebugTri`, `DebugLine`, `DebugPoint`, `DebugArc`), `NavDebugPlane`, and draw helpers such as `push_agent_debug` |
 | `runtime` | The set names (`NAV_CONFIG_INIT_SET`, `NAV_OBSTACLE_CARVE_SET`, `NAV_AGENT_UPDATE_SET`, `NAV_RVO_STEP_SET`, `NAV_DEBUG_DRAW_SET`), `install_navigation_runtime`, `NavigationPluginError` |
-| `src/engine.rs` | Engine-internal helpers and validated mutation primitives for `NavAreaCosts` and `NavDebugConfig` |
+| `src/engine.rs` | Engine-internal helpers and validated mutation primitives for `NavAreaCosts` and `NavDebugConfig`, and the `NavPath` constructors |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -44,7 +45,8 @@ Package: `acacia-navigation`. Zone: runtime.
 - `NavAgentTypeId` and `NavAreaId`: the ids of an agent type and an area
   that navmeshes, queries, components and the cost table are keyed by.
   Serde writes each as its bare integer, so settings and navmesh files
-  keep their format.
+  keep their format. `NavAreaId::new` refuses an area from `MAX_AREAS` up;
+  a stored one reads as not walkable.
 - `NavAreaCosts`: area costs per agent type over shared defaults, with a
   `generation` counter that moves on every change.
 - `RvoSimulation`: agents and static obstacle segments; `step` picks each
@@ -84,9 +86,8 @@ Package: `acacia-navigation`. Zone: runtime.
 4. `install_navigation_runtime` runs once per app through a schedule
    marker. Both dimension plugins call it, so an app with both shares one
    settings resource, cost table and debug buffer.
-5. `engine::set_area_cost` refuses an area from `MAX_AREAS` up and a
-   negative or non-finite cost (`NavAreaCosts::set` ignores invalid
-   inputs). Each dimension's navigation world copies the table when its
+5. `NavAreaCosts::set` refuses a negative or non-finite cost with
+   `AreaCostError`, and cost 0 blocks the area. Each dimension's navigation world copies the table when its
    `generation` differs from the shared one.
 6. The clear system is added to `NAV_DEBUG_DRAW_SET` before any producer;
    systems in one set run in insertion order.
@@ -123,4 +124,4 @@ Package: `acacia-navigation`. Zone: runtime.
 
 - `install_navigation_runtime`, called from the plugins of
   `acacia-navigation2d` and `acacia-navigation3d`.
-- `script`: opt-in script surface re-exporting `NavAgentTypeId`, `NavAreaId` and `NavAreaCosts`.
+- `script`: opt-in script surface re-exporting the ids, `NavAreaCosts`, `NavRaycastReason` and the error types.

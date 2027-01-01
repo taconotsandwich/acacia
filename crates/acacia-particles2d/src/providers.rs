@@ -1,6 +1,7 @@
 use acacia_core::Vector3;
 use acacia_core::engine::{ToGlam, ToScript};
-use acacia_physics2d::{PhysicsLayerMask, PhysicsQueryFilter2D, PhysicsWorld2D, QueryTriggerMode2D};
+use acacia_ecs::PhysicsLayerMask;
+use acacia_physics2d::{PhysicsQueryFilter2D, PhysicsWorld2D, QueryTriggerMode2D};
 use acacia_vfx::engine::component_kit::{CollisionHit, CollisionProvider};
 
 pub(crate) struct PhysicsCollisionProvider2D<'a> {
@@ -19,11 +20,9 @@ impl CollisionProvider for PhysicsCollisionProvider2D<'_> {
             origin.to_script(),
             (delta / max_distance).to_script(),
             max_distance,
-            PhysicsQueryFilter2D {
-                layers: Some(PhysicsLayerMask::new(layers)),
-                trigger_mode: QueryTriggerMode2D::Collide,
-                ignore: None,
-            },
+            PhysicsQueryFilter2D::default()
+                .with_layers(PhysicsLayerMask::new(layers))
+                .with_trigger_mode(QueryTriggerMode2D::Collide),
         )?;
         Some(CollisionHit::new(
             hit.point.to_glam().extend(0.0).to_script(),

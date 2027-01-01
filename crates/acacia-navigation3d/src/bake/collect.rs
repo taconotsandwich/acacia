@@ -4,6 +4,7 @@ use acacia_core::Entity;
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::{Active, Parent, With, World, WorldTransform3D};
 use acacia_navigation::area::NavAreaId;
+use acacia_navigation::engine::stored_area;
 use glam::{Affine3A, Quat, Vec3};
 
 use crate::bake::{BakeAreaModifier, BakeObstacle, BakeSurface, NavMeshBuilder3D};
@@ -82,10 +83,11 @@ fn add_entities(world: &World, mut entities: Vec<Entity>, builder: &mut NavMeshB
                 let (pos, rot, scale) = world_transform.map_or((Vec3::ZERO, Quat::IDENTITY, Vec3::ONE), |wt| {
                     (wt.position().to_glam(), wt.rotation().to_glam(), wt.scale().to_glam())
                 });
-                builder.add_obstacle(BakeObstacle {
-                    shape: scale_obstacle_shape(&obstacle.shape, scale),
-                    transform: (pos.to_script(), rot.to_script()),
-                });
+                builder.add_obstacle(BakeObstacle::new(
+                    scale_obstacle_shape(&obstacle.shape, scale),
+                    pos.to_script(),
+                    rot.to_script(),
+                ));
             }
         }
         if let Some(link) = world.query_one::<&OffMeshLink, Active, ()>(entity) {
@@ -103,12 +105,12 @@ fn add_entity_area_modifier(world: &World, entity: Entity, builder: &mut NavMesh
             .map_or((Vec3::ZERO, Quat::IDENTITY), |wt| {
                 (wt.position().to_glam(), wt.rotation().to_glam())
             });
-        builder.add_area_modifier(BakeAreaModifier {
-            area: NavAreaId(modifier.area),
-            shape: modifier.shape.clone(),
-            transform_pos: position.to_script(),
-            transform_rot: rotation.to_script(),
-        });
+        builder.add_area_modifier(BakeAreaModifier::new(
+            modifier.area,
+            modifier.shape.clone(),
+            position.to_script(),
+            rotation.to_script(),
+        ));
     }
 }
 
@@ -138,7 +140,7 @@ pub(crate) fn transform_source_surface(
     Some(BakeSurface {
         vertices: vertices.to_script(),
         indices,
-        area_override: area_override.or_else(|| part.area.map(NavAreaId)),
+        area_override: area_override.or_else(|| part.area.map(stored_area)),
     })
 }
 

@@ -2,7 +2,7 @@
 use acacia_app::AuthoringSettingsProvider;
 use acacia_app::{SettingsError, SettingsProvider};
 use acacia_binary::{Table, Value, from_value};
-use acacia_ecs::Resource;
+use acacia_ecs::{PhysicsLayerMask, Resource};
 use serde::Deserialize;
 #[cfg(any(feature = "authoring", test))]
 use serde::Serialize;
@@ -14,7 +14,7 @@ use crate::bake::NavMeshBakeSettings2D;
 #[serde(default)]
 pub struct NavigationSettings2D {
     pub auto_bake: bool,
-    pub obstacle_layers: u32,
+    pub obstacle_layers: PhysicsLayerMask,
     pub bake: NavMeshBakeSettings2D,
 }
 
@@ -22,7 +22,7 @@ impl Default for NavigationSettings2D {
     fn default() -> Self {
         Self {
             auto_bake: true,
-            obstacle_layers: u32::MAX,
+            obstacle_layers: PhysicsLayerMask::ALL,
             bake: NavMeshBakeSettings2D::default(),
         }
     }

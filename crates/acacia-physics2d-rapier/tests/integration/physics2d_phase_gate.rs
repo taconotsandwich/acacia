@@ -50,7 +50,7 @@ fn insert_transform_2d(world: &mut World, entity: Entity, pos: Vector2) {
 }
 
 fn make_dynamic(gravity_scale: f32) -> Rigidbody2D {
-    Rigidbody2D::default().with_gravity_scale(gravity_scale)
+    Rigidbody2D::default().with_gravity_scale(gravity_scale).unwrap()
 }
 
 fn make_static() -> Rigidbody2D {
@@ -58,15 +58,15 @@ fn make_static() -> Rigidbody2D {
 }
 
 fn collider(shape: ColliderShape2D) -> Collider2D {
-    Collider2D::default().with_shape(shape)
+    Collider2D::default().with_shape(shape).unwrap()
 }
 
 fn circle(radius: f32) -> Collider2D {
-    collider(ColliderShape2D::Circle { radius })
+    collider(ColliderShape2D::circle(radius))
 }
 
 fn rect(half_extents: Vector2) -> Collider2D {
-    collider(ColliderShape2D::Box { half_extents })
+    collider(ColliderShape2D::box_shape(half_extents))
 }
 
 fn collision_events_for_pair(app: &App, a: Entity, b: Entity) -> Vec<(Entity, Entity, &'static str)> {
@@ -79,7 +79,7 @@ fn collision_events_for_pair(app: &App, a: Entity, b: Entity) -> Vec<(Entity, En
                     let kind = match ev.phase {
                         PhysicsEventPhase::Enter => "Enter",
                         PhysicsEventPhase::Stay => "Stay",
-                        PhysicsEventPhase::Exit => "Exit",
+                        _ => "Exit",
                     };
                     (ev.entity_a, ev.entity_b, kind)
                 })
@@ -97,7 +97,7 @@ fn trigger_events_for_pair(app: &App, a: Entity, b: Entity) -> Vec<&'static str>
                 .map(|ev| match ev.phase {
                     PhysicsEventPhase::Enter => "Enter",
                     PhysicsEventPhase::Stay => "Stay",
-                    PhysicsEventPhase::Exit => "Exit",
+                    _ => "Exit",
                 })
                 .collect()
         })

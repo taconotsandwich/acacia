@@ -28,12 +28,16 @@ fn rigidbody_round_trip() {
     let rb = Rigidbody3D::default()
         .with_body_type(BodyType::Kinematic)
         .with_gravity_scale(2.5)
+        .unwrap()
         .with_linear_damping(0.1)
+        .unwrap()
         .with_angular_damping(0.05)
+        .unwrap()
         .with_freeze_rotation(acacia_core::BVec3::new(true, false, true))
         .with_freeze_position(acacia_core::BVec3::new(false, true, false))
         .with_ccd_enabled(true)
-        .with_mass_override(Some(42.0));
+        .with_mass_override(Some(42.0))
+        .unwrap();
     let ffi = rigidbody_to_ffi(rb);
     let back = rigidbody_from_ffi(ffi).unwrap();
     assert_eq!(rb, back);
@@ -41,7 +45,7 @@ fn rigidbody_round_trip() {
 
 #[test]
 fn rigidbody_no_mass_override_round_trip() {
-    let rb = Rigidbody3D::default().with_mass_override(None);
+    let rb = Rigidbody3D::default().with_mass_override(None).unwrap();
     let ffi = rigidbody_to_ffi(rb);
     assert_eq!(ffi.has_mass_override, 0);
     let back = rigidbody_from_ffi(ffi).unwrap();

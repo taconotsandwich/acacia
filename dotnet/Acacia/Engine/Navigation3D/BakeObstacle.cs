@@ -16,9 +16,8 @@ public readonly struct BakeObstacle : IEquatable<BakeObstacle>
 
     public BakeObstacle(ObstacleShape3D shape, Vector3 position, Quaternion rotation)
     {
-        shape.Validate(nameof(shape));
         NavigationGuards.RequireFinite(position, nameof(position));
-        RequireFiniteRotation(rotation, nameof(rotation));
+        NavigationGuards.RequireFiniteRotation(rotation, nameof(rotation));
         Shape = shape;
         Position = position;
         Rotation = rotation;
@@ -27,26 +26,7 @@ public readonly struct BakeObstacle : IEquatable<BakeObstacle>
     public BakeObstacle(ObstacleShape3D shape, Vector3 position)
         : this(shape, position, Quaternion.Identity) { }
 
-    internal void Validate(string name)
-    {
-        Shape.Validate(name);
-        NavigationGuards.RequireFinite(Position, name);
-        RequireFiniteRotation(Rotation, name);
-    }
-
-    private static void RequireFiniteRotation(Quaternion rotation, string name)
-    {
-        if (
-            !float.IsFinite(rotation.X)
-            || !float.IsFinite(rotation.Y)
-            || !float.IsFinite(rotation.Z)
-            || !float.IsFinite(rotation.W)
-            || rotation.LengthSquared() <= 0f
-        )
-        {
-            throw new ArgumentOutOfRangeException(name, rotation, "Rotation must be a finite non-zero quaternion.");
-        }
-    }
+    internal void Validate(string name) => NavigationGuards.RequireFiniteRotation(Rotation, name);
 
     public bool Equals(BakeObstacle other) =>
         Shape.Equals(other.Shape) && Position.Equals(other.Position) && Rotation.Equals(other.Rotation);

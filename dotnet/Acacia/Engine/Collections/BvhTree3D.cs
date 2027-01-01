@@ -110,11 +110,14 @@ public sealed class BvhTree3D<T> : IDisposable
             }
         });
 
-    /// <summary>Move an element to <paramref name="newAabb"/>. No-op for stale handles.</summary>
-    public void Update(BvhHandle handle, Aabb3D newAabb) => _handle.WithHandle(nameof(BvhTree3D<T>), raw =>
+    /// <summary>
+    /// Move an element to <paramref name="newAabb"/>. Returns whether it moved: <c>false</c> for a stale handle or an
+    /// inverted or non-finite box, which change nothing.
+    /// </summary>
+    public bool Update(BvhHandle handle, Aabb3D newAabb) => _handle.WithHandle(nameof(BvhTree3D<T>), raw =>
         {
             var ffi = new FfiBvhHandle { Index = handle.Index, Generation = handle.Generation };
-            NativeMethods.acacia_collections_bvh_tree3d_update(raw, ffi, newAabb.AsFfi());
+            return NativeMethods.acacia_collections_bvh_tree3d_update(raw, ffi, newAabb.AsFfi()) != 0;
         });
 
     /// <summary>
@@ -192,7 +195,7 @@ public sealed class BvhTree3D<T> : IDisposable
     /// <paramref name="results"/>, by ascending entry distance, and returns the total hit count,
     /// which exceeds <c>results.Length</c> when some did not fit.
     /// </summary>
-    public int Raycast(Vector3 origin, Vector3 direction, float maxDistance, Span<RayHit<T>> results)
+    public int RaycastAll(Vector3 origin, Vector3 direction, float maxDistance, Span<RayHit<T>> results)
     {
         RayQuery state = QueryInput.Ray(origin, direction, maxDistance);
         return NativeQuery.IntoSpan<RayQuery, FfiRayHit, RayHit<T>>(
@@ -209,7 +212,7 @@ public sealed class BvhTree3D<T> : IDisposable
     /// Clear <paramref name="results"/> and fill it with every hit of the ray, by ascending entry
     /// distance. Returns the hit count.
     /// </summary>
-    public int Raycast(Vector3 origin, Vector3 direction, float maxDistance, List<RayHit<T>> results)
+    public int RaycastAll(Vector3 origin, Vector3 direction, float maxDistance, List<RayHit<T>> results)
     {
         RayQuery state = QueryInput.Ray(origin, direction, maxDistance);
         return NativeQuery.IntoList<RayQuery, FfiRayHit, RayHit<T>>(
@@ -318,7 +321,7 @@ public sealed class BvhTree3D<T> : IDisposable
             NativeMethods.acacia_collections_bvh_tree3d_rebuild(raw)
         );
 
-    /// <summary>Remove all elements.</summary>
+    /// <summary>Remove all elements. Every handle from before is stale.</summary>
     public void Clear()
     {
         _handle.WithHandle(nameof(BvhTree3D<T>), static raw => NativeMethods.acacia_collections_bvh_tree3d_clear(raw));

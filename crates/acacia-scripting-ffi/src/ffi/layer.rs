@@ -129,8 +129,8 @@ pub unsafe extern "C" fn acacia_collision_preset_get(
                 set_last_error("unknown collision preset");
                 return StatusCode::InvalidArgument;
             };
-            membership.write(filter.membership);
-            mask.write(filter.mask);
+            membership.write(filter.membership.0);
+            mask.write(filter.mask.0);
             StatusCode::Ok
         })
         .unwrap_or_else(|| {

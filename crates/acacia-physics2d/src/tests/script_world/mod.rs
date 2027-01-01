@@ -1,12 +1,14 @@
 use acacia_core::{Entity, Vector2};
+use acacia_ecs::PhysicsLayerMask;
+use acacia_physics_core::PhysicsError;
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::test_harness::ScriptHarness;
 
 use super::Physics2D;
 use crate::test_support::{PUSH, Queries, Query, far_hit, hit, overlap, recording_worlds};
 use crate::{
-    ColliderShape2D, PhysicsHit2D, PhysicsLayerMask, PhysicsOverlap2D, PhysicsQueryFilter2D, PhysicsSettings2D,
-    PhysicsWorlds2D, QueryTriggerMode2D, WorldId2D,
+    ColliderShape2D, PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, PhysicsSettings2D, PhysicsWorlds2D,
+    QueryTriggerMode2D, WorldId2D,
 };
 
 mod declared;
@@ -242,7 +244,7 @@ fn harness_with_settings(settings_gravity: Vector2) -> (ScriptHarness, Entity) {
 fn the_default_world_reads_the_settings_gravity_until_it_exists() {
     let (mut harness, node) = harness_with_settings(Vector2::new(1.0, -7.5));
     let gravity = harness.ctx(node, |ctx| {
-        (Physics2D::get_gravity(ctx, 0), Physics2D::get_gravity(ctx, MISSING))
+        (Physics2D::gravity(ctx, 0), Physics2D::gravity(ctx, MISSING))
     });
     assert_eq!(gravity, (Some(Vector2::new(1.0, -7.5)), None));
 }
@@ -251,11 +253,13 @@ fn the_default_world_reads_the_settings_gravity_until_it_exists() {
 fn default_world_gravity_round_trips_and_reaches_the_settings_and_later_worlds() {
     let (mut harness, node) = harness_with_settings(Vector2::new(1.0, -7.5));
     let gravity = Vector2::new(0.5, -3.5);
-    harness.ctx(node, |ctx| Physics2D::set_gravity(ctx, 0, gravity));
+    harness
+        .ctx(node, |ctx| Physics2D::set_gravity(ctx, 0, gravity))
+        .unwrap();
     let read = harness.ctx(node, |ctx| {
         let settings = ctx.resource::<PhysicsSettings2D>().map(|settings| settings.gravity);
         let seeded = ctx.resource::<PhysicsWorlds2D>().map(|worlds| worlds.default_gravity);
-        (Physics2D::get_gravity(ctx, 0), settings, seeded)
+        (Physics2D::gravity(ctx, 0), settings, seeded)
     });
     assert_eq!(read, (Some(gravity), Some(gravity), Some(gravity)));
 }
@@ -264,32 +268,39 @@ fn default_world_gravity_round_trips_and_reaches_the_settings_and_later_worlds()
 fn another_world_gravity_round_trips_and_leaves_the_default_world() {
     let (mut harness, node) = harness_with_settings(Vector2::new(1.0, -7.5));
     let gravity = Vector2::new(2.0, 1.0);
-    harness.ctx(node, |ctx| Physics2D::set_gravity(ctx, WORLD, gravity));
-    let read = harness.ctx(node, |ctx| {
-        (Physics2D::get_gravity(ctx, WORLD), Physics2D::get_gravity(ctx, 0))
-    });
+    harness
+        .ctx(node, |ctx| Physics2D::set_gravity(ctx, WORLD, gravity))
+        .unwrap();
+    let read = harness.ctx(node, |ctx| (Physics2D::gravity(ctx, WORLD), Physics2D::gravity(ctx, 0)));
     assert_eq!(read, (Some(gravity), Some(Vector2::new(1.0, -7.5))));
 }
 
 #[test]
-fn a_gravity_that_is_not_finite_is_not_written() {
+fn a_gravity_that_is_not_finite_is_refused() {
     let (mut harness, node) = harness_with_settings(Vector2::new(1.0, -7.5));
     let read = harness.ctx(node, |ctx| {
-        Physics2D::set_gravity(ctx, 0, Vector2::new(f32::NAN, -1.0));
-        Physics2D::set_gravity(ctx, WORLD, Vector2::new(0.0, f32::INFINITY));
-        (Physics2D::get_gravity(ctx, 0), Physics2D::get_gravity(ctx, WORLD))
+        let refused = Err(PhysicsError::NotFinite("gravity"));
+        assert_eq!(Physics2D::set_gravity(ctx, 0, Vector2::new(f32::NAN, -1.0)), refused);
+        assert_eq!(
+            Physics2D::set_gravity(ctx, WORLD, Vector2::new(0.0, f32::INFINITY)),
+            refused
+        );
+        (Physics2D::gravity(ctx, 0), Physics2D::gravity(ctx, WORLD))
     });
     assert_eq!(read, (Some(Vector2::new(1.0, -7.5)), None));
 }
 
 #[test]
-fn without_physics_worlds_gravity_is_not_written() {
+fn without_physics_worlds_gravity_is_refused() {
     let mut harness = ScriptHarness::new();
     harness.insert_resource(PhysicsSettings2D::default());
     let node = harness.spawn();
     let read = harness.ctx(node, |ctx| {
-        Physics2D::set_gravity(ctx, 0, Vector2::new(0.5, -3.5));
-        (Physics2D::get_gravity(ctx, 0), Physics2D::get_gravity(ctx, WORLD))
+        assert_eq!(
+            Physics2D::set_gravity(ctx, 0, Vector2::new(0.5, -3.5)),
+            Err(PhysicsError::MissingPhysicsWorld)
+        );
+        (Physics2D::gravity(ctx, 0), Physics2D::gravity(ctx, WORLD))
     });
     assert_eq!(read, (Some(PhysicsSettings2D::default().gravity), None));
 }

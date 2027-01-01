@@ -12,7 +12,7 @@ use acacia_navigation3d::serialize::{
 use glam::Vec3;
 
 fn empty_nav_mesh() -> NavMesh3D {
-    NavMesh3D::new(NavAgentTypeId(0))
+    NavMesh3D::new(NavAgentTypeId::new(0))
 }
 
 #[test]
@@ -36,7 +36,7 @@ fn roundtrip_nav_mesh_with_polygons() {
     assert_eq!(decoded, decoded_again);
 
     // Sanity-check decoded contents.
-    assert_eq!(decoded.agent_type_id(), NavAgentTypeId(3));
+    assert_eq!(decoded.agent_type_id(), NavAgentTypeId::new(3));
     assert_eq!(decoded.vertices().len(), 4);
     assert_eq!(decoded.polygons().len(), 2);
     assert_eq!(decoded.off_mesh_links().len(), 1);

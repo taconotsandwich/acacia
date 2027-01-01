@@ -6,6 +6,7 @@ use acacia_core::Entity;
 use acacia_ecs::FixedTimestep;
 use glam::Vec2;
 
+use crate::component::NavAgentError;
 use crate::path::{NavPath, NavPoint};
 use crate::rvo::{RvoAgentParams, RvoAgentRegistry, RvoSimulation};
 
@@ -46,8 +47,12 @@ impl<V: NavPoint> Default for NavAgentState<V> {
 }
 
 impl<V: NavPoint> NavAgentState<V> {
-    /// Sets a new destination, resetting cached path state if it changed.
-    pub fn set_destination(&mut self, target: V) -> bool {
+    /// Sets a new destination, resetting cached path state if it changed, and
+    /// answers whether it did. Refuses a target that is not finite.
+    pub fn set_destination(&mut self, target: V) -> Result<bool, NavAgentError> {
+        if !target.is_finite() {
+            return Err(NavAgentError::NotFinite("target"));
+        }
         let changed = self.destination != Some(target);
         if changed {
             self.destination = Some(target);
@@ -55,7 +60,7 @@ impl<V: NavPoint> NavAgentState<V> {
             self.waypoint_index = 0;
             self.has_reached = false;
         }
-        changed
+        Ok(changed)
     }
 
     /// Cancels any active path and resets movement velocities and flags.
@@ -68,13 +73,22 @@ impl<V: NavPoint> NavAgentState<V> {
         self.preferred_velocity = V::default();
     }
 
+    /// Forgets everything the agent was doing, a movement offset still to apply
+    /// included: what a teleport leaves behind.
+    pub fn reset_motion(&mut self) {
+        self.reset_path();
+        self.pending_move = V::default();
+    }
+
     /// Accumulates a relative movement offset to apply on the next navigation
     /// integration tick without touching destination or cached path state.
-    /// Non-finite deltas are ignored.
-    pub fn move_by(&mut self, delta: V) {
-        if delta.is_finite() {
-            self.pending_move = self.pending_move.add(delta);
+    /// Refuses a delta that is not finite.
+    pub fn move_by(&mut self, delta: V) -> Result<(), NavAgentError> {
+        if !delta.is_finite() {
+            return Err(NavAgentError::NotFinite("delta"));
         }
+        self.pending_move = self.pending_move.add(delta);
+        Ok(())
     }
 
     /// Takes and clears the accumulated relative movement offset.
@@ -147,8 +161,8 @@ pub fn navigation_delta_secs(time: &Time, fixed_timestep: Option<&FixedTimestep>
         .max(0.0)
 }
 
-/// Registers an avoiding agent with `rvo` if needed and updates its RVO
-/// plane position.
+/// Registers an avoiding agent with `rvo` if needed, and hands over its
+/// present settings and its position on the RVO plane.
 #[allow(clippy::too_many_arguments)]
 pub fn sync_rvo_agent(
     entity: Entity,
@@ -162,17 +176,17 @@ pub fn sync_rvo_agent(
 ) {
     if avoidance_enabled {
         registry.drive(entity);
+        let params = RvoAgentParams {
+            radius: radius.max(0.0),
+            max_speed: speed.max(0.0),
+            max_neighbors: 8,
+            neighbor_distance: 5.0,
+            priority: avoidance_priority,
+        };
         if rvo.velocity(entity).is_none() {
-            rvo.add_agent(
-                entity,
-                RvoAgentParams {
-                    radius: radius.max(0.0),
-                    max_speed: speed.max(0.0),
-                    max_neighbors: 8,
-                    neighbor_distance: 5.0,
-                    priority: avoidance_priority,
-                },
-            );
+            rvo.add_agent(entity, params);
+        } else {
+            rvo.set_params(entity, params);
         }
     }
     rvo.set_position(entity, rvo_pos);

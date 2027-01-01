@@ -29,7 +29,7 @@ public readonly struct NavPath2D
     public static NavPath2D Empty => default;
 
     /// <summary>The ordered list of waypoints from start to goal.</summary>
-    public Vector2[] Waypoints => _waypoints ?? Array.Empty<Vector2>();
+    public ReadOnlySpan<Vector2> Waypoints => _waypoints;
 
     /// <summary>True when the path reaches the requested goal.</summary>
     public bool IsComplete => _isComplete;

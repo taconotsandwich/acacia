@@ -12,15 +12,18 @@ use crate::ffi_types::FfiPhysicsQueryFfi;
 
 use super::{physics_query_filter, validate_query};
 
-/// Writes as many overlapped entities as fit into `out`.
+/// Writes as many overlapped entities as fit into `out` and returns how many
+/// there are in total.
 fn fill_entities(out: &mut [MaybeUninit<FfiEntity>], hits: Vec<PhysicsOverlap3D>) -> i32 {
-    write_iter(out, hits.into_iter().map(|hit| FfiEntity::from(hit.entity))) as i32
+    let total = hits.len();
+    write_iter(out, hits.into_iter().map(|hit| FfiEntity::from(hit.entity)));
+    i32::try_from(total).unwrap_or(i32::MAX)
 }
 
 /// Find all entities whose colliders overlap a sphere.
 ///
-/// Returns the number of entities written (capped at `buf_len`). If `out_buf`
-/// is null or `buf_len` <= 0, returns 0.
+/// Returns the total entity count, which exceeds `buf_len` when the buffer is
+/// too small. A null `out_buf` with a zero `buf_len` only counts.
 ///
 /// # Safety
 ///
@@ -56,10 +59,6 @@ pub unsafe extern "C" fn acacia_physics3d_overlap_sphere(
                 return 0;
             }
         };
-        if out.is_empty() {
-            return 0;
-        }
-
         let hits = super::with_world(|world| {
             let query = match physics_query_filter(world, query) {
                 Ok(value) => value,
@@ -79,8 +78,8 @@ pub unsafe extern "C" fn acacia_physics3d_overlap_sphere(
 
 /// Find all entities whose colliders overlap a box.
 ///
-/// Returns the number of entities written (capped at `buf_len`). If `out_buf`
-/// is null or `buf_len` <= 0, returns 0.
+/// Returns the total entity count, which exceeds `buf_len` when the buffer is
+/// too small. A null `out_buf` with a zero `buf_len` only counts.
 ///
 /// # Safety
 ///
@@ -121,10 +120,6 @@ pub unsafe extern "C" fn acacia_physics3d_overlap_box(
                 return 0;
             }
         };
-        if out.is_empty() {
-            return 0;
-        }
-
         let hits = super::with_world(|world| {
             let query = match physics_query_filter(world, query) {
                 Ok(value) => value,
@@ -144,8 +139,8 @@ pub unsafe extern "C" fn acacia_physics3d_overlap_box(
 
 /// Find all entities whose colliders overlap a rotated capsule.
 ///
-/// Returns the number of entities written (capped at `buf_len`). If `out_buf`
-/// is null or `buf_len` <= 0, returns 0.
+/// Returns the total entity count, which exceeds `buf_len` when the buffer is
+/// too small. A null `out_buf` with a zero `buf_len` only counts.
 ///
 /// # Safety
 ///
@@ -191,10 +186,6 @@ pub unsafe extern "C" fn acacia_physics3d_overlap_capsule(
                 return 0;
             }
         };
-        if out.is_empty() {
-            return 0;
-        }
-
         let hits = super::with_world(|world| {
             let query = match physics_query_filter(world, query) {
                 Ok(value) => value,
@@ -214,8 +205,8 @@ pub unsafe extern "C" fn acacia_physics3d_overlap_capsule(
 
 /// Find all entities whose colliders contain a world-space point.
 ///
-/// Returns the number of entities written (capped at `buf_len`). If `out_buf`
-/// is null or `buf_len` <= 0, returns 0.
+/// Returns the total entity count, which exceeds `buf_len` when the buffer is
+/// too small. A null `out_buf` with a zero `buf_len` only counts.
 ///
 /// # Safety
 ///
@@ -246,10 +237,6 @@ pub unsafe extern "C" fn acacia_physics3d_point_inside(
                 return 0;
             }
         };
-        if out.is_empty() {
-            return 0;
-        }
-
         let hits = super::with_world(|world| {
             let query = match physics_query_filter(world, query) {
                 Ok(value) => value,

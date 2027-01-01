@@ -166,17 +166,19 @@ pub extern "C" fn acacia_collections_bvh_tree3d_remove(
     })
 }
 
-/// Update the AABB of an existing element. No-op for stale element handles
-/// or a `tree` that is not live. Triggers a BVH rebuild.
+/// Update the AABB of an existing element. Returns whether the element was
+/// found: `false` for a stale element handle, an invalid AABB (with the
+/// last error set) or a `tree` that is not live, which change nothing.
+/// Triggers a BVH rebuild.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_bvh_tree3d_update(tree: u64, handle: FfiBvhHandle, new_aabb: FfiAabb3D) {
+pub extern "C" fn acacia_collections_bvh_tree3d_update(tree: u64, handle: FfiBvhHandle, new_aabb: FfiAabb3D) -> bool {
     acacia_ffi_abi::guard(|| {
-        TREES.with_mut(tree, |tree| {
-            if validate_aabb(new_aabb) {
-                tree.update(bvh_handle_from_ffi(handle), aabb_from_ffi(new_aabb));
-            }
-        });
+        TREES
+            .with_mut(tree, |tree| {
+                validate_aabb(new_aabb) && tree.update(bvh_handle_from_ffi(handle), aabb_from_ffi(new_aabb))
+            })
+            .unwrap_or(false)
     })
 }
 
@@ -575,17 +577,19 @@ pub extern "C" fn acacia_collections_bvh_tree2d_remove(
     })
 }
 
-/// Update the rectangle of an existing element. No-op for stale element
-/// handles or a `tree` that is not live. Triggers a BVH rebuild.
+/// Update the rectangle of an existing element. Returns whether the element was
+/// found: `false` for a stale element handle, an invalid rectangle (with the
+/// last error set) or a `tree` that is not live, which change nothing.
+/// Triggers a BVH rebuild.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_bvh_tree2d_update(tree: u64, handle: FfiBvhHandle, new_rect: FfiRect) {
+pub extern "C" fn acacia_collections_bvh_tree2d_update(tree: u64, handle: FfiBvhHandle, new_rect: FfiRect) -> bool {
     acacia_ffi_abi::guard(|| {
-        TREES_2D.with_mut(tree, |tree| {
-            if validate_rect(new_rect) {
-                tree.update(bvh_handle_from_ffi(handle), rect_from_ffi(new_rect));
-            }
-        });
+        TREES_2D
+            .with_mut(tree, |tree| {
+                validate_rect(new_rect) && tree.update(bvh_handle_from_ffi(handle), rect_from_ffi(new_rect))
+            })
+            .unwrap_or(false)
     })
 }
 

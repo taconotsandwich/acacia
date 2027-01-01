@@ -166,61 +166,45 @@ fn accepted_shapes() -> Vec<Accepted> {
         Accepted {
             shape: sphere_shape(0.75),
             data: ShapeData::default(),
-            stored: ColliderShape3D::Sphere { radius: 0.75 },
+            stored: ColliderShape3D::sphere(0.75),
         },
         Accepted {
             shape: box_shape(Vector3::new(1.0, 2.0, 3.0)),
             data: ShapeData::default(),
-            stored: ColliderShape3D::Box {
-                half_extents: Vector3::new(1.0, 2.0, 3.0),
-            },
+            stored: ColliderShape3D::box_shape(Vector3::new(1.0, 2.0, 3.0)),
         },
         Accepted {
             shape: rounded_shape(FfiColliderShapeKind3D::CAPSULE, 1.5, 0.4),
             data: ShapeData::default(),
-            stored: ColliderShape3D::Capsule {
-                half_height: 1.5,
-                radius: 0.4,
-            },
+            stored: ColliderShape3D::capsule(1.5, 0.4),
         },
         Accepted {
             shape: rounded_shape(FfiColliderShapeKind3D::CYLINDER, 1.25, 0.6),
             data: ShapeData::default(),
-            stored: ColliderShape3D::Cylinder {
-                half_height: 1.25,
-                radius: 0.6,
-            },
+            stored: ColliderShape3D::cylinder(1.25, 0.6),
         },
         Accepted {
             shape: rounded_shape(FfiColliderShapeKind3D::CONE, 2.0, 0.75),
             data: ShapeData::default(),
-            stored: ColliderShape3D::Cone {
-                half_height: 2.0,
-                radius: 0.75,
-            },
+            stored: ColliderShape3D::cone(2.0, 0.75),
         },
         Accepted {
             shape: blank_shape(FfiColliderShapeKind3D::CONVEX_HULL),
             data: points(&tetrahedron),
-            stored: ColliderShape3D::ConvexHull {
-                points: tetrahedron.to_vec(),
-            },
+            stored: ColliderShape3D::convex_hull(tetrahedron.to_vec()),
         },
         Accepted {
             shape: blank_shape(FfiColliderShapeKind3D::MESH),
             data: mesh(&quad, &[0, 1, 2, 0, 2, 3]),
-            stored: ColliderShape3D::Mesh {
-                vertices: quad.to_vec(),
-                indices: vec![[0, 1, 2], [0, 2, 3]],
-            },
+            stored: ColliderShape3D::mesh(quad.to_vec(), vec![[0, 1, 2], [0, 2, 3]]),
         },
         Accepted {
             shape: heightfield(2, 3, Vector3::new(10.0, 1.0, 20.0)),
             data: heights(&[0.0, 1.0, 2.0, 3.0, 4.0, 5.0]),
-            stored: ColliderShape3D::Heightfield {
-                heights: vec![vec![0.0, 1.0, 2.0], vec![3.0, 4.0, 5.0]],
-                scale: Vector3::new(10.0, 1.0, 20.0),
-            },
+            stored: ColliderShape3D::heightfield(
+                vec![vec![0.0, 1.0, 2.0], vec![3.0, 4.0, 5.0]],
+                Vector3::new(10.0, 1.0, 20.0),
+            ),
         },
     ]
 }
@@ -228,7 +212,7 @@ fn accepted_shapes() -> Vec<Accepted> {
 #[test]
 fn every_shape_kind_round_trips_through_set_and_get() {
     let mut world = setup_world();
-    let start = Collider3D::default().with_friction(0.2).with_is_trigger(true);
+    let start = Collider3D::default().with_friction(0.2).unwrap().with_is_trigger(true);
     let cases = accepted_shapes();
     let entities: Vec<FfiEntity> = cases
         .iter()
@@ -251,7 +235,7 @@ fn every_shape_kind_round_trips_through_set_and_get() {
             );
             assert_eq!(
                 stored(scope, entity),
-                Some(start.clone().with_shape(case.stored.clone())),
+                Some(start.clone().with_shape(case.stored.clone()).unwrap()),
                 "set_shape writes the shape and keeps the properties"
             );
         }
@@ -283,7 +267,7 @@ fn a_primitive_shape_passes_null_buffers() {
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(
             stored(scope, entity).map(|collider| collider.shape().clone()),
-            Some(ColliderShape3D::Sphere { radius: 0.5 })
+            Some(ColliderShape3D::sphere(0.5))
         );
     })
     .expect("no world is bound");
@@ -450,7 +434,7 @@ fn rejected_shapes() -> Vec<Rejected> {
 #[test]
 fn set_shape_rejects_each_invalid_shape_and_keeps_the_collider() {
     let mut world = setup_world();
-    let start = Collider3D::default().with_shape(ColliderShape3D::Sphere { radius: 0.25 });
+    let start = Collider3D::default().with_shape(ColliderShape3D::sphere(0.25)).unwrap();
     let entity = spawn_collider(&mut world, start.clone());
     enter_world(&mut world, |scope| {
         for case in rejected_shapes() {
@@ -554,11 +538,10 @@ fn set_shape_rejects_bad_buffers_and_keeps_the_collider() {
 #[test]
 fn get_shape_refuses_a_heightfield_with_ragged_rows() {
     let mut world = setup_world();
-    let ragged = ColliderShape3D::Heightfield {
-        heights: vec![vec![0.0, 1.0], vec![2.0]],
-        scale: Vector3::ONE,
-    };
-    let entity = spawn_collider(&mut world, Collider3D::default().with_shape(ragged));
+    let ragged = ColliderShape3D::heightfield(vec![vec![0.0, 1.0], vec![2.0]], Vector3::ONE);
+    let mut collider = Collider3D::default();
+    acacia_physics_core::engine::apply_set_shape(&mut collider, ragged);
+    let entity = spawn_collider(&mut world, collider);
     enter_world(&mut world, |_| {
         assert_eq!(shape_of(entity), Err(StatusCode::InternalError));
         assert_eq!(peek_last_error(), "heightfield rows differ in length");
@@ -601,11 +584,8 @@ fn get_shape_rejects_null_outputs() {
 #[test]
 fn get_shape_data_rejects_bad_output_buffers() {
     let mut world = setup_world();
-    let triangle = ColliderShape3D::Mesh {
-        vertices: TRIANGLE.to_vec(),
-        indices: vec![[0, 1, 2]],
-    };
-    let entity = spawn_collider(&mut world, Collider3D::default().with_shape(triangle));
+    let triangle = ColliderShape3D::mesh(TRIANGLE.to_vec(), vec![[0, 1, 2]]);
+    let entity = spawn_collider(&mut world, Collider3D::default().with_shape(triangle).unwrap());
     enter_world(&mut world, |_| {
         let mut points = [UNWRITTEN_POINT; 3];
         let mut indices = [UNWRITTEN_INDEX; 3];
@@ -661,17 +641,18 @@ fn shape_data_counts_must_match_get_shape() {
     let primitive = spawn_collider(&mut world, Collider3D::default());
     let triangle = spawn_collider(
         &mut world,
-        Collider3D::default().with_shape(ColliderShape3D::Mesh {
-            vertices: TRIANGLE.to_vec(),
-            indices: vec![[0, 1, 2]],
-        }),
+        Collider3D::default()
+            .with_shape(ColliderShape3D::mesh(TRIANGLE.to_vec(), vec![[0, 1, 2]]))
+            .unwrap(),
     );
     let field = spawn_collider(
         &mut world,
-        Collider3D::default().with_shape(ColliderShape3D::Heightfield {
-            heights: vec![vec![0.0, 1.0], vec![2.0, 3.0]],
-            scale: Vector3::ONE,
-        }),
+        Collider3D::default()
+            .with_shape(ColliderShape3D::heightfield(
+                vec![vec![0.0, 1.0], vec![2.0, 3.0]],
+                Vector3::ONE,
+            ))
+            .unwrap(),
     );
     enter_world(&mut world, |_| {
         for (entity, points, indices, heights) in [

@@ -49,6 +49,7 @@ Package: `acacia-physics2d`. Zone: runtime.
 6. Gravity reads and writes go through the `acacia_physics2d::engine`
    gravity rule, which the Rust script `Physics2D` follows too; the
    overlay that shows a script its deferred write stays here.
+7. A query that fills a buffer writes what fits and answers the full count.
 
 ## Dependencies
 

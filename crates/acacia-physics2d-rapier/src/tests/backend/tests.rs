@@ -53,9 +53,7 @@ fn rebuild_collider_changes_shape() {
     let mut w = RapierBackend2D::new();
     let e = Entity::new(1, 1);
     let rb = Rigidbody2D::default();
-    let c = Collider2D::default().with_shape(ColliderShape2D::Box {
-        half_extents: Vector2::ONE,
-    });
+    let c = Collider2D::default().with_shape(ColliderShape2D::box_shape(Vector2::ONE)).unwrap();
     w.sync_entity(e, &rb, Vector2::ZERO, 0.0, Some(&c));
 
     w.rebuild_collider(e, &circle(2.0));
@@ -107,11 +105,7 @@ fn event_drain_iterators_reuse_pending_event_capacity() {
                 0.0,
                 Vector2::ZERO,
             ));
-        backend.pending_trigger_events.push(TriggerEvent2D {
-            entity_a: a,
-            entity_b: b,
-            phase: PhysicsEventPhase::Enter,
-        });
+        backend.pending_trigger_events.push(acacia_physics2d::engine::trigger_event_2d(a, b, PhysicsEventPhase::Enter));
         (
             backend.pending_collision_events.capacity(),
             backend.pending_trigger_events.capacity(),
@@ -119,13 +113,8 @@ fn event_drain_iterators_reuse_pending_event_capacity() {
     };
     w.pending_joint_broken_events.reserve(4);
     let jb_capacity = w.pending_joint_broken_events.capacity();
-    w.pending_joint_broken_events.push(JointBrokenEvent2D {
-        joint_entity: Entity::new(3, 1),
-        body_a: a,
-        body_b: b,
-        breaking_force: 1.0,
-        breaking_torque: 0.0,
-    });
+    let broken = acacia_physics2d::engine::joint_broken_event_2d(Entity::new(3, 1), a, b, 1.0, 0.0);
+    w.pending_joint_broken_events.push(broken);
 
     {
         let backend = w
@@ -173,11 +162,7 @@ fn event_vector_drains_reuse_pending_event_capacity() {
                 0.0,
                 Vector2::ZERO,
             ));
-        backend.pending_trigger_events.push(TriggerEvent2D {
-            entity_a: a,
-            entity_b: b,
-            phase: PhysicsEventPhase::Enter,
-        });
+        backend.pending_trigger_events.push(acacia_physics2d::engine::trigger_event_2d(a, b, PhysicsEventPhase::Enter));
         (
             backend.pending_collision_events.capacity(),
             backend.pending_trigger_events.capacity(),
@@ -185,13 +170,8 @@ fn event_vector_drains_reuse_pending_event_capacity() {
     };
     w.pending_joint_broken_events.reserve(4);
     let jb_capacity = w.pending_joint_broken_events.capacity();
-    w.pending_joint_broken_events.push(JointBrokenEvent2D {
-        joint_entity: Entity::new(3, 1),
-        body_a: a,
-        body_b: b,
-        breaking_force: 1.0,
-        breaking_torque: 0.0,
-    });
+    let broken = acacia_physics2d::engine::joint_broken_event_2d(Entity::new(3, 1), a, b, 1.0, 0.0);
+    w.pending_joint_broken_events.push(broken);
 
     assert_eq!(w.drain_collision_events().len(), 1);
     assert_eq!(w.drain_trigger_events().len(), 1);

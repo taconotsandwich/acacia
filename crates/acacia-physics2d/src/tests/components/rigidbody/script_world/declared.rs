@@ -5,13 +5,14 @@
 //! call from one that left it out, faults the frame.
 
 use acacia_core::{Entity, Vector2};
+use acacia_physics_core::script::RigidbodyError;
 use acacia_script_host::test_harness::ScriptHarness;
 use acacia_script_rs::script::{ScriptCtx, Update, script};
 
 use super::{add_physics, body_in};
 use crate::components::WorldId2D;
 use crate::resources::{ForceBuffer2D, ForceEntry2D};
-use crate::script::{Rigidbody2D, RigidbodyError};
+use crate::script::Rigidbody2D;
 use crate::test_support::Body;
 
 const POINT: Vector2 = Vector2::new(1.0, 2.0);
@@ -55,7 +56,8 @@ fn write_body(cx: &mut ScriptCtx<'_>) -> Result<(), RigidbodyError> {
     let node = cx.entity();
     Rigidbody2D::of(cx, node)
         .ok_or(RigidbodyError::MissingRigidbody)?
-        .set_gravity_scale(0.5);
+        .set_gravity_scale(0.5)
+        .unwrap();
     Rigidbody2D::wake_up(cx, node)?;
     Rigidbody2D::set_linear_velocity(cx, node, Vector2::UNIT_Y)?;
     Rigidbody2D::set_angular_velocity(cx, node, -2.0)
@@ -123,7 +125,7 @@ impl Update for ReadOnlyScaler {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let node = cx.entity();
         if let Some(rigidbody) = Rigidbody2D::of(cx, node) {
-            rigidbody.set_gravity_scale(0.5);
+            rigidbody.set_gravity_scale(0.5).unwrap();
         }
     }
 }

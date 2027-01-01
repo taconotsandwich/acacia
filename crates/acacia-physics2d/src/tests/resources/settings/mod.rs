@@ -5,7 +5,7 @@ fn config_defaults() {
     let c = PhysicsSettings2D::default();
     assert_eq!(c.gravity, Vector2::new(0.0, -9.81));
     assert_eq!(c.fixed_timestep, DEFAULT_FIXED_DELTA_SECS);
-    assert_eq!(c.simulation_mode, SimulationMode2D::FixedUpdate);
+    assert_eq!(c.simulation_mode, SimulationMode::FixedUpdate);
     assert!(c.validate().is_ok());
 }
 
@@ -69,7 +69,7 @@ fn toml_round_trip() {
     let c = PhysicsSettings2D {
         gravity: Vector2::new(1.0, -5.0),
         fixed_timestep: 1.0 / 120.0,
-        simulation_mode: SimulationMode2D::Script,
+        simulation_mode: SimulationMode::Script,
         velocity_iterations: 8,
         position_iterations: 2,
     };

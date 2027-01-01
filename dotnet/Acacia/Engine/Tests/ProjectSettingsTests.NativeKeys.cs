@@ -18,9 +18,9 @@ public partial class ProjectSettingsTests
             "type = \"acacia.app.collisionsettings\"\n[presets.Player]\nmembership = 2\nmask = 5\n"
         );
 
-        CollisionPreset player = ProjectSettings.Get<CollisionSettingsAsset>().Presets["Player"];
+        CollisionFilter player = ProjectSettings.Get<CollisionSettingsAsset>().Presets["Player"];
 
-        Assert.Equal((2u, 5u), (player.Membership, player.Mask));
+        Assert.Equal(new CollisionFilter(2u, 5u), player);
     }
 
     [Theory]

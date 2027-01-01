@@ -12,7 +12,6 @@ pub mod force_buffer;
 pub mod inspection;
 pub mod joint;
 pub mod joint_serde;
-pub mod layer_mask;
 pub mod material;
 pub mod math;
 pub mod node_descriptors;
@@ -23,20 +22,19 @@ pub mod writeback;
 
 pub use backend::PhysicsLiveEntities;
 pub use character::{
-    CharacterController, CharacterHit, CharacterMotionBuffer, CharacterMotionBuffer2D, CharacterMotionBuffer3D,
-    CharacterShape, CharacterWorldQuery, CollisionFlags, MAX_DEPENETRATION_PER_FRAME,
+    CharacterController, CharacterControllerError, CharacterHit, CharacterMotionBuffer, CharacterMotionBuffer2D,
+    CharacterMotionBuffer3D, CharacterShape, CharacterWorldQuery, CollisionFlags, MAX_DEPENETRATION_PER_FRAME,
     clear_deactivated_controller_state, resolve_character_motion, update_character_controller_state,
 };
-pub use collider::Collider;
+pub use collider::{Collider, ColliderError};
 pub use config::gravity_to_value_array;
 pub use config::{
-    RigidbodyError, fixed_update_delta, load_config_from_table, prepare_config_apply, validate_base_config,
-    validate_non_negative_f32, validate_positive_f32,
+    PhysicsError, RigidbodyError, fixed_update_delta, load_config_from_table, prepare_config_apply,
+    validate_base_config, validate_non_negative_f32, validate_positive_f32,
 };
 pub use events::ContactPoint;
 pub use force_buffer::{ForceBuffer, ForceEntry};
-pub use joint::{Joint, JointMotor, evaluate_joint_break};
-pub use layer_mask::PhysicsLayerMask;
+pub use joint::{Joint, JointError, JointMotor, evaluate_joint_break};
 pub use material::PhysicsMaterial;
 pub use math::PhysicsVector;
 pub use parent_transform_cache::PhysicsParentTransformCache;

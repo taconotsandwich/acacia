@@ -9,11 +9,7 @@ impl RapierBackend3D {
             &mut self.pending_collision_events,
             &mut self.pending_trigger_events,
             acacia_physics3d::engine::collision_event_3d,
-            |entity_a, entity_b, phase| TriggerEvent3D {
-                entity_a,
-                entity_b,
-                phase,
-            },
+            acacia_physics3d::engine::trigger_event_3d,
         );
     }
 

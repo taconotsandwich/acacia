@@ -1,7 +1,7 @@
 use acacia_core::Entity;
 use acacia_core::engine::{ToGlam, glam_slice, script_slice};
 use acacia_ecs::{Active, Parent, With, World, WorldTransform2D};
-use acacia_navigation::area::{AREA_WALKABLE, NavAreaId};
+use acacia_navigation::area::NavAreaId;
 use acacia_navigation::geometry::circle_footprint;
 use glam::{Affine2, Vec2};
 
@@ -34,7 +34,7 @@ fn add_entities(world: &World, mut entities: Vec<Entity>, builder: &mut NavMeshB
     #[cfg(feature = "physics-2d")]
     let layers = world
         .get_resource::<crate::NavigationSettings2D>()
-        .map_or(u32::MAX, |config| config.obstacle_layers);
+        .map_or(acacia_ecs::PhysicsLayerMask::ALL, |config| config.obstacle_layers);
     for entity in entities {
         #[cfg(feature = "physics-2d")]
         crate::physics::collect_entity(world, entity, layers, builder);
@@ -46,7 +46,7 @@ fn add_entities(world: &World, mut entities: Vec<Entity>, builder: &mut NavMeshB
         {
             builder.add_filtered_outline(
                 &transform_points(glam_slice(&surface.outline), transform),
-                surface.area_override.unwrap_or(NavAreaId(AREA_WALKABLE)),
+                surface.area_override.unwrap_or(NavAreaId::WALKABLE).value(),
                 &surface.agent_type_ids,
             );
         }
@@ -61,7 +61,7 @@ fn add_entities(world: &World, mut entities: Vec<Entity>, builder: &mut NavMeshB
                     let area = surface
                         .as_ref()
                         .and_then(|(_, surface)| surface.area_override)
-                        .unwrap_or(NavAreaId(outline.area));
+                        .map_or(outline.area, NavAreaId::value);
                     let agents = surface
                         .as_ref()
                         .map_or(&[][..], |(_, surface)| &surface.agent_type_ids[..]);

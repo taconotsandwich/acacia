@@ -6,8 +6,9 @@ using Acacia.Engine.Navigation;
 namespace Acacia.Engine.Navigation3D;
 
 /// <summary>
-/// Query engine over a <see cref="TiledNavMesh"/> with independent per-query
-/// area costs. Mirrors Rust's <c>TiledNavMeshQuery</c>.
+/// Query engine over a <see cref="TiledNavMesh"/>. It starts with the area costs
+/// <see cref="NavAreaCosts"/> holds for the mesh's agent type and keeps its own
+/// from then on.
 /// </summary>
 public sealed class TiledNavMeshQuery : IDisposable
 {
@@ -33,7 +34,6 @@ public sealed class TiledNavMeshQuery : IDisposable
     public void SetAreaCost(NavAreaId area, float cost)
     {
         ulong handle = ActiveHandle();
-        NavigationGuards.RequireArea(area, nameof(area));
         NavigationGuards.RequireAreaCost(cost, nameof(cost));
         byte ok = NativeMethods.acacia_nav3d_tiled_query_set_area_cost(handle, area.Value, cost);
         if (!NavigationGuards.ReadBoolByte(ok, nameof(SetAreaCost)))
@@ -44,7 +44,6 @@ public sealed class TiledNavMeshQuery : IDisposable
     public float AreaCost(NavAreaId area)
     {
         ulong handle = ActiveHandle();
-        NavigationGuards.RequireArea(area, nameof(area));
         unsafe
         {
             float cost = 0f;
@@ -59,45 +58,35 @@ public sealed class TiledNavMeshQuery : IDisposable
 
     /// <summary>
     /// Find the nearest polygon across all loaded tiles within
-    /// <paramref name="extents"/> of <paramref name="position"/>, returning
-    /// both the located <see cref="TiledPoly"/> and its projected position,
-    /// or <c>null</c> when none is in range.
+    /// <paramref name="extents"/> of <paramref name="position"/>, or
+    /// <c>null</c> when none is in range.
     /// </summary>
-    public (TiledPoly Poly, Vector3 Position)? FindNearestPoly(Vector3 position, Vector3 extents)
+    public TiledNavMeshHit? FindNearestPoly(Vector3 position, Vector3 extents)
     {
         ulong handle = ActiveHandle();
         NavigationGuards.RequireFinite(position, nameof(position));
         NavigationGuards.RequireFinite(extents, nameof(extents));
-        var ffiPos = new Vec3
-        {
-            X = position.X,
-            Y = position.Y,
-            Z = position.Z,
-        };
-        var ffiExtents = new Vec3
-        {
-            X = extents.X,
-            Y = extents.Y,
-            Z = extents.Z,
-        };
         unsafe
         {
             FfiTileCoord tile = default;
             uint poly = 0;
-            Vec3 projected = default;
+            Vec3 nearest = default;
+            float distance = 0f;
             byte found = NativeMethods.acacia_nav3d_tiled_query_find_nearest_poly(
                 handle,
-                ffiPos,
-                ffiExtents,
+                NavigationGuards.ToVec3(position),
+                NavigationGuards.ToVec3(extents),
                 (IntPtr)(&tile),
                 (IntPtr)(&poly),
-                (IntPtr)(&projected)
+                (IntPtr)(&nearest),
+                (IntPtr)(&distance)
             );
             if (!NavigationGuards.ReadBoolByte(found, nameof(FindNearestPoly)))
                 return null;
-            return (
+            return new TiledNavMeshHit(
                 new TiledPoly(new TileCoord(tile.X, tile.Z), poly),
-                new Vector3(projected.X, projected.Y, projected.Z)
+                NavigationGuards.ToVector3(nearest),
+                distance
             );
         }
     }

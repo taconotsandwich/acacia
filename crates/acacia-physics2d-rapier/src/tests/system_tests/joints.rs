@@ -40,6 +40,7 @@ fn make_joint(body_a: Entity, body_b: Entity, kind: JointKind2D) -> Joint2D {
         .with_body_a(body_a)
         .with_body_b(body_b)
         .with_kind(kind)
+        .unwrap()
 }
 
 #[test]
@@ -59,14 +60,7 @@ fn fixed_joint_inserts() {
 fn revolute_joint_inserts() {
     let (mut w, ea, eb) = world_with_two_bodies();
     let je = Entity::new(10, 1);
-    let j = make_joint(
-        ea,
-        eb,
-        JointKind2D::Revolute {
-            limits: Some((-1.0, 1.0)),
-            motor: None,
-        },
-    );
+    let j = make_joint(ea, eb, JointKind2D::revolute(Some((-1.0, 1.0)), None));
     let rj = build_rapier_joint_2d(&j);
     let ha = w.lookup_body(ea).unwrap();
     let hb = w.lookup_body(eb).unwrap();
@@ -81,11 +75,7 @@ fn prismatic_joint_inserts() {
     let j = make_joint(
         ea,
         eb,
-        JointKind2D::Prismatic {
-            axis: Vector2::new(1.0, 0.0),
-            limits: Some((0.0, 5.0)),
-            motor: None,
-        },
+        JointKind2D::prismatic(Vector2::new(1.0, 0.0), Some((0.0, 5.0)), None),
     );
     let rj = build_rapier_joint_2d(&j);
     let ha = w.lookup_body(ea).unwrap();
@@ -98,7 +88,7 @@ fn prismatic_joint_inserts() {
 fn distance_joint_inserts() {
     let (mut w, ea, eb) = world_with_two_bodies();
     let je = Entity::new(10, 1);
-    let j = make_joint(ea, eb, JointKind2D::Distance { max_distance: 5.0 });
+    let j = make_joint(ea, eb, JointKind2D::distance(5.0));
     let rj = build_rapier_joint_2d(&j);
     let ha = w.lookup_body(ea).unwrap();
     let hb = w.lookup_body(eb).unwrap();
@@ -110,15 +100,7 @@ fn distance_joint_inserts() {
 fn spring_joint_inserts() {
     let (mut w, ea, eb) = world_with_two_bodies();
     let je = Entity::new(10, 1);
-    let j = make_joint(
-        ea,
-        eb,
-        JointKind2D::Spring {
-            rest_length: 1.0,
-            stiffness: 100.0,
-            damping: 5.0,
-        },
-    );
+    let j = make_joint(ea, eb, JointKind2D::spring(1.0, 100.0, 5.0));
     let rj = build_rapier_joint_2d(&j);
     let ha = w.lookup_body(ea).unwrap();
     let hb = w.lookup_body(eb).unwrap();
@@ -133,16 +115,17 @@ fn revolute_with_motor_inserts() {
     let j = make_joint(
         ea,
         eb,
-        JointKind2D::Revolute {
-            limits: None,
-            motor: Some(JointMotor {
-                target_velocity: 1.0,
-                target_position: 0.0,
-                stiffness: 0.0,
-                damping: 10.0,
-                max_force: 1000.0,
-            }),
-        },
+        JointKind2D::revolute(
+            None,
+            Some(
+                JointMotor::default()
+                    .with_target_velocity(1.0)
+                    .with_target_position(0.0)
+                    .with_stiffness(0.0)
+                    .with_damping(10.0)
+                    .with_max_force(1000.0),
+            ),
+        ),
     );
     let rj = build_rapier_joint_2d(&j);
     let ha = w.lookup_body(ea).unwrap();

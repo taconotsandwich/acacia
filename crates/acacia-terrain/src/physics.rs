@@ -43,6 +43,7 @@ use acacia_core::{Entity, HeightmapFormat, Resource, Vector3};
 use acacia_ecs::Transform3D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Component};
+use acacia_physics3d::engine::{apply_set_collider_shape, apply_set_collider_surface};
 use acacia_physics3d::{Collider3D, ColliderShape3D};
 use glam::{UVec2, Vec3};
 use serde::{Deserialize, Serialize};
@@ -142,20 +143,16 @@ pub fn create_terrain_collider(
     // still covers the same `tile_world_size x tile_world_size` patch
     // of world, just with fewer vertices, so Rapier's per-cell math
     // widens to match.
-    ColliderShape3D::Heightfield {
-        heights,
-        scale: Vector3::new(tile_world_size, 1.0, tile_world_size),
-    }
+    ColliderShape3D::heightfield(heights, Vector3::new(tile_world_size, 1.0, tile_world_size))
 }
 
 /// Build the collider settings of a terrain's tiles: the terrain's material
 /// and collision filter, on the default shape that each tile replaces with
 /// its heightfield.
 pub fn create_terrain_physics_props(data: &TerrainData) -> Collider3D {
-    Collider3D::default()
-        .with_filter(data.collision_filter)
-        .with_friction(data.friction)
-        .with_restitution(data.restitution)
+    let mut collider = Collider3D::default().with_filter(data.collision_filter);
+    apply_set_collider_surface(&mut collider, data.friction, data.restitution);
+    collider
 }
 
 /// Decode the tile's heightmap blob into a row-major `Vec<Vec<f32>>`
@@ -415,8 +412,9 @@ fn resolve_collider_inputs(world: &World, tile_entity: Entity, tile: &TerrainTil
 
 fn build_collider_from_inputs(inputs: &BuiltColliderInputs) -> (Collider3D, Vec3) {
     let shape = create_terrain_collider_from_arcs(&inputs.tile_data, &inputs.terrain_data, inputs.collision_resolution);
-    let settings = create_terrain_physics_props(&inputs.terrain_data);
-    (settings.with_shape(shape), inputs.origin)
+    let mut collider = create_terrain_physics_props(&inputs.terrain_data);
+    apply_set_collider_shape(&mut collider, shape);
+    (collider, inputs.origin)
 }
 
 fn create_terrain_collider_from_arcs(

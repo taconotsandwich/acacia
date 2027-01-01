@@ -177,7 +177,7 @@ fn layer_filtering_end_to_end() {
     app.world.insert(body_a, make_dynamic(0.0));
     app.world.insert(
         body_a,
-        sphere_collider(0.5).with_filter(acacia_ecs::CollisionFilter { membership: 1, mask: 0 }),
+        sphere_collider(0.5).with_filter(acacia_ecs::CollisionFilter::new(1, 0)),
     );
     insert_transform(&mut app.world, body_a, Vector3::new(-0.4, 0.0, 0.0));
 
@@ -185,7 +185,7 @@ fn layer_filtering_end_to_end() {
     app.world.insert(body_b, make_dynamic(0.0));
     app.world.insert(
         body_b,
-        sphere_collider(0.5).with_filter(acacia_ecs::CollisionFilter { membership: 2, mask: 0 }),
+        sphere_collider(0.5).with_filter(acacia_ecs::CollisionFilter::new(2, 0)),
     );
     insert_transform(&mut app.world, body_b, Vector3::new(0.4, 0.0, 0.0));
 

@@ -117,7 +117,7 @@ impl NavPoint for Vector3 {
 }
 
 /// An ordered list of waypoints describing a navmesh path, immutable after
-/// construction.
+/// construction. Only the engine's path search builds one.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 pub struct NavPath<V> {
     waypoints: Vec<V>,
@@ -137,8 +137,7 @@ impl<V: NavPoint> NavPath<V> {
     }
 
     /// Constructs a path from waypoints and the requested goal.
-    #[doc(hidden)]
-    pub fn from_waypoints(waypoints: Vec<V>, requested_goal: V) -> Self {
+    pub(crate) fn from_waypoints(waypoints: Vec<V>, requested_goal: V) -> Self {
         if waypoints.is_empty() {
             return Self::empty();
         }
@@ -153,8 +152,7 @@ impl<V: NavPoint> NavPath<V> {
     }
 
     /// Constructs a path from raw components for pathfinding implementations.
-    #[doc(hidden)]
-    pub fn new(waypoints: Vec<V>, is_complete: bool, total_length: f32) -> Self {
+    pub(crate) fn new(waypoints: Vec<V>, is_complete: bool, total_length: f32) -> Self {
         Self {
             waypoints,
             is_complete,

@@ -271,14 +271,12 @@
 
         step_world(&mut world, 1);
 
+        let layers = acacia_ecs::PhysicsLayerMask::new(Group::GROUP_1.bits());
         let hit = world.raycast(
             Vector3::ZERO,
             Vector3::UNIT_Z,
             100.0,
-            acacia_physics3d::queries::PhysicsQueryFilter3D {
-                layers: Some(acacia_physics3d::PhysicsLayerMask::new(Group::GROUP_1.bits())),
-                ..Default::default()
-            },
+            acacia_physics3d::queries::PhysicsQueryFilter3D::default().with_layers(layers),
         );
         assert!(
             hit.is_none(),
@@ -301,14 +299,12 @@
 
         step_world(&mut world, 1);
 
+        let layers = acacia_ecs::PhysicsLayerMask::new(Group::GROUP_1.bits());
         let hit = world.raycast(
             Vector3::ZERO,
             Vector3::UNIT_Z,
             100.0,
-            acacia_physics3d::queries::PhysicsQueryFilter3D {
-                layers: Some(acacia_physics3d::PhysicsLayerMask::new(Group::GROUP_1.bits())),
-                ..Default::default()
-            },
+            acacia_physics3d::queries::PhysicsQueryFilter3D::default().with_layers(layers),
         );
         assert!(hit.is_some(), "GROUP_1 mask should match GROUP_1 collider");
         assert_eq!(hit.unwrap().entity, entity);

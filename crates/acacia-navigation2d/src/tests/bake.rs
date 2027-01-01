@@ -4,6 +4,7 @@ use std::sync::Arc;
 use super::*;
 use crate::query::NavMeshQuery2D;
 use crate::source::SourceOutline;
+use acacia_navigation::raycast::NavRaycastReason;
 
 fn rectangle(min: Vec2, max: Vec2) -> Vec<Vec2> {
     vec![min, Vec2::new(max.x, min.y), max, Vec2::new(min.x, max.y)]
@@ -18,7 +19,10 @@ fn agent(radius: f32) -> AgentType {
 
 fn room() -> NavMeshBuilder2D {
     let mut builder = NavMeshBuilder2D::new();
-    builder.add_outline(script_slice(&rectangle(Vec2::ZERO, Vec2::splat(10.0))), NavAreaId(0));
+    builder.add_outline(
+        script_slice(&rectangle(Vec2::ZERO, Vec2::splat(10.0))),
+        NavAreaId::WALKABLE,
+    );
     builder
 }
 
@@ -34,7 +38,7 @@ fn concave_room_bakes_a_complete_path_around_its_corner() {
             Vector2::new(2.0, 6.0),
             Vector2::new(0.0, 6.0),
         ],
-        NavAreaId(0),
+        NavAreaId::WALKABLE,
     );
     let mesh = builder.bake(&agent(0.0), &NavMeshBakeSettings2D::default()).unwrap();
     assert!(mesh.locate(Vec2::splat(5.0)).is_none());
@@ -49,7 +53,7 @@ fn holes_are_cut_and_both_boundaries_erode_by_the_agent_radius() {
     let mut builder = room();
     builder.add_outline(
         script_slice(&rectangle(Vec2::splat(4.0), Vec2::splat(6.0))),
-        NavAreaId(AREA_NOT_WALKABLE),
+        NavAreaId::NOT_WALKABLE,
     );
     let mesh = builder.bake(&agent(0.5), &NavMeshBakeSettings2D::default()).unwrap();
     assert_eq!(mesh.bounds(), (Vec2::splat(0.5), Vec2::splat(9.5)));
@@ -58,11 +62,13 @@ fn holes_are_cut_and_both_boundaries_erode_by_the_agent_radius() {
     assert!(mesh.locate(Vec2::splat(5.0)).is_none());
     let query = NavMeshQuery2D::new(Arc::new(mesh));
     assert!(query.find_path(Vec2::new(2.0, 5.0), Vec2::new(8.0, 5.0)).is_complete());
-    let ray = query.raycast(Vec2::new(2.0, 5.0), Vec2::new(8.0, 5.0));
-    assert!(!ray.hit);
-    assert_eq!(ray.position, Vec2::new(3.5, 5.0));
+    let ray = query
+        .raycast(Vec2::new(2.0, 5.0), Vec2::new(8.0, 5.0))
+        .expect("the hole stops the ray");
+    assert_eq!(ray.reason, NavRaycastReason::Edge);
+    assert_eq!(ray.point, Vector2::new(3.5, 5.0));
     assert_eq!(ray.distance, 1.5);
-    assert_eq!(ray.normal, Vec2::X);
+    assert_eq!(ray.normal, Vector2::UNIT_X);
 }
 
 #[test]
@@ -70,11 +76,11 @@ fn higher_area_wins_and_t_junctions_stay_connected_with_vertex_caps() {
     let mut builder = room();
     builder.add_outline(
         script_slice(&rectangle(Vec2::new(3.0, 0.0), Vec2::new(7.0, 10.0))),
-        NavAreaId(2),
+        NavAreaId::JUMP,
     );
     builder.add_outline(
         script_slice(&rectangle(Vec2::new(5.0, 4.0), Vec2::new(10.0, 6.0))),
-        NavAreaId(4),
+        NavAreaId::new(4).unwrap(),
     );
     for max_verts_per_poly in [3, 4, 6, 255] {
         let mesh = builder
@@ -122,7 +128,8 @@ fn open_edges_remain_barriers_for_point_agents() {
     assert!(mesh.locate(Vec2::splat(5.0)).is_none());
     let query = NavMeshQuery2D::new(Arc::new(mesh));
     assert!(!query.is_reachable(Vec2::new(2.0, 5.0), Vec2::new(8.0, 5.0)));
-    assert!(!query.raycast(Vec2::new(2.0, 5.0), Vec2::new(8.0, 5.0)).hit);
+    let ray = query.raycast(Vec2::new(2.0, 5.0), Vec2::new(8.0, 5.0));
+    assert_eq!(ray.expect("the wall stops the ray").reason, NavRaycastReason::Edge);
 }
 
 #[test]
@@ -150,7 +157,7 @@ fn overlapping_outlines_and_duplicate_obstructions_are_deterministic() {
     let mut builder = room();
     builder.add_outline(
         script_slice(&rectangle(Vec2::new(5.0, 0.0), Vec2::new(15.0, 10.0))),
-        NavAreaId(0),
+        NavAreaId::WALKABLE,
     );
     for _ in 0..2 {
         builder.add_obstacle_box(Vector2::splat(5.0), Vector2::ONE, 0.0);
@@ -175,7 +182,7 @@ fn empty_eroded_and_subgrid_regions_report_no_walkable_area() {
     );
     builder.add_outline(
         script_slice(&rectangle(Vec2::ZERO, Vec2::new(0.00001, 1.0))),
-        NavAreaId(0),
+        NavAreaId::WALKABLE,
     );
     assert_eq!(
         builder
@@ -212,7 +219,7 @@ fn invalid_settings_and_polygons_are_rejected() {
         vec![Vec2::ZERO, Vec2::ONE, Vec2::X, Vec2::Y],
     ] {
         let mut builder = room();
-        builder.add_outline(script_slice(&points), NavAreaId(0));
+        builder.add_outline(script_slice(&points), NavAreaId::WALKABLE);
         assert_eq!(
             builder
                 .bake(&agent(0.0), &NavMeshBakeSettings2D::default())
@@ -220,14 +227,6 @@ fn invalid_settings_and_polygons_are_rejected() {
             BakeError2D::InvalidPolygon { index: 1 }
         );
     }
-    let mut builder = room();
-    builder.add_outline(script_slice(&rectangle(Vec2::ZERO, Vec2::ONE)), NavAreaId(64));
-    assert_eq!(
-        builder
-            .bake(&agent(0.0), &NavMeshBakeSettings2D::default())
-            .unwrap_err(),
-        BakeError2D::InvalidPolygon { index: 1 }
-    );
 }
 
 #[test]
@@ -236,12 +235,15 @@ fn polyline_obstacles_14x14_grid_bake_into_valid_navmesh() {
     let cell = 10.0_f32;
     let size = cells as f32 * cell;
     let mut builder = NavMeshBuilder2D::new();
-    builder.add_outline(script_slice(&rectangle(Vec2::ZERO, Vec2::splat(size))), NavAreaId(0));
+    builder.add_outline(
+        script_slice(&rectangle(Vec2::ZERO, Vec2::splat(size))),
+        NavAreaId::WALKABLE,
+    );
     for row in (0..cells).step_by(5) {
         let bottom = (row as f32 * cell - 1.0).max(0.0);
         builder.add_outline(
             script_slice(&rectangle(Vec2::new(0.0, bottom), Vec2::new(size, bottom + 2.0))),
-            NavAreaId(3),
+            NavAreaId::new(3).unwrap(),
         );
     }
     let mut centers = Vec::with_capacity(cells * cells);

@@ -4,6 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::area_costs::AreaCostError;
+
 /// Built-in area index for walkable terrain (cost 1.0).
 pub const AREA_WALKABLE: u8 = 0;
 
@@ -28,8 +30,46 @@ pub const MAX_AREAS: usize = 64;
 /// Names a navmesh area, 0 to 63: the tag a polygon carries and an area
 /// cost table is indexed by. The default, 0, is the built-in walkable area.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct NavAreaId(pub u8);
+#[serde(try_from = "u8", into = "u8")]
+pub struct NavAreaId(u8);
+
+impl NavAreaId {
+    /// The built-in walkable area, at cost 1.
+    pub const WALKABLE: Self = Self(AREA_WALKABLE);
+
+    /// The built-in area no path crosses, at cost 0.
+    pub const NOT_WALKABLE: Self = Self(AREA_NOT_WALKABLE);
+
+    /// The built-in area of jumps, at cost 2.
+    pub const JUMP: Self = Self(AREA_JUMP);
+
+    /// The area numbered `value`, which must be below 64.
+    pub const fn new(value: u8) -> Result<Self, AreaCostError> {
+        if value as usize >= MAX_AREAS {
+            return Err(AreaCostError::AreaOutOfRange);
+        }
+        Ok(Self(value))
+    }
+
+    /// The area's number, 0 to 63.
+    pub const fn value(self) -> u8 {
+        self.0
+    }
+}
+
+impl TryFrom<u8> for NavAreaId {
+    type Error = AreaCostError;
+
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
+
+impl From<NavAreaId> for u8 {
+    fn from(area: NavAreaId) -> Self {
+        area.0
+    }
+}
 
 /// A tagged navmesh region with a traversal cost multiplier. Pathfinding
 /// multiplies geometric edge cost by this factor; a cost of 0.0 makes the

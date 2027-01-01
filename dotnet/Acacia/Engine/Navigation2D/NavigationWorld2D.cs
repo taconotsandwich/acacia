@@ -88,8 +88,8 @@ public static class NavigationWorld2D
     {
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(goal, nameof(goal));
-        Vec2 ffiStart = ToVec2(start);
-        Vec2 ffiGoal = ToVec2(goal);
+        Vec2 ffiStart = NavigationGuards.ToVec2(start);
+        Vec2 ffiGoal = NavigationGuards.ToVec2(goal);
         return NavigationGuards.ReadPath<Vec2, NavPath2D>(
             (ptr, cap, count, complete, totalLen) =>
                 NativeMethods.acacia_nav2d_find_path(
@@ -122,7 +122,11 @@ public static class NavigationWorld2D
     {
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(goal, nameof(goal));
-        ulong handle = NativeMethods.acacia_nav2d_find_path_async(ToVec2(start), ToVec2(goal), agentTypeId.Value);
+        ulong handle = NativeMethods.acacia_nav2d_find_path_async(
+            NavigationGuards.ToVec2(start),
+            NavigationGuards.ToVec2(goal),
+            agentTypeId.Value
+        );
         return NavigationGuards.FindPathAsync(
             handle,
             static h => NativeMethods.acacia_nav2d_path_handle_is_complete(h),
@@ -149,7 +153,7 @@ public static class NavigationWorld2D
         {
             FfiNavMeshHit2D ffiHit = default;
             byte ok = NativeMethods.acacia_nav2d_sample_position(
-                ToVec2(worldPos),
+                NavigationGuards.ToVec2(worldPos),
                 maxDistance,
                 agentTypeId.Value,
                 (IntPtr)(&ffiHit)
@@ -173,26 +177,36 @@ public static class NavigationWorld2D
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(goal, nameof(goal));
         return NavigationGuards.ReadBoolByte(
-            NativeMethods.acacia_nav2d_is_reachable(ToVec2(start), ToVec2(goal), agentTypeId.Value),
+            NativeMethods.acacia_nav2d_is_reachable(
+                NavigationGuards.ToVec2(start),
+                NavigationGuards.ToVec2(goal),
+                agentTypeId.Value
+            ),
             nameof(NativeMethods.acacia_nav2d_is_reachable)
         );
     }
 
     /// <summary>
-    /// Trace a ray across the navmesh surface. Returns true if the ray hit a
-    /// boundary edge (left the mesh) and writes the exit point into
-    /// <paramref name="hit"/>.
+    /// Trace a ray across the navmesh surface. Returns false when the whole way to <paramref name="end"/> is
+    /// walkable. Returns true, with the point, the distance and the reason in <paramref name="hit"/>, when the
+    /// ray reached an edge, when <paramref name="start"/> is off the navmesh, or when the agent type has no
+    /// navmesh.
     /// </summary>
-    public static bool Raycast(Vector2 start, Vector2 end, out NavMeshHit2D hit, NavAgentTypeId agentTypeId = default)
+    public static bool Raycast(
+        Vector2 start,
+        Vector2 end,
+        out NavRaycastHit2D hit,
+        NavAgentTypeId agentTypeId = default
+    )
     {
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(end, nameof(end));
         unsafe
         {
-            FfiNavMeshHit2D ffiHit = default;
+            FfiNavRaycastHit2D ffiHit = default;
             byte didHit = NativeMethods.acacia_nav2d_raycast(
-                ToVec2(start),
-                ToVec2(end),
+                NavigationGuards.ToVec2(start),
+                NavigationGuards.ToVec2(end),
                 agentTypeId.Value,
                 (IntPtr)(&ffiHit)
             );
@@ -201,7 +215,12 @@ public static class NavigationWorld2D
                 hit = default;
                 return false;
             }
-            hit = ToNavMeshHit2D(ffiHit);
+            hit = new NavRaycastHit2D(
+                NavigationGuards.ToVector2(ffiHit.Point),
+                NavigationGuards.ToVector2(ffiHit.Normal),
+                ffiHit.Distance,
+                (NavRaycastReason)ffiHit.Reason
+            );
             return true;
         }
     }
@@ -223,8 +242,6 @@ public static class NavigationWorld2D
             waypoints[i] = new Vector2(buffer[i].X, buffer[i].Y);
         return new NavPath2D(waypoints, isComplete, totalLength);
     }
-
-    private static Vec2 ToVec2(Vector2 value) => new() { X = value.X, Y = value.Y };
 
     private static NavMeshHit2D ToNavMeshHit2D(FfiNavMeshHit2D hit) =>
         new(

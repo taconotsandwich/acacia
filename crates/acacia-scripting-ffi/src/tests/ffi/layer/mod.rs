@@ -55,10 +55,7 @@ fn namespaces_and_collision_presets_resolve_independently() {
     let mut settings = acacia_app::CollisionSettings::default();
     settings.set_presets(std::collections::BTreeMap::from([(
         "Actor".into(),
-        acacia_ecs::CollisionFilter {
-            membership: 0x80000002,
-            mask: 0x80000004,
-        },
+        acacia_ecs::CollisionFilter::new(0x80000002, 0x80000004),
     )]));
     world.insert_resource(settings);
     enter_world(&mut world, |_| {

@@ -31,7 +31,7 @@ use glam::Vec3;
 use super::{BakeObstacle, BakeSurface, NavMeshBakeSettings3D};
 use crate::obstacle::ObstacleShape3D;
 use acacia_navigation::agent_type::AgentType;
-use acacia_navigation::area::{AREA_NOT_WALKABLE, AREA_WALKABLE};
+use acacia_navigation::area::{AREA_NOT_WALKABLE, AREA_WALKABLE, NavAreaId};
 
 /// A single solid span in a heightfield column.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -170,7 +170,7 @@ pub(crate) fn voxelize(
 
     // Stage 1a: rasterize triangles.
     for surface in surfaces {
-        let area = surface.area_override.map_or(AREA_WALKABLE, |area| area.0);
+        let area = surface.area_override.map_or(AREA_WALKABLE, NavAreaId::value);
         rasterize_surface(&mut hf, surface, area, agent_type, settings);
     }
 
@@ -457,7 +457,7 @@ fn apply_clearance(hf: &mut Heightfield, agent: &AgentType) {
 // ---------------------------------------------------------------------------
 
 fn carve_obstacle(hf: &mut Heightfield, obstacle: &BakeObstacle, agent_radius: f32) {
-    let (center, rot) = obstacle.transform;
+    let (center, rot) = (obstacle.position, obstacle.rotation);
     let footprint = obstacle_footprint(&obstacle.shape, agent_radius);
 
     // For each grid column whose center lies inside the expanded footprint

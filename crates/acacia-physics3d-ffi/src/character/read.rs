@@ -10,7 +10,7 @@ const MISSING_CONTROLLER: &str = "entity has no CharacterController3D";
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller3d_get_is_grounded(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        read_component_out::<CharacterController3D, _>(entity, MISSING_CONTROLLER, out, |cc| u8::from(cc.is_grounded))
+        read_component_out::<CharacterController3D, _>(entity, MISSING_CONTROLLER, out, |cc| u8::from(cc.is_grounded()))
     })
 }
 
@@ -23,7 +23,7 @@ pub extern "C" fn acacia_character_controller3d_get_ground_normal(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         read_component_out::<CharacterController3D, _>(entity, MISSING_CONTROLLER, out, |cc| {
-            FfiVec3::from(cc.ground_normal)
+            FfiVec3::from(cc.ground_normal())
         })
     })
 }
@@ -33,6 +33,8 @@ pub extern "C" fn acacia_character_controller3d_get_ground_normal(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller3d_get_velocity(entity: FfiEntity, out: Out<'_, FfiVec3>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        read_component_out::<CharacterController3D, _>(entity, MISSING_CONTROLLER, out, |cc| FfiVec3::from(cc.velocity))
+        read_component_out::<CharacterController3D, _>(entity, MISSING_CONTROLLER, out, |cc| {
+            FfiVec3::from(cc.velocity())
+        })
     })
 }

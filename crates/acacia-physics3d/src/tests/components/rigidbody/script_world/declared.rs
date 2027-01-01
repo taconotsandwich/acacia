@@ -6,12 +6,13 @@
 
 use acacia_core::{Entity, Quaternion, Vector3};
 use acacia_ecs::transform3d::Transform3D;
+use acacia_physics_core::script::RigidbodyError;
 use acacia_script_host::test_harness::ScriptHarness;
 use acacia_script_rs::script::{ScriptCtx, Update, script};
 
 use super::{add_physics, built_body};
 use crate::resources::{ForceBuffer3D, ForceEntry3D};
-use crate::script::{Rigidbody3D, RigidbodyError};
+use crate::script::Rigidbody3D;
 use crate::test_support::Body;
 
 const POINT: Vector3 = Vector3::new(1.0, 2.0, 3.0);
@@ -154,7 +155,7 @@ fn built(body: Body) -> (ScriptHarness, Entity) {
 fn a_script_declaring_the_rigidbody_for_reading_reads_a_body_before_it_is_built() {
     let mut harness = ScriptHarness::new();
     let node = harness.spawn();
-    harness.add_component(node, Rigidbody3D::default().with_mass_override(Some(3.0)));
+    harness.add_component(node, Rigidbody3D::default().with_mass_override(Some(3.0)).unwrap());
     harness.add_component(node, Transform3D::identity().with_local_position(POINT));
     add_physics(&mut harness, &[]);
     harness.ctx(node, |ctx| {

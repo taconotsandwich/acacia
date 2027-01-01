@@ -12,13 +12,7 @@ fn capsule_collider_collision_enter_fires() {
 
     let capsule = app.world.spawn();
     app.world.insert(capsule, make_static());
-    app.world.insert(
-        capsule,
-        collider(ColliderShape2D::Capsule {
-            half_height: 1.0,
-            radius: 0.4,
-        }),
-    );
+    app.world.insert(capsule, collider(ColliderShape2D::capsule(1.0, 0.4)));
     insert_transform_2d(&mut app.world, capsule, Vector2::new(0.0, 0.0));
 
     let ball = app.world.spawn();
@@ -58,12 +52,8 @@ fn polygon_collider_collision_enter_fires() {
     ];
     let polygon = app.world.spawn();
     app.world.insert(polygon, make_static());
-    app.world.insert(
-        polygon,
-        collider(ColliderShape2D::Polygon {
-            vertices: polygon_verts,
-        }),
-    );
+    app.world
+        .insert(polygon, collider(ColliderShape2D::polygon(polygon_verts)));
     insert_transform_2d(&mut app.world, polygon, Vector2::new(0.0, 0.0));
 
     let ball = app.world.spawn();
@@ -98,9 +88,10 @@ fn edge_collider_collision_enter_fires() {
     app.world.insert(edge, make_static());
     app.world.insert(
         edge,
-        collider(ColliderShape2D::Edge {
-            points: vec![Vector2::new(-5.0, 0.0), Vector2::new(5.0, 0.0)],
-        }),
+        collider(ColliderShape2D::edge(vec![
+            Vector2::new(-5.0, 0.0),
+            Vector2::new(5.0, 0.0),
+        ])),
     );
     insert_transform_2d(&mut app.world, edge, Vector2::new(0.0, 0.0));
 
@@ -143,7 +134,9 @@ fn physics_material_2d_restitution_affects_bounce_height() {
             floor,
             rect(Vector2::new(20.0, 0.5))
                 .with_friction(0.5)
+                .unwrap()
                 .with_restitution(restitution)
+                .unwrap()
                 .with_friction_combine(CombineMode::Average)
                 // Use `Maximum` so the higher restitution value wins
                 // regardless of the (zero) default on the ball.
@@ -212,7 +205,9 @@ fn physics_material_2d_friction_affects_deceleration() {
             floor,
             rect(Vector2::new(40.0, 0.5))
                 .with_friction(friction)
+                .unwrap()
                 .with_restitution(0.0)
+                .unwrap()
                 // `Maximum` so the floor's friction value wins over the
                 // ball's (default 0.5).
                 .with_friction_combine(CombineMode::Maximum)
@@ -249,7 +244,7 @@ fn physics_material_2d_friction_affects_deceleration() {
     }
 
     let low_friction_drift = drift_after_impulse(0.05);
-    let high_friction_drift = drift_after_impulse(2.0);
+    let high_friction_drift = drift_after_impulse(1.0);
 
     assert!(
         low_friction_drift > high_friction_drift,
@@ -293,8 +288,11 @@ fn ccd_prevents_tunneling_through_thin_kinematic_collider() {
             ball,
             Rigidbody2D::default()
                 .with_gravity_scale(0.0)
+                .unwrap()
                 .with_linear_damping(0.0)
+                .unwrap()
                 .with_mass_override(Some(1.0))
+                .unwrap()
                 .with_ccd_enabled(ccd_enabled),
         );
         app.world.insert(ball, circle(0.05));
@@ -483,8 +481,11 @@ fn compound_collider_rotates_with_parent_body() {
         parent,
         Rigidbody2D::default()
             .with_gravity_scale(0.0)
+            .unwrap()
             .with_linear_damping(0.0)
-            .with_angular_damping(0.0),
+            .unwrap()
+            .with_angular_damping(0.0)
+            .unwrap(),
     );
     insert_transform_2d(&mut app.world, parent, Vector2::ZERO);
 

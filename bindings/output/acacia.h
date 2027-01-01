@@ -201,6 +201,12 @@ typedef struct acacia_billboard_renderer acacia_billboard_renderer;
 typedef struct acacia_nav_mesh_bake_settings2_d_ffi acacia_nav_mesh_bake_settings2_d_ffi;
 typedef struct acacia_nav_mesh_hit_ffi acacia_nav_mesh_hit_ffi;
 typedef struct acacia_off_mesh_link_data_ffi acacia_off_mesh_link_data_ffi;
+typedef struct acacia_nav_mesh_agent_ffi acacia_nav_mesh_agent_ffi;
+typedef struct acacia_nav_mesh_surface_ffi acacia_nav_mesh_surface_ffi;
+typedef struct acacia_nav_mesh_obstacle2_d_ffi acacia_nav_mesh_obstacle2_d_ffi;
+typedef struct acacia_nav_raycast_hit2_d_ffi acacia_nav_raycast_hit2_d_ffi;
+typedef struct acacia_nav_mesh_obstacle3_d_ffi acacia_nav_mesh_obstacle3_d_ffi;
+typedef struct acacia_nav_raycast_hit3_d_ffi acacia_nav_raycast_hit3_d_ffi;
 typedef struct acacia_nav_mesh_hit2_d_ffi acacia_nav_mesh_hit2_d_ffi;
 typedef struct acacia_tile_coord_ffi acacia_tile_coord_ffi;
 typedef struct acacia_nav_mesh_bake_settings_ffi acacia_nav_mesh_bake_settings_ffi;
@@ -729,6 +735,13 @@ struct acacia_nav_mesh_bake_settings2_d_ffi {
     uint8_t pad[3];
 };
 
+struct acacia_nav_mesh_surface_ffi {
+    uint8_t area_override;
+    uint8_t has_area_override;
+    uint8_t collect_children;
+    uint8_t _pad0;
+};
+
 struct acacia_b_vec3 {
     uint8_t x;
     uint8_t y;
@@ -1126,6 +1139,19 @@ struct acacia_runtime_mesh_info {
     float bounds_max_x;
     float bounds_max_y;
     float bounds_max_z;
+};
+
+struct acacia_nav_mesh_agent_ffi {
+    uint32_t agent_type_id;
+    float speed;
+    float angular_speed;
+    float acceleration;
+    float stopping_distance;
+    float radius;
+    uint8_t avoidance_enabled;
+    uint8_t avoidance_priority;
+    uint8_t auto_braking;
+    uint8_t _pad0;
 };
 
 struct acacia_nav_mesh_bake_settings_ffi {
@@ -2733,6 +2759,26 @@ struct acacia_joint2_d {
     uint8_t pad0;
 };
 
+struct acacia_nav_mesh_obstacle2_d_ffi {
+    acacia_vec2 half_extents;
+    float radius;
+    float carve_move_threshold;
+    uint8_t shape_kind;
+    uint8_t carve;
+    uint8_t _pad0;
+    uint8_t _pad1;
+};
+
+struct acacia_nav_raycast_hit2_d_ffi {
+    acacia_vec2 point;
+    acacia_vec2 normal;
+    float distance;
+    uint8_t reason;
+    uint8_t _pad0;
+    uint8_t _pad1;
+    uint8_t _pad2;
+};
+
 struct acacia_nav_mesh_hit2_d_ffi {
     acacia_vec2 position;
     acacia_vec2 normal;
@@ -2915,6 +2961,27 @@ struct acacia_off_mesh_link_data_ffi {
     uint8_t _pad1;
     float width;
     uint32_t tag_len;
+};
+
+struct acacia_nav_mesh_obstacle3_d_ffi {
+    acacia_vec3 half_extents;
+    float radius;
+    float height;
+    float carve_move_threshold;
+    uint8_t shape_kind;
+    uint8_t carve;
+    uint8_t _pad0;
+    uint8_t _pad1;
+};
+
+struct acacia_nav_raycast_hit3_d_ffi {
+    acacia_vec3 point;
+    acacia_vec3 normal;
+    float distance;
+    uint8_t reason;
+    uint8_t _pad0;
+    uint8_t _pad1;
+    uint8_t _pad2;
 };
 
 struct acacia_nav_mesh_stats3_d_ffi {
@@ -4559,7 +4626,7 @@ uint64_t acacia_collections_spatial_map3d_new(acacia_aabb3_d bounds, uint32_t ma
 void acacia_collections_spatial_map3d_dispose(uint64_t map);
 uint8_t acacia_collections_spatial_map3d_insert(uint64_t map, acacia_aabb3_d aabb, uint64_t value, acacia_spatial_handle* out_handle);
 uint8_t acacia_collections_spatial_map3d_remove(uint64_t map, acacia_spatial_handle handle, uint64_t* out_value);
-void acacia_collections_spatial_map3d_update(uint64_t map, acacia_spatial_handle handle, acacia_aabb3_d new_aabb);
+uint8_t acacia_collections_spatial_map3d_update(uint64_t map, acacia_spatial_handle handle, acacia_aabb3_d new_aabb);
 void acacia_collections_spatial_map3d_clear(uint64_t map);
 void acacia_collections_spatial_map3d_rebuild(uint64_t map);
 int32_t acacia_collections_spatial_map3d_len(uint64_t map);
@@ -4575,7 +4642,7 @@ void acacia_collections_spatial_map2d_dispose(uint64_t map);
 uint8_t acacia_collections_spatial_map2d_insert(uint64_t map, acacia_rect rect, uint64_t value, acacia_spatial_handle* out_handle);
 uint8_t acacia_collections_spatial_map2d_insert_batch(uint64_t map, const acacia_rect* rects, const uint64_t* values, int32_t count);
 uint8_t acacia_collections_spatial_map2d_remove(uint64_t map, acacia_spatial_handle handle, uint64_t* out_value);
-void acacia_collections_spatial_map2d_update(uint64_t map, acacia_spatial_handle handle, acacia_rect new_rect);
+uint8_t acacia_collections_spatial_map2d_update(uint64_t map, acacia_spatial_handle handle, acacia_rect new_rect);
 void acacia_collections_spatial_map2d_clear(uint64_t map);
 void acacia_collections_spatial_map2d_rebuild(uint64_t map);
 int32_t acacia_collections_spatial_map2d_len(uint64_t map);
@@ -4602,7 +4669,7 @@ int32_t acacia_collections_bvh_tree3d_len(uint64_t tree);
 uint8_t acacia_collections_bvh_tree3d_insert(uint64_t tree, acacia_aabb3_d aabb, uint64_t value, acacia_bvh_handle* out_handle);
 uint8_t acacia_collections_bvh_tree3d_insert_batch(uint64_t tree, const acacia_aabb3_d* aabbs, const uint64_t* values, int32_t count);
 uint8_t acacia_collections_bvh_tree3d_remove(uint64_t tree, acacia_bvh_handle handle, uint64_t* out_value);
-void acacia_collections_bvh_tree3d_update(uint64_t tree, acacia_bvh_handle handle, acacia_aabb3_d new_aabb);
+uint8_t acacia_collections_bvh_tree3d_update(uint64_t tree, acacia_bvh_handle handle, acacia_aabb3_d new_aabb);
 void acacia_collections_bvh_tree3d_clear(uint64_t tree);
 void acacia_collections_bvh_tree3d_rebuild(uint64_t tree);
 int32_t acacia_collections_bvh_tree3d_query_aabb(uint64_t tree, acacia_aabb3_d query, uint64_t* out_buf, int32_t buf_len);
@@ -4617,7 +4684,7 @@ int32_t acacia_collections_bvh_tree2d_len(uint64_t tree);
 uint8_t acacia_collections_bvh_tree2d_insert(uint64_t tree, acacia_rect rect, uint64_t value, acacia_bvh_handle* out_handle);
 uint8_t acacia_collections_bvh_tree2d_insert_batch(uint64_t tree, const acacia_rect* rects, const uint64_t* values, int32_t count);
 uint8_t acacia_collections_bvh_tree2d_remove(uint64_t tree, acacia_bvh_handle handle, uint64_t* out_value);
-void acacia_collections_bvh_tree2d_update(uint64_t tree, acacia_bvh_handle handle, acacia_rect new_rect);
+uint8_t acacia_collections_bvh_tree2d_update(uint64_t tree, acacia_bvh_handle handle, acacia_rect new_rect);
 void acacia_collections_bvh_tree2d_clear(uint64_t tree);
 void acacia_collections_bvh_tree2d_rebuild(uint64_t tree);
 int32_t acacia_collections_bvh_tree2d_query_rect(uint64_t tree, acacia_rect query, uint64_t* out_buf, int32_t buf_len);
@@ -5073,13 +5140,34 @@ uint8_t acacia_nav3d_path_handle_is_complete(uint64_t handle);
 int32_t acacia_nav3d_path_handle_try_take(uint64_t handle, acacia_vec3* out_waypoints, uint32_t out_capacity, uint32_t* out_count, uint8_t* out_is_complete, float* out_total_length);
 void acacia_nav3d_path_handle_destroy(uint64_t handle);
 uint8_t acacia_nav3d_sample_position(acacia_vec3 world_pos, float max_distance, uint32_t agent_type_id, acacia_nav_mesh_hit_ffi* out_hit);
-uint8_t acacia_nav3d_raycast(acacia_vec3 start, acacia_vec3 end, uint32_t agent_type_id, acacia_nav_mesh_hit_ffi* out_hit);
+uint8_t acacia_nav3d_raycast(acacia_vec3 start, acacia_vec3 end, uint32_t agent_type_id, acacia_nav_raycast_hit3_d_ffi* out_hit);
 uint8_t acacia_nav3d_is_reachable(acacia_vec3 start, acacia_vec3 goal, uint32_t agent_type_id);
 acacia_status_code acacia_nav_set_area_cost(uint32_t agent_type_id, uint32_t area_index, float cost);
 float acacia_nav_get_area_cost(uint32_t agent_type_id, uint32_t area_index);
+acacia_status_code acacia_nav_agent2d_get(acacia_entity entity, acacia_nav_mesh_agent_ffi* out);
+acacia_status_code acacia_nav_agent2d_set(acacia_entity entity, const acacia_nav_mesh_agent_ffi* data);
+acacia_status_code acacia_nav_obstacle2d_get(acacia_entity entity, acacia_nav_mesh_obstacle2_d_ffi* out);
+acacia_status_code acacia_nav_obstacle2d_set(acacia_entity entity, const acacia_nav_mesh_obstacle2_d_ffi* data);
+acacia_status_code acacia_nav_surface2d_get(acacia_entity entity, acacia_nav_mesh_surface_ffi* out);
+acacia_status_code acacia_nav_surface2d_set(acacia_entity entity, const acacia_nav_mesh_surface_ffi* data);
+acacia_status_code acacia_nav_surface2d_get_agent_types(acacia_entity entity, uint32_t* out_ids, uint32_t out_capacity, uint32_t* out_required);
+acacia_status_code acacia_nav_surface2d_set_agent_types(acacia_entity entity, const uint32_t* ids, uint32_t count);
+acacia_status_code acacia_nav_agent3d_get(acacia_entity entity, acacia_nav_mesh_agent_ffi* out);
+acacia_status_code acacia_nav_agent3d_set(acacia_entity entity, const acacia_nav_mesh_agent_ffi* data);
+acacia_status_code acacia_nav_obstacle3d_get(acacia_entity entity, acacia_nav_mesh_obstacle3_d_ffi* out);
+acacia_status_code acacia_nav_obstacle3d_set(acacia_entity entity, const acacia_nav_mesh_obstacle3_d_ffi* data);
+acacia_status_code acacia_nav_surface3d_get(acacia_entity entity, acacia_nav_mesh_surface_ffi* out);
+acacia_status_code acacia_nav_surface3d_set(acacia_entity entity, const acacia_nav_mesh_surface_ffi* data);
+acacia_status_code acacia_nav_surface3d_get_agent_types(acacia_entity entity, uint32_t* out_ids, uint32_t out_capacity, uint32_t* out_required);
+acacia_status_code acacia_nav_surface3d_set_agent_types(acacia_entity entity, const uint32_t* ids, uint32_t count);
+acacia_status_code acacia_nav_surface2d_get_outline(acacia_entity entity, acacia_vec2* out_points, uint32_t out_capacity, uint32_t* out_required);
+acacia_status_code acacia_nav_surface2d_set_outline(acacia_entity entity, const acacia_vec2* points, uint32_t count);
+acacia_status_code acacia_nav_off_mesh_link_get(acacia_entity entity, acacia_off_mesh_link_data_ffi* out);
+acacia_status_code acacia_nav_off_mesh_link_get_tag(acacia_entity entity, uint8_t* out_tag, uint32_t out_capacity, uint32_t* out_required);
+acacia_status_code acacia_nav_off_mesh_link_set(acacia_entity entity, const acacia_off_mesh_link_data_ffi* data, const uint8_t* tag);
 uint8_t acacia_nav_agent3d_set_destination(acacia_entity entity, acacia_vec3 target);
 acacia_status_code acacia_nav_agent3d_reset_path(acacia_entity entity);
-acacia_status_code acacia_nav_agent3d_warp(acacia_entity entity, acacia_vec3 position);
+acacia_status_code acacia_nav_agent3d_warp(acacia_entity entity, acacia_vec3 position, uint8_t* out_warped);
 acacia_status_code acacia_nav_agent3d_move_by(acacia_entity entity, acacia_vec3 offset);
 acacia_status_code acacia_nav_agent3d_complete_off_mesh_link(acacia_entity entity);
 uint8_t acacia_nav_agent3d_get_velocity(acacia_entity entity, acacia_vec3* out);
@@ -5097,7 +5185,7 @@ uint8_t acacia_nav_agent3d_get_path_generation(acacia_entity entity, uint32_t* o
 uint8_t acacia_nav_agent3d_get_last_tiled_generation(acacia_entity entity, uint64_t* out);
 uint8_t acacia_nav_agent2d_set_destination(acacia_entity entity, acacia_vec2 target);
 acacia_status_code acacia_nav_agent2d_reset_path(acacia_entity entity);
-acacia_status_code acacia_nav_agent2d_warp(acacia_entity entity, acacia_vec2 position);
+acacia_status_code acacia_nav_agent2d_warp(acacia_entity entity, acacia_vec2 position, uint8_t* out_warped);
 acacia_status_code acacia_nav_agent2d_move_by(acacia_entity entity, acacia_vec2 offset);
 uint8_t acacia_nav_agent2d_get_velocity(acacia_entity entity, acacia_vec2* out);
 uint8_t acacia_nav_agent2d_get_desired_velocity(acacia_entity entity, acacia_vec2* out);
@@ -5114,7 +5202,7 @@ uint8_t acacia_nav2d_path_handle_is_complete(uint64_t handle);
 int32_t acacia_nav2d_path_handle_try_take(uint64_t handle, acacia_vec2* out_waypoints, uint32_t out_capacity, uint32_t* out_count, uint8_t* out_is_complete, float* out_total_length);
 void acacia_nav2d_path_handle_destroy(uint64_t handle);
 uint8_t acacia_nav2d_sample_position(acacia_vec2 world_pos, float max_distance, uint32_t agent_type_id, acacia_nav_mesh_hit2_d_ffi* out_hit);
-uint8_t acacia_nav2d_raycast(acacia_vec2 start, acacia_vec2 end, uint32_t agent_type_id, acacia_nav_mesh_hit2_d_ffi* out_hit);
+uint8_t acacia_nav2d_raycast(acacia_vec2 start, acacia_vec2 end, uint32_t agent_type_id, acacia_nav_raycast_hit2_d_ffi* out_hit);
 uint8_t acacia_nav2d_is_reachable(acacia_vec2 start, acacia_vec2 goal, uint32_t agent_type_id);
 uint64_t acacia_nav3d_tiled_create(float tile_size, uint32_t agent_type_id);
 void acacia_nav3d_tiled_destroy(uint64_t handle);
@@ -5137,9 +5225,9 @@ uint64_t acacia_nav3d_tiled_query_create(uint64_t tiled_handle);
 void acacia_nav3d_tiled_query_destroy(uint64_t query_handle);
 uint8_t acacia_nav3d_tiled_query_set_area_cost(uint64_t query_handle, uint8_t area, float cost);
 uint8_t acacia_nav3d_tiled_query_get_area_cost(uint64_t query_handle, uint8_t area, float* out_cost);
-uint8_t acacia_nav3d_tiled_query_find_nearest_poly(uint64_t query_handle, acacia_vec3 pos, acacia_vec3 extents, acacia_tile_coord_ffi* out_tile, uint32_t* out_poly, acacia_vec3* out_projected);
+uint8_t acacia_nav3d_tiled_query_find_nearest_poly(uint64_t query_handle, acacia_vec3 pos, acacia_vec3 extents, acacia_tile_coord_ffi* out_tile, uint32_t* out_poly, acacia_vec3* out_position, float* out_distance);
 int32_t acacia_nav3d_tiled_query_find_path(uint64_t query_handle, acacia_vec3 start, acacia_vec3 goal, acacia_vec3* out_waypoints, uint32_t out_capacity, uint32_t* out_count, uint8_t* out_is_complete, float* out_total_length);
-uint8_t acacia_nav3d_world_register_tiled(uint32_t agent_type_id, uint64_t tiled_handle);
+uint8_t acacia_nav3d_world_register_tiled(uint32_t agent_type_id, uint64_t tiled_handle, uint64_t* out_replaced);
 uint8_t acacia_nav3d_world_unregister_tiled(uint32_t agent_type_id);
 int32_t acacia_nav3d_bake_tiled_count(uint64_t handle);
 uint8_t acacia_nav3d_bake_tiled_get_tile(uint64_t handle, uint32_t index, int32_t* out_x, int32_t* out_z, uint32_t* out_byte_len);

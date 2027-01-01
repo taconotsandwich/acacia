@@ -174,7 +174,7 @@ fn disconnected_islands_nav_mesh() -> NavMesh3D {
 }
 
 fn build_nav_mesh(vertices: Vec<Vec3>, polys: Vec<NavMeshPolygon3D>, area_ids: Vec<u8>) -> NavMesh3D {
-    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::new(0));
     let bvh = acacia_navigation3d::NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh

@@ -39,7 +39,7 @@ fn dropped_onto(app: &mut App, cloth: acacia_core::Entity, ticks: usize) -> f32 
 /// A cloth one particle above `body`, which carries a unit sphere collider
 /// the cloth lists.
 fn cloth_over(app: &mut App, body: acacia_core::Entity) -> Cloth {
-    let sphere = Collider3D::default().with_shape(ColliderShape3D::Sphere { radius: 1.0 });
+    let sphere = Collider3D::default().with_shape(ColliderShape3D::sphere(1.0)).unwrap();
     app.world.insert(body, sphere);
     Cloth {
         solver_frequency: 10,

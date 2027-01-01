@@ -11,7 +11,8 @@ fn pending_joint(entity: Entity) -> Option<Option<Joint2D>> {
 fn joint_removal_is_distinct_from_no_pending_write_and_clears_with_scope() {
     let joint = Joint2D::default()
         .with_body_b(Entity::new(45, 1))
-        .with_kind(JointKind2D::Distance { max_distance: 2.0 });
+        .with_kind(JointKind2D::distance(2.0))
+        .unwrap();
     let entity = Entity::new(44, 1);
     begin_script_overlay();
     assert_eq!(pending_joint(entity), None);

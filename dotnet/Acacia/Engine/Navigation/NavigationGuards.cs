@@ -35,13 +35,6 @@ internal static class NavigationGuards
         return new NavAreaId((byte)value);
     }
 
-    internal static byte RequireArea(NavAreaId area, string name)
-    {
-        if (area.Value >= 64)
-            throw new ArgumentOutOfRangeException(name, area.Value, "Area index must be between 0 and 63.");
-        return area.Value;
-    }
-
     internal static void RequireAreaCost(float cost, string name)
     {
         RequireNonNegative(cost, name);
@@ -76,6 +69,62 @@ internal static class NavigationGuards
             throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 
+    /// <summary>Throws what <paramref name="refused"/> makes of a status that is not success.</summary>
+    internal static void ThrowIfFailed(
+        StatusCode status,
+        string message,
+        Func<StatusCode, string, InvalidOperationException> refused
+    )
+    {
+        if (status != StatusCode.Ok)
+            throw refused(status, NativeErrors.Describe(message, status));
+    }
+
+    /// <summary>Reads the 0 or 1 an agent export answers; any other byte means the node has no agent.</summary>
+    internal static bool ReadAgentFlag(byte value, string name)
+    {
+        if (value > 1)
+            throw new NavAgentException(NavAgentError.MissingAgent, NativeErrors.Describe($"{name} failed"));
+        return value != 0;
+    }
+
+    /// <summary>Reads a native list, asking again with the length it reports when the buffer was too short.</summary>
+    internal static unsafe T[] ReadList<T>(
+        Func<IntPtr, uint, IntPtr, StatusCode> reader,
+        string message,
+        Func<StatusCode, string, InvalidOperationException> refused
+    )
+        where T : unmanaged
+    {
+        var buffer = new T[8];
+        while (true)
+        {
+            uint required = 0;
+            fixed (T* ptr = buffer)
+                ThrowIfFailed(reader((IntPtr)ptr, (uint)buffer.Length, (IntPtr)(&required)), message, refused);
+            if (required <= buffer.Length)
+                return buffer.AsSpan(0, (int)required).ToArray();
+            buffer = new T[required];
+        }
+    }
+
+    /// <summary>The exception for a call that has no error type of its own.</summary>
+    internal static InvalidOperationException Plain(StatusCode status, string message) => new(message);
+
+    internal static void RequireFiniteRotation(Quaternion rotation, string name)
+    {
+        if (
+            !float.IsFinite(rotation.X)
+            || !float.IsFinite(rotation.Y)
+            || !float.IsFinite(rotation.Z)
+            || !float.IsFinite(rotation.W)
+            || rotation.LengthSquared() <= 0f
+        )
+        {
+            throw new ArgumentOutOfRangeException(name, rotation, "Rotation must be a finite non-zero quaternion.");
+        }
+    }
+
     internal static uint GrowCapacity(uint capacity)
     {
         if (capacity > uint.MaxValue / 2)
@@ -88,7 +137,8 @@ internal static class NavigationGuards
         TPath empty,
         Func<TVec[], int, bool, float, TPath> buildPath,
         string errorPrefix,
-        string operation
+        string operation,
+        Func<string, InvalidOperationException>? refused = null
     )
         where TVec : unmanaged
     {
@@ -116,7 +166,10 @@ internal static class NavigationGuards
                 continue;
             }
             if (written < 0)
-                throw new InvalidOperationException(NativeErrors.Describe($"{errorPrefix} (rc={written})"));
+            {
+                string message = NativeErrors.Describe($"{errorPrefix} (rc={written})");
+                throw refused?.Invoke(message) ?? new InvalidOperationException(message);
+            }
             if (count == 0)
                 return empty;
 
@@ -164,53 +217,31 @@ internal static class NavigationGuards
         return tcs.Task;
     }
 
-    internal static unsafe uint ReadUInt32(Func<Entity, IntPtr, byte> query, Entity entity, string name)
+    /// <summary>Reads a value of an agent, or <c>null</c> when the agent has none.</summary>
+    internal static unsafe T? ReadAgentValue<T>(Func<Entity, IntPtr, byte> query, Entity entity, string name)
+        where T : unmanaged
     {
-        uint value = 0;
-        byte ok = query(entity, (IntPtr)(&value));
-        if (!ReadBoolByte(ok, name))
-            throw new InvalidOperationException(NativeErrors.Describe($"{name} read failed"));
-        return value;
+        T value = default;
+        return ReadAgentFlag(query(entity, (IntPtr)(&value)), name) ? value : null;
     }
 
-    internal static unsafe ulong ReadUInt64(Func<Entity, IntPtr, byte> query, Entity entity, string name)
-    {
-        ulong value = 0;
-        byte ok = query(entity, (IntPtr)(&value));
-        if (!ReadBoolByte(ok, name))
-            throw new InvalidOperationException(NativeErrors.Describe($"{name} read failed"));
-        return value;
-    }
+    /// <summary>The distance an agent export answers, which is NaN when the node has no agent.</summary>
+    internal static float ReadAgentDistance(float distance, string name) =>
+        float.IsNaN(distance)
+            ? throw new NavAgentException(NavAgentError.MissingAgent, NativeErrors.Describe($"{name} failed"))
+            : distance;
 
-    internal static unsafe Vector2 ReadVec2(
-        Func<Entity, IntPtr, byte> query,
-        Entity entity,
-        string name,
-        string? failureMessage = null
-    )
-    {
-        Vec2 v;
-        byte ok = query(entity, (IntPtr)(&v));
-        if (!ReadBoolByte(ok, name))
-            throw new InvalidOperationException(failureMessage ?? NativeErrors.Describe($"{name} read failed"));
-        var value = new Vector2(v.X, v.Y);
-        RequireFinite(value, name);
-        return value;
-    }
+    internal static Vector2 ToVector2(Vec2 value) => new(value.X, value.Y);
 
-    internal static unsafe Vector3 ReadVec3(
-        Func<Entity, IntPtr, byte> query,
-        Entity entity,
-        string name,
-        string? failureMessage = null
-    )
-    {
-        Vec3 v;
-        byte ok = query(entity, (IntPtr)(&v));
-        if (!ReadBoolByte(ok, name))
-            throw new InvalidOperationException(failureMessage ?? NativeErrors.Describe($"{name} read failed"));
-        var value = new Vector3(v.X, v.Y, v.Z);
-        RequireFinite(value, name);
-        return value;
-    }
+    internal static Vector3 ToVector3(Vec3 value) => new(value.X, value.Y, value.Z);
+
+    internal static Vec2 ToVec2(Vector2 value) => new() { X = value.X, Y = value.Y };
+
+    internal static Vec3 ToVec3(Vector3 value) =>
+        new()
+        {
+            X = value.X,
+            Y = value.Y,
+            Z = value.Z,
+        };
 }

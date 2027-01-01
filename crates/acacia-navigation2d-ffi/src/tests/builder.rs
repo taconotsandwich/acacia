@@ -90,14 +90,16 @@ fn builder_bakes_each_obstacle_input_using_configured_agent_radius_and_area_cost
     let mut world = World::new();
     world.insert_resource(NavigationSettings {
         agent_types: vec![AgentType {
-            id: NavAgentTypeId(7),
+            id: NavAgentTypeId::new(7),
             radius: 0.5,
             ..Default::default()
         }],
         ..Default::default()
     });
     let mut costs = NavAreaCosts::default();
-    costs.set(NavAgentTypeId(7), NavAreaId(3), 9.0);
+    costs
+        .set(NavAgentTypeId::new(7), NavAreaId::new(3).unwrap(), 9.0)
+        .unwrap();
     world.insert_resource(costs);
     let handle = acacia_nav2d_builder_create();
     outline(handle, 3);
@@ -127,7 +129,7 @@ fn builder_bakes_each_obstacle_input_using_configured_agent_radius_and_area_cost
         assert_eq!(acacia_nav2d_builder_bake(handle, SETTINGS, 7), StatusCode::Ok);
         scope.with_mut(|world| {
             let nav = world.resource::<NavigationWorld2D>();
-            let query = acacia_navigation2d::engine::query(&nav, NavAgentTypeId(7)).unwrap();
+            let query = acacia_navigation2d::engine::query(&nav, NavAgentTypeId::new(7)).unwrap();
             assert_eq!(query.area_cost(3), 9.0);
             assert!(
                 query
@@ -161,7 +163,7 @@ fn builder_bakes_each_obstacle_input_using_configured_agent_radius_and_area_cost
             assert_eq!(
                 world
                     .resource::<NavigationWorld2D>()
-                    .nav_mesh_generation(NavAgentTypeId(7)),
+                    .nav_mesh_generation(NavAgentTypeId::new(7)),
                 1
             )
         });
@@ -185,7 +187,7 @@ fn rooted_sources_and_scene_bake_load_the_world_and_reject_dead_roots() {
         ),
     );
     let mut config = NavigationSettings2D::default();
-    config.bake.max_verts_per_poly = 3;
+    config.bake = config.bake.with_max_verts_per_poly(3).unwrap();
     world.insert_resource(config);
     let handle = acacia_nav2d_builder_create();
     enter_world(&mut world, |scope| {
@@ -195,8 +197,8 @@ fn rooted_sources_and_scene_bake_load_the_world_and_reject_dead_roots() {
         assert_eq!(acacia_nav2d_bake_scene(0), StatusCode::Ok);
         scope.with_mut(|world| {
             let nav = world.resource::<NavigationWorld2D>();
-            assert_eq!(nav.nav_mesh_generation(NavAgentTypeId(0)), 2);
-            let mesh = acacia_navigation2d::engine::query(&nav, NavAgentTypeId(0))
+            assert_eq!(nav.nav_mesh_generation(NavAgentTypeId::new(0)), 2);
+            let mesh = acacia_navigation2d::engine::query(&nav, NavAgentTypeId::new(0))
                 .unwrap()
                 .nav_mesh();
             assert_eq!(mesh.bounds().to_script(), (Vector2::splat(0.5), Vector2::splat(11.5)));
@@ -211,7 +213,7 @@ fn rooted_sources_and_scene_bake_load_the_world_and_reject_dead_roots() {
             assert_eq!(
                 world
                     .resource::<NavigationWorld2D>()
-                    .nav_mesh_generation(NavAgentTypeId(0)),
+                    .nav_mesh_generation(NavAgentTypeId::new(0)),
                 2
             )
         });

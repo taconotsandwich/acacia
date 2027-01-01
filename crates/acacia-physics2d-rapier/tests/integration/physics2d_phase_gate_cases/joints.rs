@@ -7,7 +7,8 @@ use acacia_core::Vector2;
 
 fn spawn_dynamic_body(app: &mut App, pos: Vector2) -> Entity {
     let e = app.world.spawn();
-    app.world.insert(e, Rigidbody2D::default().with_gravity_scale(0.0));
+    app.world
+        .insert(e, Rigidbody2D::default().with_gravity_scale(0.0).unwrap());
     app.world.insert(e, circle(0.1));
     insert_transform_2d(&mut app.world, e, pos);
     e
@@ -35,14 +36,14 @@ fn joint_2d_revolute_pins_two_bodies() {
         Joint2D::default()
             .with_body_a(a)
             .with_body_b(b)
-            .with_kind(JointKind2D::Revolute {
-                limits: None,
-                motor: None,
-            })
+            .with_kind(JointKind2D::revolute(None, None))
+            .unwrap()
             // Anchor on body_a at (+0.5, 0) and on body_b at (-0.5, 0) so the
             // resting separation is 1.0 (the spawn distance).
             .with_anchor_a(Vector2::new(0.5, 0.0))
-            .with_anchor_b(Vector2::new(-0.5, 0.0)),
+            .unwrap()
+            .with_anchor_b(Vector2::new(-0.5, 0.0))
+            .unwrap(),
     );
 
     // Settle the constraint.
@@ -90,7 +91,8 @@ fn joint_2d_distance_maintains_separation() {
         Joint2D::default()
             .with_body_a(a)
             .with_body_b(b)
-            .with_kind(JointKind2D::Distance { max_distance: 1.0 }),
+            .with_kind(JointKind2D::distance(1.0))
+            .unwrap(),
     );
 
     for _ in 0..5 {
@@ -136,10 +138,14 @@ fn joint_2d_break_event_fires_above_threshold() {
             .with_body_a(a)
             .with_body_b(b)
             .with_kind(JointKind2D::Fixed)
+            .unwrap()
             .with_anchor_a(Vector2::new(0.5, 0.0))
+            .unwrap()
             .with_anchor_b(Vector2::new(-0.5, 0.0))
+            .unwrap()
             // Very low force threshold so a single hard yank breaks it.
-            .with_break_force(Some(0.5)),
+            .with_break_force(Some(0.5))
+            .unwrap(),
     );
 
     // Settle, then apply huge opposing impulses each tick until we observe
@@ -216,7 +222,8 @@ fn joint_2d_cleanup_when_body_despawned() {
         Joint2D::default()
             .with_body_a(a)
             .with_body_b(b)
-            .with_kind(JointKind2D::Fixed),
+            .with_kind(JointKind2D::Fixed)
+            .unwrap(),
     );
     for _ in 0..3 {
         app.update();

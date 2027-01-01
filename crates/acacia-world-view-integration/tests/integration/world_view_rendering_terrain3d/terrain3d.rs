@@ -97,10 +97,7 @@ fn publish_terrain_grid(project_root: &std::path::Path, flat_height: f32) -> (As
         physics: StoredPhysicsSection {
             friction: 0.7,
             restitution: 0.0,
-            collision_filter: acacia_ecs::CollisionFilter {
-                membership: u32::MAX,
-                mask: u32::MAX,
-            },
+            collision_filter: acacia_ecs::CollisionFilter::new(u32::MAX, u32::MAX),
         },
         layers: Vec::new(),
         tiles,

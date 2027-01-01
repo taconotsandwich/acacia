@@ -8,7 +8,9 @@ use acacia_core::{BVec2, BodyType, Entity, PhysicsEventPhase, Vector2};
 use acacia_physics_core::RigidbodyError;
 use smallvec::SmallVec;
 
-use crate::components::{Interpolation, Rigidbody2D, WorldId2D};
+use crate::components::{Collider2D, ColliderShape2D, Interpolation, Rigidbody2D, WorldId2D};
+use crate::events::{CollisionEvent2D, ContactPoint2D, JointBrokenEvent2D, TriggerEvent2D};
+use crate::queries::{PhysicsHit2D, PhysicsOverlap2D};
 use crate::resources::{PhysicsSettings2D, PhysicsWorlds2D};
 
 /// Fewest points an edge shape needs: one segment.
@@ -20,7 +22,6 @@ pub const EDGE_MIN_POINTS: usize = 2;
 pub fn is_valid_edge(points: &[Vector2]) -> bool {
     points.len() >= EDGE_MIN_POINTS && points.iter().all(|point| point.is_finite())
 }
-use crate::events::{CollisionEvent2D, ContactPoint2D};
 
 pub fn check_set_gravity_scale(_current: &Rigidbody2D, value: f32) -> Result<f32, RigidbodyError> {
     if value.is_finite() && value >= 0.0 {
@@ -31,7 +32,7 @@ pub fn check_set_gravity_scale(_current: &Rigidbody2D, value: f32) -> Result<f32
 }
 
 pub fn apply_set_gravity_scale(target: &mut Rigidbody2D, value: f32) {
-    target.set_gravity_scale(value);
+    target.gravity_scale = value;
 }
 
 pub fn check_set_linear_damping(_current: &Rigidbody2D, value: f32) -> Result<f32, RigidbodyError> {
@@ -43,7 +44,7 @@ pub fn check_set_linear_damping(_current: &Rigidbody2D, value: f32) -> Result<f3
 }
 
 pub fn apply_set_linear_damping(target: &mut Rigidbody2D, value: f32) {
-    target.set_linear_damping(value);
+    target.linear_damping = value;
 }
 
 pub fn check_set_angular_damping(_current: &Rigidbody2D, value: f32) -> Result<f32, RigidbodyError> {
@@ -55,7 +56,7 @@ pub fn check_set_angular_damping(_current: &Rigidbody2D, value: f32) -> Result<f
 }
 
 pub fn apply_set_angular_damping(target: &mut Rigidbody2D, value: f32) {
-    target.set_angular_damping(value);
+    target.angular_damping = value;
 }
 
 pub fn check_set_mass_override(_current: &Rigidbody2D, value: Option<f32>) -> Result<Option<f32>, RigidbodyError> {
@@ -67,7 +68,13 @@ pub fn check_set_mass_override(_current: &Rigidbody2D, value: Option<f32>) -> Re
 }
 
 pub fn apply_set_mass_override(target: &mut Rigidbody2D, value: Option<f32>) {
-    target.set_mass_override(value);
+    target.mass_override = value;
+}
+
+/// Give `target` the shape `shape`, which the caller has checked or built
+/// itself. The backend warns about one it cannot represent.
+pub fn apply_set_collider_shape(target: &mut Collider2D, shape: ColliderShape2D) {
+    acacia_physics_core::engine::apply_set_shape(target, shape);
 }
 
 pub fn apply_set_body_type(target: &mut Rigidbody2D, value: BodyType) {
@@ -126,6 +133,47 @@ pub fn collision_event_2d(
         total_tangent_impulse,
         relative_velocity,
     )
+}
+
+/// A [`TriggerEvent2D`]; only the engine builds one.
+pub fn trigger_event_2d(entity_a: Entity, entity_b: Entity, phase: PhysicsEventPhase) -> TriggerEvent2D {
+    TriggerEvent2D {
+        entity_a,
+        entity_b,
+        phase,
+    }
+}
+
+/// A [`JointBrokenEvent2D`]; only the engine builds one.
+pub fn joint_broken_event_2d(
+    joint_entity: Entity,
+    body_a: Entity,
+    body_b: Entity,
+    breaking_force: f32,
+    breaking_torque: f32,
+) -> JointBrokenEvent2D {
+    JointBrokenEvent2D {
+        joint_entity,
+        body_a,
+        body_b,
+        breaking_force,
+        breaking_torque,
+    }
+}
+
+/// A [`PhysicsHit2D`]; only the engine builds one.
+pub fn physics_hit_2d(entity: Entity, point: Vector2, normal: Vector2, distance: f32) -> PhysicsHit2D {
+    PhysicsHit2D {
+        entity,
+        point,
+        normal,
+        distance,
+    }
+}
+
+/// A [`PhysicsOverlap2D`]; only the engine builds one.
+pub fn physics_overlap_2d(entity: Entity) -> PhysicsOverlap2D {
+    PhysicsOverlap2D { entity }
 }
 
 /// The gravity of 2D physics world `id`: the world's own once it exists. The

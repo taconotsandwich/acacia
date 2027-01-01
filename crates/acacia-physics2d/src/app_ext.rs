@@ -6,7 +6,7 @@ use acacia_core::Entity;
 use hashbrown::HashMap;
 
 use crate::components::WorldId2D;
-use crate::resources::{ForceBuffer2D, ForceEntry2D, PhysicsSettings2D, PhysicsWorlds2D, SimulationMode2D};
+use crate::resources::{ForceBuffer2D, ForceEntry2D, PhysicsSettings2D, PhysicsWorlds2D, SimulationMode};
 use crate::systems;
 
 pub trait AppPhysicsExt2D {
@@ -23,7 +23,7 @@ pub trait AppPhysicsExt2D {
 impl AppPhysicsExt2D for acacia_app::App {
     fn physics_2d_simulate(&mut self, dt: f32) {
         let mode = self.world.resource::<PhysicsSettings2D>().simulation_mode;
-        if mode != SimulationMode2D::Script {
+        if mode != SimulationMode::Script {
             tracing::warn!(
                 "App::physics_2d_simulate called with simulation_mode != Script; \
                  ignoring to avoid double-stepping with the engine driver"

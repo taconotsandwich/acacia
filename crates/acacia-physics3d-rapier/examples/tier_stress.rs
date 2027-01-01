@@ -218,7 +218,7 @@ fn build(tier: &Tier) -> App {
             .insert(entity, Rigidbody3D::default().with_body_type(body_type));
         app.world.insert(
             entity,
-            Collider3D::default().with_shape(ColliderShape3D::Sphere { radius: 0.5 }),
+            Collider3D::default().with_shape(ColliderShape3D::sphere(0.5)).unwrap(),
         );
         app.world.insert(
             entity,

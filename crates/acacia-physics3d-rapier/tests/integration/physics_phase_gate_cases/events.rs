@@ -28,7 +28,7 @@ fn collision_stay_fires_while_in_contact() {
                         assert!(enter_found, "Stay must come after Enter");
                         stay_found = true;
                     }
-                    PhysicsEventPhase::Exit => {}
+                    _ => {}
                 }
             }
         }
@@ -70,7 +70,7 @@ fn trigger_stay_fires_while_overlapping() {
                         assert!(enter_found, "Stay must come after Enter");
                         stay_found = true;
                     }
-                    PhysicsEventPhase::Exit => {}
+                    _ => {}
                 }
             }
         }
@@ -185,7 +185,7 @@ fn collision_event_sequence_snapshot() {
                 let kind_str = match ev.phase {
                     PhysicsEventPhase::Enter => "Enter",
                     PhysicsEventPhase::Stay => "Stay",
-                    PhysicsEventPhase::Exit => "Exit",
+                    _ => "Exit",
                 };
                 sequence.push((produced_at, kind_str));
             }

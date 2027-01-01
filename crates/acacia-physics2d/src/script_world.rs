@@ -8,7 +8,7 @@
 //! a script plugin as in the host. A declared-access script declares
 //! `call_read(Physics2D)` to call the functions that take `&ScriptCtx`, and
 //! `call_write(Physics2D)` to call `set_gravity` too: [`CallAccess`] says what
-//! they reach. The queries read `PhysicsWorlds2D`, `get_gravity` reads
+//! they reach. The queries read `PhysicsWorlds2D`, `gravity` reads
 //! `PhysicsWorlds2D` and `PhysicsSettings2D`, and `set_gravity` writes both.
 //!
 //! Gravity follows [`gravity_2d`] and [`apply_set_gravity_2d`], the rules the
@@ -16,6 +16,7 @@
 //! answers C#: no hit, no overlap, `false`.
 
 use acacia_core::Vector2;
+use acacia_physics_core::PhysicsError;
 use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
@@ -44,7 +45,7 @@ impl CallAccess for Physics2D {
 impl Physics2D {
     /// The gravity of world `world_id`, or `None` when it does not exist. The
     /// default world answers the physics settings' gravity until it exists.
-    pub fn get_gravity(ctx: &ScriptCtx<'_>, world_id: u32) -> Option<Vector2> {
+    pub fn gravity(ctx: &ScriptCtx<'_>, world_id: u32) -> Option<Vector2> {
         let worlds = ctx.resource::<PhysicsWorlds2D>();
         let settings = ctx.resource::<PhysicsSettings2D>();
         gravity_2d(worlds.as_deref(), settings.as_deref(), WorldId2D(world_id))
@@ -52,22 +53,22 @@ impl Physics2D {
 
     /// Set the gravity of world `world_id`, creating the world. The default
     /// world's gravity is also written to the physics settings and is the
-    /// gravity every world created later starts with. A gravity that is not
-    /// finite is not written, as the C ABI refuses it, and nothing is written
-    /// when there are no physics worlds.
-    pub fn set_gravity(ctx: &mut ScriptCtx<'_>, world_id: u32, gravity: Vector2) {
+    /// gravity every world created later starts with. Refuses a gravity that
+    /// is not finite, and fails when there are no physics worlds.
+    pub fn set_gravity(ctx: &mut ScriptCtx<'_>, world_id: u32, gravity: Vector2) -> Result<(), PhysicsError> {
         if !gravity.is_finite() {
-            return;
+            return Err(PhysicsError::NotFinite("gravity"));
         }
         let id = WorldId2D(world_id);
-        let Some(mut worlds) = ctx.resource_mut::<PhysicsWorlds2D>() else {
-            return;
-        };
+        let mut worlds = ctx
+            .resource_mut::<PhysicsWorlds2D>()
+            .ok_or(PhysicsError::MissingPhysicsWorld)?;
         apply_set_gravity_2d(&mut worlds, id, gravity);
         drop(worlds);
         if let Some(mut settings) = ctx.resource_mut::<PhysicsSettings2D>() {
             apply_set_settings_gravity_2d(&mut settings, id, gravity);
         }
+        Ok(())
     }
 
     /// The closest collider a ray from `origin` along `direction` hits within
