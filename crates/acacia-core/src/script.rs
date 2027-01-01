@@ -26,6 +26,8 @@ pub use crate::Geometry2D;
 pub use crate::Geometry3D;
 pub use crate::Matrix3x2;
 pub use crate::Matrix4x4;
+pub use crate::MeshKind;
+pub use crate::MeshRef;
 pub use crate::NodePose2D;
 pub use crate::NodePose3D;
 pub use crate::Noise;

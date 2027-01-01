@@ -7,6 +7,7 @@ use core::cell::Cell;
 use std::collections::HashMap;
 
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::mesh_ref_from_wire;
 use acacia_core::{AssetId, Entity, Matrix4x4};
 use acacia_ffi_abi::{ArgError, In, Out, copy_exact, out_slice, required, slice};
 use acacia_render3d::engine::{
@@ -14,7 +15,7 @@ use acacia_render3d::engine::{
     apply_set_instanced_mesh_transform, apply_set_instanced_mesh_transforms, apply_set_instanced_mesh_transforms_range,
     apply_set_instanced_mesh_visible_count, check_set_instanced_mesh_header, check_set_instanced_mesh_transform,
     check_set_instanced_mesh_transforms, check_set_instanced_mesh_transforms_range,
-    check_set_instanced_mesh_visible_count, instanced_mesh_error_code, mesh_ref_from_wire,
+    check_set_instanced_mesh_visible_count, instanced_mesh_error_code,
 };
 use acacia_render3d::{InstanceSpace, InstancedMeshError, InstancedMeshRenderer, MaterialId};
 use acacia_scripting_core::error_buffer::set_last_error;

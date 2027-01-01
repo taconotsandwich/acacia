@@ -1,8 +1,9 @@
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::{MeshRefParts, mesh_ref_from_parts};
 use acacia_core::{AssetId, Matrix4x4, Vector3};
 use acacia_ecs::World;
 use acacia_ffi_abi::{In, Out};
-use acacia_render3d::engine::{MAX_INSTANCED_MESH_INSTANCES, MeshRefParts, mesh_ref_from_parts};
+use acacia_render3d::engine::MAX_INSTANCED_MESH_INSTANCES;
 use acacia_render3d::{InstanceSpace, InstancedMeshRenderer, MaterialId, MeshData, RuntimeMeshRegistry};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{self, DeferredCommandScope};

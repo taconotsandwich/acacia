@@ -2,10 +2,10 @@
 //! [`RuntimeMeshRegistry`] without entering `AssetServer`, with RAII drop
 //! cleanup and GPU upload keyed by `(handle, revision)`.
 
-use acacia_core::engine::glam_slice;
+use acacia_core::engine::{MeshRefParts, glam_slice, mesh_ref_from_parts};
 use std::sync::Arc;
 
-use acacia_core::{Aabb3D, Color, SlotTable, Vector2, Vector3, Vector4};
+use acacia_core::{Aabb3D, Color, MeshRef, SlotTable, Vector2, Vector3, Vector4};
 use acacia_ecs::Resource;
 use acacia_gpu::{DroppedHandles, FinalizeOutcome, FinalizerRouter, RegisteredDroppedHandles};
 use acacia_mesh::{Mesh, MeshVertexAttributes, bounds_from_positions, generate_normals, generate_tangents};
@@ -245,6 +245,12 @@ impl RuntimeMesh {
 
     pub(crate) const fn handle(&self) -> RuntimeMeshHandle {
         self.handle
+    }
+}
+
+impl From<&RuntimeMesh> for MeshRef {
+    fn from(mesh: &RuntimeMesh) -> Self {
+        mesh_ref_from_parts(MeshRefParts::Runtime(mesh.handle().value()))
     }
 }
 

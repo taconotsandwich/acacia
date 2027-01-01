@@ -3,11 +3,10 @@
 //! shading with smooth normals from [`MeshData::generate_normals`], and
 //! releasing cleanly after drop without panics.
 
-use acacia_core::engine::script_slice;
+use acacia_core::engine::{MeshRefParts, mesh_ref_from_parts, script_slice};
 use acacia_core::{AssetId, Color, Vector3};
 use acacia_light3d::DirectionalLight3D;
 use acacia_material::{LitMaterial, MaterialStore, UnlitMaterial};
-use acacia_render3d::engine::{MeshRefParts, mesh_ref_from_parts};
 use acacia_render3d::{MaterialId, MeshData, MeshFilter, MeshRenderer, RuntimeMeshRegistry};
 use glam::{Quat, Vec2, Vec3};
 

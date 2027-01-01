@@ -3326,6 +3326,7 @@ acacia-core	Acacia.Engine	enum	BodyType			script
 acacia-core	Acacia.Engine	enum	CombineMode			script
 acacia-core	Acacia.Engine	enum	CursorLockMode			script
 acacia-core	Acacia.Engine	enum	FilterMode			script
+acacia-core	Acacia.Engine	enum	MeshKind			script
 acacia-core	Acacia.Engine	enum	PhysicsEventPhase			script
 acacia-core	Acacia.Engine	enum	PlaybackContribution			script
 acacia-core	Acacia.Engine	enum	PlaybackResult			script
@@ -3602,6 +3603,9 @@ acacia-core	Acacia.Engine	method	Matrix4x4	is_identity	self	script
 acacia-core	Acacia.Engine	method	Matrix4x4	to_array	self	script
 acacia-core	Acacia.Engine	method	Matrix4x4	translation	self	script
 acacia-core	Acacia.Engine	method	Matrix4x4	transpose	self	script
+acacia-core	Acacia.Engine	method	MeshRef	is_nil	self	script
+acacia-core	Acacia.Engine	method	MeshRef	kind	self|fallible	script
+acacia-core	Acacia.Engine	method	MeshRef	nil	assoc	script
 acacia-core	Acacia.Engine	method	NodePose2D	new	assoc	script
 acacia-core	Acacia.Engine	method	NodePose2D	to_matrix	self	script
 acacia-core	Acacia.Engine	method	NodePose3D	from_matrix	assoc|fallible	script
@@ -3870,6 +3874,7 @@ acacia-core	Acacia.Engine	struct	Geometry2D			script
 acacia-core	Acacia.Engine	struct	Geometry3D			script
 acacia-core	Acacia.Engine	struct	Matrix3x2		pub_fields=m11,m12,m21,m22,m31,m32	script
 acacia-core	Acacia.Engine	struct	Matrix4x4		pub_fields=m11,m12,m13,m14,m21,m22,m23,m24,m31,m32,m33,m34,m41,m42,m43,m44	script
+acacia-core	Acacia.Engine	struct	MeshRef			script
 acacia-core	Acacia.Engine	struct	NodePose2D		pub_fields=position,rotation,scale	script
 acacia-core	Acacia.Engine	struct	NodePose3D		pub_fields=position,rotation,scale	script
 acacia-core	Acacia.Engine	struct	Noise			script
@@ -3934,6 +3939,8 @@ acacia-core	Acacia.Engine	variant	CursorLockMode	Locked	unit	script
 acacia-core	Acacia.Engine	variant	CursorLockMode	None	unit	script
 acacia-core	Acacia.Engine	variant	FilterMode	Linear	unit	script
 acacia-core	Acacia.Engine	variant	FilterMode	Nearest	unit	script
+acacia-core	Acacia.Engine	variant	MeshKind	Asset	unit	script
+acacia-core	Acacia.Engine	variant	MeshKind	Runtime	unit	script
 acacia-core	Acacia.Engine	variant	PersistenceError	FlushTimedOut	data	script
 acacia-core	Acacia.Engine	variant	PersistenceError	IO	data	script
 acacia-core	Acacia.Engine	variant	PersistenceError	InvalidArgument	data	script
@@ -8594,7 +8601,6 @@ acacia-render3d	Acacia.Engine	enum	CloudQuality			script
 acacia-render3d	Acacia.Engine	enum	ExposureMetering			script
 acacia-render3d	Acacia.Engine	enum	GlobalIllumination			script
 acacia-render3d	Acacia.Engine	enum	InstanceSpace			script
-acacia-render3d	Acacia.Engine	enum	MeshKind			script
 acacia-render3d	Acacia.Engine	enum	SkyEnvironmentUpdate			script
 acacia-render3d	Acacia.Engine	field	CameraLens	aperture		script
 acacia-render3d	Acacia.Engine	field	CameraLens	blade_count		script
@@ -8787,9 +8793,6 @@ acacia-render3d	Acacia.Engine	method	MeshData	generate_normals	assoc|fallible	sc
 acacia-render3d	Acacia.Engine	method	MeshFilter	mesh	self	script
 acacia-render3d	Acacia.Engine	method	MeshFilter	set_mesh	self	script
 acacia-render3d	Acacia.Engine	method	MeshFilter	with_mesh	self	script
-acacia-render3d	Acacia.Engine	method	MeshRef	is_nil	self	script
-acacia-render3d	Acacia.Engine	method	MeshRef	kind	self|fallible	script
-acacia-render3d	Acacia.Engine	method	MeshRef	nil	assoc	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	global_illumination	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	lightmap_scale	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	material	self	script
@@ -8833,7 +8836,6 @@ acacia-render3d	Acacia.Engine	struct	MaterialOverrides			script
 acacia-render3d	Acacia.Engine	struct	MaterialPropertyKey			script
 acacia-render3d	Acacia.Engine	struct	MeshData		pub_fields=positions,indices,normals,uvs,colors,tangents	script
 acacia-render3d	Acacia.Engine	struct	MeshFilter			script
-acacia-render3d	Acacia.Engine	struct	MeshRef			script
 acacia-render3d	Acacia.Engine	struct	MeshRenderer			script
 acacia-render3d	Acacia.Engine	struct	RuntimeMesh			script
 acacia-render3d	Acacia.Engine	struct	SkinnedMeshRenderer			script
@@ -8876,8 +8878,6 @@ acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	PropertyKindMismatch
 acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	SeveralRenderers	unit	script
 acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	TooManyOverrides	unit	script
 acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	UnknownProperty	data	script
-acacia-render3d	Acacia.Engine	variant	MeshKind	Asset	unit	script
-acacia-render3d	Acacia.Engine	variant	MeshKind	Runtime	unit	script
 acacia-render3d	Acacia.Engine	variant	ProjectionType	Orthographic	data	script
 acacia-render3d	Acacia.Engine	variant	ProjectionType	Perspective	data	script
 acacia-render3d	Acacia.Engine	variant	RuntimeMeshError	ChannelLengthMismatch	data	script

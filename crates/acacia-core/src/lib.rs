@@ -34,6 +34,7 @@ pub mod graphics;
 pub mod hash;
 mod matrix3x2;
 mod matrix4x4;
+mod mesh_ref;
 mod node_pose;
 mod noise;
 mod object_pool;
@@ -94,6 +95,7 @@ pub use graphics::{
 pub use hash::{Fnv1a64, fnv1a32, fnv1a64};
 pub use matrix3x2::Matrix3x2;
 pub use matrix4x4::Matrix4x4;
+pub use mesh_ref::{MeshKind, MeshRef};
 pub use node_pose::{NodePose2D, NodePose3D};
 pub use noise::Noise;
 pub use object_pool::ObjectPool;

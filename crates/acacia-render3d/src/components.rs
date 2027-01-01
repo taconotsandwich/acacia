@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Resource, ShadowCastingMode, Vector2};
+use acacia_core::engine::{MeshRefParts, mesh_ref_from_parts, mesh_ref_parts};
+use acacia_core::{AssetId, MeshRef, Resource, ShadowCastingMode, Vector2};
 use acacia_ecs::{Component, ComponentClone};
 use acacia_gpu::{BufferStore, GpuDevice};
 use acacia_loader::Handle;
@@ -10,7 +11,6 @@ use acacia_rhi::BufferUsages;
 
 use crate::GlobalIllumination;
 use crate::gpu_mesh::GpuMesh;
-use crate::mesh_ref::{MeshRef, MeshRefParts};
 use crate::runtime_mesh::{RuntimeMeshHandle, RuntimeMeshRegistry};
 
 /// Identifies a material. Wraps `AssetId` (UUID v4) for stable serialization.
@@ -86,20 +86,20 @@ impl MeshFilter {
     /// The mesh reference this filter currently points to.
     pub fn mesh(&self) -> MeshRef {
         if let Some(handle) = self.runtime_mesh {
-            return MeshRef::from_parts(MeshRefParts::Runtime(handle.value()));
+            return mesh_ref_from_parts(MeshRefParts::Runtime(handle.value()));
         }
         let id = self.mesh.id();
         if id == AssetId::NIL {
             MeshRef::nil()
         } else {
-            MeshRef::from_parts(MeshRefParts::Asset(id))
+            mesh_ref_from_parts(MeshRefParts::Asset(id))
         }
     }
 
     /// Point this filter at an imported mesh asset, a [`crate::RuntimeMesh`],
     /// or [`MeshRef::nil()`].
     pub fn set_mesh(&mut self, mesh: MeshRef) {
-        match mesh.parts() {
+        match mesh_ref_parts(mesh) {
             MeshRefParts::Nil => {
                 self.mesh = Handle::new(AssetId::NIL);
                 self.runtime_mesh = None;

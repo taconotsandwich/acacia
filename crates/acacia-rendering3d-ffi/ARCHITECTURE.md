@@ -52,7 +52,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
    `queue_finalized_runtime_mesh` onto the owning registry's
    `DroppedHandles`. `acacia_mesh_filter_set` and
    `acacia_instanced_mesh_renderer_set` decode and validate `FfiMeshRef`
-   through `acacia_render3d::engine::mesh_ref_from_wire` before touching the
+   through `acacia_core::engine::mesh_ref_from_wire` before touching the
    overlay or command queue. `acacia_mesh_renderer_set` preserves an existing
    `MeshRenderer`'s `global_illumination` and `lightmap_scale` bake layout on
    both immediate and deferred paths; both `acacia_mesh_renderer_set` and

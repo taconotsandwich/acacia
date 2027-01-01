@@ -1,10 +1,11 @@
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{MeshRefParts, ToGlam, mesh_ref_from_parts};
+use acacia_core::{MeshKind, MeshRef};
 use std::collections::HashSet;
 
-use acacia_core::{Aabb3D, AssetId, AssetRef, Color, Quaternion, Vector2, Vector3, Vector4};
+use acacia_core::{Aabb3D, Color, Quaternion, Vector2, Vector3, Vector4};
 use acacia_ecs::{IntoSystem, System, World, WorldTransform3D};
 use acacia_gpu::BufferStore;
-use acacia_mesh::{Mesh, MeshVertexAttributes};
+use acacia_mesh::MeshVertexAttributes;
 use acacia_node::{NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string};
 use uuid::Uuid;
 
@@ -12,10 +13,8 @@ use super::*;
 use crate::camera_lens::CameraLens;
 use crate::camera3d::{Camera3D, ProjectionType};
 use crate::components::{MeshFilter, MeshRenderer};
-use crate::engine::{MeshRefParts, MeshRefWireError, mesh_ref_from_wire, mesh_ref_to_wire};
 use crate::gpu_mesh::MeshGpuStore;
 use crate::instance_table::{InstanceTable, install_instance_table, sync_instance_table};
-use crate::mesh_ref::{MeshKind, MeshRef};
 use crate::plugin::RenderPlugin3D;
 use crate::systems::frustum_cull_system;
 use crate::visibility::VisibilityBitset3D;
@@ -336,59 +335,6 @@ fn generate_normals_computes_smooth_area_weighted_normals_and_validates() {
 }
 
 #[test]
-fn mesh_ref_wire_round_trip_and_rejection() {
-    assert!(MeshRef::nil().is_nil());
-    assert_eq!(MeshRef::nil().kind(), None);
-    assert_eq!(MeshRef::from(AssetRef::<Mesh>::nil()), MeshRef::nil());
-
-    let asset_id = AssetId::new();
-    let asset_ref = MeshRef::from(AssetRef::<Mesh>::new(asset_id));
-    assert_eq!(asset_ref.kind(), Some(MeshKind::Asset));
-    assert!(!asset_ref.is_nil());
-    let (kind, handle, id) = mesh_ref_to_wire(asset_ref);
-    assert_eq!((kind, handle, id), (1, 0, asset_id));
-    assert_eq!(mesh_ref_from_wire(kind, handle, id), Ok(asset_ref));
-
-    let runtime_handle = RuntimeMeshHandle::from_parts(4, 2).unwrap();
-    let runtime_ref = MeshRef::from_parts(MeshRefParts::Runtime(runtime_handle.value()));
-    assert_eq!(runtime_ref.kind(), Some(MeshKind::Runtime));
-    let (kind, handle, id) = mesh_ref_to_wire(runtime_ref);
-    assert_eq!((kind, handle, id), (2, runtime_handle.value(), AssetId::NIL));
-    assert_eq!(mesh_ref_from_wire(kind, handle, id), Ok(runtime_ref));
-
-    assert_eq!(mesh_ref_from_wire(0, 0, AssetId::NIL), Ok(MeshRef::nil()));
-    assert_eq!(
-        mesh_ref_from_wire(0, 1, AssetId::NIL),
-        Err(MeshRefWireError::EmptyWithPayload)
-    );
-    assert_eq!(
-        mesh_ref_from_wire(1, 0, AssetId::NIL),
-        Err(MeshRefWireError::AssetWithoutId)
-    );
-    assert_eq!(
-        mesh_ref_from_wire(1, runtime_handle.value(), asset_id),
-        Err(MeshRefWireError::AssetWithHandle)
-    );
-    assert_eq!(
-        mesh_ref_from_wire(2, 0, AssetId::NIL),
-        Err(MeshRefWireError::MissingHandle)
-    );
-    assert_eq!(
-        mesh_ref_from_wire(2, 7, AssetId::NIL),
-        Err(MeshRefWireError::MissingHandle),
-        "generation zero is never a live runtime handle"
-    );
-    assert_eq!(
-        mesh_ref_from_wire(2, runtime_handle.value(), asset_id),
-        Err(MeshRefWireError::HandleWithAssetId)
-    );
-    assert_eq!(
-        mesh_ref_from_wire(9, 0, AssetId::NIL),
-        Err(MeshRefWireError::UnknownKind(9))
-    );
-}
-
-#[test]
 fn mesh_filter_saves_nil_asset_when_runtime_mesh_assigned() {
     let mut app = acacia_app::App::new();
     app.add_plugin(NodePlugin);
@@ -403,7 +349,7 @@ fn mesh_filter_saves_nil_asset_when_runtime_mesh_assigned() {
             ..Default::default()
         })
         .unwrap();
-    let runtime_ref = MeshRef::from_parts(MeshRefParts::Runtime(handle.value()));
+    let runtime_ref = mesh_ref_from_parts(MeshRefParts::Runtime(handle.value()));
 
     let entity = app.world.spawn();
     app.world.assign_id(entity);
@@ -483,7 +429,7 @@ fn runtime_mesh_bounds_feed_frustum_culling_and_instance_table_updates() {
     );
     world.add_component(
         entity,
-        MeshFilter::default().with_mesh(MeshRef::from_parts(MeshRefParts::Runtime(handle.value()))),
+        MeshFilter::default().with_mesh(mesh_ref_from_parts(MeshRefParts::Runtime(handle.value()))),
     );
     world.add_component(entity, MeshRenderer::default());
 

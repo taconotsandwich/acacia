@@ -163,7 +163,7 @@
             let entity = acacia_entity_create();
             let uuid = uuid::Uuid::new_v4();
             let asset_ref =
-                acacia_render3d::MeshRef::from(acacia_core::AssetRef::<acacia_mesh::Mesh>::from_uuid(uuid));
+                acacia_core::MeshRef::from(acacia_core::AssetRef::<acacia_mesh::Mesh>::from_uuid(uuid));
             let filter = FfiMeshFilter {
                 mesh: FfiMeshRef::from(asset_ref),
             };
@@ -172,15 +172,15 @@
             assert_eq!(status, StatusCode::Ok);
 
             let mut out = FfiMeshFilter {
-                mesh: FfiMeshRef::from(acacia_render3d::MeshRef::nil()),
+                mesh: FfiMeshRef::from(acacia_core::MeshRef::nil()),
             };
             let status = acacia_mesh_filter_get(entity, Out::from(&mut out));
             assert_eq!(status, StatusCode::Ok);
             assert_eq!(out, filter);
 
             // Runtime mesh reference round-trips its handle without losing kind.
-            let runtime_ref = acacia_render3d::engine::mesh_ref_from_parts(
-                acacia_render3d::engine::MeshRefParts::Runtime(0x0000_0001_0000_0007),
+            let runtime_ref = acacia_core::engine::mesh_ref_from_parts(
+                acacia_core::engine::MeshRefParts::Runtime(0x0000_0001_0000_0007),
             );
             let runtime_filter = FfiMeshFilter {
                 mesh: FfiMeshRef::from(runtime_ref),
@@ -191,7 +191,7 @@
 
             // Clearing back to nil succeeds and reads back empty.
             let nil_filter = FfiMeshFilter {
-                mesh: FfiMeshRef::from(acacia_render3d::MeshRef::nil()),
+                mesh: FfiMeshRef::from(acacia_core::MeshRef::nil()),
             };
             assert_eq!(acacia_mesh_filter_set(entity, Some(&nil_filter)), StatusCode::Ok);
             assert_eq!(acacia_mesh_filter_get(entity, Out::from(&mut out)), StatusCode::Ok);

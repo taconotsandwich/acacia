@@ -248,7 +248,9 @@ pub mod rendering3d {
     pub use acacia_animation3d::script::BlendShapeError;
     #[cfg(all(feature = "acacia-animation3d", feature = "script"))]
     pub use acacia_animation3d::script::BlendShapes;
-    pub use acacia_core::script::{ShadowCastingMode, SkinInfluence, SkinInfluences, SkinInfluencesError};
+    pub use acacia_core::script::{
+        MeshKind, MeshRef, ShadowCastingMode, SkinInfluence, SkinInfluences, SkinInfluencesError,
+    };
     pub use acacia_line::script::{LineAlignment, LineRenderer, TextureMode, TrailRenderer};
     pub use acacia_material::script::{ContactShadowOverride, DiffusionProfile};
     pub use acacia_mesh::script::Mesh;
@@ -258,9 +260,8 @@ pub mod rendering3d {
         BillboardRenderer, Camera3D, Camera3DError, CameraLens, CloudQuality, Decal, DecalChannels, ExposureMetering,
         ExposureOverride, ExposureSettings, GlobalIllumination, InstanceSpace, InstancedMeshError,
         InstancedMeshRenderer, MaterialId, MaterialOverrideError, MaterialOverrides, MaterialPropertyKey, MeshData,
-        MeshFilter, MeshKind, MeshRef, MeshRenderer, ProjectionType, RuntimeMesh, RuntimeMeshError,
-        SkinnedMeshRenderer, SkyEnvironmentUpdate, lit_material_keys, pbr_material_keys, stylized_material_keys,
-        unlit_material_keys,
+        MeshFilter, MeshRenderer, ProjectionType, RuntimeMesh, RuntimeMeshError, SkinnedMeshRenderer,
+        SkyEnvironmentUpdate, lit_material_keys, pbr_material_keys, stylized_material_keys, unlit_material_keys,
     };
 }
 

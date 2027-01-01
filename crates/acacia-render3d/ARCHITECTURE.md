@@ -12,7 +12,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - Owns `Camera3D`, `MeshFilter`, `MeshRenderer`, `InstancedMeshRenderer`,
   `SkinnedMeshRenderer`, `BillboardRenderer`, `Decal`, `Skybox`,
   LOD components, `RuntimeMesh` (`RuntimeMeshRegistry`,
-  `MeshRef`, `MeshData`) and `acacia.render3d.*` descriptors.
+  `MeshData`) and `acacia.render3d.*` descriptors.
 - Picks the camera a frame draws, culls renderers against its frustum,
   selects LOD levels and syncs instance records for the draw passes.
 - Uploads meshes as `acacia-mesh`'s `SurfaceVertex` stream and evicts
@@ -38,18 +38,18 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `systems`, `visibility` | `sync_referenced_mesh_assets`, `frustum_cull_system`, `cull_3d_entities` (`Camera3D` script culler), `VisibilityBitset3D`, `render_bounding_sphere` |
 | `lod` | `LodIndex`, `LodCrossfade`, `LodConfig`, `lod_bridge_system`, `lod_select_system`, `lod_screen_size` |
 | `instance_table`, `instance_buffer`, `object_uniforms`, `static_instances`, `instanced_mesh` | `InstanceTable` (`sync_instance_table`, `upload_instance_table`); `InstanceData` and `InstanceBuffer`; `ObjectUniformTable`; `StaticInstanceBatches`; `InstancedMeshRenderer` (`InstanceSpace`, `InstancedMeshError`, `sync_instanced_mesh_renderers_system`) |
-| `mesh_ref`, `runtime_mesh` | `MeshRef`, `MeshKind`, `MeshData` (`generate_normals`), `RuntimeMesh`, `RuntimeMeshError`, `RuntimeMeshRegistry`, `RuntimeMeshHandle`, `ScriptCtx` calls (`native-scripts`) |
+| `runtime_mesh` | `MeshData` (`generate_normals`), `RuntimeMesh`, `RuntimeMeshError`, `RuntimeMeshRegistry`, `RuntimeMeshHandle`, `ScriptCtx` calls (`native-scripts`) |
 | `gpu_mesh`, `mesh_pool` | `GpuMesh`, `MeshGpuStore` (asset + revisioned runtime meshes), `MeshVertexOverrideStore`; `MeshPool` persistent vertex/index pool |
 | `gpu_cull`, `indirect` | `AcaciaGpuCullFeature` (`MultiBatchCull`, `TwoPhaseCull`); `AcaciaIndirectDrawFeature` (sized by its `max_draws` and `compact_draws` settings), `CulledDraws`, `dispatch_indirect_draws` |
 | `skinned_mesh` | `SkinnedMeshRenderer`, `AcaciaSkinnedMeshDeformFeature`, `SkinnedMeshGpuStore`, `SkinnedMeshPipelineError`; `morph` (`MorphTargetSet`), `inputs` (each entity's input buffer: a start word per drawn vertex and one past the last, a joint and a weight word per skin influence, then morph weights and skin matrices; a skinned vertex without weight leaves the renderer undeformed), `shared`, `static_morph`, `position_stream`, `topology`, `pipeline` |
 | `environment_passes`, `global_illumination`, `volumetric_medium` | `EnvironmentPasses` and `EnvironmentPrepareError` the environment hands the sky feature; `GlobalIllumination`; `VolumetricMedium` |
 | `shader_registry` | `VARIANT_SETS`: `gpu_cull`, `skinned_deform` and `skinned_surface_frame` (with `shader-authoring`) |
-| `src/script.rs`, `src/engine.rs` | Explicit script API re-exports; engine-facing camera, `MeshFilter`, `MeshRenderer` bake layout, `InstancedMeshRenderer`, `MeshRef` wire, morph, exposure and cloud helpers |
+| `src/script.rs`, `src/engine.rs` | Explicit script API re-exports; engine-facing camera, `MeshFilter`, `MeshRenderer` bake layout, `InstancedMeshRenderer`, morph, exposure and cloud helpers |
 
 ## Key types
 
 - `Camera3D`: projection, viewport, `TextureRef` target, priority, lens (FOV, clip planes, optics), shutter, ISO, exposure and `EnvironmentEffects`.
-- `MeshFilter`, `MeshRenderer`, `InstancedMeshRenderer`: `MeshRef` (asset or runtime), LODs on `MeshFilter`; material, sort, `ShadowCastingMode` (`Off`, `On`, `TwoSided`, `ShadowsOnly`), `receive_shadows`, GI; `InstancedMeshRenderer` syncs up to 1,000,000 `Local`/`World` transforms into `StaticInstanceBatches`. `RuntimeMesh`/`RuntimeMeshRegistry`: owned in-memory geometry (never `AssetServer`), freed on `PostRender`.
+- `MeshFilter`, `MeshRenderer`, `InstancedMeshRenderer`: `acacia_core::MeshRef` (asset or runtime), LODs on `MeshFilter`; material, sort, `ShadowCastingMode` (`Off`, `On`, `TwoSided`, `ShadowsOnly`), `receive_shadows`, GI; `InstancedMeshRenderer` syncs up to 1,000,000 `Local`/`World` transforms into `StaticInstanceBatches`. `RuntimeMesh`/`RuntimeMeshRegistry`: owned in-memory geometry (never `AssetServer`), freed on `PostRender`.
 - `InstanceTable`: resident `InstanceData` records (per-entity, crossfade, static batch). `MeshGpuStore`: uploaded GPU meshes; `MeshPool`: persistent vertex/index buffers fed on the GPU via `SpanAllocator`.
 - `MorphTargetSet`: morph targets behind `MorphTargetSource`, per-target
   delta extents; a renderer names only its active `MorphWeight`s.
@@ -141,4 +141,4 @@ Package: `acacia-rendering3d`. Zone: runtime.
 ## Entry points
 
 - `RenderPlugin3D` (`acacia-runtime`, `acacia-editor-manifest`, registering `cull_3d_entities` on `CameraRenderers`); `VARIANT_SETS` (`-shader-aot`).
-- `script`: opt-in script surface re-exporting 3D camera, `ProjectionType`, `MaterialId`, `MaterialOverrides` and its keys, `RuntimeMesh`, `MeshData`, `MeshRef`, `MeshKind`, `MeshFilter`, `MeshRenderer`, `InstancedMeshRenderer`, `InstanceSpace`, `InstancedMeshError`, decal and exposure types.
+- `script`: opt-in script surface re-exporting 3D camera, `ProjectionType`, `MaterialId`, `MaterialOverrides` and its keys, `RuntimeMesh`, `MeshData`, `MeshFilter`, `MeshRenderer`, `InstancedMeshRenderer`, `InstanceSpace`, `InstancedMeshError`, decal and exposure types.
