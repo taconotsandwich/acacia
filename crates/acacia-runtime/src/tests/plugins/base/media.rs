@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_app::{App, MinimalPlugins};
-use acacia_audio::engine::AudioState;
+use acacia_audio::engine::{AudioMixerInternal as _, AudioState};
 use acacia_audio::{
     Audio, AudioClip, AudioEnvelopeOptions, AudioMixer, AudioMixerSettings, AudioOutputMode, AudioPlayOptions,
 };
