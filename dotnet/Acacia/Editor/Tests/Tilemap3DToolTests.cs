@@ -319,7 +319,7 @@ public sealed class Tilemap3DToolTests
                 }
             );
 
-        private static object Value(object value) => new { kind = nameof(PropertyValueKind.Value), value };
+        private static object Value(object value) => new { kind = nameof(PropertyValueWireKind.Value), value };
 
         private static object Tile(int id, string name) =>
             new

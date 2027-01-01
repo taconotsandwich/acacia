@@ -25,95 +25,33 @@ internal static partial class NativeEditorHostWire
             }
         );
 
-    private static EditorHostWireValue PropertyValueInnerWireValue(PropertyValue value)
-    {
-        var shape = value.Shape
-            ?? throw new InvalidOperationException("PropertyValue with Kind=Value must carry a Shape.");
-        var inner = new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal);
-        switch (shape)
-        {
-            case ValueShape.Bool:
-                inner["bool"] = EditorHostWireValue.Bool(value.BoolValue);
-                break;
-            case ValueShape.Int:
-                inner["int"] = EditorHostWireValue.I64(value.IntValue);
-                break;
-            case ValueShape.Float:
-                inner["float"] = EditorHostWireValue.F64(value.FloatValue);
-                break;
-            case ValueShape.Vec2:
-                inner["vec2"] = ToWireVector2(value.Vector2Value);
-                break;
-            case ValueShape.Vec3:
-                inner["vec3"] = ToWireVector3(value.Vector3Value);
-                break;
-            case ValueShape.Vec4:
-                inner["vec4"] = ToWireVector4(value.Vector4Value);
-                break;
-            case ValueShape.Quat:
-                inner["quat"] = ToWireQuaternion(value.QuaternionValue);
-                break;
-            case ValueShape.Color:
-                inner["color"] = ToWireColor(value.ColorValue);
-                break;
-            case ValueShape.Length:
-                inner["length"] = EditorHostWireValue.Object(
-                    new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
-                    {
-                        ["value"] = EditorHostWireValue.F64(value.FloatValue),
-                        ["unit"] = EditorHostWireValue.String(value.StringValue ?? "px"),
-                    }
-                );
-                break;
-            case ValueShape.Asset:
-                inner["asset"] = EditorHostWireValue.String(value.AssetValue.Value.ToString());
-                break;
-            case ValueShape.Id:
-                inner["id"] = EditorHostWireValue.U64(value.IdValue);
-                break;
-            case ValueShape.String:
-                inner["string"] = EditorHostWireValue.String(value.StringValue ?? string.Empty);
-                break;
-            case ValueShape.List:
-                inner["list"] = EditorHostWireValue.List(
-                    (value.Items ?? Array.Empty<PropertyValue>()).Select(PropertyValueInnerWireValue).ToArray()
-                );
-                break;
-            default:
-                throw new InvalidOperationException($"unsupported property value shape '{shape}'");
-        }
-        return EditorHostWireValue.Object(inner);
-    }
-
     private static EditorHostWireValue PropertyValueWireValue(PropertyValue value, NativeEditorHostEntityMap? entities)
     {
-        var fields = new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
-        {
-            ["kind"] = EditorHostWireValue.String(value.Kind.ToString()),
-        };
+        var fields = new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal);
+        PropertyValueWireKind kind;
         switch (value.Kind)
         {
             case PropertyValueKind.Null:
+                kind = PropertyValueWireKind.Null;
                 break;
             case PropertyValueKind.UInt:
+                kind = PropertyValueWireKind.UInt;
                 fields["uintValue"] = EditorHostWireValue.U64(value.UIntValue);
                 break;
-            case PropertyValueKind.Value:
-                fields["value"] = PropertyValueInnerWireValue(value);
-                if (value.TypeName is { } valueTypeName)
-                    fields["typeName"] = EditorHostWireValue.String(valueTypeName);
-                break;
             case PropertyValueKind.Node:
+                kind = PropertyValueWireKind.Node;
                 fields["nodeValue"] = EditorHostWireValue.String(value.NodeValue.ToString());
                 if (value.TypeName is { } nodeTypeName)
                     fields["typeName"] = EditorHostWireValue.String(nodeTypeName);
                 break;
             case PropertyValueKind.Enum:
+                kind = PropertyValueWireKind.Enum;
                 fields["stringValue"] = EditorHostWireValue.String(value.StringValue ?? string.Empty);
                 if (value.TypeName is { } enumTypeName)
                     fields["typeName"] = EditorHostWireValue.String(enumTypeName);
                 break;
             case PropertyValueKind.Reference:
+                kind = PropertyValueWireKind.Reference;
                 fields["concreteTypeId"] = value.ConcreteTypeId is { } concreteTypeId
                     ? EditorHostWireValue.U64(concreteTypeId)
                     : EditorHostWireValue.Null();
@@ -121,6 +59,7 @@ internal static partial class NativeEditorHostWire
                     fields["typeName"] = EditorHostWireValue.String(referenceTypeName);
                 break;
             case PropertyValueKind.Array:
+                kind = PropertyValueWireKind.Array;
                 fields["items"] = EditorHostWireValue.List(
                     (value.Items ?? Array.Empty<PropertyValue>())
                         .Select(item => PropertyValueWireValue(item, entities))
@@ -128,6 +67,7 @@ internal static partial class NativeEditorHostWire
                 );
                 break;
             case PropertyValueKind.Table:
+                kind = PropertyValueWireKind.Table;
                 fields["fields"] = EditorHostWireValue.Object(
                     (value.Fields ?? new Dictionary<string, PropertyValue>(StringComparer.Ordinal)).ToDictionary(
                         member => member.Key,
@@ -137,10 +77,42 @@ internal static partial class NativeEditorHostWire
                 );
                 break;
             default:
-                throw new InvalidOperationException($"unsupported property value kind '{value.Kind}'");
+                kind = PropertyValueWireKind.Value;
+                var (shape, payload) = CanonicalWireValue(value);
+                fields["value"] = EditorHostWireValue.Object(
+                    new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal) { [shape] = payload }
+                );
+                break;
         }
         return EditorHostWireValue.Object(fields);
     }
+
+    private static (string Shape, EditorHostWireValue Payload) CanonicalWireValue(PropertyValue value) =>
+        value.Kind switch
+        {
+            PropertyValueKind.Bool => ("bool", EditorHostWireValue.Bool(value.BoolValue)),
+            PropertyValueKind.Int => ("int", EditorHostWireValue.I64(value.IntValue)),
+            PropertyValueKind.Float => ("float", EditorHostWireValue.F64(value.FloatValue)),
+            PropertyValueKind.String => ("string", EditorHostWireValue.String(value.StringValue ?? string.Empty)),
+            PropertyValueKind.Vector2 => ("vec2", ToWireVector2(value.Vector2Value)),
+            PropertyValueKind.Vector3 => ("vec3", ToWireVector3(value.Vector3Value)),
+            PropertyValueKind.Vector4 => ("vec4", ToWireVector4(value.Vector4Value)),
+            PropertyValueKind.Quaternion => ("quat", ToWireQuaternion(value.QuaternionValue)),
+            PropertyValueKind.Color => ("color", ToWireColor(value.ColorValue)),
+            PropertyValueKind.Length => (
+                "length",
+                EditorHostWireValue.Object(
+                    new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                    {
+                        ["value"] = EditorHostWireValue.F64(value.FloatValue),
+                        ["unit"] = EditorHostWireValue.String(value.StringValue ?? "px"),
+                    }
+                )
+            ),
+            PropertyValueKind.Asset => ("asset", EditorHostWireValue.String(value.AssetValue.Value.ToString())),
+            PropertyValueKind.Id => ("id", EditorHostWireValue.U64(value.IdValue)),
+            _ => throw new InvalidOperationException($"unsupported property value kind '{value.Kind}'"),
+        };
 
     private static EditorHostWireValue AssetImportOptionsValue(AssetImportOptions options)
     {

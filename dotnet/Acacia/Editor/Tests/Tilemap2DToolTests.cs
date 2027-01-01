@@ -309,23 +309,27 @@ public sealed class Tilemap2DToolTests
                             "TileData" => Value(new { asset = Guid.Empty }),
                             "Projection" => new
                             {
-                                kind = nameof(PropertyValueKind.Enum),
+                                kind = nameof(PropertyValueWireKind.Enum),
                                 stringValue = Projection,
                                 typeName = "TilemapProjection",
                             },
                             "StaggerAxis" => new
                             {
-                                kind = nameof(PropertyValueKind.Enum),
+                                kind = nameof(PropertyValueWireKind.Enum),
                                 stringValue = StaggerAxis,
                                 typeName = "TilemapStaggerAxis",
                             },
                             "StaggerIndex" => new
                             {
-                                kind = nameof(PropertyValueKind.Enum),
+                                kind = nameof(PropertyValueWireKind.Enum),
                                 stringValue = StaggerIndex,
                                 typeName = "TilemapStaggerIndex",
                             },
-                            "HexSideLength" => new { kind = nameof(PropertyValueKind.UInt), uintValue = HexSideLength },
+                            "HexSideLength" => new
+                            {
+                                kind = nameof(PropertyValueWireKind.UInt),
+                                uintValue = HexSideLength,
+                            },
                             _ => Value(new { @int = 0 }),
                         }
                     );
@@ -390,7 +394,7 @@ public sealed class Tilemap2DToolTests
                 }
             );
 
-        private static object Value(object value) => new { kind = nameof(PropertyValueKind.Value), value };
+        private static object Value(object value) => new { kind = nameof(PropertyValueWireKind.Value), value };
 
         private static object Tile(int id, string name) =>
             new

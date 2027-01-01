@@ -199,8 +199,7 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal(new PropertyPath("gain"), schemas[0].Properties[0].Path);
 
             var value = Inspector.GetValue(default, component, new PropertyPath("gain"));
-            Assert.Equal(PropertyValueKind.Value, value.Kind);
-            Assert.Equal(ValueShape.Float, value.Shape);
+            Assert.Equal(PropertyValueKind.Float, value.Kind);
             Assert.Equal(0.75, value.FloatValue);
 
             Inspector.SetValue(default(NodeRef), component, new PropertyPath("gain"), PropertyValue.Float(0.5));
@@ -209,8 +208,7 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Single(context.Nodes);
             Assert.Equal(7UL, context.Revision);
             Assert.Equal("Audio Emitter", context.Components[0].Schema.DisplayName);
-            Assert.Equal(PropertyValueKind.Value, context.Components[0].Properties[0].Value.Kind);
-            Assert.Equal(ValueShape.Float, context.Components[0].Properties[0].Value.Shape);
+            Assert.Equal(PropertyValueKind.Float, context.Components[0].Properties[0].Value.Kind);
         }
 
         var setRequest = Assert.Single(transport.RequestJsons, requestJson =>

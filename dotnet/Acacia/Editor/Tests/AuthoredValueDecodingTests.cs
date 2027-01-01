@@ -160,20 +160,72 @@ public sealed class AuthoredValueDecodingTests
         }
 
         var decoded = Decode<PropertyValue>("""{"kind":"value","value":{"vec2":[0,0]}}""");
-        Assert.Equal(PropertyValueKind.Value, decoded.Kind);
-        Assert.Equal(ValueShape.Vec2, decoded.Shape);
+        Assert.Equal(PropertyValueKind.Vector2, decoded.Kind);
         Assert.Contains(
-            "Field 'kind': '6' is not a PropertyValueKind member",
+            "Field 'kind': '6' is not a PropertyValueWireKind member",
             DecodeError<PropertyValue>("""{"kind":"6","value":{"vec2":[0,0]}}""")
         );
         Assert.Contains(
-            "Field 'kind': 99 is not a declared PropertyValueKind value",
+            "Field 'kind': 99 is not a declared PropertyValueWireKind value",
             DecodeError<PropertyValue>("""{"kind":99}""")
         );
         Assert.Contains(
             "unsupported property value shape 'bogus'",
             DecodeError<PropertyValue>("""{"kind":"Value","value":{"bogus":1}}""")
         );
+    }
+
+    public static TheoryData<string, PropertyValue> WireValues =>
+        new()
+        {
+            { """{"kind":"Null"}""", PropertyValue.Null },
+            { """{"kind":"Value","value":{"bool":true}}""", PropertyValue.Bool(true) },
+            { """{"kind":"Value","value":{"int":-3}}""", PropertyValue.Int(-3) },
+            { """{"kind":"UInt","uintValue":3}""", PropertyValue.UInt(3) },
+            { """{"kind":"Value","value":{"float":0.5}}""", PropertyValue.Float(0.5) },
+            { """{"kind":"Value","value":{"string":"a"}}""", PropertyValue.String("a") },
+            { """{"kind":"Value","value":{"vec2":[1,2]}}""", PropertyValue.Vector2(new(1, 2)) },
+            { """{"kind":"Value","value":{"vec3":[1,2,3]}}""", PropertyValue.Vector3(new(1, 2, 3)) },
+            { """{"kind":"Value","value":{"vec4":[1,2,3,4]}}""", PropertyValue.Vector4(new(1, 2, 3, 4)) },
+            { """{"kind":"Value","value":{"quat":[0,0,0,1]}}""", PropertyValue.Quaternion(Quaternion.Identity) },
+            {
+                """{"kind":"Value","value":{"color":{"r":1,"g":0,"b":0,"a":1}}}""",
+                PropertyValue.Color(new Color(1, 0, 0, 1))
+            },
+            {
+                """{"kind":"Value","value":{"length":{"value":2,"unit":"percent"}}}""",
+                PropertyValue.Length(2, "percent")
+            },
+            { """{"kind":"Value","value":{"id":9}}""", PropertyValue.Id(9) },
+            { """{"kind":"Enum","stringValue":"Loop","typeName":"Mode"}""", PropertyValue.Enum("Loop", "Mode") },
+            {
+                """{"kind":"Node","nodeValue":"node-7","typeName":"Owner"}""",
+                PropertyValue.Node(new NodeRef("node-7"), "Owner")
+            },
+        };
+
+    [Theory]
+    [MemberData(nameof(WireValues))]
+    public void PropertyValues_ReadAndWriteTheHostsForm(string json, PropertyValue expected)
+    {
+        Assert.Equal(expected, Decode<PropertyValue>(json));
+        string request = NativeEditorHostWire.SerializeRequest(
+            new EditorHostRequest(
+                RouteIds.EDITOR_SESSION_INSPECTOR_SET_VALUE,
+                new Dictionary<string, object?> { ["value"] = expected },
+                ExpectedResultType: null
+            )
+        );
+        JsonNode written = JsonNode.Parse(request)!["arguments"]!["value"]!;
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(json), written), written.ToJsonString());
+    }
+
+    [Fact]
+    public void PropertyValues_HaveOneListForm()
+    {
+        var decoded = Decode<PropertyValue>("""{"kind":"Value","value":{"list":[{"int":1},{"int":2}]}}""");
+        Assert.Equal(PropertyValueKind.Array, decoded.Kind);
+        Assert.Equal([PropertyValue.Int(1), PropertyValue.Int(2)], decoded.Items!);
     }
 
     [Fact]
@@ -335,9 +387,9 @@ public sealed class AuthoredValueDecodingTests
         var map = new Dictionary<ComponentTypeRef, int> { [ComponentTypes.Camera3D] = 7 };
         Assert.Equal(7, map[decoded]);
 
-        Assert.Equal(default, ComponentTypeRef.Empty);
-        Assert.True(default(ComponentTypeRef) == ComponentTypeRef.Empty);
-        Assert.Equal(default(ComponentTypeRef).GetHashCode(), ComponentTypeRef.Empty.GetHashCode());
+        var blank = new ComponentTypeRef(" ", "Blank");
+        Assert.Equal(default, blank);
+        Assert.Equal(default(ComponentTypeRef).GetHashCode(), blank.GetHashCode());
         Assert.NotEqual(ComponentTypes.Camera3D, ComponentTypes.Camera2D);
     }
 

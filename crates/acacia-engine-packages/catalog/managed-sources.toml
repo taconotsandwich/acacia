@@ -2874,6 +2874,7 @@ files = [
   "EditorWindowClosePrompt.cs",
   "NativeEditorHostWire.Conversion.cs",
   "NativeEditorHostWire.Decoding.cs",
+  "PropertyValueWireKind.cs",
   "NativeEditorHostWire.Serialization.cs",
   "IEditorHostTransport.cs",
   "NativeEditorHost.cs",

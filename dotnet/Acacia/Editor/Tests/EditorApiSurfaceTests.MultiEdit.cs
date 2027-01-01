@@ -245,7 +245,7 @@ public sealed partial class EditorApiSurfaceTests
         {
             if (a.Items is not null || b.Items is not null)
             {
-                return a with { Items = null } == b with { Items = null }
+                return a.Kind == b.Kind
                     && a.Items is not null
                     && b.Items is not null
                     && a.Items.Count == b.Items.Count
@@ -254,7 +254,7 @@ public sealed partial class EditorApiSurfaceTests
 
             if (a.Fields is not null || b.Fields is not null)
             {
-                return a with { Fields = null } == b with { Fields = null }
+                return a.Kind == b.Kind
                     && a.Fields is not null
                     && b.Fields is not null
                     && a.Fields.Count == b.Fields.Count

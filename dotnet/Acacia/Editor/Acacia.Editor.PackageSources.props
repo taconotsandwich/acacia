@@ -401,6 +401,7 @@
     <Compile Include="EditorWindowClosePrompt.cs" />
     <Compile Include="NativeEditorHostWire.Conversion.cs" />
     <Compile Include="NativeEditorHostWire.Decoding.cs" />
+    <Compile Include="PropertyValueWireKind.cs" />
     <Compile Include="NativeEditorHostWire.Serialization.cs" />
     <Compile Include="IEditorHostTransport.cs" />
     <Compile Include="NativeEditorHost.cs" />

@@ -38,7 +38,7 @@ internal static class Tilemap2DValues
         return value.Kind switch
         {
             PropertyValueKind.UInt => value.UIntValue,
-            PropertyValueKind.Value when value.IntValue > 0 => (ulong)value.IntValue,
+            PropertyValueKind.Int when value.IntValue > 0 => (ulong)value.IntValue,
             _ => 0ul,
         };
     }
@@ -52,7 +52,7 @@ internal static class Tilemap2DValues
         uint hexSideLength = hexValue.Kind switch
         {
             PropertyValueKind.UInt => checked((uint)Math.Min(hexValue.UIntValue, uint.MaxValue)),
-            PropertyValueKind.Value => hexValue.IntValue > 0 ? (uint)Math.Min(hexValue.IntValue, uint.MaxValue) : 0u,
+            PropertyValueKind.Int => hexValue.IntValue > 0 ? (uint)Math.Min(hexValue.IntValue, uint.MaxValue) : 0u,
             _ => 0u,
         };
         int width = tileset.TileSize.Length >= 2 ? tileset.TileSize[0] : 0;

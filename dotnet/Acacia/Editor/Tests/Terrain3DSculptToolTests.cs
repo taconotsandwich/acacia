@@ -209,7 +209,7 @@ public sealed class Terrain3DSculptToolTests : IDisposable
                     return Success(
                         new
                         {
-                            kind = nameof(PropertyValueKind.Value),
+                            kind = nameof(PropertyValueWireKind.Value),
                             value = new { asset = "00000000-0000-0000-0000-000000000001" },
                         }
                     );
