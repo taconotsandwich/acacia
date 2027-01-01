@@ -431,7 +431,7 @@ impl World {
         self.queue_or_dispatch_component_hooks(entity, hooks);
     }
 
-    fn queue_or_dispatch_component_hooks(&mut self, entity: Entity, callbacks: Vec<HookFn>) {
+    pub(super) fn queue_or_dispatch_component_hooks(&mut self, entity: Entity, callbacks: Vec<HookFn>) {
         if callbacks.is_empty() {
             return;
         }
@@ -460,7 +460,10 @@ impl World {
 
 /// The callbacks of every hook on `type_ids`, in the order of the ids and then
 /// of registration.
-fn collect_hooks(hooks: &IdMap<ComponentTypeId, Vec<ComponentHook>>, type_ids: &[ComponentTypeId]) -> Vec<HookFn> {
+pub(super) fn collect_hooks(
+    hooks: &IdMap<ComponentTypeId, Vec<ComponentHook>>,
+    type_ids: &[ComponentTypeId],
+) -> Vec<HookFn> {
     let mut callbacks = Vec::new();
     if hooks.is_empty() {
         return callbacks;

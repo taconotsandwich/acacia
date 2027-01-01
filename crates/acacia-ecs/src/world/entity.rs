@@ -30,7 +30,7 @@ impl World {
             delayed_destroys: Vec::new(),
             multi_instance_map: MultiInstanceMap::new(),
             despawn_observers: Vec::new(),
-            despawn_in_progress: HashSet::new(),
+            despawn_in_progress: Vec::new(),
             despawn_log: activity::DespawnLog::default(),
             clone_observers: Vec::new(),
             keyed_clone_observers: HashSet::new(),
@@ -114,11 +114,14 @@ impl World {
         if !self.is_alive(entity) {
             return false;
         }
-        if !self.despawn_in_progress.insert(entity) {
+        if self.is_despawning(entity) {
             return false;
         }
+        self.despawn_in_progress.push(entity);
         let result = catch_unwind(AssertUnwindSafe(|| self.despawn_marked(entity)));
-        self.despawn_in_progress.remove(&entity);
+        if let Some(position) = self.despawn_in_progress.iter().rposition(|marked| *marked == entity) {
+            self.despawn_in_progress.swap_remove(position);
+        }
         match result {
             Ok(despawned) => despawned,
             Err(payload) => resume_unwind(payload),
@@ -148,27 +151,21 @@ impl World {
         let archetype_id = meta.archetype_id;
         let row = meta.row;
 
-        // Collect component types before removal so we can fire hooks after.
-        let component_types = if row != u32::MAX {
-            self.archetypes.get(archetype_id).component_types().to_vec()
-        } else {
-            Vec::new()
-        };
-
         // Fire on_remove hooks for multi-instance extras BEFORE cleanup.
         // This ensures hook_ids can still resolve base types.
         let extra_base_types = self.multi_instance_map.entity_base_types(entity).to_vec();
+        let mut first_panic = None;
         if !extra_base_types.is_empty() {
             self.fire_on_remove_hooks(entity, &extra_base_types);
-        }
 
-        // Clean up multi-instance side-table (drops extra instance data).
-        // Preserve a destructor panic while still completing base-row removal
-        // and entity metadata finalization below.
-        let extra_cleanup = catch_unwind(AssertUnwindSafe(|| {
-            self.multi_instance_map.remove_entity(entity);
-        }));
-        let mut first_panic = extra_cleanup.err();
+            // Clean up multi-instance side-table (drops extra instance data).
+            // Preserve a destructor panic while still completing base-row
+            // removal and entity metadata finalization below.
+            let extra_cleanup = catch_unwind(AssertUnwindSafe(|| {
+                self.multi_instance_map.remove_entity(entity);
+            }));
+            first_panic = extra_cleanup.err();
+        }
 
         // If the entity was reserved but not yet flushed (sentinel row),
         // skip the archetype swap-remove -- it was never inserted.
@@ -224,8 +221,10 @@ impl World {
 
         // Fire on_remove hooks AFTER the swap-remove. The entity's component
         // data is no longer accessible -- this is intentional.
-        if !component_types.is_empty() {
-            self.fire_on_remove_hooks(entity, &component_types);
+        if row != u32::MAX {
+            let component_types = self.archetypes.get(archetype_id).component_types();
+            let hooks = structural::collect_hooks(&self.on_remove_hooks, component_types);
+            self.queue_or_dispatch_component_hooks(entity, hooks);
         }
 
         true

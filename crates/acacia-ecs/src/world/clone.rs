@@ -213,7 +213,7 @@ impl World {
             // Observers are runtime wiring (like hooks), not entity data; a
             // snapshot starts with none and is re-wired by its owner if needed.
             despawn_observers: Vec::new(),
-            despawn_in_progress: HashSet::new(),
+            despawn_in_progress: Vec::new(),
             despawn_log: activity::DespawnLog::default(),
             clone_observers: Vec::new(),
             keyed_clone_observers: HashSet::new(),
