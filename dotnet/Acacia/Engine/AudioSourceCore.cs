@@ -30,12 +30,27 @@ internal sealed class AudioSourceCore(Entity entity, AudioSourceVtable vtable)
         {
             using var scope = new AudioPlayScope(options);
             FfiAudioPlayOptions ffiOptions = scope.Value;
+            return Play(scope, (nint)(&ffiOptions));
+        }
+    }
+
+    /// <summary>Plays with the component's own settings.</summary>
+    internal AudioVoice Play()
+    {
+        using var scope = new AudioPlayScope(default);
+        return Play(scope, 0);
+    }
+
+    private AudioVoice Play(AudioPlayScope scope, nint options)
+    {
+        unsafe
+        {
             uint voiceId;
             AudioInterop.Check(
                 vtable.Play(
                     entity,
                     0,
-                    (nint)(&ffiOptions),
+                    options,
                     scope.SpatializerName,
                     scope.SpatializerLength,
                     scope.Preset,
@@ -53,6 +68,22 @@ internal sealed class AudioSourceCore(Entity entity, AudioSourceVtable vtable)
             return new AudioVoice(voiceId);
         }
     }
+
+    /// <summary>The component's settings as the options of one voice.</summary>
+    internal AudioPlayOptions PlayOptions =>
+        new()
+        {
+            Listeners = Listeners,
+            Bus = Bus,
+            Volume = Volume,
+            PlaybackRate = PlaybackRate,
+            TimeStretch = TimeStretch,
+            Pan = Pan,
+            Looping = Looping,
+            Attenuation = Attenuation,
+            Cone = GetCone(Vector3.UnitZ),
+            Occlusion = new AudioOcclusion { Occlusion = Occlusion, Obstruction = Obstruction },
+        };
 
     internal void SetSound(AudioClipAsset sound)
     {

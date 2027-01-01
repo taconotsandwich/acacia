@@ -179,9 +179,9 @@ internal static class AudioGuards
     {
         if (options.Placement is { } placement)
             RequirePlacement(placement, $"{name}.{nameof(AudioPlayOptions.Placement)}");
-        options.Listeners?.Validate();
-        options.Concurrency?.CopyNames();
-        options.TimeStretch?.Validate();
+        options.Listeners.Validate();
+        options.Concurrency.CopyNames();
+        options.TimeStretch.Validate();
         if (options.Spatializer is { } spatializer)
             RequireSpatializer(spatializer);
         RequireParameter(
@@ -192,26 +192,18 @@ internal static class AudioGuards
         if (options.Quantize is { } quantization)
             AudioClock.Validate(quantization);
         options.Cone?.Validate();
-        options.Occlusion?.Validate();
-        if (options.Volume is { } volume)
-            RequireNonNegativeParameter(volume, "volume");
-        if (options.PlaybackRate is { } playbackRate)
-            RequirePositiveParameter(playbackRate, "playback_rate");
-        if (options.Pan is { } pan)
-            RequirePanParameter(pan);
-        if (options.StartTime is { } startTime)
-            RequireNonNegativeParameter(startTime, "start_time");
+        options.Occlusion.Validate();
+        RequireNonNegativeParameter(options.Volume, "volume");
+        RequirePositiveParameter(options.PlaybackRate, "playback_rate");
+        RequirePanParameter(options.Pan);
+        RequireNonNegativeParameter(options.StartTime, "start_time");
         if (options.LoopRegion is { } loop)
             RequireLoopRegion(loop);
-        if (options.MarkerPositions is { } markers)
-        {
-            bool valid = markers.Count <= 4096;
-            foreach (float marker in markers)
-                valid &= float.IsFinite(marker) && marker >= 0f;
-            RequireParameter(valid, "marker positions", "at most 4096 finite, non-negative positions are supported");
-        }
-        if (options.FadeIn is { } fade)
-            RequireFade(fade, $"{name}.{nameof(AudioPlayOptions.FadeIn)}");
+        bool valid = options.MarkerPositions.Count <= 4096;
+        foreach (float marker in options.MarkerPositions)
+            valid &= float.IsFinite(marker) && marker >= 0f;
+        RequireParameter(valid, "marker positions", "at most 4096 finite, non-negative positions are supported");
+        RequireFade(options.FadeIn, $"{name}.{nameof(AudioPlayOptions.FadeIn)}");
         if (options.Attenuation is { } attenuation)
             RequireAttenuation(attenuation, $"{name}.{nameof(AudioPlayOptions.Attenuation)}");
     }

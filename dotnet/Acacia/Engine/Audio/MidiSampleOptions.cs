@@ -2,9 +2,13 @@ namespace Acacia.Engine.Audio;
 
 public readonly record struct MidiSampleOptions
 {
-    public MidiSampleOptions() { }
+    private readonly byte? _rootKey;
 
-    public byte RootKey { get; init; } = 60;
+    public byte RootKey
+    {
+        get => _rootKey ?? 60;
+        init => _rootKey = AudioUnset.Store<byte>(value, 60);
+    }
     public float FineTuneCents { get; init; }
     public float GainDb { get; init; }
     public MidiSampleLoop? LoopRegion { get; init; }

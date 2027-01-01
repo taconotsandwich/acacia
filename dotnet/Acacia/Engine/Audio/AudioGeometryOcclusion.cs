@@ -16,7 +16,7 @@ public readonly record struct AudioGeometryOcclusion
     public uint LayerMask
     {
         get => _layerMask ?? uint.MaxValue;
-        init => _layerMask = AudioUnset.Store(value, uint.MaxValue);
+        init => _layerMask = AudioUnset.Store<uint>(value, uint.MaxValue);
     }
 
     public bool IncludeTriggers { get; init; }

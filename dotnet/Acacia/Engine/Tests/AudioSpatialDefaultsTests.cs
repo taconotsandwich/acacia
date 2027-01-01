@@ -89,4 +89,32 @@ public sealed class AudioSpatialDefaultsTests
         Assert.Equal(new AudioAmbisonicOptions(), default);
         Assert.Equal(Quaternion.Identity, default(AudioAmbisonicOptions).Rotation);
     }
+
+    [Fact]
+    public void UnsetSettingsReadAsTheDefaults()
+    {
+        Assert.Equal(1f, default(AudioPlayOptions).Volume);
+        Assert.Equal(1f, default(AudioPlayOptions).PlaybackRate);
+        Assert.True(default(AudioPlayOptions).UseClipMarkers);
+        Assert.Equal(new AudioPlayOptions(), new AudioPlayOptions { Volume = 1f, UseClipMarkers = true });
+        Assert.Equal(1024, default(AudioOnsetOptions).WindowSize);
+        Assert.Equal(new AudioOnsetOptions(), new AudioOnsetOptions { WindowSize = 1024 });
+        Assert.Equal(128u, default(MidiSamplerOptions).Queue.Capacity);
+        Assert.Equal(1024u, default(MidiQueueOptions).Capacity);
+    }
+
+    [Fact]
+    public void AnUnsetKeyRangeHoldsEveryKeyAndOneOfKeyZeroHoldsOnlyIt()
+    {
+        Assert.True(default(MidiKeyRange).Contains(127));
+        Assert.Equal(new MidiKeyRange(0, 127), default);
+        Assert.False(new MidiKeyRange(0, 0).Contains(1));
+    }
+
+    [Fact]
+    public void MonitoringCorrectsDriftUnlessItIsTurnedOff()
+    {
+        Assert.Equal(new AudioInputDriftOptions(), default(AudioInputMonitorOptions).Drift);
+        Assert.Null(new AudioInputMonitorOptions { Drift = null }.Drift);
+    }
 }

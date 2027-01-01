@@ -44,7 +44,7 @@ internal sealed class AudioPlayScope : IDisposable
                 "channel layout",
                 "ambisonic playback owns channel decoding and cannot use a point spatializer or a custom mix matrix"
             );
-            float[]? positions = options.MarkerPositions?.ToArray();
+            float[] positions = [.. options.MarkerPositions];
             AudioScheduledTime? at = options.StartAt;
             if (options.Quantize is { } grid && grid != Quantization.Immediate)
             {
@@ -65,7 +65,7 @@ internal sealed class AudioPlayScope : IDisposable
                 SpatializerName = _spatializer.AddrOfPinnedObject();
                 SpatializerLength = (uint)name.Length;
             }
-            if (positions is { Length: > 0 })
+            if (positions.Length > 0)
             {
                 _markers = PinnedHandle.Alloc(positions, GCHandleType.Pinned);
                 MarkerPositions = _markers.AddrOfPinnedObject();
@@ -78,7 +78,7 @@ internal sealed class AudioPlayScope : IDisposable
                 AttenuationCurveCount = (uint)points.Length;
             }
             _preset = new AudioPresetScope(options.Preset);
-            _concurrency = new AudioConcurrencyPins(options.Concurrency);
+            _concurrency = new AudioConcurrencyPins(options.Concurrency == default ? null : options.Concurrency);
             _mixMatrix = new AudioMixMatrixPins(options.MixMatrix);
             _ambisonic = new AudioAmbisonicPins(options.Ambisonic);
             TransformFrameCache.CommitPendingWrites();

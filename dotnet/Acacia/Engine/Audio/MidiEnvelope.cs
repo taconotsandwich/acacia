@@ -2,11 +2,15 @@ namespace Acacia.Engine.Audio;
 
 public readonly record struct MidiEnvelope
 {
-    public MidiEnvelope() { }
+    private readonly float? _sustain;
 
     public float AttackSeconds { get; init; }
     public float DecaySeconds { get; init; }
-    public float Sustain { get; init; } = 1;
+    public float Sustain
+    {
+        get => _sustain ?? 1;
+        init => _sustain = AudioUnset.Store(value, 1);
+    }
     public float ReleaseSeconds { get; init; }
     public float VelocityAttackCents { get; init; }
     public float KeyDecayCents { get; init; }

@@ -18,7 +18,7 @@ public readonly record struct AudioListenerSelection
     public byte Mask
     {
         get => _mask ?? byte.MaxValue;
-        init => _mask = AudioUnset.Store(value, byte.MaxValue);
+        init => _mask = AudioUnset.Store<byte>(value, byte.MaxValue);
     }
 
     public AudioListenerBlend Blend { get; init; }

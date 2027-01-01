@@ -6,25 +6,69 @@ namespace Acacia.Engine.Audio;
 /// </summary>
 public readonly record struct AudioGranularOptions
 {
-    public AudioGranularOptions() { }
+    private readonly ushort? _maxGrains;
+    private readonly float? _grainsPerSecond;
+    private readonly float? _grainSeconds;
+    private readonly float? _grainPitch;
+    private readonly float? _volume;
+    private readonly float? _probability;
+    private readonly float? _playbackRate;
+    private readonly uint? _seed;
+    private readonly bool _notLooping;
 
     /// <summary>Preallocated pool size, 1..1024; fixed for this voice's lifetime.</summary>
-    public ushort MaxGrains { get; init; } = 64;
-    public float GrainsPerSecond { get; init; } = 20;
-    public float GrainSeconds { get; init; } = 0.1f;
-    public float DurationSpread { get; init; } = 0;
-    public float PositionSpreadSeconds { get; init; } = 0;
-    public float GrainPitch { get; init; } = 1;
-    public float PitchSpreadSemitones { get; init; } = 0;
-    public float Pan { get; init; } = 0;
-    public float PanSpread { get; init; } = 0;
-    public float Volume { get; init; } = 1;
-    public float VolumeSpread { get; init; } = 0;
-    public float Probability { get; init; } = 1;
-    public float PlaybackRate { get; init; } = 1;
-    public uint Seed { get; init; } = 0x9E3779B9;
-    public AudioGrainEnvelope Envelope { get; init; } = AudioGrainEnvelope.Hann;
-    public bool Looping { get; init; } = true;
+    public ushort MaxGrains
+    {
+        get => _maxGrains ?? 64;
+        init => _maxGrains = AudioUnset.Store<ushort>(value, 64);
+    }
+    public float GrainsPerSecond
+    {
+        get => _grainsPerSecond ?? 20;
+        init => _grainsPerSecond = AudioUnset.Store(value, 20);
+    }
+    public float GrainSeconds
+    {
+        get => _grainSeconds ?? 0.1f;
+        init => _grainSeconds = AudioUnset.Store(value, 0.1f);
+    }
+    public float DurationSpread { get; init; }
+    public float PositionSpreadSeconds { get; init; }
+    public float GrainPitch
+    {
+        get => _grainPitch ?? 1;
+        init => _grainPitch = AudioUnset.Store(value, 1);
+    }
+    public float PitchSpreadSemitones { get; init; }
+    public float Pan { get; init; }
+    public float PanSpread { get; init; }
+    public float Volume
+    {
+        get => _volume ?? 1;
+        init => _volume = AudioUnset.Store(value, 1);
+    }
+    public float VolumeSpread { get; init; }
+    public float Probability
+    {
+        get => _probability ?? 1;
+        init => _probability = AudioUnset.Store(value, 1);
+    }
+    public float PlaybackRate
+    {
+        get => _playbackRate ?? 1;
+        init => _playbackRate = AudioUnset.Store(value, 1);
+    }
+    public uint Seed
+    {
+        get => _seed ?? 0x9E3779B9;
+        init => _seed = AudioUnset.Store<uint>(value, 0x9E3779B9);
+    }
+    public AudioGrainEnvelope Envelope { get; init; }
+    public bool Looping
+    {
+        get => !_notLooping;
+        init => _notLooping = !value;
+    }
 
     internal FfiAudioGranularOptions ToNative()
     {

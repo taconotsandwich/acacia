@@ -65,20 +65,21 @@ public class AudioApiTests
     }
 
     [Fact]
-    public void FfiAudioPlayOptions_UsesExplicitFlagsOnly()
+    public void FfiAudioPlayOptions_FlagsTheValuesThatDifferFromTheDefaults()
     {
         FfiAudioPlayOptions ffi = FfiAudioPlayOptions.From(
             new AudioPlayOptions
             {
                 Bus = AudioBusId.Sfx,
                 Volume = 0.5f,
+                PlaybackRate = 1f,
                 Looping = false,
             }
         );
 
         Assert.True(((FfiAudioPlayOptionFlags)ffi.Flags).HasFlag(FfiAudioPlayOptionFlags.Bus));
         Assert.True(((FfiAudioPlayOptionFlags)ffi.Flags).HasFlag(FfiAudioPlayOptionFlags.Volume));
-        Assert.True(((FfiAudioPlayOptionFlags)ffi.Flags).HasFlag(FfiAudioPlayOptionFlags.Looping));
+        Assert.False(((FfiAudioPlayOptionFlags)ffi.Flags).HasFlag(FfiAudioPlayOptionFlags.Looping));
         Assert.False(((FfiAudioPlayOptionFlags)ffi.Flags).HasFlag(FfiAudioPlayOptionFlags.PlaybackRate));
         Assert.Equal(AudioBusId.Sfx.Value, ffi.BusId);
         Assert.Equal(0.5f, ffi.Volume);

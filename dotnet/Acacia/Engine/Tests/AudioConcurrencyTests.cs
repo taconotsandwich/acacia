@@ -211,7 +211,7 @@ public class AudioConcurrencyTests
         foreach (
             (AudioConcurrencySettings value, string message) in new (AudioConcurrencySettings, string)[]
             {
-                (default, "concurrency count must be between 1 and 4096"),
+                (new() { MaxCount = 0 }, "concurrency count must be between 1 and 4096"),
                 (new() { MaxCount = 4097 }, "concurrency count must be between 1 and 4096"),
                 (new() { RetriggerSeconds = float.NaN }, "concurrency retrigger time must be finite and non-negative"),
                 (new() { RetriggerSeconds = -1 }, "concurrency retrigger time must be finite and non-negative"),

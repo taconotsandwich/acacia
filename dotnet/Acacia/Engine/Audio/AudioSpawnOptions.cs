@@ -5,19 +5,23 @@ namespace Acacia.Engine.Audio;
 /// </summary>
 public readonly record struct AudioSpawnOptions
 {
+    private readonly bool _waits;
+
     /// <summary>Where to spawn or attach the audio source.</summary>
     public AudioPlacement? Placement { get; init; }
 
-    /// <summary>Whether the spawned component should begin playback immediately. Defaults to true.</summary>
-    public bool? AutoPlay { get; init; }
+    /// <summary>Whether the source plays at once. Defaults to true.</summary>
+    public bool AutoPlay
+    {
+        get => !_waits;
+        init => _waits = !value;
+    }
 
     /// <summary>
     /// Whether a runtime node owned by the spawned audio component should be destroyed after non-looping playback.
     /// </summary>
     public bool AutoDestroy { get; init; }
 
-    /// <summary>Playback options used when <see cref="AutoPlay"/> is true.</summary>
+    /// <summary>How the first voice plays when <see cref="AutoPlay"/> is true.</summary>
     public AudioPlayOptions Playback { get; init; }
-
-    internal bool ShouldAutoPlay => AutoPlay ?? true;
 }

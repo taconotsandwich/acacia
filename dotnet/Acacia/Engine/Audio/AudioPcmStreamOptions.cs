@@ -2,20 +2,39 @@ namespace Acacia.Engine.Audio;
 
 public readonly record struct AudioPcmStreamOptions
 {
+    private readonly uint? _sampleRate;
+    private readonly ushort? _channels;
+    private readonly uint? _latencyMs;
+    private readonly float? _volume;
+
     public AudioConcurrencyOptions? Concurrency { get; init; }
     public AudioAmbisonicOptions? Ambisonic { get; init; }
 
-    public AudioPcmStreamOptions() { }
-
-    public uint SampleRate { get; init; } = 48_000;
-    public ushort Channels { get; init; } = 2;
+    public uint SampleRate
+    {
+        get => _sampleRate ?? 48_000;
+        init => _sampleRate = AudioUnset.Store<uint>(value, 48_000);
+    }
+    public ushort Channels
+    {
+        get => _channels ?? 2;
+        init => _channels = AudioUnset.Store<ushort>(value, 2);
+    }
 
     /// <summary>Ring capacity in milliseconds; playback starts at quarter-full or Finish.</summary>
-    public uint LatencyMs { get; init; } = 120;
-    public AudioBusId Bus { get; init; } = AudioBusId.Master;
-    public float Volume { get; init; } = 1f;
+    public uint LatencyMs
+    {
+        get => _latencyMs ?? 120;
+        init => _latencyMs = AudioUnset.Store<uint>(value, 120);
+    }
+    public AudioBusId Bus { get; init; }
+    public float Volume
+    {
+        get => _volume ?? 1f;
+        init => _volume = AudioUnset.Store(value, 1f);
+    }
     public AudioPriority Priority { get; init; }
-    public AudioFade FadeIn { get; init; } = AudioFade.Immediate;
+    public AudioFade FadeIn { get; init; }
 
     internal FfiAudioPcmStreamOptions ToNative()
     {

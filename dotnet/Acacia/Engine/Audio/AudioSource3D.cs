@@ -40,13 +40,21 @@ public sealed partial class AudioSource3D : Component3D
         set => Core.Bus = value;
     }
 
-    /// <summary>Play this component's assigned sound and return a controllable voice.</summary>
-    public AudioVoice Play(in AudioPlayOptions options = default) => Core.Play(in options);
+    /// <summary>Play this component's assigned sound with its settings and return a controllable voice.</summary>
+    public AudioVoice Play() => Core.Play();
 
-    /// <summary>Assign the default sound used by <see cref="Play"/>.</summary>
+    internal AudioPlayOptions PlayOptions => Core.PlayOptions;
+
+    /// <summary>
+    /// Play this component's assigned sound as <paramref name="options"/> says. They replace every playback setting of
+    /// the component, which gives only the position.
+    /// </summary>
+    public AudioVoice Play(in AudioPlayOptions options) => Core.Play(in options);
+
+    /// <summary>Assign the default sound used by <see cref="Play()"/>.</summary>
     public void SetSound(AudioClipAsset sound) => Core.SetSound(sound);
 
-    /// <summary>Clear the default sound used by <see cref="Play"/>.</summary>
+    /// <summary>Clear the default sound used by <see cref="Play()"/>.</summary>
     public void ClearSound() => Core.ClearSound();
 
     /// <summary>Stop every voice currently tracked by this component.</summary>

@@ -3,13 +3,22 @@ namespace Acacia.Engine.Audio;
 /// <summary>A live mono generator with nominal peak amplitude 0.5. Square and saw waves use edge correction.</summary>
 public readonly record struct AudioOscillatorOptions
 {
-    public AudioOscillatorOptions() { }
+    private readonly double? _frequency;
+    private readonly uint? _noiseSeed;
 
-    public AudioWaveform Waveform { get; init; } = AudioWaveform.Sine;
+    public AudioWaveform Waveform { get; init; }
 
     /// <summary>Base frequency in Hz, below half the mixer sample rate. Voice playback rate multiplies it.</summary>
-    public double Frequency { get; init; } = 440;
-    public uint NoiseSeed { get; init; } = 0x9E3779B9;
+    public double Frequency
+    {
+        get => _frequency ?? 440;
+        init => _frequency = AudioUnset.Store(value, 440);
+    }
+    public uint NoiseSeed
+    {
+        get => _noiseSeed ?? 0x9E3779B9;
+        init => _noiseSeed = AudioUnset.Store<uint>(value, 0x9E3779B9);
+    }
 
     internal FfiAudioOscillatorOptions ToNative()
     {

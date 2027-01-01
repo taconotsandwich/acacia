@@ -3,13 +3,37 @@ namespace Acacia.Engine.Audio;
 /// <summary>Requested buffer policy for encoded clip streams, including live decoder updates.</summary>
 public readonly record struct AudioStreamBufferOptions
 {
-    public AudioStreamBufferOptions() { }
+    private readonly uint? _ringMs;
+    private readonly uint? _decodeFrames;
+    private readonly uint? _readChunkBytes;
+    private readonly uint? _refillPercent;
+    private readonly uint? _prebufferPercent;
 
-    public uint RingMs { get; init; } = 1500;
-    public uint DecodeFrames { get; init; } = 1024;
-    public uint ReadChunkBytes { get; init; } = 131072;
-    public uint RefillPercent { get; init; } = 50;
-    public uint PrebufferPercent { get; init; } = 25;
+    public uint RingMs
+    {
+        get => _ringMs ?? 1500;
+        init => _ringMs = AudioUnset.Store<uint>(value, 1500);
+    }
+    public uint DecodeFrames
+    {
+        get => _decodeFrames ?? 1024;
+        init => _decodeFrames = AudioUnset.Store<uint>(value, 1024);
+    }
+    public uint ReadChunkBytes
+    {
+        get => _readChunkBytes ?? 131072;
+        init => _readChunkBytes = AudioUnset.Store<uint>(value, 131072);
+    }
+    public uint RefillPercent
+    {
+        get => _refillPercent ?? 50;
+        init => _refillPercent = AudioUnset.Store<uint>(value, 50);
+    }
+    public uint PrebufferPercent
+    {
+        get => _prebufferPercent ?? 25;
+        init => _prebufferPercent = AudioUnset.Store<uint>(value, 25);
+    }
 
     internal FfiAudioStreamBufferOptions ToNative()
     {

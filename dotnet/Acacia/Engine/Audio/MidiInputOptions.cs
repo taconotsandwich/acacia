@@ -2,10 +2,19 @@ namespace Acacia.Engine.Audio;
 
 public readonly record struct MidiInputOptions
 {
-    public MidiInputOptions() { }
+    private readonly uint? _capacity;
+    private readonly uint? _maxMessageBytes;
 
-    public uint Capacity { get; init; } = 256;
-    public uint MaxMessageBytes { get; init; } = 4096;
+    public uint Capacity
+    {
+        get => _capacity ?? 256;
+        init => _capacity = AudioUnset.Store<uint>(value, 256);
+    }
+    public uint MaxMessageBytes
+    {
+        get => _maxMessageBytes ?? 4096;
+        init => _maxMessageBytes = AudioUnset.Store<uint>(value, 4096);
+    }
 
     internal void Validate() =>
         AudioGuards.RequireParameter(

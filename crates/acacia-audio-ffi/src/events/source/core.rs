@@ -209,7 +209,8 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
             mix_matrix,
             ambisonic,
             curve,
-            Some(crate::device::options::SourceDefaults {
+            // Options a script passes replace the settings of the source.
+            options.is_none().then(|| crate::device::options::SourceDefaults {
                 settings: component_defaults,
                 overlay: script_commands::overlay_get_value(e, D::OVERLAY_KEY),
                 curve: script_commands::overlay_get_value(e, D::CURVE_KEY),

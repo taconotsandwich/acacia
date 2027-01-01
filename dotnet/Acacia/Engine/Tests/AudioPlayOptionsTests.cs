@@ -7,6 +7,24 @@ namespace Acacia.Engine.Tests;
 public sealed class AudioPlayOptionsTests
 {
     [Fact]
+    public void UnsetOptionsPlayTheWholeClipOnceAtFullVolume()
+    {
+        var unset = default(AudioPlayOptions);
+        Assert.Equal(1f, unset.Volume);
+        Assert.Equal(1f, unset.PlaybackRate);
+        Assert.Equal(AudioBusId.Master, unset.Bus);
+        Assert.Equal((byte)128, unset.Priority.Value);
+        Assert.Equal(AudioFade.Immediate, unset.FadeIn);
+        Assert.True(unset.UseClipMarkers);
+        Assert.False(unset.Looping);
+        Assert.Empty(unset.MarkerPositions);
+        Assert.Equal(unset, new AudioPlayOptions { Volume = 1f, PlaybackRate = 1f, UseClipMarkers = true });
+        Assert.True(default(AudioSpawnOptions).AutoPlay);
+        Assert.False(default(AudioSpawnOptions).AutoDestroy);
+        Assert.Equal(unset, default(AudioSpawnOptions).Playback);
+    }
+
+    [Fact]
     public void PlaybackScopeOwnsTheMatrixDescriptorAndGainsUntilDisposal()
     {
         var matrix = new AudioChannelMixMatrix(1, 2, [0.5f, -0.25f]);

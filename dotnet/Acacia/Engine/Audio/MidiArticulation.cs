@@ -2,15 +2,29 @@ namespace Acacia.Engine.Audio;
 
 public readonly record struct MidiArticulation
 {
-    public MidiArticulation() { }
+    private readonly bool _notKeyTracking;
+    private readonly float? _lfoHz;
+    private readonly float? _lfoDelaySeconds;
 
-    public MidiEnvelope Amplitude { get; init; } = new();
-    public MidiEnvelope Pitch { get; init; } = new();
+    public MidiEnvelope Amplitude { get; init; }
+    public MidiEnvelope Pitch { get; init; }
     public float PitchEnvelopeCents { get; init; }
-    public bool KeyTracking { get; init; } = true;
+    public bool KeyTracking
+    {
+        get => !_notKeyTracking;
+        init => _notKeyTracking = !value;
+    }
     public float Pan { get; init; }
-    public float LfoHz { get; init; } = 5;
-    public float LfoDelaySeconds { get; init; } = 0.01f;
+    public float LfoHz
+    {
+        get => _lfoHz ?? 5;
+        init => _lfoHz = AudioUnset.Store(value, 5);
+    }
+    public float LfoDelaySeconds
+    {
+        get => _lfoDelaySeconds ?? 0.01f;
+        init => _lfoDelaySeconds = AudioUnset.Store(value, 0.01f);
+    }
     public float LfoPitchCents { get; init; }
     public float LfoGainDb { get; init; }
     public float ModWheelPitchCents { get; init; }
