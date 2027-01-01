@@ -1,6 +1,7 @@
 #nullable enable
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Compute;
 
@@ -29,27 +30,11 @@ public sealed class GpuReadbackRequest : IDisposable
         _byteLength = byteLength;
     }
 
-    /// <summary>Whether the readback has completed successfully.</summary>
-    public bool Done
-    {
-        get
-        {
-            if (Volatile.Read(ref _disposed) != 0)
-                return false;
-            return PollStatus() == 1; // ReadbackStatus::Done
-        }
-    }
+    /// <summary>Whether the readback has finished and its data can be read.</summary>
+    public bool Done => Volatile.Read(ref _disposed) == 0 && Poll().Done;
 
-    /// <summary>Whether the readback encountered an error.</summary>
-    public bool HasError
-    {
-        get
-        {
-            if (Volatile.Read(ref _disposed) != 0)
-                return false;
-            return PollStatus() == 2; // ReadbackStatus::Error
-        }
-    }
+    /// <summary>Why the readback failed, or null when it has not.</summary>
+    public ReadbackError? Error => Volatile.Read(ref _disposed) == 0 ? Poll().Error : null;
 
     /// <summary>
     /// Copy the readback data into <paramref name="destination"/>, as many elements as fit, and
@@ -64,9 +49,10 @@ public sealed class GpuReadbackRequest : IDisposable
     }
 
     /// <summary>
-    /// Clear <paramref name="destination"/> and fill it with the readback data.
+    /// Clear <paramref name="destination"/>, fill it with the readback data, and return how many
+    /// elements the data holds in total.
     /// </summary>
-    public void GetData<T>(List<T> destination)
+    public int GetData<T>(List<T> destination)
         where T : unmanaged
     {
         ArgumentNullException.ThrowIfNull(destination);
@@ -74,6 +60,7 @@ public sealed class GpuReadbackRequest : IDisposable
         destination.Clear();
         CollectionsMarshal.SetCount(destination, total);
         CopyTo(CollectionsMarshal.AsSpan(destination));
+        return total;
     }
 
     /// <summary>Free the readback request and its data.</summary>
@@ -103,11 +90,15 @@ public sealed class GpuReadbackRequest : IDisposable
         }
     }
 
-    private unsafe byte PollStatus()
+    private unsafe ReadbackState Poll()
     {
-        byte status;
-        ThrowIfFailed(NativeMethods.acacia_readback_poll(_handle, (nint)(&status)), "failed to poll GPU readback");
-        return status;
+        byte status,
+            error;
+        ReadbackException.ThrowIfFailed(
+            NativeMethods.acacia_readback_poll(_handle, (nint)(&status), (nint)(&error)),
+            "failed to poll GPU readback"
+        );
+        return new ReadbackState(status, error);
     }
 
     /// <summary>
@@ -124,8 +115,7 @@ public sealed class GpuReadbackRequest : IDisposable
                 $"Readback data of {_byteLength} bytes does not hold whole {elementSize}-byte elements.",
                 nameof(T)
             );
-        if (!Done)
-            throw new InvalidOperationException("Readback is not done yet.");
+        Poll().RequireDone("GPU readback");
         return _byteLength / elementSize;
     }
 
@@ -136,16 +126,10 @@ public sealed class GpuReadbackRequest : IDisposable
             return;
         fixed (T* ptr = destination)
         {
-            ThrowIfFailed(
+            ReadbackException.ThrowIfFailed(
                 NativeMethods.acacia_readback_get_data(_handle, (nint)ptr, destination.Length * Unsafe.SizeOf<T>()),
                 "failed to read GPU readback data"
             );
         }
-    }
-
-    private static void ThrowIfFailed(StatusCode status, string message)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 }

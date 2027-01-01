@@ -2015,6 +2015,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-compute")]
         fn acacia_compute_buffer_get_stride();
         #[cfg(feature = "acacia-compute")]
+        fn acacia_compute_buffer_last_error();
+        #[cfg(feature = "acacia-compute")]
         fn acacia_compute_buffer_set_data();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_compute_pass_abort();
@@ -2051,9 +2053,13 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-compute")]
         fn acacia_compute_shader_dispatch_indirect();
         #[cfg(feature = "acacia-compute")]
-        fn acacia_compute_shader_find_kernel();
+        fn acacia_compute_shader_input();
         #[cfg(feature = "acacia-compute")]
         fn acacia_compute_shader_instantiate();
+        #[cfg(feature = "acacia-compute")]
+        fn acacia_compute_shader_kernel();
+        #[cfg(feature = "acacia-compute")]
+        fn acacia_compute_shader_last_error();
         #[cfg(feature = "acacia-compute")]
         fn acacia_compute_shader_set_buffer();
         #[cfg(feature = "acacia-compute")]
@@ -3307,6 +3313,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_raster_pass_write_depth_cleared();
         #[cfg(feature = "acacia-compute")]
         fn acacia_readback_get_data();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_readback_last_error();
         #[cfg(feature = "acacia-compute")]
         fn acacia_readback_poll();
         #[cfg(feature = "acacia-compute")]
@@ -7029,6 +7037,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_buffer_get_stride as *const () as usize);
     #[cfg(feature = "acacia-compute")]
+    black_box(acacia_compute_buffer_last_error as *const () as usize);
+    #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_buffer_set_data as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_compute_pass_abort as *const () as usize);
@@ -7065,9 +7075,13 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_shader_dispatch_indirect as *const () as usize);
     #[cfg(feature = "acacia-compute")]
-    black_box(acacia_compute_shader_find_kernel as *const () as usize);
+    black_box(acacia_compute_shader_input as *const () as usize);
     #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_shader_instantiate as *const () as usize);
+    #[cfg(feature = "acacia-compute")]
+    black_box(acacia_compute_shader_kernel as *const () as usize);
+    #[cfg(feature = "acacia-compute")]
+    black_box(acacia_compute_shader_last_error as *const () as usize);
     #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_shader_set_buffer as *const () as usize);
     #[cfg(feature = "acacia-compute")]
@@ -8321,6 +8335,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_raster_pass_write_depth_cleared as *const () as usize);
     #[cfg(feature = "acacia-compute")]
     black_box(acacia_readback_get_data as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_readback_last_error as *const () as usize);
     #[cfg(feature = "acacia-compute")]
     black_box(acacia_readback_poll as *const () as usize);
     #[cfg(feature = "acacia-compute")]

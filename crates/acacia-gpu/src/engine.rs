@@ -5,9 +5,9 @@ use std::sync::atomic::AtomicU64;
 
 use acacia_rhi::TextureFormat as RhiTextureFormat;
 
-#[cfg(feature = "compute")]
-use crate::compute_buffer::ComputeBufferType;
+use crate::compute_handle::{ComputeInput, ComputeKernel};
 use crate::handle::GpuTextureId;
+use crate::readback::ReadbackError;
 use crate::runtime_render_texture::RuntimeRenderTextureEntry;
 use crate::runtime_texture::{RuntimeTextureEntry, TextureFilterMode};
 use crate::texture_format::TextureFormat;
@@ -131,13 +131,36 @@ pub const fn texture_filter_mode_from_u8(v: u8) -> Option<TextureFilterMode> {
     }
 }
 
-/// Try to convert a `u8` discriminant into a [`ComputeBufferType`].
-#[cfg(feature = "compute")]
-pub const fn compute_buffer_type_from_u8(v: u8) -> Option<ComputeBufferType> {
-    match v {
-        0 => Some(ComputeBufferType::Default),
-        1 => Some(ComputeBufferType::IndirectArguments),
-        2 => Some(ComputeBufferType::Raw),
-        _ => None,
-    }
+/// The place of `error` in C# `ReadbackError`.
+pub const fn readback_error_code(error: ReadbackError) -> u8 {
+    error as u8
+}
+
+/// A compute shader that a dispatch can name: the compute package's
+/// `ComputeShader`, for the crates below it that take one.
+pub trait ComputeShaderRef {
+    /// The bits of the shader's registry handle.
+    fn compute_shader_bits(&self) -> u64;
+}
+
+/// The shader handle bits and the slot in that shader of `kernel`.
+pub const fn compute_kernel_to_parts(kernel: ComputeKernel) -> (u64, u32) {
+    (kernel.shader, kernel.slot)
+}
+
+/// The kernel in `slot` of the shader whose handle bits are `shader`, as
+/// [`compute_kernel_to_parts`] took it apart.
+pub const fn compute_kernel_from_parts(shader: u64, slot: u32) -> ComputeKernel {
+    ComputeKernel { shader, slot }
+}
+
+/// The shader handle bits and the slot in that shader of `input`.
+pub const fn compute_input_to_parts(input: ComputeInput) -> (u64, u32) {
+    (input.shader, input.slot)
+}
+
+/// The input in `slot` of the shader whose handle bits are `shader`, as
+/// [`compute_input_to_parts`] took it apart.
+pub const fn compute_input_from_parts(shader: u64, slot: u32) -> ComputeInput {
+    ComputeInput { shader, slot }
 }

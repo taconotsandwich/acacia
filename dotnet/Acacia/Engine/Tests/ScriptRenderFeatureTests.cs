@@ -1,4 +1,5 @@
 #nullable enable
+using Acacia.Engine.Compute;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Post;
 using Acacia.Engine.Rendering;
@@ -123,9 +124,33 @@ public sealed class ScriptRenderFeatureTests
         Assert.Throws<RenderGraphException>(() =>
             graph.AddRasterPass("bad_blur", pass => pass.Blur(new BlurDesc(color, temp, -1.0f)))
         );
-        Assert.Throws<RenderGraphException>(() =>
-            graph.AddComputePass("bad_dispatch", pass => pass.Dispatch(new ComputeDispatchDesc(1, "cs_main", 0, 1, 1)))
-        );
+    }
+
+    [Fact]
+    public void ComputePass_DispatchTakesAKernelOfItsOwnShaderAndPositiveGroups()
+    {
+        var shader = ComputeShader.WrapBorrowed(123);
+        var kernel = new ComputeKernel(123, 2);
+        var foreign = new ComputeKernel(456, 2);
+        var graph = RenderGraph.CreateRecording();
+
+        var desc = new ComputeDispatchDesc(shader, kernel, 4, 2, 1);
+        Assert.Equal(kernel, desc.Kernel);
+        graph.AddComputePass("good", pass => pass.Dispatch(desc));
+
+        Refuses(RenderGraphError.ForeignKernel, new ComputeDispatchDesc(shader, foreign, 1, 1, 1));
+        Refuses(RenderGraphError.ForeignKernel, new ComputeDispatchDesc(shader, default, 1, 1, 1));
+        Refuses(RenderGraphError.InvalidWorkgroups, new ComputeDispatchDesc(shader, kernel, 0, 1, 1));
+        Refuses(RenderGraphError.InvalidWorkgroups, new ComputeDispatchDesc(shader, kernel, 1, 1, -1));
+        Assert.Throws<ArgumentNullException>(() => new ComputeDispatchDesc(null!, kernel, 1, 1, 1));
+
+        void Refuses(RenderGraphError error, ComputeDispatchDesc refused)
+        {
+            var failure = Assert.Throws<RenderGraphException>(() =>
+                graph.AddComputePass($"bad_{error}", pass => pass.Dispatch(refused))
+            );
+            Assert.Equal(error, failure.Error);
+        }
     }
 
     [Fact]

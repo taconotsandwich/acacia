@@ -1,4 +1,4 @@
-use acacia_gpu::{ComputeBufferEntry, ComputeBufferHandle, ComputeBufferRegistry, ComputeBufferType, DroppedHandles};
+use acacia_gpu::{ComputeBufferEntry, ComputeBufferHandle, ComputeBufferRegistry, DroppedHandles};
 use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
@@ -18,7 +18,6 @@ pub struct ComputeBuffer {
     handle: ComputeBufferHandle,
     count: u32,
     stride: u32,
-    buffer_type: ComputeBufferType,
     dropped: DroppedHandles<ComputeBufferEntry>,
 }
 
@@ -32,23 +31,17 @@ impl CallAccess for ComputeBuffer {
 
 impl ComputeBuffer {
     /// Create a zeroed buffer of `count` elements of `stride` bytes each.
-    pub fn new(
-        ctx: &mut ScriptCtx<'_>,
-        count: u32,
-        stride: u32,
-        buffer_type: ComputeBufferType,
-    ) -> Result<Self, ComputeBufferError> {
+    /// Every buffer can be a storage buffer of a compute shader and hold the
+    /// workgroup counts of an indirect dispatch.
+    pub fn new(ctx: &mut ScriptCtx<'_>, count: u32, stride: u32) -> Result<Self, ComputeBufferError> {
         let mut registry = ctx
             .resource_mut::<ComputeBufferRegistry>()
             .ok_or(ComputeBufferError::MissingResource("ComputeBufferRegistry"))?;
-        let handle = registry
-            .create(count, stride, buffer_type)
-            .ok_or(ComputeBufferError::InvalidSize)?;
+        let handle = registry.create(count, stride).ok_or(ComputeBufferError::InvalidSize)?;
         Ok(Self {
             handle,
             count,
             stride,
-            buffer_type,
             dropped: registry.dropped_handles(),
         })
     }
@@ -68,11 +61,6 @@ impl ComputeBuffer {
         self.count as usize * self.stride as usize
     }
 
-    /// How the GPU may use the buffer.
-    pub fn buffer_type(&self) -> ComputeBufferType {
-        self.buffer_type
-    }
-
     /// Replace the buffer's contents with `data`, which must be
     /// [`Self::byte_length`] bytes. The GPU copy follows before the next
     /// dispatch that reads the buffer.
@@ -80,11 +68,7 @@ impl ComputeBuffer {
         let mut registry = ctx
             .resource_mut::<ComputeBufferRegistry>()
             .ok_or(ComputeBufferError::MissingResource("ComputeBufferRegistry"))?;
-        if registry.set_data(self.handle, data) {
-            Ok(())
-        } else {
-            Err(ComputeBufferError::DataRejected)
-        }
+        Ok(registry.set_data(self.handle, data)?)
     }
 
     pub(crate) fn handle(&self) -> ComputeBufferHandle {

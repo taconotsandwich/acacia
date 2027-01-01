@@ -45,7 +45,7 @@ public sealed class HandleFinalizerTests
         "acacia_compute_buffer_create",
         "acacia_compute_buffer_get_count",
         "acacia_compute_buffer_destroy",
-        "acacia_compute_shader_find_kernel",
+        "acacia_compute_shader_kernel",
         "acacia_compute_shader_destroy",
         "acacia_error_get_last",
         "acacia_error_clear",
@@ -293,16 +293,22 @@ public sealed class HandleFinalizerTests
             NativeMethods.acacia_runtime_render_texture_get_width(handles.RuntimeRenderTexture, (nint)(&rtWidth))
         );
 
+        byte captureError;
         byte captureStatus;
         Assert.Equal(
             StatusCode.InvalidArgument,
-            NativeMethods.acacia_screen_capture_poll(handles.ScreenCapture, (nint)(&captureStatus))
+            NativeMethods.acacia_screen_capture_poll(
+                handles.ScreenCapture,
+                (nint)(&captureStatus),
+                (nint)(&captureError)
+            )
         );
 
+        byte readbackError;
         byte readbackStatus;
         Assert.Equal(
             StatusCode.InvalidArgument,
-            NativeMethods.acacia_readback_poll(handles.GpuReadback, (nint)(&readbackStatus))
+            NativeMethods.acacia_readback_poll(handles.GpuReadback, (nint)(&readbackStatus), (nint)(&readbackError))
         );
 
         int bufferCount;
@@ -312,16 +318,16 @@ public sealed class HandleFinalizerTests
         );
 
         byte[] kernelName = Encoding.UTF8.GetBytes("main");
-        int kernelIndex;
+        uint kernelSlot;
         fixed (byte* ptr = kernelName)
         {
             Assert.Equal(
                 StatusCode.Ok,
-                NativeMethods.acacia_compute_shader_find_kernel(
+                NativeMethods.acacia_compute_shader_kernel(
                     handles.ComputeShader,
                     (nint)ptr,
                     kernelName.Length,
-                    (nint)(&kernelIndex)
+                    (nint)(&kernelSlot)
                 )
             );
         }
@@ -344,11 +350,23 @@ public sealed class HandleFinalizerTests
             NativeMethods.acacia_runtime_render_texture_get_width(handles.RuntimeRenderTexture, (nint)(&rtWidth))
         );
 
+        byte captureError;
         byte captureStatus;
-        Assert.Equal(expected, NativeMethods.acacia_screen_capture_poll(handles.ScreenCapture, (nint)(&captureStatus)));
+        Assert.Equal(
+            expected,
+            NativeMethods.acacia_screen_capture_poll(
+                handles.ScreenCapture,
+                (nint)(&captureStatus),
+                (nint)(&captureError)
+            )
+        );
 
+        byte readbackError;
         byte readbackStatus;
-        Assert.Equal(expected, NativeMethods.acacia_readback_poll(handles.GpuReadback, (nint)(&readbackStatus)));
+        Assert.Equal(
+            expected,
+            NativeMethods.acacia_readback_poll(handles.GpuReadback, (nint)(&readbackStatus), (nint)(&readbackError))
+        );
 
         int bufferCount;
         Assert.Equal(
@@ -357,16 +375,16 @@ public sealed class HandleFinalizerTests
         );
 
         byte[] kernelName = Encoding.UTF8.GetBytes("main");
-        int kernelIndex;
+        uint kernelSlot;
         fixed (byte* ptr = kernelName)
         {
             Assert.Equal(
                 expected,
-                NativeMethods.acacia_compute_shader_find_kernel(
+                NativeMethods.acacia_compute_shader_kernel(
                     handles.ComputeShader,
                     (nint)ptr,
                     kernelName.Length,
-                    (nint)(&kernelIndex)
+                    (nint)(&kernelSlot)
                 )
             );
         }

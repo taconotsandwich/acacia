@@ -1,10 +1,12 @@
+use acacia_ecs::World;
 use acacia_ffi_abi::out_value;
-use acacia_gpu::ReadbackStatus;
+use acacia_gpu::engine::readback_error_code;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use std::sync::Mutex;
 
 use super::*;
+use crate::readback_error::{NO_ERROR, acacia_readback_last_error};
 
 static WORLD_PTR_LOCK: Mutex<()> = Mutex::new(());
 
@@ -22,10 +24,18 @@ fn request() -> u64 {
     handle
 }
 
-fn poll(handle: u64) -> u8 {
-    let (status, polled) = out_value(|out| acacia_screen_capture_poll(handle, out));
-    assert_eq!(status, StatusCode::Ok);
-    polled
+/// The status byte of a capture and the error byte beside it.
+fn poll(handle: u64) -> (u8, u8) {
+    let (mut polled, mut error) = (0, 0);
+    assert_eq!(
+        acacia_screen_capture_poll(handle, Out::from(&mut polled), Out::from(&mut error)),
+        StatusCode::Ok
+    );
+    (polled, error)
+}
+
+fn last_error() -> u8 {
+    acacia_readback_last_error()
 }
 
 fn size(handle: u64) -> (StatusCode, u32, u32) {
@@ -42,17 +52,47 @@ fn a_request_waits_for_a_frame_without_a_size_or_pixels() {
         let handle = request();
         scope.with_mut(|world| assert!(world.resource::<ScreenCaptureRequests>().is_waiting()));
 
-        assert_eq!(poll(handle), ReadbackStatus::Pending as u8);
+        assert_eq!(poll(handle), (0, NO_ERROR));
+        assert_eq!(last_error(), NO_ERROR);
         assert_eq!(size(handle), (StatusCode::NotReady, 0, 0));
-        assert_eq!(peek_last_error(), "no frame has taken the screen capture yet");
+        assert_eq!(peek_last_error(), ReadbackError::NotReady.to_string());
+        assert_eq!(last_error(), readback_error_code(ReadbackError::NotReady));
         let mut output = [0_u8; 4];
         // SAFETY: `output` is 4 writable bytes.
         let status = unsafe { acacia_screen_capture_get_data(handle, output.as_mut_ptr(), 4) };
         assert_eq!(status, StatusCode::NotReady);
-        assert_eq!(peek_last_error(), "the screen capture is not done");
+        assert_eq!(peek_last_error(), ReadbackError::NotReady.to_string());
 
         assert_eq!(acacia_screen_capture_release(handle), StatusCode::Ok);
+        assert_eq!(last_error(), NO_ERROR);
         assert_eq!(acacia_screen_capture_release(handle), StatusCode::InvalidArgument);
+        assert_eq!(last_error(), readback_error_code(ReadbackError::AlreadyReleased));
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn a_failed_capture_says_why() {
+    let mut world = capture_world();
+    let _lock = WORLD_PTR_LOCK.lock().unwrap();
+    enter_world(&mut world, |scope| {
+        let handle = request();
+        scope.with_mut(|world| {
+            assert!(
+                world
+                    .resource_mut::<ReadbackRegistry>()
+                    .fail(readback_handle(handle), ReadbackError::ScreenNotCopyable)
+            );
+        });
+        let code = readback_error_code(ReadbackError::ScreenNotCopyable);
+        assert_eq!(poll(handle), (2, code));
+        assert_eq!(size(handle).0, StatusCode::InvalidArgument);
+        assert_eq!(last_error(), code);
+        let mut output = [0_u8; 4];
+        // SAFETY: `output` is 4 writable bytes.
+        let status = unsafe { acacia_screen_capture_get_data(handle, output.as_mut_ptr(), 4) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(last_error(), code);
     })
     .expect("no world is bound");
 }
@@ -64,11 +104,17 @@ fn screen_capture_rejects_null_outputs_and_invalid_handles() {
     enter_world(&mut world, |_| {
         assert_eq!(acacia_screen_capture_request(Out::null()), StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_handle: null pointer");
+        let mut byte = 0;
         assert_eq!(
-            acacia_screen_capture_poll(123, Out::null()),
+            acacia_screen_capture_poll(123, Out::null(), Out::from(&mut byte)),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out_status: null pointer");
+        assert_eq!(
+            acacia_screen_capture_poll(123, Out::from(&mut byte), Out::null()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "out_error: null pointer");
         let mut height = 0;
         assert_eq!(
             acacia_screen_capture_size(123, Out::null(), Out::from(&mut height)),
@@ -86,9 +132,10 @@ fn screen_capture_rejects_null_outputs_and_invalid_handles() {
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_ptr: null pointer with length 4");
 
-        let (status, _) = out_value(|out| acacia_screen_capture_poll(123, out));
+        let mut error = 0;
+        let status = acacia_screen_capture_poll(123, Out::from(&mut byte), Out::from(&mut error));
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(peek_last_error(), "invalid screen capture handle");
+        assert_eq!(peek_last_error(), ReadbackError::AlreadyReleased.to_string());
         assert_eq!(size(123).0, StatusCode::InvalidArgument);
         let mut output = [0_u8; 4];
         // SAFETY: `output` is 4 writable bytes.
@@ -108,10 +155,8 @@ fn screen_capture_needs_the_render_core_resources() {
         let (status, handle) = out_value(|out| acacia_screen_capture_request(out));
         assert_eq!(status, StatusCode::InternalError);
         assert_eq!(handle, 0);
-        assert_eq!(
-            peek_last_error(),
-            "screen capture requires the ScreenCaptureRequests and ReadbackRegistry resources"
-        );
+        assert_eq!(peek_last_error(), ReadbackError::ReadbackUnavailable.to_string());
+        assert_eq!(last_error(), readback_error_code(ReadbackError::ReadbackUnavailable));
         scope.with_mut(|world| assert!(world.get_resource::<ReadbackRegistry>().is_some()));
     })
     .expect("no world is bound");

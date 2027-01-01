@@ -120,15 +120,14 @@ pub use acacia_cloth_runtime::script as cloth;
 #[cfg(feature = "acacia-collections")]
 pub use acacia_collections::script as collections;
 
-/// `Acacia.Engine.Compute`: compute shaders and buffers, the shader asset
-/// they come from, and asynchronous GPU readback.
+/// `Acacia.Engine.Compute`: compute shaders, their kernel and input
+/// handles, compute buffers and asynchronous GPU readback.
 #[cfg(feature = "acacia-compute")]
 pub mod compute {
     pub use acacia_compute::script::{
         AsyncGpuReadback, ComputeBuffer, ComputeBufferError, ComputeShader, ComputeShaderError,
     };
-    pub use acacia_gpu::script::{ComputeBufferType, GpuReadbackRequest};
-    pub use acacia_shader::script::Shader;
+    pub use acacia_gpu::script::{ComputeInput, ComputeKernel, GpuReadbackRequest};
 }
 
 #[cfg(feature = "acacia-environment3d")]
@@ -191,7 +190,7 @@ pub mod post {
 pub mod rendering {
     pub use acacia_app::script::{ColorSpace, RenderLayerMask, RenderLayerSettings, SortLayer, SortOrder};
     pub use acacia_core::script::{FilterMode, TextureKind, TextureRef, TextureWrapMode};
-    pub use acacia_gpu::script::{TextureFilterMode, TextureFormat};
+    pub use acacia_gpu::script::{ReadbackError, TextureFilterMode, TextureFormat};
     pub use acacia_image::script::Texture;
     pub use acacia_render::script::{
         AcaciaRenderCamera, AcaciaRenderFeature, AcaciaRenderPipeline, AcaciaRenderPipelineFrame, BlitDesc, BlurDesc,
@@ -206,9 +205,9 @@ pub mod rendering {
     };
     pub use acacia_rendering_script::script::{
         CameraRefScriptExt, GraphicsScriptExt, RenderGraphScriptExt, RenderTextureDescriptor, RuntimeRenderTexture,
-        RuntimeRenderTextureError, RuntimeTexture, RuntimeTextureError, ScreenCapture, ScreenCaptureError,
-        ScreenCaptureRequest,
+        RuntimeRenderTextureError, RuntimeTexture, RuntimeTextureError, ScreenCapture, ScreenCaptureRequest,
     };
+    pub use acacia_shader::script::Shader;
     pub use acacia_text::script::{Font, GlyphRasterMode};
 }
 /// `Acacia.Engine.Rendering2D`: 2D cameras, sprites, atlases, sorting groups,

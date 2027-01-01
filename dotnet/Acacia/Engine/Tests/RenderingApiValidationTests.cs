@@ -117,9 +117,8 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
-    public void ComputeBuffer_RejectsInvalidTypeBeforeNativeCall()
+    public void ComputeBuffer_RejectsAnOversizedBufferBeforeNativeCall()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ComputeBuffer(1, 16, (ComputeBufferType)255));
         Assert.Throws<ArgumentOutOfRangeException>(() => new ComputeBuffer(int.MaxValue, 2));
         GC.Collect();
         GC.WaitForPendingFinalizers();
@@ -133,7 +132,6 @@ public class RenderingApiValidationTests
         Assert.Equal(8, buffer.ByteLength);
         Assert.Equal(2, buffer.Count);
         Assert.Equal(sizeof(int), buffer.Stride);
-        Assert.Equal(ComputeBufferType.Default, buffer.BufferType);
 
         Assert.Throws<ArgumentException>(() => buffer.SetData<byte>(new byte[8]));
         Assert.Throws<ArgumentException>(() => buffer.SetData<int>(new int[1]));
@@ -146,39 +144,37 @@ public class RenderingApiValidationTests
     {
         var shader = ComputeShader.WrapBorrowed(123);
 
-        Assert.Throws<ArgumentException>(() => shader.FindKernel(""));
-        Assert.Throws<ArgumentException>(() => shader.FindKernel(" "));
-        Assert.Throws<ArgumentException>(() => shader.TryFindKernel("", out _));
-        Assert.Throws<ArgumentException>(() => shader.SetInt(" ", 1));
-        Assert.Throws<ArgumentException>(() => shader.SetFloat("", 1f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => shader.SetFloat("value", float.NaN));
+        var kernel = new ComputeKernel(123, 0);
+        var input = new ComputeInput(123, 0);
+
+        foreach (string name in new[] { "", " " })
+        {
+            Assert.Throws<ArgumentException>(() => shader.Kernel(name));
+            Assert.Throws<ArgumentException>(() => shader.Input(name));
+        }
+        Assert.Throws<ArgumentOutOfRangeException>(() => shader.SetFloat(input, float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            shader.SetVector("value", new Vector4(0f, 1f, float.PositiveInfinity, 1f))
+            shader.SetVector(input, new Vector4(0f, 1f, float.PositiveInfinity, 1f))
         );
-        Assert.Throws<ArgumentNullException>(() => shader.SetBuffer("buffer", null!));
-        Assert.Throws<ArgumentException>(() => shader.SetTexture("", TextureRef.Empty));
-        Assert.Throws<ArgumentNullException>(() => shader.SetStorageTexture("storage", null!));
-        Assert.Throws<ArgumentException>(() => shader.SetStorageTexture("", RuntimeRenderTexture.WrapBorrowed(1)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => shader.Dispatch(-1, 1, 1, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => shader.Dispatch(0, 0, 1, 1));
+        Assert.Throws<ArgumentNullException>(() => shader.SetBuffer(input, null!));
+        Assert.Throws<ArgumentNullException>(() => shader.SetStorageTexture(input, null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => shader.Dispatch(kernel, 0, 1, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => shader.Dispatch(kernel, 1, -1, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => shader.Dispatch(kernel, 1, 1, 0));
     }
 
     [Fact]
-    public void ComputeShader_DispatchIndirectRejectsArgumentsThatCannotHoldThreeCountsBeforeNativeCall()
+    public void ComputeShader_DispatchIndirectRejectsInvalidManagedInputsBeforeNativeCall()
     {
         var shader = ComputeShader.WrapBorrowed(123);
-        var args = ComputeBuffer.WrapBorrowed(456, count: 4, stride: sizeof(uint), ComputeBufferType.IndirectArguments);
-        var plain = ComputeBuffer.WrapBorrowed(789, count: 4, stride: sizeof(uint));
+        var kernel = new ComputeKernel(123, 0);
+        var args = ComputeBuffer.WrapBorrowed(456, count: 4, stride: sizeof(uint));
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => shader.DispatchIndirect(-1, args));
-        Assert.Throws<ArgumentNullException>(() => shader.DispatchIndirect(0, null!));
-        Assert.Throws<ArgumentException>(() => shader.DispatchIndirect(0, plain));
-        Assert.Throws<ArgumentOutOfRangeException>(() => shader.DispatchIndirect(0, args, 2));
-        Assert.Throws<ArgumentOutOfRangeException>(() => shader.DispatchIndirect(0, args, 8));
-        Assert.Throws<ArgumentOutOfRangeException>(() => shader.DispatchIndirect(0, args, uint.MaxValue - 3));
+        Assert.Throws<ArgumentNullException>(() => shader.DispatchIndirect(kernel, null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => shader.DispatchIndirect(kernel, args, -4));
 
         shader.Dispose();
-        Assert.Throws<ObjectDisposedException>(() => shader.DispatchIndirect(0, args));
+        Assert.Throws<ObjectDisposedException>(() => shader.DispatchIndirect(kernel, args));
     }
 
     [Fact]
@@ -192,7 +188,7 @@ public class RenderingApiValidationTests
 
         request.Dispose();
         Assert.False(request.Done);
-        Assert.False(request.HasError);
+        Assert.Null(request.Error);
         Assert.Throws<ObjectDisposedException>(() => request.GetData<short>(new short[3]));
         Assert.Throws<ObjectDisposedException>(() => request.GetData<short>(new List<short>()));
 

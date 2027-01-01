@@ -105,7 +105,10 @@ fn a_screen_that_cannot_be_copied_fails_requests_on_their_second_frame() {
     assert_eq!(status(&world, first), Some(ReadbackStatus::Pending));
 
     capture_screen(&mut world, &target);
-    assert_eq!(status(&world, first), Some(ReadbackStatus::Error));
+    assert_eq!(
+        status(&world, first),
+        Some(ReadbackStatus::Failed(ReadbackError::ScreenNotCopyable))
+    );
     assert_eq!(
         status(&world, second),
         Some(ReadbackStatus::Pending),
@@ -113,7 +116,10 @@ fn a_screen_that_cannot_be_copied_fails_requests_on_their_second_frame() {
     );
 
     capture_screen(&mut world, &target);
-    assert_eq!(status(&world, second), Some(ReadbackStatus::Error));
+    assert_eq!(
+        status(&world, second),
+        Some(ReadbackStatus::Failed(ReadbackError::ScreenNotCopyable))
+    );
     assert!(!waiting(&world));
 }
 
@@ -236,7 +242,7 @@ fn capture_of(format: TextureFormat) -> Option<Vec<u8>> {
     assert!(!waiting(&world), "the frame took the request");
     assert_eq!(poll_until_finished(&mut world, handle), ReadbackStatus::Done);
     let readbacks = world.resource::<ReadbackRegistry>();
-    assert_eq!(readbacks.image_size(handle), Some((WIDTH, HEIGHT)));
+    assert_eq!(readbacks.image_size(handle), Ok((WIDTH, HEIGHT)));
     Some(readbacks.get_data(handle).unwrap().to_vec())
 }
 
@@ -277,6 +283,12 @@ fn a_rendered_frame_without_copy_source_fails_the_capture_a_frame_later() {
     assert_eq!(status(&world, handle), Some(ReadbackStatus::Pending));
 
     render_frame(&mut world);
-    assert_eq!(status(&world, handle), Some(ReadbackStatus::Error));
-    assert_eq!(world.resource::<ReadbackRegistry>().image_size(handle), None);
+    assert_eq!(
+        status(&world, handle),
+        Some(ReadbackStatus::Failed(ReadbackError::ScreenNotCopyable))
+    );
+    assert_eq!(
+        world.resource::<ReadbackRegistry>().image_size(handle),
+        Err(ReadbackError::ScreenNotCopyable)
+    );
 }

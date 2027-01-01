@@ -1,12 +1,14 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_ecs::World;
+use acacia_gpu::engine::compute_kernel_from_parts;
 use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, GpuBufferId, GpuDevice, PipelineCache, SamplerCache, TexturePool,
     TextureStore,
 };
 use acacia_rhi::{Extent3d, TextureDescriptor, TextureDimension, TextureUsages};
 
+use super::ShaderBits;
 use crate::engine::{
     ComputePassContext, RenderGraphComputeBackend, RenderGraphComputeBridge, RenderGraphComputeInvocation,
     RenderResources, RhiRenderGraph, unwrap_rhi_graph, wrap_rhi_graph,
@@ -59,12 +61,13 @@ fn compute_dispatches_name_each_texture_write_after_its_graph_texture() {
     let scratch = graph
         .create_texture(GraphTextureDesc::new("scratch", acacia_gpu::TextureFormat::Rgba16Float))
         .unwrap();
+    let kernel = compute_kernel_from_parts(7, 0);
     graph
         .add_compute_pass("named_writes", |pass| {
             pass.write_texture(scratch)?;
             pass.write_texture(output)?;
-            pass.dispatch(ComputeDispatchDesc::new(7, "main", 1, 1, 1))?;
-            pass.dispatch(ComputeDispatchDesc::new(7, "main", 2, 1, 1))
+            pass.dispatch(ComputeDispatchDesc::new(&ShaderBits(7), kernel, 1, 1, 1))?;
+            pass.dispatch(ComputeDispatchDesc::new(&ShaderBits(7), kernel, 2, 1, 1))
         })
         .unwrap();
 

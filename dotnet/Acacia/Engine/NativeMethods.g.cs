@@ -26741,45 +26741,93 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
-    /// <summary>Find a kernel index by entry point name.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_find_kernel")]
+    /// <summary>The slot in a compute shader of its kernel of this name, which a kernel handle holds beside the shader.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_kernel")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_compute_shader_find_kernel_native(ulong handle, IntPtr name_ptr, int name_len, IntPtr out_index);
+    private static partial StatusCode acacia_compute_shader_kernel_native(ulong handle, IntPtr name_ptr, int name_len, IntPtr out_slot);
 
-    internal static StatusCode acacia_compute_shader_find_kernel(ulong handle, IntPtr name_ptr, int name_len, IntPtr out_index)
+    internal static StatusCode acacia_compute_shader_kernel(ulong handle, IntPtr name_ptr, int name_len, IntPtr out_slot)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_compute_shader_find_kernel_native(handle, name_ptr, name_len, out_index);
+            return acacia_compute_shader_kernel_native(handle, name_ptr, name_len, out_slot);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_compute_shader_find_kernel_native(handle, name_ptr, name_len, out_index);
+            return acacia_compute_shader_kernel_native(handle, name_ptr, name_len, out_slot);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_shader_find_kernel", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_shader_kernel", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
-    /// <summary>Set a scalar float uniform parameter by name.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_set_float")]
+    /// <summary>The slot in a compute shader of its input of this name, which an input handle holds beside the shader.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_input")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_compute_shader_set_float_native(ulong handle, IntPtr name_ptr, int name_len, float value);
+    private static partial StatusCode acacia_compute_shader_input_native(ulong handle, IntPtr name_ptr, int name_len, IntPtr out_slot);
 
-    internal static StatusCode acacia_compute_shader_set_float(ulong handle, IntPtr name_ptr, int name_len, float value)
+    internal static StatusCode acacia_compute_shader_input(ulong handle, IntPtr name_ptr, int name_len, IntPtr out_slot)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_compute_shader_set_float_native(handle, name_ptr, name_len, value);
+            return acacia_compute_shader_input_native(handle, name_ptr, name_len, out_slot);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_compute_shader_set_float_native(handle, name_ptr, name_len, value);
+            return acacia_compute_shader_input_native(handle, name_ptr, name_len, out_slot);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_compute_shader_input", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
+    /// <summary>The ComputeShaderError the last compute shader call on this thread failed with, or 255 when there is none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_compute_shader_last_error_native();
+
+    internal static byte acacia_compute_shader_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_shader_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_shader_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_shader_last_error", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
+    /// <summary>Set a scalar float input.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_set_float")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_compute_shader_set_float_native(ulong handle, ulong input_shader, uint input_slot, float value);
+
+    internal static StatusCode acacia_compute_shader_set_float(ulong handle, ulong input_shader, uint input_slot, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_shader_set_float_native(handle, input_shader, input_slot, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_shader_set_float_native(handle, input_shader, input_slot, value);
         }
         finally
         {
@@ -26789,21 +26837,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
-    /// <summary>Set a scalar int uniform parameter by name.</summary>
+    /// <summary>Set a scalar int input.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_set_int")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_compute_shader_set_int_native(ulong handle, IntPtr name_ptr, int name_len, int value);
+    private static partial StatusCode acacia_compute_shader_set_int_native(ulong handle, ulong input_shader, uint input_slot, int value);
 
-    internal static StatusCode acacia_compute_shader_set_int(ulong handle, IntPtr name_ptr, int name_len, int value)
+    internal static StatusCode acacia_compute_shader_set_int(ulong handle, ulong input_shader, uint input_slot, int value)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_compute_shader_set_int_native(handle, name_ptr, name_len, value);
+            return acacia_compute_shader_set_int_native(handle, input_shader, input_slot, value);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_compute_shader_set_int_native(handle, name_ptr, name_len, value);
+            return acacia_compute_shader_set_int_native(handle, input_shader, input_slot, value);
         }
         finally
         {
@@ -26813,21 +26861,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
-    /// <summary>Set a vec4 uniform parameter by name.</summary>
+    /// <summary>Set a vec4 input.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_set_vector")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_compute_shader_set_vector_native(ulong handle, IntPtr name_ptr, int name_len, float x, float y, float z, float w);
+    private static partial StatusCode acacia_compute_shader_set_vector_native(ulong handle, ulong input_shader, uint input_slot, float x, float y, float z, float w);
 
-    internal static StatusCode acacia_compute_shader_set_vector(ulong handle, IntPtr name_ptr, int name_len, float x, float y, float z, float w)
+    internal static StatusCode acacia_compute_shader_set_vector(ulong handle, ulong input_shader, uint input_slot, float x, float y, float z, float w)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_compute_shader_set_vector_native(handle, name_ptr, name_len, x, y, z, w);
+            return acacia_compute_shader_set_vector_native(handle, input_shader, input_slot, x, y, z, w);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_compute_shader_set_vector_native(handle, name_ptr, name_len, x, y, z, w);
+            return acacia_compute_shader_set_vector_native(handle, input_shader, input_slot, x, y, z, w);
         }
         finally
         {
@@ -26837,21 +26885,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
-    /// <summary>Bind a compute buffer resource by name for the next dispatch.</summary>
+    /// <summary>Bind a compute buffer to a storage buffer input for the next dispatch.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_set_buffer")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_compute_shader_set_buffer_native(ulong handle, IntPtr name_ptr, int name_len, ulong buffer_handle);
+    private static partial StatusCode acacia_compute_shader_set_buffer_native(ulong handle, ulong input_shader, uint input_slot, ulong buffer_handle);
 
-    internal static StatusCode acacia_compute_shader_set_buffer(ulong handle, IntPtr name_ptr, int name_len, ulong buffer_handle)
+    internal static StatusCode acacia_compute_shader_set_buffer(ulong handle, ulong input_shader, uint input_slot, ulong buffer_handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_compute_shader_set_buffer_native(handle, name_ptr, name_len, buffer_handle);
+            return acacia_compute_shader_set_buffer_native(handle, input_shader, input_slot, buffer_handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_compute_shader_set_buffer_native(handle, name_ptr, name_len, buffer_handle);
+            return acacia_compute_shader_set_buffer_native(handle, input_shader, input_slot, buffer_handle);
         }
         finally
         {
@@ -26861,21 +26909,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
-    /// <summary>Bind a sampled texture reference by name for the next dispatch.</summary>
+    /// <summary>Bind a texture reference to a sampled texture input for the next dispatch.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_set_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_compute_shader_set_texture_native(ulong handle, IntPtr name_ptr, int name_len, IntPtr texture);
+    private static partial StatusCode acacia_compute_shader_set_texture_native(ulong handle, ulong input_shader, uint input_slot, IntPtr texture);
 
-    internal static StatusCode acacia_compute_shader_set_texture(ulong handle, IntPtr name_ptr, int name_len, IntPtr texture)
+    internal static StatusCode acacia_compute_shader_set_texture(ulong handle, ulong input_shader, uint input_slot, IntPtr texture)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_compute_shader_set_texture_native(handle, name_ptr, name_len, texture);
+            return acacia_compute_shader_set_texture_native(handle, input_shader, input_slot, texture);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_compute_shader_set_texture_native(handle, name_ptr, name_len, texture);
+            return acacia_compute_shader_set_texture_native(handle, input_shader, input_slot, texture);
         }
         finally
         {
@@ -26885,21 +26933,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
-    /// <summary>Bind an owned render texture to a write-only storage texture binding by name for the next dispatch.</summary>
+    /// <summary>Bind an owned render texture to a write-only storage texture input for the next dispatch.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_set_storage_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_compute_shader_set_storage_texture_native(ulong handle, IntPtr name_ptr, int name_len, ulong runtime_render_texture);
+    private static partial StatusCode acacia_compute_shader_set_storage_texture_native(ulong handle, ulong input_shader, uint input_slot, ulong runtime_render_texture);
 
-    internal static StatusCode acacia_compute_shader_set_storage_texture(ulong handle, IntPtr name_ptr, int name_len, ulong runtime_render_texture)
+    internal static StatusCode acacia_compute_shader_set_storage_texture(ulong handle, ulong input_shader, uint input_slot, ulong runtime_render_texture)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_compute_shader_set_storage_texture_native(handle, name_ptr, name_len, runtime_render_texture);
+            return acacia_compute_shader_set_storage_texture_native(handle, input_shader, input_slot, runtime_render_texture);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_compute_shader_set_storage_texture_native(handle, name_ptr, name_len, runtime_render_texture);
+            return acacia_compute_shader_set_storage_texture_native(handle, input_shader, input_slot, runtime_render_texture);
         }
         finally
         {
@@ -26912,18 +26960,18 @@ internal static partial class NativeMethods
     /// <summary>Queue a compute shader kernel dispatch with the supplied workgroup counts.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_dispatch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_compute_shader_dispatch_native(ulong handle, int kernel_index, int x, int y, int z);
+    private static partial StatusCode acacia_compute_shader_dispatch_native(ulong handle, ulong kernel_shader, uint kernel_slot, int x, int y, int z);
 
-    internal static StatusCode acacia_compute_shader_dispatch(ulong handle, int kernel_index, int x, int y, int z)
+    internal static StatusCode acacia_compute_shader_dispatch(ulong handle, ulong kernel_shader, uint kernel_slot, int x, int y, int z)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_compute_shader_dispatch_native(handle, kernel_index, x, y, z);
+            return acacia_compute_shader_dispatch_native(handle, kernel_shader, kernel_slot, x, y, z);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_compute_shader_dispatch_native(handle, kernel_index, x, y, z);
+            return acacia_compute_shader_dispatch_native(handle, kernel_shader, kernel_slot, x, y, z);
         }
         finally
         {
@@ -26933,21 +26981,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
-    /// <summary>Queue a compute shader kernel dispatch whose workgroup counts the GPU reads from three u32s at args_offset bytes into an IndirectArguments compute buffer.</summary>
+    /// <summary>Queue a compute shader kernel dispatch whose workgroup counts the GPU reads from three u32s at args_offset bytes into a compute buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_dispatch_indirect")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_compute_shader_dispatch_indirect_native(ulong handle, int kernel_index, ulong args_buffer, uint args_offset);
+    private static partial StatusCode acacia_compute_shader_dispatch_indirect_native(ulong handle, ulong kernel_shader, uint kernel_slot, ulong args_buffer, uint args_offset);
 
-    internal static StatusCode acacia_compute_shader_dispatch_indirect(ulong handle, int kernel_index, ulong args_buffer, uint args_offset)
+    internal static StatusCode acacia_compute_shader_dispatch_indirect(ulong handle, ulong kernel_shader, uint kernel_slot, ulong args_buffer, uint args_offset)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_compute_shader_dispatch_indirect_native(handle, kernel_index, args_buffer, args_offset);
+            return acacia_compute_shader_dispatch_indirect_native(handle, kernel_shader, kernel_slot, args_buffer, args_offset);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_compute_shader_dispatch_indirect_native(handle, kernel_index, args_buffer, args_offset);
+            return acacia_compute_shader_dispatch_indirect_native(handle, kernel_shader, kernel_slot, args_buffer, args_offset);
         }
         finally
         {
@@ -26981,21 +27029,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
-    /// <summary>Create a new compute buffer with the given element count, stride, and type.</summary>
+    /// <summary>Create a new compute buffer with the given element count and stride.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_buffer_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_compute_buffer_create_native(int count, int stride, int buffer_type, IntPtr out_handle);
+    private static partial StatusCode acacia_compute_buffer_create_native(int count, int stride, IntPtr out_handle);
 
-    internal static StatusCode acacia_compute_buffer_create(int count, int stride, int buffer_type, IntPtr out_handle)
+    internal static StatusCode acacia_compute_buffer_create(int count, int stride, IntPtr out_handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_compute_buffer_create_native(count, stride, buffer_type, out_handle);
+            return acacia_compute_buffer_create_native(count, stride, out_handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_compute_buffer_create_native(count, stride, buffer_type, out_handle);
+            return acacia_compute_buffer_create_native(count, stride, out_handle);
         }
         finally
         {
@@ -27125,21 +27173,45 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
-    /// <summary>Request an async readback from a compute buffer.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_readback_request_buffer")]
+    /// <summary>The ComputeBufferError the last compute buffer call on this thread failed with, or 255 when there is none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_buffer_last_error")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_readback_request_buffer_native(ulong buffer_handle, IntPtr out_handle);
+    private static partial byte acacia_compute_buffer_last_error_native();
 
-    internal static StatusCode acacia_readback_request_buffer(ulong buffer_handle, IntPtr out_handle)
+    internal static byte acacia_compute_buffer_last_error()
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_readback_request_buffer_native(buffer_handle, out_handle);
+            return acacia_compute_buffer_last_error_native();
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_readback_request_buffer_native(buffer_handle, out_handle);
+            return acacia_compute_buffer_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_buffer_last_error", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
+    /// <summary>Request an async readback from a compute buffer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_readback_request_buffer")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_readback_request_buffer_native(ulong buffer, IntPtr out_handle);
+
+    internal static StatusCode acacia_readback_request_buffer(ulong buffer, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_readback_request_buffer_native(buffer, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_readback_request_buffer_native(buffer, out_handle);
         }
         finally
         {
@@ -27173,21 +27245,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
-    /// <summary>Poll the status of a readback request (0=Pending, 1=Done, 2=Error).</summary>
+    /// <summary>Poll the status of a readback request (0=Pending, 1=Done, 2=Failed), with the ReadbackError of a failed one and 255 for any other.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_readback_poll")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_readback_poll_native(ulong handle, IntPtr out_status);
+    private static partial StatusCode acacia_readback_poll_native(ulong handle, IntPtr out_status, IntPtr out_error);
 
-    internal static StatusCode acacia_readback_poll(ulong handle, IntPtr out_status)
+    internal static StatusCode acacia_readback_poll(ulong handle, IntPtr out_status, IntPtr out_error)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_readback_poll_native(handle, out_status);
+            return acacia_readback_poll_native(handle, out_status, out_error);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_readback_poll_native(handle, out_status);
+            return acacia_readback_poll_native(handle, out_status, out_error);
         }
         finally
         {
@@ -44513,18 +44585,18 @@ internal static partial class NativeMethods
     /// <summary>Record a compute shader dispatch on the active ComputePassBuilder.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_pass_dispatch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_compute_pass_dispatch_native(ulong shader_handle, IntPtr kernel_ptr, int kernel_len, uint groups_x, uint groups_y, uint groups_z);
+    private static partial StatusCode acacia_compute_pass_dispatch_native(ulong shader_handle, ulong kernel_shader, uint kernel_slot, uint groups_x, uint groups_y, uint groups_z);
 
-    internal static StatusCode acacia_compute_pass_dispatch(ulong shader_handle, IntPtr kernel_ptr, int kernel_len, uint groups_x, uint groups_y, uint groups_z)
+    internal static StatusCode acacia_compute_pass_dispatch(ulong shader_handle, ulong kernel_shader, uint kernel_slot, uint groups_x, uint groups_y, uint groups_z)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_compute_pass_dispatch_native(shader_handle, kernel_ptr, kernel_len, groups_x, groups_y, groups_z);
+            return acacia_compute_pass_dispatch_native(shader_handle, kernel_shader, kernel_slot, groups_x, groups_y, groups_z);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_compute_pass_dispatch_native(shader_handle, kernel_ptr, kernel_len, groups_x, groups_y, groups_z);
+            return acacia_compute_pass_dispatch_native(shader_handle, kernel_shader, kernel_slot, groups_x, groups_y, groups_z);
         }
         finally
         {
@@ -45542,21 +45614,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Poll the status of a screen capture (0=Pending, 1=Done, 2=Error).</summary>
+    /// <summary>Poll the status of a screen capture (0=Pending, 1=Done, 2=Failed), with the ReadbackError of a failed one and 255 for any other.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_screen_capture_poll")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_screen_capture_poll_native(ulong handle, IntPtr out_status);
+    private static partial StatusCode acacia_screen_capture_poll_native(ulong handle, IntPtr out_status, IntPtr out_error);
 
-    internal static StatusCode acacia_screen_capture_poll(ulong handle, IntPtr out_status)
+    internal static StatusCode acacia_screen_capture_poll(ulong handle, IntPtr out_status, IntPtr out_error)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_screen_capture_poll_native(handle, out_status);
+            return acacia_screen_capture_poll_native(handle, out_status, out_error);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_screen_capture_poll_native(handle, out_status);
+            return acacia_screen_capture_poll_native(handle, out_status, out_error);
         }
         finally
         {
@@ -45633,6 +45705,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_screen_capture_release", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>The ReadbackError the last readback or screen capture call on this thread failed with, or 255 when there is none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_readback_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_readback_last_error_native();
+
+    internal static byte acacia_readback_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_readback_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_readback_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_readback_last_error", __ffiStart);
         }
     }
 

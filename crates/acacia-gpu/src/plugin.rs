@@ -383,7 +383,7 @@ fn compute_dispatch_system(params: ComputeDispatchSystemParams<'_>) {
         {
             tracing::error!(
                 shader = dispatch.shader_handle.value(),
-                kernel = dispatch.kernel_index,
+                kernel = ?dispatch.kernel,
                 %error,
                 "compute dispatch skipped"
             );

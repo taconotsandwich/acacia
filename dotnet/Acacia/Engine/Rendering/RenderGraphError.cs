@@ -28,7 +28,7 @@ public enum RenderGraphError
     InvalidSigma = 20,
     IncompatibleTarget = 21,
     SameSourceAndDestination = 22,
-    InvalidKernelName = 23,
+    ForeignKernel = 23,
     InvalidWorkgroups = 24,
     InvalidParameterName = 25,
     InvalidParameterValue = 26,

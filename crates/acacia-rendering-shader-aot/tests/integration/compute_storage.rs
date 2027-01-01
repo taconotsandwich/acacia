@@ -4,12 +4,13 @@
 #[path = "../../../acacia-shader-test-support/src/fixtures/compute_kernel.rs"]
 mod compute_kernel;
 
+use acacia_gpu::compute_shader::ComputeInputError;
 use acacia_gpu::engine::RuntimeRenderTextureState;
 use acacia_gpu::{
-    BindGroupStore, BufferStore, ComputeBufferRegistry, ComputeDispatchContext, ComputeDispatchQueue,
-    ComputeDispatchSize, ComputeShaderRegistry, ComputeStorageTextureLayout, PendingDispatch, PipelineCache,
-    RuntimeRenderTextureRegistry, RuntimeTextureRegistry, SamplerCache, ShaderModuleStore, TextureFormat, TextureStore,
-    execute_compute_dispatches,
+    BindGroupStore, BufferStore, ComputeBufferHandle, ComputeBufferRegistry, ComputeDispatchContext,
+    ComputeDispatchQueue, ComputeDispatchSize, ComputeShaderHandle, ComputeShaderRegistry, ComputeStorageTextureLayout,
+    PendingDispatch, PipelineCache, RuntimeRenderTextureRegistry, RuntimeTextureRegistry, SamplerCache,
+    ShaderModuleStore, TextureFormat, TextureStore, execute_compute_dispatches,
 };
 use compute_kernel::{SIDE, compute_package, texels};
 
@@ -21,6 +22,24 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     textureStore(image, vec2<i32>(id.xy), vec4<f32>(f32(id.x + 4u * id.y) + 0.5, 0.0, 0.0, 1.0));
 }
 ";
+
+/// Sets the storage texture input `name` of `shader` to `texture`, an
+/// `R32Float` render texture.
+fn set_storage(
+    shaders: &mut ComputeShaderRegistry,
+    shader: ComputeShaderHandle,
+    name: &str,
+    texture: acacia_rhi::Handle<acacia_gpu::runtime_render_texture::RuntimeRenderTextureEntry>,
+) -> Result<(), ComputeInputError> {
+    let input = shaders.input(shader, name)?;
+    shaders.set_storage_texture_binding(shader, input, Some((texture, TextureFormat::R32Float, 1)))
+}
+
+/// Sets the storage buffer input `values` of `shader` to `buffer`.
+fn set_values(shaders: &mut ComputeShaderRegistry, shader: ComputeShaderHandle, buffer: ComputeBufferHandle) {
+    let input = shaders.input(shader, "values").unwrap();
+    assert_eq!(shaders.set_buffer_binding(shader, input, Some(buffer)), Ok(()));
+}
 
 #[test]
 fn project_compute_shader_writes_a_render_texture_through_its_storage_binding() {
@@ -44,15 +63,12 @@ fn project_compute_shader_writes_a_render_texture_through_its_storage_binding() 
     let image = runtime_render_textures
         .create(SIDE, SIDE, TextureFormat::R32Float)
         .unwrap();
-    assert_eq!(
-        shaders.set_storage_texture_binding(shader, "image", image, TextureFormat::R32Float, 1),
-        Ok(())
-    );
+    assert_eq!(set_storage(&mut shaders, shader, "image", image), Ok(()));
 
     let mut queue = ComputeDispatchQueue::new();
     queue.push(PendingDispatch {
         shader_handle: shader,
-        kernel_index: shaders.find_kernel(shader, "main").unwrap(),
+        kernel: shaders.kernel(shader, "main").unwrap(),
         size: ComputeDispatchSize::groups([1, 1, 1]).unwrap(),
     });
     let mut bind_groups = BindGroupStore::new();
@@ -153,10 +169,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         .create(SIDE, SIDE, TextureFormat::R32Float)
         .unwrap();
 
+    let runtime_tex_input = shaders.input(shader, "runtime_tex").unwrap();
+    let render_tex_input = shaders.input(shader, "render_tex").unwrap();
     assert_eq!(
         shaders.set_texture_binding(
             shader,
-            "runtime_tex",
+            runtime_tex_input,
             texture_ref_from_parts(TextureRefParts::RuntimeTexture(runtime_tex.value()))
         ),
         Ok(())
@@ -164,20 +182,17 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     assert_eq!(
         shaders.set_texture_binding(
             shader,
-            "render_tex",
+            render_tex_input,
             texture_ref_from_parts(TextureRefParts::RuntimeRenderTexture(render_tex.value()))
         ),
         Ok(())
     );
-    assert_eq!(
-        shaders.set_storage_texture_binding(shader, "output_tex", output_tex, TextureFormat::R32Float, 1),
-        Ok(())
-    );
+    assert_eq!(set_storage(&mut shaders, shader, "output_tex", output_tex), Ok(()));
 
     let mut queue = ComputeDispatchQueue::new();
     queue.push(PendingDispatch {
         shader_handle: shader,
-        kernel_index: shaders.find_kernel(shader, "main").unwrap(),
+        kernel: shaders.kernel(shader, "main").unwrap(),
         size: ComputeDispatchSize::groups([1, 1, 1]).unwrap(),
     });
     let mut bind_groups = BindGroupStore::new();
@@ -213,9 +228,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 #[test]
 fn buffer_readback_requested_in_dispatch_frame_reads_post_dispatch_bytes() {
     use acacia_app::App;
-    use acacia_gpu::{
-        BufferReadbackQueue, ComputeBufferType, GpuComputePlugin, GpuPlugin, ReadbackRegistry, ReadbackStatus,
-    };
+    use acacia_gpu::{BufferReadbackQueue, GpuComputePlugin, GpuPlugin, ReadbackRegistry, ReadbackStatus};
 
     const ADD_100: &str = "
 var<storage, read_write> values: array<u32>;
@@ -243,27 +256,23 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         .unwrap();
     let buffer = {
         let mut buffers = app.world.resource_mut::<ComputeBufferRegistry>();
-        let handle = buffers.create(4, 4, ComputeBufferType::Default).unwrap();
+        let handle = buffers.create(4, 4).unwrap();
         let initial: Vec<u8> = [1u32, 2, 3, 4].iter().flat_map(|v| v.to_le_bytes()).collect();
-        assert!(buffers.set_data(handle, &initial));
+        assert_eq!(buffers.set_data(handle, &initial), Ok(()));
         handle
     };
-    assert!(
-        app.world
-            .resource_mut::<ComputeShaderRegistry>()
-            .set_buffer_binding(shader, "values", buffer.value())
-    );
+    set_values(&mut app.world.resource_mut::<ComputeShaderRegistry>(), shader, buffer);
 
     // Queue dispatch, both Rust and C# registry readbacks, and drop the buffer
     // in the same frame before app.update().
     let kernel = app
         .world
         .resource::<ComputeShaderRegistry>()
-        .find_kernel(shader, "main")
+        .kernel(shader, "main")
         .unwrap();
     app.world.resource_mut::<ComputeDispatchQueue>().push(PendingDispatch {
         shader_handle: shader,
-        kernel_index: kernel,
+        kernel,
         size: ComputeDispatchSize::groups([1, 1, 1]).unwrap(),
     });
     let rust_request = app.world.resource_mut::<BufferReadbackQueue>().enqueue(buffer);
@@ -284,12 +293,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     );
 
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
-    while !rust_request.done() && !rust_request.has_error() && std::time::Instant::now() < deadline {
+    while !rust_request.done() && rust_request.error().is_none() && std::time::Instant::now() < deadline {
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert!(rust_request.done());
     let mut bytes = Vec::new();
-    assert!(rust_request.get_data_into(&mut bytes));
+    assert_eq!(rust_request.get_data_into(&mut bytes), Ok(16));
     let got_rust: Vec<u32> = bytes
         .as_chunks::<4>()
         .0
@@ -384,20 +393,23 @@ fn render_texture_readbacks_requested_in_dispatch_frame_read_current_frame_in_bo
         })
         .unwrap();
     assert_eq!(
-        app.world
-            .resource_mut::<ComputeShaderRegistry>()
-            .set_storage_texture_binding(shader, "image", image, TextureFormat::R32Float, 1),
+        set_storage(
+            &mut app.world.resource_mut::<ComputeShaderRegistry>(),
+            shader,
+            "image",
+            image
+        ),
         Ok(())
     );
 
     let kernel = app
         .world
         .resource::<ComputeShaderRegistry>()
-        .find_kernel(shader, "main")
+        .kernel(shader, "main")
         .unwrap();
     app.world.resource_mut::<ComputeDispatchQueue>().push(PendingDispatch {
         shader_handle: shader,
-        kernel_index: kernel,
+        kernel,
         size: ComputeDispatchSize::groups([1, 1, 1]).unwrap(),
     });
     let rust_request = app.world.resource_mut::<TextureReadbackQueue>().enqueue(image);
@@ -410,12 +422,12 @@ fn render_texture_readbacks_requested_in_dispatch_frame_read_current_frame_in_bo
 
     let expected: Vec<f32> = (0..SIDE * SIDE).map(|index| index as f32 + 0.5).collect();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
-    while !rust_request.done() && !rust_request.has_error() && std::time::Instant::now() < deadline {
+    while !rust_request.done() && rust_request.error().is_none() && std::time::Instant::now() < deadline {
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert!(rust_request.done());
     let mut rust_bytes = Vec::new();
-    assert!(rust_request.get_data_into(&mut rust_bytes));
+    assert_eq!(rust_request.get_data_into(&mut rust_bytes), Ok(64));
     let got_rust: Vec<f32> = rust_bytes
         .as_chunks::<4>()
         .0
@@ -453,7 +465,7 @@ fn render_texture_readbacks_requested_in_dispatch_frame_read_current_frame_in_bo
 #[test]
 fn frame_one_buffer_readback_is_isolated_from_frame_two_overwrite() {
     use acacia_app::App;
-    use acacia_gpu::{BufferReadbackQueue, ComputeBufferType, GpuComputePlugin, GpuPlugin};
+    use acacia_gpu::{BufferReadbackQueue, GpuComputePlugin, GpuPlugin};
 
     const ADD_100: &str = "
 var<storage, read_write> values: array<u32>;
@@ -479,32 +491,25 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             shaders.load_package(package, &gpu, &mut modules).unwrap()
         })
         .unwrap();
-    let buffer = app
-        .world
-        .resource_mut::<ComputeBufferRegistry>()
-        .create(4, 4, ComputeBufferType::Default)
-        .unwrap();
-    assert!(
-        app.world
-            .resource_mut::<ComputeShaderRegistry>()
-            .set_buffer_binding(shader, "values", buffer.value())
-    );
+    let buffer = app.world.resource_mut::<ComputeBufferRegistry>().create(4, 4).unwrap();
+    set_values(&mut app.world.resource_mut::<ComputeShaderRegistry>(), shader, buffer);
     let kernel = app
         .world
         .resource::<ComputeShaderRegistry>()
-        .find_kernel(shader, "main")
+        .kernel(shader, "main")
         .unwrap();
 
     // Frame 1: upload [1, 2, 3, 4], dispatch (+100 -> [101..104]), request readback.
     let frame1_in: Vec<u8> = [1u32, 2, 3, 4].iter().flat_map(|v| v.to_le_bytes()).collect();
-    assert!(
+    assert_eq!(
         app.world
             .resource_mut::<ComputeBufferRegistry>()
-            .set_data(buffer, &frame1_in)
+            .set_data(buffer, &frame1_in),
+        Ok(())
     );
     app.world.resource_mut::<ComputeDispatchQueue>().push(PendingDispatch {
         shader_handle: shader,
-        kernel_index: kernel,
+        kernel,
         size: ComputeDispatchSize::groups([1, 1, 1]).unwrap(),
     });
     let req1 = app.world.resource_mut::<BufferReadbackQueue>().enqueue(buffer);
@@ -512,14 +517,15 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     // Frame 2: immediately overwrite with [500, 600, 700, 800], dispatch (+100 -> [600..900]).
     let frame2_in: Vec<u8> = [500u32, 600, 700, 800].iter().flat_map(|v| v.to_le_bytes()).collect();
-    assert!(
+    assert_eq!(
         app.world
             .resource_mut::<ComputeBufferRegistry>()
-            .set_data(buffer, &frame2_in)
+            .set_data(buffer, &frame2_in),
+        Ok(())
     );
     app.world.resource_mut::<ComputeDispatchQueue>().push(PendingDispatch {
         shader_handle: shader,
-        kernel_index: kernel,
+        kernel,
         size: ComputeDispatchSize::groups([1, 1, 1]).unwrap(),
     });
     let req2 = app.world.resource_mut::<BufferReadbackQueue>().enqueue(buffer);
@@ -527,12 +533,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     let read_u32s = |req: &acacia_gpu::GpuReadbackRequest| -> Vec<u32> {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
-        while !req.done() && !req.has_error() && std::time::Instant::now() < deadline {
+        while !req.done() && req.error().is_none() && std::time::Instant::now() < deadline {
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
         assert!(req.done());
         let mut bytes = Vec::new();
-        assert!(req.get_data_into(&mut bytes));
+        assert_eq!(req.get_data_into(&mut bytes), Ok(16));
         bytes
             .as_chunks::<4>()
             .0

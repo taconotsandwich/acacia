@@ -1,5 +1,5 @@
 #[test]
-fn load_and_find_kernel() {
+fn a_loaded_shader_gives_the_kernels_it_has_by_name() {
     let mut registry = ComputeShaderRegistry::new();
     let source = sources::STORAGE;
     let handle = registry.register_package(baked_compute_package(
@@ -15,8 +15,11 @@ fn load_and_find_kernel() {
         Vec::new(),
         0,
     ));
-    assert_eq!(registry.find_kernel(handle, "main"), Some(0));
-    assert_eq!(registry.find_kernel(handle, "nonexistent"), None);
+    assert!(registry.kernel(handle, "main").is_ok());
+    assert!(matches!(
+        registry.kernel(handle, "nonexistent"),
+        Err(ComputeQueueError::KernelNotFound { name }) if name == "nonexistent"
+    ));
     assert!(registry.get(handle).unwrap().module.is_none());
 }
 
@@ -85,7 +88,7 @@ fn dispatch_queue_drain_preserves_pending_capacity() {
 
     queue.push(PendingDispatch {
         shader_handle: ComputeShaderHandle::PLACEHOLDER,
-        kernel_index: 0,
+        kernel: crate::engine::compute_kernel_from_parts(ComputeShaderHandle::PLACEHOLDER.value(), 0),
         size: ComputeDispatchSize::Groups([1, 1, 1]),
     });
     let drained = queue.drain();
@@ -139,22 +142,24 @@ fn execute_dispatch_binds_runtime_texture() {
         .create(2, 3, crate::TextureFormat::Rgba8Unorm, gpu.limits())
         .unwrap();
     let output = compute_buffers
-        .create(2, 4, crate::ComputeBufferType::Default)
+        .create(2, 4)
         .unwrap();
     assert_eq!(
         shaders.set_texture_binding(
             shader,
-            "source_tex",
+            shaders.input(shader, "source_tex").unwrap(),
             acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::RuntimeTexture(
                 texture.value()
             ))
         ),
         Ok(())
     );
-    assert!(shaders.set_buffer_binding(shader, "output", output.value()));
+    shaders
+        .set_buffer_binding(shader, shaders.input(shader, "output").unwrap(), Some(output))
+        .unwrap();
     queue.push(PendingDispatch {
         shader_handle: shader,
-        kernel_index: 0,
+        kernel: shaders.kernel(shader, "main").unwrap(),
         size: ComputeDispatchSize::Groups([1, 1, 1]),
     });
 
@@ -237,13 +242,15 @@ fn multi_kernel_dispatch_only_requires_used_bindings() {
         )
         .unwrap();
     let first = compute_buffers
-        .create(1, 4, crate::ComputeBufferType::Default)
+        .create(1, 4)
         .unwrap();
-    assert!(compute_buffers.set_data(first, &1u32.to_le_bytes()));
-    assert!(shaders.set_buffer_binding(shader, "first", first.value()));
+    assert_eq!(compute_buffers.set_data(first, &1u32.to_le_bytes()), Ok(()));
+    shaders
+        .set_buffer_binding(shader, shaders.input(shader, "first").unwrap(), Some(first))
+        .unwrap();
     queue.push(PendingDispatch {
         shader_handle: shader,
-        kernel_index: shaders.find_kernel(shader, "use_first").unwrap(),
+        kernel: shaders.kernel(shader, "use_first").unwrap(),
         size: ComputeDispatchSize::Groups([1, 1, 1]),
     });
 
@@ -314,13 +321,15 @@ fn multi_kernel_binding_filter_follows_helper_calls() {
         )
         .unwrap();
     let first = compute_buffers
-        .create(1, 4, crate::ComputeBufferType::Default)
+        .create(1, 4)
         .unwrap();
-    assert!(compute_buffers.set_data(first, &2u32.to_le_bytes()));
-    assert!(shaders.set_buffer_binding(shader, "first", first.value()));
+    assert_eq!(compute_buffers.set_data(first, &2u32.to_le_bytes()), Ok(()));
+    shaders
+        .set_buffer_binding(shader, shaders.input(shader, "first").unwrap(), Some(first))
+        .unwrap();
     queue.push(PendingDispatch {
         shader_handle: shader,
-        kernel_index: shaders.find_kernel(shader, "use_first_indirectly").unwrap(),
+        kernel: shaders.kernel(shader, "use_first_indirectly").unwrap(),
         size: ComputeDispatchSize::Groups([1, 1, 1]),
     });
 
@@ -381,17 +390,19 @@ fn execute_dispatch_uploads_buffers_and_creates_pipeline() {
         )
         .unwrap();
     let buffer = compute_buffers
-        .create(4, 4, crate::ComputeBufferType::Default)
+        .create(4, 4)
         .unwrap();
     let data = [1u32, 2, 3, 4]
         .into_iter()
         .flat_map(u32::to_le_bytes)
         .collect::<Vec<_>>();
-    assert!(compute_buffers.set_data(buffer, &data));
-    assert!(shaders.set_buffer_binding(shader, "data", buffer.value()));
+    assert_eq!(compute_buffers.set_data(buffer, &data), Ok(()));
+    shaders
+        .set_buffer_binding(shader, shaders.input(shader, "data").unwrap(), Some(buffer))
+        .unwrap();
     queue.push(PendingDispatch {
         shader_handle: shader,
-        kernel_index: 0,
+        kernel: shaders.kernel(shader, "main").unwrap(),
         size: ComputeDispatchSize::Groups([4, 1, 1]),
     });
 
@@ -431,37 +442,32 @@ fn execute_dispatch_uploads_buffers_and_creates_pipeline() {
 }
 
 #[test]
-fn indirect_arguments_must_be_three_aligned_counts_inside_an_indirect_arguments_buffer() {
+fn indirect_arguments_must_be_three_aligned_counts_inside_a_live_buffer() {
     let mut buffers = ComputeBufferRegistry::new();
     let args = buffers
-        .create(3, 4, crate::ComputeBufferType::IndirectArguments)
+        .create(3, 4)
         .unwrap();
-    let plain = buffers.create(3, 4, crate::ComputeBufferType::Default).unwrap();
     let removed = buffers
-        .create(3, 4, crate::ComputeBufferType::IndirectArguments)
+        .create(3, 4)
         .unwrap();
     assert!(buffers.destroy(removed));
 
     assert!(check_indirect_arguments(&buffers, args, 0).is_ok());
     assert!(matches!(
         check_indirect_arguments(&buffers, removed, 0),
-        Err(ComputeDispatchError::InvalidIndirectBuffer)
-    ));
-    assert!(matches!(
-        check_indirect_arguments(&buffers, plain, 0),
-        Err(ComputeDispatchError::IndirectBufferNotIndirectArguments)
+        Err(ComputeQueueError::InvalidIndirectBuffer)
     ));
     assert!(matches!(
         check_indirect_arguments(&buffers, args, 2),
-        Err(ComputeDispatchError::MisalignedIndirectOffset { offset: 2 })
+        Err(ComputeQueueError::MisalignedIndirectOffset { offset: 2 })
     ));
     assert!(matches!(
         check_indirect_arguments(&buffers, args, 4),
-        Err(ComputeDispatchError::IndirectArgumentsOutOfRange { offset: 4, size: 12 })
+        Err(ComputeQueueError::IndirectArgumentsOutOfRange { offset: 4, size: 12 })
     ));
     assert!(matches!(
         check_indirect_arguments(&buffers, args, u64::MAX - 3),
-        Err(ComputeDispatchError::IndirectArgumentsOutOfRange { size: 12, .. })
+        Err(ComputeQueueError::IndirectArgumentsOutOfRange { size: 12, .. })
     ));
 }
 
@@ -501,25 +507,27 @@ fn indirect_dispatch_reads_its_workgroup_counts_from_the_arguments_buffer() {
         )
         .unwrap();
     let buffer = compute_buffers
-        .create(4, 4, crate::ComputeBufferType::Default)
+        .create(4, 4)
         .unwrap();
     let data = [1u32, 2, 3, 4]
         .into_iter()
         .flat_map(u32::to_le_bytes)
         .collect::<Vec<_>>();
-    assert!(compute_buffers.set_data(buffer, &data));
-    assert!(shaders.set_buffer_binding(shader, "data", buffer.value()));
+    assert_eq!(compute_buffers.set_data(buffer, &data), Ok(()));
+    shaders
+        .set_buffer_binding(shader, shaders.input(shader, "data").unwrap(), Some(buffer))
+        .unwrap();
     let args = compute_buffers
-        .create(4, 4, crate::ComputeBufferType::IndirectArguments)
+        .create(4, 4)
         .unwrap();
     let counts = [9u32, 2, 1, 1]
         .into_iter()
         .flat_map(u32::to_le_bytes)
         .collect::<Vec<_>>();
-    assert!(compute_buffers.set_data(args, &counts));
+    assert_eq!(compute_buffers.set_data(args, &counts), Ok(()));
     queue.push(PendingDispatch {
         shader_handle: shader,
-        kernel_index: 0,
+        kernel: shaders.kernel(shader, "main").unwrap(),
         size: ComputeDispatchSize::Indirect { buffer: args, offset: 4 },
     });
 
@@ -589,21 +597,23 @@ fn indirect_dispatch_of_a_destroyed_arguments_buffer_fails_and_keeps_the_rest_qu
         )
         .unwrap();
     let buffer = compute_buffers
-        .create(1, 4, crate::ComputeBufferType::Default)
+        .create(1, 4)
         .unwrap();
-    assert!(shaders.set_buffer_binding(shader, "data", buffer.value()));
+    shaders
+        .set_buffer_binding(shader, shaders.input(shader, "data").unwrap(), Some(buffer))
+        .unwrap();
     let args = compute_buffers
-        .create(3, 4, crate::ComputeBufferType::IndirectArguments)
+        .create(3, 4)
         .unwrap();
     assert!(compute_buffers.destroy(args));
     queue.push(PendingDispatch {
         shader_handle: shader,
-        kernel_index: 0,
+        kernel: shaders.kernel(shader, "main").unwrap(),
         size: ComputeDispatchSize::Indirect { buffer: args, offset: 0 },
     });
     queue.push(PendingDispatch {
         shader_handle: shader,
-        kernel_index: 0,
+        kernel: shaders.kernel(shader, "main").unwrap(),
         size: ComputeDispatchSize::Groups([1, 1, 1]),
     });
 
@@ -620,6 +630,9 @@ fn indirect_dispatch_of_a_destroyed_arguments_buffer_fails_and_keeps_the_rest_qu
     };
     let result = execute_compute_dispatches(&mut queue, &mut shaders, &mut compute_buffers, &mut context);
 
-    assert!(matches!(result, Err(ComputeDispatchError::InvalidIndirectBuffer)));
+    assert!(matches!(
+        result,
+        Err(ComputeDispatchError::Queue(ComputeQueueError::InvalidIndirectBuffer))
+    ));
     assert_eq!(queue.drain().len(), 1, "the dispatch after the failed one stays queued");
 }

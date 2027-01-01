@@ -12,21 +12,18 @@ public sealed class ComputeShaderTextureBindingTests
     public void SetTexture_And_SetStorageTexture_ValidateManagedArgumentsBeforeNativeCall()
     {
         var shader = ComputeShader.WrapBorrowed(123);
+        var input = new ComputeInput(123, 0);
         var renderTexture = RuntimeRenderTexture.WrapBorrowed(456);
 
-        Assert.Throws<ArgumentException>(() => shader.SetTexture("", TextureRef.Empty));
-        Assert.Throws<ArgumentException>(() => shader.SetTexture(" ", TextureRef.Empty));
-        Assert.Throws<ArgumentException>(() => shader.SetStorageTexture("", renderTexture));
-        Assert.Throws<ArgumentException>(() => shader.SetStorageTexture(" ", renderTexture));
-        Assert.Throws<ArgumentNullException>(() => shader.SetStorageTexture("target", null!));
+        Assert.Throws<ArgumentNullException>(() => shader.SetStorageTexture(input, null!));
 
         renderTexture.Dispose();
-        Assert.Throws<ObjectDisposedException>(() => shader.SetStorageTexture("target", renderTexture));
+        Assert.Throws<ObjectDisposedException>(() => shader.SetStorageTexture(input, renderTexture));
 
         shader.Dispose();
-        Assert.Throws<ObjectDisposedException>(() => shader.SetTexture("source", TextureRef.Empty));
+        Assert.Throws<ObjectDisposedException>(() => shader.SetTexture(input, TextureRef.Empty));
         Assert.Throws<ObjectDisposedException>(() =>
-            shader.SetStorageTexture("target", RuntimeRenderTexture.WrapBorrowed(1))
+            shader.SetStorageTexture(input, RuntimeRenderTexture.WrapBorrowed(1))
         );
     }
 
@@ -41,6 +38,9 @@ public sealed class ComputeShaderTextureBindingTests
                 "acacia_test_world_drain_dropped_handles",
                 "acacia_test_compute_shader_install",
                 "acacia_test_compute_render_texture_create",
+                "acacia_compute_shader_kernel",
+                "acacia_compute_shader_input",
+                "acacia_compute_shader_last_error",
                 "acacia_compute_shader_set_texture",
                 "acacia_compute_shader_set_storage_texture",
                 "acacia_compute_shader_dispatch",
@@ -63,9 +63,19 @@ public sealed class ComputeShaderTextureBindingTests
             Assert.NotEqual(0UL, shaderHandle);
             var shader = ComputeShader.WrapBorrowed(shaderHandle);
 
-            // Rule 3: dispatching before bindings are set is refused at queue time.
-            var missingSource = Assert.Throws<InvalidOperationException>(() => shader.Dispatch(0, 1, 1, 1));
-            Assert.Contains("missing texture binding 'source'", missingSource.Message, StringComparison.Ordinal);
+            ComputeKernel main = shader.Kernel("main");
+            ComputeInput source = shader.Input("source");
+            ComputeInput target = shader.Input("target");
+            Assert.Contains("'missing'", Refuses(ComputeShaderError.KernelNotFound, () => shader.Kernel("missing")));
+            Assert.Contains("'missing'", Refuses(ComputeShaderError.InputNotFound, () => shader.Input("missing")));
+
+            // Handles of no shader, as a default one is, and of another shader are refused.
+            Refuses(ComputeShaderError.ForeignKernel, () => shader.Dispatch(default, 1, 1, 1));
+            Refuses(ComputeShaderError.ForeignInput, () => shader.SetInt(default, 1));
+            Refuses(ComputeShaderError.ForeignInput, () => shader.SetInt(new ComputeInput(1, source.Slot), 1));
+
+            // Dispatching before the inputs are set is refused at queue time.
+            Assert.Contains("'source'", Refuses(ComputeShaderError.InputNotSet, () => shader.Dispatch(main, 1, 1, 1)));
 
             using var runtimeTex = new RuntimeTexture(4, 4, TextureFormat.Rgba8Unorm);
             using var rgba16Rt = new RuntimeRenderTexture(4, 4, TextureFormat.Rgba16Float);
@@ -78,67 +88,60 @@ public sealed class ComputeShaderTextureBindingTests
             var msaaRt = RuntimeRenderTexture.WrapBorrowed(msaaHandle);
 
             // SetTexture accepts every TextureRef kind, including implicit conversions from RuntimeTexture.
-            shader.SetTexture("source", runtimeTex);
-            shader.SetTexture("source", rgba32Rt);
-            shader.SetTexture("source", AssetRef<TextureAsset>.From(TextureAssetId));
-            shader.SetTexture("source", AssetRef<RenderTextureAsset>.From(TextureAssetId));
-            shader.SetTexture("source", runtimeTex);
+            shader.SetTexture(source, runtimeTex);
+            shader.SetTexture(source, rgba32Rt);
+            shader.SetTexture(source, AssetRef<TextureAsset>.From(TextureAssetId));
+            shader.SetTexture(source, AssetRef<RenderTextureAsset>.From(TextureAssetId));
+            shader.SetTexture(source, runtimeTex);
 
-            // Rule 3: storage texture is still missing.
-            var missingTarget = Assert.Throws<InvalidOperationException>(() => shader.Dispatch(0, 1, 1, 1));
-            Assert.Contains(
-                "missing storage texture binding 'target'",
-                missingTarget.Message,
-                StringComparison.Ordinal
+            Assert.Contains("'target'", Refuses(ComputeShaderError.InputNotSet, () => shader.Dispatch(main, 1, 1, 1)));
+
+            shader.SetStorageTexture(target, rgba16Rt);
+            shader.Dispatch(main, 1, 1, 1);
+
+            // The workgroup counts of an indirect dispatch come from any buffer.
+            var args = new ComputeBuffer(4, sizeof(uint));
+            shader.DispatchIndirect(main, args, sizeof(uint));
+            Refuses(ComputeShaderError.MisalignedIndirectOffset, () => shader.DispatchIndirect(main, args, 2));
+            Refuses(ComputeShaderError.IndirectArgumentsOutOfRange, () => shader.DispatchIndirect(main, args, 8));
+
+            Refuses(ComputeShaderError.InputTypeMismatch, () => shader.SetTexture(target, runtimeTex));
+            Refuses(ComputeShaderError.InputTypeMismatch, () => shader.SetFloat(source, 1f));
+            Refuses(ComputeShaderError.InputTypeMismatch, () => shader.SetBuffer(source, args));
+            Refuses(ComputeShaderError.InputTypeMismatch, () => shader.SetStorageTexture(source, rgba16Rt));
+            Refuses(ComputeShaderError.NilTexture, () => shader.SetTexture(source, TextureRef.Empty));
+
+            string wrongFormat = Refuses(ComputeShaderError.StorageFormatMismatch, () =>
+                shader.SetStorageTexture(target, rgba32Rt)
             );
-
-            // Valid storage texture binding allows Dispatch.
-            shader.SetStorageTexture("target", rgba16Rt);
-            shader.Dispatch(0, 1, 1, 1);
-
-            // Rule 2 refusals on SetTexture: storage name and nil TextureRef.
-            var notTexture = Assert.Throws<InvalidOperationException>(() => shader.SetTexture("target", runtimeTex));
-            Assert.Contains("no sampled texture binding 'target'", notTexture.Message, StringComparison.Ordinal);
-
-            var nilTexture = Assert.Throws<InvalidOperationException>(() =>
-                shader.SetTexture("source", TextureRef.Empty)
-            );
-            Assert.Contains("cannot be nil", nilTexture.Message, StringComparison.Ordinal);
-
-            // Rule 2 refusals on SetStorageTexture: sampled name, format mismatch, multisampled, dead handle.
-            var notStorage = Assert.Throws<InvalidOperationException>(() =>
-                shader.SetStorageTexture("source", rgba16Rt)
-            );
-            Assert.Contains("no storage texture binding 'source'", notStorage.Message, StringComparison.Ordinal);
-
-            var wrongFormat = Assert.Throws<InvalidOperationException>(() =>
-                shader.SetStorageTexture("target", rgba32Rt)
-            );
-            Assert.Contains("Rgba16Float", wrongFormat.Message, StringComparison.Ordinal);
-            Assert.Contains("Rgba32Float", wrongFormat.Message, StringComparison.Ordinal);
-
-            var multisampled = Assert.Throws<InvalidOperationException>(() =>
-                shader.SetStorageTexture("target", msaaRt)
-            );
-            Assert.Contains("single-sample", multisampled.Message, StringComparison.Ordinal);
-
+            Assert.Contains("Rgba16Float", wrongFormat, StringComparison.Ordinal);
+            Assert.Contains("Rgba32Float", wrongFormat, StringComparison.Ordinal);
+            Refuses(ComputeShaderError.MultisampledStorageTexture, () => shader.SetStorageTexture(target, msaaRt));
             var deadRt = RuntimeRenderTexture.WrapBorrowed(0x0000_0001_FFFF_FFFFUL);
-            var invalidRt = Assert.Throws<InvalidOperationException>(() => shader.SetStorageTexture("target", deadRt));
-            Assert.Contains("invalid render texture handle", invalidRt.Message, StringComparison.Ordinal);
+            Refuses(ComputeShaderError.InvalidRenderTexture, () => shader.SetStorageTexture(target, deadRt));
 
             // Every refused write kept the prior valid bindings intact.
-            shader.Dispatch(0, 1, 1, 1);
+            shader.Dispatch(main, 1, 1, 1);
 
-            // Destroying the shader releases it at frame end; then both setters refuse the dead shader handle.
+            // Destroying the shader and the buffer releases them at frame end, and then calls refuse the dead handles.
+            var borrowedArgs = ComputeBuffer.WrapBorrowed(args.Handle, args.Count, args.Stride);
+            args.Dispose();
+            Assert.Equal(StatusCode.Ok, NativeTestFixtures.acacia_test_world_drain_dropped_handles());
+            Refuses(ComputeShaderError.InvalidIndirectBuffer, () => shader.DispatchIndirect(main, borrowedArgs));
+            Assert.Equal(
+                ComputeBufferError.InvalidBufferHandle,
+                Assert.Throws<ComputeBufferException>(() => borrowedArgs.SetData<uint>(new uint[4])).Error
+            );
+            Assert.Equal(
+                ReadbackError.SourceDestroyed,
+                Assert.Throws<ReadbackException>(() => borrowedArgs.GetData<uint>(new uint[4])).Error
+            );
             Assert.Equal(StatusCode.Ok, NativeMethods.acacia_compute_shader_destroy(shaderHandle));
             Assert.Equal(StatusCode.Ok, NativeTestFixtures.acacia_test_world_drain_dropped_handles());
-            var deadShaderTex = Assert.Throws<InvalidOperationException>(() => shader.SetTexture("source", runtimeTex));
-            Assert.Contains("invalid compute shader handle", deadShaderTex.Message, StringComparison.Ordinal);
-
-            var deadShaderStorage = Assert.Throws<InvalidOperationException>(() =>
-                shader.SetStorageTexture("target", rgba16Rt)
-            );
-            Assert.Contains("invalid compute shader handle", deadShaderStorage.Message, StringComparison.Ordinal);
+            Refuses(ComputeShaderError.InvalidShaderHandle, () => shader.Kernel("main"));
+            Refuses(ComputeShaderError.InvalidShaderHandle, () => shader.SetTexture(source, runtimeTex));
+            Refuses(ComputeShaderError.InvalidShaderHandle, () => shader.SetStorageTexture(target, rgba16Rt));
+            Refuses(ComputeShaderError.InvalidShaderHandle, () => shader.Dispatch(main, 1, 1, 1));
         }
         finally
         {
@@ -181,7 +184,7 @@ public sealed class ComputeShaderTextureBindingTests
         try
         {
             byte[] expectedBuffer = [11, 22, 33, 44, 55];
-            var buffer = new ComputeBuffer(expectedBuffer.Length, 1, ComputeBufferType.Raw);
+            var buffer = new ComputeBuffer(expectedBuffer.Length, 1);
             ulong rawBufferHandle = buffer.Handle;
             buffer.SetData<byte>(expectedBuffer);
             using var bufferReadback = AsyncGpuReadback.Request(buffer);
@@ -205,6 +208,10 @@ public sealed class ComputeShaderTextureBindingTests
                 }
             }
             using var textureReadback = AsyncGpuReadback.Request(renderTexture);
+            Assert.Equal(
+                ReadbackError.NotReady,
+                Assert.Throws<ReadbackException>(() => textureReadback.GetData<byte>(new byte[16])).Error
+            );
             renderTexture.Dispose();
 
             byte stepFlag = unrendered ? (byte)1 : (byte)0;
@@ -213,17 +220,20 @@ public sealed class ComputeShaderTextureBindingTests
             WaitUntilFinished(bufferReadback);
             WaitUntilFinished(textureReadback);
 
-            Assert.False(bufferReadback.HasError);
+            Assert.Null(bufferReadback.Error);
             Assert.True(bufferReadback.Done);
             byte[] actualBuffer = new byte[expectedBuffer.Length];
             Assert.Equal(expectedBuffer.Length, bufferReadback.GetData<byte>(actualBuffer));
             Assert.Equal(expectedBuffer, actualBuffer);
 
-            Assert.False(textureReadback.HasError);
+            Assert.Null(textureReadback.Error);
             Assert.True(textureReadback.Done);
             byte[] actualPixels = new byte[expectedPixels.Length];
             Assert.Equal(expectedPixels.Length, textureReadback.GetData<byte>(actualPixels));
             Assert.Equal(expectedPixels, actualPixels);
+            List<int> pixels = [1, 2, 3, 4, 5];
+            Assert.Equal(4, textureReadback.GetData(pixels));
+            Assert.Equal(4, pixels.Count);
 
             unsafe
             {
@@ -245,10 +255,18 @@ public sealed class ComputeShaderTextureBindingTests
         }
     }
 
+    /// <summary>Checks that <paramref name="call"/> fails for that reason, and gives its message.</summary>
+    private static string Refuses(ComputeShaderError error, Action call)
+    {
+        var failure = Assert.Throws<ComputeShaderException>(call);
+        Assert.Equal(error, failure.Error);
+        return failure.Message;
+    }
+
     private static void WaitUntilFinished(GpuReadbackRequest request)
     {
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
-        while (!request.Done && !request.HasError && DateTime.UtcNow < deadline)
+        while (!request.Done && request.Error is null && DateTime.UtcNow < deadline)
             Thread.Sleep(1);
     }
 }

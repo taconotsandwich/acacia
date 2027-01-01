@@ -13,8 +13,8 @@ use crate::device::GpuDevice;
 use crate::runtime_render_texture::{RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry};
 use crate::texture_store::TextureStore;
 
-use super::TextureCopy;
 use super::registry::{ReadbackEntry, ReadbackHandle, ReadbackRegistry, ReadbackStatus, poll_pending_request};
+use super::{ReadbackError, TextureCopy};
 
 struct SharedReadback {
     gpu: Option<GpuDevice>,
@@ -44,34 +44,31 @@ impl GpuReadbackRequest {
         self.poll_status() == ReadbackStatus::Done
     }
 
-    /// Poll the underlying GPU device and worker thread, returning `true` when
-    /// the readback failed.
-    pub fn has_error(&self) -> bool {
-        self.poll_status() == ReadbackStatus::Error
-    }
-
-    /// The tightly packed readback bytes once [`Self::done`] is `true`, or
-    /// `None` while the request is pending or failed.
-    pub fn get_data(&self) -> Option<impl Iterator<Item = u8>> {
-        self.with_data(<[u8]>::to_vec).map(Vec::into_iter)
-    }
-
-    /// Clear `out` and fill it with the readback bytes once [`Self::done`] is
-    /// `true`. Returns whether there were bytes; `out` stays empty while the
-    /// request is pending or failed.
-    pub fn get_data_into(&self, out: &mut Vec<u8>) -> bool {
-        out.clear();
-        self.with_data(|data| out.extend_from_slice(data)).is_some()
-    }
-
-    /// Poll the request and run `read` on its bytes once it is done.
-    fn with_data<R>(&self, read: impl FnOnce(&[u8]) -> R) -> Option<R> {
-        let shared = self.polled_shared();
-        if shared.entry.status == ReadbackStatus::Done {
-            shared.entry.data.as_deref().map(read)
-        } else {
-            None
+    /// Poll the underlying GPU device and worker thread, returning why the
+    /// readback failed, or `None` while it is pending and once it is done.
+    pub fn error(&self) -> Option<ReadbackError> {
+        match self.poll_status() {
+            ReadbackStatus::Failed(error) => Some(error),
+            ReadbackStatus::Pending | ReadbackStatus::Done => None,
         }
+    }
+
+    /// The tightly packed readback bytes once [`Self::done`] is `true`. Fails
+    /// with [`ReadbackError::NotReady`] while the request is pending and with
+    /// [`Self::error`] once it has failed.
+    pub fn get_data(&self) -> Result<Vec<u8>, ReadbackError> {
+        self.polled_shared().entry.bytes().map(<[u8]>::to_vec)
+    }
+
+    /// Clear `out`, fill it with the bytes [`Self::get_data`] gives, and
+    /// return how many there are. `out` stays as it was when there are none
+    /// to give.
+    pub fn get_data_into(&self, out: &mut Vec<u8>) -> Result<usize, ReadbackError> {
+        let shared = self.polled_shared();
+        let data = shared.entry.bytes()?;
+        out.clear();
+        out.extend_from_slice(data);
+        Ok(data.len())
     }
 
     fn poll_status(&self) -> ReadbackStatus {
@@ -194,12 +191,12 @@ pub fn execute_texture_readbacks(
                 );
                 let mut shared = request.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
                 match started {
-                    Some((gpu, entry)) => {
+                    Ok((gpu, entry)) => {
                         shared.gpu = Some(gpu);
                         shared.entry = entry;
                     }
-                    None => {
-                        shared.entry.status = ReadbackStatus::Error;
+                    Err(error) => {
+                        shared.entry.status = ReadbackStatus::Failed(error);
                     }
                 }
             }
@@ -216,11 +213,11 @@ pub fn execute_texture_readbacks(
                     gpu,
                     textures,
                 ) {
-                    Some((gpu, entry)) => {
+                    Ok((gpu, entry)) => {
                         let _ = readbacks.attach_entry(handle, &gpu, entry);
                     }
-                    None => {
-                        let _ = readbacks.fail(handle);
+                    Err(error) => {
+                        let _ = readbacks.fail(handle, error);
                     }
                 }
             }
@@ -322,12 +319,12 @@ pub fn execute_buffer_readbacks(
                 let started = prepare_and_start_buffer_copy(compute_buffers, pending.buffer, gpu, buffers);
                 let mut shared = request.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
                 match started {
-                    Some((gpu, entry)) => {
+                    Ok((gpu, entry)) => {
                         shared.gpu = Some(gpu);
                         shared.entry = entry;
                     }
-                    None => {
-                        shared.entry.status = ReadbackStatus::Error;
+                    Err(error) => {
+                        shared.entry.status = ReadbackStatus::Failed(error);
                     }
                 }
             }
@@ -339,11 +336,11 @@ pub fn execute_buffer_readbacks(
                     continue;
                 }
                 match prepare_and_start_buffer_copy(compute_buffers, pending.buffer, gpu, buffers) {
-                    Some((gpu, entry)) => {
+                    Ok((gpu, entry)) => {
                         let _ = readbacks.attach_entry(handle, &gpu, entry);
                     }
-                    None => {
-                        let _ = readbacks.fail(handle);
+                    Err(error) => {
+                        let _ = readbacks.fail(handle, error);
                     }
                 }
             }
@@ -357,11 +354,34 @@ fn prepare_and_start_buffer_copy(
     handle: ComputeBufferHandle,
     gpu: &GpuDevice,
     buffers: &mut BufferStore,
-) -> Option<(GpuDevice, ReadbackEntry)> {
-    let gpu_buffer = compute_buffers.ensure_gpu_buffer(handle, gpu, buffers)?;
-    let size = compute_buffers.get(handle)?.data.len() as u64;
-    let source = buffers.get(gpu_buffer).ok()?;
-    Some((gpu.clone(), ReadbackEntry::from_buffer_read(gpu, source, size)))
+) -> Result<(GpuDevice, ReadbackEntry), ReadbackError> {
+    let size = compute_buffers
+        .get(handle)
+        .ok_or(ReadbackError::SourceDestroyed)?
+        .data
+        .len() as u64;
+    let gpu_buffer = compute_buffers
+        .ensure_gpu_buffer(handle, gpu, buffers)
+        .ok_or(ReadbackError::GpuFailure)?;
+    let source = buffers.get(gpu_buffer).map_err(|_| ReadbackError::GpuFailure)?;
+    Ok((gpu.clone(), ReadbackEntry::from_buffer_read(gpu, source, size)))
+}
+
+/// Checks that the color texture of `source` can be read back, and returns the
+/// bytes its tightly packed rows hold. The host checks this when it submits
+/// the copy, and a caller that wants to know at once before it queues one.
+pub fn check_texture_readback(source: &RuntimeRenderTextureEntry) -> Result<usize, ReadbackError> {
+    if source.state.sample_count != 1 {
+        return Err(ReadbackError::MultisampledTexture);
+    }
+    if !source.format.supports_render_texture() {
+        return Err(ReadbackError::UnsupportedFormat);
+    }
+    (source.width as usize)
+        .checked_mul(source.height as usize)
+        .and_then(|pixels| pixels.checked_mul(source.format.bytes_per_pixel()))
+        .filter(|&bytes| bytes > 0 && i32::try_from(bytes).is_ok())
+        .ok_or(ReadbackError::UnsupportedSize)
 }
 
 fn prepare_and_start_runtime_render_texture_copy(
@@ -369,33 +389,31 @@ fn prepare_and_start_runtime_render_texture_copy(
     handle: Handle<RuntimeRenderTextureEntry>,
     gpu: &GpuDevice,
     textures: &mut TextureStore,
-) -> Option<(GpuDevice, ReadbackEntry)> {
-    let source = runtime_render_textures.get(handle)?;
-    if source.width == 0
-        || source.height == 0
-        || source.state.sample_count != 1
-        || !source.format.supports_render_texture()
-    {
-        return None;
-    }
+) -> Result<(GpuDevice, ReadbackEntry), ReadbackError> {
+    let source = runtime_render_textures
+        .get(handle)
+        .ok_or(ReadbackError::SourceDestroyed)?;
+    check_texture_readback(source)?;
     if source.state.gpu_backing.is_none() {
-        runtime_render_textures.ensure_gpu_target(handle, gpu, textures)?;
+        runtime_render_textures
+            .ensure_gpu_target(handle, gpu, textures)
+            .ok_or(ReadbackError::GpuFailure)?;
     }
-    start_runtime_render_texture_copy(runtime_render_textures.get(handle)?)
+    let source = runtime_render_textures
+        .get(handle)
+        .ok_or(ReadbackError::SourceDestroyed)?;
+    start_runtime_render_texture_copy(source)
 }
 
-fn start_runtime_render_texture_copy(source: &RuntimeRenderTextureEntry) -> Option<(GpuDevice, ReadbackEntry)> {
-    if source.width == 0
-        || source.height == 0
-        || source.state.sample_count != 1
-        || !source.format.supports_render_texture()
-    {
-        return None;
-    }
-    let (gpu, texture) = source.state.gpu_backing.as_ref()?;
-    let bytes_per_pixel = u32::try_from(source.format.bytes_per_pixel()).ok()?;
-    let copy = TextureCopy::submit_with_bpp(gpu, texture, source.width, source.height, bytes_per_pixel).ok()?;
-    Some((gpu.clone(), ReadbackEntry::from_texture_copy(gpu, copy, false)))
+fn start_runtime_render_texture_copy(
+    source: &RuntimeRenderTextureEntry,
+) -> Result<(GpuDevice, ReadbackEntry), ReadbackError> {
+    let (gpu, texture) = source.state.gpu_backing.as_ref().ok_or(ReadbackError::GpuFailure)?;
+    let bytes_per_pixel =
+        u32::try_from(source.format.bytes_per_pixel()).map_err(|_| ReadbackError::UnsupportedFormat)?;
+    let copy = TextureCopy::submit_with_bpp(gpu, texture, source.width, source.height, bytes_per_pixel)
+        .map_err(|_| ReadbackError::GpuFailure)?;
+    Ok((gpu.clone(), ReadbackEntry::from_texture_copy(gpu, copy, false)))
 }
 
 #[cfg(test)]

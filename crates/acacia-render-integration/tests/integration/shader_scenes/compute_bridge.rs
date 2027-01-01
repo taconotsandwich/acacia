@@ -2,6 +2,7 @@
 //! to the kernel's storage texture bindings by name.
 
 use acacia_ecs::World;
+use acacia_gpu::engine::ComputeShaderRef;
 use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, ComputeShaderHandle, ComputeShaderRegistry, GpuDevice, GpuTextureId,
     PipelineCache, RuntimeRenderTextureRegistry, SamplerCache, ShaderModuleStore, TextureFormat, TexturePool,
@@ -27,6 +28,15 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     textureStore(mask, vec2<i32>(id.xy), vec4<f32>(index + 100.0, 0.0, 0.0, 1.0));
 }
 ";
+
+/// A shader of the registry, as the script type that owns one names it.
+struct Shader(ComputeShaderHandle);
+
+impl ComputeShaderRef for Shader {
+    fn compute_shader_bits(&self) -> u64 {
+        self.0.value()
+    }
+}
 
 fn written(offset: f32) -> Vec<f32> {
     (0..SIDE * SIDE).map(|index| index as f32 + offset).collect()
@@ -85,13 +95,18 @@ fn run_graph(
     }
     rhi.set_output(writes[0].0);
     let mut graph = wrap_rhi_graph(rhi, Some(world));
+    let kernel = world
+        .resource::<ComputeShaderRegistry>()
+        .kernel(shader, "main")
+        .unwrap();
+    let desc = ComputeDispatchDesc::new(&Shader(shader), kernel, 1, 1, 1);
     let handles: Vec<_> = writes.iter().map(|(name, _)| graph.texture(name).unwrap()).collect();
     graph
         .add_compute_pass("storage", |pass| {
             for &handle in &handles {
                 pass.write_texture(handle)?;
             }
-            pass.dispatch(ComputeDispatchDesc::new(shader.value(), "main", 1, 1, 1))
+            pass.dispatch(desc)
         })
         .unwrap();
     unwrap_rhi_graph(graph)
@@ -141,8 +156,9 @@ fn a_storage_texture_no_write_names_takes_the_script_render_texture() {
         .ensure_gpu_target(image, &gpu, &mut textures)
         .unwrap()
         .color_texture;
+    let image_input = shaders.input(shader, "image").unwrap();
     assert_eq!(
-        shaders.set_storage_texture_binding(shader, "image", image, TextureFormat::R32Float, 1),
+        shaders.set_storage_texture_binding(shader, image_input, Some((image, TextureFormat::R32Float, 1))),
         Ok(())
     );
     let world = bridge_world(modules, shaders, images);
@@ -212,11 +228,19 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         .create(SIDE, SIDE, TextureFormat::R32Float)
         .unwrap();
     let asset_ref = texture_ref_from_parts(TextureRefParts::Texture(id));
+    let (kernel, src_input, dst_input) = {
+        let shaders = app.world.resource::<ComputeShaderRegistry>();
+        (
+            shaders.kernel(shader, "main").unwrap(),
+            shaders.input(shader, "src").unwrap(),
+            shaders.input(shader, "dst").unwrap(),
+        )
+    };
     {
         let mut shaders = app.world.resource_mut::<ComputeShaderRegistry>();
-        assert_eq!(shaders.set_texture_binding(shader, "src", asset_ref), Ok(()));
+        assert_eq!(shaders.set_texture_binding(shader, src_input, asset_ref), Ok(()));
         assert_eq!(
-            shaders.set_storage_texture_binding(shader, "dst", output, TextureFormat::R32Float, 1),
+            shaders.set_storage_texture_binding(shader, dst_input, Some((output, TextureFormat::R32Float, 1))),
             Ok(())
         );
     }
@@ -258,7 +282,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         .load_from_bytes::<Texture>(id, &make_atex(10));
     app.world.resource_mut::<ComputeDispatchQueue>().push(PendingDispatch {
         shader_handle: shader,
-        kernel_index: 0,
+        kernel,
         size: ComputeDispatchSize::Groups([1, 1, 1]),
     });
     app.update();
@@ -308,14 +332,14 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     assert_eq!(
         app.world.resource_mut::<ComputeShaderRegistry>().set_texture_binding(
             shader,
-            "src",
+            src_input,
             texture_ref_from_parts(TextureRefParts::Texture(second_id))
         ),
         Ok(())
     );
     app.world.resource_mut::<ComputeDispatchQueue>().push(PendingDispatch {
         shader_handle: shader,
-        kernel_index: 0,
+        kernel,
         size: ComputeDispatchSize::Groups([1, 1, 1]),
     });
     app.update();
@@ -343,4 +367,122 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         .push(shader);
     app.update();
     assert!(app.world.resource::<TextureStore>().texture(second_uploaded).is_err());
+}
+
+#[test]
+fn a_live_shader_runs_the_next_version_of_its_asset_with_the_handles_and_inputs_it_had() {
+    use std::sync::Arc;
+
+    use acacia_app::App;
+    use acacia_core::AssetId;
+    use acacia_gpu::{ComputeDispatchQueue, ComputeDispatchSize, GpuComputePlugin, GpuPlugin, PendingDispatch};
+    use acacia_loader::AssetServer;
+    use acacia_node::ScenePreparers;
+    use acacia_runtime::compute_bridge::install_compute_shader_reload;
+    use acacia_shader::engine::{encode_shader, shader_compute_package};
+    use acacia_shader::{Shader, ShaderLoader, ShaderVariantCache};
+
+    use crate::compute_kernel::compute_library;
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let source = |offset: &str| {
+        format!(
+            "
+var image: texture_storage_2d<r32float, write>;
+
+@compute @workgroup_size(4, 4, 1)
+fn main(@builtin(global_invocation_id) id: vec3<u32>) {{
+    let index = f32(id.x + 4u * id.y);
+    textureStore(image, vec2<i32>(id.xy), vec4<f32>(index + {offset}, 0.0, 0.0, 1.0));
+}}
+"
+        )
+    };
+    let (first, asset) = compute_library(&gpu, &source("0.5"));
+    let package = shader_compute_package(&asset, &first).unwrap();
+
+    let mut app = App::new();
+    GpuPlugin::insert_device(&mut app, gpu.clone());
+    app.add_plugin(GpuComputePlugin);
+    install_compute_shader_reload(&mut app.world);
+    app.add_resource(ShaderVariantCache::new(Arc::new(first)));
+    let id = AssetId::new();
+    let mut server = AssetServer::new();
+    server.register_loader(ShaderLoader);
+    let _loaded = server.load_from_bytes::<Shader>(id, &encode_shader(&asset).unwrap());
+    app.add_resource(server);
+
+    let shader = app
+        .world
+        .resource_scope::<ComputeShaderRegistry, _>(|world, mut shaders| {
+            let mut modules = world.resource_mut::<ShaderModuleStore>();
+            let shader = shaders.load_package(package, &gpu, &mut modules).unwrap();
+            shaders.set_source(shader, id);
+            shader
+        })
+        .unwrap();
+    let output = app
+        .world
+        .resource_mut::<RuntimeRenderTextureRegistry>()
+        .create(SIDE, SIDE, TextureFormat::R32Float)
+        .unwrap();
+    let kernel = {
+        let mut shaders = app.world.resource_mut::<ComputeShaderRegistry>();
+        let image = shaders.input(shader, "image").unwrap();
+        assert_eq!(
+            shaders.set_storage_texture_binding(shader, image, Some((output, TextureFormat::R32Float, 1))),
+            Ok(())
+        );
+        shaders.kernel(shader, "main").unwrap()
+    };
+    let run = |app: &mut App| {
+        app.world.resource_mut::<ComputeDispatchQueue>().push(PendingDispatch {
+            shader_handle: shader,
+            kernel,
+            size: ComputeDispatchSize::Groups([1, 1, 1]),
+        });
+        app.update();
+        let color = acacia_gpu::engine::RuntimeRenderTextureState::of(
+            app.world
+                .resource::<RuntimeRenderTextureRegistry>()
+                .get(output)
+                .unwrap(),
+        )
+        .color_texture
+        .unwrap();
+        texels(&gpu, &app.world.resource::<TextureStore>(), color)
+    };
+    let module = |app: &App| {
+        app.world
+            .resource::<ComputeShaderRegistry>()
+            .get(shader)
+            .unwrap()
+            .module
+    };
+    assert_eq!(run(&mut app), written(0.5));
+
+    let loaded = module(&app);
+    ScenePreparers::prepare(&mut app.world).unwrap();
+    assert_eq!(module(&app), loaded, "the same package is not loaded again");
+
+    let (second, _) = compute_library(&gpu, &source("100.0"));
+    app.world
+        .resource_mut::<ShaderVariantCache>()
+        .replace_library(Arc::new(second), None, None);
+    ScenePreparers::prepare(&mut app.world).unwrap();
+    assert_eq!(run(&mut app), written(100.0));
+
+    app.world.resource_mut::<ShaderVariantCache>().replace_library(
+        Arc::new(acacia_shader::ShaderLibrary::new()),
+        None,
+        None,
+    );
+    ScenePreparers::prepare(&mut app.world).unwrap();
+    assert_eq!(
+        run(&mut app),
+        written(100.0),
+        "a shader without a next package keeps its own"
+    );
 }

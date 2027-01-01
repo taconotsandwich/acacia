@@ -7,8 +7,9 @@ public sealed partial class SaveThumbnail
     /// <summary>
     /// Capture the next frame rendered to the screen as a thumbnail that fits
     /// <paramref name="maxWidth"/> by <paramref name="maxHeight"/>, its aspect kept. The await
-    /// finishes on a later frame, once the capture is read back, and throws when the screen's
-    /// frames cannot be captured. A cancelled token stops the awaiting code from resuming.
+    /// finishes on a later frame, once the capture is read back, and throws a
+    /// <see cref="ReadbackException"/> when the screen's frames cannot be captured. A cancelled
+    /// token stops the awaiting code from resuming.
     /// </summary>
     [NoRustTwin("Rust scripts reach no screen capture to take a thumbnail from.")]
     public static AcaciaAwaitable<SaveThumbnail> CaptureAsync(
@@ -22,7 +23,7 @@ public sealed partial class SaveThumbnail
         cancellationToken.ThrowIfCancellationRequested();
         ScreenCaptureRequest request = ScreenCapture.Request();
         var continuation = new PredicateValueContinuation<SaveThumbnail>(
-            () => request.Done || request.HasError,
+            () => request.Done || request.Error is not null,
             () => Take(request, maxWidth, maxHeight)
         );
         ContinuationScheduler.Add(continuation.CreatePending(cancellationToken));
@@ -33,9 +34,8 @@ public sealed partial class SaveThumbnail
     {
         using (request)
         {
-            if (!request.Done)
-                throw new InvalidOperationException("The screen capture for a save thumbnail failed.");
-            return Fit(request.Width, request.Height, request.GetPixels(), maxWidth, maxHeight);
+            byte[] pixels = request.GetPixels();
+            return Fit(request.Width, request.Height, pixels, maxWidth, maxHeight);
         }
     }
 }

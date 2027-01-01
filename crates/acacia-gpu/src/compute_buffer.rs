@@ -13,15 +13,12 @@ use crate::slot_map::SlotMap;
 /// that aborts the process.
 pub const MAX_COMPUTE_BUFFER_BYTES: usize = i32::MAX as usize;
 
-/// Buffer type for compute buffers.
-#[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum ComputeBufferType {
-    Default = 0,
-    IndirectArguments = 1,
-    Raw = 2,
-}
+/// What the GPU may do with a compute buffer. Every one can hold the workgroup
+/// counts of an indirect dispatch.
+const COMPUTE_BUFFER_USAGE: BufferUsages = BufferUsages::STORAGE
+    .union(BufferUsages::INDIRECT)
+    .union(BufferUsages::COPY_DST)
+    .union(BufferUsages::COPY_SRC);
 
 /// A compute buffer entry with CPU-side data and optional GPU backing.
 pub struct ComputeBufferEntry {
@@ -31,8 +28,6 @@ pub struct ComputeBufferEntry {
     pub count: u32,
     /// Bytes per element.
     pub stride: u32,
-    /// Buffer type.
-    pub buffer_type: ComputeBufferType,
     /// GPU-side buffer, created lazily.
     pub gpu_buffer: Option<GpuBufferId>,
     /// True when CPU data has been modified but GPU buffer has not been updated.
@@ -42,6 +37,16 @@ pub struct ComputeBufferEntry {
 pub type ComputeBufferHandle = Handle<ComputeBufferEntry>;
 
 static FINALIZERS: FinalizerRouter<ComputeBufferEntry> = FinalizerRouter::new();
+
+/// Why a compute buffer does not take the data it is given.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum ComputeDataError {
+    #[error("invalid compute buffer handle")]
+    InvalidBufferHandle,
+
+    #[error("the compute buffer holds {expected} bytes, and the data is {found}")]
+    DataLengthMismatch { expected: usize, found: usize },
+}
 
 /// Registry for compute buffers, backed by a generational slot map.
 pub struct ComputeBufferRegistry {
@@ -63,7 +68,7 @@ impl ComputeBufferRegistry {
     /// Create a new compute buffer with `count` elements of `stride` bytes each.
     /// Returns `None` if count or stride is zero, or if the buffer would hold
     /// more than [`MAX_COMPUTE_BUFFER_BYTES`].
-    pub fn create(&mut self, count: u32, stride: u32, buffer_type: ComputeBufferType) -> Option<ComputeBufferHandle> {
+    pub fn create(&mut self, count: u32, stride: u32) -> Option<ComputeBufferHandle> {
         if count == 0 || stride == 0 {
             return None;
         }
@@ -74,7 +79,6 @@ impl ComputeBufferRegistry {
             data: vec![0u8; size],
             count,
             stride,
-            buffer_type,
             gpu_buffer: None,
             dirty: false,
         };
@@ -118,7 +122,6 @@ impl ComputeBufferRegistry {
         buffers: &mut BufferStore,
     ) -> Option<GpuBufferId> {
         let entry = self.buffers.get_mut(handle).ok()?;
-        let usage = compute_buffer_usage(entry.buffer_type);
         match entry.gpu_buffer {
             Some(gpu_buffer) => {
                 if entry.dirty {
@@ -130,7 +133,7 @@ impl ComputeBufferRegistry {
             }
             None => {
                 let upload = padded_copy_data(&entry.data);
-                let gpu_buffer = buffers.create_init(gpu, "compute_buffer", &upload, usage);
+                let gpu_buffer = buffers.create_init(gpu, "compute_buffer", &upload, COMPUTE_BUFFER_USAGE);
                 entry.gpu_buffer = Some(gpu_buffer);
                 entry.dirty = false;
                 Some(gpu_buffer)
@@ -162,21 +165,23 @@ impl ComputeBufferRegistry {
         Ok(true)
     }
 
-    /// Set the CPU-side data of a compute buffer. The data length must match
-    /// `count * stride`. Returns `false` if the handle is invalid or the data
-    /// length does not match.
-    pub fn set_data(&mut self, handle: ComputeBufferHandle, data: &[u8]) -> bool {
-        let entry = match self.buffers.get_mut(handle) {
-            Ok(e) => e,
-            Err(_) => return false,
-        };
-        let expected = (entry.count as usize) * (entry.stride as usize);
+    /// Set the CPU-side data of a compute buffer, which must be
+    /// `count * stride` bytes.
+    pub fn set_data(&mut self, handle: ComputeBufferHandle, data: &[u8]) -> Result<(), ComputeDataError> {
+        let entry = self
+            .buffers
+            .get_mut(handle)
+            .map_err(|_| ComputeDataError::InvalidBufferHandle)?;
+        let expected = entry.data.len();
         if data.len() != expected {
-            return false;
+            return Err(ComputeDataError::DataLengthMismatch {
+                expected,
+                found: data.len(),
+            });
         }
         entry.data.copy_from_slice(data);
         entry.dirty = true;
-        true
+        Ok(())
     }
 
     /// Get the CPU-side data of a compute buffer.
@@ -200,14 +205,6 @@ impl Default for ComputeBufferRegistry {
     fn default() -> Self {
         Self::new()
     }
-}
-
-fn compute_buffer_usage(buffer_type: ComputeBufferType) -> BufferUsages {
-    let mut usage = BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC;
-    if buffer_type == ComputeBufferType::IndirectArguments {
-        usage |= BufferUsages::INDIRECT;
-    }
-    usage
 }
 
 fn align_copy_size(size: u64) -> u64 {

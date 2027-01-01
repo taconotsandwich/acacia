@@ -1,22 +1,24 @@
 mod bindings;
 pub mod dispatch;
+mod package;
+mod reload;
 
 use std::any::Any;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use acacia_core::TextureRef;
+use acacia_core::{AssetId, TextureRef};
 use acacia_ecs::Resource;
 use thiserror::Error;
 
-use acacia_rhi::{Handle, ShaderStage, TextureFormat as RhiTextureFormat, TextureSampleClass};
+use acacia_rhi::{Handle, TextureFormat as RhiTextureFormat};
 
-use crate::api::ShaderArtifactPackage;
 use crate::bind_group_store::BindGroupStore;
 use crate::buffer_store::BufferStore;
+use crate::compute_buffer::ComputeBufferHandle;
+use crate::compute_handle::{ComputeInput, ComputeKernel};
 use crate::device::GpuDevice;
 use crate::dropped_handles::{DroppedHandles, FinalizeOutcome, FinalizerRouter, RegisteredDroppedHandles};
-use crate::engine::texture_format_supports_storage;
 use crate::error::GpuError;
 use crate::handle::{GpuBindGroupLayoutId, GpuBufferId, GpuComputePipelineId, GpuShaderModuleId, GpuTextureId};
 use crate::pipeline_cache::PipelineCache;
@@ -26,14 +28,27 @@ use crate::slot_map::SlotMap;
 use crate::texture_format::TextureFormat;
 use crate::texture_store::TextureStore;
 
-use bindings::dispatch_error_key;
-pub use bindings::{ComputeBindingError, ComputeTextureBinding, check_set_storage_texture, check_set_texture};
+pub use bindings::{ComputeInputError, ComputeQueueError, ComputeTextureBinding};
+use bindings::{check_set_storage_texture, check_set_texture, dispatch_error_key};
+pub use package::{
+    ComputeKernelDescriptor, ComputeShaderMetadata, ComputeShaderPackage, ComputeShaderPackageError,
+    ComputeStorageBufferLayout, ComputeStorageTextureLayout, ComputeTextureLayout, ComputeUniformField,
+    ComputeUniformLayout,
+};
+pub use reload::ComputeShaderStores;
 
 /// Data for a loaded compute shader.
 pub struct ComputeShaderEntry {
     pub package: ComputeShaderPackage,
     pub module: Option<GpuShaderModuleId>,
-    pub kernels: Vec<ComputeKernel>,
+    /// The shader asset the package is from, if it is from one.
+    pub source: Option<AssetId>,
+    pub kernels: Vec<ComputeKernelEntry>,
+    /// The name each [`ComputeKernel`] slot stands for, in the order the
+    /// shader's packages brought them. A reload only adds names.
+    kernel_names: Vec<String>,
+    /// The name each [`ComputeInput`] slot stands for, kept the same way.
+    input_names: Vec<String>,
     /// Uniform buffer: name -> (offset, size) for scalar parameters.
     pub uniforms: HashMap<String, (usize, usize)>,
     /// CPU-side uniform data, flushed to GPU before dispatch.
@@ -62,38 +77,146 @@ pub struct ComputeShaderEntry {
     reported_errors: HashSet<(String, String)>,
 }
 
+impl ComputeShaderEntry {
+    fn new(package: ComputeShaderPackage, source: Option<AssetId>, module: Option<GpuShaderModuleId>) -> Self {
+        let metadata = package.metadata();
+        let kernels = metadata
+            .kernels()
+            .iter()
+            .map(|kernel| ComputeKernelEntry {
+                name: kernel.name.clone(),
+                workgroup_size: kernel.workgroup_size,
+                bindings: kernel.bindings.clone(),
+                bind_group_layout: None,
+                pipeline: None,
+            })
+            .collect();
+        let uniforms = metadata
+            .uniforms()
+            .iter()
+            .map(|field| (field.name.clone(), (field.offset, field.size)))
+            .collect();
+        let storage_buffer_layouts = metadata.storage_buffers().to_vec();
+        let uniform_layouts = metadata.uniform_buffers().to_vec();
+        let texture_layouts = metadata.textures().to_vec();
+        let storage_texture_layouts = metadata.storage_textures().to_vec();
+        let uniform_size = metadata.uniform_size();
+
+        let mut entry = Self {
+            package,
+            source,
+            module,
+            kernel_names: Vec::new(),
+            input_names: Vec::new(),
+            kernels,
+            uniforms,
+            uniform_data: vec![0u8; uniform_size],
+            buffer_bindings: HashMap::new(),
+            texture_bindings: HashMap::new(),
+            storage_texture_bindings: HashMap::new(),
+            storage_buffer_layouts,
+            uniform_layouts,
+            texture_layouts,
+            storage_texture_layouts,
+            uniform_dirty: uniform_size > 0,
+            uniform_buffer: None,
+            reported_errors: HashSet::new(),
+        };
+        entry.name_slots();
+        entry
+    }
+
+    /// Give every kernel and input of the package that has no slot one.
+    fn name_slots(&mut self) {
+        let metadata = self.package.metadata();
+        for kernel in metadata.kernels() {
+            add_name(&mut self.kernel_names, &kernel.name);
+        }
+        let fields = metadata.uniforms().iter().map(|field| &field.name);
+        let buffers = metadata.storage_buffers().iter().map(|layout| &layout.name);
+        let textures = metadata.textures().iter().map(|layout| &layout.name);
+        let storage_textures = metadata.storage_textures().iter().map(|layout| &layout.name);
+        for name in fields.chain(buffers).chain(textures).chain(storage_textures) {
+            add_name(&mut self.input_names, name);
+        }
+    }
+
+    /// Whether the package has an input named `name`.
+    fn has_input(&self, name: &str) -> bool {
+        self.uniforms.contains_key(name)
+            || self.storage_buffer_layouts.iter().any(|layout| layout.name == name)
+            || self.texture_layouts.iter().any(|layout| layout.name == name)
+            || self.storage_texture_layouts.iter().any(|layout| layout.name == name)
+    }
+
+    /// Write `bytes` at the start of uniform field `name`, which must hold at
+    /// least that many bytes inside the uniform data. `expected` says what
+    /// kind of input takes them.
+    fn write_uniform(&mut self, name: String, bytes: &[u8], expected: &'static str) -> Result<(), ComputeInputError> {
+        let field = self
+            .uniforms
+            .get(&name)
+            .filter(|&&(offset, size)| size >= bytes.len() && offset + bytes.len() <= self.uniform_data.len());
+        let Some(&(offset, _)) = field else {
+            return Err(ComputeInputError::InputTypeMismatch { name, expected });
+        };
+        self.uniform_data[offset..offset + bytes.len()].copy_from_slice(bytes);
+        self.uniform_dirty = true;
+        Ok(())
+    }
+
+    /// Destroy what the entry owns on the GPU, apart from resolved textures,
+    /// in each store given.
+    fn free_gpu_objects(
+        &self,
+        shader_modules: Option<&mut ShaderModuleStore>,
+        bind_groups: Option<&mut BindGroupStore>,
+        buffers: Option<&mut BufferStore>,
+        pipelines: Option<&mut PipelineCache>,
+    ) {
+        if let Some(module) = self.module {
+            if let Some(pipelines) = pipelines {
+                if let Some(shader_modules) = shader_modules.as_deref() {
+                    pipelines.invalidate_shader(&[module], shader_modules);
+                } else {
+                    pipelines.invalidate_shader_handles(&[module]);
+                }
+            }
+            if let Some(shader_modules) = shader_modules {
+                let _ = shader_modules.destroy(module);
+            }
+        }
+        if let Some(buffer_store) = buffers
+            && let Some(buffer) = self.uniform_buffer
+        {
+            let _ = buffer_store.destroy(buffer);
+        }
+        if let Some(bind_group_store) = bind_groups {
+            for kernel in &self.kernels {
+                if let Some(layout) = kernel.bind_group_layout {
+                    let _ = bind_group_store.destroy_layout(layout);
+                }
+            }
+        }
+    }
+}
+
+fn add_name(names: &mut Vec<String>, name: &str) {
+    if slot_of(names, name).is_none() {
+        names.push(name.to_string());
+    }
+}
+
+/// The slot of `name` among `names`.
+fn slot_of(names: &[String], name: &str) -> Option<u32> {
+    let slot = names.iter().position(|known| known == name)?;
+    u32::try_from(slot).ok()
+}
+
 pub type ComputeShaderHandle = Handle<ComputeShaderEntry>;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ComputeStorageBufferLayout {
-    pub name: String,
-    pub binding: u32,
-    pub read_only: bool,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ComputeUniformLayout {
-    pub name: String,
-    pub binding: u32,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ComputeTextureLayout {
-    pub name: String,
-    pub binding: u32,
-    pub sample_type: TextureSampleClass,
-}
-
-/// A write-only 2D storage texture binding: the dispatch binds a
-/// single-sample texture of exactly `format` to it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ComputeStorageTextureLayout {
-    pub name: String,
-    pub binding: u32,
-    pub format: TextureFormat,
-}
-
-pub struct ComputeKernel {
+/// A kernel of the loaded package with its GPU objects.
+pub struct ComputeKernelEntry {
     pub name: String,
     pub workgroup_size: [u32; 3],
     pub bindings: Vec<u32>,
@@ -103,179 +226,15 @@ pub struct ComputeKernel {
     pub pipeline: Option<GpuComputePipelineId>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ComputeKernelDescriptor {
-    pub name: String,
-    pub workgroup_size: [u32; 3],
-    pub bindings: Vec<u32>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ComputeUniformField {
-    pub name: String,
-    pub offset: usize,
-    pub size: usize,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ComputeShaderMetadata {
-    kernels: Vec<ComputeKernelDescriptor>,
-    uniforms: Vec<ComputeUniformField>,
-    storage_buffers: Vec<ComputeStorageBufferLayout>,
-    uniform_buffers: Vec<ComputeUniformLayout>,
-    textures: Vec<ComputeTextureLayout>,
-    storage_textures: Vec<ComputeStorageTextureLayout>,
-    uniform_size: usize,
-}
-
-impl ComputeShaderMetadata {
-    #[allow(clippy::too_many_arguments)]
-    pub fn new(
-        kernels: Vec<ComputeKernelDescriptor>,
-        uniforms: Vec<ComputeUniformField>,
-        storage_buffers: Vec<ComputeStorageBufferLayout>,
-        uniform_buffers: Vec<ComputeUniformLayout>,
-        textures: Vec<ComputeTextureLayout>,
-        storage_textures: Vec<ComputeStorageTextureLayout>,
-        uniform_size: usize,
-    ) -> Result<Self, ComputeShaderPackageError> {
-        validate_compute_metadata(
-            &kernels,
-            &uniforms,
-            &storage_buffers,
-            &uniform_buffers,
-            &textures,
-            &storage_textures,
-            uniform_size,
-        )?;
-        Ok(Self {
-            kernels,
-            uniforms,
-            storage_buffers,
-            uniform_buffers,
-            textures,
-            storage_textures,
-            uniform_size,
-        })
-    }
-
-    pub fn kernels(&self) -> &[ComputeKernelDescriptor] {
-        &self.kernels
-    }
-
-    pub fn uniforms(&self) -> &[ComputeUniformField] {
-        &self.uniforms
-    }
-
-    pub fn storage_buffers(&self) -> &[ComputeStorageBufferLayout] {
-        &self.storage_buffers
-    }
-
-    pub fn uniform_buffers(&self) -> &[ComputeUniformLayout] {
-        &self.uniform_buffers
-    }
-
-    pub fn textures(&self) -> &[ComputeTextureLayout] {
-        &self.textures
-    }
-
-    pub fn storage_textures(&self) -> &[ComputeStorageTextureLayout] {
-        &self.storage_textures
-    }
-
-    pub fn uniform_size(&self) -> usize {
-        self.uniform_size
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ComputeShaderPackage {
-    shader: ShaderArtifactPackage,
-    metadata: ComputeShaderMetadata,
-}
-
-impl ComputeShaderPackage {
-    pub fn new(
-        shader: ShaderArtifactPackage,
-        metadata: ComputeShaderMetadata,
-    ) -> Result<Self, ComputeShaderPackageError> {
-        for kernel in metadata.kernels() {
-            if !shader
-                .entries()
-                .iter()
-                .any(|entry| entry.stage == ShaderStage::Compute && entry.name == kernel.name)
-            {
-                return Err(ComputeShaderPackageError::MissingEntryPoint {
-                    name: kernel.name.clone(),
-                });
-            }
-        }
-        Ok(Self { shader, metadata })
-    }
-
-    pub fn shader(&self) -> &ShaderArtifactPackage {
-        &self.shader
-    }
-
-    pub fn metadata(&self) -> &ComputeShaderMetadata {
-        &self.metadata
-    }
-
-    pub fn kernels(&self) -> &[ComputeKernelDescriptor] {
-        self.metadata.kernels()
-    }
-}
-
-#[derive(Debug, Error, PartialEq, Eq)]
-pub enum ComputeShaderPackageError {
-    #[error("compute package has no kernels")]
-    MissingKernel,
-    #[error("compute kernel '{name}' has an invalid declaration")]
-    InvalidKernel { name: String },
-    #[error("compute kernel '{name}' has no matching shader entry point")]
-    MissingEntryPoint { name: String },
-    #[error("compute package contains duplicate name '{name}'")]
-    DuplicateName { name: String },
-    #[error("compute package contains duplicate binding {binding}")]
-    DuplicateBinding { binding: u32 },
-    #[error("compute binding '{name}' has an invalid declaration")]
-    InvalidBinding { name: String },
-    #[error("compute texture '{name}' has unsupported sample type {sample_type:?}")]
-    UnsupportedTextureSampleType {
-        name: String,
-        sample_type: TextureSampleClass,
-    },
-    #[error("compute storage texture '{name}' has format {format:?}, which not every backend can bind for storage")]
-    UnsupportedStorageTextureFormat { name: String, format: TextureFormat },
-    #[error("compute kernel '{kernel}' references unknown binding {binding}")]
-    UnknownKernelBinding { kernel: String, binding: u32 },
-    #[error("compute uniform '{name}' is outside the {uniform_size}-byte uniform block")]
-    InvalidUniformRange { name: String, uniform_size: usize },
-    #[error("compute uniform fields '{first}' and '{second}' overlap")]
-    OverlappingUniforms { first: String, second: String },
-    #[error("compute package declares a uniform binding without uniform data")]
-    EmptyUniformBlock,
-}
-
 #[derive(Debug, Error)]
 pub enum ComputeDispatchError {
-    #[error("invalid compute shader handle")]
-    InvalidShaderHandle,
+    /// What [`ComputeShaderRegistry::check_kernel`] and the other checks
+    /// before a dispatch refuse, found when the dispatch runs.
+    #[error(transparent)]
+    Queue(#[from] ComputeQueueError),
 
     #[error("compute shader has no GPU shader module")]
     MissingShaderModule,
-
-    #[error("invalid compute kernel index")]
-    InvalidKernelIndex,
-
-    #[error("dispatch workgroup counts must be positive")]
-    EmptyGroupCount,
-
-    #[error("missing compute buffer binding '{name}'")]
-    MissingBufferBinding { name: String },
-
-    #[error("missing texture binding '{name}'")]
-    MissingTextureBinding { name: String },
 
     #[error("invalid compute buffer handle for binding '{name}'")]
     InvalidBufferHandle { name: String },
@@ -285,9 +244,6 @@ pub enum ComputeDispatchError {
 
     #[error("texture asset binding '{name}' is unresolved: {reason}")]
     TextureAssetUnresolved { name: String, reason: String },
-
-    #[error("missing storage texture binding '{name}'")]
-    MissingStorageTextureBinding { name: String },
 
     #[error("invalid render texture handle for storage texture binding '{name}'")]
     InvalidStorageTextureHandle { name: String },
@@ -311,33 +267,8 @@ pub enum ComputeDispatchError {
     #[error("unsupported compute binding '{name}': {reason}")]
     UnsupportedBinding { name: String, reason: String },
 
-    #[error("invalid indirect arguments compute buffer handle")]
-    InvalidIndirectBuffer,
-
-    #[error("indirect dispatch reads a compute buffer that is not IndirectArguments")]
-    IndirectBufferNotIndirectArguments,
-
-    #[error("indirect arguments offset {offset} is not a multiple of 4")]
-    MisalignedIndirectOffset { offset: u64 },
-
-    #[error("indirect arguments at offset {offset} do not fit in a {size}-byte buffer")]
-    IndirectArgumentsOutOfRange { offset: u64, size: u64 },
-
     #[error("GPU error during compute dispatch: {0}")]
     Gpu(#[from] GpuError),
-}
-
-/// Why a compute shader parameter could not be set.
-#[derive(Debug, Clone, PartialEq, Eq, Error)]
-pub enum ComputeParameterError {
-    #[error("invalid compute shader handle")]
-    InvalidShaderHandle,
-
-    #[error("compute shader has no parameter '{name}' of that size")]
-    ParameterNotFound { name: String },
-
-    #[error("compute shader parameter values must be finite")]
-    NonFiniteValue,
 }
 
 static FINALIZERS: FinalizerRouter<ComputeShaderEntry> = FinalizerRouter::new();
@@ -391,47 +322,7 @@ impl ComputeShaderRegistry {
         package: ComputeShaderPackage,
         module: Option<GpuShaderModuleId>,
     ) -> ComputeShaderHandle {
-        let metadata = package.metadata();
-        let kernels = metadata
-            .kernels()
-            .iter()
-            .map(|kernel| ComputeKernel {
-                name: kernel.name.clone(),
-                workgroup_size: kernel.workgroup_size,
-                bindings: kernel.bindings.clone(),
-                bind_group_layout: None,
-                pipeline: None,
-            })
-            .collect();
-        let uniforms = metadata
-            .uniforms()
-            .iter()
-            .map(|field| (field.name.clone(), (field.offset, field.size)))
-            .collect();
-        let storage_buffer_layouts = metadata.storage_buffers().to_vec();
-        let uniform_layouts = metadata.uniform_buffers().to_vec();
-        let texture_layouts = metadata.textures().to_vec();
-        let storage_texture_layouts = metadata.storage_textures().to_vec();
-        let uniform_size = metadata.uniform_size();
-
-        let entry = ComputeShaderEntry {
-            package,
-            module,
-            kernels,
-            uniforms,
-            uniform_data: vec![0u8; uniform_size],
-            buffer_bindings: HashMap::new(),
-            texture_bindings: HashMap::new(),
-            storage_texture_bindings: HashMap::new(),
-            storage_buffer_layouts,
-            uniform_layouts,
-            texture_layouts,
-            storage_texture_layouts,
-            uniform_dirty: uniform_size > 0,
-            uniform_buffer: None,
-            reported_errors: HashSet::new(),
-        };
-        self.shaders.insert(entry)
+        self.shaders.insert(ComputeShaderEntry::new(package, None, module))
     }
 
     /// The list an owner that cannot reach the registry pushes its shader's
@@ -447,74 +338,143 @@ impl ComputeShaderRegistry {
         FINALIZERS.queue_drop(handle)
     }
 
-    /// Find a kernel index by entry point name.
-    pub fn find_kernel(&self, handle: ComputeShaderHandle, name: &str) -> Option<usize> {
-        let entry = self.shaders.get(handle).ok()?;
-        entry.kernels.iter().position(|k| k.name == name)
+    /// The kernel whose entry point is `name`.
+    pub fn kernel(&self, handle: ComputeShaderHandle, name: &str) -> Result<ComputeKernel, ComputeQueueError> {
+        let entry = self.get(handle).ok_or(ComputeQueueError::InvalidShaderHandle)?;
+        entry
+            .kernels
+            .iter()
+            .any(|kernel| kernel.name == name)
+            .then(|| slot_of(&entry.kernel_names, name))
+            .flatten()
+            .map(|slot| ComputeKernel {
+                shader: handle.value(),
+                slot,
+            })
+            .ok_or_else(|| ComputeQueueError::KernelNotFound { name: name.to_string() })
     }
 
-    /// Set the scalar float parameter `name`, which must be finite.
+    /// The input named `name` that a kernel of the shader uses.
+    pub fn input(&self, handle: ComputeShaderHandle, name: &str) -> Result<ComputeInput, ComputeInputError> {
+        let entry = self.get(handle).ok_or(ComputeInputError::InvalidShaderHandle)?;
+        entry
+            .has_input(name)
+            .then(|| slot_of(&entry.input_names, name))
+            .flatten()
+            .map(|slot| ComputeInput {
+                shader: handle.value(),
+                slot,
+            })
+            .ok_or_else(|| ComputeInputError::InputNotFound { name: name.to_string() })
+    }
+
+    /// Where `kernel` is among the kernels shader `handle` has loaded.
+    fn kernel_index(&self, handle: ComputeShaderHandle, kernel: ComputeKernel) -> Result<usize, ComputeQueueError> {
+        let entry = self.get(handle).ok_or(ComputeQueueError::InvalidShaderHandle)?;
+        if kernel.shader != handle.value() {
+            return Err(ComputeQueueError::ForeignKernel);
+        }
+        let name = entry
+            .kernel_names
+            .get(kernel.slot as usize)
+            .ok_or(ComputeQueueError::ForeignKernel)?;
+        entry
+            .kernels
+            .iter()
+            .position(|loaded| loaded.name == *name)
+            .ok_or_else(|| ComputeQueueError::KernelNotFound { name: name.clone() })
+    }
+
+    /// What shader `handle` has loaded for `kernel`.
+    pub(crate) fn kernel_entry(
+        &self,
+        handle: ComputeShaderHandle,
+        kernel: ComputeKernel,
+    ) -> Result<&ComputeKernelEntry, ComputeQueueError> {
+        let index = self.kernel_index(handle, kernel)?;
+        self.get(handle)
+            .and_then(|entry| entry.kernels.get(index))
+            .ok_or(ComputeQueueError::InvalidShaderHandle)
+    }
+
+    /// What shader `handle` has loaded for `kernel`, to change.
+    pub(crate) fn kernel_entry_mut(
+        &mut self,
+        handle: ComputeShaderHandle,
+        kernel: ComputeKernel,
+    ) -> Result<&mut ComputeKernelEntry, ComputeQueueError> {
+        let index = self.kernel_index(handle, kernel)?;
+        self.get_mut(handle)
+            .and_then(|entry| entry.kernels.get_mut(index))
+            .ok_or(ComputeQueueError::InvalidShaderHandle)
+    }
+
+    /// Shader `handle` with the name of its `input`, which the loaded package
+    /// must still have.
+    fn entry_with_input(
+        &mut self,
+        handle: ComputeShaderHandle,
+        input: ComputeInput,
+    ) -> Result<(&mut ComputeShaderEntry, String), ComputeInputError> {
+        let entry = self
+            .shaders
+            .get_mut(handle)
+            .map_err(|_| ComputeInputError::InvalidShaderHandle)?;
+        if input.shader != handle.value() {
+            return Err(ComputeInputError::ForeignInput);
+        }
+        let name = entry
+            .input_names
+            .get(input.slot as usize)
+            .ok_or(ComputeInputError::ForeignInput)?
+            .clone();
+        if !entry.has_input(&name) {
+            return Err(ComputeInputError::InputNotFound { name });
+        }
+        Ok((entry, name))
+    }
+
+    /// Set the scalar float `input`, which must be finite.
     pub fn set_float(
         &mut self,
         handle: ComputeShaderHandle,
-        name: &str,
+        input: ComputeInput,
         value: f32,
-    ) -> Result<(), ComputeParameterError> {
+    ) -> Result<(), ComputeInputError> {
+        let (entry, name) = self.entry_with_input(handle, input)?;
         if !value.is_finite() {
-            return Err(ComputeParameterError::NonFiniteValue);
+            return Err(ComputeInputError::NonFiniteValue { name });
         }
-        self.write_uniform(handle, name, &value.to_le_bytes())
+        entry.write_uniform(name, &value.to_le_bytes(), "a number in the uniform block")
     }
 
-    /// Set the scalar int parameter `name`.
+    /// Set the scalar int `input`.
     pub fn set_int(
         &mut self,
         handle: ComputeShaderHandle,
-        name: &str,
+        input: ComputeInput,
         value: i32,
-    ) -> Result<(), ComputeParameterError> {
-        self.write_uniform(handle, name, &value.to_le_bytes())
+    ) -> Result<(), ComputeInputError> {
+        let (entry, name) = self.entry_with_input(handle, input)?;
+        entry.write_uniform(name, &value.to_le_bytes(), "a number in the uniform block")
     }
 
-    /// Set the vec4 parameter `name`, whose components must be finite.
+    /// Set the vec4 `input`, whose components must be finite.
     pub fn set_vector(
         &mut self,
         handle: ComputeShaderHandle,
-        name: &str,
+        input: ComputeInput,
         value: [f32; 4],
-    ) -> Result<(), ComputeParameterError> {
+    ) -> Result<(), ComputeInputError> {
+        let (entry, name) = self.entry_with_input(handle, input)?;
         if !value.iter().all(|component| component.is_finite()) {
-            return Err(ComputeParameterError::NonFiniteValue);
+            return Err(ComputeInputError::NonFiniteValue { name });
         }
         let mut bytes = [0u8; 16];
         for (chunk, component) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(value) {
             chunk.copy_from_slice(&component.to_le_bytes());
         }
-        self.write_uniform(handle, name, &bytes)
-    }
-
-    /// Write `bytes` at the start of uniform `name`, which must hold at least
-    /// that many bytes inside the uniform data.
-    fn write_uniform(
-        &mut self,
-        handle: ComputeShaderHandle,
-        name: &str,
-        bytes: &[u8],
-    ) -> Result<(), ComputeParameterError> {
-        let entry = self
-            .shaders
-            .get_mut(handle)
-            .map_err(|_| ComputeParameterError::InvalidShaderHandle)?;
-        let Some(&(offset, size)) = entry.uniforms.get(name) else {
-            return Err(ComputeParameterError::ParameterNotFound { name: name.to_string() });
-        };
-        let end = offset + bytes.len();
-        if size < bytes.len() || end > entry.uniform_data.len() {
-            return Err(ComputeParameterError::ParameterNotFound { name: name.to_string() });
-        }
-        entry.uniform_data[offset..end].copy_from_slice(bytes);
-        entry.uniform_dirty = true;
-        Ok(())
+        entry.write_uniform(name, &bytes, "a vec4 in the uniform block")
     }
 
     /// Destroy a compute shader, returning true if it existed.
@@ -549,30 +509,7 @@ impl ComputeShaderRegistry {
         let Ok(entry) = self.shaders.remove(handle) else {
             return false;
         };
-        if let Some(module) = entry.module {
-            if let Some(pipelines) = pipelines {
-                if let Some(shader_modules) = shader_modules.as_deref() {
-                    pipelines.invalidate_shader(&[module], shader_modules);
-                } else {
-                    pipelines.invalidate_shader_handles(&[module]);
-                }
-            }
-            if let Some(shader_modules) = shader_modules {
-                let _ = shader_modules.destroy(module);
-            }
-        }
-        if let Some(buffer_store) = buffers
-            && let Some(buffer) = entry.uniform_buffer
-        {
-            let _ = buffer_store.destroy(buffer);
-        }
-        if let Some(bind_group_store) = bind_groups {
-            for kernel in &entry.kernels {
-                if let Some(layout) = kernel.bind_group_layout {
-                    let _ = bind_group_store.destroy_layout(layout);
-                }
-            }
-        }
+        entry.free_gpu_objects(shader_modules, bind_groups, buffers, pipelines);
         self.retire_entry_bindings(handle, entry, textures);
         true
     }
@@ -609,32 +546,44 @@ impl ComputeShaderRegistry {
         self.shaders.get_mut(handle).ok()
     }
 
-    /// Bind a compute buffer to a shader by name (recorded for later GPU dispatch).
-    /// Returns `true` on success, `false` for invalid handle.
-    pub fn set_buffer_binding(&mut self, handle: ComputeShaderHandle, name: &str, buffer_handle_bits: u64) -> bool {
-        let entry = match self.shaders.get_mut(handle) {
-            Ok(e) => e,
-            Err(_) => return false,
+    /// Bind `buffer` to the storage buffer `input` for the dispatches that
+    /// follow. `None` stands for a buffer that is gone, and is refused.
+    pub fn set_buffer_binding(
+        &mut self,
+        handle: ComputeShaderHandle,
+        input: ComputeInput,
+        buffer: Option<ComputeBufferHandle>,
+    ) -> Result<(), ComputeInputError> {
+        let (entry, name) = self.entry_with_input(handle, input)?;
+        if !entry.storage_buffer_layouts.iter().any(|layout| layout.name == name) {
+            return Err(ComputeInputError::InputTypeMismatch {
+                name,
+                expected: "a storage buffer",
+            });
+        }
+        let Some(buffer) = buffer else {
+            return Err(ComputeInputError::InvalidBuffer { name });
         };
-        entry.buffer_bindings.insert(name.to_string(), buffer_handle_bits);
-        true
+        entry.buffer_bindings.insert(name, buffer.value());
+        Ok(())
     }
 
-    /// Validate and bind `texture` to the sampled texture binding `name`.
+    /// Validate and bind `texture` to the sampled texture `input`.
     /// Leaves any previous binding intact when refused.
     pub fn set_texture_binding(
         &mut self,
         handle: ComputeShaderHandle,
-        name: &str,
+        input: ComputeInput,
         texture: TextureRef,
-    ) -> Result<(), ComputeBindingError> {
-        check_set_texture(self.shaders.get(handle).ok(), name, texture)?;
-        self.apply_set_texture(handle, name, texture);
+    ) -> Result<(), ComputeInputError> {
+        let (entry, name) = self.entry_with_input(handle, input)?;
+        check_set_texture(entry, &name, texture)?;
+        self.apply_set_texture(handle, &name, texture);
         Ok(())
     }
 
     /// Apply a texture binding that passed [`check_set_texture`].
-    pub fn apply_set_texture(&mut self, handle: ComputeShaderHandle, name: &str, texture: TextureRef) {
+    fn apply_set_texture(&mut self, handle: ComputeShaderHandle, name: &str, texture: TextureRef) {
         let Ok(entry) = self.shaders.get_mut(handle) else {
             return;
         };
@@ -667,34 +616,23 @@ impl ComputeShaderRegistry {
         }
     }
 
-    /// Validate and bind `runtime_render_texture` to the write-only storage texture
-    /// binding `name`. Leaves any previous binding intact when refused.
+    /// Validate and bind `render_texture`, with its format and sample count,
+    /// to the write-only storage texture `input`. `None` stands for a render
+    /// texture that is gone, and is refused. Leaves any previous binding
+    /// intact when refused.
     pub fn set_storage_texture_binding(
         &mut self,
         handle: ComputeShaderHandle,
-        name: &str,
-        render_texture: Handle<RuntimeRenderTextureEntry>,
-        format: TextureFormat,
-        sample_count: u32,
-    ) -> Result<(), ComputeBindingError> {
-        check_set_storage_texture(self.shaders.get(handle).ok(), name, format, sample_count)?;
-        self.apply_set_storage_texture(handle, name, render_texture);
-        Ok(())
-    }
-
-    /// Apply a storage texture binding that passed [`check_set_storage_texture`].
-    pub fn apply_set_storage_texture(
-        &mut self,
-        handle: ComputeShaderHandle,
-        name: &str,
-        render_texture: Handle<RuntimeRenderTextureEntry>,
-    ) {
-        let Ok(entry) = self.shaders.get_mut(handle) else {
-            return;
+        input: ComputeInput,
+        render_texture: Option<(Handle<RuntimeRenderTextureEntry>, TextureFormat, u32)>,
+    ) -> Result<(), ComputeInputError> {
+        let (entry, name) = self.entry_with_input(handle, input)?;
+        let Some((render_texture, format, sample_count)) = render_texture else {
+            return Err(ComputeInputError::InvalidRenderTexture { name });
         };
-        entry
-            .storage_texture_bindings
-            .insert(name.to_string(), render_texture.value());
+        check_set_storage_texture(entry, &name, format, sample_count)?;
+        entry.storage_texture_bindings.insert(name, render_texture.value());
+        Ok(())
     }
 
     /// Whether any shader holds a bound texture asset or render-texture asset
@@ -804,41 +742,30 @@ impl ComputeShaderRegistry {
         }
     }
 
-    /// Returns the number of kernels for a shader, or 0 for invalid handles.
-    pub fn kernel_count(&self, handle: ComputeShaderHandle) -> usize {
-        self.shaders.get(handle).map(|e| e.kernels.len()).unwrap_or(0)
-    }
-
-    /// Checks that `handle` is a live shader with kernel `kernel_index` and
-    /// that every binding the kernel uses has been set, as every dispatch
-    /// must be before it is queued.
-    pub fn check_kernel(&self, handle: ComputeShaderHandle, kernel_index: usize) -> Result<(), ComputeDispatchError> {
-        let entry = self
-            .shaders
-            .get(handle)
-            .map_err(|_| ComputeDispatchError::InvalidShaderHandle)?;
-        let kernel = entry
-            .kernels
-            .get(kernel_index)
-            .ok_or(ComputeDispatchError::InvalidKernelIndex)?;
+    /// Checks that `handle` is a live shader that has `kernel` and that every
+    /// input the kernel uses has been set, as every dispatch must be before it
+    /// is queued.
+    pub fn check_kernel(&self, handle: ComputeShaderHandle, kernel: ComputeKernel) -> Result<(), ComputeQueueError> {
+        let kernel = self.kernel_entry(handle, kernel)?;
+        let entry = self.get(handle).ok_or(ComputeQueueError::InvalidShaderHandle)?;
         let active_bindings = &kernel.bindings;
         for layout in &entry.storage_buffer_layouts {
             if active_bindings.contains(&layout.binding) && !entry.buffer_bindings.contains_key(&layout.name) {
-                return Err(ComputeDispatchError::MissingBufferBinding {
+                return Err(ComputeQueueError::InputNotSet {
                     name: layout.name.clone(),
                 });
             }
         }
         for layout in &entry.texture_layouts {
             if active_bindings.contains(&layout.binding) && !entry.texture_bindings.contains_key(&layout.name) {
-                return Err(ComputeDispatchError::MissingTextureBinding {
+                return Err(ComputeQueueError::InputNotSet {
                     name: layout.name.clone(),
                 });
             }
         }
         for layout in &entry.storage_texture_layouts {
             if active_bindings.contains(&layout.binding) && !entry.storage_texture_bindings.contains_key(&layout.name) {
-                return Err(ComputeDispatchError::MissingStorageTextureBinding {
+                return Err(ComputeQueueError::InputNotSet {
                     name: layout.name.clone(),
                 });
             }
@@ -871,119 +798,6 @@ impl Default for ComputeShaderRegistry {
     fn default() -> Self {
         Self::new()
     }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn validate_compute_metadata(
-    kernels: &[ComputeKernelDescriptor],
-    uniforms: &[ComputeUniformField],
-    storage_buffers: &[ComputeStorageBufferLayout],
-    uniform_buffers: &[ComputeUniformLayout],
-    textures: &[ComputeTextureLayout],
-    storage_textures: &[ComputeStorageTextureLayout],
-    uniform_size: usize,
-) -> Result<(), ComputeShaderPackageError> {
-    if kernels.is_empty() {
-        return Err(ComputeShaderPackageError::MissingKernel);
-    }
-
-    let mut kernel_names = HashSet::new();
-    for kernel in kernels {
-        if kernel.name.is_empty() || kernel.workgroup_size.contains(&0) || !kernel_names.insert(kernel.name.clone()) {
-            return Err(ComputeShaderPackageError::InvalidKernel {
-                name: kernel.name.clone(),
-            });
-        }
-    }
-    for texture in textures {
-        if texture.sample_type == TextureSampleClass::Depth {
-            return Err(ComputeShaderPackageError::UnsupportedTextureSampleType {
-                name: texture.name.clone(),
-                sample_type: texture.sample_type,
-            });
-        }
-    }
-    for texture in storage_textures {
-        if !texture_format_supports_storage(texture.format) {
-            return Err(ComputeShaderPackageError::UnsupportedStorageTextureFormat {
-                name: texture.name.clone(),
-                format: texture.format,
-            });
-        }
-    }
-
-    let mut binding_names = HashSet::new();
-    let mut bindings = HashSet::new();
-    for (name, binding) in storage_buffers
-        .iter()
-        .map(|value| (&value.name, value.binding))
-        .chain(uniform_buffers.iter().map(|value| (&value.name, value.binding)))
-        .chain(textures.iter().map(|value| (&value.name, value.binding)))
-        .chain(storage_textures.iter().map(|value| (&value.name, value.binding)))
-    {
-        if name.is_empty() {
-            return Err(ComputeShaderPackageError::InvalidBinding { name: name.clone() });
-        }
-        if !binding_names.insert(name.clone()) {
-            return Err(ComputeShaderPackageError::DuplicateName { name: name.clone() });
-        }
-        if !bindings.insert(binding) {
-            return Err(ComputeShaderPackageError::DuplicateBinding { binding });
-        }
-    }
-
-    for kernel in kernels {
-        let mut kernel_bindings = HashSet::new();
-        for &binding in &kernel.bindings {
-            if !bindings.contains(&binding) {
-                return Err(ComputeShaderPackageError::UnknownKernelBinding {
-                    kernel: kernel.name.clone(),
-                    binding,
-                });
-            }
-            if !kernel_bindings.insert(binding) {
-                return Err(ComputeShaderPackageError::InvalidKernel {
-                    name: kernel.name.clone(),
-                });
-            }
-        }
-    }
-
-    if !uniform_buffers.is_empty() && uniform_size == 0 {
-        return Err(ComputeShaderPackageError::EmptyUniformBlock);
-    }
-    let mut uniform_names = HashSet::new();
-    for uniform in uniforms {
-        let valid_range = uniform.size > 0
-            && uniform
-                .offset
-                .checked_add(uniform.size)
-                .is_some_and(|end| end <= uniform_size);
-        if uniform.name.is_empty() || !valid_range {
-            return Err(ComputeShaderPackageError::InvalidUniformRange {
-                name: uniform.name.clone(),
-                uniform_size,
-            });
-        }
-        if !uniform_names.insert(uniform.name.clone()) {
-            return Err(ComputeShaderPackageError::DuplicateName {
-                name: uniform.name.clone(),
-            });
-        }
-    }
-    for (index, first) in uniforms.iter().enumerate() {
-        let first_end = first.offset + first.size;
-        for second in &uniforms[index + 1..] {
-            let second_end = second.offset + second.size;
-            if first.offset < second_end && second.offset < first_end {
-                return Err(ComputeShaderPackageError::OverlappingUniforms {
-                    first: first.name.clone(),
-                    second: second.name.clone(),
-                });
-            }
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]

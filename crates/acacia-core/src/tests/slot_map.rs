@@ -34,3 +34,16 @@ fn bounded_generation_range_retires_slot_without_crossing_upper_bound() {
     let (idx2, gen2) = table.insert("c").unwrap();
     assert_eq!((idx2, gen2), (1, first));
 }
+
+#[test]
+fn iter_gives_the_live_values_with_their_handles() {
+    let mut table = SlotTable::new();
+    let (first, generation) = table.insert("first").unwrap();
+    table.insert("second").unwrap();
+    table.insert("third").unwrap();
+    assert_eq!(table.remove(first, generation), Ok("first"));
+    assert_eq!(table.iter().collect::<Vec<_>>(), [(1, 1, &"second"), (2, 1, &"third")]);
+
+    table.insert("fourth").unwrap();
+    assert_eq!(table.iter().next(), Some((first, generation + 1, &"fourth")));
+}

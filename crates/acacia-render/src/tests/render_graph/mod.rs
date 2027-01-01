@@ -19,8 +19,18 @@ use crate::render_graph::{
 };
 use crate::resource::{ResourceSizing, VirtualResourceDesc};
 use crate::script_feature::AcaciaRenderCamera;
+use acacia_gpu::engine::compute_kernel_from_parts;
 
 mod compute_writes;
+
+/// A compute shader with the handle bits of its field.
+struct ShaderBits(u64);
+
+impl acacia_gpu::engine::ComputeShaderRef for ShaderBits {
+    fn compute_shader_bits(&self) -> u64 {
+        self.0
+    }
+}
 
 fn graph_with_frame_output() -> crate::RenderGraph {
     let mut rhi = RhiRenderGraph::new(128, 64);
@@ -297,7 +307,13 @@ fn history_and_imports_and_compute_pass_compile() {
             pass.read_buffer(ext_buf)?;
             pass.set_global_texture("u_prev", prev)?;
             pass.set_global_float("u_blend", 0.9)?;
-            pass.dispatch(ComputeDispatchDesc::new(7, "cs_main", 8, 8, 1))?;
+            pass.dispatch(ComputeDispatchDesc::new(
+                &ShaderBits(7),
+                compute_kernel_from_parts(7, 0),
+                8,
+                8,
+                1,
+            ))?;
             Ok(())
         })
         .unwrap();
@@ -410,4 +426,42 @@ fn descriptors_context_and_engine_conversions() {
     assert_eq!(ctx.render_width(), 640);
     assert_eq!(ctx.render_height(), 360);
     assert_eq!(ctx.sample_count(), 4);
+}
+
+#[test]
+fn a_compute_dispatch_takes_a_kernel_of_its_own_shader_and_positive_groups() {
+    let mut graph = graph_with_frame_output();
+    let own = compute_kernel_from_parts(7, 1);
+    let desc = ComputeDispatchDesc::new(&ShaderBits(7), own, 1, 2, 3);
+    assert_eq!(crate::engine::compute_dispatch_shader_bits(&desc), 7);
+    assert_eq!(desc.kernel(), own);
+    let cases = [
+        (desc.clone(), Ok(())),
+        (
+            ComputeDispatchDesc::new(&ShaderBits(8), own, 1, 1, 1),
+            Err(RenderGraphError::ForeignKernel),
+        ),
+        (
+            ComputeDispatchDesc::new(&ShaderBits(0), compute_kernel_from_parts(0, 0), 1, 1, 1),
+            Err(RenderGraphError::InvalidHandle),
+        ),
+        (
+            desc.with_groups_y(0),
+            Err(RenderGraphError::InvalidWorkgroups { x: 1, y: 0, z: 3 }),
+        ),
+    ];
+    for (desc, expected) in cases {
+        let groups = [desc.groups_x(), desc.groups_y(), desc.groups_z()];
+        let shader = crate::engine::compute_dispatch_shader_bits(&desc);
+        assert_eq!(
+            crate::engine::compute_dispatch_from_bits(shader, desc.kernel(), groups).map(|_| ()),
+            expected
+        );
+        graph
+            .add_compute_pass("check", |pass| {
+                assert_eq!(pass.dispatch(desc), expected);
+                Ok(())
+            })
+            .unwrap();
+    }
 }

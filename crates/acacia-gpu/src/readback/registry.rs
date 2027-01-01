@@ -5,7 +5,7 @@ use acacia_ecs::Resource;
 
 #[cfg(feature = "compute")]
 use super::BufferCopy;
-use super::TextureCopy;
+use super::{ReadbackError, TextureCopy};
 #[cfg(feature = "compute")]
 use crate::api::Buffer;
 use crate::api::Texture;
@@ -14,23 +14,11 @@ use crate::dropped_handles::{DroppedHandles, FinalizeOutcome, FinalizerRouter, R
 use crate::slot_map::SlotMap;
 use acacia_rhi::Handle;
 
-#[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReadbackStatus {
-    Pending = 0,
-    Done = 1,
-    Error = 2,
-}
-
-impl ReadbackStatus {
-    pub fn from_u8(value: u8) -> Option<Self> {
-        match value {
-            0 => Some(Self::Pending),
-            1 => Some(Self::Done),
-            2 => Some(Self::Error),
-            _ => None,
-        }
-    }
+    Pending,
+    Done,
+    Failed(ReadbackError),
 }
 
 /// Registry-owned backing record for an asynchronous GPU readback slot.
@@ -42,7 +30,7 @@ pub struct ReadbackEntry {
 }
 
 struct PendingGpuReadback {
-    receiver: Mutex<mpsc::Receiver<Result<Vec<u8>, String>>>,
+    receiver: Mutex<mpsc::Receiver<Result<Vec<u8>, ReadbackError>>>,
 }
 
 pub type ReadbackHandle = Handle<ReadbackEntry>;
@@ -136,7 +124,7 @@ impl ReadbackRegistry {
         let copy = match TextureCopy::submit(gpu, texture, width, height) {
             Ok(copy) => copy,
             Err(_) => {
-                request.status = ReadbackStatus::Error;
+                request.status = ReadbackStatus::Failed(ReadbackError::GpuFailure);
                 return true;
             }
         };
@@ -175,9 +163,9 @@ impl ReadbackRegistry {
         true
     }
 
-    /// Fail the pending request `handle`. False when there is no such
-    /// request or it is no longer pending.
-    pub fn fail(&mut self, handle: ReadbackHandle) -> bool {
+    /// Fail the pending request `handle` for the reason `error`. False when
+    /// there is no such request or it is no longer pending.
+    pub fn fail(&mut self, handle: ReadbackHandle, error: ReadbackError) -> bool {
         let Ok(request) = self.requests.get_mut(handle) else {
             return false;
         };
@@ -185,7 +173,7 @@ impl ReadbackRegistry {
             return false;
         }
         request.pending = None;
-        request.status = ReadbackStatus::Error;
+        request.status = ReadbackStatus::Failed(error);
         true
     }
 
@@ -194,10 +182,14 @@ impl ReadbackRegistry {
         self.requests.get(handle).ok().map(|request| request.status)
     }
 
-    /// The width and height of the image a request reads, once a texture
-    /// is attached to it.
-    pub fn image_size(&self, handle: ReadbackHandle) -> Option<(u32, u32)> {
-        self.requests.get(handle).ok()?.image_size
+    /// The width and height of the image a request reads, known once a texture
+    /// is attached to it, or why there are none.
+    pub fn image_size(&self, handle: ReadbackHandle) -> Result<(u32, u32), ReadbackError> {
+        let request = self.requests.get(handle).map_err(|_| ReadbackError::AlreadyReleased)?;
+        request.image_size.ok_or(match request.status {
+            ReadbackStatus::Failed(error) => error,
+            ReadbackStatus::Pending | ReadbackStatus::Done => ReadbackError::NotReady,
+        })
     }
 
     pub fn poll(&mut self, handle: ReadbackHandle, gpu: Option<&GpuDevice>) -> Option<ReadbackStatus> {
@@ -211,11 +203,13 @@ impl ReadbackRegistry {
         Some(request.status)
     }
 
-    pub fn get_data(&self, handle: ReadbackHandle) -> Option<&[u8]> {
-        let request = self.requests.get(handle).ok()?;
-        (request.status == ReadbackStatus::Done)
-            .then_some(request.data.as_deref())
-            .flatten()
+    /// The bytes of the finished request `handle`, or why there are none:
+    /// it failed, is still pending, or was released.
+    pub fn get_data(&self, handle: ReadbackHandle) -> Result<&[u8], ReadbackError> {
+        self.requests
+            .get(handle)
+            .map_err(|_| ReadbackError::AlreadyReleased)?
+            .bytes()
     }
 
     pub fn release(&mut self, handle: ReadbackHandle) -> bool {
@@ -233,6 +227,15 @@ impl ReadbackEntry {
         }
     }
 
+    /// The bytes of a finished request, or why there are none.
+    pub(crate) fn bytes(&self) -> Result<&[u8], ReadbackError> {
+        match self.status {
+            ReadbackStatus::Done => Ok(self.data.as_deref().unwrap_or_default()),
+            ReadbackStatus::Pending => Err(ReadbackError::NotReady),
+            ReadbackStatus::Failed(error) => Err(error),
+        }
+    }
+
     /// A request for the first `size` bytes of `source`. The GPU copy is
     /// encoded and submitted before returning so later writes or buffer
     /// destruction cannot race with it; only the map wait runs on a worker
@@ -243,9 +246,10 @@ impl ReadbackEntry {
         match BufferCopy::submit(gpu, source, size) {
             Ok(copy) => {
                 let gpu = gpu.clone();
-                entry.wait_on_worker(move || pollster::block_on(copy.read(&gpu)).map_err(|error| error.to_string()));
+                entry
+                    .wait_on_worker(move || pollster::block_on(copy.read(&gpu)).map_err(|_| ReadbackError::GpuFailure));
             }
-            Err(_) => entry.status = ReadbackStatus::Error,
+            Err(_) => entry.status = ReadbackStatus::Failed(ReadbackError::GpuFailure),
         }
         entry
     }
@@ -262,21 +266,21 @@ impl ReadbackEntry {
         self.wait_on_worker(move || {
             let row_bytes = (copy.width() as usize)
                 .checked_mul(copy.bytes_per_pixel() as usize)
-                .ok_or_else(|| "readback row byte count overflowed".to_owned())?;
+                .ok_or(ReadbackError::UnsupportedSize)?;
             let total_bytes = row_bytes
                 .checked_mul(copy.height() as usize)
-                .ok_or_else(|| "readback byte count overflowed".to_owned())?;
+                .ok_or(ReadbackError::UnsupportedSize)?;
             let mut rows = vec![0; total_bytes];
             pollster::block_on(copy.read_into(&gpu, &mut rows, row_bytes, swap_red_blue))
                 .map(|()| rows)
-                .map_err(|error| error.to_string())
+                .map_err(|_| ReadbackError::GpuFailure)
         });
     }
 
     /// Run `read` on a worker thread, which the request polls for its data.
     /// A worker that cannot start, as on targets without threads, fails the
     /// request.
-    fn wait_on_worker(&mut self, read: impl FnOnce() -> Result<Vec<u8>, String> + Send + 'static) {
+    fn wait_on_worker(&mut self, read: impl FnOnce() -> Result<Vec<u8>, ReadbackError> + Send + 'static) {
         let (sender, receiver) = mpsc::channel();
         let worker = std::thread::Builder::new()
             .name("acacia-gpu-readback".to_string())
@@ -289,7 +293,7 @@ impl ReadbackEntry {
                     receiver: Mutex::new(receiver),
                 });
             }
-            Err(_) => self.status = ReadbackStatus::Error,
+            Err(_) => self.status = ReadbackStatus::Failed(ReadbackError::WorkerUnavailable),
         }
     }
 }
@@ -311,9 +315,13 @@ pub(crate) fn poll_pending_request(request: &mut ReadbackEntry) {
             request.pending = None;
             request.status = ReadbackStatus::Done;
         }
-        Ok(Err(_)) | Err(TryRecvError::Disconnected) => {
+        Ok(Err(error)) => {
             request.pending = None;
-            request.status = ReadbackStatus::Error;
+            request.status = ReadbackStatus::Failed(error);
+        }
+        Err(TryRecvError::Disconnected) => {
+            request.pending = None;
+            request.status = ReadbackStatus::Failed(ReadbackError::GpuFailure);
         }
         Err(TryRecvError::Empty) => {}
     }

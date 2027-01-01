@@ -864,8 +864,8 @@ fn asymmetric_ies_profile_interpolates_across_phi_azimuths() {
 fn compute_storage_write_updates_render_texture_cookie_automatically() {
     use acacia_gpu::{
         BindGroupStore, BufferStore, ComputeBufferRegistry, ComputeDispatchContext, ComputeDispatchQueue,
-        ComputeDispatchSize, ComputeShaderRegistry, PendingDispatch, PipelineCache, SamplerCache, ShaderModuleStore,
-        TextureStore, execute_compute_dispatches,
+        ComputeDispatchSize, ComputeKernel, ComputeShaderRegistry, PendingDispatch, PipelineCache, SamplerCache,
+        ShaderModuleStore, TextureStore, execute_compute_dispatches,
     };
 
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
@@ -902,8 +902,11 @@ fn fill_green(@builtin(global_invocation_id) id: vec3<u32>) {
             &mut modules,
         )
         .unwrap();
+    let image = shaders.input(shader_handle, "image").unwrap();
+    let fill_red = shaders.kernel(shader_handle, "fill_red").unwrap();
+    let fill_green = shaders.kernel(shader_handle, "fill_green").unwrap();
     assert_eq!(
-        shaders.set_storage_texture_binding(shader_handle, "image", rt_handle, TextureFormat::Rgba16Float, 1),
+        shaders.set_storage_texture_binding(shader_handle, image, Some((rt_handle, TextureFormat::Rgba16Float, 1))),
         Ok(())
     );
     let mut compute_buffers = ComputeBufferRegistry::new();
@@ -912,11 +915,11 @@ fn fill_green(@builtin(global_invocation_id) id: vec3<u32>) {
                       shaders: &mut ComputeShaderRegistry,
                       compute_buffers: &mut ComputeBufferRegistry,
                       modules: &ShaderModuleStore,
-                      kernel_index: usize| {
+                      kernel: ComputeKernel| {
         let mut queue = ComputeDispatchQueue::new();
         queue.push(PendingDispatch {
             shader_handle,
-            kernel_index,
+            kernel,
             size: ComputeDispatchSize::Groups([1, 1, 1]),
         });
         let mut bind_groups = world.remove_resource::<BindGroupStore>().unwrap();
@@ -966,7 +969,7 @@ fn fill_green(@builtin(global_invocation_id) id: vec3<u32>) {
             .to_world(),
     );
 
-    run_kernel(&mut app.world, &mut shaders, &mut compute_buffers, &modules, 0);
+    run_kernel(&mut app.world, &mut shaders, &mut compute_buffers, &modules, fill_red);
     let red_px = pixel_at(&render(&mut app, &target, &gpu), SIZE / 2, SIZE / 2);
     assert_red(red_px, "compute cookie red");
     let copies_after_red = app.world.resource::<LightCookies3D>().atlas_stats().copy_count;
@@ -980,7 +983,7 @@ fn fill_green(@builtin(global_invocation_id) id: vec3<u32>) {
 
     // Second compute dispatch writes green -> mark_written fires automatically
     // and the cookie updates on the very next frame.
-    run_kernel(&mut app.world, &mut shaders, &mut compute_buffers, &modules, 1);
+    run_kernel(&mut app.world, &mut shaders, &mut compute_buffers, &modules, fill_green);
     let green_px = pixel_at(&render(&mut app, &target, &gpu), SIZE / 2, SIZE / 2);
     assert_green(green_px, "compute cookie green");
     assert_eq!(

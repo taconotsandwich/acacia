@@ -184,19 +184,30 @@ impl StorageDispatch {
     /// Binds a new 4x4 render texture of `format` to `name`.
     fn bind(&mut self, name: &str, format: crate::TextureFormat) -> Handle<crate::RuntimeRenderTextureEntry> {
         let texture = self.runtime_render_textures.create(4, 4, format).unwrap();
+        let input = self.shaders.input(self.shader, name).unwrap();
         assert_eq!(
             self.shaders
-                .set_storage_texture_binding(self.shader, name, texture, format, 1),
+                .set_storage_texture_binding(self.shader, input, Some((texture, format, 1))),
             Ok(())
         );
         texture
+    }
+
+    /// Binds `texture` to `name` past the checks of a setter, as a texture
+    /// that changed after it was bound would be.
+    fn bind_unchecked(&mut self, name: &str, texture: Handle<crate::RuntimeRenderTextureEntry>) {
+        self.shaders
+            .get_mut(self.shader)
+            .unwrap()
+            .storage_texture_bindings
+            .insert(name.to_string(), texture.value());
     }
 
     fn dispatch(&mut self) -> Result<usize, ComputeDispatchError> {
         let mut queue = ComputeDispatchQueue::new();
         queue.push(PendingDispatch {
             shader_handle: self.shader,
-            kernel_index: 0,
+            kernel: self.shaders.kernel(self.shader, "main").unwrap(),
             size: ComputeDispatchSize::Groups([2, 3, 1]),
         });
         let mut context = ComputeDispatchContext {
@@ -252,7 +263,7 @@ fn assert_image_error<T: std::fmt::Debug>(
 
 fn missing(error: &ComputeDispatchError) -> Option<&String> {
     match error {
-        ComputeDispatchError::MissingStorageTextureBinding { name } => Some(name),
+        ComputeDispatchError::Queue(ComputeQueueError::InputNotSet { name }) => Some(name),
         _ => None,
     }
 }
@@ -298,25 +309,26 @@ fn write_only_entry(binding: u32, format: acacia_rhi::TextureFormat) -> acacia_r
 }
 
 #[test]
-fn storage_texture_binding_takes_only_a_storage_texture_name_of_a_live_shader() {
+fn storage_texture_binding_takes_only_a_live_shaders_own_storage_texture_and_a_live_texture() {
     let mut fixture = StorageDispatch::new(&[0, 1]);
     let texture = fixture
         .runtime_render_textures
         .create(4, 4, crate::TextureFormat::Rgba16Float)
         .unwrap();
     let shader = fixture.shader;
+    let bound = Some((texture, crate::TextureFormat::Rgba16Float, 1));
+    let image = fixture.shaders.input(shader, "image").unwrap();
+    assert_eq!(fixture.shaders.set_storage_texture_binding(shader, image, bound), Ok(()));
     assert_eq!(
-        fixture
-            .shaders
-            .set_storage_texture_binding(shader, "image", texture, crate::TextureFormat::Rgba16Float, 1),
-        Ok(())
+        fixture.shaders.input(shader, "missing"),
+        Err(ComputeInputError::InputNotFound {
+            name: "missing".to_string()
+        })
     );
     assert_eq!(
-        fixture
-            .shaders
-            .set_storage_texture_binding(shader, "missing", texture, crate::TextureFormat::Rgba16Float, 1),
-        Err(ComputeBindingError::NotAStorageTextureBinding {
-            name: "missing".to_string()
+        fixture.shaders.set_storage_texture_binding(shader, image, None),
+        Err(ComputeInputError::InvalidRenderTexture {
+            name: "image".to_string()
         })
     );
     assert_eq!(
@@ -326,10 +338,8 @@ fn storage_texture_binding_takes_only_a_storage_texture_name_of_a_live_shader() 
 
     assert!(fixture.shaders.destroy_with_modules(shader, &mut fixture.modules, None));
     assert_eq!(
-        fixture
-            .shaders
-            .set_storage_texture_binding(shader, "image", texture, crate::TextureFormat::Rgba16Float, 1),
-        Err(ComputeBindingError::InvalidShaderHandle)
+        fixture.shaders.set_storage_texture_binding(shader, image, bound),
+        Err(ComputeInputError::InvalidShaderHandle)
     );
 }
 
@@ -379,10 +389,7 @@ fn direct_dispatch_refuses_an_unbound_storage_texture() {
 #[test]
 fn direct_dispatch_refuses_a_render_texture_handle_that_names_nothing() {
     let mut fixture = StorageDispatch::new(&[0]);
-    let shader = fixture.shader;
-    fixture
-        .shaders
-        .apply_set_storage_texture(shader, "image", Handle::PLACEHOLDER);
+    fixture.bind_unchecked("image", Handle::PLACEHOLDER);
     assert_image_error(fixture.dispatch(), invalid);
 
     fixture.bind("image", crate::TextureFormat::Rgba16Float);
@@ -398,23 +405,20 @@ fn direct_dispatch_refuses_a_render_texture_of_another_format() {
         .runtime_render_textures
         .create(4, 4, crate::TextureFormat::Rgba32Float)
         .unwrap();
+    let image = fixture.shaders.input(fixture.shader, "image").unwrap();
     assert_eq!(
         fixture.shaders.set_storage_texture_binding(
             fixture.shader,
-            "image",
-            texture,
-            crate::TextureFormat::Rgba32Float,
-            1
+            image,
+            Some((texture, crate::TextureFormat::Rgba32Float, 1))
         ),
-        Err(ComputeBindingError::StorageFormatMismatch {
+        Err(ComputeInputError::StorageFormatMismatch {
             name: "image".to_string(),
             expected: crate::TextureFormat::Rgba16Float,
             found: crate::TextureFormat::Rgba32Float,
         })
     );
-    fixture
-        .shaders
-        .apply_set_storage_texture(fixture.shader, "image", texture);
+    fixture.bind_unchecked("image", texture);
     assert_image_error(fixture.dispatch(), rgba32_for_rgba16);
     assert_eq!(fixture.color_texture(texture), None);
 }
@@ -495,7 +499,7 @@ impl StorageDispatch {
                 None,
                 runtime_render_textures.then_some(&self.runtime_render_textures),
                 self.shader,
-                "main",
+                self.shaders.kernel(self.shader, "main").unwrap(),
                 [2, 3, 1],
                 &overrides,
             )
@@ -557,9 +561,7 @@ fn graph_dispatch_refuses_a_script_render_texture_it_cannot_store_to() {
         .runtime_render_textures
         .create(4, 4, crate::TextureFormat::Rgba32Float)
         .unwrap();
-    fixture
-        .shaders
-        .apply_set_storage_texture(fixture.shader, "image", texture);
+    fixture.bind_unchecked("image", texture);
     fixture
         .runtime_render_textures
         .ensure_gpu_target(texture, &fixture.gpu, &mut fixture.texture_store)

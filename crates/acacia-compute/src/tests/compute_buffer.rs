@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_gpu::{ComputeBufferRegistry, ComputeBufferType};
+use acacia_gpu::ComputeBufferRegistry;
 use acacia_script_host::test_harness::ScriptHarness;
 use acacia_script_rs::script::{Update, script};
 
@@ -18,16 +18,14 @@ fn harness() -> (ScriptHarness, acacia_ecs::Entity) {
 fn new_creates_a_zeroed_registry_buffer_of_the_given_shape() {
     let (mut harness, node) = harness();
     harness.ctx(node, |ctx| {
-        let buffer = ComputeBuffer::new(ctx, 3, 4, ComputeBufferType::IndirectArguments).unwrap();
+        let buffer = ComputeBuffer::new(ctx, 3, 4).unwrap();
 
         assert_eq!(buffer.count(), 3);
         assert_eq!(buffer.stride(), 4);
         assert_eq!(buffer.byte_length(), 12);
-        assert_eq!(buffer.buffer_type(), ComputeBufferType::IndirectArguments);
         let registry = ctx.resource::<ComputeBufferRegistry>().unwrap();
         let entry = registry.get(buffer.handle()).unwrap();
         assert_eq!((entry.count, entry.stride), (3, 4));
-        assert_eq!(entry.buffer_type, ComputeBufferType::IndirectArguments);
         assert_eq!(entry.data, vec![0; 12]);
     });
 }
@@ -37,11 +35,11 @@ fn new_refuses_empty_buffers_and_worlds_without_compute() {
     let (mut harness, node) = harness();
     harness.ctx(node, |ctx| {
         assert_eq!(
-            ComputeBuffer::new(ctx, 0, 4, ComputeBufferType::Default).err(),
+            ComputeBuffer::new(ctx, 0, 4).err(),
             Some(ComputeBufferError::InvalidSize)
         );
         assert_eq!(
-            ComputeBuffer::new(ctx, 4, 0, ComputeBufferType::Default).err(),
+            ComputeBuffer::new(ctx, 4, 0).err(),
             Some(ComputeBufferError::InvalidSize)
         );
     });
@@ -50,7 +48,7 @@ fn new_refuses_empty_buffers_and_worlds_without_compute() {
     let node = bare.spawn();
     bare.ctx(node, |ctx| {
         assert_eq!(
-            ComputeBuffer::new(ctx, 1, 4, ComputeBufferType::Default).err(),
+            ComputeBuffer::new(ctx, 1, 4).err(),
             Some(ComputeBufferError::MissingResource("ComputeBufferRegistry"))
         );
     });
@@ -60,15 +58,29 @@ fn new_refuses_empty_buffers_and_worlds_without_compute() {
 fn set_data_writes_exactly_byte_length_bytes_and_marks_them_for_upload() {
     let (mut harness, node) = harness();
     harness.ctx(node, |ctx| {
-        let buffer = ComputeBuffer::new(ctx, 2, 2, ComputeBufferType::Raw).unwrap();
+        let buffer = ComputeBuffer::new(ctx, 2, 2).unwrap();
 
-        assert_eq!(buffer.set_data(ctx, &[1, 2, 3]), Err(ComputeBufferError::DataRejected));
+        assert_eq!(
+            buffer.set_data(ctx, &[1, 2, 3]),
+            Err(ComputeBufferError::DataLengthMismatch { expected: 4, found: 3 })
+        );
         assert_eq!(buffer.set_data(ctx, &[1, 2, 3, 4]), Ok(()));
 
         let registry = ctx.resource::<ComputeBufferRegistry>().unwrap();
         let entry = registry.get(buffer.handle()).unwrap();
         assert_eq!(entry.data, vec![1, 2, 3, 4]);
         assert!(entry.dirty);
+        drop(registry);
+
+        assert!(
+            ctx.resource_mut::<ComputeBufferRegistry>()
+                .unwrap()
+                .destroy(buffer.handle())
+        );
+        assert_eq!(
+            buffer.set_data(ctx, &[1, 2, 3, 4]),
+            Err(ComputeBufferError::InvalidBufferHandle)
+        );
     });
 }
 
@@ -76,7 +88,7 @@ fn set_data_writes_exactly_byte_length_bytes_and_marks_them_for_upload() {
 fn dropping_a_buffer_hands_its_handle_to_the_registry_dropped_list() {
     let (mut harness, node) = harness();
     harness.ctx(node, |ctx| {
-        let buffer = ComputeBuffer::new(ctx, 1, 4, ComputeBufferType::Default).unwrap();
+        let buffer = ComputeBuffer::new(ctx, 1, 4).unwrap();
         let handle = buffer.handle();
 
         drop(buffer);
@@ -99,7 +111,7 @@ struct BufferFiller {
 
 impl Update for BufferFiller {
     fn update(&mut self, cx: &mut ScriptCtx) {
-        let buffer = ComputeBuffer::new(cx, 2, 2, ComputeBufferType::Raw).unwrap();
+        let buffer = ComputeBuffer::new(cx, 2, 2).unwrap();
         buffer.set_data(cx, &[1, 2, 3, 4]).unwrap();
         self.buffer = Some(Arc::new(buffer));
     }

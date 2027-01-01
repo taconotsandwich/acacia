@@ -1262,9 +1262,13 @@ files = [
   "Compute/AsyncGpuReadback.cs",
   "Compute/GpuReadbackRequest.cs",
   "Compute/ComputeBuffer.cs",
-  "Compute/ComputeBufferType.cs",
+  "Compute/ComputeBufferError.cs",
+  "Compute/ComputeBufferException.cs",
+  "Compute/ComputeInput.cs",
+  "Compute/ComputeKernel.cs",
   "Compute/ComputeShader.cs",
-  "Compute/ShaderAsset.cs",
+  "Compute/ComputeShaderError.cs",
+  "Compute/ComputeShaderException.cs",
 ]
 
 [[projects.groups]]
@@ -1892,6 +1896,10 @@ files = [
   "Rendering/Renderer2D.cs",
   "Rendering/Renderer3D.cs",
   "Enablement/Renderer.g.cs",
+  "Rendering/ReadbackError.cs",
+  "Rendering/ReadbackException.cs",
+  "Rendering/ReadbackState.cs",
+  "Rendering/ShaderAsset.cs",
   "Rendering/ScreenCapture.cs",
   "Rendering/ScreenCaptureRequest.cs",
   "Rendering/ScreenSize.cs",

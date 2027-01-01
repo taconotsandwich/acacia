@@ -10,91 +10,109 @@ params = [
 doc = "Instantiate a mutable compute shader from a loaded baked Shader asset."
 
 [[functions]]
-name = "acacia_compute_shader_find_kernel"
+name = "acacia_compute_shader_kernel"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
     { name = "name_ptr", type = "*const u8" },
     { name = "name_len", type = "i32" },
-    { name = "out_index", type = "*mut i32" },
+    { name = "out_slot", type = "*mut u32" },
 ]
-doc = "Find a kernel index by entry point name."
+doc = "The slot in a compute shader of its kernel of this name, which a kernel handle holds beside the shader."
+
+[[functions]]
+name = "acacia_compute_shader_input"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out_slot", type = "*mut u32" },
+]
+doc = "The slot in a compute shader of its input of this name, which an input handle holds beside the shader."
+
+[[functions]]
+name = "acacia_compute_shader_last_error"
+returns = "u8"
+params = []
+doc = "The ComputeShaderError the last compute shader call on this thread failed with, or 255 when there is none."
 
 [[functions]]
 name = "acacia_compute_shader_set_float"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "input_shader", type = "u64" },
+    { name = "input_slot", type = "u32" },
     { name = "value", type = "f32" },
 ]
-doc = "Set a scalar float uniform parameter by name."
+doc = "Set a scalar float input."
 
 [[functions]]
 name = "acacia_compute_shader_set_int"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "input_shader", type = "u64" },
+    { name = "input_slot", type = "u32" },
     { name = "value", type = "i32" },
 ]
-doc = "Set a scalar int uniform parameter by name."
+doc = "Set a scalar int input."
 
 [[functions]]
 name = "acacia_compute_shader_set_vector"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "input_shader", type = "u64" },
+    { name = "input_slot", type = "u32" },
     { name = "x", type = "f32" },
     { name = "y", type = "f32" },
     { name = "z", type = "f32" },
     { name = "w", type = "f32" },
 ]
-doc = "Set a vec4 uniform parameter by name."
+doc = "Set a vec4 input."
 
 [[functions]]
 name = "acacia_compute_shader_set_buffer"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "input_shader", type = "u64" },
+    { name = "input_slot", type = "u32" },
     { name = "buffer_handle", type = "u64" },
 ]
-doc = "Bind a compute buffer resource by name for the next dispatch."
+doc = "Bind a compute buffer to a storage buffer input for the next dispatch."
 
 [[functions]]
 name = "acacia_compute_shader_set_texture"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "input_shader", type = "u64" },
+    { name = "input_slot", type = "u32" },
     { name = "texture", type = "*const TextureRef" },
 ]
-doc = "Bind a sampled texture reference by name for the next dispatch."
+doc = "Bind a texture reference to a sampled texture input for the next dispatch."
 
 [[functions]]
 name = "acacia_compute_shader_set_storage_texture"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "input_shader", type = "u64" },
+    { name = "input_slot", type = "u32" },
     { name = "runtime_render_texture", type = "u64" },
 ]
-doc = "Bind an owned render texture to a write-only storage texture binding by name for the next dispatch."
+doc = "Bind an owned render texture to a write-only storage texture input for the next dispatch."
 
 [[functions]]
 name = "acacia_compute_shader_dispatch"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
-    { name = "kernel_index", type = "i32" },
+    { name = "kernel_shader", type = "u64" },
+    { name = "kernel_slot", type = "u32" },
     { name = "x", type = "i32" },
     { name = "y", type = "i32" },
     { name = "z", type = "i32" },
@@ -106,11 +124,12 @@ name = "acacia_compute_shader_dispatch_indirect"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
-    { name = "kernel_index", type = "i32" },
+    { name = "kernel_shader", type = "u64" },
+    { name = "kernel_slot", type = "u32" },
     { name = "args_buffer", type = "u64" },
     { name = "args_offset", type = "u32" },
 ]
-doc = "Queue a compute shader kernel dispatch whose workgroup counts the GPU reads from three u32s at args_offset bytes into an IndirectArguments compute buffer."
+doc = "Queue a compute shader kernel dispatch whose workgroup counts the GPU reads from three u32s at args_offset bytes into a compute buffer."
 
 [[functions]]
 name = "acacia_compute_shader_destroy"
@@ -126,10 +145,9 @@ returns = "StatusCode"
 params = [
     { name = "count", type = "i32" },
     { name = "stride", type = "i32" },
-    { name = "buffer_type", type = "i32" },
     { name = "out_handle", type = "*mut u64", web_single_value = true },
 ]
-doc = "Create a new compute buffer with the given element count, stride, and type."
+doc = "Create a new compute buffer with the given element count and stride."
 
 [[functions]]
 name = "acacia_compute_buffer_set_data"
@@ -175,13 +193,19 @@ returns = "StatusCode"
 params = [{ name = "handle", type = "u64" }]
 doc = "Destroy a compute buffer."
 
+[[functions]]
+name = "acacia_compute_buffer_last_error"
+returns = "u8"
+params = []
+doc = "The ComputeBufferError the last compute buffer call on this thread failed with, or 255 when there is none."
+
 # --- AsyncGpuReadback API ---
 
 [[functions]]
 name = "acacia_readback_request_buffer"
 returns = "StatusCode"
 params = [
-    { name = "buffer_handle", type = "u64" },
+    { name = "buffer", type = "u64" },
     { name = "out_handle", type = "*mut u64" },
 ]
 doc = "Request an async readback from a compute buffer."
@@ -202,8 +226,9 @@ returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
     { name = "out_status", type = "*mut u8" },
+    { name = "out_error", type = "*mut u8" },
 ]
-doc = "Poll the status of a readback request (0=Pending, 1=Done, 2=Error)."
+doc = "Poll the status of a readback request (0=Pending, 1=Done, 2=Failed), with the ReadbackError of a failed one and 255 for any other."
 
 [[functions]]
 name = "acacia_readback_get_data"

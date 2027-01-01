@@ -4,7 +4,7 @@
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Color, Entity};
 use acacia_ecs::World;
-use acacia_gpu::{GpuError, GpuTextureId};
+use acacia_gpu::{ComputeKernel, GpuError, GpuTextureId};
 use acacia_rhi::{BufferUsages, PrimitiveTopology as RhiPrimitiveTopology};
 
 use crate::camera::{CameraRef, CameraViewport, CameraViewportPixels};
@@ -12,8 +12,8 @@ use crate::error::RenderGraphError;
 use crate::feature::RenderingPath;
 use crate::material::{MaterialInstance, MaterialInstanceTexture, MaterialShader, TextureSampler};
 use crate::render_graph::{
-    GraphBufferUsage, PrimitiveTopology, RenderBufferHandle, RenderGraph, RenderGraphContext, RenderSortCriteria,
-    RenderTextureHandle,
+    ComputeDispatchDesc, GraphBufferUsage, PrimitiveTopology, RenderBufferHandle, RenderGraph, RenderGraphContext,
+    RenderSortCriteria, RenderTextureHandle,
 };
 use crate::world_text::TextRenderer;
 
@@ -74,6 +74,23 @@ pub const fn camera_ref_from_entity_unchecked(entity: Entity) -> CameraRef {
 /// Convert a [`RenderGraphError`] into its stable numeric code for FFI error mapping.
 pub const fn render_graph_error_code(error: &RenderGraphError) -> u32 {
     error.code()
+}
+
+/// The compute dispatch of `kernel` in the shader whose registry handle bits
+/// are `shader`, checked as a compute pass checks it, for C ABI callers.
+pub fn compute_dispatch_from_bits(
+    shader: u64,
+    kernel: ComputeKernel,
+    groups: [u32; 3],
+) -> Result<ComputeDispatchDesc, RenderGraphError> {
+    let desc = ComputeDispatchDesc::from_bits(shader, kernel, groups);
+    desc.check()?;
+    Ok(desc)
+}
+
+/// The registry handle bits of the compute shader `desc` dispatches.
+pub const fn compute_dispatch_shader_bits(desc: &ComputeDispatchDesc) -> u64 {
+    desc.shader
 }
 
 /// Begin a standalone frame-scoped [`RenderGraph`] for C ABI `execute_graph` calls.

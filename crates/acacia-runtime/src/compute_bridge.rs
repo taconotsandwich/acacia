@@ -9,6 +9,7 @@ use acacia_core::engine::{TextureRefParts, texture_ref_parts};
 use acacia_core::{AssetState, TextureColorSpace};
 use acacia_ecs::{Phase, World};
 use acacia_gpu::compute_shader::dispatch::{GraphComputeOverrides, record_compute_dispatch_into_pass};
+use acacia_gpu::compute_shader::{ComputeShaderPackage, ComputeShaderStores};
 use acacia_gpu::{
     BufferStore, ComputeBufferHandle, ComputeBufferRegistry, ComputeShaderHandle, ComputeShaderRegistry, GpuBufferId,
     GpuDevice, RuntimeRenderTextureRegistry, RuntimeTextureRegistry, ShaderModuleStore, TextureStore,
@@ -16,10 +17,13 @@ use acacia_gpu::{
 use acacia_loader::AssetServer;
 use acacia_render::engine::{
     ComputePassContext, RenderGraphComputeBackend, RenderGraphComputeBridge, RenderGraphComputeInvocation,
-    RenderResources,
+    RenderResources, compute_dispatch_shader_bits,
 };
 use acacia_render::render_texture_asset::RenderTexture;
 use acacia_render::{TextureResolveError, resolve_sampled, texture_asset_handle};
+use acacia_rendering_ffi::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
+use acacia_shader::engine::shader_compute_package;
+use acacia_shader::{Shader, ShaderVariantCache};
 
 struct GpuComputeBridgeBackend;
 
@@ -43,7 +47,7 @@ impl RenderGraphComputeBackend for GpuComputeBridgeBackend {
         resources: &RenderResources<'_>,
         invocation: &RenderGraphComputeInvocation<'_>,
     ) {
-        let Some(shader_handle) = ComputeShaderHandle::from_bits(invocation.desc.shader()) else {
+        let Some(shader_handle) = ComputeShaderHandle::from_bits(compute_dispatch_shader_bits(invocation.desc)) else {
             tracing::warn!("render graph compute dispatch: invalid compute shader handle");
             return;
         };
@@ -158,6 +162,77 @@ pub fn install_compute_texture_resolve_system(app: &mut App) {
     );
     app.schedule
         .configure_set_order(Phase::PreRender, "ComputeTextureResolve", "ComputeDispatch");
+}
+
+/// Have live compute shaders take the next version of their shader asset when
+/// scene preparation runs, which the editor does after it swaps the shader
+/// library.
+pub fn install_compute_shader_reload(world: &mut World) {
+    acacia_node::ScenePreparers::register(world, |world| {
+        reload_compute_shaders(world);
+        Ok(())
+    });
+}
+
+/// Give every live compute shader the package its shader asset names in the
+/// shader library, where that is another one than it runs. A shader whose
+/// asset has no usable package keeps the one it has.
+fn reload_compute_shaders(world: &mut World) {
+    let next = next_compute_packages(world);
+    if next.is_empty() {
+        return;
+    }
+    let mask = GpuResourcesMask::new()
+        .with_gpu(true)
+        .with_shader_modules(true)
+        .with_bind_groups(true)
+        .with_buffers(true)
+        .with_pipelines(true);
+    let mut gpu_resources = RemovedGpuResources::take(world, mask);
+    let (Some(gpu), Some(shader_modules)) = (gpu_resources.gpu.as_ref(), gpu_resources.shader_modules.as_mut()) else {
+        return;
+    };
+    let mut shaders = gpu_resources.world.resource_mut::<ComputeShaderRegistry>();
+    for (handle, package) in next {
+        let stores = ComputeShaderStores {
+            shader_modules: &mut *shader_modules,
+            bind_groups: gpu_resources.bind_groups.as_mut(),
+            buffers: gpu_resources.buffers.as_mut(),
+            pipelines: gpu_resources.pipelines.as_mut(),
+        };
+        if let Err(error) = shaders.reload_package(handle, package, gpu, stores) {
+            tracing::error!("compute shader keeps its old version: {error}");
+        }
+    }
+}
+
+/// The live compute shaders whose asset names another package than they run,
+/// each with that package.
+fn next_compute_packages(world: &World) -> Vec<(ComputeShaderHandle, ComputeShaderPackage)> {
+    let (Some(shaders), Some(server), Some(cache)) = (
+        world.get_resource::<ComputeShaderRegistry>(),
+        world.get_resource::<AssetServer>(),
+        world.get_resource::<ShaderVariantCache>(),
+    ) else {
+        return Vec::new();
+    };
+    let mut next = Vec::new();
+    for (handle, source) in shaders.sources() {
+        // An asset that no script holds any more may be out of memory. Its
+        // load is one the editor waits for before it prepares once more.
+        let Some(shader) = server.load::<Shader>(source).get() else {
+            continue;
+        };
+        match shader_compute_package(&shader, cache.library()) {
+            Ok(package) => {
+                if shaders.get(handle).is_some_and(|entry| entry.package != package) {
+                    next.push((handle, package));
+                }
+            }
+            Err(error) => tracing::error!("compute shader keeps its old version: {error}"),
+        }
+    }
+    next
 }
 
 /// Resolve bound texture asset and render-texture asset references on compute

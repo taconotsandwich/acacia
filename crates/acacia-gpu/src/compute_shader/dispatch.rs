@@ -14,7 +14,8 @@ use acacia_rhi::{
 use crate::api::{CommandEncoderDescriptor, ComputePassDescriptor};
 use crate::bind_group_store::{BindGroupStore, CachedBindGroupEntry};
 use crate::buffer_store::BufferStore;
-use crate::compute_buffer::{ComputeBufferEntry, ComputeBufferHandle, ComputeBufferRegistry, ComputeBufferType};
+use crate::compute_buffer::{ComputeBufferEntry, ComputeBufferHandle, ComputeBufferRegistry};
+use crate::compute_handle::ComputeKernel;
 use crate::device::GpuDevice;
 use crate::engine::{RuntimeRenderTextureState, texture_format_to_rhi};
 use crate::handle::{
@@ -27,14 +28,15 @@ use crate::shader_module_store::ShaderModuleStore;
 use crate::{SamplerCache, TextureStore};
 
 use super::{
-    ComputeDispatchError, ComputeShaderEntry, ComputeShaderHandle, ComputeShaderRegistry, ComputeStorageTextureLayout,
+    ComputeDispatchError, ComputeQueueError, ComputeShaderEntry, ComputeShaderHandle, ComputeShaderRegistry,
+    ComputeStorageTextureLayout,
 };
 
 /// A pending compute dispatch recorded by FFI, consumed by the render system.
 #[derive(Debug, Clone)]
 pub struct PendingDispatch {
     pub shader_handle: ComputeShaderHandle,
-    pub kernel_index: usize,
+    pub kernel: ComputeKernel,
     pub size: ComputeDispatchSize,
 }
 
@@ -44,15 +46,15 @@ pub enum ComputeDispatchSize {
     /// Fixed counts along X, Y and Z.
     Groups([u32; 3]),
     /// Counts the GPU reads when the dispatch runs: three `u32`s at `offset`
-    /// bytes into the `IndirectArguments` compute buffer `buffer`.
+    /// bytes into the compute buffer `buffer`.
     Indirect { buffer: ComputeBufferHandle, offset: u64 },
 }
 
 impl ComputeDispatchSize {
     /// Fixed counts along X, Y and Z, each of which must be positive.
-    pub fn groups(counts: [u32; 3]) -> Result<Self, ComputeDispatchError> {
+    pub fn groups(counts: [u32; 3]) -> Result<Self, ComputeQueueError> {
         if counts.contains(&0) {
-            return Err(ComputeDispatchError::EmptyGroupCount);
+            return Err(ComputeQueueError::EmptyGroupCount);
         }
         Ok(Self::Groups(counts))
     }
@@ -62,7 +64,7 @@ impl ComputeDispatchSize {
 pub const INDIRECT_DISPATCH_ARGS_SIZE: u64 = 12;
 
 /// Checks that `offset` names the three workgroup counts of an indirect
-/// dispatch inside the `IndirectArguments` buffer `buffer`.
+/// dispatch inside the compute buffer `buffer`.
 ///
 /// Callers check this when they queue a dispatch, and the dispatch system
 /// again when it runs one, since the buffer may change in between.
@@ -70,20 +72,17 @@ pub fn check_indirect_arguments(
     buffers: &ComputeBufferRegistry,
     buffer: ComputeBufferHandle,
     offset: u64,
-) -> Result<(), ComputeDispatchError> {
-    let entry = buffers.get(buffer).ok_or(ComputeDispatchError::InvalidIndirectBuffer)?;
-    if entry.buffer_type != ComputeBufferType::IndirectArguments {
-        return Err(ComputeDispatchError::IndirectBufferNotIndirectArguments);
-    }
+) -> Result<(), ComputeQueueError> {
+    let entry = buffers.get(buffer).ok_or(ComputeQueueError::InvalidIndirectBuffer)?;
     if !offset.is_multiple_of(4) {
-        return Err(ComputeDispatchError::MisalignedIndirectOffset { offset });
+        return Err(ComputeQueueError::MisalignedIndirectOffset { offset });
     }
     let size = entry.data.len() as u64;
     if offset
         .checked_add(INDIRECT_DISPATCH_ARGS_SIZE)
         .is_none_or(|end| end > size)
     {
-        return Err(ComputeDispatchError::IndirectArgumentsOutOfRange { offset, size });
+        return Err(ComputeQueueError::IndirectArgumentsOutOfRange { offset, size });
     }
     Ok(())
 }
@@ -170,14 +169,9 @@ pub(crate) fn execute_single_dispatch(
             Some(layout) => layout,
             None => {
                 let layout = create_compute_bind_group_layout(context.bind_groups, context.gpu, &plan)?;
-                let entry = shaders
-                    .get_mut(dispatch.shader_handle)
-                    .ok_or(ComputeDispatchError::InvalidShaderHandle)?;
-                let kernel = entry
-                    .kernels
-                    .get_mut(dispatch.kernel_index)
-                    .ok_or(ComputeDispatchError::InvalidKernelIndex)?;
-                kernel.bind_group_layout = Some(layout);
+                shaders
+                    .kernel_entry_mut(dispatch.shader_handle, dispatch.kernel)?
+                    .bind_group_layout = Some(layout);
                 layout
             }
         })
@@ -205,14 +199,9 @@ pub(crate) fn execute_single_dispatch(
                 context.bind_groups,
                 &desc,
             )?;
-            let entry = shaders
-                .get_mut(dispatch.shader_handle)
-                .ok_or(ComputeDispatchError::InvalidShaderHandle)?;
-            let kernel = entry
-                .kernels
-                .get_mut(dispatch.kernel_index)
-                .ok_or(ComputeDispatchError::InvalidKernelIndex)?;
-            kernel.pipeline = Some(pipeline);
+            shaders
+                .kernel_entry_mut(dispatch.shader_handle, dispatch.kernel)?
+                .pipeline = Some(pipeline);
             pipeline
         }
     };
@@ -223,7 +212,7 @@ pub(crate) fn execute_single_dispatch(
             check_indirect_arguments(compute_buffers, buffer, offset)?;
             let buffer = compute_buffers
                 .ensure_gpu_buffer(buffer, context.gpu, context.buffer_store)
-                .ok_or(ComputeDispatchError::InvalidIndirectBuffer)?;
+                .ok_or(ComputeQueueError::InvalidIndirectBuffer)?;
             GpuDispatchSize::Indirect { buffer, offset }
         }
     };
@@ -347,18 +336,15 @@ fn build_dispatch_plan(
     let texture_store = &mut *context.texture_store;
     let runtime_textures = &mut *context.runtime_textures;
     let runtime_render_textures = &mut *context.runtime_render_textures;
-    let entry = shaders
-        .get_mut(dispatch.shader_handle)
-        .ok_or(ComputeDispatchError::InvalidShaderHandle)?;
-    let module = entry.module.ok_or(ComputeDispatchError::MissingShaderModule)?;
-    let kernel = entry
-        .kernels
-        .get(dispatch.kernel_index)
-        .ok_or(ComputeDispatchError::InvalidKernelIndex)?;
+    let kernel = shaders.kernel_entry(dispatch.shader_handle, dispatch.kernel)?;
     let kernel_name = kernel.name.clone();
     let active_bindings = kernel.bindings.clone();
     let bind_group_layout = kernel.bind_group_layout;
     let pipeline = kernel.pipeline;
+    let entry = shaders
+        .get_mut(dispatch.shader_handle)
+        .ok_or(ComputeQueueError::InvalidShaderHandle)?;
+    let module = entry.module.ok_or(ComputeDispatchError::MissingShaderModule)?;
 
     let active_storage_layouts = entry
         .storage_buffer_layouts
@@ -367,9 +353,9 @@ fn build_dispatch_plan(
     let mut storage_buffers = Vec::new();
     for layout in active_storage_layouts {
         let Some(bits) = entry.buffer_bindings.get(&layout.name) else {
-            return Err(ComputeDispatchError::MissingBufferBinding {
+            return Err(ComputeDispatchError::Queue(ComputeQueueError::InputNotSet {
                 name: layout.name.clone(),
-            });
+            }));
         };
         let Some(handle) = Handle::<ComputeBufferEntry>::from_bits(*bits) else {
             return Err(ComputeDispatchError::InvalidBufferHandle {
@@ -411,9 +397,9 @@ fn build_dispatch_plan(
     let mut textures = Vec::new();
     for layout in active_texture_layouts {
         let Some(binding) = entry.texture_bindings.get(&layout.name) else {
-            return Err(ComputeDispatchError::MissingTextureBinding {
+            return Err(ComputeDispatchError::Queue(ComputeQueueError::InputNotSet {
                 name: layout.name.clone(),
-            });
+            }));
         };
         let texture = match texture_ref_parts(binding.texture) {
             TextureRefParts::Nil => {
@@ -508,11 +494,12 @@ fn storage_texture_binding(
     entry: &ComputeShaderEntry,
     layout: &ComputeStorageTextureLayout,
 ) -> Result<Handle<RuntimeRenderTextureEntry>, ComputeDispatchError> {
-    let bits = entry.storage_texture_bindings.get(&layout.name).ok_or_else(|| {
-        ComputeDispatchError::MissingStorageTextureBinding {
+    let bits = entry
+        .storage_texture_bindings
+        .get(&layout.name)
+        .ok_or_else(|| ComputeQueueError::InputNotSet {
             name: layout.name.clone(),
-        }
-    })?;
+        })?;
     Handle::from_bits(*bits).ok_or_else(|| ComputeDispatchError::InvalidStorageTextureHandle {
         name: layout.name.clone(),
     })

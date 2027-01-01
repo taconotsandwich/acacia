@@ -53,16 +53,14 @@ public static partial class Assets
         RegisterCatalogType<UI.CascadingStyleSheetsAsset>("acacia.uicore.cascadingstylesheets");
 #endif
         RegisterAssetServerAsset<TextAsset>("acacia.loader.text", static (id, handle) => new TextAsset(id, handle));
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
-        RegisterAssetServerAsset<ShaderAsset>("acacia.shader.shader", static (id, handle) =>
-            new ShaderAsset(id, handle)
-        );
-#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
         RegisterAssetServerAsset<TextureAsset>("acacia.image.texture", static (id, handle) =>
             new TextureAsset(id, handle)
         );
         RegisterAssetServerAsset<FontAsset>("acacia.text.font", static (id, handle) => new FontAsset(id, handle));
+        RegisterAssetServerAsset<ShaderAsset>("acacia.shader.shader", static (id, handle) =>
+            new ShaderAsset(id, handle)
+        );
         RegisterCatalogType<MaterialInstanceAsset>("acacia.material.materialinstance");
         RegisterCatalogType<RenderTextureAsset>("acacia.render.rendertexture");
 #endif

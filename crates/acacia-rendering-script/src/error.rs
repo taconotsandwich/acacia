@@ -92,28 +92,3 @@ impl From<acacia_gpu::RuntimeRenderTextureError> for RuntimeRenderTextureError {
         }
     }
 }
-
-/// Why a screen capture call from a Rust script failed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
-pub enum ScreenCaptureError {
-    /// The world lacks the named resource that screen captures need.
-    #[error("the world has no {0}, which screen captures need")]
-    MissingResource(&'static str),
-
-    /// The screen capture request was already released.
-    #[error("the screen capture request has already been released")]
-    AlreadyReleased,
-
-    /// The underlying readback handle is no longer present in the registry.
-    #[error("the screen capture handle no longer names a live capture")]
-    InvalidHandle,
-
-    /// The capture has not been taken or has not finished reading back yet.
-    #[error("the screen capture is not ready yet")]
-    NotReady,
-
-    /// Uploading the captured pixels into a [`crate::RuntimeTexture`] failed.
-    #[error("{0}")]
-    RuntimeTexture(#[from] RuntimeTextureError),
-}

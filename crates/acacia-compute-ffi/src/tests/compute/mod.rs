@@ -7,8 +7,14 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use std::sync::Mutex;
 
+use super::errors::{BufferCallError, NO_ERROR, ShaderCallError};
 use super::*;
 use acacia_ffi_abi::{Out, out_value};
+use acacia_gpu::ReadbackError;
+use acacia_gpu::compute_buffer::ComputeDataError;
+use acacia_gpu::compute_shader::{ComputeInputError, ComputeQueueError};
+use acacia_gpu::engine::readback_error_code;
+use acacia_rendering_ffi::readback_error::acacia_readback_last_error;
 
 static WORLD_PTR_LOCK: Mutex<()> = Mutex::new(());
 
@@ -22,9 +28,38 @@ fn setup_world() -> World {
 
 /// Create a raw buffer of `count` bytes and return its handle.
 fn create_buffer(count: i32) -> u64 {
-    let (status, handle) = out_value(|out| acacia_compute_buffer_create(count, 1, 2, out));
+    let (status, handle) = out_value(|out| acacia_compute_buffer_create(count, 1, out));
     assert_eq!(status, StatusCode::Ok);
     handle
+}
+
+/// The slot of the kernel `name` of shader `handle`.
+fn kernel(handle: u64, name: &str) -> (StatusCode, u32) {
+    // SAFETY: `name` is `name.len()` readable bytes.
+    out_value(|out| unsafe { acacia_compute_shader_kernel(handle, name.as_ptr(), name.len() as i32, out) })
+}
+
+/// The slot of the input `name` of shader `handle`.
+fn input(handle: u64, name: &str) -> (StatusCode, u32) {
+    // SAFETY: `name` is `name.len()` readable bytes.
+    out_value(|out| unsafe { acacia_compute_shader_input(handle, name.as_ptr(), name.len() as i32, out) })
+}
+
+/// Checks that the last compute shader call kept `error` and its message.
+#[track_caller]
+fn assert_shader_error(status: StatusCode, error: impl Into<ShaderCallError>) {
+    let error = error.into();
+    assert_ne!(status, StatusCode::Ok);
+    assert_eq!(acacia_compute_shader_last_error(), error.code());
+    assert_eq!(peek_last_error(), error.to_string());
+}
+
+/// Checks that the last readback call kept `error` and its message.
+#[track_caller]
+fn assert_readback_error(status: StatusCode, error: ReadbackError) {
+    assert_ne!(status, StatusCode::Ok);
+    assert_eq!(acacia_readback_last_error(), readback_error_code(error));
+    assert_eq!(peek_last_error(), error.to_string());
 }
 
 fn set_data(handle: u64, data: &[u8]) -> StatusCode {
@@ -33,69 +68,96 @@ fn set_data(handle: u64, data: &[u8]) -> StatusCode {
 }
 
 #[test]
-fn compute_shader_uniform_setters_reject_non_finite_values() {
-    let name = b"value";
+fn compute_shader_setters_name_a_dead_shader() {
     let mut world = setup_world();
     let _lock = WORLD_PTR_LOCK.lock().unwrap();
     enter_world(&mut world, |_| {
-        // SAFETY: `name` is `name.len()` readable bytes.
-        let status = unsafe { acacia_compute_shader_set_float(123, name.as_ptr(), name.len() as i32, f32::NAN) };
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(peek_last_error(), "compute shader parameter values must be finite");
-
-        // SAFETY: `name` is `name.len()` readable bytes.
-        let status = unsafe {
-            acacia_compute_shader_set_vector(123, name.as_ptr(), name.len() as i32, 0.0, f32::INFINITY, 0.0, 1.0)
-        };
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(peek_last_error(), "compute shader parameter values must be finite");
-
-        // SAFETY: `name` is `name.len()` readable bytes.
-        let status = unsafe { acacia_compute_shader_set_int(123, name.as_ptr(), name.len() as i32, 1) };
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(peek_last_error(), "invalid compute shader handle");
+        for status in [
+            acacia_compute_shader_set_float(123, 123, 0, 1.0),
+            acacia_compute_shader_set_int(123, 123, 0, 1),
+            acacia_compute_shader_set_vector(123, 123, 0, 0.0, 1.0, 0.0, 1.0),
+            acacia_compute_shader_set_buffer(123, 123, 0, 1),
+        ] {
+            assert_shader_error(status, ComputeInputError::InvalidShaderHandle);
+        }
     })
     .expect("no world is bound");
 }
 
 #[test]
 fn dispatch_rejects_empty_and_negative_group_counts_before_the_world() {
-    assert_eq!(
-        acacia_compute_shader_dispatch(123, 0, 1, 0, 1),
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(peek_last_error(), "dispatch workgroup counts must be positive");
-    assert_eq!(
-        acacia_compute_shader_dispatch(123, 0, 1, 1, -4),
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(peek_last_error(), "dispatch workgroup counts must be positive");
+    for (x, y, z) in [(1, 0, 1), (1, 1, -4)] {
+        assert_shader_error(
+            acacia_compute_shader_dispatch(123, 123, 0, x, y, z),
+            ComputeQueueError::EmptyGroupCount,
+        );
+    }
 }
 
 #[test]
 fn compute_shader_names_are_checked_as_buffers() {
-    // SAFETY: a null name with a length is rejected before it is read.
-    let status = unsafe { acacia_compute_shader_set_int(123, std::ptr::null(), 3, 1) };
-    assert_eq!(status, StatusCode::InvalidArgument);
-    assert_eq!(peek_last_error(), "name_ptr: null pointer with length 3");
-
     let mut world = setup_world();
     let _lock = WORLD_PTR_LOCK.lock().unwrap();
     enter_world(&mut world, |_| {
-        // SAFETY: a null name with length 0 is the empty name and is never read.
-        let status = unsafe { acacia_compute_shader_set_int(123, std::ptr::null(), 0, 1) };
+        assert_shader_error(kernel(123, "").0, ComputeQueueError::InvalidShaderHandle);
+        assert_shader_error(input(123, "").0, ComputeInputError::InvalidShaderHandle);
+
+        // SAFETY: a null name with a length is rejected before it is read.
+        let (status, _) = out_value(|out| unsafe { acacia_compute_shader_kernel(123, std::ptr::null(), 3, out) });
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(
-            peek_last_error(),
-            "invalid compute shader handle",
-            "an empty name reaches the registry"
-        );
+        assert_eq!(peek_last_error(), "name_ptr: null pointer with length 3");
+        assert_eq!(acacia_compute_shader_last_error(), NO_ERROR, "no error of a shader");
 
         let name = b"main";
         // SAFETY: `name` is `name.len()` readable bytes.
-        let status = unsafe { acacia_compute_shader_find_kernel(123, name.as_ptr(), name.len() as i32, Out::null()) };
+        let status = unsafe { acacia_compute_shader_input(123, name.as_ptr(), name.len() as i32, Out::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(peek_last_error(), "out_index: null pointer");
+        assert_eq!(peek_last_error(), "out_slot: null pointer");
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn compute_buffer_errors_say_which_rule_broke() {
+    let mut world = setup_world();
+    let _lock = WORLD_PTR_LOCK.lock().unwrap();
+    enter_world(&mut world, |_| {
+        for (count, stride) in [(0, 4), (4, -1), (i32::MAX, 2)] {
+            let (status, handle) = out_value(|out| acacia_compute_buffer_create(count, stride, out));
+            assert_eq!((status, handle), (StatusCode::InvalidArgument, 0));
+            assert_eq!(acacia_compute_buffer_last_error(), BufferCallError::InvalidSize.code());
+        }
+        let handle = create_buffer(4);
+        assert_eq!(acacia_compute_buffer_last_error(), NO_ERROR);
+        let cases = [
+            (handle, ComputeDataError::DataLengthMismatch { expected: 4, found: 3 }),
+            (123, ComputeDataError::InvalidBufferHandle),
+        ];
+        for (handle, error) in cases {
+            assert_eq!(set_data(handle, &[1, 2, 3]), StatusCode::InvalidArgument);
+            assert_eq!(peek_last_error(), error.to_string());
+            assert_eq!(acacia_compute_buffer_last_error(), BufferCallError::Data(error).code());
+        }
+        assert_eq!(acacia_compute_buffer_destroy(123), StatusCode::InvalidArgument);
+        assert_eq!(
+            acacia_compute_buffer_last_error(),
+            BufferCallError::Data(ComputeDataError::InvalidBufferHandle).code()
+        );
+    })
+    .expect("no world is bound");
+
+    let mut world = World::new();
+    enter_world(&mut world, |_| {
+        let (status, _) = out_value(|out| acacia_compute_buffer_create(1, 1, out));
+        assert_eq!(status, StatusCode::InternalError);
+        assert_eq!(
+            acacia_compute_buffer_last_error(),
+            BufferCallError::MissingRegistry.code()
+        );
+        assert_shader_error(
+            kernel(1, "main").0,
+            ShaderCallError::MissingResource("ComputeShaderRegistry"),
+        );
     })
     .expect("no world is bound");
 }
@@ -106,7 +168,7 @@ fn compute_buffer_arguments_name_the_argument() {
     let _lock = WORLD_PTR_LOCK.lock().unwrap();
     enter_world(&mut world, |_| {
         assert_eq!(
-            acacia_compute_buffer_create(4, 1, 2, Out::null()),
+            acacia_compute_buffer_create(4, 1, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out_handle: null pointer");
@@ -121,7 +183,7 @@ fn compute_buffer_arguments_name_the_argument() {
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(
             peek_last_error(),
-            "invalid handle or data size mismatch",
+            "the compute buffer holds 4 bytes, and the data is 0",
             "an empty write reaches the size check"
         );
 
@@ -171,7 +233,7 @@ fn readback_ffi_requires_gpu_resources() {
 
         let mut readback_handle = 0_u64;
         let status = acacia_readback_request_buffer(buffer_handle, Out::from(&mut readback_handle));
-        assert_eq!(status, StatusCode::InternalError);
+        assert_readback_error(status, ReadbackError::ReadbackUnavailable);
         assert_eq!(readback_handle, 0);
     })
     .expect("no world is bound");
@@ -189,14 +251,19 @@ fn readback_ffi_rejects_invalid_arguments() {
         assert_eq!(peek_last_error(), "out_handle: null pointer");
 
         let (status, _) = out_value(|out| acacia_readback_request_buffer(123, out));
-        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_readback_error(status, ReadbackError::SourceDestroyed);
 
-        let status = acacia_readback_poll(123, Out::null());
+        let (mut polled, mut error) = (0, 0);
+        let status = acacia_readback_poll(123, Out::null(), Out::from(&mut error));
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_status: null pointer");
-
-        let (status, _) = out_value(|out| acacia_readback_poll(123, out));
+        assert_eq!(acacia_readback_last_error(), NO_ERROR, "no error of a readback");
+        let status = acacia_readback_poll(123, Out::from(&mut polled), Out::null());
         assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "out_error: null pointer");
+
+        let status = acacia_readback_poll(123, Out::from(&mut polled), Out::from(&mut error));
+        assert_readback_error(status, ReadbackError::AlreadyReleased);
 
         // SAFETY: a null buffer with a length is rejected before anything is written.
         let status = unsafe { acacia_readback_get_data(123, std::ptr::null_mut(), 4) };
@@ -210,8 +277,11 @@ fn readback_ffi_rejects_invalid_arguments() {
 
         // SAFETY: `output` is 4 writable bytes.
         let status = unsafe { acacia_readback_get_data(123, output.as_mut_ptr(), 4) };
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(acacia_readback_release(123), StatusCode::InvalidArgument);
+        assert_readback_error(status, ReadbackError::AlreadyReleased);
+        assert_readback_error(acacia_readback_release(123), ReadbackError::AlreadyReleased);
+        // SAFETY: `output` is 4 writable bytes.
+        let status = unsafe { acacia_compute_buffer_get_data(123, output.as_mut_ptr(), 4) };
+        assert_readback_error(status, ReadbackError::SourceDestroyed);
     })
     .expect("no world is bound");
 }
@@ -237,11 +307,9 @@ fn readback_request_texture_validates_arguments_and_requires_gpu_resources() {
         );
         assert_eq!(peek_last_error(), "out_byte_length: null pointer");
 
-        // Missing RuntimeRenderTextureRegistry yields InternalError.
-        assert_eq!(
-            acacia_readback_request_texture(123, Out::from(&mut handle), Out::from(&mut byte_len)),
-            StatusCode::InternalError
-        );
+        let mut request =
+            |texture| acacia_readback_request_texture(texture, Out::from(&mut handle), Out::from(&mut byte_len));
+        assert_readback_error(request(123), ReadbackError::ReadbackUnavailable);
 
         let rt_handle = scope.with_mut(|world| {
             let mut reg = RuntimeRenderTextureRegistry::new();
@@ -249,54 +317,112 @@ fn readback_request_texture_validates_arguments_and_requires_gpu_resources() {
             world.insert_resource(reg);
             h.value()
         });
+        assert_readback_error(request(999_999), ReadbackError::SourceDestroyed);
+        // A live texture in a world without the queue.
+        assert_readback_error(request(rt_handle), ReadbackError::ReadbackUnavailable);
 
-        // Unknown handle yields InvalidArgument.
-        assert_eq!(
-            acacia_readback_request_texture(999_999, Out::from(&mut handle), Out::from(&mut byte_len)),
-            StatusCode::InvalidArgument
-        );
-
-        // Valid handle without GpuDevice / TextureStore yields InternalError.
-        assert_eq!(
-            acacia_readback_request_texture(rt_handle, Out::from(&mut handle), Out::from(&mut byte_len)),
-            StatusCode::InternalError
-        );
-        assert_eq!(handle, 0);
-        assert_eq!(byte_len, 0);
-
-        // Multisampled RuntimeRenderTexture is rejected with InvalidArgument.
         scope.with_mut(|world| {
             let h = acacia_rhi::Handle::from_bits(rt_handle).unwrap();
             let mut runtime_render_texture_registry = world.resource_mut::<RuntimeRenderTextureRegistry>();
             let rt = runtime_render_texture_registry.get_mut(h).unwrap();
             acacia_gpu::engine::RuntimeRenderTextureState::of_mut(rt).sample_count = 4;
         });
-        assert_eq!(
-            acacia_readback_request_texture(rt_handle, Out::from(&mut handle), Out::from(&mut byte_len)),
-            StatusCode::InvalidArgument
-        );
+        assert_readback_error(request(rt_handle), ReadbackError::MultisampledTexture);
+        assert_eq!((handle, byte_len), (0, 0));
     })
     .expect("no world is bound");
 }
 
 #[test]
-fn indirect_dispatch_checks_its_kernel_before_queueing() {
-    assert_eq!(
-        acacia_compute_shader_dispatch_indirect(123, -1, 0, 0),
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(peek_last_error(), "negative kernel index");
-
+fn a_failed_readback_says_why_when_polled_and_read() {
     let mut world = setup_world();
     let _lock = WORLD_PTR_LOCK.lock().unwrap();
-    enter_world(&mut world, |_| {
-        let (status, args) = out_value(|out| acacia_compute_buffer_create(3, 4, 1, out));
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(
-            acacia_compute_shader_dispatch_indirect(123, 0, args, 0),
-            StatusCode::InvalidArgument
+    enter_world(&mut world, |scope| {
+        let handle = scope.with_mut(|world| world.resource_mut::<ReadbackRegistry>().request_pending());
+        let mut output = [0_u8; 4];
+        // SAFETY: `output` is 4 writable bytes.
+        let status = unsafe { acacia_readback_get_data(handle.value(), output.as_mut_ptr(), 4) };
+        assert_readback_error(status, ReadbackError::NotReady);
+        let poll = || {
+            let (mut polled, mut error) = (9, 9);
+            assert_eq!(
+                acacia_readback_poll(handle.value(), Out::from(&mut polled), Out::from(&mut error)),
+                StatusCode::Ok
+            );
+            (polled, error)
+        };
+        assert_eq!(poll(), (0, NO_ERROR));
+
+        scope.with_mut(|world| {
+            assert!(
+                world
+                    .resource_mut::<ReadbackRegistry>()
+                    .fail(handle, ReadbackError::GpuFailure)
+            );
+        });
+        assert_eq!(poll(), (2, readback_error_code(ReadbackError::GpuFailure)));
+        // SAFETY: `output` is 4 writable bytes.
+        let status = unsafe { acacia_readback_get_data(handle.value(), output.as_mut_ptr(), 4) };
+        assert_readback_error(status, ReadbackError::GpuFailure);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn dispatches_check_their_kernel_and_arguments_before_queueing() {
+    use acacia_gpu::compute_shader::dispatch::ComputeDispatchQueue;
+
+    let mut world = setup_world();
+    world.insert_resource(ComputeDispatchQueue::new());
+    let (shader, other) = {
+        let mut shaders = world.resource_mut::<ComputeShaderRegistry>();
+        (
+            shaders.register_package(kernel_package()).value(),
+            shaders.register_package(kernel_package()).value(),
+        )
+    };
+    let _lock = WORLD_PTR_LOCK.lock().unwrap();
+    enter_world(&mut world, |scope| {
+        let (status, slot) = kernel(shader, "main");
+        assert_eq!((status, slot), (StatusCode::Ok, 0));
+        assert_shader_error(
+            kernel(shader, "missing").0,
+            ComputeQueueError::KernelNotFound {
+                name: "missing".to_string(),
+            },
         );
-        assert_eq!(peek_last_error(), "invalid compute shader handle");
+        assert_shader_error(
+            input(shader, "missing").0,
+            ComputeInputError::InputNotFound {
+                name: "missing".to_string(),
+            },
+        );
+
+        let (status, args) = out_value(|out| acacia_compute_buffer_create(3, 4, out));
+        assert_eq!(status, StatusCode::Ok);
+        let indirect =
+            |owner, buffer, offset| acacia_compute_shader_dispatch_indirect(shader, owner, slot, buffer, offset);
+        assert_shader_error(
+            acacia_compute_shader_dispatch_indirect(123, 123, 0, args, 0),
+            ComputeQueueError::InvalidShaderHandle,
+        );
+        assert_shader_error(indirect(other, args, 0), ComputeQueueError::ForeignKernel);
+        assert_shader_error(
+            acacia_compute_shader_dispatch(shader, other, slot, 1, 1, 1),
+            ComputeQueueError::ForeignKernel,
+        );
+        assert_shader_error(indirect(shader, 123, 0), ComputeQueueError::InvalidIndirectBuffer);
+        assert_shader_error(
+            indirect(shader, args, 2),
+            ComputeQueueError::MisalignedIndirectOffset { offset: 2 },
+        );
+        assert_shader_error(
+            indirect(shader, args, 4),
+            ComputeQueueError::IndirectArgumentsOutOfRange { offset: 4, size: 12 },
+        );
+        assert_eq!(indirect(shader, args, 0), StatusCode::Ok);
+        assert_eq!(acacia_compute_shader_last_error(), NO_ERROR);
+        scope.with_mut(|world| assert_eq!(world.resource_mut::<ComputeDispatchQueue>().drain().len(), 1));
     })
     .expect("no world is bound");
 }
@@ -388,176 +514,101 @@ fn set_texture_and_set_storage_texture_enforce_rules_and_preserve_prior_bindings
 
     let _lock = WORLD_PTR_LOCK.lock().unwrap();
     enter_world(&mut world, |scope| {
-        let source = b"source";
-        let target = b"target";
+        let shader_bits = shader.value();
+        let named = |name| {
+            let (status, slot) = input(shader_bits, name);
+            assert_eq!(status, StatusCode::Ok);
+            slot
+        };
+        let (source, target) = (named("source"), named("target"));
+        let main = kernel(shader_bits, "main").1;
+        let set_texture = |slot, texture: TextureRef| {
+            let texture = FfiTextureRef::from(texture);
+            acacia_compute_shader_set_texture(shader_bits, shader_bits, slot, In::from(&texture))
+        };
+        let set_storage =
+            |slot, texture| acacia_compute_shader_set_storage_texture(shader_bits, shader_bits, slot, texture);
+        let not_set = |name: &str| ComputeQueueError::InputNotSet { name: name.to_string() };
 
-        // Rule 3: dispatch and dispatch_indirect refuse unbound textures at queue time.
-        let (status, args) = out_value(|out| acacia_compute_buffer_create(3, 4, 1, out));
+        // Dispatches refuse an unset input when they are queued.
+        let (status, args) = out_value(|out| acacia_compute_buffer_create(3, 4, out));
         assert_eq!(status, StatusCode::Ok);
+        let dispatch = || acacia_compute_shader_dispatch(shader_bits, shader_bits, main, 1, 1, 1);
+        let dispatch_indirect = || acacia_compute_shader_dispatch_indirect(shader_bits, shader_bits, main, args, 0);
+        assert_shader_error(dispatch(), not_set("source"));
+        assert_shader_error(dispatch_indirect(), not_set("source"));
+
+        // A null pointer and a malformed FfiTextureRef are refused at the boundary.
         assert_eq!(
-            acacia_compute_shader_dispatch(shader.value(), 0, 1, 1, 1),
+            acacia_compute_shader_set_texture(shader_bits, shader_bits, source, None),
             StatusCode::InvalidArgument
         );
-        assert_eq!(peek_last_error(), "missing texture binding 'source'");
-        assert_eq!(
-            acacia_compute_shader_dispatch_indirect(shader.value(), 0, args, 0),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(peek_last_error(), "missing texture binding 'source'");
-
-        // Null pointer and malformed FfiTextureRef rejected at boundary.
-        // SAFETY: null pointer rejected by `texture_ref`.
-        let status =
-            unsafe { acacia_compute_shader_set_texture(shader.value(), source.as_ptr(), source.len() as i32, None) };
-        assert_eq!(status, StatusCode::InvalidArgument);
-
         let malformed = FfiTextureRef {
             kind: 99,
             _pad: [0; 7],
             handle: 0,
             asset_id: [0; 16],
         };
-        // SAFETY: `source` and `malformed` are valid.
-        let status = unsafe {
-            acacia_compute_shader_set_texture(
-                shader.value(),
-                source.as_ptr(),
-                source.len() as i32,
-                In::from(&malformed),
-            )
-        };
-        assert_eq!(status, StatusCode::InvalidArgument);
-
-        // Bind a valid TextureRef (runtime and asset kinds).
-        let runtime_ref = texture_ref_from_parts(TextureRefParts::RuntimeTexture(17));
-        let runtime_ffi = FfiTextureRef::from(runtime_ref);
-        // SAFETY: `source` and `runtime_ffi` are valid.
-        let status = unsafe {
-            acacia_compute_shader_set_texture(
-                shader.value(),
-                source.as_ptr(),
-                source.len() as i32,
-                In::from(&runtime_ffi),
-            )
-        };
-        assert_eq!(status, StatusCode::Ok);
-
-        let asset_ref = texture_ref_from_parts(TextureRefParts::Texture(AssetId::new()));
-        let asset_ffi = FfiTextureRef::from(asset_ref);
-        // SAFETY: `source` and `asset_ffi` are valid.
-        let status = unsafe {
-            acacia_compute_shader_set_texture(
-                shader.value(),
-                source.as_ptr(),
-                source.len() as i32,
-                In::from(&asset_ffi),
-            )
-        };
-        assert_eq!(status, StatusCode::Ok);
-
-        // Rule 3: missing storage texture still blocks dispatch.
         assert_eq!(
-            acacia_compute_shader_dispatch(shader.value(), 0, 1, 1, 1),
+            acacia_compute_shader_set_texture(shader_bits, shader_bits, source, In::from(&malformed)),
             StatusCode::InvalidArgument
         );
-        assert_eq!(peek_last_error(), "missing storage texture binding 'target'");
 
-        // Valid storage texture binding succeeds and unblocks dispatch.
-        // SAFETY: `target` is valid UTF-8.
-        let status = unsafe {
-            acacia_compute_shader_set_storage_texture(
-                shader.value(),
-                target.as_ptr(),
-                target.len() as i32,
-                rt_rgba16.value(),
-            )
+        let runtime_ref = texture_ref_from_parts(TextureRefParts::RuntimeTexture(17));
+        assert_eq!(set_texture(source, runtime_ref), StatusCode::Ok);
+        let asset_ref = texture_ref_from_parts(TextureRefParts::Texture(AssetId::new()));
+        assert_eq!(set_texture(source, asset_ref), StatusCode::Ok);
+        assert_shader_error(dispatch(), not_set("target"));
+        assert_eq!(set_storage(target, rt_rgba16.value()), StatusCode::Ok);
+        assert_eq!(dispatch(), StatusCode::Ok);
+        assert_eq!(dispatch_indirect(), StatusCode::Ok);
+
+        let mismatch = |name: &str, expected| ComputeInputError::InputTypeMismatch {
+            name: name.to_string(),
+            expected,
         };
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(
-            acacia_compute_shader_dispatch(shader.value(), 0, 1, 1, 1),
-            StatusCode::Ok
+        let target_name = || "target".to_string();
+        assert_shader_error(
+            set_texture(target, runtime_ref),
+            mismatch("target", "a sampled texture"),
         );
-        assert_eq!(
-            acacia_compute_shader_dispatch_indirect(shader.value(), 0, args, 0),
-            StatusCode::Ok
+        assert_shader_error(
+            set_texture(source, TextureRef::nil()),
+            ComputeInputError::NilTexture {
+                name: "source".to_string(),
+            },
         );
-
-        // Rule 2 refusals on set_texture.
-        // SAFETY: `target` and `runtime_ffi` are valid.
-        let status = unsafe {
-            acacia_compute_shader_set_texture(
-                shader.value(),
-                target.as_ptr(),
-                target.len() as i32,
-                In::from(&runtime_ffi),
-            )
-        };
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(
-            peek_last_error(),
-            "compute shader has no sampled texture binding 'target'"
+        assert_shader_error(
+            set_storage(source, rt_rgba16.value()),
+            mismatch("source", "a storage texture"),
         );
-
-        let nil_ffi = FfiTextureRef::from(TextureRef::nil());
-        // SAFETY: `source` and `nil_ffi` are valid.
-        let status = unsafe {
-            acacia_compute_shader_set_texture(shader.value(), source.as_ptr(), source.len() as i32, In::from(&nil_ffi))
-        };
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(peek_last_error(), "texture binding 'source' cannot be nil");
-
-        // Rule 2 refusals on set_storage_texture.
-        // SAFETY: `source` is valid.
-        let status = unsafe {
-            acacia_compute_shader_set_storage_texture(
-                shader.value(),
-                source.as_ptr(),
-                source.len() as i32,
-                rt_rgba16.value(),
-            )
-        };
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(
-            peek_last_error(),
-            "compute shader has no storage texture binding 'source'"
+        assert_shader_error(
+            set_storage(target, rt_rgba32.value()),
+            ComputeInputError::StorageFormatMismatch {
+                name: target_name(),
+                expected: TextureFormat::Rgba16Float,
+                found: TextureFormat::Rgba32Float,
+            },
         );
-
-        // SAFETY: `target` is valid.
-        let status = unsafe {
-            acacia_compute_shader_set_storage_texture(
-                shader.value(),
-                target.as_ptr(),
-                target.len() as i32,
-                rt_rgba32.value(),
-            )
-        };
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert!(peek_last_error().contains("Rgba16Float"));
-        assert!(peek_last_error().contains("Rgba32Float"));
-
-        // SAFETY: `target` is valid.
-        let status = unsafe {
-            acacia_compute_shader_set_storage_texture(
-                shader.value(),
-                target.as_ptr(),
-                target.len() as i32,
-                rt_msaa.value(),
-            )
-        };
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(
-            peek_last_error(),
-            "storage texture binding 'target' takes a single-sample texture"
+        assert_shader_error(
+            set_storage(target, rt_msaa.value()),
+            ComputeInputError::MultisampledStorageTexture { name: target_name() },
         );
-
-        // SAFETY: `target` is valid.
-        let status = unsafe {
-            acacia_compute_shader_set_storage_texture(shader.value(), target.as_ptr(), target.len() as i32, 999_999)
-        };
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(
-            peek_last_error(),
-            "invalid render texture handle for storage texture binding 'target'"
+        assert_shader_error(
+            set_storage(target, 999_999),
+            ComputeInputError::InvalidRenderTexture { name: target_name() },
+        );
+        assert_shader_error(
+            acacia_compute_shader_set_float(shader_bits, shader_bits, source, 1.0),
+            mismatch("source", "a number in the uniform block"),
+        );
+        assert_shader_error(
+            acacia_compute_shader_set_buffer(shader_bits, shader_bits, source, args),
+            mismatch("source", "a storage buffer"),
+        );
+        assert_shader_error(
+            acacia_compute_shader_set_float(shader_bits, 123, source, 1.0),
+            ComputeInputError::ForeignInput,
         );
 
         // Previous bindings remained untouched after every refusal.
@@ -572,29 +623,11 @@ fn set_texture_and_set_storage_texture_enforce_rules_and_preserve_prior_bindings
         // refuse its dead handle.
         assert_eq!(acacia_compute_shader_destroy(shader.value()), StatusCode::Ok);
         scope.with_mut(acacia_gpu::plugin::drain_dropped_compute_objects_system);
-        // SAFETY: `source` and `runtime_ffi` are valid.
-        let status = unsafe {
-            acacia_compute_shader_set_texture(
-                shader.value(),
-                source.as_ptr(),
-                source.len() as i32,
-                In::from(&runtime_ffi),
-            )
-        };
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(peek_last_error(), "invalid compute shader handle");
-
-        // SAFETY: `target` is valid.
-        let status = unsafe {
-            acacia_compute_shader_set_storage_texture(
-                shader.value(),
-                target.as_ptr(),
-                target.len() as i32,
-                rt_rgba16.value(),
-            )
-        };
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(peek_last_error(), "invalid compute shader handle");
+        assert_shader_error(set_texture(source, runtime_ref), ComputeInputError::InvalidShaderHandle);
+        assert_shader_error(
+            set_storage(target, rt_rgba16.value()),
+            ComputeInputError::InvalidShaderHandle,
+        );
     })
     .expect("no world is bound");
 }
@@ -659,7 +692,7 @@ fn shader_destroyed_after_a_dispatch_lives_until_frame_end() {
     enter_world(&mut world, |scope| {
         // A script dispatches and disposes the shader in one frame.
         assert_eq!(
-            acacia_compute_shader_dispatch(shader.value(), 0, 2, 1, 1),
+            acacia_compute_shader_dispatch(shader.value(), shader.value(), 0, 2, 1, 1),
             StatusCode::Ok
         );
         assert_eq!(acacia_compute_shader_destroy(shader.value()), StatusCode::Ok);
@@ -671,7 +704,7 @@ fn shader_destroyed_after_a_dispatch_lives_until_frame_end() {
             assert_eq!(queued[0].shader_handle, shader);
             let checked = world
                 .resource::<ComputeShaderRegistry>()
-                .check_kernel(queued[0].shader_handle, queued[0].kernel_index);
+                .check_kernel(queued[0].shader_handle, queued[0].kernel);
             assert!(
                 checked.is_ok(),
                 "a shader destroyed after a dispatch must stay live until the dispatch runs: {checked:?}"
@@ -765,5 +798,148 @@ fn off_thread_compute_destroy_and_readback_release_route_to_owning_world() {
     assert_eq!(
         (late_sh, late_buf, late_rb),
         (StatusCode::Ok, StatusCode::Ok, StatusCode::Ok)
+    );
+}
+
+/// The members of the C# enum `source` holds, each with its number.
+fn managed_members(source: &str) -> Vec<(&str, u8)> {
+    source
+        .lines()
+        .filter_map(|line| line.trim().strip_suffix(',')?.split_once(" = "))
+        .map(|(name, number)| (name, number.parse().unwrap()))
+        .collect()
+}
+
+#[test]
+fn errors_have_the_numbers_of_their_managed_names() {
+    use acacia_gpu::TextureFormat;
+    use acacia_gpu::compute_shader::ComputeShaderPackageError;
+    use acacia_shader::ComputePackageError;
+
+    let name = String::new;
+    let shader_errors: Vec<(&str, ShaderCallError)> = vec![
+        ("MissingResource", ShaderCallError::MissingResource("")),
+        ("ShaderNotLoaded", ShaderCallError::ShaderNotLoaded),
+        (
+            "NotComputeShader",
+            ComputePackageError::MissingComputeMetadata { shader: name() }.into(),
+        ),
+        (
+            "PackageUnavailable",
+            ComputePackageError::Package(ComputeShaderPackageError::DuplicateName { name: name() }).into(),
+        ),
+        ("ModuleNotCreated", ShaderCallError::ModuleNotCreated(name())),
+        ("InvalidShaderHandle", ComputeQueueError::InvalidShaderHandle.into()),
+        (
+            "KernelNotFound",
+            ComputeQueueError::KernelNotFound { name: name() }.into(),
+        ),
+        ("ForeignKernel", ComputeQueueError::ForeignKernel.into()),
+        (
+            "InputNotFound",
+            ComputeInputError::InputNotFound { name: name() }.into(),
+        ),
+        ("ForeignInput", ComputeInputError::ForeignInput.into()),
+        (
+            "InputTypeMismatch",
+            ComputeInputError::InputTypeMismatch {
+                name: name(),
+                expected: "",
+            }
+            .into(),
+        ),
+        (
+            "NonFiniteValue",
+            ComputeInputError::NonFiniteValue { name: name() }.into(),
+        ),
+        (
+            "InvalidBuffer",
+            ComputeInputError::InvalidBuffer { name: name() }.into(),
+        ),
+        ("NilTexture", ComputeInputError::NilTexture { name: name() }.into()),
+        (
+            "StorageFormatMismatch",
+            ComputeInputError::StorageFormatMismatch {
+                name: name(),
+                expected: TextureFormat::R32Float,
+                found: TextureFormat::Rgba8Unorm,
+            }
+            .into(),
+        ),
+        (
+            "MultisampledStorageTexture",
+            ComputeInputError::MultisampledStorageTexture { name: name() }.into(),
+        ),
+        (
+            "InvalidRenderTexture",
+            ComputeInputError::InvalidRenderTexture { name: name() }.into(),
+        ),
+        ("EmptyGroupCount", ComputeQueueError::EmptyGroupCount.into()),
+        ("InputNotSet", ComputeQueueError::InputNotSet { name: name() }.into()),
+        ("InvalidIndirectBuffer", ComputeQueueError::InvalidIndirectBuffer.into()),
+        (
+            "MisalignedIndirectOffset",
+            ComputeQueueError::MisalignedIndirectOffset { offset: 2 }.into(),
+        ),
+        (
+            "IndirectArgumentsOutOfRange",
+            ComputeQueueError::IndirectArgumentsOutOfRange { offset: 4, size: 4 }.into(),
+        ),
+    ];
+    let shader_numbers: Vec<_> = shader_errors
+        .iter()
+        .map(|(name, error)| (*name, error.code()))
+        .collect();
+    assert_eq!(
+        shader_numbers,
+        managed_members(include_str!(
+            "../../../../../dotnet/Acacia/Engine/Compute/ComputeShaderError.cs"
+        ))
+    );
+    assert_eq!(
+        ShaderCallError::from(ComputeInputError::InvalidShaderHandle).code(),
+        ShaderCallError::from(ComputeQueueError::InvalidShaderHandle).code()
+    );
+
+    let buffer_numbers = [
+        ("MissingResource", BufferCallError::MissingRegistry.code()),
+        ("InvalidSize", BufferCallError::InvalidSize.code()),
+        (
+            "InvalidBufferHandle",
+            BufferCallError::Data(ComputeDataError::InvalidBufferHandle).code(),
+        ),
+        (
+            "DataLengthMismatch",
+            BufferCallError::Data(ComputeDataError::DataLengthMismatch { expected: 1, found: 2 }).code(),
+        ),
+    ];
+    assert_eq!(
+        buffer_numbers.to_vec(),
+        managed_members(include_str!(
+            "../../../../../dotnet/Acacia/Engine/Compute/ComputeBufferError.cs"
+        ))
+    );
+
+    let readback_numbers: Vec<_> = [
+        ("ReadbackUnavailable", ReadbackError::ReadbackUnavailable),
+        ("SourceDestroyed", ReadbackError::SourceDestroyed),
+        ("MultisampledTexture", ReadbackError::MultisampledTexture),
+        ("UnsupportedFormat", ReadbackError::UnsupportedFormat),
+        ("UnsupportedSize", ReadbackError::UnsupportedSize),
+        ("ScreenNotCopyable", ReadbackError::ScreenNotCopyable),
+        ("GpuFailure", ReadbackError::GpuFailure),
+        ("WorkerUnavailable", ReadbackError::WorkerUnavailable),
+        ("NotReady", ReadbackError::NotReady),
+        ("AlreadyReleased", ReadbackError::AlreadyReleased),
+        ("TextureNotCreated", ReadbackError::TextureNotCreated),
+    ]
+    .into_iter()
+    .map(|(name, error)| (name, readback_error_code(error)))
+    .collect();
+    assert_eq!(
+        readback_numbers,
+        managed_members(include_str!(
+            "../../../../../dotnet/Acacia/Engine/Rendering/ReadbackError.cs"
+        ))
     );
 }

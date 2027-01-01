@@ -59,6 +59,14 @@ impl<T> SlotMap<T> {
             .map_err(|actual| self.invalid_handle(handle, actual))
     }
 
+    /// Every live value with its handle, in slot order.
+    #[cfg(feature = "compute")]
+    pub fn iter(&self) -> impl Iterator<Item = (Handle<T>, &T)> {
+        self.slots
+            .iter()
+            .filter_map(|(index, generation, value)| Some((Handle::from_parts(index, generation)?, value)))
+    }
+
     #[allow(dead_code)]
     pub fn len(&self) -> usize {
         self.slots.len()

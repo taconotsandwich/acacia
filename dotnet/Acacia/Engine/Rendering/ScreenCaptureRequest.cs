@@ -21,13 +21,13 @@ public sealed class ScreenCaptureRequest : IDisposable
     }
 
     /// <summary>Whether the capture has finished and its pixels can be read.</summary>
-    public bool Done => Volatile.Read(ref _released) == 0 && PollStatus() == 1; // ReadbackStatus::Done
+    public bool Done => Volatile.Read(ref _released) == 0 && Poll().Done;
 
     /// <summary>
-    /// Whether the capture failed, as it does when the screen's frames cannot
-    /// be copied.
+    /// Why the capture failed, or null when it has not. It is
+    /// <see cref="ReadbackError.ScreenNotCopyable"/> when the screen's frames cannot be copied.
     /// </summary>
-    public bool HasError => Volatile.Read(ref _released) == 0 && PollStatus() == 2; // ReadbackStatus::Error
+    public ReadbackError? Error => Volatile.Read(ref _released) == 0 ? Poll().Error : null;
 
     /// <summary>The width of the captured frame in pixels, known once a frame has taken the capture.</summary>
     public int Width => (int)Size().Width;
@@ -42,8 +42,7 @@ public sealed class ScreenCaptureRequest : IDisposable
     public byte[] GetPixels()
     {
         ThrowIfReleased();
-        if (!Done)
-            throw new InvalidOperationException("Screen capture is not done yet.");
+        Poll().RequireDone("screen capture");
         var (width, height) = Size();
         return ReadPixels(width, height);
     }
@@ -55,20 +54,24 @@ public sealed class ScreenCaptureRequest : IDisposable
     public RuntimeTexture ToTexture()
     {
         ThrowIfReleased();
-        if (!Done)
-            throw new InvalidOperationException("Screen capture is not done yet.");
+        Poll().RequireDone("screen capture");
         var (width, height) = Size();
         byte[] pixels = ReadPixels(width, height);
-        var texture = new RuntimeTexture((int)width, (int)height, TextureFormat.Rgba8UnormSrgb);
+        RuntimeTexture? texture = null;
         try
         {
+            texture = new RuntimeTexture((int)width, (int)height, TextureFormat.Rgba8UnormSrgb);
             texture.SetPixels(pixels);
             texture.Apply();
         }
-        catch
+        catch (Exception error) when (error is InvalidOperationException or ArgumentException)
         {
-            texture.Dispose();
-            throw;
+            texture?.Dispose();
+            throw new ReadbackException(
+                ReadbackError.TextureNotCreated,
+                "The captured frame did not become a texture.",
+                error
+            );
         }
         return texture;
     }
@@ -109,14 +112,17 @@ public sealed class ScreenCaptureRequest : IDisposable
         }
         catch (OverflowException)
         {
-            throw new InvalidOperationException($"A {width}x{height} screen capture does not fit in one array.");
+            throw new ReadbackException(
+                ReadbackError.UnsupportedSize,
+                $"A {width}x{height} screen capture does not fit in one array."
+            );
         }
         byte[] pixels = new byte[byteLength];
         unsafe
         {
             fixed (byte* ptr = pixels)
             {
-                ThrowIfFailed(
+                ReadbackException.ThrowIfFailed(
                     NativeMethods.acacia_screen_capture_get_data(_handle, (nint)ptr, byteLength),
                     "failed to read screen capture pixels"
                 );
@@ -130,32 +136,27 @@ public sealed class ScreenCaptureRequest : IDisposable
         ThrowIfReleased();
         uint width,
             height;
-        ThrowIfFailed(
+        ReadbackException.ThrowIfFailed(
             NativeMethods.acacia_screen_capture_size(_handle, (nint)(&width), (nint)(&height)),
             "failed to read screen capture size"
         );
         return (width, height);
     }
 
-    private unsafe byte PollStatus()
+    private unsafe ReadbackState Poll()
     {
-        byte status;
-        ThrowIfFailed(
-            NativeMethods.acacia_screen_capture_poll(_handle, (nint)(&status)),
+        byte status,
+            error;
+        ReadbackException.ThrowIfFailed(
+            NativeMethods.acacia_screen_capture_poll(_handle, (nint)(&status), (nint)(&error)),
             "failed to poll screen capture"
         );
-        return status;
+        return new ReadbackState(status, error);
     }
 
     private void ThrowIfReleased()
     {
         if (Volatile.Read(ref _released) != 0)
             throw new ObjectDisposedException(nameof(ScreenCaptureRequest));
-    }
-
-    private static void ThrowIfFailed(StatusCode status, string message)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 }

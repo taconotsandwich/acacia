@@ -1,5 +1,6 @@
 #nullable enable
 using System.Runtime.CompilerServices;
+using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Compute;
 
@@ -14,21 +15,19 @@ public sealed class ComputeBuffer : IDisposable
     private readonly int _count;
     private readonly int _stride;
     private readonly int _byteLength;
-    private readonly ComputeBufferType _type;
 
     /// <summary>
-    /// Create a new compute buffer with the given element count, stride, and type.
+    /// Create a zeroed compute buffer with the given element count and stride. Every buffer can be a
+    /// storage buffer of a compute shader and hold the workgroup counts of an indirect dispatch.
     /// </summary>
     /// <param name="count">Number of elements.</param>
     /// <param name="stride">Bytes per element.</param>
-    /// <param name="type">Buffer type (default: Default).</param>
-    public ComputeBuffer(int count, int stride, ComputeBufferType type = ComputeBufferType.Default)
+    public ComputeBuffer(int count, int stride)
     {
         if (count <= 0)
             throw new ArgumentException("Count must be positive.", nameof(count));
         if (stride <= 0)
             throw new ArgumentException("Stride must be positive.", nameof(stride));
-        EnumGuards.ThrowIfUndefined(type, nameof(type));
         int byteLength;
         try
         {
@@ -42,19 +41,19 @@ public sealed class ComputeBuffer : IDisposable
         ulong handle;
         unsafe
         {
-            var status = NativeMethods.acacia_compute_buffer_create(count, stride, (int)type, (nint)(&handle));
-            if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("failed to create ComputeBuffer", status));
+            ComputeBufferException.ThrowIfFailed(
+                NativeMethods.acacia_compute_buffer_create(count, stride, (nint)(&handle)),
+                "failed to create ComputeBuffer"
+            );
         }
         _handle = handle;
         _ownsHandle = true;
         _count = count;
         _stride = stride;
         _byteLength = byteLength;
-        _type = type;
     }
 
-    private ComputeBuffer(ulong handle, int count, int stride, ComputeBufferType type, bool ownsHandle)
+    private ComputeBuffer(ulong handle, int count, int stride, bool ownsHandle)
     {
         if (handle == 0)
             throw new ArgumentException("ComputeBuffer handle must be non-zero.", nameof(handle));
@@ -62,22 +61,16 @@ public sealed class ComputeBuffer : IDisposable
             throw new ArgumentException("Count must be positive.", nameof(count));
         if (stride <= 0)
             throw new ArgumentException("Stride must be positive.", nameof(stride));
-        EnumGuards.ThrowIfUndefined(type, nameof(type));
 
         _handle = handle;
         _ownsHandle = ownsHandle;
         _count = count;
         _stride = stride;
         _byteLength = checked(count * stride);
-        _type = type;
     }
 
-    internal static ComputeBuffer WrapBorrowed(
-        ulong handle,
-        int count,
-        int stride,
-        ComputeBufferType type = ComputeBufferType.Default
-    ) => new(handle, count, stride, type, ownsHandle: false);
+    internal static ComputeBuffer WrapBorrowed(ulong handle, int count, int stride) =>
+        new(handle, count, stride, ownsHandle: false);
 
     /// <summary>The native handle (for internal use).</summary>
     internal ulong Handle
@@ -119,16 +112,6 @@ public sealed class ComputeBuffer : IDisposable
         }
     }
 
-    /// <summary>Native compute buffer usage type.</summary>
-    public ComputeBufferType BufferType
-    {
-        get
-        {
-            ThrowIfDisposed();
-            return _type;
-        }
-    }
-
     /// <summary>
     /// Upload data from a span of unmanaged values to the buffer.
     /// <c>sizeof(T)</c> must equal <see cref="Stride"/> and the span length must
@@ -143,17 +126,17 @@ public sealed class ComputeBuffer : IDisposable
         {
             fixed (T* ptr = data)
             {
-                var status = NativeMethods.acacia_compute_buffer_set_data(_handle, (nint)ptr, _byteLength);
-                if (status != StatusCode.Ok)
-                    throw new InvalidOperationException(
-                        NativeErrors.Describe("failed to upload ComputeBuffer data", status)
-                    );
+                ComputeBufferException.ThrowIfFailed(
+                    NativeMethods.acacia_compute_buffer_set_data(_handle, (nint)ptr, _byteLength),
+                    "failed to upload ComputeBuffer data"
+                );
             }
         }
     }
 
     /// <summary>
-    /// Download buffer data into a span of unmanaged values (synchronous, CPU stall).
+    /// Download buffer data into a span of unmanaged values, waiting for the GPU. It fails with a
+    /// <see cref="ReadbackException"/>, as every readback does.
     /// </summary>
     public void GetData<T>(Span<T> data)
         where T : unmanaged
@@ -164,11 +147,10 @@ public sealed class ComputeBuffer : IDisposable
         {
             fixed (T* ptr = data)
             {
-                var status = NativeMethods.acacia_compute_buffer_get_data(_handle, (nint)ptr, _byteLength);
-                if (status != StatusCode.Ok)
-                    throw new InvalidOperationException(
-                        NativeErrors.Describe("failed to download ComputeBuffer data", status)
-                    );
+                ReadbackException.ThrowIfFailed(
+                    NativeMethods.acacia_compute_buffer_get_data(_handle, (nint)ptr, _byteLength),
+                    "failed to download ComputeBuffer data"
+                );
             }
         }
     }
@@ -204,12 +186,6 @@ public sealed class ComputeBuffer : IDisposable
     {
         if (Volatile.Read(ref _disposed) != 0)
             throw new ObjectDisposedException(nameof(ComputeBuffer));
-    }
-
-    private static void ThrowIfFailed(StatusCode status, string message)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 
     private void ValidateSpanShape<T>(int elementCount, string paramName)

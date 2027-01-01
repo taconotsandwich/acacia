@@ -115,6 +115,13 @@ impl<T> SlotTable<T> {
         Ok(value)
     }
 
+    /// Every live value with its index and generation, in slot order.
+    pub fn iter(&self) -> impl Iterator<Item = (u32, u32, &T)> {
+        (0u32..)
+            .zip(&self.slots)
+            .filter_map(|(index, slot)| Some((index, slot.generation, slot.value.as_ref()?)))
+    }
+
     /// Count currently occupied slots.
     #[must_use]
     pub fn len(&self) -> usize {

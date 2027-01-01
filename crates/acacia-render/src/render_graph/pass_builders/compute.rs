@@ -121,21 +121,7 @@ impl<'g> ComputePassBuilder<'g> {
 
     /// Record a compute shader dispatch.
     pub fn dispatch(&mut self, desc: ComputeDispatchDesc) -> Result<(), RenderGraphError> {
-        if desc.shader() == 0 {
-            return Err(RenderGraphError::InvalidHandle);
-        }
-        if desc.kernel().trim().is_empty() {
-            return Err(RenderGraphError::InvalidKernelName {
-                name: desc.kernel().to_owned(),
-            });
-        }
-        if desc.groups_x() == 0 || desc.groups_y() == 0 || desc.groups_z() == 0 {
-            return Err(RenderGraphError::InvalidWorkgroups {
-                x: desc.groups_x(),
-                y: desc.groups_y(),
-                z: desc.groups_z(),
-            });
-        }
+        desc.check()?;
         self.dispatches.push(desc);
         Ok(())
     }

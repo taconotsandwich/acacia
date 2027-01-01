@@ -6,9 +6,12 @@ use super::*;
 use crate::compute_buffer::ComputeBufferRegistry;
 use crate::runtime_render_texture::RuntimeRenderTextureRegistry;
 use crate::runtime_texture::RuntimeTextureRegistry;
-use crate::{SamplerCache, TextureStore};
-use acacia_rhi::{ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage};
+use crate::{SamplerCache, ShaderArtifactPackage, TextureStore};
+use acacia_rhi::{
+    ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage, TextureSampleClass,
+};
 mod fixtures;
+mod reload;
 mod sources;
 
 struct BakedFixture {

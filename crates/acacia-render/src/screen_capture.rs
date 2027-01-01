@@ -1,6 +1,6 @@
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::Texture;
-use acacia_gpu::{GpuDevice, ReadbackHandle, ReadbackRegistry, ReadbackStatus, TextureStore};
+use acacia_gpu::{GpuDevice, ReadbackError, ReadbackHandle, ReadbackRegistry, ReadbackStatus, TextureStore};
 use acacia_rhi::{TextureFormat, TextureUsages};
 
 use crate::frame_target::FrameTarget;
@@ -104,7 +104,7 @@ fn fulfil(world: &World, target: &FrameTarget, waiting: &mut Vec<WaitingCapture>
     let Some((gpu, (texture, size, bgra))) = source else {
         waiting.retain_mut(|capture| {
             if capture.deferred {
-                readbacks.fail(capture.handle);
+                readbacks.fail(capture.handle, ReadbackError::ScreenNotCopyable);
             }
             !std::mem::replace(&mut capture.deferred, true)
         });

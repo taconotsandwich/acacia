@@ -5,23 +5,38 @@ namespace Acacia.Engine.Rendering;
 /// <summary>Descriptor for dispatching a compute shader kernel inside a compute pass.</summary>
 public sealed partial class ComputeDispatchDesc
 {
-    public ComputeDispatchDesc(ulong shader, string kernel, uint groupsX, uint groupsY, uint groupsZ)
+    /// <summary>The native handle of the shader to run.</summary>
+    internal ulong ShaderHandle { get; }
+
+    /// <summary>The native handle of the shader the kernel belongs to.</summary>
+    internal ulong KernelShader { get; }
+
+    /// <summary>The kernel's place among the kernel names of its shader.</summary>
+    internal uint KernelSlot { get; }
+
+    /// <summary>The number of workgroups along X.</summary>
+    public int GroupsX { get; init; }
+
+    /// <summary>The number of workgroups along Y.</summary>
+    public int GroupsY { get; init; }
+
+    /// <summary>The number of workgroups along Z.</summary>
+    public int GroupsZ { get; init; }
+
+    internal ComputeDispatchDesc(
+        ulong shaderHandle,
+        ulong kernelShader,
+        uint kernelSlot,
+        int groupsX,
+        int groupsY,
+        int groupsZ
+    )
     {
-        ArgumentNullException.ThrowIfNull(kernel);
-        Shader = shader;
-        Kernel = kernel;
+        ShaderHandle = shaderHandle;
+        KernelShader = kernelShader;
+        KernelSlot = kernelSlot;
         GroupsX = groupsX;
         GroupsY = groupsY;
         GroupsZ = groupsZ;
     }
-
-    public ulong Shader { get; }
-
-    public string Kernel { get; }
-
-    public uint GroupsX { get; init; }
-
-    public uint GroupsY { get; init; }
-
-    public uint GroupsZ { get; init; }
 }

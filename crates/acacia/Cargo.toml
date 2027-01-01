@@ -313,7 +313,6 @@ acacia-compute = [
     "acacia-rendering",
     "acacia-gpu/compute",
     "dep:acacia-compute",
-    "dep:acacia-shader",
 ]
 acacia-rendering = [
     "acacia-core",
@@ -322,6 +321,7 @@ acacia-rendering = [
     "dep:acacia-image",
     "dep:acacia-render",
     "dep:acacia-rendering-script",
+    "dep:acacia-shader",
     "dep:acacia-text",
 ]
 acacia-rendering2d = [

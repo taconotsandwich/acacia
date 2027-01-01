@@ -5,6 +5,7 @@ pub mod buffer_pool;
 pub mod buffer_store;
 #[cfg(feature = "compute")]
 pub mod compute_buffer;
+mod compute_handle;
 #[cfg(feature = "compute")]
 pub mod compute_shader;
 pub mod device;
@@ -45,8 +46,9 @@ pub use buffer_pool::{BufferAliasScope, BufferPool};
 pub use buffer_store::BufferStore;
 #[cfg(feature = "compute")]
 pub use compute_buffer::{
-    ComputeBufferEntry, ComputeBufferHandle, ComputeBufferRegistry, ComputeBufferType, MAX_COMPUTE_BUFFER_BYTES,
+    ComputeBufferEntry, ComputeBufferHandle, ComputeBufferRegistry, ComputeDataError, MAX_COMPUTE_BUFFER_BYTES,
 };
+pub use compute_handle::{ComputeInput, ComputeKernel};
 #[cfg(feature = "compute")]
 pub use compute_shader::ComputeStorageTextureLayout;
 #[cfg(feature = "compute")]
@@ -56,10 +58,10 @@ pub use compute_shader::dispatch::{
 };
 #[cfg(feature = "compute")]
 pub use compute_shader::{
-    ComputeBindingError, ComputeDispatchError, ComputeKernel, ComputeKernelDescriptor, ComputeParameterError,
+    ComputeDispatchError, ComputeInputError, ComputeKernelDescriptor, ComputeKernelEntry, ComputeQueueError,
     ComputeShaderEntry, ComputeShaderHandle, ComputeShaderMetadata, ComputeShaderPackage, ComputeShaderPackageError,
-    ComputeShaderRegistry, ComputeStorageBufferLayout, ComputeTextureBinding, ComputeTextureLayout,
-    ComputeUniformField, ComputeUniformLayout, check_set_storage_texture, check_set_texture,
+    ComputeShaderRegistry, ComputeShaderStores, ComputeStorageBufferLayout, ComputeTextureBinding,
+    ComputeTextureLayout, ComputeUniformField, ComputeUniformLayout,
 };
 pub use device::{BINDLESS_TEXTURE_ARRAY_SIZE, GpuDevice, GpuDeviceId};
 pub use dropped_handles::{DroppedHandles, FinalizeOutcome, FinalizerRouter, RegisteredDroppedHandles};
@@ -79,8 +81,9 @@ pub use plugin::GpuPlugin;
 #[cfg(feature = "compute")]
 pub use readback::{BufferReadbackQueue, PendingBufferReadback, execute_buffer_readbacks};
 pub use readback::{
-    GpuReadbackRequest, PendingTextureReadback, ReadbackEntry, ReadbackHandle, ReadbackRegistry, ReadbackStatus,
-    TextureReadbackQueue, execute_texture_readbacks, read_exchange_nv12, read_texture_rgba8, read_texture_rgba8_into,
+    GpuReadbackRequest, PendingTextureReadback, ReadbackEntry, ReadbackError, ReadbackHandle, ReadbackRegistry,
+    ReadbackStatus, TextureReadbackQueue, execute_texture_readbacks, read_exchange_nv12, read_texture_rgba8,
+    read_texture_rgba8_into,
 };
 pub use runtime_info::GraphicsRuntimeInfo;
 pub use runtime_render_texture::{

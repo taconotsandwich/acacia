@@ -4,7 +4,6 @@ use acacia_app::FrameExecution;
 
 use super::*;
 #[cfg(feature = "compute")]
-use crate::ComputeBufferType;
 use crate::TextureFormat;
 #[cfg(feature = "compute")]
 use crate::readback::{BufferReadbackQueue, ReadbackRegistry, ReadbackStatus};
@@ -13,7 +12,7 @@ use crate::test_helpers::backend::Fixture;
 
 fn wait_for_script_request(request: &GpuReadbackRequest) {
     let deadline = Instant::now() + Duration::from_secs(10);
-    while !request.done() && !request.has_error() && Instant::now() < deadline {
+    while !request.done() && request.error().is_none() && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(1));
     }
 }
@@ -132,11 +131,7 @@ fn unrendered_frames_submit_readbacks_and_drain_dropped_objects() {
     app.add_plugin(GpuComputePlugin);
 
     for frame in 0..3 {
-        let buf = app
-            .world
-            .resource_mut::<ComputeBufferRegistry>()
-            .create(4, 1, ComputeBufferType::Raw)
-            .unwrap();
+        let buf = app.world.resource_mut::<ComputeBufferRegistry>().create(4, 1).unwrap();
         let rt = app
             .world
             .resource_mut::<RuntimeRenderTextureRegistry>()
@@ -207,11 +202,7 @@ fn post_render_schedule_orders_readbacks_before_release() {
     GpuPlugin::insert_device(&mut app, fixture.gpu.clone());
     app.add_plugin(GpuComputePlugin);
 
-    let buf = app
-        .world
-        .resource_mut::<ComputeBufferRegistry>()
-        .create(4, 1, ComputeBufferType::Raw)
-        .unwrap();
+    let buf = app.world.resource_mut::<ComputeBufferRegistry>().create(4, 1).unwrap();
     let buf_req = app.world.resource_mut::<BufferReadbackQueue>().enqueue(buf);
     app.world
         .resource::<ComputeBufferRegistry>()
@@ -264,11 +255,7 @@ fn update_only_frames_read_back_before_release_whatever_the_registration_order()
         .add_frame_end_system_to_set("ComputeRelease", drain_dropped_compute_objects_system);
     app.add_plugin(GpuComputePlugin);
 
-    let buf = app
-        .world
-        .resource_mut::<ComputeBufferRegistry>()
-        .create(4, 1, ComputeBufferType::Raw)
-        .unwrap();
+    let buf = app.world.resource_mut::<ComputeBufferRegistry>().create(4, 1).unwrap();
     let buf_req = app.world.resource_mut::<BufferReadbackQueue>().enqueue(buf);
     app.world
         .resource::<ComputeBufferRegistry>()
@@ -294,15 +281,12 @@ fn in_memory_fixture_round_trips_buffer_and_texture_readback_bytes() {
     GpuPlugin::insert_device(&mut app, fixture.gpu.clone());
     app.add_plugin(GpuComputePlugin);
 
-    let buf = app
-        .world
-        .resource_mut::<ComputeBufferRegistry>()
-        .create(4, 1, ComputeBufferType::Raw)
-        .unwrap();
-    assert!(
+    let buf = app.world.resource_mut::<ComputeBufferRegistry>().create(4, 1).unwrap();
+    assert_eq!(
         app.world
             .resource_mut::<ComputeBufferRegistry>()
-            .set_data(buf, &[11, 22, 33, 44])
+            .set_data(buf, &[11, 22, 33, 44]),
+        Ok(())
     );
     let buf_req = app.world.resource_mut::<BufferReadbackQueue>().enqueue(buf);
     app.world
@@ -355,8 +339,8 @@ fn in_memory_fixture_round_trips_buffer_and_texture_readback_bytes() {
     wait_for_script_request(&tex_req);
     assert!(buf_req.done());
     assert!(tex_req.done());
-    assert_eq!(buf_req.get_data().unwrap().collect::<Vec<_>>(), vec![11, 22, 33, 44]);
-    assert_eq!(tex_req.get_data().unwrap().collect::<Vec<_>>(), pixels.to_vec());
+    assert_eq!(buf_req.get_data().unwrap(), vec![11, 22, 33, 44]);
+    assert_eq!(tex_req.get_data().unwrap(), pixels.to_vec());
     assert!(app.world.resource::<ComputeBufferRegistry>().get(buf).is_none());
     assert!(app.world.resource::<RuntimeRenderTextureRegistry>().get(rt).is_none());
 }

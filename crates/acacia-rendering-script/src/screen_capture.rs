@@ -1,13 +1,13 @@
 use acacia_gpu::{
-    DroppedHandles, ReadbackEntry, ReadbackHandle, ReadbackRegistry, ReadbackStatus, RuntimeTextureRegistry,
-    TextureFormat,
+    DroppedHandles, ReadbackEntry, ReadbackError, ReadbackHandle, ReadbackRegistry, ReadbackStatus,
+    RuntimeTextureRegistry, TextureFormat,
 };
 use acacia_render::ScreenCaptureRequests;
 use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
 
-use crate::{RuntimeTexture, ScreenCaptureError};
+use crate::RuntimeTexture;
 
 /// Captures of the game's screen, read back to the CPU without waiting, the
 /// twin of C# `ScreenCapture`.
@@ -27,18 +27,18 @@ impl CallAccess for ScreenCapture {
 impl ScreenCapture {
     /// Ask for a capture of the next frame rendered to the screen. Check
     /// [`ScreenCaptureRequest::done`] on later frames, then read the pixels.
-    pub fn request(ctx: &mut ScriptCtx<'_>) -> Result<ScreenCaptureRequest, ScreenCaptureError> {
+    pub fn request(ctx: &mut ScriptCtx<'_>) -> Result<ScreenCaptureRequest, ReadbackError> {
         let (handle, dropped) = {
             let mut readbacks = ctx
                 .resource_mut::<ReadbackRegistry>()
-                .ok_or(ScreenCaptureError::MissingResource("ReadbackRegistry"))?;
+                .ok_or(ReadbackError::ReadbackUnavailable)?;
             (readbacks.request_pending(), readbacks.dropped_handles())
         };
         let Some(mut requests) = ctx.resource_mut::<ScreenCaptureRequests>() else {
             if let Some(mut readbacks) = ctx.resource_mut::<ReadbackRegistry>() {
                 readbacks.release(handle);
             }
-            return Err(ScreenCaptureError::MissingResource("ScreenCaptureRequests"));
+            return Err(ReadbackError::ReadbackUnavailable);
         };
         requests.enqueue(handle);
         Ok(ScreenCaptureRequest {
@@ -78,111 +78,105 @@ impl CallAccess for ScreenCaptureRequest {
 
 impl ScreenCaptureRequest {
     /// Whether the capture has finished and its pixels can be read.
-    pub fn done(&self, ctx: &mut ScriptCtx<'_>) -> Result<bool, ScreenCaptureError> {
+    pub fn done(&self, ctx: &mut ScriptCtx<'_>) -> Result<bool, ReadbackError> {
         if self.released {
             return Ok(false);
         }
         Ok(self.poll_status(ctx)? == ReadbackStatus::Done)
     }
 
-    /// Whether the capture failed, as it does when the screen's frames cannot
-    /// be copied.
-    pub fn has_error(&self, ctx: &mut ScriptCtx<'_>) -> Result<bool, ScreenCaptureError> {
+    /// Why the capture failed, or `None` while it is pending and once it is
+    /// done. It fails when the screen's frames cannot be copied.
+    pub fn error(&self, ctx: &mut ScriptCtx<'_>) -> Result<Option<ReadbackError>, ReadbackError> {
         if self.released {
-            return Ok(false);
+            return Ok(None);
         }
-        Ok(self.poll_status(ctx)? == ReadbackStatus::Error)
+        Ok(match self.poll_status(ctx)? {
+            ReadbackStatus::Failed(error) => Some(error),
+            ReadbackStatus::Pending | ReadbackStatus::Done => None,
+        })
     }
 
     /// The width of the captured frame in pixels, known once a frame has taken
     /// the capture.
-    pub fn width(&self, ctx: &ScriptCtx<'_>) -> Result<u32, ScreenCaptureError> {
+    pub fn width(&self, ctx: &ScriptCtx<'_>) -> Result<u32, ReadbackError> {
         Ok(self.size(ctx)?.0)
     }
 
     /// The height of the captured frame in pixels, known once a frame has taken
     /// the capture.
-    pub fn height(&self, ctx: &ScriptCtx<'_>) -> Result<u32, ScreenCaptureError> {
+    pub fn height(&self, ctx: &ScriptCtx<'_>) -> Result<u32, ReadbackError> {
         Ok(self.size(ctx)?.1)
     }
 
-    /// The captured pixels as tightly packed RGBA8 rows, top row first.
-    pub fn get_pixels(&self, ctx: &ScriptCtx<'_>) -> Result<Vec<u8>, ScreenCaptureError> {
+    /// The captured pixels as tightly packed RGBA8 rows, top row first. Fails
+    /// with [`ReadbackError::NotReady`] while the capture is pending and with
+    /// [`Self::error`] once it has failed.
+    pub fn get_pixels(&self, ctx: &ScriptCtx<'_>) -> Result<Vec<u8>, ReadbackError> {
         self.ensure_not_released()?;
         let readbacks = ctx
             .resource::<ReadbackRegistry>()
-            .ok_or(ScreenCaptureError::MissingResource("ReadbackRegistry"))?;
-        if readbacks.status(self.handle).is_none() {
-            return Err(ScreenCaptureError::InvalidHandle);
-        }
-        readbacks
-            .get_data(self.handle)
-            .map(<[u8]>::to_vec)
-            .ok_or(ScreenCaptureError::NotReady)
+            .ok_or(ReadbackError::ReadbackUnavailable)?;
+        readbacks.get_data(self.handle).map(<[u8]>::to_vec)
     }
 
     /// The captured frame as a new RGBA8 sRGB [`RuntimeTexture`], marked dirty
     /// for upload to the GPU. The caller owns the texture.
-    pub fn to_texture(&self, ctx: &mut ScriptCtx<'_>) -> Result<RuntimeTexture, ScreenCaptureError> {
+    pub fn to_texture(&self, ctx: &mut ScriptCtx<'_>) -> Result<RuntimeTexture, ReadbackError> {
         self.ensure_not_released()?;
         let (width, height, pixels) = {
             let readbacks = ctx
                 .resource::<ReadbackRegistry>()
-                .ok_or(ScreenCaptureError::MissingResource("ReadbackRegistry"))?;
-            if readbacks.status(self.handle).is_none() {
-                return Err(ScreenCaptureError::InvalidHandle);
-            }
-            let data = readbacks.get_data(self.handle).ok_or(ScreenCaptureError::NotReady)?;
-            let (width, height) = readbacks.image_size(self.handle).ok_or(ScreenCaptureError::NotReady)?;
+                .ok_or(ReadbackError::ReadbackUnavailable)?;
+            let data = readbacks.get_data(self.handle)?;
+            let (width, height) = readbacks.image_size(self.handle)?;
             (width, height, data.to_vec())
         };
-        let texture = RuntimeTexture::new(ctx, width, height, TextureFormat::Rgba8UnormSrgb)?;
-        texture.set_pixels(ctx, &pixels)?;
-        texture.apply(ctx)?;
+        let texture = RuntimeTexture::new(ctx, width, height, TextureFormat::Rgba8UnormSrgb)
+            .map_err(|_| ReadbackError::TextureNotCreated)?;
+        texture
+            .set_pixels(ctx, &pixels)
+            .and_then(|()| texture.apply(ctx))
+            .map_err(|_| ReadbackError::TextureNotCreated)?;
         Ok(texture)
     }
 
     /// Release the capture, freeing its pixels. Calling release more than once
     /// is a no-op.
-    pub fn release(&mut self, ctx: &mut ScriptCtx<'_>) -> Result<(), ScreenCaptureError> {
+    pub fn release(&mut self, ctx: &mut ScriptCtx<'_>) -> Result<(), ReadbackError> {
         if self.released {
             return Ok(());
         }
         let mut readbacks = ctx
             .resource_mut::<ReadbackRegistry>()
-            .ok_or(ScreenCaptureError::MissingResource("ReadbackRegistry"))?;
+            .ok_or(ReadbackError::ReadbackUnavailable)?;
         let removed = readbacks.release(self.handle);
         self.released = true;
         if removed {
             Ok(())
         } else {
-            Err(ScreenCaptureError::InvalidHandle)
+            Err(ReadbackError::AlreadyReleased)
         }
     }
 
-    fn poll_status(&self, ctx: &mut ScriptCtx<'_>) -> Result<ReadbackStatus, ScreenCaptureError> {
+    fn poll_status(&self, ctx: &mut ScriptCtx<'_>) -> Result<ReadbackStatus, ReadbackError> {
         let mut readbacks = ctx
             .resource_mut::<ReadbackRegistry>()
-            .ok_or(ScreenCaptureError::MissingResource("ReadbackRegistry"))?;
-        readbacks
-            .poll(self.handle, None)
-            .ok_or(ScreenCaptureError::InvalidHandle)
+            .ok_or(ReadbackError::ReadbackUnavailable)?;
+        readbacks.poll(self.handle, None).ok_or(ReadbackError::AlreadyReleased)
     }
 
-    fn size(&self, ctx: &ScriptCtx<'_>) -> Result<(u32, u32), ScreenCaptureError> {
+    fn size(&self, ctx: &ScriptCtx<'_>) -> Result<(u32, u32), ReadbackError> {
         self.ensure_not_released()?;
         let readbacks = ctx
             .resource::<ReadbackRegistry>()
-            .ok_or(ScreenCaptureError::MissingResource("ReadbackRegistry"))?;
-        if readbacks.status(self.handle).is_none() {
-            return Err(ScreenCaptureError::InvalidHandle);
-        }
-        readbacks.image_size(self.handle).ok_or(ScreenCaptureError::NotReady)
+            .ok_or(ReadbackError::ReadbackUnavailable)?;
+        readbacks.image_size(self.handle)
     }
 
-    fn ensure_not_released(&self) -> Result<(), ScreenCaptureError> {
+    fn ensure_not_released(&self) -> Result<(), ReadbackError> {
         if self.released {
-            Err(ScreenCaptureError::AlreadyReleased)
+            Err(ReadbackError::AlreadyReleased)
         } else {
             Ok(())
         }
