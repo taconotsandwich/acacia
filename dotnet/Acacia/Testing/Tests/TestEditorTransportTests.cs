@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -22,11 +21,8 @@ public sealed class TestEditorTransportTests
     {
         Requests.Clear();
         _copies = 0;
-        Type scheduler = typeof(Engine.Acacia).Assembly.GetType("Acacia.Engine.ContinuationScheduler")!;
-        var tick = scheduler.GetMethod("Tick", BindingFlags.NonPublic | BindingFlags.Static)!.CreateDelegate<Action>();
-        var clear = scheduler
-            .GetMethod("Clear", BindingFlags.NonPublic | BindingFlags.Static)!
-            .CreateDelegate<Action>();
+        Action tick = () => Engine.ContinuationScheduler.Tick();
+        Action clear = Engine.ContinuationScheduler.Clear;
         clear();
         try
         {

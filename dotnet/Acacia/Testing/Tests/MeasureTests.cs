@@ -64,13 +64,8 @@ public sealed class MeasureTests
     [Fact]
     public void MeasureFramesExcludesWarmupFromManagedAllocationsAndEmitsProtocolCommands()
     {
-        Type scheduler = typeof(Engine.Acacia).Assembly.GetType("Acacia.Engine.ContinuationScheduler")!;
-        Action tick = scheduler
-            .GetMethod("Tick", BindingFlags.NonPublic | BindingFlags.Static)!
-            .CreateDelegate<Action>();
-        Action clear = scheduler
-            .GetMethod("Clear", BindingFlags.NonPublic | BindingFlags.Static)!
-            .CreateDelegate<Action>();
+        Action tick = () => Engine.ContinuationScheduler.Tick();
+        Action clear = Engine.ContinuationScheduler.Clear;
         clear();
         try
         {
@@ -194,13 +189,8 @@ public sealed class MeasureTests
     [Fact]
     public void TestDispatcherMeasureFramesEndsInsideFinalSampleFrame()
     {
-        Type scheduler = typeof(Engine.Acacia).Assembly.GetType("Acacia.Engine.ContinuationScheduler")!;
-        Action tick = scheduler
-            .GetMethod("Tick", BindingFlags.NonPublic | BindingFlags.Static)!
-            .CreateDelegate<Action>();
-        Action clear = scheduler
-            .GetMethod("Clear", BindingFlags.NonPublic | BindingFlags.Static)!
-            .CreateDelegate<Action>();
+        Action tick = () => Engine.ContinuationScheduler.Tick();
+        Action clear = Engine.ContinuationScheduler.Clear;
 
         void RunScenario(string id, Func<TestContext, Task> body, int beginFrame, int endFrame, bool finishesAtEnd)
         {

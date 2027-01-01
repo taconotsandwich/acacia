@@ -292,6 +292,7 @@ fn new_data_asset_items_show_labels_and_command_the_stored_types() {
     use acacia_api_desc::{
         ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, DescriptorRef, FieldType,
     };
+    initialize_editor_registry();
     let thread = SessionThread::spawn(|| {
         let mut descriptor = acacia_api_desc::component_descriptor!(
             DescriptorKey::new("acacia.test.Screen").unwrap(),
