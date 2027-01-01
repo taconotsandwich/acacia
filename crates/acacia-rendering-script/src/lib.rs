@@ -15,7 +15,7 @@ mod screen_capture;
 pub mod script;
 
 pub use camera_ref_ext::CameraRefScriptExt;
-pub use error::{RuntimeRenderTextureError, RuntimeTextureError, ScreenCaptureError};
+pub use error::{RuntimeRenderTextureError, RuntimeTextureError};
 pub use graphics_ext::GraphicsScriptExt;
 pub use render_graph_ext::RenderGraphScriptExt;
 pub use runtime_render_texture::{RenderTextureDescriptor, RuntimeRenderTexture};

@@ -71,14 +71,14 @@ fn an_attached_rgba_texture_reads_back_as_tight_rows_of_its_size() {
     let handle = registry.request_pending();
 
     assert!(registry.attach_texture(handle, &gpu, &texture, (WIDTH, HEIGHT), false));
-    assert_eq!(registry.image_size(handle), Some((WIDTH, HEIGHT)));
+    assert_eq!(registry.image_size(handle), Ok((WIDTH, HEIGHT)));
     assert!(
         !registry.attach_texture(handle, &gpu, &texture, (WIDTH, HEIGHT), false),
         "a request takes one texture"
     );
 
     assert_eq!(poll_until_finished(&mut registry, &gpu, handle), ReadbackStatus::Done);
-    assert_eq!(registry.get_data(handle), Some(pixels.as_slice()));
+    assert_eq!(registry.get_data(handle), Ok(pixels.as_slice()));
 }
 
 #[test]
@@ -98,7 +98,7 @@ fn an_attached_bgra_texture_reads_back_as_rgba() {
         .iter()
         .flat_map(|&[b, g, r, a]| [r, g, b, a])
         .collect();
-    assert_eq!(registry.get_data(handle), Some(rgba.as_slice()));
+    assert_eq!(registry.get_data(handle), Ok(rgba.as_slice()));
 }
 
 #[test]
@@ -108,12 +108,15 @@ fn a_texture_attaches_only_to_a_pending_request() {
     let mut registry = ReadbackRegistry::new();
     let done = registry.request_buffer(&[1]);
     let failed = registry.request_pending();
-    registry.fail(failed);
+    registry.fail(failed, ReadbackError::GpuFailure);
 
     assert!(!registry.attach_texture(done, &gpu, &texture, (WIDTH, HEIGHT), false));
     assert!(!registry.attach_texture(failed, &gpu, &texture, (WIDTH, HEIGHT), false));
-    assert_eq!(registry.image_size(done), None);
-    assert_eq!(registry.status(failed), Some(ReadbackStatus::Error));
+    assert_eq!(registry.image_size(done), Err(ReadbackError::NotReady));
+    assert_eq!(
+        registry.status(failed),
+        Some(ReadbackStatus::Failed(ReadbackError::GpuFailure))
+    );
 }
 
 #[test]
@@ -192,22 +195,19 @@ fn queued_render_texture_readback_reads_rgba8_and_rgba16f_textures() {
 
     execute_texture_readbacks(&mut queue, &mut rt_registry, Some(&mut registry), &gpu, &mut textures);
     assert_eq!(poll_until_finished(&mut registry, &gpu, h8), ReadbackStatus::Done);
-    assert_eq!(registry.get_data(h8), Some(rgba8_pixels.as_slice()));
+    assert_eq!(registry.get_data(h8), Ok(rgba8_pixels.as_slice()));
     assert_eq!(poll_until_finished(&mut registry, &gpu, h16), ReadbackStatus::Done);
-    assert_eq!(registry.get_data(h16), Some(rgba16f_pixels.as_slice()));
+    assert_eq!(registry.get_data(h16), Ok(rgba16f_pixels.as_slice()));
 
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
-    while !script8.done() && !script8.has_error() && std::time::Instant::now() < deadline {
+    while !script8.done() && script8.error().is_none() && std::time::Instant::now() < deadline {
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert!(script8.done());
-    assert!(!script8.has_error());
-    assert_eq!(
-        script8.get_data().map(Iterator::collect::<Vec<u8>>),
-        Some(rgba8_pixels.clone())
-    );
+    assert!(script8.error().is_none());
+    assert_eq!(script8.get_data(), Ok(rgba8_pixels.clone()));
     let mut out = vec![0xAB; 3];
-    assert!(script8.get_data_into(&mut out));
+    assert_eq!(script8.get_data_into(&mut out), Ok(rgba8_pixels.len()));
     assert_eq!(out, rgba8_pixels, "the bytes replace what the vector held");
 }
 
@@ -227,7 +227,7 @@ fn queued_render_texture_readback_fails_for_a_destroyed_render_texture() {
 
     let request = queue.enqueue(handle);
     execute_texture_readbacks(&mut queue, &mut rt_registry, None, &gpu, &mut textures);
-    assert!(request.has_error());
+    assert_eq!(request.error(), Some(ReadbackError::SourceDestroyed));
     assert!(!request.done());
 }
 
@@ -293,7 +293,7 @@ fn queued_render_texture_readback_waits_for_the_host_and_runs_before_release() {
         .push(handle);
     assert_eq!(app.world.resource::<TextureReadbackQueue>().len(), 1);
     assert!(!request.done());
-    assert!(!request.has_error());
+    assert_eq!(request.error(), None);
 
     app.update();
 
@@ -305,12 +305,12 @@ fn queued_render_texture_readback_waits_for_the_host_and_runs_before_release() {
             .is_none()
     );
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
-    while !request.done() && !request.has_error() && std::time::Instant::now() < deadline {
+    while !request.done() && request.error().is_none() && std::time::Instant::now() < deadline {
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert!(request.done());
-    assert!(!request.has_error());
-    assert_eq!(request.get_data().map(Iterator::collect::<Vec<u8>>), Some(expected));
+    assert_eq!(request.error(), None);
+    assert_eq!(request.get_data(), Ok(expected));
 }
 
 #[test]
@@ -335,7 +335,7 @@ fn queued_readback_makes_no_gpu_submission_before_host_executes() {
 
     assert_eq!(fixture.raw.state().submissions.len(), before);
     assert!(!request.done());
-    assert!(!request.has_error());
+    assert_eq!(request.error(), None);
 
     execute_texture_readbacks(&mut queue, &mut rt_registry, None, &fixture.gpu, &mut textures);
 
@@ -373,7 +373,7 @@ fn queued_readback_of_new_render_texture_creates_target_and_returns_bytes() {
 
     let request = app.world.resource_mut::<TextureReadbackQueue>().enqueue(handle);
     assert!(!request.done());
-    assert!(!request.has_error());
+    assert_eq!(request.error(), None);
 
     app.update();
 
@@ -388,14 +388,14 @@ fn queued_readback_of_new_render_texture_creates_target_and_returns_bytes() {
         .is_some()
     );
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
-    while !request.done() && !request.has_error() && std::time::Instant::now() < deadline {
+    while !request.done() && request.error().is_none() && std::time::Instant::now() < deadline {
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert!(request.done());
-    assert!(!request.has_error());
+    assert_eq!(request.error(), None);
     assert_eq!(
-        request.get_data().map(|bytes| bytes.count()),
-        Some((WIDTH * HEIGHT * 4) as usize)
+        request.get_data().map(|bytes| bytes.len()),
+        Ok((WIDTH * HEIGHT * 4) as usize)
     );
 }
 
@@ -424,9 +424,9 @@ fn queued_readback_fails_dead_and_multisampled_handles_without_submitting() {
     execute_texture_readbacks(&mut queue, &mut rt_registry, None, &fixture.gpu, &mut textures);
 
     assert_eq!(fixture.raw.state().submissions.len(), before);
-    assert!(dead_request.has_error());
+    assert_eq!(dead_request.error(), Some(ReadbackError::SourceDestroyed));
     assert!(!dead_request.done());
-    assert!(msaa_request.has_error());
+    assert_eq!(msaa_request.error(), Some(ReadbackError::MultisampledTexture));
     assert!(!msaa_request.done());
     assert!(
         crate::engine::RuntimeRenderTextureState::of(rt_registry.get(msaa).unwrap())
@@ -481,14 +481,17 @@ fn queued_registry_texture_readback_skips_released_handles_and_fails_dead_ones()
         "only the live pending registry slot must submit a copy"
     );
     assert_eq!(readbacks.status(released_slot), None);
-    assert_eq!(readbacks.status(dead_slot), Some(ReadbackStatus::Error));
+    assert_eq!(
+        readbacks.status(dead_slot),
+        Some(ReadbackStatus::Failed(ReadbackError::SourceDestroyed))
+    );
 }
 
 #[cfg(feature = "compute")]
 #[test]
 fn queued_buffer_readbacks_skip_dropped_and_released_handles_and_fail_dead_ones() {
     use crate::buffer_store::BufferStore;
-    use crate::compute_buffer::{ComputeBufferRegistry, ComputeBufferType};
+    use crate::compute_buffer::ComputeBufferRegistry;
     use crate::readback::{BufferReadbackQueue, ReadbackRegistry, ReadbackStatus, execute_buffer_readbacks};
     use crate::test_helpers::backend::Fixture;
 
@@ -497,14 +500,14 @@ fn queued_buffer_readbacks_skip_dropped_and_released_handles_and_fail_dead_ones(
     let mut compute_buffers = ComputeBufferRegistry::new();
     let mut buffers = BufferStore::new();
     let mut readbacks = ReadbackRegistry::new();
-    let live = compute_buffers.create(4, 1, ComputeBufferType::Raw).unwrap();
-    assert!(compute_buffers.set_data(live, &[1, 2, 3, 4]));
+    let live = compute_buffers.create(4, 1).unwrap();
+    assert_eq!(compute_buffers.set_data(live, &[1, 2, 3, 4]), Ok(()));
     assert!(
         compute_buffers
             .ensure_gpu_buffer(live, &fixture.gpu, &mut buffers)
             .is_some()
     );
-    let dead = compute_buffers.create(4, 1, ComputeBufferType::Raw).unwrap();
+    let dead = compute_buffers.create(4, 1).unwrap();
     assert!(compute_buffers.destroy(dead));
 
     let released_slot = readbacks.request_pending();
@@ -524,7 +527,7 @@ fn queued_buffer_readbacks_skip_dropped_and_released_handles_and_fail_dead_ones(
 
     assert_eq!(fixture.raw.state().submissions.len(), before);
     assert!(!script_live.done());
-    assert!(!script_live.has_error());
+    assert_eq!(script_live.error(), None);
 
     execute_buffer_readbacks(
         &mut queue,
@@ -540,7 +543,10 @@ fn queued_buffer_readbacks_skip_dropped_and_released_handles_and_fail_dead_ones(
         before + 2,
         "only the two live requests (script + registry) must submit a copy"
     );
-    assert!(script_dead.has_error());
+    assert_eq!(script_dead.error(), Some(ReadbackError::SourceDestroyed));
     assert_eq!(readbacks.status(released_slot), None);
-    assert_eq!(readbacks.status(dead_slot), Some(ReadbackStatus::Error));
+    assert_eq!(
+        readbacks.status(dead_slot),
+        Some(ReadbackStatus::Failed(ReadbackError::SourceDestroyed))
+    );
 }

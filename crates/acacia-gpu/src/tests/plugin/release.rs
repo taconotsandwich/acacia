@@ -76,7 +76,7 @@ fn headless_texture_release_drains_dropped_textures_and_preserves_idle_change_st
 #[test]
 fn headless_compute_release_drains_dropped_shaders_buffers_and_readbacks() {
     use crate::api::{ShaderArtifactPackage, ShaderEntryPoint};
-    use crate::{ComputeBufferType, ComputeKernelDescriptor, ComputeShaderMetadata, ComputeShaderPackage};
+    use crate::{ComputeKernelDescriptor, ComputeShaderMetadata, ComputeShaderPackage};
     use acacia_rhi::{ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage};
 
     let mut app = App::new();
@@ -126,11 +126,7 @@ fn headless_compute_release_drains_dropped_shaders_buffers_and_readbacks() {
         .world
         .resource_mut::<ComputeShaderRegistry>()
         .register_package(package);
-    let buf = app
-        .world
-        .resource_mut::<ComputeBufferRegistry>()
-        .create(4, 4, ComputeBufferType::Default)
-        .unwrap();
+    let buf = app.world.resource_mut::<ComputeBufferRegistry>().create(4, 4).unwrap();
     let rb = app.world.resource_mut::<ReadbackRegistry>().request_pending();
 
     assert_eq!(

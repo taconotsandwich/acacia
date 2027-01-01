@@ -5,13 +5,16 @@ using Acacia.Engine.Rendering;
 namespace Acacia.Engine.Compute;
 
 /// <summary>
-/// A compute shader created from a <see cref="ShaderAsset"/>: it holds the parameters, buffers and
-/// textures its kernels read, and queues their dispatches.
+/// A compute shader created from a <see cref="ShaderAsset"/>: it holds the inputs its kernels read
+/// and write, and queues their dispatches.
 /// </summary>
+/// <remarks>
+/// <see cref="Kernel"/> and <see cref="Input"/> look a name up once and give the handle every other
+/// call takes. Handles stay good when the shader reloads, and a call with one whose name the new
+/// source dropped throws. A call that fails throws a <see cref="ComputeShaderException"/>.
+/// </remarks>
 public sealed class ComputeShader : IDisposable
 {
-    private const int IndirectArgumentsSize = 3 * sizeof(uint);
-
     private ulong _handle;
     private int _disposed;
     private readonly bool _ownsInstance;
@@ -23,7 +26,7 @@ public sealed class ComputeShader : IDisposable
         ulong handle;
         unsafe
         {
-            ThrowIfFailed(
+            ComputeShaderException.ThrowIfFailed(
                 NativeMethods.acacia_compute_shader_instantiate(shader.Handle, (nint)(&handle)),
                 "failed to instantiate baked compute shader"
             );
@@ -54,249 +57,168 @@ public sealed class ComputeShader : IDisposable
         }
     }
 
+    /// <summary>The kernel whose entry point is <paramref name="name"/>.</summary>
+    public ComputeKernel Kernel(string name)
+    {
+        ThrowIfDisposed();
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
+        uint slot;
+        unsafe
+        {
+            fixed (byte* ptr = bytes)
+            {
+                ComputeShaderException.ThrowIfFailed(
+                    NativeMethods.acacia_compute_shader_kernel(_handle, (nint)ptr, bytes.Length, (nint)(&slot)),
+                    "failed to find compute shader kernel"
+                );
+            }
+        }
+        return new ComputeKernel(_handle, slot);
+    }
+
     /// <summary>
-    /// Find a kernel index by entry point name.
+    /// The input <paramref name="name"/>: a member of the uniform block, a storage buffer, a sampled
+    /// texture or a storage texture that a kernel uses.
     /// </summary>
-    public int FindKernel(string name)
-    {
-        if (TryFindKernel(name, out int index))
-            return index;
-        throw new InvalidOperationException($"Compute shader kernel '{name}' was not found.");
-    }
-
-    /// <summary>
-    /// Try to find a kernel index by entry point name.
-    /// </summary>
-    public bool TryFindKernel(string name, out int index)
+    public ComputeInput Input(string name)
     {
         ThrowIfDisposed();
-        var bytes = GetNameBytes(name, nameof(name));
-        ulong handle = Handle;
-        int foundIndex;
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
+        uint slot;
         unsafe
         {
             fixed (byte* ptr = bytes)
             {
-                var status = NativeMethods.acacia_compute_shader_find_kernel(
-                    handle,
-                    (nint)ptr,
-                    bytes.Length,
-                    (nint)(&foundIndex)
+                ComputeShaderException.ThrowIfFailed(
+                    NativeMethods.acacia_compute_shader_input(_handle, (nint)ptr, bytes.Length, (nint)(&slot)),
+                    "failed to find compute shader input"
                 );
-                if (status == StatusCode.InvalidArgument)
-                {
-                    index = -1;
-                    return false;
-                }
-                ThrowIfFailed(status, "failed to find compute shader kernel");
             }
         }
-        index = foundIndex;
-        return true;
+        return new ComputeInput(_handle, slot);
     }
 
-    /// <summary>Set a scalar float uniform parameter by name.</summary>
-    public void SetFloat(string name, float value)
+    /// <summary>Set the scalar float <paramref name="input"/>.</summary>
+    public void SetFloat(ComputeInput input, float value)
     {
         ThrowIfDisposed();
-        var bytes = GetNameBytes(name, nameof(name));
         RuntimeReferenceGuards.RequireFinite(value, nameof(value));
-        ulong handle = Handle;
-        unsafe
-        {
-            fixed (byte* ptr = bytes)
-            {
-                ThrowIfFailed(
-                    NativeMethods.acacia_compute_shader_set_float(handle, (nint)ptr, bytes.Length, value),
-                    "failed to set compute shader float parameter"
-                );
-            }
-        }
+        ComputeShaderException.ThrowIfFailed(
+            NativeMethods.acacia_compute_shader_set_float(_handle, input.Shader, input.Slot, value),
+            "failed to set compute shader float input"
+        );
     }
 
-    /// <summary>Set a scalar int uniform parameter by name.</summary>
-    public void SetInt(string name, int value)
+    /// <summary>Set the scalar int <paramref name="input"/>.</summary>
+    public void SetInt(ComputeInput input, int value)
     {
         ThrowIfDisposed();
-        var bytes = GetNameBytes(name, nameof(name));
-        ulong handle = Handle;
-        unsafe
-        {
-            fixed (byte* ptr = bytes)
-            {
-                ThrowIfFailed(
-                    NativeMethods.acacia_compute_shader_set_int(handle, (nint)ptr, bytes.Length, value),
-                    "failed to set compute shader int parameter"
-                );
-            }
-        }
+        ComputeShaderException.ThrowIfFailed(
+            NativeMethods.acacia_compute_shader_set_int(_handle, input.Shader, input.Slot, value),
+            "failed to set compute shader int input"
+        );
     }
 
-    /// <summary>Set a vec4 uniform parameter by name.</summary>
-    public void SetVector(string name, Vector4 value)
+    /// <summary>Set the vec4 <paramref name="input"/>.</summary>
+    public void SetVector(ComputeInput input, Vector4 value)
     {
         ThrowIfDisposed();
-        var bytes = GetNameBytes(name, nameof(name));
         RuntimeReferenceGuards.RequireFinite(value, nameof(value));
-        ulong handle = Handle;
-        unsafe
-        {
-            fixed (byte* ptr = bytes)
-            {
-                ThrowIfFailed(
-                    NativeMethods.acacia_compute_shader_set_vector(
-                        handle,
-                        (nint)ptr,
-                        bytes.Length,
-                        value.X,
-                        value.Y,
-                        value.Z,
-                        value.W
-                    ),
-                    "failed to set compute shader vector parameter"
-                );
-            }
-        }
+        ComputeShaderException.ThrowIfFailed(
+            NativeMethods.acacia_compute_shader_set_vector(
+                _handle,
+                input.Shader,
+                input.Slot,
+                value.X,
+                value.Y,
+                value.Z,
+                value.W
+            ),
+            "failed to set compute shader vector input"
+        );
     }
 
-    /// <summary>Bind a compute buffer to the shader by name.</summary>
-    public void SetBuffer(string name, ComputeBuffer buffer)
+    /// <summary>Bind a compute buffer to the storage buffer <paramref name="input"/>.</summary>
+    public void SetBuffer(ComputeInput input, ComputeBuffer buffer)
     {
         ThrowIfDisposed();
-        var bytes = GetNameBytes(name, nameof(name));
         ArgumentNullException.ThrowIfNull(buffer);
-        ulong handle = Handle;
-        unsafe
-        {
-            fixed (byte* ptr = bytes)
-            {
-                ThrowIfFailed(
-                    NativeMethods.acacia_compute_shader_set_buffer(handle, (nint)ptr, bytes.Length, buffer.Handle),
-                    "failed to bind compute shader buffer"
-                );
-            }
-        }
+        ComputeShaderException.ThrowIfFailed(
+            NativeMethods.acacia_compute_shader_set_buffer(_handle, input.Shader, input.Slot, buffer.Handle),
+            "failed to bind compute shader buffer"
+        );
     }
 
-    /// <summary>Bind a sampled texture reference to the shader by name.</summary>
-    public void SetTexture(string name, TextureRef texture)
+    /// <summary>Bind a texture reference to the sampled texture <paramref name="input"/>.</summary>
+    public void SetTexture(ComputeInput input, TextureRef texture)
     {
         ThrowIfDisposed();
-        var bytes = GetNameBytes(name, nameof(name));
-        ulong handle = Handle;
         FfiTextureRef ffi = texture.ToFfi();
         unsafe
         {
-            fixed (byte* ptr = bytes)
-            {
-                ThrowIfFailed(
-                    NativeMethods.acacia_compute_shader_set_texture(handle, (nint)ptr, bytes.Length, (nint)(&ffi)),
-                    "failed to bind compute shader texture"
-                );
-            }
+            ComputeShaderException.ThrowIfFailed(
+                NativeMethods.acacia_compute_shader_set_texture(_handle, input.Shader, input.Slot, (nint)(&ffi)),
+                "failed to bind compute shader texture"
+            );
         }
     }
 
-    /// <summary>Bind an owned render texture to a write-only storage texture binding by name.</summary>
-    public void SetStorageTexture(string name, RuntimeRenderTexture texture)
+    /// <summary>Bind an owned render texture to the write-only storage texture <paramref name="input"/>.</summary>
+    public void SetStorageTexture(ComputeInput input, RuntimeRenderTexture texture)
     {
         ThrowIfDisposed();
-        var bytes = GetNameBytes(name, nameof(name));
         ArgumentNullException.ThrowIfNull(texture);
-        ulong handle = Handle;
-        ulong runtimeRenderTextureHandle = texture.Handle;
-        unsafe
-        {
-            fixed (byte* ptr = bytes)
-            {
-                ThrowIfFailed(
-                    NativeMethods.acacia_compute_shader_set_storage_texture(
-                        handle,
-                        (nint)ptr,
-                        bytes.Length,
-                        runtimeRenderTextureHandle
-                    ),
-                    "failed to bind compute shader storage texture"
-                );
-            }
-        }
+        ComputeShaderException.ThrowIfFailed(
+            NativeMethods.acacia_compute_shader_set_storage_texture(_handle, input.Shader, input.Slot, texture.Handle),
+            "failed to bind compute shader storage texture"
+        );
     }
 
-    /// <summary>
-    /// Dispatch a compute shader kernel.
-    /// </summary>
-    /// <param name="kernelIndex">Index from FindKernel.</param>
-    /// <param name="threadGroupsX">Number of workgroups in X.</param>
-    /// <param name="threadGroupsY">Number of workgroups in Y.</param>
-    /// <param name="threadGroupsZ">Number of workgroups in Z.</param>
-    public void Dispatch(int kernelIndex, int threadGroupsX, int threadGroupsY, int threadGroupsZ)
+    /// <summary>Queue <paramref name="kernel"/> over the given positive numbers of workgroups.</summary>
+    /// <param name="kernel">A kernel of this shader, from <see cref="Kernel"/>.</param>
+    /// <param name="groupsX">Number of workgroups in X.</param>
+    /// <param name="groupsY">Number of workgroups in Y.</param>
+    /// <param name="groupsZ">Number of workgroups in Z.</param>
+    public void Dispatch(ComputeKernel kernel, int groupsX, int groupsY, int groupsZ)
     {
         ThrowIfDisposed();
-        RequireKernelIndex(kernelIndex);
-        if (threadGroupsX <= 0)
-            throw new ArgumentOutOfRangeException(
-                nameof(threadGroupsX),
-                threadGroupsX,
-                "Thread group count must be positive."
-            );
-        if (threadGroupsY <= 0)
-            throw new ArgumentOutOfRangeException(
-                nameof(threadGroupsY),
-                threadGroupsY,
-                "Thread group count must be positive."
-            );
-        if (threadGroupsZ <= 0)
-            throw new ArgumentOutOfRangeException(
-                nameof(threadGroupsZ),
-                threadGroupsZ,
-                "Thread group count must be positive."
-            );
-        ulong handle = Handle;
-        ThrowIfFailed(
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(groupsX);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(groupsY);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(groupsZ);
+        ComputeShaderException.ThrowIfFailed(
             NativeMethods.acacia_compute_shader_dispatch(
-                handle,
-                kernelIndex,
-                threadGroupsX,
-                threadGroupsY,
-                threadGroupsZ
+                _handle,
+                kernel.Shader,
+                kernel.Slot,
+                groupsX,
+                groupsY,
+                groupsZ
             ),
             "failed to dispatch compute shader"
         );
     }
 
     /// <summary>
-    /// Dispatch a compute shader kernel with workgroup counts the GPU reads when the dispatch runs:
+    /// Queue <paramref name="kernel"/> over workgroup counts the GPU reads when the dispatch runs:
     /// three <see cref="uint"/> values, X, Y and Z, at <paramref name="argsOffset"/> bytes into
     /// <paramref name="argsBuffer"/>.
     /// </summary>
-    /// <param name="kernelIndex">Index from FindKernel.</param>
-    /// <param name="argsBuffer">A buffer of type <see cref="ComputeBufferType.IndirectArguments"/>.</param>
+    /// <param name="kernel">A kernel of this shader, from <see cref="Kernel"/>.</param>
+    /// <param name="argsBuffer">The buffer that holds the counts.</param>
     /// <param name="argsOffset">Byte offset of the counts, a multiple of 4.</param>
-    public void DispatchIndirect(int kernelIndex, ComputeBuffer argsBuffer, uint argsOffset = 0)
+    public void DispatchIndirect(ComputeKernel kernel, ComputeBuffer argsBuffer, int argsOffset = 0)
     {
         ThrowIfDisposed();
-        RequireKernelIndex(kernelIndex);
         ArgumentNullException.ThrowIfNull(argsBuffer);
-        if (argsBuffer.BufferType != ComputeBufferType.IndirectArguments)
-            throw new ArgumentException(
-                "Indirect dispatch reads its workgroup counts from an IndirectArguments buffer.",
-                nameof(argsBuffer)
-            );
-        if (argsOffset % sizeof(uint) != 0)
-            throw new ArgumentOutOfRangeException(
-                nameof(argsOffset),
-                argsOffset,
-                "Indirect arguments offset must be a multiple of 4."
-            );
-        if ((ulong)argsOffset + IndirectArgumentsSize > (ulong)argsBuffer.ByteLength)
-            throw new ArgumentOutOfRangeException(
-                nameof(argsOffset),
-                argsOffset,
-                $"Three workgroup counts at this offset do not fit in a {argsBuffer.ByteLength}-byte buffer."
-            );
-        ulong handle = Handle;
-        ThrowIfFailed(
-            NativeMethods.acacia_compute_shader_dispatch_indirect(handle, kernelIndex, argsBuffer.Handle, argsOffset),
+        ArgumentOutOfRangeException.ThrowIfNegative(argsOffset);
+        ComputeShaderException.ThrowIfFailed(
+            NativeMethods.acacia_compute_shader_dispatch_indirect(
+                _handle,
+                kernel.Shader,
+                kernel.Slot,
+                argsBuffer.Handle,
+                (uint)argsOffset
+            ),
             "failed to dispatch compute shader indirectly"
         );
     }
@@ -333,23 +255,4 @@ public sealed class ComputeShader : IDisposable
         if (Volatile.Read(ref _disposed) != 0)
             throw new ObjectDisposedException(nameof(ComputeShader));
     }
-
-    private static void RequireKernelIndex(int kernelIndex)
-    {
-        if (kernelIndex < 0)
-            throw new ArgumentOutOfRangeException(
-                nameof(kernelIndex),
-                kernelIndex,
-                "Kernel index must be non-negative."
-            );
-    }
-
-    private static void ThrowIfFailed(StatusCode status, string message)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe(message, status));
-    }
-
-    private static byte[] GetNameBytes(string name, string paramName) =>
-        RuntimeReferenceGuards.GetUtf8Bytes(name, paramName);
 }

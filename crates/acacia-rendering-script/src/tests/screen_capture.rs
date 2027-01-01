@@ -22,7 +22,7 @@ fn missing_resources_return_error() {
     bare.ctx(node, |ctx| {
         assert_eq!(
             ScreenCapture::request(ctx).err(),
-            Some(ScreenCaptureError::MissingResource("ReadbackRegistry"))
+            Some(ReadbackError::ReadbackUnavailable)
         );
     });
 
@@ -30,7 +30,7 @@ fn missing_resources_return_error() {
     bare.ctx(node, |ctx| {
         assert_eq!(
             ScreenCapture::request(ctx).err(),
-            Some(ScreenCaptureError::MissingResource("ScreenCaptureRequests"))
+            Some(ReadbackError::ReadbackUnavailable)
         );
     });
 }
@@ -42,11 +42,11 @@ fn screen_capture_lifecycle_reads_pixels_builds_texture_and_releases() {
         let mut capture = ScreenCapture::request(ctx).unwrap();
         assert!(ctx.resource::<ScreenCaptureRequests>().unwrap().is_waiting());
         assert!(!capture.done(ctx).unwrap());
-        assert!(!capture.has_error(ctx).unwrap());
-        assert_eq!(capture.width(ctx), Err(ScreenCaptureError::NotReady));
-        assert_eq!(capture.height(ctx), Err(ScreenCaptureError::NotReady));
-        assert_eq!(capture.get_pixels(ctx), Err(ScreenCaptureError::NotReady));
-        assert_eq!(capture.to_texture(ctx).err(), Some(ScreenCaptureError::NotReady));
+        assert_eq!(capture.error(ctx), Ok(None));
+        assert_eq!(capture.width(ctx), Err(ReadbackError::NotReady));
+        assert_eq!(capture.height(ctx), Err(ReadbackError::NotReady));
+        assert_eq!(capture.get_pixels(ctx), Err(ReadbackError::NotReady));
+        assert_eq!(capture.to_texture(ctx).err(), Some(ReadbackError::NotReady));
 
         let rgba = vec![
             255, 0, 0, 255, // (0, 0)
@@ -61,7 +61,7 @@ fn screen_capture_lifecycle_reads_pixels_builds_texture_and_releases() {
         );
 
         assert!(capture.done(ctx).unwrap());
-        assert!(!capture.has_error(ctx).unwrap());
+        assert_eq!(capture.error(ctx), Ok(None));
         assert_eq!(capture.width(ctx), Ok(2));
         assert_eq!(capture.height(ctx), Ok(2));
         assert_eq!(capture.get_pixels(ctx), Ok(rgba.clone()));
@@ -78,10 +78,10 @@ fn screen_capture_lifecycle_reads_pixels_builds_texture_and_releases() {
         capture.release(ctx).unwrap();
         capture.release(ctx).unwrap();
         assert!(!capture.done(ctx).unwrap());
-        assert!(!capture.has_error(ctx).unwrap());
-        assert_eq!(capture.width(ctx), Err(ScreenCaptureError::AlreadyReleased));
-        assert_eq!(capture.get_pixels(ctx), Err(ScreenCaptureError::AlreadyReleased));
-        assert_eq!(capture.to_texture(ctx).err(), Some(ScreenCaptureError::AlreadyReleased));
+        assert_eq!(capture.error(ctx), Ok(None));
+        assert_eq!(capture.width(ctx), Err(ReadbackError::AlreadyReleased));
+        assert_eq!(capture.get_pixels(ctx), Err(ReadbackError::AlreadyReleased));
+        assert_eq!(capture.to_texture(ctx).err(), Some(ReadbackError::AlreadyReleased));
         assert!(
             ctx.resource::<ReadbackRegistry>().unwrap().dropped_handles().is_empty(),
             "explicit release does not queue a drop handle"
@@ -90,23 +90,46 @@ fn screen_capture_lifecycle_reads_pixels_builds_texture_and_releases() {
 }
 
 #[test]
-fn failed_capture_reports_has_error_and_drop_without_release_queues_cleanup() {
+fn failed_capture_says_why_and_drop_without_release_queues_cleanup() {
     let (mut harness, node) = harness();
     let dropped_handle = harness.ctx(node, |ctx| {
         let capture = ScreenCapture::request(ctx).unwrap();
         let handle = capture.handle;
-        assert!(ctx.resource_mut::<ReadbackRegistry>().unwrap().fail(handle));
+        assert!(
+            ctx.resource_mut::<ReadbackRegistry>()
+                .unwrap()
+                .fail(handle, ReadbackError::ScreenNotCopyable)
+        );
         assert!(!capture.done(ctx).unwrap());
-        assert!(capture.has_error(ctx).unwrap());
-        assert_eq!(capture.get_pixels(ctx), Err(ScreenCaptureError::NotReady));
+        assert_eq!(capture.error(ctx), Ok(Some(ReadbackError::ScreenNotCopyable)));
+        assert_eq!(capture.width(ctx), Err(ReadbackError::ScreenNotCopyable));
+        assert_eq!(capture.get_pixels(ctx), Err(ReadbackError::ScreenNotCopyable));
+        assert_eq!(capture.to_texture(ctx).err(), Some(ReadbackError::ScreenNotCopyable));
         handle
     });
 
     harness.ctx(node, |ctx| {
         let mut readbacks = ctx.resource_mut::<ReadbackRegistry>().unwrap();
-        assert_eq!(readbacks.status(dropped_handle), Some(ReadbackStatus::Error));
+        assert_eq!(
+            readbacks.status(dropped_handle),
+            Some(ReadbackStatus::Failed(ReadbackError::ScreenNotCopyable))
+        );
         assert_eq!(readbacks.drain_dropped(), 1);
         assert_eq!(readbacks.status(dropped_handle), None);
+    });
+}
+
+#[test]
+fn a_capture_that_cannot_become_a_texture_says_so() {
+    let (mut harness, node) = harness();
+    harness.ctx(node, |ctx| {
+        let capture = ScreenCapture::request(ctx).unwrap();
+        assert!(
+            ctx.resource_mut::<ReadbackRegistry>()
+                .unwrap()
+                .complete_image(capture.handle, (2, 2), vec![0; 4])
+        );
+        assert_eq!(capture.to_texture(ctx).err(), Some(ReadbackError::TextureNotCreated));
     });
 }
 
@@ -118,8 +141,8 @@ impl Update for CaptureScript {
     fn update(&mut self, ctx: &mut ScriptCtx<'_>) {
         let mut capture = ScriptScreenCapture::request(ctx).unwrap();
         assert!(!capture.done(ctx).unwrap());
-        assert!(!capture.has_error(ctx).unwrap());
-        assert_eq!(capture.width(ctx), Err(ScreenCaptureError::NotReady));
+        assert_eq!(capture.error(ctx), Ok(None));
+        assert_eq!(capture.width(ctx), Err(ReadbackError::NotReady));
         capture.release(ctx).unwrap();
     }
 }

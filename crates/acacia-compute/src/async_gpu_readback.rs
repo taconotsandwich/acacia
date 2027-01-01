@@ -1,11 +1,15 @@
-use acacia_gpu::{BufferReadbackQueue, ComputeBufferRegistry, GpuReadbackRequest, TextureReadbackQueue};
+use acacia_gpu::readback::check_texture_readback;
+use acacia_gpu::{
+    BufferReadbackQueue, ComputeBufferRegistry, GpuReadbackRequest, ReadbackError, RuntimeRenderTextureRegistry,
+    TextureReadbackQueue,
+};
 use acacia_rendering_script::RuntimeRenderTexture;
 use acacia_rendering_script::engine::runtime_render_texture_handle;
 use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
 
-use crate::{ComputeBuffer, ComputeBufferError};
+use crate::ComputeBuffer;
 
 /// Non-blocking GPU-to-CPU data readback, the twin of C# `AsyncGpuReadback`.
 ///
@@ -21,10 +25,10 @@ use crate::{ComputeBuffer, ComputeBufferError};
 pub struct AsyncGpuReadback;
 
 impl CallAccess for AsyncGpuReadback {
-    const READ: &'static [LayoutClaim] = &[layout_claim::<ComputeBufferRegistry>(
-        "ComputeBufferRegistry",
-        CLAIM_AXIS_RESOURCE_READ,
-    )];
+    const READ: &'static [LayoutClaim] = &[
+        layout_claim::<ComputeBufferRegistry>("ComputeBufferRegistry", CLAIM_AXIS_RESOURCE_READ),
+        layout_claim::<RuntimeRenderTextureRegistry>("RuntimeRenderTextureRegistry", CLAIM_AXIS_RESOURCE_READ),
+    ];
     const WRITE: &'static [LayoutClaim] = &[
         layout_claim::<BufferReadbackQueue>("BufferReadbackQueue", CLAIM_AXIS_RESOURCE_WRITE),
         layout_claim::<TextureReadbackQueue>("TextureReadbackQueue", CLAIM_AXIS_RESOURCE_WRITE),
@@ -42,17 +46,17 @@ impl AsyncGpuReadback {
     pub fn request_buffer(
         ctx: &mut ScriptCtx<'_>,
         source: &ComputeBuffer,
-    ) -> Result<GpuReadbackRequest, ComputeBufferError> {
+    ) -> Result<GpuReadbackRequest, ReadbackError> {
         let buffers = ctx
             .resource::<ComputeBufferRegistry>()
-            .ok_or(ComputeBufferError::MissingResource("ComputeBufferRegistry"))?;
+            .ok_or(ReadbackError::ReadbackUnavailable)?;
         if buffers.get(source.handle()).is_none() {
-            return Err(ComputeBufferError::GpuBufferUnavailable);
+            return Err(ReadbackError::SourceDestroyed);
         }
         drop(buffers);
         let mut queue = ctx
             .resource_mut::<BufferReadbackQueue>()
-            .ok_or(ComputeBufferError::MissingResource("BufferReadbackQueue"))?;
+            .ok_or(ReadbackError::ReadbackUnavailable)?;
         Ok(queue.enqueue(source.handle()))
     }
 
@@ -65,16 +69,23 @@ impl AsyncGpuReadback {
     /// so both read the picture of the frame in which they were requested.
     ///
     /// A render texture that nothing has drawn to yet gets its GPU target
-    /// allocated when the host submits the copy. A dead handle fails the
-    /// request.
+    /// allocated when the host submits the copy. A texture that cannot be read
+    /// back, such as a multisampled one, fails immediately.
     pub fn request_texture(
         ctx: &mut ScriptCtx<'_>,
         source: &RuntimeRenderTexture,
-    ) -> Result<GpuReadbackRequest, ComputeBufferError> {
+    ) -> Result<GpuReadbackRequest, ReadbackError> {
+        let texture = runtime_render_texture_handle(source);
+        {
+            let textures = ctx
+                .resource::<RuntimeRenderTextureRegistry>()
+                .ok_or(ReadbackError::ReadbackUnavailable)?;
+            check_texture_readback(textures.get(texture).ok_or(ReadbackError::SourceDestroyed)?)?;
+        }
         let mut queue = ctx
             .resource_mut::<TextureReadbackQueue>()
-            .ok_or(ComputeBufferError::MissingResource("TextureReadbackQueue"))?;
-        Ok(queue.enqueue(runtime_render_texture_handle(source)))
+            .ok_or(ReadbackError::ReadbackUnavailable)?;
+        Ok(queue.enqueue(texture))
     }
 }
 

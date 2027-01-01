@@ -212,7 +212,7 @@ fn install_without_device_drains_dropped_textures_and_compute_objects() {
         let buf = app
             .world
             .resource_mut::<acacia_gpu::ComputeBufferRegistry>()
-            .create(2, 4, acacia_gpu::ComputeBufferType::Default)
+            .create(2, 4)
             .unwrap();
         let rb = app
             .world

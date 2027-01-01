@@ -28,7 +28,7 @@ fn load_package_creates_gpu_shader_module() {
 
     let module = registry.get(handle).unwrap().module.expect("module handle");
     assert!(modules.get(module).is_ok());
-    assert_eq!(registry.find_kernel(handle, "main"), Some(0));
+    assert!(registry.kernel(handle, "main").is_ok());
 }
 
 #[test]
@@ -88,12 +88,12 @@ fn multiple_baked_kernels_preserve_names_and_workgroup_sizes() {
         0,
     ));
 
-    assert_eq!(registry.find_kernel(handle, "scale"), Some(0));
-    assert_eq!(registry.find_kernel(handle, "offset"), Some(1));
-    assert_eq!(
-        registry.get(handle).unwrap().kernels[1].workgroup_size,
-        [32, 2, 1]
-    );
+    for (name, workgroup_size) in [("scale", [64, 1, 1]), ("offset", [32, 2, 1])] {
+        let kernel = registry.kernel(handle, name).unwrap();
+        let loaded = registry.kernel_entry(handle, kernel).unwrap();
+        assert_eq!(loaded.name, name);
+        assert_eq!(loaded.workgroup_size, workgroup_size);
+    }
     assert!(registry.get(handle).unwrap().module.is_none());
 }
 
@@ -134,8 +134,8 @@ fn scalar_and_vector_uniform_mutation_uses_baked_offsets() {
     let mut registry = ComputeShaderRegistry::new();
 
     let scalar = registry.register_package(uniform_package(fields[..2].to_vec()));
-    assert_eq!(registry.set_float(scalar, "multiplier", 2.5), Ok(()));
-    assert_eq!(registry.set_int(scalar, "count", 42), Ok(()));
+    assert_eq!(registry.set_float(scalar, registry.input(scalar, "multiplier").unwrap(), 2.5), Ok(()));
+    assert_eq!(registry.set_int(scalar, registry.input(scalar, "count").unwrap(), 42), Ok(()));
     let entry = registry.get(scalar).unwrap();
     assert_eq!(
         f32::from_le_bytes(entry.uniform_data[..4].try_into().unwrap()),
@@ -147,13 +147,13 @@ fn scalar_and_vector_uniform_mutation_uses_baked_offsets() {
     );
 
     let vector = registry.register_package(uniform_package(vec![fields[2].clone()]));
-    assert_eq!(registry.set_vector(vector, "color", [1.0, 0.5, 0.25, 1.0]), Ok(()));
+    assert_eq!(registry.set_vector(vector, registry.input(vector, "color").unwrap(), [1.0, 0.5, 0.25, 1.0]), Ok(()));
     let data = &registry.get(vector).unwrap().uniform_data;
     assert_eq!(f32::from_le_bytes(data[..4].try_into().unwrap()), 1.0);
     assert_eq!(f32::from_le_bytes(data[12..16].try_into().unwrap()), 1.0);
     assert_eq!(
-        registry.set_float(vector, "missing", 1.0),
-        Err(ComputeParameterError::ParameterNotFound {
+        registry.input(vector, "missing"),
+        Err(ComputeInputError::InputNotFound {
             name: "missing".to_string()
         })
     );
@@ -168,43 +168,55 @@ fn parameter_setters_reject_non_finite_values_short_fields_and_stale_handles() {
     }];
     let mut registry = ComputeShaderRegistry::new();
     let handle = registry.register_package(uniform_package(fields));
+    let scalar = registry.input(handle, "scalar").unwrap();
     let before = registry.get(handle).unwrap().uniform_data.clone();
 
     assert_eq!(
-        registry.set_float(handle, "scalar", f32::NAN),
-        Err(ComputeParameterError::NonFiniteValue)
+        registry.set_float(handle, scalar, f32::NAN),
+        Err(ComputeInputError::NonFiniteValue {
+            name: "scalar".to_string()
+        })
     );
     assert_eq!(
-        registry.set_vector(handle, "scalar", [0.0, f32::INFINITY, 0.0, 0.0]),
-        Err(ComputeParameterError::NonFiniteValue)
+        registry.set_vector(handle, scalar, [0.0, f32::INFINITY, 0.0, 0.0]),
+        Err(ComputeInputError::NonFiniteValue {
+            name: "scalar".to_string()
+        })
     );
-    let too_small = Err(ComputeParameterError::ParameterNotFound {
+    let too_small = Err(ComputeInputError::InputTypeMismatch {
         name: "scalar".to_string(),
+        expected: "a vec4 in the uniform block",
     });
-    assert_eq!(registry.set_vector(handle, "scalar", [1.0; 4]), too_small);
+    assert_eq!(registry.set_vector(handle, scalar, [1.0; 4]), too_small);
     assert_eq!(registry.get(handle).unwrap().uniform_data, before);
 
     assert!(registry.destroy(handle));
     assert_eq!(
-        registry.set_int(handle, "scalar", 1),
-        Err(ComputeParameterError::InvalidShaderHandle)
+        registry.set_int(handle, scalar, 1),
+        Err(ComputeInputError::InvalidShaderHandle)
     );
 }
 
 #[test]
-fn check_kernel_accepts_only_live_shaders_and_their_kernel_indices() {
+fn check_kernel_accepts_only_a_live_shader_and_its_own_kernel() {
     let mut registry = ComputeShaderRegistry::new();
     let handle = registry.register_package(empty_package("main", [1, 1, 1]));
+    let other = registry.register_package(empty_package("main", [1, 1, 1]));
+    let kernel = registry.kernel(handle, "main").unwrap();
 
-    assert!(registry.check_kernel(handle, 0).is_ok());
+    assert!(registry.check_kernel(handle, kernel).is_ok());
     assert!(matches!(
-        registry.check_kernel(handle, 1),
-        Err(ComputeDispatchError::InvalidKernelIndex)
+        registry.check_kernel(other, kernel),
+        Err(ComputeQueueError::ForeignKernel)
     ));
     assert!(registry.destroy(handle));
     assert!(matches!(
-        registry.check_kernel(handle, 0),
-        Err(ComputeDispatchError::InvalidShaderHandle)
+        registry.check_kernel(handle, kernel),
+        Err(ComputeQueueError::InvalidShaderHandle)
+    ));
+    assert!(matches!(
+        registry.kernel(handle, "main"),
+        Err(ComputeQueueError::InvalidShaderHandle)
     ));
 }
 
@@ -263,32 +275,46 @@ fn check_kernel_refuses_unbound_active_bindings_of_every_kind() {
     let mut registry = ComputeShaderRegistry::new();
     let handle = registry.register_package(ComputeShaderPackage::new(shader, metadata).unwrap());
 
-    assert!(registry.check_kernel(handle, 1).is_ok());
+    let needs_all = registry.kernel(handle, "needs_all").unwrap();
+    let needs_none = registry.kernel(handle, "needs_none").unwrap();
+    assert!(registry.check_kernel(handle, needs_none).is_ok());
     assert!(matches!(
-        registry.check_kernel(handle, 0),
-        Err(ComputeDispatchError::MissingBufferBinding { name }) if name == "values"
+        registry.check_kernel(handle, needs_all),
+        Err(ComputeQueueError::InputNotSet { name }) if name == "values"
     ));
 
-    assert!(registry.set_buffer_binding(handle, "values", 1));
+    let values = registry.input(handle, "values").unwrap();
+    assert_eq!(
+        registry.set_buffer_binding(handle, values, None),
+        Err(ComputeInputError::InvalidBuffer {
+            name: "values".to_string()
+        })
+    );
+    let buffer = Handle::from_parts(0, 1).unwrap();
+    assert_eq!(registry.set_buffer_binding(handle, values, Some(buffer)), Ok(()));
     assert!(matches!(
-        registry.check_kernel(handle, 0),
-        Err(ComputeDispatchError::MissingTextureBinding { name }) if name == "source"
+        registry.check_kernel(handle, needs_all),
+        Err(ComputeQueueError::InputNotSet { name }) if name == "source"
     ));
 
     let source_tex =
         acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::RuntimeTexture(1));
-    assert_eq!(registry.set_texture_binding(handle, "source", source_tex), Ok(()));
+    assert_eq!(registry.set_texture_binding(handle, registry.input(handle, "source").unwrap(), source_tex), Ok(()));
     assert!(matches!(
-        registry.check_kernel(handle, 0),
-        Err(ComputeDispatchError::MissingStorageTextureBinding { name }) if name == "target"
+        registry.check_kernel(handle, needs_all),
+        Err(ComputeQueueError::InputNotSet { name }) if name == "target"
     ));
 
     let target_tex = Handle::from_parts(0, 1).unwrap();
     assert_eq!(
-        registry.set_storage_texture_binding(handle, "target", target_tex, crate::TextureFormat::Rgba16Float, 1),
+        registry.set_storage_texture_binding(
+            handle,
+            registry.input(handle, "target").unwrap(),
+            Some((target_tex, crate::TextureFormat::Rgba16Float, 1))
+        ),
         Ok(())
     );
-    assert!(registry.check_kernel(handle, 0).is_ok());
+    assert!(registry.check_kernel(handle, needs_all).is_ok());
 }
 
 #[test]
@@ -339,42 +365,53 @@ fn texture_and_storage_setters_enforce_rule_two_and_preserve_previous_bindings()
 
     let tex_a = texture_ref_from_parts(TextureRefParts::RuntimeTexture(11));
     let rt_a = Handle::from_parts(1, 1).unwrap();
-    assert_eq!(registry.set_texture_binding(handle, "source", tex_a), Ok(()));
+    let source = registry.input(handle, "source").unwrap();
+    let target = registry.input(handle, "target").unwrap();
     assert_eq!(
-        registry.set_storage_texture_binding(handle, "target", rt_a, crate::TextureFormat::Rgba16Float, 1),
+        registry.set_buffer_binding(handle, source, Some(Handle::from_parts(0, 1).unwrap())),
+        Err(ComputeInputError::InputTypeMismatch {
+            name: "source".to_string(),
+            expected: "a storage buffer",
+        })
+    );
+    assert_eq!(registry.set_texture_binding(handle, source, tex_a), Ok(()));
+    assert_eq!(
+        registry.set_storage_texture_binding(handle, target, Some((rt_a, crate::TextureFormat::Rgba16Float, 1))),
         Ok(())
     );
     assert!(!registry.has_pending_asset_textures());
 
     assert_eq!(
-        registry.set_texture_binding(handle, "target", tex_a),
-        Err(ComputeBindingError::NotATextureBinding {
-            name: "target".to_string()
+        registry.set_texture_binding(handle, target, tex_a),
+        Err(ComputeInputError::InputTypeMismatch {
+            name: "target".to_string(),
+            expected: "a sampled texture",
         })
     );
     assert_eq!(
-        registry.set_texture_binding(handle, "source", acacia_core::TextureRef::nil()),
-        Err(ComputeBindingError::NilTexture {
+        registry.set_texture_binding(handle, source, acacia_core::TextureRef::nil()),
+        Err(ComputeInputError::NilTexture {
             name: "source".to_string()
         })
     );
     assert_eq!(
-        registry.set_storage_texture_binding(handle, "source", rt_a, crate::TextureFormat::Rgba16Float, 1),
-        Err(ComputeBindingError::NotAStorageTextureBinding {
-            name: "source".to_string()
+        registry.set_storage_texture_binding(handle, source, Some((rt_a, crate::TextureFormat::Rgba16Float, 1))),
+        Err(ComputeInputError::InputTypeMismatch {
+            name: "source".to_string(),
+            expected: "a storage texture",
         })
     );
     assert_eq!(
-        registry.set_storage_texture_binding(handle, "target", rt_a, crate::TextureFormat::Rgba32Float, 1),
-        Err(ComputeBindingError::StorageFormatMismatch {
+        registry.set_storage_texture_binding(handle, target, Some((rt_a, crate::TextureFormat::Rgba32Float, 1))),
+        Err(ComputeInputError::StorageFormatMismatch {
             name: "target".to_string(),
             expected: crate::TextureFormat::Rgba16Float,
             found: crate::TextureFormat::Rgba32Float,
         })
     );
     assert_eq!(
-        registry.set_storage_texture_binding(handle, "target", rt_a, crate::TextureFormat::Rgba16Float, 4),
-        Err(ComputeBindingError::MultisampledStorageTexture {
+        registry.set_storage_texture_binding(handle, target, Some((rt_a, crate::TextureFormat::Rgba16Float, 4))),
+        Err(ComputeInputError::MultisampledStorageTexture {
             name: "target".to_string()
         })
     );
@@ -385,12 +422,12 @@ fn texture_and_storage_setters_enforce_rule_two_and_preserve_previous_bindings()
 
     assert!(registry.destroy(handle));
     assert_eq!(
-        registry.set_texture_binding(handle, "source", tex_a),
-        Err(ComputeBindingError::InvalidShaderHandle)
+        registry.set_texture_binding(handle, source, tex_a),
+        Err(ComputeInputError::InvalidShaderHandle)
     );
     assert_eq!(
-        registry.set_storage_texture_binding(handle, "target", rt_a, crate::TextureFormat::Rgba16Float, 1),
-        Err(ComputeBindingError::InvalidShaderHandle)
+        registry.set_storage_texture_binding(handle, target, Some((rt_a, crate::TextureFormat::Rgba16Float, 1))),
+        Err(ComputeInputError::InvalidShaderHandle)
     );
 }
 
@@ -417,5 +454,5 @@ fn destroy_invalidates_handle_and_reuse_increments_generation() {
     let second = registry.register_package(empty_package("compute", [64, 1, 1]));
     assert_ne!(first, second);
     assert!(registry.get(first).is_none());
-    assert_eq!(registry.find_kernel(second, "compute"), Some(0));
+    assert!(registry.kernel(second, "compute").is_ok());
 }

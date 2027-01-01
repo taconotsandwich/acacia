@@ -125,6 +125,10 @@ const COMPILER_FINGERPRINT_SOURCES: &[(&str, &[u8])] = &[
     ("src/package/metal.rs", include_bytes!("package/metal.rs")),
     ("src/project.rs", include_bytes!("project.rs")),
     ("src/project/surface.rs", include_bytes!("project/surface.rs")),
+    (
+        "acacia-shader/src/compute_inputs.rs",
+        include_bytes!("../../acacia-shader/src/compute_inputs.rs"),
+    ),
 ];
 
 fn compute_compiler_fingerprint(

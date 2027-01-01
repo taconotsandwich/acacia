@@ -1,8 +1,8 @@
-namespace Acacia.Engine.Compute;
+namespace Acacia.Engine.Rendering;
 
 /// <summary>
-/// A build-time baked compute shader asset. Create a <see cref="ComputeShader"/> from it to set
-/// parameters and dispatch kernels.
+/// A build-time baked shader asset. A compute shader is created from one that has a compute entry
+/// point.
 /// </summary>
 [AssetCatalogType("acacia.shader.shader")]
 public sealed class ShaderAsset : Asset

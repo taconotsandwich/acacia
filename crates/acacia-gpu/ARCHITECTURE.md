@@ -30,7 +30,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `texture_exchange`, `shared_texture` | `TextureProducer`, `TextureConsumer`, `ExchangeView` (`Whole` / `TwoPlane` for `Nv12`) on one device; on macOS `GpuDevice::import_nv12_surface` pairs a decoder surface's own R8/RG8 plane textures in one immutable slot, sampled in place; exported texture memory |
 | `readback`, `timestamp_query` | `ReadbackRegistry` (`ReadbackEntry`), `TextureReadbackQueue` (`execute_texture_readbacks`), `BufferReadbackQueue` (`execute_buffer_readbacks`), script `GpuReadbackRequest`, `read_texture_rgba8`, `read_exchange_nv12`; `TimestampQueryPool` |
 | `texture_format`, `runtime_texture`, `runtime_render_texture`, `runtime_info` | Script-facing `TextureFormat` (color and depth variants), `RuntimeTextureRegistry` (`RuntimeTextureEntry`, `RuntimeTextureError`, pixel-write `revision`), and `RuntimeRenderTextureRegistry` (`RuntimeRenderTextureEntry`, `RuntimeRenderTextureError`, pass/blit/compute-storage `revision` via `mark_written`); internal `GraphicsRuntimeInfo` |
-| `compute_shader`, `compute_buffer`, `dropped_handles` | `DroppedHandles`, `FinalizerRouter`, `RegisteredDroppedHandles`, `FinalizeOutcome` for owners and off-thread finalizers that cannot reach their registry; with `compute`: `ComputeShaderRegistry`, `ComputeTextureBinding`, `ComputeBindingError`, `check_set_texture`, `check_set_storage_texture`, `ComputeBufferRegistry` (at most `MAX_COMPUTE_BUFFER_BYTES`), `ComputeDispatchQueue` (`PendingDispatch`, `ComputeDispatchSize`, `check_indirect_arguments`, `execute_compute_dispatches`, `record_compute_dispatch_into_pass`) |
+| `compute_shader`, `compute_buffer`, `dropped_handles` | `DroppedHandles`, `FinalizerRouter`, `RegisteredDroppedHandles`, `FinalizeOutcome` for owners and off-thread finalizers that cannot reach their registry; with `compute`: `ComputeShaderRegistry`, `ComputeKernel` and `ComputeInput` handles, `ComputeInputError`, `ComputeQueueError`, `reload_package`, `ComputeBufferRegistry` (at most `MAX_COMPUTE_BUFFER_BYTES`), `ComputeDispatchQueue` (`PendingDispatch`, `ComputeDispatchSize`, `check_indirect_arguments`, `execute_compute_dispatches`, `record_compute_dispatch_into_pass`) |
 | `plugin` | `GpuPlugin`, `GpuComputePlugin`, and headless-safe `drain_dropped_textures_system` / `drain_dropped_compute_objects_system` |
 | `src/script.rs`, `src/engine.rs` | Opt-in script re-exports; engine-only state (`RuntimeRenderTextureState`, `RuntimeTextureState`) and RHI/u8/depth/storage format conversions |
 | `test_helpers` | Hidden: the process-wide test device (`try_init_gpu`), `ACACIA_REQUIRE_GPU`, probe classification, `GpuFacts` (the adapter identity tests and benchmarks record), exit teardown, `CompilerBlock` (holds the background compiler so a test sees pipelines pending) |
@@ -88,13 +88,13 @@ Package: `acacia-rendering`. Zone: runtime.
    so later writes, destruction or presentation come after; only mapping runs on an `acacia-gpu-readback` thread. Without threads the request fails.
 9. `GraphicsRuntimeInfo` holds no device or command handle: callers reading it cannot submit work.
 10. A surface in linear color space keeps an sRGB swapchain format; gamma takes the same layout without sRGB. A surface is configured in its window's `PresentMode` when it is made, and a mode it lacks falls back in the order `PresentMode` documents, which always holds `Fifo`.
-11. An indirect dispatch reads its three `u32` workgroup counts from an `IndirectArguments` compute buffer
+11. An indirect dispatch reads its three `u32` workgroup counts from a compute buffer, any of which can hold them,
     at a 4-byte aligned offset. `check_kernel` checks active buffer, sampled and storage texture bindings when
     a dispatch is queued, and `check_indirect_arguments` runs at queue and dispatch time; `compute_dispatch_system`
     skips a failing dispatch, logs each `(shader, binding, reason)` once, and leaves the rest to run. The C ABI
     and the Rust twins in `acacia-compute` validate parameters and dispatches through these same functions.
 12. The script `GpuReadbackRequest` maps on a worker thread and frees its data when dropped; its bytes
-    come as an iterator or, with `get_data_into`, in a vector the caller reuses.
+    come in a new vector or, with `get_data_into`, in one the caller reuses. Every failed readback has a `ReadbackError`.
 13. Dropped script owners and off-thread finalizers push handles onto their registry's `DroppedHandles` (routed by 16-bit generation salt through `FinalizerRouter`, unregistering on drop): `drain_dropped_compute_objects_system` destroys compute objects and readbacks in `ComputeRelease`, `drain_dropped_textures_system` destroys textures in `TextureRelease`, and `RenderCorePlugin` drains readbacks before captures and in `PostRender`.
 14. Scripts choose texture sizes and `TextureStore::create` panics on a size the RHI refuses, so
     `RuntimeTextureRegistry::create` returns a `RuntimeTextureError` for a zero side, a non-runtime format,
@@ -104,6 +104,7 @@ Package: `acacia-rendering`. Zone: runtime.
     (`texture_format_supports_storage`); it takes a single-sample texture of that format. Sampled bindings hold
     any `TextureRef`; asset ones resolve in the host and release in `ComputeRelease`. Direct dispatch binds the
     named render texture; graph dispatch binds the write of that name, else that render texture.
+16. `ComputeKernel` and `ComputeInput` are a shader and a slot in its lists of names, which `reload_package` only adds to, so handles outlive a reload.
 
 ## Dependencies
 
@@ -146,4 +147,4 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Entry points
 
 - `GpuPlugin` (`try_build`, `insert_device`), `GpuComputePlugin`, `GpuDevice::new_with_config`.
-- `script`: opt-in script surface (`TextureFormat`, `TextureFilterMode`, `ComputeBufferType`, `GpuReadbackRequest`).
+- `script`: opt-in script surface (`TextureFormat`, `TextureFilterMode`, `ComputeKernel`, `ComputeInput`, `GpuReadbackRequest`, `ReadbackError`).

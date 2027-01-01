@@ -7,8 +7,8 @@ use acacia_ffi_abi::{Out, out_value};
 use acacia_gpu::readback::ReadbackRegistry;
 use acacia_gpu::runtime_texture::RuntimeTextureRegistry;
 use acacia_gpu::{
-    BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, ReadbackStatus, SamplerCache,
-    TextureFormat as GpuTextureFormat, TexturePool, TextureStore,
+    BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureFormat as GpuTextureFormat,
+    TexturePool, TextureStore,
 };
 use acacia_image::{ATEX_MAGIC, ATEX_VERSION, ImageFormat};
 use acacia_render::config::assemble_default_renderers;
@@ -38,6 +38,10 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 static WORLD_PTR_LOCK: Mutex<()> = Mutex::new(());
+
+/// What a poll writes for a request that waits and for one that is finished.
+const PENDING: u8 = 0;
+const DONE: u8 = 1;
 
 /// A 4x2 image whose top row is red and bottom row blue.
 const RED: [u8; 4] = [255, 0, 0, 255];
@@ -114,15 +118,15 @@ fn rendered_frame_reads_back_through_screen_capture_calls() {
             let status = loop {
                 let mut polled = 0_u8;
                 assert_eq!(
-                    acacia_screen_capture_poll(handle, Out::from(&mut polled)),
+                    acacia_screen_capture_poll(handle, Out::from(&mut polled), Out::from(&mut 0)),
                     StatusCode::Ok
                 );
-                if polled != ReadbackStatus::Pending as u8 || Instant::now() >= deadline {
+                if polled != PENDING || Instant::now() >= deadline {
                     break polled;
                 }
                 std::thread::sleep(Duration::from_millis(1));
             };
-            assert_eq!(status, ReadbackStatus::Done as u8);
+            assert_eq!(status, DONE);
 
             let mut pixels = vec![0xAA_u8; (width * height * 4) as usize];
             // SAFETY: `pixels` is `pixels.len()` writable bytes.

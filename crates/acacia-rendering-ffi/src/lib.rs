@@ -9,6 +9,7 @@ mod loaded_asset;
 pub mod particle_system;
 #[cfg(feature = "particle-test-support")]
 pub mod particle_system_testkit;
+pub mod readback_error;
 mod registration;
 pub mod render_pipeline;
 pub mod render_zones;
@@ -35,6 +36,7 @@ use graphics_options::{
     acacia_graphics_set_brightness, acacia_graphics_set_msaa_sample_count, acacia_graphics_set_quality_level,
     acacia_graphics_set_render_scale, acacia_screen_size_get,
 };
+use readback_error::acacia_readback_last_error;
 pub use registration::register;
 use render_pipeline::{
     acacia_compute_pass_abort, acacia_compute_pass_allow_pass_culling, acacia_compute_pass_begin,
@@ -91,6 +93,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_screen_capture_size,
         acacia_screen_capture_get_data,
         acacia_screen_capture_release,
+        acacia_readback_last_error,
         acacia_runtime_texture_create,
         acacia_runtime_texture_create_from_image,
         acacia_runtime_texture_destroy,

@@ -1,8 +1,12 @@
 mod async_api;
+mod error;
 mod registry;
 #[cfg(feature = "compute")]
 pub use async_api::{BufferReadbackQueue, PendingBufferReadback, execute_buffer_readbacks};
-pub use async_api::{GpuReadbackRequest, PendingTextureReadback, TextureReadbackQueue, execute_texture_readbacks};
+pub use async_api::{
+    GpuReadbackRequest, PendingTextureReadback, TextureReadbackQueue, check_texture_readback, execute_texture_readbacks,
+};
+pub use error::ReadbackError;
 pub use registry::{ReadbackEntry, ReadbackHandle, ReadbackRegistry, ReadbackStatus};
 
 use acacia_rhi::{

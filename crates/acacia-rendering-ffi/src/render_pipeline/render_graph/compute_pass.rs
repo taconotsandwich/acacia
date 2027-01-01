@@ -1,9 +1,10 @@
 use acacia_ffi_abi::utf8;
+use acacia_gpu::engine::compute_kernel_from_parts;
+use acacia_render::RenderGraphError;
 use acacia_render::engine::{
-    buffer_handle_from_raw, texture_handle_from_raw, validate_buffer_handle, validate_color_texture_handle,
-    validate_texture_handle,
+    buffer_handle_from_raw, compute_dispatch_from_bits, texture_handle_from_raw, validate_buffer_handle,
+    validate_color_texture_handle, validate_texture_handle,
 };
-use acacia_render::{ComputeDispatchDesc, RenderGraphError};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
 use glam::Vec4;
@@ -333,43 +334,25 @@ pub extern "C" fn acacia_compute_pass_allow_pass_culling(allow: u8) -> StatusCod
     })
 }
 
-/// Record a compute dispatch on the active compute pass.
-///
-/// # Safety
-/// `kernel_ptr` points to `kernel_len` readable UTF-8 bytes.
+/// Record on the active compute pass a dispatch of the kernel in
+/// `kernel_slot` of the shader `kernel_shader`, by the shader `shader_handle`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_compute_pass_dispatch(
+pub extern "C" fn acacia_compute_pass_dispatch(
     shader_handle: u64,
-    kernel_ptr: *const u8,
-    kernel_len: i32,
+    kernel_shader: u64,
+    kernel_slot: u32,
     groups_x: u32,
     groups_y: u32,
     groups_z: u32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         clear_last_graph_error();
-        if shader_handle == 0 {
-            return record_graph_error(RenderGraphError::InvalidHandle);
-        }
-        // SAFETY: caller guarantees readable UTF-8 span.
-        let kernel = match unsafe { utf8(kernel_ptr, kernel_len) } {
-            Ok(name) => name,
-            Err(err) => return report("kernel_ptr", err),
+        let kernel = compute_kernel_from_parts(kernel_shader, kernel_slot);
+        let desc = match compute_dispatch_from_bits(shader_handle, kernel, [groups_x, groups_y, groups_z]) {
+            Ok(desc) => desc,
+            Err(error) => return record_graph_error(error),
         };
-        if kernel.trim().is_empty() {
-            return record_graph_error(RenderGraphError::InvalidKernelName {
-                name: kernel.to_owned(),
-            });
-        }
-        if groups_x == 0 || groups_y == 0 || groups_z == 0 {
-            return record_graph_error(RenderGraphError::InvalidWorkgroups {
-                x: groups_x,
-                y: groups_y,
-                z: groups_z,
-            });
-        }
-        let desc = ComputeDispatchDesc::new(shader_handle, kernel, groups_x, groups_y, groups_z);
         with_compute_pass(|_, steps| {
             steps.push(StagedComputeStep::Dispatch(desc));
             Ok(())

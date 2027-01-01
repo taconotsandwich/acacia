@@ -13,8 +13,10 @@ Package: `acacia-compute`. Zone: runtime.
 - `ComputeShader::new` turns a loaded baked `Shader` asset into a compute
   shader: `shader_compute_package` from `acacia-shader`, then
   `ComputeShaderRegistry::load_package` from `acacia-gpu`.
-- `find_kernel`, `set_float`, `set_int`, `set_vector`, `set_buffer`,
-  `set_texture` and `set_storage_texture` go to `ComputeShaderRegistry`.
+- `kernel` and `input` give `acacia-gpu`'s `ComputeKernel` and
+  `ComputeInput` handles for a name, which every other call takes.
+  `set_float`, `set_int`, `set_vector`, `set_buffer`, `set_texture` and
+  `set_storage_texture` go to `ComputeShaderRegistry`.
   `dispatch` and `dispatch_indirect` check the dispatch with
   `check_kernel`, `ComputeDispatchSize::groups` and
   `check_indirect_arguments`, then push it to `ComputeDispatchQueue`.
@@ -23,7 +25,10 @@ Package: `acacia-compute`. Zone: runtime.
   `BufferReadbackQueue` (`GpuComputePlugin` submits at frame end);
   `request_texture` queues a `acacia-rendering-script` `RuntimeRenderTexture` on
   `TextureReadbackQueue` (`GpuPlugin` submits at frame end). Both
-  hand back `acacia-gpu`'s `GpuReadbackRequest`.
+  hand back `acacia-gpu`'s `GpuReadbackRequest` and fail with its
+  `ReadbackError`, at once for a source that cannot be read back.
+- `ComputeShader` implements `acacia_gpu::engine::ComputeShaderRef`, so a
+  render graph's `ComputeDispatchDesc` takes one.
 - Each call type implements `CallAccess`, so a declared-access script
   names it in `call_read` or `call_write`.
 - Holds no state of its own: a value is a registry handle plus the
@@ -44,15 +49,19 @@ Package: `acacia-compute`. Zone: runtime.
 - `ComputeShader`, `ComputeBuffer`: `self` methods that take the
   `ScriptCtx`, since each value carries the handle of its registry entry.
 - `AsyncGpuReadback`: associated functions, like the C# static class.
-- `ComputeShaderError`, `ComputeBufferError`: the step that failed; a
-  missing resource names the resource.
+- `ComputeShaderError`, `ComputeBufferError`: one variant per reason, each
+  with what it is about: a resource, kernel, input, offset or size. C#
+  lists the same reasons in the same order, which
+  `acacia-compute-ffi`'s `errors` gives as numbers.
 
 ## Flow
 
 1. A script loads a `Shader` with `Assets::load` and passes the
    handle to `ComputeShader::new`. The package is built inside
    `AssetHandle::asset`, which reads the payload through the asset seam.
-2. Parameter and binding calls write the registry entry. A dispatch is
+   The registry entry keeps the asset's id, by which `acacia-runtime`
+   gives it the asset's next package.
+2. Input calls write the registry entry. A dispatch is
    queued, never run: `GpuComputePlugin` runs the queue in `PreRender`.
 3. Buffer and texture readbacks queue on `BufferReadbackQueue` and
    `TextureReadbackQueue` and submit at frame end (`PostRender` on rendered

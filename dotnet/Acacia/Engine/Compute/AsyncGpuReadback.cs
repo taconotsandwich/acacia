@@ -19,9 +19,10 @@ public static class AsyncGpuReadback
         ulong handle;
         unsafe
         {
-            var status = NativeMethods.acacia_readback_request_buffer(src.Handle, (nint)(&handle));
-            if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("failed to request GPU readback", status));
+            ReadbackException.ThrowIfFailed(
+                NativeMethods.acacia_readback_request_buffer(src.Handle, (nint)(&handle)),
+                "failed to request GPU readback"
+            );
         }
         return new GpuReadbackRequest(handle, byteLength, ownsHandle: true);
     }
@@ -38,11 +39,10 @@ public static class AsyncGpuReadback
         int byteLength;
         unsafe
         {
-            var status = NativeMethods.acacia_readback_request_texture(rtHandle, (nint)(&handle), (nint)(&byteLength));
-            if (status != StatusCode.Ok)
-                throw new InvalidOperationException(
-                    NativeErrors.Describe("failed to request GPU texture readback", status)
-                );
+            ReadbackException.ThrowIfFailed(
+                NativeMethods.acacia_readback_request_texture(rtHandle, (nint)(&handle), (nint)(&byteLength)),
+                "failed to request GPU texture readback"
+            );
         }
         return new GpuReadbackRequest(handle, byteLength, ownsHandle: true);
     }

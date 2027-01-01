@@ -13,12 +13,16 @@ use acacia_gpu::compute_shader::ComputeShaderRegistry;
 use acacia_gpu::readback::{
     BufferReadbackQueue, ReadbackRegistry, TextureReadbackQueue, execute_buffer_readbacks, execute_texture_readbacks,
 };
-use acacia_gpu::{BufferStore, GpuDevice, ReadbackStatus, RuntimeRenderTextureRegistry, TextureFormat, TextureStore};
+use acacia_gpu::{BufferStore, GpuDevice, RuntimeRenderTextureRegistry, TextureFormat, TextureStore};
 use acacia_rendering_ffi::texture::acacia_runtime_render_texture_destroy;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 static WORLD_PTR_LOCK: Mutex<()> = Mutex::new(());
+
+/// What a poll writes for a request that waits and for one that is finished.
+const PENDING: u8 = 0;
+const DONE: u8 = 1;
 
 fn compute_world() -> World {
     let mut world = World::new();
@@ -69,7 +73,7 @@ fn flush_texture_readbacks(world: &mut World) {
 }
 
 fn create_compute_buffer(count: i32) -> u64 {
-    let (status, handle) = out_value(|out| acacia_compute_buffer_create(count, 1, 2, out));
+    let (status, handle) = out_value(|out| acacia_compute_buffer_create(count, 1, out));
     assert_eq!(status, StatusCode::Ok);
     handle
 }
@@ -105,10 +109,10 @@ fn compute_readback_roundtrips_an_unaligned_buffer() {
             });
             let mut polled_before_flush = 0_u8;
             assert_eq!(
-                acacia_readback_poll(readback_handle, Out::from(&mut polled_before_flush)),
+                acacia_readback_poll(readback_handle, Out::from(&mut polled_before_flush), Out::from(&mut 0)),
                 StatusCode::Ok
             );
-            assert_eq!(polled_before_flush, ReadbackStatus::Pending as u8);
+            assert_eq!(polled_before_flush, PENDING);
             scope.with_mut(flush_buffer_readbacks);
 
             // Completion is signalled by the registry's readback worker thread,
@@ -124,18 +128,18 @@ fn compute_readback_roundtrips_an_unaligned_buffer() {
                         .expect("readback submission completes")
                 });
                 let mut polled = 0_u8;
-                let status = acacia_readback_poll(readback_handle, Out::from(&mut polled));
+                let status = acacia_readback_poll(readback_handle, Out::from(&mut polled), Out::from(&mut 0));
                 assert_eq!(status, StatusCode::Ok);
                 scope.with_mut(|world| {
                     assert!(world.get_resource::<GpuDevice>().is_some());
                     assert!(world.get_resource::<BufferStore>().is_some());
                 });
-                if polled != ReadbackStatus::Pending as u8 || Instant::now() >= deadline {
+                if polled != PENDING || Instant::now() >= deadline {
                     break polled;
                 }
                 std::thread::sleep(Duration::from_millis(5));
             };
-            assert_eq!(readback_status, ReadbackStatus::Done as u8);
+            assert_eq!(readback_status, DONE);
 
             let mut output = [0_u8; 3];
             // SAFETY: `output` is `output.len()` writable bytes.
@@ -229,10 +233,10 @@ fn compute_readback_roundtrips_render_textures() {
                 assert_eq!(byte_length, expected.len() as i32);
                 let mut polled_before_flush = 0_u8;
                 assert_eq!(
-                    acacia_readback_poll(readback_handle, Out::from(&mut polled_before_flush)),
+                    acacia_readback_poll(readback_handle, Out::from(&mut polled_before_flush), Out::from(&mut 0)),
                     StatusCode::Ok
                 );
-                assert_eq!(polled_before_flush, ReadbackStatus::Pending as u8);
+                assert_eq!(polled_before_flush, PENDING);
                 scope.with_mut(flush_texture_readbacks);
 
                 let deadline = Instant::now() + Duration::from_secs(30);
@@ -245,15 +249,15 @@ fn compute_readback_roundtrips_render_textures() {
                     });
                     let mut polled = 0_u8;
                     assert_eq!(
-                        acacia_readback_poll(readback_handle, Out::from(&mut polled)),
+                        acacia_readback_poll(readback_handle, Out::from(&mut polled), Out::from(&mut 0)),
                         StatusCode::Ok
                     );
-                    if polled != ReadbackStatus::Pending as u8 || Instant::now() >= deadline {
+                    if polled != PENDING || Instant::now() >= deadline {
                         break polled;
                     }
                     std::thread::sleep(Duration::from_millis(5));
                 };
-                assert_eq!(readback_status, ReadbackStatus::Done as u8);
+                assert_eq!(readback_status, DONE);
 
                 let mut output = vec![0_u8; expected.len()];
                 // SAFETY: `output` has `expected.len()` writable bytes.
@@ -376,15 +380,15 @@ fn readback_request_texture_reads_pixels_written_later_in_the_same_frame() {
                 scope.with_mut(|world| world.resource::<GpuDevice>().poll_wait().unwrap());
                 let mut polled = 0_u8;
                 assert_eq!(
-                    acacia_readback_poll(readback_handle, Out::from(&mut polled)),
+                    acacia_readback_poll(readback_handle, Out::from(&mut polled), Out::from(&mut 0)),
                     StatusCode::Ok
                 );
-                if polled != ReadbackStatus::Pending as u8 || Instant::now() >= deadline {
+                if polled != PENDING || Instant::now() >= deadline {
                     break polled;
                 }
                 std::thread::sleep(Duration::from_millis(5));
             };
-            assert_eq!(readback_status, ReadbackStatus::Done as u8);
+            assert_eq!(readback_status, DONE);
 
             let mut output = vec![0_u8; rendered_pixels.len()];
             // SAFETY: `output` has `rendered_pixels.len()` writable bytes.
@@ -448,15 +452,15 @@ fn readback_request_buffer_reads_bytes_written_later_in_the_same_frame() {
                 scope.with_mut(|world| world.resource::<GpuDevice>().poll_wait().unwrap());
                 let mut polled = 0_u8;
                 assert_eq!(
-                    acacia_readback_poll(readback_handle, Out::from(&mut polled)),
+                    acacia_readback_poll(readback_handle, Out::from(&mut polled), Out::from(&mut 0)),
                     StatusCode::Ok
                 );
-                if polled != ReadbackStatus::Pending as u8 || Instant::now() >= deadline {
+                if polled != PENDING || Instant::now() >= deadline {
                     break polled;
                 }
                 std::thread::sleep(Duration::from_millis(5));
             };
-            assert_eq!(readback_status, ReadbackStatus::Done as u8);
+            assert_eq!(readback_status, DONE);
 
             let mut output = [0_u8; 4];
             // SAFETY: `output` has 4 writable bytes.
@@ -566,8 +570,11 @@ fn destroy_right_after_readback_request_still_returns_buffer_and_texture_data() 
                 loop {
                     scope.with_mut(|world| world.resource::<GpuDevice>().poll_wait().unwrap());
                     let mut polled = 0_u8;
-                    assert_eq!(acacia_readback_poll(handle, Out::from(&mut polled)), StatusCode::Ok);
-                    if polled != ReadbackStatus::Pending as u8 || Instant::now() >= deadline {
+                    assert_eq!(
+                        acacia_readback_poll(handle, Out::from(&mut polled), Out::from(&mut 0)),
+                        StatusCode::Ok
+                    );
+                    if polled != PENDING || Instant::now() >= deadline {
                         return polled;
                     }
                     std::thread::sleep(Duration::from_millis(5));
@@ -575,12 +582,12 @@ fn destroy_right_after_readback_request_still_returns_buffer_and_texture_data() 
             };
             assert_eq!(
                 wait(buf_rb),
-                ReadbackStatus::Done as u8,
+                DONE,
                 "buffer readback must succeed when buffer is destroyed right after request"
             );
             assert_eq!(
                 wait(tex_rb),
-                ReadbackStatus::Done as u8,
+                DONE,
                 "texture readback must succeed when render texture is destroyed right after request"
             );
 

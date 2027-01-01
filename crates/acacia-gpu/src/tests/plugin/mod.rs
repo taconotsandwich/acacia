@@ -107,7 +107,7 @@ fn compute_plugin_keeps_a_readback_registry_rendering_installed() {
 #[test]
 fn compute_plugin_destroys_the_dropped_compute_shaders_and_buffers() {
     use crate::api::{ShaderArtifactPackage, ShaderEntryPoint};
-    use crate::{ComputeBufferType, ComputeKernelDescriptor, ComputeShaderMetadata, ComputeShaderPackage};
+    use crate::{ComputeKernelDescriptor, ComputeShaderMetadata, ComputeShaderPackage};
     use acacia_rhi::{ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage};
 
     let Some(gpu) = try_init_gpu() else {
@@ -162,8 +162,8 @@ fn compute_plugin_destroys_the_dropped_compute_shaders_and_buffers() {
     };
     let (kept_buffer, dropped_buffer) = {
         let mut buffers = app.world.resource_mut::<ComputeBufferRegistry>();
-        let kept = buffers.create(1, 4, ComputeBufferType::Default).unwrap();
-        let dropped = buffers.create(1, 4, ComputeBufferType::Default).unwrap();
+        let kept = buffers.create(1, 4).unwrap();
+        let dropped = buffers.create(1, 4).unwrap();
         buffers.dropped_handles().push(dropped);
         (kept, dropped)
     };
@@ -287,10 +287,18 @@ fn compute_dispatch_skips_destroyed_texture_logs_once_and_runs_next_dispatch() {
         let limits = rt.limits().clone();
         rt.create(4, 4, TextureFormat::Rgba8Unorm, &limits).unwrap()
     };
+    let (source, broken_kernel, ok_kernel) = {
+        let shaders = app.world.resource::<ComputeShaderRegistry>();
+        (
+            shaders.input(broken_shader, "source").unwrap(),
+            shaders.kernel(broken_shader, "main").unwrap(),
+            shaders.kernel(ok_shader, "main").unwrap(),
+        )
+    };
     assert_eq!(
         app.world.resource_mut::<ComputeShaderRegistry>().set_texture_binding(
             broken_shader,
-            "source",
+            source,
             acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::RuntimeTexture(
                 tex.value()
             ))
@@ -300,7 +308,7 @@ fn compute_dispatch_skips_destroyed_texture_logs_once_and_runs_next_dispatch() {
     assert!(
         app.world
             .resource::<ComputeShaderRegistry>()
-            .check_kernel(broken_shader, 0)
+            .check_kernel(broken_shader, broken_kernel)
             .is_ok()
     );
 
@@ -312,12 +320,12 @@ fn compute_dispatch_skips_destroyed_texture_logs_once_and_runs_next_dispatch() {
                 let mut queue = app.world.resource_mut::<ComputeDispatchQueue>();
                 queue.push(PendingDispatch {
                     shader_handle: broken_shader,
-                    kernel_index: 0,
+                    kernel: broken_kernel,
                     size: ComputeDispatchSize::Groups([1, 1, 1]),
                 });
                 queue.push(PendingDispatch {
                     shader_handle: ok_shader,
-                    kernel_index: 0,
+                    kernel: ok_kernel,
                     size: ComputeDispatchSize::Groups([2, 1, 1]),
                 });
             }

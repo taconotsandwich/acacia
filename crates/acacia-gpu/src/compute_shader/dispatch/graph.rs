@@ -7,13 +7,14 @@ use acacia_rhi::{
 use crate::TextureStore;
 use crate::buffer_store::BufferStore;
 use crate::compute_buffer::{ComputeBufferEntry, ComputeBufferRegistry};
+use crate::compute_handle::ComputeKernel;
 use crate::device::GpuDevice;
 use crate::engine::{RuntimeRenderTextureState, texture_format_to_rhi};
 use crate::runtime_render_texture::{RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry};
 use crate::runtime_texture::{RuntimeTextureEntry, RuntimeTextureRegistry};
 use crate::shader_module_store::ShaderModuleStore;
 
-use super::super::{ComputeDispatchError, ComputeShaderHandle, ComputeShaderRegistry};
+use super::super::{ComputeDispatchError, ComputeQueueError, ComputeShaderHandle, ComputeShaderRegistry};
 use super::{
     check_storage_format, check_storage_runtime_render_texture, ensure_unique_bindings, storage_texture_binding,
     storage_texture_layout_entry, texture_sample_type,
@@ -51,20 +52,16 @@ pub fn record_compute_dispatch_into_pass(
     runtime_textures: Option<&RuntimeTextureRegistry>,
     runtime_render_textures: Option<&RuntimeRenderTextureRegistry>,
     shader_handle: ComputeShaderHandle,
-    kernel_name: &str,
+    kernel: ComputeKernel,
     groups: [u32; 3],
     overrides: &GraphComputeOverrides<'_>,
 ) -> Result<(), ComputeDispatchError> {
     let entry = shaders
         .get(shader_handle)
-        .ok_or(ComputeDispatchError::InvalidShaderHandle)?;
+        .ok_or(ComputeQueueError::InvalidShaderHandle)?;
     let module_id = entry.module.ok_or(ComputeDispatchError::MissingShaderModule)?;
     let module = shader_modules.get(module_id).map_err(ComputeDispatchError::Gpu)?;
-    let kernel = entry
-        .kernels
-        .iter()
-        .find(|k| k.name == kernel_name)
-        .ok_or(ComputeDispatchError::InvalidKernelIndex)?;
+    let kernel = shaders.kernel_entry(shader_handle, kernel)?;
     let active_bindings = &kernel.bindings;
 
     // Build uniform payload with per-pass global overrides patched in.
@@ -140,7 +137,7 @@ pub fn record_compute_dispatch_into_pass(
                 next_positional_buffer += 1;
                 entry_buf
             })
-            .ok_or_else(|| ComputeDispatchError::MissingBufferBinding {
+            .ok_or_else(|| ComputeQueueError::InputNotSet {
                 name: layout.name.clone(),
             })?;
         resolved_buffers.push((layout.binding, layout.read_only, resolved));
@@ -183,7 +180,7 @@ pub fn record_compute_dispatch_into_pass(
                 next_positional_texture += 1;
                 tex
             })
-            .ok_or_else(|| ComputeDispatchError::MissingTextureBinding {
+            .ok_or_else(|| ComputeQueueError::InputNotSet {
                 name: layout.name.clone(),
             })?;
         resolved_textures.push((layout.binding, sample_type, resolved));
@@ -295,7 +292,7 @@ pub fn record_compute_dispatch_into_pass(
             label: Some("render_graph_compute_pipeline"),
             layout: Some(&pipeline_layout),
             module,
-            entry_point: Some(kernel_name),
+            entry_point: Some(&kernel.name),
             compilation_options: crate::api::PipelineCompilationOptions::default(),
             cache: None,
         })

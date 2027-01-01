@@ -49,70 +49,83 @@ impl ComputeTextureBinding {
     }
 }
 
-/// Why a sampled or storage texture binding was refused at set time.
+/// Why an input of a compute shader could not be found or set.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
-pub enum ComputeBindingError {
+pub enum ComputeInputError {
     #[error("invalid compute shader handle")]
     InvalidShaderHandle,
 
-    #[error("compute shader has no sampled texture binding '{name}'")]
-    NotATextureBinding { name: String },
+    #[error("no kernel of the compute shader uses an input '{name}'")]
+    InputNotFound { name: String },
 
-    #[error("compute shader has no storage texture binding '{name}'")]
-    NotAStorageTextureBinding { name: String },
+    #[error("the input belongs to another compute shader")]
+    ForeignInput,
 
-    #[error("texture binding '{name}' cannot be nil")]
+    #[error("compute shader input '{name}' is not {expected}")]
+    InputTypeMismatch { name: String, expected: &'static str },
+
+    #[error("compute shader values must be finite, which one for input '{name}' is not")]
+    NonFiniteValue { name: String },
+
+    #[error("compute shader input '{name}' cannot be set to a destroyed compute buffer")]
+    InvalidBuffer { name: String },
+
+    #[error("compute shader input '{name}' cannot be set to a nil texture")]
     NilTexture { name: String },
 
-    #[error("storage texture binding '{name}' declares {expected:?}, but the texture is {found:?}")]
+    #[error("storage texture input '{name}' declares {expected:?}, but the texture is {found:?}")]
     StorageFormatMismatch {
         name: String,
         expected: TextureFormat,
         found: TextureFormat,
     },
 
-    #[error("storage texture binding '{name}' takes a single-sample texture")]
+    #[error("storage texture input '{name}' takes a single-sample texture")]
     MultisampledStorageTexture { name: String },
 
-    #[error("invalid render texture handle for storage texture binding '{name}'")]
-    InvalidRuntimeRenderTextureHandle { name: String },
+    #[error("storage texture input '{name}' cannot be set to a destroyed render texture")]
+    InvalidRenderTexture { name: String },
 }
 
-/// Checks that `texture` can be bound to the sampled texture binding `name`.
-pub fn check_set_texture(
-    entry: Option<&ComputeShaderEntry>,
+/// Checks that `texture` can be bound to the sampled texture input `name`.
+pub(super) fn check_set_texture(
+    entry: &ComputeShaderEntry,
     name: &str,
     texture: TextureRef,
-) -> Result<(), ComputeBindingError> {
-    let entry = entry.ok_or(ComputeBindingError::InvalidShaderHandle)?;
+) -> Result<(), ComputeInputError> {
     if !entry.texture_layouts.iter().any(|layout| layout.name == name) {
-        return Err(ComputeBindingError::NotATextureBinding { name: name.to_string() });
+        return Err(ComputeInputError::InputTypeMismatch {
+            name: name.to_string(),
+            expected: "a sampled texture",
+        });
     }
     if texture.is_nil() {
-        return Err(ComputeBindingError::NilTexture { name: name.to_string() });
+        return Err(ComputeInputError::NilTexture { name: name.to_string() });
     }
     Ok(())
 }
 
 /// Checks that a render texture with `format` and `sample_count` can be bound
-/// to the write-only storage texture binding `name`.
-pub fn check_set_storage_texture(
-    entry: Option<&ComputeShaderEntry>,
+/// to the write-only storage texture input `name`.
+pub(super) fn check_set_storage_texture(
+    entry: &ComputeShaderEntry,
     name: &str,
     format: TextureFormat,
     sample_count: u32,
-) -> Result<(), ComputeBindingError> {
-    let entry = entry.ok_or(ComputeBindingError::InvalidShaderHandle)?;
+) -> Result<(), ComputeInputError> {
     let layout = entry
         .storage_texture_layouts
         .iter()
         .find(|layout| layout.name == name)
-        .ok_or_else(|| ComputeBindingError::NotAStorageTextureBinding { name: name.to_string() })?;
+        .ok_or_else(|| ComputeInputError::InputTypeMismatch {
+            name: name.to_string(),
+            expected: "a storage texture",
+        })?;
     if sample_count != 1 {
-        return Err(ComputeBindingError::MultisampledStorageTexture { name: name.to_string() });
+        return Err(ComputeInputError::MultisampledStorageTexture { name: name.to_string() });
     }
     if format != layout.format {
-        return Err(ComputeBindingError::StorageFormatMismatch {
+        return Err(ComputeInputError::StorageFormatMismatch {
             name: name.to_string(),
             expected: layout.format,
             found: format,
@@ -121,20 +134,42 @@ pub fn check_set_storage_texture(
     Ok(())
 }
 
+/// Why a compute shader has no such kernel, or a dispatch of one cannot be
+/// queued.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ComputeQueueError {
+    #[error("invalid compute shader handle")]
+    InvalidShaderHandle,
+
+    #[error("compute shader has no kernel '{name}'")]
+    KernelNotFound { name: String },
+
+    #[error("the kernel belongs to another compute shader")]
+    ForeignKernel,
+
+    #[error("dispatch workgroup counts must be positive")]
+    EmptyGroupCount,
+
+    #[error("compute shader input '{name}', which the kernel uses, is not set")]
+    InputNotSet { name: String },
+
+    #[error("invalid indirect arguments compute buffer handle")]
+    InvalidIndirectBuffer,
+
+    #[error("indirect arguments offset {offset} is not a multiple of 4")]
+    MisalignedIndirectOffset { offset: u64 },
+
+    #[error("indirect arguments at offset {offset} do not fit in a {size}-byte buffer")]
+    IndirectArgumentsOutOfRange { offset: u64, size: u64 },
+}
+
 pub(super) fn dispatch_error_key(error: &ComputeDispatchError) -> (String, String) {
     match error {
-        ComputeDispatchError::InvalidShaderHandle => (String::new(), "invalid_shader_handle".to_string()),
+        ComputeDispatchError::Queue(error) => (String::new(), error.to_string()),
         ComputeDispatchError::MissingShaderModule => (String::new(), "missing_shader_module".to_string()),
-        ComputeDispatchError::InvalidKernelIndex => (String::new(), "invalid_kernel_index".to_string()),
-        ComputeDispatchError::EmptyGroupCount => (String::new(), "empty_group_count".to_string()),
-        ComputeDispatchError::MissingBufferBinding { name } => (name.clone(), "missing_buffer_binding".to_string()),
-        ComputeDispatchError::MissingTextureBinding { name } => (name.clone(), "missing_texture_binding".to_string()),
         ComputeDispatchError::InvalidBufferHandle { name } => (name.clone(), "invalid_buffer_handle".to_string()),
         ComputeDispatchError::InvalidTextureHandle { name } => (name.clone(), "invalid_texture_handle".to_string()),
         ComputeDispatchError::TextureAssetUnresolved { name, reason } => (name.clone(), reason.clone()),
-        ComputeDispatchError::MissingStorageTextureBinding { name } => {
-            (name.clone(), "missing_storage_texture_binding".to_string())
-        }
         ComputeDispatchError::InvalidStorageTextureHandle { name } => {
             (name.clone(), "invalid_storage_texture_handle".to_string())
         }
@@ -148,16 +183,6 @@ pub(super) fn dispatch_error_key(error: &ComputeDispatchError) -> (String, Strin
         ComputeDispatchError::EmptyUniformData { name } => (name.clone(), "empty_uniform_data".to_string()),
         ComputeDispatchError::DuplicateBinding { binding } => (binding.to_string(), "duplicate_binding".to_string()),
         ComputeDispatchError::UnsupportedBinding { name, reason } => (name.clone(), reason.clone()),
-        ComputeDispatchError::InvalidIndirectBuffer => (String::new(), "invalid_indirect_buffer".to_string()),
-        ComputeDispatchError::IndirectBufferNotIndirectArguments => {
-            (String::new(), "indirect_buffer_not_indirect_arguments".to_string())
-        }
-        ComputeDispatchError::MisalignedIndirectOffset { .. } => {
-            (String::new(), "misaligned_indirect_offset".to_string())
-        }
-        ComputeDispatchError::IndirectArgumentsOutOfRange { .. } => {
-            (String::new(), "indirect_arguments_out_of_range".to_string())
-        }
         ComputeDispatchError::Gpu(gpu_error) => (String::new(), gpu_error.to_string()),
     }
 }

@@ -16,8 +16,9 @@ returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
     { name = "out_status", type = "*mut u8" },
+    { name = "out_error", type = "*mut u8" },
 ]
-doc = "Poll the status of a screen capture (0=Pending, 1=Done, 2=Error)."
+doc = "Poll the status of a screen capture (0=Pending, 1=Done, 2=Failed), with the ReadbackError of a failed one and 255 for any other."
 
 [[functions]]
 name = "acacia_screen_capture_size"
@@ -47,3 +48,10 @@ package = "acacia-rendering"
 returns = "StatusCode"
 params = [{ name = "handle", type = "u64" }]
 doc = "Release a screen capture, freeing its pixels."
+
+[[functions]]
+name = "acacia_readback_last_error"
+package = "acacia-rendering"
+returns = "u8"
+params = []
+doc = "The ReadbackError the last readback or screen capture call on this thread failed with, or 255 when there is none."

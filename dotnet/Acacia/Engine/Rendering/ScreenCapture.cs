@@ -17,11 +17,10 @@ public static class ScreenCapture
         ulong handle;
         unsafe
         {
-            var status = NativeMethods.acacia_screen_capture_request((nint)(&handle));
-            if (status != StatusCode.Ok)
-                throw new InvalidOperationException(
-                    NativeErrors.Describe("failed to request a screen capture", status)
-                );
+            ReadbackException.ThrowIfFailed(
+                NativeMethods.acacia_screen_capture_request((nint)(&handle)),
+                "failed to request a screen capture"
+            );
         }
         return new ScreenCaptureRequest(handle, ownsHandle: true);
     }

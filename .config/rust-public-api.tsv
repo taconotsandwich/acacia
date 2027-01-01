@@ -3241,7 +3241,6 @@ acacia-compute	Acacia.Engine	data_enum	ComputeBufferError			script
 acacia-compute	Acacia.Engine	data_enum	ComputeShaderError			script
 acacia-compute	Acacia.Engine	method	AsyncGpuReadback	request_buffer	ctx|fallible	script
 acacia-compute	Acacia.Engine	method	AsyncGpuReadback	request_texture	ctx|fallible	script
-acacia-compute	Acacia.Engine	method	ComputeBuffer	buffer_type	self	script
 acacia-compute	Acacia.Engine	method	ComputeBuffer	byte_length	self	script
 acacia-compute	Acacia.Engine	method	ComputeBuffer	count	self	script
 acacia-compute	Acacia.Engine	method	ComputeBuffer	new	ctx|fallible	script
@@ -3249,7 +3248,8 @@ acacia-compute	Acacia.Engine	method	ComputeBuffer	set_data	self|fallible	script
 acacia-compute	Acacia.Engine	method	ComputeBuffer	stride	self	script
 acacia-compute	Acacia.Engine	method	ComputeShader	dispatch	self|fallible	script
 acacia-compute	Acacia.Engine	method	ComputeShader	dispatch_indirect	self|fallible	script
-acacia-compute	Acacia.Engine	method	ComputeShader	find_kernel	self|fallible	script
+acacia-compute	Acacia.Engine	method	ComputeShader	input	self|fallible	script
+acacia-compute	Acacia.Engine	method	ComputeShader	kernel	self|fallible	script
 acacia-compute	Acacia.Engine	method	ComputeShader	new	ctx|fallible	script
 acacia-compute	Acacia.Engine	method	ComputeShader	set_buffer	self|fallible	script
 acacia-compute	Acacia.Engine	method	ComputeShader	set_float	self|fallible	script
@@ -3260,23 +3260,50 @@ acacia-compute	Acacia.Engine	method	ComputeShader	set_vector	self|fallible	scrip
 acacia-compute	Acacia.Engine	struct	AsyncGpuReadback			script
 acacia-compute	Acacia.Engine	struct	ComputeBuffer			script
 acacia-compute	Acacia.Engine	struct	ComputeShader			script
-acacia-compute	Acacia.Engine	variant	ComputeBufferError	DataRejected	unit	script
-acacia-compute	Acacia.Engine	variant	ComputeBufferError	GpuBufferUnavailable	unit	script
+acacia-compute	Acacia.Engine	variant	ComputeBufferError	DataLengthMismatch	data	script
+acacia-compute	Acacia.Engine	variant	ComputeBufferError	InvalidBufferHandle	unit	script
 acacia-compute	Acacia.Engine	variant	ComputeBufferError	InvalidSize	unit	script
 acacia-compute	Acacia.Engine	variant	ComputeBufferError	MissingResource	data	script
-acacia-compute	Acacia.Engine	variant	ComputeShaderError	ComputePackage	data	script
-acacia-compute	Acacia.Engine	variant	ComputeShaderError	Dispatch	data	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	EmptyGroupCount	unit	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	ForeignInput	unit	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	ForeignKernel	unit	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	IndirectArgumentsOutOfRange	data	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	InputNotFound	data	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	InputNotSet	data	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	InputTypeMismatch	data	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	InvalidBuffer	data	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	InvalidIndirectBuffer	unit	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	InvalidRenderTexture	data	script
 acacia-compute	Acacia.Engine	variant	ComputeShaderError	InvalidShaderHandle	unit	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	KernelNotFound	data	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	MisalignedIndirectOffset	data	script
 acacia-compute	Acacia.Engine	variant	ComputeShaderError	MissingResource	data	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	ModuleNotCreated	data	script
 acacia-compute	Acacia.Engine	variant	ComputeShaderError	MultisampledStorageTexture	data	script
 acacia-compute	Acacia.Engine	variant	ComputeShaderError	NilTexture	data	script
-acacia-compute	Acacia.Engine	variant	ComputeShaderError	NonFiniteValue	unit	script
-acacia-compute	Acacia.Engine	variant	ComputeShaderError	NotAStorageTextureBinding	data	script
-acacia-compute	Acacia.Engine	variant	ComputeShaderError	NotATextureBinding	data	script
-acacia-compute	Acacia.Engine	variant	ComputeShaderError	ParameterNotFound	data	script
-acacia-compute	Acacia.Engine	variant	ComputeShaderError	ShaderAsset	data	script
-acacia-compute	Acacia.Engine	variant	ComputeShaderError	ShaderModule	data	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	NonFiniteValue	data	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	NotComputeShader	data	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	PackageUnavailable	data	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	ShaderNotLoaded	data	script
 acacia-compute	Acacia.Engine	variant	ComputeShaderError	StorageFormatMismatch	data	script
+acacia-compute	Acacia.Engine	variant_field	ComputeBufferError::DataLengthMismatch	expected		script
+acacia-compute	Acacia.Engine	variant_field	ComputeBufferError::DataLengthMismatch	found		script
+acacia-compute	Acacia.Engine	variant_field	ComputeShaderError::IndirectArgumentsOutOfRange	offset		script
+acacia-compute	Acacia.Engine	variant_field	ComputeShaderError::IndirectArgumentsOutOfRange	size		script
+acacia-compute	Acacia.Engine	variant_field	ComputeShaderError::InputNotFound	name		script
+acacia-compute	Acacia.Engine	variant_field	ComputeShaderError::InputNotSet	name		script
+acacia-compute	Acacia.Engine	variant_field	ComputeShaderError::InputTypeMismatch	expected		script
+acacia-compute	Acacia.Engine	variant_field	ComputeShaderError::InputTypeMismatch	name		script
+acacia-compute	Acacia.Engine	variant_field	ComputeShaderError::InvalidBuffer	name		script
+acacia-compute	Acacia.Engine	variant_field	ComputeShaderError::InvalidRenderTexture	name		script
+acacia-compute	Acacia.Engine	variant_field	ComputeShaderError::KernelNotFound	name		script
+acacia-compute	Acacia.Engine	variant_field	ComputeShaderError::MisalignedIndirectOffset	offset		script
+acacia-compute	Acacia.Engine	variant_field	ComputeShaderError::ModuleNotCreated	reason		script
+acacia-compute	Acacia.Engine	variant_field	ComputeShaderError::MultisampledStorageTexture	name		script
+acacia-compute	Acacia.Engine	variant_field	ComputeShaderError::NilTexture	name		script
+acacia-compute	Acacia.Engine	variant_field	ComputeShaderError::NonFiniteValue	name		script
+acacia-compute	Acacia.Engine	variant_field	ComputeShaderError::NotComputeShader	shader		script
+acacia-compute	Acacia.Engine	variant_field	ComputeShaderError::PackageUnavailable	reason		script
 acacia-compute	Acacia.Engine	variant_field	ComputeShaderError::StorageFormatMismatch	expected		script
 acacia-compute	Acacia.Engine	variant_field	ComputeShaderError::StorageFormatMismatch	found		script
 acacia-compute	Acacia.Engine	variant_field	ComputeShaderError::StorageFormatMismatch	name		script
@@ -4464,20 +4491,30 @@ acacia-gizmos	Acacia.Engine	variant	GizmoMarkerShape	Dot	unit	script
 acacia-gizmos	Acacia.Engine	variant	GizmoMarkerShape	Ring	unit	script
 acacia-gizmos	Acacia.Engine	variant	GizmoMarkerShape	Square	unit	script
 acacia-gizmos	Acacia.Engine	variant	GizmoMarkerShape	SquareOutline	unit	script
-acacia-gpu	Acacia.Engine	enum	ComputeBufferType			script
+acacia-gpu	Acacia.Engine	enum	ReadbackError			script
 acacia-gpu	Acacia.Engine	enum	TextureFilterMode			script
 acacia-gpu	Acacia.Engine	enum	TextureFormat			script
 acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	done	self	script
+acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	error	self|fallible	script
 acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	get_data	self|fallible	script
-acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	get_data_into	self	script
-acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	has_error	self	script
+acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	get_data_into	self|fallible	script
 acacia-gpu	Acacia.Engine	method	TextureFormat	bytes_per_pixel	self	script
 acacia-gpu	Acacia.Engine	method	TextureFormat	supports_render_texture	self	script
 acacia-gpu	Acacia.Engine	method	TextureFormat	supports_runtime_texture	self	script
+acacia-gpu	Acacia.Engine	struct	ComputeInput			script
+acacia-gpu	Acacia.Engine	struct	ComputeKernel			script
 acacia-gpu	Acacia.Engine	struct	GpuReadbackRequest			script
-acacia-gpu	Acacia.Engine	variant	ComputeBufferType	Default	unit	script
-acacia-gpu	Acacia.Engine	variant	ComputeBufferType	IndirectArguments	unit	script
-acacia-gpu	Acacia.Engine	variant	ComputeBufferType	Raw	unit	script
+acacia-gpu	Acacia.Engine	variant	ReadbackError	AlreadyReleased	unit	script
+acacia-gpu	Acacia.Engine	variant	ReadbackError	GpuFailure	unit	script
+acacia-gpu	Acacia.Engine	variant	ReadbackError	MultisampledTexture	unit	script
+acacia-gpu	Acacia.Engine	variant	ReadbackError	NotReady	unit	script
+acacia-gpu	Acacia.Engine	variant	ReadbackError	ReadbackUnavailable	unit	script
+acacia-gpu	Acacia.Engine	variant	ReadbackError	ScreenNotCopyable	unit	script
+acacia-gpu	Acacia.Engine	variant	ReadbackError	SourceDestroyed	unit	script
+acacia-gpu	Acacia.Engine	variant	ReadbackError	TextureNotCreated	unit	script
+acacia-gpu	Acacia.Engine	variant	ReadbackError	UnsupportedFormat	unit	script
+acacia-gpu	Acacia.Engine	variant	ReadbackError	UnsupportedSize	unit	script
+acacia-gpu	Acacia.Engine	variant	ReadbackError	WorkerUnavailable	unit	script
 acacia-gpu	Acacia.Engine	variant	TextureFilterMode	Bilinear	unit	script
 acacia-gpu	Acacia.Engine	variant	TextureFilterMode	Point	unit	script
 acacia-gpu	Acacia.Engine	variant	TextureFilterMode	Trilinear	unit	script
@@ -7875,7 +7912,6 @@ acacia-render	Acacia.Engine	method	ComputeDispatchDesc	groups_y	self	script
 acacia-render	Acacia.Engine	method	ComputeDispatchDesc	groups_z	self	script
 acacia-render	Acacia.Engine	method	ComputeDispatchDesc	kernel	self	script
 acacia-render	Acacia.Engine	method	ComputeDispatchDesc	new	assoc	script
-acacia-render	Acacia.Engine	method	ComputeDispatchDesc	shader	self	script
 acacia-render	Acacia.Engine	method	ComputeDispatchDesc	with_groups_x	self	script
 acacia-render	Acacia.Engine	method	ComputeDispatchDesc	with_groups_y	self	script
 acacia-render	Acacia.Engine	method	ComputeDispatchDesc	with_groups_z	self	script
@@ -8158,6 +8194,7 @@ acacia-render	Acacia.Engine	variant	PrimitiveTopology	TriangleStrip	unit	script
 acacia-render	Acacia.Engine	variant	RenderGraphError	CyclicDependency	unit	script
 acacia-render	Acacia.Engine	variant	RenderGraphError	DepthResolveUnavailable	data	script
 acacia-render	Acacia.Engine	variant	RenderGraphError	DuplicateResource	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	ForeignKernel	unit	script
 acacia-render	Acacia.Engine	variant	RenderGraphError	GpuFailure	data	script
 acacia-render	Acacia.Engine	variant	RenderGraphError	IncompatibleTarget	data	script
 acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidBufferUsage	unit	script
@@ -8166,7 +8203,6 @@ acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidDepth	data	script
 acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidDimensions	data	script
 acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidHandle	unit	script
 acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidInstanceCount	data	script
-acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidKernelName	data	script
 acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidMipLevels	data	script
 acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidParameterName	data	script
 acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidParameterValue	data	script
@@ -8234,7 +8270,6 @@ acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidDepth	depth		
 acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidDimensions	height		script
 acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidDimensions	width		script
 acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidInstanceCount	count		script
-acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidKernelName	name		script
 acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidMipLevels	mip_levels		script
 acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidParameterName	name		script
 acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidParameterValue	name		script
@@ -8845,7 +8880,6 @@ acacia-render3d	Acacia.Engine	variant_field	RuntimeMeshError::IndicesNotTriangul
 acacia-render3d	Acacia.Engine	variant_field	RuntimeMeshError::NonFiniteVertexData	channel		script
 acacia-rendering-script	Acacia.Engine	data_enum	RuntimeRenderTextureError			script
 acacia-rendering-script	Acacia.Engine	data_enum	RuntimeTextureError			script
-acacia-rendering-script	Acacia.Engine	data_enum	ScreenCaptureError			script
 acacia-rendering-script	Acacia.Engine	field	RenderTextureDescriptor	format		script
 acacia-rendering-script	Acacia.Engine	field	RenderTextureDescriptor	height		script
 acacia-rendering-script	Acacia.Engine	field	RenderTextureDescriptor	width		script
@@ -8878,8 +8912,8 @@ acacia-rendering-script	Acacia.Engine	method	RuntimeTexture	set_wrap_mode	self|f
 acacia-rendering-script	Acacia.Engine	method	RuntimeTexture	width	self	script
 acacia-rendering-script	Acacia.Engine	method	ScreenCapture	request	ctx|fallible	script
 acacia-rendering-script	Acacia.Engine	method	ScreenCaptureRequest	done	self|fallible	script
+acacia-rendering-script	Acacia.Engine	method	ScreenCaptureRequest	error	self|fallible	script
 acacia-rendering-script	Acacia.Engine	method	ScreenCaptureRequest	get_pixels	self|fallible	script
-acacia-rendering-script	Acacia.Engine	method	ScreenCaptureRequest	has_error	self|fallible	script
 acacia-rendering-script	Acacia.Engine	method	ScreenCaptureRequest	height	self|fallible	script
 acacia-rendering-script	Acacia.Engine	method	ScreenCaptureRequest	release	self|fallible	script
 acacia-rendering-script	Acacia.Engine	method	ScreenCaptureRequest	to_texture	self|fallible	script
@@ -8906,11 +8940,6 @@ acacia-rendering-script	Acacia.Engine	variant	RuntimeTextureError	SideOverLimit	
 acacia-rendering-script	Acacia.Engine	variant	RuntimeTextureError	SizeOverflow	data	script
 acacia-rendering-script	Acacia.Engine	variant	RuntimeTextureError	UnsupportedFormat	data	script
 acacia-rendering-script	Acacia.Engine	variant	RuntimeTextureError	ZeroSize	data	script
-acacia-rendering-script	Acacia.Engine	variant	ScreenCaptureError	AlreadyReleased	unit	script
-acacia-rendering-script	Acacia.Engine	variant	ScreenCaptureError	InvalidHandle	unit	script
-acacia-rendering-script	Acacia.Engine	variant	ScreenCaptureError	MissingResource	data	script
-acacia-rendering-script	Acacia.Engine	variant	ScreenCaptureError	NotReady	unit	script
-acacia-rendering-script	Acacia.Engine	variant	ScreenCaptureError	RuntimeTexture	data	script
 acacia-rendering-script	Acacia.Engine	variant_field	RuntimeRenderTextureError::InvalidSampleCount	sample_count		script
 acacia-rendering-script	Acacia.Engine	variant_field	RuntimeRenderTextureError::SideOverLimit	height		script
 acacia-rendering-script	Acacia.Engine	variant_field	RuntimeRenderTextureError::SideOverLimit	limit		script

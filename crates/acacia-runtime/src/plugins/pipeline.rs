@@ -53,6 +53,7 @@ fn add_gpu_plugin(app: &mut App, config: &RuntimeConfig, graphics: PlayerGraphic
             app.add_plugin(acacia_gpu::GpuComputePlugin);
             crate::compute_bridge::install_render_graph_compute_bridge(&mut app.world);
             crate::compute_bridge::install_compute_texture_resolve_system(app);
+            crate::compute_bridge::install_compute_shader_reload(&mut app.world);
         }
     }
 

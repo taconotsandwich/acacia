@@ -103,11 +103,16 @@ fn compute_texture_resolve_skips_frames_without_pending_assets() {
         .world
         .resource_mut::<ComputeShaderRegistry>()
         .register_package(shader_package());
+    let source = app
+        .world
+        .resource::<ComputeShaderRegistry>()
+        .input(shader, "source")
+        .unwrap();
     let runtime_ref = texture_ref_from_parts(TextureRefParts::RuntimeTexture(7));
     assert_eq!(
         app.world
             .resource_mut::<ComputeShaderRegistry>()
-            .set_texture_binding(shader, "source", runtime_ref),
+            .set_texture_binding(shader, source, runtime_ref),
         Ok(())
     );
     assert!(
@@ -146,12 +151,17 @@ fn compute_texture_resolve_tracks_loading_permanent_errors_and_cleanup() {
         .world
         .resource_mut::<ComputeShaderRegistry>()
         .register_package(shader_package());
+    let source = app
+        .world
+        .resource::<ComputeShaderRegistry>()
+        .input(shader, "source")
+        .unwrap();
 
     // An unknown asset id fails permanently and leaves the pending queue.
     assert_eq!(
         app.world.resource_mut::<ComputeShaderRegistry>().set_texture_binding(
             shader,
-            "source",
+            source,
             texture_ref_from_parts(TextureRefParts::Texture(unknown_id)),
         ),
         Ok(())
@@ -178,7 +188,7 @@ fn compute_texture_resolve_tracks_loading_permanent_errors_and_cleanup() {
     assert_eq!(
         app.world.resource_mut::<ComputeShaderRegistry>().set_texture_binding(
             shader,
-            "source",
+            source,
             texture_ref_from_parts(TextureRefParts::Texture(wrong_type_id)),
         ),
         Ok(())
@@ -205,7 +215,7 @@ fn compute_texture_resolve_tracks_loading_permanent_errors_and_cleanup() {
     assert_eq!(
         app.world.resource_mut::<ComputeShaderRegistry>().set_texture_binding(
             shader,
-            "source",
+            source,
             texture_ref_from_parts(TextureRefParts::Texture(loading_id)),
         ),
         Ok(())
@@ -218,7 +228,7 @@ fn compute_texture_resolve_tracks_loading_permanent_errors_and_cleanup() {
     assert_eq!(
         app.world.resource_mut::<ComputeShaderRegistry>().set_texture_binding(
             shader,
-            "source",
+            source,
             texture_ref_from_parts(TextureRefParts::RuntimeTexture(42)),
         ),
         Ok(())
@@ -233,7 +243,7 @@ fn compute_texture_resolve_tracks_loading_permanent_errors_and_cleanup() {
     assert_eq!(
         app.world.resource_mut::<ComputeShaderRegistry>().set_texture_binding(
             shader,
-            "source",
+            source,
             texture_ref_from_parts(TextureRefParts::Texture(loading_id)),
         ),
         Ok(())

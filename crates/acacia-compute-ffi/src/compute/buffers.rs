@@ -1,31 +1,44 @@
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, copy_truncating, out_slice, slice};
-use acacia_gpu::FinalizeOutcome;
-use acacia_gpu::compute_buffer::{ComputeBufferEntry, ComputeBufferRegistry};
-use acacia_gpu::readback::{BufferReadbackQueue, ReadbackEntry, ReadbackRegistry, TextureReadbackQueue};
+use acacia_gpu::compute_buffer::{ComputeBufferEntry, ComputeBufferHandle, ComputeBufferRegistry, ComputeDataError};
+use acacia_gpu::readback::{
+    BufferReadbackQueue, ReadbackHandle, ReadbackRegistry, TextureReadbackQueue, check_texture_readback,
+};
 use acacia_gpu::runtime_render_texture::{RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry};
+use acacia_gpu::{FinalizeOutcome, ReadbackError};
 use acacia_rendering_ffi::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
+use acacia_rendering_ffi::readback_error::{readback_call, write_readback_status};
 use acacia_rhi::Handle;
-use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{StatusCode, report};
+
+use super::errors::{BufferCallError, buffer_call, in_world};
+
+fn buffer_handle(bits: u64) -> ComputeBufferHandle {
+    Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER)
+}
+
+fn readback_handle(bits: u64) -> ReadbackHandle {
+    Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER)
+}
 
 fn take_compute_buffer_gpu_resources(world: &mut World, include_gpu: bool) -> RemovedGpuResources<'_> {
     RemovedGpuResources::take(world, GpuResourcesMask::new().with_buffers(true).with_gpu(include_gpu))
 }
 
-fn sync_compute_buffer_to_cpu_in_world(world: &mut World, handle: Handle<ComputeBufferEntry>) -> Result<(), String> {
+/// Bring what the GPU wrote to compute buffer `handle` back to its CPU data,
+/// waiting for the GPU. Nothing to bring back in a world without a GPU.
+fn sync_compute_buffer_to_cpu_in_world(world: &mut World, handle: ComputeBufferHandle) -> Result<(), ReadbackError> {
     let gpu_resources = take_compute_buffer_gpu_resources(world, true);
     let world = &mut *gpu_resources.world;
     if let (Some(gpu), Some(buffer_store)) = (gpu_resources.gpu.as_ref(), gpu_resources.buffers.as_ref()) {
         world
-            .resource_mut::<ComputeBufferRegistry>()
+            .get_resource_mut::<ComputeBufferRegistry>()
+            .ok_or(ReadbackError::ReadbackUnavailable)?
             .sync_gpu_to_cpu(handle, gpu, buffer_store)
-            .map(|_| ())
-            .map_err(|error| error.to_string())
-    } else {
-        Ok(())
+            .map_err(|_| ReadbackError::GpuFailure)?;
     }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -35,47 +48,21 @@ fn sync_compute_buffer_to_cpu_in_world(world: &mut World, handle: Handle<Compute
 /// Create a new compute buffer.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_compute_buffer_create(
-    count: i32,
-    stride: i32,
-    buffer_type: i32,
-    out_handle: Out<'_, u64>,
-) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+pub extern "C" fn acacia_compute_buffer_create(count: i32, stride: i32, out_handle: Out<'_, u64>) -> StatusCode {
+    buffer_call(|| {
         if out_handle.is_null() {
-            return report("out_handle", ArgError::Null { len: None });
+            return Ok(report("out_handle", ArgError::Null { len: None }));
         }
-        if count <= 0 || stride <= 0 {
-            set_last_error("count and stride must be positive");
-            return StatusCode::InvalidArgument;
-        }
-        let bt = match acacia_gpu::engine::compute_buffer_type_from_u8(buffer_type as u8) {
-            Some(t) => t,
-            None => {
-                set_last_error("invalid buffer type");
-                return StatusCode::InvalidArgument;
-            }
-        };
-
-        match with_world_mut(|world| {
-            let mut reg = world.resource_mut::<ComputeBufferRegistry>();
-            match reg.create(count as u32, stride as u32, bt) {
-                Some(handle) => {
-                    out_handle.write(handle.value());
-                    StatusCode::Ok
-                }
-                None => {
-                    set_last_error("failed to create compute buffer");
-                    StatusCode::InvalidArgument
-                }
-            }
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+        let [count, stride] = [count, stride].map(|size| u32::try_from(size).unwrap_or(0));
+        in_world(with_world_mut(|world| {
+            let handle = world
+                .get_resource_mut::<ComputeBufferRegistry>()
+                .ok_or(BufferCallError::MissingRegistry)?
+                .create(count, stride)
+                .ok_or(BufferCallError::InvalidSize)?;
+            out_handle.write(handle.value());
+            Ok(StatusCode::Ok)
+        }))
     })
 }
 
@@ -87,33 +74,24 @@ pub extern "C" fn acacia_compute_buffer_create(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_buffer_set_data(handle: u64, data_ptr: *const u8, data_len: i32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    buffer_call(|| {
         // SAFETY: C# passes `data_ptr` as `data_len` readable bytes.
         let data = match unsafe { slice(data_ptr, data_len) } {
             Ok(data) => data,
-            Err(err) => return report("data_ptr", err),
+            Err(err) => return Ok(report("data_ptr", err)),
         };
-
-        match with_world_mut(|world| {
-            let mut reg = world.resource_mut::<ComputeBufferRegistry>();
-            let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            if reg.set_data(h, data) {
-                StatusCode::Ok
-            } else {
-                set_last_error("invalid handle or data size mismatch");
-                StatusCode::InvalidArgument
-            }
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+        in_world(with_world_mut(|world| {
+            world
+                .get_resource_mut::<ComputeBufferRegistry>()
+                .ok_or(BufferCallError::MissingRegistry)?
+                .set_data(buffer_handle(handle), data)?;
+            Ok(StatusCode::Ok)
+        }))
     })
 }
 
 /// Get the data of a compute buffer, copying as much as fits in `out_ptr`.
+/// It is a readback that waits, and fails as one.
 ///
 /// # Safety
 ///
@@ -121,37 +99,45 @@ pub unsafe extern "C" fn acacia_compute_buffer_set_data(handle: u64, data_ptr: *
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_buffer_get_data(handle: u64, out_ptr: *mut u8, buf_len: i32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    readback_call(|| {
         // SAFETY: C# passes `out_ptr` as `buf_len` writable bytes.
         let out = match unsafe { out_slice(out_ptr, buf_len) } {
             Ok(out) => out,
-            Err(err) => return report("out_ptr", err),
+            Err(err) => return Ok(report("out_ptr", err)),
         };
+        in_world(with_world_mut(|world| {
+            let handle = buffer_handle(handle);
+            sync_compute_buffer_to_cpu_in_world(world, handle)?;
+            let buffers = world
+                .get_resource::<ComputeBufferRegistry>()
+                .ok_or(ReadbackError::ReadbackUnavailable)?;
+            let _ = copy_truncating(out, buffers.get_data(handle).ok_or(ReadbackError::SourceDestroyed)?);
+            Ok(StatusCode::Ok)
+        }))
+    })
+}
 
-        match with_world_mut(|world| {
-            let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            if let Err(err) = sync_compute_buffer_to_cpu_in_world(world, h) {
-                set_last_error(&format!("failed to synchronize compute buffer: {err}"));
-                return StatusCode::InternalError;
-            }
-            let reg = world.resource::<ComputeBufferRegistry>();
-            match reg.get_data(h) {
-                Some(data) => {
-                    let _ = copy_truncating(out, data);
-                    StatusCode::Ok
-                }
-                None => {
-                    set_last_error("invalid compute buffer handle");
-                    StatusCode::InvalidArgument
-                }
-            }
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
+/// Write what `read` takes from the entry of compute buffer `handle`.
+fn read_entry(
+    handle: u64,
+    name: &'static str,
+    out: Out<'_, i32>,
+    read: impl FnOnce(&ComputeBufferEntry) -> u32,
+) -> StatusCode {
+    buffer_call(|| {
+        if out.is_null() {
+            return Ok(report(name, ArgError::Null { len: None }));
         }
+        in_world(with_world(|world| {
+            let buffers = world
+                .get_resource::<ComputeBufferRegistry>()
+                .ok_or(BufferCallError::MissingRegistry)?;
+            let entry = buffers
+                .get(buffer_handle(handle))
+                .ok_or(ComputeDataError::InvalidBufferHandle)?;
+            out.write(read(entry) as i32);
+            Ok(StatusCode::Ok)
+        }))
     })
 }
 
@@ -159,64 +145,14 @@ pub unsafe extern "C" fn acacia_compute_buffer_get_data(handle: u64, out_ptr: *m
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_buffer_get_count(handle: u64, out_count: Out<'_, i32>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        if out_count.is_null() {
-            return report("out_count", ArgError::Null { len: None });
-        }
-
-        match with_world(|world| {
-            let reg = world.resource::<ComputeBufferRegistry>();
-            let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            match reg.get(h) {
-                Some(entry) => {
-                    out_count.write(entry.count as i32);
-                    StatusCode::Ok
-                }
-                None => {
-                    set_last_error("invalid compute buffer handle");
-                    StatusCode::InvalidArgument
-                }
-            }
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
-    })
+    read_entry(handle, "out_count", out_count, |entry| entry.count)
 }
 
 /// Get the stride of a compute buffer.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_buffer_get_stride(handle: u64, out_stride: Out<'_, i32>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        if out_stride.is_null() {
-            return report("out_stride", ArgError::Null { len: None });
-        }
-
-        match with_world(|world| {
-            let reg = world.resource::<ComputeBufferRegistry>();
-            let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            match reg.get(h) {
-                Some(entry) => {
-                    out_stride.write(entry.stride as i32);
-                    StatusCode::Ok
-                }
-                None => {
-                    set_last_error("invalid compute buffer handle");
-                    StatusCode::InvalidArgument
-                }
-            }
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
-    })
+    read_entry(handle, "out_stride", out_stride, |entry| entry.stride)
 }
 
 /// Destroy a compute buffer at the next `ComputeRelease`, keeping it alive
@@ -226,30 +162,27 @@ pub extern "C" fn acacia_compute_buffer_get_stride(handle: u64, out_stride: Out<
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_buffer_destroy(handle: u64) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        match with_world(|world| {
-            let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            let reg = world.resource::<ComputeBufferRegistry>();
-            if reg.get(h).is_some() {
-                reg.dropped_handles().push(h);
-                StatusCode::Ok
-            } else {
-                set_last_error("invalid compute buffer handle");
-                StatusCode::InvalidArgument
+    buffer_call(|| {
+        let destroyed = with_world(|world| {
+            let buffers = world
+                .get_resource::<ComputeBufferRegistry>()
+                .ok_or(BufferCallError::MissingRegistry)?;
+            let buffer = buffer_handle(handle);
+            if buffers.get(buffer).is_none() {
+                return Err(ComputeDataError::InvalidBufferHandle.into());
             }
-        }) {
-            Some(status) => status,
-            None => match Handle::from_bits(handle)
+            buffers.dropped_handles().push(buffer);
+            Ok(StatusCode::Ok)
+        });
+        destroyed.unwrap_or_else(|| {
+            match Handle::from_bits(handle)
                 .map(ComputeBufferRegistry::queue_finalized)
                 .unwrap_or(FinalizeOutcome::Unknown)
             {
-                FinalizeOutcome::Queued | FinalizeOutcome::WorldDropped => StatusCode::Ok,
-                FinalizeOutcome::Unknown => {
-                    set_last_error("no world pointer set");
-                    StatusCode::InternalError
-                }
-            },
-        }
+                FinalizeOutcome::Queued | FinalizeOutcome::WorldDropped => Ok(StatusCode::Ok),
+                FinalizeOutcome::Unknown => in_world(None),
+            }
+        })
     })
 }
 
@@ -261,37 +194,34 @@ pub extern "C" fn acacia_compute_buffer_destroy(handle: u64) -> StatusCode {
 /// after this frame's compute dispatches and render passes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_readback_request_buffer(buffer_handle: u64, out_handle: Out<'_, u64>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+pub extern "C" fn acacia_readback_request_buffer(buffer: u64, out_handle: Out<'_, u64>) -> StatusCode {
+    readback_call(|| {
         if out_handle.is_null() {
-            return report("out_handle", ArgError::Null { len: None });
+            return Ok(report("out_handle", ArgError::Null { len: None }));
         }
-
-        match with_world_mut(|world| {
-            let buf_h: Handle<ComputeBufferEntry> = Handle::from_bits(buffer_handle).unwrap_or(Handle::PLACEHOLDER);
-            if world.resource::<ComputeBufferRegistry>().get(buf_h).is_none() {
-                set_last_error("invalid compute buffer handle");
-                return StatusCode::InvalidArgument;
+        in_world(with_world_mut(|world| {
+            let buffer = buffer_handle(buffer);
+            let live = world
+                .get_resource::<ComputeBufferRegistry>()
+                .ok_or(ReadbackError::ReadbackUnavailable)?
+                .get(buffer)
+                .is_some();
+            if !live {
+                return Err(ReadbackError::SourceDestroyed);
             }
-            if world.get_resource::<ReadbackRegistry>().is_none()
-                || world.get_resource::<BufferReadbackQueue>().is_none()
-            {
-                set_last_error("GPU readback requires ReadbackRegistry and BufferReadbackQueue resources");
-                return StatusCode::InternalError;
+            if world.get_resource::<BufferReadbackQueue>().is_none() {
+                return Err(ReadbackError::ReadbackUnavailable);
             }
-            let handle = world.resource_mut::<ReadbackRegistry>().request_pending();
+            let handle = world
+                .get_resource_mut::<ReadbackRegistry>()
+                .ok_or(ReadbackError::ReadbackUnavailable)?
+                .request_pending();
             world
                 .resource_mut::<BufferReadbackQueue>()
-                .enqueue_registry(buf_h, handle);
+                .enqueue_registry(buffer, handle);
             out_handle.write(handle.value());
-            StatusCode::Ok
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+            Ok(StatusCode::Ok)
+        }))
     })
 }
 
@@ -307,104 +237,62 @@ pub extern "C" fn acacia_readback_request_texture(
     out_handle: Out<'_, u64>,
     out_byte_length: Out<'_, i32>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    readback_call(|| {
         if out_handle.is_null() {
-            return report("out_handle", ArgError::Null { len: None });
+            return Ok(report("out_handle", ArgError::Null { len: None }));
         }
         if out_byte_length.is_null() {
-            return report("out_byte_length", ArgError::Null { len: None });
+            return Ok(report("out_byte_length", ArgError::Null { len: None }));
         }
-
-        match with_world_mut(|world| {
-            let rt_h: Handle<RuntimeRenderTextureEntry> =
+        in_world(with_world_mut(|world| {
+            let texture: Handle<RuntimeRenderTextureEntry> =
                 Handle::from_bits(runtime_render_texture_handle).unwrap_or(Handle::PLACEHOLDER);
             let byte_length = {
-                let Some(rt_reg) = world.get_resource::<RuntimeRenderTextureRegistry>() else {
-                    set_last_error("GPU texture readback requires RuntimeRenderTextureRegistry resource");
-                    return StatusCode::InternalError;
-                };
-                let Some(rt) = rt_reg.get(rt_h) else {
-                    set_last_error("invalid RuntimeRenderTexture handle");
-                    return StatusCode::InvalidArgument;
-                };
-                if rt.width == 0 || rt.height == 0 {
-                    set_last_error("cannot read back a zero-sized RuntimeRenderTexture");
-                    return StatusCode::InvalidArgument;
-                }
-                if acacia_gpu::engine::RuntimeRenderTextureState::of(rt).sample_count != 1 {
-                    set_last_error("cannot read back a multisampled RuntimeRenderTexture");
-                    return StatusCode::InvalidArgument;
-                }
-                if !rt.format.supports_render_texture() {
-                    set_last_error("unsupported RuntimeRenderTexture format for GPU readback");
-                    return StatusCode::InvalidArgument;
-                }
-                let bpp = rt.format.bytes_per_pixel();
-                let Some(byte_length) = (rt.width as usize)
-                    .checked_mul(rt.height as usize)
-                    .and_then(|pixels| pixels.checked_mul(bpp))
-                    .and_then(|total| i32::try_from(total).ok())
-                else {
-                    set_last_error("RuntimeRenderTexture readback byte length exceeds i32::MAX");
-                    return StatusCode::InvalidArgument;
-                };
-                byte_length
+                let render_textures = world
+                    .get_resource::<RuntimeRenderTextureRegistry>()
+                    .ok_or(ReadbackError::ReadbackUnavailable)?;
+                check_texture_readback(render_textures.get(texture).ok_or(ReadbackError::SourceDestroyed)?)?
             };
-
-            if world.get_resource::<ReadbackRegistry>().is_none()
-                || world.get_resource::<TextureReadbackQueue>().is_none()
-            {
-                set_last_error("GPU texture readback requires ReadbackRegistry and TextureReadbackQueue resources");
-                return StatusCode::InternalError;
+            if world.get_resource::<TextureReadbackQueue>().is_none() {
+                return Err(ReadbackError::ReadbackUnavailable);
             }
-            let handle = world.resource_mut::<ReadbackRegistry>().request_pending();
+            let handle = world
+                .get_resource_mut::<ReadbackRegistry>()
+                .ok_or(ReadbackError::ReadbackUnavailable)?
+                .request_pending();
             world
                 .resource_mut::<TextureReadbackQueue>()
-                .enqueue_registry(rt_h, handle);
+                .enqueue_registry(texture, handle);
             out_handle.write(handle.value());
-            out_byte_length.write(byte_length);
-            StatusCode::Ok
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+            out_byte_length.write(byte_length as i32);
+            Ok(StatusCode::Ok)
+        }))
     })
 }
 
-/// Poll the status of a readback request.
+/// Poll a readback request (0=Pending, 1=Done, 2=Failed), with the
+/// `ReadbackError` of a failed one, and 255 for any other.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_readback_poll(handle: u64, out_status: Out<'_, u8>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+pub extern "C" fn acacia_readback_poll(handle: u64, out_status: Out<'_, u8>, out_error: Out<'_, u8>) -> StatusCode {
+    readback_call(|| {
         if out_status.is_null() {
-            return report("out_status", ArgError::Null { len: None });
+            return Ok(report("out_status", ArgError::Null { len: None }));
         }
-
-        match with_world_mut(|world| {
+        if out_error.is_null() {
+            return Ok(report("out_error", ArgError::Null { len: None }));
+        }
+        in_world(with_world_mut(|world| {
             let gpu_resources = take_compute_buffer_gpu_resources(world, true);
             let world = &mut *gpu_resources.world;
-            let mut reg = world.resource_mut::<ReadbackRegistry>();
-            let h: Handle<ReadbackEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            match reg.poll(h, gpu_resources.gpu.as_ref()) {
-                Some(status) => {
-                    out_status.write(status as u8);
-                    StatusCode::Ok
-                }
-                None => {
-                    set_last_error("invalid readback handle");
-                    StatusCode::InvalidArgument
-                }
-            }
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+            let status = world
+                .get_resource_mut::<ReadbackRegistry>()
+                .ok_or(ReadbackError::ReadbackUnavailable)?
+                .poll(readback_handle(handle), gpu_resources.gpu.as_ref())
+                .ok_or(ReadbackError::AlreadyReleased)?;
+            write_readback_status(status, out_status, out_error);
+            Ok(StatusCode::Ok)
+        }))
     })
 }
 
@@ -417,33 +305,19 @@ pub extern "C" fn acacia_readback_poll(handle: u64, out_status: Out<'_, u8>) -> 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_readback_get_data(handle: u64, out_ptr: *mut u8, buf_len: i32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    readback_call(|| {
         // SAFETY: C# passes `out_ptr` as `buf_len` writable bytes.
         let out = match unsafe { out_slice(out_ptr, buf_len) } {
             Ok(out) => out,
-            Err(err) => return report("out_ptr", err),
+            Err(err) => return Ok(report("out_ptr", err)),
         };
-
-        match with_world(|world| {
-            let reg = world.resource::<ReadbackRegistry>();
-            let h: Handle<ReadbackEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            match reg.get_data(h) {
-                Some(data) => {
-                    let _ = copy_truncating(out, data);
-                    StatusCode::Ok
-                }
-                None => {
-                    set_last_error("readback not ready or invalid handle");
-                    StatusCode::InvalidArgument
-                }
-            }
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+        in_world(with_world(|world| {
+            let readbacks = world
+                .get_resource::<ReadbackRegistry>()
+                .ok_or(ReadbackError::ReadbackUnavailable)?;
+            let _ = copy_truncating(out, readbacks.get_data(readback_handle(handle))?);
+            Ok(StatusCode::Ok)
+        }))
     })
 }
 
@@ -453,28 +327,25 @@ pub unsafe extern "C" fn acacia_readback_get_data(handle: u64, out_ptr: *mut u8,
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_readback_release(handle: u64) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        match with_world_mut(|world| {
-            let mut reg = world.resource_mut::<ReadbackRegistry>();
-            let h: Handle<ReadbackEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            if reg.release(h) {
-                StatusCode::Ok
+    readback_call(|| {
+        let released = with_world_mut(|world| {
+            let mut readbacks = world
+                .get_resource_mut::<ReadbackRegistry>()
+                .ok_or(ReadbackError::ReadbackUnavailable)?;
+            if readbacks.release(readback_handle(handle)) {
+                Ok(StatusCode::Ok)
             } else {
-                set_last_error("invalid readback handle");
-                StatusCode::InvalidArgument
+                Err(ReadbackError::AlreadyReleased)
             }
-        }) {
-            Some(status) => status,
-            None => match Handle::from_bits(handle)
+        });
+        released.unwrap_or_else(|| {
+            match Handle::from_bits(handle)
                 .map(ReadbackRegistry::queue_finalized)
                 .unwrap_or(FinalizeOutcome::Unknown)
             {
-                FinalizeOutcome::Queued | FinalizeOutcome::WorldDropped => StatusCode::Ok,
-                FinalizeOutcome::Unknown => {
-                    set_last_error("no world pointer set");
-                    StatusCode::InternalError
-                }
-            },
-        }
+                FinalizeOutcome::Queued | FinalizeOutcome::WorldDropped => Ok(StatusCode::Ok),
+                FinalizeOutcome::Unknown => in_world(None),
+            }
+        })
     })
 }

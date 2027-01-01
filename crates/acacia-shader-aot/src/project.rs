@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_shader::{
-    ComposedVariant, InMemorySourceProvider, PreprocessOutput, ShaderError, VariantValidationError, content_key,
-    preprocess, validate_composed_wgsl,
+    AuthoredComputeBinding, ComposedVariant, InMemorySourceProvider, PreprocessOutput, ShaderError,
+    VariantValidationError, content_key, number_compute_inputs, preprocess, validate_composed_wgsl,
 };
 use sha2::{Digest, Sha256};
 
@@ -38,6 +38,12 @@ pub enum ProjectShaderError {
     },
     #[error("shader '{shader}':\n{diagnostic}")]
     WgslValidation { shader: String, diagnostic: String },
+    #[error("shader '{shader}': {source}")]
+    AuthoredBinding {
+        shader: String,
+        #[source]
+        source: AuthoredComputeBinding,
+    },
     /// The provider's file name cannot be written in an `#import` directive.
     #[error("shader '{path}': surface shader path cannot be quoted in a composition root")]
     UnquotableSurfacePath { path: String },
@@ -185,7 +191,15 @@ pub fn compose_project_shader_variant(
     imports: &BTreeMap<String, String>,
     defines: &BTreeSet<String>,
 ) -> Result<ComposedVariant, ProjectShaderError> {
-    let output = preprocess_project_shader(shader, imports, defines)?;
+    let mut output = preprocess_project_shader(shader, imports, defines)?;
+    if shader.surface.is_none() {
+        number_compute_inputs(&mut output, |file| file.starts_with(PUBLIC_SHADER_IMPORT_PREFIX)).map_err(|source| {
+            ProjectShaderError::AuthoredBinding {
+                shader: shader.virtual_path.clone(),
+                source,
+            }
+        })?;
+    }
     validate_composed_wgsl(&output.wgsl).map_err(|error| ProjectShaderError::WgslValidation {
         shader: shader.virtual_path.clone(),
         diagnostic: output.source_map.rewrite_error(error.diagnostic()),

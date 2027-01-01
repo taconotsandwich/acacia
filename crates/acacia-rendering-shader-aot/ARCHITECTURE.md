@@ -136,7 +136,7 @@ Package: `acacia-rendering`. Zone: tooling.
 - `tests/integration/` runs render graphs on a GPU: `frame_passes`
   (`filters`, `keyed_sort`, `selection_outline`), `kept_passes`,
   `graph_volumes`, `msaa_depth`; `compute_storage` dispatches project
-  compute shaders to storage textures and buffers and checks same-frame
+  compute shaders, whose inputs have no numbers, and checks same-frame
   readback ordering for both script and registry handles.
 - Steps: `breadth.acacia-rendering-shader-aot`, `gpu.frame-passes`,
   `gpu.kept-passes`, `gpu.graph-volumes`, `gpu.compute-storage-textures`,

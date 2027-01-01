@@ -359,10 +359,7 @@ fn render_graph_context_and_resource_exports_round_trip() {
             assert_eq!(acacia_compute_pass_read_texture(temp_tex), StatusCode::Ok);
             assert_eq!(acacia_compute_pass_write_buffer(temp_buf), StatusCode::Ok);
             assert_eq!(acacia_compute_pass_allow_pass_culling(0), StatusCode::Ok);
-            assert_eq!(
-                acacia_compute_pass_dispatch(77, b"cs_main".as_ptr(), 7, 4, 2, 1),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_compute_pass_dispatch(77, 77, 0, 4, 2, 1), StatusCode::Ok);
             assert_eq!(acacia_compute_pass_end(), StatusCode::Ok);
 
             // Invalid handle records exact RenderGraphError code.

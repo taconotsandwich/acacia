@@ -76,8 +76,8 @@ pub enum RenderGraphError {
     #[error("source and destination texture must differ: \"{target}\"")]
     SameSourceAndDestination { target: String },
 
-    #[error("invalid compute kernel name: \"{name}\"")]
-    InvalidKernelName { name: String },
+    #[error("the compute kernel belongs to another shader than the dispatch names")]
+    ForeignKernel,
 
     #[error("invalid compute workgroup dimensions: ({x}, {y}, {z})")]
     InvalidWorkgroups { x: u32, y: u32, z: u32 },
@@ -121,7 +121,7 @@ impl RenderGraphError {
             Self::InvalidSigma { .. } => 20,
             Self::IncompatibleTarget { .. } => 21,
             Self::SameSourceAndDestination { .. } => 22,
-            Self::InvalidKernelName { .. } => 23,
+            Self::ForeignKernel => 23,
             Self::InvalidWorkgroups { .. } => 24,
             Self::InvalidParameterName { .. } => 25,
             Self::InvalidParameterValue { .. } => 26,

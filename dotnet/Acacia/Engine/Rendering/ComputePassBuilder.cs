@@ -199,37 +199,33 @@ public sealed class ComputePassBuilder
     public void Dispatch(ComputeDispatchDesc desc)
     {
         ArgumentNullException.ThrowIfNull(desc);
+        if (desc.ShaderHandle == 0)
+            throw new RenderGraphException(RenderGraphError.InvalidHandle, "Compute shader handle is invalid.");
+        if (desc.KernelShader != desc.ShaderHandle)
+            throw new RenderGraphException(
+                RenderGraphError.ForeignKernel,
+                "The kernel belongs to another compute shader."
+            );
+        if (desc.GroupsX <= 0 || desc.GroupsY <= 0 || desc.GroupsZ <= 0)
+            throw new RenderGraphException(
+                RenderGraphError.InvalidWorkgroups,
+                "Compute dispatch workgroup counts must be positive."
+            );
         if (_mock is not null)
         {
-            if (desc.Shader == 0)
-                throw new RenderGraphException(RenderGraphError.InvalidHandle, "Compute shader handle is invalid.");
-            if (string.IsNullOrWhiteSpace(desc.Kernel))
-                throw new RenderGraphException(RenderGraphError.InvalidKernelName, "Compute kernel name is empty.");
-            if (desc.GroupsX == 0 || desc.GroupsY == 0 || desc.GroupsZ == 0)
-                throw new RenderGraphException(
-                    RenderGraphError.InvalidWorkgroups,
-                    "Compute dispatch workgroup counts must be positive."
-                );
             _mock.Record("dispatch", desc);
             return;
         }
-        byte[] kernelBytes = System.Text.Encoding.UTF8.GetBytes(desc.Kernel);
-        unsafe
-        {
-            fixed (byte* kernelPtr = kernelBytes)
-            {
-                RenderGraph.ThrowIfFailed(
-                    NativeMethods.acacia_compute_pass_dispatch(
-                        desc.Shader,
-                        (nint)kernelPtr,
-                        kernelBytes.Length,
-                        desc.GroupsX,
-                        desc.GroupsY,
-                        desc.GroupsZ
-                    ),
-                    "Failed to record compute dispatch"
-                );
-            }
-        }
+        RenderGraph.ThrowIfFailed(
+            NativeMethods.acacia_compute_pass_dispatch(
+                desc.ShaderHandle,
+                desc.KernelShader,
+                desc.KernelSlot,
+                (uint)desc.GroupsX,
+                (uint)desc.GroupsY,
+                (uint)desc.GroupsZ
+            ),
+            "Failed to record compute dispatch"
+        );
     }
 }

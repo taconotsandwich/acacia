@@ -1,276 +1,160 @@
 use acacia_core::TextureRef;
-use acacia_ffi_abi::{In, utf8};
-use acacia_gpu::compute_shader::{
-    ComputeBindingError, ComputeParameterError, ComputeShaderEntry, ComputeShaderRegistry,
-};
-use acacia_gpu::engine::RuntimeRenderTextureState;
+use acacia_ecs::{MutRef, World};
+use acacia_ffi_abi::In;
+use acacia_gpu::ComputeInput;
+use acacia_gpu::compute_buffer::{ComputeBufferEntry, ComputeBufferRegistry};
+use acacia_gpu::compute_shader::{ComputeInputError, ComputeShaderHandle, ComputeShaderRegistry};
+use acacia_gpu::engine::{RuntimeRenderTextureState, compute_input_from_parts};
 use acacia_gpu::runtime_render_texture::{RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry};
 use acacia_rhi::Handle;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::conversions::texture_ref;
-use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::types::FfiTextureRef;
-use acacia_scripting_core::{StatusCode, report};
 
-/// The status a texture binding write reports, recording the error's message.
-fn binding_status(result: Result<(), ComputeBindingError>) -> StatusCode {
-    match result {
-        Ok(()) => StatusCode::Ok,
-        Err(error) => {
-            set_last_error(&error.to_string());
-            StatusCode::InvalidArgument
-        }
-    }
+use super::errors::{ShaderCallError, in_world, shader_call};
+use super::shader::shader_handle;
+
+fn shaders_mut(world: &mut World) -> Result<MutRef<'_, ComputeShaderRegistry>, ShaderCallError> {
+    world
+        .get_resource_mut::<ComputeShaderRegistry>()
+        .ok_or(ShaderCallError::MissingResource("ComputeShaderRegistry"))
 }
 
-/// The status a parameter write reports, recording the error's message.
-fn parameter_status(result: Result<(), ComputeParameterError>) -> StatusCode {
-    match result {
-        Ok(()) => StatusCode::Ok,
-        Err(error) => {
-            set_last_error(&error.to_string());
-            StatusCode::InvalidArgument
-        }
-    }
+/// Set an input of shader `handle` with `set`, which gets the registry, the
+/// shader and the input in `slot` of the shader `owner`.
+fn set_input(
+    handle: u64,
+    owner: u64,
+    slot: u32,
+    set: impl FnOnce(&mut ComputeShaderRegistry, ComputeShaderHandle, ComputeInput) -> Result<(), ComputeInputError>,
+) -> StatusCode {
+    shader_call(|| {
+        in_world(with_world_mut(|world| {
+            let mut shaders = shaders_mut(world)?;
+            set(
+                &mut shaders,
+                shader_handle(handle),
+                compute_input_from_parts(owner, slot),
+            )?;
+            Ok(StatusCode::Ok)
+        }))
+    })
 }
 
-/// Set a scalar float parameter by name.
-///
-/// # Safety
-///
-/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+/// Set a scalar float input.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_compute_shader_set_float(
+pub extern "C" fn acacia_compute_shader_set_float(
     handle: u64,
-    name_ptr: *const u8,
-    name_len: i32,
+    input_shader: u64,
+    input_slot: u32,
     value: f32,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
-        match with_world_mut(|world| {
-            let mut reg = world.resource_mut::<ComputeShaderRegistry>();
-            let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            parameter_status(reg.set_float(h, name, value))
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+    set_input(handle, input_shader, input_slot, |shaders, shader, input| {
+        shaders.set_float(shader, input, value)
     })
 }
 
-/// Set a scalar int parameter by name.
-///
-/// # Safety
-///
-/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+/// Set a scalar int input.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_compute_shader_set_int(
+pub extern "C" fn acacia_compute_shader_set_int(
     handle: u64,
-    name_ptr: *const u8,
-    name_len: i32,
+    input_shader: u64,
+    input_slot: u32,
     value: i32,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
-        match with_world_mut(|world| {
-            let mut reg = world.resource_mut::<ComputeShaderRegistry>();
-            let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            parameter_status(reg.set_int(h, name, value))
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+    set_input(handle, input_shader, input_slot, |shaders, shader, input| {
+        shaders.set_int(shader, input, value)
     })
 }
 
-/// Set a vec4 parameter by name.
-///
-/// # Safety
-///
-/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+/// Set a vec4 input.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_compute_shader_set_vector(
+pub extern "C" fn acacia_compute_shader_set_vector(
     handle: u64,
-    name_ptr: *const u8,
-    name_len: i32,
+    input_shader: u64,
+    input_slot: u32,
     x: f32,
     y: f32,
     z: f32,
     w: f32,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
-        match with_world_mut(|world| {
-            let mut reg = world.resource_mut::<ComputeShaderRegistry>();
-            let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            parameter_status(reg.set_vector(h, name, [x, y, z, w]))
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+    set_input(handle, input_shader, input_slot, |shaders, shader, input| {
+        shaders.set_vector(shader, input, [x, y, z, w])
     })
 }
 
-/// Bind a compute buffer to a shader by name (recorded for later GPU dispatch).
-///
-/// # Safety
-///
-/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+/// Bind a compute buffer to a storage buffer input.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_compute_shader_set_buffer(
+pub extern "C" fn acacia_compute_shader_set_buffer(
     handle: u64,
-    name_ptr: *const u8,
-    name_len: i32,
+    input_shader: u64,
+    input_slot: u32,
     buffer_handle: u64,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
-
-        match with_world_mut(|world| {
-            let mut reg = world.resource_mut::<ComputeShaderRegistry>();
-            let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            if reg.set_buffer_binding(h, name, buffer_handle) {
-                StatusCode::Ok
-            } else {
-                set_last_error("invalid shader handle");
-                StatusCode::InvalidArgument
-            }
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+    shader_call(|| {
+        in_world(with_world_mut(|world| {
+            let buffer = Handle::<ComputeBufferEntry>::from_bits(buffer_handle).filter(|&buffer| {
+                world
+                    .get_resource::<ComputeBufferRegistry>()
+                    .is_some_and(|buffers| buffers.get(buffer).is_some())
+            });
+            let input = compute_input_from_parts(input_shader, input_slot);
+            shaders_mut(world)?.set_buffer_binding(shader_handle(handle), input, buffer)?;
+            Ok(StatusCode::Ok)
+        }))
     })
 }
 
-/// Bind a sampled texture reference to a shader by name (recorded for later GPU dispatch).
-///
-/// # Safety
-///
-/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+/// Bind a texture reference to a sampled texture input.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_compute_shader_set_texture(
+pub extern "C" fn acacia_compute_shader_set_texture(
     handle: u64,
-    name_ptr: *const u8,
-    name_len: i32,
+    input_shader: u64,
+    input_slot: u32,
     texture: In<'_, FfiTextureRef>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
+    shader_call(|| {
         let texture: TextureRef = match texture_ref("texture", texture) {
             Ok(texture) => texture,
-            Err(status) => return status,
+            Err(status) => return Ok(status),
         };
-
-        match with_world_mut(|world| {
-            let Some(mut reg) = world.get_resource_mut::<ComputeShaderRegistry>() else {
-                set_last_error("compute shader registry missing");
-                return StatusCode::InternalError;
-            };
-            let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            binding_status(reg.set_texture_binding(h, name, texture))
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+        in_world(with_world_mut(|world| {
+            let input = compute_input_from_parts(input_shader, input_slot);
+            shaders_mut(world)?.set_texture_binding(shader_handle(handle), input, texture)?;
+            Ok(StatusCode::Ok)
+        }))
     })
 }
 
-/// Bind an owned render texture to a write-only storage texture binding by name.
-///
-/// # Safety
-///
-/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+/// Bind an owned render texture to a write-only storage texture input.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_compute_shader_set_storage_texture(
+pub extern "C" fn acacia_compute_shader_set_storage_texture(
     handle: u64,
-    name_ptr: *const u8,
-    name_len: i32,
+    input_shader: u64,
+    input_slot: u32,
     runtime_render_texture: u64,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
-
-        match with_world_mut(|world| {
-            let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            let shader_live = match world.get_resource::<ComputeShaderRegistry>() {
-                Some(reg) => reg.get(h).is_some(),
-                None => {
-                    set_last_error("compute shader registry missing");
-                    return StatusCode::InternalError;
-                }
+    shader_call(|| {
+        in_world(with_world_mut(|world| {
+            let render_texture = {
+                let render_textures = world
+                    .get_resource::<RuntimeRenderTextureRegistry>()
+                    .ok_or(ShaderCallError::MissingResource("RuntimeRenderTextureRegistry"))?;
+                Handle::<RuntimeRenderTextureEntry>::from_bits(runtime_render_texture).and_then(|handle| {
+                    let entry = render_textures.get(handle)?;
+                    Some((handle, entry.format, RuntimeRenderTextureState::of(entry).sample_count))
+                })
             };
-            if !shader_live {
-                return binding_status(Err(ComputeBindingError::InvalidShaderHandle));
-            }
-            let rt_handle: Handle<RuntimeRenderTextureEntry> =
-                Handle::from_bits(runtime_render_texture).unwrap_or(Handle::PLACEHOLDER);
-            let Some((format, sample_count)) = (match world.get_resource::<RuntimeRenderTextureRegistry>() {
-                Some(runtime_render_textures) => runtime_render_textures
-                    .get(rt_handle)
-                    .map(|entry| (entry.format, RuntimeRenderTextureState::of(entry).sample_count)),
-                None => {
-                    set_last_error("render texture registry missing");
-                    return StatusCode::InternalError;
-                }
-            }) else {
-                return binding_status(Err(ComputeBindingError::InvalidRuntimeRenderTextureHandle {
-                    name: name.to_string(),
-                }));
-            };
-            let mut reg = world.resource_mut::<ComputeShaderRegistry>();
-            binding_status(reg.set_storage_texture_binding(h, name, rt_handle, format, sample_count))
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+            let input = compute_input_from_parts(input_shader, input_slot);
+            shaders_mut(world)?.set_storage_texture_binding(shader_handle(handle), input, render_texture)?;
+            Ok(StatusCode::Ok)
+        }))
     })
 }

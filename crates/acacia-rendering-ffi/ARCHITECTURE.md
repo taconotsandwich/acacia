@@ -49,8 +49,8 @@ Package: `acacia-rendering`. Zone: runtime.
   `"acacia.material.materialinstance"` and `"acacia.render.rendertexture"` as
   requested assets.
 - Answers loaded-asset queries for `Texture` handles.
-- Shares code with sibling `-ffi` crates: `RemovedGpuResources` and the
-  generic particle system exports the 2D and 3D particle `-ffi` crates
+- Shares code with sibling `-ffi` crates: `RemovedGpuResources`, the
+  `readback_error` of every readback and capture export, and the generic particle system exports the 2D and 3D particle `-ffi` crates
   instantiate.
 
 ## Layout
@@ -63,7 +63,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `text_renderer` | `FfiTextRenderer` and `acacia_text_renderer_*` reads and writes of an existing component, with deferred script overlay |
 | `screen_capture`, `render_zones`, `graphics`, `graphics_options`, `color_vision` | Captures, zone query handles, adapter snapshot, `Graphics` options, quality level and `ScreenSize`, the color vision filter |
 | `render_pipeline` | `acacia_renderer_*` feature and schema accessors, `acacia_render_pipeline_apply_config`, active-frame scope, culling and C ABI (`frame.rs`), lifecycle event callbacks (`events.rs`), scoped `RenderGraph` / `RasterPassBuilder` / `ComputePassBuilder` / feature registration (`render_graph.rs`) |
-| `gpu_resources` | `GpuResourcesMask` and `RemovedGpuResources` |
+| `gpu_resources`, `readback_error` | `GpuResourcesMask` and `RemovedGpuResources`; `readback_call`, which keeps a call's `ReadbackError` for `acacia_readback_last_error` |
 | `particle_system`, `particle_system_testkit` | Shared particle exports; their shared test suite |
 | `registration`, `loaded_asset` | `register` and the `Texture` loaded-asset query |
 

@@ -1,9 +1,7 @@
 use std::sync::Arc;
 
 use acacia_gpu::api::{ShaderArtifactPackage, ShaderEntryPoint};
-use acacia_gpu::{
-    ComputeBufferType, ComputeKernelDescriptor, ComputeShaderMetadata, ComputeUniformField, ComputeUniformLayout,
-};
+use acacia_gpu::{ComputeKernelDescriptor, ComputeShaderMetadata, ComputeUniformField, ComputeUniformLayout};
 use acacia_rhi::{ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage};
 use acacia_script_host::test_harness::ScriptHarness;
 use acacia_script_rs::script::{Update, script};
@@ -86,27 +84,60 @@ fn queued(ctx: &mut ScriptCtx<'_>) -> Vec<PendingDispatch> {
     ctx.resource_mut::<ComputeDispatchQueue>().unwrap().drain()
 }
 
+fn named(name: &str) -> String {
+    name.to_string()
+}
+
 #[test]
-fn find_kernel_names_the_kernels_of_the_package() {
+fn kernels_and_inputs_are_asked_for_by_name_and_an_unknown_name_is_an_error() {
     let (mut harness, node) = harness();
     harness.ctx(node, |ctx| {
-        let shader = registered(ctx, package(Vec::new()));
+        let shader = registered(ctx, package(vec![field("scale", 0, 4)]));
 
-        assert_eq!(shader.find_kernel(ctx, "main"), Some(0));
-        assert_eq!(shader.find_kernel(ctx, "missing"), None);
+        assert!(shader.kernel(ctx, "main").is_ok());
+        assert!(shader.input(ctx, "scale").is_ok());
+        assert_eq!(
+            shader.kernel(ctx, "missing"),
+            Err(ComputeShaderError::KernelNotFound { name: named("missing") })
+        );
+        assert_eq!(
+            shader.input(ctx, "missing"),
+            Err(ComputeShaderError::InputNotFound { name: named("missing") })
+        );
     });
 }
 
 #[test]
-fn parameter_setters_write_the_uniform_block_through_the_registry() {
+fn handles_work_for_their_own_shader_alone() {
+    let (mut harness, node) = harness();
+    harness.ctx(node, |ctx| {
+        let shader = registered(ctx, package(vec![field("scale", 0, 4)]));
+        let other = registered(ctx, package(vec![field("scale", 0, 4)]));
+        let kernel = other.kernel(ctx, "main").unwrap();
+        let input = other.input(ctx, "scale").unwrap();
+
+        assert_eq!(
+            shader.dispatch(ctx, kernel, 1, 1, 1),
+            Err(ComputeShaderError::ForeignKernel)
+        );
+        assert_eq!(shader.set_float(ctx, input, 1.0), Err(ComputeShaderError::ForeignInput));
+        assert!(queued(ctx).is_empty());
+    });
+}
+
+#[test]
+fn value_setters_write_the_uniform_block_through_the_registry() {
     let (mut harness, node) = harness();
     harness.ctx(node, |ctx| {
         let scalars = registered(ctx, package(vec![field("scale", 0, 4), field("count", 4, 4)]));
         let vector = registered(ctx, package(vec![field("tint", 0, 16)]));
+        let scale = scalars.input(ctx, "scale").unwrap();
+        let count = scalars.input(ctx, "count").unwrap();
+        let tint = vector.input(ctx, "tint").unwrap();
 
-        assert_eq!(scalars.set_float(ctx, "scale", 2.5), Ok(()));
-        assert_eq!(scalars.set_int(ctx, "count", -3), Ok(()));
-        assert_eq!(vector.set_vector(ctx, "tint", Vec4::new(1.0, 0.5, 0.25, 0.0)), Ok(()));
+        assert_eq!(scalars.set_float(ctx, scale, 2.5), Ok(()));
+        assert_eq!(scalars.set_int(ctx, count, -3), Ok(()));
+        assert_eq!(vector.set_vector(ctx, tint, Vec4::new(1.0, 0.5, 0.25, 0.0)), Ok(()));
 
         let registry = ctx.resource::<ComputeShaderRegistry>().unwrap();
         let data = &registry.get(scalars.handle).unwrap().uniform_data;
@@ -119,86 +150,63 @@ fn parameter_setters_write_the_uniform_block_through_the_registry() {
 }
 
 #[test]
-fn parameter_setters_report_what_the_registry_refuses() {
+fn value_setters_report_what_the_registry_refuses() {
     let (mut harness, node) = harness();
     harness.ctx(node, |ctx| {
         let shader = registered(ctx, package(vec![field("scale", 0, 4)]));
+        let scale = shader.input(ctx, "scale").unwrap();
 
         assert_eq!(
-            shader.set_float(ctx, "scale", f32::NAN),
-            Err(ComputeShaderError::NonFiniteValue)
+            shader.set_float(ctx, scale, f32::NAN),
+            Err(ComputeShaderError::NonFiniteValue { name: named("scale") })
         );
-        assert_eq!(
-            shader.set_vector(ctx, "scale", Vec4::ONE),
-            Err(ComputeShaderError::ParameterNotFound("scale".to_string()))
-        );
-        assert_eq!(
-            shader.set_int(ctx, "missing", 1),
-            Err(ComputeShaderError::ParameterNotFound("missing".to_string()))
-        );
+        assert!(matches!(
+            shader.set_vector(ctx, scale, Vec4::ONE),
+            Err(ComputeShaderError::InputTypeMismatch { name, .. }) if name == "scale"
+        ));
         assert!(
             ctx.resource_mut::<ComputeShaderRegistry>()
                 .unwrap()
                 .destroy(shader.handle)
         );
         assert_eq!(
-            shader.set_int(ctx, "scale", 1),
+            shader.set_int(ctx, scale, 1),
             Err(ComputeShaderError::InvalidShaderHandle)
         );
     });
 }
 
 #[test]
-fn set_buffer_records_the_buffer_binding() {
+fn dispatch_queues_checked_workgroup_counts_for_a_kernel() {
     let (mut harness, node) = harness();
     harness.ctx(node, |ctx| {
         let shader = registered(ctx, package(Vec::new()));
-        let buffer = ComputeBuffer::new(ctx, 4, 4, ComputeBufferType::Default).unwrap();
+        let main = shader.kernel(ctx, "main").unwrap();
 
-        assert_eq!(shader.set_buffer(ctx, "values", &buffer), Ok(()));
-
-        let registry = ctx.resource::<ComputeShaderRegistry>().unwrap();
-        let bindings = &registry.get(shader.handle).unwrap().buffer_bindings;
-        assert_eq!(bindings.get("values"), Some(&buffer.handle().value()));
-    });
-}
-
-#[test]
-fn dispatch_queues_checked_workgroup_counts_for_a_known_kernel() {
-    let (mut harness, node) = harness();
-    harness.ctx(node, |ctx| {
-        let shader = registered(ctx, package(Vec::new()));
-
-        assert_eq!(shader.dispatch(ctx, 0, 4, 2, 1), Ok(()));
+        assert_eq!(shader.dispatch(ctx, main, 4, 2, 1), Ok(()));
         let pending = queued(ctx);
         assert_eq!(pending.len(), 1);
         assert_eq!(pending[0].shader_handle, shader.handle);
-        assert_eq!(pending[0].kernel_index, 0);
+        assert_eq!(pending[0].kernel, main);
         assert_eq!(pending[0].size, ComputeDispatchSize::Groups([4, 2, 1]));
 
         assert_eq!(
-            shader.dispatch(ctx, 0, 4, 0, 1),
-            Err(ComputeShaderError::Dispatch(
-                "dispatch workgroup counts must be positive".to_string()
-            ))
-        );
-        assert_eq!(
-            shader.dispatch(ctx, 1, 1, 1, 1),
-            Err(ComputeShaderError::Dispatch("invalid compute kernel index".to_string()))
+            shader.dispatch(ctx, main, 4, 0, 1),
+            Err(ComputeShaderError::EmptyGroupCount)
         );
         assert!(queued(ctx).is_empty());
     });
 }
 
 #[test]
-fn dispatch_indirect_queues_only_counts_an_indirect_arguments_buffer_holds() {
+fn any_buffer_holds_the_counts_of_an_indirect_dispatch() {
     let (mut harness, node) = harness();
     harness.ctx(node, |ctx| {
         let shader = registered(ctx, package(Vec::new()));
-        let args = ComputeBuffer::new(ctx, 6, 4, ComputeBufferType::IndirectArguments).unwrap();
-        let plain = ComputeBuffer::new(ctx, 6, 4, ComputeBufferType::Default).unwrap();
+        let main = shader.kernel(ctx, "main").unwrap();
+        let args = ComputeBuffer::new(ctx, 6, 4).unwrap();
 
-        assert_eq!(shader.dispatch_indirect(ctx, 0, &args, 12), Ok(()));
+        assert_eq!(shader.dispatch_indirect(ctx, main, &args, 12), Ok(()));
         let pending = queued(ctx);
         assert_eq!(pending.len(), 1);
         assert_eq!(
@@ -209,16 +217,23 @@ fn dispatch_indirect_queues_only_counts_an_indirect_arguments_buffer_holds() {
             }
         );
 
-        for (buffer, offset) in [(&plain, 0), (&args, 2), (&args, 16)] {
-            assert!(matches!(
-                shader.dispatch_indirect(ctx, 0, buffer, offset),
-                Err(ComputeShaderError::Dispatch(_))
-            ));
-        }
-        assert!(matches!(
-            shader.dispatch_indirect(ctx, 1, &args, 0),
-            Err(ComputeShaderError::Dispatch(_))
-        ));
+        assert_eq!(
+            shader.dispatch_indirect(ctx, main, &args, 2),
+            Err(ComputeShaderError::MisalignedIndirectOffset { offset: 2 })
+        );
+        assert_eq!(
+            shader.dispatch_indirect(ctx, main, &args, 16),
+            Err(ComputeShaderError::IndirectArgumentsOutOfRange { offset: 16, size: 24 })
+        );
+        assert!(
+            ctx.resource_mut::<ComputeBufferRegistry>()
+                .unwrap()
+                .destroy(args.handle())
+        );
+        assert_eq!(
+            shader.dispatch_indirect(ctx, main, &args, 0),
+            Err(ComputeShaderError::InvalidIndirectBuffer)
+        );
         assert!(queued(ctx).is_empty());
     });
 }
@@ -226,14 +241,20 @@ fn dispatch_indirect_queues_only_counts_an_indirect_arguments_buffer_holds() {
 #[test]
 fn calls_report_a_world_without_compute_resources() {
     let (mut harness, node) = harness();
-    let shader = harness.ctx(node, |ctx| registered(ctx, package(Vec::new())));
+    let (shader, main, count) = harness.ctx(node, |ctx| {
+        let shader = registered(ctx, package(vec![field("count", 0, 4)]));
+        let main = shader.kernel(ctx, "main").unwrap();
+        let count = shader.input(ctx, "count").unwrap();
+        (shader, main, count)
+    });
     let mut bare = ScriptHarness::new();
     let bare_node = bare.spawn();
     bare.ctx(bare_node, |ctx| {
-        let missing = Err(ComputeShaderError::MissingResource("ComputeShaderRegistry"));
-        assert_eq!(shader.find_kernel(ctx, "main"), None);
-        assert_eq!(shader.set_int(ctx, "count", 1), missing);
-        assert_eq!(shader.dispatch(ctx, 0, 1, 1, 1), missing);
+        let missing = ComputeShaderError::MissingResource("ComputeShaderRegistry");
+        assert_eq!(shader.kernel(ctx, "main"), Err(missing.clone()));
+        assert_eq!(shader.input(ctx, "count"), Err(missing.clone()));
+        assert_eq!(shader.set_int(ctx, count, 1), Err(missing.clone()));
+        assert_eq!(shader.dispatch(ctx, main, 1, 1, 1), Err(missing));
         assert_eq!(
             ComputeShader::load(ctx, package(Vec::new())).err(),
             Some(ComputeShaderError::MissingResource("GpuDevice"))
@@ -247,7 +268,8 @@ fn dropping_a_shader_hands_its_handle_to_the_registry_dropped_list() {
     harness.ctx(node, |ctx| {
         let shader = registered(ctx, package(Vec::new()));
         let handle = shader.handle;
-        assert_eq!(shader.dispatch(ctx, 0, 1, 1, 1), Ok(()));
+        let main = shader.kernel(ctx, "main").unwrap();
+        assert_eq!(shader.dispatch(ctx, main, 1, 1, 1), Ok(()));
 
         drop(shader);
 
@@ -267,12 +289,12 @@ fn dropping_a_shader_hands_its_handle_to_the_registry_dropped_list() {
 #[derive(Clone, Default)]
 struct KernelFinder {
     shader: Option<Arc<ComputeShader>>,
-    kernel: Option<usize>,
+    kernel: Option<ComputeKernel>,
 }
 
 impl Update for KernelFinder {
     fn update(&mut self, cx: &mut ScriptCtx) {
-        self.kernel = self.shader.as_ref().and_then(|shader| shader.find_kernel(cx, "main"));
+        self.kernel = self.shader.as_ref().and_then(|shader| shader.kernel(cx, "main").ok());
     }
 }
 
@@ -287,7 +309,8 @@ struct ReadOnlyDispatcher {
 impl Update for ReadOnlyDispatcher {
     fn update(&mut self, cx: &mut ScriptCtx) {
         if let Some(shader) = &self.shader {
-            let _ = shader.dispatch(cx, 0, 1, 1, 1);
+            let main = shader.kernel(cx, "main").unwrap();
+            let _ = shader.dispatch(cx, main, 1, 1, 1);
         }
     }
 }
@@ -302,9 +325,10 @@ fn a_script_declaring_compute_shader_for_reading_finds_its_kernels() {
 
     harness.update();
 
-    assert_eq!(
-        harness.script::<KernelFinder, _>(node, |finder, _| finder.kernel),
-        Some(0)
+    assert!(
+        harness
+            .script::<KernelFinder, _>(node, |finder, _| finder.kernel)
+            .is_some()
     );
 }
 
@@ -378,10 +402,10 @@ fn texture_package() -> ComputeShaderPackage {
 }
 
 #[test]
-fn set_texture_and_set_storage_texture_bind_and_report_each_error() {
+fn resource_setters_bind_and_report_each_error() {
     use acacia_core::AssetId;
     use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
-    use acacia_gpu::{ComputeBindingError, RuntimeRenderTextureRegistry, RuntimeTextureRegistry, TextureFormat};
+    use acacia_gpu::{RuntimeRenderTextureRegistry, RuntimeTextureRegistry, TextureFormat};
     use acacia_rendering_script::{RenderTextureDescriptor, RuntimeTexture};
 
     let (mut harness, node) = harness();
@@ -390,88 +414,78 @@ fn set_texture_and_set_storage_texture_bind_and_report_each_error() {
 
     harness.ctx(node, |ctx| {
         let shader = registered(ctx, texture_package());
-        let values = ComputeBuffer::new(ctx, 4, 4, ComputeBufferType::Default).unwrap();
-        let args = ComputeBuffer::new(ctx, 3, 4, ComputeBufferType::IndirectArguments).unwrap();
+        let main = shader.kernel(ctx, "main").unwrap();
+        let values_input = shader.input(ctx, "values").unwrap();
+        let source = shader.input(ctx, "source").unwrap();
+        let target = shader.input(ctx, "target").unwrap();
+        let values = ComputeBuffer::new(ctx, 4, 4).unwrap();
+        let args = ComputeBuffer::new(ctx, 3, 4).unwrap();
         let runtime_tex = RuntimeTexture::new(ctx, 4, 4, TextureFormat::Rgba8Unorm).unwrap();
         let matching_rt = RuntimeRenderTexture::new(ctx, RenderTextureDescriptor::hdr(4, 4)).unwrap();
         let wrong_format_rt = RuntimeRenderTexture::new(ctx, RenderTextureDescriptor::ldr(4, 4)).unwrap();
         let asset_ref = texture_ref_from_parts(TextureRefParts::Texture(AssetId::new()));
         let render_asset_ref = texture_ref_from_parts(TextureRefParts::RenderTexture(AssetId::new()));
+        let not_set = |name| Err(ComputeShaderError::InputNotSet { name: named(name) });
 
-        // Rule 3: missing buffer, sampled texture and storage texture refuse dispatches at queue time.
-        assert_eq!(
-            shader.dispatch(ctx, 0, 1, 1, 1),
-            Err(ComputeShaderError::Dispatch(
-                "missing compute buffer binding 'values'".to_string()
-            ))
-        );
-        assert_eq!(
-            shader.dispatch_indirect(ctx, 0, &args, 0),
-            Err(ComputeShaderError::Dispatch(
-                "missing compute buffer binding 'values'".to_string()
-            ))
-        );
-        assert_eq!(shader.set_buffer(ctx, "values", &values), Ok(()));
+        // An unset input refuses dispatches when they are queued.
+        assert_eq!(shader.dispatch(ctx, main, 1, 1, 1), not_set("values"));
+        assert_eq!(shader.dispatch_indirect(ctx, main, &args, 0), not_set("values"));
+        assert_eq!(shader.set_buffer(ctx, values_input, &values), Ok(()));
 
-        assert_eq!(
-            shader.dispatch(ctx, 0, 1, 1, 1),
-            Err(ComputeShaderError::Dispatch(
-                "missing texture binding 'source'".to_string()
-            ))
-        );
-        assert_eq!(
-            shader.set_texture(ctx, "source", TextureRef::from(&runtime_tex)),
-            Ok(())
-        );
-        assert_eq!(
-            shader.set_texture(ctx, "source", TextureRef::from(&wrong_format_rt)),
-            Ok(())
-        );
-        assert_eq!(shader.set_texture(ctx, "source", asset_ref), Ok(()));
-        assert_eq!(shader.set_texture(ctx, "source", render_asset_ref), Ok(()));
+        assert_eq!(shader.dispatch(ctx, main, 1, 1, 1), not_set("source"));
+        for texture in [
+            TextureRef::from(&runtime_tex),
+            TextureRef::from(&wrong_format_rt),
+            asset_ref,
+            render_asset_ref,
+        ] {
+            assert_eq!(shader.set_texture(ctx, source, texture), Ok(()));
+        }
 
-        assert_eq!(
-            shader.dispatch(ctx, 0, 1, 1, 1),
-            Err(ComputeShaderError::Dispatch(
-                "missing storage texture binding 'target'".to_string()
-            ))
-        );
-        assert_eq!(shader.set_storage_texture(ctx, "target", &matching_rt), Ok(()));
-        assert_eq!(shader.dispatch(ctx, 0, 1, 1, 1), Ok(()));
-        assert_eq!(shader.dispatch_indirect(ctx, 0, &args, 0), Ok(()));
+        assert_eq!(shader.dispatch(ctx, main, 1, 1, 1), not_set("target"));
+        assert_eq!(shader.set_storage_texture(ctx, target, &matching_rt), Ok(()));
+        assert_eq!(shader.dispatch(ctx, main, 1, 1, 1), Ok(()));
+        assert_eq!(shader.dispatch_indirect(ctx, main, &args, 0), Ok(()));
 
-        // Rule 2 refusals and their ComputeShaderError variants.
+        assert!(matches!(
+            shader.set_texture(ctx, target, TextureRef::from(&runtime_tex)),
+            Err(ComputeShaderError::InputTypeMismatch { name, .. }) if name == "target"
+        ));
+        assert!(matches!(
+            shader.set_buffer(ctx, source, &values),
+            Err(ComputeShaderError::InputTypeMismatch { name, .. }) if name == "source"
+        ));
+        assert!(matches!(
+            shader.set_storage_texture(ctx, source, &matching_rt),
+            Err(ComputeShaderError::InputTypeMismatch { name, .. }) if name == "source"
+        ));
         assert_eq!(
-            shader.set_texture(ctx, "target", TextureRef::from(&runtime_tex)),
-            Err(ComputeShaderError::NotATextureBinding("target".to_string()))
+            shader.set_texture(ctx, source, TextureRef::nil()),
+            Err(ComputeShaderError::NilTexture { name: named("source") })
         );
         assert_eq!(
-            shader.set_texture(ctx, "source", TextureRef::nil()),
-            Err(ComputeShaderError::NilTexture("source".to_string()))
-        );
-        assert_eq!(
-            shader.set_storage_texture(ctx, "source", &matching_rt),
-            Err(ComputeShaderError::NotAStorageTextureBinding("source".to_string()))
-        );
-        assert_eq!(
-            shader.set_storage_texture(ctx, "target", &wrong_format_rt),
+            shader.set_storage_texture(ctx, target, &wrong_format_rt),
             Err(ComputeShaderError::StorageFormatMismatch {
-                name: "target".to_string(),
+                name: named("target"),
                 expected: TextureFormat::Rgba16Float,
                 found: TextureFormat::Rgba8UnormSrgb,
             })
         );
+        assert!(
+            ctx.resource_mut::<ComputeBufferRegistry>()
+                .unwrap()
+                .destroy(args.handle())
+        );
         assert_eq!(
-            ComputeShaderError::from(ComputeBindingError::MultisampledStorageTexture {
-                name: "target".to_string(),
-            }),
-            ComputeShaderError::MultisampledStorageTexture("target".to_string())
+            shader.set_buffer(ctx, values_input, &args),
+            Err(ComputeShaderError::InvalidBuffer { name: named("values") })
         );
 
-        // Refused calls leave the prior bindings intact.
+        // Refused calls leave the earlier bindings intact.
         {
             let registry = ctx.resource::<ComputeShaderRegistry>().unwrap();
             let entry = registry.get(shader.handle).unwrap();
+            assert_eq!(entry.buffer_bindings.get("values"), Some(&values.handle().value()));
             assert_eq!(entry.texture_bindings.get("source").unwrap().texture, render_asset_ref);
             assert_eq!(
                 entry.storage_texture_bindings.get("target"),
@@ -479,19 +493,75 @@ fn set_texture_and_set_storage_texture_bind_and_report_each_error() {
             );
         }
 
-        // Dead shader handle is refused by both setters.
         assert!(
             ctx.resource_mut::<ComputeShaderRegistry>()
                 .unwrap()
                 .destroy(shader.handle)
         );
         assert_eq!(
-            shader.set_texture(ctx, "source", TextureRef::from(&runtime_tex)),
+            shader.set_texture(ctx, source, TextureRef::from(&runtime_tex)),
             Err(ComputeShaderError::InvalidShaderHandle)
         );
         assert_eq!(
-            shader.set_storage_texture(ctx, "target", &matching_rt),
+            shader.set_storage_texture(ctx, target, &matching_rt),
             Err(ComputeShaderError::InvalidShaderHandle)
         );
     });
+}
+
+/// The errors of the registries reach a script as the same error with the same
+/// message.
+#[test]
+fn registry_errors_keep_their_message() {
+    use acacia_gpu::TextureFormat;
+    use acacia_gpu::compute_buffer::ComputeDataError;
+    use acacia_gpu::compute_shader::{ComputeInputError as Input, ComputeQueueError as Queue};
+
+    use crate::ComputeBufferError;
+
+    let name = || named("values");
+    let inputs = [
+        Input::InvalidShaderHandle,
+        Input::InputNotFound { name: name() },
+        Input::ForeignInput,
+        Input::InputTypeMismatch {
+            name: name(),
+            expected: "a storage buffer",
+        },
+        Input::NonFiniteValue { name: name() },
+        Input::InvalidBuffer { name: name() },
+        Input::NilTexture { name: name() },
+        Input::StorageFormatMismatch {
+            name: name(),
+            expected: TextureFormat::Rgba16Float,
+            found: TextureFormat::Rgba8Unorm,
+        },
+        Input::MultisampledStorageTexture { name: name() },
+        Input::InvalidRenderTexture { name: name() },
+    ];
+    for error in inputs {
+        let message = error.to_string();
+        assert_eq!(ComputeShaderError::from(error).to_string(), message);
+    }
+    let queue = [
+        Queue::InvalidShaderHandle,
+        Queue::KernelNotFound { name: name() },
+        Queue::ForeignKernel,
+        Queue::EmptyGroupCount,
+        Queue::InputNotSet { name: name() },
+        Queue::InvalidIndirectBuffer,
+        Queue::MisalignedIndirectOffset { offset: 2 },
+        Queue::IndirectArgumentsOutOfRange { offset: 4, size: 12 },
+    ];
+    for error in queue {
+        let message = error.to_string();
+        assert_eq!(ComputeShaderError::from(error).to_string(), message);
+    }
+    for error in [
+        ComputeDataError::InvalidBufferHandle,
+        ComputeDataError::DataLengthMismatch { expected: 4, found: 3 },
+    ] {
+        let message = error.to_string();
+        assert_eq!(ComputeBufferError::from(error).to_string(), message);
+    }
 }

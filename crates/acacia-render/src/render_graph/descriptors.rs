@@ -2,10 +2,12 @@ use std::ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign, Not};
 
 use acacia_app::RenderLayerMask;
 use acacia_core::{AssetId, Color};
-use acacia_gpu::TextureFormat;
+use acacia_gpu::engine::{ComputeShaderRef, compute_kernel_to_parts};
+use acacia_gpu::{ComputeKernel, TextureFormat};
 use glam::Mat4;
 
 use crate::culling::CullingResults;
+use crate::error::RenderGraphError;
 use crate::material::MaterialPassTag;
 
 use super::handles::RenderTextureHandle;
@@ -732,23 +734,53 @@ impl DrawMeshDesc {
 /// Descriptor for dispatching a compute shader kernel inside a compute pass.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ComputeDispatchDesc {
-    shader: u64,
-    kernel: String,
+    pub(crate) shader: u64,
+    kernel: ComputeKernel,
     groups_x: u32,
     groups_y: u32,
     groups_z: u32,
 }
 
 impl ComputeDispatchDesc {
-    /// Create a compute dispatch for `shader` and entry-point `kernel` over `(groups_x, groups_y, groups_z)`.
-    pub fn new(shader: u64, kernel: impl Into<String>, groups_x: u32, groups_y: u32, groups_z: u32) -> Self {
+    /// Create a dispatch of `kernel`, a kernel of `shader`, over
+    /// `(groups_x, groups_y, groups_z)` workgroups.
+    pub fn new(
+        shader: &impl ComputeShaderRef,
+        kernel: ComputeKernel,
+        groups_x: u32,
+        groups_y: u32,
+        groups_z: u32,
+    ) -> Self {
+        Self::from_bits(shader.compute_shader_bits(), kernel, [groups_x, groups_y, groups_z])
+    }
+
+    pub(crate) const fn from_bits(shader: u64, kernel: ComputeKernel, groups: [u32; 3]) -> Self {
+        let [groups_x, groups_y, groups_z] = groups;
         Self {
             shader,
-            kernel: kernel.into(),
+            kernel,
             groups_x,
             groups_y,
             groups_z,
         }
+    }
+
+    /// Why this dispatch cannot run in any pass, if it cannot.
+    pub(crate) fn check(&self) -> Result<(), RenderGraphError> {
+        if self.shader == 0 {
+            return Err(RenderGraphError::InvalidHandle);
+        }
+        if compute_kernel_to_parts(self.kernel).0 != self.shader {
+            return Err(RenderGraphError::ForeignKernel);
+        }
+        if self.groups_x == 0 || self.groups_y == 0 || self.groups_z == 0 {
+            return Err(RenderGraphError::InvalidWorkgroups {
+                x: self.groups_x,
+                y: self.groups_y,
+                z: self.groups_z,
+            });
+        }
+        Ok(())
     }
 
     /// Override workgroup count along X.
@@ -772,12 +804,8 @@ impl ComputeDispatchDesc {
         self
     }
 
-    pub fn shader(&self) -> u64 {
-        self.shader
-    }
-
-    pub fn kernel(&self) -> &str {
-        &self.kernel
+    pub fn kernel(&self) -> ComputeKernel {
+        self.kernel
     }
 
     pub fn groups_x(&self) -> u32 {

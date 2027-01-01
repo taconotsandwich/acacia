@@ -803,8 +803,8 @@ package = "acacia-rendering"
 returns = "StatusCode"
 params = [
     { name = "shader_handle", type = "u64" },
-    { name = "kernel_ptr", type = "*const u8" },
-    { name = "kernel_len", type = "i32" },
+    { name = "kernel_shader", type = "u64" },
+    { name = "kernel_slot", type = "u32" },
     { name = "groups_x", type = "u32" },
     { name = "groups_y", type = "u32" },
     { name = "groups_z", type = "u32" },
