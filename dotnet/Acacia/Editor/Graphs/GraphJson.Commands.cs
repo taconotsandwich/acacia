@@ -28,42 +28,42 @@ internal static partial class GraphJson
                     body.GetProperty("elements").Deserialize<IReadOnlyList<GraphElementId>>(options)!
                 ),
                 "MoveNodes" => new GraphCommand.MoveNodes(
-                    body.GetProperty("positions").Deserialize<Dictionary<NodeId, Vector2>>(options)!
+                    body.GetProperty("positions").Deserialize<Dictionary<GraphNodeId, Vector2>>(options)!
                 ),
                 "ResizeNode" => new GraphCommand.ResizeNode(
-                    NodeId.Parse(body.GetProperty("node").GetString() ?? string.Empty),
+                    GraphNodeId.Parse(body.GetProperty("node").GetString() ?? string.Empty),
                     ReadNullable<Vector2>(body, "size", options)
                 ),
                 "SetNodeProperty" => new GraphCommand.SetNodeProperty(
-                    NodeId.Parse(body.GetProperty("node").GetString() ?? string.Empty),
+                    GraphNodeId.Parse(body.GetProperty("node").GetString() ?? string.Empty),
                     body.GetProperty("property").GetString() ?? string.Empty,
                     ReadNullableRef<GraphValue>(body, "value", options)
                 ),
                 "SetNodeParent" => new GraphCommand.SetNodeParent(
-                    NodeId.Parse(body.GetProperty("node").GetString() ?? string.Empty),
-                    ReadNullable<NodeId>(body, "parent", options),
+                    GraphNodeId.Parse(body.GetProperty("node").GetString() ?? string.Empty),
+                    ReadNullable<GraphNodeId>(body, "parent", options),
                     ReadNullable<int>(body, "order", options)
                 ),
                 "ReorderChildren" => new GraphCommand.ReorderChildren(
-                    NodeId.Parse(body.GetProperty("parent").GetString() ?? string.Empty),
-                    body.GetProperty("children").Deserialize<IReadOnlyList<NodeId>>(options)!
+                    GraphNodeId.Parse(body.GetProperty("parent").GetString() ?? string.Empty),
+                    body.GetProperty("children").Deserialize<IReadOnlyList<GraphNodeId>>(options)!
                 ),
                 "CreatePort" => new GraphCommand.CreatePort(
-                    NodeId.Parse(body.GetProperty("node").GetString() ?? string.Empty),
+                    GraphNodeId.Parse(body.GetProperty("node").GetString() ?? string.Empty),
                     body.GetProperty("port").Deserialize<GraphPort>(options)!
                 ),
                 "RemovePort" => new GraphCommand.RemovePort(
-                    NodeId.Parse(body.GetProperty("node").GetString() ?? string.Empty),
-                    PortId.Parse(body.GetProperty("port").GetString() ?? string.Empty)
+                    GraphNodeId.Parse(body.GetProperty("node").GetString() ?? string.Empty),
+                    GraphPortId.Parse(body.GetProperty("port").GetString() ?? string.Empty)
                 ),
                 "ReorderPort" => new GraphCommand.ReorderPort(
-                    NodeId.Parse(body.GetProperty("node").GetString() ?? string.Empty),
-                    PortId.Parse(body.GetProperty("port").GetString() ?? string.Empty),
+                    GraphNodeId.Parse(body.GetProperty("node").GetString() ?? string.Empty),
+                    GraphPortId.Parse(body.GetProperty("port").GetString() ?? string.Empty),
                     body.GetProperty("order").GetInt32()
                 ),
                 "SetPortDefault" => new GraphCommand.SetPortDefault(
-                    NodeId.Parse(body.GetProperty("node").GetString() ?? string.Empty),
-                    PortId.Parse(body.GetProperty("port").GetString() ?? string.Empty),
+                    GraphNodeId.Parse(body.GetProperty("node").GetString() ?? string.Empty),
+                    GraphPortId.Parse(body.GetProperty("port").GetString() ?? string.Empty),
                     ReadNullableRef<GraphValue>(body, "value", options)
                 ),
                 "Connect" => new GraphCommand.Connect(body.GetProperty("edge").Deserialize<GraphEdge>(options)!),
@@ -71,10 +71,10 @@ internal static partial class GraphJson
                     body.GetProperty("edge").Deserialize<GraphEdge>(options)!
                 ),
                 "Disconnect" => new GraphCommand.Disconnect(
-                    EdgeId.Parse(body.GetProperty("edge").GetString() ?? string.Empty)
+                    GraphEdgeId.Parse(body.GetProperty("edge").GetString() ?? string.Empty)
                 ),
                 "SetEdgeProperty" => new GraphCommand.SetEdgeProperty(
-                    EdgeId.Parse(body.GetProperty("edge").GetString() ?? string.Empty),
+                    GraphEdgeId.Parse(body.GetProperty("edge").GetString() ?? string.Empty),
                     body.GetProperty("property").GetString() ?? string.Empty,
                     ReadNullableRef<GraphValue>(body, "value", options)
                 ),
@@ -82,15 +82,15 @@ internal static partial class GraphJson
                     body.GetProperty("variable").Deserialize<GraphVariable>(options)!
                 ),
                 "RenameVariable" => new GraphCommand.RenameVariable(
-                    VariableId.Parse(body.GetProperty("variable").GetString() ?? string.Empty),
+                    GraphVariableId.Parse(body.GetProperty("variable").GetString() ?? string.Empty),
                     body.GetProperty("name").GetString() ?? string.Empty
                 ),
                 "SetVariableDefault" => new GraphCommand.SetVariableDefault(
-                    VariableId.Parse(body.GetProperty("variable").GetString() ?? string.Empty),
+                    GraphVariableId.Parse(body.GetProperty("variable").GetString() ?? string.Empty),
                     ReadNullableRef<GraphValue>(body, "value", options)
                 ),
                 "DeleteVariable" => new GraphCommand.DeleteVariable(
-                    VariableId.Parse(body.GetProperty("variable").GetString() ?? string.Empty)
+                    GraphVariableId.Parse(body.GetProperty("variable").GetString() ?? string.Empty)
                 ),
                 "SetGraphSetting" => new GraphCommand.SetGraphSetting(
                     body.GetProperty("setting").GetString() ?? string.Empty,
@@ -100,35 +100,35 @@ internal static partial class GraphJson
                     body.GetProperty("group").Deserialize<GraphGroup>(options)!
                 ),
                 "MoveIntoGroup" => new GraphCommand.MoveIntoGroup(
-                    GroupId.Parse(body.GetProperty("group").GetString() ?? string.Empty),
-                    body.GetProperty("nodes").Deserialize<IReadOnlyList<NodeId>>(options)!
+                    GraphGroupId.Parse(body.GetProperty("group").GetString() ?? string.Empty),
+                    body.GetProperty("nodes").Deserialize<IReadOnlyList<GraphNodeId>>(options)!
                 ),
                 "RemoveFromGroup" => new GraphCommand.RemoveFromGroup(
-                    GroupId.Parse(body.GetProperty("group").GetString() ?? string.Empty),
-                    body.GetProperty("nodes").Deserialize<IReadOnlyList<NodeId>>(options)!
+                    GraphGroupId.Parse(body.GetProperty("group").GetString() ?? string.Empty),
+                    body.GetProperty("nodes").Deserialize<IReadOnlyList<GraphNodeId>>(options)!
                 ),
                 "SetGroupBounds" => new GraphCommand.SetGroupBounds(
-                    GroupId.Parse(body.GetProperty("group").GetString() ?? string.Empty),
+                    GraphGroupId.Parse(body.GetProperty("group").GetString() ?? string.Empty),
                     body.GetProperty("bounds").Deserialize<Rect>(options)
                 ),
                 "CreateNote" => new GraphCommand.CreateNote(body.GetProperty("note").Deserialize<GraphNote>(options)!),
                 "EditNote" => new GraphCommand.EditNote(
-                    NoteId.Parse(body.GetProperty("note").GetString() ?? string.Empty),
+                    GraphNoteId.Parse(body.GetProperty("note").GetString() ?? string.Empty),
                     ReadNullableString(body, "title"),
                     body.GetProperty("text").GetString() ?? string.Empty
                 ),
                 "MoveNote" => new GraphCommand.MoveNote(
-                    NoteId.Parse(body.GetProperty("note").GetString() ?? string.Empty),
+                    GraphNoteId.Parse(body.GetProperty("note").GetString() ?? string.Empty),
                     body.GetProperty("position").Deserialize<Vector2>(options)
                 ),
                 "ResizeNote" => new GraphCommand.ResizeNote(
-                    NoteId.Parse(body.GetProperty("note").GetString() ?? string.Empty),
+                    GraphNoteId.Parse(body.GetProperty("note").GetString() ?? string.Empty),
                     body.GetProperty("size").Deserialize<Vector2>(options)
                 ),
                 "PasteFragment" => new GraphCommand.PasteFragment(
                     body.GetProperty("fragment").Deserialize<GraphFragment>(options)!,
                     body.GetProperty("offset").Deserialize<Vector2>(options),
-                    ReadNullable<NodeId>(body, "parent", options)
+                    ReadNullable<GraphNodeId>(body, "parent", options)
                 ),
                 _ => throw new JsonException($"Unknown GraphCommand variant '{variant}'."),
             };

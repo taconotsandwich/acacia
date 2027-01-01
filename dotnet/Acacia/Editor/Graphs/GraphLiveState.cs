@@ -1,3 +1,5 @@
+using Acacia.Engine;
+
 namespace Acacia.Editor.Graphs;
 
 public sealed record GraphLiveState
@@ -8,9 +10,9 @@ public sealed record GraphLiveState
 
     public IReadOnlyList<GraphLiveTarget> Targets { get; init; } = Array.Empty<GraphLiveTarget>();
 
-    public Guid? Target { get; init; }
+    public NodeId? Target { get; init; }
 
-    public Guid? PinnedTarget { get; init; }
+    public NodeId? PinnedTarget { get; init; }
 
     public bool Stale { get; init; }
 
@@ -18,11 +20,11 @@ public sealed record GraphLiveState
 
     public ulong? AuthoredRevision { get; init; }
 
-    public IReadOnlyDictionary<NodeId, GraphNodeLiveState> Nodes { get; init; } =
-        new Dictionary<NodeId, GraphNodeLiveState>();
+    public IReadOnlyDictionary<GraphNodeId, GraphNodeLiveState> Nodes { get; init; } =
+        new Dictionary<GraphNodeId, GraphNodeLiveState>();
 
-    public IReadOnlyDictionary<EdgeId, GraphEdgeLiveState> Edges { get; init; } =
-        new Dictionary<EdgeId, GraphEdgeLiveState>();
+    public IReadOnlyDictionary<GraphEdgeId, GraphEdgeLiveState> Edges { get; init; } =
+        new Dictionary<GraphEdgeId, GraphEdgeLiveState>();
 
     public string? Diagnostic { get; init; }
 

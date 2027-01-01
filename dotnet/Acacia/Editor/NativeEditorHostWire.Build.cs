@@ -66,21 +66,24 @@ internal static partial class NativeEditorHostWire
                 : Array.Empty<BundleSizeGroup>();
         return new BundleSizeSummary(
             RequiredString(fields, "root"),
-            RequiredU64(fields, "exeBytes"),
-            OptionalU64(fields, "staticLibBytes"),
-            RequiredU64(fields, "scriptsBytes"),
-            RequiredU64(fields, "dataBytes"),
+            RequiredBytes(fields, "exeBytes"),
+            OptionalU64(fields, "staticLibBytes") is { } staticLib ? checked((long)staticLib) : null,
+            RequiredBytes(fields, "scriptsBytes"),
+            RequiredBytes(fields, "dataBytes"),
             groups,
-            RequiredU64(fields, "otherBytes"),
-            RequiredU64(fields, "totalBytes")
+            RequiredBytes(fields, "otherBytes"),
+            RequiredBytes(fields, "totalBytes")
         );
     }
 
     private static BundleSizeGroup BundleSizeGroupValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();
-        return new BundleSizeGroup(RequiredString(fields, "name"), RequiredU64(fields, "bytes"));
+        return new BundleSizeGroup(RequiredString(fields, "name"), RequiredBytes(fields, "bytes"));
     }
+
+    private static long RequiredBytes(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
+        checked((long)RequiredU64(fields, name));
 
     private static TimeSpan RequiredDurationMillis(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name)
     {

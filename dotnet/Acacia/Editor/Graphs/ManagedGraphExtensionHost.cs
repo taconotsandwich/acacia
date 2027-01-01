@@ -85,7 +85,7 @@ internal sealed class ManagedGraphExtensionHost
         {
             try
             {
-                var schema = entry.Create().Schema();
+                var schema = entry.Create().CallSchema();
                 if (!string.Equals(schema.Domain, entry.Domain, StringComparison.Ordinal))
                 {
                     throw new InvalidOperationException($"it describes the domain '{schema.Domain}'");
@@ -121,11 +121,11 @@ internal sealed class ManagedGraphExtensionHost
         var decisions = new List<ConnectionDecision>(proposals.GetArrayLength());
         foreach (var proposal in proposals.EnumerateArray())
         {
-            var outputId = PortId.Parse(proposal.GetProperty("output").GetString() ?? string.Empty);
-            var inputId = PortId.Parse(proposal.GetProperty("input").GetString() ?? string.Empty);
+            var outputId = GraphPortId.Parse(proposal.GetProperty("output").GetString() ?? string.Empty);
+            var inputId = GraphPortId.Parse(proposal.GetProperty("input").GetString() ?? string.Empty);
             var output = ResolveEnd(graph, outputId);
             var input = ResolveEnd(graph, inputId);
-            decisions.Add(provider.ConnectionPolicy(graph, output, input));
+            decisions.Add(provider.CallConnectionPolicy(graph, output, input));
         }
 
         return GraphJson.Serialize(decisions);
@@ -136,7 +136,7 @@ internal sealed class ManagedGraphExtensionHost
         var provider = CreateSchemaProvider(RequireDomain(arguments));
         var graph = GraphJson.Deserialize<GraphDocument>(arguments.GetProperty("graph"));
         var diagnostics = new GraphDiagnostics();
-        provider.Validate(graph, diagnostics);
+        provider.CallValidate(graph, diagnostics);
         return GraphJson.Serialize(diagnostics);
     }
 
@@ -154,7 +154,7 @@ internal sealed class ManagedGraphExtensionHost
             .EnumerateArray()
             .Select(item => item.GetString() ?? string.Empty)
             .ToArray();
-        var choices = provider.PropertyChoices(source, filter, files);
+        var choices = provider.CallPropertyChoices(source, filter, files);
         return GraphJson.Serialize(choices);
     }
 
@@ -162,7 +162,7 @@ internal sealed class ManagedGraphExtensionHost
     {
         var provider = CreateSchemaProvider(RequireDomain(arguments));
         var graph = GraphJson.Deserialize<GraphDocument>(arguments.GetProperty("graph"));
-        var descriptor = provider.SubgraphDescriptor(graph);
+        var descriptor = provider.CallSubgraphDescriptor(graph);
         return descriptor is null ? "null" : GraphJson.Serialize(descriptor);
     }
 
@@ -171,7 +171,7 @@ internal sealed class ManagedGraphExtensionHost
         var provider = CreateSchemaProvider(RequireDomain(arguments));
         var graph = GraphJson.Deserialize<GraphDocument>(arguments.GetProperty("graph"));
         var target = GraphJson.Deserialize<GraphContextTarget>(arguments.GetProperty("target"));
-        var actions = provider.ContextActions(graph, target);
+        var actions = provider.CallContextActions(graph, target);
         return GraphJson.Serialize(actions);
     }
 
@@ -182,7 +182,7 @@ internal sealed class ManagedGraphExtensionHost
         var action = arguments.GetProperty("action").GetString()
             ?? throw new InvalidOperationException("Missing context action.");
         var target = GraphJson.Deserialize<GraphContextTarget>(arguments.GetProperty("target"));
-        var outcome = provider.ExecuteContextAction(graph, action, target);
+        var outcome = provider.CallExecuteContextAction(graph, action, target);
         return GraphJson.Serialize(outcome);
     }
 
@@ -194,7 +194,7 @@ internal sealed class ManagedGraphExtensionHost
             arguments.TryGetProperty("query", out var queryProp) && queryProp.ValueKind == JsonValueKind.String
                 ? queryProp.GetString() ?? string.Empty
                 : string.Empty;
-        var entries = provider.SearchEntries(graph, query);
+        var entries = provider.CallSearchEntries(graph, query);
         return GraphJson.Serialize(entries);
     }
 
@@ -207,12 +207,7 @@ internal sealed class ManagedGraphExtensionHost
             try
             {
                 var adapter = entry.Create();
-                if (!string.Equals(adapter.GraphDomain, entry.Domain, StringComparison.Ordinal))
-                {
-                    throw new InvalidOperationException($"it describes the domain '{adapter.GraphDomain}'");
-                }
-
-                var inspectionDomain = adapter.InspectionDomain.Trim();
+                var inspectionDomain = adapter.CallInspectionDomain().Trim();
                 if (inspectionDomain.Length == 0)
                 {
                     throw new InvalidOperationException("its inspection domain is empty");
@@ -253,7 +248,10 @@ internal sealed class ManagedGraphExtensionHost
         var document = GraphJson.Deserialize<GraphDocument>(arguments.GetProperty("document"));
         var snapshot = GraphJson.Deserialize<GraphLiveSnapshot>(arguments.GetProperty("snapshot"));
         var adapter = entry.Create();
-        var reading = adapter.MapSnapshot(new GraphLiveContext { AssetId = assetId, Document = document }, snapshot);
+        var reading = adapter.CallMapSnapshot(
+            new GraphLiveContext { AssetId = assetId, Document = document },
+            snapshot
+        );
         return GraphJson.Serialize(reading);
     }
 
@@ -265,12 +263,7 @@ internal sealed class ManagedGraphExtensionHost
         {
             try
             {
-                var provider = entry.Create();
-                if (!string.Equals(provider.GraphDomain, entry.Domain, StringComparison.Ordinal))
-                {
-                    throw new InvalidOperationException($"it describes the domain '{provider.GraphDomain}'");
-                }
-
+                _ = entry.Create();
                 providers.Add(entry.Domain);
             }
             catch (Exception error)
@@ -308,7 +301,7 @@ internal sealed class ManagedGraphExtensionHost
         try
         {
             var provider = entry.Create();
-            var answer = provider.Preview(request)
+            var answer = provider.CallPreview(request)
                 ?? throw new InvalidOperationException("Graph node preview provider returned null.");
             return GraphJson.Serialize(answer);
         }
@@ -350,7 +343,7 @@ internal sealed class ManagedGraphExtensionHost
         throw new InvalidOperationException("Missing graph domain argument.");
     }
 
-    private static ConnectionEnd ResolveEnd(GraphDocument graph, PortId portId)
+    private static ConnectionEnd ResolveEnd(GraphDocument graph, GraphPortId portId)
     {
         var resolved = graph.Port(portId)
             ?? throw new InvalidOperationException($"Graph port '{portId}' was not found in document.");

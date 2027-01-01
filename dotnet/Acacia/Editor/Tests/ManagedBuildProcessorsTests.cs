@@ -200,15 +200,15 @@ public sealed class ManagedBuildProcessorsTests
             Assert.Equal(TimeSpan.FromMilliseconds(950.5), stage.Duration);
             var size = Assert.IsType<BundleSizeSummary>(report.BundleSize);
             Assert.Equal("artifacts/player", size.Root);
-            Assert.Equal(4096UL, size.ExeBytes);
-            Assert.Equal(256UL, size.StaticLibBytes);
-            Assert.Equal(2048UL, size.ScriptsBytes);
-            Assert.Equal(1024UL, size.DataBytes);
+            Assert.Equal(4096L, size.ExeBytes);
+            Assert.Equal(256L, size.StaticLibBytes);
+            Assert.Equal(2048L, size.ScriptsBytes);
+            Assert.Equal(1024L, size.DataBytes);
             var group = Assert.Single(size.Groups);
             Assert.Equal("groups/default.group", group.Name);
-            Assert.Equal(512UL, group.Bytes);
-            Assert.Equal(128UL, size.OtherBytes);
-            Assert.Equal(7552UL, size.TotalBytes);
+            Assert.Equal(512L, group.Bytes);
+            Assert.Equal(128L, size.OtherBytes);
+            Assert.Equal(7552L, size.TotalBytes);
         }
     }
 

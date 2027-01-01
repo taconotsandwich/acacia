@@ -10,7 +10,7 @@ public sealed record GraphActionOutcome
 
     public AssetId? OpenAsset { get; init; }
 
-    public (GraphId Graph, NodeId Node)? RevealNode { get; init; }
+    public (GraphId Graph, GraphNodeId Node)? RevealNode { get; init; }
 
     public string? Message { get; init; }
 
@@ -28,7 +28,7 @@ public sealed record GraphActionOutcome
 
     public GraphActionOutcome WithOpenAsset(AssetId assetId) => this with { OpenAsset = assetId };
 
-    public GraphActionOutcome WithRevealNode(GraphId graphId, NodeId nodeId) =>
+    public GraphActionOutcome WithRevealNode(GraphId graphId, GraphNodeId nodeId) =>
         this with
         {
             RevealNode = (graphId, nodeId),

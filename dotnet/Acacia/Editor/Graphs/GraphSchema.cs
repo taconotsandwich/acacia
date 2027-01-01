@@ -4,7 +4,7 @@ public sealed record GraphSchema
 {
     public string Domain { get; init; } = string.Empty;
 
-    public uint Version { get; init; }
+    public int Version { get; init; }
 
     public GraphCapabilities Capabilities { get; init; }
 

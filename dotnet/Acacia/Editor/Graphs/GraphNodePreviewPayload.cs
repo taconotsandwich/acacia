@@ -6,7 +6,7 @@ public abstract record GraphNodePreviewPayload
 
     public sealed record Pending : GraphNodePreviewPayload;
 
-    public sealed record Rgba8(uint Width, uint Height, byte[] Pixels) : GraphNodePreviewPayload;
+    public sealed record Rgba8(int Width, int Height, byte[] Pixels) : GraphNodePreviewPayload;
 
     public sealed record Summary(string Text, string Detail) : GraphNodePreviewPayload;
 

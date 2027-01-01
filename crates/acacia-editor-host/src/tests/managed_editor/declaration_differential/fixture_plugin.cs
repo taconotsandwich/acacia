@@ -140,7 +140,7 @@ public sealed class FixturePreviewProvider : AssetPreviewProvider
 [GraphSchema("acacia.editor_host_fixture.graph")]
 public sealed class FixtureGraphSchema : GraphSchemaProvider
 {
-    public override GraphSchema Schema() =>
+    protected override GraphSchema Schema() =>
         new()
         {
             Domain = "acacia.editor_host_fixture.graph",
@@ -167,7 +167,7 @@ public sealed class FixtureGraphSchema : GraphSchemaProvider
             ],
         };
 
-    public override IReadOnlyList<GraphContextAction> ContextActions(
+    protected override IReadOnlyList<GraphContextAction> ContextActions(
         GraphDocument graph,
         GraphContextTarget target
     ) =>
@@ -181,7 +181,7 @@ public sealed class FixtureGraphSchema : GraphSchemaProvider
             },
         ];
 
-    public override GraphActionOutcome ExecuteContextAction(
+    protected override GraphActionOutcome ExecuteContextAction(
         GraphDocument graph,
         string actionId,
         GraphContextTarget target
@@ -190,7 +190,7 @@ public sealed class FixtureGraphSchema : GraphSchemaProvider
             ? new GraphActionOutcome().WithMessage("managed-pong")
             : base.ExecuteContextAction(graph, actionId, target);
 
-    public override IReadOnlyList<NodeKindDescriptor> SearchEntries(GraphDocument graph, string query) =>
+    protected override IReadOnlyList<NodeKindDescriptor> SearchEntries(GraphDocument graph, string query) =>
         query.Contains("dyn", StringComparison.OrdinalIgnoreCase)
             ?
             [
@@ -209,11 +209,9 @@ public sealed class FixtureGraphSchema : GraphSchemaProvider
 [GraphLiveAdapter("acacia.editor_host_fixture.graph")]
 public sealed class FixtureGraphLiveAdapter : GraphLiveAdapter
 {
-    public override string GraphDomain => "acacia.editor_host_fixture.graph";
+    protected override string InspectionDomain => "acacia.editor_host_fixture.live";
 
-    public override string InspectionDomain => "acacia.editor_host_fixture.live";
-
-    public override GraphLiveReading MapSnapshot(GraphLiveContext context, GraphLiveSnapshot snapshot)
+    protected override GraphLiveReading MapSnapshot(GraphLiveContext context, GraphLiveSnapshot snapshot)
     {
         var targets = new List<GraphLiveTargetReading>(snapshot.Records.Count);
         foreach (var record in snapshot.Records)
@@ -251,9 +249,7 @@ public sealed class FixtureGraphLiveAdapter : GraphLiveAdapter
 [GraphNodePreviewProvider("acacia.editor_host_fixture.graph")]
 public sealed class FixtureGraphNodePreviewProvider : GraphNodePreviewProvider
 {
-    public override string GraphDomain => "acacia.editor_host_fixture.graph";
-
-    public override GraphNodePreviewAnswer Preview(GraphNodePreviewRequest request) =>
+    protected override GraphNodePreviewAnswer Preview(GraphNodePreviewRequest request) =>
         new()
         {
             Node = request.Node,

@@ -2,7 +2,7 @@ namespace Acacia.Editor.Graphs;
 
 public sealed record GraphEditOutcome
 {
-    public string TransactionId { get; init; } = string.Empty;
+    public GraphTransactionId TransactionId { get; init; }
 
     public ulong Revision { get; init; }
 

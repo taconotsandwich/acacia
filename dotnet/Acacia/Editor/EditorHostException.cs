@@ -1,7 +1,10 @@
 namespace Acacia.Editor;
 
-/// <summary>Thrown when the editor host rejects a request with an <see cref="EditorHostErrorKind"/>.</summary>
-public sealed class EditorHostException : InvalidOperationException
+/// <summary>
+/// Thrown when the editor cannot do what an editor script asked of it. Every editor exception derives
+/// from this one.
+/// </summary>
+public class EditorHostException : InvalidOperationException
 {
     public EditorHostException(EditorHostErrorKind kind, string message)
         : base(message)

@@ -260,7 +260,7 @@ internal sealed class Terrain3DSculptTool : EditorTool
             float height = (float)fields["height"].AsF64();
             return new TerrainHit(position, normal, distance, height);
         }
-        catch (EditorHostException)
+        catch (EditorHostException error) when (error is not EditorBridgeUnavailableException)
         {
             return null;
         }
@@ -313,11 +313,6 @@ internal sealed class Terrain3DSculptTool : EditorTool
             }
 
             return true;
-        }
-        catch (EditorHostException ex)
-        {
-            EditorReports.Warn(ex.Message);
-            return false;
         }
         catch (InvalidOperationException ex)
         {

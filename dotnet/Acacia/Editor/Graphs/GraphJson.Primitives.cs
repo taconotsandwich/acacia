@@ -45,65 +45,72 @@ internal static partial class GraphJson
 
     private sealed class GraphIdConverter : UuidStructConverter<GraphId>
     {
-        protected override GraphId FromGuid(Guid value) => GraphId.FromUuid(value);
+        protected override GraphId FromGuid(Guid value) => new(value);
 
         protected override Guid ToGuid(GraphId value) => value.Value;
     }
 
+    private sealed class GraphNodeIdConverter : UuidStructConverter<GraphNodeId>
+    {
+        protected override GraphNodeId FromGuid(Guid value) => new(value);
+
+        protected override Guid ToGuid(GraphNodeId value) => value.Value;
+    }
+
     private sealed class NodeIdConverter : UuidStructConverter<NodeId>
     {
-        protected override NodeId FromGuid(Guid value) => NodeId.FromUuid(value);
+        protected override NodeId FromGuid(Guid value) => new(value);
 
         protected override Guid ToGuid(NodeId value) => value.Value;
     }
 
-    private sealed class PortIdConverter : UuidStructConverter<PortId>
+    private sealed class GraphPortIdConverter : UuidStructConverter<GraphPortId>
     {
-        protected override PortId FromGuid(Guid value) => PortId.FromUuid(value);
+        protected override GraphPortId FromGuid(Guid value) => new(value);
 
-        protected override Guid ToGuid(PortId value) => value.Value;
+        protected override Guid ToGuid(GraphPortId value) => value.Value;
     }
 
-    private sealed class EdgeIdConverter : UuidStructConverter<EdgeId>
+    private sealed class GraphEdgeIdConverter : UuidStructConverter<GraphEdgeId>
     {
-        protected override EdgeId FromGuid(Guid value) => EdgeId.FromUuid(value);
+        protected override GraphEdgeId FromGuid(Guid value) => new(value);
 
-        protected override Guid ToGuid(EdgeId value) => value.Value;
+        protected override Guid ToGuid(GraphEdgeId value) => value.Value;
     }
 
-    private sealed class VariableIdConverter : UuidStructConverter<VariableId>
+    private sealed class GraphVariableIdConverter : UuidStructConverter<GraphVariableId>
     {
-        protected override VariableId FromGuid(Guid value) => VariableId.FromUuid(value);
+        protected override GraphVariableId FromGuid(Guid value) => new(value);
 
-        protected override Guid ToGuid(VariableId value) => value.Value;
+        protected override Guid ToGuid(GraphVariableId value) => value.Value;
     }
 
-    private sealed class GroupIdConverter : UuidStructConverter<GroupId>
+    private sealed class GraphGroupIdConverter : UuidStructConverter<GraphGroupId>
     {
-        protected override GroupId FromGuid(Guid value) => GroupId.FromUuid(value);
+        protected override GraphGroupId FromGuid(Guid value) => new(value);
 
-        protected override Guid ToGuid(GroupId value) => value.Value;
+        protected override Guid ToGuid(GraphGroupId value) => value.Value;
     }
 
-    private sealed class NoteIdConverter : UuidStructConverter<NoteId>
+    private sealed class GraphNoteIdConverter : UuidStructConverter<GraphNoteId>
     {
-        protected override NoteId FromGuid(Guid value) => NoteId.FromUuid(value);
+        protected override GraphNoteId FromGuid(Guid value) => new(value);
 
-        protected override Guid ToGuid(NoteId value) => value.Value;
+        protected override Guid ToGuid(GraphNoteId value) => value.Value;
     }
 
-    private sealed class TransactionIdConverter : UuidStructConverter<TransactionId>
+    private sealed class GraphTransactionIdConverter : UuidStructConverter<GraphTransactionId>
     {
-        protected override TransactionId FromGuid(Guid value) => TransactionId.FromUuid(value);
+        protected override GraphTransactionId FromGuid(Guid value) => new(value);
 
-        protected override Guid ToGuid(TransactionId value) => value.Value;
+        protected override Guid ToGuid(GraphTransactionId value) => value.Value;
     }
 
     private sealed class GraphSessionIdConverter : UuidStructConverter<GraphSessionId>
     {
-        protected override GraphSessionId FromGuid(Guid value) => GraphSessionId.FromUuid(value);
+        protected override GraphSessionId FromGuid(Guid value) => new(value);
 
-        protected override Guid ToGuid(GraphSessionId value) => value.AsUuid();
+        protected override Guid ToGuid(GraphSessionId value) => value.Value;
     }
 
     private sealed class AssetIdConverter : JsonConverter<AssetId>

@@ -6,7 +6,7 @@ namespace Acacia.Editor.Tests;
 [GraphSchema("acacia.test.graph")]
 internal sealed class DeclaredGraphSchemaProvider : GraphSchemaProvider
 {
-    public override GraphSchema Schema() =>
+    protected override GraphSchema Schema() =>
         new()
         {
             Domain = "acacia.test.graph",
@@ -31,15 +31,15 @@ internal sealed class DeclaredGraphSchemaProvider : GraphSchemaProvider
             ],
         };
 
-    public override void Validate(GraphDocument graph, GraphDiagnostics diagnostics)
+    protected override void Validate(GraphDocument graph, GraphDiagnostics diagnostics)
     {
         if (graph.Nodes.Count == 0)
         {
-            diagnostics.Push(GraphDiagnostic.Warning("test.empty", "Graph has no nodes."));
+            diagnostics.Add(GraphDiagnostic.Warning("test.empty", "Graph has no nodes."));
         }
     }
 
-    public override IReadOnlyList<GraphChoice> PropertyChoices(
+    protected override IReadOnlyList<GraphChoice> PropertyChoices(
         string source,
         string? filter,
         IReadOnlyList<string> files
@@ -48,7 +48,7 @@ internal sealed class DeclaredGraphSchemaProvider : GraphSchemaProvider
             ? [new GraphChoice { Value = filter ?? "default", Label = $"Choice ({files.Count})" }]
             : base.PropertyChoices(source, filter, files);
 
-    public override GraphSubgraphDescriptor? SubgraphDescriptor(GraphDocument subgraph) =>
+    protected override GraphSubgraphDescriptor? SubgraphDescriptor(GraphDocument subgraph) =>
         new()
         {
             AssetId = new AssetId(subgraph.Id.Value),
@@ -65,7 +65,10 @@ internal sealed class DeclaredGraphSchemaProvider : GraphSchemaProvider
             ],
         };
 
-    public override IReadOnlyList<GraphContextAction> ContextActions(GraphDocument graph, GraphContextTarget target) =>
+    protected override IReadOnlyList<GraphContextAction> ContextActions(
+        GraphDocument graph,
+        GraphContextTarget target
+    ) =>
         [
             new GraphContextAction
             {
@@ -76,7 +79,7 @@ internal sealed class DeclaredGraphSchemaProvider : GraphSchemaProvider
             },
         ];
 
-    public override GraphActionOutcome ExecuteContextAction(
+    protected override GraphActionOutcome ExecuteContextAction(
         GraphDocument graph,
         string actionId,
         GraphContextTarget target
@@ -85,7 +88,7 @@ internal sealed class DeclaredGraphSchemaProvider : GraphSchemaProvider
             ? new GraphActionOutcome().WithMessage("pong")
             : base.ExecuteContextAction(graph, actionId, target);
 
-    public override IReadOnlyList<NodeKindDescriptor> SearchEntries(GraphDocument graph, string query) =>
+    protected override IReadOnlyList<NodeKindDescriptor> SearchEntries(GraphDocument graph, string query) =>
         query.Contains("dyn", StringComparison.OrdinalIgnoreCase)
             ?
             [

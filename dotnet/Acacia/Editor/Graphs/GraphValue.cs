@@ -8,23 +8,23 @@ public abstract record GraphValue
 
     public bool IsReference => this is Asset or Graph or Node or Variable;
 
-    public bool IsNilReference =>
+    public bool IsEmptyReference =>
         this switch
         {
-            Asset asset => asset.Value.Asset.Value == Guid.Empty,
-            Graph graph => graph.Value.IsNil,
-            Node node => node.Value.IsNil,
-            Variable variable => variable.Value.IsNil,
+            Asset asset => asset.Value.Asset.IsEmpty,
+            Graph graph => graph.Value.IsEmpty,
+            Node node => node.Value.IsEmpty,
+            Variable variable => variable.Value.IsEmpty,
             _ => false,
         };
 
     public bool IsFinite =>
         this switch
         {
-            F64 value => double.IsFinite(value.Value),
-            Vec2 value => double.IsFinite(value.X) && double.IsFinite(value.Y),
-            Vec3 value => double.IsFinite(value.X) && double.IsFinite(value.Y) && double.IsFinite(value.Z),
-            Vec4 value => double.IsFinite(value.X)
+            Double value => double.IsFinite(value.Value),
+            Vector2 value => double.IsFinite(value.X) && double.IsFinite(value.Y),
+            Vector3 value => double.IsFinite(value.X) && double.IsFinite(value.Y) && double.IsFinite(value.Z),
+            Vector4 value => double.IsFinite(value.X)
                 && double.IsFinite(value.Y)
                 && double.IsFinite(value.Z)
                 && double.IsFinite(value.W),
@@ -75,11 +75,11 @@ public abstract record GraphValue
 
     public sealed record Bool(bool Value) : GraphValue;
 
-    public sealed record I64(long Value) : GraphValue;
+    public sealed record Int64(long Value) : GraphValue;
 
-    public sealed record U64(ulong Value) : GraphValue;
+    public sealed record UInt64(ulong Value) : GraphValue;
 
-    public sealed record F64(double Value) : GraphValue;
+    public sealed record Double(double Value) : GraphValue;
 
     public sealed record String(string Value) : GraphValue;
 
@@ -87,11 +87,11 @@ public abstract record GraphValue
 
     public sealed record Flags(IReadOnlyList<string> Value) : GraphValue;
 
-    public sealed record Vec2(double X, double Y) : GraphValue;
+    public sealed record Vector2(double X, double Y) : GraphValue;
 
-    public sealed record Vec3(double X, double Y, double Z) : GraphValue;
+    public sealed record Vector3(double X, double Y, double Z) : GraphValue;
 
-    public sealed record Vec4(double X, double Y, double Z, double W) : GraphValue;
+    public sealed record Vector4(double X, double Y, double Z, double W) : GraphValue;
 
     public sealed record Color(double R, double G, double B, double A) : GraphValue;
 
@@ -101,9 +101,9 @@ public abstract record GraphValue
 
     public sealed record Graph(GraphId Value) : GraphValue;
 
-    public sealed record Node(NodeId Value) : GraphValue;
+    public sealed record Node(GraphNodeId Value) : GraphValue;
 
-    public sealed record Variable(VariableId Value) : GraphValue;
+    public sealed record Variable(GraphVariableId Value) : GraphValue;
 
     public sealed record List(GraphListValue Value) : GraphValue;
 

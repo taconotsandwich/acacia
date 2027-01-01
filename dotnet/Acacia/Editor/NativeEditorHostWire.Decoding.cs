@@ -502,7 +502,7 @@ internal static partial class NativeEditorHostWire
             RequiredF64(fields, "preRenderUs"),
             RequiredF64(fields, "renderUs"),
             RequiredF64(fields, "postRenderUs"),
-            RequiredU64(fields, "fixedUpdateIterations")
+            checked((int)RequiredU64(fields, "fixedUpdateIterations"))
         );
     }
 
@@ -526,7 +526,7 @@ internal static partial class NativeEditorHostWire
             RequiredString(fields, "name"),
             RequiredF64(fields, "startUs"),
             RequiredF64(fields, "durationUs"),
-            checked((uint)RequiredU64(fields, "depth")),
+            checked((int)RequiredU64(fields, "depth")),
             RequiredU64(fields, "threadId")
         );
     }
@@ -561,7 +561,7 @@ internal static partial class NativeEditorHostWire
         return new ProfilerFrame(
             RequiredU64(fields, "frameNumber"),
             RequiredF64(fields, "totalUs"),
-            checked((uint)RequiredU64(fields, "droppedSpans")),
+            checked((int)RequiredU64(fields, "droppedSpans")),
             PhaseTimingsValue(RequiredValue(fields, "phases")),
             RequiredList(fields, "systems").Select(SystemTimingValue).ToArray(),
             RequiredList(fields, "spans").Select(SpanRecordValue).ToArray(),

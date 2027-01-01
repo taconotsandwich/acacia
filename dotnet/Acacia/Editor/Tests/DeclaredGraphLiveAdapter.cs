@@ -5,11 +5,9 @@ namespace Acacia.Editor.Tests;
 [GraphLiveAdapter("acacia.test.graph")]
 internal sealed class DeclaredGraphLiveAdapter : GraphLiveAdapter
 {
-    public override string GraphDomain => "acacia.test.graph";
+    protected override string InspectionDomain => "acacia.test.live";
 
-    public override string InspectionDomain => "acacia.test.live";
-
-    public override GraphLiveReading MapSnapshot(GraphLiveContext context, GraphLiveSnapshot snapshot)
+    protected override GraphLiveReading MapSnapshot(GraphLiveContext context, GraphLiveSnapshot snapshot)
     {
         var targets = snapshot
             .Records.Select(record => new GraphLiveTargetReading
@@ -19,7 +17,7 @@ internal sealed class DeclaredGraphLiveAdapter : GraphLiveAdapter
                 Stale = false,
                 Nodes =
                     context.Document.Nodes.Count > 0
-                        ? new Dictionary<NodeId, GraphNodeLiveState>
+                        ? new Dictionary<GraphNodeId, GraphNodeLiveState>
                         {
                             [context.Document.Nodes[0].Id] = new GraphNodeLiveState
                             {
@@ -28,10 +26,10 @@ internal sealed class DeclaredGraphLiveAdapter : GraphLiveAdapter
                                 Value = $"payload:{record.Payload.Length}",
                             },
                         }
-                        : new Dictionary<NodeId, GraphNodeLiveState>(),
+                        : new Dictionary<GraphNodeId, GraphNodeLiveState>(),
             })
             .ToArray();
 
-        return new GraphLiveReading { AuthoredRevision = context.Document.DomainVersion, Targets = targets };
+        return new GraphLiveReading { AuthoredRevision = (ulong)context.Document.DomainVersion, Targets = targets };
     }
 }

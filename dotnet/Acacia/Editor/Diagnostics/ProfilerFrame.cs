@@ -3,7 +3,7 @@ namespace Acacia.Editor.Diagnostics;
 public sealed record ProfilerFrame(
     ulong FrameNumber,
     double TotalUs,
-    uint DroppedSpans,
+    int DroppedSpans,
     PhaseTimings Phases,
     IReadOnlyList<SystemTiming> Systems,
     IReadOnlyList<SpanRecord> Spans,

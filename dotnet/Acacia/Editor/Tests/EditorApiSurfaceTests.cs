@@ -399,8 +399,8 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal("compile_runtime", stage.Stage);
         Assert.Equal(TimeSpan.FromMilliseconds(950.5), stage.Duration);
         var size = Assert.IsType<BundleSizeSummary>(report.BundleSize);
-        Assert.Equal(256UL, size.StaticLibBytes);
-        Assert.Equal(7552UL, size.TotalBytes);
+        Assert.Equal(256L, size.StaticLibBytes);
+        Assert.Equal(7552L, size.TotalBytes);
         Assert.Equal("groups/default.group", Assert.Single(size.Groups).Name);
     }
 

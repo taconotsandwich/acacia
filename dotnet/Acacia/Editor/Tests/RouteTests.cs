@@ -421,6 +421,14 @@ public sealed class RouteTests
         Assert.True(JsonElement.DeepEquals(invocations[3], Send(requests[4])));
     }
 
+    [Fact]
+    public void A_route_failure_is_an_editor_host_exception()
+    {
+        var error = Assert.IsAssignableFrom<EditorHostException>(Record.Exception(Fail));
+        Assert.Equal(EditorHostErrorKind.State, error.Kind);
+        Assert.Equal("expected_failure", Assert.IsType<RouteException>(error).Code);
+    }
+
     // The Rust side holds its own rule to these same names, in acacia-scripting-tools.
     [Fact]
     public void A_table_takes_exactly_the_shared_route_names()

@@ -492,10 +492,10 @@ internal sealed partial class ManagedEditorWindowHost
                 }
             }
             var message = $"Editor window '{id}' failed to open: {error.Message}";
-            if (error is EditorHostException hostError)
-                throw new EditorHostException(hostError.Kind, message, hostError);
             if (error is EditorBridgeUnavailableException)
                 throw new EditorBridgeUnavailableException(message);
+            if (error is EditorHostException hostError)
+                throw new EditorHostException(hostError.Kind, message, hostError);
             throw new InvalidOperationException(message, error);
         }
     }
@@ -628,18 +628,18 @@ internal sealed partial class ManagedEditorWindowHost
         {
             value = registration.Factory();
         }
+        catch (EditorBridgeUnavailableException error)
+        {
+            throw new EditorBridgeUnavailableException(
+                $"Editor window factory for '{registration.Descriptor.Id}' failed: {error.Message}"
+            );
+        }
         catch (EditorHostException error)
         {
             throw new EditorHostException(
                 error.Kind,
                 $"Editor window factory for '{registration.Descriptor.Id}' failed: {error.Message}",
                 error
-            );
-        }
-        catch (EditorBridgeUnavailableException error)
-        {
-            throw new EditorBridgeUnavailableException(
-                $"Editor window factory for '{registration.Descriptor.Id}' failed: {error.Message}"
             );
         }
         catch (Exception error)

@@ -477,7 +477,7 @@ using Acacia.Engine;
 [GraphSchema("test.editor.authored")]
 public sealed class ReentrantPreviewSchemaProvider : GraphSchemaProvider
 {{
-    public override GraphSchema Schema() =>
+    protected override GraphSchema Schema() =>
         new()
         {{
             Domain = "test.editor.authored",
@@ -509,9 +509,7 @@ public sealed class ReentrantPreviewProvider : GraphNodePreviewProvider
 {{
     private const string MarkerPath = @"{escaped_marker}";
 
-    public override string GraphDomain => "test.editor.authored";
-
-    public override GraphNodePreviewAnswer Preview(GraphNodePreviewRequest request)
+    protected override GraphNodePreviewAnswer Preview(GraphNodePreviewRequest request)
     {{
         var session = GraphEditor.ActiveSession()
             ?? throw new InvalidOperationException("No active graph session.");

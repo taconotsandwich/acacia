@@ -4,11 +4,15 @@ public abstract class GraphSchemaProvider
 {
     protected GraphSchemaProvider() { }
 
-    public abstract GraphSchema Schema();
+    protected abstract GraphSchema Schema();
 
-    public virtual void Validate(GraphDocument graph, GraphDiagnostics diagnostics) { }
+    protected virtual void Validate(GraphDocument graph, GraphDiagnostics diagnostics) { }
 
-    public virtual ConnectionDecision ConnectionPolicy(GraphDocument graph, ConnectionEnd output, ConnectionEnd input)
+    protected virtual ConnectionDecision ConnectionPolicy(
+        GraphDocument graph,
+        ConnectionEnd output,
+        ConnectionEnd input
+    )
     {
         if (output.Node.Id == input.Node.Id)
         {
@@ -26,23 +30,52 @@ public abstract class GraphSchemaProvider
         );
     }
 
-    public virtual IReadOnlyList<GraphChoice> PropertyChoices(
+    protected virtual IReadOnlyList<GraphChoice> PropertyChoices(
         string source,
         string? filter,
         IReadOnlyList<string> files
     ) => throw new NotSupportedException($"this domain offers no choices from '{source}'");
 
-    public virtual GraphSubgraphDescriptor? SubgraphDescriptor(GraphDocument subgraph) => null;
+    protected virtual GraphSubgraphDescriptor? SubgraphDescriptor(GraphDocument subgraph) => null;
 
-    public virtual IReadOnlyList<GraphContextAction> ContextActions(GraphDocument graph, GraphContextTarget target) =>
-        Array.Empty<GraphContextAction>();
+    protected virtual IReadOnlyList<GraphContextAction> ContextActions(
+        GraphDocument graph,
+        GraphContextTarget target
+    ) => Array.Empty<GraphContextAction>();
 
-    public virtual GraphActionOutcome ExecuteContextAction(
+    protected virtual GraphActionOutcome ExecuteContextAction(
         GraphDocument graph,
         string actionId,
         GraphContextTarget target
     ) => throw new InvalidOperationException($"graph context action '{actionId}' is unknown");
 
-    public virtual IReadOnlyList<NodeKindDescriptor> SearchEntries(GraphDocument graph, string query) =>
+    protected virtual IReadOnlyList<NodeKindDescriptor> SearchEntries(GraphDocument graph, string query) =>
         Array.Empty<NodeKindDescriptor>();
+
+    internal GraphSchema CallSchema() => Schema();
+
+    internal void CallValidate(GraphDocument graph, GraphDiagnostics diagnostics) => Validate(graph, diagnostics);
+
+    internal ConnectionDecision CallConnectionPolicy(GraphDocument graph, ConnectionEnd output, ConnectionEnd input) =>
+        ConnectionPolicy(graph, output, input);
+
+    internal IReadOnlyList<GraphChoice> CallPropertyChoices(
+        string source,
+        string? filter,
+        IReadOnlyList<string> files
+    ) => PropertyChoices(source, filter, files);
+
+    internal GraphSubgraphDescriptor? CallSubgraphDescriptor(GraphDocument subgraph) => SubgraphDescriptor(subgraph);
+
+    internal IReadOnlyList<GraphContextAction> CallContextActions(GraphDocument graph, GraphContextTarget target) =>
+        ContextActions(graph, target);
+
+    internal GraphActionOutcome CallExecuteContextAction(
+        GraphDocument graph,
+        string actionId,
+        GraphContextTarget target
+    ) => ExecuteContextAction(graph, actionId, target);
+
+    internal IReadOnlyList<NodeKindDescriptor> CallSearchEntries(GraphDocument graph, string query) =>
+        SearchEntries(graph, query);
 }

@@ -6,7 +6,7 @@ public sealed record GraphDocument
 {
     public GraphDocument() { }
 
-    public GraphDocument(GraphId id, string domain, uint domainVersion)
+    public GraphDocument(GraphId id, string domain, int domainVersion)
     {
         FormatVersion = 0;
         Id = id;
@@ -14,13 +14,13 @@ public sealed record GraphDocument
         DomainVersion = domainVersion;
     }
 
-    public uint FormatVersion { get; init; }
+    public int FormatVersion { get; init; }
 
-    public GraphId Id { get; init; } = GraphId.Nil;
+    public GraphId Id { get; init; }
 
     public string Domain { get; init; } = string.Empty;
 
-    public uint DomainVersion { get; init; }
+    public int DomainVersion { get; init; }
 
     public IReadOnlyDictionary<string, GraphValue> Settings { get; init; } =
         new Dictionary<string, GraphValue>(StringComparer.Ordinal);
@@ -38,9 +38,9 @@ public sealed record GraphDocument
     public IReadOnlyDictionary<string, JsonElement> Extensions { get; init; } =
         new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
-    public GraphNode? Node(NodeId id) => Nodes.FirstOrDefault(node => node.Id == id);
+    public GraphNode? Node(GraphNodeId id) => Nodes.FirstOrDefault(node => node.Id == id);
 
-    public (GraphNode Node, GraphPort Port)? Port(PortId id)
+    public (GraphNode Node, GraphPort Port)? Port(GraphPortId id)
     {
         foreach (var node in Nodes)
         {
@@ -56,17 +56,17 @@ public sealed record GraphDocument
         return null;
     }
 
-    public IReadOnlyList<GraphNode> Children(NodeId? parent) =>
+    public IReadOnlyList<GraphNode> Children(GraphNodeId? parent) =>
         Nodes
             .Where(node => node.Parent == parent)
             .OrderBy(node => node.Order ?? int.MaxValue)
             .ThenBy(node => node.Id)
             .ToArray();
 
-    public HashSet<NodeId> Subtree(NodeId node)
+    public HashSet<GraphNodeId> Subtree(GraphNodeId node)
     {
-        var subtree = new HashSet<NodeId> { node };
-        var pending = new Stack<NodeId>();
+        var subtree = new HashSet<GraphNodeId> { node };
+        var pending = new Stack<GraphNodeId>();
         pending.Push(node);
         while (pending.Count > 0)
         {

@@ -5,9 +5,7 @@ namespace Acacia.Editor.Tests;
 [GraphNodePreviewProvider("acacia.test.graph")]
 internal sealed class DeclaredGraphNodePreviewProvider : GraphNodePreviewProvider
 {
-    public override string GraphDomain => "acacia.test.graph";
-
-    public override GraphNodePreviewAnswer Preview(GraphNodePreviewRequest request)
+    protected override GraphNodePreviewAnswer Preview(GraphNodePreviewRequest request)
     {
         if (request.NodeKind == "acacia.test.failing_preview")
         {

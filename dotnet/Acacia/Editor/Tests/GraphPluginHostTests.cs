@@ -3,7 +3,6 @@ using System.Text.Json;
 using Acacia.Editor.Graphs;
 using Acacia.Engine;
 using Xunit;
-using NodeId = Acacia.Editor.Graphs.NodeId;
 
 namespace Acacia.Editor.Tests;
 
@@ -22,9 +21,9 @@ public sealed class GraphPluginHostTests
         Assert.Contains(session.Declarations.GraphLiveAdapters, entry => entry.Domain == "acacia.test.graph");
         Assert.Contains(session.Declarations.GraphNodePreviewProviders, entry => entry.Domain == "acacia.test.graph");
 
-        var nodeId = NodeId.New();
-        var outPort = PortId.New();
-        var inPort = PortId.New();
+        var nodeId = GraphNodeId.New();
+        var outPort = GraphPortId.New();
+        var inPort = GraphPortId.New();
         var doc = new GraphDocument(GraphId.New(), "acacia.test.graph", 0)
         {
             Nodes =
@@ -146,8 +145,8 @@ public sealed class GraphPluginHostTests
             [
                 new GraphLiveRecord
                 {
-                    Entity = Guid.NewGuid(),
-                    GraphRevision = new GraphLiveRevision { Graph = doc.Id.Value, Revision = 0 },
+                    Entity = new NodeId(Guid.NewGuid()),
+                    GraphRevision = new GraphLiveRevision { Graph = doc.Id, Revision = 0 },
                     Payload = [1, 2, 3],
                 },
             ],

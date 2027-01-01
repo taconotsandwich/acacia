@@ -5,7 +5,7 @@ namespace Acacia.Editor.Graphs;
 
 public sealed record GraphNote
 {
-    public NoteId Id { get; init; } = NoteId.Nil;
+    public GraphNoteId Id { get; init; }
 
     public string? Title { get; init; }
 

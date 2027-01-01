@@ -5,17 +5,17 @@ namespace Acacia.Editor.Graphs;
 
 public sealed record GraphNode
 {
-    public NodeId Id { get; init; } = NodeId.Nil;
+    public GraphNodeId Id { get; init; }
 
     public string Kind { get; init; } = string.Empty;
 
-    public uint KindVersion { get; init; }
+    public int KindVersion { get; init; }
 
     public Vector2 Position { get; init; }
 
     public Vector2? AuthoredSize { get; init; }
 
-    public NodeId? Parent { get; init; }
+    public GraphNodeId? Parent { get; init; }
 
     public int? Order { get; init; }
 

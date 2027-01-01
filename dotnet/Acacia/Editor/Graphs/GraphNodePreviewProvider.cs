@@ -4,7 +4,7 @@ public abstract class GraphNodePreviewProvider
 {
     protected GraphNodePreviewProvider() { }
 
-    public abstract string GraphDomain { get; }
+    protected abstract GraphNodePreviewAnswer Preview(GraphNodePreviewRequest request);
 
-    public abstract GraphNodePreviewAnswer Preview(GraphNodePreviewRequest request);
+    internal GraphNodePreviewAnswer CallPreview(GraphNodePreviewRequest request) => Preview(request);
 }
