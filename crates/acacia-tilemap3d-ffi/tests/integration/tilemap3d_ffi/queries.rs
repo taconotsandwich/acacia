@@ -1,6 +1,7 @@
 //! Raycasts through the cells, and the collision and property queries off
 //! the tilemap's loaded tileset.
 
+use acacia_core::engine::ToGlam;
 use acacia_tilemap3d_ffi::{
     acacia_tilemap3d_cell_has_collision, acacia_tilemap3d_raycast, acacia_tilemap3d_tile_has_collision,
     acacia_tilemap3d_tile_property_bool, acacia_tilemap3d_tile_property_f64, acacia_tilemap3d_tile_property_i64,
@@ -13,9 +14,14 @@ use super::*;
 
 /// The outputs of one raycast: the cell, normal, distance, tile id and
 /// orientation of the hit, or `None` for a miss.
-type Hit = Option<(IVec3, IVec3, f32, i32, u8)>;
+type Hit = Option<(Vector3Int, Vector3Int, f32, i32, u8)>;
 
-fn raycast_result(entity: FfiEntity, origin: Vec3, direction: Vec3, max_distance: f32) -> Result<Hit, StatusCode> {
+fn raycast_result(
+    entity: FfiEntity,
+    origin: Vector3,
+    direction: Vector3,
+    max_distance: f32,
+) -> Result<Hit, StatusCode> {
     let (mut cell, mut normal) = (Slot::new([i32::MIN; 3]), Slot::new([i32::MIN; 3]));
     let (mut distance, mut tile) = (Slot::new(f32::NAN), Slot::new(i32::MIN));
     let (mut turn, mut found) = (Slot::new(u8::MAX), Slot::new(u8::MAX));
@@ -37,8 +43,8 @@ fn raycast_result(entity: FfiEntity, origin: Vec3, direction: Vec3, max_distance
     match found.get() {
         0 => Ok(None),
         1 => Ok(Some((
-            IVec3::from_array(cell.get()),
-            IVec3::from_array(normal.get()),
+            Vector3Int::from_array(cell.get()),
+            Vector3Int::from_array(normal.get()),
             distance.get(),
             tile.get(),
             turn.get(),
@@ -47,11 +53,11 @@ fn raycast_result(entity: FfiEntity, origin: Vec3, direction: Vec3, max_distance
     }
 }
 
-fn raycast(entity: FfiEntity, origin: Vec3, direction: Vec3, max_distance: f32) -> Hit {
+fn raycast(entity: FfiEntity, origin: Vector3, direction: Vector3, max_distance: f32) -> Hit {
     raycast_result(entity, origin, direction, max_distance).expect("the raycast runs")
 }
 
-fn raycast_status(entity: FfiEntity, origin: Vec3, direction: Vec3, max_distance: f32) -> StatusCode {
+fn raycast_status(entity: FfiEntity, origin: Vector3, direction: Vector3, max_distance: f32) -> StatusCode {
     raycast_result(entity, origin, direction, max_distance)
         .err()
         .unwrap_or(StatusCode::Ok)
@@ -64,24 +70,30 @@ fn ffi_raycast_finds_the_first_tile_in_world_space() {
         let entity = spawn_tilemap(
             loaded_tileset(),
             &[
-                (IVec3::new(5, 0, 0), TileCell3D::new(1, orientation(13))),
-                (IVec3::new(8, 0, 0), TileCell3D::new(0, CellOrientation::IDENTITY)),
+                (Vector3Int::new(5, 0, 0), TileCell3D::new(1, orientation(13))),
+                (Vector3Int::new(8, 0, 0), TileCell3D::new(0, CellOrientation::IDENTITY)),
             ],
         );
-        let transform =
-            acacia_ecs::engine::world_transform_3d(Vec3::new(1.0, 0.0, 0.0), glam::Quat::IDENTITY, Vec3::ONE);
+        let transform = acacia_ecs::engine::world_transform_3d(
+            Vector3::new(1.0, 0.0, 0.0).to_glam(),
+            acacia_core::Quaternion::IDENTITY.to_glam(),
+            Vector3::ONE.to_glam(),
+        );
         add_transform(entity, transform);
 
-        let origin = Vec3::new(1.5, 0.5, 0.5);
+        let origin = Vector3::new(1.5, 0.5, 0.5);
         let (cell, normal, distance, tile, turn) =
-            raycast(entity, origin, Vec3::X, 10.0).expect("the ray reaches cell (5, 0, 0)");
-        assert_eq!((cell, normal, tile, turn), (IVec3::new(5, 0, 0), IVec3::NEG_X, 1, 13));
+            raycast(entity, origin, Vector3::UNIT_X, 10.0).expect("the ray reaches cell (5, 0, 0)");
+        assert_eq!(
+            (cell, normal, tile, turn),
+            (Vector3Int::new(5, 0, 0), -Vector3Int::RIGHT, 1, 13)
+        );
         assert!((distance - 4.5).abs() < 1e-4, "{distance}");
 
-        assert_eq!(raycast(entity, origin, Vec3::X, 4.4), None);
-        assert!(raycast(entity, origin, Vec3::X, f32::INFINITY).is_some());
-        assert_eq!(raycast(entity, origin, Vec3::NEG_X, 100.0), None);
-        assert_eq!(raycast(entity, origin, Vec3::ZERO, 10.0), None);
+        assert_eq!(raycast(entity, origin, Vector3::UNIT_X, 4.4), None);
+        assert!(raycast(entity, origin, Vector3::UNIT_X, f32::INFINITY).is_some());
+        assert_eq!(raycast(entity, origin, -Vector3::UNIT_X, 100.0), None);
+        assert_eq!(raycast(entity, origin, Vector3::ZERO, 10.0), None);
 
         // Distances are world units: twice the scale, twice as far.
         with_world_mut(|w| {
@@ -91,33 +103,34 @@ fn ffi_raycast_finds_the_first_tile_in_world_space() {
             *global = acacia_ecs::engine::world_transform_3d(
                 global.position().to_glam(),
                 global.rotation().to_glam(),
-                Vec3::splat(2.0),
+                Vector3::splat(2.0).to_glam(),
             );
         });
-        let (cell, _, distance, _, _) = raycast(entity, Vec3::new(2.0, 1.0, 1.0), Vec3::X, 20.0).expect("a hit");
-        assert_eq!(cell, IVec3::new(5, 0, 0));
+        let (cell, _, distance, _, _) =
+            raycast(entity, Vector3::new(2.0, 1.0, 1.0), Vector3::UNIT_X, 20.0).expect("a hit");
+        assert_eq!(cell, Vector3Int::new(5, 0, 0));
         assert!((distance - 9.0).abs() < 1e-4, "{distance}");
 
         assert_eq!(
-            raycast_status(entity, Vec3::NAN, Vec3::X, 1.0),
+            raycast_status(entity, Vector3::splat(f32::NAN), Vector3::UNIT_X, 1.0),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            raycast_status(entity, origin, Vec3::splat(f32::INFINITY), 1.0),
+            raycast_status(entity, origin, Vector3::splat(f32::INFINITY), 1.0),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            raycast_status(entity, origin, Vec3::X, -1.0),
+            raycast_status(entity, origin, Vector3::UNIT_X, -1.0),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            raycast_status(entity, origin, Vec3::X, f32::NAN),
+            raycast_status(entity, origin, Vector3::UNIT_X, f32::NAN),
             StatusCode::InvalidArgument
         );
 
         let bare = spawn_tilemap(loaded_tileset(), &[]);
         assert_eq!(
-            raycast_status(bare, origin, Vec3::X, 1.0),
+            raycast_status(bare, origin, Vector3::UNIT_X, 1.0),
             StatusCode::MissingRequiredComponent
         );
     })
@@ -128,8 +141,8 @@ fn ffi_raycast_finds_the_first_tile_in_world_space() {
 fn ffi_collision_queries_read_the_tileset_defs() {
     let mut world = setup_world();
     enter_world(&mut world, |scope| {
-        let solid = IVec3::new(0, 0, 0);
-        let open = IVec3::new(1, 0, 0);
+        let solid = Vector3Int::new(0, 0, 0);
+        let open = Vector3Int::new(1, 0, 0);
         let entity = spawn_tilemap(
             loaded_tileset(),
             &[
@@ -138,7 +151,7 @@ fn ffi_collision_queries_read_the_tileset_defs() {
             ],
         );
 
-        let cell_has = |cell: IVec3| {
+        let cell_has = |cell: Vector3Int| {
             let mut has = Slot::new(u8::MAX);
             assert_eq!(
                 acacia_tilemap3d_cell_has_collision(entity, cell.x, cell.y, cell.z, has.out()),
@@ -148,8 +161,8 @@ fn ffi_collision_queries_read_the_tileset_defs() {
         };
         assert_eq!(cell_has(solid), 1);
         assert_eq!(cell_has(open), 0);
-        assert_eq!(cell_has(IVec3::new(0, 1, 0)), 0);
-        assert_eq!(cell_has(IVec3::new(90, 0, 0)), 0);
+        assert_eq!(cell_has(Vector3Int::new(0, 1, 0)), 0);
+        assert_eq!(cell_has(Vector3Int::new(90, 0, 0)), 0);
 
         let mut has = Slot::new(u8::MAX);
         assert_eq!(

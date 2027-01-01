@@ -1,3 +1,4 @@
+use acacia_core::Vector3;
 #[cfg(feature = "dimension-3d")]
 use std::mem::size_of;
 
@@ -427,7 +428,9 @@ fn query3d_normalized_contributions_and_eligibility_mask_match_rust_core() {
                 world.add_component(
                     e,
                     Zone3D::default()
-                        .with_shape(ZoneShape3D::Box { size: Vec3::splat(4.0) })
+                        .with_shape(ZoneShape3D::Box {
+                            size: Vector3::splat(4.0),
+                        })
                         .with_priority(priority)
                         .with_weight(weight)
                         .with_profile(profile),

@@ -1,7 +1,9 @@
 #[cfg(feature = "dimension-2d")]
-use glam::Vec2;
+use acacia_core::Vector2;
 #[cfg(feature = "dimension-3d")]
-use glam::Vec3;
+use acacia_core::Vector3;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_core::engine::ToGlam;
 
 #[cfg(feature = "dimension-2d")]
 use crate::ZoneQuery2D;
@@ -17,15 +19,15 @@ impl Zones {
     /// The zones covering `point` in the committed 2D snapshot, on the layers
     /// in `layers`.
     #[cfg(feature = "dimension-2d")]
-    pub fn query_2d(&self, point: Vec2, layers: ZoneLayerMask) -> Result<ZoneQuery2D<'static>, ZoneError> {
-        self.snapshot_2d().query(point, layers)
+    pub fn query_2d(&self, point: Vector2, layers: ZoneLayerMask) -> Result<ZoneQuery2D<'static>, ZoneError> {
+        self.snapshot_2d().query(point.to_glam(), layers)
     }
 
     /// The zones covering `point` in the committed 3D snapshot, on the layers
     /// in `layers`.
     #[cfg(feature = "dimension-3d")]
-    pub fn query_3d(&self, point: Vec3, layers: ZoneLayerMask) -> Result<ZoneQuery3D<'static>, ZoneError> {
-        self.snapshot_3d().query(point, layers)
+    pub fn query_3d(&self, point: Vector3, layers: ZoneLayerMask) -> Result<ZoneQuery3D<'static>, ZoneError> {
+        self.snapshot_3d().query(point.to_glam(), layers)
     }
 
     /// `base` with the overrides of `binding`'s type that the 2D zones covering
@@ -33,7 +35,7 @@ impl Zones {
     #[cfg(feature = "dimension-2d")]
     pub fn evaluate_2d<T>(
         &self,
-        point: Vec2,
+        point: Vector2,
         layers: ZoneLayerMask,
         binding: &ZoneType<T>,
         base: T,
@@ -46,7 +48,7 @@ impl Zones {
     #[cfg(feature = "dimension-3d")]
     pub fn evaluate_3d<T>(
         &self,
-        point: Vec3,
+        point: Vector3,
         layers: ZoneLayerMask,
         binding: &ZoneType<T>,
         base: T,

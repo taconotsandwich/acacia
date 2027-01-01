@@ -48,7 +48,7 @@ fn nearest_terrain3d_hit(context: &WorldViewContext<'_>, origin: Vec3, direction
         let hit = raycast_terrain_world(
             &terrain_data,
             world_matrix,
-            terrain.world_origin_xz(),
+            terrain.world_origin_xz().to_glam(),
             origin,
             direction,
             f32::INFINITY,

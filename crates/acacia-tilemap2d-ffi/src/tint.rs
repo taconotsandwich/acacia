@@ -3,8 +3,8 @@
 //! `acacia_tilemap::engine::tilemap2d` and defers during script dispatch,
 //! where the calling script reads its own pending values back.
 
-use acacia_core::Color;
 use acacia_core::engine::checked_color;
+use acacia_core::{Color, Vector2Int};
 use acacia_ffi_abi::{ArgError, In, Out, copy_exact, query_out_slice, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::script_commands::is_deferred;
@@ -13,7 +13,6 @@ use acacia_tilemap::engine::tilemap2d::{
     apply_tilemap_2d_color, apply_tilemap_2d_tint_palette, check_tilemap_2d_tint_palette,
 };
 use acacia_tilemap::{Tilemap2D, TilemapTintError};
-use glam::IVec2;
 
 use crate::common::{observed_tile, read_tilemap, update_tilemap};
 use crate::overlays::{
@@ -49,7 +48,7 @@ fn in_range(color: &Color) -> Result<Color, TilemapTintError> {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap2d_set_tint(entity: FfiEntity, x: i32, y: i32, tint: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let cell = IVec2::new(x, y);
+        let cell = Vector2Int::new(x, y);
         let tile = match read_tilemap(entity, |e, tilemap| observed_tile(e, tilemap, cell)) {
             Ok(tile) => tile,
             Err(status) => return status,

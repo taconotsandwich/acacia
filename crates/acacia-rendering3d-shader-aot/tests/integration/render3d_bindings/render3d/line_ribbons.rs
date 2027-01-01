@@ -4,6 +4,7 @@
 
 mod oracle;
 
+use acacia_core::engine::script_slice;
 use std::collections::BTreeSet;
 
 use acacia_core::{Color, ShaderBackend};
@@ -315,7 +316,7 @@ fn component_vertex_count(positions: &[Vec3], shape: &Shape) -> u32 {
         .with_alignment(shape.alignment)
         .with_texture_mode(shape.texture_mode)
         .with_loop_line(shape.closed);
-    line.set_positions(positions);
+    line.set_positions(script_slice(positions));
     acacia_line::engine::rebuild_line_ribbon(&mut line, None);
     acacia_line::engine::LineRendererState::of(&line).ribbon.vertex_count()
 }

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::World;
 use acacia_gpu::GpuTextureId;
 use acacia_render::{FrameTarget, FrameTargetKind, RenderTargetSettings};
@@ -60,7 +61,7 @@ fn exclusive_camera_receiver_matches_the_retained_output_and_actual_scaled_exten
     let zones = receiver.zones.as_ref().expect("receiver retains zone query");
     assert!(matches!(
         &zones.query,
-        acacia_zone::ZoneQuery::Query3D(query) if query.point() == Vec3::new(7.0, 12.0, -4.0)
+        acacia_zone::ZoneQuery::Query3D(query) if query.point().to_glam() == Vec3::new(7.0, 12.0, -4.0)
     ));
     assert_eq!(
         acacia_zone::engine::zone_query_layers(&zones.query),

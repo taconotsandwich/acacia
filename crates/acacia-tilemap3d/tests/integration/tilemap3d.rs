@@ -6,7 +6,7 @@ use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
-use acacia_core::{Asset, AssetId, AssetState, ShadowCastingMode};
+use acacia_core::{Asset, AssetId, AssetState, ShadowCastingMode, Vector3, Vector3Int};
 use acacia_loader::{AssetServer, MemoryProvider, TomlCatalog};
 use acacia_node::NodeComponentRegistry;
 use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
@@ -14,7 +14,6 @@ use acacia_tilemap3d::{
     CellOrientation, TileCell3D, TileData3D, Tilemap3D, Tilemap3DHydrationState, TilemapCellLayout, TilemapPlugin3D,
     register_tilemap_3d_descriptor,
 };
-use glam::{IVec3, Vec3};
 
 fn catalog(id: AssetId, bytes: &[u8]) -> String {
     format!(
@@ -48,9 +47,13 @@ fn component_value(source: &str) -> acacia_binary::Value {
 fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
     let mut data = TileData3D::new();
     let turned = CellOrientation::new(5).unwrap();
-    data.set_tile(IVec3::new(2, -1, 5), TileCell3D::new(3, turned)).unwrap();
-    data.set_tile(IVec3::new(-20, 0, 0), TileCell3D::new(1, CellOrientation::IDENTITY))
+    data.set_tile(Vector3Int::new(2, -1, 5), TileCell3D::new(3, turned))
         .unwrap();
+    data.set_tile(
+        Vector3Int::new(-20, 0, 0),
+        TileCell3D::new(1, CellOrientation::IDENTITY),
+    )
+    .unwrap();
     let data_id = AssetId::new();
     let bytes = acacia_tilemap3d::engine::tile_data_3d_to_bytes(&data).unwrap();
 
@@ -81,7 +84,7 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
         assert_eq!(tilemap.tile_data().id(), data_id);
         assert_eq!(tilemap.tileset().id(), AssetId::NIL);
         assert_eq!(tilemap.used_cell_count(), 0, "cells arrive with the asset");
-        assert_eq!(tilemap.cell_size(), Vec3::new(1.0, 0.5, 1.0));
+        assert_eq!(tilemap.cell_size(), Vector3::new(1.0, 0.5, 1.0));
         assert_eq!(tilemap.tile_anchor(), Tilemap3D::new().tile_anchor());
         assert_eq!(tilemap.shadow_casting_mode(), ShadowCastingMode::TwoSided);
         assert!(!tilemap.receive_shadows());
@@ -114,7 +117,7 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
     {
         let tilemap = app.world.get_component::<Tilemap3D>(entity).unwrap();
         assert_eq!(tilemap.cells(), &data);
-        assert_eq!(tilemap.get_tile(IVec3::new(2, -1, 5)), TileCell3D::new(3, turned));
+        assert_eq!(tilemap.get_tile(Vector3Int::new(2, -1, 5)), TileCell3D::new(3, turned));
         assert!(acacia_tilemap3d::engine::tilemap_3d_revision(&tilemap) > 0);
     }
     assert_eq!(
@@ -127,7 +130,7 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
     // A runtime edit stays: hydration applies an asset once per id.
     let mut edited = app.world.get_component::<Tilemap3D>(entity).unwrap().clone();
     edited
-        .set_tile(IVec3::new(0, 7, 0), TileCell3D::new(9, CellOrientation::IDENTITY))
+        .set_tile(Vector3Int::new(0, 7, 0), TileCell3D::new(9, CellOrientation::IDENTITY))
         .unwrap();
     edited.set_auto_tile_seed(0x1234_5678_9ABC_DEF0);
     app.world.add_component(entity, edited);

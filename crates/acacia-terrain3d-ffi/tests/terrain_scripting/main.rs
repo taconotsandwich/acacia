@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{MutexGuard, OnceLock};
 
-use acacia_core::{AssetId, Entity, HeightmapFormat};
+use acacia_core::{AssetId, Entity, HeightmapFormat, Vector2};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
@@ -23,7 +23,7 @@ use acacia_scripting_core::script_host::CallbackMask;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_terrain::{HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TerrainTileData, TileState};
 use acacia_terrain3d_ffi::{acacia_terrain3d_sample_normal, acacia_terrain3d_try_sample_height};
-use glam::{UVec2, Vec2};
+use glam::UVec2;
 
 const RESOLUTION: u32 = 4;
 const PROBE_X: f32 = 2.0;
@@ -128,7 +128,7 @@ fn spawn_terrain_node(world: &mut World) -> Entity {
     let terrain = spawn_terrain_root(world, terrain_data(), |terrain_data| {
         Terrain3D::default()
             .with_terrain_data(terrain_data)
-            .with_world_origin_xz(Vec2::ZERO)
+            .with_world_origin_xz(Vector2::ZERO)
             .with_streaming_config(StreamingConfig::default())
             .with_clipmap_levels(6)
             .with_clipmap_base_resolution(64)

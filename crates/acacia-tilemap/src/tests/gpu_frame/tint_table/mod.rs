@@ -1,7 +1,6 @@
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, RectInt, Vector2Int};
 use acacia_loader::Handle;
-use glam::IVec2;
 
 use super::*;
 use crate::tile_data::{TileCell2D, TileData2D};
@@ -68,7 +67,7 @@ fn sync_rebuilds_only_when_the_color_or_palette_changes() {
     assert!(table.sync(&map));
     assert!(!table.sync(&map));
 
-    map.set_tint(IVec2::ZERO, 9);
+    map.set_tint(Vector2Int::ZERO, 9);
     assert!(!table.sync(&map), "a cell's tint index leaves the table alone");
 
     map.set_tint_palette(&[Color::WHITE, Color::BLUE]).unwrap();

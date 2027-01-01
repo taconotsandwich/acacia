@@ -23,8 +23,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use acacia_core::AssetState;
-use acacia_core::{AssetId, Entity, HeightmapFormat};
+use acacia_core::{AssetId, AssetState, Entity, HeightmapFormat, Vector2};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, DevelopmentCatalog, DevelopmentProvider, Handle};
@@ -173,7 +172,7 @@ fn streaming_loads_tile_blob_via_asset_server_load_by_id() {
         terrain_entity,
         Terrain3D::default()
             .with_terrain_data(terrain_data_handle)
-            .with_world_origin_xz(glam::Vec2::ZERO)
+            .with_world_origin_xz(Vector2::ZERO)
             .with_streaming_config(StreamingConfig {
                 load_distance: 10_000.0,
                 hysteresis_margin: 100.0,
@@ -286,7 +285,7 @@ fn streaming_handles_missing_tile_blob_gracefully() {
         terrain_entity,
         Terrain3D::default()
             .with_terrain_data(handle)
-            .with_world_origin_xz(glam::Vec2::ZERO)
+            .with_world_origin_xz(Vector2::ZERO)
             .with_streaming_config(StreamingConfig {
                 load_distance: 10_000.0,
                 hysteresis_margin: 100.0,

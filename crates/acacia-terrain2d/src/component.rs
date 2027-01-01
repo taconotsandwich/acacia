@@ -1,11 +1,10 @@
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::engine::{ToGlam, ToScript};
-use acacia_core::{AssetId, Color, Rect};
+use acacia_core::{AssetId, Color, Rect, Vector2};
 use acacia_ecs::Component;
 use acacia_loader::Handle;
 use acacia_spline::engine::spline_segment_at;
 use acacia_spline::{Spline2D, SplineData, SplineError, SplinePoint2D, SplineTangentMode};
-use glam::Vec2;
 
 use super::point_style::ShapeSpline;
 use super::{ShapeMeshSettings, ShapePointStyle, ShapeProfile, outline};
@@ -355,7 +354,7 @@ impl Terrain2D {
 
     /// Fills `results` with the outline the terrain draws, flattened at its spline
     /// detail.
-    pub fn get_outline(&self, results: &mut Vec<Vec2>) {
+    pub fn get_outline(&self, results: &mut Vec<Vector2>) {
         outline::compute(&self.shape.spline, self.spline_detail, results);
     }
 
@@ -364,7 +363,7 @@ impl Terrain2D {
     /// `detail` taken within 1..=64. A closed outline runs counterclockwise from the
     /// first point without repeating it; a closed spline needs three points and an open
     /// one two, or the outline is empty.
-    pub fn compute_outline(spline: &Spline2D, detail: u32, results: &mut Vec<Vec2>) {
+    pub fn compute_outline(spline: &Spline2D, detail: u32, results: &mut Vec<Vector2>) {
         outline::compute(spline, detail, results);
     }
 

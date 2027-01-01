@@ -12,10 +12,10 @@
 //! vector types, while the stored form holds raw `AssetId` and `[f32; 2]`
 //! arrays so the binary representation remains stable and portable.
 
-use acacia_core::Rect;
+use acacia_core::engine::{script_size, unsigned_size};
 use std::collections::HashMap;
 
-use acacia_core::{Asset, AssetId, AssetRef, Resource};
+use acacia_core::{Asset, AssetId, AssetRef, Rect, Resource, Vector2Int};
 #[cfg(feature = "render")]
 use acacia_image::Texture;
 use acacia_loader::Handle;
@@ -146,16 +146,16 @@ pub struct Tileset2D {
 }
 
 impl Tileset2D {
-    pub fn tile_size(&self) -> UVec2 {
-        self.tile_size
+    pub fn tile_size(&self) -> Vector2Int {
+        script_size(self.tile_size.to_array())
     }
 
-    pub fn set_tile_size(&mut self, tile_size: UVec2) {
-        self.tile_size = tile_size;
+    pub fn set_tile_size(&mut self, tile_size: Vector2Int) {
+        self.tile_size = unsigned_size(tile_size).into();
     }
 
-    pub fn with_tile_size(mut self, tile_size: UVec2) -> Self {
-        self.tile_size = tile_size;
+    pub fn with_tile_size(mut self, tile_size: Vector2Int) -> Self {
+        self.tile_size = unsigned_size(tile_size).into();
         self
     }
 

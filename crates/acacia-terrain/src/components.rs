@@ -17,6 +17,8 @@
 //! - [`TileState`]: per-tile lifecycle enum, driven by
 //!   [`crate::streaming::terrain_streaming_system`].
 
+use acacia_core::engine::{ToGlam, ToScript, script_size};
+use acacia_core::{Vector2, Vector2Int};
 use acacia_ecs::{CollisionFilter, Component};
 use acacia_loader::Handle;
 use glam::UVec2;
@@ -147,8 +149,13 @@ impl Terrain3D {
         true
     }
 
-    pub fn grid_size(&self) -> UVec2 {
-        self.terrain_data.get().map_or(self.grid_size, |data| data.grid_size)
+    pub fn grid_size(&self) -> Vector2Int {
+        script_size(
+            self.terrain_data
+                .get()
+                .map_or(self.grid_size, |data| data.grid_size)
+                .to_array(),
+        )
     }
 
     pub fn tile_world_size(&self) -> f32 {
@@ -157,16 +164,16 @@ impl Terrain3D {
             .map_or(self.tile_world_size, |data| data.tile_world_size)
     }
 
-    pub fn world_origin_xz(&self) -> glam::Vec2 {
-        self.world_origin_xz
+    pub fn world_origin_xz(&self) -> Vector2 {
+        self.world_origin_xz.to_script()
     }
 
-    pub fn set_world_origin_xz(&mut self, world_origin_xz: glam::Vec2) {
-        self.world_origin_xz = world_origin_xz;
+    pub fn set_world_origin_xz(&mut self, world_origin_xz: Vector2) {
+        self.world_origin_xz = world_origin_xz.to_glam();
     }
 
-    pub fn with_world_origin_xz(mut self, world_origin_xz: glam::Vec2) -> Self {
-        self.world_origin_xz = world_origin_xz;
+    pub fn with_world_origin_xz(mut self, world_origin_xz: Vector2) -> Self {
+        self.world_origin_xz = world_origin_xz.to_glam();
         self
     }
 

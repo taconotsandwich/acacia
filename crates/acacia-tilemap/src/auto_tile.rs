@@ -522,13 +522,13 @@ pub fn apply_auto_tiles_2d(
     cells: &[IVec2],
 ) -> Result<Vec<(IVec2, TileCell2D)>, AutoTileError> {
     let writes = solve_auto_tiles_2d(grid_kind, tileset, seed, set, Some(terrain), cells, |c| {
-        data.get_tile(c)
+        data.get_tile(c.to_script())
     })?;
     let grown = check_grown_bounds_2d(data.cell_bounds(), cells)?;
     if !writes.is_empty() {
         data.resize_bounds(grown).map_err(map_bounds_error_2d)?;
         for &(cell, tile) in &writes {
-            data.set_tile(cell, tile).map_err(map_bounds_error_2d)?;
+            data.set_tile(cell.to_script(), tile).map_err(map_bounds_error_2d)?;
         }
     }
     Ok(writes)
@@ -543,9 +543,11 @@ pub fn erase_auto_tiles_2d(
     set: u32,
     cells: &[IVec2],
 ) -> Result<Vec<(IVec2, TileCell2D)>, AutoTileError> {
-    let writes = solve_auto_tiles_2d(grid_kind, tileset, seed, set, None, cells, |c| data.get_tile(c))?;
+    let writes = solve_auto_tiles_2d(grid_kind, tileset, seed, set, None, cells, |c| {
+        data.get_tile(c.to_script())
+    })?;
     for &(cell, tile) in &writes {
-        data.set_tile(cell, tile).map_err(map_bounds_error_2d)?;
+        data.set_tile(cell.to_script(), tile).map_err(map_bounds_error_2d)?;
     }
     Ok(writes)
 }

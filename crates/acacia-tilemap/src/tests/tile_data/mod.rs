@@ -231,7 +231,7 @@ fn transform_order_matches_all_tiled_flag_combinations() {
     ];
     for ((horizontal, vertical, diagonal), expected) in cases {
         let cell = TileCell2D::transformed(9, horizontal, vertical, diagonal);
-        let actual = cell.transform_point(source);
+        let actual = cell.transform_point(Vector2::from_array(source)).to_array();
         assert!((actual[0] - expected[0]).abs() < f32::EPSILON);
         assert!((actual[1] - expected[1]).abs() < f32::EPSILON);
     }
@@ -250,31 +250,31 @@ fn loader_records_no_dependencies() {
 #[test]
 fn set_tile_grows_the_bounds_and_reports_whether_the_cell_changed() {
     let mut data = TileData2D::default();
-    assert_eq!(data.set_tile(IVec2::new(4, -2), TileCell2D::EMPTY), Ok(false));
+    assert_eq!(data.set_tile(Vector2Int::new(4, -2), TileCell2D::EMPTY), Ok(false));
     assert_eq!(data.cell_bounds(), RectInt::default());
 
-    assert_eq!(data.set_tile(IVec2::new(4, -2), TileCell2D::new(3)), Ok(true));
+    assert_eq!(data.set_tile(Vector2Int::new(4, -2), TileCell2D::new(3)), Ok(true));
     assert_eq!(data.cell_bounds(), rect(4, -2, 1, 1));
-    assert_eq!(data.set_tile(IVec2::new(4, -2), TileCell2D::new(3)), Ok(false));
+    assert_eq!(data.set_tile(Vector2Int::new(4, -2), TileCell2D::new(3)), Ok(false));
 
-    assert_eq!(data.set_tile(IVec2::new(1, 0), TileCell2D::new(5)), Ok(true));
+    assert_eq!(data.set_tile(Vector2Int::new(1, 0), TileCell2D::new(5)), Ok(true));
     assert_eq!(data.cell_bounds(), rect(1, -2, 4, 3));
-    assert_eq!(data.get_tile(IVec2::new(4, -2)), TileCell2D::new(3));
-    assert_eq!(data.get_tile(IVec2::new(1, 0)), TileCell2D::new(5));
-    assert_eq!(data.get_tile(IVec2::new(2, -1)), TileCell2D::EMPTY);
-    assert_eq!(data.get_tile(IVec2::new(9, 9)), TileCell2D::EMPTY);
+    assert_eq!(data.get_tile(Vector2Int::new(4, -2)), TileCell2D::new(3));
+    assert_eq!(data.get_tile(Vector2Int::new(1, 0)), TileCell2D::new(5));
+    assert_eq!(data.get_tile(Vector2Int::new(2, -1)), TileCell2D::EMPTY);
+    assert_eq!(data.get_tile(Vector2Int::new(9, 9)), TileCell2D::EMPTY);
 }
 
 #[test]
 fn set_tile_refuses_growth_past_i32_and_keeps_the_data() {
     let mut data = TileData2D::default();
-    data.set_tile(IVec2::ZERO, TileCell2D::new(1)).unwrap();
+    data.set_tile(Vector2Int::ZERO, TileCell2D::new(1)).unwrap();
     let before = data.clone();
     assert_eq!(
-        data.set_tile(IVec2::new(i32::MAX, 0), TileCell2D::new(2)),
+        data.set_tile(Vector2Int::new(i32::MAX, 0), TileCell2D::new(2)),
         Err(TilemapBoundsError2D::Overflow {
             bounds: rect(0, 0, 1, 1),
-            cell: IVec2::new(i32::MAX, 0),
+            cell: Vector2Int::new(i32::MAX, 0),
         })
     );
     assert_eq!(data, before);
@@ -296,9 +296,9 @@ fn resize_bounds_keeps_the_shared_cells_and_compress_shrinks_to_the_tiles() {
     .unwrap();
     assert_eq!(data.resize_bounds(rect(0, 0, 3, 2)), Ok(false));
     assert_eq!(data.resize_bounds(rect(1, -1, 3, 2)), Ok(true));
-    assert_eq!(data.get_tile(IVec2::ZERO), TileCell2D::EMPTY);
+    assert_eq!(data.get_tile(Vector2Int::ZERO), TileCell2D::EMPTY);
     assert_eq!(
-        data.get_tile(IVec2::new(2, 0)),
+        data.get_tile(Vector2Int::new(2, 0)),
         TileCell2D::transformed(2, true, false, false)
     );
 
@@ -306,7 +306,7 @@ fn resize_bounds_keeps_the_shared_cells_and_compress_shrinks_to_the_tiles() {
     assert_eq!(data.cell_bounds(), rect(2, 0, 1, 1));
     assert_eq!(data.compress_bounds(), Ok(false));
 
-    data.set_tile(IVec2::new(2, 0), TileCell2D::EMPTY).unwrap();
+    data.set_tile(Vector2Int::new(2, 0), TileCell2D::EMPTY).unwrap();
     assert_eq!(data.compress_bounds(), Ok(true));
     assert_eq!(data, TileData2D::default());
 }

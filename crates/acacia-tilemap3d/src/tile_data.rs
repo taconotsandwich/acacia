@@ -153,7 +153,7 @@ impl TryFrom<RawTileData3D> for TileData3D {
                             "chunk {key} cell {local} lies outside the cell bounds {bounds}"
                         ))
                     })?;
-                data.set_tile(cell, TileCell3D::new(tile_id, orientation))
+                data.set_tile(cell.to_script(), TileCell3D::new(tile_id, orientation))
                     .expect("a cell inside the bounds never grows them");
             }
         }

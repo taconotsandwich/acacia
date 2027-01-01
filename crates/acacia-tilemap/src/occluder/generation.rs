@@ -22,7 +22,11 @@ pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32
         clear_if_generated(world, tilemap_entity);
         return;
     }
-    let Some(tileset) = tilemap.tileset().get().filter(|ts| ts.tile_size().min_element() > 0) else {
+    let Some(tileset) = tilemap
+        .tileset()
+        .get()
+        .filter(|ts| ts.tile_size().to_glam().min_element() > 0)
+    else {
         drop(query);
         clear_if_generated(world, tilemap_entity);
         return;

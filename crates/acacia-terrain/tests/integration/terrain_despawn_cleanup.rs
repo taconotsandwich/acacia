@@ -8,6 +8,7 @@
 //! These tests run the streaming/cleanup systems directly so they
 //! exercise the wiring without standing up the full plugin schedule.
 
+use acacia_core::engine::ToScript;
 use acacia_core::{AssetId, Entity, HeightmapFormat};
 use acacia_ecs::Transform3D;
 use acacia_ecs::hierarchy::{Children, Parent};
@@ -74,7 +75,7 @@ fn spawn_terrain(world: &mut World, world_origin: Vec2, grid: UVec2) -> Entity {
         entity,
         Terrain3D::default()
             .with_terrain_data(handle)
-            .with_world_origin_xz(world_origin)
+            .with_world_origin_xz(world_origin.to_script())
             .with_streaming_config(StreamingConfig {
                 load_distance: 100_000.0,
                 hysteresis_margin: 10_000.0,

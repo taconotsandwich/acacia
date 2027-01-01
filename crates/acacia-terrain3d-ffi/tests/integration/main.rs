@@ -8,7 +8,7 @@
 
 use std::path::Path;
 
-use acacia_core::{AssetId, Entity, HeightmapFormat};
+use acacia_core::{AssetId, Entity, HeightmapFormat, Vector2};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
@@ -83,7 +83,7 @@ fn spawn_terrain(world: &mut World) -> Entity {
         terrain_entity,
         Terrain3D::default()
             .with_terrain_data(data_handle)
-            .with_world_origin_xz(glam::Vec2::ZERO)
+            .with_world_origin_xz(Vector2::ZERO)
             .with_streaming_config(StreamingConfig {
                 load_distance: 1_000.0,
                 hysteresis_margin: 100.0,
@@ -189,7 +189,7 @@ fn spawn_empty_terrain(world: &mut World, format: HeightmapFormat, resolution: u
         terrain_entity,
         Terrain3D::default()
             .with_terrain_data(data_handle)
-            .with_world_origin_xz(glam::Vec2::ZERO)
+            .with_world_origin_xz(Vector2::ZERO)
             .with_streaming_config(StreamingConfig {
                 load_distance: 1_000.0,
                 hysteresis_margin: 100.0,

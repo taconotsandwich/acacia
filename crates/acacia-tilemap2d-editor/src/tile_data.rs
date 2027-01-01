@@ -206,7 +206,7 @@ fn execute_tile_data(project_path: &str, bytes: Option<String>, operation: Opera
             let area = data.cell_bounds();
             Some(json!({"position": area.min().to_array(), "size": area.size().to_array()}))
         }
-        Operation::Get { cell } => Some(cell_value(data.get_tile(IVec2::from(cell)))?),
+        Operation::Get { cell } => Some(cell_value(data.get_tile(IVec2::from(cell).to_script()))?),
         Operation::Set {
             cell,
             tile,
@@ -222,7 +222,8 @@ fn execute_tile_data(project_path: &str, bytes: Option<String>, operation: Opera
                 current.encapsulate(cell.to_script()).ok_or_else(bounds_limit_error)?
             };
             ensure_bounds_growth_within_limit(current, next)?;
-            data.set_tile(cell, value).map_err(|error| error.to_string())?;
+            data.set_tile(cell.to_script(), value)
+                .map_err(|error| error.to_string())?;
             None
         }
         Operation::SetBatch { edits } => {
@@ -347,7 +348,8 @@ fn apply_batch(data: &mut TileData2D, edits: Vec<CellEdit2D>) -> Result<(), Stri
     ensure_bounds_growth_within_limit(current, grown)?;
     data.resize_bounds(grown).map_err(|error| error.to_string())?;
     for (cell, value) in decoded {
-        data.set_tile(cell, value).map_err(|error| error.to_string())?;
+        data.set_tile(cell.to_script(), value)
+            .map_err(|error| error.to_string())?;
     }
     Ok(())
 }
@@ -360,8 +362,7 @@ fn fill_rect(data: &mut TileData2D, area: RectInt, value: TileCell2D) -> Result<
     if value.is_empty() {
         let overlap = current.intersect(area);
         for cell in overlap.cells() {
-            data.set_tile(cell.to_glam(), value)
-                .map_err(|error| error.to_string())?;
+            data.set_tile(cell, value).map_err(|error| error.to_string())?;
         }
         return Ok(());
     }
@@ -373,8 +374,7 @@ fn fill_rect(data: &mut TileData2D, area: RectInt, value: TileCell2D) -> Result<
     ensure_bounds_growth_within_limit(current, grown)?;
     data.resize_bounds(grown).map_err(|error| error.to_string())?;
     for cell in area.cells() {
-        data.set_tile(cell.to_glam(), value)
-            .map_err(|error| error.to_string())?;
+        data.set_tile(cell, value).map_err(|error| error.to_string())?;
     }
     Ok(())
 }

@@ -30,7 +30,7 @@ pub(super) fn generate_colliders(
     // every other shape sits at its own cell.
     let map_size = tilemap.cell_bounds().size().to_glam().as_uvec2();
     let min = tilemap.cell_bounds().min();
-    let layout = tilemap.grid(tileset.tile_size(), ppu);
+    let layout = tilemap.grid(tileset.tile_size, ppu);
     let bounds_offset = layout.offset(min.to_glam());
     let mut generated = Vec::new();
 
@@ -83,7 +83,7 @@ pub(super) fn generate_colliders(
                 let Some(TileCollision2D::Shape(points)) = def.collision.as_ref() else {
                     continue;
                 };
-                let tile_size = tileset.tile_size().as_vec2();
+                let tile_size = tileset.tile_size().to_glam().as_vec2();
                 let vertices = shape_points(cell, points, tile_size, ppu);
                 let position = layout.corner(min.to_glam() + IVec2::new(x as i32, y as i32));
                 generated.push(GeneratedCollider {

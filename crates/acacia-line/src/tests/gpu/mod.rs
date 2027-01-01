@@ -1,3 +1,4 @@
+use acacia_core::Vector3;
 use acacia_render::{CameraSourceKind, CurrentRenderCamera};
 use glam::Vec3;
 
@@ -229,7 +230,7 @@ fn sync_world_selects_memory_intent_skips_missing_or_empty_and_tracks_eviction()
 
     let line_entity = world.spawn();
     let mut line = LineRenderer::default();
-    line.set_positions(&[Vec3::ZERO, Vec3::X]);
+    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X]);
     line.rebuild_ribbon(None);
     world.add_component(line_entity, line);
 

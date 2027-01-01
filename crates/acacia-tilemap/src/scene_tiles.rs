@@ -109,7 +109,7 @@ pub(crate) fn register_scene_tile_observer(world: &mut World) {
         };
         let holds_it = world
             .get_component::<Tilemap2D>(child.tilemap)
-            .is_some_and(|tilemap| tilemap.instance_at(child.cell) == Some(entity));
+            .is_some_and(|tilemap| tilemap.instance_at(child.cell.to_script()) == Some(entity));
         if holds_it && let Some(mut tilemap) = world.get_component_mut::<Tilemap2D>(child.tilemap) {
             tilemap.scene_tiles_mut().forget(child.cell, entity);
         }
@@ -153,7 +153,7 @@ fn placement(centre: Vec2, key: SceneTileKey) -> Transform2D {
 
 /// The scene tile at `cell`, if its tile names a scene.
 fn wanted_at(tilemap: &Tilemap2D, tileset: &Tileset2D, cell: IVec2) -> Option<SceneTileKey> {
-    let tile = tilemap.get_tile(cell);
+    let tile = tilemap.get_tile(cell.to_script());
     let tile_id = tile.tile_id()?;
     let scene = tileset.tile_by_id(tile_id)?.scene?;
     Some(tile_key(tile, tile_id, scene.id()))
@@ -171,7 +171,7 @@ fn sync_one(world: &mut World, entity: Entity, ppu: f32) -> bool {
     let layout = SceneTileLayout {
         tileset_id: tilemap.tileset().id(),
         tileset: TilesetIdentity(Arc::clone(&tileset)),
-        grid: tilemap.grid(tileset.tile_size(), ppu),
+        grid: tilemap.grid(tileset.tile_size, ppu),
     };
     let state = world.get_component::<TilemapSceneTileState2D>(entity);
     let layout_kept = state.as_deref().is_some_and(|state| state.layout == layout);

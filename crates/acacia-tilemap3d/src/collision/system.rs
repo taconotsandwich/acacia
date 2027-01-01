@@ -128,8 +128,8 @@ fn plan(world: &World, entity: Entity) -> Option<Plan> {
     let placement = CollisionPlacement {
         tileset,
         scale: transform.scale().to_glam(),
-        cell_size: tilemap.cell_size(),
-        tile_anchor: tilemap.tile_anchor(),
+        cell_size: tilemap.cell_size().to_glam(),
+        tile_anchor: tilemap.tile_anchor().to_glam(),
         hexagons: tilemap.hexagons(),
         settings: world
             .get_component::<Collider3D>(entity)

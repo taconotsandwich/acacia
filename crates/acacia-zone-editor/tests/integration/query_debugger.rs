@@ -129,7 +129,9 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
     world.add_component(
         local_ent,
         Zone3D::default()
-            .with_shape(ZoneShape3D::Box { size: Vec3::splat(4.0) })
+            .with_shape(ZoneShape3D::Box {
+                size: Vector3::splat(4.0),
+            })
             .with_priority(10)
             .with_blend_distance(2.0)
             .with_weight(1.0)

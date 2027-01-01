@@ -1,3 +1,4 @@
+use acacia_core::Vector2;
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -32,7 +33,7 @@ fn terrain_enable_bit_round_trips_through_the_managed_kind() {
         entity,
         Terrain3D::default()
             .with_terrain_data(acacia_loader::Handle::<TerrainData>::new(acacia_core::AssetId::new()))
-            .with_world_origin_xz(glam::Vec2::ZERO)
+            .with_world_origin_xz(Vector2::ZERO)
             .with_clipmap_levels(6)
             .with_clipmap_base_resolution(64)
             .with_collision_resolution(0)

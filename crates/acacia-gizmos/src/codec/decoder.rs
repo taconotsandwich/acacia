@@ -1,5 +1,5 @@
 use acacia_app::RenderLayerMask;
-use acacia_core::engine::{ToScript, asset_id_from_bytes, texture_ref_from_wire};
+use acacia_core::engine::{ToScript, asset_id_from_bytes, script_slice, texture_ref_from_wire};
 use acacia_core::{Color, NodePose2D, NodePose3D, Plane, TextureRef, Vector2, Vector3};
 use glam::{Mat4, Quat, Vec2, Vec3};
 
@@ -83,24 +83,24 @@ impl<'a> GizmoCommandDecoder<'a> {
         match op {
             GizmoOpcode::Line2D => {
                 let (a, b, c) = (self.read_vec2()?, self.read_vec2()?, self.read_color()?);
-                gizmos.line(a, b, c);
+                gizmos.line(a.to_script(), b.to_script(), c);
             }
             GizmoOpcode::Ray2D => {
                 let (o, d, c) = (self.read_vec2()?, self.read_vec2()?, self.read_color()?);
-                gizmos.ray(o, d, c);
+                gizmos.ray(o.to_script(), d.to_script(), c);
             }
             GizmoOpcode::Polyline2D => {
                 let closed = self.read_u8()? != 0;
                 let pts = self.read_vec2_list()?;
                 let c = self.read_color()?;
-                gizmos.polyline(&pts, closed, c);
+                gizmos.polyline(script_slice(&pts), closed, c);
             }
             GizmoOpcode::Circle2D | GizmoOpcode::CircleFilled2D => {
                 let (center, r, c) = (self.read_vec2()?, self.read_f32()?, self.read_color()?);
                 if op == GizmoOpcode::CircleFilled2D {
-                    gizmos.circle_filled(center, r, c);
+                    gizmos.circle_filled(center.to_script(), r, c);
                 } else {
-                    gizmos.circle(center, r, c);
+                    gizmos.circle(center.to_script(), r, c);
                 }
             }
             GizmoOpcode::Arc2D | GizmoOpcode::Sector2D => {
@@ -108,16 +108,16 @@ impl<'a> GizmoCommandDecoder<'a> {
                     (self.read_vec2()?, self.read_f32()?, self.read_f32()?, self.read_f32()?);
                 let c = self.read_color()?;
                 if op == GizmoOpcode::Sector2D {
-                    gizmos.sector(center, r, start, sweep, c);
+                    gizmos.sector(center.to_script(), r, start, sweep, c);
                 } else {
-                    gizmos.arc(center, r, start, sweep, c);
+                    gizmos.arc(center.to_script(), r, start, sweep, c);
                 }
             }
             GizmoOpcode::Annulus2D => {
                 let center = self.read_vec2()?;
                 let (r0, r1, start, sweep) = (self.read_f32()?, self.read_f32()?, self.read_f32()?, self.read_f32()?);
                 let c = self.read_color()?;
-                gizmos.annulus(center, r0, r1, start, sweep, c);
+                gizmos.annulus(center.to_script(), r0, r1, start, sweep, c);
             }
             _ => return Ok(false),
         }
@@ -134,9 +134,9 @@ impl<'a> GizmoCommandDecoder<'a> {
                     self.read_color()?,
                 );
                 if op == GizmoOpcode::RectFilled2D {
-                    gizmos.rect_filled(center, size, angle, c);
+                    gizmos.rect_filled(center.to_script(), size.to_script(), angle, c);
                 } else {
-                    gizmos.rect(center, size, angle, c);
+                    gizmos.rect(center.to_script(), size.to_script(), angle, c);
                 }
             }
             GizmoOpcode::Capsule2D => {
@@ -147,16 +147,16 @@ impl<'a> GizmoCommandDecoder<'a> {
                     self.read_f32()?,
                     self.read_color()?,
                 );
-                gizmos.capsule(center, r, hh, angle, c);
+                gizmos.capsule(center.to_script(), r, hh, angle, c);
             }
             GizmoOpcode::Polygon2D => {
                 let pts = self.read_vec2_list()?;
                 let filled = self.read_u8()? != 0;
                 let c = self.read_color()?;
                 if filled {
-                    gizmos.polygon_filled(&pts, c);
+                    gizmos.polygon_filled(script_slice(&pts), c);
                 } else {
-                    gizmos.polygon(&pts, c);
+                    gizmos.polygon(script_slice(&pts), c);
                 }
             }
             GizmoOpcode::Arrow2D => {
@@ -166,23 +166,23 @@ impl<'a> GizmoCommandDecoder<'a> {
                     self.read_f32()?,
                     self.read_color()?,
                 );
-                gizmos.arrow(a, b, head, c);
+                gizmos.arrow(a.to_script(), b.to_script(), head, c);
             }
             GizmoOpcode::Cross2D => {
                 let (center, size, c) = (self.read_vec2()?, self.read_f32()?, self.read_color()?);
-                gizmos.cross(center, size, c);
+                gizmos.cross(center.to_script(), size, c);
             }
             GizmoOpcode::Marker2D => {
                 let (pos, size_px, tag, c) = (self.read_vec2()?, self.read_f32()?, self.read_u8()?, self.read_color()?);
                 let shape =
                     GizmoMarkerShape::from_u8(tag).ok_or(GizmoCodecError::InvalidEnumTag("marker_shape", tag))?;
-                gizmos.marker(pos, size_px, shape, c);
+                gizmos.marker(pos.to_script(), size_px, shape, c);
             }
             GizmoOpcode::Grid2D => {
                 let (center, cell_size) = (self.read_vec2()?, self.read_vec2()?);
                 let cells = [self.read_u32()?, self.read_u32()?];
                 let c = self.read_color()?;
-                gizmos.grid(center, cell_size, cells, c);
+                gizmos.grid(center.to_script(), cell_size.to_script(), cells[0], cells[1], c);
             }
             GizmoOpcode::Bezier2D => {
                 let (p0, p1, p2, p3) = (
@@ -192,7 +192,7 @@ impl<'a> GizmoCommandDecoder<'a> {
                     self.read_vec2()?,
                 );
                 let (segs, c) = (self.read_u32()?, self.read_color()?);
-                gizmos.bezier(p0, p1, p2, p3, segs, c);
+                gizmos.bezier(p0.to_script(), p1.to_script(), p2.to_script(), p3.to_script(), segs, c);
             }
             GizmoOpcode::Axes2D => {
                 let (origin, rot, size) = (self.read_vec2()?, self.read_f32()?, self.read_f32()?);
@@ -205,7 +205,7 @@ impl<'a> GizmoCommandDecoder<'a> {
                     self.read_vec2()?,
                     self.read_color()?,
                 );
-                gizmos.triangle(a, b, c, color);
+                gizmos.triangle(a.to_script(), b.to_script(), c.to_script(), color);
             }
             GizmoOpcode::Icon => {
                 let (pos, texture, size_px, tint) = (
@@ -214,11 +214,11 @@ impl<'a> GizmoCommandDecoder<'a> {
                     self.read_f32()?,
                     self.read_color()?,
                 );
-                gizmos.icon(pos.truncate(), texture, size_px, tint);
+                gizmos.icon(pos.truncate().to_script(), texture, size_px, tint);
             }
             GizmoOpcode::Label => {
                 let (pos, font, c, text) = self.read_label()?;
-                gizmos.label(pos.truncate(), text, c, font);
+                gizmos.label(pos.truncate().to_script(), text, c, font);
             }
             _ => return Ok(false),
         }
@@ -256,17 +256,17 @@ impl<'a> GizmoCommandDecoder<'a> {
         match op {
             GizmoOpcode::Line3D => {
                 let (a, b, c) = (self.read_vec3()?, self.read_vec3()?, self.read_color()?);
-                gizmos.line(a, b, c);
+                gizmos.line(a.to_script(), b.to_script(), c);
             }
             GizmoOpcode::Ray3D => {
                 let (o, d, c) = (self.read_vec3()?, self.read_vec3()?, self.read_color()?);
-                gizmos.ray(o, d, c);
+                gizmos.ray(o.to_script(), d.to_script(), c);
             }
             GizmoOpcode::Polyline3D => {
                 let closed = self.read_u8()? != 0;
                 let pts = self.read_vec3_list()?;
                 let c = self.read_color()?;
-                gizmos.polyline(&pts, closed, c);
+                gizmos.polyline(script_slice(&pts), closed, c);
             }
             GizmoOpcode::Circle3D | GizmoOpcode::CircleFilled3D => {
                 let (center, normal, r, c) = (
@@ -276,9 +276,9 @@ impl<'a> GizmoCommandDecoder<'a> {
                     self.read_color()?,
                 );
                 if op == GizmoOpcode::CircleFilled3D {
-                    gizmos.circle_filled(center, normal, r, c);
+                    gizmos.circle_filled(center.to_script(), normal.to_script(), r, c);
                 } else {
-                    gizmos.circle(center, normal, r, c);
+                    gizmos.circle(center.to_script(), normal.to_script(), r, c);
                 }
             }
             GizmoOpcode::Arc3D | GizmoOpcode::Sector3D => {
@@ -291,9 +291,9 @@ impl<'a> GizmoCommandDecoder<'a> {
                     self.read_color()?,
                 );
                 if op == GizmoOpcode::Sector3D {
-                    gizmos.sector(center, normal, dir, r, sweep, c);
+                    gizmos.sector(center.to_script(), normal.to_script(), dir.to_script(), r, sweep, c);
                 } else {
-                    gizmos.arc(center, normal, dir, r, sweep, c);
+                    gizmos.arc(center.to_script(), normal.to_script(), dir.to_script(), r, sweep, c);
                 }
             }
             GizmoOpcode::Bezier3D => {
@@ -304,7 +304,7 @@ impl<'a> GizmoCommandDecoder<'a> {
                     self.read_vec3()?,
                 );
                 let (segs, c) = (self.read_u32()?, self.read_color()?);
-                gizmos.bezier(p0, p1, p2, p3, segs, c);
+                gizmos.bezier(p0.to_script(), p1.to_script(), p2.to_script(), p3.to_script(), segs, c);
             }
             _ => return Ok(false),
         }
@@ -322,17 +322,17 @@ impl<'a> GizmoCommandDecoder<'a> {
                 );
                 let pose = NodePose3D::new(pos.to_script(), rot.to_script(), Vector3::ONE);
                 if op == GizmoOpcode::Box3D {
-                    gizmos.box_filled(pose, size, c);
+                    gizmos.box_filled(pose, size.to_script(), c);
                 } else {
-                    gizmos.wire_box(pose, size, c);
+                    gizmos.wire_box(pose, size.to_script(), c);
                 }
             }
             GizmoOpcode::WireSphere3D | GizmoOpcode::Sphere3D => {
                 let (center, r, c) = (self.read_vec3()?, self.read_f32()?, self.read_color()?);
                 if op == GizmoOpcode::Sphere3D {
-                    gizmos.sphere_filled(center, r, c);
+                    gizmos.sphere_filled(center.to_script(), r, c);
                 } else {
-                    gizmos.wire_sphere(center, r, c);
+                    gizmos.wire_sphere(center.to_script(), r, c);
                 }
             }
             GizmoOpcode::Capsule3D | GizmoOpcode::Cylinder3D => {
@@ -358,7 +358,7 @@ impl<'a> GizmoCommandDecoder<'a> {
                     self.read_f32()?,
                     self.read_color()?,
                 );
-                gizmos.cone(apex, dir, len, ang, c);
+                gizmos.cone(apex.to_script(), dir.to_script(), len, ang, c);
             }
             GizmoOpcode::Frustum3D => {
                 let mut planes = [Plane::new(acacia_core::Vector3::UNIT_Y, 0.0); 6];
@@ -375,14 +375,14 @@ impl<'a> GizmoCommandDecoder<'a> {
                     self.read_f32()?,
                     self.read_color()?,
                 );
-                gizmos.plane(pt, normal, size, c);
+                gizmos.plane(pt.to_script(), normal.to_script(), size, c);
             }
             GizmoOpcode::WireMesh3D | GizmoOpcode::Mesh3D => {
                 let (verts, indices, c) = (self.read_vec3_list()?, self.read_u32_list()?, self.read_color()?);
                 if op == GizmoOpcode::Mesh3D {
-                    gizmos.mesh_filled(&verts, &indices, c);
+                    gizmos.mesh_filled(script_slice(&verts), &indices, c);
                 } else {
-                    gizmos.wire_mesh(&verts, &indices, c);
+                    gizmos.wire_mesh(script_slice(&verts), &indices, c);
                 }
             }
             GizmoOpcode::Triangle3D => {
@@ -392,7 +392,7 @@ impl<'a> GizmoCommandDecoder<'a> {
                     self.read_vec3()?,
                     self.read_color()?,
                 );
-                gizmos.triangle(a, b, c, color);
+                gizmos.triangle(a.to_script(), b.to_script(), c.to_script(), color);
             }
             _ => return Ok(false),
         }
@@ -408,23 +408,30 @@ impl<'a> GizmoCommandDecoder<'a> {
                     self.read_f32()?,
                     self.read_color()?,
                 );
-                gizmos.arrow(a, b, head, c);
+                gizmos.arrow(a.to_script(), b.to_script(), head, c);
             }
             GizmoOpcode::Cross3D => {
                 let (center, size, c) = (self.read_vec3()?, self.read_f32()?, self.read_color()?);
-                gizmos.cross(center, size, c);
+                gizmos.cross(center.to_script(), size, c);
             }
             GizmoOpcode::Marker3D => {
                 let (pos, size_px, tag, c) = (self.read_vec3()?, self.read_f32()?, self.read_u8()?, self.read_color()?);
                 let shape =
                     GizmoMarkerShape::from_u8(tag).ok_or(GizmoCodecError::InvalidEnumTag("marker_shape", tag))?;
-                gizmos.marker(pos, size_px, shape, c);
+                gizmos.marker(pos.to_script(), size_px, shape, c);
             }
             GizmoOpcode::Grid3D => {
                 let (origin, normal, cell_size) = (self.read_vec3()?, self.read_vec3()?, self.read_vec2()?);
                 let cells = [self.read_u32()?, self.read_u32()?];
                 let c = self.read_color()?;
-                gizmos.grid(origin, normal, cell_size, cells, c);
+                gizmos.grid(
+                    origin.to_script(),
+                    normal.to_script(),
+                    cell_size.to_script(),
+                    cells[0],
+                    cells[1],
+                    c,
+                );
             }
             GizmoOpcode::Axes3D => {
                 let (origin, rot, size) = (self.read_vec3()?, self.read_quat()?, self.read_f32()?);
@@ -437,11 +444,11 @@ impl<'a> GizmoCommandDecoder<'a> {
                     self.read_f32()?,
                     self.read_color()?,
                 );
-                gizmos.icon(pos, texture, size_px, tint);
+                gizmos.icon(pos.to_script(), texture, size_px, tint);
             }
             GizmoOpcode::Label => {
                 let (pos, font, c, text) = self.read_label()?;
-                gizmos.label(pos, text, c, font);
+                gizmos.label(pos.to_script(), text, c, font);
             }
             _ => return Ok(false),
         }

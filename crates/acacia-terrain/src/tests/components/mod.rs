@@ -216,10 +216,10 @@ fn collider_material_and_filter_are_absent_until_the_terrain_data_loads() {
 #[test]
 fn grid_and_tile_size_read_from_loaded_terrain_data() {
     let unloaded = Terrain3D::default();
-    assert_eq!(unloaded.grid_size(), UVec2::ZERO);
+    assert_eq!(unloaded.grid_size(), acacia_core::Vector2Int::ZERO);
     assert_eq!(unloaded.tile_world_size(), 256.0);
 
     let loaded = terrain_with_loaded_physics();
-    assert_eq!(loaded.grid_size(), UVec2::new(2, 2));
+    assert_eq!(loaded.grid_size(), acacia_core::Vector2Int::new(2, 2));
     assert_eq!(loaded.tile_world_size(), 64.0);
 }

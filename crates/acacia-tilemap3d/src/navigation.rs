@@ -2,6 +2,7 @@
 //! active [`Tilemap3D`], holding one triangle surface per chunk and navigation
 //! area in tilemap-local space.
 
+use acacia_core::engine::ToGlam;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -181,8 +182,8 @@ fn plan_update(
 ) -> PlanOutcome {
     let placement = NavigationPlacement3D {
         tileset,
-        cell_size: tilemap.cell_size(),
-        tile_anchor: tilemap.tile_anchor(),
+        cell_size: tilemap.cell_size().to_glam(),
+        tile_anchor: tilemap.tile_anchor().to_glam(),
         hexagons: tilemap.hexagons(),
     };
     let state = world.get_component::<Tilemap3DNavigationSourceState>(entity);

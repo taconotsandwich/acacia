@@ -4,7 +4,7 @@ use std::ops::RangeInclusive;
 use std::time::{Duration, Instant};
 
 use acacia_app::{App, Time};
-use acacia_core::{AssetId, Entity, Quaternion, Vector3};
+use acacia_core::{AssetId, Entity, Quaternion, Vector3, Vector3Int};
 use acacia_ecs::FixedTimestep;
 use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_ecs::world::World;
@@ -96,7 +96,7 @@ fn spawn_tilemap(world: &mut World, position: Vec3, tiles: Vec<TileDef3D>, cells
     tilemap.set_tileset(tileset);
     for &(cell, id) in cells {
         tilemap
-            .set_tile(cell, TileCell3D::new(id, CellOrientation::IDENTITY))
+            .set_tile(cell.to_script(), TileCell3D::new(id, CellOrientation::IDENTITY))
             .unwrap();
     }
     let entity = world.spawn();
@@ -149,7 +149,7 @@ fn painted_floor_auto_bakes_and_tile_edits_update_the_world_mesh() {
     app.world
         .get_component_mut::<Tilemap3D>(entity)
         .unwrap()
-        .set_tile(IVec3::ZERO, TileCell3D::EMPTY)
+        .set_tile(Vector3Int::ZERO, TileCell3D::EMPTY)
         .unwrap();
     settle(&mut app);
     assert!(ground(&app, center).is_none(), "the erased cell becomes a hole");
@@ -313,7 +313,7 @@ fn mesh_tiles_wait_for_loading_assets_and_bake_into_their_area_once_loaded() {
     tilemap.set_tileset(tileset_handle.clone());
     for (cell, id) in floor(-2..=2, -2..=2, 0) {
         tilemap
-            .set_tile(cell, TileCell3D::new(id, CellOrientation::IDENTITY))
+            .set_tile(cell.to_script(), TileCell3D::new(id, CellOrientation::IDENTITY))
             .unwrap();
     }
     let entity = app.world.spawn();

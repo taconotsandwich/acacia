@@ -9,7 +9,7 @@
 //! transitions. The harness mirrors the per-test fixtures used in
 //! `streaming.rs::tests`.
 
-use acacia_core::{AssetId, Entity, HeightmapFormat};
+use acacia_core::{AssetId, Entity, HeightmapFormat, Vector2};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_loader::Handle;
@@ -59,7 +59,7 @@ fn terrain_with_loaded_data(grid: UVec2, tile_world_size: f32, resolution: u32) 
     acacia_loader::engine::handle_set_loaded(&handle, data);
     Terrain3D::default()
         .with_terrain_data(handle)
-        .with_world_origin_xz(glam::Vec2::ZERO)
+        .with_world_origin_xz(Vector2::ZERO)
         .with_streaming_config(StreamingConfig {
             load_distance: 100_000.0,
             hysteresis_margin: 10_000.0,

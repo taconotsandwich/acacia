@@ -102,7 +102,7 @@ fn instance_at(world: &World, tilemap: Entity, cell: IVec2) -> Option<Entity> {
     world
         .get_component::<Tilemap2D>(tilemap)
         .expect("tilemap")
-        .instance_at(cell)
+        .instance_at(cell.to_script())
 }
 
 /// Every scene-tile root in the world that stands for a cell of `tilemap`.
@@ -124,7 +124,7 @@ fn set_tile(world: &mut World, tilemap: Entity, cell: IVec2, tile: TileCell2D) {
     world
         .get_component_mut::<Tilemap2D>(tilemap)
         .expect("tilemap")
-        .set_tile(cell, tile)
+        .set_tile(cell.to_script(), tile)
         .expect("tile set");
 }
 
@@ -165,14 +165,14 @@ fn a_scene_tile_spawns_one_instance_at_its_cell_centre_and_a_second_sync_adds_no
         app.world.get_component::<NodeInstanceSource>(root).unwrap().asset_id,
         Some(scene)
     );
-    let centre =
-        app.world
-            .get_component::<Tilemap2D>(tilemap)
-            .unwrap()
-            .tile_to_local(cell, &tileset.get().unwrap(), PPU);
-    assert_eq!(centre, Vec2::new(2.5, 0.5));
+    let centre = app.world.get_component::<Tilemap2D>(tilemap).unwrap().tile_to_local(
+        cell.to_script(),
+        &tileset.get().unwrap(),
+        PPU,
+    );
+    assert_eq!(centre, Vector2::new(2.5, 0.5));
     let placed = local(&app.world, root);
-    assert_eq!(placed.local_position(), centre.to_script());
+    assert_eq!(placed.local_position(), centre);
     assert_eq!(placed.local_rotation(), 0.0);
     assert_eq!(placed.local_scale(), Vector2::ONE);
     assert_eq!(app.world.collect_descendants(tilemap).len(), 2, "root and its child");
@@ -200,7 +200,7 @@ fn an_instance_is_turned_and_mirrored_as_its_cell_s_flips_turn_the_tile_s_shapes
         let root = instance_at(&app.world, tilemap, IVec2::new(x as i32, 0)).expect("instance");
         let placed = local(&app.world, root);
         for point in [Vec2::new(0.25, 0.0), Vec2::new(0.0, 0.5), Vec2::new(-0.125, 0.375)] {
-            let [tx, ty] = cell.transform_point([point.x + 0.5, point.y + 0.5]);
+            let Vector2 { x: tx, y: ty } = cell.transform_point(Vector2::new(point.x + 0.5, point.y + 0.5));
             let expected = Vec2::new(tx - 0.5, ty - 0.5);
             let got = placed.to_matrix().to_glam().transform_vector2(point);
             assert!(

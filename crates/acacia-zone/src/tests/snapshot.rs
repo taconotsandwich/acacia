@@ -150,7 +150,9 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
     world.add_component(
         child,
         Zone3D {
-            shape: ZoneShape3D::Box { size: Vec3::splat(2.0) },
+            shape: ZoneShape3D::Box {
+                size: Vector3::splat(2.0),
+            },
             profile: handle.clone(),
             ..Zone3D::default()
         },

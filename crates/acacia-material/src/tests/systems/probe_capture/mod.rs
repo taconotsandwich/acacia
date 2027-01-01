@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToGlam;
 #[test]
 fn mirrored_face_camera_rays_match_the_shared_cube_convention() {
     let uv = Vec2::new(0.37, -0.21);
@@ -37,7 +38,7 @@ fn planned_probe_receiver_retains_actual_query_and_unjittered_camera() {
     let zones = receiver.zones.as_ref().expect("probe receiver retains zone query");
     assert!(matches!(
         &zones.query,
-        acacia_zone::ZoneQuery::Query3D(query) if query.point() == position
+        acacia_zone::ZoneQuery::Query3D(query) if query.point().to_glam() == position
     ));
     assert_eq!(
         acacia_zone::engine::zone_query_layers(&zones.query),

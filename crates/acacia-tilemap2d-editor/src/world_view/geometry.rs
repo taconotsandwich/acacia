@@ -31,8 +31,8 @@ pub(super) fn world_to_cell(
     if bounds.is_empty() || !has_size(tileset, ppu) {
         return None;
     }
-    let cell = tilemap.local_to_tile(world_pt - origin, tileset, ppu);
-    bounds.contains(cell.to_script()).then_some(cell)
+    let cell = tilemap.local_to_tile((world_pt - origin).to_script(), tileset, ppu);
+    bounds.contains(cell).then_some(cell.to_glam())
 }
 
 /// Test whether world-space point `world_pt` lands on an occupied tile of a
@@ -46,7 +46,7 @@ pub(super) fn tilemap_world_hit(
     ppu: f32,
 ) -> bool {
     match world_to_cell(world_pt, origin, tilemap, tileset, ppu) {
-        Some(cell) => !tilemap.get_tile(cell).is_empty(),
+        Some(cell) => !tilemap.get_tile(cell.to_script()).is_empty(),
         None => false,
     }
 }
@@ -72,7 +72,11 @@ pub(super) fn grid_edges(
         [view[0], view[3]],
         [view[2], view[3]],
     ]
-    .map(|corner| tilemap.local_to_tile(Vec2::from_array(corner) - origin, tileset, ppu));
+    .map(|corner| {
+        tilemap
+            .local_to_tile((Vec2::from_array(corner) - origin).to_script(), tileset, ppu)
+            .to_glam()
+    });
     let low = corners
         .iter()
         .copied()

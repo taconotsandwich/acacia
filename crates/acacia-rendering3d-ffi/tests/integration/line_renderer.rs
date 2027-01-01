@@ -1,3 +1,4 @@
+use acacia_core::Vector3;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
 use acacia_line::LineRenderer;
@@ -179,7 +180,7 @@ fn deferred_points_read_through_and_flush() {
     let line = world.get_component::<LineRenderer>(e).unwrap();
     let points = line.positions();
     assert_eq!(points.len(), 2);
-    assert_eq!(points[1], glam::Vec3::new(4.0, 5.0, 6.0));
+    assert_eq!(points[1], Vector3::new(4.0, 5.0, 6.0));
 
     reset_dispatch_state();
 }

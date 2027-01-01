@@ -1,12 +1,12 @@
 //! Collision and property queries off the tilemap's loaded `Tileset3D`.
 
+use acacia_core::Vector3Int;
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::ffi::binary_codec::{
     read_bool_property, read_f64_property, read_i64_property, read_string_property,
 };
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use acacia_tilemap3d::{TileCollision3D, TileDef3D};
-use glam::IVec3;
 
 use crate::common::{checked_tile, loaded_tileset, observed_tile, with_tilemap};
 
@@ -35,7 +35,7 @@ pub extern "C" fn acacia_tilemap3d_cell_has_collision(
                 Ok(tileset) => tileset,
                 Err(status) => return status,
             };
-            let has = observed_tile(e, tilemap, IVec3::new(x, y, z))
+            let has = observed_tile(e, tilemap, Vector3Int::new(x, y, z))
                 .tile_id()
                 .and_then(|id| acacia_tilemap3d::engine::tileset_3d_tile(&tileset, id))
                 .is_some_and(has_collision);

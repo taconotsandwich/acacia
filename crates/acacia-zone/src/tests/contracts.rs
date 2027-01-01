@@ -113,7 +113,7 @@ fn vector2_lerp_preserves_both_endpoints_and_the_weighted_interior() {
 
 #[test]
 fn invalid_2d_shape_errors_identify_the_component_and_preserve_detail() {
-    let shape = ZoneShape2D::Rect { size: Vec2::ZERO };
+    let shape = ZoneShape2D::Rect { size: Vector2::ZERO };
     let shape_error = shape.validate().unwrap_err();
     let error = Zone2D {
         shape,

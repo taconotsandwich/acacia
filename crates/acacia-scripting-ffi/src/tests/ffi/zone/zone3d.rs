@@ -1,6 +1,5 @@
 use super::*;
-use acacia_core::AssetId;
-use acacia_core::AssetState;
+use acacia_core::{AssetId, AssetState, Vector3};
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
 use acacia_loader::AssetServer;
@@ -10,7 +9,6 @@ use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_zone::ZoneProfile;
 use acacia_zone::engine::{encode_zone_profile, install_zones};
-use glam::Vec3;
 use std::ptr::{null, null_mut};
 
 fn zone_world() -> World {
@@ -36,7 +34,7 @@ fn defaults() -> FfiZone3D {
     FfiZone3D {
         profile: [0; 16],
         revision: 0,
-        size: Vec3::ZERO,
+        size: Vector3::ZERO.to_glam(),
         radius: 0.0,
         half_height: 0.0,
         point_count: 0,
@@ -60,16 +58,16 @@ fn get(entity: FfiEntity) -> Result<FfiZone3D, StatusCode> {
     }
 }
 
-fn set(entity: FfiEntity, data: FfiZone3D, points: &[Vec3]) -> StatusCode {
+fn set(entity: FfiEntity, data: FfiZone3D, points: &[Vector3]) -> StatusCode {
     // SAFETY: slice pointer and length come from the same live slice.
     unsafe { acacia_zone3d_set(entity, Some(&data), points.as_ptr(), points.len() as u32) }
 }
 
-fn get_points(entity: FfiEntity, expected_rev: u64, cap: usize) -> Result<(Vec<Vec3>, u32), StatusCode> {
-    let mut buf = vec![Vec3::ZERO; cap];
+fn get_points(entity: FfiEntity, expected_rev: u64, cap: usize) -> Result<(Vec<Vector3>, u32), StatusCode> {
+    let mut buf = vec![Vector3::ZERO; cap];
     let mut required = 0_u32;
     let ptr = if cap == 0 { null_mut() } else { buf.as_mut_ptr() };
-    // SAFETY: `ptr` points to `cap` writable Vec3 slots when `cap > 0`.
+    // SAFETY: `ptr` points to `cap` writable Vector3 slots when `cap > 0`.
     let status = unsafe { acacia_zone3d_get_points(entity, expected_rev, ptr, cap as u32, Out::from(&mut required)) };
     if status == StatusCode::Ok {
         buf.truncate(required as usize);
@@ -87,7 +85,7 @@ fn a_3d_zone_reads_its_authored_fields_with_zeroed_inactive_slots() {
 
         let got = get(entity).unwrap();
         assert_eq!(got.shape, FfiZoneShape3D::GLOBAL);
-        assert_eq!(got.size, Vec3::ZERO);
+        assert_eq!(got.size, Vector3::ZERO.to_glam());
         assert_eq!(got.radius, 0.0);
         assert_eq!(got.half_height, 0.0);
         assert_eq!(got.point_count, 0);
@@ -105,7 +103,7 @@ fn authored_fields_and_hull_points_round_trip_with_revision_check() {
 
         let cyl = FfiZone3D {
             shape: FfiZoneShape3D::CYLINDER,
-            size: Vec3::splat(99.0),
+            size: Vector3::splat(99.0).to_glam(),
             radius: 2.25,
             half_height: 4.5,
             point_count: 55,
@@ -118,16 +116,16 @@ fn authored_fields_and_hull_points_round_trip_with_revision_check() {
         assert_eq!(set(entity, cyl, &[]), StatusCode::Ok);
         let got_cyl = get(entity).unwrap();
         assert_eq!(got_cyl.shape, FfiZoneShape3D::CYLINDER);
-        assert_eq!(got_cyl.size, Vec3::ZERO);
+        assert_eq!(got_cyl.size, Vector3::ZERO.to_glam());
         assert_eq!(got_cyl.radius, 2.25);
         assert_eq!(got_cyl.half_height, 4.5);
         assert_eq!(got_cyl.point_count, 0);
 
         let hull_a = vec![
-            Vec3::ZERO,
-            Vec3::new(2.0, 0.0, 0.0),
-            Vec3::new(0.0, 2.0, 0.0),
-            Vec3::new(0.0, 0.0, 2.0),
+            Vector3::ZERO,
+            Vector3::new(2.0, 0.0, 0.0),
+            Vector3::new(0.0, 2.0, 0.0),
+            Vector3::new(0.0, 0.0, 2.0),
         ];
         let hull_hdr = FfiZone3D {
             shape: FfiZoneShape3D::CONVEX_HULL,
@@ -141,7 +139,7 @@ fn authored_fields_and_hull_points_round_trip_with_revision_check() {
         assert_eq!(header_a.point_count, 4);
 
         let mut required = 0_u32;
-        let mut small = [Vec3::ZERO; 1];
+        let mut small = [Vector3::ZERO; 1];
         // SAFETY: `small` has 1 writable slot.
         let short_status = unsafe {
             acacia_zone3d_get_points(
@@ -162,10 +160,10 @@ fn authored_fields_and_hull_points_round_trip_with_revision_check() {
                 .unwrap()
                 .set_shape(ZoneShape3D::ConvexHull {
                     points: vec![
-                        Vec3::ZERO,
-                        Vec3::new(3.0, 0.0, 0.0),
-                        Vec3::new(0.0, 3.0, 0.0),
-                        Vec3::new(0.0, 0.0, 3.0),
+                        Vector3::ZERO,
+                        Vector3::new(3.0, 0.0, 0.0),
+                        Vector3::new(0.0, 3.0, 0.0),
+                        Vector3::new(0.0, 0.0, 3.0),
                     ],
                 });
         });
@@ -188,7 +186,7 @@ fn invalid_3d_fields_and_coplanar_hulls_are_refused_without_mutation() {
 
         let box_data = FfiZone3D {
             shape: FfiZoneShape3D::BOX,
-            size: Vec3::splat(3.0),
+            size: Vector3::splat(3.0).to_glam(),
             ..defaults()
         };
         assert_eq!(set(entity, box_data, &[]), StatusCode::Ok);
@@ -196,10 +194,10 @@ fn invalid_3d_fields_and_coplanar_hulls_are_refused_without_mutation() {
 
         // Coplanar 4-point quad
         let coplanar = [
-            Vec3::ZERO,
-            Vec3::new(1.0, 0.0, 0.0),
-            Vec3::new(1.0, 1.0, 0.0),
-            Vec3::new(0.0, 1.0, 0.0),
+            Vector3::ZERO,
+            Vector3::new(1.0, 0.0, 0.0),
+            Vector3::new(1.0, 1.0, 0.0),
+            Vector3::new(0.0, 1.0, 0.0),
         ];
         let hull_hdr = FfiZone3D {
             shape: FfiZoneShape3D::CONVEX_HULL,

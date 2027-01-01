@@ -3,7 +3,7 @@
 
 use super::*;
 use acacia_core::Vector2Int;
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 
 fn hex_tilemap(bounds: RectInt, tiles: Vec<TileCell2D>, tileset: Handle<Tileset2D>) -> Tilemap2D {
@@ -153,8 +153,9 @@ fn every_layout_setting_moves_the_colliders_to_the_new_cell_centres() {
         assert_ne!(after, before, "{setting} moves the colliders");
         let tilemap = world.get_component::<Tilemap2D>(e).unwrap();
         let mut centres: Vec<Vec2> = [IVec2::new(0, 1), IVec2::new(1, 1)]
-            .map(|cell| tilemap.tile_to_local(cell, &tileset, 100.0))
-            .to_vec();
+            .map(|cell| tilemap.tile_to_local(cell.to_script(), &tileset, 100.0))
+            .to_vec()
+            .to_glam();
         centres.sort_by(|a, b| a.x.total_cmp(&b.x));
         assert_eq!(after.len(), centres.len());
         for (actual, expected) in after.iter().zip(centres) {

@@ -1,8 +1,8 @@
+use acacia_core::{AssetId, Vector3Int};
 use std::fs;
 use std::path::Path;
 
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
-use acacia_core::AssetId;
 use acacia_import_core::source::AcaciaDataSource;
 use acacia_import_core::typed_data::{TypedDataImporter, UnavailableTypedData};
 use acacia_tilemap3d::{CellOrientation, TileCell3D, TileData3D};
@@ -31,7 +31,7 @@ fn tile_data3d_source_bakes_runtime_payload_without_changing_cells() {
     let source = dir.path().join("cells.acaciadata");
     let mut data = TileData3D::new();
     data.set_tile(
-        glam::IVec3::new(-17, 2, 31),
+        Vector3Int::new(-17, 2, 31),
         TileCell3D::new(7, CellOrientation::new(17).unwrap()),
     )
     .unwrap();

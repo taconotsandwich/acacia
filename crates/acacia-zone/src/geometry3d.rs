@@ -1,3 +1,5 @@
+use acacia_core::Vector3;
+use acacia_core::engine::{ToGlam, ToScript, glam_slice};
 use std::sync::Arc;
 
 use glam::{Quat, Vec3};
@@ -14,7 +16,7 @@ pub enum ZoneShape3D {
     #[default]
     Global,
     Box {
-        size: Vec3,
+        size: Vector3,
     },
     Sphere {
         radius: f32,
@@ -28,7 +30,7 @@ pub enum ZoneShape3D {
         half_height: f32,
     },
     ConvexHull {
-        points: Vec<Vec3>,
+        points: Vec<Vector3>,
     },
 }
 
@@ -52,7 +54,7 @@ impl ZoneShape3D {
                 check_positive_scalar(*half_height, "ZoneShape3D", "half_height")
             }
             Self::ConvexHull { points } => {
-                build_convex_hull(points, |msg| invalid_shape("ZoneShape3D", "points", msg)).map(|_| ())
+                build_convex_hull(glam_slice(points), |msg| invalid_shape("ZoneShape3D", "points", msg)).map(|_| ())
             }
         }
     }
@@ -148,7 +150,7 @@ impl ZoneGeometry3D {
                         "box requires non-zero x, y, and z scale axes",
                     ));
                 }
-                let half = (*size * scale.abs()) * 0.5;
+                let half = (size.to_glam() * scale.abs()) * 0.5;
                 if !half.is_finite() || half.x <= 0.0 || half.y <= 0.0 || half.z <= 0.0 {
                     return Err(invalid_transform(
                         "ZoneGeometry3D",
@@ -248,7 +250,7 @@ impl ZoneGeometry3D {
                         "convex hull requires non-zero x, y, and z scale axes",
                     ));
                 }
-                let scaled: Vec<Vec3> = points.iter().map(|p| *p * scale).collect();
+                let scaled: Vec<Vec3> = points.iter().map(|p| p.to_glam() * scale).collect();
                 let hull = build_convex_hull(&scaled, |msg| invalid_transform("ZoneGeometry3D", "scale", msg))?;
                 PreparedShape3D::ConvexHull {
                     pose,
@@ -454,7 +456,7 @@ impl PlacedZone3D {
                 half_extents,
             } => ZoneGeometry3D::prepare(
                 &ZoneShape3D::Box {
-                    size: Vec3::from_array(*half_extents) * 2.0,
+                    size: (Vec3::from_array(*half_extents) * 2.0).to_script(),
                 },
                 Vec3::from_array(*translation),
                 Quat::from_array(*rotation),
@@ -500,7 +502,7 @@ impl PlacedZone3D {
                 points,
             } => ZoneGeometry3D::prepare(
                 &ZoneShape3D::ConvexHull {
-                    points: points.iter().copied().map(Vec3::from_array).collect(),
+                    points: points.iter().copied().map(Vector3::from_array).collect(),
                 },
                 Vec3::from_array(*translation),
                 Quat::from_array(*rotation),

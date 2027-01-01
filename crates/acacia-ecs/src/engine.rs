@@ -1,5 +1,6 @@
 //! Cross-crate engine helpers and seal supertraits for `acacia-ecs`.
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_core::engine::ToScript;
 use alloc::vec::Vec;
 

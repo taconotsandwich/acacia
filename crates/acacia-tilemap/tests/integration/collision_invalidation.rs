@@ -13,7 +13,7 @@ use acacia_tilemap::{
     TileCell2D, TileCollision2D, TileData2D, TileDef2D, Tilemap2D, TilemapColliderChild, TilemapColliderState,
     TilemapCollisionChunk, TilemapProjection, Tileset2D, generate_tilemap_2d_colliders_system,
 };
-use glam::{IVec2, UVec2, Vec2};
+use glam::{UVec2, Vec2};
 
 fn setup_world() -> World {
     let mut world = World::new();
@@ -158,7 +158,7 @@ fn one_boundary_edit_preserves_unaffected_chunk_ids_and_geometry() {
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .set_tile(IVec2::new(63, 0), TileCell2D::new(1))
+        .set_tile(Vector2Int::new(63, 0), TileCell2D::new(1))
         .unwrap();
     generate_tilemap_2d_colliders_system(&mut world);
 
@@ -188,7 +188,7 @@ fn edit_on_first_cell_of_next_chunk_regenerates_that_chunk_only() {
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .set_tile(IVec2::new(64, 0), TileCell2D::new(1))
+        .set_tile(Vector2Int::new(64, 0), TileCell2D::new(1))
         .unwrap();
     generate_tilemap_2d_colliders_system(&mut world);
 
@@ -223,7 +223,7 @@ fn custom_polygons_remain_one_child_per_tile_across_chunks() {
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .set_tile(IVec2::new(0, 0), TileCell2D::EMPTY)
+        .set_tile(Vector2Int::new(0, 0), TileCell2D::EMPTY)
         .unwrap();
     generate_tilemap_2d_colliders_system(&mut world);
     let after = children_by_chunk(&world, entity);

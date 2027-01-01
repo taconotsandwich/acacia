@@ -47,7 +47,7 @@ fn grid(size: UVec2) -> RectInt {
 
 /// The world centre of `cell` with the tilemap at `origin`.
 fn centre(origin: Vec2, tilemap: &Tilemap2D, tileset: &Tileset2D, ppu: f32, cell: IVec2) -> Vec2 {
-    origin + tilemap.tile_to_local(cell, tileset, ppu)
+    origin + tilemap.tile_to_local(cell.to_script(), tileset, ppu).to_glam()
 }
 
 #[test]

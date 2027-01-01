@@ -386,7 +386,7 @@ fn rotated_boxes_listener_masks_and_disabled_zones_work() {
         entity,
         Zone3D::default()
             .with_shape(ZoneShape3D::Box {
-                size: Vec3::new(4.0, 2.0, 2.0),
+                size: Vector3::new(4.0, 2.0, 2.0),
             })
             .with_blend_distance(2.0)
             .with_weight(1.0)
@@ -642,7 +642,9 @@ fn polygon_stack_depth_and_zero_alloc_for_complex_2d_and_3d_shapes() {
             Vec2::new(angle.cos() * r, angle.sin() * r)
         })
         .collect();
-    let poly_shape = ZoneShape2D::Polygon { points: vertices };
+    let poly_shape = ZoneShape2D::Polygon {
+        points: vertices.to_script(),
+    };
     let poly_geom = acacia_zone::ZoneGeometry2D::prepare(&poly_shape, Vec2::ZERO, 0.0, Vec2::ONE).unwrap();
     assert!(poly_geom.internal_traversal_depth() <= MAX_PARRY_STACK_DEPTH);
 
@@ -681,7 +683,9 @@ fn polygon_stack_depth_and_zero_alloc_for_complex_2d_and_3d_shapes() {
             }
         }
         acacia_zone::ZoneGeometry3D::prepare(
-            &ZoneShape3D::ConvexHull { points },
+            &ZoneShape3D::ConvexHull {
+                points: points.to_script(),
+            },
             Vec3::ZERO,
             Quat::IDENTITY,
             Vec3::ONE,

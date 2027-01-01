@@ -67,7 +67,7 @@ fn set_tile_writes_a_tint_and_get_tile_reads_it() {
         assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, 1, 5, 200), StatusCode::Ok);
         assert_eq!(tinted_cell_at(entity, 0, 0), (1, 5, 200));
         assert_eq!(
-            live_tilemap(entity, |t| t.get_tile(IVec2::ZERO)),
+            live_tilemap(entity, |t| t.get_tile(Vector2Int::ZERO)),
             TileCell2D::transformed(1, true, false, true).with_tint(200)
         );
 
@@ -278,7 +278,7 @@ fn deferred_tint_writes_read_back_and_land_at_the_flush() {
         // ...while the live component is untouched until the flush.
         scope.with_mut(|world| {
             let live = world.get_component::<Tilemap2D>(e).expect("tilemap present");
-            assert_eq!(live.get_tile(IVec2::ZERO), TileCell2D::new(0));
+            assert_eq!(live.get_tile(Vector2Int::ZERO), TileCell2D::new(0));
             assert_eq!(live.color(), Color::WHITE);
             assert!(live.tint_palette().is_empty());
         });
@@ -289,9 +289,9 @@ fn deferred_tint_writes_read_back_and_land_at_the_flush() {
 
         scope.with_mut(|world| {
             let live = world.get_component::<Tilemap2D>(e).expect("tilemap present");
-            assert_eq!(live.get_tile(IVec2::ZERO), TileCell2D::new(0).with_tint(1));
+            assert_eq!(live.get_tile(Vector2Int::ZERO), TileCell2D::new(0).with_tint(1));
             assert_eq!(
-                live.get_tile(IVec2::new(1, 0)),
+                live.get_tile(Vector2Int::new(1, 0)),
                 TileCell2D::transformed(0, true, false, false).with_tint(9)
             );
             assert_eq!(live.color(), layer);

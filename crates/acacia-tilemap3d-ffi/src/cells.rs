@@ -1,11 +1,10 @@
-use acacia_core::engine::ToGlam;
+use acacia_core::Vector3Int;
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::script_commands::is_deferred;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use acacia_tilemap3d::Tilemap3D;
-use glam::IVec3;
 
 use crate::common::{
     apply, bounds_out, bounds_status, check_growth, checked_bounds, observed_tile, tileset_cell, with_tilemap,
@@ -74,7 +73,7 @@ pub extern "C" fn acacia_tilemap3d_resize_bounds(
     depth: i32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let bounds = match checked_bounds(IVec3::new(x, y, z), IVec3::new(width, height, depth)) {
+        let bounds = match checked_bounds(Vector3Int::new(x, y, z), Vector3Int::new(width, height, depth)) {
             Ok(bounds) => bounds,
             Err(status) => return status,
         };
@@ -130,7 +129,7 @@ pub extern "C" fn acacia_tilemap3d_get_tile(
             return report("out_orientation", ArgError::Null { len: None });
         }
         with_tilemap(entity, |_, e, tilemap| {
-            let tile = observed_tile(e, tilemap, IVec3::new(x, y, z));
+            let tile = observed_tile(e, tilemap, Vector3Int::new(x, y, z));
             write_tile(tile, out_tile, out_orientation);
             StatusCode::Ok
         })
@@ -159,7 +158,7 @@ pub extern "C" fn acacia_tilemap3d_instance_at(
         }
         with_tilemap(entity, |world, _, tilemap| {
             let instance = tilemap
-                .instance_at(IVec3::new(x, y, z))
+                .instance_at(Vector3Int::new(x, y, z))
                 .filter(|&instance| world.is_alive(instance));
             out_instance.write(instance.map_or(FfiEntity(0), FfiEntity::from));
             out_found.write(u8::from(instance.is_some()));
@@ -184,7 +183,7 @@ pub extern "C" fn acacia_tilemap3d_set_tile(
     orientation: u8,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let cell = IVec3::new(x, y, z);
+        let cell = Vector3Int::new(x, y, z);
         edit(
             entity,
             |world, tilemap| {
@@ -219,7 +218,7 @@ pub extern "C" fn acacia_tilemap3d_box_fill(
     orientation: u8,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let area = match checked_bounds(IVec3::new(x, y, z), IVec3::new(width, height, depth)) {
+        let area = match checked_bounds(Vector3Int::new(x, y, z), Vector3Int::new(width, height, depth)) {
             Ok(area) => area,
             Err(status) => return status,
         };
@@ -228,11 +227,7 @@ pub extern "C" fn acacia_tilemap3d_box_fill(
             |world, tilemap| {
                 let tile = tileset_cell(world, tilemap, tile_id, orientation)?;
                 if !tile.is_empty() && !area.is_empty() {
-                    check_growth(
-                        tilemap.cell_bounds(),
-                        area.min().to_glam(),
-                        area.max().to_glam() - IVec3::ONE,
-                    )?;
+                    check_growth(tilemap.cell_bounds(), area.min(), area.max() - Vector3Int::ONE)?;
                 }
                 Ok(tile)
             },

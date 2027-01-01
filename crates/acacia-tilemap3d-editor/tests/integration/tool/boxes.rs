@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::engine::ToScript;
+use acacia_core::{Vector3, Vector3Int};
 
 impl TileTools {
     fn box_mode(&self, mode: u8, axis: CellAxis, level: i32) {
@@ -59,7 +61,7 @@ impl TileTools {
         );
         for z in min[1]..=max[1] {
             for x in min[0]..=max[0] {
-                assert_eq!(data.get_tile(IVec3::new(x, 0, z)).tile_id(), Some(7));
+                assert_eq!(data.get_tile(Vector3Int::new(x, 0, z)).tile_id(), Some(7));
             }
         }
         self.history("Acacia.Editor.Session.Undo.Clear");
@@ -89,7 +91,7 @@ fn box_fill_writes_every_cell_of_the_rectangle_once_on_release_and_undo_restores
     assert_eq!(data.used_cell_count(), 16);
     for z in -1..=2 {
         for x in -2..=1 {
-            let cell = data.get_tile(IVec3::new(x, 0, z));
+            let cell = data.get_tile(Vector3Int::new(x, 0, z));
             assert_eq!(cell.tile_id(), Some(7));
             assert_eq!(cell.orientation(), CellOrientation::new(17).unwrap());
         }
@@ -124,7 +126,7 @@ fn box_erase_clears_only_the_floor_rectangle_and_undo_restores_its_cells() {
             } else {
                 Some(7)
             };
-            assert_eq!(data.get_tile(IVec3::new(x, 0, z)).tile_id(), expected);
+            assert_eq!(data.get_tile(Vector3Int::new(x, 0, z)).tile_id(), expected);
         }
     }
     tools.history("Acacia.Editor.Session.Undo.Undo");
@@ -173,7 +175,7 @@ fn shift_drag_extends_the_existing_rectangle_along_each_selected_floor_axis() {
                     cell[axis] = depth;
                     cell[(axis + 1) % 3] = a;
                     cell[(axis + 2) % 3] = b;
-                    assert_eq!(data.get_tile(cell).tile_id(), Some(7));
+                    assert_eq!(data.get_tile(cell.to_script()).tile_id(), Some(7));
                 }
             }
         }
@@ -316,7 +318,7 @@ fn transformed_box_axis_extension_keeps_local_cells_under_rotation_and_nonunifor
     for y in 0..=2 {
         for z in 0..=1 {
             for x in 0..=1 {
-                assert_eq!(data.get_tile(IVec3::new(x, y, z)).tile_id(), Some(7));
+                assert_eq!(data.get_tile(Vector3Int::new(x, y, z)).tile_id(), Some(7));
             }
         }
     }
@@ -329,17 +331,17 @@ fn signed_boundary_target(cell: i32, origin: f32, direction: f32) {
     let tools = TileTools::new(true);
     let mut data = TileData3D::new();
     data.set_tile(
-        IVec3::new(cell, 0, 0),
+        Vector3Int::new(cell, 0, 0),
         acacia_tilemap3d::TileCell3D::new(7, CellOrientation::IDENTITY),
     )
     .unwrap();
     let ray_origin = [origin, 0.25, 0.25];
     let ray_direction = [direction, 0.0, 0.0];
     let hit = data
-        .raycast(ray_origin.into(), ray_direction.into(), glam::Vec3::ONE, f32::INFINITY)
+        .raycast(ray_origin.into(), ray_direction.into(), Vector3::ONE, f32::INFINITY)
         .expect("canonical raycast must reach the real signed-boundary cell");
-    assert_eq!(hit.cell, IVec3::new(cell, 0, 0));
-    assert_eq!(hit.normal, IVec3::new(-(direction as i32), 0, 0));
+    assert_eq!(hit.cell, Vector3Int::new(cell, 0, 0));
+    assert_eq!(hit.normal, Vector3Int::new(-(direction as i32), 0, 0));
     dispatch(
         &mut tools.services.session().borrow_mut(),
         "Acacia.Editor.Session.Assets.WriteBytes",

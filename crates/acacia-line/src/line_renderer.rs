@@ -1,7 +1,7 @@
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript, glam_slice, script_slice};
 use std::borrow::Cow;
 
-use acacia_core::{Color, Entity};
+use acacia_core::{Color, Entity, Vector3};
 use acacia_ecs::{Active, Component, WorldTransform3D};
 use acacia_node::NodeComponent;
 use glam::{Affine3A, Vec3};
@@ -79,13 +79,13 @@ impl Default for LineRenderer {
 }
 
 impl LineRenderer {
-    pub fn positions(&self) -> &[Vec3] {
-        &self.points
+    pub fn positions(&self) -> &[Vector3] {
+        script_slice(&self.points)
     }
 
     #[must_use]
-    pub fn with_positions(mut self, positions: Vec<Vec3>) -> Self {
-        self.points = positions;
+    pub fn with_positions(mut self, positions: Vec<Vector3>) -> Self {
+        self.points = positions.to_glam();
         self.state.dirty = true;
         self
     }
@@ -251,24 +251,24 @@ impl LineRenderer {
     }
 
     /// Set a single point by index. Returns false if out of bounds.
-    pub fn set_position(&mut self, index: usize, position: Vec3) -> bool {
+    pub fn set_position(&mut self, index: usize, position: Vector3) -> bool {
         if index >= self.points.len() {
             return false;
         }
-        self.points[index] = position;
+        self.points[index] = position.to_glam();
         self.state.dirty = true;
         true
     }
 
     /// Get a single point by index. Returns None if out of bounds.
-    pub fn get_position(&self, index: usize) -> Option<Vec3> {
-        self.points.get(index).copied()
+    pub fn get_position(&self, index: usize) -> Option<Vector3> {
+        self.points.get(index).copied().to_script()
     }
 
     /// Replace all points at once.
-    pub fn set_positions(&mut self, positions: &[Vec3]) {
+    pub fn set_positions(&mut self, positions: &[Vector3]) {
         self.points.clear();
-        self.points.extend_from_slice(positions);
+        self.points.extend_from_slice(glam_slice(positions));
         self.state.dirty = true;
     }
 

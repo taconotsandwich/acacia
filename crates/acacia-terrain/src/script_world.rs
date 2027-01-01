@@ -7,9 +7,11 @@
 //! in the host. The queries sample through [`TerrainSurface`] and the writes run
 //! the `engine::terrain3d` tile functions, the code the C ABI runs.
 
+use acacia_core::Vector3;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::{Borrow, Entity};
 use acacia_script_host::ctx::ScriptCtx;
-use glam::{UVec2, Vec3};
+use glam::UVec2;
 
 use crate::engine::terrain3d::{
     CheckedTileContent, check_tile_cell_unlisted, check_tile_content, check_tile_coord, fill_script_tile,
@@ -34,27 +36,27 @@ impl Terrain3D {
 
     /// The bilinear terrain height at `position`'s XZ (Y is ignored), or
     /// `None` off the terrain, on a hole, or over a tile not streamed in yet.
-    pub fn sample_height(ctx: &ScriptCtx<'_>, terrain: Entity, position: Vec3) -> Option<f32> {
-        surface(ctx, terrain)?.height(position)
+    pub fn sample_height(ctx: &ScriptCtx<'_>, terrain: Entity, position: Vector3) -> Option<f32> {
+        surface(ctx, terrain)?.height(position.to_glam())
     }
 
     /// The surface normal at `position`'s XZ, or `None` where
     /// [`sample_height`](Self::sample_height) has no height.
-    pub fn sample_normal(ctx: &ScriptCtx<'_>, terrain: Entity, position: Vec3) -> Option<Vec3> {
-        surface(ctx, terrain)?.normal(position)
+    pub fn sample_normal(ctx: &ScriptCtx<'_>, terrain: Entity, position: Vector3) -> Option<Vector3> {
+        surface(ctx, terrain)?.normal(position.to_glam()).to_script()
     }
 
     /// The splatmap weights at `position`'s XZ, one in `[0, 1]` per terrain
     /// layer, or `None` where [`sample_height`](Self::sample_height) has no
     /// height.
-    pub fn sample_splat(ctx: &ScriptCtx<'_>, terrain: Entity, position: Vec3) -> Option<Vec<f32>> {
-        surface(ctx, terrain)?.splat(position)
+    pub fn sample_splat(ctx: &ScriptCtx<'_>, terrain: Entity, position: Vector3) -> Option<Vec<f32>> {
+        surface(ctx, terrain)?.splat(position.to_glam())
     }
 
     /// Whether `position`'s XZ falls on a terrain hole, or `None` off the
     /// terrain or over a tile not streamed in yet.
-    pub fn is_hole(ctx: &ScriptCtx<'_>, terrain: Entity, position: Vec3) -> Option<bool> {
-        surface(ctx, terrain)?.is_hole(position)
+    pub fn is_hole(ctx: &ScriptCtx<'_>, terrain: Entity, position: Vector3) -> Option<bool> {
+        surface(ctx, terrain)?.is_hole(position.to_glam())
     }
 
     /// Cast a ray against the terrain heightmap, on the CPU and apart from
@@ -63,13 +65,18 @@ impl Terrain3D {
     pub fn raycast(
         ctx: &ScriptCtx<'_>,
         terrain: Entity,
-        origin: Vec3,
-        direction: Vec3,
+        origin: Vector3,
+        direction: Vector3,
         max_distance: f32,
-    ) -> Option<(Vec3, Vec3)> {
+    ) -> Option<(Vector3, Vector3)> {
         let surface = surface(ctx, terrain)?;
-        let hit = surface.raycast(origin, direction, max_distance, surface.vertex_spacing()?)?;
-        Some((hit.position, hit.normal))
+        let hit = surface.raycast(
+            origin.to_glam(),
+            direction.to_glam(),
+            max_distance,
+            surface.vertex_spacing()?,
+        )?;
+        Some((hit.position.to_script(), hit.normal.to_script()))
     }
 
     /// Create a script-owned tile at the empty, unlisted cell `(x, y)` from

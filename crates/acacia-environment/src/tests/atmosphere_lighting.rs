@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector3;
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::WorldTransform3D;
 use acacia_light3d::{AtmosphereLight, AtmosphereTransmittance, DirectionalLight3D};
@@ -116,7 +117,7 @@ fn zones_change_each_outputs_atmosphere_without_changing_the_scene() {
         zone,
         Zone3D::default()
             .with_shape(ZoneShape3D::Box {
-                size: Vec3::splat(10.0),
+                size: Vector3::splat(10.0),
             })
             .with_weight(0.5)
             .with_layers(1)

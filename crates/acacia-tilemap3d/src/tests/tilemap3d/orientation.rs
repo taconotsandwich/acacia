@@ -1,3 +1,5 @@
+use acacia_core::Vector3Int;
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashSet;
 
 use glam::{IVec3, Quat, Vec3};
@@ -77,7 +79,7 @@ fn orientation_table_matches_the_shared_fixture() {
             assert_eq!(o.index(), up as u8 * 4 + turns);
             assert_eq!((o.up(), o.quarter_turns()), (up, turns));
             assert_eq!(o, tilt * identity.rotate_y(i32::from(turns)));
-            assert_eq!(o.rotate(IVec3::Y), up.direction());
+            assert_eq!(o.rotate(Vector3Int::UP), up.direction());
         }
     }
     assert_eq!(CellOrientation::from_up(CellAxis::NegativeZ, 4), None);
@@ -88,39 +90,54 @@ fn from_rotation_snaps_to_the_nearest_orientation() {
     let wobble = Quat::from_axis_angle(Vec3::new(1.0, 2.0, 3.0).normalize(), 0.3);
     for o in all() {
         assert_eq!(CellOrientation::from_rotation(o.to_quat()), o);
-        assert_eq!(CellOrientation::from_rotation(wobble * o.to_quat()), o);
-        assert_eq!(CellOrientation::from_rotation(o.to_quat() * wobble.inverse()), o);
+        assert_eq!(
+            CellOrientation::from_rotation((wobble * o.to_quat().to_glam()).to_script()),
+            o
+        );
+        assert_eq!(
+            CellOrientation::from_rotation((o.to_quat().to_glam() * wobble.inverse()).to_script()),
+            o
+        );
     }
     let identity = CellOrientation::IDENTITY;
     let degrees = |d: f32| Quat::from_rotation_y(d.to_radians());
-    assert_eq!(CellOrientation::from_rotation(degrees(40.0)), identity);
-    assert_eq!(CellOrientation::from_rotation(degrees(50.0)), identity.rotate_y(1));
-    assert_eq!(CellOrientation::from_rotation(degrees(-50.0)), identity.rotate_y(-1));
+    assert_eq!(CellOrientation::from_rotation(degrees(40.0).to_script()), identity);
+    assert_eq!(
+        CellOrientation::from_rotation(degrees(50.0).to_script()),
+        identity.rotate_y(1)
+    );
+    assert_eq!(
+        CellOrientation::from_rotation(degrees(-50.0).to_script()),
+        identity.rotate_y(-1)
+    );
     let nan = Quat::from_xyzw(f32::NAN, 0.0, 0.0, 1.0);
-    assert_eq!(CellOrientation::from_rotation(nan), identity);
+    assert_eq!(CellOrientation::from_rotation(nan.to_script()), identity);
 }
 
 #[test]
 fn turns_rotate_offsets_and_compose_like_matrices() {
     let identity = CellOrientation::IDENTITY;
-    assert_eq!(identity.rotate_y(1).rotate(IVec3::X), IVec3::NEG_Z);
-    assert_eq!(identity.rotate_x(1).rotate(IVec3::Y), IVec3::Z);
-    assert_eq!(identity.rotate_z(1).rotate(IVec3::X), IVec3::Y);
+    assert_eq!(identity.rotate_y(1).rotate(Vector3Int::RIGHT), -Vector3Int::FORWARD);
+    assert_eq!(identity.rotate_x(1).rotate(Vector3Int::UP), Vector3Int::FORWARD);
+    assert_eq!(identity.rotate_z(1).rotate(Vector3Int::RIGHT), Vector3Int::UP);
     let offset = IVec3::new(3, -5, 7);
     for a in all() {
         assert_eq!(a.rotate_x(4), a);
         assert_eq!(a.rotate_y(-1), a.rotate_y(3));
         assert_eq!(a.rotate_z(1).rotate_z(-1), a);
-        let turned = a.rotate(offset);
-        assert_eq!(a.to_mat3() * offset.as_vec3(), turned.as_vec3());
-        assert!((a.to_quat() * offset.as_vec3()).abs_diff_eq(turned.as_vec3(), 1e-5));
+        let turned = a.rotate(offset.to_script());
+        assert_eq!(a.to_mat3() * offset.as_vec3(), turned.to_glam().as_vec3());
+        assert!((a.to_quat().to_glam() * offset.as_vec3()).abs_diff_eq(turned.to_glam().as_vec3(), 1e-5));
         for b in all() {
-            assert_eq!((a * b).rotate(offset), a.rotate(b.rotate(offset)));
+            assert_eq!(
+                (a * b).rotate(offset.to_script()),
+                a.rotate(b.rotate(offset.to_script()))
+            );
         }
     }
     let half_turn = identity.rotate_x(2);
     assert_eq!(
-        half_turn.rotate(IVec3::new(0, i32::MIN, 1)),
-        IVec3::new(0, i32::MIN, -1)
+        half_turn.rotate(Vector3Int::new(0, i32::MIN, 1)),
+        Vector3Int::new(0, i32::MIN, -1)
     );
 }

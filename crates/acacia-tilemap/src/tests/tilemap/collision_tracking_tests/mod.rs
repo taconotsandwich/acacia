@@ -29,9 +29,9 @@ fn tile_mutations_mark_only_their_fixed_chunks() {
     let mut map = tilemap(rect(0, 0, 192, 128));
     let observed = map.content_revision();
 
-    map.set_tile(IVec2::new(63, 63), TileCell2D::new(1)).unwrap();
-    map.set_tile(IVec2::new(64, 63), TileCell2D::new(1)).unwrap();
-    map.set_tile(IVec2::new(191, 127), TileCell2D::new(1)).unwrap();
+    map.set_tile(Vector2Int::new(63, 63), TileCell2D::new(1)).unwrap();
+    map.set_tile(Vector2Int::new(64, 63), TileCell2D::new(1)).unwrap();
+    map.set_tile(Vector2Int::new(191, 127), TileCell2D::new(1)).unwrap();
 
     assert_eq!(
         map.collision_invalidation_since(observed),
@@ -48,7 +48,7 @@ fn unchanged_tile_write_marks_nothing() {
     let mut map = tilemap(rect(0, 0, 32, 32));
     let observed = map.content_revision();
 
-    map.set_tile(IVec2::new(0, 0), TileCell2D::EMPTY).unwrap();
+    map.set_tile(Vector2Int::new(0, 0), TileCell2D::EMPTY).unwrap();
 
     assert_eq!(map.collision_invalidation_since(observed), DirtyInvalidation::None);
 }
@@ -105,8 +105,8 @@ fn chunks_count_from_the_bounds_min() {
     let mut map = tilemap(rect(-64, -64, 128, 128));
     let observed = map.content_revision();
 
-    map.set_tile(IVec2::new(-64, -64), TileCell2D::new(1)).unwrap();
-    map.set_tile(IVec2::new(0, 0), TileCell2D::new(1)).unwrap();
+    map.set_tile(Vector2Int::new(-64, -64), TileCell2D::new(1)).unwrap();
+    map.set_tile(Vector2Int::new(0, 0), TileCell2D::new(1)).unwrap();
 
     assert_eq!(
         map.collision_invalidation_since(observed),
@@ -122,7 +122,7 @@ fn growing_the_bounds_invalidates_all() {
     let mut map = tilemap(rect(0, 0, 2, 2));
     let observed = map.content_revision();
 
-    map.set_tile(IVec2::new(-1, 0), TileCell2D::new(1)).unwrap();
+    map.set_tile(Vector2Int::new(-1, 0), TileCell2D::new(1)).unwrap();
 
     assert_eq!(map.cell_bounds(), rect(-1, 0, 3, 2));
     assert_eq!(map.collision_invalidation_since(observed), DirtyInvalidation::All);

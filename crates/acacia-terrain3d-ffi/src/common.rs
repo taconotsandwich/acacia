@@ -1,4 +1,5 @@
 use acacia_core::HeightmapFormat;
+use acacia_core::engine::unsigned_size;
 use acacia_ecs::hierarchy::Children;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -78,7 +79,7 @@ pub(super) fn resolve_resident_tile_terrain(
         return Err(StatusCode::InvalidArgument);
     };
     let coord = UVec2::new(x, y);
-    if !coord_in_grid(coord, terrain.grid_size()) {
+    if !coord_in_grid(coord, unsigned_size(terrain.grid_size()).into()) {
         set_last_error("terrain tile coordinate is outside the grid");
         return Err(StatusCode::InvalidArgument);
     }

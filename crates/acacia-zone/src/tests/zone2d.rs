@@ -1,4 +1,6 @@
 use acacia_binary::{Table, Value};
+use acacia_core::Vector2;
+use acacia_core::engine::ToScript;
 use acacia_ecs::WorldTransform2D;
 use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 use acacia_node::{NodeComponent, NodeComponentRegistry, NodeError};
@@ -67,7 +69,7 @@ fn global_2d(density: f32) -> Zone2D {
 fn rect(size: Vec2, blend_distance: f32, density: f32) -> Zone2D {
     Zone2D {
         blend_distance,
-        ..zone_2d(ZoneShape2D::Rect { size }, density)
+        ..zone_2d(ZoneShape2D::Rect { size: size.to_script() }, density)
     }
 }
 
@@ -294,7 +296,7 @@ fn zone2d_saves_and_loads_through_its_node_registration() {
     let shapes = [
         ZoneShape2D::Global,
         ZoneShape2D::Rect {
-            size: Vec2::new(1.5, 3.25),
+            size: Vector2::new(1.5, 3.25),
         },
         ZoneShape2D::Circle { radius: 4.5 },
         ZoneShape2D::Capsule {
@@ -302,7 +304,7 @@ fn zone2d_saves_and_loads_through_its_node_registration() {
             half_height: 2.0,
         },
         ZoneShape2D::Polygon {
-            points: vec![Vec2::new(0.0, 0.0), Vec2::new(2.0, 0.0), Vec2::new(1.0, 2.0)],
+            points: vec![Vector2::new(0.0, 0.0), Vector2::new(2.0, 0.0), Vector2::new(1.0, 2.0)],
         },
     ];
     for shape in shapes {
@@ -378,26 +380,26 @@ fn the_zones_resource_queries_and_evaluates_the_committed_2d_snapshot() {
     let zones = world.resource::<Zones>();
     let inside = Vec2::new(5.0, 0.0);
 
-    let query = zones.query_2d(inside, ZoneLayerMask::DEFAULT).unwrap();
-    assert_eq!(query.point(), inside);
+    let query = zones.query_2d(inside.to_script(), ZoneLayerMask::DEFAULT).unwrap();
+    assert_eq!(query.point(), inside.to_script());
     assert_eq!(query.layers(), ZoneLayerMask::DEFAULT);
     assert_eq!(query.contributions(&fog_type, None).unwrap().len(), 1);
     assert_eq!(query, query_zones_2d(&world, inside, ZoneLayerMask::DEFAULT).unwrap());
 
     let fogged = zones
-        .evaluate_2d(inside, ZoneLayerMask::DEFAULT, &fog_type, base())
+        .evaluate_2d(inside.to_script(), ZoneLayerMask::DEFAULT, &fog_type, base())
         .unwrap();
     assert_eq!(fogged.density.value, 0.5);
     assert!(fogged.enabled.value);
     assert_eq!(
         zones
-            .evaluate_2d(inside, ZoneLayerMask::NONE, &fog_type, base())
+            .evaluate_2d(inside.to_script(), ZoneLayerMask::NONE, &fog_type, base())
             .unwrap(),
         base()
     );
     assert_eq!(
         zones
-            .evaluate_2d(Vec2::ZERO, ZoneLayerMask::ALL, &fog_type, base())
+            .evaluate_2d(Vector2::ZERO, ZoneLayerMask::ALL, &fog_type, base())
             .unwrap(),
         base()
     );

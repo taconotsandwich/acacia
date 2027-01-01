@@ -1,8 +1,8 @@
 //! The water surfaces of a world, kept moving for the queries gameplay
 //! and scripts make against them.
 
-use acacia_core::Entity;
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::{Active, FixedTimestep, Query, Res, ResMut, WorldTransform3D};
 use glam::{Vec2, Vec3};
 
@@ -44,24 +44,28 @@ impl Water {
     /// The surface over `position`, world m, or `None` where no water
     /// covers it. Where surfaces overlap, the one nearest the point
     /// vertically answers.
-    pub fn try_sample(&self, position: Vec3) -> Option<WaterSample> {
+    pub fn try_sample(&self, position: Vector3) -> Option<WaterSample> {
         self.placed
             .iter()
-            .filter(|surface| surface.authored.covers(surface.offset(position)))
-            .map(|surface| surface.waves.sample(surface.origin.y, surface.offset(position)))
+            .filter(|surface| surface.authored.covers(surface.offset(position.to_glam())))
+            .map(|surface| {
+                surface
+                    .waves
+                    .sample(surface.origin.y, surface.offset(position.to_glam()).to_script())
+            })
             .min_by(|a, b| (a.height - position.y).abs().total_cmp(&(b.height - position.y).abs()))
     }
 
     /// The surface over each of `positions`, in order, `None` where no
     /// water covers a position.
-    pub fn sample_many<'a>(&'a self, positions: &'a [Vec3]) -> impl Iterator<Item = Option<WaterSample>> + 'a {
+    pub fn sample_many<'a>(&'a self, positions: &'a [Vector3]) -> impl Iterator<Item = Option<WaterSample>> + 'a {
         positions.iter().map(|&position| self.try_sample(position))
     }
 
     /// Append the surface over each of `positions` to `samples`, in order,
     /// `None` where no water covers a position. Returns how many of the
     /// positions have water over them.
-    pub fn sample_many_into(&self, positions: &[Vec3], samples: &mut Vec<Option<WaterSample>>) -> usize {
+    pub fn sample_many_into(&self, positions: &[Vector3], samples: &mut Vec<Option<WaterSample>>) -> usize {
         samples.reserve(positions.len());
         let before = samples.len();
         samples.extend(self.sample_many(positions));

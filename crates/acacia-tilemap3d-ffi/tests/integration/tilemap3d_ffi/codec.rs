@@ -3,7 +3,6 @@
 //! cell rules.
 
 use acacia_core::Vector3Int;
-use acacia_core::engine::ToGlam;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_tilemap3d_ffi::{
     acacia_tilemap3d_tile_data_box_fill, acacia_tilemap3d_tile_data_compress_bounds, acacia_tilemap3d_tile_data_decode,
@@ -23,19 +22,19 @@ fn data_bounds(data: u64) -> BoundsInt {
     BoundsInt::new(Vector3Int::new(x, y, z), Vector3Int::new(width, height, depth))
 }
 
-fn get_data_tile(data: u64, cell: IVec3) -> (StatusCode, i32, u8) {
+fn get_data_tile(data: u64, cell: Vector3Int) -> (StatusCode, i32, u8) {
     let (mut tile, mut turn) = (Slot::new(i32::MIN), Slot::new(u8::MAX));
     let status = acacia_tilemap3d_tile_data_get_tile(data, cell.x, cell.y, cell.z, tile.out(), turn.out());
     (status, tile.get(), turn.get())
 }
 
-fn data_tile(data: u64, cell: IVec3) -> (i32, u8) {
+fn data_tile(data: u64, cell: Vector3Int) -> (i32, u8) {
     let (status, tile, turn) = get_data_tile(data, cell);
     assert_eq!(status, StatusCode::Ok);
     (tile, turn)
 }
 
-fn set_data_tile(data: u64, cell: IVec3, tile_id: i32, turn: u8) -> StatusCode {
+fn set_data_tile(data: u64, cell: Vector3Int, tile_id: i32, turn: u8) -> StatusCode {
     acacia_tilemap3d_tile_data_set_tile(data, cell.x, cell.y, cell.z, tile_id, turn)
 }
 
@@ -74,24 +73,24 @@ fn encode(data: u64) -> Vec<u8> {
 fn ffi_tile_data_round_trips_through_the_asset_bytes() {
     let data = acacia_tilemap3d_tile_data_new();
     assert_eq!(data_bounds(data), BoundsInt::default());
-    assert_eq!(set_data_tile(data, IVec3::new(2, -1, 5), 7, 11), StatusCode::Ok);
-    assert_eq!(set_data_tile(data, IVec3::new(-1, 1, 0), 0, 0), StatusCode::Ok);
+    assert_eq!(set_data_tile(data, Vector3Int::new(2, -1, 5), 7, 11), StatusCode::Ok);
+    assert_eq!(set_data_tile(data, Vector3Int::new(-1, 1, 0), 0, 0), StatusCode::Ok);
     assert_eq!(data_bounds(data), bounds([-1, -1, 0], [4, 3, 6]));
 
     let bytes = encode(data);
     // The bytes are the asset payload the importer and loader read.
     let parsed = acacia_tilemap3d::engine::tile_data_3d_from_bytes(&bytes).expect("canonical bytes");
     assert_eq!(
-        parsed.get_tile(IVec3::new(2, -1, 5)),
+        parsed.get_tile(Vector3Int::new(2, -1, 5)),
         TileCell3D::new(7, orientation(11))
     );
 
     let decoded = decode(&bytes);
     assert_ne!(decoded, 0);
     assert_eq!(data_bounds(decoded), bounds([-1, -1, 0], [4, 3, 6]));
-    assert_eq!(data_tile(decoded, IVec3::new(2, -1, 5)), (7, 11));
-    assert_eq!(data_tile(decoded, IVec3::new(-1, 1, 0)), (0, 0));
-    assert_eq!(data_tile(decoded, IVec3::new(40, 40, 40)), (-1, 0));
+    assert_eq!(data_tile(decoded, Vector3Int::new(2, -1, 5)), (7, 11));
+    assert_eq!(data_tile(decoded, Vector3Int::new(-1, 1, 0)), (0, 0));
+    assert_eq!(data_tile(decoded, Vector3Int::new(40, 40, 40)), (-1, 0));
     assert_eq!(encode(decoded), bytes);
 
     // A short buffer receives the length only.
@@ -123,28 +122,34 @@ fn ffi_tile_data_edits_follow_the_tilemap_rules() {
         unsafe { acacia_tilemap3d_tile_data_get_used_cells(data, cells.as_mut_ptr().cast::<i32>(), 6, copied.out()) };
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(copied.get(), 6);
-    let mut read: Vec<IVec3> = cells.into_iter().map(IVec3::from_array).collect();
+    let mut read: Vec<Vector3Int> = cells.into_iter().map(Vector3Int::from_array).collect();
     read.sort_by_key(|c| (c.x, c.y, c.z));
-    let mut every: Vec<IVec3> = area.cells().map(|cell| cell.to_glam()).collect();
+    let mut every: Vec<Vector3Int> = area.cells().collect();
     every.sort_by_key(|c| (c.x, c.y, c.z));
     assert_eq!(read, every);
 
     let status = acacia_tilemap3d_tile_data_resize_bounds(data, 1, 0, 0, 1, 1, 3);
     assert_eq!(status, StatusCode::Ok);
-    assert_eq!(data_tile(data, IVec3::new(0, 0, 0)), (-1, 0));
-    assert_eq!(data_tile(data, IVec3::new(1, 0, 2)), (4, 6));
-    assert_eq!(set_data_tile(data, IVec3::new(1, 0, 0), -1, 0), StatusCode::Ok);
-    assert_eq!(set_data_tile(data, IVec3::new(1, 0, 1), -1, 0), StatusCode::Ok);
+    assert_eq!(data_tile(data, Vector3Int::new(0, 0, 0)), (-1, 0));
+    assert_eq!(data_tile(data, Vector3Int::new(1, 0, 2)), (4, 6));
+    assert_eq!(set_data_tile(data, Vector3Int::new(1, 0, 0), -1, 0), StatusCode::Ok);
+    assert_eq!(set_data_tile(data, Vector3Int::new(1, 0, 1), -1, 0), StatusCode::Ok);
     assert_eq!(acacia_tilemap3d_tile_data_compress_bounds(data), StatusCode::Ok);
     assert_eq!(data_bounds(data), bounds([1, 0, 2], [1, 1, 1]));
 
     // Codec handles carry no tileset, so any id is a tile; -1 clears, and
     // other negatives, orientations from 24 and bad boxes are refused.
-    assert_eq!(set_data_tile(data, IVec3::ZERO, 90_000, 0), StatusCode::Ok);
-    assert_eq!(set_data_tile(data, IVec3::ZERO, -2, 0), StatusCode::InvalidArgument);
-    assert_eq!(set_data_tile(data, IVec3::ZERO, 0, 24), StatusCode::InvalidArgument);
+    assert_eq!(set_data_tile(data, Vector3Int::ZERO, 90_000, 0), StatusCode::Ok);
     assert_eq!(
-        set_data_tile(data, IVec3::new(i32::MAX, 0, 0), 0, 0),
+        set_data_tile(data, Vector3Int::ZERO, -2, 0),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        set_data_tile(data, Vector3Int::ZERO, 0, 24),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        set_data_tile(data, Vector3Int::new(i32::MAX, 0, 0), 0, 0),
         StatusCode::InvalidArgument
     );
     let status = acacia_tilemap3d_tile_data_box_fill(data, 0, 0, 0, -1, 1, 1, 0, 0);
@@ -156,7 +161,7 @@ fn ffi_tile_data_edits_follow_the_tilemap_rules() {
 #[test]
 fn ffi_tile_data_fill_whose_chunks_cannot_be_allocated_is_an_internal_error() {
     let data = acacia_tilemap3d_tile_data_new();
-    assert_eq!(set_data_tile(data, IVec3::new(1, 2, 3), 5, 0), StatusCode::Ok);
+    assert_eq!(set_data_tile(data, Vector3Int::new(1, 2, 3), 5, 0), StatusCode::Ok);
     let start = -(1 << 30);
     let status = acacia_tilemap3d_tile_data_box_fill(data, start, start, start, i32::MAX, i32::MAX, i32::MAX, 4, 0);
     assert_eq!(status, StatusCode::InternalError);
@@ -166,7 +171,7 @@ fn ffi_tile_data_fill_whose_chunks_cannot_be_allocated_is_an_internal_error() {
         peek_last_error()
     );
     assert_eq!(data_bounds(data), bounds([1, 2, 3], [1, 1, 1]));
-    assert_eq!(data_tile(data, IVec3::new(1, 2, 3)), (5, 0));
+    assert_eq!(data_tile(data, Vector3Int::new(1, 2, 3)), (5, 0));
 
     acacia_tilemap3d_tile_data_dispose(data);
 }
@@ -174,16 +179,16 @@ fn ffi_tile_data_fill_whose_chunks_cannot_be_allocated_is_an_internal_error() {
 #[test]
 fn ffi_tile_data_raycast_walks_local_cells() {
     let data = acacia_tilemap3d_tile_data_new();
-    assert_eq!(set_data_tile(data, IVec3::new(5, 0, 0), 3, 9), StatusCode::Ok);
+    assert_eq!(set_data_tile(data, Vector3Int::new(5, 0, 0), 3, 9), StatusCode::Ok);
 
-    let cast = |cell_size: Vec3, max_distance: f32| {
+    let cast = |cell_size: Vector3, max_distance: f32| {
         let (mut cell, mut normal) = (Slot::new([i32::MIN; 3]), Slot::new([i32::MIN; 3]));
         let (mut distance, mut tile) = (Slot::new(f32::NAN), Slot::new(i32::MIN));
         let (mut turn, mut found) = (Slot::new(u8::MAX), Slot::new(u8::MAX));
         let status = acacia_tilemap3d_tile_data_raycast(
             data,
-            ffi(Vec3::splat(0.5)),
-            ffi(Vec3::X),
+            ffi(Vector3::splat(0.5)),
+            ffi(Vector3::UNIT_X),
             ffi(cell_size),
             max_distance,
             cell.out(),
@@ -196,23 +201,26 @@ fn ffi_tile_data_raycast_walks_local_cells() {
         (
             status,
             found.get(),
-            IVec3::from_array(cell.get()),
-            IVec3::from_array(normal.get()),
+            Vector3Int::from_array(cell.get()),
+            Vector3Int::from_array(normal.get()),
             distance.get(),
             tile.get(),
             turn.get(),
         )
     };
 
-    let (status, found, cell, normal, distance, tile, turn) = cast(Vec3::ONE, 10.0);
+    let (status, found, cell, normal, distance, tile, turn) = cast(Vector3::ONE, 10.0);
     assert_eq!((status, found), (StatusCode::Ok, 1));
-    assert_eq!((cell, normal, tile, turn), (IVec3::new(5, 0, 0), IVec3::NEG_X, 3, 9));
+    assert_eq!(
+        (cell, normal, tile, turn),
+        (Vector3Int::new(5, 0, 0), -Vector3Int::RIGHT, 3, 9)
+    );
     assert!((distance - 4.5).abs() < 1e-4, "{distance}");
-    assert_eq!(cast(Vec3::ONE, 4.4).1, 0);
+    assert_eq!(cast(Vector3::ONE, 4.4).1, 0);
     // Cells of two units put the tile at x = 10, past reach.
-    assert_eq!(cast(Vec3::splat(2.0), 8.5).1, 0);
-    assert_eq!(cast(Vec3::ONE, -1.0).0, StatusCode::InvalidArgument);
-    assert_eq!(cast(Vec3::splat(f32::NAN), 1.0).0, StatusCode::InvalidArgument);
+    assert_eq!(cast(Vector3::splat(2.0), 8.5).1, 0);
+    assert_eq!(cast(Vector3::ONE, -1.0).0, StatusCode::InvalidArgument);
+    assert_eq!(cast(Vector3::splat(f32::NAN), 1.0).0, StatusCode::InvalidArgument);
 
     acacia_tilemap3d_tile_data_dispose(data);
 }
@@ -235,7 +243,7 @@ fn ffi_tile_data_refuses_bad_bytes_and_null_handles() {
     let mut out = Slot::new([0i32; 6]);
     let status = acacia_tilemap3d_tile_data_get_cell_bounds(0, out.out());
     assert_eq!(status, StatusCode::InvalidArgument);
-    assert_eq!(set_data_tile(0, IVec3::ZERO, 0, 0), StatusCode::InvalidArgument);
+    assert_eq!(set_data_tile(0, Vector3Int::ZERO, 0, 0), StatusCode::InvalidArgument);
     assert_eq!(peek_last_error(), "null tile data handle");
     // SAFETY: a zero-length buffer is never written.
     let (status, _) = unsafe { encode_into(0, std::ptr::null_mut(), 0) };
@@ -265,12 +273,12 @@ fn ffi_tile_data_refuses_bad_bytes_and_null_handles() {
 #[test]
 fn ffi_tile_data_refuses_stale_double_freed_and_forged_handles() {
     let data = acacia_tilemap3d_tile_data_new();
-    assert_eq!(set_data_tile(data, IVec3::ZERO, 3, 0), StatusCode::Ok);
+    assert_eq!(set_data_tile(data, Vector3Int::ZERO, 3, 0), StatusCode::Ok);
     acacia_tilemap3d_tile_data_dispose(data);
 
-    assert_eq!(get_data_tile(data, IVec3::ZERO).0, StatusCode::InvalidHandle);
+    assert_eq!(get_data_tile(data, Vector3Int::ZERO).0, StatusCode::InvalidHandle);
     assert_eq!(peek_last_error(), format!("tile data handle {data} is not live"));
-    assert_eq!(set_data_tile(data, IVec3::ZERO, 1, 0), StatusCode::InvalidHandle);
+    assert_eq!(set_data_tile(data, Vector3Int::ZERO, 1, 0), StatusCode::InvalidHandle);
     let mut count = Slot::new(-1);
     let status = acacia_tilemap3d_tile_data_get_used_cell_count(data, count.out());
     assert_eq!(status, StatusCode::InvalidHandle);
@@ -280,9 +288,9 @@ fn ffi_tile_data_refuses_stale_double_freed_and_forged_handles() {
     let live = acacia_tilemap3d_tile_data_new();
     assert_ne!(live, data, "a handle is never issued twice");
     let forged = live ^ (1 << 32);
-    assert_eq!(get_data_tile(forged, IVec3::ZERO).0, StatusCode::InvalidHandle);
+    assert_eq!(get_data_tile(forged, Vector3Int::ZERO).0, StatusCode::InvalidHandle);
     acacia_tilemap3d_tile_data_dispose(forged);
-    assert_eq!(set_data_tile(live, IVec3::ZERO, 5, 2), StatusCode::Ok);
-    assert_eq!(data_tile(live, IVec3::ZERO), (5, 2));
+    assert_eq!(set_data_tile(live, Vector3Int::ZERO, 5, 2), StatusCode::Ok);
+    assert_eq!(data_tile(live, Vector3Int::ZERO), (5, 2));
     acacia_tilemap3d_tile_data_dispose(live);
 }

@@ -104,8 +104,8 @@ fn ffi_tile_data_edits_encode_to_the_bytes_the_loader_reads() {
         decoded.cell_bounds(),
         RectInt::new(Vector2Int::new(-1, -1), Vector2Int::new(4, 3))
     );
-    assert_eq!(decoded.get_tile(IVec2::new(2, -1)), TileCell2D::new(7));
-    assert_eq!(decoded.get_tile(IVec2::new(-1, 1)), TileCell2D::new(0));
+    assert_eq!(decoded.get_tile(Vector2Int::new(2, -1)), TileCell2D::new(7));
+    assert_eq!(decoded.get_tile(Vector2Int::new(-1, 1)), TileCell2D::new(0));
 
     let copy = decode(&bytes);
     assert_ne!(copy, 0);
@@ -140,10 +140,10 @@ fn ffi_tile_data_keeps_the_flips_of_untouched_cells() {
 
     let round = tile_data_2d_from_bytes(&encode(data)).unwrap();
     assert_eq!(
-        round.get_tile(IVec2::ZERO),
+        round.get_tile(Vector2Int::ZERO),
         TileCell2D::transformed(3, true, false, true)
     );
-    assert_eq!(round.get_tile(IVec2::new(1, 0)), TileCell2D::new(4));
+    assert_eq!(round.get_tile(Vector2Int::new(1, 0)), TileCell2D::new(4));
 
     acacia_tilemap2d_tile_data_dispose(data);
 }

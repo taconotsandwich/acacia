@@ -212,14 +212,14 @@ fn tile_asset_projection_and_scale_changes_replace_sources_and_missing_assets_cl
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .set_tile(IVec2::ZERO, TileCell2D::EMPTY)
+        .set_tile(Vector2Int::ZERO, TileCell2D::EMPTY)
         .unwrap();
     tilemap_navigation_sources_system(&mut world);
     assert!(source(&world, entity).outlines.is_empty());
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .set_tile(IVec2::ZERO, TileCell2D::new(0))
+        .set_tile(Vector2Int::ZERO, TileCell2D::new(0))
         .unwrap();
     let handle = world.get_component::<Tilemap2D>(entity).unwrap().tileset().clone();
     assert!(acacia_loader::engine::handle_reload_with(

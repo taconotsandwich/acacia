@@ -1,3 +1,4 @@
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_core::engine::ToGlam;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use std::collections::{BTreeMap, BTreeSet, HashMap};

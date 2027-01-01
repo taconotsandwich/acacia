@@ -2,6 +2,7 @@
 //! shared 2D and 3D shape wireframes and handle draggers from the node's
 //! co-located enabled `Zone2D` or `Zone3D` component in world space (with scale).
 
+use acacia_core::engine::ToScript;
 use acacia_editor_protocol::viewport::ToolShape;
 use acacia_zone::{ZoneShape2D, ZoneShape3D};
 use acacia_zone_editor::gizmos::{
@@ -110,7 +111,7 @@ pub(crate) fn authored_shape_2d(zone: &Fields) -> ZoneShape2D {
             if size == Vec2::ZERO {
                 size = DEFAULT_SIZE_2D;
             }
-            ZoneShape2D::Rect { size }
+            ZoneShape2D::Rect { size: size.to_script() }
         }
         "Circle" => {
             let mut radius = zone.scalar(RADIUS);
@@ -130,7 +131,7 @@ pub(crate) fn authored_shape_2d(zone: &Fields) -> ZoneShape2D {
             }
         }
         "Polygon" => ZoneShape2D::Polygon {
-            points: zone.vec2s(POINTS),
+            points: zone.vec2s(POINTS).to_script(),
         },
         _ => ZoneShape2D::Global,
     }
@@ -144,7 +145,7 @@ pub(crate) fn authored_shape(zone: &Fields) -> ZoneShape3D {
             if size == Vec3::ZERO {
                 size = DEFAULT_SIZE_3D;
             }
-            ZoneShape3D::Box { size }
+            ZoneShape3D::Box { size: size.to_script() }
         }
         "Sphere" => {
             let mut radius = zone.scalar(RADIUS);
@@ -175,7 +176,7 @@ pub(crate) fn authored_shape(zone: &Fields) -> ZoneShape3D {
             ZoneShape3D::Cylinder { radius, half_height }
         }
         "ConvexHull" => ZoneShape3D::ConvexHull {
-            points: zone.vectors(POINTS),
+            points: zone.vectors(POINTS).to_script(),
         },
         _ => ZoneShape3D::Global,
     }

@@ -2,6 +2,8 @@ use super::*;
 use crate::AudioRoom;
 use crate::spatial::rooms::{RoomGraph3D, Space3D};
 use acacia_benchmark_support::reflection_fixture::mirrored;
+use acacia_core::engine::ToScript;
+use acacia_core::{Vector2, Vector3};
 use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
 
 const CENTER: Vec3 = Vec3::new(1.0, 2.0, 3.0);
@@ -18,8 +20,15 @@ fn lattice(rotation: Quat, max_order: u8) -> Vec<(Vec3, u32)> {
 }
 
 fn room(rotation: Quat, absorption: f32) -> (RoomGraph3D, Vec<ReflectiveRoom3D>) {
-    let geometry =
-        ZoneGeometry3D::prepare(&ZoneShape3D::Box { size: HALF * 2.0 }, CENTER, rotation, Vec3::ONE).unwrap();
+    let geometry = ZoneGeometry3D::prepare(
+        &ZoneShape3D::Box {
+            size: (HALF * 2.0).to_script(),
+        },
+        CENTER,
+        rotation,
+        Vec3::ONE,
+    )
+    .unwrap();
     let room = AudioRoom {
         name: "Hall".into(),
         room_tone: None,
@@ -208,10 +217,10 @@ fn only_a_box_reflects_in_3d_round_shapes_and_convex_hulls_emit_none() {
         },
         ZoneShape3D::ConvexHull {
             points: vec![
-                Vec3::new(-8.0, -8.0, -8.0),
-                Vec3::new(8.0, -8.0, -8.0),
-                Vec3::new(0.0, 8.0, -8.0),
-                Vec3::new(0.0, 0.0, 8.0),
+                Vector3::new(-8.0, -8.0, -8.0),
+                Vector3::new(8.0, -8.0, -8.0),
+                Vector3::new(0.0, 8.0, -8.0),
+                Vector3::new(0.0, 0.0, 8.0),
             ],
         },
     ];
@@ -267,17 +276,17 @@ fn rect_and_polygon_emit_reflections_in_2d_while_round_shapes_emit_none() {
     };
 
     let rect_taps = collect_2d(ZoneShape2D::Rect {
-        size: Vec2::new(10.0, 6.0),
+        size: Vector2::new(10.0, 6.0),
     });
     assert_eq!(rect_taps.len(), 4);
     assert!(rect_taps.iter().all(|tap| tap.path.offset.z == 0.0));
 
     let poly_taps = collect_2d(ZoneShape2D::Polygon {
         points: vec![
-            Vec2::new(-5.0, -5.0),
-            Vec2::new(5.0, -5.0),
-            Vec2::new(5.0, 5.0),
-            Vec2::new(-5.0, 5.0),
+            Vector2::new(-5.0, -5.0),
+            Vector2::new(5.0, -5.0),
+            Vector2::new(5.0, 5.0),
+            Vector2::new(-5.0, 5.0),
         ],
     });
     assert!(!poly_taps.is_empty());
@@ -303,7 +312,7 @@ fn rect_image_ids_are_unique_across_orders_and_listeners() {
 
     let geometry = ZoneGeometry2D::prepare(
         &ZoneShape2D::Rect {
-            size: Vec2::new(10.0, 6.0),
+            size: Vector2::new(10.0, 6.0),
         },
         Vec2::ZERO,
         0.0,

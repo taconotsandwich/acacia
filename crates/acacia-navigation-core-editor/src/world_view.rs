@@ -3,6 +3,7 @@
 
 use acacia_app::{App, Plugin};
 use acacia_core::Color;
+use acacia_core::engine::ToScript;
 use acacia_ecs::{Phase, Res, ResMut};
 use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
 use acacia_editor_theme::viewport::{ViewportPalette, rgba_f32};
@@ -50,15 +51,19 @@ fn append_navigation_debug(debug: &NavDebugDrawBuffer, palette: &ViewportPalette
     let mut scoped = scoped.with_depth_mode(GizmoDepthMode::Occluded(0.25));
     for triangle in &debug.triangles {
         scoped.triangle(
-            lifted(triangle.a),
-            lifted(triangle.b),
-            lifted(triangle.c),
+            lifted(triangle.a).to_script(),
+            lifted(triangle.b).to_script(),
+            lifted(triangle.c).to_script(),
             color_of(triangle.color),
         );
     }
 
     for line in &debug.lines {
-        scoped.line(lifted(line.a), lifted(line.b), line_color(line.color, palette));
+        scoped.line(
+            lifted(line.a).to_script(),
+            lifted(line.b).to_script(),
+            line_color(line.color, palette),
+        );
     }
 
     for point in &debug.points {
@@ -97,7 +102,11 @@ fn append_point(point: &DebugPoint, gizmos: &mut Gizmos3D) {
     }
     let color = color_of(point.color);
     for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
-        gizmos.line(lifted(point.p - axis * radius), lifted(point.p + axis * radius), color);
+        gizmos.line(
+            lifted(point.p - axis * radius).to_script(),
+            lifted(point.p + axis * radius).to_script(),
+            color,
+        );
     }
 }
 
@@ -118,7 +127,7 @@ fn append_arc(arc: &DebugArc, gizmos: &mut Gizmos3D) {
 
     let color = color_of(arc.color);
     for segment in points.windows(2) {
-        gizmos.line(lifted(segment[0]), lifted(segment[1]), color);
+        gizmos.line(lifted(segment[0]).to_script(), lifted(segment[1]).to_script(), color);
     }
 
     let arrow_size = (distance * 0.08).clamp(MIN_ARROW_SIZE, MAX_ARROW_SIZE);
@@ -144,8 +153,16 @@ fn append_arrowhead(from: Vec3, tip: Vec3, size: f32, color: Color, gizmos: &mut
     }
     let base = tip - direction * size;
     let half_width = size * 0.5;
-    gizmos.line(lifted(tip), lifted(base + side * half_width), color);
-    gizmos.line(lifted(tip), lifted(base - side * half_width), color);
+    gizmos.line(
+        lifted(tip).to_script(),
+        lifted(base + side * half_width).to_script(),
+        color,
+    );
+    gizmos.line(
+        lifted(tip).to_script(),
+        lifted(base - side * half_width).to_script(),
+        color,
+    );
 }
 
 fn color_of(rgba: [f32; 4]) -> Color {

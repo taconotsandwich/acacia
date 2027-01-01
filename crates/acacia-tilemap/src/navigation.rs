@@ -48,7 +48,8 @@ fn update_source(world: &mut World, entity: Entity, ppu: f32) {
     };
     let map = query.get();
     let tileset = map.tileset().get();
-    let Some(tileset) = tileset.filter(|tileset| ppu.is_finite() && ppu > 0.0 && tileset.tile_size().min_element() > 0)
+    let Some(tileset) =
+        tileset.filter(|tileset| ppu.is_finite() && ppu > 0.0 && tileset.tile_size().to_glam().min_element() > 0)
     else {
         drop(query);
         clear_source(world, entity);
@@ -90,8 +91,8 @@ fn generate_source(map: &Tilemap2D, tileset: &Tileset2D, ppu: f32) -> NavMeshSou
     }
     let size = map.cell_bounds().size().to_glam().as_uvec2();
     let min = map.cell_bounds().min();
-    let tile_size = tileset.tile_size().as_vec2();
-    let layout = map.grid(tileset.tile_size(), ppu);
+    let tile_size = tileset.tile_size().to_glam().as_vec2();
+    let layout = map.grid(tileset.tile_size, ppu);
     let mut full_masks = BTreeMap::<u8, Vec<bool>>::new();
     for (index, &cell) in map.tiles().iter().enumerate() {
         let Some(def) = cell.tile_id().and_then(|id| tileset.tiles.get(id as usize)) else {

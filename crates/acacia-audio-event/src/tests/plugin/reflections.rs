@@ -16,7 +16,16 @@ const SOURCE: Vec3 = Vec3::new(1.3, 0.7, -0.4);
 const LISTENER: Vec3 = Vec3::new(-1.1, -0.5, 0.9);
 
 fn spawn_walled(app: &mut App, hall: AudioRoom, center: Vec3) -> Entity {
-    spawn_room_at(app, hall, center, ZoneShape3D::Box { size: HALF * 2.0 }, 0, None)
+    spawn_room_at(
+        app,
+        hall,
+        center,
+        ZoneShape3D::Box {
+            size: (HALF * 2.0).to_script(),
+        },
+        0,
+        None,
+    )
 }
 
 fn reflecting_app() -> App {
@@ -186,7 +195,7 @@ fn a_2d_rect_and_polygon_room_reflect_in_xy_while_circle_does_not() {
         room("Hall2D"),
         Vec2::ZERO,
         ZoneShape2D::Rect {
-            size: Vec2::new(10.0, 6.0),
+            size: Vector2::new(10.0, 6.0),
         },
         0,
         None,
@@ -206,10 +215,10 @@ fn a_2d_rect_and_polygon_room_reflect_in_xy_while_circle_does_not() {
         Vec2::ZERO,
         ZoneShape2D::Polygon {
             points: vec![
-                Vec2::new(-4.0, -4.0),
-                Vec2::new(4.0, -4.0),
-                Vec2::new(4.0, 4.0),
-                Vec2::new(-4.0, 4.0),
+                Vector2::new(-4.0, -4.0),
+                Vector2::new(4.0, -4.0),
+                Vector2::new(4.0, 4.0),
+                Vector2::new(-4.0, 4.0),
             ],
         },
         0,

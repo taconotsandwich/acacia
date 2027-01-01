@@ -370,7 +370,7 @@ fn regenerates_when_tiles_change() {
     // Make the top-right cell empty (no collision id 1).
     {
         let mut tilemap = world.get_component_mut::<Tilemap2D>(e).unwrap();
-        tilemap.set_tile(IVec2::new(1, 0), TileCell2D::new(1)).unwrap();
+        tilemap.set_tile(Vector2Int::new(1, 0), TileCell2D::new(1)).unwrap();
     }
 
     generate_tilemap_2d_colliders_system(&mut world);

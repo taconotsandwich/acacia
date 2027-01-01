@@ -2,6 +2,7 @@
 //! needs to place every cell where `Tilemap2D::tile_to_local` puts it.
 
 use acacia_core::Vector2;
+use acacia_core::engine::ToScript;
 use glam::IVec2;
 
 use super::*;
@@ -74,7 +75,10 @@ fn the_uniform_places_every_cell_at_its_tile_to_local_centre() {
                     for y in 0..4 {
                         for x in 0..5 {
                             let local = UVec2::new(x, y);
-                            let expected = world + tilemap.tile_to_local(min + local.as_ivec2(), &tileset, PPU);
+                            let expected = world
+                                + tilemap
+                                    .tile_to_local((min + local.as_ivec2()).to_script(), &tileset, PPU)
+                                    .to_glam();
                             let actual = shader_centre(&result.info, local);
                             assert!(
                                 (actual - expected).abs().max_element() < 1e-4,
@@ -142,7 +146,7 @@ fn the_cull_keeps_the_cells_whose_quads_reach_the_viewport() {
     for y in 0..40 {
         for x in 0..40 {
             let cell = IVec2::new(x, y);
-            let outline = tilemap.grid(tileset.tile_size(), PPU).outline(cell);
+            let outline = tilemap.grid(tileset.tile_size, PPU).outline(cell);
             let touches = outline.iter().any(|point| {
                 point.x >= viewport.min().x
                     && point.x <= viewport.max().x

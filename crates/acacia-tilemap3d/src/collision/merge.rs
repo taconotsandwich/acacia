@@ -162,7 +162,7 @@ pub(crate) fn build_chunk(
 ) -> Result<ChunkMesh, Pending> {
     let cell_size = tilemap.cell_size();
     let square = tilemap.cell_layout() == TilemapCellLayout::Square;
-    let tolerance = 1e-4 * cell_size.abs().max_element();
+    let tolerance = 1e-4 * cell_size.abs().to_glam().max_element();
     let scaled = Affine3A::from_scale(scale);
     let mut shapes: HashMap<u32, TileShape> = HashMap::new();
     let mut boxes = Vec::new();
@@ -179,15 +179,15 @@ pub(crate) fn build_chunk(
             Entry::Vacant(entry) => entry.insert(tile_shape(tile, collision, server)?),
         };
         let cell = chunk_cell(key, local);
-        let placement = tilemap.tile_placement(cell, value.orientation());
+        let placement = tilemap.tile_affine(cell, value.orientation());
         match shape {
             TileShape::None => {}
             TileShape::Box(min, max) => {
                 let (min, max) = transformed_box(*min, *max, placement);
-                let cell_min = cell.as_vec3() * cell_size;
+                let cell_min = cell.as_vec3() * cell_size.to_glam();
                 let fills_cell = square
                     && (min - cell_min).abs().max_element() <= tolerance
-                    && (max - cell_min - cell_size).abs().max_element() <= tolerance;
+                    && (max - cell_min - cell_size.to_glam()).abs().max_element() <= tolerance;
                 boxes.push(PlacedBox {
                     cell,
                     min,

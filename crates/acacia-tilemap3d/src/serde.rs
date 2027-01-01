@@ -22,6 +22,7 @@
 //! split per axis like the other node descriptors. The cells live in the
 //! `TileData` asset, which hydration copies in once it loads.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::sync::Arc;
 
 use acacia_api_desc as desc;
@@ -53,8 +54,8 @@ pub fn register_tilemap_3d_descriptor(registry: &mut NodeComponentRegistry) {
         let defaults = Tilemap3D::new();
         let tileset_id = field(table, "Tileset", AssetId::NIL)?;
         let tile_data_id = field(table, "TileData", AssetId::NIL)?;
-        let cell_size = vec3_field(table, "CellSize", defaults.cell_size())?;
-        let tile_anchor = vec3_field(table, "TileAnchor", defaults.tile_anchor())?;
+        let cell_size = vec3_field(table, "CellSize", defaults.cell_size().to_glam())?;
+        let tile_anchor = vec3_field(table, "TileAnchor", defaults.tile_anchor().to_glam())?;
         let shadow_casting_mode = field(table, "ShadowCastingMode", defaults.shadow_casting_mode())?;
         let receive_shadows = field(table, "ReceiveShadows", defaults.receive_shadows())?;
         let cell_layout = field(table, "CellLayout", defaults.cell_layout())?;
@@ -65,10 +66,10 @@ pub fn register_tilemap_3d_descriptor(registry: &mut NodeComponentRegistry) {
 
         let mut tilemap = defaults;
         tilemap
-            .set_cell_size(cell_size)
+            .set_cell_size(cell_size.to_script())
             .map_err(|error| field_error(SCHEMA_NAME, "CellSize", error.to_string()))?;
         tilemap
-            .set_tile_anchor(tile_anchor)
+            .set_tile_anchor(tile_anchor.to_script())
             .map_err(|error| field_error(SCHEMA_NAME, "TileAnchor", error.to_string()))?;
         tilemap.set_shadow_casting_mode(shadow_casting_mode);
         tilemap.set_receive_shadows(receive_shadows);

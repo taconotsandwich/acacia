@@ -1,6 +1,8 @@
 //! World-scoped committed zone snapshot, buffer, and query handles across FFI.
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_core::engine::ToGlam;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use std::cell::Cell;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -553,7 +555,7 @@ pub extern "C" fn acacia_zone_query2d_info(query: u64, out: Out<'_, FfiZoneQuery
             let info = match host.queries_2d.get(handle).ok_or_else(stale)? {
                 QuerySlot2D::Owned(q) => FfiZoneQuery2DInfo {
                     snapshot_revision: q.snapshot_revision(),
-                    point: q.point(),
+                    point: q.point().to_glam(),
                     layers: q.layers().value(),
                     _pad0: 0,
                 },
@@ -814,7 +816,7 @@ pub extern "C" fn acacia_zone_query3d_info(query: u64, out: Out<'_, FfiZoneQuery
             let info = match host.queries_3d.get(handle).ok_or_else(stale)? {
                 QuerySlot3D::Owned(q) => FfiZoneQuery3DInfo {
                     snapshot_revision: q.snapshot_revision(),
-                    point: q.point(),
+                    point: q.point().to_glam(),
                     layers: q.layers().value(),
                 },
                 QuerySlot3D::Leased {

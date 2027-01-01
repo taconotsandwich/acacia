@@ -33,8 +33,8 @@ pub(super) fn generate_occluders(
     }
     let map_size = tilemap.cell_bounds().size().to_glam().as_uvec2();
     let min = tilemap.cell_bounds().min();
-    let tile_size = tileset.tile_size().as_vec2();
-    let layout = tilemap.grid(tileset.tile_size(), ppu);
+    let tile_size = tileset.tile_size().to_glam().as_vec2();
+    let layout = tilemap.grid(tileset.tile_size, ppu);
     let bounds_offset = layout.offset(min.to_glam());
     let mut generated = Vec::new();
 

@@ -1,10 +1,11 @@
 //! Cell, tilemap-local and world coordinates, and raycasts through the
 //! cells. These read the committed component during deferred dispatch.
 
+use acacia_core::Vector3Int;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ffi_abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
-use glam::IVec3;
 
 use crate::common::{HitOutputs, ffi_vec3, finite, global_transform, with_tilemap, write_cells};
 
@@ -32,7 +33,8 @@ pub extern "C" fn acacia_tilemap3d_world_to_tile(
                 Ok(transform) => transform,
                 Err(status) => return status,
             };
-            let Some(cell) = acacia_tilemap3d::engine::tilemap_3d_world_to_tile(tilemap, world_position, &transform)
+            let Some(cell) =
+                acacia_tilemap3d::engine::tilemap_3d_world_to_tile(tilemap, world_position.to_glam(), &transform)
             else {
                 set_last_error("the tilemap's world transform has no inverse");
                 return StatusCode::InvalidArgument;
@@ -64,8 +66,12 @@ pub extern "C" fn acacia_tilemap3d_tile_to_world(
                 Ok(transform) => transform,
                 Err(status) => return status,
             };
-            let centre = acacia_tilemap3d::engine::tilemap_3d_tile_to_world(tilemap, IVec3::new(x, y, z), &transform);
-            out_world_position.write(ffi_vec3(centre));
+            let centre = acacia_tilemap3d::engine::tilemap_3d_tile_to_world(
+                tilemap,
+                Vector3Int::new(x, y, z).to_glam(),
+                &transform,
+            );
+            out_world_position.write(ffi_vec3(centre.to_script()));
             StatusCode::Ok
         })
     })
@@ -110,7 +116,7 @@ pub extern "C" fn acacia_tilemap3d_tile_to_local(
             return report("out_local_position", ArgError::Null { len: None });
         }
         with_tilemap(entity, |_, _, tilemap| {
-            let centre = tilemap.tile_to_local(IVec3::new(x, y, z));
+            let centre = tilemap.tile_to_local(Vector3Int::new(x, y, z));
             out_local_position.write(ffi_vec3(centre));
             StatusCode::Ok
         })
@@ -161,8 +167,8 @@ pub extern "C" fn acacia_tilemap3d_raycast(
             };
             outputs.write(acacia_tilemap3d::engine::tilemap_3d_raycast(
                 tilemap,
-                origin,
-                direction,
+                origin.to_glam(),
+                direction.to_glam(),
                 max_distance,
                 &transform,
             ))
@@ -202,7 +208,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_neighbors(
             Err(err) => return report("out_cells", err),
         };
         with_tilemap(entity, |_, _, tilemap| {
-            write_cells(tilemap.neighbors(IVec3::new(x, y, z)), out_cells, out_count)
+            write_cells(tilemap.neighbors(Vector3Int::new(x, y, z)), out_cells, out_count)
         })
     })
 }

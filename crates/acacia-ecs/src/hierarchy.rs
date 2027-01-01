@@ -3,7 +3,9 @@ use alloc::{vec, vec::Vec};
 use core::fmt;
 
 use acacia_core::__private::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
-use acacia_core::{ComponentTypeId, Entity, Quaternion, Vector3};
+use acacia_core::{ComponentTypeId, Entity};
+#[cfg(feature = "dimension-3d")]
+use acacia_core::{Quaternion, Vector3};
 use acacia_derive::Component;
 use smallvec::SmallVec;
 

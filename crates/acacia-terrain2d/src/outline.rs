@@ -5,11 +5,9 @@
 //! segment the spline itself samples. Closed outlines are returned counterclockwise;
 //! open ones keep the points' direction.
 
-use acacia_core::Geometry2D;
-use acacia_core::engine::{ToGlam, script_slice};
+use acacia_core::{Geometry2D, Vector2};
 use acacia_spline::engine::spline2d_segment;
 use acacia_spline::{Spline2D, SplinePoint2D, SplineTangentMode};
-use glam::Vec2;
 
 /// The fewest samples a curved segment flattens to.
 pub(crate) const MIN_DETAIL: u32 = 1;
@@ -30,7 +28,7 @@ pub(crate) fn drawn_segment_count(spline: &Spline2D) -> usize {
 /// Flattens the shape into `results` (cleared first). Closed outlines are made
 /// counterclockwise by signed area and start at the first point; the closing segment is
 /// implicit, so the first point is not repeated. Too few points give an empty outline.
-pub(crate) fn compute(spline: &Spline2D, detail: u32, results: &mut Vec<Vec2>) {
+pub(crate) fn compute(spline: &Spline2D, detail: u32, results: &mut Vec<Vector2>) {
     results.clear();
     match counterclockwise(spline, detail) {
         Some(reversed) => flatten(&reversed, detail, results),
@@ -48,7 +46,7 @@ pub(crate) fn counterclockwise(spline: &Spline2D, detail: u32) -> Option<Spline2
     }
     let mut outline = Vec::new();
     flatten(spline, detail, &mut outline);
-    if !Geometry2D::is_polygon_clockwise(script_slice(&outline)) {
+    if !Geometry2D::is_polygon_clockwise(&outline) {
         return None;
     }
     let points = spline.points();
@@ -74,19 +72,19 @@ pub(crate) fn reversed_order(count: usize) -> impl Iterator<Item = usize> {
 /// Appends the flattened chain in the points' own order: the first point, then each
 /// segment's samples up to its end point. A closed chain stops before repeating the
 /// first point.
-pub(crate) fn flatten(spline: &Spline2D, detail: u32, out: &mut Vec<Vec2>) {
+pub(crate) fn flatten(spline: &Spline2D, detail: u32, out: &mut Vec<Vector2>) {
     let segments = drawn_segment_count(spline);
     if segments == 0 {
         return;
     }
     let detail = clamp_detail(detail);
     let points = spline.points();
-    out.push(points[0].position.to_glam());
+    out.push(points[0].position);
     for segment in 0..segments {
         let closing = spline.closed() && segment + 1 == segments;
         if is_straight(spline, segment) {
             if !closing {
-                out.push(points[segment + 1].position.to_glam());
+                out.push(points[segment + 1].position);
             }
             continue;
         }
@@ -94,7 +92,7 @@ pub(crate) fn flatten(spline: &Spline2D, detail: u32, out: &mut Vec<Vec2>) {
             continue;
         };
         let samples = if closing { detail - 1 } else { detail };
-        out.extend((1..=samples).map(|step| curve.value(step as f32 / detail as f32).to_glam()));
+        out.extend((1..=samples).map(|step| curve.value(step as f32 / detail as f32)));
     }
 }
 

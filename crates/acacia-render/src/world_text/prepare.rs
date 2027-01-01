@@ -1,4 +1,5 @@
 use acacia_app::{SortLayer, SortOrder};
+#[cfg(feature = "dimension-3d")]
 use acacia_core::engine::ToGlam;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Active, Resource, World};

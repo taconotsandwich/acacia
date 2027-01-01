@@ -356,7 +356,7 @@ fn editing_one_chunk_preserves_untouched_chunk_entity_ids_and_tint_keeps_all_ids
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .set_tile(IVec2::new(63, 0), TileCell2D::new(1))
+        .set_tile(Vector2Int::new(63, 0), TileCell2D::new(1))
         .unwrap();
     generate_tilemap_2d_occluders_system(&mut world);
     let after_c0 = children_by_chunk(&world, entity);
@@ -367,7 +367,7 @@ fn editing_one_chunk_preserves_untouched_chunk_entity_ids_and_tint_keeps_all_ids
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .set_tile(IVec2::new(64, 0), TileCell2D::new(1))
+        .set_tile(Vector2Int::new(64, 0), TileCell2D::new(1))
         .unwrap();
     generate_tilemap_2d_occluders_system(&mut world);
     let after_c1 = children_by_chunk(&world, entity);
@@ -381,7 +381,7 @@ fn editing_one_chunk_preserves_untouched_chunk_entity_ids_and_tint_keeps_all_ids
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .set_tint(IVec2::new(0, 0), 3);
+        .set_tint(Vector2Int::new(0, 0), 3);
     generate_tilemap_2d_occluders_system(&mut world);
     let after_tint = children_by_chunk(&world, entity);
     assert_eq!(after_tint, after_c1, "tint edit must keep all occluder children");
@@ -642,7 +642,7 @@ fn shifted_bounds_idempotence_and_dependency_rebuilds_keep_occluders_accurate() 
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .set_tile(IVec2::ZERO, TileCell2D::new(0))
+        .set_tile(Vector2Int::ZERO, TileCell2D::new(0))
         .unwrap();
     generate_tilemap_2d_occluders_system(&mut world);
     assert_eq!(occluder_children(&world, entity).len(), 1);

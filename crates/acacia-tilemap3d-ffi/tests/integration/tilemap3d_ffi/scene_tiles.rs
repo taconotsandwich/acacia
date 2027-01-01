@@ -1,6 +1,8 @@
 //! `acacia_tilemap3d_instance_at` on a cell whose scene tile spawned an
 //! instance, on cells that hold none, and on arguments it refuses.
 
+use acacia_core::Vector3Int;
+use acacia_core::engine::ToGlam;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
@@ -11,7 +13,6 @@ use acacia_tilemap3d::{
     TileCell3D, TileCollision3D, TilemapPlugin3D, TilemapSceneTileChild3D, sync_tilemap_3d_scene_tiles_system,
 };
 use acacia_tilemap3d_ffi::acacia_tilemap3d_instance_at;
-use glam::IVec3;
 
 use super::{loaded_tileset, loaded_tileset_of, orientation, setup_world, spawn_tilemap, tile_def};
 
@@ -19,9 +20,12 @@ use super::{loaded_tileset, loaded_tileset_of, orientation, setup_world, spawn_t
 fn instance_at_reports_no_instance_for_a_cell_that_spawned_none() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
-        let entity = spawn_tilemap(loaded_tileset(), &[(IVec3::ZERO, TileCell3D::new(0, orientation(0)))]);
+        let entity = spawn_tilemap(
+            loaded_tileset(),
+            &[(Vector3Int::ZERO, TileCell3D::new(0, orientation(0)))],
+        );
 
-        for cell in [IVec3::ZERO, IVec3::X, IVec3::new(40, -3, 9)] {
+        for cell in [Vector3Int::ZERO, Vector3Int::RIGHT, Vector3Int::new(40, -3, 9)] {
             let mut instance = Slot::new(FfiEntity(u64::MAX));
             let mut found = Slot::new(u8::MAX);
             assert_eq!(
@@ -39,7 +43,10 @@ fn instance_at_reports_no_instance_for_a_cell_that_spawned_none() {
 fn instance_at_refuses_null_outputs_and_an_entity_without_a_tilemap() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
-        let entity = spawn_tilemap(loaded_tileset(), &[(IVec3::ZERO, TileCell3D::new(0, orientation(0)))]);
+        let entity = spawn_tilemap(
+            loaded_tileset(),
+            &[(Vector3Int::ZERO, TileCell3D::new(0, orientation(0)))],
+        );
         let mut instance = Slot::new(FfiEntity(7));
         let mut found = Slot::new(7u8);
 
@@ -91,13 +98,13 @@ fn instance_at_writes_the_live_instance_a_scene_tile_spawned() {
 
     let mut scene_def = tile_def(1, TileCollision3D::None);
     scene_def.scene = Some(acacia_core::AssetRef::new(scene));
-    let scene_cell = IVec3::new(2, 0, -1);
+    let scene_cell = Vector3Int::new(2, 0, -1);
     let entity = enter_world(&mut app.world, |_| {
         let tileset = loaded_tileset_of(vec![tile_def(0, TileCollision3D::None), scene_def]);
         spawn_tilemap(
             tileset,
             &[
-                (IVec3::ZERO, TileCell3D::new(0, orientation(0))),
+                (Vector3Int::ZERO, TileCell3D::new(0, orientation(0))),
                 (scene_cell, TileCell3D::new(1, orientation(0))),
             ],
         )
@@ -105,7 +112,7 @@ fn instance_at_writes_the_live_instance_a_scene_tile_spawned() {
     .expect("no world is bound");
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
 
-    let read = |world: &mut acacia_ecs::world::World, cell: IVec3| {
+    let read = |world: &mut acacia_ecs::world::World, cell: Vector3Int| {
         enter_world(world, |_| {
             let mut instance = Slot::new(FfiEntity(u64::MAX));
             let mut found = Slot::new(u8::MAX);
@@ -118,7 +125,7 @@ fn instance_at_writes_the_live_instance_a_scene_tile_spawned() {
         .expect("no world is bound")
     };
     assert_eq!(
-        read(&mut app.world, IVec3::ZERO),
+        read(&mut app.world, Vector3Int::ZERO),
         (FfiEntity(0), 0),
         "the plain tile's cell"
     );
@@ -129,7 +136,7 @@ fn instance_at_writes_the_live_instance_a_scene_tile_spawned() {
         .world
         .get_component::<TilemapSceneTileChild3D>(root)
         .map(|marker| (marker.tilemap, marker.cell));
-    assert_eq!(marker, Some((acacia_core::Entity::from(entity), scene_cell)));
+    assert_eq!(marker, Some((acacia_core::Entity::from(entity), scene_cell.to_glam())));
 
     app.world.despawn_recursive(root);
     assert_eq!(

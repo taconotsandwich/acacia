@@ -1,5 +1,6 @@
 use acacia_app::{App, RenderLayerMask};
 use acacia_core::Color as CoreColor;
+use acacia_core::{Vector2, Vector3};
 use acacia_ecs::World;
 use acacia_gizmos::{GizmoConfigStore, GizmoDepthMode, GizmoRenderFrame, Gizmos2D, Gizmos3D};
 use acacia_gpu::GpuTextureId;
@@ -53,9 +54,9 @@ fn features_register_on_opposite_sides_of_presentation() {
     world.insert_resource(world_view(RenderViewSpace::World3D));
     world.insert_resource(RenderTargetSettings::default());
     let mut g3 = Gizmos3D::new();
-    g3.line(Vec3::ZERO, Vec3::X, CoreColor::WHITE);
+    g3.line(Vector3::ZERO, Vector3::UNIT_X, CoreColor::WHITE);
     g3.with_depth_mode(GizmoDepthMode::Overlay)
-        .line(Vec3::ZERO, Vec3::Y, CoreColor::WHITE);
+        .line(Vector3::ZERO, Vector3::UNIT_Y, CoreColor::WHITE);
     world.insert_resource(collect_frame(&Gizmos2D::new(), &g3));
 
     let mut graph = RhiRenderGraph::new(128, 128);
@@ -104,8 +105,8 @@ fn depth_feature_draws_vertex_colours_as_authored_under_any_exposure() {
     let mut g3 = Gizmos3D::new();
     let line_c = CoreColor::new(0.25, 0.5, 0.75, 0.75);
     let tri_c = CoreColor::new(1.0, 0.0, 0.25, 0.5);
-    g3.line(Vec3::ZERO, Vec3::X, line_c);
-    g3.triangle(Vec3::ZERO, Vec3::X, Vec3::Y, tri_c);
+    g3.line(Vector3::ZERO, Vector3::UNIT_X, line_c);
+    g3.triangle(Vector3::ZERO, Vector3::UNIT_X, Vector3::UNIT_Y, tri_c);
     world.insert_resource(collect_frame(&Gizmos2D::new(), &g3));
 
     let mut graph = RhiRenderGraph::new(64, 64);
@@ -141,18 +142,18 @@ fn gizmo_render_frame_splits_occluded_and_filters_by_camera_mask() {
     {
         let mut g3 = g3.with_layer_mask(RenderLayerMask::new(0b0010));
         let mut g3 = g3.with_depth_mode(GizmoDepthMode::Occluded(0.3));
-        g3.line(Vec3::ZERO, Vec3::X, CoreColor::RED);
+        g3.line(Vector3::ZERO, Vector3::UNIT_X, CoreColor::RED);
         let mut g3 = g3.with_depth_mode(GizmoDepthMode::Overlay);
-        g3.line(Vec3::ZERO, Vec3::Y, CoreColor::GREEN);
+        g3.line(Vector3::ZERO, Vector3::UNIT_Y, CoreColor::GREEN);
     }
     {
         let mut g3 = g3.with_layer_mask(RenderLayerMask::new(0b0001));
-        g3.line(Vec3::ZERO, Vec3::Z, CoreColor::BLUE);
+        g3.line(Vector3::ZERO, Vector3::UNIT_Z, CoreColor::BLUE);
     }
     let mut g2 = Gizmos2D::new();
     {
         let mut g2 = g2.with_layer_mask(RenderLayerMask::new(0b0010));
-        g2.line(Vec2::ZERO, Vec2::X, CoreColor::WHITE);
+        g2.line(Vector2::ZERO, Vector2::UNIT_X, CoreColor::WHITE);
     }
     world.insert_resource(collect_frame(&g2, &g3));
 
@@ -180,7 +181,7 @@ fn a_jittered_view_marks_what_its_depth_tested_primitives_cover_reactive() {
             ..camera_output(1.0)
         });
         let mut g3 = Gizmos3D::new();
-        g3.triangle(Vec3::ZERO, Vec3::X, Vec3::Y, CoreColor::WHITE);
+        g3.triangle(Vector3::ZERO, Vector3::UNIT_X, Vector3::UNIT_Y, CoreColor::WHITE);
         world.insert_resource(collect_frame(&Gizmos2D::new(), &g3));
 
         let mut graph = RhiRenderGraph::new(64, 64);
@@ -227,12 +228,12 @@ fn a_2d_view_draws_overlay_primitives_without_the_3d_depth_pass() {
     world.insert_resource(world_view(RenderViewSpace::World2D));
     world.insert_resource(RenderTargetSettings::default());
     let mut g2 = Gizmos2D::new();
-    g2.line(Vec2::ZERO, Vec2::X, CoreColor::WHITE);
-    g2.line(Vec2::ZERO, Vec2::Y, CoreColor::WHITE);
+    g2.line(Vector2::ZERO, Vector2::UNIT_X, CoreColor::WHITE);
+    g2.line(Vector2::ZERO, Vector2::UNIT_Y, CoreColor::WHITE);
     let mut g3 = Gizmos3D::new();
-    g3.line(Vec3::ZERO, Vec3::X, CoreColor::RED);
+    g3.line(Vector3::ZERO, Vector3::UNIT_X, CoreColor::RED);
     g3.with_depth_mode(GizmoDepthMode::Overlay)
-        .line(Vec3::ZERO, Vec3::Z, CoreColor::GREEN);
+        .line(Vector3::ZERO, Vector3::UNIT_Z, CoreColor::GREEN);
     world.insert_resource(collect_frame(&g2, &g3));
 
     let overlay2 = overlay_batch_for_camera(&world, RenderViewSpace::World2D).expect("2d overlay");
@@ -262,10 +263,14 @@ fn render_core_clears_immediate_primitives_after_frame() {
     app.add_plugin(RenderCorePlugin);
     {
         let mut g3 = app.world.resource_mut::<Gizmos3D>();
-        g3.line(Vec3::ZERO, Vec3::X, CoreColor::WHITE);
-        g3.with_depth_mode(GizmoDepthMode::Overlay)
-            .triangle(Vec3::ZERO, Vec3::X, Vec3::Y, CoreColor::WHITE);
-        g3.label(Vec3::ZERO, "Tag", CoreColor::WHITE, 12.0);
+        g3.line(Vector3::ZERO, Vector3::UNIT_X, CoreColor::WHITE);
+        g3.with_depth_mode(GizmoDepthMode::Overlay).triangle(
+            Vector3::ZERO,
+            Vector3::UNIT_X,
+            Vector3::UNIT_Y,
+            CoreColor::WHITE,
+        );
+        g3.label(Vector3::ZERO, "Tag", CoreColor::WHITE, 12.0);
     }
 
     app.update();
@@ -290,25 +295,25 @@ fn gizmo_labels_filter_by_space_and_layer_mask_and_draw_on_top_in_every_view() {
     let mut g2 = Gizmos2D::new();
     {
         let mut s = g2.with_layer_mask(RenderLayerMask::new(0b0010));
-        s.label(Vec2::ZERO, "2d-visible", CoreColor::WHITE, 12.0);
+        s.label(Vector2::ZERO, "2d-visible", CoreColor::WHITE, 12.0);
     }
     {
         let mut s = g2.with_layer_mask(RenderLayerMask::new(0b0001));
-        s.label(Vec2::ZERO, "2d-masked", CoreColor::WHITE, 12.0);
+        s.label(Vector2::ZERO, "2d-masked", CoreColor::WHITE, 12.0);
     }
 
     let mut g3 = Gizmos3D::new();
     {
         let mut s = g3.with_layer_mask(RenderLayerMask::new(0b0010));
-        s.label(Vec3::ZERO, "3d-depth", CoreColor::WHITE, 12.0);
+        s.label(Vector3::ZERO, "3d-depth", CoreColor::WHITE, 12.0);
         s.with_depth_mode(GizmoDepthMode::Occluded(0.25))
-            .label(Vec3::X, "3d-occluded", CoreColor::WHITE, 12.0);
+            .label(Vector3::UNIT_X, "3d-occluded", CoreColor::WHITE, 12.0);
         s.with_depth_mode(GizmoDepthMode::Overlay)
-            .label(Vec3::Y, "3d-overlay", CoreColor::WHITE, 12.0);
+            .label(Vector3::UNIT_Y, "3d-overlay", CoreColor::WHITE, 12.0);
     }
     {
         let mut s = g3.with_layer_mask(RenderLayerMask::new(0b0001));
-        s.label(Vec3::Z, "3d-masked", CoreColor::WHITE, 12.0);
+        s.label(Vector3::UNIT_Z, "3d-masked", CoreColor::WHITE, 12.0);
     }
     app.world.insert_resource(collect_frame(&g2, &g3));
     crate::world_text::world_text_prepare_system(&mut app.world);
@@ -334,7 +339,7 @@ fn label_only_gizmo_frame_schedules_immediate_overlay_pass() {
     app.add_plugin(RenderCorePlugin);
     app.world.insert_resource(world_view(RenderViewSpace::World3D));
     let mut g3 = Gizmos3D::new();
-    g3.label(Vec3::ZERO, "Origin", CoreColor::WHITE, 14.0);
+    g3.label(Vector3::ZERO, "Origin", CoreColor::WHITE, 14.0);
     app.world.insert_resource(collect_frame(&Gizmos2D::new(), &g3));
     crate::world_text::world_text_prepare_system(&mut app.world);
 
@@ -394,23 +399,33 @@ fn world3d_overlay_excludes_2d_primitives_and_labels_without_layer_2d_view() {
     let mut g2 = Gizmos2D::new();
     {
         let mut s = g2.with_layer_mask(RenderLayerMask::new(0b0010));
-        s.line(Vec2::ZERO, Vec2::X, CoreColor::WHITE);
-        s.marker(Vec2::ZERO, 8.0, acacia_gizmos::GizmoMarkerShape::Dot, CoreColor::WHITE);
-        s.triangle(Vec2::ZERO, Vec2::X, Vec2::Y, CoreColor::WHITE);
-        s.label(Vec2::ZERO, "2d-depth", CoreColor::WHITE, 12.0);
+        s.line(Vector2::ZERO, Vector2::UNIT_X, CoreColor::WHITE);
+        s.marker(
+            Vector2::ZERO,
+            8.0,
+            acacia_gizmos::GizmoMarkerShape::Dot,
+            CoreColor::WHITE,
+        );
+        s.triangle(Vector2::ZERO, Vector2::UNIT_X, Vector2::UNIT_Y, CoreColor::WHITE);
+        s.label(Vector2::ZERO, "2d-depth", CoreColor::WHITE, 12.0);
         s.with_depth_mode(GizmoDepthMode::Occluded(0.25))
-            .line(Vec2::ZERO, Vec2::Y, CoreColor::WHITE);
+            .line(Vector2::ZERO, Vector2::UNIT_Y, CoreColor::WHITE);
         let mut ov = s.with_depth_mode(GizmoDepthMode::Overlay);
-        ov.line(Vec2::ZERO, Vec2::X, CoreColor::RED);
-        ov.marker(Vec2::X, 8.0, acacia_gizmos::GizmoMarkerShape::Square, CoreColor::GREEN);
-        ov.triangle(Vec2::ZERO, Vec2::X, Vec2::Y, CoreColor::BLUE);
-        ov.label(Vec2::Y, "2d-overlay", CoreColor::WHITE, 12.0);
+        ov.line(Vector2::ZERO, Vector2::UNIT_X, CoreColor::RED);
+        ov.marker(
+            Vector2::UNIT_X,
+            8.0,
+            acacia_gizmos::GizmoMarkerShape::Square,
+            CoreColor::GREEN,
+        );
+        ov.triangle(Vector2::ZERO, Vector2::UNIT_X, Vector2::UNIT_Y, CoreColor::BLUE);
+        ov.label(Vector2::UNIT_Y, "2d-overlay", CoreColor::WHITE, 12.0);
     }
     {
         let mut s = g2.with_layer_mask(RenderLayerMask::new(0b0001));
         let mut ov = s.with_depth_mode(GizmoDepthMode::Overlay);
-        ov.line(Vec2::ZERO, Vec2::X, CoreColor::WHITE);
-        ov.label(Vec2::ZERO, "2d-masked-overlay", CoreColor::WHITE, 12.0);
+        ov.line(Vector2::ZERO, Vector2::UNIT_X, CoreColor::WHITE);
+        ov.label(Vector2::ZERO, "2d-masked-overlay", CoreColor::WHITE, 12.0);
     }
 
     app.world.insert_resource(collect_frame(&g2, &Gizmos3D::new()));
@@ -463,13 +478,13 @@ fn world3d_overlay_uses_composited_layer_2d_view_and_culling_mask() {
     let mut g2 = Gizmos2D::new();
     {
         let mut s = g2.with_layer_mask(RenderLayerMask::new(0b0010));
-        s.line(Vec2::ZERO, Vec2::X, CoreColor::WHITE);
-        s.label(Vec2::ZERO, "2d-default", CoreColor::WHITE, 12.0);
+        s.line(Vector2::ZERO, Vector2::UNIT_X, CoreColor::WHITE);
+        s.label(Vector2::ZERO, "2d-default", CoreColor::WHITE, 12.0);
     }
     {
         let mut s = g2.with_layer_mask(RenderLayerMask::new(0b0100));
-        s.line(Vec2::ZERO, Vec2::Y, CoreColor::RED);
-        s.label(Vec2::Y, "2d-other-layer", CoreColor::RED, 12.0);
+        s.line(Vector2::ZERO, Vector2::UNIT_Y, CoreColor::RED);
+        s.label(Vector2::UNIT_Y, "2d-other-layer", CoreColor::RED, 12.0);
     }
 
     app.world.insert_resource(collect_frame(&g2, &Gizmos3D::new()));

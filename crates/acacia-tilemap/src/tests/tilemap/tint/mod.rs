@@ -27,25 +27,25 @@ fn a_new_tilemap_is_untinted() {
     let map = tilemap(vec![TileCell2D::new(1)]);
     assert_eq!(map.color(), Color::WHITE);
     assert!(map.tint_palette().is_empty());
-    assert_eq!(map.get_tint(IVec2::ZERO), 0);
+    assert_eq!(map.get_tint(Vector2Int::ZERO), 0);
 }
 
 #[test]
 fn set_tint_writes_only_occupied_cells() {
     let mut map = tilemap(vec![TileCell2D::transformed(4, true, false, true), TileCell2D::EMPTY]);
 
-    map.set_tint(IVec2::new(0, 0), 200);
-    map.set_tint(IVec2::new(1, 0), 9);
-    map.set_tint(IVec2::new(5, 0), 9);
+    map.set_tint(Vector2Int::new(0, 0), 200);
+    map.set_tint(Vector2Int::new(1, 0), 9);
+    map.set_tint(Vector2Int::new(5, 0), 9);
 
-    assert_eq!(map.get_tint(IVec2::new(0, 0)), 200);
+    assert_eq!(map.get_tint(Vector2Int::new(0, 0)), 200);
     assert_eq!(
-        map.get_tile(IVec2::new(0, 0)),
+        map.get_tile(Vector2Int::new(0, 0)),
         TileCell2D::transformed(4, true, false, true).with_tint(200)
     );
-    assert_eq!(map.get_tile(IVec2::new(1, 0)), TileCell2D::EMPTY);
-    assert_eq!(map.get_tint(IVec2::new(1, 0)), 0);
-    assert_eq!(map.get_tint(IVec2::new(5, 0)), 0);
+    assert_eq!(map.get_tile(Vector2Int::new(1, 0)), TileCell2D::EMPTY);
+    assert_eq!(map.get_tint(Vector2Int::new(1, 0)), 0);
+    assert_eq!(map.get_tint(Vector2Int::new(5, 0)), 0);
     assert_eq!(map.cell_bounds(), RectInt::new(Vector2Int::ZERO, Vector2Int::new(2, 1)));
 }
 
@@ -54,12 +54,12 @@ fn set_tint_moves_the_revision_only_on_a_change() {
     let mut map = tilemap(vec![TileCell2D::new(1), TileCell2D::EMPTY]);
 
     let before = map.content_revision();
-    map.set_tint(IVec2::new(0, 0), 3);
+    map.set_tint(Vector2Int::new(0, 0), 3);
     let tinted = map.content_revision();
     assert_ne!(tinted, before);
 
-    map.set_tint(IVec2::new(0, 0), 3);
-    map.set_tint(IVec2::new(1, 0), 3);
+    map.set_tint(Vector2Int::new(0, 0), 3);
+    map.set_tint(Vector2Int::new(1, 0), 3);
     assert_eq!(map.content_revision(), tinted);
 }
 
@@ -79,7 +79,7 @@ fn set_tint_redraws_only_its_row() {
     .expect("one cell per bounds cell");
     let observed = map.content_revision();
 
-    map.set_tint(IVec2::new(-3, 9), 1);
+    map.set_tint(Vector2Int::new(-3, 9), 1);
 
     assert_eq!(map.render_rows_since(observed), DirtyInvalidation::Keys(vec![2]));
 }
@@ -92,7 +92,7 @@ fn set_tint_leaves_the_colliders_clean() {
     let mut map = tilemap(vec![TileCell2D::new(0)]);
     let observed = map.content_revision();
 
-    map.set_tint(IVec2::ZERO, 1);
+    map.set_tint(Vector2Int::ZERO, 1);
 
     assert_eq!(map.collision_invalidation_since(observed), DirtyInvalidation::None);
 }

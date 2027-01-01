@@ -1,6 +1,7 @@
-use acacia_core::ComponentTypeId;
+use acacia_core::engine::ToScript;
+use acacia_core::{ComponentTypeId, Vector2, Vector3};
 use acacia_ecs::FixedTimestep;
-use glam::{Vec2, Vec3};
+use glam::Vec3;
 
 use super::*;
 use crate::SurfaceWaves;
@@ -67,8 +68,8 @@ fn the_water_moves_with_each_fixed_step() {
         let surfaces = app.world.resource::<Water>();
         assert_eq!(surfaces.time(), time);
         assert_eq!(
-            surfaces.try_sample(position),
-            Some(waves.sample(2.0, Vec2::new(7.0, 8.0)))
+            surfaces.try_sample(position.to_script()),
+            Some(waves.sample(2.0, Vector2::new(7.0, 8.0)))
         );
     }
 }
@@ -84,5 +85,5 @@ fn a_disabled_surface_holds_no_water() {
     app.update();
     let surfaces = app.world.resource::<Water>();
     assert!(surfaces.is_empty());
-    assert_eq!(surfaces.try_sample(Vec3::ZERO), None);
+    assert_eq!(surfaces.try_sample(Vector3::ZERO), None);
 }

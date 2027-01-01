@@ -6,7 +6,7 @@
 //! pixels they cover from the current frame.
 
 use acacia_app::App;
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{AssetId, Color};
 use acacia_ecs::{Entity, MutRef, WorldTransform3D};
 use acacia_gizmos::{GizmoDepthMode, Gizmos3D};
@@ -154,13 +154,13 @@ impl TemporalView {
             let white = Color::new(WHITE[0], WHITE[1], WHITE[2], WHITE[3]);
             {
                 let mut depth = gizmos.with_depth_mode(GizmoDepthMode::DepthTested);
-                depth.triangle(a, b, c, green);
-                depth.triangle(a, c, d, green);
+                depth.triangle(a.to_script(), b.to_script(), c.to_script(), green);
+                depth.triangle(a.to_script(), c.to_script(), d.to_script(), green);
             }
             let [a, b, c, d] = pixel_rect(OVERLAY_LEFT, OVERLAY_RIGHT).map(Vec3::from_array);
             let mut overlay = gizmos.with_depth_mode(GizmoDepthMode::Overlay);
-            overlay.triangle(a, b, c, white);
-            overlay.triangle(a, c, d, white);
+            overlay.triangle(a.to_script(), b.to_script(), c.to_script(), white);
+            overlay.triangle(a.to_script(), c.to_script(), d.to_script(), white);
         }
         self.frame(gpu)
     }

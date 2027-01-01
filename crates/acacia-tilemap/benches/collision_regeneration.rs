@@ -227,7 +227,7 @@ fn bench_single_cell_edit(c: &mut Criterion<acacia_benchmark_support::Instructio
                         .get_component_mut::<Tilemap2D>(fixture.tilemap)
                         .expect("fixture retains its tilemap");
                     tilemap
-                        .set_tile(IVec2::splat((side / 2) as i32), TileCell2D::new(1))
+                        .set_tile(IVec2::splat((side / 2) as i32).to_script(), TileCell2D::new(1))
                         .expect("benchmark edit stays in bounds");
                     generate_tilemap_2d_colliders_system(&mut fixture.world);
                     black_box(generated_revision(&fixture));

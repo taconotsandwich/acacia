@@ -262,19 +262,19 @@ fn set_tile_keeps_each_flip_and_get_tile_reads_them() {
         scope.with_mut(|world| {
             let live = world.get_component::<Tilemap2D>(e).expect("tilemap present");
             assert_eq!(
-                live.get_tile(IVec2::new(0, 0)),
+                live.get_tile(Vector2Int::new(0, 0)),
                 TileCell2D::transformed(1, true, false, false)
             );
             assert_eq!(
-                live.get_tile(IVec2::new(1, 0)),
+                live.get_tile(Vector2Int::new(1, 0)),
                 TileCell2D::transformed(0, false, true, false)
             );
             assert_eq!(
-                live.get_tile(IVec2::new(2, 0)),
+                live.get_tile(Vector2Int::new(2, 0)),
                 TileCell2D::transformed(1, false, false, true)
             );
             assert_eq!(
-                live.get_tile(IVec2::new(3, 0)),
+                live.get_tile(Vector2Int::new(3, 0)),
                 TileCell2D::transformed(0, true, true, true)
             );
         });
@@ -499,7 +499,7 @@ fn deferred_set_tile_overlays_reads_and_flushes() {
         // ...while the live component is untouched until the flush.
         scope.with_mut(|world| {
             let live = world.get_component::<Tilemap2D>(e).expect("tilemap present");
-            assert_eq!(live.get_tile(IVec2::new(0, 0)), TileCell2D::new(1));
+            assert_eq!(live.get_tile(Vector2Int::new(0, 0)), TileCell2D::new(1));
         });
 
         end_script_overlay();
@@ -514,7 +514,7 @@ fn deferred_set_tile_overlays_reads_and_flushes() {
         scope.with_mut(|world| {
             let live = world.get_component::<Tilemap2D>(e).expect("tilemap present");
             assert_eq!(
-                live.get_tile(IVec2::new(0, 0)),
+                live.get_tile(Vector2Int::new(0, 0)),
                 TileCell2D::transformed(0, false, true, true)
             );
         });

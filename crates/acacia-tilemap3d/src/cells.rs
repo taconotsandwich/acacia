@@ -2,8 +2,8 @@
 //! them, and [`TileData3D`], the sparse grid of chunks with cell bounds that
 //! grow.
 
-use acacia_core::BoundsInt;
 use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{BoundsInt, Vector3Int};
 use std::collections::HashMap;
 
 use glam::IVec3;
@@ -134,7 +134,7 @@ impl Chunk3D {
 pub enum TilemapBoundsError3D {
     /// Growing `bounds` to hold `cell` overflows `i32`.
     #[error("cell ({}, {}, {}) is too far from tilemap bounds {bounds} to grow them", .cell.x, .cell.y, .cell.z)]
-    Overflow { bounds: BoundsInt, cell: IVec3 },
+    Overflow { bounds: BoundsInt, cell: Vector3Int },
     /// The chunks that filling `area` needs cannot be allocated.
     #[error("cannot allocate the chunks of tilemap area {area}")]
     Allocation { area: BoundsInt },
@@ -206,44 +206,44 @@ impl TileData3D {
 
     /// Every occupied cell and its tile, chunk by chunk in [`Self::chunk_keys`]
     /// order and by local index inside a chunk.
-    pub fn get_used_cells(&self) -> impl Iterator<Item = (IVec3, TileCell3D)> + '_ {
+    pub fn get_used_cells(&self) -> impl Iterator<Item = (Vector3Int, TileCell3D)> + '_ {
         self.chunk_keys().into_iter().flat_map(move |key| {
             self.chunks[&key]
                 .cells
                 .iter()
-                .map(move |&(local, cell)| (chunk_cell(key, local), cell))
+                .map(move |&(local, cell)| (chunk_cell(key, local).to_script(), cell))
         })
     }
 
     /// The occupied cells that hold `tile_id`, in [`Self::get_used_cells`] order.
-    pub(crate) fn used_cells_by_tile(&self, tile_id: u32) -> impl Iterator<Item = IVec3> + '_ {
+    pub(crate) fn used_cells_by_tile(&self, tile_id: u32) -> impl Iterator<Item = Vector3Int> + '_ {
         self.get_used_cells()
             .filter(move |(_, cell)| cell.tile_id() == Some(tile_id))
             .map(|(cell, _)| cell)
     }
 
     /// The tile at `cell`; empty outside the bounds.
-    pub fn get_tile(&self, cell: IVec3) -> TileCell3D {
+    pub fn get_tile(&self, cell: Vector3Int) -> TileCell3D {
         self.chunks
-            .get(&chunk_key(cell))
-            .map_or(TileCell3D::EMPTY, |chunk| chunk.get(local_index(cell)))
+            .get(&chunk_key(cell.to_glam()))
+            .map_or(TileCell3D::EMPTY, |chunk| chunk.get(local_index(cell.to_glam())))
     }
 
     /// Set the tile at `cell` and report whether the cell changed. A tile
     /// outside the bounds grows them to hold it; clearing a cell outside
     /// them changes nothing. Fails, leaving the data unchanged, only when
     /// the grown bounds overflow `i32`.
-    pub fn set_tile(&mut self, cell: IVec3, tile: TileCell3D) -> Result<bool, TilemapBoundsError3D> {
-        if !self.bounds.contains(cell.to_script()) {
+    pub fn set_tile(&mut self, cell: Vector3Int, tile: TileCell3D) -> Result<bool, TilemapBoundsError3D> {
+        if !self.bounds.contains(cell) {
             if tile.is_empty() {
                 return Ok(false);
             }
             // Cells outside the bounds are empty, so the write below
             // changes the cell and bumps the revision.
-            self.bounds = self.grown_bounds(cell)?;
+            self.bounds = self.grown_bounds(cell.to_glam())?;
         }
         let stamp = self.revision + 1;
-        let changed = self.write(cell, tile, stamp);
+        let changed = self.write(cell.to_glam(), tile, stamp);
         if changed {
             self.revision = stamp;
         }
@@ -268,7 +268,7 @@ impl TileData3D {
                 .encapsulate(last.to_script())
                 .ok_or(TilemapBoundsError3D::Overflow {
                     bounds: self.bounds,
-                    cell: last,
+                    cell: last.to_script(),
                 })?;
             let fresh = self
                 .reserve_fill(area)
@@ -336,7 +336,7 @@ impl TileData3D {
         self.chunks.retain(|_, chunk| !chunk.is_empty());
         let freed = self.chunks.len() != before;
         let used = self.get_used_cells().fold(BoundsInt::default(), |used, (cell, _)| {
-            used.encapsulate(cell.to_script())
+            used.encapsulate(cell)
                 .expect("a box inside the bounds is representable")
         });
         let resized = used != self.bounds;
@@ -370,7 +370,7 @@ impl TileData3D {
             .encapsulate(cell.to_script())
             .ok_or(TilemapBoundsError3D::Overflow {
                 bounds: self.bounds,
-                cell,
+                cell: cell.to_script(),
             })
     }
 
@@ -436,7 +436,7 @@ impl TileData3D {
                     .encapsulate(cell.to_script())
                     .ok_or(TilemapBoundsError3D::Overflow {
                         bounds: self.bounds,
-                        cell,
+                        cell: cell.to_script(),
                     })?;
                 let key = chunk_key(cell);
                 let local = local_index(cell);

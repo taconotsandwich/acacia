@@ -2,7 +2,7 @@ use glam::{Affine2, IVec2, IVec3, Mat4, Quat, Vec2, Vec3, Vec4};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::engine::{ToGlam, ToScript, glam_slice, script_slice};
+use crate::engine::{ToGlam, ToScript, glam_slice, script_size, script_slice, unsigned_size};
 use crate::{BVec2, BVec3, Matrix3x2, Matrix4x4, Quaternion, Vector2, Vector2Int, Vector3, Vector3Int, Vector4};
 
 /// Both types store the same text, and the script type reads what glam wrote.
@@ -97,4 +97,12 @@ fn options_sequences_and_pairs_convert_what_they_hold() {
     assert_eq!(vec![Vector2::UNIT_X].to_glam(), [Vec2::X]);
     assert_eq!((Vec2::X, Vec3::Y).to_script(), (Vector2::UNIT_X, Vector3::UNIT_Y));
     assert_eq!((Vector2::UNIT_X, Vector3::UNIT_Y).to_glam(), (Vec2::X, Vec3::Y));
+}
+
+#[test]
+fn a_size_stays_within_what_both_sides_hold() {
+    assert_eq!(unsigned_size(Vector2Int::new(16, 8)), [16, 8]);
+    assert_eq!(unsigned_size(Vector2Int::new(-1, i32::MIN)), [0, 0]);
+    assert_eq!(script_size([16, 8]), Vector2Int::new(16, 8));
+    assert_eq!(script_size([u32::MAX, 0]), Vector2Int::new(i32::MAX, 0));
 }

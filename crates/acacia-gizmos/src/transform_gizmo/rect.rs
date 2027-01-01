@@ -1,4 +1,4 @@
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{Color, NodePose2D};
 use glam::{EulerRot, Quat, Vec2, Vec3};
 
@@ -81,12 +81,12 @@ pub(crate) fn draw_rect_tool_3d(
         let part = TransformGizmoPart::RectEdge(idx as u8);
         let color = rect_part_color(state, palette, part);
         let mut scoped = gizmos.with_line_width(camera.px(rect_edge_width(state, part)));
-        scoped.line(corners[idx], corners[(idx + 1) % 4], color);
+        scoped.line(corners[idx].to_script(), corners[(idx + 1) % 4].to_script(), color);
     }
     for (idx, pt) in corners.into_iter().enumerate() {
         let part = TransformGizmoPart::RectCorner(idx as u8);
         let color = rect_part_color(state, palette, part);
-        gizmos.marker(pt, camera.px(8.0), GizmoMarkerShape::Square, color);
+        gizmos.marker(pt.to_script(), camera.px(8.0), GizmoMarkerShape::Square, color);
     }
 }
 
@@ -111,12 +111,21 @@ pub(crate) fn draw_rect_tool_2d(
         let part = TransformGizmoPart::RectEdge(idx as u8);
         let color = rect_part_color(state, palette, part);
         let mut scoped = gizmos.with_line_width(camera.px(rect_edge_width(state, part)));
-        scoped.line(corners[idx].truncate(), corners[(idx + 1) % 4].truncate(), color);
+        scoped.line(
+            corners[idx].truncate().to_script(),
+            corners[(idx + 1) % 4].truncate().to_script(),
+            color,
+        );
     }
     for (idx, pt) in corners.into_iter().enumerate() {
         let part = TransformGizmoPart::RectCorner(idx as u8);
         let color = rect_part_color(state, palette, part);
-        gizmos.marker(pt.truncate(), camera.px(7.0), GizmoMarkerShape::Square, color);
+        gizmos.marker(
+            pt.truncate().to_script(),
+            camera.px(7.0),
+            GizmoMarkerShape::Square,
+            color,
+        );
     }
 }
 

@@ -1,5 +1,6 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, Color, Rect, RectInt, Vector2};
+use acacia_core::engine::script_slice;
+use acacia_core::{AssetId, Color, Rect, RectInt, Vector2, Vector2Int};
 use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
 use acacia_tilemap_core::engine::{GridKind, GridLayout, Stagger, enclosing_sides_4, enclosing_sides_hex};
@@ -166,7 +167,7 @@ fn tiled_road_edge_tileset(include_empty_tile: bool) -> Tileset2D {
 }
 
 fn peering_of(map: &Tilemap2D, tileset: &Tileset2D, cell: IVec2, mode: AutoTileMode) -> [Option<u8>; 8] {
-    let c = map.get_tile(cell);
+    let c = map.get_tile(cell.to_script());
     let id = c.tile_id().expect("occupied cell");
     let auto = tileset.tile_by_id(id).unwrap().auto_tile.unwrap();
     transform_peering_2d(auto.peering, map.grid_kind(), mode, Flips2D::from_cell(c))
@@ -294,54 +295,54 @@ fn case1_wall_single_pair_and_2x2_block_per_mode_square_and_hex() {
         let mut map = make_map(TilemapProjection::Orthogonal);
 
         // 1a: isolated wall at (0, 0) -> mask 0 in every mode.
-        map.set_auto_tile(IVec2::new(0, 0), 0, 0, &ts).unwrap();
-        assert_eq!(map.get_tile(IVec2::new(0, 0)).tile_id(), Some(0));
+        map.set_auto_tile(Vector2Int::new(0, 0), 0, 0, &ts).unwrap();
+        assert_eq!(map.get_tile(Vector2Int::new(0, 0)).tile_id(), Some(0));
 
         // 1b: paint (1, 0) beside it.
-        map.set_auto_tile(IVec2::new(1, 0), 0, 0, &ts).unwrap();
+        map.set_auto_tile(Vector2Int::new(1, 0), 0, 0, &ts).unwrap();
         match mode {
             AutoTileMode::Sides | AutoTileMode::CornersAndSides => {
-                assert_eq!(map.get_tile(IVec2::new(0, 0)).tile_id(), Some(1 << 0)); // East
-                assert_eq!(map.get_tile(IVec2::new(1, 0)).tile_id(), Some(1 << 2)); // West
+                assert_eq!(map.get_tile(Vector2Int::new(0, 0)).tile_id(), Some(1 << 0)); // East
+                assert_eq!(map.get_tile(Vector2Int::new(1, 0)).tile_id(), Some(1 << 2)); // West
             }
             AutoTileMode::Corners => {
-                assert_eq!(map.get_tile(IVec2::new(0, 0)).tile_id(), Some(0));
-                assert_eq!(map.get_tile(IVec2::new(1, 0)).tile_id(), Some(0));
+                assert_eq!(map.get_tile(Vector2Int::new(0, 0)).tile_id(), Some(0));
+                assert_eq!(map.get_tile(Vector2Int::new(1, 0)).tile_id(), Some(0));
             }
             _ => unreachable!(),
         }
 
         // 1c: complete 2x2 block with (0, 1) and (1, 1).
-        map.set_auto_tiles(&[IVec2::new(0, 1), IVec2::new(1, 1)], 0, 0, &ts)
+        map.set_auto_tiles(&[Vector2Int::new(0, 1), Vector2Int::new(1, 1)], 0, 0, &ts)
             .unwrap();
         match mode {
             AutoTileMode::Sides => {
-                assert_eq!(map.get_tile(IVec2::new(0, 0)).tile_id(), Some((1 << 0) | (1 << 1)));
-                assert_eq!(map.get_tile(IVec2::new(1, 0)).tile_id(), Some((1 << 1) | (1 << 2)));
-                assert_eq!(map.get_tile(IVec2::new(0, 1)).tile_id(), Some((1 << 0) | (1 << 3)));
-                assert_eq!(map.get_tile(IVec2::new(1, 1)).tile_id(), Some((1 << 2) | (1 << 3)));
+                assert_eq!(map.get_tile(Vector2Int::new(0, 0)).tile_id(), Some((1 << 0) | (1 << 1)));
+                assert_eq!(map.get_tile(Vector2Int::new(1, 0)).tile_id(), Some((1 << 1) | (1 << 2)));
+                assert_eq!(map.get_tile(Vector2Int::new(0, 1)).tile_id(), Some((1 << 0) | (1 << 3)));
+                assert_eq!(map.get_tile(Vector2Int::new(1, 1)).tile_id(), Some((1 << 2) | (1 << 3)));
             }
             AutoTileMode::Corners => {
-                assert_eq!(map.get_tile(IVec2::new(0, 0)).tile_id(), Some(1 << 0)); // NE
-                assert_eq!(map.get_tile(IVec2::new(1, 0)).tile_id(), Some(1 << 1)); // NW
-                assert_eq!(map.get_tile(IVec2::new(0, 1)).tile_id(), Some(1 << 3)); // SE
-                assert_eq!(map.get_tile(IVec2::new(1, 1)).tile_id(), Some(1 << 2)); // SW
+                assert_eq!(map.get_tile(Vector2Int::new(0, 0)).tile_id(), Some(1 << 0)); // NE
+                assert_eq!(map.get_tile(Vector2Int::new(1, 0)).tile_id(), Some(1 << 1)); // NW
+                assert_eq!(map.get_tile(Vector2Int::new(0, 1)).tile_id(), Some(1 << 3)); // SE
+                assert_eq!(map.get_tile(Vector2Int::new(1, 1)).tile_id(), Some(1 << 2)); // SW
             }
             AutoTileMode::CornersAndSides => {
                 assert_eq!(
-                    map.get_tile(IVec2::new(0, 0)).tile_id(),
+                    map.get_tile(Vector2Int::new(0, 0)).tile_id(),
                     Some((1 << 0) | (1 << 1) | (1 << 4))
                 );
                 assert_eq!(
-                    map.get_tile(IVec2::new(1, 0)).tile_id(),
+                    map.get_tile(Vector2Int::new(1, 0)).tile_id(),
                     Some((1 << 1) | (1 << 2) | (1 << 5))
                 );
                 assert_eq!(
-                    map.get_tile(IVec2::new(0, 1)).tile_id(),
+                    map.get_tile(Vector2Int::new(0, 1)).tile_id(),
                     Some((1 << 0) | (1 << 3) | (1 << 7))
                 );
                 assert_eq!(
-                    map.get_tile(IVec2::new(1, 1)).tile_id(),
+                    map.get_tile(Vector2Int::new(1, 1)).tile_id(),
                     Some((1 << 2) | (1 << 3) | (1 << 6))
                 );
             }
@@ -362,26 +363,26 @@ fn case1_wall_single_pair_and_2x2_block_per_mode_square_and_hex() {
         let c1 = n0[0];
         let c2 = n0[1];
 
-        map.set_auto_tile(c0, 0, 0, &ts).unwrap();
-        assert_eq!(map.get_tile(c0).tile_id(), Some(0));
+        map.set_auto_tile(c0.to_script(), 0, 0, &ts).unwrap();
+        assert_eq!(map.get_tile(c0.to_script()).tile_id(), Some(0));
 
-        map.set_auto_tile(c1, 0, 0, &ts).unwrap();
+        map.set_auto_tile(c1.to_script(), 0, 0, &ts).unwrap();
         if mode == AutoTileMode::Corners {
-            assert_eq!(map.get_tile(c0).tile_id(), Some(0));
-            assert_eq!(map.get_tile(c1).tile_id(), Some(0));
+            assert_eq!(map.get_tile(c0.to_script()).tile_id(), Some(0));
+            assert_eq!(map.get_tile(c1.to_script()).tile_id(), Some(0));
         } else {
-            assert_eq!(map.get_tile(c0).tile_id(), Some(1 << 0));
-            assert_eq!(map.get_tile(c1).tile_id(), Some(1 << 3));
+            assert_eq!(map.get_tile(c0.to_script()).tile_id(), Some(1 << 0));
+            assert_eq!(map.get_tile(c1.to_script()).tile_id(), Some(1 << 3));
         }
 
-        map.set_auto_tile(c2, 0, 0, &ts).unwrap();
+        map.set_auto_tile(c2.to_script(), 0, 0, &ts).unwrap();
         if mode == AutoTileMode::Corners {
             // Exactly vertex 0 (between sides 0 and 1) is filled on c0.
-            assert_eq!(map.get_tile(c0).tile_id(), Some(1 << 0));
-            assert_ne!(map.get_tile(c1).tile_id(), Some(0));
-            assert_ne!(map.get_tile(c2).tile_id(), Some(0));
+            assert_eq!(map.get_tile(c0.to_script()).tile_id(), Some(1 << 0));
+            assert_ne!(map.get_tile(c1.to_script()).tile_id(), Some(0));
+            assert_ne!(map.get_tile(c2.to_script()).tile_id(), Some(0));
         } else {
-            assert_eq!(map.get_tile(c0).tile_id(), Some((1 << 0) | (1 << 1)));
+            assert_eq!(map.get_tile(c0.to_script()).tile_id(), Some((1 << 0) | (1 << 1)));
         }
     }
 }
@@ -395,8 +396,8 @@ fn case2_grass_into_dirt_field_finite_and_2x1_strip_square_and_hex() {
     // 2a: interior 5x5 Dirt field, paint (0, 0) Grass.
     let mut map = make_map(TilemapProjection::Orthogonal);
     let field: Vec<IVec2> = (-2..=2).flat_map(|y| (-2..=2).map(move |x| IVec2::new(x, y))).collect();
-    map.set_auto_tiles(&field, 0, 0, &ts).unwrap();
-    map.set_auto_tile(IVec2::ZERO, 0, 1, &ts).unwrap();
+    map.set_auto_tiles(script_slice(&field), 0, 0, &ts).unwrap();
+    map.set_auto_tile(Vector2Int::ZERO, 0, 1, &ts).unwrap();
     assert_eq!(
         &peering_of(&map, &ts, IVec2::new(0, 0), AutoTileMode::Corners)[4..8],
         &[g, g, g, g]
@@ -437,9 +438,9 @@ fn case2_grass_into_dirt_field_finite_and_2x1_strip_square_and_hex() {
     // 2b: 2x1 Dirt strip on empty map, painting (0, 0) Grass aligns the neighbor's shared corners.
     let mut strip = make_map(TilemapProjection::Orthogonal);
     strip
-        .set_auto_tiles(&[IVec2::new(0, 0), IVec2::new(1, 0)], 0, 0, &ts)
+        .set_auto_tiles(&[Vector2Int::new(0, 0), Vector2Int::new(1, 0)], 0, 0, &ts)
         .unwrap();
-    strip.set_auto_tile(IVec2::new(0, 0), 0, 1, &ts).unwrap();
+    strip.set_auto_tile(Vector2Int::new(0, 0), 0, 1, &ts).unwrap();
     assert_eq!(
         &peering_of(&strip, &ts, IVec2::new(0, 0), AutoTileMode::Corners)[4..8],
         &[g, g, g, g]
@@ -453,8 +454,8 @@ fn case2_grass_into_dirt_field_finite_and_2x1_strip_square_and_hex() {
     let hex_ts = hex_boundary_dirt_grass_tileset(AutoTileMode::Corners);
     let mut hex_map = make_map(TilemapProjection::Hexagonal);
     let hex_cells: Vec<IVec2> = (-2..=2).flat_map(|y| (-2..=2).map(move |x| IVec2::new(x, y))).collect();
-    hex_map.set_auto_tiles(&hex_cells, 0, 0, &hex_ts).unwrap();
-    hex_map.set_auto_tile(IVec2::ZERO, 0, 1, &hex_ts).unwrap();
+    hex_map.set_auto_tiles(script_slice(&hex_cells), 0, 0, &hex_ts).unwrap();
+    hex_map.set_auto_tile(Vector2Int::ZERO, 0, 1, &hex_ts).unwrap();
     assert_eq!(
         &peering_of(&hex_map, &hex_ts, IVec2::ZERO, AutoTileMode::Corners)[0..6],
         &[g, g, g, g, g, g]
@@ -474,13 +475,13 @@ fn case3_road_bend_batch_and_incremental_square_and_hex() {
     let road = [IVec2::new(0, 0), IVec2::new(1, 0), IVec2::new(1, 1)];
 
     let mut batch_map = make_map(TilemapProjection::Orthogonal);
-    batch_map.set_auto_tiles(&road, 0, 0, &ts).unwrap();
-    assert_eq!(batch_map.get_tile(IVec2::new(0, 0)).tile_id(), Some(1 << 0)); // East dead-end
+    batch_map.set_auto_tiles(script_slice(&road), 0, 0, &ts).unwrap();
+    assert_eq!(batch_map.get_tile(Vector2Int::new(0, 0)).tile_id(), Some(1 << 0)); // East dead-end
     assert_eq!(
-        batch_map.get_tile(IVec2::new(1, 0)).tile_id(),
+        batch_map.get_tile(Vector2Int::new(1, 0)).tile_id(),
         Some((1 << 1) | (1 << 2))
     ); // NW bend
-    assert_eq!(batch_map.get_tile(IVec2::new(1, 1)).tile_id(), Some(1 << 3)); // South dead-end
+    assert_eq!(batch_map.get_tile(Vector2Int::new(1, 1)).tile_id(), Some(1 << 3)); // South dead-end
 
     // Painting one-by-one in any order produces the identical map.
     for perm in [
@@ -490,10 +491,10 @@ fn case3_road_bend_batch_and_incremental_square_and_hex() {
     ] {
         let mut inc = make_map(TilemapProjection::Orthogonal);
         for c in perm {
-            inc.set_auto_tile(c, 0, 0, &ts).unwrap();
+            inc.set_auto_tile(c.to_script(), 0, 0, &ts).unwrap();
         }
         for c in road {
-            assert_eq!(inc.get_tile(c), batch_map.get_tile(c));
+            assert_eq!(inc.get_tile(c.to_script()), batch_map.get_tile(c.to_script()));
         }
     }
 
@@ -503,11 +504,20 @@ fn case3_road_bend_batch_and_incremental_square_and_hex() {
     let c0 = IVec2::ZERO;
     let c1 = hex_batch.grid_kind().neighbors(c0).0[0];
     let c2 = hex_batch.grid_kind().neighbors(c1).0[1];
-    hex_batch.set_auto_tiles(&[c0, c1, c2], 0, 1, &hex_ts).unwrap();
+    hex_batch
+        .set_auto_tiles(&[c0.to_script(), c1.to_script(), c2.to_script()], 0, 1, &hex_ts)
+        .unwrap();
     let mut hex_rev = make_map(TilemapProjection::Hexagonal);
-    hex_rev.set_auto_tiles(&[c2, c1, c0, c1], 0, 1, &hex_ts).unwrap();
+    hex_rev
+        .set_auto_tiles(
+            &[c2.to_script(), c1.to_script(), c0.to_script(), c1.to_script()],
+            0,
+            1,
+            &hex_ts,
+        )
+        .unwrap();
     for c in [c0, c1, c2] {
-        assert_eq!(hex_batch.get_tile(c), hex_rev.get_tile(c));
+        assert_eq!(hex_batch.get_tile(c.to_script()), hex_rev.get_tile(c.to_script()));
     }
 }
 
@@ -563,21 +573,31 @@ fn case4_two_terrains_side_by_side_in_corners_and_sides_square_and_hex() {
     let ts = build_tileset(vec![set], defs);
     let mut map = make_map(TilemapProjection::Orthogonal);
     map.set_auto_tiles(
-        &[IVec2::new(0, 0), IVec2::new(1, 0), IVec2::new(0, 1), IVec2::new(1, 1)],
+        &[
+            Vector2Int::new(0, 0),
+            Vector2Int::new(1, 0),
+            Vector2Int::new(0, 1),
+            Vector2Int::new(1, 1),
+        ],
         0,
         0,
         &ts,
     )
     .unwrap();
     map.set_auto_tiles(
-        &[IVec2::new(2, 0), IVec2::new(3, 0), IVec2::new(2, 1), IVec2::new(3, 1)],
+        &[
+            Vector2Int::new(2, 0),
+            Vector2Int::new(3, 0),
+            Vector2Int::new(2, 1),
+            Vector2Int::new(3, 1),
+        ],
         0,
         1,
         &ts,
     )
     .unwrap();
-    assert_eq!(map.get_tile(IVec2::new(1, 0)).tile_id(), Some(0));
-    assert_eq!(map.get_tile(IVec2::new(2, 0)).tile_id(), Some(1));
+    assert_eq!(map.get_tile(Vector2Int::new(1, 0)).tile_id(), Some(0));
+    assert_eq!(map.get_tile(Vector2Int::new(2, 0)).tile_id(), Some(1));
 
     // Hexagonal CornersAndSides with two terrains side by side.
     let hex_set = make_set(
@@ -625,10 +645,10 @@ fn case4_two_terrains_side_by_side_in_corners_and_sides_square_and_hex() {
     );
     let mut hex_map = make_map(TilemapProjection::Hexagonal);
     let east = hex_map.grid_kind().neighbors(IVec2::ZERO).0[0];
-    hex_map.set_auto_tile(IVec2::ZERO, 0, 0, &hex_ts).unwrap();
-    hex_map.set_auto_tile(east, 0, 1, &hex_ts).unwrap();
-    assert_eq!(hex_map.get_tile(IVec2::ZERO).tile_id(), Some(0));
-    assert_eq!(hex_map.get_tile(east).tile_id(), Some(1));
+    hex_map.set_auto_tile(Vector2Int::ZERO, 0, 0, &hex_ts).unwrap();
+    hex_map.set_auto_tile(east.to_script(), 0, 1, &hex_ts).unwrap();
+    assert_eq!(hex_map.get_tile(Vector2Int::ZERO).tile_id(), Some(0));
+    assert_eq!(hex_map.get_tile(east.to_script()).tile_id(), Some(1));
 }
 
 #[test]
@@ -642,20 +662,20 @@ fn case5_erase_middle_of_3x3_block_and_ignore_other_sets_square_and_hex() {
     ] {
         let ts = square_wall_tileset(mode);
         let mut map = make_map(TilemapProjection::Orthogonal);
-        map.set_auto_tiles(&block, 0, 0, &ts).unwrap();
-        map.erase_auto_tile(IVec2::ZERO, 0, &ts).unwrap();
-        assert!(map.get_tile(IVec2::ZERO).is_empty());
+        map.set_auto_tiles(script_slice(&block), 0, 0, &ts).unwrap();
+        map.erase_auto_tile(Vector2Int::ZERO, 0, &ts).unwrap();
+        assert!(map.get_tile(Vector2Int::ZERO).is_empty());
         match mode {
             AutoTileMode::Sides | AutoTileMode::CornersAndSides => {
                 // East cell (1,0) connects only N (bit 1) and S (bit 3).
-                assert_eq!(map.get_tile(IVec2::new(1, 0)).tile_id(), Some((1 << 1) | (1 << 3)));
+                assert_eq!(map.get_tile(Vector2Int::new(1, 0)).tile_id(), Some((1 << 1) | (1 << 3)));
                 // NE cell (1,1) connects W (bit 2) and S (bit 3), no corners filled.
-                assert_eq!(map.get_tile(IVec2::new(1, 1)).tile_id(), Some((1 << 2) | (1 << 3)));
+                assert_eq!(map.get_tile(Vector2Int::new(1, 1)).tile_id(), Some((1 << 2) | (1 << 3)));
             }
             AutoTileMode::Corners => {
                 for &c in &block {
                     if c != IVec2::ZERO {
-                        assert_eq!(map.get_tile(c).tile_id(), Some(0));
+                        assert_eq!(map.get_tile(c.to_script()).tile_id(), Some(0));
                     }
                 }
             }
@@ -684,14 +704,17 @@ fn case5_erase_middle_of_3x3_block_and_ignore_other_sets_square_and_hex() {
     };
     let mut gmap = make_map(TilemapProjection::Orthogonal);
     let field: Vec<IVec2> = (-2..=2).flat_map(|y| (-2..=2).map(move |x| IVec2::new(x, y))).collect();
-    gmap.set_auto_tiles(&field, 0, 0, &none_grass_ts).unwrap();
-    gmap.erase_auto_tile(IVec2::ZERO, 0, &none_grass_ts).unwrap();
-    assert!(gmap.get_tile(IVec2::ZERO).is_empty());
+    gmap.set_auto_tiles(script_slice(&field), 0, 0, &none_grass_ts).unwrap();
+    gmap.erase_auto_tile(Vector2Int::ZERO, 0, &none_grass_ts).unwrap();
+    assert!(gmap.get_tile(Vector2Int::ZERO).is_empty());
     // (1,0): NE=G, NW=None, SW=None, SE=G -> mask (1<<0)|(1<<3) = 9
-    assert_eq!(gmap.get_tile(IVec2::new(1, 0)).tile_id(), Some((1 << 0) | (1 << 3)));
+    assert_eq!(
+        gmap.get_tile(Vector2Int::new(1, 0)).tile_id(),
+        Some((1 << 0) | (1 << 3))
+    );
     // (1,1): SW=None, others G -> mask (1<<0)|(1<<1)|(1<<3) = 11
     assert_eq!(
-        gmap.get_tile(IVec2::new(1, 1)).tile_id(),
+        gmap.get_tile(Vector2Int::new(1, 1)).tile_id(),
         Some((1 << 0) | (1 << 1) | (1 << 3))
     );
 
@@ -722,19 +745,24 @@ fn case5_erase_middle_of_3x3_block_and_ignore_other_sets_square_and_hex() {
         ],
     );
     let mut mmap = make_map(TilemapProjection::Orthogonal);
-    mmap.set_auto_tile(IVec2::new(0, 0), 0, 0, &multi_ts).unwrap();
-    mmap.set_auto_tile(IVec2::new(1, 0), 1, 0, &multi_ts).unwrap();
-    mmap.set_tile(IVec2::new(2, 0), TileCell2D::new(2)).unwrap();
+    mmap.set_auto_tile(Vector2Int::new(0, 0), 0, 0, &multi_ts).unwrap();
+    mmap.set_auto_tile(Vector2Int::new(1, 0), 1, 0, &multi_ts).unwrap();
+    mmap.set_tile(Vector2Int::new(2, 0), TileCell2D::new(2)).unwrap();
     mmap.erase_auto_tiles(
-        &[IVec2::new(0, 0), IVec2::new(1, 0), IVec2::new(2, 0), IVec2::new(3, 0)],
+        &[
+            Vector2Int::new(0, 0),
+            Vector2Int::new(1, 0),
+            Vector2Int::new(2, 0),
+            Vector2Int::new(3, 0),
+        ],
         0,
         &multi_ts,
     )
     .unwrap();
-    assert!(mmap.get_tile(IVec2::new(0, 0)).is_empty());
-    assert_eq!(mmap.get_tile(IVec2::new(1, 0)).tile_id(), Some(1));
-    assert_eq!(mmap.get_tile(IVec2::new(2, 0)).tile_id(), Some(2));
-    assert!(mmap.get_tile(IVec2::new(3, 0)).is_empty());
+    assert!(mmap.get_tile(Vector2Int::new(0, 0)).is_empty());
+    assert_eq!(mmap.get_tile(Vector2Int::new(1, 0)).tile_id(), Some(1));
+    assert_eq!(mmap.get_tile(Vector2Int::new(2, 0)).tile_id(), Some(2));
+    assert!(mmap.get_tile(Vector2Int::new(3, 0)).is_empty());
 
     // 5d: Hexagonal 7-cell flower (center + 6 neighbors), erase center -> each neighbor drops its facing side.
     let hex_ts = hex_wall_tileset(AutoTileMode::Sides);
@@ -742,11 +770,11 @@ fn case5_erase_middle_of_3x3_block_and_ignore_other_sets_square_and_hex() {
     let (ring, _) = hex_map.grid_kind().neighbors(IVec2::ZERO);
     let mut flower = vec![IVec2::ZERO];
     flower.extend(ring.into_iter().take(6));
-    hex_map.set_auto_tiles(&flower, 0, 0, &hex_ts).unwrap();
-    hex_map.erase_auto_tile(IVec2::ZERO, 0, &hex_ts).unwrap();
-    assert!(hex_map.get_tile(IVec2::ZERO).is_empty());
+    hex_map.set_auto_tiles(script_slice(&flower), 0, 0, &hex_ts).unwrap();
+    hex_map.erase_auto_tile(Vector2Int::ZERO, 0, &hex_ts).unwrap();
+    assert!(hex_map.get_tile(Vector2Int::ZERO).is_empty());
     for (dir, &n) in ring.iter().take(6).enumerate() {
-        let mask = hex_map.get_tile(n).tile_id().unwrap();
+        let mask = hex_map.get_tile(n.to_script()).tile_id().unwrap();
         let opp = (dir + 3) % 6;
         assert_eq!(
             mask & (1 << opp),
@@ -786,14 +814,14 @@ fn boundary_corner_isolated_cell_vs_side_road_and_flips_and_seed_and_tint() {
         ],
     );
     let mut cmap = make_map(TilemapProjection::Orthogonal);
-    cmap.set_auto_tile(IVec2::ZERO, 0, 0, &corner_ts).unwrap();
-    assert_eq!(cmap.get_tile(IVec2::ZERO).tile_id(), Some(1));
+    cmap.set_auto_tile(Vector2Int::ZERO, 0, 0, &corner_ts).unwrap();
+    assert_eq!(cmap.get_tile(Vector2Int::ZERO).tile_id(), Some(1));
 
     // Side road set with no all-None tile picks a dead end (1 side) over a 4-way cross.
     let road_ts = tiled_road_edge_tileset(false);
     let mut rmap = make_map(TilemapProjection::Orthogonal);
-    rmap.set_auto_tile(IVec2::ZERO, 0, 0, &road_ts).unwrap();
-    let picked = rmap.get_tile(IVec2::ZERO).tile_id().unwrap();
+    rmap.set_auto_tile(Vector2Int::ZERO, 0, 0, &road_ts).unwrap();
+    let picked = rmap.get_tile(Vector2Int::ZERO).tile_id().unwrap();
     let p = road_ts.tile_by_id(picked).unwrap().auto_tile.unwrap().peering;
     assert_eq!(p[0..4].iter().filter(|v| v.is_some()).count(), 1);
 
@@ -821,10 +849,10 @@ fn boundary_corner_isolated_cell_vs_side_road_and_flips_and_seed_and_tint() {
     );
     let mut rot_map = make_map(TilemapProjection::Orthogonal);
     rot_map
-        .set_auto_tiles(&[IVec2::new(0, 0), IVec2::new(1, 0)], 0, 0, &rot_ts)
+        .set_auto_tiles(&[Vector2Int::new(0, 0), Vector2Int::new(1, 0)], 0, 0, &rot_ts)
         .unwrap();
-    let left = rot_map.get_tile(IVec2::new(0, 0));
-    let right = rot_map.get_tile(IVec2::new(1, 0));
+    let left = rot_map.get_tile(Vector2Int::new(0, 0));
+    let right = rot_map.get_tile(Vector2Int::new(1, 0));
     assert_eq!(Flips2D::from_cell(left), Flips2D::IDENTITY);
     assert_eq!(
         peering_of(&rot_map, &rot_ts, IVec2::new(1, 0), AutoTileMode::Sides)[0..4],
@@ -862,33 +890,33 @@ fn boundary_corner_isolated_cell_vs_side_road_and_flips_and_seed_and_tint() {
     let cells: Vec<IVec2> = (0..32).map(|x| IVec2::new(x, 0)).collect();
     let mut m1 = make_map(TilemapProjection::Orthogonal).with_auto_tile_seed(42);
     let mut m2 = make_map(TilemapProjection::Orthogonal).with_auto_tile_seed(42);
-    m1.set_auto_tiles(&cells, 0, 0, &weighted_ts).unwrap();
+    m1.set_auto_tiles(script_slice(&cells), 0, 0, &weighted_ts).unwrap();
     let mut rev_cells = cells.clone();
     rev_cells.reverse();
-    m2.set_auto_tiles(&rev_cells, 0, 0, &weighted_ts).unwrap();
+    m2.set_auto_tiles(script_slice(&rev_cells), 0, 0, &weighted_ts).unwrap();
     for &c in &cells {
-        assert_eq!(m1.get_tile(c), m2.get_tile(c));
+        assert_eq!(m1.get_tile(c.to_script()), m2.get_tile(c.to_script()));
     }
     // Tint on an already-occupied cell is preserved on re-solve.
-    m1.set_tile(IVec2::ZERO, TileCell2D::new(0).with_tint(7)).unwrap();
-    m1.set_auto_tile(IVec2::ZERO, 0, 0, &weighted_ts).unwrap();
-    assert_eq!(m1.get_tile(IVec2::ZERO).tint(), 7);
+    m1.set_tile(Vector2Int::ZERO, TileCell2D::new(0).with_tint(7)).unwrap();
+    m1.set_auto_tile(Vector2Int::ZERO, 0, 0, &weighted_ts).unwrap();
+    assert_eq!(m1.get_tile(Vector2Int::ZERO).tint(), 7);
 }
 
 #[test]
 fn errors_and_atomic_batch_bounds_overflow_change_nothing() {
     let ts = square_wall_tileset(AutoTileMode::Sides);
     let mut map = make_map(TilemapProjection::Orthogonal);
-    map.set_auto_tile(IVec2::ZERO, 0, 0, &ts).unwrap();
+    map.set_auto_tile(Vector2Int::ZERO, 0, 0, &ts).unwrap();
     let snapshot_bounds = map.cell_bounds();
     let snapshot_tiles = map.tiles().to_vec();
 
     assert_eq!(
-        map.set_auto_tile(IVec2::new(1, 0), 1, 0, &ts),
+        map.set_auto_tile(Vector2Int::new(1, 0), 1, 0, &ts),
         Err(AutoTileError::SetOutOfRange { set: 1, count: 1 })
     );
     assert_eq!(
-        map.set_auto_tile(IVec2::new(1, 0), 0, 1, &ts),
+        map.set_auto_tile(Vector2Int::new(1, 0), 0, 1, &ts),
         Err(AutoTileError::TerrainOutOfRange {
             set: 0,
             terrain: 1,
@@ -897,7 +925,7 @@ fn errors_and_atomic_batch_bounds_overflow_change_nothing() {
     );
     // Batch whose last cell overflows i32 bounds must fail atomically with zero changes.
     assert_eq!(
-        map.set_auto_tiles(&[IVec2::new(1, 0), IVec2::new(i32::MAX, 0)], 0, 0, &ts),
+        map.set_auto_tiles(&[Vector2Int::new(1, 0), Vector2Int::new(i32::MAX, 0)], 0, 0, &ts),
         Err(AutoTileError::BoundsOverflow)
     );
     assert_eq!(map.cell_bounds(), snapshot_bounds);
@@ -914,7 +942,7 @@ fn errors_and_atomic_batch_bounds_overflow_change_nothing() {
         vec![tile_def(None)],
     );
     assert_eq!(
-        map.set_auto_tile(IVec2::new(1, 0), 0, 0, &empty_ts),
+        map.set_auto_tile(Vector2Int::new(1, 0), 0, 0, &empty_ts),
         Err(AutoTileError::NoTile { set: 0, terrain: 0 })
     );
     assert_eq!(map.cell_bounds(), snapshot_bounds);
@@ -942,9 +970,9 @@ proptest! {
         for (is_set, x, y) in ops {
             let cell = IVec2::new(x, y);
             if is_set {
-                map.set_auto_tile(cell, 0, 0, &ts).unwrap();
+                map.set_auto_tile(cell.to_script(), 0, 0, &ts).unwrap();
             } else {
-                map.erase_auto_tile(cell, 0, &ts).unwrap();
+                map.erase_auto_tile(cell.to_script(), 0, &ts).unwrap();
             }
 
             // Every occupied cell must match all active neighbors in the complete blob tileset.
@@ -952,7 +980,7 @@ proptest! {
             for by in -4..=4 {
                 for bx in -4..=4 {
                     let c = IVec2::new(bx, by);
-                    let tile = map.get_tile(c);
+                    let tile = map.get_tile(c.to_script());
                     if tile.is_empty() {
                         continue;
                     }
@@ -960,15 +988,15 @@ proptest! {
                     let (neighbors, count) = kind.neighbors(c);
                     let side_count = if hex { 6 } else { 4 };
                     for s in 0..side_count {
-                        let expected = (!map.get_tile(neighbors[s]).is_empty()).then_some(0);
+                        let expected = (!map.get_tile(neighbors[s].to_script()).is_empty()).then_some(0);
                         prop_assert_eq!(p[s], expected, "side {} mismatch at {}", s, c);
                     }
                     if !hex {
                         for k in 0..4 {
                             let (s1, s2) = enclosing_sides_4(kind, 4 + k);
-                            let filled = !map.get_tile(neighbors[s1]).is_empty()
-                                && !map.get_tile(neighbors[s2]).is_empty()
-                                && !map.get_tile(neighbors[4 + k]).is_empty();
+                            let filled = !map.get_tile(neighbors[s1].to_script()).is_empty()
+                                && !map.get_tile(neighbors[s2].to_script()).is_empty()
+                                && !map.get_tile(neighbors[4 + k].to_script()).is_empty();
                             let expected = filled.then_some(0);
                             prop_assert_eq!(p[4 + k], expected, "corner {} mismatch at {}", k, c);
                         }

@@ -1,6 +1,7 @@
+use acacia_core::engine::{ToGlam, ToScript, script_slice};
 use std::collections::HashMap;
 
-use acacia_core::{AssetId, Color, ShadowCastingMode};
+use acacia_core::{AssetId, Color, ShadowCastingMode, Vector3Int};
 use acacia_tilemap_core::{AutoTile, AutoTileError, AutoTileMode, AutoTileSet, AutoTileTerrain, AutoTileTransforms};
 use glam::IVec3;
 use proptest::prelude::*;
@@ -68,8 +69,8 @@ fn positive_y_peering_rotation_matches_cell_orientation_rotate_offset() {
         assert_eq!(above, Some(8));
         assert_eq!(below, Some(9));
         for (src, &dir) in offsets.iter().enumerate() {
-            let dst_dir = ori.rotate(dir);
-            let dst = offsets.iter().position(|&d| d == dst_dir).unwrap();
+            let dst_dir = ori.rotate(dir.to_script());
+            let dst = offsets.iter().position(|&d| d == dst_dir.to_glam()).unwrap();
             assert_eq!(rotated[dst], Some(src as u8), "turns={turns} src={src} dst={dst}");
         }
     }
@@ -146,42 +147,42 @@ fn case6_3d_wall_above_floor_with_above_below_rotation_and_erase() {
     let mut map = Tilemap3D::new();
 
     // 1. Floor at (0, 0, 0)
-    map.set_auto_tile(IVec3::new(0, 0, 0), 0, 0, &tileset).unwrap();
+    map.set_auto_tile(Vector3Int::new(0, 0, 0), 0, 0, &tileset).unwrap();
     assert_eq!(
-        map.get_tile(IVec3::new(0, 0, 0)),
+        map.get_tile(Vector3Int::new(0, 0, 0)),
         TileCell3D::new(0, CellOrientation::IDENTITY)
     );
 
     // 2. Wall at (0, 1, 0) directly above floor
-    map.set_auto_tile(IVec3::new(0, 1, 0), 0, 1, &tileset).unwrap();
+    map.set_auto_tile(Vector3Int::new(0, 1, 0), 0, 1, &tileset).unwrap();
     assert_eq!(
-        map.get_tile(IVec3::new(0, 1, 0)),
+        map.get_tile(Vector3Int::new(0, 1, 0)),
         TileCell3D::new(2, CellOrientation::IDENTITY)
     );
     assert_eq!(
-        map.get_tile(IVec3::new(0, 0, 0)),
+        map.get_tile(Vector3Int::new(0, 0, 0)),
         TileCell3D::new(1, CellOrientation::IDENTITY)
     );
 
     // 3. Wall at (0, 1, -1) (-Z beside (0, 1, 0), empty below) -> rotates wall ends!
-    map.set_auto_tile(IVec3::new(0, 1, -1), 0, 1, &tileset).unwrap();
+    map.set_auto_tile(Vector3Int::new(0, 1, -1), 0, 1, &tileset).unwrap();
     assert_eq!(
-        map.get_tile(IVec3::new(0, 1, 0)),
+        map.get_tile(Vector3Int::new(0, 1, 0)),
         TileCell3D::new(3, CellOrientation::from_up(CellAxis::PositiveY, 1).unwrap())
     );
     assert_eq!(
-        map.get_tile(IVec3::new(0, 1, -1)),
+        map.get_tile(Vector3Int::new(0, 1, -1)),
         TileCell3D::new(4, CellOrientation::from_up(CellAxis::PositiveY, 3).unwrap())
     );
 
     // 4. Erase (0, 1, 0) -> floor returns to floor_open, (0, 1, -1) stays a wall (never cleared).
-    map.erase_auto_tile(IVec3::new(0, 1, 0), 0, &tileset).unwrap();
-    assert!(map.get_tile(IVec3::new(0, 1, 0)).is_empty());
+    map.erase_auto_tile(Vector3Int::new(0, 1, 0), 0, &tileset).unwrap();
+    assert!(map.get_tile(Vector3Int::new(0, 1, 0)).is_empty());
     assert_eq!(
-        map.get_tile(IVec3::new(0, 0, 0)),
+        map.get_tile(Vector3Int::new(0, 0, 0)),
         TileCell3D::new(0, CellOrientation::IDENTITY)
     );
-    assert_eq!(map.get_tile(IVec3::new(0, 1, -1)).tile_id(), Some(4));
+    assert_eq!(map.get_tile(Vector3Int::new(0, 1, -1)).tile_id(), Some(4));
 }
 
 #[test]
@@ -230,21 +231,21 @@ fn hex_3d_auto_tiling_supports_180_rotation_and_vertical_neighbors() {
     let mut map = Tilemap3D::new();
     map.set_cell_layout(TilemapCellLayout::Hexagonal);
 
-    map.set_auto_tiles(&[IVec3::new(0, 0, 0), IVec3::new(1, 0, 0)], 0, 0, &ts)
+    map.set_auto_tiles(&[Vector3Int::new(0, 0, 0), Vector3Int::new(1, 0, 0)], 0, 0, &ts)
         .unwrap();
     assert_eq!(
-        map.get_tile(IVec3::new(0, 0, 0)),
+        map.get_tile(Vector3Int::new(0, 0, 0)),
         TileCell3D::new(1, CellOrientation::IDENTITY)
     );
     assert_eq!(
-        map.get_tile(IVec3::new(1, 0, 0)),
+        map.get_tile(Vector3Int::new(1, 0, 0)),
         TileCell3D::new(1, CellOrientation::from_up(CellAxis::PositiveY, 2).unwrap())
     );
 
     // Paint above (0, 0, 0) on an isolated column at (5, 0, 0).
-    map.set_auto_tiles(&[IVec3::new(5, 0, 0), IVec3::new(5, 1, 0)], 0, 0, &ts)
+    map.set_auto_tiles(&[Vector3Int::new(5, 0, 0), Vector3Int::new(5, 1, 0)], 0, 0, &ts)
         .unwrap();
-    assert_eq!(map.get_tile(IVec3::new(5, 0, 0)).tile_id(), Some(2));
+    assert_eq!(map.get_tile(Vector3Int::new(5, 0, 0)).tile_id(), Some(2));
 }
 
 #[test]
@@ -285,28 +286,28 @@ fn tilemap3d_errors_erase_other_set_atomic_overflow_and_seed_determinism() {
     let cells: Vec<IVec3> = (0..16).map(|x| IVec3::new(x, 0, 0)).collect();
     let mut rev = cells.clone();
     rev.reverse();
-    m1.set_auto_tiles(&cells, 0, 0, &ts).unwrap();
-    m2.set_auto_tiles(&rev, 0, 0, &ts).unwrap();
+    m1.set_auto_tiles(script_slice(&cells), 0, 0, &ts).unwrap();
+    m2.set_auto_tiles(script_slice(&rev), 0, 0, &ts).unwrap();
     for &c in &cells {
-        assert_eq!(m1.get_tile(c), m2.get_tile(c));
+        assert_eq!(m1.get_tile(c.to_script()), m2.get_tile(c.to_script()));
     }
 
     // Plain tile 2 is untouched by erase_auto_tile on set 0.
-    m1.set_tile(IVec3::new(0, 5, 0), TileCell3D::new(2, CellOrientation::IDENTITY))
+    m1.set_tile(Vector3Int::new(0, 5, 0), TileCell3D::new(2, CellOrientation::IDENTITY))
         .unwrap();
-    m1.erase_auto_tile(IVec3::new(0, 5, 0), 0, &ts).unwrap();
-    assert_eq!(m1.get_tile(IVec3::new(0, 5, 0)).tile_id(), Some(2));
+    m1.erase_auto_tile(Vector3Int::new(0, 5, 0), 0, &ts).unwrap();
+    assert_eq!(m1.get_tile(Vector3Int::new(0, 5, 0)).tile_id(), Some(2));
 
     // Batch whose last cell overflows i32 bounds fails atomically with zero changes.
     let before_bounds = m1.cell_bounds();
     let before_count = m1.used_cell_count();
     assert_eq!(
-        m1.set_auto_tiles(&[IVec3::new(0, 2, 0), IVec3::new(i32::MAX, 0, 0)], 0, 0, &ts),
+        m1.set_auto_tiles(&[Vector3Int::new(0, 2, 0), Vector3Int::new(i32::MAX, 0, 0)], 0, 0, &ts),
         Err(AutoTileError::BoundsOverflow)
     );
     assert_eq!(m1.cell_bounds(), before_bounds);
     assert_eq!(m1.used_cell_count(), before_count);
-    assert!(m1.get_tile(IVec3::new(0, 2, 0)).is_empty());
+    assert!(m1.get_tile(Vector3Int::new(0, 2, 0)).is_empty());
 }
 
 /// Complete 64-tile 3D Sides tileset (4 horizontal sides + above + below = 6 bits).
@@ -344,15 +345,15 @@ proptest! {
         for (is_set, x, y, z) in ops {
             let cell = IVec3::new(x, y, z);
             if is_set {
-                map.set_auto_tile(cell, 0, 0, &ts).unwrap();
+                map.set_auto_tile(cell.to_script(), 0, 0, &ts).unwrap();
             } else {
-                map.erase_auto_tile(cell, 0, &ts).unwrap();
+                map.erase_auto_tile(cell.to_script(), 0, &ts).unwrap();
             }
             for by in -1..=3 {
                 for bz in -3..=3 {
                     for bx in -3..=3 {
                         let c = IVec3::new(bx, by, bz);
-                        let tile = map.get_tile(c);
+                        let tile = map.get_tile(c.to_script());
                         let Some(id) = tile.tile_id() else { continue };
                         let auto = ts.tile_by_id(id).unwrap().auto_tile.unwrap();
                         let (p, above, below) = transform_peering_3d(
@@ -363,11 +364,11 @@ proptest! {
                             tile.orientation(),
                         );
                         for (s, &off) in offsets.iter().enumerate() {
-                            let expected = (!map.get_tile(c + off).is_empty()).then_some(0);
+                            let expected = (!map.get_tile((c + off).to_script()).is_empty()).then_some(0);
                             prop_assert_eq!(p[s], expected, "side {} at {}", s, c);
                         }
-                        prop_assert_eq!(above, (!map.get_tile(c + IVec3::Y).is_empty()).then_some(0));
-                        prop_assert_eq!(below, (!map.get_tile(c - IVec3::Y).is_empty()).then_some(0));
+                        prop_assert_eq!(above, (!map.get_tile((c + IVec3::Y).to_script()).is_empty()).then_some(0));
+                        prop_assert_eq!(below, (!map.get_tile((c - IVec3::Y).to_script()).is_empty()).then_some(0));
                     }
                 }
             }

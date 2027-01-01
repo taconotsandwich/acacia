@@ -341,7 +341,7 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
         zone,
         Zone3D::default()
             .with_shape(ZoneShape3D::Box {
-                size: Vec3::splat(10.0),
+                size: Vector3::splat(10.0),
             })
             .with_layers(1)
             .with_profile(profile),

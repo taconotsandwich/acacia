@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_core::engine::ToScript;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::{Active, Component, World};
 use acacia_physics2d::{Collider2D, ColliderShape2D};
 use glam::Vec2;
@@ -33,8 +33,9 @@ pub fn sync_terrain_2d_collider_system(world: &mut World) {
                 continue;
             }
         };
-        let mut points = Vec::new();
-        outline::compute(terrain.spline(), terrain.collider_detail, &mut points);
+        let mut outline = Vec::new();
+        outline::compute(terrain.spline(), terrain.collider_detail, &mut outline);
+        let mut points = outline.to_glam();
         points.dedup_by(|a, b| a.distance_squared(*b) <= 1e-12);
         if closed && points.len() > 1 && points[0].distance_squared(points[points.len() - 1]) <= 1e-12 {
             points.pop();

@@ -322,7 +322,7 @@ fn sample_height_respects_terrain_world_origin() {
         terrain_entity,
         Terrain3D::default()
             .with_terrain_data(data_handle)
-            .with_world_origin_xz(glam::Vec2::new(100.0, 50.0))
+            .with_world_origin_xz(Vector2::new(100.0, 50.0))
             .with_streaming_config(StreamingConfig {
                 load_distance: 1_000.0,
                 hysteresis_margin: 100.0,

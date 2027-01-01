@@ -107,7 +107,7 @@ impl WorldViewExtension for Terrain3dAssets {
                                 && tile_within_load_distance(
                                     tile.coord,
                                     tile_world_size,
-                                    world_origin_xz,
+                                    world_origin_xz.to_glam(),
                                     &sources,
                                     load_distance,
                                 )
@@ -148,7 +148,7 @@ impl WorldViewExtension for Terrain3dAssets {
                     tile_within_load_distance(
                         UVec2::from_array(coord),
                         tile_world_size,
-                        world_origin_xz,
+                        world_origin_xz.to_glam(),
                         &sources,
                         load_distance,
                     )

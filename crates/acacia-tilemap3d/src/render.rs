@@ -176,8 +176,8 @@ fn update_tilemap(world: &World, entity: Entity, state: &mut TilemapBatches, cha
             transform.rotation().to_glam(),
             transform.position().to_glam(),
         ),
-        cell_size: tilemap.cell_size(),
-        tile_anchor: tilemap.tile_anchor(),
+        cell_size: tilemap.cell_size().to_glam(),
+        tile_anchor: tilemap.tile_anchor().to_glam(),
         hexagons: tilemap.hexagons(),
         shadow_casting_mode: tilemap.shadow_casting_mode(),
         receive_shadows: tilemap.receive_shadows(),
@@ -259,7 +259,7 @@ fn build_chunk(
             continue;
         }
         let cell_from_tile =
-            placement.world_from_local * tilemap.tile_placement(chunk_cell(key, local), cell.orientation());
+            placement.world_from_local * tilemap.tile_affine(chunk_cell(key, local), cell.orientation());
         for (index, part) in tile.parts.iter().enumerate() {
             groups
                 .entry((tile.id, index))

@@ -191,3 +191,16 @@ pub fn script_slice<T: SameLayout>(values: &[T::Glam]) -> &[T] {
 #[cfg(test)]
 #[path = "../tests/glam_bridge.rs"]
 mod tests;
+
+/// A size that scripts give as whole numbers, which cannot be below zero: a
+/// negative component counts as zero.
+#[must_use]
+pub fn unsigned_size(size: Vector2Int) -> [u32; 2] {
+    size.to_array().map(|side| u32::try_from(side).unwrap_or(0))
+}
+
+/// A size as scripts read it. A component above `i32::MAX` reads as `i32::MAX`.
+#[must_use]
+pub fn script_size(size: [u32; 2]) -> Vector2Int {
+    Vector2Int::from_array(size.map(|side| i32::try_from(side).unwrap_or(i32::MAX)))
+}

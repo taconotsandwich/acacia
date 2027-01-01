@@ -1,3 +1,5 @@
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_script_rs::script::{ScriptCtx, Update, script};
@@ -21,8 +23,8 @@ impl Update for WaterProbe {
         }
         let water = cx.resource::<Water>().expect("host water");
         let mut samples = Vec::new();
-        let wet = water.sample_many_into(&[Vec3::ZERO, Vec3::X * 20.0], &mut samples);
-        assert_eq!(samples, [water.try_sample(Vec3::ZERO), None]);
+        let wet = water.sample_many_into(&[Vector3::ZERO, (Vec3::X * 20.0).to_script()], &mut samples);
+        assert_eq!(samples, [water.try_sample(Vector3::ZERO), None]);
         WET.store(wet, Ordering::SeqCst);
         self.sampled = true;
     }

@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::SettingOverride;
+use acacia_core::engine::ToGlam;
 use acacia_zone::engine::{insert_zone_override, install_zones, prepare_zones};
 use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D};
 
@@ -20,7 +21,7 @@ fn camera_jobs_carry_their_zone_position_and_layers() {
     let output = jobs[0].render_output(None);
     assert_eq!(output.camera_entity(), Some(entity));
     let query = output.zone_query().expect("camera output carries zone query");
-    assert!(matches!(&query, ZoneQuery::Query3D(q) if q.point() == position));
+    assert!(matches!(&query, ZoneQuery::Query3D(q) if q.point().to_glam() == position));
     assert_eq!(
         acacia_zone::engine::zone_query_layers(query),
         ZoneLayerMask::new(0b1010)
@@ -97,7 +98,7 @@ fn camera_jobs_use_zone_anchor_and_fallback_when_anchor_is_inactive_or_missing_t
     assert_eq!(output.zone_anchor(), Some(anchor));
     assert!(matches!(
         output.zone_query(),
-        Some(ZoneQuery::Query3D(q)) if q.point() == glam::Vec3::new(50.0, 0.0, 0.0)
+        Some(ZoneQuery::Query3D(q)) if q.point().to_glam() == glam::Vec3::new(50.0, 0.0, 0.0)
     ));
     // Anchor resolves exposure cleanly in the same query.
     let expected_pre_exposure = acacia_render3d::ExposureSettings {
@@ -114,6 +115,6 @@ fn camera_jobs_use_zone_anchor_and_fallback_when_anchor_is_inactive_or_missing_t
     assert_eq!(output.zone_anchor(), None);
     assert!(matches!(
         output.zone_query(),
-        Some(ZoneQuery::Query3D(q)) if q.point() == cam_pos
+        Some(ZoneQuery::Query3D(q)) if q.point().to_glam() == cam_pos
     ));
 }

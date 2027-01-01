@@ -555,7 +555,7 @@ fn tilemap_visible_range_with_overhang(
 /// The layout the renderer draws `tilemap` with: `tileset`'s tiles at
 /// `pixels_per_unit`, kept positive.
 fn render_layout(tilemap: &Tilemap2D, tileset: &Tileset2D, pixels_per_unit: f32) -> GridLayout {
-    tilemap.grid(tileset.tile_size(), pixels_per_unit.abs().max(f32::EPSILON))
+    tilemap.grid(tileset.tile_size, pixels_per_unit.abs().max(f32::EPSILON))
 }
 
 /// World position the shader places local cell index `(0, 0)` from, the

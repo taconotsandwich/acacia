@@ -6,9 +6,7 @@
 //! white, the untinted tile, so a palette's first color must be white, and
 //! every index past the palette's end draws white too.
 
-use acacia_core::Color;
-use acacia_core::engine::ToGlam;
-use glam::IVec2;
+use acacia_core::{Color, Vector2Int};
 
 use super::Tilemap2D;
 
@@ -48,14 +46,14 @@ impl TilemapTintError {
 impl Tilemap2D {
     /// The tint palette index of the tile at `cell`; 0 for an empty cell or
     /// one outside the bounds.
-    pub fn get_tint(&self, cell: IVec2) -> u8 {
+    pub fn get_tint(&self, cell: Vector2Int) -> u8 {
         self.get_tile(cell).tint()
     }
 
     /// Draw the tile at `cell` with tint palette index `tint`. An empty cell
     /// holds no tile to tint, so it is left unchanged. Only the cell's row
     /// redraws: the tint changes neither colliders nor navigation.
-    pub fn set_tint(&mut self, cell: IVec2, tint: u8) {
+    pub fn set_tint(&mut self, cell: Vector2Int, tint: u8) {
         let tile = self.get_tile(cell);
         if tile.is_empty() || tile.tint() == tint {
             return;
@@ -68,7 +66,9 @@ impl Tilemap2D {
         self.bump_revision();
         #[cfg(feature = "render")]
         {
-            let local = (cell - self.cell_bounds().min().to_glam()).as_uvec2();
+            use acacia_core::engine::ToGlam;
+
+            let local = (cell.to_glam() - self.cell_bounds().min().to_glam()).as_uvec2();
             self.render_rows.mark(local.y, self.revision);
         }
     }

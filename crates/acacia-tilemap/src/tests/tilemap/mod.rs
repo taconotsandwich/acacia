@@ -1,6 +1,7 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Vector2Int};
+use glam::Vec2;
 
 fn tile_data_handle() -> Handle<TileData2D> {
     Handle::<TileData2D>::new(AssetId::new())
@@ -100,45 +101,46 @@ fn set_tile_in_bounds_succeeds_and_reads_back() {
     let mut m = tilemap(rect(0, 0, 4, 3));
     let before = m.content_revision();
     let transformed = TileCell2D::transformed(7, true, false, true);
-    m.set_tile(IVec2::new(2, 1), transformed).expect("in-bounds set");
-    assert_eq!(m.get_tile(IVec2::new(2, 1)), transformed);
+    m.set_tile(Vector2Int::new(2, 1), transformed).expect("in-bounds set");
+    assert_eq!(m.get_tile(Vector2Int::new(2, 1)), transformed);
     assert_eq!(m.cell_bounds(), rect(0, 0, 4, 3));
     assert!(m.content_revision() > before);
     // Sibling cell still empty.
-    assert!(m.get_tile(IVec2::new(2, 2)).is_empty());
+    assert!(m.get_tile(Vector2Int::new(2, 2)).is_empty());
 }
 
 #[test]
 fn unchanged_tile_write_does_not_bump_revision() {
     let mut m = tilemap(rect(0, 0, 2, 2));
     let before = m.content_revision();
-    m.set_tile(IVec2::new(1, 1), TileCell2D::EMPTY).expect("in-bounds set");
+    m.set_tile(Vector2Int::new(1, 1), TileCell2D::EMPTY)
+        .expect("in-bounds set");
     assert_eq!(m.content_revision(), before);
 }
 
 #[test]
 fn cells_outside_the_bounds_read_empty() {
     let mut m = tilemap(rect(0, 0, 4, 3));
-    m.set_tile(IVec2::new(0, 0), TileCell2D::new(1)).unwrap();
+    m.set_tile(Vector2Int::new(0, 0), TileCell2D::new(1)).unwrap();
     assert_eq!(m.linear_index(IVec2::new(-1, 0)), None);
-    assert!(m.get_tile(IVec2::new(-1, -1)).is_empty());
-    assert!(m.get_tile(IVec2::new(4, 0)).is_empty());
-    assert!(m.get_tile(IVec2::new(i32::MIN, i32::MAX)).is_empty());
+    assert!(m.get_tile(Vector2Int::new(-1, -1)).is_empty());
+    assert!(m.get_tile(Vector2Int::new(4, 0)).is_empty());
+    assert!(m.get_tile(Vector2Int::new(i32::MIN, i32::MAX)).is_empty());
 }
 
 #[test]
 fn setting_a_tile_outside_the_bounds_grows_them() {
     let mut m = tilemap(rect(0, 0, 2, 2));
-    m.set_tile(IVec2::new(1, 1), TileCell2D::new(3)).unwrap();
+    m.set_tile(Vector2Int::new(1, 1), TileCell2D::new(3)).unwrap();
     let before = m.content_revision();
 
-    m.set_tile(IVec2::new(-2, 4), TileCell2D::new(5))
+    m.set_tile(Vector2Int::new(-2, 4), TileCell2D::new(5))
         .expect("growing to a negative cell");
 
     assert_eq!(m.cell_bounds(), rect(-2, 0, 4, 5));
     assert_eq!(m.tiles().len(), 20);
-    assert_eq!(m.get_tile(IVec2::new(-2, 4)), TileCell2D::new(5));
-    assert_eq!(m.get_tile(IVec2::new(1, 1)), TileCell2D::new(3));
+    assert_eq!(m.get_tile(Vector2Int::new(-2, 4)), TileCell2D::new(5));
+    assert_eq!(m.get_tile(Vector2Int::new(1, 1)), TileCell2D::new(3));
     assert_eq!(
         m.tiles().iter().filter(|t| !t.is_empty()).count(),
         2,
@@ -150,7 +152,7 @@ fn setting_a_tile_outside_the_bounds_grows_them() {
 #[test]
 fn an_empty_tilemap_grows_to_the_first_tile() {
     let mut m = tilemap(RectInt::default());
-    m.set_tile(IVec2::new(7, -3), TileCell2D::new(1)).unwrap();
+    m.set_tile(Vector2Int::new(7, -3), TileCell2D::new(1)).unwrap();
     assert_eq!(m.cell_bounds(), rect(7, -3, 1, 1));
     assert_eq!(m.tiles(), [TileCell2D::new(1)]);
 }
@@ -159,7 +161,7 @@ fn an_empty_tilemap_grows_to_the_first_tile() {
 fn clearing_a_cell_outside_the_bounds_changes_nothing() {
     let mut m = tilemap(rect(0, 0, 2, 2));
     let before = m.content_revision();
-    m.set_tile(IVec2::new(9, 9), TileCell2D::EMPTY).unwrap();
+    m.set_tile(Vector2Int::new(9, 9), TileCell2D::EMPTY).unwrap();
     assert_eq!(m.cell_bounds(), rect(0, 0, 2, 2));
     assert_eq!(m.content_revision(), before);
 }
@@ -169,13 +171,13 @@ fn growth_past_i32_is_refused_and_leaves_the_tilemap_alone() {
     let mut m = tilemap(rect(0, 0, 2, 2));
     let before = m.content_revision();
     let err = m
-        .set_tile(IVec2::new(i32::MAX, 0), TileCell2D::new(1))
+        .set_tile(Vector2Int::new(i32::MAX, 0), TileCell2D::new(1))
         .expect_err("bounds ending past i32::MAX");
     assert_eq!(
         err,
         TilemapBoundsError2D::Overflow {
             bounds: rect(0, 0, 2, 2),
-            cell: IVec2::new(i32::MAX, 0),
+            cell: Vector2Int::new(i32::MAX, 0),
         }
     );
     assert_eq!(
@@ -189,16 +191,16 @@ fn growth_past_i32_is_refused_and_leaves_the_tilemap_alone() {
 #[test]
 fn resize_bounds_keeps_the_overlap_and_drops_the_rest() {
     let mut m = tilemap(rect(0, 0, 3, 3));
-    m.set_tile(IVec2::new(0, 0), TileCell2D::new(1)).unwrap();
-    m.set_tile(IVec2::new(2, 2), TileCell2D::new(2)).unwrap();
+    m.set_tile(Vector2Int::new(0, 0), TileCell2D::new(1)).unwrap();
+    m.set_tile(Vector2Int::new(2, 2), TileCell2D::new(2)).unwrap();
     let before = m.content_revision();
 
     m.resize_bounds(rect(1, 1, 4, 2)).unwrap();
 
     assert_eq!(m.cell_bounds(), rect(1, 1, 4, 2));
     assert_eq!(m.tiles().len(), 8);
-    assert!(m.get_tile(IVec2::new(0, 0)).is_empty(), "dropped with its cell");
-    assert_eq!(m.get_tile(IVec2::new(2, 2)), TileCell2D::new(2));
+    assert!(m.get_tile(Vector2Int::new(0, 0)).is_empty(), "dropped with its cell");
+    assert_eq!(m.get_tile(Vector2Int::new(2, 2)), TileCell2D::new(2));
     assert!(m.content_revision() > before);
 
     let after = m.content_revision();
@@ -213,16 +215,16 @@ fn resize_bounds_keeps_the_overlap_and_drops_the_rest() {
 #[test]
 fn compress_bounds_shrinks_to_the_cells_that_hold_tiles() {
     let mut m = tilemap(rect(-2, -2, 6, 5));
-    m.set_tile(IVec2::new(-1, 0), TileCell2D::new(1)).unwrap();
-    m.set_tile(IVec2::new(2, 1), TileCell2D::new(2)).unwrap();
+    m.set_tile(Vector2Int::new(-1, 0), TileCell2D::new(1)).unwrap();
+    m.set_tile(Vector2Int::new(2, 1), TileCell2D::new(2)).unwrap();
     let before = m.content_revision();
 
     m.compress_bounds().unwrap();
 
     assert_eq!(m.cell_bounds(), rect(-1, 0, 4, 2));
     assert_eq!(m.tiles().len(), 8);
-    assert_eq!(m.get_tile(IVec2::new(-1, 0)), TileCell2D::new(1));
-    assert_eq!(m.get_tile(IVec2::new(2, 1)), TileCell2D::new(2));
+    assert_eq!(m.get_tile(Vector2Int::new(-1, 0)), TileCell2D::new(1));
+    assert_eq!(m.get_tile(Vector2Int::new(2, 1)), TileCell2D::new(2));
     assert!(m.content_revision() > before);
 
     let after = m.content_revision();
@@ -255,7 +257,7 @@ fn apply_tile_data_replaces_bounds_and_tiles() {
     m.replace_tile_data(&data);
     assert_eq!(m.cell_bounds(), data.cell_bounds());
     assert_eq!(m.tiles(), data.tiles());
-    assert_eq!(m.get_tile(IVec2::new(0, 4)), TileCell2D::new(2));
+    assert_eq!(m.get_tile(Vector2Int::new(0, 4)), TileCell2D::new(2));
     assert!(m.content_revision() > before);
     let after = m.content_revision();
     m.replace_tile_data(&data);
@@ -320,9 +322,13 @@ fn tile_to_local_round_trips_through_local_to_tile_on_every_projection() {
                     IVec2::new(-1, -1),
                     IVec2::new(255, 255),
                 ] {
-                    let centre = m.tile_to_local(cell, &tileset, 100.0);
+                    let centre = m.tile_to_local(cell.to_script(), &tileset, 100.0);
                     let back = m.local_to_tile(centre, &tileset, 100.0);
-                    assert_eq!(back, cell, "{projection:?} {axis:?} {index:?} round trip for {cell:?}");
+                    assert_eq!(
+                        back,
+                        cell.to_script(),
+                        "{projection:?} {axis:?} {index:?} round trip for {cell:?}"
+                    );
                 }
             }
         }
@@ -333,10 +339,10 @@ fn tile_to_local_round_trips_through_local_to_tile_on_every_projection() {
 fn orthogonal_cell_centre_offsets_from_min_corner_origin() {
     let tileset = tiles_of(glam::UVec2::new(2, 1));
     let m = tilemap(rect(0, 0, 1, 1));
-    let c = m.tile_to_local(IVec2::new(0, 0), &tileset, 2.0);
-    assert!((c - Vec2::new(0.5, 0.25)).abs().max_element() < 1e-6);
-    let c = m.tile_to_local(IVec2::new(2, 1), &tileset, 2.0);
-    assert!((c - Vec2::new(2.5, 0.75)).abs().max_element() < 1e-6);
+    let c = m.tile_to_local(Vector2Int::new(0, 0), &tileset, 2.0);
+    assert!((c.to_glam() - Vec2::new(0.5, 0.25)).abs().max_element() < 1e-6);
+    let c = m.tile_to_local(Vector2Int::new(2, 1), &tileset, 2.0);
+    assert!((c.to_glam() - Vec2::new(2.5, 0.75)).abs().max_element() < 1e-6);
 }
 
 #[test]
@@ -352,9 +358,9 @@ fn isometric_cell_centre_matches_renderer_formula() {
         (IVec2::new(2, 1), Vec2::new(0.5, -0.75)),
     ];
     for (cell, expected) in cases {
-        let c = m.tile_to_local(cell, &tileset, 2.0);
+        let c = m.tile_to_local(cell.to_script(), &tileset, 2.0);
         assert!(
-            (c - expected).abs().max_element() < 1e-6,
+            (c.to_glam() - expected).abs().max_element() < 1e-6,
             "iso centre for {cell:?} = {c:?}, expected {expected:?}"
         );
     }
@@ -371,8 +377,8 @@ fn hexagonal_cell_centres_read_the_hex_side_in_tileset_pixels() {
         TilemapStaggerIndex::Odd,
         16,
     );
-    let c = m.tile_to_local(IVec2::new(1, 1), &tileset, 16.0);
-    assert!((c - Vec2::new(3.0, -2.0)).abs().max_element() < 1e-6, "{c:?}");
+    let c = m.tile_to_local(Vector2Int::new(1, 1), &tileset, 16.0);
+    assert!((c.to_glam() - Vec2::new(3.0, -2.0)).abs().max_element() < 1e-6, "{c:?}");
 }
 
 #[test]
@@ -380,16 +386,19 @@ fn orthogonal_cells_own_their_min_edges() {
     let tileset = tiles_of(glam::UVec2::ONE);
     let m = tilemap(rect(0, 0, 1, 1));
     // A point exactly on cell (1, 1)'s min corner belongs to (1, 1).
-    assert_eq!(m.local_to_tile(Vec2::new(1.0, 1.0), &tileset, 1.0), IVec2::new(1, 1));
+    assert_eq!(
+        m.local_to_tile(Vector2::new(1.0, 1.0), &tileset, 1.0),
+        Vector2Int::new(1, 1)
+    );
     // Just below it belongs to (0, 0).
     assert_eq!(
-        m.local_to_tile(Vec2::new(0.999, 0.999), &tileset, 1.0),
-        IVec2::new(0, 0)
+        m.local_to_tile(Vector2::new(0.999, 0.999), &tileset, 1.0),
+        Vector2Int::new(0, 0)
     );
     // Negative side: (-0.001, -0.001) is inside cell (-1, -1).
     assert_eq!(
-        m.local_to_tile(Vec2::new(-0.001, -0.001), &tileset, 1.0),
-        IVec2::new(-1, -1)
+        m.local_to_tile(Vector2::new(-0.001, -0.001), &tileset, 1.0),
+        Vector2Int::new(-1, -1)
     );
 }
 
@@ -400,9 +409,15 @@ fn isometric_cell_from_local_picks_the_containing_diamond() {
     let tws = Vec2::new(1.0, 0.5);
     // Slightly inside cell (1, 0)'s diamond, off-centre toward (0, 0).
     let near_edge = acacia_tilemap_core::iso_grid_to_local(Vec2::new(0.6, 0.0), tws);
-    assert_eq!(m.local_to_tile(near_edge, &tileset, 2.0), IVec2::new(1, 0));
+    assert_eq!(
+        m.local_to_tile(near_edge.to_script(), &tileset, 2.0),
+        Vector2Int::new(1, 0)
+    );
     let near_origin = acacia_tilemap_core::iso_grid_to_local(Vec2::new(0.4, 0.0), tws);
-    assert_eq!(m.local_to_tile(near_origin, &tileset, 2.0), IVec2::new(0, 0));
+    assert_eq!(
+        m.local_to_tile(near_origin.to_script(), &tileset, 2.0),
+        Vector2Int::new(0, 0)
+    );
 }
 
 #[test]
@@ -415,7 +430,7 @@ fn neighbors_count_four_sides_and_four_corners_or_six_hexagon_sides() {
         (TilemapProjection::Hexagonal, 6),
     ] {
         let m = tilemap(rect(0, 0, 1, 1)).with_projection(projection);
-        let around: Vec<IVec2> = m.neighbors(cell).collect();
+        let around: Vec<IVec2> = m.neighbors(cell.to_script()).map(ToGlam::to_glam).collect();
         assert_eq!(around.len(), count, "{projection:?}");
         assert!(!around.contains(&cell), "{projection:?}");
     }
@@ -428,8 +443,10 @@ fn neighbors_count_four_sides_and_four_corners_or_six_hexagon_sides() {
     // Column 2 shifts down on an even-indexed map, so its right-hand
     // neighbours are rows 3 and 4 of column 3.
     assert_eq!(
-        hex.neighbors(cell).collect::<Vec<_>>(),
-        [(3, 3), (2, 2), (1, 3), (1, 4), (2, 4), (3, 4)].map(IVec2::from)
+        hex.neighbors(cell.to_script()).collect::<Vec<_>>(),
+        [(3, 3), (2, 2), (1, 3), (1, 4), (2, 4), (3, 4)]
+            .map(IVec2::from)
+            .to_script()
     );
 }
 

@@ -99,7 +99,7 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
         app.world
             .get_component_mut::<Tilemap2D>(entity)
             .unwrap()
-            .set_tile(cell, TileCell2D::new(1))
+            .set_tile(cell.to_script(), TileCell2D::new(1))
             .unwrap();
     }
     tick(&mut app);

@@ -5,6 +5,7 @@ use crate::spatial::rooms::{AudioDiffractionSettings, RoomGraph3D};
 use crate::{AudioListener, AudioListenerSelection, AudioOcclusion, AudioPortal, AudioRoom, ListenerSet};
 use acacia_audio_effects::CurveShape;
 use acacia_audio_effects::CurveShapeInternal as _;
+use acacia_core::engine::ToScript;
 use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
 use glam::{Quat, Vec3};
 
@@ -19,7 +20,7 @@ fn sphere(center: Vec3, radius: f32) -> ZoneGeometry3D {
 fn box_geom(center: Vec3, half_extents: Vec3) -> ZoneGeometry3D {
     ZoneGeometry3D::prepare(
         &ZoneShape3D::Box {
-            size: half_extents * 2.0,
+            size: (half_extents * 2.0).to_script(),
         },
         center,
         Quat::IDENTITY,

@@ -1,5 +1,6 @@
 //! Generation-checked, world-scoped prepared zone geometry handles across FFI.
 
+use acacia_core::engine::{ToScript, script_slice};
 use acacia_ecs::Resource;
 use acacia_ffi_abi::HandleTable;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -126,10 +127,11 @@ pub unsafe extern "C" fn acacia_zone_geometry2d_prepare(
             Ok(slice) => slice,
             Err(err) => return report("points", err),
         };
-        let parsed_shape = match decode_shape_2d(shape, size, radius, half_height, point_slice) {
-            Ok(shape) => shape,
-            Err(status) => return status,
-        };
+        let parsed_shape =
+            match decode_shape_2d(shape, size.to_script(), radius, half_height, script_slice(point_slice)) {
+                Ok(shape) => shape,
+                Err(status) => return status,
+            };
         let geometry = match ZoneGeometry2D::prepare(&parsed_shape, translation, rotation, scale) {
             Ok(geometry) => geometry,
             Err(err) => return zone_error(err),
@@ -268,10 +270,11 @@ pub unsafe extern "C" fn acacia_zone_geometry3d_prepare(
             Ok(slice) => slice,
             Err(err) => return report("points", err),
         };
-        let parsed_shape = match decode_shape_3d(shape, size, radius, half_height, point_slice) {
-            Ok(shape) => shape,
-            Err(status) => return status,
-        };
+        let parsed_shape =
+            match decode_shape_3d(shape, size.to_script(), radius, half_height, script_slice(point_slice)) {
+                Ok(shape) => shape,
+                Err(status) => return status,
+            };
         let geometry = match ZoneGeometry3D::prepare(&parsed_shape, translation, rotation.into(), scale) {
             Ok(geometry) => geometry,
             Err(err) => return zone_error(err),

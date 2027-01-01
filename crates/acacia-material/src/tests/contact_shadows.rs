@@ -1,8 +1,7 @@
 use super::*;
 use crate::ContactShadowOverride;
 use acacia_app::App;
-use acacia_core::AssetId;
-use acacia_core::SettingOverride;
+use acacia_core::{AssetId, SettingOverride, Vector3};
 use acacia_ecs::WorldTransform3D;
 use acacia_loader::AssetServer;
 use acacia_render::CurrentRenderZones;
@@ -59,7 +58,9 @@ fn each_view_blends_contact_lengths_without_changing_renderer_sampling() {
     app.world.add_component(
         entity,
         Zone3D::default()
-            .with_shape(ZoneShape3D::Box { size: Vec3::splat(2.0) })
+            .with_shape(ZoneShape3D::Box {
+                size: Vector3::splat(2.0),
+            })
             .with_layers(1)
             .with_weight(0.5)
             .with_profile(profile),

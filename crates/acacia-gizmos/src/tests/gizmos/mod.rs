@@ -1,6 +1,6 @@
 use core::mem::size_of;
 
-use acacia_core::engine::{TextureRefParts, ToScript, texture_ref_from_parts};
+use acacia_core::engine::{TextureRefParts, ToScript, script_slice, texture_ref_from_parts};
 use acacia_core::{AssetId, Color, Frustum, NodePose2D, NodePose3D, Plane, Quaternion, TextureRef, Vector2, Vector3};
 use glam::camera::rh::proj::directx::orthographic;
 use glam::{Quat, Vec2, Vec3};
@@ -50,9 +50,9 @@ fn gizmos_raii_scopes_restore_style_and_matrix() {
             Quaternion::IDENTITY,
             Vector3::ONE,
         ));
-        g.line(Vec3::ZERO, Vec3::X, Color::RED);
+        g.line(Vector3::ZERO, Vector3::UNIT_X, Color::RED);
     }
-    g.line(Vec3::ZERO, Vec3::Y, Color::GREEN);
+    g.line(Vector3::ZERO, Vector3::UNIT_Y, Color::GREEN);
 
     let mut out = GizmoPrimitiveBatch::default();
     g.collect_into(&GizmoConfigStore::new(), &mut out);
@@ -68,10 +68,10 @@ fn gizmos_raii_scopes_restore_style_and_matrix() {
 #[test]
 fn timed_gizmos_survive_frame_clear_until_expiry() {
     let mut g = Gizmos3D::new();
-    g.line(Vec3::ZERO, Vec3::X, Color::WHITE);
+    g.line(Vector3::ZERO, Vector3::UNIT_X, Color::WHITE);
     {
         let mut g = g.with_duration(1.0);
-        g.line(Vec3::ZERO, Vec3::Y, Color::RED);
+        g.line(Vector3::ZERO, Vector3::UNIT_Y, Color::RED);
     }
     assert_eq!(g.recorder.total_segments(), 2);
     g.tick_and_clear_immediate(0.6);
@@ -87,11 +87,11 @@ fn group_config_filters_and_scales_primitives() {
     let mut g = Gizmos2D::new();
     {
         let mut g = g.with_group(GizmoGroup::PHYSICS);
-        g.circle(Vec2::ZERO, 2.0, Color::GREEN);
+        g.circle(Vector2::ZERO, 2.0, Color::GREEN);
     }
     {
         let mut g = g.with_group(GizmoGroup::AUDIO);
-        g.circle_filled(Vec2::ZERO, 1.0, Color::CYAN);
+        g.circle_filled(Vector2::ZERO, 1.0, Color::CYAN);
     }
 
     let mut cfg = GizmoConfigStore::new();
@@ -110,7 +110,7 @@ fn group_config_filters_and_scales_primitives() {
 #[test]
 fn retained_gizmos_stamp_with_pose_and_cover_primitives() {
     let mut gizmo3 = RetainedGizmo3D::new();
-    gizmo3.wire_box(NodePose3D::IDENTITY, Vec3::splat(2.0), Color::YELLOW);
+    gizmo3.wire_box(NodePose3D::IDENTITY, Vector3::splat(2.0), Color::YELLOW);
     assert_eq!(gizmo3.batch.segments.len(), 12);
 
     let mut g3 = Gizmos3D::new();
@@ -118,30 +118,37 @@ fn retained_gizmos_stamp_with_pose_and_cover_primitives() {
         NodePose3D::new(Vector3::new(0.0, 5.0, 0.0), Quaternion::IDENTITY, Vector3::ONE),
         &gizmo3,
     );
-    g3.wire_sphere(Vec3::ZERO, 1.0, Color::RED);
-    g3.sphere_filled(Vec3::ZERO, 0.5, Color::BLUE);
+    g3.wire_sphere(Vector3::ZERO, 1.0, Color::RED);
+    g3.sphere_filled(Vector3::ZERO, 0.5, Color::BLUE);
     g3.capsule(NodePose3D::IDENTITY, 0.5, 1.0, Color::WHITE);
     g3.cylinder(NodePose3D::IDENTITY, 0.5, 1.0, Color::WHITE);
-    g3.cone(Vec3::ZERO, Vec3::Y, 2.0, 0.6, Color::CYAN);
+    g3.cone(Vector3::ZERO, Vector3::UNIT_Y, 2.0, 0.6, Color::CYAN);
     let frustum = Frustum::from_view_proj(orthographic(-2.0, 2.0, -2.0, 2.0, 0.5, 10.0).to_script());
     g3.frustum(&frustum, Color::MAGENTA);
-    g3.plane(Vec3::ZERO, Vec3::Y, 2.0, Color::WHITE);
-    g3.grid(Vec3::ZERO, Vec3::Y, Vec2::ONE, [4, 4], Color::WHITE);
+    g3.plane(Vector3::ZERO, Vector3::UNIT_Y, 2.0, Color::WHITE);
+    g3.grid(Vector3::ZERO, Vector3::UNIT_Y, Vector2::ONE, 4, 4, Color::WHITE);
     g3.axes(NodePose3D::IDENTITY, 1.0);
-    g3.bezier(Vec3::ZERO, Vec3::X, Vec3::X + Vec3::Y, Vec3::Z, 8, Color::WHITE);
-    g3.marker(Vec3::ZERO, 12.0, GizmoMarkerShape::Diamond, Color::RED);
-    g3.icon(Vec3::Y, icon_texture("test://icon"), 24.0, Color::WHITE);
-    g3.label(Vec3::Y, "probe", Color::WHITE, 12.0);
+    g3.bezier(
+        Vector3::ZERO,
+        Vector3::UNIT_X,
+        (Vec3::X + Vec3::Y).to_script(),
+        Vector3::UNIT_Z,
+        8,
+        Color::WHITE,
+    );
+    g3.marker(Vector3::ZERO, 12.0, GizmoMarkerShape::Diamond, Color::RED);
+    g3.icon(Vector3::UNIT_Y, icon_texture("test://icon"), 24.0, Color::WHITE);
+    g3.label(Vector3::UNIT_Y, "probe", Color::WHITE, 12.0);
     assert!(g3.recorder.total_segments() > 50);
     assert!(g3.recorder.total_triangles() > 100);
     assert_eq!(g3.recorder.total_markers(), 1);
 
     let mut gizmo2 = RetainedGizmo2D::new();
-    gizmo2.rect(Vec2::ZERO, Vec2::splat(2.0), 0.0, Color::GREEN);
+    gizmo2.rect(Vector2::ZERO, Vector2::splat(2.0), 0.0, Color::GREEN);
     let mut g2 = Gizmos2D::new();
     g2.stamp(NodePose2D::new(Vector2::new(3.0, 4.0), 0.0, Vector2::ONE), &gizmo2);
-    g2.annulus(Vec2::ZERO, 1.0, 2.0, 0.0, 1.5, Color::WHITE);
-    g2.capsule(Vec2::ZERO, 0.5, 1.0, 0.0, Color::CYAN);
+    g2.annulus(Vector2::ZERO, 1.0, 2.0, 0.0, 1.5, Color::WHITE);
+    g2.capsule(Vector2::ZERO, 0.5, 1.0, 0.0, Color::CYAN);
     g2.axes(NodePose2D::IDENTITY, 1.0);
     assert!(g2.recorder.total_segments() > 10);
     assert!(g2.recorder.total_triangles() > 8);
@@ -153,7 +160,7 @@ fn retained_style_enabled_flag_pop_underflow_and_line_style_behave_accurately() 
     let mut gizmo = RetainedGizmo2D::new();
     {
         let mut s = gizmo.with_style(GizmoStyle::default().with_line_width(7.0));
-        s.line(Vec2::ZERO, Vec2::X, Color::WHITE);
+        s.line(Vector2::ZERO, Vector2::UNIT_X, Color::WHITE);
     }
     assert_eq!(gizmo.batch.segments.len(), 1);
     assert_eq!(gizmo.batch.segments[0].width_px, 7.0);
@@ -163,7 +170,7 @@ fn retained_style_enabled_flag_pop_underflow_and_line_style_behave_accurately() 
 
     let mut g3 = Gizmos3D::new();
     assert!(!g3.pop_style());
-    g3.cross(Vec3::ZERO, 2.0, Color::WHITE);
+    g3.cross(Vector3::ZERO, 2.0, Color::WHITE);
     assert_eq!(g3.recorder.total_segments(), 3);
 }
 
@@ -173,7 +180,11 @@ fn tessellation_preserves_arc_lengths_caps_offsets_and_shapes() {
     {
         let mut s = g3.with_line_style(GizmoLineStyle::Dashed);
         let mut s = s.with_line_width(4.0);
-        s.polyline(&[Vec3::ZERO, Vec3::X * 2.0, Vec3::X * 5.0], false, Color::WHITE);
+        s.polyline(
+            &[Vector3::ZERO, (Vec3::X * 2.0).to_script(), (Vec3::X * 5.0).to_script()],
+            false,
+            Color::WHITE,
+        );
     }
     let mut cfg = GizmoConfigStore::new();
     cfg.global_line_width_scale = 2.0;
@@ -190,7 +201,7 @@ fn tessellation_preserves_arc_lengths_caps_offsets_and_shapes() {
     let mut tick_gizmos = Gizmos3D::new();
     {
         let mut s = tick_gizmos.with_cap(GizmoCap::Tick);
-        s.line(Vec3::ZERO, Vec3::X * 2.0, Color::WHITE);
+        s.line(Vector3::ZERO, (Vec3::X * 2.0).to_script(), Color::WHITE);
     }
     let mut tick_out = GizmoPrimitiveBatch::default();
     tick_gizmos.collect_into(&GizmoConfigStore::new(), &mut tick_out);
@@ -200,11 +211,18 @@ fn tessellation_preserves_arc_lengths_caps_offsets_and_shapes() {
     assert!(tick_len > 0.1);
 
     let mut arc_gizmos = Gizmos3D::new();
-    arc_gizmos.arc(Vec3::ZERO, Vec3::Y, Vec3::X, 1.0, core::f32::consts::PI, Color::WHITE);
+    arc_gizmos.arc(
+        Vector3::ZERO,
+        Vector3::UNIT_Y,
+        Vector3::UNIT_X,
+        1.0,
+        core::f32::consts::PI,
+        Color::WHITE,
+    );
     assert!(arc_gizmos.recorder.total_segments() > 4);
 
     let mut ann_gizmos = Gizmos2D::new();
-    ann_gizmos.annulus(Vec2::new(5.0, 7.0), 1.0, 2.0, 0.0, 1.5, Color::WHITE);
+    ann_gizmos.annulus(Vector2::new(5.0, 7.0), 1.0, 2.0, 0.0, 1.5, Color::WHITE);
     let mut ann_out = GizmoPrimitiveBatch::default();
     ann_gizmos.collect_into(&GizmoConfigStore::new(), &mut ann_out);
     assert!(!ann_out.triangles.is_empty());
@@ -215,13 +233,27 @@ fn tessellation_preserves_arc_lengths_caps_offsets_and_shapes() {
     assert!(cyl_gizmos.recorder.total_segments() >= 12);
 
     let mut bez_gizmos = Gizmos3D::new();
-    bez_gizmos.bezier(Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::new(10.0, 0.0, 0.0), 4, Color::WHITE);
+    bez_gizmos.bezier(
+        Vector3::ZERO,
+        Vector3::UNIT_X,
+        Vector3::UNIT_Y,
+        Vector3::new(10.0, 0.0, 0.0),
+        4,
+        Color::WHITE,
+    );
     let mut bez_out = GizmoPrimitiveBatch::default();
     bez_gizmos.collect_into(&GizmoConfigStore::new(), &mut bez_out);
     assert!((bez_out.segments.last().unwrap().b[0] - 10.0).abs() < 1e-4);
 
     let mut grid_gizmos = Gizmos3D::new();
-    grid_gizmos.grid(Vec3::new(10.0, 20.0, 30.0), Vec3::Y, Vec2::ONE, [2, 2], Color::WHITE);
+    grid_gizmos.grid(
+        Vector3::new(10.0, 20.0, 30.0),
+        Vector3::UNIT_Y,
+        Vector2::ONE,
+        2,
+        2,
+        Color::WHITE,
+    );
     let mut grid_out = GizmoPrimitiveBatch::default();
     grid_gizmos.collect_into(&GizmoConfigStore::new(), &mut grid_out);
     assert_eq!(grid_out.segments.len(), 6);
@@ -237,22 +269,22 @@ fn gizmos_2d_is_empty_reflects_every_primitive_and_timed_bucket() {
     let mut g = Gizmos2D::new();
     assert!(g.recorder.is_empty());
 
-    g.line(Vec2::ZERO, Vec2::X, Color::WHITE);
+    g.line(Vector2::ZERO, Vector2::UNIT_X, Color::WHITE);
     assert!(!g.recorder.is_empty());
     g.clear();
     assert!(g.recorder.is_empty());
 
-    g.triangle(Vec2::ZERO, Vec2::X, Vec2::Y, Color::WHITE);
+    g.triangle(Vector2::ZERO, Vector2::UNIT_X, Vector2::UNIT_Y, Color::WHITE);
     assert!(!g.recorder.is_empty());
     g.clear();
 
-    g.marker(Vec2::ZERO, 8.0, GizmoMarkerShape::Dot, Color::WHITE);
+    g.marker(Vector2::ZERO, 8.0, GizmoMarkerShape::Dot, Color::WHITE);
     assert!(!g.recorder.is_empty());
     g.clear();
 
     {
         let mut timed = g.with_duration(1.0);
-        timed.icon(Vec2::ZERO, icon_texture("test://timed-icon"), 16.0, Color::WHITE);
+        timed.icon(Vector2::ZERO, icon_texture("test://timed-icon"), 16.0, Color::WHITE);
     }
     assert!(!g.recorder.is_empty());
     g.clear();
@@ -264,7 +296,7 @@ fn gizmos_3d_circle_and_circle_filled_tessellate_in_normal_plane() {
     let center = Vec3::new(1.0, 2.0, 3.0);
     let radius = 1.5;
     let mut g = Gizmos3D::new();
-    g.circle(center, Vec3::Y, radius, Color::CYAN);
+    g.circle(center.to_script(), Vector3::UNIT_Y, radius, Color::CYAN);
 
     let mut batch = GizmoPrimitiveBatch::default();
     g.collect_into(&GizmoConfigStore::new(), &mut batch);
@@ -279,7 +311,7 @@ fn gizmos_3d_circle_and_circle_filled_tessellate_in_normal_plane() {
     }
 
     let mut filled = Gizmos3D::new();
-    filled.circle_filled(Vec3::ZERO, Vec3::Z, 1.0, Color::RED);
+    filled.circle_filled(Vector3::ZERO, Vector3::UNIT_Z, 1.0, Color::RED);
     assert_eq!(filled.recorder.total_triangles(), 24);
 }
 
@@ -307,7 +339,7 @@ fn unpack_cap_and_depth_mode_decode_all_variants() {
 #[test]
 fn extend_filtered_skips_zero_opacity_non_empty_batch() {
     let mut g = Gizmos2D::new();
-    g.line(Vec2::ZERO, Vec2::X, Color::WHITE);
+    g.line(Vector2::ZERO, Vector2::UNIT_X, Color::WHITE);
     let mut src = GizmoPrimitiveBatch::default();
     g.collect_into(&GizmoConfigStore::new(), &mut src);
     assert!(!src.is_empty());
@@ -332,7 +364,7 @@ fn tick_cap_places_symmetric_perpendicular_endpoints() {
     let mut g = Gizmos3D::new();
     {
         let mut s = g.with_cap(GizmoCap::Tick);
-        s.line(Vec3::ZERO, Vec3::X * 2.0, Color::WHITE);
+        s.line(Vector3::ZERO, (Vec3::X * 2.0).to_script(), Color::WHITE);
     }
     let mut out = GizmoPrimitiveBatch::default();
     g.collect_into(&GizmoConfigStore::new(), &mut out);
@@ -346,18 +378,25 @@ fn tick_cap_places_symmetric_perpendicular_endpoints() {
 #[test]
 fn arc_and_circle_tessellation_step_count_scales_with_sweep() {
     let mut arc_g = Gizmos3D::new();
-    arc_g.arc(Vec3::ZERO, Vec3::Y, Vec3::X, 1.0, core::f32::consts::PI, Color::WHITE);
+    arc_g.arc(
+        Vector3::ZERO,
+        Vector3::UNIT_Y,
+        Vector3::UNIT_X,
+        1.0,
+        core::f32::consts::PI,
+        Color::WHITE,
+    );
     assert_eq!(arc_g.recorder.total_segments(), 12);
 
     let mut circ_g = Gizmos3D::new();
-    circ_g.circle(Vec3::ZERO, Vec3::Y, 1.0, Color::WHITE);
+    circ_g.circle(Vector3::ZERO, Vector3::UNIT_Y, 1.0, Color::WHITE);
     assert_eq!(circ_g.recorder.total_segments(), 24);
 }
 
 #[test]
 fn annulus_2d_inner_rim_vertices_offset_from_center() {
     let mut g = Gizmos2D::new();
-    g.annulus(Vec2::new(5.0, 7.0), 1.0, 2.0, 0.0, 1.5, Color::WHITE);
+    g.annulus(Vector2::new(5.0, 7.0), 1.0, 2.0, 0.0, 1.5, Color::WHITE);
     let mut out = GizmoPrimitiveBatch::default();
     g.collect_into(&GizmoConfigStore::new(), &mut out);
     assert_eq!(out.triangles.len(), 24);
@@ -369,7 +408,7 @@ fn annulus_2d_inner_rim_vertices_offset_from_center() {
 #[test]
 fn sphere_filled_stacks_sweep_from_south_pole_to_north_pole() {
     let mut g = Gizmos3D::new();
-    g.sphere_filled(Vec3::ZERO, 1.0, Color::BLUE);
+    g.sphere_filled(Vector3::ZERO, 1.0, Color::BLUE);
     let mut out = GizmoPrimitiveBatch::default();
     g.collect_into(&GizmoConfigStore::new(), &mut out);
     assert_eq!(out.triangles.len(), 320);
@@ -404,7 +443,14 @@ fn cylinder_3d_side_struts_span_from_negative_to_positive_half_height() {
 #[test]
 fn grid_3d_places_both_endpoints_on_grid_plane() {
     let mut g = Gizmos3D::new();
-    g.grid(Vec3::new(10.0, 20.0, 30.0), Vec3::Y, Vec2::ONE, [2, 2], Color::WHITE);
+    g.grid(
+        Vector3::new(10.0, 20.0, 30.0),
+        Vector3::UNIT_Y,
+        Vector2::ONE,
+        2,
+        2,
+        Color::WHITE,
+    );
     let mut out = GizmoPrimitiveBatch::default();
     g.collect_into(&GizmoConfigStore::new(), &mut out);
     assert_eq!(out.segments.len(), 6);
@@ -439,14 +485,14 @@ fn retained_gizmo_3d_matches_immediate_gizmos_3d_for_all_added_members() {
         Vector3::new(1.5, 2.0, 0.5),
     );
     let wire_box_batch = assert_matches_immediate(
-        |a| a.wire_box(pose, Vec3::new(2.0, 3.0, 4.0), Color::YELLOW),
-        |g| g.wire_box(pose, Vec3::new(2.0, 3.0, 4.0), Color::YELLOW),
+        |a| a.wire_box(pose, Vector3::new(2.0, 3.0, 4.0), Color::YELLOW),
+        |g| g.wire_box(pose, Vector3::new(2.0, 3.0, 4.0), Color::YELLOW),
     );
     assert_eq!(wire_box_batch.segments.len(), 12);
 
     let ray_batch = assert_matches_immediate(
-        |a| a.ray(Vec3::new(1.0, 2.0, 3.0), Vec3::new(0.0, 4.0, -1.0), Color::CYAN),
-        |g| g.ray(Vec3::new(1.0, 2.0, 3.0), Vec3::new(0.0, 4.0, -1.0), Color::CYAN),
+        |a| a.ray(Vector3::new(1.0, 2.0, 3.0), Vector3::new(0.0, 4.0, -1.0), Color::CYAN),
+        |g| g.ray(Vector3::new(1.0, 2.0, 3.0), Vector3::new(0.0, 4.0, -1.0), Color::CYAN),
     );
     assert_eq!(ray_batch.segments.len(), 1);
 
@@ -456,14 +502,14 @@ fn retained_gizmo_3d_matches_immediate_gizmos_3d_for_all_added_members() {
         Vec3::new(3.0, 2.0, -1.0),
     ];
     let polyline_open = assert_matches_immediate(
-        |a| a.polyline(&pts, false, Color::GREEN),
-        |g| g.polyline(&pts, false, Color::GREEN),
+        |a| a.polyline(script_slice(&pts), false, Color::GREEN),
+        |g| g.polyline(script_slice(&pts), false, Color::GREEN),
     );
     assert_eq!(polyline_open.segments.len(), 2);
 
     let polyline_closed = assert_matches_immediate(
-        |a| a.polyline(&pts, true, Color::GREEN),
-        |g| g.polyline(&pts, true, Color::GREEN),
+        |a| a.polyline(script_slice(&pts), true, Color::GREEN),
+        |g| g.polyline(script_slice(&pts), true, Color::GREEN),
     );
     assert_eq!(polyline_closed.segments.len(), 3);
 
@@ -480,32 +526,32 @@ fn retained_gizmo_3d_matches_immediate_gizmos_3d_for_all_added_members() {
         |a| {
             {
                 let mut s: GizmoScope3D<'_, RetainedGizmo3D> = a.with_style(custom_style);
-                s.line(Vec3::ZERO, Vec3::X, Color::WHITE);
+                s.line(Vector3::ZERO, Vector3::UNIT_X, Color::WHITE);
                 {
                     let mut s: GizmoScope3D<'_, RetainedGizmo3D> = s.with_color(Color::RED);
                     let mut s: GizmoScope3D<'_, RetainedGizmo3D> = s.with_line_width(9.0);
                     let mut s: GizmoScope3D<'_, RetainedGizmo3D> = s.with_pose(pose);
                     let mut s: GizmoScope3D<'_, RetainedGizmo3D> = s.with_pose(nested_pose);
-                    s.line(Vec3::ZERO, Vec3::Y, Color::WHITE);
+                    s.line(Vector3::ZERO, Vector3::UNIT_Y, Color::WHITE);
                 }
-                s.line(Vec3::ZERO, Vec3::Z, Color::WHITE);
+                s.line(Vector3::ZERO, Vector3::UNIT_Z, Color::WHITE);
             }
-            a.line(Vec3::ZERO, Vec3::X, Color::BLUE);
+            a.line(Vector3::ZERO, Vector3::UNIT_X, Color::BLUE);
         },
         |g| {
             {
                 let mut s: GizmoScope3D<'_, Gizmos3D> = g.with_style(custom_style);
-                s.line(Vec3::ZERO, Vec3::X, Color::WHITE);
+                s.line(Vector3::ZERO, Vector3::UNIT_X, Color::WHITE);
                 {
                     let mut s: GizmoScope3D<'_, Gizmos3D> = s.with_color(Color::RED);
                     let mut s: GizmoScope3D<'_, Gizmos3D> = s.with_line_width(9.0);
                     let mut s: GizmoScope3D<'_, Gizmos3D> = s.with_pose(pose);
                     let mut s: GizmoScope3D<'_, Gizmos3D> = s.with_pose(nested_pose);
-                    s.line(Vec3::ZERO, Vec3::Y, Color::WHITE);
+                    s.line(Vector3::ZERO, Vector3::UNIT_Y, Color::WHITE);
                 }
-                s.line(Vec3::ZERO, Vec3::Z, Color::WHITE);
+                s.line(Vector3::ZERO, Vector3::UNIT_Z, Color::WHITE);
             }
-            g.line(Vec3::ZERO, Vec3::X, Color::BLUE);
+            g.line(Vector3::ZERO, Vector3::UNIT_X, Color::BLUE);
         },
     );
     assert_eq!(scoped_batch.segments.len(), 4);
@@ -515,59 +561,59 @@ fn retained_gizmo_3d_matches_immediate_gizmos_3d_for_all_added_members() {
     assert!((scoped_batch.segments[3].width_px - GizmoStyle::DEFAULT.line_width_px).abs() < 1e-5);
 
     let box_batch = assert_matches_immediate(
-        |a| a.box_filled(pose, Vec3::new(2.0, 3.0, 4.0), Color::RED),
-        |g| g.box_filled(pose, Vec3::new(2.0, 3.0, 4.0), Color::RED),
+        |a| a.box_filled(pose, Vector3::new(2.0, 3.0, 4.0), Color::RED),
+        |g| g.box_filled(pose, Vector3::new(2.0, 3.0, 4.0), Color::RED),
     );
     assert_eq!(box_batch.triangles.len(), 12);
 
     let sphere_batch = assert_matches_immediate(
-        |a| a.sphere_filled(Vec3::new(1.0, -2.0, 3.0), 1.5, Color::BLUE),
-        |g| g.sphere_filled(Vec3::new(1.0, -2.0, 3.0), 1.5, Color::BLUE),
+        |a| a.sphere_filled(Vector3::new(1.0, -2.0, 3.0), 1.5, Color::BLUE),
+        |g| g.sphere_filled(Vector3::new(1.0, -2.0, 3.0), 1.5, Color::BLUE),
     );
     assert!(!sphere_batch.triangles.is_empty());
 
     let circle_batch = assert_matches_immediate(
-        |a| a.circle(Vec3::new(0.0, 1.0, 0.0), Vec3::Y, 2.0, Color::GREEN),
-        |g| g.circle(Vec3::new(0.0, 1.0, 0.0), Vec3::Y, 2.0, Color::GREEN),
+        |a| a.circle(Vector3::new(0.0, 1.0, 0.0), Vector3::UNIT_Y, 2.0, Color::GREEN),
+        |g| g.circle(Vector3::new(0.0, 1.0, 0.0), Vector3::UNIT_Y, 2.0, Color::GREEN),
     );
     assert!(!circle_batch.segments.is_empty());
     assert!(circle_batch.triangles.is_empty());
 
     let circle_filled_batch = assert_matches_immediate(
-        |a| a.circle_filled(Vec3::new(0.0, 1.0, 0.0), Vec3::Y, 2.0, Color::YELLOW),
-        |g| g.circle_filled(Vec3::new(0.0, 1.0, 0.0), Vec3::Y, 2.0, Color::YELLOW),
+        |a| a.circle_filled(Vector3::new(0.0, 1.0, 0.0), Vector3::UNIT_Y, 2.0, Color::YELLOW),
+        |g| g.circle_filled(Vector3::new(0.0, 1.0, 0.0), Vector3::UNIT_Y, 2.0, Color::YELLOW),
     );
     assert!(!circle_filled_batch.triangles.is_empty());
 
     let arrow_batch = assert_matches_immediate(
-        |a| a.arrow(Vec3::ZERO, Vec3::new(0.0, 3.0, 0.0), 0.5, Color::CYAN),
-        |g| g.arrow(Vec3::ZERO, Vec3::new(0.0, 3.0, 0.0), 0.5, Color::CYAN),
+        |a| a.arrow(Vector3::ZERO, Vector3::new(0.0, 3.0, 0.0), 0.5, Color::CYAN),
+        |g| g.arrow(Vector3::ZERO, Vector3::new(0.0, 3.0, 0.0), 0.5, Color::CYAN),
     );
     assert!(!arrow_batch.segments.is_empty());
 
     let cross_batch = assert_matches_immediate(
-        |a| a.cross(Vec3::new(1.0, 2.0, 3.0), 2.0, Color::MAGENTA),
-        |g| g.cross(Vec3::new(1.0, 2.0, 3.0), 2.0, Color::MAGENTA),
+        |a| a.cross(Vector3::new(1.0, 2.0, 3.0), 2.0, Color::MAGENTA),
+        |g| g.cross(Vector3::new(1.0, 2.0, 3.0), 2.0, Color::MAGENTA),
     );
     assert_eq!(cross_batch.segments.len(), 3);
 
     let marker_batch = assert_matches_immediate(
-        |a| a.marker(Vec3::new(2.0, 3.0, 4.0), 10.0, GizmoMarkerShape::Diamond, Color::RED),
-        |g| g.marker(Vec3::new(2.0, 3.0, 4.0), 10.0, GizmoMarkerShape::Diamond, Color::RED),
+        |a| a.marker(Vector3::new(2.0, 3.0, 4.0), 10.0, GizmoMarkerShape::Diamond, Color::RED),
+        |g| g.marker(Vector3::new(2.0, 3.0, 4.0), 10.0, GizmoMarkerShape::Diamond, Color::RED),
     );
     assert_eq!(marker_batch.markers.len(), 1);
 
     let icon = icon_texture("test://gizmo-gizmo-icon");
     let icon_batch = assert_matches_immediate(
-        |a| a.icon(Vec3::new(0.0, 4.0, 0.0), icon, 24.0, Color::WHITE),
-        |g| g.icon(Vec3::new(0.0, 4.0, 0.0), icon, 24.0, Color::WHITE),
+        |a| a.icon(Vector3::new(0.0, 4.0, 0.0), icon, 24.0, Color::WHITE),
+        |g| g.icon(Vector3::new(0.0, 4.0, 0.0), icon, 24.0, Color::WHITE),
     );
     assert_eq!(icon_batch.icons.len(), 1);
     assert_eq!(icon_batch.icons[0].texture, icon);
 
     let label_batch = assert_matches_immediate(
-        |a| a.label(Vec3::new(0.0, 5.0, 0.0), "retained-label", Color::WHITE, 12.0),
-        |g| g.label(Vec3::new(0.0, 5.0, 0.0), "retained-label", Color::WHITE, 12.0),
+        |a| a.label(Vector3::new(0.0, 5.0, 0.0), "retained-label", Color::WHITE, 12.0),
+        |g| g.label(Vector3::new(0.0, 5.0, 0.0), "retained-label", Color::WHITE, 12.0),
     );
     assert_eq!(label_batch.labels.len(), 1);
     assert_eq!(label_batch.labels[0].text, "retained-label");
@@ -585,15 +631,15 @@ fn gizmo_scope_2d_and_3d_restore_style_and_matrix_for_both_targets() {
     {
         let mut s: GizmoScope2D<'_, Gizmos2D> = g2.with_style(style_a);
         let mut s: GizmoScope2D<'_, Gizmos2D> = s.with_pose(pose_2d_a);
-        s.line(Vec2::ZERO, Vec2::X, Color::WHITE);
+        s.line(Vector2::ZERO, Vector2::UNIT_X, Color::WHITE);
         {
             let mut s: GizmoScope2D<'_, Gizmos2D> = s.with_style(style_b);
             let mut s: GizmoScope2D<'_, Gizmos2D> = s.with_pose(pose_2d_b);
-            s.line(Vec2::ZERO, Vec2::Y, Color::WHITE);
+            s.line(Vector2::ZERO, Vector2::UNIT_Y, Color::WHITE);
         }
-        s.line(Vec2::ZERO, Vec2::Y, Color::WHITE);
+        s.line(Vector2::ZERO, Vector2::UNIT_Y, Color::WHITE);
     }
-    g2.line(Vec2::ZERO, Vec2::X, Color::BLUE);
+    g2.line(Vector2::ZERO, Vector2::UNIT_X, Color::BLUE);
 
     let mut expected_2d = GizmoPrimitiveBatch::default();
     g2.collect_into(&GizmoConfigStore::new(), &mut expected_2d);
@@ -602,15 +648,15 @@ fn gizmo_scope_2d_and_3d_restore_style_and_matrix_for_both_targets() {
     {
         let mut s: GizmoScope2D<'_, RetainedGizmo2D> = gizmo2.with_style(style_a);
         let mut s: GizmoScope2D<'_, RetainedGizmo2D> = s.with_pose(pose_2d_a);
-        s.line(Vec2::ZERO, Vec2::X, Color::WHITE);
+        s.line(Vector2::ZERO, Vector2::UNIT_X, Color::WHITE);
         {
             let mut s: GizmoScope2D<'_, RetainedGizmo2D> = s.with_style(style_b);
             let mut s: GizmoScope2D<'_, RetainedGizmo2D> = s.with_pose(pose_2d_b);
-            s.line(Vec2::ZERO, Vec2::Y, Color::WHITE);
+            s.line(Vector2::ZERO, Vector2::UNIT_Y, Color::WHITE);
         }
-        s.line(Vec2::ZERO, Vec2::Y, Color::WHITE);
+        s.line(Vector2::ZERO, Vector2::UNIT_Y, Color::WHITE);
     }
-    gizmo2.line(Vec2::ZERO, Vec2::X, Color::BLUE);
+    gizmo2.line(Vector2::ZERO, Vector2::UNIT_X, Color::BLUE);
 
     assert_eq!(gizmo2.batch, expected_2d);
     assert_eq!(gizmo2.batch.segments.len(), 4);
@@ -628,15 +674,15 @@ fn gizmo_scope_2d_and_3d_restore_style_and_matrix_for_both_targets() {
     {
         let mut s: GizmoScope3D<'_, Gizmos3D> = g3.with_style(style_a);
         let mut s: GizmoScope3D<'_, Gizmos3D> = s.with_pose(pose_3d_a);
-        s.line(Vec3::ZERO, Vec3::X, Color::WHITE);
+        s.line(Vector3::ZERO, Vector3::UNIT_X, Color::WHITE);
         {
             let mut s: GizmoScope3D<'_, Gizmos3D> = s.with_style(style_b);
             let mut s: GizmoScope3D<'_, Gizmos3D> = s.with_pose(pose_3d_b);
-            s.line(Vec3::ZERO, Vec3::Y, Color::WHITE);
+            s.line(Vector3::ZERO, Vector3::UNIT_Y, Color::WHITE);
         }
-        s.line(Vec3::ZERO, Vec3::Z, Color::WHITE);
+        s.line(Vector3::ZERO, Vector3::UNIT_Z, Color::WHITE);
     }
-    g3.line(Vec3::ZERO, Vec3::X, Color::BLUE);
+    g3.line(Vector3::ZERO, Vector3::UNIT_X, Color::BLUE);
 
     let mut expected_3d = GizmoPrimitiveBatch::default();
     g3.collect_into(&GizmoConfigStore::new(), &mut expected_3d);
@@ -645,15 +691,15 @@ fn gizmo_scope_2d_and_3d_restore_style_and_matrix_for_both_targets() {
     {
         let mut s: GizmoScope3D<'_, RetainedGizmo3D> = gizmo3.with_style(style_a);
         let mut s: GizmoScope3D<'_, RetainedGizmo3D> = s.with_pose(pose_3d_a);
-        s.line(Vec3::ZERO, Vec3::X, Color::WHITE);
+        s.line(Vector3::ZERO, Vector3::UNIT_X, Color::WHITE);
         {
             let mut s: GizmoScope3D<'_, RetainedGizmo3D> = s.with_style(style_b);
             let mut s: GizmoScope3D<'_, RetainedGizmo3D> = s.with_pose(pose_3d_b);
-            s.line(Vec3::ZERO, Vec3::Y, Color::WHITE);
+            s.line(Vector3::ZERO, Vector3::UNIT_Y, Color::WHITE);
         }
-        s.line(Vec3::ZERO, Vec3::Z, Color::WHITE);
+        s.line(Vector3::ZERO, Vector3::UNIT_Z, Color::WHITE);
     }
-    gizmo3.line(Vec3::ZERO, Vec3::X, Color::BLUE);
+    gizmo3.line(Vector3::ZERO, Vector3::UNIT_X, Color::BLUE);
 
     assert_eq!(gizmo3.batch, expected_3d);
     assert_eq!(gizmo3.batch.segments.len(), 4);
@@ -676,18 +722,18 @@ fn retained_gizmo_2d_scopes_and_primitives_match_gizmos_2d() {
         let mut s = g2.with_color(Color::RED);
         let mut s = s.with_line_width(4.5);
         let mut s = s.with_pose(pose);
-        s.ray(Vec2::ZERO, Vec2::new(1.0, 2.0), Color::WHITE);
-        s.polyline(&poly, true, Color::GREEN);
-        s.circle_filled(Vec2::new(1.0, 1.0), 0.75, Color::BLUE);
-        s.rect_filled(Vec2::new(-1.0, 2.0), Vec2::new(2.0, 1.0), 0.5, Color::YELLOW);
-        s.polygon(&poly, Color::CYAN);
-        s.polygon_filled(&poly, Color::MAGENTA);
-        s.arrow(Vec2::ZERO, Vec2::new(2.0, 0.0), 0.3, Color::WHITE);
-        s.cross(Vec2::new(0.5, -0.5), 1.0, Color::WHITE);
-        s.marker(Vec2::new(1.0, 0.0), 10.0, GizmoMarkerShape::Diamond, Color::WHITE);
-        s.icon(Vec2::new(0.0, 1.0), icon, 20.0, Color::WHITE);
-        s.label(Vec2::new(2.0, 2.0), "default-2d", Color::WHITE, 12.0);
-        s.label(Vec2::new(2.0, 3.0), "sized-2d", Color::WHITE, 18.0);
+        s.ray(Vector2::ZERO, Vector2::new(1.0, 2.0), Color::WHITE);
+        s.polyline(script_slice(&poly), true, Color::GREEN);
+        s.circle_filled(Vector2::new(1.0, 1.0), 0.75, Color::BLUE);
+        s.rect_filled(Vector2::new(-1.0, 2.0), Vector2::new(2.0, 1.0), 0.5, Color::YELLOW);
+        s.polygon(script_slice(&poly), Color::CYAN);
+        s.polygon_filled(script_slice(&poly), Color::MAGENTA);
+        s.arrow(Vector2::ZERO, Vector2::new(2.0, 0.0), 0.3, Color::WHITE);
+        s.cross(Vector2::new(0.5, -0.5), 1.0, Color::WHITE);
+        s.marker(Vector2::new(1.0, 0.0), 10.0, GizmoMarkerShape::Diamond, Color::WHITE);
+        s.icon(Vector2::new(0.0, 1.0), icon, 20.0, Color::WHITE);
+        s.label(Vector2::new(2.0, 2.0), "default-2d", Color::WHITE, 12.0);
+        s.label(Vector2::new(2.0, 3.0), "sized-2d", Color::WHITE, 18.0);
     }
 
     let mut expected = GizmoPrimitiveBatch::default();
@@ -698,18 +744,18 @@ fn retained_gizmo_2d_scopes_and_primitives_match_gizmos_2d() {
         let mut s = gizmo.with_color(Color::RED);
         let mut s = s.with_line_width(4.5);
         let mut s = s.with_pose(pose);
-        s.ray(Vec2::ZERO, Vec2::new(1.0, 2.0), Color::WHITE);
-        s.polyline(&poly, true, Color::GREEN);
-        s.circle_filled(Vec2::new(1.0, 1.0), 0.75, Color::BLUE);
-        s.rect_filled(Vec2::new(-1.0, 2.0), Vec2::new(2.0, 1.0), 0.5, Color::YELLOW);
-        s.polygon(&poly, Color::CYAN);
-        s.polygon_filled(&poly, Color::MAGENTA);
-        s.arrow(Vec2::ZERO, Vec2::new(2.0, 0.0), 0.3, Color::WHITE);
-        s.cross(Vec2::new(0.5, -0.5), 1.0, Color::WHITE);
-        s.marker(Vec2::new(1.0, 0.0), 10.0, GizmoMarkerShape::Diamond, Color::WHITE);
-        s.icon(Vec2::new(0.0, 1.0), icon, 20.0, Color::WHITE);
-        s.label(Vec2::new(2.0, 2.0), "default-2d", Color::WHITE, 12.0);
-        s.label(Vec2::new(2.0, 3.0), "sized-2d", Color::WHITE, 18.0);
+        s.ray(Vector2::ZERO, Vector2::new(1.0, 2.0), Color::WHITE);
+        s.polyline(script_slice(&poly), true, Color::GREEN);
+        s.circle_filled(Vector2::new(1.0, 1.0), 0.75, Color::BLUE);
+        s.rect_filled(Vector2::new(-1.0, 2.0), Vector2::new(2.0, 1.0), 0.5, Color::YELLOW);
+        s.polygon(script_slice(&poly), Color::CYAN);
+        s.polygon_filled(script_slice(&poly), Color::MAGENTA);
+        s.arrow(Vector2::ZERO, Vector2::new(2.0, 0.0), 0.3, Color::WHITE);
+        s.cross(Vector2::new(0.5, -0.5), 1.0, Color::WHITE);
+        s.marker(Vector2::new(1.0, 0.0), 10.0, GizmoMarkerShape::Diamond, Color::WHITE);
+        s.icon(Vector2::new(0.0, 1.0), icon, 20.0, Color::WHITE);
+        s.label(Vector2::new(2.0, 2.0), "default-2d", Color::WHITE, 12.0);
+        s.label(Vector2::new(2.0, 3.0), "sized-2d", Color::WHITE, 18.0);
     }
 
     assert_eq!(gizmo.batch, expected);
@@ -721,9 +767,9 @@ fn retained_gizmo_2d_scopes_and_primitives_match_gizmos_2d() {
 #[test]
 fn retained_gizmo_3d_label_applies_and_clamps_font_size() {
     let mut gizmo = RetainedGizmo3D::new();
-    gizmo.label(Vec3::ZERO, "default", Color::WHITE, 12.0);
-    gizmo.label(Vec3::X, "large", Color::YELLOW, 24.0);
-    gizmo.label(Vec3::Y, "tiny", Color::RED, 0.25);
+    gizmo.label(Vector3::ZERO, "default", Color::WHITE, 12.0);
+    gizmo.label(Vector3::UNIT_X, "large", Color::YELLOW, 24.0);
+    gizmo.label(Vector3::UNIT_Y, "tiny", Color::RED, 0.25);
 
     assert_eq!(gizmo.batch.labels.len(), 3);
     assert!((gizmo.batch.labels[0].font_size_px - 12.0).abs() < 1e-5);
@@ -736,9 +782,9 @@ fn gizmos_2d_and_3d_with_join_override_and_restore() {
     let mut g2 = Gizmos2D::new();
     {
         let mut s = g2.with_join(GizmoLineJoin::Round);
-        s.line(Vec2::ZERO, Vec2::X, Color::WHITE);
+        s.line(Vector2::ZERO, Vector2::UNIT_X, Color::WHITE);
     }
-    g2.line(Vec2::ZERO, Vec2::Y, Color::WHITE);
+    g2.line(Vector2::ZERO, Vector2::UNIT_Y, Color::WHITE);
 
     let mut out2 = GizmoPrimitiveBatch::default();
     g2.collect_into(&GizmoConfigStore::new(), &mut out2);
@@ -749,9 +795,9 @@ fn gizmos_2d_and_3d_with_join_override_and_restore() {
     let mut g3 = Gizmos3D::new();
     {
         let mut s = g3.with_join(GizmoLineJoin::Bevel);
-        s.line(Vec3::ZERO, Vec3::X, Color::WHITE);
+        s.line(Vector3::ZERO, Vector3::UNIT_X, Color::WHITE);
     }
-    g3.line(Vec3::ZERO, Vec3::Y, Color::WHITE);
+    g3.line(Vector3::ZERO, Vector3::UNIT_Y, Color::WHITE);
 
     let mut out3 = GizmoPrimitiveBatch::default();
     g3.collect_into(&GizmoConfigStore::new(), &mut out3);
@@ -775,10 +821,10 @@ fn an_icon_takes_every_texture_kind_and_a_nil_texture_records_nothing() {
     let mut g2 = Gizmos2D::new();
     let mut retained2 = RetainedGizmo2D::new();
     for texture in textures.into_iter().chain([TextureRef::nil()]) {
-        g3.icon(Vec3::Y, texture, 24.0, Color::WHITE);
-        retained3.icon(Vec3::Y, texture, 24.0, Color::WHITE);
-        g2.icon(Vec2::X, texture, 24.0, Color::WHITE);
-        retained2.icon(Vec2::X, texture, 24.0, Color::WHITE);
+        g3.icon(Vector3::UNIT_Y, texture, 24.0, Color::WHITE);
+        retained3.icon(Vector3::UNIT_Y, texture, 24.0, Color::WHITE);
+        g2.icon(Vector2::UNIT_X, texture, 24.0, Color::WHITE);
+        retained2.icon(Vector2::UNIT_X, texture, 24.0, Color::WHITE);
     }
 
     let mut batch3 = GizmoPrimitiveBatch::default();
@@ -798,9 +844,9 @@ fn an_icon_takes_every_texture_kind_and_a_nil_texture_records_nothing() {
     let mut nil_only = Gizmos3D::new();
     nil_only
         .with_duration(1.0)
-        .icon(Vec3::ZERO, TextureRef::nil(), 24.0, Color::WHITE);
+        .icon(Vector3::ZERO, TextureRef::nil(), 24.0, Color::WHITE);
     assert!(nil_only.recorder.is_empty());
     let mut nil_retained = RetainedGizmo2D::new();
-    nil_retained.icon(Vec2::ZERO, TextureRef::nil(), 24.0, Color::WHITE);
+    nil_retained.icon(Vector2::ZERO, TextureRef::nil(), 24.0, Color::WHITE);
     assert!(nil_retained.is_empty());
 }

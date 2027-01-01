@@ -1,8 +1,7 @@
 //! The `Tilemap3D` component.
 
-use acacia_core::AssetId;
-use acacia_core::BoundsInt;
-use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, ToScript, glam_slice};
+use acacia_core::{AssetId, BoundsInt, Entity, Vector3, Vector3Int};
 use acacia_ecs::Component;
 use acacia_loader::Handle;
 use glam::{IVec3, Vec3};
@@ -18,10 +17,10 @@ use acacia_tilemap_core::{AutoTileError, TilemapStaggerAxis, TilemapStaggerIndex
 pub enum Tilemap3DSettingError {
     /// Every cell size component must be finite and above zero.
     #[error("cell size {0} must be finite and above zero")]
-    CellSize(Vec3),
+    CellSize(Vector3),
     /// Every tile anchor component must be finite.
     #[error("tile anchor {0} must be finite")]
-    TileAnchor(Vec3),
+    TileAnchor(Vector3),
     /// The hex side length must be finite and not below zero.
     #[error("hex side length {0} must be finite and not below zero")]
     HexSideLength(f32),
@@ -42,15 +41,15 @@ pub enum TilemapCellLayout {
 
 impl Tilemap3DSettingError {
     /// Refuse a cell size that is not finite or not above zero.
-    pub fn check_cell_size(cell_size: Vec3) -> Result<(), Self> {
-        if !cell_size.is_finite() || cell_size.cmple(Vec3::ZERO).any() {
+    pub fn check_cell_size(cell_size: Vector3) -> Result<(), Self> {
+        if !cell_size.is_finite() || cell_size.to_glam().cmple(Vec3::ZERO).any() {
             return Err(Self::CellSize(cell_size));
         }
         Ok(())
     }
 
     /// Refuse a tile anchor that is not finite.
-    pub fn check_tile_anchor(tile_anchor: Vec3) -> Result<(), Self> {
+    pub fn check_tile_anchor(tile_anchor: Vector3) -> Result<(), Self> {
         if !tile_anchor.is_finite() {
             return Err(Self::TileAnchor(tile_anchor));
         }
@@ -71,8 +70,8 @@ impl Tilemap3DSettingError {
 ///
 /// The cells live in a [`TileData3D`]: setting a tile outside
 /// [`Self::cell_bounds`] grows them, and every cell outside reads as empty.
-/// A tile part lands at `T(placement origin) * R(orientation) *
-/// part_transform` in tilemap-local space; see [`Self::tile_placement`].
+/// A tile part lands at `part_transform * tile_placement` in tilemap-local
+/// space; see [`Self::tile_placement`].
 ///
 /// [`Self::tileset`] names the tiles the cell ids refer to, and
 /// [`Self::tile_data`] the asset the cells load from; see
@@ -83,8 +82,8 @@ pub struct Tilemap3D {
     tileset: Handle<Tileset3D>,
     tile_data: Handle<TileData3D>,
     cells: TileData3D,
-    cell_size: Vec3,
-    tile_anchor: Vec3,
+    cell_size: Vector3,
+    tile_anchor: Vector3,
     shadow_casting_mode: acacia_core::ShadowCastingMode,
     receive_shadows: bool,
     cell_layout: TilemapCellLayout,
@@ -110,8 +109,8 @@ impl Tilemap3D {
             tileset: Handle::new(AssetId::NIL),
             tile_data: Handle::new(AssetId::NIL),
             cells: TileData3D::new(),
-            cell_size: Vec3::ONE,
-            tile_anchor: Vec3::splat(0.5),
+            cell_size: Vector3::ONE,
+            tile_anchor: Vector3::splat(0.5),
             shadow_casting_mode: acacia_core::ShadowCastingMode::On,
             receive_shadows: true,
             cell_layout: TilemapCellLayout::Square,
@@ -162,11 +161,11 @@ impl Tilemap3D {
         self.cells.content_revision()
     }
 
-    pub fn cell_size(&self) -> Vec3 {
+    pub fn cell_size(&self) -> Vector3 {
         self.cell_size
     }
 
-    pub fn set_cell_size(&mut self, cell_size: Vec3) -> Result<(), Tilemap3DSettingError> {
+    pub fn set_cell_size(&mut self, cell_size: Vector3) -> Result<(), Tilemap3DSettingError> {
         Tilemap3DSettingError::check_cell_size(cell_size)?;
         if cell_size != self.cell_size {
             self.cell_size = cell_size;
@@ -176,11 +175,11 @@ impl Tilemap3D {
     }
 
     /// Where a tile sits in its cell, as a fraction of the cell size.
-    pub fn tile_anchor(&self) -> Vec3 {
+    pub fn tile_anchor(&self) -> Vector3 {
         self.tile_anchor
     }
 
-    pub fn set_tile_anchor(&mut self, tile_anchor: Vec3) -> Result<(), Tilemap3DSettingError> {
+    pub fn set_tile_anchor(&mut self, tile_anchor: Vector3) -> Result<(), Tilemap3DSettingError> {
         Tilemap3DSettingError::check_tile_anchor(tile_anchor)?;
         if tile_anchor != self.tile_anchor {
             self.tile_anchor = tile_anchor;
@@ -298,7 +297,7 @@ impl Tilemap3D {
     /// On error, zero cells or bounds change.
     pub fn set_auto_tile(
         &mut self,
-        cell: IVec3,
+        cell: Vector3Int,
         set: u32,
         terrain: u32,
         tileset: &Tileset3D,
@@ -315,7 +314,7 @@ impl Tilemap3D {
     /// batch), zero cells or bounds change.
     pub fn set_auto_tiles(
         &mut self,
-        cells: &[IVec3],
+        cells: &[Vector3Int],
         set: u32,
         terrain: u32,
         tileset: &Tileset3D,
@@ -327,10 +326,10 @@ impl Tilemap3D {
             self.auto_tile_seed,
             set,
             Some(terrain),
-            cells,
-            |c| self.get_tile(c),
+            glam_slice(cells),
+            |c| self.get_tile(c.to_script()),
         )?;
-        let _ = check_grown_bounds_3d(self.cell_bounds(), cells)?;
+        let _ = check_grown_bounds_3d(self.cell_bounds(), glam_slice(cells))?;
         if !writes.is_empty() {
             self.cells.apply_batch(&writes).map_err(map_bounds_error_3d)?;
             for &(cell, _) in &writes {
@@ -345,7 +344,7 @@ impl Tilemap3D {
     ///
     /// If `cell` is empty or holds a tile from another set (or no set), it is
     /// left untouched and `Ok(())` is returned.
-    pub fn erase_auto_tile(&mut self, cell: IVec3, set: u32, tileset: &Tileset3D) -> Result<(), AutoTileError> {
+    pub fn erase_auto_tile(&mut self, cell: Vector3Int, set: u32, tileset: &Tileset3D) -> Result<(), AutoTileError> {
         self.erase_auto_tiles(&[cell], set, tileset)
     }
 
@@ -355,7 +354,12 @@ impl Tilemap3D {
     /// Cells that are empty or hold tiles from another set (or no set) are
     /// left untouched and are not an error. Duplicates count once and input
     /// order has no effect.
-    pub fn erase_auto_tiles(&mut self, cells: &[IVec3], set: u32, tileset: &Tileset3D) -> Result<(), AutoTileError> {
+    pub fn erase_auto_tiles(
+        &mut self,
+        cells: &[Vector3Int],
+        set: u32,
+        tileset: &Tileset3D,
+    ) -> Result<(), AutoTileError> {
         let writes = solve_auto_tiles_3d(
             self.cell_layout,
             self.stagger(),
@@ -363,8 +367,8 @@ impl Tilemap3D {
             self.auto_tile_seed,
             set,
             None,
-            cells,
-            |c| self.get_tile(c),
+            glam_slice(cells),
+            |c| self.get_tile(c.to_script()),
         )?;
         if !writes.is_empty() {
             self.cells.apply_batch(&writes).map_err(map_bounds_error_3d)?;
@@ -383,15 +387,15 @@ impl Tilemap3D {
         self.cells.used_cell_count()
     }
 
-    pub fn get_used_cells(&self) -> impl Iterator<Item = (IVec3, TileCell3D)> + '_ {
+    pub fn get_used_cells(&self) -> impl Iterator<Item = (Vector3Int, TileCell3D)> + '_ {
         self.cells.get_used_cells()
     }
 
-    pub fn get_used_cells_by_tile(&self, tile_id: u32) -> impl Iterator<Item = IVec3> + '_ {
+    pub fn get_used_cells_by_tile(&self, tile_id: u32) -> impl Iterator<Item = Vector3Int> + '_ {
         self.cells.used_cells_by_tile(tile_id)
     }
 
-    pub fn get_tile(&self, cell: IVec3) -> TileCell3D {
+    pub fn get_tile(&self, cell: Vector3Int) -> TileCell3D {
         self.cells.get_tile(cell)
     }
 
@@ -407,8 +411,8 @@ impl Tilemap3D {
     /// cell keeps its instance while its tile and orientation stay the
     /// same, and a destroyed instance is not spawned again until the tile
     /// changes.
-    pub fn instance_at(&self, cell: IVec3) -> Option<Entity> {
-        self.scene_tiles.instance_at(cell)
+    pub fn instance_at(&self, cell: Vector3Int) -> Option<Entity> {
+        self.scene_tiles.instance_at(cell.to_glam())
     }
 
     pub(crate) fn scene_tiles(&self) -> &SceneTileInstances<IVec3> {
@@ -420,9 +424,9 @@ impl Tilemap3D {
     }
 
     /// See [`TileData3D::set_tile`].
-    pub fn set_tile(&mut self, cell: IVec3, tile: TileCell3D) -> Result<bool, TilemapBoundsError3D> {
+    pub fn set_tile(&mut self, cell: Vector3Int, tile: TileCell3D) -> Result<bool, TilemapBoundsError3D> {
         let changed = self.cells.set_tile(cell, tile)?;
-        self.scene_tiles.touch(cell);
+        self.scene_tiles.touch(cell.to_glam());
         Ok(changed)
     }
 

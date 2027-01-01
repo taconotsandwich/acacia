@@ -1,3 +1,4 @@
+use acacia_core::engine::glam_slice;
 use acacia_ffi_abi::{ArgError, In, Out, query_out_slice, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report, types::FfiEntity};
@@ -205,7 +206,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_outline(entity: FfiEntity, out_xy:
             };
             let mut outline = Vec::new();
             terrain.get_outline(&mut outline);
-            copy_outline(&outline, out_xy)
+            copy_outline(glam_slice(&outline), out_xy)
         })
         .unwrap_or(-1)
     })

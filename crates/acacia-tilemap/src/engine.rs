@@ -54,7 +54,7 @@ pub mod tilemap2d {
         tileset: &Tileset2D,
         pixels_per_unit: f32,
     ) -> Vec<Vec2> {
-        tilemap.grid(tileset.tile_size(), pixels_per_unit).outline(cell)
+        tilemap.grid(tileset.tile_size, pixels_per_unit).outline(cell)
     }
 
     #[cfg(feature = "tilemap2d")]

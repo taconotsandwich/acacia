@@ -1,6 +1,7 @@
 //! A `Zone2D`'s authored fields and point buffer across the scripting boundary.
 
-use acacia_core::AssetId;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{AssetId, Vector2};
 use acacia_curve::Curve;
 use acacia_ecs::{Entity, World};
 use acacia_ffi_abi::{ArgError, In, Out, query_out_slice, slice};
@@ -8,7 +9,6 @@ use acacia_loader::Handle;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, FfiZone2D, FfiZoneShape2D, StatusCode, report};
 use acacia_zone::{Zone2D, ZoneShape2D};
-use glam::Vec2;
 
 use super::{
     FNV_OFFSET, FfiCurveKey, ZoneFfiComponent, ZoneRevisions, combine_revision, fnv_write, invalid_shape,
@@ -57,10 +57,10 @@ fn revision_of(world: &World, entity: Entity, zone: &Zone2D) -> u64 {
 
 pub(super) fn decode_shape_2d(
     shape: FfiZoneShape2D,
-    size: Vec2,
+    size: Vector2,
     radius: f32,
     half_height: f32,
-    points: &[Vec2],
+    points: &[Vector2],
 ) -> Result<ZoneShape2D, StatusCode> {
     if shape != FfiZoneShape2D::POLYGON && !points.is_empty() {
         return invalid_shape("points span must be empty when shape is not Polygon");
@@ -79,8 +79,8 @@ pub(super) fn decode_shape_2d(
     Ok(decoded)
 }
 
-fn decode(data: &FfiZone2D, points: &[Vec2]) -> Result<ZoneShape2D, StatusCode> {
-    let shape = decode_shape_2d(data.shape, data.size, data.radius, data.half_height, points)?;
+fn decode(data: &FfiZone2D, points: &[Vector2]) -> Result<ZoneShape2D, StatusCode> {
+    let shape = decode_shape_2d(data.shape, data.size.to_script(), data.radius, data.half_height, points)?;
     let probe = Zone2D::default()
         .with_shape(shape.clone())
         .with_priority(data.priority)
@@ -94,13 +94,15 @@ fn decode(data: &FfiZone2D, points: &[Vec2]) -> Result<ZoneShape2D, StatusCode> 
 
 fn encode(world: &World, entity: Entity, zone: &Zone2D) -> FfiZone2D {
     let (shape, size, radius, half_height, point_count) = match zone.shape() {
-        ZoneShape2D::Global => (FfiZoneShape2D::GLOBAL, Vec2::ZERO, 0.0, 0.0, 0),
+        ZoneShape2D::Global => (FfiZoneShape2D::GLOBAL, Vector2::ZERO, 0.0, 0.0, 0),
         ZoneShape2D::Rect { size } => (FfiZoneShape2D::RECT, *size, 0.0, 0.0, 0),
-        ZoneShape2D::Circle { radius } => (FfiZoneShape2D::CIRCLE, Vec2::ZERO, *radius, 0.0, 0),
-        ZoneShape2D::Capsule { radius, half_height } => (FfiZoneShape2D::CAPSULE, Vec2::ZERO, *radius, *half_height, 0),
+        ZoneShape2D::Circle { radius } => (FfiZoneShape2D::CIRCLE, Vector2::ZERO, *radius, 0.0, 0),
+        ZoneShape2D::Capsule { radius, half_height } => {
+            (FfiZoneShape2D::CAPSULE, Vector2::ZERO, *radius, *half_height, 0)
+        }
         ZoneShape2D::Polygon { points } => (
             FfiZoneShape2D::POLYGON,
-            Vec2::ZERO,
+            Vector2::ZERO,
             0.0,
             0.0,
             u32::try_from(points.len()).unwrap_or(u32::MAX),
@@ -109,7 +111,7 @@ fn encode(world: &World, entity: Entity, zone: &Zone2D) -> FfiZone2D {
     FfiZone2D {
         profile: profile_bytes(zone.profile()),
         revision: revision_of(world, entity, zone),
-        size,
+        size: size.to_glam(),
         radius,
         half_height,
         point_count,
@@ -134,13 +136,13 @@ pub extern "C" fn acacia_zone2d_get(entity: FfiEntity, out: Out<'_, FfiZone2D>) 
 /// Copy a 2D zone polygon's points if the component revision still matches.
 ///
 /// # Safety
-/// `out_points` must be valid for `capacity` writable `Vec2` elements when non-null.
+/// `out_points` must be valid for `capacity` writable `Vector2` elements when non-null.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_zone2d_get_points(
     entity: FfiEntity,
     expected_revision: u64,
-    out_points: *mut Vec2,
+    out_points: *mut Vector2,
     capacity: u32,
     out_required: Out<'_, u32>,
 ) -> StatusCode {
@@ -148,8 +150,8 @@ pub unsafe extern "C" fn acacia_zone2d_get_points(
         if out_required.is_null() {
             return report("out_required", ArgError::Null { len: None });
         }
-        // SAFETY: caller supplies `capacity` writable Vec2 slots when non-null; null queries required length.
-        let out_slice = match unsafe { query_out_slice::<Vec2>(out_points, capacity) } {
+        // SAFETY: caller supplies `capacity` writable Vector2 slots when non-null; null queries required length.
+        let out_slice = match unsafe { query_out_slice::<Vector2>(out_points, capacity) } {
             Ok(slice) => slice,
             Err(err) => return report("out_points", err),
         };
@@ -181,11 +183,11 @@ pub unsafe extern "C" fn acacia_zone2d_get_points(
 
 impl ZoneFfiComponent for Zone2D {
     type Raw = FfiZone2D;
-    type Point = Vec2;
+    type Point = Vector2;
     type Shape = ZoneShape2D;
     const MISSING: &'static str = MISSING;
 
-    fn decode(raw: &FfiZone2D, points: &[Vec2]) -> Result<ZoneShape2D, StatusCode> {
+    fn decode(raw: &FfiZone2D, points: &[Vector2]) -> Result<ZoneShape2D, StatusCode> {
         decode(raw, points)
     }
 
@@ -225,18 +227,18 @@ impl ZoneFfiComponent for Zone2D {
 /// component: a missing zone is reported.
 ///
 /// # Safety
-/// `points` must be valid for `point_count` readable `Vec2` elements when non-zero.
+/// `points` must be valid for `point_count` readable `Vector2` elements when non-zero.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_zone2d_set(
     entity: FfiEntity,
     data: In<'_, FfiZone2D>,
-    points: *const Vec2,
+    points: *const Vector2,
     point_count: u32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        // SAFETY: caller supplies `point_count` readable Vec2 elements when point_count > 0.
-        let point_slice = match unsafe { slice::<Vec2>(points, point_count) } {
+        // SAFETY: caller supplies `point_count` readable Vector2 elements when point_count > 0.
+        let point_slice = match unsafe { slice::<Vector2>(points, point_count) } {
             Ok(slice) => slice,
             Err(err) => return report("points", err),
         };

@@ -1,6 +1,7 @@
+use acacia_core::engine::ToScript;
 use std::sync::Arc;
 
-use acacia_core::{AssetId, HeightmapFormat};
+use acacia_core::{AssetId, HeightmapFormat, Vector2Int, Vector3};
 use acacia_ecs::Entity;
 use acacia_image::Texture;
 use acacia_loader::Handle;
@@ -48,7 +49,7 @@ fn terrain_data() -> TerrainData {
 fn terrain_component(terrain_data: Handle<TerrainData>) -> Terrain3D {
     Terrain3D::default()
         .with_terrain_data(terrain_data)
-        .with_world_origin_xz(ORIGIN)
+        .with_world_origin_xz(ORIGIN.to_script())
 }
 
 /// A harness holding a terrain whose data has loaded, with an unloaded tile
@@ -139,7 +140,7 @@ fn of_reaches_the_terrain_and_streaming_source_components() {
         )
     });
 
-    assert_eq!(found, (Some(UVec2::new(2, 1)), true, true, true));
+    assert_eq!(found, (Some(Vector2Int::new(2, 1)), true, true, true));
 }
 
 #[test]
@@ -180,24 +181,30 @@ fn a_created_tile_is_sampled_at_once() {
         };
         Terrain3D::create_tile(ctx, terrain, 0, 0, content).expect("the cell is empty");
         (
-            Terrain3D::sample_height(ctx, terrain, cell_middle(0)),
-            Terrain3D::sample_normal(ctx, terrain, cell_middle(0)),
-            Terrain3D::sample_splat(ctx, terrain, cell_middle(0)),
-            Terrain3D::is_hole(ctx, terrain, texel_position(0, 1, 3)),
-            Terrain3D::is_hole(ctx, terrain, cell_middle(0)),
-            Terrain3D::raycast(ctx, terrain, cell_middle(0) + Vec3::Y * 60.0, Vec3::NEG_Y, 100.0),
+            Terrain3D::sample_height(ctx, terrain, cell_middle(0).to_script()),
+            Terrain3D::sample_normal(ctx, terrain, cell_middle(0).to_script()),
+            Terrain3D::sample_splat(ctx, terrain, cell_middle(0).to_script()),
+            Terrain3D::is_hole(ctx, terrain, texel_position(0, 1, 3).to_script()),
+            Terrain3D::is_hole(ctx, terrain, cell_middle(0).to_script()),
+            Terrain3D::raycast(
+                ctx,
+                terrain,
+                (cell_middle(0) + Vec3::Y * 60.0).to_script(),
+                -Vector3::UNIT_Y,
+                100.0,
+            ),
         )
     });
 
     let (height, normal, splat, hole, solid, hit) = samples;
     assert_eq!(height, Some(25.0));
-    assert_eq!(normal, Some(Vec3::Y));
+    assert_eq!(normal, Some(Vec3::Y).to_script());
     assert_eq!(splat, Some(vec![0.0, 1.0]), "one weight per terrain layer");
     assert_eq!(hole, Some(true));
     assert_eq!(solid, Some(false));
     assert_eq!(
         hit,
-        Some((cell_middle(0) + Vec3::Y * 25.0, Vec3::Y)),
+        Some((cell_middle(0).to_script() + Vector3::UNIT_Y * 25.0, Vector3::UNIT_Y)),
         "the ray meets the flat tile straight below its origin"
     );
 
@@ -215,12 +222,18 @@ fn the_queries_answer_nothing_where_no_tile_is_resident() {
     let samples = harness.ctx(terrain, |ctx| {
         let position = cell_middle(1);
         (
-            Terrain3D::sample_height(ctx, terrain, position),
-            Terrain3D::sample_normal(ctx, terrain, position),
-            Terrain3D::sample_splat(ctx, terrain, position),
-            Terrain3D::is_hole(ctx, terrain, position),
-            Terrain3D::raycast(ctx, terrain, position + Vec3::Y * 60.0, Vec3::NEG_Y, 100.0),
-            Terrain3D::sample_height(ctx, bare, position),
+            Terrain3D::sample_height(ctx, terrain, position.to_script()),
+            Terrain3D::sample_normal(ctx, terrain, position.to_script()),
+            Terrain3D::sample_splat(ctx, terrain, position.to_script()),
+            Terrain3D::is_hole(ctx, terrain, position.to_script()),
+            Terrain3D::raycast(
+                ctx,
+                terrain,
+                (position + Vec3::Y * 60.0).to_script(),
+                -Vector3::UNIT_Y,
+                100.0,
+            ),
+            Terrain3D::sample_height(ctx, bare, position.to_script()),
         )
     });
 
@@ -233,8 +246,8 @@ fn the_queries_answer_nothing_before_the_terrain_data_loads() {
 
     let samples = harness.ctx(terrain, |ctx| {
         (
-            Terrain3D::sample_height(ctx, terrain, cell_middle(0)),
-            Terrain3D::is_hole(ctx, terrain, cell_middle(0)),
+            Terrain3D::sample_height(ctx, terrain, cell_middle(0).to_script()),
+            Terrain3D::is_hole(ctx, terrain, cell_middle(0).to_script()),
             Terrain3D::create_tile(ctx, terrain, 0, 0, TerrainTileContent::default()),
         )
     });
@@ -331,7 +344,7 @@ fn update_tile_replaces_the_content_of_a_resident_tile() {
             unloaded,
             outside,
             updated,
-            Terrain3D::sample_height(ctx, terrain, cell_middle(0)),
+            Terrain3D::sample_height(ctx, terrain, cell_middle(0).to_script()),
         )
     });
 
@@ -362,7 +375,7 @@ fn release_tile_empties_the_cell_and_queues_its_gpu_slot() {
     let (released, height, again, queued) = harness.ctx(terrain, |ctx| {
         Terrain3D::create_tile(ctx, terrain, 0, 0, heights_only(&heights)).expect("the cell is empty");
         let released = Terrain3D::release_tile(ctx, terrain, 0, 0);
-        let height = Terrain3D::sample_height(ctx, terrain, cell_middle(0));
+        let height = Terrain3D::sample_height(ctx, terrain, cell_middle(0).to_script());
         let again = Terrain3D::release_tile(ctx, terrain, 0, 0);
         let queued = ctx
             .resource_mut::<TerrainGpuReleaseQueue>()
@@ -489,7 +502,7 @@ fn update_tile_on_listed_cell_changes_running_copy_only() {
     let updated_heights = vec![42.0; TEXELS];
     let (updated, running_height) = harness.ctx(terrain, |ctx| {
         let res = Terrain3D::update_tile(ctx, terrain, 0, 0, heights_only(&updated_heights));
-        let h = Terrain3D::sample_height(ctx, terrain, cell_middle(0));
+        let h = Terrain3D::sample_height(ctx, terrain, cell_middle(0).to_script());
         (res, h)
     });
     assert_eq!(updated, Ok(()));

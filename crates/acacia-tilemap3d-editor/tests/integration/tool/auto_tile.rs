@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector3Int;
 
 #[test]
 fn auto_tile_3d_stroke_updates_neighbors_pick_and_undoes_in_one_step() {
@@ -112,7 +113,7 @@ peering = [0, -1, -1, -1, -1, -1, -1, -1]
         ToolResponse::Captured
     );
     tools.pointer(ToolPointerPhase::Up, 0.25, ToolPointerButton::Primary);
-    assert_eq!(tools.data().get_tile(IVec3::ZERO).tile_id(), Some(0));
+    assert_eq!(tools.data().get_tile(Vector3Int::ZERO).tile_id(), Some(0));
 
     // Paint (1, 0, 0) -> (0, 0, 0) becomes +X endcap (ori 0) and (1, 0, 0) becomes -X endcap (ori 2).
     assert_eq!(
@@ -121,10 +122,10 @@ peering = [0, -1, -1, -1, -1, -1, -1, -1]
     );
     tools.pointer(ToolPointerPhase::Up, 1.25, ToolPointerButton::Primary);
     let after = tools.data();
-    assert_eq!(after.get_tile(IVec3::ZERO).tile_id(), Some(1));
-    assert_eq!(after.get_tile(IVec3::ZERO).orientation().index(), 0);
-    assert_eq!(after.get_tile(IVec3::new(1, 0, 0)).tile_id(), Some(1));
-    assert_eq!(after.get_tile(IVec3::new(1, 0, 0)).orientation().index(), 2);
+    assert_eq!(after.get_tile(Vector3Int::ZERO).tile_id(), Some(1));
+    assert_eq!(after.get_tile(Vector3Int::ZERO).orientation().index(), 0);
+    assert_eq!(after.get_tile(Vector3Int::new(1, 0, 0)).tile_id(), Some(1));
+    assert_eq!(after.get_tile(Vector3Int::new(1, 0, 0)).orientation().index(), 2);
 
     // Pick on (1, 0, 0) populates autoTileSet and autoTileTerrain.
     let mut pick_state = tools.brush(None);
@@ -140,8 +141,8 @@ peering = [0, -1, -1, -1, -1, -1, -1, -1]
     // One undo reverts BOTH (1, 0, 0) AND its neighbor (0, 0, 0) back to tile 0!
     tools.history("Acacia.Editor.Session.Undo.Undo");
     let undone = tools.data();
-    assert_eq!(undone.get_tile(IVec3::ZERO).tile_id(), Some(0));
-    assert!(undone.get_tile(IVec3::new(1, 0, 0)).is_empty());
+    assert_eq!(undone.get_tile(Vector3Int::ZERO).tile_id(), Some(0));
+    assert!(undone.get_tile(Vector3Int::new(1, 0, 0)).is_empty());
 
     // Redo, then right-drag erase (1, 0, 0) in AutoTile mode -> (0, 0, 0) reverts to solo tile 0.
     tools.history("Acacia.Editor.Session.Undo.Redo");
@@ -154,6 +155,6 @@ peering = [0, -1, -1, -1, -1, -1, -1, -1]
     );
     tools.pointer(ToolPointerPhase::Up, 1.25, ToolPointerButton::Secondary);
     let erased = tools.data();
-    assert_eq!(erased.get_tile(IVec3::ZERO).tile_id(), Some(0));
-    assert!(erased.get_tile(IVec3::new(1, 0, 0)).is_empty());
+    assert_eq!(erased.get_tile(Vector3Int::ZERO).tile_id(), Some(0));
+    assert!(erased.get_tile(Vector3Int::new(1, 0, 0)).is_empty());
 }

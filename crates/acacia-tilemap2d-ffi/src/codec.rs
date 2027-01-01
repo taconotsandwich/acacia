@@ -11,7 +11,6 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::binary_codec::{decode_handle, encode_handle};
 use acacia_tilemap::TileData2D;
-use glam::IVec2;
 
 use crate::common::{BoundsOut, TileOut, bounds_error_status, cell_from, unchecked_tile_id};
 
@@ -131,7 +130,7 @@ pub extern "C" fn acacia_tilemap2d_tile_data_get_tile(
             Ok(out) => out,
             Err(status) => return status,
         };
-        match TILE_DATA.with_checked(data, "tile data", |data| data.get_tile(IVec2::new(x, y))) {
+        match TILE_DATA.with_checked(data, "tile data", |data| data.get_tile(Vector2Int::new(x, y))) {
             Ok(tile) => out.write(tile),
             Err(err) => err.into(),
         }
@@ -157,7 +156,7 @@ pub extern "C" fn acacia_tilemap2d_tile_data_set_tile(
             Ok(tile) => tile,
             Err(status) => return status,
         };
-        match TILE_DATA.with_mut_checked(data, "tile data", |data| data.set_tile(IVec2::new(x, y), tile)) {
+        match TILE_DATA.with_mut_checked(data, "tile data", |data| data.set_tile(Vector2Int::new(x, y), tile)) {
             Ok(Ok(_)) => StatusCode::Ok,
             Ok(Err(err)) => bounds_error_status(err),
             Err(err) => err.into(),

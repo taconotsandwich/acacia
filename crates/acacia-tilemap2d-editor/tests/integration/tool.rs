@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use acacia_core::{AssetId, Vector2Int};
 use std::cell::RefCell;
 use std::collections::BTreeSet;
@@ -383,7 +384,7 @@ fn paint_stroke_writes_flips_and_tint_on_release_and_undo_reloads() {
     tools.pointer(ToolPointerPhase::Up, 0.42, 0.10, ToolPointerButton::Primary);
     let data = tools.data();
     for cell in [IVec2::new(0, 0), IVec2::new(1, 0)] {
-        let written = data.get_tile(cell);
+        let written = data.get_tile(cell.to_script());
         assert_eq!(written.tile_id(), Some(0));
         assert!(written.flip_horizontal());
         assert!(!written.flip_vertical());
@@ -422,7 +423,7 @@ fn missing_data_create_assign_and_paint_undo_together() {
     assert!(path.ends_with(".tile-data"), "expected .tile-data path, got {path}");
     let file = tools.project.join(path);
     assert!(file.is_file());
-    assert_eq!(tools.data().get_tile(IVec2::ZERO).tile_id(), Some(0));
+    assert_eq!(tools.data().get_tile(Vector2Int::ZERO).tile_id(), Some(0));
 
     tools.history("Acacia.Editor.Session.Undo.Undo");
     assert_eq!(tools.data_id(), AssetId::NIL.to_string());
@@ -431,7 +432,7 @@ fn missing_data_create_assign_and_paint_undo_together() {
 
     tools.history("Acacia.Editor.Session.Undo.Redo");
     assert_eq!(tools.data_id(), id);
-    assert_eq!(tools.data().get_tile(IVec2::ZERO).tile_id(), Some(0));
+    assert_eq!(tools.data().get_tile(Vector2Int::ZERO).tile_id(), Some(0));
 }
 
 #[test]
@@ -566,12 +567,15 @@ fn right_drag_erase_and_pick_restore_tile_flips_and_tint() {
         ToolResponse::Captured
     );
     tools.pointer(ToolPointerPhase::Up, 0.10, 0.10, ToolPointerButton::Secondary);
-    assert!(tools.data().get_tile(IVec2::ZERO).is_empty());
+    assert!(tools.data().get_tile(Vector2Int::ZERO).is_empty());
 
     tools.history("Acacia.Editor.Session.Undo.Undo");
-    assert_eq!(tools.data().get_tile(IVec2::ZERO).tile_id(), Some(1));
+    assert_eq!(tools.data().get_tile(Vector2Int::ZERO).tile_id(), Some(1));
     tools.history("Acacia.Editor.Session.Undo.Undo");
-    assert!(tools.data().get_tile(IVec2::ZERO).is_empty(), "pick adds no undo entry");
+    assert!(
+        tools.data().get_tile(Vector2Int::ZERO).is_empty(),
+        "pick adds no undo entry"
+    );
     assert!(!tools.services.session().borrow().snapshot().can_undo);
 }
 
@@ -594,7 +598,7 @@ fn box_fill_box_erase_and_bounded_preview_over_64_cells() {
     let filled = tools.data();
     for y in 0..=1 {
         for x in 0..=2 {
-            assert_eq!(filled.get_tile(IVec2::new(x, y)).tile_id(), Some(0));
+            assert_eq!(filled.get_tile(Vector2Int::new(x, y)).tile_id(), Some(0));
         }
     }
 
@@ -604,10 +608,10 @@ fn box_fill_box_erase_and_bounded_preview_over_64_cells() {
     tools.pointer(ToolPointerPhase::Drag, 0.74, 0.42, ToolPointerButton::Primary);
     tools.pointer(ToolPointerPhase::Up, 0.74, 0.42, ToolPointerButton::Primary);
     let erased = tools.data();
-    assert_eq!(erased.get_tile(IVec2::new(0, 0)).tile_id(), Some(0));
-    assert_eq!(erased.get_tile(IVec2::new(0, 1)).tile_id(), Some(0));
-    assert!(erased.get_tile(IVec2::new(1, 0)).is_empty());
-    assert!(erased.get_tile(IVec2::new(2, 1)).is_empty());
+    assert_eq!(erased.get_tile(Vector2Int::new(0, 0)).tile_id(), Some(0));
+    assert_eq!(erased.get_tile(Vector2Int::new(0, 1)).tile_id(), Some(0));
+    assert!(erased.get_tile(Vector2Int::new(1, 0)).is_empty());
+    assert!(erased.get_tile(Vector2Int::new(2, 1)).is_empty());
 
     state["mode"] = json!(3);
     tools.brush(Some(state));
@@ -710,7 +714,7 @@ fn targeting_works_across_orthogonal_isometric_staggered_and_hexagonal_projectio
             ToolPointerButton::Primary,
         );
         assert_eq!(
-            tools.data().get_tile(target_cell).tile_id(),
+            tools.data().get_tile(target_cell.to_script()).tile_id(),
             Some(0),
             "projection {projection} must target {target_cell}"
         );
@@ -725,7 +729,7 @@ fn targeting_works_across_orthogonal_isometric_staggered_and_hexagonal_projectio
             assert_eq!(triangles, 4, "hexagon preview fan draws 4 triangles");
         }
         tools.history("Acacia.Editor.Session.Undo.Undo");
-        assert!(tools.data().get_tile(target_cell).is_empty());
+        assert!(tools.data().get_tile(target_cell.to_script()).is_empty());
     }
 }
 
@@ -864,13 +868,13 @@ fn world_pixels_per_unit_controls_2d_paint_targeting() {
     tools.pointer(ToolPointerPhase::Up, center.x, center.y, ToolPointerButton::Primary);
     let data = tools.data();
     assert_eq!(
-        data.get_tile(target_cell).tile_id(),
+        data.get_tile(target_cell.to_script()).tile_id(),
         Some(0),
         "expected cell (2, 1) painted at 16 PPU, bounds={:?}",
         data.cell_bounds()
     );
     assert!(
-        data.get_tile(IVec2::new(15, 9)).is_empty(),
+        data.get_tile(Vector2Int::new(15, 9)).is_empty(),
         "cell (15, 9) would only be painted at hardcoded 100 PPU"
     );
 
@@ -895,7 +899,7 @@ fn huge_box_fill_and_far_stroke_refuse_commit_and_keep_tool_active() {
     // Paint one cell so we can verify refused commits preserve existing data.
     tools.pointer(ToolPointerPhase::Down, 0.10, 0.10, ToolPointerButton::Primary);
     tools.pointer(ToolPointerPhase::Up, 0.10, 0.10, ToolPointerButton::Primary);
-    assert_eq!(tools.data().get_tile(IVec2::ZERO).tile_id(), Some(0));
+    assert_eq!(tools.data().get_tile(Vector2Int::ZERO).tile_id(), Some(0));
     tools.history("Acacia.Editor.Session.Undo.Clear");
 
     // 100,000 x 100,000 box fill (32 px tiles at 100 PPU = 0.32 units/cell).
@@ -910,7 +914,7 @@ fn huge_box_fill_and_far_stroke_refuse_commit_and_keep_tool_active() {
     tools.pointer(ToolPointerPhase::Up, 32_000.0, 32_000.0, ToolPointerButton::Primary);
     let after_box = tools.data();
     assert_eq!(after_box.cell_bounds().size(), Vector2Int::ONE);
-    assert_eq!(after_box.get_tile(IVec2::ZERO).tile_id(), Some(0));
+    assert_eq!(after_box.get_tile(Vector2Int::ZERO).tile_id(), Some(0));
     assert!(!tools.services.session().borrow().snapshot().can_undo);
     assert_eq!(tools.services.session().borrow().active_tool().as_str(), TOOL);
 
@@ -925,7 +929,7 @@ fn huge_box_fill_and_far_stroke_refuse_commit_and_keep_tool_active() {
     tools.pointer(ToolPointerPhase::Up, 960.10, 960.10, ToolPointerButton::Primary);
     let after_stroke = tools.data();
     assert_eq!(after_stroke.cell_bounds().size(), Vector2Int::ONE);
-    assert_eq!(after_stroke.get_tile(IVec2::ZERO).tile_id(), Some(0));
+    assert_eq!(after_stroke.get_tile(Vector2Int::ZERO).tile_id(), Some(0));
     assert!(!tools.services.session().borrow().snapshot().can_undo);
     assert_eq!(tools.services.session().borrow().active_tool().as_str(), TOOL);
 }

@@ -1,5 +1,6 @@
 use acacia_audio_device::state::AudioSourceVelocityCacheAccessInternal as _;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
+#[cfg(feature = "dimension-3d")]
 use acacia_core::engine::ToGlam;
 use std::collections::HashSet;
 

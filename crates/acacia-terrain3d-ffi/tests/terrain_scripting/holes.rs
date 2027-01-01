@@ -3,12 +3,12 @@
 
 use std::collections::BTreeMap;
 
-use acacia_core::{Entity, HeightmapFormat};
+use acacia_core::{Entity, HeightmapFormat, Vector2};
 use acacia_ecs::hierarchy::Children;
 use acacia_ecs::world::World;
 use acacia_terrain::engine::terrain3d::{TerrainDataFields, new_terrain_data, terrain_tile_data_hole_mask};
 use acacia_terrain::{StreamingConfig, Terrain3D, TerrainTile};
-use glam::{UVec2, Vec2};
+use glam::UVec2;
 
 use super::{ProbeExports, RESOLUTION, setup_world, spawn_terrain_root};
 
@@ -72,7 +72,7 @@ fn script_tile_holes_reach_the_hole_mask_texel_for_texel() {
     let terrain = spawn_terrain_root(&mut world, data, |terrain_data| {
         Terrain3D::default()
             .with_terrain_data(terrain_data)
-            .with_world_origin_xz(Vec2::ZERO)
+            .with_world_origin_xz(Vector2::ZERO)
             .with_streaming_config(StreamingConfig::default())
             .with_clipmap_levels(6)
             .with_clipmap_base_resolution(64)

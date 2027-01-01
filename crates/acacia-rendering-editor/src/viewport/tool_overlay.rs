@@ -196,7 +196,7 @@ impl ViewportRenderer {
                     to,
                     color,
                     overlay: false,
-                } => scoped.line(Vec3::from_array(from), Vec3::from_array(to), color_of(color)),
+                } => scoped.line(Vector3::from_array(from), Vector3::from_array(to), color_of(color)),
                 ToolShape::Triangle {
                     a,
                     b,
@@ -204,9 +204,9 @@ impl ViewportRenderer {
                     color,
                     overlay: false,
                 } => scoped.triangle(
-                    Vec3::from_array(a),
-                    Vec3::from_array(b),
-                    Vec3::from_array(c),
+                    Vector3::from_array(a),
+                    Vector3::from_array(b),
+                    Vector3::from_array(c),
                     color_of(color),
                 ),
                 ToolShape::WireBox {
@@ -221,7 +221,7 @@ impl ViewportRenderer {
                         rotation_or_identity(rotation).to_script(),
                         Vector3::ONE,
                     ),
-                    Vec3::from_array(size),
+                    Vector3::from_array(size),
                     color_of(color),
                 ),
                 ToolShape::WireSphere {
@@ -230,7 +230,7 @@ impl ViewportRenderer {
                     radius,
                     color,
                     overlay: false,
-                } => scoped.wire_sphere(Vec3::from_array(center), radius, color_of(color)),
+                } => scoped.wire_sphere(Vector3::from_array(center), radius, color_of(color)),
                 ToolShape::WireSphere {
                     center,
                     rotation: Some(rotation),
@@ -243,7 +243,7 @@ impl ViewportRenderer {
                         rotation_or_identity(Some(rotation)).to_script(),
                         Vector3::ONE,
                     ));
-                    posed.wire_sphere(Vec3::ZERO, radius, color_of(color));
+                    posed.wire_sphere(Vector3::ZERO, radius, color_of(color));
                 }
                 ToolShape::WireDisc {
                     center,
@@ -252,8 +252,8 @@ impl ViewportRenderer {
                     color,
                     overlay: false,
                 } => scoped.circle(
-                    Vec3::from_array(center),
-                    Vec3::from_array(normal),
+                    Vector3::from_array(center),
+                    Vector3::from_array(normal),
                     radius,
                     color_of(color),
                 ),
@@ -275,7 +275,7 @@ impl ViewportRenderer {
                     };
                     for &[a, b, c] in mesh.indices.as_chunks::<3>().0 {
                         if let (Some(a), Some(b), Some(c)) = (corner(a), corner(b), corner(c)) {
-                            scoped.triangle(a, b, c, tint);
+                            scoped.triangle(a.to_script(), b.to_script(), c.to_script(), tint);
                         }
                     }
                 }

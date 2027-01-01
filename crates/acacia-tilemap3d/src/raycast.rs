@@ -5,6 +5,7 @@
 //! leaves through, clipped to a box around the cell bounds.
 
 use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Vector3, Vector3Int};
 use acacia_ecs::transform3d::WorldTransform3D;
 use glam::{IVec3, Vec3};
 
@@ -18,12 +19,12 @@ mod hexagonal;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CellHit {
     /// The cell the ray hit.
-    pub cell: IVec3,
+    pub cell: Vector3Int,
     /// The step in cell coordinates from the hit cell to the cell the ray
     /// came from, across the face it entered through: on square cells that
     /// face's outward normal, one axis at -1 or 1. Zero when the ray starts
     /// inside the cell.
-    pub normal: IVec3,
+    pub normal: Vector3Int,
     /// How far along the ray the cell starts, in the units of the ray.
     pub distance: f32,
     /// The tile in the hit cell.
@@ -38,12 +39,23 @@ impl TileData3D {
     /// `None` when the ray hits no cell within reach, when `direction` is
     /// zero or not finite, or when a `cell_size` component is not a positive
     /// finite number.
-    pub fn raycast(&self, origin: Vec3, direction: Vec3, cell_size: Vec3, max_distance: f32) -> Option<CellHit> {
-        if !(cell_size.is_finite() && cell_size.cmpgt(Vec3::ZERO).all()) {
+    pub fn raycast(
+        &self,
+        origin: Vector3,
+        direction: Vector3,
+        cell_size: Vector3,
+        max_distance: f32,
+    ) -> Option<CellHit> {
+        if !(cell_size.is_finite() && cell_size.to_glam().cmpgt(Vec3::ZERO).all()) {
             return None;
         }
-        let direction = direction.try_normalize()?;
-        walk(self, origin / cell_size, direction / cell_size, max_distance)
+        let direction = direction.to_glam().try_normalize()?;
+        walk(
+            self,
+            (origin / cell_size).to_glam(),
+            direction / cell_size.to_glam(),
+            max_distance,
+        )
     }
 }
 
@@ -80,8 +92,8 @@ impl Tilemap3D {
         let cell_size = self.cell_size();
         walk(
             self.cells(),
-            local.transform_point3(origin) / cell_size,
-            local.transform_vector3(direction) / cell_size,
+            local.transform_point3(origin) / cell_size.to_glam(),
+            local.transform_vector3(direction) / cell_size.to_glam(),
             max_distance,
         )
     }
@@ -145,8 +157,8 @@ fn walk(data: &TileData3D, origin: Vec3, direction: Vec3, max_distance: f32) -> 
                 let value = chunk.get(local_index(cell));
                 if !value.is_empty() {
                     return Some(CellHit {
-                        cell,
-                        normal,
+                        cell: cell.to_script(),
+                        normal: normal.to_script(),
                         distance: t,
                         value,
                     });

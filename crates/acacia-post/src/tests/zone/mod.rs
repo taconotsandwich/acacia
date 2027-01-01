@@ -1,5 +1,4 @@
-use acacia_core::AssetId;
-use acacia_core::SettingBlend;
+use acacia_core::{AssetId, SettingBlend, Vector3};
 use acacia_loader::Handle;
 use acacia_render::engine::RhiRenderGraph;
 use acacia_zone::engine::{insert_zone_override, prepare_zones, query_zones_2d, query_zones_3d};
@@ -36,7 +35,7 @@ fn spawn_zone(world: &mut World, profile: ZoneProfile, weight: f32) {
         zone,
         Zone3D::default()
             .with_shape(ZoneShape3D::Box {
-                size: Vec3::splat(10.0),
+                size: Vector3::splat(10.0),
             })
             .with_weight(weight)
             .with_layers(1)

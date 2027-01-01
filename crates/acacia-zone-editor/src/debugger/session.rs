@@ -1,6 +1,6 @@
 //! Session fallback zone query evaluator from authored `EditorState` and `.acaciadata` profiles.
 
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
@@ -271,7 +271,7 @@ fn build_zone_2d(table: &acacia_binary::Table, profile: Handle<ZoneProfile>) -> 
         .unwrap_or("Global")
     {
         "Rect" => ZoneShape2D::Rect {
-            size: parse_vec2(table.get("Size")).unwrap_or(Vec2::ONE),
+            size: parse_vec2(table.get("Size")).unwrap_or(Vec2::ONE).to_script(),
         },
         "Circle" => ZoneShape2D::Circle {
             radius: table
@@ -293,7 +293,7 @@ fn build_zone_2d(table: &acacia_binary::Table, profile: Handle<ZoneProfile>) -> 
             points: table
                 .get("Points")
                 .and_then(acacia_binary::Value::as_array)
-                .map(|arr| arr.iter().filter_map(|v| parse_vec2(Some(v))).collect())
+                .map(|arr| arr.iter().filter_map(|v| parse_vec2(Some(v)).to_script()).collect())
                 .unwrap_or_default(),
         },
         _ => ZoneShape2D::Global,
@@ -335,7 +335,7 @@ fn build_zone_3d(table: &acacia_binary::Table, profile: Handle<ZoneProfile>) -> 
         .unwrap_or("Global")
     {
         "Box" => ZoneShape3D::Box {
-            size: parse_vec3(table.get("Size")).unwrap_or(Vec3::ONE),
+            size: parse_vec3(table.get("Size")).unwrap_or(Vec3::ONE).to_script(),
         },
         "Sphere" => ZoneShape3D::Sphere {
             radius: table
@@ -367,7 +367,7 @@ fn build_zone_3d(table: &acacia_binary::Table, profile: Handle<ZoneProfile>) -> 
             points: table
                 .get("Points")
                 .and_then(acacia_binary::Value::as_array)
-                .map(|arr| arr.iter().filter_map(|v| parse_vec3(Some(v))).collect())
+                .map(|arr| arr.iter().filter_map(|v| parse_vec3(Some(v)).to_script()).collect())
                 .unwrap_or_default(),
         },
         _ => ZoneShape3D::Global,

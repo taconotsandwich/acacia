@@ -1,5 +1,7 @@
 //! Declarative drag handles and shape property evaluation for 2D/3D zones.
 
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Vector2, Vector3};
 use acacia_editor_protocol::viewport::{GizmoMarkerShape, ToolHandle};
 use acacia_editor_theme::viewport::ZONE_HANDLE_SIZE_PX;
 use acacia_zone::{ZoneGeometry2D, ZoneGeometry3D, ZoneShape2D, ZoneShape3D};
@@ -325,7 +327,7 @@ pub fn build_handles_3d(
         acacia_zone::PlacedZone3D::ConvexHull { .. } => {
             if let ZoneShape3D::ConvexHull { points } = shape {
                 for (index, &pt) in points.iter().enumerate() {
-                    let world = translation + rotation * (pt * scale);
+                    let world = translation + rotation * (pt.to_glam() * scale);
                     handles.push(make(
                         world,
                         Vec3::ZERO,
@@ -374,8 +376,10 @@ pub fn drag_handle_2d(handle: &ZoneHandle2D, world_point: Vec2) -> Option<ZoneDr
             };
             let world_half = (local_world[axis] * sign).max(MIN_EXTENT * 0.5);
             let local_full = ((world_half * 2.0) / s).max(MIN_EXTENT);
-            size[axis] = local_full;
-            EditedZoneProperty::Vec2(size.to_array())
+            let mut sides = size.to_array();
+            sides[axis] = local_full;
+            *size = Vector2::from_array(sides);
+            EditedZoneProperty::Vec2(sides)
         }
         ZoneHandleKind::Radius => match next_shape {
             ZoneShape2D::Circle { ref mut radius } => {
@@ -413,7 +417,7 @@ pub fn drag_handle_2d(handle: &ZoneHandle2D, world_point: Vec2) -> Option<ZoneDr
                 local_world.x / safe_signed(handle.scale.x),
                 local_world.y / safe_signed(handle.scale.y),
             );
-            *pt = unscaled;
+            *pt = unscaled.to_script();
             EditedZoneProperty::Vec2(unscaled.to_array())
         }
         ZoneHandleKind::BlendDistance => {
@@ -454,8 +458,10 @@ pub fn drag_handle_3d(handle: &ZoneHandle3D, world_point: Vec3) -> Option<ZoneDr
             let s = safe_abs(handle.scale[axis]);
             let world_half = (local[axis] * sign).max(MIN_EXTENT * 0.5);
             let local_full = ((world_half * 2.0) / s).max(MIN_EXTENT);
-            size[axis] = local_full;
-            EditedZoneProperty::Vec3(size.to_array())
+            let mut sides = size.to_array();
+            sides[axis] = local_full;
+            *size = Vector3::from_array(sides);
+            EditedZoneProperty::Vec3(sides)
         }
         ZoneHandleKind::Radius => {
             let t = delta.dot(handle.axis);
@@ -505,7 +511,7 @@ pub fn drag_handle_3d(handle: &ZoneHandle3D, world_point: Vec3) -> Option<ZoneDr
                 local.y / safe_signed(handle.scale.y),
                 local.z / safe_signed(handle.scale.z),
             );
-            *points.get_mut(index)? = unscaled;
+            *points.get_mut(index)? = unscaled.to_script();
             EditedZoneProperty::Vec3(unscaled.to_array())
         }
         ZoneHandleKind::BlendDistance => {

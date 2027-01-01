@@ -1,5 +1,5 @@
 use acacia_core::Color;
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript, script_slice};
 use glam::{Vec2, Vec3};
 
 use super::{
@@ -52,14 +52,14 @@ pub(super) fn draw_front_hemisphere_arc(
         if dir.dot(view_dir) >= -0.05 {
             span.push(origin + dir * radius);
         } else if span.len() >= 2 {
-            gizmos.polyline(&span, false, color);
+            gizmos.polyline(script_slice(&span), false, color);
             span.clear();
         } else {
             span.clear();
         }
     }
     if span.len() >= 2 {
-        gizmos.polyline(&span, false, color);
+        gizmos.polyline(script_slice(&span), false, color);
     }
 }
 
@@ -81,7 +81,7 @@ pub(super) fn draw_drag_guides(
     palette: &TransformGizmoPalette,
 ) {
     gizmos.marker(
-        state.start_pose.position.to_glam(),
+        state.start_pose.position,
         camera.px(6.0),
         GizmoMarkerShape::Ring,
         palette.ghost,
@@ -89,11 +89,7 @@ pub(super) fn draw_drag_guides(
     let mut gizmos = gizmos.with_line_style(GizmoLineStyle::Dashed);
     let mut gizmos = gizmos.with_line_width(camera.px(THIN_LINE_WIDTH_PX));
     let mut gizmos = gizmos.with_dash_period(camera.px(2.0 * GUIDE_DASH_PX));
-    gizmos.line(
-        state.start_pose.position.to_glam(),
-        state.pose.position.to_glam(),
-        palette.guide,
-    );
+    gizmos.line(state.start_pose.position, state.pose.position, palette.guide);
     let guide_axis = match state.active {
         TransformGizmoPart::AxisX => Some(ax),
         TransformGizmoPart::AxisY => Some(ay),
@@ -103,8 +99,8 @@ pub(super) fn draw_drag_guides(
     if let Some(axis) = guide_axis {
         let ext = scale * 4.0;
         gizmos.line(
-            state.pose.position.to_glam() - axis * ext,
-            state.pose.position.to_glam() + axis * ext,
+            (state.pose.position.to_glam() - axis * ext).to_script(),
+            (state.pose.position.to_glam() + axis * ext).to_script(),
             palette.ghost,
         );
     }

@@ -12,7 +12,7 @@ fn sphere(radius: f32, blend_distance: f32, density: f32) -> Zone3D {
 fn cube(size: Vec3, blend_distance: f32, density: f32) -> Zone3D {
     Zone3D {
         blend_distance,
-        ..zone(ZoneShape3D::Box { size }, profile(fog(density)))
+        ..zone(ZoneShape3D::Box { size: size.to_script() }, profile(fog(density)))
     }
 }
 
@@ -577,7 +577,7 @@ fn capsule_cylinder_and_hull_evaluate_and_invalid_transforms_are_omitted() {
         &mut world,
         zone(
             ZoneShape3D::ConvexHull {
-                points: vec![Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z],
+                points: vec![Vector3::ZERO, Vector3::UNIT_X, Vector3::UNIT_Y, Vector3::UNIT_Z],
             },
             profile(fog(0.9)),
         ),
@@ -603,27 +603,27 @@ fn the_zones_resource_queries_and_evaluates_the_committed_3d_snapshot() {
     let zones = world.resource::<Zones>();
     let inside = Vec3::new(5.0, 0.0, 0.0);
 
-    let query = zones.query_3d(inside, ZoneLayerMask::DEFAULT).unwrap();
-    assert_eq!(query.point(), inside);
+    let query = zones.query_3d(inside.to_script(), ZoneLayerMask::DEFAULT).unwrap();
+    assert_eq!(query.point(), inside.to_script());
     assert_eq!(query.layers(), ZoneLayerMask::DEFAULT);
     assert_eq!(query.contributions(&fog_type, None).unwrap().len(), 1);
     assert_eq!(query, query_zones_3d(&world, inside, ZoneLayerMask::DEFAULT).unwrap());
 
     assert_eq!(
         zones
-            .evaluate_3d(inside, ZoneLayerMask::DEFAULT, &fog_type, base())
+            .evaluate_3d(inside.to_script(), ZoneLayerMask::DEFAULT, &fog_type, base())
             .unwrap(),
         fog_result(0.5, Vec3::splat(0.5), true)
     );
     assert_eq!(
         zones
-            .evaluate_3d(inside, ZoneLayerMask::NONE, &fog_type, base())
+            .evaluate_3d(inside.to_script(), ZoneLayerMask::NONE, &fog_type, base())
             .unwrap(),
         base()
     );
     assert_eq!(
         zones
-            .evaluate_3d(Vec3::ZERO, ZoneLayerMask::ALL, &fog_type, base())
+            .evaluate_3d(Vector3::ZERO, ZoneLayerMask::ALL, &fog_type, base())
             .unwrap(),
         base()
     );

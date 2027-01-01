@@ -56,7 +56,7 @@ fn spawn_tilemap(world: &mut World, tiles: Vec<TileDef3D>, cells: &[IVec3]) -> E
     tilemap.set_tileset(tileset);
     for &cell in cells {
         tilemap
-            .set_tile(cell, TileCell3D::new(0, CellOrientation::IDENTITY))
+            .set_tile(cell.to_script(), TileCell3D::new(0, CellOrientation::IDENTITY))
             .unwrap();
     }
     let entity = world.spawn();
@@ -69,7 +69,7 @@ fn set_cell(world: &mut World, entity: Entity, cell: IVec3, tile: TileCell3D) {
     world
         .get_component_mut::<Tilemap3D>(entity)
         .unwrap()
-        .set_tile(cell, tile)
+        .set_tile(cell.to_script(), tile)
         .unwrap();
 }
 

@@ -2,6 +2,7 @@
 //! `check_*` / `apply_*` writes for [`LineRenderer`] and [`TrailRenderer`].
 
 use acacia_core::Color;
+use acacia_core::engine::{ToScript, script_slice};
 use acacia_ecs::WorldTransform3D;
 use glam::Vec3;
 
@@ -140,7 +141,7 @@ pub fn check_line_set_position(
 }
 
 pub fn apply_line_set_position(line: &mut LineRenderer, (index, position): (usize, Vec3)) {
-    let _ = line.set_position(index, position);
+    let _ = line.set_position(index, position.to_script());
 }
 
 pub fn check_line_set_positions(_current: &LineRenderer, positions: Vec<Vec3>) -> Result<Vec<Vec3>, LineWriteError> {
@@ -151,7 +152,7 @@ pub fn check_line_set_positions(_current: &LineRenderer, positions: Vec<Vec3>) -
 }
 
 pub fn apply_line_set_positions(line: &mut LineRenderer, positions: Vec<Vec3>) {
-    line.set_positions(&positions);
+    line.set_positions(script_slice(&positions));
 }
 
 pub fn check_line_set_start_width(_current: &LineRenderer, width: f32) -> Result<f32, LineWriteError> {

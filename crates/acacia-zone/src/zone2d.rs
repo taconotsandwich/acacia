@@ -1,12 +1,11 @@
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Vector2};
 use acacia_curve::Curve;
 use acacia_ecs::{Component, World, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_node::node_component::{OptionalCurveField, group_key};
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, NodeError};
-use glam::Vec2;
 
 use crate::ZoneError;
 use crate::geometry2d::ZoneShape2D;
@@ -250,7 +249,7 @@ impl DescriptorFieldGroup for ZoneShape2D {
                     None => [1.0, 1.0],
                 };
                 Ok(Self::Rect {
-                    size: Vec2::from_array(size),
+                    size: Vector2::from_array(size),
                 })
             }
             "Circle" => Ok(Self::Circle {
@@ -263,7 +262,7 @@ impl DescriptorFieldGroup for ZoneShape2D {
             "Polygon" => {
                 let raw = decode_coord_list::<2>(component, "Points", table)?;
                 Ok(Self::Polygon {
-                    points: raw.into_iter().map(Vec2::from_array).collect(),
+                    points: raw.into_iter().map(Vector2::from_array).collect(),
                 })
             }
             other => Err(shape_error(component, field, format!("has invalid value '{other}'"))),
