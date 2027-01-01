@@ -158,18 +158,22 @@ impl AssetServer {
     /// Evicting an asset can free its dependencies, so the pool is refreshed
     /// and drained again until the budget holds or a round frees nothing.
     pub fn run_eviction(&self, unreferenced_pool_budget_bytes: u64) -> Vec<AssetId> {
+        self.update_eviction_pool();
+        self.evict_from_refreshed_pool(unreferenced_pool_budget_bytes)
+    }
+
+    /// [`run_eviction`](Self::run_eviction) on a pool that was just refreshed.
+    fn evict_from_refreshed_pool(&self, budget_bytes: u64) -> Vec<AssetId> {
         let mut evicted = Vec::new();
-        loop {
-            self.update_eviction_pool();
-            if self.eviction_pool_bytes() <= unreferenced_pool_budget_bytes {
-                return evicted;
-            }
+        while self.eviction_pool_bytes() > budget_bytes {
             let before = evicted.len();
-            self.drain_eviction_pool(unreferenced_pool_budget_bytes, &mut evicted);
+            self.drain_eviction_pool(budget_bytes, &mut evicted);
             if evicted.len() == before {
-                return evicted;
+                break;
             }
+            self.update_eviction_pool();
         }
+        evicted
     }
 
     /// Evict pool candidates, appending them to `evicted`, until the pool is
@@ -208,7 +212,7 @@ impl AssetServer {
             self.resident_memory().total_bytes().saturating_sub(total_budget)
         };
         let target = self.eviction_pool_bytes().saturating_sub(excess).min(cache_budget);
-        self.run_eviction(target);
+        self.evict_from_refreshed_pool(target);
         let usage = self.resident_memory().total_bytes();
         (total_budget > 0 && usage > total_budget).then_some(crate::MemoryPressureEvent {
             current_usage_bytes: usage,
