@@ -1,4 +1,5 @@
 use acacia_audio_bank::AudioBanksInternal as _;
+use acacia_audio_core::engine::RawId as _;
 use acacia_ffi_abi::{Out, SyncHandleTable};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -15,7 +16,7 @@ fn retain(id: u64) -> Result<u64, StatusCode> {
         set_last_error("bank lease capacity exhausted");
         return Err(StatusCode::PoolFull);
     }
-    let lease = read(|banks| banks.retain(AudioBank(id)))?;
+    let lease = read(|banks| banks.retain(AudioBank::from_raw(id)))?;
     LEASES.with_table_mut(|leases| {
         if leases.len() >= MAX_LEASES {
             set_last_error("bank lease capacity exhausted");

@@ -52,7 +52,7 @@ internal static class ManagedProcessors
         bool registered = true;
         AudioSourceGraph? program = null;
         AudioVoice? voice = null;
-        using var clip = AudioClipAsset.Buffered(new float[] { 0.125f, -0.25f }, channels: 2);
+        using var clip = RuntimeAudioClip.Buffered(new float[] { 0.125f, -0.25f }, channels: 2);
         source.Pause();
         try {
             byte[] payload = [2];
@@ -193,7 +193,7 @@ internal static class ManagedProcessors
         var (processor, root) = ProcessorFactory.Register(name, counts, true);
         AudioVoice? voice = null;
         bool registered = true;
-        using var clip = AudioClipAsset.Buffered(new float[] { 0.25f, 0.25f }, channels: 1);
+        using var clip = RuntimeAudioClip.Buffered(new float[] { 0.25f, 0.25f }, channels: 1);
         source.Pause();
         try {
             Collect();

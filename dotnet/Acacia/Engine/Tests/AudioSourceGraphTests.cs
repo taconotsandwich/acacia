@@ -265,7 +265,7 @@ public class AudioSourceGraphTests
     [Fact]
     public void ClipAndGranularBindingsAreCheckedBeforePlayback()
     {
-        using var clip = AudioClipAsset.Generated(AudioWaveform.Sine, 440, 0.01);
+        using var clip = RuntimeAudioClip.Generated(AudioWaveform.Sine, 440, 0.01);
         foreach (var node in new[] { AudioSourceGraphNode.Clip("sample", 1), AudioSourceGraphNode.Granular("sample") })
         {
             var graph = new AudioSourceGraphDefinition().Node(1, node).Output("audio", new(1, "audio"));

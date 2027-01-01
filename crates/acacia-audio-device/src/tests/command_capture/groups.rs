@@ -2,8 +2,8 @@ use super::*;
 use crate::command_capture::AudioCommandCaptureLog;
 use crate::command_capture::RecordedAudioCommand;
 use acacia_audio_capture_api::RecordedGroupGate;
-use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioWaveform;
+use acacia_audio_core::clip::RuntimeAudioClip;
 use acacia_audio_mixer::command::VoiceGroupStorageInternal;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -60,7 +60,7 @@ fn command_capture_replay_keeps_event_layers_in_one_group() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let first = clip();
-    let second = AudioClip::generated(AudioWaveform::Triangle, 257.0, 0.1, 48000);
+    let second = RuntimeAudioClip::generated(AudioWaveform::Triangle, 257.0, 0.1, 48000).unwrap();
     let options = AudioPlayOptions {
         looping: true,
         ..Default::default()

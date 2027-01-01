@@ -1,6 +1,7 @@
 use super::*;
 use acacia_audio_capture_api::{AudioCommandCaptureOptions, AudioCommandDisposition, AudioRecordedRenderBlock};
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip, clip::AudioWaveform};
 use acacia_audio_effects::CurveShape;
 

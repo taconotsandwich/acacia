@@ -1,6 +1,7 @@
 //! Audio documents through the `.acaciadata` importer: the source form, the
 //! diagnostics, and what the runtime gets from the baked output.
 
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::collections::BTreeMap;
 use std::path::Path;

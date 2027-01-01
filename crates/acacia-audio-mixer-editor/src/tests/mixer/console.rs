@@ -1,6 +1,7 @@
 //! The console against a real mixer: what a gesture plays comes out in the
 //! PCM, what it writes is one transaction, and the meters read known signals.
 
+use acacia_audio::engine::AudioClipInternal;
 use acacia_audio::engine::RawId as _;
 use std::cell::{Cell, RefCell};
 use std::f32::consts::TAU;

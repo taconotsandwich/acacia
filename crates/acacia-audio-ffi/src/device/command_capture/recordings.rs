@@ -122,7 +122,7 @@ pub extern "C" fn acacia_audio_command_replay_take_recording(
         }
         match with_replay(id, |replay| replay.take_recording(analyzer)) {
             Ok(recorded) => {
-                let status = super::super::clip::publish_audio_clip(recorded.clip, out_id, out_handle);
+                let status = super::super::clip::publish_audio_clip(recorded.clip.into(), out_id, out_handle);
                 if status == StatusCode::Ok {
                     out_status.write(super::super::recording::encode(recorded.status));
                 }

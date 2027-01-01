@@ -2,6 +2,7 @@ use super::*;
 use crate::command_capture::RecordedSource;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_core::AudioMemoryCategory::Recording;
+use acacia_audio_core::engine::AudioClipInternal;
 #[cfg(test)]
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_source_graph::{GraphInputCapture, GraphInputDisposition, RecordedGraphInput};

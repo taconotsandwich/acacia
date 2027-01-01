@@ -188,14 +188,7 @@ public static unsafe partial class AudioMixer
 
     public static void StartEnvelope(AudioBusId bus, AudioEnvelopeOptions options)
     {
-        AudioGuards.RequireParameter(
-            options.AttackMs is >= 0f and <= 60000f
-                && options.ReleaseMs is >= 0f and <= 60000f
-                && options.HopSize is >= 1 and <= 65536,
-            "envelope",
-            "attack/release must be finite in 0..=60000 ms, hop size in 1..=65536, and sample rate positive"
-        );
-        EnumGuards.ThrowIfUndefined(options.Mode, nameof(options));
+        AudioGuards.RequireEnvelope(options, nameof(options));
         AudioInterop.Check(
             NativeMethods.acacia_audio_mixer_start_envelope(
                 bus.Value,

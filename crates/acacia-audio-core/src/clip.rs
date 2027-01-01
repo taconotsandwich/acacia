@@ -5,8 +5,10 @@ use std::sync::Arc;
 
 pub(crate) mod generated;
 pub(crate) mod metadata;
+pub(crate) mod runtime;
 pub use generated::AudioWaveform;
 pub use metadata::{AudioClipMetadata, AudioCue, AudioSampleLoop};
+pub use runtime::RuntimeAudioClip;
 
 /// The format tag an imported clip carries. The discriminants are persisted by
 /// `stream::imported`, so existing values never move.
@@ -82,18 +84,19 @@ impl AudioClip {
     /// Label the four PCM channels as a soundfield, or clear the label to
     /// restore ordinary channel mixing. Samples are shared without conversion.
     pub fn with_ambisonic_format(
-        mut self,
+        &self,
         format: Option<crate::AudioAmbisonicFormat>,
-    ) -> Result<Self, crate::AudioError> {
+    ) -> Result<RuntimeAudioClip, crate::AudioError> {
         if format.is_some() && self.channels != 4 {
             return Err(crate::channels::invalid("ambisonic clips require four channels"));
         }
-        let metadata = Arc::make_mut(&mut self.metadata);
+        let mut clip = self.clone();
+        let metadata = Arc::make_mut(&mut clip.metadata);
         metadata.ambisonic_format = format;
         if format.is_some() {
             metadata.speaker_layout = None;
         }
-        Ok(self)
+        Ok(RuntimeAudioClip(clip))
     }
 
     pub fn speaker_layout(&self) -> Result<crate::AudioSpeakerLayout, crate::AudioError> {
@@ -112,7 +115,11 @@ impl AudioClip {
         }
     }
 
-    pub fn with_speaker_layout(mut self, layout: crate::AudioSpeakerLayout) -> Result<Self, crate::AudioError> {
+    /// A clip of the same samples whose channels feed the speakers of `layout`.
+    pub fn with_speaker_layout(
+        &self,
+        layout: crate::AudioSpeakerLayout,
+    ) -> Result<RuntimeAudioClip, crate::AudioError> {
         if layout.channels() != usize::from(self.channels) {
             return Err(crate::channels::invalid(
                 "clip speaker layout must match its channel count",
@@ -123,20 +130,9 @@ impl AudioClip {
                 "clear the ambisonic format before assigning speaker positions",
             ));
         }
-        Arc::make_mut(&mut self.metadata).speaker_layout = Some(layout);
-        Ok(self)
-    }
-
-    pub fn buffered(data: Arc<[f32]>, sample_rate: u32, channels: u16, frames: u64, duration: f64) -> Self {
-        Self {
-            metadata: Default::default(),
-            load_type: AudioClipLoadType::Buffer,
-            data: AudioClipData::Buffer(data),
-            sample_rate,
-            channels,
-            frames,
-            duration,
-        }
+        let mut clip = self.clone();
+        Arc::make_mut(&mut clip.metadata).speaker_layout = Some(layout);
+        Ok(RuntimeAudioClip(clip))
     }
 }
 

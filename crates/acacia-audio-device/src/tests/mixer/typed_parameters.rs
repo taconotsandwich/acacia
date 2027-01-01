@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_effects::{effects::AudioEffectParameterShape, effects::AudioEffectParameterValue};
 use acacia_audio_mixer::{command::AudioCommand, state::options::AudioPlayOptions};
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;

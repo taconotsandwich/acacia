@@ -1,5 +1,6 @@
 //! Headless fixtures for the managed bridge integration suite.
 use acacia_audio::{AudioClip, AudioCommand, AudioMixerSettings, AudioPlayOptions, engine::AudioState};
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::engine::RawId as _;
 use acacia_scripting_core::ffi::access::write_world;
 

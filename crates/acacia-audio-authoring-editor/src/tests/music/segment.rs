@@ -2,6 +2,7 @@
 //! in numbers, and on the output of the engine the saved document plays in.
 
 use acacia_audio::engine::AudioBanksInternal as _;
+use acacia_audio::engine::RawId as _;
 use acacia_audio::engine::Validate;
 use std::sync::Arc;
 
@@ -244,7 +245,7 @@ fn saved_exit_and_entry_cues_hand_over_on_the_samples_their_grids_name() {
             AudioBankAsset::Event(AssetId::new(), Arc::new(parse(&destination).into())),
         )
         .unwrap();
-    let reference = format!("bank:{}/destination", bank.0);
+    let reference = format!("bank:{}/destination", bank.raw());
     let source = authored(&event_playing(&clip), |event| {
         local_grid(event, "240", "2", "0");
         apply_text(event, EXIT, "bar 2").unwrap();

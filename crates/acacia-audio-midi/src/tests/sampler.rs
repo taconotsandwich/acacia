@@ -5,6 +5,7 @@ use crate::{
 };
 use acacia_audio_clock::clock::deadline::ReplaySchedule;
 use acacia_audio_clock::{AudioScheduledTime, DspClock};
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{AudioClip, AudioMemory};
 use acacia_benchmark_support::midi_file_fixture::smf;
 use envelope::{Envelope, EnvelopeKind};

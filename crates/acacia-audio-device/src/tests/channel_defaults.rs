@@ -6,6 +6,7 @@ use acacia_audio_core::channels::AudioChannelMixMatrix;
 use acacia_audio_core::channels::AudioSpeaker;
 use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -23,9 +24,10 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 
 #[test]
 fn graph_clip_nodes_normalize_speaker_order_before_graph_processing() {
-    let source = AudioClip::buffered([0.2, 0.4].repeat(128).into(), 48_000, 2, 128, 0.0)
+    let source: AudioClip = AudioClip::buffered([0.2, 0.4].repeat(128).into(), 48_000, 2, 128, 0.0)
         .with_speaker_layout(AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap())
-        .unwrap();
+        .unwrap()
+        .into();
     let run = |inside_graph: bool| {
         let (mut audio, mut mixer, rx) = engine(8);
         if inside_graph {
@@ -68,9 +70,10 @@ fn graph_clip_nodes_normalize_speaker_order_before_graph_processing() {
 fn clearing_a_custom_matrix_restores_the_layout_captured_at_start() {
     let (mut audio, mut mixer, rx) = engine(8);
     let input = [0.1, 0.2, 0.05, 0.8, 0.03, 0.07];
-    let mut source = AudioClip::buffered(input.repeat(256).into(), 48_000, 6, 256, 0.0)
+    let mut source: AudioClip = AudioClip::buffered(input.repeat(256).into(), 48_000, 6, 256, 0.0)
         .with_speaker_layout(AudioSpeakerLayout::surround_5_1())
-        .unwrap();
+        .unwrap()
+        .into();
     let voice = audio.play(&source, &AudioPlayOptions::default()).unwrap();
     let monitor = audio.voice_monitor(voice).unwrap();
     let half = std::f32::consts::FRAC_1_SQRT_2;

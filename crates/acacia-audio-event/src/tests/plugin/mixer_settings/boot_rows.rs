@@ -2,6 +2,7 @@
 //! open on a mix the next build of the plugin replaces.
 
 use super::*;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::state::options::AudioPlayOptions;

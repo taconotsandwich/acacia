@@ -1,6 +1,7 @@
-#[cfg(feature = "wav")]
 use acacia_audio_core::AudioCodec;
 use acacia_audio_core::clip::AudioClip;
+#[cfg(feature = "wav")]
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 #[cfg(feature = "wav")]
 use acacia_audio_voice::voice::stream::streaming_voice_with_latency;

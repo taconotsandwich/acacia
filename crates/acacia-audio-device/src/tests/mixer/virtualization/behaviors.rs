@@ -2,6 +2,7 @@ use super::*;
 use acacia_audio_core::AudioConcurrencyOptions;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_mixer::command::DuckingRamp;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer::{event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings};

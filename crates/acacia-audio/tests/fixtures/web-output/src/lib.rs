@@ -1,5 +1,6 @@
 #![cfg(target_arch = "wasm32")]
 
+use acacia_audio::engine::AudioClipInternal;
 use acacia_audio::engine::AudioClockInternal as _;
 use std::cell::RefCell;
 use std::sync::Arc;

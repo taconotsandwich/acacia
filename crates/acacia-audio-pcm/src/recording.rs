@@ -5,7 +5,8 @@ use super::{AudioPcmFormat, PcmRecording, RecordedPcmDefinition, Shared, Sink, T
 
 use crate::AudioPcmRead;
 use acacia_audio_capture_api::RecordedClipWrite;
-use acacia_audio_core::{AudioClip, AudioError};
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::{AudioError, RuntimeAudioClip};
 #[cfg(feature = "test-support")]
 pub mod memory;
 #[cfg(not(feature = "test-support"))]
@@ -63,7 +64,7 @@ pub struct AudioRecording {
 }
 
 pub struct AudioRecordedClip {
-    pub clip: AudioClip,
+    pub clip: RuntimeAudioClip,
     pub status: AudioRecordingStatus,
 }
 
@@ -130,7 +131,10 @@ impl AudioRecording {
                 ..Default::default()
             })),
         };
-        AudioRecordedClip { clip, status }
+        AudioRecordedClip {
+            clip: clip.into_runtime(),
+            status,
+        }
     }
 }
 

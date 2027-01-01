@@ -25,7 +25,7 @@ public sealed class AudioBankTests
         Assert.Equal(1024UL, memory.LimitBytes);
         Assert.Equal(256UL, memory.PeakBytes);
         Assert.Equal(2UL, memory.RejectedAllocations);
-        using var handle = AudioClipAsset.Buffered([0.25f, -0.25f], 48_000, 1);
+        using var handle = RuntimeAudioClip.Buffered([0.25f, -0.25f], 48_000, 1);
         Assert.Equal(8UL, handle.Asset.SampleBytes);
         Assert.Equal(2UL, handle.Asset.Frames);
         var clip = handle.Asset;
@@ -91,7 +91,7 @@ public sealed class AudioBankTests
         Assert.Throws<InvalidOperationException>(() => AudioBanks.Create("music"));
         Assert.Throws<InvalidOperationException>(() => AudioBanks.List());
         Assert.Throws<InvalidOperationException>(() => AudioBanks.Trim(0));
-        using var clip = AudioClipAsset.Buffered([0.25f], 48_000, 1);
+        using var clip = RuntimeAudioClip.Buffered([0.25f], 48_000, 1);
         Assert.Throws<ArgumentNullException>(() => new AudioClipAnalysis(null!));
         Assert.Throws<InvalidOperationException>(() => new AudioClipAnalysis(clip.Asset));
         Assert.Throws<InvalidOperationException>(() => AudioInput.Open(new AudioInputOptions()));

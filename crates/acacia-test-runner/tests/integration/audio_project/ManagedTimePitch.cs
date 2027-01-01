@@ -23,7 +23,7 @@ internal static class ManagedTimePitch
             samples[frame * 2] = value;
             samples[frame * 2 + 1] = value * -0.4f;
         }
-        using var clip = AudioClipAsset.Buffered(samples);
+        using var clip = RuntimeAudioClip.Buffered(samples);
         var lookaheads = new List<uint>();
         foreach (AudioTimeStretchQuality quality in Enum.GetValues<AudioTimeStretchQuality>()) {
             AudioVoice voice = Audio.Play(clip.Asset, Options(new(0.75f, 12, quality)));

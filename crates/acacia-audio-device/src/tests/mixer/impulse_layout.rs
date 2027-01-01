@@ -1,5 +1,6 @@
 use crate::{Audio, AudioMixer, AudioState};
 use acacia_audio_core::RenderLimits;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{AudioBusId, AudioClip, AudioSpeaker, AudioSpeakerLayout};
 use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectProcessor};
 use acacia_audio_mixer::command::AudioCommand;
@@ -33,6 +34,7 @@ fn impulse(layout: &AudioSpeakerLayout) -> AudioClip {
     AudioClip::buffered(samples.into(), 24_000, channels as u16, 2, 2.0 / 24_000.0)
         .with_speaker_layout(layout.clone())
         .unwrap()
+        .into()
 }
 
 fn verify(effect: &mut dyn AudioEffectProcessor, layout: &AudioSpeakerLayout) {

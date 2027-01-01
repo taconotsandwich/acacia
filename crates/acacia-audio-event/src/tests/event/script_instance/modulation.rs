@@ -1,6 +1,7 @@
 //! A script reads an installed modulator's definition from what owns it.
 
 use super::*;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal;
 use acacia_audio_mixer_control::preset::PresetPlayOptions;

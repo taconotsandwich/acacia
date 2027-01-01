@@ -2,6 +2,7 @@ use super::*;
 use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
 use acacia_audio_codec::stream::buffers::AudioStreamBufferOptions;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::render::graph_clip::MixerGraphClip;
 use acacia_audio_voice::stream::restart::GraphStreamContext;

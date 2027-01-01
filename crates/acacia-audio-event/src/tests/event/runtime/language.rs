@@ -8,6 +8,8 @@ use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioClipLoadType, AudioCodec};
 use acacia_audio_device::AudioBankAsset;
 use acacia_audio_device::AudioBanks;
@@ -175,7 +177,7 @@ fn a_failed_bank_load_keeps_the_old_language() {
     let banks = h.audio.banks().clone();
     let (english, en) = clip_bank(&banks, "en", ENGLISH);
     let german = banks.create("de").unwrap();
-    let de = format!("bank:{}/line", german.0);
+    let de = format!("bank:{}/line", german.raw());
     let documents = banks.create("documents").unwrap();
     let (id, asset) = document(&en, &[("de", &de)]);
     banks.insert(documents, "line", asset).unwrap();

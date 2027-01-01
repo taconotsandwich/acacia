@@ -3,6 +3,7 @@
 //! the game drives, and an impact the game strikes on a collision.
 
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;

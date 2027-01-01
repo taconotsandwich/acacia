@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{
     AudioBusId, AudioError, channels::AudioChannelMixMatrix, clip::AudioClip, clip::AudioClipData,
 };

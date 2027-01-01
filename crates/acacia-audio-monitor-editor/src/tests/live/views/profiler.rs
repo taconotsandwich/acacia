@@ -151,7 +151,7 @@ fn figures_set_by_hand_read_as_set() {
         measurements: 10,
     };
     snapshot.banks = vec![AudioBankInfo {
-        id: AudioBank(1),
+        id: AudioBank::from_raw(1),
         name: "Forest".to_owned(),
         pinned: true,
         asset_count: 12,

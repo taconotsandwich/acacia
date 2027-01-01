@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::AudioClipInternal;
 
 #[test]
 fn effect_order_dispatches_both_owners_and_reports_stale_handles() {

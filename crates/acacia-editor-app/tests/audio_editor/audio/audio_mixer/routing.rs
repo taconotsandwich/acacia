@@ -2,6 +2,7 @@
 //! a reopen, and renders with the routing it names. Invalid routing never
 //! reaches the file.
 
+use acacia_audio::engine::AudioClipInternal;
 use acacia_audio::engine::AudioMixerInternal as _;
 use std::sync::Arc;
 

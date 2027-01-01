@@ -2,6 +2,7 @@ use acacia_audio::{
     AudioBusId, AudioCommand, AudioEffectKind, AudioEffectParameterInfo, AudioEffectProcessor, AudioMixer,
     AudioMixerSettings, engine::AudioState,
 };
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::engine::RawId as _;
 use acacia_audio_ffi::conversions::IntoFfi;
 use acacia_audio_ffi::ffi_types::{FfiAudioBusCpuCost, FfiAudioCpuCost, FfiAudioEffectHandle};

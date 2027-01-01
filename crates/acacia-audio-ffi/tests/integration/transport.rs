@@ -2,6 +2,7 @@
 //! a playing voice, and the checks that refuse bad input before anything is
 //! sent.
 
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::engine::RawId as _;
 use std::sync::Arc;
 

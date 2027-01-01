@@ -7,6 +7,7 @@ use acacia_audio_clock::AudioAutomationTarget;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_core::RenderLimits;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_effects::CurveShape;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;

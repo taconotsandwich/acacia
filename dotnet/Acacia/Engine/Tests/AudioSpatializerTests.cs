@@ -27,7 +27,14 @@ public sealed class AudioSpatializerTests
                 Audio.Audio.SetDefaultSpatializer(new AudioSpatializer(name))
             );
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
-            Audio.Audio.SetAudioObjects("Music", 4, new AudioSpatializer(" "))
+            Audio.Audio.SetAudioObjects(
+                new()
+                {
+                    Bus = "Music",
+                    MaxObjects = 4,
+                    Fallback = new AudioSpatializer(" "),
+                }
+            )
         );
     }
 

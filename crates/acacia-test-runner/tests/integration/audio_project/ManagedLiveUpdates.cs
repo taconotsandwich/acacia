@@ -8,8 +8,8 @@ internal static class ManagedLiveUpdates
     {
         background.Pause();
         Audio.Render(256);
-        using var oldClip = AudioClipAsset.Buffered(Enumerable.Repeat(0.125f, 16).ToArray(), channels: 1);
-        using var newClip = AudioClipAsset.Buffered(Enumerable.Repeat(0.5f, 16).ToArray(), channels: 1);
+        using var oldClip = RuntimeAudioClip.Buffered(Enumerable.Repeat(0.125f, 16).ToArray(), channels: 1);
+        using var newClip = RuntimeAudioClip.Buffered(Enumerable.Repeat(0.5f, 16).ToArray(), channels: 1);
         var bank = AudioBanks.Create("managed-live-update");
         AudioVoice? active = null;
         bool unloaded = false;
@@ -32,7 +32,7 @@ internal static class ManagedLiveUpdates
             Expect.Equal(2, snapshot.BankAssets.Count(item => item.Bank == bank.Value));
             var asset = snapshot.BankAssets.SingleOrDefault(item => item.Bank == bank.Value && item.Name == "new")
                 ?? throw new InvalidOperationException($"New clip missing from bank {bank.Value}");
-            Expect.Equal(newClip.AssetRef.Id, asset.Id);
+            Expect.Equal(newClip.Asset.Id, asset.Id);
             Expect.Equal(AudioBankAssetKind.Clip, asset.Kind);
             Expect.Equal("new", asset.Name);
             var replacement = new AudioLiveEdit.GraphDefinition(voice.Id, graph,

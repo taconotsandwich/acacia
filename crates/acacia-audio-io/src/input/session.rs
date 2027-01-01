@@ -1,5 +1,6 @@
 use super::*;
 use crate::engine::lock_input_session;
+use acacia_audio_core::engine::RawId;
 use acacia_audio_mixer::{
     input::processing::AudioInputProcessingStatus, input::types::AudioInputDiagnostics, input::types::AudioInputFormat,
     input::types::AudioInputPosition,
@@ -9,7 +10,20 @@ use acacia_audio_voice::drift::AudioInputDriftStatus;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
-pub struct AudioInputSessionId(pub u64);
+pub struct AudioInputSessionId(u64);
+
+impl RawId for AudioInputSessionId {
+    type Raw = u64;
+
+    fn from_raw(raw: u64) -> Self {
+        Self(raw)
+    }
+
+    fn raw(self) -> u64 {
+        self.0
+    }
+}
+
 pub type RetiredMonitors = Arc<Mutex<Vec<StreamingVoiceProducer>>>;
 
 pub struct AudioInputSession {
@@ -39,7 +53,7 @@ impl AudioInputSession {
             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
             .expect("audio input session identity space exhausted");
         Self {
-            id: AudioInputSessionId(id),
+            id: AudioInputSessionId::from_raw(id),
             state: Arc::new(Mutex::new(state)),
             retired,
         }

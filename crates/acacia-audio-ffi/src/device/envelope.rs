@@ -8,6 +8,25 @@ use crate::value;
 use acacia_audio_analysis::{AudioEnvelopeMode, AudioEnvelopeOptions};
 use acacia_audio_core::AudioBusId;
 
+pub(crate) fn options(
+    attack_ms: f32,
+    release_ms: f32,
+    hop_size: u32,
+    mode: u8,
+) -> Result<AudioEnvelopeOptions, StatusCode> {
+    let mode = match mode {
+        0 => AudioEnvelopeMode::Peak,
+        1 => AudioEnvelopeMode::Rms,
+        _ => return Err(value::invalid("envelope mode must be Peak (0) or Rms (1)")),
+    };
+    Ok(AudioEnvelopeOptions {
+        attack_ms,
+        release_ms,
+        hop_size: hop_size as usize,
+        mode,
+    })
+}
+
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_start_envelope(
@@ -18,22 +37,11 @@ pub extern "C" fn acacia_audio_mixer_start_envelope(
     mode: u8,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let mode = match mode {
-            0 => AudioEnvelopeMode::Peak,
-            1 => AudioEnvelopeMode::Rms,
-            _ => return value::invalid("envelope mode must be Peak (0) or Rms (1)"),
+        let options = match options(attack_ms, release_ms, hop_size, mode) {
+            Ok(options) => options,
+            Err(status) => return status,
         };
-        mixer::mutate(|mixer| {
-            mixer.start_envelope(
-                AudioBusId::from_raw(bus),
-                &AudioEnvelopeOptions {
-                    attack_ms,
-                    release_ms,
-                    hop_size: hop_size as usize,
-                    mode,
-                },
-            )
-        })
+        mixer::mutate(|mixer| mixer.start_envelope(AudioBusId::from_raw(bus), &options))
     })
 }
 

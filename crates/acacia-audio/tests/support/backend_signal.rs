@@ -4,6 +4,7 @@ use acacia_audio::{
     Audio, AudioBackend, AudioChannelMixMatrix, AudioClip, AudioClock, AudioInput, AudioInputOptions,
     AudioInputSession, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioVoiceMonitor, engine::AudioState,
 };
+use acacia_audio_core::engine::AudioClipInternal;
 use serde_json::json;
 
 use super::backend_control::control;

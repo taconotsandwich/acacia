@@ -129,6 +129,7 @@ pub use acacia_audio_core::clip::AudioCodec;
 pub use acacia_audio_core::clip::AudioCue;
 pub use acacia_audio_core::clip::AudioSampleLoop;
 pub use acacia_audio_core::clip::AudioWaveform;
+pub use acacia_audio_core::clip::RuntimeAudioClip;
 pub use acacia_audio_device::Audio;
 pub use acacia_audio_device::AudioBankAsset;
 pub use acacia_audio_device::AudioBankLease;

@@ -21,7 +21,8 @@ internal sealed class AudioPlayScope : IDisposable
     private AudioConcurrencyPins? _concurrency;
     private AudioMixMatrixPins? _mixMatrix;
     private AudioAmbisonicPins? _ambisonic;
-    private AudioSchedule? _schedule;
+    private AudioScheduledTime? _at;
+    private MusicalTime? _schedule;
     internal FfiAudioPlayOptions Value { get; private set; }
     internal IntPtr SpatializerName { get; private set; }
     internal uint SpatializerLength { get; private set; }
@@ -48,9 +49,10 @@ internal sealed class AudioPlayScope : IDisposable
             AudioScheduledTime? at = options.StartAt;
             if (options.Quantize is { } grid && grid != Quantization.Immediate)
             {
-                _schedule = AudioClock.ScheduleQuantized(grid);
-                at = _schedule.Time;
+                at = AudioClock.ScheduleQuantized(grid);
+                _schedule = ((AudioScheduledTime.Musical)at).Time;
             }
+            _at = at;
             Value = FfiAudioPlayOptions.From(
                 options with
                 {
@@ -113,8 +115,9 @@ internal sealed class AudioPlayScope : IDisposable
         MarkerCount = 0;
         AttenuationCurve = IntPtr.Zero;
         AttenuationCurveCount = 0;
-        AudioSchedule? retained = _schedule;
+        GC.KeepAlive(_at);
+        _at = null;
+        _schedule?.Dispose();
         _schedule = null;
-        retained?.Dispose();
     }
 }

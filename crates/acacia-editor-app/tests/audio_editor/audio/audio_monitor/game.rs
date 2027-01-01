@@ -1,6 +1,7 @@
 //! The running window's hands, and a game for it to read: real audio and a real
 //! remote inspection server, polled deterministically as its frames would.
 
+use acacia_audio::engine::AudioClipInternal;
 use std::cell::RefCell;
 use std::f32::consts::PI;
 use std::path::{Path, PathBuf};

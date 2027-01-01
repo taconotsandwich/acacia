@@ -43,7 +43,7 @@ public class AudioSourceGraphPlaybackTests
     public void PreparationRetainsClipsAndExposesTheCompiledInterface()
     {
         using var memory = AudioMemory.Create();
-        using var clip = AudioClipAsset.Generated(AudioWaveform.Sine, 440, 0.01, 48000);
+        using var clip = RuntimeAudioClip.Generated(AudioWaveform.Sine, 440, 0.01, 48000);
         var clips = new Dictionary<string, AudioClipAsset> { ["tone"] = clip.Asset };
         var limits = new AudioSourceGraphOptions { TailSeconds = 0.25f, ControlCapacity = 16 };
         using var graph = Definition().Prepare(memory, 48000, limits, clips);

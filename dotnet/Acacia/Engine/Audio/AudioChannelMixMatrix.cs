@@ -10,8 +10,10 @@ public sealed class AudioChannelMixMatrix
     public AudioChannelMixMatrix(int inputChannels, int outputChannels, ReadOnlySpan<float> gains)
     {
         bool valid =
-            inputChannels is >= 1 and <= AudioSpeakerLayout.MaxChannels
-            && outputChannels is >= 1 and <= AudioSpeakerLayout.MaxChannels
+            inputChannels >= 1
+            && inputChannels <= AudioSpeakerLayout.MaxChannels
+            && outputChannels >= 1
+            && outputChannels <= AudioSpeakerLayout.MaxChannels
             && gains.Length == inputChannels * outputChannels;
         foreach (float gain in gains)
             valid &= float.IsFinite(gain);

@@ -1,6 +1,6 @@
 use acacia_app::App;
 use acacia_audio::{
-    Audio, AudioClip, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioRenderState, AudioWaveform,
+    Audio, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioRenderState, AudioWaveform, RuntimeAudioClip,
     engine::AudioState,
 };
 use acacia_audio_core::engine::RawId as _;
@@ -37,7 +37,7 @@ fn native_voice_state_and_retained_monitor_follow_virtual_promotion() {
         ..Default::default()
     });
     app.add_plugin(AudioPlugin::without_output());
-    let clip = AudioClip::generated(AudioWaveform::Sine, 440.0, 1.0, 48_000);
+    let clip = RuntimeAudioClip::generated(AudioWaveform::Sine, 440.0, 1.0, 48_000).unwrap();
     let mut audio = app.world.resource_mut::<Audio>();
     let audio = AudioState::of_mut(&mut audio);
     let low = audio
@@ -85,7 +85,7 @@ fn retained_monitors_keep_final_progress_and_markers_after_reconciliation() {
     app.add_plugin(AssetLoaderPlugin);
     app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
-    let clip = AudioClip::generated(AudioWaveform::Sine, 440.0, 0.002, 48_000);
+    let clip = RuntimeAudioClip::generated(AudioWaveform::Sine, 440.0, 0.002, 48_000).unwrap();
     let voice = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &clip,
@@ -150,7 +150,7 @@ fn retained_monitors_keep_final_progress_and_markers_after_reconciliation() {
 #[test]
 fn retained_monitor_reports_shutdown_and_rejects_missing_resources() {
     let (mut world, _rx) = super::support::voice_world();
-    let clip = AudioClip::generated(AudioWaveform::Sine, 440.0, 1.0, 48_000);
+    let clip = RuntimeAudioClip::generated(AudioWaveform::Sine, 440.0, 1.0, 48_000).unwrap();
     let voice = AudioState::of_mut(&mut world.resource_mut::<Audio>())
         .play(&clip, &AudioPlayOptions::default())
         .unwrap();

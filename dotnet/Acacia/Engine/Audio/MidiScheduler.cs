@@ -45,10 +45,11 @@ public sealed unsafe class MidiScheduler : IDisposable
     }
 
     public MidiScheduleId Schedule(ulong sample, MidiMessage message) =>
-        Schedule(AudioScheduledTime.AtSample(sample), message);
+        Schedule(new AudioScheduledTime.DspSample(sample), message);
 
     public MidiScheduleId Schedule(AudioScheduledTime at, MidiMessage message)
     {
+        ArgumentNullException.ThrowIfNull(at);
         ArgumentNullException.ThrowIfNull(message);
         lock (_gate)
         {
@@ -66,6 +67,7 @@ public sealed unsafe class MidiScheduler : IDisposable
                     ),
                     "MIDI scheduling failed"
                 );
+            GC.KeepAlive(at);
             return new(id);
         }
     }

@@ -4,6 +4,7 @@ use acacia_audio::{
     MidiEnvelope, MidiInstrument, MidiMessage, MidiRegion, MidiSampleBank, MidiSampleLoop, MidiSampleOptions,
     MidiSamplerOptions, engine::AudioState,
 };
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_loader::AssetLoaderPlugin;
 use std::time::{Duration, Instant};

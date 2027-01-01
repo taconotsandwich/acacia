@@ -6,6 +6,7 @@ use super::*;
 use crate::conversions::IntoFfi;
 use acacia_audio_clock::AudioClock;
 use acacia_audio_clock::AudioClockInternal as _;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioError, AudioInputPermission};
 use acacia_audio_io::{AudioInput, AudioInputSession, AudioInputSessionId};
 use std::ptr::{null, null_mut};
@@ -177,7 +178,7 @@ pub(super) fn capturing_world(channels: u16) -> (World, CaptureWriter, u64) {
     let session = AudioInputSession::with_capture(reader, format(RATE, channels, RATE, channels)).unwrap();
     let mut input = AudioInput::default();
     acacia_audio_io::engine::track_input_session(&mut input, &session);
-    let session = acacia_audio_io::engine::retain_managed_input(&mut input, session).0;
+    let session = acacia_audio_io::engine::retain_managed_input(&mut input, session).raw();
     let mut world = World::new();
     world.insert_resource(input);
     (world, writer, session)
@@ -185,7 +186,10 @@ pub(super) fn capturing_world(channels: u16) -> (World, CaptureWriter, u64) {
 
 /// What the managed session behind `session` reports, read in the world.
 fn session_in<T>(world: &World, session: u64, read: impl FnOnce(&AudioInputSession) -> T) -> T {
-    read(acacia_audio_io::engine::managed_input(&world.resource::<AudioInput>(), AudioInputSessionId(session)).unwrap())
+    read(
+        acacia_audio_io::engine::managed_input(&world.resource::<AudioInput>(), AudioInputSessionId::from_raw(session))
+            .unwrap(),
+    )
 }
 
 #[test]

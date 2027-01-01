@@ -1,4 +1,6 @@
 use acacia_app::App;
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::engine::RawId as _;
 
 use acacia_audio_device::{AudioBankAsset, AudioBanks};
 use acacia_audio_event_model::schema::AudioLanguageVariants;
@@ -152,7 +154,7 @@ fn a_document_naming_nothing_resident_fails_rather_than_falling_through_to_the_s
     let bank = banks.create("bank").unwrap();
     let (absent, asset) = document_of(&AssetId::new().to_string());
     banks.insert(bank, "absent", asset).unwrap();
-    let (unknown, asset) = document_of(&format!("bank:{}/missing", bank.0));
+    let (unknown, asset) = document_of(&format!("bank:{}/missing", bank.raw()));
     banks.insert(bank, "unknown", asset).unwrap();
 
     let error = banks.resolve::<AudioClip>(&absent.to_string()).unwrap().unwrap_err();

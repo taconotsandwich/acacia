@@ -1,27 +1,37 @@
 namespace Acacia.Engine.Audio;
 
-/// <summary>An absolute DSP sample or a retained musical boundary.</summary>
-public readonly record struct AudioScheduledTime
+/// <summary>An absolute sample or a retained position on a musical clock.</summary>
+public abstract record AudioScheduledTime
 {
-    private readonly ulong _sample;
-    private readonly AudioSchedule? _schedule;
+    private AudioScheduledTime() { }
 
-    private AudioScheduledTime(ulong sample, AudioSchedule? schedule)
+    /// <summary>A sample of the mixer's clock, which no tempo change moves.</summary>
+    public sealed record DspSample(ulong Sample) : AudioScheduledTime;
+
+    /// <summary>A position that follows tempo changes until it is rendered.</summary>
+    public sealed record Musical(MusicalTime Time) : AudioScheduledTime;
+
+    /// <summary>
+    /// Last deadline the renderer accepted. A queued tempo change shows once the
+    /// renderer takes it, before its next block.
+    /// </summary>
+    public unsafe ulong GetDspSample()
     {
-        _sample = sample;
-        _schedule = schedule;
+        if (this is DspSample at)
+            return at.Sample;
+        MusicalTime time = ((Musical)this).Time;
+        ulong sample;
+        StatusCode status = NativeMethods.acacia_audio_schedule_read(time.Handle, (IntPtr)(&sample));
+        GC.KeepAlive(time);
+        AudioInterop.Check(status, "Audio schedule read failed");
+        return sample;
     }
 
-    public static AudioScheduledTime AtSample(ulong sample) => new(sample, null);
-
-    public static AudioScheduledTime AtBeat(AudioSchedule schedule)
-    {
-        ArgumentNullException.ThrowIfNull(schedule);
-        return new(0, schedule);
-    }
-
-    public bool IsMusical => _schedule is not null;
-    public ulong DspSample => _schedule?.DspSample ?? _sample;
-
-    internal (byte Kind, ulong Value) Native => _schedule is null ? ((byte)0, _sample) : ((byte)1, _schedule.Handle);
+    internal (byte Kind, ulong Value) Native =>
+        this switch
+        {
+            DspSample at => (0, at.Sample),
+            Musical musical => (1, musical.Time.Handle),
+            _ => throw new InvalidOperationException("The scheduled time has no native form."),
+        };
 }

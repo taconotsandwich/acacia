@@ -8,6 +8,7 @@ use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioWaveform;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_effects::CurveShape;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::AudioGraphReplacementState;

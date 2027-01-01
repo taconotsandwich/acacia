@@ -1,8 +1,8 @@
 use crate::{AudioRoute, PlaybackSession, SessionUpdate, VideoClip, VideoEventKind, VideoReadiness};
 use acacia_app::App;
 use acacia_audio::{
-    Audio, AudioClip, AudioClock, AudioFade, AudioPlayOptions, AudioPlugin, AudioTimeStretchOptions, AudioWaveform,
-    engine::AudioState,
+    Audio, AudioClock, AudioFade, AudioPlayOptions, AudioPlugin, AudioTimeStretchOptions, AudioWaveform,
+    RuntimeAudioClip, engine::AudioState,
 };
 use acacia_core::AssetId;
 use acacia_loader::AssetLoaderPlugin;
@@ -69,7 +69,7 @@ fn run_checked(media: &[Vec<u8>], cycles: usize, paced: bool) {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
     app.add_plugin(AudioPlugin::without_output());
-    let tone = AudioClip::generated(AudioWaveform::Sine, 220.0, 2.0, RATE);
+    let tone = RuntimeAudioClip::generated(AudioWaveform::Sine, 220.0, 2.0, RATE).unwrap();
     let voices: Vec<_> = (0..4)
         .map(|index| {
             AudioState::of_mut(&mut app.world.resource_mut::<Audio>())

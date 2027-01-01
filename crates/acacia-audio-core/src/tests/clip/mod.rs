@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::AudioClipInternal;
 use std::sync::Arc;
 
 #[test]
@@ -8,10 +9,10 @@ fn assigning_speaker_layout_shares_audio_but_keeps_metadata_independent() {
         clip.speaker_layout().unwrap(),
         crate::AudioSpeakerLayout::discrete(6).unwrap()
     );
-    let mut assigned = clip
-        .clone()
-        .with_speaker_layout(crate::AudioSpeakerLayout::surround_5_1())
-        .unwrap();
+    let mut assigned = AudioClip::from(
+        clip.with_speaker_layout(crate::AudioSpeakerLayout::surround_5_1())
+            .unwrap(),
+    );
     assert_eq!(
         assigned.speaker_layout().unwrap(),
         crate::AudioSpeakerLayout::surround_5_1()
@@ -22,11 +23,7 @@ fn assigning_speaker_layout_shares_audio_but_keeps_metadata_independent() {
     };
     assert!(Arc::ptr_eq(original, shared));
     assert!(!Arc::ptr_eq(&clip.metadata, &assigned.metadata));
-    assert!(
-        clip.clone()
-            .with_speaker_layout(crate::AudioSpeakerLayout::stereo())
-            .is_err()
-    );
+    assert!(clip.with_speaker_layout(crate::AudioSpeakerLayout::stereo()).is_err());
     assigned.channels = 2;
     assert!(assigned.speaker_layout().is_err());
 }

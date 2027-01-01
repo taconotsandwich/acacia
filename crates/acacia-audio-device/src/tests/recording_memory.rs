@@ -1,4 +1,5 @@
 use acacia_audio_analysis::AudioAnalyzer;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioClip, AudioError};
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};

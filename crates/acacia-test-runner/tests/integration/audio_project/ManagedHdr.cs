@@ -13,7 +13,7 @@ public sealed class ManagedHdr
         // A voice at full volume sits 12 dB over this window, and a ratio of
         // four holds 9 dB of that. The level comes from the voice's controls.
         float held = Level * MathF.Pow(10f, -9f / 20f);
-        using var clip = AudioClipAsset.Buffered(Enumerable.Repeat(Level, 1024).ToArray(), channels: 1);
+        using var clip = RuntimeAudioClip.Buffered(Enumerable.Repeat(Level, 1024).ToArray(), channels: 1);
         AudioBus master = AudioMixer.MasterBus;
         AudioVoice voice = Audio.Play(clip.Asset, new AudioPlayOptions {
             Looping = true, MixMatrix = new AudioChannelMixMatrix(1, 2, [1f, 1f]),

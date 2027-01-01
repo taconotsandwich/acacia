@@ -1,5 +1,6 @@
 use crate::*;
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::AudioClipInternal;
 
 use acacia_audio_core::{AudioError, clip::AudioClip};
 #[cfg(feature = "dimension-3d")]

@@ -1,6 +1,7 @@
 use acacia_audio_core::channels::AudioChannelMixMatrix;
 use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::source_graph::AudioSourceGraphDefinition;
 use acacia_audio_device::source_graph::SourceGraphNodeKind;

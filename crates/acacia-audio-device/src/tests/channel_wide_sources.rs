@@ -2,6 +2,7 @@ use crate::AudioState;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioVoiceId, PreparedResampleHistory};
 use acacia_audio_mixer::command::VoiceStart;

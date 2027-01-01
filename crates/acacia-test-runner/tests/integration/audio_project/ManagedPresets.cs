@@ -7,7 +7,7 @@ internal static class ManagedPresets
     internal static async Task Check(TestContext test, AudioVoice voice)
     {
         AudioBank bank = AudioBanks.Create("managed-presets");
-        using var impulse = AudioClipAsset.Buffered([0.25f], channels: 1);
+        using var impulse = RuntimeAudioClip.Buffered([0.25f], channels: 1);
         try {
             voice.ApplyPreset(new AudioPreset {
                 Effects = [new AudioEffectPreset(AudioEffectKind.Gain) {
@@ -62,7 +62,7 @@ internal static class ManagedPresets
 
     private static async Task InitialPlayback(TestContext test, AudioVoice background, string key)
     {
-        using var clip = AudioClipAsset.Buffered([0.125f, -0.25f]);
+        using var clip = RuntimeAudioClip.Buffered([0.125f, -0.25f]);
         background.Pause();
         AudioVoice? voice = null;
         try {

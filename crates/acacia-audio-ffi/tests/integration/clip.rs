@@ -1,4 +1,5 @@
-use acacia_audio::{AudioClip, AudioClipData, AudioCommand, AudioWaveform};
+use acacia_audio::{AudioClip, AudioClipData, AudioCommand, AudioWaveform, RuntimeAudioClip};
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_ffi::acacia_audio_clip_generated;
 use acacia_audio_ffi::conversions::{FromFfi, IntoFfi};
 use acacia_ffi_abi::Out;
@@ -100,7 +101,7 @@ fn clip_metadata_roundtrips_and_rejects_invalid_reads_without_overwriting_output
     use acacia_scripting_core::assets::alloc_asset_handle;
 
     use super::support::kept;
-    let mut clip = AudioClip::generated(AudioWaveform::Sine, 440.0, 1.0, 48000);
+    let mut clip = AudioClip::from(RuntimeAudioClip::generated(AudioWaveform::Sine, 440.0, 1.0, 48000).unwrap());
     *acacia_audio_core::engine::clip_metadata_mut(&mut clip) = std::sync::Arc::new(AudioClipMetadata {
         ambisonic_format: None,
         speaker_layout: None,
@@ -211,7 +212,7 @@ fn generated_clips_use_owned_asset_handles_and_remain_playable_after_release() {
         );
         assert_eq!((clip.frames, clip.channels, clip.sample_rate), (48, 1, 48_000));
         assert_eq!(clip.duration, 0.001);
-        let expected = AudioClip::generated(waveform, 440.0, 0.001, 48_000);
+        let expected = RuntimeAudioClip::generated(waveform, 440.0, 0.001, 48_000).unwrap();
         let (AudioClipData::Buffer(actual), AudioClipData::Buffer(expected)) = (
             acacia_audio::engine::clip_data(&clip),
             acacia_audio::engine::clip_data(&expected),

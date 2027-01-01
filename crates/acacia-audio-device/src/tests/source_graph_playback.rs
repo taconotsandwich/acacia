@@ -1,4 +1,5 @@
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{AudioError, clip::AudioClip};
 use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 

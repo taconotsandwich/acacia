@@ -5,6 +5,7 @@ use crate::playback::SourceGraphInternal as _;
 use crate::{AudioGraphPin, AudioSourceGraphOptions};
 use acacia_audio_capture_api::ReplayFailure;
 use acacia_audio_core::AudioMemory;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_voice::voice::granular::AudioGranularOptions;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 

@@ -13,6 +13,7 @@ use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_midi::bank::MidiArticulation;
 use acacia_audio_midi::bank::MidiEnvelope;
 use acacia_audio_midi::bank::MidiInstrument;

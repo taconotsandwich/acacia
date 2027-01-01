@@ -61,14 +61,10 @@ pub extern "C" fn acacia_audio_clip_with_ambisonic_format(
                 return value::invalid("ambisonic format must be -1 (ordinary), 0 (Ambix), or 1 (FuMa)");
             }
         };
-        let result = resolve_audio_clip_handle(handle).and_then(|clip| {
-            clip.as_ref()
-                .clone()
-                .with_ambisonic_format(format)
-                .map_err(status_from_audio_error)
-        });
+        let result = resolve_audio_clip_handle(handle)
+            .and_then(|clip| clip.with_ambisonic_format(format).map_err(status_from_audio_error));
         match result {
-            Ok(clip) => super::clip::publish_audio_clip(clip, out_id, out_handle),
+            Ok(clip) => super::clip::publish_audio_clip(clip.into(), out_id, out_handle),
             Err(status) => status,
         }
     })
@@ -110,14 +106,10 @@ pub extern "C" fn acacia_audio_clip_with_speaker_layout(
             Ok(layout) => layout,
             Err(status) => return status,
         };
-        let result = resolve_audio_clip_handle(handle).and_then(|clip| {
-            clip.as_ref()
-                .clone()
-                .with_speaker_layout(layout)
-                .map_err(status_from_audio_error)
-        });
+        let result = resolve_audio_clip_handle(handle)
+            .and_then(|clip| clip.with_speaker_layout(layout).map_err(status_from_audio_error));
         match result {
-            Ok(clip) => super::clip::publish_audio_clip(clip, out_id, out_handle),
+            Ok(clip) => super::clip::publish_audio_clip(clip.into(), out_id, out_handle),
             Err(status) => status,
         }
     })

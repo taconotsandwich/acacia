@@ -172,7 +172,7 @@ public class AudioApiTests
         Assert.Throws<InvalidOperationException>(() => voice.Looping);
         Assert.Throws<InvalidOperationException>(() => voice.Looping = true);
         Assert.Throws<InvalidOperationException>(() =>
-            voice.StopAt(AudioScheduledTime.AtSample(0), AudioFade.Immediate)
+            voice.StopAt(new AudioScheduledTime.DspSample(0), AudioFade.Immediate)
         );
     }
 
@@ -195,10 +195,10 @@ public class AudioApiTests
             voice.LoopRegion = new AudioLoopRegion(100, 100)
         );
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
-            voice.StopAt(AudioScheduledTime.AtSample(0), new AudioFade { Seconds = float.NaN })
+            voice.StopAt(new AudioScheduledTime.DspSample(0), new AudioFade { Seconds = float.NaN })
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            voice.StopAt(AudioScheduledTime.AtSample(0), new AudioFade { Shape = (CurveShape)9 })
+            voice.StopAt(new AudioScheduledTime.DspSample(0), new AudioFade { Shape = (CurveShape)9 })
         );
     }
 
@@ -213,7 +213,7 @@ public class AudioApiTests
         Assert.Throws<InvalidOperationException>(() => voice.LoopRegion = new AudioLoopRegion(0, 10));
         Assert.Throws<InvalidOperationException>(() => voice.Looping);
         Assert.Throws<InvalidOperationException>(() =>
-            voice.StopAt(AudioScheduledTime.AtSample(48_000), AudioFade.Linear(0.1f))
+            voice.StopAt(new AudioScheduledTime.DspSample(48_000), AudioFade.Linear(0.1f))
         );
     }
 
@@ -620,14 +620,14 @@ public class AudioApiTests
     {
         foreach (ulong sample in new ulong[] { 0, (1UL << 40) + 123 })
         {
-            var ffi = FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = AudioScheduledTime.AtSample(sample) });
+            var ffi = FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = new AudioScheduledTime.DspSample(sample) });
             Assert.Equal(1u << 11, ffi.Flags);
             Assert.Equal(sample, ffi.StartSample);
         }
         Assert.Equal(72, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.StartSample)).ToInt32());
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             FfiAudioPlayOptions.From(
-                new AudioPlayOptions { StartAt = AudioScheduledTime.AtSample(0), Quantize = Quantization.NextBeat }
+                new AudioPlayOptions { StartAt = new AudioScheduledTime.DspSample(0), Quantize = Quantization.NextBeat }
             )
         );
         Assert.Throws<ArgumentOutOfRangeException>(() => Quantization.NextBeatMultiple(0));

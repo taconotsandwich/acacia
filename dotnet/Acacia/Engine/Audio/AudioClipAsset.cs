@@ -45,7 +45,11 @@ public sealed partial class AudioClipAsset
         }
     }
 
-    public unsafe AssetHandle<AudioClipAsset> WithAmbisonicFormat(AudioAmbisonicFormat? format)
+    /// <summary>
+    /// A clip of the same samples whose four channels are a soundfield, or plain
+    /// channels again when <paramref name="format"/> is null.
+    /// </summary>
+    public unsafe RuntimeAudioClip WithAmbisonicFormat(AudioAmbisonicFormat? format)
     {
         if (format is { } value)
             EnumGuards.ThrowIfUndefined(value, nameof(format));
@@ -60,35 +64,7 @@ public sealed partial class AudioClipAsset
             ),
             "Audio soundfield format assignment failed"
         );
-        return FromNative(id, handle);
-    }
-
-    public static unsafe AssetHandle<AudioClipAsset> Buffered(
-        ReadOnlySpan<float> samples,
-        uint sampleRate = 48_000,
-        ushort channels = 2
-    )
-    {
-        ArgumentOutOfRangeException.ThrowIfZero(sampleRate);
-        if (channels is 0 or > 64)
-            throw new ArgumentOutOfRangeException(nameof(channels));
-        if (samples.Length % channels != 0)
-            throw new ArgumentException("PCM must contain complete interleaved frames.", nameof(samples));
-        byte* id = stackalloc byte[16];
-        ulong handle;
-        fixed (float* data = samples)
-            AudioInterop.Check(
-                NativeMethods.acacia_audio_clip_buffered(
-                    (IntPtr)data,
-                    (uint)samples.Length,
-                    sampleRate,
-                    channels,
-                    (IntPtr)id,
-                    (IntPtr)(&handle)
-                ),
-                "Buffered audio clip creation failed"
-            );
-        return FromNative(id, handle);
+        return RuntimeAudioClip.FromNative(id, handle);
     }
 
     public unsafe AudioSpeakerLayout SpeakerLayout
@@ -104,7 +80,8 @@ public sealed partial class AudioClipAsset
         }
     }
 
-    public unsafe AssetHandle<AudioClipAsset> WithSpeakerLayout(AudioSpeakerLayout layout)
+    /// <summary>A clip of the same samples whose channels feed the speakers of <paramref name="layout"/>.</summary>
+    public unsafe RuntimeAudioClip WithSpeakerLayout(AudioSpeakerLayout layout)
     {
         ArgumentNullException.ThrowIfNull(layout);
         FfiAudioSpeakerLayout value = layout.ToNative();
@@ -119,7 +96,7 @@ public sealed partial class AudioClipAsset
             ),
             "Audio clip layout assignment failed"
         );
-        return FromNative(id, handle);
+        return RuntimeAudioClip.FromNative(id, handle);
     }
 
     public unsafe AudioCue[] Cues
@@ -168,34 +145,6 @@ public sealed partial class AudioClipAsset
             }
             return loops;
         }
-    }
-
-    public static unsafe AssetHandle<AudioClipAsset> Generated(
-        AudioWaveform waveform,
-        double hz,
-        double seconds,
-        int sampleRate = 48_000
-    )
-    {
-        EnumGuards.ThrowIfUndefined(waveform, nameof(waveform));
-        AudioGuards.RequireNonNegative(hz, nameof(hz));
-        AudioGuards.RequireNonNegative(seconds, nameof(seconds));
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
-
-        byte* idBytes = stackalloc byte[16];
-        ulong handle;
-        AudioInterop.Check(
-            NativeMethods.acacia_audio_clip_generated(
-                (byte)waveform,
-                hz,
-                seconds,
-                (uint)sampleRate,
-                (IntPtr)idBytes,
-                (IntPtr)(&handle)
-            ),
-            "Audio clip generation failed"
-        );
-        return FromNative(idBytes, handle);
     }
 
     internal static unsafe AssetHandle<AudioClipAsset> FromNative(byte* idBytes, ulong handle)

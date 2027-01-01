@@ -6,7 +6,6 @@ use acacia_scripting_core::{StatusCode, error_buffer::set_last_error, ffi::acces
 use crate::device::voice::with_audio_state_mut;
 use crate::events::status_from_audio_error;
 use crate::{conversions::channels, value};
-use acacia_audio_analysis::AudioEnvelopeOptions;
 use acacia_audio_core::{AudioChannelMixMatrix, AudioError};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::{
@@ -86,8 +85,15 @@ pub unsafe extern "C" fn acacia_audio_output_open_secondary(
 /// `name` must point to `name_len` readable UTF-8 bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_output_close_secondary(name: *const u8, name_len: i32) -> StatusCode {
+pub unsafe extern "C" fn acacia_audio_output_close_secondary(
+    name: *const u8,
+    name_len: i32,
+    closed: Out<'_, u8>,
+) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        if closed.is_null() {
+            return report("closed", ArgError::Null { len: None });
+        }
         // SAFETY: the caller passes `name` as readable for `name_len` bytes, as
         // this export's contract states.
         let name = match value::name("name", unsafe { abi::utf8(name, name_len) }) {
@@ -95,14 +101,8 @@ pub unsafe extern "C" fn acacia_audio_output_close_secondary(name: *const u8, na
             Err(status) => return status,
         };
         with_audio_state_mut(|state| {
-            if state.close_secondary_output(name) {
-                Ok(())
-            } else {
-                Err(AudioError::InvalidParameter {
-                    name: "name",
-                    reason: "no secondary output has this name",
-                })
-            }
+            closed.write(u8::from(state.close_secondary_output(name)));
+            Ok(())
         })
     })
 }
@@ -221,6 +221,8 @@ pub unsafe extern "C" fn acacia_audio_output_start_haptic(
     high_gain: f32,
     attack_ms: f32,
     release_ms: f32,
+    hop_size: u32,
+    mode: u8,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `bus` as readable for `bus_len` bytes, as
@@ -229,24 +231,31 @@ pub unsafe extern "C" fn acacia_audio_output_start_haptic(
             Ok(bus) => bus,
             Err(status) => return status,
         };
-        let envelope = AudioEnvelopeOptions {
-            attack_ms,
-            release_ms,
-            ..Default::default()
+        let envelope = match crate::device::envelope::options(attack_ms, release_ms, hop_size, mode) {
+            Ok(envelope) => envelope,
+            Err(status) => return status,
         };
         with_state_and_mixer(|state, mixer| state.start_haptic_bus(mixer, bus, device, low_gain, high_gain, &envelope))
     })
 }
 
-/// Stop driving from a bus. The next drive stops the device.
+/// Stop driving from a bus, writing whether it drove a device. The next drive
+/// stops the device.
 ///
 /// # Safety
 ///
 /// `bus` must point to `bus_len` readable UTF-8 bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_output_stop_haptic(bus: *const u8, bus_len: i32) -> StatusCode {
+pub unsafe extern "C" fn acacia_audio_output_stop_haptic(
+    bus: *const u8,
+    bus_len: i32,
+    stopped: Out<'_, u8>,
+) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        if stopped.is_null() {
+            return report("stopped", ArgError::Null { len: None });
+        }
         // SAFETY: the caller passes `bus` as readable for `bus_len` bytes, as
         // this export's contract states.
         let bus = match value::name("bus", unsafe { abi::utf8(bus, bus_len) }) {
@@ -254,14 +263,8 @@ pub unsafe extern "C" fn acacia_audio_output_stop_haptic(bus: *const u8, bus_len
             Err(status) => return status,
         };
         with_state_and_mixer(|state, mixer| {
-            if state.stop_haptic_bus(mixer, bus)? {
-                Ok(())
-            } else {
-                Err(AudioError::InvalidParameter {
-                    name: "bus",
-                    reason: "no haptic row drives from this bus",
-                })
-            }
+            stopped.write(u8::from(state.stop_haptic_bus(mixer, bus)?));
+            Ok(())
         })
     })
 }

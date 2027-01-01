@@ -4,6 +4,7 @@ use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_clock::{AudioScheduledTime, Quantization};
 use acacia_audio_core::AudioRenderState;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{AudioError, AudioMemoryCategory, AudioVoiceId, clip::AudioClip};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;

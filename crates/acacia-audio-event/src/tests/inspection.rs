@@ -1,5 +1,7 @@
 use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::AudioClipInternal;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioBusId, clip::AudioClip};
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
@@ -104,7 +106,7 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
     assert_eq!(snapshot.bank_assets.len(), 2);
     assert_eq!(snapshot.bank_assets[0].id, clip_id);
     assert_eq!(snapshot.bank_assets[0].kind, AudioBankAssetKind::Clip);
-    assert_eq!(snapshot.bank_assets[0].reference, format!("bank:{}/café", bank.0));
+    assert_eq!(snapshot.bank_assets[0].reference, format!("bank:{}/café", bank.raw()));
     assert_eq!(snapshot.bank_assets[1].id, graph_id);
     assert_eq!(snapshot.bank_assets[1].kind, AudioBankAssetKind::SourceGraph);
     assert!(

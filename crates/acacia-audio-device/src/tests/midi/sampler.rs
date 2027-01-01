@@ -1,5 +1,6 @@
 use acacia_audio_core::AudioClip;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::engine::AudioClipInternal;
 #[cfg(test)]
 use acacia_audio_midi::bank::MidiSampleBank;
 #[cfg(test)]

@@ -3,6 +3,7 @@
 //! saved. Then the documents are closed and opened again.
 
 use acacia_audio::engine::AudioBanksInternal as _;
+use acacia_audio::engine::RawId as _;
 use acacia_audio::engine::Validate;
 use std::f32::consts::FRAC_1_SQRT_2;
 
@@ -150,7 +151,7 @@ fn heard_from_the_yard(flow: &Flow, wall: Option<&AudioSurfaceMaterialDefinition
             )
             .unwrap();
     }
-    let wall_material = wall.map(|_| format!("bank:{}/wall", stage.bank.0));
+    let wall_material = wall.map(|_| format!("bank:{}/wall", stage.bank.raw()));
     let world = &mut stage.app.world;
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     let mut place = |at: [f32; 3]| {

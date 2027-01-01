@@ -404,7 +404,7 @@ impl EngineQueueNotice for AudioInputDeviceLost {
     fn publish(&self, queue: &mut EngineEventQueue) -> bool {
         queue
             .push(EventDraft {
-                source_id: self.session.0,
+                source_id: self.session.raw(),
                 ..EventDraft::new(EventId::AUDIO_INPUT_DEVICE_LOST, EventPhase::End)
             })
             .is_some()

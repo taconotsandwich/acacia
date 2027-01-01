@@ -185,7 +185,7 @@ internal static class AudioGuards
         if (options.Spatializer is { } spatializer)
             RequireSpatializer(spatializer);
         RequireParameter(
-            !(options.StartAt.HasValue && options.Quantize.HasValue),
+            !(options.StartAt is not null && options.Quantize.HasValue),
             "quantize",
             "cannot combine start_at and quantize"
         );
@@ -206,6 +206,18 @@ internal static class AudioGuards
         RequireFade(options.FadeIn, $"{name}.{nameof(AudioPlayOptions.FadeIn)}");
         if (options.Attenuation is { } attenuation)
             RequireAttenuation(attenuation, $"{name}.{nameof(AudioPlayOptions.Attenuation)}");
+    }
+
+    internal static void RequireEnvelope(AudioEnvelopeOptions options, string name)
+    {
+        RequireParameter(
+            options.AttackMs is >= 0f and <= 60000f
+                && options.ReleaseMs is >= 0f and <= 60000f
+                && options.HopSize is >= 1 and <= 65536,
+            "envelope",
+            "attack/release must be finite in 0..=60000 ms, hop size in 1..=65536, and sample rate positive"
+        );
+        EnumGuards.ThrowIfUndefined(options.Mode, name);
     }
 
     /// <summary>Refuses a name no spatializer is registered under: an empty or overlong one.</summary>

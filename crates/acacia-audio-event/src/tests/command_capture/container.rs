@@ -8,6 +8,7 @@ use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::command_capture::{AudioCommandCaptureLog, AudioCommandReplay};

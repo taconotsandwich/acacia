@@ -80,7 +80,7 @@ public sealed unsafe class AudioRecording : IDisposable
             "Recording finish failed"
         );
         Interlocked.Exchange(ref _disposed, 1);
-        return new(AudioClipAsset.FromNative(id, handle), AudioRecordingStatus.FromNative(status));
+        return new(RuntimeAudioClip.FromNative(id, handle), AudioRecordingStatus.FromNative(status));
     }
 
     public void Dispose()

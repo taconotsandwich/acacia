@@ -1,5 +1,6 @@
 use acacia_app::App;
 use acacia_audio_clock::AudioClockInternal as _;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::engine::RawId as _;
 use acacia_loader::AssetLoaderPlugin;
 

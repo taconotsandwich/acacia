@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::AudioClipInternal;
 
 fn clip(samples: Vec<f32>) -> AudioClip {
     let frames = samples.len() as u64;

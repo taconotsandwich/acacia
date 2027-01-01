@@ -1,6 +1,7 @@
 //! The music panels, proved on the text they save.
 
 use acacia_audio::engine::AudioBanksInternal as _;
+use acacia_audio::engine::RawId as _;
 use acacia_audio::engine::Validate;
 #[path = "music/matrix.rs"]
 mod matrix;
@@ -129,7 +130,7 @@ impl Stage {
                 },
             )
             .unwrap();
-        format!("bank:{}/{name}", self.bank.0)
+        format!("bank:{}/{name}", self.bank.raw())
     }
 
     pub(super) fn events(&mut self) -> impl std::ops::DerefMut<Target = AudioEvents> + '_ {

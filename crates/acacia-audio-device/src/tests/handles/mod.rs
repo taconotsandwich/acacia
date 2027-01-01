@@ -1,6 +1,7 @@
 //! What a script gets from the sound handles: the calls engine code makes with
 //! the id, and an error where the handle names nothing.
 
+use acacia_audio_core::engine::AudioClipInternal;
 use std::sync::Arc;
 
 use acacia_audio_clock::{AudioFade, AudioSendTap};

@@ -1,5 +1,6 @@
 //! Fixed CPU work for the profiler's largest physical voice population.
 
+use acacia_audio::engine::AudioClipInternal;
 use std::{hint::black_box, sync::Arc, time::Instant};
 
 use acacia_app::App;

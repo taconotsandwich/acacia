@@ -6,9 +6,9 @@ namespace Acacia.Engine.Audio;
 /// </summary>
 public sealed class AudioLoudnessHistogram
 {
-    public const float MinLufs = -70f;
-    public const float BinWidthLu = 0.1f;
-    public const int BinCount = 1000;
+    public static float MinLufs => -70f;
+    public static float BinWidthLu => 0.1f;
+    public static int BinCount => 1000;
     public AudioLoudnessSnapshot Snapshot { get; internal set; }
     public ulong[] Counts { get; internal set; } = [];
 

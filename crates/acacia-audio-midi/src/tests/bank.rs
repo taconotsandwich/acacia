@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::AudioClipInternal;
 
 #[cfg(feature = "wav")]
 #[path = "dls.rs"]

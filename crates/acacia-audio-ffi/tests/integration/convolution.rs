@@ -2,6 +2,7 @@ use acacia_audio::{
     Audio, AudioBusId, AudioClip, AudioCommand, AudioEffectConfig, AudioMixer, AudioMixerSettings, AudioPlayOptions,
     AudioSpeakerLayout, engine::AudioState,
 };
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_ffi::conversions::IntoFfi;
 use acacia_audio_ffi::{acacia_audio_effect_get_load_state, acacia_audio_effect_set_impulse_response};
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
@@ -32,9 +33,11 @@ fn wide_impulses_cross_the_abi_and_outlive_the_clip_handle() {
             };
             let (mut world, receiver) = super::support::audio_world_with_config(config);
             let samples: Vec<_> = (0..channels).map(|channel| (channel + 1) as f32 * 0.01).collect();
-            let clip = AudioClip::buffered(samples.clone().into(), 48_000, channels as u16, 1, 1.0 / 48_000.0)
-                .with_speaker_layout(source.clone())
-                .unwrap();
+            let clip: AudioClip =
+                AudioClip::buffered(samples.clone().into(), 48_000, channels as u16, 1, 1.0 / 48_000.0)
+                    .with_speaker_layout(source.clone())
+                    .unwrap()
+                    .into();
             let voice = AudioState::of_mut(&mut world.resource_mut::<Audio>())
                 .play(&clip, &AudioPlayOptions::default())
                 .unwrap();

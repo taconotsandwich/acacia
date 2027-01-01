@@ -1,6 +1,7 @@
 use super::*;
 use crate::{AudioBankAssetKind, AudioBanksInternal as _};
 use acacia_audio_core::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_event_model::schema::AudioLanguageVariant;
 use acacia_audio_source_graph::MixerHost;
 

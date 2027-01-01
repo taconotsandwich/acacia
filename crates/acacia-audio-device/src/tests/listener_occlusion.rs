@@ -1,5 +1,6 @@
 use crate::*;
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{
     AudioError, channels::AudioAmbisonicFormat, channels::AudioSpeakerLayout, clip::AudioClip, clip::AudioClipData,
 };

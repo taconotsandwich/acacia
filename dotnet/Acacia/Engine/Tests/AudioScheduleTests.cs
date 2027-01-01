@@ -8,21 +8,19 @@ public class AudioScheduleTests
     [Fact]
     public void ScheduledTimeMarshalsAbsoluteAndRetainedBoundaries()
     {
-        var absolute = AudioScheduledTime.AtSample(ulong.MaxValue);
-        Assert.False(absolute.IsMusical);
-        Assert.Equal(ulong.MaxValue, absolute.DspSample);
+        var absolute = new AudioScheduledTime.DspSample(ulong.MaxValue);
+        Assert.Equal(ulong.MaxValue, absolute.GetDspSample());
         var options = FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = absolute });
         Assert.Equal(ulong.MaxValue, options.StartSample);
         Assert.Equal(1u << 11, options.Flags);
-        var schedule = new AudioSchedule(123);
-        Assert.True(schedule.Time.IsMusical);
-        options = FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = schedule.Time });
+        var musical = new AudioScheduledTime.Musical(new MusicalTime(123));
+        options = FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = musical });
         Assert.Equal(123ul, options.StartSample);
         Assert.Equal((1u << 11) | (1u << 16), options.Flags);
-        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => _ = schedule.DspSample);
-        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => schedule.Dispose());
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => _ = musical.GetDspSample());
+        musical.Time.Dispose();
         Assert.Throws<ObjectDisposedException>(() =>
-            FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = schedule.Time })
+            FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = musical })
         );
     }
 
@@ -34,7 +32,6 @@ public class AudioScheduleTests
                 "invalid audio parameter musical schedule: beat must be finite and nonnegative",
                 AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => AudioClock.ScheduleBeat(beat)).Message
             );
-        Assert.Throws<ArgumentNullException>(() => AudioScheduledTime.AtBeat(null!));
         Assert.Throws<InvalidOperationException>(() => AudioClock.ScheduleBeat(1));
     }
 

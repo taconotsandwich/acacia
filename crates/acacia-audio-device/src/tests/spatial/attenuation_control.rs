@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::engine::RawId as _;
 #[cfg(feature = "dimension-3d")]
 use std::sync::Arc;

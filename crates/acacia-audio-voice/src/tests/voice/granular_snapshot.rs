@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::AudioClipInternal;
 
 #[test]
 fn granular_snapshot_rejects_invalid_history_before_mutating_the_source() {

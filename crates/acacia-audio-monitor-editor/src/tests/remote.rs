@@ -1,6 +1,7 @@
 //! Remote changes against the real service over loopback, on this thread as a
 //! game's frame would run it. Every token here is a generated test value.
 
+use acacia_audio::engine::AudioClipInternal;
 use acacia_audio::engine::RawId as _;
 use std::collections::HashMap;
 use std::net::SocketAddr;

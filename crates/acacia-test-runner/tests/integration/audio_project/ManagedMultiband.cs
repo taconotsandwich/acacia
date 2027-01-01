@@ -16,7 +16,7 @@ internal static class ManagedMultiband
             var samples = new float[2048];
             samples[0] = 1f;
             samples[1] = -0.5f;
-            using var clip = AudioClipAsset.Buffered(samples, channels: 2);
+            using var clip = RuntimeAudioClip.Buffered(samples, channels: 2);
             foreach (bool bus in new[] { false, true })
             {
                 float[] reference = Render(clip.Asset, bus, 0f);
@@ -44,7 +44,7 @@ internal static class ManagedMultiband
             signal[frame * 2] = value;
             signal[frame * 2 + 1] = -value;
         }
-        using var clip = AudioClipAsset.Buffered(signal, channels: 2);
+        using var clip = RuntimeAudioClip.Buffered(signal, channels: 2);
         AudioBus programBus = AudioMixer.MusicBus;
         AudioVoice Play(AudioBusId bus, float volume) => Audio.Play(clip.Asset, new AudioPlayOptions {
             Bus = bus, Volume = volume, Looping = true,

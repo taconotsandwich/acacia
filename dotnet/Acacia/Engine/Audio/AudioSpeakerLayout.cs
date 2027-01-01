@@ -2,7 +2,8 @@ namespace Acacia.Engine.Audio;
 
 public sealed class AudioSpeakerLayout
 {
-    public const int MaxChannels = 64;
+    public static int MaxChannels => ChannelLimit;
+    private const int ChannelLimit = 64;
     private readonly AudioSpeaker[] _speakers;
     public int Channels { get; }
     public bool IsDiscrete => _speakers.Length == 0;
@@ -113,7 +114,7 @@ public sealed class AudioSpeakerLayout
 
     internal static void RequireChannels(int channels) =>
         AudioGuards.RequireParameter(
-            channels is >= 1 and <= MaxChannels,
+            channels is >= 1 and <= ChannelLimit,
             "channel layout",
             "channel count must be in 1..=64"
         );

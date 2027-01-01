@@ -169,7 +169,7 @@ fn device_permission_output_and_subdivision_notices_cross_with_their_ids_and_fie
     assert!(acacia_audio_io::AudioDeviceListChange::default().publish(&mut queue));
     assert!(
         AudioInputDeviceLost {
-            session: acacia_audio_io::AudioInputSessionId(42),
+            session: acacia_audio_io::AudioInputSessionId::from_raw(42),
         }
         .publish(&mut queue)
     );

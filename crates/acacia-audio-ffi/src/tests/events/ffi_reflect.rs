@@ -110,7 +110,7 @@ fn the_diffraction_settings_cross_the_abi_and_bad_ones_stay_out() {
         assert_ne!(set_diffraction(2, 7, &[0.0, 0.0, PI, 1.0]), StatusCode::Ok);
         assert_ne!(set_diffraction(2, 0, &[0.0, 0.0, PI]), StatusCode::Ok);
         assert_ne!(set_diffraction(2, 0, &[90.0, 0.0, 10.0, 1.0]), StatusCode::Ok);
-        assert_eq!(diffraction(&mut []), (6, 2, 4));
+        assert_eq!(diffraction(&mut []), (6, 2, 6));
     })
     .expect("no world is bound");
     assert_eq!(diffraction(&mut []).0, -1);

@@ -1,9 +1,6 @@
-//! Reference tones made from a formula instead of a file.
+//! The shapes of a tone made from a formula instead of a file.
 
 use std::f64::consts::TAU;
-use std::sync::Arc;
-
-use super::AudioClip;
 
 /// The shape of a generated tone. Buffered reference clips use plain shapes;
 /// live oscillators band-limit square, sawtooth and triangle harmonics.
@@ -48,28 +45,3 @@ impl WaveformInternal for AudioWaveform {
         }
     }
 }
-
-/// The peak of a generated tone: 6 dB under full scale, so a square or a
-/// sawtooth is not painful at the default volume.
-const PEAK: f64 = 0.5;
-
-impl AudioClip {
-    /// A mono buffered clip of `waveform` at `hz` for `seconds` at
-    /// `sample_rate`, peaking at 0.5.
-    pub fn generated(waveform: AudioWaveform, hz: f64, seconds: f64, sample_rate: u32) -> Self {
-        let rate = f64::from(sample_rate.max(1));
-        let frames = (seconds.max(0.0) * rate).round() as u64;
-        let mut noise = 0x9E37_79B9;
-        let data: Arc<[f32]> = (0..frames)
-            .map(|frame| {
-                let phase = (hz * frame as f64 / rate).rem_euclid(1.0);
-                (waveform.sample(phase, &mut noise) * PEAK) as f32
-            })
-            .collect();
-        Self::buffered(data, sample_rate.max(1), 1, frames, frames as f64 / rate)
-    }
-}
-
-#[cfg(test)]
-#[path = "../tests/clip/generated.rs"]
-mod tests;

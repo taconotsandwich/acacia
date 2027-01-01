@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::AudioClipInternal;
 
 /// Reads the detector route into a slot that starts at 123.
 fn sidechain(effect: FfiAudioEffectHandle) -> (i32, u32) {

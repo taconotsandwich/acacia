@@ -40,10 +40,11 @@ public readonly partial struct AudioVoice
         return new(id);
     }
 
-    public void SendMidi(MidiMessage message, ulong sample) => SendMidi(message, AudioScheduledTime.AtSample(sample));
+    public void SendMidi(MidiMessage message, ulong sample) => SendMidi(message, new AudioScheduledTime.DspSample(sample));
 
     public unsafe void SendMidi(MidiMessage message, AudioScheduledTime at)
     {
+        ArgumentNullException.ThrowIfNull(at);
         ArgumentNullException.ThrowIfNull(message);
         ThrowIfInvalid();
         var time = at.Native;
@@ -58,6 +59,7 @@ public readonly partial struct AudioVoice
                 ),
                 "MIDI sampler input failed"
             );
+        GC.KeepAlive(at);
     }
 
     public void ClearMidiMessages()

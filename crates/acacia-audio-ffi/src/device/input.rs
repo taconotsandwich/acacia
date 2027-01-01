@@ -48,8 +48,10 @@ fn change_manager<T>(operation: impl FnOnce(&mut AudioInput) -> Result<T, AudioE
 }
 
 pub(super) fn read<T>(session: u64, operation: impl FnOnce(&AudioInputSession) -> T) -> Result<T, StatusCode> {
-    read_manager(|input| acacia_audio_io::engine::managed_input(input, AudioInputSessionId(session)).map(operation))?
-        .map_err(status_from_audio_error)
+    read_manager(|input| {
+        acacia_audio_io::engine::managed_input(input, AudioInputSessionId::from_raw(session)).map(operation)
+    })?
+    .map_err(status_from_audio_error)
 }
 
 fn change<T>(
@@ -59,7 +61,7 @@ fn change<T>(
     change_manager(|input| {
         operation(acacia_audio_io::engine::managed_input_mut(
             input,
-            AudioInputSessionId(session),
+            AudioInputSessionId::from_raw(session),
         )?)
     })
 }
@@ -167,7 +169,7 @@ pub unsafe extern "C" fn acacia_audio_input_open(
             "AudioInput or AudioClock resource or world not found",
             |input, clock| {
                 let session = input.open(&options, clock, &memory)?;
-                Ok(acacia_audio_io::engine::retain_managed_input(input, session).0)
+                Ok(acacia_audio_io::engine::retain_managed_input(input, session).raw())
             },
         );
         value::write(out, result)
@@ -405,7 +407,7 @@ pub unsafe extern "C" fn acacia_audio_input_monitor(
         };
         let voice = change_with::<Audio, _>(WITH_STATE, |input, audio| {
             monitor_input(
-                acacia_audio_io::engine::managed_input_mut(input, AudioInputSessionId(session))?,
+                acacia_audio_io::engine::managed_input_mut(input, AudioInputSessionId::from_raw(session))?,
                 audio,
                 &options,
             )
@@ -424,7 +426,8 @@ pub extern "C" fn acacia_audio_input_stop_monitor(session: u64, fade_ms: u32, fa
             Err(error) => return status_from_audio_error(error),
         };
         command(change_with::<Audio, _>(WITH_STATE, |input, audio| {
-            acacia_audio_io::engine::managed_input_mut(input, AudioInputSessionId(session))?.stop_monitor(audio, fade)
+            acacia_audio_io::engine::managed_input_mut(input, AudioInputSessionId::from_raw(session))?
+                .stop_monitor(audio, fade)
         }))
     })
 }
@@ -445,7 +448,7 @@ pub extern "C" fn acacia_audio_input_get_monitor_voice(session: u64, out: Out<'_
 pub extern "C" fn acacia_audio_input_release(session: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         command(change_manager(|input| {
-            acacia_audio_io::engine::release_managed_input(input, AudioInputSessionId(session))
+            acacia_audio_io::engine::release_managed_input(input, AudioInputSessionId::from_raw(session))
         }))
     })
 }

@@ -68,6 +68,7 @@ pub use acacia_audio_core::channels::AudioChannelMixMatrix;
 pub use acacia_audio_core::channels::AudioSpeaker;
 pub use acacia_audio_core::channels::AudioSpeakerLayout;
 pub use acacia_audio_core::clip::AudioWaveform;
+pub use acacia_audio_core::clip::RuntimeAudioClip;
 pub use acacia_audio_device::Audio;
 pub use acacia_audio_device::AudioBankLease;
 pub use acacia_audio_device::AudioBanks;

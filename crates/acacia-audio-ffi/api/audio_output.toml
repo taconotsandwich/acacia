@@ -23,8 +23,9 @@ returns = "StatusCode"
 params = [
     { name = "name", type = "*const u8" },
     { name = "name_len", type = "i32" },
+    { name = "closed", type = "*mut u8", web_single_value = true },
 ]
-doc = "Stop and forget a secondary output. Fails when no secondary output has this name."
+doc = "Stop and forget a secondary output. Writes whether one had this name."
 
 [[functions]]
 name = "acacia_audio_output_set_secondary_volume"
@@ -109,6 +110,8 @@ params = [
     { name = "high_gain", type = "f32" },
     { name = "attack_ms", type = "f32" },
     { name = "release_ms", type = "f32" },
+    { name = "hop_size", type = "u32" },
+    { name = "mode", type = "u8" },
 ]
 doc = "Move a device with the post-fader envelope of a bus: each motor runs at the level times its gain, clamped to 0 to 1. A bus and a device each take one row. A meter already on this bus shares its analyzer, whose attack and release then win."
 
@@ -119,5 +122,6 @@ returns = "StatusCode"
 params = [
     { name = "bus", type = "*const u8" },
     { name = "bus_len", type = "i32" },
+    { name = "stopped", type = "*mut u8", web_single_value = true },
 ]
-doc = "Stop driving from a bus. The next drive stops the device. Fails when no row drives from this bus."
+doc = "Stop driving from a bus. The next drive stops the device. Writes whether the bus drove one."

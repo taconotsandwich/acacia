@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::AudioClipInternal;
 
 #[test]
 fn layered_assets_use_the_existing_event_abi_for_playback_and_controls() {

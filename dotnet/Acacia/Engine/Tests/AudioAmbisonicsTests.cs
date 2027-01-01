@@ -10,7 +10,7 @@ public class AudioAmbisonicsTests
     public void BufferedAssetsCanCarryAndClearSoundfieldMetadata()
     {
         float[] samples = [1, 1, 0, 0, 0.5f, 0.5f, 0, 0];
-        using var original = AudioClipAsset.Buffered(samples, 48_000, 4);
+        using var original = RuntimeAudioClip.Buffered(samples, 48_000, 4);
         using var tagged = original.Asset.WithAmbisonicFormat(AudioAmbisonicFormat.Ambix);
         using var cleared = tagged.Asset.WithAmbisonicFormat(null);
         Assert.Null(original.Asset.AmbisonicFormat);
@@ -21,7 +21,7 @@ public class AudioAmbisonicsTests
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             tagged.Asset.WithSpeakerLayout(AudioSpeakerLayout.Quad)
         );
-        using var mono = AudioClipAsset.Buffered([0.5f], channels: 1);
+        using var mono = RuntimeAudioClip.Buffered([0.5f], channels: 1);
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             mono.Asset.WithAmbisonicFormat(AudioAmbisonicFormat.Fuma)
         );
@@ -31,11 +31,11 @@ public class AudioAmbisonicsTests
     [Fact]
     public void BufferedAssetCreationRequiresCompleteFramesAndAValidFormat()
     {
-        Assert.Throws<ArgumentException>(() => AudioClipAsset.Buffered([1, 2, 3], channels: 2));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAsset.Buffered([1], sampleRate: 0, channels: 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAsset.Buffered([], channels: 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAsset.Buffered([], channels: 65));
-        using var empty = AudioClipAsset.Buffered([], channels: 4);
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => RuntimeAudioClip.Buffered([1, 2, 3], channels: 2));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => RuntimeAudioClip.Buffered([1], sampleRate: 0, channels: 1));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => RuntimeAudioClip.Buffered([], channels: 0));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => RuntimeAudioClip.Buffered([], channels: 65));
+        using var empty = RuntimeAudioClip.Buffered([], channels: 4);
         Assert.Null(empty.Asset.AmbisonicFormat);
     }
 

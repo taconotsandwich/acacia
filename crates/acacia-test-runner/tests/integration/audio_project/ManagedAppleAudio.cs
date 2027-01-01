@@ -6,8 +6,8 @@ using Acacia.Engine.Audio;
 
 public sealed class ManagedAppleAudio
 {
-    private AssetHandle<AudioClipAsset>? clip;
-    private AssetHandle<AudioClipAsset>? take;
+    private RuntimeAudioClip? clip;
+    private RuntimeAudioClip? take;
     private AudioVoice? voice;
     private AudioVoice? recordedVoice;
     private AudioVoiceMonitor? monitor;
@@ -54,7 +54,7 @@ public sealed class ManagedAppleAudio
         }
         previousVolume = Audio.MasterVolume;
         Audio.MasterVolume = 0;
-        clip = AudioClipAsset.Buffered(pcm);
+        clip = RuntimeAudioClip.Buffered(pcm);
         voice = Audio.Play(clip.Asset, Options());
         monitor = voice.Value.GetMonitor();
         Audio.OutputFallbackBackend = null;

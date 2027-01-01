@@ -100,7 +100,7 @@ pub extern "C" fn acacia_audio_input_start_recording(session: u64, max_frames: u
         pcm::register::<acacia_audio_io::AudioInput, _>(
             out,
             |source| {
-                acacia_audio_io::engine::managed_input(source, acacia_audio_io::AudioInputSessionId(session))?
+                acacia_audio_io::engine::managed_input(source, acacia_audio_io::AudioInputSessionId::from_raw(session))?
                     .start_recording(AudioRecordingOptions { max_frames })
             },
             ManagedSubscriptions::insert_recording,
@@ -187,7 +187,7 @@ pub extern "C" fn acacia_audio_recording_finish(
         match result {
             Err(error) => error,
             Ok(recorded) => {
-                let result = super::clip::publish_audio_clip(recorded.clip, out_id, out_handle);
+                let result = super::clip::publish_audio_clip(recorded.clip.into(), out_id, out_handle);
                 if result == StatusCode::Ok {
                     out_status.write(encode(recorded.status));
                 }

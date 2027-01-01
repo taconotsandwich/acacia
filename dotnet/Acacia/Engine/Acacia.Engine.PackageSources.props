@@ -668,6 +668,7 @@
     <Compile Include="Audio/AudioCaptureOptions.cs" />
     <Compile Include="Audio/AudioCaptureStatus.cs" />
     <Compile Include="Audio/AudioClipAsset.cs" />
+    <Compile Include="Audio/RuntimeAudioClip.cs" />
     <Compile Include="Audio/AudioCue.cs" />
     <Compile Include="Audio/AudioSampleLoop.cs" />
     <Compile Include="Audio/AudioWaveform.cs" />
@@ -689,13 +690,15 @@
     <Compile Include="Audio/AudioClock.cs" />
     <Compile Include="Audio/Quantization.cs" />
     <Compile Include="Audio/QuantizationKind.cs" />
-    <Compile Include="Audio/AudioSchedule.cs" />
     <Compile Include="Audio/AudioScheduledTime.cs" />
+    <Compile Include="Audio/MusicalTime.cs" />
     <Compile Include="Audio/AudioCone.cs" />
     <Compile Include="Audio/AudioDeviceInfo.cs" />
     <Compile Include="Audio/AudioDeviceKind.cs" />
     <Compile Include="Audio/AudioDevices.cs" />
     <Compile Include="Audio/AudioBackend.cs" />
+    <Compile Include="Audio/AudioObjectConfig.cs" />
+    <Compile Include="Audio/SecondaryOutputConfig.cs" />
     <Compile Include="AudioBackendInfo.cs" />
     <Compile Include="AudioBackends.cs" />
     <Compile Include="Audio/AudioDefaultDeviceChange.cs" />

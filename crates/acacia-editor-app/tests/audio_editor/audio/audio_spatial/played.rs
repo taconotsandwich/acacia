@@ -4,6 +4,8 @@
 
 use acacia_audio::AudioSourceComponent as _;
 use acacia_audio::engine::AudioBanksInternal as _;
+use acacia_audio::engine::AudioClipInternal;
+use acacia_audio::engine::RawId as _;
 use acacia_audio::engine::Validate;
 use std::sync::Arc;
 
@@ -93,7 +95,7 @@ fn in_bank(reference: &str, bank: AudioBank) -> String {
         .strip_prefix("project://assets/audio/")
         .and_then(|path| path.strip_suffix(".acaciadata"))
         .unwrap_or_else(|| panic!("{reference} names no audio document"));
-    format!("bank:{}/{name}", bank.0)
+    format!("bank:{}/{name}", bank.raw())
 }
 
 /// An engine with manual output.

@@ -1,5 +1,6 @@
 #[path = "support/outcomes.rs"]
 mod outcomes;
+use acacia_audio::engine::AudioClipInternal;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
 use acacia_ecs::world::World;
 use acacia_tween::{TweenClock, TweenPlugin, TweenUpdatePhase, runtime};

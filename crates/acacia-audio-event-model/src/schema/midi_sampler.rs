@@ -2,6 +2,7 @@
 //! own bank and sampler types, with its samples and MIDI file as asset
 //! references.
 
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::engine::Validate;
 use acacia_binary::Value;
 use acacia_core::{Asset, Resource};

@@ -4,6 +4,7 @@
 //! whose samples say what is being heard.
 
 use acacia_audio::engine::AudioBanksInternal as _;
+use acacia_audio::engine::RawId as _;
 use acacia_audio::engine::Validate;
 use std::f32::consts::FRAC_1_SQRT_2;
 use std::ops::Range;
@@ -119,7 +120,7 @@ impl Stage {
     }
 
     fn reference(&self, name: &str) -> String {
-        format!("bank:{}/{name}", self.bank.0)
+        format!("bank:{}/{name}", self.bank.raw())
     }
 
     /// Put a snapshot in the bank, and say how a state names it.

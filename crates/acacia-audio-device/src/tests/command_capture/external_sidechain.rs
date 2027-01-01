@@ -4,6 +4,7 @@ use acacia_audio_clock::AudioEffect;
 use acacia_audio_clock::AudioEffectTargetKind;
 use acacia_audio_core::channels::AudioChannelMixMatrix;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_mixer::config::AudioBusConfig;

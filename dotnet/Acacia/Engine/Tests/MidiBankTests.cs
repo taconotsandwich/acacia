@@ -12,7 +12,7 @@ public class MidiBankTests
     public void CreationCopiesDefinitionsAndReturnedSamplesOutliveBothBankAndSource()
     {
         using var memory = AudioMemory.Create();
-        using var source = AudioClipAsset.Buffered([0.25f, -0.25f, 0.5f, -0.5f], channels: 1);
+        using var source = RuntimeAudioClip.Buffered([0.25f, -0.25f, 0.5f, -0.5f], channels: 1);
         var original = source.Asset;
         MidiRegion[] regions =
         [
@@ -79,7 +79,7 @@ public class MidiBankTests
     public void AllArticulationFieldsAndRegionOverridesRoundTripAcrossTheNativeLayout()
     {
         using var memory = AudioMemory.Create();
-        using var source = AudioClipAsset.Buffered([0.5f], channels: 1);
+        using var source = RuntimeAudioClip.Buffered([0.5f], channels: 1);
         var articulation = new MidiArticulation
         {
             Amplitude = new()
@@ -196,9 +196,9 @@ public class MidiBankTests
     public void CreationRejectsInvalidSamplesRegionsLocalesAndParameters()
     {
         using var memory = AudioMemory.Create();
-        using var source = AudioClipAsset.Buffered([0.25f, -0.25f], channels: 1);
-        using var surround = AudioClipAsset.Buffered([0, 0, 0, 0], channels: 4);
-        using var empty = AudioClipAsset.Buffered([], channels: 1);
+        using var source = RuntimeAudioClip.Buffered([0.25f, -0.25f], channels: 1);
+        using var surround = RuntimeAudioClip.Buffered([0, 0, 0, 0], channels: 4);
+        using var empty = RuntimeAudioClip.Buffered([], channels: 1);
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new MidiSampleBank(memory, [surround.Asset], [Instrument()])
         );
@@ -261,7 +261,7 @@ public class MidiBankTests
             Task.Run(() => MidiSampleBank.FromDls(memory, bytes), TestContext.Current.CancellationToken)
         );
         Assert.IsType<AudioError.MemoryBudget>(refused.Error);
-        using var source = AudioClipAsset.Buffered([0.25f, -0.25f], channels: 1);
+        using var source = RuntimeAudioClip.Buffered([0.25f, -0.25f], channels: 1);
         AudioExceptionTests.Refused<AudioError.MemoryBudget>(() =>
             new MidiSampleBank(memory, [source.Asset], [Instrument()])
         );

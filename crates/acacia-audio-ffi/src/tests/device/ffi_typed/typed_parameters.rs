@@ -14,6 +14,7 @@ use crate::device::effects::parameters::acacia_audio_effect_set_param_int;
 use crate::device::effects::parameters::param;
 use crate::device::memory::acacia_audio_set_memory_limit;
 use crate::ffi_types::FfiAudioEffectParameterInfo;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use crate::ffi_types::FfiAudioEffectHandle;

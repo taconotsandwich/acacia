@@ -6,6 +6,7 @@ use crate::command_capture::RecordedTransition;
 use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::command::VoiceTransitionStorageInternal;
 use acacia_audio_mixer::command::transition::ActiveVoiceInternal;

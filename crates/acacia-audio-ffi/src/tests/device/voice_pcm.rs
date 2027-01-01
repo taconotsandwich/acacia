@@ -1,4 +1,5 @@
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::engine::RawId as _;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::config::AudioMixerSettings;

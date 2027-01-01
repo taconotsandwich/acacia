@@ -11,6 +11,7 @@ use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_capture_api::RecordedAnalyzerBlock;
 use acacia_audio_capture_api::RecordedAnalyzerEvent;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use std::sync::Arc;
 

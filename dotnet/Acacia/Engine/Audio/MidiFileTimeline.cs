@@ -52,10 +52,11 @@ public sealed unsafe class MidiFileTimeline : IDisposable
         }
     }
 
-    public MidiFilePlayback CreatePlayback(ulong sample) => CreatePlayback(AudioScheduledTime.AtSample(sample));
+    public MidiFilePlayback CreatePlayback(ulong sample) => CreatePlayback(new AudioScheduledTime.DspSample(sample));
 
     public MidiFilePlayback CreatePlayback(AudioScheduledTime at)
     {
+        ArgumentNullException.ThrowIfNull(at);
         lock (_handle.Gate)
         {
             var time = at.Native;
@@ -64,6 +65,7 @@ public sealed unsafe class MidiFileTimeline : IDisposable
                 NativeMethods.acacia_audio_midi_file_playback_create(_handle.Id, time.Kind, time.Value, (IntPtr)(&id)),
                 "MIDI file playback creation failed"
             );
+            GC.KeepAlive(at);
             return new(id);
         }
     }

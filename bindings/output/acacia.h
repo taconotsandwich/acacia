@@ -4427,15 +4427,15 @@ acacia_status_code acacia_audio_music_post_trigger(uint32_t event, const uint8_t
 acacia_status_code acacia_audio_music_get_trigger_status(uint32_t event, const uint8_t* trigger, int32_t len, acacia_audio_music_trigger_status* out);
 int32_t acacia_audio_music_get_trigger_error(uint32_t event, const uint8_t* trigger, int32_t len, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_output_open_secondary(const uint8_t* name, int32_t name_len, const uint8_t* bus, int32_t bus_len, const uint8_t* device, int32_t device_len, uint8_t backend, float volume_db);
-acacia_status_code acacia_audio_output_close_secondary(const uint8_t* name, int32_t name_len);
+acacia_status_code acacia_audio_output_close_secondary(const uint8_t* name, int32_t name_len, uint8_t* closed);
 acacia_status_code acacia_audio_output_set_secondary_volume(const uint8_t* name, int32_t name_len, float volume_db);
 acacia_status_code acacia_audio_output_soundfield_encoding_matrix(uint8_t order, float x, float y, float z, float* gains, uint32_t count);
 acacia_status_code acacia_audio_output_soundfield_decoding_matrix(uint8_t order, const acacia_audio_speaker_layout* layout, float x, float y, float z, float w, float* gains, uint32_t count);
 acacia_status_code acacia_audio_output_set_objects(const uint8_t* bus, int32_t bus_len, uint32_t max_objects, const uint8_t* fallback, int32_t fallback_len);
 acacia_status_code acacia_audio_output_clear_objects(void);
 acacia_status_code acacia_audio_output_object_counts(uint32_t* objects, uint32_t* folded);
-acacia_status_code acacia_audio_output_start_haptic(const uint8_t* bus, int32_t bus_len, uint32_t device, float low_gain, float high_gain, float attack_ms, float release_ms);
-acacia_status_code acacia_audio_output_stop_haptic(const uint8_t* bus, int32_t bus_len);
+acacia_status_code acacia_audio_output_start_haptic(const uint8_t* bus, int32_t bus_len, uint32_t device, float low_gain, float high_gain, float attack_ms, float release_ms, uint32_t hop_size, uint8_t mode);
+acacia_status_code acacia_audio_output_stop_haptic(const uint8_t* bus, int32_t bus_len, uint8_t* stopped);
 acacia_status_code acacia_audio_processor_register_effect(const uint8_t* name, int32_t name_len, const acacia_audio_effect_descriptor* descriptor, uint64_t* out);
 acacia_status_code acacia_audio_processor_register_spatializer(const uint8_t* name, int32_t name_len, const acacia_audio_spatializer_descriptor* descriptor, uint64_t* out);
 acacia_status_code acacia_audio_processor_unregister(uint64_t id);

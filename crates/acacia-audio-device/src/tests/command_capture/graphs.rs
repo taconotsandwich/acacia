@@ -8,6 +8,7 @@ use acacia_audio_core::channels::AudioSpeaker;
 use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioWaveform;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::AudioGraphPin;
@@ -440,6 +441,7 @@ fn command_capture_replay_preserves_seeded_graph_generators_dsp_and_ir_channel_m
                             AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap(),
                         )
                         .unwrap()
+                        .into()
                 } else {
                     clip()
                 }))

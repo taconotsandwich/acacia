@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_bank::AudioBanksInternal as _;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 use acacia_audio_device::{Audio, AudioState};

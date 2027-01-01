@@ -1,6 +1,6 @@
 use crate::AudioState;
 use crate::engine::PlayOn;
-use acacia_audio_core::{AudioClip, AudioError, AudioVoiceId};
+use acacia_audio_core::{AudioClip, AudioError, AudioVoiceId, RuntimeAudioClip};
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer_control::preset::PlayPresetOptions;
 use acacia_audio_source_graph::AudioSourceGraph;
@@ -28,6 +28,7 @@ impl PlayPresetOptions for BorrowedPlayPreset<'_> {
 pub trait AudioPlayable: crate::engine::PlayOn {}
 
 impl AudioPlayable for AudioClip {}
+impl AudioPlayable for RuntimeAudioClip {}
 impl AudioPlayable for AudioSourceGraph {}
 impl<T: AudioPlayable + ?Sized> AudioPlayable for Arc<T> {}
 
@@ -42,6 +43,17 @@ impl PlayOn for AudioClip {
             crate::state::oscillator::StartSource::Clip(self),
             &BorrowedPlayPreset { options, preset },
         )
+    }
+}
+
+impl PlayOn for RuntimeAudioClip {
+    fn play_on(
+        &self,
+        audio: &mut AudioState,
+        options: &AudioPlayOptions,
+        preset: Option<&AudioPreset>,
+    ) -> Result<AudioVoiceId, AudioError> {
+        (**self).play_on(audio, options, preset)
     }
 }
 

@@ -1,4 +1,5 @@
 use acacia_audio::{AudioClip, AudioCommand};
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_ffi::ffi_types::FfiAudioAmbisonicOptions;
 use acacia_audio_ffi::*;
 use acacia_core::AssetId;
@@ -89,7 +90,8 @@ fn ambisonic_source_ffi_composes_entity_rotation_with_live_voice_offsets() {
             &asset,
             AudioClip::buffered(frame.repeat(128).into(), 48_000, 4, 128, 0.0)
                 .with_ambisonic_format(Some(AudioAmbisonicFormat::Ambix))
-                .unwrap(),
+                .unwrap()
+                .into(),
         ));
         let handle = alloc_asset_handle(UntypedHandle::from_typed(&asset));
         let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());

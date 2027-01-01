@@ -54,13 +54,13 @@ fn releasing_a_managed_session_rejects_stale_ids_without_touching_another_captur
     let mut world = acacia_ecs::World::new();
     world.insert_resource(input);
     enter_world(&mut world, |_| {
-        assert_eq!(acacia_audio_input_release(first.0), StatusCode::Ok);
-        assert_eq!(acacia_audio_input_release(first.0), StatusCode::InvalidArgument);
-        assert_eq!(acacia_audio_input_is_capturing(first.0), FFI_ERROR_BOOL);
-        assert_eq!(acacia_audio_input_is_capturing(second.0), 1);
+        assert_eq!(acacia_audio_input_release(first.raw()), StatusCode::Ok);
+        assert_eq!(acacia_audio_input_release(first.raw()), StatusCode::InvalidArgument);
+        assert_eq!(acacia_audio_input_is_capturing(first.raw()), FFI_ERROR_BOOL);
+        assert_eq!(acacia_audio_input_is_capturing(second.raw()), 1);
         assert_eq!(acacia_audio_input_close_all(), StatusCode::Ok);
-        assert_eq!(acacia_audio_input_is_capturing(second.0), 0);
-        assert_eq!(acacia_audio_input_release(second.0), StatusCode::Ok);
+        assert_eq!(acacia_audio_input_is_capturing(second.raw()), 0);
+        assert_eq!(acacia_audio_input_release(second.raw()), StatusCode::Ok);
     })
     .expect("no world is bound");
 }
@@ -73,7 +73,7 @@ fn suspension_crosses_the_abi_and_inspection_without_losing_the_session() {
     let session = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
     let mut input = AudioInput::default();
     acacia_audio_io::engine::track_input_session(&mut input, &session);
-    let id = acacia_audio_io::engine::retain_managed_input(&mut input, session).0;
+    let id = acacia_audio_io::engine::retain_managed_input(&mut input, session).raw();
     let mut world = acacia_ecs::World::new();
     world.insert_resource(input);
     enter_world(&mut world, |scope| {

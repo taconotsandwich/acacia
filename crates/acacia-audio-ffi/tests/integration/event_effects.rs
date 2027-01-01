@@ -1,5 +1,6 @@
 use super::super::support::param;
 use super::*;
+use acacia_audio_core::engine::AudioClipInternal;
 
 #[test]
 fn event_effect_ffi_validates_ownership_and_updates_the_initial_voice_preset() {

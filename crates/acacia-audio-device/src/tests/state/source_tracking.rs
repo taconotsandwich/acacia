@@ -1,9 +1,10 @@
-#[cfg(feature = "dimension-3d")]
 use crate::state::AudioState;
 use crate::state::source_tracking::AudioSourceTrackingBoundary2Internal as _;
 use crate::state::{AudioSourceDomain, AudioSourceKey};
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_bank::AudioBanksInternal as _;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, AudioVoiceId};
 #[cfg(feature = "dimension-3d")]

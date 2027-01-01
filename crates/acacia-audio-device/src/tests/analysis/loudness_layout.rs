@@ -3,6 +3,7 @@ use crate::{AudioMixer, AudioState};
 use acacia_audio_analysis::{
     AudioClipAnalysis, AudioClipAnalysisOptions, AudioClipAnalysisState, AudioLoudnessSnapshot, LoudnessAnalyzer,
 };
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::{AudioBusId, AudioClip, AudioSpeaker, AudioSpeakerLayout};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;

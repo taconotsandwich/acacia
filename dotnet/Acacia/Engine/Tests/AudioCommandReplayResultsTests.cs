@@ -164,7 +164,7 @@ public sealed class AudioCommandReplayResultsTests
         Assert.Equal(0ul, memory.Usage(AudioMemoryCategory.Recording).ReservedBytes);
         Assert.True(memory.Usage(AudioMemoryCategory.Samples).ReservedBytes > 0);
         Assert.Equal(31ul * 2 * sizeof(float), clip.Asset.SampleBytes);
-        using var original = AudioClipAsset.Buffered(Samples(expected, "recording"));
+        using var original = RuntimeAudioClip.Buffered(Samples(expected, "recording"));
         using var actualAnalysis = new AudioClipAnalysis(clip.Asset, analysisMemory);
         using var originalAnalysis = new AudioClipAnalysis(original.Asset, analysisMemory);
         Assert.Equal(originalAnalysis.Step(), actualAnalysis.Step());

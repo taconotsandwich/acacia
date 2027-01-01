@@ -5,7 +5,8 @@ namespace Acacia.Engine.Audio;
 /// <summary>One complete MIDI 1.0 message, with owned immutable bytes.</summary>
 public sealed class MidiMessage : IEquatable<MidiMessage>
 {
-    public const int MaxBytes = 1_048_576;
+    public static int MaxBytes => ByteLimit;
+    private const int ByteLimit = 1_048_576;
     private readonly byte[] _bytes;
     public ReadOnlySpan<byte> Bytes => _bytes;
     public byte Status => _bytes[0];
@@ -15,7 +16,7 @@ public sealed class MidiMessage : IEquatable<MidiMessage>
     public unsafe MidiMessage(ReadOnlySpan<byte> bytes)
     {
         AudioGuards.RequireParameter(
-            bytes.Length is >= 1 and <= MaxBytes,
+            bytes.Length is >= 1 and <= ByteLimit,
             "MIDI",
             "message length must be 1..=1048576 bytes"
         );

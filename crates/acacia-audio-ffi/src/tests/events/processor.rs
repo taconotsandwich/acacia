@@ -18,6 +18,7 @@ use crate::device::processors::parameters::acacia_audio_processor_get_param_name
 use crate::ffi_types::FfiAudioEffectParameterInfo;
 use crate::ffi_types::{FfiAudioEffectHandle, FfiAudioProcessorInfo};
 use acacia_audio_core::AudioClip;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::engine::RawId as _;
 use acacia_audio_device::processor::AudioProcessors;
 use acacia_audio_device::{Audio, AudioMixer, AudioState};

@@ -8,6 +8,7 @@
 //! the config and the DSP clock.
 
 use acacia_audio_clock::AudioClockInternal as _;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};

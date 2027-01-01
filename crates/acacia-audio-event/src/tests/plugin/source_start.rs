@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_core::AudioBusId;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_core::engine::RawId as _;
 use acacia_audio_device::AudioSourceDomain;
 use acacia_audio_device::AudioSourceKey;
@@ -48,7 +49,8 @@ fn ambisonic_source_starts_with_its_world_pose_before_spatial_updates() {
             &handle,
             AudioClip::buffered(vec![0.25; 128].into(), 48_000, 4, 32, 0.0)
                 .with_ambisonic_format(Some(acacia_audio_core::AudioAmbisonicFormat::Ambix))
-                .unwrap(),
+                .unwrap()
+                .into(),
         );
         let entity = app.world.spawn();
         let position = glam::Vec3::new(3.0, 4.0, 0.0);

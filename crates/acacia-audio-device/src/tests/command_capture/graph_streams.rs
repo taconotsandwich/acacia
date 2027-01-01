@@ -13,6 +13,7 @@ use acacia_audio_core::channels::AudioSpeaker;
 use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioCodec;
+use acacia_audio_core::engine::AudioClipInternal;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::AudioGraphPin;
@@ -165,7 +166,8 @@ fn command_capture_graph_streams_replay_live_decoder_reads_restarts_pauses_and_r
                 .with_speaker_layout(
                     AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap(),
                 )
-                .unwrap(),
+                .unwrap()
+                .into(),
         );
         let voice = run
             .audio

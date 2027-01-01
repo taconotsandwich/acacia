@@ -453,15 +453,17 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
     }
 
     /// <summary>Fade out at an absolute DSP sample or retained musical boundary.</summary>
-    public void StopAt(AudioScheduledTime time, AudioFade fade)
+    public void StopAt(AudioScheduledTime at, AudioFade fade)
     {
+        ArgumentNullException.ThrowIfNull(at);
         uint fadeMs = AudioGuards.FadeMilliseconds(fade, nameof(fade));
         ThrowIfInvalid();
-        var (kind, value) = time.Native;
+        var (kind, value) = at.Native;
         AudioInterop.Check(
             NativeMethods.acacia_audio_voice_stop_at(Id.NativeValue, kind, value, fadeMs, (byte)fade.Shape),
             "Audio voice scheduled stop failed"
         );
+        GC.KeepAlive(at);
     }
 
     public unsafe void SetCone(AudioCone? cone)
