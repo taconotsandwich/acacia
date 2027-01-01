@@ -191,6 +191,24 @@ fn collector_keeps_every_generation_target_and_removes_only_orphans() {
 }
 
 #[test]
+fn collector_keeps_the_objects_of_a_record_its_transaction_removed() {
+    let project = tempfile::tempdir().expect("project");
+    let linux = target("linux");
+    let mut first = ProjectImportStore::begin_write(project.path()).expect("first writer");
+    let (_, key, digest) = add_output(&mut first, &linux, "assets/linux.bin", b"linux");
+    first.commit().expect("first generation");
+
+    let mut collector = ProjectImportStore::begin_write(project.path()).expect("collector");
+    collector
+        .manifest_mut(&linux)
+        .remove_source(&key)
+        .expect("remove linux record");
+
+    assert_eq!(collector.collect_unreferenced_objects().expect("collect"), 0);
+    assert_object_exists(&collector, &digest);
+}
+
+#[test]
 fn malformed_retained_generation_prevents_any_object_deletion() {
     let project = tempfile::tempdir().expect("project");
     ProjectImportStore::begin_write(project.path())

@@ -260,6 +260,21 @@ fn rollback_removes_the_generation_published_by_its_commit_lease() {
 }
 
 #[test]
+fn an_unchanged_commit_refuses_a_generation_damaged_since_it_was_loaded() {
+    let project = tempfile::tempdir().expect("project");
+    ProjectImportStore::begin_write(project.path())
+        .expect("first write")
+        .commit()
+        .expect("first generation");
+    let write = ProjectImportStore::begin_write(project.path()).expect("unchanged write");
+    let generation = write.candidate_generation_sha256().expect("the same generation");
+    assert_eq!(write.base_generation_sha256(), Some(&generation));
+    std::fs::write(write.layout.generation(&generation).join("registry.toml"), b"damaged").expect("damaged registry");
+
+    assert!(write.commit().is_err());
+}
+
+#[test]
 fn rollback_preserves_a_preexisting_content_addressed_generation() {
     let project = tempfile::tempdir().expect("project");
     let initial = ProjectImportStore::begin_write(project.path())

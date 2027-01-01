@@ -429,6 +429,17 @@ fn garbage_collection_never_reaches_the_baseline() {
 }
 
 #[test]
+fn garbage_collection_reads_the_live_copy_of_a_baseline_generation() {
+    let fixture = BaselineProject::create_with_live_objects();
+    let live = generation_dir(&fixture.live(), &fixture.generation);
+    std::fs::write(live.join("registry.toml"), b"damaged").expect("damaged live copy");
+
+    let mut collector = ProjectImportStore::begin_write(fixture.path()).expect("the baseline copy is whole");
+
+    assert!(collector.collect_unreferenced_objects().is_err());
+}
+
+#[test]
 fn recovering_a_baseline_generation_drops_the_live_head() {
     let fixture = BaselineProject::create();
     fixture.import_second_asset();

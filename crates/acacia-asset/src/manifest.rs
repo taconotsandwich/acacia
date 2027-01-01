@@ -144,16 +144,17 @@ impl ImportManifest {
 
     #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     pub fn from_toml(source: &str) -> Result<Self, AssetRegistryError> {
-        let schema: ManifestSchema = toml::from_str(source).map_err(AssetRegistryError::from_toml_de)?;
-        if schema.schema != IMPORT_MANIFEST_SCHEMA {
-            return Err(AssetRegistryError::UnsupportedSchema {
-                kind: "import manifest",
-                version: schema.schema,
-                expected: IMPORT_MANIFEST_SCHEMA,
-            });
-        }
-
-        let file: ManifestFile = toml::from_str(source).map_err(AssetRegistryError::from_toml_de)?;
+        let file = match toml::from_str::<ManifestFile>(source) {
+            Ok(file) => file,
+            // The fields of another schema may not parse: its version is the
+            // error to report then.
+            Err(error) => {
+                let other: ManifestSchema = toml::from_str(source).map_err(AssetRegistryError::from_toml_de)?;
+                require_manifest_schema(other.schema)?;
+                return Err(AssetRegistryError::from_toml_de(error));
+            }
+        };
+        require_manifest_schema(file.schema)?;
         let mut manifest = Self::new(file.target);
         for record in file.records {
             manifest.insert_new(record)?;
@@ -497,6 +498,18 @@ impl ImportManifest {
         }
         Ok(())
     }
+}
+
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+fn require_manifest_schema(schema: u32) -> Result<(), AssetRegistryError> {
+    if schema == IMPORT_MANIFEST_SCHEMA {
+        return Ok(());
+    }
+    Err(AssetRegistryError::UnsupportedSchema {
+        kind: "import manifest",
+        version: schema,
+        expected: IMPORT_MANIFEST_SCHEMA,
+    })
 }
 
 fn validate_output_identities(record: &ImportRecord) -> Result<(), AssetRegistryError> {

@@ -30,7 +30,10 @@ fn a_refused_text_is_checked_again() {
     let documents = CheckedDocuments::new();
     let sha256 = hash_bytes(b"one");
 
-    assert_eq!(documents.value(&sha256, "one", |_| Err::<usize, _>("refused")), Err("refused"));
+    assert_eq!(
+        documents.value(&sha256, "one", |_| Err::<usize, _>("refused")),
+        Err("refused")
+    );
     assert_eq!(value(&documents, "one"), (3, true));
 }
 
