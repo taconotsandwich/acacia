@@ -1830,25 +1830,11 @@ struct acacia_ffi_engine_event_batch_info {
 };
 
 struct acacia_graphics_device_limits {
-    uint64_t max_uniform_buffer_binding_size;
-    uint64_t max_storage_buffer_binding_size;
     uint64_t max_buffer_size;
     uint32_t max_texture_dimension_1d;
     uint32_t max_texture_dimension_2d;
     uint32_t max_texture_dimension_3d;
     uint32_t max_texture_array_layers;
-    uint32_t max_bind_groups;
-    uint32_t max_bindings_per_bind_group;
-    uint32_t max_sampled_textures_per_shader_stage;
-    uint32_t max_samplers_per_shader_stage;
-    uint32_t max_storage_buffers_per_shader_stage;
-    uint32_t max_storage_textures_per_shader_stage;
-    uint32_t max_uniform_buffers_per_shader_stage;
-    uint32_t min_uniform_buffer_offset_alignment;
-    uint32_t min_storage_buffer_offset_alignment;
-    uint32_t max_vertex_buffers;
-    uint32_t max_vertex_attributes;
-    uint32_t max_vertex_buffer_array_stride;
     uint32_t max_color_attachments;
     uint32_t max_compute_workgroup_storage_size;
     uint32_t max_compute_workgroup_size_x;

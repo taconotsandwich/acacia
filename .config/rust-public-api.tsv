@@ -7858,8 +7858,6 @@ acacia-render	Acacia.Engine	field	CameraViewport	height		script
 acacia-render	Acacia.Engine	field	CameraViewport	width		script
 acacia-render	Acacia.Engine	field	CameraViewport	x		script
 acacia-render	Acacia.Engine	field	CameraViewport	y		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_bind_groups		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_bindings_per_bind_group		script
 acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_buffer_size		script
 acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_color_attachments		script
 acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_compute_invocations_per_workgroup		script
@@ -7868,22 +7866,10 @@ acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_compute_workgroup_siz
 acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_compute_workgroup_size_z		script
 acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_compute_workgroup_storage_size		script
 acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_compute_workgroups_per_dimension		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_sampled_textures_per_shader_stage		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_samplers_per_shader_stage		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_storage_buffer_binding_size		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_storage_buffers_per_shader_stage		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_storage_textures_per_shader_stage		script
 acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_texture_array_layers		script
 acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_texture_dimension_1d		script
 acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_texture_dimension_2d		script
 acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_texture_dimension_3d		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_uniform_buffer_binding_size		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_uniform_buffers_per_shader_stage		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_vertex_attributes		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_vertex_buffer_array_stride		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	max_vertex_buffers		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	min_storage_buffer_offset_alignment		script
-acacia-render	Acacia.Engine	field	GraphicsDeviceLimits	min_uniform_buffer_offset_alignment		script
 acacia-render	Acacia.Engine	method	AcaciaRenderCamera	clear_mode	self	script
 acacia-render	Acacia.Engine	method	AcaciaRenderCamera	culling_mask	self	script
 acacia-render	Acacia.Engine	method	AcaciaRenderCamera	entity	self|fallible	script
@@ -8182,7 +8168,7 @@ acacia-render	Acacia.Engine	struct	GraphBufferDesc			script
 acacia-render	Acacia.Engine	struct	GraphBufferUsage			script
 acacia-render	Acacia.Engine	struct	GraphTextureDesc			script
 acacia-render	Acacia.Engine	struct	Graphics			script
-acacia-render	Acacia.Engine	struct	GraphicsDeviceLimits		pub_fields=max_texture_dimension_1d,max_texture_dimension_2d,max_texture_dimension_3d,max_texture_array_layers,max_bind_groups,max_bindings_per_bind_group,max_sampled_textures_per_shader_stage,max_samplers_per_shader_stage,max_storage_buffers_per_shader_stage,max_storage_textures_per_shader_stage,max_uniform_buffers_per_shader_stage,max_uniform_buffer_binding_size,max_storage_buffer_binding_size,min_uniform_buffer_offset_alignment,min_storage_buffer_offset_alignment,max_buffer_size,max_vertex_buffers,max_vertex_attributes,max_vertex_buffer_array_stride,max_color_attachments,max_compute_workgroup_storage_size,max_compute_workgroup_size_x,max_compute_workgroup_size_y,max_compute_workgroup_size_z,max_compute_invocations_per_workgroup,max_compute_workgroups_per_dimension	script
+acacia-render	Acacia.Engine	struct	GraphicsDeviceLimits		pub_fields=max_texture_dimension_1d,max_texture_dimension_2d,max_texture_dimension_3d,max_texture_array_layers,max_buffer_size,max_color_attachments,max_compute_workgroup_storage_size,max_compute_workgroup_size_x,max_compute_workgroup_size_y,max_compute_workgroup_size_z,max_compute_invocations_per_workgroup,max_compute_workgroups_per_dimension	script
 acacia-render	Acacia.Engine	struct	MaterialInstance			script
 acacia-render	Acacia.Engine	struct	MaterialPassTag			script
 acacia-render	Acacia.Engine	struct	RasterPassBuilder			script

@@ -245,21 +245,8 @@ fn graphics_device_limits_from_rhi_copies_every_curated_field() {
         max_texture_dimension_2d: 102,
         max_texture_dimension_3d: 103,
         max_texture_array_layers: 104,
-        max_bind_groups: 105,
-        max_bindings_per_bind_group: 106,
-        max_sampled_textures_per_shader_stage: 107,
-        max_samplers_per_shader_stage: 108,
-        max_storage_buffers_per_shader_stage: 109,
-        max_storage_textures_per_shader_stage: 110,
-        max_uniform_buffers_per_shader_stage: 111,
-        max_uniform_buffer_binding_size: 112,
         max_storage_buffer_binding_size: 113,
-        min_uniform_buffer_offset_alignment: 114,
-        min_storage_buffer_offset_alignment: 115,
         max_buffer_size: 116,
-        max_vertex_buffers: 117,
-        max_vertex_attributes: 118,
-        max_vertex_buffer_array_stride: 119,
         max_color_attachments: 120,
         max_compute_workgroup_storage_size: 121,
         max_compute_workgroup_size: [122, 123, 124],
@@ -274,21 +261,7 @@ fn graphics_device_limits_from_rhi_copies_every_curated_field() {
             max_texture_dimension_2d: 102,
             max_texture_dimension_3d: 103,
             max_texture_array_layers: 104,
-            max_bind_groups: 105,
-            max_bindings_per_bind_group: 106,
-            max_sampled_textures_per_shader_stage: 107,
-            max_samplers_per_shader_stage: 108,
-            max_storage_buffers_per_shader_stage: 109,
-            max_storage_textures_per_shader_stage: 110,
-            max_uniform_buffers_per_shader_stage: 111,
-            max_uniform_buffer_binding_size: 112,
-            max_storage_buffer_binding_size: 113,
-            min_uniform_buffer_offset_alignment: 114,
-            min_storage_buffer_offset_alignment: 115,
-            max_buffer_size: 116,
-            max_vertex_buffers: 117,
-            max_vertex_attributes: 118,
-            max_vertex_buffer_array_stride: 119,
+            max_buffer_size: 113,
             max_color_attachments: 120,
             max_compute_workgroup_storage_size: 121,
             max_compute_workgroup_size_x: 122,
@@ -298,6 +271,20 @@ fn graphics_device_limits_from_rhi_copies_every_curated_field() {
             max_compute_workgroups_per_dimension: 126,
         }
     );
+}
+
+#[test]
+fn the_largest_buffer_is_the_largest_one_a_shader_can_use() {
+    let largest = |max_buffer_size, max_storage_buffer_binding_size| {
+        graphics_device_limits_from_rhi(&acacia_rhi::GraphicsLimits {
+            max_buffer_size,
+            max_storage_buffer_binding_size,
+            ..acacia_rhi::GraphicsLimits::default()
+        })
+        .max_buffer_size
+    };
+    assert_eq!(largest(256, 128), 128);
+    assert_eq!(largest(64, 128), 64);
 }
 
 #[test]

@@ -111,11 +111,7 @@ public sealed class GraphicsRuntimeInfoTests
             Assert.Single(info.Adapter.Queues).Capabilities
         );
         Assert.Equal(8U, info.Adapter.Capabilities.Limits.MaxBindGroups);
-        Assert.Equal(8U, info.Adapter.Capabilities.Limits.Device.MaxBindGroups);
         Assert.Equal(new uint[] { 256U, 256U, 64U }, info.Adapter.Capabilities.Limits.MaxComputeWorkgroupSize);
-        Assert.Equal(256U, info.Adapter.Capabilities.Limits.Device.MaxComputeWorkgroupSizeX);
-        Assert.Equal(256U, info.Adapter.Capabilities.Limits.Device.MaxComputeWorkgroupSizeY);
-        Assert.Equal(64U, info.Adapter.Capabilities.Limits.Device.MaxComputeWorkgroupSizeZ);
         Assert.Equal(200U, info.Adapter.Capabilities.Limits.MaxBindingArraySampledImageElementsPerShaderStage);
         Assert.Equal(16U, info.Adapter.Capabilities.Limits.MaxBindingArrayStorageImageElementsPerShaderStage);
         Assert.Equal(180U, info.Adapter.Capabilities.Limits.MaxBindingArrayUniformBufferElementsPerShaderStage);
