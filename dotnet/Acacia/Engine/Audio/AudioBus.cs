@@ -347,10 +347,9 @@ public readonly record struct AudioBus
         get
         {
             uint bus = Id.Value;
-            return AudioEffectLoadState.FromNative(
-                    NativeMethods.acacia_audio_bus_get_preset_load_state(bus),
-                    () => AudioInterop.ReadText(bus, NativeMethods.acacia_audio_bus_get_preset_error)
-                ) ?? throw AudioException.Failure("Audio bus preset state read failed");
+            return AudioEffectLoadState.FromNative(NativeMethods.acacia_audio_bus_get_preset_load_state(bus), () =>
+                AudioInterop.ReadText(bus, NativeMethods.acacia_audio_bus_get_preset_error)
+            ) ?? throw AudioException.Failure("Audio bus preset state read failed");
         }
     }
 

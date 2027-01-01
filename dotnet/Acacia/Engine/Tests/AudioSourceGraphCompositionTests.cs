@@ -56,14 +56,18 @@ public class AudioSourceGraphCompositionTests
         Assert.Equal(original, parent.ToRuntimeBytes());
         var child = Gain();
         original = child.ToRuntimeBytes();
-        var copy = child.WithPreset(new Dictionary<string, AudioGraphValue> { ["gain"] = new AudioGraphValue.Float(0.25f) });
+        var copy = child.WithPreset(
+            new Dictionary<string, AudioGraphValue> { ["gain"] = new AudioGraphValue.Float(0.25f) }
+        );
         Assert.NotEqual(original, copy.ToRuntimeBytes());
         Assert.Equal(original, child.ToRuntimeBytes());
         AudioExceptionTests.Refused<AudioError.InvalidGraph>(() =>
             child.WithPreset(new Dictionary<string, AudioGraphValue> { ["gain"] = new AudioGraphValue.Boolean(true) })
         );
         Assert.Throws<InvalidOperationException>(() =>
-            child.WithPreset(new Dictionary<string, AudioGraphValue> { ["gain"] = new AudioGraphValue.Float(float.NaN) })
+            child.WithPreset(
+                new Dictionary<string, AudioGraphValue> { ["gain"] = new AudioGraphValue.Float(float.NaN) }
+            )
         );
         AudioExceptionTests.Refused<AudioError.InvalidGraph>(() =>
             child.WithPreset(new Dictionary<string, AudioGraphValue> { ["missing"] = new AudioGraphValue.Float(1f) })

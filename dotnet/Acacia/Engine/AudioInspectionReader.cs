@@ -136,9 +136,9 @@ internal static class AudioInspectionReader
     private static AudioGraphInterfacePin GraphInput(JsonElement value)
     {
         var signal = value.GetProperty("signal");
-        AudioGraphSignal kind =
-            AudioGraphSignal.Parse(Text(signal, "type"), () => signal.GetProperty("channels").GetUInt16())
-            ?? throw new JsonException("Unknown graph signal.");
+        AudioGraphSignal kind = AudioGraphSignal.Parse(Text(signal, "type"), () =>
+            signal.GetProperty("channels").GetUInt16()
+        ) ?? throw new JsonException("Unknown graph signal.");
         return new(Text(value, "name"), kind, Read<AudioGraphPin>(value.GetProperty("source")));
     }
 

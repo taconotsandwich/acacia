@@ -114,7 +114,7 @@ fn oscillator_ffi_roundtrips_and_preserves_state_on_failed_retunes() {
         assert_eq!(value.frequency, 440.0);
         let command = rx.recv().unwrap();
         assert!(
-            matches!(command, AudioCommand::PlayOscillator { voice_id, .. } if voice_id == AudioVoiceId::from_raw(voice))
+            matches!(command, AudioCommand::PlayOscillator { voice_id, .. } if voice_id.raw() == voice)
         );
         assert_eq!(
             acacia_audio_voice_set_oscillator(voice, Some(&updated)),

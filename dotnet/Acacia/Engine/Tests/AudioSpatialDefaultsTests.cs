@@ -82,7 +82,10 @@ public sealed class AudioSpatialDefaultsTests
         Assert.Equal(0.1f, geometry.QueryIntervalSeconds);
 
         AudioTimeStretchOptions stretch = default;
-        Assert.Equal((1f, 0f, AudioTimeStretchQuality.Balanced), (stretch.Tempo, stretch.TransposeSemitones, stretch.Quality));
+        Assert.Equal(
+            (1f, 0f, AudioTimeStretchQuality.Balanced),
+            (stretch.Tempo, stretch.TransposeSemitones, stretch.Quality)
+        );
         Assert.Equal(new AudioTimeStretchOptions(), stretch);
         stretch.Validate();
 

@@ -22,11 +22,16 @@ public abstract record AudioModulator
     ) : AudioModulator;
 
     /// <summary>
-    /// Linear envelope with times in seconds and Sustain in [0,1]. KeyOff begins release from the current level; completion
-    /// holds zero output without stopping the voice.
+    /// Linear envelope with times in seconds and Sustain in [0,1]. KeyOff begins release from the current level;
+    /// completion holds zero output without stopping the voice.
     /// </summary>
-    public sealed record Ahdsr(float AttackSeconds, float HoldSeconds, float DecaySeconds, float Sustain, float ReleaseSeconds)
-        : AudioModulator;
+    public sealed record Ahdsr(
+        float AttackSeconds,
+        float HoldSeconds,
+        float DecaySeconds,
+        float Sustain,
+        float ReleaseSeconds
+    ) : AudioModulator;
 
     /// <summary>
     /// Seeded sample-and-hold signal between Min and Max (0..16, or -16..16 for addition, pan, transposition or effect
@@ -137,13 +142,7 @@ public abstract record AudioModulator
         AudioModulator? result = value.Kind switch
         {
             0 => null,
-            1 => new Lfo(
-                (AudioLfoWaveform)value.Waveform,
-                value.RateHz,
-                value.Min,
-                value.Max,
-                value.Phase
-            ),
+            1 => new Lfo((AudioLfoWaveform)value.Waveform, value.RateHz, value.Min, value.Max, value.Phase),
             2 => new Ahdsr(value.Attack, value.Hold, value.Decay, value.Sustain, value.Release),
             3 => new Random(value.Min, value.Max, value.RateHz, value.Seed),
             4 when value.SourceInverted <= 1 => new Sidechain(
@@ -173,9 +172,7 @@ public abstract record AudioModulator
         Range(min, -16, 16);
         Range(max, min, 16);
         AudioGuards.RequireParameter(
-            min >= 0
-                || Target.Signed
-                || Combination == AudioModulationCombination.Add,
+            min >= 0 || Target.Signed || Combination == AudioModulationCombination.Add,
             "modulator",
             "volume, playback_rate and send replacement values or multipliers must be non-negative"
         );

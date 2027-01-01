@@ -104,14 +104,20 @@ public class AudioModulationTests
         foreach (int slot in new[] { -1, 8, int.MaxValue })
         {
             AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.GetEffectKind(slot));
-            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.GetEffectParameter(slot, AudioGainParam.GainDb));
-            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.SetEffectParameter(slot, AudioGainParam.GainDb, 0));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
+                instance.GetEffectParameter(slot, AudioGainParam.GainDb)
+            );
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
+                instance.SetEffectParameter(slot, AudioGainParam.GainDb, 0)
+            );
             AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.GetEffectBypass(slot));
             AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.SetEffectBypass(slot, false));
         }
         Assert.Throws<InvalidOperationException>(() => instance.GetEffectParameter(0, default));
         Assert.Throws<InvalidOperationException>(() => instance.SetEffectParameter(0, default, 0));
-        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.SetEffectParameter(0, AudioGainParam.GainDb, float.NaN));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
+            instance.SetEffectParameter(0, AudioGainParam.GainDb, float.NaN)
+        );
         Assert.Throws<InvalidOperationException>(() => instance.EffectCount);
         Assert.Throws<InvalidOperationException>(() => instance.GetEffectKind(0));
         Assert.Throws<InvalidOperationException>(() => instance.GetEffectParameter(0, AudioGainParam.GainDb));
@@ -231,9 +237,11 @@ public class AudioModulationTests
 
         foreach (int slot in new[] { -1, 8, int.MaxValue })
             Assert.Equal(
-                "invalid audio parameter effect modulator: requires slot 0..8, finite amount and a parameter the effect "
-                    + "has; latency-changing lookahead is not modulatable",
-                AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Native(slot, AudioGainParam.GainDb, 1)).Message
+                "invalid audio parameter effect modulator: requires slot 0..8, finite amount and a parameter the "
+                    + "effect has; latency-changing lookahead is not modulatable",
+                AudioExceptionTests
+                    .Refused<AudioError.InvalidParameter>(() => Native(slot, AudioGainParam.GainDb, 1))
+                    .Message
             );
         Assert.Throws<InvalidOperationException>(() => Native(0, default, 1));
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Native(0, AudioLimiterParam.LookaheadMs, 1));
@@ -376,7 +384,10 @@ public class AudioModulationTests
                 "invalid audio parameter transposition modulator: amount must be finite",
                 AudioExceptionTests
                     .Refused<AudioError.InvalidParameter>(() =>
-                        new AudioModulator.Random(0, 1) { Target = new AudioModulationTarget.Transposition(amount) }.ToNative()
+                        new AudioModulator.Random(0, 1)
+                        {
+                            Target = new AudioModulationTarget.Transposition(amount),
+                        }.ToNative()
                     )
                     .Message
             );

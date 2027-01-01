@@ -173,7 +173,10 @@ public sealed class AudioLiveUpdateTests
         Assert.Equal(7u, voiceEdit.RootElement.GetProperty("target").GetProperty("Voice").GetUInt32());
         var edit = new AudioLiveEdit.EffectAdd(new AudioEffectTargetKind.Bus(AudioBusId.Master), AudioEffectKind.Gain);
         Assert.Equal("Gain", edit.Config.GetProperty("type").GetString());
-        var convolution = new AudioLiveEdit.EffectAdd(new AudioEffectTargetKind.Bus(AudioBusId.Master), AudioEffectKind.ConvolutionReverb);
+        var convolution = new AudioLiveEdit.EffectAdd(
+            new AudioEffectTargetKind.Bus(AudioBusId.Master),
+            AudioEffectKind.ConvolutionReverb
+        );
         Assert.Equal("", convolution.Config.GetProperty("ir").GetString());
         using var start = JsonDocument.Parse(AudioLiveCodec.WriteEdit(new AudioLiveEdit.EventStart(1)));
         Assert.Equal("immediate", start.RootElement.GetProperty("quantization").GetProperty("type").GetString());
@@ -185,7 +188,11 @@ public sealed class AudioLiveUpdateTests
         Assert.Throws<InvalidOperationException>(() =>
             AudioLiveCodec.WriteEdit(new AudioLiveEdit.VoicePause(AudioVoiceId.Empty, true))
         );
-        Assert.Throws<InvalidOperationException>(() => AudioLiveCodec.WriteEdit(new AudioLiveEdit.EffectAdd(new AudioEffectTargetKind.Voice(AudioVoiceId.Empty), AudioEffectKind.Gain)));
+        Assert.Throws<InvalidOperationException>(() =>
+            AudioLiveCodec.WriteEdit(
+                new AudioLiveEdit.EffectAdd(new AudioEffectTargetKind.Voice(AudioVoiceId.Empty), AudioEffectKind.Gain)
+            )
+        );
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioLiveCodec.WriteEdit(new AudioLiveEdit.VoiceStop(new AudioVoiceId(7), new AudioFade { Seconds = -1 }))
         );

@@ -141,13 +141,11 @@ public readonly partial record struct AudioEffect
         get
         {
             var handle = RequireHandle();
-            return AudioEffectLoadState.FromNative(
-                    NativeMethods.acacia_audio_effect_get_load_state(handle),
-                    () =>
-                        AudioInterop.ReadText(handle.TargetId, (_, buffer, capacity) =>
-                            NativeMethods.acacia_audio_effect_get_error(handle, buffer, capacity)
-                        )
-                ) ?? throw AudioException.Failure("Audio effect load state read failed");
+            return AudioEffectLoadState.FromNative(NativeMethods.acacia_audio_effect_get_load_state(handle), () =>
+                AudioInterop.ReadText(handle.TargetId, (_, buffer, capacity) =>
+                    NativeMethods.acacia_audio_effect_get_error(handle, buffer, capacity)
+                )
+            ) ?? throw AudioException.Failure("Audio effect load state read failed");
         }
     }
 
@@ -255,7 +253,11 @@ public readonly partial record struct AudioEffect
     public void SetBooleanParameter(AudioEffectParameterId parameter, bool value)
     {
         AudioInterop.Check(
-            NativeMethods.acacia_audio_effect_set_param_bool(RequireHandle(), parameter.RequireCode(), value ? (byte)1 : (byte)0),
+            NativeMethods.acacia_audio_effect_set_param_bool(
+                RequireHandle(),
+                parameter.RequireCode(),
+                value ? (byte)1 : (byte)0
+            ),
             "Audio boolean parameter change failed"
         );
     }
@@ -264,7 +266,11 @@ public readonly partial record struct AudioEffect
     {
         byte value;
         AudioInterop.Check(
-            NativeMethods.acacia_audio_effect_get_param_bool(RequireHandle(), parameter.RequireCode(), (IntPtr)(&value)),
+            NativeMethods.acacia_audio_effect_get_param_bool(
+                RequireHandle(),
+                parameter.RequireCode(),
+                (IntPtr)(&value)
+            ),
             "Audio boolean parameter read failed"
         );
         return value != 0;
@@ -286,7 +292,11 @@ public readonly partial record struct AudioEffect
     }
 
     /// <returns>The required byte count. An undersized destination is left untouched.</returns>
-    public unsafe int ReadDataParameter(AudioEffectParameterId parameter, Span<byte> destination, bool defaultValue = false)
+    public unsafe int ReadDataParameter(
+        AudioEffectParameterId parameter,
+        Span<byte> destination,
+        bool defaultValue = false
+    )
     {
         fixed (byte* data = destination)
         {

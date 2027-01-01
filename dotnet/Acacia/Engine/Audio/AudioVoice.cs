@@ -242,10 +242,9 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         {
             ThrowIfInvalid();
             uint voice = Id.NativeValue;
-            return AudioEffectLoadState.FromNative(
-                    NativeMethods.acacia_audio_voice_get_preset_load_state(voice),
-                    () => AudioInterop.ReadText(voice, NativeMethods.acacia_audio_voice_get_preset_error)
-                ) ?? throw AudioException.Failure("Audio voice preset state read failed");
+            return AudioEffectLoadState.FromNative(NativeMethods.acacia_audio_voice_get_preset_load_state(voice), () =>
+                AudioInterop.ReadText(voice, NativeMethods.acacia_audio_voice_get_preset_error)
+            ) ?? throw AudioException.Failure("Audio voice preset state read failed");
         }
     }
 

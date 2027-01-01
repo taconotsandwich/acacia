@@ -96,7 +96,7 @@ impl AppleOutputLifecycle {
         self.recording = Some(
             cx.resource_mut::<AudioMixer>()
                 .unwrap()
-                .start_recording(AudioBusId(0), AudioRecordingOptions { max_frames: 16000 })
+                .start_recording(AudioBusId::MASTER, AudioRecordingOptions { max_frames: 16000 })
                 .map_err(failure)?,
         );
         self.advance(Step::Recording);

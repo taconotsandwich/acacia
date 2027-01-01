@@ -20,7 +20,8 @@ fn controls(capacity: usize) -> (AudioMixer<MixerHost>, crossbeam_channel::Recei
 fn removes(command: Result<AudioCommand, crossbeam_channel::TryRecvError>, slot: usize) -> bool {
     matches!(
         command,
-        Ok(AudioCommand::SetBusAnalyzer { bus: AudioBusId::MASTER, slot: sent, analyzer: None }) if sent == FIRST_SLOT + slot
+        Ok(AudioCommand::SetBusAnalyzer { bus: AudioBusId::MASTER, slot: sent, analyzer: None })
+            if sent == FIRST_SLOT + slot
     )
 }
 

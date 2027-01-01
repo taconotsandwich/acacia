@@ -51,7 +51,9 @@ public class AudioAutomationTests
             AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 Audio.Audio.ScheduleAutomation(pan, new[] { new AudioAutomationPoint(0, value) })
             );
-        Assert.Throws<ArgumentOutOfRangeException>(() => handle.AddPoint(new AudioAutomationPoint(0, 1, (CurveShape)9)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            handle.AddPoint(new AudioAutomationPoint(0, 1, (CurveShape)9))
+        );
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             Audio.Audio.ScheduleAutomation(
                 voice,
@@ -123,7 +125,10 @@ public class AudioAutomationTests
             Marshal.OffsetOf<FfiAudioAutomationTarget>(nameof(FfiAudioAutomationTarget.Destination)).ToInt32()
         );
         Assert.Equal(16, Marshal.OffsetOf<FfiAudioAutomationTarget>(nameof(FfiAudioAutomationTarget.Slot)).ToInt32());
-        Assert.Equal(20, Marshal.OffsetOf<FfiAudioAutomationTarget>(nameof(FfiAudioAutomationTarget.Parameter)).ToInt32());
+        Assert.Equal(
+            20,
+            Marshal.OffsetOf<FfiAudioAutomationTarget>(nameof(FfiAudioAutomationTarget.Parameter)).ToInt32()
+        );
         Assert.Equal(24, Marshal.OffsetOf<FfiAudioAutomationTarget>(nameof(FfiAudioAutomationTarget.Kind)).ToInt32());
         Assert.Equal(25, Marshal.OffsetOf<FfiAudioAutomationTarget>(nameof(FfiAudioAutomationTarget.Tap)).ToInt32());
         var destination = new AudioBusId(29);

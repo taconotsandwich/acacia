@@ -21,20 +21,42 @@ public class AudioOutputTests
     {
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.SwitchOutputDevice(""));
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.SwitchOutputDevice("   "));
-        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.OpenSecondaryOutput(new() { Bus = "Master" }));
-        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.OpenSecondaryOutput(new() { Name = "phones" }));
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
-            Audio.Audio.OpenSecondaryOutput(new() { Name = "phones", Bus = "Master", Device = "" })
+            Audio.Audio.OpenSecondaryOutput(new() { Bus = "Master" })
         );
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
-            Audio.Audio.OpenSecondaryOutput(new() { Name = "phones", Bus = "Master", Device = "   " })
+            Audio.Audio.OpenSecondaryOutput(new() { Name = "phones" })
+        );
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
+            Audio.Audio.OpenSecondaryOutput(
+                new()
+                {
+                    Name = "phones",
+                    Bus = "Master",
+                    Device = "",
+                }
+            )
+        );
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
+            Audio.Audio.OpenSecondaryOutput(
+                new()
+                {
+                    Name = "phones",
+                    Bus = "Master",
+                    Device = "   ",
+                }
+            )
         );
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.SetSecondaryOutputVolume("", 0f));
-        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.SetAudioObjects(new() { MaxObjects = 4 }));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
+            Audio.Audio.SetAudioObjects(new() { MaxObjects = 4 })
+        );
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             Audio.Audio.SetAudioObjects(new() { Bus = "Master", MaxObjects = -1 })
         );
-        AudioExceptionTests.Refused<AudioError.InvalidBus>(() => Audio.Audio.SetAudioObjects(new() { Bus = " ", MaxObjects = 4 }));
+        AudioExceptionTests.Refused<AudioError.InvalidBus>(() =>
+            Audio.Audio.SetAudioObjects(new() { Bus = " ", MaxObjects = 4 })
+        );
         AudioExceptionTests.Refused<AudioError.InvalidBus>(() => Audio.Audio.StartHapticBus("", 0));
     }
 

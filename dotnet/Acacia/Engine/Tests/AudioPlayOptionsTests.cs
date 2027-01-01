@@ -18,7 +18,15 @@ public sealed class AudioPlayOptionsTests
         Assert.True(unset.UseClipMarkers);
         Assert.False(unset.Looping);
         Assert.Empty(unset.MarkerPositions);
-        Assert.Equal(unset, new AudioPlayOptions { Volume = 1f, PlaybackRate = 1f, UseClipMarkers = true });
+        Assert.Equal(
+            unset,
+            new AudioPlayOptions
+            {
+                Volume = 1f,
+                PlaybackRate = 1f,
+                UseClipMarkers = true,
+            }
+        );
         Assert.True(default(AudioSpawnOptions).AutoPlay);
         Assert.False(default(AudioSpawnOptions).AutoDestroy);
         Assert.Equal(unset, default(AudioSpawnOptions).Playback);
@@ -146,9 +154,13 @@ public sealed class AudioPlayOptionsTests
         ];
         foreach (AudioAttenuationPoint[] curve in invalid)
             Assert.ThrowsAny<ArgumentException>(() =>
-                new AudioPlayScope(new AudioPlayOptions { Attenuation = new() { Model = new AudioAttenuationMode.Custom(curve) } })
+                new AudioPlayScope(
+                    new AudioPlayOptions { Attenuation = new() { Model = new AudioAttenuationMode.Custom(curve) } }
+                )
             );
-        using var empty = new AudioPlayScope(new AudioPlayOptions { Attenuation = new() { Model = new AudioAttenuationMode.Custom([]) } });
+        using var empty = new AudioPlayScope(
+            new AudioPlayOptions { Attenuation = new() { Model = new AudioAttenuationMode.Custom([]) } }
+        );
         Assert.Equal((byte)4, empty.Value.AttenuationMode);
         Assert.Equal(IntPtr.Zero, empty.AttenuationCurve);
     }

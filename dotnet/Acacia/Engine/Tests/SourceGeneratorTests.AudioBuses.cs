@@ -10,6 +10,10 @@ namespace Acacia.Engine.Tests;
 
 public partial class SourceGeneratorTests
 {
+    private static string BusIdProperty(string name, int id) =>
+        $"public static AudioBusId {name} => "
+        + $"global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings({id}u);";
+
     private const string AudioMixerPath = "/game/settings/project/audio_mixer.acaciadata";
 
     /// The settings every audio-enabled project is scaffolded with, read from the
@@ -138,11 +142,11 @@ name = "Ambience"
 """
         );
 
-        Assert.Contains("public static AudioBusId Master => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(0u);", source);
-        Assert.Contains("public static AudioBusId Music => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(1u);", source);
-        Assert.Contains("public static AudioBusId Sfx => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(2u);", source);
-        Assert.Contains("public static AudioBusId Voice => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(3u);", source);
-        Assert.Contains("public static AudioBusId UI => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(4u);", source);
+        Assert.Contains(BusIdProperty("Master", 0), source);
+        Assert.Contains(BusIdProperty("Music", 1), source);
+        Assert.Contains(BusIdProperty("Sfx", 2), source);
+        Assert.Contains(BusIdProperty("Voice", 3), source);
+        Assert.Contains(BusIdProperty("UI", 4), source);
     }
 
     /// An empty list is a mixer with no buses of its own, which still has a root.
@@ -156,7 +160,7 @@ buses = []
 """
         );
 
-        Assert.Contains("public static AudioBusId Master => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(0u);", source);
+        Assert.Contains(BusIdProperty("Master", 0), source);
         Assert.DoesNotContain("Music", source);
     }
 
@@ -186,11 +190,11 @@ name = "Delta"
 """
         );
 
-        Assert.Contains("public static AudioBusId Master => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(0u);", source);
-        Assert.Contains("public static AudioBusId Alpha => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(1u);", source);
-        Assert.Contains("public static AudioBusId Bravo => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(2u);", source);
-        Assert.Contains("public static AudioBusId Charlie => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(4u);", source);
-        Assert.Contains("public static AudioBusId Delta => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(5u);", source);
+        Assert.Contains(BusIdProperty("Master", 0), source);
+        Assert.Contains(BusIdProperty("Alpha", 1), source);
+        Assert.Contains(BusIdProperty("Bravo", 2), source);
+        Assert.Contains(BusIdProperty("Charlie", 4), source);
+        Assert.Contains(BusIdProperty("Delta", 5), source);
     }
 
     /// Renaming or reordering buses that carry an id leaves every other constant
@@ -210,8 +214,8 @@ id = 1
 """
         );
 
-        Assert.Contains("public static AudioBusId Music => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(1u);", source);
-        Assert.Contains("public static AudioBusId Effects => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(2u);", source);
+        Assert.Contains(BusIdProperty("Music", 1), source);
+        Assert.Contains(BusIdProperty("Effects", 2), source);
     }
 
     [Theory]
@@ -235,7 +239,7 @@ id = 1
 
         Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
-        Assert.Contains($"public static AudioBusId {expectedProperty} => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(1u);", source);
+        Assert.Contains(BusIdProperty(expectedProperty, 1), source);
         Assert.Contains(
             $"public static AudioBus {expectedProperty}Bus => AudioMixer.GetBus({expectedProperty});",
             source

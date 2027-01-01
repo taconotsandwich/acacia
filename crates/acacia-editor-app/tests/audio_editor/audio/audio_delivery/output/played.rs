@@ -361,7 +361,7 @@ fn rows_typed_here_open_when_a_game_boots_and_do_what_their_lines_say() {
         ],
     );
     editor.click(OBJECTS_SET);
-    settle_in(&mut editor, ROWS, "Audio objects on Stems: up to 2, then Panning");
+    settle_in(&mut editor, ROWS, "Audio objects on Stems: up to 2, then panning");
     set_haptic(&mut editor);
     set_inputs(
         &mut editor,

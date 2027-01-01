@@ -482,7 +482,9 @@ public class AudioApiTests
             effect,
             new AudioEffect(new FfiAudioEffectHandle { Generation = 2, TargetId = AudioBusId.Master.Value })
         );
-        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => effect.SetParameter(AudioGainParam.GainDb, float.NaN));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
+            effect.SetParameter(AudioGainParam.GainDb, float.NaN)
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.AddEffect((AudioEffectKind)255));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.MasterBus.AddEffect(AudioEffectKind.Normalize));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.MasterBus.AddEffect(AudioEffectKind.Custom));
@@ -620,7 +622,9 @@ public class AudioApiTests
     {
         foreach (ulong sample in new ulong[] { 0, (1UL << 40) + 123 })
         {
-            var ffi = FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = new AudioScheduledTime.DspSample(sample) });
+            var ffi = FfiAudioPlayOptions.From(
+                new AudioPlayOptions { StartAt = new AudioScheduledTime.DspSample(sample) }
+            );
             Assert.Equal(1u << 11, ffi.Flags);
             Assert.Equal(sample, ffi.StartSample);
         }

@@ -17,7 +17,9 @@ public readonly record struct AudioCone
         init => _innerAngle = AudioUnset.Store(value, MathF.Tau);
     }
 
-    /// <summary>Full angle in radians beyond which the gain is <see cref="OuterGain"/>. Defaults to a whole turn.</summary>
+    /// <summary>
+    /// Full angle in radians beyond which the gain is <see cref="OuterGain"/>. Defaults to a whole turn.
+    /// </summary>
     public float OuterAngle
     {
         get => _outerAngle ?? MathF.Tau;

@@ -1,5 +1,7 @@
 //! A source's handles and a listener's gizmos against their Inspector rows.
 
+use std::f32::consts::FRAC_PI_2;
+
 use super::*;
 
 const SOURCE: &str = "AudioSource3D";
@@ -29,8 +31,8 @@ fn world(session: &mut EditorSession) {
                 ("MinDistance", "1"),
                 ("MaxDistance", "10"),
                 ("ConeEnabled", "true"),
-                ("ConeInnerAngle", "60"),
-                ("ConeOuterAngle", "120"),
+                ("ConeInnerAngle", "1"),
+                ("ConeOuterAngle", "2"),
             ],
         );
     }
@@ -65,7 +67,7 @@ fn a_source_gizmo_and_its_rows_give_the_same_values() {
 
     // The cone reaches as far as the source does, once its gesture has run.
     let ring_at = |full_angle: f32| {
-        let half = (full_angle / 2.0).to_radians();
+        let half = full_angle / 2.0;
         [2.0 + half.sin() * 15.0, 0.0, half.cos() * 15.0]
     };
     let gestures = [
@@ -76,12 +78,17 @@ fn a_source_gizmo_and_its_rows_give_the_same_values() {
             15.0,
         ),
         ("MinDistance", along_z([3.0, 0.0, 0.0]), along_z([6.0, 0.0, 0.0]), 4.0),
-        ("ConeInnerAngle", along_y(ring_at(60.0)), along_y([3.0, 0.0, 1.0]), 90.0),
+        (
+            "ConeInnerAngle",
+            along_y(ring_at(1.0)),
+            along_y([3.0, 0.0, 1.0]),
+            FRAC_PI_2,
+        ),
         (
             "ConeOuterAngle",
-            along_y(ring_at(120.0)),
+            along_y(ring_at(2.0)),
             along_y([3.0, 0.0, -1.0]),
-            270.0,
+            3.0 * FRAC_PI_2,
         ),
     ];
     for (field, from, to, expected) in gestures {

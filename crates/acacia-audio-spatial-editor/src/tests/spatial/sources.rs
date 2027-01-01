@@ -98,13 +98,13 @@ fn a_cone_handle_gives_the_full_angle_around_forward() {
     let outer = handle(&gizmo, "ConeOuterAngle");
     let half = 30f32.to_radians();
     assert!(near(inner.at, Vec3::new(half.sin(), 0.0, half.cos()) * 10.0));
-    assert!((scalar(inner.evaluate(pos3(Vec3::new(1.0, 0.0, 1.0)))) - FRAC_PI_2).abs() < 1e-5);
+    assert_eq!(scalar(inner.evaluate(pos3(Vec3::new(1.0, 0.0, 1.0)))), 1.571);
     assert_eq!(
         scalar(inner.evaluate(pos3(Vec3::new(1.0, 0.0, -1.0)))),
         2.0 * FRAC_PI_3,
         "the outer angle bounds the inner"
     );
-    assert!((scalar(outer.evaluate(pos3(Vec3::new(1.0, 0.0, -1.0)))) - 3.0 * FRAC_PI_2).abs() < 1e-5);
+    assert_eq!(scalar(outer.evaluate(pos3(Vec3::new(1.0, 0.0, -1.0)))), 4.712);
     assert_eq!(
         scalar(outer.evaluate(pos3(Vec3::new(0.0, 0.0, 1.0)))),
         FRAC_PI_3,

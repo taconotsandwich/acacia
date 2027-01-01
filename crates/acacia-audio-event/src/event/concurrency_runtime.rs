@@ -10,7 +10,8 @@ use acacia_audio_event_model::StealingMode;
 use std::sync::Arc;
 
 impl AudioEvents {
-    /// `None` is unowned playback. Ownership can be set before starting or after stopping, and is inherited by referenced events.
+    /// `None` is unowned playback. Ownership can be set before starting or after stopping,
+    /// and is inherited by referenced events.
     pub fn set_concurrency_owner(
         &mut self,
         id: AudioEventId,

@@ -560,7 +560,9 @@ public static unsafe partial class AudioMixer
 
     /// <summary>Shape 255 leaves the fade to the snapshot.</summary>
     private static (uint Milliseconds, byte Shape) SnapshotFade(AudioFade? fade) =>
-        fade is { } chosen ? (AudioGuards.FadeMilliseconds(chosen, nameof(fade)), (byte)chosen.Shape) : (0, byte.MaxValue);
+        fade is { } chosen
+            ? (AudioGuards.FadeMilliseconds(chosen, nameof(fade)), (byte)chosen.Shape)
+            : (0, byte.MaxValue);
 
     public static unsafe bool IsSnapshotActive(string name)
     {

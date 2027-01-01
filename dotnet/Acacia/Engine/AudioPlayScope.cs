@@ -53,13 +53,7 @@ internal sealed class AudioPlayScope : IDisposable
                 _schedule = ((AudioScheduledTime.Musical)at).Time;
             }
             _at = at;
-            Value = FfiAudioPlayOptions.From(
-                options with
-                {
-                    StartAt = at,
-                    Quantize = null,
-                }
-            );
+            Value = FfiAudioPlayOptions.From(options with { StartAt = at, Quantize = null });
             if (options.Spatializer is { } renderer)
             {
                 byte[] name = Encoding.UTF8.GetBytes(renderer.Name);

@@ -98,8 +98,12 @@ public class AudioSourceGraphTests
         );
         var layout = graph.Validate(48_000);
         Assert.Equal(new AudioGraphSignal.Audio(1), Assert.Single(layout.Outputs).Signal);
-        Assert.Contains(layout.Nodes[0].Inputs, pin => pin.Name == "speed" && pin.Signal == new AudioGraphSignal.Float());
-        Assert.Contains(layout.Nodes[0].Inputs, pin => pin.Name == "intensity" && pin.Signal == new AudioGraphSignal.Float());
+        Assert.Contains(layout.Nodes[0].Inputs, pin =>
+            pin.Name == "speed" && pin.Signal == new AudioGraphSignal.Float()
+        );
+        Assert.Contains(layout.Nodes[0].Inputs, pin =>
+            pin.Name == "intensity" && pin.Signal == new AudioGraphSignal.Float()
+        );
         var restored = AudioSourceGraphDefinition.FromRuntimeBytes(graph.ToRuntimeBytes());
         Assert.Equal(graph.ToRuntimeBytes(), restored.ToRuntimeBytes());
         byte[] kept = ThroughRust(graph);
@@ -121,8 +125,12 @@ public class AudioSourceGraphTests
         );
         var layout = graph.Validate(48_000);
         Assert.Equal(new AudioGraphSignal.Audio(1), Assert.Single(layout.Outputs).Signal);
-        Assert.Contains(layout.Nodes[1].Inputs, pin => pin.Name == "velocity" && pin.Signal == new AudioGraphSignal.Float());
-        Assert.Contains(layout.Nodes[1].Inputs, pin => pin.Name == "strike" && pin.Signal == new AudioGraphSignal.Trigger());
+        Assert.Contains(layout.Nodes[1].Inputs, pin =>
+            pin.Name == "velocity" && pin.Signal == new AudioGraphSignal.Float()
+        );
+        Assert.Contains(layout.Nodes[1].Inputs, pin =>
+            pin.Name == "strike" && pin.Signal == new AudioGraphSignal.Trigger()
+        );
         Assert.Contains(layout.Nodes[1].Outputs, pin =>
             pin.Name == "finished" && pin.Signal == new AudioGraphSignal.Trigger()
         );
@@ -201,7 +209,10 @@ public class AudioSourceGraphTests
 
     private static AudioSourceGraphDefinition Tone() =>
         new AudioSourceGraphDefinition()
-            .Node(5, AudioSourceGraphNode.Input("frequency", new AudioGraphSignal.Float(), new AudioGraphValue.Float(440f)))
+            .Node(
+                5,
+                AudioSourceGraphNode.Input("frequency", new AudioGraphSignal.Float(), new AudioGraphValue.Float(440f))
+            )
             .Node(8, AudioSourceGraphNode.Oscillator())
             .Node(
                 9,
@@ -225,7 +236,9 @@ public class AudioSourceGraphTests
         Assert.Equal(new uint[] { 5, 8, 9 }, layout.ExecutionOrder);
         Assert.Equal(new AudioGraphSignal.Float(), Assert.Single(layout.Inputs).Signal);
         Assert.Equal(new AudioGraphSignal.Audio(1), Assert.Single(layout.Outputs).Signal);
-        Assert.Contains(layout.Nodes[2].Inputs, pin => pin.Name == "param_0" && pin.Signal == new AudioGraphSignal.Float());
+        Assert.Contains(layout.Nodes[2].Inputs, pin =>
+            pin.Name == "param_0" && pin.Signal == new AudioGraphSignal.Float()
+        );
         var decoded = AudioSourceGraphDefinition.FromRuntimeBytes(graph.ToRuntimeBytes());
         Assert.Equal(graph.Validate().ExecutionOrder, decoded.Validate().ExecutionOrder);
         Assert.Equal(graph.ToRuntimeBytes(), decoded.ToRuntimeBytes());

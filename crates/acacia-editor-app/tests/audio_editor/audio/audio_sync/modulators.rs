@@ -23,8 +23,8 @@ fn modulators_are_authored_and_refuse_what_no_event_can_drive() {
     // What no event can drive never reaches the file.
     for (target, reason) in [
         ("pitch", "not a target"),
-        ("effect_param 8 LowPass 0 1", "slot 0..8"),
-        ("effect_param 0 Limiter 1 1", "lookahead"),
+        ("effect_param 8 LowPass cutoff 1", "slot 0..8"),
+        ("effect_param 0 Limiter lookahead_ms 1", "lookahead"),
         ("send_level Nowhere post_fader", "no bus 'Nowhere'"),
         ("effect_param 0 Custom 0 1", "registered effect"),
     ] {

@@ -192,7 +192,10 @@ public sealed partial class AudioEventInstance : IDisposable
 
     public bool IsReleased =>
         _released
-        || AudioInterop.ReadBool(NativeMethods.acacia_audio_event_is_released(NativeId), "Audio event ownership read failed");
+        || AudioInterop.ReadBool(
+            NativeMethods.acacia_audio_event_is_released(NativeId),
+            "Audio event ownership read failed"
+        );
 
     public bool IsRuntimeOwned
     {
@@ -264,7 +267,12 @@ public sealed partial class AudioEventInstance : IDisposable
         _ = AudioGuards.FadeMilliseconds(fade, nameof(fade));
         ThrowIfReleased();
         AudioInterop.Check(
-            NativeMethods.acacia_audio_event_set_snapshot_intensity(NativeId, intensity, fade.Seconds, (byte)fade.Shape),
+            NativeMethods.acacia_audio_event_set_snapshot_intensity(
+                NativeId,
+                intensity,
+                fade.Seconds,
+                (byte)fade.Shape
+            ),
             "Snapshot intensity change failed"
         );
     }
@@ -495,7 +503,11 @@ public sealed partial class AudioEventInstance : IDisposable
         AudioGuards.RequireFade(fade, nameof(fade));
         ThrowIfReleased();
         AudioInterop.Check(
-            NativeMethods.acacia_audio_event_stop(NativeId, AudioVoice.SecondsToMilliseconds(fade.Seconds), (byte)fade.Shape),
+            NativeMethods.acacia_audio_event_stop(
+                NativeId,
+                AudioVoice.SecondsToMilliseconds(fade.Seconds),
+                (byte)fade.Shape
+            ),
             "Audio event stop failed"
         );
     }
@@ -799,7 +811,9 @@ public sealed partial class AudioEventInstance : IDisposable
         {
             case 0:
                 return new AudioEffectParameterValue.Float(
-                    RequireFinite(NativeMethods.acacia_audio_event_get_effect_param(NativeId, (uint)slot, parameter.RequireCode()))
+                    RequireFinite(
+                        NativeMethods.acacia_audio_event_get_effect_param(NativeId, (uint)slot, parameter.RequireCode())
+                    )
                 );
             case 1:
                 int integer;
@@ -851,7 +865,12 @@ public sealed partial class AudioEventInstance : IDisposable
         switch (value)
         {
             case AudioEffectParameterValue.Float floating:
-                status = NativeMethods.acacia_audio_event_set_effect_param(NativeId, (uint)slot, parameter.RequireCode(), floating.Value);
+                status = NativeMethods.acacia_audio_event_set_effect_param(
+                    NativeId,
+                    (uint)slot,
+                    parameter.RequireCode(),
+                    floating.Value
+                );
                 break;
             case AudioEffectParameterValue.Integer integer:
                 status = NativeMethods.acacia_audio_event_set_effect_param_int(
@@ -891,7 +910,12 @@ public sealed partial class AudioEventInstance : IDisposable
         ThrowIfReleased();
         FfiAudioEffectParameterInfo info;
         AudioInterop.Check(
-            NativeMethods.acacia_audio_event_get_effect_param_info(NativeId, (uint)slot, parameter.RequireCode(), (IntPtr)(&info)),
+            NativeMethods.acacia_audio_event_get_effect_param_info(
+                NativeId,
+                (uint)slot,
+                parameter.RequireCode(),
+                (IntPtr)(&info)
+            ),
             "Event effect parameter description read failed"
         );
         return info;
@@ -949,7 +973,6 @@ public sealed partial class AudioEventInstance : IDisposable
     }
 
     private static void ValidateEffectSlot(int slot) => RequireEffect(slot is >= 0 and < 8);
-
 
     private static void RequireEffect(bool valid) =>
         AudioGuards.RequireParameter(valid, "event effect", "unknown effect slot or parameter, or invalid typed value");

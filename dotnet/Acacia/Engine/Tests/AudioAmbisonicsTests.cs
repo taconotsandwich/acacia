@@ -31,8 +31,12 @@ public class AudioAmbisonicsTests
     [Fact]
     public void BufferedAssetCreationRequiresCompleteFramesAndAValidFormat()
     {
-        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => RuntimeAudioClip.Buffered([1, 2, 3], channels: 2));
-        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => RuntimeAudioClip.Buffered([1], sampleRate: 0, channels: 1));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
+            RuntimeAudioClip.Buffered([1, 2, 3], channels: 2)
+        );
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
+            RuntimeAudioClip.Buffered([1], sampleRate: 0, channels: 1)
+        );
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => RuntimeAudioClip.Buffered([], channels: 0));
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => RuntimeAudioClip.Buffered([], channels: 65));
         using var empty = RuntimeAudioClip.Buffered([], channels: 4);

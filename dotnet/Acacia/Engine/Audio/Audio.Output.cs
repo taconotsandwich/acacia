@@ -298,7 +298,8 @@ public static unsafe partial class Audio
 
     /// <summary>
     /// Ranks positioned voices on exactly this bus by priority and then age. Those over
-    /// <see cref="AudioObjectConfig.MaxObjects"/> fold through the fallback; the rest keep their spatializer. No backend passes objects to the operating system.
+    /// <see cref="AudioObjectConfig.MaxObjects"/> fold through the fallback; the rest keep their spatializer.
+    /// No backend passes objects to the operating system.
     /// </summary>
     public static void SetAudioObjects(in AudioObjectConfig config)
     {

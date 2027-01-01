@@ -212,7 +212,7 @@ impl Game {
     pub(in crate::audio_authoring) fn silence(&mut self, voice: AudioVoiceId) {
         self.with_world(|world| {
             AudioState::of_mut(&mut world.resource_mut::<Audio>())
-                .stop(voice, AudioFade::IMMEDIATE)
+                .stop_at(voice, 0.into(), AudioFade::IMMEDIATE)
                 .unwrap()
         });
     }

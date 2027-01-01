@@ -150,6 +150,7 @@ fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
     assert_samples(&mut app, [0.0, 0.2]);
     app.world.despawn(entity);
     app.run_once();
+    AudioState::of(&app.world.resource::<Audio>()).render(240).unwrap();
     assert_samples(&mut app, [0.0, 0.0]);
     assert!(AudioState::of(&app.world.resource::<Audio>()).source_poses.is_empty());
 }

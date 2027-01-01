@@ -25,7 +25,9 @@ internal static class ManagedTimePitch
         }
         using var clip = RuntimeAudioClip.Buffered(samples);
         var lookaheads = new List<uint>();
-        foreach (AudioTimeStretchQuality quality in Enum.GetValues<AudioTimeStretchQuality>()) {
+        foreach (AudioTimeStretchQuality quality in new[] {
+            AudioTimeStretchQuality.LowLatency, AudioTimeStretchQuality.Balanced, AudioTimeStretchQuality.HighQuality,
+        }) {
             AudioVoice voice = Audio.Play(clip.Asset, Options(new(0.75f, 12, quality)));
             try {
                 uint lookahead = voice.TimeStretchLookaheadFrames;

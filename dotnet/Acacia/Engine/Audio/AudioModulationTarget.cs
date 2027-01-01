@@ -1,8 +1,8 @@
 namespace Acacia.Engine.Audio;
 
 /// <summary>
-/// What a modulator moves. Effect parameters and transposition scale the signal by their amount before combining it with
-/// the underlying value. Other targets use the signal directly.
+/// What a modulator moves. Effect parameters and transposition scale the signal by their amount before combining it
+/// with the underlying value. Other targets use the signal directly.
 /// </summary>
 public abstract record AudioModulationTarget
 {
@@ -13,9 +13,9 @@ public abstract record AudioModulationTarget
     public sealed record PlaybackRate : AudioModulationTarget;
 
     /// <summary>
-    /// Binds the current matching effect, or the first matching installation. Removing or replacing it retires the voice
-    /// or bus modulator. Moving, bypassing and impulse reloads preserve the binding. A parameter that changes latency is
-    /// refused.
+    /// Binds the current matching effect, or the first matching installation. Removing or replacing it retires the
+    /// voice or bus modulator. Moving, bypassing and impulse reloads preserve the binding. A parameter that changes
+    /// latency is refused.
     /// </summary>
     public sealed record EffectParameter(int Slot, AudioEffectParameterId Parameter, float Amount)
         : AudioModulationTarget;

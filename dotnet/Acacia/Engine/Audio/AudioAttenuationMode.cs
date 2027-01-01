@@ -49,7 +49,9 @@ public abstract record AudioAttenuationMode
 
     internal const byte CustomCode = 4;
 
-    /// <summary>The model native code names by <paramref name="code"/>; a custom one follows <paramref name="curve"/>.</summary>
+    /// <summary>
+    /// The model native code names by <paramref name="code"/>; a custom one follows <paramref name="curve"/>.
+    /// </summary>
     internal static AudioAttenuationMode FromNative(byte code, IReadOnlyList<AudioAttenuationPoint> curve) =>
         code switch
         {

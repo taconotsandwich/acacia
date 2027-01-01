@@ -81,8 +81,12 @@ public class AudioSourceGraphPlaybackTests
         var voice = new AudioVoice(999);
         Assert.Throws<InvalidOperationException>(() => voice.TriggerGraph("play", 123));
         Assert.Throws<InvalidOperationException>(() => voice.SetGraphValue("gain", new AudioGraphValue.Float(1f), 123));
-        Assert.Throws<InvalidOperationException>(() => voice.SetGraphValue("count", new AudioGraphValue.Integer(1), 123));
-        Assert.Throws<InvalidOperationException>(() => voice.SetGraphValue("enabled", new AudioGraphValue.Boolean(true), 123));
+        Assert.Throws<InvalidOperationException>(() =>
+            voice.SetGraphValue("count", new AudioGraphValue.Integer(1), 123)
+        );
+        Assert.Throws<InvalidOperationException>(() =>
+            voice.SetGraphValue("enabled", new AudioGraphValue.Boolean(true), 123)
+        );
     }
 
     [Fact]

@@ -44,10 +44,7 @@ public class AudioConcurrencyTests
         };
         var payload = EncodeConcurrencyPayload(1, 1, 0, 0, 0, 1, "對話");
         var decision = AudioConcurrencyDecision.DecodeEngineEvent(in evt, payload);
-        Assert.Equal(
-            new AudioConcurrencyPlayback.Voice(new AudioVoiceId(uint.MaxValue)),
-            decision.Playback
-        );
+        Assert.Equal(new AudioConcurrencyPlayback.Voice(new AudioVoiceId(uint.MaxValue)), decision.Playback);
         Assert.Equal(new AudioConcurrencyPlayback.Event(new AudioEventId(42)), decision.Replacement);
         Assert.Equal(new AudioOwnerId(ulong.MaxValue), decision.Owner);
         Assert.Equal(ulong.MaxValue - 1, decision.DspSample);

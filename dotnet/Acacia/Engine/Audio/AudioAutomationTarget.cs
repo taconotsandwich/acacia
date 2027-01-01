@@ -25,11 +25,8 @@ public abstract record AudioAutomationTarget
         : AudioAutomationTarget;
 
     /// <summary>Multiplies an existing bus send's base level at the source bus's DSP sample.</summary>
-    public sealed record BusSend(
-        AudioBusId Source,
-        AudioBusId Destination,
-        AudioSendTap Tap = AudioSendTap.PostFader
-    ) : AudioAutomationTarget;
+    public sealed record BusSend(AudioBusId Source, AudioBusId Destination, AudioSendTap Tap = AudioSendTap.PostFader)
+        : AudioAutomationTarget;
 
     /// <summary>
     /// Overrides the base or snapshot value of a float parameter with fixed latency, then adds modulator offsets.

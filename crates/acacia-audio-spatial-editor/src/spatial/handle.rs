@@ -43,6 +43,12 @@ fn bounded(value: f32, min: f32, max: f32) -> f32 {
     value.max(min).min(max)
 }
 
+/// An angle as the Inspector shows it, to a thousandth of a radian, so that
+/// typing what the row says gives what the drag stored.
+fn thousandths(angle: f32) -> f32 {
+    (angle * 1000.0).round() / 1000.0
+}
+
 /// What dragging a handle does. Each keeps its field inside `min..=max`, so a
 /// gesture writes one field and leaves the fields it is bounded by alone.
 #[derive(Clone, Debug, PartialEq)]
@@ -141,7 +147,7 @@ impl Handle {
             ) => {
                 let point = Vec3::from_array(value) - origin;
                 let half = point.dot(side).atan2(point.dot(forward)).abs();
-                Some(FieldValue::Scalar(bounded(half * 2.0, min, max)))
+                Some(FieldValue::Scalar(bounded(thousandths(half * 2.0), min, max)))
             }
             (
                 &Drag::Angle {
@@ -155,7 +161,7 @@ impl Handle {
             ) => {
                 let point = Vec2::from_array(value).extend(0.0) - origin;
                 let half = point.dot(side).atan2(point.dot(forward)).abs();
-                Some(FieldValue::Scalar(bounded(half * 2.0, min, max)))
+                Some(FieldValue::Scalar(bounded(thousandths(half * 2.0), min, max)))
             }
             (&Drag::Point { pose }, ToolHandleValue::Position3D { value }) => {
                 Some(FieldValue::Vector(pose.local(Vec3::from_array(value))))

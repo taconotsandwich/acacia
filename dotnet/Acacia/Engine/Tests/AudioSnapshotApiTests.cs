@@ -19,7 +19,9 @@ public class AudioSnapshotApiTests
                 .Message
         );
         Assert.Throws<ArgumentException>(() => AudioMixer.ActivateSnapshot(" ", AudioFade.Immediate));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.ActivateSnapshot("room", AudioFade.Linear(float.NaN)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioMixer.ActivateSnapshot("room", AudioFade.Linear(float.NaN))
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.DeactivateSnapshot("room", AudioFade.Linear(-1)));
         foreach (float seconds in new[] { float.NaN, -1f })
         {
@@ -37,7 +39,9 @@ public class AudioSnapshotApiTests
                     .Refused<AudioError.InvalidParameter>(() => AudioMixer.MasterBus.FadeVolumeTo(1, fade))
                     .Message
             );
-            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => new AudioVca(new AudioVcaId(1)).FadeVolumeTo(1, fade));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
+                new AudioVca(new AudioVcaId(1)).FadeVolumeTo(1, fade)
+            );
         }
         Assert.Throws<ArgumentException>(() => AudioMixer.IsSnapshotActive(" "));
         Assert.Throws<ArgumentNullException>(() => AudioMixer.RegisterSnapshot(null!));

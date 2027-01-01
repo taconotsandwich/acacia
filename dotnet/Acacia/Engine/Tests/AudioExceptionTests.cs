@@ -13,26 +13,58 @@ public sealed class AudioExceptionTests
             StatusCode.PoolFull,
             "audio memory budget Some(Streams) exceeded: requested 64 bytes, 16 available"
         ),
-        (new AudioError.UnsupportedFormat("tracker module"), StatusCode.InvalidArgument, "unsupported audio format: tracker module"),
+        (
+            new AudioError.UnsupportedFormat("tracker module"),
+            StatusCode.InvalidArgument,
+            "unsupported audio format: tracker module"
+        ),
         (new AudioError.Decode("truncated frame"), StatusCode.InvalidArgument, "decode error: truncated frame"),
-        (new AudioError.SeekOutOfRange(96, 48), StatusCode.InvalidArgument, "seek out of range: requested frame 96, total 48"),
+        (
+            new AudioError.SeekOutOfRange(96, 48),
+            StatusCode.InvalidArgument,
+            "seek out of range: requested frame 96, total 48"
+        ),
         (new AudioError.IO("disk unplugged"), StatusCode.InvalidArgument, "I/O error: disk unplugged"),
         (new AudioError.NoVoiceSlot(), StatusCode.PoolFull, "no voice slot available"),
         (new AudioError.InvalidBus("Ambience"), StatusCode.InvalidArgument, "invalid bus: Ambience"),
         (new AudioError.InvalidClipMetadata(), StatusCode.InvalidArgument, "audio clip has invalid format metadata"),
-        (new AudioError.TooManyChannels(32, 18), StatusCode.InvalidArgument, "audio clip has 32 channels; the render limit is 18"),
+        (
+            new AudioError.TooManyChannels(32, 18),
+            StatusCode.InvalidArgument,
+            "audio clip has 32 channels; the render limit is 18"
+        ),
         (
             new AudioError.SampleRateRatioExceeded(9, 8),
             StatusCode.InvalidArgument,
             "audio clip sample-rate ratio 9.000 exceeds the render limit 8.000"
         ),
         (new AudioError.CommandQueueFull(), StatusCode.PoolFull, "audio command queue full"),
-        (new AudioError.InvalidParameter("volume", "must be finite"), StatusCode.InvalidArgument, "invalid audio parameter volume: must be finite"),
-        (new AudioError.InvalidEvent("unknown concurrency group"), StatusCode.InvalidArgument, "invalid audio event: unknown concurrency group"),
-        (new AudioError.InvalidGraph("source graph node 3 pin 'in': not connected"), StatusCode.InvalidArgument, "source graph node 3 pin 'in': not connected"),
+        (
+            new AudioError.InvalidParameter("volume", "must be finite"),
+            StatusCode.InvalidArgument,
+            "invalid audio parameter volume: must be finite"
+        ),
+        (
+            new AudioError.InvalidEvent("unknown concurrency group"),
+            StatusCode.InvalidArgument,
+            "invalid audio event: unknown concurrency group"
+        ),
+        (
+            new AudioError.InvalidGraph("source graph node 3 pin 'in': not connected"),
+            StatusCode.InvalidArgument,
+            "source graph node 3 pin 'in': not connected"
+        ),
         (new AudioError.Device("no output stream"), StatusCode.InvalidArgument, "audio device error: no output stream"),
-        (new AudioError.DeviceLost("headphones unplugged"), StatusCode.InvalidArgument, "audio device lost: headphones unplugged"),
-        (new AudioError.InputPermission(AudioInputPermission.Denied), StatusCode.InvalidArgument, "microphone permission is denied"),
+        (
+            new AudioError.DeviceLost("headphones unplugged"),
+            StatusCode.InvalidArgument,
+            "audio device lost: headphones unplugged"
+        ),
+        (
+            new AudioError.InputPermission(AudioInputPermission.Denied),
+            StatusCode.InvalidArgument,
+            "microphone permission is denied"
+        ),
     ];
 
     /// <summary>
@@ -76,10 +108,7 @@ public sealed class AudioExceptionTests
         }
 
         // A call that reports failure through its return value has no status to describe.
-        Assert.Equal(
-            StatusCode.InvalidArgument,
-            NativeTestFixtures.acacia_test_audio_error(15)
-        );
+        Assert.Equal(StatusCode.InvalidArgument, NativeTestFixtures.acacia_test_audio_error(15));
         AudioException lost = Assert.IsType<AudioException>(AudioException.Failure("Audio read failed"));
         Assert.Equal(new AudioError.DeviceLost("headphones unplugged"), lost.Error);
         Assert.Equal("Audio read failed (audio device lost: headphones unplugged)", lost.Message);

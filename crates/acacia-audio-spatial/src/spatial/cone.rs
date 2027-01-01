@@ -40,7 +40,8 @@ impl Validate for AudioCone {
         {
             return Err(acacia_audio_core::AudioError::InvalidParameter {
                 name: "cone",
-                reason: "requires a finite nonzero forward, 0 <= inner <= outer <= a whole turn in radians and gain in 0..=1",
+                reason: "requires a finite nonzero forward, 0 <= inner <= outer <= a whole turn in radians \
+                         and gain in 0..=1",
             });
         }
         Ok(())
