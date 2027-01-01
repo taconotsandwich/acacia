@@ -1,12 +1,12 @@
 //! World-scoped committed zone snapshot, buffer, and query handles across FFI.
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_core::engine::ToGlam;
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use std::cell::Cell;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_core::SettingBlock;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_core::engine::ToScript;
 use acacia_ecs::{Resource, World};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ffi_abi::slice;
@@ -555,7 +555,7 @@ pub extern "C" fn acacia_zone_query2d_info(query: u64, out: Out<'_, FfiZoneQuery
             let info = match host.queries_2d.get(handle).ok_or_else(stale)? {
                 QuerySlot2D::Owned(q) => FfiZoneQuery2DInfo {
                     snapshot_revision: q.snapshot_revision(),
-                    point: q.point().to_glam(),
+                    point: q.point(),
                     layers: q.layers().value(),
                     _pad0: 0,
                 },
@@ -566,7 +566,7 @@ pub extern "C" fn acacia_zone_query2d_info(query: u64, out: Out<'_, FfiZoneQuery
                     ..
                 } => FfiZoneQuery2DInfo {
                     snapshot_revision: snapshot.revision(),
-                    point: *point,
+                    point: point.to_script(),
                     layers: layers.value(),
                     _pad0: 0,
                 },
@@ -816,7 +816,7 @@ pub extern "C" fn acacia_zone_query3d_info(query: u64, out: Out<'_, FfiZoneQuery
             let info = match host.queries_3d.get(handle).ok_or_else(stale)? {
                 QuerySlot3D::Owned(q) => FfiZoneQuery3DInfo {
                     snapshot_revision: q.snapshot_revision(),
-                    point: q.point().to_glam(),
+                    point: q.point(),
                     layers: q.layers().value(),
                 },
                 QuerySlot3D::Leased {
@@ -826,7 +826,7 @@ pub extern "C" fn acacia_zone_query3d_info(query: u64, out: Out<'_, FfiZoneQuery
                     ..
                 } => FfiZoneQuery3DInfo {
                     snapshot_revision: snapshot.revision(),
-                    point: *point,
+                    point: point.to_script(),
                     layers: layers.value(),
                 },
             };

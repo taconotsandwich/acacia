@@ -1,5 +1,6 @@
 use super::fixtures::{add_script, register_script_type, setup_world_with_dispatcher};
 use super::*;
+#[cfg(feature = "dimension-3d")]
 use acacia_core::Vector3;
 
 thread_local! {

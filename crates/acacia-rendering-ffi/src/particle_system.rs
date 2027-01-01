@@ -1,7 +1,6 @@
 //! Shared FFI implementation for the 2D and 3D particle system exports.
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{AssetRef, Entity, Quaternion, Vector2, Vector3, Vector4};
 use acacia_ffi_abi::{ArgError, IdIn, In, Out, out_slice, required, slice, utf8, write_iter};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -432,8 +431,8 @@ pub fn particle_system_clear_parameters<Cpu: ParticleSystemComponent, Gpu: Parti
 fn encode_particle<V: ParticleVec>(particle: &Particle<V, V::Rotation, V::Spin>) -> FfiParticle {
     let color = particle.color;
     FfiParticle {
-        position: particle.position.to_vec3().to_glam(),
-        velocity: particle.velocity.to_vec3().to_glam(),
+        position: particle.position.to_vec3(),
+        velocity: particle.velocity.to_vec3(),
         color: FfiColor {
             r: color.x,
             g: color.y,
@@ -441,7 +440,7 @@ fn encode_particle<V: ParticleVec>(particle: &Particle<V, V::Rotation, V::Spin>)
             a: color.w,
         },
         rotation: V::rotation_lanes(particle.rotation),
-        angular_velocity: Vector3::from_array(V::spin_lanes(particle.angular_velocity)).to_glam(),
+        angular_velocity: Vector3::from_array(V::spin_lanes(particle.angular_velocity)),
         custom_data: particle.custom_data.to_array(),
         age: particle.age,
         lifetime: particle.lifetime,
@@ -451,8 +450,8 @@ fn encode_particle<V: ParticleVec>(particle: &Particle<V, V::Rotation, V::Spin>)
 
 fn decode_particle<V: ParticleVec>(particle: &FfiParticle) -> Particle<V, V::Rotation, V::Spin> {
     let mut out = Particle::new(
-        V::from_vec3(particle.position.to_script()),
-        V::from_vec3(particle.velocity.to_script()),
+        V::from_vec3(particle.position),
+        V::from_vec3(particle.velocity),
         particle.lifetime,
     );
     let color = particle.color;
@@ -695,8 +694,8 @@ pub fn particle_system_emit<Cpu: ParticleSystemComponent, Gpu: ParticleSystemCom
 fn decode_emit_params<V: ParticleVec>(params: &FfiParticleEmitParams) -> ParticleEmitParams<V, V::Rotation, V::Spin> {
     let set = |bit: u32| params.flags & bit != 0;
     let mut emit = ParticleEmitParams::new();
-    emit.position = set(EMIT_POSITION).then(|| V::from_vec3(params.position.to_script()));
-    emit.velocity = set(EMIT_VELOCITY).then(|| V::from_vec3(params.velocity.to_script()));
+    emit.position = set(EMIT_POSITION).then(|| V::from_vec3(params.position));
+    emit.velocity = set(EMIT_VELOCITY).then(|| V::from_vec3(params.velocity));
     emit.lifetime = set(EMIT_LIFETIME).then_some(params.lifetime);
     emit.size = set(EMIT_SIZE).then_some(params.size);
     emit.rotation = set(EMIT_ROTATION).then(|| V::rotation_from_lanes(params.rotation));

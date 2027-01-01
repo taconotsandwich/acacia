@@ -27,7 +27,7 @@ fn defaults() -> FfiZone2D {
     FfiZone2D {
         profile: [0; 16],
         revision: 0,
-        size: Vector2::ZERO.to_glam(),
+        size: Vector2::ZERO,
         radius: 0.0,
         half_height: 0.0,
         point_count: 0,
@@ -77,7 +77,7 @@ fn a_2d_zone_reads_its_authored_fields_with_zeroed_inactive_slots() {
 
         let got = get(entity).unwrap();
         assert_eq!(got.shape, FfiZoneShape2D::GLOBAL);
-        assert_eq!(got.size, Vector2::ZERO.to_glam());
+        assert_eq!(got.size, Vector2::ZERO);
         assert_eq!(got.radius, 0.0);
         assert_eq!(got.half_height, 0.0);
         assert_eq!(got.point_count, 0);
@@ -96,7 +96,7 @@ fn authored_fields_and_polygon_points_round_trip_with_revision_check() {
         // Inactive header fields are ignored when setting Rect, and zeroed back on Get.
         let rect = FfiZone2D {
             shape: FfiZoneShape2D::RECT,
-            size: Vector2::new(6.0, 2.5).to_glam(),
+            size: Vector2::new(6.0, 2.5),
             radius: 99.0,
             half_height: 88.0,
             point_count: 77,
@@ -109,7 +109,7 @@ fn authored_fields_and_polygon_points_round_trip_with_revision_check() {
         assert_eq!(set(entity, rect, &[]), StatusCode::Ok);
         let got_rect = get(entity).unwrap();
         assert_eq!(got_rect.shape, FfiZoneShape2D::RECT);
-        assert_eq!(got_rect.size, Vector2::new(6.0, 2.5).to_glam());
+        assert_eq!(got_rect.size, Vector2::new(6.0, 2.5));
         assert_eq!(got_rect.radius, 0.0);
         assert_eq!(got_rect.half_height, 0.0);
         assert_eq!(got_rect.point_count, 0);
@@ -123,13 +123,13 @@ fn authored_fields_and_polygon_points_round_trip_with_revision_check() {
         ];
         let poly_data = FfiZone2D {
             shape: FfiZoneShape2D::POLYGON,
-            size: Vector2::new(10.0, 10.0).to_glam(),
+            size: Vector2::new(10.0, 10.0),
             ..defaults()
         };
         assert_eq!(set(entity, poly_data, &poly_a), StatusCode::Ok);
         let header_a = get(entity).unwrap();
         assert_eq!(header_a.shape, FfiZoneShape2D::POLYGON);
-        assert_eq!(header_a.size, Vector2::ZERO.to_glam());
+        assert_eq!(header_a.size, Vector2::ZERO);
         assert_eq!(header_a.point_count, 4);
 
         // Short buffer returns InsufficientCapacity and writes required length.
@@ -195,7 +195,7 @@ fn invalid_2d_fields_and_shapes_are_refused_without_mutation() {
         // Zero rect size
         bad = FfiZone2D {
             shape: FfiZoneShape2D::RECT,
-            size: Vector2::new(1.0, 0.0).to_glam(),
+            size: Vector2::new(1.0, 0.0),
             ..baseline
         };
         assert_eq!(set(entity, bad, &[]), StatusCode::InvalidArgument);

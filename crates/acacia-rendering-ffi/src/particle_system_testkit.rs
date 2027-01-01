@@ -1,8 +1,8 @@
 //! Shared integration test contract for the 2D and 3D particle system FFI crates.
 
 use acacia_app::{App, FrameExecution, Time};
-use acacia_core::AssetState;
-use acacia_core::{AssetId, Entity};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{AssetId, AssetState, Entity, Vector3};
 use acacia_ecs::world::World;
 use acacia_ffi_abi::{IdIn, In, Out, out_value};
 use acacia_loader::AssetServer;
@@ -148,8 +148,8 @@ fn param_value(kind: u8, x: f32) -> FfiParticleParameterValue {
 
 fn particle(x: f32, age: f32) -> FfiParticle {
     FfiParticle {
-        position: glam::Vec3::new(x, 2.0, 3.0),
-        velocity: glam::Vec3::new(0.0, 1.0, 0.0),
+        position: Vector3::new(x, 2.0, 3.0),
+        velocity: Vector3::new(0.0, 1.0, 0.0),
         color: FfiColor {
             r: 1.0,
             g: 0.5,
@@ -157,7 +157,7 @@ fn particle(x: f32, age: f32) -> FfiParticle {
             a: 1.0,
         },
         rotation: [0.5, 0.5, 0.5, 0.5],
-        angular_velocity: glam::Vec3::new(0.25, 0.5, -0.75),
+        angular_velocity: Vector3::new(0.25, 0.5, -0.75),
         custom_data: [1.0, 2.0, 3.0, x],
         age,
         lifetime: 2.0,
@@ -287,15 +287,15 @@ where
         let entity = create_system::<Cpu, Gpu>(CPU);
         assert_eq!((suite.emit)(entity, CPU, 5), StatusCode::Ok);
         let mut params = FfiParticleEmitParams {
-            position: glam::Vec3::new(0.0, 2.0, 0.0),
-            velocity: glam::Vec3::ZERO,
+            position: Vector3::new(0.0, 2.0, 0.0),
+            velocity: Vector3::ZERO,
             color: FfiColor {
                 r: 1.0,
                 g: 1.0,
                 b: 1.0,
                 a: 1.0,
             },
-            angular_velocity: glam::Vec3::ZERO,
+            angular_velocity: Vector3::ZERO,
             rotation: [0.0, 0.0, 0.0, 1.0],
             custom_data: [0.5; 4],
             lifetime: 0.25,
@@ -661,7 +661,7 @@ where
             let expected_pos = if suite.preserves_z {
                 written.position
             } else {
-                written.position.truncate().extend(0.0)
+                written.position.to_glam().truncate().extend(0.0).to_script()
             };
             assert_eq!(
                 (read.position, read.velocity, read.color),
@@ -677,7 +677,7 @@ where
             } else {
                 (
                     [written.rotation[0], 0.0, 0.0, 0.0],
-                    glam::Vec3::new(written.angular_velocity.x, 0.0, 0.0),
+                    Vector3::new(written.angular_velocity.x, 0.0, 0.0),
                 )
             };
             assert_eq!(

@@ -1,3 +1,4 @@
+use acacia_core::{Vector2, Vector3};
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -87,7 +88,7 @@ fn render_zones_get_returns_live_3d_query_and_anchor_handle() {
 
         let mut info = acacia_scripting_core::FfiZoneQuery3DInfo {
             snapshot_revision: 0,
-            point: Vec3::ZERO,
+            point: Vector3::ZERO,
             layers: 0,
         };
         assert_eq!(
@@ -95,7 +96,7 @@ fn render_zones_get_returns_live_3d_query_and_anchor_handle() {
             StatusCode::Ok
         );
         assert_eq!(info.snapshot_revision, expected_rev);
-        assert_eq!(info.point, Vec3::new(1.0, 2.0, 3.0));
+        assert_eq!(info.point, Vector3::new(1.0, 2.0, 3.0));
         assert_eq!(info.layers, 0b101);
         assert_eq!(zone_queries::acacia_zone_query3d_release(query_handle), StatusCode::Ok);
     })
@@ -143,7 +144,7 @@ fn render_zones_get_returns_live_2d_query_without_anchor() {
 
         let mut info = acacia_scripting_core::FfiZoneQuery2DInfo {
             snapshot_revision: 0,
-            point: Vec2::ZERO,
+            point: Vector2::ZERO,
             layers: 0,
             _pad0: 0,
         };
@@ -152,7 +153,7 @@ fn render_zones_get_returns_live_2d_query_without_anchor() {
             StatusCode::Ok
         );
         assert_eq!(info.snapshot_revision, expected_rev);
-        assert_eq!(info.point, Vec2::new(-4.0, 8.0));
+        assert_eq!(info.point, Vector2::new(-4.0, 8.0));
         assert_eq!(info.layers, 0b11);
         assert_eq!(zone_queries::acacia_zone_query2d_release(query_handle), StatusCode::Ok);
     })

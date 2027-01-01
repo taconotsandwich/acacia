@@ -155,8 +155,8 @@ const _: () = {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiNavMeshHitFfi {
-    pub position: Vec3,
-    pub normal: Vec3,
+    pub position: Vector3,
+    pub normal: Vector3,
     pub distance: f32,
     pub polygon_index: u32,
     pub area: u32,
@@ -173,8 +173,8 @@ const _: () = {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiOffMeshLinkDataFfi {
-    pub start: Vec3,
-    pub end: Vec3,
+    pub start: Vector3,
+    pub end: Vector3,
     pub bidirectional: u8,
     pub area: u8,
     pub _pad0: u8,
@@ -197,8 +197,8 @@ const _: () = {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiNavMeshHit2DFfi {
-    pub position: Vec2,
-    pub normal: Vec2,
+    pub position: Vector2,
+    pub normal: Vector2,
     pub distance: f32,
     pub polygon_index: u32,
     pub area: u32,
@@ -272,8 +272,8 @@ pub struct FfiNavMeshStats3DFfi {
     pub polygon_count: u32,
     pub off_mesh_link_count: u32,
     pub _padding: u32,
-    pub bounds_min: Vec3,
-    pub bounds_max: Vec3,
+    pub bounds_min: Vector3,
+    pub bounds_max: Vector3,
 }
 const _: () = {
     assert!(core::mem::size_of::<FfiNavMeshStats3DFfi>() == 48);
@@ -292,8 +292,8 @@ pub struct FfiNavMeshStats2DFfi {
     pub estimated_bytes: u64,
     pub vertex_count: u32,
     pub polygon_count: u32,
-    pub bounds_min: Vec2,
-    pub bounds_max: Vec2,
+    pub bounds_min: Vector2,
+    pub bounds_max: Vector2,
 }
 const _: () = {
     assert!(core::mem::size_of::<FfiNavMeshStats2DFfi>() == 32);
@@ -355,9 +355,9 @@ const _: () = {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiParticleEmitParams {
-    pub position: Vec3,
-    pub velocity: Vec3,
-    pub angular_velocity: Vec3,
+    pub position: Vector3,
+    pub velocity: Vector3,
+    pub angular_velocity: Vector3,
     pub color: FfiColor,
     pub rotation: [f32; 4],
     pub custom_data: [f32; 4],
@@ -381,9 +381,9 @@ const _: () = {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiParticle {
-    pub position: Vec3,
-    pub velocity: Vec3,
-    pub angular_velocity: Vec3,
+    pub position: Vector3,
+    pub velocity: Vector3,
+    pub angular_velocity: Vector3,
     pub color: FfiColor,
     pub rotation: [f32; 4],
     pub custom_data: [f32; 4],
@@ -532,7 +532,7 @@ impl FfiZoneShape2D {
 pub struct FfiZone2D {
     pub profile: [u8; 16],
     pub revision: u64,
-    pub size: Vec2,
+    pub size: Vector2,
     pub radius: f32,
     pub half_height: f32,
     pub point_count: u32,
@@ -581,7 +581,7 @@ impl FfiZoneShape3D {
 pub struct FfiZone3D {
     pub profile: [u8; 16],
     pub revision: u64,
-    pub size: Vec3,
+    pub size: Vector3,
     pub radius: f32,
     pub half_height: f32,
     pub point_count: u32,
@@ -617,7 +617,7 @@ const _: () = {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiZoneProjection2D {
-    pub point: Vec2,
+    pub point: Vector2,
     pub distance: f32,
     pub inside: u8,
     pub _pad0: u8,
@@ -637,8 +637,8 @@ const _: () = {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiZoneBounds2D {
-    pub min: Vec2,
-    pub max: Vec2,
+    pub min: Vector2,
+    pub max: Vector2,
 }
 const _: () = {
     assert!(core::mem::size_of::<FfiZoneBounds2D>() == 16);
@@ -649,7 +649,7 @@ const _: () = {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiZoneProjection3D {
-    pub point: Vec3,
+    pub point: Vector3,
     pub distance: f32,
     pub inside: u8,
     pub _pad0: u8,
@@ -669,8 +669,8 @@ const _: () = {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiZoneBounds3D {
-    pub min: Vec3,
-    pub max: Vec3,
+    pub min: Vector3,
+    pub max: Vector3,
 }
 const _: () = {
     assert!(core::mem::size_of::<FfiZoneBounds3D>() == 24);
@@ -696,7 +696,7 @@ const _: () = {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiZoneQuery2DInfo {
     pub snapshot_revision: u64,
-    pub point: Vec2,
+    pub point: Vector2,
     pub layers: u32,
     pub _pad0: u32,
 }
@@ -712,7 +712,7 @@ const _: () = {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiZoneQuery3DInfo {
     pub snapshot_revision: u64,
-    pub point: Vec3,
+    pub point: Vector3,
     pub layers: u32,
 }
 const _: () = {

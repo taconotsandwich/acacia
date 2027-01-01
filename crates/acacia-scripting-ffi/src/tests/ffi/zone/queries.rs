@@ -1,3 +1,6 @@
+#[cfg(feature = "dimension-2d")]
+use acacia_core::Vector2;
+#[cfg(feature = "dimension-3d")]
 use acacia_core::Vector3;
 #[cfg(feature = "dimension-3d")]
 use std::mem::size_of;
@@ -294,7 +297,7 @@ fn snapshot2d_buffer_lease_and_snapshot_isolation_work_across_ffi() {
 
         let mut q_info = FfiZoneQuery2DInfo {
             snapshot_revision: 0,
-            point: Vec2::ZERO,
+            point: Vector2::ZERO,
             layers: 0,
             _pad0: 0,
         };

@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::sync::{Mutex, PoisonError};
 
 use acacia_core::Vector3;
+use acacia_core::engine::glam_slice;
 use acacia_ffi_abi::{HandleTable, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 
@@ -149,9 +150,9 @@ fn build_test_grid_nav_mesh() -> acacia_navigation3d::nav_mesh::NavMesh3D {
             areas.push(AREA_WALKABLE);
         }
     }
-    let bvh = NavBvh::build(&polys, &vertices);
+    let bvh = NavBvh::build(&polys, glam_slice(&vertices));
     let mut mesh = NavMesh3D::new(NavAgentTypeId::default());
-    mesh.set_for_test(vertices, polys, areas, bvh);
+    mesh.set_for_test(glam_slice(&vertices).to_vec(), polys, areas, bvh);
     mesh
 }
 

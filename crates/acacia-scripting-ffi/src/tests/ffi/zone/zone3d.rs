@@ -34,7 +34,7 @@ fn defaults() -> FfiZone3D {
     FfiZone3D {
         profile: [0; 16],
         revision: 0,
-        size: Vector3::ZERO.to_glam(),
+        size: Vector3::ZERO,
         radius: 0.0,
         half_height: 0.0,
         point_count: 0,
@@ -85,7 +85,7 @@ fn a_3d_zone_reads_its_authored_fields_with_zeroed_inactive_slots() {
 
         let got = get(entity).unwrap();
         assert_eq!(got.shape, FfiZoneShape3D::GLOBAL);
-        assert_eq!(got.size, Vector3::ZERO.to_glam());
+        assert_eq!(got.size, Vector3::ZERO);
         assert_eq!(got.radius, 0.0);
         assert_eq!(got.half_height, 0.0);
         assert_eq!(got.point_count, 0);
@@ -103,7 +103,7 @@ fn authored_fields_and_hull_points_round_trip_with_revision_check() {
 
         let cyl = FfiZone3D {
             shape: FfiZoneShape3D::CYLINDER,
-            size: Vector3::splat(99.0).to_glam(),
+            size: Vector3::splat(99.0),
             radius: 2.25,
             half_height: 4.5,
             point_count: 55,
@@ -116,7 +116,7 @@ fn authored_fields_and_hull_points_round_trip_with_revision_check() {
         assert_eq!(set(entity, cyl, &[]), StatusCode::Ok);
         let got_cyl = get(entity).unwrap();
         assert_eq!(got_cyl.shape, FfiZoneShape3D::CYLINDER);
-        assert_eq!(got_cyl.size, Vector3::ZERO.to_glam());
+        assert_eq!(got_cyl.size, Vector3::ZERO);
         assert_eq!(got_cyl.radius, 2.25);
         assert_eq!(got_cyl.half_height, 4.5);
         assert_eq!(got_cyl.point_count, 0);
@@ -186,7 +186,7 @@ fn invalid_3d_fields_and_coplanar_hulls_are_refused_without_mutation() {
 
         let box_data = FfiZone3D {
             shape: FfiZoneShape3D::BOX,
-            size: Vector3::splat(3.0).to_glam(),
+            size: Vector3::splat(3.0),
             ..defaults()
         };
         assert_eq!(set(entity, box_data, &[]), StatusCode::Ok);

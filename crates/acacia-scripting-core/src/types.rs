@@ -1,4 +1,4 @@
-use glam::{Vec2, Vec3};
+use acacia_core::{Vector2, Vector3};
 
 include!("../../../bindings/output/ffi_types.rs");
 

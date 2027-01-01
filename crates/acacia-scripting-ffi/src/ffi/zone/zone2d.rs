@@ -1,6 +1,5 @@
 //! A `Zone2D`'s authored fields and point buffer across the scripting boundary.
 
-use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{AssetId, Vector2};
 use acacia_curve::Curve;
 use acacia_ecs::{Entity, World};
@@ -80,7 +79,7 @@ pub(super) fn decode_shape_2d(
 }
 
 fn decode(data: &FfiZone2D, points: &[Vector2]) -> Result<ZoneShape2D, StatusCode> {
-    let shape = decode_shape_2d(data.shape, data.size.to_script(), data.radius, data.half_height, points)?;
+    let shape = decode_shape_2d(data.shape, data.size, data.radius, data.half_height, points)?;
     let probe = Zone2D::default()
         .with_shape(shape.clone())
         .with_priority(data.priority)
@@ -111,7 +110,7 @@ fn encode(world: &World, entity: Entity, zone: &Zone2D) -> FfiZone2D {
     FfiZone2D {
         profile: profile_bytes(zone.profile()),
         revision: revision_of(world, entity, zone),
-        size: size.to_glam(),
+        size,
         radius,
         half_height,
         point_count,

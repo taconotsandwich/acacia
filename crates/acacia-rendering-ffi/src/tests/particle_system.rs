@@ -108,15 +108,15 @@ fn particle_system_stop_clear_and_emit_with_flag_checks_work() {
             StatusCode::Ok
         );
         let valid_params = FfiParticleEmitParams {
-            position: Vector3::ONE.to_glam(),
-            velocity: Vector3::ZERO.to_glam(),
+            position: Vector3::ONE,
+            velocity: Vector3::ZERO,
             color: FfiColor {
                 r: 1.0,
                 g: 1.0,
                 b: 1.0,
                 a: 1.0,
             },
-            angular_velocity: Vector3::ZERO.to_glam(),
+            angular_velocity: Vector3::ZERO,
             rotation: [0.0, 0.0, 0.0, 1.0],
             custom_data: [0.0; 4],
             lifetime: 1.0,

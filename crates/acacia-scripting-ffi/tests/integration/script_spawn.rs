@@ -1,5 +1,10 @@
+#[cfg(feature = "dimension-2d")]
+use acacia_core::Vector2;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_core::engine::ToGlam;
-use acacia_core::{AssetId, Entity, Quaternion, Vector2, Vector3};
+use acacia_core::{AssetId, Entity};
+#[cfg(feature = "dimension-3d")]
+use acacia_core::{Quaternion, Vector3};
 use acacia_ecs::World;
 use acacia_node::{NodeComponentRegistry, NodeDimension, NodeFile, NodeLoadPolicy};
 use acacia_node::{NodeInstanceSource, ensure_node_runtime, node_dimension, stable_component_payload};
