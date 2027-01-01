@@ -10,7 +10,7 @@ use acacia_render::{
     AcaciaRenderPipelineAsset, AcaciaRenderer, CameraClearMode, RenderTargetConfig, RenderTargetSettings, RenderingPath,
 };
 use acacia_render3d::skybox::Skybox;
-use acacia_render3d::{Camera3D, MeshRenderer};
+use acacia_render3d::{Camera3D, MaterialId, MeshRenderer};
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::SURFACE_SHADER_IMPORT;
 use glam::{Quat, Vec3};
@@ -275,6 +275,11 @@ fn fs_surface(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
 "#
         ),
     );
+    spawn_box(app, material)
+}
+
+/// Spawn a box in `material` at z = 10 right of the blue one, over the sprite.
+pub(super) fn spawn_box(app: &mut App, material: MaterialId) -> acacia_core::Entity {
     let project_box = app.world.spawn();
     app.world.add_component(
         project_box,

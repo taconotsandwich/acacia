@@ -38,7 +38,10 @@ struct AcaciaDirectionalLightSample {
 @group(1) @binding(0)
 var<storage, read> acacia_light_buffer: AcaciaLightBuffer;
 
-fn acacia_primary_directional_light() -> AcaciaDirectionalLightSample {
+// The primary directional light as an object on the render layers of
+// `layer_mask` sees it. Its weight is 0 when there is none, or when it lights
+// none of those layers.
+fn acacia_primary_directional_light(layer_mask: u32) -> AcaciaDirectionalLightSample {
     var sample: AcaciaDirectionalLightSample;
     sample.direction = vec3<f32>(0.0, 1.0, 0.0);
     sample.weight = 0.0;
@@ -47,6 +50,7 @@ fn acacia_primary_directional_light() -> AcaciaDirectionalLightSample {
     if (
         acacia_light_buffer.count > 0u
         && acacia_light_buffer.lights[0u].direction_type.w == 0.0
+        && (acacia_light_buffer.lights[0u].extra.x & layer_mask) != 0u
     ) {
         let light = acacia_light_buffer.lights[0u];
         sample.direction = normalize(-light.direction_type.xyz);

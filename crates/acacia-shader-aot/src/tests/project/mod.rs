@@ -118,7 +118,7 @@ fn vs_main(
 
 @fragment
 fn fs_main(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
-    let light = acacia_primary_directional_light();
+    let light = acacia_primary_directional_light(input.layer_mask);
     let diffuse = max(dot(input.world_normal, light.direction), 0.0);
     let lighting = mix(vec3<f32>(1.0), light.color * light.intensity * diffuse, light.weight);
     return vec4<f32>(input.color.rgb * lighting, input.color.a);

@@ -60,6 +60,26 @@ fn fs_sprite(input: AcaciaSpriteVertexOutput) -> @location(0) vec4<f32> {
 }
 "#;
 
+/// A project's lit surface shader.
+const PROJECT_SURFACE: &str = r#"
+#import "@acacia/render/surface.wgsl"
+#import "@acacia/render/lighting.wgsl"
+
+@vertex
+fn vs_surface(
+    input: AcaciaSurfaceVertexInput,
+    @builtin(instance_index) instance_index: u32,
+) -> AcaciaSurfaceVertexOutput {
+    return acacia_surface_vertex(input, instance_index);
+}
+
+@fragment
+fn fs_surface(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {
+    let light = acacia_primary_directional_light(input.layer_mask);
+    return vec4<f32>(light.color * light.weight, 1.0);
+}
+"#;
+
 /// Whether the shader uses what WebGPU does not have: a language extension of
 /// wgpu's own, such as binding arrays, or multiview rendering. A player asks
 /// for such a variant only on a device with the native feature behind it.
@@ -72,15 +92,17 @@ fn is_native_only(wgsl: &str) -> bool {
 fn chrome_compiles_every_engine_shader_a_web_game_can_use() {
     let chrome = chrome_for_testing().unwrap_or_else(|missing| panic!("{missing}"));
     let registry = crate::package_shaders::registry();
-    let sprite = acacia_shader_aot::ProjectShaderSource {
-        surface: None,
-        library_key: "project://sprite".to_owned(),
-        virtual_path: "assets/shaders/sprite.wgsl".to_owned(),
-        source: PROJECT_SPRITE.to_owned(),
-    };
+    let project = [("sprite", PROJECT_SPRITE), ("surface", PROJECT_SURFACE)].map(|(name, source)| {
+        acacia_shader_aot::ProjectShaderSource {
+            surface: None,
+            library_key: format!("project://{name}"),
+            virtual_path: format!("assets/shaders/{name}.wgsl"),
+            source: source.to_owned(),
+        }
+    });
     let (library, _) = acacia_shader_aot::build_player_shader_library(
         &registry.registries,
-        &[sprite],
+        &project,
         &[],
         &[acacia_core::ShaderBackend::Wgpu],
         None,
