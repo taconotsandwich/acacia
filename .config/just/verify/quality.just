@@ -32,7 +32,7 @@ quality-dependency-contract:
     cargo nextest run --no-fail-fast -p acacia-dev-policy --test integration --locked -- dependency_contract::
 
 # managed ABI generated-artifact parity
-[private, group("quality")]
+[private, group("fast"), group("quality")]
 [metadata("id=quality.managed-abi-contract", "timeout=300", "host=dev-only-host", "resource=acacia-bindgen-bin", "kind=nextest", "needs=cargo-nextest,node")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
