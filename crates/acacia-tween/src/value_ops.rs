@@ -1,4 +1,4 @@
-use acacia_core::{Quaternion, Vector2, Vector3, Vector4};
+use acacia_core::{Color, Quaternion, Vector2, Vector3, Vector4};
 use acacia_value::{Value, ValueShape};
 
 pub(crate) fn is_tween_shape(shape: ValueShape) -> bool {
@@ -52,11 +52,16 @@ pub(crate) fn store_components(value: &Value, into: &mut [f32; 4]) {
     *into = components(value);
 }
 
+/// The value read from a target's parts. A color target whose parts leave
+/// `0..=1`, such as an HDR material value, has no color to start from.
 pub(crate) fn from_components(shape: ValueShape, parts: [f32; 4]) -> Option<Value> {
     if !parts.iter().all(|v| v.is_finite()) {
         return None;
     }
-    let value = from_stored(shape, parts);
+    let value = match (shape, parts) {
+        (ValueShape::Color, [r, g, b, a]) => Value::Color(Color::try_new(r, g, b, a)?),
+        _ => from_stored(shape, parts),
+    };
     validated(value)
 }
 

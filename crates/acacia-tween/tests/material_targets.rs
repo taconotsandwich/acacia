@@ -5,7 +5,7 @@ use outcomes::reported_outcome;
 #[path = "../../acacia-rendering3d-ffi/src/tween_test_fixtures/material_scene.rs"]
 mod scene;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
-use acacia_core::{AssetId, Entity, MaterialPipelineKind, Vector4};
+use acacia_core::{AssetId, Color, Entity, MaterialPipelineKind, Vector4};
 use acacia_ecs::World;
 use acacia_render::material::{MaterialBindingLayout, MaterialPropertyKind as Kind, PROJECT_MATERIAL_BINDING_DOMAIN};
 use acacia_render3d::engine::{self, MaterialBindingLayouts, MaterialOverrideValue, MaterialOverridesState};
@@ -197,6 +197,28 @@ fn rgba_and_rgb_have_explicit_alpha_semantics_and_type_validation() {
         assert_eq!(override_words(&world, entity, rgba), Some([half; 4]));
         assert_eq!(override_words(&world, entity, rgb), Some([half, half, half, 0]));
     }
+}
+
+#[test]
+fn a_color_tween_refuses_to_start_from_an_hdr_value() {
+    let mut world = World::new();
+    let (entity, _) = renderers(&mut world);
+    let emissive = pbr_material_keys::EMISSIVE_COLOR;
+    let to_white = TweenClip::to(
+        TweenTarget::material_color(entity, emissive).unwrap(),
+        Color::WHITE,
+        1.,
+        Default::default(),
+    )
+    .unwrap();
+    let hdr = color_key(entity, emissive, Vector4::new(4., 6., 8., 1.));
+    acacia_tween::engine::clip_play(&hdr, &mut world).unwrap();
+    tick(&mut world, 1.);
+    let lit = override_words(&world, entity, emissive);
+    assert_eq!(lit, Some([4f32, 6., 8., 0.].map(f32::to_bits)));
+    assert!(acacia_tween::engine::clip_play(&to_white, &mut world).is_err());
+    tick(&mut world, 1.);
+    assert_eq!(override_words(&world, entity, emissive), lit);
 }
 
 #[test]
