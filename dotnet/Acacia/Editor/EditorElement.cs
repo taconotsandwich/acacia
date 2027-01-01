@@ -6,7 +6,8 @@ namespace Acacia.Editor;
 
 /// <summary>
 /// Thin DOM element handle scoped to an <see cref="EditorDocument"/> on the editor session thread.
-/// Exposes only the geometry reads and writes the session mount serves.
+/// Exposes only the geometry reads and writes the session mount serves. A write returns whether it
+/// changed the element; <see cref="SetImage(UIImage)"/> does not know.
 /// </summary>
 public sealed class EditorElement : IEquatable<EditorElement>
 {
@@ -41,72 +42,69 @@ public sealed class EditorElement : IEquatable<EditorElement>
     public Vector2 ScrollOffset => Current().ScrollOffset;
 
     /// <summary>Set scroll offset (x, y) in logical pixels.</summary>
-    public void SetScrollOffset(Vector2 offset) => Current().ScrollOffset = offset;
+    public bool SetScrollOffset(Vector2 offset) => Current().WriteScrollOffset(offset);
 
     /// <summary>Replace the text content of this element.</summary>
-    public void SetTextContent(string text) => Current().TextContent = text;
+    public bool SetTextContent(string text) => Current().WriteTextContent(text);
 
     /// <summary>Write attribute <paramref name="name"/> to <paramref name="value"/>.</summary>
-    public void SetAttribute(string name, string value) => _ = Current().SetAttribute(name, value);
+    public bool SetAttribute(string name, string value) => Current().SetAttribute(name, value);
 
     /// <summary>Remove attribute <paramref name="name"/>.</summary>
-    public void RemoveAttribute(string name) => _ = Current().RemoveAttribute(name);
+    public bool RemoveAttribute(string name) => Current().RemoveAttribute(name);
 
     /// <summary>Set or clear the HTML <c>hidden</c> attribute.</summary>
-    public void SetHidden(bool value) => Current().Hidden = value;
+    public bool SetHidden(bool value) => Current().WriteHidden(value);
 
     /// <summary>Set whether this control is enabled.</summary>
-    public void SetEnabled(bool value) => Current().Enabled = value;
-
-    /// <summary>Set whether this control is disabled.</summary>
-    public void SetDisabled(bool value) => Current().Disabled = value;
+    public bool SetEnabled(bool value) => Current().WriteEnabled(value);
 
     /// <summary>Write string control value.</summary>
-    public void SetValue(string value) => Current().Value = value;
+    public bool SetValue(string value) => Current().WriteValue(value);
 
     /// <summary>Write or clear HTML <c>valueAsNumber</c> for numeric, range, or date/time inputs.</summary>
-    public void SetValueAsNumber(double? value) => Current().ValueAsNumber = value;
+    public bool SetValueAsNumber(double? value) => Current().WriteValueAsNumber(value);
 
     /// <summary>Set checked state on a two-state control (checkbox/radio).</summary>
-    public void SetChecked(bool value) => Current().Checked = value;
+    public bool SetChecked(bool value) => Current().WriteChecked(value);
 
     /// <summary>Set or clear <c>readonly</c> on this control.</summary>
-    public void SetReadOnly(bool value) => Current().ReadOnly = value;
+    public bool SetReadOnly(bool value) => Current().WriteReadOnly(value);
 
     /// <summary>Write HTML <c>inputmode</c> attribute value.</summary>
-    public void SetInputMode(string value) => Current().InputMode = value;
+    public bool SetInputMode(string value) => Current().WriteInputMode(value);
 
     /// <summary>Set expanded state (<c>&lt;details&gt;</c> or <c>aria-expanded</c>).</summary>
-    public void SetExpanded(bool value) => Current().Expanded = value;
+    public bool SetExpanded(bool value) => Current().WriteExpanded(value);
 
     /// <summary>Set or clear selected option/item index.</summary>
-    public void SetSelectedIndex(long? index) => Current().SelectedIndex = index;
+    public bool SetSelectedIndex(long? index) => Current().WriteSelectedIndex(index);
 
     /// <summary>Set or clear single selected collection/option key.</summary>
-    public void SetSelectedKey(UICollectionKey? key) => Current().SelectedKey = key;
+    public bool SetSelectedKey(UICollectionKey? key) => Current().WriteSelectedKey(key);
 
     /// <summary>Replace selected keys on a selectable view or multi-select.</summary>
-    public void SetSelectedKeys(IReadOnlyList<UICollectionKey> keys) => Current().SelectedKeys = keys;
+    public bool SetSelectedKeys(IReadOnlyList<UICollectionKey> keys) => Current().WriteSelectedKeys(keys);
 
     /// <summary>
     /// Set text field selection (<paramref name="anchor"/>, <paramref name="focus"/>) UTF-8 byte offsets.
     /// </summary>
-    public void SetTextSelection(uint anchor, uint focus) => _ = Current().SetTextSelection(anchor, focus);
+    public bool SetTextSelection(uint anchor, uint focus) => Current().SetTextSelection(anchor, focus);
 
     /// <summary>Replace the current text selection in a text control with <paramref name="text"/>.</summary>
-    public void ReplaceSelection(string text) => _ = Current().ReplaceSelection(text);
+    public bool ReplaceSelection(string text) => Current().ReplaceSelection(text);
 
     /// <summary>Replace styled text ranges on this element.</summary>
-    public void SetTextRanges(ReadOnlySpan<UITextRange> ranges) => _ = Current().SetTextRanges(ranges);
+    public bool SetTextRanges(ReadOnlySpan<UITextRange> ranges) => Current().SetTextRanges(ranges);
 
     /// <summary>Expand or collapse tree branch <paramref name="key"/> on a tree view.</summary>
-    public void SetTreeExpanded(UICollectionKey key, bool expanded) => _ = Current().SetTreeExpanded(key, expanded);
+    public bool SetTreeExpanded(UICollectionKey key, bool expanded) => Current().SetTreeExpanded(key, expanded);
 
     /// <summary>Set or clear custom CSS state <c>:state(name)</c> on this element.</summary>
-    public void SetState(string name, bool enabled) => _ = Current().SetState(name, enabled);
+    public bool SetState(string name, bool enabled) => Current().SetState(name, enabled);
 
     /// <summary>Replace the draw list of a <c>&lt;canvas&gt;</c> element.</summary>
-    public void ReplaceDrawList(ReadOnlySpan<UIDrawItem> items) => _ = Current().ReplaceDrawList(items);
+    public bool ReplaceDrawList(ReadOnlySpan<UIDrawItem> items) => Current().ReplaceDrawList(items);
 
     /// <summary>Set the image this element shows, or <see cref="UIImage.Empty"/> to clear it.</summary>
     public void SetImage(UIImage image) => Current().Image = image;
@@ -127,31 +125,31 @@ public sealed class EditorElement : IEquatable<EditorElement>
     }
 
     /// <summary>Move keyboard focus to this element.</summary>
-    public void Focus() => _ = Current().Focus();
+    public bool Focus() => Current().Focus();
 
     /// <summary>Remove keyboard focus if this element currently holds it.</summary>
-    public void Blur() => _ = Current().Blur();
+    public bool Blur() => Current().Blur();
 
     /// <summary>Open this <c>&lt;dialog&gt;</c> element modally.</summary>
-    public void ShowModal() => _ = Current().ShowModal();
+    public bool ShowModal() => Current().ShowModal();
 
     /// <summary>Close this <c>&lt;dialog&gt;</c> or popup element.</summary>
-    public void Close() => _ = Current().Close();
+    public bool Close() => Current().Close();
 
     /// <summary>Show this popover element.</summary>
-    public void ShowPopover() => _ = Current().ShowPopover();
+    public bool ShowPopover() => Current().ShowPopover();
 
     /// <summary>Hide this popover element.</summary>
-    public void HidePopover() => _ = Current().HidePopover();
+    public bool HidePopover() => Current().HidePopover();
 
     /// <summary>Toggle this popover element open or closed.</summary>
-    public void TogglePopover(bool? force = null) => _ = Current().TogglePopover(force);
+    public bool TogglePopover(bool? force = null) => Current().TogglePopover(force);
 
     /// <summary>Scroll this element into view inside its scroll ancestors.</summary>
-    public void ScrollIntoView(
+    public bool ScrollIntoView(
         UIScrollAlignment block = UIScrollAlignment.Nearest,
         UIScrollAlignment inline = UIScrollAlignment.Nearest
-    ) => _ = Current().ScrollIntoView(block, inline);
+    ) => Current().ScrollIntoView(block, inline);
 
     public bool Equals(EditorElement? other) =>
         other is not null && _document.Canvas == other._document.Canvas && _inner.Entity == other._inner.Entity;

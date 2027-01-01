@@ -17,7 +17,7 @@ public sealed class PaletteWindow : EditorWindow
         if (!gui.IsMounted)
             return;
         if (gui.Document.GetElementById("swatch-status") is { } status)
-            status.SetTextContent($"{assetId} {path}");
+            Report(status, $"{asset} {path}");
     }
 
     protected override void CreateGui(EditorGui gui)
@@ -34,5 +34,18 @@ public sealed class PaletteWindow : EditorWindow
             if (action.EventType == "click")
                 EditorWindows.OpenNew<PaletteWindow>();
         });
+    }
+
+    // Shows the text only where each write told a change from a repeat.
+    private static void Report(EditorElement status, string text)
+    {
+        var told = status.SetAttribute("title", text) && !status.SetAttribute("title", text)
+            && status.ClassList.Add("told") && !status.ClassList.Add("told")
+            && status.ClassList.Set("told", false) && !status.ClassList.Remove("told")
+            && status.Style.SetProperty("opacity", "0.5") && status.Style.RemoveProperty("opacity")
+            && !status.Style.RemoveProperty("opacity")
+            && status.SetHidden(true) && status.SetHidden(false) && !status.SetHidden(false);
+        if (!told || !status.SetTextContent(text) || status.SetTextContent(text))
+            status.SetTextContent("a write misreported its change");
     }
 }
