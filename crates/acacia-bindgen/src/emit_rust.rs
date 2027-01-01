@@ -242,7 +242,8 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     if name.starts_with("acacia_video") {
         return Some("acacia-video");
     }
-    if name.starts_with("acacia_save") || name.starts_with("acacia_options") {
+    if name.starts_with("acacia_persistence_") || name.starts_with("acacia_save") || name.starts_with("acacia_options")
+    {
         return Some("acacia-persistence");
     }
     if name.starts_with("acacia_tween") {

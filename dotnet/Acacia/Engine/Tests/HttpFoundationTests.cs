@@ -357,7 +357,11 @@ public sealed partial class HttpFoundationTests
         );
 
         await server.StartAsync(
-            new HttpServerOptions { Host = "127.0.0.1", Services = new SingleServiceProvider(new HttpTestService("accepted:")) },
+            new HttpServerOptions
+            {
+                Host = "127.0.0.1",
+                Services = new SingleServiceProvider(new HttpTestService("accepted:")),
+            },
             TestContext.Current.CancellationToken
         );
         FakeHttpServerBackend backend = Assert.Single(backends);

@@ -128,7 +128,7 @@ public sealed partial class WeaverTests
     [Fact]
     public void Tier4_list_manifest_rejects_element_type_skew()
     {
-        var dll = BuildTier4ListFixtureAssembly(ListFixtureFlaw.None, stringElement: false, manifestElementTag: 13);
+        var dll = BuildTier4ListFixtureAssembly(ListFixtureFlaw.None, stringElement: false, manifestElementTag: 16);
         var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains("compiled element type 'System.Int32'", ex.Message);
         Assert.Contains("maps to tag 1", ex.Message);
@@ -136,7 +136,7 @@ public sealed partial class WeaverTests
 
     /// Synthesize a post-generator game assembly whose one script carries a single
     /// <c>List&lt;T&gt;</c> field (a <c>List&lt;int&gt;</c> with tag-1 value elements, or
-    /// a <c>List&lt;string&gt;</c> with tag-13 string elements), a constructor
+    /// a <c>List&lt;string&gt;</c> with tag-16 string elements), a constructor
     /// initializer, a spread of member sites (Add/Count/indexer/Contains/Clear/ToArray),
     /// a <c>foreach</c>, an <c>IEnumerable&lt;T&gt;</c> hand-off, and whole-list/null
     /// reassignments, plus the baked manifest naming it under <c>dynamicFields</c> as a
@@ -179,7 +179,7 @@ public sealed partial class WeaverTests
         );
         module.Types.Add(script);
 
-        byte elementTag = stringElement ? (byte)13 : (byte)1;
+        byte elementTag = stringElement ? (byte)16 : (byte)1;
         string fieldName = stringElement ? "Names" : "Values";
 
         // Import the concrete BCL List<T> surface via reflection so the fixture carries

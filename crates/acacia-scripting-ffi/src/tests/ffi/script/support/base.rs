@@ -105,7 +105,7 @@ pub(crate) fn register_type_with_metadata(type_id: FfiScriptTypeId, name: &str, 
     unsafe { acacia_script_register_type(type_id, layout_fingerprint, name.as_ptr(), name.len() as i32, 0xFF) }
 }
 
-pub(crate) fn register_default_type_with_callback_mask(type_id: FfiScriptTypeId, callback_mask: u16) -> StatusCode {
+pub(crate) fn register_default_type_with_callback_mask(type_id: FfiScriptTypeId, callback_mask: u32) -> StatusCode {
     // SAFETY: `FIELD_MAP_SCRIPT_NAME` is a static `&str`, so its pointer addresses `len()` valid
     // UTF-8 bytes for the whole call as `acacia_script_register_type` requires, and that short
     // length fits in i32.

@@ -580,7 +580,12 @@ public sealed partial class HttpFoundationTests
         );
 
         await server.StartAsync(
-            new HttpServerOptions { Host = "127.0.0.1", MaxPendingWorldRequests = 1, MaxConcurrentRequests = 2 },
+            new HttpServerOptions
+            {
+                Host = "127.0.0.1",
+                MaxPendingWorldRequests = 1,
+                MaxConcurrentRequests = 2,
+            },
             TestContext.Current.CancellationToken
         );
         FakeHttpServerBackend backend = Assert.Single(backends);
@@ -623,7 +628,12 @@ public sealed partial class HttpFoundationTests
         });
 
         await server.StartAsync(
-            new HttpServerOptions { Host = "127.0.0.1", MaxWorldRequestsPerPump = 8, MaxWorldWorkBytesPerPump = 3 },
+            new HttpServerOptions
+            {
+                Host = "127.0.0.1",
+                MaxWorldRequestsPerPump = 8,
+                MaxWorldWorkBytesPerPump = 3,
+            },
             TestContext.Current.CancellationToken
         );
         FakeHttpServerBackend backend = Assert.Single(backends);

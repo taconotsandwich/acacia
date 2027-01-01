@@ -211,14 +211,14 @@ namespace Acacia.SourceGenerator
             return symbol.ContainingType != null || symbol.IsGenericType;
         }
 
-        private static ushort ComputeCallbackMask(INamedTypeSymbol symbol)
+        private static uint ComputeCallbackMask(INamedTypeSymbol symbol)
         {
-            ushort mask = 0;
+            uint mask = 0;
             foreach (INamedTypeSymbol iface in symbol.AllInterfaces)
             {
                 if (
                     GeneratorTypes.IsExactEngineType(iface, iface.Name)
-                    && LifecycleCallbackContract.TryGetCallbackBit(iface.Name, out ushort bit)
+                    && LifecycleCallbackContract.TryGetCallbackBit(iface.Name, out uint bit)
                 )
                 {
                     mask |= bit;

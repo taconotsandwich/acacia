@@ -15,7 +15,7 @@ namespace Acacia.Engine.Tests;
 [Collection(ScriptPacketDataPlaneCollection.Name)]
 public sealed class ScriptForeignReferenceTests
 {
-    private static readonly ReferenceAttachment Attached = default(ReferenceAttachment).Bind(1, 1, 1, 1, 1);
+    private static readonly ReferenceAttachment Attached = ReferenceObjectTestExtensions.Attached(1, 1, 1, 1, 1);
 
     public ScriptForeignReferenceTests() => Register(static () => new Storage());
 
@@ -377,9 +377,9 @@ public sealed class ScriptForeignReferenceTests
             }
         }
 
-        public ulong AcaciaReferenceTypeId => 0xA6C3_0000_0000_0001;
+        public ReferenceTypeId AcaciaReferenceTypeId => new(0xA6C3_0000_0000_0001);
 
-        public ulong AcaciaReferenceLayoutId => 0xA6C3_0000_0000_00FF;
+        public ReferenceLayoutId AcaciaReferenceLayoutId => new(0xA6C3_0000_0000_00FF);
 
         public ReferenceAttachment AcaciaReferenceAttachment => Attachment;
 
@@ -388,19 +388,19 @@ public sealed class ScriptForeignReferenceTests
         public void ClearAcaciaReferenceScratch() { }
 
         public void BindAcaciaReference(
-            ulong entityBits,
-            ulong tableOwnerId,
-            ulong referenceId,
-            ulong typeId,
-            ulong layoutId
+            Entity entity,
+            ReferenceTableOwnerId tableOwnerId,
+            ReferenceId referenceId,
+            ReferenceTypeId typeId,
+            ReferenceLayoutId layoutId
         ) { }
 
         public void InvalidateAcaciaReference(
-            ulong entityBits,
-            ulong tableOwnerId,
-            ulong referenceId,
-            ulong typeId,
-            ulong layoutId
+            Entity entity,
+            ReferenceTableOwnerId tableOwnerId,
+            ReferenceId referenceId,
+            ReferenceTypeId typeId,
+            ReferenceLayoutId layoutId
         ) { }
     }
 

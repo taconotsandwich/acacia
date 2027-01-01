@@ -262,7 +262,7 @@ public sealed partial class WeaverTests
             "path" => "[{\"path\":\"Missing\",\"tag\":1}]",
             "tag" => "[{\"path\":\"Count\",\"tag\":0}]",
             _ => "[{\"path\":\"Count\",\"tag\":1},"
-                + "{\"path\":\"Name\",\"tag\":13},"
+                + "{\"path\":\"Name\",\"tag\":16},"
                 + "{\"path\":\"Point\",\"tag\":8}]",
         };
         string keyLayout = "[{\"path\":\"Code\",\"tag\":1}," + "{\"path\":\"_weight\",\"tag\":0}]";
@@ -345,7 +345,7 @@ public sealed partial class WeaverTests
         + "\"typeTag\":1,\"hasInitializer\":true,\"defaultValue\":0}],"
         + "\"dynamicFields\":[{\"name\":\"Settings._inner\","
         + "\"memberPath\":[\"Settings\",\"_inner\"],\"kind\":0,"
-        + "\"elementTag\":0,\"keyTag\":0,\"valueTag\":13,"
+        + "\"elementTag\":0,\"keyTag\":0,\"valueTag\":16,"
         + "\"hasInitializer\":true,\"defaultValue\":null,"
         + "\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]}],"
         + "\"aggregateFields\":[{\"name\":\"Settings\","
@@ -519,12 +519,12 @@ public sealed partial class WeaverTests
             + emptyLayouts
             + "},"
             + "{\"name\":\"Settings.Labels\",\"memberPath\":[\"Settings\",\"Labels\"],"
-            + "\"kind\":2,\"elementTag\":13,\"keyTag\":0,\"valueTag\":0,"
+            + "\"kind\":2,\"elementTag\":16,\"keyTag\":0,\"valueTag\":0,"
             + "\"hasInitializer\":true,\"defaultValue\":null,"
             + emptyLayouts
             + "},"
             + "{\"name\":\"Settings.Names\",\"memberPath\":[\"Settings\",\"Names\"],"
-            + "\"kind\":3,\"elementTag\":0,\"keyTag\":1,\"valueTag\":13,"
+            + "\"kind\":3,\"elementTag\":0,\"keyTag\":1,\"valueTag\":16,"
             + "\"hasInitializer\":true,\"defaultValue\":null,"
             + emptyLayouts
             + "},"

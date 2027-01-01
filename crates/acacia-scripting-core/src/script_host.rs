@@ -35,26 +35,26 @@ impl ScriptTypeId {
 /// Bitmask indicating which lifecycle callbacks a script type overrides.
 /// Used to skip FFI dispatch for callbacks the script doesn't implement.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct CallbackMask(pub u16);
+pub struct CallbackMask(pub u32);
 
 impl CallbackMask {
-    pub const CB_AWAKE: u16 = 1 << 0;
-    pub const CB_START: u16 = 1 << 1;
-    pub const CB_UPDATE: u16 = 1 << 2;
-    pub const CB_FIXED: u16 = 1 << 3;
-    pub const CB_LATE: u16 = 1 << 4;
-    pub const CB_ON_ENABLE: u16 = 1 << 5;
-    pub const CB_ON_DISABLE: u16 = 1 << 6;
-    pub const CB_DESTROY: u16 = 1 << 7;
+    pub const CB_AWAKE: u32 = 1 << 0;
+    pub const CB_START: u32 = 1 << 1;
+    pub const CB_UPDATE: u32 = 1 << 2;
+    pub const CB_FIXED: u32 = 1 << 3;
+    pub const CB_LATE: u32 = 1 << 4;
+    pub const CB_ON_ENABLE: u32 = 1 << 5;
+    pub const CB_ON_DISABLE: u32 = 1 << 6;
+    pub const CB_DESTROY: u32 = 1 << 7;
     /// Application-level signals. Unlike the bits above these are not per-entity
     /// events: the host raises them once for the whole process and fans them out
     /// to every attached script that opted in.
-    pub const CB_APPLICATION_QUIT: u16 = 1 << 8;
-    pub const CB_APPLICATION_FOCUS_GAINED: u16 = 1 << 9;
-    pub const CB_APPLICATION_FOCUS_LOST: u16 = 1 << 10;
-    pub const CB_APPLICATION_SUSPENDED: u16 = 1 << 11;
-    pub const CB_APPLICATION_RESUMED: u16 = 1 << 12;
-    pub const CB_LOW_MEMORY: u16 = 1 << 13;
+    pub const CB_APPLICATION_QUIT: u32 = 1 << 8;
+    pub const CB_APPLICATION_FOCUS_GAINED: u32 = 1 << 9;
+    pub const CB_APPLICATION_FOCUS_LOST: u32 = 1 << 10;
+    pub const CB_APPLICATION_SUSPENDED: u32 = 1 << 11;
+    pub const CB_APPLICATION_RESUMED: u32 = 1 << 12;
+    pub const CB_LOW_MEMORY: u32 = 1 << 13;
 
     pub const ALL: Self = Self(
         Self::CB_START
@@ -76,7 +76,7 @@ impl CallbackMask {
     pub const NONE: Self = Self(0);
 
     /// Returns true if the given bit is set in this mask.
-    pub fn has(self, bit: u16) -> bool {
+    pub fn has(self, bit: u32) -> bool {
         self.0 & bit != 0
     }
 }

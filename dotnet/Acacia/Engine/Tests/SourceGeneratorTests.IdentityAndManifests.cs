@@ -116,8 +116,8 @@ public partial class SourceGeneratorTests
             .RootElement.GetProperty("behaviors")
             .EnumerateArray()
             .ToDictionary(item => item.GetProperty("fullName").GetString()!);
-        Assert.Equal(0, behaviors["Game.IdentityScript"].GetProperty("callbackMask").GetUInt16());
-        Assert.Equal(4, behaviors["Game.ExactCallbackScript"].GetProperty("callbackMask").GetUInt16());
+        Assert.Equal(0u, behaviors["Game.IdentityScript"].GetProperty("callbackMask").GetUInt32());
+        Assert.Equal(4u, behaviors["Game.ExactCallbackScript"].GetProperty("callbackMask").GetUInt32());
 
         string ecsSource = Assert
             .Single(result.GeneratedSources, source => source.HintName == "GeneratedEcsFieldManifest.g.cs")

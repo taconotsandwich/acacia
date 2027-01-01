@@ -265,13 +265,7 @@ public sealed partial class ScriptReferenceTransactionPacketTests
     private static TestReference CreateRoutingReference()
     {
         var reference = new TestReference(OwnerTypeId, OwnerLayoutId);
-        reference.BindAcaciaReference(
-            RoutingEntityBits,
-            RoutingTableOwnerId,
-            RoutingReferenceId,
-            OwnerTypeId,
-            OwnerLayoutId
-        );
+        reference.Bind(RoutingEntityBits, RoutingTableOwnerId, RoutingReferenceId, OwnerTypeId, OwnerLayoutId);
         return reference;
     }
 

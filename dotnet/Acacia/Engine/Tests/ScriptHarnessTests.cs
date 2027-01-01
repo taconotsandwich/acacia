@@ -13,13 +13,13 @@ namespace Acacia.Engine.Tests;
 [Collection(ScriptPacketDataPlaneCollection.Name)]
 public sealed partial class ScriptHarnessTests
 {
-    private const ushort AwakeBit = 1 << 0;
-    private const ushort StartBit = 1 << 1;
-    private const ushort UpdateBit = 1 << 2;
-    private const ushort FixedUpdateBit = 1 << 3;
-    private const ushort LateUpdateBit = 1 << 4;
-    private const ushort OnEnableBit = 1 << 5;
-    private const ushort EveryLifecycleCallback = 0x3FFF;
+    private const uint AwakeBit = 1 << 0;
+    private const uint StartBit = 1 << 1;
+    private const uint UpdateBit = 1 << 2;
+    private const uint FixedUpdateBit = 1 << 3;
+    private const uint LateUpdateBit = 1 << 4;
+    private const uint OnEnableBit = 1 << 5;
+    private const uint EveryLifecycleCallback = 0x3FFF;
     private const ulong LayoutFingerprint = 0x5C21_7A0E_4A11_0001UL;
     private const ulong ManagedScriptStateDomain = 0x4143_4143_4941_4D53UL;
     private const byte DeclaredAccess = 1;
@@ -203,8 +203,8 @@ public sealed partial class ScriptHarnessTests
         if (!HarnessIsAvailable())
             return;
         using var harness = new ScriptHarness();
-        const ushort callbacks = AwakeBit | OnEnableBit;
-        Register<ScriptHarnessClockScript>(callbacks, declaredBits: declared ? callbacks : (ushort)0);
+        const uint callbacks = AwakeBit | OnEnableBit;
+        Register<ScriptHarnessClockScript>(callbacks, declaredBits: declared ? callbacks : (uint)0);
         harness.SetDeltaTime(0.5f);
         harness.SetUnscaledDeltaTime(0.25f);
         harness.Update();
@@ -303,7 +303,7 @@ public sealed partial class ScriptHarnessTests
         if (!HarnessIsAvailable())
             return;
         using var harness = new ScriptHarness();
-        Register<ScriptHarnessNodeCreatingScript>(UpdateBit, declaredBits: declared ? UpdateBit : (ushort)0);
+        Register<ScriptHarnessNodeCreatingScript>(UpdateBit, declaredBits: declared ? UpdateBit : (uint)0);
         var script = new ScriptHarnessNodeCreatingScript();
         Node node = harness.Spawn();
         harness.Attach(node, script);
@@ -648,7 +648,7 @@ public sealed partial class ScriptHarnessTests
         HarnessIsAvailable()
         && NativeFfiFixture.IsAvailable("script harness authoring", "acacia_script_harness_add_component");
 
-    private static void RegisterLifecycleScript(ushort declaredBits) =>
+    private static void RegisterLifecycleScript(uint declaredBits) =>
         Register<ScriptHarnessLifecycleScript>(EveryLifecycleCallback, declaredBits);
 
     /// <summary>
@@ -656,7 +656,7 @@ public sealed partial class ScriptHarnessTests
     /// registration does, with the callbacks <paramref name="declaredBits"/> names declared
     /// to write the script's own state and every other callback world-exclusive.
     /// </summary>
-    private static unsafe void Register<T>(ushort callbackMask, ushort declaredBits)
+    private static unsafe void Register<T>(uint callbackMask, uint declaredBits)
         where T : AcaciaScript, new()
     {
         string name = typeof(T).FullName!;
@@ -677,7 +677,7 @@ public sealed partial class ScriptHarnessTests
             );
         }
         ulong* writes = stackalloc ulong[] { ManagedScriptStateDomain, typeId };
-        foreach (ushort bit in new[] { AwakeBit, StartBit, UpdateBit, FixedUpdateBit, LateUpdateBit, OnEnableBit })
+        foreach (uint bit in new[] { AwakeBit, StartBit, UpdateBit, FixedUpdateBit, LateUpdateBit, OnEnableBit })
         {
             if ((declaredBits & bit) == 0)
                 continue;

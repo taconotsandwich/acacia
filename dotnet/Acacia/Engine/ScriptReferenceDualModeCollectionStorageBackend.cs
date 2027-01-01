@@ -46,7 +46,7 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend : 
         ReferenceAttachment attachment = source.AcaciaReferenceAttachment;
         if (attachment.IsCollected)
             throw new InvalidOperationException(
-                $"Collected RID {attachment.ReferenceId} cannot own a serialized collection view."
+                $"Collected RID {attachment.ReferenceId.Value} cannot own a serialized collection view."
             );
         if (attachment.IsAttached)
         {
@@ -669,7 +669,7 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend : 
     {
         ReferenceAttachment attachment = _source.AcaciaReferenceAttachment;
         return new InvalidOperationException(
-            $"Collected RID {attachment.ReferenceId} cannot access serialized collection field '{_fieldName}'."
+            $"Collected RID {attachment.ReferenceId.Value} cannot access serialized collection field '{_fieldName}'."
         );
     }
 

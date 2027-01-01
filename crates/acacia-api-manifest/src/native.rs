@@ -26,7 +26,7 @@ pub struct NativeBehaviorEntry {
     pub full_name: String,
     pub name: String,
     pub type_id: u64,
-    pub callback_mask: u16,
+    pub callback_mask: u32,
     /// The script's former `<crate>::<Type>` names; omitted when it has none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub former_names: Vec<String>,

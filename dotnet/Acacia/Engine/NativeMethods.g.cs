@@ -41640,6 +41640,7 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE
     /// <summary>The PersistenceError variant the message in this thread's error buffer was reported for, or 255 when a persistence error did not leave it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_persistence_last_error")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -41662,6 +41663,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE
     /// <summary>Write a typed save payload with its data version, metadata and thumbnail to a named save slot.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_write")]
@@ -45979,9 +45981,9 @@ internal static partial class NativeMethods
     /// <summary>Register a script type with the engine.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_type")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_script_register_type_native(ScriptTypeId type_id, ulong layout_fingerprint, IntPtr name_ptr, int name_len, ushort callback_mask);
+    private static partial StatusCode acacia_script_register_type_native(ScriptTypeId type_id, ulong layout_fingerprint, IntPtr name_ptr, int name_len, uint callback_mask);
 
-    internal static StatusCode acacia_script_register_type(ScriptTypeId type_id, ulong layout_fingerprint, IntPtr name_ptr, int name_len, ushort callback_mask)
+    internal static StatusCode acacia_script_register_type(ScriptTypeId type_id, ulong layout_fingerprint, IntPtr name_ptr, int name_len, uint callback_mask)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -46089,9 +46091,9 @@ internal static partial class NativeMethods
     /// <summary>Register the hidden execution descriptor for one managed lifecycle callback.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_set_lifecycle_descriptor")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_script_set_lifecycle_descriptor_native(ScriptTypeId type_id, ushort callback_bit, byte access_mode, IntPtr read_keys, int read_key_count, IntPtr write_keys, int write_key_count);
+    private static partial StatusCode acacia_script_set_lifecycle_descriptor_native(ScriptTypeId type_id, uint callback_bit, byte access_mode, IntPtr read_keys, int read_key_count, IntPtr write_keys, int write_key_count);
 
-    internal static StatusCode acacia_script_set_lifecycle_descriptor(ScriptTypeId type_id, ushort callback_bit, byte access_mode, IntPtr read_keys, int read_key_count, IntPtr write_keys, int write_key_count)
+    internal static StatusCode acacia_script_set_lifecycle_descriptor(ScriptTypeId type_id, uint callback_bit, byte access_mode, IntPtr read_keys, int read_key_count, IntPtr write_keys, int write_key_count)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -46480,9 +46482,9 @@ internal static partial class NativeMethods
     /// <summary>Run the application callback a callback mask bit names on the started scripts of a script harness.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_harness_application_signal")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_script_harness_application_signal_native(ulong handle, ushort callback_bit);
+    private static partial StatusCode acacia_script_harness_application_signal_native(ulong handle, uint callback_bit);
 
-    internal static StatusCode acacia_script_harness_application_signal(ulong handle, ushort callback_bit)
+    internal static StatusCode acacia_script_harness_application_signal(ulong handle, uint callback_bit)
     {
         if (!FfiCallProfiler.Enabled)
         {

@@ -1,5 +1,6 @@
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Serialization;
+using Acacia.Shared;
 
 namespace Acacia.Engine;
 
@@ -37,7 +38,7 @@ public sealed class AggregateFieldReader
     {
         RequireOpen();
         int length;
-        if (tag == 13)
+        if (tag == ScriptFieldTagContract.String)
         {
             int stringLength = ReadInt32();
             if (stringLength < -1)

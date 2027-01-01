@@ -180,7 +180,10 @@ public sealed partial class HttpFoundationTests
             return HttpResults.Text("ready");
         });
 
-        await server.StartAsync(new HttpServerOptions { Host = "127.0.0.1", Port = 0 }, TestContext.Current.CancellationToken);
+        await server.StartAsync(
+            new HttpServerOptions { Host = "127.0.0.1", Port = 0 },
+            TestContext.Current.CancellationToken
+        );
         Assert.Equal(HttpServerState.Running, server.State);
         Assert.Equal((ushort)9101, server.Status.Binding?.Port);
         Assert.False(server.IsReady);
@@ -197,7 +200,10 @@ public sealed partial class HttpFoundationTests
 
         await server.StopAsync(TestContext.Current.CancellationToken);
         Assert.Equal(HttpServerState.Stopped, server.State);
-        await server.StartAsync(new HttpServerOptions { Host = "127.0.0.1", Port = 0 }, TestContext.Current.CancellationToken);
+        await server.StartAsync(
+            new HttpServerOptions { Host = "127.0.0.1", Port = 0 },
+            TestContext.Current.CancellationToken
+        );
 
         Assert.Equal(2, backends.Count);
         Assert.True(backends[0].Stopped);

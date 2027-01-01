@@ -246,7 +246,7 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
         ScriptOwnerCache.EvictAll();
         var exchange = new InstallExchange(InstallMode.Installed);
         var attached = new TestReference();
-        attached.BindAcaciaReference(0x999, 0x998, 0x997, 0x600, 0x700);
+        attached.Bind(0x999, 0x998, 0x997, 0x600, 0x700);
         ScriptOwnerCache cache = SourceCache(0x90d, exchange);
         try
         {
@@ -258,7 +258,7 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
 
             ReferenceAttachment attachment = attached.AcaciaReferenceAttachment;
             Assert.True(attachment.IsAttached);
-            Assert.Equal(0x999UL, attachment.EntityBits);
+            Assert.Equal(0x999UL, attachment.Entity.Bits);
             Assert.Equal(0UL, exchange.CandidateHandle);
         }
         finally
@@ -266,12 +266,12 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
             ReferenceAttachment attachment = attached.AcaciaReferenceAttachment;
             if (attachment.IsAttached)
             {
-                attached.InvalidateAcaciaReference(
-                    attachment.EntityBits,
-                    attachment.TableOwnerId,
-                    attachment.ReferenceId,
-                    attachment.TypeId,
-                    attachment.LayoutId
+                attached.Invalidate(
+                    attachment.Entity.Bits,
+                    attachment.TableOwnerId.Value,
+                    attachment.ReferenceId.Value,
+                    attachment.TypeId.Value,
+                    attachment.LayoutId.Value
                 );
             }
         }
@@ -432,13 +432,13 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
     {
         ScriptOwnerCache.EvictAll();
         var reference = new TestReference();
-        reference.BindAcaciaReference(0x913, 0x500, 26, 0x600, 0x700);
+        reference.Bind(0x913, 0x500, 26, 0x600, 0x700);
         ManagedGCHandle handle = ManagedGCHandle.Alloc(reference);
         var owner = new ScriptOwnerKey(
             ScriptOwnerKind.Reference,
             0x913,
-            reference.AcaciaReferenceTypeId,
-            reference.AcaciaReferenceLayoutId,
+            reference.AcaciaReferenceTypeId.Value,
+            reference.AcaciaReferenceLayoutId.Value,
             0x500,
             26
         );
@@ -589,7 +589,7 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
     {
         ScriptOwnerCache.EvictAll();
         var reference = new TestReference();
-        reference.BindAcaciaReference(0x90f, 0x500, 31, 0x600, 0x700);
+        reference.Bind(0x90f, 0x500, 31, 0x600, 0x700);
         ManagedGCHandle handle = ManagedGCHandle.Alloc(reference);
         try
         {
@@ -613,12 +613,12 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
             ReferenceAttachment attachment = reference.AcaciaReferenceAttachment;
             if (attachment.IsAttached)
             {
-                reference.InvalidateAcaciaReference(
-                    attachment.EntityBits,
-                    attachment.TableOwnerId,
-                    attachment.ReferenceId,
-                    attachment.TypeId,
-                    attachment.LayoutId
+                reference.Invalidate(
+                    attachment.Entity.Bits,
+                    attachment.TableOwnerId.Value,
+                    attachment.ReferenceId.Value,
+                    attachment.TypeId.Value,
+                    attachment.LayoutId.Value
                 );
             }
             handle.Free();
@@ -676,34 +676,34 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
         ReferenceAttachment attachment = candidate.AcaciaReferenceAttachment;
         ScriptReferenceHandleRegistry.Retire(
             new ScriptRetirementIdentityRecord(
-                attachment.TableOwnerId,
-                attachment.ReferenceId,
-                attachment.TypeId,
-                attachment.LayoutId,
+                attachment.TableOwnerId.Value,
+                attachment.ReferenceId.Value,
+                attachment.TypeId.Value,
+                attachment.LayoutId.Value,
                 exchange.CandidateHandle,
                 ScriptRetirementReason.Reload
             ),
-            attachment.EntityBits
+            attachment.Entity.Bits
         );
     }
 
     private static RegisteredReference RegisterReference(ulong entityBits, ulong referenceId)
     {
         var reference = new TestReference();
-        reference.BindAcaciaReference(
+        reference.Bind(
             entityBits,
             0x500,
             referenceId,
-            reference.AcaciaReferenceTypeId,
-            reference.AcaciaReferenceLayoutId
+            reference.AcaciaReferenceTypeId.Value,
+            reference.AcaciaReferenceLayoutId.Value
         );
         ManagedGCHandle handle = ManagedGCHandle.Alloc(reference);
         ulong handleValue = unchecked((ulong)ManagedGCHandle.ToIntPtr(handle).ToInt64());
         var owner = new ScriptOwnerKey(
             ScriptOwnerKind.Reference,
             entityBits,
-            reference.AcaciaReferenceTypeId,
-            reference.AcaciaReferenceLayoutId,
+            reference.AcaciaReferenceTypeId.Value,
+            reference.AcaciaReferenceLayoutId.Value,
             0x500,
             referenceId
         );
@@ -714,8 +714,8 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
             new ScriptRetirementIdentityRecord(
                 0x500,
                 referenceId,
-                reference.AcaciaReferenceTypeId,
-                reference.AcaciaReferenceLayoutId,
+                reference.AcaciaReferenceTypeId.Value,
+                reference.AcaciaReferenceLayoutId.Value,
                 handleValue,
                 ScriptRetirementReason.Reload
             )
@@ -845,15 +845,15 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
 
         internal TestReference(ulong typeId = 0x600, ulong layoutId = 0x700)
         {
-            AcaciaReferenceTypeId = typeId;
-            AcaciaReferenceLayoutId = layoutId;
+            AcaciaReferenceTypeId = new ReferenceTypeId(typeId);
+            AcaciaReferenceLayoutId = new ReferenceLayoutId(layoutId);
         }
 
         public ReferenceAttachment AcaciaReferenceAttachment => _attachment;
 
-        public ulong AcaciaReferenceTypeId { get; }
+        public ReferenceTypeId AcaciaReferenceTypeId { get; }
 
-        public ulong AcaciaReferenceLayoutId { get; }
+        public ReferenceLayoutId AcaciaReferenceLayoutId { get; }
 
         public void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer) =>
             throw new NotSupportedException();
@@ -883,31 +883,31 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
         public void ClearAcaciaReferenceScratch() { }
 
         public void BindAcaciaReference(
-            ulong entityBits,
-            ulong tableOwnerId,
-            ulong referenceId,
-            ulong typeId,
-            ulong layoutId
+            Entity entity,
+            ReferenceTableOwnerId tableOwnerId,
+            ReferenceId referenceId,
+            ReferenceTypeId typeId,
+            ReferenceLayoutId layoutId
         ) =>
             _attachment = _attachment.Bind(
-                entityBits,
+                entity,
                 tableOwnerId,
-                BindReferenceIdOverride == 0 ? referenceId : BindReferenceIdOverride,
+                BindReferenceIdOverride == 0 ? referenceId : new ReferenceId(BindReferenceIdOverride),
                 typeId,
                 layoutId
             );
 
         public void InvalidateAcaciaReference(
-            ulong entityBits,
-            ulong tableOwnerId,
-            ulong referenceId,
-            ulong typeId,
-            ulong layoutId
+            Entity entity,
+            ReferenceTableOwnerId tableOwnerId,
+            ReferenceId referenceId,
+            ReferenceTypeId typeId,
+            ReferenceLayoutId layoutId
         )
         {
             if (ThrowOnInvalidate)
                 throw new InvalidOperationException("injected reference invalidation failure");
-            _attachment = _attachment.Invalidate(entityBits, tableOwnerId, referenceId, typeId, layoutId);
+            _attachment = _attachment.Invalidate(entity, tableOwnerId, referenceId, typeId, layoutId);
         }
     }
 }

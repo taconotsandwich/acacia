@@ -142,42 +142,42 @@ public partial class SourceGeneratorTests
             .SourceText.ToString();
         string ecsManifest = ExtractGeneratedConstString(ecsManifestSource, "Json");
         Assert.Contains(
-            "\"name\":\"NullDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":false,"
+            "\"name\":\"NullDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":16,\"valueTag\":1,\"replicated\":false,"
                 + "\"predict\":false,\"interpolate\":false,\"hasInitializer\":false,\"defaultValue\":null",
             ecsManifest
         );
         Assert.Contains(
-            "\"name\":\"DefaultDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":"
+            "\"name\":\"DefaultDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":16,\"valueTag\":1,\"replicated\":"
                 + "false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":null",
             ecsManifest
         );
         Assert.Contains(
-            "\"name\":\"EmptyDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":"
+            "\"name\":\"EmptyDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":16,\"valueTag\":1,\"replicated\":"
                 + "false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[]",
             ecsManifest
         );
         Assert.Contains(
-            "\"name\":\"_scores\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":false,\""
+            "\"name\":\"_scores\",\"kind\":3,\"elementTag\":0,\"keyTag\":16,\"valueTag\":1,\"replicated\":false,\""
                 + "predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[[\"beta\",2],[\""
                 + "alpha\",1]]",
             ecsManifest
         );
         Assert.Contains("\"name\":\"Nodes\",\"kind\":3,\"elementTag\":0,\"keyTag\":1,\"valueTag\":18", ecsManifest);
-        Assert.Contains("\"name\":\"Cameras\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":18", ecsManifest);
+        Assert.Contains("\"name\":\"Cameras\",\"kind\":3,\"elementTag\":0,\"keyTag\":16,\"valueTag\":18", ecsManifest);
         Assert.Contains(
-            "\"name\":\"OrdinalDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":"
+            "\"name\":\"OrdinalDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":16,\"valueTag\":1,\"replicated\":"
                 + "false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[[\"key\","
                 + "4]]",
             ecsManifest
         );
         Assert.Contains(
-            "\"name\":\"NullComparerDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\""
+            "\"name\":\"NullComparerDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":16,\"valueTag\":1,\""
                 + "replicated\":false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":"
                 + "[[\"key\",5]]",
             ecsManifest
         );
         Assert.Contains(
-            "\"name\":\"IndexOverwrite\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":false,"
+            "\"name\":\"IndexOverwrite\",\"kind\":3,\"elementTag\":0,\"keyTag\":16,\"valueTag\":1,\"replicated\":false,"
                 + "\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[[\"key\",2]]",
             ecsManifest
         );
@@ -202,13 +202,13 @@ public partial class SourceGeneratorTests
             ecsManifest
         );
         Assert.Contains(
-            "\"name\":\"_modes\",\"kind\":4,\"elementTag\":15,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\""
+            "\"name\":\"_modes\",\"kind\":4,\"elementTag\":14,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\""
                 + "predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[2,1]",
             ecsManifest
         );
         Assert.Contains("\"name\":\"Scripts\",\"kind\":4,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0", ecsManifest);
         Assert.Contains(
-            "\"name\":\"DefaultComparerSet\",\"kind\":4,\"elementTag\":13,\"keyTag\":0,\"valueTag\":0,\"replicated\":"
+            "\"name\":\"DefaultComparerSet\",\"kind\":4,\"elementTag\":16,\"keyTag\":0,\"valueTag\":0,\"replicated\":"
                 + "false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[\"value\"]",
             ecsManifest
         );

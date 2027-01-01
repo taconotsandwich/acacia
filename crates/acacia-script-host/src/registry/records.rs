@@ -300,7 +300,7 @@ pub struct ScriptRecord {
     pub name: &'static str,
     /// Callback mask bits (an [`acacia_scripting_core::CallbackMask`] value).
     /// Must agree with the `Some`-ness of the fourteen thunk slots below.
-    pub callback_mask: u16,
+    pub callback_mask: u32,
     /// The script's execution order: lower runs earlier within a stage, `0` is
     /// the default, negative is allowed. Scripts with equal order run in
     /// ascending script-type-id order. Mirrors the managed per-type

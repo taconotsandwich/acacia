@@ -518,7 +518,7 @@ public sealed partial class WeaverTests
             ["name"] = name,
             ["memberPath"] = new JsonArray(name),
             ["kind"] = 0,
-            ["valueTag"] = 13,
+            ["valueTag"] = 16,
             ["elementTag"] = 0,
             ["keyTag"] = 0,
             ["hasInitializer"] = true,
@@ -576,7 +576,7 @@ public sealed partial class WeaverTests
             ),
             DirectCollection("Items", 2, 20, 0, 0),
             DirectCollection("Links", 1, 20, 0, 0),
-            DirectCollection("Named", 3, 0, 13, 20),
+            DirectCollection("Named", 3, 0, 16, 20),
             DirectCollection("Unique", 4, 20, 0, 0),
         };
         return root.ToJsonString();

@@ -52,16 +52,14 @@ public partial class SourceGeneratorTests
             public sealed class Woven : IAbility, IAcaciaReferenceObject
             {
                 public int Value;
-                public ulong AcaciaReferenceTypeId => 0;
-                public ulong AcaciaReferenceLayoutId => 0;
+                public Acacia.Engine.CompilerServices.ReferenceTypeId AcaciaReferenceTypeId => new(0);
+                public Acacia.Engine.CompilerServices.ReferenceLayoutId AcaciaReferenceLayoutId => new(0);
                 public ReferenceAttachment AcaciaReferenceAttachment => default;
                 public void CaptureAcaciaReferencePayload(
                     Acacia.Engine.CompilerServices.AcaciaReferencePayloadWriter writer) { }
                 public void ClearAcaciaReferenceScratch() { }
-                public void BindAcaciaReference(
-                    ulong entityBits, ulong tableOwnerId, ulong referenceId, ulong typeId, ulong layoutId) { }
-                public void InvalidateAcaciaReference(
-                    ulong entityBits, ulong tableOwnerId, ulong referenceId, ulong typeId, ulong layoutId) { }
+                public void BindAcaciaReference(Entity entity, Acacia.Engine.CompilerServices.ReferenceTableOwnerId tableOwnerId, Acacia.Engine.CompilerServices.ReferenceId referenceId, Acacia.Engine.CompilerServices.ReferenceTypeId typeId, Acacia.Engine.CompilerServices.ReferenceLayoutId layoutId) { }
+                public void InvalidateAcaciaReference(Entity entity, Acacia.Engine.CompilerServices.ReferenceTableOwnerId tableOwnerId, Acacia.Engine.CompilerServices.ReferenceId referenceId, Acacia.Engine.CompilerServices.ReferenceTypeId typeId, Acacia.Engine.CompilerServices.ReferenceLayoutId layoutId) { }
             }
 
             [Serializable]

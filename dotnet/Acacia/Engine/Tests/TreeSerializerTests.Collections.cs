@@ -211,9 +211,9 @@ public partial class TreeSerializerTests
 
     private sealed class DetachedReference : IAcaciaReferenceObject
     {
-        public ulong AcaciaReferenceTypeId => 1;
+        public ReferenceTypeId AcaciaReferenceTypeId => new(1);
 
-        public ulong AcaciaReferenceLayoutId => 1;
+        public ReferenceLayoutId AcaciaReferenceLayoutId => new(1);
 
         public ReferenceAttachment AcaciaReferenceAttachment => default;
 
@@ -223,19 +223,19 @@ public partial class TreeSerializerTests
         public void ClearAcaciaReferenceScratch() => throw new NotSupportedException();
 
         public void BindAcaciaReference(
-            ulong entityBits,
-            ulong tableOwnerId,
-            ulong referenceId,
-            ulong typeId,
-            ulong layoutId
+            Entity entity,
+            ReferenceTableOwnerId tableOwnerId,
+            ReferenceId referenceId,
+            ReferenceTypeId typeId,
+            ReferenceLayoutId layoutId
         ) => throw new NotSupportedException();
 
         public void InvalidateAcaciaReference(
-            ulong entityBits,
-            ulong tableOwnerId,
-            ulong referenceId,
-            ulong typeId,
-            ulong layoutId
+            Entity entity,
+            ReferenceTableOwnerId tableOwnerId,
+            ReferenceId referenceId,
+            ReferenceTypeId typeId,
+            ReferenceLayoutId layoutId
         ) => throw new NotSupportedException();
     }
 }

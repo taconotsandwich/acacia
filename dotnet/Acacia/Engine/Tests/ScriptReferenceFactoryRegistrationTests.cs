@@ -68,11 +68,11 @@ public sealed class ScriptReferenceFactoryRegistrationTests
     {
         internal const ulong Layout = 0xA6C2_0000_0000_00FF;
 
-        protected StubReference(ulong typeId) => AcaciaReferenceTypeId = typeId;
+        protected StubReference(ulong typeId) => AcaciaReferenceTypeId = new ReferenceTypeId(typeId);
 
-        public ulong AcaciaReferenceTypeId { get; }
+        public ReferenceTypeId AcaciaReferenceTypeId { get; }
 
-        public ulong AcaciaReferenceLayoutId => Layout;
+        public ReferenceLayoutId AcaciaReferenceLayoutId => new(Layout);
 
         public ReferenceAttachment AcaciaReferenceAttachment => default;
 
@@ -81,19 +81,19 @@ public sealed class ScriptReferenceFactoryRegistrationTests
         public void ClearAcaciaReferenceScratch() { }
 
         public void BindAcaciaReference(
-            ulong entityBits,
-            ulong tableOwnerId,
-            ulong referenceId,
-            ulong typeId,
-            ulong layoutId
+            Entity entity,
+            ReferenceTableOwnerId tableOwnerId,
+            ReferenceId referenceId,
+            ReferenceTypeId typeId,
+            ReferenceLayoutId layoutId
         ) { }
 
         public void InvalidateAcaciaReference(
-            ulong entityBits,
-            ulong tableOwnerId,
-            ulong referenceId,
-            ulong typeId,
-            ulong layoutId
+            Entity entity,
+            ReferenceTableOwnerId tableOwnerId,
+            ReferenceId referenceId,
+            ReferenceTypeId typeId,
+            ReferenceLayoutId layoutId
         ) { }
     }
 

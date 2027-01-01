@@ -245,7 +245,7 @@ public sealed partial class WeaverTests
             candidate.AttributeType.FullName == "Acacia.Engine.CompilerServices.AcaciaWovenFieldsAttribute"
         );
         Assert.Equal(
-            "1:Speed:0:4:0;2:Bias:4:1:14;3:Capacity:6:2:15;4:Marker:8:2:16",
+            "1:Speed:0:4:0;2:Bias:4:1:13;3:Capacity:6:2:14;4:Marker:8:2:15",
             (string)attribute.ConstructorArguments[2].Value
         );
     }

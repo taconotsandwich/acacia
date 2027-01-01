@@ -32,7 +32,7 @@ public sealed partial class ScriptReferenceTransactionPacketTests
                     new ScriptReferenceCapturedMutationNode(
                         index + 1,
                         node,
-                        node.AcaciaReferenceTypeId,
+                        node.AcaciaReferenceTypeId.Value,
                         ImmutableArray<byte>.Empty,
                         ImmutableArray<ScriptReferenceCapturedMutationField>.Empty
                     )
@@ -53,13 +53,13 @@ public sealed partial class ScriptReferenceTransactionPacketTests
 
         internal TestReference(ulong typeId, ulong layoutId)
         {
-            AcaciaReferenceTypeId = typeId;
-            AcaciaReferenceLayoutId = layoutId;
+            AcaciaReferenceTypeId = new ReferenceTypeId(typeId);
+            AcaciaReferenceLayoutId = new ReferenceLayoutId(layoutId);
         }
 
-        public ulong AcaciaReferenceTypeId { get; }
+        public ReferenceTypeId AcaciaReferenceTypeId { get; }
 
-        public ulong AcaciaReferenceLayoutId { get; }
+        public ReferenceLayoutId AcaciaReferenceLayoutId { get; }
 
         public ReferenceAttachment AcaciaReferenceAttachment => _attachment;
 
@@ -73,27 +73,27 @@ public sealed partial class ScriptReferenceTransactionPacketTests
         public void ClearAcaciaReferenceScratch() => ClearCount++;
 
         public void BindAcaciaReference(
-            ulong entityBits,
-            ulong tableOwnerId,
-            ulong referenceId,
-            ulong typeId,
-            ulong layoutId
+            Entity entity,
+            ReferenceTableOwnerId tableOwnerId,
+            ReferenceId referenceId,
+            ReferenceTypeId typeId,
+            ReferenceLayoutId layoutId
         ) =>
             _attachment = _attachment.Bind(
-                entityBits,
+                entity,
                 tableOwnerId,
-                BindReferenceIdOverride == 0 ? referenceId : BindReferenceIdOverride,
+                BindReferenceIdOverride == 0 ? referenceId : new ReferenceId(BindReferenceIdOverride),
                 typeId,
                 layoutId
             );
 
         public void InvalidateAcaciaReference(
-            ulong entityBits,
-            ulong tableOwnerId,
-            ulong referenceId,
-            ulong typeId,
-            ulong layoutId
-        ) => _attachment = _attachment.Invalidate(entityBits, tableOwnerId, referenceId, typeId, layoutId);
+            Entity entity,
+            ReferenceTableOwnerId tableOwnerId,
+            ReferenceId referenceId,
+            ReferenceTypeId typeId,
+            ReferenceLayoutId layoutId
+        ) => _attachment = _attachment.Invalidate(entity, tableOwnerId, referenceId, typeId, layoutId);
     }
 
     private sealed class CollectionRoutingExchange : IScriptPacketExchange

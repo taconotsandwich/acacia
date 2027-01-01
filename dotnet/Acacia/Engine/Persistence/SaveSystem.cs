@@ -337,9 +337,7 @@ public static partial class SaveSystem
             for (uint i = 0; i < count; i++)
                 slots.Add(ReadSlotInfo(ref reader));
             if (reader.Remaining != 0)
-                throw PersistenceException.InvalidData(
-                    $"The save slot list has {reader.Remaining} trailing bytes."
-                );
+                throw PersistenceException.InvalidData($"The save slot list has {reader.Remaining} trailing bytes.");
             return slots;
         }
         catch (ArgumentOutOfRangeException ex)

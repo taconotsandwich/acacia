@@ -1,5 +1,6 @@
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Serialization;
+using Acacia.Shared;
 using static Acacia.Engine.AcaciaScript;
 
 namespace Acacia.Engine;
@@ -199,13 +200,21 @@ public sealed partial class AggregateRootWriteBatch
     }
 
     public void StageString(uint fieldId, string name, string? value) =>
-        StageDynamic(fieldId, name, ScalarKind, 0, 0, 13, ScriptReferenceWireEncoding.EncodeNullableString(value));
+        StageDynamic(
+            fieldId,
+            name,
+            ScalarKind,
+            0,
+            0,
+            ScriptFieldTagContract.String,
+            ScriptReferenceWireEncoding.EncodeNullableString(value)
+        );
 
     public void StageArrayValue<T>(uint fieldId, string name, byte elementTag, T[]? value)
         where T : unmanaged => StageDynamic(fieldId, name, ArrayKind, elementTag, 0, 0, EncodeArrayValuePayload(value));
 
     public void StageArrayStrings(uint fieldId, string name, string[]? value) =>
-        StageDynamic(fieldId, name, ArrayKind, 13, 0, 0, EncodeStringArrayPayload(value));
+        StageDynamic(fieldId, name, ArrayKind, ScriptFieldTagContract.String, 0, 0, EncodeStringArrayPayload(value));
 
     public void StageArrayAssetRefs<TAsset>(uint fieldId, string name, AssetRef<TAsset>[]? value)
         where TAsset : Asset =>
@@ -251,7 +260,15 @@ public sealed partial class AggregateRootWriteBatch
     ) => StageDynamic(fieldId, name, ListKind, elementTag, 0, 0, EncodeValuePayloadUnconstrained(value?.ToArray()));
 
     public void StageListStrings(uint fieldId, string name, System.Collections.Generic.List<string>? value) =>
-        StageDynamic(fieldId, name, ListKind, 13, 0, 0, EncodeStringArrayPayload(value?.ToArray()));
+        StageDynamic(
+            fieldId,
+            name,
+            ListKind,
+            ScriptFieldTagContract.String,
+            0,
+            0,
+            EncodeStringArrayPayload(value?.ToArray())
+        );
 
     public void StageListAssetRefs<T>(uint fieldId, string name, System.Collections.Generic.List<T>? value) =>
         StageDynamic(fieldId, name, ListKind, 17, 0, 0, EncodeGuidListPayload(value, AssetRefToGuid<T>));
@@ -563,8 +580,8 @@ public sealed partial class AggregateRootWriteBatch
                     $"An aggregate-root batch requires an attached reference owner; its state is {attachment.State}."
                 );
             }
-            entityBits = attachment.EntityBits;
-            requiredTableOwnerId = attachment.TableOwnerId;
+            entityBits = attachment.Entity.Bits;
+            requiredTableOwnerId = attachment.TableOwnerId.Value;
         }
         var writer = new ScriptReferenceMutationWriter(entityBits, requiredTableOwnerId);
         foreach (Entry entry in _entries)
@@ -882,7 +899,7 @@ public sealed partial class AggregateRootWriteBatch
         if (reference.AcaciaReferenceAttachment.IsCollected)
         {
             throw new InvalidOperationException(
-                $"Collected RID {reference.AcaciaReferenceAttachment.ReferenceId} cannot be staged in aggregate-root "
+                $"Collected RID {reference.AcaciaReferenceAttachment.ReferenceId.Value} cannot be staged in aggregate-root "
                     + $"field '{fieldName}'."
             );
         }
@@ -913,14 +930,16 @@ public sealed partial class AggregateRootWriteBatch
         attached.Sort(
             static (left, right) =>
             {
-                int comparison = left.Attachment.TableOwnerId.CompareTo(right.Attachment.TableOwnerId);
+                int comparison = left.Attachment.TableOwnerId.Value.CompareTo(right.Attachment.TableOwnerId.Value);
                 if (comparison != 0)
                     return comparison;
-                comparison = left.Attachment.ReferenceId.CompareTo(right.Attachment.ReferenceId);
+                comparison = left.Attachment.ReferenceId.Value.CompareTo(right.Attachment.ReferenceId.Value);
                 if (comparison != 0)
                     return comparison;
-                comparison = left.Attachment.TypeId.CompareTo(right.Attachment.TypeId);
-                return comparison != 0 ? comparison : left.Attachment.LayoutId.CompareTo(right.Attachment.LayoutId);
+                comparison = left.Attachment.TypeId.Value.CompareTo(right.Attachment.TypeId.Value);
+                return comparison != 0
+                    ? comparison
+                    : left.Attachment.LayoutId.Value.CompareTo(right.Attachment.LayoutId.Value);
             }
         );
 

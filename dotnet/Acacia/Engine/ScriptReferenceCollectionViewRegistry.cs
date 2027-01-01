@@ -371,7 +371,7 @@ internal static partial class ScriptReferenceCollectionViewRegistry
             : AcaciaScript.CreateCollectionRoleCodec(tag, encode, decode, isHashRole);
 
     private static InvalidOperationException Collected(ReferenceAttachment attachment) =>
-        new($"Collected RID {attachment.ReferenceId} cannot expose serialized collection views.");
+        new($"Collected RID {attachment.ReferenceId.Value} cannot expose serialized collection views.");
 
     private sealed class SourceViews
     {
@@ -421,7 +421,7 @@ internal static partial class ScriptReferenceCollectionViewRegistry
                 ReferenceAttachment attachment = _source.AcaciaReferenceAttachment;
                 if (attachment.IsCollected)
                     throw new InvalidOperationException(
-                        $"Collected RID {attachment.ReferenceId} cannot create serialized collection views."
+                        $"Collected RID {attachment.ReferenceId.Value} cannot create serialized collection views."
                     );
                 RegisteredView view = create();
                 if (_source.AcaciaReferenceAttachment != attachment)

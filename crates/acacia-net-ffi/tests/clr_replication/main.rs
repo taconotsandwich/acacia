@@ -82,7 +82,7 @@ struct Probe {
     set: extern "C" fn(u64, i32) -> i32,
     verify: extern "C" fn(u64, i32, i32) -> i32,
     clock: extern "C" fn(u64, f64) -> i32,
-    register: extern "C" fn(u64, u64, u16) -> i32,
+    register: extern "C" fn(u64, u64, u32) -> i32,
     send_show_target: extern "C" fn(u64, u64) -> i32,
     verify_target: extern "C" fn(u64, u64) -> i32,
     send_echo: extern "C" fn(u64) -> i32,

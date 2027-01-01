@@ -195,12 +195,12 @@ public static partial class ScriptReferenceRuntime
             );
         }
         if (
-            attachment.EntityBits == 0
-            || attachment.TableOwnerId == 0
-            || attachment.ReferenceId == 0
-            || attachment.ReferenceId > ReferenceAttachment.MaxReferenceId
-            || attachment.TypeId == 0
-            || attachment.LayoutId == 0
+            attachment.Entity.Bits == 0
+            || attachment.TableOwnerId.Value == 0
+            || attachment.ReferenceId.Value == 0
+            || attachment.ReferenceId.Value > ReferenceAttachment.MaxReferenceId
+            || attachment.TypeId.Value == 0
+            || attachment.LayoutId.Value == 0
         )
         {
             throw new InvalidOperationException("Reference field storage received an incomplete attached identity.");

@@ -126,7 +126,7 @@ public sealed partial class WeaverTests
         if (kind == 3)
         {
             field["elementTag"] = 0;
-            field["keyTag"] = 13;
+            field["keyTag"] = 16;
             field["valueTag"] = 19;
             field["elementLayout"] = new JsonArray();
             field["valueLayout"] = layout.DeepClone();

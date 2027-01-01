@@ -193,8 +193,8 @@ public sealed class ScriptRuntimeFieldMapTests
         private ReferenceAttachment _attachment;
 
         public ReferenceAttachment AcaciaReferenceAttachment => _attachment;
-        public ulong AcaciaReferenceTypeId => TypeId;
-        public ulong AcaciaReferenceLayoutId => LayoutFingerprint;
+        public ReferenceTypeId AcaciaReferenceTypeId => new(TypeId);
+        public ReferenceLayoutId AcaciaReferenceLayoutId => new(LayoutFingerprint);
         public string AcaciaReferenceConcreteTypeName => "Acacia.Engine.Tests.RegistrationReference";
         public ulong AcaciaReferenceConcreteTypeId => TypeId;
         public ulong AcaciaReferenceExpectedLayoutId => LayoutFingerprint;
@@ -211,25 +211,25 @@ public sealed class ScriptRuntimeFieldMapTests
         public void ClearAcaciaReferenceScratch() { }
 
         public void BindAcaciaReference(
-            ulong entityBits,
-            ulong tableOwnerId,
-            ulong referenceId,
-            ulong typeId,
-            ulong layoutId
+            Entity entity,
+            ReferenceTableOwnerId tableOwnerId,
+            ReferenceId referenceId,
+            ReferenceTypeId typeId,
+            ReferenceLayoutId layoutId
         )
         {
-            _attachment = _attachment.Bind(entityBits, tableOwnerId, referenceId, typeId, layoutId);
+            _attachment = _attachment.Bind(entity, tableOwnerId, referenceId, typeId, layoutId);
         }
 
         public void InvalidateAcaciaReference(
-            ulong entityBits,
-            ulong tableOwnerId,
-            ulong referenceId,
-            ulong typeId,
-            ulong layoutId
+            Entity entity,
+            ReferenceTableOwnerId tableOwnerId,
+            ReferenceId referenceId,
+            ReferenceTypeId typeId,
+            ReferenceLayoutId layoutId
         )
         {
-            _attachment = _attachment.Invalidate(entityBits, tableOwnerId, referenceId, typeId, layoutId);
+            _attachment = _attachment.Invalidate(entity, tableOwnerId, referenceId, typeId, layoutId);
         }
     }
 }

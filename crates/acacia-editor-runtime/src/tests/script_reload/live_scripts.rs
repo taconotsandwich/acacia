@@ -66,7 +66,7 @@ unsafe extern "C" fn enter(buf_ptr: *const u8, buf_len: i32, out_buf_ptr: *mut *
         response.extend_from_slice(&LIVE_ID.to_le_bytes());
         response.extend_from_slice(&next_handle().to_le_bytes());
         response.extend_from_slice(&CallbackMask::NONE.0.to_le_bytes());
-        response.extend_from_slice(&[0; 6]);
+        response.extend_from_slice(&[0; 4]);
         created += 1;
     }
     ENTER_RESPONSE.with_borrow_mut(|held| {

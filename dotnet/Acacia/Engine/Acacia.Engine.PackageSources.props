@@ -384,6 +384,10 @@
     <Compile Include="Serialization/ScriptReferenceCapturedPayload.cs" />
     <Compile Include="Serialization/ScriptReferenceWireEncoding.cs" />
     <Compile Include="CompilerServices/AcaciaReferenceAggregateDecoder.cs" />
+    <Compile Include="CompilerServices/ReferenceId.cs" />
+    <Compile Include="CompilerServices/ReferenceLayoutId.cs" />
+    <Compile Include="CompilerServices/ReferenceTableOwnerId.cs" />
+    <Compile Include="CompilerServices/ReferenceTypeId.cs" />
     <Compile Include="CompilerServices/AcaciaReferencePayloadWriter.cs" />
     <Compile Include="CompilerServices/AcaciaReferenceValueEncoder.cs" />
     <Compile Include="CompilerServices/AcaciaReferenceValueResolver.cs" />

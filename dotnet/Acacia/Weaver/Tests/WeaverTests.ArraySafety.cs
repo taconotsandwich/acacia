@@ -89,7 +89,7 @@ public sealed partial class WeaverTests
     [Fact]
     public void Tier4_array_manifest_rejects_element_type_skew()
     {
-        var dll = BuildTier4ArrayFixtureAssembly(withLdelema: false, stringElement: false, manifestElementTag: 13);
+        var dll = BuildTier4ArrayFixtureAssembly(withLdelema: false, stringElement: false, manifestElementTag: 16);
         var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains("compiled element type 'System.Int32'", ex.Message);
         Assert.Contains("maps to tag 1", ex.Message);
@@ -97,7 +97,7 @@ public sealed partial class WeaverTests
 
     /// Synthesize a post-generator game assembly whose one script carries a single
     /// single-dimension array field (an <c>int[]</c> with tag-1 value elements, or a
-    /// <c>string[]</c> with tag-13 string elements), a constructor initializer, a
+    /// <c>string[]</c> with tag-16 string elements), a constructor initializer, a
     /// read/write/length site, and a whole-array reassignment, plus the baked manifest
     /// naming it under <c>dynamicFields</c> as a dynamic array (kind 1). With
     /// <paramref name="withLdelema"/> a method discards an escaped element address,
@@ -145,7 +145,7 @@ public sealed partial class WeaverTests
         module.Types.Add(script);
 
         TypeReference elementType = stringElement ? module.TypeSystem.String : module.TypeSystem.Int32;
-        byte elementTag = stringElement ? (byte)13 : (byte)1;
+        byte elementTag = stringElement ? (byte)16 : (byte)1;
         string fieldName = stringElement ? "Names" : "Numbers";
         var arrayType = new ArrayType(elementType);
         OpCode ldelem = stringElement ? OpCodes.Ldelem_Ref : OpCodes.Ldelem_I4;

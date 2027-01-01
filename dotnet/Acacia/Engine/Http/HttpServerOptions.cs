@@ -5,6 +5,7 @@ namespace Acacia.Engine.Http;
 public sealed record HttpServerOptions
 {
     public bool Required { get; init; } = true;
+
     /// <summary>
     /// The IP address to listen on. There is no default: <c>127.0.0.1</c> serves this computer only, and
     /// <c>0.0.0.0</c> or <c>::</c> serves every network the computer is on.
@@ -48,8 +49,7 @@ public sealed record HttpServerOptions
 #if ACACIA_BROWSER
         throw new PlatformNotSupportedException("Browser builds cannot start an HTTP server.");
 #else
-        var address =
-            NativeHttpServerBackend.ReadLaunchAddress()
+        var address = NativeHttpServerBackend.ReadLaunchAddress()
             ?? throw new HttpServerException(
                 HttpServerError.InvalidConfig,
                 "Launch key `http.listen` is not set: it names the `<ip>:<port>` address the server listens on."

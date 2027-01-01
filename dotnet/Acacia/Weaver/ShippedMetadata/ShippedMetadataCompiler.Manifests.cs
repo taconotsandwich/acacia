@@ -84,7 +84,7 @@ public static partial class ShippedMetadataCompiler
                 if (
                     !string.Equals(name, SimpleName(fullName), StringComparison.Ordinal)
                     || !row.TryGetProperty("callbackMask", out JsonElement callbackMask)
-                    || !callbackMask.TryGetUInt16(out _)
+                    || !callbackMask.TryGetUInt32(out _)
                     || !row.TryGetProperty("dimension", out JsonElement dimensionElement)
                     || dimensionElement.ValueKind != JsonValueKind.String
                     || dimensionElement.GetString() is not ("general" or "2d" or "3d")

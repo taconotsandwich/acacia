@@ -336,7 +336,7 @@ public static partial class ScriptRuntime
 
     public static void SetScriptLifecycleDescriptor(
         ulong typeId,
-        ushort callbackBit,
+        uint callbackBit,
         byte accessMode,
         ulong[] readKeys,
         ulong[] writeKeys
@@ -379,7 +379,7 @@ public static partial class ScriptRuntime
 
     internal static void ValidateScriptLifecycleDescriptor(
         ulong typeId,
-        ushort callbackBit,
+        uint callbackBit,
         byte accessMode,
         ulong[] readKeys,
         ulong[] writeKeys
@@ -513,7 +513,7 @@ public static partial class ScriptRuntime
             ulong typeId,
             ulong layoutFingerprint,
             string name,
-            ushort callbackMask,
+            uint callbackMask,
             Func<AcaciaScript> create
         )
         {
@@ -527,7 +527,7 @@ public static partial class ScriptRuntime
         internal ulong TypeId { get; }
         internal ulong LayoutFingerprint { get; }
         internal string Name { get; }
-        internal ushort CallbackMask { get; }
+        internal uint CallbackMask { get; }
         internal Func<AcaciaScript> Create { get; }
     }
 
@@ -573,7 +573,7 @@ public static partial class ScriptRuntime
         _registrationBatchStarted = false;
     }
 
-    public static void RegisterScript(ulong typeId, ulong layoutFingerprint, string name, ushort callbackMask)
+    public static void RegisterScript(ulong typeId, ulong layoutFingerprint, string name, uint callbackMask)
     {
         if (!_registrationBatchStarted)
         {
@@ -616,7 +616,7 @@ public static partial class ScriptRuntime
         ulong typeId,
         ulong layoutFingerprint,
         string name,
-        ushort callbackMask,
+        uint callbackMask,
         Func<AcaciaScript> create
     )
     {
@@ -628,7 +628,7 @@ public static partial class ScriptRuntime
         ulong typeId,
         ulong layoutFingerprint,
         string name,
-        ushort callbackMask,
+        uint callbackMask,
         Func<AcaciaScript> create
     )
     {
@@ -667,7 +667,7 @@ public static partial class ScriptRuntime
         ulong typeId,
         ulong layoutFingerprint,
         string name,
-        ushort callbackMask,
+        uint callbackMask,
         Func<T> create
     )
         where T : AcaciaScript
@@ -680,7 +680,7 @@ public static partial class ScriptRuntime
     internal static bool TryCreateScriptByName(
         string name,
         out ulong typeId,
-        out ushort callbackMask,
+        out uint callbackMask,
         out AcaciaScript? instance
     )
     {

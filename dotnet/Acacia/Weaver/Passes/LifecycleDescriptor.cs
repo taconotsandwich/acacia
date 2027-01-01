@@ -6,7 +6,7 @@ internal sealed record LifecycleDescriptor(
     TypeDefinition Script,
     MethodDefinition Callback,
     ulong TypeId,
-    ushort CallbackBit,
+    uint CallbackBit,
     LifecycleAccessMode AccessMode,
     IReadOnlyList<ulong> ManagedStateTypeIds
 );

@@ -7,7 +7,7 @@ internal abstract class AggregateWireHarness : AcaciaScript
         AggregateFieldWriter writer = BeginAggregateWrite();
         writer.Write(0, zero);
         writer.Write(0, nan);
-        writer.Write(13, text);
+        writer.Write(16, text);
         return writer.Finish();
     }
 
@@ -16,7 +16,7 @@ internal abstract class AggregateWireHarness : AcaciaScript
         AggregateFieldReader reader = BeginAggregateRead(payload);
         float zero = reader.Read<float>(0);
         float nan = reader.Read<float>(0);
-        string text = reader.Read<string>(13);
+        string text = reader.Read<string>(16);
         reader.Finish();
         return (zero, nan, text);
     }

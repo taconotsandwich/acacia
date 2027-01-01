@@ -214,6 +214,10 @@ fn generated_ffi_retention_is_package_gated() {
             returns = "StatusCode"
 
             [[functions]]
+            name = "acacia_persistence_last_error"
+            returns = "StatusCode"
+
+            [[functions]]
             name = "acacia_sprite_animator_play"
             returns = "StatusCode"
         "#,
@@ -227,6 +231,7 @@ fn generated_ffi_retention_is_package_gated() {
     assert!(output.contains("#[cfg(feature = \"acacia-rendering\")]\n        fn acacia_texture_asset_width();"));
     assert!(output.contains("#[cfg(feature = \"acacia-physics2d\")]\n        fn acacia_rigidbody2d_get();"));
     assert!(output.contains("#[cfg(feature = \"acacia-particles3d\")]\n        fn acacia_particle_system3d_get();"));
+    assert!(output.contains("#[cfg(feature = \"acacia-persistence\")]\n        fn acacia_persistence_last_error();"));
     assert!(output.contains("#[cfg(feature = \"acacia-animation2d\")]\n        fn acacia_sprite_animator_play();"));
     assert!(
         output.contains("#[cfg(feature = \"acacia-ui\")]\n    black_box(acacia_ui_canvas_add as *const () as usize);")

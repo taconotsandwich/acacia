@@ -135,7 +135,7 @@ internal static class LifecycleDescriptorEmitter
             && candidate.IsStatic
             && candidate.Parameters.Count == 5
             && candidate.Parameters[0].ParameterType.MetadataType == MetadataType.UInt64
-            && candidate.Parameters[1].ParameterType.MetadataType == MetadataType.UInt16
+            && candidate.Parameters[1].ParameterType.MetadataType == MetadataType.UInt32
             && candidate.Parameters[2].ParameterType.MetadataType == MetadataType.Byte
             && IsUInt64Array(candidate.Parameters[3].ParameterType)
             && IsUInt64Array(candidate.Parameters[4].ParameterType)

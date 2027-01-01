@@ -242,7 +242,7 @@ fn event_node(wave: usize, event: &ManagedLifecycleEvent) -> ManagedLifecycleEve
     }
 }
 
-fn callback_bit(control: ScriptDispatchControl) -> u16 {
+fn callback_bit(control: ScriptDispatchControl) -> u32 {
     use acacia_scripting_core::script_host::CallbackMask;
     match control {
         ScriptDispatchControl::Awake => CallbackMask::CB_AWAKE,

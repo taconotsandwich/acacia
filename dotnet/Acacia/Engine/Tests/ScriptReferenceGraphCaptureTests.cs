@@ -56,7 +56,7 @@ public sealed class ScriptReferenceGraphCaptureTests
     {
         var root = new GraphReference(TypeId);
         var attached = new GraphReference(TypeId + 1);
-        attached.BindAcaciaReference(EntityBits, TableOwnerId, 19, TypeId + 1, LayoutId);
+        attached.Bind(EntityBits, TableOwnerId, 19, TypeId + 1, LayoutId);
         root.First = attached;
 
         ScriptReferenceCapturedGraph graph = new ScriptReferenceGraphCapture(EntityBits, TableOwnerId).Capture(root);
@@ -77,8 +77,8 @@ public sealed class ScriptReferenceGraphCaptureTests
     {
         var root = new GraphReference(TypeId);
         var collected = new GraphReference(TypeId + 1);
-        collected.BindAcaciaReference(EntityBits, TableOwnerId, 19, TypeId + 1, LayoutId);
-        collected.InvalidateAcaciaReference(EntityBits, TableOwnerId, 19, TypeId + 1, LayoutId);
+        collected.Bind(EntityBits, TableOwnerId, 19, TypeId + 1, LayoutId);
+        collected.Invalidate(EntityBits, TableOwnerId, 19, TypeId + 1, LayoutId);
         root.First = collected;
 
         Assert.Throws<InvalidOperationException>(() =>
@@ -226,7 +226,7 @@ public sealed class ScriptReferenceGraphCaptureTests
     public void MutationCapture_AllowsAttachedAndNullOnlyZeroNodePatches()
     {
         var attached = new GraphReference(TypeId);
-        attached.BindAcaciaReference(EntityBits, TableOwnerId, 19, TypeId, LayoutId);
+        attached.Bind(EntityBits, TableOwnerId, 19, TypeId, LayoutId);
         var writer = new ScriptReferenceMutationWriter(EntityBits, TableOwnerId);
         writer.AddReferencePatch(1, "Null", -1, expectedPreviousReferenceId: 7, replacement: null);
         writer.AddReferencePatch(2, "Target", -1, expectedPreviousReferenceId: 0, attached);
@@ -253,15 +253,15 @@ public sealed class ScriptReferenceGraphCaptureTests
     public void MutationCapture_EnforcesExactAttachedEntityAndTableOwner()
     {
         var wrongEntity = new GraphReference(TypeId);
-        wrongEntity.BindAcaciaReference(EntityBits + 1, TableOwnerId, 19, TypeId, LayoutId);
+        wrongEntity.Bind(EntityBits + 1, TableOwnerId, 19, TypeId, LayoutId);
         var wrongEntityWriter = new ScriptReferenceMutationWriter(EntityBits, TableOwnerId);
         wrongEntityWriter.AddReferencePatch(1, "Target", -1, 0, wrongEntity);
         Assert.Throws<InvalidOperationException>(() => wrongEntityWriter.Finish());
 
         var firstOwner = new GraphReference(TypeId);
-        firstOwner.BindAcaciaReference(EntityBits, TableOwnerId, 19, TypeId, LayoutId);
+        firstOwner.Bind(EntityBits, TableOwnerId, 19, TypeId, LayoutId);
         var secondOwner = new GraphReference(TypeId);
-        secondOwner.BindAcaciaReference(EntityBits, TableOwnerId + 1, 20, TypeId, LayoutId);
+        secondOwner.Bind(EntityBits, TableOwnerId + 1, 20, TypeId, LayoutId);
         var mixedOwnerWriter = new ScriptReferenceMutationWriter(EntityBits, requiredTableOwnerId: 0);
         mixedOwnerWriter.AddReferencePatch(1, "Alpha", -1, 0, firstOwner);
         mixedOwnerWriter.AddReferencePatch(2, "Zulu", -1, 0, secondOwner);
@@ -344,9 +344,9 @@ public sealed class ScriptReferenceGraphCaptureTests
 
         public ReferenceAttachment AcaciaReferenceAttachment => _attachment;
 
-        public ulong AcaciaReferenceTypeId => _typeId;
+        public ReferenceTypeId AcaciaReferenceTypeId => new(_typeId);
 
-        public ulong AcaciaReferenceLayoutId => LayoutId;
+        public ReferenceLayoutId AcaciaReferenceLayoutId => new(LayoutId);
 
         public virtual void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer)
         {
@@ -378,25 +378,25 @@ public sealed class ScriptReferenceGraphCaptureTests
         }
 
         public void BindAcaciaReference(
-            ulong entityBits,
-            ulong tableOwnerId,
-            ulong referenceId,
-            ulong typeId,
-            ulong layoutId
+            Entity entity,
+            ReferenceTableOwnerId tableOwnerId,
+            ReferenceId referenceId,
+            ReferenceTypeId typeId,
+            ReferenceLayoutId layoutId
         )
         {
-            _attachment = _attachment.Bind(entityBits, tableOwnerId, referenceId, typeId, layoutId);
+            _attachment = _attachment.Bind(entity, tableOwnerId, referenceId, typeId, layoutId);
         }
 
         public void InvalidateAcaciaReference(
-            ulong entityBits,
-            ulong tableOwnerId,
-            ulong referenceId,
-            ulong typeId,
-            ulong layoutId
+            Entity entity,
+            ReferenceTableOwnerId tableOwnerId,
+            ReferenceId referenceId,
+            ReferenceTypeId typeId,
+            ReferenceLayoutId layoutId
         )
         {
-            _attachment = _attachment.Invalidate(entityBits, tableOwnerId, referenceId, typeId, layoutId);
+            _attachment = _attachment.Invalidate(entity, tableOwnerId, referenceId, typeId, layoutId);
         }
     }
 

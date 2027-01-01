@@ -163,14 +163,14 @@ pub(super) fn validate_managed_play_response_records(
             .callback_mask(acacia_scripting_core::ScriptTypeId::from_raw_unchecked(type_id))
             .expect("registered script name must have callback metadata")
             .0;
-        let returned_callback_mask = u16::from_le_bytes(chunk[24..26].try_into().unwrap());
+        let returned_callback_mask = u32::from_le_bytes(chunk[24..28].try_into().unwrap());
         if returned_callback_mask != expected_callback_mask {
             return Err(format!(
                 "managed play enter returned callback mask {returned_callback_mask:#04x} for {} on entity {entity_bits:#x}, expected {expected_callback_mask:#04x}",
                 request.script_name
             ));
         }
-        if chunk[26..MANAGED_PLAY_RESPONSE_RECORD_SIZE]
+        if chunk[28..MANAGED_PLAY_RESPONSE_RECORD_SIZE]
             .iter()
             .any(|byte| *byte != 0)
         {

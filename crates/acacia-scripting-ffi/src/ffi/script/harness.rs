@@ -162,7 +162,7 @@ pub extern "C" fn acacia_script_harness_late_update(handle: u64) -> StatusCode {
 /// application callback.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_script_harness_application_signal(handle: u64, callback_bit: u16) -> StatusCode {
+pub extern "C" fn acacia_script_harness_application_signal(handle: u64, callback_bit: u32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         with_harness(handle, |harness| {
             if harness.application_signal(callback_bit) {

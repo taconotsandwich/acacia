@@ -217,7 +217,7 @@ public sealed partial class ImportFacadePass : IWeaverPass
         // nested definitions with '/', so normalize them to the generator form.
         string fullName = script.FullName.Replace('/', '.');
         ulong typeId = XxHash64.Hash(Encoding.UTF8.GetBytes(fullName));
-        ushort mask = ComputeCallbackMask(script);
+        uint mask = ComputeCallbackMask(script);
 
         int executionOrder = 0;
         foreach (CustomAttribute attr in script.CustomAttributes)

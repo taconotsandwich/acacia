@@ -22,15 +22,16 @@ fn callback_mask_has_checks_bits() {
 
 #[test]
 fn callback_mask_holds_bits_above_the_first_byte() {
-    // The mask is sixteen bits wide. Bits 8..14 are the application callbacks;
-    // bits 14..16 carry none yet, but the type must already store and test them,
-    // or narrowing it back would go unnoticed until one is claimed.
-    let spare = 1u16 << 14;
+    // The mask is 32 bits wide. Bits 8..14 are the application callbacks; the
+    // bits above carry none, but the type must store and test them, or a
+    // narrower mask would go unnoticed until one is claimed.
+    let spare = 1 << 31;
     let mask = CallbackMask(CallbackMask::CB_AWAKE | spare);
-    assert_eq!(mask.0, 0x4001);
+    assert_eq!(mask.0, 0x8000_0001);
     assert!(mask.has(spare));
     assert!(mask.has(CallbackMask::CB_AWAKE));
     assert!(!mask.has(1 << 15));
+    assert!(!mask.has(1 << 30));
     assert!(
         CallbackMask::ALL.has(CallbackMask::CB_APPLICATION_QUIT),
         "a callback above the first byte is a real member of ALL"

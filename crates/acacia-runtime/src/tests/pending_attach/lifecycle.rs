@@ -30,7 +30,7 @@ unsafe extern "C" fn pending_destroy_enter(
     response[0..8].copy_from_slice(&entity_bits.to_le_bytes());
     response[8..16].copy_from_slice(&PENDING_DESTROY_TYPE_ID.load(Ordering::SeqCst).to_le_bytes());
     response[16..24].copy_from_slice(&0xD35A_0001u64.to_le_bytes());
-    response[24..26].copy_from_slice(&acacia_scripting_core::CallbackMask::ALL.0.to_le_bytes());
+    response[24..28].copy_from_slice(&acacia_scripting_core::CallbackMask::ALL.0.to_le_bytes());
     // SAFETY: Both out-pointers are the host's `&mut out_ptr` and `&mut out_len` locals, live and
     // aligned for `*mut u8` and `i32`. The written pointer owns a leaked `Box<[u8; 32]>`, matching
     // the length 32 and the free below.

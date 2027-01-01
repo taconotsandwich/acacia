@@ -30,7 +30,12 @@ public sealed class HttpNativeWireTests
         Assert.Equal(new[] { "one", "two" }, request.Headers["x-test"]);
         Assert.Equal("payload", Encoding.UTF8.GetString(request.Body.Span));
         Assert.Throws<InvalidDataException>(() =>
-            HttpNativeWire.DecodeRequest(frame, expectedGeneration: 10, expectedRequestId: 17, new HttpServerOptions { Host = "127.0.0.1" })
+            HttpNativeWire.DecodeRequest(
+                frame,
+                expectedGeneration: 10,
+                expectedRequestId: 17,
+                new HttpServerOptions { Host = "127.0.0.1" }
+            )
         );
     }
 
@@ -42,7 +47,12 @@ public sealed class HttpNativeWireTests
         BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(4, 2), unsupported);
 
         var error = Assert.Throws<InvalidDataException>(() =>
-            HttpNativeWire.DecodeRequest(frame, expectedGeneration: 9, expectedRequestId: 17, new HttpServerOptions { Host = "127.0.0.1" })
+            HttpNativeWire.DecodeRequest(
+                frame,
+                expectedGeneration: 9,
+                expectedRequestId: 17,
+                new HttpServerOptions { Host = "127.0.0.1" }
+            )
         );
         Assert.Equal(
             $"Native HTTP request frame: unsupported version {unsupported}; expected {HttpNativeWire.Version}.",

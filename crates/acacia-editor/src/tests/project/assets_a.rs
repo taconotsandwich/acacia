@@ -338,7 +338,7 @@ fn native_behavior_json(
     full_name: &str,
     name: &str,
     type_id: u64,
-    callback_mask: u16,
+    callback_mask: u32,
     fields: serde_json::Value,
 ) -> serde_json::Value {
     let mut descriptor = serde_json::to_value(acacia_api_desc::component_descriptor!(

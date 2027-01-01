@@ -196,7 +196,7 @@ namespace Acacia.SourceGenerator
                 string runtimeName = b.FullyQualifiedName;
                 sb.AppendLine(
                     $"            ScriptRuntime.RegisterManagedScriptFactory<{b.CodeQualifiedName}>(0x{b.TypeId:X16}UL,"
-                        + $" Type_{b.TypeId:X16}, {GeneratorStrings.Quote(runtimeName)}, 0x{b.CallbackMask:X4}, static "
+                        + $" Type_{b.TypeId:X16}, {GeneratorStrings.Quote(runtimeName)}, 0x{b.CallbackMask:X8}, static "
                         + $"() => new {b.CodeQualifiedName}());"
                 );
             }
@@ -211,7 +211,7 @@ namespace Acacia.SourceGenerator
                 string runtimeName = b.FullyQualifiedName;
                 sb.AppendLine(
                     $"            ScriptRuntime.RegisterScript(0x{b.TypeId:X16}UL, Type_{b.TypeId:X16}, "
-                        + $"{GeneratorStrings.Quote(runtimeName)}, 0x{b.CallbackMask:X4});"
+                        + $"{GeneratorStrings.Quote(runtimeName)}, 0x{b.CallbackMask:X8});"
                 );
                 if (b.ExecutionOrder != 0)
                 {
@@ -521,7 +521,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        };");
             sb.AppendLine();
             sb.AppendLine(
-                "        internal static bool TryCreateByName(string name, out ulong id, out ushort callbackMask, out "
+                "        internal static bool TryCreateByName(string name, out ulong id, out uint callbackMask, out "
                     + "AcaciaScript? instance)"
             );
             sb.AppendLine("        {");
@@ -532,7 +532,7 @@ namespace Acacia.SourceGenerator
             {
                 sb.AppendLine($"                case {GeneratorStrings.Quote(b.FullyQualifiedName)}:");
                 sb.AppendLine($"                    id = 0x{b.TypeId:X16}UL;");
-                sb.AppendLine($"                    callbackMask = 0x{b.CallbackMask:X4};");
+                sb.AppendLine($"                    callbackMask = 0x{b.CallbackMask:X8};");
                 sb.AppendLine($"                    instance = new {b.CodeQualifiedName}();");
                 sb.AppendLine("                    return true;");
             }

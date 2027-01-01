@@ -146,7 +146,7 @@ params = [
     { name = "layout_fingerprint", type = "u64" },
     { name = "name_ptr", type = "*const u8" },
     { name = "name_len", type = "i32" },
-    { name = "callback_mask", type = "u16" },
+    { name = "callback_mask", type = "u32" },
 ]
 doc = "Register a script type with the engine."
 
@@ -194,7 +194,7 @@ name = "acacia_script_set_lifecycle_descriptor"
 returns = "StatusCode"
 params = [
     { name = "type_id", type = "ScriptTypeId" },
-    { name = "callback_bit", type = "u16" },
+    { name = "callback_bit", type = "u32" },
     { name = "access_mode", type = "u8" },
     { name = "read_keys", type = "*const u64", web_elements_per_count = 2 },
     { name = "read_key_count", type = "i32" },
@@ -371,7 +371,7 @@ targets = "native"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
-    { name = "callback_bit", type = "u16" },
+    { name = "callback_bit", type = "u32" },
 ]
 doc = "Run the application callback a callback mask bit names on the started scripts of a script harness."
 

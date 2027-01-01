@@ -24,7 +24,7 @@ internal sealed class AggregateRootWriteBatchHarness : AcaciaScript
             AggregateRootWriteBatch batch = BeginAggregateRootWrite();
             batch.StageValue(11, "Stats.Count", 0, 1, 99);
             var value = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["a"] = 1 };
-            batch.StageDictionaryValue(13, "Stats.Lookup", 13, 1, value);
+            batch.StageDictionaryValue(13, "Stats.Lookup", 16, 1, value);
         });
 
     internal void StageOffsetOverflow() =>

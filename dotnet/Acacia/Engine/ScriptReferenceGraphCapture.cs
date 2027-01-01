@@ -61,7 +61,7 @@ internal sealed class ScriptReferenceGraphCapture
             ReferenceAttachmentState.Detached => CaptureDetached(reference),
             ReferenceAttachmentState.Attached => EncodeAttached(attachment),
             ReferenceAttachmentState.Collected => throw new InvalidOperationException(
-                $"Collected RID {attachment.ReferenceId} cannot be assigned to another serialized reference field."
+                $"Collected RID {attachment.ReferenceId.Value} cannot be assigned to another serialized reference field."
             ),
             _ => throw new InvalidOperationException($"Unknown reference attachment state {attachment.State}."),
         };
@@ -117,36 +117,36 @@ internal sealed class ScriptReferenceGraphCapture
 
     private ulong EncodeAttached(ReferenceAttachment attachment)
     {
-        if (attachment.EntityBits != _entityBits)
+        if (attachment.Entity.Bits != _entityBits)
         {
             throw new InvalidOperationException(
-                $"RID {attachment.ReferenceId} belongs to entity 0x{attachment.EntityBits:X16}, not destination entity "
+                $"RID {attachment.ReferenceId.Value} belongs to entity 0x{attachment.Entity.Bits:X16}, not destination entity "
                     + $"0x{_entityBits:X16}."
             );
         }
         if (
-            attachment.TableOwnerId == 0
-            || attachment.ReferenceId == 0
-            || attachment.ReferenceId > ReferenceAttachment.MaxReferenceId
-            || attachment.TypeId == 0
-            || attachment.LayoutId == 0
+            attachment.TableOwnerId.Value == 0
+            || attachment.ReferenceId.Value == 0
+            || attachment.ReferenceId.Value > ReferenceAttachment.MaxReferenceId
+            || attachment.TypeId.Value == 0
+            || attachment.LayoutId.Value == 0
         )
         {
             throw new InvalidOperationException("An attached reference graph edge has an incomplete exact identity.");
         }
         if (_externalTableOwnerId == 0)
-            _externalTableOwnerId = attachment.TableOwnerId;
+            _externalTableOwnerId = attachment.TableOwnerId.Value;
         if (
-            attachment.TableOwnerId != _externalTableOwnerId
-            || (_requiredTableOwnerId != 0 && attachment.TableOwnerId != _requiredTableOwnerId)
+            attachment.TableOwnerId.Value != _externalTableOwnerId
+            || (_requiredTableOwnerId != 0 && attachment.TableOwnerId.Value != _requiredTableOwnerId)
         )
         {
             throw new InvalidOperationException(
-                $"RID {attachment.ReferenceId} belongs to table owner {attachment.TableOwnerId}, not destination owner "
+                $"RID {attachment.ReferenceId.Value} belongs to table owner {attachment.TableOwnerId.Value}, not destination owner "
                     + $"{_externalTableOwnerId}."
             );
         }
-        return AttachedReferenceMarker | attachment.ReferenceId;
+        return AttachedReferenceMarker | attachment.ReferenceId.Value;
     }
 
     private void ThrowIfFinished()

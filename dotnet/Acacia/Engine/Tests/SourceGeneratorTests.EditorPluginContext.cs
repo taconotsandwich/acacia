@@ -283,8 +283,8 @@ public partial class SourceGeneratorTests
     private sealed class EditorContextReference : IAcaciaReferenceObject
     {
         public ReferenceAttachment AcaciaReferenceAttachment => default;
-        public ulong AcaciaReferenceTypeId => 2;
-        public ulong AcaciaReferenceLayoutId => 3;
+        public ReferenceTypeId AcaciaReferenceTypeId => new(2);
+        public ReferenceLayoutId AcaciaReferenceLayoutId => new(3);
 
         public void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer) =>
             throw new NotSupportedException();
@@ -292,19 +292,19 @@ public partial class SourceGeneratorTests
         public void ClearAcaciaReferenceScratch() { }
 
         public void BindAcaciaReference(
-            ulong entityBits,
-            ulong tableOwnerId,
-            ulong referenceId,
-            ulong typeId,
-            ulong layoutId
+            Entity entity,
+            ReferenceTableOwnerId tableOwnerId,
+            ReferenceId referenceId,
+            ReferenceTypeId typeId,
+            ReferenceLayoutId layoutId
         ) => throw new NotSupportedException();
 
         public void InvalidateAcaciaReference(
-            ulong entityBits,
-            ulong tableOwnerId,
-            ulong referenceId,
-            ulong typeId,
-            ulong layoutId
+            Entity entity,
+            ReferenceTableOwnerId tableOwnerId,
+            ReferenceId referenceId,
+            ReferenceTypeId typeId,
+            ReferenceLayoutId layoutId
         ) => throw new NotSupportedException();
     }
 }

@@ -100,7 +100,7 @@ pub struct ScriptJson {
     /// The script's id in the shared cross-language hash space.
     pub type_id: u64,
     /// The callback bits the script implements.
-    pub callback_mask: u16,
+    pub callback_mask: u32,
     /// The authored execution order.
     pub execution_order: i32,
     /// `size_of` the script type (blob-column stride).

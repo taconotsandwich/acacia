@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Serialization;
+using Acacia.Shared;
 
 namespace Acacia.Engine;
 
@@ -16,7 +17,11 @@ public static partial class ScriptReferenceRuntime
     ) =>
         ScriptReferenceCollectionStorageBackend
             .For(source)
-            .ReadDynamicValue(fieldId, fieldName, ScriptCollectionCodec<string>.CreateValue(13));
+            .ReadDynamicValue(
+                fieldId,
+                fieldName,
+                ScriptCollectionCodec<string>.CreateValue(ScriptFieldTagContract.String)
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void WriteReferenceObjectDynamicString(
@@ -27,7 +32,12 @@ public static partial class ScriptReferenceRuntime
     ) =>
         ScriptReferenceCollectionStorageBackend
             .For(source)
-            .WriteDynamicValue(fieldId, fieldName, value!, ScriptCollectionCodec<string>.CreateValue(13));
+            .WriteDynamicValue(
+                fieldId,
+                fieldName,
+                value!,
+                ScriptCollectionCodec<string>.CreateValue(ScriptFieldTagContract.String)
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static int ReadReferenceObjectArrayLength<T>(

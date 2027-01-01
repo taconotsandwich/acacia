@@ -197,7 +197,7 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend
                     + $"{attachment.State}."
             );
         }
-        return (attachment.EntityBits, attachment.TableOwnerId);
+        return (attachment.Entity.Bits, attachment.TableOwnerId.Value);
     }
 
     private byte[] ReadPayload(uint fieldId, string fieldName, bool resolveReferences)
@@ -242,11 +242,11 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend
         ScriptOwnerCache cache = ScriptOwnerCache.For(
             new ScriptOwnerKey(
                 ScriptOwnerKind.Reference,
-                attachment.EntityBits,
-                attachment.TypeId,
-                attachment.LayoutId,
-                attachment.TableOwnerId,
-                attachment.ReferenceId
+                attachment.Entity.Bits,
+                attachment.TypeId.Value,
+                attachment.LayoutId.Value,
+                attachment.TableOwnerId.Value,
+                attachment.ReferenceId.Value
             )
         );
         ulong revision = cache.DynamicField(fieldId).ManagedVersion;

@@ -96,11 +96,11 @@ public class Tier1FieldWeaveTests
                 Assert.True(property!.CanRead, $"{type.Name}.{woven.Name} must be readable");
                 Assert.True(property.CanWrite, $"{type.Name}.{woven.Name} must be writable");
 
-                // A woven dynamic string (tag 13) has no fixed blob width: it is
-                // recorded as 0:0:13 because its value lives in native
+                // A woven dynamic string (tag 16) has no fixed blob width: it is
+                // recorded as 0:0:16 because its value lives in native
                 // DynamicScriptFields keyed by name, so the offset/size width check
                 // below does not apply. The property-existence checks above still do.
-                if (woven.Tag == 13)
+                if (woven.Tag == 16)
                 {
                     Assert.Equal(0, woven.Size);
                     Assert.Equal(0, woven.Offset);
@@ -151,10 +151,10 @@ public class Tier1FieldWeaveTests
 
             foreach (var woven in ParseWovenTable(type))
             {
-                // Dynamic strings (tag 13) and the four dynamic collection markers
+                // Dynamic strings (tag 16) and the four dynamic collection markers
                 // (240..243) carry no fixed-blob offset. Aggregate leaves retain their
                 // scalar/reference tags, including the fixed RID tag 20.
-                if (woven.Tag is 13 or 240 or 241 or 242 or 243)
+                if (woven.Tag is 16 or 240 or 241 or 242 or 243)
                 {
                     continue;
                 }

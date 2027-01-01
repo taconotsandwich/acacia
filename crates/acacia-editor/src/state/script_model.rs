@@ -43,7 +43,7 @@ pub struct ScriptBehaviorEntry {
     pub full_name: String,
     pub simple_name: String,
     pub type_id: u64,
-    pub callback_mask: u16,
+    pub callback_mask: u32,
     /// The script's component descriptor, the same model a native component
     /// carries: display name, category, classification, required node
     /// dimension, and the authored serialized fields in declaration order.
@@ -65,7 +65,7 @@ impl ScriptBehaviorEntry {
         full_name: impl Into<String>,
         simple_name: impl Into<String>,
         type_id: u64,
-        callback_mask: u16,
+        callback_mask: u32,
         dimension: NodeDimension,
     ) -> Result<Self, DescriptorError> {
         let full_name = full_name.into();

@@ -65,7 +65,7 @@ impl ScriptDispatchIndex {
     pub(crate) fn collect_active_transitions(
         &mut self,
         world: &World,
-        transitions: &mut Vec<(DispatchAttachmentKey, u64, u64, u64, u16, bool)>,
+        transitions: &mut Vec<(DispatchAttachmentKey, u64, u64, u64, u32, bool)>,
     ) {
         let dirty = std::mem::take(&mut self.transition_activity_dirty);
         let mut live = Vec::with_capacity(dirty.len());
