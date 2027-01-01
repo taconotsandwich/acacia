@@ -1668,6 +1668,16 @@ internal struct FfiEngineEventBatchInfo
     public uint StatusFlags;
 }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiGizmoRenderer
+{
+    public Color Tint;
+    public uint LayerMask;
+    public ushort Group;
+}
+
+#endif
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiGraphicsDeviceLimits
 {
@@ -3387,7 +3397,7 @@ internal struct FfiZoneQuery3DInfo
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiZoneContributionHeader
 {
-    public Entity Source;
+    public Entity Entity;
     public FfiAssetRef ProfileId;
     public double ResolvedWeight;
     public float Factor;
@@ -3404,7 +3414,7 @@ internal struct FfiZoneContributionHeader
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiZoneHit
 {
-    public Entity Source;
+    public Entity Entity;
     public FfiAssetRef ProfileId;
     public float Factor;
     public int Priority;

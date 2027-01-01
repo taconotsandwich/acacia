@@ -458,7 +458,7 @@ files = [
   "SettingBlend.cs",
   "SettingError.cs",
   "SettingErrorCode.cs",
-  "Zones/ZoneError.cs",
+  "Zones/ZoneException.cs",
   "Zones/ZoneErrorCode.cs",
   "Zones/ZoneFieldAttribute.cs",
   "Zones/IZoneOverride.cs",
@@ -486,7 +486,6 @@ files = [
   "Zones/ZoneProjection2D.cs",
   "Zones/ZoneProjection3D.cs",
   "Zones/ZoneContribution.cs",
-  "Zones/ZoneDimension.cs",
   "Zones/ZoneHit.cs",
   "Zones/ZoneQuery.cs",
   "Zones/ZoneQuery2D.cs",
@@ -1840,8 +1839,10 @@ files = [
   "Enablement/TextRenderer.g.cs",
   "Gizmos/RetainedGizmo2D.cs",
   "Gizmos/GizmoRenderer2D.cs",
+  "Enablement/GizmoRenderer2D.g.cs",
   "Gizmos/RetainedGizmo3D.cs",
   "Gizmos/GizmoRenderer3D.cs",
+  "Enablement/GizmoRenderer3D.g.cs",
   "Gizmos/GizmoCommandWriter.cs",
   "Gizmos/GizmoCommandWriter.Validation.cs",
   "Gizmos/GizmoCap.cs",
@@ -2105,6 +2106,8 @@ files = [
 requirements = [["acacia-terrain2d"]]
 files = [
   "Terrain2D/Terrain2D.cs",
+  "Terrain2D/Terrain2DError.cs",
+  "Terrain2D/Terrain2DException.cs",
   "Terrain2D/ShapeCornerKind.cs",
   "Terrain2D/ShapePointStyle.cs",
   "Terrain2D/ITerrain2DQuery.cs",
@@ -2117,7 +2120,12 @@ requirements = [["acacia-terrain3d"]]
 files = [
   "Terrain3D/StreamingConfig.cs",
   "Terrain3D/Terrain3D.cs",
+  "Terrain3D/Terrain3DError.cs",
+  "Terrain3D/Terrain3DException.cs",
+  "Terrain3D/TerrainHit.cs",
   "Terrain3D/TerrainTileContent.cs",
+  "Terrain3D/TerrainTileError.cs",
+  "Terrain3D/TerrainTileException.cs",
   "Terrain3D/TerrainTileState.cs",
   "Terrain3D/TexelRect.cs",
   "Enablement/Terrain3D.g.cs",
@@ -2130,6 +2138,8 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-tilemap", "acacia-tilemap3d"]]
 files = [
+  "Tilemap/AutoTileError.cs",
+  "Tilemap/AutoTileException.cs",
   "Tilemap/AutoTileFfiError.cs",
   "Tilemap/AutoTileNativeErrors.cs",
   "Tilemap/TilemapStaggerAxis.cs",
@@ -2140,6 +2150,8 @@ files = [
 requirements = [["acacia-tilemap"]]
 files = [
   "Tilemap2D/Tilemap2D.cs",
+  "Tilemap2D/TilemapBoundsError2D.cs",
+  "Tilemap2D/TilemapBoundsException2D.cs",
   "Tilemap2D/TilemapProjection.cs",
   "Enablement/Tilemap2D.g.cs",
   "Tilemap2D/TileData2DAsset.cs",
@@ -2161,6 +2173,8 @@ files = [
   "Tilemap3D/TileData3D.cs",
   "Tilemap3D/ITileData3D.cs",
   "Tilemap3D/Tilemap3D.cs",
+  "Tilemap3D/TilemapBoundsError3D.cs",
+  "Tilemap3D/TilemapBoundsException3D.cs",
   "Tilemap3D/TilemapCellLayout.cs",
   "Enablement/Tilemap3D.g.cs",
   "Tilemap3D/TileData3DAsset.cs",

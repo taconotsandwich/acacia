@@ -1553,6 +1553,7 @@ dependencies = [
  "acacia-environment-shader-aot",
  "acacia-file-lock",
  "acacia-fs",
+ "acacia-gizmos",
  "acacia-import",
  "acacia-input",
  "acacia-light2d",
@@ -2580,6 +2581,7 @@ dependencies = [
  "acacia-cloth",
  "acacia-engine-packages",
  "acacia-environment",
+ "acacia-gizmos",
  "acacia-input",
  "acacia-light2d",
  "acacia-line",
@@ -3030,10 +3032,12 @@ dependencies = [
 name = "acacia-gizmos"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-app",
  "acacia-core",
  "acacia-curve",
  "acacia-ecs",
+ "acacia-node",
  "bytemuck",
  "glam 0.34.2",
  "serde",
@@ -3044,11 +3048,13 @@ dependencies = [
 name = "acacia-gizmos-ffi"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
  "acacia-gizmos",
  "acacia-scripting-core",
+ "acacia-scripting-ffi",
  "glam 0.34.2",
 ]
 
@@ -3267,6 +3273,7 @@ dependencies = [
  "acacia-environment",
  "acacia-fbx",
  "acacia-fs",
+ "acacia-gizmos",
  "acacia-gltf",
  "acacia-graph",
  "acacia-graph-import",

@@ -740,10 +740,12 @@ version = "0.1.0"
 name = "acacia-gizmos"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-app",
  "acacia-core",
  "acacia-curve",
  "acacia-ecs",
+ "acacia-node",
  "bytemuck",
  "glam 0.34.2",
  "serde",
