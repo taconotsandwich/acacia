@@ -252,7 +252,7 @@ fn scaffolded_audio_projects_carry_the_default_bus_graph() {
     // The bus surface is compiled from the typed settings by a Roslyn generator,
     // so the scaffold's job ends at writing one document both can read.
     let content = std::fs::read_to_string(project_path.join(PROJECT_AUDIO_MIXER_CONFIG)).unwrap();
-    assert!(content.starts_with("type = \"AudioMixerSettingsAsset\""));
+    assert!(content.starts_with("type = \"acacia.audio.audiomixersettings\""));
     assert!(!content.contains("name = \"Master\""));
     assert!(content.contains("name = \"Music\"\nid = 1"));
     assert!(content.contains("name = \"SFX\"\nid = 2"));
@@ -510,17 +510,17 @@ fn settings_files_have_type_field() {
 
     let physics =
         std::fs::read_to_string(project_path.join("settings/project/physics3d.acaciadata")).unwrap();
-    assert!(physics.starts_with("type = \"PhysicsSettings3DAsset\""));
+    assert!(physics.starts_with("type = \"acacia.physics3d.physicssettings3d\""));
 
     let layers =
         std::fs::read_to_string(project_path.join("settings/project/render_layers.acaciadata"))
             .unwrap();
-    assert!(layers.starts_with("type = \"RenderLayerSettingsAsset\""));
+    assert!(layers.starts_with("type = \"acacia.app.renderlayersettings\""));
 
     let sort_layers =
         std::fs::read_to_string(project_path.join("settings/project/sort_layers.acaciadata"))
             .unwrap();
-    assert!(sort_layers.starts_with("type = \"SortLayerSettingsAsset\""));
+    assert!(sort_layers.starts_with("type = \"acacia.render.sortlayersettings\""));
     assert!(sort_layers.contains("layers = [\"Default\", \"UI\"]"));
 
     // Scaffolds author no renderer: the plugin-assembled default pipeline is
@@ -538,7 +538,7 @@ fn assert_starts_in_automatic_exposure(project_path: &Path) {
     let settings: toml::Table = toml::from_str(&settings).unwrap();
     assert_eq!(
         settings.get("type").and_then(toml::Value::as_str),
-        Some("AcaciaRenderPipelineAsset")
+        Some("acacia.render.renderpipeline")
     );
     assert_eq!(
         settings

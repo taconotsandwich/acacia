@@ -129,7 +129,7 @@ id = 78
     {
         string source = GeneratedBuses(
             """
-type = "AudioMixerSettingsAsset"
+type = "acacia.audio.audiomixersettings"
 sample_rate = 48000
 
 [[retired_buses]]
@@ -151,7 +151,7 @@ name = "Ambience"
     {
         string source = GeneratedBuses(
             """
-type = "AudioMixerSettingsAsset"
+type = "acacia.audio.audiomixersettings"
 buses = []
 """
         );

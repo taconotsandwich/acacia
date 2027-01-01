@@ -514,7 +514,7 @@ fields = [
     // Custom bus declared in settings/project/audio_mixer.acaciadata succeeds, while an unlisted bus fails.
     std::fs::write(
         project_root.join(acacia_project::scaffold::PROJECT_AUDIO_MIXER_CONFIG),
-        "type = \"AudioMixerSettingsAsset\"\n\n[[buses]]\nname = \"HallVerb\"\nid = 1\n",
+        "type = \"acacia.audio.audiomixersettings\"\n\n[[buses]]\nname = \"HallVerb\"\nid = 1\n",
     )
     .unwrap();
     publish_reverb("MissingBus");

@@ -68,9 +68,11 @@ impl LayoutFile {
         let mut table: toml::Table =
             toml::from_str(source).map_err(|error: toml::de::Error| LayoutError::Parse(error.to_string()))?;
         if table.remove("type").and_then(|value| value.as_str().map(str::to_owned))
-            != Some("InputDeviceLayoutAsset".to_owned())
+            != Some("acacia.input.inputdevicelayout".to_owned())
         {
-            return Err(LayoutError::Parse("expected type = \"InputDeviceLayoutAsset\"".into()));
+            return Err(LayoutError::Parse(
+                "expected type = \"acacia.input.inputdevicelayout\"".into(),
+            ));
         }
         toml::Value::Table(table)
             .try_into()

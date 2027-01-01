@@ -28,7 +28,7 @@ mod snapshot;
 #[path = "mixer/state_group.rs"]
 mod state_group;
 
-const MIXER: &str = r#"type = "AudioMixerSettingsAsset"
+const MIXER: &str = r#"type = "acacia.audio.audiomixersettings"
 
 [master]
 volume_db = 0.0
@@ -98,7 +98,7 @@ fn a_new_bus_cannot_take_a_name_the_mixer_refuses() {
 
 #[test]
 fn a_file_without_buses_refuses_rather_than_writing_an_inline_array() {
-    let bare = "type = \"AudioMixerSettingsAsset\"\n";
+    let bare = "type = \"acacia.audio.audiomixersettings\"\n";
     assert!(matches!(
         plan_add_bus(bare, "Voice"),
         Err(MixerPlanError::NoBusesDeclared)

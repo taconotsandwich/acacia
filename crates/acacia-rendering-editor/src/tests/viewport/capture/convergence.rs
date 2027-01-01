@@ -7,7 +7,7 @@ use acacia_render::ViewHistoryStore;
 pub fn aa_config(mode: Option<i64>) -> acacia_loader::RendererManifest {
     use acacia_binary::{Table, Value};
     let config = acacia_render::config::AcaciaRendererConfig {
-        asset_type: Some("AcaciaRenderer3DAsset".into()),
+        asset_type: Some("acacia.render.renderer3d".into()),
         rendering_path: None,
         settings: Default::default(),
         features: mode

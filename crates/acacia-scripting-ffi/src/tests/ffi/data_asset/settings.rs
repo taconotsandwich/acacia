@@ -6,7 +6,7 @@ fn managed_settings_receive_the_tables_applied_to_the_native_world() {
     reset_for_test();
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("player.acaciadata");
-    let data = decode_table(&bake("type = \"PlayerSettingsAsset\"\ndefault_width = 1280\n"));
+    let data = decode_table(&bake("type = \"acacia.app.playersettings\"\ndefault_width = 1280\n"));
     let settings = [acacia_app::SettingsEntry {
         scope: acacia_app::SettingsScope::Player,
         key: "player".into(),
@@ -24,10 +24,10 @@ fn managed_settings_receive_the_tables_applied_to_the_native_world() {
     );
     assert!(report.is_success(), "{}", report.summary());
     assert_eq!(world.resource::<acacia_app::PlayerSettings>().default_width, 1280);
-    install_test_data_bridge(&mut world, &["PlayerSettingsAsset"]);
+    install_test_data_bridge(&mut world, &["acacia.app.playersettings"]);
 
     // A changed source file must not give C# settings from a different load.
-    std::fs::write(&path, "type = \"PlayerSettingsAsset\"\ndefault_width = 640\n").unwrap();
+    std::fs::write(&path, "type = \"acacia.app.playersettings\"\ndefault_width = 640\n").unwrap();
     assert_eq!(pre_cache_settings_tables(&mut world, &settings, &[]).unwrap(), 1);
     let calls = LOAD_CALLS.lock().unwrap();
     assert_eq!(calls.len(), 1);
@@ -46,7 +46,7 @@ fn managed_settings_decoder_failure_releases_world_scope() {
     let mut registry = acacia_app::SettingsRegistry::new();
     registry.register::<acacia_app::PlayerSettings>();
     world.insert_resource(registry);
-    install_test_data_bridge(&mut world, &["PlayerSettingsAsset"]);
+    install_test_data_bridge(&mut world, &["acacia.app.playersettings"]);
     world.insert_resource(DataDispatcher {
         load: Some(failing_load_fn),
         evict: None,
@@ -56,7 +56,7 @@ fn managed_settings_decoder_failure_releases_world_scope() {
         scope: acacia_app::SettingsScope::Player,
         key: "player".into(),
         source: "unused.acaciadata".into(),
-        table: decode_table(&bake("type = \"PlayerSettingsAsset\"\n")),
+        table: decode_table(&bake("type = \"acacia.app.playersettings\"\n")),
     }];
     let error = pre_cache_settings_tables(&mut world, &settings, &[]).unwrap_err();
     assert!(
@@ -90,7 +90,7 @@ fn pre_cache_project_settings_caches_under_stable_settings_id() {
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
         settings_dir.join("player.acaciadata"),
-        bake("type = \"PlayerSettingsAsset\"\ndefault_width = 1280\n"),
+        bake("type = \"acacia.app.playersettings\"\ndefault_width = 1280\n"),
     )
     .unwrap();
     // A non-.acaciadata sibling must be ignored.
@@ -100,7 +100,7 @@ fn pre_cache_project_settings_caches_under_stable_settings_id() {
     let mut registry = acacia_app::SettingsRegistry::new();
     registry.register::<acacia_app::PlayerSettings>();
     world.insert_resource(registry);
-    install_test_data_bridge(&mut world, &["PlayerSettingsAsset"]);
+    install_test_data_bridge(&mut world, &["acacia.app.playersettings"]);
 
     let count = pre_cache_project_settings(&mut world, dir.path(), &[]).unwrap();
     assert_eq!(count, 1);
@@ -114,7 +114,7 @@ fn pre_cache_project_settings_caches_under_stable_settings_id() {
         acacia_core::AssetId::from_stable_name("settings://player").to_string()
     );
     let table = decode_table(&calls[0].1);
-    assert_eq!(table["type"].as_str(), Some("PlayerSettingsAsset"));
+    assert_eq!(table["type"].as_str(), Some("acacia.app.playersettings"));
     assert_eq!(table["default_width"].as_integer(), Some(1280));
 }
 
@@ -128,7 +128,7 @@ fn pre_cache_project_settings_rejects_scope_mismatch() {
     std::fs::create_dir_all(&project_dir).unwrap();
     std::fs::write(
         project_dir.join("player.acaciadata"),
-        bake("type = \"PlayerSettingsAsset\"\ndefault_width = 111\n"),
+        bake("type = \"acacia.app.playersettings\"\ndefault_width = 111\n"),
     )
     .unwrap();
 
@@ -136,7 +136,7 @@ fn pre_cache_project_settings_rejects_scope_mismatch() {
     registry.register::<acacia_app::PlayerSettings>();
     let mut world = acacia_ecs::World::new();
     world.insert_resource(registry);
-    install_test_data_bridge(&mut world, &["PlayerSettingsAsset"]);
+    install_test_data_bridge(&mut world, &["acacia.app.playersettings"]);
 
     let error = pre_cache_project_settings(&mut world, dir.path(), &[]).unwrap_err();
     assert!(
@@ -162,7 +162,7 @@ fn managed_settings_get_the_class_name_a_file_leaves_out() {
     registry.register::<acacia_app::PlayerSettings>();
     registry.register::<acacia_app::ZoneLayerSettings>();
     world.insert_resource(registry);
-    install_test_data_bridge(&mut world, &["PlayerSettingsAsset"]);
+    install_test_data_bridge(&mut world, &["acacia.app.playersettings"]);
     let settings = [
         acacia_app::SettingsEntry {
             scope: acacia_app::SettingsScope::Player,
@@ -183,7 +183,7 @@ fn managed_settings_get_the_class_name_a_file_leaves_out() {
     let calls = LOAD_CALLS.lock().unwrap();
     assert_eq!(calls.len(), 1);
     let table = decode_table(&calls[0].1);
-    assert_eq!(table["type"].as_str(), Some("PlayerSettingsAsset"));
+    assert_eq!(table["type"].as_str(), Some("acacia.app.playersettings"));
     assert_eq!(table["default_width"].as_integer(), Some(1280));
 }
 
@@ -195,12 +195,12 @@ fn managed_settings_reject_a_file_that_names_another_class() {
     let mut registry = acacia_app::SettingsRegistry::new();
     registry.register::<acacia_app::PlayerSettings>();
     world.insert_resource(registry);
-    install_test_data_bridge(&mut world, &["PlayerSettingsAsset", "TagSettingsAsset"]);
+    install_test_data_bridge(&mut world, &["acacia.app.playersettings", "acacia.app.tagsettings"]);
     let settings = [acacia_app::SettingsEntry {
         scope: acacia_app::SettingsScope::Player,
         key: "player".into(),
         source: "player.acaciadata".into(),
-        table: decode_table(&bake("type = \"TagSettingsAsset\"\n")),
+        table: decode_table(&bake("type = \"acacia.app.tagsettings\"\n")),
     }];
 
     let error = pre_cache_settings_tables(&mut world, &settings, &[]).unwrap_err();
@@ -210,7 +210,7 @@ fn managed_settings_reject_a_file_that_names_another_class() {
     assert_eq!(path.as_os_str(), "player.acaciadata");
     let source = source.to_string();
     assert!(
-        source.contains("expected 'PlayerSettingsAsset', found 'TagSettingsAsset'"),
+        source.contains("expected 'acacia.app.playersettings', found 'acacia.app.tagsettings'"),
         "{source}"
     );
     assert!(LOAD_CALLS.lock().unwrap().is_empty());
@@ -226,7 +226,7 @@ fn pre_cache_project_settings_leaves_out_unregistered_classes() {
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
         settings_dir.join("player.acaciadata"),
-        bake("type = \"PlayerSettingsAsset\"\ndefault_width = 1280\n"),
+        bake("type = \"acacia.app.playersettings\"\ndefault_width = 1280\n"),
     )
     .unwrap();
 
@@ -300,11 +300,11 @@ fn register_project_settings_enforces_engine_and_duplicate_rules() {
         assert!(err.contains("CombatSettings") && err.contains("OtherCombat"), "{err}");
 
         // Matching engine class succeeds; mismatched engine class fails naming both.
-        assert_eq!(register("player", "PlayerSettingsAsset"), StatusCode::Ok);
+        assert_eq!(register("player", "acacia.app.playersettings"), StatusCode::Ok);
         assert_eq!(register("player", "FakePlayerSettings"), StatusCode::InvalidArgument);
         let err = acacia_scripting_core::error_buffer::peek_last_error();
         assert!(
-            err.contains("PlayerSettingsAsset") && err.contains("FakePlayerSettings"),
+            err.contains("acacia.app.playersettings") && err.contains("FakePlayerSettings"),
             "{err}"
         );
 

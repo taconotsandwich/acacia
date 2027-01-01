@@ -271,8 +271,8 @@ pub fn create_material_asset(
 /// Create a data asset at `assets/data/<stem>.acaciadata` for the harvested or
 /// built-in engine data type named by `type_name` (its short or fully qualified
 /// name) and import it so it loads at runtime, as one undo step. The file is a
-/// flat TOML document: a `type` header set to the schema's short name followed
-/// by one line per schema field seeded with the schema's default for it, else
+/// flat TOML document: a `type` header, the short name of a project type or the
+/// catalog key of an engine type, followed by one line per schema field seeded with the schema's default for it, else
 /// a zero value, that round-trips through the inspector's parser.
 pub fn create_data_asset(
     service: &ProjectImportService,
@@ -282,10 +282,10 @@ pub fn create_data_asset(
 ) -> Result<(AssetFilesystemOperation, (String, AssetId)), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
     let manifest = load_data_asset_manifest(&project_dir);
-    let schema = manifest
+    let (type_header, schema) = manifest
         .lookup(type_name)
-        .cloned()
-        .or_else(|| builtin_engine_data_schema(type_name))
+        .map(|schema| (schema.name.clone(), schema.clone()))
+        .or_else(|| builtin_engine_data_schema(type_name).map(|schema| (schema.full_name.clone(), schema)))
         .ok_or_else(|| match package_editor_of_data_type(type_name) {
             Some(editor) => EditorProjectError::PackageEditorDataType {
                 data_type: type_name.to_string(),
@@ -299,15 +299,15 @@ pub fn create_data_asset(
         service,
         state,
         &relative_path,
-        default_data_asset_document(&schema).as_bytes(),
+        default_data_asset_document(&type_header, &schema).as_bytes(),
     )?;
     state.report_info(format!("Created {} data asset {stem}.", schema.name), "assets");
     Ok((operation, (relative_path, asset_id)))
 }
 
 /// Build the initial TOML body for a freshly created data asset.
-fn default_data_asset_document(schema: &DataTypeSchema) -> String {
-    let mut document = format!("type = \"{}\"\n", schema.name);
+fn default_data_asset_document(type_header: &str, schema: &DataTypeSchema) -> String {
+    let mut document = format!("type = \"{type_header}\"\n");
     if !schema.fields.is_empty() {
         document.push('\n');
         for field in &schema.fields {

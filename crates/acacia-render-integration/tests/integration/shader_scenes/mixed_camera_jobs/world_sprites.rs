@@ -9,10 +9,10 @@ use super::{Extra, Pixel, unlit_blue, world_space_pixels};
 
 /// The feature assets of a forward 3D renderer, in order.
 const FEATURES: [&str; 4] = [
-    "AcaciaOpaqueFeatureAsset",
-    "AcaciaWorldSpritesFeatureAsset",
-    "AcaciaTonemapFeatureAsset",
-    "AcaciaCompositeFeatureAsset",
+    "acacia.render3d.opaquefeature",
+    "acacia.render2d.worldspritesfeature",
+    "acacia.post.tonemapfeature",
+    "acacia.post.compositefeature",
 ];
 
 /// Compile a forward 3D renderer naming [`FEATURES`], each feature asset
@@ -23,7 +23,7 @@ fn author(app: &mut App, world_sprites: bool) {
         &mut app.world,
     ));
     let mut renderer = Table::new();
-    renderer.insert("type".into(), Value::String("AcaciaRenderer3DAsset".into()));
+    renderer.insert("type".into(), Value::String("acacia.render.renderer3d".into()));
     renderer.insert("rendering_path".into(), Value::Integer(RenderingPath::Forward as i64));
     renderer.insert(
         "feature_assets".into(),
@@ -40,7 +40,7 @@ fn author(app: &mut App, world_sprites: bool) {
         |reference| {
             let mut feature = Table::new();
             feature.insert("type".into(), Value::String(reference.into()));
-            let enabled = reference != "AcaciaWorldSpritesFeatureAsset" || world_sprites;
+            let enabled = reference != "acacia.render2d.worldspritesfeature" || world_sprites;
             feature.insert("enabled".into(), Value::Boolean(enabled));
             Ok(feature)
         },

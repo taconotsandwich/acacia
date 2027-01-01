@@ -1,4 +1,4 @@
-type = "PhysicsSettings2DAsset"
+type = "acacia.physics2d.physicssettings2d"
 gravity = [0.0, -9.81]
 fixed_timestep = 0.016666668
 simulation_mode = "fixed_update"

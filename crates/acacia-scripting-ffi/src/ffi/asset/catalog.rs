@@ -33,6 +33,10 @@ pub fn register_material_request_matcher<Owner: 'static>(matcher: MaterialReques
 const CORE_REQUESTED_TYPE_NAMES: &[&str] = &[
     // The managed `AcaciaDataAsset`, the base of every data asset.
     "acacia.asset.data",
+    "acacia.app.playersettings",
+    "acacia.app.tagsettings",
+    "acacia.app.renderlayersettings",
+    "acacia.app.collisionsettings",
     <acacia_curve::FloatCurve as acacia_core::Asset>::TYPE_NAME,
     <acacia_loader::Bytes as acacia_core::Asset>::TYPE_NAME,
     <acacia_loader::Text as acacia_core::Asset>::TYPE_NAME,

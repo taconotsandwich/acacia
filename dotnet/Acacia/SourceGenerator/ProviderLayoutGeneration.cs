@@ -28,7 +28,7 @@ namespace Acacia.SourceGenerator
             foreach (var source in sources)
                 if (
                     source.Root is TomlTable layoutRoot
-                    && layoutRoot.String("type") == "InputDeviceLayoutAsset"
+                    && layoutRoot.String("type") == InputActionsGenerator.DeviceLayoutType
                     && layoutRoot.String("name") is string name
                 )
                     layouts[name] = source;
@@ -43,7 +43,7 @@ namespace Acacia.SourceGenerator
                     if (source.Error != null)
                         throw new FormatException(source.Error);
                     var root = source.Root;
-                    if (root == null || root.String("type") != "InputDeviceLayoutAsset")
+                    if (root == null || root.String("type") != InputActionsGenerator.DeviceLayoutType)
                         continue;
                     string name = Required(root, "name");
                     string type = InputActionsGenerator.SanitizeIdentifier(name + "Controls");

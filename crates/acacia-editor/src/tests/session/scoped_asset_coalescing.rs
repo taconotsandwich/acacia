@@ -401,7 +401,7 @@ fn mid_scope_failed_write_leaves_coalesced_operation_matching_disk() {
     let make_input = |action: &str| {
         format!(
             concat!(
-                "type = \"InputActionMapAsset\"\n\n",
+                "type = \"acacia.input.inputactionmap\"\n\n",
                 "[maps.Gameplay]\n",
                 "default = true\n\n",
                 "[maps.Gameplay.actions.{action}]\n",

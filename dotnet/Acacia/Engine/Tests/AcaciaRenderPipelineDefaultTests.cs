@@ -22,7 +22,7 @@ public sealed class AcaciaRenderPipelineDefaultTests
             _ = TestDataPayload.Feature(renderer, AcaciaRenderFeatureIdValues.LightClusters);
 
         var renderer2D = new AcaciaRenderer2DAsset();
-        Assert.Equal(nameof(AcaciaRenderer2DAsset), default2D["type"]);
+        Assert.Equal(AcaciaRenderer2DAsset.CatalogKey, default2D["type"]);
         Assert.False(default2D.ContainsKey("rendering_path"));
         var settings2D = TestDataPayload.Table(default2D, "settings");
         Assert.Equal((double)renderer2D.IsometricAngle, Assert.IsType<double>(settings2D["isometric_angle"]), 5);

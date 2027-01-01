@@ -1,4 +1,4 @@
-type = "InputDeviceLayoutAsset"
+type = "acacia.input.inputdevicelayout"
 # The built-in gamepad, the base of every pad layout.
 name = "Gamepad"
 controls = [

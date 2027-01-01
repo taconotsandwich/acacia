@@ -37,7 +37,7 @@ impl Resource for TagSettings {}
 
 impl SettingsProvider for TagSettings {
     const KEY: &'static str = "tags";
-    const TYPE_NAME: Option<&'static str> = Some("TagSettingsAsset");
+    const TYPE_NAME: Option<&'static str> = Some("acacia.app.tagsettings");
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         let Some(value) = table.get("tags") else {
             return Ok(Self::default());

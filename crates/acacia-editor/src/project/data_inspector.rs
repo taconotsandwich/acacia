@@ -2,7 +2,9 @@ use std::path::Path;
 
 use acacia_api_desc::{FieldType, ReferenceContract, ReferenceImplementer};
 
-use crate::data_fields::{DataAssetManifest, DataTypeSchema, builtin_engine_data_schema, data_type_label};
+use crate::data_fields::{
+    DataAssetManifest, DataTypeSchema, builtin_engine_data_schema, data_type_label, is_engine_data_header,
+};
 use crate::material_fields::is_material_type;
 use crate::state::{
     InspectorField, asset_type_for_field, editor_kind_for_field, field_label, format_component_value,
@@ -82,24 +84,23 @@ pub(super) fn data_inspector_fields(
     {
         Some(schema) => data_schema_inspector_fields(&schema, &table),
         None => vec![match package_editor_of_data_type(&type_header) {
-            Some(editor) => package_editor_hint_field(&type_header, editor),
+            Some(editor) if !is_engine_data_header(&type_header) => package_editor_hint_field(&type_header, editor),
             // An engine-defined type can never appear in the project's script
             // manifest (the `DataAssetGenerator` only harvests the game's own
             // source), so the "Run Build Scripts" advice would never clear. Show
             // an accurate engine-type hint instead. A non-engine miss keeps the
             // script-build prompt.
-            None if is_engine_data_type(&type_header) => engine_data_hint_field(&type_header),
-            None => data_hint_field(&type_header, manifest.is_empty()),
+            _ if is_engine_data_type(&type_header) => engine_data_hint_field(&type_header),
+            _ => data_hint_field(&type_header, manifest.is_empty()),
         }],
     }
 }
 
 /// Whether `type_header` names an engine- or editor-defined `AcaciaData` type.
-/// Built-in data types live under `Acacia.Engine` or `Acacia.Editor`, so a
-/// fully-qualified header under either namespace is never harvested into a
-/// project's script manifest — a `Build Scripts` prompt for it never clears.
+/// Their headers are catalog keys (`acacia.<area>.<type>`), which are never
+/// harvested into a project's script manifest — a `Build Scripts` prompt for it never clears.
 fn is_engine_data_type(type_header: &str) -> bool {
-    type_header.starts_with("Acacia.Engine.") || type_header.starts_with("Acacia.Editor.")
+    type_header.starts_with("acacia.")
 }
 
 /// Read the source for `registry_path` and return its `type` header plus the

@@ -93,7 +93,7 @@ pub fn compile_project_renderers(
                 .registry()
                 .all_entries()
                 .iter()
-                .filter(|entry| short_type_name(entry.type_name()) == asset_type)
+                .filter(|entry| entry.type_name() == asset_type)
                 .map(|entry| (entry.id(), source)),
         );
         let default = settings.default_renderer_for_source(source).trim();
@@ -188,11 +188,6 @@ fn compile_project_renderer(
     config
         .to_binary()
         .map_err(|source| ProjectRendererCompileError::EncodeRenderer { id, source })
-}
-
-/// A registry type name without the managed namespace authored data may carry.
-fn short_type_name(type_name: &str) -> &str {
-    type_name.rsplit('.').next().unwrap_or(type_name)
 }
 
 fn parse_asset_reference(reference: &str) -> Result<AssetId, ProjectRendererCompileError> {

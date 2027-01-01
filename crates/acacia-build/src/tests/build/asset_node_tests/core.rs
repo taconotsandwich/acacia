@@ -118,7 +118,7 @@ enabled = []
     std::fs::write(
         &config,
         r#"
-type = "AudioMixerSettingsAsset"
+type = "acacia.audio.audiomixersettings"
 
 [[buses]]
 name = "Music"
@@ -132,7 +132,7 @@ id = 1
     std::fs::write(
         &config,
         r#"
-type = "AudioMixerSettingsAsset"
+type = "acacia.audio.audiomixersettings"
 
 [[buses]]
 name = "Master"
@@ -199,7 +199,7 @@ fn generated_bus_ids_match_the_runtime_mixer() {
     // side may hand out.
     assert_agreement(
         r#"
-type = "AudioMixerSettingsAsset"
+type = "acacia.audio.audiomixersettings"
 
 [[retired_buses]]
 id = 2
@@ -224,7 +224,7 @@ id = 7
     );
 
     // Settings that never name a bus run on the runtime defaults.
-    assert_agreement("type = \"AudioMixerSettingsAsset\"\n", &defaults);
+    assert_agreement("type = \"acacia.audio.audiomixersettings\"\n", &defaults);
 
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("audio-buses");

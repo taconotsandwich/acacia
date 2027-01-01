@@ -6,6 +6,8 @@ pub fn register() {
     acacia_scripting_core::requested_assets::register::<Package>(&[
         "acacia.render2d.textureatlas",
         "acacia.render2d.sprite",
+        "acacia.render.renderer2d",
+        "acacia.render2d.spritesfeature",
     ]);
     crate::retain_domain_ffi_exports();
 }

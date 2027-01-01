@@ -11,7 +11,7 @@ namespace Acacia.Engine.Tests;
 public partial class SourceGeneratorTests
 {
     private const string ProviderLayout = """
-type = "InputDeviceLayoutAsset"
+type = "acacia.input.inputdevicelayout"
 name = "SpecialPad"
 extends = "Gamepad"
 controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
@@ -104,11 +104,14 @@ controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
     }
 
     [Theory]
-    [InlineData("type='InputDeviceLayoutAsset'\nname='Pad'\nextends='Missing'", "Missing")]
-    [InlineData("type='InputDeviceLayoutAsset'\nname='Pad'\nextends='Pad'", "cycle")]
-    [InlineData("type='InputDeviceLayoutAsset'\nname='Pad'\ncontrols=[{name='Paddle',value='unknown'}]", "unknown")]
+    [InlineData("type='acacia.input.inputdevicelayout'\nname='Pad'\nextends='Missing'", "Missing")]
+    [InlineData("type='acacia.input.inputdevicelayout'\nname='Pad'\nextends='Pad'", "cycle")]
     [InlineData(
-        "type='InputDeviceLayoutAsset'\nname='Pad'\ncontrols=[{name='Paddle',value='button',usage=['Launch']}]",
+        "type='acacia.input.inputdevicelayout'\nname='Pad'\ncontrols=[{name='Paddle',value='unknown'}]",
+        "unknown"
+    )]
+    [InlineData(
+        "type='acacia.input.inputdevicelayout'\nname='Pad'\ncontrols=[{name='Paddle',value='button',usage=['Launch']}]",
         "usage"
     )]
     public void ProviderLayoutErrorsAreBuildDiagnostics(string layout, string detail)
@@ -214,11 +217,11 @@ public sealed class LayoutConsumer { }
             new InMemoryAdditionalText("/provider/layouts/SpecialPad.acaciadata", ProviderLayout),
             new InMemoryAdditionalText(
                 "/engine/layouts/Gamepad.acaciadata",
-                "type = 'InputDeviceLayoutAsset'\nname = 'Gamepad'\ncontrols = [{name='South',value='button'}]"
+                "type = 'acacia.input.inputdevicelayout'\nname = 'Gamepad'\ncontrols = [{name='South',value='button'}]"
             ),
             new InMemoryAdditionalText(
                 "/other/layouts/Foreign.acaciadata",
-                "type = 'InputDeviceLayoutAsset'\nname = 'Foreign'\ncontrols = [{name='Extra',value='axis'}]"
+                "type = 'acacia.input.inputdevicelayout'\nname = 'Foreign'\ncontrols = [{name='Extra',value='axis'}]"
             ),
         };
         driver = CSharpGeneratorDriver.Create(

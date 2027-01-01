@@ -1,4 +1,4 @@
-type = "AudioMixerSettingsAsset"
+type = "acacia.audio.audiomixersettings"
 sample_rate = 48000
 buffer_size = 512
 physical_voices = 64

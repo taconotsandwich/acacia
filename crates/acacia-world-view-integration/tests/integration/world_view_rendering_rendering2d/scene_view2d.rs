@@ -37,7 +37,7 @@ fn a_no_post_scene_view_keeps_authored_renderer_flags_in_either_setup_order() {
     let project = tempfile::tempdir().unwrap();
     write_manifest(project.path(), &["acacia-rendering2d"]);
     let config = AcaciaRendererConfig {
-        asset_type: Some("AcaciaRenderer2DAsset".into()),
+        asset_type: Some("acacia.render.renderer2d".into()),
         rendering_path: None,
         settings: acacia_binary::Table::from([("isometric_angle".to_owned(), acacia_binary::Value::Float(30.0))]),
         features: vec![AcaciaRenderFeatureConfig {
@@ -95,7 +95,7 @@ fn changed_2d_renderer_defaults_reach_a_running_editor_viewport() {
     let make_manifest = |ppu: f64, snap: i64, filter: i64| {
         let id = AssetId::from_stable_name("editor-2d-defaults-renderer");
         let config = AcaciaRendererConfig {
-            asset_type: Some("AcaciaRenderer2DAsset".into()),
+            asset_type: Some("acacia.render.renderer2d".into()),
             rendering_path: None,
             settings: Table::from([
                 ("pixels_per_unit".to_owned(), Value::Float(ppu)),

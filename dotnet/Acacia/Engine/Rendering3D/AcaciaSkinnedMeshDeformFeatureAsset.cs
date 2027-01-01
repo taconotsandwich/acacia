@@ -6,6 +6,7 @@ namespace Acacia.Engine.Rendering3D;
 /// <summary>
 /// Skinned mesh draw path control. Disabled by default because skinned meshes render through the normal mesh passes.
 /// </summary>
+[AssetCatalogType("acacia.render3d.skinnedmeshdeformfeature")]
 internal sealed class AcaciaSkinnedMeshDeformFeatureAsset : AcaciaRenderFeature3DAsset
 {
     public AcaciaSkinnedMeshDeformFeatureAsset()

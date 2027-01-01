@@ -51,10 +51,10 @@ struct Renderers {
 
 fn renderers() -> Renderers {
     Renderers {
-        main: baked("main-3d", "AcaciaRenderer3DAsset", &["acacia::tonemap"]),
-        bloom: baked("bloom-3d", "AcaciaRenderer3DAsset", &["acacia::bloom"]),
-        sprites: baked("default-2d", "AcaciaRenderer2DAsset", &["acacia::sprites"]),
-        other_2d: baked("other-2d", "AcaciaRenderer2DAsset", &["acacia::bloom"]),
+        main: baked("main-3d", "acacia.render.renderer3d", &["acacia::tonemap"]),
+        bloom: baked("bloom-3d", "acacia.render.renderer3d", &["acacia::bloom"]),
+        sprites: baked("default-2d", "acacia.render.renderer2d", &["acacia::sprites"]),
+        other_2d: baked("other-2d", "acacia.render.renderer2d", &["acacia::bloom"]),
     }
 }
 

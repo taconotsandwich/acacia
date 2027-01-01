@@ -19,7 +19,7 @@ use super::paths::{
 };
 use super::{AssetFilesystemOperation, EditorProjectError, write_project_asset_bytes_journaled};
 
-const INPUT_ACTION_MAP_ASSET_TYPE: &str = "InputActionMapAsset";
+const INPUT_ACTION_MAP_ASSET_TYPE: &str = "acacia.input.inputactionmap";
 
 /// The map, or the action of a map, an input rename applies to, by the
 /// names the asset gives them.

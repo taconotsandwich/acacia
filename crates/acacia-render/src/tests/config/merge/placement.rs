@@ -12,7 +12,7 @@ fn placed_entry(id: &str, event: Option<RenderPassEvent>, order: Option<i32>) ->
 }
 
 fn renderer_3d(features: Vec<AcaciaRenderFeatureConfig>) -> AcaciaRendererConfig {
-    let mut renderer = config("AcaciaRenderer3DAsset", Vec::new());
+    let mut renderer = config("acacia.render.renderer3d", Vec::new());
     renderer.features = features;
     renderer
 }
@@ -238,7 +238,7 @@ fn constructed_kind(mut pipeline: AcaciaRenderer, mut registry: RenderFeatureCon
             ))
         },
     );
-    let authored = config("AcaciaRenderer3DAsset", vec![("acacia::bloom", true, Table::new())]);
+    let authored = config("acacia.render.renderer3d", vec![("acacia::bloom", true, Table::new())]);
     merge_pipeline_config_into(&authored, &mut pipeline, &registry).expect("absent bloom merges");
     pipeline
         .feature_info()
@@ -303,7 +303,7 @@ fn the_kinds_its_features_serve_alone_shape_a_pipeline_whatever_their_ids() {
 fn a_2d_renderer_is_refused_by_a_pipeline_without_a_2d_layer() {
     let baseline = ["acacia::tonemap", "acacia::composite"];
     let mut pipeline = pipeline_of(&baseline);
-    let authored = config("AcaciaRenderer2DAsset", vec![("acacia::bloom", true, Table::new())]);
+    let authored = config("acacia.render.renderer2d", vec![("acacia::bloom", true, Table::new())]);
 
     let error = merge_pipeline_config_into(&authored, &mut pipeline, &builtins())
         .expect_err("a pipeline serving no kind alone cannot host a 2D renderer");
@@ -327,7 +327,7 @@ fn a_renderer_draws_its_features_in_the_same_order_whatever_order_it_lists_them_
     ];
     let merged = |ids: &[&str]| {
         let authored = config(
-            "AcaciaRenderer3DAsset",
+            "acacia.render.renderer3d",
             ids.iter().map(|id| (*id, true, Table::new())).collect(),
         );
         let mut pipeline = AcaciaRenderer::new();

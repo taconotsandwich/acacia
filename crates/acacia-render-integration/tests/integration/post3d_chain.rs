@@ -140,7 +140,7 @@ fn seed_ui_draw_lists(world: &mut World) {
 /// anti-aliasing, none of which the baseline pre-registers.
 fn authored_3d_ui_chain() -> AcaciaRendererConfig {
     AcaciaRendererConfig {
-        asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+        asset_type: Some("acacia.render.renderer3d".to_string()),
         rendering_path: None,
         settings: Default::default(),
         features: [

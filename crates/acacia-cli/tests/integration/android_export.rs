@@ -235,7 +235,7 @@ fn android_motion_sensors_deliver_values_without_looper_spin() {
         ],
         &["std", "script", "acacia-input"],
         ANDROID_MOTION_PROBE_SCRIPT,
-        Some("type = \"PlayerSettingsAsset\"\ntarget_frame_rate = 10\n"),
+        Some("type = \"acacia.app.playersettings\"\ntarget_frame_rate = 10\n"),
     );
     let logs_dir = staged.path().join("logs");
     fs::create_dir_all(&logs_dir).expect("create Android motion logs dir");

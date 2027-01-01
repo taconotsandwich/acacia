@@ -2,7 +2,7 @@
 
 use super::{ATTACK, BUS, KEY_BUS, RATIO, RELEASE, RoutingPanel, THRESHOLD};
 
-const MIXER: &str = "type = \"AudioMixerSettingsAsset\"\n\n\
+const MIXER: &str = "type = \"acacia.audio.audiomixersettings\"\n\n\
      [[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"Voice\"\nid = 2\n";
 
 #[test]

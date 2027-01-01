@@ -23,26 +23,26 @@ fn registers_the_3d_features_for_3d_renderers_by_their_asset_types() {
     assert_eq!(
         described,
         [
-            ("acacia::contact_shadow", "AcaciaContactShadowFeatureAsset"),
-            ("acacia::decal", "AcaciaDecalFeatureAsset"),
-            ("acacia::deferred_lighting", "AcaciaDeferredLightingFeatureAsset"),
-            ("acacia::depth_copy", "AcaciaDepthCopyFeatureAsset"),
-            ("acacia::depth_of_field", "AcaciaDepthOfFieldFeatureAsset"),
-            ("acacia::gbuffer", "AcaciaGBufferFeatureAsset"),
-            ("acacia::indirect_draw", "AcaciaIndirectDrawFeatureAsset"),
-            ("acacia::light_clusters", "AcaciaLightClustersFeatureAsset"),
-            ("acacia::motion_blur", "AcaciaMotionBlurFeatureAsset"),
-            ("acacia::opaque", "AcaciaOpaqueFeatureAsset"),
-            ("acacia::shadow", "AcaciaShadowFeatureAsset"),
-            ("acacia::sky", "AcaciaSkyFeatureAsset"),
-            ("acacia::ssao", "AcaciaSsaoFeatureAsset"),
-            ("acacia::subsurface", "AcaciaSubsurfaceFeatureAsset"),
+            ("acacia::contact_shadow", "acacia.render3d.contactshadowfeature"),
+            ("acacia::decal", "acacia.render3d.decalfeature"),
+            ("acacia::deferred_lighting", "acacia.render3d.deferredlightingfeature"),
+            ("acacia::depth_copy", "acacia.render3d.depthcopyfeature"),
+            ("acacia::depth_of_field", "acacia.render3d.depthoffieldfeature"),
+            ("acacia::gbuffer", "acacia.render3d.gbufferfeature"),
+            ("acacia::indirect_draw", "acacia.render3d.indirectdrawfeature"),
+            ("acacia::light_clusters", "acacia.render3d.lightclustersfeature"),
+            ("acacia::motion_blur", "acacia.render3d.motionblurfeature"),
+            ("acacia::opaque", "acacia.render3d.opaquefeature"),
+            ("acacia::shadow", "acacia.render3d.shadowfeature"),
+            ("acacia::sky", "acacia.render3d.skyfeature"),
+            ("acacia::ssao", "acacia.render3d.ssaofeature"),
+            ("acacia::subsurface", "acacia.render3d.subsurfacefeature"),
             (
                 "acacia::temporal_anti_aliasing",
-                "AcaciaTemporalAntiAliasingFeatureAsset"
+                "acacia.render3d.temporalantialiasingfeature"
             ),
-            ("acacia::transparent", "AcaciaTransparentFeatureAsset"),
-            ("acacia::volumetric", "AcaciaVolumetricFeatureAsset"),
+            ("acacia::transparent", "acacia.render3d.transparentfeature"),
+            ("acacia::volumetric", "acacia.render3d.volumetricfeature"),
         ]
     );
     for descriptor in registry.descriptors() {
@@ -152,7 +152,7 @@ fn shadow_settings_outside_the_schema_are_refused() {
 
 fn renderer_with_shadow(enabled: bool, settings: Table) -> AcaciaRendererConfig {
     AcaciaRendererConfig {
-        asset_type: Some("AcaciaRenderer3DAsset".to_owned()),
+        asset_type: Some("acacia.render.renderer3d".to_owned()),
         rendering_path: None,
         settings: Table::new(),
         features: vec![AcaciaRenderFeatureConfig {
@@ -254,7 +254,7 @@ fn the_temporal_resolve_is_the_default_the_screen_space_anti_aliasing_replaces()
 fn describes_the_settings_of_a_3d_renderer_as_none() {
     let registry = registry();
     let settings = registry.renderer_settings(CameraSourceKind::Camera3D).unwrap();
-    assert_eq!(settings.type_name, "AcaciaRenderer3DAsset");
+    assert_eq!(settings.type_name, "acacia.render.renderer3d");
     assert!(settings.fields.is_empty());
     assert!(registry.renderer_settings(CameraSourceKind::Camera2D).is_none());
 }

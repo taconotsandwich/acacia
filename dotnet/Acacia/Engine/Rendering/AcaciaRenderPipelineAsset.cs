@@ -16,6 +16,7 @@ namespace Acacia.Engine.Rendering;
     "Authoring pipeline asset; Rust AcaciaRenderPipelineAsset is engine settings outside script, while "
         + "AcaciaRenderPipeline pairs with the Rust AcaciaRenderPipeline trait."
 )]
+[AssetCatalogType("acacia.render.renderpipeline")]
 public class AcaciaRenderPipelineAsset : AcaciaDataAsset
 {
     [SerializeField]

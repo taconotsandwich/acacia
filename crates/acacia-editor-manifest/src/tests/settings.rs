@@ -43,8 +43,8 @@ fn project_settings_metadata_carries_provider_defaults() {
 fn project_settings_metadata_names_the_class_that_reads_each_category() {
     let categories = project_settings_metadata();
     for (key, type_name) in [
-        ("player", Some("PlayerSettingsAsset")),
-        ("render_layers", Some("RenderLayerSettingsAsset")),
+        ("player", Some("acacia.app.playersettings")),
+        ("render_layers", Some("acacia.app.renderlayersettings")),
         ("zone_layers", None),
         ("testing", None),
     ] {

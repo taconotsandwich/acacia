@@ -81,7 +81,7 @@ fn the_render_core_installs_default_sort_layers_and_preserves_existing() {
 fn the_render_core_switches_the_quality_level_at_the_start_of_the_next_frame() {
     let id = acacia_core::AssetId::from_stable_name("quality-switch-3d");
     let renderer = crate::AcaciaRendererConfig {
-        asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+        asset_type: Some("acacia.render.renderer3d".to_string()),
         rendering_path: None,
         settings: acacia_binary::Table::new(),
         features: Vec::new(),

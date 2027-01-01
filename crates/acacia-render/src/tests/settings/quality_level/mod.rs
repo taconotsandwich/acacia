@@ -25,7 +25,7 @@ fn invalid_field(text: &str) -> (String, String) {
 
 #[test]
 fn settings_without_levels_read_and_save_none() {
-    let settings = read("type = \"AcaciaRenderPipelineAsset\"\nrender_scale = 0.5").unwrap();
+    let settings = read("type = \"acacia.render.renderpipeline\"\nrender_scale = 0.5").unwrap();
 
     assert!(settings.quality_levels.is_empty());
     assert!(!settings.to_value_table().unwrap().contains_key("quality_levels"));

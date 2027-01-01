@@ -11,7 +11,7 @@ fn scripting_play_app_loads_authored_input_settings() {
     std::fs::write(
         settings_dir.join("input.acaciadata"),
         r#"
-type = "InputSettingsAsset"
+type = "acacia.input.inputsettings"
 log_capacity = 120
 
 [input.schemes.KeyboardMouse]
@@ -34,7 +34,7 @@ default = true
         let input = InputState::of_mut(&mut input);
         assert!(input.action_maps.maps.is_empty());
         let asset=acacia_input::config::InputConfig::from_asset_toml(r#"
-type = "InputActionMapAsset"
+type = "acacia.input.inputactionmap"
 [maps.Player.actions.Move]
 type = "Vector2"
 

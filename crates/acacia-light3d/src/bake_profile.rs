@@ -30,7 +30,7 @@ impl Default for LightingBakeProfile {
 
 impl LightingBakeProfile {
     /// The `type` an `.acaciadata` file names to hold a profile.
-    pub(crate) const DATA_TYPE: &'static str = "LightingBakeProfileAsset";
+    pub(crate) const DATA_TYPE: &'static str = "acacia.light3d.lightingbakeprofile";
 
     /// Whether the profile traces at least one path per probe.
     pub(crate) fn is_valid(&self) -> bool {

@@ -26,7 +26,7 @@ fn new_asset(type_name: &str) -> Table {
     let project_dir = dir.path().join("project");
     let mut state = EditorState::default();
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
-    let (_, (path, _)) = create_data_asset(&service, &mut state, type_name, type_name).unwrap();
+    let (_, (path, _)) = create_data_asset(&service, &mut state, type_name, "New Asset").unwrap();
     toml::from_str(&std::fs::read_to_string(project_dir.join(path)).unwrap()).unwrap()
 }
 
@@ -38,9 +38,9 @@ fn new_renderer_features_compile_with_the_defaults_their_packages_register() {
         let name = descriptor.asset_type();
         let seeded = new_asset(name);
         let renderer = if descriptor.serves(CameraSourceKind::Camera3D) {
-            "AcaciaRenderer3DAsset"
+            "acacia.render.renderer3d"
         } else {
-            "AcaciaRenderer2DAsset"
+            "acacia.render.renderer2d"
         };
         let renderer: Table =
             toml::from_str(&format!("type = \"{renderer}\"\nfeature_assets = [\"feature\"]\n")).unwrap();
@@ -56,7 +56,7 @@ fn new_renderer_features_compile_with_the_defaults_their_packages_register() {
 #[test]
 fn a_new_renderer2d_keeps_the_default_isometric_angle_in_its_settings() {
     crate::initialize_editor_registry();
-    let table = new_asset("AcaciaRenderer2DAsset");
+    let table = new_asset("acacia.render.renderer2d");
     let config = compile_authored_renderer(&table, &registry(), |_| unreachable!()).unwrap();
     assert_eq!(
         config.settings.get("isometric_angle"),
@@ -67,7 +67,7 @@ fn a_new_renderer2d_keeps_the_default_isometric_angle_in_its_settings() {
 #[test]
 fn a_new_renderer2d_keeps_the_default_pixels_per_unit_in_its_settings() {
     crate::initialize_editor_registry();
-    let table = new_asset("AcaciaRenderer2DAsset");
+    let table = new_asset("acacia.render.renderer2d");
     let config = compile_authored_renderer(&table, &registry(), |_| unreachable!()).unwrap();
     assert_eq!(
         config.settings.get("pixels_per_unit"),
@@ -78,7 +78,7 @@ fn a_new_renderer2d_keeps_the_default_pixels_per_unit_in_its_settings() {
 #[test]
 fn a_new_renderer2d_keeps_the_default_pixel_snap_mode_and_upscale_filter_in_its_settings() {
     crate::initialize_editor_registry();
-    let table = new_asset("AcaciaRenderer2DAsset");
+    let table = new_asset("acacia.render.renderer2d");
     let config = compile_authored_renderer(&table, &registry(), |_| unreachable!()).unwrap();
     assert_eq!(
         config.settings.get("pixel_snap_mode"),

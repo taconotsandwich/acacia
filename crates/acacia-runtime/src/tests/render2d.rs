@@ -4,7 +4,7 @@ use super::*;
 #[cfg(all(feature = "acacia-rendering2d", feature = "test-support", not(feature = "server")))]
 fn authored_2d_runtime_config() -> RuntimeConfig {
     let pipeline = acacia_render::AcaciaRendererConfig {
-        asset_type: Some("AcaciaRenderer2DAsset".to_string()),
+        asset_type: Some("acacia.render.renderer2d".to_string()),
         rendering_path: None,
         settings: acacia_binary::Table::from([("isometric_angle".to_owned(), acacia_binary::Value::Float(30.0))]),
         features: Vec::new(),
@@ -77,7 +77,7 @@ fn changed_2d_renderer_defaults_reach_a_running_game() {
     let bake = |name: &str, ppu: f64, snap: i64, filter: i64| {
         let id = AssetId::from_stable_name(name);
         let pipeline = AcaciaRendererConfig {
-            asset_type: Some("AcaciaRenderer2DAsset".to_string()),
+            asset_type: Some("acacia.render.renderer2d".to_string()),
             rendering_path: None,
             settings: Table::from([
                 ("pixels_per_unit".to_owned(), Value::Float(ppu)),

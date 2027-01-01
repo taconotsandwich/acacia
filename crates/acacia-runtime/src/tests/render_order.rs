@@ -110,7 +110,7 @@ fn default_3d(path: i64, ui: bool) -> String {
     }
     ids.extend(["opaque", "sky", "transparent"]);
     let mut renderer = naming(
-        "AcaciaRenderer3DAsset",
+        "acacia.render.renderer3d",
         &format!("rendering_path = {path}\n{DEFAULT_LIGHTING}"),
         &ids,
     );
@@ -134,7 +134,7 @@ fn default_2d(ui: bool) -> String {
     } else {
         &["sprites", "composite"][..]
     };
-    naming("AcaciaRenderer2DAsset", "settings = { isometric_angle = 45.0 }", ids)
+    naming("acacia.render.renderer2d", "settings = { isometric_angle = 45.0 }", ids)
 }
 
 #[test]
@@ -396,7 +396,7 @@ fn a_renderer_naming_every_feature_draws_each_at_its_event() {
     assert_eq!(
         applied(
             &MIXED_FULL,
-            &naming("AcaciaRenderer3DAsset", "rendering_path = 2", &every_3d)
+            &naming("acacia.render.renderer3d", "rendering_path = 2", &every_3d)
         ),
         listed(
             "skinned_mesh_deform shadow terrain_shadow reflection_probes light_clusters opaque_compaction gbuffer
@@ -421,7 +421,7 @@ fn a_renderer_naming_every_feature_draws_each_at_its_event() {
         "ui_overlay",
     ];
     assert_eq!(
-        applied(&MIXED_FULL, &naming("AcaciaRenderer2DAsset", "", &every_2d)),
+        applied(&MIXED_FULL, &naming("acacia.render.renderer2d", "", &every_2d)),
         listed(
             "skinned_mesh_deform shadow terrain_shadow reflection_probes light_clusters opaque_compaction gbuffer
              phase1_depth_copy hiz_build gbuffer_phase2 depth_normal_prepass(off) terrain_gbuffer deferred_lighting
@@ -434,7 +434,7 @@ fn a_renderer_naming_every_feature_draws_each_at_its_event() {
     assert_eq!(
         applied(
             &["acacia-rendering2d", "acacia-post", "acacia-ui"],
-            &naming("AcaciaRenderer2DAsset", "", &every_2d)
+            &naming("acacia.render.renderer2d", "", &every_2d)
         ),
         listed(
             "sprites bloom color_grading tonemap ui_world_space world_text ui_screen_camera anti_aliasing composite

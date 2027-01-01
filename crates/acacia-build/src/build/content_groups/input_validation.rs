@@ -35,9 +35,7 @@ pub(super) fn validate_input_assets(
         .registry()
         .all_entries()
         .iter()
-        .filter(|entry| {
-            !excluded.contains(&entry.id()) && entry.type_name().rsplit('.').next() == Some(INPUT_ACTION_MAP_ASSET_TYPE)
-        })
+        .filter(|entry| !excluded.contains(&entry.id()) && entry.type_name() == INPUT_ACTION_MAP_ASSET_TYPE)
         .collect::<Vec<_>>();
     assets.sort_by(|left, right| left.path().cmp(right.path()));
     for entry in assets {

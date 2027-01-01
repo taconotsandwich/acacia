@@ -16,7 +16,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
     [Fact]
     public void EndingGameplaySessionReleasesCachedEngineSettings()
     {
-        Load("type = \"AudioMixerSettingsAsset\"\nbuffer_size = 128\noutput_mode = \"manual\"");
+        Load("type = \"acacia.audio.audiomixersettings\"\nbuffer_size = 128\noutput_mode = \"manual\"");
         Assert.Equal(128, ProjectSettings.Get<AudioMixerSettingsAsset>().BufferSize);
         GameplayAssemblyLoader.Shutdown();
         Assert.Null(DataBridge.GetCached(Id));
@@ -29,7 +29,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
     {
         Load(
             """
-            type = "AudioMixerSettingsAsset"
+            type = "acacia.audio.audiomixersettings"
 
             [[retired_buses]]
             id = 2
@@ -49,7 +49,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
     {
         Load(
             """
-            type = "AudioMixerSettingsAsset"
+            type = "acacia.audio.audiomixersettings"
             sample_rate = 44100
             buffer_size = 256
             physical_voices = 2
@@ -94,7 +94,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
     {
         Load(
             """
-            type = "AudioMixerSettingsAsset"
+            type = "acacia.audio.audiomixersettings"
             output_backend = "alsa"
             """
         );
@@ -104,7 +104,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
                 Id,
                 TestDataPayload.Encode(
                     """
-                    type = "AudioMixerSettingsAsset"
+                    type = "acacia.audio.audiomixersettings"
                     output_backend = "missing"
                     """
                 )
@@ -123,7 +123,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
     [InlineData("output_mode = \"unknown\"", "output_mode")]
     public void InvalidAuthoredValuesDoNotEnterTheCache(string fields, string path)
     {
-        byte[] payload = TestDataPayload.Encode("type = \"AudioMixerSettingsAsset\"\n" + fields);
+        byte[] payload = TestDataPayload.Encode("type = \"acacia.audio.audiomixersettings\"\n" + fields);
         Assert.Equal(path, Assert.Throws<TreeValueException>(() => DataBridge.CacheDataAsset(Id, payload)).Path);
         Assert.Null(DataBridge.GetCached(Id));
     }
@@ -136,7 +136,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
     {
         Load(
             """
-            type = "AudioMixerSettingsAsset"
+            type = "acacia.audio.audiomixersettings"
             [master]
             volume_db = -3.0
             [[master.effects]]
@@ -217,7 +217,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
     {
         Load(
             """
-            type = "AudioMixerSettingsAsset"
+            type = "acacia.audio.audiomixersettings"
             buses = []
             output_device = "   "
             """
@@ -232,7 +232,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
     {
         Load(
             """
-            type = "AudioMixerSettingsAsset"
+            type = "acacia.audio.audiomixersettings"
             [[master.effects]]
             type = "MultibandDynamics"
             low_crossover_hz = 200.0
@@ -269,7 +269,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
     {
         Load(
             """
-            type = "AudioMixerSettingsAsset"
+            type = "acacia.audio.audiomixersettings"
             [[master.effects]]
             type = "MultibandDynamics"
             top_crossover_hz = 7000.0
@@ -306,7 +306,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
     {
         Load(
             """
-            type = "AudioMixerSettingsAsset"
+            type = "acacia.audio.audiomixersettings"
             [[master.effects]]
             type = "MultibandDynamics"
             [master.effects.top_band]
@@ -324,7 +324,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
     {
         Load(
             """
-            type = "AudioMixerSettingsAsset"
+            type = "acacia.audio.audiomixersettings"
             [[master.effects]]
             type = "MultibandDynamics"
             low_crossover_hz = 200.0
@@ -342,7 +342,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
     {
         Load(
             """
-            type = "AudioMixerSettingsAsset"
+            type = "acacia.audio.audiomixersettings"
             [[master.effects]]
             type = "Harmonizer"
             voice_1_semitones = 7.0
@@ -372,7 +372,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
     {
         Load(
             """
-            type = "AudioMixerSettingsAsset"
+            type = "acacia.audio.audiomixersettings"
             [[master.effects]]
             type = "Eq"
             sub_frequency = 45.0
@@ -417,7 +417,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
     {
         Load(
             """
-            type = "AudioMixerSettingsAsset"
+            type = "acacia.audio.audiomixersettings"
             [master]
             volume_db = -4.0
             """
@@ -425,7 +425,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
         var settings = ProjectSettings.Get<AudioMixerSettingsAsset>();
         var master = settings.Master;
         byte[] payload = TestDataPayload.Encode(
-            "type = \"AudioMixerSettingsAsset\"\n[[master.effects]]\n" + effectFields
+            "type = \"acacia.audio.audiomixersettings\"\n[[master.effects]]\n" + effectFields
         );
         Assert.Throws<TreeValueException>(() => DataBridge.ReloadCachedDataAsset(Id, payload));
         Assert.Same(master, settings.Master);
@@ -437,7 +437,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
     {
         Load(
             """
-            type = "AudioMixerSettingsAsset"
+            type = "acacia.audio.audiomixersettings"
             [master]
             volume_db = -3.0
             [[master.effects]]

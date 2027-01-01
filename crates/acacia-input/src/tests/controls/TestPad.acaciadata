@@ -1,4 +1,4 @@
-type = "InputDeviceLayoutAsset"
+type = "acacia.input.inputdevicelayout"
 name = "TestPad"
 extends = "Gamepad"
 controls = [{ name = "Paddle", value = "button" }]

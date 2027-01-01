@@ -90,7 +90,7 @@ impl InputSettings {
 
 impl SettingsProvider for InputSettings {
     const KEY: &'static str = "input";
-    const TYPE_NAME: Option<&'static str> = Some("InputSettingsAsset");
+    const TYPE_NAME: Option<&'static str> = Some("acacia.input.inputsettings");
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         let mut fields = table.clone();
         let table_order = fields.remove(acacia_app::settings::SETTINGS_TABLE_ORDER_KEY);

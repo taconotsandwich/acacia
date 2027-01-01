@@ -88,7 +88,7 @@ public sealed class ContactShadowOverrideTests
 
             var badAsset = Assert.Throws<InvalidOperationException>(() =>
                 ZoneOverrideRuntimeTests.LoadProfile(
-                    TestDataPayload.Encode("type = \"AcaciaContactShadowFeatureAsset\"")
+                    TestDataPayload.Encode("type = \"acacia.render3d.contactshadowfeature\"")
                 )
             );
             Assert.Contains("InvalidValue", badAsset.Message);

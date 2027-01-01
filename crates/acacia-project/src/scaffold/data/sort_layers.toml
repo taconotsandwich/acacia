@@ -1,2 +1,2 @@
-type = "SortLayerSettingsAsset"
+type = "acacia.render.sortlayersettings"
 layers = ["Default", "UI"]

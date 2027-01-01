@@ -73,7 +73,7 @@ impl Resource for PhysicsSettings2D {}
 
 impl SettingsProvider for PhysicsSettings2D {
     const KEY: &'static str = "physics2d";
-    const TYPE_NAME: Option<&'static str> = Some("PhysicsSettings2DAsset");
+    const TYPE_NAME: Option<&'static str> = Some("acacia.physics2d.physicssettings2d");
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         load_config_from_table(table, Self::validate)

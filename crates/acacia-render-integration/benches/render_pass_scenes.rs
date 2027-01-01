@@ -283,7 +283,7 @@ pub(crate) fn configure_shadows(app: &mut App, gpu: &GpuDevice, config: ShadowCo
 /// Apply an authored 3D renderer naming `path` and turning on `feature`.
 fn author(app: &mut App, path: i64, feature: &str) {
     let config = AcaciaRendererConfig {
-        asset_type: Some("AcaciaRenderer3DAsset".into()),
+        asset_type: Some("acacia.render.renderer3d".into()),
         rendering_path: Some(path),
         settings: Default::default(),
         features: vec![AcaciaRenderFeatureConfig {

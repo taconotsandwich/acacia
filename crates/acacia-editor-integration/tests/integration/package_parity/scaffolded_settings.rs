@@ -21,16 +21,16 @@ const PACKAGES: &[&str] = &[
 /// The settings files a project with [`PACKAGES`] starts with that a game
 /// loads, and the C# class that reads each one.
 const CLASSES: [(&str, &str); 10] = [
-    ("audio_mixer", "AudioMixerSettingsAsset"),
-    ("collision", "CollisionSettingsAsset"),
-    ("input", "InputSettingsAsset"),
-    ("physics2d", "PhysicsSettings2DAsset"),
-    ("physics3d", "PhysicsSettings3DAsset"),
-    ("player", "PlayerSettingsAsset"),
-    ("render_layers", "RenderLayerSettingsAsset"),
-    ("render_pipeline", "AcaciaRenderPipelineAsset"),
-    ("sort_layers", "SortLayerSettingsAsset"),
-    ("tags", "TagSettingsAsset"),
+    ("audio_mixer", "acacia.audio.audiomixersettings"),
+    ("collision", "acacia.app.collisionsettings"),
+    ("input", "acacia.input.inputsettings"),
+    ("physics2d", "acacia.physics2d.physicssettings2d"),
+    ("physics3d", "acacia.physics3d.physicssettings3d"),
+    ("player", "acacia.app.playersettings"),
+    ("render_layers", "acacia.app.renderlayersettings"),
+    ("render_pipeline", "acacia.render.renderpipeline"),
+    ("sort_layers", "acacia.render.sortlayersettings"),
+    ("tags", "acacia.app.tagsettings"),
 ];
 
 thread_local! {

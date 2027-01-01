@@ -1,4 +1,4 @@
-type = "InputDeviceLayoutAsset"
+type = "acacia.input.inputdevicelayout"
 # A gyroscope: the device's angular velocity about each axis, in radians per
 # second.
 name = "Gyroscope"

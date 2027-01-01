@@ -1,24 +1,18 @@
-use crate::{CameraSourceKind, RenderTargetSettings};
+use crate::{AcaciaRenderer2DId, AcaciaRenderer3DId, CameraSourceKind, RenderTargetSettings};
 
 use super::{
     AcaciaRendererConfig, DepthRenderTargetFormat, HdrRenderTargetFormat, LdrRenderTargetFormat, RenderConfigError,
     RenderTargetConfig,
 };
 
-const RENDERER_3D_ASSET_TYPE: &str = "AcaciaRenderer3DAsset";
-const RENDERER_2D_ASSET_TYPE: &str = "AcaciaRenderer2DAsset";
+/// The class every renderer asset extends. No file stores it.
 const ABSTRACT_RENDERER_ASSET_TYPE: &str = "AcaciaRendererAsset";
 
-fn short_asset_type(asset_type: &str) -> &str {
-    asset_type.rsplit('.').next().unwrap_or(asset_type)
-}
-
-pub fn validate_renderer_asset_type(config: &AcaciaRendererConfig) -> Result<(), RenderConfigError> {
-    let Some(asset_type) = config.asset_type.as_deref() else {
-        return Ok(());
-    };
-    match short_asset_type(asset_type) {
-        RENDERER_3D_ASSET_TYPE | RENDERER_2D_ASSET_TYPE => Ok(()),
+/// The camera kind whose cameras draw with a renderer asset of `asset_type`.
+pub(super) fn renderer_asset_kind(asset_type: &str) -> Result<CameraSourceKind, RenderConfigError> {
+    match asset_type {
+        AcaciaRenderer3DId::ASSET_TYPE => Ok(CameraSourceKind::Camera3D),
+        AcaciaRenderer2DId::ASSET_TYPE => Ok(CameraSourceKind::Camera2D),
         ABSTRACT_RENDERER_ASSET_TYPE => Err(RenderConfigError::AbstractRendererAssetType),
         other => Err(RenderConfigError::UnsupportedRendererAssetType {
             asset_type: other.to_owned(),
@@ -26,9 +20,24 @@ pub fn validate_renderer_asset_type(config: &AcaciaRendererConfig) -> Result<(),
     }
 }
 
+/// The type of the renderer assets cameras of `kind` draw with.
+pub(super) fn renderer_asset_type(kind: CameraSourceKind) -> &'static str {
+    match kind {
+        CameraSourceKind::Camera3D => AcaciaRenderer3DId::ASSET_TYPE,
+        CameraSourceKind::Camera2D => AcaciaRenderer2DId::ASSET_TYPE,
+    }
+}
+
+pub fn validate_renderer_asset_type(config: &AcaciaRendererConfig) -> Result<(), RenderConfigError> {
+    config
+        .asset_type
+        .as_deref()
+        .map_or(Ok(()), |asset_type| renderer_asset_kind(asset_type).map(|_| ()))
+}
+
 #[must_use]
 pub fn is_2d_renderer_config(config: &AcaciaRendererConfig) -> bool {
-    config.asset_type.as_deref().map(short_asset_type) == Some(RENDERER_2D_ASSET_TYPE)
+    config.asset_type.as_deref() == Some(AcaciaRenderer2DId::ASSET_TYPE)
 }
 
 /// The camera kind whose cameras draw with a renderer of `config`.

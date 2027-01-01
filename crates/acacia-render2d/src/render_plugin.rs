@@ -90,14 +90,14 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     // the sprites the 3D cameras see draw in their own feature.
     let sprites = RenderFeatureDescriptor::from_feature(
         &AcaciaSpritesFeature::camera_2d_layer("ldr"),
-        "AcaciaSpritesFeatureAsset",
+        "acacia.render2d.spritesfeature",
     )
     .with_kinds(&[CameraSourceKind::Camera2D]);
     registry.register(sprites, |_kind| {
         Ok(Box::new(AcaciaSpritesFeature::camera_2d_layer("ldr")))
     });
     let world_sprites =
-        RenderFeatureDescriptor::from_feature(&AcaciaWorldSpritesFeature, "AcaciaWorldSpritesFeatureAsset")
+        RenderFeatureDescriptor::from_feature(&AcaciaWorldSpritesFeature, "acacia.render2d.worldspritesfeature")
             .with_kinds(&[CameraSourceKind::Camera3D]);
     registry.register(world_sprites, |kind| {
         if kind != CameraSourceKind::Camera3D {

@@ -1,4 +1,4 @@
-type = "InputSettingsAsset"
+type = "acacia.input.inputsettings"
 log_capacity = 120
 
 [input.schemes.KeyboardMouse]

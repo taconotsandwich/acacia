@@ -250,12 +250,12 @@ macro_rules! camera_renderer_id {
 camera_renderer_id!(
     /// The 3D renderer a `Camera3D` draws with.
     AcaciaRenderer3DId,
-    "AcaciaRenderer3DAsset"
+    "acacia.render.renderer3d"
 );
 camera_renderer_id!(
     /// The 2D renderer a `Camera2D` draws with.
     AcaciaRenderer2DId,
-    "AcaciaRenderer2DAsset"
+    "acacia.render.renderer2d"
 );
 
 /// A camera's clear colour authors as four scalars suffixed `R`, `G`, `B` and

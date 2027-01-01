@@ -96,7 +96,8 @@ fn nested_input_asset_tables_refuse_unknown_keys() {
 #[test]
 fn input_asset_envelope_and_generator_namespace_are_accepted() {
     InputConfig::from_asset_toml(
-        "type = \"InputActionMapAsset\"\nnamespace = \"Demo.Input\"\n[maps.Gameplay.actions.Jump]\ntype = \"Button\"\n",
+        "type = \"acacia.input.inputactionmap\"\nnamespace = \"Demo.Input\"\n\
+         [maps.Gameplay.actions.Jump]\ntype = \"Button\"\n",
     )
     .unwrap();
 }

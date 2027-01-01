@@ -1,2 +1,2 @@
-type = "RenderLayerSettingsAsset"
+type = "acacia.app.renderlayersettings"
 layer_names = "Default,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"

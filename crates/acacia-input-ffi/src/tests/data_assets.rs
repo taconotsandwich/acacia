@@ -69,7 +69,7 @@ unsafe extern "C" fn test_reload_input(
 fn input_asset_payload(map: &str, map_key: &str, action_key: &str) -> Vec<u8> {
     bake(&format!(
         r#"
-type = "InputActionMapAsset"
+type = "acacia.input.inputactionmap"
 [maps.{map}]
 id = "{map_key}"
 [maps.{map}.actions.Use]
@@ -98,7 +98,7 @@ fn duplicate_action_key_across_assets_is_a_config_error_before_managed_load() {
     let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_for_test();
     let mut world = acacia_ecs::World::new();
-    install_test_data_bridge(&mut world, &["InputActionMapAsset"]);
+    install_test_data_bridge(&mut world, &["acacia.input.inputactionmap"]);
     let first = input_asset_payload("Gameplay", "gameplay", "shared-action");
     let duplicate = input_asset_payload("Menu", "menu", "shared-action");
     assert_eq!(dispatch_input_asset(&mut world, "first", &first, false), StatusCode::Ok);
@@ -115,7 +115,7 @@ fn duplicate_map_key_across_assets_is_a_config_error_before_managed_reload() {
     let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_for_test();
     let mut world = acacia_ecs::World::new();
-    install_test_data_bridge(&mut world, &["InputActionMapAsset"]);
+    install_test_data_bridge(&mut world, &["acacia.input.inputactionmap"]);
     world.resource_mut::<DataDispatcher>().reload = Some(test_reload_input);
     let first = input_asset_payload("Gameplay", "shared-map", "first-action");
     let second = input_asset_payload("Menu", "menu", "second-action");
@@ -147,7 +147,7 @@ fn replacing_one_asset_removes_only_its_old_maps() {
     for reload in [false, true] {
         reset_for_test();
         let mut world = acacia_ecs::World::new();
-        install_test_data_bridge(&mut world, &["InputActionMapAsset"]);
+        install_test_data_bridge(&mut world, &["acacia.input.inputactionmap"]);
         world.resource_mut::<DataDispatcher>().reload = Some(test_reload_input);
         let first = input_asset_payload("Gameplay", "gameplay", "first-action");
         let second = input_asset_payload("Menu", "menu", "second-action");
@@ -184,7 +184,7 @@ fn failed_managed_load_keeps_native_maps_and_cached_payload_unchanged() {
     let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_for_test();
     let mut world = acacia_ecs::World::new();
-    install_test_data_bridge(&mut world, &["InputActionMapAsset"]);
+    install_test_data_bridge(&mut world, &["acacia.input.inputactionmap"]);
     let first = input_asset_payload("Gameplay", "gameplay", "first-action");
     let replacement = input_asset_payload("Movement", "gameplay", "first-action");
     assert_eq!(dispatch_input_asset(&mut world, "first", &first, false), StatusCode::Ok);
@@ -206,7 +206,7 @@ fn evicting_an_asset_frees_only_its_owned_map_identities() {
     let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_for_test();
     let mut world = acacia_ecs::World::new();
-    install_test_data_bridge(&mut world, &["InputActionMapAsset"]);
+    install_test_data_bridge(&mut world, &["acacia.input.inputactionmap"]);
     let first = input_asset_payload("Gameplay", "gameplay", "first-action");
     let second = input_asset_payload("Menu", "menu", "second-action");
     assert_eq!(dispatch_input_asset(&mut world, "first", &first, false), StatusCode::Ok);
@@ -243,7 +243,7 @@ fn failed_managed_eviction_keeps_owned_maps_and_cached_payload() {
     let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_for_test();
     let mut world = acacia_ecs::World::new();
-    install_test_data_bridge(&mut world, &["InputActionMapAsset"]);
+    install_test_data_bridge(&mut world, &["acacia.input.inputactionmap"]);
     let payload = input_asset_payload("Gameplay", "gameplay", "first-action");
     assert_eq!(
         dispatch_input_asset(&mut world, "first", &payload, false),

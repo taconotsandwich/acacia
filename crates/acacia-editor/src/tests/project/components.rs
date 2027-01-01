@@ -107,10 +107,10 @@ fn create_data_asset_seeds_the_defaults_of_a_built_in_engine_type() {
     let project_dir = temp.path().join("sample-project");
 
     let (_, (relative_path, _id)) =
-        create_data_asset(&service, &mut state, "AcaciaRenderer3DAsset", "Renderer").unwrap();
+        create_data_asset(&service, &mut state, "acacia.render.renderer3d", "Renderer").unwrap();
 
     let body = std::fs::read_to_string(project_dir.join(&relative_path)).unwrap();
-    assert!(body.starts_with("type = \"AcaciaRenderer3DAsset\"\n"));
+    assert!(body.starts_with("type = \"acacia.render.renderer3d\"\n"));
     // The engine's default path, deferred, rather than the zero, forward.
     assert!(body.contains("rendering_path = 2\n"));
 }
@@ -365,14 +365,14 @@ fn set_project_setting_creates_typed_settings_file() {
                 fields: vec![field(
                     "default_camera3d_renderer",
                     SettingsFieldType::AssetRef {
-                        asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+                        asset_type: Some("acacia.render.renderer3d".to_string()),
                     },
                     None,
                 )],
             }],
         },
     )
-    .with_type_name("AcaciaRenderPipelineAsset");
+    .with_type_name("acacia.render.renderpipeline");
     state.set_settings_categories(vec![graphics]);
 
     let path = settings_path(temp.path(), "render_pipeline");
@@ -388,7 +388,7 @@ fn set_project_setting_creates_typed_settings_file() {
     let document = toml::from_str::<acacia_binary::Table>(&text).unwrap();
     assert_eq!(
         document.get("type").and_then(acacia_binary::Value::as_str),
-        Some("AcaciaRenderPipelineAsset")
+        Some("acacia.render.renderpipeline")
     );
     assert_eq!(
         document

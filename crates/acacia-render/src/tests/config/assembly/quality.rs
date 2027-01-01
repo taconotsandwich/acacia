@@ -63,8 +63,8 @@ fn default_3d(world: &World) -> AssetReferenceResolution {
 
 #[test]
 fn a_project_without_levels_assembles_as_before_and_keeps_its_render_target() {
-    let main = baked("main-3d", "AcaciaRenderer3DAsset", &["acacia::bloom"]);
-    let other = baked("other-3d", "AcaciaRenderer3DAsset", &["acacia::tonemap"]);
+    let main = baked("main-3d", "acacia.render.renderer3d", &["acacia::bloom"]);
+    let other = baked("other-3d", "acacia.render.renderer3d", &["acacia::tonemap"]);
     let manifest = manifest(&[&main, &other], Some(&main), None);
     let target = RenderTargetSettings {
         sample_count: 2,
@@ -101,9 +101,9 @@ fn a_project_without_levels_assembles_as_before_and_keeps_its_render_target() {
 
 #[test]
 fn a_level_replaces_only_the_defaults_and_render_target_values_it_sets() {
-    let high = baked("high-3d", "AcaciaRenderer3DAsset", &["acacia::bloom"]);
-    let low = baked("low-3d", "AcaciaRenderer3DAsset", &["acacia::tonemap"]);
-    let sprites = baked("sprites-2d", "AcaciaRenderer2DAsset", &["acacia::ssr"]);
+    let high = baked("high-3d", "acacia.render.renderer3d", &["acacia::bloom"]);
+    let low = baked("low-3d", "acacia.render.renderer3d", &["acacia::tonemap"]);
+    let sprites = baked("sprites-2d", "acacia.render.renderer2d", &["acacia::ssr"]);
     let mut world = world_with_live_renderer();
     // The built-in 2D renderer hosts the 2D default through its sprites,
     // the feature that serves Camera2D alone.
@@ -158,11 +158,11 @@ fn a_level_replaces_only_the_defaults_and_render_target_values_it_sets() {
 
 #[test]
 fn automatic_selection_takes_the_last_level_the_device_meets_else_the_settings_own() {
-    let base = baked("base-3d", "AcaciaRenderer3DAsset", &[]);
+    let base = baked("base-3d", "acacia.render.renderer3d", &[]);
     let levels = [
-        baked("any-device-3d", "AcaciaRenderer3DAsset", &[]),
-        baked("cube-arrays-3d", "AcaciaRenderer3DAsset", &[]),
-        baked("multiview-3d", "AcaciaRenderer3DAsset", &[]),
+        baked("any-device-3d", "acacia.render.renderer3d", &[]),
+        baked("cube-arrays-3d", "acacia.render.renderer3d", &[]),
+        baked("multiview-3d", "acacia.render.renderer3d", &[]),
     ];
     let manifest = RendererManifest {
         quality_levels: levels.iter().map(|renderer| level(&[renderer], &[])).collect(),
@@ -231,9 +231,9 @@ fn automatic_selection_takes_the_last_level_the_device_meets_else_the_settings_o
 
 #[test]
 fn unsetting_a_level_returns_to_the_automatic_choice_at_the_next_frame() {
-    let base = baked("base-3d", "AcaciaRenderer3DAsset", &["acacia::bloom"]);
-    let low = baked("low-3d", "AcaciaRenderer3DAsset", &["acacia::tonemap"]);
-    let high = baked("high-3d", "AcaciaRenderer3DAsset", &["acacia::ssr"]);
+    let base = baked("base-3d", "acacia.render.renderer3d", &["acacia::bloom"]);
+    let low = baked("low-3d", "acacia.render.renderer3d", &["acacia::tonemap"]);
+    let high = baked("high-3d", "acacia.render.renderer3d", &["acacia::ssr"]);
     let manifest = RendererManifest {
         quality_levels: vec![level(&[&low], &[]), level(&[&high], &[])],
         ..manifest(&[&base, &low, &high], Some(&base), None)
@@ -275,8 +275,8 @@ fn unsetting_a_level_returns_to_the_automatic_choice_at_the_next_frame() {
 
 #[test]
 fn switching_assembles_again_at_the_start_of_the_next_frame_once() {
-    let high = baked("high-3d", "AcaciaRenderer3DAsset", &["acacia::bloom"]);
-    let low = baked("low-3d", "AcaciaRenderer3DAsset", &["acacia::tonemap"]);
+    let high = baked("high-3d", "acacia.render.renderer3d", &["acacia::bloom"]);
+    let low = baked("low-3d", "acacia.render.renderer3d", &["acacia::tonemap"]);
     let manifest = RendererManifest {
         quality_levels: vec![level(&[&low], &[]), level(&[], &[])],
         ..manifest(&[&high, &low], Some(&high), None)
@@ -357,7 +357,7 @@ fn switching_assembles_again_at_the_start_of_the_next_frame_once() {
 
 #[test]
 fn a_level_the_renderers_do_not_have_cannot_be_set() {
-    let main = baked("main-3d", "AcaciaRenderer3DAsset", &[]);
+    let main = baked("main-3d", "acacia.render.renderer3d", &[]);
     let manifest = RendererManifest {
         quality_levels: vec![BakedQualityLevel::default()],
         ..manifest(&[&main], Some(&main), None)
@@ -387,8 +387,8 @@ fn a_level_the_renderers_do_not_have_cannot_be_set() {
 
 #[test]
 fn a_failed_switch_keeps_the_renderers_at_their_level() {
-    let high = baked("high-3d", "AcaciaRenderer3DAsset", &["acacia::bloom"]);
-    let low = baked("low-3d", "AcaciaRenderer3DAsset", &["acacia::tonemap"]);
+    let high = baked("high-3d", "acacia.render.renderer3d", &["acacia::bloom"]);
+    let low = baked("low-3d", "acacia.render.renderer3d", &["acacia::tonemap"]);
     let manifest = RendererManifest {
         quality_levels: vec![level(&[&low], &[]), level(&[], &[])],
         ..manifest(&[&high, &low], Some(&high), None)
@@ -420,9 +420,9 @@ fn a_failed_switch_keeps_the_renderers_at_their_level() {
 
 #[test]
 fn a_level_draws_each_renderer_it_substitutes_with_its_substitute() {
-    let main = baked("main-3d", "AcaciaRenderer3DAsset", &["acacia::bloom"]);
-    let water = baked("water-3d", "AcaciaRenderer3DAsset", &["acacia::ssr"]);
-    let plain = baked("plain-3d", "AcaciaRenderer3DAsset", &["acacia::tonemap"]);
+    let main = baked("main-3d", "acacia.render.renderer3d", &["acacia::bloom"]);
+    let water = baked("water-3d", "acacia.render.renderer3d", &["acacia::ssr"]);
+    let plain = baked("plain-3d", "acacia.render.renderer3d", &["acacia::tonemap"]);
     let assembled = |substitutions: &[(&BakedRenderer, &BakedRenderer)]| {
         let mut world = world_with_live_renderer();
         let manifest = RendererManifest {
@@ -460,8 +460,8 @@ fn a_level_draws_each_renderer_it_substitutes_with_its_substitute() {
 
 #[test]
 fn a_substitute_of_another_kind_is_an_error_that_changes_nothing() {
-    let main = baked("main-3d", "AcaciaRenderer3DAsset", &["acacia::bloom"]);
-    let sprites = baked("sprites-2d", "AcaciaRenderer2DAsset", &[]);
+    let main = baked("main-3d", "acacia.render.renderer3d", &["acacia::bloom"]);
+    let sprites = baked("sprites-2d", "acacia.render.renderer2d", &[]);
     let manifest = RendererManifest {
         quality_levels: vec![level(&[], &[(&main, &sprites)])],
         ..manifest(&[&main, &sprites], Some(&main), None)

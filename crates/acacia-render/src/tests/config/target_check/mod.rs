@@ -96,12 +96,12 @@ fn each_feature_the_device_cannot_draw_is_reported_once() {
     let manifest = manifest(vec![
         renderer(
             "forward",
-            "AcaciaRenderer3DAsset",
+            "acacia.render.renderer3d",
             Some(0),
             &["test::plain", "test::indirect"],
         ),
-        renderer("deferred", "AcaciaRenderer3DAsset", None, &["test::indirect"]),
-        renderer("sprites", "AcaciaRenderer2DAsset", None, &["test::indirect"]),
+        renderer("deferred", "acacia.render.renderer3d", None, &["test::indirect"]),
+        renderer("sprites", "acacia.render.renderer2d", None, &["test::indirect"]),
     ]);
 
     let floor = check_renderers_on(&manifest, &registry, &device(GraphicsFeatures::empty())).unwrap();
@@ -120,7 +120,7 @@ fn each_feature_the_device_cannot_draw_is_reported_once() {
 fn a_feature_no_package_constructs_is_left_unchecked() {
     let manifest = manifest(vec![renderer(
         "forward",
-        "AcaciaRenderer3DAsset",
+        "acacia.render.renderer3d",
         Some(0),
         &["test::elsewhere"],
     )]);
@@ -134,8 +134,8 @@ fn a_feature_no_package_constructs_is_left_unchecked() {
 fn dropping_a_feature_the_rendering_path_cannot_draw_without_is_an_error() {
     let required = RenderingPaths::only(RenderingPath::Deferred);
     let registry = registry(&[("test::gbuffer", GraphicsFeatures::MULTI_DRAW_INDIRECT, required)]);
-    let deferred = renderer("deferred", "AcaciaRenderer3DAsset", None, &["test::gbuffer"]);
-    let forward = renderer("forward", "AcaciaRenderer3DAsset", Some(0), &["test::gbuffer"]);
+    let deferred = renderer("deferred", "acacia.render.renderer3d", None, &["test::gbuffer"]);
+    let forward = renderer("forward", "acacia.render.renderer3d", Some(0), &["test::gbuffer"]);
     let floor = device(GraphicsFeatures::empty());
 
     let error = check_renderers_on(&manifest(vec![deferred.clone()]), &registry, &floor).unwrap_err();
@@ -174,7 +174,7 @@ fn the_webgpu_floor_reports_what_core_webgpu_lacks() {
     ]);
     let manifest = manifest(vec![renderer(
         "forward",
-        "AcaciaRenderer3DAsset",
+        "acacia.render.renderer3d",
         Some(0),
         &["test::indirect", "test::f16"],
     )]);

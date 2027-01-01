@@ -11,7 +11,7 @@ public partial class ProjectSettingsTests
         DataBridge.ClearCache();
         LoadDataAsset(
             "settings://render_pipeline",
-            "type = \"AcaciaRenderPipelineAsset\"\ncolor_vision_deficiency = 1\ncolor_vision_mode = 2\n"
+            "type = \"acacia.render.renderpipeline\"\ncolor_vision_deficiency = 1\ncolor_vision_mode = 2\n"
                 + "color_vision_strength = 0.5"
         );
 

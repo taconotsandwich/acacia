@@ -57,8 +57,8 @@ impl Layouts {
     /// Adds one layout file.
     pub(crate) fn add(&mut self, source: &str) -> Result<(), String> {
         let file: toml::Table = source.parse().map_err(|error| format!("not a layout file: {error}"))?;
-        if file.get("type").and_then(toml::Value::as_str) != Some("InputDeviceLayoutAsset") {
-            return Err("expected type = \"InputDeviceLayoutAsset\"".into());
+        if file.get("type").and_then(toml::Value::as_str) != Some("acacia.input.inputdevicelayout") {
+            return Err("expected type = \"acacia.input.inputdevicelayout\"".into());
         }
         let name = file
             .get("name")

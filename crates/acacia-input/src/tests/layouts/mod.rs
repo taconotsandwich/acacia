@@ -4,7 +4,7 @@ use crate::layout::{LayoutError, LayoutFile, LayoutValue};
 use crate::raw::KEY_NAMES;
 
 const DUALSENSE: &str = r#"
-type = "InputDeviceLayoutAsset"
+type = "acacia.input.inputdevicelayout"
 name = "DualSense"
 extends = "Gamepad"
 
@@ -110,7 +110,7 @@ fn unknown_base_and_redeclared_control_are_load_errors() {
         }
     );
     let redeclared = LayoutFile::parse(
-        "type = \"InputDeviceLayoutAsset\"\nname = \"Pad\"\nextends = \"Gamepad\"\n\
+        "type = \"acacia.input.inputdevicelayout\"\nname = \"Pad\"\nextends = \"Gamepad\"\n\
          controls = [{ name = \"South\", value = \"button\" }]\n",
     )
     .unwrap();
@@ -128,7 +128,7 @@ fn layout_sources_require_the_canonical_asset_type() {
     let body = "name = \"ProviderPad\"\ncontrols = [{ name = \"Paddle\", value = \"button\" }]\n";
     assert!(LayoutFile::parse(body).is_err());
     assert!(LayoutFile::parse(&format!("type = \"OtherAsset\"\n{body}")).is_err());
-    let layout = LayoutFile::parse(&format!("type = \"InputDeviceLayoutAsset\"\n{body}")).unwrap();
+    let layout = LayoutFile::parse(&format!("type = \"acacia.input.inputdevicelayout\"\n{body}")).unwrap();
     assert_eq!(layout.name, "ProviderPad");
     assert_eq!(layout.controls[0].name, "Paddle");
 }

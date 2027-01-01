@@ -68,7 +68,6 @@ public class AssetCatalogTypeIdentityTests
                 && !type.IsAbstract
                 && !type.ContainsGenericParameters
                 && typeof(Asset).IsAssignableFrom(type)
-                && !typeof(AcaciaDataAsset).IsAssignableFrom(type)
                 && !annotated.Contains(type)
             );
         Assert.Empty(unannotated);

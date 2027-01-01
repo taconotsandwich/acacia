@@ -1,3 +1,3 @@
-type = "PlayerSettingsAsset"
+type = "acacia.app.playersettings"
 default_width = 321
 default_height = 241

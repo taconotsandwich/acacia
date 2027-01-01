@@ -7,7 +7,7 @@ fn typed_layout_assets_declare_controls_for_generated_handles() {
     assert!(layouts.add(body).is_err());
     assert!(layouts.add(&format!("type = \"OtherAsset\"\n{body}")).is_err());
     layouts
-        .add(&format!("type = \"InputDeviceLayoutAsset\"\n{body}"))
+        .add(&format!("type = \"acacia.input.inputdevicelayout\"\n{body}"))
         .unwrap();
     assert!(layouts.declares("ProviderPad/Paddle"));
 }

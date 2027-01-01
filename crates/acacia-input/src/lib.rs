@@ -134,7 +134,7 @@ pub mod __private {
 
 /// The catalog type name of an input action map asset: the `type` header of an
 /// `.acaciadata` file whose maps `InputState::prepare_asset_maps` merges.
-pub const INPUT_ACTION_MAP_ASSET_TYPE: &str = "InputActionMapAsset";
+pub const INPUT_ACTION_MAP_ASSET_TYPE: &str = "acacia.input.inputactionmap";
 
 #[cfg(test)]
 #[path = "tests/asset_type.rs"]

@@ -143,7 +143,7 @@ fn every_renderer_skips_a_custom_tag_and_the_build_reports_it_undrawn() {
             acacia_loader::BakedRenderer {
                 id: baked,
                 pipeline: crate::AcaciaRendererConfig {
-                    asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+                    asset_type: Some("acacia.render.renderer3d".to_string()),
                     rendering_path: None,
                     settings: acacia_binary::Table::new(),
                     features: Vec::new(),
@@ -239,7 +239,7 @@ fn baked_renderer_drawn_pass_tags_satisfy_custom_tags_and_clear_undrawn() {
         renderers: vec![acacia_loader::BakedRenderer {
             id: baked,
             pipeline: crate::AcaciaRendererConfig {
-                asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+                asset_type: Some("acacia.render.renderer3d".to_string()),
                 rendering_path: None,
                 settings: acacia_binary::Table::new(),
                 features: Vec::new(),
@@ -275,7 +275,7 @@ fn feature_descriptor_and_registry_drawn_pass_tags_suppress_diagnostics() {
         renderers: vec![acacia_loader::BakedRenderer {
             id: baked,
             pipeline: crate::AcaciaRendererConfig {
-                asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+                asset_type: Some("acacia.render.renderer3d".to_string()),
                 rendering_path: None,
                 settings: acacia_binary::Table::new(),
                 features: vec![

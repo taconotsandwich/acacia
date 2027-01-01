@@ -53,7 +53,7 @@ fn applying_a_renderer_with_shadows_rebuilds_the_material_pipelines() {
     app.world.insert_resource(RenderTargetSettings::default());
     assert!(app.world.get_resource::<UnlitPipelineRes>().is_none());
 
-    let config = br#"type = "AcaciaRenderer3DAsset"
+    let config = br#"type = "acacia.render.renderer3d"
 
 [[features]]
 id = "acacia::shadow"

@@ -99,7 +99,7 @@ path = "Keyboard/KeyW"
     public void UnknownFieldTypeIsABuildError() =>
         AssertInputAssetError(
             """
-type = "InputActionMapAsset"
+type = "acacia.input.inputactionmap"
 [valueTypes.Motion]
 fields = [{ name = "Amount", type = "UnknownField" }]
 [maps.Gameplay.actions.Move]
@@ -117,7 +117,7 @@ value = "Motion"
             new InMemoryAdditionalText(
                 "/provider/assets/SpecialPad.acaciadata",
                 """
-type = "InputDeviceLayoutAsset"
+type = "acacia.input.inputdevicelayout"
 name = "SpecialPad"
 extends = "Keyboard"
 controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
@@ -175,7 +175,7 @@ controls = [{ name = "Paddle", value = "button" }]
     public void InlinePartsTableIsParsed(string up, bool invalid)
     {
         string asset =
-            "type = \"InputActionMapAsset\"\n"
+            "type = \"acacia.input.inputactionmap\"\n"
             + """maps = { "Game.play" = { actions = { Move = { type = "Vector2", bindings = [{ """
             + $$"""composite = "Directions", parts = { up = "{{up}}", down = "Keyboard/KeyS", """
             + """left = "Keyboard/KeyA", right = "Keyboard/KeyD" } }] } } } }""";
@@ -201,7 +201,7 @@ controls = [{ name = "Paddle", value = "button" }]
             new InMemoryAdditionalText(
                 "/project/settings/project/input.acaciadata",
                 """
-type = "InputSettingsAsset"
+type = "acacia.input.inputsettings"
 [input]
 schemes = { KeyboardMouse = { requires = ["Keyboard"], default = true } }
 """
@@ -209,7 +209,7 @@ schemes = { KeyboardMouse = { requires = ["Keyboard"], default = true } }
             new InMemoryAdditionalText(
                 "/project/PlayerControls.acaciadata",
                 """
-'type' = 'InputActionMapAsset'
+'type' = 'acacia.input.inputactionmap'
 [maps.'Game.play'.actions.'Jump']
 type = 'Button'
 bindings = [{ path = 'Keyboard/Space', scheme = 'KeyboardMouse' }]
@@ -248,7 +248,7 @@ bindings = [{ path = 'Keyboard/Space', scheme = 'KeyboardMouse' }]
             new InMemoryAdditionalText(
                 "/project/PlayerControls.acaciadata",
                 """
-type = "InputActionMapAsset"
+type = "acacia.input.inputactionmap"
 [valueTypes.class]
 fields = [{ name = "return", type = "float" }]
 [maps.Gameplay.actions.event]

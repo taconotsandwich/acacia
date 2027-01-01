@@ -47,14 +47,10 @@ pub(super) fn resolve_camera_renderer_row(snapshot: &EditorPanelSnapshot, row: &
             }
         }
     };
-    let expected = format!("AcaciaRenderer{family}Asset");
+    let expected = format!("acacia.render.renderer{}", family.to_ascii_lowercase());
     let asset = |id: AssetId| {
         snapshot.assets.iter().find(|asset| {
-            asset.id == id.to_string()
-                && asset
-                    .data_type_name
-                    .as_deref()
-                    .is_some_and(|name| name.rsplit('.').next().unwrap_or(name) == expected)
+            asset.id == id.to_string() && asset.data_type_name.as_deref().is_some_and(|name| name == expected)
         })
     };
     match resolve_asset_reference(assigned, project, |id| asset(id).is_some()) {

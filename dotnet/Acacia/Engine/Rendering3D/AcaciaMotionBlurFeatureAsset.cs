@@ -5,6 +5,7 @@ namespace Acacia.Engine.Rendering3D;
 
 /// <summary>Reconstructs blur from camera and object motion for cameras that enable it.</summary>
 [NoRustTwin("Authoring 3D render feature asset; Rust runtime pipeline features stay engine-only outside script.")]
+[AssetCatalogType("acacia.render3d.motionblurfeature")]
 public sealed class AcaciaMotionBlurFeatureAsset : AcaciaRenderFeature3DAsset
 {
     [SerializeField, Group("Motion Blur"), InspectorName("Amount"), InspectorOrder(10), Range(0.0f, 1.0f)]

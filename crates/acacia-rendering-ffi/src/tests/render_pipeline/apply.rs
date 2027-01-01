@@ -100,14 +100,14 @@ fn applying_a_renderer_applies_the_settings_of_its_camera_kind_only() {
     world.insert_resource(renderers);
 
     enter_world(&mut world, |_| {
-        let status = apply("type = \"AcaciaRenderer2DAsset\"\nsettings = { isometric_angle = 30.0 }\n");
+        let status = apply("type = \"acacia.render.renderer2d\"\nsettings = { isometric_angle = 30.0 }\n");
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(
             (APPLIED_3D.load(Ordering::SeqCst), APPLIED_2D.load(Ordering::SeqCst)),
             (0, 1)
         );
 
-        let refused = apply("type = \"AcaciaRenderer3DAsset\"\n[[features]]\nid = \"acacia::unknown\"\n");
+        let refused = apply("type = \"acacia.render.renderer3d\"\n[[features]]\nid = \"acacia::unknown\"\n");
         assert_eq!(refused, StatusCode::InvalidArgument);
         assert_eq!(
             APPLIED_3D.load(Ordering::SeqCst),
@@ -115,7 +115,7 @@ fn applying_a_renderer_applies_the_settings_of_its_camera_kind_only() {
             "a refused renderer applies no settings"
         );
 
-        assert_eq!(apply("type = \"AcaciaRenderer3DAsset\"\n"), StatusCode::Ok);
+        assert_eq!(apply("type = \"acacia.render.renderer3d\"\n"), StatusCode::Ok);
         assert_eq!(
             (APPLIED_3D.load(Ordering::SeqCst), APPLIED_2D.load(Ordering::SeqCst)),
             (1, 1)
@@ -139,7 +139,7 @@ fn forward_renderer_applied_through_assembly_shapes_out_deferred_features() {
 
     enter_world(&mut world, |_| {
         let status = apply(
-            "type = \"AcaciaRenderer3DAsset\"\nrendering_path = 0\n\
+            "type = \"acacia.render.renderer3d\"\nrendering_path = 0\n\
              [[features]]\nid = \"acacia::gbuffer\"\nenabled = true\n",
         );
         assert_eq!(status, StatusCode::Ok);

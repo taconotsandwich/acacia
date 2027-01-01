@@ -422,6 +422,7 @@ pub fn register() {
         <acacia_audio_spatial::schema::AudioSurfaceMaterial as acacia_core::Asset>::TYPE_NAME,
         <acacia_audio_device::source_graph::AudioSourceGraphDefinition as acacia_core::Asset>::TYPE_NAME,
         <acacia_audio_event_model::schema::AudioLanguageVariants as acacia_core::Asset>::TYPE_NAME,
+        "acacia.audio.audiomixersettings",
     ]);
     acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe::exists);
     loaded_asset::register();

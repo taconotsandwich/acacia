@@ -44,7 +44,7 @@ points = [[0.0, 0.0], [1.0, 1.0]]
 type = "single"
 clip = "project://assets/step.wav"
 "#;
-const QUIET_MUSIC: &str = "type = \"AudioMixerSettingsAsset\"\n\n\
+const QUIET_MUSIC: &str = "type = \"acacia.audio.audiomixersettings\"\n\n\
                            [[buses]]\nname = \"Music\"\nid = 1\nvolume_db = -6.0206\n";
 
 /// The footstep event as the window turns it into a nest of the child, under an

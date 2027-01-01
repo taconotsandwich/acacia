@@ -1,4 +1,4 @@
-type = "CollisionSettingsAsset"
+type = "acacia.app.collisionsettings"
 layer_names = "Default,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"
 
 [presets.Default]

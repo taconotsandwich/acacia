@@ -48,7 +48,7 @@ fn typing_a_bus_the_mixer_lacks_says_so() {
     let editor = Editor::over(&Assets::default())
         .with_file(
             MIXER_SETTINGS_PATH,
-            "type = \"AudioMixerSettingsAsset\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n",
+            "type = \"acacia.audio.audiomixersettings\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n",
         )
         .with_panel_window();
     editor.inside(|| {

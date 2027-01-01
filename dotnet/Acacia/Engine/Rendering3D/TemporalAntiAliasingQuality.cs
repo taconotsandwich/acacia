@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Rendering3D;
 
 /// <summary>
-/// How closely <see cref="AcaciaTemporalAntiAliasingFeatureAsset"/> reads and holds a view's history.
+/// How closely <see cref="acacia.render3d.temporalantialiasingfeature"/> reads and holds a view's history.
 /// </summary>
 public enum TemporalAntiAliasingQuality
 {

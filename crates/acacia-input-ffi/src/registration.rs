@@ -45,6 +45,10 @@ fn dispatch_input_providers(world: &mut World) {
 
 pub(crate) fn register() {
     struct Input;
+    acacia_scripting_core::requested_assets::register::<Input>(&[
+        "acacia.input.inputactionmap",
+        "acacia.input.inputsettings",
+    ]);
     acacia_scripting_ffi::package_hooks::register_schedule_hooks::<Input>(
         acacia_scripting_ffi::package_hooks::ScheduleHooks {
             after_transitions: Some(install_input_schedule),

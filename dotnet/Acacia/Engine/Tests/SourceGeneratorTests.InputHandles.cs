@@ -31,7 +31,7 @@ public partial class SourceGeneratorTests
     )
     {
         string asset = $"""
-            type = "InputActionMapAsset"
+            type = "acacia.input.inputactionmap"
             [maps.{map}]
             {mapId}
             [maps.{map}.actions.{action}]

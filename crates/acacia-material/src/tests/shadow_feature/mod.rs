@@ -46,7 +46,7 @@ fn shadow_feature_is_active_by_default() {
 /// A 3D renderer whose enabled shadow feature saves `settings`.
 fn shadow_renderer(settings: &[(&str, Value)]) -> AcaciaRendererConfig {
     AcaciaRendererConfig {
-        asset_type: Some("AcaciaRenderer3DAsset".to_owned()),
+        asset_type: Some("acacia.render.renderer3d".to_owned()),
         rendering_path: None,
         settings: Table::new(),
         features: vec![AcaciaRenderFeatureConfig {
