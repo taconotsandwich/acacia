@@ -104,13 +104,15 @@ fn emit_with(app: &mut App, entity: Entity, backend: ParticleBackend, count: u32
             app.world
                 .get_component_mut::<GpuParticleSystem2D>(entity)
                 .expect("the GPU emitter exists")
-                .emit_with(count, params);
+                .emit_with(count, params)
+                .unwrap();
         }
         _ => {
             app.world
                 .get_component_mut::<CpuParticleSystem2D>(entity)
                 .expect("the CPU emitter exists")
-                .emit_with(count, params);
+                .emit_with(count, params)
+                .unwrap();
         }
     }
 }

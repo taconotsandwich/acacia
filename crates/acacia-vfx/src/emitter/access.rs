@@ -63,6 +63,20 @@ impl<V, R: Default, S: Default> Particle<V, R, S> {
     }
 }
 
+/// Whether `particle` is one a system can hold.
+pub(crate) fn particle_is_valid<V: ParticleVec>(particle: &ParticleOf<V>) -> bool {
+    let finite = |lanes: &[f32]| lanes.iter().all(|lane| lane.is_finite());
+    particle.position.to_vec3().is_finite()
+        && particle.velocity.to_vec3().is_finite()
+        && particle.color.is_finite()
+        && particle.custom_data.is_finite()
+        && finite(&V::rotation_lanes(particle.rotation))
+        && finite(&V::spin_lanes(particle.angular_velocity))
+        && [particle.age, particle.lifetime, particle.size]
+            .iter()
+            .all(|value| value.is_finite() && *value >= 0.0)
+}
+
 /// The particle record of a system whose positions are `V`.
 pub(crate) type ParticleOf<V> = Particle<V, <V as ParticleVec>::Rotation, <V as ParticleVec>::Spin>;
 

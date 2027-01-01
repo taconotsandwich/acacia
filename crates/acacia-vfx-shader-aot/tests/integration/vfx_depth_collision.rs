@@ -117,7 +117,8 @@ fn check_response(bounce: f32, dampen: f32, expected_velocity: f32) {
             ParticleEmitParams3D::new()
                 .with_position(Vector3::new(0.0, 0.0, SURFACE_Z - 0.2))
                 .with_velocity(Vector3::new(0.0, 0.0, 3.0)),
-        );
+        )
+        .unwrap();
     for frame in 0..3 {
         acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>())
             .advance_seconds_before_schedule(DT);

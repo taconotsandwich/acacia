@@ -28,6 +28,7 @@ macro_rules! define_particle_system_handle {
         $(#[$meta])*
         #[doc = concat!("A ", $doc_dim, " particle system of either backend.")]
         #[derive(Debug)]
+        #[non_exhaustive]
         pub enum $name<'a> {
             /// A system that simulates on the CPU.
             Cpu(&'a mut $cpu),
@@ -112,8 +113,9 @@ macro_rules! define_particle_system_handle {
                 $crate::define_particle_system_handle!(@forward self, simulation_speed())
             }
 
-            /// Set what the system's frame time is multiplied by.
-            pub fn set_simulation_speed(&mut self, simulation_speed: f32) {
+            /// Set what the system's frame time is multiplied by. Refuses a speed
+            /// that is negative or not finite.
+            pub fn set_simulation_speed(&mut self, simulation_speed: f32) -> Result<(), $crate::ParticleSystemError> {
                 $crate::define_particle_system_handle!(@forward self, set_simulation_speed(simulation_speed))
             }
 
@@ -182,11 +184,6 @@ macro_rules! define_particle_system_handle {
                 $crate::define_particle_system_handle!(@forward self, is_emitting())
             }
 
-            /// Whether the system has anything left: it is not stopped.
-            pub fn is_alive(&self) -> bool {
-                $crate::define_particle_system_handle!(@forward self, is_alive())
-            }
-
             /// The number of live particles, sub-emitters' excluded.
             pub fn particle_count(&self) -> u32 {
                 $crate::define_particle_system_handle!(@forward self, particle_count())
@@ -248,14 +245,22 @@ macro_rules! define_particle_system_handle {
                 $crate::define_particle_system_handle!(@forward self, clear())
             }
 
-            /// Advance the system by `seconds` at once and leave it paused.
-            pub fn simulate(&mut self, seconds: f32, restart: bool) {
+            /// Advance the system by `seconds` at once and leave it paused. Refuses
+            /// a time that is negative or not finite.
+            pub fn simulate(&mut self, seconds: f32, restart: bool) -> Result<(), $crate::ParticleSystemError> {
                 $crate::define_particle_system_handle!(@forward self, simulate(seconds, restart))
             }
 
             /// Advance the system now by `dt` seconds of frame time with
-            /// `effect`, the emitter at `position`, oriented by `rotation`.
-            pub fn simulate_step(&mut self, effect: &ParticleEffect, dt: f32, position: $vec, rotation: $rot) {
+            /// `effect`, the emitter at `position`, oriented by `rotation`. Refuses
+            /// a time or a pose the component refuses.
+            pub fn simulate_step(
+                &mut self,
+                effect: &ParticleEffect,
+                dt: f32,
+                position: $vec,
+                rotation: $rot,
+            ) -> Result<(), $crate::ParticleSystemError> {
                 $crate::define_particle_system_handle!(@forward self, simulate_step(effect, dt, position, rotation))
             }
 
@@ -265,8 +270,12 @@ macro_rules! define_particle_system_handle {
             }
 
             /// Queue `count` particles with `params` overriding their spawn
-            /// values.
-            pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<$vec, $rot, $spin>) {
+            /// values. Refuses an override that is out of range.
+            pub fn emit_with(
+                &mut self,
+                count: u32,
+                params: ParticleEmitParams<$vec, $rot, $spin>,
+            ) -> Result<(), $crate::ParticleSystemError> {
                 $crate::define_particle_system_handle!(@forward self, emit_with(count, params))
             }
         }

@@ -66,8 +66,12 @@ internal sealed class ParticleSystemNative2D : ParticleSystemNative
     {
         byte* idBytes = stackalloc byte[16];
         PrepareStep(effect, deltaTime, new Span<byte>(idBytes, 16));
-        RuntimeReferenceGuards.RequireFinite(position, nameof(position));
-        RuntimeReferenceGuards.RequireFinite(rotation, nameof(rotation));
+        ParticleSystemException.RequireFinite(
+            new Vector3(position.X, position.Y, 0f),
+            ParticleSystemError.PoseOutOfRange,
+            nameof(position)
+        );
+        ParticleSystemException.RequireFinite([rotation], ParticleSystemError.PoseOutOfRange, nameof(rotation));
         Check(
             NativeMethods.acacia_particle_system2d_simulate_step(
                 Entity,

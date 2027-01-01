@@ -2431,7 +2431,6 @@ internal struct FfiParticleSystemStatus
     public float PlaybackTime;
     public byte State;
     public byte Emitting;
-    public byte Alive;
 }
 
 #endif

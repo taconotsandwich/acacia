@@ -18,7 +18,7 @@ use acacia_core::engine::ToGlam;
 use std::fmt;
 
 use crate::effect::{EmitterShapeDesc, ModifierDesc, ParticleEffect};
-use crate::parameters::{ParameterDecl, binds_to, is_valid_parameter_value};
+use crate::parameters::{ParameterDecl, binds_to};
 use crate::value::color::ParticleColor;
 use crate::value::{ParticleValue, ValueType};
 
@@ -220,11 +220,8 @@ impl Checker<'_> {
                     format!("parameter `{}` is declared twice", decl.name),
                 );
             }
-            if !is_valid_parameter_value(&decl.default) {
-                self.error(
-                    format!("{path}.default"),
-                    "holds a non-finite, out-of-range, or unsupported parameter value",
-                );
+            if !decl.default.is_finite() {
+                self.error(format!("{path}.default"), "holds a number that is not finite");
             }
         }
     }

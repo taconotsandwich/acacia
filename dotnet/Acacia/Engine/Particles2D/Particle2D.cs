@@ -13,31 +13,31 @@ namespace Acacia.Engine.Particles2D;
 public struct Particle2D
 {
     /// <summary>World-space position.</summary>
-    public Vector2 Position;
+    public Vector2 Position { get; set; }
 
     /// <summary>World-space velocity, in units per second.</summary>
-    public Vector2 Velocity;
+    public Vector2 Velocity { get; set; }
 
     /// <summary>Linear RGBA color; components may exceed 1 for HDR colors.</summary>
-    public Vector4 Color;
+    public Vector4 Color { get; set; }
 
     /// <summary>Seconds since the particle spawned.</summary>
-    public float Age;
+    public float Age { get; set; }
 
     /// <summary>Total lifetime in seconds; the particle dies once <see cref="Age"/> reaches it.</summary>
-    public float Lifetime;
+    public float Lifetime { get; set; }
 
     /// <summary>Size in world units.</summary>
-    public float Size;
+    public float Size { get; set; }
 
     /// <summary>Rotation in radians, counterclockwise.</summary>
-    public float Rotation;
+    public float Rotation { get; set; }
 
     /// <summary>Angular velocity in radians per second, counterclockwise.</summary>
-    public float AngularVelocity;
+    public float AngularVelocity { get; set; }
 
     /// <summary>Data a script gives the particle; the simulation never changes it.</summary>
-    public Vector4 CustomData;
+    public Vector4 CustomData { get; set; }
 
     internal static unsafe Particle2D FromFfi(FfiParticle particle) =>
         new()

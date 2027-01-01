@@ -45,7 +45,9 @@ fn resolved(children: &[Option<&ParticleEffect>]) -> Vec<Option<Arc<CompiledEffe
 
 /// Step `emitter` once at `ORIGIN`.
 fn step(emitter: &mut TestCpuSystem, parent: &ParticleEffect) {
-    emitter.simulate_step(parent, STEP, ORIGIN, Quaternion::IDENTITY);
+    emitter
+        .simulate_step(parent, STEP, ORIGIN, Quaternion::IDENTITY)
+        .unwrap();
 }
 
 /// Release and advance `emitter`'s sub-emitters once.
@@ -257,7 +259,9 @@ fn a_gpu_system_releases_nothing_on_the_cpu() {
     let child = child_effect();
     let mut emitter = TestGpuSystem::from_ref(AssetRef::nil());
 
-    emitter.simulate_step(&parent, STEP, ORIGIN, Quaternion::IDENTITY);
+    emitter
+        .simulate_step(&parent, STEP, ORIGIN, Quaternion::IDENTITY)
+        .unwrap();
     emitter.simulate_sub_emitters(
         &CompiledEffect::compile(&parent),
         &resolved(&[Some(&child)]),
@@ -344,7 +348,7 @@ fn a_2d_emitter_releases_children_the_same_way() {
     let mut emitter = TestCpuSystem2D::from_ref(AssetRef::nil());
     let origin = Vector2::new(4.0, -1.0);
 
-    emitter.simulate_step(&parent, STEP, origin, 0.0);
+    emitter.simulate_step(&parent, STEP, origin, 0.0).unwrap();
     emitter.simulate_sub_emitters(
         &CompiledEffect::compile(&parent),
         &resolved(&[Some(&child)]),
@@ -531,6 +535,6 @@ fn empty_sub_emitter_reports_no_live_particles_and_finishes() {
 
     step(&mut emitter, &parent);
     assert_eq!(emitter.state(), crate::ParticleSystemState::Stopped);
-    assert!(!emitter.is_alive());
+    assert!(emitter.is_stopped());
     assert!(emitter.take_finished());
 }

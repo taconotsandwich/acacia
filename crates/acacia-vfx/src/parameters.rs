@@ -17,35 +17,87 @@
 //! default = { color = { r = 1.0, g = 0.5, b = 0.2, a = 1.0 } }
 //! ```
 //!
-//! Parameters are addressed by name or by [`ParticleParameter`], a stable 64-bit
-//! FNV-1a hash of the name that scripts can cache.
+//! Scripts address a parameter by [`ParticleParameter`], the key made from its
+//! name. A colour is linear RGBA in the effect file, in an override and in the
+//! simulation; only the script call that takes a [`Color`] converts.
 
-use acacia_core::Vector4;
-use acacia_value::{Value, ValueShape};
+use std::sync::Arc;
+
+use acacia_core::{Color, Vector2, Vector3, Vector4};
+use acacia_value::ValueShape;
 use serde::{Deserialize, Serialize};
 
-/// Whether `shape` is supported by VFX parameter declarations and bindings.
-pub(crate) const fn is_parameter_shape(shape: ValueShape) -> bool {
-    matches!(
-        shape,
-        ValueShape::Bool
-            | ValueShape::Int
-            | ValueShape::Float
-            | ValueShape::Vec2
-            | ValueShape::Vec3
-            | ValueShape::Color
-    )
+use crate::error::ParticleSystemError;
+
+/// The value of an effect parameter: a default its effect declares, or an
+/// override one particle system stores.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum ParameterValue {
+    Bool(bool),
+    Int(i32),
+    Float(f32),
+    #[serde(rename = "vec2")]
+    Vector2(Vector2),
+    #[serde(rename = "vec3")]
+    Vector3(Vector3),
+    /// Linear RGBA; a channel above `1` is an HDR colour.
+    #[serde(with = "linear_rgba")]
+    Color(Vector4),
 }
 
-/// Whether `value` has a supported VFX parameter shape with finite `f32`/`i32` scalars.
-pub(crate) fn is_valid_parameter_value(value: &Value) -> bool {
-    if !is_parameter_shape(value.shape()) || !value.is_finite() {
-        return false;
+/// A linear colour in an effect file: a table of its `r`, `g`, `b` and `a`.
+mod linear_rgba {
+    use acacia_core::Vector4;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    #[derive(Serialize, Deserialize)]
+    struct LinearRgba {
+        r: f32,
+        g: f32,
+        b: f32,
+        a: f32,
     }
-    match value {
-        Value::Float(v) => (*v as f32).is_finite(),
-        Value::Int(i) => i32::try_from(*i).is_ok(),
-        _ => true,
+
+    pub(super) fn serialize<S: Serializer>(color: &Vector4, serializer: S) -> Result<S::Ok, S::Error> {
+        LinearRgba {
+            r: color.x,
+            g: color.y,
+            b: color.z,
+            a: color.w,
+        }
+        .serialize(serializer)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vector4, D::Error> {
+        let LinearRgba { r, g, b, a } = LinearRgba::deserialize(deserializer)?;
+        Ok(Vector4::new(r, g, b, a))
+    }
+}
+
+impl ParameterValue {
+    /// The value's shape.
+    pub const fn shape(&self) -> ValueShape {
+        match self {
+            Self::Bool(_) => ValueShape::Bool,
+            Self::Int(_) => ValueShape::Int,
+            Self::Float(_) => ValueShape::Float,
+            Self::Vector2(_) => ValueShape::Vec2,
+            Self::Vector3(_) => ValueShape::Vec3,
+            Self::Color(_) => ValueShape::Color,
+        }
+    }
+
+    /// Whether every number in the value is finite.
+    pub fn is_finite(&self) -> bool {
+        match self {
+            Self::Bool(_) | Self::Int(_) => true,
+            Self::Float(value) => value.is_finite(),
+            Self::Vector2(value) => value.is_finite(),
+            Self::Vector3(value) => value.is_finite(),
+            Self::Color(value) => value.is_finite(),
+        }
     }
 }
 
@@ -61,48 +113,33 @@ pub(crate) const fn binds_to(shape: ValueShape, components: usize) -> bool {
 }
 
 /// Packs `value` into four shader uniform floats (the first `components` carry the data).
-pub(crate) fn value_to_vec4(value: &Value) -> Vector4 {
+pub(crate) fn value_to_vec4(value: ParameterValue) -> Vector4 {
     match value {
-        Value::Float(v) => Vector4::new(*v as f32, 0.0, 0.0, 0.0),
-        Value::Int(i) => Vector4::new(*i as f32, 0.0, 0.0, 0.0),
-        Value::Bool(b) => Vector4::new(if *b { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0),
-        Value::Vec2(v) => Vector4::new(v.x, v.y, 0.0, 0.0),
-        Value::Vec3(v) => Vector4::new(v.x, v.y, v.z, 0.0),
-        Value::Color(c) => Vector4::new(c.r(), c.g(), c.b(), c.a()),
-        _ => Vector4::ZERO,
+        ParameterValue::Float(v) => Vector4::new(v, 0.0, 0.0, 0.0),
+        ParameterValue::Int(i) => Vector4::new(i as f32, 0.0, 0.0, 0.0),
+        ParameterValue::Bool(b) => Vector4::new(if b { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0),
+        ParameterValue::Vector2(v) => Vector4::new(v.x, v.y, 0.0, 0.0),
+        ParameterValue::Vector3(v) => Vector4::new(v.x, v.y, v.z, 0.0),
+        ParameterValue::Color(c) => c,
     }
 }
 
-/// A stable identifier for a parameter name: the 64-bit FNV-1a hash of its
-/// UTF-8 bytes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct ParticleParameter(u64);
+/// Names one parameter of an effect.
+///
+/// Keep the key of a parameter set every frame: making it copies the name,
+/// using it copies nothing.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct ParticleParameter(Arc<str>);
 
 impl ParticleParameter {
-    /// The id of `name`.
-    pub const fn from_name(name: &str) -> Self {
-        const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
-        const PRIME: u64 = 0x0000_0100_0000_01b3;
-        let bytes = name.as_bytes();
-        let mut hash = OFFSET;
-        let mut index = 0;
-        while index < bytes.len() {
-            hash ^= bytes[index] as u64;
-            hash = hash.wrapping_mul(PRIME);
-            index += 1;
-        }
-        Self(hash)
+    /// The key of the parameter `name`.
+    pub fn new(name: &str) -> Self {
+        Self(Arc::from(name))
     }
 
-    /// Wrap a raw id (for example one cached by a script).
-    pub const fn from_raw(raw: u64) -> Self {
-        Self(raw)
-    }
-
-    /// The raw 64-bit id.
-    pub const fn value(self) -> u64 {
-        self.0
+    /// The parameter's name as the effect declares it.
+    pub fn name(&self) -> &str {
+        &self.0
     }
 }
 
@@ -115,21 +152,16 @@ pub struct ParameterDecl {
     pub name: String,
     /// The value used when an instance does not override it. Its shape is the
     /// parameter's shape.
-    pub default: Value,
+    pub default: ParameterValue,
 }
 
 impl ParameterDecl {
     /// Declare a parameter.
-    pub fn new(name: impl Into<String>, default: Value) -> Self {
+    pub fn new(name: impl Into<String>, default: ParameterValue) -> Self {
         Self {
             name: name.into(),
             default,
         }
-    }
-
-    /// The parameter's id.
-    pub fn id(&self) -> ParticleParameter {
-        ParticleParameter::from_name(&self.name)
     }
 
     /// The parameter's value shape.
@@ -140,100 +172,98 @@ impl ParameterDecl {
 
 /// Per-instance parameter values overriding an effect's defaults.
 ///
-/// Keyed by [`ParticleParameter`] so overrides authored on a node survive even if its
+/// Keyed by name so overrides authored on a node survive even if its
 /// effect is replaced or not yet loaded; unused overrides are simply ignored.
 ///
 /// ```toml
 /// parameters = [{ name = "intensity", value = { float = 2.0 } }]
 /// ```
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct ParticleParameterOverrides {
-    entries: Vec<(ParticleParameter, String, Value)>,
-}
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(from = "Vec<OverrideEntry>")]
+pub struct ParticleParameterOverrides(Vec<OverrideEntry>);
 
-/// One serialized override.
-#[derive(Serialize, Deserialize)]
+/// One override, as it is stored and saved.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct OverrideEntry {
     name: String,
-    value: Value,
+    value: ParameterValue,
 }
 
-impl Serialize for ParticleParameterOverrides {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        use serde::ser::SerializeSeq;
-        let mut seq = serializer.serialize_seq(Some(self.entries.len()))?;
-        for (_, name, value) in &self.entries {
-            seq.serialize_element(&OverrideEntry {
-                name: name.clone(),
-                value: value.clone(),
-            })?;
-        }
-        seq.end()
-    }
-}
-
-impl<'de> Deserialize<'de> for ParticleParameterOverrides {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        use serde::de::Error;
+impl From<Vec<OverrideEntry>> for ParticleParameterOverrides {
+    /// The last entry of a name wins.
+    fn from(entries: Vec<OverrideEntry>) -> Self {
         let mut overrides = Self::new();
-        for entry in Vec::<OverrideEntry>::deserialize(deserializer)? {
-            if !is_parameter_shape(entry.value.shape()) {
-                return Err(D::Error::custom(format!(
-                    "unsupported particle parameter value shape `{}`",
-                    entry.value.shape().as_str()
-                )));
-            }
+        for entry in entries {
             overrides.set(&entry.name, entry.value);
         }
-        Ok(overrides)
+        overrides
     }
 }
 
 impl ParticleParameterOverrides {
     /// No overrides.
     pub const fn new() -> Self {
-        Self { entries: Vec::new() }
+        Self(Vec::new())
     }
 
     /// Override `name` with `value`, replacing any earlier override.
-    pub fn set(&mut self, name: &str, value: Value) {
-        let id = ParticleParameter::from_name(name);
-        match self.entries.iter_mut().find(|(entry, _, _)| *entry == id) {
-            Some(entry) => entry.2 = value,
-            None => self.entries.push((id, name.to_owned(), value)),
+    pub fn set(&mut self, name: &str, value: ParameterValue) {
+        match self.0.iter_mut().find(|entry| entry.name == name) {
+            Some(entry) => entry.value = value,
+            None => self.0.push(OverrideEntry {
+                name: name.to_owned(),
+                value,
+            }),
         }
     }
 
-    /// The override for `id`, if any.
-    pub fn get(&self, id: ParticleParameter) -> Option<Value> {
-        self.entries
-            .iter()
-            .find(|(entry, _, _)| *entry == id)
-            .map(|(_, _, value)| value.clone())
+    /// The override of `name`, if any.
+    pub fn get(&self, name: &str) -> Option<ParameterValue> {
+        self.0.iter().find(|entry| entry.name == name).map(|entry| entry.value)
     }
 
-    /// Remove the override for `id`. Returns whether there was one.
-    pub fn remove(&mut self, id: ParticleParameter) -> bool {
-        let before = self.entries.len();
-        self.entries.retain(|(entry, _, _)| *entry != id);
-        self.entries.len() != before
+    /// Remove the override of `name`. Returns whether there was one.
+    pub fn remove(&mut self, name: &str) -> bool {
+        let before = self.0.len();
+        self.0.retain(|entry| entry.name != name);
+        self.0.len() != before
     }
 
     /// Remove every override.
     pub fn clear(&mut self) {
-        self.entries.clear();
+        self.0.clear();
     }
 
     /// Whether no parameter is overridden.
     pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
+        self.0.is_empty()
     }
 
     /// Every override as `(name, value)`, in the order they were first set.
-    pub fn iter(&self) -> impl Iterator<Item = (&str, &Value)> {
-        self.entries.iter().map(|(_, name, value)| (name.as_str(), value))
+    pub fn iter(&self) -> impl Iterator<Item = (&str, ParameterValue)> {
+        self.0.iter().map(|entry| (entry.name.as_str(), entry.value))
     }
+}
+
+fn is_declared(declared: &[ParameterDecl], name: &str) -> bool {
+    declared.iter().any(|decl| decl.name == name)
+}
+
+/// The value parameter `name` runs with: the override when it applies, else
+/// the declared default.
+pub(crate) fn current_value(
+    declared: &[ParameterDecl],
+    overrides: &ParticleParameterOverrides,
+    name: &str,
+) -> Option<ParameterValue> {
+    let decl = declared.iter().find(|decl| decl.name == name)?;
+    Some(
+        overrides
+            .get(name)
+            .filter(|value| value.shape() == decl.shape() && value.is_finite())
+            .unwrap_or(decl.default),
+    )
 }
 
 /// Read-only view of the named parameters a particle system runs with: the
@@ -250,29 +280,77 @@ impl<'a> ParticleParameters<'a> {
         Self { overrides, declared }
     }
 
-    /// Whether the effect declares parameter `name`. `false` until the effect
-    /// has loaded.
-    pub fn has(&self, name: &str) -> bool {
-        self.declared.iter().any(|decl| decl.name == name)
+    /// Whether the effect declares `parameter`. `false` until the effect has
+    /// loaded.
+    pub fn has(&self, parameter: &ParticleParameter) -> bool {
+        is_declared(self.declared, parameter.name())
     }
 
-    /// The value parameter `name` runs with: this instance's override when it
-    /// applies, else the effect's default. `None` when the effect does not
-    /// declare `name`, or has not loaded yet.
-    pub fn get(&self, name: &str) -> Option<Value> {
-        let decl = self.declared.iter().find(|decl| decl.name == name)?;
-        Some(
-            self.overrides
-                .get(decl.id())
-                .filter(|value| value.shape() == decl.shape() && is_valid_parameter_value(value))
-                .unwrap_or_else(|| decl.default.clone()),
-        )
+    /// The value a float parameter runs with: this system's override when it
+    /// applies, else the effect's default. `None` when the effect declares no
+    /// such parameter of that type, or has not loaded yet.
+    pub fn get_float(&self, parameter: &ParticleParameter) -> Option<f32> {
+        match self.value(parameter)? {
+            ParameterValue::Float(value) => Some(value),
+            _ => None,
+        }
+    }
+
+    /// The value an int parameter runs with, as [`get_float`](Self::get_float) does.
+    pub fn get_int(&self, parameter: &ParticleParameter) -> Option<i32> {
+        match self.value(parameter)? {
+            ParameterValue::Int(value) => Some(value),
+            _ => None,
+        }
+    }
+
+    /// The value a bool parameter runs with, as [`get_float`](Self::get_float) does.
+    pub fn get_bool(&self, parameter: &ParticleParameter) -> Option<bool> {
+        match self.value(parameter)? {
+            ParameterValue::Bool(value) => Some(value),
+            _ => None,
+        }
+    }
+
+    /// The value a `Vector2` parameter runs with, as [`get_float`](Self::get_float) does.
+    pub fn get_vector2(&self, parameter: &ParticleParameter) -> Option<Vector2> {
+        match self.value(parameter)? {
+            ParameterValue::Vector2(value) => Some(value),
+            _ => None,
+        }
+    }
+
+    /// The value a `Vector3` parameter runs with, as [`get_float`](Self::get_float) does.
+    pub fn get_vector3(&self, parameter: &ParticleParameter) -> Option<Vector3> {
+        match self.value(parameter)? {
+            ParameterValue::Vector3(value) => Some(value),
+            _ => None,
+        }
+    }
+
+    /// The linear RGBA value a color parameter runs with, as
+    /// [`get_float`](Self::get_float) does. A channel above `1` is an HDR
+    /// color.
+    pub fn get_color(&self, parameter: &ParticleParameter) -> Option<Vector4> {
+        match self.value(parameter)? {
+            ParameterValue::Color(value) => Some(value),
+            _ => None,
+        }
+    }
+
+    fn value(&self, parameter: &ParticleParameter) -> Option<ParameterValue> {
+        current_value(self.declared, self.overrides, parameter.name())
     }
 }
 
 /// Mutable view of the named parameters a particle system runs with: the
 /// values its [`ParticleEffect`](crate::ParticleEffect) declares, overridden
 /// per instance.
+///
+/// A setter stores an override on this system only. An override whose type
+/// differs from the declared one is ignored with a warning, and an override
+/// of a name the effect does not declare waits until an effect that declares
+/// it loads.
 #[derive(Debug)]
 pub struct ParticleParametersMut<'a> {
     overrides: &'a mut ParticleParameterOverrides,
@@ -293,43 +371,132 @@ impl<'a> ParticleParametersMut<'a> {
         }
     }
 
-    /// Whether the effect declares parameter `name`. `false` until the effect
-    /// has loaded.
-    pub fn has(&self, name: &str) -> bool {
-        self.declared.iter().any(|decl| decl.name == name)
+    /// Whether the effect declares `parameter`. `false` until the effect has
+    /// loaded.
+    pub fn has(&self, parameter: &ParticleParameter) -> bool {
+        is_declared(self.declared, parameter.name())
     }
 
-    /// The value parameter `name` runs with: this instance's override when it
-    /// applies, else the effect's default. `None` when the effect does not
-    /// declare `name`, or has not loaded yet.
-    pub fn get(&self, name: &str) -> Option<Value> {
-        let decl = self.declared.iter().find(|decl| decl.name == name)?;
-        Some(
-            self.overrides
-                .get(decl.id())
-                .filter(|value| value.shape() == decl.shape() && is_valid_parameter_value(value))
-                .unwrap_or_else(|| decl.default.clone()),
-        )
+    /// The value a float parameter runs with: this system's override when it
+    /// applies, else the effect's default. `None` when the effect declares no
+    /// such parameter of that type, or has not loaded yet.
+    pub fn get_float(&self, parameter: &ParticleParameter) -> Option<f32> {
+        match self.value(parameter)? {
+            ParameterValue::Float(value) => Some(value),
+            _ => None,
+        }
     }
 
-    /// Override the effect parameter `name` for this instance. The value must
-    /// have the declared type; an override the effect does not declare with
-    /// that type is ignored with a warning.
-    pub fn set(&mut self, name: &str, value: Value) {
-        self.overrides.set(name, value);
-        *self.override_warned = false;
+    /// The value an int parameter runs with, as [`get_float`](Self::get_float) does.
+    pub fn get_int(&self, parameter: &ParticleParameter) -> Option<i32> {
+        match self.value(parameter)? {
+            ParameterValue::Int(value) => Some(value),
+            _ => None,
+        }
     }
 
-    /// Drop this instance's override of `name`, so the effect's default
+    /// The value a bool parameter runs with, as [`get_float`](Self::get_float) does.
+    pub fn get_bool(&self, parameter: &ParticleParameter) -> Option<bool> {
+        match self.value(parameter)? {
+            ParameterValue::Bool(value) => Some(value),
+            _ => None,
+        }
+    }
+
+    /// The value a `Vector2` parameter runs with, as [`get_float`](Self::get_float) does.
+    pub fn get_vector2(&self, parameter: &ParticleParameter) -> Option<Vector2> {
+        match self.value(parameter)? {
+            ParameterValue::Vector2(value) => Some(value),
+            _ => None,
+        }
+    }
+
+    /// The value a `Vector3` parameter runs with, as [`get_float`](Self::get_float) does.
+    pub fn get_vector3(&self, parameter: &ParticleParameter) -> Option<Vector3> {
+        match self.value(parameter)? {
+            ParameterValue::Vector3(value) => Some(value),
+            _ => None,
+        }
+    }
+
+    /// The linear RGBA value a color parameter runs with, as
+    /// [`get_float`](Self::get_float) does. A channel above `1` is an HDR
+    /// color.
+    pub fn get_color(&self, parameter: &ParticleParameter) -> Option<Vector4> {
+        match self.value(parameter)? {
+            ParameterValue::Color(value) => Some(value),
+            _ => None,
+        }
+    }
+
+    fn value(&self, parameter: &ParticleParameter) -> Option<ParameterValue> {
+        current_value(self.declared, self.overrides, parameter.name())
+    }
+
+    /// Override a float parameter. Refuses a value that is not finite.
+    pub fn set_float(&mut self, parameter: &ParticleParameter, value: f32) -> Result<(), ParticleSystemError> {
+        self.set(parameter, ParameterValue::Float(value))
+    }
+
+    /// Override an int parameter.
+    pub fn set_int(&mut self, parameter: &ParticleParameter, value: i32) {
+        self.store(parameter.name(), ParameterValue::Int(value));
+    }
+
+    /// Override a bool parameter.
+    pub fn set_bool(&mut self, parameter: &ParticleParameter, value: bool) {
+        self.store(parameter.name(), ParameterValue::Bool(value));
+    }
+
+    /// Override a `Vector2` parameter. Refuses a value that is not finite.
+    pub fn set_vector2(&mut self, parameter: &ParticleParameter, value: Vector2) -> Result<(), ParticleSystemError> {
+        self.set(parameter, ParameterValue::Vector2(value))
+    }
+
+    /// Override a `Vector3` parameter. Refuses a value that is not finite.
+    pub fn set_vector3(&mut self, parameter: &ParticleParameter, value: Vector3) -> Result<(), ParticleSystemError> {
+        self.set(parameter, ParameterValue::Vector3(value))
+    }
+
+    /// Override a color parameter with an sRGB color, which is converted to
+    /// the linear value the effect reads.
+    pub fn set_color(&mut self, parameter: &ParticleParameter, value: Color) {
+        self.store(parameter.name(), ParameterValue::Color(value.to_linear()));
+    }
+
+    /// Override a color parameter with a linear RGBA value; a channel above
+    /// `1` is an HDR color. Refuses a value that is not finite.
+    pub fn set_color_linear(
+        &mut self,
+        parameter: &ParticleParameter,
+        value: Vector4,
+    ) -> Result<(), ParticleSystemError> {
+        self.set(parameter, ParameterValue::Color(value))
+    }
+
+    /// Drop this system's override of `parameter`, so the effect's default
     /// applies again. Returns whether there was one.
-    pub fn reset(&mut self, name: &str) -> bool {
-        self.overrides.remove(ParticleParameter::from_name(name))
+    pub fn reset(&mut self, parameter: &ParticleParameter) -> bool {
+        self.overrides.remove(parameter.name())
     }
 
-    /// Drop every override on this instance, so every parameter reads its
+    /// Drop every override on this system, so every parameter reads its
     /// effect default again.
     pub fn clear(&mut self) {
         self.overrides.clear();
+        *self.override_warned = false;
+    }
+
+    fn set(&mut self, parameter: &ParticleParameter, value: ParameterValue) -> Result<(), ParticleSystemError> {
+        if !value.is_finite() {
+            return Err(ParticleSystemError::ParameterNotFinite);
+        }
+        self.store(parameter.name(), value);
+        Ok(())
+    }
+
+    pub(crate) fn store(&mut self, name: &str, value: ParameterValue) {
+        self.overrides.set(name, value);
         *self.override_warned = false;
     }
 }
@@ -345,7 +512,7 @@ pub(crate) enum OverrideIssue {
         declared: ValueShape,
         given: ValueShape,
     },
-    /// The override holds a non-finite or out-of-range scalar.
+    /// The override holds a number that is not finite.
     NonFinite(String),
 }
 
@@ -360,30 +527,27 @@ pub(crate) fn resolve_parameters(
     out.clear();
     let mut issues = Vec::new();
     for decl in decls {
-        let value = match overrides.get(decl.id()) {
+        let value = match overrides.get(&decl.name) {
             Some(value) if value.shape() != decl.shape() => {
                 issues.push(OverrideIssue::TypeMismatch {
                     name: decl.name.clone(),
                     declared: decl.shape(),
                     given: value.shape(),
                 });
-                &decl.default
+                decl.default
             }
-            Some(value) if !is_valid_parameter_value(&value) => {
+            Some(value) if !value.is_finite() => {
                 issues.push(OverrideIssue::NonFinite(decl.name.clone()));
-                &decl.default
+                decl.default
             }
-            Some(value) => {
-                out.push(value_to_vec4(&value));
-                continue;
-            }
-            None => &decl.default,
+            Some(value) => value,
+            None => decl.default,
         };
         out.push(value_to_vec4(value));
     }
-    for (_, name, _) in &overrides.entries {
-        if !decls.iter().any(|decl| decl.name == *name) {
-            issues.push(OverrideIssue::Undeclared(name.clone()));
+    for (name, _) in overrides.iter() {
+        if !is_declared(decls, name) {
+            issues.push(OverrideIssue::Undeclared(name.to_owned()));
         }
     }
     issues

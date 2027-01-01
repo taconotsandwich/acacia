@@ -73,10 +73,10 @@ fn authored_state_and_parameter_helpers_preserve_discriminants() {
         z: 0.0,
         w: 0.0,
         int_value: 0,
-        kind: SHAPE_BOOL,
+        kind: KIND_BOOL,
     })
     .expect("bool param");
-    assert_eq!(bool_param_true, Value::Bool(true));
+    assert_eq!(bool_param_true, ParameterValue::Bool(true));
 
     let bool_param_false = decode_parameter(&FfiParticleParameterValue {
         x: 0.0,
@@ -84,10 +84,10 @@ fn authored_state_and_parameter_helpers_preserve_discriminants() {
         z: 0.0,
         w: 0.0,
         int_value: 0,
-        kind: SHAPE_BOOL,
+        kind: KIND_BOOL,
     })
     .expect("bool param zero");
-    assert_eq!(bool_param_false, Value::Bool(false));
+    assert_eq!(bool_param_false, ParameterValue::Bool(false));
 }
 
 #[test]
@@ -148,7 +148,6 @@ fn particle_system_stop_clear_and_emit_with_flag_checks_work() {
             playback_time: -1.0,
             state: u8::MAX,
             emitting: u8::MAX,
-            alive: u8::MAX,
         };
         assert_eq!(
             particle_system_get_status::<TestCpuSystem, TestGpuSystem>(&m, entity, CPU, Out::from(&mut status)),
@@ -232,13 +231,14 @@ fn particle_system_get_parameter_encodes_declared_float_values() {
 
     let mut effect = ParticleEffect::default();
     acacia_vfx::engine::effect::parameters_mut(&mut effect)
-        .push(ParameterDecl::new("intensity", Value::from_f32(1.25)));
+        .push(ParameterDecl::new("intensity", ParameterValue::Float(1.25)));
 
     enter_world(&mut world, |scope| {
         let entity = acacia_entity_create();
         scope.with_mut(|world| {
             let mut cpu = TestCpuSystem::default();
-            system::simulate_step(&mut cpu, &effect, 0.0, Vector3::ZERO, Quaternion::IDENTITY);
+            system::simulate_step(&mut cpu, &effect, 0.0, Vector3::ZERO, Quaternion::IDENTITY)
+                .expect("the step is valid");
             world.add_component(Entity::from(entity), cpu);
         });
 
@@ -263,7 +263,7 @@ fn particle_system_get_parameter_encodes_declared_float_values() {
             )
         };
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(out.kind, SHAPE_FLOAT);
+        assert_eq!(out.kind, KIND_FLOAT);
         assert_eq!(out.x, 1.25);
 
         let override_val = FfiParticleParameterValue {
@@ -272,7 +272,7 @@ fn particle_system_get_parameter_encodes_declared_float_values() {
             z: 0.0,
             w: 0.0,
             int_value: 0,
-            kind: SHAPE_FLOAT,
+            kind: KIND_FLOAT,
         };
         // SAFETY: `name` holds `name.len()` readable UTF-8 bytes.
         let status = unsafe {
@@ -299,7 +299,7 @@ fn particle_system_get_parameter_encodes_declared_float_values() {
             )
         };
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(out.kind, SHAPE_FLOAT);
+        assert_eq!(out.kind, KIND_FLOAT);
         assert_eq!(out.x, 3.5);
 
         assert_eq!(
@@ -318,7 +318,7 @@ fn particle_system_get_parameter_encodes_declared_float_values() {
             )
         };
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(out.kind, SHAPE_FLOAT);
+        assert_eq!(out.kind, KIND_FLOAT);
         assert_eq!(out.x, 1.25);
     })
     .expect("no world is bound");

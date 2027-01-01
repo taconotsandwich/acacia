@@ -35,8 +35,7 @@ use crate::effect::{
 use crate::events::{CollisionConfig, EventConfig};
 use crate::lod::LodConfig;
 use crate::node_descriptors::{ParticleSystemDescriptor, register_particle_system_descriptor};
-use crate::parameters::ParameterDecl;
-use acacia_value::Value;
+use crate::parameters::{ParameterDecl, ParameterValue};
 
 /// How an authored field reaches shipping behavior.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -327,7 +326,7 @@ const UNCONSUMED_SURFACE: &[(&str, &str, &str)] = &[];
 /// writes every key an author can set.
 fn full_effect() -> ParticleEffect {
     let mut effect = ParticleEffect::default();
-    effect.parameters = vec![ParameterDecl::new("p", Value::from_f32(1.0))];
+    effect.parameters = vec![ParameterDecl::new("p", ParameterValue::Float(1.0))];
     effect.modifiers = vec![ModifierDesc::LinearDrag(crate::effect::DragModifier::new(1.0))];
     effect.lod = Some(LodConfig::default());
     effect.sub_emitters = vec![SubEmitterDesc::default()];
@@ -355,7 +354,7 @@ struct Surface {
 fn surfaces() -> Vec<Surface> {
     let mut surfaces = registered_component_surfaces();
     let burst = Burst::once(0.0, 1);
-    let parameter = ParameterDecl::new("p", Value::from_f32(1.0));
+    let parameter = ParameterDecl::new("p", ParameterValue::Float(1.0));
     for (subject, authored, claims) in [
         (
             "ParticleEffect",

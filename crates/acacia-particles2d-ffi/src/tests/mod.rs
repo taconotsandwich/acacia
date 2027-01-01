@@ -14,7 +14,7 @@ fn component_probe_finds_both_2d_particle_backends() {
         Some(true)
     );
     assert_eq!(
-        acacia_scripting_ffi::ffi::component_probe::managed_component_first(&world, entity, 8),
+        acacia_scripting_ffi::ffi::component_probe::managed_component_first(&world, entity, 4),
         Some(67)
     );
 }

@@ -17,8 +17,7 @@ public readonly struct ParticleDeathEvent3D
     /// <summary>The particle's total lifetime in seconds.</summary>
     public float Lifetime { get; }
 
-    /// <summary>Create a death event.</summary>
-    public ParticleDeathEvent3D(Node? emitter, Vector3 position, Vector3 velocity, float lifetime)
+    internal ParticleDeathEvent3D(Node? emitter, Vector3 position, Vector3 velocity, float lifetime)
     {
         Emitter = emitter;
         Position = position;

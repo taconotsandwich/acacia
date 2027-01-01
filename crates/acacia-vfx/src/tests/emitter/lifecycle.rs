@@ -4,6 +4,7 @@
 use super::*;
 use crate::emitter::control::{ParticleSeedMode, ParticleStopBehavior};
 use crate::emitter::runtime::ParticleSystemExt;
+use crate::error::ParticleSystemError;
 use acacia_core::AssetId;
 
 use crate::test_support::{Env, rate_effect, step_env};
@@ -14,7 +15,7 @@ fn emitter() -> TestCpuSystem {
 }
 
 fn stopped_emitter() -> TestCpuSystem {
-    TestCpuSystem::from_authored(AssetRef::new(AssetId::new()), 0, 0, false)
+    TestCpuSystem::from_ref(AssetRef::new(AssetId::new())).with_auto_play(false)
 }
 
 fn step(emitter: &mut TestCpuSystem, effect: &ParticleEffect, dt: f32) {
@@ -37,7 +38,7 @@ fn a_graceful_stop_lets_the_live_particles_finish() {
     emitter.stop();
     assert_eq!(emitter.state(), ParticleSystemState::Finishing);
     assert!(!emitter.is_emitting());
-    assert!(emitter.is_alive());
+    assert!(!emitter.is_stopped());
     step(&mut emitter, &effect, 0.25);
     assert_eq!(emitter.particle_count(), 5, "nothing new spawns");
 
@@ -164,27 +165,47 @@ fn a_fixed_seed_replays_and_a_random_seed_varies() {
 fn simulation_speed_scales_the_frame_time() {
     let effect = rate_effect(10.0, 10.0);
     let mut emitter = emitter();
-    emitter.set_simulation_speed(2.0);
+    emitter.set_simulation_speed(2.0).unwrap();
     step(&mut emitter, &effect, 0.25);
     assert_eq!(emitter.playback_time(), 0.5);
     assert_eq!(emitter.particle_count(), 5);
 
-    emitter.set_simulation_speed(0.0);
+    emitter.set_simulation_speed(0.0).unwrap();
     step(&mut emitter, &effect, 0.25);
     assert_eq!(emitter.playback_time(), 0.5);
-    emitter.set_simulation_speed(f32::NAN);
-    step(&mut emitter, &effect, 0.25);
-    assert_eq!(emitter.playback_time(), 0.5);
-    emitter.set_simulation_speed(-1.0);
-    step(&mut emitter, &effect, 0.25);
-    assert_eq!(emitter.playback_time(), 0.5);
+}
+
+#[test]
+fn a_time_a_system_cannot_run_at_is_refused() {
+    let mut emitter = emitter();
+    for bad in [-1.0, f32::NAN, f32::INFINITY] {
+        assert_eq!(
+            emitter.set_simulation_speed(bad),
+            Err(ParticleSystemError::SimulationSpeedOutOfRange)
+        );
+        assert_eq!(emitter.simulate(bad, true), Err(ParticleSystemError::SecondsOutOfRange));
+        assert_eq!(
+            emitter.simulate_step(&rate_effect(1.0, 1.0), bad, Vector3::ZERO, Quaternion::IDENTITY),
+            Err(ParticleSystemError::SecondsOutOfRange)
+        );
+    }
+    assert_eq!(emitter.simulation_speed(), 1.0);
+    for (position, rotation) in [
+        (Vector3::new(f32::NAN, 0.0, 0.0), Quaternion::IDENTITY),
+        (Vector3::ZERO, Quaternion::new(0.0, 0.0, 0.0, 0.0)),
+    ] {
+        assert_eq!(
+            emitter.simulate_step(&rate_effect(1.0, 1.0), 0.1, position, rotation),
+            Err(ParticleSystemError::PoseOutOfRange)
+        );
+    }
 }
 
 #[test]
 fn simulate_runs_the_queued_time_and_pauses() {
     let effect = rate_effect(10.0, 10.0);
     let mut emitter = stopped_emitter();
-    emitter.simulate(1.0, true);
+    emitter.simulate(1.0, true).unwrap();
     assert_eq!(emitter.state(), ParticleSystemState::Playing);
     // Runs even on a frame that passes no time.
     step(&mut emitter, &effect, 0.0);
@@ -197,13 +218,13 @@ fn simulate_runs_the_queued_time_and_pauses() {
     assert!((9..=10).contains(&count), "paused afterwards");
 
     // Without restart it continues from where it is.
-    emitter.simulate(0.5, false);
+    emitter.simulate(0.5, false).unwrap();
     step(&mut emitter, &effect, 0.25);
     assert!((emitter.playback_time() - 1.5).abs() < 1e-4);
 
     // A restart starts over, dropping what was queued before it.
-    emitter.simulate(5.0, false);
-    emitter.simulate(0.5, true);
+    emitter.simulate(5.0, false).unwrap();
+    emitter.simulate(0.5, true).unwrap();
     step(&mut emitter, &effect, 0.25);
     assert!((emitter.playback_time() - 0.5).abs() < 1e-4);
     assert!((4..=5).contains(&emitter.particle_count()));
@@ -213,7 +234,7 @@ fn simulate_runs_the_queued_time_and_pauses() {
 fn a_stopped_emitter_seeks_from_the_start() {
     let effect = rate_effect(10.0, 10.0);
     let mut emitter = stopped_emitter();
-    emitter.simulate(0.5, false);
+    emitter.simulate(0.5, false).unwrap();
     step(&mut emitter, &effect, 0.25);
     assert_eq!(emitter.state(), ParticleSystemState::Paused);
     assert!((emitter.playback_time() - 0.5).abs() < 1e-4);

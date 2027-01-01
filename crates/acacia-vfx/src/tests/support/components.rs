@@ -172,8 +172,8 @@ macro_rules! planar_fixture {
                 dt: f32,
                 position: acacia_core::Vector2,
                 rotation: f32,
-            ) {
-                crate::emitter::system::simulate_step(self, effect, dt, position, rotation);
+            ) -> Result<(), crate::ParticleSystemError> {
+                crate::emitter::system::simulate_step(self, effect, dt, position, rotation)
             }
         }
     };

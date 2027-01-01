@@ -54,16 +54,18 @@ fn every_backend_and_dimension_counts_without_a_transform() {
     let mut app = app();
     let mut cpu3 = CpuParticleSystem3D::default();
     cpu3.emit(2);
-    cpu3.simulate_step(&effect, 0.25, Vector3::ZERO, Quaternion::IDENTITY);
+    cpu3.simulate_step(&effect, 0.25, Vector3::ZERO, Quaternion::IDENTITY)
+        .unwrap();
     let mut cpu2 = CpuParticleSystem2D::default();
     cpu2.emit(3);
-    cpu2.simulate_step(&effect, 0.25, Vector2::ZERO, 0.0);
+    cpu2.simulate_step(&effect, 0.25, Vector2::ZERO, 0.0).unwrap();
     let mut gpu3 = GpuParticleSystem3D::default();
     gpu3.emit(4);
-    gpu3.simulate_step(&effect, 0.25, Vector3::ZERO, Quaternion::IDENTITY);
+    gpu3.simulate_step(&effect, 0.25, Vector3::ZERO, Quaternion::IDENTITY)
+        .unwrap();
     let mut gpu2 = GpuParticleSystem2D::default();
     gpu2.emit(5);
-    gpu2.simulate_step(&effect, 0.25, Vector2::ZERO, 0.0);
+    gpu2.simulate_step(&effect, 0.25, Vector2::ZERO, 0.0).unwrap();
     let entity = app.world.spawn();
     app.world.add_component(entity, cpu3);
     app.world.add_component(entity, cpu2);
@@ -174,21 +176,25 @@ fn each_dimension_publishes_its_own_event_type() {
     let id = load_effect(&mut app, &effect);
     let entity = app.world.spawn();
     let mut planar = CpuParticleSystem2D::from_ref(AssetRef::new(id));
-    planar.emit_with(
-        1,
-        acacia_particles2d::ParticleEmitParams2D::new()
-            .with_position(Vector2::ONE)
-            .with_velocity(Vector2::ZERO)
-            .with_lifetime(0.25),
-    );
+    planar
+        .emit_with(
+            1,
+            acacia_particles2d::ParticleEmitParams2D::new()
+                .with_position(Vector2::ONE)
+                .with_velocity(Vector2::ZERO)
+                .with_lifetime(0.25),
+        )
+        .unwrap();
     let mut spatial = CpuParticleSystem3D::from_ref(AssetRef::new(id));
-    spatial.emit_with(
-        1,
-        acacia_particles3d::ParticleEmitParams3D::new()
-            .with_position(Vector3::ONE)
-            .with_velocity(Vector3::ZERO)
-            .with_lifetime(0.5),
-    );
+    spatial
+        .emit_with(
+            1,
+            acacia_particles3d::ParticleEmitParams3D::new()
+                .with_position(Vector3::ONE)
+                .with_velocity(Vector3::ZERO)
+                .with_lifetime(0.5),
+        )
+        .unwrap();
     app.world.add_component(entity, planar);
     app.world.add_component(entity, spatial);
     app.world.add_component(entity, WorldTransform2D::default());
@@ -253,16 +259,19 @@ fn both_components_on_one_node_draw_in_the_existing_dimension_and_sort_order() {
         acacia_particles3d::ParticleEmitParams3D::new()
             .with_position(Vector3::new(0.0, 0.0, 5.0))
             .with_velocity(Vector3::ZERO),
-    );
-    cpu3.simulate_step(&red, 0.25, Vector3::ZERO, Quaternion::IDENTITY);
+    )
+    .unwrap();
+    cpu3.simulate_step(&red, 0.25, Vector3::ZERO, Quaternion::IDENTITY)
+        .unwrap();
     let mut cpu2 = CpuParticleSystem2D::from_ref(AssetRef::new(green_id));
     cpu2.emit_with(
         1,
         acacia_particles2d::ParticleEmitParams2D::new()
             .with_position(Vector2::ZERO)
             .with_velocity(Vector2::ZERO),
-    );
-    cpu2.simulate_step(&green, 0.25, Vector2::ZERO, 0.0);
+    )
+    .unwrap();
+    cpu2.simulate_step(&green, 0.25, Vector2::ZERO, 0.0).unwrap();
     app.world.add_component(entity, cpu3);
     app.world.add_component(entity, cpu2);
     app.world.add_component(entity, WorldTransform2D::default());

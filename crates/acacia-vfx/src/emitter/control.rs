@@ -60,7 +60,7 @@ pub enum ParticleFinishedAction {
 /// with [`new`](Self::new) and the `with_*` methods:
 ///
 /// ```ignore
-/// emitter.emit_with(8, ParticleEmitParams3D::new().with_position(hit).with_lifetime(0.5));
+/// emitter.emit_with(8, ParticleEmitParams3D::new().with_position(hit).with_lifetime(0.5))?;
 /// ```
 ///
 /// `V` is the position type, `R` the rotation and `S` the angular velocity,
@@ -165,12 +165,29 @@ impl<V, R, S> ParticleEmitParams<V, R, S> {
         self
     }
 
-    /// Offset the overridden position by the shape's sample instead of
-    /// replacing it.
-    pub fn with_shape_offset(mut self) -> Self {
-        self.apply_shape_to_position = true;
+    /// Whether the overridden position is offset by the shape's sample instead
+    /// of replacing it.
+    pub fn with_apply_shape_to_position(mut self, apply_shape_to_position: bool) -> Self {
+        self.apply_shape_to_position = apply_shape_to_position;
         self
     }
+}
+
+/// Whether every override in `params` is one a particle can spawn with.
+pub(crate) fn emit_params_are_valid<V: ParticleVec>(params: &EmitParamsOf<V>) -> bool {
+    let finite = |lanes: &[f32]| lanes.iter().all(|lane| lane.is_finite());
+    params.position.is_none_or(|position| position.to_vec3().is_finite())
+        && params.velocity.is_none_or(|velocity| velocity.to_vec3().is_finite())
+        && params
+            .lifetime
+            .is_none_or(|lifetime| lifetime.is_finite() && lifetime > 0.0)
+        && params.size.is_none_or(|size| size.is_finite() && size >= 0.0)
+        && params
+            .rotation
+            .is_none_or(|rotation| finite(&V::rotation_lanes(rotation)))
+        && params.angular_velocity.is_none_or(|spin| finite(&V::spin_lanes(spin)))
+        && params.color.is_none_or(|color| color.is_finite())
+        && params.custom_data.is_none_or(|data| data.is_finite())
 }
 
 /// A queued `CpuParticleSystem3D::emit_with` call.

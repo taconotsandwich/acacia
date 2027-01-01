@@ -175,7 +175,9 @@ fn a_replaced_gpu_component_starts_with_an_empty_pool() {
     );
     app.world.remove_component::<GpuParticleSystem3D>(entity);
     let mut replacement = GpuParticleSystem3D::from_ref(effect_ref);
-    replacement.emit_with(2, ParticleEmitParams3D::new().with_position(Vector3::splat(90.0)));
+    replacement
+        .emit_with(2, ParticleEmitParams3D::new().with_position(Vector3::splat(90.0)))
+        .unwrap();
     app.world.add_component(entity, replacement);
     step(&mut app);
     let particles = acacia_particles3d::engine::read_gpu_particles(&app.world, entity).unwrap();

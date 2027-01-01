@@ -71,7 +71,7 @@ fn seeking_the_parent_does_not_expire_its_paused_children() {
     submit(&mut emitter, plan);
     assert_eq!(emitter.core().gpu.child_admissions.count(), 1);
 
-    emitter.simulate(5.0, false);
+    emitter.simulate(5.0, false).unwrap();
     emitter.simulate_compiled(&effect, 0.1, inputs());
     emitter.simulate_sub_emitters(&effect, &[Some(Arc::clone(&child))], 0.1, None);
     let plan = emitter.take_gpu_plan();
@@ -98,28 +98,30 @@ fn spawn_frame_does_not_accrue_post_spawn_idle() {
 fn emit_with_rotation_spin_and_custom_data_fill_their_gpu_record_lanes() {
     use crate::gpu::program::{SPAWN_HAS_ANGULAR_VELOCITY, SPAWN_HAS_CUSTOM_DATA, SPAWN_HAS_ROTATION};
     let mut emitter = gpu_emitter();
-    emitter.emit_with(
-        1,
-        GpuEmitParams::new()
-            .with_rotation(Quaternion::new(0.0, 0.0, 2.0, 0.0))
-            .with_angular_velocity(Vector3::new(1.0, f32::NAN, 3.0))
-            .with_custom_data(Vector4::new(1.0, 2.0, 3.0, f32::INFINITY)),
-    );
+    emitter
+        .emit_with(
+            1,
+            GpuEmitParams::new()
+                .with_rotation(Quaternion::new(0.0, 0.0, 2.0, 0.0))
+                .with_angular_velocity(Vector3::new(1.0, 2.0, 3.0))
+                .with_custom_data(Vector4::new(1.0, 2.0, 3.0, 4.0)),
+        )
+        .unwrap();
     let plan = gpu_plan(&mut emitter, &burst_once(0, 0.5), 0.1, true, None);
 
     let record = &plan.records[0];
     let flags = SPAWN_HAS_ROTATION | SPAWN_HAS_ANGULAR_VELOCITY | SPAWN_HAS_CUSTOM_DATA;
     assert_eq!(record.head[2] & flags, flags);
     assert_eq!(record.rotation, [0.0, 0.0, 1.0, 0.0]);
-    assert_eq!(record.angular_velocity, [1.0, 0.0, 3.0, 0.0]);
-    assert_eq!(record.custom_data, [0.0; 4]);
+    assert_eq!(record.angular_velocity, [1.0, 2.0, 3.0, 0.0]);
+    assert_eq!(record.custom_data, [1.0, 2.0, 3.0, 4.0]);
 }
 
 #[test]
 fn emit_with_color_sets_spawn_color_flag_on_gpu_record() {
     let color = Vector4::new(0.2, 0.4, 0.6, 0.8);
     let mut emitter = gpu_emitter();
-    emitter.emit_with(1, GpuEmitParams::new().with_color(color));
+    emitter.emit_with(1, GpuEmitParams::new().with_color(color)).unwrap();
     let plan = gpu_plan(&mut emitter, &burst_once(0, 0.5), 0.1, true, None);
 
     assert_ne!(plan.records[0].head[2] & crate::gpu::program::SPAWN_HAS_COLOR, 0);

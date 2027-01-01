@@ -1707,6 +1707,8 @@ files = [
   "Particles/ParticleSeedMode.cs",
   "Particles/ParticleStopBehavior.cs",
   "Particles/ParticleSystemState.cs",
+  "Particles/ParticleSystemError.cs",
+  "Particles/ParticleSystemException.cs",
   "Particles/EmitFlags.cs",
   "Particles/ParticleSystemNative.cs",
 ]

@@ -143,15 +143,18 @@ fn huge_dt_is_clamped_to_max_step() {
 }
 
 #[test]
-fn non_finite_dt_produces_no_nan_and_does_not_integrate() {
-    // A non-finite delta (NaN / +inf) must be rejected: no particle state
+fn non_finite_dt_is_refused_and_does_not_integrate() {
+    // A non-finite delta (NaN / +inf) must be refused: no particle state
     // turns into NaN, the pre-existing particle does not move, and the step
-    // spawns nothing (it is skipped entirely).
+    // spawns nothing.
     let mut effect = point_effect(1000.0, 1.0e9); // would spawn if it ran
     effect.emission.bursts = vec![Burst::once(0.0, 10)];
     for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
         let mut emitter = emitter_with_one_particle(Vector3::new(2.0, -3.0, 4.0));
-        step_3d(&mut emitter, &effect, bad, Vector3::ZERO);
+        assert_eq!(
+            emitter.simulate_step(&effect, bad, Vector3::ZERO, Quaternion::IDENTITY),
+            Err(crate::ParticleSystemError::SecondsOutOfRange)
+        );
         // No spawns / no integration: the single injected particle is all
         // that remains, unmoved.
         assert_eq!(emitter.particle_count(), 1, "non-finite dt spawned/killed (dt = {bad})");
@@ -160,7 +163,7 @@ fn non_finite_dt_produces_no_nan_and_does_not_integrate() {
         assert!(pos.is_finite(), "position became non-finite (dt = {bad}): {pos:?}");
         assert!(vel.is_finite(), "velocity became non-finite (dt = {bad}): {vel:?}");
         assert_eq!(pos, Vector3::ZERO, "particle moved on a non-finite dt ({bad})");
-        // elapsed is untouched by the skipped step.
+        // elapsed is untouched by the refused step.
         assert_eq!(emitter.playback_time(), 0.0);
     }
 }
@@ -183,7 +186,7 @@ fn a_gpu_system_skips_cpu_simulation() {
     emitter.set_max_particles(1000);
     let effect = point_effect(100.0, 1000.0);
     for _ in 0..10 {
-        emitter.simulate_step(&effect, 0.1, Vector3::ZERO, Quaternion::IDENTITY);
+        emitter.simulate_step(&effect, 0.1, Vector3::ZERO, Quaternion::IDENTITY).unwrap();
     }
     assert_eq!(emitter.particle_count(), 0);
     assert!(emitter.core().particles.is_empty());

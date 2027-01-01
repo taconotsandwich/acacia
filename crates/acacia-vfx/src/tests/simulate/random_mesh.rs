@@ -57,7 +57,7 @@ fn fixed_seed_and_step_sequence_replays_identically() {
         e.set_seed(99);
         e.set_max_particles(1000);
         for &dt in &dts {
-            e.simulate_step(&effect, dt, Vector3::ZERO, Quaternion::IDENTITY);
+            e.simulate_step(&effect, dt, Vector3::ZERO, Quaternion::IDENTITY).unwrap();
         }
         (
             e.particle_buffer().positions().to_vec(),

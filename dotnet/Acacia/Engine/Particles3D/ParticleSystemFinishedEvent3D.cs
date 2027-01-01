@@ -9,6 +9,5 @@ public readonly struct ParticleSystemFinishedEvent3D
     /// <summary>The node of the system that finished, if it still exists.</summary>
     public Node? Emitter { get; }
 
-    /// <summary>Create a finished event.</summary>
-    public ParticleSystemFinishedEvent3D(Node? emitter) => Emitter = emitter;
+    internal ParticleSystemFinishedEvent3D(Node? emitter) => Emitter = emitter;
 }

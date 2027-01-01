@@ -1615,6 +1615,8 @@
     <Compile Include="Particles/ParticleSeedMode.cs" />
     <Compile Include="Particles/ParticleStopBehavior.cs" />
     <Compile Include="Particles/ParticleSystemState.cs" />
+    <Compile Include="Particles/ParticleSystemError.cs" />
+    <Compile Include="Particles/ParticleSystemException.cs" />
     <Compile Include="Particles/EmitFlags.cs" />
     <Compile Include="Particles/ParticleSystemNative.cs" />
   </ItemGroup>

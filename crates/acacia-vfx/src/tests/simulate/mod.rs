@@ -23,7 +23,7 @@ use super::culling::emitter_bounding_radius;
 
 /// Step the helper directly via the emitter's `simulate_step` (no World).
 fn step_3d(emitter: &mut TestCpuSystem, effect: &ParticleEffect, dt: f32, pos: Vector3) {
-    emitter.simulate_step(effect, dt, pos, Quaternion::IDENTITY);
+    emitter.simulate_step(effect, dt, pos, Quaternion::IDENTITY).unwrap();
 }
 
 fn point_effect(spawn_rate: f32, lifetime: f32) -> ParticleEffect {

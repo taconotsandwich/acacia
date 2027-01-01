@@ -1150,7 +1150,6 @@ struct acacia_particle_system_status {
     float playback_time;
     uint8_t state;
     uint8_t emitting;
-    uint8_t alive;
 };
 
 struct acacia_terrain_physics {

@@ -14,9 +14,8 @@ use acacia_scripting_core::{
     FfiBool, FfiColor, FfiEntity, FfiParticle, FfiParticleEmitParams, FfiParticleParameterValue, FfiParticleSystem,
     FfiParticleSystemStatus, FfiVec3, StatusCode,
 };
-use acacia_value::{Value, ValueShape};
 use acacia_vfx::engine::component_kit::ParticleSystemComponent;
-use acacia_vfx::{ParticleEffect, ParticleParameter};
+use acacia_vfx::{ParameterValue, ParticleEffect};
 
 pub const CPU: u8 = 1;
 pub const GPU: u8 = 2;
@@ -129,11 +128,14 @@ fn status(suite: &ParticleSystemTestSuite, entity: FfiEntity, kind: u8) -> FfiPa
         playback_time: -1.0,
         state: u8::MAX,
         emitting: u8::MAX,
-        alive: u8::MAX,
     };
     assert_eq!((suite.get_status)(entity, kind, Out::from(&mut out)), StatusCode::Ok);
     out
 }
+
+/// The value kind code of a float parameter.
+const KIND_FLOAT: u8 = 0;
+const KIND_VEC3: u8 = 4;
 
 fn param_value(kind: u8, x: f32) -> FfiParticleParameterValue {
     FfiParticleParameterValue {
@@ -517,16 +519,13 @@ where
         let code = unsafe { (suite.get_parameter)(entity, CPU, name.as_ptr(), 5, Out::from(&mut out)) };
         assert_eq!(code, StatusCode::InvalidArgument);
 
-        let val = param_value(ValueShape::Float as u8, 2.5);
+        let val = param_value(KIND_FLOAT, 2.5);
         // SAFETY: `name` is 5 readable bytes.
         let code = unsafe { (suite.set_parameter)(entity, CPU, name.as_ptr(), 5, Some(&val)) };
         assert_eq!(code, StatusCode::Ok);
         read_world(|world| {
             let system = world.get_component::<Cpu>(Entity::from(entity)).expect("system");
-            assert_eq!(
-                system.parameter_overrides().get(ParticleParameter::from_name(name)),
-                Some(Value::from_f32(2.5))
-            );
+            assert_eq!(system.parameter_overrides().get(name), Some(ParameterValue::Float(2.5)));
         });
 
         let mut removed = FfiBool(u8::MAX);
@@ -610,17 +609,17 @@ where
     let mut world = setup_world::<Cpu, Gpu>(suite);
     enter_world(&mut world, |_| {
         let entity = create_system::<Cpu, Gpu>(CPU);
-        let bad_kind = param_value(ValueShape::Quat as u8, 0.0);
+        let bad_kind = param_value(u8::MAX, 0.0);
         // SAFETY: `"p"` is 1 readable byte.
         let code = unsafe { (suite.set_parameter)(entity, CPU, b"p".as_ptr(), 1, Some(&bad_kind)) };
         assert_eq!(code, StatusCode::InvalidArgument);
-        let mut infinite = param_value(ValueShape::Vec3 as u8, 0.0);
+        let mut infinite = param_value(KIND_VEC3, 0.0);
         infinite.z = f32::INFINITY;
         // SAFETY: `"p"` is 1 readable byte.
         let code = unsafe { (suite.set_parameter)(entity, CPU, b"p".as_ptr(), 1, Some(&infinite)) };
         assert_eq!(code, StatusCode::InvalidArgument);
         let invalid_utf8 = [0xff_u8, 0xfe];
-        let data = param_value(ValueShape::Float as u8, 1.0);
+        let data = param_value(KIND_FLOAT, 1.0);
         // SAFETY: `invalid_utf8` is 2 readable bytes.
         let code = unsafe { (suite.set_parameter)(entity, CPU, invalid_utf8.as_ptr(), 2, Some(&data)) };
         assert_eq!(code, StatusCode::InvalidArgument);

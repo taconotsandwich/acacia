@@ -48,6 +48,10 @@ pub trait SimVec: ParticleVec + PartialEq + std::fmt::Debug + Send + Sync + 'sta
     /// as a rotation modifier does.
     fn turned(rotation: Self::Rotation, angle: f32) -> Self::Rotation;
 
+    /// Whether `rotation` orients an emitter: it is finite and, in 3D, has a
+    /// length.
+    fn is_rotation(rotation: Self::Rotation) -> bool;
+
     /// A rotation from untrusted input: in 3D the quaternion normalized, or
     /// the identity when it is not finite or has no length; in 2D the angle,
     /// or `0` when it is not finite.
@@ -104,9 +108,13 @@ impl SimVec for Vector3 {
         rotation * Quaternion::create_from_axis_angle(Vector3::UNIT_Y, angle)
     }
 
-    fn finite_rotation(rotation: Quaternion) -> Quaternion {
+    fn is_rotation(rotation: Quaternion) -> bool {
         let length_squared = rotation.length_squared();
-        if rotation.is_finite() && length_squared.is_finite() && length_squared > 0.0 {
+        rotation.is_finite() && length_squared.is_finite() && length_squared > 0.0
+    }
+
+    fn finite_rotation(rotation: Quaternion) -> Quaternion {
+        if Self::is_rotation(rotation) {
             rotation.normalize()
         } else {
             Quaternion::IDENTITY
@@ -165,8 +173,12 @@ impl SimVec for Vector2 {
         rotation + angle
     }
 
+    fn is_rotation(angle: f32) -> bool {
+        angle.is_finite()
+    }
+
     fn finite_rotation(angle: f32) -> f32 {
-        if angle.is_finite() { angle } else { 0.0 }
+        if Self::is_rotation(angle) { angle } else { 0.0 }
     }
 
     fn finite_spin(rate: f32) -> f32 {

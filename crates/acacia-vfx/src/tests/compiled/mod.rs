@@ -1,3 +1,4 @@
+use crate::parameters::{ParameterDecl, ParameterValue};
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{Vector2, Vector2Int, Vector3};
 use acacia_curve::Curve;
@@ -16,7 +17,6 @@ use crate::effect::{
     Burst, ColorModifier, DragModifier, GravityModifier, InheritVelocityModifier, InitialValues, ModifierDesc,
     ParticleEffect, RenderMode, SizeModifier, TextureSheetModifier,
 };
-use acacia_value::Value;
 
 fn eval_ctx<'a>(effect: &'a CompiledEffect, parameters: &'a [Vector4]) -> EvalContext<'a> {
     EvalContext {
@@ -97,8 +97,8 @@ fn per_component_ranges_draw_each_component_independently() {
 fn bindings_read_their_parameter_slot_scaled_by_the_multiplier() {
     let effect = ParticleEffect {
         parameters: vec![
-            ParameterDecl::new("unused", Value::Bool(true)),
-            ParameterDecl::new("speed", Value::from_f32(3.0)),
+            ParameterDecl::new("unused", ParameterValue::Bool(true)),
+            ParameterDecl::new("speed", ParameterValue::Float(3.0)),
         ],
         initial: InitialValues {
             speed: ParticleValue::Binding {
@@ -254,7 +254,7 @@ fn max_lifetime_bounds_every_drawn_lifetime() {
     effect.initial.lifetime = ParticleValue::range(0.5, 3.0);
     assert_eq!(CompiledEffect::compile(&effect).max_lifetime, Some(3.0));
     effect.initial.lifetime = ParticleValue::binding("life");
-    effect.parameters = vec![ParameterDecl::new("life", Value::from_f32(1.0))];
+    effect.parameters = vec![ParameterDecl::new("life", ParameterValue::Float(1.0))];
     assert_eq!(CompiledEffect::compile(&effect).max_lifetime, None);
 }
 
@@ -314,7 +314,7 @@ fn compiled_color_evaluates_every_mode() {
     let mut luts = LutAtlas::default();
     let params = [ParameterDecl::new(
         "tint",
-        Value::Color(acacia_core::Color::new(0.25, 0.5, 0.75, 0.8)),
+        ParameterValue::Color(Vector4::new(0.25, 0.5, 0.75, 0.8)),
     )];
     let param_values = [Vector4::new(0.25, 0.5, 0.75, 0.8)];
     let random = ParticleRandom::new(particle_seed(12, 3));

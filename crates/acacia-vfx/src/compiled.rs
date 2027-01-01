@@ -166,7 +166,7 @@ impl CompiledEffect {
             trail: effect.render.mode == RenderMode::Trail,
         };
         let max_lifetime = initial.lifetime.max_abs(&luts);
-        let default_parameters = params.iter().map(|decl| value_to_vec4(&decl.default)).collect();
+        let default_parameters = params.iter().map(|decl| value_to_vec4(decl.default)).collect();
         Self {
             parameters: Arc::from(params.as_slice()),
             default_parameters,

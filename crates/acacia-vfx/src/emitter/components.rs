@@ -25,14 +25,12 @@ macro_rules! define_particle_system {
                 $crate::engine::component_kit::system::particles(self)
             }
 
-            /// Append every live particle, in world space, to `out`, keeping
-            /// what it already holds. Returns how many were appended: the
-            /// live count.
+            /// Clear `out` and fill it with every live particle, in world
+            /// space. Returns the live count.
             pub fn particles_into(&self, out: &mut Vec<Particle<$vec, $rot, $spin>>) -> usize {
-                let particles = self.particles();
-                let count = particles.len();
-                out.extend(particles);
-                count
+                out.clear();
+                out.extend(self.particles());
+                out.len()
             }
 
             /// Replace the live particles with `particles` (world space),
@@ -43,17 +41,22 @@ macro_rules! define_particle_system {
             /// the order keeps every survivor's per-particle random values;
             /// written colors, sizes and rotations become the particles' start
             /// values, which over-lifetime modifiers keep scaling. Returns how
-            /// many were written.
-            pub fn set_particles(&mut self, particles: &[Particle<$vec, $rot, $spin>]) -> u32 {
+            /// many were written. Refuses them all when one holds a value that
+            /// is not finite, or a negative age, lifetime or size.
+            pub fn set_particles(
+                &mut self,
+                particles: &[Particle<$vec, $rot, $spin>],
+            ) -> Result<u32, $crate::ParticleSystemError> {
                 self.set_particles_from(particles.iter().copied())
             }
 
             /// [`set_particles`](Self::set_particles) from an iterator,
-            /// so the particles need not be collected first.
-            pub fn set_particles_from<I>(&mut self, particles: I) -> u32
+            /// so the particles need not be collected first. It runs twice:
+            /// every particle is checked before one is written.
+            pub fn set_particles_from<I>(&mut self, particles: I) -> Result<u32, $crate::ParticleSystemError>
             where
                 I: IntoIterator<Item = Particle<$vec, $rot, $spin>>,
-                I::IntoIter: ExactSizeIterator,
+                I::IntoIter: ExactSizeIterator + Clone,
             {
                 $crate::engine::component_kit::system::set_particles_from(self, particles)
             }
@@ -114,8 +117,7 @@ macro_rules! define_particle_system {
             #[serde(default = "default_true")]
             auto_play: bool,
             /// Multiplies the frame time this emitter simulates: `0.5` runs at
-            /// half speed, `2.0` at double, `0.0` freezes it. A negative or
-            /// non-finite value counts as `0`.
+            /// half speed, `2.0` at double, `0.0` freezes it.
             #[serde(default = "default_speed")]
             simulation_speed: f32,
             /// The sort layer this emitter draws in among the others: a
@@ -244,10 +246,9 @@ macro_rules! define_particle_system {
             /// [`Playing`](ParticleSystemState::Playing), otherwise
             /// [`Stopped`](ParticleSystemState::Stopped).
             ///
-            /// The single construction chokepoint: `Default`, the serde path
-            /// and the FFI conversion all funnel through here.
-            #[doc(hidden)]
-            pub fn from_authored(
+            /// The single construction chokepoint: `Default` and the serde path
+            /// both funnel through here.
+            fn from_authored(
                 effect: AssetRef<ParticleEffect>,
                 seed: u64,
                 max_particles: u32,
@@ -346,8 +347,13 @@ macro_rules! define_particle_system {
                 self.auto_play = auto_play;
             }
 
+            /// Set whether the emitter begins playing when it spawns: a new
+            /// one starts [`Playing`](ParticleSystemState::Playing) with
+            /// `auto_play` and [`Stopped`](ParticleSystemState::Stopped)
+            /// without.
             pub fn with_auto_play(mut self, auto_play: bool) -> Self {
                 self.auto_play = auto_play;
+                self.core = $crate::engine::component_kit::system::new_core(self.seed, auto_play);
                 self
             }
 
@@ -355,13 +361,23 @@ macro_rules! define_particle_system {
                 self.simulation_speed
             }
 
-            pub fn set_simulation_speed(&mut self, simulation_speed: f32) {
+            /// Refuses a speed that is negative or not finite.
+            pub fn set_simulation_speed(
+                &mut self,
+                simulation_speed: f32,
+            ) -> Result<(), $crate::ParticleSystemError> {
+                $crate::engine::component_kit::system::check_simulation_speed(simulation_speed)?;
                 self.simulation_speed = simulation_speed;
+                Ok(())
             }
 
-            pub fn with_simulation_speed(mut self, simulation_speed: f32) -> Self {
-                self.simulation_speed = simulation_speed;
-                self
+            /// Refuses a speed that is negative or not finite.
+            pub fn with_simulation_speed(
+                mut self,
+                simulation_speed: f32,
+            ) -> Result<Self, $crate::ParticleSystemError> {
+                self.set_simulation_speed(simulation_speed)?;
+                Ok(self)
             }
 
             pub fn sort_layer(&self) -> acacia_app::SortLayer {
@@ -469,9 +485,9 @@ macro_rules! define_particle_system {
             ///
             /// Runs at the emitter's next update, with its effect. Repeated
             /// calls before then add up; a restart drops the time queued
-            /// before it.
-            pub fn simulate(&mut self, seconds: f32, restart: bool) {
-                $crate::engine::component_kit::system::simulate(self, seconds, restart);
+            /// before it. Refuses a time that is negative or not finite.
+            pub fn simulate(&mut self, seconds: f32, restart: bool) -> Result<(), $crate::ParticleSystemError> {
+                $crate::engine::component_kit::system::simulate(self, seconds, restart)
             }
 
             /// Queue `count` particles for the next simulation step, which
@@ -485,9 +501,15 @@ macro_rules! define_particle_system {
             }
 
             /// [`emit`](Self::emit) with `params` overriding the particles'
-            /// spawn position, velocity or start values.
-            pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<$vec, $rot, $spin>) {
-                $crate::engine::component_kit::system::emit_with(self, count, params);
+            /// spawn position, velocity or start values. Refuses an override
+            /// that is not finite, a lifetime that is not above zero and a
+            /// negative size.
+            pub fn emit_with(
+                &mut self,
+                count: u32,
+                params: ParticleEmitParams<$vec, $rot, $spin>,
+            ) -> Result<(), $crate::ParticleSystemError> {
+                $crate::engine::component_kit::system::emit_with(self, count, params)
             }
 
             /// Particles queued by [`emit`](Self::emit) and
@@ -521,12 +543,6 @@ macro_rules! define_particle_system {
             /// start delay counts). Queued emits do not.
             pub fn is_emitting(&self) -> bool {
                 $crate::engine::component_kit::system::is_emitting(self)
-            }
-
-            /// Whether the emitter has anything left: it is not
-            /// [`Stopped`](ParticleSystemState::Stopped). A paused emitter is alive.
-            pub fn is_alive(&self) -> bool {
-                self.state() != ParticleSystemState::Stopped
             }
 
             /// Number of live particles (sub-emitters' excluded). On the GPU
@@ -576,16 +592,19 @@ macro_rules! define_particle_system {
             /// A GPU system only records the step for the GPU executor,
             /// which runs it in the engine's render systems; standalone, its
             /// particles never simulate.
+            ///
+            /// Refuses a `dt` that is negative or not finite, a pose that is
+            /// not finite and a 3D rotation without length.
             pub fn simulate_step(
                 &mut self,
                 effect: &ParticleEffect,
                 dt: f32,
                 position: $vec,
                 rotation: $rot,
-            ) {
+            ) -> Result<(), $crate::ParticleSystemError> {
                 $crate::engine::component_kit::system::simulate_step(
                     self, effect, dt, position, rotation,
-                );
+                )
             }
         }
 

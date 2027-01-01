@@ -236,15 +236,17 @@
 //! or disabled system, or one on a node without a transform, reads them too.
 //! Nothing is declared before then.
 //!
-//! Parameters are addressed by name (UTF-8 over the C ABI). An effect that
-//! declares an empty or duplicate name fails validation. Rust also exposes
-//! the hashed [`ParticleParameter`].
+//! Parameters are addressed by the [`ParticleParameter`] key made from their
+//! name (UTF-8 over the C ABI), with one call per type. An effect that
+//! declares an empty or duplicate name fails validation. An effect holds its
+//! colors as linear RGBA; `set_color` converts the sRGB `Color` it takes, and
+//! `set_color_linear` takes the linear value, HDR included.
 //!
 //! # Particle access
 //!
 //! A script can read the live particles of a CPU system (`particles` as an
-//! iterator, `particles_into` appending to a `Vec`; C# `Particles` into a
-//! span, returning the live count, or into a list it clears and fills) and
+//! iterator, `particles_into` clearing and filling a `Vec`; C# `Particles` into
+//! a span, returning the live count, or into a list it clears and fills) and
 //! replace them (`set_particles`, C# `SetParticles`), in world space, each
 //! as a [`Particle`]; Rust can also write them from an iterator
 //! (`set_particles_from`) without an intermediate buffer.
@@ -353,6 +355,7 @@ mod compiled;
 mod curve_tests;
 mod effect;
 mod emitter;
+mod error;
 mod events;
 mod geometry;
 mod gpu;
@@ -393,10 +396,12 @@ pub use effect::{
 pub use emitter::access::Particle;
 pub use emitter::control::{ParticleEmitParams, ParticleFinishedAction, ParticleSeedMode, ParticleStopBehavior};
 pub use emitter::{ParticleBackend, ParticleSystemState};
+pub use error::ParticleSystemError;
 pub use events::{CollisionConfig, CollisionMode, EventConfig, ParticleDimension};
 pub use lod::LodConfig;
 pub use parameters::{
-    ParameterDecl, ParticleParameter, ParticleParameterOverrides, ParticleParameters, ParticleParametersMut,
+    ParameterDecl, ParameterValue, ParticleParameter, ParticleParameterOverrides, ParticleParameters,
+    ParticleParametersMut,
 };
 pub use plugin::{PARTICLE_SIMULATE_SET, VfxPlugin, VfxRenderPlugin};
 pub use validate::capability::{CAPABILITIES, Capability, ValidationTarget, validate_effect_for};

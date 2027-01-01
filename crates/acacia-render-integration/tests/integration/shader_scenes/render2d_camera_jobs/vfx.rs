@@ -333,9 +333,9 @@ fn assert_particle_order(on_gpu: bool) {
             .with_position(Vector2::new(x, 0.0))
             .with_color(color.to_script());
         if on_gpu {
-            on_device.emit_with(1, params);
+            on_device.emit_with(1, params).unwrap();
         } else {
-            cpu.emit_with(1, params);
+            cpu.emit_with(1, params).unwrap();
         }
     }
     let emitter = app.world.spawn();

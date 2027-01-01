@@ -42,7 +42,6 @@ fields = [
     { name = "playback_time", type = "f32" },
     { name = "state", type = "u8" },
     { name = "emitting", type = "u8" },
-    { name = "alive", type = "u8" },
 ]
 
 [[types]]

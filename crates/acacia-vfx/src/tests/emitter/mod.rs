@@ -1,3 +1,4 @@
+use crate::parameters::{ParameterDecl, ParameterValue, ParticleParameter};
 use std::sync::Arc;
 
 use acacia_core::{AssetId, AssetRef, Quaternion, Vector3, Vector4};
@@ -62,7 +63,9 @@ fn gpu_plan(
 
 /// One standalone step of an unrotated emitter at the origin.
 fn step(emitter: &mut Emitter, effect: &ParticleEffect, dt: f32) {
-    emitter.simulate_step(effect, dt, Default::default(), Default::default());
+    emitter
+        .simulate_step(effect, dt, Default::default(), Default::default())
+        .unwrap();
 }
 
 /// Particles a plan releases across its steps.
@@ -220,7 +223,7 @@ fn emit_while_stopped_runs_the_emitter_until_its_particles_die() {
     assert_eq!(emitter.pending_emit(), 4);
     assert_eq!(emitter.state(), ParticleSystemState::Finishing);
     assert!(!emitter.is_emitting());
-    assert!(emitter.is_alive());
+    assert!(!emitter.is_stopped());
 }
 
 #[test]
@@ -515,7 +518,7 @@ fn without_readbacks_a_gpu_system_waits_out_its_effects_lifetime() {
 #[test]
 fn without_readbacks_a_gpu_system_waits_out_an_emit_lifetime() {
     let mut emitter = gpu_emitter();
-    emitter.emit_with(1, GpuEmitParams::new().with_lifetime(3.0));
+    emitter.emit_with(1, GpuEmitParams::new().with_lifetime(3.0)).unwrap();
     let finished = seconds_to_finish(&mut emitter, &burst_once(5, 0.5)).expect("finishes");
     assert!(finished > 3.0, "finished after {finished} s");
 }
@@ -523,16 +526,18 @@ fn without_readbacks_a_gpu_system_waits_out_an_emit_lifetime() {
 #[test]
 fn without_readbacks_a_parameter_bound_lifetime_finishes_after_its_value() {
     let mut effect = burst_once(5, 0.5);
-    effect.parameters.push(crate::parameters::ParameterDecl::new(
-        "life",
-        acacia_value::Value::from_f32(0.25),
-    ));
+    effect
+        .parameters
+        .push(ParameterDecl::new("life", ParameterValue::Float(0.25)));
     effect.initial.lifetime = ParticleValue::binding("life");
     let mut emitter = gpu_emitter();
-    emitter.parameters_mut().set("life", acacia_value::Value::from_f32(2.0));
+    emitter
+        .parameters_mut()
+        .set_float(&ParticleParameter::new("life"), 2.0)
+        .unwrap();
     let finished = seconds_to_finish(&mut emitter, &effect).expect("finishes");
     assert!(finished > 2.0, "finished after {finished} s");
-    assert!(emitter.parameters_mut().reset("life"));
+    assert!(emitter.parameters_mut().reset(&ParticleParameter::new("life")));
     emitter.restart(true);
     let reset = seconds_to_finish(&mut emitter, &effect).expect("the reset lifetime finishes");
     assert!(
@@ -561,7 +566,7 @@ fn without_readbacks_a_gpu_system_waits_for_its_sub_emitters() {
         emitter.simulate_sub_emitters(&effect, &[Some(Arc::clone(&child))], 0.1, None);
         let plan = emitter.take_gpu_plan();
         gpu_completion::submit(&mut emitter, plan);
-        if !emitter.is_alive() {
+        if emitter.is_stopped() {
             finished = Some(frame as f32 * 0.1);
             break;
         }
