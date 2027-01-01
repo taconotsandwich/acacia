@@ -39,16 +39,16 @@ fn mixed_text_and_inline_element_share_source_order() {
         // its line; the span's text is in an inline formatting context, as
         // tall as its font's content area (CSS 2.1 §10.6.1). Half-leading
         // centres both on the same line.
-        let centre = |rect: acacia_core::Rect| rect.y + rect.height / 2.0;
+        let centre = |rect: acacia_core::Rect| rect.y() + rect.height() / 2.0;
         assert_close(centre(before_rect), centre(middle_rect), "before/middle line");
         assert_close(centre(middle_rect), centre(after_rect), "middle/after line");
-        assert!(before_rect.x + before_rect.width <= middle_rect.x + 0.5);
-        assert!(middle_rect.x + middle_rect.width <= after_rect.x + 0.5);
+        assert!(before_rect.x() + before_rect.width() <= middle_rect.x() + 0.5);
+        assert!(middle_rect.x() + middle_rect.width() <= after_rect.x() + 0.5);
 
         assert_eq!(tree.style(middle_text).font_weight, 700);
         let middle_shape = state.shaped_text(&world, middle_text).unwrap();
         assert_eq!(middle_shape.lines.len(), 1);
-        assert_close(middle_shape.width, middle_rect.width, "middle shape width");
+        assert_close(middle_shape.width, middle_rect.width(), "middle shape width");
     }
 
     ui_paint_system(&mut world);
@@ -93,29 +93,29 @@ fn wrapping_inline_element_uses_exact_fragments_for_layout_paint_and_hit_test() 
         );
         let left = fragments
             .iter()
-            .map(|fragment| fragment.x)
+            .map(|fragment| fragment.x())
             .fold(f32::INFINITY, f32::min);
         let top = fragments
             .iter()
-            .map(|fragment| fragment.y)
+            .map(|fragment| fragment.y())
             .fold(f32::INFINITY, f32::min);
         let right = fragments
             .iter()
-            .map(|fragment| fragment.x + fragment.width)
+            .map(|fragment| fragment.x() + fragment.width())
             .fold(f32::NEG_INFINITY, f32::max);
         let bottom = fragments
             .iter()
-            .map(|fragment| fragment.y + fragment.height)
+            .map(|fragment| fragment.y() + fragment.height())
             .fold(f32::NEG_INFINITY, f32::max);
         assert_close(left, 0.0, "fragment union left");
         assert_close(top, 0.0, "fragment union top");
-        assert_close(right, middle_rect.width, "fragment union right");
-        assert_close(bottom, middle_rect.height, "fragment union bottom");
+        assert_close(right, middle_rect.width(), "fragment union right");
+        assert_close(bottom, middle_rect.height(), "fragment union bottom");
 
         let first = fragments[0];
         let point = [
-            middle_rect.x + first.x + first.width * 0.5,
-            middle_rect.y + first.y + first.height * 0.5,
+            middle_rect.x() + first.x() + first.width() * 0.5,
+            middle_rect.y() + first.y() + first.height() * 0.5,
         ];
         assert_eq!(hit_test_canvas_at(&world, state, point), Some(middle));
         (middle_rect, fragments)
@@ -131,10 +131,10 @@ fn wrapping_inline_element_uses_exact_fragments_for_layout_paint_and_hit_test() 
     assert_eq!(green_rects.len(), fragments.len());
     for fragment in fragments {
         assert!(green_rects.iter().any(|rect| {
-            (rect.position[0] - (middle_rect.x + fragment.x)).abs() <= 0.5
-                && (rect.position[1] - (middle_rect.y + fragment.y)).abs() <= 0.5
-                && (rect.size[0] - fragment.width).abs() <= 0.5
-                && (rect.size[1] - fragment.height).abs() <= 0.5
+            (rect.position[0] - (middle_rect.x() + fragment.x())).abs() <= 0.5
+                && (rect.position[1] - (middle_rect.y() + fragment.y())).abs() <= 0.5
+                && (rect.size[0] - fragment.width()).abs() <= 0.5
+                && (rect.size[1] - fragment.height()).abs() <= 0.5
         }));
     }
 }

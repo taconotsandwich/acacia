@@ -12,6 +12,7 @@
 //! Children of parallax-tagged entities are not auto-offset; compose parallax
 //! layers as flat entities carrying their own `SpriteRenderer`.
 
+use acacia_core::engine::ToGlam;
 use std::collections::HashSet;
 
 use acacia_app::Time;
@@ -442,8 +443,8 @@ pub(crate) fn prepare_parallax_at_viewport(world: &mut World, cam_center: Vec2, 
                     layer,
                     phase_vals,
                     cam_center,
-                    v_min,
-                    v_max,
+                    v_min.to_glam(),
+                    v_max.to_glam(),
                     renderer_registered,
                     transform_registered,
                     &sprite_overrides,
@@ -518,8 +519,8 @@ fn compute_repeating_parallax_offset(
                 ),
                 effective_pivot(renderer, &sprite),
             );
-            local_min = local_bounds.min();
-            local_max = local_bounds.max();
+            local_min = local_bounds.min().to_glam();
+            local_max = local_bounds.max().to_glam();
             sprite_ready = true;
         }
     } else if transform_registered && let Some(row) = world.query_one::<&WorldTransform2D, Active, ()>(entity) {

@@ -84,7 +84,7 @@ impl RuntimeTexture {
         let mut registry = ctx
             .resource_mut::<RuntimeTextureRegistry>()
             .ok_or(RuntimeTextureError::MissingResource("RuntimeTextureRegistry"))?;
-        if registry.set_pixel(self.handle, x, y, color.r, color.g, color.b, color.a) {
+        if registry.set_pixel(self.handle, x, y, color.r(), color.g(), color.b(), color.a()) {
             Ok(())
         } else {
             Err(RuntimeTextureError::InvalidHandle)
@@ -102,7 +102,7 @@ impl RuntimeTexture {
         let px = registry
             .get_pixel(self.handle, x, y)
             .ok_or(RuntimeTextureError::InvalidHandle)?;
-        Ok(Color::new(px[0], px[1], px[2], px[3]))
+        Ok(acacia_core::engine::color(px[0], px[1], px[2], px[3]))
     }
 
     /// Replace the entire CPU pixel buffer with raw byte data.

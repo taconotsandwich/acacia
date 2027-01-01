@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use alloc::vec;
 use core::f32::consts::FRAC_PI_2;
 
@@ -104,7 +105,7 @@ fn a_color_reports_the_change_of_its_linear_light_channels() {
         CurveInterpolation::Linear,
     );
     let expected = (Color::RED.to_linear() - Color::BLACK.to_linear()) / 2.0;
-    assert!((curve.sample_derivative(0.5) - expected).length() < 1e-6);
+    assert!((curve.sample_derivative(0.5) - expected.to_glam()).length() < 1e-6);
     assert_eq!(curve.sample_derivative(3.0), Vec4::ZERO);
 }
 

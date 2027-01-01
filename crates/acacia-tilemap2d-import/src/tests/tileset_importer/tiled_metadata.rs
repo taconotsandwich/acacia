@@ -1,6 +1,6 @@
 use super::*;
+use acacia_core::Vector2;
 use acacia_tilemap::tileset::TileCollision2D;
-use glam::Vec2;
 
 #[test]
 fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
@@ -126,25 +126,25 @@ fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
         acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[0]
             .sprite_rect
             .min(),
-        Vec2::new(1.0, 1.0)
+        Vector2::new(1.0, 1.0)
     );
     assert_eq!(
         acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[0]
             .sprite_rect
             .max(),
-        Vec2::new(9.0, 9.0)
+        Vector2::new(9.0, 9.0)
     );
     assert_eq!(
         acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[1]
             .sprite_rect
             .min(),
-        Vec2::new(11.0, 1.0)
+        Vector2::new(11.0, 1.0)
     );
     assert_eq!(
         acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[2]
             .sprite_rect
             .min(),
-        Vec2::new(1.0, 11.0)
+        Vector2::new(1.0, 11.0)
     );
     assert_eq!(
         acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[0].collision,

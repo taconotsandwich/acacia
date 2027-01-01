@@ -72,21 +72,19 @@ pub mod __private {
     pub use acacia_zone::__private as zone;
 }
 
-/// `Acacia.Engine.Mathematics`: the `acacia-core` scalar helpers, bounds,
-/// shapes, rays and their intersection tests, colors, seeded [`Random`] and
-/// [`Noise`]; the glam types that have a C# counterpart or that a script
-/// signature names, and [`EulerRot`], which `Quat::from_euler` and
-/// `Quat::to_euler` take; and [`Uuid`].
+/// `Acacia.Engine.Mathematics`: the vectors, quaternion and matrices, the
+/// scalar helpers, bounds, shapes, rays and their intersection tests, colors,
+/// [`SeededRandom`] and [`Noise`]; and the glam types a script signature
+/// names.
 pub mod mathematics {
     pub use acacia_core::script::{
-        Aabb3D, BoundsInt, Capsule, Circle, Color, Color32, Frustum, Geometry2D, Geometry3D, Noise, OrientedBox, Plane,
-        Random, Ray, Ray2D, Rect, RectInt, Sphere, Triangle, approximately, delta_angle, inverse_lerp, lerp,
-        lerp_angle, move_towards_angle, ping_pong, remap, smooth_damp, smooth_step,
+        Aabb3D, BVec2, BVec3, BoundsInt, Capsule, Circle, Color, Color32, Frustum, Geometry2D, Geometry3D, Matrix3x2,
+        Matrix4x4, Noise, OrientedBox, Plane, Quaternion, RangeInt, Ray, Ray2D, Rect, RectInt, SeededRandom, Sphere,
+        Triangle, Vector2, Vector2Int, Vector3, Vector3Int, Vector4, approximately, delta_angle, inverse_lerp, lerp,
+        lerp_angle, lerp_unclamped, move_towards, move_towards_angle, ping_pong, remap, repeat, smooth_damp,
+        smooth_step,
     };
-    pub use glam::{
-        Affine2, Affine3A, BVec2, BVec3, EulerRot, IVec2, IVec3, Mat3, Mat4, Quat, UVec2, Vec2, Vec3, Vec4,
-    };
-    pub use uuid::Uuid;
+    pub use glam::{Affine2, Affine3A, EulerRot, IVec2, IVec3, Mat3, Mat4, Quat, UVec2, Vec2, Vec3, Vec4};
 }
 
 /// `Acacia.Engine.Animation`: the playback handles, graph parameter and slot

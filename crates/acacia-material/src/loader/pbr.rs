@@ -225,7 +225,7 @@ impl AssetLoader for PbrMaterialLoader {
             .lobe_flags
             .map_or(lobe_flags, |flags| flags & crate::material::MATERIAL_LOBE_FLAGS);
         let mut material = PbrMaterial {
-            base_color: acacia_core::Color::new(
+            base_color: acacia_core::engine::color(
                 def.base_color[0],
                 def.base_color[1],
                 def.base_color[2],

@@ -1,4 +1,4 @@
-use acacia_core::{AssetId, Color, NodePose2D, SkinInfluence, SkinInfluences};
+use acacia_core::{AssetId, Color, NodePose2D, SkinInfluence, SkinInfluences, Vector2};
 use glam::Vec2;
 use uuid::Uuid;
 
@@ -58,7 +58,7 @@ fn sample_stored_skeleton() -> StoredSkeleton2D {
                 name: "torso".to_owned(),
                 parent: Some(0),
                 length: 40.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(0.0, 12.0), 0.1, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::new(Vector2::new(0.0, 12.0), 0.1, Vector2::ONE), Vec2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -807,7 +807,7 @@ fn path_constraint_solves_reverse_hierarchy_bone_chain_and_weighted_path_control
                 name: "b2".to_owned(),
                 parent: Some(1),
                 length: 10.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(10.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::new(Vector2::new(10.0, 0.0), 0.0, Vector2::ONE), Vec2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -815,7 +815,7 @@ fn path_constraint_solves_reverse_hierarchy_bone_chain_and_weighted_path_control
                 name: "b3".to_owned(),
                 parent: Some(2),
                 length: 10.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(10.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::new(Vector2::new(10.0, 0.0), 0.0, Vector2::ONE), Vec2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -823,7 +823,7 @@ fn path_constraint_solves_reverse_hierarchy_bone_chain_and_weighted_path_control
                 name: "ctrl_start".to_owned(),
                 parent: Some(0),
                 length: 0.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(0.0, 50.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::new(Vector2::new(0.0, 50.0), 0.0, Vector2::ONE), Vec2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -831,7 +831,7 @@ fn path_constraint_solves_reverse_hierarchy_bone_chain_and_weighted_path_control
                 name: "ctrl_end".to_owned(),
                 parent: Some(0),
                 length: 0.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(30.0, 50.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::new(Vector2::new(30.0, 50.0), 0.0, Vector2::ONE), Vec2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -912,11 +912,11 @@ fn path_constraint_solves_reverse_hierarchy_bone_chain_and_weighted_path_control
     let mut pose = SkeletonPose2D::new(&skel);
     pose.set_bone_local_pose(
         4,
-        BonePose2D::new(NodePose2D::new(Vec2::new(0.0, 80.0), 0.0, Vec2::ONE), Vec2::ZERO),
+        BonePose2D::new(NodePose2D::new(Vector2::new(0.0, 80.0), 0.0, Vector2::ONE), Vec2::ZERO),
     );
     pose.set_bone_local_pose(
         5,
-        BonePose2D::new(NodePose2D::new(Vec2::new(30.0, 80.0), 0.0, Vec2::ONE), Vec2::ZERO),
+        BonePose2D::new(NodePose2D::new(Vector2::new(30.0, 80.0), 0.0, Vector2::ONE), Vec2::ZERO),
     );
     let mut state = SkeletonConstraintState2D::new(&skel);
     evaluate_pose_with_constraints(&skel, &mut pose, &mut state, &SkeletonConstraintContext2D::default());

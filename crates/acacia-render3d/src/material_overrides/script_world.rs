@@ -123,7 +123,7 @@ impl MaterialOverrides {
             renderer,
             key,
             MaterialPropertyKind::Color,
-            float_words(&[value.r, value.g, value.b, value.a]),
+            float_words(&[value.r(), value.g(), value.b(), value.a()]),
         )
     }
 
@@ -228,7 +228,7 @@ impl MaterialOverrides {
         get_uniform(ctx, renderer, key, MaterialPropertyKind::Color).map(|words| {
             words.map(|words| {
                 let [r, g, b, a] = word_floats(words);
-                Color::new(r, g, b, a)
+                acacia_core::engine::color(r, g, b, a)
             })
         })
     }

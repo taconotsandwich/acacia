@@ -41,7 +41,7 @@ pub(super) fn document_structure() {
         let node = node_index(&world, entity, "#box");
         let state = canvas(&world, entity);
         let layout = state.layout_rect(&world, node).unwrap();
-        assert_eq!([layout.width, layout.height], [81.0, 32.0], "{tag}");
+        assert_eq!([layout.width(), layout.height()], [81.0, 32.0], "{tag}");
         assert_eq!(
             state.element_handle(&world, "identity"),
             state.element_handle(&world, "box")
@@ -60,11 +60,11 @@ pub(super) fn document_structure() {
         let state = canvas(&world, entity);
         let inline = node_index(&world, entity, "#inline");
         assert_eq!(state.style(&world, inline).display, acacia_ui_style::Display::Inline);
-        assert_eq!(state.layout_rect(&world, inline).unwrap().width, 0.0, "span");
+        assert_eq!(state.layout_rect(&world, inline).unwrap().width(), 0.0, "span");
         let atomic = state
             .layout_rect(&world, node_index(&world, entity, "#atomic"))
             .unwrap();
-        assert_eq!([atomic.width, atomic.height], [81.0, 32.0], "inline-block span");
+        assert_eq!([atomic.width(), atomic.height()], [81.0, 32.0], "inline-block span");
     }
     {
         let markup = concat!(
@@ -78,7 +78,7 @@ pub(super) fn document_structure() {
         let layout = canvas(&world, entity)
             .layout_rect(&world, node_index(&world, entity, "#box"))
             .unwrap();
-        assert_eq!([layout.width, layout.height], [81.0, 4.0], "hr");
+        assert_eq!([layout.width(), layout.height()], [81.0, 4.0], "hr");
     }
     {
         let markup = concat!(
@@ -183,14 +183,14 @@ pub(super) fn document_text() {
         state
             .layout_rect(&world, node_index(&world, entity, "#br-box"))
             .unwrap()
-            .height
+            .height()
             >= 39.0
     );
     assert!(
         state
             .layout_rect(&world, node_index(&world, entity, "#wbr-box"))
             .unwrap()
-            .height
+            .height()
             >= 39.0
     );
 }
@@ -358,7 +358,7 @@ pub(super) fn draw_lists() {
     // unsized one is 300 by 150 (HTML §4.12.5).
     assert_eq!(state.style(&world, node).display, acacia_ui_style::Display::Inline);
     let layout = state.layout_rect(&world, node).unwrap();
-    assert_eq!([layout.width, layout.height], [300.0, 150.0]);
+    assert_eq!([layout.width(), layout.height()], [300.0, 150.0]);
 }
 
 pub(super) fn accessibility() {
@@ -430,9 +430,9 @@ pub(super) fn controls() {
         let sized = state.layout_rect(&world, node_index(&world, entity, "#sized")).unwrap();
         let ta = state.layout_rect(&world, node_index(&world, entity, "#ta")).unwrap();
         let meter = state.layout_rect(&world, node_index(&world, entity, "#m")).unwrap();
-        assert!(sized.width > 0.0 && ta.width > sized.width);
-        assert_eq!(ta.height, 3.0 * 20.0 + 6.0);
-        assert_eq!([meter.width, meter.height], [80.0, 16.0]);
+        assert!(sized.width() > 0.0 && ta.width() > sized.width());
+        assert_eq!(ta.height(), 3.0 * 20.0 + 6.0);
+        assert_eq!([meter.width(), meter.height()], [80.0, 16.0]);
     }
 }
 
@@ -605,7 +605,7 @@ pub(super) fn slots() {
     let body = state.query_selector(&world, "section > p").unwrap();
     assert_eq!(state.direct_text_content(&world, heading).as_deref(), Some("Heading"));
     assert_eq!(state.direct_text_content(&world, body).as_deref(), Some("Body"));
-    assert!(state.layout_rect(&world, body).unwrap().y >= state.layout_rect(&world, heading).unwrap().y);
+    assert!(state.layout_rect(&world, body).unwrap().y() >= state.layout_rect(&world, heading).unwrap().y());
 }
 
 pub(super) fn bindings() {
@@ -738,7 +738,7 @@ fn bind_style_drives_layout_geometry() {
     let (mut world, entity) = input_canvas(markup, 400, 200);
     let bar = node_index(&world, entity, "#bar");
     let initial = canvas(&world, entity).layout_rect(&world, bar).unwrap();
-    assert_eq!([initial.width, initial.height], [20.0, 10.0]);
+    assert_eq!([initial.width(), initial.height()], [20.0, 10.0]);
 
     let items = UICollectionId::from_name("items");
     let item_w = UICollectionFieldId::from_name("w");
@@ -783,8 +783,8 @@ fn bind_style_drives_layout_geometry() {
     let row_node = state.resolve(&world, row_handle).unwrap();
     let first_bar = state.layout_rect(&world, bar).unwrap();
     let first_row = state.layout_rect(&world, row_node).unwrap();
-    assert_eq!([first_bar.width, first_bar.height], [120.0, 35.0]);
-    assert_eq!([first_row.width, first_row.height], [84.0, 20.0]);
+    assert_eq!([first_bar.width(), first_bar.height()], [120.0, 35.0]);
+    assert_eq!([first_row.width(), first_row.height()], [84.0, 20.0]);
     drop(state);
 
     apply(&mut world, 64.0, 48.0, 156.0);
@@ -793,8 +793,8 @@ fn bind_style_drives_layout_geometry() {
     let row_node = state.resolve(&world, row_handle).unwrap();
     let second_bar = state.layout_rect(&world, bar).unwrap();
     let second_row = state.layout_rect(&world, row_node).unwrap();
-    assert_eq!([second_bar.width, second_bar.height], [64.0, 48.0]);
-    assert_eq!([second_row.width, second_row.height], [156.0, 20.0]);
+    assert_eq!([second_bar.width(), second_bar.height()], [64.0, 48.0]);
+    assert_eq!([second_row.width(), second_row.height()], [156.0, 20.0]);
 }
 
 pub(super) fn input_prompts() {
@@ -955,7 +955,7 @@ pub(super) fn input_prompts() {
 
     let size = |node: Entity| {
         let rect = state.layout_rect(&world, node).unwrap();
-        [rect.width, rect.height]
+        [rect.width(), rect.height()]
     };
     assert_eq!(size(active), [24.0, 24.0]);
     assert_eq!(size(active_image), [24.0, 24.0]);

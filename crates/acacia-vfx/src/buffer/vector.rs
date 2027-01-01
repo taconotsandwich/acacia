@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use std::ops::{Add, Mul};
 
 use acacia_core::Noise;
@@ -137,20 +138,20 @@ impl ParticleVec for Vec3 {
 
         let p = sample_point;
         // Potential component 0 sampled at +/- eps along y and z.
-        let p0_y1 = Noise::fbm_3d(p + Vec3::new(0.0, EPS, 0.0), octaves, 0);
-        let p0_y0 = Noise::fbm_3d(p - Vec3::new(0.0, EPS, 0.0), octaves, 0);
-        let p0_z1 = Noise::fbm_3d(p + Vec3::new(0.0, 0.0, EPS), octaves, 0);
-        let p0_z0 = Noise::fbm_3d(p - Vec3::new(0.0, 0.0, EPS), octaves, 0);
+        let p0_y1 = Noise::fbm_3d((p + Vec3::new(0.0, EPS, 0.0)).to_script(), octaves, 0);
+        let p0_y0 = Noise::fbm_3d((p - Vec3::new(0.0, EPS, 0.0)).to_script(), octaves, 0);
+        let p0_z1 = Noise::fbm_3d((p + Vec3::new(0.0, 0.0, EPS)).to_script(), octaves, 0);
+        let p0_z0 = Noise::fbm_3d((p - Vec3::new(0.0, 0.0, EPS)).to_script(), octaves, 0);
         // Potential component 1 (offset region) along x and z.
-        let p1_x1 = Noise::fbm_3d(p + Vec3::new(EPS, 0.0, 0.0) + OFF1, octaves, 0);
-        let p1_x0 = Noise::fbm_3d(p - Vec3::new(EPS, 0.0, 0.0) + OFF1, octaves, 0);
-        let p1_z1 = Noise::fbm_3d(p + Vec3::new(0.0, 0.0, EPS) + OFF1, octaves, 0);
-        let p1_z0 = Noise::fbm_3d(p - Vec3::new(0.0, 0.0, EPS) + OFF1, octaves, 0);
+        let p1_x1 = Noise::fbm_3d((p + Vec3::new(EPS, 0.0, 0.0) + OFF1).to_script(), octaves, 0);
+        let p1_x0 = Noise::fbm_3d((p - Vec3::new(EPS, 0.0, 0.0) + OFF1).to_script(), octaves, 0);
+        let p1_z1 = Noise::fbm_3d((p + Vec3::new(0.0, 0.0, EPS) + OFF1).to_script(), octaves, 0);
+        let p1_z0 = Noise::fbm_3d((p - Vec3::new(0.0, 0.0, EPS) + OFF1).to_script(), octaves, 0);
         // Potential component 2 (offset region) along x and y.
-        let p2_x1 = Noise::fbm_3d(p + Vec3::new(EPS, 0.0, 0.0) + OFF2, octaves, 0);
-        let p2_x0 = Noise::fbm_3d(p - Vec3::new(EPS, 0.0, 0.0) + OFF2, octaves, 0);
-        let p2_y1 = Noise::fbm_3d(p + Vec3::new(0.0, EPS, 0.0) + OFF2, octaves, 0);
-        let p2_y0 = Noise::fbm_3d(p - Vec3::new(0.0, EPS, 0.0) + OFF2, octaves, 0);
+        let p2_x1 = Noise::fbm_3d((p + Vec3::new(EPS, 0.0, 0.0) + OFF2).to_script(), octaves, 0);
+        let p2_x0 = Noise::fbm_3d((p - Vec3::new(EPS, 0.0, 0.0) + OFF2).to_script(), octaves, 0);
+        let p2_y1 = Noise::fbm_3d((p + Vec3::new(0.0, EPS, 0.0) + OFF2).to_script(), octaves, 0);
+        let p2_y0 = Noise::fbm_3d((p - Vec3::new(0.0, EPS, 0.0) + OFF2).to_script(), octaves, 0);
 
         let inv = 1.0 / (2.0 * EPS);
         let dp0_dy = (p0_y1 - p0_y0) * inv;
@@ -219,10 +220,10 @@ impl ParticleVec for Vec2 {
         // differences over a fractal value-noise scalar field.
         const EPS: f32 = 1.0e-3;
         let p = sample_point;
-        let psi_x1 = Noise::fbm_2d(p + Vec2::new(EPS, 0.0), octaves, 0);
-        let psi_x0 = Noise::fbm_2d(p - Vec2::new(EPS, 0.0), octaves, 0);
-        let psi_y1 = Noise::fbm_2d(p + Vec2::new(0.0, EPS), octaves, 0);
-        let psi_y0 = Noise::fbm_2d(p - Vec2::new(0.0, EPS), octaves, 0);
+        let psi_x1 = Noise::fbm_2d((p + Vec2::new(EPS, 0.0)).to_script(), octaves, 0);
+        let psi_x0 = Noise::fbm_2d((p - Vec2::new(EPS, 0.0)).to_script(), octaves, 0);
+        let psi_y1 = Noise::fbm_2d((p + Vec2::new(0.0, EPS)).to_script(), octaves, 0);
+        let psi_y0 = Noise::fbm_2d((p - Vec2::new(0.0, EPS)).to_script(), octaves, 0);
         let inv = 1.0 / (2.0 * EPS);
         let dpsi_dx = (psi_x1 - psi_x0) * inv;
         let dpsi_dy = (psi_y1 - psi_y0) * inv;

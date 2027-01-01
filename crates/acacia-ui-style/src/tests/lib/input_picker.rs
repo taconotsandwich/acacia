@@ -17,7 +17,7 @@ fn an_input_picker_uses_its_user_agent_box() {
     );
     assert_eq!(default.display, crate::Display::Flex);
     assert_eq!(default.padding.top, LengthPercentage::Px(8.0));
-    assert!((default.background_color.r - 1.0).abs() < 1e-4, "a white box by default");
+    assert!((default.background_color.r() - 1.0).abs() < 1e-4, "a white box by default");
     assert_eq!(
         default.position_area,
         crate::PositionArea::Area {
@@ -37,7 +37,7 @@ fn what_a_picker_holds_is_styled_by_the_user_agent_alone() {
     let style =
         StyleResolver::resolve_picker_part(&area, ent(0), &parent, StyleContext::on(MediaEnvironment::default()));
     assert_eq!(style.height, LengthPercentageAuto::Px(150.0));
-    assert!((style.color.b - 1.0).abs() < 1e-5, "it inherits from the box around it");
+    assert!((style.color.b() - 1.0).abs() < 1e-5, "it inherits from the box around it");
 
     let placed = TestDom::single("div")
         .with_attribute("part", "area-thumb")
@@ -53,7 +53,7 @@ fn what_a_picker_holds_is_styled_by_the_user_agent_alone() {
         .with_attribute("aria-selected", "true");
     let day =
         StyleResolver::resolve_picker_part(&chosen, ent(0), &parent, StyleContext::on(MediaEnvironment::default()));
-    assert!((day.background_color.b - (0xed as f32 / 255.0)).abs() < 1e-3);
+    assert!((day.background_color.b() - (0xed as f32 / 255.0)).abs() < 1e-3);
 }
 
 #[test]
@@ -155,13 +155,13 @@ fn a_file_input_button_layers_author_rules_over_its_user_agent_box() {
     assert_eq!(default.margin.right, crate::LengthPercentageAuto::Px(4.0));
     assert_eq!(default.border_width.top, LengthPercentage::Px(1.0));
     assert_eq!(default.border_radius.top_left, LengthPercentage::Px(2.0));
-    assert_eq!(default.background_color.r, 239.0 / 255.0, "a browser's button grey");
+    assert_eq!(default.background_color.r(), 239.0 / 255.0, "a browser's button grey");
     assert_eq!(default.font_size, 20.0, "the button's text is the input's font");
     assert_eq!(default.color, input_style.color, "and colour");
 
     let authored = resolve(std::slice::from_ref(&sheet));
     assert_eq!(authored.border_radius.top_left, LengthPercentage::Px(5.0));
-    assert_eq!(authored.color.r, 1.0, "a rule styles the button's own text");
+    assert_eq!(authored.color.r(), 1.0, "a rule styles the button's own text");
     assert_eq!(authored.padding.left, LengthPercentage::Px(7.0), "over the defaults");
     assert_eq!(PseudoElement::FileSelectorButton.css_name(), "::file-selector-button");
     assert!(!PseudoElement::PARTS.contains(&PseudoElement::FileSelectorButton));
@@ -173,6 +173,6 @@ fn a_file_input_button_layers_author_rules_over_its_user_agent_box() {
         "a file input has no padding of its own, as in Chrome, because its button carries the border"
     );
     assert_eq!(input_style.border_width.top, LengthPercentage::Px(0.0));
-    assert_eq!(input_style.background_color.a, 0.0);
+    assert_eq!(input_style.background_color.a(), 0.0);
     assert_eq!(input_style.white_space, acacia_text::WhiteSpace::Pre);
 }

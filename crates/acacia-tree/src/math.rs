@@ -1,7 +1,6 @@
 //! Vectors, rotations, matrices, colours and rectangles as arrays, with the managed
-//! encodings and reader names: `Vec3` is `[x, y, z]`, a `Mat4` 16 floats in the managed
-//! row-by-row order (glam's column order, the same memory), a `Quat` `[x, y, z, w]`
-//! normalised on read in the managed operation order.
+//! encodings and reader names: a `Vector3` is `[x, y, z]`, a `Matrix4x4` 16 floats row by
+//! row, a `Quaternion` `[x, y, z, w]` normalised on read in the managed operation order.
 
 use crate::error::TreeError;
 use crate::leaves::leaf_codec;
@@ -10,63 +9,51 @@ use crate::values::{
     byte_item, int32s, integers_value, out_of_range, require_array_between, singles, singles_value, to_finite_single,
 };
 use acacia_binary::Value;
-use acacia_core::{Color, Color32, Rect, RectInt};
+use acacia_core::{
+    Color, Color32, Matrix4x4, Quaternion, RangeInt, Rect, RectInt, Vector2, Vector2Int, Vector3, Vector3Int, Vector4,
+};
 use alloc::format;
 use alloc::string::String;
-use glam::{IVec2, IVec3, Mat4, Quat, Vec2, Vec3, Vec4};
-
-/// A run of `length` indices from `start`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct RangeInt {
-    pub start: i32,
-    pub length: i32,
-}
-
-impl RangeInt {
-    pub const fn new(start: i32, length: i32) -> Self {
-        Self { start, length }
-    }
-}
 
 const MATRIX_LABELS: [&str; 16] = [
     "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15",
 ];
 
-leaf_codec!(Vec2, |value| singles_value(&value.to_array()), |tree| {
-    singles(tree, "ToVector2", ["x", "y"]).map(Vec2::from_array)
+leaf_codec!(Vector2, |value| singles_value(&value.to_array()), |tree| {
+    singles(tree, "ToVector2", ["x", "y"]).map(Vector2::from_array)
 });
 
-leaf_codec!(Vec3, |value| singles_value(&value.to_array()), |tree| {
-    singles(tree, "ToVector3", ["x", "y", "z"]).map(Vec3::from_array)
+leaf_codec!(Vector3, |value| singles_value(&value.to_array()), |tree| {
+    singles(tree, "ToVector3", ["x", "y", "z"]).map(Vector3::from_array)
 });
 
-leaf_codec!(Vec4, |value| singles_value(&value.to_array()), |tree| {
-    singles(tree, "ToVector4", ["x", "y", "z", "w"]).map(Vec4::from_array)
+leaf_codec!(Vector4, |value| singles_value(&value.to_array()), |tree| {
+    singles(tree, "ToVector4", ["x", "y", "z", "w"]).map(Vector4::from_array)
 });
 
-leaf_codec!(Quat, |value| write_rotation(*value), |tree| read_rotation(tree));
+leaf_codec!(Quaternion, |value| write_rotation(*value), |tree| read_rotation(tree));
 
-leaf_codec!(Mat4, |value| singles_value(&value.to_cols_array()), |tree| singles(
+leaf_codec!(Matrix4x4, |value| singles_value(&value.to_array()), |tree| singles(
     tree,
     "ToMatrix4x4",
     MATRIX_LABELS
 )
-.map(|items| Mat4::from_cols_array(&items)));
+.map(Matrix4x4::from_array));
 
 leaf_codec!(
-    IVec2,
+    Vector2Int,
     |value| Ok(integers_value(&[i64::from(value.x), i64::from(value.y)])),
-    |tree| int32s(tree, "ToVector2Int", ["x", "y"]).map(IVec2::from_array)
+    |tree| int32s(tree, "ToVector2Int", ["x", "y"]).map(Vector2Int::from_array)
 );
 
 leaf_codec!(
-    IVec3,
+    Vector3Int,
     |value| Ok(integers_value(&[
         i64::from(value.x),
         i64::from(value.y),
         i64::from(value.z)
     ])),
-    |tree| int32s(tree, "ToVector3Int", ["x", "y", "z"]).map(IVec3::from_array)
+    |tree| int32s(tree, "ToVector3Int", ["x", "y", "z"]).map(Vector3Int::from_array)
 );
 
 /// The squared length as the managed vector dot product sums it: pairwise.
@@ -81,7 +68,7 @@ fn holds_rotation(components: [f32; 4]) -> bool {
 }
 
 /// The all-zero quaternion, an unset rotation, is written as identity.
-fn write_rotation(value: Quat) -> Result<Value, TreeError> {
+fn write_rotation(value: Quaternion) -> Result<Value, TreeError> {
     let components = value.to_array();
     if components == [0.0; 4] {
         singles_value(&[0.0, 0.0, 0.0, 1.0])
@@ -94,7 +81,7 @@ fn write_rotation(value: Quat) -> Result<Value, TreeError> {
     }
 }
 
-fn read_rotation(tree: &Value) -> Result<Quat, TreeError> {
+fn read_rotation(tree: &Value) -> Result<Quaternion, TreeError> {
     let components = singles(tree, "ToQuaternion", ["x", "y", "z", "w"])?;
     if !holds_rotation(components) {
         return Err(TreeError::new(
@@ -103,52 +90,35 @@ fn read_rotation(tree: &Value) -> Result<Quat, TreeError> {
     }
     let length = libm::sqrtf(length_squared(components));
     let [x, y, z, w] = components;
-    Ok(Quat::from_xyzw(x / length, y / length, z / length, w / length))
+    Ok(Quaternion::new(x / length, y / length, z / length, w / length))
 }
 
-fn unit_interval(value: f32) -> bool {
-    value.is_finite() && (0.0..=1.0).contains(&value)
-}
-
-fn channels(value: &Color) -> [(f32, &'static str); 4] {
-    [(value.r, "r"), (value.g, "g"), (value.b, "b"), (value.a, "a")]
-}
-
-leaf_codec!(Color, |value| write_color(value), |tree| read_color(tree));
-
-fn write_color(value: &Color) -> Result<Value, TreeError> {
-    if let Some((_, name)) = channels(value)
-        .into_iter()
-        .find(|(channel, _)| !unit_interval(*channel))
-    {
-        return Err(TreeError::new(format!("{name} must be finite and in [0, 1].")));
-    }
-    singles_value(&[value.r, value.g, value.b, value.a])
-}
+leaf_codec!(
+    Color,
+    |value| singles_value(&[value.r(), value.g(), value.b(), value.a()]),
+    |tree| read_color(tree)
+);
 
 fn read_color(tree: &Value) -> Result<Color, TreeError> {
     let items = require_array_between(tree, 3, 4, "ToColor")?;
-    let color = Color {
-        r: to_finite_single(&items[0], "r")?,
-        g: to_finite_single(&items[1], "g")?,
-        b: to_finite_single(&items[2], "b")?,
-        a: match items.get(3) {
-            Some(alpha) => to_finite_single(alpha, "a")?,
-            None => 1.0,
-        },
+    let r = to_finite_single(&items[0], "r")?;
+    let g = to_finite_single(&items[1], "g")?;
+    let b = to_finite_single(&items[2], "b")?;
+    let a = match items.get(3) {
+        Some(alpha) => to_finite_single(alpha, "a")?,
+        None => 1.0,
     };
-    match channels(&color)
-        .into_iter()
-        .find(|(channel, _)| !unit_interval(*channel))
-    {
-        Some((channel, name)) => Err(out_of_range(
-            "ToColor",
-            &format!("{name} must be finite and in [0, 1]."),
-            name,
-            &round_trip_single(channel),
-        )),
-        None => Ok(color),
+    for (channel, name) in [(r, "r"), (g, "g"), (b, "b"), (a, "a")] {
+        if !(0.0..=1.0).contains(&channel) {
+            return Err(out_of_range(
+                "ToColor",
+                &format!("{name} must be finite and in [0, 1]."),
+                name,
+                &round_trip_single(channel),
+            ));
+        }
     }
+    Ok(Color::new(r, g, b, a))
 }
 
 leaf_codec!(
@@ -175,7 +145,7 @@ leaf_codec!(
 
 leaf_codec!(
     Rect,
-    |value| singles_value(&[value.x, value.y, value.width, value.height]),
+    |value| singles_value(&[value.x(), value.y(), value.width(), value.height()]),
     |tree| {
         let [x, y, width, height] = singles(tree, "ToRect", ["x", "y", "width", "height"])?;
         Ok(Rect::new(x, y, width, height))
@@ -183,7 +153,7 @@ leaf_codec!(
 );
 
 /// What the managed `RectInt` constructor rejects when [`RectInt::try_new`] fails.
-fn rect_int_problem(position: IVec2, size: IVec2) -> String {
+fn rect_int_problem(position: Vector2Int, size: Vector2Int) -> String {
     if size.x < 0 || size.y < 0 {
         String::from("Size components must not be negative.")
     } else {
@@ -191,7 +161,7 @@ fn rect_int_problem(position: IVec2, size: IVec2) -> String {
     }
 }
 
-fn vector2_int_text(value: IVec2) -> String {
+fn vector2_int_text(value: Vector2Int) -> String {
     format!("Vector2Int({}, {})", value.x, value.y)
 }
 
@@ -205,8 +175,8 @@ leaf_codec!(
     ])),
     |tree| {
         let [x, y, width, height] = int32s(tree, "ToRectInt", ["x", "y", "width", "height"])?;
-        let position = IVec2::new(x, y);
-        let size = IVec2::new(width, height);
+        let position = Vector2Int::new(x, y);
+        let size = Vector2Int::new(width, height);
         match RectInt::try_new(position, size) {
             Some(rect) => Ok(rect),
             None => Err(out_of_range(

@@ -3,6 +3,7 @@
 //! light from every point of their disc does: the size widens and dims
 //! their highlights. A point light of no size keeps the point highlight.
 
+use acacia_core::engine::ToGlam;
 use std::collections::HashMap;
 use std::f64::consts::PI;
 
@@ -122,7 +123,7 @@ impl Bulb {
     /// The light as `point` on the wall sees it, in the linear light of its
     /// color.
     fn source(&self, point: DVec3) -> Source {
-        let color = self.color.to_linear().truncate().as_dvec3();
+        let color = self.color.to_linear().to_glam().truncate().as_dvec3();
         let facing = (self.transform.rotation() * Vec3::Z).as_dvec3();
         let position = self.transform.position().as_dvec3();
         let (intensity, radius) = match self.kind {

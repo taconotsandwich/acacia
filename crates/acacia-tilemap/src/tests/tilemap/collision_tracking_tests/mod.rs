@@ -1,11 +1,11 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Vector2Int};
 use acacia_loader::Handle;
 
 use super::*;
 
 fn rect(x: i32, y: i32, w: i32, h: i32) -> RectInt {
-    RectInt::new(IVec2::new(x, y), IVec2::new(w, h))
+    RectInt::new(Vector2Int::new(x, y), Vector2Int::new(w, h))
 }
 
 fn tilemap(bounds: RectInt) -> Tilemap2D {

@@ -1,8 +1,9 @@
+use acacia_core::engine::ToScript;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
 use acacia_app::{App, FrameExecution, SortLayer, SortOrder};
-use acacia_core::{AssetId, Entity, Rect, RectInt};
+use acacia_core::{AssetId, Entity, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ecs::World;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
@@ -56,27 +57,27 @@ fn loaded_tileset(tile_size: UVec2, defs: Vec<TileDef2D>) -> Handle<Tileset2D> {
 }
 
 fn def_solid_wall() -> TileDef2D {
-    let mut def = TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)));
+    let mut def = TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)));
     def.collision = Some(TileCollision2D::Full);
     def.occluder = Some(TileOccluder2D::SameAsCollision);
     def
 }
 
 fn def_collision_shape_occluder(points: Vec<Vec2>) -> TileDef2D {
-    let mut def = TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)));
+    let mut def = TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)));
     def.collision = Some(TileCollision2D::Shape(points));
     def.occluder = Some(TileOccluder2D::SameAsCollision);
     def
 }
 
 fn def_custom_occluder(polygons: Vec<Vec<Vec2>>) -> TileDef2D {
-    let mut def = TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)));
+    let mut def = TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)));
     def.occluder = Some(TileOccluder2D::Polygons(polygons));
     def
 }
 
 fn def_plain() -> TileDef2D {
-    TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)))
+    TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)))
 }
 
 fn spawn_tilemap_in(world: &mut World, tilemap: Tilemap2D) -> Entity {
@@ -89,7 +90,7 @@ fn spawn_tilemap(world: &mut World, tiles: Vec<TileCell2D>, size: UVec2, tileset
     let tilemap = Tilemap2D::with_tiles(
         tileset,
         Handle::new(AssetId::new()),
-        RectInt::new(IVec2::ZERO, size.as_ivec2()),
+        RectInt::new(Vector2Int::ZERO, size.as_ivec2().to_script()),
         SortLayer::new(0),
         SortOrder::new(0),
         tiles,
@@ -266,7 +267,7 @@ fn isometric_staggered_and_hexagonal_projections_emit_exact_outlines() {
         Tilemap2D::with_tiles(
             tileset.clone(),
             Handle::new(AssetId::new()),
-            RectInt::new(IVec2::ZERO, IVec2::splat(2)),
+            RectInt::new(Vector2Int::ZERO, IVec2::splat(2).to_script()),
             SortLayer::new(0),
             SortOrder::new(0),
             vec![TileCell2D::new(0); 4],
@@ -279,7 +280,7 @@ fn isometric_staggered_and_hexagonal_projections_emit_exact_outlines() {
         Tilemap2D::with_tiles(
             tileset,
             Handle::new(AssetId::new()),
-            RectInt::new(IVec2::ZERO, IVec2::new(3, 1)),
+            RectInt::new(Vector2Int::ZERO, Vector2Int::new(3, 1)),
             SortLayer::new(0),
             SortOrder::new(0),
             vec![TileCell2D::new(0); 3],
@@ -294,7 +295,7 @@ fn isometric_staggered_and_hexagonal_projections_emit_exact_outlines() {
         Tilemap2D::with_tiles(
             hex_tileset,
             Handle::new(AssetId::new()),
-            RectInt::new(IVec2::new(-1, 0), IVec2::new(2, 2)),
+            RectInt::new(Vector2Int::new(-1, 0), Vector2Int::new(2, 2)),
             SortLayer::new(0),
             SortOrder::new(0),
             vec![TileCell2D::new(0); 4],
@@ -522,7 +523,11 @@ fn plugin_pre_render_order_hydrates_generates_propagates_and_prepares_shadows_in
         acacia_loader::engine::handle_set_loading(&tile_data);
         acacia_loader::engine::handle_set_loaded(
             &tile_data,
-            TileData2D::new(RectInt::new(IVec2::ZERO, IVec2::new(1, 2)), vec![TileCell2D::new(0); 2]).unwrap(),
+            TileData2D::new(
+                RectInt::new(Vector2Int::ZERO, Vector2Int::new(1, 2)),
+                vec![TileCell2D::new(0); 2],
+            )
+            .unwrap(),
         );
 
         let tilemap_entity = app.world.spawn();
@@ -581,7 +586,7 @@ fn shifted_bounds_idempotence_and_dependency_rebuilds_keep_occluders_accurate() 
         Tilemap2D::with_tiles(
             tileset.clone(),
             Handle::new(AssetId::new()),
-            RectInt::new(IVec2::new(-3, 2), IVec2::ONE),
+            RectInt::new(Vector2Int::new(-3, 2), Vector2Int::ONE),
             SortLayer::new(0),
             SortOrder::new(0),
             vec![TileCell2D::new(0)],

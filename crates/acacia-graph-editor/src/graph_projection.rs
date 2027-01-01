@@ -260,7 +260,7 @@ impl<'a> GraphProjector<'a> {
 
     pub fn project(&self, graph: &GraphDocument, selected: &HashSet<GraphElementId>) -> GraphProjection {
         let bounds = graph_bounds(graph, self.schema);
-        let origin = [GRAPH_MARGIN - bounds.x, GRAPH_MARGIN - bounds.y];
+        let origin = [GRAPH_MARGIN - bounds.x(), GRAPH_MARGIN - bounds.y()];
         self.project_at_origin(graph, selected, origin)
     }
 
@@ -271,10 +271,10 @@ impl<'a> GraphProjector<'a> {
         origin: [f32; 2],
     ) -> GraphProjection {
         let bounds = graph_bounds(graph, self.schema);
-        let surface_width = (bounds.width + GRAPH_MARGIN * 2.0)
+        let surface_width = (bounds.width() + GRAPH_MARGIN * 2.0)
             .clamp(MIN_SURFACE_WIDTH, MAX_SURFACE_EXTENT)
             .ceil() as u32;
-        let surface_height = (bounds.height + GRAPH_MARGIN * 2.0)
+        let surface_height = (bounds.height() + GRAPH_MARGIN * 2.0)
             .clamp(MIN_SURFACE_HEIGHT, MAX_SURFACE_EXTENT)
             .ceil() as u32;
 
@@ -342,7 +342,7 @@ impl<'a> GraphProjector<'a> {
             let y = group.bounds[1] + origin[1];
             let width = group.bounds[2];
             let height = group.bounds[3];
-            let rect = Rect { x, y, width, height };
+            let rect = acacia_core::engine::rect(x, y, width, height);
             let group_selected = selected.contains(&GraphElementId::Group(group.id));
             element_rects.insert(GraphElementId::Group(group.id), rect);
             group_views.push(GraphGroupProjection {
@@ -358,12 +358,7 @@ impl<'a> GraphProjector<'a> {
         for note in notes {
             let x = note.position[0] + origin[0];
             let y = note.position[1] + origin[1];
-            let rect = Rect {
-                x,
-                y,
-                width: note.size[0],
-                height: note.size[1],
-            };
+            let rect = acacia_core::engine::rect(x, y, note.size[0], note.size[1]);
             let note_selected = selected.contains(&GraphElementId::Note(note.id));
             element_rects.insert(GraphElementId::Note(note.id), rect);
             note_views.push(GraphNoteProjection {
@@ -427,12 +422,12 @@ fn node_layout(node: &GraphNode, origin: [f32; 2], schema: Option<&GraphSchema>)
     let height = node.authored_size.map(|size| size[1]).unwrap_or_else(|| {
         properties::property_panel_top(node) + property_row_count(node, schema) as f32 * PROPERTY_ROW_HEIGHT + 8.0
     });
-    Rect {
-        x: node.position[0] + origin[0],
-        y: node.position[1] + origin[1],
-        width: node.authored_size.map(|size| size[0]).unwrap_or(NODE_WIDTH),
-        height: height.max(74.0),
-    }
+    acacia_core::engine::rect(
+        node.position[0] + origin[0],
+        node.position[1] + origin[1],
+        node.authored_size.map(|size| size[0]).unwrap_or(NODE_WIDTH),
+        height.max(74.0),
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -463,14 +458,14 @@ fn collect_port_geometry(
             }
         };
         let metrics = crate::geometry::GraphNodeBoxMetrics::new(NODE_HEADER_HEIGHT + 20.0, PORT_ROW_HEIGHT);
-        let anchor = metrics.port_anchor([layout.x, layout.y], [layout.width, layout.height], on_right, Some(row));
+        let anchor = metrics.port_anchor(
+            [layout.x(), layout.y()],
+            [layout.width(), layout.height()],
+            on_right,
+            Some(row),
+        );
         let [x, y] = anchor;
-        let rect = Rect {
-            x: x - 6.0,
-            y: y - 6.0,
-            width: 12.0,
-            height: 12.0,
-        };
+        let rect = acacia_core::engine::rect(x - 6.0, y - 6.0, 12.0, 12.0);
         anchors.insert(port.id, anchor);
         element_rects.insert(GraphElementId::Port(port.id), rect);
         port_views.push(GraphPortProjection {

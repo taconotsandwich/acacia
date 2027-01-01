@@ -83,7 +83,7 @@ fn selection_highlight_rect(world: &World, state: &MountedUIInstance, acacia_id:
         .find(|&entity| view.local_id(entity) == Some(acacia_id))?;
 
     let rect = state.layout_rect(world, entity)?;
-    Some([rect.x, rect.y, rect.width, rect.height])
+    Some([rect.x(), rect.y(), rect.width(), rect.height()])
 }
 
 /// Publish the outline as the editor-only [`UIDebugHighlight`] overlay

@@ -2,12 +2,13 @@
 //! wherever the bounds lie.
 
 use super::*;
+use acacia_core::Vector2;
 
 // 16 px tiles at 16 pixels per unit: one world unit per cell.
 const PPU: f32 = 16.0;
 
 fn everywhere() -> Rect {
-    Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0))
+    Rect::from_min_max(Vector2::splat(-100.0), Vector2::splat(100.0))
 }
 
 #[test]
@@ -42,10 +43,10 @@ fn the_cull_follows_shifted_bounds() {
     let tileset = make_tileset(UVec2::new(16, 16));
     let atlas = make_atlas(256, 256);
 
-    let over_cell_zero = Rect::from_min_max(Vec2::ZERO, Vec2::splat(4.0));
+    let over_cell_zero = Rect::from_min_max(Vector2::ZERO, Vector2::splat(4.0));
     assert!(prepare_tilemap(entity(), &tilemap, &tileset, &atlas, 0, Vec2::ZERO, PPU, over_cell_zero).is_none());
 
-    let over_cell = Rect::from_min_max(Vec2::new(-5.9, 1.1), Vec2::new(-5.1, 1.9));
+    let over_cell = Rect::from_min_max(Vector2::new(-5.9, 1.1), Vector2::new(-5.1, 1.9));
     let result = prepare_tilemap(entity(), &tilemap, &tileset, &atlas, 0, Vec2::ZERO, PPU, over_cell).unwrap();
     // Cell (-6, 1) is local index (2, 1) from the min cell (-8, 0).
     assert_eq!(result.info.range_origin, [2, 1]);

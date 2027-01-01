@@ -1,20 +1,20 @@
 using System.Globalization;
 using System.Numerics;
 using Xunit;
-using AcaciaRandom = Acacia.Engine.Mathematics.Random;
+using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Tests;
 
-public class RandomTests
+public class SeededRandomTests
 {
     /// <summary>
-    /// Replays <c>testdata/mathematics/random.tsv</c>, which the Rust tests of <c>acacia_core::Random</c>
+    /// Replays <c>testdata/mathematics/random.tsv</c>, which the Rust tests of <c>acacia_core::SeededRandom</c>
     /// replay too, so both languages draw the same sequence bit for bit.
     /// </summary>
     [Fact]
     public void Draws_MatchThePinnedSequenceSharedWithRust()
     {
-        AcaciaRandom? random = null;
+        SeededRandom? random = null;
         int checkedDraws = 0;
         foreach (string line in File.ReadLines(SerializationFixtures.RepositoryPath("testdata/mathematics/random.tsv")))
         {
@@ -23,7 +23,7 @@ public class RandomTests
             string[] columns = line.Split('\t');
             if (columns[0] == "seed")
             {
-                random = new AcaciaRandom(
+                random = new SeededRandom(
                     ulong.Parse(columns[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture)
                 );
                 continue;
@@ -40,7 +40,7 @@ public class RandomTests
     [Fact]
     public void NextU64_IsTheSplitMix64Stream()
     {
-        var random = new AcaciaRandom(0);
+        var random = new SeededRandom(0);
         Assert.Equal(0xE220_A839_7B1D_CDAFUL, random.NextU64());
         Assert.Equal(0x6E78_9E6A_A1B9_65F4UL, random.NextU64());
         Assert.Equal(unchecked(0x9E37_79B9_7F4A_7C15UL * 2), random.State);
@@ -49,7 +49,7 @@ public class RandomTests
     [Fact]
     public void State_RepeatsTheSequence()
     {
-        var random = new AcaciaRandom(42);
+        var random = new SeededRandom(42);
         random.NextU64();
         ulong state = random.State;
         ulong[] expected = [random.NextU64(), random.NextU64()];
@@ -60,7 +60,7 @@ public class RandomTests
     [Fact]
     public void ValueAndRange_StayInTheirHalfOpenRanges()
     {
-        var random = new AcaciaRandom(7);
+        var random = new SeededRandom(7);
         for (int i = 0; i < 1000; i++)
         {
             float value = random.Value();
@@ -76,7 +76,7 @@ public class RandomTests
     [Fact]
     public void RangeInt_ReachesBothEndsAndHandlesEmptyAndFullSpans()
     {
-        var random = new AcaciaRandom(1);
+        var random = new SeededRandom(1);
         bool[] seen = new bool[3];
         for (int i = 0; i < 200; i++)
             seen[random.Range(5, 8) - 5] = true;
@@ -89,7 +89,7 @@ public class RandomTests
     [Fact]
     public void CircleSphereAndRotationDraws_RespectTheirLengths()
     {
-        var random = new AcaciaRandom(99);
+        var random = new SeededRandom(99);
         for (int i = 0; i < 200; i++)
         {
             Assert.True(random.InsideUnitCircle().Length() <= 1f);
@@ -100,7 +100,7 @@ public class RandomTests
         }
     }
 
-    private static string Draw(AcaciaRandom random, string name, string arguments)
+    private static string Draw(SeededRandom random, string name, string arguments)
     {
         string[] numbers = arguments.Split(',', StringSplitOptions.RemoveEmptyEntries);
         return name switch

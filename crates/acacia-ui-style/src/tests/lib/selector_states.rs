@@ -192,12 +192,12 @@ fn marker_and_details_content_resolve_as_parts_of_their_owner() {
 
     let summary = TestDom::single("summary");
     let marker = resolve(&summary, PseudoElement::Marker).expect("::marker must resolve");
-    assert!((marker.color.r - 1.0).abs() < 1e-5);
+    assert!((marker.color.r() - 1.0).abs() < 1e-5);
     assert!(resolve(&summary, PseudoElement::DetailsContent).is_none());
 
     let details = TestDom::single("details");
     let body = resolve(&details, PseudoElement::DetailsContent).expect("::details-content must resolve");
-    assert!((body.background_color.g - 1.0).abs() < 1e-5);
+    assert!((body.background_color.g() - 1.0).abs() < 1e-5);
     assert!(resolve(&details, PseudoElement::Marker).is_none());
 
     assert_eq!(PseudoElement::Marker.css_name(), "::marker");
@@ -357,9 +357,9 @@ fn picker_icon_and_checkmark_resolve_as_parts() {
         )
     };
     let icon = resolve("select", PseudoElement::PickerIcon).expect("::picker-icon must resolve");
-    assert!((icon.color.r - 1.0).abs() < 1e-5);
+    assert!((icon.color.r() - 1.0).abs() < 1e-5);
     let check = resolve("option", PseudoElement::Checkmark).expect("::checkmark must resolve");
-    assert!((check.color.g - 1.0).abs() < 1e-5);
+    assert!((check.color.g() - 1.0).abs() < 1e-5);
     assert!(resolve("option", PseudoElement::PickerIcon).is_none());
 }
 

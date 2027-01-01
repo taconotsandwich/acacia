@@ -1,7 +1,7 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::Vector2Int;
 use acacia_ecs::World;
-use glam::IVec2;
 
 #[test]
 fn descriptor_round_trips() {
@@ -16,7 +16,7 @@ fn descriptor_round_trips() {
     let m = Tilemap2D::empty(
         Handle::<Tileset2D>::new(tileset_id),
         Handle::<TileData2D>::new(tile_data_id),
-        RectInt::new(IVec2::new(-4, 2), IVec2::new(64, 32)),
+        RectInt::new(Vector2Int::new(-4, 2), Vector2Int::new(64, 32)),
         SortLayer::new(2),
         SortOrder::new(-3),
     );
@@ -66,7 +66,7 @@ fn projection_and_stagger_round_trip_under_their_canonical_names() {
         let m = Tilemap2D::empty(
             Handle::<Tileset2D>::new(AssetId::new()),
             Handle::<TileData2D>::new(AssetId::new()),
-            RectInt::new(IVec2::ZERO, IVec2::new(8, 8)),
+            RectInt::new(Vector2Int::ZERO, Vector2Int::new(8, 8)),
             SortLayer::new(0),
             SortOrder::new(0),
         )
@@ -488,13 +488,10 @@ fn tint_fields_the_tilemap_refuses_fail_the_component() {
 
     assert_eq!(
         deserialize_message(&tinted_table(
-            Color::new(1.5, 0.0, 0.0, 1.0).encode_field(),
+            Value::Array([1.5, 0.0, 0.0, 1.0].map(Value::Float).to_vec()),
             colors(&[])
         )),
-        format!(
-            "field 'Color' is refused: {}",
-            crate::TilemapTintError::ColorOutOfRange(Color::new(1.5, 0.0, 0.0, 1.0))
-        )
+        "field 'Color' must have channels in 0..=1"
     );
     assert_eq!(
         deserialize_message(&tinted_table(Value::Float(1.0), colors(&[]))),

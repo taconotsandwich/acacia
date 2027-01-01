@@ -1,6 +1,6 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_render2d::{Camera2D, ScreenSize};
 use glam::UVec2;
 
@@ -17,7 +17,10 @@ fn loaded_tileset() -> Handle<Tileset2D> {
         crate::engine::tilemap2d::new_tileset_2d(
             atlas,
             UVec2::new(16, 16),
-            vec![TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)))],
+            vec![TileDef2D::from_rect(Rect::from_min_max(
+                Vector2::ZERO,
+                Vector2::splat(16.0),
+            ))],
         ),
     );
     tileset
@@ -204,7 +207,10 @@ fn frame_prep_resolves_bare_atlas_handle_through_asset_server() {
         crate::engine::tilemap2d::new_tileset_2d(
             Handle::<TextureAtlas>::new(atlas_id),
             UVec2::new(16, 16),
-            vec![TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)))],
+            vec![TileDef2D::from_rect(Rect::from_min_max(
+                Vector2::ZERO,
+                Vector2::splat(16.0),
+            ))],
         ),
     );
 

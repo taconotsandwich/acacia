@@ -386,7 +386,12 @@ pub fn world_text_prepare_system(world: &mut World) {
                 world_size,
                 raster_mode: renderer.raster_mode,
                 scale,
-                color: [renderer.color.r, renderer.color.g, renderer.color.b, renderer.color.a],
+                color: [
+                    renderer.color.r(),
+                    renderer.color.g(),
+                    renderer.color.b(),
+                    renderer.color.a(),
+                ],
             });
         });
         shapes.end_frame();
@@ -397,11 +402,11 @@ pub fn world_text_prepare_system(world: &mut World) {
                     || !label.position.is_finite()
                     || !label.font_size_px.is_finite()
                     || label.font_size_px <= 0.0
-                    || !label.color.r.is_finite()
-                    || !label.color.g.is_finite()
-                    || !label.color.b.is_finite()
-                    || !label.color.a.is_finite()
-                    || label.color.a <= 0.0
+                    || !label.color.r().is_finite()
+                    || !label.color.g().is_finite()
+                    || !label.color.b().is_finite()
+                    || !label.color.a().is_finite()
+                    || label.color.a() <= 0.0
                 {
                     continue;
                 }
@@ -423,7 +428,7 @@ pub fn world_text_prepare_system(world: &mut World) {
                     layer_mask: label.layer_mask,
                     is_2d: label.is_2d,
                     shaped,
-                    color: [label.color.r, label.color.g, label.color.b, label.color.a],
+                    color: [label.color.r(), label.color.g(), label.color.b(), label.color.a()],
                 });
             }
         }

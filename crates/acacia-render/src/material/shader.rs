@@ -193,7 +193,7 @@ impl MaterialPropertyKind {
                 return Err(MaterialPropertyValueError::NonFiniteVec4);
             }
             (Self::Color, Value::Color(c))
-                if !(c.r.is_finite() && c.g.is_finite() && c.b.is_finite() && c.a.is_finite()) =>
+                if !(c.r().is_finite() && c.g().is_finite() && c.b().is_finite() && c.a().is_finite()) =>
             {
                 return Err(MaterialPropertyValueError::NonFiniteColor);
             }
@@ -219,7 +219,7 @@ impl MaterialPropertyKind {
             (Self::Vec2, Value::Vec2(v)) => [v.x.to_bits(), v.y.to_bits(), 0, 0],
             (Self::Vec3, Value::Vec3(v)) => [v.x.to_bits(), v.y.to_bits(), v.z.to_bits(), 0],
             (Self::Vec4, Value::Vec4(v)) => [v.x.to_bits(), v.y.to_bits(), v.z.to_bits(), v.w.to_bits()],
-            (Self::Color, Value::Color(c)) => [c.r.to_bits(), c.g.to_bits(), c.b.to_bits(), c.a.to_bits()],
+            (Self::Color, Value::Color(c)) => [c.r().to_bits(), c.g().to_bits(), c.b().to_bits(), c.a().to_bits()],
             (Self::Int, Value::Int(v)) => [(*v as i32) as u32, 0, 0, 0],
             (Self::UInt, Value::Int(v)) => [*v as u32, 0, 0, 0],
             (Self::Bool, Value::Bool(b)) => [u32::from(*b), 0, 0, 0],
@@ -250,12 +250,15 @@ impl MaterialPropertyKind {
                 f32::from_bits(words[2]),
                 f32::from_bits(words[3]),
             )),
-            Self::Color => Value::Color(Color::new(
-                f32::from_bits(words[0]),
-                f32::from_bits(words[1]),
-                f32::from_bits(words[2]),
-                f32::from_bits(words[3]),
-            )),
+            Self::Color => Value::Color(
+                Color::try_new(
+                    f32::from_bits(words[0]),
+                    f32::from_bits(words[1]),
+                    f32::from_bits(words[2]),
+                    f32::from_bits(words[3]),
+                )
+                .ok_or("color channels must lie in 0..=1")?,
+            ),
             Self::Int => Value::Int(i64::from(words[0] as i32)),
             Self::UInt => Value::Int(i64::from(words[0])),
             Self::Bool => Value::Bool(words[0] != 0),

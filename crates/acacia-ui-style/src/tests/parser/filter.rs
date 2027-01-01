@@ -179,12 +179,7 @@ fn only_a_blur_or_a_shadow_reads_outside_the_boxes_it_filters() {
     );
 }
 
-const RED: Color = Color {
-    r: 1.0,
-    g: 0.0,
-    b: 0.0,
-    a: 1.0,
-};
+const RED: Color = Color::new(1.0, 0.0, 0.0, 1.0);
 
 #[test]
 fn a_drop_shadow_takes_its_colour_before_or_after_its_lengths() {

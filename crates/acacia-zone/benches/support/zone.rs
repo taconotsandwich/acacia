@@ -1,6 +1,6 @@
 use std::{hint::black_box, time::Duration};
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, SettingOverride, Vector3};
 use acacia_ecs::{World, WorldTransform2D, WorldTransform3D};
 use acacia_loader::Handle;
 use glam::{Quat, Vec2, Vec3};
@@ -10,7 +10,6 @@ use super::zone_api::{
     ZoneShape3D, ZoneSnapshot2D, ZoneSnapshot3D,
     engine::{insert_zone_override, prepare_zones},
 };
-use acacia_core::SettingOverride;
 
 #[path = "types.rs"]
 mod types;
@@ -181,10 +180,10 @@ fn full_profile(world: &World, b: &BenchBindings, offset: f32, idx: usize) -> Zo
             planet_radius: SettingOverride::set(6371.0),
             thickness: SettingOverride::set(60.0),
             haze: SettingOverride::set(1.5 + offset),
-            rayleigh: SettingOverride::set(Vec3::new(0.1, 0.2, 0.4)),
-            mie: SettingOverride::set(Vec3::splat(0.05)),
-            ozone: SettingOverride::set(Vec3::new(0.02, 0.04, 0.01)),
-            ground_albedo: SettingOverride::set(Vec3::splat(0.3)),
+            rayleigh: SettingOverride::set(Vector3::new(0.1, 0.2, 0.4)),
+            mie: SettingOverride::set(Vector3::splat(0.05)),
+            ozone: SettingOverride::set(Vector3::new(0.02, 0.04, 0.01)),
+            ground_albedo: SettingOverride::set(Vector3::splat(0.3)),
         },
     )
     .unwrap();

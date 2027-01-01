@@ -18,10 +18,10 @@ fn caret_scroll(content: &Rect, shaped: Option<&ShapedText>, text: &str, caret: 
         return [0.0; 2];
     };
     let widest = shaped.lines.iter().map(shaped_line_width).fold(0.0, f32::max);
-    let across = least(at.x + CARET_WIDTH, widest + CARET_WIDTH, content.width);
+    let across = least(at.x + CARET_WIDTH, widest + CARET_WIDTH, content.width());
     let bottom = shaped.lines.last().map_or(0.0, |line| line.top + line.line_height);
     let down = if multiline {
-        least(at.top + at.height, bottom, content.height)
+        least(at.top + at.height, bottom, content.height())
     } else {
         0.0
     };
@@ -66,9 +66,5 @@ pub fn field_scroll(view: UITreeView<'_, '_>, state: &MountedUIInstance, control
 
 /// `layout` moved left and up by `scroll`.
 pub fn scrolled(layout: &Rect, [across, down]: [f32; 2]) -> Rect {
-    Rect {
-        x: layout.x - across,
-        y: layout.y - down,
-        ..*layout
-    }
+    acacia_core::engine::rect(layout.x() - across, layout.y() - down, layout.width(), layout.height())
 }

@@ -39,8 +39,8 @@ fn field_content_transform_keeps_pointer_and_platform_caret_on_the_painted_text(
     placeholder_frame(&mut world);
     let state = canvas(&world, entity);
     let caret = acacia_ui_mount::systems::controls::text_input_caret_rect(&world, &state, input).unwrap();
-    assert_close(caret.x, 52.0, "transformed padded caret x");
-    assert_close(caret.y, 68.0, "transformed padded caret y");
+    assert_close(caret.x(), 52.0, "transformed padded caret x");
+    assert_close(caret.y(), 68.0, "transformed padded caret y");
     let shape = state.shaped_text(&world, input).unwrap();
     let next = shape
         .caret_rect("abcdef", 1, acacia_text::TextAffinity::Downstream)
@@ -74,8 +74,8 @@ fn field_content_centres_single_line_text_in_the_content_box() {
     );
     let state = canvas(&world, entity);
     let caret = acacia_ui_mount::systems::controls::text_input_caret_rect(&world, &state, input).unwrap();
-    assert_close(caret.y, 18.0, "platform caret y");
-    assert_close(caret.height, 24.0, "platform caret height");
+    assert_close(caret.y(), 18.0, "platform caret y");
+    assert_close(caret.height(), 24.0, "platform caret height");
     let shape = state.shaped_text(&world, input).unwrap();
     let third = shape
         .caret_rect("abcdef", 3, acacia_text::TextAffinity::Downstream)
@@ -95,7 +95,7 @@ fn field_content_empty_and_filled_carets_share_one_centre_line() {
         let caret =
             acacia_ui_mount::systems::controls::text_input_caret_rect(world, &canvas(world, entity), input)
                 .unwrap();
-        caret.y + caret.height * 0.5
+        caret.y() + caret.height() * 0.5
     };
     let empty = centre(&world);
     holding(&mut world, entity, "abc");
@@ -113,7 +113,7 @@ fn field_content_empty_and_filled_carets_stand_one_line_high() {
     let height = |world: &World| {
         acacia_ui_mount::systems::controls::text_input_caret_rect(world, &canvas(world, entity), input)
             .unwrap()
-            .height
+            .height()
     };
     let empty = height(&world);
     holding(&mut world, entity, "abc");
@@ -141,5 +141,5 @@ fn field_content_keeps_textarea_text_at_the_content_top() {
     );
     let caret =
         acacia_ui_mount::systems::controls::text_input_caret_rect(&world, &canvas(&world, entity), input).unwrap();
-    assert_close(caret.y, 6.0, "textarea caret y");
+    assert_close(caret.y(), 6.0, "textarea caret y");
 }

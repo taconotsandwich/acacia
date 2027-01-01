@@ -1,7 +1,7 @@
 use std::any::Any;
 use std::collections::BTreeSet;
 
-use acacia_core::{Asset, Color, MaterialPipelineKind};
+use acacia_core::{AlphaMode, Asset, Color, MaterialPipelineKind};
 use acacia_ecs::Resource;
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice, GpuSamplerId,
@@ -18,7 +18,6 @@ use crate::material::{
     AssetTextureSource, Material, MaterialGpuSignature, MaterialPassInfo, MaterialTextureBindings,
     MaterialTextureSources, MaterialUniforms, UnlitTextureSources,
 };
-use acacia_core::AlphaMode;
 
 mod pipeline;
 
@@ -78,10 +77,10 @@ impl MaterialEngine for UnlitMaterial {
             self.alpha_mode,
             texture_bindings,
             &[
-                self.base_color.r,
-                self.base_color.g,
-                self.base_color.b,
-                self.base_color.a,
+                self.base_color.r(),
+                self.base_color.g(),
+                self.base_color.b(),
+                self.base_color.a(),
                 self.tiling[0],
                 self.tiling[1],
                 self.offset[0],

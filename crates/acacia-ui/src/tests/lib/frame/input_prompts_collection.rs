@@ -181,7 +181,7 @@ fn record(id: i64, label: &str) -> UICollectionRecord {
 
 fn size_of(world: &acacia_ecs::World, state: &acacia_ui_mount::MountedUIInstance, node: Entity) -> [f32; 2] {
     let rect = state.layout_rect(world, node).unwrap();
-    [rect.width, rect.height]
+    [rect.width(), rect.height()]
 }
 
 #[test]

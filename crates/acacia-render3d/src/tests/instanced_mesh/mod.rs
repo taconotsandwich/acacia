@@ -1,5 +1,5 @@
 use acacia_app::{App, MinimalPlugins, SortLayer, SortOrder};
-use acacia_core::{AssetId, AssetRef};
+use acacia_core::{AssetId, AssetRef, ShadowCastingMode, Vector3};
 use acacia_ecs::{RenderLayers, World, WorldTransform3D};
 use acacia_loader::Handle;
 use acacia_mesh::{Mesh, cube_mesh};
@@ -26,7 +26,6 @@ use crate::runtime_mesh::{MeshData, RuntimeMeshRegistry};
 use crate::static_instances::{
     InstanceRange, StaticInstanceBatches, StaticInstanceOwner, upload_static_instance_batches_system,
 };
-use acacia_core::ShadowCastingMode;
 
 fn loaded_cube_handle() -> Handle<Mesh> {
     let handle = Handle::new(AssetId::new());
@@ -589,7 +588,7 @@ fn sheared_local_instance_bounding_sphere_encloses_every_transformed_corner() {
 
     let mesh_handle = Handle::new(AssetId::new());
     let mut geometry = acacia_mesh::cube_mesh();
-    acacia_mesh::engine::set_bounds(&mut geometry, Aabb3D::new(Vec3::splat(-1.0), Vec3::splat(1.0)));
+    acacia_mesh::engine::set_bounds(&mut geometry, Aabb3D::new(Vector3::splat(-1.0), Vector3::splat(1.0)));
     acacia_loader::engine::handle_set_loading(&mesh_handle);
     acacia_loader::engine::handle_set_loaded(&mesh_handle, geometry);
 
@@ -642,7 +641,7 @@ fn sheared_local_instance_bounding_sphere_encloses_every_transformed_corner() {
             runtime_mesh: None,
             material: MaterialId(AssetId::new()),
             range: InstanceRange { first: 0, count: 1 },
-            bounds: Aabb3D::new(Vec3::splat(-1.0), Vec3::splat(1.0)),
+            bounds: Aabb3D::new(Vector3::splat(-1.0), Vector3::splat(1.0)),
             shadow_casting_mode: ShadowCastingMode::Off,
             sort_layer: Default::default(),
             sort_order: Default::default(),

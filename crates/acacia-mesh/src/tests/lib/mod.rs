@@ -1,7 +1,6 @@
 use super::*;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Vector3};
 use acacia_loader::{AssetLoader, LoadContext};
-use glam::Vec3;
 
 fn sample_mesh() -> Mesh {
     let uvs = vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]];
@@ -13,7 +12,7 @@ fn sample_mesh() -> Mesh {
         colors: vec![acacia_core::Color::new(1.0, 0.0, 0.0, 1.0); 3],
         tangents: vec![[1.0, 0.0, 0.0, 1.0]; 3],
         indices: vec![0, 1, 2],
-        bounds: Aabb3D::new(Vec3::ZERO, Vec3::new(1.0, 1.0, 0.0)),
+        bounds: Aabb3D::new(Vector3::ZERO, Vector3::new(1.0, 1.0, 0.0)),
         vertex_format: MeshVertexAttributes::PositionNormalUV,
         lods: Vec::new(),
     }
@@ -51,7 +50,7 @@ fn mesh_loader_lods_round_trip() {
             colors: Vec::new(),
             tangents: Vec::new(),
             indices: vec![0, 1, 2],
-            bounds: Aabb3D::new(Vec3::ZERO, Vec3::new(1.0, 1.0, 0.0)),
+            bounds: Aabb3D::new(Vector3::ZERO, Vector3::new(1.0, 1.0, 0.0)),
             vertex_format: MeshVertexAttributes::PositionNormalUV,
             lods: Vec::new(),
         },
@@ -67,7 +66,7 @@ fn mesh_loader_lods_round_trip() {
             colors: Vec::new(),
             tangents: Vec::new(),
             indices: vec![0, 1, 0],
-            bounds: Aabb3D::new(Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0)),
+            bounds: Aabb3D::new(Vector3::ZERO, Vector3::new(1.0, 0.0, 0.0)),
             vertex_format: MeshVertexAttributes::Position,
             lods: Vec::new(),
         },
@@ -173,8 +172,8 @@ fn mesh_loader_reference_table_round_trip() {
     assert_eq!(loaded.normals, mesh.normals);
     assert_eq!(loaded.indices, mesh.indices);
     assert_eq!(loaded.vertex_format, mesh.vertex_format);
-    assert_eq!(loaded.bounds.min, mesh.bounds.min);
-    assert_eq!(loaded.bounds.max, mesh.bounds.max);
+    assert_eq!(loaded.bounds.min(), mesh.bounds.min());
+    assert_eq!(loaded.bounds.max(), mesh.bounds.max());
 }
 
 #[test]
@@ -223,7 +222,7 @@ fn mesh_loader_position_only() {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0],
-        bounds: Aabb3D::new(Vec3::new(1.0, 2.0, 3.0), Vec3::new(1.0, 2.0, 3.0)),
+        bounds: Aabb3D::new(Vector3::new(1.0, 2.0, 3.0), Vector3::new(1.0, 2.0, 3.0)),
         vertex_format: MeshVertexAttributes::Position,
         lods: Vec::new(),
     };
@@ -270,7 +269,7 @@ fn interleaved_data_position_only() {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0, 1, 2],
-        bounds: Aabb3D::new(Vec3::ZERO, Vec3::new(1.0, 0.0, 1.0)),
+        bounds: Aabb3D::new(Vector3::ZERO, Vector3::new(1.0, 0.0, 1.0)),
         vertex_format: MeshVertexAttributes::Position,
         lods: Vec::new(),
     };
@@ -293,7 +292,7 @@ fn interleaved_data_position_normal() {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0, 1],
-        bounds: Aabb3D::new(Vec3::ZERO, Vec3::new(2.0, 0.0, 0.0)),
+        bounds: Aabb3D::new(Vector3::ZERO, Vector3::new(2.0, 0.0, 0.0)),
         vertex_format: MeshVertexAttributes::PositionNormal,
         lods: Vec::new(),
     };
@@ -398,8 +397,8 @@ fn the_second_uv_set_is_the_lightmap_set() {
 fn bounds_enclose_each_axis_without_including_the_origin() {
     let positions = [[2.0, -7.0, 4.0], [6.0, -3.0, 9.0], [3.0, -9.0, 5.0]];
     let bounds = bounds_from_positions(&positions);
-    assert_eq!(bounds.min, Vec3::new(2.0, -9.0, 4.0));
-    assert_eq!(bounds.max, Vec3::new(6.0, -3.0, 9.0));
+    assert_eq!(bounds.min(), Vector3::new(2.0, -9.0, 4.0));
+    assert_eq!(bounds.max(), Vector3::new(6.0, -3.0, 9.0));
     assert_eq!(bounds_from_positions(&[]), Aabb3D::ZERO);
 }
 

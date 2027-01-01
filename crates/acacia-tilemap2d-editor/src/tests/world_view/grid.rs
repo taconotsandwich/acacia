@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, Entity, RectInt};
+use acacia_core::{AssetId, Entity, RectInt, Vector2Int};
 use acacia_ecs::{World, WorldTransform3D};
 use acacia_editor_host::world_view::extensions::{WorldViewInfo, WorldViewProjection};
 use acacia_editor_protocol::viewport::GizmoKind;
@@ -9,7 +9,7 @@ use acacia_editor_theme::viewport::ViewportPalette;
 use acacia_loader::Handle;
 use acacia_tilemap::engine::tilemap2d::new_tileset_2d;
 use acacia_tilemap::{TileCell2D, TilemapProjection, Tileset2D};
-use glam::{IVec2, UVec2, Vec2, Vec3};
+use glam::{UVec2, Vec2, Vec3};
 
 use super::*;
 
@@ -68,7 +68,7 @@ fn scene() -> (World, HashMap<Entity, String>) {
         &tileset,
         new_tileset_2d(Handle::new(AssetId::new()), UVec2::splat(32), Vec::new()),
     );
-    let bounds = RectInt::new(IVec2::ZERO, IVec2::new(3, 2));
+    let bounds = RectInt::new(Vector2Int::ZERO, Vector2Int::new(3, 2));
     let tilemap = Tilemap2D::with_tiles(
         tileset,
         Handle::new(AssetId::new()),

@@ -25,8 +25,8 @@ button {width:40px;height:20px;}
     fn separator(world: &World, entity: acacia_core::Entity) -> [f32; 2] {
         let rect = size(world, entity, "#first");
         [
-            rect.x + rect.width + controls::split::THICKNESS / 2.0,
-            rect.y + 30.0,
+            rect.x() + rect.width() + controls::split::THICKNESS / 2.0,
+            rect.y() + 30.0,
         ]
     }
 
@@ -35,14 +35,14 @@ button {width:40px;height:20px;}
         let (mut world, entity) = navigation_world(PAGE);
         let owner = node_index(&world, entity, "#split");
         let count = canvas(&world, entity).node_count(&world);
-        assert_eq!(size(&world, entity, "#first").width, 97.0);
-        assert_eq!(size(&world, entity, "#second").x, 103.0);
+        assert_eq!(size(&world, entity, "#first").width(), 97.0);
+        assert_eq!(size(&world, entity, "#second").x(), 103.0);
         with_canvas_mut(&mut world, entity, |world, state| {
             let handle = state.element_handle(world, "split").unwrap();
             set_presentation_number(world, state, handle, 0.0).unwrap();
         });
         settle_documents(&mut world);
-        assert!((size(&world, entity, "#first").width - 60.0).abs() < 0.01);
+        assert!((size(&world, entity, "#first").width() - 60.0).abs() < 0.01);
         assert_eq!(canvas(&world, entity).node_count(&world), count);
         ui_paint_system(&mut world);
         assert_eq!(
@@ -69,7 +69,7 @@ button {width:40px;height:20px;}
             &["LeftButton"],
         );
         settle_documents(&mut world);
-        assert!((size(&world, entity, "#first").width - 114.0).abs() < 0.01);
+        assert!((size(&world, entity, "#first").width() - 114.0).abs() < 0.01);
         let point = separator(&world, entity);
         report_pointer(&mut world, PRIMARY_WINDOW_ID, point, &[]);
         assert!(controls::split::expanded(
@@ -105,7 +105,7 @@ button {width:40px;height:20px;}
                 node_index(&world, entity, "#split")
             ));
             assert_eq!(ratio(&world, entity), 0.5);
-            assert_eq!(size(&world, entity, "#first").width, 97.0);
+            assert_eq!(size(&world, entity, "#first").width(), 97.0);
         }
     }
 
@@ -121,7 +121,7 @@ button {width:40px;height:20px;}
         tap_key(&mut world, &[], "Enter");
         settle_documents(&mut world);
         assert_eq!(ratio(&world, entity), 0.0);
-        assert_eq!(size(&world, entity, "#first").width, 0.0);
+        assert_eq!(size(&world, entity, "#first").width(), 0.0);
         tap_key(&mut world, &[], "Enter");
         settle_documents(&mut world);
         assert_eq!(ratio(&world, entity), remembered);
@@ -145,7 +145,7 @@ button {width:40px;height:20px;}
         });
         settle_documents(&mut world);
         assert_eq!(ratio(&world, entity), 0.5);
-        assert_eq!(size(&world, entity, "#first").width, 97.0);
+        assert_eq!(size(&world, entity, "#first").width(), 97.0);
     }
 
     #[test]
@@ -159,7 +159,7 @@ button {width:40px;height:20px;}
             )
             .replace("min-width:80px", "min-height:20px");
         let (mut world, entity) = navigation_world(&markup);
-        assert_eq!(size(&world, entity, "#first").height, 47.0);
+        assert_eq!(size(&world, entity, "#first").height(), 47.0);
         tab_key(&mut world);
         tap_key(&mut world, &[], "ArrowRight");
         assert_eq!(ratio(&world, entity), 0.5);
@@ -184,10 +184,10 @@ button {width:40px;height:20px;}
     fn resizing_settles_the_numeric_fraction_against_authored_pane_limits() {
         let (mut world, entity) = navigation_world(PAGE);
         restyle_class(&mut world, entity, "split", "w160", true);
-        assert!((size(&world, entity, "#first").width - 74.0).abs() < 0.01);
+        assert!((size(&world, entity, "#first").width() - 74.0).abs() < 0.01);
         assert!((ratio(&world, entity) - 74.0 / 154.0).abs() < 0.0001);
         restyle_class(&mut world, entity, "split", "w300", true);
-        assert!((size(&world, entity, "#first").width - 120.0).abs() < 0.01);
+        assert!((size(&world, entity, "#first").width() - 120.0).abs() < 0.01);
         assert!((ratio(&world, entity) - 120.0 / 294.0).abs() < 0.0001);
         let before = ratio(&world, entity);
         settle_documents(&mut world);
@@ -201,13 +201,13 @@ button {width:40px;height:20px;}
             "min-width:25%;max-width:60%;padding:0 10px;box-sizing:content-box;",
         );
         let (mut world, entity) = navigation_world(&markup);
-        assert!((size(&world, entity, "#first").width - 97.0).abs() < 0.01);
+        assert!((size(&world, entity, "#first").width() - 97.0).abs() < 0.01);
         with_canvas_mut(&mut world, entity, |world, state| {
             let handle = state.element_handle(world, "split").unwrap();
             set_presentation_number(world, state, handle, -f64::MAX).unwrap();
         });
         settle_documents(&mut world);
-        assert!((size(&world, entity, "#first").width - 70.0).abs() < 0.01);
+        assert!((size(&world, entity, "#first").width() - 70.0).abs() < 0.01);
         with_canvas_mut(&mut world, entity, |world, state| {
             set_presentation_binding(
                 world,
@@ -218,7 +218,7 @@ button {width:40px;height:20px;}
             .unwrap();
         });
         settle_documents(&mut world);
-        assert!((size(&world, entity, "#first").width - 114.0).abs() < 0.01);
+        assert!((size(&world, entity, "#first").width() - 114.0).abs() < 0.01);
     }
 
     #[test]

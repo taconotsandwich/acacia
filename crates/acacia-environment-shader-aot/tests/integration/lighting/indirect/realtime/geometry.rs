@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::Aabb3D;
+use acacia_core::engine::ToScript;
 use acacia_ecs::Active;
 use acacia_render::FrameTarget;
 use acacia_render3d::{
@@ -52,7 +53,10 @@ fn static_pose(scene: &mut LitScene, entity: Entity, material: MaterialId, posit
             runtime_mesh: None,
             material,
             range: InstanceRange { first: 1, count: 1 },
-            bounds: Aabb3D::new(position - scale * 0.5, position + scale * 0.5),
+            bounds: Aabb3D::new(
+                (position - scale * 0.5).to_script(),
+                (position + scale * 0.5).to_script(),
+            ),
             shadow_casting_mode: acacia_core::ShadowCastingMode::Off,
             sort_layer: Default::default(),
             sort_order: Default::default(),

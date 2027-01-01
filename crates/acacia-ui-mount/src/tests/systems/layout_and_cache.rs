@@ -152,7 +152,7 @@ fn measure_cache_reuses_shape_for_same_width() {
         let view = views.tree(state);
         let final_width = {
             let taffy_id = view.taffy_node(text_idx).unwrap();
-            state.layout_tree.layout(taffy_id).width
+            state.layout_tree.layout(taffy_id).width()
         };
         let bucket = width_bucket(final_width);
         let style = view.style(text_idx);

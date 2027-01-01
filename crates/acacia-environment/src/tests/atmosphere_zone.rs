@@ -67,11 +67,11 @@ fn registered_profile_roundtrips_and_blends_authored_atmosphere_fields() {
         sea_level: SettingOverride::set(80.0),
         planet_radius: SettingOverride::set(7000.0),
         thickness: SettingOverride::set(80.0),
-        rayleigh: SettingOverride::set(Vec3::splat(0.03)),
-        mie: SettingOverride::set(Vec3::splat(0.004)),
-        ozone: SettingOverride::set(Vec3::splat(0.002)),
+        rayleigh: SettingOverride::set(Vector3::splat(0.03)),
+        mie: SettingOverride::set(Vector3::splat(0.004)),
+        ozone: SettingOverride::set(Vector3::splat(0.002)),
         haze: SettingOverride::set(3.0),
-        ground_albedo: SettingOverride::set(Vec3::splat(0.4)),
+        ground_albedo: SettingOverride::set(Vector3::splat(0.4)),
         ..Default::default()
     };
     let mut authored = ZoneProfile::default();
@@ -97,12 +97,15 @@ fn registered_profile_roundtrips_and_blends_authored_atmosphere_fields() {
         base.planet_radius * 0.5 + value.planet_radius.value * 0.5
     );
     assert_eq!(blended.thickness, base.thickness * 0.5 + value.thickness.value * 0.5);
-    assert_eq!(blended.rayleigh, base.rayleigh * 0.5 + value.rayleigh.value * 0.5);
-    assert_eq!(blended.mie, base.mie * 0.5 + value.mie.value * 0.5);
-    assert_eq!(blended.ozone, base.ozone * 0.5 + value.ozone.value * 0.5);
+    assert_eq!(
+        blended.rayleigh,
+        base.rayleigh * 0.5 + value.rayleigh.value.to_glam() * 0.5
+    );
+    assert_eq!(blended.mie, base.mie * 0.5 + value.mie.value.to_glam() * 0.5);
+    assert_eq!(blended.ozone, base.ozone * 0.5 + value.ozone.value.to_glam() * 0.5);
     assert_eq!(blended.haze, base.haze * 0.5 + value.haze.value * 0.5);
     assert_eq!(
         blended.ground_albedo,
-        base.ground_albedo * 0.5 + value.ground_albedo.value * 0.5
+        base.ground_albedo * 0.5 + value.ground_albedo.value.to_glam() * 0.5
     );
 }

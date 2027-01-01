@@ -168,7 +168,7 @@ impl MountedUIInstance {
                 let viewport = taffy_node
                     .map(|id| {
                         let layout = self.layout_tree.layout(id);
-                        [layout.width, layout.height]
+                        [layout.width(), layout.height()]
                     })
                     .unwrap_or([0.0, 0.0]);
                 let gap = world
@@ -188,7 +188,7 @@ impl MountedUIInstance {
                         .unwrap_or(table.header);
                     world.get::<UILayoutState>(header).and_then(|l| l.taffy_node)
                 })
-                .map(|header| self.layout_tree.layout(header).height + gap)
+                .map(|header| self.layout_tree.layout(header).height() + gap)
                 .unwrap_or(0.0);
             let geometry = geometry.unwrap_or(ProjectionGeometry { viewport, gap, origin });
             projection.rows.block_end = block_end;

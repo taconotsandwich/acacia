@@ -57,9 +57,9 @@ fn pieces(world: &World, entity: acacia_core::Entity) -> Vec<Piece> {
             let rect = rect();
             pieces.push(Piece {
                 text: "#".to_owned(),
-                left: rect.x,
-                right: rect.x + rect.width,
-                top: rect.y,
+                left: rect.x(),
+                right: rect.x() + rect.width(),
+                top: rect.y(),
             });
         }
         if let Some(shape) = view.shaped_text(node) {
@@ -68,9 +68,9 @@ fn pieces(world: &World, entity: acacia_core::Entity) -> Vec<Piece> {
             for line in &shape.lines {
                 pieces.extend(line.glyphs.iter().map(|glyph: &ShapedGlyph| Piece {
                     text: text[glyph.source_start..glyph.source_end].to_owned(),
-                    left: rect.x + glyph.layout_x,
-                    right: rect.x + glyph.layout_x + glyph.advance_width,
-                    top: rect.y + line.top,
+                    left: rect.x() + glyph.layout_x,
+                    right: rect.x() + glyph.layout_x + glyph.advance_width,
+                    top: rect.y() + line.top,
                 }));
             }
         }
@@ -141,10 +141,13 @@ fn fragments(world: &World, entity: acacia_core::Entity, selector: &str) -> Vec<
         .inline_layout
         .fragments(node)
         .iter()
-        .map(|fragment| acacia_core::Rect {
-            x: origin.x + fragment.x,
-            y: origin.y + fragment.y,
-            ..*fragment
+        .map(|fragment| {
+            acacia_core::engine::rect(
+                origin.x() + fragment.x(),
+                origin.y() + fragment.y(),
+                fragment.width(),
+                fragment.height(),
+            )
         })
         .collect()
 }
@@ -211,15 +214,15 @@ fn a_right_to_left_box_takes_its_start_edge_on_the_right() {
     };
     let (first_left, first_right) = extent(&world, entity, "אבג דהו");
     let (last_left, last_right) = extent(&world, entity, "זחט");
-    assert_near(first.x, first_left, "the first line's left, which ends nothing");
+    assert_near(first.x(), first_left, "the first line's left, which ends nothing");
     assert_near(
-        first.x + first.width,
+        first.x() + first.width(),
         first_right + 8.0,
         "the first line's right, where the box starts",
     );
-    assert_near(last.x, last_left - 4.0, "the last line's left, where the box ends");
+    assert_near(last.x(), last_left - 4.0, "the last line's left, where the box ends");
     assert_near(
-        last.x + last.width,
+        last.x() + last.width(),
         last_right,
         "the last line's right, which starts nothing",
     );
@@ -237,15 +240,15 @@ fn a_box_reordering_splits_takes_its_edges_on_its_outer_stretches() {
     };
     let (hebrew_left, hebrew_right) = extent(&world, entity, "גד");
     let (latin_left, latin_right) = extent(&world, entity, "ef");
-    assert_near(start.x, hebrew_left - 4.0, "the start edge");
+    assert_near(start.x(), hebrew_left - 4.0, "the start edge");
     assert_near(
-        start.x + start.width,
+        start.x() + start.width(),
         hebrew_right,
         "the inner side of the first stretch",
     );
-    assert!(end.x >= hebrew_right, "the stretches stand apart: {start:?} {end:?}");
-    assert_near(end.x + end.width, latin_right + 8.0, "the end edge");
-    assert!(end.x <= latin_left, "{end:?}");
+    assert!(end.x() >= hebrew_right, "the stretches stand apart: {start:?} {end:?}");
+    assert_near(end.x() + end.width(), latin_right + 8.0, "the end edge");
+    assert!(end.x() <= latin_left, "{end:?}");
     let (letters_left, _) = extent(&world, entity, "אב");
     assert_near(
         letters_left,
@@ -272,7 +275,7 @@ fn a_reordered_line_measures_as_wide_as_it_lays_out() {
     let fit = state
         .layout_rect(&world, node_index(&world, entity, "#fit"))
         .expect("the box is laid out");
-    assert_near(fit.height, 20.0, "one line");
+    assert_near(fit.height(), 20.0, "one line");
     let pieces: Vec<Piece> = {
         let mut pieces = Vec::new();
         let mut pending = vec![node_index(&world, entity, "#fit")];
@@ -286,8 +289,8 @@ fn a_reordered_line_measures_as_wide_as_it_lays_out() {
                         .flat_map(|line| line.glyphs.iter())
                         .map(|glyph| Piece {
                             text: String::new(),
-                            left: rect.x + glyph.layout_x,
-                            right: rect.x + glyph.layout_x + glyph.advance_width,
+                            left: rect.x() + glyph.layout_x,
+                            right: rect.x() + glyph.layout_x + glyph.advance_width,
                             top: 0.0,
                         }),
                 );
@@ -299,7 +302,7 @@ fn a_reordered_line_measures_as_wide_as_it_lays_out() {
     let right = pieces.iter().map(|piece| piece.right).fold(f32::NEG_INFINITY, f32::max);
     let left = pieces.iter().map(|piece| piece.left).fold(f32::INFINITY, f32::min);
     assert!(
-        left >= fit.x - 0.01 && right <= fit.x + fit.width + 0.01,
+        left >= fit.x() - 0.01 && right <= fit.x() + fit.width() + 0.01,
         "{left} {right} {fit:?}"
     );
 }

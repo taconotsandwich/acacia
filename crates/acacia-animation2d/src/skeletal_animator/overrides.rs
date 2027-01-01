@@ -3,6 +3,7 @@
 
 use acacia_animation_core::{AnimationFade, BoneIndex};
 use acacia_core::acacia_math::delta_angle;
+use acacia_core::engine::ToScript;
 use acacia_core::playback::{PlaybackHandle, PlaybackResult};
 use acacia_core::{AssetId, AssetRef, NodePose2D};
 use acacia_ecs::{Transform2D, WorldTransform2D, decompose_affine_2d};
@@ -538,7 +539,7 @@ impl Animator2D {
         }
         let flip_y = (world.scale().y < 0.0) != self.pose.flip_y();
         let (scale, rotation, position) = decompose_affine_2d(affine, flip_y);
-        Some(NodePose2D::new(position, rotation, scale))
+        Some(NodePose2D::new(position.to_script(), rotation, scale.to_script()))
     }
 
     pub(crate) fn compute_point_attachment_world_pose(
@@ -565,7 +566,7 @@ impl Animator2D {
         }
         let flip_y = world.scale().y < 0.0;
         let (scale, rotation, position) = decompose_affine_2d(combined, flip_y);
-        Some(NodePose2D::new(position, rotation, scale))
+        Some(NodePose2D::new(position.to_script(), rotation, scale.to_script()))
     }
 
     pub(crate) fn hit_test_bounding_box_world(

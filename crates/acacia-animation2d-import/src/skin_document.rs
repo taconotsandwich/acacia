@@ -1,6 +1,7 @@
 //! Shared authored `.acaciadata` document types, enum tables, reference
 //! collectors, and validators for `Skeleton2D` and `Skin2D` importers.
 
+use acacia_core::engine::ToScript;
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -196,7 +197,7 @@ pub(crate) fn unit_color_from_array(values: [f32; 4], field: &str) -> Result<Col
             ));
         }
     }
-    Ok(Color::new(values[0], values[1], values[2], values[3]))
+    Ok(acacia_core::engine::color(values[0], values[1], values[2], values[3]))
 }
 
 pub(crate) fn parse_bone_pose(doc: BonePoseDocument, field: &str) -> Result<BonePose2D, AssetRegistryError> {
@@ -204,7 +205,10 @@ pub(crate) fn parse_bone_pose(doc: BonePoseDocument, field: &str) -> Result<Bone
     let rotation = ensure_finite(doc.rotation, &format!("{field}.rotation"))?;
     let scale = vec2_from_array(doc.scale, &format!("{field}.scale"))?;
     let shear = vec2_from_array(doc.shear, &format!("{field}.shear"))?;
-    Ok(BonePose2D::new(NodePose2D::new(position, rotation, scale), shear))
+    Ok(BonePose2D::new(
+        NodePose2D::new(position.to_script(), rotation, scale.to_script()),
+        shear,
+    ))
 }
 
 pub(crate) fn resolve_document_name(

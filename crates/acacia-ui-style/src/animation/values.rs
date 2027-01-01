@@ -17,12 +17,7 @@ use super::effects::{interpolate_clip_path, interpolate_filter, interpolate_shad
 use super::transform::interpolate_transform;
 use super::{Animatable, AnimationTarget};
 
-pub(super) const TRANSPARENT: Color = Color {
-    r: 0.0,
-    g: 0.0,
-    b: 0.0,
-    a: 0.0,
-};
+pub(super) const TRANSPARENT: Color = Color::new(0.0, 0.0, 0.0, 0.0);
 
 impl Animatable for i32 {
     fn to_animatable(&self) -> Option<Value> {
@@ -348,17 +343,12 @@ pub fn interpolate(target: &AnimationTarget, a: &Value, b: &Value, t: f32) -> Va
 }
 
 pub(super) fn color_to_vec4(c: Color) -> Value {
-    Value::Vec4(Vec4::new(c.r, c.g, c.b, c.a))
+    Value::Vec4(Vec4::new(c.r(), c.g(), c.b(), c.a()))
 }
 
 pub(super) fn vec4_to_color(value: &Value) -> Option<Color> {
     match value {
-        Value::Vec4(v) => Some(Color {
-            r: v.x,
-            g: v.y,
-            b: v.z,
-            a: v.w,
-        }),
+        Value::Vec4(v) => Some(acacia_core::engine::color(v.x, v.y, v.z, v.w)),
         Value::Color(c) => Some(*c),
         _ => None,
     }
@@ -375,12 +365,12 @@ pub(super) fn lerp_f32(a: f32, b: f32, t: f32) -> f32 {
 }
 
 pub(super) fn lerp_color(a: Color, b: Color, t: f32) -> Color {
-    Color {
-        r: lerp_f32(a.r, b.r, t),
-        g: lerp_f32(a.g, b.g, t),
-        b: lerp_f32(a.b, b.b, t),
-        a: lerp_f32(a.a, b.a, t),
-    }
+    acacia_core::engine::color(
+        lerp_f32(a.r(), b.r(), t),
+        lerp_f32(a.g(), b.g(), t),
+        lerp_f32(a.b(), b.b(), t),
+        lerp_f32(a.a(), b.a(), t),
+    )
 }
 
 pub(super) fn step<T: Clone>(a: &T, b: &T, t: f32) -> T {

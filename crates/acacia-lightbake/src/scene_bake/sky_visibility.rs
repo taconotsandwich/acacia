@@ -1,6 +1,5 @@
 use std::f32::consts::PI;
 
-use acacia_core::Ray;
 use glam::Vec3;
 
 use crate::integrator::fibonacci_direction;
@@ -29,7 +28,7 @@ pub(super) fn bake<B: TraceBackend + ?Sized>(
             rays.extend(
                 directions
                     .iter()
-                    .map(|&direction| TraceRay::new(Ray::new(origin, direction), f32::INFINITY)),
+                    .map(|&direction| TraceRay::new(acacia_core::engine::ray(origin, direction), f32::INFINITY)),
             );
             backend.occluded(&rays, &mut occluded);
             if occluded.iter().all(|&blocked| !blocked) {

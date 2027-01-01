@@ -1,5 +1,6 @@
 //! Core static descriptors, bounds caps, and validation errors for 2D skeletons.
 
+use acacia_core::engine::ToGlam;
 use std::fmt;
 
 use acacia_core::{Color, NodePose2D};
@@ -113,7 +114,7 @@ impl BonePose2D {
     /// in radians when sheared.
     pub(crate) fn to_affine(self) -> Affine2 {
         if self.shear == Vec2::ZERO {
-            return self.trs.to_affine();
+            return self.trs.to_matrix().to_glam();
         }
         let rx = self.trs.rotation + self.shear.x;
         let ry = self.trs.rotation + core::f32::consts::FRAC_PI_2 + self.shear.y;
@@ -122,7 +123,7 @@ impl BonePose2D {
         Affine2::from_cols(
             Vec2::new(sx_cos * self.trs.scale.x, sx_sin * self.trs.scale.x),
             Vec2::new(sy_cos * self.trs.scale.y, sy_sin * self.trs.scale.y),
-            self.trs.position,
+            self.trs.position.to_glam(),
         )
     }
 }
@@ -392,6 +393,6 @@ impl fmt::Display for SkeletonValidationError {
 impl std::error::Error for SkeletonValidationError {}
 
 pub(crate) fn is_valid_unit_color(color: Color) -> bool {
-    let channels = [color.r, color.g, color.b, color.a];
+    let channels = [color.r(), color.g(), color.b(), color.a()];
     channels.into_iter().all(|c| c.is_finite() && (0.0..=1.0).contains(&c))
 }

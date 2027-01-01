@@ -10,8 +10,8 @@ use super::{read_sprite_renderer, update_sprite_renderer};
 /// Read an sRGB colour argument whose channels must be finite and in `0..=1`.
 fn rgba(color: In<'_, Color>, name: &'static str) -> Result<Color, StatusCode> {
     let color = required(color).map_err(|err| report(name, err))?;
-    acacia_render2d::engine::check_sprite_color(*color, name).map_err(|error| {
-        set_last_error(&error.to_string());
+    acacia_core::engine::checked_color(color).ok_or_else(|| {
+        set_last_error(&format!("sprite {name} channels must be finite and in range 0..1"));
         StatusCode::InvalidArgument
     })
 }

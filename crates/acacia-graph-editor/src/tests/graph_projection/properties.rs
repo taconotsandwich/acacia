@@ -99,13 +99,13 @@ fn node_property_rows_step_below_the_port_stack_in_stable_order() {
     // The first row clears the port stack: it sits at exactly the panel top
     // node_layout reserves. Consecutive rows step by one PROPERTY_ROW_HEIGHT.
     let top = property_panel_top(node);
-    assert_eq!(rows[0].y, layout.y + top);
+    assert_eq!(rows[0].y, layout.y() + top);
     for pair in rows.windows(2) {
         assert_eq!(pair[1].y - pair[0].y, PROPERTY_ROW_HEIGHT);
     }
     // x/width inset the node rect by 8px on each edge.
-    assert_eq!(rows[0].x, layout.x + 8.0);
-    assert_eq!(rows[0].width, layout.width - 16.0);
+    assert_eq!(rows[0].x, layout.x() + 8.0);
+    assert_eq!(rows[0].width, layout.width() - 16.0);
 }
 
 #[test]
@@ -181,7 +181,7 @@ fn a_list_property_flattens_into_a_header_and_one_row_per_element() {
         ports: Vec::new(),
         extensions: Default::default(),
     };
-    let flat_height = node_layout(&node, [0.0, 0.0], None).height;
+    let flat_height = node_layout(&node, [0.0, 0.0], None).height();
     node.properties.insert(
         list_key.clone(),
         GraphValue::List(GraphListValue {
@@ -218,7 +218,7 @@ fn a_list_property_flattens_into_a_header_and_one_row_per_element() {
     for pair in rows.windows(2) {
         assert_eq!(pair[1].y - pair[0].y, PROPERTY_ROW_HEIGHT);
     }
-    assert!(layout.height >= flat_height + 5.0 * PROPERTY_ROW_HEIGHT);
+    assert!(layout.height() >= flat_height + 5.0 * PROPERTY_ROW_HEIGHT);
 
     // An element row names its list and index, and no other row reads as one.
     assert_eq!(list_element(&rows[2].property), Some(("k.a.list", 1, Vec::new())));

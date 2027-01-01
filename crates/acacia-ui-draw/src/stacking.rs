@@ -155,7 +155,7 @@ fn has_overlapping_primitives(
     geo: &NodeGeometry,
     style: &ComputedStyle,
 ) -> bool {
-    let has_bg_fill = style.background_color.a > 0.0 && !geo.rects.is_empty();
+    let has_bg_fill = style.background_color.a() > 0.0 && !geo.rects.is_empty();
     let has_border = !geo.rects.is_empty() && (!has_bg_fill || geo.rects.len() > 1);
     let multi_vector = view.layout_component(idx).is_some_and(|layout| {
         layout
@@ -164,8 +164,8 @@ fn has_overlapping_primitives(
             .is_some_and(|img| img.drawing.as_deref().is_some_and(|d| d.shapes.len() > 1))
             || layout.draw_list.as_deref().is_some_and(|dl| dl.items.len() > 1)
     }) || (matches!(view.tag(idx), "path" | "circle" | "line" | "rect")
-        && style.fill.resolve(style.color).a > 0.0
-        && style.stroke.resolve(style.color).a > 0.0
+        && style.fill.resolve(style.color).a() > 0.0
+        && style.stroke.resolve(style.color).a() > 0.0
         && super::path::effective_stroke_width(view, idx).is_ok_and(|w| w > 0.0));
     let vector_layers = if geo.path_vertices.is_empty() {
         0
@@ -266,10 +266,10 @@ fn paint_stacking_context(
             paint_backdrop(style, coordinates, promoted.unwrap_or(style.opacity), builder);
         }
 
-        let cb_width = containing_block_width(ctx.view, ctx.layout_tree, idx, coordinates.border_box.width);
+        let cb_width = containing_block_width(ctx.view, ctx.layout_tree, idx, coordinates.border_box.width());
         let mask_info = mask_placement(style, coordinates, cb_width, builder.base());
         let mask_gradient_size = mask_info.as_ref().map_or(
-            [coordinates.border_box.width, coordinates.border_box.height],
+            [coordinates.border_box.width(), coordinates.border_box.height()],
             mask_gradient_tile_size,
         );
         let (reach, mut chain) = subtree_effects(style, mask_gradient_size, material);
@@ -534,11 +534,11 @@ fn paint_generated_placement(
             ctx.layout_tree,
             placed.owner,
             style,
-            coordinates.border_box.width,
+            coordinates.border_box.width(),
         );
         let mask_info = mask_placement(style, coordinates, cb_width, builder.base());
         let mask_gradient_size = mask_info.as_ref().map_or(
-            [coordinates.border_box.width, coordinates.border_box.height],
+            [coordinates.border_box.width(), coordinates.border_box.height()],
             mask_gradient_tile_size,
         );
         let (reach, mut chain) = subtree_effects(style, mask_gradient_size, None);
@@ -551,7 +551,7 @@ fn paint_generated_placement(
             | UIEffect::Shader(_)
             | UIEffect::Blend(_) => false,
         });
-        let has_bg = style.background_color.a > 0.0
+        let has_bg = style.background_color.a() > 0.0
             || style
                 .background_image
                 .iter()
@@ -665,7 +665,7 @@ fn paint_placement_scrollbars(
                 inline_layout: ctx.inline_layout,
             },
             idx,
-            [layout.x, layout.y, layout.width, layout.height],
+            [layout.x(), layout.y(), layout.width(), layout.height()],
             |part| match part {
                 acacia_ui_mount::systems::scroll::bar::BarPaint::Rect(mut rect) => {
                     rect.color = acacia_ui_paint::linear_to_srgb(rect.color);

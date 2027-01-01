@@ -18,6 +18,7 @@ use acacia_core::Entity;
 use acacia_core::NodePose2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_core::NodePose3D;
+use acacia_core::engine::ToScript;
 use acacia_loader::Handle;
 use acacia_node::NodeDimension;
 use acacia_script_host::ctx::{AssetHandle, ScriptCtx, SpawnOptions, SpawnPlacement, World};
@@ -316,7 +317,7 @@ impl AudioSpawnScriptExt for Audio {
         let target = match crate::plugin::spawn::target_2d(options, |entity| ctx.is_alive(entity))? {
             SpawnTarget::Create(position) => {
                 let pose = NodePose2D {
-                    position,
+                    position: position.to_script(),
                     ..NodePose2D::IDENTITY
                 };
                 SpawnTarget::Create((SpawnPlacement::D2(pose), position.extend(0.0)))
@@ -336,7 +337,7 @@ impl AudioSpawnScriptExt for Audio {
         let target = match crate::plugin::spawn::target_3d(options, |entity| ctx.is_alive(entity))? {
             SpawnTarget::Create(position) => {
                 let pose = NodePose3D {
-                    position,
+                    position: position.to_script(),
                     ..NodePose3D::IDENTITY
                 };
                 SpawnTarget::Create((SpawnPlacement::D3(pose), position))

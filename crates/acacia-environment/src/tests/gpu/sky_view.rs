@@ -1,6 +1,7 @@
 //! The sky-view table each view that draws a sky builds in its graph, from
 //! its camera and the scene's atmosphere lights, against the CPU model.
 
+use acacia_core::engine::ToGlam;
 use std::sync::Arc;
 
 use acacia_app::App;
@@ -71,7 +72,10 @@ pub(super) fn sun(atmosphere_light: AtmosphereLight, color: Vec3, intensity: f32
 
 /// The linear light of a light's `color`.
 pub(super) fn linear(color: Vec3) -> Vec3 {
-    Color::new(color.x, color.y, color.z, 1.0).to_linear().truncate()
+    Color::new(color.x, color.y, color.z, 1.0)
+        .to_linear()
+        .to_glam()
+        .truncate()
 }
 
 /// Render `camera`'s output at `pre_exposure`, as the renderer does for a
@@ -280,8 +284,7 @@ pub(super) fn check_sky_view(gpu: &GpuDevice) {
 
 pub(super) fn check_zoned_views(gpu: &GpuDevice) {
     use crate::atmosphere_zone::AtmosphereOverride;
-    use acacia_core::AssetId;
-    use acacia_core::SettingOverride;
+    use acacia_core::{AssetId, SettingOverride};
     use acacia_loader::Handle;
     use acacia_render::CurrentRenderZones;
     use acacia_zone::engine::{insert_zone_override, prepare_zones, query_zones_3d};

@@ -11,7 +11,7 @@ use acacia_animation_core::{
 use acacia_app::App;
 use acacia_binary::{Table, Value as BinaryValue, typed_payload};
 use acacia_core::playback::{PlaybackContribution, PlaybackResult, PlaybackStatus, PlaybackStop};
-use acacia_core::{Asset, AssetId, Color, Entity, NodePose2D};
+use acacia_core::{Asset, AssetId, Color, Entity, NodePose2D, Vector2};
 use acacia_curve::Ease;
 use acacia_ecs::change_detection::ChangeReader;
 use acacia_ecs::{Active, Changed, FixedTimestep, FrameExecution, World};
@@ -63,7 +63,7 @@ fn stored_test_skeleton(with_physics: bool) -> StoredSkeleton2D {
             name: "tip".into(),
             parent: Some(0),
             length: 20.0,
-            setup: BonePose2D::new(NodePose2D::new(Vec2::new(10.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+            setup: BonePose2D::new(NodePose2D::new(Vector2::new(10.0, 0.0), 0.0, Vector2::ONE), Vec2::ZERO),
             inherit: BoneInheritMode::Normal,
             skin_required: false,
         },

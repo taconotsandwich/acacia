@@ -9,6 +9,7 @@ use crate::sprite_asset::SpriteMesh;
 use crate::sprite_mask::{SpriteMask, SpriteMaskInteraction};
 use crate::{RenderDraw2D, RenderDrawContributor2D, RenderDrawRegistry2D, RenderPassTarget2D};
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::Vector2;
 use acacia_ecs::Parent;
 use acacia_gpu::api::RenderPass;
 
@@ -29,7 +30,7 @@ pub(super) fn solid_sprite(gpu: &GpuDevice, textures: &mut TextureStore, rgba: [
         AssetId::new(),
         crate::engine::sprite_from_atlas(
             atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(size as f32)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(size as f32)),
             Vec2::splat(0.5),
             1.0,
         ),
@@ -203,7 +204,7 @@ fn sprite_mask_alpha_cutoff_filters_semitransparent_texels() {
             AssetId::new(),
             crate::engine::sprite_from_atlas(
                 mask_atlas,
-                Rect::from_min_max(Vec2::ZERO, Vec2::new(12.0, 4.0)),
+                Rect::from_min_max(Vector2::ZERO, Vector2::new(12.0, 4.0)),
                 Vec2::splat(0.5),
                 1.0,
             ),
@@ -438,7 +439,7 @@ fn sprite_mask_with_lighting_2d_mrt() {
     );
     let mut green_inner = crate::engine::sprite_from_atlas(
         green_atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
         Vec2::splat(0.5),
         1.0,
     );
@@ -675,7 +676,7 @@ fn sprite_mask_sliced_tiled_polygon_and_contributor() {
         );
         let mut poly_mask_inner = crate::engine::sprite_from_atlas(
             white_atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
             Vec2::splat(0.5),
             1.0,
         );
@@ -696,7 +697,7 @@ fn sprite_mask_sliced_tiled_polygon_and_contributor() {
         );
         let mut bordered_green = crate::engine::sprite_from_atlas(
             green_atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(4.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(4.0)),
             Vec2::splat(0.5),
             1.0,
         );
@@ -713,7 +714,7 @@ fn sprite_mask_sliced_tiled_polygon_and_contributor() {
         );
         let mut poly_blue_inner = crate::engine::sprite_from_atlas(
             blue_atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
             Vec2::splat(0.5),
             1.0,
         );

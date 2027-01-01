@@ -2,6 +2,8 @@
 //! from and encoded to `TileData3D` asset bytes, edited with `Tilemap3D`'s
 //! cell rules.
 
+use acacia_core::Vector3Int;
+use acacia_core::engine::ToGlam;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_tilemap3d_ffi::{
     acacia_tilemap3d_tile_data_box_fill, acacia_tilemap3d_tile_data_compress_bounds, acacia_tilemap3d_tile_data_decode,
@@ -18,7 +20,7 @@ fn data_bounds(data: u64) -> BoundsInt {
     let status = acacia_tilemap3d_tile_data_get_cell_bounds(data, out.out());
     assert_eq!(status, StatusCode::Ok);
     let [x, y, z, width, height, depth] = out.get();
-    BoundsInt::new(IVec3::new(x, y, z), IVec3::new(width, height, depth))
+    BoundsInt::new(Vector3Int::new(x, y, z), Vector3Int::new(width, height, depth))
 }
 
 fn get_data_tile(data: u64, cell: IVec3) -> (StatusCode, i32, u8) {
@@ -123,7 +125,7 @@ fn ffi_tile_data_edits_follow_the_tilemap_rules() {
     assert_eq!(copied.get(), 6);
     let mut read: Vec<IVec3> = cells.into_iter().map(IVec3::from_array).collect();
     read.sort_by_key(|c| (c.x, c.y, c.z));
-    let mut every: Vec<IVec3> = area.cells().collect();
+    let mut every: Vec<IVec3> = area.cells().map(|cell| cell.to_glam()).collect();
     every.sort_by_key(|c| (c.x, c.y, c.z));
     assert_eq!(read, every);
 

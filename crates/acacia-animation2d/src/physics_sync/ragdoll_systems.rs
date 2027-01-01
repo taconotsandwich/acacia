@@ -1,6 +1,7 @@
 //! Fixed-step 2D ragdoll preparation, kinematic body drive, and dynamic pose
 //! writeback systems coupled with `acacia-physics2d`.
 
+use acacia_core::engine::ToScript;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
@@ -407,7 +408,7 @@ fn reanchor_controller_2d(world: &mut World, plan: &ControlPlan2D) {
             if bone.parent.is_none()
                 && let Some(mut lp) = pose.bone_local_pose(idx as u16)
             {
-                lp.trs.position -= local_shift;
+                lp.trs.position -= local_shift.to_script();
                 let _ = pose.set_bone_local_pose(idx as u16, lp);
             }
         }

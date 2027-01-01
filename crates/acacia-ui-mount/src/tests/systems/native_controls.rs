@@ -1,5 +1,3 @@
-
-
 #[test]
 fn visibility_hidden_element_is_not_hit_testable() {
     let base = r#"<!DOCTYPE html><html><head><style>
@@ -52,12 +50,7 @@ html, body { margin: 0; }
     let details = node_index(&world, entity, "#d");
     let summary = node_index(&world, entity, "#h");
     let plain = node_index(&world, entity, "#plain");
-    let content = acacia_core::Rect {
-        x: 40.0,
-        y: 10.0,
-        width: 60.0,
-        height: 20.0,
-    };
+    let content = acacia_core::Rect::new(40.0, 10.0, 60.0, 20.0);
     let marker = |world: &acacia_ecs::World, node: Entity| {
         let state = canvas(world, entity);
         let views = UIWorldViews::new(world);
@@ -148,12 +141,7 @@ option::checkmark { color: #00ff00; font-size: 10px; }
         assert_eq!(controls::control_display_text(view, fancy), None);
         assert_eq!(controls::control_display_text(view, plain).as_deref(), Some("Gamma"));
 
-        let rect = acacia_core::Rect {
-            x: 0.0,
-            y: 0.0,
-            width: 100.0,
-            height: 20.0,
-        };
+        let rect = acacia_core::Rect::new(0.0, 0.0, 100.0, 20.0);
         let mut icon = NodeGeometry::default();
         select::append_parts(&mut icon, view, fancy, &rect, 1.0);
         assert_eq!(icon.control_rects.len(), 3);
@@ -162,12 +150,7 @@ option::checkmark { color: #00ff00; font-size: 10px; }
         select::append_parts(&mut hidden, view, plain, &rect, 1.0);
         assert!(hidden.control_rects.is_empty(), "content: none hides the icon");
 
-        let content = acacia_core::Rect {
-            x: 30.0,
-            y: 0.0,
-            width: 50.0,
-            height: 20.0,
-        };
+        let content = acacia_core::Rect::new(30.0, 0.0, 50.0, 20.0);
         let checkmark = |option: Entity| {
             let mut geo = NodeGeometry::default();
             select::append_checkmark(&mut geo, view, option, &content, 1.0);
@@ -252,26 +235,21 @@ html, body { margin: 0; }
         let default_sum = panels::details_summary(view, no_sum).expect("default summary synthesized");
         assert_eq!(view.direct_text_content(default_sum).as_deref(), Some("Details"));
         assert_eq!(controls::control_kind(view, default_sum), Some(ControlKind::Disclosure));
-        assert!(state.style(&world, p1).color.g > 0.99, "p1 still matches :first-child");
+        assert!(state.style(&world, p1).color.g() > 0.99, "p1 still matches :first-child");
         assert_eq!(state.style(&world, p1).display, acacia_ui_style::Display::None);
 
         // First direct `<summary>` renders above preceding content; second `<summary>` is ordinary content.
         let first_rect = state.layout_rect(&world, first).unwrap();
         let before_rect = state.layout_rect(&world, before).unwrap();
         assert!(
-            first_rect.y < before_rect.y,
+            first_rect.y() < before_rect.y(),
             "first summary ({first_rect:?}) must lay out above preceding content ({before_rect:?})"
         );
         assert_eq!(controls::control_kind(view, first), Some(ControlKind::Disclosure));
         assert_eq!(controls::control_kind(view, second), None);
 
         // `display: flex` on summary suppresses its `::marker`.
-        let content = acacia_core::Rect {
-            x: 40.0,
-            y: 10.0,
-            width: 60.0,
-            height: 20.0,
-        };
+        let content = acacia_core::Rect::new(40.0, 10.0, 60.0, 20.0);
         let mut geo = NodeGeometry::default();
         panels::append_marker(&mut geo, view, flex_sum, &content, 1.0);
         assert!(geo.control_rects.is_empty(), "non-list-item summary draws no marker");
@@ -315,16 +293,16 @@ fn an_input_button_is_as_wide_as_its_label() {
         let state = canvas(&world, entity);
         let first = state.layout_rect(&world, input).unwrap();
         assert!(
-            first.width > 20.0 && first.width < 200.0,
+            first.width() > 20.0 && first.width() < 200.0,
             "the label is laid out: {first:?}"
         );
         let button = state.layout_rect(&world, button).unwrap();
-        assert_close(first.width, button.width, "label width");
-        assert_close(first.height, button.height, "label height");
+        assert_close(first.width(), button.width(), "label width");
+        assert_close(first.height(), button.height(), "label height");
         assert!(
             state
                 .layout_rect(&world, hidden)
-                .is_none_or(|rect| rect.width == 0.0 && rect.height == 0.0)
+                .is_none_or(|rect| rect.width() == 0.0 && rect.height() == 0.0)
         );
         first
     };
@@ -334,7 +312,7 @@ fn an_input_button_is_as_wide_as_its_label() {
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     let relabeled = canvas(&world, entity).layout_rect(&world, input).unwrap();
-    assert!(relabeled.width > first.width + 20.0, "{first:?} {relabeled:?}");
+    assert!(relabeled.width() > first.width() + 20.0, "{first:?} {relabeled:?}");
 }
 
 fn absolute_rect_of(world: &World, entity: acacia_core::Entity, selector: &str) -> [f32; 4] {
@@ -348,7 +326,7 @@ fn absolute_rect_of(world: &World, entity: acacia_core::Entity, selector: &str) 
         idx,
     )
     .unwrap();
-    [rect.x, rect.y, rect.width, rect.height]
+    [rect.x(), rect.y(), rect.width(), rect.height()]
 }
 
 /// Chrome 156 centres a non-flex button's content vertically (HTML § 15.5.4).

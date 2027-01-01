@@ -224,7 +224,7 @@ fn attribute_vertices(mesh: &Mesh, positions: &[[f32; 3]]) -> Vec<SurfaceVertex>
             uv: uvs.map_or([0.0, 0.0], |uvs| uvs[index]),
             color: colors
                 .get(index)
-                .map(|c| [c.r, c.g, c.b, c.a])
+                .map(|c| [c.r(), c.g(), c.b(), c.a()])
                 .unwrap_or([1.0, 1.0, 1.0, 1.0]),
             tangent: [1.0, 0.0, 0.0, 1.0],
             lightmap_uv: lightmap_uvs.and_then(|uvs| uvs.get(index)).copied().unwrap_or([0.0; 2]),

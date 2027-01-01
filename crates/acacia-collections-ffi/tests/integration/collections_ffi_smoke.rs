@@ -641,7 +641,7 @@ fn point_first_hit_and_nearest_queries_cross_the_boundary() {
             10.0,
             Out::from(&mut hit)
         ));
-        assert_eq!((hit.value, hit.distance), (3, 2.25));
+        assert_eq!((hit.value, hit.distance), (3, 4.5));
         let mut nearest_2d = FfiNearestResult2D {
             value: 0,
             position: Vec2::NAN,

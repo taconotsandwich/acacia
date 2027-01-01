@@ -1,5 +1,5 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, Color, Rect, RectInt};
+use acacia_core::{AssetId, Color, Rect, RectInt, Vector2};
 use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
 use acacia_tilemap_core::engine::{GridKind, GridLayout, Stagger, enclosing_sides_4, enclosing_sides_hex};
@@ -26,7 +26,7 @@ fn make_map(projection: TilemapProjection) -> Tilemap2D {
 }
 
 fn tile_def(auto_tile: Option<AutoTile>) -> TileDef2D {
-    let mut def = TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)));
+    let mut def = TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)));
     def.auto_tile = auto_tile;
     def
 }

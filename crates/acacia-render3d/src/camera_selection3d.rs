@@ -1,4 +1,5 @@
-use acacia_core::Entity;
+use acacia_core::engine::ToScript;
+use acacia_core::{Entity, Matrix4x4};
 use acacia_ecs::{Active, Resource, World, WorldTransform3D};
 use acacia_render::camera::{CameraRenderType, CurrentRenderCamera, CurrentRenderCameraOutput, CurrentRenderView};
 
@@ -160,7 +161,7 @@ pub fn render_camera_3d(world: &World) -> Option<(Entity, Camera3D, WorldTransfo
 pub fn active_camera_frustum(world: &World) -> Option<acacia_core::Frustum> {
     if let Some(view) = world.get_resource::<CurrentRenderView>() {
         return (view.space == acacia_render::RenderViewSpace::World3D)
-            .then(|| acacia_core::Frustum::from_view_proj(view.unjittered_view_projection));
+            .then(|| acacia_core::Frustum::from_view_proj(view.unjittered_view_projection.to_script()));
     }
     render_camera_3d(world).map(|(_, camera, transform)| camera.frustum(&transform))
 }
@@ -174,7 +175,7 @@ pub fn render_camera_3d_frustum(world: &World) -> (acacia_core::Frustum, glam::M
         })
         .unwrap_or_else(|| {
             (
-                acacia_core::Frustum::from_view_proj(glam::Mat4::IDENTITY),
+                acacia_core::Frustum::from_view_proj(Matrix4x4::IDENTITY),
                 glam::Mat4::IDENTITY,
             )
         })

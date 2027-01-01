@@ -11,7 +11,7 @@ use crate::view_history::CurrentViewHistory;
 use super::descriptors::{GraphBufferDesc, GraphTextureDesc, GraphTextureSize};
 use super::handles::{RenderBufferHandle, RenderTextureHandle, next_graph_id};
 use super::hooks::RenderGraphMaterialExecutor;
-use super::pass_builders::{ComputePassBuilder, RasterPassBuilder, to_rhi_color, validate_color};
+use super::pass_builders::{ComputePassBuilder, RasterPassBuilder, to_rhi_color};
 
 /// Script-safe per-view or per-frame render graph.
 ///
@@ -113,13 +113,7 @@ impl RenderGraph {
                 sample_count: desc.sample_count(),
             });
         }
-        let default_clear_color = match desc.clear_color() {
-            Some(color) => {
-                validate_color(color)?;
-                Some(to_rhi_color(color))
-            }
-            None => None,
-        };
+        let default_clear_color = desc.clear_color().map(to_rhi_color);
         let sizing = self.resolve_sizing(desc.size())?;
         let rhi_format = acacia_gpu::engine::texture_format_to_rhi(desc.format());
         let id = self.rhi.declare_virtual_resource(

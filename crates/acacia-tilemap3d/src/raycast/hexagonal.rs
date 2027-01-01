@@ -2,6 +2,7 @@
 //! entry into a box around the cell bounds, across the face the ray leaves
 //! each prism through, to the first occupied cell.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use glam::{IVec3, Vec3};
 
 use super::CellHit;
@@ -49,10 +50,10 @@ pub(super) fn walk(tilemap: &Tilemap3D, origin: Vec3, direction: Vec3, max_dista
     // Each step crosses into the next prism along the ray, and a line meets
     // a prism once; this many steps cover every prism the box holds on the
     // line, and stop a walk that float rounding stalls at a shared corner.
-    let size = bounds.size().as_i64vec3();
+    let size = bounds.size().to_glam().as_i64vec3();
     let steps = 4 * (size.x + size.y + size.z) + 16;
     for _ in 0..steps {
-        if bounds.contains(cell) {
+        if bounds.contains(cell.to_script()) {
             let value = cells.get_tile(cell);
             if !value.is_empty() {
                 return Some(CellHit {
@@ -164,7 +165,7 @@ fn nearer(faces: &[Face], point: Vec3, index: usize, kept: usize) -> bool {
 /// A tilemap-local box holding every prism of the cell bounds.
 fn bounds_box(tilemap: &Tilemap3D) -> (Vec3, Vec3) {
     let bounds = tilemap.cell_bounds();
-    let (min, last) = (bounds.min(), bounds.max() - IVec3::ONE);
+    let (min, last) = (bounds.min(), bounds.max().to_glam() - IVec3::ONE);
     let size = tilemap.cell_size();
     // A line's centres shift by at most half a cell, so the extreme centres
     // lie on the first two and the last two lines of each axis.

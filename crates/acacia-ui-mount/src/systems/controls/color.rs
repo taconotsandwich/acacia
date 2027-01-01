@@ -123,7 +123,7 @@ impl WellColor {
             WideColor::from_srgb(self.rgb, self.alpha)
         };
         let [r, g, b] = wide.srgb().map(|component| component.clamp(0.0, 1.0) as f32);
-        Color::new(r, g, b, self.alpha)
+        acacia_core::engine::color(r, g, b, self.alpha)
     }
 }
 
@@ -212,8 +212,8 @@ pub fn swatch_color(view: UITreeView<'_, '_>, input: Entity) -> Color {
 
 /// Built-in colour swatch box for `<input type="color">`.
 pub fn swatch_box(view: UITreeView<'_, '_>, input: Entity, content: &Rect, opacity: f32) -> Option<ControlPartBox> {
-    if content.width <= 0.0
-        || content.height <= 0.0
+    if content.width() <= 0.0
+        || content.height() <= 0.0
         || view.style(input).appearance == acacia_ui_style::Appearance::None
     {
         return None;
@@ -421,8 +421,8 @@ pub fn drag(world: &mut World, state: &mut MountedUIInstance, position: [f32; 2]
             0.0
         }
     };
-    let x = fraction(position[0], rect.x, rect.width);
-    let y = fraction(position[1], rect.y, rect.height);
+    let x = fraction(position[0], rect.x(), rect.width());
+    let y = fraction(position[1], rect.y(), rect.height());
     match grab {
         ColorGrab::Area => {
             session.saturation = x;

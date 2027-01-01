@@ -1,18 +1,51 @@
 use alloc::format;
 use alloc::string::String;
 
-use glam::{Vec3, Vec4};
 use serde::{Deserialize, Serialize};
 
-/// An authored RGBA color with sRGB-encoded floating-point channels in `0..=1`.
+use crate::{Vector3, Vector4};
+
+/// A color with sRGB-encoded red, green and blue and an alpha, each in `0..=1`.
+///
+/// Light adds up in linear values, not encoded ones: [`Color::to_linear`]
+/// decodes the color for that, and [`Color::from_linear`] encodes the result.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "ColorRepr")]
 pub struct Color {
-    pub r: f32,
-    pub g: f32,
-    pub b: f32,
-    pub a: f32,
+    r: f32,
+    g: f32,
+    b: f32,
+    a: f32,
 }
+
+// C# reads and writes a color as four floats in this order.
+const _: () = {
+    assert!(core::mem::size_of::<Color>() == 16);
+    assert!(core::mem::offset_of!(Color, r) == 0);
+    assert!(core::mem::offset_of!(Color, g) == 4);
+    assert!(core::mem::offset_of!(Color, b) == 8);
+    assert!(core::mem::offset_of!(Color, a) == 12);
+};
+
+#[derive(Deserialize)]
+#[serde(rename = "Color")]
+struct ColorRepr {
+    r: f32,
+    g: f32,
+    b: f32,
+    a: f32,
+}
+
+impl TryFrom<ColorRepr> for Color {
+    type Error = &'static str;
+
+    fn try_from(repr: ColorRepr) -> Result<Self, Self::Error> {
+        Self::try_new(repr.r, repr.g, repr.b, repr.a).ok_or(OUT_OF_RANGE)
+    }
+}
+
+const OUT_OF_RANGE: &str = "Color channels must be in 0..=1";
 
 impl Color {
     /// Solid white `(1, 1, 1, 1)`.
@@ -34,14 +67,63 @@ impl Color {
     /// Fully transparent black `(0, 0, 0, 0)`.
     pub const CLEAR: Self = Self::new(0.0, 0.0, 0.0, 0.0);
 
-    /// Creates a color from RGBA float channels without range checking.
+    /// Creates a color from sRGB-encoded channels and an alpha.
+    ///
+    /// # Panics
+    ///
+    /// When a channel is outside `0..=1` or NaN; [`Self::try_new`] reports the
+    /// same cases as `None`.
     pub const fn new(r: f32, g: f32, b: f32, a: f32) -> Self {
-        Self { r, g, b, a }
+        match Self::try_new(r, g, b, a) {
+            Some(color) => color,
+            None => panic!("{}", OUT_OF_RANGE),
+        }
     }
 
-    /// Decodes sRGB RGB channels to linear light in `Vec4::xyz` while passing alpha through unchanged.
-    pub fn to_linear(self) -> Vec4 {
-        Vec4::new(
+    /// Creates a color from sRGB-encoded channels and an alpha, or `None` when
+    /// one is outside `0..=1` or NaN.
+    pub const fn try_new(r: f32, g: f32, b: f32, a: f32) -> Option<Self> {
+        if in_range(r) && in_range(g) && in_range(b) && in_range(a) {
+            Some(Self { r, g, b, a })
+        } else {
+            None
+        }
+    }
+
+    /// The color nearest to the channels: each is clamped to `0..=1`, and a
+    /// NaN is 0.
+    pub(crate) const fn clamped(r: f32, g: f32, b: f32, a: f32) -> Self {
+        Self {
+            r: clamp_channel(r),
+            g: clamp_channel(g),
+            b: clamp_channel(b),
+            a: clamp_channel(a),
+        }
+    }
+
+    /// The red channel, sRGB-encoded.
+    pub const fn r(self) -> f32 {
+        self.r
+    }
+
+    /// The green channel, sRGB-encoded.
+    pub const fn g(self) -> f32 {
+        self.g
+    }
+
+    /// The blue channel, sRGB-encoded.
+    pub const fn b(self) -> f32 {
+        self.b
+    }
+
+    /// The alpha: 0 is transparent, 1 opaque.
+    pub const fn a(self) -> f32 {
+        self.a
+    }
+
+    /// Decodes red, green and blue to linear light in `x`, `y` and `z`; the alpha is `w` as it is.
+    pub fn to_linear(self) -> Vector4 {
+        Vector4::new(
             decode_channel(self.r),
             decode_channel(self.g),
             decode_channel(self.b),
@@ -50,20 +132,20 @@ impl Color {
     }
 
     /// Clamps each linear-light channel to `0..=1` and encodes RGB back to sRGB; alpha passes through clamped.
-    pub fn from_linear(linear: Vec4) -> Self {
-        Self {
-            r: encode_channel(linear.x),
-            g: encode_channel(linear.y),
-            b: encode_channel(linear.z),
-            a: linear.w.clamp(0.0, 1.0),
-        }
+    pub fn from_linear(linear: Vector4) -> Self {
+        Self::clamped(
+            encode_channel(linear.x),
+            encode_channel(linear.y),
+            encode_channel(linear.z),
+            linear.w,
+        )
     }
 
     /// Interpolates each channel from `a` to `b` by `t` clamped to `0..=1`.
     pub fn lerp(a: Color, b: Color, t: f32) -> Color {
         let t = t.clamp(0.0, 1.0);
-        let channel = |from: f32, to: f32| (from + (to - from) * t).clamp(0.0, 1.0);
-        Color::new(
+        let channel = |from: f32, to: f32| from + (to - from) * t;
+        Self::clamped(
             channel(a.r, b.r),
             channel(a.g, b.g),
             channel(a.b, b.b),
@@ -88,12 +170,12 @@ impl Color {
             _ => (chroma, 0.0, rising),
         };
         let floor = value - chroma;
-        Color::new(r + floor, g + floor, b + floor, 1.0)
+        Self::clamped(r + floor, g + floor, b + floor, 1.0)
     }
 
     /// Hue, saturation and value of the sRGB channels in `x`, `y` and `z`,
     /// each in `0..=1`; a gray has hue and saturation 0.
-    pub fn to_hsv(self) -> Vec3 {
+    pub fn to_hsv(self) -> Vector3 {
         let max = self.r.max(self.g).max(self.b);
         let min = self.r.min(self.g).min(self.b);
         let delta = max - min;
@@ -108,13 +190,13 @@ impl Color {
             (self.r - self.g) / delta + 4.0
         };
         let saturation = if max <= 0.0 { 0.0 } else { delta / max };
-        Vec3::new(sector / 6.0, saturation, max)
+        Vector3::new(sector / 6.0, saturation, max)
     }
 
-    /// The byte color: each channel clamped to `0..=1`, scaled to `0..=255` and
-    /// rounded half away from zero.
+    /// The byte color: each channel scaled to `0..=255` and rounded half away
+    /// from zero.
     pub fn to_color32(self) -> Color32 {
-        let byte = |channel: f32| libm::roundf(channel.clamp(0.0, 1.0) * 255.0) as u8;
+        let byte = |channel: f32| libm::roundf(channel * 255.0) as u8;
         Color32::new(byte(self.r), byte(self.g), byte(self.b), byte(self.a))
     }
 }
@@ -227,6 +309,15 @@ pub fn oklab_to_linear_srgb(l: f32, a: f32, b: f32) -> [f32; 3] {
 /// Converts sRGB-encoded channels to Oklab `(L, a, b)`.
 pub fn srgb_to_oklab(r: f32, g: f32, b: f32) -> [f32; 3] {
     linear_srgb_to_oklab(srgb_to_linear(r), srgb_to_linear(g), srgb_to_linear(b))
+}
+
+const fn in_range(channel: f32) -> bool {
+    channel >= 0.0 && channel <= 1.0
+}
+
+const fn clamp_channel(channel: f32) -> f32 {
+    // `max` takes the number over a NaN.
+    channel.max(0.0).min(1.0)
 }
 
 fn decode_channel(encoded: f32) -> f32 {

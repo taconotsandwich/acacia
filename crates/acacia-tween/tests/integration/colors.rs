@@ -1,7 +1,6 @@
-use acacia_core::Color;
+use acacia_core::{Color, Vector4};
 use acacia_ecs::World;
 use acacia_tween::*;
-use acacia_value::Value;
 use glam::Vec4;
 use std::sync::{Arc, Mutex};
 
@@ -43,11 +42,11 @@ fn color_output_retains_the_delivered_value_for_the_next_activation() {
     acacia_tween::engine::clip_play(&TweenClip::to(target, Color::CLEAR, 1., manual()).unwrap(), &mut world).unwrap();
     tick(&mut world, 0.5);
     let c = *value.lock().unwrap();
-    let mid = [c.r, c.g, c.b, c.a];
-    let expected = Color::from_linear(Vec4::splat(0.5));
-    assert!((mid[0] - expected.r).abs() < 1e-5, "{mid:?}");
-    assert!((mid[1] - expected.g).abs() < 1e-5, "{mid:?}");
-    assert!((mid[2] - expected.b).abs() < 1e-5, "{mid:?}");
+    let mid = [c.r(), c.g(), c.b(), c.a()];
+    let expected = Color::from_linear(Vector4::splat(0.5));
+    assert!((mid[0] - expected.r()).abs() < 1e-5, "{mid:?}");
+    assert!((mid[1] - expected.g()).abs() < 1e-5, "{mid:?}");
+    assert!((mid[2] - expected.b()).abs() < 1e-5, "{mid:?}");
     assert!((mid[3] - 0.5).abs() < 1e-5, "{mid:?}");
 }
 
@@ -89,8 +88,8 @@ fn bounded_color_fields_saturate_and_preview_restores() {
 
 #[test]
 fn color_cycles_apply_offsets_before_saturation_and_match_partitioned_time() {
-    let step = Color::from_linear(Vec4::splat(0.3));
-    let mid = Color::from_linear(Vec4::splat(0.8625));
+    let step = Color::from_linear(Vector4::splat(0.3));
+    let mid = Color::from_linear(Vector4::splat(0.8625));
     for small in [false, true] {
         let mut world = World::new();
         let value = Arc::new(Mutex::new(Color::CLEAR));
@@ -122,9 +121,10 @@ fn color_cycles_apply_offsets_before_saturation_and_match_partitioned_time() {
         }
         assert!(acacia_tween::engine::handle_is_active(&handle, &world));
         let actual = *value.lock().unwrap();
-        for (channel, expected) in [actual.r, actual.g, actual.b, actual.a]
-            .into_iter()
-            .zip([mid.r, mid.g, mid.b, mid.a])
+        for (channel, expected) in
+            [actual.r(), actual.g(), actual.b(), actual.a()]
+                .into_iter()
+                .zip([mid.r(), mid.g(), mid.b(), mid.a()])
         {
             assert!((channel - expected).abs() < 0.00001);
         }
@@ -136,9 +136,6 @@ fn color_cycles_apply_offsets_before_saturation_and_match_partitioned_time() {
 
 #[test]
 fn color_wire_values_and_bindings_remain_distinct_from_unrestricted_vectors() {
-    for bad in [f32::NAN, f32::INFINITY, -0.1, 1.1] {
-        assert!(!Value::Color(Color::new(bad, 0., 0., 1.)).is_valid());
-    }
     let clip = TweenClip::to(TweenTarget::<Color>::named("rgba").unwrap(), Color::WHITE, 1., manual()).unwrap();
     let bytes = acacia_tween::engine::clip_serialize(&clip).unwrap();
     let decoded = acacia_tween::engine::clip_deserialize(&bytes).unwrap();

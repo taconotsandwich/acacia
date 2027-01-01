@@ -22,5 +22,5 @@ fn flex_omits_whitespace_only_anonymous_items() {
     assert_eq!((*a, *b), (first, second));
     let first = state.layout_rect(&world, first).unwrap();
     let second = state.layout_rect(&world, second).unwrap();
-    assert_eq!(second.x - first.x - first.width, 8.0);
+    assert_eq!(second.x() - first.x() - first.width(), 8.0);
 }

@@ -1,4 +1,5 @@
-use acacia_core::BoundsInt;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{BoundsInt, Vector3Int};
 use glam::IVec3;
 
 use crate::{CellOrientation, TileCell3D, TileData3D, TilemapBoundsError3D, chunk_cell, chunk_key, local_index};
@@ -8,7 +9,7 @@ fn tile(id: u32) -> TileCell3D {
 }
 
 fn bounds(min: [i32; 3], size: [i32; 3]) -> BoundsInt {
-    BoundsInt::new(IVec3::from_array(min), IVec3::from_array(size))
+    BoundsInt::new(Vector3Int::from_array(min), Vector3Int::from_array(size))
 }
 
 #[test]
@@ -148,7 +149,7 @@ fn box_fill_sets_every_cell_and_clearing_stays_inside_the_bounds() {
     assert_eq!(data.box_fill(area, tile(9)), Ok(true));
     assert_eq!(data.cell_bounds(), area);
     assert_eq!(data.used_cell_count(), 24);
-    assert!(area.cells().all(|cell| data.get_tile(cell) == tile(9)));
+    assert!(area.cells().all(|cell| data.get_tile(cell.to_glam()) == tile(9)));
     assert_eq!(data.chunk_keys().len(), 4);
     assert_eq!(data.box_fill(area, tile(9)), Ok(false));
     assert_eq!(data.box_fill(bounds([0, 0, 0], [5, 0, 5]), tile(1)), Ok(false));
@@ -167,7 +168,7 @@ fn box_fill_sets_every_cell_and_clearing_stays_inside_the_bounds() {
     assert_eq!(data.cell_bounds(), area);
 
     let before = data.clone();
-    let huge = BoundsInt::new(IVec3::splat(i32::MAX - 2), IVec3::splat(2));
+    let huge = BoundsInt::new(IVec3::splat(i32::MAX - 2).to_script(), IVec3::splat(2).to_script());
     assert!(data.box_fill(huge, tile(1)).is_err());
     assert_eq!(data, before);
 }
@@ -192,7 +193,7 @@ fn assert_unchanged(data: &TileData3D, before: &TileData3D) {
 fn a_fill_with_more_chunks_than_memory_can_address_fails_and_changes_nothing() {
     let mut data = two_chunks();
     let before = data.clone();
-    let area = BoundsInt::new(IVec3::splat(-(1 << 30)), IVec3::splat(i32::MAX));
+    let area = BoundsInt::new(IVec3::splat(-(1 << 30)).to_script(), IVec3::splat(i32::MAX).to_script());
     assert_eq!(
         data.box_fill(area, tile(7)),
         Err(TilemapBoundsError3D::Allocation { area })
@@ -227,11 +228,11 @@ fn fills_whose_chunks_the_allocator_refuses_fail_and_change_nothing() {
 fn fills_reach_the_last_cells_of_i32() {
     for min in [i32::MIN, i32::MAX - 3] {
         let mut data = TileData3D::new();
-        let area = BoundsInt::new(IVec3::splat(min), IVec3::splat(3));
+        let area = BoundsInt::new(IVec3::splat(min).to_script(), IVec3::splat(3).to_script());
         assert_eq!(data.box_fill(area, tile(4)), Ok(true));
         assert_eq!(data.cell_bounds(), area);
         assert_eq!(data.used_cell_count(), 27);
-        assert!(area.cells().all(|cell| data.get_tile(cell) == tile(4)));
+        assert!(area.cells().all(|cell| data.get_tile(cell.to_glam()) == tile(4)));
     }
 }
 

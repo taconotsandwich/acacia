@@ -1,5 +1,3 @@
-
-
 #[test]
 fn formatting_indentation_does_not_create_an_inline_context() {
     let html = r#"
@@ -22,7 +20,7 @@ fn formatting_indentation_does_not_create_an_inline_context() {
     assert!(!state.inline_layout.contexts.contains_key(&body));
     let first_rect = state.layout_rect(&world, first).unwrap();
     let second_rect = state.layout_rect(&world, second).unwrap();
-    assert!(second_rect.y >= first_rect.y + first_rect.height - 0.5);
+    assert!(second_rect.y() >= first_rect.y() + first_rect.height() - 0.5);
 }
 
 #[test]
@@ -103,7 +101,7 @@ fn restyling_one_element_does_not_reshape_other_inline_contexts() {
     assert!(state.shaped_text(&world, restyled_text).unwrap().width > narrow);
     let moved = state.layout_rect(&world, untouched).unwrap();
     assert!(
-        moved.y >= 36.0 - 0.5,
+        moved.y() >= 36.0 - 0.5,
         "the kept context is placed where it now sits: {moved:?}"
     );
     assert!(state.shaped_text(&world, untouched_text).is_some());

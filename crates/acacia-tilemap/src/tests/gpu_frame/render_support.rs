@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, Color, FilterMode, Rect, RectInt};
+use acacia_core::{AssetId, Color, FilterMode, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ecs::{World, WorldTransform2D};
 use acacia_gpu::api::{
     CommandEncoderDescriptor, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
@@ -22,7 +22,7 @@ use acacia_rhi::{
 };
 use acacia_shader::{ShaderLibrary, ShaderVariantSet, VariantKey};
 use bytemuck::{Pod, Zeroable, bytes_of};
-use glam::{IVec2, UVec2, Vec2};
+use glam::{UVec2, Vec2};
 
 use crate::frame_prep::prepare_tilemap_frame_system;
 use crate::gpu_frame::{TilemapGpuPreparedFrame, upload_tilemap_gpu_frame_system};
@@ -337,13 +337,13 @@ fn render_ysort_scene(gpu: &GpuDevice, projection: TilemapProjection, origin: Ve
         tile_atlas.clone(),
         UVec2::splat(16),
         vec![
-            TileDef2D::from_rect(Rect::from_min_max(Vec2::new(0.0, 0.0), Vec2::new(16.0, 16.0))),
-            TileDef2D::from_rect(Rect::from_min_max(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0))),
+            TileDef2D::from_rect(Rect::from_min_max(Vector2::new(0.0, 0.0), Vector2::new(16.0, 16.0))),
+            TileDef2D::from_rect(Rect::from_min_max(Vector2::new(16.0, 0.0), Vector2::new(32.0, 16.0))),
         ],
     ));
     let sprite_asset = loaded_handle(acacia_render2d::engine::sprite_from_atlas(
         tile_atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::new(8.0, 24.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::new(8.0, 24.0)),
         Vec2::splat(0.5),
         1.0,
     ));
@@ -368,7 +368,7 @@ fn render_ysort_scene(gpu: &GpuDevice, projection: TilemapProjection, origin: Ve
     let tilemap = Tilemap2D::with_tiles(
         tileset,
         Handle::new(AssetId::new()),
-        RectInt::new(IVec2::ZERO, IVec2::new(2, 2)),
+        RectInt::new(Vector2Int::ZERO, Vector2Int::new(2, 2)),
         SortLayer::new(0),
         SortOrder::new(0),
         cells,
@@ -547,7 +547,10 @@ pub(super) fn render_filter_mode_comparison_scene(gpu: &GpuDevice) -> Vec<u8> {
         loaded_handle(crate::engine::tilemap2d::new_tileset_2d(
             atlas,
             UVec2::splat(2),
-            vec![TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(2.0)))],
+            vec![TileDef2D::from_rect(Rect::from_min_max(
+                Vector2::ZERO,
+                Vector2::splat(2.0),
+            ))],
         ))
     };
 
@@ -571,7 +574,7 @@ pub(super) fn render_filter_mode_comparison_scene(gpu: &GpuDevice) -> Vec<u8> {
         let tilemap = Tilemap2D::with_tiles(
             make_tileset(filter_mode),
             Handle::new(AssetId::new()),
-            RectInt::new(IVec2::ZERO, IVec2::ONE),
+            RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
             SortLayer::new(0),
             SortOrder::new(0),
             vec![TileCell2D::new(0)],
@@ -673,7 +676,10 @@ pub(super) fn render_lit_normals_scene(
     let mut ts = crate::engine::tilemap2d::new_tileset_2d(
         atlas,
         UVec2::splat(8),
-        vec![TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(8.0)))],
+        vec![TileDef2D::from_rect(Rect::from_min_max(
+            Vector2::ZERO,
+            Vector2::splat(8.0),
+        ))],
     );
 
     let mut normal_bindings = SpriteNormalMapBindings::new();
@@ -704,7 +710,7 @@ pub(super) fn render_lit_normals_scene(
     let tilemap = Tilemap2D::with_tiles(
         tileset,
         Handle::new(AssetId::new()),
-        RectInt::new(IVec2::ZERO, IVec2::new(cell_count, 1)),
+        RectInt::new(Vector2Int::ZERO, Vector2Int::new(cell_count, 1)),
         SortLayer::new(0),
         SortOrder::new(0),
         cells,

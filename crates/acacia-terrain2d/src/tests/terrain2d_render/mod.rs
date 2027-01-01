@@ -1,6 +1,6 @@
 use super::*;
 use acacia_app::{RenderLayerMask, SortLayer, SortOrder};
-use acacia_core::{Asset, AssetId};
+use acacia_core::{Asset, AssetId, Vector2};
 use acacia_loader::Handle;
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
 
@@ -25,7 +25,7 @@ fn profile() -> Handle<ShapeProfile> {
     ));
     let edge = ready(acacia_render2d::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::new(64.0, 16.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::new(64.0, 16.0)),
         Vec2::splat(0.5),
         32.0,
     ));
@@ -152,7 +152,7 @@ fn edge_variants_with_one_atlas_keep_distinct_normal_maps() {
     let sprites = normal_ids.map(|normal| {
         let mut sprite = acacia_render2d::engine::sprite_from_atlas(
             atlas.clone(),
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(100.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(100.0)),
             Vec2::splat(0.5),
             100.0,
         );

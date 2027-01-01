@@ -379,12 +379,10 @@ fn apply_value_field(
         ValueShape::Vec3 => TweenVal::Vec3(glam::Vec3::new(components[0], components[1], components[2])),
         ValueShape::Vec4 => TweenVal::Vec4(glam::Vec4::from_slice(&components)),
         ValueShape::Quat => TweenVal::Quat(glam::Quat::from_slice(&components)),
-        ValueShape::Color => TweenVal::Color(acacia_core::Color::new(
-            components[0],
-            components[1],
-            components[2],
-            components[3],
-        )),
+        ValueShape::Color => TweenVal::Color(
+            acacia_core::Color::try_new(components[0], components[1], components[2], components[3])
+                .ok_or_else(|| invalid("color channels must lie in 0..=1"))?,
+        ),
         _ => return Err(invalid("invalid tween value")),
     };
     document.set_field(ctx.index, path, serde_json::to_value(&updated).map_err(invalid)?)

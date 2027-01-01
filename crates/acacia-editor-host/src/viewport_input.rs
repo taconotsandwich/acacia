@@ -1,7 +1,7 @@
-use acacia_core::{NodePose3D, Rect};
+use acacia_core::{NodePose3D, Quaternion, Rect, Vector3};
 use acacia_editor::state::BuiltinTool;
 use acacia_editor_protocol::viewport::ToolModifiers;
-use glam::{Quat, Vec3};
+use glam::Vec3;
 use std::collections::{BTreeMap, HashSet};
 
 use crate::world_view::light_handles::LightEdit;
@@ -96,7 +96,7 @@ enum BoxPressEnd {
 /// The rectangle, in buffer pixels, with corners `a` and `b`.
 fn spanned(a: [f32; 2], b: [f32; 2]) -> Rect {
     let (a, b) = (glam::Vec2::from_array(a), glam::Vec2::from_array(b));
-    Rect::from_min_max(a.min(b), a.max(b))
+    acacia_core::engine::rect_between(a.min(b), a.max(b))
 }
 
 /// UI-thread input state for the viewport camera: the active mouse drag, whether
@@ -364,9 +364,9 @@ pub fn selected_transform(state: &acacia_editor::state::EditorState) -> Option<(
     let node = state.selected_node()?;
     let (position, rotation, scale) = node.transform_3d_shape()?;
     let pose = NodePose3D::new(
-        Vec3::from_array(position),
-        Quat::from_array(rotation),
-        Vec3::from_array(scale),
+        Vector3::from_array(position),
+        Quaternion::from_array(rotation),
+        Vector3::from_array(scale),
     );
     Some((node.id.clone(), pose))
 }

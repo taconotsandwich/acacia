@@ -74,7 +74,7 @@ fn camera3d_aspect_orthographic_size_renderer_and_screen_math_round_trip() {
     let ray = persp
         .screen_point_to_ray(&transform, Vec2::new(screen.x, screen.y), 1600.0, 900.0)
         .expect("picking ray succeeds");
-    assert!((ray.direction.length() - 1.0).abs() < 1e-5);
+    assert!((ray.direction().length() - 1.0).abs() < 1e-5);
     assert_eq!(
         persp.world_to_screen_point(&transform, target, 0.0, 900.0),
         Err(Camera3DError::InvalidViewport)

@@ -55,12 +55,12 @@ pub fn table_virtual_rows_use_the_header_origin_and_shared_column_widths() {
         let label = state.collection_item_handle(world, table, &key(0), "label").unwrap();
         let status = state.collection_item_handle(world, table, &key(0), "status").unwrap();
         let rect = |handle| state.layout_rect(world, state.resolve(world, handle).unwrap()).unwrap();
-        assert_eq!(rect(row).y, 24.0);
-        assert_eq!(rect(label).width, 120.0);
-        assert_eq!(rect(status).width, 180.0);
+        assert_eq!(rect(row).y(), 24.0);
+        assert_eq!(rect(label).width(), 120.0);
+        assert_eq!(rect(status).width(), 180.0);
         assert_eq!(
-            rect(status).x,
-            rect(state.element_handle(world, "status-header").unwrap()).x
+            rect(status).x(),
+            rect(state.element_handle(world, "status-header").unwrap()).x()
         );
         assert_eq!(state.collections.projection(0).unwrap().rows.total(), 20_024.0);
         assert!(state.collections.projection(0).unwrap().mounted.len() <= 8);
@@ -86,7 +86,7 @@ pub fn table_virtual_rows_use_the_header_origin_and_shared_column_widths() {
         state
             .layout_rect(&world, state.resolve(&world, row).unwrap())
             .unwrap()
-            .y,
+            .y(),
         0.0
     );
     assert_eq!(

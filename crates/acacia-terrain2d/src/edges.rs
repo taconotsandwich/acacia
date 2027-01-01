@@ -332,7 +332,7 @@ fn tile_run(
             let (position, normal, height) = line.at(&arc, cursor, s);
             let extent = normal * height * thickness;
             let tangent = travel_direction(normal.normalize_or_zero(), closed);
-            let u = rect.min().x + (s - s0) / (s1 - s0) * rect.width;
+            let u = rect.min().x + (s - s0) / (s1 - s0) * rect.width();
             vertices.push(ShapeVertex {
                 position: position + extent * (1.0 - frame.pivot.y),
                 uv: Vec2::new(u, rect.min().y),

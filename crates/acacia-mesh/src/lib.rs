@@ -33,7 +33,7 @@ pub fn bounds_from_positions(positions: &[[f32; 3]]) -> Aabb3D {
             max[axis] = max[axis].max(p[axis]);
         }
     }
-    Aabb3D::new(glam::Vec3::from_array(min), glam::Vec3::from_array(max))
+    acacia_core::engine::aabb3d(glam::Vec3::from_array(min), glam::Vec3::from_array(max))
 }
 
 /// CPU-side mesh data. GPU upload is deferred to the render graph phase.
@@ -189,7 +189,7 @@ impl From<&Mesh> for MeshBodyPayload {
             positions: mesh.positions.clone(),
             attributes,
             uv_sets: mesh.uv_sets.clone(),
-            colors: mesh.colors.iter().map(|c| [c.r, c.g, c.b, c.a]).collect(),
+            colors: mesh.colors.iter().map(|c| [c.r(), c.g(), c.b(), c.a()]).collect(),
             tangents: mesh.tangents.clone(),
             indices: mesh.indices.clone(),
             bounds: mesh.bounds,
@@ -216,7 +216,7 @@ impl From<MeshBodyPayload> for Mesh {
             colors: payload
                 .colors
                 .into_iter()
-                .map(|[r, g, b, a]| acacia_core::Color::new(r, g, b, a))
+                .map(|[r, g, b, a]| acacia_core::engine::color(r, g, b, a))
                 .collect(),
             tangents: payload.tangents,
             indices: payload.indices,

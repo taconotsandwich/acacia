@@ -793,7 +793,7 @@ pub(super) fn patch_authored_uniforms(
                     && matches!(prop.name(), "tint" | "color" | "base_color")
                     && let Some(slice) = uniform_words.get_mut(offset..offset + 4)
                 {
-                    let arr = [tint.r, tint.g, tint.b, tint.a];
+                    let arr = [tint.r(), tint.g(), tint.b(), tint.a()];
                     for (dst, src) in slice.iter_mut().zip(arr) {
                         *dst = src.to_bits();
                     }

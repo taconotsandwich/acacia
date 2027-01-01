@@ -1,7 +1,6 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::AssetId;
-use acacia_core::RectInt;
+use acacia_core::{AssetId, RectInt, Vector2Int};
 use acacia_ecs::World;
 use acacia_loader::Handle;
 use glam::IVec2;
@@ -9,7 +8,7 @@ use glam::IVec2;
 use crate::{tile_data::TileCell2D, tileset::Tileset2D};
 
 fn rect(x: i32, y: i32, w: i32, h: i32) -> RectInt {
-    RectInt::new(IVec2::new(x, y), IVec2::new(w, h))
+    RectInt::new(Vector2Int::new(x, y), Vector2Int::new(w, h))
 }
 
 fn tile_data(bounds: RectInt, tiles: Vec<TileCell2D>) -> TileData2D {

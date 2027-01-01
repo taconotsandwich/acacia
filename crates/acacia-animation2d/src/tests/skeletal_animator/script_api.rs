@@ -9,7 +9,7 @@ use acacia_animation_core::{AnimationUpdateMode, RagdollPhase, RagdollTransition
 use acacia_app::SortLayer;
 use acacia_app::SortOrder;
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStop};
-use acacia_core::{Asset, AssetId, AssetRef, Color, NodePose2D};
+use acacia_core::{Asset, AssetId, AssetRef, Color, NodePose2D, Vector2};
 use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA;
 use acacia_loader::{AssetServer, Handle, TomlCatalog};
@@ -21,9 +21,8 @@ use super::{make_skeleton, stored_test_skeleton};
 use crate::script::{
     AnimationClip2D, Animator2D, Animator2DError, BonePose2D, IKConstraintIndex, PathConstraintIndex,
     PhysicsConstraintIndex, RagdollBoneEntry2D, RagdollMapping2D, RagdollMode2D, RuntimeSkin2D, RuntimeSkin2DError,
-    Skeleton2D, SkeletonCollider, SkeletonRenderer, SkeletonRendererError, SkeletonShadowCaster, Skin2D, SlotIndex,
-    SlotTintOverride2D, SocketAttachment2D, TrackMixBlend, TrackPlayOptions, TransformAnimationTarget2D,
-    TransformConstraintIndex,
+    Skeleton2D, SkeletonCollider, SkeletonRenderer, SkeletonShadowCaster, Skin2D, SlotIndex, SlotTintOverride2D,
+    SocketAttachment2D, TrackMixBlend, TrackPlayOptions, TransformAnimationTarget2D, TransformConstraintIndex,
 };
 use crate::skeleton::{
     Attachment2D, BoundingBoxAttachment2D, PointAttachment2D, RuntimeSkinTable2D, SKELETON2D_FORMAT_VERSION,
@@ -294,7 +293,7 @@ fn script_ctx_animator2d_tracks_chaining_skins_overrides_and_queries() {
             assert_eq!(anim.get_track_time(0), Some(0.1));
 
             let override_pose = BonePose2D::new(
-                NodePose2D::new(Vec2::new(3.0, 4.0), 0.5, Vec2::ONE),
+                NodePose2D::new(Vector2::new(3.0, 4.0), 0.5, Vector2::ONE),
                 Vec2::new(0.1, 0.0),
             );
             anim.set_bone_local_override(BoneIndex { value: 1 }, override_pose, 1.0)
@@ -434,10 +433,6 @@ fn script_ctx_companion_2d_components_round_trip() {
 
     harness.ctx(node, |ctx| {
         let renderer = SkeletonRenderer::of(ctx, node).expect("renderer");
-        assert_eq!(
-            renderer.set_color(Color::new(2.0, 0.0, 0.0, 1.0)),
-            Err(SkeletonRendererError::ColorOutOfRange)
-        );
         renderer.set_color(Color::new(0.5, 0.6, 0.7, 1.0)).unwrap();
         renderer.set_dark_color(Some(Color::new(0.1, 0.2, 0.3, 1.0))).unwrap();
         renderer.set_fill(Color::new(1.0, 1.0, 1.0, 0.25)).unwrap();

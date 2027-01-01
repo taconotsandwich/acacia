@@ -40,11 +40,11 @@ pub(super) fn push_outline(
     // was given, plus its own thickness, because the offset is where its inner
     // edge goes.
     let inflate = style.outline_offset + thickness;
-    let size = [layout.width + 2.0 * inflate, layout.height + 2.0 * inflate];
+    let size = [layout.width() + 2.0 * inflate, layout.height() + 2.0 * inflate];
     if size[0] <= 0.0 || size[1] <= 0.0 {
         return;
     }
-    let origin = [layout.x - inflate, layout.y - inflate];
+    let origin = [layout.x() - inflate, layout.y() - inflate];
     // A square corner stays square however far out the outline sits; a rounded
     // one keeps its curve, widened on both axes by the same distance.
     let elliptical = acacia_ui_paint::clip::constrain_corner_radii(

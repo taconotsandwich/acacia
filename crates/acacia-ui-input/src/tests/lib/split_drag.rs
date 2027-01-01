@@ -19,7 +19,7 @@ fn first_width(world: &World, entity: acacia_core::Entity) -> f32 {
     canvas(world, entity)
         .layout_rect(world, first)
         .expect("the first pane is laid out")
-        .width
+        .width()
 }
 
 #[test]

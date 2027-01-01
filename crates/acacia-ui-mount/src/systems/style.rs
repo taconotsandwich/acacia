@@ -734,7 +734,7 @@ fn selection_fragment_style(
         },
     )?;
     Some(SelectionStyle {
-        background: (fragment.background_color.a > 0.0).then_some(fragment.background_color),
+        background: (fragment.background_color.a() > 0.0).then_some(fragment.background_color),
         color: (fragment.color != element_style.color).then_some(fragment.color),
     })
 }
@@ -764,10 +764,12 @@ fn placeholder_fragment_color(
             fonts: &state.font_metrics,
         },
     )?;
-    Some(acacia_core::Color {
-        a: fragment.color.a * fragment.opacity,
-        ..fragment.color
-    })
+    Some(acacia_core::engine::color(
+        fragment.color.r(),
+        fragment.color.g(),
+        fragment.color.b(),
+        fragment.color.a() * fragment.opacity,
+    ))
 }
 
 fn authored_pseudo_style(

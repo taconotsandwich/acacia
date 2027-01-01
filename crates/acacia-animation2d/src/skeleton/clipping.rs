@@ -2,6 +2,7 @@
 //! concave [`super::ClippingAttachment2D`] masks (capped at
 //! [`super::MAX_CLIPPING_VERTICES_2D`]).
 
+use acacia_core::engine::script_slice;
 use core::ops::Range;
 
 use acacia_core::Geometry2D;
@@ -58,14 +59,14 @@ impl SkeletonClipper2D {
         if polygon.len() < 3 || polygon.len() > MAX_CLIPPING_VERTICES_2D || polygon.iter().any(|p| !p.is_finite()) {
             return false;
         }
-        let area = Geometry2D::polygon_signed_area(polygon);
+        let area = Geometry2D::polygon_signed_area(script_slice(polygon));
         if !area.is_finite() || area.abs() <= AREA_EPSILON {
             return false;
         }
 
         self.clip_polygon.clear();
         self.clip_polygon.extend_from_slice(polygon);
-        if Geometry2D::is_polygon_clockwise(&self.clip_polygon) {
+        if Geometry2D::is_polygon_clockwise(script_slice(&self.clip_polygon)) {
             self.clip_polygon.reverse();
         }
         dedup_adjacent_ring(&mut self.clip_polygon);

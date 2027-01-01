@@ -8,6 +8,7 @@ use super::{
     StaticInstanceOwner, StylizedMaterial, TextureStore, TextureUsages, UnlitMaterial, UnlitPlugin, Vec3,
     WorldTransform3D, Zeroable, authored_material_asset, loaded, opaque_shader_registry, shader_backend,
 };
+use acacia_core::Vector3;
 
 pub(super) struct OpaqueScene {
     pub(super) app: App,
@@ -142,7 +143,7 @@ pub(super) fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
             runtime_mesh: None,
             material: unlit_mat,
             range: InstanceRange { first: 0, count: 2 },
-            bounds: Aabb3D::new(Vec3::new(-1.0, 2.0, -1.0), Vec3::new(3.0, 4.0, 1.0)),
+            bounds: Aabb3D::new(Vector3::new(-1.0, 2.0, -1.0), Vector3::new(3.0, 4.0, 1.0)),
             shadow_casting_mode: acacia_core::ShadowCastingMode::Off,
             sort_layer: Default::default(),
             sort_order: Default::default(),

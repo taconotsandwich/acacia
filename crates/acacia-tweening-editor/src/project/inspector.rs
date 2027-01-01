@@ -165,7 +165,7 @@ impl Fields<'_> {
             acacia_value::Value::Vec3(v) => format!("{}, {}, {}", v.x, v.y, v.z),
             acacia_value::Value::Vec4(v) => format!("{}, {}, {}, {}", v.x, v.y, v.z, v.w),
             acacia_value::Value::Quat(q) => format!("{}, {}, {}, {}", q.x, q.y, q.z, q.w),
-            acacia_value::Value::Color(c) => format!("{}, {}, {}, {}", c.r, c.g, c.b, c.a),
+            acacia_value::Value::Color(c) => format!("{}, {}, {}, {}", c.r(), c.g(), c.b(), c.a()),
             _ => String::new(),
         };
         self.row(

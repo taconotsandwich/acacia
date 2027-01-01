@@ -92,7 +92,7 @@ fn a_wire_to_its_own_node_loops_above_it_and_takes_a_press_there() {
     let id = state.id;
     let edges = vec![transition(&state, &state), transition(&state, &state)];
     let projection = GraphProjector::default().project(&graph(vec![state], edges), &HashSet::new());
-    let top = projection.element_rects[&GraphElementId::Node(id)].y;
+    let top = projection.element_rects[&GraphElementId::Node(id)].y();
     let mut heights = Vec::new();
     for wire in &projection.wires {
         assert!(wire.control_b[0] < wire.end[0]);
@@ -161,14 +161,14 @@ fn a_selected_edge_shows_the_fields_its_schema_declares_on_a_card_of_its_own() {
     assert_eq!(row.owner_id(), id.to_string());
     assert_eq!((row.label.as_str(), row.control_kind), ("Weight", "slider"));
     assert_eq!(row.value, "0.5");
-    assert!(row.y >= card.rect.y && row.y + 30.0 <= card.rect.y + card.rect.height);
+    assert!(row.y >= card.rect.y() && row.y + 30.0 <= card.rect.y() + card.rect.height());
 
     // Either wire's card leaves both wires free to take presses.
     for edge in [id, other_id] {
         let selected = HashSet::from([GraphElementId::Edge(edge)]);
         let projection = projector.project(&source, &selected);
         let card = projection.edge_panels[0].rect;
-        assert!(projection.wires.iter().all(|wire| midpoint(wire)[1] < card.y));
+        assert!(projection.wires.iter().all(|wire| midpoint(wire)[1] < card.y()));
     }
 
     // An edge kind with nothing to edit shows no card.

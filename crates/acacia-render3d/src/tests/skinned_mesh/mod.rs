@@ -1,5 +1,5 @@
 use super::*;
-use acacia_core::{Aabb3D, SkinInfluence};
+use acacia_core::{Aabb3D, SkinInfluence, Vector3};
 use acacia_mesh::{Mesh, MeshVertexAttributes, SURFACE_VERTEX_STRIDE};
 use glam::{Mat4, Vec3};
 
@@ -81,7 +81,7 @@ pub(super) fn triangle_mesh(vertex_format: MeshVertexAttributes) -> Mesh {
         uvs: uvs.clone(),
         uv_sets: if has_uvs { vec![uvs] } else { Vec::new() },
         indices: vec![0, 1, 2],
-        bounds: Aabb3D::new(Vec3::ZERO, Vec3::new(1.0, 0.0, 1.0)),
+        bounds: Aabb3D::new(Vector3::ZERO, Vector3::new(1.0, 0.0, 1.0)),
         vertex_format,
         ..Default::default()
     })

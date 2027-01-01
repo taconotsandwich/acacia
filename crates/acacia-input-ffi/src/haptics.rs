@@ -278,7 +278,9 @@ pub extern "C" fn acacia_input_user_set_light_bar_color(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, red, green, blue), StatusCode::Unsupported, {
-            let color = acacia_core::Color::new(red, green, blue, 1.0);
+            let Some(color) = acacia_core::Color::try_new(red, green, blue, 1.0) else {
+                return rumble_status(Err(acacia_input::InputRumbleError::InvalidColor));
+            };
             write_user(user_index, |input, user| {
                 rumble_status(input.set_light_bar_color(user, color))
             })

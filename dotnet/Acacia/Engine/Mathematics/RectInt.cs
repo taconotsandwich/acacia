@@ -95,7 +95,7 @@ public readonly struct RectInt : IEquatable<RectInt>
     }
 
     /// <summary>Every cell in row-major order: x fastest, then y.</summary>
-    public IEnumerable<Vector2Int> AllPositionsWithin => EnumerateCells(Position, Max);
+    public IEnumerable<Vector2Int> Cells => EnumerateCells(Position, Max);
 
     private static IEnumerable<Vector2Int> EnumerateCells(Vector2Int min, Vector2Int max)
     {

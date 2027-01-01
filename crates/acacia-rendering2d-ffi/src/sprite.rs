@@ -288,10 +288,10 @@ pub extern "C" fn acacia_sprite_rect(
             return StatusCode::InvalidArgument;
         };
         let rect = sprite.rect();
-        out_x.write(rect.x);
-        out_y.write(rect.y);
-        out_width.write(rect.width);
-        out_height.write(rect.height);
+        out_x.write(rect.x());
+        out_y.write(rect.y());
+        out_width.write(rect.width());
+        out_height.write(rect.height());
         StatusCode::Ok
     })
 }
@@ -331,10 +331,10 @@ pub extern "C" fn acacia_sprite_trim_rect(
         match sprite.trim_rect() {
             Some(rect) => {
                 out_has.write(1);
-                out_x.write(rect.x);
-                out_y.write(rect.y);
-                out_width.write(rect.width);
-                out_height.write(rect.height);
+                out_x.write(rect.x());
+                out_y.write(rect.y());
+                out_width.write(rect.width());
+                out_height.write(rect.height());
             }
             None => {
                 out_has.write(0);

@@ -1,6 +1,7 @@
+use acacia_core::engine::ToScript;
+use acacia_core::{Frustum, Matrix4x4};
 use std::num::NonZeroU64;
 
-use acacia_core::Frustum;
 use acacia_ecs::World;
 use acacia_render::RenderViewSpace;
 use acacia_render::camera::{CurrentRenderCamera, CurrentRenderView};
@@ -242,7 +243,7 @@ pub(crate) fn extract_view_cull_params(world: &World) -> Option<ViewCullParams> 
         if view.space != RenderViewSpace::World3D {
             return None;
         }
-        let frustum = Frustum::from_view_proj(view.unjittered_view_projection);
+        let frustum = Frustum::from_view_proj(view.unjittered_view_projection.to_script());
         if let Some((entity, camera, transform)) = render_camera_3d(world)
             && view.entity == Some(entity)
         {
@@ -310,13 +311,13 @@ pub(crate) fn resolve_transparent_view_params(world: &World) -> ViewCullParams {
         .get_resource::<CameraUniformBuffer>()
         .and_then(|camera| camera.snapshot())
     {
-        let frustum = Frustum::from_view_proj(Mat4::from_cols_array_2d(&uniforms.unjittered_view_proj));
+        let frustum = Frustum::from_view_proj(Mat4::from_cols_array_2d(&uniforms.unjittered_view_proj).to_script());
         let mask = world
             .get_resource::<CurrentRenderCamera>()
             .map_or(u32::MAX, |camera| camera.culling_mask);
         return view_params_from_frustum(&frustum, Vec3::from_array(uniforms.camera_position), mask);
     }
-    view_params_from_frustum(&Frustum::from_view_proj(Mat4::IDENTITY), Vec3::ZERO, u32::MAX)
+    view_params_from_frustum(&Frustum::from_view_proj(Matrix4x4::IDENTITY), Vec3::ZERO, u32::MAX)
 }
 
 /// Pack `KeyedSortPass` uniforms respecting the device uniform-buffer offset

@@ -87,7 +87,7 @@ pub(crate) struct TextSessions {
 fn finite(area: Option<Rect>) -> Result<Option<Rect>, TextInputError> {
     match area {
         Some(rect)
-            if ![rect.x, rect.y, rect.width, rect.height]
+            if ![rect.x(), rect.y(), rect.width(), rect.height()]
                 .iter()
                 .all(|value| value.is_finite()) =>
         {

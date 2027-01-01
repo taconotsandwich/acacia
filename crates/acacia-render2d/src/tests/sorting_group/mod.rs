@@ -1,6 +1,6 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, CompareFunction, Rect};
+use acacia_core::{AssetId, CompareFunction, Rect, Vector2};
 use acacia_ecs::{Disabled, Parent, Transform2D, World, WorldTransform2D};
 use acacia_gpu::GpuTextureId;
 use acacia_loader::Handle;
@@ -49,7 +49,7 @@ fn make_loaded_sprite(atlas_id: AssetId) -> (Handle<TextureAtlas>, Handle<Sprite
         AssetId::new(),
         Arc::new(crate::engine::sprite_from_atlas(
             atlas.clone(),
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
             Vec2::splat(0.5),
             16.0,
         )),

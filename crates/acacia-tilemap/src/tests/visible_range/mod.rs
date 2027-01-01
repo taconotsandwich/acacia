@@ -1,10 +1,12 @@
 use super::*;
+use acacia_core::Vector2;
+use acacia_core::engine::ToScript;
 use proptest::prelude::*;
 
 fn cell_world_rect(origin: Vec2, tile_size: Vec2, cx: u32, cy: u32) -> Rect {
     let min = origin + Vec2::new(cx as f32 * tile_size.x, cy as f32 * tile_size.y);
     let max = min + tile_size;
-    Rect::from_min_max(min, max)
+    Rect::from_min_max(min.to_script(), max.to_script())
 }
 
 #[test]
@@ -13,7 +15,7 @@ fn empty_grid_returns_empty_range() {
         Vec2::ZERO,
         Vec2::splat(1.0),
         UVec2::ZERO,
-        Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0)),
+        Rect::from_min_max(Vector2::splat(-100.0), Vector2::splat(100.0)),
     );
     assert_eq!(range, TileRange::EMPTY);
     assert!(range.is_empty());
@@ -25,14 +27,14 @@ fn zero_tile_size_returns_empty_range() {
         Vec2::ZERO,
         Vec2::ZERO,
         UVec2::new(4, 4),
-        Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0)),
+        Rect::from_min_max(Vector2::splat(-100.0), Vector2::splat(100.0)),
     );
     assert_eq!(range, TileRange::EMPTY);
 }
 
 #[test]
 fn single_degenerate_axis_returns_empty_range() {
-    let viewport = Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0));
+    let viewport = Rect::from_min_max(Vector2::splat(-100.0), Vector2::splat(100.0));
     assert_eq!(
         visible_tile_range(Vec2::ZERO, Vec2::splat(1.0), UVec2::new(4, 0), viewport),
         TileRange::EMPTY
@@ -57,7 +59,7 @@ fn viewport_covers_entire_grid_yields_full_range() {
         Vec2::ZERO,
         Vec2::splat(1.0),
         UVec2::new(4, 3),
-        Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0)),
+        Rect::from_min_max(Vector2::splat(-100.0), Vector2::splat(100.0)),
     );
     assert_eq!(range.min_x, 0);
     assert_eq!(range.max_x, 4);
@@ -73,7 +75,7 @@ fn viewport_outside_grid_yields_empty_range() {
         Vec2::ZERO,
         Vec2::splat(1.0),
         UVec2::new(4, 4),
-        Rect::from_min_max(Vec2::new(100.0, 0.0), Vec2::new(200.0, 4.0)),
+        Rect::from_min_max(Vector2::new(100.0, 0.0), Vector2::new(200.0, 4.0)),
     );
     assert!(range.is_empty());
 }
@@ -85,7 +87,7 @@ fn viewport_inside_single_tile_yields_one_cell() {
         Vec2::ZERO,
         Vec2::splat(1.0),
         UVec2::new(8, 8),
-        Rect::from_min_max(Vec2::new(2.25, 2.25), Vec2::new(2.75, 2.75)),
+        Rect::from_min_max(Vector2::new(2.25, 2.25), Vector2::new(2.75, 2.75)),
     );
     assert_eq!(range.min_x, 2);
     assert_eq!(range.max_x, 3);
@@ -103,7 +105,7 @@ fn viewport_spans_partial_grid_returns_exact_clamped_range() {
         Vec2::splat(-10.0),
         Vec2::splat(1.0),
         UVec2::new(8, 8),
-        Rect::from_min_max(Vec2::splat(-2.5), Vec2::splat(2.5)),
+        Rect::from_min_max(Vector2::splat(-2.5), Vector2::splat(2.5)),
     );
     assert_eq!(range.min_x, 7);
     assert_eq!(range.max_x, 8);
@@ -121,7 +123,7 @@ fn viewport_on_cell_boundary_uses_half_open_semantics() {
         Vec2::ZERO,
         Vec2::splat(1.0),
         UVec2::new(4, 4),
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(2.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(2.0)),
     );
     assert_eq!(range.min_x, 0);
     assert_eq!(range.max_x, 2);
@@ -138,7 +140,7 @@ fn negative_origin_shifts_visible_window() {
         Vec2::splat(-2.0),
         Vec2::splat(1.0),
         UVec2::new(4, 4),
-        Rect::from_min_max(Vec2::splat(-3.0), Vec2::splat(0.0)),
+        Rect::from_min_max(Vector2::splat(-3.0), Vector2::splat(0.0)),
     );
     assert_eq!(range.min_x, 0);
     assert_eq!(range.max_x, 2);
@@ -154,7 +156,7 @@ fn non_square_tile_size_handled_per_axis() {
         Vec2::ZERO,
         Vec2::new(2.0, 3.0),
         UVec2::new(4, 4),
-        Rect::from_min_max(Vec2::ZERO, Vec2::new(4.0, 6.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::new(4.0, 6.0)),
     );
     assert_eq!(range.min_x, 0);
     assert_eq!(range.max_x, 2);
@@ -168,7 +170,7 @@ fn iso_empty_grid_returns_empty_range() {
         Vec2::ZERO,
         Vec2::splat(1.0),
         UVec2::ZERO,
-        Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0)),
+        Rect::from_min_max(Vector2::splat(-100.0), Vector2::splat(100.0)),
     );
     assert_eq!(range, TileRange::EMPTY);
 }
@@ -179,7 +181,7 @@ fn iso_zero_tile_size_returns_empty_range() {
         Vec2::ZERO,
         Vec2::ZERO,
         UVec2::new(4, 4),
-        Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0)),
+        Rect::from_min_max(Vector2::splat(-100.0), Vector2::splat(100.0)),
     );
     assert_eq!(range, TileRange::EMPTY);
 }
@@ -193,7 +195,7 @@ fn iso_viewport_covers_full_grid_yields_full_range() {
         Vec2::ZERO,
         Vec2::new(2.0, 1.0),
         UVec2::new(4, 4),
-        Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0)),
+        Rect::from_min_max(Vector2::splat(-100.0), Vector2::splat(100.0)),
     );
     assert_eq!(range.min_x, 0);
     assert_eq!(range.max_x, 4);
@@ -209,7 +211,7 @@ fn iso_viewport_outside_grid_yields_empty_range() {
         Vec2::ZERO,
         Vec2::new(2.0, 1.0),
         UVec2::new(4, 4),
-        Rect::from_min_max(Vec2::new(100.0, 0.0), Vec2::new(200.0, 4.0)),
+        Rect::from_min_max(Vector2::new(100.0, 0.0), Vector2::new(200.0, 4.0)),
     );
     assert!(range.is_empty(), "got non-empty range {:?}", range);
 }
@@ -226,7 +228,7 @@ fn iso_bbox_for_pinhole_viewport_stays_small_and_includes_target_cell() {
         Vec2::ZERO,
         Vec2::splat(1.0),
         UVec2::new(9, 9),
-        Rect::from_min_max(Vec2::new(0.0, -4.01), Vec2::new(0.01, -4.0)),
+        Rect::from_min_max(Vector2::new(0.0, -4.01), Vector2::new(0.01, -4.0)),
     );
     // Target cell (4, 4) is included.
     assert!(
@@ -250,7 +252,7 @@ fn iso_visible_range_brute_force_covers_intersecting_cells() {
     let origin = Vec2::new(-5.0, -2.0);
     let tile_size = Vec2::new(2.0, 1.0);
     let grid = UVec2::new(8, 8);
-    let viewport = Rect::from_min_max(Vec2::new(-3.0, -6.0), Vec2::new(2.0, -2.0));
+    let viewport = Rect::from_min_max(Vector2::new(-3.0, -6.0), Vector2::new(2.0, -2.0));
 
     let range = visible_tile_range_iso(origin, tile_size, grid, viewport);
 
@@ -262,7 +264,7 @@ fn iso_visible_range_brute_force_covers_intersecting_cells() {
                     -(gx as f32 + gy as f32) * tile_size.y * 0.5,
                 );
             let half = tile_size * 0.5;
-            let aabb = Rect::from_min_max(centre - half, centre + half);
+            let aabb = Rect::from_min_max((centre - half).to_script(), (centre + half).to_script());
             if aabb.intersects_open(viewport) {
                 assert!(
                     gx >= range.min_x && gx < range.max_x && gy >= range.min_y && gy < range.max_y,
@@ -295,8 +297,8 @@ proptest! {
         let tile_size = Vec2::new(tile_w, tile_h);
         let grid = UVec2::new(grid_w, grid_h);
         let viewport = Rect::from_min_max(
-            Vec2::new(view_min_x, view_min_y),
-            Vec2::new(view_min_x + view_w, view_min_y + view_h),
+            Vector2::new(view_min_x, view_min_y),
+            Vector2::new(view_min_x + view_w, view_min_y + view_h),
         );
 
         let range = visible_tile_range(origin, tile_size, grid, viewport);
@@ -334,7 +336,7 @@ proptest! {
 #[test]
 fn iso_visible_range_subtracts_tilemap_origin_from_all_viewport_corners() {
     let origin = Vec2::new(100.0, 100.0);
-    let viewport = Rect::from_min_max(Vec2::new(102.9, 98.4), Vec2::new(103.1, 98.6));
+    let viewport = Rect::from_min_max(Vector2::new(102.9, 98.4), Vector2::new(103.1, 98.6));
     let range = visible_tile_range_iso(origin, Vec2::new(2.0, 1.0), UVec2::new(4, 4), viewport);
 
     assert!(range.min_x > 0, "translated iso range must cull column 0: {range:?}");

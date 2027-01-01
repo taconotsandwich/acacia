@@ -134,7 +134,7 @@ progress { width: 100px; height: 10px; }
                 !semantic.actions.invoke && !semantic.actions.set_value && !semantic.actions.focus
             );
             let fill = &state.geometry_cache.get(bar).unwrap().control_parts[0];
-            assert_eq!(fill.layout.width, 40.0);
+            assert_eq!(fill.layout.width(), 40.0);
         }
         with_canvas_mut(&mut world, canvas, |world, state| {
             state.set_value_slot(world, bar, "value", "");
@@ -152,7 +152,7 @@ progress { width: 100px; height: 10px; }
         assert!(semantic.state.indeterminate);
         assert_eq!(semantic.value, acacia_ui_mount::UISemanticValue::None);
         assert_eq!(
-            state.geometry_cache.get(bar).unwrap().control_parts[0].layout.width,
+            state.geometry_cache.get(bar).unwrap().control_parts[0].layout.width(),
             100.0
         );
     }

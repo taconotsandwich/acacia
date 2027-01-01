@@ -314,7 +314,7 @@ fn compute_part_sort_key(
 ) -> u128 {
     let part_offset = i16::try_from(part_index.saturating_mul(2)).unwrap_or(i16::MAX);
     let part_order = SortOrder::new(renderer.sort_order.value().saturating_add(part_offset));
-    let translucent = renderer.color.a < 1.0 - f32::EPSILON;
+    let translucent = renderer.color.a() < 1.0 - f32::EPSILON;
     sort_key::encode(
         renderer.sort_layer,
         translucent,

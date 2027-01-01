@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use acacia_animation2d::skeleton::{Skeleton2D, Skin2D, decode_skeleton_2d, decode_skin_2d};
 use acacia_animation2d::tracks::{AnimationClip2D, decode_animation_clip_2d};
 use acacia_asset::{AssetKey, ImportAnalyzeRequest, ImportTarget, Importer, ImporterSettings};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Rect, Vector2};
 use image::{ImageBuffer, Rgba};
 
 use super::*;
@@ -278,7 +278,7 @@ fn downscales_sprite_rects_when_page_exceeds_target_max_texture_size() {
     let stored_shield: StoredSprite = acacia_binary::from_value(shield_val).unwrap();
     assert_eq!(
         stored_shield.rect,
-        Rect::from_min_max(Vec2::new(8.0, 0.0), Vec2::new(16.0, 8.0))
+        Rect::from_min_max(Vector2::new(8.0, 0.0), Vector2::new(16.0, 8.0))
     );
     assert_eq!(stored_shield.border, Some([1.0, 1.0, 1.0, 1.0]));
     assert!((stored_shield.pixels_per_unit - 25.0).abs() < 1e-5);

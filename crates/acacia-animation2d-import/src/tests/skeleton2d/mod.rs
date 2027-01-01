@@ -1,3 +1,4 @@
+use acacia_core::{AssetId, Vector2};
 use std::collections::BTreeMap;
 
 use acacia_animation2d::skeleton::{
@@ -7,7 +8,6 @@ use acacia_asset::{
     AssetKey, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
     ImportTarget, Importer, ImporterMetadata, ImporterSettings, ImporterSettingsSchema,
 };
-use acacia_core::AssetId;
 use acacia_import_core::source::AcaciaDataSource;
 use acacia_import_core::typed_data::TypedDataImporter;
 
@@ -467,6 +467,6 @@ length = 8.0
     let bytes = std::fs::read(&result.outputs[0].output_path).unwrap();
     let decoded = decode_skeleton_2d(&bytes).unwrap();
     for bone in acacia_animation2d::engine::skeleton_bones(&decoded) {
-        assert_eq!(bone.setup.trs.scale, glam::Vec2::ONE);
+        assert_eq!(bone.setup.trs.scale, Vector2::ONE);
     }
 }

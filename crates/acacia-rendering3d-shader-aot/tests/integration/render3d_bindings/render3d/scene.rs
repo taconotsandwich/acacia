@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::AlphaMode;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_material::{PbrPass, PbrVariantKey};
 use geometry::{SIZE, Target};
 
@@ -251,8 +252,8 @@ pub fn all_lobe_textures_match_scalar_reference(fixture: &mut Fixture) {
     let mut reference = material.clone();
     let sample = |slot: usize, channel: usize| f32::from(pixels[slot][channel]) / 255.0;
     let texel = glam::Vec4::from_array([0, 1, 2, 3].map(|channel| sample(0, channel)));
-    let base_light = reference.base_color().to_linear() * texel;
-    reference.set_base_color(acacia_core::Color::from_linear(base_light));
+    let base_light = reference.base_color().to_linear().to_glam() * texel;
+    reference.set_base_color(acacia_core::Color::from_linear(base_light.to_script()));
     reference.set_roughness(reference.roughness() * sample(2, 1));
     reference.set_metallic(reference.metallic() * sample(2, 2));
     let mut emissive_color = reference.emissive_color();

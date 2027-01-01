@@ -45,12 +45,12 @@ mod color_rgba_serde {
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
     pub fn serialize<S: Serializer>(color: &Color, serializer: S) -> Result<S::Ok, S::Error> {
-        [color.r, color.g, color.b, color.a].serialize(serializer)
+        [color.r(), color.g(), color.b(), color.a()].serialize(serializer)
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Color, D::Error> {
         let [r, g, b, a] = <[f32; 4]>::deserialize(deserializer)?;
-        Ok(Color::new(r, g, b, a))
+        Color::try_new(r, g, b, a).ok_or_else(|| serde::de::Error::custom("color channels must lie in 0..=1"))
     }
 }
 
@@ -261,7 +261,7 @@ impl TextRenderer {
         if !self.max_width.is_finite() || self.max_width < 0.0 {
             return Err("MaxWidth must be finite and non-negative");
         }
-        if [self.color.r, self.color.g, self.color.b, self.color.a]
+        if [self.color.r(), self.color.g(), self.color.b(), self.color.a()]
             .into_iter()
             .any(|value| !value.is_finite() || !(0.0..=1.0).contains(&value))
         {

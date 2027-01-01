@@ -32,19 +32,19 @@ fn flex_thirds_of_a_hundred_pixels_keep_their_fractions() {
     // Flex grow hands each item a third of the free space, as f32 holds a
     // third, and the items follow one another by f32 sums.
     let share = 100.0 * (1.0_f32 / 3.0);
-    let widths: Vec<f32> = boxes.iter().map(|rect| rect.width).collect();
+    let widths: Vec<f32> = boxes.iter().map(|rect| rect.width()).collect();
     assert_eq!(widths, [share; 3], "each item is a third of the row");
-    let lefts: Vec<f32> = boxes.iter().map(|rect| rect.x).collect();
+    let lefts: Vec<f32> = boxes.iter().map(|rect| rect.x()).collect();
     assert_eq!(lefts, [0.0, share, share + share], "the items start at the thirds");
     for pair in boxes.windows(2) {
         assert_eq!(
-            pair[0].x + pair[0].width,
-            pair[1].x,
+            pair[0].x() + pair[0].width(),
+            pair[1].x(),
             "an item starts exactly where the one before it ends: {boxes:?}"
         );
     }
     assert_eq!(
-        boxes[2].x + boxes[2].width,
+        boxes[2].x() + boxes[2].width(),
         share + share + share,
         "the last item ends at the row's end"
     );
@@ -98,7 +98,7 @@ fn adjacent_boxes_under_a_fractional_origin_keep_their_fractional_edges() {
     let frame_box = tree.layout(frame);
     let span = |node| {
         let own = tree.layout(node);
-        [frame_box.x + own.x, frame_box.x + own.x + own.width]
+        [frame_box.x() + own.x(), frame_box.x() + own.x() + own.width()]
     };
     let ([first_left, first_right], [second_left, second_right]) = (span(first), span(second));
     assert_eq!(first_right, second_left, "the boxes share their edge");
@@ -114,5 +114,5 @@ fn adjacent_boxes_under_a_fractional_origin_keep_their_fractional_edges() {
         ],
         "frame at 10.4: first spans 10.4..30.7, second 30.7..110.4",
     );
-    assert_eq!([frame_box.y, frame_box.height], [5.3, 20.0], "frame top and height");
+    assert_eq!([frame_box.y(), frame_box.height()], [5.3, 20.0], "frame top and height");
 }

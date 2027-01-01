@@ -17,7 +17,6 @@ use crate::backend::{Hit, TraceBackend, TraceRay};
 use crate::integrator::fibonacci_direction;
 use crate::scene::BakeScene;
 use crate::{BakeCancelled, BakeControl};
-use acacia_core::Ray;
 
 /// The rays each probe casts to measure its validity.
 const VALIDITY_RAYS: usize = 64;
@@ -136,7 +135,7 @@ fn survey_part<B: TraceBackend + ?Sized>(
         rays.extend(batch.iter().flat_map(|&origin| {
             directions
                 .iter()
-                .map(move |&direction| TraceRay::new(Ray::new(origin, direction), f32::INFINITY))
+                .map(move |&direction| TraceRay::new(acacia_core::engine::ray(origin, direction), f32::INFINITY))
         }));
         hits.clear();
         hits.resize(rays.len(), None);

@@ -5,6 +5,7 @@
 //! at `crates/acacia-material/src/pbr_features.rs:130-294` but adapted for
 //! the 2D sprite pipeline.
 
+use acacia_core::Vector4;
 use acacia_ecs::World;
 use acacia_gpu::{GpuError, StreamedBuffer};
 use acacia_render::RenderPassEvent;
@@ -309,11 +310,11 @@ fn target_clear(color: acacia_rhi::Color, encode_output: bool) -> acacia_rhi::Co
     if !encode_output {
         return color;
     }
-    let encoded = acacia_core::Color::from_linear(glam::Vec4::new(color.r as f32, color.g as f32, color.b as f32, 1.0));
+    let encoded = acacia_core::Color::from_linear(Vector4::new(color.r as f32, color.g as f32, color.b as f32, 1.0));
     acacia_rhi::Color {
-        r: encoded.r as f64,
-        g: encoded.g as f64,
-        b: encoded.b as f64,
+        r: encoded.r() as f64,
+        g: encoded.g() as f64,
+        b: encoded.b() as f64,
         a: color.a,
     }
 }

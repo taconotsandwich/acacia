@@ -9,8 +9,8 @@
 //! remaining bits are reserved and rejected.
 
 use acacia_binary::typed_payload;
-use acacia_core::RectInt;
-use acacia_core::{Asset, Resource};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Asset, RectInt, Resource, Vector2Int};
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use glam::IVec2;
@@ -210,7 +210,7 @@ impl TryFrom<RawTileData> for TileData2D {
     fn try_from(payload: RawTileData) -> Result<Self, Self::Error> {
         let [x, y] = payload.bounds_min;
         let [width, height] = payload.bounds_size;
-        let bounds = RectInt::try_new(IVec2::new(x, y), IVec2::new(width, height)).ok_or_else(|| {
+        let bounds = RectInt::try_new(Vector2Int::new(x, y), Vector2Int::new(width, height)).ok_or_else(|| {
             decode_error(format!(
                 "TileData2D bounds ({x}, {y}, {width}, {height}) are not representable"
             ))
@@ -296,7 +296,9 @@ impl TileData2D {
 
     /// Tile at `cell`. Cells outside the bounds read as an empty cell.
     pub fn get_tile(&self, cell: IVec2) -> TileCell2D {
-        self.bounds.index_of(cell).map_or(TileCell2D::EMPTY, |i| self.tiles[i])
+        self.bounds
+            .index_of(cell.to_script())
+            .map_or(TileCell2D::EMPTY, |i| self.tiles[i])
     }
 
     /// Set the tile at `cell` and report whether the cell changed. A tile
@@ -304,19 +306,22 @@ impl TileData2D {
     /// them changes nothing. Fails, leaving the data unchanged, only when
     /// the grown bounds cannot be held.
     pub fn set_tile(&mut self, cell: IVec2, tile: TileCell2D) -> Result<bool, TilemapBoundsError2D> {
-        if self.bounds.index_of(cell).is_none() {
+        if self.bounds.index_of(cell.to_script()).is_none() {
             if tile.is_empty() {
                 return Ok(false);
             }
-            let bounds = self.bounds.encapsulate(cell).ok_or(TilemapBoundsError2D::Overflow {
-                bounds: self.bounds,
-                cell,
-            })?;
+            let bounds = self
+                .bounds
+                .encapsulate(cell.to_script())
+                .ok_or(TilemapBoundsError2D::Overflow {
+                    bounds: self.bounds,
+                    cell,
+                })?;
             self.resize_bounds(bounds)?;
         }
         let i = self
             .bounds
-            .index_of(cell)
+            .index_of(cell.to_script())
             .expect("the bounds hold the cell after growing to it");
         let changed = self.tiles[i] != tile;
         self.tiles[i] = tile;
@@ -335,7 +340,7 @@ impl TileData2D {
         tiles
             .try_reserve_exact(bounds.cell_count())
             .map_err(|_| TilemapBoundsError2D::Allocation { bounds })?;
-        tiles.extend(bounds.cells().map(|cell| self.get_tile(cell)));
+        tiles.extend(bounds.cells().map(|cell| self.get_tile(cell.to_glam())));
         self.bounds = bounds;
         self.tiles = tiles;
         Ok(true)

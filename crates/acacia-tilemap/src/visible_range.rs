@@ -17,6 +17,7 @@
 //!   meaningfully.
 
 use acacia_core::Rect;
+use acacia_core::engine::ToGlam;
 use glam::{UVec2, Vec2};
 
 /// A half-open rectangle of tile indices. Iterate as
@@ -74,8 +75,8 @@ pub fn visible_tile_range(tilemap_origin: Vec2, tile_world_size: Vec2, grid_size
     let grid_x = grid_size.x as i64;
     let grid_y = grid_size.y as i64;
 
-    let local_min = viewport.min() - tilemap_origin;
-    let local_max = viewport.max() - tilemap_origin;
+    let local_min = viewport.min().to_glam() - tilemap_origin;
+    let local_max = viewport.max().to_glam() - tilemap_origin;
 
     // A cell `(cx, cy)` covers world AABB `[origin + (cx, cy)·s, origin + (cx+1, cy+1)·s]`.
     // The AABB intersects the viewport iff
@@ -127,10 +128,10 @@ pub fn visible_tile_range_iso(
     let grid_y = grid_size.y as i64;
 
     let corners = [
-        viewport.min() - tilemap_origin,
-        Vec2::new(viewport.max().x, viewport.min().y) - tilemap_origin,
+        viewport.min().to_glam() - tilemap_origin,
+        (Vec2::new(viewport.max().x, viewport.min().y) - tilemap_origin),
         Vec2::new(viewport.min().x, viewport.max().y) - tilemap_origin,
-        viewport.max() - tilemap_origin,
+        viewport.max().to_glam() - tilemap_origin,
     ];
 
     let mut min_gx = f32::INFINITY;
@@ -186,8 +187,8 @@ pub(crate) fn visible_tile_range_staggered(
     if grid_size.x == 0 || grid_size.y == 0 || pitch.x <= 0.0 || pitch.y <= 0.0 {
         return TileRange::EMPTY;
     }
-    let local_min = viewport.min() - reach - tilemap_origin;
-    let local_max = viewport.max() + reach - tilemap_origin;
+    let local_min = viewport.min().to_glam() - reach - tilemap_origin;
+    let local_max = viewport.max().to_glam() + reach - tilemap_origin;
     let clamp = |value: f32, len: u32| (value as i64).clamp(0, len as i64) as u32;
     let min_x = clamp((local_min.x / pitch.x).floor(), grid_size.x);
     let max_x = clamp((local_max.x / pitch.x).floor() + 1.0, grid_size.x);

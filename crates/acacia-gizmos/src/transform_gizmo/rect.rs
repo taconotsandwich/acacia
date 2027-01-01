@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use acacia_core::{Color, NodePose2D};
 use glam::{EulerRot, Quat, Vec2, Vec3};
 
@@ -72,10 +73,10 @@ pub(crate) fn draw_rect_tool_3d(
     palette: &TransformGizmoPalette,
 ) {
     let origin = state.pose.position;
-    let u = (state.pose.rotation * Vec3::X).normalize();
-    let v = (state.pose.rotation * Vec3::Y).normalize();
-    let half = rect_half_extents_3d(camera, origin, state.rect_size);
-    let corners = rect_corners_3d(origin, u, v, half, state.rect_offset);
+    let u = (state.pose.rotation.to_glam() * Vec3::X).normalize();
+    let v = (state.pose.rotation.to_glam() * Vec3::Y).normalize();
+    let half = rect_half_extents_3d(camera, origin.to_glam(), state.rect_size);
+    let corners = rect_corners_3d(origin.to_glam(), u, v, half, state.rect_offset);
     for idx in 0..4 {
         let part = TransformGizmoPart::RectEdge(idx as u8);
         let color = rect_part_color(state, palette, part);
@@ -97,15 +98,15 @@ pub(crate) fn draw_rect_tool_2d(
     palette: &TransformGizmoPalette,
 ) {
     let origin = state.pose.position;
-    let rot = state.pose.rotation.to_euler(EulerRot::ZYX).0;
+    let rot = state.pose.rotation.to_glam().to_euler(EulerRot::ZYX).0;
     let (s, c) = rot.sin_cos();
     let u = Vec3::new(c, s, 0.0);
     let v = Vec3::new(-s, c, 0.0);
     let explicit = state
         .rect_size
         .or_else(|| (size_2d.x > 1e-4 && size_2d.y > 1e-4).then_some(size_2d));
-    let half = rect_half_extents_2d(camera, origin, explicit);
-    let corners = rect_corners_3d(origin, u, v, half, state.rect_offset);
+    let half = rect_half_extents_2d(camera, origin.to_glam(), explicit);
+    let corners = rect_corners_3d(origin.to_glam(), u, v, half, state.rect_offset);
     for idx in 0..4 {
         let part = TransformGizmoPart::RectEdge(idx as u8);
         let color = rect_part_color(state, palette, part);
@@ -199,7 +200,7 @@ pub(crate) fn hit_test_rect_2d(
     camera: &GizmoCameraView,
     cursor_px: Vec2,
 ) -> TransformGizmoPart {
-    let origin = pose.position.extend(0.0);
+    let origin = pose.position.to_glam().extend(0.0);
     let (s, c) = pose.rotation.sin_cos();
     let u = Vec3::new(c, s, 0.0);
     let v = Vec3::new(-s, c, 0.0);

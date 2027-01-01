@@ -1,6 +1,6 @@
 use acacia_animation_core::TagPayload;
 use acacia_animation_core::engine::animation_tag_new;
-use acacia_core::{AssetId, Color, NodePose2D};
+use acacia_core::{AssetId, Color, NodePose2D, Vector2};
 use glam::Vec2;
 use uuid::Uuid;
 
@@ -59,7 +59,7 @@ pub(super) fn rig_for_tracks() -> Skeleton2D {
                 name: "leg".to_owned(),
                 parent: Some(0),
                 length: 20.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(0.0, -10.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::new(Vector2::new(0.0, -10.0), 0.0, Vector2::ONE), Vec2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -67,7 +67,7 @@ pub(super) fn rig_for_tracks() -> Skeleton2D {
                 name: "torso".to_owned(),
                 parent: Some(0),
                 length: 30.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(0.0, 10.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::new(Vector2::new(0.0, 10.0), 0.0, Vector2::ONE), Vec2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -75,7 +75,7 @@ pub(super) fn rig_for_tracks() -> Skeleton2D {
                 name: "arm".to_owned(),
                 parent: Some(2),
                 length: 15.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(10.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::new(Vector2::new(10.0, 0.0), 0.0, Vector2::ONE), Vec2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -83,7 +83,7 @@ pub(super) fn rig_for_tracks() -> Skeleton2D {
                 name: "ik_goal".to_owned(),
                 parent: Some(0),
                 length: 0.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(10.0, 25.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::new(Vector2::new(10.0, 25.0), 0.0, Vector2::ONE), Vec2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -243,7 +243,7 @@ pub(super) fn rig_for_tracks() -> Skeleton2D {
             skin_required: false,
             bones: vec![1],
             target: 0,
-            offset: BonePose2D::new(NodePose2D::new(Vec2::new(20.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+            offset: BonePose2D::new(NodePose2D::new(Vector2::new(20.0, 0.0), 0.0, Vector2::ONE), Vec2::ZERO),
             local: true,
             relative: true,
             mix_rotate: 0.0,

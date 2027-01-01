@@ -178,7 +178,7 @@ fn world_text_writes_preserve_unicode_and_reject_invalid_updates() {
             len
         );
         assert_eq!(bytes, text.as_bytes());
-        config.color.a = 0.5;
+        config.color = acacia_core::engine::color(config.color.r(), config.color.g(), config.color.b(), 0.5);
         config.sort_order = -4;
         assert_eq!(acacia_text_renderer_set(entity, Some(&config)), StatusCode::Ok);
         config.pixels_per_unit = 0.0;
@@ -188,7 +188,7 @@ fn world_text_writes_preserve_unicode_and_reject_invalid_updates() {
         );
         config = renderer_of(entity).expect("the renderer reads back");
         assert_eq!(config.pixels_per_unit, 100.0);
-        assert_eq!(config.color.a, 0.5);
+        assert_eq!(config.color.a(), 0.5);
         assert_eq!(config.sort_order, -4);
         assert_eq!(
             // SAFETY: `bytes` is writable for `len` bytes.
@@ -238,11 +238,11 @@ fn world_text_deferred_sequence_reads_its_pending_writes_before_flushing() {
                 StatusCode::Ok
             );
             let mut config = data();
-            config.color.a = 0.25;
+            config.color = acacia_core::engine::color(config.color.r(), config.color.g(), config.color.b(), 0.25);
             config.sort_order = 7;
             assert_eq!(acacia_text_renderer_set(entity, Some(&config)), StatusCode::Ok);
             config = renderer_of(entity).expect("the renderer reads back");
-            assert_eq!(config.color.a, 0.25);
+            assert_eq!(config.color.a(), 0.25);
             assert_eq!(config.sort_order, 7);
             let mut output = [0; 8];
             assert_eq!(
@@ -270,7 +270,7 @@ fn world_text_deferred_sequence_reads_its_pending_writes_before_flushing() {
             flush_core_commands(world);
             let result = world.get_component::<TextRenderer>(entity).unwrap();
             assert_eq!(result.text(), "Score 42");
-            assert_eq!(result.color().a, 0.25);
+            assert_eq!(result.color().a(), 0.25);
             assert_eq!(result.sort_layer(), acacia_app::SortLayer::new(1));
             assert_eq!(result.sort_order(), acacia_app::SortOrder::new(7));
             assert!(

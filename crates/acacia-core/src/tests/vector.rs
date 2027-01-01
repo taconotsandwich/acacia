@@ -116,3 +116,9 @@ fn a_quaternion_turns_a_vector_as_its_matrix_does() {
     let by_matrix = vector.transform(Matrix4x4::create_from_quaternion(rotation));
     assert!(turned.distance(by_matrix) < 1e-6, "{turned:?} {by_matrix:?}");
 }
+
+#[test]
+fn a_vector_prints_its_components() {
+    assert_eq!(Vector2::new(1.0, -2.5).to_string(), "<1, -2.5>");
+    assert_eq!(format!("{:.2}", Vector3::new(1.0, 2.0, 0.125)), "<1.00, 2.00, 0.12>");
+}

@@ -132,7 +132,10 @@ where
 }
 
 fn rect_contains(rect: &Rect, point: [f32; 2]) -> bool {
-    point[0] >= rect.x && point[0] <= rect.x + rect.width && point[1] >= rect.y && point[1] <= rect.y + rect.height
+    point[0] >= rect.x()
+        && point[0] <= rect.x() + rect.width()
+        && point[1] >= rect.y()
+        && point[1] <= rect.y() + rect.height()
 }
 
 /// Every top-level canvas element whose rect intersects the marquee `band`, in
@@ -161,7 +164,10 @@ pub fn graph_elements_in_rect(element_rects: &BTreeMap<GraphElementId, Rect>, ba
 /// Inclusive rectangle overlap: two rects intersect when they overlap or merely
 /// touch at an edge, matching `rect_contains`'s inclusive point test.
 fn rects_intersect(a: &Rect, b: &Rect) -> bool {
-    a.x <= b.x + b.width && b.x <= a.x + a.width && a.y <= b.y + b.height && b.y <= a.y + a.height
+    a.x() <= b.x() + b.width()
+        && b.x() <= a.x() + a.width()
+        && a.y() <= b.y() + b.height()
+        && b.y() <= a.y() + a.height()
 }
 
 /// One creatable-node candidate the search popover ranks against its filter. Only
@@ -284,11 +290,11 @@ pub fn graph_drag_snap(
         .map(|(_, rect)| *rect)
         .collect();
 
-    let x_align = axis_alignment(desired[0], dragged_rect.width, &others, threshold, |rect| {
-        (rect.x, rect.x + rect.width)
+    let x_align = axis_alignment(desired[0], dragged_rect.width(), &others, threshold, |rect| {
+        (rect.x(), rect.x() + rect.width())
     });
-    let y_align = axis_alignment(desired[1], dragged_rect.height, &others, threshold, |rect| {
-        (rect.y, rect.y + rect.height)
+    let y_align = axis_alignment(desired[1], dragged_rect.height(), &others, threshold, |rect| {
+        (rect.y(), rect.y() + rect.height())
     });
 
     let snapped_x = x_align
@@ -304,8 +310,8 @@ pub fn graph_drag_snap(
     if let Some(alignment) = &x_align {
         // Vertical guide: the aligned column, spanning y across both the snapped
         // dragged rect and the rect it matched.
-        let from = snapped_y.min(alignment.other.y);
-        let to = (snapped_y + dragged_rect.height).max(alignment.other.y + alignment.other.height);
+        let from = snapped_y.min(alignment.other.y());
+        let to = (snapped_y + dragged_rect.height()).max(alignment.other.y() + alignment.other.height());
         guides.push(GraphGuide {
             orientation: "vertical",
             position: alignment.line,
@@ -315,8 +321,8 @@ pub fn graph_drag_snap(
     }
     if let Some(alignment) = &y_align {
         // Horizontal guide: the aligned row, spanning x across both rects.
-        let from = snapped_x.min(alignment.other.x);
-        let to = (snapped_x + dragged_rect.width).max(alignment.other.x + alignment.other.width);
+        let from = snapped_x.min(alignment.other.x());
+        let to = (snapped_x + dragged_rect.width()).max(alignment.other.x() + alignment.other.width());
         guides.push(GraphGuide {
             orientation: "horizontal",
             position: alignment.line,

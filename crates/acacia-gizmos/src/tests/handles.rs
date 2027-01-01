@@ -1,4 +1,4 @@
-use acacia_core::{Aabb3D, Color, GizmoTool, NodePose3D, Rect, TransformSpace};
+use acacia_core::{Aabb3D, Color, GizmoTool, NodePose3D, Rect, TransformSpace, Vector2, Vector3};
 use glam::{Quat, Vec2, Vec3};
 
 use crate::handles::{
@@ -404,7 +404,7 @@ fn declarative_drag_sessions_and_draw_helpers_cover_all_handle_kinds_with_snap()
     assert!(rq.abs_diff_eq(Quat::from_rotation_z(15.0_f32.to_radians()), 1e-3));
 
     // Bounds2D and Bounds3D.
-    let rect = Rect::from_min_max(Vec2::new(-1.0, -1.0), Vec2::new(1.0, 1.0));
+    let rect = Rect::from_min_max(Vector2::new(-1.0, -1.0), Vector2::new(1.0, 1.0));
     let edge_px = cam2.world_to_screen(Vec3::new(1.0, 0.0, 0.0)).unwrap();
     let edge_drag_px = cam2.world_to_screen(Vec3::new(2.3, 0.0, 0.0)).unwrap();
     assert_eq!(hit_test_bounds_2d(rect, &cam2, edge_px), Some(1));
@@ -412,13 +412,13 @@ fn declarative_drag_sessions_and_draw_helpers_cover_all_handle_kinds_with_snap()
     let next_rect = b2.evaluate(edge_drag_px, &cam2, snap, false).unwrap();
     assert!((next_rect.max().x - 2.5).abs() < 1e-3);
 
-    let aabb = Aabb3D::new(Vec3::splat(-1.0), Vec3::splat(1.0));
+    let aabb = Aabb3D::new(Vector3::splat(-1.0), Vector3::splat(1.0));
     let face_px = cam3.world_to_screen(Vec3::new(1.0, 0.0, 0.0)).unwrap();
     let face_drag_px = cam3.world_to_screen(Vec3::new(2.3, 0.0, 0.0)).unwrap();
     assert_eq!(hit_test_bounds_3d(aabb, &cam3, face_px), Some(1));
     let b3 = Bounds3DDrag::begin(aabb, 1, face_px, &cam3);
     let next_aabb = b3.evaluate(face_drag_px, &cam3, snap);
-    assert!((next_aabb.max.x - 2.5).abs() < 1e-3);
+    assert!((next_aabb.max().x - 2.5).abs() < 1e-3);
 
     // Button hit tests.
     assert!(hit_test_button_2d(

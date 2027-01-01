@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use acacia_ffi_abi::{ArgError, In, Out, out_slice, required};
 use acacia_render3d::{Camera3D, Camera3DError};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -244,8 +245,8 @@ pub extern "C" fn acacia_camera3d_screen_point_to_ray(
 
             match cam.screen_point_to_ray(&gt, glam::Vec2::new(screen_x, screen_y), viewport_w, viewport_h) {
                 Ok(ray) => {
-                    out_origin.write(FfiVec3::from(ray.origin));
-                    out_direction.write(FfiVec3::from(ray.direction));
+                    out_origin.write(FfiVec3::from(ray.origin().to_glam()));
+                    out_direction.write(FfiVec3::from(ray.direction().to_glam()));
                     StatusCode::Ok
                 }
                 Err(err) => map_camera_error(err),

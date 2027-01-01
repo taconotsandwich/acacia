@@ -369,7 +369,9 @@ fn decal_uniforms(
     Some(DecalUniforms {
         world_to_decal: world_to_decal.to_cols_array_2d(),
         decal_to_world: decal_to_world.to_cols_array_2d(),
-        base_color: acacia_core::Color::new(red, green, blue, alpha).to_linear().to_array(),
+        base_color: acacia_core::engine::color(red, green, blue, alpha)
+            .to_linear()
+            .to_array(),
         projection_normal: [projection_normal.x, projection_normal.y, projection_normal.z, alpha],
         material: [
             material.metallic.clamp(0.0, 1.0),
@@ -424,10 +426,10 @@ fn material_params(materials: &MaterialStore, id: MaterialId) -> (DecalMaterialP
     if let Some(material) = materials.get::<PbrMaterial>(id) {
         let params = DecalMaterialParams {
             base_color: [
-                material.base_color.r,
-                material.base_color.g,
-                material.base_color.b,
-                material.base_color.a,
+                material.base_color.r(),
+                material.base_color.g(),
+                material.base_color.b(),
+                material.base_color.a(),
             ],
             metallic: material.metallic,
             roughness: material.roughness,
@@ -439,10 +441,10 @@ fn material_params(materials: &MaterialStore, id: MaterialId) -> (DecalMaterialP
     if let Some(material) = materials.get::<UnlitMaterial>(id) {
         let params = DecalMaterialParams {
             base_color: [
-                material.base_color.r,
-                material.base_color.g,
-                material.base_color.b,
-                material.base_color.a,
+                material.base_color.r(),
+                material.base_color.g(),
+                material.base_color.b(),
+                material.base_color.a(),
             ],
             metallic: 0.0,
             roughness: 0.5,

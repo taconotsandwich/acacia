@@ -121,7 +121,7 @@ fn pivot_from(settings: &SpriteSettings) -> Vec2 {
 }
 
 fn single_sprite(width: u32, height: u32, settings: &SpriteSettings) -> SpriteEmission {
-    let rect = Rect::from_min_max(Vec2::ZERO, Vec2::new(width as f32, height as f32));
+    let rect = acacia_core::engine::rect_between(Vec2::ZERO, Vec2::new(width as f32, height as f32));
     SpriteEmission {
         id_basis: "single".to_string(),
         name: "single".to_string(),
@@ -179,7 +179,8 @@ fn grid_sprites(width: u32, height: u32, settings: &SpriteSettings) -> Result<Ve
             let end_x = x
                 .checked_add(cell[0])
                 .ok_or(SpriteSliceError::GridArithmeticOverflow { context: "x endpoint" })?;
-            let rect = Rect::from_min_max(Vec2::new(x as f32, y as f32), Vec2::new(end_x as f32, end_y as f32));
+            let rect =
+                acacia_core::engine::rect_between(Vec2::new(x as f32, y as f32), Vec2::new(end_x as f32, end_y as f32));
             let name = format!("{prefix}_{row}_{col}");
             emissions.push(SpriteEmission {
                 id_basis: name.clone(),
@@ -263,7 +264,7 @@ fn emission_from_frame(frame: &FrameEntry, width: u32, height: u32) -> Result<Sp
             height,
         });
     }
-    let rect = Rect::from_min_max(
+    let rect = acacia_core::engine::rect_between(
         Vec2::new(frame.rect[0] as f32, frame.rect[1] as f32),
         Vec2::new(end_x as f32, end_y as f32),
     );
@@ -290,7 +291,7 @@ fn polygon_sprites(
     settings: &SpriteSettings,
 ) -> Result<Vec<SpriteEmission>, SpriteSliceError> {
     let polygon = &settings.polygon;
-    let rect = Rect::from_min_max(Vec2::ZERO, Vec2::new(width as f32, height as f32));
+    let rect = acacia_core::engine::rect_between(Vec2::ZERO, Vec2::new(width as f32, height as f32));
     let pivot = pivot_from(settings);
     let border = Some(settings.border);
 
@@ -493,7 +494,7 @@ fn automatic_sprites(
                 context: "automatic region y endpoint",
                 integer: "u32",
             })?;
-            let outer_rect = Rect::from_min_max(
+            let outer_rect = acacia_core::engine::rect_between(
                 Vec2::new(min[0] as f32, min[1] as f32),
                 Vec2::new(max_x as f32, max_y as f32),
             );

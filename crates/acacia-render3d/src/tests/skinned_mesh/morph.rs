@@ -1,5 +1,7 @@
 use super::super::tests::{morph_set, weight};
 use super::*;
+use acacia_core::Vector3;
+use acacia_core::engine::ToGlam;
 
 fn two_targets() -> Arc<MorphTargetSet> {
     morph_set(
@@ -51,16 +53,16 @@ fn level_targets_gather_each_source_vertex_delta_in_target_order() {
 fn one_target_bounds_are_its_scaled_delta_box_with_zero() {
     let targets = two_targets();
     let bounds = targets.delta_bounds(&[weight(0, 1.0)]).unwrap();
-    assert_eq!(bounds.min, Vec3::new(-0.5, -2.0, 0.0));
-    assert_eq!(bounds.max, Vec3::new(1.0, 1.0, 0.5));
+    assert_eq!(bounds.min(), Vector3::new(-0.5, -2.0, 0.0));
+    assert_eq!(bounds.max(), Vector3::new(1.0, 1.0, 0.5));
 
     let bounds = targets.delta_bounds(&[weight(0, -2.0)]).unwrap();
-    assert_eq!(bounds.min, Vec3::new(-2.0, -2.0, -1.0));
-    assert_eq!(bounds.max, Vec3::new(1.0, 4.0, 0.0));
+    assert_eq!(bounds.min(), Vector3::new(-2.0, -2.0, -1.0));
+    assert_eq!(bounds.max(), Vector3::new(1.0, 4.0, 0.0));
 
     let bounds = targets.delta_bounds(&[]).unwrap();
-    assert_eq!(bounds.min, Vec3::ZERO);
-    assert_eq!(bounds.max, Vec3::ZERO);
+    assert_eq!(bounds.min(), Vector3::ZERO);
+    assert_eq!(bounds.max(), Vector3::ZERO);
 }
 
 #[test]
@@ -68,8 +70,8 @@ fn several_targets_sum_their_weight_signed_extents() {
     let targets = two_targets();
     let weights = [weight(0, 0.5), weight(1, -1.0)];
     let bounds = targets.delta_bounds(&weights).unwrap();
-    assert_eq!(bounds.min, Vec3::new(-2.25, -1.0, -3.0));
-    assert_eq!(bounds.max, Vec3::new(0.5, 0.5, 1.25));
+    assert_eq!(bounds.min(), Vector3::new(-2.25, -1.0, -3.0));
+    assert_eq!(bounds.max(), Vector3::new(0.5, 0.5, 1.25));
 
     // Every weighted delta sum, per vertex, lies in the box.
     for vertex in 0..2 {
@@ -77,8 +79,8 @@ fn several_targets_sum_their_weight_signed_extents() {
             let delta = targets.target(active.target as usize).positions[vertex];
             sum + Vec3::from_array(delta) * active.weight
         });
-        assert!(sum.cmpge(bounds.min).all());
-        assert!(sum.cmple(bounds.max).all());
+        assert!(sum.cmpge(bounds.min().to_glam()).all());
+        assert!(sum.cmple(bounds.max().to_glam()).all());
     }
 }
 

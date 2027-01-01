@@ -1,4 +1,4 @@
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, Quaternion, Vector2, Vector3};
 use acacia_ecs::World;
 use acacia_node::{NodeComponentRegistry, NodeDimension, NodeFile, NodeLoadPolicy};
 use acacia_node::{NodeInstanceSource, ensure_node_runtime, node_dimension, stable_component_payload};
@@ -258,9 +258,9 @@ fn two_dimensional_world_placement_survives_parenting() {
         SpawnOptions {
             parent: Some(parent),
             placement: Some(SpawnPlacement::D2(NodePose2D::new(
-                glam::Vec2::new(120.0, 70.0),
+                Vector2::new(120.0, 70.0),
                 0.0,
-                glam::Vec2::ONE,
+                Vector2::ONE,
             ))),
             ..Default::default()
         },
@@ -291,9 +291,9 @@ fn two_dimensional_world_pose_survives_a_parent_flipped_on_y() {
         scale: [1.0, 1.0],
     };
     let placed = SpawnPlacement::D2(NodePose2D::new(
-        Vec2::from_array(pose.position),
+        Vector2::from_array(pose.position),
         pose.rotation,
-        Vec2::from_array(pose.scale),
+        Vector2::from_array(pose.scale),
     ));
     for (placement, keep_world_pose) in [(Some(placed), false), (None, true)] {
         let mut world = world();
@@ -352,9 +352,9 @@ fn two_dimensional_spawn_under_a_general_parent_is_a_transform_root() {
         scale: [1.0, 1.0],
     };
     let placed = SpawnPlacement::D2(NodePose2D::new(
-        glam::Vec2::from_array(pose.position),
+        Vector2::from_array(pose.position),
         pose.rotation,
-        glam::Vec2::from_array(pose.scale),
+        Vector2::from_array(pose.scale),
     ));
     for (placement, keep_world_pose) in [(Some(placed), false), (None, true)] {
         let mut world = world();
@@ -401,9 +401,9 @@ fn invalid_3d_placement_is_rejected_before_reserving_entities() {
             file,
             SpawnOptions {
                 placement: Some(SpawnPlacement::D3(NodePose3D::new(
-                    glam::Vec3::ZERO,
-                    glam::Quat::from_array(rotation),
-                    glam::Vec3::ONE,
+                    Vector3::ZERO,
+                    Quaternion::from_array(rotation),
+                    Vector3::ONE,
                 ))),
                 ..Default::default()
             },
@@ -465,9 +465,9 @@ fn three_dimensional_world_placement_survives_parenting() {
         SpawnOptions {
             parent: Some(parent),
             placement: Some(SpawnPlacement::D3(NodePose3D::new(
-                glam::Vec3::splat(20.0),
-                glam::Quat::IDENTITY,
-                glam::Vec3::ONE,
+                Vector3::splat(20.0),
+                Quaternion::IDENTITY,
+                Vector3::ONE,
             ))),
             ..Default::default()
         },
@@ -648,9 +648,9 @@ fn a_placed_three_dimensional_node_keeps_its_world_pose_under_its_parent() {
         SpawnOptions {
             parent: Some(parent),
             placement: Some(SpawnPlacement::D3(NodePose3D::new(
-                glam::Vec3::splat(20.0),
-                glam::Quat::IDENTITY,
-                glam::Vec3::ONE,
+                Vector3::splat(20.0),
+                Quaternion::IDENTITY,
+                Vector3::ONE,
             ))),
             ..Default::default()
         },

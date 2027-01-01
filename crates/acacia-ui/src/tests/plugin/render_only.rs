@@ -16,7 +16,7 @@ fn hud_width(app: &App, canvas: Entity) -> f32 {
     let hud = state
         .query_selector(&app.world, "#hud")
         .expect("the document has a HUD");
-    state.layout_rect(&app.world, hud).expect("the HUD is laid out").width
+    state.layout_rect(&app.world, hud).expect("the HUD is laid out").width()
 }
 
 #[test]

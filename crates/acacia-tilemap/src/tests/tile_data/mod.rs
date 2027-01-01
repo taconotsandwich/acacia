@@ -6,7 +6,7 @@ fn load(bytes: &[u8]) -> Result<TileData2D, AssetError> {
 }
 
 fn rect(x: i32, y: i32, w: i32, h: i32) -> RectInt {
-    RectInt::new(IVec2::new(x, y), IVec2::new(w, h))
+    RectInt::new(Vector2Int::new(x, y), Vector2Int::new(w, h))
 }
 
 #[test]

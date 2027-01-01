@@ -26,7 +26,7 @@ pub(crate) fn rect(world: &World, canvas: acacia_core::Entity, selector: &str) -
         node,
     )
     .unwrap();
-    [rect.x, rect.y, rect.width, rect.height]
+    [rect.x(), rect.y(), rect.width(), rect.height()]
 }
 
 /// The middle of a rect across.

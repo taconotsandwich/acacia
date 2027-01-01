@@ -154,10 +154,10 @@ fn pack_quat(v: Quat) -> FfiCurveValue {
 }
 fn pack_color(v: Color) -> FfiCurveValue {
     FfiCurveValue {
-        x: v.r,
-        y: v.g,
-        z: v.b,
-        w: v.a,
+        x: v.r(),
+        y: v.g(),
+        z: v.b(),
+        w: v.a(),
     }
 }
 
@@ -177,7 +177,7 @@ fn unpack_quat(v: FfiCurveValue) -> Quat {
     Quat::from_xyzw(v.x, v.y, v.z, v.w)
 }
 fn unpack_color(v: FfiCurveValue) -> Color {
-    Color::new(v.x, v.y, v.z, v.w)
+    acacia_core::engine::color(v.x, v.y, v.z, v.w)
 }
 
 /// The ease a raw key carries, if its flags say it has one.

@@ -25,7 +25,7 @@ fn a_stroke_width_is_a_non_negative_length() {
 fn a_stroke_colour_is_a_colour_or_currentcolor() {
     assert!(matches!(
         single_property(".x { -webkit-text-stroke-color: #ff0000; }"),
-        CssProperty::TextStrokeColor(ColorOrCurrent::Color(c)) if c.r == 1.0 && c.g == 0.0
+        CssProperty::TextStrokeColor(ColorOrCurrent::Color(c)) if c.r() == 1.0 && c.g() == 0.0
     ));
     assert!(matches!(
         single_property(".x { -webkit-text-stroke-color: currentcolor; }"),
@@ -38,7 +38,7 @@ fn a_stroke_colour_is_a_colour_or_currentcolor() {
 fn a_text_fill_colour_is_a_colour_or_currentcolor() {
     assert!(matches!(
         single_property(".x { -webkit-text-fill-color: #0000ff; }"),
-        CssProperty::TextFillColor(ColorOrCurrent::Color(c)) if c.r == 0.0 && c.b == 1.0
+        CssProperty::TextFillColor(ColorOrCurrent::Color(c)) if c.r() == 0.0 && c.b() == 1.0
     ));
     assert!(matches!(
         single_property(".x { -webkit-text-fill-color: currentcolor; }"),
@@ -68,7 +68,7 @@ fn the_stroke_shorthand_writes_both_longhands_in_either_order() {
         assert!(matches!(props[0], CssProperty::TextStrokeWidth(w) if w == 3.0));
         assert!(matches!(
             props[1],
-            CssProperty::TextStrokeColor(ColorOrCurrent::Color(c)) if c.r == 1.0
+            CssProperty::TextStrokeColor(ColorOrCurrent::Color(c)) if c.r() == 1.0
         ));
     }
 }
@@ -108,7 +108,7 @@ fn a_text_shadow_is_two_offsets_and_a_colour_on_either_side() {
                     y,
                     blur,
                     color: ColorOrCurrent::Color(color)
-                }) if x == 2.0 && y == -3.0 && blur == 0.0 && color.r == 1.0 && color.g == 0.0
+                }) if x == 2.0 && y == -3.0 && blur == 0.0 && color.r() == 1.0 && color.g() == 0.0
             ),
             "`text-shadow: {value}`"
         );
@@ -150,7 +150,7 @@ fn a_text_shadow_takes_a_blur_radius_after_its_offsets() {
                     y,
                     blur,
                     color: ColorOrCurrent::Color(color)
-                }) if x == 2.0 && y == -3.0 && blur == 4.0 && color.r == 1.0
+                }) if x == 2.0 && y == -3.0 && blur == 4.0 && color.r() == 1.0
             ),
             "`text-shadow: {value}`"
         );
@@ -199,7 +199,7 @@ fn box_shadow_follows_web_grammar_order_color_blur_and_calc() {
         let s = parsed[0];
         assert!(s.inset, "`{value}`");
         assert_eq!([s.offset_x, s.offset_y, s.blur_radius, s.spread_radius], [1.0, 2.0, 3.0, -1.0]);
-        assert!(matches!(s.color, ColorOrCurrent::Color(c) if (c.r - 1.0).abs() < 1e-4));
+        assert!(matches!(s.color, ColorOrCurrent::Color(c) if (c.r() - 1.0).abs() < 1e-4));
     }
 
     // `calc()` is accepted in all four length slots; negative `calc()` blur clamps to 0.

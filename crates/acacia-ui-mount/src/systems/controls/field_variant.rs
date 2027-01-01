@@ -114,11 +114,11 @@ pub fn search_clear_rect(
     {
         return None;
     }
-    let size = layout.height.min(24.0).min(layout.width).max(0.0);
-    Some(acacia_core::Rect {
-        x: layout.x + layout.width - size,
-        y: layout.y + (layout.height - size) * 0.5,
-        width: size,
-        height: size,
-    })
+    let size = layout.height().min(24.0).min(layout.width()).max(0.0);
+    Some(acacia_core::engine::rect(
+        layout.x() + layout.width() - size,
+        layout.y() + (layout.height() - size) * 0.5,
+        size,
+        size,
+    ))
 }

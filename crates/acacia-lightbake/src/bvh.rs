@@ -1,10 +1,9 @@
 //! A bounding volume hierarchy over the scene's triangles, built with the
 //! binned surface area heuristic and stored flat in depth-first order.
 
-use acacia_core::Aabb3D;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Aabb3D, Ray, Vector3};
 use glam::Vec3;
-
-use acacia_core::Ray;
 
 use crate::backend::Hit;
 use crate::scene::Triangle;
@@ -55,12 +54,11 @@ struct Item {
 }
 
 fn grow_bounds(bounds: &mut Aabb3D, min: Vec3, max: Vec3) {
-    bounds.min = bounds.min.min(min);
-    bounds.max = bounds.max.max(max);
+    *bounds = acacia_core::engine::aabb3d(bounds.min().to_glam().min(min), bounds.max().to_glam().max(max));
 }
 
 fn half_area(bounds: &Aabb3D) -> f32 {
-    let size = (bounds.max - bounds.min).max(Vec3::ZERO);
+    let size = (bounds.max() - bounds.min()).max(Vector3::ZERO);
     size.x * size.y + size.y * size.z + size.z * size.x
 }
 
@@ -103,7 +101,7 @@ impl Bvh {
     }
 
     pub(crate) fn closest_hit(&self, ray: &Ray, mut t_max: f32) -> Option<Hit> {
-        let inverse = ray.direction.recip();
+        let inverse = ray.direction().to_glam().recip();
         let mut best = None;
         let mut stack = [(0u32, 0.0f32); STACK_SIZE];
         let mut depth = 0;
@@ -128,8 +126,8 @@ impl Bvh {
             } else {
                 let left = node + 1;
                 let right = current.index as usize;
-                let left_t = slab(&self.nodes[left], ray.origin, inverse, t_max);
-                let right_t = slab(&self.nodes[right], ray.origin, inverse, t_max);
+                let left_t = slab(&self.nodes[left], ray.origin().to_glam(), inverse, t_max);
+                let right_t = slab(&self.nodes[right], ray.origin().to_glam(), inverse, t_max);
                 match (left_t, right_t) {
                     (Some(a), Some(b)) => {
                         let (near, far, far_t) = if a <= b { (left, right, b) } else { (right, left, a) };
@@ -165,7 +163,7 @@ impl Bvh {
     }
 
     pub(crate) fn occluded(&self, ray: &Ray, t_max: f32) -> bool {
-        let inverse = ray.direction.recip();
+        let inverse = ray.direction().to_glam().recip();
         let mut stack = [0u32; STACK_SIZE];
         let mut depth = 1;
         if !self.reaches_root(ray, inverse, t_max) {
@@ -186,7 +184,7 @@ impl Bvh {
                 continue;
             }
             for child in [node + 1, current.index as usize] {
-                if slab(&self.nodes[child], ray.origin, inverse, t_max).is_some() {
+                if slab(&self.nodes[child], ray.origin().to_glam(), inverse, t_max).is_some() {
                     stack[depth] = child as u32;
                     depth += 1;
                 }
@@ -198,7 +196,7 @@ impl Bvh {
     fn reaches_root(&self, ray: &Ray, inverse: Vec3, t_max: f32) -> bool {
         self.nodes
             .first()
-            .is_some_and(|root| slab(root, ray.origin, inverse, t_max).is_some())
+            .is_some_and(|root| slab(root, ray.origin().to_glam(), inverse, t_max).is_some())
     }
 
     fn leaf(&self, node: &Node) -> &[Prepared] {
@@ -220,8 +218,8 @@ impl Prepared {
     }
 
     fn intersect_with_cull(&self, ray: &Ray, t_max: f32, two_sided: bool) -> Option<(f32, f32, f32)> {
-        let p = ray.direction.cross(self.edge2);
-        let determinant = self.edge1.dot(p);
+        let p = ray.direction().cross(self.edge2.to_script());
+        let determinant = self.edge1.dot(p.to_glam());
         if two_sided {
             if determinant.abs() < 1e-12 {
                 return None;
@@ -230,13 +228,13 @@ impl Prepared {
             return None;
         }
         let inverse = 1.0 / determinant;
-        let s = ray.origin - self.v0;
-        let u = s.dot(p) * inverse;
+        let s = ray.origin().to_glam() - self.v0;
+        let u = s.dot(p.to_glam()) * inverse;
         if !(0.0..=1.0).contains(&u) {
             return None;
         }
         let q = s.cross(self.edge1);
-        let v = ray.direction.dot(q) * inverse;
+        let v = ray.direction().dot(q.to_script()) * inverse;
         if v < 0.0 || u + v > 1.0 {
             return None;
         }
@@ -262,8 +260,8 @@ fn build_node(nodes: &mut Vec<Node>, items: &mut [Item], first: usize, depth: u3
     }
     let index = nodes.len();
     nodes.push(Node {
-        min: bounds.min,
-        max: bounds.max,
+        min: bounds.min().to_glam(),
+        max: bounds.max().to_glam(),
         index: first as u32,
         count: items.len() as u32,
     });
@@ -285,7 +283,7 @@ fn split(items: &mut [Item], depth: u32) -> usize {
     for item in items.iter() {
         grow_bounds(&mut centroids, item.centroid, item.centroid);
     }
-    let extent = centroids.max - centroids.min;
+    let extent = centroids.max().to_glam() - centroids.min().to_glam();
     let axis = if extent.x >= extent.y && extent.x >= extent.z {
         0
     } else if extent.y >= extent.z {
@@ -295,7 +293,7 @@ fn split(items: &mut [Item], depth: u32) -> usize {
     };
     if depth < SAH_DEPTH
         && extent[axis] > 0.0
-        && let Some(middle) = sah_split(items, axis, centroids.min[axis], extent[axis])
+        && let Some(middle) = sah_split(items, axis, centroids.min().to_glam()[axis], extent[axis])
     {
         return middle;
     }
@@ -321,7 +319,7 @@ fn sah_split(items: &mut [Item], axis: usize, origin: f32, extent: f32) -> Optio
     let mut count = 0;
     for (i, (bounds, bin_count)) in bins.iter().enumerate() {
         if *bin_count > 0 {
-            grow_bounds(&mut grown, bounds.min, bounds.max);
+            grow_bounds(&mut grown, bounds.min().to_glam(), bounds.max().to_glam());
         }
         count += bin_count;
         left_count[i] = count;
@@ -333,7 +331,7 @@ fn sah_split(items: &mut [Item], axis: usize, origin: f32, extent: f32) -> Optio
     for i in (1..BINS).rev() {
         let (bounds, bin_count) = bins[i];
         if bin_count > 0 {
-            grow_bounds(&mut grown, bounds.min, bounds.max);
+            grow_bounds(&mut grown, bounds.min().to_glam(), bounds.max().to_glam());
         }
         count += bin_count;
         if count == 0 || left_count[i - 1] == 0 {

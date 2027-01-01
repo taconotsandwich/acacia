@@ -19,6 +19,12 @@ fn set_color(entity: FfiEntity, color: Color) -> StatusCode {
     acacia_tilemap2d_set_color(entity, Some(&color))
 }
 
+/// A color as C# memory may hold it, which no constructor made.
+fn raw_color(channels: [f32; 4]) -> Color {
+    // SAFETY: `Color` is four `f32` in order, and every bit pattern is one.
+    unsafe { core::mem::transmute(channels) }
+}
+
 /// The palette read into a buffer of `capacity` colors: the status, the
 /// length the export reported and the colors it copied.
 fn read_palette(entity: FfiEntity, capacity: usize) -> (StatusCode, i32, Vec<Color>) {
@@ -113,14 +119,14 @@ fn color_is_white_until_set_and_refuses_channels_out_of_range() {
         assert_eq!(color_of(entity), half);
         assert_eq!(live_tilemap(entity, Tilemap2D::color), half);
 
-        let bright = Color::new(0.0, 1.5, 0.0, 1.0);
+        let bright = raw_color([0.0, 1.5, 0.0, 1.0]);
         assert_eq!(set_color(entity, bright), StatusCode::InvalidArgument);
         assert_eq!(
             peek_last_error(),
             acacia_tilemap::TilemapTintError::ColorOutOfRange(bright).to_string()
         );
         assert_eq!(
-            set_color(entity, Color::new(f32::NAN, 0.0, 0.0, 1.0)),
+            set_color(entity, raw_color([f32::NAN, 0.0, 0.0, 1.0])),
             StatusCode::InvalidArgument
         );
         assert_eq!(color_of(entity), half);
@@ -199,7 +205,7 @@ fn set_tint_palette_refuses_what_the_tilemap_refuses() {
             acacia_tilemap::TilemapTintError::FirstColorNotWhite(Color::BLACK).to_string()
         );
         assert_eq!(
-            set_palette(entity, &[Color::WHITE, Color::new(0.0, 0.0, 0.0, 2.0)]),
+            set_palette(entity, &[Color::WHITE, raw_color([0.0, 0.0, 0.0, 2.0])]),
             StatusCode::InvalidArgument
         );
         // SAFETY: a null pointer with a nonzero length is refused before it is
@@ -258,7 +264,7 @@ fn deferred_tint_writes_read_back_and_land_at_the_flush() {
         assert_eq!(set_palette(entity, &palette), StatusCode::Ok);
         // Refusals still come at call time.
         assert_eq!(
-            set_color(entity, Color::new(2.0, 0.0, 0.0, 1.0)),
+            set_color(entity, raw_color([2.0, 0.0, 0.0, 1.0])),
             StatusCode::InvalidArgument
         );
         assert_eq!(set_palette(entity, &[Color::RED]), StatusCode::InvalidArgument);

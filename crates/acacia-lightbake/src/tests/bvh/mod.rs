@@ -1,3 +1,5 @@
+use acacia_core::Vector3;
+use acacia_core::engine::{ToGlam, ToScript};
 use glam::{Affine3A, Vec3};
 
 use super::*;
@@ -36,7 +38,7 @@ fn random_ray(rng: &mut Pcg32) -> (Ray, f32) {
     } else {
         rng.next_f32() * 20.0
     };
-    (Ray::new(origin, direction), t_max)
+    (Ray::new(origin.to_script(), direction.to_script()), t_max)
 }
 
 fn brute_force_closest(bvh: &Bvh, ray: &Ray, t_max: f32) -> Option<(f32, u32)> {
@@ -59,7 +61,8 @@ fn closest_hits_and_occlusion_match_brute_force() {
             // Every other ray aims at a triangle's centre, so it meets the soup.
             let triangles = scene.triangles();
             let [a, b, c] = triangles[rng.next_u32() as usize % triangles.len()].vertices;
-            ray.direction = ((a + b + c) / 3.0 - ray.origin).normalize_or(Vec3::X);
+            let direction = ((a + b + c) / 3.0 - ray.origin().to_glam()).normalize_or(Vec3::X);
+            ray = Ray::new(ray.origin(), direction.to_script());
             t_max = f32::INFINITY;
         }
         let expected = brute_force_closest(&bvh, &ray, t_max);
@@ -72,7 +75,10 @@ fn closest_hits_and_occlusion_match_brute_force() {
             let [a, b, c] = scene.triangles()[hit.triangle as usize].vertices;
             let on_triangle = a + (b - a) * hit.u + (c - a) * hit.v;
             let on_ray = ray.get_point(hit.t);
-            assert!(on_triangle.abs_diff_eq(on_ray, 1e-3), "{on_triangle} against {on_ray}");
+            assert!(
+                on_triangle.abs_diff_eq(on_ray.to_glam(), 1e-3),
+                "{on_triangle} against {on_ray}"
+            );
             hit_count += 1;
         }
     }
@@ -118,7 +124,7 @@ fn identical_triangles_that_no_plane_separates_still_trace() {
         .add_mesh(&positions, &indices, Affine3A::IDENTITY, material)
         .unwrap();
     let bvh = Bvh::build(scene.triangles());
-    let ray = Ray::new(Vec3::new(0.0, 0.0, 3.0), Vec3::NEG_Z);
+    let ray = Ray::new(Vector3::new(0.0, 0.0, 3.0), -Vector3::UNIT_Z);
 
     assert_eq!(bvh.closest_hit(&ray, f32::INFINITY).map(|hit| hit.t), Some(3.0));
     assert!(bvh.occluded(&ray, f32::INFINITY));
@@ -128,7 +134,7 @@ fn identical_triangles_that_no_plane_separates_still_trace() {
 #[test]
 fn an_empty_scene_hits_nothing() {
     let bvh = Bvh::build(&[]);
-    let ray = Ray::new(Vec3::ZERO, Vec3::X);
+    let ray = Ray::new(Vector3::ZERO, Vector3::UNIT_X);
 
     assert_eq!(bvh.closest_hit(&ray, f32::INFINITY), None);
     assert!(!bvh.occluded(&ray, f32::INFINITY));

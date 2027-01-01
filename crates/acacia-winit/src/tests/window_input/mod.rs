@@ -361,12 +361,7 @@ fn losing_focus_closes_the_composition_for_gameplay_too() {
     assert_eq!(adapted.last(), Some(&TextInputEvent::CompositionDisabled));
 }
 
-const CARET: Rect = Rect {
-    x: 120.0,
-    y: 48.0,
-    width: 2.0,
-    height: 18.0,
-};
+const CARET: Rect = Rect::new(120.0, 48.0, 2.0, 18.0);
 
 #[test]
 fn a_focused_text_window_opens_its_ime_at_the_candidate_rectangle() {

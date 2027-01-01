@@ -41,3 +41,9 @@ fn floats_round_down_and_integers_convert() {
 fn a_vector_that_is_not_finite_has_no_cell() {
     Vector2Int::floor_to_int(Vector2::new(f32::NAN, 0.0));
 }
+
+#[test]
+fn a_vector_prints_its_type_and_components() {
+    assert_eq!(Vector2Int::new(1, -2).to_string(), "Vector2Int(1, -2)");
+    assert_eq!(Vector3Int::new(1, -2, 3).to_string(), "Vector3Int(1, -2, 3)");
+}

@@ -6,10 +6,10 @@
 //! `tilemap3d` domain FFI contract: the export table names every
 //! `#[unsafe(no_mangle)]` item under `src`.
 
+use acacia_core::engine::ToGlam;
+use acacia_core::{AssetId, BoundsInt, Vector3Int};
 use std::path::Path;
 
-use acacia_core::AssetId;
-use acacia_core::BoundsInt;
 use acacia_ecs::World;
 use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_ffi_abi::Out;
@@ -140,11 +140,11 @@ fn cell_bounds(entity: FfiEntity) -> BoundsInt {
     let mut out = Slot::new([i32::MIN; 6]);
     assert_eq!(acacia_tilemap3d_get_cell_bounds(entity, out.out()), StatusCode::Ok);
     let [x, y, z, width, height, depth] = out.get();
-    BoundsInt::new(IVec3::new(x, y, z), IVec3::new(width, height, depth))
+    BoundsInt::new(Vector3Int::new(x, y, z), Vector3Int::new(width, height, depth))
 }
 
 fn bounds(position: [i32; 3], size: [i32; 3]) -> BoundsInt {
-    BoundsInt::new(IVec3::from_array(position), IVec3::from_array(size))
+    BoundsInt::new(Vector3Int::from_array(position), Vector3Int::from_array(size))
 }
 
 fn set_tile(entity: FfiEntity, cell: IVec3, tile_id: i32, turn: u8) -> StatusCode {
@@ -380,7 +380,7 @@ fn ffi_box_fill_and_used_cells_cover_the_box() {
             StatusCode::Ok
         );
         assert_eq!(count.get(), 6);
-        let mut every: Vec<IVec3> = area.cells().collect();
+        let mut every: Vec<IVec3> = area.cells().map(|cell| cell.to_glam()).collect();
         every.sort_by_key(|c| (c.x, c.y, c.z));
         assert_eq!(used_cells(entity, None), every);
 

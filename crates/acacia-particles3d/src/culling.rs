@@ -1,4 +1,5 @@
 use acacia_core::Frustum;
+use acacia_core::engine::ToScript;
 use acacia_ecs::WorldTransform3D;
 use acacia_render3d::Camera3D;
 use glam::Vec3;
@@ -38,6 +39,6 @@ pub(crate) fn emitter_lod_inputs_3d(view: Option<&CameraView3D>, center: Vec3, r
     };
     (
         Some((center - view.position).length()),
-        view.frustum.contains_sphere(center, radius),
+        view.frustum.contains_sphere(center.to_script(), radius),
     )
 }

@@ -40,9 +40,9 @@ public class RectIntTests
     }
 
     [Fact]
-    public void AllPositionsWithinIsXFastest()
+    public void CellsIsXFastest()
     {
-        Vector2Int[] cells = Rect(-1, -1, 3, 2).AllPositionsWithin.ToArray();
+        Vector2Int[] cells = Rect(-1, -1, 3, 2).Cells.ToArray();
         Assert.Equal(
             new[]
             {
@@ -86,7 +86,7 @@ public class RectIntTests
         Assert.True(r.IsEmpty);
         Assert.True(default(RectInt).IsEmpty);
         Assert.False(r.Contains(new Vector2Int(3, 3)));
-        Assert.Empty(r.AllPositionsWithin);
+        Assert.Empty(r.Cells);
     }
 
     [Fact]

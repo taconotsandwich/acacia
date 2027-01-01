@@ -269,10 +269,10 @@ pub fn window_rect(layout: Rect, (placement, layout_size): ([f32; 4], (f32, f32)
     let horizontal = placement[2] / layout_width;
     let vertical = placement[3] / layout_height;
     Some([
-        placement[0] + layout.x * horizontal,
-        placement[1] + layout.y * vertical,
-        layout.width * horizontal,
-        layout.height * vertical,
+        placement[0] + layout.x() * horizontal,
+        placement[1] + layout.y() * vertical,
+        layout.width() * horizontal,
+        layout.height() * vertical,
     ])
 }
 

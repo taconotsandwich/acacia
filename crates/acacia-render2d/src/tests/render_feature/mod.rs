@@ -1,5 +1,5 @@
 use acacia_app::{RenderLayerMask, SortLayer, SortOrder};
-use acacia_core::{AssetId, FilterMode, Rect};
+use acacia_core::{AssetId, FilterMode, Rect, Vector2};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{RenderLayers, World};
 use acacia_gpu::{RuntimeRenderTextureRegistry, TextureFormat};
@@ -24,7 +24,7 @@ fn loaded_atlas() -> Handle<TextureAtlas> {
         sprites: vec![AtlasSpriteEntry {
             name: "s".to_string(),
             sprite_id: AssetId::new(),
-            rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
+            rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(64.0)),
             pivot: Vec2::splat(0.5),
         }],
         sprites_by_name: {
@@ -48,7 +48,7 @@ fn loaded_atlas() -> Handle<TextureAtlas> {
 fn loaded_sprite(atlas: Handle<TextureAtlas>) -> Handle<Sprite> {
     let sprite = crate::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(64.0)),
         Vec2::splat(0.5),
         100.0,
     );
@@ -546,7 +546,7 @@ fn collect_and_cull_respect_sliced_tiled_sizes_and_filter_override() {
     let atlas = loaded_atlas(); // Linear atlas
     let mut inner = crate::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(64.0)),
         Vec2::splat(0.5),
         100.0,
     );
@@ -605,7 +605,7 @@ fn collect_sprites_packs_effective_sort_layer_for_simple_sliced_tiled_and_sortin
     let atlas = loaded_atlas();
     let mut inner = crate::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(64.0)),
         Vec2::splat(0.5),
         100.0,
     );

@@ -1,5 +1,6 @@
 use acacia_app::RenderLayerMask;
-use acacia_core::{Aabb3D, Color, Frustum, NodePose3D, TextureRef};
+use acacia_core::engine::ToGlam;
+use acacia_core::{Aabb3D, Color, Frustum, NodePose3D, Quaternion, TextureRef, Vector3};
 use acacia_ecs::Resource;
 use glam::{Mat4, Quat, Vec2, Vec3};
 
@@ -107,7 +108,7 @@ impl Gizmos3D {
 
     /// Push `pose` onto the transform stack and restore it when the guard drops.
     pub fn with_pose(&mut self, pose: NodePose3D) -> GizmoScope3D<'_, Self> {
-        GizmoScope3D::matrix(self, pose.to_mat4())
+        GizmoScope3D::matrix(self, pose.to_matrix().to_glam())
     }
 
     /// Push a 4x4 transform matrix onto the transform stack.
@@ -197,14 +198,28 @@ impl Gizmos3D {
     /// Draw an oriented wireframe 3D box at `pose` with full `size`.
     pub fn wire_box(&mut self, pose: NodePose3D, size: Vec3, color: Color) {
         self.emit_target(|ctx| {
-            tessellate::push_box_3d(ctx, pose.position, pose.rotation, size * pose.scale, false, color);
+            tessellate::push_box_3d(
+                ctx,
+                pose.position.to_glam(),
+                pose.rotation.to_glam(),
+                size * pose.scale.to_glam(),
+                false,
+                color,
+            );
         });
     }
 
     /// Draw an oriented filled 3D box at `pose` with full `size`.
     pub fn box_filled(&mut self, pose: NodePose3D, size: Vec3, color: Color) {
         self.emit_target(|ctx| {
-            tessellate::push_box_3d(ctx, pose.position, pose.rotation, size * pose.scale, true, color);
+            tessellate::push_box_3d(
+                ctx,
+                pose.position.to_glam(),
+                pose.rotation.to_glam(),
+                size * pose.scale.to_glam(),
+                true,
+                color,
+            );
         });
     }
 
@@ -214,8 +229,8 @@ impl Gizmos3D {
             return;
         }
         self.wire_box(
-            NodePose3D::new(bounds.center(), Quat::IDENTITY, Vec3::ONE),
-            bounds.size(),
+            NodePose3D::new(bounds.center(), Quaternion::IDENTITY, Vector3::ONE),
+            bounds.size().to_glam(),
             color,
         );
     }
@@ -233,14 +248,28 @@ impl Gizmos3D {
     /// Draw a wireframe 3D capsule aligned with `pose`'s local Y axis.
     pub fn capsule(&mut self, pose: NodePose3D, radius: f32, half_height: f32, color: Color) {
         self.emit_target(|ctx| {
-            tessellate::push_capsule_3d(ctx, pose.position, pose.rotation, radius, half_height, color)
+            tessellate::push_capsule_3d(
+                ctx,
+                pose.position.to_glam(),
+                pose.rotation.to_glam(),
+                radius,
+                half_height,
+                color,
+            )
         });
     }
 
     /// Draw a wireframe 3D cylinder aligned with `pose`'s local Y axis.
     pub fn cylinder(&mut self, pose: NodePose3D, radius: f32, half_height: f32, color: Color) {
         self.emit_target(|ctx| {
-            tessellate::push_cylinder_3d(ctx, pose.position, pose.rotation, radius, half_height, color)
+            tessellate::push_cylinder_3d(
+                ctx,
+                pose.position.to_glam(),
+                pose.rotation.to_glam(),
+                radius,
+                half_height,
+                color,
+            )
         });
     }
 
@@ -289,7 +318,7 @@ impl Gizmos3D {
 
     /// Draw RGB XYZ local axes arrows anchored at `pose`.
     pub fn axes(&mut self, pose: NodePose3D, size: f32) {
-        self.emit_target(|ctx| draw3d_primitive::axes(ctx, pose.position, pose.rotation, size));
+        self.emit_target(|ctx| draw3d_primitive::axes(ctx, pose.position.to_glam(), pose.rotation.to_glam(), size));
     }
 
     /// Draw indexed wireframe triangles from `vertices` and triangle `indices`.
@@ -319,7 +348,7 @@ impl Gizmos3D {
         if gizmo.is_empty() {
             return;
         }
-        let pose_mat = pose.to_mat4();
+        let pose_mat = pose.to_matrix().to_glam();
         self.recorder.emit(|batch, style, mat, _| {
             batch.extend_filtered(
                 &gizmo.batch,

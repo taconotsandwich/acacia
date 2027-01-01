@@ -31,7 +31,7 @@ use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, Importer,
     ImporterMetadata,
 };
-use acacia_core::{FilterMode, Rect, TextureColorSpace, TextureWrapMode};
+use acacia_core::{FilterMode, TextureColorSpace, TextureWrapMode};
 use acacia_import_support::sprite_settings::TextureCompression;
 use acacia_render2d::DEFAULT_PIXELS_PER_UNIT;
 use glam::Vec2;
@@ -168,7 +168,7 @@ impl Importer for SpriteAtlasImporter {
                 let cropped = crop_rgba_rect(rgba.as_raw(), w, h, [min[0], min[1], trim_w, trim_h]).map_err(|err| {
                     AssetRegistryError::Import(format!("failed to crop atlas source '{}': {err}", path.display()))
                 })?;
-                let trim_rect = Some(Rect::from_min_max(
+                let trim_rect = Some(acacia_core::engine::rect_between(
                     Vec2::new(min[0] as f32, min[1] as f32),
                     Vec2::new((max[0] + 1) as f32, (max[1] + 1) as f32),
                 ));

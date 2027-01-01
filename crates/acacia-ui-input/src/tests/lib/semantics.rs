@@ -20,7 +20,7 @@ fn focus_and_typed_text_are_reported_where_the_ordinary_paths_put_them() {
     let rect = canvas(&world, entity)
         .layout_rect(&world, input)
         .expect("the input is laid out");
-    let centre = [rect.x + rect.width / 2.0, rect.y + rect.height / 2.0];
+    let centre = [rect.x() + rect.width() / 2.0, rect.y() + rect.height() / 2.0];
     pointer_frame(&mut world, centre, &["LeftButton"]);
     type_frame(&mut world, centre, "hi");
 

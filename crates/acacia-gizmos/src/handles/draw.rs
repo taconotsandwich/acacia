@@ -1,4 +1,5 @@
-use acacia_core::{Aabb3D, Color, GizmoTool, NodePose3D, Rect, TransformSpace};
+use acacia_core::engine::ToScript;
+use acacia_core::{Aabb3D, Color, GizmoTool, NodePose3D, Rect, TransformSpace, Vector3};
 use glam::{Quat, Vec2, Vec3};
 
 use super::drag::{AXIS_SLIDER_LEN_PX, ROTATION_DISC_RADIUS_PX};
@@ -32,7 +33,7 @@ pub fn draw_position_handle(
     palette: &TransformGizmoPalette,
     visual: HandleVisual,
 ) {
-    let pose = NodePose3D::new(position, rotation.normalize(), Vec3::ONE);
+    let pose = NodePose3D::new(position.to_script(), rotation.normalize().to_script(), Vector3::ONE);
     let state = TransformGizmoState {
         tool: GizmoTool::Move,
         space: TransformSpace::Local,
@@ -55,7 +56,7 @@ pub fn draw_rotation_handle(
     palette: &TransformGizmoPalette,
     visual: HandleVisual,
 ) {
-    let pose = NodePose3D::new(position, rotation.normalize(), Vec3::ONE);
+    let pose = NodePose3D::new(position.to_script(), rotation.normalize().to_script(), Vector3::ONE);
     let state = TransformGizmoState {
         tool: GizmoTool::Rotate,
         space: TransformSpace::Local,
@@ -80,7 +81,11 @@ pub fn draw_scale_handle(
     palette: &TransformGizmoPalette,
     visual: HandleVisual,
 ) {
-    let pose = NodePose3D::new(position, rotation.normalize(), scale);
+    let pose = NodePose3D::new(
+        position.to_script(),
+        rotation.normalize().to_script(),
+        scale.to_script(),
+    );
     let state = TransformGizmoState {
         tool: GizmoTool::Scale,
         space: TransformSpace::Local,
@@ -188,8 +193,8 @@ pub fn draw_bounds_3d(
 ) {
     let base = color.unwrap_or(palette.rect_border);
     let center = bounds.center();
-    let min = bounds.min;
-    let max = bounds.max;
+    let min = bounds.min();
+    let max = bounds.max();
     let faces = [
         (0_u8, Vec3::new(min.x, center.y, center.z)),
         (1, Vec3::new(max.x, center.y, center.z)),

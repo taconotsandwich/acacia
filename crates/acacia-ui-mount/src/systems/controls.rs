@@ -72,7 +72,7 @@ pub(super) fn control_accent(style: &acacia_ui_style::ComputedStyle) -> [f32; 4]
     style
         .accent_color
         .authored()
-        .map_or(CONTROL_ACCENT, |color| [color.r, color.g, color.b, color.a])
+        .map_or(CONTROL_ACCENT, |color| [color.r(), color.g(), color.b(), color.a()])
 }
 /// Slider knob fill, a near-white handle that reads against the track.
 const CONTROL_KNOB: [f32; 4] = [0.95, 0.95, 0.97, 1.0];
@@ -462,18 +462,21 @@ pub fn append_control_parts(
         _ => {}
     }
     if let Some(ascending) = view.table_sort(idx) {
-        let color = paint_color([style.color.r, style.color.g, style.color.b, style.color.a], opacity);
+        let color = paint_color(
+            [style.color.r(), style.color.g(), style.color.b(), style.color.a()],
+            opacity,
+        );
         for step in 0..4 {
             let width = 1.0 + step as f32 * 2.0;
-            let y = layout.y
-                + layout.height * 0.5
+            let y = layout.y()
+                + layout.height() * 0.5
                 + if ascending {
                     step as f32 - 2.0
                 } else {
                     2.0 - step as f32
                 };
             geo.control_rects.push(fill_rect(
-                layout.x + layout.width - 9.0 - width * 0.5,
+                layout.x() + layout.width() - 9.0 - width * 0.5,
                 y,
                 width,
                 1.0,
@@ -482,18 +485,21 @@ pub fn append_control_parts(
         }
     }
     if let Some(expanded) = view.item_expanded(idx) {
-        let color = paint_color([style.color.r, style.color.g, style.color.b, style.color.a], opacity);
+        let color = paint_color(
+            [style.color.r(), style.color.g(), style.color.b(), style.color.a()],
+            opacity,
+        );
         geo.control_rects.push(fill_rect(
-            layout.x + 4.0,
-            layout.y + layout.height * 0.5 - 1.0,
+            layout.x() + 4.0,
+            layout.y() + layout.height() * 0.5 - 1.0,
             8.0,
             2.0,
             color,
         ));
         if !expanded {
             geo.control_rects.push(fill_rect(
-                layout.x + 7.0,
-                layout.y + layout.height * 0.5 - 4.0,
+                layout.x() + 7.0,
+                layout.y() + layout.height() * 0.5 - 4.0,
                 2.0,
                 8.0,
                 color,
@@ -506,14 +512,17 @@ pub fn append_control_parts(
         return;
     }
     if let Some(clear) = field_variant::search_clear_rect(view, idx, layout) {
-        let color = paint_color([style.color.r, style.color.g, style.color.b, style.color.a], opacity);
-        let size = clear.width * 0.4;
+        let color = paint_color(
+            [style.color.r(), style.color.g(), style.color.b(), style.color.a()],
+            opacity,
+        );
+        let size = clear.width() * 0.4;
         for position in 0..7 {
             let offset = (position as f32 / 6.0 - 0.5) * size;
             for direction in [-1.0, 1.0] {
                 geo.control_rects.push(fill_rect(
-                    clear.x + clear.width * 0.5 + offset - 1.0,
-                    clear.y + clear.height * 0.5 + offset * direction - 1.0,
+                    clear.x() + clear.width() * 0.5 + offset - 1.0,
+                    clear.y() + clear.height() * 0.5 + offset * direction - 1.0,
                     2.0,
                     2.0,
                     color,
@@ -546,14 +555,14 @@ pub fn append_control_parts(
                             .iter()
                             .min_by(|a, b| (a.top - top).abs().total_cmp(&(b.top - top).abs()))
                     })
-                    .map(|line| layout.y + line.y);
+                    .map(|line| layout.y() + line.y);
                 if let Some(baseline) = baseline {
                     geo.control_rect_baselines.insert(geo.control_rects.len(), baseline);
                 }
                 geo.control_rects.push(rect);
             };
             let color = style.color;
-            let alpha = if color.a > 0.0 { color.a } else { 1.0 };
+            let alpha = if color.a() > 0.0 { color.a() } else { 1.0 };
             // Selected text reads through a translucent fill drawn before the
             // glyphs. It shares the caret's line box rather than the shape's own
             // line tops, so highlight and caret stand in one place. While an
@@ -565,18 +574,18 @@ pub fn append_control_parts(
                 .style_component(idx)
                 .and_then(|s| s.selection_style)
                 .and_then(|selection| selection.background)
-                .map_or(SELECTION_FILL, |fill| [fill.r, fill.g, fill.b, fill.a]);
+                .map_or(SELECTION_FILL, |fill| [fill.r(), fill.g(), fill.b(), fill.a()]);
             if let Some(shaped) = shaped {
                 for rect in shaped.selection_rects(text_input.text, text_input.selection.clone()) {
                     push_text_rect(
                         fill_rect(
-                            text_origin_x(layout, style.text_align, shaped, rect.y) + rect.x,
-                            layout.y + rect.y,
-                            rect.width,
-                            rect.height,
+                            text_origin_x(layout, style.text_align, shaped, rect.y()) + rect.x(),
+                            layout.y() + rect.y(),
+                            rect.width(),
+                            rect.height(),
                             paint_color(highlight, opacity),
                         ),
-                        rect.y,
+                        rect.y(),
                         text_input.clip.as_ref(),
                     );
                 }
@@ -593,13 +602,13 @@ pub fn append_control_parts(
                 for rect in shaped.selection_rects(text_input.text, range) {
                     push_text_rect(
                         fill_rect(
-                            text_origin_x(layout, style.text_align, shaped, rect.y) + rect.x,
-                            layout.y + rect.y + rect.height - 2.0,
-                            rect.width.max(CARET_WIDTH),
+                            text_origin_x(layout, style.text_align, shaped, rect.y()) + rect.x(),
+                            layout.y() + rect.y() + rect.height() - 2.0,
+                            rect.width().max(CARET_WIDTH),
                             1.0,
-                            paint_color([color.r, color.g, color.b, alpha * 0.65], opacity),
+                            paint_color([color.r(), color.g(), color.b(), alpha * 0.65], opacity),
                         ),
-                        rect.y,
+                        rect.y(),
                         text_input.clip.as_ref(),
                     );
                 }
@@ -610,13 +619,13 @@ pub fn append_control_parts(
                 let caret = text_input_caret(&line, shaped, text_input.text, text_input.caret);
                 push_text_rect(
                     fill_rect(
-                        caret.x,
-                        caret.y,
-                        caret.width,
-                        caret.height,
-                        paint_color([color.r, color.g, color.b, alpha], opacity),
+                        caret.x(),
+                        caret.y(),
+                        caret.width(),
+                        caret.height(),
+                        paint_color([color.r(), color.g(), color.b(), alpha], opacity),
                     ),
-                    caret.y - layout.y,
+                    caret.y() - layout.y(),
                     None,
                 );
             }
@@ -634,7 +643,10 @@ fn clip_rect(mut rect: UIRectInstance, clip: Option<&Rect>) -> Option<UIRectInst
     let Some(clip) = clip else {
         return Some(rect);
     };
-    for (axis, [low, extent]) in [[clip.x, clip.width], [clip.y, clip.height]].into_iter().enumerate() {
+    for (axis, [low, extent]) in [[clip.x(), clip.width()], [clip.y(), clip.height()]]
+        .into_iter()
+        .enumerate()
+    {
         let (start, length) = (rect.position[axis], rect.size[axis]);
         let near = start.max(low);
         let far = (start + length).min(low + extent);

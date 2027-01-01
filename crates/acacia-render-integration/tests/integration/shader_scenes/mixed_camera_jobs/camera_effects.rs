@@ -8,7 +8,7 @@ use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
-use acacia_material::{MaterialStore, UnlitMaterial};
+use acacia_material::{Material, MaterialStore, PbrMaterial, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{AcaciaDepthOfFieldFeature, DepthOfFieldConfig};
 use acacia_render::{AcaciaRenderer, CameraRenderOverrides, CameraViewport, FrameTarget, RenderTargetSettings};
@@ -46,8 +46,8 @@ fn at_z2() -> WorldTransform3D {
         .to_world()
 }
 
-/// Spawn an unlit box of `material`, centred at `position`, `size` across.
-fn spawn_box(app: &mut App, material: UnlitMaterial, position: Vec3, size: Vec3) {
+/// Spawn a box of `material`, centred at `position`, `size` across.
+fn spawn_box(app: &mut App, material: impl Material, position: Vec3, size: Vec3) {
     let id = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(id, material);
     app.world.register_component::<MeshFilter>("MeshFilter");
@@ -305,9 +305,12 @@ fn a_camera3d_spreads_highlights_out_of_focus_into_the_shape_of_its_lens_blades(
     };
     let (mut app, target, camera3d) = composed_mixed_app(&gpu, false, &[], true, 1);
     look_at_z0_from_z2(&mut app, camera3d, 1.0);
-    // A blue point two pixels across, a hundred times as bright as white, in
-    // the middle of the view.
-    let highlight = UnlitMaterial::default().with_base_color(acacia_core::Color::new(0.0, 0.0, 100.0, 1.0));
+    // A blue point two pixels across, far brighter than white, in the middle
+    // of the view.
+    let highlight = PbrMaterial::default()
+        .with_base_color(acacia_core::Color::BLACK)
+        .with_emissive_color([0.0, 0.0, 1.0])
+        .with_emissive_strength(50_000.0);
     spawn_box(&mut app, highlight, Vec3::ZERO, Vec3::new(0.072, 0.072, 0.01));
     // A blur wider than a renderer's settings allow, a radius of 19 pixels,
     // so its shape spans enough of the view to read.

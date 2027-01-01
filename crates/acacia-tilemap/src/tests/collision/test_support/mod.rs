@@ -1,12 +1,13 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, BodyType, Entity, Rect, RectInt};
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, BodyType, Entity, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ecs::World;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_physics2d::{Collider2D, Rigidbody2D};
 use acacia_render2d::TextureAtlas;
-use glam::{IVec2, UVec2, Vec2};
+use glam::{UVec2, Vec2};
 
 use super::{TilemapColliderChild, TilemapColliderState};
 use crate::{
@@ -54,7 +55,7 @@ pub(super) fn loaded_tileset(tile_size: UVec2, defs: Vec<TileDef2D>) -> (Handle<
 
 pub(super) fn def_full() -> TileDef2D {
     TileDef2D {
-        sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+        sprite_rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
         anchor: None,
         collision: Some(TileCollision2D::Full),
         navigation: None,
@@ -69,7 +70,7 @@ pub(super) fn def_full() -> TileDef2D {
 
 pub(super) fn def_shape(points: Vec<Vec2>) -> TileDef2D {
     TileDef2D {
-        sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+        sprite_rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
         anchor: None,
         collision: Some(TileCollision2D::Shape(points)),
         navigation: None,
@@ -83,7 +84,7 @@ pub(super) fn def_shape(points: Vec<Vec2>) -> TileDef2D {
 }
 
 pub(super) fn def_no_collision() -> TileDef2D {
-    TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)))
+    TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)))
 }
 
 pub(super) fn make_static_body() -> Rigidbody2D {
@@ -101,7 +102,11 @@ pub(super) fn spawn_tilemap(
 
 /// Tilemap over `size` cells from cell `(0, 0)`.
 pub(super) fn tilemap_at_origin(size: UVec2, tiles: Vec<TileCell2D>, tileset: Handle<Tileset2D>) -> Tilemap2D {
-    tilemap_in(RectInt::new(IVec2::ZERO, size.as_ivec2()), tiles, tileset)
+    tilemap_in(
+        RectInt::new(Vector2Int::ZERO, size.as_ivec2().to_script()),
+        tiles,
+        tileset,
+    )
 }
 
 pub(super) fn tilemap_in(bounds: RectInt, tiles: Vec<TileCell2D>, tileset: Handle<Tileset2D>) -> Tilemap2D {

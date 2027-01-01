@@ -2,7 +2,8 @@
 //! through the PreRender systems that feed the instance table, and through
 //! the table's sync alone.
 
-use acacia_core::{Aabb3D, AssetId, Entity};
+use acacia_core::engine::ToScript;
+use acacia_core::{Aabb3D, AssetId, Entity, Vector3};
 use acacia_ecs::{ChangeReader, Component, ComponentTypeId, IntoSystem, System, World, WorldTransform3D};
 use acacia_gpu::{GpuBufferId, GpuTextureId};
 use acacia_loader::{AssetEvent, AssetServer, Handle};
@@ -62,7 +63,7 @@ fn frame(world: &mut World) {
 fn cube(min: f32, max: f32) -> Mesh {
     acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: vec![[min; 3], [max; 3]],
-        bounds: Aabb3D::new(Vec3::splat(min), Vec3::splat(max)),
+        bounds: Aabb3D::new(Vector3::splat(min), Vector3::splat(max)),
         ..Default::default()
     })
 }
@@ -482,7 +483,7 @@ fn with_level_reference() -> Handle<Mesh> {
     let handle = loading();
     let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: vec![[-1.0; 3], [1.0; 3]],
-        bounds: Aabb3D::new(Vec3::NEG_ONE, Vec3::ONE),
+        bounds: Aabb3D::new(Vec3::NEG_ONE.to_script(), Vector3::ONE),
         lods: vec![acacia_mesh::LodLevel {
             mesh: acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData::default()),
             screen_threshold: 0.25,

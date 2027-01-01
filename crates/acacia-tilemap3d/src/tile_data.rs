@@ -16,8 +16,8 @@
 //! else.
 
 use acacia_binary::typed_payload;
-use acacia_core::BoundsInt;
-use acacia_core::{Asset, Resource};
+use acacia_core::engine::ToScript;
+use acacia_core::{Asset, BoundsInt, Resource};
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use glam::IVec3;
@@ -109,7 +109,7 @@ impl TryFrom<RawTileData3D> for TileData3D {
     fn try_from(raw: RawTileData3D) -> Result<Self, Self::Error> {
         let min = IVec3::from_array(raw.bounds_min);
         let size = IVec3::from_array(raw.bounds_size);
-        let bounds = BoundsInt::try_new(min, size)
+        let bounds = BoundsInt::try_new(min.to_script(), size.to_script())
             .ok_or_else(|| decode_error(format!("cell bounds at {min} with size {size} are not representable")))?;
         let mut data = TileData3D::new();
         data.resize_bounds(bounds);
@@ -147,7 +147,7 @@ impl TryFrom<RawTileData3D> for TileData3D {
                     ))
                 })?;
                 let cell = checked_chunk_cell(key, local)
-                    .filter(|&cell| bounds.contains(cell))
+                    .filter(|&cell| bounds.contains(cell.to_script()))
                     .ok_or_else(|| {
                         decode_error(format!(
                             "chunk {key} cell {local} lies outside the cell bounds {bounds}"

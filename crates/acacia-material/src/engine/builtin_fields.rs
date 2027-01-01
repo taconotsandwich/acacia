@@ -96,10 +96,15 @@ impl FieldWords for [f32; 3] {
 
 impl FieldWords for Color {
     fn to_words(&self) -> [u32; 4] {
-        [self.r.to_bits(), self.g.to_bits(), self.b.to_bits(), self.a.to_bits()]
+        [
+            self.r().to_bits(),
+            self.g().to_bits(),
+            self.b().to_bits(),
+            self.a().to_bits(),
+        ]
     }
     fn from_words(words: [u32; 4]) -> Self {
-        Color::new(
+        acacia_core::engine::color(
             f32::from_bits(words[0]),
             f32::from_bits(words[1]),
             f32::from_bits(words[2]),

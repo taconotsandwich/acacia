@@ -686,11 +686,13 @@ fn inspector_checkbox_renders_as_canonical_theme_widget() {
     fields::scroll(&mut app, entity, index as f32 * 26.0);
     let toggle = fields::element(&app, entity, &rows[index], "field-toggle");
 
-    let bg_color = |color: acacia_editor_theme::Rgba8| acacia_core::Color {
-        r: f32::from(color.red) / 255.0,
-        g: f32::from(color.green) / 255.0,
-        b: f32::from(color.blue) / 255.0,
-        a: f32::from(color.alpha) / 255.0,
+    let bg_color = |color: acacia_editor_theme::Rgba8| {
+        acacia_core::Color::new(
+            f32::from(color.red) / 255.0,
+            f32::from(color.green) / 255.0,
+            f32::from(color.blue) / 255.0,
+            f32::from(color.alpha) / 255.0,
+        )
     };
 
     // Unchecked state: 14x14 inset surface, no ::before dot and no ::after checkmark.

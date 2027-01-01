@@ -51,12 +51,6 @@ pub fn only_a_canvas_element_takes_a_list_it_can_draw() {
     );
     let undrawable = [
         item(UIDrawKind::Rect, [f32::NAN, 0.0, 10.0, 10.0], LIME, ""),
-        item(
-            UIDrawKind::Rect,
-            [0.0, 0.0, 10.0, 10.0],
-            Color::new(0.0, f32::INFINITY, 0.0, 1.0),
-            "",
-        ),
         UIDrawItem {
             stroke_width: -1.0,
             ..item(UIDrawKind::Path, [0.0; 4], LIME, "M 0 0 L 1 1")

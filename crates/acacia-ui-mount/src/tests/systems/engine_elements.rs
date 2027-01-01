@@ -90,10 +90,10 @@ fn the_panes_of_a_split_keep_their_share_in_their_style_attribute() {
     assert!(style(second).contains("order: 1"), "{}", style(second));
     let first_rect = state.layout_rect(&world, first).unwrap();
     let second_rect = state.layout_rect(&world, second).unwrap();
-    assert_eq!(first_rect.width, 50.0, "a quarter of the 200 px the gap leaves");
-    assert_eq!(second_rect.width, 150.0);
+    assert_eq!(first_rect.width(), 50.0, "a quarter of the 200 px the gap leaves");
+    assert_eq!(second_rect.width(), 150.0);
     assert_eq!(
-        second_rect.x - first_rect.x - first_rect.width,
+        second_rect.x() - first_rect.x() - first_rect.width(),
         6.0,
         "the handle's width"
     );

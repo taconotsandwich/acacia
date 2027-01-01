@@ -23,7 +23,7 @@ fn hung_tree() -> (LayoutTree, [taffy::NodeId; 3]) {
 
 fn box_of(tree: &LayoutTree, node: taffy::NodeId) -> [f32; 4] {
     let rect = tree.layout(node);
-    [rect.x, rect.y, rect.width, rect.height]
+    [rect.x(), rect.y(), rect.width(), rect.height()]
 }
 
 #[test]

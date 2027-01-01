@@ -210,7 +210,7 @@ fn a_field_in_a_mounted_canvas_takes_focus_and_the_keys() {
         .flatten()
         .expect("a focused field says where the platform composes");
     assert!(
-        (92.0..212.0).contains(&area.x) && (72.0..92.0).contains(&area.y),
+        (92.0..212.0).contains(&area.x()) && (72.0..92.0).contains(&area.y()),
         "the caret is in the field at (92, 72) on the window: {area:?}"
     );
 }
@@ -261,7 +261,7 @@ fn a_mount_host_resolves_its_hover_style_over_the_mounted_canvas() {
         let state = canvas(&world, host);
         let panel = state.query_selector(&world, "#panel").unwrap();
         let color = state.style(&world, panel).background_color;
-        assert_eq!([color.r, color.g, color.b, color.a], [1.0, 0.0, 0.0, 1.0]);
+        assert_eq!([color.r(), color.g(), color.b(), color.a()], [1.0, 0.0, 0.0, 1.0]);
     }
 
     pointer(&mut world, PAST_PANEL, &[]);
@@ -269,7 +269,7 @@ fn a_mount_host_resolves_its_hover_style_over_the_mounted_canvas() {
     assert_hovered(&world, host, "#panel", false);
     let state = canvas(&world, host);
     let panel = state.query_selector(&world, "#panel").unwrap();
-    assert_eq!(state.style(&world, panel).background_color.a, 0.0);
+    assert_eq!(state.style(&world, panel).background_color.a(), 0.0);
 }
 
 #[test]

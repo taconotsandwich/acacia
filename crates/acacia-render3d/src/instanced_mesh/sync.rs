@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
-use acacia_core::{Aabb3D, AssetId, Entity};
+use acacia_core::{AssetId, Entity};
 use acacia_ecs::world::ComponentHook;
 use acacia_ecs::{
     Active, Added, ChangeReader, ComponentTypeId, Deactivated, IncludeInactive, Resource, World, WorldTransform3D,
@@ -358,9 +358,9 @@ fn sync_one(
     }
 
     let batch_bounds = if batch_min.is_finite() && batch_max.is_finite() {
-        Aabb3D::new(batch_min, batch_max)
+        acacia_core::engine::aabb3d(batch_min, batch_max)
     } else {
-        Aabb3D::new(Vec3::ZERO, Vec3::ZERO)
+        acacia_core::engine::aabb3d(Vec3::ZERO, Vec3::ZERO)
     };
 
     let batch = StaticInstanceBatch {

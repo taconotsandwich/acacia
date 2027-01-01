@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
-use acacia_core::{Asset, AssetId, Rect, ShaderBackend};
+use acacia_core::{Asset, AssetId, Rect, ShaderBackend, Vector2};
 use acacia_ecs::RenderLayers;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::World;
@@ -99,7 +99,7 @@ fn make_sprite(atlas_id: AssetId, tex: GpuTextureId) -> Handle<Sprite> {
         AssetId::new(),
         crate::engine::sprite_from_atlas(
             atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(4.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(4.0)),
             Vec2::splat(0.5),
             1.0,
         ),
@@ -496,7 +496,7 @@ fn sliced_nine_patch_preserves_corners_stretches_center_and_mirrors_on_flip() {
     let atlas = filter_mode::upload_rgba8_atlas(&gpu, &mut textures, 3, 3, &texels, acacia_core::FilterMode::Nearest);
     let mut inner = crate::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(3.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(3.0)),
         Vec2::splat(0.5),
         1.0,
     );
@@ -616,7 +616,7 @@ fn polygon_sprite_mesh_draws_silhouette_flips_interleaves_sort_order_and_caches_
         // covers upper-left half of the 8x8 sprite, leaving bottom-right half empty.
         let mut poly_inner = crate::engine::sprite_from_atlas(
             poly_atlas.clone(),
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(8.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(8.0)),
             Vec2::splat(0.5),
             1.0,
         );
@@ -630,7 +630,7 @@ fn polygon_sprite_mesh_draws_silhouette_flips_interleaves_sort_order_and_caches_
             AssetId::new(),
             crate::engine::sprite_from_atlas(
                 quad_atlas,
-                Rect::from_min_max(Vec2::ZERO, Vec2::splat(4.0)),
+                Rect::from_min_max(Vector2::ZERO, Vector2::splat(4.0)),
                 Vec2::splat(0.5),
                 1.0,
             ),
@@ -838,7 +838,7 @@ fn lit_polygon_sprite_writes_color_and_normal_mrt_targets() {
     );
     let mut inner = crate::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(8.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(8.0)),
         Vec2::splat(0.5),
         1.0,
     );

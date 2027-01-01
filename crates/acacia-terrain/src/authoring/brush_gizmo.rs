@@ -91,7 +91,11 @@ pub trait GizmoSink {
 #[cfg(feature = "render-3d")]
 impl GizmoSink for acacia_gizmos::Gizmos3D {
     fn line(&mut self, p0: Vec3, p1: Vec3, color: [f32; 4]) {
-        self.line(p0, p1, acacia_core::Color::new(color[0], color[1], color[2], color[3]));
+        self.line(
+            p0,
+            p1,
+            acacia_core::engine::color(color[0], color[1], color[2], color[3]),
+        );
     }
 }
 

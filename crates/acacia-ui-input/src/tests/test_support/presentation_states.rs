@@ -34,7 +34,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     pointer_frame(&mut world, [100.0, 12.0], &[]);
     let styles = canvas(&world, entity);
     assert!(
-        styles.style(&world, slider).color.b > 0.99,
+        styles.style(&world, slider).color.b() > 0.99,
         "a control the pointer focused holds the focus without advertising it"
     );
     assert!(

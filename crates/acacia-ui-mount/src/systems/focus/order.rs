@@ -343,15 +343,15 @@ fn spatial(
 /// What `there` costs to reach from `here` going `step`'s way, or `None` where
 /// it is not that way at all.
 fn score(step: UIFocusDirection, here: &Rect, there: &Rect) -> Option<f32> {
-    let here_middle = [here.x + here.width / 2.0, here.y + here.height / 2.0];
-    let there_middle = [there.x + there.width / 2.0, there.y + there.height / 2.0];
+    let here_middle = [here.x() + here.width() / 2.0, here.y() + here.height() / 2.0];
+    let there_middle = [there.x() + there.width() / 2.0, there.y() + there.height() / 2.0];
     let sideways = (there_middle[0] - here_middle[0]).abs();
     let upright = (there_middle[1] - here_middle[1]).abs();
     let (along, across) = match step {
-        UIFocusDirection::Left => (here.x - (there.x + there.width), upright),
-        UIFocusDirection::Right => (there.x - (here.x + here.width), upright),
-        UIFocusDirection::Up => (here.y - (there.y + there.height), sideways),
-        UIFocusDirection::Down => (there.y - (here.y + here.height), sideways),
+        UIFocusDirection::Left => (here.x() - (there.x() + there.width()), upright),
+        UIFocusDirection::Right => (there.x() - (here.x() + here.width()), upright),
+        UIFocusDirection::Up => (here.y() - (there.y() + there.height()), sideways),
+        UIFocusDirection::Down => (there.y() - (here.y() + here.height()), sideways),
         UIFocusDirection::Next | UIFocusDirection::Previous => return None,
     };
     (along >= 0.0).then_some(along + ACROSS_WEIGHT * across)

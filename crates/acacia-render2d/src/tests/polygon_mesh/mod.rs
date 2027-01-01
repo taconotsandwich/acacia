@@ -1,4 +1,4 @@
-use acacia_core::{AssetId, Rect};
+use acacia_core::{AssetId, Rect, Vector2};
 use acacia_loader::Handle;
 use glam::Vec2;
 
@@ -10,7 +10,7 @@ use super::*;
 fn base_sprite_with_mesh(mesh: Option<SpriteMesh>) -> Sprite {
     let mut s = crate::engine::sprite_from_atlas(
         Handle::<TextureAtlas>::new(AssetId::new()),
-        Rect::from_min_max(Vec2::new(10.0, 20.0), Vec2::new(20.0, 40.0)),
+        Rect::from_min_max(Vector2::new(10.0, 20.0), Vector2::new(20.0, 40.0)),
         Vec2::splat(0.5),
         10.0,
     );
@@ -67,7 +67,7 @@ fn valid_sprite_mesh_rejects_empty_mismatched_oob_and_non_finite_meshes() {
 
 #[test]
 fn build_polygon_vertices_maps_top_down_pixels_to_world_y_up_quad_space() {
-    let rect = Rect::from_min_max(Vec2::new(10.0, 20.0), Vec2::new(20.0, 40.0));
+    let rect = Rect::from_min_max(Vector2::new(10.0, 20.0), Vector2::new(20.0, 40.0));
     let mesh = SpriteMesh {
         vertices: vec![
             Vec2::new(10.0, 20.0), // top-left pixel

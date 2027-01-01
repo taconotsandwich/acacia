@@ -65,13 +65,17 @@ fn decode_cookie(cookie: &FfiTextureRef) -> Result<TextureRef, RecordError> {
     texture_ref_from_wire(cookie.kind, cookie.handle, asset_id_from_bytes(cookie.asset_id)).map_err(RecordError::Cookie)
 }
 
+fn decode_color(r: f32, g: f32, b: f32) -> Result<Color, Light2DError> {
+    Color::try_new(r, g, b, 1.0).ok_or(Light2DError::ColorOutOfRange)
+}
+
 fn decode_point(data: &FfiPointLight2D) -> Result<PointLight2D, RecordError> {
     if data.casts_shadows > 1 {
         return Err(RecordError::Undefined("2D light casts_shadows must be 0 or 1"));
     }
     let cookie = decode_cookie(&data.cookie)?;
     Ok(PointLight2D::default()
-        .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
+        .with_color(decode_color(data.color_r, data.color_g, data.color_b)?)?
         .with_intensity(data.intensity)?
         .with_radius(data.radius)?
         .with_falloff(data.falloff)?
@@ -87,9 +91,9 @@ fn decode_point(data: &FfiPointLight2D) -> Result<PointLight2D, RecordError> {
 pub(crate) fn encode_point(light: &PointLight2D) -> FfiPointLight2D {
     let color = light.color();
     FfiPointLight2D {
-        color_r: color.r,
-        color_g: color.g,
-        color_b: color.b,
+        color_r: color.r(),
+        color_g: color.g(),
+        color_b: color.b(),
         intensity: light.intensity(),
         radius: light.radius(),
         falloff: light.falloff(),
@@ -109,7 +113,7 @@ fn decode_spot(data: &FfiSpotLight2D) -> Result<SpotLight2D, RecordError> {
     }
     let cookie = decode_cookie(&data.cookie)?;
     Ok(SpotLight2D::default()
-        .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
+        .with_color(decode_color(data.color_r, data.color_g, data.color_b)?)?
         .with_intensity(data.intensity)?
         .with_radius(data.radius)?
         .with_falloff(data.falloff)?
@@ -128,9 +132,9 @@ fn decode_spot(data: &FfiSpotLight2D) -> Result<SpotLight2D, RecordError> {
 pub(crate) fn encode_spot(light: &SpotLight2D) -> FfiSpotLight2D {
     let color = light.color();
     FfiSpotLight2D {
-        color_r: color.r,
-        color_g: color.g,
-        color_b: color.b,
+        color_r: color.r(),
+        color_g: color.g(),
+        color_b: color.b(),
         intensity: light.intensity(),
         radius: light.radius(),
         falloff: light.falloff(),
@@ -148,7 +152,7 @@ pub(crate) fn encode_spot(light: &SpotLight2D) -> FfiSpotLight2D {
 
 fn decode_directional(data: &FfiDirectionalLight2D) -> Result<DirectionalLight2D, RecordError> {
     Ok(DirectionalLight2D::default()
-        .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
+        .with_color(decode_color(data.color_r, data.color_g, data.color_b)?)?
         .with_intensity(data.intensity)?
         .with_direction(Vec2::new(data.direction_x, data.direction_y))?
         .with_target_sort_layers(acacia_light2d::engine::bitset_to_sort_layers(data.target_sort_layers)))
@@ -158,9 +162,9 @@ pub(crate) fn encode_directional(light: &DirectionalLight2D) -> FfiDirectionalLi
     let color = light.color();
     let direction = light.direction();
     FfiDirectionalLight2D {
-        color_r: color.r,
-        color_g: color.g,
-        color_b: color.b,
+        color_r: color.r(),
+        color_g: color.g(),
+        color_b: color.b(),
         intensity: light.intensity(),
         direction_x: direction.x,
         direction_y: direction.y,
@@ -170,7 +174,7 @@ pub(crate) fn encode_directional(light: &DirectionalLight2D) -> FfiDirectionalLi
 
 fn decode_ambient(data: &FfiAmbientLight) -> Result<AmbientLight, RecordError> {
     Ok(AmbientLight::default()
-        .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
+        .with_color(decode_color(data.color_r, data.color_g, data.color_b)?)?
         .with_intensity(data.intensity)?
         .with_target_sort_layers(acacia_light2d::engine::bitset_to_sort_layers(data.target_sort_layers)))
 }
@@ -178,9 +182,9 @@ fn decode_ambient(data: &FfiAmbientLight) -> Result<AmbientLight, RecordError> {
 pub(crate) fn encode_ambient(light: &AmbientLight) -> FfiAmbientLight {
     let color = light.color();
     FfiAmbientLight {
-        color_r: color.r,
-        color_g: color.g,
-        color_b: color.b,
+        color_r: color.r(),
+        color_g: color.g(),
+        color_b: color.b(),
         intensity: light.intensity(),
         target_sort_layers: acacia_light2d::engine::sort_layers_to_bitset(light.target_sort_layers()),
     }

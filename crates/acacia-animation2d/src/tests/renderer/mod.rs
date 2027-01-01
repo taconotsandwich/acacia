@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use acacia_api_desc::{ComponentDimension, RoleScope};
 use acacia_app::{App, MinimalPlugins, SortLayer, SortOrder};
-use acacia_core::{Asset, AssetId, Color, NodePose2D, Rect, SkinInfluence, SkinInfluences};
+use acacia_core::{Asset, AssetId, Color, NodePose2D, Rect, SkinInfluence, SkinInfluences, Vector2};
 use acacia_ecs::{Transform2D, World, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_node::{NodeComponent, NodeComponentRegistry};
@@ -19,8 +19,8 @@ use crate::AnimationPlugin2D;
 use crate::renderer::compute_convex_hull_2d;
 use crate::renderer::{
     SKELETON2D_DRAW_CONTRIBUTOR_ID, SkeletonPreparedFrame2D, SkeletonRenderPlugin2D, SkeletonRenderer,
-    SkeletonRendererError, SkeletonShadowCaster, SlotTintOverride2D, blend_state_for_slot_mode,
-    prepare_skeleton_frame_2d, skeleton_shader_defines,
+    SkeletonShadowCaster, SlotTintOverride2D, blend_state_for_slot_mode, prepare_skeleton_frame_2d,
+    skeleton_shader_defines,
 };
 use crate::skeletal_animator::Animator2D;
 use crate::skeleton::{
@@ -103,7 +103,7 @@ fn build_multi_slot_test_skeleton(
             name: "tip".into(),
             parent: Some(0),
             length: 4.0,
-            setup: BonePose2D::new(NodePose2D::new(Vec2::new(4.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+            setup: BonePose2D::new(NodePose2D::new(Vector2::new(4.0, 0.0), 0.0, Vector2::ONE), Vec2::ZERO),
             inherit: BoneInheritMode::Normal,
             skin_required: false,
         },
@@ -278,15 +278,6 @@ fn renderer_and_shadow_caster_descriptors_round_trip_authored_fields() {
     let encoded = authored.encode_component();
     let decoded = crate::renderer::component::decode_validated_skeleton_renderer(&encoded).unwrap();
     assert_eq!(decoded, authored);
-
-    assert_eq!(
-        SkeletonRenderer::new().set_color(Color::new(1.5, 0.0, 0.0, 1.0)),
-        Err(SkeletonRendererError::ColorOutOfRange)
-    );
-    assert_eq!(
-        SkeletonRenderer::new().set_fill(Color::new(f32::NAN, 0.0, 0.0, 0.0)),
-        Err(SkeletonRendererError::NonFiniteColor)
-    );
 
     let shadow = SkeletonShadowCaster::from_slot("shadow_box");
     let shadow_decoded = SkeletonShadowCaster::decode_component(&shadow.encode_component()).unwrap();

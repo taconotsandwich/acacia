@@ -222,10 +222,10 @@ impl<'a> NetWriter<'a> {
 
     /// Writes a color as four f32s, R, G, B then A.
     pub fn write_color(&mut self, value: Color) {
-        self.write_f32(value.r);
-        self.write_f32(value.g);
-        self.write_f32(value.b);
-        self.write_f32(value.a);
+        self.write_f32(value.r());
+        self.write_f32(value.g());
+        self.write_f32(value.b());
+        self.write_f32(value.a());
     }
 }
 
@@ -415,12 +415,8 @@ impl<'a> NetReader<'a> {
 
     /// Reads a color from four f32s, R, G, B then A.
     pub fn read_color(&mut self) -> Result<Color, NetError> {
-        Ok(Color::new(
-            self.read_f32()?,
-            self.read_f32()?,
-            self.read_f32()?,
-            self.read_f32()?,
-        ))
+        Color::try_new(self.read_f32()?, self.read_f32()?, self.read_f32()?, self.read_f32()?)
+            .ok_or_else(|| NetError::Codec("a color's channels lie in 0..=1".into()))
     }
 }
 

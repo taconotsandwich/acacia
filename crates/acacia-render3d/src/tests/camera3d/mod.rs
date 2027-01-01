@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector3;
 use acacia_render::camera::{CameraViewportPixels, CurrentRenderCameraOutput};
 use glam::Vec4;
 
@@ -175,7 +176,7 @@ fn frustum_contains_sphere_inside() {
     let transform = identity_transform();
     let frustum = cam.frustum(&transform);
     // Sphere at +5 Z (in front of the camera) should be visible
-    assert!(frustum.contains_sphere(Vec3::new(0.0, 0.0, 5.0), 1.0));
+    assert!(frustum.contains_sphere(Vector3::new(0.0, 0.0, 5.0), 1.0));
 }
 
 #[test]
@@ -184,7 +185,7 @@ fn frustum_rejects_sphere_behind() {
     let transform = identity_transform();
     let frustum = cam.frustum(&transform);
     // Sphere behind the camera at -100 Z should be rejected
-    assert!(!frustum.contains_sphere(Vec3::new(0.0, 0.0, -100.0), 1.0));
+    assert!(!frustum.contains_sphere(Vector3::new(0.0, 0.0, -100.0), 1.0));
 }
 
 #[test]
@@ -193,7 +194,7 @@ fn frustum_rejects_sphere_far_left() {
     let transform = identity_transform();
     let frustum = cam.frustum(&transform);
     // Sphere far to the left
-    assert!(!frustum.contains_sphere(Vec3::new(-1000.0, 0.0, -5.0), 1.0));
+    assert!(!frustum.contains_sphere(Vector3::new(-1000.0, 0.0, -5.0), 1.0));
 }
 
 #[test]
@@ -202,7 +203,7 @@ fn frustum_contains_sphere_on_edge() {
     let transform = identity_transform();
     let frustum = cam.frustum(&transform);
     // Sphere exactly on the near plane (conservative: should include)
-    assert!(frustum.contains_sphere(Vec3::new(0.0, 0.0, -0.1), 0.5));
+    assert!(frustum.contains_sphere(Vector3::new(0.0, 0.0, -0.1), 0.5));
 }
 
 #[test]
@@ -211,7 +212,7 @@ fn frustum_rejects_sphere_beyond_far() {
     let transform = identity_transform();
     let frustum = cam.frustum(&transform);
     // Sphere beyond far plane
-    assert!(!frustum.contains_sphere(Vec3::new(0.0, 0.0, -200.0), 1.0));
+    assert!(!frustum.contains_sphere(Vector3::new(0.0, 0.0, -200.0), 1.0));
 }
 
 #[test]
@@ -234,30 +235,30 @@ fn camera3d_frustum_clips_at_exact_near_and_far_planes_for_both_projections() {
             ..Default::default()
         };
         let frustum = cam.frustum(&identity_transform());
-        let near_dist = frustum.planes[4].signed_distance(Vec3::new(0.0, 0.0, 2.0));
+        let near_dist = frustum.near().signed_distance(Vector3::new(0.0, 0.0, 2.0));
         assert!(
             near_dist.abs() < 1.0e-5,
             "{projection:?}: point on near plane had distance {near_dist}"
         );
-        let far_dist = frustum.planes[5].signed_distance(Vec3::new(0.0, 0.0, 20.0));
+        let far_dist = frustum.far().signed_distance(Vector3::new(0.0, 0.0, 20.0));
         assert!(
             far_dist.abs() < 1.0e-5,
             "{projection:?}: point on far plane had distance {far_dist}"
         );
         assert!(
-            !frustum.contains_sphere(Vec3::new(0.0, 0.0, 1.5), 0.1),
+            !frustum.contains_sphere(Vector3::new(0.0, 0.0, 1.5), 0.1),
             "{projection:?}: point between camera and near plane must be culled"
         );
         assert!(
-            frustum.contains_sphere(Vec3::new(0.0, 0.0, 2.1), 0.05),
+            frustum.contains_sphere(Vector3::new(0.0, 0.0, 2.1), 0.05),
             "{projection:?}: point just inside near plane must be kept"
         );
         assert!(
-            frustum.contains_sphere(Vec3::new(0.0, 0.0, 19.9), 0.05),
+            frustum.contains_sphere(Vector3::new(0.0, 0.0, 19.9), 0.05),
             "{projection:?}: point just inside far plane must be kept"
         );
         assert!(
-            !frustum.contains_sphere(Vec3::new(0.0, 0.0, 20.2), 0.1),
+            !frustum.contains_sphere(Vector3::new(0.0, 0.0, 20.2), 0.1),
             "{projection:?}: point beyond far plane must be culled"
         );
     }

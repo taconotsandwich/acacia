@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use core::f32::consts::TAU;
 
 use acacia_app::RenderLayerMask;
@@ -109,7 +110,7 @@ impl Gizmos2D {
 
     /// Push `pose` onto the transform stack and restore it when the guard drops.
     pub fn with_pose(&mut self, pose: NodePose2D) -> GizmoScope2D<'_, Self> {
-        GizmoScope2D::matrix(self, affine2_to_mat4(pose.to_affine()))
+        GizmoScope2D::matrix(self, affine2_to_mat4(pose.to_matrix().to_glam()))
     }
 
     /// Push an affine transform matrix onto the transform stack.
@@ -232,7 +233,7 @@ impl Gizmos2D {
         if bounds.is_empty() {
             return;
         }
-        self.rect(bounds.center(), bounds.size(), 0.0, color);
+        self.rect(bounds.center().to_glam(), bounds.size().to_glam(), 0.0, color);
     }
 
     /// Draw a wireframe 2D capsule centered at `center`.
@@ -280,7 +281,7 @@ impl Gizmos2D {
 
     /// Draw red/green XY local axes arrows anchored at `pose`.
     pub fn axes(&mut self, pose: NodePose2D, size: f32) {
-        self.emit_target(|ctx| draw2d_primitive::axes(ctx, pose.position, pose.rotation, size));
+        self.emit_target(|ctx| draw2d_primitive::axes(ctx, pose.position.to_glam(), pose.rotation, size));
     }
 
     /// Record a deferred world-space 2D icon billboard of `texture`; a nil texture records nothing.
@@ -300,7 +301,7 @@ impl Gizmos2D {
         if gizmo.is_empty() {
             return;
         }
-        let pose_mat = affine2_to_mat4(pose.to_affine());
+        let pose_mat = affine2_to_mat4(pose.to_matrix().to_glam());
         self.recorder.emit(|batch, style, mat, _| {
             batch.extend_filtered(
                 &gizmo.batch,

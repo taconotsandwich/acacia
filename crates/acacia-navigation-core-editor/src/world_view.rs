@@ -87,7 +87,7 @@ fn line_color(rgba: [f32; 4], palette: &ViewportPalette) -> Color {
         return color_of(rgba);
     };
     let [red, green, blue, _] = rgba_f32(token);
-    Color::new(red, green, blue, rgba[3])
+    acacia_core::engine::color(red, green, blue, rgba[3])
 }
 
 fn append_point(point: &DebugPoint, gizmos: &mut Gizmos3D) {
@@ -149,7 +149,7 @@ fn append_arrowhead(from: Vec3, tip: Vec3, size: f32, color: Color, gizmos: &mut
 }
 
 fn color_of(rgba: [f32; 4]) -> Color {
-    Color::new(rgba[0], rgba[1], rgba[2], rgba[3])
+    acacia_core::engine::color(rgba[0], rgba[1], rgba[2], rgba[3])
 }
 
 fn lifted(position: Vec3) -> Vec3 {

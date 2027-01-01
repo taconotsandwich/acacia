@@ -8,6 +8,7 @@
 //! drives the frame. [`assert_one_thread`] fails a target that started
 //! another.
 
+use acacia_core::engine::ToScript;
 use std::hint::black_box;
 
 use acacia_animation_core::PlaybackDirection;
@@ -43,7 +44,7 @@ fn sprites(atlas: &Handle<TextureAtlas>) -> Vec<Handle<Sprite>> {
             let min = Vec2::new(frame as f32 * 32.0, 0.0);
             loaded(acacia_render2d::engine::sprite_from_atlas(
                 atlas.clone(),
-                Rect::from_min_max(min, min + Vec2::splat(32.0)),
+                Rect::from_min_max(min.to_script(), (min + Vec2::splat(32.0)).to_script()),
                 Vec2::splat(0.5),
                 100.0,
             ))

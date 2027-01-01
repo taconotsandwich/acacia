@@ -233,7 +233,7 @@ public sealed class SpatialMap2D<T> : IDisposable
 
     /// <summary>
     /// Cast a ray and find the first element it hits: the one whose rectangle it enters soonest,
-    /// within <paramref name="maxDistance"/> in multiples of <paramref name="direction"/>, at distance
+    /// within <paramref name="maxDistance"/>, at distance
     /// 0 when it starts inside. Returns <c>false</c> when it hits nothing.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">

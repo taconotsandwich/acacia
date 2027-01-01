@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use acacia_app::{App, DefaultPlugins, Time};
 use acacia_benchmark_support::{Instructions, criterion_case};
-use acacia_core::{Asset, AssetId, Entity, Rect};
+use acacia_core::{Asset, AssetId, Entity, Rect, Vector2};
 use acacia_ecs::DEFAULT_FIXED_DELTA_SECS;
 use acacia_loader::{AssetLoaderPlugin, Handle};
 use acacia_node::NodePlugin;
@@ -72,7 +72,7 @@ fn shapes() -> (App, Vec<Entity>) {
     }));
     let edge = acacia_render2d::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::new(64.0, 16.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::new(64.0, 16.0)),
         Vec2::splat(0.5),
         32.0,
     );

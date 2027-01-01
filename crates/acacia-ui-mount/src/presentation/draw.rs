@@ -75,20 +75,7 @@ impl UIDrawItem {
     }
 
     pub(super) fn drawable(&self) -> bool {
-        let finite = self
-            .bounds
-            .iter()
-            .chain(&[
-                self.fill.r,
-                self.fill.g,
-                self.fill.b,
-                self.fill.a,
-                self.stroke.r,
-                self.stroke.g,
-                self.stroke.b,
-                self.stroke.a,
-            ])
-            .all(|value| value.is_finite())
+        let finite = self.bounds.iter().all(|value| value.is_finite())
             && self.stroke_width.is_finite()
             && self.stroke_width >= 0.0;
         finite && (self.kind != UIDrawKind::Text || self.font_size.is_finite() && self.font_size > 0.0)

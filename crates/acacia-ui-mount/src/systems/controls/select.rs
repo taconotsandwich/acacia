@@ -463,8 +463,8 @@ pub(crate) fn append_parts(
         let width = 6.0 - 2.0 * step as f32;
         geometry.control_rects.push(acacia_ui_paint::UIRectInstance::solid(
             [
-                layout.x + layout.width - 8.0 - width * 0.5,
-                layout.y + layout.height * 0.5 - 1.5 + step as f32,
+                layout.x() + layout.width() - 8.0 - width * 0.5,
+                layout.y() + layout.height() * 0.5 - 1.5 + step as f32,
             ],
             [width, 1.0],
             color,
@@ -501,8 +501,8 @@ pub(crate) fn append_checkmark(
     }
     let size = (style.font_size * CHECKMARK_SIZE).round().max(6.0);
     let line = view.line_height(own, own.font_size);
-    let left = content.x - style.font_size * CHECKMARK_GAP - size;
-    let top = content.y + ((line - size) * 0.5).round();
+    let left = content.x() - style.font_size * CHECKMARK_GAP - size;
+    let top = content.y() + ((line - size) * 0.5).round();
     let color = crate::systems::geometry::linear_rgba(style.color, opacity);
     // Two strokes, as fractions of the mark's box: down to the elbow, then up
     // to the far corner. Each is drawn as a run of two-pixel squares.

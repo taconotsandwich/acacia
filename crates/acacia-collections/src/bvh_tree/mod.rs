@@ -16,6 +16,7 @@
 //! here, and an eager rebuild keeps query correctness trivial. Bulk loaders
 //! should call `build` or `insert_batch`, which rebuild once.
 
+use acacia_core::engine::{ToGlam, ToScript};
 #[cfg(test)]
 use alloc::vec;
 use alloc::vec::Vec;
@@ -144,24 +145,27 @@ impl<T: Clone> BvhTree3D<T> {
 
     /// Iterate over all elements whose AABBs contain `point`, faces included.
     pub fn query_point(&self, point: Vec3) -> impl Iterator<Item = &T> + '_ {
-        self.query_aabb(Aabb3D::from_min_max(point, point))
+        self.query_aabb(acacia_core::engine::aabb3d(point, point))
     }
 
     /// Append point-query results to `out`. Returns the number of results
     /// appended by this call.
     pub fn query_point_into<'a>(&'a self, point: Vec3, out: &mut Vec<&'a T>) -> usize {
-        self.query_aabb_into(Aabb3D::from_min_max(point, point), out)
+        self.query_aabb_into(acacia_core::engine::aabb3d(point, point), out)
     }
 
     /// The first element a ray hits: the one whose AABB it enters soonest,
-    /// within `max_distance` in multiples of `direction`, 0 when it starts
-    /// inside. `None` when it hits nothing, `direction` is zero or
-    /// `max_distance` is not positive.
+    /// within `max_distance`, 0 when it starts inside. `None` when it hits
+    /// nothing, `direction` is zero or `max_distance` is not positive.
     pub fn raycast(&self, origin: Vec3, direction: Vec3, max_distance: f32) -> Option<RayHit<'_, T>> {
-        let ray = Ray::new(origin, direction);
-        query::first_ray_hit(&self.inner, origin, direction, max_distance, |b: &Aabb3D| {
-            ray.intersect_aabb(b)
-        })
+        let ray = Ray::try_new(origin.to_script(), direction.to_script())?;
+        query::first_ray_hit(
+            &self.inner,
+            origin,
+            ray.direction().to_glam(),
+            max_distance,
+            |b: &Aabb3D| ray.intersect_aabb(b),
+        )
     }
 
     /// Cast a ray through the BVH and return all elements whose AABBs the ray
@@ -189,7 +193,9 @@ impl<T: Clone> BvhTree3D<T> {
     /// the closest point of that AABB and its squared distance, 0 when the
     /// AABB contains `point`. `None` when the tree is empty.
     pub fn nearest(&self, point: Vec3) -> Option<NearestResult3D<'_, T>> {
-        let (value, position, distance_sq) = query::nearest(&self.inner, point, |b: &Aabb3D| b.closest_point(point))?;
+        let (value, position, distance_sq) = query::nearest(&self.inner, point, |b: &Aabb3D| {
+            b.closest_point(point.to_script()).to_glam()
+        })?;
         Some(NearestResult3D {
             value,
             position,
@@ -205,15 +211,26 @@ impl<T: Clone> BvhTree3D<T> {
             return;
         }
         let r = radius.max(0.0);
-        let bounds = Aabb3D::from_min_max(center - Vec3::splat(r), center + Vec3::splat(r));
-        query::overlapping(&self.inner, &bounds, |b: &Aabb3D| b.intersects_sphere(center, r), out);
+        let bounds = acacia_core::engine::aabb3d(center - Vec3::splat(r), center + Vec3::splat(r));
+        query::overlapping(
+            &self.inner,
+            &bounds,
+            |b: &Aabb3D| b.intersects_sphere(center.to_script(), r),
+            out,
+        );
     }
 
     fn ray_hits(&self, origin: Vec3, direction: Vec3, max_distance: f32) -> Vec<RayHit<'_, T>> {
-        let ray = Ray::new(origin, direction);
-        query::ray_hits(&self.inner, origin, direction, max_distance, |b: &Aabb3D| {
-            ray.intersect_aabb(b)
-        })
+        let Some(ray) = Ray::try_new(origin.to_script(), direction.to_script()) else {
+            return Vec::new();
+        };
+        query::ray_hits(
+            &self.inner,
+            origin,
+            ray.direction().to_glam(),
+            max_distance,
+            |b: &Aabb3D| ray.intersect_aabb(b),
+        )
     }
 }
 
@@ -327,24 +344,27 @@ impl<T: Clone> BvhTree2D<T> {
     /// Iterate over all elements whose rectangles contain `point`, edges
     /// included.
     pub fn query_point(&self, point: Vec2) -> impl Iterator<Item = &T> + '_ {
-        self.query_rect(Rect::from_min_max(point, point))
+        self.query_rect(acacia_core::engine::rect_between(point, point))
     }
 
     /// Append point-query results to `out`. Returns the number of results
     /// appended by this call.
     pub fn query_point_into<'a>(&'a self, point: Vec2, out: &mut Vec<&'a T>) -> usize {
-        self.query_rect_into(Rect::from_min_max(point, point), out)
+        self.query_rect_into(acacia_core::engine::rect_between(point, point), out)
     }
 
     /// The first element a ray hits: the one whose rectangle it enters
-    /// soonest, within `max_distance` in multiples of `direction`, 0 when it
-    /// starts inside. `None` when it hits nothing, `direction` is zero or
-    /// `max_distance` is not positive.
+    /// soonest, within `max_distance`, 0 when it starts inside. `None` when it
+    /// hits nothing, `direction` is zero or `max_distance` is not positive.
     pub fn raycast(&self, origin: Vec2, direction: Vec2, max_distance: f32) -> Option<RayHit<'_, T>> {
-        let ray = Ray2D::new(origin, direction);
-        query::first_ray_hit(&self.inner, origin, direction, max_distance, |b: &Rect| {
-            ray.intersect_rect(b)
-        })
+        let ray = Ray2D::try_new(origin.to_script(), direction.to_script())?;
+        query::first_ray_hit(
+            &self.inner,
+            origin,
+            ray.direction().to_glam(),
+            max_distance,
+            |b: &Rect| ray.intersect_rect(b),
+        )
     }
 
     /// Cast a ray through the BVH and return all elements whose rectangles
@@ -372,7 +392,9 @@ impl<T: Clone> BvhTree2D<T> {
     /// with the closest point of that rectangle and its squared distance, 0
     /// when the rectangle contains `point`. `None` when the tree is empty.
     pub fn nearest(&self, point: Vec2) -> Option<NearestResult2D<'_, T>> {
-        let (value, position, distance_sq) = query::nearest(&self.inner, point, |b: &Rect| b.closest_point(point))?;
+        let (value, position, distance_sq) = query::nearest(&self.inner, point, |b: &Rect| {
+            b.closest_point(point.to_script()).to_glam()
+        })?;
         Some(NearestResult2D {
             value,
             position,
@@ -388,15 +410,26 @@ impl<T: Clone> BvhTree2D<T> {
             return;
         }
         let r = radius.max(0.0);
-        let bounds = Rect::from_min_max(center - Vec2::splat(r), center + Vec2::splat(r));
-        query::overlapping(&self.inner, &bounds, |b: &Rect| b.intersects_circle(center, r), out);
+        let bounds = acacia_core::engine::rect_between(center - Vec2::splat(r), center + Vec2::splat(r));
+        query::overlapping(
+            &self.inner,
+            &bounds,
+            |b: &Rect| b.intersects_circle(center.to_script(), r),
+            out,
+        );
     }
 
     fn ray_hits(&self, origin: Vec2, direction: Vec2, max_distance: f32) -> Vec<RayHit<'_, T>> {
-        let ray = Ray2D::new(origin, direction);
-        query::ray_hits(&self.inner, origin, direction, max_distance, |b: &Rect| {
-            ray.intersect_rect(b)
-        })
+        let Some(ray) = Ray2D::try_new(origin.to_script(), direction.to_script()) else {
+            return Vec::new();
+        };
+        query::ray_hits(
+            &self.inner,
+            origin,
+            ray.direction().to_glam(),
+            max_distance,
+            |b: &Rect| ray.intersect_rect(b),
+        )
     }
 }
 

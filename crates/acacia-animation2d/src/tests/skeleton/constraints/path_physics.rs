@@ -1,6 +1,6 @@
 use std::f32::consts::FRAC_PI_2;
 
-use acacia_core::{Color, NodePose2D};
+use acacia_core::{Color, NodePose2D, Vector2};
 use glam::Vec2;
 
 use super::assert_vec2_close;
@@ -139,7 +139,7 @@ fn path_constraint_handles_ancestor_and_descendant_with_unlisted_intermediate_bo
                 name: "b2_unlisted".to_owned(),
                 parent: Some(1),
                 length: 10.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(15.0, 5.0), 0.3, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::new(Vector2::new(15.0, 5.0), 0.3, Vector2::ONE), Vec2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -147,7 +147,7 @@ fn path_constraint_handles_ancestor_and_descendant_with_unlisted_intermediate_bo
                 name: "b3".to_owned(),
                 parent: Some(2),
                 length: 10.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(10.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::new(Vector2::new(10.0, 0.0), 0.0, Vector2::ONE), Vec2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -542,7 +542,7 @@ fn physics_constraint_integrates_only_on_caller_step_and_responds_to_motion_and_
 
     pose.set_bone_local_pose(
         1,
-        BonePose2D::new(NodePose2D::new(Vec2::new(20.0, 12.0), 0.1, Vec2::ONE), Vec2::ZERO),
+        BonePose2D::new(NodePose2D::new(Vector2::new(20.0, 12.0), 0.1, Vector2::ONE), Vec2::ZERO),
     );
     evaluate_pose_with_constraints(
         &skel,
@@ -580,7 +580,7 @@ fn physics_loses_no_movement_across_step_subdivisions() {
             let x = 20.0 * (i as f32 / steps as f32);
             pose.set_bone_local_pose(
                 1,
-                BonePose2D::new(NodePose2D::new(Vec2::new(x, 12.0), 0.1, Vec2::ONE), Vec2::ZERO),
+                BonePose2D::new(NodePose2D::new(Vector2::new(x, 12.0), 0.1, Vector2::ONE), Vec2::ZERO),
             );
             evaluate_pose_with_constraints(
                 &skel,
@@ -677,7 +677,10 @@ fn physics_constraint_covers_rotate_scale_x_shear_x_limit_global_flags_and_mix()
                     name: "root".to_owned(),
                     parent: None,
                     length: 0.0,
-                    setup: BonePose2D::new(NodePose2D::new(Vec2::ZERO, FRAC_PI_2, Vec2::new(2.0, 2.0)), Vec2::ZERO),
+                    setup: BonePose2D::new(
+                        NodePose2D::new(Vector2::ZERO, FRAC_PI_2, Vector2::new(2.0, 2.0)),
+                        Vec2::ZERO,
+                    ),
                     inherit: BoneInheritMode::Normal,
                     skin_required: false,
                 },
@@ -749,7 +752,7 @@ fn physics_constraint_covers_rotate_scale_x_shear_x_limit_global_flags_and_mix()
     pose.set_bone_local_pose(
         0,
         BonePose2D::new(
-            NodePose2D::new(Vec2::new(0.0, 30.0), FRAC_PI_2 + 0.5, Vec2::new(2.0, 2.0)),
+            NodePose2D::new(Vector2::new(0.0, 30.0), FRAC_PI_2 + 0.5, Vector2::new(2.0, 2.0)),
             Vec2::ZERO,
         ),
     );
@@ -825,7 +828,7 @@ fn path_constraint_40_bone_chain_evaluates_each_bone_a_fixed_number_of_times() {
             name: format!("b{i}"),
             parent: Some(i - 1),
             length: 2.5,
-            setup: BonePose2D::new(NodePose2D::new(Vec2::new(2.5, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+            setup: BonePose2D::new(NodePose2D::new(Vector2::new(2.5, 0.0), 0.0, Vector2::ONE), Vec2::ZERO),
             inherit: BoneInheritMode::Normal,
             skin_required: false,
         });

@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use acacia_api_desc as desc;
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, ComponentTypeId};
+use acacia_core::{AssetId, Color, ComponentTypeId};
 use acacia_loader::Handle;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use acacia_render::material::MaterialInstance;
@@ -41,14 +41,14 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         t.insert("Sprite".into(), acacia_binary::Value::String(r.sprite.id().to_string()));
         t.insert("PivotX".into(), acacia_binary::f32_to_value(r.pivot.x));
         t.insert("PivotY".into(), acacia_binary::f32_to_value(r.pivot.y));
-        t.insert("ColorR".into(), acacia_binary::f32_to_value(r.color.r));
-        t.insert("ColorG".into(), acacia_binary::f32_to_value(r.color.g));
-        t.insert("ColorB".into(), acacia_binary::f32_to_value(r.color.b));
-        t.insert("ColorA".into(), acacia_binary::f32_to_value(r.color.a));
-        t.insert("FillR".into(), acacia_binary::f32_to_value(r.fill.r));
-        t.insert("FillG".into(), acacia_binary::f32_to_value(r.fill.g));
-        t.insert("FillB".into(), acacia_binary::f32_to_value(r.fill.b));
-        t.insert("FillA".into(), acacia_binary::f32_to_value(r.fill.a));
+        t.insert("ColorR".into(), acacia_binary::f32_to_value(r.color.r()));
+        t.insert("ColorG".into(), acacia_binary::f32_to_value(r.color.g()));
+        t.insert("ColorB".into(), acacia_binary::f32_to_value(r.color.b()));
+        t.insert("ColorA".into(), acacia_binary::f32_to_value(r.color.a()));
+        t.insert("FillR".into(), acacia_binary::f32_to_value(r.fill.r()));
+        t.insert("FillG".into(), acacia_binary::f32_to_value(r.fill.g()));
+        t.insert("FillB".into(), acacia_binary::f32_to_value(r.fill.b()));
+        t.insert("FillA".into(), acacia_binary::f32_to_value(r.fill.a()));
         t.insert(
             "SortLayer".into(),
             acacia_binary::Value::Integer(r.sort_layer.index() as i64),
@@ -96,18 +96,20 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             float_field(SCHEMA_NAME, t, "PivotX", 0.5)?,
             float_field(SCHEMA_NAME, t, "PivotY", 0.5)?,
         );
-        let color = acacia_core::Color::new(
+        let color = Color::try_new(
             float_field(SCHEMA_NAME, t, "ColorR", 1.0)?,
             float_field(SCHEMA_NAME, t, "ColorG", 1.0)?,
             float_field(SCHEMA_NAME, t, "ColorB", 1.0)?,
             float_field(SCHEMA_NAME, t, "ColorA", 1.0)?,
-        );
-        let fill = acacia_core::Color::new(
+        )
+        .ok_or_else(|| field_error(SCHEMA_NAME, "Color", "must have channels in 0..=1"))?;
+        let fill = Color::try_new(
             float_field(SCHEMA_NAME, t, "FillR", 0.0)?,
             float_field(SCHEMA_NAME, t, "FillG", 0.0)?,
             float_field(SCHEMA_NAME, t, "FillB", 0.0)?,
             float_field(SCHEMA_NAME, t, "FillA", 0.0)?,
-        );
+        )
+        .ok_or_else(|| field_error(SCHEMA_NAME, "Fill", "must have channels in 0..=1"))?;
         let sort_layer = SortLayer::new(int_field(SCHEMA_NAME, t, "SortLayer", 0, 0, u8::MAX as i64)? as u8);
         let sort_order =
             SortOrder::new(int_field(SCHEMA_NAME, t, "SortOrder", 0, i16::MIN as i64, i16::MAX as i64)? as i16);

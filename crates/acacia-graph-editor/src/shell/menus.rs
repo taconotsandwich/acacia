@@ -1,5 +1,4 @@
-use crate::graph_surface::GraphSurfaceState;
-use crate::graph_surface::{ContextAction, GraphMenuView};
+use crate::graph_surface::{ContextAction, GraphMenuView, GraphSurfaceState};
 use crate::session::GraphEditing;
 use crate::snapshot::GraphSnapshot;
 use acacia_editor::dock::controller::DockWindow;
@@ -475,16 +474,7 @@ impl Menus {
             // Restated every frame: the popover follows its own height as
             // the filter changes how many rows it holds.
             let [x, y] = self.popover_origin(bounds);
-            geometry::rect(
-                doc,
-                "graph-menu-anchor",
-                acacia_core::Rect {
-                    x,
-                    y,
-                    width: 1.0,
-                    height: 0.0,
-                },
-            );
+            geometry::rect(doc, "graph-menu-anchor", acacia_core::engine::rect(x, y, 1.0, 0.0));
         }
         if self.shown != self.current {
             if let Some(old) = self.shown.and_then(|id| doc.get_element_by_id(id)) {

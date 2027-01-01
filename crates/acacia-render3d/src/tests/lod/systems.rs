@@ -25,7 +25,7 @@ fn make_mesh_handle_with_bounds(min: [f32; 3], max: [f32; 3]) -> acacia_loader::
     use acacia_loader::Handle;
 
     let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
-        bounds: Aabb3D::new(glam::Vec3::from_array(min), glam::Vec3::from_array(max)),
+        bounds: Aabb3D::new(Vector3::from_array(min), Vector3::from_array(max)),
         ..Default::default()
     });
     let handle = Handle::new(AssetId::new());
@@ -55,7 +55,7 @@ fn make_unit_mesh_handle_with_thresholds(thresholds: &[f32]) -> acacia_loader::H
     use acacia_loader::Handle;
 
     let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
-        bounds: Aabb3D::new(glam::Vec3::NEG_ONE, glam::Vec3::ONE),
+        bounds: Aabb3D::new(glam::Vec3::NEG_ONE.to_script(), Vector3::ONE),
         lods: thresholds.iter().copied().map(reference_level).collect(),
         ..Default::default()
     });
@@ -307,7 +307,7 @@ fn lod_bridge_populates_lod_meshes_with_deterministic_handles() {
     let base_mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: vec![[0.0, 0.0, 0.0]],
         indices: vec![0],
-        bounds: Aabb3D::new(glam::Vec3::NEG_ONE, glam::Vec3::ONE),
+        bounds: Aabb3D::new(glam::Vec3::NEG_ONE.to_script(), Vector3::ONE),
         lods: vec![reference_level(0.4), reference_level(0.15), reference_level(0.05)],
         ..Default::default()
     });
@@ -575,7 +575,7 @@ fn an_imported_mesh_draws_its_base_up_close_and_each_level_one_boundary_further(
     acacia_loader::engine::handle_set_loaded(
         &base,
         acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
-            bounds: Aabb3D::new(glam::Vec3::NEG_ONE, glam::Vec3::ONE),
+            bounds: Aabb3D::new(glam::Vec3::NEG_ONE.to_script(), Vector3::ONE),
             lods: vec![reference_level(0.4), reference_level(0.15)],
             ..Default::default()
         }),

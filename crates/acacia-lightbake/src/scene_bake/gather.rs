@@ -1,5 +1,6 @@
 //! Turn a loaded world into a bake scene and the probe volumes to bake.
 
+use acacia_core::engine::ToGlam;
 use std::collections::HashMap;
 
 use acacia_core::{AssetId, ShadowCastingMode};
@@ -275,7 +276,7 @@ fn light_color(color: acacia_core::Color, use_color_temperature: bool, color_tem
 
 /// A material's sRGB color as the share of light it reflects.
 fn albedo(color: acacia_core::Color) -> Vec3 {
-    let light = color.to_linear().truncate();
+    let light = color.to_linear().to_glam().truncate();
     if light.is_finite() {
         light.clamp(Vec3::ZERO, Vec3::ONE)
     } else {

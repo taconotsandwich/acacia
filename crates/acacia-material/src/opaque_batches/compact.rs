@@ -1,5 +1,6 @@
 //! GPU visibility compaction compute pass for [`OpaqueBatches`].
 
+use acacia_core::engine::ToScript;
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
@@ -94,7 +95,7 @@ pub(crate) fn compact_params_for_views(batches: &OpaqueBatches, views: &[Mat4]) 
     );
     let mut frustum_planes = [[0.0; 4]; MAX_COMPACT_CULL_PLANES];
     for (view_idx, &vp) in views.iter().enumerate() {
-        let packed = frustum_planes_from_frustum(&Frustum::from_view_proj(vp));
+        let packed = frustum_planes_from_frustum(&Frustum::from_view_proj(vp.to_script()));
         let base = view_idx * PLANES_PER_VIEW;
         frustum_planes[base..base + PLANES_PER_VIEW].copy_from_slice(&packed);
     }

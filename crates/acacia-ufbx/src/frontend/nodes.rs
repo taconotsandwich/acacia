@@ -181,7 +181,7 @@ impl<'a> Builder<'a> {
                         uv_sets[set].push(*uv);
                     }
                     if has_color {
-                        colors.push(acacia_core::Color::new(color[0], color[1], color[2], color[3]));
+                        colors.push(acacia_core::engine::color(color[0], color[1], color[2], color[3]));
                     }
                     control_points.push(cp);
                     index

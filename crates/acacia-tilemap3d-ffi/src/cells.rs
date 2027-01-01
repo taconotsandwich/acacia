@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -227,7 +228,11 @@ pub extern "C" fn acacia_tilemap3d_box_fill(
             |world, tilemap| {
                 let tile = tileset_cell(world, tilemap, tile_id, orientation)?;
                 if !tile.is_empty() && !area.is_empty() {
-                    check_growth(tilemap.cell_bounds(), area.min(), area.max() - IVec3::ONE)?;
+                    check_growth(
+                        tilemap.cell_bounds(),
+                        area.min().to_glam(),
+                        area.max().to_glam() - IVec3::ONE,
+                    )?;
                 }
                 Ok(tile)
             },

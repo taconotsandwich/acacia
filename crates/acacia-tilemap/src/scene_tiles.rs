@@ -6,6 +6,7 @@
 //! cell's flips. It stays while the cell's tile and flips stay, goes when
 //! they change, and is not brought back once something else destroyed it.
 
+use acacia_core::engine::ToGlam;
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -193,7 +194,10 @@ fn sync_one(world: &mut World, entity: Entity, ppu: f32) -> bool {
         _ => tilemap
             .cell_bounds()
             .cells()
-            .filter_map(|cell| wanted_at(&tilemap, &tileset, cell).map(|key| (cell, Some(key))))
+            .filter_map(|cell| {
+                let cell = cell.to_glam();
+                wanted_at(&tilemap, &tileset, cell).map(|key| (cell, Some(key)))
+            })
             .collect(),
     };
     let edits_pending = all || !edited.is_empty();

@@ -6,7 +6,7 @@ use acacia_asset::{
     AssetKey, ImportActionIdentity, ImportExecuteRequest, ImportPrimaryInput, ImportTarget, ImporterActionIdentity,
     ImporterImplementation, ImporterSettings, hash_bytes,
 };
-use acacia_core::{MaterialPipelineKind, PackCompression};
+use acacia_core::{MaterialPipelineKind, PackCompression, Vector3};
 use acacia_ecs::{Active, Component, IntoSystem, System, World};
 use acacia_loader::{Catalog, CatalogEntry, GroupDescriptor, GroupId, MemoryProvider};
 use acacia_model_import::{
@@ -511,7 +511,7 @@ fn insert_static_batch(world: &mut World, material: AssetId) {
             runtime_mesh: None,
             material: MaterialId(material),
             range: InstanceRange { first: 0, count: 1 },
-            bounds: acacia_core::Aabb3D::new(glam::Vec3::splat(-0.5), glam::Vec3::splat(0.5)),
+            bounds: acacia_core::Aabb3D::new(Vector3::splat(-0.5), Vector3::splat(0.5)),
             shadow_casting_mode: acacia_core::ShadowCastingMode::On,
             sort_layer: Default::default(),
             sort_order: Default::default(),

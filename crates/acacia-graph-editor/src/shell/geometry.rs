@@ -5,14 +5,14 @@ use crate::graph_projection::{MinimapTransform, minimap_transform};
 use acacia_ui_mount::dom::{Document, UICollectionRow};
 
 pub(super) fn rect(doc: &Document<'_>, prefix: &str, rect: Rect) {
-    acacia_editor_ui::presentation::rect(doc, prefix, [rect.x, rect.y, rect.width, rect.height]);
+    acacia_editor_ui::presentation::rect(doc, prefix, [rect.x(), rect.y(), rect.width(), rect.height()]);
 }
 
 pub(super) fn row_rect(row: UICollectionRow, rect: Rect) -> UICollectionRow {
-    row.number("rect-x", f64::from(rect.x))
-        .number("rect-y", f64::from(rect.y))
-        .number("rect-w", f64::from(rect.width))
-        .number("rect-h", f64::from(rect.height))
+    row.number("rect-x", f64::from(rect.x()))
+        .number("rect-y", f64::from(rect.y()))
+        .number("rect-w", f64::from(rect.width()))
+        .number("rect-h", f64::from(rect.height()))
 }
 
 pub(super) fn row_color(row: UICollectionRow, color: [u8; 4]) -> UICollectionRow {
@@ -32,12 +32,12 @@ pub(super) fn minimap_fit(region: Rect, frame: [f32; 2]) -> MinimapTransform {
 }
 
 pub(super) fn minimap_rect(transform: MinimapTransform, rect: Rect) -> Rect {
-    Rect {
-        x: transform.offset[0] + (rect.x - transform.region.x) * transform.scale,
-        y: transform.offset[1] + (rect.y - transform.region.y) * transform.scale,
-        width: rect.width * transform.scale,
-        height: rect.height * transform.scale,
-    }
+    acacia_core::engine::rect(
+        transform.offset[0] + (rect.x() - transform.region.x()) * transform.scale,
+        transform.offset[1] + (rect.y() - transform.region.y()) * transform.scale,
+        rect.width() * transform.scale,
+        rect.height() * transform.scale,
+    )
 }
 
 pub(super) struct GridPath {

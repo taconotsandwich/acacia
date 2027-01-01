@@ -1,8 +1,11 @@
+use acacia_core::engine::ToScript;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use acacia_app::{App, FrameExecution, SortLayer, SortOrder};
-use acacia_core::{Asset, AssetId, AssetRef, ComponentTypeId, Entity, PackCompression, Rect, RectInt};
+use acacia_core::{
+    Asset, AssetId, AssetRef, ComponentTypeId, Entity, PackCompression, Rect, RectInt, Vector2, Vector2Int,
+};
 use acacia_ecs::ChangeReader;
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
@@ -61,7 +64,7 @@ fn stage_scene(app: &mut App, file: &NodeFile) -> AssetId {
 }
 
 fn plain_tile() -> TileDef2D {
-    TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)))
+    TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)))
 }
 
 fn scene_tile(scene: AssetId) -> TileDef2D {
@@ -84,7 +87,7 @@ fn spawn_tilemap(world: &mut World, tileset: Handle<Tileset2D>, size: IVec2, til
     let tilemap = Tilemap2D::with_tiles(
         tileset,
         Handle::new(AssetId::new()),
-        RectInt::new(IVec2::ZERO, size),
+        RectInt::new(Vector2Int::ZERO, size.to_script()),
         SortLayer::new(0),
         SortOrder::new(0),
         tiles,
@@ -275,7 +278,7 @@ fn shrinking_the_bounds_removes_the_instances_outside_and_keeps_the_ones_inside(
     app.world
         .get_component_mut::<Tilemap2D>(tilemap)
         .unwrap()
-        .resize_bounds(RectInt::new(IVec2::ZERO, IVec2::ONE))
+        .resize_bounds(RectInt::new(Vector2Int::ZERO, Vector2Int::ONE))
         .unwrap();
     sync_tilemap_2d_scene_tiles_system(&mut app.world);
 

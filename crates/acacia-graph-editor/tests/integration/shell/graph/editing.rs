@@ -121,7 +121,7 @@ fn an_unselected_node_carries_the_selection_border_while_it_is_dragged() {
         let color = style.border_color.top;
         (
             format!("{:?}", style.border_width.left),
-            [color.r, color.g, color.b].map(|channel| (channel * 255.0).round() as u8),
+            [color.r(), color.g(), color.b()].map(|channel| (channel * 255.0).round() as u8),
         )
     };
     let selection = |thread: &SessionThread| {

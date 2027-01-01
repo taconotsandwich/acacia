@@ -11,12 +11,7 @@ fn tint_and_alpha_round_trip_immediately_and_during_script_dispatch() {
         scope.with_mut(|world| {
             world.add_component(e, SpriteRenderer::new(acacia_loader::Handle::new(AssetId::new())));
         });
-        let first = Color {
-            r: 0.25,
-            g: 0.5,
-            b: 0.75,
-            a: 0.125,
-        };
+        let first = Color::new(0.25, 0.5, 0.75, 0.125);
         assert_eq!(acacia_sprite_renderer_set_color(entity, Some(&first)), StatusCode::Ok);
         assert_eq!(color_of(entity), Ok(first));
         scope.with_mut(|world| {
@@ -28,19 +23,14 @@ fn tint_and_alpha_round_trip_immediately_and_during_script_dispatch() {
 
         enter_deferred();
         begin_script_overlay();
-        let transparent_red = Color {
-            r: 1.0,
-            g: 0.0,
-            b: 0.0,
-            a: 0.0,
-        };
+        let transparent_red = Color::new(1.0, 0.0, 0.0, 0.0);
         assert_eq!(
             acacia_sprite_renderer_set_color(entity, Some(&transparent_red)),
             StatusCode::Ok
         );
         assert_eq!(color_of(entity), Ok(transparent_red));
         scope.with_mut(|world| {
-            assert_eq!(world.get_component::<SpriteRenderer>(e).unwrap().color().a, 0.125);
+            assert_eq!(world.get_component::<SpriteRenderer>(e).unwrap().color().a(), 0.125);
         });
         end_script_overlay();
         exit_deferred();
@@ -68,9 +58,10 @@ fn invalid_color_and_missing_renderer_never_enqueue_a_write() {
             for index in 0..4 {
                 let mut channels = [1.0; 4];
                 channels[index] = channel;
-                let [r, g, b, a] = channels;
+                // SAFETY: `Color` is four `f32` in order, and every bit pattern is one.
+                let color = unsafe { core::mem::transmute::<[f32; 4], Color>(channels) };
                 assert_eq!(
-                    acacia_sprite_renderer_set_color(entity, Some(&Color { r, g, b, a })),
+                    acacia_sprite_renderer_set_color(entity, Some(&color)),
                     StatusCode::InvalidArgument
                 );
                 assert_eq!(
@@ -79,12 +70,7 @@ fn invalid_color_and_missing_renderer_never_enqueue_a_write() {
                 );
             }
         }
-        let color = Color {
-            r: 1.0,
-            g: 1.0,
-            b: 1.0,
-            a: 1.0,
-        };
+        let color = Color::new(1.0, 1.0, 1.0, 1.0);
         assert_eq!(
             acacia_sprite_renderer_set_color(entity, Some(&color)),
             StatusCode::ComponentNotFound

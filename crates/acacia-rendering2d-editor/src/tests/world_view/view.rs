@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Vector2;
+use acacia_core::engine::ToGlam;
 use acacia_editor_protocol::viewport::{GizmoIconComponent, GizmoKind};
 use acacia_render2d::{PixelFramingMode, PixelScalingMode};
 use glam::UVec2;
@@ -44,7 +46,7 @@ fn camera_guides_include_virtual_reference_rect_when_framing_differs() {
         2,
         "PixelPerfectViewport + Expand camera should emit outer viewport rect and virtual reference rect"
     );
-    let expected_ref = Rect::from_center_size(Vec2::new(4.0, -2.0), Vec2::new(320.0 / 16.0, 180.0 / 16.0));
+    let expected_ref = Rect::from_center_size(Vector2::new(4.0, -2.0), Vector2::new(320.0 / 16.0, 180.0 / 16.0));
     assert_eq!(guides[1].0, cam);
     assert!((guides[1].1.min() - expected_ref.min()).length() < 1e-4);
     assert!((guides[1].1.max() - expected_ref.max()).length() < 1e-4);
@@ -74,7 +76,7 @@ fn camera_2d_virtual_reference_rect_and_guides_cover_scaling_and_framing_modes()
         .with_zoom(2.0);
     let direct_ref = camera_2d_virtual_reference_rect(&direct, Vec2::new(1.0, 2.0), &screen, &settings)
         .expect("non-Free camera reports virtual reference rect");
-    assert!((direct_ref.size() - Vec2::new(320.0 / 32.0, 180.0 / 32.0)).length() < 1e-4);
+    assert!((direct_ref.size().to_glam() - Vec2::new(320.0 / 32.0, 180.0 / 32.0)).length() < 1e-4);
 
     // Letterbox outer rect matches the virtual reference rect, so only one guide is emitted.
     let letterbox_cam = app.world.spawn();

@@ -251,11 +251,11 @@ impl GizmoStyle {
     /// Multiply this style's tint with a primitive's explicit color.
     #[must_use]
     pub(crate) fn resolve_color(&self, primitive_color: Color) -> Color {
-        Color::new(
-            primitive_color.r * self.color.r,
-            primitive_color.g * self.color.g,
-            primitive_color.b * self.color.b,
-            primitive_color.a * self.color.a,
+        acacia_core::engine::color(
+            primitive_color.r() * self.color.r(),
+            primitive_color.g() * self.color.g(),
+            primitive_color.b() * self.color.b(),
+            primitive_color.a() * self.color.a(),
         )
     }
 }

@@ -11,7 +11,7 @@ use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult,
     Importer, ImporterMetadata, ImporterSettingField, ImporterSettingType, ImporterSettings, ImporterSettingsSchema,
 };
-use acacia_core::{Asset, AssetId, FilterMode, Rect, TextureColorSpace, TextureWrapMode};
+use acacia_core::{Asset, AssetId, FilterMode, TextureColorSpace, TextureWrapMode};
 use acacia_import_core::typed::write_output;
 use acacia_import_core::{ImporterRegistry, canonical_source_input};
 use acacia_import_support::compression::{
@@ -494,7 +494,7 @@ fn emit_atlas_pages(
                     "Spine region '{display_label}' ({rx}, {ry}, {pw}x{ph}) exceeds '{page_name}' ({limit_w}x{limit_h})"
                 )));
             };
-            let rect = Rect::from_min_max(
+            let rect = acacia_core::engine::rect_between(
                 Vec2::new(region.x as f32 * sx, region.y as f32 * sy),
                 Vec2::new(ex as f32 * sx, ey as f32 * sy),
             );
@@ -736,7 +736,7 @@ fn normalize_single_sequence(
         let row = (idx as u32) / cols;
         let x0 = (col * cell_w) as f32 * sx;
         let y0 = (row * cell_h) as f32 * sy;
-        let rect = Rect::from_min_max(
+        let rect = acacia_core::engine::rect_between(
             Vec2::new(x0, y0),
             Vec2::new(x0 + cell_w as f32 * sx, y0 + cell_h as f32 * sy),
         );

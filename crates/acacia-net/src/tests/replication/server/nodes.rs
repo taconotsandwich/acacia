@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::AssetId;
+use acacia_core::engine::ToScript;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_node::{NodeDimension, NodeInstanceSource, NodeRole};
 
@@ -170,9 +171,9 @@ fn a_child_of_an_unreplicated_parent_flipped_on_y_replicates_its_world_pose() {
     assert_eq!(
         node.local_pose,
         Some(SpawnPlacement::D2(acacia_core::NodePose2D::new(
-            pose.position(),
+            pose.position().to_script(),
             pose.rotation(),
-            pose.scale(),
+            pose.scale().to_script(),
         )))
     );
 }

@@ -1,7 +1,9 @@
 use super::*;
+use acacia_core::engine::{ToGlam, ToScript, rect_between};
+use acacia_core::{Vector2, Vector3};
 
 fn cube_at(min: Vec3, size: f32) -> Aabb3D {
-    Aabb3D::from_min_max(min, min + Vec3::splat(size))
+    Aabb3D::from_min_max(min.to_script(), (min + Vec3::splat(size)).to_script())
 }
 
 #[test]
@@ -9,7 +11,7 @@ fn empty_map_is_empty() {
     let map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     assert_eq!(map.len(), 0);
     assert!(map.is_empty());
-    let q = Aabb3D::from_min_max(Vec3::splat(-10.0), Vec3::splat(10.0));
+    let q = Aabb3D::from_min_max(Vector3::splat(-10.0), Vector3::splat(10.0));
     assert_eq!(map.query_aabb(q).count(), 0);
     assert_eq!(map.query_sphere(Vec3::ZERO, 100.0).count(), 0);
 }
@@ -72,17 +74,17 @@ fn insert_out_of_bounds_stores_in_root() {
 #[test]
 fn an_element_crossing_the_root_bounds_stays_findable_after_a_split() {
     let config = SpatialMapConfig3D {
-        bounds: Aabb3D::from_min_max(Vec3::splat(-10.0), Vec3::splat(10.0)),
+        bounds: Aabb3D::from_min_max(Vector3::splat(-10.0), Vector3::splat(10.0)),
         max_leaf_elements: 1,
         max_depth: 4,
     };
     let mut map: SpatialMap3D<u32> = SpatialMap3D::new(config);
     // In the +++ half on every axis, but past the root's +x face.
-    let crossing = Aabb3D::from_min_max(Vec3::new(5.0, 1.0, 1.0), Vec3::new(15.0, 2.0, 2.0));
+    let crossing = Aabb3D::from_min_max(Vector3::new(5.0, 1.0, 1.0), Vector3::new(15.0, 2.0, 2.0));
     let handle = map.insert(crossing, 1);
     map.insert(cube_at(Vec3::splat(-5.0), 1.0), 2);
     map.insert(cube_at(Vec3::splat(3.0), 1.0), 3);
-    let beyond = Aabb3D::from_min_max(Vec3::new(12.0, 1.0, 1.0), Vec3::new(14.0, 2.0, 2.0));
+    let beyond = Aabb3D::from_min_max(Vector3::new(12.0, 1.0, 1.0), Vector3::new(14.0, 2.0, 2.0));
     assert_eq!(map.query_aabb(beyond).copied().collect::<Vec<_>>(), vec![1]);
     assert_eq!(
         map.query_sphere(Vec3::new(14.0, 1.5, 1.5), 0.5)
@@ -100,10 +102,10 @@ fn an_element_crossing_the_root_bounds_stays_findable_after_a_split() {
 #[test]
 fn zero_volume_query_aabb_finds_containing_element() {
     let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
-    let elem = Aabb3D::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));
+    let elem = Aabb3D::from_min_max(Vector3::splat(-1.0), Vector3::splat(1.0));
     let _h = map.insert(elem, 5);
     let point = Vec3::new(0.25, 0.0, -0.5);
-    let degenerate = Aabb3D::from_min_max(point, point);
+    let degenerate = Aabb3D::from_min_max(point.to_script(), point.to_script());
     let hits: Vec<u32> = map.query_aabb(degenerate).copied().collect();
     assert_eq!(hits, vec![5]);
 }
@@ -130,7 +132,7 @@ fn clear_drops_all_elements() {
     assert_eq!(map.len(), 50);
     map.clear();
     assert_eq!(map.len(), 0);
-    let big = Aabb3D::from_min_max(Vec3::splat(-1024.0), Vec3::splat(1024.0));
+    let big = Aabb3D::from_min_max(Vector3::splat(-1024.0), Vector3::splat(1024.0));
     assert_eq!(map.query_aabb(big).count(), 0);
 }
 
@@ -203,14 +205,14 @@ fn query_sphere_into_is_append_mode() {
 
 fn box_frustum_at(c: Vec3, r: f32) -> Frustum {
     use acacia_core::Plane;
-    Frustum::new([
-        Plane::from_normal_and_point(Vec3::X, c - Vec3::X * r),
-        Plane::from_normal_and_point(-Vec3::X, c + Vec3::X * r),
-        Plane::from_normal_and_point(Vec3::Y, c - Vec3::Y * r),
-        Plane::from_normal_and_point(-Vec3::Y, c + Vec3::Y * r),
-        Plane::from_normal_and_point(Vec3::Z, c - Vec3::Z * r),
-        Plane::from_normal_and_point(-Vec3::Z, c + Vec3::Z * r),
-    ])
+    Frustum::new(
+        Plane::from_normal_and_point((Vec3::X).to_script(), (c - Vec3::X * r).to_script()),
+        Plane::from_normal_and_point((-Vec3::X).to_script(), (c + Vec3::X * r).to_script()),
+        Plane::from_normal_and_point((Vec3::Y).to_script(), (c - Vec3::Y * r).to_script()),
+        Plane::from_normal_and_point((-Vec3::Y).to_script(), (c + Vec3::Y * r).to_script()),
+        Plane::from_normal_and_point((Vec3::Z).to_script(), (c - Vec3::Z * r).to_script()),
+        Plane::from_normal_and_point((-Vec3::Z).to_script(), (c + Vec3::Z * r).to_script()),
+    )
 }
 
 fn box_frustum(r: f32) -> Frustum {
@@ -252,7 +254,7 @@ fn queries_skip_dead_slots() {
     map.insert(cube_at(Vec3::new(0.2, 0.0, 0.0), 0.5), 2);
     assert!(map.remove(h).is_some());
 
-    let region = Aabb3D::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));
+    let region = Aabb3D::from_min_max(Vector3::splat(-1.0), Vector3::splat(1.0));
     let aabb_hits: Vec<u32> = map.query_aabb(region).copied().collect();
     assert_eq!(aabb_hits, vec![2]);
     let sphere_hits: Vec<u32> = map.query_sphere(Vec3::ZERO, 2.0).copied().collect();
@@ -271,11 +273,14 @@ fn query_frustum_culls_and_recurses_on_subdivided_tree() {
         for y in -5..=5 {
             let id = x * 100 + y;
             let center = Vec3::new(x as f32 * 30.0, y as f32 * 30.0, 0.0);
-            map.insert(Aabb3D::from_center_half_extents(center, Vec3::splat(0.5)), id);
+            map.insert(
+                Aabb3D::from_center_half_extents(center.to_script(), Vector3::splat(0.5)),
+                id,
+            );
         }
     }
     map.insert(
-        Aabb3D::from_center_half_extents(Vec3::splat(500.0), Vec3::splat(1.0)),
+        Aabb3D::from_center_half_extents(Vector3::splat(500.0), Vector3::splat(1.0)),
         7777,
     );
     // A small frustum around the far +++ element: the seven first-level
@@ -325,7 +330,7 @@ fn random_aabbs(rng: &mut StdRng, n: usize, world_range: f32, max_size: f32) -> 
                 rng.random_range(0.1..max_size),
                 rng.random_range(0.1..max_size),
             );
-            Aabb3D::from_center_half_extents(center, half)
+            Aabb3D::from_center_half_extents(center.to_script(), half.to_script())
         })
         .collect()
 }
@@ -371,7 +376,7 @@ fn sphere_query_matches_brute_force_on_2000_entities() {
         let mut brute: Vec<usize> = entities
             .iter()
             .enumerate()
-            .filter(|(_, a)| a.intersects_sphere(center, radius))
+            .filter(|(_, a)| a.intersects_sphere(center.to_script(), radius))
             .map(|(i, _)| i)
             .collect();
         brute.sort();
@@ -395,7 +400,7 @@ fn arb_aabb() -> impl Strategy<Value = Aabb3D> {
         0.1f32..10f32,
     )
         .prop_map(|(cx, cy, cz, hx, hy, hz)| {
-            Aabb3D::from_center_half_extents(Vec3::new(cx, cy, cz), Vec3::new(hx, hy, hz))
+            Aabb3D::from_center_half_extents(Vector3::new(cx, cy, cz), Vector3::new(hx, hy, hz))
         })
 }
 
@@ -407,7 +412,7 @@ proptest! {
         query in arb_aabb(),
     ) {
         let config = SpatialMapConfig3D {
-            bounds: Aabb3D::from_min_max(Vec3::splat(-128.0), Vec3::splat(128.0)),
+            bounds: Aabb3D::from_min_max(Vector3::splat(-128.0), Vector3::splat(128.0)),
             max_leaf_elements: 4,
             max_depth: 5,
         };
@@ -428,14 +433,14 @@ proptest! {
 
 fn unit_frustum() -> Frustum {
     use acacia_core::Plane;
-    Frustum::new([
-        Plane::from_normal_and_point(Vec3::X, Vec3::new(-1.0, 0.0, 0.0)),
-        Plane::from_normal_and_point(Vec3::NEG_X, Vec3::new(1.0, 0.0, 0.0)),
-        Plane::from_normal_and_point(Vec3::Y, Vec3::new(0.0, -1.0, 0.0)),
-        Plane::from_normal_and_point(Vec3::NEG_Y, Vec3::new(0.0, 1.0, 0.0)),
-        Plane::from_normal_and_point(Vec3::Z, Vec3::new(0.0, 0.0, -1.0)),
-        Plane::from_normal_and_point(Vec3::NEG_Z, Vec3::new(0.0, 0.0, 1.0)),
-    ])
+    Frustum::new(
+        Plane::from_normal_and_point((Vec3::X).to_script(), (Vec3::new(-1.0, 0.0, 0.0)).to_script()),
+        Plane::from_normal_and_point((Vec3::NEG_X).to_script(), (Vec3::new(1.0, 0.0, 0.0)).to_script()),
+        Plane::from_normal_and_point((Vec3::Y).to_script(), (Vec3::new(0.0, -1.0, 0.0)).to_script()),
+        Plane::from_normal_and_point((Vec3::NEG_Y).to_script(), (Vec3::new(0.0, 1.0, 0.0)).to_script()),
+        Plane::from_normal_and_point((Vec3::Z).to_script(), (Vec3::new(0.0, 0.0, -1.0)).to_script()),
+        Plane::from_normal_and_point((Vec3::NEG_Z).to_script(), (Vec3::new(0.0, 0.0, 1.0)).to_script()),
+    )
 }
 
 #[test]
@@ -452,7 +457,7 @@ fn frustum_query_excludes_outside_elements() {
 }
 
 fn square_at(min: Vec2, size: f32) -> Rect {
-    Rect::from_min_max(min, min + Vec2::splat(size))
+    Rect::from_min_max(min.to_script(), (min + Vec2::splat(size)).to_script())
 }
 
 #[test]
@@ -460,7 +465,7 @@ fn config_2d_defaults_match_the_3d_ones() {
     let config = SpatialMapConfig2D::default();
     assert_eq!(
         config.bounds,
-        Rect::from_min_max(Vec2::splat(-1024.0), Vec2::splat(1024.0))
+        Rect::from_min_max(Vector2::splat(-1024.0), Vector2::splat(1024.0))
     );
     assert_eq!(config.max_leaf_elements, 16);
     assert_eq!(config.max_depth, 8);
@@ -469,7 +474,7 @@ fn config_2d_defaults_match_the_3d_ones() {
 #[test]
 fn map_2d_inserts_queries_moves_and_removes() {
     let config = SpatialMapConfig2D {
-        bounds: Rect::from_min_max(Vec2::splat(-64.0), Vec2::splat(64.0)),
+        bounds: Rect::from_min_max(Vector2::splat(-64.0), Vector2::splat(64.0)),
         max_leaf_elements: 2,
         max_depth: 4,
     };
@@ -481,7 +486,7 @@ fn map_2d_inserts_queries_moves_and_removes() {
         (square_at(Vec2::splat(-30.0), 1.0), 3),
     ]);
     // Reaches past the root bounds, so it must stay findable at the root.
-    map.insert(Rect::from_min_max(Vec2::new(60.0, 0.0), Vec2::new(70.0, 1.0)), 4);
+    map.insert(Rect::from_min_max(Vector2::new(60.0, 0.0), Vector2::new(70.0, 1.0)), 4);
     assert_eq!(map.len(), 4);
     assert!(!map.is_empty());
 
@@ -510,7 +515,7 @@ fn map_2d_inserts_queries_moves_and_removes() {
     assert_eq!(map.len(), 3);
 
     map.rebuild();
-    let everything = Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0));
+    let everything = Rect::from_min_max(Vector2::splat(-100.0), Vector2::splat(100.0));
     let mut all: Vec<u32> = map.query_rect(everything).copied().collect();
     all.sort();
     assert_eq!(all, vec![2, 3, 4]);
@@ -528,7 +533,7 @@ fn random_rects(rng: &mut StdRng, n: usize, world_range: f32, max_size: f32) -> 
                 rng.random_range(-world_range..world_range),
             );
             let half = Vec2::new(rng.random_range(0.1..max_size), rng.random_range(0.1..max_size));
-            Rect::from_center_half_extents(center, half)
+            Rect::from_center_half_extents(center.to_script(), half.to_script())
         })
         .collect()
 }
@@ -552,7 +557,7 @@ fn rect_and_circle_queries_match_brute_force_on_1000_entities() {
         let mut tree_hits: Vec<usize> = map.query_circle(center, radius).copied().collect();
         tree_hits.sort();
         let brute: Vec<usize> = (0..entities.len())
-            .filter(|&i| entities[i].intersects_circle(center, radius))
+            .filter(|&i| entities[i].intersects_circle(center.to_script(), radius))
             .collect();
         assert_eq!(tree_hits, brute, "mismatch on circle {center:?} radius {radius}");
     }
@@ -572,11 +577,11 @@ fn point_ray_and_nearest_queries_match_brute_force_in_3d() {
     let mut entities = random_aabbs(&mut rng, 400, 200.0, 6.0);
     // Wholly outside the root bounds, so it lives at the root.
     entities.push(Aabb3D::from_min_max(
-        Vec3::new(1000.0, -1.0, -1.0),
-        Vec3::new(1100.0, 1.0, 1.0),
+        Vector3::new(1000.0, -1.0, -1.0),
+        Vector3::new(1100.0, 1.0, 1.0),
     ));
     let config = SpatialMapConfig3D {
-        bounds: Aabb3D::from_min_max(Vec3::splat(-256.0), Vec3::splat(256.0)),
+        bounds: Aabb3D::from_min_max(Vector3::splat(-256.0), Vector3::splat(256.0)),
         max_leaf_elements: 4,
         max_depth: 6,
     };
@@ -594,7 +599,7 @@ fn point_ray_and_nearest_queries_match_brute_force_in_3d() {
         let mut hits: Vec<usize> = map.query_point(point).copied().collect();
         hits.sort();
         let brute: Vec<usize> = (0..entities.len())
-            .filter(|&i| entities[i].contains_point(point))
+            .filter(|&i| entities[i].contains_point(point.to_script()))
             .collect();
         assert_eq!(hits, brute, "point {point:?}");
         let mut out = vec![&usize::MAX];
@@ -604,14 +609,17 @@ fn point_ray_and_nearest_queries_match_brute_force_in_3d() {
         let nearest = map.nearest(point).expect("the map is not empty");
         let lowest = entities
             .iter()
-            .map(|a| a.closest_point(point).distance_squared(point))
+            .map(|a| a.closest_point(point.to_script()).distance_squared(point.to_script()))
             .min_by(f32::total_cmp);
         assert_eq!(Some(nearest.distance_sq), lowest);
-        assert_eq!(nearest.position, entities[*nearest.value].closest_point(point));
+        assert_eq!(
+            nearest.position,
+            entities[*nearest.value].closest_point(point.to_script()).to_glam()
+        );
 
         let direction = random_point(&mut rng);
         let max = rng.random_range(50.0..400.0);
-        let ray = Ray::new(point, direction);
+        let ray = Ray::new(point.to_script(), direction.to_script());
         let hit = map.raycast(point, direction, max);
         assert_eq!(
             hit.as_ref().map(|h| h.distance),
@@ -626,6 +634,14 @@ fn point_ray_and_nearest_queries_match_brute_force_in_3d() {
         .raycast(Vec3::new(900.0, 0.0, 0.0), Vec3::X, 200.0)
         .expect("the ray reaches the element outside the root");
     assert_eq!((*toward_outside.value, toward_outside.distance), (400, 100.0));
+    for length in [0.5, 4.0] {
+        let hit = map.raycast(Vec3::new(900.0, 0.0, 0.0), Vec3::X * length, 200.0);
+        assert_eq!(hit.map(|h| h.distance), Some(100.0));
+        assert!(
+            map.raycast(Vec3::new(900.0, 0.0, 0.0), Vec3::X * length, 99.0)
+                .is_none()
+        );
+    }
     assert_eq!(
         map.query_point(Vec3::new(1050.0, 0.0, 0.0))
             .copied()
@@ -643,9 +659,12 @@ fn point_ray_and_nearest_queries_match_brute_force_in_3d() {
 fn point_ray_and_nearest_queries_match_brute_force_in_2d() {
     let mut rng = StdRng::seed_from_u64(0x2D2D_u64);
     let mut entities = random_rects(&mut rng, 400, 200.0, 6.0);
-    entities.push(Rect::from_min_max(Vec2::new(1000.0, -1.0), Vec2::new(1100.0, 1.0)));
+    entities.push(Rect::from_min_max(
+        Vector2::new(1000.0, -1.0),
+        Vector2::new(1100.0, 1.0),
+    ));
     let config = SpatialMapConfig2D {
-        bounds: Rect::from_min_max(Vec2::splat(-256.0), Vec2::splat(256.0)),
+        bounds: Rect::from_min_max(Vector2::splat(-256.0), Vector2::splat(256.0)),
         max_leaf_elements: 4,
         max_depth: 6,
     };
@@ -656,7 +675,9 @@ fn point_ray_and_nearest_queries_match_brute_force_in_2d() {
         let point = random_point(&mut rng);
         let mut hits: Vec<usize> = map.query_point(point).copied().collect();
         hits.sort();
-        let brute: Vec<usize> = (0..entities.len()).filter(|&i| entities[i].contains(point)).collect();
+        let brute: Vec<usize> = (0..entities.len())
+            .filter(|&i| entities[i].contains(point.to_script()))
+            .collect();
         assert_eq!(hits, brute, "point {point:?}");
         let mut out = vec![&usize::MAX];
         assert_eq!(map.query_point_into(point, &mut out), brute.len());
@@ -665,14 +686,17 @@ fn point_ray_and_nearest_queries_match_brute_force_in_2d() {
         let nearest = map.nearest(point).expect("the map is not empty");
         let lowest = entities
             .iter()
-            .map(|r| r.closest_point(point).distance_squared(point))
+            .map(|r| r.closest_point(point.to_script()).distance_squared(point.to_script()))
             .min_by(f32::total_cmp);
         assert_eq!(Some(nearest.distance_sq), lowest);
-        assert_eq!(nearest.position, entities[*nearest.value].closest_point(point));
+        assert_eq!(
+            nearest.position,
+            entities[*nearest.value].closest_point(point.to_script()).to_glam()
+        );
 
         let direction = random_point(&mut rng);
         let max = rng.random_range(50.0..400.0);
-        let ray = Ray2D::new(point, direction);
+        let ray = Ray2D::new(point.to_script(), direction.to_script());
         let hit = map.raycast(point, direction, max);
         assert_eq!(
             hit.as_ref().map(|h| h.distance),
@@ -697,12 +721,12 @@ fn point_ray_and_nearest_queries_match_brute_force_in_2d() {
 #[test]
 fn coincident_points_without_a_depth_limit_stop_splitting_at_f32_precision() {
     let config = SpatialMapConfig3D {
-        bounds: Aabb3D::from_min_max(Vec3::splat(-1024.0), Vec3::splat(1024.0)),
+        bounds: Aabb3D::from_min_max(Vector3::splat(-1024.0), Vector3::splat(1024.0)),
         max_leaf_elements: 1,
         max_depth: u32::MAX,
     };
     let mut map: SpatialMap3D<u32> = SpatialMap3D::new(config);
-    let point = Aabb3D::from_min_max(Vec3::splat(3.0), Vec3::splat(3.0));
+    let point = Aabb3D::from_min_max(Vector3::splat(3.0), Vector3::splat(3.0));
     let handles: Vec<_> = (0..64).map(|value| map.insert(point, value)).collect();
     assert_eq!(map.len(), 64);
 
@@ -710,7 +734,7 @@ fn coincident_points_without_a_depth_limit_stop_splitting_at_f32_precision() {
     hits.sort();
     assert_eq!(hits, (0..64).collect::<Vec<_>>());
     assert_eq!(map.query_sphere(Vec3::splat(3.0), 0.5).count(), 64);
-    let elsewhere = Aabb3D::from_min_max(Vec3::splat(-2.0), Vec3::splat(-1.0));
+    let elsewhere = Aabb3D::from_min_max(Vector3::splat(-2.0), Vector3::splat(-1.0));
     assert_eq!(map.query_aabb(elsewhere).count(), 0);
 
     for (value, handle) in handles.into_iter().enumerate() {
@@ -723,12 +747,12 @@ fn coincident_points_without_a_depth_limit_stop_splitting_at_f32_precision() {
 #[test]
 fn coincident_points_stop_splitting_where_the_center_overflows() {
     let config = SpatialMapConfig2D {
-        bounds: Rect::from_min_max(Vec2::new(-3.0e38, 1.0e38), Vec2::new(3.0e38, 3.0e38)),
+        bounds: rect_between(Vec2::new(-3.0e38, 1.0e38), Vec2::new(3.0e38, 3.0e38)),
         max_leaf_elements: 1,
         max_depth: u32::MAX,
     };
     let mut map: SpatialMap2D<u32> = SpatialMap2D::new(config);
-    let point = Rect::from_min_max(Vec2::new(5.0, 2.0e38), Vec2::new(5.0, 2.0e38));
+    let point = Rect::from_min_max(Vector2::new(5.0, 2.0e38), Vector2::new(5.0, 2.0e38));
     let handles: Vec<_> = (0..16).map(|value| map.insert(point, value)).collect();
 
     let mut hits: Vec<u32> = map.query_rect(point).copied().collect();

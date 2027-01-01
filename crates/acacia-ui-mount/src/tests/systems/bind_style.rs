@@ -478,9 +478,9 @@ fn virtual_row_uses_variable_measurement_when_row_size_reads_bound_property() {
     let r1 = rect_of(1);
     let r2 = rect_of(2);
     let r3 = rect_of(3);
-    assert_eq!((r1.y, r1.height), (0.0, 20.0));
-    assert_eq!((r2.y, r2.height), (20.0, 60.0));
-    assert_eq!((r3.y, r3.height), (80.0, 40.0));
+    assert_eq!((r1.y(), r1.height()), (0.0, 20.0));
+    assert_eq!((r2.y(), r2.height()), (20.0, 60.0));
+    assert_eq!((r3.y(), r3.height()), (80.0, 40.0));
     assert_eq!(
         UIWorldViews::new(&world)
             .tree(&canvas(&world, entity))

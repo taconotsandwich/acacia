@@ -1,4 +1,4 @@
-use acacia_core::GizmoTool;
+use acacia_core::{GizmoTool, Vector3};
 use acacia_gizmos::{GizmoAxis, GizmoConfigStore, GizmoPrimitiveBatch, GizmoRenderFrame, Gizmos3D};
 use acacia_mesh::cube_mesh;
 use acacia_render3d::components::MeshFilter;
@@ -169,12 +169,12 @@ fn ground_grid_is_built_and_always_visible() {
     assert_eq!(acacia_mesh::engine::colors(&grid).len(), grid.vertex_count());
     assert_eq!(grid.index_count(), bar_count * unit.index_count());
     assert_eq!(
-        grid.bounds().min,
-        Vec3::new(-EDITOR_GRID_HALF_EXTENT, -axis_thickness, -EDITOR_GRID_HALF_EXTENT)
+        grid.bounds().min(),
+        Vector3::new(-EDITOR_GRID_HALF_EXTENT, -axis_thickness, -EDITOR_GRID_HALF_EXTENT)
     );
     assert_eq!(
-        grid.bounds().max,
-        Vec3::new(EDITOR_GRID_HALF_EXTENT, axis_thickness, EDITOR_GRID_HALF_EXTENT)
+        grid.bounds().max(),
+        Vector3::new(EDITOR_GRID_HALF_EXTENT, axis_thickness, EDITOR_GRID_HALF_EXTENT)
     );
     assert!(acacia_mesh::engine::colors(&grid).contains(&EDITOR_GRID_MINOR_COLOR));
     assert!(acacia_mesh::engine::colors(&grid).contains(&EDITOR_GRID_X_AXIS_COLOR));

@@ -1,8 +1,9 @@
+use acacia_core::engine::ToScript;
+use acacia_core::{Color, Vector4};
 use alloc::string::String;
 use alloc::vec;
 use core::f32::consts::{FRAC_PI_2, PI};
 
-use acacia_core::Color;
 use acacia_value::{Length, LengthUnit, Value};
 use glam::{Quat, Vec3, Vec4};
 
@@ -200,18 +201,21 @@ fn rotations_repeat_and_keep_turning() {
 
 #[test]
 fn colors_continue_in_linear_light() {
-    let dim = Color::from_linear(Vec4::new(0.1, 0.1, 0.1, 1.0));
-    let lit = Color::from_linear(Vec4::new(0.3, 0.2, 0.1, 1.0));
+    let dim = Color::from_linear(Vector4::new(0.1, 0.1, 0.1, 1.0));
+    let lit = Color::from_linear(Vector4::new(0.3, 0.2, 0.1, 1.0));
     let curve = Curve::new(
         vec![CurveKey::new(0.0, dim), CurveKey::new(1.0, lit)],
         CurveInterpolation::Linear,
     );
     let climbing = extrapolated(curve.clone(), CurveExtrapolation::LoopWithOffset).sample(1.5);
     let expected = Vec4::new(0.4, 0.25, 0.1, 1.0);
-    assert!((climbing.to_linear() - expected).length() < 1e-4, "{climbing:?}");
+    assert!(
+        (climbing.to_linear() - expected.to_script()).length() < 1e-4,
+        "{climbing:?}"
+    );
     let line = extrapolated(curve, CurveExtrapolation::Linear).sample(-0.25);
     let expected = Vec4::new(0.05, 0.075, 0.1, 1.0);
-    assert!((line.to_linear() - expected).length() < 1e-4, "{line:?}");
+    assert!((line.to_linear() - expected.to_script()).length() < 1e-4, "{line:?}");
 }
 
 #[test]

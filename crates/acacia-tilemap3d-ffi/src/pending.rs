@@ -1,12 +1,12 @@
 //! The calling script's pending cell writes during deferred dispatch, so
 //! `acacia_tilemap3d_get_tile` reads them back before they flush.
 
+use acacia_core::engine::ToScript;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use acacia_core::BoundsInt;
-use acacia_core::Entity;
+use acacia_core::{BoundsInt, Entity};
 use acacia_scripting_core::script_commands::{overlay_get_value, overlay_record_value};
 use acacia_tilemap3d::TileCell3D;
 use glam::IVec3;
@@ -26,9 +26,9 @@ impl Edit {
     /// cell alone.
     fn value(self, cell: IVec3) -> Option<TileCell3D> {
         match self {
-            Self::Fill(area, tile) => area.contains(cell).then_some(tile),
+            Self::Fill(area, tile) => area.contains(cell.to_script()).then_some(tile),
             Self::ClearAll => Some(TileCell3D::EMPTY),
-            Self::Resize(bounds) => (!bounds.contains(cell)).then_some(TileCell3D::EMPTY),
+            Self::Resize(bounds) => (!bounds.contains(cell.to_script())).then_some(TileCell3D::EMPTY),
         }
     }
 }

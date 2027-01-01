@@ -1,6 +1,6 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, RectInt};
+use acacia_core::{AssetId, RectInt, Vector2Int};
 use glam::IVec2;
 
 use crate::TileCell2D;
@@ -116,7 +116,7 @@ fn selection_replaces_the_tile_data_and_clears_the_cells() {
     let mut tilemap = Tilemap2D::empty(
         Handle::new(AssetId::new()),
         Handle::new(ids[0]),
-        RectInt::new(IVec2::new(-2, 3), IVec2::new(2, 1)),
+        RectInt::new(Vector2Int::new(-2, 3), Vector2Int::new(2, 1)),
         SortLayer::new(0),
         SortOrder::new(0),
     );

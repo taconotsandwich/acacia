@@ -1,6 +1,6 @@
 use acacia_app::RenderLayerMask;
-use acacia_core::engine::{asset_id_from_bytes, texture_ref_from_wire};
-use acacia_core::{Color, Frustum, NodePose2D, NodePose3D, Plane, TextureRef};
+use acacia_core::engine::{ToScript, asset_id_from_bytes, texture_ref_from_wire};
+use acacia_core::{Color, NodePose2D, NodePose3D, Plane, TextureRef, Vector2, Vector3};
 use glam::{Mat4, Quat, Vec2, Vec3};
 
 use super::{
@@ -196,7 +196,7 @@ impl<'a> GizmoCommandDecoder<'a> {
             }
             GizmoOpcode::Axes2D => {
                 let (origin, rot, size) = (self.read_vec2()?, self.read_f32()?, self.read_f32()?);
-                gizmos.axes(NodePose2D::new(origin, rot, Vec2::ONE), size);
+                gizmos.axes(NodePose2D::new(origin.to_script(), rot, Vector2::ONE), size);
             }
             GizmoOpcode::Triangle2D => {
                 let (a, b, c, color) = (
@@ -320,7 +320,7 @@ impl<'a> GizmoCommandDecoder<'a> {
                     self.read_vec3()?,
                     self.read_color()?,
                 );
-                let pose = NodePose3D::new(pos, rot, Vec3::ONE);
+                let pose = NodePose3D::new(pos.to_script(), rot.to_script(), Vector3::ONE);
                 if op == GizmoOpcode::Box3D {
                     gizmos.box_filled(pose, size, c);
                 } else {
@@ -343,7 +343,7 @@ impl<'a> GizmoCommandDecoder<'a> {
                     self.read_f32()?,
                     self.read_color()?,
                 );
-                let pose = NodePose3D::new(pos, rot, Vec3::ONE);
+                let pose = NodePose3D::new(pos.to_script(), rot.to_script(), Vector3::ONE);
                 if op == GizmoOpcode::Capsule3D {
                     gizmos.capsule(pose, r, hh, c);
                 } else {
@@ -361,12 +361,12 @@ impl<'a> GizmoCommandDecoder<'a> {
                 gizmos.cone(apex, dir, len, ang, c);
             }
             GizmoOpcode::Frustum3D => {
-                let mut planes = [Plane::new(Vec3::Y, 0.0); 6];
+                let mut planes = [Plane::new(acacia_core::Vector3::UNIT_Y, 0.0); 6];
                 for plane in &mut planes {
-                    *plane = Plane::new(self.read_vec3()?, self.read_f32()?);
+                    *plane = Plane::new(self.read_vec3()?.to_script(), self.read_f32()?);
                 }
                 let c = self.read_color()?;
-                gizmos.frustum(&Frustum::new(planes), c);
+                gizmos.frustum(&acacia_core::engine::frustum(planes), c);
             }
             GizmoOpcode::Plane3D => {
                 let (pt, normal, size, c) = (
@@ -428,7 +428,7 @@ impl<'a> GizmoCommandDecoder<'a> {
             }
             GizmoOpcode::Axes3D => {
                 let (origin, rot, size) = (self.read_vec3()?, self.read_quat()?, self.read_f32()?);
-                gizmos.axes(NodePose3D::new(origin, rot, Vec3::ONE), size);
+                gizmos.axes(NodePose3D::new(origin.to_script(), rot.to_script(), Vector3::ONE), size);
             }
             GizmoOpcode::Icon => {
                 let (pos, texture, size_px, tint) = (
@@ -614,7 +614,7 @@ impl<'a> GizmoCommandDecoder<'a> {
     }
 
     fn read_color(&mut self) -> Result<Color, GizmoCodecError> {
-        Ok(Color::new(
+        Ok(acacia_core::engine::color(
             self.read_f32()?,
             self.read_f32()?,
             self.read_f32()?,

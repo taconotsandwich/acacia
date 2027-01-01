@@ -1,6 +1,6 @@
 use acacia_app::RenderLayerMask;
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, Vector2};
 use acacia_ecs::{World, WorldTransform2D};
 use acacia_render::camera::AcaciaRenderer2DId;
 use acacia_render::{
@@ -485,7 +485,7 @@ fn prepare_render2d_output_adds_live_sprites_to_frame_total() {
         &sprite_handle,
         crate::engine::sprite_from_atlas(
             atlas_handle,
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
             Vec2::splat(0.5),
             1.0,
         ),

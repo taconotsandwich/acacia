@@ -44,7 +44,7 @@ pub fn video_ui_bind_pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
         };
         let box_size = instance
             .layout_rect(world, node)
-            .map(|layout| [layout.width, layout.height])
+            .map(|layout| [layout.width(), layout.height()])
             .unwrap_or(display);
         let Ok(style) = instance.image_style(world, element.element) else {
             continue;

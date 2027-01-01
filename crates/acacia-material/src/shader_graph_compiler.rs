@@ -3,7 +3,7 @@
 //! publishes is a material.
 
 use crate::ShaderSubgraph;
-use acacia_core::{Asset, AssetId, AssetRef, Color};
+use acacia_core::{Asset, AssetId, AssetRef, FilterMode, TextureWrapMode};
 use acacia_graph::{
     DescriptorRef, GraphAuxiliaryOutput, GraphCompileContext, GraphCompileError, GraphCompileOutput, GraphCompiler,
     GraphDiagnostic, GraphDiagnostics, GraphDocument,
@@ -20,8 +20,6 @@ use acacia_render::material::{
     MaterialSamplerDescriptor, MaterialShader, MaterialShaderDescriptor, MaterialShaderRenderDescriptor,
     TextureSampler,
 };
-
-use acacia_core::{FilterMode, TextureWrapMode};
 
 /// The subasset a compiled graph publishes its material shader as.
 const SHADER_GRAPH_MATERIAL_SHADER_OUTPUT: &str = "material.acaciadata";
@@ -94,9 +92,10 @@ fn material_shader_descriptor(source: AssetId, reflection: &ShaderGraphReflectio
             ShaderGraphValue::Vec2(value) => (MaterialPropertyKind::Vec2, Value::Vec2(value.into())),
             ShaderGraphValue::Vec3(value) => (MaterialPropertyKind::Vec3, Value::Vec3(value.into())),
             ShaderGraphValue::Vec4(value) => (MaterialPropertyKind::Vec4, Value::Vec4(value.into())),
-            ShaderGraphValue::Color([r, g, b, a]) => {
-                (MaterialPropertyKind::Color, Value::Color(Color::new(r, g, b, a)))
-            }
+            ShaderGraphValue::Color([r, g, b, a]) => (
+                MaterialPropertyKind::Color,
+                Value::Color(acacia_core::engine::color(r, g, b, a)),
+            ),
             ShaderGraphValue::Int(value) => (MaterialPropertyKind::Int, Value::Int(i64::from(value))),
             ShaderGraphValue::UInt(value) => (MaterialPropertyKind::UInt, Value::Int(i64::from(value))),
             ShaderGraphValue::Bool(value) => (MaterialPropertyKind::Bool, Value::Bool(value)),

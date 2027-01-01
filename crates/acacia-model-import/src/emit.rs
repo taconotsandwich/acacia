@@ -5,6 +5,8 @@
 //! byte-stable fragment strings so FBX and glTF produce identical asset
 //! structures by construction.
 
+#[cfg(feature = "animation")]
+use acacia_core::engine::ToGlam;
 #[cfg(feature = "mesh")]
 pub(crate) mod mesh;
 #[cfg(feature = "mesh")]
@@ -522,9 +524,9 @@ fn build_skeleton(skeleton: &ModelSkeleton) -> Skeleton3D {
             .rest_pose
             .iter()
             .map(|bone| BoneTransform {
-                translation: bone.position,
-                rotation: bone.rotation,
-                scale: bone.scale,
+                translation: bone.position.to_glam(),
+                rotation: bone.rotation.to_glam(),
+                scale: bone.scale.to_glam(),
             })
             .collect(),
         skeleton.inverse_bind_matrices.clone(),

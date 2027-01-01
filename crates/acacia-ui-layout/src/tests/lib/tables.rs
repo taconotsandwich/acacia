@@ -109,14 +109,14 @@ fn an_auto_table_shrinks_to_its_widest_cells_with_spacing_around_them() {
     assert_eq!(geometry.rows, vec![[2.0, 20.0], [24.0, 20.0]]);
     // 50 + 60 and three spacings across, 20 + 20 and three spacings down.
     let table_rect = t.tree.layout(table);
-    assert_eq!((table_rect.width, table_rect.height), (116.0, 46.0));
+    assert_eq!((table_rect.width(), table_rect.height()), (116.0, 46.0));
     // The body starts at the first column and row; the second row and its
     // last cell sit where the grid puts them, relative to their parents.
     let body_rect = t.tree.layout(body);
-    assert_eq!((body_rect.x, body_rect.y, body_rect.width, body_rect.height), (2.0, 2.0, 112.0, 42.0));
-    assert_eq!(t.tree.layout(second).y, 22.0);
+    assert_eq!((body_rect.x(), body_rect.y(), body_rect.width(), body_rect.height()), (2.0, 2.0, 112.0, 42.0));
+    assert_eq!(t.tree.layout(second).y(), 22.0);
     let cell = t.tree.layout(last);
-    assert_eq!((cell.x, cell.y, cell.width, cell.height), (52.0, 0.0, 60.0, 20.0));
+    assert_eq!((cell.x(), cell.y(), cell.width(), cell.height()), (52.0, 0.0, 60.0, 20.0));
 }
 
 #[test]
@@ -170,9 +170,9 @@ fn a_header_group_leads_and_a_footer_group_trails_the_bodies() {
     t.compute();
 
     assert_eq!(t.geometry(table).rows, vec![[0.0, 10.0], [10.0, 20.0], [30.0, 30.0]]);
-    assert_eq!(t.tree.layout(head).y, 0.0);
-    assert_eq!(t.tree.layout(body).y, 10.0);
-    assert_eq!(t.tree.layout(foot).y, 30.0);
+    assert_eq!(t.tree.layout(head).y(), 0.0);
+    assert_eq!(t.tree.layout(body).y(), 10.0);
+    assert_eq!(t.tree.layout(foot).y(), 30.0);
 }
 
 #[test]
@@ -229,7 +229,7 @@ fn a_narrow_auto_table_gives_each_column_its_minimum_first() {
     t.compute();
 
     // A table is never narrower than its columns' minimum.
-    assert_eq!(t.tree.layout(table).width, 50.0);
+    assert_eq!(t.tree.layout(table).width(), 50.0);
 }
 
 #[test]
@@ -271,7 +271,7 @@ fn a_fixed_table_takes_widths_from_its_columns_and_first_row_only() {
 
     let widths: Vec<f32> = t.geometry(table).columns.iter().map(|column| column[1]).collect();
     assert_eq!(widths, vec![100.0, 50.0, 150.0]);
-    assert_eq!(t.tree.layout(table).width, 300.0);
+    assert_eq!(t.tree.layout(table).width(), 300.0);
 }
 
 #[test]
@@ -293,10 +293,10 @@ fn captions_sit_above_and_below_the_table_grid() {
 
     assert_eq!(t.geometry(table).grid, [0.0, 10.0, 40.0, 20.0]);
     let top = t.tree.layout(top);
-    assert_eq!((top.x, top.y, top.width, top.height), (0.0, 0.0, 40.0, 10.0));
+    assert_eq!((top.x(), top.y(), top.width(), top.height()), (0.0, 0.0, 40.0, 10.0));
     let bottom = t.tree.layout(bottom);
-    assert_eq!((bottom.y, bottom.height), (30.0, 15.0));
-    assert_eq!(t.tree.layout(table).height, 45.0);
+    assert_eq!((bottom.y(), bottom.height()), (30.0, 15.0));
+    assert_eq!(t.tree.layout(table).height(), 45.0);
 }
 
 #[test]
@@ -322,15 +322,15 @@ fn vertical_align_places_cell_content_in_the_rows_height() {
     let (_, top) = aligned(VerticalAlign::Top);
     t.compute();
 
-    assert_eq!(t.tree.layout(middle).y, 15.0);
-    assert_eq!(t.tree.layout(bottom).y, 30.0);
-    assert_eq!(t.tree.layout(top).y, 0.0);
+    assert_eq!(t.tree.layout(middle).y(), 15.0);
+    assert_eq!(t.tree.layout(bottom).y(), 30.0);
+    assert_eq!(t.tree.layout(top).y(), 0.0);
     // The cell's border box still fills its row.
-    assert_eq!(t.tree.layout(middle_cell).height, 40.0);
+    assert_eq!(t.tree.layout(middle_cell).height(), 40.0);
     // A second layout keeps the content where the first put it.
     t.tree.mark_dirty(middle_cell);
     t.compute();
-    assert_eq!(t.tree.layout(middle).y, 15.0);
+    assert_eq!(t.tree.layout(middle).y(), 15.0);
 }
 
 #[test]
@@ -374,9 +374,9 @@ fn collapsing_borders_keep_the_widest_and_hidden_suppresses_the_segment() {
     // across the first cell, 1 + 20 + 3 across the second.
     let widths: Vec<f32> = t.geometry(table).columns.iter().map(|column| column[1]).collect();
     assert_eq!(widths, vec![23.0, 24.0]);
-    assert_eq!(t.tree.layout(table).width, 2.0 + 23.0 + 24.0 + 3.0);
+    assert_eq!(t.tree.layout(table).width(), 2.0 + 23.0 + 24.0 + 3.0);
     let content = t.tree.layout(t.tree.children(a)[0]);
-    assert_eq!((content.x, content.y), (2.0, 2.0));
+    assert_eq!((content.x(), content.y()), (2.0, 2.0));
 }
 
 #[test]
@@ -413,7 +413,7 @@ fn collapsed_rows_and_columns_take_no_space() {
     assert_eq!(geometry.columns, vec![[0.0, 50.0], [50.0, 0.0]]);
     assert_eq!(geometry.rows, vec![[0.0, 20.0], [20.0, 0.0]]);
     let table_rect = t.tree.layout(table);
-    assert_eq!((table_rect.width, table_rect.height), (50.0, 20.0));
+    assert_eq!((table_rect.width(), table_rect.height()), (50.0, 20.0));
 }
 
 #[test]
@@ -425,8 +425,8 @@ fn a_box_that_is_no_cell_stands_in_an_anonymous_row_and_cell() {
 
     let geometry = t.geometry(table);
     assert_eq!((geometry.columns.len(), geometry.rows.len()), (1, 1));
-    assert_eq!(t.tree.layout(loose).width, 30.0);
-    assert_eq!(t.tree.layout(table).height, 12.0);
+    assert_eq!(t.tree.layout(loose).width(), 30.0);
+    assert_eq!(t.tree.layout(table).height(), 12.0);
 }
 
 #[test]
@@ -522,7 +522,7 @@ fn cell_percentage_padding_resolves_against_table_inner_width() {
     t.compute();
 
     assert_eq!(t.tree.content_origin(cell).0, 10.0);
-    assert_eq!(t.tree.layout(child).x, 10.0);
+    assert_eq!(t.tree.layout(child).x(), 10.0);
 }
 
 #[test]
@@ -540,7 +540,7 @@ fn table_does_not_shrink_below_its_rows_when_height_is_smaller() {
     t.cell(row, 40.0, 50.0, TableSpans::default());
     t.compute();
 
-    assert_eq!(t.tree.layout(table).height, 50.0);
+    assert_eq!(t.tree.layout(table).height(), 50.0);
     assert_eq!(t.geometry(table).grid[3], 50.0);
 }
 
@@ -554,7 +554,7 @@ fn colspan_column_metrics_subtract_intervening_border_spacing() {
 
     let widths: Vec<f32> = t.geometry(table).columns.iter().map(|column| column[1]).collect();
     assert_eq!(widths.iter().sum::<f32>(), 80.0);
-    assert_eq!(t.tree.layout(table).width, 120.0);
+    assert_eq!(t.tree.layout(table).width(), 120.0);
 }
 
 #[test]
@@ -577,8 +577,8 @@ fn out_of_flow_child_inside_a_row_group_creates_no_anonymous_row() {
     t.compute();
 
     assert_eq!(t.geometry(table).row_nodes, vec![Some(row)]);
-    assert_eq!(t.tree.layout(table).height, 40.0);
-    assert_eq!(t.tree.layout(abs).width, 10.0);
+    assert_eq!(t.tree.layout(table).height(), 40.0);
+    assert_eq!(t.tree.layout(abs).width(), 10.0);
 }
 
 #[test]
@@ -604,9 +604,9 @@ fn fixed_layout_excess_width_goes_only_to_fixed_columns_when_no_auto_columns_exi
     );
     t.compute();
 
-    assert!((t.tree.layout(c1).width - 180.0).abs() < 0.01);
-    assert!((t.tree.layout(c2).width - 90.0).abs() < 0.01);
-    assert!((t.tree.layout(c3).width - 30.0).abs() < 0.01);
+    assert!((t.tree.layout(c1).width() - 180.0).abs() < 0.01);
+    assert!((t.tree.layout(c2).width() - 90.0).abs() < 0.01);
+    assert!((t.tree.layout(c3).width() - 30.0).abs() < 0.01);
 }
 
 #[test]
@@ -631,9 +631,9 @@ fn colspan_min_content_grows_fixed_column_before_auto_column() {
     t.block(fixed_cell, 10.0, 20.0);
     t.compute();
 
-    assert!((t.tree.layout(table).width - 90.0).abs() < 0.01);
-    assert!((t.tree.layout(auto_cell).width - 10.0).abs() < 0.01);
-    assert!((t.tree.layout(fixed_cell).width - 80.0).abs() < 0.01);
+    assert!((t.tree.layout(table).width() - 90.0).abs() < 0.01);
+    assert!((t.tree.layout(auto_cell).width() - 10.0).abs() < 0.01);
+    assert!((t.tree.layout(fixed_cell).width() - 80.0).abs() < 0.01);
 }
 
 #[test]
@@ -647,8 +647,8 @@ fn table_aspect_ratio_sets_height_and_transfers_min_height_to_width() {
     let r1 = t.display(t1, Display::TableRow);
     t.cell(r1, 10.0, 10.0, TableSpans::default());
     t.compute();
-    assert!((t.tree.layout(t1).width - 200.0).abs() < 0.01);
-    assert!((t.tree.layout(t1).height - 100.0).abs() < 0.01);
+    assert!((t.tree.layout(t1).width() - 200.0).abs() < 0.01);
+    assert!((t.tree.layout(t1).height() - 100.0).abs() < 0.01);
 
     let mut t2 = Table::new();
     let mut s2 = table_style(0.0);
@@ -659,8 +659,8 @@ fn table_aspect_ratio_sets_height_and_transfers_min_height_to_width() {
     let r2 = t2.display(tab2, Display::TableRow);
     t2.cell(r2, 10.0, 10.0, TableSpans::default());
     t2.compute();
-    assert!((t2.tree.layout(tab2).width - 200.0).abs() < 0.01);
-    assert!((t2.tree.layout(tab2).height - 200.0).abs() < 0.01);
+    assert!((t2.tree.layout(tab2).width() - 200.0).abs() < 0.01);
+    assert!((t2.tree.layout(tab2).height() - 200.0).abs() < 0.01);
 }
 
 #[test]
@@ -683,8 +683,8 @@ fn table_cell_percent_padding_resolves_against_row_width_excluding_border_spacin
     let content = t.block(td, 10.0, 10.0);
     t.compute();
 
-    assert!((t.tree.layout(td).width - 100.0).abs() < 0.01);
-    assert!((t.tree.layout(content).x - 30.0).abs() < 0.01);
+    assert!((t.tree.layout(td).width() - 100.0).abs() < 0.01);
+    assert!((t.tree.layout(content).x() - 30.0).abs() < 0.01);
 }
 
 #[test]
@@ -713,9 +713,9 @@ fn fixed_border_box_cell_floors_at_padding_and_percent_padding_keeps_column_widt
     let td2 = t.display(row, Display::TableCell);
     let td3 = t.display(row, Display::TableCell);
     t.compute();
-    assert!((t.tree.layout(td1).width - 100.0).abs() < 0.01);
-    assert!((t.tree.layout(td2).width - 100.0).abs() < 0.01);
-    assert!((t.tree.layout(td3).width - 100.0).abs() < 0.01);
+    assert!((t.tree.layout(td1).width() - 100.0).abs() < 0.01);
+    assert!((t.tree.layout(td2).width() - 100.0).abs() < 0.01);
+    assert!((t.tree.layout(td3).width() - 100.0).abs() < 0.01);
 
     let mut t2 = Table::new();
     let tab2 = t2.part(None, table_style(0.0), TableSpans::default());
@@ -733,8 +733,8 @@ fn fixed_border_box_cell_floors_at_padding_and_percent_padding_keeps_column_widt
     let c2 = t2.part(Some(row2), cell_style, TableSpans::default());
     t2.block(c2, 50.0, 50.0);
     t2.compute();
-    assert!((t2.tree.layout(tab2).width - 240.0).abs() < 0.01);
-    assert!((t2.tree.layout(c1).width - 120.0).abs() < 0.01);
+    assert!((t2.tree.layout(tab2).width() - 240.0).abs() < 0.01);
+    assert!((t2.tree.layout(c1).width() - 120.0).abs() < 0.01);
 }
 
 #[test]

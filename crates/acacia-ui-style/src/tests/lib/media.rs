@@ -81,8 +81,8 @@ fn a_condition_reads_the_surface_and_not_the_element() {
         ..Default::default()
     };
 
-    assert!((on_surface(css, portrait).color.r - 1.0).abs() < 0.01);
-    assert!(on_surface(css, wide(800.0)).color.r < 0.01);
+    assert!((on_surface(css, portrait).color.r() - 1.0).abs() < 0.01);
+    assert!(on_surface(css, wide(800.0)).color.r() < 0.01);
 }
 
 #[test]

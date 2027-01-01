@@ -1,9 +1,8 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use acacia_core::{AssetId, Color, SettingBlock, SettingSchema, SettingValue};
+use acacia_core::{AssetId, Color, SettingBlock, SettingSchema, SettingValue, Vector2, Vector3, Vector4};
 use acacia_ecs::World;
 use acacia_node::NodeComponentRegistry;
-use glam::{Vec2, Vec3, Vec4};
 
 use super::*;
 use crate::config::settings::{f32_field, setting_f32};
@@ -59,9 +58,9 @@ fn node_component_and_serde_round_trip_all_setting_value_kinds() {
         ("i32_k", SettingValue::I32(-42)),
         ("u32_k", SettingValue::U32(99)),
         ("f32_k", SettingValue::F32(0.75)),
-        ("vec2_k", SettingValue::Vec2(Vec2::new(1.5, -2.5))),
-        ("vec3_k", SettingValue::Vec3(Vec3::new(1.0, 2.0, 3.0))),
-        ("vec4_k", SettingValue::Vec4(Vec4::new(0.5, 1.5, 2.5, 3.5))),
+        ("vec2_k", SettingValue::Vec2(Vector2::new(1.5, -2.5))),
+        ("vec3_k", SettingValue::Vec3(Vector3::new(1.0, 2.0, 3.0))),
+        ("vec4_k", SettingValue::Vec4(Vector4::new(0.5, 1.5, 2.5, 3.5))),
         ("color_k", SettingValue::Color(Color::new(0.25, 0.5, 0.75, 1.0))),
         ("enum_k", SettingValue::Enum(2)),
         ("asset_k", SettingValue::AssetReference(asset_id)),
@@ -98,9 +97,9 @@ fn setting_value_binary_wire_round_trip_and_validation() {
         SettingValue::I32(-7),
         SettingValue::U32(12),
         SettingValue::F32(2.25),
-        SettingValue::Vec2(Vec2::new(-1.0, 4.0)),
-        SettingValue::Vec3(Vec3::new(1.0, 2.0, 3.0)),
-        SettingValue::Vec4(Vec4::new(1.0, 2.0, 3.0, 4.0)),
+        SettingValue::Vec2(Vector2::new(-1.0, 4.0)),
+        SettingValue::Vec3(Vector3::new(1.0, 2.0, 3.0)),
+        SettingValue::Vec4(Vector4::new(1.0, 2.0, 3.0, 4.0)),
         SettingValue::Color(Color::new(0.1, 0.2, 0.3, 0.4)),
         SettingValue::Enum(3),
         SettingValue::AssetReference(AssetId::NIL),
@@ -121,8 +120,7 @@ fn setting_value_binary_wire_round_trip_and_validation() {
     assert!(check_feature_id("  ").is_err());
     assert!(check_setting_key("").is_err());
     assert!(check_setting_value(&SettingValue::F32(f32::NAN)).is_err());
-    assert!(check_setting_value(&SettingValue::Vec2(Vec2::new(f32::INFINITY, 0.0))).is_err());
-    assert!(check_setting_value(&SettingValue::Color(Color::new(1.5, 0.0, 0.0, 1.0))).is_err());
+    assert!(check_setting_value(&SettingValue::Vec2(Vector2::new(f32::INFINITY, 0.0))).is_err());
     assert_eq!(setting_value_kind_from_u8(255), None);
 }
 

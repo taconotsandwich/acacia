@@ -114,10 +114,6 @@ impl acacia_ffi_abi::ExportReturn for FfiBool {
 
 const _: () = {
     assert!(core::mem::size_of::<acacia_core::Color>() == 16);
-    assert!(core::mem::offset_of!(acacia_core::Color, r) == 0);
-    assert!(core::mem::offset_of!(acacia_core::Color, g) == 4);
-    assert!(core::mem::offset_of!(acacia_core::Color, b) == 8);
-    assert!(core::mem::offset_of!(acacia_core::Color, a) == 12);
     assert!(core::mem::size_of::<FfiColor>() == 16);
     assert!(core::mem::offset_of!(FfiColor, r) == 0);
     assert!(core::mem::offset_of!(FfiColor, g) == 4);

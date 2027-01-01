@@ -340,7 +340,12 @@ pub fn validate_stored_auto_tiles<'a>(
             validate_terrain_color(set_index, terrain_index, terrain.color)?;
             terrains.push(AutoTileTerrain {
                 name: terrain.name.clone(),
-                color: Color::new(terrain.color[0], terrain.color[1], terrain.color[2], terrain.color[3]),
+                color: acacia_core::engine::color(
+                    terrain.color[0],
+                    terrain.color[1],
+                    terrain.color[2],
+                    terrain.color[3],
+                ),
             });
         }
         sets.push(AutoTileSet {
@@ -459,7 +464,12 @@ pub fn validate_runtime_auto_tiles<'a>(
     for (set_index, set) in sets.iter().enumerate() {
         validate_terrain_count(set_index, set.terrains.len())?;
         for (terrain_index, terrain) in set.terrains.iter().enumerate() {
-            let color = [terrain.color.r, terrain.color.g, terrain.color.b, terrain.color.a];
+            let color = [
+                terrain.color.r(),
+                terrain.color.g(),
+                terrain.color.b(),
+                terrain.color.a(),
+            ];
             validate_terrain_color(set_index, terrain_index, color)?;
         }
     }

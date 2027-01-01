@@ -1,5 +1,6 @@
 use super::*;
 use crate::sprite_settings::{AutomaticSlicing, FrameEntry, GridSlicing, PolygonSlicing, SpriteSettings};
+use acacia_core::Vector2;
 
 fn settings(mode: SpriteMode) -> SpriteSettings {
     SpriteSettings {
@@ -42,7 +43,7 @@ fn single_mode_emits_one_full_rect() {
     let s = settings(SpriteMode::Single);
     let out = slice_sprites(32, 24, &vec![0; 32 * 24 * 4], &s).expect("slice");
     assert_eq!(out.len(), 1);
-    assert_eq!(out[0].rect, Rect::from_min_max(Vec2::ZERO, Vec2::new(32.0, 24.0)));
+    assert_eq!(out[0].rect, Rect::from_min_max(Vector2::ZERO, Vector2::new(32.0, 24.0)));
 }
 
 #[test]
@@ -51,10 +52,10 @@ fn grid_mode_enumerates_cells() {
     s.grid.cell_size = [16, 16];
     let out = slice_sprites(32, 16, &vec![0; 32 * 16 * 4], &s).expect("slice");
     assert_eq!(out.len(), 2);
-    assert_eq!(out[0].rect, Rect::from_min_max(Vec2::ZERO, Vec2::new(16.0, 16.0)));
+    assert_eq!(out[0].rect, Rect::from_min_max(Vector2::ZERO, Vector2::new(16.0, 16.0)));
     assert_eq!(
         out[1].rect,
-        Rect::from_min_max(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0))
+        Rect::from_min_max(Vector2::new(16.0, 0.0), Vector2::new(32.0, 16.0))
     );
 }
 
@@ -68,11 +69,11 @@ fn grid_mode_with_offset_and_padding() {
     assert_eq!(out.len(), 2);
     assert_eq!(
         out[0].rect,
-        Rect::from_min_max(Vec2::new(1.0, 1.0), Vec2::new(5.0, 5.0))
+        Rect::from_min_max(Vector2::new(1.0, 1.0), Vector2::new(5.0, 5.0))
     );
     assert_eq!(
         out[1].rect,
-        Rect::from_min_max(Vec2::new(6.0, 1.0), Vec2::new(10.0, 5.0))
+        Rect::from_min_max(Vector2::new(6.0, 1.0), Vector2::new(10.0, 5.0))
     );
 }
 
@@ -86,7 +87,7 @@ fn grid_mode_accepts_the_maximum_bounded_offset_and_padding() {
     assert_eq!(out.len(), 1);
     assert_eq!(
         out[0].rect,
-        Rect::from_min_max(Vec2::new(16_383.0, 0.0), Vec2::new(16_384.0, 1.0))
+        Rect::from_min_max(Vector2::new(16_383.0, 0.0), Vector2::new(16_384.0, 1.0))
     );
 }
 
@@ -108,7 +109,7 @@ fn manual_mode_accepts_a_rect_ending_at_the_image_boundary() {
 
     assert_eq!(
         out[0].rect,
-        Rect::from_min_max(Vec2::new(16_383.0, 0.0), Vec2::new(16_384.0, 1.0))
+        Rect::from_min_max(Vector2::new(16_383.0, 0.0), Vector2::new(16_384.0, 1.0))
     );
 }
 
@@ -143,9 +144,9 @@ fn automatic_mode_finds_isolated_regions() {
     let s = settings(SpriteMode::Automatic);
     let out = slice_sprites(w, h, &rgba, &s).expect("slice");
     assert_eq!(out.len(), 2);
-    assert_eq!(out[0].rect, Rect::from_min_max(Vec2::ZERO, Vec2::new(2.0, 4.0)));
+    assert_eq!(out[0].rect, Rect::from_min_max(Vector2::ZERO, Vector2::new(2.0, 4.0)));
     assert_eq!(
         out[1].rect,
-        Rect::from_min_max(Vec2::new(6.0, 0.0), Vec2::new(8.0, 4.0))
+        Rect::from_min_max(Vector2::new(6.0, 0.0), Vector2::new(8.0, 4.0))
     );
 }

@@ -1,4 +1,5 @@
 use acacia_core::Frustum;
+use acacia_core::engine::ToScript;
 use acacia_ecs::WorldTransform3D;
 use acacia_render3d::InstanceData;
 use acacia_render3d::{Camera3D, CameraLens, ProjectionType};
@@ -7,7 +8,9 @@ use glam::{Quat, Vec3};
 fn cpu_frustum_cull_count(instances: &[InstanceData], frustum: &Frustum) -> u32 {
     instances
         .iter()
-        .filter(|instance| frustum.contains_sphere(Vec3::from(instance.bounds_center), instance.bounds_radius))
+        .filter(|instance| {
+            frustum.contains_sphere(Vec3::from(instance.bounds_center).to_script(), instance.bounds_radius)
+        })
         .count() as u32
 }
 
@@ -92,7 +95,9 @@ fn batch_count_matches_per_instance_reference() {
     ];
     let manual = instances
         .iter()
-        .filter(|instance| frustum.contains_sphere(Vec3::from(instance.bounds_center), instance.bounds_radius))
+        .filter(|instance| {
+            frustum.contains_sphere(Vec3::from(instance.bounds_center).to_script(), instance.bounds_radius)
+        })
         .count() as u32;
     assert_eq!(cpu_frustum_cull_count(&instances, &frustum), manual);
 }

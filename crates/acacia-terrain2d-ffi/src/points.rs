@@ -220,7 +220,7 @@ pub extern "C" fn acacia_terrain2d_get_local_bounds(entity: FfiEntity, out_bound
         }
         read_terrain(entity, |terrain| {
             let bounds = terrain.local_bounds();
-            out_bounds.write([bounds.x, bounds.y, bounds.width, bounds.height]);
+            out_bounds.write([bounds.x(), bounds.y(), bounds.width(), bounds.height()]);
             StatusCode::Ok
         })
         .unwrap_or_else(|status| status)

@@ -1,6 +1,7 @@
-use acacia_core::{FilterMode, NodePose3D, TextureColorSpace, TextureWrapMode};
+use acacia_core::engine::ToScript;
+use acacia_core::{FilterMode, NodePose3D, Quaternion, TextureColorSpace, TextureWrapMode};
 use acacia_model_import::{ModelCamera, ModelLight, TextureSampler, clamp_camera_aspect, clamp_camera_far};
-use glam::{Quat, Vec3};
+use glam::Vec3;
 use gltf::khr_lights_punctual::Kind;
 use gltf::mesh::Mode;
 use gltf::texture::{MagFilter, MinFilter, WrappingMode};
@@ -117,12 +118,20 @@ fn json_texture_index(value: &Value, key: &str) -> Option<usize> {
 
 pub(super) fn transform_of(node: &gltf::Node) -> NodePose3D {
     let (position, rotation, scale) = node.transform().decomposed();
-    NodePose3D::new(Vec3::from(position), Quat::from_array(rotation), Vec3::from(scale))
+    NodePose3D::new(
+        Vec3::from(position).to_script(),
+        Quaternion::from_array(rotation),
+        Vec3::from(scale).to_script(),
+    )
 }
 
 pub(super) fn bone_transform_of(node: &gltf::Node) -> NodePose3D {
     let (translation, rotation, scale) = node.transform().decomposed();
-    NodePose3D::new(Vec3::from(translation), quat_norm(rotation), Vec3::from(scale))
+    NodePose3D::new(
+        Vec3::from(translation).to_script(),
+        quat_norm(rotation).to_script(),
+        Vec3::from(scale).to_script(),
+    )
 }
 
 pub(super) fn light_to_model(light: &gltf::khr_lights_punctual::Light) -> ModelLight {

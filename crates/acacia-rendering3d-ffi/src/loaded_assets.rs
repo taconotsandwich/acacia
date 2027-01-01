@@ -12,12 +12,12 @@ fn mesh(handle: u64) -> Option<acacia_scripting_ffi::ffi::asset::loaded::info::M
         vertex_count: asset.vertex_count(),
         index_count: asset.index_count(),
         bounds: [
-            bounds.min.x,
-            bounds.min.y,
-            bounds.min.z,
-            bounds.max.x,
-            bounds.max.y,
-            bounds.max.z,
+            bounds.min().x,
+            bounds.min().y,
+            bounds.min().z,
+            bounds.max().x,
+            bounds.max().y,
+            bounds.max().z,
         ],
     })
 }

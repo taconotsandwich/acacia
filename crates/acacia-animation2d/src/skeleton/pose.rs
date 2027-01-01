@@ -1,5 +1,6 @@
 //! Rest-pose and runtime bone/slot/vertex evaluation for [`super::Skeleton2D`].
 
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{Color, NodePose2D};
 #[cfg(feature = "render")]
 use acacia_ecs::{Transform2D, WorldTransform2D, decompose_affine_2d};
@@ -30,7 +31,7 @@ pub fn compute_bone_world_affine(
         return Affine2::from_mat2_translation(flip_mat * local_affine.matrix2, flip * local_affine.translation);
     };
 
-    let world_translation = parent_affine.transform_point2(local.trs.position);
+    let world_translation = parent_affine.transform_point2(local.trs.position.to_glam());
     match inherit {
         BoneInheritMode::Normal => {
             Affine2::from_mat2_translation(parent_affine.matrix2 * local_affine.matrix2, world_translation)
@@ -95,11 +96,11 @@ pub fn compute_bone_world_affine(
 
 /// Multiplies a slot's runtime [`Color`] by an attachment's authored [`Color`].
 pub fn effective_slot_color(slot_color: Color, attachment_color: Color) -> Color {
-    Color::new(
-        slot_color.r * attachment_color.r,
-        slot_color.g * attachment_color.g,
-        slot_color.b * attachment_color.b,
-        slot_color.a * attachment_color.a,
+    acacia_core::engine::color(
+        slot_color.r() * attachment_color.r(),
+        slot_color.g() * attachment_color.g(),
+        slot_color.b() * attachment_color.b(),
+        slot_color.a() * attachment_color.a(),
     )
 }
 
@@ -595,7 +596,10 @@ impl SkeletonPose2D {
         size: Vec2,
     ) -> Option<[Vec2; 4]> {
         let bone_affine = self.bone_world_affine(slot_bone)?;
-        let region_affine = bone_affine * NodePose2D::new(offset, rotation, scale).to_affine();
+        let region_affine = bone_affine
+            * NodePose2D::new(offset.to_script(), rotation, scale.to_script())
+                .to_matrix()
+                .to_glam();
         let half = size * 0.5;
         Some([
             region_affine.transform_point2(Vec2::new(-half.x, -half.y)),
@@ -703,6 +707,6 @@ impl SkeletonPose2D {
         let combined = self.bone_world_affine_in_entity(bone_index, entity_world)?;
         let flip_y = (entity_world.scale().y < 0.0) != self.flip_y;
         let (scale, rotation, position) = decompose_affine_2d(combined, flip_y);
-        Some(NodePose2D::new(position, rotation, scale))
+        Some(NodePose2D::new(position.to_script(), rotation, scale.to_script()))
     }
 }

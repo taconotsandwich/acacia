@@ -1,5 +1,5 @@
 # The first draws of the seeded Random, replayed by the Rust tests (acacia-core) and
-# the C# tests (Acacia.Engine.Tests RandomTests); both must produce every value.
+# the C# tests (Acacia.Engine.Tests SeededRandomTests); both must produce every value.
 # A `seed` line (hex) starts a generator; each following line is one draw on it, in order:
 # draw, comma-separated arguments, expected result. Integers are hex except range_int
 # (decimal); floats are IEEE-754 single bit patterns in hex, comma-separated per component.

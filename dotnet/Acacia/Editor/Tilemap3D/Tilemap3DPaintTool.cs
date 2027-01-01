@@ -335,7 +335,7 @@ internal sealed class Tilemap3DPaintTool : TilemapPaintTool<Vector3Int, BoundsIn
             if (!SmallBox(area) || TilemapStroke.IsErase(mode) || tile is null)
                 DrawBounds(draw, area, color);
             else
-                foreach (var at in area.AllPositionsWithin)
+                foreach (var at in area.Cells)
                     DrawCell(at);
         }
         else

@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, PI};
 
@@ -275,7 +276,7 @@ fn lights_gather_in_the_renderers_units() {
         vec![
             BakeLight::Directional {
                 direction: down * Vec3::Z,
-                color: Color::new(1.0, 0.9, 0.8, 1.0).to_linear().truncate(),
+                color: Color::new(1.0, 0.9, 0.8, 1.0).to_linear().to_glam().truncate(),
                 illuminance: 1000.0,
                 angular_diameter: 0.5,
             },
@@ -494,13 +495,13 @@ fn materials_bake_as_their_base_colour_and_emission() {
     store.insert(
         metal,
         PbrMaterial::default()
-            .with_base_color(Color::new(1.0, 0.5, 2.0, 1.0))
+            .with_base_color(Color::new(1.0, 0.5, 0.25, 1.0))
             .with_metallic(0.75)
             .with_emissive_color([1.0, 0.5, 0.0])
             .with_emissive_strength(4.0),
     );
     let baked = gather::bake_material(Some(&store), metal);
-    // A quarter of the linear light of sRGB 1, 0.5 and more than 1.
+    // A quarter of the linear light of sRGB 1, 0.5 and 0.25.
     assert!(
         baked.albedo.abs_diff_eq(Vec3::new(0.25, 0.053_510_286, 0.25), 1e-6),
         "{baked:?}"

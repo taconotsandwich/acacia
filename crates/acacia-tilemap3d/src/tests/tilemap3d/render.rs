@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 
 use std::collections::HashMap;
@@ -134,7 +135,7 @@ fn editing_one_cell_rebuilds_only_its_chunk_batch() {
         let wall = batches.batches().find(|batch| batch.mesh.id() == wall_mesh).unwrap();
         let centre = Vec3::new(16.5, 0.5, 0.5);
         let bounds_centre = wall.bounds.center();
-        assert!(bounds_centre.abs_diff_eq(centre, 1e-5), "{bounds_centre}");
+        assert!(bounds_centre.to_glam().abs_diff_eq(centre, 1e-5), "{bounds_centre}");
     }
 
     // A rebuilt chunk drops the batch of a mesh that went missing, so the

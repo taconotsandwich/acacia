@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use std::{path::Path, sync::Arc};
 
 use acacia_gpu::GpuDevice;
@@ -114,7 +115,7 @@ fn render(
     );
     scene.paint(
         PbrMaterial::default()
-            .with_base_color(acacia_core::Color::from_linear(albedo.extend(1.0)))
+            .with_base_color(acacia_core::Color::from_linear(albedo.extend(1.0).to_script()))
             .with_metallic(0.0)
             .with_roughness(1.0)
             .with_subsurface(acacia_material::Subsurface {

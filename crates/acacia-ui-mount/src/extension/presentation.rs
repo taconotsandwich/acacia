@@ -127,7 +127,7 @@ fn element_is_drawn(world: &World, instance: &crate::mounted::MountedUIInstance,
     }
     let laid_out = instance
         .layout_rect(world, instance.root())
-        .is_some_and(|root| root.width > 0.0 && root.height > 0.0);
+        .is_some_and(|root| root.width() > 0.0 && root.height() > 0.0);
     let coordinates = |node| {
         crate::systems::coordinates::absolute_node_coordinates(
             view,
@@ -146,7 +146,7 @@ fn element_is_drawn(world: &World, instance: &crate::mounted::MountedUIInstance,
         }
         if let (Some(rect), Some(at)) = (visible.as_mut(), coordinates(index).filter(|_| laid_out)) {
             let border = at.border_box;
-            let bounds = [border.x, border.y, border.width, border.height];
+            let bounds = [border.x(), border.y(), border.width(), border.height()];
             let clip = if index == instance.root() {
                 Some(at.transform.map_rect(bounds))
             } else {

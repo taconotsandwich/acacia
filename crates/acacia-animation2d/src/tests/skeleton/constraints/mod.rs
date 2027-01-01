@@ -1,8 +1,9 @@
+use acacia_core::engine::ToGlam;
 mod path_physics;
 
+use acacia_core::{NodePose2D, Vector2};
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 
-use acacia_core::NodePose2D;
 use acacia_core::acacia_math::delta_angle;
 use glam::Vec2;
 
@@ -46,7 +47,7 @@ fn minimal_chain_skeleton(ik: Vec<IKConstraintData2D>, transform: Vec<TransformC
                 name: "lower".to_owned(),
                 parent: Some(1),
                 length: 10.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(10.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::new(Vector2::new(10.0, 0.0), 0.0, Vector2::ONE), Vec2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -54,7 +55,7 @@ fn minimal_chain_skeleton(ik: Vec<IKConstraintData2D>, transform: Vec<TransformC
                 name: "target".to_owned(),
                 parent: Some(0),
                 length: 0.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(12.0, 6.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::new(Vector2::new(12.0, 6.0), 0.0, Vector2::ONE), Vec2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -102,7 +103,7 @@ fn one_bone_and_two_bone_ik_reach_targets_respect_bend_direction_stretch_and_sof
     let mut pose_1 = SkeletonPose2D::new(&skel_1);
     pose_1.set_bone_local_pose(
         3,
-        BonePose2D::new(NodePose2D::new(Vec2::new(0.0, 20.0), 0.0, Vec2::ONE), Vec2::ZERO),
+        BonePose2D::new(NodePose2D::new(Vector2::new(0.0, 20.0), 0.0, Vector2::ONE), Vec2::ZERO),
     );
     let mut state_1 = SkeletonConstraintState2D::new(&skel_1);
     evaluate_pose_with_constraints(
@@ -183,7 +184,7 @@ fn one_bone_and_two_bone_ik_reach_targets_respect_bend_direction_stretch_and_sof
     let mut pose_soft = SkeletonPose2D::new(&skel_2);
     pose_soft.set_bone_local_pose(
         3,
-        BonePose2D::new(NodePose2D::new(Vec2::new(19.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+        BonePose2D::new(NodePose2D::new(Vector2::new(19.0, 0.0), 0.0, Vector2::ONE), Vec2::ZERO),
     );
     evaluate_pose_with_constraints(
         &skel_2,
@@ -223,7 +224,7 @@ fn ik_constraint_covers_compress_uniform_partial_mix_and_flipped_parent() {
     let mut pose_c = SkeletonPose2D::new(&skel_compress);
     pose_c.set_bone_local_pose(
         3,
-        BonePose2D::new(NodePose2D::new(Vec2::new(0.0, 5.0), 0.0, Vec2::ONE), Vec2::ZERO),
+        BonePose2D::new(NodePose2D::new(Vector2::new(0.0, 5.0), 0.0, Vector2::ONE), Vec2::ZERO),
     );
     let mut state_c = SkeletonConstraintState2D::new(&skel_compress);
     evaluate_pose_with_constraints(
@@ -233,7 +234,7 @@ fn ik_constraint_covers_compress_uniform_partial_mix_and_flipped_parent() {
         &SkeletonConstraintContext2D::default(),
     );
     let b1_local = pose_c.bone_local_pose(1).unwrap();
-    assert_vec2_close(b1_local.trs.scale, Vec2::splat(0.5), 1e-4);
+    assert_vec2_close(b1_local.trs.scale.to_glam(), Vec2::splat(0.5), 1e-4);
     assert!((b1_local.trs.rotation - FRAC_PI_2).abs() < 1e-4);
 
     // 2. Partial mix = 0.5 aims halfway (+45 deg instead of +90 deg) and scales halfway (0.75).
@@ -247,7 +248,7 @@ fn ik_constraint_covers_compress_uniform_partial_mix_and_flipped_parent() {
     let mut pose_half = SkeletonPose2D::new(&skel_compress);
     pose_half.set_bone_local_pose(
         3,
-        BonePose2D::new(NodePose2D::new(Vec2::new(0.0, 5.0), 0.0, Vec2::ONE), Vec2::ZERO),
+        BonePose2D::new(NodePose2D::new(Vector2::new(0.0, 5.0), 0.0, Vector2::ONE), Vec2::ZERO),
     );
     evaluate_pose_with_constraints(
         &skel_compress,
@@ -257,7 +258,7 @@ fn ik_constraint_covers_compress_uniform_partial_mix_and_flipped_parent() {
     );
     let b1_half = pose_half.bone_local_pose(1).unwrap();
     assert!((b1_half.trs.rotation - FRAC_PI_4).abs() < 1e-4);
-    assert_vec2_close(b1_half.trs.scale, Vec2::splat(0.75), 1e-4);
+    assert_vec2_close(b1_half.trs.scale.to_glam(), Vec2::splat(0.75), 1e-4);
 
     // 3. 2-bone IK under flipped skeleton (flip_x = true) and reflected root scale (-1, 1):
     // target local (12, 6) flips to world (-12, 6), and lower bone tip lands at (-12, 6).
@@ -303,7 +304,7 @@ fn transform_constraint_blends_world_and_local_poses() {
             skin_required: false,
             bones: vec![1],
             target: 3,
-            offset: BonePose2D::new(NodePose2D::new(Vec2::new(2.0, -1.0), 0.0, Vec2::ZERO), Vec2::ZERO),
+            offset: BonePose2D::new(NodePose2D::new(Vector2::new(2.0, -1.0), 0.0, Vector2::ZERO), Vec2::ZERO),
             local: false,
             relative: false,
             mix_rotate: 1.0,
@@ -317,7 +318,10 @@ fn transform_constraint_blends_world_and_local_poses() {
     let mut pose = SkeletonPose2D::new(&skel);
     pose.set_bone_local_pose(
         3,
-        BonePose2D::new(NodePose2D::new(Vec2::new(20.0, 10.0), FRAC_PI_2, Vec2::ONE), Vec2::ZERO),
+        BonePose2D::new(
+            NodePose2D::new(Vector2::new(20.0, 10.0), FRAC_PI_2, Vector2::ONE),
+            Vec2::ZERO,
+        ),
     );
     let mut state = SkeletonConstraintState2D::new(&skel);
     evaluate_pose_with_constraints(&skel, &mut pose, &mut state, &SkeletonConstraintContext2D::default());
@@ -339,7 +343,7 @@ fn transform_constraint_covers_local_relative_scale_and_shear() {
             bones: vec![1],
             target: 3,
             offset: BonePose2D::new(
-                NodePose2D::new(Vec2::new(4.0, -2.0), 0.2, Vec2::new(1.0, 2.0)),
+                NodePose2D::new(Vector2::new(4.0, -2.0), 0.2, Vector2::new(1.0, 2.0)),
                 Vec2::new(0.0, 0.4),
             ),
             local: true,
@@ -356,7 +360,7 @@ fn transform_constraint_covers_local_relative_scale_and_shear() {
     pose.set_bone_local_pose(
         3,
         BonePose2D::new(
-            NodePose2D::new(Vec2::new(10.0, 6.0), 0.6, Vec2::new(2.0, 1.0)),
+            NodePose2D::new(Vector2::new(10.0, 6.0), 0.6, Vector2::new(2.0, 1.0)),
             Vec2::new(0.0, 0.2),
         ),
     );
@@ -371,9 +375,9 @@ fn transform_constraint_covers_local_relative_scale_and_shear() {
     // Bone 1 started at pos (0,0), rot 0, scale (1,1), shear (0,0);
     // target+offset is pos (14,4), rot 0.8, scale (3,3), shear.y 0.6.
     // At mix 0.5 -> pos (7,2), rot 0.4, scale (2,2), shear.y 0.3.
-    assert_vec2_close(l1.trs.position, Vec2::new(7.0, 2.0), 1e-4);
+    assert_vec2_close(l1.trs.position.to_glam(), Vec2::new(7.0, 2.0), 1e-4);
     assert!((l1.trs.rotation - 0.4).abs() < 1e-4);
-    assert_vec2_close(l1.trs.scale, Vec2::new(2.0, 2.0), 1e-4);
+    assert_vec2_close(l1.trs.scale.to_glam(), Vec2::new(2.0, 2.0), 1e-4);
     assert!((l1.shear.y - 0.3).abs() < 1e-4);
 
     // 2. Local relative (local: true, relative: true) adds pos/rot/shear and multiplies scale delta.
@@ -386,7 +390,7 @@ fn transform_constraint_covers_local_relative_scale_and_shear() {
             bones: vec![2],
             target: 3,
             offset: BonePose2D::new(
-                NodePose2D::new(Vec2::new(1.0, 2.0), 0.1, Vec2::ZERO),
+                NodePose2D::new(Vector2::new(1.0, 2.0), 0.1, Vector2::ZERO),
                 Vec2::new(0.0, 0.15),
             ),
             local: true,
@@ -403,14 +407,14 @@ fn transform_constraint_covers_local_relative_scale_and_shear() {
     pose_rel.set_bone_local_pose(
         2,
         BonePose2D::new(
-            NodePose2D::new(Vec2::new(10.0, 5.0), 0.2, Vec2::new(2.0, 3.0)),
+            NodePose2D::new(Vector2::new(10.0, 5.0), 0.2, Vector2::new(2.0, 3.0)),
             Vec2::new(0.0, 0.05),
         ),
     );
     pose_rel.set_bone_local_pose(
         3,
         BonePose2D::new(
-            NodePose2D::new(Vec2::new(3.0, -1.0), 0.4, Vec2::new(1.5, 2.0)),
+            NodePose2D::new(Vector2::new(3.0, -1.0), 0.4, Vector2::new(1.5, 2.0)),
             Vec2::new(0.0, 0.1),
         ),
     );
@@ -422,9 +426,9 @@ fn transform_constraint_covers_local_relative_scale_and_shear() {
         &SkeletonConstraintContext2D::default(),
     );
     let l2 = pose_rel.bone_local_pose(2).unwrap();
-    assert_vec2_close(l2.trs.position, Vec2::new(14.0, 6.0), 1e-4);
+    assert_vec2_close(l2.trs.position.to_glam(), Vec2::new(14.0, 6.0), 1e-4);
     assert!((l2.trs.rotation - 0.7).abs() < 1e-4);
-    assert_vec2_close(l2.trs.scale, Vec2::new(3.0, 6.0), 1e-4);
+    assert_vec2_close(l2.trs.scale.to_glam(), Vec2::new(3.0, 6.0), 1e-4);
     assert!((l2.shear.y - 0.3).abs() < 1e-4);
 
     // 3. World relative (local: false, relative: true) adds world pos/rot/shear and multiplies world scale.
@@ -436,7 +440,7 @@ fn transform_constraint_covers_local_relative_scale_and_shear() {
             skin_required: false,
             bones: vec![1],
             target: 3,
-            offset: BonePose2D::new(NodePose2D::new(Vec2::ZERO, 0.0, Vec2::ZERO), Vec2::ZERO),
+            offset: BonePose2D::new(NodePose2D::new(Vector2::ZERO, 0.0, Vector2::ZERO), Vec2::ZERO),
             local: false,
             relative: true,
             mix_rotate: 1.0,
@@ -451,14 +455,14 @@ fn transform_constraint_covers_local_relative_scale_and_shear() {
     pose_wrel.set_bone_local_pose(
         1,
         BonePose2D::new(
-            NodePose2D::new(Vec2::new(5.0, 2.0), 0.1, Vec2::new(2.0, 1.5)),
+            NodePose2D::new(Vector2::new(5.0, 2.0), 0.1, Vector2::new(2.0, 1.5)),
             Vec2::new(0.0, 0.05),
         ),
     );
     pose_wrel.set_bone_local_pose(
         3,
         BonePose2D::new(
-            NodePose2D::new(Vec2::new(10.0, -3.0), 0.25, Vec2::new(1.5, 2.0)),
+            NodePose2D::new(Vector2::new(10.0, -3.0), 0.25, Vector2::new(1.5, 2.0)),
             Vec2::new(0.0, 0.15),
         ),
     );
@@ -495,7 +499,7 @@ fn world_transform_constraint_handles_ancestor_and_descendant_chains() {
                     name: "b1".to_owned(),
                     parent: Some(0),
                     length: 10.0,
-                    setup: BonePose2D::new(NodePose2D::new(Vec2::new(5.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                    setup: BonePose2D::new(NodePose2D::new(Vector2::new(5.0, 0.0), 0.0, Vector2::ONE), Vec2::ZERO),
                     inherit: BoneInheritMode::Normal,
                     skin_required: false,
                 },
@@ -503,7 +507,7 @@ fn world_transform_constraint_handles_ancestor_and_descendant_chains() {
                     name: "b2".to_owned(),
                     parent: Some(1),
                     length: 10.0,
-                    setup: BonePose2D::new(NodePose2D::new(Vec2::new(10.0, 0.0), 0.3, Vec2::ONE), Vec2::ZERO),
+                    setup: BonePose2D::new(NodePose2D::new(Vector2::new(10.0, 0.0), 0.3, Vector2::ONE), Vec2::ZERO),
                     inherit: BoneInheritMode::Normal,
                     skin_required: false,
                 },
@@ -511,7 +515,7 @@ fn world_transform_constraint_handles_ancestor_and_descendant_chains() {
                     name: "b3".to_owned(),
                     parent: Some(2),
                     length: 10.0,
-                    setup: BonePose2D::new(NodePose2D::new(Vec2::new(10.0, 0.0), -0.2, Vec2::ONE), Vec2::ZERO),
+                    setup: BonePose2D::new(NodePose2D::new(Vector2::new(10.0, 0.0), -0.2, Vector2::ONE), Vec2::ZERO),
                     inherit: BoneInheritMode::Normal,
                     skin_required: false,
                 },
@@ -520,7 +524,7 @@ fn world_transform_constraint_handles_ancestor_and_descendant_chains() {
                     parent: Some(0),
                     length: 0.0,
                     setup: BonePose2D::new(
-                        NodePose2D::new(Vec2::new(30.0, 40.0), 0.4, Vec2::new(2.0, 3.0)),
+                        NodePose2D::new(Vector2::new(30.0, 40.0), 0.4, Vector2::new(2.0, 3.0)),
                         Vec2::new(0.0, 0.2),
                     ),
                     inherit: BoneInheritMode::Normal,
@@ -546,7 +550,7 @@ fn world_transform_constraint_handles_ancestor_and_descendant_chains() {
                 skin_required: false,
                 bones: constrained_bones,
                 target: 4,
-                offset: BonePose2D::new(NodePose2D::new(Vec2::ZERO, 0.0, Vec2::ZERO), Vec2::ZERO),
+                offset: BonePose2D::new(NodePose2D::new(Vector2::ZERO, 0.0, Vector2::ZERO), Vec2::ZERO),
                 local: false,
                 relative: false,
                 mix_rotate: 1.0,
@@ -613,7 +617,7 @@ fn world_transform_40_bone_chain_and_siblings_evaluate_linearly() {
             name: format!("b{i}"),
             parent: Some(i - 1),
             length: 4.0,
-            setup: BonePose2D::new(NodePose2D::new(Vec2::new(4.0, 0.0), 0.05, Vec2::ONE), Vec2::ZERO),
+            setup: BonePose2D::new(NodePose2D::new(Vector2::new(4.0, 0.0), 0.05, Vector2::ONE), Vec2::ZERO),
             inherit: BoneInheritMode::Normal,
             skin_required: false,
         });
@@ -623,7 +627,7 @@ fn world_transform_40_bone_chain_and_siblings_evaluate_linearly() {
         parent: Some(0),
         length: 0.0,
         setup: BonePose2D::new(
-            NodePose2D::new(Vec2::new(20.0, 35.0), 0.4, Vec2::new(2.0, 1.5)),
+            NodePose2D::new(Vector2::new(20.0, 35.0), 0.4, Vector2::new(2.0, 1.5)),
             Vec2::new(0.0, 0.15),
         ),
         inherit: BoneInheritMode::Normal,
@@ -653,7 +657,7 @@ fn world_transform_40_bone_chain_and_siblings_evaluate_linearly() {
             skin_required: false,
             bones: (1..=40u16).collect(),
             target: 41,
-            offset: BonePose2D::new(NodePose2D::new(Vec2::ZERO, 0.0, Vec2::ZERO), Vec2::ZERO),
+            offset: BonePose2D::new(NodePose2D::new(Vector2::ZERO, 0.0, Vector2::ZERO), Vec2::ZERO),
             local: false,
             relative: false,
             mix_rotate: 1.0,
@@ -708,7 +712,7 @@ fn world_transform_40_bone_chain_and_siblings_evaluate_linearly() {
                 name: "left_a".to_owned(),
                 parent: Some(0),
                 length: 10.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(5.0, 0.0), 0.2, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::new(Vector2::new(5.0, 0.0), 0.2, Vector2::ONE), Vec2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -716,7 +720,7 @@ fn world_transform_40_bone_chain_and_siblings_evaluate_linearly() {
                 name: "left_b".to_owned(),
                 parent: Some(1),
                 length: 10.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(10.0, 0.0), 0.1, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::new(Vector2::new(10.0, 0.0), 0.1, Vector2::ONE), Vec2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -725,7 +729,7 @@ fn world_transform_40_bone_chain_and_siblings_evaluate_linearly() {
                 parent: Some(0),
                 length: 0.0,
                 setup: BonePose2D::new(
-                    NodePose2D::new(Vec2::new(12.0, 18.0), -0.3, Vec2::splat(2.0)),
+                    NodePose2D::new(Vector2::new(12.0, 18.0), -0.3, Vector2::splat(2.0)),
                     Vec2::ZERO,
                 ),
                 inherit: BoneInheritMode::Normal,
@@ -735,7 +739,7 @@ fn world_transform_40_bone_chain_and_siblings_evaluate_linearly() {
                 name: "right_a".to_owned(),
                 parent: Some(0),
                 length: 10.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(-5.0, 0.0), -0.2, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::new(Vector2::new(-5.0, 0.0), -0.2, Vector2::ONE), Vec2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -743,7 +747,7 @@ fn world_transform_40_bone_chain_and_siblings_evaluate_linearly() {
                 name: "right_b".to_owned(),
                 parent: Some(4),
                 length: 10.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(10.0, 0.0), 0.3, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::new(Vector2::new(10.0, 0.0), 0.3, Vector2::ONE), Vec2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -767,7 +771,7 @@ fn world_transform_40_bone_chain_and_siblings_evaluate_linearly() {
             skin_required: false,
             bones: vec![5, 2],
             target: 3,
-            offset: BonePose2D::new(NodePose2D::new(Vec2::ZERO, 0.0, Vec2::ZERO), Vec2::ZERO),
+            offset: BonePose2D::new(NodePose2D::new(Vector2::ZERO, 0.0, Vector2::ZERO), Vec2::ZERO),
             local: false,
             relative: false,
             mix_rotate: 1.0,

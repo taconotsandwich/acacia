@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector2;
 
 #[test]
 fn montage_reimport_with_more_sections_crosses_into_added_section_without_stale_copy() {
@@ -277,7 +278,7 @@ fn constraint_reload_base_skeleton() -> StoredSkeleton2D {
         parent: Some(0),
         length: 1.0,
         setup: BonePose2D::new(
-            NodePose2D::new(Vec2::new(0.0, 10.0), core::f32::consts::FRAC_PI_2, Vec2::ONE),
+            NodePose2D::new(Vector2::new(0.0, 10.0), core::f32::consts::FRAC_PI_2, Vector2::ONE),
             Vec2::ZERO,
         ),
         inherit: BoneInheritMode::Normal,

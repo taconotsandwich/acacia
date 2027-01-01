@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use acacia_physics2d::ColliderShape2D;
 use glam::{IVec2, UVec2, Vec2};
 
@@ -27,10 +28,10 @@ pub(super) fn generate_colliders(
     // Chunks and cells are indexed from the bounds' min cell. Merged runs
     // are placed from it and shift by that cell's offset from cell `(0, 0)`;
     // every other shape sits at its own cell.
-    let map_size = tilemap.cell_bounds().size().as_uvec2();
+    let map_size = tilemap.cell_bounds().size().to_glam().as_uvec2();
     let min = tilemap.cell_bounds().min();
     let layout = tilemap.grid(tileset.tile_size(), ppu);
-    let bounds_offset = layout.offset(min);
+    let bounds_offset = layout.offset(min.to_glam());
     let mut generated = Vec::new();
 
     for &chunk in chunks {
@@ -52,7 +53,7 @@ pub(super) fn generate_colliders(
         } else {
             for (index, _) in solid_mask.iter().enumerate().filter(|&(_, &solid)| solid) {
                 let local = origin + UVec2::new(index as u32 % chunk_size.x, index as u32 / chunk_size.x);
-                let cell = min + local.as_ivec2();
+                let cell = min.to_glam() + local.as_ivec2();
                 let position = layout.center(cell);
                 let vertices = layout.outline(cell).into_iter().map(|point| point - position).collect();
                 generated.push(GeneratedCollider {
@@ -80,7 +81,7 @@ pub(super) fn generate_colliders(
                 };
                 let tile_size = tileset.tile_size().as_vec2();
                 let vertices = shape_points(cell, points, tile_size, ppu);
-                let position = layout.corner(min + IVec2::new(x as i32, y as i32));
+                let position = layout.corner(min.to_glam() + IVec2::new(x as i32, y as i32));
                 generated.push(GeneratedCollider {
                     chunk,
                     position,

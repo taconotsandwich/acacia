@@ -1,6 +1,7 @@
 use super::*;
 use acacia_app::App;
 use acacia_core::Geometry2D;
+use acacia_core::engine::script_slice;
 use acacia_spline::{Spline2D, SplineData, SplinePoint2D};
 
 use crate::{ShapePointStyle, TerrainPlugin2D};
@@ -47,7 +48,7 @@ fn closed_shape_fills_its_polygon_collider() {
         vertices,
         &[Vec2::ZERO, Vec2::new(4.0, 0.0), Vec2::splat(4.0), Vec2::new(0.0, 4.0)]
     );
-    assert!(!Geometry2D::is_polygon_clockwise(vertices));
+    assert!(!Geometry2D::is_polygon_clockwise(script_slice(vertices)));
     assert_eq!(
         *collider,
         before.with_shape(collider.shape().clone()),

@@ -1,7 +1,7 @@
 use core::mem::size_of;
 
-use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
-use acacia_core::{AssetId, Color, Frustum, NodePose2D, NodePose3D, Plane, TextureRef};
+use acacia_core::engine::{TextureRefParts, ToScript, texture_ref_from_parts};
+use acacia_core::{AssetId, Color, Frustum, NodePose2D, NodePose3D, Plane, Quaternion, TextureRef, Vector2, Vector3};
 use glam::camera::rh::proj::directx::orthographic;
 use glam::{Quat, Vec2, Vec3};
 
@@ -45,7 +45,11 @@ fn gizmos_raii_scopes_restore_style_and_matrix() {
     let mut g = Gizmos3D::new();
     {
         let mut g = g.with_line_width(4.0);
-        let mut g = g.with_pose(NodePose3D::new(Vec3::new(10.0, 0.0, 0.0), Quat::IDENTITY, Vec3::ONE));
+        let mut g = g.with_pose(NodePose3D::new(
+            Vector3::new(10.0, 0.0, 0.0),
+            Quaternion::IDENTITY,
+            Vector3::ONE,
+        ));
         g.line(Vec3::ZERO, Vec3::X, Color::RED);
     }
     g.line(Vec3::ZERO, Vec3::Y, Color::GREEN);
@@ -111,7 +115,7 @@ fn retained_gizmos_stamp_with_pose_and_cover_primitives() {
 
     let mut g3 = Gizmos3D::new();
     g3.stamp(
-        NodePose3D::new(Vec3::new(0.0, 5.0, 0.0), Quat::IDENTITY, Vec3::ONE),
+        NodePose3D::new(Vector3::new(0.0, 5.0, 0.0), Quaternion::IDENTITY, Vector3::ONE),
         &gizmo3,
     );
     g3.wire_sphere(Vec3::ZERO, 1.0, Color::RED);
@@ -119,7 +123,7 @@ fn retained_gizmos_stamp_with_pose_and_cover_primitives() {
     g3.capsule(NodePose3D::IDENTITY, 0.5, 1.0, Color::WHITE);
     g3.cylinder(NodePose3D::IDENTITY, 0.5, 1.0, Color::WHITE);
     g3.cone(Vec3::ZERO, Vec3::Y, 2.0, 0.6, Color::CYAN);
-    let frustum = Frustum::from_view_proj(orthographic(-2.0, 2.0, -2.0, 2.0, 0.5, 10.0));
+    let frustum = Frustum::from_view_proj(orthographic(-2.0, 2.0, -2.0, 2.0, 0.5, 10.0).to_script());
     g3.frustum(&frustum, Color::MAGENTA);
     g3.plane(Vec3::ZERO, Vec3::Y, 2.0, Color::WHITE);
     g3.grid(Vec3::ZERO, Vec3::Y, Vec2::ONE, [4, 4], Color::WHITE);
@@ -135,13 +139,13 @@ fn retained_gizmos_stamp_with_pose_and_cover_primitives() {
     let mut gizmo2 = RetainedGizmo2D::new();
     gizmo2.rect(Vec2::ZERO, Vec2::splat(2.0), 0.0, Color::GREEN);
     let mut g2 = Gizmos2D::new();
-    g2.stamp(NodePose2D::new(Vec2::new(3.0, 4.0), 0.0, Vec2::ONE), &gizmo2);
+    g2.stamp(NodePose2D::new(Vector2::new(3.0, 4.0), 0.0, Vector2::ONE), &gizmo2);
     g2.annulus(Vec2::ZERO, 1.0, 2.0, 0.0, 1.5, Color::WHITE);
     g2.capsule(Vec2::ZERO, 0.5, 1.0, 0.0, Color::CYAN);
     g2.axes(NodePose2D::IDENTITY, 1.0);
     assert!(g2.recorder.total_segments() > 10);
     assert!(g2.recorder.total_triangles() > 8);
-    let _ = Plane::new(Vec3::Y, 0.0);
+    let _ = Plane::new(Vector3::UNIT_Y, 0.0);
 }
 
 #[test]
@@ -430,9 +434,9 @@ fn retained_gizmo_3d_matches_immediate_gizmos_3d_for_all_added_members() {
     }
 
     let pose = NodePose3D::new(
-        Vec3::new(1.0, 2.0, 3.0),
-        Quat::from_rotation_y(0.5),
-        Vec3::new(1.5, 2.0, 0.5),
+        Vector3::new(1.0, 2.0, 3.0),
+        Quat::from_rotation_y(0.5).to_script(),
+        Vector3::new(1.5, 2.0, 0.5),
     );
     let wire_box_batch = assert_matches_immediate(
         |a| a.wire_box(pose, Vec3::new(2.0, 3.0, 4.0), Color::YELLOW),
@@ -467,7 +471,11 @@ fn retained_gizmo_3d_matches_immediate_gizmos_3d_for_all_added_members() {
         .with_line_width(5.0)
         .with_line_style(GizmoLineStyle::Dashed)
         .with_color(Color::new(0.5, 0.8, 0.2, 1.0));
-    let nested_pose = NodePose3D::new(Vec3::new(-2.0, 0.5, 1.0), Quat::from_rotation_x(0.25), Vec3::splat(2.0));
+    let nested_pose = NodePose3D::new(
+        Vector3::new(-2.0, 0.5, 1.0),
+        Quat::from_rotation_x(0.25).to_script(),
+        Vector3::splat(2.0),
+    );
     let scoped_batch = assert_matches_immediate(
         |a| {
             {
@@ -570,8 +578,8 @@ fn retained_gizmo_3d_matches_immediate_gizmos_3d_for_all_added_members() {
 fn gizmo_scope_2d_and_3d_restore_style_and_matrix_for_both_targets() {
     let style_a = GizmoStyle::default().with_line_width(6.0).with_color(Color::RED);
     let style_b = style_a.with_line_width(10.0).with_color(Color::GREEN);
-    let pose_2d_a = NodePose2D::new(Vec2::new(4.0, 2.0), 0.0, Vec2::ONE);
-    let pose_2d_b = NodePose2D::new(Vec2::new(1.0, -3.0), 0.0, Vec2::splat(2.0));
+    let pose_2d_a = NodePose2D::new(Vector2::new(4.0, 2.0), 0.0, Vector2::ONE);
+    let pose_2d_b = NodePose2D::new(Vector2::new(1.0, -3.0), 0.0, Vector2::splat(2.0));
 
     let mut g2 = Gizmos2D::new();
     {
@@ -613,8 +621,8 @@ fn gizmo_scope_2d_and_3d_restore_style_and_matrix_for_both_targets() {
     assert!((gizmo2.batch.segments[3].a[0]).abs() < 1e-5);
     assert!((gizmo2.batch.segments[3].b[0] - 1.0).abs() < 1e-5);
 
-    let pose_3d_a = NodePose3D::new(Vec3::new(3.0, 1.0, -2.0), Quat::IDENTITY, Vec3::ONE);
-    let pose_3d_b = NodePose3D::new(Vec3::new(0.0, 2.0, 5.0), Quat::IDENTITY, Vec3::splat(2.0));
+    let pose_3d_a = NodePose3D::new(Vector3::new(3.0, 1.0, -2.0), Quaternion::IDENTITY, Vector3::ONE);
+    let pose_3d_b = NodePose3D::new(Vector3::new(0.0, 2.0, 5.0), Quaternion::IDENTITY, Vector3::splat(2.0));
 
     let mut g3 = Gizmos3D::new();
     {
@@ -661,7 +669,7 @@ fn gizmo_scope_2d_and_3d_restore_style_and_matrix_for_both_targets() {
 fn retained_gizmo_2d_scopes_and_primitives_match_gizmos_2d() {
     let icon = icon_texture("test://gizmo-gizmo-2d-icon");
     let poly = [Vec2::new(0.0, 0.0), Vec2::new(2.0, 0.0), Vec2::new(1.0, 2.0)];
-    let pose = NodePose2D::new(Vec2::new(3.0, -1.0), 0.25, Vec2::ONE);
+    let pose = NodePose2D::new(Vector2::new(3.0, -1.0), 0.25, Vector2::ONE);
 
     let mut g2 = Gizmos2D::new();
     {

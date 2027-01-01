@@ -6,7 +6,6 @@ use serde::{Deserialize, Serialize};
 
 use super::error::{SettingError, SettingErrorCode};
 use super::value::{SettingBlend, SettingValue, SettingValueKind};
-use crate::Color;
 
 /// An inclusive numeric range; an absent bound is open.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -197,9 +196,6 @@ impl SettingField {
                 return Err(invalid("field value is outside its inclusive range"));
             }
         }
-        if let SettingValue::Color(c) = value {
-            check_color(c).map_err(invalid)?;
-        }
         if let SettingValue::Enum(value) = value
             && !self.enum_values.iter().any(|entry| entry.value == *value)
         {
@@ -207,15 +203,6 @@ impl SettingField {
         }
         Ok(())
     }
-}
-
-fn check_color(c: &Color) -> Result<(), &'static str> {
-    for channel in [c.r, c.g, c.b, c.a] {
-        if !channel.is_finite() || !(0.0..=1.0).contains(&channel) {
-            return Err("color channels must be finite values within 0..=1");
-        }
-    }
-    Ok(())
 }
 
 /// A type's stable identity and its ordered fields.

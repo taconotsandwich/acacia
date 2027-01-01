@@ -541,6 +541,26 @@ fn apply_single_bone_axis(
     }
 }
 
+/// `color` with the red, green and blue of `rgb`.
+fn with_rgb_of(color: Color, rgb: Color) -> Color {
+    Color::new(rgb.r(), rgb.g(), rgb.b(), color.a())
+}
+
+/// `color` with the alpha nearest to `alpha`.
+fn with_alpha(color: Color, alpha: f32) -> Color {
+    acacia_core::engine::color(color.r(), color.g(), color.b(), alpha)
+}
+
+/// The red, green and blue of `current` blended channel by channel, opaque.
+fn blend_rgb(current: Color, setup: Color, [r, g, b]: [f32; 3], blend: TrackMixBlend, alpha: f32) -> Color {
+    acacia_core::engine::color(
+        blend_color_channel(current.r(), setup.r(), r, blend, alpha),
+        blend_color_channel(current.g(), setup.g(), g, blend, alpha),
+        blend_color_channel(current.b(), setup.b(), b, blend, alpha),
+        1.0,
+    )
+}
+
 fn blend_color_channel(cur: f32, setup: f32, target: f32, blend: TrackMixBlend, alpha: f32) -> f32 {
     blend_absolute_scalar(cur, setup, target, blend, alpha).clamp(0.0, 1.0)
 }
@@ -605,17 +625,13 @@ fn apply_slot_timeline(
                 Some([r, g, b, a]) => {
                     if a_rgb > 0.0 {
                         let b_rgb = resolve_blend(params.requested_blend, touched, prop_rgb);
-                        slot_state.color.r =
-                            blend_color_channel(slot_state.color.r, slot_setup.color.r, r, b_rgb, a_rgb);
-                        slot_state.color.g =
-                            blend_color_channel(slot_state.color.g, slot_setup.color.g, g, b_rgb, a_rgb);
-                        slot_state.color.b =
-                            blend_color_channel(slot_state.color.b, slot_setup.color.b, b, b_rgb, a_rgb);
+                        let blended = blend_rgb(slot_state.color, slot_setup.color, [r, g, b], b_rgb, a_rgb);
+                        slot_state.color = with_rgb_of(slot_state.color, blended);
                     }
                     if a_alpha > 0.0 {
                         let b_a = resolve_blend(params.requested_blend, touched, prop_a);
-                        slot_state.color.a =
-                            blend_color_channel(slot_state.color.a, slot_setup.color.a, a, b_a, a_alpha);
+                        let blended = blend_color_channel(slot_state.color.a(), slot_setup.color.a(), a, b_a, a_alpha);
+                        slot_state.color = with_alpha(slot_state.color, blended);
                     }
                 }
             }
@@ -635,16 +651,13 @@ fn apply_slot_timeline(
             match curve.sample_if_active(params.time) {
                 None => {
                     if params.requested_blend == TrackMixBlend::Setup {
-                        slot_state.color.r = slot_setup.color.r;
-                        slot_state.color.g = slot_setup.color.g;
-                        slot_state.color.b = slot_setup.color.b;
+                        slot_state.color = with_rgb_of(slot_state.color, slot_setup.color);
                     }
                 }
                 Some([r, g, b]) => {
                     let blend = resolve_blend(params.requested_blend, touched, prop_rgb);
-                    slot_state.color.r = blend_color_channel(slot_state.color.r, slot_setup.color.r, r, blend, alpha);
-                    slot_state.color.g = blend_color_channel(slot_state.color.g, slot_setup.color.g, g, blend, alpha);
-                    slot_state.color.b = blend_color_channel(slot_state.color.b, slot_setup.color.b, b, blend, alpha);
+                    let blended = blend_rgb(slot_state.color, slot_setup.color, [r, g, b], blend, alpha);
+                    slot_state.color = with_rgb_of(slot_state.color, blended);
                 }
             }
         }
@@ -663,12 +676,13 @@ fn apply_slot_timeline(
             match curve.sample_if_active(params.time) {
                 None => {
                     if params.requested_blend == TrackMixBlend::Setup {
-                        slot_state.color.a = slot_setup.color.a;
+                        slot_state.color = with_alpha(slot_state.color, slot_setup.color.a());
                     }
                 }
                 Some([a]) => {
                     let blend = resolve_blend(params.requested_blend, touched, prop_a);
-                    slot_state.color.a = blend_color_channel(slot_state.color.a, slot_setup.color.a, a, blend, alpha);
+                    let blended = blend_color_channel(slot_state.color.a(), slot_setup.color.a(), a, blend, alpha);
+                    slot_state.color = with_alpha(slot_state.color, blended);
                 }
             }
         }
@@ -699,28 +713,19 @@ fn apply_slot_timeline(
                 Some([r, g, b, a, dr, dg, db]) => {
                     if a_rgb > 0.0 {
                         let b_rgb = resolve_blend(params.requested_blend, touched, prop_rgb);
-                        slot_state.color.r =
-                            blend_color_channel(slot_state.color.r, slot_setup.color.r, r, b_rgb, a_rgb);
-                        slot_state.color.g =
-                            blend_color_channel(slot_state.color.g, slot_setup.color.g, g, b_rgb, a_rgb);
-                        slot_state.color.b =
-                            blend_color_channel(slot_state.color.b, slot_setup.color.b, b, b_rgb, a_rgb);
+                        let blended = blend_rgb(slot_state.color, slot_setup.color, [r, g, b], b_rgb, a_rgb);
+                        slot_state.color = with_rgb_of(slot_state.color, blended);
                     }
                     if a_alpha > 0.0 {
                         let b_a = resolve_blend(params.requested_blend, touched, prop_a);
-                        slot_state.color.a =
-                            blend_color_channel(slot_state.color.a, slot_setup.color.a, a, b_a, a_alpha);
+                        let blended = blend_color_channel(slot_state.color.a(), slot_setup.color.a(), a, b_a, a_alpha);
+                        slot_state.color = with_alpha(slot_state.color, blended);
                     }
                     if a_dark > 0.0 {
                         let b_d = resolve_blend(params.requested_blend, touched, prop_dark);
                         let setup_dark = slot_setup.dark_color.unwrap_or(Color::BLACK);
                         let cur_dark = slot_state.dark_color.unwrap_or(setup_dark);
-                        slot_state.dark_color = Some(Color::new(
-                            blend_color_channel(cur_dark.r, setup_dark.r, dr, b_d, a_dark),
-                            blend_color_channel(cur_dark.g, setup_dark.g, dg, b_d, a_dark),
-                            blend_color_channel(cur_dark.b, setup_dark.b, db, b_d, a_dark),
-                            1.0,
-                        ));
+                        slot_state.dark_color = Some(blend_rgb(cur_dark, setup_dark, [dr, dg, db], b_d, a_dark));
                     }
                 }
             }
@@ -743,32 +748,21 @@ fn apply_slot_timeline(
             match curve.sample_if_active(params.time) {
                 None => {
                     if params.requested_blend == TrackMixBlend::Setup {
-                        slot_state.color.r = slot_setup.color.r;
-                        slot_state.color.g = slot_setup.color.g;
-                        slot_state.color.b = slot_setup.color.b;
+                        slot_state.color = with_rgb_of(slot_state.color, slot_setup.color);
                         slot_state.dark_color = slot_setup.dark_color;
                     }
                 }
                 Some([r, g, b, dr, dg, db]) => {
                     if a_rgb > 0.0 {
                         let b_rgb = resolve_blend(params.requested_blend, touched, prop_rgb);
-                        slot_state.color.r =
-                            blend_color_channel(slot_state.color.r, slot_setup.color.r, r, b_rgb, a_rgb);
-                        slot_state.color.g =
-                            blend_color_channel(slot_state.color.g, slot_setup.color.g, g, b_rgb, a_rgb);
-                        slot_state.color.b =
-                            blend_color_channel(slot_state.color.b, slot_setup.color.b, b, b_rgb, a_rgb);
+                        let blended = blend_rgb(slot_state.color, slot_setup.color, [r, g, b], b_rgb, a_rgb);
+                        slot_state.color = with_rgb_of(slot_state.color, blended);
                     }
                     if a_dark > 0.0 {
                         let b_d = resolve_blend(params.requested_blend, touched, prop_dark);
                         let setup_dark = slot_setup.dark_color.unwrap_or(Color::BLACK);
                         let cur_dark = slot_state.dark_color.unwrap_or(setup_dark);
-                        slot_state.dark_color = Some(Color::new(
-                            blend_color_channel(cur_dark.r, setup_dark.r, dr, b_d, a_dark),
-                            blend_color_channel(cur_dark.g, setup_dark.g, dg, b_d, a_dark),
-                            blend_color_channel(cur_dark.b, setup_dark.b, db, b_d, a_dark),
-                            1.0,
-                        ));
+                        slot_state.dark_color = Some(blend_rgb(cur_dark, setup_dark, [dr, dg, db], b_d, a_dark));
                     }
                 }
             }

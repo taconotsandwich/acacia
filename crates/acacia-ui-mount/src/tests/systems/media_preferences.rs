@@ -103,11 +103,11 @@ fn text_scale_grows_mounted_controls_split_view_tooltip_and_picker() {
 
     let state = canvas(&world, entity);
     let chk_rect = state.layout_rect(&world, chk).unwrap();
-    assert_eq!((chk_rect.width, chk_rect.height), (26.0, 26.0));
+    assert_eq!((chk_rect.width(), chk_rect.height()), (26.0, 26.0));
     let rng_rect = state.layout_rect(&world, rng).unwrap();
-    assert_eq!((rng_rect.width, rng_rect.height), (258.0, 32.0));
+    assert_eq!((rng_rect.width(), rng_rect.height()), (258.0, 32.0));
     let clr_rect = state.layout_rect(&world, clr).unwrap();
-    assert_eq!((clr_rect.width, clr_rect.height), (100.0, 54.0));
+    assert_eq!((clr_rect.width(), clr_rect.height()), (100.0, 54.0));
 
     let hint = state.tooltip_node(&world, tip).unwrap();
     let hint_style = state.style(&world, hint);
@@ -123,9 +123,13 @@ fn text_scale_grows_mounted_controls_split_view_tooltip_and_picker() {
 
     let first_rect = state.layout_rect(&world, first).unwrap();
     let second_rect = state.layout_rect(&world, second).unwrap();
-    assert_eq!(first_rect.width, 50.0, "a quarter of the 200px left after the 12px gap");
-    assert_eq!(second_rect.width, 150.0);
-    assert_eq!(second_rect.x - first_rect.x - first_rect.width, 12.0);
+    assert_eq!(
+        first_rect.width(),
+        50.0,
+        "a quarter of the 200px left after the 12px gap"
+    );
+    assert_eq!(second_rect.width(), 150.0);
+    assert_eq!(second_rect.x() - first_rect.x() - first_rect.width(), 12.0);
     let split_rect = state.layout_rect(&world, split_node).unwrap();
     let views = UIWorldViews::new(&world);
     let sep = split::separator(views.tree(&state), &state.layout_tree, split_node, split_rect).unwrap();
@@ -176,7 +180,7 @@ fn mounted_controls_tooltip_and_picker_do_not_follow_the_pages_root_font_size() 
             "button at {scale}: got {button}"
         );
         let chk_rect = state.layout_rect(&world, chk).unwrap();
-        assert_eq!((chk_rect.width, chk_rect.height), (13.0 * scale, 13.0 * scale));
+        assert_eq!((chk_rect.width(), chk_rect.height()), (13.0 * scale, 13.0 * scale));
 
         let hint = state.tooltip_node(&world, tip).unwrap();
         assert_eq!(state.style(&world, hint).font_size, 12.0 * scale);

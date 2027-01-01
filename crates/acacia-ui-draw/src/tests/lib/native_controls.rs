@@ -58,11 +58,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     // Layout space is preserved (unlike display:none): #a keeps its 30px box
     // and pushes #b to x=30 within the flex row.
     assert_eq!(
-        node_layout(&world, entity, a).width,
+        node_layout(&world, entity, a).width(),
         30.0,
         "a hidden element still occupies its width"
     );
-    let b_x = node_layout(&world, entity, b).x;
+    let b_x = node_layout(&world, entity, b).x();
     assert!(
         (b_x - 30.0).abs() < 0.01,
         "the hidden element holds layout space, pushing the sibling to x=30, got {b_x}"
@@ -122,7 +122,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let parts = &state.geometry_cache.get(s).unwrap().control_parts;
     let boxes: Vec<_> = parts
         .iter()
-        .map(|part| [part.layout.x, part.layout.y, part.layout.width, part.layout.height])
+        .map(|part| [part.layout.x(), part.layout.y(), part.layout.width(), part.layout.height()])
         .collect();
     assert_eq!(
         boxes,
@@ -148,9 +148,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let state = canvas(&world, entity);
     let det_parts = &state.geometry_cache.get(det).unwrap().control_parts;
     assert_eq!(det_parts.len(), 1, "determinate progress caches fill");
-    assert!((det_parts[0].layout.width - 60.0).abs() < 0.01);
+    assert!((det_parts[0].layout.width() - 60.0).abs() < 0.01);
 
     let ind_parts = &state.geometry_cache.get(ind).unwrap().control_parts;
     assert_eq!(ind_parts.len(), 1, "indeterminate progress caches fill");
-    assert!((ind_parts[0].layout.width - 100.0).abs() < 0.01);
+    assert!((ind_parts[0].layout.width() - 100.0).abs() < 0.01);
 }

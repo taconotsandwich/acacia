@@ -27,6 +27,17 @@ public class Aabb3DTests
     }
 
     [Fact]
+    public void Aabb3D_IsEmptyWhenInvertedAndRefusesNumbersThatAreNotFinite()
+    {
+        Assert.True(new Aabb3D(Vector3.One, Vector3.Zero).IsEmpty);
+        Assert.True(Aabb3D.FromCenterSize(Vector3.Zero, new Vector3(1f, -1f, 1f)).IsEmpty);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Aabb3D(Vector3.Zero, new Vector3(float.NaN)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Aabb3D.FromCenterHalfExtents(Vector3.Zero, new Vector3(0f, float.PositiveInfinity, 0f))
+        );
+    }
+
+    [Fact]
     public void Aabb3D_QueriesAndEmptyIdentityWork()
     {
         var box = Aabb3D.FromMinMax(Vector3.Zero, Vector3.One);

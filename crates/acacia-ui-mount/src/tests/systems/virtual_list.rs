@@ -51,7 +51,7 @@ fn virtual_list_reorder_keeps_the_visible_key_and_offset_within_it() {
         state
             .layout_rect(&world, state.resolve(&world, before).unwrap())
             .unwrap()
-            .y,
+            .y(),
         -7.0
     );
     let position = state
@@ -92,7 +92,7 @@ fn virtual_list_relayouts_extent_changes_outside_the_visible_window() {
     let projection = state.collections.projection(0).unwrap();
     assert_eq!(projection.rows.total(), 25_020.0);
     assert_eq!(
-        state.layout_tree.layout(projection.rows.spacer.unwrap()).height,
+        state.layout_tree.layout(projection.rows.spacer.unwrap()).height(),
         25_020.0
     );
     let list_id = list(&world, state);
@@ -101,7 +101,7 @@ fn virtual_list_relayouts_extent_changes_outside_the_visible_window() {
         state
             .layout_rect(&world, state.resolve(&world, row).unwrap())
             .unwrap()
-            .y,
+            .y(),
         25.0
     );
 }

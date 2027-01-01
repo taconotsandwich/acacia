@@ -1,8 +1,8 @@
 use super::*;
+use acacia_core::Vector2;
 
 use acacia_tilemap::loader::Tileset2DLoader;
 use acacia_tilemap::tileset::TileCollision2D;
-use glam::Vec2;
 
 use super::support::{make_ctx, make_temp_dir, write_solid_png};
 
@@ -133,13 +133,13 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
         acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&tileset)[0]
             .sprite_rect
             .min(),
-        Vec2::new(1.0, 1.0)
+        Vector2::new(1.0, 1.0)
     );
     assert_eq!(
         acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&tileset)[1]
             .sprite_rect
             .min(),
-        Vec2::new(11.0, 1.0)
+        Vector2::new(11.0, 1.0)
     );
     assert_eq!(
         acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&tileset)[0].collision,

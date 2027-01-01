@@ -283,7 +283,12 @@ pub fn subtree_reads_backdrop(tree: UITreeView<'_, '_>, root: Entity) -> bool {
 pub fn overflow_clip_shape(style: &ComputedStyle, coordinates: &NodeCoordinates, cb_width: f32) -> Option<ClipShape> {
     let layout = coordinates.border_box;
     let pad_box = padding_paint_box(style, &layout, cb_width);
-    let pad_rect = [pad_box.rect.x, pad_box.rect.y, pad_box.rect.width, pad_box.rect.height];
+    let pad_rect = [
+        pad_box.rect.x(),
+        pad_box.rect.y(),
+        pad_box.rect.width(),
+        pad_box.rect.height(),
+    ];
     let local = style.overflow().clip_box(pad_rect)?;
     let shape =
         if style.overflow().x.clips() && style.overflow().y.clips() && has_nonzero_radii(pad_box.elliptical_radii) {
@@ -354,7 +359,7 @@ impl<'a, 'w> CollectorContext<'a, 'w> {
             .and_then(|node| field_clip_rect(self.tree, self.layout_tree, idx, node, coordinates.border_box))
             .map(|rect| {
                 transform_clip_shape(
-                    ClipShape::Rect([rect.x, rect.y, rect.width, rect.height]),
+                    ClipShape::Rect([rect.x(), rect.y(), rect.width(), rect.height()]),
                     coordinates.transform,
                 )
             });
@@ -391,7 +396,7 @@ impl<'a, 'w> CollectorContext<'a, 'w> {
             .collect::<Vec<_>>();
 
         let border = coordinates.border_box;
-        let clip_path = clip_path_shape(style, [border.x, border.y, border.width, border.height])
+        let clip_path = clip_path_shape(style, [border.x(), border.y(), border.width(), border.height()])
             .map(|shape| transform_clip_shape(shape, coordinates.transform));
 
         // Clips below `sc_depth` were already applied before entering `sc_root`;
@@ -399,7 +404,7 @@ impl<'a, 'w> CollectorContext<'a, 'w> {
         // stacking context (while `sc_root`'s own `clip-path` is tracked via
         // `StackingContextPlan::clip_path`).
         let mut descendant_clips = filtered_parent_clips;
-        let cb_width = containing_block_width(self.tree, self.layout_tree, idx, border.width);
+        let cb_width = containing_block_width(self.tree, self.layout_tree, idx, border.width());
         for shape in self.own_clips(idx, style, &coordinates, cb_width) {
             descendant_clips.push(ActiveClip {
                 owner_depth: sc_depth,
@@ -516,7 +521,7 @@ impl<'a, 'w> CollectorContext<'a, 'w> {
         let local_clips = clips_since(&filtered, sc_content_min_depth);
 
         let mut descendant_clips = filtered;
-        let cb_width = containing_block_width(self.tree, self.layout_tree, idx, coordinates.border_box.width);
+        let cb_width = containing_block_width(self.tree, self.layout_tree, idx, coordinates.border_box.width());
         for shape in self.own_clips(idx, style, &coordinates, cb_width) {
             descendant_clips.push(ActiveClip {
                 owner_depth: depth,
@@ -750,7 +755,7 @@ impl<'a, 'w> CollectorContext<'a, 'w> {
         let local_clips = clips_since(&filtered, sc_content_min_depth);
 
         let mut descendant_clips = filtered;
-        let cb_width = containing_block_width(self.tree, self.layout_tree, idx, coordinates.border_box.width);
+        let cb_width = containing_block_width(self.tree, self.layout_tree, idx, coordinates.border_box.width());
         for shape in self.own_clips(idx, style, &coordinates, cb_width) {
             descendant_clips.push(ActiveClip {
                 owner_depth: depth,
@@ -929,7 +934,7 @@ impl<'a, 'w> CollectorContext<'a, 'w> {
         let filtered = filter_clips(parent_clips, style.position, cb);
         let clips = clips_since(&filtered, sc_content_min_depth);
         let border = coordinates.border_box;
-        let clip_path = clip_path_shape(style, [border.x, border.y, border.width, border.height])
+        let clip_path = clip_path_shape(style, [border.x(), border.y(), border.width(), border.height()])
             .map(|shape| transform_clip_shape(shape, coordinates.transform));
         let placed = GeneratedBoxPlacement {
             owner,

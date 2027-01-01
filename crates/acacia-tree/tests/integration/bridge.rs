@@ -4,8 +4,8 @@
 use crate::support::fixture;
 use crate::{bridged_object, tree_object};
 use acacia_binary::binary_value::{decode_table, encode_table};
+use acacia_core::{Quaternion, Vector2, Vector2Int, Vector3};
 use acacia_tree::{LoadMode, Value};
-use glam::{IVec2, Quat, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -84,27 +84,27 @@ fn a_serde_mirror_rejects_the_csharp_unknown_key() {
 /// Engine leaves with serde impls of their own.
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 struct SerdeLeaves {
-    cell: IVec2,
+    cell: Vector2Int,
     count: u64,
     id: Uuid,
     letter: char,
     maybe: Option<i32>,
-    position: Vec3,
-    rotation: Quat,
-    size: Vec2,
+    position: Vector3,
+    rotation: Quaternion,
+    size: Vector2,
 }
 
 /// The same fields through the native codecs.
 #[derive(Debug, Default, PartialEq)]
 struct NativeLeaves {
-    cell: IVec2,
+    cell: Vector2Int,
     count: u64,
     id: Uuid,
     letter: char,
     maybe: Option<i32>,
-    position: Vec3,
-    rotation: Quat,
-    size: Vec2,
+    position: Vector3,
+    rotation: Quaternion,
+    size: Vector2,
 }
 
 tree_object!(
@@ -129,14 +129,14 @@ impl Default for SerdeHolder {
     fn default() -> Self {
         Self {
             value: SerdeLeaves {
-                cell: IVec2::ZERO,
+                cell: Vector2Int::ZERO,
                 count: 0,
                 id: Uuid::nil(),
                 letter: 'a',
                 maybe: None,
-                position: Vec3::ZERO,
-                rotation: Quat::IDENTITY,
-                size: Vec2::ZERO,
+                position: Vector3::ZERO,
+                rotation: Quaternion::IDENTITY,
+                size: Vector2::ZERO,
             },
         }
     }
@@ -149,29 +149,29 @@ const ID: &str = "0f8fad5b-d9cb-469f-a165-70867728950e";
 #[test]
 fn engine_leaves_write_the_same_bytes_through_serde() {
     let id = Uuid::parse_str(ID).expect("uuid");
-    let rotation = Quat::from_xyzw(0.0, 0.6, 0.0, 0.8);
+    let rotation = Quaternion::new(0.0, 0.6, 0.0, 0.8);
     let mut native = NativeHolder {
         value: NativeLeaves {
-            cell: IVec2::new(-3, 7),
+            cell: Vector2Int::new(-3, 7),
             count: u64::MAX,
             id,
             letter: 'é',
             maybe: Some(5),
-            position: Vec3::new(1.5, -2.0, 0.25),
+            position: Vector3::new(1.5, -2.0, 0.25),
             rotation,
-            size: Vec2::new(8.0, 4.5),
+            size: Vector2::new(8.0, 4.5),
         },
     };
     let mut bridged = SerdeHolder {
         value: SerdeLeaves {
-            cell: IVec2::new(-3, 7),
+            cell: Vector2Int::new(-3, 7),
             count: u64::MAX,
             id,
             letter: 'é',
             maybe: Some(5),
-            position: Vec3::new(1.5, -2.0, 0.25),
+            position: Vector3::new(1.5, -2.0, 0.25),
             rotation,
-            size: Vec2::new(8.0, 4.5),
+            size: Vector2::new(8.0, 4.5),
         },
     };
     let bytes = acacia_tree::write(&mut native).expect("native");

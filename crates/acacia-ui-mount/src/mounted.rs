@@ -794,7 +794,7 @@ impl MountedUIInstance {
                 .and_then(|l| l.taffy_node)
                 .map(|id| self.layout_tree.layout(id))
         })?;
-        Some([layout.width, layout.height])
+        Some([layout.width(), layout.height()])
     }
 
     pub fn layout_rect(&self, world: &World, node: Entity) -> Option<Rect> {

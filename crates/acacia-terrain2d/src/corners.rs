@@ -1,6 +1,7 @@
 //! Corner sprites: the axis-aligned quads that replace sharp joints.
 
 use acacia_core::Rect;
+use acacia_core::engine::ToGlam;
 use glam::Vec2;
 
 use super::mesh::{FlatOutline, FrameLookup, SpriteFrame, outer_normal};
@@ -57,7 +58,7 @@ pub(super) fn place_corners(
         let min = point.position - frame.pivot * size;
         corners[point_index] = Some(PlacedCorner {
             frame,
-            quad: Rect::from_min_max(min, min + size),
+            quad: acacia_core::engine::rect_between(min, min + size),
         });
     }
     corners
@@ -92,9 +93,9 @@ pub(super) fn exit_parameter(a: Vec2, b: Vec2, rect: Rect) -> Option<f32> {
     let mut exit = f32::INFINITY;
     for axis in 0..2 {
         if d[axis] > 0.0 {
-            exit = exit.min((rect.max()[axis] - a[axis]) / d[axis]);
+            exit = exit.min((rect.max().to_glam()[axis] - a[axis]) / d[axis]);
         } else if d[axis] < 0.0 {
-            exit = exit.min((rect.min()[axis] - a[axis]) / d[axis]);
+            exit = exit.min((rect.min().to_glam()[axis] - a[axis]) / d[axis]);
         }
     }
     (exit < 1.0).then_some(exit.max(0.0))

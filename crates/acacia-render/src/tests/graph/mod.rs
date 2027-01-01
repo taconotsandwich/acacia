@@ -187,7 +187,7 @@ fn set_clear_color_updates_color_load_policy() {
             r: 0.2,
             g: 0.3,
             b: 0.4,
-            a: 1.0,
+            a: 1.0
         })
     );
     graph.set_color_load();

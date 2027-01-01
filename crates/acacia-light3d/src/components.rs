@@ -3,10 +3,9 @@ use acacia_core::{Color, TextureRef};
 use acacia_ecs::Component;
 use glam::{Vec2, Vec3};
 
-use crate::engine;
 use crate::error::Light3DError;
-use crate::serde_texture_ref;
 use crate::shadow::ShadowBias;
+use crate::{engine, serde_texture_ref};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum AtmosphereLight {
@@ -110,12 +109,11 @@ impl DirectionalLight3D {
 
     /// The color, encoded in sRGB; alpha reads 1.
     pub fn color(&self) -> Color {
-        Color::new(self.color.x, self.color.y, self.color.z, 1.0)
+        acacia_core::engine::color(self.color.x, self.color.y, self.color.z, 1.0)
     }
 
     /// Set the color; its alpha is ignored. Refuses a channel outside 0 to 1.
     pub fn set_color(&mut self, color: Color) -> Result<(), Light3DError> {
-        let color = engine::check_set_directional_light_3d_color(self, color)?;
         engine::apply_set_directional_light_3d_color(self, color);
         Ok(())
     }
@@ -412,12 +410,11 @@ impl Default for PointLight3D {
 impl PointLight3D {
     /// The color, encoded in sRGB; alpha reads 1.
     pub fn color(&self) -> Color {
-        Color::new(self.color.x, self.color.y, self.color.z, 1.0)
+        acacia_core::engine::color(self.color.x, self.color.y, self.color.z, 1.0)
     }
 
     /// Set the color; its alpha is ignored. Refuses a channel outside 0 to 1.
     pub fn set_color(&mut self, color: Color) -> Result<(), Light3DError> {
-        let color = engine::check_set_point_light_3d_color(self, color)?;
         engine::apply_set_point_light_3d_color(self, color);
         Ok(())
     }

@@ -31,6 +31,9 @@
 //! the write until the component borrow ends or the node flushes. See
 //! its docs for the per-arm timing.
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_core::engine::ToGlam;
+use acacia_core::engine::ToScript;
 use alloc::boxed::Box;
 
 use acacia_core::{NodePose2D, NodePose3D};
@@ -171,9 +174,9 @@ impl CommandSeam {
 #[cfg(feature = "dimension-2d")]
 fn local_teleport_2d(entity: Entity, pose: NodePose2D) -> StatusCode {
     let transform = acacia_ecs::transform2d::Transform2D::identity()
-        .with_local_position(pose.position)
+        .with_local_position(pose.position.to_glam())
         .with_local_rotation(pose.rotation)
-        .with_local_scale(pose.scale);
+        .with_local_scale(pose.scale.to_glam());
     script_commands::push_command(CoreCommand::TeleportTransform2D { entity, transform });
     StatusCode::Ok
 }
@@ -189,9 +192,9 @@ fn local_teleport_2d(_entity: Entity, _pose: NodePose2D) -> StatusCode {
 #[cfg(feature = "dimension-3d")]
 fn local_teleport_3d(entity: Entity, pose: NodePose3D) -> StatusCode {
     let transform = acacia_ecs::transform3d::Transform3D::identity()
-        .with_local_position(pose.position)
-        .with_local_rotation(pose.rotation)
-        .with_local_scale(pose.scale);
+        .with_local_position(pose.position.to_glam())
+        .with_local_rotation(pose.rotation.to_glam())
+        .with_local_scale(pose.scale.to_glam());
     script_commands::push_command(CoreCommand::TeleportTransform { entity, transform });
     StatusCode::Ok
 }
@@ -352,7 +355,7 @@ impl ScriptCtx<'_> {
         if !seam.is_deferred() {
             panic!("structural commands require a deferred callback scope");
         }
-        match (seam.teleport_2d)(node, NodePose2D::new(position, rotation, scale)) {
+        match (seam.teleport_2d)(node, NodePose2D::new(position.to_script(), rotation, scale.to_script())) {
             StatusCode::Ok => Ok(()),
             status => Err(status),
         }
@@ -369,7 +372,10 @@ impl ScriptCtx<'_> {
         if !seam.is_deferred() {
             panic!("structural commands require a deferred callback scope");
         }
-        match (seam.teleport_3d)(node, NodePose3D::new(position, rotation, scale)) {
+        match (seam.teleport_3d)(
+            node,
+            NodePose3D::new(position.to_script(), rotation.to_script(), scale.to_script()),
+        ) {
             StatusCode::Ok => Ok(()),
             status => Err(status),
         }

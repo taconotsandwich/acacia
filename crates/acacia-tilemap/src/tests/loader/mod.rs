@@ -1,6 +1,5 @@
 use super::*;
-use acacia_core::AssetId;
-use acacia_core::Rect;
+use acacia_core::{AssetId, Rect, Vector2};
 use std::collections::HashMap;
 
 use crate::tileset::StoredTileDef2D;
@@ -18,7 +17,7 @@ fn loader_resolves_atlas_handle_and_records_dependency() {
         normal_atlas: None,
         tile_size: [16, 16],
         tiles: vec![StoredTileDef2D {
-            sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            sprite_rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
             anchor: None,
             collision: None,
             navigation: None,
@@ -50,7 +49,7 @@ fn loader_translates_stored_collisions_to_runtime_variants() {
         tile_size: [8, 8],
         tiles: vec![
             StoredTileDef2D {
-                sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(8.0)),
+                sprite_rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(8.0)),
                 anchor: None,
                 collision: Some(StoredTileCollision2D::Full),
                 navigation: None,
@@ -62,7 +61,7 @@ fn loader_translates_stored_collisions_to_runtime_variants() {
                 draw: true,
             },
             StoredTileDef2D {
-                sprite_rect: Rect::from_min_max(Vec2::new(8.0, 0.0), Vec2::new(16.0, 8.0)),
+                sprite_rect: Rect::from_min_max(Vector2::new(8.0, 0.0), Vector2::new(16.0, 8.0)),
                 anchor: None,
                 collision: Some(StoredTileCollision2D::Shape {
                     points: vec![[0.0, 0.0], [8.0, 0.0], [4.0, 8.0]],
@@ -99,7 +98,7 @@ fn loader_carries_per_tile_properties_into_runtime() {
         normal_atlas: None,
         tile_size: [16, 16],
         tiles: vec![StoredTileDef2D {
-            sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            sprite_rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
             anchor: None,
             collision: None,
             navigation: None,
@@ -139,7 +138,7 @@ fn loader_translates_binary_navigation_data_without_requiring_the_navigation_fea
     ]
     .into_iter()
     .map(|navigation| StoredTileDef2D {
-        sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+        sprite_rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
         anchor: None,
         collision: None,
         navigation,
@@ -217,7 +216,7 @@ fn loader_rejects_non_positive_or_non_finite_animation_frame_durations() {
             normal_atlas: None,
             tile_size: [16, 16],
             tiles: vec![StoredTileDef2D {
-                sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+                sprite_rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
                 anchor: None,
                 collision: None,
                 navigation: None,
@@ -318,7 +317,7 @@ fn loader_translates_binary_occluder_data_without_requiring_the_lighting_feature
     ]
     .into_iter()
     .map(|occluder| StoredTileDef2D {
-        sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+        sprite_rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
         anchor: None,
         collision: None,
         navigation: None,
@@ -360,7 +359,7 @@ fn loader_rejects_empty_degenerate_or_non_finite_occluder_polygons() {
             normal_atlas: None,
             tile_size: [16, 16],
             tiles: vec![StoredTileDef2D {
-                sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+                sprite_rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
                 anchor: None,
                 collision: None,
                 navigation: None,
@@ -398,7 +397,7 @@ fn loader_rejects_empty_degenerate_or_non_finite_occluder_polygons() {
             normal_atlas: None,
             tile_size: [16, 16],
             tiles: vec![StoredTileDef2D {
-                sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+                sprite_rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
                 anchor: None,
                 collision: None,
                 navigation: None,
@@ -465,7 +464,7 @@ fn loader_loads_valid_auto_tiles_and_rejects_invalid_ones_with_asset_deserialize
         normal_atlas: None,
         tile_size: [16, 16],
         tiles: vec![StoredTileDef2D {
-            sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            sprite_rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
             anchor: None,
             collision: None,
             navigation: None,
@@ -520,7 +519,7 @@ fn loader_loads_valid_auto_tiles_and_rejects_invalid_ones_with_asset_deserialize
 
 fn scene_stored_tile(scene: Option<AssetId>, draw: bool) -> StoredTileDef2D {
     StoredTileDef2D {
-        sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+        sprite_rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
         anchor: None,
         collision: None,
         navigation: None,

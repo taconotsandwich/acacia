@@ -1,4 +1,5 @@
-use acacia_core::{Color, NodePose3D};
+use acacia_core::engine::ToScript;
+use acacia_core::{Color, NodePose3D, Quaternion, Vector3};
 use acacia_editor_protocol::viewport::{GizmoMarkerShape as ProtocolGizmoMarkerShape, GizmoShape};
 use acacia_editor_theme::viewport::{SCRIPT_GIZMO_POINT_SIZE_PX, rgba_f32};
 use acacia_gizmos::{GizmoDepthMode, GizmoGroup, GizmoMarkerShape, Gizmos3D};
@@ -31,7 +32,7 @@ impl ViewportRenderer {
         let scale = self.scale_factor as f32;
         let axes_colors = self.palette().axes().map(|token| {
             let [r, g, b, a] = rgba_f32(token);
-            Color::new(r, g, b, a)
+            acacia_core::engine::color(r, g, b, a)
         });
         let Self {
             app, extension_gizmos, ..
@@ -48,7 +49,7 @@ impl ViewportRenderer {
                 }
                 &GizmoShape::WireCube { center, size, color } => {
                     scoped.wire_box(
-                        NodePose3D::new(Vec3::from_array(center), Quat::IDENTITY, Vec3::ONE),
+                        NodePose3D::new(Vector3::from_array(center), Quaternion::IDENTITY, Vector3::ONE),
                         Vec3::from_array(size),
                         color_of(color),
                     );
@@ -60,7 +61,11 @@ impl ViewportRenderer {
                     color,
                 } => {
                     scoped.wire_box(
-                        NodePose3D::new(Vec3::from_array(center), normalize_quat(rotation), Vec3::ONE),
+                        NodePose3D::new(
+                            Vector3::from_array(center),
+                            normalize_quat(rotation).to_script(),
+                            Vector3::ONE,
+                        ),
                         Vec3::from_array(size),
                         color_of(color),
                     );
@@ -72,7 +77,11 @@ impl ViewportRenderer {
                     color,
                 } => {
                     scoped.box_filled(
-                        NodePose3D::new(Vec3::from_array(center), normalize_quat(rotation), Vec3::ONE),
+                        NodePose3D::new(
+                            Vector3::from_array(center),
+                            normalize_quat(rotation).to_script(),
+                            Vector3::ONE,
+                        ),
                         Vec3::from_array(size),
                         color_of(color),
                     );
@@ -156,7 +165,11 @@ impl ViewportRenderer {
                 } => {
                     let half_cyl = (height * 0.5 - radius).max(0.0);
                     scoped.capsule(
-                        NodePose3D::new(Vec3::from_array(center), normalize_quat(rotation), Vec3::ONE),
+                        NodePose3D::new(
+                            Vector3::from_array(center),
+                            normalize_quat(rotation).to_script(),
+                            Vector3::ONE,
+                        ),
                         radius,
                         half_cyl,
                         color_of(color),
@@ -170,7 +183,11 @@ impl ViewportRenderer {
                     color,
                 } => {
                     scoped.cylinder(
-                        NodePose3D::new(Vec3::from_array(center), normalize_quat(rotation), Vec3::ONE),
+                        NodePose3D::new(
+                            Vector3::from_array(center),
+                            normalize_quat(rotation).to_script(),
+                            Vector3::ONE,
+                        ),
                         radius,
                         height * 0.5,
                         color_of(color),
@@ -238,7 +255,7 @@ impl ViewportRenderer {
 }
 
 fn color_of(rgba: [f32; 4]) -> Color {
-    Color::new(rgba[0], rgba[1], rgba[2], rgba[3])
+    acacia_core::engine::color(rgba[0], rgba[1], rgba[2], rgba[3])
 }
 
 fn normalize_quat(rotation: [f32; 4]) -> Quat {

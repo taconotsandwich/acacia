@@ -171,7 +171,12 @@ fn gpu_light_from_point() {
             light.range(),
         ],
         direction_type: [0.0, 0.0, 0.0, 1.0],
-        color_intensity: [light.color().r, light.color().g, light.color().b, light.intensity()],
+        color_intensity: [
+            light.color().r(),
+            light.color().g(),
+            light.color().b(),
+            light.intensity(),
+        ],
         spot_angles: [0.0, 0.0, 0.0, 0.0],
         shape: [0.0; 4],
         params: [0; 4],
@@ -197,7 +202,12 @@ fn gpu_light_from_spot() {
     let gpu_light = GpuLight3D {
         position_range: [0.0, 0.0, 0.0, light.range()],
         direction_type: [0.0, 0.0, -1.0, 2.0],
-        color_intensity: [light.color().r, light.color().g, light.color().b, light.intensity()],
+        color_intensity: [
+            light.color().r(),
+            light.color().g(),
+            light.color().b(),
+            light.intensity(),
+        ],
         spot_angles: [light.inner_angle().cos(), light.outer_angle().cos(), 0.0, 0.0],
         shape: [0.0; 4],
         params: [0; 4],

@@ -2,8 +2,7 @@ use std::mem::size_of;
 use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution, RenderLayerMask};
-use acacia_core::AlphaMode;
-use acacia_core::{AssetId, Color, Entity, ShaderBackend};
+use acacia_core::{AlphaMode, AssetId, Color, Entity, ShaderBackend, Vector3};
 use acacia_ecs::{RenderLayers, World, WorldTransform3D};
 use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, TexturePool, TextureStore,
@@ -311,7 +310,7 @@ pub(super) fn cpu_reference_order(
             let rec = table.record(slot);
             if rec.bounds_radius > 0.0
                 && rec.bounds_radius.is_finite()
-                && !frustum.contains_sphere(Vec3::from_array(rec.bounds_center), rec.bounds_radius)
+                && !frustum.contains_sphere(Vector3::from_array(rec.bounds_center), rec.bounds_radius)
             {
                 return None;
             }

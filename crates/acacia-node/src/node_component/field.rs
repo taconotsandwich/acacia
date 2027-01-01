@@ -280,10 +280,10 @@ impl DescriptorField for Color {
 
     fn encode_field(&self) -> Value {
         Value::Array(alloc::vec![
-            self.r.encode_field(),
-            self.g.encode_field(),
-            self.b.encode_field(),
-            self.a.encode_field(),
+            self.r().encode_field(),
+            self.g().encode_field(),
+            self.b().encode_field(),
+            self.a().encode_field(),
         ])
     }
 
@@ -294,12 +294,13 @@ impl DescriptorField for Color {
         let [r, g, b, a] = items.as_slice() else {
             return Err(field_error(component, field, "must have 4 RGBA elements"));
         };
-        Ok(Color::new(
+        Self::try_new(
             f32::decode_field(component, field, r)?,
             f32::decode_field(component, field, g)?,
             f32::decode_field(component, field, b)?,
             f32::decode_field(component, field, a)?,
-        ))
+        )
+        .ok_or_else(|| field_error(component, field, "must have channels in 0..=1"))
     }
 }
 

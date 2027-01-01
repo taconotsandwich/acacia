@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use core::f32::consts::{FRAC_PI_2, TAU};
 
 use acacia_core::{Color, Frustum, Plane, TextureRef};
@@ -599,11 +600,11 @@ fn intersect_3_planes(p0: Plane, p1: Plane, p2: Plane) -> Option<Vec3> {
         return None;
     }
     let numer = n1xn2 * p0.d + p2.normal.cross(p0.normal) * p1.d + p0.normal.cross(p1.normal) * p2.d;
-    Some(-numer / denom)
+    Some((-numer / denom).to_glam())
 }
 
 pub(crate) fn push_frustum_3d(ctx: &mut TessellateTarget<'_>, frustum: &Frustum, color: Color) {
-    let p = &frustum.planes;
+    let p = acacia_core::engine::frustum_planes(frustum);
     let corner_indices = [
         (0, 2, 4),
         (1, 2, 4),

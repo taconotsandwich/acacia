@@ -1,6 +1,6 @@
 use super::*;
 use crate::{LitMaterial, PbrMaterial, StylizedMaterial, UnlitMaterial};
-use acacia_core::{Aabb3D, AssetId};
+use acacia_core::{Aabb3D, AssetId, Vector3};
 use acacia_ecs::{IntoSystem, System};
 use acacia_render3d::{
     InstanceData, InstanceRange, InstanceTable, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner,
@@ -241,7 +241,7 @@ fn lod_world() -> Option<LodScene> {
             runtime_mesh: None,
             material: lit,
             range: InstanceRange { first: 1, count: 2 },
-            bounds: Aabb3D::new(Vec3::new(-0.5, -0.5, 4.5), Vec3::new(0.5, 0.5, 5.5)),
+            bounds: Aabb3D::new(Vector3::new(-0.5, -0.5, 4.5), Vector3::new(0.5, 0.5, 5.5)),
             shadow_casting_mode: acacia_core::ShadowCastingMode::On,
             sort_layer: Default::default(),
             sort_order: Default::default(),

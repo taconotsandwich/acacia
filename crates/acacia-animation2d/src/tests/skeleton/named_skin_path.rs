@@ -1,4 +1,4 @@
-use acacia_core::{Color, NodePose2D, SkinInfluence, SkinInfluences};
+use acacia_core::{Color, NodePose2D, SkinInfluence, SkinInfluences, Vector2};
 use glam::Vec2;
 
 use crate::skeleton::{
@@ -46,7 +46,7 @@ fn named_skin_weighted_path_evaluates_unscheduled_and_constraint_driven_control_
                 name: "ctrl_a".to_owned(),
                 parent: Some(2),
                 length: 0.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(20.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::new(Vector2::new(20.0, 0.0), 0.0, Vector2::ONE), Vec2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -54,7 +54,7 @@ fn named_skin_weighted_path_evaluates_unscheduled_and_constraint_driven_control_
                 name: "ctrl_b".to_owned(),
                 parent: Some(0),
                 length: 0.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(30.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::new(Vector2::new(30.0, 0.0), 0.0, Vector2::ONE), Vec2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -62,7 +62,7 @@ fn named_skin_weighted_path_evaluates_unscheduled_and_constraint_driven_control_
                 name: "ik_target".to_owned(),
                 parent: Some(0),
                 length: 0.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(0.0, 40.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::new(Vector2::new(0.0, 40.0), 0.0, Vector2::ONE), Vec2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -173,7 +173,7 @@ fn named_skin_weighted_path_evaluates_unscheduled_and_constraint_driven_control_
     // toward `(0, 40)`, swinging `ctrl_a` (bone 3) from `(20, 0)` to `(0, 20)`.
     pose.set_bone_local_pose(
         4,
-        BonePose2D::new(NodePose2D::new(Vec2::new(30.0, 20.0), 0.0, Vec2::ONE), Vec2::ZERO),
+        BonePose2D::new(NodePose2D::new(Vector2::new(30.0, 20.0), 0.0, Vector2::ONE), Vec2::ZERO),
     );
     let mut state = SkeletonConstraintState2D::new(&skel);
     evaluate_pose_with_constraints(

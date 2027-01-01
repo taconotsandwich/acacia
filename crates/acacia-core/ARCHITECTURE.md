@@ -16,7 +16,7 @@ Package: `acacia-core`. Zone: runtime.
   `acacia-shader-aot` and `acacia-editor-shaders`.
 - Owns the scalar helpers games call (`acacia_math`), the twin of C# `AcaciaMath`.
 - Owns deterministic primitives whose output is stored or compared across
-  machines and backends: FNV-1a (`hash`), SplitMix64 mixing (`random`), the seeded `Random` stream and value
+  machines and backends: FNV-1a (`hash`), SplitMix64 mixing (`random`), the `SeededRandom` stream and value
   `Noise`, the `AssetId` derivations, `DependencyGraph` ordering and `SlotTable` generations.
 - Owns the playback contract every animator shares (`playback`).
 - Owns `RingBuffer`, a bounded first-in, first-out buffer, `OverflowPolicy`, `ObjectPool`, a value pool, and `WorkerPool`.
@@ -33,13 +33,14 @@ Package: `acacia-core`. Zone: runtime.
 | `asset_resolution` | `resolve_asset_reference`: the assigned asset if available, else the project default, else built-in |
 | `asset_state` | `AssetState`, a runtime handle's residency and loading state |
 | `texture_ref` | `TextureRef`, a `Copy`, non-owning name for one whole texture: nil, an imported or render texture asset id, or runtime or render texture handle bits, with no `serde`; `TextureKind`; `From<AssetRef<T>>` for the `engine::TextureAssetType` seal |
-| `acacia_math` | Scalar helpers, in radians: clamped `lerp`, `inverse_lerp` and `remap`, `smooth_step`, `smooth_damp`, the angle helpers, `ping_pong`, `approximately`. What `glam::FloatExt` or `f32` already does has no copy |
+| `acacia_math` | Scalar helpers, in radians: clamped `lerp`, `inverse_lerp` and `remap`, `smooth_step`, `smooth_damp`, the angle helpers, `lerp_unclamped`, `move_towards`, `repeat`, `ping_pong`, `approximately` |
 | `vector`, `vector_int`, `bool_vector`, `quaternion`, `matrix4x4`, `matrix3x2` | The maths types scripts use: `Vector2`, `Vector3`, `Vector4`, `Vector2Int`, `Vector3Int`, `BVec2`, `BVec3`, `Quaternion`, `Matrix4x4` and `Matrix3x2`, named and shaped as their C# twins, most of them in `System.Numerics`. `tuple_serde` stores each as glam stores its counterpart |
-| `rect`, `aabb3d`, `rect_int`, `bounds_int`, `frustum`, `ray`, `ray2d` | Float and integer bounds; `Frustum` (`from_view_proj` assumes `[0, 1]` clip-space depth), `Plane`, `Ray` and `Ray2D`. `Ray` intersects boxes, oriented boxes, planes, spheres and triangles, `Ray2D` rects, circles and segments; `acacia-collections` and editor picking use `Ray::intersect_aabb`. `Rect` is the one 2D float bound: origin and size, empty when a side is negative. `Plane` holds `normal.dot(p) + d = 0`, the convention of its C# twin `System.Numerics.Plane` |
+| `rect`, `aabb3d`, `rect_int`, `bounds_int`, `frustum`, `ray`, `ray2d` | Float and integer bounds; `Frustum` (six named planes; `from_view_proj` assumes `[0, 1]` clip-space depth), `Plane`, `Ray` and `Ray2D`. `Ray` intersects boxes, oriented boxes, planes, spheres and triangles, `Ray2D` rects, circles and segments; `acacia-collections` and editor picking use `Ray::intersect_aabb`. `Rect` is the one 2D float bound: origin and size, empty when a side is negative. An `Aabb3D` whose `min` passes its `max` on an axis is empty, as `Aabb3D::EMPTY` is. `Plane` holds `normal.dot(p) + d = 0`, the convention of its C# twin `System.Numerics.Plane` |
 | `sphere`, `capsule`, `oriented_box`, `triangle`, `circle` | Solid shapes with containment and closest points; `Triangle` also has its normal and area, `OrientedBox` its corners |
 | `geometry` | `Geometry2D` (closest point on a segment, polygon signed area and winding, even-odd containment, convex hull) and `Geometry3D` (closest points on and between segments); `acacia-terrain2d` winds shape outlines with it |
-| `node_pose`, `skin` | `NodePose2D` and `NodePose3D`; `SkinInfluence` (one joint and its weight) and `SkinInfluences`: one flat list with a count of up to 255 per vertex, each vertex strongest first and summing to 1, or left as given when it has no weight. Decoding checks the stored form again (counts, weights from 0 to 1, order), so bytes of another shape fail as `SkinInfluencesError` |
-| `color` | `Color` (sRGB floats with clamped linear conversion, HSV, `lerp`), `Color32` (bytes, `#RRGGBBAA` hex), the conversions between them, signed `f32`/`f64` sRGB transfer functions and Oklab conversions (`libm`) |
+| `range_int` | `RangeInt`, a start and a length |
+| `node_pose`, `skin` | `NodePose2D` and `NodePose3D`, with `to_matrix` (scale, then rotation, then position) and `NodePose3D::from_matrix`; `SkinInfluence` (one joint and its weight) and `SkinInfluences`: one flat list with a count of up to 255 per vertex, each vertex strongest first and summing to 1, or left as given when it has no weight. Decoding checks the stored form again (counts, weights from 0 to 1, order), so bytes of another shape fail as `SkinInfluencesError` |
+| `color` | `Color` (sRGB floats from 0 to 1 with `to_linear` and `from_linear` over a `Vector4`, HSV, `lerp`), `Color32` (bytes, `#RRGGBBAA` hex), the conversions between them, signed `f32`/`f64` sRGB transfer functions and Oklab conversions (`libm`) |
 | `clock` | `ClockId`, a validated clock name of at most `MAX_CLOCK_NAME_LEN` bytes |
 | `entity` | `Entity`, `EntityId`, `ArchetypeId`, `EntityMeta` |
 | `slot_map` | `SlotTable<T>`, generational slot storage |
@@ -48,12 +49,12 @@ Package: `acacia-core`. Zone: runtime.
 | `dependency_graph` | `DependencyGraph` over dense indices, with a stable topological order |
 | `hash`, `random` | `const fn` FNV-1a (32 and 64 bit, streaming `Fnv1a64`) and SplitMix64 with 24-bit unit floats |
 | `noise` | `Noise`: seeded lattice value noise and fBm in 2D and 3D, in [-1, 1); C# `Acacia.Engine.Mathematics.Noise` gives the same bits. `acacia-vfx` curl noise and the terrain `NoiseTool` sample it |
-| `seeded_random` | `Random`: a seeded SplitMix64 stream of integers, unit floats, ranges, points in and on the unit circle and sphere, and rotations; C# `Acacia.Engine.Mathematics.Random` draws the same values |
+| `seeded_random` | `SeededRandom`: a seeded SplitMix64 stream of integers, unit floats, ranges, points in and on the unit circle and sphere, and rotations; C# `Acacia.Engine.Mathematics.SeededRandom` draws the same values |
 | `graphics`, `physics`, `graph`, `cursor`, `compression` | Shared enums: backend and device preferences, `ShaderBackend`, `ShadowCastingMode`, texture and gizmo modes; `BodyType`, `CombineMode`, `PhysicsEventPhase`; graph ports and `DiagnosticSeverity`; `CursorLockMode`; `PackCompression` |
 | `persistence`, `task` | `task`: `Task<T, E>`, the pollable handle of an async operation, and `TaskHandle`, the driver a backend gives it. `persistence`: `PersistenceError`, `SaveDocument`, `SavePayload`, `SaveThumbnail`, `SaveSlotInfo`, `SaveMetadata`, `SaveReadResult`, `SaveStorageAvailability`, `SaveStorageStatus`, `AutoSaveConfig` and `RawAutoSaveConfig` with their start, completion and failure callbacks (`AutoSaveFailedCallback`), `SaveTask` (`Task` with `PersistenceError`), `OptionsChangedHandle`, `PersistenceFieldSchema`, `PersistenceTypeSchema`, `validate_slot_name` and `MAX_SLOT_NAME_LEN` |
 | `setting` | `SettingSchema`, `SettingField`, `SettingValueKind`, `SettingValue`, `SettingRange`, `SettingEnumValue`, `SettingBlend`, `SettingOverride<T>`, `SettingBlock`, `SettingError`, `SettingErrorCode`; a field's `former_names` resolve to it on lookup |
 | `playback` | `PlaybackTable` and its handle, owner, result and status types; `src/playback/inspection.rs` holds `PlaybackRow` and `PlaybackHistory` |
-| `engine` | `ToGlam` and `ToScript` (`src/engine/glam_bridge.rs`) turn a script maths value into its glam counterpart and back, `glam_slice` and `script_slice` read a slice of vectors as the other without a copy; `VIEW_2D_DEPTH` (2D ortho half-depth); cross-crate raw FFI/wire conversions (`asset_id_*`, `*_from_u8`, `playback_*_from_raw`) and `task_from_handle`; `TextureRefParts` with `texture_ref_parts` and `texture_ref_from_parts`; `texture_ref_to_wire` and the checked `texture_ref_from_wire` (`TextureRefWireError`), the one wire form of a `TextureRef` (the C# `TextureKind` byte, handle bits, asset id) that the C ABI and the gizmo command stream share; the `TextureAssetType` seal |
+| `engine` | `ToGlam` and `ToScript` (`src/engine/glam_bridge.rs`) turn a script maths value into its glam counterpart and back, `glam_slice` and `script_slice` read a slice of vectors as the other without a copy; `src/engine/shapes.rs` makes shapes and colors from engine numbers without the script constructors' checks (`aabb3d`, `rect`, `rect_between`, `ray`, `frustum`, the clamping `color`), checks a `Color` that C# memory holds (`checked_color`) and lists the planes of a `Frustum`; `VIEW_2D_DEPTH` (2D ortho half-depth); cross-crate raw FFI/wire conversions (`asset_id_*`, `*_from_u8`, `playback_*_from_raw`) and `task_from_handle`; `TextureRefParts` with `texture_ref_parts` and `texture_ref_from_parts`; `texture_ref_to_wire` and the checked `texture_ref_from_wire` (`TextureRefWireError`), the one wire form of a `TextureRef` (the C# `TextureKind` byte, handle bits, asset id) that the C ABI and the gizmo command stream share; the `TextureAssetType` seal |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -104,10 +105,11 @@ into `Started` and `Ended` events.
 6. `PlaybackTable` keeps the first terminal result. A result stays queryable until its handle or owner is released or more than `PLAYBACK_RESULT_RETENTION` newer results have ended, then reads `Unknown`; `PlaybackHistory` keeps `PLAYBACK_HISTORY_CAPACITY` events. The table is plain serde data, so a snapshot restores it exactly, and `is_valid` rejects decoded tables it could not have produced.
 7. `hash`, `random` and `DependencyGraph::topological_order` give the same result on every platform and run. `random` is shared by CPU simulation, `acacia-water` and `acacia-lightbake` so backends agree bit for bit.
 8. `acacia_math` and C# `AcaciaMath` give one answer: both test suites check every row of `testdata/mathematics/scalar_helpers.tsv`.
-9. `Random` and its C# twin draw the same bits for the same seed. They use only integer mixing, 24-bit unit floats and correctly rounded float operations: sphere and circle points come from rejection sampling and one square root, never trigonometry. `testdata/mathematics/random.tsv` pins the sequence for both languages; changing a draw changes every seeded result built on it.
+9. `SeededRandom` and its C# twin draw the same bits for the same seed. They use only integer mixing, 24-bit unit floats and correctly rounded float operations: sphere and circle points come from rejection sampling and one square root, never trigonometry. `testdata/mathematics/random.tsv` pins the sequence for both languages; changing a draw changes every seeded result built on it.
 10. `Noise` is a pure function of point and seed, built the same way: an integer lattice hash, the quintic fade and plain lerps, with octaves clamped to `1..=8`. Seed 0 is the field `acacia-vfx` curl noise always used. `testdata/mathematics/noise.tsv` pins samples for both languages.
-11. Ray intersections return the entry distance in multiples of `direction`, so a direction that is not unit length scales them, and a ray that starts inside a solid shape hits it at 0. Planes and triangles are hit from either side.
+11. `Ray` and `Ray2D` normalize their direction, so intersections return the entry distance in world units. A ray that starts inside a solid shape hits it at 0. Planes and triangles are hit from either side.
 12. Scripts see Acacia's maths types and engine code computes with glam; the two meet at the script-facing edge through `ToGlam` and `ToScript`, at most a copy of the components. A script matrix multiplies row vectors, so `a * b` applies `a` first, as in C#; its rows are glam's columns, so both are the same memory.
+13. Shapes, bounds, rays and `Color` hold only numbers their constructors take: each has a `new` that panics on a NaN, an infinity, a negative size or radius, a zero ray direction or a channel outside 0 to 1, and deserializing refuses the same. Fields are private where a write could break that. Engine code whose numbers come from a running world makes them through `engine`, which never panics.
 
 ## Dependencies
 
@@ -120,7 +122,7 @@ into `Started` and `Ended` events.
 
 - Unit tests in `src/tests/`, with `proptest` for `asset_id` and `entity`. `src/tests/seeded_random.rs`
   and `src/tests/noise.rs` replay `testdata/mathematics/random.tsv` and `noise.tsv`, which the C#
-  `RandomTests` and `NoiseTests` replay too. `tests/integration/main.rs` holds the fresh-id tests; the sequence and seed tests compile only without `std`.
+  `SeededRandomTests` and `NoiseTests` replay too. `tests/integration/main.rs` holds the fresh-id tests; the sequence and seed tests compile only without `std`.
 - `breadth.acacia-core` runs the default build; with `--no-default-features`,
   `breadth.acacia-core.fresh-ids` runs the integration tests and `fast.acacia-core.no-std-lib` the unit tests.
 - Named steps run single `playback` tests by name: `animation.playback.retained-results.core`, `animation.identity.stale-completion.passed-over`, `animation.identity.invalidated-handle.foreign`, and `animation.inspection.{playback,history}.*`; renaming breaks them.
@@ -128,4 +130,4 @@ into `Started` and `Ended` events.
 ## Entry points
 
 - `set_fresh_id_seed`: bare-metal boot entropy (`Host::boot` in `acacia-boot`).
-- `script`: opt-in script surface re-exporting core value, entity, asset (`Asset`, `AssetIdParseError`, `Resource`), clock (`ClockId`, `ClockIdError`), texture (`TextureRef`, `TextureKind`), persistence (`SaveTask`, `PersistenceError`) and playback types, `Task`, `Random`, `Noise`, the solid shapes, `Ray2D`, and `Geometry2D` and `Geometry3D`. `hash` and `random` are engine-only: no script item names them.
+- `script`: opt-in script surface re-exporting core value, entity, asset (`Asset`, `AssetIdParseError`, `Resource`), clock (`ClockId`, `ClockIdError`), texture (`TextureRef`, `TextureKind`), persistence (`SaveTask`, `PersistenceError`) and playback types, `Task`, the maths types, `SeededRandom`, `RangeInt`, `Noise`, the solid shapes, `Ray2D`, and `Geometry2D` and `Geometry3D`. `hash` and `random` are engine-only: no script item names them.

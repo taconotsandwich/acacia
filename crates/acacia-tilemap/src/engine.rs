@@ -178,12 +178,6 @@ pub mod tilemap2d {
     }
 
     #[cfg(feature = "tilemap2d")]
-    pub fn check_tilemap_2d_color(_tilemap: &Tilemap2D, color: Color) -> Result<Color, TilemapTintError> {
-        TilemapTintError::check_color(color)?;
-        Ok(color)
-    }
-
-    #[cfg(feature = "tilemap2d")]
     pub fn apply_tilemap_2d_color(tilemap: &mut Tilemap2D, color: Color) {
         tilemap.set_color(color).expect("validated color must apply");
     }

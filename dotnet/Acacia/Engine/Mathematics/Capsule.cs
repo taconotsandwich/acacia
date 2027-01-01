@@ -14,15 +14,21 @@ public readonly struct Capsule : IEquatable<Capsule>
     /// <summary>The other end of the capsule's axis.</summary>
     public Vector3 End { get; }
 
-    /// <summary>The radius around the axis.</summary>
+    /// <summary>The radius around the axis, never negative.</summary>
     public float Radius { get; }
 
     /// <summary>
     /// A capsule of <paramref name="radius"/> around the segment from <paramref name="start"/> to
     /// <paramref name="end"/>.
     /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// A number is not finite, or <paramref name="radius"/> is negative.
+    /// </exception>
     public Capsule(Vector3 start, Vector3 end, float radius)
     {
+        RuntimeReferenceGuards.RequireFinite(start, nameof(start));
+        RuntimeReferenceGuards.RequireFinite(end, nameof(end));
+        RuntimeReferenceGuards.RequireNonNegative(radius, nameof(radius));
         Start = start;
         End = end;
         Radius = radius;

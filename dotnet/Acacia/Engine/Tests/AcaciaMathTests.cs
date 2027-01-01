@@ -30,7 +30,7 @@ public class AcaciaMathTests
             }
             rows++;
         }
-        Assert.Equal(48, rows);
+        Assert.Equal(59, rows);
     }
 
     private static float[] Numbers(string column) =>
@@ -42,6 +42,12 @@ public class AcaciaMathTests
         {
             case "lerp":
                 return [AcaciaMath.Lerp(a[0], a[1], a[2])];
+            case "lerp_unclamped":
+                return [AcaciaMath.LerpUnclamped(a[0], a[1], a[2])];
+            case "move_towards":
+                return [AcaciaMath.MoveTowards(a[0], a[1], a[2])];
+            case "repeat":
+                return [AcaciaMath.Repeat(a[0], a[1])];
             case "inverse_lerp":
                 return [AcaciaMath.InverseLerp(a[0], a[1], a[2])];
             case "remap":

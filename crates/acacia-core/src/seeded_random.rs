@@ -1,25 +1,26 @@
 //! A seeded pseudo-random generator on SplitMix64.
 
-use glam::{Quat, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::random::{SPLITMIX64_GAMMA, split_mix64, unit_f32_from_u32};
+
+use crate::{Quaternion, Vector2, Vector3};
 
 /// A seeded pseudo-random generator: a SplitMix64 stream with ranges, unit
 /// circle and sphere points and rotations drawn from it.
 ///
 /// The same seed gives the same sequence on every platform and in C#
-/// (`Acacia.Engine.Mathematics.Random`), bit for bit, so networked prediction
+/// (`Acacia.Engine.Mathematics.SeededRandom`), bit for bit, so networked prediction
 /// and replays can draw from it. Every float is built from the top 24 bits of
 /// a draw, and the circle, sphere and rotation draws use rejection sampling
 /// and a square root, never trigonometry, so both languages round alike.
 /// Not for cryptography.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct Random {
+pub struct SeededRandom {
     state: u64,
 }
 
-impl Random {
+impl SeededRandom {
     /// A generator whose sequence starts from `seed`.
     pub const fn new(seed: u64) -> Self {
         Self { state: seed }
@@ -30,7 +31,7 @@ impl Random {
         self.state
     }
 
-    /// Restores a state read with [`Random::state`].
+    /// Restores a state read with [`SeededRandom::state`].
     pub fn set_state(&mut self, state: u64) {
         self.state = state;
     }
@@ -42,7 +43,7 @@ impl Random {
         value
     }
 
-    /// The next 32 random bits: the high half of [`Random::next_u64`].
+    /// The next 32 random bits: the high half of [`SeededRandom::next_u64`].
     pub fn next_u32(&mut self) -> u32 {
         (self.next_u64() >> 32) as u32
     }
@@ -68,9 +69,9 @@ impl Random {
     }
 
     /// A point inside the unit circle, uniformly distributed.
-    pub fn inside_unit_circle(&mut self) -> Vec2 {
+    pub fn inside_unit_circle(&mut self) -> Vector2 {
         loop {
-            let point = Vec2::new(self.signed_unit(), self.signed_unit());
+            let point = Vector2::new(self.signed_unit(), self.signed_unit());
             if point.x * point.x + point.y * point.y <= 1.0 {
                 return point;
             }
@@ -78,21 +79,21 @@ impl Random {
     }
 
     /// A point on the unit circle, uniformly distributed.
-    pub fn on_unit_circle(&mut self) -> Vec2 {
+    pub fn on_unit_circle(&mut self) -> Vector2 {
         loop {
-            let point = Vec2::new(self.signed_unit(), self.signed_unit());
+            let point = Vector2::new(self.signed_unit(), self.signed_unit());
             let length_squared = point.x * point.x + point.y * point.y;
             if length_squared > 0.0 && length_squared <= 1.0 {
                 let length = libm::sqrtf(length_squared);
-                return Vec2::new(point.x / length, point.y / length);
+                return Vector2::new(point.x / length, point.y / length);
             }
         }
     }
 
     /// A point inside the unit sphere, uniformly distributed.
-    pub fn inside_unit_sphere(&mut self) -> Vec3 {
+    pub fn inside_unit_sphere(&mut self) -> Vector3 {
         loop {
-            let point = Vec3::new(self.signed_unit(), self.signed_unit(), self.signed_unit());
+            let point = Vector3::new(self.signed_unit(), self.signed_unit(), self.signed_unit());
             if point.x * point.x + point.y * point.y + point.z * point.z <= 1.0 {
                 return point;
             }
@@ -100,19 +101,19 @@ impl Random {
     }
 
     /// A point on the unit sphere, uniformly distributed.
-    pub fn on_unit_sphere(&mut self) -> Vec3 {
+    pub fn on_unit_sphere(&mut self) -> Vector3 {
         loop {
-            let point = Vec3::new(self.signed_unit(), self.signed_unit(), self.signed_unit());
+            let point = Vector3::new(self.signed_unit(), self.signed_unit(), self.signed_unit());
             let length_squared = point.x * point.x + point.y * point.y + point.z * point.z;
             if length_squared > 0.0 && length_squared <= 1.0 {
                 let length = libm::sqrtf(length_squared);
-                return Vec3::new(point.x / length, point.y / length, point.z / length);
+                return Vector3::new(point.x / length, point.y / length, point.z / length);
             }
         }
     }
 
     /// A unit rotation, uniformly distributed over all orientations.
-    pub fn rotation(&mut self) -> Quat {
+    pub fn rotation(&mut self) -> Quaternion {
         loop {
             let [x, y, z, w] = [
                 self.signed_unit(),
@@ -123,7 +124,7 @@ impl Random {
             let length_squared = x * x + y * y + z * z + w * w;
             if length_squared > 0.0 && length_squared <= 1.0 {
                 let length = libm::sqrtf(length_squared);
-                return Quat::from_xyzw(x / length, y / length, z / length, w / length);
+                return Quaternion::new(x / length, y / length, z / length, w / length);
             }
         }
     }

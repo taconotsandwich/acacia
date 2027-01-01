@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::NavAreaId;
 use std::sync::Arc;
@@ -364,8 +365,8 @@ pub extern "C" fn acacia_nav3d_tiled_get_bounds(
         let Some(bounds) = tiled.bounds() else {
             return FFI_FALSE;
         };
-        out_min.write(vec3_to_ffi(bounds.min));
-        out_max.write(vec3_to_ffi(bounds.max));
+        out_min.write(vec3_to_ffi(bounds.min().to_glam()));
+        out_max.write(vec3_to_ffi(bounds.max().to_glam()));
         FFI_TRUE
     })
 }

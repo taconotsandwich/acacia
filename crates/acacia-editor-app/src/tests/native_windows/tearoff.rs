@@ -69,8 +69,8 @@ fn secondary_first_present_has_content_fitted_to_its_window() {
                 };
                 let area = rect("dock-area");
                 let content = rect(&format!("{panel}-panel"));
-                assert!((content.x + content.width - area.x - area.width).abs() < 0.5);
-                assert!((content.y + content.height - area.y - area.height).abs() < 0.5);
+                assert!((content.x() + content.width() - area.x() - area.width()).abs() < 0.5);
+                assert!((content.y() + content.height() - area.y() - area.height()).abs() < 0.5);
                 first_present = Some(tick);
                 break;
             }

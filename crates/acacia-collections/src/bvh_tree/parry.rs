@@ -6,6 +6,7 @@
 //! are written once over [`BvhSpace`]. Leaves are the compact keys the store
 //! hands to [`BvhSpace::build_bvh`].
 
+use acacia_core::engine::ToGlam;
 use alloc::vec::Vec;
 use glam::{Vec2, Vec3};
 
@@ -161,10 +162,10 @@ impl BvhSpace for Space3D {
 
 /// `parry2d`'s box for a rectangle: the same corners.
 fn rect_to_parry(r: &Rect) -> parry2d::bounding_volume::Aabb {
-    parry2d::bounding_volume::Aabb::new(vec2_to_parry(r.min()), vec2_to_parry(r.max()))
+    parry2d::bounding_volume::Aabb::new(vec2_to_parry(r.min().to_glam()), vec2_to_parry(r.max().to_glam()))
 }
 
 /// `parry3d`'s box for an `Aabb3D`: the same corners.
 fn aabb_to_parry(a: &Aabb3D) -> parry3d::bounding_volume::Aabb {
-    parry3d::bounding_volume::Aabb::new(vec3_to_parry(a.min), vec3_to_parry(a.max))
+    parry3d::bounding_volume::Aabb::new(vec3_to_parry(a.min().to_glam()), vec3_to_parry(a.max().to_glam()))
 }

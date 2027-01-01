@@ -1,7 +1,7 @@
 use std::any::Any;
 use std::collections::BTreeSet;
 
-use acacia_core::{Asset, Color, MaterialPipelineKind};
+use acacia_core::{AlphaMode, Asset, Color, MaterialPipelineKind};
 use acacia_ecs::Resource;
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice, GpuSamplerId,
@@ -19,7 +19,6 @@ use crate::material::{
     MaterialTextureBindings, MaterialTextureSources, MaterialUniforms, PBR_TEXTURE_BASE_COLOR, PBR_TEXTURE_SLOT_COUNT,
     PbrTextureSources,
 };
-use acacia_core::AlphaMode;
 
 mod accessors;
 mod bind_group;
@@ -257,10 +256,10 @@ impl MaterialEngine for PbrMaterial {
             self.alpha_mode,
             texture_bindings,
             &[
-                self.base_color.r,
-                self.base_color.g,
-                self.base_color.b,
-                self.base_color.a,
+                self.base_color.r(),
+                self.base_color.g(),
+                self.base_color.b(),
+                self.base_color.a(),
                 self.metallic,
                 self.roughness,
                 self.emissive_color[0],

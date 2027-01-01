@@ -93,7 +93,7 @@ impl Value {
             Self::Vec3(v) => v.is_finite(),
             Self::Vec4(v) => v.is_finite(),
             Self::Quat(q) => q.is_finite(),
-            Self::Color(c) => [c.r, c.g, c.b, c.a].into_iter().all(f32::is_finite),
+            Self::Color(c) => [c.r(), c.g(), c.b(), c.a()].into_iter().all(f32::is_finite),
             Self::Length(l) => l.is_finite(),
             Self::List(items) => items.iter().all(Self::is_finite),
         }
@@ -103,9 +103,6 @@ impl Value {
     /// (unit-range `[0.0, 1.0]` for `Color`, non-zero length for `Quat`, and finite `f32` range for `Float`).
     pub fn is_valid(&self) -> bool {
         match self {
-            Self::Color(c) => [c.r, c.g, c.b, c.a]
-                .into_iter()
-                .all(|channel| channel.is_finite() && (0.0..=1.0).contains(&channel)),
             Self::Quat(q) => q.is_finite() && q.length_squared() > 1e-12,
             Self::List(items) => items.iter().all(Self::is_valid),
             _ => self.is_finite(),

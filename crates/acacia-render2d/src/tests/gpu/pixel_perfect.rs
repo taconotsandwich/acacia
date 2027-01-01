@@ -68,12 +68,7 @@ fn upload_solid_white_sprite(
     );
     loaded(
         AssetId::new(),
-        crate::engine::sprite_from_atlas(
-            atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::new(width as f32, height as f32)),
-            pivot,
-            ppu,
-        ),
+        crate::engine::sprite_from_atlas(atlas, Rect::new(0.0, 0.0, width as f32, height as f32), pivot, ppu),
     )
 }
 

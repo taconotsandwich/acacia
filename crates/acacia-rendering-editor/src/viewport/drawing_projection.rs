@@ -11,17 +11,17 @@ $test_visibility fn screen_rect_from_world_rect(
 ) -> Option<[i32; 4]> {
     if width == 0
         || height == 0
-        || view_rect.width <= f32::EPSILON
-        || view_rect.height <= f32::EPSILON
+        || view_rect.width() <= f32::EPSILON
+        || view_rect.height() <= f32::EPSILON
     {
         return None;
     }
     let width_f = width as f32;
     let height_f = height as f32;
-    let x0 = (rect.min().x - view_rect.min().x) / view_rect.width * width_f;
-    let x1 = (rect.max().x - view_rect.min().x) / view_rect.width * width_f;
-    let y0 = (view_rect.max().y - rect.max().y) / view_rect.height * height_f;
-    let y1 = (view_rect.max().y - rect.min().y) / view_rect.height * height_f;
+    let x0 = (rect.min().x - view_rect.min().x) / view_rect.width() * width_f;
+    let x1 = (rect.max().x - view_rect.min().x) / view_rect.width() * width_f;
+    let y0 = (view_rect.max().y - rect.max().y) / view_rect.height() * height_f;
+    let y1 = (view_rect.max().y - rect.min().y) / view_rect.height() * height_f;
     if !x0.is_finite() || !x1.is_finite() || !y0.is_finite() || !y1.is_finite() {
         return None;
     }

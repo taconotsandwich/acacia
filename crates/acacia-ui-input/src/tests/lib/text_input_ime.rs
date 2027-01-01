@@ -46,12 +46,7 @@ fn press_on_field_enables_text_input_before_update() {
 fn game_session_survives_a_ui_field_losing_focus() {
     let (mut world, _entity) = input_canvas(FIELD_AND_BOX_DOC, 300, 100);
     let window = world.resource::<WindowState>().id;
-    let chat = Rect {
-        x: 8.0,
-        y: 70.0,
-        width: 2.0,
-        height: 20.0,
-    };
+    let chat = Rect::new(8.0, 70.0, 2.0, 20.0);
     acacia_window::claim_text_input(
         &mut world,
         window,
@@ -118,13 +113,13 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
     let caret = controls::text_input_caret_rect(&world, &canvas(&world, entity), input)
         .expect("a laid out field has a caret");
-    assert!(caret.y >= 30.0, "the caret stands inside the field, at {caret:?}");
+    assert!(caret.y() >= 30.0, "the caret stands inside the field, at {caret:?}");
     let area = told_candidate_area(&world).expect("a focused field says where the platform composes");
     for (told, logical, what) in [
-        (area.x, caret.x, "x"),
-        (area.y, caret.y, "y"),
-        (area.width, caret.width, "width"),
-        (area.height, caret.height, "height"),
+        (area.x(), caret.x(), "x"),
+        (area.y(), caret.y(), "y"),
+        (area.width(), caret.width(), "width"),
+        (area.height(), caret.height(), "height"),
     ] {
         assert!(
             (told - logical * 2.0).abs() < 0.01,

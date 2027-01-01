@@ -1,6 +1,5 @@
 use super::*;
-use acacia_core::AssetId;
-use acacia_core::Rect;
+use acacia_core::{AssetId, Rect, Vector2};
 
 #[cfg(feature = "render")]
 mod textures;
@@ -17,7 +16,7 @@ fn loader_preserves_atlas_metadata_and_texture_dependency() {
         sprites: vec![crate::sprite_asset::StoredAtlasEntry {
             name: "ground".to_string(),
             sprite_id,
-            rect: Rect::from_min_max(Vec2::ZERO, Vec2::new(32.0, 32.0)),
+            rect: Rect::from_min_max(Vector2::ZERO, Vector2::new(32.0, 32.0)),
             pivot: [0.5, 0.5],
         }],
         filter_mode: acacia_core::FilterMode::default(),

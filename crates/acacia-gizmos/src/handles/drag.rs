@@ -1,4 +1,5 @@
-use acacia_core::{Aabb3D, GizmoTool, NodePose3D, Rect, TransformSpace};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Aabb3D, GizmoTool, NodePose3D, Rect, TransformSpace, Vector3};
 use glam::{Quat, Vec2, Vec3};
 
 use crate::transform_gizmo::helpers::point_segment_distance;
@@ -323,7 +324,7 @@ impl Bounds2DDrag {
             2 => min.y = snap_coord(min.y, cur.y - self.start_plane.y).min(max.y - MIN_EXTENT),
             _ => max.y = snap_coord(max.y, cur.y - self.start_plane.y).max(min.y + MIN_EXTENT),
         }
-        Some(Rect::from_min_max(min, max))
+        Some(acacia_core::engine::rect_between(min.to_glam(), max.to_glam()))
     }
 }
 
@@ -347,11 +348,11 @@ impl Bounds3DDrag {
             2 | 3 => Vec3::Y,
             _ => Vec3::Z,
         };
-        let start_proj = camera.project_onto_axis(cursor_px, center, axis);
+        let start_proj = camera.project_onto_axis(cursor_px, center.to_glam(), axis);
         Self {
             start_bounds,
             face: face.min(5),
-            center,
+            center: center.to_glam(),
             axis,
             start_proj,
         }
@@ -365,8 +366,8 @@ impl Bounds3DDrag {
         if snap.enabled {
             delta = snap_scalar(delta, snap.move_step);
         }
-        let mut min = self.start_bounds.min;
-        let mut max = self.start_bounds.max;
+        let mut min = self.start_bounds.min();
+        let mut max = self.start_bounds.max();
         match self.face {
             0 => min.x = (min.x + delta).min(max.x - MIN_EXTENT),
             1 => max.x = (max.x + delta).max(min.x + MIN_EXTENT),
@@ -375,7 +376,7 @@ impl Bounds3DDrag {
             4 => min.z = (min.z + delta).min(max.z - MIN_EXTENT),
             _ => max.z = (max.z + delta).max(min.z + MIN_EXTENT),
         }
-        Aabb3D::new(min, max)
+        acacia_core::engine::aabb3d(min.to_glam(), max.to_glam())
     }
 }
 
@@ -387,7 +388,7 @@ pub fn hit_test_position(
     camera: &GizmoCameraView,
     cursor_px: Vec2,
 ) -> Option<TransformGizmoPart> {
-    let pose = NodePose3D::new(position, rotation.normalize(), Vec3::ONE);
+    let pose = NodePose3D::new(position.to_script(), rotation.normalize().to_script(), Vector3::ONE);
     let part = hit_test_transform_gizmo(pose, GizmoTool::Move, TransformSpace::Local, camera, cursor_px);
     (part != TransformGizmoPart::None).then_some(part)
 }
@@ -400,7 +401,7 @@ pub fn hit_test_rotation(
     camera: &GizmoCameraView,
     cursor_px: Vec2,
 ) -> Option<TransformGizmoPart> {
-    let pose = NodePose3D::new(position, rotation.normalize(), Vec3::ONE);
+    let pose = NodePose3D::new(position.to_script(), rotation.normalize().to_script(), Vector3::ONE);
     let part = hit_test_transform_gizmo(pose, GizmoTool::Rotate, TransformSpace::Local, camera, cursor_px);
     (part != TransformGizmoPart::None).then_some(part)
 }
@@ -413,7 +414,7 @@ pub fn hit_test_scale(
     camera: &GizmoCameraView,
     cursor_px: Vec2,
 ) -> Option<TransformGizmoPart> {
-    let pose = NodePose3D::new(position, rotation.normalize(), Vec3::ONE);
+    let pose = NodePose3D::new(position.to_script(), rotation.normalize().to_script(), Vector3::ONE);
     let part = hit_test_transform_gizmo(pose, GizmoTool::Scale, TransformSpace::Local, camera, cursor_px);
     (part != TransformGizmoPart::None).then_some(part)
 }
@@ -495,8 +496,8 @@ pub fn hit_test_bounds_2d(bounds: Rect, camera: &GizmoCameraView, cursor_px: Vec
 #[must_use]
 pub fn hit_test_bounds_3d(bounds: Aabb3D, camera: &GizmoCameraView, cursor_px: Vec2) -> Option<u8> {
     let c = bounds.center();
-    let min = bounds.min;
-    let max = bounds.max;
+    let min = bounds.min();
+    let max = bounds.max();
     let faces = [
         (0_u8, Vec3::new(min.x, c.y, c.z)),
         (1, Vec3::new(max.x, c.y, c.z)),

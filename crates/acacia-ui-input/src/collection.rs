@@ -136,7 +136,7 @@ pub(super) fn jump(
         views
             .tree(state)
             .taffy_node(view_element)
-            .map(|node| state.layout_tree.layout(node).height)
+            .map(|node| state.layout_tree.layout(node).height())
             .unwrap_or(0.0)
     };
     let estimate = state

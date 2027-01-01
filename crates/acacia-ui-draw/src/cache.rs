@@ -41,7 +41,7 @@ pub(super) fn mask_placement(
         BackgroundImage::Url(_) | BackgroundImage::Gradient(_) => {}
     }
     let layout = &coordinates.border_box;
-    let to_arr = |r: acacia_core::Rect| [r.x, r.y, r.width, r.height];
+    let to_arr = |r: acacia_core::Rect| [r.x(), r.y(), r.width(), r.height()];
     let local_origin = to_arr(paint_box(style, style.mask_origin, layout, cb_width).rect);
     let local_clip = match style.mask_clip {
         MaskClip::BorderBox => Some(to_arr(*layout)),
@@ -186,12 +186,12 @@ pub(super) fn paint_backdrop_in_rect(
     if style.backdrop_filter.is_none() || opacity <= 0.0 {
         return;
     }
-    let border = [layout.x, layout.y, layout.width, layout.height];
+    let border = [layout.x(), layout.y(), layout.width(), layout.height()];
     builder.set_transform((!transform.is_identity()).then(|| transform.matrix()));
     builder.push_clip_shape(transform_clip_shape(
         ClipShape::rounded_rect(
             border,
-            super::constrained_elliptical_corner_radii(style, layout.width, layout.height),
+            super::constrained_elliptical_corner_radii(style, layout.width(), layout.height()),
         ),
         transform,
     ));
@@ -281,12 +281,12 @@ fn append_inline_generated_boxes(
         let fragments = inline_layout.generated_fragments(idx, slot);
         let last = fragments.len().saturating_sub(1);
         for (index, fragment) in fragments.iter().enumerate() {
-            let fragment_layout = acacia_core::Rect {
-                x: absolute_layout.x + fragment.x,
-                y: absolute_layout.y + fragment.y,
-                width: fragment.width,
-                height: fragment.height,
-            };
+            let fragment_layout = acacia_core::engine::rect(
+                absolute_layout.x() + fragment.x(),
+                absolute_layout.y() + fragment.y(),
+                fragment.width(),
+                fragment.height(),
+            );
             let sliced = sliced_fragment_style(style, index == 0, index == last);
             geometry.append(emit_node_geometry_with_opacity(
                 sliced.as_ref().unwrap_or(style),
@@ -321,7 +321,7 @@ fn emit_cached_node_geometry(
     } else {
         TextPositioning::Flow
     };
-    let cb_width = containing_block_width(view, layout_tree, idx, absolute_layout.width);
+    let cb_width = containing_block_width(view, layout_tree, idx, absolute_layout.width());
     let fragments = inline_layout.fragments(idx);
     if view.is_element(idx) && inline_layout.manages(idx) && !fragments.is_empty() {
         let mut geometry = NodeGeometry {
@@ -331,12 +331,12 @@ fn emit_cached_node_geometry(
         let style = view.style(idx);
         let last = fragments.len() - 1;
         for (index, fragment) in fragments.iter().enumerate() {
-            let fragment_layout = acacia_core::Rect {
-                x: absolute_layout.x + fragment.x,
-                y: absolute_layout.y + fragment.y,
-                width: fragment.width,
-                height: fragment.height,
-            };
+            let fragment_layout = acacia_core::engine::rect(
+                absolute_layout.x() + fragment.x(),
+                absolute_layout.y() + fragment.y(),
+                fragment.width(),
+                fragment.height(),
+            );
             let sliced = sliced_fragment_style(style, index == 0, index == last);
             geometry.append(emit_node_geometry_with_opacity(
                 sliced.as_ref().unwrap_or(style),
@@ -426,7 +426,7 @@ pub(super) fn prepare_node_geometry(
     promoted: Option<f32>,
     hidden: bool,
 ) {
-    let cb_width = containing_block_width(ctx.view, ctx.layout_tree, idx, absolute_layout.width);
+    let cb_width = containing_block_width(ctx.view, ctx.layout_tree, idx, absolute_layout.width());
     if !ctx.view.is_live(idx) {
         return;
     }
@@ -553,7 +553,7 @@ pub(super) fn prepare_node_geometry(
             let part_geo = emit_node_geometry_with_opacity(
                 &part.style,
                 &part.layout,
-                text_layout.width,
+                text_layout.width(),
                 None,
                 part.opacity,
                 TextPositioning::Flow,

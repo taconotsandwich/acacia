@@ -110,8 +110,8 @@ pub fn ui_image_sampler(value: UIImageSampler) -> UIImageSampler {
 
 pub fn image_quad(layout: &acacia_core::Rect, opacity: f32) -> UITextInstance {
     UITextInstance {
-        position: [layout.x, layout.y],
-        size: [layout.width, layout.height],
+        position: [layout.x(), layout.y()],
+        size: [layout.width(), layout.height()],
         uv_min: [0.0, 0.0],
         uv_max: [1.0, 1.0],
         color: [1.0, 1.0, 1.0, opacity],
@@ -138,12 +138,7 @@ impl crate::MountedUIInstance {
         let view = views.tree(self);
         let style = view.style(index);
         let cb_width = containing_block_width(view, &self.layout_tree, index, width);
-        let bounds = acacia_core::Rect {
-            x: 0.,
-            y: 0.,
-            width,
-            height,
-        };
+        let bounds = acacia_core::engine::rect(0., 0., width, height);
         if background {
             let natural = match style.background_image.first() {
                 Some(BackgroundImage::Url(key)) => metrics.and_then(|m| m.asset_size(key)),
@@ -156,7 +151,7 @@ impl crate::MountedUIInstance {
                 .copied()
                 .unwrap_or(acacia_ui_style::BackgroundBox::PaddingBox);
             let area = paint_box(style, origin, &bounds, cb_width).rect;
-            Ok(ui_background_image_layout(style).position_offset(natural, [area.width, area.height]))
+            Ok(ui_background_image_layout(style).position_offset(natural, [area.width(), area.height()]))
         } else {
             let natural = if let Some(source) = view.image_source(index) {
                 metrics.and_then(|m| m.source_size(source))
@@ -168,7 +163,7 @@ impl crate::MountedUIInstance {
             }
             .unwrap_or([0.; 2]);
             let area = content_paint_box(style, &bounds, cb_width).rect;
-            Ok(ui_object_image_layout(style).position_offset(natural, [area.width, area.height]))
+            Ok(ui_object_image_layout(style).position_offset(natural, [area.width(), area.height()]))
         }
     }
 }

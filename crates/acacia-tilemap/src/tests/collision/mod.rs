@@ -1,7 +1,7 @@
 use super::test_support::*;
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, RectInt};
+use acacia_core::{AssetId, RectInt, Vector2Int};
 use acacia_ecs::World;
 use acacia_loader::Handle;
 use glam::{IVec2, UVec2, Vec2};
@@ -116,7 +116,7 @@ fn colliders_sit_at_the_cells_of_shifted_bounds() {
     let mut world = setup_world();
     // tile_size 16 at default ppu 100: 0.16 world units per cell.
     let (tileset, _) = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
-    let bounds = RectInt::new(IVec2::new(-3, 2), IVec2::ONE);
+    let bounds = RectInt::new(Vector2Int::new(-3, 2), Vector2Int::ONE);
     let e = spawn_tilemap_in(&mut world, tilemap_in(bounds, vec![TileCell2D::new(0)], tileset));
     world.add_component(e, make_static_body());
 
@@ -133,7 +133,7 @@ fn iso_colliders_sit_at_the_cells_of_shifted_bounds() {
     let mut world = setup_world();
     // tile_size (16, 8) at default ppu 100 → tile_world_size (0.16, 0.08).
     let (tileset, _) = loaded_tileset(UVec2::new(16, 8), vec![def_full()]);
-    let bounds = RectInt::new(IVec2::new(1, 0), IVec2::ONE);
+    let bounds = RectInt::new(Vector2Int::new(1, 0), Vector2Int::ONE);
     let tilemap = tilemap_in(bounds, vec![TileCell2D::new(0)], tileset).with_projection(TilemapProjection::Isometric);
     let e = spawn_tilemap_in(&mut world, tilemap);
     world.add_component(e, make_static_body());
@@ -462,7 +462,9 @@ fn clears_generated_colliders_when_tilemap_becomes_empty() {
 
     {
         let mut tilemap = world.get_component_mut::<Tilemap2D>(e).unwrap();
-        tilemap.resize_bounds(RectInt::new(IVec2::ZERO, IVec2::ZERO)).unwrap();
+        tilemap
+            .resize_bounds(RectInt::new(Vector2Int::ZERO, Vector2Int::ZERO))
+            .unwrap();
     }
 
     generate_tilemap_2d_colliders_system(&mut world);

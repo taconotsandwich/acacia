@@ -229,10 +229,10 @@ fn encode_canonical_value(value: &Value) -> EditorHostValue {
         Value::Color(c) => (
             "color",
             EditorHostValue::Object(BTreeMap::from([
-                ("r".to_string(), EditorHostValue::F64(f64::from(c.r))),
-                ("g".to_string(), EditorHostValue::F64(f64::from(c.g))),
-                ("b".to_string(), EditorHostValue::F64(f64::from(c.b))),
-                ("a".to_string(), EditorHostValue::F64(f64::from(c.a))),
+                ("r".to_string(), EditorHostValue::F64(f64::from(c.r()))),
+                ("g".to_string(), EditorHostValue::F64(f64::from(c.g()))),
+                ("b".to_string(), EditorHostValue::F64(f64::from(c.b()))),
+                ("a".to_string(), EditorHostValue::F64(f64::from(c.a()))),
             ])),
         ),
         Value::Length(l) => (
@@ -412,7 +412,7 @@ fn toml_quat(value: &acacia_binary::Value) -> Option<Quat> {
 
 fn toml_color(value: &acacia_binary::Value) -> Option<Color> {
     let v = toml_number_list(value, 3, 4)?;
-    Some(Color::new(v[0], v[1], v[2], *v.get(3).unwrap_or(&1.0)))
+    Color::try_new(v[0], v[1], v[2], *v.get(3).unwrap_or(&1.0))
 }
 
 fn json_vec2(value: &serde_json::Value) -> Option<Vec2> {
@@ -437,7 +437,7 @@ fn json_quat(value: &serde_json::Value) -> Option<Quat> {
 
 fn json_color(value: &serde_json::Value) -> Option<Color> {
     let v = json_number_list(value, 3, 4)?;
-    Some(Color::new(v[0], v[1], v[2], *v.get(3).unwrap_or(&1.0)))
+    Color::try_new(v[0], v[1], v[2], *v.get(3).unwrap_or(&1.0))
 }
 
 pub(in crate::host::routes::inspection) fn property_value_to_edit_string(
@@ -530,7 +530,7 @@ fn canonical_value_to_edit_string(raw: &EditorHostValue) -> Result<String, Strin
         Value::Vec3(v) => Ok(format!("{} {} {}", v.x, v.y, v.z)),
         Value::Vec4(v) => Ok(format!("{} {} {} {}", v.x, v.y, v.z, v.w)),
         Value::Quat(q) => Ok(format!("{} {} {} {}", q.x, q.y, q.z, q.w)),
-        Value::Color(c) => Ok(format!("{} {} {} {}", c.r, c.g, c.b, c.a)),
+        Value::Color(c) => Ok(format!("{} {} {} {}", c.r(), c.g(), c.b(), c.a())),
         Value::Length(length) => Ok(length.value.to_string()),
         Value::Asset(id) => Ok(if id == AssetId::NIL {
             String::new()

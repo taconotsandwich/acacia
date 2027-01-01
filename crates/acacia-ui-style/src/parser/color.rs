@@ -106,12 +106,12 @@ impl FromParsedColor for ParsedCssColor {
     }
 
     fn from_rgba(red: u8, green: u8, blue: u8, alpha: f32) -> Self {
-        Self::Color(Color {
-            r: f32::from(red) / 255.0,
-            g: f32::from(green) / 255.0,
-            b: f32::from(blue) / 255.0,
-            a: alpha,
-        })
+        Self::Color(acacia_core::engine::color(
+            f32::from(red) / 255.0,
+            f32::from(green) / 255.0,
+            f32::from(blue) / 255.0,
+            alpha,
+        ))
     }
 
     fn from_hsl(hue: Option<f32>, saturation: Option<f32>, lightness: Option<f32>, alpha: Option<f32>) -> Self {
@@ -143,12 +143,7 @@ impl FromParsedColor for ParsedCssColor {
     fn from_oklab(lightness: Option<f32>, a: Option<f32>, b: Option<f32>, alpha: Option<f32>) -> Self {
         let l = lightness.unwrap_or(0.0).clamp(0.0, 1.0);
         let (r, g, b) = oklab_to_srgb(l, a.unwrap_or(0.0), b.unwrap_or(0.0));
-        Self::Color(Color {
-            r,
-            g,
-            b,
-            a: alpha.unwrap_or(0.0),
-        })
+        Self::Color(acacia_core::engine::color(r, g, b, alpha.unwrap_or(0.0)))
     }
 
     fn from_oklch(lightness: Option<f32>, chroma: Option<f32>, hue: Option<f32>, alpha: Option<f32>) -> Self {
@@ -156,12 +151,7 @@ impl FromParsedColor for ParsedCssColor {
         let c = chroma.unwrap_or(0.0).max(0.0);
         let rad = hue.unwrap_or(0.0).to_radians();
         let (r, g, b) = oklab_to_srgb(l, c * rad.cos(), c * rad.sin());
-        Self::Color(Color {
-            r,
-            g,
-            b,
-            a: alpha.unwrap_or(0.0),
-        })
+        Self::Color(acacia_core::engine::color(r, g, b, alpha.unwrap_or(0.0)))
     }
 
     fn from_color_function(
@@ -196,12 +186,7 @@ impl FromParsedColor for ParsedCssColor {
             | PredefinedColorSpace::ProphotoRgb
             | PredefinedColorSpace::Rec2020 => return Self::Unsupported,
         };
-        Self::Color(Color {
-            r,
-            g,
-            b,
-            a: alpha.unwrap_or(0.0),
-        })
+        Self::Color(acacia_core::engine::color(r, g, b, alpha.unwrap_or(0.0)))
     }
 }
 
@@ -266,7 +251,10 @@ pub fn parse_wide_color(text: &str) -> Option<WideColor> {
         })
         .or_else(|()| {
             parse_color(&mut input).map(|color| {
-                WideColor::from_srgb([f64::from(color.r), f64::from(color.g), f64::from(color.b)], color.a)
+                WideColor::from_srgb(
+                    [f64::from(color.r()), f64::from(color.g()), f64::from(color.b())],
+                    color.a(),
+                )
             })
         })
         .ok()?;
@@ -430,22 +418,12 @@ fn parse_hwb_body<'i>(input: &mut Parser<'i>) -> Result<Color, ()> {
 
 fn hsl_color(h: f32, s: f32, l: f32, a: f32) -> Color {
     let (r, g, b) = hsl_to_rgb_deg(h, s, l);
-    Color {
-        r: r.clamp(0.0, 1.0),
-        g: g.clamp(0.0, 1.0),
-        b: b.clamp(0.0, 1.0),
-        a,
-    }
+    acacia_core::engine::color(r.clamp(0.0, 1.0), g.clamp(0.0, 1.0), b.clamp(0.0, 1.0), a)
 }
 
 fn hwb_color(h: f32, w: f32, b: f32, a: f32) -> Color {
     let (r, g, bl) = hwb_to_rgb_deg(h, w, b);
-    Color {
-        r: r.clamp(0.0, 1.0),
-        g: g.clamp(0.0, 1.0),
-        b: bl.clamp(0.0, 1.0),
-        a,
-    }
+    acacia_core::engine::color(r.clamp(0.0, 1.0), g.clamp(0.0, 1.0), bl.clamp(0.0, 1.0), a)
 }
 
 /// `in <rectangular-space> | in <polar-space> [<hue-interpolation-method>]?`
@@ -535,8 +513,8 @@ fn mix_colors(
     }
     let alpha_multiplier = if sum < 1.0 { sum } else { 1.0 };
     let t = w2 / sum;
-    let a1 = c1.a.clamp(0.0, 1.0);
-    let a2 = c2.a.clamp(0.0, 1.0);
+    let a1 = c1.a().clamp(0.0, 1.0);
+    let a2 = c2.a().clamp(0.0, 1.0);
     let a_interp = a1 * (1.0 - t) + a2 * t;
     let out_alpha = (a_interp * alpha_multiplier).clamp(0.0, 1.0);
 
@@ -550,14 +528,14 @@ fn mix_colors(
 
     let (r, g, b) = match space {
         GradientColorSpace::Srgb => (
-            interp_channel(c1.r, c2.r).clamp(0.0, 1.0),
-            interp_channel(c1.g, c2.g).clamp(0.0, 1.0),
-            interp_channel(c1.b, c2.b).clamp(0.0, 1.0),
+            interp_channel(c1.r(), c2.r()).clamp(0.0, 1.0),
+            interp_channel(c1.g(), c2.g()).clamp(0.0, 1.0),
+            interp_channel(c1.b(), c2.b()).clamp(0.0, 1.0),
         ),
         GradientColorSpace::SrgbLinear => {
-            let lr = interp_channel(srgb_to_linear(c1.r), srgb_to_linear(c2.r));
-            let lg = interp_channel(srgb_to_linear(c1.g), srgb_to_linear(c2.g));
-            let lb = interp_channel(srgb_to_linear(c1.b), srgb_to_linear(c2.b));
+            let lr = interp_channel(srgb_to_linear(c1.r()), srgb_to_linear(c2.r()));
+            let lg = interp_channel(srgb_to_linear(c1.g()), srgb_to_linear(c2.g()));
+            let lb = interp_channel(srgb_to_linear(c1.b()), srgb_to_linear(c2.b()));
             (
                 linear_to_srgb(lr).clamp(0.0, 1.0),
                 linear_to_srgb(lg).clamp(0.0, 1.0),
@@ -565,8 +543,8 @@ fn mix_colors(
             )
         }
         GradientColorSpace::Oklab => {
-            let [l1, a1_ok, b1_ok] = srgb_to_oklab(c1.r, c1.g, c1.b);
-            let [l2, a2_ok, b2_ok] = srgb_to_oklab(c2.r, c2.g, c2.b);
+            let [l1, a1_ok, b1_ok] = srgb_to_oklab(c1.r(), c1.g(), c1.b());
+            let [l2, a2_ok, b2_ok] = srgb_to_oklab(c2.r(), c2.g(), c2.b());
             oklab_to_srgb(
                 interp_channel(l1, l2),
                 interp_channel(a1_ok, a2_ok),
@@ -574,16 +552,16 @@ fn mix_colors(
             )
         }
         GradientColorSpace::Oklch => {
-            let (l1, ch1, h1) = srgb_to_oklch(c1.r, c1.g, c1.b);
-            let (l2, ch2, h2) = srgb_to_oklch(c2.r, c2.g, c2.b);
+            let (l1, ch1, h1) = srgb_to_oklch(c1.r(), c1.g(), c1.b());
+            let (l2, ch2, h2) = srgb_to_oklch(c2.r(), c2.g(), c2.b());
             let l = interp_channel(l1, l2);
             let c = interp_channel(ch1, ch2).max(0.0);
             let h = interpolate_hue(h1, h2, t, hue_method).to_radians();
             oklab_to_srgb(l, c * h.cos(), c * h.sin())
         }
         GradientColorSpace::Hsl => {
-            let (h1, s1, l1) = rgb_to_hsl(c1.r, c1.g, c1.b);
-            let (h2, s2, l2) = rgb_to_hsl(c2.r, c2.g, c2.b);
+            let (h1, s1, l1) = rgb_to_hsl(c1.r(), c1.g(), c1.b());
+            let (h2, s2, l2) = rgb_to_hsl(c2.r(), c2.g(), c2.b());
             let h = interpolate_hue(h1, h2, t, hue_method);
             let s = interp_channel(s1, s2).max(0.0);
             let l = interp_channel(l1, l2);
@@ -591,8 +569,8 @@ fn mix_colors(
             (r.clamp(0.0, 1.0), g.clamp(0.0, 1.0), b.clamp(0.0, 1.0))
         }
         GradientColorSpace::Hwb => {
-            let (h1, w1, b1) = rgb_to_hwb(c1.r, c1.g, c1.b);
-            let (h2, w2, b2) = rgb_to_hwb(c2.r, c2.g, c2.b);
+            let (h1, w1, b1) = rgb_to_hwb(c1.r(), c1.g(), c1.b());
+            let (h2, w2, b2) = rgb_to_hwb(c2.r(), c2.g(), c2.b());
             let h = interpolate_hue(h1, h2, t, hue_method);
             let w = interp_channel(w1, w2);
             let bl = interp_channel(b1, b2);
@@ -600,7 +578,7 @@ fn mix_colors(
             (r.clamp(0.0, 1.0), g.clamp(0.0, 1.0), b.clamp(0.0, 1.0))
         }
     };
-    Ok(Color { r, g, b, a: out_alpha })
+    Ok(acacia_core::engine::color(r, g, b, out_alpha))
 }
 
 fn interpolate_hue(h1: Option<f32>, h2: Option<f32>, t: f32, method: HueInterpolation) -> f32 {
@@ -827,7 +805,7 @@ pub(crate) fn substitute_currentcolor(css: &str, replacement: &str) -> Option<St
 /// Format a resolved `Color` using CSS Color 4 `color(srgb r g b / a)` so f32
 /// channel precision survives re-parsing cleanly.
 pub(crate) fn format_resolved_color(color: Color) -> String {
-    format!("color(srgb {} {} {} / {})", color.r, color.g, color.b, color.a)
+    format!("color(srgb {} {} {} / {})", color.r(), color.g(), color.b(), color.a())
 }
 
 fn scan_currentcolor(input: &mut Parser<'_>, spans: &mut Vec<Range<usize>>) {

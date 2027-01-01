@@ -443,12 +443,7 @@ impl Formatter<'_, '_> {
             at: self.bidi.map_or(0, |bidi| bidi.mark_offset(key)),
             visual: None,
             line,
-            rect: Rect {
-                x,
-                y: 0.0,
-                width,
-                height,
-            },
+            rect: acacia_core::engine::rect(x, 0.0, width, height),
             metrics,
             vertical_align: style.vertical_align,
             top_rel,

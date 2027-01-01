@@ -8,12 +8,17 @@ public readonly struct Sphere : IEquatable<Sphere>
     /// <summary>The center of the sphere.</summary>
     public Vector3 Center { get; }
 
-    /// <summary>The radius of the sphere.</summary>
+    /// <summary>The radius of the sphere, never negative.</summary>
     public float Radius { get; }
 
     /// <summary>A sphere of <paramref name="radius"/> around <paramref name="center"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// A number is not finite, or <paramref name="radius"/> is negative.
+    /// </exception>
     public Sphere(Vector3 center, float radius)
     {
+        RuntimeReferenceGuards.RequireFinite(center, nameof(center));
+        RuntimeReferenceGuards.RequireNonNegative(radius, nameof(radius));
         Center = center;
         Radius = radius;
     }

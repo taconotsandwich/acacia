@@ -93,30 +93,33 @@ fn a_drag_picks_with_input_events_and_a_press_away_commits_it_as_one_change() {
     lay_out(&mut world);
     let area = area(&world, canvas);
 
-    press_at(&mut world, [area.x + area.width * 0.5, area.y + area.height * 0.25]);
+    press_at(
+        &mut world,
+        [area.x() + area.width() * 0.5, area.y() + area.height() * 0.25],
+    );
     assert_eq!(value(&world, canvas, pick), "#bf6060");
     assert_eq!(addressed(&world, INPUT), [(canvas, pick)]);
-    press_at(&mut world, [area.x + area.width, area.y]);
+    press_at(&mut world, [area.x() + area.width(), area.y()]);
     assert_eq!(value(&world, canvas, pick), "#ff0000");
     assert_eq!(
         addressed(&world, INPUT),
         [(canvas, pick)],
         "each move that picks is an input"
     );
-    release_at(&mut world, [area.x + area.width, area.y]);
+    release_at(&mut world, [area.x() + area.width(), area.y()]);
     assert_eq!(
         open_for(&world, canvas),
         Some(pick),
         "a click inside the picker keeps it"
     );
-    press_at(&mut world, [area.x + 1.0, area.y + area.height - 1.0]);
-    press_at(&mut world, [area.x - 20.0, area.y + area.height + 20.0]);
+    press_at(&mut world, [area.x() + 1.0, area.y() + area.height() - 1.0]);
+    press_at(&mut world, [area.x() - 20.0, area.y() + area.height() + 20.0]);
     assert_eq!(
         value(&world, canvas, pick),
         "#000000",
         "a drag past the area holds to its edge"
     );
-    release_at(&mut world, [area.x - 20.0, area.y + area.height + 20.0]);
+    release_at(&mut world, [area.x() - 20.0, area.y() + area.height() + 20.0]);
     assert!(
         addressed(&world, CHANGE).is_empty(),
         "nothing is committed while it is open"

@@ -64,6 +64,45 @@ public sealed class ShapeTests
         Assert.Equal(new Vector3(0.5f, 3f, 0f), capsule.ClosestPoint(new Vector3(0.5f, 3f, 0f)));
     }
 
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(-0.5f)]
+    public void RoundShapes_RefuseARadiusThatIsNoSize(float radius)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Sphere(Vector3.Zero, radius));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Circle(Vector2.Zero, radius));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Capsule(Vector3.Zero, Vector3.UnitY, radius));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new OrientedBox(Vector3.Zero, new Vector3(1f, radius, 1f), Quaternion.Identity)
+        );
+    }
+
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.NegativeInfinity)]
+    public void Shapes_RefuseAPositionThatIsNotFinite(float number)
+    {
+        var broken = new Vector3(0f, number, 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Sphere(broken, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Circle(new Vector2(0f, number), 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Capsule(broken, Vector3.Zero, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Capsule(Vector3.Zero, broken, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OrientedBox(broken, Vector3.One, Quaternion.Identity));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new OrientedBox(Vector3.Zero, Vector3.One, new Quaternion(number, 0f, 0f, 1f))
+        );
+    }
+
+    [Fact]
+    public void Shapes_TakeASizeOfZero()
+    {
+        Assert.Equal(0f, new Sphere(Vector3.One, 0f).Radius);
+        Assert.Equal(0f, new Circle(Vector2.One, 0f).Radius);
+        Assert.Equal(0f, new Capsule(Vector3.Zero, Vector3.One, 0f).Radius);
+        Assert.Equal(Vector3.Zero, new OrientedBox(Vector3.One, Vector3.Zero, Quaternion.Identity).HalfExtents);
+    }
+
     [Fact]
     public void OrientedBox_FollowsItsRotation()
     {

@@ -648,11 +648,11 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
             && let Some(unlit) = store.get::<UnlitMaterial>(material_id)
         {
             let base = unlit.base_color().to_linear();
-            Color::new(
-                base.x * invocation.tint.r,
-                base.y * invocation.tint.g,
-                base.z * invocation.tint.b,
-                base.w * invocation.tint.a,
+            acacia_core::engine::color(
+                base.x * invocation.tint.r(),
+                base.y * invocation.tint.g(),
+                base.z * invocation.tint.b(),
+                base.w * invocation.tint.a(),
             )
         } else {
             invocation.tint
@@ -665,11 +665,11 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
         };
         let spec = ColorMatrixSpec {
             rows: [
-                [tint.r, 0.0, 0.0, 0.0],
-                [0.0, tint.g, 0.0, 0.0],
-                [0.0, 0.0, tint.b, 0.0],
+                [tint.r(), 0.0, 0.0, 0.0],
+                [0.0, tint.g(), 0.0, 0.0],
+                [0.0, 0.0, tint.b(), 0.0],
             ],
-            alpha_scale: tint.a,
+            alpha_scale: tint.a(),
             saturation: 1.0,
             alpha_mode: ColorMatrixAlphaMode::HdrStraight,
             region: FilterRegion::full(),

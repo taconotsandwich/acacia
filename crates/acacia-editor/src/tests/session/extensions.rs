@@ -2,8 +2,7 @@ use super::*;
 use crate::presentation::asset_structure::AssetStructurePanel;
 use crate::presentation::inspector::{InspectorPanel, component_gui_row_key};
 use crate::session::{ComponentEditorGui, ComponentEditorSection, DefaultFields};
-use acacia_core::Aabb3D;
-use glam::Vec3;
+use acacia_core::{Aabb3D, Vector3};
 use std::sync::{Arc, Mutex};
 use uuid::Uuid;
 
@@ -63,8 +62,8 @@ impl ComponentEditorHooks for TurretEditor {
             ComponentEditorHook::FrameBounds => {
                 outcome.frame_bounds = (count > 0).then(|| {
                     Aabb3D::from_center_half_extents(
-                        Vec3::new(0.0, count as f32 / 2.0, 0.0),
-                        Vec3::new(0.5, count as f32 / 2.0, 0.5),
+                        Vector3::new(0.0, count as f32 / 2.0, 0.0),
+                        Vector3::new(0.5, count as f32 / 2.0, 0.5),
                     )
                 });
                 format!("frame {count}")
@@ -463,8 +462,8 @@ fn component_editor_frame_bounds_come_from_the_nodes_editor() {
     assert_eq!(
         session.component_editor_frame_bounds("a"),
         Some(Aabb3D::from_center_half_extents(
-            Vec3::new(0.0, 0.5, 0.0),
-            Vec3::splat(0.5),
+            Vector3::new(0.0, 0.5, 0.0),
+            Vector3::splat(0.5),
         ))
     );
     assert!(only_the_selection_is_undoable(&session));
@@ -474,8 +473,8 @@ fn component_editor_frame_bounds_come_from_the_nodes_editor() {
     assert_eq!(
         session.component_editor_frame_bounds("b"),
         Some(Aabb3D::from_center_half_extents(
-            Vec3::new(0.0, 0.5, 0.0),
-            Vec3::splat(0.5),
+            Vector3::new(0.0, 0.5, 0.0),
+            Vector3::splat(0.5),
         ))
     );
     assert_eq!(

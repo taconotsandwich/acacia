@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector2;
 
 #[test]
 fn tile_collision_full_toml_round_trip() {
@@ -87,7 +88,7 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
         tile_size: [16, 16],
         tiles: vec![
             StoredTileDef2D {
-                sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+                sprite_rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
                 anchor: None,
                 collision: Some(StoredTileCollision2D::Full),
                 navigation: None,
@@ -99,7 +100,7 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
                 draw: true,
             },
             StoredTileDef2D {
-                sprite_rect: Rect::from_min_max(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0)),
+                sprite_rect: Rect::from_min_max(Vector2::new(16.0, 0.0), Vector2::new(32.0, 16.0)),
                 anchor: Some([96.0, 235.0]),
                 collision: Some(StoredTileCollision2D::Shape {
                     points: vec![[0.0, 0.0], [16.0, 0.0], [8.0, 16.0]],
@@ -118,7 +119,7 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
                 draw: true,
             },
             StoredTileDef2D {
-                sprite_rect: Rect::from_min_max(Vec2::new(32.0, 0.0), Vec2::new(48.0, 16.0)),
+                sprite_rect: Rect::from_min_max(Vector2::new(32.0, 0.0), Vector2::new(48.0, 16.0)),
                 anchor: None,
                 collision: None,
                 navigation: None,
@@ -164,12 +165,12 @@ fn tileset_tile_lookup_returns_definition_or_none() {
         Handle::<TextureAtlas>::new(AssetId::new()),
         UVec2::new(16, 16),
         vec![
-            TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0))),
-            TileDef2D::from_rect(Rect::from_min_max(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0))),
+            TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0))),
+            TileDef2D::from_rect(Rect::from_min_max(Vector2::new(16.0, 0.0), Vector2::new(32.0, 16.0))),
         ],
     );
     assert!(ts.tile_by_id(0).is_some());
-    assert_eq!(ts.tile_by_id(1).unwrap().sprite_rect.min(), Vec2::new(16.0, 0.0));
+    assert_eq!(ts.tile_by_id(1).unwrap().sprite_rect.min(), Vector2::new(16.0, 0.0));
     assert!(ts.tile_by_id(2).is_none());
 }
 
@@ -230,7 +231,7 @@ fn stored_tile_draws_and_has_no_scene_unless_it_says_so() {
     assert_eq!(parsed.scene, Some(scene));
     assert!(!parsed.draw);
 
-    let from_rect = TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)));
+    let from_rect = TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)));
     assert!(from_rect.draw);
     assert!(from_rect.scene.is_none());
 }

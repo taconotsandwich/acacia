@@ -82,13 +82,13 @@ fn structural_negation_reaches_outside_siblings_and_inherited_readers() {
     let state = canvas(&world, entity);
     let color = state.style(&world, inherited).color;
     assert_eq!(
-        [color.r, color.g, color.b],
+        [color.r(), color.g(), color.b()],
         [0.0, 0.0, 1.0],
         "the changed sibling's color reaches its text"
     );
     let background = state.style(&world, reader).background_color;
     assert_eq!(
-        [background.r, background.g, background.b],
+        [background.r(), background.g(), background.b()],
         [0.0, 0.0, 1.0],
         "custom-property inheritance crosses intermediate nodes"
     );
@@ -112,13 +112,16 @@ fn structural_style_changes_settle_container_query_readers_in_the_same_frame() {
     );
     let (mut world, entity) = fixture_with(&markup, 0);
     let reader = node_index(&world, entity, "#reader");
-    assert_eq!(canvas(&world, entity).layout_rect(&world, reader).unwrap().width, 10.0);
+    assert_eq!(
+        canvas(&world, entity).layout_rect(&world, reader).unwrap().width(),
+        10.0
+    );
     with_canvas_mut(&mut world, entity, |world, state| {
         acacia_ui_mount::replace_presentation_collection(world, state, collection(), vec![record(1)]).unwrap();
     });
     settle(&mut world);
     assert_eq!(
-        canvas(&world, entity).layout_rect(&world, reader).unwrap().width,
+        canvas(&world, entity).layout_rect(&world, reader).unwrap().width(),
         90.0,
         "the container rule reads the box shown in this frame"
     );

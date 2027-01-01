@@ -1,10 +1,8 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::AssetId;
-use acacia_core::Rect;
-use acacia_core::RectInt;
+use acacia_core::{AssetId, Rect, RectInt, Vector2, Vector2Int};
 use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
-use glam::{IVec2, UVec2, Vec2};
+use glam::UVec2;
 
 use crate::tile_data::{TileCell2D, TileData2D};
 use crate::tileset::{TileCollision2D, TileDef2D};
@@ -20,7 +18,7 @@ fn loaded_tileset(collision: Option<TileCollision2D>) -> Handle<Tileset2D> {
             Handle::<TextureAtlas>::new(AssetId::new()),
             UVec2::splat(16),
             vec![TileDef2D {
-                sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+                sprite_rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
                 anchor: None,
                 collision,
                 navigation: None,
@@ -40,7 +38,7 @@ fn tilemap(tileset: Handle<Tileset2D>) -> Tilemap2D {
     Tilemap2D::with_tiles(
         tileset,
         Handle::<TileData2D>::new(AssetId::new()),
-        RectInt::new(IVec2::ZERO, IVec2::ONE),
+        RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
         SortLayer::new(0),
         SortOrder::new(0),
         vec![TileCell2D::new(0)],
@@ -71,7 +69,10 @@ fn tileset_reload_changes_asset_generation_identity() {
         crate::engine::tilemap2d::new_tileset_2d(
             Handle::<TextureAtlas>::new(AssetId::new()),
             UVec2::splat(16),
-            vec![TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0),))],
+            vec![TileDef2D::from_rect(Rect::from_min_max(
+                Vector2::ZERO,
+                Vector2::splat(16.0),
+            ))],
         )
     ));
     let reloaded = handle.get().unwrap();
@@ -87,7 +88,8 @@ fn moving_the_bounds_makes_the_state_stale() {
     let state = TilemapColliderState::new(&map, loaded.clone(), 100.0);
 
     // Same size, one cell to the left.
-    map.resize_bounds(RectInt::new(IVec2::new(-1, 0), IVec2::ONE)).unwrap();
+    map.resize_bounds(RectInt::new(Vector2Int::new(-1, 0), Vector2Int::ONE))
+        .unwrap();
 
     assert!(!state.dependencies_match(&map, &loaded, 100.0));
 }

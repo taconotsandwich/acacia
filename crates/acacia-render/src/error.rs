@@ -61,7 +61,7 @@ pub enum RenderGraphError {
     #[error("graph buffer usage must include at least one flag")]
     InvalidBufferUsage,
 
-    #[error("color components must be finite")]
+    #[error("color components must lie in 0..=1")]
     InvalidColor,
 
     #[error("depth clear value must be finite and in [0.0, 1.0]: {depth}")]

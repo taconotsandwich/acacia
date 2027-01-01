@@ -368,7 +368,7 @@ pub unsafe extern "C" fn acacia_test_window_backend_report_screen(
         };
         let display_cutouts: Vec<Rect> = cutouts
             .iter()
-            .map(|cutout| Rect::new(cutout.x, cutout.y, cutout.width, cutout.height))
+            .map(|cutout| acacia_core::engine::rect(cutout.x, cutout.y, cutout.width, cutout.height))
             .collect();
         let reported = write_world(|world| {
             ensure_window_resources(world);

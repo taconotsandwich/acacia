@@ -2,8 +2,8 @@ mod compute;
 mod filters;
 
 pub use compute::ComputePassBuilder;
+pub(crate) use filters::to_rhi_color;
 use filters::{clone_depth_access, execute_blit, push_unique, record_blur_axis, validate_depth, validate_param_name};
-pub(crate) use filters::{to_rhi_color, validate_color};
 
 use std::any::Any;
 
@@ -101,7 +101,6 @@ impl<'g> RasterPassBuilder<'g> {
     /// Declare that this pass renders into color attachment `handle`, clearing it to `color`,
     /// which is linear and not sRGB.
     pub fn write_color_cleared(&mut self, handle: RenderTextureHandle, color: Color) -> Result<(), RenderGraphError> {
-        validate_color(color)?;
         let id = self.graph.validate_color_texture_handle(handle)?;
         self.record_color_write(id, Some(to_rhi_color(color)));
         Ok(())
@@ -196,9 +195,6 @@ impl<'g> RasterPassBuilder<'g> {
 
     /// Clear the pass's declared color and/or depth attachments at pass start.
     pub fn clear(&mut self, desc: ClearDesc) -> Result<(), RenderGraphError> {
-        if let Some(color) = desc.color() {
-            validate_color(color)?;
-        }
         if let Some(depth) = desc.depth() {
             validate_depth(depth)?;
         }
@@ -220,7 +216,6 @@ impl<'g> RasterPassBuilder<'g> {
 
     /// Record a fullscreen texture blit (optionally tinted or shaded with a material).
     pub fn blit(&mut self, desc: BlitDesc) -> Result<(), RenderGraphError> {
-        validate_color(desc.tint())?;
         let source = self.graph.validate_color_texture_handle(desc.source())?;
         let destination = self.graph.validate_color_texture_handle(desc.destination())?;
         if source == destination {

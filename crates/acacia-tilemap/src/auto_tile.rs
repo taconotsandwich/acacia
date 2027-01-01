@@ -1,6 +1,7 @@
 //! 2D auto-tile solver integration over `acacia-tilemap-core`'s shared matching
 //! and scoring engine.
 
+use acacia_core::engine::ToScript;
 use std::collections::BTreeSet;
 
 use acacia_core::RectInt;
@@ -359,7 +360,9 @@ fn cell_snapshot_2d(
 pub(crate) fn check_grown_bounds_2d(bounds: RectInt, cells: &[IVec2]) -> Result<RectInt, AutoTileError> {
     let mut grown = bounds;
     for &cell in cells {
-        grown = grown.encapsulate(cell).ok_or(AutoTileError::BoundsOverflow)?;
+        grown = grown
+            .encapsulate(cell.to_script())
+            .ok_or(AutoTileError::BoundsOverflow)?;
     }
     Ok(grown)
 }

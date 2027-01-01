@@ -1,3 +1,5 @@
+use acacia_core::Vector2;
+use acacia_core::engine::ToScript;
 use std::collections::HashMap;
 
 use acacia_spline::SplinePoint2D;
@@ -16,7 +18,7 @@ impl Sprites {
     /// centred pivot, and returns its id.
     fn add(&mut self, x: f32, y: f32, width: f32, height: f32, pixels_per_unit: f32) -> AssetId {
         let id = AssetId::new();
-        let rect = Rect::from_min_max(Vec2::new(x, y), Vec2::new(x + width, y + height));
+        let rect = Rect::from_min_max(Vector2::new(x, y), Vector2::new(x + width, y + height));
         let sprite = acacia_render2d::engine::sprite_from_atlas(
             Handle::new(AssetId::new()),
             rect,
@@ -92,9 +94,11 @@ fn batch(mesh: &ShapeMesh, atlas: AssetId) -> &ShapeEdgeBatch {
 
 fn span(vertices: &[ShapeVertex]) -> Rect {
     let first = vertices[0].position;
-    vertices.iter().fold(Rect::from_min_max(first, first), |b, v| {
-        Rect::from_min_max(b.min().min(v.position), b.max().max(v.position))
-    })
+    vertices
+        .iter()
+        .fold(Rect::from_min_max(first.to_script(), first.to_script()), |b, v| {
+            Rect::from_min_max(b.min().min(v.position.to_script()), b.max().max(v.position.to_script()))
+        })
 }
 
 fn assert_close(actual: f32, expected: f32) {
@@ -180,7 +184,7 @@ fn square_fill_has_two_triangles_with_tiled_uvs() {
         assert!(vertex.uv.distance(vertex.position * 100.0) < EPSILON, "{vertex:?}");
     }
     assert!(mesh.edge_batches.is_empty());
-    assert_eq!(mesh.bounds, Rect::from_min_max(Vec2::ZERO, Vec2::splat(2.0)));
+    assert_eq!(mesh.bounds, Rect::from_min_max(Vector2::ZERO, Vector2::splat(2.0)));
 
     // The offset insets the fill along the joint normals.
     profile.fill.offset = 0.5;
@@ -192,7 +196,7 @@ fn square_fill_has_two_triangles_with_tiled_uvs() {
     assert_close(triangle_area(&inset.fill_vertices, &inset.fill_indices), 1.0);
     assert_rect(
         span(&inset.fill_vertices),
-        Rect::from_min_max(Vec2::splat(0.5), Vec2::splat(1.5)),
+        Rect::from_min_max(Vector2::splat(0.5), Vector2::splat(1.5)),
     );
     let corner = inset
         .fill_vertices
@@ -230,7 +234,7 @@ fn top_side_uses_the_top_range_sprite() {
     let top_batch = batch(&mesh, sprites.atlas(top));
     assert_rect(
         span(&top_batch.vertices),
-        Rect::from_min_max(Vec2::new(-0.25, 3.75), Vec2::new(4.0, 4.25)),
+        Rect::from_min_max(Vector2::new(-0.25, 3.75), Vector2::new(4.0, 4.25)),
     );
     // The sprite's top texel row faces out.
     let top_rect = sprites.rect(top);
@@ -246,7 +250,7 @@ fn top_side_uses_the_top_range_sprite() {
     let wall_batch = batch(&mesh, sprites.atlas(wall));
     assert_rect(
         span(&wall_batch.vertices),
-        Rect::from_min_max(Vec2::new(-0.25, 0.0), Vec2::new(0.25, 4.25)),
+        Rect::from_min_max(Vector2::new(-0.25, 0.0), Vector2::new(0.25, 4.25)),
     );
 }
 
@@ -396,10 +400,10 @@ fn clockwise_segments_keep_their_starting_sprite_variants() {
     // In the authored clockwise order, the left, top, right and bottom
     // segments start with variants 0, 1, 2 and 3 respectively.
     let expected = [
-        Rect::from_min_max(Vec2::new(-0.25, -0.25), Vec2::new(0.25, 4.25)),
-        Rect::from_min_max(Vec2::new(-0.25, 3.75), Vec2::new(4.25, 4.25)),
-        Rect::from_min_max(Vec2::new(3.75, -0.25), Vec2::new(4.25, 4.25)),
-        Rect::from_min_max(Vec2::new(-0.25, -0.25), Vec2::new(4.25, 0.25)),
+        Rect::from_min_max(Vector2::new(-0.25, -0.25), Vector2::new(0.25, 4.25)),
+        Rect::from_min_max(Vector2::new(-0.25, 3.75), Vector2::new(4.25, 4.25)),
+        Rect::from_min_max(Vector2::new(3.75, -0.25), Vector2::new(4.25, 4.25)),
+        Rect::from_min_max(Vector2::new(-0.25, -0.25), Vector2::new(4.25, 0.25)),
     ];
     assert_eq!(mesh.edge_batches.len(), variants.len());
     for (sprite, expected) in variants.into_iter().zip(expected) {
@@ -427,7 +431,7 @@ fn convex_turn_above_threshold_places_an_outer_corner() {
     assert_eq!(last.vertices.len(), 4);
     assert_rect(
         span(&last.vertices),
-        Rect::from_min_max(Vec2::new(-0.5, 3.5), Vec2::new(0.5, 4.5)),
+        Rect::from_min_max(Vector2::new(-0.5, 3.5), Vector2::new(0.5, 4.5)),
     );
     assert!(mesh.edge_batches.iter().all(|batch| batch.order <= last.order));
     // The top run stops at the quad's right edge.

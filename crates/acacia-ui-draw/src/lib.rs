@@ -42,7 +42,7 @@ pub(crate) use acacia_ui_mount::systems::geometry::linear_rgba;
 use acacia_ui_mount::systems::geometry::resolve_lp;
 
 pub(crate) fn srgb_rgba(color: Color, opacity: f32) -> [f32; 4] {
-    [color.r, color.g, color.b, color.a * opacity]
+    [color.r(), color.g(), color.b(), color.a() * opacity]
 }
 
 use acacia_ui_mount::systems::coordinates::ChildSpace;

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToGlam;
 mod anchor;
 mod box_select;
 mod extension;
@@ -65,7 +66,7 @@ fn camera_motion_seeds_each_drag_and_gizmo_commit_retains_its_original_target() 
     input.end_drag();
     input.begin_camera_drag("middle", false);
     assert_eq!(input.camera_motion(900.0, 700.0), None);
-    let transform = NodePose3D::new(Vec3::new(1.0, 2.0, 3.0), glam::Quat::IDENTITY, Vec3::ONE);
+    let transform = NodePose3D::new(Vector3::new(1.0, 2.0, 3.0), Quaternion::IDENTITY, Vector3::ONE);
     input.begin_gizmo_drag(Some(("original-node".into(), transform)), (2.0, 3.0));
     assert_eq!(input.camera_motion(20.0, 30.0), None);
     assert_eq!(input.end_drag(), Some(("original-node".into(), transform)));
@@ -198,7 +199,7 @@ fn frame_selection_uses_component_editor_frame_bounds() {
         ComponentEditorHook, ComponentEditorHooks, ComponentEditorOutcome, ComponentEditorTarget, EditorSession,
     };
     use acacia_editor::state::{EditorState, Node, NodeDimension, ScriptBehaviorEntry};
-    use glam::Vec3;
+
     use std::rc::Rc;
 
     use crate::render_coordinator::{RenderCoordinator, VisibleRenderers};
@@ -232,7 +233,7 @@ fn frame_selection_uses_component_editor_frame_bounds() {
     let mut session = EditorSession::from_state(state);
     assert!(session.attach_script_to_node("general", "Game.Turret").is_success());
 
-    let bounds = Aabb3D::from_center_half_extents(Vec3::new(1.0, 2.0, 3.0), Vec3::new(4.0, 5.0, 6.0));
+    let bounds = Aabb3D::from_center_half_extents(Vector3::new(1.0, 2.0, 3.0), Vector3::new(4.0, 5.0, 6.0));
     session.replace_component_editors([(key, false)], Some(Box::new(BoundsHook(bounds))));
 
     let mut viewport = TestWorldView::new(64, 64);
@@ -250,7 +251,10 @@ fn frame_selection_uses_component_editor_frame_bounds() {
 
     frame_selection(&mut session, &render);
 
-    assert_eq!(framed_bounds.get(), Some((bounds.center(), bounds.half_extents())));
+    assert_eq!(
+        framed_bounds.get(),
+        Some((bounds.center().to_glam(), bounds.half_extents().to_glam()))
+    );
     assert!(
         !session
             .snapshot()

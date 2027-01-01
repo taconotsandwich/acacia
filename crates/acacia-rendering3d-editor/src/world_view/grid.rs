@@ -1,6 +1,6 @@
 //! The ground grid the 3D view draws under the world.
 
-use acacia_core::{Aabb3D, Color};
+use acacia_core::Color;
 use acacia_editor_theme::viewport::{
     AXIS_X, AXIS_Z, CANVAS_BG, GRID_3D_FADE_OUTER_FRACTION, GRID_AXIS_ALPHA, GRID_MINOR_ALPHA, rgba_u8,
 };
@@ -30,7 +30,7 @@ pub const EDITOR_GRID_BAR_PIECES: i32 = 3;
 const fn over_canvas(color: Rgba8, alpha: f32) -> Color {
     let [red, green, blue, _] = rgba_u8(color);
     let [canvas_red, canvas_green, canvas_blue, _] = rgba_u8(CANVAS_BG);
-    Color::new(
+    acacia_core::engine::color(
         mix_channel(canvas_red, red, alpha),
         mix_channel(canvas_green, green, alpha),
         mix_channel(canvas_blue, blue, alpha),
@@ -49,10 +49,10 @@ fn faded(color: Color, position: [f32; 3], inner: f32, half: f32) -> Color {
     let reach = position[0].abs().max(position[2].abs());
     let fade = ((reach - inner) / (half - inner).max(f32::EPSILON)).clamp(0.0, 1.0);
     let canvas = EDITOR_GRID_CANVAS_COLOR;
-    Color::new(
-        color.r + (canvas.r - color.r) * fade,
-        color.g + (canvas.g - color.g) * fade,
-        color.b + (canvas.b - color.b) * fade,
+    acacia_core::engine::color(
+        color.r() + (canvas.r() - color.r()) * fade,
+        color.g() + (canvas.g() - color.g()) * fade,
+        color.b() + (canvas.b() - color.b()) * fade,
         1.0,
     )
 }
@@ -159,7 +159,7 @@ pub fn build_grid_mesh(half: f32, lines: i32, thickness: f32) -> Mesh {
         colors,
         tangents,
         indices,
-        bounds: Aabb3D::new(
+        bounds: acacia_core::engine::aabb3d(
             Vec3::new(-half, -axis_thickness, -half),
             Vec3::new(half, axis_thickness, half),
         ),

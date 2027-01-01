@@ -219,7 +219,7 @@ pub fn compute_skeleton_shadow_polygon_2d(
                 color,
                 ..
             } => {
-                if slot_state.color.a * color.a > 0.0
+                if slot_state.color.a() * color.a() > 0.0
                     && let Some(quad) = pose.compute_region_quad(slot_data.bone, *offset, *rotation, *scale, *size)
                 {
                     if clipper.is_active() {
@@ -246,7 +246,7 @@ pub fn compute_skeleton_shadow_polygon_2d(
                 deform_inherit,
                 ..
             } => {
-                if slot_state.color.a * color.a > 0.0 {
+                if slot_state.color.a() * color.a() > 0.0 {
                     let ffd = resolve_mesh_deform_offsets(
                         deform_state,
                         slot_idx,

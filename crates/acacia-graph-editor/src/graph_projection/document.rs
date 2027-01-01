@@ -12,12 +12,7 @@ pub const VARIABLE_NAME: &str = "name";
 /// The property a variable's default row commits to.
 const VARIABLE_DEFAULT: &str = "default";
 
-const NO_RECT: Rect = Rect {
-    x: 0.0,
-    y: 0.0,
-    width: 0.0,
-    height: 0.0,
-};
+const NO_RECT: Rect = Rect::new(0.0, 0.0, 0.0, 0.0);
 
 /// A type a new variable can be, as the button that adds one reads.
 #[derive(Debug, Clone, PartialEq, Eq)]

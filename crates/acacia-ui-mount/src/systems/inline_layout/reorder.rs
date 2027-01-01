@@ -170,13 +170,18 @@ impl LineResolver<'_, '_> {
             }
             Content::Box(index) => {
                 let placed = &mut self.boxes[*index];
-                placed.rect.x = x + placed.metrics.margin_left;
+                placed.rect = acacia_core::engine::rect(
+                    x + placed.metrics.margin_left,
+                    placed.rect.y(),
+                    placed.rect.width(),
+                    placed.rect.height(),
+                );
                 placed.visual = Some(visual);
-                placed.rect.x + placed.rect.width + placed.metrics.margin_right
+                placed.rect.x() + placed.rect.width() + placed.metrics.margin_right
             }
             Content::Empty(index) => {
                 let empty = &mut self.empty_fragments[*index];
-                empty.rect.x = x;
+                empty.rect = acacia_core::engine::rect(x, empty.rect.y(), empty.rect.width(), empty.rect.height());
                 empty.visual = Some(visual);
                 x
             }

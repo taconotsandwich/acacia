@@ -5,10 +5,9 @@ use glam::{Vec2, Vec3};
 use std::f32::consts::PI;
 
 use crate::components::LightBakeMode;
-use crate::engine;
 use crate::error::Light3DError;
-use crate::serde_texture_ref;
 use crate::shadow::ShadowBias;
+use crate::{engine, serde_texture_ref};
 
 /// The illuminance, in lux, an area light's range ends at: past it the
 /// light leaves no surface more. A default point light, 800 lm with a 20 m
@@ -53,12 +52,11 @@ pub struct RectLight {
 impl RectLight {
     /// The color, encoded in sRGB; alpha reads 1.
     pub fn color(&self) -> Color {
-        Color::new(self.color.x, self.color.y, self.color.z, 1.0)
+        acacia_core::engine::color(self.color.x, self.color.y, self.color.z, 1.0)
     }
 
     /// Set the color; its alpha is ignored. Refuses a channel outside 0 to 1.
     pub fn set_color(&mut self, color: Color) -> Result<(), Light3DError> {
-        let color = engine::check_set_rect_light_color(self, color)?;
         engine::apply_set_rect_light_color(self, color);
         Ok(())
     }
@@ -324,12 +322,11 @@ pub struct DiscLight {
 impl DiscLight {
     /// The color, encoded in sRGB; alpha reads 1.
     pub fn color(&self) -> Color {
-        Color::new(self.color.x, self.color.y, self.color.z, 1.0)
+        acacia_core::engine::color(self.color.x, self.color.y, self.color.z, 1.0)
     }
 
     /// Set the color; its alpha is ignored. Refuses a channel outside 0 to 1.
     pub fn set_color(&mut self, color: Color) -> Result<(), Light3DError> {
-        let color = engine::check_set_disc_light_color(self, color)?;
         engine::apply_set_disc_light_color(self, color);
         Ok(())
     }

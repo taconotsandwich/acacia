@@ -1,9 +1,10 @@
+use acacia_core::engine::ToScript;
 use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::sync::Arc;
 
 use acacia_app::RenderLayerMask;
-use acacia_core::{AssetId, Entity, Frustum, MaterialPipelineKind};
+use acacia_core::{AlphaMode, AssetId, Entity, Frustum, MaterialPipelineKind};
 use acacia_ecs::{World, WorldTransform3D};
 use acacia_gpu::{GpuBindGroupId, GpuBufferId, GpuRenderPipelineId};
 use acacia_mesh::MeshVertexAttributes;
@@ -34,7 +35,6 @@ use crate::opaque_batches::transparent::{
 };
 use crate::opaque_batches::{AlphaVariant, BatchPipelineSpec, KEEP_GI_SENTINEL};
 use crate::sort_key::SortKey;
-use acacia_core::AlphaMode;
 
 fn gpu_mesh(index_count: u32, buf_bits: u64) -> GpuMesh {
     let buffer = GpuBufferId::from_bits(buf_bits).unwrap();
@@ -467,7 +467,7 @@ fn extract_and_resolve_view_params_handle_2d_rejection_and_opaque_batches_overri
     assert_eq!(view_only.culling_mask, 0x0f);
     assert_eq!(
         view_only,
-        view_params_from_frustum(&Frustum::from_view_proj(view_proj), Vec3::ZERO, 0x0f)
+        view_params_from_frustum(&Frustum::from_view_proj(view_proj.to_script()), Vec3::ZERO, 0x0f)
     );
 
     let mut world = World::new();

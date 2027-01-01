@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Vector4;
+use acacia_core::engine::ToScript;
 
 fn sphere(radius: f32, blend_distance: f32, density: f32) -> Zone3D {
     Zone3D {
@@ -338,7 +340,7 @@ fn lerp_parameters_interpolate_and_step_parameters_switch_at_half() {
     );
     let below = evaluate(&mut world, Vec3::ZERO);
     assert_eq!(below.density.value, 0.49);
-    assert_eq!(below.color.value, Vec3::splat(0.49));
+    assert_eq!(below.color.value, Vector3::splat(0.49));
     assert!(!below.enabled.value, "a step parameter waits for half strength");
 
     set_zone(
@@ -380,7 +382,7 @@ fn parameters_a_zone_does_not_override_keep_the_running_value() {
     spawn(&mut world, global(0.7), None);
     let partial = Fog {
         density: SettingOverride::inherit(5.0),
-        color: SettingOverride::set(Vec3::X),
+        color: SettingOverride::set(Vector3::UNIT_X),
         enabled: SettingOverride::inherit(false),
     };
     spawn(
@@ -394,7 +396,7 @@ fn parameters_a_zone_does_not_override_keep_the_running_value() {
 
     let value = evaluate(&mut world, Vec3::ZERO);
     assert_eq!(value.density.value, 0.7);
-    assert_eq!(value.color.value, Vec3::X);
+    assert_eq!(value.color.value, Vector3::UNIT_X);
     assert!(value.enabled.value);
     assert!(!value.density.overrides, "the result keeps the base's flags");
 }
@@ -483,7 +485,7 @@ fn an_unregistered_override_type_cannot_be_bound() {
 fn fog_result(density: f32, color: Vec3, enabled: bool) -> Fog {
     Fog {
         density: SettingOverride::inherit(density),
-        color: SettingOverride::inherit(color),
+        color: SettingOverride::inherit(color.to_script()),
         enabled: SettingOverride::inherit(enabled),
     }
 }
@@ -529,13 +531,13 @@ fn color_fields_blend_in_linear_light() {
     };
     prepare_zones(&mut world);
     let result = evaluate_zones_3d(&world, Vec3::ZERO, ZoneLayerMask::ALL, &binding, base).unwrap();
-    let expected = acacia_core::Color::from_linear(glam::Vec4::new(0.5, 0.5, 0.5, 1.0));
-    assert!((result.tint.value.r - expected.r).abs() < 1e-6);
-    assert!((result.tint.value.g - expected.g).abs() < 1e-6);
-    assert!((result.tint.value.b - expected.b).abs() < 1e-6);
-    assert_eq!(result.tint.value.a, 1.0);
+    let expected = acacia_core::Color::from_linear(Vector4::new(0.5, 0.5, 0.5, 1.0));
+    assert!((result.tint.value.r() - expected.r()).abs() < 1e-6);
+    assert!((result.tint.value.g() - expected.g()).abs() < 1e-6);
+    assert!((result.tint.value.b() - expected.b()).abs() < 1e-6);
+    assert_eq!(result.tint.value.a(), 1.0);
     assert!(
-        result.tint.value.r > 0.7,
+        result.tint.value.r() > 0.7,
         "linear midpoint encodes brighter than 0.5 in sRGB"
     );
 }

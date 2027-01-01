@@ -95,10 +95,10 @@ impl EditorDock {
                             |panel| self.main_min_sizes.get(panel).copied(),
                         );
                         for (leaf, solved) in frame.leaves.iter_mut().zip(layout.leaves) {
-                            leaf.x = solved.rect.x;
-                            leaf.y = solved.rect.y;
-                            leaf.w = solved.rect.width;
-                            leaf.h = solved.rect.height;
+                            leaf.x = solved.rect.x();
+                            leaf.y = solved.rect.y();
+                            leaf.w = solved.rect.width();
+                            leaf.h = solved.rect.height();
                         }
                         frame.splitters = layout.splitters;
                     }

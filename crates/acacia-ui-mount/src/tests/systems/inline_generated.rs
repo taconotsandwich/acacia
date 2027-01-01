@@ -35,10 +35,13 @@ fn before_fragments(world: &acacia_ecs::World, entity: acacia_core::Entity) -> V
         .inline_layout
         .generated_fragments(tag, PseudoElement::Before)
         .iter()
-        .map(|fragment| acacia_core::Rect {
-            x: owner.x + fragment.x,
-            y: owner.y + fragment.y,
-            ..*fragment
+        .map(|fragment| {
+            acacia_core::engine::rect(
+                owner.x() + fragment.x(),
+                owner.y() + fragment.y(),
+                fragment.width(),
+                fragment.height(),
+            )
         })
         .collect()
 }
@@ -63,15 +66,19 @@ fn generated_content_takes_its_own_margin_border_and_padding() {
     let [edged] = before_fragments(&world, entity)[..] else {
         panic!("the edged box sits on one line");
     };
-    assert_close(edged.width - plain.width, 12.0, "the border and padding widen the box");
     assert_close(
-        edged.height - plain.height,
+        edged.width() - plain.width(),
+        12.0,
+        "the border and padding widen the box",
+    );
+    assert_close(
+        edged.height() - plain.height(),
         8.0,
         "the padding reaches above and below its text",
     );
-    assert_close(edged.x - plain.x, 3.0, "the start margin moves the box along");
+    assert_close(edged.x() - plain.x(), 3.0, "the start margin moves the box along");
     assert_close(
-        next_rect(&world, entity).x - next_rect(&plain_world, plain_entity).x,
+        next_rect(&world, entity).x() - next_rect(&plain_world, plain_entity).x(),
         22.0,
         "the text after the box moves past its margins, border and padding",
     );
@@ -100,13 +107,13 @@ fn generated_content_breaks_across_lines_with_its_box_decoration_break() {
     assert_eq!(cloned.len(), 2, "the box breaks over two lines: {cloned:?}");
     for (sliced, cloned) in sliced.iter().zip(&cloned) {
         assert_close(
-            cloned.width - sliced.width,
+            cloned.width() - sliced.width(),
             6.0,
             "a cloned fragment has both edges, a sliced one only the edge on its line",
         );
     }
     assert!(
-        sliced[1].y > sliced[0].y,
+        sliced[1].y() > sliced[0].y(),
         "the second fragment is on the next line: {sliced:?}"
     );
 }
@@ -118,7 +125,7 @@ fn generated_content_aligns_its_own_box_vertically() {
         let [fragment] = before_fragments(&world, entity)[..] else {
             panic!("the box sits on one line");
         };
-        fragment.y - next_rect(&world, entity).y
+        fragment.y() - next_rect(&world, entity).y()
     };
     assert_close(raised("baseline"), 0.0, "a baseline box shares its line's text top");
     assert_close(raised("6px"), -6.0, "a raised box rises with its text");
@@ -132,7 +139,7 @@ fn a_point_on_generated_content_hits_its_element() {
     let [fragment] = before_fragments(&world, entity)[..] else {
         panic!("the box sits on one line");
     };
-    let in_padding = [fragment.x + 10.0, fragment.y + fragment.height * 0.5];
+    let in_padding = [fragment.x() + 10.0, fragment.y() + fragment.height() * 0.5];
     assert_eq!(hit_test_canvas_at(&world, &state, in_padding), Some(tag));
 
     let (world, entity) = line("ab", "padding-left: 20px; pointer-events: none;");

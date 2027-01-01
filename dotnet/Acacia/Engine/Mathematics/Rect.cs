@@ -23,16 +23,25 @@ public readonly struct Rect : IEquatable<Rect>
     /// <summary>A zero-sized rectangle at the origin.</summary>
     public static Rect Zero => new(0f, 0f, 0f, 0f);
 
-    /// <summary>Creates a rectangle from position and size.</summary>
+    /// <summary>Creates a rectangle from its origin and size.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// A number is not finite.
+    /// </exception>
     public Rect(float x, float y, float width, float height)
     {
-        X = x;
-        Y = y;
-        Width = width;
-        Height = height;
+        X = RuntimeReferenceGuards.RequireFinite(x, nameof(x));
+        Y = RuntimeReferenceGuards.RequireFinite(y, nameof(y));
+        Width = RuntimeReferenceGuards.RequireFinite(width, nameof(width));
+        Height = RuntimeReferenceGuards.RequireFinite(height, nameof(height));
     }
 
-    /// <summary>Creates a rectangle from finite minimum and maximum corners.</summary>
+    /// <summary>
+    /// Creates a rectangle from its minimum and maximum corners; it is empty when <paramref name="min"/>
+    /// passes <paramref name="max"/> on an axis.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// A number is not finite.
+    /// </exception>
     public static Rect FromMinMax(Vector2 min, Vector2 max)
     {
         RuntimeReferenceGuards.RequireFinite(min, nameof(min));
@@ -40,22 +49,28 @@ public readonly struct Rect : IEquatable<Rect>
         return new(min.X, min.Y, max.X - min.X, max.Y - min.Y);
     }
 
-    /// <summary>Creates a rectangle from its center and non-negative half-extents.</summary>
+    /// <summary>
+    /// Creates a rectangle from its center and half-extents; it is empty when a half extent is negative.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// A number is not finite.
+    /// </exception>
     public static Rect FromCenterHalfExtents(Vector2 center, Vector2 halfExtents)
     {
         RuntimeReferenceGuards.RequireFinite(center, nameof(center));
         RuntimeReferenceGuards.RequireFinite(halfExtents, nameof(halfExtents));
-        RuntimeReferenceGuards.RequireNonNegative(halfExtents.X, nameof(halfExtents));
-        RuntimeReferenceGuards.RequireNonNegative(halfExtents.Y, nameof(halfExtents));
         return FromMinMax(center - halfExtents, center + halfExtents);
     }
 
-    /// <summary>Creates a rectangle from its center and non-negative full size.</summary>
+    /// <summary>
+    /// Creates a rectangle from its center and full size; it is empty when a side is negative.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// A number is not finite.
+    /// </exception>
     public static Rect FromCenterSize(Vector2 center, Vector2 size)
     {
         RuntimeReferenceGuards.RequireFinite(size, nameof(size));
-        RuntimeReferenceGuards.RequireNonNegative(size.X, nameof(size));
-        RuntimeReferenceGuards.RequireNonNegative(size.Y, nameof(size));
         return FromCenterHalfExtents(center, size * 0.5f);
     }
 

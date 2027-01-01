@@ -2,7 +2,7 @@
 //! stencil-mask draw collection for the 2D painter pass.
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, ComponentTypeId, Entity, FilterMode, Rect};
+use acacia_core::{AssetId, ComponentTypeId, Entity, FilterMode};
 use acacia_ecs::engine::{has_any_previous_pose_2d, visual_world_transform_2d, world_interpolation_alpha};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, Component, RenderLayers, World};
@@ -388,7 +388,7 @@ pub(crate) fn collect_visible_sprite_masks(
     } else {
         1.0
     };
-    let viewport = Rect::from_min_max(
+    let viewport = acacia_core::engine::rect_between(
         Vec2::new(params.viewport_min_x, params.viewport_min_y),
         Vec2::new(params.viewport_max_x, params.viewport_max_y),
     );

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToScript;
 
 /// Walks every visible `Terrain3D` and issues `draw_indexed` per ring
 /// against the per-terrain GPU textures. Shared between the three
@@ -402,5 +403,5 @@ pub(super) fn ring_in_frustum(
     let half_extent_xz = extent * 0.5;
     let radius = (half_extent_xz * std::f32::consts::SQRT_2) + half_height;
     let centre = glam::Vec3::new(centre_x, centre_y, centre_z);
-    frustum.contains_sphere(centre, radius)
+    frustum.contains_sphere(centre.to_script(), radius)
 }

@@ -7,7 +7,8 @@
 //!   - `bvh_tree_snapshot.rs`    — 100 AABBs x 10 rays
 
 use acacia_collections::{BvhTree3D, KdTree3D, SpatialMap3D, SpatialMapConfig3D};
-use acacia_core::Aabb3D;
+use acacia_core::engine::ToScript;
+use acacia_core::{Aabb3D, Vector3};
 use glam::Vec3;
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
@@ -41,7 +42,7 @@ fn random_aabbs(rng: &mut StdRng, n: usize, world: f32, min_half: f32, max_half:
                 rng.random_range(min_half..max_half),
                 rng.random_range(min_half..max_half),
             );
-            Aabb3D::from_center_half_extents(center, half)
+            Aabb3D::from_center_half_extents(center.to_script(), half.to_script())
         })
         .collect()
 }
@@ -72,7 +73,7 @@ fn brute_force_sphere_overlap(elements: &[Aabb3D], center: Vec3, radius: f32) ->
     let mut hits: Vec<usize> = elements
         .iter()
         .enumerate()
-        .filter(|(_, a)| a.intersects_sphere(center, radius))
+        .filter(|(_, a)| a.intersects_sphere(center.to_script(), radius))
         .map(|(i, _)| i)
         .collect();
     hits.sort();
@@ -87,9 +88,9 @@ fn ray_aabb_entry(aabb: &Aabb3D, origin: Vec3, direction: Vec3, max_distance: f3
     let mut t_max: f32 = max_distance;
     for axis in 0..3 {
         let (o, d, mn, mx) = match axis {
-            0 => (origin.x, direction.x, aabb.min.x, aabb.max.x),
-            1 => (origin.y, direction.y, aabb.min.y, aabb.max.y),
-            _ => (origin.z, direction.z, aabb.min.z, aabb.max.z),
+            0 => (origin.x, direction.x, aabb.min().x, aabb.max().x),
+            1 => (origin.y, direction.y, aabb.min().y, aabb.max().y),
+            _ => (origin.z, direction.z, aabb.min().z, aabb.max().z),
         };
         if d.abs() < f32::EPSILON {
             if o < mn || o > mx {
@@ -280,7 +281,7 @@ fn integration_bvh_tree_raycast_ordering() {
     let entities: Vec<Aabb3D> = (0..500u32)
         .map(|i| {
             let x = i as f32 * 2.0;
-            Aabb3D::from_min_max(Vec3::new(x, -0.5, -0.5), Vec3::new(x + 1.0, 0.5, 0.5))
+            Aabb3D::from_min_max(Vector3::new(x, -0.5, -0.5), Vector3::new(x + 1.0, 0.5, 0.5))
         })
         .collect();
     let tree: BvhTree3D<u32> = BvhTree3D::build(entities.iter().copied().enumerate().map(|(i, a)| (a, i as u32)));
@@ -347,10 +348,10 @@ fn failure_kd_tree_k_nearest_with_zero_returns_empty() {
 #[test]
 fn failure_spatial_map_zero_volume_query_returns_contained() {
     let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
-    let element = Aabb3D::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));
+    let element = Aabb3D::from_min_max(Vector3::splat(-1.0), Vector3::splat(1.0));
     let _h = map.insert(element, 5);
     let point = Vec3::new(0.25, 0.0, -0.5);
-    let degenerate = Aabb3D::from_min_max(point, point);
+    let degenerate = Aabb3D::from_min_max(point.to_script(), point.to_script());
     let hits: Vec<u32> = map.query_aabb(degenerate).copied().collect();
     assert_eq!(hits, vec![5]);
 }
@@ -361,7 +362,7 @@ fn failure_spatial_map_zero_volume_query_returns_contained() {
 fn failure_spatial_map_out_of_bounds_insert_succeeds() {
     let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     let center = Vec3::splat(10_000.0);
-    let aabb = Aabb3D::from_center_half_extents(center, Vec3::splat(0.5));
+    let aabb = Aabb3D::from_center_half_extents(center.to_script(), Vector3::splat(0.5));
     let _h = map.insert(aabb, 13);
     assert_eq!(map.len(), 1);
     let hits: Vec<u32> = map.query_aabb(aabb).copied().collect();
@@ -373,7 +374,7 @@ fn failure_spatial_map_out_of_bounds_insert_succeeds() {
 #[test]
 fn failure_bvh_tree_remove_stale_handle_returns_none() {
     let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
-    let aabb = Aabb3D::from_min_max(Vec3::ZERO, Vec3::ONE);
+    let aabb = Aabb3D::from_min_max(Vector3::ZERO, Vector3::ONE);
     let h = tree.insert(aabb, 9);
     assert_eq!(tree.remove(h), Some(9));
     assert_eq!(tree.remove(h), None);
@@ -384,7 +385,7 @@ fn failure_bvh_tree_remove_stale_handle_returns_none() {
 #[test]
 fn failure_bvh_tree_raycast_zero_length_direction_returns_empty() {
     let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
-    tree.insert(Aabb3D::from_min_max(Vec3::ZERO, Vec3::ONE), 1);
+    tree.insert(Aabb3D::from_min_max(Vector3::ZERO, Vector3::ONE), 1);
     let hits: Vec<_> = tree.raycast_all(Vec3::ZERO, Vec3::ZERO, 10.0).collect();
     assert!(hits.is_empty());
 }

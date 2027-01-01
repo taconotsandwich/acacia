@@ -4,8 +4,7 @@ mod uniform_uses;
 use crate::components::{StreamingConfig, Terrain3D};
 use crate::data::TerrainData;
 use crate::gpu_storage::TerrainGpuStorage;
-use acacia_core::AssetId;
-use acacia_core::HeightmapFormat;
+use acacia_core::{AssetId, HeightmapFormat};
 use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_render::engine::{NativeRenderFeature, RhiRenderGraph};
@@ -163,7 +162,7 @@ fn feature_ids_are_stable_and_distinct() {
         Some(shadow_view_proj),
     )
     .expect("shadow matrix should produce a cascade frustum");
-    assert_eq!(shadow_frustum.planes, Frustum::from_view_proj(shadow_view_proj).planes);
+    assert_eq!(shadow_frustum, Frustum::from_view_proj(shadow_view_proj.to_script()));
     assert!(frustum_for_pass(&world, TerrainPassKind::GBuffer, None).is_none());
     assert!(frustum_for_pass(&world, TerrainPassKind::Debug(TextureFormat::Rgba8UnormSrgb), None).is_none());
 }
@@ -476,8 +475,9 @@ fn terrain_ring_visibility_uses_world_offsets_once_for_translated_outputs() {
         let eye = glam::Vec3::new(centre, 400.0, 0.0);
         let target = glam::Vec3::new(centre, 0.0, 0.0);
         let projection = glam::camera::rh::proj::directx::orthographic(-80.0, 80.0, -80.0, 80.0, 0.1, 1000.0);
-        let frustum =
-            Frustum::from_view_proj(projection * glam::camera::rh::view::look_at_mat4(eye, target, glam::Vec3::Z));
+        let frustum = Frustum::from_view_proj(
+            (projection * glam::camera::rh::view::look_at_mat4(eye, target, glam::Vec3::Z)).to_script(),
+        );
         assert!(
             draw::ring_in_frustum(&frustum, data.height_range, ring, base_resolution),
             "the real ring below this output must remain visible at centre={centre}"

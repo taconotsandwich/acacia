@@ -293,16 +293,16 @@ pub(crate) fn build_gpu_sprite_record_grouped(
     );
     let pivot_packed = pack_u16x2(quantize_unorm16(pivot.x), quantize_unorm16(pivot.y));
     let color_packed = pack_u8x4(quantize_color([
-        renderer.color.r,
-        renderer.color.g,
-        renderer.color.b,
-        renderer.color.a,
+        renderer.color.r(),
+        renderer.color.g(),
+        renderer.color.b(),
+        renderer.color.a(),
     ]));
     let fill_packed = pack_u8x4(quantize_color([
-        renderer.fill.r,
-        renderer.fill.g,
-        renderer.fill.b,
-        renderer.fill.a,
+        renderer.fill.r(),
+        renderer.fill.g(),
+        renderer.fill.b(),
+        renderer.fill.a(),
     ]));
     let alpha_straight = atlas.alpha_mode == SpriteAlphaEncoding::Straight;
     let (eff_layer, eff_order, eff_translucent, eff_sort_mode, eff_sort_pos, entity_gen, entity_index, in_group) =
@@ -320,7 +320,7 @@ pub(crate) fn build_gpu_sprite_record_grouped(
             None => (
                 renderer.sort_layer,
                 renderer.sort_order,
-                renderer.color.a < 1.0 - f32::EPSILON,
+                renderer.color.a() < 1.0 - f32::EPSILON,
                 sort_mode,
                 transform.position(),
                 entity.generation(),
@@ -403,16 +403,16 @@ pub(crate) fn build_gpu_sprite_patch_record(
     let region_uv = pack_region_uv(patch.uv_min.x, patch.uv_min.y, patch.uv_max.x, patch.uv_max.y);
     let pivot_packed = 0u32;
     let color_packed = pack_u8x4(quantize_color([
-        renderer.color.r,
-        renderer.color.g,
-        renderer.color.b,
-        renderer.color.a,
+        renderer.color.r(),
+        renderer.color.g(),
+        renderer.color.b(),
+        renderer.color.a(),
     ]));
     let fill_packed = pack_u8x4(quantize_color([
-        renderer.fill.r,
-        renderer.fill.g,
-        renderer.fill.b,
-        renderer.fill.a,
+        renderer.fill.r(),
+        renderer.fill.g(),
+        renderer.fill.b(),
+        renderer.fill.a(),
     ]));
     let alpha_straight = atlas.alpha_mode == SpriteAlphaEncoding::Straight;
     let (eff_layer, eff_order, eff_translucent, eff_sort_mode, eff_sort_pos, entity_gen, entity_index, in_group) =
@@ -430,7 +430,7 @@ pub(crate) fn build_gpu_sprite_patch_record(
             None => (
                 renderer.sort_layer,
                 renderer.sort_order,
-                renderer.color.a < 1.0 - f32::EPSILON,
+                renderer.color.a() < 1.0 - f32::EPSILON,
                 sort_mode,
                 transform.position(),
                 entity.generation(),

@@ -29,7 +29,7 @@ fn fixed_origin_preview_moves_connected_geometry_without_shifting_other_nodes() 
     let preview = projector.project_at_origin(&graph, &HashSet::new(), before.origin);
     assert_eq!(preview.origin, before.origin);
     assert_eq!(preview.nodes[1], before.nodes[1]);
-    assert_eq!(preview.nodes[0].rect.x, before.nodes[0].rect.x - 1000.0);
+    assert_eq!(preview.nodes[0].rect.x(), before.nodes[0].rect.x() - 1000.0);
     assert_eq!(
         preview.ports[0].anchor,
         [before.ports[0].anchor[0] - 1000.0, before.ports[0].anchor[1] + 80.0]

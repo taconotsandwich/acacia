@@ -43,6 +43,7 @@ pub mod physics;
 pub mod playback;
 mod quaternion;
 pub mod random;
+mod range_int;
 mod ray;
 mod ray2d;
 mod rect;
@@ -103,12 +104,13 @@ pub use persistence::{
 };
 pub use physics::{BodyType, CombineMode, PhysicsEventPhase};
 pub use quaternion::Quaternion;
+pub use range_int::RangeInt;
 pub use ray::Ray;
 pub use ray2d::Ray2D;
 pub use rect::Rect;
 pub use rect_int::RectInt;
 pub use ring_buffer::{OverflowPolicy, RingBuffer};
-pub use seeded_random::Random;
+pub use seeded_random::SeededRandom;
 pub use setting::{
     SettingBlend, SettingBlock, SettingEnumValue, SettingError, SettingErrorCode, SettingField, SettingOverride,
     SettingRange, SettingSchema, SettingValue, SettingValueKind,

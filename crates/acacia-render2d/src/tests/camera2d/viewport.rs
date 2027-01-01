@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Vector2;
+use acacia_core::engine::ToGlam;
 
 #[test]
 fn offset_viewport_projects_camera_to_its_center_and_limits_visible_world() {
@@ -15,8 +17,8 @@ fn offset_viewport_projects_camera_to_its_center_and_limits_visible_world() {
         Vec2::new(400.0, 240.0)
     );
     let rect = viewport_rect(&camera, position, &screen, &settings);
-    assert!(vec2_approx_eq(rect.min(), Vec2::new(11.0, 6.2)));
-    assert!(vec2_approx_eq(rect.max(), Vec2::new(13.0, 7.8)));
+    assert!(vec2_approx_eq(rect.min().to_glam(), Vec2::new(11.0, 6.2)));
+    assert!(vec2_approx_eq(rect.max().to_glam(), Vec2::new(13.0, 7.8)));
     assert!(vec2_approx_eq(
         screen_to_world(&camera, position, Vec2::new(200.0, 80.0), &screen, &settings),
         Vec2::new(11.0, 7.8)
@@ -65,7 +67,7 @@ fn fitting_keeps_world_extent_constant_across_retina_and_fractional_dpi() {
         camera.zoom = camera.fit_zoom(world_size, &screen, &settings).unwrap();
         assert!(approx_eq(camera.zoom, expected_zoom));
         let rect = viewport_rect(&camera, Vec2::ZERO, &screen, &settings);
-        assert!(vec2_approx_eq(rect.max() - rect.min(), world_size));
+        assert!(vec2_approx_eq((rect.max() - rect.min()).to_glam(), world_size));
     }
 }
 
@@ -122,6 +124,6 @@ fn fitting_tall_content_uses_the_viewport_height() {
 
     assert_eq!(camera.zoom, 1.0);
     let bounds = viewport_rect(&camera, Vec2::ZERO, &screen, &settings);
-    assert_eq!(bounds.min(), Vec2::new(-8.0, -6.0));
-    assert_eq!(bounds.max(), Vec2::new(8.0, 6.0));
+    assert_eq!(bounds.min(), Vector2::new(-8.0, -6.0));
+    assert_eq!(bounds.max(), Vector2::new(8.0, 6.0));
 }

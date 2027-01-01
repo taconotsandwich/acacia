@@ -27,7 +27,7 @@ fn stretch_sizing_fills_available_space_excluding_margins() {
     );
     tree.add_child(root, child);
     tree.compute(800.0, 600.0);
-    assert!((tree.layout(child).width - 250.0).abs() < 0.01);
+    assert!((tree.layout(child).width() - 250.0).abs() < 0.01);
 }
 
 #[test]
@@ -55,7 +55,7 @@ fn safe_alignment_prevents_start_overflow() {
     );
     tree.add_child(safe_root, wide_safe);
     tree.compute(800.0, 600.0);
-    assert!((tree.layout(wide_safe).x - 0.0).abs() < 0.01);
+    assert!((tree.layout(wide_safe).x() - 0.0).abs() < 0.01);
 
     let mut unsafe_tree = LayoutTree::new();
     let unsafe_root = unsafe_tree.add_test_node(
@@ -80,7 +80,7 @@ fn safe_alignment_prevents_start_overflow() {
     );
     unsafe_tree.add_child(unsafe_root, wide_unsafe);
     unsafe_tree.compute(800.0, 600.0);
-    assert!((unsafe_tree.layout(wide_unsafe).x - (-50.0)).abs() < 0.01);
+    assert!((unsafe_tree.layout(wide_unsafe).x() - (-50.0)).abs() < 0.01);
 }
 
 #[test]
@@ -113,9 +113,9 @@ fn anchored_sizes_override_deferred_width_height_and_margin() {
     tree.add_child(root, positioned);
     tree.compute(400.0, 300.0);
     let fallback = tree.layout(positioned);
-    assert!((fallback.width - 40.0).abs() < 0.01);
-    assert!((fallback.height - 20.0).abs() < 0.01);
-    assert!((fallback.x - 5.0).abs() < 0.01);
+    assert!((fallback.width() - 40.0).abs() < 0.01);
+    assert!((fallback.height() - 20.0).abs() < 0.01);
+    assert!((fallback.x() - 5.0).abs() < 0.01);
 
     let measured = AnchoredSizes {
         width: Some(taffy::Dimension::length(120.0)),
@@ -129,9 +129,9 @@ fn anchored_sizes_override_deferred_width_height_and_margin() {
     assert!(tree.set_anchored_sizes(positioned, measured));
     tree.compute(400.0, 300.0);
     let after = tree.layout(positioned);
-    assert!((after.width - 120.0).abs() < 0.01);
-    assert!((after.height - 60.0).abs() < 0.01);
-    assert!((after.x - 15.0).abs() < 0.01);
+    assert!((after.width() - 120.0).abs() < 0.01);
+    assert!((after.height() - 60.0).abs() < 0.01);
+    assert!((after.x() - 15.0).abs() < 0.01);
 }
 
 #[test]
@@ -175,9 +175,9 @@ fn stretch_min_and_max_limits_resolve_against_definite_and_indefinite_parents() 
     tree.add_child(root, min_w);
     tree.add_child(root, max_h);
     tree.compute(800.0, 600.0);
-    assert!((tree.layout(min_w).width - 100.0).abs() < 0.01);
-    assert!((tree.layout(min_w).x - 0.0).abs() < 0.01);
-    assert!((tree.layout(max_h).height - 120.0).abs() < 0.01);
+    assert!((tree.layout(min_w).width() - 100.0).abs() < 0.01);
+    assert!((tree.layout(min_w).x() - 0.0).abs() < 0.01);
+    assert!((tree.layout(max_h).height() - 120.0).abs() < 0.01);
 
     let mut flex_tree = LayoutTree::new();
     let col = flex_tree.add_test_node(
@@ -212,7 +212,7 @@ fn stretch_min_and_max_limits_resolve_against_definite_and_indefinite_parents() 
     flex_tree.add_child(col, item);
     flex_tree.compute(800.0, 600.0);
     assert!(
-        (flex_tree.layout(item).height - 0.0).abs() < 0.01,
+        (flex_tree.layout(item).height() - 0.0).abs() < 0.01,
         "indefinite min-height: stretch on a flex item resolves to 0, not automatic min size"
     );
 }
@@ -291,10 +291,10 @@ fn replaced_leaf_intrinsic_keywords_and_constraints() {
     });
     for leaf in leaves {
         let rect = tree.layout(leaf);
-        assert!((rect.width - 200.0).abs() < 0.01, "got width {}", rect.width);
-        assert!((rect.height - 100.0).abs() < 0.01, "got height {}", rect.height);
+        assert!((rect.width() - 200.0).abs() < 0.01, "got width {}", rect.width());
+        assert!((rect.height() - 100.0).abs() < 0.01, "got height {}", rect.height());
     }
     let rect = tree.layout(stretched_min);
-    assert!((rect.width - 100.0).abs() < 0.01, "got width {}", rect.width);
-    assert!((rect.height - 100.0).abs() < 0.01, "got height {}", rect.height);
+    assert!((rect.width() - 100.0).abs() < 0.01, "got width {}", rect.width());
+    assert!((rect.height() - 100.0).abs() < 0.01, "got height {}", rect.height());
 }

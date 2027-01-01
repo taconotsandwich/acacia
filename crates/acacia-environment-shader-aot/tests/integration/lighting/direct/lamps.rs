@@ -2,6 +2,7 @@
 //! the finishes they paint it in.
 
 use acacia_core::Color;
+use acacia_core::engine::{ToGlam, ToScript};
 use std::f32::consts::PI;
 
 use acacia_ecs::{Entity, WorldTransform3D};
@@ -89,7 +90,7 @@ impl Lamp {
             shape,
             position: self.transform.position().as_dvec3(),
             rotation: self.transform.rotation().as_dquat(),
-            radiance: self.color.to_linear().truncate().as_dvec3() * f64::from(POWER)
+            radiance: self.color.to_linear().to_glam().truncate().as_dvec3() * f64::from(POWER)
                 / (std::f64::consts::PI * shape.area()),
         }
     }
@@ -180,7 +181,9 @@ pub(super) const POLISHED_METAL: Finish = Finish {
 impl Finish {
     pub(super) fn material(&self) -> PbrMaterial {
         PbrMaterial::default()
-            .with_base_color(acacia_core::Color::from_linear(Vec3::from_array(self.base).extend(1.0)))
+            .with_base_color(acacia_core::Color::from_linear(
+                Vec3::from_array(self.base).extend(1.0).to_script(),
+            ))
             .with_metallic(self.metallic)
             .with_roughness(self.roughness)
     }

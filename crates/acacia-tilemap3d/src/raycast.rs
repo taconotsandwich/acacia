@@ -4,6 +4,7 @@
 //! Hexagonal prisms take a walk from prism to prism across the face the ray
 //! leaves through, clipped to a box around the cell bounds.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::transform3d::WorldTransform3D;
 use glam::{IVec3, Vec3};
 
@@ -96,7 +97,7 @@ fn walk(data: &TileData3D, origin: Vec3, direction: Vec3, max_distance: f32) -> 
     if data.used_cell_count() == 0 || bounds.is_empty() {
         return None;
     }
-    let (min, max) = (bounds.min(), bounds.max());
+    let (min, max) = (bounds.min().to_glam(), bounds.max().to_glam());
     let step = IVec3::from_array(direction.to_array().map(|d| (d > 0.0) as i32 - (d < 0.0) as i32));
     if step == IVec3::ZERO {
         return None;
@@ -137,7 +138,7 @@ fn walk(data: &TileData3D, origin: Vec3, direction: Vec3, max_distance: f32) -> 
     let delta = direction.abs().recip();
     let mut next = crossings(origin, direction, step, cell);
 
-    while t <= end && bounds.contains(cell) {
+    while t <= end && bounds.contains(cell.to_script()) {
         let key = chunk_key(cell);
         match data.chunk_by_key(key).filter(|chunk| !chunk.is_empty()) {
             Some(chunk) => {

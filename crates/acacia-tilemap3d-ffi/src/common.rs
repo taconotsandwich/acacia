@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use std::mem::MaybeUninit;
 use std::sync::Arc;
 
@@ -130,7 +131,7 @@ pub(super) fn bounds_status(result: Result<bool, TilemapBoundsError3D>) -> Statu
 /// The bounds at `position` with `size`, or `InvalidArgument` when a size
 /// is negative or the max corner overflows `i32`.
 pub(super) fn checked_bounds(position: IVec3, size: IVec3) -> Result<BoundsInt, StatusCode> {
-    BoundsInt::try_new(position, size).ok_or_else(|| {
+    BoundsInt::try_new(position.to_script(), size.to_script()).ok_or_else(|| {
         set_last_error(&format!("bounds at {position} with size {size} are not representable"));
         StatusCode::InvalidArgument
     })
@@ -140,8 +141,8 @@ pub(super) fn checked_bounds(position: IVec3, size: IVec3) -> Result<BoundsInt, 
 /// to `last` overflows `i32`.
 pub(super) fn check_growth(bounds: BoundsInt, first: IVec3, last: IVec3) -> Result<(), StatusCode> {
     if bounds
-        .encapsulate(first)
-        .and_then(|grown| grown.encapsulate(last))
+        .encapsulate(first.to_script())
+        .and_then(|grown| grown.encapsulate(last.to_script()))
         .is_some()
     {
         return Ok(());

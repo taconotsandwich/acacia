@@ -197,6 +197,28 @@ public class GizmosApiTests
     }
 
     [Fact]
+    public void Gizmos2D_PushMatrixWritesTheFlatTransformAsARowMajorMatrix()
+    {
+        Gizmos2D.ResetForTests();
+        try
+        {
+            Gizmos2D.PushMatrix(new Matrix3x2(1f, 2f, 3f, 4f, 5f, 6f));
+            Assert.True(Gizmos2D.PopMatrix());
+
+            byte[] bytes = Gizmos2D.CaptureAndResetForTests();
+            AssertHeader(bytes, expectedIs2D: true);
+            Assert.Equal(0x03, bytes[8]);
+            float[] expected = [1f, 2f, 0f, 0f, 3f, 4f, 0f, 0f, 0f, 0f, 1f, 0f, 5f, 6f, 0f, 1f];
+            for (int i = 0; i < expected.Length; i++)
+                Assert.Equal(expected[i], BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(9 + i * 4, 4)));
+        }
+        finally
+        {
+            Gizmos2D.ResetForTests();
+        }
+    }
+
+    [Fact]
     public void Scopes_AreBalancedAndDisposeIsIdempotent()
     {
         Gizmos2D.ResetForTests();

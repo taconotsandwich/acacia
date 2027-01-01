@@ -274,8 +274,11 @@ fn parse_material_property_input<'i>(input: &mut Parser<'i>) -> Result<acacia_va
         i.expect_exhausted().map_err(|_| ())?;
         Ok(c)
     }) {
-        return Ok(acacia_value::Value::Color(acacia_core::Color::new(
-            color.r, color.g, color.b, color.a,
+        return Ok(acacia_value::Value::Color(acacia_core::engine::color(
+            color.r(),
+            color.g(),
+            color.b(),
+            color.a(),
         )));
     }
     let first = crate::parser::values::parse_number(input)?;

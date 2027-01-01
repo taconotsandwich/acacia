@@ -456,7 +456,8 @@ fn color_array(
     parent_path: &str,
 ) -> Result<acacia_core::Color, AssetRegistryError> {
     let [r, g, b, a] = fixed_float_array(values, key, parent_path)?;
-    Ok(acacia_core::Color::new(r, g, b, a))
+    acacia_core::Color::try_new(r, g, b, a)
+        .ok_or_else(|| invalid_setting(&format!("{parent_path}.{key}"), "expected color channels in 0..=1"))
 }
 
 fn fixed_float_array<const N: usize>(

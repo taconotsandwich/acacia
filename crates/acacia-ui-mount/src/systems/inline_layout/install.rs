@@ -20,7 +20,7 @@ pub(crate) struct InstalledContext {
 }
 
 fn placement(layout: Rect) -> [u32; 3] {
-    [layout.x, layout.y, layout.width].map(f32::to_bits)
+    [layout.x(), layout.y(), layout.width()].map(f32::to_bits)
 }
 
 pub(super) fn is_current(
@@ -156,10 +156,14 @@ fn install_context(
         mut formatted,
         ..
     } = context;
-    let context_offset = [context_layout.x, context_layout.y];
+    let context_offset = [context_layout.x(), context_layout.y()];
     for rect in formatted.node_boxes.values_mut() {
-        rect.x += context_offset[0];
-        rect.y += context_offset[1];
+        *rect = acacia_core::engine::rect(
+            rect.x() + context_offset[0],
+            rect.y() + context_offset[1],
+            rect.width(),
+            rect.height(),
+        );
     }
     for fragments in formatted
         .fragments
@@ -167,8 +171,12 @@ fn install_context(
         .chain(formatted.generated_fragments.values_mut())
     {
         for fragment in fragments {
-            fragment.x += context_offset[0];
-            fragment.y += context_offset[1];
+            *fragment = acacia_core::engine::rect(
+                fragment.x() + context_offset[0],
+                fragment.y() + context_offset[1],
+                fragment.width(),
+                fragment.height(),
+            );
         }
     }
     for shape in formatted.shapes.values_mut() {
@@ -185,12 +193,12 @@ fn install_context(
                 let parent_origin = inline_parent_origin(view, state, root, node, &global_boxes);
                 (
                     node,
-                    Rect {
-                        x: global.x - parent_origin[0],
-                        y: global.y - parent_origin[1],
-                        width: global.width,
-                        height: global.height,
-                    },
+                    acacia_core::engine::rect(
+                        global.x() - parent_origin[0],
+                        global.y() - parent_origin[1],
+                        global.width(),
+                        global.height(),
+                    ),
                 )
             })
             .collect()
@@ -210,11 +218,13 @@ fn install_context(
             node,
             fragments
                 .into_iter()
-                .map(|fragment| Rect {
-                    x: fragment.x - global_box.x,
-                    y: fragment.y - global_box.y,
-                    width: fragment.width,
-                    height: fragment.height,
+                .map(|fragment| {
+                    acacia_core::engine::rect(
+                        fragment.x() - global_box.x(),
+                        fragment.y() - global_box.y(),
+                        fragment.width(),
+                        fragment.height(),
+                    )
                 })
                 .collect(),
         );
@@ -224,7 +234,7 @@ fn install_context(
         let origin = if owner == root {
             [0.0, 0.0]
         } else if let Some(global_box) = global_boxes.get(&owner) {
-            [global_box.x, global_box.y]
+            [global_box.x(), global_box.y()]
         } else {
             continue;
         };
@@ -232,11 +242,13 @@ fn install_context(
             (owner, slot),
             fragments
                 .into_iter()
-                .map(|fragment| Rect {
-                    x: fragment.x - origin[0],
-                    y: fragment.y - origin[1],
-                    width: fragment.width,
-                    height: fragment.height,
+                .map(|fragment| {
+                    acacia_core::engine::rect(
+                        fragment.x() - origin[0],
+                        fragment.y() - origin[1],
+                        fragment.width(),
+                        fragment.height(),
+                    )
                 })
                 .collect(),
         );
@@ -244,8 +256,11 @@ fn install_context(
 
     let view = views.tree(state);
     let root_style = view.style(root);
-    let overflow =
-        super::super::layout::line_overflow(root_style.text_overflow, root_style.overflow().x, context_layout.width);
+    let overflow = super::super::layout::line_overflow(
+        root_style.text_overflow,
+        root_style.overflow().x,
+        context_layout.width(),
+    );
     let direction = super::super::layout::text_direction(root_style);
     formatted
         .shapes
@@ -253,15 +268,15 @@ fn install_context(
         .filter_map(|(node, mut shape)| {
             let global_box = global_boxes.get(&node)?;
             if node != root {
-                translate_shape(&mut shape, -global_box.x, -global_box.y);
+                translate_shape(&mut shape, -global_box.x(), -global_box.y());
             }
-            shape.width = global_box.width;
-            shape.height = global_box.height;
+            shape.width = global_box.width();
+            shape.height = global_box.height();
             let text = view.text(node).unwrap_or_default();
             let style = view.style(node);
             let key = super::super::layout::text_measure_key(
                 node,
-                super::super::layout::width_bucket(context_layout.width),
+                super::super::layout::width_bucket(context_layout.width()),
                 text,
                 style,
                 view.line_height(style, style.font_size),

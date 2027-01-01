@@ -1,9 +1,9 @@
+use acacia_core::{AssetId, Vector2Int};
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::io::Cursor;
 use std::rc::Rc;
 
-use acacia_core::AssetId;
 use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_editor::host::EditorHost;
 use acacia_editor::package::WorldTransform2DProvider;
@@ -909,7 +909,7 @@ fn huge_box_fill_and_far_stroke_refuse_commit_and_keep_tool_active() {
     tools.pointer(ToolPointerPhase::Drag, 32_000.0, 32_000.0, ToolPointerButton::Primary);
     tools.pointer(ToolPointerPhase::Up, 32_000.0, 32_000.0, ToolPointerButton::Primary);
     let after_box = tools.data();
-    assert_eq!(after_box.cell_bounds().size(), IVec2::ONE);
+    assert_eq!(after_box.cell_bounds().size(), Vector2Int::ONE);
     assert_eq!(after_box.get_tile(IVec2::ZERO).tile_id(), Some(0));
     assert!(!tools.services.session().borrow().snapshot().can_undo);
     assert_eq!(tools.services.session().borrow().active_tool().as_str(), TOOL);
@@ -924,7 +924,7 @@ fn huge_box_fill_and_far_stroke_refuse_commit_and_keep_tool_active() {
     tools.pointer(ToolPointerPhase::Drag, 960.10, 960.10, ToolPointerButton::Primary);
     tools.pointer(ToolPointerPhase::Up, 960.10, 960.10, ToolPointerButton::Primary);
     let after_stroke = tools.data();
-    assert_eq!(after_stroke.cell_bounds().size(), IVec2::ONE);
+    assert_eq!(after_stroke.cell_bounds().size(), Vector2Int::ONE);
     assert_eq!(after_stroke.get_tile(IVec2::ZERO).tile_id(), Some(0));
     assert!(!tools.services.session().borrow().snapshot().can_undo);
     assert_eq!(tools.services.session().borrow().active_tool().as_str(), TOOL);

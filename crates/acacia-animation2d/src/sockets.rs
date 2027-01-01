@@ -5,6 +5,7 @@
 //! authored local offset and writing [`WorldTransform2D`] only when the
 //! computed pose changes.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -187,14 +188,18 @@ impl SocketAttachment2D {
     }
 
     pub fn local_offset(&self) -> NodePose2D {
-        NodePose2D::new(self.offset_position, self.offset_rotation, self.offset_scale)
+        NodePose2D::new(
+            self.offset_position.to_script(),
+            self.offset_rotation,
+            self.offset_scale.to_script(),
+        )
     }
 
     pub fn set_local_offset(&mut self, offset: NodePose2D) {
         if offset.position.is_finite() && offset.rotation.is_finite() && offset.scale.is_finite() {
-            self.offset_position = offset.position;
+            self.offset_position = offset.position.to_glam();
             self.offset_rotation = offset.rotation;
-            self.offset_scale = offset.scale;
+            self.offset_scale = offset.scale.to_glam();
         }
     }
 
@@ -553,7 +558,7 @@ fn compute_socket_world_transform(
             .unwrap_or_else(WorldTransform2D::identity);
 
     let offset = socket.local_offset();
-    let offset_affine = offset.to_affine();
+    let offset_affine = offset.to_matrix().to_glam();
 
     if !socket.slot_name.is_empty() {
         let slot_idx = animator.skeleton.slot_index(&socket.slot_name)?;

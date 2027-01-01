@@ -55,7 +55,7 @@ pub(super) fn paint_generated_box(
         layout_tree,
         owner,
         style,
-        absolute.width,
+        absolute.width(),
     );
     let geometry = emit_node_geometry_with_opacity(
         style,
@@ -81,12 +81,12 @@ pub(super) fn paint_generated_box(
     };
     let (inset_x, inset_y) = layout_tree.content_origin(generated_box.taffy_node);
     let (content_width, content_height) = layout_tree.content_box(generated_box.taffy_node);
-    let content = acacia_core::Rect {
-        x: absolute.x + inset_x,
-        y: absolute.y + inset_y,
-        width: content_width,
-        height: content_height,
-    };
+    let content = acacia_core::engine::rect(
+        absolute.x() + inset_x,
+        absolute.y() + inset_y,
+        content_width,
+        content_height,
+    );
     replay_geometry_with_opacity(
         &emit_own_text_geometry(style, &content, shaped, replay_opacity),
         builder,

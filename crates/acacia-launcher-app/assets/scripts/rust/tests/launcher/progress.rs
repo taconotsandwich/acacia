@@ -92,7 +92,7 @@ fn segment_grow_and_width(fixture: &Fixture, index: usize) -> (f32, f32) {
         .unwrap();
     (
         document.style(&fixture.app.world, node).flex_grow,
-        document.layout_rect(&fixture.app.world, node).unwrap().width,
+        document.layout_rect(&fixture.app.world, node).unwrap().width(),
     )
 }
 
@@ -131,7 +131,7 @@ fn an_editor_still_opening_shows_each_step_the_item_it_is_on_and_how_it_failed()
         let node = document
             .resolve(&fixture.app.world, fixture.element("opening-segments"))
             .unwrap();
-        document.layout_rect(&fixture.app.world, node).unwrap().width
+        document.layout_rect(&fixture.app.world, node).unwrap().width()
     };
     let mut widths = Vec::new();
     for index in 0..9 {

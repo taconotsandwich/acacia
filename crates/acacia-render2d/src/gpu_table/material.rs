@@ -5,7 +5,7 @@
 //! [`crate::SpriteMaskInteraction`], and 3D motion vectors).
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, Entity, FilterMode, Rect};
+use acacia_core::{AssetId, Entity, FilterMode};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::GpuTextureId;
 use acacia_loader::Handle;
@@ -195,7 +195,7 @@ fn build_material_sprite_record(
             renderer.sort_order,
             sort_mode,
             transform.position(),
-            renderer.color.a < 1.0 - f32::EPSILON,
+            renderer.color.a() < 1.0 - f32::EPSILON,
             None,
         ),
     };
@@ -275,9 +275,19 @@ fn build_material_sprite_record(
         affine2_row1: r1,
         region_uv,
         pivot: pivot_packed,
-        color: quantize_color([renderer.color.r, renderer.color.g, renderer.color.b, renderer.color.a]),
+        color: quantize_color([
+            renderer.color.r(),
+            renderer.color.g(),
+            renderer.color.b(),
+            renderer.color.a(),
+        ]),
         flags_atlas,
-        fill: quantize_color([renderer.fill.r, renderer.fill.g, renderer.fill.b, renderer.fill.a]),
+        fill: quantize_color([
+            renderer.fill.r(),
+            renderer.fill.g(),
+            renderer.fill.b(),
+            renderer.fill.a(),
+        ]),
     };
     let previous = previous.unwrap_or(instance);
 
@@ -316,7 +326,7 @@ pub(crate) fn cull_and_sort_material_records<'a>(
     records: impl Iterator<Item = &'a Vec<CustomMaterialSpriteRecord>>,
     params: &SpriteCullParams,
 ) -> Vec<PreparedMaterialSpriteDraw> {
-    let viewport = Rect::from_min_max(
+    let viewport = acacia_core::engine::rect_between(
         Vec2::new(params.viewport_min_x, params.viewport_min_y),
         Vec2::new(params.viewport_max_x, params.viewport_max_y),
     );

@@ -96,7 +96,7 @@ public readonly struct BoundsInt : IEquatable<BoundsInt>
     }
 
     /// <summary>Every cell in row-major order: x fastest, then y, then z.</summary>
-    public IEnumerable<Vector3Int> AllPositionsWithin => EnumerateCells(Position, Max);
+    public IEnumerable<Vector3Int> Cells => EnumerateCells(Position, Max);
 
     private static IEnumerable<Vector3Int> EnumerateCells(Vector3Int min, Vector3Int max)
     {

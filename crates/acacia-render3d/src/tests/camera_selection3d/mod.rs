@@ -224,8 +224,8 @@ fn active_camera_frustum_uses_current_3d_view_and_rejects_2d() {
     // Without CurrentRenderView, falls back to canonical render_camera_3d.
     let (render_frustum, view_proj) = render_camera_3d_frustum(&world);
     assert_eq!(view_proj, camera.projection_matrix() * camera.view_matrix(&transform));
-    assert_eq!(render_frustum.planes, camera.frustum(&transform).planes);
-    assert_eq!(active_camera_frustum(&world).unwrap().planes, render_frustum.planes);
+    assert_eq!(render_frustum, camera.frustum(&transform));
+    assert_eq!(active_camera_frustum(&world).unwrap(), render_frustum);
 
     // With World3D view, uses unjittered_view_projection.
     let mut view = crate::current_render_view_from_camera_3d(entity, &camera, &transform, None);
@@ -233,8 +233,8 @@ fn active_camera_frustum_uses_current_3d_view_and_rejects_2d() {
     view.view_projection = view.jitter_projection(camera.projection_matrix()) * camera.view_matrix(&transform);
     world.insert_resource(view);
     assert_eq!(
-        active_camera_frustum(&world).unwrap().planes,
-        acacia_core::Frustum::from_view_proj(view.unjittered_view_projection).planes,
+        active_camera_frustum(&world).unwrap(),
+        acacia_core::Frustum::from_view_proj(view.unjittered_view_projection.to_script()),
     );
 
     // A World2D output has no 3D frustum.

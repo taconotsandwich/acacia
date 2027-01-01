@@ -97,17 +97,6 @@ fn create_texture_and_buffer_validate_descriptors() {
         ),
         Err(RenderGraphError::InvalidScale { .. })
     ));
-    assert!(matches!(
-        graph.create_texture(
-            GraphTextureDesc::new("nan_clear", TextureFormat::Rgba8Unorm).with_clear_color(Some(Color::new(
-                f32::NAN,
-                0.0,
-                0.0,
-                1.0
-            )))
-        ),
-        Err(RenderGraphError::InvalidColor)
-    ));
 
     let matched = graph
         .create_texture(

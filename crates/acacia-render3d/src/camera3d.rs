@@ -1,3 +1,4 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashMap;
 
 use acacia_app::{RenderLayerMask, Time};
@@ -580,7 +581,7 @@ impl Camera3D {
     }
 
     pub fn frustum(&self, transform: &WorldTransform3D) -> Frustum {
-        Frustum::from_view_proj(self.projection_matrix() * self.view_matrix(transform))
+        Frustum::from_view_proj((self.projection_matrix() * self.view_matrix(transform)).to_script())
     }
 
     /// Build the world-space ray through a screen point (pixels, top-left
@@ -624,8 +625,7 @@ impl Camera3D {
         } else {
             (b, a)
         };
-        let direction = (toward - origin).try_normalize().ok_or(Camera3DError::DegenerateRay)?;
-        Ok(Ray::new(origin, direction))
+        Ray::try_new(origin.to_script(), (toward - origin).to_script()).ok_or(Camera3DError::DegenerateRay)
     }
 
     /// Project a world-space point to screen coordinates (pixels, top-left
@@ -680,12 +680,12 @@ impl Camera3D {
         }
         let ray = self.pixel_ray(transform, screen_point.truncate(), viewport_width, viewport_height)?;
         let forward = transform.rotation() * Vec3::Z;
-        let depth_at_origin = (ray.origin - transform.position()).dot(forward);
-        let depth_rate = ray.direction.dot(forward);
+        let depth_at_origin = (ray.origin().to_glam() - transform.position()).dot(forward);
+        let depth_rate = ray.direction().dot(forward.to_script());
         if depth_rate.abs() < 1e-6 {
             return Err(Camera3DError::RayParallelToCameraPlane);
         }
-        Ok(ray.origin + ray.direction * ((screen_point.z - depth_at_origin) / depth_rate))
+        Ok((ray.origin() + ray.direction() * ((screen_point.z - depth_at_origin) / depth_rate)).to_glam())
     }
 
     /// Build a world-space picking ray through a screen point (pixels,

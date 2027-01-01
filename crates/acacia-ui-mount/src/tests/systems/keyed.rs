@@ -187,7 +187,7 @@ fn keyed_removal_moves_focus_and_anchor_to_the_next_surviving_record() {
         state
             .layout_rect(&world, state.resolve(&world, row).unwrap())
             .unwrap()
-            .y,
+            .y(),
         -7.0
     );
 }

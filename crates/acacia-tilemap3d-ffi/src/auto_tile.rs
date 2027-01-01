@@ -3,6 +3,7 @@
 //! validates up front, overlays solved tiles during deferred dispatch, and
 //! queues one live-world command on flush.
 
+use acacia_core::engine::ToScript;
 use std::sync::Arc;
 
 use acacia_core::Entity;
@@ -77,7 +78,7 @@ fn run_auto_tiles(
                 let mut grown = tilemap.cell_bounds();
                 for &cell in &cells {
                     grown = grown
-                        .encapsulate(cell)
+                        .encapsulate(cell.to_script())
                         .ok_or_else(|| map_auto_tile_error(&AutoTileError::BoundsOverflow))?;
                 }
             }

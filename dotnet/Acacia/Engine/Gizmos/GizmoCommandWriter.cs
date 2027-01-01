@@ -83,6 +83,9 @@ internal sealed partial class GizmoCommandWriter
         return true;
     }
 
+    internal ulong PushMatrix(Matrix3x2 matrix, bool trackToken = false) =>
+        PushMatrix(new Matrix4x4(matrix), trackToken);
+
     internal ulong PushMatrix(Matrix4x4 matrix, bool trackToken = false)
     {
         if (MatrixDepth >= MaxStackDepth)
@@ -786,14 +789,6 @@ internal sealed partial class GizmoCommandWriter
         utf8.CopyTo(_buffer, _length);
         _length += utf8.Length;
         _hasPrimitives = true;
-    }
-
-    internal static Matrix4x4 Pose2DToMatrix(NodePose2D pose)
-    {
-        RuntimeReferenceGuards.RequireNodePose(pose, nameof(pose));
-        return Matrix4x4.CreateScale(pose.Scale.X, pose.Scale.Y, 1f)
-            * Matrix4x4.CreateRotationZ(pose.Rotation)
-            * Matrix4x4.CreateTranslation(pose.Position.X, pose.Position.Y, 0f);
     }
 
     internal static Matrix4x4 Pose3DToMatrix(NodePose3D pose)

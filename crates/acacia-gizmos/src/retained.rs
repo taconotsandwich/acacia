@@ -1,4 +1,5 @@
 use acacia_app::RenderLayerMask;
+use acacia_core::engine::ToGlam;
 use acacia_core::{Color, NodePose2D, NodePose3D, TextureRef};
 use acacia_ecs::Component;
 use glam::{Affine2, Mat4, Vec2, Vec3};
@@ -80,7 +81,7 @@ impl RetainedGizmo2D {
 
     /// Push `pose` onto this gizmo's transform stack and restore it when the guard drops.
     pub fn with_pose(&mut self, pose: NodePose2D) -> GizmoScope2D<'_, Self> {
-        GizmoScope2D::matrix(self, affine2_to_mat4(pose.to_affine()))
+        GizmoScope2D::matrix(self, affine2_to_mat4(pose.to_matrix().to_glam()))
     }
 
     /// Clear all recorded primitives.
@@ -263,7 +264,7 @@ impl RetainedGizmo3D {
 
     /// Push `pose` onto this gizmo's transform stack and restore it when the guard drops.
     pub fn with_pose(&mut self, pose: NodePose3D) -> GizmoScope3D<'_, Self> {
-        GizmoScope3D::matrix(self, pose.to_mat4())
+        GizmoScope3D::matrix(self, pose.to_matrix().to_glam())
     }
 
     /// Clear all recorded primitives.
@@ -307,13 +308,27 @@ impl RetainedGizmo3D {
     /// Record an oriented wireframe 3D box at `pose` with full `size` into this retained gizmo.
     pub fn wire_box(&mut self, pose: NodePose3D, size: Vec3, color: Color) {
         let mut ctx = self.target();
-        tessellate::push_box_3d(&mut ctx, pose.position, pose.rotation, size * pose.scale, false, color);
+        tessellate::push_box_3d(
+            &mut ctx,
+            pose.position.to_glam(),
+            pose.rotation.to_glam(),
+            size * pose.scale.to_glam(),
+            false,
+            color,
+        );
     }
 
     /// Record an oriented filled 3D box at `pose` with full `size` into this retained gizmo.
     pub fn box_filled(&mut self, pose: NodePose3D, size: Vec3, color: Color) {
         let mut ctx = self.target();
-        tessellate::push_box_3d(&mut ctx, pose.position, pose.rotation, size * pose.scale, true, color);
+        tessellate::push_box_3d(
+            &mut ctx,
+            pose.position.to_glam(),
+            pose.rotation.to_glam(),
+            size * pose.scale.to_glam(),
+            true,
+            color,
+        );
     }
 
     /// Record a 3D wireframe sphere into this retained gizmo.

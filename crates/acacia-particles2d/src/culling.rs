@@ -1,5 +1,5 @@
-use acacia_core::Entity;
-use acacia_core::Rect;
+use acacia_core::engine::ToScript;
+use acacia_core::{Entity, Rect};
 use acacia_ecs::WorldTransform2D;
 use acacia_render::render_texture_asset::{AssetTargets, CameraTargetTexture, resolve_camera_target_from};
 use acacia_render2d::{Camera2D, Render2DSettings, ScreenSize, viewport_rect};
@@ -62,7 +62,7 @@ pub(crate) fn emitter_lod_inputs_2d(
         distance = Some(distance.map_or(candidate, |current| current.min(candidate)));
         visible |= viewport
             .as_ref()
-            .is_none_or(|rect| rect.intersects_circle(center, radius));
+            .is_none_or(|rect| rect.intersects_circle(center.to_script(), radius));
     }
     (distance, visible)
 }

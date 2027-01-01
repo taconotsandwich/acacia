@@ -1,4 +1,5 @@
 use acacia_core::Color;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_value::{
     Length, blend_color, lerp_f32, lerp_f64, lerp_length, lerp_vec2, lerp_vec3, lerp_vec4, slerp_quat, step,
 };
@@ -250,9 +251,9 @@ fn turn_between(a: Quat, b: Quat) -> Vec3 {
 fn linear_key(key: &CurveKey<Color>) -> CurveKey<Vec4> {
     CurveKey {
         time: key.time,
-        value: key.value.to_linear(),
-        in_tangent: key.in_tangent.map(Color::to_linear),
-        out_tangent: key.out_tangent.map(Color::to_linear),
+        value: key.value.to_linear().to_glam(),
+        in_tangent: key.in_tangent.map(Color::to_linear).to_glam(),
+        out_tangent: key.out_tangent.map(Color::to_linear).to_glam(),
         in_weight: key.in_weight,
         out_weight: key.out_weight,
         ease: key.ease,
@@ -581,7 +582,7 @@ impl CurveValue for Color {
         Self::CLEAR
     }
     fn is_finite_value(&self) -> bool {
-        [self.r, self.g, self.b, self.a].into_iter().all(f32::is_finite)
+        [self.r(), self.g(), self.b(), self.a()].into_iter().all(f32::is_finite)
     }
     fn step_value(a: &Self, b: &Self, t: f32) -> Self {
         step(a, b, t)
@@ -590,11 +591,17 @@ impl CurveValue for Color {
         blend_color(*a, *b, t)
     }
     fn catmull_rom(p0: &Self, p1: &Self, p2: &Self, p3: &Self, t: f32) -> Self {
-        let blended = Vec4::catmull_rom(&p0.to_linear(), &p1.to_linear(), &p2.to_linear(), &p3.to_linear(), t);
-        Self::from_linear(blended)
+        let blended = Vec4::catmull_rom(
+            &p0.to_linear().to_glam(),
+            &p1.to_linear().to_glam(),
+            &p2.to_linear().to_glam(),
+            &p3.to_linear().to_glam(),
+            t,
+        );
+        Self::from_linear(blended.to_script())
     }
     fn cubic_hermite(k0: &CurveKey<Self>, k1: &CurveKey<Self>, t: f32) -> Self {
-        Self::from_linear(Vec4::cubic_hermite(&linear_key(k0), &linear_key(k1), t))
+        Self::from_linear(Vec4::cubic_hermite(&linear_key(k0), &linear_key(k1), t).to_script())
     }
     fn validate_hermite_segment(k0: &CurveKey<Self>, k1: &CurveKey<Self>) -> bool {
         k0.value.is_finite_value() && k1.value.is_finite_value()
@@ -607,7 +614,7 @@ impl CurveValue for Color {
         t: f32,
         scale: f64,
     ) -> Vec4 {
-        let neighbours = [&p0.to_linear(), &p3.to_linear()];
+        let neighbours = [&p0.to_linear().to_glam(), &p3.to_linear().to_glam()];
         Vec4::segment_rate(interpolation, neighbours, &linear_key(k0), &linear_key(k1), t, scale)
     }
     fn advance(value: &Self, rate: &Vec4, time: f32) -> Self {
@@ -615,7 +622,7 @@ impl CurveValue for Color {
         if change == Vec4::ZERO {
             return *value;
         }
-        Self::from_linear(value.to_linear() + change)
+        Self::from_linear(value.to_linear() + change.to_script())
     }
 }
 

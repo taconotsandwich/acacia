@@ -57,9 +57,9 @@ fn the_root_keeps_its_first_and_last_childs_margins_inside_it() {
     let body = spaced(&mut tree, 1, 8.0, 8.0);
     lay_out_root(&mut tree, root, &[body]);
 
-    assert_eq!(tree.layout(root).y, 0.0);
-    assert_eq!(tree.layout(body).y, 8.0, "the root's margins never collapse");
-    assert_eq!(tree.layout(root).height, 26.0);
+    assert_eq!(tree.layout(root).y(), 0.0);
+    assert_eq!(tree.layout(body).y(), 8.0, "the root's margins never collapse");
+    assert_eq!(tree.layout(root).height(), 26.0);
 }
 
 /// `overflow: hidden` makes a box a formatting context root its children's
@@ -84,9 +84,9 @@ fn a_hidden_overflow_box_holds_its_childs_margin_but_a_clipping_one_lets_it_thro
         tree.set_children(wrapper, &[child]);
         lay_out_root(&mut tree, root, &[wrapper]);
 
-        assert_eq!(tree.layout(child).y, child_y, "{overflow:?}");
-        assert_eq!(tree.layout(wrapper).y, wrapper_y, "{overflow:?}");
-        assert_eq!(tree.layout(wrapper).height, wrapper_height, "{overflow:?}");
+        assert_eq!(tree.layout(child).y(), child_y, "{overflow:?}");
+        assert_eq!(tree.layout(wrapper).y(), wrapper_y, "{overflow:?}");
+        assert_eq!(tree.layout(wrapper).height(), wrapper_height, "{overflow:?}");
     }
 }
 
@@ -119,7 +119,7 @@ fn adjoining_margins_add_the_largest_positive_to_the_most_negative() {
         };
         lay_out_root(&mut tree, root, &children);
 
-        assert_eq!(tree.layout(last).y, last_y, "{first_bottom} {gap:?} {last_top}");
+        assert_eq!(tree.layout(last).y(), last_y, "{first_bottom} {gap:?} {last_top}");
     }
 }
 
@@ -146,8 +146,8 @@ fn siblings_that_hold_their_own_childrens_margins_still_collapse_with_each_other
         .collect();
     lay_out_root(&mut tree, root, &cards);
 
-    assert_eq!(tree.layout(cards[0]).y, 4.0);
-    assert_eq!(tree.layout(cards[1]).y, 18.0, "4px and 4px collapse to 4px");
+    assert_eq!(tree.layout(cards[0]).y(), 4.0);
+    assert_eq!(tree.layout(cards[1]).y(), 18.0, "4px and 4px collapse to 4px");
 }
 
 /// Padding or a border between a parent's edge and its child's margin keeps
@@ -185,10 +185,10 @@ fn padding_between_a_parent_and_its_child_keeps_the_childs_margin_inside() {
     tree.set_children(bottom, &[bottom_child]);
     lay_out_root(&mut tree, root, &[top, bottom]);
 
-    assert_eq!(tree.layout(top).y, 0.0);
-    assert_eq!(tree.layout(top_child).y, 11.0);
-    assert_eq!(tree.layout(bottom).y, 21.0);
-    assert_eq!(tree.layout(bottom).height, 21.0, "10 + 10 + the 1px border");
+    assert_eq!(tree.layout(top).y(), 0.0);
+    assert_eq!(tree.layout(top_child).y(), 11.0);
+    assert_eq!(tree.layout(bottom).y(), 21.0);
+    assert_eq!(tree.layout(bottom).height(), 21.0, "10 + 10 + the 1px border");
 }
 
 /// A last child's bottom margin collapses with its parent's only while the
@@ -216,7 +216,7 @@ fn a_definite_or_minimum_height_keeps_the_last_childs_bottom_margin_inside() {
         let next = spaced(&mut tree, 3, 0.0, 0.0);
         lay_out_root(&mut tree, root, &[parent, next]);
 
-        assert_eq!(tree.layout(next).y, next_y, "{height:?} {min_height:?}");
+        assert_eq!(tree.layout(next).y(), next_y, "{height:?} {min_height:?}");
     }
 }
 
@@ -250,7 +250,7 @@ fn clearance_puts_a_cleared_block_below_the_float() {
     );
     lay_out_root(&mut tree, root, &[float, cleared]);
 
-    assert_eq!(tree.layout(cleared).y, 40.0);
+    assert_eq!(tree.layout(cleared).y(), 40.0);
 }
 
 /// Floats, inline blocks and absolutely positioned boxes establish a block
@@ -285,7 +285,7 @@ fn floats_inline_blocks_and_positioned_boxes_hold_their_childs_margin() {
         tree.set_children(container, &[child]);
         lay_out_root(&mut tree, root, &[container]);
 
-        assert_eq!(tree.layout(container).y, 0.0, "{label}");
-        assert_eq!(tree.layout(child).y, 10.0, "{label}");
+        assert_eq!(tree.layout(container).y(), 0.0, "{label}");
+        assert_eq!(tree.layout(child).y(), 10.0, "{label}");
     }
 }

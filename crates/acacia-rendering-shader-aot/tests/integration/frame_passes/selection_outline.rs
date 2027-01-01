@@ -187,9 +187,9 @@ fn selected_outline_ring_alpha_blends_in_linear_light_on_srgb_target() {
     let linear = CoreColor::new(accent[0], accent[1], accent[2], 1.0).to_linear() * 0.6;
     let encoded = CoreColor::from_linear(linear);
     let expected = [
-        (encoded.r * 255.0).round() as u8,
-        (encoded.g * 255.0).round() as u8,
-        (encoded.b * 255.0).round() as u8,
+        (encoded.r() * 255.0).round() as u8,
+        (encoded.g() * 255.0).round() as u8,
+        (encoded.b() * 255.0).round() as u8,
     ];
     assert!(
         ring[..3]

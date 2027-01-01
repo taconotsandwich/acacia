@@ -1,4 +1,5 @@
-use acacia_core::{GizmoTool, NodePose2D, NodePose3D, TransformSpace};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{GizmoTool, NodePose2D, NodePose3D, Quaternion, TransformSpace, Vector2, Vector3};
 use glam::{Affine3A, Quat, Vec2, Vec3};
 
 use crate::handles::TransformDrag;
@@ -36,8 +37,16 @@ fn cam_2d() -> GizmoCameraView {
 }
 
 fn compose(parent: NodePose3D, local: NodePose3D) -> Affine3A {
-    let p = Affine3A::from_scale_rotation_translation(parent.scale, parent.rotation, parent.position);
-    let c = Affine3A::from_scale_rotation_translation(local.scale, local.rotation, local.position);
+    let p = Affine3A::from_scale_rotation_translation(
+        parent.scale.to_glam(),
+        parent.rotation.to_glam(),
+        parent.position.to_glam(),
+    );
+    let c = Affine3A::from_scale_rotation_translation(
+        local.scale.to_glam(),
+        local.rotation.to_glam(),
+        local.position.to_glam(),
+    );
     p * c
 }
 
@@ -45,7 +54,7 @@ fn compose(parent: NodePose3D, local: NodePose3D) -> Affine3A {
 fn universal_3d_ring_rotates_scale_handle_scales_and_arrow_moves() {
     let cam = cam_3d_front();
     let pose = NodePose3D::IDENTITY;
-    let scale = cam.dp_scale_at(pose.position, 96.0);
+    let scale = cam.dp_scale_at(pose.position.to_glam(), 96.0);
 
     // 1. Move arrow tip moves along +X without rotating or scaling.
     let arrow_px = cam.world_to_screen(Vec3::X * (scale * 1.15)).unwrap();
@@ -59,15 +68,15 @@ fn universal_3d_ring_rotates_scale_handle_scales_and_arrow_moves() {
         false,
         arrow_px,
         pose,
-        pose.position,
+        pose.position.to_glam(),
         &cam,
     )
     .unwrap();
     let arrow_end = cam.world_to_screen(Vec3::X * (scale * 1.15 + 1.5)).unwrap();
     let (moved, _) = move_drag.evaluate(arrow_end, &cam).unwrap();
     assert!((moved.position.x - 1.5).abs() < 1e-2, "{moved:?}");
-    assert!(moved.rotation.abs_diff_eq(Quat::IDENTITY, 1e-4));
-    assert!(moved.scale.abs_diff_eq(Vec3::ONE, 1e-4));
+    assert!(moved.rotation.to_glam().abs_diff_eq(Quat::IDENTITY, 1e-4));
+    assert!(moved.scale.to_glam().abs_diff_eq(Vec3::ONE, 1e-4));
 
     // 2. Z rotation ring (diagonal 45 deg, away from X/Y arrows) rotates about Z.
     let ring_r = scale * 0.78;
@@ -89,16 +98,16 @@ fn universal_3d_ring_rotates_scale_handle_scales_and_arrow_moves() {
         false,
         ring_start,
         pose,
-        pose.position,
+        pose.position.to_glam(),
         &cam,
     )
     .unwrap();
     let (rotated, delta_angle) = rot_drag.evaluate(ring_end, &cam).unwrap();
     assert!(
-        (delta_angle - 0.5).abs() < 0.05 && rotated.rotation.abs_diff_eq(Quat::from_rotation_z(0.5), 0.05),
+        (delta_angle - 0.5).abs() < 0.05 && rotated.rotation.to_glam().abs_diff_eq(Quat::from_rotation_z(0.5), 0.05),
         "expected Z rotation in Universal, got pose={rotated:?} angle={delta_angle} part={ring_part:?}"
     );
-    assert!(rotated.position.abs_diff_eq(Vec3::ZERO, 1e-4));
+    assert!(rotated.position.to_glam().abs_diff_eq(Vec3::ZERO, 1e-4));
 
     // 3. Scale box at 0.82 * len along +X scales X without translating.
     let box_world = Vec3::X * (scale * 1.15 * 0.82);
@@ -114,13 +123,13 @@ fn universal_3d_ring_rotates_scale_handle_scales_and_arrow_moves() {
         false,
         box_start,
         pose,
-        pose.position,
+        pose.position.to_glam(),
         &cam,
     )
     .unwrap();
     let (scaled, _) = scale_drag.evaluate(box_end, &cam).unwrap();
     assert!(
-        scaled.scale.x > 1.5 && scaled.position.abs_diff_eq(Vec3::ZERO, 1e-4),
+        scaled.scale.x > 1.5 && scaled.position.to_glam().abs_diff_eq(Vec3::ZERO, 1e-4),
         "expected X scale in Universal, got pose={scaled:?} part={box_part:?}"
     );
 }
@@ -128,7 +137,7 @@ fn universal_3d_ring_rotates_scale_handle_scales_and_arrow_moves() {
 #[test]
 fn universal_2d_ring_rotates_and_arrows_move() {
     let cam = cam_2d();
-    let pose2 = NodePose2D::new(Vec2::ZERO, 0.0, Vec2::ONE);
+    let pose2 = NodePose2D::new(Vector2::ZERO, 0.0, Vector2::ONE);
     let pose3 = NodePose3D::IDENTITY;
     let scale = cam.dp_scale_at(Vec3::ZERO, 84.0);
     let ring_r = scale * 0.72;
@@ -156,10 +165,10 @@ fn universal_2d_ring_rotates_and_arrows_move() {
     .unwrap();
     let (rotated, delta) = drag.evaluate(end_px, &cam).unwrap();
     assert!(
-        (delta - 0.6).abs() < 0.05 && rotated.rotation.abs_diff_eq(Quat::from_rotation_z(0.6), 0.05),
+        (delta - 0.6).abs() < 0.05 && rotated.rotation.to_glam().abs_diff_eq(Quat::from_rotation_z(0.6), 0.05),
         "expected 2D Z rotation in Universal, got pose={rotated:?} delta={delta} part={part:?}"
     );
-    assert!(rotated.position.abs_diff_eq(Vec3::ZERO, 1e-4));
+    assert!(rotated.position.to_glam().abs_diff_eq(Vec3::ZERO, 1e-4));
 }
 
 #[test]
@@ -200,7 +209,7 @@ fn rect_3d_and_2d_hit_test_corners_edges_and_center() {
     );
 
     let cam2 = cam_2d();
-    let pose2 = NodePose2D::new(Vec2::ZERO, 0.0, Vec2::ONE);
+    let pose2 = NodePose2D::new(Vector2::ZERO, 0.0, Vector2::ONE);
     let half2 = cam2.dp_scale_at(Vec3::ZERO, 84.0) * 0.7;
     let corner2_px = cam2.world_to_screen(Vec3::new(-half2, -half2, 0.0)).unwrap();
     let edge2_px = cam2.world_to_screen(Vec3::new(0.0, half2, 0.0)).unwrap();
@@ -280,7 +289,11 @@ fn rect_corner_drag_keeps_opposite_corner_fixed_for_rotated_object() {
     let cam = cam_2d();
     let angle = 35.0_f32.to_radians();
     let rot = Quat::from_rotation_z(angle);
-    let start = NodePose3D::new(Vec3::new(0.5, -0.3, 0.0), rot, Vec3::new(1.5, 2.0, 1.0));
+    let start = NodePose3D::new(
+        Vector3::new(0.5, -0.3, 0.0),
+        rot.to_script(),
+        Vector3::new(1.5, 2.0, 1.0),
+    );
     let base_half = Vec2::new(0.5, 0.5);
     let rect_size = Vec2::new(2.0 * base_half.x * start.scale.x, 2.0 * base_half.y * start.scale.y);
     let u = rot * Vec3::X;
@@ -294,7 +307,11 @@ fn rect_corner_drag_keeps_opposite_corner_fixed_for_rotated_object() {
     let start_px = cam.world_to_screen(top_right_before).unwrap();
     let end_px = cam.world_to_screen(target).unwrap();
     let part = hit_test_transform_gizmo_2d_with_rect(
-        NodePose2D::new(start.position.truncate(), angle, start.scale.truncate()),
+        NodePose2D::new(
+            start.position.to_glam().truncate().to_script(),
+            angle,
+            start.scale.to_glam().truncate().to_script(),
+        ),
         GizmoTool::Rect,
         TransformSpace::Local,
         Some(rect_size),
@@ -312,7 +329,7 @@ fn rect_corner_drag_keeps_opposite_corner_fixed_for_rotated_object() {
         false,
         start_px,
         start,
-        start.position,
+        start.position.to_glam(),
         rot,
         NodePose3D::IDENTITY,
         Some(rect_size),
@@ -344,25 +361,41 @@ fn rect_keeps_opposite_corner_fixed_under_rotated_scaled_and_mirrored_parents() 
         // Translated + rotated + uniformly scaled parent, rotated child.
         (
             NodePose3D::new(
-                Vec3::new(1.0, -0.5, 0.0),
-                Quat::from_rotation_z(40.0_f32.to_radians()),
-                Vec3::new(2.0, 2.0, 1.0),
+                Vector3::new(1.0, -0.5, 0.0),
+                Quat::from_rotation_z(40.0_f32.to_radians()).to_script(),
+                Vector3::new(2.0, 2.0, 1.0),
             ),
             NodePose3D::new(
-                Vec3::new(0.3, 0.2, 0.0),
-                Quat::from_rotation_z(25.0_f32.to_radians()),
-                Vec3::new(1.0, 1.5, 1.0),
+                Vector3::new(0.3, 0.2, 0.0),
+                Quat::from_rotation_z(25.0_f32.to_radians()).to_script(),
+                Vector3::new(1.0, 1.5, 1.0),
             ),
         ),
         // Non-uniformly scaled parent with axis-aligned child.
         (
-            NodePose3D::new(Vec3::new(-0.5, 0.4, 0.0), Quat::IDENTITY, Vec3::new(2.0, 3.0, 1.0)),
-            NodePose3D::new(Vec3::new(0.25, -0.1, 0.0), Quat::IDENTITY, Vec3::new(1.0, 0.5, 1.0)),
+            NodePose3D::new(
+                Vector3::new(-0.5, 0.4, 0.0),
+                Quaternion::IDENTITY,
+                Vector3::new(2.0, 3.0, 1.0),
+            ),
+            NodePose3D::new(
+                Vector3::new(0.25, -0.1, 0.0),
+                Quaternion::IDENTITY,
+                Vector3::new(1.0, 0.5, 1.0),
+            ),
         ),
         // Mirrored parent (negative X scale).
         (
-            NodePose3D::new(Vec3::new(0.4, 0.2, 0.0), Quat::IDENTITY, Vec3::new(-2.0, 1.5, 1.0)),
-            NodePose3D::new(Vec3::new(0.2, -0.1, 0.0), Quat::IDENTITY, Vec3::new(1.0, 1.0, 1.0)),
+            NodePose3D::new(
+                Vector3::new(0.4, 0.2, 0.0),
+                Quaternion::IDENTITY,
+                Vector3::new(-2.0, 1.5, 1.0),
+            ),
+            NodePose3D::new(
+                Vector3::new(0.2, -0.1, 0.0),
+                Quaternion::IDENTITY,
+                Vector3::new(1.0, 1.0, 1.0),
+            ),
         ),
     ];
 
@@ -423,7 +456,7 @@ fn rect_keeps_opposite_corner_fixed_under_rotated_scaled_and_mirrored_parents() 
 fn rect_preserves_mirror_sign_and_clamps_when_dragged_past_opposite_edge() {
     let cam = cam_2d();
     // Mirrored node: negative X and negative Y scale, unit base bounds [-0.5, 0.5].
-    let start = NodePose3D::new(Vec3::ZERO, Quat::IDENTITY, Vec3::new(-2.0, -3.0, 1.0));
+    let start = NodePose3D::new(Vector3::ZERO, Quaternion::IDENTITY, Vector3::new(-2.0, -3.0, 1.0));
     let rect_size = Vec2::new(2.0, 3.0);
 
     // Drag right edge (+X at x = +1.0) outward to x = +2.0: width grows 2 -> 3, scale.x -2 -> -3.
@@ -437,7 +470,7 @@ fn rect_preserves_mirror_sign_and_clamps_when_dragged_past_opposite_edge() {
         false,
         start_px,
         start,
-        start.position,
+        start.position.to_glam(),
         Quat::IDENTITY,
         NodePose3D::IDENTITY,
         Some(rect_size),
@@ -470,7 +503,7 @@ fn rect_preserves_mirror_sign_and_clamps_when_dragged_past_opposite_edge() {
     );
 
     // Same past-opposite clamp on a positive-scale node stays +0.01 without flipping negative.
-    let pos_start = NodePose3D::new(Vec3::ZERO, Quat::IDENTITY, Vec3::new(2.0, 2.0, 1.0));
+    let pos_start = NodePose3D::new(Vector3::ZERO, Quaternion::IDENTITY, Vector3::new(2.0, 2.0, 1.0));
     let pos_drag = TransformDrag::begin_in_world(
         GizmoTool::Rect,
         TransformGizmoPart::RectEdge(1),
@@ -479,7 +512,7 @@ fn rect_preserves_mirror_sign_and_clamps_when_dragged_past_opposite_edge() {
         false,
         start_px,
         pos_start,
-        pos_start.position,
+        pos_start.position.to_glam(),
         Quat::IDENTITY,
         NodePose3D::IDENTITY,
         Some(Vec2::new(2.0, 2.0)),
@@ -496,7 +529,7 @@ fn rect_preserves_mirror_sign_and_clamps_when_dragged_past_opposite_edge() {
 fn rect_honors_grid_snap_2d_pixel_snap_and_center_move() {
     let cam = cam_2d();
     // 1. Grid snap (move_step = 0.5): dragging right edge from 1.0 to 1.72 snaps delta +0.72 -> +0.5.
-    let start = NodePose3D::new(Vec3::ZERO, Quat::IDENTITY, Vec3::new(2.0, 2.0, 1.0));
+    let start = NodePose3D::new(Vector3::ZERO, Quaternion::IDENTITY, Vector3::new(2.0, 2.0, 1.0));
     let snap = GizmoSnapSpec {
         enabled: true,
         move_step: 0.5,
@@ -512,7 +545,7 @@ fn rect_honors_grid_snap_2d_pixel_snap_and_center_move() {
         false,
         start_px,
         start,
-        start.position,
+        start.position.to_glam(),
         Quat::IDENTITY,
         NodePose3D::IDENTITY,
         Some(Vec2::new(2.0, 2.0)),
@@ -527,7 +560,11 @@ fn rect_honors_grid_snap_2d_pixel_snap_and_center_move() {
     assert!((new_left - (-1.0)).abs() < 1e-3, "opposite left={new_left}");
 
     // 2. 2D 1/PPU pixel snap (step = 0.125): off-grid right edge at 1.03 dragged to 1.40 lands on 1.375.
-    let off_start = NodePose3D::new(Vec3::new(0.03, 0.0, 0.0), Quat::IDENTITY, Vec3::new(2.0, 2.0, 1.0));
+    let off_start = NodePose3D::new(
+        Vector3::new(0.03, 0.0, 0.0),
+        Quaternion::IDENTITY,
+        Vector3::new(2.0, 2.0, 1.0),
+    );
     let pixel_snap = GizmoSnapSpec {
         enabled: true,
         move_step: 0.125,
@@ -543,7 +580,7 @@ fn rect_honors_grid_snap_2d_pixel_snap_and_center_move() {
         true,
         p_start,
         off_start,
-        off_start.position,
+        off_start.position.to_glam(),
         Quat::IDENTITY,
         NodePose3D::IDENTITY,
         Some(Vec2::new(2.0, 2.0)),
@@ -568,7 +605,7 @@ fn rect_honors_grid_snap_2d_pixel_snap_and_center_move() {
         false,
         c_start,
         start,
-        start.position,
+        start.position.to_glam(),
         Quat::IDENTITY,
         NodePose3D::IDENTITY,
         Some(Vec2::new(2.0, 2.0)),
@@ -577,7 +614,10 @@ fn rect_honors_grid_snap_2d_pixel_snap_and_center_move() {
     )
     .unwrap();
     let (moved, _) = c_drag.evaluate(c_end, &cam).unwrap();
-    assert!(moved.position.abs_diff_eq(Vec3::new(1.0, -0.5, 0.0), 1e-3), "{moved:?}");
+    assert!(
+        moved.position.to_glam().abs_diff_eq(Vec3::new(1.0, -0.5, 0.0), 1e-3),
+        "{moved:?}"
+    );
     assert_eq!(moved.scale, start.scale);
     assert_eq!(moved.rotation, start.rotation);
 }

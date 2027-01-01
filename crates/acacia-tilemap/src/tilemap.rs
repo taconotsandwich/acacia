@@ -14,6 +14,7 @@
 //! `Handle<Sprite>` alongside the data fields.
 
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::ToGlam;
 use acacia_core::{Color, Entity, RectInt};
 use acacia_ecs::Component;
 use acacia_loader::Handle;
@@ -543,7 +544,8 @@ impl Tilemap2D {
     /// Index of `cell` in [`Self::tiles`], or `None` outside the bounds.
     #[cfg(test)]
     pub(crate) fn linear_index(&self, cell: IVec2) -> Option<usize> {
-        self.cell_bounds().index_of(cell)
+        self.cell_bounds()
+            .index_of(acacia_core::engine::ToScript::to_script(cell))
     }
 
     /// Tile at `cell`. Cells outside the bounds read as an empty cell.
@@ -581,7 +583,7 @@ impl Tilemap2D {
         self.bump_revision();
         self.scene_tiles.touch(cell);
         #[cfg(any(feature = "render", feature = "physics-2d", feature = "lighting-2d"))]
-        let local = (cell - before.min()).as_uvec2();
+        let local = (cell - before.min().to_glam()).as_uvec2();
         #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
         self.collision_dirty
             .mark(TilemapCollisionChunk::from_tile(local.x, local.y), self.revision);

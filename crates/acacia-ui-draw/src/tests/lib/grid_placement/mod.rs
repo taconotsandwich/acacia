@@ -43,16 +43,16 @@ fn dense_placement_moves_a_box_without_moving_its_paint_or_hit_order() {
     let pinned_box = node_layout(&world, entity, pinned);
     let backfilled_box = node_layout(&world, entity, backfilled);
     assert!(
-        (pinned_box.x - 200.0).abs() < 0.01 && (pinned_box.y - 0.0).abs() < 0.01,
+        (pinned_box.x() - 200.0).abs() < 0.01 && (pinned_box.y() - 0.0).abs() < 0.01,
         "the pinned child belongs in the third column, got ({}, {})",
-        pinned_box.x,
-        pinned_box.y
+        pinned_box.x(),
+        pinned_box.y()
     );
     assert!(
-        (backfilled_box.x - 0.0).abs() < 0.01 && (backfilled_box.y - 0.0).abs() < 0.01,
+        (backfilled_box.x() - 0.0).abs() < 0.01 && (backfilled_box.y() - 0.0).abs() < 0.01,
         "dense packing must backfill the second child into the first column, got ({}, {})",
-        backfilled_box.x,
-        backfilled_box.y
+        backfilled_box.x(),
+        backfilled_box.y()
     );
 
     // Paint order is the authored order, not the placed order: the child that

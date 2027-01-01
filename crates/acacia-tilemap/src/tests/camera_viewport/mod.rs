@@ -1,5 +1,5 @@
-use acacia_core::ComponentTypeId;
-use acacia_core::Rect;
+use acacia_core::engine::ToScript;
+use acacia_core::{ComponentTypeId, Rect, Vector2};
 use acacia_ecs::{World, WorldTransform2D};
 use acacia_gpu::{RuntimeRenderTextureRegistry, TextureFormat};
 use acacia_render2d::{Camera2D, PixelsPerUnit, RenderCamera2D, ScreenSize, active_render_camera_2d};
@@ -59,7 +59,7 @@ fn equal_priority_viewport_uses_lower_entity_index_across_archetypes() {
     assert_eq!(camera_iteration_order(&world), vec![higher, lower]);
     assert_eq!(
         active_viewport(&world).map(|viewport| viewport.center()),
-        Some(Vec2::new(2.0, 3.0))
+        Some(Vec2::new(2.0, 3.0)).to_script()
     );
 }
 
@@ -77,7 +77,7 @@ fn viewport_ignores_disabled_high_priority_camera() {
 
     assert_eq!(
         active_viewport(&world).map(|viewport| viewport.center()),
-        Some(Vec2::new(2.0, 3.0))
+        Some(Vec2::new(2.0, 3.0)).to_script()
     );
 }
 
@@ -103,6 +103,6 @@ fn a_camera_with_a_target_texture_sees_the_targets_extent() {
 
     assert_eq!(
         (viewport.min(), viewport.max()),
-        (Vec2::new(-2.0, -1.0), Vec2::new(2.0, 1.0))
+        (Vector2::new(-2.0, -1.0), Vector2::new(2.0, 1.0))
     );
 }

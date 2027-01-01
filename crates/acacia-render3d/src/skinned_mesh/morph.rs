@@ -90,7 +90,8 @@ impl MorphTargetSet {
             max += low.max(high);
             magnitude += weight.weight.abs() * extent.magnitude;
         }
-        (min.is_finite() && max.is_finite() && magnitude.is_finite() && magnitude >= 0.0).then(|| Aabb3D::new(min, max))
+        (min.is_finite() && max.is_finite() && magnitude.is_finite() && magnitude >= 0.0)
+            .then(|| acacia_core::engine::aabb3d(min, max))
     }
 
     /// These targets for a LOD level whose vertex `i` is base vertex

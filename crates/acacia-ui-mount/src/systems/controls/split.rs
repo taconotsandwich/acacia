@@ -284,16 +284,16 @@ pub fn separator(view: UITreeView<'_, '_>, tree: &LayoutTree, owner: Entity, rec
     let second = tree.layout(view.taffy_node(second)?);
     Some(if axis(view, owner) == 0 {
         [
-            rect.x + first.x + first.width,
-            rect.y + second.y,
+            rect.x() + first.x() + first.width(),
+            rect.y() + second.y(),
             thickness,
-            second.height,
+            second.height(),
         ]
     } else {
         [
-            rect.x + second.x,
-            rect.y + first.y + first.height,
-            second.width,
+            rect.x() + second.x(),
+            rect.y() + first.y() + first.height(),
+            second.width(),
             thickness,
         ]
     })

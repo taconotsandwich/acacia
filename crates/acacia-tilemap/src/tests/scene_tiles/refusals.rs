@@ -1,3 +1,4 @@
+use acacia_core::Vector2Int;
 use std::sync::{Arc, Mutex};
 
 use tracing::Subscriber;
@@ -111,7 +112,7 @@ fn a_scene_that_holds_its_own_tilemap_is_refused_and_not_followed() {
     let inner = Tilemap2D::with_tiles(
         tileset,
         Handle::new(AssetId::new()),
-        RectInt::new(IVec2::ZERO, IVec2::new(2, 1)),
+        RectInt::new(Vector2Int::ZERO, Vector2Int::new(2, 1)),
         SortLayer::new(0),
         SortOrder::new(0),
         vec![TileCell2D::new(0); 2],

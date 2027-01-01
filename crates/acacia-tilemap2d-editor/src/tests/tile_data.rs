@@ -1,4 +1,5 @@
-use acacia_core::RectInt;
+use acacia_core::engine::ToScript;
+use acacia_core::{RectInt, Vector2Int};
 use acacia_ecs::World;
 use acacia_editor::host::NavBakeRequest;
 use acacia_editor::host::package_routes::LiveRouteServices;
@@ -269,7 +270,7 @@ fn huge_fill_and_far_cells_refuse_before_allocating() {
 
 fn oversized_tile_data_2049() -> TileData2D {
     let mut data = TileData2D::default();
-    let bounds = RectInt::try_new(IVec2::ZERO, IVec2::splat(2049)).unwrap();
+    let bounds = RectInt::try_new(Vector2Int::ZERO, IVec2::splat(2049).to_script()).unwrap();
     data.resize_bounds(bounds).unwrap();
     data.set_tile(IVec2::new(5, 6), TileCell2D::new(2)).unwrap();
     data
@@ -461,7 +462,7 @@ fn oversized_map_refuses_growth_outside_bounds_and_leaves_data_unchanged() {
 
     let fill_err = fill_rect(
         &mut data,
-        RectInt::try_new(IVec2::new(2048, 0), IVec2::new(2, 1)).unwrap(),
+        RectInt::try_new(Vector2Int::new(2048, 0), Vector2Int::new(2, 1)).unwrap(),
         TileCell2D::new(3),
     )
     .unwrap_err();

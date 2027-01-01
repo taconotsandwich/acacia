@@ -1,5 +1,6 @@
 use acacia_collections::BvhTree3D;
 use acacia_core::Aabb3D;
+use acacia_core::engine::ToScript;
 use glam::Vec3;
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
@@ -17,7 +18,7 @@ fn random_aabbs(rng: &mut StdRng, n: usize, world_range: f32, max_size: f32) -> 
                 rng.random_range(0.1..max_size),
                 rng.random_range(0.1..max_size),
             );
-            Aabb3D::from_center_half_extents(center, half)
+            Aabb3D::from_center_half_extents(center.to_script(), half.to_script())
         })
         .collect()
 }

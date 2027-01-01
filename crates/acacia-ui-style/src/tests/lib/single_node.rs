@@ -233,7 +233,7 @@ fn specificity_ordering_id_beats_class_beats_type() {
 
     let style = resolve_style(&dom, 0, None, &[sheet]);
     assert!(
-        (style.color.b - 1.0).abs() < 0.01,
+        (style.color.b() - 1.0).abs() < 0.01,
         "ID selector should win: color should be blue, got {:?}",
         style.color
     );
@@ -249,7 +249,7 @@ fn cascade_later_rule_wins() {
     let dom = TestDom::single("div").with_class("a");
     let style = resolve_style(&dom, 0, None, &[sheet]);
     assert!(
-        (style.color.g - 0.502).abs() < 0.01,
+        (style.color.g() - 0.502).abs() < 0.01,
         "Later rule should win: color should be green, got {:?}",
         style.color
     );
@@ -266,7 +266,7 @@ fn important_overrides_specificity() {
 
     let style = resolve_style(&dom, 0, None, &[sheet]);
     assert!(
-        (style.color.r - 1.0).abs() < 0.01,
+        (style.color.r() - 1.0).abs() < 0.01,
         "!important should override higher specificity: got {:?}",
         style.color
     );
@@ -291,7 +291,7 @@ fn inherited_properties_from_parent() {
     );
 
     assert!(
-        (child_style.color.r - 1.0).abs() < 0.01,
+        (child_style.color.r() - 1.0).abs() < 0.01,
         "color should inherit from parent: got {:?}",
         child_style.color
     );
@@ -436,7 +436,7 @@ fn inline_style_overrides_author_stylesheet() {
     let style = resolve_style(&dom, 0, None, &[sheet]);
 
     assert!(
-        (style.color.b - 1.0).abs() < 0.01,
+        (style.color.b() - 1.0).abs() < 0.01,
         "inline color should override author stylesheet, got {:?}",
         style.color
     );

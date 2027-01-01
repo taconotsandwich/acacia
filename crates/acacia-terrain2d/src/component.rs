@@ -188,12 +188,6 @@ impl Terrain2D {
     }
 
     pub fn set_color(&mut self, color: Color) -> Result<(), TerrainError> {
-        if [color.r, color.g, color.b, color.a]
-            .into_iter()
-            .any(|value| !value.is_finite())
-        {
-            return Err(TerrainError::NonFinite);
-        }
         self.color = color;
         Ok(())
     }
@@ -405,11 +399,7 @@ impl Terrain2D {
         if !self.fill_pixels_per_unit.is_finite() || self.fill_pixels_per_unit <= 0.0 {
             return Err(TerrainError::FillPixelsPerUnit);
         }
-        if !self.collider_offset.is_finite()
-            || [self.color.r, self.color.g, self.color.b, self.color.a]
-                .into_iter()
-                .any(|value| !value.is_finite())
-        {
+        if !self.collider_offset.is_finite() {
             return Err(TerrainError::NonFinite);
         }
         self.shape.validate()

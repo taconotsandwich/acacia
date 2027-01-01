@@ -210,6 +210,9 @@ pub extern "C" fn acacia_terrain2d_set_color(entity: FfiEntity, value: In<'_, Co
             Ok(value) => *value,
             Err(err) => return report("value", err),
         };
+        let Some(color) = acacia_core::engine::checked_color(&color) else {
+            return invalid("value must have channels in 0..=1");
+        };
         mutate(entity, move |terrain| terrain.set_color(color))
     })
 }

@@ -29,7 +29,8 @@ pub(super) fn disclosure(world: &World, state: &MountedUIInstance, target: Entit
     let rect = coordinates.border_box;
     // Only the disclosure gutter folds a row. Its label selects the record,
     // and keyboard invocation keeps selection separate from left/right folding.
-    if point[0] < rect.x || point[0] >= rect.x + 16.0 || point[1] < rect.y || point[1] >= rect.y + rect.height {
+    if point[0] < rect.x() || point[0] >= rect.x() + 16.0 || point[1] < rect.y() || point[1] >= rect.y() + rect.height()
+    {
         return None;
     }
     Some(root)

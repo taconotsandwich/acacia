@@ -18,7 +18,7 @@ pub(super) fn push_selection_highlight(
     if t <= 0.0 {
         return;
     }
-    let rgba = [color.r, color.g, color.b, color.a];
+    let rgba = [color.r(), color.g(), color.b(), color.a()];
     let edge = |px: f32, py: f32, pw: f32, ph: f32| UIRectInstance::solid([px, py], [pw, ph], rgba);
     builder.push_rect(edge(x, y, w, t));
     builder.push_rect(edge(x, y + h - t, w, t));

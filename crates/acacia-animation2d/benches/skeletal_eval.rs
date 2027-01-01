@@ -36,7 +36,7 @@ use acacia_animation2d::tracks::{
 };
 use acacia_app::{App, Time};
 use acacia_benchmark_support::{Instructions, criterion_case, instruction_group};
-use acacia_core::{Asset, AssetId, Color, NodePose2D, SkinInfluence, SkinInfluences};
+use acacia_core::{Asset, AssetId, Color, NodePose2D, SkinInfluence, SkinInfluences, Vector2};
 use acacia_ecs::FrameExecution;
 use acacia_loader::{AssetServer, Handle, TomlCatalog};
 use acacia_value::Value;
@@ -91,9 +91,9 @@ fn build_rig(bone_count: usize) -> Skeleton2D {
             length: 12.0,
             setup: BonePose2D::new(
                 NodePose2D {
-                    position: Vec2::new(12.0, (i % 3) as f32 - 1.0),
+                    position: Vector2::new(12.0, (i % 3) as f32 - 1.0),
                     rotation: angle,
-                    scale: Vec2::ONE,
+                    scale: Vector2::ONE,
                 },
                 Vec2::ZERO,
             ),

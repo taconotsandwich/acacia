@@ -132,7 +132,7 @@ pub fn preview_element_rect(
 ) -> [f32; 4] {
     let dom_index = preview_dom_index(world, state, acacia_id);
     let rect = state.layout_rect(world, dom_index).expect("element has a layout rect");
-    [rect.x, rect.y, rect.width, rect.height]
+    [rect.x(), rect.y(), rect.width(), rect.height()]
 }
 
 pub fn approx4(a: [f32; 4], b: [f32; 4]) -> bool {

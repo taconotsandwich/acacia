@@ -17,12 +17,7 @@ pub fn graph_bounds(graph: &GraphDocument, schema: Option<&GraphSchema>) -> Rect
             &mut max_x,
             &mut max_y,
             &mut initialized,
-            Rect {
-                x: group.bounds[0],
-                y: group.bounds[1],
-                width: group.bounds[2],
-                height: group.bounds[3],
-            },
+            acacia_core::engine::rect(group.bounds[0], group.bounds[1], group.bounds[2], group.bounds[3]),
         );
     }
     for note in &graph.notes {
@@ -32,20 +27,10 @@ pub fn graph_bounds(graph: &GraphDocument, schema: Option<&GraphSchema>) -> Rect
             &mut max_x,
             &mut max_y,
             &mut initialized,
-            Rect {
-                x: note.position[0],
-                y: note.position[1],
-                width: note.size[0],
-                height: note.size[1],
-            },
+            acacia_core::engine::rect(note.position[0], note.position[1], note.size[0], note.size[1]),
         );
     }
-    Rect {
-        x: min_x,
-        y: min_y,
-        width: (max_x - min_x).max(1.0),
-        height: (max_y - min_y).max(1.0),
-    }
+    acacia_core::engine::rect(min_x, min_y, (max_x - min_x).max(1.0), (max_y - min_y).max(1.0))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -58,17 +43,17 @@ fn include_rect(
     rect: Rect,
 ) {
     if !*initialized {
-        *min_x = rect.x;
-        *min_y = rect.y;
-        *max_x = rect.x + rect.width;
-        *max_y = rect.y + rect.height;
+        *min_x = rect.x();
+        *min_y = rect.y();
+        *max_x = rect.x() + rect.width();
+        *max_y = rect.y() + rect.height();
         *initialized = true;
         return;
     }
-    *min_x = min_x.min(rect.x);
-    *min_y = min_y.min(rect.y);
-    *max_x = max_x.max(rect.x + rect.width);
-    *max_y = max_y.max(rect.y + rect.height);
+    *min_x = min_x.min(rect.x());
+    *min_y = min_y.min(rect.y());
+    *max_x = max_x.max(rect.x() + rect.width());
+    *max_y = max_y.max(rect.y() + rect.height());
 }
 
 /// The uniform, aspect-preserving projection of a surface-space region into the
@@ -95,33 +80,28 @@ pub struct MinimapTransform {
 /// user is currently looking stay visible. A zero-size `content` rect is the
 /// empty-graph sentinel and drops out, leaving the viewport rect to fill the box.
 pub fn minimap_fit_region(content: Rect, viewport: Rect) -> Rect {
-    if content.width <= 0.0 || content.height <= 0.0 {
+    if content.width() <= 0.0 || content.height() <= 0.0 {
         return viewport;
     }
-    let min_x = content.x.min(viewport.x);
-    let min_y = content.y.min(viewport.y);
-    let max_x = (content.x + content.width).max(viewport.x + viewport.width);
-    let max_y = (content.y + content.height).max(viewport.y + viewport.height);
-    Rect {
-        x: min_x,
-        y: min_y,
-        width: max_x - min_x,
-        height: max_y - min_y,
-    }
+    let min_x = content.x().min(viewport.x());
+    let min_y = content.y().min(viewport.y());
+    let max_x = (content.x() + content.width()).max(viewport.x() + viewport.width());
+    let max_y = (content.y() + content.height()).max(viewport.y() + viewport.height());
+    acacia_core::engine::rect(min_x, min_y, max_x - min_x, max_y - min_y)
 }
 
 /// Fit `region` into a `box_size` (`[width, height]`) minimap. See
 /// [`MinimapTransform`]. A degenerate region yields a zero scale (the caller draws
 /// nothing meaningful) rather than a division by zero.
 pub fn minimap_transform(region: Rect, box_size: [f32; 2]) -> MinimapTransform {
-    let scale = if region.width <= 0.0 || region.height <= 0.0 {
+    let scale = if region.width() <= 0.0 || region.height() <= 0.0 {
         0.0
     } else {
-        (box_size[0] / region.width).min(box_size[1] / region.height)
+        (box_size[0] / region.width()).min(box_size[1] / region.height())
     };
     let offset = [
-        (box_size[0] - region.width * scale) / 2.0,
-        (box_size[1] - region.height * scale) / 2.0,
+        (box_size[0] - region.width() * scale) / 2.0,
+        (box_size[1] - region.height() * scale) / 2.0,
     ];
     MinimapTransform { region, scale, offset }
 }

@@ -166,8 +166,8 @@ pub(crate) fn build_sprite_patches(
 ) -> bool {
     out.clear();
     let rect = sprite.rect;
-    let rect_w = rect.width.max(0.0);
-    let rect_h = rect.height.max(0.0);
+    let rect_w = rect.width().max(0.0);
+    let rect_h = rect.height().max(0.0);
     if !target_size.is_finite() || target_size.x <= 0.0 || target_size.y <= 0.0 || rect_w <= 0.0 || rect_h <= 0.0 {
         return false;
     }

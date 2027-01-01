@@ -75,7 +75,7 @@ pub fn build_mesh_geometry(mesh: &Mesh, vertices: &mut Vec<VfxGeometryVertex>, i
             uv: uvs.get(i).copied().unwrap_or([0.0, 0.0]),
             color: colors
                 .get(i)
-                .map(|c| [c.r, c.g, c.b, c.a])
+                .map(|c| [c.r(), c.g(), c.b(), c.a()])
                 .unwrap_or(Vec4::ONE.to_array()),
         });
     }

@@ -34,7 +34,7 @@ fn wrapping_flex_honors_intrinsic_min_width_over_smaller_fixed_width() {
         }
         tree.add_child(root, flex);
         tree.compute(800.0, 600.0);
-        tree.layout(flex).width
+        tree.layout(flex).width()
     };
 
     assert_eq!(make(800.0, LengthPercentageAuto::MinContent), 20.0);
@@ -80,7 +80,7 @@ fn intrinsic_min_width_respects_content_box_and_border_box_padding() {
         tree.add_child(flex, child);
         tree.add_child(root, flex);
         tree.compute(800.0, 600.0);
-        tree.layout(flex).width
+        tree.layout(flex).width()
     };
 
     assert_eq!(measure(BoxSizing::ContentBox), 30.0);

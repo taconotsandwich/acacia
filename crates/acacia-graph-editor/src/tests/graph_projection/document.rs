@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 
-use acacia_core::AssetId;
-use acacia_core::VariableScope;
+use acacia_core::{AssetId, VariableScope};
 use acacia_graph::{
     GraphAssetValue, GraphCapabilities, GraphId, GraphListValue, GraphMapValue, GraphPointSurface, GraphVariable,
     NodeCapabilities, NodeKindDescriptor, OpaqueTable, PropertyDescriptor, VariableId, VariableTypeDescriptor,
@@ -287,7 +286,7 @@ fn a_map_element_flattens_into_a_header_and_a_row_per_field() {
     assert_eq!(list_element(&rows[2].property), Some((SAMPLES, 0, vec!["at"])));
     assert_eq!(rows[4].owner, holder.id.value());
     assert!(
-        rows[4].y + PROPERTY_ROW_HEIGHT <= layout.y + layout.height,
+        rows[4].y + PROPERTY_ROW_HEIGHT <= layout.y() + layout.height(),
         "the card's height counts every field row"
     );
 }

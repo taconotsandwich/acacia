@@ -207,9 +207,9 @@ fn a_title_opens_a_hint_above_the_element_it_is_written_on() {
             hint,
         )
         .expect("an open hint is laid out");
-        assert!(bubble.y + bubble.height <= 80.0, "above the element: {bubble:?}");
+        assert!(bubble.y() + bubble.height() <= 80.0, "above the element: {bubble:?}");
         assert!(
-            bubble.width > 0.0 && bubble.height > 0.0,
+            bubble.width() > 0.0 && bubble.height() > 0.0,
             "sized by its words: {bubble:?}"
         );
     }

@@ -71,12 +71,7 @@ impl WireCurve {
             min = [min[0].min(point[0]), min[1].min(point[1])];
             max = [max[0].max(point[0]), max[1].max(point[1])];
         }
-        Rect {
-            x: min[0],
-            y: min[1],
-            width: max[0] - min[0],
-            height: max[1] - min[1],
-        }
+        acacia_core::engine::rect(min[0], min[1], max[0] - min[0], max[1] - min[1])
     }
 }
 
@@ -117,7 +112,7 @@ impl WireViews<'_> {
             let top = (edge.from.node == edge.to.node)
                 .then(|| element_rects.get(&GraphElementId::Node(edge.from.node)))
                 .flatten()
-                .map(|node| node.y);
+                .map(|node| node.y());
             let middle = (siblings.len() - 1) as f32 / 2.0;
             let curve_at = |index: f32| match top {
                 Some(top) => WireCurve::looped(*start, *end, top, index * WIRE_FAN_STEP),
@@ -160,12 +155,12 @@ impl WireViews<'_> {
         if rows == 0 {
             return None;
         }
-        let rect = Rect {
-            x: curve.at(0.5)[0] - NODE_WIDTH / 2.0,
-            y: bottom + EDGE_PANEL_GAP,
-            width: NODE_WIDTH,
-            height: NODE_HEADER_HEIGHT + rows as f32 * PROPERTY_ROW_HEIGHT + 8.0,
-        };
+        let rect = acacia_core::engine::rect(
+            curve.at(0.5)[0] - NODE_WIDTH / 2.0,
+            bottom + EDGE_PANEL_GAP,
+            NODE_WIDTH,
+            NODE_HEADER_HEIGHT + rows as f32 * PROPERTY_ROW_HEIGHT + 8.0,
+        );
         let prop_start = properties.len();
         properties.extend(edge_property_rows(edge, rect, self.schema, self.variables));
         let declared = self.schema.and_then(|schema| schema.edge_kind(&edge.kind.key));

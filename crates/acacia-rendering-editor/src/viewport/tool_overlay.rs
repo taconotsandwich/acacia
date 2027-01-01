@@ -1,6 +1,7 @@
+use acacia_core::engine::ToScript;
 use std::f32::consts::TAU;
 
-use acacia_core::{Aabb3D, AssetId, Color, NodePose3D, Rect};
+use acacia_core::{AssetId, Color, NodePose3D, Vector3};
 use acacia_editor_host::world_view::{ToolHandleOverlayVisual, geometry::tool_shape_wireframe, view3d::WorldView3d};
 use acacia_editor_protocol::viewport::{
     GizmoMarkerShape as ProtocolMarkerShape, ToolHandle, ToolHandleKind, ToolShape, ToolView,
@@ -215,7 +216,11 @@ impl ViewportRenderer {
                     color,
                     overlay: false,
                 } => scoped.wire_box(
-                    NodePose3D::new(Vec3::from_array(center), rotation_or_identity(rotation), Vec3::ONE),
+                    NodePose3D::new(
+                        Vector3::from_array(center),
+                        rotation_or_identity(rotation).to_script(),
+                        Vector3::ONE,
+                    ),
                     Vec3::from_array(size),
                     color_of(color),
                 ),
@@ -234,9 +239,9 @@ impl ViewportRenderer {
                     overlay: false,
                 } => {
                     let mut posed = scoped.with_pose(NodePose3D::new(
-                        Vec3::from_array(center),
-                        rotation_or_identity(Some(rotation)),
-                        Vec3::ONE,
+                        Vector3::from_array(center),
+                        rotation_or_identity(Some(rotation)).to_script(),
+                        Vector3::ONE,
                     ));
                     posed.wire_sphere(Vec3::ZERO, radius, color_of(color));
                 }
@@ -326,7 +331,7 @@ impl ViewportRenderer {
                     ),
                     ToolHandleKind::Bounds2D { min, max, color } => draw_bounds_2d(
                         &mut gizmos,
-                        Rect::from_min_max(Vec2::from_array(min), Vec2::from_array(max)),
+                        acacia_core::engine::rect_between(Vec2::from_array(min), Vec2::from_array(max)),
                         color.map(color_of),
                         &camera,
                         &palette,
@@ -445,7 +450,7 @@ impl ViewportRenderer {
                     ),
                     ToolHandleKind::Bounds3D { min, max, color } => draw_bounds_3d(
                         &mut gizmos,
-                        Aabb3D::new(Vec3::from_array(min), Vec3::from_array(max)),
+                        acacia_core::engine::aabb3d(Vec3::from_array(min), Vec3::from_array(max)),
                         color.map(color_of),
                         &camera,
                         &palette,
@@ -503,7 +508,7 @@ fn line(marks: &mut OverlayMarks, from: Option<[f32; 2]>, to: Option<[f32; 2]>, 
 }
 
 fn color_of(rgba: [f32; 4]) -> Color {
-    Color::new(rgba[0], rgba[1], rgba[2], rgba[3])
+    acacia_core::engine::color(rgba[0], rgba[1], rgba[2], rgba[3])
 }
 
 fn rotation_or_identity(rotation: Option<[f32; 4]>) -> glam::Quat {

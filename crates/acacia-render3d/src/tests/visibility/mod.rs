@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 
 #[test]
 fn bitset_set_and_test() {
@@ -55,7 +57,7 @@ fn bitset_word_boundary_63_64() {
 
 #[test]
 fn bounding_sphere_identity_transform() {
-    let bounds = Aabb3D::new(Vec3::NEG_ONE, Vec3::ONE);
+    let bounds = Aabb3D::new(Vec3::NEG_ONE.to_script(), Vector3::ONE);
     let transform = WorldTransform3D::identity();
     let (center, radius) = bounding_sphere(&bounds, &transform);
     assert!((center - Vec3::ZERO).length() < 1e-5);
@@ -64,7 +66,7 @@ fn bounding_sphere_identity_transform() {
 
 #[test]
 fn bounding_sphere_scaled_transform() {
-    let bounds = Aabb3D::new(Vec3::NEG_ONE, Vec3::ONE);
+    let bounds = Aabb3D::new(Vec3::NEG_ONE.to_script(), Vector3::ONE);
     let transform =
         acacia_ecs::engine::world_transform_3d(glam::Vec3::ZERO, glam::Quat::IDENTITY, Vec3::new(2.0, 2.0, 2.0));
     let (_, radius) = bounding_sphere(&bounds, &transform);
@@ -73,7 +75,7 @@ fn bounding_sphere_scaled_transform() {
 
 #[test]
 fn bounding_sphere_translated_transform() {
-    let bounds = Aabb3D::new(Vec3::ZERO, Vec3::splat(2.0));
+    let bounds = Aabb3D::new(Vector3::ZERO, Vector3::splat(2.0));
     let transform =
         acacia_ecs::engine::world_transform_3d(Vec3::new(10.0, 0.0, 0.0), glam::Quat::IDENTITY, glam::Vec3::ONE);
     let (center, _) = bounding_sphere(&bounds, &transform);

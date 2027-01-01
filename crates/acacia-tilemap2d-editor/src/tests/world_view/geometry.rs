@@ -1,5 +1,6 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, RectInt};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{AssetId, RectInt, Vector2Int};
 use acacia_loader::Handle;
 use acacia_tilemap::engine::tilemap2d::new_tileset_2d;
 use acacia_tilemap::{TileCell2D, TilemapProjection};
@@ -41,7 +42,7 @@ fn layer(bounds: RectInt, projection: TilemapProjection) -> Tilemap2D {
 
 /// Cell bounds of a `size` grid whose min cell is cell `(0, 0)`.
 fn grid(size: UVec2) -> RectInt {
-    RectInt::new(IVec2::ZERO, size.as_ivec2())
+    RectInt::new(Vector2Int::ZERO, size.as_ivec2().to_script())
 }
 
 /// The world centre of `cell` with the tilemap at `origin`.
@@ -63,10 +64,10 @@ fn world_to_cell_round_trips_every_cell_centre_on_every_projection_and_stagger()
                     .with_stagger_index(index)
                     .with_hex_side_length(8);
                 for cell in tilemap.cell_bounds().cells() {
-                    let point = centre(origin, &tilemap, &tileset, ppu, cell);
+                    let point = centre(origin, &tilemap, &tileset, ppu, cell.to_glam());
                     assert_eq!(
                         world_to_cell(point, origin, &tilemap, &tileset, ppu),
-                        Some(cell),
+                        Some(cell).to_glam(),
                         "{projection:?} {axis:?} {index:?} centre of {cell}"
                     );
                 }
@@ -221,20 +222,20 @@ fn world_to_cell_resolves_signed_cells_of_bounds_below_cell_zero() {
     // Bounds whose min cell lies below cell (0, 0): every cell maps back to
     // its signed coordinate, and the cells just past either edge are outside.
     let origin = Vec2::new(0.4, -0.3);
-    let bounds = RectInt::new(IVec2::new(-3, -2), IVec2::new(4, 3));
+    let bounds = RectInt::new(Vector2Int::new(-3, -2), Vector2Int::new(4, 3));
     let tileset = tiles(UVec2::splat(16));
     let ppu = 16.0;
     for projection in PROJECTIONS {
         let tilemap = layer(bounds, projection).with_hex_side_length(8);
         for cell in bounds.cells() {
-            let point = centre(origin, &tilemap, &tileset, ppu, cell);
+            let point = centre(origin, &tilemap, &tileset, ppu, cell.to_glam());
             assert_eq!(
                 world_to_cell(point, origin, &tilemap, &tileset, ppu),
-                Some(cell),
+                Some(cell).to_glam(),
                 "{projection:?} centre of {cell}"
             );
         }
-        for outside in [bounds.max() - IVec2::Y, bounds.min() - IVec2::X] {
+        for outside in [bounds.max().to_glam() - IVec2::Y, bounds.min().to_glam() - IVec2::X] {
             let point = centre(origin, &tilemap, &tileset, ppu, outside);
             assert_eq!(
                 world_to_cell(point, origin, &tilemap, &tileset, ppu),

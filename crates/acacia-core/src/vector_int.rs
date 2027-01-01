@@ -1,5 +1,6 @@
 //! The integer vectors of grid coordinates.
 
+use core::fmt;
 use core::ops::{Add, AddAssign, Mul, Neg, Sub, SubAssign};
 
 use crate::tuple_serde::tuple_serde;
@@ -53,6 +54,18 @@ macro_rules! vector_int {
             /// The vector as floating-point components.
             pub const fn $to_float(self) -> $float {
                 $float { $($field: self.$field as f32),+ }
+            }
+        }
+
+        impl fmt::Display for $ty {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                let mut separator = concat!(stringify!($ty), "(");
+                for component in self.to_array() {
+                    f.write_str(separator)?;
+                    fmt::Display::fmt(&component, f)?;
+                    separator = ", ";
+                }
+                f.write_str(")")
             }
         }
 

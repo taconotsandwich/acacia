@@ -156,7 +156,7 @@ fn clockwise_outline_is_made_counterclockwise() {
     let mut outline = Vec::new();
 
     compute(&clockwise_square, 16, &mut outline);
-    assert!(!Geometry2D::is_polygon_clockwise(&outline));
+    assert!(!Geometry2D::is_polygon_clockwise(script_slice(&outline)));
     let square = [[0.0, 0.0], [4.0, 0.0], [4.0, 4.0], [0.0, 4.0]];
     assert_eq!(outline, square.map(Vec2::from).to_vec());
 
@@ -165,9 +165,9 @@ fn clockwise_outline_is_made_counterclockwise() {
     let blob = clockwise_blob();
     let mut raw = Vec::new();
     flatten(&blob, 8, &mut raw);
-    assert!(Geometry2D::is_polygon_clockwise(&raw));
+    assert!(Geometry2D::is_polygon_clockwise(script_slice(&raw)));
     compute(&blob, 8, &mut outline);
-    assert!(!Geometry2D::is_polygon_clockwise(&outline));
+    assert!(!Geometry2D::is_polygon_clockwise(script_slice(&outline)));
     let mut expected = vec![raw[0]];
     expected.extend(raw[1..].iter().rev());
     assert_outline(&outline, &expected);

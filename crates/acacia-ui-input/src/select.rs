@@ -127,7 +127,7 @@ fn open_native(
     };
     let Some(position) = window_position_from_canvas(
         state,
-        [rect.x, rect.y + rect.height],
+        [rect.x(), rect.y() + rect.height()],
         &host.context.window_sizes,
         host.context.authoring_preview.as_ref(),
         host.runtime_viewport,

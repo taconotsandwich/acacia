@@ -19,13 +19,13 @@
 //! prepared frame each graph execute.
 
 use acacia_app::SortLayer;
-use acacia_core::Rect;
+use acacia_core::engine::ToGlam;
 use std::{
     collections::{HashMap, HashSet},
     sync::Arc,
 };
 
-use acacia_core::{AssetId, Entity, FilterMode, Resource, TypedComponentTypeId};
+use acacia_core::{AssetId, Entity, FilterMode, Rect, Resource, TypedComponentTypeId};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::World;
 use acacia_gpu::GpuTextureId;
@@ -492,8 +492,8 @@ pub fn build_tile_geom_table(tileset: &Tileset2D, tile_world_size: Vec2) -> Vec<
                 return [0.0; 4];
             }
             let size_px = t.sprite_rect.max() - t.sprite_rect.min();
-            let world_size = size_px * scale;
-            let anchor_off = t.anchor.unwrap_or(size_px * 0.5) * scale;
+            let world_size = size_px.to_glam() * scale;
+            let anchor_off = t.anchor.unwrap_or((size_px * 0.5).to_glam()) * scale;
             [anchor_off.x, anchor_off.y, world_size.x, world_size.y]
         })
         .collect()
@@ -537,9 +537,10 @@ fn tilemap_visible_range_with_overhang(
     // cell can be off-screen while its quad is visible. Inflate the cull
     // viewport by the tileset's worst-case overhang before deriving the
     // tile range the draw covers.
-    let cull_viewport = Rect::from_min_max(viewport.min() - overhang, viewport.max() + overhang);
+    let cull_viewport =
+        acacia_core::engine::rect_between(viewport.min().to_glam() - overhang, viewport.max().to_glam() + overhang);
     let origin = cell_bounds_origin(tilemap, world_origin, layout);
-    let grid_size = tilemap.cell_bounds().size().as_uvec2();
+    let grid_size = tilemap.cell_bounds().size().to_glam().as_uvec2();
     let tile_world_size = layout.size();
     match layout.kind() {
         GridKind::Square => visible_tile_range(origin, tile_world_size, grid_size, cull_viewport),
@@ -567,8 +568,8 @@ fn cell_bounds_origin(tilemap: &Tilemap2D, world_origin: Vec2, layout: &GridLayo
     let min = tilemap.cell_bounds().min();
     world_origin
         + match layout.stagger() {
-            Some(stagger) => layout.line_start(stagger, min).0,
-            None => layout.offset(min),
+            Some(stagger) => layout.line_start(stagger, min.to_glam()).0,
+            None => layout.offset(min.to_glam()),
         }
 }
 
@@ -581,7 +582,7 @@ fn stagger_bits(tilemap: &Tilemap2D, layout: &GridLayout) -> u32 {
     if stagger.axis == TilemapStaggerAxis::X {
         bits |= TilemapInfo::STAGGER_AXIS_X;
     }
-    if stagger.shifts(stagger.line(tilemap.cell_bounds().min())) {
+    if stagger.shifts(stagger.line(tilemap.cell_bounds().min().to_glam())) {
         bits |= TilemapInfo::STAGGER_FIRST_SHIFTED;
     }
     bits

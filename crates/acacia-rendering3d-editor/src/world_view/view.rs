@@ -1,6 +1,7 @@
 //! The editor's 3D view: the editor camera's `Camera3D`, the overlays it
 //! draws, and the meshes, cameras and lights of the authored world it reads.
 
+use acacia_core::engine::ToGlam;
 use std::cell::RefCell;
 use std::collections::HashSet;
 
@@ -149,7 +150,7 @@ impl WorldView3d for Editor3dView {
         let runtime_meshes = world.get_resource::<acacia_render3d::RuntimeMeshRegistry>();
         let mesh = acacia_render3d::engine::mesh_filter_resolve_mesh(&filter, runtime_meshes.as_deref())?;
         let bounds = mesh.bounds();
-        Some((bounds.min, bounds.max))
+        Some((bounds.min().to_glam(), bounds.max().to_glam()))
     }
 
     fn mesh_triangles(&self, world: &World, entity: Entity) -> Vec<[Vec3; 3]> {

@@ -9,12 +9,11 @@ use crate::shadow::ShadowBias;
 impl SpotLight3D {
     /// The color, encoded in sRGB; alpha reads 1.
     pub fn color(&self) -> Color {
-        Color::new(self.color.x, self.color.y, self.color.z, 1.0)
+        acacia_core::engine::color(self.color.x, self.color.y, self.color.z, 1.0)
     }
 
     /// Set the color; its alpha is ignored. Refuses a channel outside 0 to 1.
     pub fn set_color(&mut self, color: Color) -> Result<(), Light3DError> {
-        let color = engine::check_set_spot_light_3d_color(self, color)?;
         engine::apply_set_spot_light_3d_color(self, color);
         Ok(())
     }

@@ -3,7 +3,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use acacia_app::{App, FrameExecution};
-use acacia_core::{Asset, AssetId, AssetRef, BoundsInt, ComponentTypeId, Entity, PackCompression};
+use acacia_core::{Asset, AssetId, AssetRef, BoundsInt, ComponentTypeId, Entity, PackCompression, Vector3Int};
 use acacia_ecs::ChangeReader;
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
@@ -264,7 +264,7 @@ fn every_way_to_change_cells_reaches_the_instances() {
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
     assert!(instance_roots(&app.world, tilemap).is_empty());
 
-    let area = BoundsInt::new(IVec3::ZERO, IVec3::new(2, 1, 2));
+    let area = BoundsInt::new(Vector3Int::ZERO, Vector3Int::new(2, 1, 2));
     edit(&mut app.world, tilemap, |tilemap| {
         tilemap.box_fill(area, cell_of(0)).unwrap()
     });
@@ -272,7 +272,7 @@ fn every_way_to_change_cells_reaches_the_instances() {
     assert_eq!(instance_roots(&app.world, tilemap).len(), 4, "box_fill");
 
     edit(&mut app.world, tilemap, |tilemap| {
-        tilemap.resize_bounds(BoundsInt::new(IVec3::ZERO, IVec3::new(1, 1, 2)))
+        tilemap.resize_bounds(BoundsInt::new(Vector3Int::ZERO, Vector3Int::new(1, 1, 2)))
     });
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
     assert_eq!(instance_roots(&app.world, tilemap).len(), 2, "resize_bounds");

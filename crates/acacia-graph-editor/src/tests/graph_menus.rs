@@ -189,7 +189,7 @@ fn graph_context_action_uses_the_original_hit_after_selection_changes() {
     let (kind, _) = state.open_context(
         &mut session,
         &DockWindow::Main,
-        [rect.x + rect.width / 2.0, rect.y + 10.0],
+        [rect.x() + rect.width() / 2.0, rect.y() + 10.0],
     );
     assert_eq!(kind, "node");
     session.graphs_mut().select_graph_elements(Vec::new(), false);

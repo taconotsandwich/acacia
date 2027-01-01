@@ -1,11 +1,12 @@
 use super::*;
 use crate::render_coordinator::VisibleRenderers;
 use crate::test_support::world_view::TestWorldView;
+use acacia_core::Vector3;
 
 #[test]
 fn a_gizmo_drag_update_gives_the_dragged_pose_and_the_active_node() {
     let pose = NodePose3D {
-        position: glam::Vec3::new(1.0, 2.0, 3.0),
+        position: Vector3::new(1.0, 2.0, 3.0),
         ..NodePose3D::IDENTITY
     };
     let mut viewport = TestWorldView::new(1, 1);

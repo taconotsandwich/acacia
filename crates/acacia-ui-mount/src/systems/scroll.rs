@@ -562,7 +562,7 @@ fn box_of(view: ScrollView<'_, '_>, node: Entity) -> Option<[f32; 4]> {
         .inline_layout
         .node_box(node)
         .or_else(|| view.dom.taffy_node(node).map(|taffy| view.layout_tree.layout(taffy)))?;
-    Some([layout.x, layout.y, layout.width, layout.height])
+    Some([layout.x(), layout.y(), layout.width(), layout.height()])
 }
 
 /// Where `node` sits inside the content of `container`, as

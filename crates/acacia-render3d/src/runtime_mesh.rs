@@ -300,13 +300,6 @@ fn build_runtime_mesh(data: &MeshData<'_>) -> Result<Mesh, RuntimeMeshError> {
     if data.uvs.iter().any(|uv| !uv.is_finite()) {
         return Err(RuntimeMeshError::NonFiniteVertexData { channel: "uvs" });
     }
-    if data
-        .colors
-        .iter()
-        .any(|c| !c.r.is_finite() || !c.g.is_finite() || !c.b.is_finite() || !c.a.is_finite())
-    {
-        return Err(RuntimeMeshError::NonFiniteVertexData { channel: "colors" });
-    }
     if data.tangents.iter().any(|t| !t.is_finite()) {
         return Err(RuntimeMeshError::NonFiniteVertexData { channel: "tangents" });
     }

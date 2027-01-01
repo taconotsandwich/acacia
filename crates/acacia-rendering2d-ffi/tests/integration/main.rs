@@ -10,8 +10,7 @@
 use std::path::Path;
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::AssetId;
-use acacia_core::Color;
+use acacia_core::{AssetId, Color};
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_render2d::sprite_asset::Sprite;
@@ -52,12 +51,7 @@ fn sprite_of(entity: FfiEntity) -> Result<[u8; 16], StatusCode> {
 
 /// The colour `get_color` writes, or the status it fails with.
 fn color_of(entity: FfiEntity) -> Result<Color, StatusCode> {
-    let mut out = Color {
-        r: -1.0,
-        g: -1.0,
-        b: -1.0,
-        a: -1.0,
-    };
+    let mut out = Color::CLEAR;
     match acacia_sprite_renderer_get_color(entity, Out::from(&mut out)) {
         StatusCode::Ok => Ok(out),
         status => Err(status),

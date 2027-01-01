@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use acacia_core::{AssetId, FilterMode, Rect, TextureColorSpace, TextureWrapMode};
 #[cfg(feature = "render")]
-use acacia_core::{ClockId, Color, Entity, TextureRef};
+use acacia_core::{ClockId, Entity, TextureRef};
 #[cfg(feature = "render")]
 use acacia_gpu::GpuTextureId;
 #[cfg(feature = "render")]
@@ -409,27 +409,9 @@ pub fn effective_sprite_size_world(renderer: &SpriteRenderer, sprite: &Sprite) -
     crate::sprite_patches::effective_sprite_size_world(renderer, sprite)
 }
 
-/// Validation failure for a [`SpriteRenderer`] color or fill write.
-#[cfg(feature = "render")]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("sprite {0} channels must be finite and in range 0..1")]
-pub struct SpriteColorOutOfRange(pub &'static str);
-
 #[cfg(feature = "render")]
 pub const fn camera_2d_zoom_offset() -> usize {
     core::mem::offset_of!(Camera2D, zoom)
-}
-
-#[cfg(feature = "render")]
-pub fn check_sprite_color(color: Color, name: &'static str) -> Result<Color, SpriteColorOutOfRange> {
-    if [color.r, color.g, color.b, color.a]
-        .iter()
-        .all(|channel| channel.is_finite() && (0.0..=1.0).contains(channel))
-    {
-        Ok(color)
-    } else {
-        Err(SpriteColorOutOfRange(name))
-    }
 }
 
 #[cfg(feature = "render")]

@@ -1,7 +1,7 @@
 //! The editor camera's pose and projection, as `Camera3D` draws them.
 
 use acacia_core::Rect;
-use acacia_core::engine::VIEW_2D_DEPTH;
+use acacia_core::engine::{ToGlam, VIEW_2D_DEPTH};
 use acacia_ecs::WorldTransform3D;
 use acacia_editor_host::world_view::view3d::ViewPose;
 use acacia_render3d::{Camera3D, CameraLens, ProjectionType};
@@ -56,7 +56,7 @@ pub fn orthographic_view_of(rect: Rect) -> (WorldTransform3D, ProjectionType, Ca
     let center = (rect.min() + rect.max()) * 0.5;
     let half = (rect.max() - rect.min()) * 0.5;
     let transform = acacia_ecs::engine::world_transform_3d(
-        center.extend(VIEW_2D_DEPTH),
+        center.to_glam().extend(VIEW_2D_DEPTH),
         Quat::from_xyzw(0.0, 1.0, 0.0, 0.0),
         Vec3::ONE,
     );

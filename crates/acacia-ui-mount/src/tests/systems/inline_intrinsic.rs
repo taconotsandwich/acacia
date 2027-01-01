@@ -46,7 +46,7 @@ fn hidden_inline_span_does_not_take_space_but_visibility_hidden_does() {
     let state = canvas(&world, entity);
     let width = |selector| {
         let node = node_index(&world, entity, selector);
-        state.layout_rect(&world, node).unwrap().width
+        state.layout_rect(&world, node).unwrap().width()
     };
     assert_close(width("#actual"), width("#expected"), "hidden span width");
     assert!(width("#retained") > width("#expected"));
@@ -71,21 +71,21 @@ fn intrinsic_inline_text_sizes_and_centers_its_flex_item() {
         let state = canvas(&world, entity);
         let title_box = state.layout_rect(&world, title).unwrap();
         assert!(
-            title_box.width > 50.0,
+            title_box.width() > 50.0,
             "text must contribute intrinsic width: {title_box:?}"
         );
-        assert_close(title_box.x + title_box.width * 0.5, 640.0, "title center");
+        assert_close(title_box.x() + title_box.width() * 0.5, 640.0, "title center");
         let button_box = state.layout_rect(&world, button).unwrap();
         let text = UIWorldViews::new(&world).tree(&state).children(button)[0];
         let text_box = state.layout_rect(&world, text).unwrap();
         assert_close(
-            text_box.x + text_box.width * 0.5,
-            button_box.x + button_box.width * 0.5,
+            text_box.x() + text_box.width() * 0.5,
+            button_box.x() + button_box.width() * 0.5,
             "button text center",
         );
         assert_close(
-            text_box.y + text_box.height * 0.5,
-            button_box.y + button_box.height * 0.5,
+            text_box.y() + text_box.height() * 0.5,
+            button_box.y() + button_box.height() * 0.5,
             "button text middle",
         );
     }
@@ -98,14 +98,14 @@ fn intrinsic_inline_text_sizes_and_centers_its_flex_item() {
     let state = canvas(&world, entity);
     let title_box = state.layout_rect(&world, title).unwrap();
     assert_close(
-        title_box.x + title_box.width * 0.5,
+        title_box.x() + title_box.width() * 0.5,
         640.0,
         "changed title center",
     );
     let text = UIWorldViews::new(&world).tree(&state).children(title)[0];
-    let text_width = state.layout_rect(&world, text).unwrap().width;
+    let text_width = state.layout_rect(&world, text).unwrap().width();
     assert!(
-        title_box.width >= text_width && title_box.width - text_width < 1.0,
+        title_box.width() >= text_width && title_box.width() - text_width < 1.0,
         "intrinsic width rounds outward to a pixel"
     );
 }
@@ -131,8 +131,8 @@ fn intrinsic_inline_text_preserves_block_alignment_and_constrained_wrapping() {
     let block_text = view.children(block)[0];
     let rect = state.layout_rect(&world, block_text).unwrap();
     assert_close(
-        rect.x + rect.width * 0.5,
-        state.layout_rect(&world, block).unwrap().x + 90.0,
+        rect.x() + rect.width() * 0.5,
+        state.layout_rect(&world, block).unwrap().x() + 90.0,
         "block text center",
     );
     let wrapped_text = view.children(wrapped)[0];
@@ -147,7 +147,7 @@ fn intrinsic_inline_text_preserves_block_alignment_and_constrained_wrapping() {
         shaped.width
     );
     assert_close(
-        state.layout_rect(&world, wrapped).unwrap().height,
+        state.layout_rect(&world, wrapped).unwrap().height(),
         shaped.height,
         "wrapped intrinsic height",
     );
@@ -178,8 +178,8 @@ fn intrinsic_inline_text_stretches_across_column_flex_content() {
         let owner_rect = state.layout_rect(&world, owner).unwrap();
         let text_rect = state.layout_rect(&world, text).unwrap();
         assert_close(
-            text_rect.x + text_rect.width * fraction,
-            owner_rect.x + owner_rect.width * fraction,
+            text_rect.x() + text_rect.width() * fraction,
+            owner_rect.x() + owner_rect.width() * fraction,
             selector,
         );
     }
@@ -213,11 +213,11 @@ fn intrinsic_inline_text_keeps_explicit_column_item_alignment() {
             !state.inline_layout.contexts.contains_key(&owner),
             "flex container must not establish an inline formatting context"
         );
-        assert!(text_rect.width < owner_rect.width * 0.75);
+        assert!(text_rect.width() < owner_rect.width() * 0.75);
         // The intrinsic box rounds outward, so alignment inside it can move
         // the glyph edge by less than one pixel.
-        let actual = text_rect.x + text_rect.width * fraction;
-        let expected = owner_rect.x + owner_rect.width * fraction;
+        let actual = text_rect.x() + text_rect.width() * fraction;
+        let expected = owner_rect.x() + owner_rect.width() * fraction;
         assert!(
             (actual - expected).abs() < 1.0,
             "{selector}: {actual} != {expected}"
@@ -249,8 +249,8 @@ fn intrinsic_inline_text_aligns_within_its_grid_track() {
         let owner_rect = state.layout_rect(&world, owner).unwrap();
         let text_rect = state.layout_rect(&world, text).unwrap();
         assert_close(
-            text_rect.x + text_rect.width * fraction,
-            owner_rect.x + 120.0 * fraction,
+            text_rect.x() + text_rect.width() * fraction,
+            owner_rect.x() + 120.0 * fraction,
             selector,
         );
     }
@@ -287,12 +287,12 @@ fn intrinsic_inline_text_sizes_auto_width_column_and_grid_owners() {
             let text = view.children(owner)[0];
             let owner_rect = state.layout_rect(&world, owner).unwrap();
             let text_rect = state.layout_rect(&world, text).unwrap();
-            assert!(text_rect.width > 20.0);
+            assert!(text_rect.width() > 20.0);
             assert!(
-                owner_rect.width >= text_rect.width && owner_rect.width - text_rect.width < 1.0,
+                owner_rect.width() >= text_rect.width() && owner_rect.width() - text_rect.width() < 1.0,
                 "{selector} updated={updated}: owner={owner_rect:?}, text={text_rect:?}"
             );
-            assert_close(owner_rect.x + owner_rect.width * 0.5, 320.0, selector);
+            assert_close(owner_rect.x() + owner_rect.width() * 0.5, 320.0, selector);
         }
     }
 }
@@ -331,7 +331,7 @@ fn shrink_to_fit_blocks_with_text_are_as_wide_as_the_text() {
     let state = canvas(&world, entity);
     let width = |selector| {
         let node = node_index(&world, entity, selector);
-        state.layout_rect(&world, node).unwrap().width
+        state.layout_rect(&world, node).unwrap().width()
     };
     let text = width("#reference");
     assert!(text > 50.0 && text < 400.0, "the text has a width of its own: {text}");

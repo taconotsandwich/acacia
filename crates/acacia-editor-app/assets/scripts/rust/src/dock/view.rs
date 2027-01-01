@@ -317,9 +317,9 @@ impl DockView {
                 let rect = &splitter.rect;
                 let hit = acacia_editor_theme::SPLITTER_HIT_SIZE;
                 let bounds = if splitter.vertical {
-                    [rect.x - (hit - rect.width) / 2.0, rect.y, hit, rect.height]
+                    [rect.x() - (hit - rect.width()) / 2.0, rect.y(), hit, rect.height()]
                 } else {
-                    [rect.x, rect.y - (hit - rect.height) / 2.0, rect.width, hit]
+                    [rect.x(), rect.y() - (hit - rect.height()) / 2.0, rect.width(), hit]
                 };
                 row_rect(
                     UICollectionRow::new(index.to_string())

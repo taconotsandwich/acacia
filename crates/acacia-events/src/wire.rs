@@ -293,7 +293,7 @@ pub fn encode_value(value: &Value, writer: &mut ArenaWriter<'_>) -> bool {
             writer.write_f32(q.x) && writer.write_f32(q.y) && writer.write_f32(q.z) && writer.write_f32(q.w)
         }
         Value::Color(c) => {
-            writer.write_f32(c.r) && writer.write_f32(c.g) && writer.write_f32(c.b) && writer.write_f32(c.a)
+            writer.write_f32(c.r()) && writer.write_f32(c.g()) && writer.write_f32(c.b()) && writer.write_f32(c.a())
         }
         Value::Length(len) => {
             let unit = match len.unit {
@@ -338,12 +338,12 @@ pub fn decode_value(reader: &mut ArenaReader<'_>) -> Option<Value> {
             reader.read_f32()?,
             reader.read_f32()?,
         )),
-        ValueShape::Color => Value::Color(Color::new(
+        ValueShape::Color => Value::Color(Color::try_new(
             reader.read_f32()?,
             reader.read_f32()?,
             reader.read_f32()?,
             reader.read_f32()?,
-        )),
+        )?),
         ValueShape::Length => {
             let value = reader.read_f32()?;
             let unit = match reader.read_u8()? {

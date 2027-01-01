@@ -33,8 +33,8 @@ fn mixed_block_and_inline_children_split_into_anonymous_block_runs() {
         let ra = rect_of(&world, &state, a);
         let rm = rect_of(&world, &state, mid);
         let rb = rect_of(&world, &state, b);
-        assert!(rm.y >= ra.y + ra.height + 9.0, "a={ra:?} mid={rm:?}");
-        assert!(rb.y >= rm.y + rm.height + 9.0, "mid={rm:?} b={rb:?}");
+        assert!(rm.y() >= ra.y() + ra.height() + 9.0, "a={ra:?} mid={rm:?}");
+        assert!(rb.y() >= rm.y() + rm.height() + 9.0, "mid={rm:?} b={rb:?}");
     }
 
     // Changing `#mid` to `inline` collapses `#p` back into a single continuous inline context.
@@ -48,7 +48,7 @@ fn mixed_block_and_inline_children_split_into_anonymous_block_runs() {
         assert!(!state.inline_layout.splits.contains_key(&p));
         let ra = rect_of(&world, &state, a);
         let rb = rect_of(&world, &state, b);
-        assert_close(ra.y, rb.y, "inline runs re-merged onto same line");
+        assert_close(ra.y(), rb.y(), "inline runs re-merged onto same line");
     }
 
     // Switching `#mid` back to `block` splits `#p` again.
@@ -63,8 +63,8 @@ fn mixed_block_and_inline_children_split_into_anonymous_block_runs() {
         let ra = rect_of(&world, &state, a);
         let rm = rect_of(&world, &state, mid);
         let rb = rect_of(&world, &state, b);
-        assert!(rm.y >= ra.y + ra.height + 9.0, "re-split a={ra:?} mid={rm:?}");
-        assert!(rb.y >= rm.y + rm.height + 9.0, "re-split mid={rm:?} b={rb:?}");
+        assert!(rm.y() >= ra.y() + ra.height() + 9.0, "re-split a={ra:?} mid={rm:?}");
+        assert!(rb.y() >= rm.y() + rm.height() + 9.0, "re-split mid={rm:?} b={rb:?}");
     }
 }
 
@@ -99,16 +99,16 @@ fn out_of_flow_element_and_floats_interact_cleanly_with_inline_runs() {
     assert!(!state.inline_layout.splits.contains_key(&oof_host));
     let r_lead = rect_of(lead);
     let r_tail = rect_of(tail);
-    assert_close(r_lead.y, r_tail.y, "out-of-flow child does not split inline flow");
-    assert!(r_tail.x > r_lead.x);
+    assert_close(r_lead.y(), r_tail.y(), "out-of-flow child does not split inline flow");
+    assert!(r_tail.x() > r_lead.x());
 
     let r_flt = rect_of(flt);
     let r_beside = rect_of(beside);
     let r_cleared = rect_of(cleared);
-    assert_close(r_flt.width, 60.0, "float width");
-    assert!(r_beside.x >= 60.0 - 0.5, "inline run avoids float: beside={r_beside:?}");
-    assert!(r_beside.y < r_flt.y + r_flt.height, "beside shares row with float");
-    assert!(r_cleared.y >= r_flt.y + r_flt.height - 0.5, "cleared moves below float");
+    assert_close(r_flt.width(), 60.0, "float width");
+    assert!(r_beside.x() >= 60.0 - 0.5, "inline run avoids float: beside={r_beside:?}");
+    assert!(r_beside.y() < r_flt.y() + r_flt.height(), "beside shares row with float");
+    assert!(r_cleared.y() >= r_flt.y() + r_flt.height() - 0.5, "cleared moves below float");
 }
 
 #[test]
@@ -126,20 +126,20 @@ fn css21_9_5_only_the_lines_beside_a_float_are_shortened() {
     let host = node_index(&world, entity, "#host");
     let text = node_index(&world, entity, "#text");
     let state = canvas(&world, entity);
-    let host_x = state.layout_rect(&world, host).unwrap().x;
+    let host_x = state.layout_rect(&world, host).unwrap().x();
     let lines = state.inline_layout.fragments(text);
     assert!(lines.len() >= 4, "the text wraps onto at least four lines: {lines:?}");
     // The float is 30px tall: it reaches the first line (0..20) and the
     // second (20..40), and no line after them.
     for line in &lines[..2] {
-        assert!(line.x - host_x >= 60.0 - 0.5, "a line beside the float starts past it: {lines:?}");
-        assert!(line.x - host_x + line.width <= 200.5, "and ends inside the host: {lines:?}");
+        assert!(line.x() - host_x >= 60.0 - 0.5, "a line beside the float starts past it: {lines:?}");
+        assert!(line.x() - host_x + line.width() <= 200.5, "and ends inside the host: {lines:?}");
     }
     for line in &lines[2..] {
-        assert!(line.x - host_x <= 0.5, "a line below the float starts at the host's edge: {lines:?}");
+        assert!(line.x() - host_x <= 0.5, "a line below the float starts at the host's edge: {lines:?}");
     }
     assert!(
-        lines[2].width > 140.5,
+        lines[2].width() > 140.5,
         "a line below the float is broken at the host's full width: {lines:?}"
     );
 }

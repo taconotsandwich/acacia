@@ -1,4 +1,5 @@
-use acacia_core::RectInt;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{RectInt, Vector2Int};
 use acacia_editor::host::package_routes::LiveRouteServices;
 use acacia_editor::host::route_args::string_arg;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
@@ -164,7 +165,7 @@ fn execute(project_path: &str, services: Option<&dyn LiveRouteServices>, text: &
                 Vec::new()
             } else if area.cell_count() <= MAX_DETAILED_PREVIEW_CELLS {
                 area.cells()
-                    .map(|cell| outline_array(&layout, cell))
+                    .map(|cell| outline_array(&layout, cell.to_glam()))
                     .collect::<Vec<_>>()
             } else {
                 vec![bounding_polygon_for_rect(&layout, area)]
@@ -218,7 +219,7 @@ fn execute_tile_data(project_path: &str, bytes: Option<String>, operation: Opera
             let next = if value.is_empty() {
                 current
             } else {
-                current.encapsulate(cell).ok_or_else(bounds_limit_error)?
+                current.encapsulate(cell.to_script()).ok_or_else(bounds_limit_error)?
             };
             ensure_bounds_growth_within_limit(current, next)?;
             data.set_tile(cell, value).map_err(|error| error.to_string())?;
@@ -266,7 +267,7 @@ fn execute_tile_data(project_path: &str, bytes: Option<String>, operation: Opera
             let current = data.cell_bounds();
             let mut grown = current;
             for &cell in &coords {
-                grown = grown.encapsulate(cell).ok_or_else(bounds_limit_error)?;
+                grown = grown.encapsulate(cell.to_script()).ok_or_else(bounds_limit_error)?;
             }
             ensure_bounds_growth_within_limit(current, grown)?;
             acacia_tilemap::engine::tilemap2d::apply_auto_tiles_2d(
@@ -339,7 +340,7 @@ fn apply_batch(data: &mut TileData2D, edits: Vec<CellEdit2D>) -> Result<(), Stri
         let cell = IVec2::new(x, y);
         let value = tile_value(tile, flips, tint)?;
         if !value.is_empty() {
-            grown = grown.encapsulate(cell).ok_or_else(bounds_limit_error)?;
+            grown = grown.encapsulate(cell.to_script()).ok_or_else(bounds_limit_error)?;
         }
         decoded.push((cell, value));
     }
@@ -359,25 +360,28 @@ fn fill_rect(data: &mut TileData2D, area: RectInt, value: TileCell2D) -> Result<
     if value.is_empty() {
         let overlap = current.intersect(area);
         for cell in overlap.cells() {
-            data.set_tile(cell, value).map_err(|error| error.to_string())?;
+            data.set_tile(cell.to_glam(), value)
+                .map_err(|error| error.to_string())?;
         }
         return Ok(());
     }
-    let last = area.max() - IVec2::ONE;
+    let last = area.max().to_glam() - IVec2::ONE;
     let grown = current
         .encapsulate(area.min())
-        .and_then(|bounds| bounds.encapsulate(last))
+        .and_then(|bounds| bounds.encapsulate(last.to_script()))
         .ok_or_else(bounds_limit_error)?;
     ensure_bounds_growth_within_limit(current, grown)?;
     data.resize_bounds(grown).map_err(|error| error.to_string())?;
     for cell in area.cells() {
-        data.set_tile(cell, value).map_err(|error| error.to_string())?;
+        data.set_tile(cell.to_glam(), value)
+            .map_err(|error| error.to_string())?;
     }
     Ok(())
 }
 
 fn rect(position: [i32; 2], size: [i32; 2]) -> Result<RectInt, String> {
-    RectInt::try_new(IVec2::from(position), IVec2::from(size)).ok_or_else(|| "Cell bounds are not representable".into())
+    RectInt::try_new(IVec2::from(position).to_script(), IVec2::from(size).to_script())
+        .ok_or_else(|| "Cell bounds are not representable".into())
 }
 
 fn tile_value(tile: i32, flips: u8, tint: u8) -> Result<TileCell2D, String> {
@@ -458,26 +462,31 @@ fn outline_array(layout: &GridLayout, cell: IVec2) -> Vec<[f32; 2]> {
 
 fn bounding_polygon_for_rect(layout: &GridLayout, area: RectInt) -> Vec<[f32; 2]> {
     let min = area.min();
-    let max = area.max() - IVec2::ONE;
-    let mut samples = vec![min, IVec2::new(max.x, min.y), IVec2::new(min.x, max.y), max];
+    let max = area.max().to_glam() - IVec2::ONE;
+    let mut samples = vec![
+        min,
+        Vector2Int::new(max.x, min.y),
+        Vector2Int::new(min.x, max.y),
+        max.to_script(),
+    ];
     if let Some(stagger) = layout.stagger() {
         match stagger.axis {
             TilemapStaggerAxis::Y if max.y > min.y => {
-                samples.push(IVec2::new(min.x, min.y + 1));
-                samples.push(IVec2::new(max.x, min.y + 1));
-                samples.push(IVec2::new(min.x, max.y - 1));
-                samples.push(IVec2::new(max.x, max.y - 1));
+                samples.push(Vector2Int::new(min.x, min.y + 1));
+                samples.push(Vector2Int::new(max.x, min.y + 1));
+                samples.push(Vector2Int::new(min.x, max.y - 1));
+                samples.push(Vector2Int::new(max.x, max.y - 1));
             }
             TilemapStaggerAxis::X if max.x > min.x => {
-                samples.push(IVec2::new(min.x + 1, min.y));
-                samples.push(IVec2::new(min.x + 1, max.y));
-                samples.push(IVec2::new(max.x - 1, min.y));
-                samples.push(IVec2::new(max.x - 1, max.y));
+                samples.push(Vector2Int::new(min.x + 1, min.y));
+                samples.push(Vector2Int::new(min.x + 1, max.y));
+                samples.push(Vector2Int::new(max.x - 1, min.y));
+                samples.push(Vector2Int::new(max.x - 1, max.y));
             }
             _ => {}
         }
     }
-    polygon_aabb(layout, samples.into_iter())
+    polygon_aabb(layout, samples.into_iter().map(|cell| cell.to_glam()))
 }
 
 fn bounding_polygon_for_cells(layout: &GridLayout, cells: &[[i32; 2]]) -> Vec<[f32; 2]> {
@@ -491,7 +500,7 @@ fn bounding_polygon_for_cells(layout: &GridLayout, cells: &[[i32; 2]]) -> Vec<[f
         min = min.min(cell);
         max = max.max(cell);
     }
-    if let Some(area) = RectInt::from_min_max(min, max.saturating_add(IVec2::ONE)) {
+    if let Some(area) = RectInt::try_from_min_max(min.to_script(), max.saturating_add(IVec2::ONE).to_script()) {
         return bounding_polygon_for_rect(layout, area);
     }
     polygon_aabb(

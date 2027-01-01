@@ -1,6 +1,7 @@
 //! The floating-point vectors, the twins of `System.Numerics`' `Vector2`,
 //! `Vector3` and `Vector4`.
 
+use core::fmt;
 use core::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 
 use crate::tuple_serde::tuple_serde;
@@ -102,6 +103,18 @@ macro_rules! vector {
             /// The square root of each component.
             pub fn square_root(self) -> Self {
                 Self { $($field: libm::sqrtf(self.$field)),+ }
+            }
+        }
+
+        impl fmt::Display for $ty {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                let mut separator = "<";
+                for component in self.to_array() {
+                    f.write_str(separator)?;
+                    fmt::Display::fmt(&component, f)?;
+                    separator = ", ";
+                }
+                f.write_str(">")
             }
         }
 

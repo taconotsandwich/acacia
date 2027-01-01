@@ -68,12 +68,7 @@ where
     F: Fn(&str) -> Option<[f32; 2]>,
 {
     let mut layout = Layout::default();
-    let origin = Rect {
-        x: 0.0,
-        y: 0.0,
-        width: area.w.max(0.0),
-        height: area.h.max(0.0),
-    };
+    let origin = acacia_core::engine::rect(0.0, 0.0, area.w.max(0.0), area.h.max(0.0));
     let mut path = Vec::new();
     solve_node(&tree.root, origin, &mut path, &mut layout, &panel_min_size);
     layout
@@ -188,7 +183,7 @@ where
                 return;
             }
             let horizontal = *orientation == Orientation::Horizontal;
-            let extent = if horizontal { rect.width } else { rect.height };
+            let extent = if horizontal { rect.width() } else { rect.height() };
             let gutters = children.len().saturating_sub(1) as f32 * SPLITTER_THICKNESS;
             let available = (extent - gutters).max(0.0);
             let weights: Vec<f32> = children.iter().map(|child| child.weight).collect();
@@ -198,22 +193,12 @@ where
                 .collect();
             let sizes = distribute_sizes(available, &weights, &mins);
 
-            let mut cursor = if horizontal { rect.x } else { rect.y };
+            let mut cursor = if horizontal { rect.x() } else { rect.y() };
             for (index, (child, size)) in children.iter().zip(sizes).enumerate() {
                 let child_rect = if horizontal {
-                    Rect {
-                        x: cursor,
-                        y: rect.y,
-                        width: size,
-                        height: rect.height,
-                    }
+                    acacia_core::engine::rect(cursor, rect.y(), size, rect.height())
                 } else {
-                    Rect {
-                        x: rect.x,
-                        y: cursor,
-                        width: rect.width,
-                        height: size,
-                    }
+                    acacia_core::engine::rect(rect.x(), cursor, rect.width(), size)
                 };
 
                 path.push(index);
@@ -225,26 +210,16 @@ where
                 // Emit a gutter after every child except the last.
                 if index + 1 < children.len() {
                     let gutter_rect = if horizontal {
-                        Rect {
-                            x: cursor,
-                            y: rect.y,
-                            width: SPLITTER_THICKNESS,
-                            height: rect.height,
-                        }
+                        acacia_core::engine::rect(cursor, rect.y(), SPLITTER_THICKNESS, rect.height())
                     } else {
-                        Rect {
-                            x: rect.x,
-                            y: cursor,
-                            width: rect.width,
-                            height: SPLITTER_THICKNESS,
-                        }
+                        acacia_core::engine::rect(rect.x(), cursor, rect.width(), SPLITTER_THICKNESS)
                     };
                     out.splitters.push(SplitterLayout {
                         split_path: path.clone(),
                         gutter: index,
                         rect: gutter_rect,
                         vertical: horizontal,
-                        axis_origin: if horizontal { rect.x } else { rect.y },
+                        axis_origin: if horizontal { rect.x() } else { rect.y() },
                         axis_available: available,
                     });
                     cursor += SPLITTER_THICKNESS;

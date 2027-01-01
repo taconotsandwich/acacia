@@ -52,7 +52,7 @@ pub fn prepare(world: &World, state: &mut MountedUIInstance) {
         let Some(parent) = world.get::<UILayoutState>(table_view).and_then(|l| l.taffy_node) else {
             continue;
         };
-        let width = state.layout_tree.layout(parent).width;
+        let width = state.layout_tree.layout(parent).width();
         let cols = col_nodes(world, state, table_view);
         let widths: Vec<ResolvedColumnWidth> = state.tables[table_index]
             .columns
@@ -148,6 +148,6 @@ pub fn settle(world: &World, state: &MountedUIInstance) -> bool {
         let Some(parent) = world.get::<UILayoutState>(table.view).and_then(|l| l.taffy_node) else {
             return false;
         };
-        (state.layout_tree.layout(parent).width - projection.table_width).abs() > 0.01
+        (state.layout_tree.layout(parent).width() - projection.table_width).abs() > 0.01
     })
 }

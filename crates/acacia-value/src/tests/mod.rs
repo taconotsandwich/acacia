@@ -46,10 +46,7 @@ fn f32_f64_and_int_promotions_preserve_exact_values_and_check_bounds() {
 }
 
 #[test]
-fn validity_rejects_out_of_range_colors_and_degenerate_quaternions() {
-    assert!(!Value::Color(Color::new(-0.05, 0.5, 0.5, 1.0)).is_valid());
-    assert!(!Value::Color(Color::new(0.5, 1.2, 0.5, 1.0)).is_valid());
-    assert!(Value::Color(Color::new(0.5, 1.2, 0.5, 1.0)).is_finite());
+fn validity_rejects_degenerate_quaternions() {
     assert!(!Value::Quat(Quat::from_xyzw(0.0, 0.0, 0.0, 0.0)).is_valid());
     assert!(Value::Quat(Quat::from_xyzw(0.0, 2.0, 0.0, 0.0)).is_valid());
 }
@@ -101,8 +98,8 @@ fn color_interpolation_uses_linear_light_and_exact_endpoints() {
     assert!((linear_mid.x - 0.5).abs() < 1e-4, "linear mid x={}", linear_mid.x);
     assert!((linear_mid.y - 0.5).abs() < 1e-4, "linear mid y={}", linear_mid.y);
     assert!((linear_mid.z - 0.5).abs() < 1e-4, "linear mid z={}", linear_mid.z);
-    assert!((mid.r - 0.735_356_9).abs() < 1e-4, "srgb mid r={}", mid.r);
-    assert_eq!(mid.a, 1.0);
+    assert!((mid.r() - 0.735_356_9).abs() < 1e-4, "srgb mid r={}", mid.r());
+    assert_eq!(mid.a(), 1.0);
 }
 
 #[test]
@@ -243,11 +240,10 @@ fn accessors_return_only_their_own_shape_payload() {
 
 #[test]
 fn list_validity_checks_every_item_against_its_shape_rules() {
-    let out_of_range = Value::Color(Color::new(0.5, 1.2, 0.5, 1.0));
-    let nested = Value::List(vec![Value::Int(1), Value::List(vec![out_of_range])]);
-    assert!(nested.is_finite());
-    assert!(!nested.is_valid());
-    let zero_quat = Value::List(vec![Value::Quat(Quat::from_xyzw(0.0, 0.0, 0.0, 0.0))]);
+    let zero_quat = Value::List(vec![
+        Value::Int(1),
+        Value::List(vec![Value::Quat(Quat::from_xyzw(0.0, 0.0, 0.0, 0.0))]),
+    ]);
     assert!(zero_quat.is_finite());
     assert!(!zero_quat.is_valid());
     assert!(Value::List(vec![Value::Color(Color::WHITE), Value::Quat(Quat::IDENTITY)]).is_valid());

@@ -24,7 +24,7 @@ $test_visibility fn draw_editor_2d_grid(
     scale_factor: f32,
     pixels_per_unit: Option<f32>,
 ) {
-    if width == 0 || height == 0 || rect.width <= f32::EPSILON || rect.height <= f32::EPSILON {
+    if width == 0 || height == 0 || rect.width() <= f32::EPSILON || rect.height() <= f32::EPSILON {
         return;
     }
     let expected_len = width as usize * height as usize * 4;
@@ -40,13 +40,13 @@ $test_visibility fn draw_editor_2d_grid(
     if let Some(ppu) = pixels_per_unit
         && ppu.is_finite()
         && ppu > f32::EPSILON
-        && (height as f32 / rect.height) / ppu >= PIXEL_GRID_MIN_SPACING_PX * scale_factor
+        && (height as f32 / rect.height()) / ppu >= PIXEL_GRID_MIN_SPACING_PX * scale_factor
         && draw_pixel_grid(frame, width, height, rect, ppu, minor, major, axis_x, axis_y)
     {
         return;
     }
 
-    let world_per_pixel = rect.height / height as f32;
+    let world_per_pixel = rect.height() / height as f32;
     let step = nice_grid_step(world_per_pixel * GRID_2D_SPACING_PX * scale_factor);
     if step <= f32::EPSILON {
         return;
@@ -62,7 +62,7 @@ $test_visibility fn draw_editor_2d_grid(
 
     for line in start_x..=end_x {
         let world_x = line as f32 * step;
-        let x = ((world_x - rect.min().x) / rect.width * width as f32).round() as i32;
+        let x = ((world_x - rect.min().x) / rect.width() * width as f32).round() as i32;
         let color = if line == 0 {
             axis_y
         } else if line.rem_euclid(10) == 0 {
@@ -75,7 +75,7 @@ $test_visibility fn draw_editor_2d_grid(
 
     for line in start_y..=end_y {
         let world_y = line as f32 * step;
-        let y = ((rect.max().y - world_y) / rect.height * height as f32).round() as i32;
+        let y = ((rect.max().y - world_y) / rect.height() * height as f32).round() as i32;
         let color = if line == 0 {
             axis_x
         } else if line.rem_euclid(10) == 0 {
@@ -118,7 +118,7 @@ fn draw_pixel_grid(
 
     for line in start_x..=end_x {
         let world_x = line as f32 / ppu;
-        let x = ((world_x - rect.min().x) / rect.width * width as f32).round() as i32;
+        let x = ((world_x - rect.min().x) / rect.width() * width as f32).round() as i32;
         let color = if line == 0 {
             axis_y
         } else if is_world_unit_line(line, ppu) {
@@ -131,7 +131,7 @@ fn draw_pixel_grid(
 
     for line in start_y..=end_y {
         let world_y = line as f32 / ppu;
-        let y = ((rect.max().y - world_y) / rect.height * height as f32).round() as i32;
+        let y = ((rect.max().y - world_y) / rect.height() * height as f32).round() as i32;
         let color = if line == 0 {
             axis_x
         } else if is_world_unit_line(line, ppu) {

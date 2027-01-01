@@ -3,7 +3,7 @@ use std::fs;
 use std::path::Path;
 
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput, TextureFormatOverride};
-use acacia_core::{AssetId, FilterMode, Rect, TextureColorSpace, TextureWrapMode};
+use acacia_core::{AssetId, FilterMode, TextureColorSpace, TextureWrapMode};
 use acacia_import_core::typed::write_output;
 use acacia_import_support::compression::{AtexBakeOptions, bake_atex_texture};
 use acacia_import_support::sprite_emit::{StoredSpriteCommon, emit_sprite_outputs_with_prefix, encode_stored};
@@ -220,7 +220,7 @@ fn slice_tileset_into_emissions(tileset: &TiledTileset, scope: &TiledTilesetAsse
             SpriteEmission {
                 id_basis: display_id.to_string(),
                 name: format!("tile/{display_id}"),
-                rect: Rect::from_min_max(
+                rect: acacia_core::engine::rect_between(
                     Vec2::new(x as f32, y as f32),
                     Vec2::new((x + tileset.tile_width) as f32, (y + tileset.tile_height) as f32),
                 ),
@@ -272,7 +272,7 @@ fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId, normal_atlas:
             let tile = tile_defs.get(&local_id);
 
             StoredTileDef2D {
-                sprite_rect: Rect::from_min_max(
+                sprite_rect: acacia_core::engine::rect_between(
                     Vec2::new(x as f32, y as f32),
                     Vec2::new((x + tileset.tile_width) as f32, (y + tileset.tile_height) as f32),
                 ),
@@ -334,7 +334,7 @@ fn build_stored_auto_tile_sets(tileset: &TiledTileset) -> Vec<StoredAutoTileSet>
                     let srgb = color.color.to_color();
                     StoredAutoTileTerrain {
                         name: color.name.clone(),
-                        color: [srgb.r, srgb.g, srgb.b, srgb.a],
+                        color: [srgb.r(), srgb.g(), srgb.b(), srgb.a()],
                     }
                 })
                 .collect(),

@@ -1,5 +1,5 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{Asset, Color, Rect};
+use acacia_core::{Asset, Color, Rect, Vector2};
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Component, RenderLayers};
 use acacia_gpu::GpuTextureId;
@@ -64,7 +64,7 @@ fn make_sprite(atlas_id: AssetId, tex: Option<GpuTextureId>, alpha: SpriteAlphaE
         AssetId::new(),
         crate::engine::sprite_from_atlas(
             atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(32.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(32.0)),
             Vec2::splat(0.5),
             1.0,
         ),
@@ -394,7 +394,7 @@ fn normal_bindings_generation_change_marks_normal_mapped_slot_dirty() {
     );
     let mut inner = crate::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(32.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(32.0)),
         Vec2::splat(0.5),
         1.0,
     );
@@ -673,7 +673,7 @@ fn reloaded_sprite_and_atlas_asset_events_rebuild_only_referencing_slots_at_rest
         AssetId::new(),
         crate::engine::sprite_from_atlas(
             atlas_a.clone(),
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
             Vec2::splat(0.5),
             1.0,
         ),
@@ -682,7 +682,7 @@ fn reloaded_sprite_and_atlas_asset_events_rebuild_only_referencing_slots_at_rest
         AssetId::new(),
         crate::engine::sprite_from_atlas(
             atlas_b,
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
             Vec2::splat(0.5),
             1.0,
         ),
@@ -713,7 +713,7 @@ fn reloaded_sprite_and_atlas_asset_events_rebuild_only_referencing_slots_at_rest
         &sprite_a,
         crate::engine::sprite_from_atlas(
             atlas_a.clone(),
-            Rect::from_min_max(Vec2::splat(16.0), Vec2::splat(48.0)),
+            Rect::from_min_max(Vector2::splat(16.0), Vector2::splat(48.0)),
             Vec2::splat(0.5),
             1.0,
         ),
@@ -788,7 +788,7 @@ fn per_renderer_filter_override_survives_atlas_metadata_refresh() {
         AssetId::new(),
         crate::engine::sprite_from_atlas(
             atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
             Vec2::splat(0.5),
             1.0,
         ),
@@ -856,7 +856,7 @@ fn sliced_zero_size_and_polygon_mode_manage_slots_and_polygon_records() {
     );
     let mut inner = crate::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(8.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(8.0)),
         Vec2::splat(0.5),
         1.0,
     );

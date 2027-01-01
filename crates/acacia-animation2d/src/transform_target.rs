@@ -4,6 +4,7 @@
 //! ordinary 2D child node's [`Transform2D`] to one bone of the nearest ancestor
 //! [`Animator2D`]'s evaluated [`crate::skeleton::SkeletonPose2D`].
 
+use acacia_core::engine::ToGlam;
 use std::collections::{HashMap, HashSet};
 
 use acacia_core::{Entity, Resource};
@@ -175,10 +176,13 @@ pub fn apply_transform_animation_targets_2d(
         if !position.is_finite() || !rotation.is_finite() || !scale.is_finite() {
             continue;
         }
-        if local.local_position() != position || local.local_rotation() != rotation || local.local_scale() != scale {
-            local.set_local_position(position);
+        if local.local_position() != position.to_glam()
+            || local.local_rotation() != rotation
+            || local.local_scale() != scale.to_glam()
+        {
+            local.set_local_position(position.to_glam());
             local.set_local_rotation(rotation);
-            local.set_local_scale(scale);
+            local.set_local_scale(scale.to_glam());
         }
     }
 }

@@ -88,7 +88,7 @@ fn display_scale_change_lays_text_out_again_and_repaints_its_glyphs() {
             "paint settles the text node before the scale changes"
         );
         let rect = state.layout_rect(&world, text).expect("laid out text");
-        (state.last_layout_size, [rect.x, rect.y, rect.width, rect.height])
+        (state.last_layout_size, [rect.x(), rect.y(), rect.width(), rect.height()])
     };
 
     // The window moves to a 2x display: same logical canvas, twice the pixels.
@@ -110,7 +110,7 @@ fn display_scale_change_lays_text_out_again_and_repaints_its_glyphs() {
         );
         let rect = state.layout_rect(&world, text).expect("laid out text");
         assert_eq!(
-            [rect.x, rect.y, rect.width, rect.height],
+            [rect.x(), rect.y(), rect.width(), rect.height()],
             text_rect,
             "the text keeps its laid-out box across the scale change"
         );

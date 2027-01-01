@@ -9,7 +9,6 @@ use std::collections::BTreeMap;
 use std::collections::HashMap;
 
 use acacia_core::AssetId;
-use acacia_core::Rect;
 use acacia_tilemap::tileset::{
     StoredTileCollision2D, StoredTileDef2D, StoredTileNavigation2D, StoredTileOccluder2D, StoredTileset2D,
 };
@@ -223,8 +222,10 @@ pub fn to_stored_tileset_with_normal(
         .iter()
         .map(|t| {
             let [x, y, w, h] = t.rect;
-            let sprite_rect =
-                Rect::from_min_max(Vec2::new(x as f32, y as f32), Vec2::new((x + w) as f32, (y + h) as f32));
+            let sprite_rect = acacia_core::engine::rect_between(
+                Vec2::new(x as f32, y as f32),
+                Vec2::new((x + w) as f32, (y + h) as f32),
+            );
             StoredTileDef2D {
                 sprite_rect,
                 anchor: t.anchor,

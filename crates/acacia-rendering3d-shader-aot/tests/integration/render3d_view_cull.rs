@@ -1,8 +1,8 @@
+use acacia_core::engine::ToScript;
 use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution, RenderLayerMask};
-use acacia_core::AlphaMode;
-use acacia_core::{Aabb3D, AssetId, Color, ShaderBackend};
+use acacia_core::{Aabb3D, AlphaMode, AssetId, Color, ShaderBackend, Vector3};
 use acacia_ecs::{RenderLayers, WorldTransform3D};
 use acacia_gpu::{GpuDevice, RuntimeRenderTextureRegistry, TextureFormat, TextureStore};
 use acacia_light3d::{ReflectionProbe, ReflectionProbeMode, ReflectionProbeUpdate};
@@ -215,7 +215,7 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
             runtime_mesh: None,
             material: yellow,
             range: InstanceRange { first: 0, count: 2 },
-            bounds: Aabb3D::new(Vec3::new(1.5, -0.5, -0.5), Vec3::new(24.5, 0.5, 0.5)),
+            bounds: Aabb3D::new(Vector3::new(1.5, -0.5, -0.5), Vector3::new(24.5, 0.5, 0.5)),
             shadow_casting_mode: acacia_core::ShadowCastingMode::Off,
             sort_layer: Default::default(),
             sort_order: Default::default(),
@@ -227,7 +227,7 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
     let extra_frustum = extra_camera_cfg.frustum(&extra_transform);
     let cpu_visible = |pos: Vec3, layer: u32| {
         RenderLayers(1 << layer).intersects(extra_camera_cfg.culling_mask().value())
-            && extra_frustum.contains_sphere(pos, mesh_radius)
+            && extra_frustum.contains_sphere(pos.to_script(), mesh_radius)
     };
     assert!(cpu_visible(Vec3::new(-2.0, 0.0, 0.0), 1));
     assert!(!cpu_visible(Vec3::new(0.0, 0.0, 0.0), 0));

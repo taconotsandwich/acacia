@@ -1,19 +1,20 @@
 use super::*;
 use crate::bvh_tree::{BvhTree2D, BvhTree3D};
 use crate::handle::BvhHandle;
-use acacia_core::{Aabb3D, Rect};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Aabb3D, Rect, Vector2, Vector3};
 use glam::{Vec2, Vec3};
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 
 fn cube_at(min: Vec3, size: f32) -> Aabb3D {
-    Aabb3D::from_min_max(min, min + Vec3::splat(size))
+    Aabb3D::from_min_max(min.to_script(), (min + Vec3::splat(size)).to_script())
 }
 
 #[test]
 fn raycast_axis_aligned_hits_single_box() {
     let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
-    let aabb = Aabb3D::from_min_max(Vec3::new(5.0, -0.5, -0.5), Vec3::new(6.0, 0.5, 0.5));
+    let aabb = Aabb3D::from_min_max(Vector3::new(5.0, -0.5, -0.5), Vector3::new(6.0, 0.5, 0.5));
     tree.insert(aabb, 7);
     let hits: Vec<_> = tree.raycast_all(Vec3::ZERO, Vec3::X, 100.0).collect();
     assert_eq!(hits.len(), 1);
@@ -31,8 +32,8 @@ fn raycast_zero_direction_is_empty() {
 #[test]
 fn raycast_respects_max_distance() {
     let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
-    let near = Aabb3D::from_min_max(Vec3::new(1.0, -0.5, -0.5), Vec3::new(2.0, 0.5, 0.5));
-    let far = Aabb3D::from_min_max(Vec3::new(50.0, -0.5, -0.5), Vec3::new(51.0, 0.5, 0.5));
+    let near = Aabb3D::from_min_max(Vector3::new(1.0, -0.5, -0.5), Vector3::new(2.0, 0.5, 0.5));
+    let far = Aabb3D::from_min_max(Vector3::new(50.0, -0.5, -0.5), Vector3::new(51.0, 0.5, 0.5));
     tree.insert(near, 1);
     tree.insert(far, 2);
     let hits: Vec<u32> = tree.raycast_all(Vec3::ZERO, Vec3::X, 10.0).map(|h| *h.value).collect();
@@ -108,7 +109,7 @@ fn aabb_query_matches_brute_force_on_1000_entities() {
                 rng.random_range(0.1..5.0),
                 rng.random_range(0.1..5.0),
             );
-            Aabb3D::from_center_half_extents(center, half)
+            Aabb3D::from_center_half_extents(center.to_script(), half.to_script())
         })
         .collect();
     // Use indices as values so we can compare brute-force vs tree-walk by
@@ -126,7 +127,7 @@ fn aabb_query_matches_brute_force_on_1000_entities() {
             rng.random_range(0.5..30.0),
             rng.random_range(0.5..30.0),
         );
-        let q = Aabb3D::from_center_half_extents(center, half);
+        let q = Aabb3D::from_center_half_extents(center.to_script(), half.to_script());
         let mut tree_hits: Vec<usize> = tree.query_aabb(q).copied().collect();
         tree_hits.sort();
         let mut brute: Vec<usize> = entities
@@ -149,7 +150,7 @@ fn raycast_results_ordered_and_complete() {
     let entities: Vec<Aabb3D> = (0..50u32)
         .map(|i| {
             let x = i as f32 * 2.0;
-            Aabb3D::from_min_max(Vec3::new(x, -0.1, -0.1), Vec3::new(x + 1.0, 0.1, 0.1))
+            Aabb3D::from_min_max(Vector3::new(x, -0.1, -0.1), Vector3::new(x + 1.0, 0.1, 0.1))
         })
         .collect();
     let mut handles: Vec<BvhHandle> = Vec::new();
@@ -181,7 +182,7 @@ fn raycast_results_ordered_and_complete() {
             .iter()
             .enumerate()
             .filter_map(|(i, a)| {
-                acacia_core::Ray::new(origin, Vec3::X)
+                acacia_core::Ray::new(origin.to_script(), acacia_core::Vector3::UNIT_X)
                     .intersect_aabb(a)
                     .filter(|d| *d <= max)
                     .map(|_| i as u32)
@@ -206,7 +207,10 @@ fn point_first_hit_and_nearest_queries_match_brute_force() {
     };
     let entities: Vec<Aabb3D> = (0..300)
         .map(|_| {
-            Aabb3D::from_center_half_extents(random_point(&mut rng, 100.0), Vec3::splat(rng.random_range(0.5..5.0)))
+            Aabb3D::from_center_half_extents(
+                random_point(&mut rng, 100.0).to_script(),
+                Vector3::splat(rng.random_range(0.5..5.0)),
+            )
         })
         .collect();
     let tree = BvhTree3D::build(entities.iter().copied().zip(0usize..));
@@ -216,7 +220,7 @@ fn point_first_hit_and_nearest_queries_match_brute_force() {
         let mut hits: Vec<usize> = tree.query_point(point).copied().collect();
         hits.sort();
         let brute: Vec<usize> = (0..entities.len())
-            .filter(|&i| entities[i].contains_point(point))
+            .filter(|&i| entities[i].contains_point(point.to_script()))
             .collect();
         assert_eq!(hits, brute);
         let mut out = vec![&usize::MAX];
@@ -226,10 +230,13 @@ fn point_first_hit_and_nearest_queries_match_brute_force() {
         let nearest = tree.nearest(point).expect("the tree is not empty");
         let lowest = entities
             .iter()
-            .map(|a| a.closest_point(point).distance_squared(point))
+            .map(|a| a.closest_point(point.to_script()).distance_squared(point.to_script()))
             .min_by(f32::total_cmp);
         assert_eq!(Some(nearest.distance_sq), lowest);
-        assert_eq!(nearest.position, entities[*nearest.value].closest_point(point));
+        assert_eq!(
+            nearest.position,
+            entities[*nearest.value].closest_point(point.to_script()).to_glam()
+        );
 
         let direction = random_point(&mut rng, 1.0);
         let max = rng.random_range(20.0..250.0);
@@ -237,12 +244,19 @@ fn point_first_hit_and_nearest_queries_match_brute_force() {
         let all_first = tree.raycast_all(point, direction, max).next();
         assert_eq!(first.as_ref().map(|h| h.distance), all_first.map(|h| h.distance));
         if let Some(hit) = first {
-            let ray = acacia_core::Ray::new(point, direction);
+            let ray = acacia_core::Ray::new(point.to_script(), direction.to_script());
             assert_eq!(ray.intersect_aabb(&entities[*hit.value]), Some(hit.distance));
         }
     }
 
     assert!(tree.raycast(Vec3::ZERO, Vec3::ZERO, 10.0).is_none());
+    assert_eq!(tree.raycast_all(Vec3::ZERO, Vec3::ZERO, 10.0).count(), 0);
+    let wall = BvhTree3D::build([(cube_at(Vec3::new(10.0, -1.0, -1.0), 2.0), 0u32)]);
+    for length in [0.5, 4.0] {
+        let hit = wall.raycast(Vec3::ZERO, Vec3::X * length, 20.0);
+        assert_eq!(hit.map(|h| h.distance), Some(10.0));
+        assert_eq!(wall.raycast_all(Vec3::ZERO, Vec3::X * length, 9.0).count(), 0);
+    }
     assert!(tree.raycast(Vec3::ZERO, Vec3::X, 0.0).is_none());
     let empty: BvhTree3D<u32> = BvhTree3D::empty();
     assert!(empty.nearest(Vec3::ZERO).is_none());
@@ -251,7 +265,7 @@ fn point_first_hit_and_nearest_queries_match_brute_force() {
 }
 
 fn square_at(min: Vec2, size: f32) -> Rect {
-    Rect::from_min_max(min, min + Vec2::splat(size))
+    Rect::from_min_max(min.to_script(), (min + Vec2::splat(size)).to_script())
 }
 
 fn random_point_2d(rng: &mut StdRng, range: f32) -> Vec2 {
@@ -266,7 +280,7 @@ fn random_rects(rng: &mut StdRng, n: usize, world: f32, min_half: f32, max_half:
                 rng.random_range(min_half..max_half),
                 rng.random_range(min_half..max_half),
             );
-            Rect::from_min_max(center - half, center + half)
+            Rect::from_min_max((center - half).to_script(), (center + half).to_script())
         })
         .collect()
 }
@@ -274,7 +288,7 @@ fn random_rects(rng: &mut StdRng, n: usize, world: f32, min_half: f32, max_half:
 #[test]
 fn raycast_2d_axis_aligned_hits_single_rect_at_its_entry() {
     let mut tree: BvhTree2D<u32> = BvhTree2D::empty();
-    tree.insert(Rect::from_min_max(Vec2::new(5.0, -0.5), Vec2::new(6.0, 0.5)), 7);
+    tree.insert(Rect::from_min_max(Vector2::new(5.0, -0.5), Vector2::new(6.0, 0.5)), 7);
     let hits: Vec<_> = tree.raycast_all(Vec2::ZERO, Vec2::X, 100.0).collect();
     assert_eq!(hits.len(), 1);
     assert_eq!(*hits[0].value, 7);
@@ -299,8 +313,8 @@ fn raycast_2d_refuses_zero_direction_and_reach() {
 #[test]
 fn raycast_2d_respects_max_distance() {
     let mut tree: BvhTree2D<u32> = BvhTree2D::empty();
-    tree.insert(Rect::from_min_max(Vec2::new(1.0, -0.5), Vec2::new(2.0, 0.5)), 1);
-    tree.insert(Rect::from_min_max(Vec2::new(50.0, -0.5), Vec2::new(51.0, 0.5)), 2);
+    tree.insert(Rect::from_min_max(Vector2::new(1.0, -0.5), Vector2::new(2.0, 0.5)), 1);
+    tree.insert(Rect::from_min_max(Vector2::new(50.0, -0.5), Vector2::new(51.0, 0.5)), 2);
     let hits: Vec<u32> = tree.raycast_all(Vec2::ZERO, Vec2::X, 10.0).map(|h| *h.value).collect();
     assert_eq!(hits, vec![1]);
     assert!(tree.raycast(Vec2::new(10.0, 0.0), Vec2::X, 39.0).is_none());
@@ -349,7 +363,7 @@ fn rect_and_circle_queries_2d_match_brute_force() {
         let mut hits: Vec<usize> = tree.query_circle(center, radius).copied().collect();
         hits.sort();
         let brute: Vec<usize> = (0..entities.len())
-            .filter(|&i| entities[i].intersects_circle(center, radius))
+            .filter(|&i| entities[i].intersects_circle(center.to_script(), radius))
             .collect();
         assert_eq!(hits, brute, "circle mismatch at {center:?} r={radius}");
         let mut out = vec![&usize::MAX];
@@ -373,7 +387,7 @@ fn raycast_all_2d_results_ordered_and_complete() {
         for w in hits.windows(2) {
             assert!(w[0].distance <= w[1].distance, "hits not ordered");
         }
-        let ray = acacia_core::Ray2D::new(origin, direction);
+        let ray = acacia_core::Ray2D::new(origin.to_script(), direction.to_script());
         let mut brute: Vec<(usize, f32)> = entities
             .iter()
             .enumerate()
@@ -396,7 +410,9 @@ fn point_first_hit_and_nearest_queries_2d_match_brute_force() {
         let point = random_point_2d(&mut rng, 110.0);
         let mut hits: Vec<usize> = tree.query_point(point).copied().collect();
         hits.sort();
-        let brute: Vec<usize> = (0..entities.len()).filter(|&i| entities[i].contains(point)).collect();
+        let brute: Vec<usize> = (0..entities.len())
+            .filter(|&i| entities[i].contains(point.to_script()))
+            .collect();
         assert_eq!(hits, brute);
         let mut out = vec![&usize::MAX];
         assert_eq!(tree.query_point_into(point, &mut out), brute.len());
@@ -405,10 +421,13 @@ fn point_first_hit_and_nearest_queries_2d_match_brute_force() {
         let nearest = tree.nearest(point).expect("the tree is not empty");
         let lowest = entities
             .iter()
-            .map(|r| r.closest_point(point).distance_squared(point))
+            .map(|r| r.closest_point(point.to_script()).distance_squared(point.to_script()))
             .min_by(f32::total_cmp);
         assert_eq!(Some(nearest.distance_sq), lowest);
-        assert_eq!(nearest.position, entities[*nearest.value].closest_point(point));
+        assert_eq!(
+            nearest.position,
+            entities[*nearest.value].closest_point(point.to_script()).to_glam()
+        );
 
         let direction = random_point_2d(&mut rng, 1.0);
         let max = rng.random_range(20.0..250.0);
@@ -416,7 +435,7 @@ fn point_first_hit_and_nearest_queries_2d_match_brute_force() {
         let all_first = tree.raycast_all(point, direction, max).next();
         assert_eq!(first.as_ref().map(|h| h.distance), all_first.map(|h| h.distance));
         if let Some(hit) = first {
-            let ray = acacia_core::Ray2D::new(point, direction);
+            let ray = acacia_core::Ray2D::new(point.to_script(), direction.to_script());
             assert_eq!(ray.intersect_rect(&entities[*hit.value]), Some(hit.distance));
         }
     }

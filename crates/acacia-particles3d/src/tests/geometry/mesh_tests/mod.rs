@@ -1,5 +1,5 @@
 use super::*;
-use acacia_core::{Aabb3D, Color};
+use acacia_core::{Aabb3D, Color, Vector3};
 use acacia_mesh::MeshVertexAttributes;
 
 fn triangle(indices: Vec<u32>, uvs: Vec<[f32; 2]>, colors: Vec<Color>) -> Mesh {
@@ -11,7 +11,7 @@ fn triangle(indices: Vec<u32>, uvs: Vec<[f32; 2]>, colors: Vec<Color>) -> Mesh {
         colors,
         tangents: Vec::new(),
         indices,
-        bounds: Aabb3D::new(glam::Vec3::ZERO, glam::Vec3::new(1.0, 1.0, 0.0)),
+        bounds: Aabb3D::new(Vector3::ZERO, Vector3::new(1.0, 1.0, 0.0)),
         vertex_format: MeshVertexAttributes::PositionNormal,
         lods: Vec::new(),
     })

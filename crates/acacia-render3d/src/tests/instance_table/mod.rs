@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Borrow, RenderLayers, World, WorldTransform3D};
 use bytemuck::Zeroable;
@@ -619,7 +620,7 @@ fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
             &handle,
             acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
                 positions: vec![min.to_array(), max.to_array()],
-                bounds: Aabb3D::new(min, max),
+                bounds: Aabb3D::new(min.to_script(), max.to_script()),
                 ..Default::default()
             }),
         );
@@ -732,7 +733,7 @@ fn a_vertex_override_keeps_the_primary_mesh_bounds_at_every_level() {
             &handle,
             acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
                 positions: vec![min.to_array(), max.to_array()],
-                bounds: Aabb3D::new(min, max),
+                bounds: Aabb3D::new(min.to_script(), max.to_script()),
                 ..Default::default()
             }),
         );

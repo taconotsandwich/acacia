@@ -19,10 +19,10 @@ pub(super) fn requested(world: &World) -> PlayTextInput {
             .filter(|_| width > 0.0 && height > 0.0)
             .map(|area| {
                 [
-                    area.x / width,
-                    area.y / height,
-                    area.width / width,
-                    area.height / height,
+                    area.x() / width,
+                    area.y() / height,
+                    area.width() / width,
+                    area.height() / height,
                 ]
             }),
     }

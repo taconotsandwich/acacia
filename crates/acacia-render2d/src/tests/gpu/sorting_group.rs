@@ -4,6 +4,7 @@ use crate::renderer::SpriteRenderer;
 use crate::sorting_group::SortingGroup;
 use crate::sprite_mask::{SpriteMask, SpriteMaskInteraction};
 use acacia_app::SortOrder;
+use acacia_core::Vector2;
 use acacia_ecs::Parent;
 
 #[test]
@@ -584,7 +585,7 @@ fn custom_sprite_material_palette_swap_outline_draw_modes_sorting_group_and_mask
                 AssetId::new(),
                 crate::engine::sprite_from_atlas(
                     atlas,
-                    Rect::from_min_max(Vec2::ZERO, Vec2::splat(4.0)),
+                    Rect::from_min_max(Vector2::ZERO, Vector2::splat(4.0)),
                     Vec2::splat(0.5),
                     1.0,
                 ),

@@ -1,6 +1,7 @@
 use super::*;
 use acacia_app::Time;
-use acacia_core::{AssetId, ClockId, Rect};
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, ClockId, Rect, Vector2};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::World;
 use acacia_ecs::{ChangeReader, ComponentTypeId, RenderLayers};
@@ -276,7 +277,7 @@ fn make_loaded_sprite(size: Vec2, pivot: Vec2) -> Handle<Sprite> {
     acacia_loader::engine::handle_set_loading(&sprite_asset);
     acacia_loader::engine::handle_set_loaded(
         &sprite_asset,
-        crate::engine::sprite_from_atlas(atlas, Rect::from_min_max(Vec2::ZERO, size), pivot, 1.0),
+        crate::engine::sprite_from_atlas(atlas, Rect::from_min_max(Vector2::ZERO, size.to_script()), pivot, 1.0),
     );
     sprite_asset
 }
@@ -530,7 +531,7 @@ fn repeating_layer_updates_gpu_table_and_collect_on_zoom_resize_and_late_atlas_w
         &sprite,
         crate::engine::sprite_from_atlas(
             late_atlas.clone(),
-            Rect::from_min_max(Vec2::ZERO, Vec2::new(100.0, 50.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::new(100.0, 50.0)),
             Vec2::splat(0.5),
             1.0,
         ),

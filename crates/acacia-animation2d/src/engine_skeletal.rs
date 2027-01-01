@@ -730,28 +730,8 @@ pub fn ragdoll_mapping_2d_validate(mapping: &RagdollMapping2D, skeleton: &Skelet
 // ---------------------------------------------------------------------------
 
 #[cfg(feature = "render")]
-pub fn check_unit_color(color: Color) -> Result<Color, SkeletonRendererError> {
-    let channels = [color.r, color.g, color.b, color.a];
-    if channels.into_iter().any(|c| !c.is_finite()) {
-        return Err(SkeletonRendererError::NonFiniteColor);
-    }
-    if channels.into_iter().any(|c| !(0.0..=1.0).contains(&c)) {
-        return Err(SkeletonRendererError::ColorOutOfRange);
-    }
-    Ok(color)
-}
-
-#[cfg(feature = "render")]
 pub fn apply_skeleton_renderer_color(renderer: &mut SkeletonRenderer, color: Color) {
     let _ = renderer.set_color(color);
-}
-
-#[cfg(feature = "render")]
-pub fn check_optional_unit_color(color: Option<Color>) -> Result<Option<Color>, SkeletonRendererError> {
-    if let Some(c) = color {
-        check_unit_color(c)?;
-    }
-    Ok(color)
 }
 
 #[cfg(feature = "render")]
@@ -796,10 +776,6 @@ pub fn check_skeleton_renderer_slot_tint(
 ) -> Result<(u16, SlotTintOverride2D), SkeletonRendererError> {
     if usize::from(slot) >= MAX_SLOTS_2D {
         return Err(SkeletonRendererError::SlotIndexOutOfRange(slot));
-    }
-    check_unit_color(override_tint.color)?;
-    if let Some(dark) = override_tint.dark_color {
-        check_unit_color(dark)?;
     }
     Ok((slot, override_tint))
 }

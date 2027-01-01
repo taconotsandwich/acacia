@@ -286,9 +286,9 @@ pub(super) fn field_rows(
 ) -> Vec<GraphPropertyProjection> {
     let mut stack = RowStack {
         owner,
-        x: layout.x + 8.0,
-        top: layout.y + top,
-        width: layout.width - 16.0,
+        x: layout.x() + 8.0,
+        top: layout.y() + top,
+        width: layout.width() - 16.0,
         variables,
         rows: Vec::new(),
     };

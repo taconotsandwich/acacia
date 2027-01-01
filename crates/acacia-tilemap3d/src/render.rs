@@ -8,10 +8,11 @@
 //! them all. A chunk whose tileset or meshes are still loading keeps what it
 //! drew and retries next frame.
 
+use acacia_core::engine::ToGlam;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-use acacia_core::{Aabb3D, AssetState, Entity, ShadowCastingMode};
+use acacia_core::{AssetState, Entity, ShadowCastingMode};
 use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Resource, With};
@@ -288,7 +289,7 @@ fn build_chunk(
             acacia_render3d::INSTANCE_FLAG_NO_RECEIVE_SHADOWS
         };
         for transform in transforms {
-            let (min, max) = transformed_box(mesh_bounds.min, mesh_bounds.max, transform);
+            let (min, max) = transformed_box(mesh_bounds.min().to_glam(), mesh_bounds.max().to_glam(), transform);
             bounds = Some(bounds.map_or((min, max), |(lo, hi)| (lo.min(min), hi.max(max))));
             let center = (min + max) * 0.5;
             instances.push(InstanceData {
@@ -310,7 +311,7 @@ fn build_chunk(
                 first,
                 count: instances.len() as u32 - first,
             },
-            bounds: Aabb3D::new(min, max),
+            bounds: acacia_core::engine::aabb3d(min, max),
             shadow_casting_mode: combine_shadow_casting_mode(placement.shadow_casting_mode, tile.shadow_casting_mode),
             sort_layer: Default::default(),
             sort_order: Default::default(),

@@ -2,7 +2,7 @@
 //! actor's `Order` and the Rust mirror's `NetWire` `Order` name the same
 //! signature, and each peer reads exactly what the other sent.
 use super::*;
-use acacia_core::{Rect, RectInt};
+use acacia_core::{Rect, RectInt, Vector2Int};
 use acacia_net::core::wire::{Color, Color32, Flags, Matrix4x4, NetWire};
 use acacia_net::rpc::generated::method_id;
 use glam::{IVec2, IVec3, Quat, Vec2, Vec3, Vec4};
@@ -99,7 +99,7 @@ fn sample() -> Order {
         cell: IVec2::new(-1, 70000),
         voxel: IVec3::new(0, -2, i32::MAX),
         area: Rect::new(0.5, -1.5, 3.0, 4.0),
-        tiles: RectInt::new(IVec2::new(-5, 6), IVec2::new(7, 8)),
+        tiles: RectInt::new(Vector2Int::new(-5, 6), Vector2Int::new(7, 8)),
         transform: Matrix4x4(std::array::from_fn(|index| (index + 1) as f32)),
         offset: Vec2::new(1.0, -1.0),
         position: Vec3::new(1.0, 2.0, 3.0),

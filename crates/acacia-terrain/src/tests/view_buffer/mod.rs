@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::Frustum;
+use acacia_core::engine::ToScript;
 use acacia_ecs::WorldTransform3D;
 use acacia_ecs::world::World;
 use acacia_render::CameraRenderType;
@@ -143,7 +144,7 @@ fn active_camera_frustum_returns_some_when_camera_present() {
     world.add_component(e, WorldTransform3D::default());
     let frustum = acacia_render3d::active_camera_frustum(&world).expect("frustum");
     // The 6 planes should be normalised / non-zero.
-    for plane in &frustum.planes {
+    for plane in acacia_core::engine::frustum_planes(&frustum) {
         assert!(plane.normal.length() > 0.0);
     }
 }
@@ -224,13 +225,13 @@ fn terrain_projection_culling_and_centre_use_the_current_output() {
     assert_eq!(active_camera_world_position(&world), position);
     let frustum = acacia_render3d::active_camera_frustum(&world).unwrap();
     assert_eq!(
-        frustum.planes,
-        Frustum::from_view_proj(view.unjittered_view_projection).planes,
+        frustum,
+        Frustum::from_view_proj(view.unjittered_view_projection.to_script()),
         "terrain culling uses the current output without projection jitter"
     );
     assert_ne!(
-        frustum.planes,
-        Frustum::from_view_proj(view.view_projection).planes,
+        frustum,
+        Frustum::from_view_proj(view.view_projection.to_script()),
         "the culling witness distinguishes jittered and unjittered projections"
     );
 }
@@ -252,8 +253,8 @@ fn terrain_view_is_independent_of_output_order_and_tracks_only_the_moving_output
             assert_eq!(uniform.camera_world, [position.x, position.y, position.z, 1.0]);
             assert_eq!(active_camera_world_position(&world), position);
             assert_eq!(
-                acacia_render3d::active_camera_frustum(&world).unwrap().planes,
-                Frustum::from_view_proj(view.unjittered_view_projection).planes
+                acacia_render3d::active_camera_frustum(&world).unwrap(),
+                Frustum::from_view_proj(view.unjittered_view_projection.to_script())
             );
         }
     }

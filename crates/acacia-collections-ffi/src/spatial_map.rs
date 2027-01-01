@@ -1,11 +1,8 @@
-use crate::ffi_types::FfiAabb3D;
-use crate::ffi_types::FfiFrustum;
-use crate::ffi_types::FfiNearestResult2D;
-use crate::ffi_types::FfiNearestResult3D;
-use crate::ffi_types::FfiRayHit;
-use crate::ffi_types::FfiRect;
-use crate::ffi_types::FfiSpatialHandle;
+use crate::ffi_types::{
+    FfiAabb3D, FfiFrustum, FfiNearestResult2D, FfiNearestResult3D, FfiRayHit, FfiRect, FfiSpatialHandle,
+};
 use acacia_collections::{SpatialHandle, SpatialMap2D, SpatialMap3D, SpatialMapConfig2D, SpatialMapConfig3D};
+use acacia_core::engine::ToScript;
 use acacia_core::{Frustum, Plane};
 use acacia_ffi_abi::SyncHandleTable;
 use acacia_ffi_abi::{ArgError, Out, out_slice};
@@ -427,7 +424,9 @@ fn frustum_from_ffi(f: FfiFrustum) -> Option<Frustum> {
     if !planes.iter().all(|p| vec3_is_finite(p.normal) && p.d.is_finite()) {
         return None;
     }
-    Some(Frustum::new(planes.map(|p| Plane::new(p.normal, p.d))))
+    Some(acacia_core::engine::frustum(
+        planes.map(|p| Plane::new(p.normal.to_script(), p.d)),
+    ))
 }
 
 /// Allocate a new `SpatialMap2D<u64>` with the given root bounds and

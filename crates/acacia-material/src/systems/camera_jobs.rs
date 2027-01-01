@@ -69,15 +69,15 @@ fn camera_settings_with_pre_exposure(
     pre_exposure: f32,
 ) -> ActiveCameraSettings {
     let [red, green, blue, alpha] = camera.clear_color();
-    let clear_color = acacia_core::Color::new(red, green, blue, alpha).to_linear();
+    let clear_color = acacia_core::engine::color(red, green, blue, alpha).to_linear();
     let (color_clear, clear_depth, draws_sky) = match camera.clear_mode() {
         CameraClearMode::Sky => (Some(acacia_rhi::Color::BLACK), true, true),
         CameraClearMode::SolidColor => (
             Some(acacia_rhi::Color {
-                r: clear_component(clear_color[0], 0.0),
-                g: clear_component(clear_color[1], 0.0),
-                b: clear_component(clear_color[2], 0.0),
-                a: clear_component(clear_color[3], 1.0),
+                r: clear_component(clear_color.x, 0.0),
+                g: clear_component(clear_color.y, 0.0),
+                b: clear_component(clear_color.z, 0.0),
+                a: clear_component(clear_color.w, 1.0),
             }),
             true,
             false,

@@ -1,6 +1,5 @@
 //! Text groups shaped a piece at a time.
 
-use acacia_core::Rect;
 use acacia_text::{FontSystem, PreparedText};
 
 use crate::systems::geometry::stacking::BoxKey;
@@ -154,12 +153,7 @@ impl Formatter<'_, '_> {
                 self.empty_fragments.push(EmptyFragment {
                     owners: owners.to_vec(),
                     line,
-                    rect: Rect {
-                        x: x + b_l,
-                        y: 0.0,
-                        width: 0.0,
-                        height: self.default_line_height,
-                    },
+                    rect: acacia_core::engine::rect(x + b_l, 0.0, 0.0, self.default_line_height),
                     at,
                     visual: None,
                 });

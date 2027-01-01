@@ -6,7 +6,8 @@
 //!
 //! Pure-CPU test: the LOD selection system runs on the `World` without any GPU.
 
-use acacia_core::{Aabb3D, AssetId, Entity};
+use acacia_core::engine::ToScript;
+use acacia_core::{Aabb3D, AssetId, Entity, Vector3};
 use acacia_ecs::{IntoSystem, System, World, WorldTransform3D};
 use acacia_gpu::GpuTextureId;
 use acacia_loader::Handle;
@@ -26,7 +27,7 @@ const LOD_RATIO: f32 = 0.5;
 /// Build a unit-bounds mesh handle that the LOD system can interrogate.
 fn make_unit_mesh_handle() -> Handle<Mesh> {
     let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
-        bounds: Aabb3D::new(Vec3::NEG_ONE, Vec3::ONE),
+        bounds: Aabb3D::new(Vec3::NEG_ONE.to_script(), Vector3::ONE),
         ..Default::default()
     });
     let handle = Handle::new(AssetId::new());

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution, RenderLayerMask};
-use acacia_core::{Aabb3D, AssetId, Entity, ShaderBackend};
+use acacia_core::{Aabb3D, AssetId, Entity, ShaderBackend, Vector3};
 use acacia_ecs::{RenderLayers, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{DrawLists, MaterialStore, UnlitMaterial};
@@ -63,7 +63,7 @@ fn static_batch_draws_every_instance_in_one_draw() {
     let mut material_store = scene.app.world.resource_mut::<MaterialStore>();
     let material = material_store.get_mut::<UnlitMaterial>(scene.material).unwrap();
     let mut base_color = material.base_color();
-    base_color.a = 0.25;
+    base_color = acacia_core::engine::color(base_color.r(), base_color.g(), base_color.b(), 0.25);
     material.set_base_color(base_color);
     let pixels = scene.render(&gpu);
     assert_eq!(scene.app.world.resource::<DrawLists>().unlit.len(), 1);
@@ -178,7 +178,7 @@ fn growing_a_static_buffer_rebinds_the_new_instance_records() {
             runtime_mesh: None,
             material: scene.material,
             range: InstanceRange { first: 1, count: 3 },
-            bounds: Aabb3D::new(Vec3::new(-1.5, -0.5, -0.5), Vec3::new(1.5, 0.5, 0.5)),
+            bounds: Aabb3D::new(Vector3::new(-1.5, -0.5, -0.5), Vector3::new(1.5, 0.5, 0.5)),
             shadow_casting_mode: acacia_core::ShadowCastingMode::On,
             sort_layer: Default::default(),
             sort_order: Default::default(),
@@ -424,7 +424,7 @@ fn static_batch_casts_a_shadow() {
                     runtime_mesh: None,
                     material: scene.material,
                     range: InstanceRange { first: 1, count: 1 },
-                    bounds: Aabb3D::new(Vec3::new(-2.5, -0.5, -0.5), Vec3::new(-1.5, 0.5, 0.5)),
+                    bounds: Aabb3D::new(Vector3::new(-2.5, -0.5, -0.5), Vector3::new(-1.5, 0.5, 0.5)),
                     shadow_casting_mode,
                     sort_layer: Default::default(),
                     sort_order: Default::default(),

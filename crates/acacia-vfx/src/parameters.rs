@@ -68,7 +68,7 @@ pub(crate) fn value_to_vec4(value: &Value) -> Vec4 {
         Value::Bool(b) => Vec4::new(if *b { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0),
         Value::Vec2(v) => Vec4::new(v.x, v.y, 0.0, 0.0),
         Value::Vec3(v) => Vec4::new(v.x, v.y, v.z, 0.0),
-        Value::Color(c) => Vec4::new(c.r, c.g, c.b, c.a),
+        Value::Color(c) => Vec4::new(c.r(), c.g(), c.b(), c.a()),
         _ => Vec4::ZERO,
     }
 }

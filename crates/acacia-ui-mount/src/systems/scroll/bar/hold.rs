@@ -98,7 +98,12 @@ pub fn drag(
         let rect = coordinates.border_box;
         let point = coordinates.transform.inverse()?.apply(point);
         let area = area(view, grab.node)?;
-        let bar = bars(view, grab.node, &area, [rect.x, rect.y, rect.width, rect.height])[axis]?;
+        let bar = bars(
+            view,
+            grab.node,
+            &area,
+            [rect.x(), rect.y(), rect.width(), rect.height()],
+        )[axis]?;
         let [start, travel] = bar.travel;
         if travel <= 0.0 {
             return None;

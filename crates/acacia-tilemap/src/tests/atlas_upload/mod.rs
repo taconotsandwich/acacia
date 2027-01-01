@@ -1,11 +1,11 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, RectInt};
+use acacia_core::{AssetId, RectInt, Vector2Int};
 use acacia_ecs::World;
 use acacia_gpu::TextureStore;
 use acacia_image::{ImageFormat, Texture};
 use acacia_loader::Handle;
 use acacia_render2d::{SpriteAtlasTextures, TextureAtlas};
-use glam::{IVec2, UVec2};
+use glam::UVec2;
 
 use crate::tile_data::TileCell2D;
 use crate::tilemap::Tilemap2D;
@@ -57,7 +57,7 @@ fn uploads_tilemap_tileset_atlas_texture_into_sprite_cache() {
     let tilemap = Tilemap2D::with_tiles(
         tileset_handle,
         Handle::new(AssetId::new()),
-        RectInt::new(IVec2::ZERO, IVec2::ONE),
+        RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
         SortLayer::new(0),
         SortOrder::new(0),
         vec![TileCell2D::new(0)],
@@ -123,7 +123,7 @@ fn uploads_tilemap_companion_normal_atlas_as_linear_texture() {
     let tilemap = Tilemap2D::with_tiles(
         tileset_handle,
         Handle::new(AssetId::new()),
-        RectInt::new(IVec2::ZERO, IVec2::ONE),
+        RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
         SortLayer::new(0),
         SortOrder::new(0),
         vec![TileCell2D::new(0)],

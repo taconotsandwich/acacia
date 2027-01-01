@@ -395,12 +395,12 @@ impl Graph {
             self.sliders.paint(key, doc);
         }
 
-        let viewport = Rect {
-            x: -pan[0] / zoom,
-            y: -pan[1] / zoom,
-            width: self.bounds[2] / zoom,
-            height: self.bounds[3] / zoom,
-        };
+        let viewport = acacia_core::engine::rect(
+            -pan[0] / zoom,
+            -pan[1] / zoom,
+            self.bounds[2] / zoom,
+            self.bounds[3] / zoom,
+        );
         let minimap_size = if self.minimap_size[0] > 0.0 && self.minimap_size[1] > 0.0 {
             self.minimap_size
         } else {
@@ -414,8 +414,8 @@ impl Graph {
             .iter()
             .map(|node| {
                 let mut rect = geometry::minimap_rect(transform, node.rect);
-                rect.width = rect.width.max(2.0);
-                rect.height = rect.height.max(2.0);
+                rect = acacia_core::engine::rect(rect.x(), rect.y(), rect.width().max(2.0), rect.height());
+                rect = acacia_core::engine::rect(rect.x(), rect.y(), rect.width(), rect.height().max(2.0));
                 geometry::row_rect(
                     UICollectionRow::new(node.id.to_string())
                         .text("class", if node.selected { "selected" } else { "" }),

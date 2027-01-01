@@ -1,7 +1,8 @@
 use super::*;
+use acacia_core::{Vector2, Vector3};
 
 fn cube_at(min: Vec3, size: f32) -> Aabb3D {
-    Aabb3D::from_min_max(min, min + Vec3::splat(size))
+    Aabb3D::from_min_max(min.to_script(), (min + Vec3::splat(size)).to_script())
 }
 
 #[test]
@@ -9,7 +10,7 @@ fn empty_tree_is_empty() {
     let tree: BvhTree3D<u32> = BvhTree3D::empty();
     assert_eq!(tree.len(), 0);
     assert!(tree.is_empty());
-    let q = Aabb3D::from_min_max(Vec3::splat(-10.0), Vec3::splat(10.0));
+    let q = Aabb3D::from_min_max(Vector3::splat(-10.0), Vector3::splat(10.0));
     assert_eq!(tree.query_aabb(q).count(), 0);
     assert_eq!(tree.query_sphere(Vec3::ZERO, 100.0).count(), 0);
     assert_eq!(
@@ -67,7 +68,7 @@ fn query_sphere_includes_near_excludes_far_in_bbox() {
 fn raycast_hits_box_in_path() {
     let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     tree.insert(
-        Aabb3D::from_min_max(Vec3::new(4.0, -1.0, -1.0), Vec3::new(6.0, 1.0, 1.0)),
+        Aabb3D::from_min_max(Vector3::new(4.0, -1.0, -1.0), Vector3::new(6.0, 1.0, 1.0)),
         1,
     );
     let hits: Vec<RayHit<u32>> = tree.raycast_all(Vec3::ZERO, Vec3::X, 100.0).collect();
@@ -150,7 +151,7 @@ fn clear_drops_all_elements() {
     assert_eq!(tree.len(), 50);
     tree.clear();
     assert_eq!(tree.len(), 0);
-    let big = Aabb3D::from_min_max(Vec3::splat(-1024.0), Vec3::splat(1024.0));
+    let big = Aabb3D::from_min_max(Vector3::splat(-1024.0), Vector3::splat(1024.0));
     assert_eq!(tree.query_aabb(big).count(), 0);
 }
 
@@ -160,7 +161,7 @@ fn rebuild_is_idempotent_after_inserts() {
     for i in 0..30u32 {
         tree.insert(cube_at(Vec3::new(i as f32, 0.0, 0.0), 0.5), i);
     }
-    let q = Aabb3D::from_min_max(Vec3::ZERO, Vec3::new(10.0, 1.0, 1.0));
+    let q = Aabb3D::from_min_max(Vector3::ZERO, Vector3::new(10.0, 1.0, 1.0));
     let before: Vec<u32> = {
         let mut hits: Vec<u32> = tree.query_aabb(q).copied().collect();
         hits.sort();
@@ -188,7 +189,7 @@ fn build_matches_repeated_insert() {
         from_insert.insert(*a, *v);
     }
     assert_eq!(from_build.len(), from_insert.len());
-    let q = Aabb3D::from_min_max(Vec3::ZERO, Vec3::new(5.0, 1.0, 1.0));
+    let q = Aabb3D::from_min_max(Vector3::ZERO, Vector3::new(5.0, 1.0, 1.0));
     let mut a: Vec<u32> = from_build.query_aabb(q).copied().collect();
     let mut b: Vec<u32> = from_insert.query_aabb(q).copied().collect();
     a.sort();
@@ -212,7 +213,7 @@ fn remove_to_single_survivor_at_high_slot_rebuilds() {
     assert_eq!(tree.remove(h1), Some(1));
     assert_eq!(tree.len(), 1);
     // The lone survivor stays queryable and resolves to the right value.
-    let all = Aabb3D::from_min_max(Vec3::splat(-100.0), Vec3::splat(100.0));
+    let all = Aabb3D::from_min_max(Vector3::splat(-100.0), Vector3::splat(100.0));
     let hits: Vec<u32> = tree.query_aabb(all).copied().collect();
     assert_eq!(hits, vec![2]);
     // Its own bbox query and a raycast through it also resolve correctly.
@@ -269,14 +270,14 @@ fn insert_batch_inserts_and_queries_correctly() {
         .collect();
     tree.insert_batch(elements.iter().copied());
     assert_eq!(tree.len(), 20);
-    let q = Aabb3D::from_min_max(Vec3::ZERO, Vec3::new(5.0, 0.5, 0.5));
+    let q = Aabb3D::from_min_max(Vector3::ZERO, Vector3::new(5.0, 0.5, 0.5));
     let mut hits: Vec<u32> = tree.query_aabb(q).copied().collect();
     hits.sort();
     assert_eq!(hits, vec![0, 1, 2]);
 }
 
 fn square_at(min: Vec2, size: f32) -> Rect {
-    Rect::from_min_max(min, min + Vec2::splat(size))
+    Rect::from_min_max(min.to_script(), (min + Vec2::splat(size)).to_script())
 }
 
 #[test]
@@ -284,7 +285,7 @@ fn empty_tree_2d_is_empty() {
     let tree: BvhTree2D<u32> = BvhTree2D::empty();
     assert_eq!(tree.len(), 0);
     assert!(tree.is_empty());
-    let q = Rect::from_min_max(Vec2::splat(-10.0), Vec2::splat(10.0));
+    let q = Rect::from_min_max(Vector2::splat(-10.0), Vector2::splat(10.0));
     assert_eq!(tree.query_rect(q).count(), 0);
     assert_eq!(tree.query_circle(Vec2::ZERO, 100.0).count(), 0);
     assert_eq!(tree.query_point(Vec2::ZERO).count(), 0);
@@ -425,7 +426,7 @@ fn clear_2d_drops_all_elements() {
     assert_eq!(tree.len(), 50);
     tree.clear();
     assert_eq!(tree.len(), 0);
-    let big = Rect::from_min_max(Vec2::splat(-1024.0), Vec2::splat(1024.0));
+    let big = Rect::from_min_max(Vector2::splat(-1024.0), Vector2::splat(1024.0));
     assert_eq!(tree.query_rect(big).count(), 0);
 }
 
@@ -443,7 +444,7 @@ fn build_insert_batch_and_rebuild_2d_agree_with_repeated_insert() {
         from_insert.insert(*rect, *value);
     }
     from_insert.rebuild();
-    let q = Rect::from_min_max(Vec2::ZERO, Vec2::new(5.0, 0.5));
+    let q = Rect::from_min_max(Vector2::ZERO, Vector2::new(5.0, 0.5));
     for tree in [&from_build, &from_batch, &from_insert] {
         assert_eq!(tree.len(), 20);
         let mut hits: Vec<u32> = tree.query_rect(q).copied().collect();
@@ -476,7 +477,7 @@ fn remove_to_sparse_survivors_2d_rebuilds() {
         vec![3]
     );
     assert_eq!(tree.remove(h2), Some(2));
-    let all = Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0));
+    let all = Rect::from_min_max(Vector2::splat(-100.0), Vector2::splat(100.0));
     assert_eq!(tree.query_rect(all).copied().collect::<Vec<_>>(), vec![3]);
     tree.insert(square_at(Vec2::splat(40.0), 1.0), 9);
     assert_eq!(tree.len(), 2);

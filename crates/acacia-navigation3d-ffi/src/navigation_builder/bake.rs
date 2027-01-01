@@ -1,4 +1,3 @@
-use acacia_core::Aabb3D;
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
 use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::settings::NavigationSettings;
@@ -106,7 +105,13 @@ pub extern "C" fn acacia_nav3d_builder_rebake_region(
             return StatusCode::InvalidArgument;
         };
         let bake_settings: NavMeshBakeSettings3D = settings.into();
-        let updated = match rebake_region(&builder, &agent, &bake_settings, &existing, Aabb3D::new(min, max)) {
+        let updated = match rebake_region(
+            &builder,
+            &agent,
+            &bake_settings,
+            &existing,
+            acacia_core::engine::aabb3d(min, max),
+        ) {
             Ok(mesh) => mesh,
             Err(err) => {
                 set_last_error(&format!("rebake_region failed: {err}"));

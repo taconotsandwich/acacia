@@ -1,4 +1,5 @@
-use acacia_core::NodePose3D;
+use acacia_core::engine::ToScript;
+use acacia_core::{NodePose3D, Quaternion, Vector3};
 use acacia_editor_rs::PropertyValue;
 use glam::{Quat, Vec3};
 use serde_json::json;
@@ -67,14 +68,14 @@ pub(super) fn near(a: Vec3, b: Vec3) -> bool {
 fn a_pose_composes_through_its_ancestors() {
     let turned = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
     let own = NodePose3D {
-        position: Vec3::new(1.0, 0.0, 0.0),
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
+        position: Vector3::new(1.0, 0.0, 0.0),
+        rotation: Quaternion::IDENTITY,
+        scale: Vector3::ONE,
     };
     let parent = NodePose3D {
-        position: Vec3::new(0.0, 5.0, 0.0),
-        rotation: turned,
-        scale: Vec3::splat(2.0),
+        position: Vector3::new(0.0, 5.0, 0.0),
+        rotation: turned.to_script(),
+        scale: Vector3::splat(2.0),
     };
     let pose = Pose::composed([own, parent]);
     assert!(near(pose.position, Vec3::new(0.0, 5.0, -2.0)));

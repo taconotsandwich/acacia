@@ -326,7 +326,7 @@ fn write_ext_texture(
 }
 
 fn color_array(color: acacia_core::Color) -> Array {
-    float_array([color.r, color.g, color.b, color.a])
+    float_array([color.r(), color.g(), color.b(), color.a()])
 }
 
 fn float_array<const N: usize>(values: [f32; N]) -> Array {

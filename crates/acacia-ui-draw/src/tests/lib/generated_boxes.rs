@@ -9,12 +9,7 @@ fn derived_box_style(color: [f32; 3], size: f32) -> acacia_ui_style::ComputedSty
         content: acacia_ui_style::GeneratedContent::Text(String::from("x")),
         width: acacia_ui_style::LengthPercentageAuto::Px(size),
         height: acacia_ui_style::LengthPercentageAuto::Px(size),
-        background_color: acacia_core::Color {
-            r: color[0],
-            g: color[1],
-            b: color[2],
-            a: 1.0,
-        },
+        background_color: acacia_core::Color::new(color[0], color[1], color[2], 1.0),
         ..acacia_ui_style::ComputedStyle::default()
     }
 }
@@ -81,10 +76,10 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         .expect("derived");
     let before_layout = state.layout_tree.layout(before_box.taffy_node);
     let after_layout = state.layout_tree.layout(after_box.taffy_node);
-    assert_eq!(before_layout.width, 10.0);
-    assert_eq!(after_layout.width, 10.0);
+    assert_eq!(before_layout.width(), 10.0);
+    assert_eq!(after_layout.width(), 10.0);
     assert!(
-        before_layout.x < after_layout.x,
+        before_layout.x() < after_layout.x(),
         "`::before` is laid out ahead of `::after`"
     );
 }

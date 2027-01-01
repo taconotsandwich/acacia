@@ -134,7 +134,7 @@ fn rect_of(world: &World, canvas: acacia_core::Entity, selector: &str) -> Option
     let state = store.get(canvas)?;
     let node = state.query_selector(world, selector)?;
     let layout = state.layout_rect(world, node)?;
-    Some([layout.x, layout.y, layout.width, layout.height])
+    Some([layout.x(), layout.y(), layout.width(), layout.height()])
 }
 
 fn window_rect_of(world: &World, canvas: acacia_core::Entity, selector: &str) -> Option<[f32; 4]> {

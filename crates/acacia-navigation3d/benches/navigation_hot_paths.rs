@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use std::sync::Arc;
 
 use acacia_benchmark_support::{criterion_case, criterion_parameterized_cases};
@@ -216,8 +217,8 @@ fn rebake_fixture(sample_offset: f32) -> RebakeFixture {
     let settings = rebake_settings();
     let initial = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("initial bake");
     let dirty = Aabb3D::from_min_max(
-        Vec3::new(95.0, -1.0, 95.0) + offset,
-        Vec3::new(105.0, 1.0, 105.0) + offset,
+        (Vec3::new(95.0, -1.0, 95.0) + offset).to_script(),
+        (Vec3::new(105.0, 1.0, 105.0) + offset).to_script(),
     );
     RebakeFixture {
         builder,

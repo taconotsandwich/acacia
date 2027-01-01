@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToGlam;
 
 fn quat(rotation: [f32; 4]) -> Quat {
     Quat::from_array(rotation)
@@ -109,7 +110,9 @@ fn framed_preview_world_adds_a_child_camera_and_light_under_one_root() {
         .map(|key| camera_table.get(key).and_then(|v| v.as_float()).unwrap() as f32);
     let light = acacia_core::Color::new(r, g, b, a).to_linear();
     assert!(
-        light.abs_diff_eq(glam::Vec4::new(0.16, 0.17, 0.20, 1.0), 1e-6),
+        light
+            .to_glam()
+            .abs_diff_eq(glam::Vec4::new(0.16, 0.17, 0.20, 1.0), 1e-6),
         "{light}"
     );
 }

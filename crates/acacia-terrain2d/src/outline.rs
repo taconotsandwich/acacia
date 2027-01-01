@@ -6,6 +6,7 @@
 //! open ones keep the points' direction.
 
 use acacia_core::Geometry2D;
+use acacia_core::engine::script_slice;
 use acacia_spline::engine::spline2d_segment;
 use acacia_spline::{Spline2D, SplinePoint2D, SplineTangentMode};
 use glam::Vec2;
@@ -47,7 +48,7 @@ pub(crate) fn counterclockwise(spline: &Spline2D, detail: u32) -> Option<Spline2
     }
     let mut outline = Vec::new();
     flatten(spline, detail, &mut outline);
-    if !Geometry2D::is_polygon_clockwise(&outline) {
+    if !Geometry2D::is_polygon_clockwise(script_slice(&outline)) {
         return None;
     }
     let points = spline.points();

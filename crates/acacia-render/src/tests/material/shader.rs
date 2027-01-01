@@ -161,11 +161,11 @@ fn only_the_colors_of_a_shader_become_linear_light() {
         samplers: Vec::new(),
         render: MaterialShaderRender::Passes { passes: Vec::new() },
     };
-    let half = Color::new(1.0, 0.5, 2.0, 0.5);
+    let half = Color::new(1.0, 0.5, 0.25, 0.5);
     let words = |tint: Color| {
         let vector = [0.5; 4];
         let gain = [0.5; 4];
-        [vector, [tint.r, tint.g, tint.b, tint.a], gain]
+        [vector, [tint.r(), tint.g(), tint.b(), tint.a()], gain]
             .concat()
             .into_iter()
             .map(f32::to_bits)
@@ -231,7 +231,7 @@ fn pack_material_instance_uniforms_turns_only_colors_into_linear_light() {
             .collect::<Vec<u32>>()
     };
 
-    let explicit_words = [[0.5; 4], [half.r, half.g, half.b, half.a], [0.5; 4]]
+    let explicit_words = [[0.5; 4], [half.r(), half.g(), half.b(), half.a()], [0.5; 4]]
         .concat()
         .into_iter()
         .map(f32::to_bits)

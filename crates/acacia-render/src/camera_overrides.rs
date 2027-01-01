@@ -10,10 +10,9 @@ use std::sync::Arc;
 
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};
-use acacia_core::{AssetId, Color, SettingValue, SettingValueKind};
+use acacia_core::{AssetId, Color, SettingValue, SettingValueKind, Vector2, Vector3, Vector4};
 use acacia_ecs::{Component, Resource, World};
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, NodeError};
-use glam::{Vec2, Vec3, Vec4};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::camera::CurrentRenderCamera;
@@ -63,7 +62,7 @@ pub fn check_setting_value(value: &SettingValue) -> Result<(), CameraRenderOverr
             "Vec4 setting value must be finite",
         )),
         SettingValue::Color(c)
-            if [c.r, c.g, c.b, c.a]
+            if [c.r(), c.g(), c.b(), c.a()]
                 .into_iter()
                 .any(|channel| !channel.is_finite() || !(0.0..=1.0).contains(&channel)) =>
         {
@@ -97,10 +96,10 @@ pub fn setting_value_to_binary_value(value: &SettingValue) -> Result<Value, Came
         ]),
         SettingValue::Color(c) => {
             let mut table = Table::new();
-            table.insert("r".to_owned(), Value::Float(f64::from(c.r)));
-            table.insert("g".to_owned(), Value::Float(f64::from(c.g)));
-            table.insert("b".to_owned(), Value::Float(f64::from(c.b)));
-            table.insert("a".to_owned(), Value::Float(f64::from(c.a)));
+            table.insert("r".to_owned(), Value::Float(f64::from(c.r())));
+            table.insert("g".to_owned(), Value::Float(f64::from(c.g())));
+            table.insert("b".to_owned(), Value::Float(f64::from(c.b())));
+            table.insert("a".to_owned(), Value::Float(f64::from(c.a())));
             Value::Table(table)
         }
         SettingValue::AssetReference(id) => Value::String(id.to_string()),
@@ -156,15 +155,15 @@ pub fn setting_value_from_binary_value(
         SettingValueKind::F32 => SettingValue::F32(read_f32(value)?),
         SettingValueKind::Vec2 => {
             let coords = read_vec(value, 2)?;
-            SettingValue::Vec2(Vec2::new(coords[0], coords[1]))
+            SettingValue::Vec2(Vector2::new(coords[0], coords[1]))
         }
         SettingValueKind::Vec3 => {
             let coords = read_vec(value, 3)?;
-            SettingValue::Vec3(Vec3::new(coords[0], coords[1], coords[2]))
+            SettingValue::Vec3(Vector3::new(coords[0], coords[1], coords[2]))
         }
         SettingValueKind::Vec4 => {
             let coords = read_vec(value, 4)?;
-            SettingValue::Vec4(Vec4::new(coords[0], coords[1], coords[2], coords[3]))
+            SettingValue::Vec4(Vector4::new(coords[0], coords[1], coords[2], coords[3]))
         }
         SettingValueKind::Color => {
             let table = value
@@ -176,12 +175,14 @@ pub fn setting_value_from_binary_value(
                     .ok_or_else(|| invalid("Color setting value must provide r, g, b, and a"))
                     .and_then(read_f32)
             };
-            SettingValue::Color(Color::new(
+            Color::try_new(
                 read_channel("r")?,
                 read_channel("g")?,
                 read_channel("b")?,
                 read_channel("a")?,
-            ))
+            )
+            .map(SettingValue::Color)
+            .ok_or_else(|| invalid("Color channels must lie in 0..=1"))?
         }
         SettingValueKind::Enum => {
             let member = value
@@ -290,7 +291,7 @@ fn format_authored_setting_value(value: &SettingValue) -> String {
         SettingValue::Vec2(v) => format!("{}, {}", v.x, v.y),
         SettingValue::Vec3(v) => format!("{}, {}, {}", v.x, v.y, v.z),
         SettingValue::Vec4(v) => format!("{}, {}, {}, {}", v.x, v.y, v.z, v.w),
-        SettingValue::Color(c) => format!("{}, {}, {}, {}", c.r, c.g, c.b, c.a),
+        SettingValue::Color(c) => format!("{}, {}, {}, {}", c.r(), c.g(), c.b(), c.a()),
         SettingValue::AssetReference(id) => id.to_string(),
         SettingValue::NameReference(name) => name.clone(),
     }
@@ -326,19 +327,19 @@ fn parse_authored_setting_value(kind: SettingValueKind, raw: &str) -> Result<Set
         SettingValueKind::F32 => SettingValue::F32(trimmed.parse::<f32>().map_err(|_| "expected a float")?),
         SettingValueKind::Vec2 => {
             let [x, y] = parse_csv_f32s::<2>(trimmed)?;
-            SettingValue::Vec2(Vec2::new(x, y))
+            SettingValue::Vec2(Vector2::new(x, y))
         }
         SettingValueKind::Vec3 => {
             let [x, y, z] = parse_csv_f32s::<3>(trimmed)?;
-            SettingValue::Vec3(Vec3::new(x, y, z))
+            SettingValue::Vec3(Vector3::new(x, y, z))
         }
         SettingValueKind::Vec4 => {
             let [x, y, z, w] = parse_csv_f32s::<4>(trimmed)?;
-            SettingValue::Vec4(Vec4::new(x, y, z, w))
+            SettingValue::Vec4(Vector4::new(x, y, z, w))
         }
         SettingValueKind::Color => {
             let [r, g, b, a] = parse_csv_f32s::<4>(trimmed)?;
-            SettingValue::Color(Color::new(r, g, b, a))
+            SettingValue::Color(Color::try_new(r, g, b, a).ok_or("color channels must lie in 0..=1")?)
         }
         SettingValueKind::Enum => {
             SettingValue::Enum(trimmed.parse::<i32>().map_err(|_| "expected an enum integer value")?)
@@ -782,10 +783,10 @@ fn setting_value_bit_eq(a: &SettingValue, b: &SettingValue) -> bool {
                 && a.w.to_bits() == b.w.to_bits()
         }
         (SettingValue::Color(a), SettingValue::Color(b)) => {
-            a.r.to_bits() == b.r.to_bits()
-                && a.g.to_bits() == b.g.to_bits()
-                && a.b.to_bits() == b.b.to_bits()
-                && a.a.to_bits() == b.a.to_bits()
+            a.r().to_bits() == b.r().to_bits()
+                && a.g().to_bits() == b.g().to_bits()
+                && a.b().to_bits() == b.b().to_bits()
+                && a.a().to_bits() == b.a().to_bits()
         }
         (SettingValue::Enum(a), SettingValue::Enum(b)) => a == b,
         (SettingValue::AssetReference(a), SettingValue::AssetReference(b)) => a == b,

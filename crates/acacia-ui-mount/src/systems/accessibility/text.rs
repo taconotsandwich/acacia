@@ -5,7 +5,7 @@
 //! and advance widths in physical window pixels, plus its current anchor/focus
 //! selection mapped onto those runs.
 
-use acacia_core::{Entity, Rect};
+use acacia_core::Entity;
 use acacia_text::Direction;
 use acacia_text::{ShapedLine, TextAffinity, TextFieldState, TextSelection, clamp_grapheme_boundary};
 use acacia_ui_style::Transform;
@@ -66,12 +66,7 @@ pub(super) fn build_field_text_runs(
             (scrolled, transform)
         }
         None => (
-            Rect {
-                x: node_bounds[0],
-                y: node_bounds[1],
-                width: node_bounds[2],
-                height: node_bounds[3],
-            },
+            acacia_core::engine::rect(node_bounds[0], node_bounds[1], node_bounds[2], node_bounds[3]),
             Transform::IDENTITY,
         ),
     };
@@ -93,7 +88,7 @@ pub(super) fn build_field_text_runs(
     };
 
     let mut runs: Vec<BuiltRun> = Vec::new();
-    let mut next_fallback_top = layout.y;
+    let mut next_fallback_top = layout.y();
     let mut para_offset = 0usize;
 
     for (source_line_idx, part) in published_text.split('\n').enumerate() {
@@ -119,7 +114,7 @@ pub(super) fn build_field_text_runs(
             let character_lengths: Vec<u8> = clusters.iter().map(|&(s, e)| (e - s) as u8).collect();
             let character_positions = vec![0.0; character_lengths.len()];
             let character_widths = vec![0.0; character_lengths.len()];
-            let origin_x = layout.x + controls::text_align_offset_x(align, layout.width, 0.0);
+            let origin_x = layout.x() + controls::text_align_offset_x(align, layout.width(), 0.0);
             let bounds_canvas = transform.map_rect([origin_x, next_fallback_top, 0.0, default_line_height]);
             next_fallback_top += default_line_height;
 
@@ -176,8 +171,8 @@ pub(super) fn build_field_text_runs(
             let run_text = &published_text[line_start..run_end];
 
             let line_width = controls::shaped_line_width(line);
-            let origin_x = layout.x + controls::text_align_offset_x(align, layout.width, line_width);
-            let line_top = layout.y + line.top;
+            let origin_x = layout.x() + controls::text_align_offset_x(align, layout.width(), line_width);
+            let line_top = layout.y() + line.top;
             let line_height = line.line_height.max(1.0);
             next_fallback_top = line_top + line_height;
             let bounds_canvas = transform.map_rect([origin_x, line_top, line_width, line_height]);

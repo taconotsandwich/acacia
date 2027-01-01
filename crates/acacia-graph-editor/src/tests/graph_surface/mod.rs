@@ -47,7 +47,7 @@ fn snapshot_projection_gives_the_fields_its_schema_declares_rows_and_room() {
             .find(|projected| projected.id == node.id)
             .unwrap()
             .rect
-            .height
+            .height()
     };
     let bare_height = height(&snapshot);
     let property = |key: &str, label: &str, default_value, choices| PropertyDescriptor {

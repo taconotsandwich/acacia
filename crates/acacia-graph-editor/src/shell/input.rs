@@ -5,7 +5,7 @@ use crate::{
     graph_projection::{MinimapTransform, minimap_fit_region},
     graph_surface::gesture::{GraphGesture, GraphGesturePreview, GraphPress, zoom_graph_at},
 };
-use acacia_core::{Entity, Rect};
+use acacia_core::Entity;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::{input_focus::InputContext, session_thread::SessionHandle};
 use acacia_ui_api::{UIActionModifiers, UIEvent, UIPointerButton, UIPropertyId};
@@ -278,12 +278,12 @@ impl Graph {
             self.input.focus_canvas = Some(canvas);
             let minimap = if id == "graph-minimap" {
                 let rect = element_rect_by_id(doc, "graph-minimap")?;
-                let viewport = Rect {
-                    x: -panel.pan[0] / panel.zoom,
-                    y: -panel.pan[1] / panel.zoom,
-                    width: self.bounds[2] / panel.zoom,
-                    height: self.bounds[3] / panel.zoom,
-                };
+                let viewport = acacia_core::engine::rect(
+                    -panel.pan[0] / panel.zoom,
+                    -panel.pan[1] / panel.zoom,
+                    self.bounds[2] / panel.zoom,
+                    self.bounds[3] / panel.zoom,
+                );
                 Some((
                     super::geometry::minimap_fit(
                         minimap_fit_region(panel.content, viewport),
@@ -459,7 +459,7 @@ impl Graph {
 
 fn map_point((transform, offset): (MinimapTransform, [f32; 2]), point: [f32; 2]) -> [f32; 2] {
     [
-        transform.region.x + (point[0] - offset[0] - transform.offset[0]) / transform.scale,
-        transform.region.y + (point[1] - offset[1] - transform.offset[1]) / transform.scale,
+        transform.region.x() + (point[0] - offset[0] - transform.offset[0]) / transform.scale,
+        transform.region.y() + (point[1] - offset[1] - transform.offset[1]) / transform.scale,
     ]
 }

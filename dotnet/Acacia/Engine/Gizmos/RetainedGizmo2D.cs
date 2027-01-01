@@ -23,7 +23,7 @@ public sealed class RetainedGizmo2D
     public GizmoScope2D WithLineWidth(float lineWidthPx) => WithStyle(_writer.CurrentStyle.WithLineWidth(lineWidthPx));
 
     public GizmoScope2D WithPose(NodePose2D pose) =>
-        new(_writer, _writer.PushMatrix(GizmoCommandWriter.Pose2DToMatrix(pose), trackToken: true), isStyle: false);
+        new(_writer, _writer.PushMatrix(pose.ToMatrix(), trackToken: true), isStyle: false);
 
     public void Line(Vector2 a, Vector2 b, Color color) => _writer.WriteLine2D(a, b, color);
 

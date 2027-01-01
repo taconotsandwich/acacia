@@ -9,7 +9,7 @@ use std::f32::consts::FRAC_PI_2;
 use acacia_animation_core::LoopMode;
 use acacia_app::App;
 use acacia_binary::{Table, Value};
-use acacia_core::{Asset, AssetId, Color, Entity, NodePose2D};
+use acacia_core::{Asset, AssetId, Color, Entity, NodePose2D, Vector2};
 use acacia_ecs::change_detection::ChangeReader;
 use acacia_ecs::engine::WorldPlacedComponents;
 use acacia_ecs::{Active, Changed, FixedTimestep, FrameExecution, Parent, Transform2D, World, WorldTransform2D};
@@ -61,7 +61,7 @@ pub(super) fn make_two_bone_skeleton_with_attachments() -> (AssetId, Handle<Skel
             name: "hand".into(),
             parent: Some(0),
             length: 8.0,
-            setup: BonePose2D::new(NodePose2D::new(Vec2::new(10.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+            setup: BonePose2D::new(NodePose2D::new(Vector2::new(10.0, 0.0), 0.0, Vector2::ONE), Vec2::ZERO),
             inherit: BoneInheritMode::Normal,
             skin_required: false,
         },
@@ -69,7 +69,7 @@ pub(super) fn make_two_bone_skeleton_with_attachments() -> (AssetId, Handle<Skel
             name: "finger".into(),
             parent: Some(1),
             length: 4.0,
-            setup: BonePose2D::new(NodePose2D::new(Vec2::new(5.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+            setup: BonePose2D::new(NodePose2D::new(Vector2::new(5.0, 0.0), 0.0, Vector2::ONE), Vec2::ZERO),
             inherit: BoneInheritMode::Normal,
             skin_required: false,
         },

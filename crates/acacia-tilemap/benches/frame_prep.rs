@@ -2,12 +2,13 @@
 //! the map, one frame per iteration, for square cells and for hexagonal ones
 //! in maps of the same size and content.
 
+use acacia_core::engine::ToScript;
 use std::hint::black_box;
 use std::sync::OnceLock;
 
 use acacia_app::{SortLayer, SortOrder};
 use acacia_benchmark_support::criterion_parameterized_cases_with_setup;
-use acacia_core::{Asset, AssetId, Entity, Rect, RectInt};
+use acacia_core::{Asset, AssetId, Entity, Rect, RectInt, Vector2Int};
 use acacia_ecs::World;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_loader::Handle;
@@ -106,7 +107,10 @@ fn fixture(side: u32, layers: u32, projection: TilemapProjection) -> Fixture {
         (0..TILES)
             .map(|tile| {
                 let min = (UVec2::new(tile % columns, tile / columns) * TILE).as_vec2();
-                TileDef2D::from_rect(Rect::from_min_max(min, min + Vec2::splat(TILE as f32)))
+                TileDef2D::from_rect(Rect::from_min_max(
+                    min.to_script(),
+                    (min + Vec2::splat(TILE as f32)).to_script(),
+                ))
             })
             .collect(),
     ));
@@ -125,7 +129,7 @@ fn fixture(side: u32, layers: u32, projection: TilemapProjection) -> Fixture {
         let mut tilemap = Tilemap2D::with_tiles(
             tileset.clone(),
             Handle::new(AssetId::new()),
-            RectInt::new(IVec2::ZERO, IVec2::splat(side as i32)),
+            RectInt::new(Vector2Int::ZERO, IVec2::splat(side as i32).to_script()),
             SortLayer::new(0),
             SortOrder::new(layer as i16),
             cells,

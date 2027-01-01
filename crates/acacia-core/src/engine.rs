@@ -5,8 +5,10 @@
 //! `script` surface.
 
 mod glam_bridge;
+mod shapes;
 
 pub use glam_bridge::{SameLayout, ToGlam, ToScript, glam_slice, script_slice};
+pub use shapes::{aabb3d, checked_color, color, frustum, frustum_planes, ray, rect, rect_between};
 
 use crate::playback::{PlaybackOwner, PlaybackStop};
 use crate::{

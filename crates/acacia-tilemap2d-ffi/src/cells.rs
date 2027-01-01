@@ -1,5 +1,6 @@
 use crate::overlays::overlay_record_tilemap_tile;
-use acacia_core::RectInt;
+use acacia_core::engine::ToScript;
+use acacia_core::{RectInt, Vector2Int};
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -47,7 +48,7 @@ pub extern "C" fn acacia_tilemap2d_resize_bounds(
     height: i32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let Some(bounds) = RectInt::try_new(IVec2::new(x, y), IVec2::new(width, height)) else {
+        let Some(bounds) = RectInt::try_new(Vector2Int::new(x, y), Vector2Int::new(width, height)) else {
             set_last_error(&format!("bounds ({x}, {y}, {width}, {height}) are not representable"));
             return StatusCode::InvalidArgument;
         };
@@ -197,7 +198,7 @@ pub extern "C" fn acacia_tilemap2d_set_tile(
             // Growth that overflows is refused now; a deferred write that fails
             // at flush (bounds moved meanwhile, or no memory) is dropped.
             let bounds = tilemap.cell_bounds();
-            if !tile.is_empty() && bounds.encapsulate(cell).is_none() {
+            if !tile.is_empty() && bounds.encapsulate(cell.to_script()).is_none() {
                 return Err(bounds_error_status(TilemapBoundsError2D::Overflow { bounds, cell }));
             }
             Ok((cell, tile))

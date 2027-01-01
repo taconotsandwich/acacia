@@ -115,12 +115,11 @@ impl Default for PointLight2D {
 impl PointLight2D {
     /// The color, encoded in sRGB; alpha reads 1.
     pub fn color(&self) -> Color {
-        Color::new(self.color.x, self.color.y, self.color.z, 1.0)
+        acacia_core::engine::color(self.color.x, self.color.y, self.color.z, 1.0)
     }
 
     /// Set the color; its alpha is ignored. Refuses a channel outside 0 to 1.
     pub fn set_color(&mut self, color: Color) -> Result<(), Light2DError> {
-        let color = engine::check_set_point_light_2d_color(self, color)?;
         engine::apply_set_point_light_2d_color(self, color);
         Ok(())
     }
@@ -451,12 +450,11 @@ impl Default for SpotLight2D {
 impl SpotLight2D {
     /// The color, encoded in sRGB; alpha reads 1.
     pub fn color(&self) -> Color {
-        Color::new(self.color.x, self.color.y, self.color.z, 1.0)
+        acacia_core::engine::color(self.color.x, self.color.y, self.color.z, 1.0)
     }
 
     /// Set the color; its alpha is ignored. Refuses a channel outside 0 to 1.
     pub fn set_color(&mut self, color: Color) -> Result<(), Light2DError> {
-        let color = engine::check_set_spot_light_2d_color(self, color)?;
         engine::apply_set_spot_light_2d_color(self, color);
         Ok(())
     }
@@ -763,12 +761,11 @@ impl Default for DirectionalLight2D {
 impl DirectionalLight2D {
     /// The color, encoded in sRGB; alpha reads 1.
     pub fn color(&self) -> Color {
-        Color::new(self.color.x, self.color.y, self.color.z, 1.0)
+        acacia_core::engine::color(self.color.x, self.color.y, self.color.z, 1.0)
     }
 
     /// Set the color; its alpha is ignored. Refuses a channel outside 0 to 1.
     pub fn set_color(&mut self, color: Color) -> Result<(), Light2DError> {
-        let color = engine::check_set_directional_light_2d_color(self, color)?;
         engine::apply_set_directional_light_2d_color(self, color);
         Ok(())
     }
@@ -889,12 +886,11 @@ impl Default for AmbientLight {
 impl AmbientLight {
     /// The color, encoded in sRGB; alpha reads 1.
     pub fn color(&self) -> Color {
-        Color::new(self.color.x, self.color.y, self.color.z, 1.0)
+        acacia_core::engine::color(self.color.x, self.color.y, self.color.z, 1.0)
     }
 
     /// Set the color; its alpha is ignored. Refuses a channel outside 0 to 1.
     pub fn set_color(&mut self, color: Color) -> Result<(), Light2DError> {
-        let color = engine::check_set_ambient_light_color(self, color)?;
         engine::apply_set_ambient_light_color(self, color);
         Ok(())
     }

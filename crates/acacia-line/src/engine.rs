@@ -116,20 +116,6 @@ fn check_non_negative(value: f32, field: &'static str) -> Result<f32, LineWriteE
     }
 }
 
-fn check_unit_color(color: Color, fields: [&'static str; 4]) -> Result<Color, LineWriteError> {
-    for (channel, name) in [
-        (color.r, fields[0]),
-        (color.g, fields[1]),
-        (color.b, fields[2]),
-        (color.a, fields[3]),
-    ] {
-        if !channel.is_finite() || !(0.0..=1.0).contains(&channel) {
-            return Err(LineWriteError::ColorChannelOutOfRange(name));
-        }
-    }
-    Ok(color)
-}
-
 pub fn check_line_set_point_count(_current: &LineRenderer, count: i32) -> Result<usize, LineWriteError> {
     usize::try_from(count).map_err(|_| LineWriteError::NegativeCount("point count"))
 }
@@ -184,19 +170,8 @@ pub fn apply_line_set_end_width(line: &mut LineRenderer, width: f32) {
     line.set_end_width(width);
 }
 
-pub fn check_line_set_start_color(_current: &LineRenderer, color: Color) -> Result<Color, LineWriteError> {
-    check_unit_color(
-        color,
-        ["start_color.r", "start_color.g", "start_color.b", "start_color.a"],
-    )
-}
-
 pub fn apply_line_set_start_color(line: &mut LineRenderer, color: Color) {
     line.set_start_color(color);
-}
-
-pub fn check_line_set_end_color(_current: &LineRenderer, color: Color) -> Result<Color, LineWriteError> {
-    check_unit_color(color, ["end_color.r", "end_color.g", "end_color.b", "end_color.a"])
 }
 
 pub fn apply_line_set_end_color(line: &mut LineRenderer, color: Color) {
@@ -275,19 +250,8 @@ pub fn apply_trail_set_end_width(trail: &mut TrailRenderer, width: f32) {
     trail.set_end_width(width);
 }
 
-pub fn check_trail_set_start_color(_current: &TrailRenderer, color: Color) -> Result<Color, LineWriteError> {
-    check_unit_color(
-        color,
-        ["start_color.r", "start_color.g", "start_color.b", "start_color.a"],
-    )
-}
-
 pub fn apply_trail_set_start_color(trail: &mut TrailRenderer, color: Color) {
     trail.set_start_color(color);
-}
-
-pub fn check_trail_set_end_color(_current: &TrailRenderer, color: Color) -> Result<Color, LineWriteError> {
-    check_unit_color(color, ["end_color.r", "end_color.g", "end_color.b", "end_color.a"])
 }
 
 pub fn apply_trail_set_end_color(trail: &mut TrailRenderer, color: Color) {

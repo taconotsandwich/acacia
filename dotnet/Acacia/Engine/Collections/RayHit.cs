@@ -10,7 +10,7 @@ public readonly struct RayHit<T>
     public T Value { get; }
 
     /// <summary>
-    /// The distance along the ray, in multiples of its direction, at which it entered the element's
+    /// The distance along the ray at which it entered the element's
     /// bounds; 0 when it started inside.
     /// </summary>
     public float Distance { get; }

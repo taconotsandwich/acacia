@@ -1,7 +1,7 @@
 use std::any::Any;
 use std::collections::BTreeSet;
 
-use acacia_core::{Asset, Color, MaterialPipelineKind};
+use acacia_core::{AlphaMode, Asset, Color, MaterialPipelineKind};
 use acacia_ecs::Resource;
 use acacia_gpu::{
     BindGroupStore, BufferStore, CachedBindGroupEntry, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice,
@@ -16,7 +16,6 @@ use crate::material::{
     AssetTextureSource, Material, MaterialGpuSignature, MaterialPassInfo, MaterialTextureBindings,
     MaterialTextureSources, MaterialUniforms, PBR_TEXTURE_BASE_COLOR, StylizedTextureSources,
 };
-use acacia_core::AlphaMode;
 
 mod pipeline;
 
@@ -126,22 +125,22 @@ impl MaterialEngine for StylizedMaterial {
             self.alpha_mode,
             texture_bindings,
             &[
-                self.base_color.r,
-                self.base_color.g,
-                self.base_color.b,
-                self.base_color.a,
-                self.shade_color.r,
-                self.shade_color.g,
-                self.shade_color.b,
-                self.shade_color.a,
-                self.rim_color.r,
-                self.rim_color.g,
-                self.rim_color.b,
-                self.rim_color.a,
-                self.outline_color.r,
-                self.outline_color.g,
-                self.outline_color.b,
-                self.outline_color.a,
+                self.base_color.r(),
+                self.base_color.g(),
+                self.base_color.b(),
+                self.base_color.a(),
+                self.shade_color.r(),
+                self.shade_color.g(),
+                self.shade_color.b(),
+                self.shade_color.a(),
+                self.rim_color.r(),
+                self.rim_color.g(),
+                self.rim_color.b(),
+                self.rim_color.a(),
+                self.outline_color.r(),
+                self.outline_color.g(),
+                self.outline_color.b(),
+                self.outline_color.a(),
             ],
         )
     }

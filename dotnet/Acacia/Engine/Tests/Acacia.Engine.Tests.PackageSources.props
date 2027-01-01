@@ -90,6 +90,7 @@
     <Compile Include="NativeTestFixtures.cs" />
     <Compile Include="NativeTextTests.cs" />
     <Compile Include="NodeBatchApiTests.cs" />
+    <Compile Include="NodePoseMatrixTests.cs" />
     <Compile Include="NodeTests.cs" />
     <Compile Include="NodeRoleTests.cs" />
     <Compile Include="NoiseTests.cs" />
@@ -98,7 +99,6 @@
     <Compile Include="PlaneFrustumTests.cs" />
     <Compile Include="PlayModeEnterOmissionTests.cs" />
     <Compile Include="PluginErrorTests.cs" />
-    <Compile Include="RandomTests.cs" />
     <Compile Include="RayTests.cs" />
     <Compile Include="Ray2DTests.cs" />
     <Compile Include="RectIntTests.cs" />
@@ -179,6 +179,7 @@
     <Compile Include="SerializationGoldenTests.Tags.cs" />
     <Compile Include="SerializationGoldenTests.TreeHelpers.cs" />
     <Compile Include="SerializationGoldenTests.cs" />
+    <Compile Include="SeededRandomTests.cs" />
     <Compile Include="ShapeTests.cs" />
     <Compile Include="SourceGeneratorTests.AggregateInheritance.cs" />
     <Compile Include="SourceGeneratorTests.ClosedGenericAggregate.cs" />

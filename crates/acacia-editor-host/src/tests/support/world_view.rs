@@ -2,7 +2,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, Rect, TransformSpace};
+use acacia_core::{AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, Rect, TransformSpace, Vector2};
 use acacia_editor::play::{PlayUICanvasSnapshot, frame_ring::FrameRing};
 use acacia_editor::session::FrameSlotExporter;
 use acacia_editor::viewport::ViewportSurfaceKind;
@@ -741,7 +741,7 @@ impl WorldView for TestWorldView {
     fn nodes_in_rect(&self, rect: Rect) -> Vec<String> {
         self.node_points
             .iter()
-            .filter(|(_, point)| rect.contains(glam::Vec2::from_array(*point)))
+            .filter(|(_, point)| rect.contains(Vector2::from_array(*point)))
             .map(|(node, _)| node.clone())
             .collect()
     }

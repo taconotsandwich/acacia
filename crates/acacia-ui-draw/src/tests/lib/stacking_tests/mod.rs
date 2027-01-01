@@ -137,7 +137,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let r1 = state.layout_rect(&world, s_first).expect("s1");
     let r2 = state.layout_rect(&world, s_second).expect("s2");
     assert_eq!(
-        r2.y, r1.y,
+        r2.y(),
+        r1.y(),
         "negative margin overlaps s_first and s_second: r1={r1:?} r2={r2:?}"
     );
     // Static non-flex/grid ignores z-index: source-order later #s_second stays on top of #s_first.

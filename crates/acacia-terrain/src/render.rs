@@ -33,6 +33,7 @@
 //! The wiring (pass registration, resource discovery, closure
 //! construction) is covered by the `#[test]` module below.
 
+use acacia_core::engine::ToScript;
 use std::sync::Arc;
 
 use acacia_core::{Entity, Frustum};
@@ -225,7 +226,7 @@ pub(crate) enum TerrainPassKind<'a> {
 
 fn frustum_for_pass(world: &World, kind: TerrainPassKind<'_>, shadow_view_proj: Option<Mat4>) -> Option<Frustum> {
     match kind {
-        TerrainPassKind::Shadow { .. } => shadow_view_proj.map(Frustum::from_view_proj),
+        TerrainPassKind::Shadow { .. } => shadow_view_proj.map(|matrix| Frustum::from_view_proj(matrix.to_script())),
         TerrainPassKind::Forward(_) | TerrainPassKind::GBuffer | TerrainPassKind::Debug(_) => {
             active_camera_frustum(world)
         }

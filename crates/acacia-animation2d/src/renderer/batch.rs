@@ -346,7 +346,7 @@ fn attachment_intersects_viewport(points: &[Vec2], viewport: Option<Rect>) -> bo
         min = min.min(p);
         max = max.max(p);
     }
-    min.x <= max.x && min.y <= max.y && Rect::from_min_max(min, max).intersects_open(vp)
+    min.x <= max.x && min.y <= max.y && acacia_core::engine::rect_between(min, max).intersects_open(vp)
 }
 
 #[derive(Default)]
@@ -618,10 +618,10 @@ fn resolve_slot_texture(
             let atlas_h = (atl.height().max(1)) as f32;
             let rect = sp.rect();
             [
-                rect.x / atlas_w,
-                rect.y / atlas_h,
-                (rect.x + rect.width) / atlas_w,
-                (rect.y + rect.height) / atlas_h,
+                rect.x() / atlas_w,
+                rect.y() / atlas_h,
+                (rect.x() + rect.width()) / atlas_w,
+                (rect.y() + rect.height()) / atlas_h,
             ]
         }
         _ => [0.0, 0.0, 1.0, 1.0],
@@ -694,18 +694,18 @@ pub(super) fn compute_effective_tints(
     let slot_override = renderer.slot_tint_override(slot_index);
     let ov_light = slot_override.map_or(Color::WHITE, |ov| ov.color);
     let light = [
-        renderer.color.r * slot_color.r * ov_light.r * att_color.r,
-        renderer.color.g * slot_color.g * ov_light.g * att_color.g,
-        renderer.color.b * slot_color.b * ov_light.b * att_color.b,
-        renderer.color.a * slot_color.a * ov_light.a * att_color.a,
+        renderer.color.r() * slot_color.r() * ov_light.r() * att_color.r(),
+        renderer.color.g() * slot_color.g() * ov_light.g() * att_color.g(),
+        renderer.color.b() * slot_color.b() * ov_light.b() * att_color.b(),
+        renderer.color.a() * slot_color.a() * ov_light.a() * att_color.a(),
     ];
 
     let base_dark = slot_override.and_then(|ov| ov.dark_color).or(slot_dark);
     let combined_dark = match (base_dark, renderer.dark_color) {
-        (Some(bdc), Some(rdc)) => Some(Color::new(
-            (bdc.r + rdc.r).min(1.0),
-            (bdc.g + rdc.g).min(1.0),
-            (bdc.b + rdc.b).min(1.0),
+        (Some(bdc), Some(rdc)) => Some(acacia_core::engine::color(
+            (bdc.r() + rdc.r()).min(1.0),
+            (bdc.g() + rdc.g()).min(1.0),
+            (bdc.b() + rdc.b()).min(1.0),
             1.0,
         )),
         (Some(bdc), None) => Some(bdc),
@@ -713,7 +713,7 @@ pub(super) fn compute_effective_tints(
         (None, None) => None,
     };
     let dark = match combined_dark {
-        Some(dc) => [dc.r, dc.g, dc.b, 1.0],
+        Some(dc) => [dc.r(), dc.g(), dc.b(), 1.0],
         None => [0.0, 0.0, 0.0, 0.0],
     };
     (light, dark)
@@ -771,7 +771,12 @@ fn emit_clipped_attachment(
         &mut scratch.bitangents,
     );
 
-    let fill_color = [renderer.fill.r, renderer.fill.g, renderer.fill.b, renderer.fill.a];
+    let fill_color = [
+        renderer.fill.r(),
+        renderer.fill.g(),
+        renderer.fill.b(),
+        renderer.fill.a(),
+    ];
 
     let can_coalesce = active_part_draw_index
         .and_then(|idx| prepared.draws.get(idx))
@@ -787,7 +792,7 @@ fn emit_clipped_attachment(
     } else {
         let part_offset = i16::try_from(part_index.saturating_mul(2)).unwrap_or(i16::MAX);
         let part_order = SortOrder::new(renderer.sort_order.value().saturating_add(part_offset));
-        let translucent = renderer.color.a < 1.0 - f32::EPSILON;
+        let translucent = renderer.color.a() < 1.0 - f32::EPSILON;
         let key = sort_key::encode(
             renderer.sort_layer,
             translucent,

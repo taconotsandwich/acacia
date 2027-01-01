@@ -525,10 +525,10 @@ pub(super) fn pointer_clear(
     }) else {
         return;
     };
-    if position[0] >= rect.x
-        && position[0] <= rect.x + rect.width
-        && position[1] >= rect.y
-        && position[1] <= rect.y + rect.height
+    if position[0] >= rect.x()
+        && position[0] <= rect.x() + rect.width()
+        && position[1] >= rect.y()
+        && position[1] <= rect.y() + rect.height()
     {
         clear(world, state, control, stream, canvas, window, modifiers);
     }

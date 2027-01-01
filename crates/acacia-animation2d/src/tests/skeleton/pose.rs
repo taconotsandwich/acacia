@@ -1,6 +1,7 @@
+use acacia_core::engine::ToGlam;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 
-use acacia_core::{Color, NodePose2D};
+use acacia_core::{Color, NodePose2D, Vector2};
 #[cfg(feature = "render")]
 use acacia_ecs::{Transform2D, WorldTransform2D};
 use glam::{Affine2, Vec2};
@@ -28,11 +29,14 @@ fn assert_affine_close(actual: Affine2, expected: Affine2) {
 
 #[test]
 fn bone_pose_to_affine_matches_node_pose_and_applies_shear() {
-    let trs = NodePose2D::new(Vec2::new(12.0, -5.0), 0.35, Vec2::new(2.0, 3.0));
+    let trs = NodePose2D::new(Vector2::new(12.0, -5.0), 0.35, Vector2::new(2.0, 3.0));
     let unsheared = BonePose2D::new(trs, Vec2::ZERO);
-    assert_affine_close(unsheared.to_affine(), trs.to_affine());
+    assert_affine_close(unsheared.to_affine(), trs.to_matrix().to_glam());
 
-    let sheared = BonePose2D::new(NodePose2D::new(Vec2::ZERO, 0.0, Vec2::ONE), Vec2::new(0.25, -0.15));
+    let sheared = BonePose2D::new(
+        NodePose2D::new(Vector2::ZERO, 0.0, Vector2::ONE),
+        Vec2::new(0.25, -0.15),
+    );
     let m = sheared.to_affine().matrix2;
     assert_vec2_close(m.x_axis, Vec2::new(0.25_f32.cos(), 0.25_f32.sin()));
     assert_vec2_close(m.y_axis, Vec2::new((FRAC_PI_2 - 0.15).cos(), (FRAC_PI_2 - 0.15).sin()));
@@ -40,8 +44,10 @@ fn bone_pose_to_affine_matches_node_pose_and_applies_shear() {
 
 #[test]
 fn compute_bone_world_affine_implements_all_five_inherit_modes_and_flips() {
-    let parent = NodePose2D::new(Vec2::new(10.0, 20.0), FRAC_PI_2, Vec2::new(2.0, 4.0)).to_affine();
-    let child = BonePose2D::new(NodePose2D::new(Vec2::new(3.0, 1.0), 0.0, Vec2::ONE), Vec2::ZERO);
+    let parent = NodePose2D::new(Vector2::new(10.0, 20.0), FRAC_PI_2, Vector2::new(2.0, 4.0))
+        .to_matrix()
+        .to_glam();
+    let child = BonePose2D::new(NodePose2D::new(Vector2::new(3.0, 1.0), 0.0, Vector2::ONE), Vec2::ZERO);
 
     let expected_pos = parent.transform_point2(Vec2::new(3.0, 1.0));
     assert_vec2_close(expected_pos, Vec2::new(6.0, 26.0));
@@ -69,7 +75,9 @@ fn compute_bone_world_affine_implements_all_five_inherit_modes_and_flips() {
 
     // Reflected parent with negative scale (-3, 5) at 0 deg:
     // NoScale preserves X-reflection at unit length (-1, 1); NoScaleOrReflection strips reflection.
-    let reflected_parent = NodePose2D::new(Vec2::ZERO, 0.0, Vec2::new(-3.0, 5.0)).to_affine();
+    let reflected_parent = NodePose2D::new(Vector2::ZERO, 0.0, Vector2::new(-3.0, 5.0))
+        .to_matrix()
+        .to_glam();
     let no_scale = compute_bone_world_affine(child, BoneInheritMode::NoScale, Some(reflected_parent), false, false);
     assert_vec2_close(no_scale.matrix2.x_axis, Vec2::new(-1.0, 0.0));
     assert_vec2_close(no_scale.matrix2.y_axis, Vec2::new(0.0, 1.0));
@@ -86,7 +94,10 @@ fn compute_bone_world_affine_implements_all_five_inherit_modes_and_flips() {
     assert_vec2_close(no_scale_no_ref.matrix2.y_axis, Vec2::new(0.0, -1.0));
 
     // Skeleton root flip_x mirrors X translation and X row.
-    let root_pose = BonePose2D::new(NodePose2D::new(Vec2::new(5.0, 7.0), FRAC_PI_4, Vec2::ONE), Vec2::ZERO);
+    let root_pose = BonePose2D::new(
+        NodePose2D::new(Vector2::new(5.0, 7.0), FRAC_PI_4, Vector2::ONE),
+        Vec2::ZERO,
+    );
     let flipped_root = compute_bone_world_affine(root_pose, BoneInheritMode::Normal, None, true, false);
     assert_vec2_close(flipped_root.translation, Vec2::new(-5.0, 7.0));
     assert!(flipped_root.matrix2.determinant() < 0.0);
@@ -111,7 +122,7 @@ fn pose_instance_tracks_skin_required_activity_draw_order_and_attachment_fallbac
     let setup_bone5 = pose.bone_world_affine(5).unwrap();
     assert!(pose.set_bone_local_pose(
         5,
-        BonePose2D::new(NodePose2D::new(Vec2::new(99.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO)
+        BonePose2D::new(NodePose2D::new(Vector2::new(99.0, 0.0), 0.0, Vector2::ONE), Vec2::ZERO)
     ));
     let mut invoked_ops = Vec::new();
     pose.evaluate_world_transforms_with(&skeleton, |_, op| invoked_ops.push(op));
@@ -212,11 +223,11 @@ fn pose_deforms_local_and_weighted_vertices_and_evaluates_regions_points_and_col
     // Zero out rotations and set bone 1 at (10, 20), bone 2 at local (30, 0) -> world (40, 20).
     pose.set_bone_local_pose(
         1,
-        BonePose2D::new(NodePose2D::new(Vec2::new(10.0, 20.0), 0.0, Vec2::ONE), Vec2::ZERO),
+        BonePose2D::new(NodePose2D::new(Vector2::new(10.0, 20.0), 0.0, Vector2::ONE), Vec2::ZERO),
     );
     pose.set_bone_local_pose(
         2,
-        BonePose2D::new(NodePose2D::new(Vec2::new(30.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+        BonePose2D::new(NodePose2D::new(Vector2::new(30.0, 0.0), 0.0, Vector2::ONE), Vec2::ZERO),
     );
     pose.evaluate_world_transforms(&skeleton);
 
@@ -268,10 +279,10 @@ fn pose_deforms_local_and_weighted_vertices_and_evaluates_regions_points_and_col
     assert_vec2_close(deformed[0], Vec2::new(-10.0, 0.0));
 
     let tinted = effective_slot_color(Color::new(0.5, 1.0, 0.25, 0.8), Color::new(0.4, 0.5, 1.0, 0.5));
-    assert!((tinted.r - 0.2).abs() < 1e-6);
-    assert!((tinted.g - 0.5).abs() < 1e-6);
-    assert!((tinted.b - 0.25).abs() < 1e-6);
-    assert!((tinted.a - 0.4).abs() < 1e-6);
+    assert!((tinted.r() - 0.2).abs() < 1e-6);
+    assert!((tinted.g() - 0.5).abs() < 1e-6);
+    assert!((tinted.b() - 0.25).abs() < 1e-6);
+    assert!((tinted.a() - 0.4).abs() < 1e-6);
 }
 
 #[cfg(feature = "render")]
@@ -281,7 +292,7 @@ fn pose_composes_bone_transforms_with_ecs_transform2d_and_preserves_y_flip() {
     let mut pose = SkeletonPose2D::new(&skeleton);
     pose.set_bone_local_pose(
         1,
-        BonePose2D::new(NodePose2D::new(Vec2::new(10.0, 5.0), 0.2, Vec2::ONE), Vec2::ZERO),
+        BonePose2D::new(NodePose2D::new(Vector2::new(10.0, 5.0), 0.2, Vector2::ONE), Vec2::ZERO),
     );
     pose.evaluate_world_transforms(&skeleton);
 
@@ -295,7 +306,7 @@ fn pose_composes_bone_transforms_with_ecs_transform2d_and_preserves_y_flip() {
     assert_affine_close(from_local, from_world);
 
     let node_pose = pose.bone_node_pose_in_entity(1, &world_entity).unwrap();
-    assert_vec2_close(node_pose.position, Vec2::new(120.0, 190.0));
+    assert_vec2_close(node_pose.position.to_glam(), Vec2::new(120.0, 190.0));
     assert!(node_pose.scale.y < 0.0, "entity Y-flip must remain on scale.y");
     assert!(node_pose.scale.x > 0.0);
 }

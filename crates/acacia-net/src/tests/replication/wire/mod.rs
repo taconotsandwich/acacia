@@ -1,6 +1,7 @@
 use super::*;
 use crate::core::net_serializable::NetWriter;
 use crate::replication::schema::{SchemaGeneration, ScriptReplicationSchema, ScriptSchemaRow};
+use acacia_core::{Quaternion, Vector2, Vector3};
 
 fn id(value: u64) -> NetworkEntityId {
     NetworkEntityId::new(value).unwrap()
@@ -291,7 +292,7 @@ fn node_metadata_requires_a_spawn_and_valid_dimension() {
 fn authored_hierarchy_and_initial_pose_round_trip_without_partial_instances() {
     use acacia_core::NodePose2D;
     use acacia_scripting_core::spawn::SpawnPlacement;
-    use glam::Vec2;
+
     let asset = acacia_core::AssetId::new();
     let mut root = ReplicatedNode::new(id(10), acacia_node::NodeDimension::D2);
     root.source = Some(ReplicatedNodeSource {
@@ -300,9 +301,9 @@ fn authored_hierarchy_and_initial_pose_round_trip_without_partial_instances() {
         instance_root: root.entity,
     });
     root.local_pose = Some(SpawnPlacement::D2(NodePose2D::new(
-        Vec2::new(12.0, -8.0),
+        Vector2::new(12.0, -8.0),
         0.25,
-        Vec2::new(2.0, 3.0),
+        Vector2::new(2.0, 3.0),
     )));
     let mut child = ReplicatedNode::new(id(u64::MAX), acacia_node::NodeDimension::D2);
     child.parent = Some(root.entity);
@@ -350,13 +351,13 @@ fn authored_hierarchy_and_initial_pose_round_trip_without_partial_instances() {
 fn initial_pose_rejects_nonfinite_values_and_invalid_quaternions() {
     use acacia_core::NodePose3D;
     use acacia_scripting_core::spawn::SpawnPlacement;
-    use glam::{Quat, Vec3};
+
     let mut node = ReplicatedNode::new(id(1), acacia_node::NodeDimension::D3);
     for rotation in [[0.0; 4], [f32::NAN, 0.0, 0.0, 1.0], [f32::MAX; 4]] {
         node.local_pose = Some(SpawnPlacement::D3(NodePose3D::new(
-            Vec3::ZERO,
-            Quat::from_array(rotation),
-            Vec3::ONE,
+            Vector3::ZERO,
+            Quaternion::from_array(rotation),
+            Vector3::ONE,
         )));
         assert_eq!(
             SnapshotBatch::new(

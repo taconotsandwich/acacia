@@ -1,8 +1,9 @@
+use acacia_core::engine::ToGlam;
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
 use std::cell::Cell;
 
-use acacia_core::{Color, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
+use acacia_core::{GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
 use acacia_editor_theme::Rgba8;
 use acacia_editor_theme::viewport::{
     GIZMO_DELTA_SECTOR_ALPHA, GIZMO_DRAG_GHOST_ALPHA, GIZMO_DRAG_GUIDE_ALPHA, GIZMO_HOVER_WHITE_MIX,
@@ -223,14 +224,14 @@ impl ViewportRenderer {
             pixel_grid_snap_2d,
             Vec2::new(x as f32, y as f32),
             start,
-            origin,
-            world_rotation,
+            origin.to_glam(),
+            world_rotation.to_glam(),
             parent_world,
             rect_bounds.map(|(size, _)| size),
             rect_bounds.map_or(Vec2::ZERO, |(_, offset)| offset),
             &cam_view,
         )
-        .map(|drag| drag.with_gizmo_scale(camera.screen_scale(origin))) else {
+        .map(|drag| drag.with_gizmo_scale(camera.screen_scale(origin.to_glam()))) else {
             return false;
         };
         self.gizmo_active = part;
@@ -304,7 +305,7 @@ impl ViewportRenderer {
 $test_visibility fn transform_gizmo_palette(palette: &ViewportPalette) -> TransformGizmoPalette {
     let rgba = |color: Rgba8, alpha: f32| {
         let [r, g, b, _] = rgba_f32(color);
-        Color::new(r, g, b, alpha)
+        acacia_core::engine::color(r, g, b, alpha)
     };
     TransformGizmoPalette {
         axis_x: rgba(palette.axis_x, 1.0),

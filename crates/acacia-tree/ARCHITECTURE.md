@@ -15,8 +15,8 @@ Package: none. Zone: runtime.
 - Owns `TreeWriter`, `TreeReader` and `LoadMode`, and the reserved keys
   `$null` and `$version`.
 - Owns the encodings of leaves, engine leaves (GUIDs, entities, asset
-  references), `glam` math types and colours, `RangeInt`, arrays, sets,
-  dictionaries and unit enums.
+  references), `acacia-core`'s maths types, colours and `RangeInt`,
+  arrays, sets, dictionaries and unit enums.
 - Owns the data-asset read: `read_data_asset` reads an asset's fields
   Strict, without the root `type` (`DATA_TYPE_KEY`) that names the asset.
 - Owns the hooks `SerializationCallbacks` and `Upgradable`, and

@@ -211,7 +211,7 @@ pub(super) fn append_draw_list(
         return;
     };
     for (at, item) in list.items.iter().enumerate() {
-        let origin = [layout.x + item.bounds[0], layout.y + item.bounds[1]];
+        let origin = [layout.x() + item.bounds[0], layout.y() + item.bounds[1]];
         let fill = srgb_rgba(item.fill, opacity);
         if item.kind == UIDrawKind::Text {
             let shaped = list

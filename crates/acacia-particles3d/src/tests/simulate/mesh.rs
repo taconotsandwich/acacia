@@ -1,4 +1,4 @@
-use acacia_core::Aabb3D;
+use acacia_core::{Aabb3D, Vector3};
 use acacia_mesh::{Mesh, MeshLoader, MeshVertexAttributes, encode_mesh};
 use acacia_vfx::engine::component_kit::MeshSampleDataCache;
 use acacia_vfx::{EmitterShapeDesc, MeshRef};
@@ -19,7 +19,7 @@ fn quad_mesh() -> Mesh {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0, 1, 2, 0, 2, 3],
-        bounds: Aabb3D::new(glam::Vec3::ZERO, glam::Vec3::new(1.0, 0.0, 1.0)),
+        bounds: Aabb3D::new(Vector3::ZERO, Vector3::new(1.0, 0.0, 1.0)),
         vertex_format: MeshVertexAttributes::PositionNormal,
         lods: Vec::new(),
     })

@@ -2,6 +2,7 @@
 //! and scoring engine, including `+Y` (`above`) / `-Y` (`below`) peering and
 //! `+Y` `CellOrientation` rotations.
 
+use acacia_core::engine::ToScript;
 use std::collections::BTreeSet;
 
 use acacia_core::BoundsInt;
@@ -219,7 +220,9 @@ fn cell_snapshot_3d(cell_val: TileCell3D, tileset: &Tileset3D, layout: TilemapCe
 pub(crate) fn check_grown_bounds_3d(bounds: BoundsInt, cells: &[IVec3]) -> Result<BoundsInt, AutoTileError> {
     let mut grown = bounds;
     for &cell in cells {
-        grown = grown.encapsulate(cell).ok_or(AutoTileError::BoundsOverflow)?;
+        grown = grown
+            .encapsulate(cell.to_script())
+            .ok_or(AutoTileError::BoundsOverflow)?;
     }
     Ok(grown)
 }

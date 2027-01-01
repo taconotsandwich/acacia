@@ -233,7 +233,7 @@ fn its_button_is_a_box_before_its_own_run_styled_by_file_selector_button() {
     settle_documents(&mut world);
     let plain = button(&world, canvas_entity, one);
     assert_eq!(plain.content.text(), Some("Choose File"));
-    assert_eq!(plain.background_color.r, 239.0 / 255.0, "the user-agent button grey");
+    assert_eq!(plain.background_color.r(), 239.0 / 255.0, "the user-agent button grey");
     assert_eq!(plain.border_width.left, LengthPercentage::Px(1.0));
     assert_eq!(
         plain.font_size,
@@ -248,7 +248,7 @@ fn its_button_is_a_box_before_its_own_run_styled_by_file_selector_button() {
         "an input's own `::before` is not drawn"
     );
     assert_eq!(
-        (red.color.r, red.color.g),
+        (red.color.r(), red.color.g()),
         (1.0, 0.0),
         "a rule colours the button's own text"
     );
@@ -263,12 +263,12 @@ fn its_button_is_a_box_before_its_own_run_styled_by_file_selector_button() {
     let [plain_box, red_box] =
         [one, styled].map(|input| state.inline_layout.generated_fragments(input, PseudoElement::Before)[0]);
     assert!(
-        plain_box.width > 40.0 && plain_box.x == 0.0,
+        plain_box.width() > 40.0 && plain_box.x() == 0.0,
         "the button starts the face: {plain_box:?}"
     );
-    assert!(red_box.height > plain_box.height, "its own font decides its box");
+    assert!(red_box.height() > plain_box.height(), "its own font decides its box");
     let face = state
         .shaped_text(&world, one)
         .expect("the button and the run shape together");
-    assert!(face.width > plain_box.width, "and the files follow the button");
+    assert!(face.width > plain_box.width(), "and the files follow the button");
 }

@@ -366,7 +366,7 @@ impl TiledNavMesh {
             min = min.min(tile.tile_aabb.0);
             max = max.max(tile.tile_aabb.1);
         }
-        Some(Aabb3D::new(min, max))
+        Some(acacia_core::engine::aabb3d(min, max))
     }
 
     /// Set the [`TileSource`] consulted by [`tick_streaming`](Self::tick_streaming)

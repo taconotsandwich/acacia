@@ -85,9 +85,9 @@ fn hit_test_placement(
     };
     let style = context.tree.style(idx);
     let layout = placement.coordinates.border_box;
-    let border_rect = [layout.x, layout.y, layout.width, layout.height];
+    let border_rect = [layout.x(), layout.y(), layout.width(), layout.height()];
     let rect = HitTestRect::of(border_rect);
-    let radii = super::geometry::boxes::constrained_elliptical_corner_radii(style, layout.width, layout.height);
+    let radii = super::geometry::boxes::constrained_elliptical_corner_radii(style, layout.width(), layout.height());
     let in_border_box = if super::geometry::boxes::has_nonzero_radii(radii) {
         ClipShape::rounded_rect(border_rect, radii).contains(point)
     } else {
@@ -107,10 +107,10 @@ fn hit_test_placement(
     } else {
         fragments.iter().any(|fragment| {
             HitTestRect::of([
-                layout.x + fragment.x,
-                layout.y + fragment.y,
-                fragment.width,
-                fragment.height,
+                layout.x() + fragment.x(),
+                layout.y() + fragment.y(),
+                fragment.width(),
+                fragment.height(),
             ])
             .contains(point)
         })
@@ -145,10 +145,10 @@ fn on_inline_generated_box(
                 .iter()
                 .any(|fragment| {
                     HitTestRect::of([
-                        layout.x + fragment.x,
-                        layout.y + fragment.y,
-                        fragment.width,
-                        fragment.height,
+                        layout.x() + fragment.x(),
+                        layout.y() + fragment.y(),
+                        fragment.width(),
+                        fragment.height(),
                     ])
                     .contains(point)
                 })
@@ -176,8 +176,8 @@ fn hit_test_generated(
         return;
     };
     let layout = placed.coordinates.border_box;
-    let border_rect = [layout.x, layout.y, layout.width, layout.height];
-    let radii = super::geometry::boxes::constrained_elliptical_corner_radii(style, layout.width, layout.height);
+    let border_rect = [layout.x(), layout.y(), layout.width(), layout.height()];
+    let radii = super::geometry::boxes::constrained_elliptical_corner_radii(style, layout.width(), layout.height());
     let in_border_box = if super::geometry::boxes::has_nonzero_radii(radii) {
         ClipShape::rounded_rect(border_rect, radii).contains(point)
     } else {

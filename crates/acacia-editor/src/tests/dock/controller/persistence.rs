@@ -47,7 +47,7 @@ fn a_layout_shown_in_a_window_is_restored_as_it_was() {
         state
     };
     let first = open();
-    assert_eq!(first.layout.leaves[0].rect.width, registry::DEFAULT_LEFT_WIDTH);
+    assert_eq!(first.layout.leaves[0].rect.width(), registry::DEFAULT_LEFT_WIDTH);
     first.save().unwrap();
 
     let second = open();

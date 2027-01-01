@@ -7,6 +7,7 @@
 //! on-demand CPU reader for editor stats, picking tests, and GPU readback
 //! reference comparisons.
 
+use acacia_core::engine::ToScript;
 mod contributor;
 pub(crate) mod cull_pass;
 pub mod feature;
@@ -18,7 +19,7 @@ pub(crate) mod world_lighting;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use acacia_core::{Aabb3D, AssetId, Entity, FilterMode, Frustum, Rect};
+use acacia_core::{AssetId, Entity, FilterMode, Frustum, Rect};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, RenderLayers};
@@ -127,7 +128,7 @@ pub fn cull_2d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
     if culling_mask == 0 || !params.view_matrix().is_finite() || !params.projection_matrix().is_finite() {
         return Vec::new();
     }
-    let frustum = Frustum::from_view_proj(params.projection_matrix() * params.view_matrix());
+    let frustum = Frustum::from_view_proj((params.projection_matrix() * params.view_matrix()).to_script());
     let any_previous = acacia_ecs::engine::has_any_previous_pose_2d(world);
     let alpha = if any_previous {
         acacia_ecs::engine::world_interpolation_alpha(world)
@@ -177,7 +178,7 @@ pub fn cull_2d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
             let effective_position = visual.position() + copy_offset;
             let affine = compose_affine(effective_position, visual.rotation(), visual.scale(), size_world);
             let bounds = quad_bounds(affine, pivot);
-            let aabb = Aabb3D::new(
+            let aabb = acacia_core::engine::aabb3d(
                 Vec3::new(bounds.min().x, bounds.min().y, 0.0),
                 Vec3::new(bounds.max().x, bounds.max().y, 0.0),
             );
@@ -484,9 +485,19 @@ fn build_patch_instance(
         affine2_row1: affine_row1,
         region_uv: pack_region_uv(patch.uv_min.x, patch.uv_min.y, patch.uv_max.x, patch.uv_max.y),
         pivot: [0, 0],
-        color: quantize_color([renderer.color.r, renderer.color.g, renderer.color.b, renderer.color.a]),
+        color: quantize_color([
+            renderer.color.r(),
+            renderer.color.g(),
+            renderer.color.b(),
+            renderer.color.a(),
+        ]),
         flags_atlas: pack_flags_atlas_with_layer(renderer.flip_x(), renderer.flip_y(), atlas_index, sort_layer),
-        fill: quantize_color([renderer.fill.r, renderer.fill.g, renderer.fill.b, renderer.fill.a]),
+        fill: quantize_color([
+            renderer.fill.r(),
+            renderer.fill.g(),
+            renderer.fill.b(),
+            renderer.fill.a(),
+        ]),
     }
 }
 
@@ -516,9 +527,19 @@ fn build_instance(
         affine2_row1: affine_row1,
         region_uv: pack_region_uv(u0, v0, u1, v1),
         pivot: [quantize_unorm16(pivot.x), quantize_unorm16(pivot.y)],
-        color: quantize_color([renderer.color.r, renderer.color.g, renderer.color.b, renderer.color.a]),
+        color: quantize_color([
+            renderer.color.r(),
+            renderer.color.g(),
+            renderer.color.b(),
+            renderer.color.a(),
+        ]),
         flags_atlas: pack_flags_atlas_with_layer(renderer.flip_x(), renderer.flip_y(), atlas_index, sort_layer),
-        fill: quantize_color([renderer.fill.r, renderer.fill.g, renderer.fill.b, renderer.fill.a]),
+        fill: quantize_color([
+            renderer.fill.r(),
+            renderer.fill.g(),
+            renderer.fill.b(),
+            renderer.fill.a(),
+        ]),
     }
 }
 
@@ -538,7 +559,7 @@ pub(crate) fn effective_pivot(renderer: &SpriteRenderer, sprite: &Sprite) -> Vec
 /// unit.
 pub(crate) fn sprite_size_world(sprite: &Sprite) -> Vec2 {
     let ppu = sprite.pixels_per_unit.max(f32::EPSILON);
-    Vec2::new(sprite.rect.width / ppu, sprite.rect.height / ppu)
+    Vec2::new(sprite.rect.width() / ppu, sprite.rect.height() / ppu)
 }
 
 /// The world-space box around the quad the shader draws: each corner of
@@ -551,7 +572,7 @@ pub(crate) fn quad_bounds((row0, row1): ([f32; 3], [f32; 3]), pivot: Vec2) -> Re
             row1[0] * local.x + row1[1] * local.y + row1[2],
         )
     });
-    Rect::from_min_max(
+    acacia_core::engine::rect_between(
         corners.into_iter().fold(Vec2::INFINITY, Vec2::min),
         corners.into_iter().fold(Vec2::NEG_INFINITY, Vec2::max),
     )

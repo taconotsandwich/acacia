@@ -43,12 +43,25 @@ internal static partial class EditorPluginBootstrap
             return ToolFailed(new ArgumentException("Managed editor tool pointer received an invalid event."));
         }
 
+        Ray ray;
+        try
+        {
+            ray = new Ray(
+                new Vector3(values[2], values[3], values[4]),
+                new Vector3(values[5], values[6], values[7])
+            );
+        }
+        catch (ArgumentOutOfRangeException error)
+        {
+            return ToolFailed(error);
+        }
+
         var e = new ToolPointerEvent(
             (ToolPointerPhase)phase,
             (ToolPointerButton)button,
             Modifiers(modifiers),
             new Vector2(values[0], values[1]),
-            new Ray(new Vector3(values[2], values[3], values[4]), new Vector3(values[5], values[6], values[7])),
+            ray,
             new Matrix4x4(
                 values[8],
                 values[9],

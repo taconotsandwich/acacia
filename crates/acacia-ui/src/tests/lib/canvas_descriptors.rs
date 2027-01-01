@@ -730,7 +730,7 @@ fn display_none_skips_painting() {
     // Default background_color is TRANSPARENT (alpha = 0), so no background rect.
     // No box shadows, no borders, no text => empty geometry.
     assert!(
-        default_style.background_color.a.abs() < f32::EPSILON,
+        default_style.background_color.a().abs() < f32::EPSILON,
         "default background should be transparent"
     );
     assert!(

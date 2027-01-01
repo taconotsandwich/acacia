@@ -59,16 +59,16 @@ public static class Gizmos2D
     public static GizmoScope2D WithLayerMask(RenderLayerMask layerMask) =>
         WithStyle(Writer.CurrentStyle.WithLayerMask(layerMask));
 
-    public static GizmoScope2D WithPose(NodePose2D pose) => WithMatrix(GizmoCommandWriter.Pose2DToMatrix(pose));
+    public static GizmoScope2D WithPose(NodePose2D pose) => WithMatrix(pose.ToMatrix());
 
-    public static GizmoScope2D WithMatrix(Matrix4x4 matrix) =>
+    public static GizmoScope2D WithMatrix(Matrix3x2 matrix) =>
         new(Writer, Writer.PushMatrix(matrix, trackToken: true), isStyle: false);
 
     public static void PushStyle(GizmoStyle style) => Writer.PushStyle(style);
 
     public static bool PopStyle() => Writer.PopStyle();
 
-    public static void PushMatrix(Matrix4x4 matrix) => Writer.PushMatrix(matrix);
+    public static void PushMatrix(Matrix3x2 matrix) => Writer.PushMatrix(matrix);
 
     public static bool PopMatrix() => Writer.PopMatrix();
 

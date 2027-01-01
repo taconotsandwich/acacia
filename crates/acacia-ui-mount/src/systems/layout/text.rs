@@ -339,7 +339,7 @@ pub(super) fn reshape_text_at_final_widths(
             .filter_map(|idx| {
                 let taffy_id = view.taffy_node(idx)?;
                 let text = view.text(idx)?;
-                let box_width = state.layout_tree.layout(taffy_id).width;
+                let box_width = state.layout_tree.layout(taffy_id).width();
                 let (text_ov, ov_x) = block_text_overflow(view, idx);
                 let overflow = line_overflow(text_ov, ov_x, box_width);
                 let style = view.style(idx);

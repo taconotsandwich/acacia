@@ -7,12 +7,11 @@
 //! seed, the probe's index and the sample's index, so neither the number of
 //! threads nor the order tasks finish in changes a single bit of the result.
 
+use acacia_core::engine::ToGlam;
 use std::f32::consts::PI;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use glam::Vec3;
-
-use acacia_core::Ray;
 
 use crate::backend::{Hit, TraceBackend, TraceRay};
 use crate::rng::{Pcg32, mix};
@@ -168,7 +167,10 @@ fn bake_task<B: TraceBackend + ?Sized>(
                 radiance: Vec3::ZERO,
                 rng: Pcg32::new(key, sample as u64),
             });
-            rays.push(TraceRay::new(Ray::new(position, direction), f32::INFINITY));
+            rays.push(TraceRay::new(
+                acacia_core::engine::ray(position, direction),
+                f32::INFINITY,
+            ));
         }
     }
     let mut active: Vec<usize> = (0..paths.len()).collect();
@@ -242,7 +244,10 @@ fn bake_direct<B: TraceBackend + ?Sized>(
                     } else {
                         f32::INFINITY
                     };
-                    rays.push(TraceRay::new(Ray::new(position, sample.direction), t_max));
+                    rays.push(TraceRay::new(
+                        acacia_core::engine::ray(position, sample.direction),
+                        t_max,
+                    ));
                     pending.push((probe, sample.direction, sample.irradiance, weight));
                 }
             }
@@ -287,7 +292,7 @@ fn shade(
     };
     let triangle = &scene.triangles()[hit.triangle as usize];
     let material = scene.material(triangle.material);
-    let front = triangle.normal.dot(query.ray.direction) < 0.0;
+    let front = triangle.normal.dot(query.ray.direction().to_glam()) < 0.0;
     if !front && !material.two_sided {
         return None;
     }
@@ -298,12 +303,12 @@ fn shade(
         return None;
     }
     let point = query.ray.get_point(hit.t);
-    let offset = surface_offset(point);
-    let origin = point + normal * offset;
+    let offset = surface_offset(point.to_glam());
+    let origin = point.to_glam() + normal * offset;
     for light in scene.lights.iter().chain(&scene.baked_lights) {
-        if let Some(sample) = light.sample(point, normal, path.rng.next_pair()) {
+        if let Some(sample) = light.sample(point.to_glam(), normal, path.rng.next_pair()) {
             shadows.rays.push(TraceRay::new(
-                Ray::new(origin, sample.direction),
+                acacia_core::engine::ray(origin, sample.direction),
                 sample.distance - 2.0 * offset,
             ));
             shadows.pending.push((index, throughput * sample.irradiance / PI));
@@ -319,7 +324,7 @@ fn shade(
     }
     path.throughput = throughput;
     Some(TraceRay::new(
-        Ray::new(origin, cosine_hemisphere(normal, path.rng.next_pair())),
+        acacia_core::engine::ray(origin, cosine_hemisphere(normal, path.rng.next_pair())),
         f32::INFINITY,
     ))
 }

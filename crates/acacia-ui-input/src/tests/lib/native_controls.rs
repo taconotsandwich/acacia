@@ -1,6 +1,3 @@
-
-
-
 #[test]
 pub(crate) fn native_toggle_click_flips_checked_state() {
     crate::test_support::native_toggle_click_flips_checked_state();
@@ -76,7 +73,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let field = canvas(&world, entity)
         .layout_rect(&world, input)
         .expect("the field is laid out");
-    let on_clear = [field.x + field.width - 4.0, field.y + field.height * 0.5];
+    let on_clear = [field.x() + field.width() - 4.0, field.y() + field.height() * 0.5];
     let cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     pointer_frame(&mut world, on_clear, &["LeftButton"]);
     assert_eq!(field_text(&world, entity, input), "");

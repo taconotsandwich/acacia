@@ -19,13 +19,6 @@ fn refuses<C: Clone + PartialEq + Debug>(
 macro_rules! assert_shared_light_rules {
     ($light:ty) => {{
         let start = <$light>::default();
-        for bad in [
-            Color::new(1.1, 0.0, 0.0, 1.0),
-            Color::new(0.0, f32::NAN, 0.0, 1.0),
-            Color::new(0.0, 0.0, -0.1, 1.0),
-        ] {
-            refuses(&start, Light2DError::ColorOutOfRange, |light| light.set_color(bad));
-        }
         for bad in [-0.1, f32::NAN, f32::INFINITY] {
             refuses(&start, Light2DError::IntensityOutOfRange, |light| {
                 light.set_intensity(bad)
@@ -33,7 +26,7 @@ macro_rules! assert_shared_light_rules {
         }
 
         let mut light = start;
-        light.set_color(Color::new(1.0, 0.5, 0.0, 7.0)).unwrap();
+        light.set_color(Color::new(1.0, 0.5, 0.0, 0.25)).unwrap();
         light.set_intensity(0.0).unwrap();
         assert_eq!(light.color(), Color::new(1.0, 0.5, 0.0, 1.0));
         assert_eq!(light.intensity(), 0.0);
@@ -45,7 +38,7 @@ macro_rules! assert_shared_light_rules {
 }
 
 #[test]
-fn every_light_refuses_a_bad_color_or_intensity() {
+fn every_light_keeps_its_color_and_refuses_a_bad_intensity() {
     assert_shared_light_rules!(PointLight2D);
     assert_shared_light_rules!(SpotLight2D);
     assert_shared_light_rules!(DirectionalLight2D);

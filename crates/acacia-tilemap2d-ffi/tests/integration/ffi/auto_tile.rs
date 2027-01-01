@@ -1,4 +1,4 @@
-use acacia_core::{AssetId, Color, Rect, RectInt};
+use acacia_core::{AssetId, Color, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ffi_abi::Out;
 use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
@@ -18,7 +18,7 @@ use acacia_tilemap2d_ffi::{
     acacia_tilemap2d_set_auto_tile, acacia_tilemap2d_set_auto_tile_seed, acacia_tilemap2d_set_auto_tiles,
     acacia_tilemap2d_set_tile,
 };
-use glam::{IVec2, UVec2, Vec2};
+use glam::{IVec2, UVec2};
 
 use super::{cell_at, reset_dispatch_state, setup_world, spawn_tilemap, spawn_tilemap_in, tile_at, tinted_cell_at};
 
@@ -26,7 +26,7 @@ fn wall_def(sides: [Option<u8>; 4]) -> TileDef2D {
     let mut peering = [None; 8];
     peering[..4].copy_from_slice(&sides);
     TileDef2D {
-        sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+        sprite_rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
         anchor: None,
         collision: None,
         navigation: None,
@@ -68,7 +68,7 @@ fn wall_tileset_handle() -> (Handle<Tileset2D>, std::sync::Arc<Tileset2D>) {
         wall_def([None, None, None, None]),
         wall_def([Some(0), None, None, None]),
         wall_def([Some(0), None, Some(0), None]),
-        TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0))),
+        TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0))),
     ];
     let sets = vec![AutoTileSet {
         name: "Walls".into(),
@@ -149,7 +149,7 @@ fn auto_tile_immediate_paint_batch_erase_matches_rust_api_and_preserves_tint() {
         let mut rust_map = Tilemap2D::with_tiles(
             tileset_handle,
             Handle::new(AssetId::new()),
-            RectInt::new(IVec2::ZERO, IVec2::new(4, 2)),
+            RectInt::new(Vector2Int::ZERO, Vector2Int::new(4, 2)),
             acacia_app::SortLayer::new(0),
             acacia_app::SortOrder::new(0),
             vec![TileCell2D::EMPTY; 8],
@@ -230,7 +230,7 @@ fn auto_tile_error_codes_distinguish_set_terrain_no_tile_overflow_and_unloaded()
         let (tileset, _) = wall_tileset_handle();
         let entity = spawn_tilemap_in(
             tileset,
-            RectInt::new(IVec2::ZERO, IVec2::new(2, 2)),
+            RectInt::new(Vector2Int::ZERO, Vector2Int::new(2, 2)),
             vec![TileCell2D::EMPTY; 4],
         );
 

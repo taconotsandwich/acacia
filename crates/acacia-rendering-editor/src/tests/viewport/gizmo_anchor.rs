@@ -4,10 +4,11 @@
 //! the node, Escape puts it back, and a locked axis neither takes a press
 //! nor moves.
 
+use acacia_core::engine::ToGlam;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use acacia_core::{NodePose3D, Rect};
+use acacia_core::{NodePose3D, Rect, Vector2};
 use acacia_editor_host::world_view::extensions::{WorldViewContext, WorldViewGesture};
 use acacia_gizmos::GizmoSnapSpec;
 use glam::Vec2;
@@ -121,7 +122,7 @@ impl Scene {
     }
 
     fn node_position(&self) -> Option<Vec3> {
-        self.renderer.selected_world_pose().map(|pose| pose.position)
+        self.renderer.selected_world_pose().map(|pose| pose.position).to_glam()
     }
 }
 
@@ -238,10 +239,10 @@ fn a_locked_axis_of_the_anchored_gizmo_takes_no_press_and_no_drag_moves_along_it
 fn the_2d_view_draws_the_anchored_gizmo_at_the_anchor_in_move_mode() {
     let mut scene = scene(None);
     scene.renderer.set_gizmo_tool(GizmoTool::Rotate);
-    let rect = Rect::from_min_max(Vec2::new(-8.0, -6.0), Vec2::new(8.0, 6.0));
+    let rect = Rect::from_min_max(Vector2::new(-8.0, -6.0), Vector2::new(8.0, 6.0));
     let camera = acacia_gizmos::GizmoCameraView::orthographic_2d(
-        rect.center(),
-        rect.height,
+        rect.center().to_glam(),
+        rect.height(),
         Vec2::new(WIDTH as f32, HEIGHT as f32),
     );
     let pixel_at = |scene: &Scene, position: Vec3, offset: i32| {

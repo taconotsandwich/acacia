@@ -8,8 +8,8 @@
 //! divides them by the bound texture's size, so the mesh does not need the
 //! textures to be resident.
 
-use acacia_core::AssetId;
-use acacia_core::Rect;
+use acacia_core::engine::ToGlam;
+use acacia_core::{AssetId, Rect};
 use acacia_loader::Handle;
 use acacia_render2d::Sprite;
 use acacia_spline::engine::spline2d_segment;
@@ -171,7 +171,7 @@ impl SpriteFrame {
             normal_map: None,
             rect: sprite.rect(),
             pivot: sprite.pivot(),
-            size: size / ppu,
+            size: (size / ppu).to_glam(),
         })
     }
 }
@@ -366,8 +366,8 @@ fn bounds_of<'v>(vertices: impl Iterator<Item = &'v ShapeVertex>) -> Rect {
     vertices
         .map(|vertex| vertex.position)
         .fold(None, |bounds: Option<Rect>, p| {
-            Some(bounds.map_or(Rect::from_min_max(p, p), |b| {
-                Rect::from_min_max(b.min().min(p), b.max().max(p))
+            Some(bounds.map_or(acacia_core::engine::rect_between(p, p), |b| {
+                acacia_core::engine::rect_between(b.min().to_glam().min(p), b.max().to_glam().max(p))
             }))
         })
         .unwrap_or(Rect::ZERO)

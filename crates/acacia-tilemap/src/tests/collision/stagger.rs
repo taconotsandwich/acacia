@@ -2,6 +2,7 @@
 //! tile's own cell.
 
 use super::*;
+use acacia_core::Vector2Int;
 use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 
 fn hex_tilemap(bounds: RectInt, tiles: Vec<TileCell2D>, tileset: Handle<Tileset2D>) -> Tilemap2D {
@@ -25,7 +26,7 @@ fn solid_hexagons_stay_one_polygon_each_at_their_cell_centres() {
     // 16x16 px pointy hexagons with an 8 px side at ppu 100: rows step
     // 0.12 down and odd rows shift 0.08 right.
     let (tileset, _) = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
-    let bounds = RectInt::new(IVec2::new(-1, 0), IVec2::new(2, 2));
+    let bounds = RectInt::new(Vector2Int::new(-1, 0), Vector2Int::new(2, 2));
     let e = spawn_tilemap_in(&mut world, hex_tilemap(bounds, vec![TileCell2D::new(0); 4], tileset));
     world.add_component(e, make_static_body());
 
@@ -57,7 +58,7 @@ fn solid_hexagons_stay_one_polygon_each_at_their_cell_centres() {
 fn staggered_diamonds_stay_one_polygon_each() {
     let mut world = setup_world();
     let (tileset, _) = loaded_tileset(UVec2::new(16, 8), vec![def_full()]);
-    let bounds = RectInt::new(IVec2::ZERO, IVec2::new(3, 1));
+    let bounds = RectInt::new(Vector2Int::ZERO, Vector2Int::new(3, 1));
     let tilemap = tilemap_in(bounds, vec![TileCell2D::new(0); 3], tileset)
         .with_projection(TilemapProjection::Staggered)
         .with_stagger_axis(TilemapStaggerAxis::X);
@@ -80,7 +81,7 @@ fn hexagon_shape_tiles_start_at_their_cell_box_corner() {
         UVec2::new(16, 16),
         vec![def_shape(vec![Vec2::ZERO, Vec2::new(16.0, 0.0), Vec2::new(8.0, 16.0)])],
     );
-    let bounds = RectInt::new(IVec2::new(0, 1), IVec2::ONE);
+    let bounds = RectInt::new(Vector2Int::new(0, 1), Vector2Int::ONE);
     let e = spawn_tilemap_in(&mut world, hex_tilemap(bounds, vec![TileCell2D::new(0)], tileset));
     world.add_component(e, make_static_body());
 
@@ -109,7 +110,7 @@ fn every_layout_setting_moves_the_colliders_to_the_new_cell_centres() {
     let mut world = setup_world();
     let (handle, _) = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
     let tileset = handle.get().expect("the tileset is loaded");
-    let bounds = RectInt::new(IVec2::new(0, 1), IVec2::new(2, 1));
+    let bounds = RectInt::new(Vector2Int::new(0, 1), Vector2Int::new(2, 1));
     let e = spawn_tilemap_in(&mut world, hex_tilemap(bounds, vec![TileCell2D::new(0); 2], handle));
     world.add_component(e, make_static_body());
     generate_tilemap_2d_colliders_system(&mut world);

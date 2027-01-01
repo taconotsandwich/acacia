@@ -5,12 +5,12 @@
 //! Corners that meet weld into one vertex, so the chunk is one connected
 //! trimesh.
 
+use acacia_core::engine::ToGlam;
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use acacia_core::AssetId;
-use acacia_core::AssetState;
+use acacia_core::{AssetId, AssetState};
 use acacia_loader::AssetServer;
 use acacia_mesh::Mesh;
 use glam::{Affine3A, IVec3, Vec3};
@@ -246,7 +246,8 @@ fn tile_shape(
                     continue;
                 };
                 let mesh_bounds = mesh.bounds();
-                let (min, max) = transformed_box(mesh_bounds.min, mesh_bounds.max, part.transform);
+                let (min, max) =
+                    transformed_box(mesh_bounds.min().to_glam(), mesh_bounds.max().to_glam(), part.transform);
                 bounds = Some(bounds.map_or((min, max), |(lo, hi)| (lo.min(min), hi.max(max))));
             }
             bounds.map_or(TileShape::None, |(min, max)| TileShape::Box(min, max))

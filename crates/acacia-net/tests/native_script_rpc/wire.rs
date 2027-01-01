@@ -1,6 +1,6 @@
 //! `NetWire` types name the layout the C# generator names for the matching
 //! C# types and encode to the bytes the C# codec writes.
-use acacia_core::{AssetId, Entity, Rect, RectInt};
+use acacia_core::{AssetId, Entity, Rect, RectInt, Vector2Int};
 use acacia_net::core::wire::{
     Color, Color32, Flags, MAX_RECURSION_DEPTH, Matrix4x4, NetWire, RpcWire, WireShape, read_payload, rpc_signature_id,
     rpc_signature_text, write_payload,
@@ -108,7 +108,7 @@ fn derived_types_encode_as_the_c_sharp_codec_does() {
         cell: IVec2::new(-1, 1),
         voxel: IVec3::new(0, -2, 2),
         area: Rect::ZERO,
-        tiles: RectInt::new(IVec2::new(1, -1), IVec2::new(64, 0)),
+        tiles: RectInt::new(Vector2Int::new(1, -1), Vector2Int::new(64, 0)),
         transform: Matrix4x4([0.0; 16]),
         offset: Vec2::ZERO,
         position: Vec3::ZERO,

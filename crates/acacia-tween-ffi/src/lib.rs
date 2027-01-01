@@ -1,5 +1,4 @@
 //! C ABI for immutable definitions, retained playback leases, and callback delivery.
-use acacia_core::Color;
 use acacia_scripting_core::{StatusCode, ffi::access::write_world};
 use acacia_value::{Value, ValueShape};
 use glam::{Quat, Vec2, Vec3, Vec4};
@@ -38,13 +37,7 @@ pub(crate) fn value_from_components(shape_code: u8, [x, y, z, w]: [f32; 4]) -> O
             }
             Value::Quat(norm)
         }
-        ValueShape::Color => {
-            let value = Value::Color(Color::new(x, y, z, w));
-            if !value.is_valid() {
-                return None;
-            }
-            value
-        }
+        ValueShape::Color => Value::Color(acacia_core::Color::try_new(x, y, z, w)?),
         _ => return None,
     })
 }

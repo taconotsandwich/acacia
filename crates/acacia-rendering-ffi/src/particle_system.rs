@@ -1,7 +1,7 @@
 //! Shared FFI implementation for the 2D and 3D particle system exports.
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetRef, Color, Entity};
+use acacia_core::{AssetRef, Entity};
 use acacia_ffi_abi::{ArgError, IdIn, In, Out, out_slice, required, slice, utf8, write_iter};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_component_or_report, with_world_status, write_component_or_report};
@@ -270,7 +270,9 @@ fn decode_parameter(value: &FfiParticleParameterValue) -> Result<Value, StatusCo
         SHAPE_FLOAT => Ok(Value::from_f32(value.x)),
         SHAPE_VEC2 => Ok(Value::Vec2(Vec2::new(value.x, value.y))),
         SHAPE_VEC3 => Ok(Value::Vec3(Vec3::new(value.x, value.y, value.z))),
-        SHAPE_COLOR => Ok(Value::Color(Color::new(value.x, value.y, value.z, value.w))),
+        SHAPE_COLOR => acacia_core::Color::try_new(value.x, value.y, value.z, value.w)
+            .map(Value::Color)
+            .ok_or_else(|| invalid("color parameter channels must lie in 0..=1")),
         _ => Err(invalid("value.kind must match a supported particle ValueShape")),
     }
 }
@@ -294,7 +296,7 @@ fn encode_parameter(value: Value) -> Option<FfiParticleParameterValue> {
         Value::Float(x) => out.x = x as f32,
         Value::Vec2(v) => [out.x, out.y] = v.to_array(),
         Value::Vec3(v) => [out.x, out.y, out.z] = v.to_array(),
-        Value::Color(c) => [out.x, out.y, out.z, out.w] = [c.r, c.g, c.b, c.a],
+        Value::Color(c) => [out.x, out.y, out.z, out.w] = [c.r(), c.g(), c.b(), c.a()],
         _ => return None,
     }
     Some(out)

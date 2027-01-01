@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use acacia_light2d::shadow_pass::MAX_SHADOW_EDGES_2D;
 use glam::{IVec2, UVec2, Vec2};
 
@@ -30,11 +31,11 @@ pub(super) fn generate_occluders(
     if tileset.tiles.iter().all(|def| def.occluder.is_none()) {
         return Vec::new();
     }
-    let map_size = tilemap.cell_bounds().size().as_uvec2();
+    let map_size = tilemap.cell_bounds().size().to_glam().as_uvec2();
     let min = tilemap.cell_bounds().min();
     let tile_size = tileset.tile_size().as_vec2();
     let layout = tilemap.grid(tileset.tile_size(), ppu);
-    let bounds_offset = layout.offset(min);
+    let bounds_offset = layout.offset(min.to_glam());
     let mut generated = Vec::new();
 
     for &chunk in chunks {
@@ -70,7 +71,7 @@ pub(super) fn generate_occluders(
         } else {
             for (index, _) in solid_mask.iter().enumerate().filter(|&(_, &solid)| solid) {
                 let local = origin + UVec2::new(index as u32 % chunk_size.x, index as u32 / chunk_size.x);
-                let cell = min + local.as_ivec2();
+                let cell = min.to_glam() + local.as_ivec2();
                 let position = layout.center(cell);
                 let vertices: Vec<Vec2> = layout.outline(cell).into_iter().map(|point| point - position).collect();
                 chunk_edges += vertices.len();
@@ -94,7 +95,7 @@ pub(super) fn generate_occluders(
                 let Some(def) = tileset.tiles.get(tile_id as usize) else {
                     continue;
                 };
-                let position = layout.corner(min + IVec2::new(x as i32, y as i32));
+                let position = layout.corner(min.to_glam() + IVec2::new(x as i32, y as i32));
                 match (&def.occluder, &def.collision) {
                     (Some(TileOccluder2D::SameAsCollision), Some(TileCollision2D::Shape(points))) => {
                         push_custom_polygon(

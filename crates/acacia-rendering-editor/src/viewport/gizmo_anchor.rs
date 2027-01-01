@@ -3,15 +3,16 @@
 //! drags its point, reporting each move to that extension and never to a
 //! node.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::cell::Cell;
 
-use acacia_core::{GizmoTool, NodePose3D, TransformSpace};
+use acacia_core::{GizmoTool, NodePose3D, Quaternion, TransformSpace, Vector3};
 use acacia_editor_host::world_view::extensions::{
     WorldViewExtension, WorldViewGizmoAnchor, WorldViewGizmoPhase, WorldViewPointerOutcome,
 };
 use acacia_gizmos::TransformGizmoPart;
 use acacia_gizmos::handles::TransformDrag;
-use glam::{BVec3, Quat, Vec2, Vec3};
+use glam::{BVec3, Vec2, Vec3};
 
 use super::ViewportRenderer;
 
@@ -59,7 +60,7 @@ impl ViewportRenderer {
     pub(super) fn gizmo_target(&self) -> Option<GizmoTarget> {
         if let Some((_, anchor)) = self.gizmo_anchor() {
             return Some(GizmoTarget {
-                pose: NodePose3D::new(anchor.position, Quat::IDENTITY, Vec3::ONE),
+                pose: NodePose3D::new(anchor.position.to_script(), Quaternion::IDENTITY, Vector3::ONE),
                 tool: GizmoTool::Move,
                 space: TransformSpace::Global,
                 locked: anchor.locked,
@@ -108,7 +109,7 @@ impl ViewportRenderer {
             return false;
         };
         let part = self.gizmo_part_at(x, y);
-        let start = NodePose3D::new(anchor.position, Quat::IDENTITY, Vec3::ONE);
+        let start = NodePose3D::new(anchor.position.to_script(), Quaternion::IDENTITY, Vector3::ONE);
         let (snap, pixel_grid_snap_2d) = self.effective_gizmo_snap();
         let camera = self.gizmo_camera();
         let view_proj_3d = self
@@ -157,7 +158,7 @@ impl ViewportRenderer {
                 Some(pose)
             })
             .map_or(drag.at, |pose| {
-                Vec3::select(BVec3::from_array(drag.locked), drag.start, pose.position)
+                Vec3::select(BVec3::from_array(drag.locked), drag.start, pose.position.to_glam())
             });
         let extension = drag.extension;
         if let Some(drag) = self.anchor_drag.as_mut() {

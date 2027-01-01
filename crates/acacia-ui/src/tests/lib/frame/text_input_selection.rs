@@ -307,14 +307,14 @@ fn a_field_paints_its_caret_and_highlight_over_the_line_it_stands_in() {
 
     for rect in rects {
         assert!(
-            rect.position[1] >= box_rect.y,
+            rect.position[1] >= box_rect.y(),
             "a field paints nothing above its own box"
         );
         assert!(
-            rect.position[1] + rect.size[1] <= box_rect.y + box_rect.height,
+            rect.position[1] + rect.size[1] <= box_rect.y() + box_rect.height(),
             "a field paints nothing below its own box: got {} in a box ending at {}",
             rect.position[1] + rect.size[1],
-            box_rect.y + box_rect.height
+            box_rect.y() + box_rect.height()
         );
         assert!(
             rect.position[1] <= glyph_top,

@@ -1,9 +1,8 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::Rect;
-use acacia_core::RectInt;
+use acacia_core::engine::ToScript;
 use std::collections::{BTreeMap, BTreeSet};
 
-use acacia_core::{AssetId, BodyType, Entity};
+use acacia_core::{AssetId, BodyType, Entity, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ecs::World;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::transform2d::Transform2D;
@@ -31,7 +30,7 @@ fn setup_world() -> World {
 
 fn tile_def(collision: TileCollision2D) -> TileDef2D {
     TileDef2D {
-        sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+        sprite_rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
         anchor: None,
         collision: Some(collision),
         navigation: None,
@@ -61,7 +60,7 @@ fn loaded_tileset(definitions: Vec<TileDef2D>) -> Handle<Tileset2D> {
 
 /// Cell bounds of a `size` grid whose min cell is the origin.
 fn grid(size: UVec2) -> RectInt {
-    RectInt::new(IVec2::ZERO, size.as_ivec2())
+    RectInt::new(Vector2Int::ZERO, size.as_ivec2().to_script())
 }
 
 fn spawn_tilemap(world: &mut World, tileset: Handle<Tileset2D>, size: UVec2, tiles: Vec<TileCell2D>) -> Entity {
@@ -146,7 +145,7 @@ fn one_boundary_edit_preserves_unaffected_chunk_ids_and_geometry() {
     let size = UVec2::new(128, 1);
     let tileset = loaded_tileset(vec![
         tile_def(TileCollision2D::Full),
-        TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0))),
+        TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0))),
     ]);
     let entity = spawn_tilemap(&mut world, tileset, size, vec![TileCell2D::new(0); 128]);
     generate_tilemap_2d_colliders_system(&mut world);
@@ -180,7 +179,7 @@ fn edit_on_first_cell_of_next_chunk_regenerates_that_chunk_only() {
     let size = UVec2::new(128, 1);
     let tileset = loaded_tileset(vec![
         tile_def(TileCollision2D::Full),
-        TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0))),
+        TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0))),
     ]);
     let entity = spawn_tilemap(&mut world, tileset, size, vec![TileCell2D::new(0); 128]);
     generate_tilemap_2d_colliders_system(&mut world);

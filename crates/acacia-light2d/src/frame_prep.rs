@@ -1,4 +1,5 @@
 use acacia_app::SortLayer;
+use acacia_core::engine::ToGlam;
 use acacia_core::{Color, Entity, TextureRef};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, World};
@@ -177,7 +178,7 @@ fn target_layer_masks(layers: &[SortLayer]) -> ([u32; 4], [u32; 4]) {
 /// A light's sRGB `color` as the linear light the shaders sum, with its
 /// intensity.
 fn color_intensity(color: Color, intensity: f32) -> [f32; 4] {
-    color.to_linear().truncate().extend(intensity).to_array()
+    color.to_linear().to_glam().truncate().extend(intensity).to_array()
 }
 
 /// Returns `true` when a point light's bounding circle overlaps the viewport

@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::collections::{BTreeMap, HashSet};
 
 use acacia_asset::{
@@ -463,6 +464,7 @@ fn the_rest_pose_comes_from_the_bind_pose_not_the_scene_pose() {
     assert!(
         skeleton.rest_pose[child]
             .rotation
+            .to_glam()
             .abs_diff_eq(glam::Quat::IDENTITY, 1.0e-4),
         "Child rested on its scene pose: {:?}",
         skeleton.rest_pose[child].rotation
@@ -478,6 +480,7 @@ fn the_rest_pose_comes_from_the_bind_pose_not_the_scene_pose() {
     assert!(
         skeleton.rest_pose[tip]
             .position
+            .to_glam()
             .abs_diff_eq(glam::Vec3::new(0.0, 1.0, 0.0), 1.0e-4),
         "Tip missed the bind pose: {:?}",
         skeleton.rest_pose[tip].position
@@ -485,6 +488,7 @@ fn the_rest_pose_comes_from_the_bind_pose_not_the_scene_pose() {
     assert!(
         skeleton.rest_pose[tip]
             .rotation
+            .to_glam()
             .abs_diff_eq(glam::Quat::IDENTITY, 1.0e-4),
         "Tip rested on its scene pose: {:?}",
         skeleton.rest_pose[tip].rotation
@@ -495,7 +499,7 @@ fn the_rest_pose_comes_from_the_bind_pose_not_the_scene_pose() {
     // animation playing at all.
     let mut model_space: Vec<glam::Mat4> = Vec::new();
     for (bone, rest) in skeleton.rest_pose.iter().enumerate() {
-        let local = rest.to_mat4();
+        let local = rest.to_matrix().to_glam();
         let parent = skeleton.parent_indices[bone];
         model_space.push(if parent < 0 {
             local
@@ -576,7 +580,7 @@ fn a_skinned_mesh_node_transform_stays_out_of_the_rest_palette() {
     // Mirror `acacia_animation3d::skinning::compute_skinning_matrices`.
     let mut model_space: Vec<Mat4> = Vec::new();
     for (bone, rest) in skeleton.rest_pose.iter().enumerate() {
-        let local = rest.to_mat4();
+        let local = rest.to_matrix().to_glam();
         let parent = skeleton.parent_indices[bone];
         model_space.push(if parent < 0 {
             local
@@ -592,7 +596,7 @@ fn a_skinned_mesh_node_transform_stays_out_of_the_rest_palette() {
         let skin_index = document.meshes[*mesh].skin.expect("both meshes are skinned");
         let skin = &document.skins[skin_index];
         assert!(node.parent.is_none(), "fixture mesh nodes are model roots");
-        let node_model = node.transform.to_mat4();
+        let node_model = node.transform.to_matrix().to_glam();
 
         // `apply_transform_animation_targets` rebases the controller-space
         // palette into this mesh node's local space. `render_sync` must

@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use acacia_core::Entity;
@@ -125,18 +126,18 @@ pub(super) fn commit(world: &mut World, peer: ConnectionId, spawns: &[SpawnPlan]
                 *world
                     .get_component_mut::<acacia_ecs::transform2d::Transform2D>(entity)
                     .expect("2D node was initialized") = acacia_ecs::transform2d::Transform2D::identity()
-                    .with_local_position(pose.position)
+                    .with_local_position(pose.position.to_glam())
                     .with_local_rotation(pose.rotation)
-                    .with_local_scale(pose.scale);
+                    .with_local_scale(pose.scale.to_glam());
             }
             #[cfg(feature = "dimension-3d")]
             Some(SpawnPlacement::D3(pose)) => {
                 *world
                     .get_component_mut::<acacia_ecs::transform3d::Transform3D>(entity)
                     .expect("3D node was initialized") = acacia_ecs::transform3d::Transform3D::identity()
-                    .with_local_position(pose.position)
-                    .with_local_rotation(pose.rotation.normalize())
-                    .with_local_scale(pose.scale);
+                    .with_local_position(pose.position.to_glam())
+                    .with_local_rotation(pose.rotation.normalize().to_glam())
+                    .with_local_scale(pose.scale.to_glam());
             }
             None => {}
             #[cfg(not(all(feature = "dimension-2d", feature = "dimension-3d")))]

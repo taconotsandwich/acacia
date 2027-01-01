@@ -27,11 +27,11 @@ use glam::{Vec2, Vec3};
 // ---------------------------------------------------------------------------
 
 pub(crate) fn aabb_from_ffi(a: FfiAabb3D) -> Aabb3D {
-    Aabb3D::from_min_max(a.min, a.max)
+    acacia_core::engine::aabb3d(a.min, a.max)
 }
 
 pub(crate) fn rect_from_ffi(r: FfiRect) -> Rect {
-    Rect::from_min_max(r.min, r.max)
+    acacia_core::engine::rect_between(r.min, r.max)
 }
 
 pub(crate) fn vec2_is_finite(v: Vec2) -> bool {

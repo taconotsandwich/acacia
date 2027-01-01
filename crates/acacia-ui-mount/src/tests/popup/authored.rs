@@ -424,7 +424,7 @@ fn unanchored_dialog_centers_and_modal_backdrop_targets_dialog() {
     let state = canvas(&world, entity);
     let rect = state.layout_rect(&world, centered).unwrap();
     assert_eq!(
-        [rect.x, rect.y, rect.width, rect.height],
+        [rect.x(), rect.y(), rect.width(), rect.height()],
         [150.0, 80.0, 100.0, 40.0],
         "unanchored modal dialog centers in 400x200 viewport with fit-content size"
     );
@@ -448,7 +448,7 @@ fn unanchored_dialog_centers_and_modal_backdrop_targets_dialog() {
     let state = canvas(&world, entity);
     let anchored_rect = state.layout_rect(&world, anchored).unwrap();
     assert_eq!(
-        [anchored_rect.x, anchored_rect.y],
+        [anchored_rect.x(), anchored_rect.y()],
         [10.0, 30.0],
         "anchored dialog keeps anchor placement below #anchor"
     );
@@ -501,7 +501,7 @@ fn unanchored_dialog_layout_matches_html_rendering_rules() {
     let state = canvas(&world, entity);
     let rect = state.layout_rect(&world, non_modal).unwrap();
     assert_eq!(
-        [rect.x, rect.y, rect.width, rect.height],
+        [rect.x(), rect.y(), rect.width(), rect.height()],
         [131.0, 50.0, 138.0, 78.0],
         "non-modal unanchored dialog centers inline at static block position with UA border and padding"
     );
@@ -518,7 +518,7 @@ fn unanchored_dialog_layout_matches_html_rendering_rules() {
     let state = canvas(&world, entity);
     let modal_rect = state.layout_rect(&world, non_modal).unwrap();
     assert_eq!(
-        [modal_rect.x, modal_rect.y, modal_rect.width, modal_rect.height],
+        [modal_rect.x(), modal_rect.y(), modal_rect.width(), modal_rect.height()],
         [131.0, 61.0, 138.0, 78.0],
         "modal dialog centers in both axes with UA border and padding"
     );
@@ -536,7 +536,7 @@ fn unanchored_dialog_layout_matches_html_rendering_rules() {
     let state = canvas(&world, entity);
     let large_rect = state.layout_rect(&world, large_modal).unwrap();
     assert_eq!(
-        [large_rect.x, large_rect.y, large_rect.width, large_rect.height],
+        [large_rect.x(), large_rect.y(), large_rect.width(), large_rect.height()],
         [0.0, 0.0, 400.0, 200.0],
         "oversized modal dialog with UA border and padding clamps to the viewport"
     );
@@ -553,7 +553,7 @@ fn unanchored_dialog_layout_matches_html_rendering_rules() {
     let state = canvas(&world, entity);
     let bare_rect = state.layout_rect(&world, bare_modal).unwrap();
     assert_eq!(
-        [bare_rect.x, bare_rect.y, bare_rect.width, bare_rect.height],
+        [bare_rect.x(), bare_rect.y(), bare_rect.width(), bare_rect.height()],
         [19.0, 19.0, 362.0, 162.0],
         "oversized modal dialog without border or padding is capped at calc(100% - 6px - 2em)"
     );

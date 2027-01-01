@@ -311,12 +311,7 @@ fn indeterminate_checkbox_centers_its_dash_vertically() {
     let (world, entity) = crate::test_support::systems::input_canvas(html, 100, 100);
     let state = crate::test_support::systems::canvas(&world, entity);
     let mix = crate::test_support::systems::node_index(&world, entity, "#mix");
-    let rect = acacia_core::Rect {
-        x: 0.0,
-        y: 0.0,
-        width: 16.0,
-        height: 16.0,
-    };
+    let rect = acacia_core::Rect::new(0.0, 0.0, 16.0, 16.0);
     let mut geo = crate::geometry_cache::NodeGeometry::default();
     let paint_state = TextInputPaintState {
         shaped: None,

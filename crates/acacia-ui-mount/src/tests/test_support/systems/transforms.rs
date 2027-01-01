@@ -38,7 +38,7 @@ pub fn canvas_rect(world: &World, entity: acacia_core::Entity, node: acacia_core
     let rect = canvas(world, entity)
         .layout_rect(world, node)
         .expect("a laid-out node");
-    [rect.x, rect.y, rect.width, rect.height]
+    [rect.x(), rect.y(), rect.width(), rect.height()]
 }
 
 /// Two rects are the same place, to within the error a few float multiplies

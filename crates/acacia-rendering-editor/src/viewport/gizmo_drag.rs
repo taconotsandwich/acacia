@@ -1,3 +1,4 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{GizmoTool, NodePose2D, NodePose3D, Rect, TransformSpace};
 use acacia_gizmos::{
     GizmoAxis, GizmoCameraView, TransformGizmoPart, gizmo_screen_scale, hit_test_transform_gizmo_2d_with_rect,
@@ -39,8 +40,8 @@ impl GizmoCamera {
                 height,
                 scale_factor,
             } => GizmoCameraView::orthographic_2d(
-                (rect.min() + rect.max()) * 0.5,
-                rect.height,
+                ((rect.min() + rect.max()) * 0.5).to_glam(),
+                rect.height(),
                 Vec2::new(width.max(1) as f32, height.max(1) as f32),
             )
             .with_scale_factor(scale_factor),
@@ -92,8 +93,12 @@ impl GizmoCamera {
         let rect_offset = rect_bounds.map_or(Vec2::ZERO, |(_, offset)| offset);
         match *self {
             Self::Flat { .. } => {
-                let rot_2d = pose.rotation.to_euler(glam::EulerRot::ZYX).0;
-                let pose_2d = NodePose2D::new(pose.position.truncate(), rot_2d, pose.scale.truncate());
+                let rot_2d = pose.rotation.to_glam().to_euler(glam::EulerRot::ZYX).0;
+                let pose_2d = NodePose2D::new(
+                    pose.position.to_glam().truncate().to_script(),
+                    rot_2d,
+                    pose.scale.to_glam().truncate().to_script(),
+                );
                 hit_test_transform_gizmo_2d_with_rect(pose_2d, tool, space, rect_size, rect_offset, &view, cursor)
             }
             Self::Perspective { .. } => {
@@ -110,7 +115,7 @@ impl GizmoCamera {
                 height,
                 scale_factor,
                 ..
-            } => super::gizmo2d::EDITOR_GIZMO_2D_LENGTH_PX * scale_factor * rect.height / height.max(1) as f32,
+            } => super::gizmo2d::EDITOR_GIZMO_2D_LENGTH_PX * scale_factor * rect.height() / height.max(1) as f32,
         }
     }
 }

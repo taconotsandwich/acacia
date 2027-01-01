@@ -15,7 +15,7 @@ use core::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 use std::thread_local;
 
-use acacia_core::{NodePose2D, NodePose3D};
+use acacia_core::{NodePose2D, NodePose3D, Vector2, Vector3};
 use acacia_ecs::{Children, Entity, Parent, World, WorldAccess};
 use glam::{Quat, Vec2, Vec3};
 
@@ -323,12 +323,21 @@ fn teleport_3d_reaches_the_installed_seam() {
     let _ = drain_sink();
     let _ = script_commands::take_commands();
     SINK_DEFERRED.with(|deferred| deferred.set(true));
-    let pose = NodePose3D::new(Vec3::new(1.0, 2.0, 3.0), Quat::from_rotation_z(0.25), Vec3::splat(2.0));
+    let pose = NodePose3D::new(
+        Vector3::new(1.0, 2.0, 3.0),
+        Quat::from_rotation_z(0.25).to_script(),
+        Vector3::splat(2.0),
+    );
 
     let seams = ScriptSeams::default().with_commands(sink_seam());
     let result = {
         let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
-        ctx.teleport_3d(target, pose.position, pose.rotation, pose.scale)
+        ctx.teleport_3d(
+            target,
+            pose.position.to_glam(),
+            pose.rotation.to_glam(),
+            pose.scale.to_glam(),
+        )
     };
 
     assert_eq!(result, Ok(()));
@@ -342,12 +351,12 @@ fn teleport_2d_reaches_the_installed_seam() {
     let _ = drain_sink();
     let _ = script_commands::take_commands();
     SINK_DEFERRED.with(|deferred| deferred.set(true));
-    let pose = NodePose2D::new(Vec2::new(1.0, 2.0), 0.75, Vec2::new(2.0, 3.0));
+    let pose = NodePose2D::new(Vector2::new(1.0, 2.0), 0.75, Vector2::new(2.0, 3.0));
 
     let seams = ScriptSeams::default().with_commands(sink_seam());
     let result = {
         let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
-        ctx.teleport_2d(target, pose.position, pose.rotation, pose.scale)
+        ctx.teleport_2d(target, pose.position.to_glam(), pose.rotation, pose.scale.to_glam())
     };
 
     assert_eq!(result, Ok(()));

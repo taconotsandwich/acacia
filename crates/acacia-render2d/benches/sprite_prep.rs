@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use acacia_app::{SortLayer, SortOrder};
 use acacia_benchmark_support::{BenchmarkSamples, Instructions, criterion_parameterized_cases_with_setup};
-use acacia_core::{Asset, AssetId, Color, Entity, Rect};
+use acacia_core::{Asset, AssetId, Color, Entity, Rect, Vector2};
 use acacia_ecs::engine::{PreviousPoseReader2D, PreviousPoseWatch2D};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, Added, Changed, Children, Component, FixedTimestep, Parent, Transform2D, World};
@@ -246,7 +246,7 @@ fn fixture(params: CaseParams, gpu: &GpuDevice) -> Fixture {
         .map(|atlas| {
             loaded(acacia_render2d::engine::sprite_from_atlas(
                 atlas.clone(),
-                Rect::from_min_max(Vec2::ZERO, Vec2::splat(SPRITE_SIZE)),
+                Rect::from_min_max(Vector2::ZERO, Vector2::splat(SPRITE_SIZE)),
                 Vec2::splat(0.5),
                 1.0,
             ))

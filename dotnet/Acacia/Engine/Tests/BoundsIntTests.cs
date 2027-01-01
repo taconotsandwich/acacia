@@ -43,7 +43,7 @@ public class BoundsIntTests
     }
 
     [Fact]
-    public void EncapsulateGrowsAndAllPositionsWithinIsXFastest()
+    public void EncapsulateGrowsAndCellsIsXFastest()
     {
         Assert.Equal(Box(-4, 7, 2, 1, 1, 1), default(BoundsInt).Encapsulate(new Vector3Int(-4, 7, 2)));
         BoundsInt b = Box(0, 0, 0, 2, 2, 2);
@@ -64,7 +64,7 @@ public class BoundsIntTests
                 new Vector3Int(-1, 1, 6),
                 new Vector3Int(0, 1, 6),
             },
-            Box(-1, 0, 5, 2, 2, 2).AllPositionsWithin.ToArray()
+            Box(-1, 0, 5, 2, 2, 2).Cells.ToArray()
         );
     }
 
@@ -85,7 +85,7 @@ public class BoundsIntTests
         Assert.True(b.IsEmpty);
         Assert.True(default(BoundsInt).IsEmpty);
         Assert.False(b.Contains(new Vector3Int(3, 3, 3)));
-        Assert.Empty(b.AllPositionsWithin);
+        Assert.Empty(b.Cells);
     }
 
     [Fact]

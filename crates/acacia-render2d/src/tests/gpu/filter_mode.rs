@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector2;
 
 pub(super) fn block_on_gpu<F: std::future::Future>(gpu: &GpuDevice, future: F) -> F::Output {
     let waker = std::task::Waker::noop();
@@ -186,7 +187,7 @@ fn assert_linear_and_nearest_same_frame(allow_bindless: bool) {
         AssetId::new(),
         crate::engine::sprite_from_atlas(
             linear_atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::new(2.0, 1.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::new(2.0, 1.0)),
             Vec2::splat(0.5),
             1.0,
         ),
@@ -195,7 +196,7 @@ fn assert_linear_and_nearest_same_frame(allow_bindless: bool) {
         AssetId::new(),
         crate::engine::sprite_from_atlas(
             nearest_atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::new(2.0, 1.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::new(2.0, 1.0)),
             Vec2::splat(0.5),
             1.0,
         ),
@@ -282,7 +283,7 @@ fn magnified_linear_sprite_clamps_against_contrasting_neighbour_without_bleeding
             AssetId::new(),
             crate::engine::sprite_from_atlas(
                 atlas,
-                Rect::from_min_max(Vec2::ZERO, Vec2::new(2.0, 2.0)),
+                Rect::from_min_max(Vector2::ZERO, Vector2::new(2.0, 2.0)),
                 Vec2::splat(0.5),
                 1.0,
             ),
@@ -418,7 +419,7 @@ fn filter_only_atlas_reimport_updates_existing_table_rows_and_bind_groups() {
             AssetId::new(),
             crate::engine::sprite_from_atlas(
                 Handle::new(atlas_id),
-                Rect::from_min_max(Vec2::ZERO, Vec2::new(2.0, 1.0)),
+                Rect::from_min_max(Vector2::ZERO, Vector2::new(2.0, 1.0)),
                 Vec2::splat(0.5),
                 1.0,
             ),
@@ -529,7 +530,7 @@ fn lit_sprite_normal_map_follows_atlas_filter_mode() {
         let make_lit_sprite = |atlas: Handle<TextureAtlas>| {
             let mut s = crate::engine::sprite_from_atlas(
                 atlas,
-                Rect::from_min_max(Vec2::ZERO, Vec2::new(2.0, 1.0)),
+                Rect::from_min_max(Vector2::ZERO, Vector2::new(2.0, 1.0)),
                 Vec2::splat(0.5),
                 1.0,
             );
@@ -801,7 +802,7 @@ fn per_renderer_filter_mode_overrides_shared_atlas_in_bindless_and_fallback() {
                 AssetId::new(),
                 crate::engine::sprite_from_atlas(
                     linear_atlas,
-                    Rect::from_min_max(Vec2::ZERO, Vec2::new(2.0, 1.0)),
+                    Rect::from_min_max(Vector2::ZERO, Vector2::new(2.0, 1.0)),
                     Vec2::splat(0.5),
                     1.0,
                 ),
@@ -865,7 +866,7 @@ fn per_renderer_filter_mode_overrides_shared_atlas_in_bindless_and_fallback() {
                 AssetId::new(),
                 crate::engine::sprite_from_atlas(
                     nearest_atlas,
-                    Rect::from_min_max(Vec2::ZERO, Vec2::new(2.0, 1.0)),
+                    Rect::from_min_max(Vector2::ZERO, Vector2::new(2.0, 1.0)),
                     Vec2::splat(0.5),
                     1.0,
                 ),
@@ -921,7 +922,7 @@ fn tiled_sprite_repeats_and_crops_partial_edges_without_atlas_bleed() {
         AssetId::new(),
         crate::engine::sprite_from_atlas(
             atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::new(2.0, 2.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::new(2.0, 2.0)),
             Vec2::ZERO,
             1.0,
         ),

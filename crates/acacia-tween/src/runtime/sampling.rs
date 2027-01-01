@@ -8,7 +8,8 @@ use crate::{
     time::{remainder, sample_cycles},
     value_ops,
 };
-use acacia_core::Color;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Color, Vector4};
 use acacia_ecs::World;
 use acacia_value::Value;
 
@@ -192,11 +193,13 @@ impl Playback {
                             continue;
                         }
                         let value = if let Value::Color(c) = from {
-                            let lin = self.apply_color_group_offsets(leaf, c.to_linear(), Some(index))?;
+                            let lin = self.apply_color_group_offsets(leaf, c.to_linear().to_glam(), Some(index))?;
                             if !lin.is_finite() {
                                 return Err(TweenOutcome::BindingInvalidated);
                             }
-                            Value::Color(Color::from_linear(lin.clamp(glam::Vec4::ZERO, glam::Vec4::ONE)))
+                            Value::Color(Color::from_linear(
+                                lin.clamp(glam::Vec4::ZERO, glam::Vec4::ONE).to_script(),
+                            ))
                         } else {
                             self.apply_group_offsets(leaf, from.clone(), Some(index))?
                         };
@@ -236,12 +239,12 @@ impl Playback {
                             lin += (b_lin - a_lin) * (time.cycle as f32);
                         }
                         if has_group_offset {
-                            lin = self.apply_color_group_offsets(index, lin, None)?;
+                            lin = self.apply_color_group_offsets(index, lin.to_glam(), None)?.to_script();
                         }
                         if !lin.is_finite() {
                             return Err(TweenOutcome::BindingInvalidated);
                         }
-                        Value::Color(Color::from_linear(lin.clamp(glam::Vec4::ZERO, glam::Vec4::ONE)))
+                        Value::Color(Color::from_linear(lin.clamp(Vector4::ZERO, Vector4::ONE)))
                     };
                     visit(index, target, &value)?;
                     continue;
@@ -265,11 +268,13 @@ impl Playback {
                 if let (Some(_), Value::Color(sampled)) = (effect, &value)
                     && !node.offsets.is_empty()
                 {
-                    let lin = self.apply_color_group_offsets(index, sampled.to_linear(), None)?;
+                    let lin = self.apply_color_group_offsets(index, sampled.to_linear().to_glam(), None)?;
                     if !lin.is_finite() {
                         return Err(TweenOutcome::BindingInvalidated);
                     }
-                    value = Value::Color(Color::from_linear(lin.clamp(glam::Vec4::ZERO, glam::Vec4::ONE)));
+                    value = Value::Color(Color::from_linear(
+                        lin.clamp(glam::Vec4::ZERO, glam::Vec4::ONE).to_script(),
+                    ));
                     visit(index, target, &value)?;
                     continue;
                 }
@@ -301,7 +306,7 @@ impl Playback {
             if let (Some(Value::Color(ga)), Some(Value::Color(gb)), Some(time)) =
                 (&offset.from, &offset.to, self.times[offset.group])
             {
-                lin += (gb.to_linear() - ga.to_linear()) * (time.cycle as f32);
+                lin += (gb.to_linear() - ga.to_linear()).to_glam() * (time.cycle as f32);
             }
         }
         Ok(lin)
@@ -338,8 +343,7 @@ pub(super) fn incremental(value: Value, from: &Value, to: &Value, cycle: u64) ->
         (Value::Vec3(v), Value::Vec3(a), Value::Vec3(b)) => Value::Vec3(v + (*b - *a) * count),
         (Value::Vec4(v), Value::Vec4(a), Value::Vec4(b)) => Value::Vec4(v + (*b - *a) * count),
         (Value::Color(v), Value::Color(a), Value::Color(b)) => {
-            let lin =
-                (v.to_linear() + (b.to_linear() - a.to_linear()) * count).clamp(glam::Vec4::ZERO, glam::Vec4::ONE);
+            let lin = (v.to_linear() + (b.to_linear() - a.to_linear()) * count).clamp(Vector4::ZERO, Vector4::ONE);
             Value::Color(Color::from_linear(lin))
         }
         (Value::Quat(v), Value::Quat(a), Value::Quat(b)) => {

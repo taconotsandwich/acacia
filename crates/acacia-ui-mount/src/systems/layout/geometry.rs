@@ -60,7 +60,7 @@ struct Placement {
 }
 
 fn rect_key(rect: Rect) -> [u32; 4] {
-    [rect.x, rect.y, rect.width, rect.height].map(f32::to_bits)
+    [rect.x(), rect.y(), rect.width(), rect.height()].map(f32::to_bits)
 }
 
 pub fn begin(world: &World, state: &mut MountedUIInstance) {
@@ -141,19 +141,9 @@ pub fn settle(world: &mut World, state: &mut MountedUIInstance) {
             let view = views.tree(state);
             let new = space.and_then(|(space, parent_revision)| {
                 if view.style(node).display == acacia_ui_style::Display::Contents {
-                    let border = Rect {
-                        x: space.origin[0],
-                        y: space.origin[1],
-                        width: 0.0,
-                        height: 0.0,
-                    };
+                    let border = acacia_core::engine::rect(space.origin[0], space.origin[1], 0.0, 0.0);
                     return Some(Placement {
-                        local: rect_key(Rect {
-                            x: 0.0,
-                            y: 0.0,
-                            width: 0.0,
-                            height: 0.0,
-                        }),
+                        local: rect_key(Rect::new(0.0, 0.0, 0.0, 0.0)),
                         parent_space: (parent, parent_revision),
                         drawing: DrawingInputs {
                             border: rect_key(border),

@@ -477,7 +477,8 @@ pub(crate) fn target_size(
 pub fn viewport_rect(cam2d: &Camera2D, cam_position: Vec2, screen: &ScreenSize, settings: &Render2DSettings) -> Rect {
     let proj = resolve_camera_2d_projection(cam2d, cam_position, screen, settings);
     let (half_w, half_h) = proj.visible_half_extents;
-    Rect::from_center_size(proj.visible_center, Vec2::new(2.0 * half_w, 2.0 * half_h))
+    let min = proj.visible_center - Vec2::new(half_w, half_h);
+    acacia_core::engine::rect(min.x, min.y, 2.0 * half_w, 2.0 * half_h)
 }
 
 /// World-space rectangle covered by the camera's render target, including the
@@ -498,7 +499,8 @@ pub(crate) fn render_viewport_rect_for_output(
         capture,
     );
     let (half_w, half_h) = proj.half_extents;
-    Rect::from_center_size(proj.center, Vec2::new(2.0 * half_w, 2.0 * half_h))
+    let min = proj.center - Vec2::new(half_w, half_h);
+    acacia_core::engine::rect(min.x, min.y, 2.0 * half_w, 2.0 * half_h)
 }
 
 /// Convert a screen-space point (pixels, origin top-left, +Y down) into a
@@ -576,7 +578,7 @@ pub fn active_camera_2d_background(world: &acacia_ecs::world::World) -> Option<[
 /// default.
 pub fn active_camera_2d_clear_color(world: &acacia_ecs::world::World) -> Option<acacia_rhi::Color> {
     let bg = active_camera_2d_background(world)?;
-    let linear = acacia_core::Color::new(bg[0], bg[1], bg[2], bg[3]).to_linear();
+    let linear = acacia_core::engine::color(bg[0], bg[1], bg[2], bg[3]).to_linear();
     Some(acacia_rhi::Color {
         r: linear.x as f64,
         g: linear.y as f64,
@@ -601,7 +603,7 @@ pub(crate) fn camera2d_clear_color(
         SpriteTargetSpace::Display => format.is_srgb(),
     };
     if linearize {
-        let linear = acacia_core::Color::new(background[0], background[1], background[2], background[3]).to_linear();
+        let linear = acacia_core::engine::color(background[0], background[1], background[2], background[3]).to_linear();
         acacia_rhi::Color {
             r: linear.x as f64,
             g: linear.y as f64,

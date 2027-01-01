@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToGlam;
 
 fn approx_eq(a: f32, b: f32) -> bool {
     (a - b).abs() < 1e-4
@@ -45,8 +46,8 @@ fn viewport_rect_matches_spec_formula() {
         &ScreenSize::new(800, 600),
         &Render2DSettings::from_ppu(PixelsPerUnit(100.0)),
     );
-    assert!(vec2_approx_eq(r.min(), Vec2::new(8.0, 18.5)));
-    assert!(vec2_approx_eq(r.max(), Vec2::new(12.0, 21.5)));
+    assert!(vec2_approx_eq(r.min().to_glam(), Vec2::new(8.0, 18.5)));
+    assert!(vec2_approx_eq(r.max().to_glam(), Vec2::new(12.0, 21.5)));
 }
 
 #[test]

@@ -1,10 +1,8 @@
 use crate::{
-    ComponentEditor, EditorContext, EditorGui, FieldDrawer, FieldHandle, InspectorGui, InspectorTarget,
-    ValidationResult, Value,
+    ComponentEditor, EditorContext, EditorGui, EditorPluginSession, FieldDrawer, FieldHandle, InspectorGui,
+    InspectorTarget, ValidationResult, Value, json,
 };
-use crate::{EditorPluginSession, json};
-use acacia_core::Aabb3D;
-use glam::Vec3;
+use acacia_core::{Aabb3D, Vector3};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -81,8 +79,8 @@ impl ComponentEditor for Counter {
         target: &InspectorTarget,
     ) -> Result<Option<Aabb3D>, Box<dyn std::error::Error + Send + Sync>> {
         Ok(Some(Aabb3D::from_center_half_extents(
-            Vec3::new(0.0, target.get::<f32>("Count")?, 0.0),
-            Vec3::ONE,
+            Vector3::new(0.0, target.get::<f32>("Count")?, 0.0),
+            Vector3::ONE,
         )))
     }
 }

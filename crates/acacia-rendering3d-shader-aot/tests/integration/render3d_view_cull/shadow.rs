@@ -3,6 +3,8 @@ use super::{
     MaterialId, MaterialStore, MeshRenderer, PbrMaterial, ProjectionType, Quat, StaticInstanceBatch,
     StaticInstanceBatches, StaticInstanceOwner, TextureStore, Vec3, Zeroable, build_app,
 };
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 
 pub(super) fn check(gpu: GpuDevice) {
     use std::collections::{BTreeMap, BTreeSet};
@@ -94,7 +96,7 @@ pub(super) fn check(gpu: GpuDevice) {
             colors: Vec::new(),
             uv_sets: Vec::new(),
             indices: vec![0, 1, 2],
-            bounds: Aabb3D::new(Vec3::splat(-0.5), Vec3::splat(0.5)),
+            bounds: Aabb3D::new(Vector3::splat(-0.5), Vector3::splat(0.5)),
             vertex_format: MeshVertexAttributes::PositionNormalUV,
             lods: Vec::new(),
         });
@@ -148,7 +150,10 @@ pub(super) fn check(gpu: GpuDevice) {
             runtime_mesh: None,
             material,
             range: InstanceRange { first: 0, count: 1 },
-            bounds: Aabb3D::new(static_pos - Vec3::ONE, static_pos + Vec3::ONE),
+            bounds: Aabb3D::new(
+                (static_pos - Vec3::ONE).to_script(),
+                (static_pos + Vec3::ONE).to_script(),
+            ),
             shadow_casting_mode: acacia_core::ShadowCastingMode::On,
             sort_layer: Default::default(),
             sort_order: Default::default(),
@@ -237,11 +242,14 @@ pub(super) fn check(gpu: GpuDevice) {
 
     let batch_totals: BTreeSet<u32> = caster_records.iter().map(|&(_, _, _, ic)| ic).collect();
     let cpu_expected_for_views = |views: &[Mat4]| -> BTreeMap<u32, BTreeSet<u32>> {
-        let frusta: Vec<Frustum> = views.iter().copied().map(Frustum::from_view_proj).collect();
+        let frusta: Vec<Frustum> = views
+            .iter()
+            .map(|view| Frustum::from_view_proj(view.to_script()))
+            .collect();
         let mut by_index_count: BTreeMap<u32, BTreeSet<u32>> =
             batch_totals.iter().map(|&ic| (ic, BTreeSet::new())).collect();
         for &(entity_index, center, radius, index_count) in &caster_records {
-            let visible = radius <= 0.0 || frusta.iter().any(|f| f.contains_sphere(center, radius));
+            let visible = radius <= 0.0 || frusta.iter().any(|f| f.contains_sphere(center.to_script(), radius));
             if visible {
                 by_index_count.get_mut(&index_count).unwrap().insert(entity_index);
             }

@@ -43,7 +43,7 @@ fn register_weather_schema(registry: &ZoneOverrideRegistry) -> ZoneType<SettingB
             SettingField::new(
                 "sky_tint".into(),
                 SettingValueKind::Vec3,
-                SettingValue::Vec3(Vec3::new(0.2, 0.2, 0.2)),
+                SettingValue::Vec3(acacia_core::Vector3::new(0.2, 0.2, 0.2)),
                 SettingBlend::Lerp,
                 "Sky Tint".into(),
                 String::new(),
@@ -84,7 +84,7 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
     global_block
         .set(
             "sky_tint",
-            SettingOverride::set(SettingValue::Vec3(Vec3::new(0.4, 0.5, 0.6))),
+            SettingOverride::set(SettingValue::Vec3(acacia_core::Vector3::new(0.4, 0.5, 0.6))),
         )
         .unwrap();
     let mut global_profile = ZoneProfile::default();

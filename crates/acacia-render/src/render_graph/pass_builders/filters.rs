@@ -132,11 +132,11 @@ pub(super) fn execute_blit(
     }
     let spec = ColorMatrixSpec {
         rows: [
-            [tint.r, 0.0, 0.0, 0.0],
-            [0.0, tint.g, 0.0, 0.0],
-            [0.0, 0.0, tint.b, 0.0],
+            [tint.r(), 0.0, 0.0, 0.0],
+            [0.0, tint.g(), 0.0, 0.0],
+            [0.0, 0.0, tint.b(), 0.0],
         ],
-        alpha_scale: tint.a,
+        alpha_scale: tint.a(),
         saturation: 1.0,
         alpha_mode: ColorMatrixAlphaMode::HdrStraight,
         region,
@@ -240,13 +240,6 @@ pub(super) fn push_unique(list: &mut Vec<VirtualResourceId>, id: VirtualResource
     }
 }
 
-pub(crate) fn validate_color(color: Color) -> Result<(), RenderGraphError> {
-    if !color.r.is_finite() || !color.g.is_finite() || !color.b.is_finite() || !color.a.is_finite() {
-        return Err(RenderGraphError::InvalidColor);
-    }
-    Ok(())
-}
-
 pub(super) fn validate_depth(depth: f32) -> Result<(), RenderGraphError> {
     if !depth.is_finite() || !(0.0..=1.0).contains(&depth) {
         return Err(RenderGraphError::InvalidDepth { depth });
@@ -263,9 +256,9 @@ pub(super) fn validate_param_name(name: &str) -> Result<(), RenderGraphError> {
 
 pub(crate) fn to_rhi_color(color: Color) -> acacia_rhi::Color {
     acacia_rhi::Color {
-        r: f64::from(color.r),
-        g: f64::from(color.g),
-        b: f64::from(color.b),
-        a: f64::from(color.a),
+        r: f64::from(color.r()),
+        g: f64::from(color.g()),
+        b: f64::from(color.b()),
+        a: f64::from(color.a()),
     }
 }

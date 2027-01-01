@@ -11,7 +11,7 @@ public readonly struct OrientedBox : IEquatable<OrientedBox>
     /// <summary>The center of the box.</summary>
     public Vector3 Center { get; }
 
-    /// <summary>Half the box's size along each of its own axes.</summary>
+    /// <summary>Half the box's size along each of its own axes, never negative.</summary>
     public Vector3 HalfExtents { get; }
 
     /// <summary>The rotation from the box's own axes to world axes.</summary>
@@ -21,8 +21,14 @@ public readonly struct OrientedBox : IEquatable<OrientedBox>
     /// A box of <paramref name="halfExtents"/> around <paramref name="center"/>, turned by
     /// <paramref name="rotation"/>.
     /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// A number is not finite, a half extent is negative, or <paramref name="rotation"/> is zero.
+    /// </exception>
     public OrientedBox(Vector3 center, Vector3 halfExtents, Quaternion rotation)
     {
+        RuntimeReferenceGuards.RequireFinite(center, nameof(center));
+        RuntimeReferenceGuards.RequireNonNegative(halfExtents, nameof(halfExtents));
+        RuntimeReferenceGuards.RequireFinite(rotation, nameof(rotation));
         Center = center;
         HalfExtents = halfExtents;
         Rotation = rotation;

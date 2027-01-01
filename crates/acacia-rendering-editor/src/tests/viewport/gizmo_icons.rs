@@ -1,6 +1,7 @@
 //! Lights, cameras and audio sources show as screen-space icons the pointer
 //! can click, and the active light shows handles that drag its range.
 
+use acacia_core::engine::ToScript;
 use std::collections::HashSet;
 
 use acacia_core::Rect;
@@ -222,7 +223,7 @@ fn a_box_meets_a_light_by_its_icon_while_its_group_shows() {
     let half = ICON_PX * 0.5;
     let beside = |gap: f32| {
         let min = Vec2::new(centre.x + half + gap, centre.y - 2.0);
-        Rect::from_min_max(min, min + Vec2::splat(4.0))
+        Rect::from_min_max(min.to_script(), (min + Vec2::splat(4.0)).to_script())
     };
     assert_eq!(
         renderer.nodes_in_rect(beside(-1.0)),

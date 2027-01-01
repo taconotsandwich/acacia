@@ -1,5 +1,6 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, RectInt};
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, RectInt, Vector2, Vector2Int};
 use acacia_loader::Handle;
 use glam::IVec2;
 
@@ -101,8 +102,8 @@ fn prepare_collected_tilemap(
         Handle::<TextureAtlas>::new(AssetId::new()),
         UVec2::splat(16),
         vec![crate::tileset::TileDef2D::from_rect(Rect::from_min_max(
-            Vec2::ZERO,
-            Vec2::splat(16.0),
+            Vector2::ZERO,
+            Vector2::splat(16.0),
         ))],
     );
     let atlas = acacia_render2d::engine::texture_atlas_from_data(acacia_render2d::engine::TextureAtlasData {
@@ -114,7 +115,7 @@ fn prepare_collected_tilemap(
     let tilemap = Tilemap2D::with_tiles(
         Handle::new(AssetId::new()),
         Handle::new(AssetId::new()),
-        RectInt::new(IVec2::ZERO, grid_size),
+        RectInt::new(Vector2Int::ZERO, grid_size.to_script()),
         SortLayer::new(0),
         SortOrder::new(0),
         vec![TileCell2D::new(0); cell_count],
@@ -128,7 +129,7 @@ fn prepare_collected_tilemap(
         0,
         Vec2::ZERO,
         16.0,
-        Rect::from_min_max(Vec2::splat(-16.0), Vec2::splat(32.0)),
+        Rect::from_min_max(Vector2::splat(-16.0), Vector2::splat(32.0)),
     )
     .unwrap();
     (tilemap, collected)
@@ -310,7 +311,7 @@ fn tilemap(bounds: RectInt) -> Tilemap2D {
 }
 
 fn rect(x: i32, y: i32, w: i32, h: i32) -> RectInt {
-    RectInt::new(IVec2::new(x, y), IVec2::new(w, h))
+    RectInt::new(Vector2Int::new(x, y), Vector2Int::new(w, h))
 }
 
 /// The grid's first `cells` cells as the GPU holds them.

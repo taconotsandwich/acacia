@@ -1,3 +1,4 @@
+use acacia_core::Vector3;
 use super::*;
 
 #[test]
@@ -196,8 +197,7 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
     use crate::camera_lens::CameraLens;
     use crate::components::MeshFilter;
     use crate::visibility::VisibilityBitset3D;
-    use acacia_core::Aabb3D;
-    use acacia_core::AssetId;
+    use acacia_core::{Aabb3D, AssetId};
     use acacia_ecs::{IntoSystem, System, World, WorldTransform3D};
     use acacia_gpu::GpuTextureId;
     use acacia_loader::Handle;
@@ -207,7 +207,7 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
 
     fn make_unit_mesh_handle() -> Handle<Mesh> {
         let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
-            bounds: Aabb3D::new(Vec3::NEG_ONE, Vec3::ONE),
+            bounds: Aabb3D::new(Vec3::NEG_ONE.to_script(), Vector3::ONE),
             ..Default::default()
         });
         let handle = Handle::new(AssetId::new());

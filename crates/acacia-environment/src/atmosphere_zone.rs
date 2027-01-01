@@ -1,4 +1,5 @@
-use acacia_core::SettingOverride;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{SettingOverride, Vector3};
 use glam::Vec3;
 
 use crate::Atmosphere;
@@ -30,23 +31,23 @@ pub struct AtmosphereOverride {
         units = "1/km",
         range = acacia_core::SettingRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
     )]
-    pub rayleigh: SettingOverride<Vec3>,
+    pub rayleigh: SettingOverride<Vector3>,
     #[zone_field(
         blend = Lerp,
         units = "1/km",
         range = acacia_core::SettingRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
     )]
-    pub mie: SettingOverride<Vec3>,
+    pub mie: SettingOverride<Vector3>,
     #[zone_field(
         blend = Lerp,
         units = "1/km",
         range = acacia_core::SettingRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
     )]
-    pub ozone: SettingOverride<Vec3>,
+    pub ozone: SettingOverride<Vector3>,
     #[zone_field(blend = Lerp, range = acacia_core::SettingRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) })]
     pub haze: SettingOverride<f32>,
     #[zone_field(blend = Lerp, range = acacia_core::SettingRange { min: Some(0.0), max: Some(1.0) })]
-    pub ground_albedo: SettingOverride<Vec3>,
+    pub ground_albedo: SettingOverride<Vector3>,
 }
 
 impl AtmosphereOverride {
@@ -70,11 +71,11 @@ impl AtmosphereOverride {
             sea_level: SettingOverride::inherit(sea_level),
             planet_radius: SettingOverride::inherit(planet_radius),
             thickness: SettingOverride::inherit(thickness),
-            rayleigh: SettingOverride::inherit(rayleigh),
-            mie: SettingOverride::inherit(mie),
-            ozone: SettingOverride::inherit(ozone),
+            rayleigh: SettingOverride::inherit(rayleigh.to_script()),
+            mie: SettingOverride::inherit(mie.to_script()),
+            ozone: SettingOverride::inherit(ozone.to_script()),
             haze: SettingOverride::inherit(haze),
-            ground_albedo: SettingOverride::inherit(ground_albedo),
+            ground_albedo: SettingOverride::inherit(ground_albedo.to_script()),
         }
     }
 
@@ -109,11 +110,11 @@ impl AtmosphereOverride {
             sea_level: self.sea_level.value,
             planet_radius: self.planet_radius.value,
             thickness: self.thickness.value,
-            rayleigh: self.rayleigh.value,
-            mie: self.mie.value,
-            ozone: self.ozone.value,
+            rayleigh: self.rayleigh.value.to_glam(),
+            mie: self.mie.value.to_glam(),
+            ozone: self.ozone.value.to_glam(),
             haze: self.haze.value,
-            ground_albedo: self.ground_albedo.value,
+            ground_albedo: self.ground_albedo.value.to_glam(),
         };
         Some(if resolved.validate().is_ok() {
             resolved

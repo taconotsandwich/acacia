@@ -4,7 +4,7 @@
 //! every call but `new`, `decode` and `dispose` fails with `InvalidArgument`
 //! on id `0` and `InvalidHandle` on an id that is not live.
 
-use acacia_core::RectInt;
+use acacia_core::{RectInt, Vector2Int};
 use acacia_ffi_abi::Out;
 use acacia_ffi_abi::SyncHandleTable;
 use acacia_scripting_core::StatusCode;
@@ -177,7 +177,7 @@ pub extern "C" fn acacia_tilemap2d_tile_data_resize_bounds(
     height: i32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let Some(bounds) = RectInt::try_new(IVec2::new(x, y), IVec2::new(width, height)) else {
+        let Some(bounds) = RectInt::try_new(Vector2Int::new(x, y), Vector2Int::new(width, height)) else {
             set_last_error(&format!("bounds ({x}, {y}, {width}, {height}) are not representable"));
             return StatusCode::InvalidArgument;
         };

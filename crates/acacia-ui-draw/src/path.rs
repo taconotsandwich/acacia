@@ -64,8 +64,8 @@ fn view_box_mapping(view: UITreeView<'_, '_>, layout_tree: &LayoutTree, idx: Ent
         }
         if let Some(taffy_id) = view.taffy_node(node) {
             let local = layout_tree.layout(taffy_id);
-            sum_x += local.x;
-            sum_y += local.y;
+            sum_x += local.x();
+            sum_y += local.y();
         }
         current = view.parent(node);
     }
@@ -86,8 +86,8 @@ fn view_box_mapping(view: UITreeView<'_, '_>, layout_tree: &LayoutTree, idx: Ent
     if vb_w <= 0.0 || vb_h <= 0.0 || vp_w <= 0.0 || vp_h <= 0.0 {
         return ViewBoxMapping::Empty;
     }
-    let vp_x = layout.x - (sum_x - co_x);
-    let vp_y = layout.y - (sum_y - co_y);
+    let vp_x = layout.x() - (sum_x - co_x);
+    let vp_y = layout.y() - (sum_y - co_y);
     // Default SVG `preserveAspectRatio`: `xMidYMid meet`.
     let scale = (vp_w / vb_w).min(vp_h / vb_h);
     let tx = vp_x + (vp_w - vb_w * scale) * 0.5 - min_x * scale;
@@ -121,7 +121,7 @@ pub(super) fn append_path(
     let stroke = srgb_rgba(style.stroke.resolve(style.color), opacity);
     let painted = parse_path(data).and_then(|raw_path| {
         let (path, origin, stroke_width) = match mapping {
-            ViewBoxMapping::Identity => (raw_path, [layout.x, layout.y], width),
+            ViewBoxMapping::Identity => (raw_path, [layout.x(), layout.y()], width),
             ViewBoxMapping::Transform(tf, scale) => (raw_path.transformed(&tf), [0.0, 0.0], width * scale),
             ViewBoxMapping::Empty => unreachable!(),
         };
