@@ -11,6 +11,7 @@ using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Rendering3D;
 using Acacia.Engine.Tilemap3D;
+using Acacia.Engine.UI;
 
 namespace Acacia.Editor.Tilemap3D;
 
@@ -244,6 +245,7 @@ internal sealed class Tilemap3DPaintTool : TilemapPaintTool<Vector3Int, BoundsIn
             var written = EditorAssets.WriteBytes(path, Tilemap3DValues.EncodeSource(next), "Paint tiles");
             if (DataId.IsEmpty)
                 Tilemap3DValues.Set(target, "TileData", PropertyValue.Asset(written));
+            scope.Complete();
             DataId = written;
             _data.Dispose();
             _data = TileData3D.FromBytes(bytes);

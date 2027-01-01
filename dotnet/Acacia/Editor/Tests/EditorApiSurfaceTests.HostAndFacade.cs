@@ -618,7 +618,7 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal(created, observed.Node);
             Assert.Equal("Parity Renamed", observed.Name);
             Assert.Null(observed.Parent);
-            Assert.False(observed.IsActive);
+            Assert.False(observed.IsEnabled);
             Assert.Equal(created, Selection.Active);
             Assert.Equal(new[] { created }, Selection.Nodes);
 

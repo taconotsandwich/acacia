@@ -401,13 +401,13 @@ internal static partial class NativeEditorHostWire
                 ("previousValue", edit.PreviousValue),
                 ("newValue", edit.NewValue),
             ],
-            SetTransformOperation2D edit =>
+            SetTransform2DOperation edit =>
             [
                 ("node", edit.Node),
                 ("previousValue", edit.PreviousValue),
                 ("newValue", edit.NewValue),
             ],
-            SetTransformOperation3D edit =>
+            SetTransform3DOperation edit =>
             [
                 ("node", edit.Node),
                 ("previousValue", edit.PreviousValue),

@@ -165,8 +165,8 @@ fn a_failed_save_keeps_the_window_dirty_and_does_not_run_on_closed() {
 fn failed_native_creation_retires_without_a_user_close_callback() {
     let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let source = DIRTY_WINDOW.replace("SAVE_FAILURE", "false").replace(
-        "Title = \"Dirty Window\"",
-        "Title = \"Dirty Window\", Dock = DockArea.Floating",
+        "DisplayName = \"Dirty Window\"",
+        "DisplayName = \"Dirty Window\", Dock = DockArea.Floating",
     );
     let (fixture, services, _) = window_fixture(&source);
     services.complete_floating_window("dirty", Err("creation failed".into()));

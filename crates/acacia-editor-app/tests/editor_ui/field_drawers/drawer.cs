@@ -1,4 +1,5 @@
 using Acacia.Editor;
+using Acacia.Editor.CompilerServices;
 using Acacia.Editor.Inspection;
 using Acacia.Engine;
 using Acacia.Engine.UI;

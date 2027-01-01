@@ -60,5 +60,6 @@ internal static class Tilemap3DCreation
         Inspector.AttachComponent(node, Tilemap3DValues.Component);
         Tilemap3DValues.Set(node, "TileData", PropertyValue.Asset(id));
         Selection.Set(node);
+        scope.Complete();
     }
 }

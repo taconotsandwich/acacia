@@ -1,10 +1,12 @@
 using System.Text.Json;
 using Acacia.Editor.Undo;
 using Acacia.Editor.World;
+using Acacia.Engine;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
 
+[Collection(EditorReportsCollection.Name)]
 public sealed class EditorUndoTests
 {
     [Fact]
@@ -75,7 +77,7 @@ public sealed class EditorUndoTests
                     node,
                     PreviousParent: null,
                     new NodeRef("b"),
-                    new(ReparentMode.KeepWorldTransform),
+                    new(ReparentMode.KeepWorldPose),
                     snapshot
                 )
             );
@@ -101,9 +103,7 @@ public sealed class EditorUndoTests
         using (EditorApi.InstallNativeHost(transport))
         {
             EditorUndo.Record(new DeleteNodeOperation("Delete", node, new(KeepChildren: true)));
-            EditorUndo.Record(
-                new ReparentNodeOperation("Move", node, null, null, new(ReparentMode.KeepLocalTransform))
-            );
+            EditorUndo.Record(new ReparentNodeOperation("Move", node, null, null, new(ReparentMode.KeepLocalPose)));
             EditorUndo.Record(new RemoveComponentOperation("Remove", node, new("acacia.Sprite", "Sprite")));
         }
 
@@ -157,37 +157,87 @@ public sealed class EditorUndoTests
     }
 
     [Fact]
-    public void OperationScopeEndsWithTheIdItsBeginReturned()
+    public void CompletedScopesEndWithTheIdTheirBeginReturned()
     {
         var transport = new OperationScopeTransport();
+        using var reports = new EditorReportCapture();
 
         using (EditorApi.InstallNativeHost(transport))
         {
-            using (EditorUndo.BeginOperationScope("Add tile map"))
+            using var outer = EditorUndo.BeginOperationScope("Add tile map");
+            using (var inner = EditorUndo.BeginOperationScope("Paint tiles"))
             {
-                using (EditorUndo.BeginOperationScope("Paint tiles")) { }
+                inner.Complete();
             }
+            outer.Complete();
         }
 
         Assert.Equal(["begin 'Add tile map' as 1", "begin 'Paint tiles' as 2", "end 2", "end 1"], transport.Calls);
+        Assert.Empty(reports.Warnings);
     }
 
     [Fact]
-    public void EndingAScopeTwiceRaisesTheHostError()
+    public void AScopeAnExceptionLeavesIsAbortedWithAWarning()
     {
         var transport = new OperationScopeTransport();
+        using var reports = new EditorReportCapture();
+
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            Assert.Throws<FormatException>(
+                new Action(() =>
+                {
+                    using var scope = EditorUndo.BeginOperationScope("Add tile map");
+                    throw new FormatException("bad tile");
+                })
+            );
+        }
+
+        Assert.Equal(["begin 'Add tile map' as 1", "abort 1"], transport.Calls);
+        Assert.Contains("'Add tile map'", Assert.Single(reports.Warnings));
+    }
+
+    [Fact]
+    public void AFailedAbortIsReportedAndKeepsTheExceptionThatLeftTheScope()
+    {
+        var transport = new OperationScopeTransport();
+        using var reports = new EditorReportCapture();
+
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            Assert.Throws<FormatException>(
+                new Action(() =>
+                {
+                    using var outer = EditorUndo.BeginOperationScope("Add tile map");
+                    EditorUndo.BeginOperationScope("Left open");
+                    throw new FormatException("bad tile");
+                })
+            );
+        }
+
+        Assert.Contains("is not open", Assert.Single(reports.Errors));
+    }
+
+    [Fact]
+    public void AClosedScopeCannotCompleteAgainAndDisposesQuietly()
+    {
+        var transport = new OperationScopeTransport();
+        using var reports = new EditorReportCapture();
 
         using (EditorApi.InstallNativeHost(transport))
         {
             var scope = EditorUndo.BeginOperationScope("Add tile map");
+            scope.Complete();
+            Assert.Throws<InvalidOperationException>(scope.Complete);
             scope.Dispose();
-            var error = Assert.Throws<EditorHostException>(scope.Dispose);
-            Assert.Equal(EditorHostErrorKind.State, error.Kind);
-            Assert.Contains("is not open", error.Message);
+            scope.Dispose();
         }
+
+        Assert.Equal(["begin 'Add tile map' as 1", "end 1"], transport.Calls);
+        Assert.Empty(reports.Warnings);
     }
 
-    /// <summary>A host that hands out scope ids and ends only the innermost.</summary>
+    /// <summary>A host that hands out scope ids and closes only the innermost.</summary>
     private sealed class OperationScopeTransport : IEditorHostTransport
     {
         private readonly Stack<ulong> _open = new();
@@ -208,6 +258,7 @@ public sealed class EditorUndoTests
                     Calls.Add($"begin '{arguments.GetProperty("label").GetString()}' as {_lastId}");
                     return Response(_lastId.ToString(), error: null);
                 case "Acacia.Editor.Session.Undo.EndOperationScope":
+                case "Acacia.Editor.Session.Undo.AbortOperationScope":
                     var id = arguments.GetProperty("id").GetUInt64();
                     if (!_open.TryPeek(out var innermost) || innermost != id)
                     {
@@ -215,7 +266,9 @@ public sealed class EditorUndoTests
                     }
 
                     _open.Pop();
-                    Calls.Add($"end {id}");
+                    Calls.Add(
+                        $"{(api.EndsWith(".EndOperationScope", StringComparison.Ordinal) ? "end" : "abort")} {id}"
+                    );
                     return Response("null", error: null);
                 default:
                     throw new InvalidOperationException($"Unexpected route {api}.");

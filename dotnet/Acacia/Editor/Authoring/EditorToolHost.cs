@@ -4,6 +4,7 @@ using Acacia.Engine;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Input;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.UI;
 
 namespace Acacia.Editor.Authoring;
 

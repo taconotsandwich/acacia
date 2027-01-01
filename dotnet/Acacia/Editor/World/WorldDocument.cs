@@ -3,7 +3,7 @@ namespace Acacia.Editor.World;
 /// <summary>Open world document in the editor.</summary>
 public sealed class WorldDocument
 {
-    public WorldDocument(WorldDocumentId id)
+    internal WorldDocument(WorldDocumentId id)
     {
         Id = id;
     }
@@ -13,8 +13,9 @@ public sealed class WorldDocument
     public static WorldDocument? Current =>
         EditorApi.Invoke<WorldDocument?>(RouteIds.EDITOR_SESSION_WORLD_DOCUMENT_CURRENT);
 
-    public string Path =>
-        EditorApi.Invoke<string>(RouteIds.EDITOR_SESSION_WORLD_DOCUMENT_PATH, EditorApi.Arg("id", Id));
+    /// <summary>The document's project-relative path, or null while it was never saved to one.</summary>
+    public string? Path =>
+        EditorApi.Invoke<string?>(RouteIds.EDITOR_SESSION_WORLD_DOCUMENT_PATH, EditorApi.Arg("id", Id));
 
     public string Name =>
         EditorApi.Invoke<string>(RouteIds.EDITOR_SESSION_WORLD_DOCUMENT_NAME, EditorApi.Arg("id", Id));

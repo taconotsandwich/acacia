@@ -215,7 +215,7 @@ public sealed class FixtureGraphLiveAdapter : GraphLiveAdapter
         var targets = new List<GraphLiveTargetReading>(snapshot.Records.Count);
         foreach (var record in snapshot.Records)
         {
-            var nodes = new Dictionary<Acacia.Editor.Graphs.NodeId, GraphNodeLiveState>();
+            var nodes = new Dictionary<GraphNodeId, GraphNodeLiveState>();
             if (context.Document.Nodes.Count > 0)
             {
                 nodes[context.Document.Nodes[0].Id] = new GraphNodeLiveState
@@ -239,7 +239,7 @@ public sealed class FixtureGraphLiveAdapter : GraphLiveAdapter
 
         return new GraphLiveReading
         {
-            AuthoredRevision = context.Document.DomainVersion,
+            AuthoredRevision = (ulong)context.Document.DomainVersion,
             Targets = targets,
         };
     }

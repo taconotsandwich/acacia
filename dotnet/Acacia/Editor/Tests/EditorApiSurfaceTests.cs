@@ -4,6 +4,7 @@ using System.Text.Json;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
 using Acacia.Editor.Diagnostics;
+using Acacia.Editor.Inspection;
 using Acacia.Editor.Packages;
 using Acacia.Editor.Undo;
 using Acacia.Editor.Viewports;
@@ -134,7 +135,7 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void NodeAssets_CreateNodeAssetSavesTheSubtreeAndReturnsItsPath()
+    public void NodeAssets_CreateNodeAssetSavesTheSubtreeAndReturnsItsId()
     {
         var bridge = new RecordingBridge();
         var crate = AssetId.New();
@@ -150,7 +151,7 @@ public sealed partial class EditorApiSurfaceTests
 
         using (EditorApi.InstallBridge(bridge))
         {
-            Assert.Equal("assets/node-assets/Crate.acacia", NodeAssets.CreateNodeAsset(default, "Crate"));
+            Assert.Equal(crate, NodeAssets.CreateNodeAsset(default, "Crate"));
         }
 
         var create = Assert.Single(bridge.Calls, call =>
@@ -378,7 +379,7 @@ public sealed partial class EditorApiSurfaceTests
             );
         }
 
-        Assert.Equal(3, transport.RequestJsons.Count);
+        Assert.Equal(4, transport.RequestJsons.Count);
         using (var reflections = JsonDocument.Parse(transport.RequestJsons[0]))
         {
             Assert.Equal(
@@ -392,7 +393,7 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal(RouteIds.PROJECT_LIGHTING_BAKE, defaultScene.RootElement.GetProperty("api").GetString());
             Assert.Empty(defaultScene.RootElement.GetProperty("arguments").EnumerateObject());
         }
-        using (var profiledScene = JsonDocument.Parse(transport.RequestJsons[2]))
+        using (var profiledScene = JsonDocument.Parse(transport.RequestJsons[3]))
         {
             Assert.Equal(RouteIds.PROJECT_LIGHTING_BAKE, profiledScene.RootElement.GetProperty("api").GetString());
             Assert.Equal(
@@ -618,7 +619,7 @@ public sealed partial class EditorApiSurfaceTests
 
         using (EditorApi.InstallNativeHost(transport))
         {
-            var transform = WorldNodes.GetTransform3D(default);
+            var transform = WorldNodes.GetPose3D(default);
             Assert.Equal(new Vector3(1.0f, 2.0f, 3.0f), transform.Position);
             Assert.Equal(new Vector3(4.0f, 5.0f, 6.0f), transform.Scale);
 

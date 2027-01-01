@@ -9,6 +9,7 @@ using Acacia.Engine.Curves;
 using Acacia.Engine.Gizmos;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Terrain2D;
+using Acacia.Engine.UI;
 
 namespace Acacia.Editor.Terrain2D;
 
@@ -231,6 +232,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
         styles[index] = style;
         using var scope = EditorUndo.BeginOperationScope("Edit terrain point");
         Write(points, styles);
+        scope.Complete();
     }
 
     private void Write(SplinePoint2D[] points) => Write(points, _styles);
@@ -269,7 +271,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
         _dragPoints = null;
         _ignoreHandleDrag = false;
         _gesture = Gesture.None;
-        scope?.Dispose();
+        scope?.Complete();
     }
 
     private static ulong VertexHandleId(int index) => (ulong)(index + 1);
@@ -492,6 +494,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
                     _styles.Where((_, index) => !_selected.Contains(index)).ToArray()
                 );
                 Select(Array.Empty<int>());
+                scope.Complete();
             }
             return ToolResponse.Handled;
         }
@@ -511,6 +514,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
             foreach (int index in _selected)
                 next[index] = PointWithMode(index, mode.Value);
             Write(next);
+            scope.Complete();
         }
         return ToolResponse.Handled;
     }

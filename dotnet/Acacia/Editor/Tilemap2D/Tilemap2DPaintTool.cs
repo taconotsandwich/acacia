@@ -205,6 +205,7 @@ internal sealed class Tilemap2DPaintTool : TilemapPaintTool<Vector2Int, RectInt,
             var written = EditorAssets.WriteTileData2D(path, next, "Paint tiles");
             if (DataId.IsEmpty)
                 Tilemap2DValues.Set(target, "TileData", PropertyValue.Asset(written));
+            scope.Complete();
             DataId = written;
             _data.Dispose();
             _data = TileData2D.FromBytes(bytes);

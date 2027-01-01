@@ -101,7 +101,7 @@ public static class Inspector
     {
         var args = new List<EditorApiArgument> { EditorApi.Arg("node", node), EditorApi.Arg("writes", writes) };
         if (expectedRevision is { } revision)
-            args.Add(EditorApi.Arg("expectedRevision", revision));
+            args.Add(EditorApi.Arg("expectedRevision", revision.WorldNumber));
         if (undoLabel is not null)
             args.Add(EditorApi.Arg("undoLabel", undoLabel));
         EditorApi.Invoke(RouteIds.EDITOR_SESSION_INSPECTOR_SET_VALUES, args.ToArray());
@@ -120,7 +120,7 @@ public static class Inspector
     {
         var args = new List<EditorApiArgument> { EditorApi.Arg("nodes", nodes), EditorApi.Arg("writes", writes) };
         if (expectedRevision is { } revision)
-            args.Add(EditorApi.Arg("expectedRevision", revision));
+            args.Add(EditorApi.Arg("expectedRevision", revision.WorldNumber));
         if (undoLabel is not null)
             args.Add(EditorApi.Arg("undoLabel", undoLabel));
         EditorApi.Invoke(RouteIds.EDITOR_SESSION_INSPECTOR_SET_VALUES, args.ToArray());

@@ -237,6 +237,7 @@ fn endless_menu_item_source(marker: &Path) -> String {
     format!(
         r#"
 using Acacia.Editor;
+using Acacia.Editor.Windows;
 
 public static class Endless
 {{

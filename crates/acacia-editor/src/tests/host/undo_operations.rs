@@ -196,7 +196,7 @@ fn execute_reparent_node_places_it_at_the_sibling_index() {
     let first = general_node(&mut host, "First", Some(&root));
     let second = general_node(&mut host, "Second", Some(&root));
     let moved = general_node(&mut host, "Moved", None);
-    for mode in ["KeepLocalTransform", "KeepWorldTransform"] {
+    for mode in ["KeepLocalPose", "KeepWorldPose"] {
         let reparent = serde_json::json!({
             "kind": "ReparentNode", "label": "Move in", "node": moved, "previousParent": null,
             "newParent": root, "options": { "mode": mode, "siblingIndex": 1 }

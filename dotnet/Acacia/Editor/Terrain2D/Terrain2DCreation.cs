@@ -32,5 +32,6 @@ internal static class Terrain2DCreation
             positions.Select(_ => new ShapePointStyle()).ToArray()
         );
         Selection.Set(node);
+        scope.Complete();
     }
 }

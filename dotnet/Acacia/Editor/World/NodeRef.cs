@@ -1,10 +1,16 @@
 namespace Acacia.Editor.World;
 
-public readonly record struct NodeRef(string Value)
+/// <summary>A node of the open world, by its id.</summary>
+public readonly record struct NodeRef
 {
-    public bool IsEmpty => string.IsNullOrWhiteSpace(Value);
+    private readonly string? _value;
 
-    public static NodeRef Empty => default;
+    public NodeRef(string value) => _value = string.IsNullOrWhiteSpace(value) ? null : value;
 
-    public override string ToString() => Value ?? string.Empty;
+    public string Value => _value ?? string.Empty;
+
+    /// <summary>Whether this names nothing, as <c>default</c> and any blank text do.</summary>
+    public bool IsEmpty => _value is null;
+
+    public override string ToString() => Value;
 }

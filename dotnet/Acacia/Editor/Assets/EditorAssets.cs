@@ -111,7 +111,7 @@ public static partial class EditorAssets
 
     /// <summary>
     /// Apply <paramref name="edits"/> to the fields of a typed data asset as one undo step.
-    /// With a <paramref name="revision"/>, they are refused once the source no longer holds it.
+    /// With an <paramref name="expectedRevision"/>, they are refused once the source no longer holds it.
     /// </summary>
     public static void EditFields(
         AssetId id,
@@ -122,7 +122,7 @@ public static partial class EditorAssets
         EditorApi.Invoke(
             RouteIds.EDITOR_SESSION_ASSETS_EDIT_FIELDS,
             EditorApi.Arg("id", id),
-            EditorApi.Arg("revision", revision),
+            EditorApi.Arg("revision", expectedRevision),
             EditorApi.Arg("undoLabel", undoLabel),
             EditorApi.Arg("edits", edits)
         );

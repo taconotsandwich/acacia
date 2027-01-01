@@ -63,7 +63,7 @@ fn get_transform_3d_world_space_composes_the_parent_chain() {
     }
 }
 
-/// Reparenting with KeepWorldTransform gives the node the local transform
+/// Reparenting with KeepWorldPose gives the node the local transform
 /// that keeps its world transform under the new parent, and undo puts back
 /// the one it had.
 #[test]
@@ -104,7 +104,7 @@ fn reparent_keeping_the_world_transform_leaves_the_node_where_it_was() {
 
     let options = EditorHostValue::Object(std::collections::BTreeMap::from([(
         "mode".to_string(),
-        EditorHostValue::String("KeepWorldTransform".to_string()),
+        EditorHostValue::String("KeepWorldPose".to_string()),
     )]));
     let response = EditorHost::new().dispatch(
         &mut session,

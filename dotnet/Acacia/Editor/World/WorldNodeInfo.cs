@@ -5,6 +5,6 @@ public sealed record WorldNodeInfo(
     string Name,
     NodeRef? Parent,
     int SiblingIndex,
-    bool IsActive,
+    bool IsEnabled,
     IReadOnlyList<NodeRef> Children
 );

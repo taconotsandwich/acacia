@@ -8,6 +8,7 @@ use crate::test_support::managed_editor::build_fixture_assembly;
 /// one that posts 100 items to the editor thread.
 const TICKING_SOURCE: &str = r#"
 using Acacia.Editor;
+using Acacia.Editor.Windows;
 
 public static class Ticking
 {

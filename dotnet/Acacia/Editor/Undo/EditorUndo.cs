@@ -12,26 +12,17 @@ public static class EditorUndo
     public static string? NextRedoLabel => EditorApi.Invoke<string?>(RouteIds.EDITOR_SESSION_UNDO_NEXT_REDO_LABEL);
 
     /// <summary>
-    /// Open an undo operation scope: every journaled edit until its matching
-    /// end lands in one undo step under <paramref name="label"/>. Scopes nest,
-    /// and only the outermost one makes the step. Undo and redo are refused
-    /// while a scope is open.
+    /// Open an undo operation scope: every journaled edit until its
+    /// <see cref="OperationScope.Complete"/> lands in one undo step under
+    /// <paramref name="label"/>, and disposing it without Complete rolls them back.
+    /// Scopes nest, and only the outermost one makes the step. Undo and redo are
+    /// refused while a scope is open.
     /// </summary>
     public static OperationScope BeginOperationScope(string label) =>
         new(
             EditorApi.Invoke<ulong>(RouteIds.EDITOR_SESSION_UNDO_BEGIN_OPERATION_SCOPE, EditorApi.Arg("label", label)),
             label
         );
-
-    /// <summary>
-    /// End <paramref name="scope"/>, which must be the innermost open scope.
-    /// Ending a scope twice is an error.
-    /// </summary>
-    public static void EndOperationScope(OperationScope scope) =>
-        EditorApi.Invoke(RouteIds.EDITOR_SESSION_UNDO_END_OPERATION_SCOPE, EditorApi.Arg("id", scope?.Id));
-
-    internal static void AbortOperationScope(OperationScope scope) =>
-        EditorApi.Invoke(RouteIds.EDITOR_SESSION_UNDO_ABORT_OPERATION_SCOPE, EditorApi.Arg("id", scope?.Id));
 
     /// <summary>Apply <paramref name="operation"/> as one undo step under its label.</summary>
     public static void Execute(EditorOperation operation) =>

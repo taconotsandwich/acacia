@@ -41,22 +41,16 @@ internal static partial class NativeEditorHostWire
             case PropertyValueKind.Node:
                 kind = PropertyValueWireKind.Node;
                 fields["nodeValue"] = EditorHostWireValue.String(value.NodeValue.ToString());
-                if (value.TypeName is { } nodeTypeName)
-                    fields["typeName"] = EditorHostWireValue.String(nodeTypeName);
                 break;
             case PropertyValueKind.Enum:
                 kind = PropertyValueWireKind.Enum;
                 fields["stringValue"] = EditorHostWireValue.String(value.StringValue ?? string.Empty);
-                if (value.TypeName is { } enumTypeName)
-                    fields["typeName"] = EditorHostWireValue.String(enumTypeName);
                 break;
             case PropertyValueKind.Reference:
                 kind = PropertyValueWireKind.Reference;
                 fields["concreteTypeId"] = value.ConcreteTypeId is { } concreteTypeId
                     ? EditorHostWireValue.U64(concreteTypeId)
                     : EditorHostWireValue.Null();
-                if (value.TypeName is { } referenceTypeName)
-                    fields["typeName"] = EditorHostWireValue.String(referenceTypeName);
                 break;
             case PropertyValueKind.Array:
                 kind = PropertyValueWireKind.Array;
@@ -84,6 +78,9 @@ internal static partial class NativeEditorHostWire
                 );
                 break;
         }
+        fields["kind"] = EditorHostWireValue.String(kind.ToString());
+        if (value.TypeName is { } typeName)
+            fields["typeName"] = EditorHostWireValue.String(typeName);
         return EditorHostWireValue.Object(fields);
     }
 

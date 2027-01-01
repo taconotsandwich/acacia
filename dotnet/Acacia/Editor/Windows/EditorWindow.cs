@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine;
 
 namespace Acacia.Editor.Windows;
 
@@ -65,7 +66,7 @@ public abstract class EditorWindow
     public TimeSpan UpdateInterval
     {
         get => _updateInterval;
-        set =>
+        protected set =>
             _updateInterval =
                 value > TimeSpan.Zero
                     ? value

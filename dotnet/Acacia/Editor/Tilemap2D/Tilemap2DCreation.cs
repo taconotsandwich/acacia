@@ -27,5 +27,6 @@ internal static class Tilemap2DCreation
         Inspector.AttachComponent(node, Tilemap2DValues.Component);
         Tilemap2DValues.Set(node, "TileData", PropertyValue.Asset(id));
         Selection.Set(node);
+        scope.Complete();
     }
 }

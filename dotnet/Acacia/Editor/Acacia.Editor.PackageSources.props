@@ -14,6 +14,18 @@
     <Compile Include="Assets/EditorAssetPostprocessorEntry.cs" />
     <Compile Include="Assets/ManagedAssetPostprocessors.cs" />
     <Compile Include="Assets/AssetChangesJson.cs" />
+    <Compile Include="Assets/AssetInfo.cs" />
+    <Compile Include="Assets/AssetFolderInfo.cs" />
+    <Compile Include="Assets/AssetSearchQuery.cs" />
+    <Compile Include="Assets/AssetSearchResult.cs" />
+    <Compile Include="Assets/AssetPreview.cs" />
+    <Compile Include="Assets/AssetDependencyInfo.cs" />
+    <Compile Include="Assets/AssetImportOptions.cs" />
+    <Compile Include="Assets/AssetRefreshMode.cs" />
+    <Compile Include="Assets/AssetRefreshOptions.cs" />
+    <Compile Include="Assets/AssetRefreshResult.cs" />
+    <Compile Include="Assets/AssetFieldEdit.cs" />
+    <Compile Include="Assets/EditorAssets.cs" />
     <Compile Include="Build/BuildProfileId.cs" />
     <Compile Include="Build/BuildTarget.cs" />
     <Compile Include="Build/BuildConfiguration.cs" />
@@ -73,6 +85,7 @@
     <Compile Include="EditorHostError.cs" />
     <Compile Include="EditorHostException.cs" />
     <Compile Include="EditorHostResponse.cs" />
+    <Compile Include="EditorImage.cs" />
     <Compile Include="IEditorHost.cs" />
     <Compile Include="EditorHostBridge.cs" />
     <Compile Include="EditorJobStart.cs" />
@@ -117,7 +130,6 @@
     <Compile Include="../Shared/EditorToolIcon.cs" Link="Shared/EditorToolIcon.cs" />
     <Compile Include="Undo/UndoChangedEvent.cs" />
     <Compile Include="World/NodeRef.cs" />
-    <Compile Include="World/ReparentMode.cs" />
     <Compile Include="World/NodeCreateOptions.cs" />
     <Compile Include="World/NodeDeleteOptions.cs" />
     <Compile Include="World/ReparentOptions.cs" />
@@ -188,20 +200,8 @@
     <Compile Include="Inspection/ComponentEditorDeclaration.cs" />
     <Compile Include="Inspection/FieldDrawerDeclaration.cs" />
     <Compile Include="WireUIEvent.cs" />
-    <Compile Include="Assets/AssetInfo.cs" />
-    <Compile Include="Assets/AssetFolderInfo.cs" />
-    <Compile Include="Assets/AssetSearchQuery.cs" />
-    <Compile Include="Assets/AssetSearchResult.cs" />
-    <Compile Include="Assets/AssetPreview.cs" />
-    <Compile Include="Assets/AssetDependencyInfo.cs" />
-    <Compile Include="Assets/AssetImportOptions.cs" />
-    <Compile Include="Assets/AssetRefreshMode.cs" />
-    <Compile Include="Assets/AssetRefreshOptions.cs" />
-    <Compile Include="Assets/AssetRefreshResult.cs" />
-    <Compile Include="Assets/AssetFieldEdit.cs" />
     <Compile Include="Assets/AssetImporterDescriptor.cs" />
     <Compile Include="Assets/AssetImporterRegistry.cs" />
-    <Compile Include="Assets/EditorAssets.cs" />
     <Compile Include="EditorCodeUnloadWatch.cs" />
     <Compile Include="OnCodeDeinitializingAttribute.cs" />
     <Compile Include="OnCodeUnloadingAttribute.cs" />
@@ -230,7 +230,6 @@
     <Compile Include="EditorDocument.cs" />
     <Compile Include="EditorElement.cs" />
     <Compile Include="EditorGui.cs" />
-    <Compile Include="EditorImage.cs" />
     <Compile Include="EditorStyleDeclaration.cs" />
     <Compile Include="EditorSurfaceSession.cs" />
     <Compile Include="EditorPluginBootstrap.ComponentEditors.cs" />
@@ -425,8 +424,8 @@
     <Compile Include="Undo/ReparentNodeOperation.cs" />
     <Compile Include="Undo/ReorderNodeOperation.cs" />
     <Compile Include="Undo/SetNodeEnabledOperation.cs" />
-    <Compile Include="Undo/SetTransformOperation2D.cs" />
-    <Compile Include="Undo/SetTransformOperation3D.cs" />
+    <Compile Include="Undo/SetTransform2DOperation.cs" />
+    <Compile Include="Undo/SetTransform3DOperation.cs" />
     <Compile Include="Undo/AttachComponentOperation.cs" />
     <Compile Include="Undo/RemoveComponentOperation.cs" />
     <Compile Include="Undo/SetPropertyOperation.cs" />

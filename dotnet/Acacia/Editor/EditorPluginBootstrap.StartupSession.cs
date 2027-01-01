@@ -588,7 +588,7 @@ internal static partial class EditorPluginBootstrap
                                 arguments.Request,
                                 arguments.Project
                                     ?? throw new InvalidOperationException("An asset preview open has no project."),
-                                arguments.Asset
+                                arguments.Asset?.ToAsset()
                                     ?? throw new InvalidOperationException("An asset preview open has no asset.")
                             )
                         )

@@ -160,6 +160,7 @@ fn commands_execute_checks_validators_against_present_state_without_tick() {
     let source = format!(
         r#"
 using Acacia.Editor;
+using Acacia.Editor.Windows;
 using Acacia.Editor.World;
 
 public static class LiveValidatorFixture

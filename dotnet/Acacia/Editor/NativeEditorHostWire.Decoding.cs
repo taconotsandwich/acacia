@@ -261,7 +261,7 @@ internal static partial class NativeEditorHostWire
             "asset" => PropertyValue.Asset(PropertyAssetReference(entry.Value.AsString()), typeName),
             "id" => PropertyValue.Id(entry.Value.AsU64()),
             "string" => PropertyValue.String(entry.Value.AsString()),
-            "list" => PropertyValue.List(entry.Value.AsList().Select(item => DecodeValue(item, null)).ToArray()),
+            "list" => PropertyValue.Array(entry.Value.AsList().Select(item => DecodeValue(item, null)).ToArray()),
             _ => throw new InvalidOperationException($"unsupported property value shape '{entry.Key}'"),
         };
     }

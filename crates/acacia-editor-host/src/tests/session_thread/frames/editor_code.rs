@@ -119,6 +119,7 @@ fn a_tick_that_leaves_editor_code_work_due_has_the_next_tick_due_at_once() {
 /// one that posts an item to the editor thread.
 const QUEUING_SOURCE: &str = r#"
 using Acacia.Editor;
+using Acacia.Editor.Windows;
 
 public static class Queuing
 {
@@ -419,6 +420,7 @@ fn idle_update_handler_causes_no_refresh() {
 const DELAYED_AND_AWAIT_VALIDATOR_SOURCE: &str = r#"
 using System.Threading.Tasks;
 using Acacia.Editor;
+using Acacia.Editor.Windows;
 
 public static class DelayedAndAwaitValidatorFixture
 {

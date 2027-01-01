@@ -321,13 +321,12 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void StableIdTypes_ExposeEmptySentinels()
+    public void ReparentOptions_KeepTheWorldPoseByDefault()
     {
-        Assert.True(ComponentTypeRef.Empty.IsEmpty);
-        Assert.True(PropertyPath.Empty.IsEmpty);
-        Assert.True(WorldDocumentId.Empty.IsEmpty);
-        Assert.True(BuildProfileId.Empty.IsEmpty);
-        Assert.True(ViewportId.Empty.IsEmpty);
+        Assert.Equal(ReparentMode.KeepWorldPose, default(ReparentOptions).Mode);
+        Assert.Equal(new ReparentOptions(ReparentMode.KeepWorldPose), default);
+        Assert.Equal(ReparentMode.KeepLocalPose, new ReparentOptions(ReparentMode.KeepLocalPose, 2).Mode);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ReparentOptions((ReparentMode)7));
     }
 
     [Fact]
@@ -386,7 +385,8 @@ public sealed partial class EditorApiSurfaceTests
 
     private const string PreviewOpen = """
         {"operation":"assetPreviewOpen","arguments":{"provider":"acacia.tests.preview","request":7,"project":"/project",
-        "asset":{"id":"a","path":"assets/a.acaciadata","kind":"acacia.data","dataType":"Swatch","revision":"r"}}}
+        "asset":{"id":"aaaaaaaa-0000-4000-8000-000000000001","path":"assets/a.acaciadata",
+        "kind":"acacia.data","dataType":"Swatch","revision":"r"}}}
         """;
 
     [Fact]

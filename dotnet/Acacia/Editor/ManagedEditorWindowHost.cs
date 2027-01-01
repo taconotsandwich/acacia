@@ -863,7 +863,7 @@ internal sealed partial class ManagedEditorWindowHost
         if (!_openWindows.TryGetValue(id, out var open))
             throw new ArgumentException($"Editor window '{id}' is not open.");
         using var callback = EditorSessionContext.Running(open.Callback);
-        open.Window.AssetOpened(assetId, path);
+        open.Window.AssetOpened(asset, path);
     }
 
     internal void OnEditorEvent(EditorEventKind kind)
