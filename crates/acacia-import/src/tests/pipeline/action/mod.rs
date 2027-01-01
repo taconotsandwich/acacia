@@ -137,3 +137,48 @@ fn action_inputs_require_absolute_normalized_paths() {
         assert!(error.to_string().contains("absolute normalized path"));
     }
 }
+
+#[test]
+fn a_key_is_of_a_path_only_when_making_it_would_give_the_same() {
+    for (key, path) in [
+        ("project://assets/a.bin", "assets/a.bin"),
+        ("project://assets/a.bin", "assets/b.bin"),
+        ("project://assets/a.bin#part", "assets/a.bin"),
+        ("builtin://assets/a.bin", "assets/a.bin"),
+    ] {
+        let key = AssetKey::parse(key).unwrap();
+        assert_eq!(
+            is_key_of(&key, path),
+            AssetKey::project(path).unwrap() == key,
+            "{key} and {path}"
+        );
+    }
+}
+
+#[test]
+fn a_request_is_refused_when_its_source_has_another_key() {
+    let temp = tempfile::tempdir().unwrap();
+    let asset_root = temp.path().canonicalize().unwrap();
+    let source = asset_root.join("source.bin");
+    std::fs::write(&source, b"source").unwrap();
+    let request = |key: &str| {
+        let (id, key) = (AssetId::new(), AssetKey::project(key).unwrap());
+        ImportAnalyzeRequest::new(
+            id,
+            key.clone(),
+            source.to_string_lossy(),
+            asset_root.to_string_lossy(),
+            acacia_asset::ImporterSettings::empty(),
+            acacia_asset::ImportTarget::default(),
+            BTreeMap::from([(key, id)]),
+        )
+        .unwrap()
+    };
+
+    let validated = validate_action_request(&request("assets/source.bin")).unwrap();
+    assert_eq!(validated.primary_key.as_str(), "project://assets/source.bin");
+    let error = validate_action_request(&request("assets/other.bin"))
+        .err()
+        .expect("the source is not at the declared key");
+    assert!(error.to_string().contains("not declared key"));
+}
