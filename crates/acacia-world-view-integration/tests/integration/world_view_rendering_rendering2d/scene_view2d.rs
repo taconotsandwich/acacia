@@ -1,10 +1,10 @@
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_test_support::world_view::node_2d;
-use acacia_node::NodeFile;
+use acacia_node::{NodeData, NodeFile};
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::first_frame::publish_green_sprite;
-use acacia_rendering_editor::viewport::test_support::moves::assert_a_move_draws_as_a_reload;
+use acacia_rendering_editor::viewport::test_support::moves::assert_an_edit_draws_as_a_reload;
 use acacia_rendering_editor::viewport::test_support::scene_view2d::capture_scene;
 use acacia_rendering_editor::viewport::test_support::scene_view2d::far_camera2d_and_sprite_world;
 use acacia_rendering_editor::viewport::test_support::scene_view2d::no_post_scene;
@@ -505,17 +505,23 @@ fn square_scene() -> (tempfile::TempDir, NodeFile) {
 }
 
 fn assert_square_scene_move(surface: ViewportSurfaceKind, node: usize, position: [f32; 2]) {
+    assert_square_scene_edit(surface, node, |node| {
+        node.transform_2d.as_mut().unwrap().position = position;
+    });
+}
+
+fn assert_square_scene_edit(surface: ViewportSurfaceKind, node: usize, edit: impl FnOnce(&mut NodeData)) {
     crate::initialize_editor_registry();
     let (project, before) = square_scene();
-    let mut moved = before.clone();
-    moved.nodes[node].transform_2d.as_mut().unwrap().position = position;
+    let mut edited = before.clone();
+    edit(&mut edited.nodes[node]);
     let view = || {
         let mut view = ViewportRenderer::new(64, 64);
         acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut view, project.path()).unwrap();
         view.set_view_mode(ViewportViewMode::D2);
         view
     };
-    assert_a_move_draws_as_a_reload(view, &before, &moved, surface, |_| {});
+    assert_an_edit_draws_as_a_reload(view, &before, &edited, surface, |_| {});
 }
 
 #[test]
@@ -532,4 +538,30 @@ fn a_sprite_under_a_moved_parent_draws_as_a_reload_of_its_world_does() {
 #[test]
 fn a_moved_2d_camera_draws_as_a_reload_of_its_world_does() {
     assert_square_scene_move(ViewportSurfaceKind::RuntimeGameView, 0, [0.5, 0.3]);
+}
+
+#[test]
+fn an_edited_sprite_draws_as_a_reload_of_its_world_does() {
+    fn fields(node: &mut NodeData) -> &mut acacia_binary::Table {
+        node.components
+            .get_mut("SpriteRenderer")
+            .unwrap()
+            .as_table_mut()
+            .unwrap()
+    }
+    for surface in [ViewportSurfaceKind::EditorWorld, ViewportSurfaceKind::RuntimeGameView] {
+        assert_square_scene_edit(surface, 1, |node| {
+            fields(node).insert("ColorG".into(), acacia_binary::Value::Float(0.25));
+        });
+        assert_square_scene_edit(surface, 1, |node| {
+            fields(node).insert("PivotX".into(), acacia_binary::Value::Float(0.0));
+            fields(node).insert("UseAssetPivot".into(), acacia_binary::Value::Boolean(false));
+        });
+        assert_square_scene_edit(surface, 1, |node| {
+            fields(node).insert("Visible".into(), acacia_binary::Value::Boolean(false));
+        });
+        assert_square_scene_edit(surface, 1, |node| {
+            acacia_node::set_component_table_enabled(fields(node), false);
+        });
+    }
 }

@@ -17,7 +17,7 @@ const DRAGGED_TO: [f32; 3] = [1.0, 2.0, 3.0];
 /// What one view was asked to show.
 struct Shown {
     reloads: Rc<Cell<usize>>,
-    moves: Rc<RefCell<Vec<Vec<Uuid>>>>,
+    edits: Rc<RefCell<Vec<Vec<Uuid>>>>,
     refuses: Rc<Cell<bool>>,
 }
 
@@ -25,14 +25,14 @@ impl Shown {
     fn of(view: &TestWorldView) -> Self {
         Self {
             reloads: Rc::clone(&view.reload_count),
-            moves: Rc::clone(&view.moves),
-            refuses: Rc::clone(&view.refuses_moves),
+            edits: Rc::clone(&view.edits),
+            refuses: Rc::clone(&view.refuses_edits),
         }
     }
 
-    /// The reloads and the moves since the last call.
+    /// The reloads and the edited nodes since the last call.
     fn take(&self) -> (usize, Vec<Vec<Uuid>>) {
-        (self.reloads.replace(0), self.moves.take())
+        (self.reloads.replace(0), self.edits.take())
     }
 }
 
@@ -68,7 +68,7 @@ impl Views {
     }
 
     #[track_caller]
-    fn assert_both_moved(&self, nodes: &[&str]) {
+    fn assert_both_edited(&self, nodes: &[&str]) {
         let nodes: Vec<Uuid> = nodes.iter().map(|node| Uuid::parse_str(node).unwrap()).collect();
         assert_eq!(self.viewport.take(), (0, vec![nodes.clone()]));
         assert_eq!(self.game_view.take(), (0, vec![nodes]));
@@ -85,16 +85,35 @@ fn node_id(index: usize) -> String {
     Uuid::from_u128(index as u128 + 1).to_string()
 }
 
-/// A session over three nodes, and views that show it.
+/// A manifest that describes the component `RenderLayers`.
+fn layers_manifest() -> acacia_api_manifest::DescriptorManifest {
+    let mut layers = acacia_api_desc::ComponentDescriptor::new(
+        acacia_api_desc::DescriptorKey::new("acacia.core.RenderLayers").unwrap(),
+        "RenderLayers",
+        acacia_api_desc::ComponentDimension::Any,
+    );
+    layers.fields.push(acacia_api_desc::FieldDescriptor::new(
+        "mask",
+        acacia_api_desc::FieldType::U32,
+    ));
+    let mut manifest = acacia_api_manifest::DescriptorManifest::new();
+    manifest.components.push(layers);
+    manifest
+}
+
+/// A session over three nodes, the last with a `RenderLayers`, and views that show it.
 fn shown_session() -> (EditorSession, Views) {
     crate::initialize_editor_registry();
     let mut state = EditorState::default();
+    state.set_component_manifest(layers_manifest());
     state.new_world("assets/worlds/main.acacia");
-    state.set_nodes(
-        (0..3)
-            .map(|index| Node::new(node_id(index), format!("Node {index}")))
-            .collect(),
-    );
+    let mut nodes: Vec<Node> = (0..3)
+        .map(|index| Node::new(node_id(index), format!("Node {index}")))
+        .collect();
+    nodes[2]
+        .components
+        .insert("RenderLayers".into(), acacia_binary::Table::new().into());
+    state.set_nodes(nodes);
     state.select_node(&node_id(1));
     let mut session = EditorSession::from_state(state);
     let views = Views::new();
@@ -119,7 +138,7 @@ fn a_drag_its_commit_its_undo_and_its_redo_move_the_node_in_both_views() {
     let (mut session, views) = shown_session();
     let moved = preview(&mut session, 1, DRAGGED_TO);
     views.refresh(&mut session, &moved);
-    views.assert_both_moved(&[&node_id(1)]);
+    views.assert_both_edited(&[&node_id(1)]);
 
     let committed = session.commit_node_transform(&node_id(1), START, NO_ROTATION, NO_SCALE);
     assert!(committed.is_success());
@@ -128,10 +147,10 @@ fn a_drag_its_commit_its_undo_and_its_redo_move_the_node_in_both_views() {
 
     let undone = session.undo();
     views.refresh(&mut session, &undone);
-    views.assert_both_moved(&[&node_id(1)]);
+    views.assert_both_edited(&[&node_id(1)]);
     let redone = session.redo();
     views.refresh(&mut session, &redone);
-    views.assert_both_moved(&[&node_id(1)]);
+    views.assert_both_edited(&[&node_id(1)]);
     views.render.shutdown();
 }
 
@@ -141,7 +160,7 @@ fn a_cancelled_drag_moves_the_node_back() {
     for position in [DRAGGED_TO, START] {
         let moved = preview(&mut session, 1, position);
         views.refresh(&mut session, &moved);
-        views.assert_both_moved(&[&node_id(1)]);
+        views.assert_both_edited(&[&node_id(1)]);
     }
     views.render.shutdown();
 }
@@ -152,18 +171,71 @@ fn nodes_moved_before_one_refresh_move_together() {
     preview(&mut session, 0, DRAGGED_TO);
     let moved = preview(&mut session, 2, DRAGGED_TO);
     views.refresh(&mut session, &moved);
-    views.assert_both_moved(&[&node_id(0), &node_id(2)]);
+    views.assert_both_edited(&[&node_id(0), &node_id(2)]);
     views.render.shutdown();
 }
 
 #[test]
-fn an_edit_of_more_than_transforms_loads_the_world_again() {
+fn a_field_edit_its_undo_and_its_redo_edit_the_node_in_both_views() {
     let (mut session, views) = shown_session();
-    preview(&mut session, 1, DRAGGED_TO);
-    let renamed = session.rename_node(&node_id(1), "Renamed");
-    views.refresh(&mut session, &renamed);
-    views.assert_both_reloaded();
+    let edited = session.set_node_component_field(&node_id(2), "RenderLayers", "mask", "2");
+    views.refresh(&mut session, &edited);
+    views.assert_both_edited(&[&node_id(2)]);
+
+    let undone = session.undo();
+    views.refresh(&mut session, &undone);
+    views.assert_both_edited(&[&node_id(2)]);
+    let redone = session.redo();
+    views.refresh(&mut session, &redone);
+    views.assert_both_edited(&[&node_id(2)]);
     views.render.shutdown();
+}
+
+#[test]
+fn a_move_and_a_field_edit_before_one_refresh_show_together() {
+    let (mut session, views) = shown_session();
+    preview(&mut session, 0, DRAGGED_TO);
+    let edited = session.set_node_component_field(&node_id(2), "RenderLayers", "mask", "2");
+    views.refresh(&mut session, &edited);
+    views.assert_both_edited(&[&node_id(0), &node_id(2)]);
+    views.render.shutdown();
+}
+
+#[test]
+fn a_change_of_what_nodes_there_are_or_have_loads_the_world_again() {
+    type Edit = fn(&mut EditorSession) -> EditorCommandResult;
+    let edits: [(&str, Edit); 6] = [
+        ("a rename", |session| session.rename_node(&node_id(1), "Renamed")),
+        ("a node turned off", |session| {
+            session.set_node_active(&node_id(1), false)
+        }),
+        ("a component added", |session| {
+            session.attach_component_to_node(&node_id(1), "RenderLayers")
+        }),
+        ("a component removed", |session| {
+            session.remove_component_from_node(&node_id(2), "RenderLayers")
+        }),
+        ("a node removed", |session| session.delete_nodes(&[&node_id(1)])),
+        ("a node under another", |session| {
+            session.reparent_node(&node_id(1), Some(&node_id(0)))
+        }),
+    ];
+    for (name, edit) in edits {
+        let (mut session, views) = shown_session();
+        preview(&mut session, 1, DRAGGED_TO);
+        let edited = edit(&mut session);
+        let (undone, redone): (Edit, Edit) = (EditorSession::undo, EditorSession::redo);
+        views.refresh(&mut session, &edited);
+        assert_eq!(views.viewport.take(), (1, Vec::new()), "{name}");
+        assert_eq!(views.game_view.take(), (1, Vec::new()), "{name}");
+        for step in [undone, redone] {
+            let replayed = step(&mut session);
+            views.refresh(&mut session, &replayed);
+            assert_eq!(views.viewport.take(), (1, Vec::new()), "the replay of {name}");
+            assert_eq!(views.game_view.take(), (1, Vec::new()), "the replay of {name}");
+        }
+        views.render.shutdown();
+    }
 }
 
 #[test]

@@ -53,10 +53,10 @@ Package: `acacia-rendering`. Zone: tooling.
 ## Invariants and decisions
 
 1. Geometry comes only from node data and the project's import store;
-   a missing mesh stays missing and is reported, never drawn as a
-   stand-in that could pass for authored content. `reload_world` prepares
-   and validates the replacement before despawning, so a failed reload keeps the scene. `move_nodes`
-   (`viewport/moves.rs`) draws what that reload would, once every extension's `start_over` agrees.
+   a missing mesh stays missing and is reported, never drawn as a stand-in. `reload_world` prepares
+   and validates the replacement before despawning, so a failed reload keeps the scene. `edit_nodes`
+   (`viewport/moves.rs`) draws what that reload would, once every extension's `start_over` agrees, and
+   writes only components an extension names in `components_edited_in_place`.
 2. At most one readback is in flight. A capture, `track_asset_convergence`
    and `pipelines_need_frame` wait for observed assets, in-flight
    `AssetServer` loads and import refreshes; capture reads back under one

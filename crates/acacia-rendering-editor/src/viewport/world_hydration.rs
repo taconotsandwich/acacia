@@ -10,11 +10,26 @@ use acacia_editor_host::viewport_contract::ImportedAssetRefresh;
 use acacia_editor_host::world_view::extensions::WorldViewImportStore;
 
 impl ViewportRenderer {
+    /// Load what the nodes of a world just loaded name, reading every material
+    /// again: how many materials were read.
     pub(super) fn hydrate_loaded_world_assets(&mut self) -> Result<usize, ViewportError> {
-        let import_error = RefCell::new(None);
         if let Some(view) = self.view_3d.as_ref() {
             view.clear_hydrated_materials(&mut self.app.world);
         }
+        self.hydrate_named_assets()
+    }
+
+    /// Load what edited nodes name and the world has not loaded. The view reads
+    /// what an import changed when it is told of the import
+    /// ([`Self::refresh_imported_assets`]), so what is loaded is current.
+    pub(super) fn load_named_assets(&mut self) -> Result<(), ViewportError> {
+        let hydrated_materials = self.hydrate_named_assets()?;
+        crate::project_shaders::prepare_world_after_hydration(&mut self.app.world, hydrated_materials)
+            .map_err(|err| ViewportError::PrepareWorld(Box::new(err)))
+    }
+
+    fn hydrate_named_assets(&mut self) -> Result<usize, ViewportError> {
+        let import_error = RefCell::new(None);
         for extension in &self.extensions {
             extension.preload_assets(&self.app.world);
         }

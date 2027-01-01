@@ -33,10 +33,11 @@ impl EditorState {
 }
 
 impl AuthoredWorld {
-    /// The nodes whose transforms differ from those of `earlier`, as saved,
-    /// or `None` when anything else differs: the document, which nodes there
-    /// are, their order, or any other part of one.
-    pub fn moves_since(&self, earlier: &Self) -> Option<Vec<NodeData>> {
+    /// The nodes whose transforms or component values differ from those of
+    /// `earlier`, as saved, each with only the components that differ. `None`
+    /// when anything else differs: the document, which nodes there are, their
+    /// order, which components one has, or any other part of one.
+    pub fn edits_since(&self, earlier: &Self) -> Option<Vec<NodeData>> {
         if self.document != earlier.document || self.name != earlier.name || self.settings != earlier.settings {
             return None;
         }
@@ -46,25 +47,31 @@ impl AuthoredWorld {
         if self.nodes.len() != earlier.nodes.len() {
             return None;
         }
-        let mut moved = Vec::new();
+        let mut edited = Vec::new();
         for (node, before) in self.nodes.iter().zip(earlier.nodes.iter()) {
             if Arc::ptr_eq(node, before) {
                 continue;
             }
-            if !differs_in_transform_alone(node, before) {
+            if !differs_in_values_alone(node, before) {
                 return None;
             }
-            if !same_transform(node, before) {
-                moved.push(node.to_node_data().ok()?);
+            if same_transform(node, before) && node.components == before.components {
+                continue;
             }
+            let mut data = node.to_node_data().ok()?;
+            data.components
+                .retain(|key, _| node.components.get(key) != before.components.get(key));
+            edited.push(data);
         }
-        Some(moved)
+        Some(edited)
     }
 }
 
-/// Whether two nodes agree in all they save but their transforms. Their
-/// inspector rows are made from what is compared here.
-fn differs_in_transform_alone(node: &Node, before: &Node) -> bool {
+/// Whether two nodes agree in all they save but their transforms and the
+/// values of their components. Their inspector rows are made from what is
+/// compared here. An instance takes its components from its source too, so
+/// one agrees only with equal components.
+fn differs_in_values_alone(node: &Node, before: &Node) -> bool {
     let Node {
         id,
         name,
@@ -90,7 +97,7 @@ fn differs_in_transform_alone(node: &Node, before: &Node) -> bool {
         && *order == before.order
         && *dimension == before.dimension
         && transform_2d.is_some() == before.transform_2d.is_some()
-        && *components == before.components
+        && (*components == before.components || instance.is_none() && components.keys().eq(before.components.keys()))
         && *scripts == before.scripts
         && *refs == before.refs
         && *instance == before.instance

@@ -23,7 +23,7 @@ fn moves_after(change: impl FnOnce(&mut Node)) -> Option<Vec<acacia_node::NodeDa
     let (mut state, _) = plain_world();
     let earlier = state.authored_world().unwrap();
     change(std::sync::Arc::make_mut(&mut state.nodes[1]));
-    state.authored_world().unwrap().moves_since(&earlier)
+    state.authored_world().unwrap().edits_since(&earlier)
 }
 
 #[test]
@@ -32,10 +32,10 @@ fn no_open_world_has_no_authored_world() {
 }
 
 #[test]
-fn an_unchanged_world_has_no_moves() {
+fn an_unchanged_world_has_no_edits() {
     let (state, _) = plain_world();
     let world = state.authored_world().unwrap();
-    assert_eq!(world.moves_since(&world.clone()), Some(Vec::new()));
+    assert_eq!(world.edits_since(&world.clone()), Some(Vec::new()));
 }
 
 #[test]
@@ -46,12 +46,12 @@ fn a_preview_and_its_way_back_name_the_node_they_moved() {
         .set_node_transform_preview(&ids[1], MOVED_TO, NO_ROTATION, NO_SCALE)
         .unwrap();
     let previewed = state.authored_world().unwrap();
-    let moved = previewed.moves_since(&start).expect("only a transform differs");
+    let moved = previewed.edits_since(&start).expect("only a transform differs");
     assert_eq!(moved.len(), 1);
     assert_eq!(moved[0].id.to_string(), ids[1]);
     assert_eq!(moved[0].transform_3d.as_ref().unwrap().position, MOVED_TO);
 
-    let back = start.moves_since(&previewed).expect("only a transform differs");
+    let back = start.edits_since(&previewed).expect("only a transform differs");
     assert_eq!(back.len(), 1);
     assert_eq!(back[0].transform_3d.as_ref().unwrap().position, [0.0; 3]);
 }
@@ -80,12 +80,80 @@ fn each_part_of_a_transform_is_a_move() {
         .as_mut()
         .unwrap()
         .rotation = 0.5;
-    let moves = state.authored_world().unwrap().moves_since(&earlier);
+    let moves = state.authored_world().unwrap().edits_since(&earlier);
     assert_eq!(moves.map(|moved| moved.len()), Some(1));
 }
 
+fn level(value: i64) -> acacia_binary::Value {
+    acacia_binary::Table::from([("level".to_owned(), acacia_binary::Value::Integer(value))]).into()
+}
+
+/// A world whose second node has two components, and what `change` of that
+/// node does to the comparison.
+fn component_edits_after(change: impl FnOnce(&mut Node)) -> Option<Vec<acacia_node::NodeData>> {
+    let (mut state, _) = plain_world();
+    let node = std::sync::Arc::make_mut(&mut state.nodes[1]);
+    node.active = false;
+    node.components.insert("Lamp".into(), level(1));
+    node.components.insert("Shade".into(), level(1));
+    let earlier = state.authored_world().unwrap();
+    change(std::sync::Arc::make_mut(&mut state.nodes[1]));
+    state.authored_world().unwrap().edits_since(&earlier)
+}
+
 #[test]
-fn any_other_change_is_more_than_a_move() {
+fn an_edited_component_is_the_only_one_its_node_names() {
+    let edited = component_edits_after(|node| {
+        node.components.insert("Lamp".into(), level(2));
+    })
+    .expect("only a value differs");
+    assert_eq!(edited.len(), 1);
+    assert_eq!(edited[0].components, [("Lamp".to_owned(), level(2))].into());
+
+    let moved = component_edits_after(|node| node.position = MOVED_TO).expect("only a transform differs");
+    assert!(moved[0].components.is_empty());
+
+    let kept = component_edits_after(|node| {
+        node.components.insert("Lamp".into(), level(1));
+    });
+    assert_eq!(kept, Some(Vec::new()));
+}
+
+#[test]
+fn another_set_of_components_is_more_than_an_edit() {
+    assert!(
+        component_edits_after(|node| {
+            node.components.remove("Lamp");
+        })
+        .is_none()
+    );
+    assert!(
+        component_edits_after(|node| {
+            let lamp = node.components.remove("Lamp").unwrap();
+            node.components.insert("Light".into(), lamp);
+        })
+        .is_none()
+    );
+}
+
+#[test]
+fn a_component_of_an_instance_is_more_than_an_edit() {
+    let (mut state, _) = plain_world();
+    let node = std::sync::Arc::make_mut(&mut state.nodes[1]);
+    node.instance = Some("assets/a.fbx".into());
+    node.components.insert("Lamp".into(), level(1));
+    let earlier = state.authored_world().unwrap();
+    let node = std::sync::Arc::make_mut(&mut state.nodes[1]);
+    node.position = MOVED_TO;
+    let moved = state.authored_world().unwrap();
+    assert!(moved.edits_since(&earlier).is_some());
+    let node = std::sync::Arc::make_mut(&mut state.nodes[1]);
+    node.components.insert("Lamp".into(), level(2));
+    assert!(state.authored_world().unwrap().edits_since(&earlier).is_none());
+}
+
+#[test]
+fn any_other_change_is_more_than_an_edit() {
     let other = |change: fn(&mut Node)| moves_after(change).is_none();
     assert!(other(|node| node.id = Uuid::new_v4().to_string()));
     assert!(other(|node| node.name = "Renamed".into()));
@@ -110,28 +178,28 @@ fn any_other_change_is_more_than_a_move() {
 }
 
 #[test]
-fn added_reordered_and_reopened_nodes_are_more_than_a_move() {
+fn added_reordered_and_reopened_nodes_are_more_than_an_edit() {
     let (mut state, _) = plain_world();
     let earlier = state.authored_world().unwrap();
     state.nodes.swap(0, 2);
-    assert!(state.authored_world().unwrap().moves_since(&earlier).is_none());
+    assert!(state.authored_world().unwrap().edits_since(&earlier).is_none());
     state.nodes.swap(0, 2);
     state.nodes.pop();
-    assert!(state.authored_world().unwrap().moves_since(&earlier).is_none());
+    assert!(state.authored_world().unwrap().edits_since(&earlier).is_none());
 
     let (mut state, _) = plain_world();
     let earlier = state.authored_world().unwrap();
     state.world_document.as_mut().unwrap().id = Uuid::new_v4();
-    assert!(state.authored_world().unwrap().moves_since(&earlier).is_none());
+    assert!(state.authored_world().unwrap().edits_since(&earlier).is_none());
 
     let (mut state, _) = plain_world();
     let earlier = state.authored_world().unwrap();
     state.world_document.as_mut().unwrap().name = "Other".into();
-    assert!(state.authored_world().unwrap().moves_since(&earlier).is_none());
+    assert!(state.authored_world().unwrap().edits_since(&earlier).is_none());
 
     let (mut state, _) = plain_world();
     let earlier = state.authored_world().unwrap();
     let settings = &mut state.world_document.as_mut().unwrap().settings;
     settings.extra.insert("fog".into(), acacia_binary::Value::Boolean(true));
-    assert!(state.authored_world().unwrap().moves_since(&earlier).is_none());
+    assert!(state.authored_world().unwrap().edits_since(&earlier).is_none());
 }

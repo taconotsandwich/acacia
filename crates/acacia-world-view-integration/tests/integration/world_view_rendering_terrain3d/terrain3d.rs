@@ -10,7 +10,7 @@ use acacia_editor_test_support::world_view::{TEST_CAPTURE_TIMEOUT, node_3d, test
 use acacia_render::ViewHistoryStore;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::asset_hydration::{configure_import_store, record_import_output};
-use acacia_rendering_editor::viewport::test_support::moves::assert_a_move_draws_as_a_reload;
+use acacia_rendering_editor::viewport::test_support::moves::assert_an_edit_draws_as_a_reload;
 use acacia_rendering_editor::viewport::test_support::scene_view_picking::spawn_cube_node;
 use acacia_terrain::engine::terrain3d::{
     TerrainTileDataFields, new_terrain_tile_data, terrain_gpu_storage_tile_uploaded,
@@ -558,7 +558,7 @@ fn a_moved_terrain3d_draws_as_a_reload_of_its_world_does() {
         configure_import_store(&mut view, dir.path());
         view
     };
-    assert_a_move_draws_as_a_reload(view, &before, &moved, ViewportSurfaceKind::EditorWorld, |view| {
+    assert_an_edit_draws_as_a_reload(view, &before, &moved, ViewportSurfaceKind::EditorWorld, |view| {
         let terrain = find_terrain_entity(view);
         wait_until_terrain_settled(view, terrain, 4);
         // Its tiles arrive after some number of frames, and each frame jitters
