@@ -45,17 +45,17 @@ fn write_graded_renderer(root: &Path, path: i64, post_exposure: f32) {
         entry(
             RENDERER,
             "assets/rendering/renderer.acaciadata",
-            "AcaciaRenderer3DAsset"
+            "acacia.render.renderer3d"
         ),
         entry(
             TONEMAP,
             "assets/rendering/tonemap.acaciadata",
-            "AcaciaTonemapFeatureAsset"
+            "acacia.post.tonemapfeature"
         ),
         entry(
             GRADING,
             "assets/rendering/grading.acaciadata",
-            "AcaciaColorGradingFeatureAsset"
+            "acacia.post.colorgradingfeature"
         ),
     ))
     .unwrap();
@@ -70,21 +70,21 @@ fn write_graded_renderer(root: &Path, path: i64, post_exposure: f32) {
     };
     write(
         "assets/rendering/tonemap.acaciadata",
-        "type = \"AcaciaTonemapFeatureAsset\"\n".to_string(),
+        "type = \"acacia.post.tonemapfeature\"\n".to_string(),
     );
     write(
         "assets/rendering/grading.acaciadata",
-        format!("type = \"AcaciaColorGradingFeatureAsset\"\npost_exposure = {post_exposure:?}\n"),
+        format!("type = \"acacia.post.colorgradingfeature\"\npost_exposure = {post_exposure:?}\n"),
     );
     write(
         "assets/rendering/renderer.acaciadata",
         format!(
-            "type = \"AcaciaRenderer3DAsset\"\nrendering_path = {path}\nfeature_assets = [\"{GRADING}\", \"{TONEMAP}\"]\n"
+            "type = \"acacia.render.renderer3d\"\nrendering_path = {path}\nfeature_assets = [\"{GRADING}\", \"{TONEMAP}\"]\n"
         ),
     );
     write(
         "settings/project/render_pipeline.acaciadata",
-        format!("type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_renderer = \"{RENDERER}\"\n"),
+        format!("type = \"acacia.render.renderpipeline\"\ndefault_camera3d_renderer = \"{RENDERER}\"\n"),
     );
 }
 

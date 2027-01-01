@@ -5,7 +5,7 @@ use crate::{
 };
 use acacia_app::Time;
 use acacia_app::engine::TimeState;
-use acacia_ecs::{Component, ComponentTypeId, Entity, Schedule, World, WorldAccess};
+use acacia_ecs::{Component, ComponentTypeId, Entity, FrameExecution, Schedule, World, WorldAccess};
 use alloc::sync::Arc;
 
 mod barriers;
@@ -405,6 +405,26 @@ fn zero_seconds_and_phase_waits_preserve_boundaries() {
         assert_eq!(f.state(0).step, step);
     }
     assert_eq!(handle.status(), BehaviorStatus::Completed);
+}
+/// A frame that is not drawn has no `PostRender` phase, and still has an end.
+#[test]
+fn end_of_frame_waits_resume_in_drawn_and_undrawn_frames() {
+    for declared in [false, true] {
+        let mut f = Fixture::new(declared, false);
+        f.schedule.initialize(&mut f.world);
+        let handle = f.start(0, Mode::Phases);
+        for (frame, phase) in [(1, BehaviorPhase::Update), (1, BehaviorPhase::FixedUpdate)] {
+            f.tick(frame, phase);
+        }
+        f.tick(1, BehaviorPhase::FixedUpdate);
+        assert_eq!(f.state(0).step, 3, "the behavior waits for an end of frame");
+
+        f.schedule.end_unrendered_frame(&mut f.world);
+        assert_eq!(f.state(0).step, 4);
+        f.schedule.run_frame(&mut f.world, FrameExecution::RenderOnly);
+        assert_eq!(f.state(0).step, 5);
+        assert_eq!(handle.status(), BehaviorStatus::Running);
+    }
 }
 #[test]
 fn failures_are_isolated_and_structural_commands_rollback() {

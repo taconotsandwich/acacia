@@ -1,7 +1,7 @@
 //! The launcher's actions: the authored action names it answers, and what each
 //! one asks of the launcher state.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use acacia_launcher::presentation::notices::{Notice, NoticeAction};
 use acacia_launcher::presentation::{ProjectOpen, movable_to_trash, removable_from_list};
@@ -376,7 +376,8 @@ fn create(state: &mut LauncherState, open: bool) {
         Ok(project) => {
             state.project_name.clear();
             state.create_error.clear();
-            let created = format!("Created {}", project.name);
+            let git_asked = !state.controller.wizard().skip_git_init;
+            let created = created_message(&project.name, &project.path, git_asked);
             let opened = if open { open_selection(state) } else { String::new() };
             state.status = if opened.is_empty() {
                 created
@@ -388,6 +389,16 @@ fn create(state: &mut LauncherState, open: bool) {
             state.create_error = format!("Create failed: {error}");
             state.status = state.create_error.clone();
         }
+    }
+}
+
+/// What the status line says about a new project. One asked for with a Git
+/// repository that has none was made on a computer without `git`.
+fn created_message(name: &str, path: &Path, git_asked: bool) -> String {
+    if git_asked && !path.join(".git").exists() {
+        format!("Created {name} without a Git repository, because git is not installed")
+    } else {
+        format!("Created {name}")
     }
 }
 
@@ -469,3 +480,7 @@ fn build_text(state: &LauncherState) -> String {
     let dirty = if engine.is_dirty() { ", dirty" } else { "" };
     format!("Acacia {} ({}{dirty})", engine.version(), engine.commit())
 }
+
+#[cfg(test)]
+#[path = "tests/commands.rs"]
+mod tests;

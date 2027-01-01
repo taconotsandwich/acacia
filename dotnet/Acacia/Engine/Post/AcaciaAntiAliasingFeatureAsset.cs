@@ -6,6 +6,7 @@ namespace Acacia.Engine.Post;
 [NoRustTwin(
     "Authoring render feature asset; runtime adjustments use AntiAliasing, CameraRenderOverrides, and Zone overrides."
 )]
+[AssetCatalogType("acacia.post.antialiasingfeature")]
 public sealed class AcaciaAntiAliasingFeatureAsset : AcaciaRenderFeatureAsset
 {
     [SerializeField]

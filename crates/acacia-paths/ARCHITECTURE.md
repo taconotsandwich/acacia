@@ -31,6 +31,7 @@ Package: none. Zone: runtime.
 | `durable_fs` | `atomic_write`, `write_exclusive_synced`, `rename`, `replace`, `sync_directory` |
 | `private_file` | `create_private_file`: a file only the current user can open |
 | `pipeline_cache` | `DiskPipelineCache`, the GPU pipeline cache file; `share_directory`, which gives a started program this process's pipeline cache directory; left out on wasm32 |
+| `nuget_config` | `GENERATED_NUGET_CONFIG_FILE_NAME`, `GENERATED_NUGET_CONFIG_MARKER` and `is_generated_nuget_config`: what tells the NuGet configuration the engine generates in a project from the user's own |
 | `project_relative` | `normalize_project_relative_path`, `existing_project_relative_file`, `writable_project_relative_file` and `ProjectRelativePathError`: the check every path a project's own files name passes |
 
 ## Key types
@@ -126,8 +127,8 @@ Package: none. Zone: runtime.
   `acacia-storage`, `acacia-scripting-ffi`, `acacia-terrain`, `acacia-rhi-ash`,
   `acacia-rhi-wgpu`) and the tools (`acacia-project`, `acacia-build`,
   `acacia-cli`, `acacia-pkg`, `acacia-import`, `acacia-run`,
-  `acacia-rendering-shader-aot`, `acacia-launcher`, `acacia-play-child`, the
-  editor crates, `acacia-dev-bundle`, `acacia-engine-identity` with `capture`).
+  `acacia-rendering-shader-aot`, `acacia-scripting-build`, `acacia-launcher`,
+  `acacia-play-child`, the editor crates, `acacia-dev-bundle`, `acacia-engine-identity` with `capture`).
 
 ## Testing
 
@@ -145,6 +146,5 @@ Package: none. Zone: runtime.
 
 ## Entry points
 
-- Environment: `ACACIA_HOME` (an absolute root for every user directory),
-  `ACACIA_PIPELINE_CACHE_DIR` (the pipeline cache directory) and
-  `ACACIA_ENGINE_DIR` (prebuilt managed engine assemblies and tools).
+- Environment: `ACACIA_HOME` (an absolute root for every user directory), `ACACIA_PIPELINE_CACHE_DIR`
+  (the pipeline cache directory) and `ACACIA_ENGINE_DIR` (prebuilt managed engine assemblies and tools).

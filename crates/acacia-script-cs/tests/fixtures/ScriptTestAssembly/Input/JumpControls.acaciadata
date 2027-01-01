@@ -1,6 +1,6 @@
 # The managed side of the lifecycle tests' jump_input(): the same map and
 # action, so the generated handle's id matches the native action.
-type = "InputActionMapAsset"
+type = "acacia.input.inputactionmap"
 
 [maps.Gameplay.actions.Jump]
 type = "Button"

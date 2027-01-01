@@ -67,10 +67,10 @@ Package: `acacia-editor`. Zone: tooling.
    that `EditorHost::serves` it.
 3. Readers share the snapshot by `Arc`; a command reads ids, nodes and assets from `EditorState`.
    Every publish raises the version, so a Play step publishes only a snapshot unlike the last one.
-4. A fresh `EditorTransactionId` is generated per undoable command; labels never correlate history.
-   Selection history stores the ordered set of selected nodes, including changes that keep the active
-   node. When Play ends its running nodes leave every stored selection, and a selection that lost its
-   active node makes the first one left active.
+4. A fresh `EditorTransactionId` is generated per undoable command; labels never correlate history. The undo history holds at most
+   256 MiB (`EditorCommand::held_bytes` and the files its journals keep) and drops its oldest steps past it, the newest never.
+   Selection history stores the ordered set of selected nodes, including changes that keep the active node. When Play
+   ends its running nodes leave every stored selection, and one that lost its active node makes the first one left active.
 5. A journaled file rewrite refuses to replay unless the file still holds the bytes the operation
    left, so external edits are never overwritten. In an open operation scope, `OperationHistory`
    coalesces pure rewrites between create/move/delete barriers (folding nested scopes into the

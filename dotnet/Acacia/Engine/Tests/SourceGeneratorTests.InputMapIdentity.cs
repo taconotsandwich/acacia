@@ -16,7 +16,7 @@ public partial class SourceGeneratorTests
     public void InputActionsGenerator_MapIdentitySurvivesAnAuthoredRename(string map, string id)
     {
         string asset = $"""
-            type = "InputActionMapAsset"
+            type = "acacia.input.inputactionmap"
             [maps.{map}]
             {id}
             [maps.{map}.actions.Jump]

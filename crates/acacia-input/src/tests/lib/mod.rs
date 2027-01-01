@@ -13,7 +13,7 @@ pub(crate) fn resource_from_asset(
 }
 
 const PROJECT: &str = r#"
-type = "InputSettingsAsset"
+type = "acacia.input.inputsettings"
 log_capacity = 64
 [input.schemes.KeyboardMouse]
 requires = ["Keyboard", "Mouse"]
@@ -21,7 +21,7 @@ default = true
 "#;
 
 const ASSET: &str = r#"
-type = "InputActionMapAsset"
+type = "acacia.input.inputactionmap"
 [maps.gameplay.actions.MoveUp]
 type = "Button"
 [[maps.gameplay.actions.MoveUp.bindings]]
@@ -63,8 +63,9 @@ fn prepared_apply_merges_top_level_provider_fields_into_input_config() {
 
 #[test]
 fn input_value_types_reach_the_runtime_config() {
-    let settings =
-        settings_from_source("type = \"InputSettingsAsset\"\n[input.valueTypes.Marker]\nactuation = \"presence\"\n");
+    let settings = settings_from_source(
+        "type = \"acacia.input.inputsettings\"\n[input.valueTypes.Marker]\nactuation = \"presence\"\n",
+    );
     let mut world = World::new();
     world.insert_resource(plugin::Input::new());
     settings.prepare_apply(&world).unwrap()(&mut world);
@@ -80,7 +81,7 @@ fn input_value_types_reach_the_runtime_config() {
 #[test]
 fn root_value_types_are_an_unknown_settings_field() {
     let table = acacia_app::settings::decode_authored_settings_table(
-        b"type = \"InputSettingsAsset\"\n[valueTypes.Marker]\nactuation = \"presence\"\n",
+        b"type = \"acacia.input.inputsettings\"\n[valueTypes.Marker]\nactuation = \"presence\"\n",
     )
     .unwrap();
     let error = InputSettings::from_settings_table(&table)

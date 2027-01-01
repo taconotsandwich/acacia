@@ -168,6 +168,8 @@ editor-package-acacia-rendering2d = [
 editor-package-acacia-rendering3d = [
     "editor-package-acacia-rendering",
     "editor-package-acacia-post",
+    "dep:acacia-line",
+    "acacia-line/authoring",
     "dep:acacia-render3d",
     "acacia-render3d/authoring",
     "dep:acacia-material",
@@ -240,6 +242,7 @@ acacia-post = { path = "../acacia-post", default-features = false, optional = tr
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-animation2d = { path = "../acacia-animation2d", optional = true }
+acacia-line = { path = "../acacia-line", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-terrain2d = { path = "../acacia-terrain2d", default-features = false, optional = true }

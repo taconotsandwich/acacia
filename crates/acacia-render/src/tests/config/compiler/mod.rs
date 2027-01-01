@@ -41,19 +41,19 @@ fn registry() -> RenderFeatureConstructorRegistry {
     const ONLY_2D: &[CameraSourceKind] = &[CameraSourceKind::Camera2D];
     let mut registry = RenderFeatureConstructorRegistry::new();
     for (id, asset_type, kinds) in [
-        ("acacia::sprites", "AcaciaSpritesFeatureAsset", ONLY_2D),
-        ("acacia::gbuffer", "AcaciaGBufferFeatureAsset", ONLY_3D),
-        ("acacia::opaque", "AcaciaOpaqueFeatureAsset", ONLY_3D),
-        ("acacia::sky", "AcaciaSkyFeatureAsset", ONLY_3D),
-        ("acacia::transparent", "AcaciaTransparentFeatureAsset", ONLY_3D),
-        ("acacia::world_sprites", "AcaciaWorldSpritesFeatureAsset", ONLY_3D),
-        ("acacia::color_grading", "AcaciaColorGradingFeatureAsset", BOTH),
-        ("acacia::tonemap", "AcaciaTonemapFeatureAsset", BOTH),
-        ("acacia::ui_world_space", "AcaciaUIWorldSpaceFeatureAsset", BOTH),
-        ("acacia::ui_screen_camera", "AcaciaUIScreenCameraFeatureAsset", BOTH),
-        ("acacia::anti_aliasing", "AcaciaAntiAliasingFeatureAsset", BOTH),
-        ("acacia::composite", "AcaciaCompositeFeatureAsset", BOTH),
-        ("acacia::ui_overlay", "AcaciaUIOverlayFeatureAsset", BOTH),
+        ("acacia::sprites", "acacia.render2d.spritesfeature", ONLY_2D),
+        ("acacia::gbuffer", "acacia.render3d.gbufferfeature", ONLY_3D),
+        ("acacia::opaque", "acacia.render3d.opaquefeature", ONLY_3D),
+        ("acacia::sky", "acacia.render3d.skyfeature", ONLY_3D),
+        ("acacia::transparent", "acacia.render3d.transparentfeature", ONLY_3D),
+        ("acacia::world_sprites", "acacia.render2d.worldspritesfeature", ONLY_3D),
+        ("acacia::color_grading", "acacia.post.colorgradingfeature", BOTH),
+        ("acacia::tonemap", "acacia.post.tonemapfeature", BOTH),
+        ("acacia::ui_world_space", "acacia.uipaint.uiworldspacefeature", BOTH),
+        ("acacia::ui_screen_camera", "acacia.uipaint.uiscreencamerafeature", BOTH),
+        ("acacia::anti_aliasing", "acacia.post.antialiasingfeature", BOTH),
+        ("acacia::composite", "acacia.post.compositefeature", BOTH),
+        ("acacia::ui_overlay", "acacia.uipaint.uioverlayfeature", BOTH),
     ] {
         registry.register(RenderFeatureDescriptor::new(id, asset_type).with_kinds(kinds), |_| {
             Err("compiling constructs nothing".into())
@@ -84,7 +84,7 @@ fn registry() -> RenderFeatureConstructorRegistry {
     )
     .unwrap();
     registry.register(
-        RenderFeatureDescriptor::new("acacia::bloom", "AcaciaBloomFeatureAsset").with_settings(bloom),
+        RenderFeatureDescriptor::new("acacia::bloom", "acacia.post.bloomfeature").with_settings(bloom),
         |_| Err("compiling constructs nothing".into()),
     );
     let sort = SettingSchema::new(
@@ -109,18 +109,18 @@ fn isometric_angle(config: &AcaciaRendererConfig) -> Option<f64> {
 fn compiles_resolved_2d_features_in_authored_order() {
     let renderer = table(
         r#"
-type = "AcaciaRenderer2DAsset"
+type = "acacia.render.renderer2d"
 feature_assets = ["render", "overlay"]
 "#,
     );
     let config = compile_authored_renderer(&renderer, &registry(), |reference| match reference {
-        "render" => Ok(table("type = \"AcaciaSpritesFeatureAsset\"")),
-        "overlay" => Ok(table("type = \"AcaciaUIOverlayFeatureAsset\"")),
+        "render" => Ok(table("type = \"acacia.render2d.spritesfeature\"")),
+        "overlay" => Ok(table("type = \"acacia.uipaint.uioverlayfeature\"")),
         _ => unreachable!(),
     })
     .unwrap();
 
-    assert_eq!(config.asset_type.as_deref(), Some("AcaciaRenderer2DAsset"));
+    assert_eq!(config.asset_type.as_deref(), Some("acacia.render.renderer2d"));
     assert_eq!(isometric_angle(&config), Some(45.0));
     assert_eq!(config.features[0].id, "acacia::sprites");
     assert_eq!(config.features[1].id, "acacia::ui_overlay");
@@ -130,18 +130,18 @@ feature_assets = ["render", "overlay"]
 fn rejects_unknown_and_cross_dimension_features() {
     let renderer = table(
         r#"
-type = "AcaciaRenderer2DAsset"
+type = "acacia.render.renderer2d"
 feature_assets = ["feature"]
 "#,
     );
     let error = compile_authored_renderer(&renderer, &registry(), |_| {
-        Ok(table("type = \"AcaciaGBufferFeatureAsset\""))
+        Ok(table("type = \"acacia.render3d.gbufferfeature\""))
     })
     .unwrap_err();
     assert!(matches!(
         error,
         RenderConfigError::IncompatibleFeatureDomain {
-            renderer: "AcaciaRenderer2DAsset",
+            renderer: "acacia.render.renderer2d",
             ..
         }
     ));
@@ -155,7 +155,7 @@ feature_assets = ["feature"]
 fn rejects_rendering_path_on_2d_renderer() {
     let renderer = table(
         r#"
-type = "AcaciaRenderer2DAsset"
+type = "acacia.render.renderer2d"
 rendering_path = 2
 "#,
     );
@@ -164,7 +164,7 @@ rendering_path = 2
     assert!(matches!(
         error,
         RenderConfigError::RendererFieldWrongType {
-            renderer: "AcaciaRenderer3DAsset",
+            renderer: "acacia.render.renderer3d",
             ..
         }
     ));
@@ -174,7 +174,7 @@ rendering_path = 2
 fn compiles_2d_renderer_without_rendering_path() {
     let renderer = table(
         r#"
-type = "AcaciaRenderer2DAsset"
+type = "acacia.render.renderer2d"
 "#,
     );
     let config = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap();
@@ -187,7 +187,7 @@ type = "AcaciaRenderer2DAsset"
 fn compiles_2d_renderer_with_sort_settings() {
     let renderer = table(
         r#"
-type = "AcaciaRenderer2DAsset"
+type = "acacia.render.renderer2d"
 isometric_angle = 30.0
 "#,
     );
@@ -200,7 +200,7 @@ isometric_angle = 30.0
 fn compiles_3d_renderer_with_rendering_path() {
     let renderer = table(
         r#"
-type = "AcaciaRenderer3DAsset"
+type = "acacia.render.renderer3d"
 rendering_path = 2
 "#,
     );
@@ -214,7 +214,7 @@ rendering_path = 2
 fn compiles_3d_renderer_without_rendering_path_to_deferred() {
     let renderer = table(
         r#"
-type = "AcaciaRenderer3DAsset"
+type = "acacia.render.renderer3d"
 "#,
     );
     let config = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap();
@@ -226,7 +226,7 @@ type = "AcaciaRenderer3DAsset"
 fn rejects_2d_sort_field_on_3d_renderer() {
     let renderer = table(
         r#"
-type = "AcaciaRenderer3DAsset"
+type = "acacia.render.renderer3d"
 isometric_angle = 30.0
 "#,
     );
@@ -237,7 +237,7 @@ isometric_angle = 30.0
             error,
             RenderConfigError::RendererFieldWrongType {
                 ref field,
-                renderer: "AcaciaRenderer2DAsset",
+                renderer: "acacia.render.renderer2d",
             } if field == "isometric_angle"
         ),
         "{error}"
@@ -252,7 +252,7 @@ fn rejects_invalid_2d_sort_settings_with_exact_errors() {
         Value::Float(f64::INFINITY),
         Value::String("steep".to_owned()),
     ] {
-        let mut renderer = table("type = \"AcaciaRenderer2DAsset\"");
+        let mut renderer = table("type = \"acacia.render.renderer2d\"");
         renderer.insert("isometric_angle".to_string(), value);
 
         let error = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap_err();
@@ -271,7 +271,7 @@ fn rejects_invalid_2d_sort_settings_with_exact_errors() {
 
 #[test]
 fn rejects_unknown_renderer_field_for_both_dimensions() {
-    for asset_type in ["AcaciaRenderer2DAsset", "AcaciaRenderer3DAsset"] {
+    for asset_type in ["acacia.render.renderer2d", "acacia.render.renderer3d"] {
         let renderer = table(&format!("type = \"{asset_type}\"\nmystery = true"));
         let error = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap_err();
 
@@ -286,7 +286,7 @@ fn rejects_unknown_renderer_field_for_both_dimensions() {
 fn rejects_render_target_field_on_renderer_asset() {
     let renderer = table(
         r#"
-type = "AcaciaRenderer3DAsset"
+type = "acacia.render.renderer3d"
 sample_count = 4
 "#,
     );
@@ -302,12 +302,12 @@ sample_count = 4
 fn applies_schema_defaults_and_rejects_invalid_settings() {
     let renderer = table(
         r#"
-type = "AcaciaRenderer3DAsset"
+type = "acacia.render.renderer3d"
 feature_assets = ["bloom"]
 "#,
     );
     let config = compile_authored_renderer(&renderer, &registry(), |_| {
-        Ok(table("type = \"AcaciaBloomFeatureAsset\""))
+        Ok(table("type = \"acacia.post.bloomfeature\""))
     })
     .unwrap();
     assert_eq!(
@@ -319,7 +319,7 @@ feature_assets = ["bloom"]
     );
 
     let error = compile_authored_renderer(&renderer, &registry(), |_| {
-        Ok(table("type = \"AcaciaBloomFeatureAsset\"\nscatter = 2.0"))
+        Ok(table("type = \"acacia.post.bloomfeature\"\nscatter = 2.0"))
     })
     .unwrap_err();
     assert!(
@@ -365,17 +365,17 @@ fn enabled_ids(config: &AcaciaRendererConfig) -> Vec<&str> {
 #[test]
 fn renderer_naming_each_2d_feature_compiles_to_the_pinned_pipeline() {
     let config = compile_naming_each(
-        "AcaciaRenderer2DAsset",
+        "acacia.render.renderer2d",
         &[
-            "AcaciaSpritesFeatureAsset",
-            "AcaciaBloomFeatureAsset",
-            "AcaciaColorGradingFeatureAsset",
-            "AcaciaTonemapFeatureAsset",
-            "AcaciaUIWorldSpaceFeatureAsset",
-            "AcaciaUIScreenCameraFeatureAsset",
-            "AcaciaAntiAliasingFeatureAsset",
-            "AcaciaCompositeFeatureAsset",
-            "AcaciaUIOverlayFeatureAsset",
+            "acacia.render2d.spritesfeature",
+            "acacia.post.bloomfeature",
+            "acacia.post.colorgradingfeature",
+            "acacia.post.tonemapfeature",
+            "acacia.uipaint.uiworldspacefeature",
+            "acacia.uipaint.uiscreencamerafeature",
+            "acacia.post.antialiasingfeature",
+            "acacia.post.compositefeature",
+            "acacia.uipaint.uioverlayfeature",
         ],
     );
 
@@ -399,14 +399,14 @@ fn renderer_naming_each_2d_feature_compiles_to_the_pinned_pipeline() {
 #[test]
 fn renderer_naming_each_3d_pass_with_world_sprites_compiles_to_the_pinned_pipeline() {
     let config = compile_naming_each(
-        "AcaciaRenderer3DAsset",
+        "acacia.render.renderer3d",
         &[
-            "AcaciaOpaqueFeatureAsset",
-            "AcaciaSkyFeatureAsset",
-            "AcaciaTransparentFeatureAsset",
-            "AcaciaWorldSpritesFeatureAsset",
-            "AcaciaTonemapFeatureAsset",
-            "AcaciaCompositeFeatureAsset",
+            "acacia.render3d.opaquefeature",
+            "acacia.render3d.skyfeature",
+            "acacia.render3d.transparentfeature",
+            "acacia.render2d.worldspritesfeature",
+            "acacia.post.tonemapfeature",
+            "acacia.post.compositefeature",
         ],
     );
 
@@ -427,11 +427,11 @@ fn renderer_naming_each_3d_pass_with_world_sprites_compiles_to_the_pinned_pipeli
 fn a_renderer_compiles_whatever_order_it_lists_its_features_in() {
     // Each feature draws at its event and order, so the list places nothing.
     let features = [
-        "AcaciaTonemapFeatureAsset",
-        "AcaciaWorldSpritesFeatureAsset",
-        "AcaciaOpaqueFeatureAsset",
+        "acacia.post.tonemapfeature",
+        "acacia.render2d.worldspritesfeature",
+        "acacia.render3d.opaquefeature",
     ];
-    let config = compile_naming_each("AcaciaRenderer3DAsset", &features);
+    let config = compile_naming_each("acacia.render.renderer3d", &features);
     assert_eq!(
         enabled_ids(&config),
         ["acacia::tonemap", "acacia::world_sprites", "acacia::opaque"]
@@ -441,8 +441,8 @@ fn a_renderer_compiles_whatever_order_it_lists_its_features_in() {
 #[test]
 fn a_2d_renderer_refuses_world_sprites() {
     let error = try_compile_naming_each(
-        "AcaciaRenderer2DAsset",
-        &["AcaciaSpritesFeatureAsset", "AcaciaWorldSpritesFeatureAsset"],
+        "acacia.render.renderer2d",
+        &["acacia.render2d.spritesfeature", "acacia.render2d.worldspritesfeature"],
     )
     .unwrap_err();
     assert!(
@@ -450,9 +450,9 @@ fn a_2d_renderer_refuses_world_sprites() {
             error,
             RenderConfigError::IncompatibleFeatureDomain {
                 ref authored_type,
-                renderer: "AcaciaRenderer2DAsset",
+                renderer: "acacia.render.renderer2d",
                 ..
-            } if authored_type == "AcaciaWorldSpritesFeatureAsset"
+            } if authored_type == "acacia.render2d.worldspritesfeature"
         ),
         "{error}"
     );
@@ -462,12 +462,12 @@ fn a_2d_renderer_refuses_world_sprites() {
 fn compile_bloom(fields: &str) -> Result<AcaciaRendererConfig, RenderConfigError> {
     let renderer = table(
         r#"
-type = "AcaciaRenderer3DAsset"
+type = "acacia.render.renderer3d"
 feature_assets = ["bloom"]
 "#,
     );
     compile_authored_renderer(&renderer, &registry(), |_| {
-        Ok(table(&format!("type = \"AcaciaBloomFeatureAsset\"\n{fields}")))
+        Ok(table(&format!("type = \"acacia.post.bloomfeature\"\n{fields}")))
     })
 }
 
@@ -536,7 +536,9 @@ fn every_rendering_path_round_trips_through_its_authored_value() {
         (1, RenderingPath::ForwardPlus),
         (2, RenderingPath::Deferred),
     ] {
-        let renderer = table(&format!("type = \"AcaciaRenderer3DAsset\"\nrendering_path = {value}\n"));
+        let renderer = table(&format!(
+            "type = \"acacia.render.renderer3d\"\nrendering_path = {value}\n"
+        ));
         let config = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap();
         assert_eq!(authored_rendering_path(&config).unwrap(), Some(path));
         assert_eq!(crate::engine::rendering_path_authored(path), value);
@@ -545,12 +547,12 @@ fn every_rendering_path_round_trips_through_its_authored_value() {
 
 #[test]
 fn an_unknown_rendering_path_value_is_a_typed_error() {
-    let renderer = table("type = \"AcaciaRenderer3DAsset\"\nrendering_path = 3\n");
+    let renderer = table("type = \"acacia.render.renderer3d\"\nrendering_path = 3\n");
     let error = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap_err();
     assert!(matches!(error, RenderConfigError::InvalidCompilerRenderingPath));
 
     let config = AcaciaRendererConfig {
-        asset_type: Some("AcaciaRenderer3DAsset".into()),
+        asset_type: Some("acacia.render.renderer3d".into()),
         rendering_path: Some(3),
         settings: Table::new(),
         features: Vec::new(),
@@ -564,13 +566,17 @@ fn an_unknown_rendering_path_value_is_a_typed_error() {
 
 #[test]
 fn an_unknown_renderer_asset_type_is_a_typed_error() {
-    for asset_type in ["AcaciaRendererXRAsset", "Acacia.Engine.Rendering.AcaciaRendererXRAsset"] {
-        let renderer = table(&format!("type = \"{asset_type}\"\n"));
+    for authored in [
+        "AcaciaRendererXRAsset",
+        "AcaciaRenderer3DAsset",
+        "Game.acacia.render.renderer3d",
+    ] {
+        let renderer = table(&format!("type = \"{authored}\"\n"));
         let error = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap_err();
         let RenderConfigError::UnsupportedRendererAssetType { asset_type } = error else {
             panic!("expected an unsupported asset type, got {error:?}");
         };
-        assert_eq!(asset_type, "AcaciaRendererXRAsset");
+        assert_eq!(asset_type, authored);
     }
 }
 
@@ -593,7 +599,7 @@ fn a_feature_registered_only_through_its_descriptor_compiles_with_its_settings()
             .with_settings(outline),
         |_| Err("compiling constructs nothing".into()),
     );
-    let renderer = table("type = \"AcaciaRenderer2DAsset\"\nfeature_assets = [\"outline\"]");
+    let renderer = table("type = \"acacia.render.renderer2d\"\nfeature_assets = [\"outline\"]");
     let compile = |asset: &'static str| compile_authored_renderer(&renderer, &registry, |_| Ok(table(asset)));
 
     let config = compile("type = \"Game.OutlineFeatureAsset\"\nenabled = false").unwrap();
@@ -621,7 +627,7 @@ fn a_feature_registered_only_through_its_descriptor_compiles_with_its_settings()
         "{error}"
     );
     let error = compile_authored_renderer(
-        &table("type = \"AcaciaRenderer3DAsset\"\nfeature_assets = [\"outline\"]"),
+        &table("type = \"acacia.render.renderer3d\"\nfeature_assets = [\"outline\"]"),
         &registry,
         |_| Ok(table("type = \"OutlineFeatureAsset\"")),
     )
@@ -630,7 +636,7 @@ fn a_feature_registered_only_through_its_descriptor_compiles_with_its_settings()
         matches!(
             error,
             RenderConfigError::IncompatibleFeatureDomain {
-                renderer: "AcaciaRenderer3DAsset",
+                renderer: "acacia.render.renderer3d",
                 ..
             }
         ),
@@ -640,7 +646,7 @@ fn a_feature_registered_only_through_its_descriptor_compiles_with_its_settings()
 
 #[test]
 fn a_renderer_without_its_kinds_settings_schema_takes_no_renderer_settings() {
-    let renderer = table("type = \"AcaciaRenderer2DAsset\"\nisometric_angle = 30.0");
+    let renderer = table("type = \"acacia.render.renderer2d\"\nisometric_angle = 30.0");
     let error =
         compile_authored_renderer(&renderer, &RenderFeatureConstructorRegistry::new(), |_| unreachable!()).unwrap_err();
     assert!(
@@ -649,7 +655,7 @@ fn a_renderer_without_its_kinds_settings_schema_takes_no_renderer_settings() {
     );
 
     let config = compile_authored_renderer(
-        &table("type = \"AcaciaRenderer2DAsset\""),
+        &table("type = \"acacia.render.renderer2d\""),
         &RenderFeatureConstructorRegistry::new(),
         |_| unreachable!(),
     )
@@ -659,7 +665,7 @@ fn a_renderer_without_its_kinds_settings_schema_takes_no_renderer_settings() {
 
 #[test]
 fn compiles_and_deduplicates_drawn_pass_tags_for_both_dimensions() {
-    for asset_type in ["AcaciaRenderer2DAsset", "AcaciaRenderer3DAsset"] {
+    for asset_type in ["acacia.render.renderer2d", "acacia.render.renderer3d"] {
         let renderer = table(&format!(
             "type = \"{asset_type}\"\ndrawn_pass_tags = [\"outline\", \"  cel  \", \"outline\"]\n"
         ));
@@ -676,19 +682,19 @@ fn compiles_and_deduplicates_drawn_pass_tags_for_both_dimensions() {
 
 #[test]
 fn rejects_invalid_drawn_pass_tags_fields_and_values() {
-    let not_array = table("type = \"AcaciaRenderer3DAsset\"\ndrawn_pass_tags = \"outline\"\n");
+    let not_array = table("type = \"acacia.render.renderer3d\"\ndrawn_pass_tags = \"outline\"\n");
     assert!(matches!(
         compile_authored_renderer(&not_array, &registry(), |_| unreachable!()).unwrap_err(),
         RenderConfigError::InvalidDrawnPassTagsField
     ));
 
-    let non_string = table("type = \"AcaciaRenderer3DAsset\"\ndrawn_pass_tags = [123]\n");
+    let non_string = table("type = \"acacia.render.renderer3d\"\ndrawn_pass_tags = [123]\n");
     assert!(matches!(
         compile_authored_renderer(&non_string, &registry(), |_| unreachable!()).unwrap_err(),
         RenderConfigError::InvalidDrawnPassTag { index: 0 }
     ));
 
-    let blank = table("type = \"AcaciaRenderer3DAsset\"\ndrawn_pass_tags = [\"outline\", \"  \"]\n");
+    let blank = table("type = \"acacia.render.renderer3d\"\ndrawn_pass_tags = [\"outline\", \"  \"]\n");
     assert!(matches!(
         compile_authored_renderer(&blank, &registry(), |_| unreachable!()).unwrap_err(),
         RenderConfigError::EmptyDrawnPassTag { index: 1 }

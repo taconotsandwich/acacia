@@ -174,24 +174,33 @@ fn a_browser_build_compiles_its_test_api_for_the_browser() {
     context.use_test_host(TestBuildHost::Player);
     context.engine_source_root = crate::build::tests::fake_engine_snapshot(&dir.path().join("tree"));
     context.engine_output_root = dir.path().join("cache/engine/snapshot");
-    context.managed_tool_source = ManagedToolSource::Checkout;
+    let native = dir.path().join("lib/dotnet");
+    std::fs::create_dir_all(&native).unwrap();
+    std::fs::write(native.join("Acacia.Testing.dll"), b"NativeOnlyMarker").unwrap();
     let settings = browser_engine_settings("");
 
     let engine_dll = crate::build::web_managed::build_browser_engine_dll(&context, "Debug").unwrap();
-    let assemblies = prepare_test_assemblies(&context, &engine_dll, &settings).unwrap();
+    for source in [
+        ManagedToolSource::Checkout,
+        ManagedToolSource::Install(native.clone()),
+        ManagedToolSource::EngineDir(native),
+    ] {
+        context.managed_tool_source = source;
+        let assemblies = prepare_test_assemblies(&context, &engine_dll, &settings).unwrap();
 
-    let library = std::fs::read(&assemblies.testing_dll).unwrap();
-    let holds = |name: &str| library.windows(name.len()).any(|bytes| bytes == name.as_bytes());
-    assert!(holds("TestingMarker"));
-    assert!(
-        holds("ScriptHarness") && holds("UnsupportedOSPlatformAttribute"),
-        "the browser test API lost the harness type a test names, or its mark"
-    );
-    assert!(
-        !holds("NativeOnlyMarker"),
-        "the test API was compiled for a native player"
-    );
-    assert_eq!(assemblies.editor_dll, None);
+        let library = std::fs::read(&assemblies.testing_dll).unwrap();
+        let holds = |name: &str| library.windows(name.len()).any(|bytes| bytes == name.as_bytes());
+        assert!(holds("TestingMarker"));
+        assert!(
+            holds("ScriptHarness") && holds("UnsupportedOSPlatformAttribute"),
+            "the browser test API lost the harness type a test names, or its mark"
+        );
+        assert!(
+            !holds("NativeOnlyMarker"),
+            "the test API was compiled for a native player"
+        );
+        assert_eq!(assemblies.editor_dll, None);
+    }
     assert!(
         !game_engine_settings("")
             .output_root(&context.engine_output_root)

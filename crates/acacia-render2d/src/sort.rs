@@ -298,7 +298,7 @@ pub fn sprite_sort_key(
 /// upscale filter.
 pub(crate) fn renderer_settings_schema() -> SettingSchema {
     SettingSchema::new(
-        "AcaciaRenderer2DAsset".to_owned(),
+        "acacia.render.renderer2d".to_owned(),
         vec![
             f32_field("isometric_angle", 45.0, Some(0.0), Some(90.0)),
             f32_field(

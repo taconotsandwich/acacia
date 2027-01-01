@@ -221,7 +221,9 @@ pub(crate) fn dispatch_lifecycle_controls(view: &PacketView<'_>) -> WireResult<(
             | ScriptDispatchControl::InputFixedStep
             | ScriptDispatchControl::DispatchUIEvent
             | ScriptDispatchControl::ReleaseGCHandles
-            | ScriptDispatchControl::InputProviders => None,
+            | ScriptDispatchControl::InputProviders
+            | ScriptDispatchControl::FixedUpdateWaits
+            | ScriptDispatchControl::EndOfFrameWaits => None,
         };
         let Some(hook) = hook else {
             continue;

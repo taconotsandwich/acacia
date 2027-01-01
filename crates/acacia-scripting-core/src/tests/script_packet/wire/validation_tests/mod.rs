@@ -97,6 +97,8 @@ fn all_status_opcode_encoding_and_flag_values_are_frozen() {
     assert_eq!(u16::from(ScriptDispatchControl::ApplicationSuspended), 22);
     assert_eq!(u16::from(ScriptDispatchControl::ApplicationResumed), 23);
     assert_eq!(u16::from(ScriptDispatchControl::LowMemory), 24);
+    assert_eq!(u16::from(ScriptDispatchControl::FixedUpdateWaits), 25);
+    assert_eq!(u16::from(ScriptDispatchControl::EndOfFrameWaits), 26);
     assert_eq!(PACKET_KNOWN_FLAGS, 0x000f);
 }
 

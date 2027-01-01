@@ -27,7 +27,7 @@ Package: `acacia-physics3d`. Zone: runtime.
 | `resources` | `PhysicsWorld3D`, `PhysicsSettings3D`, `ForceBuffer3D`, `PhysicsParentTransformCache3D`, `PhysicsDebugConfig` and `DebugDrawBuffer`, `register_physics_3d_inspection` |
 | `systems` | cleanup, sync, step, joints, writeback, publish, character, debug draw |
 | `engine` | Pure `check_*` and infallible `apply_*` write helpers for `Rigidbody3D`, what an unbuilt body reads as its mass and center of mass, field-offset probes, the `CollisionEvent3D` backend constructor, and `resolve_query_filter_3d`, the `QueryTriggerMode3D::UseGlobal` rule |
-| `node_descriptors` | `register_rigidbody_descriptor_3d`, `register_collider_descriptor_3d`, `register_character_controller_descriptor_3d` |
+| `node_descriptors` | `register_rigidbody_descriptor_3d`, `register_collider_descriptor_3d`, `register_joint_descriptor_3d`, `register_character_controller_descriptor_3d` |
 | `script_world` (`native-scripts`) | `Physics3D`, the Rust script twin of the C# `Physics3D` statics: gravity, debug drawing and the scene queries, reached through `ScriptCtx` resources |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
@@ -145,6 +145,6 @@ Package: `acacia-physics3d`. Zone: runtime.
 ## Entry points
 
 - The public systems, scheduled by `PhysicsPlugin3D` in `acacia-physics3d-rapier`.
-- The three descriptor functions listed under Layout, for a node component registry.
+- The four descriptor functions listed under Layout, for a node component registry.
 - `script`: opt-in script surface re-exporting 3D physics components, events, `ContactPoint3D`, `PhysicsLayerMask`,
   queries and debug flags, and with `native-scripts` `Physics3D`, `RigidbodyError` and `CharacterControllerError`.

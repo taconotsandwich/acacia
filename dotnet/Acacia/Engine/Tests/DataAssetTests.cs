@@ -38,7 +38,7 @@ public partial class DataAssetTests
     {
         DataBridge.ClearCache();
         var id = AssetId.New();
-        var toml = "type = \"InputSettingsAsset\"\nlog_capacity = 44";
+        var toml = "type = \"acacia.input.inputsettings\"\nlog_capacity = 44";
         Assert.Equal(0, DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
 
         using var handle = Assets.Load(AssetRef<InputSettingsAsset>.From(id));
@@ -290,7 +290,7 @@ public partial class DataAssetTests
         DataBridge.ClearCache();
         var id = AssetId.New();
         var toml =
-            "type = \"InputActionMapAsset\"\n"
+            "type = \"acacia.input.inputactionmap\"\n"
             + "[maps.Gameplay.actions.Move]\n"
             + "type = \"Vector2\"\n"
             + "[[maps.Gameplay.actions.Move.bindings]]\n"
@@ -390,7 +390,7 @@ public partial class DataAssetTests
     {
         byte[] fixture = SerializationFixtures.AssertBytes(
             "aval/tree/settings_unknown_key.aval",
-            TestDataPayload.Encode("type = \"InputSettingsAsset\"\nlog_capacity = 44\nnative_only = true\n")
+            TestDataPayload.Encode("type = \"acacia.input.inputsettings\"\nlog_capacity = 44\nnative_only = true\n")
         );
 
         DataBridge.ClearCache();

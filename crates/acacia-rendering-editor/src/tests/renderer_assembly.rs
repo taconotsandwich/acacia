@@ -38,7 +38,7 @@ fn features(pipeline: &AcaciaRenderer) -> Vec<(&'static str, bool)> {
 
 fn renderer(name: &str, overlay: bool) -> acacia_loader::BakedRenderer {
     let config = acacia_render::config::AcaciaRendererConfig {
-        asset_type: Some("AcaciaRenderer3DAsset".into()),
+        asset_type: Some("acacia.render.renderer3d".into()),
         rendering_path: None,
         settings: Default::default(),
         features: vec![acacia_render::AcaciaRenderFeatureConfig {

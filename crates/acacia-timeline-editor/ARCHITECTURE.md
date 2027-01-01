@@ -10,7 +10,7 @@ Package: `acacia-timeline`. Zone: tooling.
 ## Responsibilities
 
 - Creates (in one undo step) and edits timeline assets: `.acaciadata` documents with the
-  `TimelineAsset` type header and schema `acacia.timeline`, the shape
+  `acacia.timeline.timeline` type header and schema `acacia.timeline`, the shape
   the C# `TimelineTomlLoader` reads, across the supported built-in
   track set (`Transform3D*`, `Transform2D*`, `AnimationOverride`,
   `Activation`, `Audio`, `MethodCall`, `Control`, `NestedTimeline`,

@@ -246,6 +246,9 @@ public static class ComponentTypes
     public const string CharacterController3DKey = "acacia.physics3d.CharacterController3D";
     public static ComponentTypeRef CharacterController3D => new(CharacterController3DKey, "CharacterController3D");
 
+    public const string Joint3DKey = "acacia.physics3d.Joint3D";
+    public static ComponentTypeRef Joint3D => new(Joint3DKey, "Joint3D");
+
     public const string Rigidbody2DKey = "acacia.physics2d.Rigidbody2D";
     public static ComponentTypeRef Rigidbody2D => new(Rigidbody2DKey, "Rigidbody2D");
 
@@ -254,6 +257,9 @@ public static class ComponentTypes
 
     public const string CharacterController2DKey = "acacia.physics2d.CharacterController2D";
     public static ComponentTypeRef CharacterController2D => new(CharacterController2DKey, "CharacterController2D");
+
+    public const string Joint2DKey = "acacia.physics2d.Joint2D";
+    public static ComponentTypeRef Joint2D => new(Joint2DKey, "Joint2D");
 
     public const string PointLight2DKey = "acacia.render2d.PointLight2D";
     public static ComponentTypeRef PointLight2D => new(PointLight2DKey, "PointLight2D");

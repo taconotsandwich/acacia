@@ -22,7 +22,7 @@ fn changed_scene_or_invalid_profile_is_rejected_without_publication() {
     let input = Input::saved(&session).unwrap();
     std::fs::write(
         project.path().join("assets/profile.acaciadata"),
-        "type = \"LightingBakeProfileAsset\"\nsamples = 0\n",
+        "type = \"acacia.light3d.lightingbakeprofile\"\nsamples = 0\n",
     )
     .unwrap();
     assert!(input.profile(Some("assets/profile.acaciadata")).is_err());

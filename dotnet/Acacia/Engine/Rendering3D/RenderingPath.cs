@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Rendering3D;
 
-/// <summary>Rendering path used by an <see cref="AcaciaRenderer3DAsset"/>.</summary>
+/// <summary>Rendering path used by an <see cref="acacia.render.renderer3d"/>.</summary>
 public enum RenderingPath
 {
     Forward = 0,

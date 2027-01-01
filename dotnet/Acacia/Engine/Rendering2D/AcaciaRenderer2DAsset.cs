@@ -5,8 +5,12 @@ using Acacia.Engine.Serialization;
 namespace Acacia.Engine.Rendering2D;
 
 [NoRustTwin("Authoring 2D renderer asset; Rust cameras select renderers by AssetId.")]
+[AssetCatalogType(CatalogKey)]
 public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
 {
+    /// <summary>The <c>type</c> value of its <c>.acaciadata</c> documents.</summary>
+    internal const string CatalogKey = "acacia.render.renderer2d";
+
     [SerializeField]
     [Group("Renderer")]
     [InspectorName("Isometric Angle")]
@@ -71,7 +75,7 @@ public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
         set => _upscaleFilter = value;
     }
 
-    protected override string RendererAssetTypeName => nameof(AcaciaRenderer2DAsset);
+    protected override string RendererAssetTypeName => CatalogKey;
     protected override bool IsRenderer2D => true;
     internal override IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds =>
         new[] { AcaciaRenderFeatureIds.Sprites, AcaciaRenderFeatureIds.Composite };
@@ -148,7 +152,7 @@ public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
         var renderer = new AcaciaRenderer2DAsset();
         var config = new Dictionary<string, object>(StringComparer.Ordinal)
         {
-            ["type"] = nameof(AcaciaRenderer2DAsset),
+            ["type"] = CatalogKey,
             ["settings"] = RendererSettings(
                 renderer.IsometricAngle,
                 renderer.PixelsPerUnit,

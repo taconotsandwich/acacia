@@ -546,3 +546,35 @@ fn a_waker_set_on_a_watcher_with_a_waiting_batch_is_woken_for_it() {
         .expect("no wake for the batch that waited when the waker was set");
     assert!(!watcher.drain().is_empty());
 }
+
+#[test]
+fn reading_watched_files_hands_nothing_over() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().canonicalize().unwrap();
+    let read = root.join("read.txt");
+    std::fs::write(&read, b"content").unwrap();
+    let mut watcher = EventWatcher::new(Duration::from_millis(40)).unwrap();
+    watcher.watch(&root, notify::RecursiveMode::Recursive).unwrap();
+    let (waker, wakes) = told();
+    watcher.set_waker(waker);
+
+    assert_eq!(std::fs::read_dir(&root).unwrap().count(), 1);
+    assert_eq!(std::fs::read(&read).unwrap(), b"content");
+    let written = root.join("written.txt");
+    std::fs::write(&written, b"content").unwrap();
+
+    let mut found = false;
+    while !found {
+        wakes
+            .recv_timeout(Duration::from_secs(5))
+            .expect("no wake for the written file");
+        for event in watcher
+            .drain()
+            .into_iter()
+            .flat_map(|batch| batch.expect("native watcher failed"))
+        {
+            assert!(!matches!(event.kind, EventKind::Access(_)), "{event:?}");
+            found |= event.paths.contains(&written);
+        }
+    }
+}

@@ -13,7 +13,7 @@ fn cached_input_assets_are_revalidated_after_only_project_schemes_change() {
         std::fs::write(root.join("input-validation.acaprj"), format!("[project]\n[engine.packages]\nenabled=[\"acacia-input\"]\n{grouping}")).unwrap();
         let table: acacia_binary::Table = toml::from_str(
             r#"
-type = "InputActionMapAsset"
+type = "acacia.input.inputactionmap"
 [maps.Gameplay.actions.Jump]
 type = "Button"
 [[maps.Gameplay.actions.Jump.bindings]]
@@ -30,14 +30,14 @@ path = "Keyboard/Space"
                 primary_asset_id: id,
                 asset_id: id,
                 subasset: None,
-                type_name: "InputActionMapAsset",
+                type_name: "acacia.input.inputactionmap",
                 dependencies: &[],
                 references: &[],
             },
             "controls.bin",
             &payload,
         );
-        write_project_registry(root, &format!("schema = {FIXTURE_REGISTRY_SCHEMA}\n[[assets]]\nid=\"{id}\"\npath=\"assets/controls.acaciadata\"\nkey=\"project://assets/controls.acaciadata\"\ntype_name=\"InputActionMapAsset\"\n[assets.importer]\nimporter_id=\"acaciadata\"\n[assets.importer.settings]\n"));
+        write_project_registry(root, &format!("schema = {FIXTURE_REGISTRY_SCHEMA}\n[[assets]]\nid=\"{id}\"\npath=\"assets/controls.acaciadata\"\nkey=\"project://assets/controls.acaciadata\"\ntype_name=\"acacia.input.inputactionmap\"\n[assets.importer]\nimporter_id=\"acaciadata\"\n[assets.importer.settings]\n"));
         write_settings_file(
             root,
             "settings/project/input.acaciadata",
@@ -101,7 +101,7 @@ fn stale_staged_input_schemes_are_ignored_when_the_current_build_excludes_input_
     write_manifest("[\"acacia-input\"]");
     let table: acacia_binary::Table = toml::from_str(
         r#"
-type = "InputActionMapAsset"
+type = "acacia.input.inputactionmap"
 [maps.Gameplay.actions.Jump]
 type = "Button"
 [[maps.Gameplay.actions.Jump.bindings]]
@@ -118,14 +118,14 @@ path = "Keyboard/Space"
             primary_asset_id: id,
             asset_id: id,
             subasset: None,
-            type_name: "InputActionMapAsset",
+            type_name: "acacia.input.inputactionmap",
             dependencies: &[],
             references: &[],
         },
         "controls.bin",
         &payload,
     );
-    write_project_registry(root, &format!("schema = {FIXTURE_REGISTRY_SCHEMA}\n[[assets]]\nid=\"{id}\"\npath=\"assets/controls.acaciadata\"\nkey=\"project://assets/controls.acaciadata\"\ntype_name=\"InputActionMapAsset\"\n[assets.importer]\nimporter_id=\"acaciadata\"\n[assets.importer.settings]\n"));
+    write_project_registry(root, &format!("schema = {FIXTURE_REGISTRY_SCHEMA}\n[[assets]]\nid=\"{id}\"\npath=\"assets/controls.acaciadata\"\nkey=\"project://assets/controls.acaciadata\"\ntype_name=\"acacia.input.inputactionmap\"\n[assets.importer]\nimporter_id=\"acaciadata\"\n[assets.importer.settings]\n"));
     write_settings_file(
         root,
         "settings/project/input.acaciadata",
@@ -213,7 +213,7 @@ fn a_bad_input_map_fails_the_project_data_stage_before_scripts_compile() {
         .unwrap();
         let table: acacia_binary::Table = toml::from_str(
             r#"
-type = "InputActionMapAsset"
+type = "acacia.input.inputactionmap"
 [maps.Gameplay.actions.Jump]
 type = "Button"
 [[maps.Gameplay.actions.Jump.bindings]]
@@ -230,7 +230,7 @@ path = "Keyboard/Space"
                 primary_asset_id: id,
                 asset_id: id,
                 subasset: None,
-                type_name: "InputActionMapAsset",
+                type_name: "acacia.input.inputactionmap",
                 dependencies: &[],
                 references: &[],
             },
@@ -239,7 +239,7 @@ path = "Keyboard/Space"
         );
         let registry = format!(
             "schema = {FIXTURE_REGISTRY_SCHEMA}\n[[assets]]\nid=\"{id}\"\npath=\"assets/controls.acaciadata\"\n\
-             key=\"project://assets/controls.acaciadata\"\ntype_name=\"InputActionMapAsset\"\n\
+             key=\"project://assets/controls.acaciadata\"\ntype_name=\"acacia.input.inputactionmap\"\n\
              [assets.importer]\nimporter_id=\"acaciadata\"\n[assets.importer.settings]\n"
         );
         write_project_registry(root, &registry);

@@ -221,7 +221,9 @@ fn mock_dispatch_controls(view: &PacketView<'_>) -> WireResult<()> {
             | ScriptDispatchControl::InputFixedStep
             | ScriptDispatchControl::DispatchUIEvent
             | ScriptDispatchControl::ReleaseGCHandles
-            | ScriptDispatchControl::InputProviders => {}
+            | ScriptDispatchControl::InputProviders
+            | ScriptDispatchControl::FixedUpdateWaits
+            | ScriptDispatchControl::EndOfFrameWaits => {}
             ScriptDispatchControl::BindAttachment => {
                 view.records::<DispatchAttachmentEntry>(
                     control.entries_offset,

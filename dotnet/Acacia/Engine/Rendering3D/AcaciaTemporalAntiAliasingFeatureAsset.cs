@@ -9,6 +9,7 @@ namespace Acacia.Engine.Rendering3D;
 /// camera and of each object.
 /// </summary>
 [NoRustTwin("Authoring 3D render feature asset; Rust runtime pipeline features stay engine-only outside script.")]
+[AssetCatalogType("acacia.render3d.temporalantialiasingfeature")]
 public sealed class AcaciaTemporalAntiAliasingFeatureAsset : AcaciaRenderFeature3DAsset
 {
     [SerializeField]

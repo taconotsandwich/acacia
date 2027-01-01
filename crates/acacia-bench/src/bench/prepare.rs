@@ -402,6 +402,8 @@ fn build_target(
             environment,
         });
     }
+    super::provenance::record_kept_test_programs(&mut fingerprint, &available, &programs)?;
+    let key = cache::key(&source, selection, &fingerprint, &availability)?;
     let artifact = Artifact {
         id,
         directory: directory.clone(),

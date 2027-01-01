@@ -57,7 +57,7 @@ fn mixer_category() -> SettingsCategory {
             ],
         }],
     };
-    SettingsCategory::new("audio_mixer", "Audio Mixer", schema).with_type_name("AudioMixerSettingsAsset")
+    SettingsCategory::new("audio_mixer", "Audio Mixer", schema).with_type_name("acacia.audio.audiomixersettings")
 }
 
 fn with_mixer_schema(session: &mut EditorSession) {
@@ -227,7 +227,7 @@ fn project_settings_inspector_shows_and_edits_mixer_effects() {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(
         &path,
-        "type = \"AudioMixerSettingsAsset\"\n\n\
+        "type = \"acacia.audio.audiomixersettings\"\n\n\
          [master]\nvolume_db = -3.0\n\
          [[master.effects]]\ntype = \"Gain\"\ngain_db = -6.0\n\n\
          [[buses]]\nname = \"Music\"\nid = 1\n\

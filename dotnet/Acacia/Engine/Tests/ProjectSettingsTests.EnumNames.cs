@@ -17,7 +17,7 @@ public partial class ProjectSettingsTests
         DataBridge.ClearCache();
         LoadDataAsset(
             "settings://player",
-            "type = \"PlayerSettingsAsset\"\n"
+            "type = \"acacia.app.playersettings\"\n"
                 + "fullscreen_mode = \"borderless\"\n"
                 + "frame_update_mode = \"on_demand\"\n"
                 + "frame_render_mode = \"on_demand\"\n"
@@ -43,7 +43,10 @@ public partial class ProjectSettingsTests
     public void PhysicsSettings_LoadTheSimulationModeByEitherNameOrValue(string value)
     {
         DataBridge.ClearCache();
-        LoadDataAsset("settings://physics2d", $"type = \"PhysicsSettings2DAsset\"\nsimulation_mode = {value}");
+        LoadDataAsset(
+            "settings://physics2d",
+            $"type = \"acacia.physics2d.physicssettings2d\"\nsimulation_mode = {value}"
+        );
 
         Assert.Equal(SimulationMode2D.Script, ProjectSettings.Get<PhysicsSettings2DAsset>().SimulationMode);
     }
@@ -55,7 +58,9 @@ public partial class ProjectSettingsTests
     public void PhysicsSettings_RejectUnknownSimulationModeNames(string value)
     {
         DataBridge.ClearCache();
-        var payload = TestDataPayload.Encode($"type = \"PhysicsSettings2DAsset\"\nsimulation_mode = {value}");
+        var payload = TestDataPayload.Encode(
+            $"type = \"acacia.physics2d.physicssettings2d\"\nsimulation_mode = {value}"
+        );
 
         TreeValueException error = Assert.Throws<TreeValueException>(() =>
             DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics2d"), payload)
@@ -67,7 +72,7 @@ public partial class ProjectSettingsTests
     public void PhysicsSettings_RejectSimulationModeValuesOutsideTheEnumStorage()
     {
         DataBridge.ClearCache();
-        var payload = TestDataPayload.Encode("type = \"PhysicsSettings2DAsset\"\nsimulation_mode = 300");
+        var payload = TestDataPayload.Encode("type = \"acacia.physics2d.physicssettings2d\"\nsimulation_mode = 300");
 
         Assert.Equal(
             "simulation_mode: 300 is not a declared SimulationMode2D value.",
@@ -86,7 +91,7 @@ public partial class ProjectSettingsTests
         var settingsTypes = typeof(ProjectSettings)
             .Assembly.GetTypes()
             .Where(type => type.GetCustomAttribute<ProjectSettingsAttribute>() != null)
-            .ToDictionary(type => type.Name, StringComparer.Ordinal);
+            .ToDictionary(type => type.GetCustomAttribute<AssetCatalogTypeAttribute>()!.Key, StringComparer.Ordinal);
         var loaded = new List<string>();
 
         foreach (string path in Directory.GetFiles(scaffold, "*.toml").Order(StringComparer.Ordinal))
@@ -108,9 +113,9 @@ public partial class ProjectSettingsTests
             loaded.Add(typeName);
         }
 
-        Assert.Contains("PlayerSettingsAsset", loaded);
-        Assert.Contains("PhysicsSettings3DAsset", loaded);
-        Assert.Contains("PhysicsSettings2DAsset", loaded);
+        Assert.Contains("acacia.app.playersettings", loaded);
+        Assert.Contains("acacia.physics3d.physicssettings3d", loaded);
+        Assert.Contains("acacia.physics2d.physicssettings2d", loaded);
     }
 
     [Theory]

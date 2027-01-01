@@ -448,7 +448,7 @@ fn runtime_settings_stage_sort_layers_for_rendering_client_only() {
     write_settings_file(
         project_dir,
         "settings/project/sort_layers.acaciadata",
-        "type = \"SortLayerSettingsAsset\"\nlayers = [\"Default\", \"Foreground\", \"UI\"]\n",
+        "type = \"acacia.render.sortlayersettings\"\nlayers = [\"Default\", \"Foreground\", \"UI\"]\n",
     );
 
     let client = BuildContext::new(

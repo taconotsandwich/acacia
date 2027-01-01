@@ -135,6 +135,8 @@ pub fn authoring_components() -> AuthoringComponents {
         acacia_render3d::node_descriptors::register_skinned_mesh_renderer_descriptor(registry);
         acacia_render3d::node_descriptors::register_billboard_renderer_descriptor(registry);
         acacia_render3d::node_descriptors::register_decal_descriptor(registry);
+        acacia_line::node_descriptors::register_line_renderer_descriptor(registry);
+        acacia_line::node_descriptors::register_trail_renderer_descriptor(registry);
         let mut light_app = acacia_app::App::new();
         light_app.world.insert_resource(std::mem::take(registry));
         light_app.add_plugin(acacia_light3d::LightPlugin3D);
@@ -225,12 +227,14 @@ pub fn authoring_components() -> AuthoringComponents {
         acacia_physics3d::register_collider_descriptor_3d(registry);
         acacia_physics3d::register_rigidbody_descriptor_3d(registry);
         acacia_physics3d::register_character_controller_descriptor_3d(registry);
+        acacia_physics3d::register_joint_descriptor_3d(registry);
     });
 
     #[cfg(feature = "acacia-physics2d")]
     register_owned(&mut registry, &mut owners, &["acacia-physics2d"], |registry| {
         acacia_physics2d::register_rigidbody_descriptor_2d(registry);
         acacia_physics2d::register_character_controller_descriptor_2d(registry);
+        acacia_physics2d::register_joint_descriptor_2d(registry);
         acacia_physics2d::register_collider_descriptor_2d(registry);
     });
 

@@ -73,7 +73,7 @@ impl Default for RenderLayerSettings {
 impl Resource for RenderLayerSettings {}
 impl SettingsProvider for RenderLayerSettings {
     const KEY: &'static str = "render_layers";
-    const TYPE_NAME: Option<&'static str> = Some("RenderLayerSettingsAsset");
+    const TYPE_NAME: Option<&'static str> = Some("acacia.app.renderlayersettings");
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         Ok(Self {
             layer_names: layer_names(table)?,
@@ -167,7 +167,7 @@ impl Default for CollisionSettings {
 impl Resource for CollisionSettings {}
 impl SettingsProvider for CollisionSettings {
     const KEY: &'static str = "collision";
-    const TYPE_NAME: Option<&'static str> = Some("CollisionSettingsAsset");
+    const TYPE_NAME: Option<&'static str> = Some("acacia.app.collisionsettings");
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         let mut presets = BTreeMap::new();
         if let Some(value) = table.get("presets") {

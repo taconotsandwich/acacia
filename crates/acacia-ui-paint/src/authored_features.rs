@@ -25,13 +25,13 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     let described = |feature: &dyn acacia_render::engine::NativeRenderFeature, asset_type| {
         RenderFeatureDescriptor::from_feature(feature, asset_type)
     };
-    let overlay = described(&AcaciaUIOverlayFeature, "AcaciaUIOverlayFeatureAsset");
+    let overlay = described(&AcaciaUIOverlayFeature, "acacia.uipaint.uioverlayfeature");
     registry.register(overlay, |context| match context {
         CameraSourceKind::Camera3D => Ok(Box::new(AcaciaUIOverlayFeature)),
         CameraSourceKind::Camera2D => Ok(Box::new(AcaciaUIOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT))),
         kind => Err(unsupported_kind("acacia::ui_overlay", kind)),
     });
-    let screen_camera = described(&AcaciaUIScreenCameraFeature, "AcaciaUIScreenCameraFeatureAsset");
+    let screen_camera = described(&AcaciaUIScreenCameraFeature, "acacia.uipaint.uiscreencamerafeature");
     registry.register(screen_camera, |context| match context {
         CameraSourceKind::Camera3D => Ok(Box::new(AcaciaUIScreenCameraFeature)),
         CameraSourceKind::Camera2D => Ok(Box::new(AcaciaUIScreenCameraTargetFeature::new("ldr", false))),
@@ -39,7 +39,7 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     });
     let world_space = described(
         &AcaciaUIWorldSpaceFeature::new("ldr", true),
-        "AcaciaUIWorldSpaceFeatureAsset",
+        "acacia.uipaint.uiworldspacefeature",
     );
     registry.register(world_space, |context| {
         Ok(Box::new(AcaciaUIWorldSpaceFeature::new(

@@ -81,14 +81,14 @@ public class BinaryValueReaderTests
         // ordinary data and must survive.
         byte[] binary = Aval.Document(a =>
             a.Table(
-                ("type", v => v.Str("InputActionMapAsset")),
+                ("type", v => v.Str("acacia.input.inputactionmap")),
                 ("Move", v => v.Table(("type", t => t.Str("Vector2")), ("scale", s => s.Real(2.0))))
             )
         );
 
         var (typeName, fields) = BinaryValueReader.Parse(binary);
 
-        Assert.Equal("InputActionMapAsset", typeName);
+        Assert.Equal("acacia.input.inputactionmap", typeName);
         var move = Assert.IsType<Dictionary<string, object>>(fields["Move"]);
         Assert.Equal("Vector2", move["type"]);
         Assert.Equal(2.0, Assert.IsType<double>(move["scale"]));

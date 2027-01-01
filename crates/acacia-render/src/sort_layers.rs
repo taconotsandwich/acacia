@@ -161,7 +161,7 @@ fn validate_layers(layers: &[String]) -> Result<(), SettingsError> {
 
 impl SettingsProvider for SortLayerSettings {
     const KEY: &'static str = "sort_layers";
-    const TYPE_NAME: Option<&'static str> = Some("SortLayerSettingsAsset");
+    const TYPE_NAME: Option<&'static str> = Some("acacia.render.sortlayersettings");
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         let layers = match table.get("layers") {

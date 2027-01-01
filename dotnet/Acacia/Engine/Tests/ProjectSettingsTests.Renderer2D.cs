@@ -108,10 +108,10 @@ public partial class ProjectSettingsTests
         DataBridge.ClearCache();
         string[] featureTypes =
         {
-            "AcaciaSpritesFeatureAsset",
-            "AcaciaUIWorldSpaceFeatureAsset",
-            "AcaciaCompositeFeatureAsset",
-            "AcaciaUIOverlayFeatureAsset",
+            "acacia.render2d.spritesfeature",
+            "acacia.uipaint.uiworldspacefeature",
+            "acacia.post.compositefeature",
+            "acacia.uipaint.uioverlayfeature",
         };
         var featureIds = new string[featureTypes.Length];
         for (int i = 0; i < featureTypes.Length; i++)

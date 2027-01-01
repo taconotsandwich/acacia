@@ -3,6 +3,7 @@
 //! all read it, so a field the runtime does not read cannot be authored.
 
 use acacia_editor::project::CurveValueKind;
+use acacia_import::TIMELINE_ASSET_TYPE;
 
 use super::descriptor::timeline_track_is_registered;
 
@@ -109,7 +110,7 @@ pub(super) fn format_retired_track_diagnostic(asset_label: &str, tracks: &[Retir
             }
         })
         .collect();
-    Some(format!("TimelineAsset {asset_label}: {}", parts.join("; ")))
+    Some(format!("{TIMELINE_ASSET_TYPE} {asset_label}: {}", parts.join("; ")))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

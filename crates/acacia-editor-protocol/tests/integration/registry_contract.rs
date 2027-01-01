@@ -256,6 +256,7 @@ fn every_route_is_marked_for_agents_but_the_undo_scopes_package_publish_and_focu
             api::LAUNCHER_FOCUS,
             api::EDITOR_SESSION_UNDO_BEGIN_OPERATION_SCOPE,
             api::EDITOR_SESSION_UNDO_END_OPERATION_SCOPE,
+            api::EDITOR_SESSION_UNDO_ABORT_OPERATION_SCOPE,
             api::EDITOR_WINDOW_UI_SET_ELEMENT_IMAGE,
             api::PROJECT_PACKAGES_PUBLISH,
         ]

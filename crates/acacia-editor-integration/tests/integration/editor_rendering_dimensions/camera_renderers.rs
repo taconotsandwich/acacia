@@ -33,9 +33,9 @@ fn camera_renderer_defaults_are_displayed_without_writing_the_reference() {
         state.set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
         state.set_assets(vec![
             AssetEntry::new(&project_id, "Project Renderer", "Data", "assets/project.acaciadata")
-                .with_data_type_name(format!("AcaciaRenderer{family}Asset")),
+                .with_data_type_name(format!("acacia.render.renderer{}", family.to_lowercase())),
             AssetEntry::new(&camera_id, "Camera Renderer", "Data", "assets/camera.acaciadata")
-                .with_data_type_name(format!("AcaciaRenderer{family}Asset")),
+                .with_data_type_name(format!("acacia.render.renderer{}", family.to_lowercase())),
         ]);
         let mut node = Node::new_with_dimension("camera", "Camera", dimension);
         node.components
@@ -52,7 +52,7 @@ fn camera_renderer_defaults_are_displayed_without_writing_the_reference() {
         assert_eq!(session.snapshot().nodes, before.nodes);
 
         std::fs::write(settings.join("render_pipeline.acaciadata"), format!(
-            "type = \"AcaciaRenderPipelineAsset\"\ndefault_camera2d_renderer = \"{project_id}\"\ndefault_camera3d_renderer = \"{project_id}\"\n"
+            "type = \"acacia.render.renderpipeline\"\ndefault_camera2d_renderer = \"{project_id}\"\ndefault_camera3d_renderer = \"{project_id}\"\n"
         )).unwrap();
         let default = renderer_row(&session);
         assert_eq!(default.value, "Default (project: Project Renderer)");

@@ -86,8 +86,8 @@ impl crate::engine::NativeRenderFeature for ConfigurableFeature {
 
 fn renderer_bytes(kind: CameraSourceKind, features: Vec<AcaciaRenderFeatureConfig>) -> Vec<u8> {
     let asset_type = match kind {
-        CameraSourceKind::Camera2D => "AcaciaRenderer2DAsset",
-        _ => "AcaciaRenderer3DAsset",
+        CameraSourceKind::Camera2D => "acacia.render.renderer2d",
+        _ => "acacia.render.renderer3d",
     };
     AcaciaRendererConfig {
         asset_type: Some(asset_type.to_owned()),
@@ -162,7 +162,7 @@ fn setup_world() -> (World, RendererManifest, AssetId, AssetId, Arc<GainState>) 
     registry.register_renderer_settings(
         CameraSourceKind::Camera3D,
         SettingSchema {
-            type_name: "AcaciaRenderer3DAsset".to_owned(),
+            type_name: "acacia.render.renderer3d".to_owned(),
             fields: vec![f32_field("exposure_bias", 0.0, Some(-8.0), Some(8.0))],
         },
     );
@@ -383,6 +383,6 @@ fn setting_schema_returns_feature_and_renderer_schemas() {
     assert_eq!(feature_schema.fields.len(), 2);
 
     let renderer_schema = renderer_setting_schema(&world, CameraSourceKind::Camera3D, None, None).unwrap();
-    assert_eq!(renderer_schema.type_name, "AcaciaRenderer3DAsset");
+    assert_eq!(renderer_schema.type_name, "acacia.render.renderer3d");
     assert_eq!(renderer_schema.fields[0].name, "exposure_bias");
 }

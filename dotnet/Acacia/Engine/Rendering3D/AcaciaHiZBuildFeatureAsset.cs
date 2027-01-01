@@ -3,6 +3,7 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Rendering3D;
 
+[AssetCatalogType("acacia.render3d.hizbuildfeature")]
 internal sealed class AcaciaHiZBuildFeatureAsset : AcaciaRenderFeature3DAsset
 {
     [SerializeField]

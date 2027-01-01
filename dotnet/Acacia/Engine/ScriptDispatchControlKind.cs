@@ -23,4 +23,6 @@ internal enum ScriptDispatchControlKind : ushort
     ApplicationSuspended = 22,
     ApplicationResumed = 23,
     LowMemory = 24,
+    FixedUpdateWaits = 25,
+    EndOfFrameWaits = 26,
 }

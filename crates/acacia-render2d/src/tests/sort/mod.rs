@@ -99,7 +99,7 @@ fn iso_projection_30_degrees_emphasises_x_more_than_y() {
 fn a_2d_renderer_applies_the_isometric_angle_it_sets_and_only_a_valid_one() {
     use acacia_binary::{Table, Value};
     let config = |settings: Table| AcaciaRendererConfig {
-        asset_type: Some("AcaciaRenderer2DAsset".to_owned()),
+        asset_type: Some("acacia.render.renderer2d".to_owned()),
         rendering_path: None,
         settings,
         features: Vec::new(),
@@ -135,7 +135,7 @@ fn a_2d_renderer_applies_the_pixels_per_unit_it_sets_and_only_a_positive_one() {
     use crate::units::PixelsPerUnit;
     use acacia_binary::{Table, Value};
     let config = |settings: Table| AcaciaRendererConfig {
-        asset_type: Some("AcaciaRenderer2DAsset".to_owned()),
+        asset_type: Some("acacia.render.renderer2d".to_owned()),
         rendering_path: None,
         settings,
         features: Vec::new(),
@@ -168,7 +168,7 @@ fn a_2d_renderer_applies_the_pixel_snap_mode_and_upscale_filter_it_sets_and_only
     use acacia_binary::{Table, Value};
 
     let config = |settings: Table| AcaciaRendererConfig {
-        asset_type: Some("AcaciaRenderer2DAsset".to_owned()),
+        asset_type: Some("acacia.render.renderer2d".to_owned()),
         rendering_path: None,
         settings,
         features: Vec::new(),

@@ -15,7 +15,7 @@ public partial class ProjectSettingsTests
         DataBridge.ClearCache();
         LoadDataAsset(
             "settings://collision",
-            "type = \"CollisionSettingsAsset\"\n[presets.Player]\nmembership = 2\nmask = 5\n"
+            "type = \"acacia.app.collisionsettings\"\n[presets.Player]\nmembership = 2\nmask = 5\n"
         );
 
         CollisionPreset player = ProjectSettings.Get<CollisionSettingsAsset>().Presets["Player"];
@@ -24,10 +24,10 @@ public partial class ProjectSettingsTests
     }
 
     [Theory]
-    [InlineData("PlayerSettingsAsset", "decorations = true\n")]
-    [InlineData("InputSettingsAsset", "[input.schemes.Pad]\nrequires = [\"Gamepad\"]\n")]
-    [InlineData("InputActionMapAsset", "[maps.Gameplay.actions.Jump]\ntype = \"Button\"\n")]
-    [InlineData("AudioMixerSettingsAsset", "spatializer = \"Hrtf\"\n")]
+    [InlineData("acacia.app.playersettings", "decorations = true\n")]
+    [InlineData("acacia.input.inputsettings", "[input.schemes.Pad]\nrequires = [\"Gamepad\"]\n")]
+    [InlineData("acacia.input.inputactionmap", "[maps.Gameplay.actions.Jump]\ntype = \"Button\"\n")]
+    [InlineData("acacia.audio.audiomixersettings", "spatializer = \"Hrtf\"\n")]
     public void EngineSettings_LoadBesideKeysOnlyNativeCodeReads(string type, string body)
     {
         DataBridge.ClearCache();

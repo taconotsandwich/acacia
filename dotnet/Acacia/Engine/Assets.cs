@@ -39,7 +39,7 @@ public static partial class Assets
 {
     static Assets()
     {
-        RegisterDataAssetType<AcaciaDataAsset>("AcaciaDataAsset");
+        RegisterDataAssetType<AcaciaDataAsset>("acacia.asset.data");
         RegisterLoader(new NodeAssetLoader());
         RegisterCatalogType<NodeAsset>("acacia.node.nodeasset");
         RegisterAssetServerAsset<BytesAsset>("acacia.loader.bytes", static (id, handle) => new BytesAsset(id, handle));
@@ -186,6 +186,9 @@ public static partial class Assets
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
         RegisterDataAssetType<Behavior.BehaviorGraphAsset>("acacia.behavior.behaviorgraph");
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE
+        RegisterDataAssetType<Timeline.TimelineAsset>(Timeline.TimelineAsset.AcaciaDataTypeName);
 #endif
     }
 

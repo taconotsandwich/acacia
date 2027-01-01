@@ -484,7 +484,6 @@ public static partial class ScriptBridge
 
         BindScript(behaviour, entityBits);
         behaviour.OfferFixedBlob(fixedBlob);
-        Acacia.CurrentPhase = Phase.Update;
         Time.DeltaTime = deltaTime;
         InvokeAsCurrent(behaviour, behaviour, static script => ((IUpdate)script).Update());
     }
@@ -500,7 +499,6 @@ public static partial class ScriptBridge
 
         BindScript(behaviour, entityBits);
         behaviour.OfferFixedBlob(fixedBlob);
-        Acacia.CurrentPhase = Phase.FixedUpdate;
         Time.FixedDeltaTime = fixedDeltaTime;
         InvokeAsCurrent(behaviour, behaviour, static script => ((IFixedUpdate)script).FixedUpdate());
     }
@@ -511,7 +509,6 @@ public static partial class ScriptBridge
 
         BindScript(behaviour, entityBits);
         behaviour.OfferFixedBlob(fixedBlob);
-        Acacia.CurrentPhase = Phase.LateUpdate;
         Time.DeltaTime = deltaTime;
         InvokeAsCurrent(behaviour, behaviour, static script => ((ILateUpdate)script).LateUpdate());
     }

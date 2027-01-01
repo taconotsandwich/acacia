@@ -218,7 +218,7 @@ impl Resource for PlayerSettings {}
 
 impl SettingsProvider for PlayerSettings {
     const KEY: &'static str = "player";
-    const TYPE_NAME: Option<&'static str> = Some("PlayerSettingsAsset");
+    const TYPE_NAME: Option<&'static str> = Some("acacia.app.playersettings");
     const SCOPE: crate::SettingsScope = crate::SettingsScope::Player;
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {

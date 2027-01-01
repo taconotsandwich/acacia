@@ -230,9 +230,9 @@ pub struct WorldTransform3DProvider {
 /// with the fields a new asset of it starts with.
 pub struct BuiltinDataSchemaProvider {
     pub package: &'static str,
-    /// The managed namespace root (`Acacia.Engine` or `Acacia.Editor`).
-    pub namespace: &'static str,
-    /// The type's name: the last segment of its header.
+    /// The `type` header of the type's `.acaciadata` files.
+    pub type_header: &'static str,
+    /// The C# class the editor shows the type by.
     pub name: &'static str,
     pub fields: fn() -> Vec<DataFieldDescriptor>,
 }
@@ -349,14 +349,14 @@ pub(crate) fn world_transform_3d() -> Option<&'static WorldTransform3DProvider> 
     .next()
 }
 
-/// The linked package data type named `name`.
-pub(crate) fn builtin_data_schema(name: &str) -> Option<&'static BuiltinDataSchemaProvider> {
+/// The linked package data type whose files are headed `type_header`.
+pub(crate) fn builtin_data_schema(type_header: &str) -> Option<&'static BuiltinDataSchemaProvider> {
     by_package(
         acacia_editor_protocol::editor_registry().entries::<BuiltinDataSchemaProvider>(),
         |provider| provider.package,
     )
     .into_iter()
-    .find(|provider| provider.name == name)
+    .find(|provider| provider.type_header == type_header)
 }
 
 /// `package`'s scene preview, when this build links one.

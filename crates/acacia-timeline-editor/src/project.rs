@@ -51,7 +51,7 @@ use view::timeline_inspector_fields;
 /// Create an empty timeline asset at `assets/timelines/<name>.acaciadata`, as
 /// one undo step. Returns the step and the project-relative path.
 ///
-/// The document is a typed data asset: a `type = "TimelineAsset"` header followed by
+/// The document is a typed data asset: a `type = "acacia.timeline.timeline"` header followed by
 /// the timeline document fields (`schema` + `duration` plus explicit empty
 /// `bindings` / `tracks` / `markers` / `groups` arrays) at the top level, the
 /// shape consumed by `TimelineTomlText.LoadAsset`. The `schema` key is required
@@ -76,9 +76,8 @@ pub fn create_timeline_asset(
          groups = []\n",
     );
     // Import through the copy pipeline (not a bare registry reconcile) so the
-    // `type = "TimelineAsset"` header is stamped onto the registry `type_name`;
-    // that is what gives a built timeline kind `TimelineAsset` rather than the
-    // generic `Data`.
+    // `type` header is stamped onto the registry `type_name`; that is what
+    // gives a built timeline its own kind rather than the generic data kind.
     let (operation, _) = create_project_asset(service, state, &relative_path, content.as_bytes())?;
     state.report_info(format!("Created timeline {stem}."), "assets");
     Ok((operation, relative_path))

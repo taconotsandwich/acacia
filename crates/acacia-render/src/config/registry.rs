@@ -191,14 +191,15 @@ impl RenderFeatureConstructorRegistry {
     }
 
     /// The descriptor of the feature an asset of type `asset_type` authors.
-    /// A type may carry the managed namespace in front of its name.
+    /// The type of a feature a project defines may carry its namespace in
+    /// front of its name.
     #[must_use]
     pub fn descriptor_for_asset_type(&self, asset_type: &str) -> Option<&RenderFeatureDescriptor> {
-        let asset_type = asset_type.rsplit('.').next().unwrap_or(asset_type);
+        let name = asset_type.rsplit('.').next().unwrap_or(asset_type);
         self.features
             .values()
             .map(|feature| &feature.descriptor)
-            .find(|descriptor| descriptor.asset_type() == asset_type)
+            .find(|descriptor| [asset_type, name].contains(&descriptor.asset_type()))
     }
 
     /// Every registered feature's descriptor, by id.

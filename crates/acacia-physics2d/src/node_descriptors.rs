@@ -1,13 +1,18 @@
-//! TOML node-descriptor registration for `Rigidbody2D`, `Collider2D` and
-//! `CharacterController2D`.
+//! TOML node-descriptor registration for `Rigidbody2D`, `Collider2D`,
+//! `CharacterController2D` and `Joint2D`.
 
 use acacia_api_desc as desc;
-use acacia_node::NodeComponentRegistry;
+use acacia_core::Entity;
+use acacia_node::node_component::with_optional_entity_ref;
+use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry};
+use acacia_physics_core::joint_serde::DEFAULT_DISTANCE;
 use acacia_physics_core::node_descriptors::{
-    character_controller_fields, collider_fields, common_rigidbody_fields, field, physics_component_descriptor,
+    character_controller_fields, collider_fields, common_rigidbody_fields, field, field_with_default, joint_fields,
+    joint_limits_field, joint_motor_field, joint_spring_fields, physics_component_descriptor,
 };
 
-use crate::components::{CharacterController2D, Collider2D, Rigidbody2D};
+use crate::components::joint::DEFAULT_JOINT_AXIS;
+use crate::components::{CharacterController2D, Collider2D, Joint2D, Rigidbody2D};
 
 pub fn register_rigidbody_descriptor_2d(registry: &mut NodeComponentRegistry) {
     let mut fields = common_rigidbody_fields(
@@ -92,6 +97,56 @@ pub fn register_collider_descriptor_2d(registry: &mut NodeComponentRegistry) {
             ),
         ),
     );
+}
+
+/// Register `Joint2D`'s descriptor and codecs. Its bodies save as node ids and
+/// load back as the entities those nodes are.
+pub fn register_joint_descriptor_2d(registry: &mut NodeComponentRegistry) {
+    let mut kind_fields = vec![
+        field_with_default("axis", "Axis", desc::FieldType::Vec2, &DEFAULT_JOINT_AXIS.to_array()),
+        joint_limits_field("limits", "Limits"),
+        joint_motor_field(),
+        field_with_default(
+            "max_distance",
+            "Maximum Distance",
+            desc::FieldType::F32,
+            &[DEFAULT_DISTANCE],
+        ),
+    ];
+    kind_fields.extend(joint_spring_fields());
+    let registration = NodeComponentDescriptor::serde_with_default::<Joint2D>(
+        "Joint2D",
+        physics_component_descriptor(
+            "acacia.physics2d",
+            desc::ComponentDimension::Requires2D,
+            "Joint2D",
+            "Joint 2D",
+            desc::EditorIcons::LINK,
+            joint_fields(
+                vec![
+                    "Fixed".to_string(),
+                    "Revolute".to_string(),
+                    "Prismatic".to_string(),
+                    "Distance".to_string(),
+                    "Spring".to_string(),
+                ],
+                kind_fields,
+                desc::FieldType::Vec2,
+            ),
+        ),
+    );
+    let registration = with_optional_entity_ref::<Joint2D>(
+        registration,
+        "body_a",
+        |joint| Some(joint.body_a()),
+        |joint, body| joint.set_body_a(body.unwrap_or(Entity::PLACEHOLDER)),
+    );
+    registry.register_custom(with_optional_entity_ref::<Joint2D>(
+        registration,
+        "body_b",
+        |joint| Some(joint.body_b()),
+        |joint, body| joint.set_body_b(body.unwrap_or(Entity::PLACEHOLDER)),
+    ));
 }
 
 #[cfg(test)]

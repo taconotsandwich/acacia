@@ -221,7 +221,7 @@ impl Resource for AcaciaRenderPipelineAsset {}
 
 impl SettingsProvider for AcaciaRenderPipelineAsset {
     const KEY: &'static str = "render_pipeline";
-    const TYPE_NAME: Option<&'static str> = Some("AcaciaRenderPipelineAsset");
+    const TYPE_NAME: Option<&'static str> = Some("acacia.render.renderpipeline");
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         Ok(Self {
@@ -335,7 +335,7 @@ impl AuthoringSettingsProvider for AcaciaRenderPipelineAsset {
                             key: "default_camera3d_renderer".to_string(),
                             label: "Default Camera3D Renderer".to_string(),
                             field_type: SettingsFieldType::AssetRef {
-                                asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+                                asset_type: Some(crate::AcaciaRenderer3DId::ASSET_TYPE.to_string()),
                             },
                             tooltip: Some("Renderer asset used by Camera3D sources at project startup.".to_string()),
                             range: None,
@@ -345,7 +345,7 @@ impl AuthoringSettingsProvider for AcaciaRenderPipelineAsset {
                             key: "default_camera2d_renderer".to_string(),
                             label: "Default Camera2D Renderer".to_string(),
                             field_type: SettingsFieldType::AssetRef {
-                                asset_type: Some("AcaciaRenderer2DAsset".to_string()),
+                                asset_type: Some(crate::AcaciaRenderer2DId::ASSET_TYPE.to_string()),
                             },
                             tooltip: Some(
                                 "Renderer asset used by Camera2D sources when the 2D compositor is active.".to_string(),

@@ -231,12 +231,12 @@ fn registers_the_sprite_features_and_the_2d_renderer_settings() {
         [
             (
                 "acacia::sprites",
-                "AcaciaSpritesFeatureAsset",
+                "acacia.render2d.spritesfeature",
                 vec![CameraSourceKind::Camera2D]
             ),
             (
                 "acacia::world_sprites",
-                "AcaciaWorldSpritesFeatureAsset",
+                "acacia.render2d.worldspritesfeature",
                 vec![CameraSourceKind::Camera3D]
             ),
         ]
@@ -259,7 +259,7 @@ fn authored_2d_renderer_compiles_pixel_snap_mode_and_upscale_filter_settings() {
     let mut registry = RenderFeatureConstructorRegistry::new();
     register_authored_feature_constructors(&mut registry);
     let table = Table::from([
-        ("type".to_owned(), Value::String("AcaciaRenderer2DAsset".to_owned())),
+        ("type".to_owned(), Value::String("acacia.render.renderer2d".to_owned())),
         ("pixel_snap_mode".to_owned(), Value::Integer(2)),
         ("upscale_filter".to_owned(), Value::Integer(1)),
     ]);
@@ -384,7 +384,7 @@ fn assembling_a_2d_default_applies_its_sort_settings_through_the_camera2d_settin
     app.add_resource(AcaciaRenderer::new());
     app.add_plugin(RenderPlugin2D);
     let mut renderer = Table::new();
-    renderer.insert("type".to_owned(), Value::String("AcaciaRenderer2DAsset".to_owned()));
+    renderer.insert("type".to_owned(), Value::String("acacia.render.renderer2d".to_owned()));
     renderer.insert(
         "settings".to_owned(),
         Value::Table(Table::from([("isometric_angle".to_owned(), Value::Float(30.0))])),
@@ -412,7 +412,7 @@ fn only_the_active_quality_levels_default_2d_renderer_applies_pixel_perfect_defa
 
     let baked_2d = |name: &str, ppu: f64, snap: i64, filter: i64| {
         let mut renderer = Table::new();
-        renderer.insert("type".to_owned(), Value::String("AcaciaRenderer2DAsset".to_owned()));
+        renderer.insert("type".to_owned(), Value::String("acacia.render.renderer2d".to_owned()));
         renderer.insert(
             "settings".to_owned(),
             Value::Table(Table::from([

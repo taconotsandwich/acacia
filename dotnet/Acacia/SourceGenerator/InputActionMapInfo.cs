@@ -1,5 +1,5 @@
 // Roslyn incremental source generator that reads .acaciadata files with
-// type = "InputActionMapAsset" and emits one controls struct per asset, named
+// type = "acacia.input.inputactionmap" and emits one controls struct per asset, named
 // after the asset file, in the asset's `namespace` or the project namespace.
 // The project's control schemes come from its input settings (.Schemes.cs).
 // A server engine has no InputUser, so a server build gets each asset's

@@ -311,7 +311,7 @@ fn lit_below_middle_with(
 ) -> [u8; 4] {
     let (mut app, target, camera, _) = world_space_app(gpu, sample_count, glowing_blue(), extra);
     let config = acacia_render::config::AcaciaRendererConfig {
-        asset_type: Some("AcaciaRenderer3DAsset".into()),
+        asset_type: Some("acacia.render.renderer3d".into()),
         rendering_path: Some(path),
         settings: Default::default(),
         features: if path == 1 {
@@ -874,7 +874,7 @@ fn asset_server_loaded_single_tile_terrain_renders_non_empty_pixels() {
 
     // Configure deferred path and straight-down sun, matching `lit_below_middle`.
     let config = acacia_render::config::AcaciaRendererConfig {
-        asset_type: Some("AcaciaRenderer3DAsset".into()),
+        asset_type: Some("acacia.render.renderer3d".into()),
         rendering_path: Some(2),
         settings: Default::default(),
         features: Vec::new(),

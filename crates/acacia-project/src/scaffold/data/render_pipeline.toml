@@ -1,2 +1,2 @@
-type = "AcaciaRenderPipelineAsset"
+type = "acacia.render.renderpipeline"
 default_camera3d_exposure_mode = 1

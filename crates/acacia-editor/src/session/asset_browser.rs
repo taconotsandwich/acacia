@@ -1,5 +1,6 @@
 use super::{EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorSession};
 use crate::asset_tree::join_asset_folder;
+use crate::data_fields::data_type_label;
 use crate::project_paths::{node_asset_stem, unique_asset_stem, unique_folder_name};
 
 /// An asset creation gesture with the editor's default name and initial values.
@@ -35,7 +36,7 @@ impl EditorSession {
         let node_name = node_asset_stem(state.selected_node().map_or("", |node| node.name.as_str()));
         let template_name;
         let (folder, base) = match request {
-            AssetCreation::Data(type_name) => ("data", type_name),
+            AssetCreation::Data(type_name) => ("data", data_type_label(type_name)),
             AssetCreation::Script => ("scripts", "NewScript"),
             AssetCreation::Material => ("materials", "Material"),
             AssetCreation::SelectedNode => {

@@ -18,8 +18,8 @@ fn attach_world_document(state: &mut EditorState) {
 fn camera_renderer_rows_pick_their_family_renderer() {
     let manifest = acacia_editor_manifest::build_builtin_manifest().unwrap();
     for (camera, asset_type) in [
-        ("Camera2D", "AcaciaRenderer2DAsset"),
-        ("Camera3D", "AcaciaRenderer3DAsset"),
+        ("Camera2D", "acacia.render.renderer2d"),
+        ("Camera3D", "acacia.render.renderer3d"),
     ] {
         let mut state = EditorState::default();
         attach_world_document(&mut state);

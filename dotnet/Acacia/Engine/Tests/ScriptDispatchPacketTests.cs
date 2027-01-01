@@ -380,7 +380,7 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
         // The writer refuses an undefined kind, so the record is patched after it.
         System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(
             packet.AsSpan(ScriptPacketWire.HeaderSize),
-            (ushort)(ScriptDispatchControlKind.LowMemory + 1)
+            (ushort)(ScriptDispatchControlKind.EndOfFrameWaits + 1)
         );
 
         AssertInvalidPacket(packet);

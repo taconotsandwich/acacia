@@ -31,6 +31,12 @@ public static partial class ScriptBridge
         ContinuationScheduler.Tick();
     }
 
+    /// <summary>Resumes the scripts that wait for the fixed step, before its <c>IFixedUpdate</c>.</summary>
+    internal static void InvokeFixedUpdateWaits() => ContinuationScheduler.Tick(Phase.FixedUpdate);
+
+    /// <summary>Resumes the scripts that wait for the end of the frame.</summary>
+    internal static void InvokeEndOfFrameWaits() => ContinuationScheduler.Tick(Phase.EndOfFrame);
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
     /// <summary>Runs the input <c>FixedStep</c> handlers for one fixed step, before its <c>IFixedUpdate</c>.</summary>
     public static void InvokeInputFixedStep() => InputFixedStep.Dispatch();

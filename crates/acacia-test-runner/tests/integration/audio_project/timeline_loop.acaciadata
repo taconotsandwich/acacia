@@ -1,4 +1,4 @@
-type = "TimelineAsset"
+type = "acacia.timeline.timeline"
 schema = "acacia.timeline"
 duration = 2.0
 

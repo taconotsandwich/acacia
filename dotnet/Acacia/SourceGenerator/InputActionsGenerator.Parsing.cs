@@ -8,6 +8,12 @@ namespace Acacia.SourceGenerator
 {
     public partial class InputActionsGenerator
     {
+        /// <summary>The <c>type</c> value of an input map asset's <c>.acaciadata</c> document.</summary>
+        internal const string ActionMapType = "acacia.input.inputactionmap";
+
+        /// <summary>The <c>type</c> value of a device layout's <c>.acaciadata</c> document.</summary>
+        internal const string DeviceLayoutType = "acacia.input.inputdevicelayout";
+
         private static readonly DiagnosticDescriptor InvalidInputAsset = new DiagnosticDescriptor(
             "ACACIA802",
             "Invalid input asset",
@@ -36,9 +42,7 @@ namespace Acacia.SourceGenerator
                 return new InputSource(
                     path,
                     source,
-                    IsInputSettings(path) || type == "InputActionMapAsset" || type == "InputDeviceLayoutAsset"
-                        ? root
-                        : null,
+                    IsInputSettings(path) || type == ActionMapType || type == DeviceLayoutType ? root : null,
                     null
                 );
             }
@@ -46,8 +50,8 @@ namespace Acacia.SourceGenerator
             {
                 bool relevant =
                     IsInputSettings(path)
-                    || source.IndexOf("InputActionMapAsset", StringComparison.Ordinal) >= 0
-                    || source.IndexOf("InputDeviceLayoutAsset", StringComparison.Ordinal) >= 0;
+                    || source.IndexOf(ActionMapType, StringComparison.Ordinal) >= 0
+                    || source.IndexOf(DeviceLayoutType, StringComparison.Ordinal) >= 0;
                 return new InputSource(path, source, null, relevant ? error.Message : null);
             }
         }
@@ -82,7 +86,7 @@ namespace Acacia.SourceGenerator
 
         private static InputActionMapInfo? ParseInputActionMap(string path, TomlTable root)
         {
-            if (root.String("type") != "InputActionMapAsset")
+            if (root.String("type") != ActionMapType)
                 return null;
             var maps = new Dictionary<string, List<InputActionInfo>>(StringComparer.Ordinal);
             var mapKeys = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -151,7 +155,7 @@ namespace Acacia.SourceGenerator
                     foreach (string scheme in source.Root.Table("input").Table("schemes").Keys)
                         Schemes.Add(scheme);
                 }
-                if (source.Root.String("type") != "InputDeviceLayoutAsset")
+                if (source.Root.String("type") != DeviceLayoutType)
                     return;
                 string name = RequiredString(source.Root, "name");
                 foreach (object value in source.Root.Array("controls"))

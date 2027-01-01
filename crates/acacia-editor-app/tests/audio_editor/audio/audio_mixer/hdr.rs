@@ -32,7 +32,7 @@ const VIEW: &str = "mixer-hdr-view";
 const SEND: &str = "mixer-hdr-send";
 const CHECK: &str = "mixer-hdr-check";
 
-pub(super) const BARE: &str = "type = \"AudioMixerSettingsAsset\"\nfuture_key = \"kept\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"Voice\"\nid = 2\n";
+pub(super) const BARE: &str = "type = \"acacia.audio.audiomixersettings\"\nfuture_key = \"kept\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"Voice\"\nid = 2\n";
 
 const WINDOW: AudioHdrConfig = AudioHdrConfig {
     threshold_db: -12.0,

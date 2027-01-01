@@ -131,6 +131,26 @@ impl OperationHistory {
         self.settings_redo.clear();
     }
 
+    /// The bytes the asset operation of `transaction_id` keeps.
+    fn asset_bytes(&self, transaction_id: EditorTransactionId) -> usize {
+        self.asset_undo
+            .iter()
+            .rev()
+            .find(|operation| operation.transaction_id == transaction_id)
+            .map_or(0, project::AssetFilesystemOperation::retained_bytes)
+    }
+
+    /// Let go of the operations whose undo steps `held` no longer names.
+    /// Nothing can replay them.
+    fn keep_only(&mut self, held: &HashSet<EditorTransactionId>) {
+        for operations in [&mut self.asset_undo, &mut self.asset_redo] {
+            operations.retain(|operation| held.contains(&operation.transaction_id));
+        }
+        for rewrites in [&mut self.settings_undo, &mut self.settings_redo] {
+            rewrites.retain(|rewrite| held.contains(&rewrite.transaction_id));
+        }
+    }
+
     #[cfg(test)]
     pub(super) fn asset_undo_op_count(&self) -> usize {
         self.asset_undo.len()
@@ -440,22 +460,38 @@ impl WorkspaceDomain {
     }
 
     pub(super) fn record_asset_operation(&mut self, operation: project::AssetFilesystemOperation) {
+        let incoming_tx = operation.transaction_id;
         let Some(scope_start) = self.state.innermost_operation_scope_start() else {
             self.history.record_asset(operation);
+            self.count_asset_bytes(incoming_tx);
             return;
         };
-        let incoming_tx = operation.transaction_id;
         let prev_tx = self.state.last_scope_assets_tx_before(scope_start, incoming_tx);
         match self.history.record_asset_in_scope(operation, prev_tx) {
-            ScopedAssetRecordOutcome::Recorded => {}
+            ScopedAssetRecordOutcome::Recorded => self.count_asset_bytes(incoming_tx),
             ScopedAssetRecordOutcome::CoalescedInto(kept_tx) => {
                 self.state.merge_scope_asset_command(kept_tx, incoming_tx);
+                self.count_asset_bytes(kept_tx);
             }
             ScopedAssetRecordOutcome::Elided(kept_tx) => {
                 self.state.merge_scope_asset_command(kept_tx, incoming_tx);
                 self.state.drop_scope_asset_command(kept_tx);
             }
         }
+    }
+
+    /// Count what the journal keeps for `transaction_id` against the limit of
+    /// the undo history, and let go of what the steps dropped by it kept.
+    fn count_asset_bytes(&mut self, transaction_id: EditorTransactionId) {
+        let bytes = self.history.asset_bytes(transaction_id);
+        self.count_journal_bytes(transaction_id, bytes);
+    }
+
+    fn count_journal_bytes(&mut self, transaction_id: EditorTransactionId, bytes: usize) {
+        self.state.count_journal_bytes(transaction_id, bytes);
+        let mut held = self.state.history_transaction_ids();
+        held.insert(transaction_id);
+        self.history.keep_only(&held);
     }
 
     pub(super) fn end_operation_scope(&mut self, id: u64) -> Result<(), crate::state::OperationScopeError> {
@@ -515,6 +551,7 @@ impl WorkspaceDomain {
             None => {}
             Some(true) => {
                 self.state.merge_scope_asset_command(prev_tx, next_tx);
+                self.count_asset_bytes(prev_tx);
             }
             Some(false) => {
                 self.state.merge_scope_asset_command(prev_tx, next_tx);
@@ -524,7 +561,9 @@ impl WorkspaceDomain {
     }
 
     pub(super) fn record_settings_operation(&mut self, operation: project::SettingsFileRewrite) {
+        let (transaction_id, bytes) = (operation.transaction_id, operation.retained_bytes());
         self.history.record_settings(operation);
+        self.count_journal_bytes(transaction_id, bytes);
         self.reread_player_settings();
     }
 

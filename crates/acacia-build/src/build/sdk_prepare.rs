@@ -151,7 +151,8 @@ pub(super) struct EngineAssemblyRequest<'a> {
 /// player the engine its player build compiles, for an editor its editor
 /// flavour, as the editor's script build compiles it. An install pairs it
 /// with the editor and test assemblies it ships; a checkout builds them
-/// beside it.
+/// beside it, and so does a browser build, for which the shipped ones, made
+/// for a native player, are the wrong ones.
 pub(super) fn prepare_assemblies(
     request: &EngineAssemblyRequest<'_>,
     source: &ManagedToolSource,
@@ -167,7 +168,7 @@ pub(super) fn prepare_assemblies(
         ManagedToolSource::Install(dir) => {
             let (_, editor, testing) = resolve_prebuilt_assemblies(dir, editor, request.test_assembly)
                 .ok_or_else(|| crate::error::ManagedBuildError::BundleMissingEngineDll { dir: dir.clone() })?;
-            Some((editor, testing))
+            (!request.settings.browser).then_some((editor, testing))
         }
         ManagedToolSource::Checkout => None,
     };

@@ -37,6 +37,7 @@ tracing = { workspace = true }
 
 [dev-dependencies]
 acacia-app = { path = "../acacia-app", features = ["authoring", "dimension-2d"] }
+acacia-physics-core = { path = "../acacia-physics-core", features = ["authoring"] }
 # The script calls' tests run a script context in a `ScriptHarness`; the self
 # edge turns `native-scripts` on for test builds.
 acacia-physics2d = { path = ".", features = ["native-scripts"] }

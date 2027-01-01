@@ -4,6 +4,7 @@ using Acacia.Engine.Rendering;
 namespace Acacia.Engine.Post;
 
 [NoRustTwin("Authoring render feature asset; runtime adjustments use CameraRenderOverrides and Zone overrides.")]
+[AssetCatalogType("acacia.post.bloomfeature")]
 public sealed class AcaciaBloomFeatureAsset : AcaciaRenderFeatureAsset
 {
     [SerializeField]

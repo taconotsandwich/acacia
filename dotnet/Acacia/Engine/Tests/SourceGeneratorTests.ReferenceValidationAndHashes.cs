@@ -432,7 +432,7 @@ public partial class SourceGeneratorTests
     public void InputActionsGenerator_EmitsUserScopedHandlesWithConstantIds()
     {
         const string asset = """
-type = "InputActionMapAsset"
+type = "acacia.input.inputactionmap"
 
 [maps.Gameplay.actions.Jump]
 type = "Button"
@@ -495,7 +495,7 @@ type = "PassThrough"
     public void InputActionsGenerator_EmitsEditorDeclaredValueTypes()
     {
         const string asset = """
-type = "InputActionMapAsset"
+type = "acacia.input.inputactionmap"
 
 [valueTypes.HandJoint]
 actuation = { field = "Tracked", equals = true }

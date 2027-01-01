@@ -9,7 +9,7 @@ namespace Acacia.Engine.Tests;
 public partial class SourceGeneratorTests
 {
     private const string GameplayJumpAsset = """
-type = "InputActionMapAsset"
+type = "acacia.input.inputactionmap"
 
 [maps.Gameplay.actions.Jump]
 type = "Button"
@@ -122,7 +122,7 @@ internal static class Consumer
     }
 
     private const string DiagnosticKeyboardLayout = """
-type = "InputDeviceLayoutAsset"
+type = "acacia.input.inputdevicelayout"
 name = "Keyboard"
 controls = [
     { name = "Space", value = "button", usages = ["Submit"] },

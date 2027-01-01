@@ -91,13 +91,13 @@ fn the_game_view_in_play_shows_the_water_the_built_player_draws() {
     let sources = [
         (
             "00000000-0000-0000-0000-0000000000db",
-            "AcaciaRenderer3DAsset",
-            "type = \"AcaciaRenderer3DAsset\"\nfeature_assets = [\"00000000-0000-0000-0000-0000000000dc\"]\n",
+            "acacia.render.renderer3d",
+            "type = \"acacia.render.renderer3d\"\nfeature_assets = [\"00000000-0000-0000-0000-0000000000dc\"]\n",
         ),
         (
             "00000000-0000-0000-0000-0000000000dc",
-            "AcaciaAntiAliasingFeatureAsset",
-            "type = \"AcaciaAntiAliasingFeatureAsset\"\nmode = 0\n",
+            "acacia.post.antialiasingfeature",
+            "type = \"acacia.post.antialiasingfeature\"\nmode = 0\n",
         ),
     ];
     let assets = sources
@@ -121,7 +121,8 @@ fn the_game_view_in_play_shows_the_water_the_built_player_draws() {
     std::fs::create_dir_all(&settings).expect("water renderer settings");
     std::fs::write(
         settings.join("render_pipeline.acaciadata"),
-        "type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_renderer = \"00000000-0000-0000-0000-0000000000db\"\n",
+        "type = \"acacia.render.renderpipeline\"\n\
+         default_camera3d_renderer = \"00000000-0000-0000-0000-0000000000db\"\n",
     )
     .expect("write default water renderer");
     let staged = (project, assets);

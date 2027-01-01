@@ -190,7 +190,9 @@ wire_enum! {
         ReleaseGCHandles = 21,
         ApplicationSuspended = 22,
         ApplicationResumed = 23,
-        LowMemory = 24
+        LowMemory = 24,
+        FixedUpdateWaits = 25,
+        EndOfFrameWaits = 26
     }
     field = "dispatch control"
 }

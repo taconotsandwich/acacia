@@ -8,6 +8,7 @@ namespace Acacia.Engine.Rendering3D;
 /// <c>acacia::depth_of_field</c> via <see cref="CameraRenderOverrides"/> or an active zone override.
 /// </summary>
 [NoRustTwin("Authoring 3D render feature asset; Rust runtime pipeline features stay engine-only outside script.")]
+[AssetCatalogType("acacia.render3d.depthoffieldfeature")]
 public sealed class AcaciaDepthOfFieldFeatureAsset : AcaciaRenderFeature3DAsset
 {
     [SerializeField]

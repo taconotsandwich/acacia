@@ -24,6 +24,17 @@ pub(crate) struct MultiEditScope {
 }
 
 impl EditorState {
+    /// Count the `bytes` a session journal holds for `transaction_id` among
+    /// what its undo step holds.
+    pub(crate) fn count_journal_bytes(&mut self, transaction_id: EditorTransactionId, bytes: usize) {
+        self.history.count_journal_bytes(transaction_id, bytes);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_undo_history_limit(&mut self, bytes: usize) {
+        self.history.limit = bytes;
+    }
+
     pub(crate) fn clear_undo_history(&mut self) {
         self.history.clear();
     }
@@ -268,10 +279,10 @@ impl EditorState {
     pub(crate) fn drop_history_behind(&mut self, unplayable: &HashSet<EditorTransactionId>) {
         let holds = |command: &EditorCommand| command.transaction_ids().iter().any(|id| unplayable.contains(id));
         let history = &mut self.history;
-        if let Some(newest) = history.undo_stack.iter().rposition(holds) {
+        if let Some(newest) = history.undo_stack.iter().rposition(|step| holds(step)) {
             history.undo_stack.drain(..=newest);
         }
-        if let Some(next) = history.redo_stack.iter().rposition(holds) {
+        if let Some(next) = history.redo_stack.iter().rposition(|step| holds(step)) {
             history.redo_stack.drain(..=next);
         }
         if history.scopes.recorded_commands().any(holds) {

@@ -4,6 +4,7 @@ using Acacia.Engine.Rendering;
 namespace Acacia.Engine.Rendering3D;
 
 [NoRustTwin("Authoring 3D render feature asset; Rust runtime pipeline features stay engine-only outside script.")]
+[AssetCatalogType("acacia.render3d.ssaofeature")]
 public sealed class AcaciaSsaoFeatureAsset : AcaciaRenderFeature3DAsset
 {
     [SerializeField]

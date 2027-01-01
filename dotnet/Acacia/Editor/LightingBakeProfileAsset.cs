@@ -3,6 +3,7 @@ using Acacia.Engine;
 namespace Acacia.Editor;
 
 /// <summary>How hard a lighting bake works. One seed always bakes the same lighting.</summary>
+[AssetCatalogType("acacia.light3d.lightingbakeprofile")]
 public class LightingBakeProfileAsset : AcaciaDataAsset
 {
     /// <summary>Paths traced from each probe; at least one.</summary>

@@ -197,7 +197,7 @@ fn reference_options_acacia_data_kind_matches_data_assets() {
     ]);
     let snapshot = state.snapshot();
 
-    let rows = reference_options(&snapshot, "asset", "AcaciaDataAsset", "", &no_collapsed());
+    let rows = reference_options(&snapshot, "asset", "acacia.asset.data", "", &no_collapsed());
     let leaf_values: Vec<String> = rows
         .iter()
         .filter(|row| !row.is_folder && !row.value.is_empty())

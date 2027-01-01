@@ -55,7 +55,7 @@ fn creating_a_data_asset_is_one_undo_step() {
     let temp = tempfile::tempdir().unwrap();
     let (mut session, _) = EditorSession::create_project(temp.path().join("project"), None).unwrap();
     assert_creation_is_one_undo_step(&mut session, |session| {
-        session.create_and_select_asset(AssetCreation::Data("AcaciaRenderer3DAsset"))
+        session.create_and_select_asset(AssetCreation::Data("acacia.render.renderer3d"))
     });
 }
 

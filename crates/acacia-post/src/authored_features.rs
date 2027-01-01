@@ -25,7 +25,7 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     registry
         .register_feature(
             AcaciaBloomFeature::new,
-            "AcaciaBloomFeatureAsset",
+            "acacia.post.bloomfeature",
             BOTH,
             Some(&BloomOverride::schema()),
         )
@@ -33,7 +33,7 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     registry
         .register_feature(
             AcaciaColorGradingFeature::new,
-            "AcaciaColorGradingFeatureAsset",
+            "acacia.post.colorgradingfeature",
             BOTH,
             Some(&ColorGradingOverride::schema()),
         )
@@ -41,7 +41,7 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     registry
         .register_feature(
             AcaciaTonemapFeature::new,
-            "AcaciaTonemapFeatureAsset",
+            "acacia.post.tonemapfeature",
             BOTH,
             Some(&TonemapOverride::schema()),
         )
@@ -49,13 +49,13 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     registry
         .register_feature(
             AcaciaAntiAliasingFeature::new,
-            "AcaciaAntiAliasingFeatureAsset",
+            "acacia.post.antialiasingfeature",
             BOTH,
             None,
         )
         .expect(blended);
     registry
-        .register_feature(|| AcaciaCompositeFeature, "AcaciaCompositeFeatureAsset", BOTH, None)
+        .register_feature(|| AcaciaCompositeFeature, "acacia.post.compositefeature", BOTH, None)
         .expect(blended);
 }
 

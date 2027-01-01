@@ -1,2 +1,2 @@
-type = "TagSettingsAsset"
+type = "acacia.app.tagsettings"
 tags = ["Player", "Enemy", "Camera.Main", "Respawn", "Finish"]

@@ -176,6 +176,16 @@ pub fn script_swap_events(world: &mut World) {
     dispatch_global_control(world, ScriptDispatchControl::PumpEvents);
 }
 
+/// Resume the C# scripts that wait for the next fixed step.
+pub(crate) fn script_fixed_update_waits(world: &mut World) {
+    dispatch_global_control(world, ScriptDispatchControl::FixedUpdateWaits);
+}
+
+/// Resume the C# scripts that wait for the end of the frame.
+pub(crate) fn script_end_of_frame_waits(world: &mut World) {
+    dispatch_global_control(world, ScriptDispatchControl::EndOfFrameWaits);
+}
+
 pub fn dispatch_global_control(world: &mut World, control: ScriptDispatchControl) {
     if world.resource::<ScriptDispatcher>().dispatch_packet.is_none() {
         return;

@@ -173,7 +173,7 @@ impl Scene {
         acacia_render::config::apply_authored_pipeline(
             &mut self.app.world,
             &acacia_render::config::AcaciaRendererConfig {
-                asset_type: Some("AcaciaRenderer3DAsset".into()),
+                asset_type: Some("acacia.render.renderer3d".into()),
                 rendering_path: Some(path),
                 settings: Default::default(),
                 features,

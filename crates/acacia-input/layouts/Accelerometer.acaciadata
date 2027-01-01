@@ -1,4 +1,4 @@
-type = "InputDeviceLayoutAsset"
+type = "acacia.input.inputdevicelayout"
 # An accelerometer: the device's acceleration along each axis, gravity
 # included, in metres per second squared.
 name = "Accelerometer"

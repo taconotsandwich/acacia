@@ -2,6 +2,9 @@
 
 use acacia_api_desc as desc;
 
+use crate::joint::JointMotor;
+use crate::joint_serde;
+
 pub fn physics_component_descriptor(
     key_prefix: &str,
     dimension: desc::ComponentDimension,
@@ -29,6 +32,27 @@ pub fn physics_component_descriptor(
 
 pub fn field(name: &'static str, _display_name: &'static str, ty: desc::FieldType) -> desc::FieldDescriptor {
     desc::field_descriptor!(name, _display_name, ty)
+}
+
+/// A [`field`] of one number, or of a vector of them, that reads as `_default`
+/// when a node stores none.
+pub fn field_with_default(
+    name: &'static str,
+    display_name: &'static str,
+    ty: desc::FieldType,
+    _default: &[f32],
+) -> desc::FieldDescriptor {
+    let descriptor = field(name, display_name, ty);
+    #[cfg(feature = "authoring")]
+    let descriptor = {
+        let mut descriptor = descriptor;
+        descriptor.default_value = Some(match _default {
+            [number] => desc::DescriptorValue::new(*number),
+            vector => desc::DescriptorValue::new(vector.to_vec()),
+        });
+        descriptor
+    };
+    descriptor
 }
 
 /// Bitmask `u32` collision-layer field rendered with the layer-mask picker.
@@ -94,6 +118,92 @@ pub fn collider_fields(
         field("offset", "Offset", offset_ty),
         field("density", "Density", desc::FieldType::F32),
         field("contact_skin", "Contact Skin", desc::FieldType::F32),
+    ]
+}
+
+/// Fields of a dimension's joint: the joint `kind` and the two bodies, the
+/// union of every kind's values in `kind_fields`, then the settings every kind
+/// shares.
+pub fn joint_fields(
+    _kind_variants: Vec<String>,
+    kind_fields: Vec<desc::FieldDescriptor>,
+    anchor_ty: desc::FieldType,
+) -> Vec<desc::FieldDescriptor> {
+    let mut fields = vec![
+        field("kind", "Kind", desc::enum_field_type!(_kind_variants)),
+        field("body_a", "Body A", desc::FieldType::EntityRef),
+        field("body_b", "Body B", desc::FieldType::EntityRef),
+        field("anchor_a", "Anchor A", anchor_ty.clone()),
+        field("anchor_b", "Anchor B", anchor_ty),
+    ];
+    fields.extend(kind_fields);
+    fields.extend([
+        field("break_force", "Break Force", desc::FieldType::F32),
+        field("break_torque", "Break Torque", desc::FieldType::F32),
+        field("enable_collision", "Enable Collision", desc::FieldType::Bool),
+    ]);
+    fields
+}
+
+/// An optional pair of joint limits. It declares no default, so a joint can go
+/// without.
+pub fn joint_limits_field(name: &'static str, display_name: &'static str) -> desc::FieldDescriptor {
+    field(
+        name,
+        display_name,
+        desc::FieldType::Table {
+            fields: vec![
+                field("min", "Minimum", desc::FieldType::F32),
+                field("max", "Maximum", desc::FieldType::F32),
+            ],
+        },
+    )
+}
+
+/// A joint's optional motor. It declares no default, so a joint can go
+/// without.
+pub fn joint_motor_field() -> desc::FieldDescriptor {
+    field(
+        "motor",
+        "Motor",
+        desc::FieldType::Table {
+            fields: vec![
+                field("target_velocity", "Target Velocity", desc::FieldType::F32),
+                field("target_position", "Target Position", desc::FieldType::F32),
+                field("stiffness", "Stiffness", desc::FieldType::F32),
+                field("damping", "Damping", desc::FieldType::F32),
+                field_with_default(
+                    "max_force",
+                    "Maximum Force",
+                    desc::FieldType::F32,
+                    &[JointMotor::default().max_force],
+                ),
+            ],
+        },
+    )
+}
+
+/// The values of a spring joint.
+pub fn joint_spring_fields() -> [desc::FieldDescriptor; 3] {
+    [
+        field_with_default(
+            "rest_length",
+            "Rest Length",
+            desc::FieldType::F32,
+            &[joint_serde::DEFAULT_DISTANCE],
+        ),
+        field_with_default(
+            "stiffness",
+            "Stiffness",
+            desc::FieldType::F32,
+            &[joint_serde::DEFAULT_SPRING_STIFFNESS],
+        ),
+        field_with_default(
+            "damping",
+            "Damping",
+            desc::FieldType::F32,
+            &[joint_serde::DEFAULT_SPRING_DAMPING],
+        ),
     ]
 }
 

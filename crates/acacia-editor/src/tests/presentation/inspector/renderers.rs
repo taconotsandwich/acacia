@@ -62,7 +62,7 @@ fn camera_renderer_row_matches_renderer_2d_and_3d_asset_names() {
         "Camera2D",
         "11111111-1111-4111-8111-111111111111",
         "Main2D",
-        "Acacia.Engine.AcaciaRenderer2DAsset",
+        "acacia.render.renderer2d",
     );
     let panel_2d = InspectorPanel::from_snapshot(&snapshot_2d, &AssetStructurePanel::default());
     let row_2d = panel_2d
@@ -77,7 +77,7 @@ fn camera_renderer_row_matches_renderer_2d_and_3d_asset_names() {
         "Camera3D",
         "22222222-2222-4222-8222-222222222222",
         "Main3D",
-        "AcaciaRenderer3DAsset",
+        "acacia.render.renderer3d",
     );
     let panel_3d = InspectorPanel::from_snapshot(&snapshot_3d, &AssetStructurePanel::default());
     let row_3d = panel_3d

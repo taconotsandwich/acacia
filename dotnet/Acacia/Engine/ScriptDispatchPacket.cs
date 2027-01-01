@@ -17,6 +17,8 @@ internal static partial class ScriptDispatchPacket
     private static readonly ArrayPool<ScriptDispatchPhaseEntry> PhaseEntryPool =
         ArrayPool<ScriptDispatchPhaseEntry>.Create();
     private static readonly Action SwapEventsCallback = ScriptBridge.InvokeSwapEvents;
+    private static readonly Action FixedUpdateWaitsCallback = ScriptBridge.InvokeFixedUpdateWaits;
+    private static readonly Action EndOfFrameWaitsCallback = ScriptBridge.InvokeEndOfFrameWaits;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
     private static readonly Action InputProvidersCallback = ScriptBridge.InvokeInputProviders;
     private static readonly Action InputFixedStepCallback = ScriptBridge.InvokeInputFixedStep;

@@ -5,7 +5,7 @@ use acacia_input::{ActionId, ControlPathInterner, MapId};
 
 const CONTROLS_PATH: &str = "assets/input/controls.acaciadata";
 
-const CONTROLS: &str = r#"type = "InputActionMapAsset"
+const CONTROLS: &str = r#"type = "acacia.input.inputactionmap"
 
 # Moving and jumping.
 [maps.Gameplay]

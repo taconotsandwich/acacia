@@ -29,7 +29,7 @@ fn two_d_app_with_post_chain() -> App {
 /// settings, the shape the editor bakes from ordered feature assets.
 fn authored_2d_post_chain() -> AcaciaRendererConfig {
     AcaciaRendererConfig {
-        asset_type: Some("AcaciaRenderer2DAsset".to_string()),
+        asset_type: Some("acacia.render.renderer2d".to_string()),
         rendering_path: None,
         settings: Default::default(),
         features: [

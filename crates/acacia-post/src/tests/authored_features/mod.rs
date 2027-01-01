@@ -24,11 +24,11 @@ fn registers_the_post_effects_for_both_camera_kinds_by_their_asset_types() {
     assert_eq!(
         described,
         [
-            ("acacia::anti_aliasing", "AcaciaAntiAliasingFeatureAsset"),
-            ("acacia::bloom", "AcaciaBloomFeatureAsset"),
-            ("acacia::color_grading", "AcaciaColorGradingFeatureAsset"),
-            ("acacia::composite", "AcaciaCompositeFeatureAsset"),
-            ("acacia::tonemap", "AcaciaTonemapFeatureAsset"),
+            ("acacia::anti_aliasing", "acacia.post.antialiasingfeature"),
+            ("acacia::bloom", "acacia.post.bloomfeature"),
+            ("acacia::color_grading", "acacia.post.colorgradingfeature"),
+            ("acacia::composite", "acacia.post.compositefeature"),
+            ("acacia::tonemap", "acacia.post.tonemapfeature"),
         ]
     );
     for descriptor in registry.descriptors() {

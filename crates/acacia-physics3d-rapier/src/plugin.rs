@@ -10,8 +10,8 @@ use acacia_physics3d::{
     PhysicsDebugConfig, PhysicsSettings3D, PhysicsWorld3D, Rigidbody3D, TriggerEvent3D, character_clear_deactivated_3d,
     character_move_3d, joint_break_check_3d, joint_sync_3d, physics_cleanup_3d, physics_debug_draw,
     physics_publish_events_3d, physics_step_3d, physics_sync_3d, physics_writeback_3d,
-    register_character_controller_descriptor_3d, register_collider_descriptor_3d, register_physics_3d_inspection,
-    register_rigidbody_descriptor_3d,
+    register_character_controller_descriptor_3d, register_collider_descriptor_3d, register_joint_descriptor_3d,
+    register_physics_3d_inspection, register_rigidbody_descriptor_3d,
 };
 
 use crate::backend::RapierBackend3D;
@@ -24,6 +24,7 @@ impl PhysicsPlugin3D {
             register_collider_descriptor_3d(reg);
             register_rigidbody_descriptor_3d(reg);
             register_character_controller_descriptor_3d(reg);
+            register_joint_descriptor_3d(reg);
         })
     }
 }

@@ -188,7 +188,10 @@ fn apply_config_preserves_plugin_features_with_enabled_state() {
     world.insert_resource(pipeline);
     let mut registry = populated_registry();
     registry.register(
-        acacia_render::config::RenderFeatureDescriptor::new("acacia::world_sprites", "AcaciaWorldSpritesFeatureAsset"),
+        acacia_render::config::RenderFeatureDescriptor::new(
+            "acacia::world_sprites",
+            "acacia.render2d.worldspritesfeature",
+        ),
         |_| {
             Ok(Box::new(TestFeature {
                 id: "acacia::world_sprites",
@@ -198,7 +201,7 @@ fn apply_config_preserves_plugin_features_with_enabled_state() {
     );
     world.insert_resource(registry);
     enter_world(&mut world, |_| {
-        let config = br#"type = "AcaciaRenderer3DAsset"
+        let config = br#"type = "acacia.render.renderer3d"
 
 [[features]]
 id = "acacia::opaque"
@@ -241,7 +244,7 @@ enabled = true
 fn apply_config_accepts_feature_settings() {
     let mut world = setup_empty();
     enter_world(&mut world, |_| {
-        let config = br#"type = "AcaciaRenderer3DAsset"
+        let config = br#"type = "acacia.render.renderer3d"
 
 [[features]]
 id = "acacia::shadow"
@@ -285,7 +288,7 @@ fn apply_config_accepts_native_post_feature_settings() {
     let mut world = setup_empty();
     enter_world(&mut world, |_| {
 
-        let config = br#"type = "AcaciaRenderer3DAsset"
+        let config = br#"type = "acacia.render.renderer3d"
 
 [[features]]
 id = "acacia::opaque"
@@ -334,7 +337,7 @@ enabled = true
 fn apply_config_accepts_native_decal_feature() {
     let mut world = setup_empty();
     enter_world(&mut world, |_| {
-        let config = br#"type = "AcaciaRenderer3DAsset"
+        let config = br#"type = "acacia.render.renderer3d"
 
 [[features]]
 id = "acacia::gbuffer"
@@ -377,7 +380,7 @@ enabled = true
 fn apply_config_draws_ssao_before_deferred_lighting_whatever_the_list_order() {
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
-        let config = br#"type = "AcaciaRenderer3DAsset"
+        let config = br#"type = "acacia.render.renderer3d"
 
 [[features]]
 id = "acacia::gbuffer"
@@ -414,7 +417,7 @@ enabled = true
 fn apply_config_accepts_native_indirect_draw_feature() {
     let mut world = setup_empty();
     enter_world(&mut world, |_| {
-        let config = br#"type = "AcaciaRenderer3DAsset"
+        let config = br#"type = "acacia.render.renderer3d"
 
 [[features]]
 id = "acacia::indirect_draw"
@@ -448,7 +451,7 @@ enabled = true
 fn apply_config_accepts_light_clusters_feature_order() {
     let mut world = setup_empty();
     enter_world(&mut world, |_| {
-        let config = br#"type = "AcaciaRenderer3DAsset"
+        let config = br#"type = "acacia.render.renderer3d"
 
 [[features]]
 id = "acacia::light_clusters"
@@ -477,7 +480,7 @@ enabled = true
 fn apply_config_draws_light_clusters_before_opaque_whatever_the_list_order() {
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
-        let config = br#"type = "AcaciaRenderer3DAsset"
+        let config = br#"type = "acacia.render.renderer3d"
 
 [[features]]
 id = "acacia::opaque"
@@ -506,7 +509,7 @@ enabled = true
 fn apply_config_rejects_target_only_post_modes() {
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
-        let config = br#"type = "AcaciaRenderer3DAsset"
+        let config = br#"type = "acacia.render.renderer3d"
 
 [[features]]
 id = "acacia::opaque"
@@ -526,7 +529,7 @@ enabled = true
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(feature_id(0), "acacia::opaque");
 
-        let config = br#"type = "AcaciaRenderer3DAsset"
+        let config = br#"type = "acacia.render.renderer3d"
 
 [[features]]
 id = "acacia::opaque"

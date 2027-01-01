@@ -27,7 +27,7 @@ Package: `acacia-physics2d`. Zone: runtime.
 | `systems` | cleanup, sync (scheduled and exclusive), step, joints, writeback, publish, character |
 | `app_ext` | `AppPhysicsExt2D` (script-driven stepping) |
 | `engine` | Pure `check_*` and infallible `apply_*` write helpers for `Rigidbody2D`, `register_previous_pose_reader_2d` hooking `PrevWorldTransform2D` into `acacia_ecs::engine::PreviousPoseReader2D` and `TransformTeleportHooks2D` (resetting interpolation and backend bodies on 2D teleport), `is_valid_edge`, the `CollisionEvent2D` backend constructor, and the gravity rule: `gravity_2d`, `apply_set_gravity_2d` and `apply_set_settings_gravity_2d` |
-| `node_descriptors` | `register_rigidbody_descriptor_2d` and the collider and character-controller descriptors |
+| `node_descriptors` | `register_rigidbody_descriptor_2d` and the collider, joint and character-controller descriptors |
 | `script_world` (`native-scripts`) | `Physics2D`, the Rust script twin of the C# `Physics2D` statics: each world's gravity and scene queries, reached through `ScriptCtx` resources |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 

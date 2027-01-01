@@ -169,7 +169,7 @@ fn a_malformed_baked_renderer_is_an_error() {
 
 #[test]
 fn a_baked_renderer_without_a_registry_is_an_error_that_changes_nothing() {
-    let default = baked("default-3d", "AcaciaRenderer3DAsset", &[]);
+    let default = baked("default-3d", "acacia.render.renderer3d", &[]);
     let mut world = World::new();
     world.insert_resource(AcaciaRenderer::new());
 
@@ -190,9 +190,9 @@ fn other_baked_renderers_of_the_live_kind_compose_onto_the_plugin_baseline() {
     // draws with the live renderer, which belongs to Camera3D, so the 2D
     // renderer is left out: it would not merge onto a renderer with no 2D
     // pass.
-    let default = baked("default-3d", "AcaciaRenderer3DAsset", &["acacia::bloom"]);
-    let tonemapped = baked("tonemapped-3d", "AcaciaRenderer3DAsset", &["acacia::tonemap"]);
-    let sprites = baked("sprites-2d", "AcaciaRenderer2DAsset", &["acacia::sprites"]);
+    let default = baked("default-3d", "acacia.render.renderer3d", &["acacia::bloom"]);
+    let tonemapped = baked("tonemapped-3d", "acacia.render.renderer3d", &["acacia::tonemap"]);
+    let sprites = baked("sprites-2d", "acacia.render.renderer2d", &["acacia::sprites"]);
     let mut world = World::new();
     world.insert_resource(AcaciaRenderer::new());
     world.insert_resource(presence_registry(&[
@@ -232,8 +232,8 @@ fn other_baked_renderers_of_the_live_kind_compose_onto_the_plugin_baseline() {
 
 #[test]
 fn a_kind_with_its_own_renderer_takes_its_default_in_place() {
-    let main = baked("main-3d", "AcaciaRenderer3DAsset", &["acacia::bloom"]);
-    let sprites = baked("default-2d", "AcaciaRenderer2DAsset", &["acacia::sprites"]);
+    let main = baked("main-3d", "acacia.render.renderer3d", &["acacia::bloom"]);
+    let sprites = baked("default-2d", "acacia.render.renderer2d", &["acacia::sprites"]);
     let mut world = World::new();
     world.insert_resource(AcaciaRenderer::new());
     let mut renderers = CameraRenderers::default();
@@ -265,7 +265,7 @@ fn a_kind_with_its_own_renderer_takes_its_default_in_place() {
 
 #[test]
 fn a_feature_off_the_rendering_path_is_a_typed_diagnostic() {
-    let mut config = renderer_config("AcaciaRenderer3DAsset", &["acacia::deferred_only"]);
+    let mut config = renderer_config("acacia.render.renderer3d", &["acacia::deferred_only"]);
     config.rendering_path = Some(crate::engine::rendering_path_authored(RenderingPath::Forward));
     let default = bake("forward-3d", &config);
     let mut world = World::new();
@@ -296,7 +296,7 @@ fn a_feature_off_the_rendering_path_is_a_typed_diagnostic() {
 
 #[test]
 fn a_feature_the_device_cannot_draw_is_dropped_once_with_a_typed_diagnostic() {
-    let other = baked("other-3d", "AcaciaRenderer3DAsset", &[]);
+    let other = baked("other-3d", "acacia.render.renderer3d", &[]);
     let unsupported = || {
         Box::new(Presence {
             id: "acacia::needs_more",
@@ -334,8 +334,8 @@ fn a_feature_the_device_cannot_draw_is_dropped_once_with_a_typed_diagnostic() {
 
 #[test]
 fn two_defaults_of_one_kind_are_an_error_that_changes_nothing() {
-    let first = baked("first-3d", "AcaciaRenderer3DAsset", &["acacia::bloom"]);
-    let second = baked("second-3d", "AcaciaRenderer3DAsset", &["acacia::tonemap"]);
+    let first = baked("first-3d", "acacia.render.renderer3d", &["acacia::bloom"]);
+    let second = baked("second-3d", "acacia.render.renderer3d", &["acacia::tonemap"]);
     let mut world = World::new();
     world.insert_resource(AcaciaRenderer::new());
     world.insert_resource(presence_registry(&["acacia::bloom", "acacia::tonemap"]));
@@ -370,10 +370,10 @@ fn a_kind_applies_its_default_through_its_settings_hooks() {
         let angle = config.settings.get("isometric_angle").and_then(Value::as_float);
         world.resource_mut::<Applied>().0.push(angle);
     }
-    let mut config = renderer_config("AcaciaRenderer2DAsset", &[]);
+    let mut config = renderer_config("acacia.render.renderer2d", &[]);
     config.settings = Table::from([("isometric_angle".to_owned(), Value::Float(30.0))]);
     let iso = bake("iso-2d", &config);
-    let main = baked("main-3d", "AcaciaRenderer3DAsset", &[]);
+    let main = baked("main-3d", "acacia.render.renderer3d", &[]);
     let mut world = World::new();
     let mut live = AcaciaRenderer::new();
     live.add_feature(presence("acacia::sprites"));

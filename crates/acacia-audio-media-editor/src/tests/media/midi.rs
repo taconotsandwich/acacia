@@ -29,7 +29,7 @@ const CONTROL: u8 = 0xb0;
 const PEDAL: u8 = 64;
 
 const MIXER: &str = r#"
-type = "AudioMixerSettingsAsset"
+type = "acacia.audio.audiomixersettings"
 [[buses]]
 name = "Music"
 [[buses]]

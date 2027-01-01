@@ -54,8 +54,8 @@ fn a_settings_file_may_name_the_class_that_reads_it() {
 fn a_settings_file_naming_another_class_is_rejected() {
     for (authored, message) in [
         (
-            "type=\"PlayerSettingsAsset\"\ncount=7\n",
-            "expected 'StrictOrderSettingsAsset', found 'PlayerSettingsAsset'",
+            "type=\"acacia.app.playersettings\"\ncount=7\n",
+            "expected 'StrictOrderSettingsAsset', found 'acacia.app.playersettings'",
         ),
         ("type=3\ncount=7\n", "expected a string"),
     ] {

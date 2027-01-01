@@ -1,4 +1,4 @@
-type = "PlayerSettingsAsset"
+type = "acacia.app.playersettings"
 default_width = 1120
 default_height = 720
 fullscreen_mode = "windowed"

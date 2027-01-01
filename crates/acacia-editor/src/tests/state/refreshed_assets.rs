@@ -31,7 +31,7 @@ fn edited_state() -> (EditorState, String) {
 }
 
 fn undo_steps(state: &EditorState) -> Vec<&str> {
-    state.history.undo_stack.iter().map(EditorCommand::label).collect()
+    state.history.undo_stack.iter().map(|step| step.label()).collect()
 }
 
 /// The rows as they are, with `b` reimported.
@@ -87,7 +87,7 @@ fn stranded_file_replays_drop_the_asset_steps() {
             .history
             .undo_stack
             .iter()
-            .all(|command| matches!(command, EditorCommand::World { .. }))
+            .all(|step| matches!(step.command, EditorCommand::World { .. }))
     );
 }
 
@@ -101,7 +101,10 @@ fn a_replaced_row_drops_an_undone_asset_step_from_redo() {
     state.set_refreshed_assets(rows_with_b_rebuilt(&state), false);
 
     assert_eq!(state.history.redo_stack.len(), 1);
-    assert!(matches!(state.history.redo_stack[0], EditorCommand::World { .. }));
+    assert!(matches!(
+        state.history.redo_stack[0].command,
+        EditorCommand::World { .. }
+    ));
     assert_eq!(undo_steps(&state).len(), 1);
 }
 

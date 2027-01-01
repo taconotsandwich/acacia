@@ -170,7 +170,8 @@ fn emissive_floor(app: &mut acacia_app::App, size: f32, nits: f32) -> Entity {
 
 #[test]
 fn profiles_parse_with_defaults_and_reject_bad_documents() {
-    let profile = parse_lighting_bake_profile("type = \"LightingBakeProfileAsset\"\nsamples = 64\nseed = 9\n").unwrap();
+    let profile =
+        parse_lighting_bake_profile("type = \"acacia.light3d.lightingbakeprofile\"\nsamples = 64\nseed = 9\n").unwrap();
     assert_eq!(
         profile,
         LightingBakeProfile {
@@ -183,9 +184,9 @@ fn profiles_parse_with_defaults_and_reject_bad_documents() {
     for invalid in [
         "samples = 64\n",
         "type = \"Graph\"\n",
-        "type = \"LightingBakeProfileAsset\"\nrays = 4\n",
-        "type = \"LightingBakeProfileAsset\"\nsamples = 0\n",
-        "type = \"LightingBakeProfileAsset\"\nsamples = -1\n",
+        "type = \"acacia.light3d.lightingbakeprofile\"\nrays = 4\n",
+        "type = \"acacia.light3d.lightingbakeprofile\"\nsamples = 0\n",
+        "type = \"acacia.light3d.lightingbakeprofile\"\nsamples = -1\n",
     ] {
         assert!(parse_lighting_bake_profile(invalid).is_err(), "{invalid}");
     }

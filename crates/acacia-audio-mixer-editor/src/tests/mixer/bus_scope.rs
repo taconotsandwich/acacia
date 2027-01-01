@@ -33,7 +33,7 @@ fn project_audio_bus_choices_enumerate_master_and_authored_buses() {
     fs::create_dir_all(mixer_path.parent().unwrap()).unwrap();
     fs::write(
         &mixer_path,
-        r#"type = "AudioMixerSettingsAsset"
+        r#"type = "acacia.audio.audiomixersettings"
 
 [master]
 volume_db = 0.0
@@ -68,7 +68,7 @@ fn zone_profile_reverb_send_uses_audio_bus_picker_and_reports_missing_target() {
     fs::create_dir_all(mixer_path.parent().unwrap()).unwrap();
     fs::write(
         &mixer_path,
-        r#"type = "AudioMixerSettingsAsset"
+        r#"type = "acacia.audio.audiomixersettings"
 
 [[buses]]
 name = "Cathedral"

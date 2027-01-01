@@ -37,7 +37,7 @@ fn returns_to_default(screen_enabled: bool) {
     let world = World::new();
     assert!(pipeline.jitters(&world));
     let authored = config(
-        "AcaciaRenderer3DAsset",
+        "acacia.render.renderer3d",
         vec![("acacia::anti_aliasing", screen_enabled, Table::new())],
     );
     merge_pipeline_config_into(&authored, &mut pipeline, &builtins()).unwrap();
@@ -47,7 +47,7 @@ fn returns_to_default(screen_enabled: bool) {
         screen_enabled,
         "an explicit AA choice keeps its authored state"
     );
-    let default = config("AcaciaRenderer3DAsset", Vec::new());
+    let default = config("acacia.render.renderer3d", Vec::new());
     merge_pipeline_config_into(&default, &mut pipeline, &builtins()).unwrap();
     assert!(
         pipeline.jitters(&world),
@@ -78,7 +78,7 @@ fn a_pipeline_without_temporal_resolve_keeps_its_screen_aa() {
     // Only the temporal resolve is a default for screen AA to give way to.
     let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(tagged("acacia::anti_aliasing", "screen AA"));
-    let unnamed = config("AcaciaRenderer3DAsset", Vec::new());
+    let unnamed = config("acacia.render.renderer3d", Vec::new());
     merge_pipeline_config_into(&unnamed, &mut pipeline, &builtins()).unwrap();
     assert!(screen_aa_enabled(&pipeline));
 }
@@ -88,7 +88,7 @@ fn a_renderer_of_a_kind_the_default_does_not_serve_leaves_the_choice_as_it_is() 
     let mut pipeline = pipeline_of(&["acacia::sprites"]);
     pipeline.add_feature_enabled(Box::new(DefaultTemporal), false);
     pipeline.add_feature(tagged("acacia::anti_aliasing", "screen AA"));
-    let unnamed = config("AcaciaRenderer2DAsset", Vec::new());
+    let unnamed = config("acacia.render.renderer2d", Vec::new());
     merge_pipeline_config_into(&unnamed, &mut pipeline, &builtins()).unwrap();
     assert!(!pipeline.jitters(&World::new()));
     assert!(screen_aa_enabled(&pipeline));
@@ -118,7 +118,7 @@ fn any_default_a_package_describes_yields_to_the_feature_it_names() {
     }
     let naming = |ids: &[&str]| {
         config(
-            "AcaciaRenderer3DAsset",
+            "acacia.render.renderer3d",
             ids.iter().map(|id| (*id, true, Table::new())).collect(),
         )
     };

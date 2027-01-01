@@ -10,7 +10,7 @@ fn editor_default_3d_renderer_document_compiles() {
     let (_, service) = acacia_editor::project::create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let (_, (relative_path, _)) =
-        acacia_editor::project::create_data_asset(&service, &mut state, "AcaciaRenderer3DAsset", "DefaultRenderer")
+        acacia_editor::project::create_data_asset(&service, &mut state, "acacia.render.renderer3d", "DefaultRenderer")
             .unwrap();
     let source = std::fs::read_to_string(project_dir.join(relative_path)).unwrap();
     let renderer: Table = toml::from_str(&source).unwrap();

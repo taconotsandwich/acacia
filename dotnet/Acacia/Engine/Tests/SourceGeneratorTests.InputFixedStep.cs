@@ -10,7 +10,7 @@ namespace Acacia.Engine.Tests;
 public partial class SourceGeneratorTests
 {
     private const string FixedStepAsset = """
-type = "InputActionMapAsset"
+type = "acacia.input.inputactionmap"
 
 [maps.Gameplay.actions.Throttle]
 type = "Axis"

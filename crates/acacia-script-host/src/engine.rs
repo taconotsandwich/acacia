@@ -136,20 +136,6 @@ pub fn undeclared_write(cx: &ScriptCtx<'_>, component: &str) -> bool {
     cx.undeclared_write(component)
 }
 
-/// Gives `harness`'s world a queue for `E` and exposes it to scripts under
-/// its name, so a package tests what its script API does with an engine event.
-#[cfg(all(feature = "std", feature = "test-harness"))]
-pub fn expose_harness_event<E: acacia_ecs::Event>(harness: &mut crate::test_harness::ScriptHarness) {
-    harness.expose_event::<E>();
-}
-
-/// Makes the events sent in `harness`'s world since the last swap the batch
-/// scripts read, as the engine does at the top of a frame.
-#[cfg(all(feature = "std", feature = "test-harness"))]
-pub fn swap_harness_events(harness: &mut crate::test_harness::ScriptHarness) {
-    harness.swap_events();
-}
-
 /// Runs `system`, an exclusive system of a package, over `harness`'s world as
 /// the engine's schedule runs it, then raises the faults of the script
 /// callbacks it called. Bound callbacks reach the harness's scripts.

@@ -32,13 +32,13 @@ fn ui_text_input_blocks_gameplay_and_locks_non_rebindable_keys_only_while_claime
     }
 
     let project = r#"
-type = "InputSettingsAsset"
+type = "acacia.input.inputsettings"
 [input.schemes.KeyboardMouse]
 requires = ["Keyboard", "Mouse"]
 default = true
 "#;
     let toml = r#"
-type = "InputActionMapAsset"
+type = "acacia.input.inputactionmap"
 [maps.gameplay.actions.Attack]
 type = "Button"
 [[maps.gameplay.actions.Attack.bindings]]
@@ -273,7 +273,7 @@ fn ui_modal_claims_sync_context_stack_and_prompts_resolve_across_providers() {
     }
 
     let project = r#"
-type = "InputSettingsAsset"
+type = "acacia.input.inputsettings"
 [input.schemes.KeyboardMouse]
 requires = ["Keyboard", "Mouse"]
 default = true
@@ -285,7 +285,7 @@ requires = ["Gamepad"]
 requires = ["Gamepad"]
 "#;
     let map_toml = r#"
-type = "InputActionMapAsset"
+type = "acacia.input.inputactionmap"
 [maps.gameplay.actions.Attack]
 type = "Button"
 [[maps.gameplay.actions.Attack.bindings]]

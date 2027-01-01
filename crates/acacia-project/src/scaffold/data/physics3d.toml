@@ -1,4 +1,4 @@
-type = "PhysicsSettings3DAsset"
+type = "acacia.physics3d.physicssettings3d"
 gravity = [0.0, -9.81, 0.0]
 fixed_timestep = 0.016666668
 velocity_iterations = 4

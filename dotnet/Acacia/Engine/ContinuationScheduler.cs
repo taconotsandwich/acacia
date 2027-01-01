@@ -1,42 +1,54 @@
 namespace Acacia.Engine;
 
 /// <summary>
-/// Manages pending async continuations. Ticked once per frame from ScriptBridge
-/// to evaluate predicates and resume waiting coroutines.
+/// Manages pending async continuations. ScriptBridge ticks each <see cref="Phase"/>
+/// when the engine reaches it, to evaluate the predicates of the continuations that
+/// wait for that phase and resume their coroutines.
 /// </summary>
 /// <remarks>
-/// <see cref="Add"/> is safe from any thread: it queues into <c>ToAdd</c> under
-/// <c>Gate</c>, and each <see cref="Tick"/> starts by moving that queue into
-/// <c>Pending</c>. A continuation added on any thread, the script thread mid-tick
-/// among them, is therefore first evaluated and resumed by the script thread's
-/// next tick. Only the script thread touches <c>Pending</c>.
+/// <see cref="Add"/> is safe from any thread: it queues into its phase's <c>ToAdd</c>
+/// under <c>Gate</c>, and each <see cref="Tick"/> starts by moving that queue into the
+/// phase's <c>Pending</c>. A continuation added on any thread, the script thread mid-tick
+/// among them, is therefore first evaluated and resumed by the script thread's next tick
+/// of its phase. Only the script thread touches <c>Pending</c>.
 /// </remarks>
 internal static class ContinuationScheduler
 {
     private static readonly object Gate = new();
-    private static readonly ContinuationSet Pending = new();
-    private static readonly ContinuationSet ToAdd = new();
+    private static readonly PhaseContinuations[] Phases = [new(), new(), new()];
 
     internal static void Add(PendingContinuation cont)
     {
         cont.ScopeCancellationToken = ScriptContinuationScope.Token;
         lock (Gate)
         {
-            ToAdd.Add(cont);
+            Phases[(int)cont.Phase].ToAdd.Add(cont);
         }
     }
 
-    internal static void Tick()
+    /// <summary>Whether a continuation waits for <paramref name="phase"/>.</summary>
+    internal static bool HasWaits(Phase phase)
     {
+        PhaseContinuations continuations = Phases[(int)phase];
         lock (Gate)
         {
-            ToAdd.MoveTo(Pending);
+            return continuations.Pending.SlotCount > 0 || continuations.ToAdd.SlotCount > 0;
+        }
+    }
+
+    internal static void Tick(Phase phase = Phase.EarlyUpdate)
+    {
+        PhaseContinuations continuations = Phases[(int)phase];
+        ContinuationSet pending = continuations.Pending;
+        lock (Gate)
+        {
+            continuations.ToAdd.MoveTo(pending);
         }
         try
         {
-            for (int index = Pending.SlotCount - 1; index >= 0; index--)
+            for (int index = pending.SlotCount - 1; index >= 0; index--)
             {
-                PendingContinuation? continuation = Pending.At(index);
+                PendingContinuation? continuation = pending.At(index);
                 if (continuation is null)
                     continue;
                 if (
@@ -44,19 +56,19 @@ internal static class ContinuationScheduler
                     || continuation.ScopeCancellationToken.IsCancellationRequested
                 )
                 {
-                    Pending.RemoveAt(index);
+                    pending.RemoveAt(index);
                     continue;
                 }
                 if (continuation.IsReady())
                 {
-                    Pending.RemoveAt(index);
+                    pending.RemoveAt(index);
                     continuation.Invoke();
                 }
             }
         }
         finally
         {
-            Pending.Compact();
+            pending.Compact();
         }
     }
 
@@ -66,20 +78,32 @@ internal static class ContinuationScheduler
     /// </summary>
     internal static void PurgeEntity(ulong entityBits)
     {
-        Pending.RemoveEntity(entityBits);
-        lock (Gate)
+        foreach (PhaseContinuations continuations in Phases)
         {
-            ToAdd.RemoveEntity(entityBits);
+            continuations.Pending.RemoveEntity(entityBits);
+            lock (Gate)
+            {
+                continuations.ToAdd.RemoveEntity(entityBits);
+            }
         }
     }
 
     internal static void Clear()
     {
-        Pending.Clear();
-        lock (Gate)
+        foreach (PhaseContinuations continuations in Phases)
         {
-            ToAdd.Clear();
+            continuations.Pending.Clear();
+            lock (Gate)
+            {
+                continuations.ToAdd.Clear();
+            }
         }
+    }
+
+    private sealed class PhaseContinuations
+    {
+        internal ContinuationSet Pending { get; } = new();
+        internal ContinuationSet ToAdd { get; } = new();
     }
 
     private sealed class ContinuationSet

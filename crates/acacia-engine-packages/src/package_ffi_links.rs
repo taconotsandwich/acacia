@@ -23,6 +23,9 @@ pub(crate) fn package_ffi_links_for(specs: &[EnginePackageSpec]) -> String {
          pub fn register() {\n",
     );
     let mut ordered_ffi_crates: Vec<(&str, Vec<&str>)> = Vec::new();
+    // Packages whose assets only managed code reads: no `-ffi` crate of theirs
+    // makes the types known to a managed request.
+    let mut requested_only: Vec<(&EnginePackageSpec, Vec<&str>)> = Vec::new();
     for spec in specs {
         let mut features = spec
             .runtime_features
@@ -47,6 +50,9 @@ pub(crate) fn package_ffi_links_for(specs: &[EnginePackageSpec]) -> String {
             })
             .collect::<Vec<_>>();
         if crates.is_empty() {
+            if !spec.asset_types.is_empty() {
+                requested_only.push((spec, features));
+            }
             continue;
         }
         crates.sort_unstable();
@@ -62,19 +68,21 @@ pub(crate) fn package_ffi_links_for(specs: &[EnginePackageSpec]) -> String {
     for (crate_name, mut features) in ordered_ffi_crates {
         features.sort_unstable();
         features.dedup();
-        let cfg_guard = match features.as_slice() {
-            [feature] => format!("    #[cfg(feature = \"{feature}\")]\n"),
-            many => {
-                let clauses = many
-                    .iter()
-                    .map(|feature| format!("feature = \"{feature}\""))
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                format!("    #[cfg(any({clauses}))]\n")
-            }
-        };
-        source.push_str(&cfg_guard);
+        source.push_str(&cfg_guard(&features));
         source.push_str(&format!("    {}::register();\n", crate_name.replace('-', "_")));
+    }
+    for (spec, features) in requested_only {
+        let types = spec
+            .asset_types
+            .iter()
+            .map(|type_name| format!("\"{type_name}\""))
+            .collect::<Vec<_>>()
+            .join(", ");
+        source.push_str(&cfg_guard(&features));
+        source.push_str(&format!(
+            "    {{\n        struct Package;\n        \
+             acacia_scripting_core::requested_assets::register::<Package>(&[{types}]);\n    }}\n"
+        ));
     }
     source.push_str(
         "}\n\n\
@@ -112,6 +120,19 @@ pub(crate) fn package_ffi_links_for(specs: &[EnginePackageSpec]) -> String {
     }
     source.push_str("    ]\n    .into_iter()\n    .map(str::to_owned)\n    .collect()\n}\n");
     source
+}
+
+/// The `#[cfg(...)]` line that holds when any of `features` is on.
+fn cfg_guard(features: &[&str]) -> String {
+    let clauses = features
+        .iter()
+        .map(|feature| format!("feature = \"{feature}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    match features {
+        [_] => format!("    #[cfg({clauses})]\n"),
+        _ => format!("    #[cfg(any({clauses}))]\n"),
+    }
 }
 
 pub(crate) fn sync_reports(root: &Path, write: bool) -> Result<Vec<EnginePackageSyncReport>, FeatureSyncError> {

@@ -234,7 +234,7 @@ impl AcaciaRenderQualityLevel {
                 DEFAULT_CAMERA3D_RENDERER_KEY,
                 "Default Camera3D Renderer",
                 SettingsFieldType::AssetRef {
-                    asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+                    asset_type: Some(crate::AcaciaRenderer3DId::ASSET_TYPE.to_string()),
                 },
                 "Renderer of Camera3D sources at this level, in place of the project's.",
             ),
@@ -242,7 +242,7 @@ impl AcaciaRenderQualityLevel {
                 DEFAULT_CAMERA2D_RENDERER_KEY,
                 "Default Camera2D Renderer",
                 SettingsFieldType::AssetRef {
-                    asset_type: Some("AcaciaRenderer2DAsset".to_string()),
+                    asset_type: Some(crate::AcaciaRenderer2DId::ASSET_TYPE.to_string()),
                 },
                 "Renderer of Camera2D sources at this level, in place of the project's.",
             ),

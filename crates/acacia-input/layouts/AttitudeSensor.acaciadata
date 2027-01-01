@@ -1,4 +1,4 @@
-type = "InputDeviceLayoutAsset"
+type = "acacia.input.inputdevicelayout"
 # An attitude sensor: the device's orientation in space.
 name = "AttitudeSensor"
 controls = [{ name = "Attitude", value = "quaternion" }]

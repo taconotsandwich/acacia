@@ -340,7 +340,7 @@ fn an_asset_is_created_while_another_cannot_be_read() {
     let creations: [Create; 4] = [
         |service, state| create_material_asset(service, state, "metal", [1.0; 4]).map(|(_, (path, _))| path),
         |service, state| {
-            create_data_asset(service, state, "AcaciaRenderer3DAsset", "Renderer").map(|(_, (path, _))| path)
+            create_data_asset(service, state, "acacia.render.renderer3d", "Renderer").map(|(_, (path, _))| path)
         },
         |service, state| create_project_script_asset(service, state, "PlayerController").map(|(_, path)| path),
         |service, state| {

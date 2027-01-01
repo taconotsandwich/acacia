@@ -55,7 +55,7 @@ fn a_registration_after_assembly_is_logged_with_its_id() {
 
 #[test]
 fn a_kind_inserted_after_assembly_is_composed_by_the_next_assembly() {
-    let sprites = baked("sprites-2d", "AcaciaRenderer2DAsset", &["acacia::sprites"]);
+    let sprites = baked("sprites-2d", "acacia.render.renderer2d", &["acacia::sprites"]);
     let mut world = World::new();
     world.insert_resource(AcaciaRenderer::new());
     world.insert_resource(presence_registry(&["acacia::sprites"]));

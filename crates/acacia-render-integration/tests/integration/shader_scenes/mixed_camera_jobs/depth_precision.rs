@@ -22,7 +22,7 @@ fn point_lit_box(gpu: &GpuDevice, path: i64, samples: u32, camera_y: f32, (x, ro
     acacia_render::config::apply_authored_pipeline(
         &mut app.world,
         &acacia_render::config::AcaciaRendererConfig {
-            asset_type: Some("AcaciaRenderer3DAsset".into()),
+            asset_type: Some("acacia.render.renderer3d".into()),
             rendering_path: Some(path),
             settings: Default::default(),
             features: Vec::new(),

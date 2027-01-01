@@ -318,7 +318,7 @@ fn a_registered_track_samples_through_its_descriptor() {
     register_timeline_track(Arc::new(PreviewTrack("TestCueSampled"))).unwrap();
     register_timeline_track(Arc::new(CueTrack("TestCueSilent"))).unwrap();
     let document = r#"
-type = "TimelineAsset"
+type = "acacia.timeline.timeline"
 duration = 8.0
 
 [[tracks]]
@@ -567,7 +567,7 @@ fn retired_ui_property_tracks_are_reserved_non_editable_and_keep_source() {
     let source = project.join(&path);
     assert!(!session.timeline_add_track_of_type("UiProperty").is_success());
 
-    let retired_source = r##"type = "TimelineAsset"
+    let retired_source = r##"type = "acacia.timeline.timeline"
 schema = "acacia.timeline"
 duration = 4.0
 

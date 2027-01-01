@@ -12,7 +12,8 @@ use acacia_physics2d::components::{
 };
 use acacia_physics2d::events::{CollisionEvent2D, JointBrokenEvent2D, TriggerEvent2D};
 use acacia_physics2d::node_descriptors::{
-    register_character_controller_descriptor_2d, register_collider_descriptor_2d, register_rigidbody_descriptor_2d,
+    register_character_controller_descriptor_2d, register_collider_descriptor_2d, register_joint_descriptor_2d,
+    register_rigidbody_descriptor_2d,
 };
 use acacia_physics2d::resources::{
     ForceBuffer2D, PhysicsParentTransformCache2D, PhysicsRoutingCache2D, PhysicsSettings2D, PhysicsWorlds2D,
@@ -36,6 +37,7 @@ impl PhysicsPlugin2D {
             register_rigidbody_descriptor_2d(reg);
             register_collider_descriptor_2d(reg);
             register_character_controller_descriptor_2d(reg);
+            register_joint_descriptor_2d(reg);
         })
     }
 }

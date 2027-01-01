@@ -237,7 +237,9 @@ internal static partial class ScriptPacketWire
                 or ScriptDispatchControlKind.EndFrame
                 or ScriptDispatchControlKind.PumpEvents
                 or ScriptDispatchControlKind.InputFixedStep
-                or ScriptDispatchControlKind.InputProviders;
+                or ScriptDispatchControlKind.InputProviders
+                or ScriptDispatchControlKind.FixedUpdateWaits
+                or ScriptDispatchControlKind.EndOfFrameWaits;
         bool entityDestroyedKind = record.Kind == ScriptDispatchControlKind.EntityDestroyed;
         bool lifecycleKind =
             record.Kind

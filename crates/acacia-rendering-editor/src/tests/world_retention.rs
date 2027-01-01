@@ -79,7 +79,7 @@ fn the_world_view_compiles_the_3d_default_renderer_when_2d_package_is_absent() {
     std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
     std::fs::write(
         &settings,
-        "type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_renderer = \"not-an-asset-id\"\n",
+        "type = \"acacia.render.renderpipeline\"\ndefault_camera3d_renderer = \"not-an-asset-id\"\n",
     )
     .unwrap();
     let error = (crate::world_view_factory::WORLD_VIEW_FACTORY.compile_renderer)(project)
@@ -106,7 +106,7 @@ fn the_world_view_distinguishes_missing_editor_import_manifest_from_broken_rende
     std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
     std::fs::write(
         &settings,
-        "type = \"AcaciaRenderPipelineAsset\"\n\
+        "type = \"acacia.render.renderpipeline\"\n\
          default_camera3d_renderer = \"11111111-1111-4111-8111-111111111111\"\n",
     )
     .unwrap();

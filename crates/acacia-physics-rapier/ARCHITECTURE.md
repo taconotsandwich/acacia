@@ -121,8 +121,8 @@ Package: `acacia-physics`. Zone: runtime.
 - `src/tests/resting_pairs.rs`: one scene expanded over both dimensions
   for the events of a pair that falls asleep, wakes, ends or keeps an
   awake body.
-- Steps: `breadth.acacia-physics-rapier`. The proof macros run through
-  the rapier backends in `kani.classification`.
+- Steps: `breadth.acacia-physics-rapier`, with `2d` and `3d`. The proof
+  macros run through the rapier backends in `kani.classification`.
 
 ## Entry points
 

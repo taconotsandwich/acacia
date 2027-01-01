@@ -85,7 +85,7 @@ mod role_content {
     fn input_map_asset() -> FixtureAsset {
         let table: acacia_binary::Table = toml::from_str(
             r#"
-type = "InputActionMapAsset"
+type = "acacia.input.inputactionmap"
 [maps.Gameplay.actions.Jump]
 type = "Button"
 [[maps.Gameplay.actions.Jump.bindings]]

@@ -1,4 +1,4 @@
-use acacia_editor::data_fields::builtin_engine_data_schema;
+use acacia_editor::data_fields::{builtin_engine_data_schema, data_type_label};
 
 use super::LightingBakeProfile;
 
@@ -7,10 +7,11 @@ fn a_new_bake_profile_starts_at_the_runtime_defaults() {
     crate::initialize_editor_registry();
     let profile = LightingBakeProfile::default();
 
-    let schema = builtin_engine_data_schema("Acacia.Editor.LightingBakeProfileAsset")
+    let schema = builtin_engine_data_schema("acacia.light3d.lightingbakeprofile")
         .expect("the 3D package declares the bake profile");
 
     assert_eq!(schema.name, "LightingBakeProfileAsset");
+    assert_eq!(data_type_label(&schema.full_name), "LightingBakeProfileAsset");
     let defaults: Vec<(&str, Option<&toml::Value>)> = schema
         .fields
         .iter()
@@ -36,12 +37,4 @@ fn a_new_bake_profile_starts_at_the_runtime_defaults() {
             ),
         ]
     );
-}
-
-#[test]
-fn bake_profile_schema_resolves_under_acacia_editor_and_not_acacia_engine() {
-    crate::initialize_editor_registry();
-    assert!(builtin_engine_data_schema("LightingBakeProfileAsset").is_some());
-    assert!(builtin_engine_data_schema("Acacia.Editor.LightingBakeProfileAsset").is_some());
-    assert!(builtin_engine_data_schema("Acacia.Engine.LightingBakeProfileAsset").is_none());
 }

@@ -20,37 +20,37 @@ fn renderer_project_assets() -> Vec<(&'static str, &'static str, &'static str)> 
         (
             RENDERER_ASSET_ID,
             "rendering/default_renderer.acaciadata",
-            "AcaciaRenderer2DAsset",
+            "acacia.render.renderer2d",
         ),
         (
             SPRITES_FEATURE_ID,
             "rendering/feature_sprites.acaciadata",
-            "AcaciaSpritesFeatureAsset",
+            "acacia.render2d.spritesfeature",
         ),
         (
             UI_OVERLAY_FEATURE_ID,
             "rendering/feature_ui_overlay.acaciadata",
-            "AcaciaUIOverlayFeatureAsset",
+            "acacia.uipaint.uioverlayfeature",
         ),
         (
             COMPOSITE_FEATURE_ID,
             "rendering/feature_composite.acaciadata",
-            "AcaciaCompositeFeatureAsset",
+            "acacia.post.compositefeature",
         ),
         (
             TONEMAP_FEATURE_ID,
             "rendering/feature_tonemap.acaciadata",
-            "AcaciaTonemapFeatureAsset",
+            "acacia.post.tonemapfeature",
         ),
         (
             BLOOM_FEATURE_ID,
             "rendering/feature_bloom.acaciadata",
-            "AcaciaBloomFeatureAsset",
+            "acacia.post.bloomfeature",
         ),
         (
             ANTI_ALIASING_FEATURE_ID,
             "rendering/feature_anti_aliasing.acaciadata",
-            "AcaciaAntiAliasingFeatureAsset",
+            "acacia.post.antialiasingfeature",
         ),
     ]
 }
@@ -108,32 +108,32 @@ enabled = [{packages}]
     write_settings_file(
         project_dir,
         "assets/rendering/feature_sprites.acaciadata",
-        "type = \"AcaciaSpritesFeatureAsset\"\n",
+        "type = \"acacia.render2d.spritesfeature\"\n",
     );
     write_settings_file(
         project_dir,
         "assets/rendering/feature_composite.acaciadata",
-        "type = \"AcaciaCompositeFeatureAsset\"\n",
+        "type = \"acacia.post.compositefeature\"\n",
     );
     write_settings_file(
         project_dir,
         "assets/rendering/feature_ui_overlay.acaciadata",
-        "type = \"AcaciaUIOverlayFeatureAsset\"\n",
+        "type = \"acacia.uipaint.uioverlayfeature\"\n",
     );
     write_settings_file(
         project_dir,
         "assets/rendering/feature_tonemap.acaciadata",
-        "type = \"AcaciaTonemapFeatureAsset\"\n",
+        "type = \"acacia.post.tonemapfeature\"\n",
     );
     write_settings_file(
         project_dir,
         "assets/rendering/feature_bloom.acaciadata",
-        "type = \"AcaciaBloomFeatureAsset\"\n",
+        "type = \"acacia.post.bloomfeature\"\n",
     );
     write_settings_file(
         project_dir,
         "assets/rendering/feature_anti_aliasing.acaciadata",
-        "type = \"AcaciaAntiAliasingFeatureAsset\"\n",
+        "type = \"acacia.post.antialiasingfeature\"\n",
     );
 
     let refs = feature_ids
@@ -144,14 +144,14 @@ enabled = [{packages}]
     write_settings_file(
         project_dir,
         "assets/rendering/default_renderer.acaciadata",
-        &format!("type = \"AcaciaRenderer2DAsset\"\nfeature_assets = [{refs}]\n"),
+        &format!("type = \"acacia.render.renderer2d\"\nfeature_assets = [{refs}]\n"),
     );
 
     write_settings_file(
         project_dir,
         "settings/project/render_pipeline.acaciadata",
         &format!(
-            "type = \"AcaciaRenderPipelineAsset\"\ndefault_camera2d_renderer = \"{RENDERER_ASSET_ID}\"\n"
+            "type = \"acacia.render.renderpipeline\"\ndefault_camera2d_renderer = \"{RENDERER_ASSET_ID}\"\n"
         ),
     );
 }
@@ -222,7 +222,7 @@ fn renderer_pipeline_rejects_feature_whose_package_is_absent() {
                             ..
                         },
                         ..
-                    } if authored_type == "AcaciaCompositeFeatureAsset"
+                    } if authored_type == "acacia.post.compositefeature"
                 )
         ),
         "unexpected error: {err:?}"
@@ -383,29 +383,29 @@ fn write_two_family_renderer_project(project_dir: &std::path::Path, packages: &s
     assets.push((
         SECOND_RENDERER_2D_ID,
         "rendering/second_renderer.acaciadata",
-        "AcaciaRenderer2DAsset",
+        "acacia.render.renderer2d",
     ));
     assets.push((
         RENDERER_3D_ID,
         "rendering/renderer_3d.acaciadata",
-        "AcaciaRenderer3DAsset",
+        "acacia.render.renderer3d",
     ));
     write_renderer_registry(project_dir, &assets, &target);
     write_settings_file(
         project_dir,
         "assets/rendering/second_renderer.acaciadata",
-        "type = \"AcaciaRenderer2DAsset\"\nisometric_angle = 30.0\nfeature_assets = []\n",
+        "type = \"acacia.render.renderer2d\"\nisometric_angle = 30.0\nfeature_assets = []\n",
     );
     write_settings_file(
         project_dir,
         "assets/rendering/renderer_3d.acaciadata",
-        "type = \"AcaciaRenderer3DAsset\"\nfeature_assets = []\n",
+        "type = \"acacia.render.renderer3d\"\nfeature_assets = []\n",
     );
     write_settings_file(
         project_dir,
         "settings/project/render_pipeline.acaciadata",
         &format!(
-            "type = \"AcaciaRenderPipelineAsset\"\ndefault_camera2d_renderer = \"{RENDERER_ASSET_ID}\"\ndefault_camera3d_renderer = \"{RENDERER_3D_ID}\"\n"
+            "type = \"acacia.render.renderpipeline\"\ndefault_camera2d_renderer = \"{RENDERER_ASSET_ID}\"\ndefault_camera3d_renderer = \"{RENDERER_3D_ID}\"\n"
         ),
     );
 }
@@ -478,7 +478,7 @@ fn renderers_bake_every_registered_renderer_of_each_drawn_camera_kind() {
     .unwrap();
     assert_eq!(
         config_3d.asset_type.as_deref(),
-        Some("AcaciaRenderer3DAsset")
+        Some("acacia.render.renderer3d")
     );
 }
 
@@ -517,7 +517,7 @@ fn write_quality_level_project(project_dir: &std::path::Path, levels: &str) {
         project_dir,
         "settings/project/render_pipeline.acaciadata",
         &format!(
-            "type = \"AcaciaRenderPipelineAsset\"\n\
+            "type = \"acacia.render.renderpipeline\"\n\
              default_camera2d_renderer = \"{RENDERER_ASSET_ID}\"\n\
              default_camera3d_renderer = \"{RENDERER_3D_ID}\"\n{levels}"
         ),
@@ -655,7 +655,7 @@ fn webgpu_capability_warnings_land_in_build_report_warnings() {
         project_dir,
         "assets/rendering/default_renderer.acaciadata",
         &format!(
-            "type = \"AcaciaRenderer2DAsset\"\nfeature_assets = [\"{SPRITES_FEATURE_ID}\", \"{F16_FEATURE_ID}\"]\n"
+            "type = \"acacia.render.renderer2d\"\nfeature_assets = [\"{SPRITES_FEATURE_ID}\", \"{F16_FEATURE_ID}\"]\n"
         ),
     );
 

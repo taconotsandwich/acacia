@@ -10,6 +10,18 @@ use super::*;
 #[path = "lifecycle/input_debugger.rs"]
 mod input_debugger;
 
+// The managed frame pump drains audio, video and input first and needs their
+// exports: the test Engine is not package-filtered.
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "acacia-input",
+    feature = "input-maps",
+    feature = "acacia-audio",
+    feature = "acacia-video"
+))]
+#[path = "lifecycle/frame_waits.rs"]
+mod frame_waits;
+
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {

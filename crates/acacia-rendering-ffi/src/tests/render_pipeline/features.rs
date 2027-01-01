@@ -86,13 +86,13 @@ fn assembled_world() -> World {
     registry.register_renderer_settings(
         CameraSourceKind::Camera3D,
         SettingSchema {
-            type_name: "AcaciaRenderer3DAsset".to_owned(),
+            type_name: "acacia.render.renderer3d".to_owned(),
             fields: vec![f32_field("exposure_bias", 0.0, Some(-8.0), Some(8.0))],
         },
     );
     world.insert_resource(registry);
     let value: Value =
-        toml::from_str("type = \"AcaciaRenderer3DAsset\"\n[[features]]\nid = \"test::feature\"\nenabled = true\n")
+        toml::from_str("type = \"acacia.render.renderer3d\"\n[[features]]\nid = \"test::feature\"\nenabled = true\n")
             .unwrap();
     let bytes = acacia_binary::binary_value::encode(&value).unwrap();
     apply_authored_config(&mut world, &bytes).unwrap();
@@ -264,7 +264,7 @@ fn get_setting_info_encodes_feature_and_renderer_schemas() {
             assert_eq!(status, StatusCode::Ok);
             let r_value = acacia_binary::binary_value::decode(&r_bytes).unwrap();
             let r_schema: SettingSchema = acacia_binary::from_value(r_value).unwrap();
-            assert_eq!(r_schema.type_name, "AcaciaRenderer3DAsset");
+            assert_eq!(r_schema.type_name, "acacia.render.renderer3d");
         }
     })
     .expect("no world is bound");

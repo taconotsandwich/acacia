@@ -66,7 +66,10 @@ public class RuntimeReferenceApiValidationTests
         DataBridge.ClearCache();
 
         Assert.Throws<FormatException>(() =>
-            DataBridge.CacheDataAsset("not-an-asset-id", TestDataPayload.Encode("type = \"InputSettingsAsset\""))
+            DataBridge.CacheDataAsset(
+                "not-an-asset-id",
+                TestDataPayload.Encode("type = \"acacia.input.inputsettings\"")
+            )
         );
     }
 

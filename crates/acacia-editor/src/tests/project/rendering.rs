@@ -291,14 +291,14 @@ fn data_asset_unknown_type_shows_unknown_hint() {
 
 #[test]
 fn data_asset_engine_type_shows_engine_hint_not_build_prompt() {
-    // An engine-defined data type (Acacia.Engine namespace) is never harvested
+    // An engine-defined data type (an `acacia.` catalog key) is never harvested
     // into the project's script manifest, so the "Build Scripts" advice would
     // never clear. It must show the engine-type hint instead, even when scripts
     // HAVE been built (a non-empty manifest that simply does not list it).
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         Some(&data_manifest_fixture()),
         "assets/data/input.acaciadata",
-        "type = \"Acacia.Engine.Input.InputSettingsAsset\"\n",
+        "type = \"acacia.input.inputsettings\"\n",
     );
     let rows = inspector_rows_for(&state, &asset_id);
     let hint = rows.iter().find(|f| f.group == DATA_HINT_GROUP).unwrap();
@@ -318,7 +318,7 @@ fn data_asset_engine_type_skips_build_prompt_even_with_empty_manifest() {
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         None,
         "assets/data/physics.acaciadata",
-        "type = \"Acacia.Engine.Physics2D.PhysicsSettings2DAsset\"\n",
+        "type = \"acacia.physics2d.physicssettings2d\"\n",
     );
     let rows = inspector_rows_for(&state, &asset_id);
     let hint = rows.iter().find(|f| f.group == DATA_HINT_GROUP).unwrap();
@@ -327,11 +327,11 @@ fn data_asset_engine_type_skips_build_prompt_even_with_empty_manifest() {
 }
 
 #[test]
-fn data_asset_editor_type_skips_build_prompt() {
+fn data_asset_unknown_engine_type_skips_build_prompt() {
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         Some(&data_manifest_fixture()),
-        "assets/data/editor_tool.acaciadata",
-        "type = \"Acacia.Editor.UnknownEditorDataAsset\"\n",
+        "assets/data/unknown.acaciadata",
+        "type = \"acacia.app.unknowndata\"\n",
     );
     let rows = inspector_rows_for(&state, &asset_id);
     let hint = rows.iter().find(|f| f.group == DATA_HINT_GROUP).unwrap();
@@ -344,7 +344,7 @@ fn renderer_asset_uses_builtin_engine_schema_without_script_manifest() {
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         None,
         "assets/rendering/default_renderer.acaciadata",
-        "type = \"AcaciaRenderer3DAsset\"\nrendering_path = 2\nfeature_assets = []\n",
+        "type = \"acacia.render.renderer3d\"\nrendering_path = 2\nfeature_assets = []\n",
     );
     let rows = inspector_rows_for(&state, &asset_id);
 
@@ -371,7 +371,7 @@ fn renderer_feature_asset_uses_builtin_engine_schema_without_script_manifest() {
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         None,
         "assets/rendering/features/bloom.acaciadata",
-        "type = \"AcaciaBloomFeatureAsset\"\nthreshold = 1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6\n",
+        "type = \"acacia.post.bloomfeature\"\nthreshold = 1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6\n",
     );
     let rows = inspector_rows_for(&state, &asset_id);
 
@@ -396,7 +396,7 @@ fn renderer_feature_builtin_schema_field_is_editable() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_data_asset(
         None,
         "assets/rendering/features/bloom.acaciadata",
-        "type = \"AcaciaBloomFeatureAsset\"\nthreshold = 1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6\n",
+        "type = \"acacia.post.bloomfeature\"\nthreshold = 1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6\n",
     );
 
     set_project_asset_field_journaled(&service, &mut state, &asset_id, "threshold", "1.5").unwrap();

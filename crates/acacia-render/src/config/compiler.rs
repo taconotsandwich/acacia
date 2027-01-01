@@ -4,7 +4,7 @@ use acacia_binary::{Table, Value};
 use serde::Deserialize;
 
 use super::settings::{settings_block, settings_table};
-use super::validation::validate_renderer_asset_type;
+use super::validation::{renderer_asset_kind, renderer_asset_type, validate_renderer_asset_type};
 use super::{AcaciaRenderFeatureConfig, AcaciaRendererConfig, RenderConfigError, RenderFeatureConstructorRegistry};
 use crate::{CameraSourceKind, RenderPassEvent, RenderingPath};
 
@@ -26,19 +26,7 @@ where
     F: FnMut(&str) -> Result<Table, Box<dyn std::error::Error + Send + Sync>>,
 {
     let asset_type = required_string(renderer, "type")?;
-    let asset_type = short_type(asset_type);
-    let context = match asset_type {
-        "AcaciaRenderer3DAsset" => CameraSourceKind::Camera3D,
-        "AcaciaRenderer2DAsset" => CameraSourceKind::Camera2D,
-        "AcaciaRendererAsset" => {
-            return Err(RenderConfigError::AbstractRendererAssetType);
-        }
-        other => {
-            return Err(RenderConfigError::UnsupportedRendererAssetType {
-                asset_type: other.to_owned(),
-            });
-        }
-    };
+    let context = renderer_asset_kind(asset_type)?;
     let settings = renderer_settings(renderer, registry, context)?;
 
     let rendering_path = if context == CameraSourceKind::Camera3D {
@@ -178,13 +166,6 @@ fn renderer_settings(
     settings_table(&block).map_err(invalid)
 }
 
-fn renderer_asset_type(kind: CameraSourceKind) -> &'static str {
-    match kind {
-        CameraSourceKind::Camera3D => "AcaciaRenderer3DAsset",
-        CameraSourceKind::Camera2D => "AcaciaRenderer2DAsset",
-    }
-}
-
 /// The event a feature asset places its feature at, saved by name, if it
 /// names one.
 fn feature_event(feature: &Table, reference: &str) -> Result<Option<RenderPassEvent>, RenderConfigError> {
@@ -294,10 +275,6 @@ pub(crate) fn renderer_number(table: &Table, key: &'static str, default: f32) ->
             .ok_or(RenderConfigError::ExpectedNumberField { key }),
         None => Ok(default),
     }
-}
-
-fn short_type(authored_type: &str) -> &str {
-    authored_type.rsplit('.').next().unwrap_or(authored_type)
 }
 
 #[cfg(test)]

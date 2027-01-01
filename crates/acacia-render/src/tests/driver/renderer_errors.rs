@@ -81,10 +81,10 @@ struct AssembledFixtures {
 }
 
 fn assembled_world(quality_levels: Vec<BakedQualityLevel>) -> AssembledFixtures {
-    let default_3d = bake_renderer("test.default_3d", "AcaciaRenderer3DAsset", "default_3d");
-    let alt_3d = bake_renderer("test.alt_3d", "AcaciaRenderer3DAsset", "alt_3d");
-    let default_2d = bake_renderer("test.default_2d", "AcaciaRenderer2DAsset", "default_2d");
-    let alt_2d = bake_renderer("test.alt_2d", "AcaciaRenderer2DAsset", "alt_2d");
+    let default_3d = bake_renderer("test.default_3d", "acacia.render.renderer3d", "default_3d");
+    let alt_3d = bake_renderer("test.alt_3d", "acacia.render.renderer3d", "alt_3d");
+    let default_2d = bake_renderer("test.default_2d", "acacia.render.renderer2d", "default_2d");
+    let alt_2d = bake_renderer("test.alt_2d", "acacia.render.renderer2d", "alt_2d");
 
     let mut world = World::new();
     world.insert_resource(AcaciaRenderer::new());
@@ -411,8 +411,8 @@ fn despawned_cameras_are_pruned_from_reported_bad_renderers_at_frame_end() {
     renderers.insert_kind(CameraSourceKind::Camera2D, chain_2d);
     app.world.insert_resource(renderers);
 
-    let default_3d = bake_renderer("test.prune.default_3d", "AcaciaRenderer3DAsset", "default_3d");
-    let default_2d = bake_renderer("test.prune.default_2d", "AcaciaRenderer2DAsset", "default_2d");
+    let default_3d = bake_renderer("test.prune.default_3d", "acacia.render.renderer3d", "default_3d");
+    let default_2d = bake_renderer("test.prune.default_2d", "acacia.render.renderer2d", "default_2d");
     let manifest = RendererManifest {
         renderers: vec![default_3d.clone(), default_2d.clone()],
         defaults: vec![default_3d.id, default_2d.id],

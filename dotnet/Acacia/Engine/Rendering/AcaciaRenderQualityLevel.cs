@@ -9,7 +9,7 @@ using Acacia.Engine.Rendering3D;
 namespace Acacia.Engine.Rendering;
 
 /// <summary>
-/// What one quality level changes of the <see cref="AcaciaRenderPipelineAsset"/> it belongs to; everything it
+/// What one quality level changes of the <see cref="acacia.render.renderpipeline"/> it belongs to; everything it
 /// leaves unset comes from the asset. Each default renderer it names replaces the asset's default of that camera
 /// kind, a camera that names a renderer it substitutes draws with the substitute, and each render target value it
 /// sets replaces the asset's. Automatic selection takes the last level whose minimum features the device has.

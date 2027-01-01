@@ -252,7 +252,7 @@ fn scaffolded_audio_projects_carry_the_default_bus_graph() {
     // The bus surface is compiled from the typed settings by a Roslyn generator,
     // so the scaffold's job ends at writing one document both can read.
     let content = std::fs::read_to_string(project_path.join(PROJECT_AUDIO_MIXER_CONFIG)).unwrap();
-    assert!(content.starts_with("type = \"AudioMixerSettingsAsset\""));
+    assert!(content.starts_with("type = \"acacia.audio.audiomixersettings\""));
     assert!(!content.contains("name = \"Master\""));
     assert!(content.contains("name = \"Music\"\nid = 1"));
     assert!(content.contains("name = \"SFX\"\nid = 2"));
@@ -386,6 +386,28 @@ fn a_read_only_sample_copies_into_files_its_user_can_edit() {
 }
 
 #[test]
+fn a_sample_copies_without_the_nuget_config_a_script_build_generated() {
+    let dir = tempfile::tempdir().unwrap();
+    let sample = dir.path().join("sample");
+    std::fs::create_dir_all(sample.join("tools")).unwrap();
+    let declaration = "<?xml version=\"1.0\" encoding=\"utf-8\"?>";
+    let marker = acacia_paths::nuget_config::GENERATED_NUGET_CONFIG_MARKER;
+    let authored = format!("{declaration}\n<configuration />\n");
+    std::fs::write(
+        sample.join("NuGet.Config"),
+        format!("{declaration}\n{marker}\n<configuration />\n"),
+    )
+    .unwrap();
+    std::fs::write(sample.join("tools/nuget.config"), &authored).unwrap();
+    let project = dir.path().join("project");
+
+    copy_sample_tree(&sample, &project).unwrap();
+
+    assert!(!project.join("NuGet.Config").exists());
+    assert_eq!(std::fs::read_to_string(project.join("tools/nuget.config")).unwrap(), authored);
+}
+
+#[test]
 fn pre_commit_validates_the_staged_node_without_using_the_merge_driver() {
     let dir = tempfile::tempdir().unwrap();
     let project_path = dir.path().join("hook-test");
@@ -446,12 +468,12 @@ fn default_scaffold_initializes_git_with_project_config() {
 }
 
 #[test]
-fn git_initialization_reports_missing_executable() {
+fn a_project_goes_without_a_repository_where_git_is_not_installed() {
     let dir = tempfile::tempdir().unwrap();
-    let error = init_git_with_program(dir.path(), OsStr::new("acacia-test-missing-git-executable"))
-        .unwrap_err();
 
-    assert!(matches!(error, ProjectError::IO(_)));
+    init_git_with_program(dir.path(), OsStr::new("acacia-test-missing-git-executable")).unwrap();
+
+    assert!(!dir.path().join(".git").exists());
 }
 
 #[test]
@@ -488,17 +510,17 @@ fn settings_files_have_type_field() {
 
     let physics =
         std::fs::read_to_string(project_path.join("settings/project/physics3d.acaciadata")).unwrap();
-    assert!(physics.starts_with("type = \"PhysicsSettings3DAsset\""));
+    assert!(physics.starts_with("type = \"acacia.physics3d.physicssettings3d\""));
 
     let layers =
         std::fs::read_to_string(project_path.join("settings/project/render_layers.acaciadata"))
             .unwrap();
-    assert!(layers.starts_with("type = \"RenderLayerSettingsAsset\""));
+    assert!(layers.starts_with("type = \"acacia.app.renderlayersettings\""));
 
     let sort_layers =
         std::fs::read_to_string(project_path.join("settings/project/sort_layers.acaciadata"))
             .unwrap();
-    assert!(sort_layers.starts_with("type = \"SortLayerSettingsAsset\""));
+    assert!(sort_layers.starts_with("type = \"acacia.render.sortlayersettings\""));
     assert!(sort_layers.contains("layers = [\"Default\", \"UI\"]"));
 
     // Scaffolds author no renderer: the plugin-assembled default pipeline is
@@ -516,7 +538,7 @@ fn assert_starts_in_automatic_exposure(project_path: &Path) {
     let settings: toml::Table = toml::from_str(&settings).unwrap();
     assert_eq!(
         settings.get("type").and_then(toml::Value::as_str),
-        Some("AcaciaRenderPipelineAsset")
+        Some("acacia.render.renderpipeline")
     );
     assert_eq!(
         settings

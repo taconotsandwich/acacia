@@ -109,7 +109,7 @@ Package: `acacia-core`. Zone: runtime.
 ## Features
 
 - `layout-files`: `LayoutFile::parse` reads a typed `.acaciadata` source
-  with `type = "InputDeviceLayoutAsset"`. `acacia-input` turns it on
+  with `type = "acacia.input.inputdevicelayout"`. `acacia-input` turns it on
   under `action-maps`; `acacia-winit` turns it on in its tests.
 
 ## Testing

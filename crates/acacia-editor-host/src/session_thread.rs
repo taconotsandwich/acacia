@@ -600,6 +600,9 @@ fn serve<F>(
             };
             pump.ticked(tick, session.dock_view());
             pump.make_thumbnails(|wanted| session.thumbnails(wanted, &snapshots.read().snapshot));
+            if session.draw_dropped_thumbnails() {
+                pump.ask_tick();
+            }
         }
         let wait = if session.agentic_pending() {
             Some(

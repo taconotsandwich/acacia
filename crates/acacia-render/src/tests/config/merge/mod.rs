@@ -174,7 +174,7 @@ fn keep_leaves_a_present_feature_where_it_draws_without_constructing() {
     pipeline.add_feature(frame_overlay("baseline"));
 
     let config = config(
-        "AcaciaRenderer2DAsset",
+        "acacia.render.renderer2d",
         vec![("acacia::ui_overlay", true, Table::new())],
     );
 
@@ -199,7 +199,7 @@ fn non_empty_settings_reconstruct_present_feature() {
 
     let mut settings = Table::new();
     settings.insert("contrast".to_string(), Value::Float(1.0));
-    let config = config("AcaciaRenderer3DAsset", vec![("acacia::tonemap", true, settings)]);
+    let config = config("acacia.render.renderer3d", vec![("acacia::tonemap", true, settings)]);
     let mut registry = builtins();
     let schema = acacia_core::SettingSchema::new(
         "acacia::tonemap".to_owned(),
@@ -232,7 +232,7 @@ fn empty_settings_keep_merges_without_a_registered_constructor() {
     let mut pipeline = pipeline_of(&["acacia::sprites", "acacia::ui_overlay"]);
 
     let config = config(
-        "AcaciaRenderer2DAsset",
+        "acacia.render.renderer2d",
         vec![
             ("acacia::sprites", true, Table::new()),
             ("acacia::ui_overlay", true, Table::new()),
@@ -264,7 +264,7 @@ fn renderer_3d_insert_places_anti_aliasing_after_the_ui_passes() {
     ]);
 
     let config = config(
-        "AcaciaRenderer3DAsset",
+        "acacia.render.renderer3d",
         vec![("acacia::anti_aliasing", true, Table::new())],
     );
 
@@ -294,7 +294,7 @@ fn two_d_insert_places_anti_aliasing_before_composite() {
     let mut pipeline = pipeline_of(&["acacia::sprites", "acacia::tonemap", "acacia::composite"]);
 
     let config = config(
-        "AcaciaRenderer2DAsset",
+        "acacia.render.renderer2d",
         vec![("acacia::anti_aliasing", true, Table::new())],
     );
 
@@ -320,7 +320,7 @@ fn two_d_baseline_merges_the_full_authored_post_chain() {
     pipeline.add_feature(frame_overlay("baseline"));
 
     let config = config(
-        "AcaciaRenderer2DAsset",
+        "acacia.render.renderer2d",
         vec![
             ("acacia::sprites", true, Table::new()),
             ("acacia::bloom", true, Table::new()),

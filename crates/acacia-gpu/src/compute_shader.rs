@@ -533,29 +533,10 @@ impl ComputeShaderRegistry {
         shader_modules: &mut ShaderModuleStore,
         pipelines: Option<&mut PipelineCache>,
     ) -> bool {
-        self.destroy_with_gpu_resources(handle, shader_modules, None, None, None, pipelines)
+        self.destroy_with_optional_gpu_resources(handle, Some(shader_modules), None, None, None, pipelines)
     }
 
-    /// Destroy a compute shader and any GPU resources owned by the shader entry.
-    pub fn destroy_with_gpu_resources(
-        &mut self,
-        handle: ComputeShaderHandle,
-        shader_modules: &mut ShaderModuleStore,
-        bind_groups: Option<&mut BindGroupStore>,
-        buffers: Option<&mut BufferStore>,
-        textures: Option<&mut TextureStore>,
-        pipelines: Option<&mut PipelineCache>,
-    ) -> bool {
-        self.destroy_with_optional_gpu_resources(
-            handle,
-            Some(shader_modules),
-            bind_groups,
-            buffers,
-            textures,
-            pipelines,
-        )
-    }
-
+    /// Destroy a compute shader and what its entry owns in each store given.
     pub(crate) fn destroy_with_optional_gpu_resources(
         &mut self,
         handle: ComputeShaderHandle,

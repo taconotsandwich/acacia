@@ -133,3 +133,16 @@ fn finish_capture_requires_exact_rgba_byte_length() {
     let rendered = finish_capture(&mut queue, in_flight_good, [2, 2]).unwrap();
     assert_eq!(rendered.pixels.len(), 16);
 }
+
+#[test]
+fn a_model_to_draw_again_leaves_the_drawn_ones_and_asks_for_a_rescan() {
+    let mut thumbnails = ModelThumbnails::new(None);
+    let key = |id: &str| (id.to_string(), "fp".to_string());
+    thumbnails.cached = [key("dropped"), key("held")].into();
+    thumbnails.queue.dirty = false;
+
+    thumbnails.draw_again(&[key("dropped")].into());
+
+    assert_eq!(thumbnails.cached, [key("held")].into());
+    assert!(thumbnails.queue.dirty);
+}

@@ -82,7 +82,9 @@ impl EditorWorkflow {
                 let path = snapshot
                     .assets
                     .iter()
-                    .find(|asset| asset.id == snapshot.selected_asset_id && asset.kind == "LightingBakeProfileAsset")
+                    .find(|asset| {
+                        asset.id == snapshot.selected_asset_id && asset.kind == "acacia.light3d.lightingbakeprofile"
+                    })
                     .map(|asset| asset.path.clone())
                     .ok_or("Select a LightingBakeProfileAsset data asset first.")?;
                 session.presentation_mut().lighting_profile = Some(path);
@@ -94,7 +96,8 @@ impl EditorWorkflow {
             }
             "create-lighting-profile" => {
                 let mut session = services.session().borrow_mut();
-                let (result, id) = session.create_data_asset("LightingBakeProfileAsset", "LightingBakeProfileAsset");
+                let (result, id) =
+                    session.create_data_asset("acacia.light3d.lightingbakeprofile", "LightingBakeProfileAsset");
                 if result.is_success() {
                     if let Some(id) = id {
                         session.select_asset(&id);

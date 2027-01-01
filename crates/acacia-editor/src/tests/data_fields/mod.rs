@@ -203,21 +203,17 @@ fn managed_native_lookup_collision_is_a_hard_error() {
 }
 
 #[test]
-fn builtin_engine_schema_resolves_deep_header_with_bare_fields() {
-    let deep_header = "Acacia.Engine.Rendering3D.AcaciaShadowFeatureAsset";
-    let bare = builtin_engine_data_schema("AcaciaShadowFeatureAsset").unwrap();
-    let deep = builtin_engine_data_schema(deep_header).unwrap();
+fn builtin_engine_schema_resolves_a_catalog_key_and_is_shown_by_its_class() {
+    let schema = builtin_engine_data_schema("acacia.render3d.shadowfeature").unwrap();
 
-    assert_eq!(deep.fields, bare.fields);
-    assert_eq!(deep.full_name, deep_header);
-}
-
-#[test]
-fn builtin_engine_schema_resolves_bare_header_with_original_full_name() {
-    let bare_header = "AcaciaShadowFeatureAsset";
-    let schema = builtin_engine_data_schema(bare_header).unwrap();
-
-    assert_eq!(schema.full_name, bare_header);
+    assert_eq!(schema.full_name, "acacia.render3d.shadowfeature");
+    assert_eq!(schema.name, "AcaciaShadowFeatureAsset");
+    assert_eq!(schema.fields[0].key, "enabled");
+    assert_eq!(schema.fields[1].key, "atlas_size");
+    assert_eq!(
+        data_type_label("acacia.render3d.shadowfeature"),
+        "AcaciaShadowFeatureAsset"
+    );
 }
 
 #[test]
@@ -230,9 +226,15 @@ fn builtin_engine_schema_resolves_the_render_texture_catalog_key() {
 }
 
 #[test]
-fn builtin_engine_schema_rejects_non_engine_qualified_header_collision() {
-    assert!(builtin_engine_data_schema("Game.Scripts.AcaciaShadowFeatureAsset").is_none());
-    assert!(builtin_engine_data_schema("Acacia.Editor.AcaciaShadowFeatureAsset").is_none());
+fn builtin_engine_schema_answers_the_catalog_key_alone() {
+    crate::initialize_editor_registry();
+    for header in [
+        "AcaciaShadowFeatureAsset",
+        "Acacia.Engine.Rendering3D.AcaciaShadowFeatureAsset",
+        "Game.acacia.render3d.shadowfeature",
+    ] {
+        assert!(builtin_engine_data_schema(header).is_none(), "{header}");
+    }
 }
 
 #[test]

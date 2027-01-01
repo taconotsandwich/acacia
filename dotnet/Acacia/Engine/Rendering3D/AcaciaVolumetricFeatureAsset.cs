@@ -5,6 +5,7 @@ namespace Acacia.Engine.Rendering3D;
 
 /// <summary>Renderer quality for the scene's VolumetricFog component.</summary>
 [NoRustTwin("Authoring 3D render feature asset; Rust runtime pipeline features stay engine-only outside script.")]
+[AssetCatalogType("acacia.render3d.volumetricfeature")]
 public sealed class AcaciaVolumetricFeatureAsset : AcaciaRenderFeature3DAsset
 {
     [SerializeField, InspectorName("Grid Width"), InspectorOrder(10), Range(1f, 256f)]

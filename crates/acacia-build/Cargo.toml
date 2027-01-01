@@ -124,6 +124,7 @@ acacia-rendering3d = [
     "acacia-import/acacia-rendering3d",
     "dep:acacia-render3d",
     "dep:acacia-light3d",
+    "dep:acacia-line",
     "dep:acacia-material",
     "acacia-post/post3d",
     "dep:acacia-rendering3d-shader-aot",
@@ -354,6 +355,7 @@ acacia-cloth = { path = "../acacia-cloth", features = ["runtime"], optional = tr
 acacia-environment = { path = "../acacia-environment", features = ["runtime"], optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
 acacia-light3d = { path = "../acacia-light3d", features = ["authoring"], optional = true }
+acacia-line = { path = "../acacia-line", features = ["authoring"], optional = true }
 acacia-navigation = { path = "../acacia-navigation", optional = true }
 acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }

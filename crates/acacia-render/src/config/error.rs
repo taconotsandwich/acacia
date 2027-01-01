@@ -34,10 +34,11 @@ pub enum RenderConfigError {
     Binary(#[from] acacia_binary::BinaryError),
     #[error("{0}")]
     Value(#[from] acacia_binary::ValueError),
-    #[error("AcaciaRendererAsset is abstract; use AcaciaRenderer3DAsset or AcaciaRenderer2DAsset")]
+    #[error("AcaciaRendererAsset is abstract; use acacia.render.renderer3d or acacia.render.renderer2d")]
     AbstractRendererAssetType,
     #[error(
-        "unsupported renderer asset type \"{asset_type}\"; expected AcaciaRenderer3DAsset or AcaciaRenderer2DAsset"
+        "unsupported renderer asset type \"{asset_type}\"; \
+         expected acacia.render.renderer3d or acacia.render.renderer2d"
     )]
     UnsupportedRendererAssetType { asset_type: String },
     #[error("render_target.render_scale must be greater than zero")]
@@ -102,7 +103,7 @@ pub enum RenderConfigError {
     #[error("field \"{key}\" must be a number")]
     ExpectedNumberField { key: &'static str },
     #[error(
-        "authored AcaciaRenderer2DAsset does not match the plugin-assembled baseline; \
+        "the authored 2D renderer does not match the plugin-assembled baseline; \
          the live pipeline hosts no feature that serves Camera2D alone"
     )]
     MissingCamera2DHost,

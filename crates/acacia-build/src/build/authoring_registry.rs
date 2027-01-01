@@ -42,6 +42,10 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
             .register_component::<acacia_render3d::BillboardRenderer>("BillboardRenderer");
         app.world.register_component::<acacia_render3d::Decal>("Decal");
         app.world
+            .register_component::<acacia_line::LineRenderer>("LineRenderer");
+        app.world
+            .register_component::<acacia_line::TrailRenderer>("TrailRenderer");
+        app.world
             .register_component::<acacia_light3d::DirectionalLight3D>("DirectionalLight3D");
         app.world
             .register_component::<acacia_light3d::PointLight3D>("PointLight3D");
@@ -181,6 +185,7 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
             .register_component::<acacia_physics3d::Rigidbody3D>("Rigidbody3D");
         app.world
             .register_component::<acacia_physics3d::CharacterController3D>("CharacterController3D");
+        app.world.register_component::<acacia_physics3d::Joint3D>("Joint3D");
     }
 
     #[cfg(feature = "acacia-physics2d")]
@@ -189,6 +194,7 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
             .register_component::<acacia_physics2d::Rigidbody2D>("Rigidbody2D");
         app.world
             .register_component::<acacia_physics2d::CharacterController2D>("CharacterController2D");
+        app.world.register_component::<acacia_physics2d::Joint2D>("Joint2D");
         app.world
             .register_component::<acacia_physics2d::Collider2D>("Collider2D");
     }

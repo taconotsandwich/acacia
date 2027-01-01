@@ -24,7 +24,7 @@ const INT16_STEP: f32 = 1.0 / 32_767.0;
 
 fn mixer(rate: u32) -> String {
     format!(
-        "type = \"AudioMixerSettingsAsset\"\nsample_rate = {rate}\n\n\
+        "type = \"acacia.audio.audiomixersettings\"\nsample_rate = {rate}\n\n\
          [[buses]]\nname = \"Music\"\n\n\
          [[buses]]\nname = \"Quiet\"\nvolume_db = -6.0\n"
     )

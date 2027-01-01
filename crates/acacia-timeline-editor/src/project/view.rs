@@ -203,7 +203,7 @@ fn parse_tracks_with(
 /// Build the "Timeline" inspector section for a timeline `.acaciadata` (an
 /// editable `duration` row plus track/clip/marker/group counts), then a section
 /// for each clip whose descriptor shows a payload. The fields live at the top
-/// level of the data envelope, beside the `type = "TimelineAsset"` header.
+/// level of the data envelope, beside the `type = "acacia.timeline.timeline"` header.
 /// Returns no rows for any non-timeline asset so the generic Asset/Data sections
 /// own those.
 pub(in crate::project) fn timeline_inspector_fields(project_dir: &Path, registry_path: &str) -> Vec<InspectorField> {

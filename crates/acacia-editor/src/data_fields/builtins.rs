@@ -8,14 +8,90 @@ use super::{DataFieldDescriptor, DataTypeSchema};
 /// its `.acaciadata` files.
 pub(crate) const RENDER_TEXTURE_TYPE_NAME: &str = "acacia.render.rendertexture";
 
+/// The engine's data types that no package describes to the editor: the `type`
+/// header of their `.acaciadata` files, and the C# class they are shown by.
+const ENGINE_DATA_TYPES: &[(&str, &str)] = &[
+    ("acacia.app.collisionsettings", "CollisionSettingsAsset"),
+    ("acacia.app.playersettings", "PlayerSettingsAsset"),
+    ("acacia.app.renderlayersettings", "RenderLayerSettingsAsset"),
+    ("acacia.app.tagsettings", "TagSettingsAsset"),
+    ("acacia.audio.audiomixersettings", "AudioMixerSettingsAsset"),
+    ("acacia.input.inputactionmap", "InputActionMapAsset"),
+    ("acacia.input.inputdevicelayout", "InputDeviceLayoutAsset"),
+    ("acacia.input.inputsettings", "InputSettingsAsset"),
+    ("acacia.physics2d.physicssettings2d", "PhysicsSettings2DAsset"),
+    ("acacia.physics3d.physicssettings3d", "PhysicsSettings3DAsset"),
+    ("acacia.post.antialiasingfeature", "AcaciaAntiAliasingFeatureAsset"),
+    ("acacia.post.bloomfeature", "AcaciaBloomFeatureAsset"),
+    ("acacia.post.colorgradingfeature", "AcaciaColorGradingFeatureAsset"),
+    ("acacia.post.compositefeature", "AcaciaCompositeFeatureAsset"),
+    ("acacia.post.tonemapfeature", "AcaciaTonemapFeatureAsset"),
+    ("acacia.render.renderer2d", "AcaciaRenderer2DAsset"),
+    ("acacia.render.renderer3d", "AcaciaRenderer3DAsset"),
+    ("acacia.render.renderpipeline", "AcaciaRenderPipelineAsset"),
+    ("acacia.render.sortlayersettings", "SortLayerSettingsAsset"),
+    ("acacia.render2d.spritesfeature", "AcaciaSpritesFeatureAsset"),
+    ("acacia.render2d.worldspritesfeature", "AcaciaWorldSpritesFeatureAsset"),
+    (
+        "acacia.render3d.contactshadowfeature",
+        "AcaciaContactShadowFeatureAsset",
+    ),
+    ("acacia.render3d.decalfeature", "AcaciaDecalFeatureAsset"),
+    (
+        "acacia.render3d.deferredlightingfeature",
+        "AcaciaDeferredLightingFeatureAsset",
+    ),
+    ("acacia.render3d.depthcopyfeature", "AcaciaDepthCopyFeatureAsset"),
+    ("acacia.render3d.depthoffieldfeature", "AcaciaDepthOfFieldFeatureAsset"),
+    ("acacia.render3d.gbufferfeature", "AcaciaGBufferFeatureAsset"),
+    ("acacia.render3d.indirectdrawfeature", "AcaciaIndirectDrawFeatureAsset"),
+    (
+        "acacia.render3d.lightclustersfeature",
+        "AcaciaLightClustersFeatureAsset",
+    ),
+    ("acacia.render3d.motionblurfeature", "AcaciaMotionBlurFeatureAsset"),
+    ("acacia.render3d.opaquefeature", "AcaciaOpaqueFeatureAsset"),
+    ("acacia.render3d.shadowfeature", "AcaciaShadowFeatureAsset"),
+    ("acacia.render3d.skyfeature", "AcaciaSkyFeatureAsset"),
+    ("acacia.render3d.ssaofeature", "AcaciaSsaoFeatureAsset"),
+    ("acacia.render3d.subsurfacefeature", "AcaciaSubsurfaceFeatureAsset"),
+    (
+        "acacia.render3d.temporalantialiasingfeature",
+        "AcaciaTemporalAntiAliasingFeatureAsset",
+    ),
+    ("acacia.render3d.transparentfeature", "AcaciaTransparentFeatureAsset"),
+    ("acacia.render3d.volumetricfeature", "AcaciaVolumetricFeatureAsset"),
+    ("acacia.uipaint.uioverlayfeature", "AcaciaUIOverlayFeatureAsset"),
+    (
+        "acacia.uipaint.uiscreencamerafeature",
+        "AcaciaUIScreenCameraFeatureAsset",
+    ),
+    ("acacia.uipaint.uiworldspacefeature", "AcaciaUIWorldSpaceFeatureAsset"),
+];
+
+fn engine_data_class(type_header: &str) -> Option<&'static str> {
+    ENGINE_DATA_TYPES
+        .iter()
+        .find(|(header, _)| *header == type_header)
+        .map(|(_, class)| *class)
+}
+
+/// Whether `type_header` heads one of the engine's own data types, which no
+/// package's editor authors as an asset.
+pub(crate) fn is_engine_data_header(type_header: &str) -> bool {
+    engine_data_class(type_header).is_some()
+}
+
 /// The name the editor shows for the data type `type_name` heads files with.
-/// A project type is written under the name it is shown by; an engine type
-/// written under a catalog key has a readable name here.
+/// A project type is written under the name it is shown by; an engine type is
+/// written under a catalog key and has a readable name here.
 pub fn data_type_label(type_name: &str) -> &str {
-    match type_name {
-        RENDER_TEXTURE_TYPE_NAME => "Render Texture",
-        _ => type_name,
+    if type_name == RENDER_TEXTURE_TYPE_NAME {
+        return "Render Texture";
     }
+    engine_data_class(type_name)
+        .or_else(|| crate::package::builtin_data_schema(type_name).map(|provider| provider.name))
+        .unwrap_or(type_name)
 }
 
 /// Resolve an engine-owned data schema.
@@ -35,16 +111,11 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
             ],
         ));
     }
-    let (namespace, short) = if let Some(qualified) = type_header.strip_prefix("Acacia.Engine.") {
-        (Some("Acacia.Engine"), qualified.rsplit('.').next()?)
-    } else if let Some(qualified) = type_header.strip_prefix("Acacia.Editor.") {
-        (Some("Acacia.Editor"), qualified.rsplit('.').next()?)
-    } else if !type_header.contains('.') {
-        (None, type_header)
-    } else {
-        return None;
+    let Some(class) = engine_data_class(type_header) else {
+        return crate::package::builtin_data_schema(type_header)
+            .map(|provider| schema(type_header, provider.name, (provider.fields)()));
     };
-    let engine_builtin = match short {
+    match class {
         "AcaciaRenderer3DAsset" => Some(renderer_schema(
             type_header,
             "AcaciaRenderer3DAsset",
@@ -213,18 +284,9 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
         | "AcaciaUIOverlayFeatureAsset"
         | "AcaciaUIScreenCameraFeatureAsset"
         | "AcaciaUIWorldSpaceFeatureAsset"
-        | "AcaciaCompositeFeatureAsset"
-        | "AcaciaRenderFeatureAsset"
-        | "AcaciaRenderFeature3DAsset"
-        | "AcaciaRenderFeature2DAsset" => Some(feature_schema(type_header, short, Vec::new())),
+        | "AcaciaCompositeFeatureAsset" => Some(feature_schema(type_header, class, Vec::new())),
         _ => None,
-    };
-    if let Some(schema) = engine_builtin {
-        return (namespace != Some("Acacia.Editor")).then_some(schema);
     }
-    crate::package::builtin_data_schema(short)
-        .filter(|provider| namespace.is_none() || Some(provider.namespace) == namespace)
-        .map(|provider| schema(type_header, provider.name, (provider.fields)()))
 }
 
 fn schema(full_name: &str, name: &str, fields: Vec<DataFieldDescriptor>) -> DataTypeSchema {

@@ -192,8 +192,9 @@ fn read_physics_events(
     }
 }
 
-/// `count` crates asleep on the floor, each inside a trigger volume of its
-/// own, with a game system that reads both event streams.
+/// `count` crates landed on the floor and still awake, each inside a trigger
+/// volume of its own, with a game system that reads both event streams. A
+/// crate asleep would send no event.
 fn crates_in_triggers(count: usize) -> App {
     let mut app = game();
     app.add_resource(Seen::default());
@@ -206,7 +207,7 @@ fn crates_in_triggers(count: usize) -> App {
         app.world
             .insert(trigger, rectangle(Vec2::splat(0.75)).with_is_trigger(true));
     }
-    settle(&mut app, count);
+    frames(&mut app, FRAMES);
     app
 }
 
@@ -342,9 +343,9 @@ fn step_cases(c: &mut Criterion<Instructions>) {
         *app.world.resource_mut::<Seen>() = Seen::default();
         b.iter(|| frames(&mut app, FRAMES));
         let seen = app.world.resource::<Seen>();
-        assert_eq!(sleeping(&app), COUNT, "a resting crate woke up");
-        assert_eq!(seen.collisions, 0, "a sleeping crate on the floor sends no Stay");
-        assert_eq!(seen.triggers, 0, "a sleeping crate in its trigger sends no Stay");
+        assert_eq!(sleeping(&app), 0, "a crate fell asleep in the measured frames");
+        assert_eq!(seen.collisions, COUNT as u64 * FRAMES);
+        assert_eq!(seen.triggers, COUNT as u64 * FRAMES);
     });
     criterion_case!(group, "physics2d.step.characters.100", |b| {
         let (mut app, characters) = characters(100);

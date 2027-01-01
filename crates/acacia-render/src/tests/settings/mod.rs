@@ -4,7 +4,7 @@ use acacia_rhi::TextureFormat;
 
 #[test]
 fn render_pipeline_settings_round_trip() {
-    let table: Table = toml::from_str("type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_renderer = \"renderer-3d\"\ndefault_camera2d_renderer = \"renderer-2d\"")
+    let table: Table = toml::from_str("type = \"acacia.render.renderpipeline\"\ndefault_camera3d_renderer = \"renderer-3d\"\ndefault_camera2d_renderer = \"renderer-2d\"")
         .unwrap();
     let settings = AcaciaRenderPipelineAsset::from_settings_table(&table).unwrap();
     assert_eq!(settings.default_camera3d_renderer, "renderer-3d");
@@ -44,7 +44,7 @@ fn render_pipeline_settings_reject_malformed_present_fields() {
 fn authored_render_target_round_trips_and_prepared_apply_installs_resource() {
     let table: Table = toml::from_str(
         r#"
-type = "AcaciaRenderPipelineAsset"
+type = "acacia.render.renderpipeline"
 render_scale = 0.5
 hdr_format = 1
 ldr_format = 3
@@ -123,7 +123,7 @@ fn render_pipeline_settings_schema_uses_concrete_renderer_asset_refs() {
     assert_eq!(
         field.field_type,
         SettingsFieldType::AssetRef {
-            asset_type: Some("AcaciaRenderer3DAsset".to_string())
+            asset_type: Some("acacia.render.renderer3d".to_string())
         }
     );
     let field = &schema.sections[0].fields[1];
@@ -131,7 +131,7 @@ fn render_pipeline_settings_schema_uses_concrete_renderer_asset_refs() {
     assert_eq!(
         field.field_type,
         SettingsFieldType::AssetRef {
-            asset_type: Some("AcaciaRenderer2DAsset".to_string())
+            asset_type: Some("acacia.render.renderer2d".to_string())
         }
     );
 }
@@ -142,7 +142,7 @@ fn camera3d_exposure_mode_defaults_to_fixed_unless_the_project_sets_one() {
     assert_eq!(unset.default_camera3d_exposure_mode, ExposureMode::Fixed);
 
     let table: Table =
-        toml::from_str("type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_exposure_mode = 1").unwrap();
+        toml::from_str("type = \"acacia.render.renderpipeline\"\ndefault_camera3d_exposure_mode = 1").unwrap();
     let settings = AcaciaRenderPipelineAsset::from_value_table(&table).unwrap();
     assert_eq!(settings.default_camera3d_exposure_mode, ExposureMode::Automatic);
     let serialized = settings.to_value_table().unwrap();
@@ -224,7 +224,7 @@ fn color_vision_starts_off_unless_the_project_sets_it() {
     assert_eq!(unset.color_vision, ColorVisionFilter::default());
 
     let table: Table = toml::from_str(
-        "type = \"AcaciaRenderPipelineAsset\"\ncolor_vision_deficiency = 2\ncolor_vision_mode = 1\n\
+        "type = \"acacia.render.renderpipeline\"\ncolor_vision_deficiency = 2\ncolor_vision_mode = 1\n\
          color_vision_strength = 0.5",
     )
     .unwrap();
@@ -263,7 +263,7 @@ fn applying_the_settings_again_keeps_the_players_color_vision_choice() {
 
     for (deficiency, strength) in [(1, 0.5), (2, 0.25)] {
         let table: Table = toml::from_str(&format!(
-            "type = \"AcaciaRenderPipelineAsset\"\ncolor_vision_deficiency = {deficiency}\n\
+            "type = \"acacia.render.renderpipeline\"\ncolor_vision_deficiency = {deficiency}\n\
              color_vision_mode = 1\ncolor_vision_strength = {strength}"
         ))
         .unwrap();

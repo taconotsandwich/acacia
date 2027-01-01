@@ -14,7 +14,7 @@ public partial class ProjectSettingsTests
         LoadDataAsset(
             "settings://render_pipeline",
             $"""
-            type = "AcaciaRenderPipelineAsset"
+            type = "acacia.render.renderpipeline"
             default_camera3d_renderer = "{rendererId}"
 
             [[quality_levels]]
@@ -56,7 +56,7 @@ public partial class ProjectSettingsTests
         LoadDataAsset(
             "settings://render_pipeline",
             """
-            type = "AcaciaRenderPipelineAsset"
+            type = "acacia.render.renderpipeline"
 
             [[quality_levels]]
             render_scale = 1.0

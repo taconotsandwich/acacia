@@ -10,7 +10,7 @@ fn game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing() {
 
     let mut app = build_editor_viewport_app();
     let config = AcaciaRendererConfig {
-        asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+        asset_type: Some("acacia.render.renderer3d".to_string()),
         rendering_path: None,
         settings: Default::default(),
         features: vec![AcaciaRenderFeatureConfig {

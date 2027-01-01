@@ -5,7 +5,7 @@ use acacia_light3d::LightingBakeProfile;
 
 const PROFILE: BuiltinDataSchemaProvider = BuiltinDataSchemaProvider {
     package: "acacia-rendering3d",
-    namespace: "Acacia.Editor",
+    type_header: "acacia.light3d.lightingbakeprofile",
     name: "LightingBakeProfileAsset",
     fields: profile_fields,
 };

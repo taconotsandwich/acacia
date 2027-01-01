@@ -5,8 +5,12 @@ using Acacia.Engine.Serialization;
 namespace Acacia.Engine.Rendering3D;
 
 [NoRustTwin("Authoring 3D renderer asset; Rust cameras select renderers by AssetId.")]
+[AssetCatalogType(CatalogKey)]
 public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
 {
+    /// <summary>The <c>type</c> value of its <c>.acaciadata</c> documents.</summary>
+    internal const string CatalogKey = "acacia.render.renderer3d";
+
     [SerializeField]
     [Group("Renderer")]
     [InspectorName("Rendering Path")]
@@ -23,7 +27,7 @@ public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
         }
     }
 
-    protected override string RendererAssetTypeName => nameof(AcaciaRenderer3DAsset);
+    protected override string RendererAssetTypeName => CatalogKey;
     internal override IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds =>
         _renderingPath switch
         {
@@ -68,7 +72,7 @@ public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
     {
         var config = new Dictionary<string, object>(StringComparer.Ordinal)
         {
-            ["type"] = nameof(AcaciaRenderer3DAsset),
+            ["type"] = CatalogKey,
             ["rendering_path"] = (int)renderingPath,
         };
         var features = new List<object>();

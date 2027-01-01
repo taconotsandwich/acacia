@@ -23,7 +23,8 @@ pub use components::{
 };
 pub use events::{CollisionEvent2D, ContactPoint2D, JointBrokenEvent2D, TriggerEvent2D};
 pub use node_descriptors::{
-    register_character_controller_descriptor_2d, register_collider_descriptor_2d, register_rigidbody_descriptor_2d,
+    register_character_controller_descriptor_2d, register_collider_descriptor_2d, register_joint_descriptor_2d,
+    register_rigidbody_descriptor_2d,
 };
 pub use queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryTriggerMode2D};
 pub use resources::{

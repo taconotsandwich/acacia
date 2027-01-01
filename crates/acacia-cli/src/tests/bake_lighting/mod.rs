@@ -47,7 +47,7 @@ fn bake_lighting_writes_each_volume_beside_the_scene() {
     let profile = project.path().join("fast.acaciadata");
     fs::write(
         &profile,
-        "type = \"LightingBakeProfileAsset\"\nsamples = 4\nbounces = 1\n",
+        "type = \"acacia.light3d.lightingbakeprofile\"\nsamples = 4\nbounces = 1\n",
     )
     .unwrap();
 
@@ -132,7 +132,7 @@ fn a_bake_route_records_the_files_it_wrote_and_the_warnings_it_raised() {
     fs::write(project.path().join("scenes/room.acacia"), scene_source()).unwrap();
     fs::write(
         project.path().join("fast.acaciadata"),
-        "type = \"LightingBakeProfileAsset\"\nsamples = 4\nbounces = 1\n",
+        "type = \"acacia.light3d.lightingbakeprofile\"\nsamples = 4\nbounces = 1\n",
     )
     .unwrap();
 

@@ -37,46 +37,51 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     let blended = "a 3D zone override blends only its feature's blendable settings";
     registry.register_renderer_settings(
         CameraSourceKind::Camera3D,
-        SettingSchema::new("AcaciaRenderer3DAsset".to_owned(), Vec::new()).expect("3D renderer settings schema"),
+        SettingSchema::new("acacia.render.renderer3d".to_owned(), Vec::new()).expect("3D renderer settings schema"),
     );
     registry
-        .register_feature(|| AcaciaShadowFeature, "AcaciaShadowFeatureAsset", ONLY_3D, None)
+        .register_feature(|| AcaciaShadowFeature, "acacia.render3d.shadowfeature", ONLY_3D, None)
         .expect(blended);
     registry
         .register_feature(
             AcaciaLightClustersFeature::new,
-            "AcaciaLightClustersFeatureAsset",
+            "acacia.render3d.lightclustersfeature",
             ONLY_3D,
             None,
         )
         .expect(blended);
     registry
-        .register_feature(|| AcaciaOpaqueFeature, "AcaciaOpaqueFeatureAsset", ONLY_3D, None)
+        .register_feature(|| AcaciaOpaqueFeature, "acacia.render3d.opaquefeature", ONLY_3D, None)
         .expect(blended);
     registry
         .register_feature(
             || AcaciaTransparentFeature,
-            "AcaciaTransparentFeatureAsset",
+            "acacia.render3d.transparentfeature",
             ONLY_3D,
             None,
         )
         .expect(blended);
     registry
-        .register_feature(|| AcaciaGBufferFeature, "AcaciaGBufferFeatureAsset", ONLY_3D, None)
+        .register_feature(|| AcaciaGBufferFeature, "acacia.render3d.gbufferfeature", ONLY_3D, None)
         .expect(blended);
     registry
-        .register_feature(|| AcaciaDepthCopyFeature, "AcaciaDepthCopyFeatureAsset", ONLY_3D, None)
+        .register_feature(
+            || AcaciaDepthCopyFeature,
+            "acacia.render3d.depthcopyfeature",
+            ONLY_3D,
+            None,
+        )
         .expect(blended);
     registry
-        .register_feature(AcaciaDecalFeature::new, "AcaciaDecalFeatureAsset", ONLY_3D, None)
+        .register_feature(AcaciaDecalFeature::new, "acacia.render3d.decalfeature", ONLY_3D, None)
         .expect(blended);
     registry
-        .register_feature(AcaciaSsaoFeature::new, "AcaciaSsaoFeatureAsset", ONLY_3D, None)
+        .register_feature(AcaciaSsaoFeature::new, "acacia.render3d.ssaofeature", ONLY_3D, None)
         .expect(blended);
     registry
         .register_feature(
             AcaciaContactShadowFeature::new,
-            "AcaciaContactShadowFeatureAsset",
+            "acacia.render3d.contactshadowfeature",
             ONLY_3D,
             Some(&ContactShadowOverride::schema()),
         )
@@ -84,7 +89,7 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     registry
         .register_feature(
             || AcaciaDeferredLightingFeature,
-            "AcaciaDeferredLightingFeatureAsset",
+            "acacia.render3d.deferredlightingfeature",
             ONLY_3D,
             None,
         )
@@ -92,7 +97,7 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     registry
         .register_feature(
             AcaciaSubsurfaceFeature::new,
-            "AcaciaSubsurfaceFeatureAsset",
+            "acacia.render3d.subsurfacefeature",
             ONLY_3D,
             None,
         )
@@ -100,7 +105,7 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     registry
         .register_feature(
             AcaciaDepthOfFieldFeature::new,
-            "AcaciaDepthOfFieldFeatureAsset",
+            "acacia.render3d.depthoffieldfeature",
             ONLY_3D,
             Some(&DepthOfFieldOverride::schema()),
         )
@@ -108,7 +113,7 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     registry
         .register_feature(
             AcaciaMotionBlurFeature::new,
-            "AcaciaMotionBlurFeatureAsset",
+            "acacia.render3d.motionblurfeature",
             ONLY_3D,
             Some(&MotionBlurOverride::schema()),
         )
@@ -117,7 +122,7 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     // the screen-space one in its place.
     let temporal = RenderFeatureDescriptor::from_feature(
         &AcaciaTemporalAntiAliasingFeature::new(),
-        "AcaciaTemporalAntiAliasingFeatureAsset",
+        "acacia.render3d.temporalantialiasingfeature",
     )
     .with_kinds(ONLY_3D)
     .with_yields_to(AcaciaAntiAliasingFeature::new().id());
@@ -125,18 +130,18 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     registry
         .register_feature(
             AcaciaVolumetricFeature::new,
-            "AcaciaVolumetricFeatureAsset",
+            "acacia.render3d.volumetricfeature",
             ONLY_3D,
             None,
         )
         .expect(blended);
     registry
-        .register_feature(AcaciaSkyFeature::default, "AcaciaSkyFeatureAsset", ONLY_3D, None)
+        .register_feature(AcaciaSkyFeature::default, "acacia.render3d.skyfeature", ONLY_3D, None)
         .expect(blended);
     registry
         .register_feature(
             AcaciaIndirectDrawFeature::new,
-            "AcaciaIndirectDrawFeatureAsset",
+            "acacia.render3d.indirectdrawfeature",
             ONLY_3D,
             None,
         )

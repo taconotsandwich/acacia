@@ -113,7 +113,7 @@ public sealed class AcaciaSdkTests
         File.WriteAllText(
             Path.Combine(inputDir, "Controls.acaciadata"),
             """
-            type = "InputActionMapAsset"
+            type = "acacia.input.inputactionmap"
 
             [maps.Gameplay.actions.Jump]
             type = "Button"

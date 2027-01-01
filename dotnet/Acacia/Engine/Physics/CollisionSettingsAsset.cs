@@ -4,6 +4,7 @@ namespace Acacia.Engine.Physics;
 
 [IgnoreUnknownKeys]
 [ProjectSettings("collision")]
+[AssetCatalogType("acacia.app.collisionsettings")]
 public class CollisionSettingsAsset : AcaciaDataAsset
 {
     public string LayerNames = "Default,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,";

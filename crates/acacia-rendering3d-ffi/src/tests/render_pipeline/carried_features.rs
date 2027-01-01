@@ -30,7 +30,7 @@ const PLUGIN_BASELINE: [&str; 21] = [
 ];
 
 /// A deferred renderer naming every builtin feature of `PLUGIN_BASELINE`.
-const BUILTIN_RENDERER: &[u8] = br#"type = "AcaciaRenderer3DAsset"
+const BUILTIN_RENDERER: &[u8] = br#"type = "acacia.render.renderer3d"
 rendering_path = 2
 
 [[features]]
@@ -91,7 +91,7 @@ fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
     let registry = {
         let mut registry = registry;
         let descriptor =
-            acacia_render::config::RenderFeatureDescriptor::new(WORLD_SPRITES, "AcaciaWorldSpritesFeatureAsset");
+            acacia_render::config::RenderFeatureDescriptor::new(WORLD_SPRITES, "acacia.render2d.worldspritesfeature");
         registry.register(descriptor, |_| {
             Ok(Box::new(TestFeature {
                 id: WORLD_SPRITES,

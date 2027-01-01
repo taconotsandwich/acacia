@@ -49,6 +49,11 @@ impl Construction {
                     if matches!(event.kind, EventKind::Modify(ModifyKind::Name(RenameMode::Both))) {
                         let _ = sender.send(Message::Link(event.paths.clone()));
                     }
+                    // An access changes nothing. Handing it over would wake the
+                    // owner for the files its own last pass read.
+                    if matches!(event.kind, EventKind::Access(_)) {
+                        return;
+                    }
                 }
                 let mut bridge = callback.lock().expect("watch handler poisoned");
                 if let Some(handler) = &mut bridge.handler {

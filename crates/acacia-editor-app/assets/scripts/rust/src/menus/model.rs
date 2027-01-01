@@ -254,7 +254,7 @@ pub fn build(
                     world_3d
                         && editing
                         && snapshot.assets.iter().any(|asset| {
-                            asset.id == snapshot.selected_asset_id && asset.kind == "LightingBakeProfileAsset"
+                            asset.id == snapshot.selected_asset_id && asset.kind == "acacia.light3d.lightingbakeprofile"
                         }),
                     None,
                     true,
