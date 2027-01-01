@@ -1,6 +1,4 @@
-#[cfg(feature = "input")]
-use acacia_core::Vector2;
-use acacia_core::{TextureRef, WindowId};
+use acacia_core::{TextureRef, Vector2, WindowId};
 #[cfg(feature = "input")]
 use acacia_input::engine::{
     apply_set_cursor, apply_set_cursor_icon, check_set_cursor, check_set_cursor_icon, clear_cursor_request,
