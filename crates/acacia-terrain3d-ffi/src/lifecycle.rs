@@ -1,4 +1,5 @@
 use super::common::{coord_in_grid, find_tile_child, tile_error_status, tile_state_to_u32};
+use acacia_core::engine::unsigned_size;
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
@@ -85,7 +86,7 @@ pub extern "C" fn acacia_terrain3d_get_tile_state(
                 return StatusCode::ComponentNotFound;
             };
             let coord = UVec2::new(x, y);
-            if !coord_in_grid(coord, terrain.grid_size()) {
+            if !coord_in_grid(coord, unsigned_size(terrain.grid_size()).into()) {
                 set_last_error("terrain tile coordinate is outside the grid");
                 return StatusCode::InvalidArgument;
             }

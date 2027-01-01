@@ -9,7 +9,7 @@ use super::{
 
 /// The color's channels on the byte scale, and its alpha.
 fn scaled(color: Color) -> [f32; 4] {
-    [color.r * 255.0, color.g * 255.0, color.b * 255.0, color.a]
+    [color.r() * 255.0, color.g() * 255.0, color.b() * 255.0, color.a()]
 }
 
 fn assert_scaled(color: Color, expected: [f32; 4]) {

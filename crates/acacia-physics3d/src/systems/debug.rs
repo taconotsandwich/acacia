@@ -1,10 +1,8 @@
-use acacia_core::{BodyType, Entity};
+use acacia_core::{BodyType, Entity, Vector3};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Transform3D};
-use glam::Vec3;
 
-use crate::components::{CharacterController3D, CharacterShape3D};
-use crate::components::{Collider3D, ColliderShape3D, Rigidbody3D};
+use crate::components::{CharacterController3D, CharacterShape3D, Collider3D, ColliderShape3D, Rigidbody3D};
 use crate::resources::debug::{DebugDrawBuffer, DebugDrawCommand, PhysicsDebugConfig, PhysicsDebugFlags};
 
 const COLOR_DYNAMIC: [f32; 4] = [0.2, 0.9, 0.2, 0.7];
@@ -47,7 +45,7 @@ pub fn physics_debug_draw(query: DebugQuery<'_>, config: Res<PhysicsDebugConfig>
     for (_entity, rb, collider, character, transform) in query.iter() {
         let body_type = rb.map(|r| r.body_type()).unwrap_or(BodyType::Static);
         let is_trigger = collider.is_some_and(|c| c.is_trigger());
-        let offset = collider.map_or(Vec3::ZERO, |c| c.offset());
+        let offset = collider.map_or(Vector3::ZERO, |c| c.offset());
         let center = transform.local_position() + offset;
 
         if flags.contains(PhysicsDebugFlags::COLLIDER_SHAPES)

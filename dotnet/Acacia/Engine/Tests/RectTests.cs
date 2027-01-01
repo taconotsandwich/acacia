@@ -126,13 +126,20 @@ public class RectTests
     }
 
     [Fact]
+    public void NegativeSizesMakeEmptyRectangles()
+    {
+        Assert.True(Rect.FromCenterSize(Vector2.Zero, new Vector2(1f, -1f)).IsEmpty);
+        Assert.True(Rect.FromCenterHalfExtents(Vector2.Zero, new Vector2(-1f, 1f)).IsEmpty);
+        Assert.True(Rect.FromMinMax(Vector2.One, Vector2.Zero).IsEmpty);
+    }
+
+    [Fact]
     public void RejectsInvalidInputs()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => Rect.FromMinMax(new Vector2(float.NaN, 0f), Vector2.One));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Rect.FromCenterSize(Vector2.Zero, new Vector2(1f, -1f)));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Rect.FromCenterHalfExtents(Vector2.Zero, new Vector2(-1f, 1f))
-        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => Rect.FromCenterSize(Vector2.Zero, new Vector2(1f, float.NaN)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Rect(0f, float.NaN, 1f, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Rect(0f, 0f, float.PositiveInfinity, 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => Rect.Zero.Contains(new Vector2(float.PositiveInfinity, 0f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => Rect.Zero.IntersectsCircle(Vector2.Zero, -0.1f));
         Assert.Throws<InvalidOperationException>(() => new Rect(0f, 0f, -1f, 1f).ClosestPoint(Vector2.Zero));

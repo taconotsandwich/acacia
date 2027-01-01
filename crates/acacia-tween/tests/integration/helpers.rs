@@ -1,8 +1,8 @@
 use super::outcomes::reported_outcome;
+use acacia_core::Vector3;
 use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::engine::WorldTween;
 use acacia_tween::{TweenClip, TweenClock, TweenOutcome, TweenSettings, TweenTarget, TweenUpdatePhase, runtime};
-use glam::Vec3;
 
 #[test]
 fn immediate_helpers_share_values_conflicts_counts_and_root_killing() {
@@ -12,14 +12,14 @@ fn immediate_helpers_share_values_conflicts_counts_and_root_killing() {
     let b = world.spawn();
     world.add_component(a, Transform3D::identity());
     world.add_component(b, Transform3D::identity());
-    let active = WorldTween::position(&mut world, a, Vec3::X * 10.0, 1.0, TweenSettings::default()).unwrap();
+    let active = WorldTween::position(&mut world, a, Vector3::UNIT_X * 10.0, 1.0, TweenSettings::default()).unwrap();
     let paused = acacia_tween::engine::clip_play(
         &TweenClip::delay(3.0)
             .unwrap()
             .append(
                 TweenClip::to(
                     TweenTarget::local_position_3d(b).unwrap(),
-                    Vec3::ONE,
+                    Vector3::ONE,
                     1.0,
                     TweenSettings::default(),
                 )
@@ -36,11 +36,11 @@ fn immediate_helpers_share_values_conflicts_counts_and_root_killing() {
     assert_eq!(world.get_component::<Transform3D>(a).unwrap().local_position().x, 5.0);
     assert_eq!(
         world.get_component::<Transform3D>(b).unwrap().local_scale(),
-        Vec3::splat(1.5)
+        Vector3::splat(1.5)
     );
     assert_eq!(
         world.get_component::<Transform3D>(b).unwrap().local_position(),
-        Vec3::ZERO
+        Vector3::ZERO
     );
     WorldTween::kill_all(&mut world, b);
     assert_eq!(WorldTween::active_count(&world), 1);
@@ -50,7 +50,7 @@ fn immediate_helpers_share_values_conflicts_counts_and_root_killing() {
     let replacement = acacia_tween::engine::clip_play(
         &TweenClip::to(
             TweenTarget::local_position_3d(a).unwrap(),
-            Vec3::ZERO,
+            Vector3::ZERO,
             1.0,
             TweenSettings::default(),
         )

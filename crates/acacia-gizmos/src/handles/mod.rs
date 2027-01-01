@@ -1,8 +1,9 @@
+use acacia_core::engine::{ToGlam, ToScript};
 mod drag;
 mod draw;
 mod transform_drag;
 
-use acacia_core::{Aabb3D, Color, GizmoTool, NodePose3D, Rect, TransformSpace};
+use acacia_core::{Aabb3D, Color, GizmoTool, NodePose3D, Rect, TransformSpace, Vector3};
 use glam::{Quat, Vec2, Vec3};
 
 pub use drag::{
@@ -121,7 +122,7 @@ impl Handles3D {
         let hit = hit_test_position(pos, rotation, input.camera, input.state.cursor_px);
         let (started, is_active, finished) = update_transform_lifecycle(id, input.state, hit);
         if started && let Some(part) = hit {
-            let start_pose = NodePose3D::new(pos, rotation.normalize(), Vec3::ONE);
+            let start_pose = NodePose3D::new(pos.to_script(), rotation.normalize().to_script(), Vector3::ONE);
             input.state.drag = TransformDrag::begin(
                 GizmoTool::Move,
                 part,
@@ -141,9 +142,9 @@ impl Handles3D {
         if is_active && let Some(ImmediateDrag::Transform(drag)) = input.state.drag {
             start_pose = Some(drag.start_pose());
             if let Some((pose, _)) = drag.evaluate(input.state.cursor_px, input.camera)
-                && !pose.position.abs_diff_eq(pos, 1e-6)
+                && !pose.position.to_glam().abs_diff_eq(pos, 1e-6)
             {
-                next = pose.position;
+                next = pose.position.to_glam();
                 changed = true;
             }
         }
@@ -175,7 +176,7 @@ impl Handles3D {
         let hit = hit_test_rotation(pos, rotation, input.camera, input.state.cursor_px);
         let (started, is_active, finished) = update_transform_lifecycle(id, input.state, hit);
         if started && let Some(part) = hit {
-            let start_pose = NodePose3D::new(pos, rotation.normalize(), Vec3::ONE);
+            let start_pose = NodePose3D::new(pos.to_script(), rotation.normalize().to_script(), Vector3::ONE);
             input.state.drag = TransformDrag::begin(
                 GizmoTool::Rotate,
                 part,
@@ -198,8 +199,8 @@ impl Handles3D {
             if let Some((pose, angle)) = drag.evaluate(input.state.cursor_px, input.camera) {
                 delta_angle = angle;
                 input.state.drag_delta_angle = angle;
-                if !pose.rotation.abs_diff_eq(next, 1e-6) {
-                    next = pose.rotation;
+                if !pose.rotation.to_glam().abs_diff_eq(next, 1e-6) {
+                    next = pose.rotation.to_glam();
                     changed = true;
                 }
             }
@@ -233,7 +234,7 @@ impl Handles3D {
         let hit = hit_test_scale(pos, rotation, input.camera, input.state.cursor_px);
         let (started, is_active, finished) = update_transform_lifecycle(id, input.state, hit);
         if started && let Some(part) = hit {
-            let start_pose = NodePose3D::new(pos, rotation.normalize(), scale);
+            let start_pose = NodePose3D::new(pos.to_script(), rotation.normalize().to_script(), scale.to_script());
             input.state.drag = TransformDrag::begin(
                 GizmoTool::Scale,
                 part,
@@ -253,9 +254,9 @@ impl Handles3D {
         if is_active && let Some(ImmediateDrag::Transform(drag)) = input.state.drag {
             start_pose = Some(drag.start_pose());
             if let Some((pose, _)) = drag.evaluate(input.state.cursor_px, input.camera)
-                && !pose.scale.abs_diff_eq(scale, 1e-6)
+                && !pose.scale.to_glam().abs_diff_eq(scale, 1e-6)
             {
-                next = pose.scale;
+                next = pose.scale.to_glam();
                 changed = true;
             }
         }

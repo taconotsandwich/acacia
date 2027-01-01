@@ -1,6 +1,5 @@
 use super::*;
-use acacia_core::AssetId;
-use acacia_core::AssetState;
+use acacia_core::{AssetId, AssetState, Vector2};
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
 use acacia_loader::AssetServer;
@@ -10,7 +9,6 @@ use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_zone::ZoneProfile;
 use acacia_zone::engine::{encode_zone_profile, install_zones};
-use glam::Vec2;
 use std::ptr::{null, null_mut};
 
 fn zone_world() -> World {
@@ -29,7 +27,7 @@ fn defaults() -> FfiZone2D {
     FfiZone2D {
         profile: [0; 16],
         revision: 0,
-        size: Vec2::ZERO,
+        size: Vector2::ZERO,
         radius: 0.0,
         half_height: 0.0,
         point_count: 0,
@@ -52,16 +50,16 @@ fn get(entity: FfiEntity) -> Result<FfiZone2D, StatusCode> {
     }
 }
 
-fn set(entity: FfiEntity, data: FfiZone2D, points: &[Vec2]) -> StatusCode {
+fn set(entity: FfiEntity, data: FfiZone2D, points: &[Vector2]) -> StatusCode {
     // SAFETY: slice pointer and length come from the same live slice.
     unsafe { acacia_zone2d_set(entity, Some(&data), points.as_ptr(), points.len() as u32) }
 }
 
-fn get_points(entity: FfiEntity, expected_rev: u64, cap: usize) -> Result<(Vec<Vec2>, u32), StatusCode> {
-    let mut buf = vec![Vec2::ZERO; cap];
+fn get_points(entity: FfiEntity, expected_rev: u64, cap: usize) -> Result<(Vec<Vector2>, u32), StatusCode> {
+    let mut buf = vec![Vector2::ZERO; cap];
     let mut required = 0_u32;
     let ptr = if cap == 0 { null_mut() } else { buf.as_mut_ptr() };
-    // SAFETY: `ptr` points to `cap` writable Vec2 slots when `cap > 0`.
+    // SAFETY: `ptr` points to `cap` writable Vector2 slots when `cap > 0`.
     let status = unsafe { acacia_zone2d_get_points(entity, expected_rev, ptr, cap as u32, Out::from(&mut required)) };
     if status == StatusCode::Ok {
         buf.truncate(required as usize);
@@ -79,7 +77,7 @@ fn a_2d_zone_reads_its_authored_fields_with_zeroed_inactive_slots() {
 
         let got = get(entity).unwrap();
         assert_eq!(got.shape, FfiZoneShape2D::GLOBAL);
-        assert_eq!(got.size, Vec2::ZERO);
+        assert_eq!(got.size, Vector2::ZERO);
         assert_eq!(got.radius, 0.0);
         assert_eq!(got.half_height, 0.0);
         assert_eq!(got.point_count, 0);
@@ -98,7 +96,7 @@ fn authored_fields_and_polygon_points_round_trip_with_revision_check() {
         // Inactive header fields are ignored when setting Rect, and zeroed back on Get.
         let rect = FfiZone2D {
             shape: FfiZoneShape2D::RECT,
-            size: Vec2::new(6.0, 2.5),
+            size: Vector2::new(6.0, 2.5),
             radius: 99.0,
             half_height: 88.0,
             point_count: 77,
@@ -111,32 +109,32 @@ fn authored_fields_and_polygon_points_round_trip_with_revision_check() {
         assert_eq!(set(entity, rect, &[]), StatusCode::Ok);
         let got_rect = get(entity).unwrap();
         assert_eq!(got_rect.shape, FfiZoneShape2D::RECT);
-        assert_eq!(got_rect.size, Vec2::new(6.0, 2.5));
+        assert_eq!(got_rect.size, Vector2::new(6.0, 2.5));
         assert_eq!(got_rect.radius, 0.0);
         assert_eq!(got_rect.half_height, 0.0);
         assert_eq!(got_rect.point_count, 0);
 
         // Polygon stores copied points and reports exact count + atomic revision.
         let poly_a = vec![
-            Vec2::new(0.0, 0.0),
-            Vec2::new(3.0, 0.0),
-            Vec2::new(3.0, 2.0),
-            Vec2::new(0.0, 2.0),
+            Vector2::new(0.0, 0.0),
+            Vector2::new(3.0, 0.0),
+            Vector2::new(3.0, 2.0),
+            Vector2::new(0.0, 2.0),
         ];
         let poly_data = FfiZone2D {
             shape: FfiZoneShape2D::POLYGON,
-            size: Vec2::new(10.0, 10.0),
+            size: Vector2::new(10.0, 10.0),
             ..defaults()
         };
         assert_eq!(set(entity, poly_data, &poly_a), StatusCode::Ok);
         let header_a = get(entity).unwrap();
         assert_eq!(header_a.shape, FfiZoneShape2D::POLYGON);
-        assert_eq!(header_a.size, Vec2::ZERO);
+        assert_eq!(header_a.size, Vector2::ZERO);
         assert_eq!(header_a.point_count, 4);
 
         // Short buffer returns InsufficientCapacity and writes required length.
         let mut required = 0_u32;
-        let mut small = [Vec2::ZERO; 2];
+        let mut small = [Vector2::ZERO; 2];
         // SAFETY: `small` has 2 writable slots.
         let short_status = unsafe {
             acacia_zone2d_get_points(
@@ -156,7 +154,7 @@ fn authored_fields_and_polygon_points_round_trip_with_revision_check() {
         assert_eq!(pts, poly_a);
 
         // Concurrent A -> B -> A change bumps revision so old expected_revision fails atomically.
-        let poly_b = vec![Vec2::ZERO, Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.0)];
+        let poly_b = vec![Vector2::ZERO, Vector2::new(1.0, 0.0), Vector2::new(0.0, 1.0)];
         assert_eq!(set(entity, poly_data, &poly_b), StatusCode::Ok);
         assert_eq!(set(entity, poly_data, &poly_a), StatusCode::Ok);
         assert_eq!(
@@ -197,22 +195,22 @@ fn invalid_2d_fields_and_shapes_are_refused_without_mutation() {
         // Zero rect size
         bad = FfiZone2D {
             shape: FfiZoneShape2D::RECT,
-            size: Vec2::new(1.0, 0.0),
+            size: Vector2::new(1.0, 0.0),
             ..baseline
         };
         assert_eq!(set(entity, bad, &[]), StatusCode::InvalidArgument);
         assert_eq!(get(entity).unwrap(), before);
 
         // Points passed with non-polygon shape
-        assert_eq!(set(entity, baseline, &[Vec2::ZERO]), StatusCode::InvalidArgument);
+        assert_eq!(set(entity, baseline, &[Vector2::ZERO]), StatusCode::InvalidArgument);
         assert_eq!(get(entity).unwrap(), before);
 
         // Self-intersecting bowtie polygon
         let bowtie = [
-            Vec2::new(0.0, 0.0),
-            Vec2::new(2.0, 2.0),
-            Vec2::new(2.0, 0.0),
-            Vec2::new(0.0, 2.0),
+            Vector2::new(0.0, 0.0),
+            Vector2::new(2.0, 2.0),
+            Vector2::new(2.0, 0.0),
+            Vector2::new(0.0, 2.0),
         ];
         let poly_hdr = FfiZone2D {
             shape: FfiZoneShape2D::POLYGON,

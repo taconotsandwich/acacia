@@ -1,6 +1,7 @@
 //! Converts parsed Spine 4.2 [`SpineData`] and optional [`SpineAtlas`] into
 //! Acacia native `StoredSkeleton2D`, `StoredSkin2D`, and `StoredAnimationClip2D`.
 
+use acacia_core::engine::{ToGlam, ToScript};
 mod timelines;
 
 use std::collections::BTreeMap;
@@ -13,7 +14,7 @@ use acacia_animation2d::skeleton::{
     TransformConstraintData2D, VertexVertices2D,
 };
 use acacia_animation2d::tracks::{AnimationClip2DValidationError, StoredAnimationClip2D};
-use acacia_core::{AssetId, Color, NodePose2D, SkinInfluence, SkinInfluences};
+use acacia_core::{AssetId, Color, NodePose2D, SkinInfluence, SkinInfluences, Vector2};
 use glam::Vec2;
 
 use crate::atlas::SpineAtlas;
@@ -95,11 +96,11 @@ pub fn convert_spine_data(
             length: b.length * scale,
             setup: BonePose2D::new(
                 NodePose2D::new(
-                    Vec2::new(b.x * scale, b.y * scale),
+                    Vector2::new(b.x * scale, b.y * scale),
                     b.rotation.to_radians(),
-                    Vec2::new(b.scale_x, b.scale_y),
+                    Vector2::new(b.scale_x, b.scale_y),
                 ),
-                Vec2::new(b.shear_x.to_radians(), b.shear_y.to_radians()),
+                Vector2::new(b.shear_x.to_radians(), b.shear_y.to_radians()),
             ),
             inherit: b.inherit,
             skin_required: b.skin_required,
@@ -113,8 +114,8 @@ pub fn convert_spine_data(
             name: s.name.clone(),
             bone: s.bone as u16,
             attachment: s.attachment.clone(),
-            color: Color::new(s.color[0], s.color[1], s.color[2], s.color[3]),
-            dark_color: s.dark_color.map(|d| Color::new(d[0], d[1], d[2], 1.0)),
+            color: acacia_core::engine::color(s.color[0], s.color[1], s.color[2], s.color[3]),
+            dark_color: s.dark_color.map(|d| acacia_core::engine::color(d[0], d[1], d[2], 1.0)),
             blend_mode: s.blend_mode,
         })
         .collect();
@@ -246,11 +247,11 @@ fn convert_transform_constraints(data: &SpineData, scale: f32) -> Vec<TransformC
             target: c.target as u16,
             offset: BonePose2D::new(
                 NodePose2D::new(
-                    Vec2::new(c.x * scale, c.y * scale),
+                    Vector2::new(c.x * scale, c.y * scale),
                     c.rotation.to_radians(),
-                    Vec2::new(c.scale_x, c.scale_y),
+                    Vector2::new(c.scale_x, c.scale_y),
                 ),
-                Vec2::new(0.0, c.shear_y.to_radians()),
+                Vector2::new(0.0, c.shear_y.to_radians()),
             ),
             local: c.local,
             relative: c.relative,
@@ -405,14 +406,14 @@ fn convert_attachment(
             sequence,
         } => {
             let (sprite, sequence_frames) = resolve_attachment_sprites(path, sequence.as_ref(), ctx)?;
-            let att_color = Color::new(color[0], color[1], color[2], color[3]);
+            let att_color = acacia_core::engine::color(color[0], color[1], color[2], color[3]);
             if let Some(region) = resolve_attachment_atlas_region(atlas, name, path, sequence.as_ref())?
                 && region.is_rotated_or_trimmed()
             {
                 let local_pose = NodePose2D::new(
-                    Vec2::new(x * scale, y * scale),
+                    Vector2::new(x * scale, y * scale),
                     rotation.to_radians(),
-                    Vec2::new(*scale_x, *scale_y),
+                    Vector2::new(*scale_x, *scale_y),
                 );
                 return Ok(build_rotated_or_trimmed_region_mesh(
                     region,
@@ -425,10 +426,10 @@ fn convert_attachment(
             }
             Ok(Attachment2D::Region(RegionAttachment2D {
                 sprite,
-                offset: Vec2::new(x * scale, y * scale),
+                offset: Vector2::new(x * scale, y * scale),
                 rotation: rotation.to_radians(),
-                scale: Vec2::new(*scale_x, *scale_y),
-                size: Vec2::new(width * scale, height * scale),
+                scale: Vector2::new(*scale_x, *scale_y),
+                size: Vector2::new(width * scale, height * scale),
                 color: att_color,
                 sequence_frames,
             }))
@@ -452,11 +453,11 @@ fn convert_attachment(
             );
             Ok(Attachment2D::Mesh(MeshAttachment2D {
                 sprite,
-                uvs: mapped_uvs,
+                uvs: mapped_uvs.to_script(),
                 vertices: converted_verts,
                 indices: triangles.clone(),
                 hull_vertex_count: *hull_length,
-                color: Color::new(color[0], color[1], color[2], color[3]),
+                color: acacia_core::engine::color(color[0], color[1], color[2], color[3]),
                 parent_mesh: None,
                 deform_inherit: false,
                 sequence_frames,
@@ -483,11 +484,11 @@ fn convert_attachment(
             );
             Ok(Attachment2D::Mesh(MeshAttachment2D {
                 sprite,
-                uvs: mapped_uvs,
+                uvs: mapped_uvs.to_script(),
                 vertices: converted_verts,
                 indices: parent_tris.to_vec(),
                 hull_vertex_count: parent_hull,
-                color: Color::new(color[0], color[1], color[2], color[3]),
+                color: acacia_core::engine::color(color[0], color[1], color[2], color[3]),
                 parent_mesh: Some(SkinEntryKey {
                     slot: slot as u16,
                     name: parent.clone(),
@@ -532,7 +533,7 @@ fn convert_attachment(
             }))
         }
         SpineAttachment::Point { x, y, rotation } => Ok(Attachment2D::Point(PointAttachment2D {
-            position: Vec2::new(x * scale, y * scale),
+            position: Vector2::new(x * scale, y * scale),
             rotation: rotation.to_radians(),
         })),
         SpineAttachment::Clipping { end_slot, vertices } => {
@@ -637,7 +638,7 @@ fn build_rotated_or_trimmed_region_mesh(
     let x1 = x0 + (region.width as f32 / orig_w) * size.x;
     let y1 = y0 + (region.height as f32 / orig_h) * size.y;
 
-    let local_affine = local_pose.to_affine();
+    let local_affine = local_pose.to_matrix().to_glam();
     let corners = [
         local_affine.transform_point2(Vec2::new(x0, y0)),
         local_affine.transform_point2(Vec2::new(x1, y0)),
@@ -672,8 +673,8 @@ fn build_rotated_or_trimmed_region_mesh(
     };
     Attachment2D::Mesh(MeshAttachment2D {
         sprite,
-        uvs,
-        vertices: VertexVertices2D::Local(corners.to_vec()),
+        uvs: uvs.to_script(),
+        vertices: VertexVertices2D::Local(corners.to_script().to_vec()),
         indices: vec![0, 1, 2, 0, 2, 3],
         hull_vertex_count: 4,
         color,
@@ -757,7 +758,10 @@ fn resolve_attachment_atlas_region<'a>(
 fn convert_vertices(vertices: &SpineVertices, scale: f32) -> Result<VertexVertices2D, SpineConvertError> {
     match vertices {
         SpineVertices::Unweighted(points) => Ok(VertexVertices2D::Local(
-            points.iter().map(|&[x, y]| Vec2::new(x * scale, y * scale)).collect(),
+            points
+                .iter()
+                .map(|&[x, y]| Vector2::new(x * scale, y * scale))
+                .collect(),
         )),
         SpineVertices::Weighted(verts) => {
             let mut counts = Vec::with_capacity(verts.len());
@@ -794,7 +798,7 @@ fn convert_vertices(vertices: &SpineVertices, scale: f32) -> Result<VertexVertic
                 })?;
             Ok(VertexVertices2D::Weighted {
                 influences,
-                bind_positions,
+                bind_positions: bind_positions.to_script(),
             })
         }
     }

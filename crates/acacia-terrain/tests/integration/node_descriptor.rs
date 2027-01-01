@@ -8,13 +8,12 @@
 //! a correct `Terrain3D` component that the rest of the engine then
 //! drives as normal.
 
+use acacia_core::{AssetId, Vector2};
 use std::collections::BTreeSet;
 
-use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_node::NodeComponentRegistry;
 use acacia_terrain::{StreamingConfig, Terrain3D, register_terrain_descriptor};
-use glam::{UVec2, Vec2};
 
 const TERRAIN_KEYS: &[&str] = &[
     "TerrainData",
@@ -116,9 +115,9 @@ MipStreaming = false
         .expect("Terrain3D component was attached");
 
     assert_eq!(terrain.terrain_data().id(), data_id);
-    assert_eq!(terrain.grid_size(), UVec2::ZERO);
+    assert_eq!(terrain.grid_size(), acacia_core::Vector2Int::ZERO);
     assert!((terrain.tile_world_size() - 256.0).abs() < 1e-5);
-    assert_eq!(terrain.world_origin_xz(), Vec2::new(-64.0, 32.0));
+    assert_eq!(terrain.world_origin_xz(), Vector2::new(-64.0, 32.0));
     assert_eq!(terrain.clipmap_levels(), 5);
     assert_eq!(terrain.clipmap_base_resolution(), 128);
     assert_eq!(terrain.collision_resolution(), 65);
@@ -170,10 +169,10 @@ TerrainData = "{data_id}"
 
     let terrain = world.get_component::<Terrain3D>(entity).unwrap();
     assert_eq!(terrain.terrain_data().id(), data_id);
-    assert_eq!(terrain.grid_size(), UVec2::ZERO);
+    assert_eq!(terrain.grid_size(), acacia_core::Vector2Int::ZERO);
     assert!((terrain.tile_world_size() - 256.0).abs() < 1e-5);
     // Defaults:
-    assert_eq!(terrain.world_origin_xz(), Vec2::ZERO);
+    assert_eq!(terrain.world_origin_xz(), Vector2::ZERO);
     assert_eq!(terrain.clipmap_levels(), 6);
     assert_eq!(terrain.clipmap_base_resolution(), 64);
     assert_eq!(terrain.collision_resolution(), 0);

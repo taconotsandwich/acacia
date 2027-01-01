@@ -2,7 +2,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, Rect, TransformSpace};
+use acacia_core::{AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, Rect, TransformSpace, Vector2};
 use acacia_editor::play::{PlayUICanvasSnapshot, frame_ring::FrameRing};
 use acacia_editor::session::FrameSlotExporter;
 use acacia_editor::viewport::ViewportSurfaceKind;
@@ -431,7 +431,7 @@ impl WorldView for TestWorldView {
     }
 
     fn ray_at(&self, x: f32, y: f32) -> ([f32; 3], [f32; 3]) {
-        self.pointer_ray.map_or(([0.0; 3], [0.0; 3]), |ray| ray(x, y))
+        self.pointer_ray.map_or(([0.0; 3], [0.0, 0.0, -1.0]), |ray| ray(x, y))
     }
 
     fn read_presented_frame(&self) -> Result<(Vec<u8>, u32, u32), crate::world_view::WorldViewError> {
@@ -744,7 +744,7 @@ impl WorldView for TestWorldView {
     fn nodes_in_rect(&self, rect: Rect) -> Vec<String> {
         self.node_points
             .iter()
-            .filter(|(_, point)| rect.contains(glam::Vec2::from_array(*point)))
+            .filter(|(_, point)| rect.contains(Vector2::from_array(*point)))
             .map(|(node, _)| node.clone())
             .collect()
     }

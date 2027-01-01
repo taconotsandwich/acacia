@@ -1,10 +1,11 @@
 use super::*;
+use acacia_core::Vector2;
 
 // -------------------------------------------------------------------------
 // Stage 7 — Joint2D
 // -------------------------------------------------------------------------
 
-fn spawn_dynamic_body(app: &mut App, pos: Vec2) -> Entity {
+fn spawn_dynamic_body(app: &mut App, pos: Vector2) -> Entity {
     let e = app.world.spawn();
     app.world.insert(e, Rigidbody2D::default().with_gravity_scale(0.0));
     app.world.insert(e, circle(0.1));
@@ -12,11 +13,11 @@ fn spawn_dynamic_body(app: &mut App, pos: Vec2) -> Entity {
     e
 }
 
-fn body_global(app: &App, e: Entity) -> Vec2 {
+fn body_global(app: &App, e: Entity) -> Vector2 {
     app.world
         .get_component::<WorldTransform2D>(e)
         .map(|t| t.position())
-        .unwrap_or(Vec2::ZERO)
+        .unwrap_or(Vector2::ZERO)
 }
 
 #[test]
@@ -25,8 +26,8 @@ fn joint_2d_revolute_pins_two_bodies() {
     // pins the anchor points together so the bodies' world-space distance
     // remains bounded by their (zero-length) anchors regardless of forces.
     let mut app = new_app();
-    let a = spawn_dynamic_body(&mut app, Vec2::new(0.0, 0.0));
-    let b = spawn_dynamic_body(&mut app, Vec2::new(1.0, 0.0));
+    let a = spawn_dynamic_body(&mut app, Vector2::new(0.0, 0.0));
+    let b = spawn_dynamic_body(&mut app, Vector2::new(1.0, 0.0));
 
     let joint = app.world.spawn();
     app.world.insert(
@@ -40,8 +41,8 @@ fn joint_2d_revolute_pins_two_bodies() {
             })
             // Anchor on body_a at (+0.5, 0) and on body_b at (-0.5, 0) so the
             // resting separation is 1.0 (the spawn distance).
-            .with_anchor_a(Vec2::new(0.5, 0.0))
-            .with_anchor_b(Vec2::new(-0.5, 0.0)),
+            .with_anchor_a(Vector2::new(0.5, 0.0))
+            .with_anchor_b(Vector2::new(-0.5, 0.0)),
     );
 
     // Settle the constraint.
@@ -53,7 +54,7 @@ fn joint_2d_revolute_pins_two_bodies() {
     // revolute joint pins the anchor points together.
     {
         let mut forces = app.world.resource_mut::<ForceBuffer2D>();
-        forces.add_impulse(a, Vec2::new(5.0, 0.0));
+        forces.add_impulse(a, Vector2::new(5.0, 0.0));
     }
     for _ in 0..20 {
         app.update();
@@ -80,8 +81,8 @@ fn joint_2d_distance_maintains_separation() {
     // Distance joint (rapier RopeJoint) caps the max distance. Push the
     // bodies apart and the constraint should snap them back to ≤ max_distance.
     let mut app = new_app();
-    let a = spawn_dynamic_body(&mut app, Vec2::new(0.0, 0.0));
-    let b = spawn_dynamic_body(&mut app, Vec2::new(1.0, 0.0));
+    let a = spawn_dynamic_body(&mut app, Vector2::new(0.0, 0.0));
+    let b = spawn_dynamic_body(&mut app, Vector2::new(1.0, 0.0));
 
     let joint = app.world.spawn();
     app.world.insert(
@@ -99,8 +100,8 @@ fn joint_2d_distance_maintains_separation() {
     // Drive the bodies apart along +X / -X with strong impulses.
     {
         let mut forces = app.world.resource_mut::<ForceBuffer2D>();
-        forces.add_impulse(a, Vec2::new(-50.0, 0.0));
-        forces.add_impulse(b, Vec2::new(50.0, 0.0));
+        forces.add_impulse(a, Vector2::new(-50.0, 0.0));
+        forces.add_impulse(b, Vector2::new(50.0, 0.0));
     }
     // Step long enough for the rope to engage.
     for _ in 0..60 {
@@ -125,8 +126,8 @@ fn joint_2d_break_event_fires_above_threshold() {
     // should generate constraint impulses exceeding the threshold and the
     // joint should break and emit a JointBrokenEvent2D.
     let mut app = new_app();
-    let a = spawn_dynamic_body(&mut app, Vec2::new(0.0, 0.0));
-    let b = spawn_dynamic_body(&mut app, Vec2::new(1.0, 0.0));
+    let a = spawn_dynamic_body(&mut app, Vector2::new(0.0, 0.0));
+    let b = spawn_dynamic_body(&mut app, Vector2::new(1.0, 0.0));
 
     let joint = app.world.spawn();
     app.world.insert(
@@ -135,8 +136,8 @@ fn joint_2d_break_event_fires_above_threshold() {
             .with_body_a(a)
             .with_body_b(b)
             .with_kind(JointKind2D::Fixed)
-            .with_anchor_a(Vec2::new(0.5, 0.0))
-            .with_anchor_b(Vec2::new(-0.5, 0.0))
+            .with_anchor_a(Vector2::new(0.5, 0.0))
+            .with_anchor_b(Vector2::new(-0.5, 0.0))
             // Very low force threshold so a single hard yank breaks it.
             .with_break_force(Some(0.5)),
     );
@@ -154,7 +155,7 @@ fn joint_2d_break_event_fires_above_threshold() {
     for _ in 0..120 {
         {
             let mut forces = app.world.resource_mut::<ForceBuffer2D>();
-            forces.add_force(b, Vec2::new(1000.0, 0.0));
+            forces.add_force(b, Vector2::new(1000.0, 0.0));
         }
         app.update();
         let events: Vec<JointBrokenEvent2D> = app
@@ -188,8 +189,8 @@ fn joint_2d_break_event_fires_above_threshold() {
     for _ in 0..30 {
         {
             let mut forces = app.world.resource_mut::<ForceBuffer2D>();
-            forces.add_force(a, Vec2::new(-200.0, 0.0));
-            forces.add_force(b, Vec2::new(200.0, 0.0));
+            forces.add_force(a, Vector2::new(-200.0, 0.0));
+            forces.add_force(b, Vector2::new(200.0, 0.0));
         }
         app.update();
     }
@@ -207,8 +208,8 @@ fn joint_2d_cleanup_when_body_despawned() {
     // Despawn one of the joined bodies; the joint mapping in PhysicsWorld2D
     // must be cleared so the next tick doesn't leak a dangling handle.
     let mut app = new_app();
-    let a = spawn_dynamic_body(&mut app, Vec2::new(0.0, 0.0));
-    let b = spawn_dynamic_body(&mut app, Vec2::new(1.0, 0.0));
+    let a = spawn_dynamic_body(&mut app, Vector2::new(0.0, 0.0));
+    let b = spawn_dynamic_body(&mut app, Vector2::new(1.0, 0.0));
     let joint = app.world.spawn();
     app.world.insert(
         joint,

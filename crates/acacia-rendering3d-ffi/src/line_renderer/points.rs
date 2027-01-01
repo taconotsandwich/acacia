@@ -1,4 +1,5 @@
-use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Entity, Vector3};
 use acacia_ffi_abi::{self as abi, ArgError, Out};
 use acacia_line::LineRenderer;
 use acacia_line::engine;
@@ -110,7 +111,7 @@ pub extern "C" fn acacia_line_renderer_set_position(
     z: f32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let position = match require_finite_vec3(glam::Vec3::new(x, y, z), "position") {
+        let position = match require_finite_vec3(Vector3::new(x, y, z), "position") {
             Ok(value) => value,
             Err(status) => return status,
         };
@@ -122,7 +123,7 @@ pub extern "C" fn acacia_line_renderer_set_position(
             Entity::from(entity),
             LINE_RENDERER_OVERLAY_KEY,
             MISSING_LINE_RENDERER,
-            |current| engine::check_line_set_position(current, index, position),
+            |current| engine::check_line_set_position(current, index, position.to_glam()),
             engine::apply_line_set_position,
         )
     })
@@ -194,7 +195,7 @@ pub unsafe extern "C" fn acacia_line_renderer_set_positions(
         };
         let positions: Vec<glam::Vec3> = points.iter().copied().map(glam::Vec3::from).collect();
         for (index, position) in positions.iter().copied().enumerate() {
-            if let Err(status) = require_finite_vec3(position, &format!("positions[{index}]")) {
+            if let Err(status) = require_finite_vec3(position.to_script(), &format!("positions[{index}]")) {
                 return status;
             }
         }

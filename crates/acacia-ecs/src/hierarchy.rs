@@ -4,6 +4,8 @@ use core::fmt;
 
 use acacia_core::__private::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use acacia_core::{ComponentTypeId, Entity};
+#[cfg(feature = "dimension-3d")]
+use acacia_core::{Quaternion, Vector3};
 use acacia_derive::Component;
 use smallvec::SmallVec;
 
@@ -326,8 +328,8 @@ impl World {
         &mut self,
         source: Entity,
         parent: Option<Entity>,
-        position: glam::Vec3,
-        rotation: glam::Quat,
+        position: Vector3,
+        rotation: Quaternion,
     ) -> Option<Entity> {
         self.clone_entity_recursive_with(source, parent, move |world, root| {
             if let Some(mut transform) = world.get_component_mut::<Transform3D>(root) {

@@ -1,5 +1,7 @@
 use acacia_core::Entity;
 #[cfg(feature = "runtime-render")]
+use acacia_core::engine::{ToGlam, ToScript};
+#[cfg(feature = "runtime-render")]
 use acacia_ecs::MutRef;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep};
@@ -204,13 +206,13 @@ pub(crate) fn apply_transform_animation_targets(
         };
         let position = transform.translation * target.import_scale;
         let scale = transform.scale * target.import_scale;
-        if local.local_position() != position
-            || local.local_rotation() != transform.rotation
-            || local.local_scale() != scale
+        if local.local_position().to_glam() != position
+            || local.local_rotation().to_glam() != transform.rotation
+            || local.local_scale().to_glam() != scale
         {
-            local.set_local_position(position);
-            local.set_local_rotation(transform.rotation);
-            local.set_local_scale(scale);
+            local.set_local_position(position.to_script());
+            local.set_local_rotation(transform.rotation.to_script());
+            local.set_local_scale(scale.to_script());
         }
     }
 

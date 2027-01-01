@@ -4,14 +4,13 @@ use acacia_asset::{
     AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportTarget, ImporterActionIdentity,
     ImporterImplementation, ImporterSettings, ManifestOutput, ProjectImportStore, hash_bytes,
 };
-use acacia_core::{AssetId, FilterMode, Rect};
+use acacia_core::{AssetId, FilterMode, Rect, Vector2};
 use acacia_editor::host::EditorHost;
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, routes::route_spec};
 use acacia_render2d::{SpriteAlphaEncoding, StoredAtlasEntry, StoredTextureAtlas};
 use acacia_tilemap::tileset::{StoredTileDef2D, StoredTileset2D};
 use acacia_tilemap_editor::routes::api;
-use glam::Vec2;
 use serde_json::{Value, json};
 
 fn register_both() {
@@ -117,8 +116,8 @@ fn dimension_2d_handler_dispatches_tile_data_path_validation_and_tileset_sprite_
     let grass_sprite = AssetId::new();
     let stone_sprite = AssetId::new();
 
-    let grass_rect = Rect::from_min_max(Vec2::new(0.0, 0.0), Vec2::new(16.0, 16.0));
-    let stone_rect = Rect::from_min_max(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0));
+    let grass_rect = Rect::from_min_max(Vector2::new(0.0, 0.0), Vector2::new(16.0, 16.0));
+    let stone_rect = Rect::from_min_max(Vector2::new(16.0, 0.0), Vector2::new(32.0, 16.0));
 
     let atlas = StoredTextureAtlas {
         texture: texture_id,
@@ -229,7 +228,7 @@ fn undecodable_atlas_reports_failed_load_and_returns_asset_error() {
         normal_atlas: None,
         tile_size: [16, 16],
         tiles: vec![StoredTileDef2D {
-            sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            sprite_rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
             anchor: None,
             collision: None,
             navigation: None,
@@ -276,7 +275,7 @@ fn auto_tile_2d_tileset_metadata_solve_erase_and_growth_limit() {
     let dir = tempfile::tempdir().unwrap();
     let project = dir.path().join("project");
     std::fs::create_dir_all(&project).unwrap();
-    let rect = Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0));
+    let rect = Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0));
     let make_tile = |peering: [i16; 8]| StoredTileDef2D {
         sprite_rect: rect,
         anchor: None,

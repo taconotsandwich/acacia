@@ -1,7 +1,8 @@
 //! 9-slice (`Sliced`) and `Tiled` sub-quad patch decomposition plus effective
 //! per-renderer size and sampler filter helpers.
 
-use acacia_core::FilterMode;
+use acacia_core::engine::ToGlam;
+use acacia_core::{FilterMode, Vector4};
 use glam::Vec2;
 
 use crate::render_feature::sprite_size_world;
@@ -47,7 +48,7 @@ pub(crate) const fn resolve_slot_filter_mode(override_mode: SpriteFilterMode, at
 pub(crate) fn effective_sprite_size_world(renderer: &SpriteRenderer, sprite: &Sprite) -> Vec2 {
     match renderer.draw_mode() {
         SpriteDrawMode::Simple => sprite_size_world(sprite),
-        SpriteDrawMode::Sliced | SpriteDrawMode::Tiled => renderer.size(),
+        SpriteDrawMode::Sliced | SpriteDrawMode::Tiled => renderer.size().to_glam(),
     }
 }
 
@@ -166,8 +167,8 @@ pub(crate) fn build_sprite_patches(
 ) -> bool {
     out.clear();
     let rect = sprite.rect;
-    let rect_w = rect.width.max(0.0);
-    let rect_h = rect.height.max(0.0);
+    let rect_w = rect.width().max(0.0);
+    let rect_h = rect.height().max(0.0);
     if !target_size.is_finite() || target_size.x <= 0.0 || target_size.y <= 0.0 || rect_w <= 0.0 || rect_h <= 0.0 {
         return false;
     }
@@ -179,7 +180,7 @@ pub(crate) fn build_sprite_patches(
     let v_min = rect.min().y / ah;
     let v_max = rect.max().y / ah;
 
-    let raw_border = sprite.border.unwrap_or(glam::Vec4::ZERO);
+    let raw_border = sprite.border.unwrap_or(Vector4::ZERO);
     let mut left_px = sanitize_border(raw_border.x);
     let mut bottom_px = sanitize_border(raw_border.y);
     let mut right_px = sanitize_border(raw_border.z);

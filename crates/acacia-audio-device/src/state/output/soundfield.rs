@@ -3,6 +3,7 @@ use acacia_audio_core::{AudioChannelMixMatrix, AudioClip, AudioError, AudioSpeak
 use acacia_audio_mixer::channels::soundfield_order::invalid;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::{schema::output::AmbisonicOrder, state::options::AudioPlayOptions};
+use acacia_core::engine::ToScript;
 use glam::Quat;
 impl AudioState {
     /// Play an ACN/SN3D soundfield clip of `order`, decoded to the mix layout at
@@ -59,7 +60,7 @@ impl AudioState {
     fn soundfield_decoder(&self, order: AmbisonicOrder, rotation: Quat) -> Result<AudioChannelMixMatrix, AudioError> {
         order.validate()?;
         let decoded = AmbisonicOrder(order.0.min(self.runtime_config.ambisonic_order.0));
-        let decoder = decoded.rotated_decoding_matrix(&self.soundfield_layout(), rotation)?;
+        let decoder = decoded.rotated_decoding_matrix(&self.soundfield_layout(), rotation.to_script())?;
         if decoded == order {
             return Ok(decoder);
         }

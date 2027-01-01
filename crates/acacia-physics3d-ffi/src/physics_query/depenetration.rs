@@ -1,8 +1,8 @@
+use acacia_core::{Quaternion, Vector3};
 use acacia_ffi_abi::{ArgError, In, Out};
 use acacia_physics3d::PhysicsWorld3D;
 use acacia_scripting_core::ffi::validation::{require_finite_vec3, require_non_negative, require_non_zero_quat};
 use acacia_scripting_core::{FfiQuat, FfiVec3, StatusCode, report};
-use glam::{Quat, Vec3};
 
 use crate::collider::ShapeArgs;
 use crate::ffi_types::{FfiColliderShape3D, FfiPhysicsQueryFfi};
@@ -20,7 +20,7 @@ use super::{physics_query_filter, validate_query};
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_physics3d_depenetration(
     shape: In<'_, FfiColliderShape3D>,
-    points: *const Vec3,
+    points: *const Vector3,
     point_count: i32,
     indices: *const u32,
     index_count: i32,
@@ -43,11 +43,11 @@ pub unsafe extern "C" fn acacia_physics3d_depenetration(
             Ok(value) => value,
             Err(status) => return status,
         };
-        let origin = match require_finite_vec3(Vec3::from(origin), "depenetration origin") {
+        let origin = match require_finite_vec3(Vector3::from(origin), "depenetration origin") {
             Ok(value) => value,
             Err(status) => return status,
         };
-        let rotation = match require_non_zero_quat(Quat::from(rotation), "depenetration rotation") {
+        let rotation = match require_non_zero_quat(Quaternion::from(rotation), "depenetration rotation") {
             Ok(value) => value,
             Err(status) => return status,
         };

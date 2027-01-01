@@ -2,6 +2,7 @@
 //! multi-track mixing, weighted + FFD mesh deformation, concave earcut
 //! clipping, and `Animator2D` blend-space + montage graph evaluation.
 
+use acacia_core::engine::ToScript;
 use std::hint::black_box;
 use std::sync::Arc;
 
@@ -36,7 +37,7 @@ use acacia_animation2d::tracks::{
 };
 use acacia_app::{App, Time};
 use acacia_benchmark_support::{Instructions, criterion_case, instruction_group};
-use acacia_core::{Asset, AssetId, Color, NodePose2D, SkinInfluence, SkinInfluences};
+use acacia_core::{Asset, AssetId, Color, NodePose2D, SkinInfluence, SkinInfluences, Vector2};
 use acacia_ecs::FrameExecution;
 use acacia_loader::{AssetServer, Handle, TomlCatalog};
 use acacia_value::Value;
@@ -91,11 +92,11 @@ fn build_rig(bone_count: usize) -> Skeleton2D {
             length: 12.0,
             setup: BonePose2D::new(
                 NodePose2D {
-                    position: Vec2::new(12.0, (i % 3) as f32 - 1.0),
+                    position: Vector2::new(12.0, (i % 3) as f32 - 1.0),
                     rotation: angle,
-                    scale: Vec2::ONE,
+                    scale: Vector2::ONE,
                 },
-                Vec2::ZERO,
+                Vector2::ZERO,
             ),
             inherit: BoneInheritMode::Normal,
             skin_required: false,
@@ -120,20 +121,20 @@ fn build_rig(bone_count: usize) -> Skeleton2D {
             attachment: Attachment2D::Mesh(MeshAttachment2D {
                 sprite: AssetId::new(),
                 uvs: vec![
-                    Vec2::ZERO,
-                    Vec2::X,
-                    Vec2::ONE,
-                    Vec2::Y,
-                    Vec2::new(0.5, 0.0),
-                    Vec2::new(0.5, 1.0),
+                    Vector2::ZERO,
+                    Vector2::UNIT_X,
+                    Vector2::ONE,
+                    Vector2::UNIT_Y,
+                    Vector2::new(0.5, 0.0),
+                    Vector2::new(0.5, 1.0),
                 ],
                 vertices: VertexVertices2D::Local(vec![
-                    Vec2::new(-8.0, -8.0),
-                    Vec2::new(8.0, -8.0),
-                    Vec2::new(8.0, 8.0),
-                    Vec2::new(-8.0, 8.0),
-                    Vec2::new(0.0, -8.0),
-                    Vec2::new(0.0, 8.0),
+                    Vector2::new(-8.0, -8.0),
+                    Vector2::new(8.0, -8.0),
+                    Vector2::new(8.0, 8.0),
+                    Vector2::new(-8.0, 8.0),
+                    Vector2::new(0.0, -8.0),
+                    Vector2::new(0.0, 8.0),
                 ]),
                 indices: vec![0, 4, 5, 0, 5, 3, 4, 1, 2, 4, 2, 5],
                 hull_vertex_count: 4,
@@ -676,7 +677,7 @@ fn skeletal_eval(c: &mut Criterion<Instructions>) {
         let influences = SkinInfluences::new(counts, raw_inf).expect("valid influences");
         let vertices = VertexVertices2D::Weighted {
             influences,
-            bind_positions,
+            bind_positions: bind_positions.to_script(),
         };
         let ffd_offsets = vec![Vec2::new(0.35, -0.25); 256 * 4];
         let mut out = Vec::with_capacity(256);

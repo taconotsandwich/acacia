@@ -1,9 +1,11 @@
+use acacia_core::engine::ToGlam;
 use std::mem::offset_of;
 mod builder;
 mod navigation_debug;
 use std::time::{Duration, Instant};
 
 use super::*;
+use acacia_core::Vector2;
 use acacia_ecs::{Transform2D, World};
 use acacia_ffi_abi::{Out, out_value};
 use acacia_navigation::agent_type::NavAgentTypeId;
@@ -15,7 +17,6 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::{read_component, write_component_or_report};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
-use glam::Vec2;
 
 const ORIGIN: FfiVec2 = FfiVec2 { x: 0.0, y: 0.0 };
 
@@ -45,18 +46,19 @@ fn blank_hit() -> FfiNavMeshHit2D {
 /// split into two squares of area 0 and 3.
 fn strip_world() -> World {
     let left = vec![
-        Vec2::ZERO,
-        Vec2::new(5.0, 0.0),
-        Vec2::new(5.0, 2.0),
-        Vec2::new(0.0, 2.0),
+        Vector2::ZERO,
+        Vector2::new(5.0, 0.0),
+        Vector2::new(5.0, 2.0),
+        Vector2::new(0.0, 2.0),
     ];
     let right = vec![
-        Vec2::new(5.0, 0.0),
-        Vec2::new(10.0, 0.0),
-        Vec2::new(10.0, 2.0),
-        Vec2::new(5.0, 2.0),
+        Vector2::new(5.0, 0.0),
+        Vector2::new(10.0, 0.0),
+        Vector2::new(10.0, 2.0),
+        Vector2::new(5.0, 2.0),
     ];
-    let nav_mesh = NavMesh2D::from_convex_polygons(NavAgentTypeId(0), &[(left, 0), (right, 3)]).expect("valid strip");
+    let nav_mesh = NavMesh2D::from_convex_polygons(NavAgentTypeId(0), &[(left.to_glam(), 0), (right.to_glam(), 3)])
+        .expect("valid strip");
     let mut nav = NavigationWorld2D::new();
     acacia_navigation2d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), nav_mesh);
     let mut world = World::new();
@@ -270,7 +272,7 @@ fn destination_and_move_update_a_2d_agent() {
             let entity = acacia_core::Entity::from(entity);
             assert_eq!(
                 world.get_component::<Transform2D>(entity).unwrap().local_position(),
-                glam::Vec2::new(1.0, -2.0)
+                Vector2::new(1.0, -2.0)
             );
         });
         assert_eq!(acacia_nav_agent2d_reset_path(entity), StatusCode::Ok);
@@ -309,7 +311,7 @@ fn scripting_access_mutates_navigation_agent_2d() {
     let entity = world.spawn();
     world.add_component(entity, NavMeshAgent2D::default());
     enter_world(&mut world, |_| {
-        let target = Vec2::new(3.0, 4.0);
+        let target = Vector2::new(3.0, 4.0);
         write_component_or_report::<NavMeshAgent2D, _>(entity, "entity has no NavMeshAgent2D", |agent| {
             agent.set_destination(target)
         })

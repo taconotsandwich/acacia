@@ -1,4 +1,5 @@
-use acacia_core::{Asset, AssetId, Rect};
+use acacia_core::engine::ToScript;
+use acacia_core::{Asset, AssetId, Rect, Vector2};
 use acacia_loader::Handle;
 use glam::{Vec2, Vec4};
 
@@ -22,14 +23,14 @@ fn make_atlas_and_sprite(rect: Rect, ppu: f32, border: Option<Vec4>) -> (Texture
     };
     let atlas_handle = loaded(atlas.clone());
     let mut sprite = crate::engine::sprite_from_atlas(atlas_handle, rect, Vec2::splat(0.5), ppu);
-    sprite.border = border;
+    sprite.border = border.to_script();
     (atlas, sprite)
 }
 
 #[test]
 fn sliced_zero_size_emits_no_patches() {
     let (atlas, sprite) = make_atlas_and_sprite(
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(8.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(8.0)),
         1.0,
         Some(Vec4::new(2.0, 2.0, 2.0, 2.0)),
     );
@@ -58,7 +59,8 @@ fn sliced_zero_size_emits_no_patches() {
 
 #[test]
 fn sliced_without_border_emits_single_stretched_quad() {
-    let (atlas, sprite) = make_atlas_and_sprite(Rect::from_min_max(Vec2::splat(4.0), Vec2::splat(12.0)), 4.0, None);
+    let (atlas, sprite) =
+        make_atlas_and_sprite(Rect::from_min_max(Vector2::splat(4.0), Vector2::splat(12.0)), 4.0, None);
     let mut out = Vec::new();
     assert!(!build_sprite_patches(
         &sprite,
@@ -81,7 +83,7 @@ fn sliced_nine_patch_preserves_border_thickness_and_atlas_top_bottom_uvs() {
     // 8x8 sprite at [0..8]x[0..8] in 16x16 atlas, ppu=2 -> 4x4 natural world size.
     // border = (left=2, bottom=1, right=3, top=2) px -> world (1.0, 0.5, 1.5, 1.0).
     let (atlas, sprite) = make_atlas_and_sprite(
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(8.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(8.0)),
         2.0,
         Some(Vec4::new(2.0, 1.0, 3.0, 2.0)),
     );
@@ -117,7 +119,7 @@ fn sliced_nine_patch_preserves_border_thickness_and_atlas_top_bottom_uvs() {
 fn sliced_scales_borders_proportionally_when_target_is_smaller_than_borders() {
     // left=2, bottom=1, right=6, top=3 at ppu=1 -> bl+br=8, bb+bt=4.
     let (atlas, sprite) = make_atlas_and_sprite(
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
         1.0,
         Some(Vec4::new(2.0, 1.0, 6.0, 3.0)),
     );
@@ -146,7 +148,7 @@ fn sliced_scales_borders_proportionally_when_target_is_smaller_than_borders() {
 #[test]
 fn sliced_flip_mirrors_border_positions_across_target_size() {
     let (atlas, sprite) = make_atlas_and_sprite(
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(8.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(8.0)),
         1.0,
         Some(Vec4::new(1.0, 2.0, 3.0, 1.0)),
     );
@@ -174,7 +176,8 @@ fn tiled_crops_partial_edge_uvs_inside_sprite_rect() {
     // 4x4 sprite at [4..8]x[4..8] in 16x16 atlas, ppu=2 -> 2x2 tile size, no border.
     // Target size = (5.0, 3.0) -> 2.5 tiles wide (2 full + 0.5 partial) x
     // 1.5 tiles tall (1 full + 0.5 partial) = 6 quads.
-    let (atlas, sprite) = make_atlas_and_sprite(Rect::from_min_max(Vec2::splat(4.0), Vec2::splat(8.0)), 2.0, None);
+    let (atlas, sprite) =
+        make_atlas_and_sprite(Rect::from_min_max(Vector2::splat(4.0), Vector2::splat(8.0)), 2.0, None);
     let mut out = Vec::new();
     let clamped = build_sprite_patches(
         &sprite,
@@ -208,7 +211,11 @@ fn tiled_with_border_fixes_corners_and_tiles_edges_and_center() {
     // 8x8 sprite at [0..8]x[0..8], ppu=1, border=(1,1,1,1) -> center tile is 6x6.
     // target = (14, 8) -> dl=1, d_mid_x=12 (2 tiles), dr=1 -> 4 columns;
     // db=1, d_mid_y=6 (1 tile), dt=1 -> 3 rows = 12 quads.
-    let (atlas, sprite) = make_atlas_and_sprite(Rect::from_min_max(Vec2::ZERO, Vec2::splat(8.0)), 1.0, Some(Vec4::ONE));
+    let (atlas, sprite) = make_atlas_and_sprite(
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(8.0)),
+        1.0,
+        Some(Vec4::ONE),
+    );
     let mut out = Vec::new();
     let clamped = build_sprite_patches(
         &sprite,
@@ -225,7 +232,7 @@ fn tiled_with_border_fixes_corners_and_tiles_edges_and_center() {
 
 #[test]
 fn tiled_enforces_max_quad_cap_deterministically() {
-    let (atlas, sprite) = make_atlas_and_sprite(Rect::from_min_max(Vec2::ZERO, Vec2::ONE), 100.0, None);
+    let (atlas, sprite) = make_atlas_and_sprite(Rect::from_min_max(Vector2::ZERO, Vector2::ONE), 100.0, None);
     let mut out = Vec::new();
     let clamped = build_sprite_patches(
         &sprite,

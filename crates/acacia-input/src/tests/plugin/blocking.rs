@@ -75,7 +75,7 @@ fn blocking_masks_individual_composite_parts_before_processors() {
     input.resolve_current_raw_state(0.125);
     assert_eq!(
         input.primary().intent_log.current_value(movement),
-        InputValue::Vector2([1.0, 0.0])
+        InputValue::Vector2(Vector2::new(1.0, 0.0))
     );
 }
 
@@ -351,7 +351,7 @@ fn text_capture_releases_keyboard_actions_but_not_the_keyboard() {
     );
     assert_eq!(
         input.primary().intent_log.current_value(movement),
-        InputValue::Vector2([0.0, 0.0])
+        InputValue::Vector2(Vector2::ZERO)
     );
     assert!(
         input.raw_state.keyboard.is_held(space),
@@ -367,7 +367,7 @@ fn text_capture_releases_keyboard_actions_but_not_the_keyboard() {
     );
     assert_eq!(
         input.primary().intent_log.current_value(movement),
-        InputValue::Vector2([1.0, 0.0])
+        InputValue::Vector2(Vector2::new(1.0, 0.0))
     );
 
     input.drive_keyboard_held(&["KeyD"]);

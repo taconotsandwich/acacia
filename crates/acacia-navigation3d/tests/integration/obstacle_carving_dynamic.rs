@@ -3,6 +3,8 @@
 //! `NavMeshObstacle3D` entities affects the carved variant.
 
 use acacia_app::{App, Time};
+use acacia_core::Vector3;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::{FixedTimestep, Transform3D, WorldTransform3D};
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
@@ -78,7 +80,7 @@ fn make_test_app() -> App {
 
 fn spawn_obstacle(app: &mut App, pos: Vec3, obstacle: NavMeshObstacle3D) -> acacia_core::Entity {
     let entity = app.world.spawn();
-    let local = Transform3D::identity().with_local_position(pos);
+    let local = Transform3D::identity().with_local_position(pos.to_script());
     let global = acacia_ecs::engine::world_transform_3d(pos, Quat::IDENTITY, Vec3::ONE);
     app.world.insert(entity, local);
     app.world.insert(entity, global);
@@ -88,10 +90,11 @@ fn spawn_obstacle(app: &mut App, pos: Vec3, obstacle: NavMeshObstacle3D) -> acac
 
 fn move_obstacle(app: &mut App, entity: acacia_core::Entity, new_pos: Vec3) {
     if let Some(mut local) = app.world.get_component_mut::<Transform3D>(entity) {
-        local.set_local_position(new_pos);
+        local.set_local_position(new_pos.to_script());
     }
     if let Some(mut global) = app.world.get_component_mut::<WorldTransform3D>(entity) {
-        *global = acacia_ecs::engine::world_transform_3d(new_pos, global.rotation(), global.scale());
+        *global =
+            acacia_ecs::engine::world_transform_3d(new_pos, global.rotation().to_glam(), global.scale().to_glam());
     }
 }
 
@@ -110,7 +113,7 @@ fn tick(app: &mut App, ticks: usize) {
 fn box_obstacle(half: f32, threshold: f32) -> NavMeshObstacle3D {
     NavMeshObstacle3D::default()
         .with_shape(ObstacleShape3D::Box {
-            half_extents: Vec3::new(half, 1.0, half),
+            half_extents: Vector3::new(half, 1.0, half),
         })
         .with_carve(true)
         .with_carve_move_threshold(threshold)
@@ -186,7 +189,7 @@ fn obstacle_moving_past_threshold_recarves() {
     tick(&mut app, 1);
     let initial_hit = {
         let nav = app.world.resource::<NavigationWorld3D>();
-        nav.sample_position(Vec3::new(5.0, 0.0, 5.0), 5.0, NavAgentTypeId(0))
+        nav.sample_position(Vector3::new(5.0, 0.0, 5.0), 5.0, NavAgentTypeId(0))
             .expect("sample on initial carve")
     };
 
@@ -195,15 +198,15 @@ fn obstacle_moving_past_threshold_recarves() {
     tick(&mut app, 1);
     let moved_hit = {
         let nav = app.world.resource::<NavigationWorld3D>();
-        nav.sample_position(Vec3::new(5.0, 0.0, 5.0), 5.0, NavAgentTypeId(0))
+        nav.sample_position(Vector3::new(5.0, 0.0, 5.0), 5.0, NavAgentTypeId(0))
             .expect("sample after move")
     };
 
     // After the obstacle has left (5,5) the nearest-polygon snap to that
     // point should land much closer to (5,5) than before -- the carved
     // hole is no longer near (5,5).
-    let initial_dist = (initial_hit.position - Vec3::new(5.0, 0.0, 5.0)).length();
-    let moved_dist = (moved_hit.position - Vec3::new(5.0, 0.0, 5.0)).length();
+    let initial_dist = (initial_hit.position.to_glam() - Vec3::new(5.0, 0.0, 5.0)).length();
+    let moved_dist = (moved_hit.position.to_glam() - Vec3::new(5.0, 0.0, 5.0)).length();
     assert!(
         moved_dist < initial_dist,
         "after the obstacle moves away from (5,5), the nearest navmesh point should be closer ({} -> {})",
@@ -240,7 +243,7 @@ fn carve_false_obstacle_does_not_carve_nav_mesh() {
         Vec3::new(5.0, 0.0, 5.0),
         NavMeshObstacle3D::default()
             .with_shape(ObstacleShape3D::Box {
-                half_extents: Vec3::new(1.0, 1.0, 1.0),
+                half_extents: Vector3::new(1.0, 1.0, 1.0),
             })
             .with_carve(false)
             .with_carve_move_threshold(0.1),

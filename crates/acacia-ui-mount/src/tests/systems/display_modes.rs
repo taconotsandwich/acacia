@@ -33,7 +33,7 @@ fn display_contents_unboxes_children_into_flex_and_grid_and_toggles_dynamically(
             idx,
         )
         .unwrap();
-        [r.x, r.y, r.width, r.height]
+        [r.x(), r.y(), r.width(), r.height()]
     };
 
     {
@@ -99,12 +99,7 @@ fn accent_color_drives_checked_toggle_slider_and_progress_fills() {
 
     let paint_parts = |idx| {
         let mut geo = crate::geometry_cache::NodeGeometry::default();
-        let rect = acacia_core::Rect {
-            x: 0.0,
-            y: 0.0,
-            width: 100.0,
-            height: 20.0,
-        };
+        let rect = acacia_core::Rect::new(0.0, 0.0, 100.0, 20.0);
         let input = crate::systems::controls::TextInputPaintState {
             shaped: None,
             display_shaped: None,
@@ -127,40 +122,20 @@ fn accent_color_drives_checked_toggle_slider_and_progress_fills() {
     let s_parts = crate::systems::controls::control_part_boxes(
         view,
         s,
-        &acacia_core::Rect {
-            x: 0.0,
-            y: 0.0,
-            width: 100.0,
-            height: 20.0,
-        },
-        &acacia_core::Rect {
-            x: 0.0,
-            y: 0.0,
-            width: 100.0,
-            height: 20.0,
-        },
+        &acacia_core::Rect::new(0.0, 0.0, 100.0, 20.0),
+        &acacia_core::Rect::new(0.0, 0.0, 100.0, 20.0),
         1.0,
     );
-    assert_close(s_parts[1].style.background_color.g, 1.0, "slider accent green");
+    assert_close(s_parts[1].style.background_color.g(), 1.0, "slider accent green");
 
     let p_parts = crate::systems::controls::control_part_boxes(
         view,
         p,
-        &acacia_core::Rect {
-            x: 0.0,
-            y: 0.0,
-            width: 100.0,
-            height: 20.0,
-        },
-        &acacia_core::Rect {
-            x: 0.0,
-            y: 0.0,
-            width: 100.0,
-            height: 20.0,
-        },
+        &acacia_core::Rect::new(0.0, 0.0, 100.0, 20.0),
+        &acacia_core::Rect::new(0.0, 0.0, 100.0, 20.0),
         1.0,
     );
-    assert_close(p_parts[0].style.background_color.b, 1.0, "progress accent blue");
+    assert_close(p_parts[0].style.background_color.b(), 1.0, "progress accent blue");
 
     let auto_geo = paint_parts(t_auto);
     assert_close(auto_geo.control_rects[0].color[0], 0.184, "auto accent red");
@@ -187,12 +162,7 @@ fn a_slider_keeps_its_groove_and_thumb_at_any_height() {
     let state = canvas(&world, entity);
     let views = UIWorldViews::new(&world);
     let parts = |id: &str, height: f32| {
-        let rect = acacia_core::Rect {
-            x: 10.0,
-            y: 20.0,
-            width: 100.0,
-            height,
-        };
+        let rect = acacia_core::Rect::new(10.0, 20.0, 100.0, height);
         let slider = node_index(&world, entity, id);
         crate::systems::controls::control_part_boxes(views.tree(&state), slider, &rect, &rect, 1.0)
     };
@@ -200,7 +170,7 @@ fn a_slider_keeps_its_groove_and_thumb_at_any_height() {
         let parts = parts(id, height);
         parts
             .iter()
-            .map(|part| [part.layout.x, part.layout.y, part.layout.width, part.layout.height])
+            .map(|part| [part.layout.x(), part.layout.y(), part.layout.width(), part.layout.height()])
             .collect::<Vec<_>>()
     };
 
@@ -255,19 +225,14 @@ fn slider_checkbox_radio_and_progress_parts_respect_appearance_rtl_and_state() {
     let state = canvas(&world, entity);
     let views = UIWorldViews::new(&world);
     let view = views.tree(&state);
-    let rect = acacia_core::Rect {
-        x: 0.0,
-        y: 0.0,
-        width: 100.0,
-        height: 10.0,
-    };
+    let rect = acacia_core::Rect::new(0.0, 0.0, 100.0, 10.0);
 
     let s = node_index(&world, entity, "#s");
     let slider = crate::systems::controls::control_part_boxes(view, s, &rect, &rect, 1.0);
     assert_eq!(slider.len(), 3, "auto range paints groove, fill and thumb");
-    assert_close(slider[0].layout.width, 100.0, "range groove width");
-    assert_close(slider[1].layout.width, 50.0, "range fill width");
-    assert_close(slider[2].layout.width, 12.0, "range thumb width");
+    assert_close(slider[0].layout.width(), 100.0, "range groove width");
+    assert_close(slider[1].layout.width(), 50.0, "range fill width");
+    assert_close(slider[2].layout.width(), 12.0, "range thumb width");
 
     let none_rng = node_index(&world, entity, "#none-rng");
     assert!(crate::systems::controls::control_part_boxes(view, none_rng, &rect, &rect, 1.0).is_empty());
@@ -275,14 +240,9 @@ fn slider_checkbox_radio_and_progress_parts_respect_appearance_rtl_and_state() {
     let rtl_rng = node_index(&world, entity, "#rtl-rng");
     let rtl_parts = crate::systems::controls::control_part_boxes(view, rtl_rng, &rect, &rect, 1.0);
     assert_eq!(rtl_parts.len(), 3);
-    assert!(rtl_parts[1].layout.x > 50.0, "rtl fill anchors on right edge");
+    assert!(rtl_parts[1].layout.x() > 50.0, "rtl fill anchors on right edge");
 
-    let chk_rect = acacia_core::Rect {
-        x: 0.0,
-        y: 0.0,
-        width: 16.0,
-        height: 16.0,
-    };
+    let chk_rect = acacia_core::Rect::new(0.0, 0.0, 16.0, 16.0);
     let ind_chk = node_index(&world, entity, "#ind-chk");
     let mut ind_geo = crate::geometry_cache::NodeGeometry::default();
     crate::systems::controls::append_control_parts(
@@ -321,15 +281,15 @@ fn slider_checkbox_radio_and_progress_parts_respect_appearance_rtl_and_state() {
     let prg = node_index(&world, entity, "#prg");
     let prg_parts = crate::systems::controls::control_part_boxes(view, prg, &rect, &rect, 1.0);
     assert_eq!(prg_parts.len(), 1, "auto progress paints fill");
-    assert_close(prg_parts[0].layout.width, 40.0, "determinate fill width");
+    assert_close(prg_parts[0].layout.width(), 40.0, "determinate fill width");
 
     let none_prg = node_index(&world, entity, "#none-prg");
     assert!(crate::systems::controls::control_part_boxes(view, none_prg, &rect, &rect, 1.0).is_empty());
 
     let rtl_prg = node_index(&world, entity, "#rtl-prg");
     let rtl_prg_parts = crate::systems::controls::control_part_boxes(view, rtl_prg, &rect, &rect, 1.0);
-    assert_close(rtl_prg_parts[0].layout.width, 25.0, "rtl progress fill width");
-    assert_close(rtl_prg_parts[0].layout.x, 75.0, "rtl progress fill anchors on right edge");
+    assert_close(rtl_prg_parts[0].layout.width(), 25.0, "rtl progress fill width");
+    assert_close(rtl_prg_parts[0].layout.x(), 75.0, "rtl progress fill anchors on right edge");
 
     let ind_prg = node_index(&world, entity, "#ind-prg");
     assert!(view.is_indeterminate(ind_prg));

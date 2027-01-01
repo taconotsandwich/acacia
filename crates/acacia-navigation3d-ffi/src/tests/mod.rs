@@ -1,12 +1,11 @@
 use super::*;
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::{Transform3D, World};
 use acacia_ffi_abi::Out;
 use acacia_navigation_ffi::status::{FFI_ERROR, FFI_FALSE, FFI_TRUE};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
-use glam::Vec3;
 
 fn ffi_vec3(x: f32, y: f32, z: f32) -> FfiVec3 {
     FfiVec3 { x, y, z }
@@ -53,7 +52,7 @@ fn destination_and_move_update_a_3d_agent() {
             let entity = acacia_core::Entity::from(entity);
             assert_eq!(
                 world.get_component::<Transform3D>(entity).unwrap().local_position(),
-                glam::Vec3::new(1.0, 0.0, -2.0)
+                Vector3::new(1.0, 0.0, -2.0)
             );
         });
         assert_eq!(acacia_nav_agent3d_reset_path(entity), StatusCode::Ok);
@@ -121,7 +120,7 @@ fn off_mesh_link_layout_matches_bindgen() {
     assert_eq!(std::mem::align_of::<FfiOffMeshLinkData>(), 4);
 }
 
-fn world_with_agent_at(position: Vec3) -> (World, Entity) {
+fn world_with_agent_at(position: Vector3) -> (World, Entity) {
     let mut world = World::new();
     world.register_component::<acacia_navigation3d::NavMeshAgent3D>("NavMeshAgent3D");
     world.register_component::<Transform3D>("Transform3D");
@@ -133,11 +132,11 @@ fn world_with_agent_at(position: Vec3) -> (World, Entity) {
 
 #[test]
 fn move_offsets_local_transform_without_clearing_destination() {
-    let (mut world, entity) = world_with_agent_at(Vec3::new(5.0, 0.0, 7.0));
+    let (mut world, entity) = world_with_agent_at(Vector3::new(5.0, 0.0, 7.0));
     world
         .get_component_mut::<acacia_navigation3d::NavMeshAgent3D>(entity)
         .unwrap()
-        .set_destination(Vec3::new(10.0, 0.0, 10.0));
+        .set_destination(Vector3::new(10.0, 0.0, 10.0));
     let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
 
     enter_world(&mut world, |scope| {
@@ -148,14 +147,14 @@ fn move_offsets_local_transform_without_clearing_destination() {
         scope.with_mut(|world| {
             assert_eq!(
                 world.get_component::<Transform3D>(entity).unwrap().local_position(),
-                Vec3::new(6.0, 0.0, 7.0)
+                Vector3::new(6.0, 0.0, 7.0)
             );
             assert_eq!(
                 world
                     .get_component::<acacia_navigation3d::NavMeshAgent3D>(entity)
                     .unwrap()
                     .destination(),
-                Some(Vec3::new(10.0, 0.0, 10.0))
+                Some(Vector3::new(10.0, 0.0, 10.0))
             );
         });
     })
@@ -164,7 +163,7 @@ fn move_offsets_local_transform_without_clearing_destination() {
 
 #[test]
 fn desired_velocity_and_off_mesh_link_defaults_are_empty() {
-    let (mut world, entity) = world_with_agent_at(Vec3::ZERO);
+    let (mut world, entity) = world_with_agent_at(Vector3::ZERO);
     let entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
 
     enter_world(&mut world, |_| {
@@ -228,7 +227,7 @@ fn move_reports_dead_entities_and_missing_agents() {
 
 #[test]
 fn getters_with_null_out_report_the_argument() {
-    let (mut world, entity) = world_with_agent_at(Vec3::ZERO);
+    let (mut world, entity) = world_with_agent_at(Vector3::ZERO);
     let entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
 
     enter_world(&mut world, |_| {

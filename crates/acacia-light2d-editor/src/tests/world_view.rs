@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use std::collections::HashMap;
 
 use acacia_binary::{Table, Value};
@@ -123,8 +124,12 @@ impl Scene {
 
     fn directional(&mut self, id: &str, position: Vec2, direction: Vec2) {
         let entity = self.node(id, position);
-        self.world
-            .add_component(entity, DirectionalLight2D::default().with_direction(direction).unwrap());
+        self.world.add_component(
+            entity,
+            DirectionalLight2D::default()
+                .with_direction(direction.to_script())
+                .unwrap(),
+        );
     }
 
     /// The lines the guides draw with `selection` in `view_mode` while the

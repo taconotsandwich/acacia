@@ -8,8 +8,7 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_binary::binary_value::encode as encode_binary_value;
-use acacia_core::AssetState;
-use acacia_core::{AssetId, AssetRef, Entity};
+use acacia_core::{AssetId, AssetRef, AssetState, Entity, Vector2, Vector3, Vector4};
 use acacia_ecs::WorldTransform2D;
 use acacia_loader::AssetServer;
 use acacia_particles2d::{CpuParticleSystem2D, GpuParticleSystem2D, Particle2D, ParticleEmitParams2D};
@@ -18,7 +17,6 @@ use acacia_vfx::{
     ColorModifier, Curve, DragModifier, EmitterShapeDesc, GravityModifier, ModifierDesc, NoiseModifier,
     ParticleBackend, ParticleColor, ParticleEffect, ParticleValue, SimulationSpace,
 };
-use glam::{Vec2, Vec3, Vec4};
 
 use super::vfx_parity_shared::{FRAMES, SEED, close, library, step};
 
@@ -31,24 +29,25 @@ fn spray(shape: EmitterShapeDesc, space: SimulationSpace) -> ParticleEffect {
     acacia_vfx::engine::effect::lifecycle_mut(&mut effect).simulation_space = space;
     acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(45.0);
     *acacia_vfx::engine::effect::shape_mut(&mut effect) = shape;
-    acacia_vfx::engine::effect::shape_options_mut(&mut effect).rotation = Vec3::new(0.0, 0.0, 0.4);
+    acacia_vfx::engine::effect::shape_options_mut(&mut effect).rotation = Vector3::new(0.0, 0.0, 0.4);
     acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::range(0.4, 1.2);
     acacia_vfx::engine::effect::initial_mut(&mut effect).speed = ParticleValue::range(1.0, 3.0);
     acacia_vfx::engine::effect::initial_mut(&mut effect).size = ParticleValue::range(0.1, 0.3);
     acacia_vfx::engine::effect::initial_mut(&mut effect).rotation = ParticleValue::range(0.0, 6.0);
     acacia_vfx::engine::effect::initial_mut(&mut effect).angular_velocity = ParticleValue::range(-1.0, 1.0);
-    acacia_vfx::engine::effect::initial_mut(&mut effect).color = ParticleColor::constant(Vec4::new(0.2, 0.6, 1.0, 1.0));
+    acacia_vfx::engine::effect::initial_mut(&mut effect).color =
+        ParticleColor::constant(Vector4::new(0.2, 0.6, 1.0, 1.0));
     let mut noise = NoiseModifier::default();
     noise.amplitude = ParticleValue::constant(2.0);
     noise.frequency = 0.8;
     noise.octaves = 2;
     noise.scroll_speed = 0.5;
     *acacia_vfx::engine::effect::modifiers_mut(&mut effect) = vec![
-        ModifierDesc::Gravity(GravityModifier::new(Vec3::new(0.0, -4.0, 0.0))),
+        ModifierDesc::Gravity(GravityModifier::new(Vector3::new(0.0, -4.0, 0.0))),
         ModifierDesc::LinearDrag(DragModifier::new(0.3)),
         ModifierDesc::Noise(noise),
         ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(
-            Curve::from_pairs([(0.0, Vec4::ONE), (1.0, Vec4::new(0.0, 0.0, 1.0, 0.0))]).unwrap(),
+            Curve::from_pairs([(0.0, Vector4::ONE), (1.0, Vector4::new(0.0, 0.0, 1.0, 0.0))]).unwrap(),
         ))),
     ];
     effect
@@ -93,7 +92,7 @@ fn tagged() -> ParticleEmitParams2D {
     ParticleEmitParams2D::new()
         .with_rotation(2.5)
         .with_angular_velocity(-3.0)
-        .with_custom_data(Vec4::new(0.25, -1.0, 3.5, 8.0))
+        .with_custom_data(Vector4::new(0.25, -1.0, 3.5, 8.0))
 }
 
 /// Queue `count` particles with `params` on the system in a world from
@@ -200,14 +199,14 @@ fn gpu_2d_particles_match_the_cpu_backend_from_a_circle() {
 fn gpu_2d_particles_match_the_cpu_backend_from_a_rectangle_in_a_turned_frame() {
     let effect = spray(
         EmitterShapeDesc::Rectangle {
-            half_extents: Vec2::new(1.0, 0.25),
+            half_extents: Vector2::new(1.0, 0.25),
         },
         SimulationSpace::Local,
     );
     let transform = acacia_ecs::Transform2D::identity()
-        .with_local_position(Vec2::new(3.0, -1.0))
+        .with_local_position(Vector2::new(3.0, -1.0))
         .with_local_rotation(0.7)
-        .with_local_scale(Vec2::ONE)
+        .with_local_scale(Vector2::ONE)
         .to_world();
     assert_parity(&effect, transform);
 }
@@ -216,9 +215,9 @@ fn gpu_2d_particles_match_the_cpu_backend_from_a_rectangle_in_a_turned_frame() {
 fn gpu_2d_particles_match_the_cpu_backend_from_an_edge() {
     let effect = spray(EmitterShapeDesc::Edge { length: 2.0 }, SimulationSpace::World);
     let transform = acacia_ecs::Transform2D::identity()
-        .with_local_position(Vec2::new(-2.0, 1.0))
+        .with_local_position(Vector2::new(-2.0, 1.0))
         .with_local_rotation(-0.5)
-        .with_local_scale(Vec2::ONE)
+        .with_local_scale(Vector2::ONE)
         .to_world();
     assert_parity(&effect, transform);
 }

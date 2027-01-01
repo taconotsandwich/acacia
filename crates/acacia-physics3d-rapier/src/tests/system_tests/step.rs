@@ -1,5 +1,4 @@
-use acacia_core::Entity;
-use glam::Vec3;
+use acacia_core::{Entity, Vector3};
 use rapier3d::prelude::*;
 
 use crate::backend::RapierBackend3D;
@@ -91,7 +90,7 @@ fn force_application_moves_body() {
     world.insert_collider(entity, collider, handle);
 
     let config = PhysicsSettings3D {
-        gravity: Vec3::ZERO,
+        gravity: Vector3::ZERO,
         ..PhysicsSettings3D::default()
     };
 
@@ -121,7 +120,7 @@ fn impulse_application_moves_body() {
     world.insert_collider(entity, collider, handle);
 
     let config = PhysicsSettings3D {
-        gravity: Vec3::ZERO,
+        gravity: Vector3::ZERO,
         ..PhysicsSettings3D::default()
     };
 

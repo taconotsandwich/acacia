@@ -1,10 +1,9 @@
+use acacia_core::{NodePose3D, Quaternion, Vector3};
 use std::collections::HashMap;
 
-use acacia_core::NodePose3D;
 use acacia_editor::project::EditorProjectError;
 use acacia_editor::state::{EditorState, Node, NodeDimension};
 use acacia_node::TransformData2D;
-use glam::{Quat, Vec3};
 
 use super::document::timeline_array_of_tables;
 use super::fields::TimelineSceneNodes;
@@ -84,9 +83,9 @@ pub(super) fn timeline_scene_transforms(state: &EditorState) -> TimelineSceneTra
         if node.dimension == NodeDimension::D3 {
             transforms.d3.entry(node.name.clone()).or_insert_with(|| {
                 NodePose3D::new(
-                    Vec3::from_array(node.position),
-                    Quat::from_array(node.rotation),
-                    Vec3::from_array(node.scale),
+                    Vector3::from_array(node.position),
+                    Quaternion::from_array(node.rotation),
+                    Vector3::from_array(node.scale),
                 )
             });
         } else if let Some(transform) = &node.transform_2d {

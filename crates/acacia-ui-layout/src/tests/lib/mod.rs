@@ -31,6 +31,7 @@ include!("containing_blocks.rs");
 include!("edges.rs");
 include!("tables.rs");
 include!("margins.rs");
+include!("mixed_calc.rs");
 include!("inline.rs");
 include!("anchored.rs");
 include!("horizontal_features.rs");
@@ -72,14 +73,14 @@ fn basic_flex_column_layout() {
     let la = tree.layout(child_a);
     let lb = tree.layout(child_b);
 
-    assert!((la.y - 0.0).abs() < 0.01, "child_a should be at top");
+    assert!((la.y() - 0.0).abs() < 0.01, "child_a should be at top");
     assert!(
-        (lb.y - 100.0).abs() < 0.01,
+        (lb.y() - 100.0).abs() < 0.01,
         "child_b should be below child_a at y=100, got {}",
-        lb.y
+        lb.y()
     );
     assert!(
-        (la.width - 200.0).abs() < 0.01,
+        (la.width() - 200.0).abs() < 0.01,
         "child_a should stretch to container width"
     );
 }
@@ -109,8 +110,8 @@ fn flex_column_percent_child_fills_parent() {
     tree.compute(800.0, 600.0);
 
     let layout = tree.layout(child);
-    assert!((layout.width - 200.0).abs() < 0.01);
-    assert!((layout.height - 400.0).abs() < 0.01);
+    assert!((layout.width() - 200.0).abs() < 0.01);
+    assert!((layout.height() - 400.0).abs() < 0.01);
 }
 
 #[test]
@@ -149,9 +150,9 @@ fn absolute_child_uses_insets_without_consuming_flex_space() {
     let absolute_layout = tree.layout(absolute);
     let flow_layout = tree.layout(flow);
 
-    assert!((absolute_layout.x - 25.0).abs() < 0.01);
-    assert!((absolute_layout.y - 30.0).abs() < 0.01);
-    assert!((flow_layout.y - 0.0).abs() < 0.01);
+    assert!((absolute_layout.x() - 25.0).abs() < 0.01);
+    assert!((absolute_layout.y() - 30.0).abs() < 0.01);
+    assert!((flow_layout.y() - 0.0).abs() < 0.01);
 }
 
 #[test]
@@ -188,8 +189,8 @@ fn nested_percent_flex_column_child_fills_parent() {
     tree.compute(800.0, 600.0);
 
     let layout = tree.layout(child);
-    assert!((layout.width - 200.0).abs() < 0.01);
-    assert!((layout.height - 400.0).abs() < 0.01);
+    assert!((layout.width() - 200.0).abs() < 0.01);
+    assert!((layout.height() - 400.0).abs() < 0.01);
 }
 
 #[test]
@@ -235,8 +236,8 @@ fn browser_document_shell_percent_child_fills_parent() {
     tree.compute(200.0, 400.0);
 
     let layout = tree.layout(game);
-    assert!((layout.width - 200.0).abs() < 0.01);
-    assert!((layout.height - 400.0).abs() < 0.01);
+    assert!((layout.width() - 200.0).abs() < 0.01);
+    assert!((layout.height() - 400.0).abs() < 0.01);
 }
 
 #[test]
@@ -275,8 +276,8 @@ fn percent_flex_child_fills_after_hidden_siblings() {
     tree.compute(800.0, 600.0);
 
     let layout = tree.layout(game);
-    assert!((layout.width - 200.0).abs() < 0.01);
-    assert!((layout.height - 400.0).abs() < 0.01);
+    assert!((layout.width() - 200.0).abs() < 0.01);
+    assert!((layout.height() - 400.0).abs() < 0.01);
 }
 
 #[test]
@@ -313,12 +314,16 @@ fn flex_wrap_line_count() {
     let l1 = tree.layout(children[1]);
     let l2 = tree.layout(children[2]);
 
-    assert!((l0.y - 0.0).abs() < 0.01, "child 0 on first line");
-    assert!((l1.y - 0.0).abs() < 0.01, "child 1 on first line");
+    assert!((l0.y() - 0.0).abs() < 0.01, "child 0 on first line");
+    assert!((l1.y() - 0.0).abs() < 0.01, "child 1 on first line");
     // align-content defaults to stretch, so 2 lines split the 200px container evenly
-    assert!(l2.y > l0.y + 0.01, "child 2 should wrap to second line, got y={}", l2.y);
     assert!(
-        (l0.x - 0.0).abs() < 0.01 && (l1.x - 100.0).abs() < 0.01,
+        l2.y() > l0.y() + 0.01,
+        "child 2 should wrap to second line, got y={}",
+        l2.y()
+    );
+    assert!(
+        (l0.x() - 0.0).abs() < 0.01 && (l1.x() - 100.0).abs() < 0.01,
         "first line: child 0 at x=0, child 1 at x=100"
     );
 }
@@ -353,14 +358,14 @@ fn grid_fr_distribution() {
     let lb = tree.layout(child_b);
 
     assert!(
-        (la.width - 100.0).abs() < 1.0,
+        (la.width() - 100.0).abs() < 1.0,
         "1fr column should be ~100px, got {}",
-        la.width
+        la.width()
     );
     assert!(
-        (lb.width - 200.0).abs() < 1.0,
+        (lb.width() - 200.0).abs() < 1.0,
         "2fr column should be ~200px, got {}",
-        lb.width
+        lb.width()
     );
 }
 
@@ -402,17 +407,17 @@ fn display_none_exclusion() {
 
     let lb = tree.layout(child_b);
     assert!(
-        lb.width.abs() < 0.01 && lb.height.abs() < 0.01,
+        lb.width().abs() < 0.01 && lb.height().abs() < 0.01,
         "display:none child should have zero size, got {}x{}",
-        lb.width,
-        lb.height
+        lb.width(),
+        lb.height()
     );
 
     let lc = tree.layout(child_c);
     assert!(
-        (lc.x - 50.0).abs() < 0.01,
+        (lc.x() - 50.0).abs() < 0.01,
         "child_c should be at x=50 (skipping hidden child), got {}",
-        lc.x
+        lc.x()
     );
 }
 
@@ -438,16 +443,16 @@ fn a_node_marked_for_layout_is_measured_again_and_one_left_alone_keeps_its_size(
         });
     };
     pass(&mut tree, 10.0);
-    assert_eq!(tree.layout(leaf).height, 10.0);
+    assert_eq!(tree.layout(leaf).height(), 10.0);
 
     // The leaf's content grew and nothing said so: the pass keeps its size.
     pass(&mut tree, 30.0);
-    assert_eq!(tree.layout(leaf).height, 10.0);
+    assert_eq!(tree.layout(leaf).height(), 10.0);
 
     tree.mark_dirty(leaf);
     pass(&mut tree, 30.0);
-    assert_eq!(tree.layout(leaf).height, 30.0);
-    assert_eq!(tree.layout(container).height, 30.0);
+    assert_eq!(tree.layout(leaf).height(), 30.0);
+    assert_eq!(tree.layout(container).height(), 30.0);
 }
 
 #[test]
@@ -497,14 +502,14 @@ fn measure_fn_sizes_leaf_at_constrained_width() {
     let layout = tree.layout(leaf);
     // 80px container => 200/80 = 2.5 => 3 lines => 30px tall.
     assert!(
-        (layout.height - 30.0).abs() < 0.01,
+        (layout.height() - 30.0).abs() < 0.01,
         "leaf should wrap to 3 lines at 80px width, got height {}",
-        layout.height
+        layout.height()
     );
     assert!(
-        layout.width <= 80.0 + 0.01,
+        layout.width() <= 80.0 + 0.01,
         "leaf width should be constrained to the container, got {}",
-        layout.width
+        layout.width()
     );
 }
 
@@ -548,8 +553,12 @@ fn taffy_resolves_mixed_length_percentage_calc_expressions_on_layout() {
     // Padding percentages resolve against the containing block (800px) -> 80 + 4 = 84px.
     // Child percentages resolve against parent's 400px content box:
     // calc(100% - 20px) = 380px, clamped by min(50%, 150px) = 150px.
-    assert!((child_rect.x - 84.0).abs() < 0.01, "x={}", child_rect.x);
-    assert!((child_rect.width - 150.0).abs() < 0.01, "width={}", child_rect.width);
+    assert!((child_rect.x() - 84.0).abs() < 0.01, "x={}", child_rect.x());
+    assert!(
+        (child_rect.width() - 150.0).abs() < 0.01,
+        "width={}",
+        child_rect.width()
+    );
 
     // Without max-width clamp, child spans calc(100% - 20px) = 380px.
     child_style.max_width = LengthPercentageAuto::None;
@@ -557,9 +566,9 @@ fn taffy_resolves_mixed_length_percentage_calc_expressions_on_layout() {
     tree.compute(800.0, 600.0);
     let child_rect = tree.layout(child);
     assert!(
-        (child_rect.width - 380.0).abs() < 0.01,
+        (child_rect.width() - 380.0).abs() < 0.01,
         "unclamped width={}",
-        child_rect.width
+        child_rect.width()
     );
 }
 
@@ -660,13 +669,13 @@ fn block_normal_flow_collapses_margins_while_flow_root_isolates_bfc_and_floats()
 
     // Parent-child top margin (15) propagates through wrapper, leaving `first` at y = 0 inside wrapper.
     assert!(
-        (tree.layout(first).y - 0.0).abs() < 0.01,
+        (tree.layout(first).y() - 0.0).abs() < 0.01,
         "first={:?}",
         tree.layout(first)
     );
     // Margins 20 (first.bottom), 10/30 (empty), and 25 (second.top) collapse to max = 30 -> second at 20 + 30 = 50.
     assert!(
-        (tree.layout(second).y - 50.0).abs() < 0.01,
+        (tree.layout(second).y() - 50.0).abs() < 0.01,
         "second={:?}",
         tree.layout(second)
     );
@@ -711,14 +720,14 @@ fn block_normal_flow_collapses_margins_while_flow_root_isolates_bfc_and_floats()
     flow_tree.set_children(outer, &[bfc]);
     flow_tree.compute(200.0, 200.0);
 
-    assert!((flow_tree.layout(float_child).x - 0.0).abs() < 0.01);
+    assert!((flow_tree.layout(float_child).x() - 0.0).abs() < 0.01);
     assert!(
-        (flow_tree.layout(cleared).y - 50.0).abs() < 0.01,
+        (flow_tree.layout(cleared).y() - 50.0).abs() < 0.01,
         "cleared={:?}",
         flow_tree.layout(cleared)
     );
     assert!(
-        (flow_tree.layout(bfc).height - 70.0).abs() < 0.01,
+        (flow_tree.layout(bfc).height() - 70.0).abs() < 0.01,
         "bfc={:?}",
         flow_tree.layout(bfc)
     );
@@ -760,203 +769,18 @@ fn first_baseline_aligns_flex_items_when_align_items_is_baseline() {
     tree.compute(300.0, 100.0);
 
     // Tall baseline sits at y = 38; short's baseline (14 inside short) shifts down by 24 to y = 38.
-    assert!((tree.layout(tall).y - 0.0).abs() < 0.01, "tall={:?}", tree.layout(tall));
     assert!(
-        (tree.layout(short).y - 24.0).abs() < 0.01,
+        (tree.layout(tall).y() - 0.0).abs() < 0.01,
+        "tall={:?}",
+        tree.layout(tall)
+    );
+    assert!(
+        (tree.layout(short).y() - 24.0).abs() < 0.01,
         "short={:?}",
         tree.layout(short)
     );
     assert_eq!(tree.resolved_baseline(tall), Some(38.0));
     assert_eq!(tree.resolved_baseline(short), Some(14.0));
-}
-
-fn apply_inline_css(style: &mut ComputedStyle, css: &str) {
-    use acacia_ui_style::CustomProperties;
-    use acacia_ui_style::parser::parse_inline_style;
-    use acacia_ui_style::units;
-
-    for decl in parse_inline_style(css) {
-        decl.value
-            .apply_to_style(&CustomProperties::none(), &units::Context::default(), style)
-            .unwrap();
-    }
-}
-
-#[test]
-fn mixed_calc_flex_row_and_column_flex_basis() {
-    let mut tree = LayoutTree::new();
-
-    let mut col_style = ComputedStyle {
-        display: Display::Flex,
-        flex_direction: FlexDirection::Column,
-        box_sizing: BoxSizing::BorderBox,
-        width: LengthPercentageAuto::Px(300.0),
-        height: LengthPercentageAuto::Px(200.0),
-        ..Default::default()
-    };
-    let mut item_style = ComputedStyle {
-        display: Display::Block,
-        width: LengthPercentageAuto::Px(50.0),
-        height: LengthPercentageAuto::Px(10.0),
-        ..Default::default()
-    };
-    apply_inline_css(&mut item_style, "flex-basis: calc(50% - 20px);");
-
-    let col = tree.add_test_node(computed_to_taffy(&col_style), 0);
-    let col_item = tree.add_test_node(computed_to_taffy(&item_style), 1);
-    tree.add_child(col, col_item);
-    tree.compute(800.0, 600.0);
-    assert!((tree.layout(col_item).height - 80.0).abs() < 0.01);
-
-    col_style.flex_direction = FlexDirection::Row;
-    tree.set_style(col, computed_to_taffy(&col_style));
-    tree.compute(800.0, 600.0);
-    assert!((tree.layout(col_item).width - 130.0).abs() < 0.01);
-
-    // Column container with auto height has an indefinite main axis: calc(% - px) flex-basis becomes auto.
-    col_style.flex_direction = FlexDirection::Column;
-    col_style.height = LengthPercentageAuto::Auto;
-    tree.set_style(col, computed_to_taffy(&col_style));
-    item_style.height = LengthPercentageAuto::Px(24.0);
-    tree.set_style(col_item, computed_to_taffy(&item_style));
-    tree.compute(800.0, 600.0);
-    assert!((tree.layout(col_item).height - 24.0).abs() < 0.01);
-}
-
-#[test]
-fn mixed_calc_auto_width_block_uses_definite_available_width() {
-    let mut tree = LayoutTree::new();
-    let root = tree.add_test_node(
-        computed_to_taffy(&ComputedStyle {
-            display: Display::Block,
-            ..Default::default()
-        }),
-        0,
-    );
-    let block = tree.add_test_node(
-        computed_to_taffy(&ComputedStyle {
-            display: Display::Block,
-            margin: Sides {
-                left: LengthPercentageAuto::Px(20.0),
-                right: LengthPercentageAuto::Px(20.0),
-                ..Sides::all(LengthPercentageAuto::Px(0.0))
-            },
-            ..Default::default()
-        }),
-        1,
-    );
-    let mut child_style = ComputedStyle {
-        display: Display::Block,
-        height: LengthPercentageAuto::Px(16.0),
-        ..Default::default()
-    };
-    apply_inline_css(&mut child_style, "width: calc(50% - 10px);");
-    let child = tree.add_test_node(computed_to_taffy(&child_style), 2);
-    tree.add_child(root, block);
-    tree.add_child(block, child);
-    tree.compute(400.0, 300.0);
-
-    // Block inner width = 400 - 20 - 20 = 360 -> 50% - 10 = 170.
-    assert!((tree.layout(child).width - 170.0).abs() < 0.01);
-}
-
-#[test]
-fn mixed_calc_grid_fit_content_and_gap() {
-    let mut tree = LayoutTree::new();
-    let mut grid_style = ComputedStyle {
-        display: Display::Grid,
-        align_content: AlignContent::Start,
-        box_sizing: BoxSizing::BorderBox,
-        width: LengthPercentageAuto::Px(400.0),
-        height: LengthPercentageAuto::Px(200.0),
-        ..Default::default()
-    };
-    apply_inline_css(
-        &mut grid_style,
-        "column-gap: calc(10% + 10px); row-gap: calc(25% - 10px); \
-         grid-template-columns: fit-content(calc(50% - 50px)) 1fr;",
-    );
-    let grid = tree.add_test_node(computed_to_taffy(&grid_style), 0);
-
-    // Flex wrapper holding two 110px boxes -> min-content = 110px, max-content = 220px,
-    // clamped by fit-content(150px) to 150px.
-    let c1 = tree.add_test_node(
-        computed_to_taffy(&ComputedStyle {
-            display: Display::Flex,
-            flex_wrap: FlexWrap::Wrap,
-            ..Default::default()
-        }),
-        1,
-    );
-    for idx in 0..2 {
-        let piece = tree.add_test_node(
-            computed_to_taffy(&ComputedStyle {
-                display: Display::Block,
-                width: LengthPercentageAuto::Px(110.0),
-                height: LengthPercentageAuto::Px(10.0),
-                ..Default::default()
-            }),
-            2 + idx,
-        );
-        tree.add_child(c1, piece);
-    }
-    let c2 = tree.add_test_node(
-        computed_to_taffy(&ComputedStyle {
-            display: Display::Block,
-            height: LengthPercentageAuto::Px(20.0),
-            ..Default::default()
-        }),
-        4,
-    );
-    let r2 = tree.add_test_node(
-        computed_to_taffy(&ComputedStyle {
-            display: Display::Block,
-            width: LengthPercentageAuto::Px(40.0),
-            height: LengthPercentageAuto::Px(20.0),
-            ..Default::default()
-        }),
-        5,
-    );
-    tree.set_children(grid, &[c1, c2, r2]);
-    tree.compute(800.0, 600.0);
-
-    assert!((tree.layout(c1).width - 150.0).abs() < 0.01, "c1={:?}", tree.layout(c1));
-    assert!((tree.layout(c2).x - 200.0).abs() < 0.01, "c2={:?}", tree.layout(c2));
-    assert!((tree.layout(r2).y - 60.0).abs() < 0.01, "r2={:?}", tree.layout(r2));
-}
-
-#[test]
-fn mixed_calc_oof_absolute_uses_containing_block_positioning_area() {
-    let mut tree = LayoutTree::new();
-    let parent = tree.add_test_node(
-        computed_to_taffy(&ComputedStyle {
-            display: Display::Block,
-            position: Position::Relative,
-            box_sizing: BoxSizing::BorderBox,
-            width: LengthPercentageAuto::Px(400.0),
-            height: LengthPercentageAuto::Px(200.0),
-            ..Default::default()
-        }),
-        0,
-    );
-    let mut abs_style = ComputedStyle {
-        position: Position::Absolute,
-        ..Default::default()
-    };
-    apply_inline_css(
-        &mut abs_style,
-        "left: calc(10% + 10px); top: calc(25% + 5px); \
-         width: calc(50% - 40px); height: calc(50% - 20px);",
-    );
-    let abs = tree.add_test_node(computed_to_taffy(&abs_style), 1);
-    tree.add_child(parent, abs);
-    tree.compute(800.0, 600.0);
-
-    let r = tree.layout(abs);
-    assert!((r.x - 50.0).abs() < 0.01, "x={}", r.x);
-    assert!((r.y - 55.0).abs() < 0.01, "y={}", r.y);
-    assert!((r.width - 160.0).abs() < 0.01, "width={}", r.width);
-    assert!((r.height - 80.0).abs() < 0.01, "height={}", r.height);
 }
 
 #[test]
@@ -985,8 +809,8 @@ fn layout_style_deref_mut_override_drops_calc_for_mutated_field_only() {
     tree.compute(800.0, 600.0);
 
     let r = tree.layout(child);
-    assert!((r.width - 77.0).abs() < 0.01, "width={}", r.width);
-    assert!((r.height - 110.0).abs() < 0.01, "height={}", r.height);
+    assert!((r.width() - 77.0).abs() < 0.01, "width={}", r.width());
+    assert!((r.height() - 110.0).abs() < 0.01, "height={}", r.height());
 }
 
 #[test]

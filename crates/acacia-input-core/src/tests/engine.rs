@@ -30,8 +30,8 @@ fn value_kinds_keep_their_abi_numbers() {
 #[test]
 fn a_pose_crosses_as_its_position_then_its_rotation() {
     let pose = InputValue::Pose {
-        position: [1.0, 2.0, 3.0],
-        rotation: [4.0, 5.0, 6.0, 7.0],
+        position: acacia_core::Vector3::new(1.0, 2.0, 3.0),
+        rotation: acacia_core::Quaternion::new(4.0, 5.0, 6.0, 7.0),
     };
     assert_eq!(action_value_parts(&pose).values, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]);
 }

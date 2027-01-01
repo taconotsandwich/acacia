@@ -1,5 +1,5 @@
 use super::*;
-use acacia_core::VariableScope;
+use acacia_core::{VariableScope, Vector4};
 use acacia_graph::{EdgeId, GraphDocument, GraphEdge, GraphEndpoint, descriptor};
 use acacia_graph::{GraphAssetValue, GraphNode, GraphVariable, VariableId};
 use acacia_image::{ImageFormat, ImageMip, Texture, engine::texture_new};
@@ -155,7 +155,7 @@ fn explicit_sampling_selects_mips_and_preserves_texture_colour_space() {
         let mut colours = Vec::new();
         for (mode, lod) in modes {
             let [r, g, b, a] = color_at(lod, linear);
-            let expected = UnlitMaterial::default().with_base_color(Color::from_linear(glam::Vec4::new(r, g, b, a)));
+            let expected = UnlitMaterial::default().with_base_color(Color::from_linear(Vector4::new(r, g, b, a)));
             let want = world_space_pixels(&gpu, 1, &expected, None, &[], NO_EXTRA);
             let graph =
                 bake_graph_with_textures(&graph(mode, linear, &texture), AlphaMode::Opaque, vec![texture.clone()]);
@@ -239,7 +239,7 @@ fn texture_wrap_defaults_to_repeat_and_respects_clamp_and_mirror_extensions() {
     ];
     let mut distinct = Vec::new();
     for (wrap, [r, g, b, a]) in cases {
-        let expected = UnlitMaterial::default().with_base_color(Color::from_linear(glam::Vec4::new(r, g, b, a)));
+        let expected = UnlitMaterial::default().with_base_color(Color::from_linear(Vector4::new(r, g, b, a)));
         let want = world_space_pixels(&gpu, 1, &expected, None, &[], NO_EXTRA);
         let baked = bake_graph_with_textures(&wrap_graph(wrap, &texture), AlphaMode::Opaque, vec![texture.clone()]);
         assert_eq!(graph_pixels(&gpu, 1, &baked, &[], NO_EXTRA), want, "wrap={wrap:?}");

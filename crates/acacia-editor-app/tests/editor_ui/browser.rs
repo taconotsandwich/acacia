@@ -29,7 +29,7 @@ fn filtering_hierarchy_keeps_hidden_selection_and_restores_its_highlight() {
     let color = document
         .style(&app.world, document.resolve(&app.world, row).unwrap())
         .background_color;
-    let fill = [color.r, color.g, color.b, color.a];
+    let fill = [color.r(), color.g(), color.b(), color.a()];
     let selection = acacia_editor_theme::SELECTION_BG;
     let expected = [
         f32::from(selection.red) / 255.0,

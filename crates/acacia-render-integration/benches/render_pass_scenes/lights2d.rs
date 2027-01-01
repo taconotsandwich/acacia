@@ -1,5 +1,7 @@
 //! The sprites of [`sprite_scene`](super::effects::sprite_scene) under 2D lights.
 
+use acacia_core::Vector2;
+use acacia_core::engine::ToScript;
 use std::collections::BTreeSet;
 
 use acacia_app::App;
@@ -100,7 +102,7 @@ fn spawn_lights(app: &mut App, count: usize, shadowed: bool) {
     for index in 0..count {
         let cell = Vec2::new((index % side) as f32, (index / side) as f32) + 0.5;
         let position = (cell / side as f32 - 0.5) * Vec2::new(WIDTH as f32, HEIGHT as f32);
-        let light = place(app, position);
+        let light = place(app, position.to_script());
         app.world.add_component(
             light,
             PointLight2D::default()
@@ -110,15 +112,15 @@ fn spawn_lights(app: &mut App, count: usize, shadowed: bool) {
         );
         if shadowed {
             for way in [Vec2::X, Vec2::Y, Vec2::NEG_X, Vec2::NEG_Y] {
-                let caster = place(app, position + way * 60.0);
+                let caster = place(app, (position + way * 60.0).to_script());
                 app.world.add_component(
                     caster,
                     ShadowCaster::default()
                         .with_shape(vec![
-                            Vec2::new(-20.0, -20.0),
-                            Vec2::new(20.0, -20.0),
-                            Vec2::new(20.0, 20.0),
-                            Vec2::new(-20.0, 20.0),
+                            Vector2::new(-20.0, -20.0),
+                            Vector2::new(20.0, -20.0),
+                            Vector2::new(20.0, 20.0),
+                            Vector2::new(-20.0, 20.0),
                         ])
                         .expect("shadow caster vertices are finite"),
                 );

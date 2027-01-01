@@ -43,11 +43,11 @@ fn content_box_adds_padding_and_border_outside_the_declared_size() {
     let (outer, inner) = padded_box(BoxSizing::ContentBox);
 
     // 100 content + 2*10 padding + 2*5 border, and 50 + 20 + 10 down.
-    assert_eq!((outer.width, outer.height), (130.0, 80.0));
+    assert_eq!((outer.width(), outer.height()), (130.0, 80.0));
     // The content box is exactly the declared size.
-    assert_eq!((inner.width, inner.height), (100.0, 50.0));
+    assert_eq!((inner.width(), inner.height()), (100.0, 50.0));
     // Border first, then padding, so the content starts 15px in on both axes.
-    assert_eq!((inner.x, inner.y), (15.0, 15.0));
+    assert_eq!((inner.x(), inner.y()), (15.0, 15.0));
 }
 
 /// `border-box` names the outer edge instead, so the same padding and border
@@ -56,10 +56,10 @@ fn content_box_adds_padding_and_border_outside_the_declared_size() {
 fn border_box_absorbs_padding_and_border_into_the_declared_size() {
     let (outer, inner) = padded_box(BoxSizing::BorderBox);
 
-    assert_eq!((outer.width, outer.height), (100.0, 50.0));
+    assert_eq!((outer.width(), outer.height()), (100.0, 50.0));
     // 100 - 20 padding - 10 border, and 50 - 20 - 10 down.
-    assert_eq!((inner.width, inner.height), (70.0, 20.0));
-    assert_eq!((inner.x, inner.y), (15.0, 15.0));
+    assert_eq!((inner.width(), inner.height()), (70.0, 20.0));
+    assert_eq!((inner.x(), inner.y()), (15.0, 15.0));
 }
 
 /// The width a box settles on under one constraint, with 10px padding and 5px
@@ -76,7 +76,7 @@ fn constrained_width(sizing: BoxSizing, style: ComputedStyle) -> f32 {
     };
     let node = tree.add_test_node(computed_to_taffy(&node), 0);
     tree.compute(800.0, 600.0);
-    tree.layout(node).width
+    tree.layout(node).width()
 }
 
 /// `box-sizing` governs the min and max bounds as well as the size, so a
@@ -122,16 +122,16 @@ fn an_aspect_ratio_derives_the_axis_that_was_left_auto() {
         aspect_ratio: Some(16.0 / 9.0),
         ..Default::default()
     });
-    assert_eq!(from_width.width, 160.0);
-    assert!((from_width.height - 90.0).abs() < 0.01, "{from_width:?}");
+    assert_eq!(from_width.width(), 160.0);
+    assert!((from_width.height() - 90.0).abs() < 0.01, "{from_width:?}");
 
     let from_height = lone_box(ComputedStyle {
         height: LengthPercentageAuto::Px(90.0),
         aspect_ratio: Some(16.0 / 9.0),
         ..Default::default()
     });
-    assert!((from_height.width - 160.0).abs() < 0.01, "{from_height:?}");
-    assert_eq!(from_height.height, 90.0);
+    assert!((from_height.width() - 160.0).abs() < 0.01, "{from_height:?}");
+    assert_eq!(from_height.height(), 90.0);
 
     // `auto` is no ratio at all: the empty box keeps its content height.
     let without = lone_box(ComputedStyle {
@@ -139,7 +139,7 @@ fn an_aspect_ratio_derives_the_axis_that_was_left_auto() {
         aspect_ratio: None,
         ..Default::default()
     });
-    assert_eq!((without.width, without.height), (160.0, 0.0));
+    assert_eq!((without.width(), without.height()), (160.0, 0.0));
 }
 
 /// The ratio shapes the box `box-sizing` names, so padding and border land
@@ -161,13 +161,13 @@ fn an_aspect_ratio_shapes_the_box_box_sizing_names() {
         ..square.clone()
     });
     // A square 100x100 content box, with 30px of padding and border around it.
-    assert_eq!((content.width, content.height), (130.0, 130.0));
+    assert_eq!((content.width(), content.height()), (130.0, 130.0));
 
     let border = lone_box(ComputedStyle {
         box_sizing: BoxSizing::BorderBox,
         ..square
     });
-    assert_eq!((border.width, border.height), (100.0, 100.0));
+    assert_eq!((border.width(), border.height()), (100.0, 100.0));
 }
 
 /// Only these two longhands reach taffy's sizing mode and ratio, so no other
@@ -224,5 +224,5 @@ fn border_style_none_or_hidden_contributes_zero_layout_border() {
     tree.compute(400.0, 200.0);
     let rect = tree.layout(box_node);
     // Only left (10px) and bottom (10px) draw; top (none) and right (hidden) are 0.
-    assert_eq!((rect.width, rect.height), (110.0, 60.0));
+    assert_eq!((rect.width(), rect.height()), (110.0, 60.0));
 }

@@ -1,14 +1,15 @@
 use acacia_app::App;
 use acacia_audio::engine::AudioState;
 use acacia_audio::*;
-use acacia_core::{BodyType, Entity};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{BodyType, Entity, Vector2, Vector3};
 use acacia_ecs::{Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
 use acacia_node::{NodeDimension, NodePlugin, create_node};
 use acacia_physics2d::{Collider2D, ColliderShape2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
 use acacia_physics3d::{Collider3D, ColliderShape3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
-use glam::{Vec2, Vec3};
+use glam::Vec3;
 
 fn body(app: &mut App, dimension: AudioGeometryDimension, position: Vec3, layer: u8, trigger: bool) -> Entity {
     let filter = acacia_ecs::CollisionFilter {
@@ -28,9 +29,9 @@ fn body(app: &mut App, dimension: AudioGeometryDimension, position: Vec3, layer:
             app.world
                 .get_component_mut::<Transform2D>(entity)
                 .unwrap()
-                .set_local_position(position.truncate());
+                .set_local_position(position.truncate().to_script());
             let mut wt = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
-            *wt = acacia_ecs::engine::world_transform_2d(position.truncate(), wt.rotation(), wt.scale());
+            *wt = acacia_ecs::engine::world_transform_2d(position.truncate(), wt.rotation(), wt.scale().to_glam());
             app.world
                 .add_component(entity, Rigidbody2D::default().with_body_type(BodyType::Static));
             app.world.add_component(
@@ -45,9 +46,9 @@ fn body(app: &mut App, dimension: AudioGeometryDimension, position: Vec3, layer:
             app.world
                 .get_component_mut::<Transform3D>(entity)
                 .unwrap()
-                .set_local_position(position);
+                .set_local_position(position.to_script());
             let mut wt = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
-            *wt = acacia_ecs::engine::world_transform_3d(position, wt.rotation(), wt.scale());
+            *wt = acacia_ecs::engine::world_transform_3d(position, wt.rotation().to_glam(), wt.scale().to_glam());
             app.world
                 .add_component(entity, Rigidbody3D::default().with_body_type(BodyType::Static));
             app.world.add_component(
@@ -220,7 +221,7 @@ fn geometry_queries_follow_attached_sources_and_respect_trigger_settings() {
                     .world
                     .get_component_mut::<Transform2D>(scene.source)
                     .unwrap()
-                    .set_local_position(Vec2::new(0.0, 4.0));
+                    .set_local_position(Vector2::new(0.0, 4.0));
             }
             AudioGeometryDimension::ThreeD => {
                 scene
@@ -228,7 +229,7 @@ fn geometry_queries_follow_attached_sources_and_respect_trigger_settings() {
                     .world
                     .get_component_mut::<Transform3D>(scene.source)
                     .unwrap()
-                    .set_local_position(Vec3::new(0.0, 4.0, 0.0));
+                    .set_local_position(Vector3::new(0.0, 4.0, 0.0));
             }
         }
         // NodePlugin publishes local transforms in PreRender; the following

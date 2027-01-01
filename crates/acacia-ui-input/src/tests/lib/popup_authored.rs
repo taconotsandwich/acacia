@@ -549,7 +549,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
             .unwrap()
             .layout_rect(&world, any_dlg)
             .unwrap();
-        assert_eq!([rect.x, rect.y, rect.width, rect.height], [70.0, 35.0, 60.0, 30.0]);
+        assert_eq!([rect.x(), rect.y(), rect.width(), rect.height()], [70.0, 35.0, 60.0, 30.0]);
 
         // Pressing inside the dialog box keeps it open.
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [100.0, 50.0], &["LeftButton"]);

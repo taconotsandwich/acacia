@@ -3,6 +3,8 @@ use acacia_audio_device::AudioSourceDomain;
 use acacia_audio_device::state::AudioSourceVelocityCache;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::config::AudioMixerSettings;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Vector2, Vector3};
 
 #[test]
 fn source_listener_changes_retry_without_advancing_the_accepted_selection() {
@@ -162,7 +164,7 @@ fn changing_source_orientation_updates_directional_cone_without_motion() {
         else {
             panic!("expected source update");
         };
-        assert!(spatial.cone.unwrap().forward.abs_diff_eq(forward, 1e-6));
+        assert!(spatial.cone.unwrap().forward.to_glam().abs_diff_eq(forward, 1e-6));
     }
 }
 
@@ -210,8 +212,8 @@ fn attached_3d_voice_follows_transform_only_entity_across_frames() {
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(initial_pos)
-            .with_local_rotation(initial_rot)
+            .with_local_position(initial_pos.to_script())
+            .with_local_rotation(initial_rot.to_script())
             .to_world(),
     );
 
@@ -269,7 +271,7 @@ fn attached_3d_voice_follows_transform_only_entity_across_frames() {
         .world
         .get_component_mut::<acacia_ecs::WorldTransform3D>(entity)
         .unwrap();
-    *transform = acacia_ecs::engine::world_transform_3d(moved_pos, moved_rot, transform.scale());
+    *transform = acacia_ecs::engine::world_transform_3d(moved_pos, moved_rot, transform.scale().to_glam());
     app.update();
     let AudioCommand::SetVoicePosition {
         voice_id,
@@ -318,7 +320,7 @@ fn attached_2d_voice_follows_transform_only_entity_across_frames() {
     app.world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(glam::Vec2::new(2.0, -3.0))
+            .with_local_position(Vector2::new(2.0, -3.0))
             .with_local_rotation(0.75)
             .to_world(),
     );
@@ -357,7 +359,7 @@ fn attached_2d_voice_follows_transform_only_entity_across_frames() {
         .world
         .get_component_mut::<acacia_ecs::WorldTransform2D>(entity)
         .unwrap();
-    *transform = acacia_ecs::engine::world_transform_2d(glam::Vec2::new(9.0, 4.0), -0.25, transform.scale());
+    *transform = acacia_ecs::engine::world_transform_2d(glam::Vec2::new(9.0, 4.0), -0.25, transform.scale().to_glam());
     app.update();
     let AudioCommand::SetVoicePosition {
         voice_id,
@@ -412,7 +414,7 @@ fn spawn_2d_and_spawn_3d_handle_placement_and_reject_playback_placement() {
     // Reject placement inside playback options.
     let bad = AudioSpawnOptions {
         playback: AudioPlayOptions {
-            placement: Some(AudioPlacement::At3D(glam::Vec3::X)),
+            placement: Some(AudioPlacement::At3D(Vector3::UNIT_X)),
             ..Default::default()
         },
         ..Default::default()
@@ -426,7 +428,7 @@ fn spawn_2d_and_spawn_3d_handle_placement_and_reject_playback_placement() {
             &mut app.world,
             handle.clone(),
             &AudioSpawnOptions {
-                placement: Some(AudioPlacement::At2D(glam::Vec2::X)),
+                placement: Some(AudioPlacement::At2D(Vector2::UNIT_X)),
                 ..Default::default()
             }
         )
@@ -437,7 +439,7 @@ fn spawn_2d_and_spawn_3d_handle_placement_and_reject_playback_placement() {
             &mut app.world,
             handle.clone(),
             &AudioSpawnOptions {
-                placement: Some(AudioPlacement::At3D(glam::Vec3::X)),
+                placement: Some(AudioPlacement::At3D(Vector3::UNIT_X)),
                 ..Default::default()
             }
         )
@@ -449,7 +451,7 @@ fn spawn_2d_and_spawn_3d_handle_placement_and_reject_playback_placement() {
         &mut app.world,
         handle.clone(),
         &AudioSpawnOptions {
-            placement: Some(AudioPlacement::At3D(glam::Vec3::new(3.0, 4.0, 5.0))),
+            placement: Some(AudioPlacement::At3D(Vector3::new(3.0, 4.0, 5.0))),
             ..Default::default()
         },
     )
@@ -459,7 +461,7 @@ fn spawn_2d_and_spawn_3d_handle_placement_and_reject_playback_placement() {
             .get_component::<acacia_ecs::WorldTransform3D>(e3)
             .unwrap()
             .position(),
-        glam::Vec3::new(3.0, 4.0, 5.0)
+        Vector3::new(3.0, 4.0, 5.0)
     );
     let AudioCommand::PlayVoice { start, .. } = rx.try_recv().unwrap() else {
         panic!("expected PlayVoice from spawn_3d");

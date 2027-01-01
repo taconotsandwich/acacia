@@ -18,7 +18,7 @@ use acacia_animation3d::systems::evaluation::{
 use acacia_animation3d::{Animator3D, AnimatorDebug3D, AnimatorDebugSnapshot, Skeleton3D};
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::playback::PlaybackHandle;
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, Vector3};
 use acacia_editor::state::EditorState;
 use acacia_loader::development::mount_project_imports;
 use acacia_loader::{AssetServer, Handle};
@@ -365,7 +365,7 @@ impl PoseRun {
             let [x, y, z] = parts[..] else {
                 return Err(wrong("three numbers"));
             };
-            animator.set_vector3(&parameter, Vec3::new(x, y, z))
+            animator.set_vector3(&parameter, Vector3::new(x, y, z))
         } else {
             false
         };

@@ -1,6 +1,7 @@
 #[cfg(feature = "dimension-3d")]
 use crate::NodeFile;
 use crate::{NodeComponentRegistry, NodeDimension, NodeError};
+use acacia_core::{Quaternion, Vector2, Vector3};
 #[cfg(feature = "dimension-3d")]
 use std::fs;
 use uuid::Uuid;
@@ -372,9 +373,9 @@ fn sample_f32_node_files() -> (NodeFile, NodeFile) {
     let root_3d = spawn_3d(
         &mut world_3d,
         Transform3D::identity()
-            .with_local_position(glam::Vec3::new(0.3, -1.2, 0.1))
-            .with_local_rotation(glam::Quat::from_xyzw(0.1, 0.2, 0.3, 0.9))
-            .with_local_scale(glam::Vec3::new(1.1, 0.7, 2.3)),
+            .with_local_position(Vector3::new(0.3, -1.2, 0.1))
+            .with_local_rotation(Quaternion::new(0.1, 0.2, 0.3, 0.9))
+            .with_local_scale(Vector3::new(1.1, 0.7, 2.3)),
     );
     let root_3d_id = Uuid::parse_str("11111111-0000-0000-0000-000000000001").unwrap();
     world_3d.assign_specific_id(root_3d, root_3d_id);
@@ -494,8 +495,11 @@ fn sample_f32_node_files() -> (NodeFile, NodeFile) {
 
     let mut native_script = acacia_binary::Table::new();
     native_script.insert("pace".into(), 0.1_f32.to_authored());
-    native_script.insert("aim".into(), glam::Vec3::new(0.3, -1.2, 0.7).to_authored());
-    native_script.insert("turn".into(), glam::Quat::from_xyzw(0.1, 0.2, 0.3, 0.9).to_authored());
+    native_script.insert("aim".into(), acacia_core::Vector3::new(0.3, -1.2, 0.7).to_authored());
+    native_script.insert(
+        "turn".into(),
+        acacia_core::Quaternion::new(0.1, 0.2, 0.3, 0.9).to_authored(),
+    );
     tree_3d.nodes[0]
         .scripts
         .insert("game::NativeMover".into(), acacia_binary::Value::Table(native_script));
@@ -545,9 +549,9 @@ fn sample_f32_node_files() -> (NodeFile, NodeFile) {
     world_2d.add_component(
         root_2d,
         Transform2D::identity()
-            .with_local_position(glam::Vec2::new(0.3, -1.2))
+            .with_local_position(Vector2::new(0.3, -1.2))
             .with_local_rotation(0.1)
-            .with_local_scale(glam::Vec2::new(1.1, 0.7)),
+            .with_local_scale(Vector2::new(1.1, 0.7)),
     );
     let tree_2d = save_node(
         &world_2d,

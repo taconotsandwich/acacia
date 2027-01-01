@@ -2,7 +2,8 @@
 //! branches in `propagate_transforms_3d` / `propagate_children` that the
 //! happy-path tests above never reach.
 
-use acacia_core::{ComponentTypeId, Entity};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{ComponentTypeId, Entity, Quaternion, Vector3};
 use glam::{Quat, Vec3};
 use smallvec::SmallVec;
 
@@ -27,9 +28,9 @@ fn approx_eq(a: f32, b: f32) -> bool {
 
 fn at(position: Vec3) -> Transform3D {
     Transform3D {
-        position,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
+        position: position.to_script(),
+        rotation: Quaternion::IDENTITY,
+        scale: Vector3::ONE,
     }
 }
 
@@ -251,7 +252,7 @@ fn child_of_a_transformless_parent_is_a_root() {
             .get_component::<WorldTransform3D>(entity)
             .expect("propagated global transform");
         assert!(
-            global.position.abs_diff_eq(expected, 1e-5),
+            global.position.to_glam().abs_diff_eq(expected, 1e-5),
             "{:?} != {expected:?}",
             global.position
         );
@@ -381,9 +382,9 @@ fn moved_root_composes_children_across_tables() {
     world.add_component(
         root,
         Transform3D {
-            position: Vec3::new(10.0, 0.0, 0.0),
-            rotation: Quat::from_rotation_y(0.5),
-            scale: Vec3::splat(2.0),
+            position: Vector3::new(10.0, 0.0, 0.0),
+            rotation: Quat::from_rotation_y(0.5).to_script(),
+            scale: Vector3::splat(2.0),
         },
     );
     let mut children: Vec<_> = (0..9)
@@ -392,9 +393,9 @@ fn moved_root_composes_children_across_tables() {
             world.add_component(
                 child,
                 Transform3D {
-                    position: Vec3::new(index as f32, 1.0, 0.0),
-                    rotation: Quat::from_rotation_x(0.1 * index as f32),
-                    scale: Vec3::ONE,
+                    position: Vector3::new(index as f32, 1.0, 0.0),
+                    rotation: Quat::from_rotation_x(0.1 * index as f32).to_script(),
+                    scale: Vector3::ONE,
                 },
             );
             match index % 3 {
@@ -423,7 +424,7 @@ fn moved_root_composes_children_across_tables() {
     let local = |entity: Entity| *world.get_component::<Transform3D>(entity).unwrap();
     let read = world.change_read(&reader);
     let root_global = global(root);
-    assert_eq!(root_global.position, Vec3::new(20.0, 0.0, 0.0));
+    assert_eq!(root_global.position, Vector3::new(20.0, 0.0, 0.0));
     for child in &children {
         assert_eq!(global(*child), root_global.combined_with_local(&local(*child)));
         assert!(global_transform_changed(&world, *child, read));
@@ -507,7 +508,7 @@ fn a_moved_node_is_changed_until_propagation_stores_its_world_transform() {
     world.propagate_transforms_3d();
     assert_eq!(changed(&world), [false, false]);
 
-    world.get_component_mut::<Transform3D>(parent).unwrap().position = Vec3::new(20.0, 0.0, 0.0);
+    world.get_component_mut::<Transform3D>(parent).unwrap().position = Vector3::new(20.0, 0.0, 0.0);
     assert_eq!(changed(&world), [true, false]);
     world.propagate_transforms_3d();
     assert_eq!(changed(&world), [false, false]);

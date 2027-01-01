@@ -34,19 +34,20 @@ impl DescriptorFieldGroup for ColorKeys {
     fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
         for (channel, value) in ["R", "G", "B", "A"]
             .into_iter()
-            .zip([value.r, value.g, value.b, value.a])
+            .zip([value.r(), value.g(), value.b(), value.a()])
         {
             table.insert(format!("{field}{channel}"), value.encode_field());
         }
     }
 
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
-        Ok(Color::new(
+        Color::try_new(
             group_key(component, &format!("{field}R"), table, 1.0)?,
             group_key(component, &format!("{field}G"), table, 1.0)?,
             group_key(component, &format!("{field}B"), table, 1.0)?,
             group_key(component, &format!("{field}A"), table, 1.0)?,
-        ))
+        )
+        .ok_or_else(|| acacia_node::node_component::field_error(component, field, "must have channels in 0..=1"))
     }
 }
 

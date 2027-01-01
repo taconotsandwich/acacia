@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 use std::io::Cursor;
@@ -10,7 +11,7 @@ use acacia_animation2d::tracks::{AnimationClip2D, StoredAnimationClip2D, Timelin
 use acacia_animation2d_import::BakedSpriteMesh2D;
 use acacia_asset::ProjectImportStore;
 use acacia_binary::typed_payload;
-use acacia_core::{Asset, AssetId, Entity, SkinInfluence, SkinInfluences};
+use acacia_core::{Asset, AssetId, Entity, SkinInfluence, SkinInfluences, Vector2};
 use acacia_ecs::{Transform2D, World, WorldTransform2D};
 use acacia_editor::project::{EditorProjectError, create_unimported_project_asset, import_project_asset};
 use acacia_editor::session::EditorSession;
@@ -221,9 +222,9 @@ duration = 1.0
         world.register_component::<WorldTransform2D>("WorldTransform2D");
         let entity = world.spawn();
         let local_t = Transform2D::identity()
-            .with_local_position(Vec2::new(100.0, -50.0))
+            .with_local_position(Vector2::new(100.0, -50.0))
             .with_local_rotation(FRAC_PI_4)
-            .with_local_scale(Vec2::new(2.0, 2.0));
+            .with_local_scale(Vector2::new(2.0, 2.0));
         world.add_component(entity, local_t);
         world.propagate_transforms_2d();
         let mut entity_to_node = HashMap::new();
@@ -400,7 +401,7 @@ fn local_to_weighted_upgrade_preserves_integer_coords_binds_slot_bone_and_keeps_
     );
     let v2_cursor = influences.vertex(0).unwrap().len() + influences.vertex(1).unwrap().len();
     assert!(
-        (bind_positions[v2_cursor] - Vec2::new(-10.0, 0.0)).length() < 1e-4,
+        (bind_positions[v2_cursor].to_glam() - Vec2::new(-10.0, 0.0)).length() < 1e-4,
         "integer coordinates [-10, 0] must be preserved, got {:?}",
         bind_positions[v2_cursor]
     );

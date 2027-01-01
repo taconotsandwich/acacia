@@ -43,10 +43,10 @@ fn wrapped_flex_rows(align_content: AlignContent) -> Vec<Rect> {
 
 fn assert_at(layout: &Rect, x: f32, y: f32, what: &str) {
     assert!(
-        (layout.x - x).abs() < 0.01 && (layout.y - y).abs() < 0.01,
+        (layout.x() - x).abs() < 0.01 && (layout.y() - y).abs() < 0.01,
         "{what} should be at ({x}, {y}), got ({}, {})",
-        layout.x,
-        layout.y
+        layout.x(),
+        layout.y()
     );
 }
 
@@ -215,9 +215,9 @@ fn grid_tracks_are_separated_by_the_axis_gaps() {
     assert_at(&cells[3], 120.0, 80.0, "row 2, column 2");
 
     assert!(
-        (cells[0].width - 100.0).abs() < 0.01,
+        (cells[0].width() - 100.0).abs() < 0.01,
         "a cell fills its 100px column, got {}",
-        cells[0].width
+        cells[0].width()
     );
 }
 

@@ -1,4 +1,5 @@
-use acacia_core::{Entity, NodePose3D};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Entity, NodePose3D, Vector3};
 use acacia_ecs::{Parent, Transform2D, WorldTransform2D, WorldTransform3D};
 use glam::{EulerRot, Quat, Vec2, Vec3};
 
@@ -58,8 +59,8 @@ impl ViewportRenderer {
         if self.editor_2d_view_rect().is_some()
             && let Some(corners) = picking2d::sprite_corners(self, entity)
         {
-            let origin = pose.position.truncate();
-            let rot = pose.rotation.to_euler(EulerRot::ZYX).0;
+            let origin = pose.position.to_glam().truncate();
+            let rot = pose.rotation.to_glam().to_euler(EulerRot::ZYX).0;
             let (s, c) = rot.sin_cos();
             let u = Vec2::new(c, s);
             let v = Vec2::new(-s, c);
@@ -106,7 +107,7 @@ impl ViewportRenderer {
     /// World-space position of `entity` from the preview world's transforms, or
     /// `None` when it carries none (a general-node entity has no transform).
     fn world_position_of(&self, entity: Entity) -> Option<Vec3> {
-        self.world_pose_of(entity).map(|pose| pose.position)
+        self.world_pose_of(entity).map(|pose| pose.position).to_glam()
     }
 
     /// World-space pose of `entity` from the preview world's transforms, or
@@ -119,18 +120,18 @@ impl ViewportRenderer {
             .or_else(|| {
                 self.app.world.get_component::<WorldTransform2D>(entity).map(|t| {
                     NodePose3D::new(
-                        Vec3::new(t.position().x, t.position().y, 0.0),
-                        Quat::from_rotation_z(t.rotation()),
-                        Vec3::new(t.scale().x, t.scale().y, 1.0),
+                        Vector3::new(t.position().x, t.position().y, 0.0),
+                        Quat::from_rotation_z(t.rotation()).to_script(),
+                        Vector3::new(t.scale().x, t.scale().y, 1.0),
                     )
                 })
             })
             .or_else(|| {
                 self.app.world.get_component::<Transform2D>(entity).map(|t| {
                     NodePose3D::new(
-                        Vec3::new(t.local_position().x, t.local_position().y, 0.0),
-                        Quat::from_rotation_z(t.local_rotation()),
-                        Vec3::new(t.local_scale().x, t.local_scale().y, 1.0),
+                        Vector3::new(t.local_position().x, t.local_position().y, 0.0),
+                        Quat::from_rotation_z(t.local_rotation()).to_script(),
+                        Vector3::new(t.local_scale().x, t.local_scale().y, 1.0),
                     )
                 })
             })
@@ -201,8 +202,9 @@ impl ViewportRenderer {
         let world = &self.app.world;
         if let Some(transform) = world.get_component::<WorldTransform3D>(entity) {
             return Some((
-                transform.position() + transform.rotation() * (center * transform.scale()),
-                (extents * transform.scale().abs()).length(),
+                transform.position().to_glam()
+                    + transform.rotation().to_glam() * (center * transform.scale().to_glam()),
+                (extents * transform.scale().abs().to_glam()).length(),
             ));
         }
         let (position, rotation, scale) = world
@@ -213,10 +215,10 @@ impl ViewportRenderer {
                     .get_component::<Transform2D>(entity)
                     .map(|t| (t.local_position(), t.local_rotation(), t.local_scale()))
             })?;
-        let offset = Vec2::from_angle(rotation).rotate(center.truncate() * scale);
+        let offset = Vec2::from_angle(rotation).rotate(center.truncate() * scale.to_glam());
         Some((
-            (position + offset).extend(0.0),
-            (extents.truncate() * scale.abs()).length(),
+            (position.to_glam() + offset).extend(0.0),
+            (extents.truncate() * scale.abs().to_glam()).length(),
         ))
     }
 
@@ -233,8 +235,11 @@ impl ViewportRenderer {
             .world
             .get_component::<WorldTransform3D>(entity)
             .map(|transform| *transform)?;
-        let center = transform.position() + transform.rotation() * ((min + max) * 0.5 * transform.scale());
-        let radius = ((max - min) * 0.5 * transform.scale().abs()).length().max(0.5);
+        let center = transform.position().to_glam()
+            + transform.rotation().to_glam() * ((min + max) * 0.5 * transform.scale().to_glam());
+        let radius = ((max - min) * 0.5 * transform.scale().abs().to_glam())
+            .length()
+            .max(0.5);
         Some((center, radius))
     }
 

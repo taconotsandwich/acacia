@@ -1,4 +1,4 @@
-use acacia_core::{AssetId, Color};
+use acacia_core::{AlphaMode, AssetId, Color};
 use acacia_loader::Handle;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
@@ -9,7 +9,6 @@ use acacia_render::material::TextureSampler;
 use crate::pbr::PbrMaterial;
 use crate::stylized::{DEFAULT_OUTLINE_COLOR, DEFAULT_RIM_COLOR, DEFAULT_SHADE_COLOR, StylizedMaterial};
 use crate::unlit::UnlitMaterial;
-use acacia_core::AlphaMode;
 
 mod pbr;
 pub use pbr::PbrMaterialLoader;
@@ -132,7 +131,7 @@ fn default_outline_color() -> [f32; 4] {
 }
 
 const fn channels(color: Color) -> [f32; 4] {
-    [color.r, color.g, color.b, color.a]
+    [color.r(), color.g(), color.b(), color.a()]
 }
 
 fn default_shadow_strength() -> f32 {
@@ -219,7 +218,7 @@ impl AssetLoader for MaterialLoader {
         let albedo_texture = parse_asset_handle(def.albedo_texture.as_deref(), ctx)?;
 
         Ok(UnlitMaterial {
-            base_color: acacia_core::Color::new(
+            base_color: acacia_core::engine::color(
                 def.base_color[0],
                 def.base_color[1],
                 def.base_color[2],
@@ -251,20 +250,25 @@ impl AssetLoader for StylizedMaterialLoader {
         let def: StylizedMaterialDef = decode_material_definition(bytes)?;
 
         Ok(StylizedMaterial {
-            base_color: acacia_core::Color::new(
+            base_color: acacia_core::engine::color(
                 def.base_color[0],
                 def.base_color[1],
                 def.base_color[2],
                 def.base_color[3],
             ),
-            shade_color: acacia_core::Color::new(
+            shade_color: acacia_core::engine::color(
                 def.shade_color[0],
                 def.shade_color[1],
                 def.shade_color[2],
                 def.shade_color[3],
             ),
-            rim_color: acacia_core::Color::new(def.rim_color[0], def.rim_color[1], def.rim_color[2], def.rim_color[3]),
-            outline_color: acacia_core::Color::new(
+            rim_color: acacia_core::engine::color(
+                def.rim_color[0],
+                def.rim_color[1],
+                def.rim_color[2],
+                def.rim_color[3],
+            ),
+            outline_color: acacia_core::engine::color(
                 def.outline_color[0],
                 def.outline_color[1],
                 def.outline_color[2],

@@ -155,7 +155,7 @@ fn terrain_data_loader_reads_collision_filter() {
             mask: 12,
         })
     );
-    assert_eq!(terrain.grid_size(), UVec2::new(2, 2));
+    assert_eq!(terrain.grid_size(), acacia_core::Vector2Int::new(2, 2));
     assert_eq!(terrain.tile_world_size(), 128.0);
 }
 

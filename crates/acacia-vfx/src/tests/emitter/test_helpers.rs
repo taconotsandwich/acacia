@@ -31,4 +31,4 @@ macro_rules! event_readback_helpers {
     };
 }
 
-event_readback_helpers!(TestCpuSystem, glam::Vec3);
+event_readback_helpers!(TestCpuSystem, acacia_core::Vector3);

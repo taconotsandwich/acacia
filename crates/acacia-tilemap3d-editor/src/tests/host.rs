@@ -1,3 +1,4 @@
+use acacia_core::Vector3Int;
 use acacia_editor::host::EditorHost;
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::{
@@ -371,10 +372,10 @@ peering = [0, -1, -1, -1, -1, -1, -1, -1]
     assert!(painted.is_success(), "{painted:?}");
     let painted_bytes: String = serde_json::from_str(painted.value.unwrap().as_str().unwrap()).unwrap();
     let data = acacia_tilemap3d::engine::tile_data_3d_from_bytes(&BASE64.decode(&painted_bytes).unwrap()).unwrap();
-    assert_eq!(data.get_tile(glam::IVec3::new(0, 0, 0)).tile_id(), Some(1));
-    assert_eq!(data.get_tile(glam::IVec3::new(0, 0, 0)).orientation().index(), 0);
-    assert_eq!(data.get_tile(glam::IVec3::new(1, 0, 0)).tile_id(), Some(1));
-    assert_eq!(data.get_tile(glam::IVec3::new(1, 0, 0)).orientation().index(), 2);
+    assert_eq!(data.get_tile(Vector3Int::new(0, 0, 0)).tile_id(), Some(1));
+    assert_eq!(data.get_tile(Vector3Int::new(0, 0, 0)).orientation().index(), 0);
+    assert_eq!(data.get_tile(Vector3Int::new(1, 0, 0)).tile_id(), Some(1));
+    assert_eq!(data.get_tile(Vector3Int::new(1, 0, 0)).orientation().index(), 2);
 
     let erased = query(serde_json::json!({
         "bytes": painted_bytes,
@@ -392,6 +393,6 @@ peering = [0, -1, -1, -1, -1, -1, -1, -1]
     assert!(erased.is_success(), "{erased:?}");
     let erased_bytes: String = serde_json::from_str(erased.value.unwrap().as_str().unwrap()).unwrap();
     let data_after = acacia_tilemap3d::engine::tile_data_3d_from_bytes(&BASE64.decode(&erased_bytes).unwrap()).unwrap();
-    assert_eq!(data_after.get_tile(glam::IVec3::new(0, 0, 0)).tile_id(), Some(0));
-    assert!(data_after.get_tile(glam::IVec3::new(1, 0, 0)).is_empty());
+    assert_eq!(data_after.get_tile(Vector3Int::new(0, 0, 0)).tile_id(), Some(0));
+    assert!(data_after.get_tile(Vector3Int::new(1, 0, 0)).is_empty());
 }

@@ -4,10 +4,11 @@
 //! sort layers, `Tilemap2D`, masked sprites, `SkeletonRenderer`, and bit-for-bit
 //! parity when target layers are empty.
 
+use acacia_core::engine::ToScript;
 use std::f32::consts::FRAC_PI_2;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution, SortLayer, SortOrder};
-use acacia_core::{AssetId, Color, Rect, RectInt};
+use acacia_core::{AssetId, Color, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ecs::{Children, Parent, Transform2D};
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, GpuTextureId, TextureStore};
 use acacia_light2d::{AmbientLight, DirectionalLight2D, LightPlugin2D, PointLight2D, SpotLight2D};
@@ -20,7 +21,7 @@ use acacia_render2d::{
 use acacia_rhi::TextureFormat;
 use acacia_shader_groups::CrateRegistry;
 use acacia_tilemap::{TileCell2D, TileData2D, TileDef2D, Tilemap2D, TilemapRenderPlugin2D};
-use glam::{IVec2, UVec2, Vec2};
+use glam::{UVec2, Vec2};
 
 use acacia_shader_test_support::{SIZE, loaded, texture};
 
@@ -135,11 +136,11 @@ fn spawn_rect_sprite(
 ) -> acacia_core::Entity {
     let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
         atlas_handle,
-        Rect::from_min_max(Vec2::ZERO, size),
+        Rect::from_min_max(Vector2::ZERO, size.to_script()),
         Vec2::splat(0.5),
         1.0,
     ));
-    let tf = Transform2D::identity().with_local_position(position);
+    let tf = Transform2D::identity().with_local_position(position.to_script());
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
@@ -156,8 +157,8 @@ fn spawn_half_tilemap(app: &mut App, gpu: &GpuDevice, origin: Vec2, sort_layer: 
         atlas_handle,
         UVec2::new(32, SIZE),
         vec![TileDef2D::from_rect(Rect::from_min_max(
-            Vec2::ZERO,
-            Vec2::new(32.0, SIZE as f32),
+            Vector2::ZERO,
+            Vector2::new(32.0, SIZE as f32),
         ))],
     ));
     let mut tilemap = Tilemap2D::empty(
@@ -167,9 +168,9 @@ fn spawn_half_tilemap(app: &mut App, gpu: &GpuDevice, origin: Vec2, sort_layer: 
         sort_layer,
         SortOrder::new(0),
     );
-    tilemap.set_tile(IVec2::new(0, 0), TileCell2D::new(0)).unwrap();
+    tilemap.set_tile(Vector2Int::new(0, 0), TileCell2D::new(0)).unwrap();
     app.world.register_component::<Tilemap2D>("Tilemap2D");
-    let tf = Transform2D::identity().with_local_position(origin);
+    let tf = Transform2D::identity().with_local_position(origin.to_script());
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
     app.world.add_component(entity, tf);
@@ -305,7 +306,7 @@ fn all_four_2d_light_types_respect_target_sort_layers_and_empty_lights_all() {
             app.world.add_component(
                 e,
                 DirectionalLight2D::default()
-                    .with_direction(Vec2::X)
+                    .with_direction(Vector2::UNIT_X)
                     .unwrap()
                     .with_target_sort_layers(targets),
             );
@@ -327,7 +328,7 @@ fn all_four_2d_light_types_respect_target_sort_layers_and_empty_lights_all() {
         ("SpotLight2D", |app, targets| {
             let e = app.world.spawn();
             let tf = Transform2D::identity()
-                .with_local_position(Vec2::new(0.0, -28.0))
+                .with_local_position(Vector2::new(0.0, -28.0))
                 .with_local_rotation(FRAC_PI_2);
             app.world.add_component(e, tf);
             app.world.add_component(e, tf.to_world());
@@ -628,11 +629,11 @@ fn masked_sprite_respects_target_sort_layers() {
         // SpriteMask covering the right half (x in [0, 32]).
         let mask_sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
             grey_atlas.clone(),
-            Rect::from_min_max(Vec2::ZERO, Vec2::new(32.0, SIZE as f32)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::new(32.0, SIZE as f32)),
             Vec2::splat(0.5),
             1.0,
         ));
-        let mask_tf = Transform2D::identity().with_local_position(Vec2::new(16.0, 0.0));
+        let mask_tf = Transform2D::identity().with_local_position(Vector2::new(16.0, 0.0));
         let mask = app.world.spawn();
         app.world.add_component(mask, SpriteMask::new(mask_sprite));
         app.world.add_component(mask, mask_tf);
@@ -641,7 +642,7 @@ fn masked_sprite_respects_target_sort_layers() {
         // Full-view masked sprite on layer 6 visible only inside the right-half mask.
         let masked_sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
             grey_atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(SIZE as f32)),
             Vec2::splat(0.5),
             1.0,
         ));
@@ -725,7 +726,7 @@ fn empty_target_sort_layers_matches_unfiltered_lighting_bit_for_bit() {
             app.world.add_component(
                 dir,
                 DirectionalLight2D::default()
-                    .with_direction(Vec2::X)
+                    .with_direction(Vector2::UNIT_X)
                     .and_then(|l| l.with_intensity(0.4))
                     .unwrap(),
             );
@@ -791,7 +792,7 @@ fn lit_skeleton_2d_respects_target_sort_layers() {
         let grey_atlas = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
         let sp = acacia_render2d::engine::sprite_from_atlas(
             grey_atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(SIZE as f32)),
             Vec2::splat(0.5),
             1.0,
         );
@@ -829,10 +830,10 @@ fn lit_skeleton_2d_respects_target_sort_layers() {
                     name: "quad".into(),
                     attachment: Attachment2D::Region(RegionAttachment2D {
                         sprite: sprite_id,
-                        offset: Vec2::ZERO,
+                        offset: Vector2::ZERO,
                         rotation: 0.0,
-                        scale: Vec2::ONE,
-                        size: Vec2::splat(32.0),
+                        scale: Vector2::ONE,
+                        size: Vector2::splat(32.0),
                         color: Color::WHITE,
                         sequence_frames: Vec::new(),
                     }),

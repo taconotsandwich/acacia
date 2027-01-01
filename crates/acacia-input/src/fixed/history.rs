@@ -127,16 +127,8 @@ fn add_delta(total: &mut InputValue, value: &InputValue) {
     }
     match (total, value) {
         (InputValue::Axis(total), InputValue::Axis(value)) => *total += *value,
-        (InputValue::Vector2(total), InputValue::Vector2(value)) => {
-            for (total, value) in total.iter_mut().zip(value) {
-                *total += *value;
-            }
-        }
-        (InputValue::Vector3(total), InputValue::Vector3(value)) => {
-            for (total, value) in total.iter_mut().zip(value) {
-                *total += *value;
-            }
-        }
+        (InputValue::Vector2(total), InputValue::Vector2(value)) => *total += *value,
+        (InputValue::Vector3(total), InputValue::Vector3(value)) => *total += *value,
         _ => {}
     }
 }

@@ -5,7 +5,7 @@
 pub struct FfiColliderProps2D {
     pub collision_membership: u32,
     pub collision_mask: u32,
-    pub offset: Vec2,
+    pub offset: Vector2,
     pub friction: f32,
     pub restitution: f32,
     pub density: f32,
@@ -51,7 +51,7 @@ pub struct FfiColliderShape2D {
     pub pad2: u8,
     pub radius: f32,
     pub half_height: f32,
-    pub half_extents: Vec2,
+    pub half_extents: Vector2,
 }
 const _: () = {
     assert!(core::mem::size_of::<FfiColliderShape2D>() == 20);
@@ -81,9 +81,9 @@ impl FfiJointKind2D {
 pub struct FfiJoint2D {
     pub body_a: u64,
     pub body_b: u64,
-    pub anchor_a: Vec2,
-    pub anchor_b: Vec2,
-    pub axis: Vec2,
+    pub anchor_a: Vector2,
+    pub anchor_b: Vector2,
+    pub axis: Vector2,
     pub min_limit: f32,
     pub max_limit: f32,
     pub motor_target_velocity: f32,
@@ -157,8 +157,8 @@ const _: () = {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiRaycastHit2DFfi {
-    pub point: Vec2,
-    pub normal: Vec2,
+    pub point: Vector2,
+    pub normal: Vector2,
     pub distance: f32,
     pub _padding: u32,
     pub entity: u64,

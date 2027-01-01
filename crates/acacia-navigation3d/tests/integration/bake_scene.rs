@@ -1,5 +1,6 @@
 use acacia_app::{App, SettingsProvider};
 use acacia_binary::{Table, Value};
+use acacia_core::{Quaternion, Vector3};
 use acacia_ecs::{Children, Parent, WorldTransform3D};
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
 use acacia_navigation::area::NavAreaId;
@@ -8,7 +9,7 @@ use acacia_navigation3d::{
     BakeError3D, NavMeshBakeSettings3D, NavMeshBuilder3D, NavMeshObstacle3D, NavMeshSource3D, NavMeshSurface3D,
     NavigationPlugin3D, NavigationSettings3D, NavigationWorld3D, ObstacleShape3D, OffMeshLink, SourceSurface3D, engine,
 };
-use glam::{Quat, Vec3};
+use glam::Vec3;
 
 fn floor_quad(min_x: f32, min_z: f32, max_x: f32, max_z: f32, y: f32) -> (Vec<Vec3>, Vec<u32>) {
     (
@@ -56,7 +57,7 @@ fn unconfigured_agent_types_use_the_builtin_humanoid_but_explicit_lists_are_auth
     assert!(
         app.world
             .resource::<NavigationWorld3D>()
-            .sample_position(Vec3::new(4.0, 0.0, 4.0), 1.0, NavAgentTypeId(0))
+            .sample_position(Vector3::new(4.0, 0.0, 4.0), 1.0, NavAgentTypeId(0))
             .is_some()
     );
     app.world.resource_mut::<NavigationSettings>().agent_types = vec![AgentType {
@@ -72,7 +73,7 @@ fn unconfigured_agent_types_use_the_builtin_humanoid_but_explicit_lists_are_auth
     assert!(
         app.world
             .resource::<NavigationWorld3D>()
-            .sample_position(Vec3::new(4.0, 0.0, 4.0), 1.0, NavAgentTypeId(3))
+            .sample_position(Vector3::new(4.0, 0.0, 4.0), 1.0, NavAgentTypeId(3))
             .is_some()
     );
 }
@@ -85,9 +86,9 @@ fn scene_bake_collects_active_transformed_sources_static_obstacles_and_links() {
     app.world.add_component(
         source,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(10.0, 0.0, 20.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(Vector3::new(10.0, 0.0, 20.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
     let obstacle = app.world.spawn();
@@ -95,24 +96,24 @@ fn scene_bake_collects_active_transformed_sources_static_obstacles_and_links() {
         obstacle,
         NavMeshObstacle3D::default()
             .with_shape(ObstacleShape3D::Box {
-                half_extents: Vec3::new(1.5, 2.0, 1.5),
+                half_extents: Vector3::new(1.5, 2.0, 1.5),
             })
             .with_carve(false),
     );
     app.world.add_component(
         obstacle,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(14.0, 0.5, 24.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(Vector3::new(14.0, 0.5, 24.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
     let link_entity = app.world.spawn();
     app.world.add_component(
         link_entity,
         OffMeshLink::default()
-            .with_start(Vec3::new(11.0, 0.0, 21.0))
-            .with_end(Vec3::new(17.0, 0.0, 27.0)),
+            .with_start(Vector3::new(11.0, 0.0, 21.0))
+            .with_end(Vector3::new(17.0, 0.0, 27.0)),
     );
     engine::bake_scene(&mut app.world, NavAgentTypeId(0)).unwrap();
     {

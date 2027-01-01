@@ -38,7 +38,7 @@ fn failed_admission_preserves_warm_allocations_and_releases_partial_bindings() {
                 .append(
                     TweenClip::to(
                         TweenTarget::named(if i == 15 { "last" } else { "target" }).unwrap(),
-                        glam::Vec3::X,
+                        acacia_core::Vector3::UNIT_X,
                         1.,
                         Default::default(),
                     )
@@ -115,7 +115,7 @@ fn failed_admission_preserves_warm_allocations_and_releases_partial_bindings() {
         TweenPlugin::drain_callbacks(&mut world);
         assert_eq!(
             world.get_component::<Transform3D>(entity).unwrap().local_position(),
-            glam::Vec3::X
+            acacia_core::Vector3::UNIT_X
         );
     }
 }

@@ -1,7 +1,7 @@
 //! Shared FFI implementation for the 2D and 3D particle system exports.
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetRef, Color, Entity};
+use acacia_core::{AssetRef, Entity, Quaternion, Vector2, Vector3, Vector4};
 use acacia_ffi_abi::{ArgError, IdIn, In, Out, out_slice, required, slice, utf8, write_iter};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_component_or_report, with_world_status, write_component_or_report};
@@ -17,7 +17,6 @@ use acacia_vfx::engine::component_kit::{
 use acacia_vfx::{
     Particle, ParticleEmitParams, ParticleFinishedAction, ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
 };
-use glam::{Quat, Vec2, Vec3, Vec4};
 
 const CPU: u8 = 1;
 const GPU: u8 = 2;
@@ -268,9 +267,11 @@ fn decode_parameter(value: &FfiParticleParameterValue) -> Result<Value, StatusCo
         SHAPE_BOOL => Ok(Value::Bool(value.x != 0.0)),
         SHAPE_INT => Ok(Value::Int(i64::from(value.int_value))),
         SHAPE_FLOAT => Ok(Value::from_f32(value.x)),
-        SHAPE_VEC2 => Ok(Value::Vec2(Vec2::new(value.x, value.y))),
-        SHAPE_VEC3 => Ok(Value::Vec3(Vec3::new(value.x, value.y, value.z))),
-        SHAPE_COLOR => Ok(Value::Color(Color::new(value.x, value.y, value.z, value.w))),
+        SHAPE_VEC2 => Ok(Value::Vec2(Vector2::new(value.x, value.y))),
+        SHAPE_VEC3 => Ok(Value::Vec3(Vector3::new(value.x, value.y, value.z))),
+        SHAPE_COLOR => acacia_core::Color::try_new(value.x, value.y, value.z, value.w)
+            .map(Value::Color)
+            .ok_or_else(|| invalid("color parameter channels must lie in 0..=1")),
         _ => Err(invalid("value.kind must match a supported particle ValueShape")),
     }
 }
@@ -294,7 +295,7 @@ fn encode_parameter(value: Value) -> Option<FfiParticleParameterValue> {
         Value::Float(x) => out.x = x as f32,
         Value::Vec2(v) => [out.x, out.y] = v.to_array(),
         Value::Vec3(v) => [out.x, out.y, out.z] = v.to_array(),
-        Value::Color(c) => [out.x, out.y, out.z, out.w] = [c.r, c.g, c.b, c.a],
+        Value::Color(c) => [out.x, out.y, out.z, out.w] = [c.r(), c.g(), c.b(), c.a()],
         _ => return None,
     }
     Some(out)
@@ -439,7 +440,7 @@ fn encode_particle<V: ParticleVec>(particle: &Particle<V, V::Rotation, V::Spin>)
             a: color.w,
         },
         rotation: V::rotation_lanes(particle.rotation),
-        angular_velocity: Vec3::from_array(V::spin_lanes(particle.angular_velocity)),
+        angular_velocity: Vector3::from_array(V::spin_lanes(particle.angular_velocity)),
         custom_data: particle.custom_data.to_array(),
         age: particle.age,
         lifetime: particle.lifetime,
@@ -454,12 +455,12 @@ fn decode_particle<V: ParticleVec>(particle: &FfiParticle) -> Particle<V, V::Rot
         particle.lifetime,
     );
     let color = particle.color;
-    out.color = Vec4::new(color.r, color.g, color.b, color.a);
+    out.color = Vector4::new(color.r, color.g, color.b, color.a);
     out.age = particle.age;
     out.size = particle.size;
     out.rotation = V::rotation_from_lanes(particle.rotation);
     out.angular_velocity = V::spin_from_lanes(particle.angular_velocity.to_array());
-    out.custom_data = Vec4::from_array(particle.custom_data);
+    out.custom_data = Vector4::from_array(particle.custom_data);
     out
 }
 
@@ -608,10 +609,10 @@ pub fn particle_system_simulate_step3d<Cpu, Gpu>(
     rotation: FfiQuat,
 ) -> StatusCode
 where
-    Cpu: ParticleSystemComponent<Vec = Vec3>,
-    Gpu: ParticleSystemComponent<Vec = Vec3>,
+    Cpu: ParticleSystemComponent<Vec = Vector3>,
+    Gpu: ParticleSystemComponent<Vec = Vector3>,
 {
-    let rotation = Quat::from(rotation);
+    let rotation = Quaternion::from(rotation);
     if !rotation.is_finite() || rotation.length_squared() <= 0.0 {
         return invalid("rotation must be a finite, non-zero quaternion");
     }
@@ -631,8 +632,8 @@ pub fn particle_system_simulate_step2d<Cpu, Gpu>(
     rotation: f32,
 ) -> StatusCode
 where
-    Cpu: ParticleSystemComponent<Vec = Vec2>,
-    Gpu: ParticleSystemComponent<Vec = Vec2>,
+    Cpu: ParticleSystemComponent<Vec = Vector2>,
+    Gpu: ParticleSystemComponent<Vec = Vector2>,
 {
     if !rotation.is_finite() {
         return invalid("rotation must be finite");
@@ -660,7 +661,7 @@ where
     if !dt.is_finite() || dt < 0.0 {
         return invalid("dt must be finite and not negative");
     }
-    let position = Vec3::from(position);
+    let position = Vector3::from(position);
     if !position.is_finite() {
         return invalid("position must be finite");
     }
@@ -699,10 +700,10 @@ fn decode_emit_params<V: ParticleVec>(params: &FfiParticleEmitParams) -> Particl
     emit.size = set(EMIT_SIZE).then_some(params.size);
     emit.rotation = set(EMIT_ROTATION).then(|| V::rotation_from_lanes(params.rotation));
     emit.angular_velocity = set(EMIT_ANGULAR_VELOCITY).then(|| V::spin_from_lanes(params.angular_velocity.to_array()));
-    emit.custom_data = set(EMIT_CUSTOM_DATA).then(|| Vec4::from_array(params.custom_data));
+    emit.custom_data = set(EMIT_CUSTOM_DATA).then(|| Vector4::from_array(params.custom_data));
     emit.color = set(EMIT_COLOR).then(|| {
         let color = params.color;
-        Vec4::new(color.r, color.g, color.b, color.a)
+        Vector4::new(color.r, color.g, color.b, color.a)
     });
     emit.apply_shape_to_position = set(EMIT_APPLY_SHAPE);
     emit

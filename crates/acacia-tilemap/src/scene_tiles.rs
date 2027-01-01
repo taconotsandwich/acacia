@@ -6,10 +6,11 @@
 //! cell's flips. It stays while the cell's tile and flips stay, goes when
 //! they change, and is not brought back once something else destroyed it.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use acacia_core::{AssetId, AssetState, Entity};
+use acacia_core::{AssetId, AssetState, Entity, Vector2};
 use acacia_ecs::transform2d::Transform2D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Component, IncludeInactive, With};
@@ -108,7 +109,7 @@ pub(crate) fn register_scene_tile_observer(world: &mut World) {
         };
         let holds_it = world
             .get_component::<Tilemap2D>(child.tilemap)
-            .is_some_and(|tilemap| tilemap.instance_at(child.cell) == Some(entity));
+            .is_some_and(|tilemap| tilemap.instance_at(child.cell.to_script()) == Some(entity));
         if holds_it && let Some(mut tilemap) = world.get_component_mut::<Tilemap2D>(child.tilemap) {
             tilemap.scene_tiles_mut().forget(child.cell, entity);
         }
@@ -145,14 +146,14 @@ fn placement(centre: Vec2, key: SceneTileKey) -> Transform2D {
     };
     let mirror = x_axis.perp_dot(y_axis);
     Transform2D::identity()
-        .with_local_position(centre)
+        .with_local_position(centre.to_script())
         .with_local_rotation(x_axis.y.atan2(x_axis.x))
-        .with_local_scale(Vec2::new(1.0, mirror))
+        .with_local_scale(Vector2::new(1.0, mirror))
 }
 
 /// The scene tile at `cell`, if its tile names a scene.
 fn wanted_at(tilemap: &Tilemap2D, tileset: &Tileset2D, cell: IVec2) -> Option<SceneTileKey> {
-    let tile = tilemap.get_tile(cell);
+    let tile = tilemap.get_tile(cell.to_script());
     let tile_id = tile.tile_id()?;
     let scene = tileset.tile_by_id(tile_id)?.scene?;
     Some(tile_key(tile, tile_id, scene.id()))
@@ -170,7 +171,7 @@ fn sync_one(world: &mut World, entity: Entity, ppu: f32) -> bool {
     let layout = SceneTileLayout {
         tileset_id: tilemap.tileset().id(),
         tileset: TilesetIdentity(Arc::clone(&tileset)),
-        grid: tilemap.grid(tileset.tile_size(), ppu),
+        grid: tilemap.grid(tileset.tile_size, ppu),
     };
     let state = world.get_component::<TilemapSceneTileState2D>(entity);
     let layout_kept = state.as_deref().is_some_and(|state| state.layout == layout);
@@ -193,7 +194,10 @@ fn sync_one(world: &mut World, entity: Entity, ppu: f32) -> bool {
         _ => tilemap
             .cell_bounds()
             .cells()
-            .filter_map(|cell| wanted_at(&tilemap, &tileset, cell).map(|key| (cell, Some(key))))
+            .filter_map(|cell| {
+                let cell = cell.to_glam();
+                wanted_at(&tilemap, &tileset, cell).map(|key| (cell, Some(key)))
+            })
             .collect(),
     };
     let edits_pending = all || !edited.is_empty();

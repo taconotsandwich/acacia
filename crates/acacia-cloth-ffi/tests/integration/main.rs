@@ -8,6 +8,7 @@
 //! domain FFI contract: the export table names every `#[unsafe(no_mangle)]`
 //! item this crate declares.
 
+use acacia_core::engine::ToGlam;
 use std::path::Path;
 
 use acacia_cloth::{Cloth, engine};
@@ -20,13 +21,13 @@ use acacia_cloth_ffi::{
     acacia_cloth_set_gravity, acacia_cloth_set_self_collision_distance, acacia_cloth_set_solver_frequency,
     acacia_cloth_set_stretch_stiffness, acacia_cloth_set_use_gravity, acacia_cloth_set_world_collision_distance,
 };
+use acacia_core::Vector3;
 use acacia_ecs::World;
 use acacia_ffi_abi::{Out, out_value};
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::ffi::access::{ffi_entity, read_world};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use glam::Vec3;
 
 #[test]
 fn cloth_ffi_rejects_invalid_values_before_world_access() {
@@ -86,7 +87,7 @@ fn cloth_gravity_write_lands_on_the_component() {
                 .gravity()
         })
         .expect("a world pointer is installed");
-        assert_eq!(gravity, Vec3::new(0.0, -1.62, 0.5));
+        assert_eq!(gravity, Vector3::new(0.0, -1.62, 0.5));
     })
     .expect("no world is bound");
 }
@@ -98,8 +99,8 @@ fn authored_cloth() -> Cloth {
     engine::apply_set_stretch_stiffness(&mut cloth, 0.75);
     engine::apply_set_bend_stiffness(&mut cloth, 0.5);
     engine::apply_set_damping(&mut cloth, 0.25);
-    engine::apply_set_external_acceleration(&mut cloth, Vec3::new(1.0, 2.0, 3.0));
-    engine::apply_set_gravity(&mut cloth, Vec3::new(0.0, -1.62, 0.5));
+    engine::apply_set_external_acceleration(&mut cloth, Vector3::new(1.0, 2.0, 3.0).to_glam());
+    engine::apply_set_gravity(&mut cloth, Vector3::new(0.0, -1.62, 0.5).to_glam());
     engine::apply_set_use_gravity(&mut cloth, false);
     engine::apply_set_friction(&mut cloth, 0.125);
     engine::apply_set_self_collision_distance(&mut cloth, 0.02);

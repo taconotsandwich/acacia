@@ -1,18 +1,8 @@
 use super::*;
 use crate::{PRIMARY_WINDOW_ID, WindowCommand};
 
-const CHAT: Rect = Rect {
-    x: 8.0,
-    y: 70.0,
-    width: 2.0,
-    height: 20.0,
-};
-const CARET: Rect = Rect {
-    x: 40.0,
-    y: 10.0,
-    width: 1.0,
-    height: 18.0,
-};
+const CHAT: Rect = Rect::new(8.0, 70.0, 2.0, 20.0);
+const CARET: Rect = Rect::new(40.0, 10.0, 1.0, 18.0);
 
 fn at(area: Rect) -> Option<TextInputClaim> {
     Some(TextInputClaim {

@@ -1,15 +1,15 @@
+use acacia_core::Vector3;
 use acacia_physics_core::{Joint, JointMotor, joint_serde};
-use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
 /// The axis of a stored joint that names none.
-pub const DEFAULT_JOINT_AXIS: Vec3 = Vec3::Y;
+pub const DEFAULT_JOINT_AXIS: Vector3 = Vector3::UNIT_Y;
 
-const fn default_axis() -> Vec3 {
+const fn default_axis() -> Vector3 {
     DEFAULT_JOINT_AXIS
 }
 
-pub type Joint3D = Joint<Vec3, JointKind3D>;
+pub type Joint3D = Joint<Vector3, JointKind3D>;
 
 /// What a [`Joint3D`] constrains between its two bodies.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -20,7 +20,7 @@ pub enum JointKind3D {
     Fixed,
     Revolute {
         #[serde(default = "default_axis", deserialize_with = "joint_serde::axis")]
-        axis: Vec3,
+        axis: Vector3,
         #[serde(default, with = "joint_serde::limits")]
         limits: Option<(f32, f32)>,
         #[serde(default)]
@@ -28,7 +28,7 @@ pub enum JointKind3D {
     },
     Prismatic {
         #[serde(default = "default_axis", deserialize_with = "joint_serde::axis")]
-        axis: Vec3,
+        axis: Vector3,
         #[serde(default, with = "joint_serde::limits")]
         limits: Option<(f32, f32)>,
         #[serde(default)]

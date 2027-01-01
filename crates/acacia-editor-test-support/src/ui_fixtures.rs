@@ -1,5 +1,5 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, Vector2};
 use acacia_loader::Handle;
 
 pub fn world_space_canvas(placement: Entity, world_size: [f32; 2], sort_order: SortOrder) -> acacia_ui_mount::UICanvas {
@@ -13,11 +13,11 @@ pub fn world_space_canvas(placement: Entity, world_size: [f32; 2], sort_order: S
         .with_world_placement(Some(acacia_ui_mount::engine::world_placement_from_entity_unchecked(
             placement,
         )))
-        .with_reference_resolution([1280.0, 720.0])
+        .with_reference_resolution(Vector2::new(1280.0, 720.0))
         .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
         .with_match_width_or_height(0.0)
         .with_pixels_per_unit(100.0)
-        .with_world_size(world_size)
+        .with_world_size(Vector2::from_array(world_size))
         .with_depth_test(false)
         .with_face_camera(false)
 }
@@ -30,11 +30,11 @@ pub fn screen_space_canvas(document: Handle<acacia_node::NodeAsset>) -> acacia_u
         .with_target_window(acacia_core::WindowId::PRIMARY)
         .with_sort_layer(SortLayer::new(1))
         .with_sort_order(SortOrder::new(0))
-        .with_reference_resolution([960.0, 540.0])
+        .with_reference_resolution(Vector2::new(960.0, 540.0))
         .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
         .with_match_width_or_height(0.5)
         .with_pixels_per_unit(100.0)
-        .with_world_size([1.0, 1.0])
+        .with_world_size(Vector2::new(1.0, 1.0))
         .with_depth_test(false)
         .with_face_camera(false)
 }
@@ -58,11 +58,11 @@ pub fn screen_camera_canvas(
         .with_target_window(acacia_core::WindowId::PRIMARY)
         .with_sort_layer(SortLayer::new(1))
         .with_sort_order(SortOrder::new(0))
-        .with_reference_resolution([960.0, 540.0])
+        .with_reference_resolution(Vector2::new(960.0, 540.0))
         .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
         .with_match_width_or_height(0.5)
         .with_pixels_per_unit(100.0)
-        .with_world_size([1.0, 1.0])
+        .with_world_size(Vector2::new(1.0, 1.0))
         .with_depth_test(false)
         .with_face_camera(false);
     acacia_ui_mount::engine::set_canvas_target_camera(&mut canvas, Some(camera));
@@ -134,7 +134,7 @@ pub fn preview_element_rect(
 ) -> [f32; 4] {
     let dom_index = preview_dom_index(world, state, acacia_id);
     let rect = state.layout_rect(world, dom_index).expect("element has a layout rect");
-    [rect.x, rect.y, rect.width, rect.height]
+    [rect.x(), rect.y(), rect.width(), rect.height()]
 }
 
 pub fn approx4(a: [f32; 4], b: [f32; 4]) -> bool {

@@ -7,11 +7,10 @@
 //! declares.
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::Rect;
-use acacia_core::RectInt;
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Rect, RectInt, Vector2, Vector2Int};
 use std::path::Path;
 
-use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ffi_abi::Out;
@@ -124,7 +123,7 @@ fn loaded_tileset_handle(tile_size: UVec2, defs: Vec<TileDef2D>) -> Handle<Tiles
 
 fn solid_def() -> TileDef2D {
     TileDef2D {
-        sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+        sprite_rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
         anchor: None,
         collision: Some(TileCollision2D::Full),
         navigation: None,
@@ -138,16 +137,20 @@ fn solid_def() -> TileDef2D {
 }
 
 fn open_def() -> TileDef2D {
-    TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)))
+    TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)))
 }
 
 fn rect(x: i32, y: i32, width: i32, height: i32) -> RectInt {
-    RectInt::new(IVec2::new(x, y), IVec2::new(width, height))
+    RectInt::new(Vector2Int::new(x, y), Vector2Int::new(width, height))
 }
 
 /// Tilemap whose bounds start at cell `(0, 0)` and span `size`.
 fn spawn_tilemap(tileset: Handle<Tileset2D>, size: UVec2, tiles: Vec<TileCell2D>) -> FfiEntity {
-    spawn_tilemap_in(tileset, RectInt::new(IVec2::ZERO, size.as_ivec2()), tiles)
+    spawn_tilemap_in(
+        tileset,
+        RectInt::new(Vector2Int::ZERO, size.as_ivec2().to_script()),
+        tiles,
+    )
 }
 
 fn spawn_tilemap_in(tileset: Handle<Tileset2D>, bounds: RectInt, tiles: Vec<TileCell2D>) -> FfiEntity {
@@ -259,19 +262,19 @@ fn set_tile_keeps_each_flip_and_get_tile_reads_them() {
         scope.with_mut(|world| {
             let live = world.get_component::<Tilemap2D>(e).expect("tilemap present");
             assert_eq!(
-                live.get_tile(IVec2::new(0, 0)),
+                live.get_tile(Vector2Int::new(0, 0)),
                 TileCell2D::transformed(1, true, false, false)
             );
             assert_eq!(
-                live.get_tile(IVec2::new(1, 0)),
+                live.get_tile(Vector2Int::new(1, 0)),
                 TileCell2D::transformed(0, false, true, false)
             );
             assert_eq!(
-                live.get_tile(IVec2::new(2, 0)),
+                live.get_tile(Vector2Int::new(2, 0)),
                 TileCell2D::transformed(1, false, false, true)
             );
             assert_eq!(
-                live.get_tile(IVec2::new(3, 0)),
+                live.get_tile(Vector2Int::new(3, 0)),
                 TileCell2D::transformed(0, true, true, true)
             );
         });
@@ -496,7 +499,7 @@ fn deferred_set_tile_overlays_reads_and_flushes() {
         // ...while the live component is untouched until the flush.
         scope.with_mut(|world| {
             let live = world.get_component::<Tilemap2D>(e).expect("tilemap present");
-            assert_eq!(live.get_tile(IVec2::new(0, 0)), TileCell2D::new(1));
+            assert_eq!(live.get_tile(Vector2Int::new(0, 0)), TileCell2D::new(1));
         });
 
         end_script_overlay();
@@ -511,7 +514,7 @@ fn deferred_set_tile_overlays_reads_and_flushes() {
         scope.with_mut(|world| {
             let live = world.get_component::<Tilemap2D>(e).expect("tilemap present");
             assert_eq!(
-                live.get_tile(IVec2::new(0, 0)),
+                live.get_tile(Vector2Int::new(0, 0)),
                 TileCell2D::transformed(0, false, true, true)
             );
         });
@@ -545,7 +548,7 @@ fn world_coordinates_follow_a_parent_moved_since_propagation() {
     world.register_component::<Transform2D>("Transform2D");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
-    let at = |x, y| Transform2D::identity().with_local_position(Vec2::new(x, y));
+    let at = |x, y| Transform2D::identity().with_local_position(Vector2::new(x, y));
     enter_world(&mut world, |_| {
         let tileset = loaded_tileset_handle(UVec2::new(100, 100), vec![open_def()]);
         let entity = spawn_tilemap(tileset, UVec2::new(4, 4), vec![TileCell2D::EMPTY; 16]);

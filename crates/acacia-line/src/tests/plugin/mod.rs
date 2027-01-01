@@ -1,6 +1,7 @@
 use super::*;
 use acacia_app::App;
-use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::WorldTransform3D;
 use acacia_render::AcaciaRenderer;
 use glam::Vec3;
@@ -12,7 +13,7 @@ fn plugin_rebuilds_dirty_line_ribbon_on_update() {
 
     let entity = app.world.spawn();
     let mut line = LineRenderer::default();
-    line.set_positions(&[Vec3::ZERO, Vec3::X]);
+    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X]);
     app.world.add_component(entity, line);
 
     app.update();
@@ -29,7 +30,7 @@ fn plugin_collects_line_draw_after_rebuild() {
 
     let entity = app.world.spawn();
     let mut line = LineRenderer::default();
-    line.set_positions(&[Vec3::ZERO, Vec3::X]);
+    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X]);
     app.world.add_component(entity, line);
 
     app.update();
@@ -47,7 +48,7 @@ fn plugin_clears_stale_line_draws_when_ribbon_becomes_empty() {
 
     let entity = app.world.spawn();
     let mut line = LineRenderer::default();
-    line.set_positions(&[Vec3::ZERO, Vec3::X]);
+    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X]);
     app.world.add_component(entity, line);
 
     app.update();
@@ -85,7 +86,7 @@ fn plugin_builds_and_collects_trail_ribbon() {
 
     app.update();
     let mut global = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
-    *global = acacia_ecs::engine::world_transform_3d(Vec3::X, global.rotation(), global.scale());
+    *global = acacia_ecs::engine::world_transform_3d(Vec3::X, global.rotation().to_glam(), global.scale().to_glam());
     app.update();
 
     let trail = app.world.get_component::<TrailRenderer>(entity).unwrap();
@@ -109,7 +110,7 @@ fn a_line_in_local_space_follows_its_transform_after_a_still_frame() {
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     let entity = app.world.spawn();
     let line = LineRenderer::default()
-        .with_positions(vec![Vec3::ZERO, Vec3::X])
+        .with_positions(vec![Vector3::ZERO, Vector3::UNIT_X])
         .with_use_world_space(false);
     app.world.add_component(entity, line);
     app.world.add_component(entity, WorldTransform3D::default());
@@ -118,7 +119,7 @@ fn a_line_in_local_space_follows_its_transform_after_a_still_frame() {
     assert_eq!(ribbon_start(&app, entity), Vec3::ZERO);
 
     let mut global = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
-    *global = acacia_ecs::engine::world_transform_3d(Vec3::Y, global.rotation(), global.scale());
+    *global = acacia_ecs::engine::world_transform_3d(Vec3::Y, global.rotation().to_glam(), global.scale().to_glam());
     app.update();
 
     assert_eq!(ribbon_start(&app, entity), Vec3::Y);
@@ -131,7 +132,7 @@ fn a_still_line_is_not_marked_changed() {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        LineRenderer::default().with_positions(vec![Vec3::ZERO, Vec3::X]),
+        LineRenderer::default().with_positions(vec![Vector3::ZERO, Vector3::UNIT_X]),
     );
     app.update();
 

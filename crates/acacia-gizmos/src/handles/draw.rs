@@ -1,4 +1,5 @@
-use acacia_core::{Aabb3D, Color, GizmoTool, NodePose3D, Rect, TransformSpace};
+use acacia_core::engine::ToScript;
+use acacia_core::{Aabb3D, Color, GizmoTool, NodePose3D, Rect, TransformSpace, Vector3};
 use glam::{Quat, Vec2, Vec3};
 
 use super::drag::{AXIS_SLIDER_LEN_PX, ROTATION_DISC_RADIUS_PX};
@@ -32,7 +33,7 @@ pub fn draw_position_handle(
     palette: &TransformGizmoPalette,
     visual: HandleVisual,
 ) {
-    let pose = NodePose3D::new(position, rotation.normalize(), Vec3::ONE);
+    let pose = NodePose3D::new(position.to_script(), rotation.normalize().to_script(), Vector3::ONE);
     let state = TransformGizmoState {
         tool: GizmoTool::Move,
         space: TransformSpace::Local,
@@ -55,7 +56,7 @@ pub fn draw_rotation_handle(
     palette: &TransformGizmoPalette,
     visual: HandleVisual,
 ) {
-    let pose = NodePose3D::new(position, rotation.normalize(), Vec3::ONE);
+    let pose = NodePose3D::new(position.to_script(), rotation.normalize().to_script(), Vector3::ONE);
     let state = TransformGizmoState {
         tool: GizmoTool::Rotate,
         space: TransformSpace::Local,
@@ -80,7 +81,11 @@ pub fn draw_scale_handle(
     palette: &TransformGizmoPalette,
     visual: HandleVisual,
 ) {
-    let pose = NodePose3D::new(position, rotation.normalize(), scale);
+    let pose = NodePose3D::new(
+        position.to_script(),
+        rotation.normalize().to_script(),
+        scale.to_script(),
+    );
     let state = TransformGizmoState {
         tool: GizmoTool::Scale,
         space: TransformSpace::Local,
@@ -112,7 +117,12 @@ pub fn draw_axis_slider(
     let mut gizmos = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
     let mut gizmos = gizmos.with_depth_mode(GizmoDepthMode::Overlay);
     let mut gizmos = gizmos.with_line_width(width);
-    gizmos.arrow(position, position + axis * len, len * 0.20, draw_color);
+    gizmos.arrow(
+        position.to_script(),
+        (position + axis * len).to_script(),
+        len * 0.20,
+        draw_color,
+    );
 }
 
 /// Draw a 3D free-move marker handle.
@@ -131,7 +141,7 @@ pub fn draw_free_move_3d(
     let draw_color = handle_color(base, visual.active, visual.hovered, palette);
     let mut gizmos = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
     let mut gizmos = gizmos.with_depth_mode(GizmoDepthMode::Overlay);
-    gizmos.marker(position, camera.px(size_px), shape, draw_color);
+    gizmos.marker(position.to_script(), camera.px(size_px), shape, draw_color);
 }
 
 /// Draw a 3D spherical radius handle.
@@ -151,9 +161,14 @@ pub fn draw_radius_3d(
     let base = color.unwrap_or(palette.rect_border);
     let draw_color = handle_color(base, visual.active, visual.hovered, palette);
     let mut gizmos = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
-    gizmos.wire_sphere(center, r, base);
+    gizmos.wire_sphere(center.to_script(), r, base);
     let mut overlay = gizmos.with_depth_mode(GizmoDepthMode::Overlay);
-    overlay.marker(center + dir * r, camera.px(9.0), GizmoMarkerShape::Square, draw_color);
+    overlay.marker(
+        (center + dir * r).to_script(),
+        camera.px(9.0),
+        GizmoMarkerShape::Square,
+        draw_color,
+    );
 }
 
 /// Draw a 3D rotation disc handle about `axis`.
@@ -174,7 +189,7 @@ pub fn draw_rotation_disc(
     let mut gizmos = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
     let mut gizmos = gizmos.with_depth_mode(GizmoDepthMode::Overlay);
     let mut gizmos = gizmos.with_line_width(width);
-    gizmos.circle(center, n, r, draw_color);
+    gizmos.circle(center.to_script(), n.to_script(), r, draw_color);
 }
 
 /// Draw a 3D AABB bounds box and its 6 face midpoint knobs.
@@ -188,8 +203,8 @@ pub fn draw_bounds_3d(
 ) {
     let base = color.unwrap_or(palette.rect_border);
     let center = bounds.center();
-    let min = bounds.min;
-    let max = bounds.max;
+    let min = bounds.min();
+    let max = bounds.max();
     let faces = [
         (0_u8, Vec3::new(min.x, center.y, center.z)),
         (1, Vec3::new(max.x, center.y, center.z)),
@@ -208,7 +223,7 @@ pub fn draw_bounds_3d(
             visual.hovered && visual.hovered_face == Some(idx),
             palette,
         );
-        overlay.marker(pt, camera.px(8.0), GizmoMarkerShape::Square, dc);
+        overlay.marker(pt.to_script(), camera.px(8.0), GizmoMarkerShape::Square, dc);
     }
 }
 
@@ -228,7 +243,7 @@ pub fn draw_button_3d(
     let draw_color = handle_color(base, visual.active, visual.hovered, palette);
     let mut gizmos = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
     let mut gizmos = gizmos.with_depth_mode(GizmoDepthMode::Overlay);
-    gizmos.marker(position, camera.px(size_px), shape, draw_color);
+    gizmos.marker(position.to_script(), camera.px(size_px), shape, draw_color);
 }
 
 /// Draw a 2D free-move marker handle.
@@ -246,7 +261,7 @@ pub fn draw_free_move_2d(
     let base = color.unwrap_or(palette.rect_border);
     let draw_color = handle_color(base, visual.active, visual.hovered, palette);
     let mut gizmos = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
-    gizmos.marker(position, camera.px(size_px), shape, draw_color);
+    gizmos.marker(position.to_script(), camera.px(size_px), shape, draw_color);
 }
 
 /// Draw a 2D radial distance handle.
@@ -263,9 +278,9 @@ pub fn draw_radius_2d(
     let base = color.unwrap_or(palette.rect_border);
     let draw_color = handle_color(base, visual.active, visual.hovered, palette);
     let mut gizmos = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
-    gizmos.circle(center, r, base);
+    gizmos.circle(center.to_script(), r, base);
     gizmos.marker(
-        center + Vec2::X * r,
+        (center + Vec2::X * r).to_script(),
         camera.px(9.0),
         GizmoMarkerShape::Square,
         draw_color,
@@ -300,7 +315,7 @@ pub fn draw_bounds_2d(
             visual.hovered && visual.hovered_face == Some(idx),
             palette,
         );
-        gizmos.marker(pt, camera.px(8.0), GizmoMarkerShape::Square, dc);
+        gizmos.marker(pt.to_script(), camera.px(8.0), GizmoMarkerShape::Square, dc);
     }
 }
 
@@ -319,7 +334,7 @@ pub fn draw_button_2d(
     let base = color.unwrap_or(palette.rect_border);
     let draw_color = handle_color(base, visual.active, visual.hovered, palette);
     let mut gizmos = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
-    gizmos.marker(position, camera.px(size_px), shape, draw_color);
+    gizmos.marker(position.to_script(), camera.px(size_px), shape, draw_color);
 }
 
 /// A handle's color: the palette's active color while dragged, `base` as the

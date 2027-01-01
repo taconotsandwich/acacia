@@ -7,17 +7,17 @@ namespace Acacia.Engine.Mathematics;
 /// points and rotations drawn from it.
 /// </summary>
 /// <remarks>
-/// The same seed gives the same sequence on every platform and in Rust (<c>acacia_core::Random</c>),
+/// The same seed gives the same sequence on every platform and in Rust (<c>acacia_core::SeededRandom</c>),
 /// bit for bit, so networked prediction and replays can draw from it. Every float is built from
 /// the top 24 bits of a draw, and the circle, sphere and rotation draws use rejection sampling
 /// and a square root, never trigonometry, so both languages round alike. Not for cryptography.
 /// </remarks>
-public sealed class Random
+public sealed class SeededRandom
 {
     private const ulong Gamma = 0x9E37_79B9_7F4A_7C15;
 
     /// <summary>A generator whose sequence starts from <paramref name="seed"/>.</summary>
-    public Random(ulong seed)
+    public SeededRandom(ulong seed)
     {
         State = seed;
     }

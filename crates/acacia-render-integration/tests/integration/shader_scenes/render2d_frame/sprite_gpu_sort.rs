@@ -1,6 +1,7 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::Color;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Color, Vector2, Vector2Int};
 use acacia_ecs::RenderLayers;
 use acacia_render2d::{
     IsometricProjection, IsometricSort, Sprite, SpriteAlphaEncoding, SpriteInstance, SpriteInstanceBuffer,
@@ -83,7 +84,7 @@ fn atlas_with_alpha(
 fn sprite_of(atlas: Handle<TextureAtlas>, side: f32) -> Handle<Sprite> {
     loaded(acacia_render2d::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(side)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(side)),
         Vec2::splat(0.5),
         1.0,
     ))
@@ -173,7 +174,7 @@ fn gpu_cull_sort_and_pack_matches_cpu_reference_order_on_readback() {
         app.world.add_component(
             entity,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(item.pos)
+                .with_local_position(item.pos.to_script())
                 .to_world(),
         );
         if item.ysort {
@@ -248,8 +249,8 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
         tile_atlas,
         UVec2::splat(SIZE),
         vec![TileDef2D::from_rect(Rect::from_min_max(
-            Vec2::ZERO,
-            Vec2::splat(SIZE as f32),
+            Vector2::ZERO,
+            Vector2::splat(SIZE as f32),
         ))],
     ));
     let mut tilemap = Tilemap2D::empty(
@@ -259,14 +260,14 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
         SortLayer::new(1),
         SortOrder::new(0),
     );
-    tilemap.set_tile(IVec2::new(0, 0), TileCell2D::new(0)).unwrap();
+    tilemap.set_tile(Vector2Int::new(0, 0), TileCell2D::new(0)).unwrap();
     app.world.register_component::<Tilemap2D>("Tilemap2D");
     let tile_entity = app.world.spawn();
     app.world.add_component(tile_entity, tilemap);
     app.world.add_component(
         tile_entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::splat(-32.0))
+            .with_local_position(Vector2::splat(-32.0))
             .to_world(),
     );
 
@@ -285,7 +286,7 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
     app.world.add_component(
         behind,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::new(-20.0, 0.0))
+            .with_local_position(Vector2::new(-20.0, 0.0))
             .to_world(),
     );
     // Tied with tilemap (layer 1, order 0): contributor draws before sprites on tie,
@@ -300,7 +301,7 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
     app.world.add_component(
         tied,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::new(0.0, 0.0))
+            .with_local_position(Vector2::new(0.0, 0.0))
             .to_world(),
     );
     // In front of tilemap (layer 2): paints ON TOP of the white tilemap.
@@ -314,7 +315,7 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
     app.world.add_component(
         front,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::new(20.0, 0.0))
+            .with_local_position(Vector2::new(20.0, 0.0))
             .to_world(),
     );
 
@@ -359,7 +360,7 @@ fn panning_and_moving_subset_updates_gpu_table_incrementally() {
     app.world.add_component(
         distant,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::new(200.0, 0.0))
+            .with_local_position(Vector2::new(200.0, 0.0))
             .to_world(),
     );
 
@@ -377,14 +378,14 @@ fn panning_and_moving_subset_updates_gpu_table_incrementally() {
 
     // Frame 2: pan camera to (200, 0) without touching any sprite.
     let mut wt = app.world.get_component_mut::<WorldTransform2D>(camera).unwrap();
-    *wt = acacia_ecs::engine::world_transform_2d(Vec2::new(200.0, 0.0), wt.rotation(), wt.scale());
+    *wt = acacia_ecs::engine::world_transform_2d(Vec2::new(200.0, 0.0), wt.rotation(), wt.scale().to_glam());
     let (pixels2, instances2) = render_and_readback(&mut app, &gpu, output);
     assert_eq!(&pixels2[center..center + 4], &[0, 0, 255, 255]);
     assert_eq!(instances2[0].affine2_row0[2], 200.0);
 
     // Frame 3: move stationary sprite into the panned view at (200, 0) with higher order.
     let mut wt = app.world.get_component_mut::<WorldTransform2D>(stationary).unwrap();
-    *wt = acacia_ecs::engine::world_transform_2d(Vec2::new(200.0, 0.0), wt.rotation(), wt.scale());
+    *wt = acacia_ecs::engine::world_transform_2d(Vec2::new(200.0, 0.0), wt.rotation(), wt.scale().to_glam());
     app.world
         .get_component_mut::<SpriteRenderer>(stationary)
         .unwrap()

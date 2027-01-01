@@ -1,5 +1,5 @@
 use acacia_app::{App, FrameExecution, SortLayer, SortOrder};
-use acacia_core::{AssetId, Entity, WindowId};
+use acacia_core::{AssetId, Entity, Vector2, WindowId};
 use acacia_ecs::Borrow;
 use acacia_loader::{
     Handle,
@@ -220,11 +220,11 @@ fn canvas(document: Handle<NodeAsset>, target_window: WindowId) -> UICanvas {
         .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
         .with_sort_layer(SortLayer::new(1))
         .with_sort_order(SortOrder::new(0))
-        .with_reference_resolution([320.0, 240.0])
+        .with_reference_resolution(Vector2::new(320.0, 240.0))
         .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
         .with_match_width_or_height(0.5)
         .with_pixels_per_unit(100.0)
-        .with_world_size([1.0, 1.0])
+        .with_world_size(Vector2::new(1.0, 1.0))
         .with_depth_test(false)
         .with_face_camera(false)
 }

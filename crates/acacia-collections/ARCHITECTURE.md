@@ -94,8 +94,8 @@ Package: `acacia-collections`. Zone: runtime.
    cannot beat the best element so far is skipped, which holds because
    every node below the root encloses what it holds. The root is always
    searched, since it keeps elements reaching past its bounds. Ray
-   distances are in multiples of the direction, and a zero direction or a
-   reach that is not positive hits nothing.
+   distances are in world units, whatever the direction's length, and a
+   zero direction or a reach that is not positive hits nothing.
 8. No `unsafe` code (`forbid(unsafe_code)`); `no_std` with `alloc` when
    `std` is off.
 

@@ -10,14 +10,13 @@ use std::time::Duration;
 
 use acacia_app::{App, DefaultPlugins, Time};
 use acacia_benchmark_support::{record_measurement, set_case};
-use acacia_core::BodyType;
+use acacia_core::{BodyType, Quaternion, Vector3};
 use acacia_ecs::{
     Active, Component, Entity, Phase, Query, Transform3D, World, WorldTransform3D, enable_profiling, take_frame_timings,
 };
 use acacia_node::NodePlugin;
 use acacia_physics3d::{Collider3D, ColliderShape3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
-use glam::{Quat, Vec3};
 
 /// One 60 Hz frame, so every frame runs exactly one fixed physics step.
 const FRAME: Duration = Duration::from_nanos(16_666_667);
@@ -186,7 +185,7 @@ fn game_exclusive(world: &mut World) {
 
 /// Bodies on a grid three units apart, dynamic ones in a column field of
 /// their own, so nothing touches and the step cost is the bodies' own.
-fn body_position(index: usize) -> Vec3 {
+fn body_position(index: usize) -> Vector3 {
     const SIDE: usize = 64;
     let x = (index % SIDE) as f32 * 3.0;
     let y = ((index / SIDE) % SIDE) as f32 * 3.0;
@@ -196,7 +195,7 @@ fn body_position(index: usize) -> Vec3 {
     } else {
         0.0
     };
-    Vec3::new(x + offset, y, z)
+    Vector3::new(x + offset, y, z)
 }
 
 fn build(tier: &Tier) -> App {
@@ -225,15 +224,15 @@ fn build(tier: &Tier) -> App {
             entity,
             Transform3D::identity()
                 .with_local_position(position)
-                .with_local_rotation(Quat::IDENTITY)
-                .with_local_scale(Vec3::ONE),
+                .with_local_rotation(Quaternion::IDENTITY)
+                .with_local_scale(Vector3::ONE),
         );
         app.world.insert(
             entity,
             acacia_ecs::Transform3D::identity()
                 .with_local_position(position)
-                .with_local_rotation(Quat::IDENTITY)
-                .with_local_scale(Vec3::ONE)
+                .with_local_rotation(Quaternion::IDENTITY)
+                .with_local_scale(Vector3::ONE)
                 .to_world(),
         );
         insert_lane(&mut app.world, entity, index % LANES);

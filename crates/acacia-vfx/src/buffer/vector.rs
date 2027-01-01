@@ -1,11 +1,10 @@
 use std::ops::{Add, Mul};
 
-use acacia_core::Noise;
-use glam::{Quat, Vec2, Vec3};
+use acacia_core::{Noise, Quaternion, Vector2, Vector3};
 
 /// Vector type usable as a particle position/velocity.
 ///
-/// Implemented for both [`glam::Vec3`] (3D emitters) and [`glam::Vec2`] (2D
+/// Implemented for both [`Vector3`] (3D emitters) and [`Vector2`] (2D
 /// emitters) so that spawn, modifier, and kill logic can be written once and
 /// monomorphized per dimension.
 pub trait ParticleVec: Copy + Default + Add<Output = Self> + Mul<f32, Output = Self> {
@@ -43,19 +42,19 @@ pub trait ParticleVec: Copy + Default + Add<Output = Self> + Mul<f32, Output = S
     /// component of a sample point.
     fn splat(value: f32) -> Self;
 
-    /// Project a [`Vec3`] down to this dimension.
+    /// Project a [`Vector3`] down to this dimension.
     ///
     /// This is the bridge used when evaluating [`crate::ModifierDesc`] and
-    /// shape vectors (which store vector-valued fields as `Vec3`) in either
-    /// dimension. For `Vec3` this is the identity; for `Vec2` it keeps the
+    /// shape vectors (which store vector-valued fields as `Vector3`) in either
+    /// dimension. For `Vector3` this is the identity; for `Vector2` it keeps the
     /// `xy` components and drops `z`.
-    fn from_vec3(value: Vec3) -> Self;
+    fn from_vec3(value: Vector3) -> Self;
 
-    /// Widen this vector back to a [`Vec3`].
+    /// Widen this vector back to a [`Vector3`].
     ///
-    /// The inverse direction of [`from_vec3`](ParticleVec::from_vec3): `Vec3`
-    /// is the identity, and `Vec2` extends with `z = 0`.
-    fn to_vec3(self) -> Vec3;
+    /// The inverse direction of [`from_vec3`](ParticleVec::from_vec3): `Vector3`
+    /// is the identity, and `Vector2` extends with `z = 0`.
+    fn to_vec3(self) -> Vector3;
 
     /// A divergence-free ("curl") noise vector sampled at `sample_point`.
     ///
@@ -74,52 +73,52 @@ pub trait ParticleVec: Copy + Default + Add<Output = Self> + Mul<f32, Output = S
     fn curl_noise(sample_point: Self, octaves: u32) -> Self;
 }
 
-impl ParticleVec for Vec3 {
-    type Rotation = Quat;
-    type Spin = Vec3;
+impl ParticleVec for Vector3 {
+    type Rotation = Quaternion;
+    type Spin = Vector3;
 
     #[inline]
-    fn rotation_lanes(rotation: Quat) -> [f32; 4] {
+    fn rotation_lanes(rotation: Quaternion) -> [f32; 4] {
         rotation.to_array()
     }
 
     #[inline]
-    fn rotation_from_lanes(lanes: [f32; 4]) -> Quat {
-        Quat::from_array(lanes)
+    fn rotation_from_lanes(lanes: [f32; 4]) -> Quaternion {
+        Quaternion::from_array(lanes)
     }
 
     #[inline]
-    fn spin_lanes(spin: Vec3) -> [f32; 3] {
+    fn spin_lanes(spin: Vector3) -> [f32; 3] {
         spin.to_array()
     }
 
     #[inline]
-    fn spin_from_lanes(lanes: [f32; 3]) -> Vec3 {
-        Vec3::from_array(lanes)
+    fn spin_from_lanes(lanes: [f32; 3]) -> Vector3 {
+        Vector3::from_array(lanes)
     }
 
     #[inline]
     fn zero() -> Self {
-        Vec3::ZERO
+        Vector3::ZERO
     }
 
     #[inline]
     fn length(self) -> f32 {
-        Vec3::length(self)
+        Vector3::length(self)
     }
 
     #[inline]
     fn splat(value: f32) -> Self {
-        Vec3::splat(value)
+        Vector3::splat(value)
     }
 
     #[inline]
-    fn from_vec3(value: Vec3) -> Self {
+    fn from_vec3(value: Vector3) -> Self {
         value
     }
 
     #[inline]
-    fn to_vec3(self) -> Vec3 {
+    fn to_vec3(self) -> Vector3 {
         self
     }
 
@@ -132,25 +131,25 @@ impl ParticleVec for Vec3 {
         const EPS: f32 = 1.0e-3;
         // Offsets that move each potential component into a different region of
         // the noise field, keeping the three components independent.
-        const OFF1: Vec3 = Vec3::new(31.41, 27.18, 16.18);
-        const OFF2: Vec3 = Vec3::new(58.20, 99.13, 41.42);
+        const OFF1: Vector3 = Vector3::new(31.41, 27.18, 16.18);
+        const OFF2: Vector3 = Vector3::new(58.20, 99.13, 41.42);
 
         let p = sample_point;
         // Potential component 0 sampled at +/- eps along y and z.
-        let p0_y1 = Noise::fbm_3d(p + Vec3::new(0.0, EPS, 0.0), octaves, 0);
-        let p0_y0 = Noise::fbm_3d(p - Vec3::new(0.0, EPS, 0.0), octaves, 0);
-        let p0_z1 = Noise::fbm_3d(p + Vec3::new(0.0, 0.0, EPS), octaves, 0);
-        let p0_z0 = Noise::fbm_3d(p - Vec3::new(0.0, 0.0, EPS), octaves, 0);
+        let p0_y1 = Noise::fbm_3d(p + Vector3::new(0.0, EPS, 0.0), octaves, 0);
+        let p0_y0 = Noise::fbm_3d(p - Vector3::new(0.0, EPS, 0.0), octaves, 0);
+        let p0_z1 = Noise::fbm_3d(p + Vector3::new(0.0, 0.0, EPS), octaves, 0);
+        let p0_z0 = Noise::fbm_3d(p - Vector3::new(0.0, 0.0, EPS), octaves, 0);
         // Potential component 1 (offset region) along x and z.
-        let p1_x1 = Noise::fbm_3d(p + Vec3::new(EPS, 0.0, 0.0) + OFF1, octaves, 0);
-        let p1_x0 = Noise::fbm_3d(p - Vec3::new(EPS, 0.0, 0.0) + OFF1, octaves, 0);
-        let p1_z1 = Noise::fbm_3d(p + Vec3::new(0.0, 0.0, EPS) + OFF1, octaves, 0);
-        let p1_z0 = Noise::fbm_3d(p - Vec3::new(0.0, 0.0, EPS) + OFF1, octaves, 0);
+        let p1_x1 = Noise::fbm_3d(p + Vector3::new(EPS, 0.0, 0.0) + OFF1, octaves, 0);
+        let p1_x0 = Noise::fbm_3d(p - Vector3::new(EPS, 0.0, 0.0) + OFF1, octaves, 0);
+        let p1_z1 = Noise::fbm_3d(p + Vector3::new(0.0, 0.0, EPS) + OFF1, octaves, 0);
+        let p1_z0 = Noise::fbm_3d(p - Vector3::new(0.0, 0.0, EPS) + OFF1, octaves, 0);
         // Potential component 2 (offset region) along x and y.
-        let p2_x1 = Noise::fbm_3d(p + Vec3::new(EPS, 0.0, 0.0) + OFF2, octaves, 0);
-        let p2_x0 = Noise::fbm_3d(p - Vec3::new(EPS, 0.0, 0.0) + OFF2, octaves, 0);
-        let p2_y1 = Noise::fbm_3d(p + Vec3::new(0.0, EPS, 0.0) + OFF2, octaves, 0);
-        let p2_y0 = Noise::fbm_3d(p - Vec3::new(0.0, EPS, 0.0) + OFF2, octaves, 0);
+        let p2_x1 = Noise::fbm_3d(p + Vector3::new(EPS, 0.0, 0.0) + OFF2, octaves, 0);
+        let p2_x0 = Noise::fbm_3d(p - Vector3::new(EPS, 0.0, 0.0) + OFF2, octaves, 0);
+        let p2_y1 = Noise::fbm_3d(p + Vector3::new(0.0, EPS, 0.0) + OFF2, octaves, 0);
+        let p2_y0 = Noise::fbm_3d(p - Vector3::new(0.0, EPS, 0.0) + OFF2, octaves, 0);
 
         let inv = 1.0 / (2.0 * EPS);
         let dp0_dy = (p0_y1 - p0_y0) * inv;
@@ -160,11 +159,11 @@ impl ParticleVec for Vec3 {
         let dp2_dx = (p2_x1 - p2_x0) * inv;
         let dp2_dy = (p2_y1 - p2_y0) * inv;
 
-        Vec3::new(dp2_dy - dp1_dz, dp0_dz - dp2_dx, dp1_dx - dp0_dy)
+        Vector3::new(dp2_dy - dp1_dz, dp0_dz - dp2_dx, dp1_dx - dp0_dy)
     }
 }
 
-impl ParticleVec for Vec2 {
+impl ParticleVec for Vector2 {
     type Rotation = f32;
     type Spin = f32;
 
@@ -190,27 +189,27 @@ impl ParticleVec for Vec2 {
 
     #[inline]
     fn zero() -> Self {
-        Vec2::ZERO
+        Vector2::ZERO
     }
 
     #[inline]
     fn length(self) -> f32 {
-        Vec2::length(self)
+        Vector2::length(self)
     }
 
     #[inline]
     fn splat(value: f32) -> Self {
-        Vec2::splat(value)
+        Vector2::splat(value)
     }
 
     #[inline]
-    fn from_vec3(value: Vec3) -> Self {
-        value.truncate()
+    fn from_vec3(value: Vector3) -> Self {
+        value.as_vector2()
     }
 
     #[inline]
-    fn to_vec3(self) -> Vec3 {
-        self.extend(0.0)
+    fn to_vec3(self) -> Vector3 {
+        Vector3::from_xy(self, 0.0)
     }
 
     fn curl_noise(sample_point: Self, octaves: u32) -> Self {
@@ -219,13 +218,13 @@ impl ParticleVec for Vec2 {
         // differences over a fractal value-noise scalar field.
         const EPS: f32 = 1.0e-3;
         let p = sample_point;
-        let psi_x1 = Noise::fbm_2d(p + Vec2::new(EPS, 0.0), octaves, 0);
-        let psi_x0 = Noise::fbm_2d(p - Vec2::new(EPS, 0.0), octaves, 0);
-        let psi_y1 = Noise::fbm_2d(p + Vec2::new(0.0, EPS), octaves, 0);
-        let psi_y0 = Noise::fbm_2d(p - Vec2::new(0.0, EPS), octaves, 0);
+        let psi_x1 = Noise::fbm_2d(p + Vector2::new(EPS, 0.0), octaves, 0);
+        let psi_x0 = Noise::fbm_2d(p - Vector2::new(EPS, 0.0), octaves, 0);
+        let psi_y1 = Noise::fbm_2d(p + Vector2::new(0.0, EPS), octaves, 0);
+        let psi_y0 = Noise::fbm_2d(p - Vector2::new(0.0, EPS), octaves, 0);
         let inv = 1.0 / (2.0 * EPS);
         let dpsi_dx = (psi_x1 - psi_x0) * inv;
         let dpsi_dy = (psi_y1 - psi_y0) * inv;
-        Vec2::new(dpsi_dy, -dpsi_dx)
+        Vector2::new(dpsi_dy, -dpsi_dx)
     }
 }

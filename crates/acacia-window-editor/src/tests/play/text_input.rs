@@ -41,12 +41,7 @@ fn the_text_input_is_the_one_the_game_asks_its_window_for() {
     claim(
         &mut backend,
         Some(TextInputClaim {
-            candidate_area: Some(Rect {
-                x: 160.0,
-                y: 270.0,
-                width: 0.0,
-                height: 18.0,
-            }),
+            candidate_area: Some(Rect::new(160.0, 270.0, 0.0, 18.0)),
             ..Default::default()
         }),
     );

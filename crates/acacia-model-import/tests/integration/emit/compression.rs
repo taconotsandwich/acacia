@@ -1,5 +1,7 @@
 use super::*;
 use acacia_animation3d::{AnimationClip3D, ClipCompressionSettings};
+use acacia_core::Matrix4x4;
+use acacia_core::engine::ToGlam;
 use acacia_curve::{CurveInterpolation, CurveKey};
 
 #[test]
@@ -9,7 +11,7 @@ fn emitted_clip_keeps_quantized_storage_through_runtime_decode() {
     doc.animations[0].bone_tracks[0].translations = (0..128)
         .map(|index| {
             let time = index as f32 / 127.0;
-            CurveKey::new(time, Vec3::new(time.sin(), time.cos(), 0.0))
+            CurveKey::new(time, Vector3::new(time.sin(), time.cos(), 0.0))
         })
         .collect();
     let read_clip = |settings: &ModelImportSettings| {
@@ -141,7 +143,7 @@ fn bone_override_follows_its_bone_when_reimport_inserts_a_bone() {
             bone_names: bone_names.iter().map(|name| name.to_string()).collect(),
             parent_indices: (0..bones).map(|bone| bone as i16 - 1).collect(),
             rest_pose: vec![acacia_core::NodePose3D::IDENTITY; bones],
-            inverse_bind_matrices: vec![Mat4::IDENTITY; bones],
+            inverse_bind_matrices: vec![Matrix4x4::IDENTITY.to_glam(); bones],
             model_node_indices: (0..bones).map(|bone| (bone == 0).then_some(0)).collect(),
             model_node_import_scales: vec![1.0; bones],
         });
@@ -153,7 +155,7 @@ fn bone_override_follows_its_bone_when_reimport_inserts_a_bone() {
                 translations: (0..128)
                     .map(|index| {
                         let time = index as f32 / 127.0;
-                        CurveKey::new(time, Vec3::new((time * (bone + 1) as f32).sin(), time.cos(), 0.0))
+                        CurveKey::new(time, Vector3::new((time * (bone + 1) as f32).sin(), time.cos(), 0.0))
                     })
                     .collect(),
                 ..template.clone()

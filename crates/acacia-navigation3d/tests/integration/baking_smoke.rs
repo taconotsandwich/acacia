@@ -4,6 +4,7 @@
 //! phase-gate-adjacent test that proves the two halves of the navigation
 //! system integrate.
 
+use acacia_core::engine::ToScript;
 use std::sync::Arc;
 
 use acacia_navigation::agent_type::AgentType;
@@ -19,7 +20,7 @@ fn bake_flat_grid_yields_walkable_via_query() {
     let v2 = Vec3::new(10.0, 0.0, 10.0);
     let v3 = Vec3::new(0.0, 0.0, 10.0);
     let surface = BakeSurface {
-        vertices: vec![v0, v1, v2, v3],
+        vertices: vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
         // Upward-facing winding in glam's right-handed coordinate system.
         indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,

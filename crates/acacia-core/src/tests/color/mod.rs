@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::ToGlam;
 
 #[test]
 fn constants_match_expected_channels() {
@@ -17,17 +18,17 @@ fn constants_match_expected_channels() {
 
 #[test]
 fn white_and_black_and_primaries_are_exact() {
-    assert_eq!(Color::WHITE.to_linear(), Vec4::new(1.0, 1.0, 1.0, 1.0));
-    assert_eq!(Color::from_linear(Vec4::new(1.0, 1.0, 1.0, 1.0)), Color::WHITE);
+    assert_eq!(Color::WHITE.to_linear(), Vector4::new(1.0, 1.0, 1.0, 1.0));
+    assert_eq!(Color::from_linear(Vector4::new(1.0, 1.0, 1.0, 1.0)), Color::WHITE);
 
-    assert_eq!(Color::BLACK.to_linear(), Vec4::new(0.0, 0.0, 0.0, 1.0));
-    assert_eq!(Color::from_linear(Vec4::new(0.0, 0.0, 0.0, 1.0)), Color::BLACK);
+    assert_eq!(Color::BLACK.to_linear(), Vector4::new(0.0, 0.0, 0.0, 1.0));
+    assert_eq!(Color::from_linear(Vector4::new(0.0, 0.0, 0.0, 1.0)), Color::BLACK);
 
-    assert_eq!(Color::CLEAR.to_linear(), Vec4::ZERO);
-    assert_eq!(Color::from_linear(Vec4::ZERO), Color::CLEAR);
+    assert_eq!(Color::CLEAR.to_linear(), Vector4::ZERO);
+    assert_eq!(Color::from_linear(Vector4::ZERO), Color::CLEAR);
 
-    assert_eq!(Color::RED.to_linear(), Vec4::new(1.0, 0.0, 0.0, 1.0));
-    assert_eq!(Color::from_linear(Vec4::new(1.0, 0.0, 0.0, 1.0)), Color::RED);
+    assert_eq!(Color::RED.to_linear(), Vector4::new(1.0, 0.0, 0.0, 1.0));
+    assert_eq!(Color::from_linear(Vector4::new(1.0, 0.0, 0.0, 1.0)), Color::RED);
 }
 
 #[test]
@@ -62,7 +63,7 @@ fn srgb_linear_round_trip_preserves_channels_and_alpha() {
 #[test]
 fn linear_midpoint_matches_iec_61966_2_1_transfer() {
     // Linear 0.5 encodes to sRGB ~0.735357, matching the C# LinearColor tests.
-    let mid = Color::from_linear(Vec4::splat(0.5));
+    let mid = Color::from_linear(Vector4::splat(0.5));
     assert!((mid.r - 0.735_356_9).abs() <= 1e-6);
     assert!((mid.g - 0.735_356_9).abs() <= 1e-6);
     assert!((mid.b - 0.735_356_9).abs() <= 1e-6);
@@ -79,10 +80,10 @@ fn linear_midpoint_matches_iec_61966_2_1_transfer() {
 
 #[test]
 fn from_linear_clamps_out_of_range_channels_and_passes_alpha_linearly() {
-    let clamped = Color::from_linear(Vec4::new(-0.25, 1.5, f32::NEG_INFINITY, 2.0));
+    let clamped = Color::from_linear(Vector4::new(-0.25, 1.5, f32::NEG_INFINITY, 2.0));
     assert_eq!(clamped, Color::new(0.0, 1.0, 0.0, 1.0));
 
-    let neg_alpha = Color::from_linear(Vec4::new(f32::INFINITY, -10.0, 0.0, -0.5));
+    let neg_alpha = Color::from_linear(Vector4::new(f32::INFINITY, -10.0, 0.0, -0.5));
     assert_eq!(neg_alpha, Color::new(1.0, 0.0, 0.0, 0.0));
 
     let passthrough = Color::new(0.25, 0.5, 0.75, 0.35);
@@ -168,18 +169,18 @@ fn lerp_clamps_its_factor_and_interpolates_every_channel() {
 #[test]
 fn hsv_converts_primaries_secondaries_and_grays() {
     let cases = [
-        (Color::RED, Vec3::new(0.0, 1.0, 1.0)),
-        (Color::YELLOW, Vec3::new(1.0 / 6.0, 1.0, 1.0)),
-        (Color::GREEN, Vec3::new(2.0 / 6.0, 1.0, 1.0)),
-        (Color::CYAN, Vec3::new(3.0 / 6.0, 1.0, 1.0)),
-        (Color::BLUE, Vec3::new(4.0 / 6.0, 1.0, 1.0)),
-        (Color::MAGENTA, Vec3::new(5.0 / 6.0, 1.0, 1.0)),
-        (Color::new(0.5, 0.5, 0.5, 1.0), Vec3::new(0.0, 0.0, 0.5)),
-        (Color::BLACK, Vec3::ZERO),
+        (Color::RED, Vector3::new(0.0, 1.0, 1.0)),
+        (Color::YELLOW, Vector3::new(1.0 / 6.0, 1.0, 1.0)),
+        (Color::GREEN, Vector3::new(2.0 / 6.0, 1.0, 1.0)),
+        (Color::CYAN, Vector3::new(3.0 / 6.0, 1.0, 1.0)),
+        (Color::BLUE, Vector3::new(4.0 / 6.0, 1.0, 1.0)),
+        (Color::MAGENTA, Vector3::new(5.0 / 6.0, 1.0, 1.0)),
+        (Color::new(0.5, 0.5, 0.5, 1.0), Vector3::new(0.0, 0.0, 0.5)),
+        (Color::BLACK, Vector3::ZERO),
     ];
     for (color, hsv) in cases {
         assert!(
-            color.to_hsv().abs_diff_eq(hsv, 1e-6),
+            color.to_hsv().to_glam().abs_diff_eq(hsv.to_glam(), 1e-6),
             "{color:?} -> {:?}",
             color.to_hsv()
         );
@@ -207,14 +208,10 @@ fn hsv_round_trips_mixed_colors_and_wraps_hue() {
 }
 
 #[test]
-fn color32_conversions_round_half_away_from_zero_and_clamp() {
+fn color32_conversions_round_half_away_from_zero() {
     assert_eq!(
         Color::new(1.0, 0.5, 0.0, 0.2).to_color32(),
         Color32::new(255, 128, 0, 51)
-    );
-    assert_eq!(
-        Color::new(-1.0, 2.0, 0.25, 1.0).to_color32(),
-        Color32::new(0, 255, 64, 255)
     );
     assert_eq!(Color32::new(255, 51, 0, 102).to_color(), Color::new(1.0, 0.2, 0.0, 0.4));
     for byte in [0u8, 1, 127, 128, 200, 255] {
@@ -235,4 +232,21 @@ fn hex_parses_every_length_with_or_without_hash() {
     assert_eq!(Color32::new(255, 128, 0, 64).to_hex(), "#FF800040");
     let color = Color32::new(1, 2, 254, 9);
     assert_eq!(Color32::from_hex(&color.to_hex()), Some(color));
+}
+
+#[test]
+fn a_color_from_foreign_memory_is_checked_again() {
+    let color = Color::new(0.25, 0.5, 0.75, 1.0);
+    assert_eq!(crate::engine::checked_color(&color), Some(color));
+    for bad in [
+        Color { r: 1.5, ..color },
+        Color { g: -0.25, ..color },
+        Color { b: f32::NAN, ..color },
+        Color {
+            a: f32::INFINITY,
+            ..color
+        },
+    ] {
+        assert_eq!(crate::engine::checked_color(&bad), None, "{bad:?}");
+    }
 }

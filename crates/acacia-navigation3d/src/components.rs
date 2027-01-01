@@ -1,11 +1,11 @@
 //! ECS components for navigation: `NavMeshSurface3D` (geometry source),
 //! `NavMeshAgent3D` (path follower), `NavMeshObstacle3D` (dynamic carver).
 
+use acacia_core::Vector3;
 use acacia_ecs::Component;
 use acacia_navigation::agent::{DEFAULT_CARVE_MOVE_THRESHOLD, NavAgentState};
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::NavAreaId;
-use glam::Vec3;
 use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
 
@@ -119,7 +119,7 @@ pub struct NavMeshAgent3D {
     pub(crate) auto_braking: bool,
     // -- Runtime state (managed by the system, not serialized) --
     #[serde(skip)]
-    pub(crate) state: NavAgentState<Vec3>,
+    pub(crate) state: NavAgentState<Vector3>,
     /// Whether the agent is currently on an off-mesh link.
     #[serde(skip)]
     pub(crate) on_off_mesh_link: bool,
@@ -277,7 +277,7 @@ impl NavMeshAgent3D {
     /// next tick) or there was no prior destination. The actual nearest-
     /// navmesh-point projection happens in the agent system; this method only
     /// stores the requested target and resets the cached path.
-    pub fn set_destination(&mut self, target: Vec3) -> bool {
+    pub fn set_destination(&mut self, target: Vector3) -> bool {
         self.state.set_destination(target)
     }
 
@@ -291,7 +291,7 @@ impl NavMeshAgent3D {
     /// Teleport the agent to a new position and clear its current path.
     /// Authored gameplay code that moves the agent's transform directly
     /// should call this so the cached path is invalidated.
-    pub fn warp(&mut self, _position: Vec3) {
+    pub fn warp(&mut self, _position: Vector3) {
         self.state.reset_path();
         let _ = self.state.take_pending_move();
         self.on_off_mesh_link = false;
@@ -301,7 +301,7 @@ impl NavMeshAgent3D {
     /// Move the agent by a relative 3D offset on the next navigation
     /// integration tick without touching its destination or cached path.
     /// Non-finite deltas are ignored.
-    pub fn move_by(&mut self, delta: Vec3) {
+    pub fn move_by(&mut self, delta: Vector3) {
         self.state.move_by(delta);
     }
 
@@ -313,7 +313,7 @@ impl NavMeshAgent3D {
     }
 
     /// Current destination, if any.
-    pub fn destination(&self) -> Option<Vec3> {
+    pub fn destination(&self) -> Option<Vector3> {
         self.state.destination()
     }
 
@@ -335,14 +335,14 @@ impl NavMeshAgent3D {
     }
 
     /// Current velocity (output of steering + avoidance).
-    pub fn velocity(&self) -> Vec3 {
+    pub fn velocity(&self) -> Vector3 {
         self.state.velocity()
     }
 
     /// Path-following steering velocity computed by the agent system BEFORE
     /// RVO avoidance adjustment. Differs from [`Self::velocity`] only when
     /// RVO is active and modified the velocity to avoid collisions.
-    pub fn desired_velocity(&self) -> Vec3 {
+    pub fn desired_velocity(&self) -> Vector3 {
         self.state.desired_velocity()
     }
 

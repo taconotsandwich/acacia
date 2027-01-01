@@ -6,17 +6,17 @@
 //! so re-imports stay byte-stable. Hoisted from acacia-fbx's
 //! `generate_node_asset` and re-parameterized over the IR.
 
+use acacia_core::engine::ToScript;
 use std::collections::HashMap;
 
 use acacia_asset::AssetRegistryError;
-use acacia_core::{AssetId, Color};
+use acacia_core::{AssetId, Color, NodePose3D};
 #[cfg(feature = "lights")]
 use acacia_light3d::luminous_power;
 use acacia_node::{NodeData, NodeDimension, NodeFile, NodeHeader, NodeSettings, TransformData3D, stable_node_uuid};
 use glam::Vec3;
 
 use crate::document::{ModelCamera, ModelDocument, ModelLight, NodeAttachment};
-use acacia_core::NodePose3D;
 
 mod names;
 
@@ -345,8 +345,8 @@ fn add_light_component(components: &mut acacia_binary::Table, light: &ModelLight
 fn stored_light_color(color: [f32; 3]) -> (acacia_binary::Value, f32) {
     let color = Vec3::from(color);
     let scale = color.max_element().max(1.0);
-    let encoded = Color::from_linear((color / scale).extend(1.0));
-    (vec3_value([encoded.r, encoded.g, encoded.b]), scale)
+    let encoded = Color::from_linear((color / scale).extend(1.0).to_script());
+    (vec3_value([encoded.r(), encoded.g(), encoded.b()]), scale)
 }
 
 /// A point or spot light's luminous power in lumens, from its intensity in

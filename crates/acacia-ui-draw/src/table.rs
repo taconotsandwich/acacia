@@ -35,12 +35,7 @@ fn without_borders(style: &ComputedStyle) -> ComputedStyle {
 /// background (CSS 2.1 §17.6.1.1).
 fn hidden_cell(style: &ComputedStyle) -> ComputedStyle {
     ComputedStyle {
-        background_color: acacia_core::Color {
-            r: 0.0,
-            g: 0.0,
-            b: 0.0,
-            a: 0.0,
-        },
+        background_color: acacia_core::Color::new(0.0, 0.0, 0.0, 0.0),
         background_image: Vec::new(),
         box_shadow: Vec::new(),
         ..without_borders(style)
@@ -87,17 +82,17 @@ pub(super) fn table_paint(
             let geometry = layout_tree.table_geometry(node)?;
             Some(TablePaint {
                 style: geometry.collapsed_borders.is_some().then(|| without_borders(style)),
-                layout: Rect {
-                    x: layout.x,
-                    y: layout.y + geometry.grid[1],
-                    width: layout.width,
-                    height: geometry.grid[3],
-                },
+                layout: acacia_core::engine::rect(
+                    layout.x(),
+                    layout.y() + geometry.grid[1],
+                    layout.width(),
+                    geometry.grid[3],
+                ),
                 segments: Vec::new(),
             })
         }
         TableRole::Row | TableRole::RowGroup(_) | TableRole::Column { .. } | TableRole::ColumnGroup { .. } => {
-            effective_border_widths(style, layout.width)
+            effective_border_widths(style, layout.width())
                 .iter()
                 .any(|&width| width > 0.0)
                 .then(|| TablePaint {
@@ -122,8 +117,8 @@ pub(super) fn table_paint(
             let borders = geometry.collapsed_borders.as_ref()?;
             let slot = geometry.cells.iter().find(|slot| slot.node == node)?;
             let origin = [
-                layout.x - geometry.columns[slot.column as usize][0],
-                layout.y - geometry.rows[slot.row as usize][0],
+                layout.x() - geometry.columns[slot.column as usize][0],
+                layout.y() - geometry.rows[slot.row as usize][0],
             ];
             Some(TablePaint {
                 style: Some(without_borders(style)),
@@ -178,7 +173,7 @@ fn cell_segments(
         let color = [colors.top, colors.right, colors.bottom, colors.left][side];
         let styles = &owner.border_style;
         let style = super::border::paint_border_style([styles.top, styles.right, styles.bottom, styles.left][side]);
-        if color.a <= 0.0 || style == UIBorderStyle::None {
+        if color.a() <= 0.0 || style == UIBorderStyle::None {
             return;
         }
         let color = srgb_rgba(color, opacity);

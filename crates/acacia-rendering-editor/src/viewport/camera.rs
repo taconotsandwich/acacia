@@ -46,7 +46,7 @@ $test_visibility const EDITOR_CAMERA_CLEAR_COLOR: [f32; 4] = {
 #[doc(hidden)]
 $test_visibility fn editor_camera_3d_clear_color() -> [f32; 4] {
     let color = acacia_core::Color::from_linear(EDITOR_CAMERA_CLEAR_COLOR.into());
-    [color.r, color.g, color.b, color.a]
+    [color.r(), color.g(), color.b(), color.a()]
 }
 #[doc(hidden)]
 $test_visibility const DEFAULT_EDITOR_CAMERA_YAW: f32 = -2.356_194_5;

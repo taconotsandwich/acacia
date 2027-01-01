@@ -1,6 +1,6 @@
 //! The points a spline passes through and how their tangents shape it.
 
-use glam::{Vec2, Vec3};
+use acacia_core::{Vector2, Vector3};
 use serde::{Deserialize, Serialize};
 
 use crate::path::{Knot, Vector};
@@ -42,9 +42,9 @@ impl SplineTangentMode {
 /// and [`SplineTangentMode::Broken`] points read them.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct SplinePoint2D {
-    pub position: Vec2,
-    pub in_tangent: Vec2,
-    pub out_tangent: Vec2,
+    pub position: Vector2,
+    pub in_tangent: Vector2,
+    pub out_tangent: Vector2,
     pub mode: SplineTangentMode,
 }
 
@@ -54,25 +54,25 @@ pub struct SplinePoint2D {
 /// its tangent at this point, in radians; between two points it blends linearly.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct SplinePoint3D {
-    pub position: Vec3,
-    pub in_tangent: Vec3,
-    pub out_tangent: Vec3,
+    pub position: Vector3,
+    pub in_tangent: Vector3,
+    pub out_tangent: Vector3,
     pub mode: SplineTangentMode,
     pub roll: f32,
 }
 
 impl Knot for SplinePoint2D {
-    type Vector = Vec2;
+    type Vector = Vector2;
 
-    fn position(&self) -> Vec2 {
+    fn position(&self) -> Vector2 {
         self.position
     }
 
-    fn in_tangent(&self) -> Vec2 {
+    fn in_tangent(&self) -> Vector2 {
         self.in_tangent
     }
 
-    fn out_tangent(&self) -> Vec2 {
+    fn out_tangent(&self) -> Vector2 {
         self.out_tangent
     }
 
@@ -84,7 +84,7 @@ impl Knot for SplinePoint2D {
         self.position.is_finite() && self.in_tangent.is_finite() && self.out_tangent.is_finite()
     }
 
-    fn with_tangents(self, mode: SplineTangentMode, in_tangent: Vec2, out_tangent: Vec2) -> Self {
+    fn with_tangents(self, mode: SplineTangentMode, in_tangent: Vector2, out_tangent: Vector2) -> Self {
         Self {
             in_tangent,
             out_tangent,
@@ -97,7 +97,7 @@ impl Knot for SplinePoint2D {
         point
     }
 
-    fn at(position: Vec2) -> Self {
+    fn at(position: Vector2) -> Self {
         Self {
             position,
             ..Self::default()
@@ -106,17 +106,17 @@ impl Knot for SplinePoint2D {
 }
 
 impl Knot for SplinePoint3D {
-    type Vector = Vec3;
+    type Vector = Vector3;
 
-    fn position(&self) -> Vec3 {
+    fn position(&self) -> Vector3 {
         self.position
     }
 
-    fn in_tangent(&self) -> Vec3 {
+    fn in_tangent(&self) -> Vector3 {
         self.in_tangent
     }
 
-    fn out_tangent(&self) -> Vec3 {
+    fn out_tangent(&self) -> Vector3 {
         self.out_tangent
     }
 
@@ -131,7 +131,7 @@ impl Knot for SplinePoint3D {
             && self.roll.is_finite()
     }
 
-    fn with_tangents(self, mode: SplineTangentMode, in_tangent: Vec3, out_tangent: Vec3) -> Self {
+    fn with_tangents(self, mode: SplineTangentMode, in_tangent: Vector3, out_tangent: Vector3) -> Self {
         Self {
             in_tangent,
             out_tangent,
@@ -147,7 +147,7 @@ impl Knot for SplinePoint3D {
         }
     }
 
-    fn at(position: Vec3) -> Self {
+    fn at(position: Vector3) -> Self {
         Self {
             position,
             ..Self::default()
@@ -155,14 +155,14 @@ impl Knot for SplinePoint3D {
     }
 }
 
-impl Vector for Vec2 {
+impl Vector for Vector2 {
     fn dot(self, other: Self) -> f32 {
-        Vec2::dot(self, other)
+        Vector2::dot(self, other)
     }
 }
 
-impl Vector for Vec3 {
+impl Vector for Vector3 {
     fn dot(self, other: Self) -> f32 {
-        Vec3::dot(self, other)
+        Vector3::dot(self, other)
     }
 }

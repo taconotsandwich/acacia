@@ -56,12 +56,12 @@ fn preedit_in_the_game_view_reaches_the_game_session() {
         window_text(&play),
         (
             true,
-            Some(Rect {
-                x: (x + 0.25 * width) * 2.0,
-                y: (y + 0.5 * height) * 2.0,
-                width: 0.0,
-                height: 0.1 * height * 2.0,
-            })
+            Some(Rect::new(
+                (x + 0.25 * width) * 2.0,
+                (y + 0.5 * height) * 2.0,
+                0.0,
+                0.1 * height * 2.0
+            ))
         ),
         "the window composes for the game, its candidates at the game's caret \
          over the frame, in the window's physical pixels"

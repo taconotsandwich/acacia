@@ -210,13 +210,13 @@ impl GraphGesture {
             ),
             Gesture::Canvas(hit) => {
                 if let Some(band) = preview.marquee {
-                    let start = surface_point([band.x, band.y], capture.pan, capture.zoom);
-                    let elements = surface.elements_in_rect(Rect {
-                        x: start[0],
-                        y: start[1],
-                        width: band.width / capture.zoom,
-                        height: band.height / capture.zoom,
-                    });
+                    let start = surface_point([band.x(), band.y()], capture.pan, capture.zoom);
+                    let elements = surface.elements_in_rect(acacia_core::engine::rect(
+                        start[0],
+                        start[1],
+                        band.width() / capture.zoom,
+                        band.height() / capture.zoom,
+                    ));
                     Some(session.graphs_mut().select_graph_elements(elements, capture.additive))
                 } else if !capture.moved {
                     end.canvas_click = true;
@@ -302,12 +302,12 @@ impl GraphGesture {
                 }
             }
             Gesture::Canvas(hit) if hit.kind.is_empty() && capture.moved => {
-                preview.marquee = Some(Rect {
-                    x: capture.start[0].min(capture.cursor[0]),
-                    y: capture.start[1].min(capture.cursor[1]),
-                    width: delta[0].abs(),
-                    height: delta[1].abs(),
-                });
+                preview.marquee = Some(acacia_core::engine::rect(
+                    capture.start[0].min(capture.cursor[0]),
+                    capture.start[1].min(capture.cursor[1]),
+                    delta[0].abs(),
+                    delta[1].abs(),
+                ));
             }
             Gesture::Port {
                 id,

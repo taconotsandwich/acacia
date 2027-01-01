@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use acacia_core::{Aabb3D, GizmoPivotMode, NodePose3D, Rect, TransformSpace};
 use acacia_editor_protocol::viewport::SnapSettings;
 
@@ -32,7 +33,7 @@ impl RenderCoordinator {
         self.views_mut(|views| {
             views
                 .viewport
-                .frame_node_bounds(node_id, bounds.center(), bounds.half_extents())
+                .frame_node_bounds(node_id, bounds.center().to_glam(), bounds.half_extents().to_glam())
         })
     }
 

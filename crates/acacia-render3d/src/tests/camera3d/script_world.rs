@@ -1,10 +1,11 @@
-use acacia_core::AssetId;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{AssetId, Vector2, Vector3};
 use acacia_ecs::Transform3D;
 use acacia_gpu::TexturePool;
 use acacia_render::camera::{CameraRenderType, ExposureMode};
 use acacia_render::{RenderConvergence, ViewHistoryStore, ViewKey, ViewShape, ViewTarget};
 use acacia_script_host::test_harness::ScriptHarness;
-use glam::{Quat, Vec2, Vec3};
+use glam::{Quat, Vec3};
 
 use super::*;
 use crate::exposure::{AutomaticExposure, ExposureSettings};
@@ -59,28 +60,28 @@ fn camera3d_aspect_orthographic_size_renderer_and_screen_math_round_trip() {
     assert!((ortho.orthographic_size() - 8.0).abs() < 1e-6);
 
     let transform = Transform3D::identity()
-        .with_local_position(Vec3::new(3.0, 1.0, -2.0))
-        .with_local_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_4))
+        .with_local_position(Vector3::new(3.0, 1.0, -2.0))
+        .with_local_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_4).to_script())
         .to_world();
-    let target = transform.position() + (transform.rotation() * Vec3::Z) * 10.0 + Vec3::Y * 1.5;
+    let target = (transform.position().to_glam() + (transform.rotation().to_glam() * Vec3::Z) * 10.0) + Vec3::Y * 1.5;
     let screen = persp
-        .world_to_screen_point(&transform, target, 1600.0, 900.0)
+        .world_to_screen_point(&transform, target.to_script(), 1600.0, 900.0)
         .expect("projection succeeds");
     assert!((screen.z - 10.0).abs() < 1e-3);
     let back = persp
         .screen_to_world_point(&transform, screen, 1600.0, 900.0)
         .expect("unprojection succeeds");
-    assert!((back - target).length() < 1e-2);
+    assert!((back.to_glam() - target).length() < 1e-2);
     let ray = persp
-        .screen_point_to_ray(&transform, Vec2::new(screen.x, screen.y), 1600.0, 900.0)
+        .screen_point_to_ray(&transform, Vector2::new(screen.x, screen.y), 1600.0, 900.0)
         .expect("picking ray succeeds");
-    assert!((ray.direction.length() - 1.0).abs() < 1e-5);
+    assert!((ray.direction().length() - 1.0).abs() < 1e-5);
     assert_eq!(
-        persp.world_to_screen_point(&transform, target, 0.0, 900.0),
+        persp.world_to_screen_point(&transform, target.to_script(), 0.0, 900.0),
         Err(Camera3DError::InvalidViewport)
     );
     assert_eq!(
-        persp.screen_point_to_ray(&transform, Vec2::new(f32::NAN, 0.0), 1600.0, 900.0),
+        persp.screen_point_to_ray(&transform, Vector2::new(f32::NAN, 0.0), 1600.0, 900.0),
         Err(Camera3DError::NonFiniteInput)
     );
 }

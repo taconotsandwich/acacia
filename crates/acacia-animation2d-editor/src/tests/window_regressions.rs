@@ -4,6 +4,7 @@
 //! Tool persistence, window close teardown, revision-gated polling, and
 //! subtractive weight painting.
 
+use acacia_core::{Entity, Vector2};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::f32::consts::FRAC_PI_2;
@@ -11,7 +12,6 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use acacia_animation2d::skeleton::{ResolvedAttachment2D, VertexVertices2D};
-use acacia_core::Entity;
 use acacia_ecs::{Transform2D, World, WorldTransform2D};
 use acacia_editor::host::EditorHost;
 use acacia_editor::project::{EditorProjectError, create_unimported_project_asset, import_project_asset};
@@ -689,7 +689,7 @@ fn point7b_typed_node_in_window_drives_strokes_and_ffd_gizmo_when_two_nodes_shar
     let ent_b = world.spawn();
     world.add_component(
         ent_b,
-        Transform2D::identity().with_local_position(Vec2::new(500.0, 300.0)),
+        Transform2D::identity().with_local_position(Vector2::new(500.0, 300.0)),
     );
     world.propagate_transforms_2d();
 

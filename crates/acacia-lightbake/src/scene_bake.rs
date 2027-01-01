@@ -7,6 +7,7 @@
 //! stuck in geometry move out of it where they can, and otherwise take the
 //! light of the probes around them.
 
+use acacia_core::engine::ToGlam;
 mod gather;
 mod lightmap_denoise;
 mod lightmap_raster;
@@ -205,7 +206,7 @@ pub(crate) fn bake_volumes(
             .map(|local| volume.position + volume.rotation * local)
             .collect();
         let cells = Vec3::from_array(volume.volume.probe_counts().map(|n| (n - 1) as f32));
-        let step = (volume.volume.size() / cells).min_element();
+        let step = (volume.volume.size().to_glam() / cells).min_element();
         placed.extend(placement::place_probes(scene, &backend, &grid, step, control)?);
     }
     let positions: Vec<Vec3> = placed.iter().map(|probe| probe.position).collect();

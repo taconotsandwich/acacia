@@ -38,7 +38,7 @@ fn geometry2d_handles_are_generation_checked_and_world_scoped() {
         assert_ne!(handle_a, 0);
 
         let mut proj = FfiZoneProjection2D {
-            point: Vec2::ZERO,
+            point: Vector2::ZERO,
             distance: 0.0,
             inside: 0,
             _pad0: 0,
@@ -54,16 +54,16 @@ fn geometry2d_handles_are_generation_checked_and_world_scoped() {
 
         let mut has_bounds = 0_u8;
         let mut bounds = FfiZoneBounds2D {
-            min: Vec2::ZERO,
-            max: Vec2::ZERO,
+            min: Vector2::ZERO,
+            max: Vector2::ZERO,
         };
         assert_eq!(
             acacia_zone_geometry2d_bounds(handle_a, Out::from(&mut has_bounds), Out::from(&mut bounds)),
             StatusCode::Ok
         );
         assert_eq!(has_bounds, 1);
-        assert_eq!(bounds.min, Vec2::new(10.0, 0.0));
-        assert_eq!(bounds.max, Vec2::new(12.0, 2.0));
+        assert_eq!(bounds.min, Vector2::new(10.0, 0.0));
+        assert_eq!(bounds.max, Vector2::new(12.0, 2.0));
 
         // Non-finite projection point rejected.
         assert_eq!(
@@ -76,7 +76,7 @@ fn geometry2d_handles_are_generation_checked_and_world_scoped() {
     let mut world_b = World::new();
     enter_world(&mut world_b, |_| {
         let mut proj = FfiZoneProjection2D {
-            point: Vec2::ZERO,
+            point: Vector2::ZERO,
             distance: 0.0,
             inside: 0,
             _pad0: 0,
@@ -161,8 +161,8 @@ fn geometry3d_handles_project_bounds_and_reject_stale_or_invalid_inputs() {
         assert_eq!(status, StatusCode::Ok);
         let mut has_bounds = 1_u8;
         let mut bounds = FfiZoneBounds3D {
-            min: Vec3::ONE,
-            max: Vec3::ONE,
+            min: Vector3::ONE,
+            max: Vector3::ONE,
         };
         assert_eq!(
             acacia_zone_geometry3d_bounds(global_handle, Out::from(&mut has_bounds), Out::from(&mut bounds)),
@@ -171,7 +171,7 @@ fn geometry3d_handles_project_bounds_and_reject_stale_or_invalid_inputs() {
         assert_eq!(has_bounds, 0);
 
         let mut proj = FfiZoneProjection3D {
-            point: Vec3::ZERO,
+            point: Vector3::ZERO,
             distance: 1.0,
             inside: 0,
             _pad0: 0,

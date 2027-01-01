@@ -1,12 +1,11 @@
 use acacia_app::RenderLayerMask;
-use acacia_core::{Color, TextureRef};
+use acacia_core::engine::ToGlam;
+use acacia_core::{Color, TextureRef, Vector2, Vector3};
 use acacia_ecs::Component;
-use glam::{Vec2, Vec3};
 
-use crate::engine;
 use crate::error::Light3DError;
-use crate::serde_texture_ref;
 use crate::shadow::ShadowBias;
+use crate::{engine, serde_texture_ref};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum AtmosphereLight {
@@ -36,7 +35,7 @@ pub enum LightBakeMode {
 #[component(enableable)]
 pub struct DirectionalLight3D {
     pub(crate) atmosphere_light: AtmosphereLight,
-    pub(crate) color: Vec3,
+    pub(crate) color: Vector3,
     /// Illuminance in lux.
     pub(crate) intensity: f32,
     pub(crate) use_color_temperature: bool,
@@ -68,14 +67,14 @@ pub struct DirectionalLight3D {
     )]
     pub(crate) cookie: TextureRef,
     /// World-space width and height in metres of one cookie tile.
-    pub(crate) cookie_size: Vec2,
+    pub(crate) cookie_size: Vector2,
 }
 
 impl Default for DirectionalLight3D {
     fn default() -> Self {
         Self {
             atmosphere_light: AtmosphereLight::None,
-            color: Vec3::ONE,
+            color: Vector3::ONE,
             intensity: 100_000.0,
             use_color_temperature: false,
             color_temperature: 6500.0,
@@ -88,7 +87,7 @@ impl Default for DirectionalLight3D {
             bake_mode: LightBakeMode::Mixed,
             volumetric_intensity: 1.0,
             cookie: TextureRef::nil(),
-            cookie_size: Vec2::splat(10.0),
+            cookie_size: Vector2::splat(10.0),
         }
     }
 }
@@ -110,12 +109,11 @@ impl DirectionalLight3D {
 
     /// The color, encoded in sRGB; alpha reads 1.
     pub fn color(&self) -> Color {
-        Color::new(self.color.x, self.color.y, self.color.z, 1.0)
+        acacia_core::engine::color(self.color.x, self.color.y, self.color.z, 1.0)
     }
 
     /// Set the color; its alpha is ignored. Refuses a channel outside 0 to 1.
     pub fn set_color(&mut self, color: Color) -> Result<(), Light3DError> {
-        let color = engine::check_set_directional_light_3d_color(self, color)?;
         engine::apply_set_directional_light_3d_color(self, color);
         Ok(())
     }
@@ -320,18 +318,18 @@ impl DirectionalLight3D {
         self
     }
 
-    pub fn cookie_size(&self) -> Vec2 {
+    pub fn cookie_size(&self) -> Vector2 {
         self.cookie_size
     }
 
     /// Set the cookie tile size in metres. Refuses non-finite or non-positive axes.
-    pub fn set_cookie_size(&mut self, cookie_size: Vec2) -> Result<(), Light3DError> {
-        let cookie_size = engine::check_set_directional_light_3d_cookie_size(self, cookie_size)?;
+    pub fn set_cookie_size(&mut self, cookie_size: Vector2) -> Result<(), Light3DError> {
+        let cookie_size = engine::check_set_directional_light_3d_cookie_size(self, cookie_size.to_glam())?;
         engine::apply_set_directional_light_3d_cookie_size(self, cookie_size);
         Ok(())
     }
 
-    pub fn with_cookie_size(mut self, cookie_size: Vec2) -> Result<Self, Light3DError> {
+    pub fn with_cookie_size(mut self, cookie_size: Vector2) -> Result<Self, Light3DError> {
         self.set_cookie_size(cookie_size)?;
         Ok(self)
     }
@@ -342,7 +340,7 @@ impl DirectionalLight3D {
 #[serde(default)]
 #[component(enableable)]
 pub struct PointLight3D {
-    pub(crate) color: Vec3,
+    pub(crate) color: Vector3,
     /// Luminous power in lumens.
     pub(crate) intensity: f32,
     pub(crate) use_color_temperature: bool,
@@ -390,7 +388,7 @@ pub struct PointLight3D {
 impl Default for PointLight3D {
     fn default() -> Self {
         Self {
-            color: Vec3::ONE,
+            color: Vector3::ONE,
             intensity: 800.0,
             use_color_temperature: false,
             color_temperature: 6500.0,
@@ -412,12 +410,11 @@ impl Default for PointLight3D {
 impl PointLight3D {
     /// The color, encoded in sRGB; alpha reads 1.
     pub fn color(&self) -> Color {
-        Color::new(self.color.x, self.color.y, self.color.z, 1.0)
+        acacia_core::engine::color(self.color.x, self.color.y, self.color.z, 1.0)
     }
 
     /// Set the color; its alpha is ignored. Refuses a channel outside 0 to 1.
     pub fn set_color(&mut self, color: Color) -> Result<(), Light3DError> {
-        let color = engine::check_set_point_light_3d_color(self, color)?;
         engine::apply_set_point_light_3d_color(self, color);
         Ok(())
     }
@@ -671,7 +668,7 @@ impl PointLight3D {
 #[serde(default)]
 #[component(enableable)]
 pub struct SpotLight3D {
-    pub(crate) color: Vec3,
+    pub(crate) color: Vector3,
     /// Luminous power in lumens.
     pub(crate) intensity: f32,
     pub(crate) use_color_temperature: bool,
@@ -720,7 +717,7 @@ pub struct SpotLight3D {
 impl Default for SpotLight3D {
     fn default() -> Self {
         Self {
-            color: Vec3::ONE,
+            color: Vector3::ONE,
             intensity: 800.0,
             use_color_temperature: false,
             color_temperature: 6500.0,

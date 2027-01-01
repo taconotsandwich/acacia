@@ -1,6 +1,6 @@
 //! Seeded CPU value noise and its fractional Brownian motion.
 
-use glam::{Vec2, Vec3};
+use crate::{Vector2, Vector3};
 
 /// Deterministic CPU value noise: an integer-hash lattice of values in
 /// `[-1, 1)`, blended with Perlin's quintic fade, and fractional Brownian
@@ -18,8 +18,8 @@ const MAX_OCTAVES: u32 = 8;
 
 impl Noise {
     /// One octave of 2D value noise at `point`, in `[-1, 1)`.
-    pub fn value_2d(point: Vec2, seed: u32) -> f32 {
-        let floor = Vec2::new(libm::floorf(point.x), libm::floorf(point.y));
+    pub fn value_2d(point: Vector2, seed: u32) -> f32 {
+        let floor = Vector2::new(libm::floorf(point.x), libm::floorf(point.y));
         let [ix, iy] = [floor.x as i32, floor.y as i32];
         let u = fade(point.x - floor.x);
         let v = fade(point.y - floor.y);
@@ -31,8 +31,8 @@ impl Noise {
     }
 
     /// One octave of 3D value noise at `point`, in `[-1, 1)`.
-    pub fn value_3d(point: Vec3, seed: u32) -> f32 {
-        let floor = Vec3::new(libm::floorf(point.x), libm::floorf(point.y), libm::floorf(point.z));
+    pub fn value_3d(point: Vector3, seed: u32) -> f32 {
+        let floor = Vector3::new(libm::floorf(point.x), libm::floorf(point.y), libm::floorf(point.z));
         let [ix, iy, iz] = [floor.x as i32, floor.y as i32, floor.z as i32];
         let [jx, jy, jz] = [ix.wrapping_add(1), iy.wrapping_add(1), iz.wrapping_add(1)];
         let u = fade(point.x - floor.x);
@@ -49,12 +49,12 @@ impl Noise {
     /// twice the frequency and half the amplitude of the last, normalized by
     /// the total amplitude so the sum stays in `[-1, 1)`. `octaves` is clamped
     /// to `1..=8`.
-    pub fn fbm_2d(point: Vec2, octaves: u32, seed: u32) -> f32 {
+    pub fn fbm_2d(point: Vector2, octaves: u32, seed: u32) -> f32 {
         fbm(octaves, |frequency| Self::value_2d(point * frequency, seed))
     }
 
     /// Fractional Brownian motion of 3D value noise, as [`Noise::fbm_2d`].
-    pub fn fbm_3d(point: Vec3, octaves: u32, seed: u32) -> f32 {
+    pub fn fbm_3d(point: Vector3, octaves: u32, seed: u32) -> f32 {
         fbm(octaves, |frequency| Self::value_3d(point * frequency, seed))
     }
 }

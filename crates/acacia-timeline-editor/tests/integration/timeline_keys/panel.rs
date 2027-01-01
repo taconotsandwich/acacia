@@ -2,7 +2,7 @@
 
 use super::super::timeline::{add_clip, project_fixture, scale};
 use super::*;
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_editor::{
     presentation::timeline::TimelineSelection,
     state::{TimelineClipView, TimelinePanelView},
@@ -152,7 +152,7 @@ impl Panel {
         {
             let doc = acacia_ui_mount::engine::document_from_world(&mut self.app.world, self.entity);
             let element = doc.get_element(column).unwrap();
-            element.set_scroll_offset(glam::Vec2::new(0.0, offset)).unwrap();
+            element.set_scroll_offset(Vector2::new(0.0, offset)).unwrap();
         }
         run_until_idle(&mut self.app);
     }

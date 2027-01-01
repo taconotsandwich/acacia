@@ -1,6 +1,7 @@
 //! GPU sprite cull compute-pass setup, non-sprite draw collection, and pass
 //! viewport resolution shared by [`super::feature::AcaciaSpritesFeature`].
 
+use acacia_core::engine::ToGlam;
 use acacia_ecs::world::World;
 use acacia_render::camera_pass_rect;
 use acacia_render::engine::RhiRenderGraph;
@@ -51,12 +52,17 @@ pub(crate) fn build_cull_params(
             let capture = output_is_capture(world);
             let rect = render_viewport_rect_for_output(
                 &camera.camera,
-                camera.transform.position(),
+                camera.transform.position().to_glam(),
                 &screen,
                 &settings,
                 capture,
             );
-            (rect.min(), rect.max(), 1u32, camera.camera.culling_mask)
+            (
+                rect.min().to_glam(),
+                rect.max().to_glam(),
+                1u32,
+                camera.camera.culling_mask,
+            )
         }
         Render2DView::World3D { culling_mask, .. } => (Vec2::ZERO, Vec2::ZERO, 0u32, culling_mask),
     };

@@ -10,14 +10,13 @@
 //! [`MaterialBindingLayouts`] and its [`MaterialOverrides`]; a setter or a
 //! clear writes the `MaterialOverrides`.
 
-use acacia_core::{Color, Entity, TextureRef};
+use acacia_core::{Color, Entity, TextureRef, Vector2, Vector3, Vector4};
 use acacia_render::material::MaterialPropertyKind;
 use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::registry::records::{
     CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_RESOURCE_READ, LayoutClaim,
 };
-use glam::{Vec2, Vec3, Vec4};
 
 use super::{MaterialOverrideError, MaterialOverrides, MaterialPropertyKey};
 use crate::components::{BillboardRenderer, MaterialId, MeshRenderer};
@@ -66,7 +65,7 @@ impl MaterialOverrides {
         ctx: &mut ScriptCtx<'_>,
         renderer: Entity,
         key: MaterialPropertyKey,
-        value: Vec2,
+        value: Vector2,
     ) -> Result<(), MaterialOverrideError> {
         set_uniform(
             ctx,
@@ -82,7 +81,7 @@ impl MaterialOverrides {
         ctx: &mut ScriptCtx<'_>,
         renderer: Entity,
         key: MaterialPropertyKey,
-        value: Vec3,
+        value: Vector3,
     ) -> Result<(), MaterialOverrideError> {
         set_uniform(
             ctx,
@@ -99,7 +98,7 @@ impl MaterialOverrides {
         ctx: &mut ScriptCtx<'_>,
         renderer: Entity,
         key: MaterialPropertyKey,
-        value: Vec4,
+        value: Vector4,
     ) -> Result<(), MaterialOverrideError> {
         set_uniform(
             ctx,
@@ -123,7 +122,7 @@ impl MaterialOverrides {
             renderer,
             key,
             MaterialPropertyKind::Color,
-            float_words(&[value.r, value.g, value.b, value.a]),
+            float_words(&[value.r(), value.g(), value.b(), value.a()]),
         )
     }
 
@@ -194,9 +193,9 @@ impl MaterialOverrides {
         ctx: &ScriptCtx<'_>,
         renderer: Entity,
         key: MaterialPropertyKey,
-    ) -> Result<Option<Vec2>, MaterialOverrideError> {
+    ) -> Result<Option<Vector2>, MaterialOverrideError> {
         get_uniform(ctx, renderer, key, MaterialPropertyKind::Vec2)
-            .map(|words| words.map(|words| Vec2::from_array(word_floats(words))))
+            .map(|words| words.map(|words| Vector2::from_array(word_floats(words))))
     }
 
     /// The vec3 set for `key`, or `None` when the material's own value is drawn.
@@ -204,9 +203,9 @@ impl MaterialOverrides {
         ctx: &ScriptCtx<'_>,
         renderer: Entity,
         key: MaterialPropertyKey,
-    ) -> Result<Option<Vec3>, MaterialOverrideError> {
+    ) -> Result<Option<Vector3>, MaterialOverrideError> {
         get_uniform(ctx, renderer, key, MaterialPropertyKind::Vec3)
-            .map(|words| words.map(|words| Vec3::from_array(word_floats(words))))
+            .map(|words| words.map(|words| Vector3::from_array(word_floats(words))))
     }
 
     /// The vec4 set for `key`, or `None` when the material's own value is drawn.
@@ -214,9 +213,9 @@ impl MaterialOverrides {
         ctx: &ScriptCtx<'_>,
         renderer: Entity,
         key: MaterialPropertyKey,
-    ) -> Result<Option<Vec4>, MaterialOverrideError> {
+    ) -> Result<Option<Vector4>, MaterialOverrideError> {
         get_uniform(ctx, renderer, key, MaterialPropertyKind::Vec4)
-            .map(|words| words.map(|words| Vec4::from_array(word_floats(words))))
+            .map(|words| words.map(|words| Vector4::from_array(word_floats(words))))
     }
 
     /// The color set for `key`, or `None` when the material's own value is drawn.
@@ -228,7 +227,7 @@ impl MaterialOverrides {
         get_uniform(ctx, renderer, key, MaterialPropertyKind::Color).map(|words| {
             words.map(|words| {
                 let [r, g, b, a] = word_floats(words);
-                Color::new(r, g, b, a)
+                acacia_core::engine::color(r, g, b, a)
             })
         })
     }

@@ -2,6 +2,7 @@ use crate::control_path::{ControlId, ControlPathInterner, InputDeviceId};
 use crate::provider::RawInputEvent;
 use crate::raw::RawDeviceState;
 use crate::types::InputValue;
+use acacia_core::Vector2;
 
 const LEFT_STICK: [&str; 6] = [
     "Gamepad/LeftStick",
@@ -32,7 +33,7 @@ pub(crate) fn stick_candidate(
     Some(RawInputEvent {
         device_id: event.device_id,
         control: ControlId(interner.intern(stick)),
-        value: InputValue::Vector2(value),
+        value: InputValue::Vector2(Vector2::from_array(value)),
     })
 }
 
@@ -113,10 +114,9 @@ pub(crate) fn candidate_for_path(
         return None;
     }
     match (target_axis, incoming_axis, &event.value) {
-        (None, Some(_), InputValue::Axis(_)) => {
-            stick_value(incoming, event, previous, interner).map(|(_, value)| InputValue::Vector2(value))
-        }
-        (Some(axis), None, InputValue::Vector2(value)) => Some(InputValue::Axis(value[axis])),
+        (None, Some(_), InputValue::Axis(_)) => stick_value(incoming, event, previous, interner)
+            .map(|(_, value)| InputValue::Vector2(Vector2::from_array(value))),
+        (Some(axis), None, InputValue::Vector2(value)) => Some(InputValue::Axis(value.to_array()[axis])),
         _ => None,
     }
 }

@@ -3,8 +3,8 @@
 //! Particles are not individual ECS entities. Each particle system component
 //! owns a contiguous [`ParticleBuffer<V>`] of its live particles (SoA layout).
 //! There are four concrete components, one per dimension and backend —
-//! `CpuParticleSystem3D` and `GpuParticleSystem3D` (`Vec3`),
-//! `CpuParticleSystem2D` and `GpuParticleSystem2D` (`Vec2`) — so the
+//! `CpuParticleSystem3D` and `GpuParticleSystem3D` (`Vector3`),
+//! `CpuParticleSystem2D` and `GpuParticleSystem2D` (`Vector2`) — so the
 //! public component API stays free of runtime generics (NativeAOT-safe, per
 //! the engine conventions) and each backend carries only what it supports.
 //!

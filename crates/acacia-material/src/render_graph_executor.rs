@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::any::Any;
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
@@ -210,8 +211,8 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
         let Some((camera_bg, camera_pos)) = resolve_camera_bind_group(
             res,
             &camera_ub,
-            invocation.desc.view_matrix(),
-            invocation.desc.projection_matrix(),
+            invocation.desc.view_matrix().to_glam(),
+            invocation.desc.projection_matrix().to_glam(),
         ) else {
             return;
         };
@@ -433,7 +434,8 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
         let Ok(model_layout) = res.bind_groups.get_layout(lit_res.model_bg_layout) else {
             return;
         };
-        let Some(instance_bg) = create_draw_mesh_instance_group(res.gpu, model_layout, desc.transform(), records)
+        let Some(instance_bg) =
+            create_draw_mesh_instance_group(res.gpu, model_layout, desc.transform().to_glam(), records)
         else {
             return;
         };
@@ -648,11 +650,11 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
             && let Some(unlit) = store.get::<UnlitMaterial>(material_id)
         {
             let base = unlit.base_color().to_linear();
-            Color::new(
-                base.x * invocation.tint.r,
-                base.y * invocation.tint.g,
-                base.z * invocation.tint.b,
-                base.w * invocation.tint.a,
+            acacia_core::engine::color(
+                base.x * invocation.tint.r(),
+                base.y * invocation.tint.g(),
+                base.z * invocation.tint.b(),
+                base.w * invocation.tint.a(),
             )
         } else {
             invocation.tint
@@ -665,11 +667,11 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
         };
         let spec = ColorMatrixSpec {
             rows: [
-                [tint.r, 0.0, 0.0, 0.0],
-                [0.0, tint.g, 0.0, 0.0],
-                [0.0, 0.0, tint.b, 0.0],
+                [tint.r(), 0.0, 0.0, 0.0],
+                [0.0, tint.g(), 0.0, 0.0],
+                [0.0, 0.0, tint.b(), 0.0],
             ],
-            alpha_scale: tint.a,
+            alpha_scale: tint.a(),
             saturation: 1.0,
             alpha_mode: ColorMatrixAlphaMode::HdrStraight,
             region: FilterRegion::full(),

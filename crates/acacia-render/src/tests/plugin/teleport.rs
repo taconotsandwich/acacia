@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Vector3;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::{Transform3D, TransformTeleportError, WorldTransform3D};
 
 struct TeleportProbe {
@@ -11,7 +13,7 @@ struct TeleportProbe {
 impl acacia_ecs::Resource for TeleportProbe {}
 
 fn local_at(x: f32) -> Transform3D {
-    Transform3D::identity().with_local_position(glam::Vec3::new(x, 0.0, 0.0))
+    Transform3D::identity().with_local_position(Vector3::new(x, 0.0, 0.0))
 }
 
 fn fixture(child_offset: f32) -> App {
@@ -64,8 +66,8 @@ fn first_teleport_reader(world: &mut acacia_ecs::World) {
         // A refused teleport must not leave a late pose queue that can
         // overwrite an ordinary relative write.
         let mut local = world.get_component_mut::<Transform3D>(parent).unwrap();
-        let position = local.local_position() + glam::Vec3::X;
-        local.set_local_position(position);
+        let position = local.local_position().to_glam() + glam::Vec3::X;
+        local.set_local_position(position.to_script());
     }
 }
 
@@ -140,8 +142,8 @@ fn equal_and_repeated_teleports_keep_the_last_destination_and_later_motion() {
     app.world.teleport_transform_3d(parent, local_at(10.0)).unwrap();
     app.world.teleport_transform_3d(parent, local_at(20.0)).unwrap();
     let mut local = app.world.get_component_mut::<Transform3D>(parent).unwrap();
-    let position = local.local_position() + glam::Vec3::X;
-    local.set_local_position(position);
+    let position = local.local_position().to_glam() + glam::Vec3::X;
+    local.set_local_position(position.to_script());
     app.world.propagate_transforms_3d();
     app.world.begin_transform_motion_frame();
     app.world.begin_transform_motion_frame();

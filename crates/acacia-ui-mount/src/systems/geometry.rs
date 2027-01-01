@@ -19,7 +19,7 @@ pub mod stacking;
 // Computed styles and the public style ABI keep authored sRGB values. Paint
 // instances and sampled images meet in linear RGB at this boundary.
 pub fn linear_rgba(color: Color, opacity: f32) -> [f32; 4] {
-    acacia_ui_paint::srgb_to_linear([color.r, color.g, color.b, color.a * opacity])
+    acacia_ui_paint::srgb_to_linear([color.r(), color.g(), color.b(), color.a() * opacity])
 }
 
 pub fn resolve_lp(lp: &LengthPercentage, reference: f32) -> f32 {

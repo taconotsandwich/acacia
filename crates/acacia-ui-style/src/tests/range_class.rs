@@ -6,7 +6,7 @@ use acacia_core::Color;
 use acacia_text::{TextDecorationLine, TextDecorationStyle, TextDecorationThickness};
 
 const fn rgb(r: f32, g: f32, b: f32) -> Color {
-    Color { r, g, b, a: 1.0 }
+    Color::new(r, g, b, 1.0)
 }
 
 fn resolve(css: &str, class: &str) -> Result<RangeClass, RangeClassError> {

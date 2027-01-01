@@ -6,7 +6,8 @@ use crate::effect::{
 use crate::parameters::ParameterDecl;
 use crate::value::color::ParticleColor;
 use crate::value::{ParticleValue, RandomMode};
-use acacia_core::{AssetId, AssetRef};
+use acacia_core::engine::ToGlam;
+use acacia_core::{AssetId, AssetRef, Quaternion, Vector3};
 use acacia_curve::{Curve, CurveKey};
 use acacia_value::Value;
 
@@ -41,8 +42,8 @@ fn ops_keep_their_authored_order() {
     let effect = ParticleEffect {
         modifiers: vec![
             ModifierDesc::LinearDrag(DragModifier::new(0.5)),
-            ModifierDesc::Gravity(GravityModifier::new(Vec3::NEG_Y)),
-            ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::constant(Vec4::ONE))),
+            ModifierDesc::Gravity(GravityModifier::new(-Vector3::UNIT_Y)),
+            ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::constant(Vector4::ONE))),
         ],
         ..ParticleEffect::default()
     };
@@ -108,7 +109,7 @@ fn a_parent_program_fires_the_events_its_sub_emitters_trigger() {
     ] {
         let mut effect = ParticleEffect {
             modifiers: vec![ModifierDesc::ColorOverLifetime(ColorModifier::new(
-                ParticleColor::constant(Vec4::ONE),
+                ParticleColor::constant(Vector4::ONE),
             ))],
             sub_emitters: vec![SubEmitterDesc::new(event, AssetRef::new(AssetId::new()), 1)],
             ..ParticleEffect::default()
@@ -156,7 +157,7 @@ fn parameters_are_copied_in_declaration_order() {
 fn programs_over_the_kernel_limits_are_refused() {
     let effect = ParticleEffect {
         modifiers: (0..=MAX_OPS)
-            .map(|_| ModifierDesc::Gravity(GravityModifier::new(Vec3::NEG_Y)))
+            .map(|_| ModifierDesc::Gravity(GravityModifier::new(-Vector3::UNIT_Y)))
             .collect(),
         ..ParticleEffect::default()
     };
@@ -206,8 +207,13 @@ fn the_mesh_triangle_count_rides_in_the_shape() {
 #[test]
 fn step_frame_writes_the_emitter_transform() {
     let mut step = GpuStep::default();
-    let rotation = Quat::from_rotation_y(1.0);
-    step_frame(&mut step, Vec3::new(1.0, 2.0, 3.0), rotation, Vec3::X);
+    let rotation = Quaternion::create_from_axis_angle(Vector3::UNIT_Y, 1.0);
+    step_frame(
+        &mut step,
+        Vector3::new(1.0, 2.0, 3.0).to_glam(),
+        rotation.to_glam(),
+        Vector3::UNIT_X.to_glam(),
+    );
     assert_eq!(step.emitter_position, [1.0, 2.0, 3.0, 0.0]);
     assert_eq!(step.emitter_rotation, rotation.to_array());
     assert_eq!(step.emitter_velocity, [1.0, 0.0, 0.0, 0.0]);
@@ -225,7 +231,7 @@ fn only_ordered_sorts_run_on_the_device() {
 fn a_2d_program_is_planar_and_encodes_its_planar_shape() {
     let mut effect = ParticleEffect::default();
     effect.shape = crate::effect::EmitterShapeDesc::Rectangle {
-        half_extents: glam::Vec2::new(2.0, 0.5),
+        half_extents: acacia_core::Vector2::new(2.0, 0.5),
     };
     let role = ProgramRole {
         child: false,

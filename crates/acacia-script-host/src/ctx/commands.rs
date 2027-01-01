@@ -33,12 +33,11 @@
 
 use alloc::boxed::Box;
 
-use acacia_core::{NodePose2D, NodePose3D};
+use acacia_core::{NodePose2D, NodePose3D, Quaternion, Vector2, Vector3};
 use acacia_ecs::{Entity, World};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::script_commands::{self, CoreCommand};
 use acacia_scripting_core::spawn::SpawnOptions;
-use glam::{Quat, Vec2, Vec3};
 
 use super::{INSTANTIATE_GUIDANCE, ScriptCtx};
 
@@ -347,7 +346,13 @@ impl ScriptCtx<'_> {
     /// which refuses a node of another dimension and a teleport after the
     /// render motion snapshot is sealed. A host with no 2D package answers
     /// [`StatusCode::DimensionMismatch`] at once.
-    pub fn teleport_2d(&mut self, node: Entity, position: Vec2, rotation: f32, scale: Vec2) -> Result<(), StatusCode> {
+    pub fn teleport_2d(
+        &mut self,
+        node: Entity,
+        position: Vector2,
+        rotation: f32,
+        scale: Vector2,
+    ) -> Result<(), StatusCode> {
         let seam = *self.seams().commands();
         if !seam.is_deferred() {
             panic!("structural commands require a deferred callback scope");
@@ -364,7 +369,13 @@ impl ScriptCtx<'_> {
     /// which refuses a node of another dimension and a teleport after the
     /// render motion snapshot is sealed. A host with no 3D package answers
     /// [`StatusCode::DimensionMismatch`] at once.
-    pub fn teleport_3d(&mut self, node: Entity, position: Vec3, rotation: Quat, scale: Vec3) -> Result<(), StatusCode> {
+    pub fn teleport_3d(
+        &mut self,
+        node: Entity,
+        position: Vector3,
+        rotation: Quaternion,
+        scale: Vector3,
+    ) -> Result<(), StatusCode> {
         let seam = *self.seams().commands();
         if !seam.is_deferred() {
             panic!("structural commands require a deferred callback scope");

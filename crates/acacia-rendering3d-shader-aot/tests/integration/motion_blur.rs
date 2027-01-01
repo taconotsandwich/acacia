@@ -1,4 +1,5 @@
 use acacia_app::App;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_post::{AcaciaMotionBlurFeature, MotionBlurConfig};
@@ -115,9 +116,9 @@ fn camera_movement_blurs_static_objects() {
         .world
         .get_component_mut::<WorldTransform3D>(view.camera)
         .unwrap() = acacia_ecs::engine::world_transform_3d(
-        current.position() + glam::Vec3::new(8.0, 0.0, 0.0),
-        current.rotation(),
-        current.scale(),
+        current.position().to_glam() + glam::Vec3::new(8.0, 0.0, 0.0),
+        current.rotation().to_glam(),
+        current.scale().to_glam(),
     );
     let moving = view.frame(&gpu);
     let edge = pixel(&moving, 24);

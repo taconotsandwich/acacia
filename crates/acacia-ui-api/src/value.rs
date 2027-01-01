@@ -1,7 +1,7 @@
 //! Runtime UI values, binding writes, collection records/diffs, draw kinds,
 //! and command error codes.
 
-use acacia_core::{AssetId, Color};
+use acacia_core::{AssetId, Color, Vector2, Vector3, Vector4};
 use acacia_value::ValueShape;
 
 use crate::ids::{UIBindingId, UICollectionFieldId};
@@ -185,9 +185,9 @@ pub enum UIValue {
     AssetId(AssetId),
     CollectionKey(UICollectionKey),
     CollectionKeys(Vec<UICollectionKey>),
-    Vec2([f32; 2]),
-    Vec3([f32; 3]),
-    Vec4([f32; 4]),
+    Vec2(Vector2),
+    Vec3(Vector3),
+    Vec4(Vector4),
 }
 
 impl From<bool> for UIValue {

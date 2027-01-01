@@ -95,7 +95,7 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
         .join(
             TweenClip::to(
                 TweenTarget::named("hdr").unwrap(),
-                glam::Vec4::new(4., 6., 8., 1.),
+                acacia_core::Vector4::new(4., 6., 8., 1.),
                 1.,
                 Default::default(),
             )

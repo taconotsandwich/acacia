@@ -5,6 +5,8 @@ use crate::clip_source::LoadedClipSource;
 use crate::pose::PoseBuffer;
 use crate::retarget::RetargetGoalSpace::{ChainRoot, Model};
 use crate::skeleton::SkeletonLod;
+use acacia_core::engine::ToScript;
+use acacia_core::{Quaternion, Vector3};
 use acacia_curve::{Curve, CurveInterpolation};
 use std::sync::Arc;
 
@@ -112,13 +114,20 @@ fn sampled(
         let bend = if bone % 2 == 0 { 0.6 } else { -1.2 };
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
             bone_index: bone,
-            translations: Curve::new(keys(translation, translation), CurveInterpolation::Linear).unwrap(),
-            rotations: Curve::new(
-                keys(Quat::IDENTITY, Quat::from_rotation_z(bend) * Quat::from_rotation_x(0.1)),
+            translations: Curve::new(
+                keys(translation.to_script(), translation.to_script()),
                 CurveInterpolation::Linear,
             )
             .unwrap(),
-            scales: Curve::new(keys(Vec3::ONE, Vec3::ONE), CurveInterpolation::Linear).unwrap(),
+            rotations: Curve::new(
+                keys(
+                    Quaternion::IDENTITY,
+                    (Quat::from_rotation_z(bend) * Quat::from_rotation_x(0.1)).to_script(),
+                ),
+                CurveInterpolation::Linear,
+            )
+            .unwrap(),
+            scales: Curve::new(keys(Vector3::ONE, Vector3::ONE), CurveInterpolation::Linear).unwrap(),
         });
     }
     let loaded = LoadedClipSource::from_assets(

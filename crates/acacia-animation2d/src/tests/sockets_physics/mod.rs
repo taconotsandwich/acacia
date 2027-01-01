@@ -3,13 +3,16 @@
 //! ([`TransformAnimationTarget2D`]), deformed polygon colliders
 //! ([`SkeletonCollider`]), and 2D ragdoll coupling ([`RagdollMapping2D`]).
 
+use acacia_core::engine::ToGlam;
+#[cfg(feature = "physics-2d")]
+use acacia_core::engine::ToScript;
 use std::f32::consts::FRAC_PI_2;
 
 #[cfg(feature = "physics-2d")]
 use acacia_animation_core::LoopMode;
 use acacia_app::App;
 use acacia_binary::{Table, Value};
-use acacia_core::{Asset, AssetId, Color, Entity, NodePose2D};
+use acacia_core::{Asset, AssetId, Color, Entity, NodePose2D, Vector2};
 use acacia_ecs::change_detection::ChangeReader;
 use acacia_ecs::engine::WorldPlacedComponents;
 use acacia_ecs::{Active, Changed, FixedTimestep, FrameExecution, Parent, Transform2D, World, WorldTransform2D};
@@ -61,7 +64,10 @@ pub(super) fn make_two_bone_skeleton_with_attachments() -> (AssetId, Handle<Skel
             name: "hand".into(),
             parent: Some(0),
             length: 8.0,
-            setup: BonePose2D::new(NodePose2D::new(Vec2::new(10.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+            setup: BonePose2D::new(
+                NodePose2D::new(Vector2::new(10.0, 0.0), 0.0, Vector2::ONE),
+                Vector2::ZERO,
+            ),
             inherit: BoneInheritMode::Normal,
             skin_required: false,
         },
@@ -69,7 +75,10 @@ pub(super) fn make_two_bone_skeleton_with_attachments() -> (AssetId, Handle<Skel
             name: "finger".into(),
             parent: Some(1),
             length: 4.0,
-            setup: BonePose2D::new(NodePose2D::new(Vec2::new(5.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+            setup: BonePose2D::new(
+                NodePose2D::new(Vector2::new(5.0, 0.0), 0.0, Vector2::ONE),
+                Vector2::ZERO,
+            ),
             inherit: BoneInheritMode::Normal,
             skin_required: false,
         },
@@ -97,7 +106,7 @@ pub(super) fn make_two_bone_skeleton_with_attachments() -> (AssetId, Handle<Skel
             slot: 0,
             name: "tip_point".into(),
             attachment: Attachment2D::Point(PointAttachment2D {
-                position: Vec2::new(4.0, 2.0),
+                position: Vector2::new(4.0, 2.0),
                 rotation: FRAC_PI_2,
             }),
         },
@@ -106,10 +115,10 @@ pub(super) fn make_two_bone_skeleton_with_attachments() -> (AssetId, Handle<Skel
             name: "box_a".into(),
             attachment: Attachment2D::BoundingBox(BoundingBoxAttachment2D {
                 vertices: VertexVertices2D::Local(vec![
-                    Vec2::new(-1.0, -1.0),
-                    Vec2::new(1.0, -1.0),
-                    Vec2::new(1.0, 1.0),
-                    Vec2::new(-1.0, 1.0),
+                    Vector2::new(-1.0, -1.0),
+                    Vector2::new(1.0, -1.0),
+                    Vector2::new(1.0, 1.0),
+                    Vector2::new(-1.0, 1.0),
                 ]),
             }),
         },
@@ -117,7 +126,11 @@ pub(super) fn make_two_bone_skeleton_with_attachments() -> (AssetId, Handle<Skel
             slot: 1,
             name: "box_b".into(),
             attachment: Attachment2D::BoundingBox(BoundingBoxAttachment2D {
-                vertices: VertexVertices2D::Local(vec![Vec2::new(0.0, 0.0), Vec2::new(6.0, 0.0), Vec2::new(3.0, 4.0)]),
+                vertices: VertexVertices2D::Local(vec![
+                    Vector2::new(0.0, 0.0),
+                    Vector2::new(6.0, 0.0),
+                    Vector2::new(3.0, 4.0),
+                ]),
             }),
         },
     ];
@@ -184,9 +197,9 @@ fn socket_attachment_2d_descriptor_round_trips_and_rejects_non_finite() {
     let authored = SocketAttachment2D::bone("hand")
         .with_source(Some(source))
         .with_slot_name("muzzle")
-        .with_offset_position(Vec2::new(3.5, -1.25))
+        .with_offset_position(Vector2::new(3.5, -1.25))
         .with_offset_rotation(0.75)
-        .with_offset_scale(Vec2::new(2.0, 0.5));
+        .with_offset_scale(Vector2::new(2.0, 0.5));
     world.add_component(holder, authored.clone());
 
     let reg = registry.get_by_name(SocketAttachment2D::COMPONENT_NAME).unwrap();
@@ -220,7 +233,7 @@ fn socket_attachment_2d_tracks_bone_point_slot_chains_and_children_with_n27_guar
     app.world.add_component(anim_a, a);
     app.world.add_component(
         anim_a,
-        Transform2D::identity().with_local_position(Vec2::new(100.0, 50.0)),
+        Transform2D::identity().with_local_position(Vector2::new(100.0, 50.0)),
     );
     app.world.add_component(
         anim_a,
@@ -231,7 +244,7 @@ fn socket_attachment_2d_tracks_bone_point_slot_chains_and_children_with_n27_guar
     app.world.add_component(bone_socket, Parent(anim_a));
     app.world.add_component(
         bone_socket,
-        SocketAttachment2D::bone("hand").with_offset_position(Vec2::new(2.0, 3.0)),
+        SocketAttachment2D::bone("hand").with_offset_position(Vector2::new(2.0, 3.0)),
     );
 
     let point_socket = app.world.spawn();
@@ -239,14 +252,14 @@ fn socket_attachment_2d_tracks_bone_point_slot_chains_and_children_with_n27_guar
         point_socket,
         SocketAttachment2D::point_slot("muzzle")
             .with_source(Some(anim_a))
-            .with_offset_position(Vec2::new(1.0, 0.0)),
+            .with_offset_position(Vector2::new(1.0, 0.0)),
     );
 
     let child_of_socket = app.world.spawn();
     app.world.add_component(child_of_socket, Parent(bone_socket));
     app.world.add_component(
         child_of_socket,
-        Transform2D::identity().with_local_position(Vec2::new(0.0, 5.0)),
+        Transform2D::identity().with_local_position(Vector2::new(0.0, 5.0)),
     );
     app.world.add_component(child_of_socket, WorldTransform2D::identity());
 
@@ -271,17 +284,17 @@ fn socket_attachment_2d_tracks_bone_point_slot_chains_and_children_with_n27_guar
     );
 
     let bone_gt = *app.world.get_component::<WorldTransform2D>(bone_socket).unwrap();
-    assert!((bone_gt.position() - Vec2::new(112.0, 53.0)).length() < 1e-4);
+    assert!((bone_gt.position().to_glam() - Vec2::new(112.0, 53.0)).length() < 1e-4);
 
     let child_gt = *app.world.get_component::<WorldTransform2D>(child_of_socket).unwrap();
-    assert!((child_gt.position() - Vec2::new(112.0, 58.0)).length() < 1e-4);
+    assert!((child_gt.position().to_glam() - Vec2::new(112.0, 58.0)).length() < 1e-4);
 
     let point_gt = *app.world.get_component::<WorldTransform2D>(point_socket).unwrap();
-    assert!((point_gt.position() - Vec2::new(114.0, 53.0)).length() < 1e-4);
+    assert!((point_gt.position().to_glam() - Vec2::new(114.0, 53.0)).length() < 1e-4);
     assert!((point_gt.rotation() - FRAC_PI_2).abs() < 1e-4);
 
     let chained_gt = *app.world.get_component::<WorldTransform2D>(chained_socket).unwrap();
-    assert!((chained_gt.position() - Vec2::new(120.0, 50.0)).length() < 1e-4);
+    assert!((chained_gt.position().to_glam() - Vec2::new(120.0, 50.0)).length() < 1e-4);
 
     let mut reader = ChangeReader::from_cursor(app.world.change_cursor());
     tick_app(&mut app, 0.016, FrameExecution::UpdateOnly);
@@ -361,8 +374,8 @@ fn transform_animation_target_2d_descriptor_and_nearest_controller_binding() {
     tick_app(&mut app, 0.016, FrameExecution::UpdateOnly);
 
     let tf_a = *app.world.get_component::<Transform2D>(target_a).unwrap();
-    assert_eq!(tf_a.local_position(), Vec2::new(20.0, 0.0));
-    assert_eq!(tf_a.local_scale(), Vec2::new(2.0, 2.0));
+    assert_eq!(tf_a.local_position(), Vector2::new(20.0, 0.0));
+    assert_eq!(tf_a.local_scale(), Vector2::new(2.0, 2.0));
     assert_eq!(
         *app.world.get_component::<Transform2D>(target_blocked).unwrap(),
         Transform2D::identity()
@@ -493,7 +506,12 @@ fn skeleton_collider_syncs_deformed_polygon_guards_n27_and_toggles_on_missing_at
             Vec2::new(11.0, 1.0),
             Vec2::new(9.0, 1.0),
         ];
-        assert_eq!(col.shape(), &ColliderShape2D::Polygon { vertices: expected });
+        assert_eq!(
+            col.shape(),
+            &ColliderShape2D::Polygon {
+                vertices: expected.to_script()
+            }
+        );
     }
 
     let mut col_reader = ChangeReader::from_cursor(app.world.change_cursor());
@@ -518,7 +536,11 @@ fn skeleton_collider_syncs_deformed_polygon_guards_n27_and_toggles_on_missing_at
         assert_eq!(
             col.shape(),
             &ColliderShape2D::Polygon {
-                vertices: vec![Vec2::new(10.0, 0.0), Vec2::new(16.0, 0.0), Vec2::new(13.0, 4.0)],
+                vertices: vec![
+                    Vector2::new(10.0, 0.0),
+                    Vector2::new(16.0, 0.0),
+                    Vector2::new(13.0, 4.0)
+                ],
             }
         );
     }
@@ -686,7 +708,11 @@ fn skeleton_collider_clone_created_while_source_collider_is_off_enables_with_pol
     assert_eq!(
         cloned_col.get().shape(),
         &ColliderShape2D::Polygon {
-            vertices: vec![Vec2::new(10.0, 0.0), Vec2::new(16.0, 0.0), Vec2::new(13.0, 4.0)],
+            vertices: vec![
+                Vector2::new(10.0, 0.0),
+                Vector2::new(16.0, 0.0),
+                Vector2::new(13.0, 4.0)
+            ],
         }
     );
     assert!(app.world.query_one::<&Collider2D, Active, ()>(source).is_none());

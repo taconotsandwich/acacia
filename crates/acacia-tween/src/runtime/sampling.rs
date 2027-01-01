@@ -8,7 +8,8 @@ use crate::{
     time::{remainder, sample_cycles},
     value_ops,
 };
-use acacia_core::Color;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Color, Vector4};
 use acacia_ecs::World;
 use acacia_value::Value;
 
@@ -196,7 +197,7 @@ impl Playback {
                             if !lin.is_finite() {
                                 return Err(TweenOutcome::BindingInvalidated);
                             }
-                            Value::Color(Color::from_linear(lin.clamp(glam::Vec4::ZERO, glam::Vec4::ONE)))
+                            Value::Color(Color::from_linear(lin.clamp(Vector4::ZERO, Vector4::ONE)))
                         } else {
                             self.apply_group_offsets(leaf, from.clone(), Some(index))?
                         };
@@ -241,7 +242,7 @@ impl Playback {
                         if !lin.is_finite() {
                             return Err(TweenOutcome::BindingInvalidated);
                         }
-                        Value::Color(Color::from_linear(lin.clamp(glam::Vec4::ZERO, glam::Vec4::ONE)))
+                        Value::Color(Color::from_linear(lin.clamp(Vector4::ZERO, Vector4::ONE)))
                     };
                     visit(index, target, &value)?;
                     continue;
@@ -269,7 +270,7 @@ impl Playback {
                     if !lin.is_finite() {
                         return Err(TweenOutcome::BindingInvalidated);
                     }
-                    value = Value::Color(Color::from_linear(lin.clamp(glam::Vec4::ZERO, glam::Vec4::ONE)));
+                    value = Value::Color(Color::from_linear(lin.clamp(Vector4::ZERO, Vector4::ONE)));
                     visit(index, target, &value)?;
                     continue;
                 }
@@ -288,9 +289,9 @@ impl Playback {
     fn apply_color_group_offsets(
         &self,
         leaf: usize,
-        mut lin: glam::Vec4,
+        mut lin: Vector4,
         through: Option<usize>,
-    ) -> Result<glam::Vec4, TweenOutcome> {
+    ) -> Result<Vector4, TweenOutcome> {
         for offset in &self.nodes[leaf].offsets {
             if self.nodes[offset.group].settings.repeat.mode != TweenCycleMode::Incremental {
                 continue;
@@ -338,13 +339,12 @@ pub(super) fn incremental(value: Value, from: &Value, to: &Value, cycle: u64) ->
         (Value::Vec3(v), Value::Vec3(a), Value::Vec3(b)) => Value::Vec3(v + (*b - *a) * count),
         (Value::Vec4(v), Value::Vec4(a), Value::Vec4(b)) => Value::Vec4(v + (*b - *a) * count),
         (Value::Color(v), Value::Color(a), Value::Color(b)) => {
-            let lin =
-                (v.to_linear() + (b.to_linear() - a.to_linear()) * count).clamp(glam::Vec4::ZERO, glam::Vec4::ONE);
+            let lin = (v.to_linear() + (b.to_linear() - a.to_linear()) * count).clamp(Vector4::ZERO, Vector4::ONE);
             Value::Color(Color::from_linear(lin))
         }
         (Value::Quat(v), Value::Quat(a), Value::Quat(b)) => {
-            let (axis, angle) = (a.inverse() * *b).to_axis_angle();
-            Value::Quat(v * glam::Quat::from_axis_angle(axis, angle * count))
+            let (axis, angle) = (a.inverse() * *b).to_glam().to_axis_angle();
+            Value::Quat(v * glam::Quat::from_axis_angle(axis, angle * count).to_script())
         }
         _ => return None,
     };

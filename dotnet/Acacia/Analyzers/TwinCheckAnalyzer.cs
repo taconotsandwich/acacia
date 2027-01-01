@@ -399,16 +399,6 @@ namespace Acacia.Analyzers
                 );
                 bool hasRecordVariants = recordVariantsByOwner.ContainsKey(csType);
 
-                // Type-only external glam entries pair the math type without enumerating glam's own members.
-                if (
-                    IsMathematicsGlamTwin(csType, rustType)
-                    && rustType.Members.Count == 0
-                    && rustType.Variants.Count == 0
-                )
-                {
-                    continue;
-                }
-
                 MatchTypeMembers(
                     report,
                     compilation,
@@ -523,9 +513,7 @@ namespace Acacia.Analyzers
                         continue;
                     }
 
-                    bool emitMissingTwin =
-                        !string.Equals(rustType.CrateName, "glam", StringComparison.Ordinal)
-                        && !IsUnpairedRustErrorType(rustType);
+                    bool emitMissingTwin = !IsUnpairedRustErrorType(rustType);
                     report.RustMissing(
                         TwinReport.TypeScope,
                         rustType.Kind,
@@ -633,6 +621,14 @@ namespace Acacia.Analyzers
         )
         {
             var twinned = new HashSet<string>(StringComparer.Ordinal);
+            foreach (RustApiCatalog.RustTypeInfo rustType in catalog.TypesByName.Values)
+            {
+                if (HasNumericsTwin(compilation, rustType))
+                {
+                    twinned.Add(rustType.Name);
+                }
+            }
+
             foreach (IAssemblySymbol referencedAssembly in compilation.SourceModule.ReferencedAssemblySymbols)
             {
                 if (!ScriptFacingAssemblies.Contains(referencedAssembly.Name))

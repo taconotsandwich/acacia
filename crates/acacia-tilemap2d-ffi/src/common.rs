@@ -1,4 +1,4 @@
-use acacia_core::{Entity, RectInt};
+use acacia_core::{Entity, RectInt, Vector2Int};
 use std::sync::Arc;
 
 use crate::overlays::overlay_get_tilemap_tile;
@@ -11,7 +11,6 @@ pub(super) use acacia_scripting_core::ffi::access::{read_world as with_world, wi
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use acacia_tilemap::{TileCell2D, Tilemap2D, TilemapBoundsError2D, Tileset2D};
-use glam::IVec2;
 
 const MISSING: &str = "entity has no Tilemap2D";
 
@@ -137,7 +136,7 @@ pub(super) fn cell_from(
     .with_tint(tint))
 }
 
-pub(super) fn observed_tile(e: acacia_core::Entity, tilemap: &Tilemap2D, cell: IVec2) -> TileCell2D {
+pub(super) fn observed_tile(e: acacia_core::Entity, tilemap: &Tilemap2D, cell: Vector2Int) -> TileCell2D {
     if is_deferred()
         && let Some(pending) = overlay_get_tilemap_tile(e, cell.x, cell.y)
     {

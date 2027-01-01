@@ -544,12 +544,12 @@ impl LayoutTree {
 
     pub fn layout(&self, node: taffy::NodeId) -> Rect {
         let layout = self.final_layout(node);
-        Rect {
-            x: layout.location.x,
-            y: layout.location.y,
-            width: layout.size.width,
-            height: layout.size.height,
-        }
+        acacia_core::engine::rect(
+            layout.location.x,
+            layout.location.y,
+            layout.size.width,
+            layout.size.height,
+        )
     }
 
     /// The box a node lays its children out in: its border box less the

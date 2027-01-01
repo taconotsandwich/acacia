@@ -1,3 +1,4 @@
+use acacia_core::Vector2;
 use std::f32::consts::PI;
 use std::fmt::Debug;
 
@@ -20,13 +21,6 @@ fn refuses<C: Clone + PartialEq + Debug>(
 macro_rules! assert_shared_light_rules {
     ($light:ty) => {{
         let start = <$light>::default();
-        for bad in [
-            Color::new(1.1, 0.0, 0.0, 1.0),
-            Color::new(0.0, -0.1, 0.0, 1.0),
-            Color::new(0.0, 0.0, f32::NAN, 1.0),
-        ] {
-            refuses(&start, Light3DError::ColorOutOfRange, |light| light.set_color(bad));
-        }
         for bad in [-0.1, f32::NAN, f32::INFINITY] {
             refuses(&start, Light3DError::IntensityOutOfRange, |light| {
                 light.set_intensity(bad)
@@ -78,7 +72,7 @@ macro_rules! assert_shared_light_rules {
             ..Default::default()
         };
         let mut light = start;
-        light.set_color(Color::new(1.0, 0.5, 0.0, 7.0)).unwrap();
+        light.set_color(Color::new(1.0, 0.5, 0.0, 0.25)).unwrap();
         light.set_intensity(0.0).unwrap();
         light.set_shadow_resolution(1).unwrap();
         light.set_use_color_temperature(true);
@@ -146,7 +140,7 @@ fn a_directional_light_is_at_most_half_a_turn_wide() {
 #[test]
 fn directional_cookie_size_must_be_finite_and_positive() {
     let start = DirectionalLight3D::default();
-    assert_eq!(start.cookie_size(), Vec2::splat(10.0));
+    assert_eq!(start.cookie_size(), Vector2::splat(10.0));
     for bad in [
         Vec2::new(0.0, 10.0),
         Vec2::new(10.0, 0.0),
@@ -155,11 +149,11 @@ fn directional_cookie_size_must_be_finite_and_positive() {
         Vec2::new(5.0, f32::INFINITY),
     ] {
         refuses(&start, Light3DError::CookieSizeOutOfRange, |light| {
-            light.set_cookie_size(bad)
+            light.set_cookie_size(bad.to_script())
         });
     }
-    let light = start.with_cookie_size(Vec2::new(4.0, 8.0)).unwrap();
-    assert_eq!(light.cookie_size(), Vec2::new(4.0, 8.0));
+    let light = start.with_cookie_size(Vector2::new(4.0, 8.0)).unwrap();
+    assert_eq!(light.cookie_size(), Vector2::new(4.0, 8.0));
 }
 
 #[test]
@@ -186,7 +180,7 @@ fn cookie_and_ies_profile_round_trip_in_components_and_serde() {
     ] {
         let dir = DirectionalLight3D::default()
             .with_cookie(input)
-            .with_cookie_size(Vec2::new(2.0, 3.0))
+            .with_cookie_size(Vector2::new(2.0, 3.0))
             .unwrap();
         assert_eq!(dir.cookie(), input);
         let encoded = acacia_binary::to_value(&dir).unwrap();
@@ -197,7 +191,7 @@ fn cookie_and_ies_profile_round_trip_in_components_and_serde() {
         );
         let decoded: DirectionalLight3D = acacia_binary::from_value(encoded).unwrap();
         assert_eq!(decoded.cookie(), expected, "cookie round-trip for {input:?}");
-        assert_eq!(decoded.cookie_size(), Vec2::new(2.0, 3.0));
+        assert_eq!(decoded.cookie_size(), Vector2::new(2.0, 3.0));
     }
 
     // All 5 TextureRefParts kinds on ies_profile (only Asset persists; others omit).
@@ -269,7 +263,7 @@ fn color_temperature_follows_planckian_warm_to_cool_ordering() {
 
     // linear_light_color leaves color unchanged when use_color_temperature is false.
     let tint = Color::new(0.8, 0.5, 0.25, 1.0);
-    let base = tint.to_linear().truncate();
+    let base = tint.to_linear().to_glam().truncate();
     assert_eq!(linear_light_color(tint, false, 2_000.0), base);
     assert_eq!(linear_light_color(tint, true, 2_000.0), base * warm);
 }
@@ -341,7 +335,7 @@ fn a_spot_light_orders_its_cone_angles_within_pi() {
 fn area_lights_need_a_positive_shape() {
     for bad in [Vec2::new(0.0, 1.0), Vec2::new(1.0, f32::NAN), Vec2::INFINITY] {
         refuses(&RectLight::default(), Light3DError::SizeOutOfRange, |light| {
-            light.set_size(bad)
+            light.set_size(bad.to_script())
         });
     }
     for bad in [0.0, -1.0, f32::INFINITY, f32::NAN] {
@@ -349,8 +343,8 @@ fn area_lights_need_a_positive_shape() {
             light.set_radius(bad)
         });
     }
-    let rect = RectLight::default().with_size(Vec2::new(0.5, 2.0)).unwrap();
-    assert_eq!(rect.size(), Vec2::new(0.5, 2.0));
+    let rect = RectLight::default().with_size(Vector2::new(0.5, 2.0)).unwrap();
+    assert_eq!(rect.size(), Vector2::new(0.5, 2.0));
     let disc = DiscLight::default().with_radius(0.25).unwrap();
     assert_eq!(disc.radius(), 0.25);
 }
@@ -359,10 +353,12 @@ fn area_lights_need_a_positive_shape() {
 fn a_reflection_probe_needs_a_finite_positive_volume() {
     let start = ReflectionProbe::default();
     refuses(&start, Light3DError::CenterOutOfRange, |probe| {
-        probe.set_center(Vec3::new(f32::NAN, 0.0, 0.0))
+        probe.set_center(Vector3::new(f32::NAN, 0.0, 0.0))
     });
     for bad in [Vec3::new(1.0, f32::INFINITY, 1.0), Vec3::new(1.0, 1.0, 0.0)] {
-        refuses(&start, Light3DError::SizeOutOfRange, |probe| probe.set_size(bad));
+        refuses(&start, Light3DError::SizeOutOfRange, |probe| {
+            probe.set_size(bad.to_script())
+        });
     }
     for bad in [f32::NAN, 0.0] {
         refuses(&start, Light3DError::RadiusOutOfRange, |probe| probe.set_radius(bad));
@@ -373,13 +369,13 @@ fn a_reflection_probe_needs_a_finite_positive_volume() {
         });
     }
     let probe = start
-        .with_center(Vec3::NEG_ONE)
-        .and_then(|probe| probe.with_size(Vec3::splat(0.5)))
+        .with_center(Vec3::NEG_ONE.to_script())
+        .and_then(|probe| probe.with_size(Vector3::splat(0.5)))
         .and_then(|probe| probe.with_radius(0.75))
         .and_then(|probe| probe.with_blend_distance(0.0))
         .unwrap();
-    assert_eq!(probe.center(), Vec3::NEG_ONE);
-    assert_eq!(probe.size(), Vec3::splat(0.5));
+    assert_eq!(probe.center(), Vec3::NEG_ONE.to_script());
+    assert_eq!(probe.size(), Vector3::splat(0.5));
     assert_eq!(probe.radius(), 0.75);
     assert_eq!(probe.blend_distance(), 0.0);
 }
@@ -406,7 +402,7 @@ fn a_probe_volume_needs_a_positive_box_and_spacing() {
     set_probe_volume_size(&mut volume, Vec3::new(4.0, 2.0, 1.0)).unwrap();
     set_probe_volume_spacing(&mut volume, 0.5).unwrap();
     volume.set_blend_distance(0.0).unwrap();
-    assert_eq!(volume.size(), Vec3::new(4.0, 2.0, 1.0));
+    assert_eq!(volume.size(), Vector3::new(4.0, 2.0, 1.0));
     assert_eq!(volume.spacing(), 0.5);
     assert_eq!(volume.blend_distance(), 0.0);
 }

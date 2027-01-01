@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::{Vector2, Vector3, Vector4};
 /// `<grid-line> [ / <grid-line> ]?`, one grid item's area on one axis.
 pub(crate) fn parse_grid_line<'i>(input: &mut Parser<'i>) -> Result<GridPlacementSpec, ()> {
     let start = parse_grid_line_value(input)?;
@@ -274,8 +275,11 @@ fn parse_material_property_input<'i>(input: &mut Parser<'i>) -> Result<acacia_va
         i.expect_exhausted().map_err(|_| ())?;
         Ok(c)
     }) {
-        return Ok(acacia_value::Value::Color(acacia_core::Color::new(
-            color.r, color.g, color.b, color.a,
+        return Ok(acacia_value::Value::Color(acacia_core::engine::color(
+            color.r(),
+            color.g(),
+            color.b(),
+            color.a(),
         )));
     }
     let first = crate::parser::values::parse_number(input)?;
@@ -288,9 +292,9 @@ fn parse_material_property_input<'i>(input: &mut Parser<'i>) -> Result<acacia_va
     }
     Ok(match nums.as_slice() {
         [x] => acacia_value::Value::from_f32(*x),
-        [x, y] => acacia_value::Value::Vec2(glam::Vec2::new(*x, *y)),
-        [x, y, z] => acacia_value::Value::Vec3(glam::Vec3::new(*x, *y, *z)),
-        [x, y, z, w] => acacia_value::Value::Vec4(glam::Vec4::new(*x, *y, *z, *w)),
+        [x, y] => acacia_value::Value::Vec2(Vector2::new(*x, *y)),
+        [x, y, z] => acacia_value::Value::Vec3(Vector3::new(*x, *y, *z)),
+        [x, y, z, w] => acacia_value::Value::Vec4(Vector4::new(*x, *y, *z, *w)),
         _ => return Err(()),
     })
 }
@@ -318,9 +322,9 @@ fn parse_material_vector_fn<'i>(input: &mut Parser<'i>) -> Result<acacia_value::
         })
         .map_err(|_: ParseError<()>| ())?;
     Ok(match nums.as_slice() {
-        [x, y] => acacia_value::Value::Vec2(glam::Vec2::new(*x, *y)),
-        [x, y, z] => acacia_value::Value::Vec3(glam::Vec3::new(*x, *y, *z)),
-        [x, y, z, w] => acacia_value::Value::Vec4(glam::Vec4::new(*x, *y, *z, *w)),
+        [x, y] => acacia_value::Value::Vec2(Vector2::new(*x, *y)),
+        [x, y, z] => acacia_value::Value::Vec3(Vector3::new(*x, *y, *z)),
+        [x, y, z, w] => acacia_value::Value::Vec4(Vector4::new(*x, *y, *z, *w)),
         _ => return Err(()),
     })
 }

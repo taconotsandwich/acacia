@@ -2,7 +2,8 @@
 //! branches in `propagate_transforms_2d` / `propagate_children_2d` that the
 //! happy-path tests above never reach.
 
-use acacia_core::{ComponentTypeId, Entity};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{ComponentTypeId, Entity, Vector2};
 use glam::Vec2;
 use smallvec::SmallVec;
 
@@ -27,9 +28,9 @@ fn approx_eq(a: f32, b: f32) -> bool {
 
 fn at(position: Vec2) -> Transform2D {
     Transform2D {
-        position,
+        position: position.to_script(),
         rotation: 0.0,
-        scale: Vec2::ONE,
+        scale: Vector2::ONE,
     }
 }
 
@@ -255,7 +256,7 @@ fn child_of_a_transformless_parent_is_a_root() {
             .get_component::<WorldTransform2D>(entity)
             .expect("propagated global transform");
         assert!(
-            global.position.abs_diff_eq(expected, 1e-5),
+            global.position.to_glam().abs_diff_eq(expected, 1e-5),
             "{:?} != {expected:?}",
             global.position
         );
@@ -330,7 +331,7 @@ fn a_moved_node_is_changed_until_propagation_stores_its_world_transform() {
     world.propagate_transforms_2d();
     assert_eq!(changed(&world), [false, false]);
 
-    world.get_component_mut::<Transform2D>(parent).unwrap().position = Vec2::new(20.0, 0.0);
+    world.get_component_mut::<Transform2D>(parent).unwrap().position = Vector2::new(20.0, 0.0);
     assert_eq!(changed(&world), [true, false]);
     world.propagate_transforms_2d();
     assert_eq!(changed(&world), [false, false]);

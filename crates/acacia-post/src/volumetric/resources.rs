@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use acacia_ecs::World;
 use acacia_gpu::api::ShaderArtifactPackage;
 use acacia_render3d::render_camera_3d;
@@ -17,7 +18,7 @@ pub(super) fn active_camera_projection(world: &World) -> (Mat4, f32, f32) {
     render_camera_3d(world)
         .map(|(_, camera, _)| {
             (
-                camera.projection_matrix(),
+                camera.projection_matrix().to_glam(),
                 camera.lens().near_clip,
                 camera.lens().far_clip,
             )
@@ -43,7 +44,7 @@ pub(super) fn froxel_params(world: &World, grid_size: [u32; 3], viewport_size: [
 /// positions to world-space for shadow projection.
 pub(super) fn active_camera_view(world: &World) -> Mat4 {
     render_camera_3d(world)
-        .map(|(_, camera, transform)| camera.view_matrix(&transform))
+        .map(|(_, camera, transform)| camera.view_matrix(&transform).to_glam())
         .unwrap_or(Mat4::IDENTITY)
 }
 

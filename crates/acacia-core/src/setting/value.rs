@@ -1,10 +1,9 @@
 use alloc::string::String;
 
-use glam::{Vec2, Vec3, Vec4};
 use serde::{Deserialize, Serialize};
 
 use super::error::{SettingError, SettingErrorCode};
-use crate::{AssetId, Color};
+use crate::{AssetId, Color, Vector2, Vector3, Vector4};
 
 /// The kind of value a setting field holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,9 +28,9 @@ pub enum SettingValue {
     I32(i32),
     U32(u32),
     F32(f32),
-    Vec2(Vec2),
-    Vec3(Vec3),
-    Vec4(Vec4),
+    Vec2(Vector2),
+    Vec3(Vector3),
+    Vec4(Vector4),
     Color(Color),
     Enum(i32),
     AssetReference(AssetId),
@@ -63,7 +62,10 @@ impl SettingValue {
             Self::Vec2(v) => ([f64::from(v.x), f64::from(v.y), 0.0, 0.0], 2),
             Self::Vec3(v) => ([f64::from(v.x), f64::from(v.y), f64::from(v.z), 0.0], 3),
             Self::Vec4(v) => ([f64::from(v.x), f64::from(v.y), f64::from(v.z), f64::from(v.w)], 4),
-            Self::Color(c) => ([f64::from(c.r), f64::from(c.g), f64::from(c.b), f64::from(c.a)], 4),
+            Self::Color(c) => (
+                [f64::from(c.r()), f64::from(c.g()), f64::from(c.b()), f64::from(c.a())],
+                4,
+            ),
             _ => ([0.0; 4], 0),
         }
     }
@@ -109,8 +111,8 @@ macro_rules! field_conversion {
         }
     )*};
 }
-field_conversion!(bool => Bool, i32 => I32, u32 => U32, f32 => F32, Vec2 => Vec2,
-    Vec3 => Vec3, Vec4 => Vec4, Color => Color, AssetId => AssetReference, String => NameReference);
+field_conversion!(bool => Bool, i32 => I32, u32 => U32, f32 => F32, Vector2 => Vec2,
+    Vector3 => Vec3, Vector4 => Vec4, Color => Color, AssetId => AssetReference, String => NameReference);
 
 /// How a setting moves from the running value toward an override's value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

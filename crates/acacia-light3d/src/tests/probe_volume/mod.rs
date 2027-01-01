@@ -5,7 +5,7 @@ use acacia_node::{NodeComponentRegistry, NodePlugin};
 #[test]
 fn probe_counts_round_the_spacing_and_put_a_probe_on_each_face() {
     let volume = ProbeVolume {
-        size: Vec3::new(10.0, 2.4, 0.1),
+        size: Vector3::new(10.0, 2.4, 0.1),
         spacing: 1.0,
         ..Default::default()
     };
@@ -18,19 +18,19 @@ fn probe_counts_round_the_spacing_and_put_a_probe_on_each_face() {
     assert_eq!(positions[11], Vec3::new(-5.0, 0.0, -0.05));
     assert_eq!(*positions.last().unwrap(), Vec3::new(5.0, 1.2, 0.05));
     let dense = ProbeVolume {
-        size: Vec3::splat(100.0),
+        size: Vector3::splat(100.0),
         spacing: 0.5,
         ..Default::default()
     };
     assert_eq!(dense.probe_counts(), [ProbeVolume::MAX_PROBES_PER_AXIS; 3]);
     let wide = ProbeVolume {
-        size: Vec3::new(1000.0, 1.0, 1.0),
+        size: Vector3::new(1000.0, 1.0, 1.0),
         spacing: 1.0,
         ..Default::default()
     };
     assert_eq!(wide.probe_counts(), [64, 2, 2]);
     let half = ProbeVolume {
-        size: Vec3::new(2.5, 3.5, 1.0),
+        size: Vector3::new(2.5, 3.5, 1.0),
         spacing: 1.0,
         ..Default::default()
     };
@@ -42,11 +42,11 @@ fn probe_volume_validity_rejects_empty_boxes_spacings_and_blends() {
     assert!(ProbeVolume::default().is_valid());
     for invalid in [
         ProbeVolume {
-            size: Vec3::new(1.0, 0.0, 1.0),
+            size: Vector3::new(1.0, 0.0, 1.0),
             ..Default::default()
         },
         ProbeVolume {
-            size: Vec3::splat(f32::INFINITY),
+            size: Vector3::splat(f32::INFINITY),
             ..Default::default()
         },
         ProbeVolume {
@@ -75,7 +75,7 @@ fn probe_volume_round_trips_through_the_scene_descriptor() {
     let target = app.world.spawn();
     let volume = ProbeVolume {
         mode: ProbeVolumeMode::Baked,
-        size: Vec3::new(8.0, 4.0, 6.0),
+        size: Vector3::new(8.0, 4.0, 6.0),
         spacing: 0.5,
         blend_distance: 0.25,
         priority: -3,

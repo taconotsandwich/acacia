@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToGlam;
 use acacia_gpu::api;
 use acacia_light3d::{EnvironmentLighting, IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};
 
@@ -93,7 +94,11 @@ fn check_rgba32_sky_copy(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<WorldTransform3D>(baked[0].entity)
             .unwrap();
-        *global = acacia_ecs::engine::world_transform_3d(Vec3::X * 100.0, global.rotation(), global.scale());
+        *global = acacia_ecs::engine::world_transform_3d(
+            Vec3::X * 100.0,
+            global.rotation().to_glam(),
+            global.scale().to_glam(),
+        );
         assert!(
             center(&mut scene).max_element() < 0.0001,
             "{config}: outside local influence selects black sky layer zero"

@@ -12,6 +12,7 @@
 //! Children of parallax-tagged entities are not auto-offset; compose parallax
 //! layers as flat entities carrying their own `SpriteRenderer`.
 
+use acacia_core::engine::ToGlam;
 use std::collections::HashSet;
 
 use acacia_app::Time;
@@ -235,7 +236,7 @@ fn advance_parallax_phases(world: &mut World) {
     {
         let time = world.get_resource::<Time>();
         let mut step_layer = |entity: Entity, layer: &ParallaxLayer, current: Option<&ParallaxPhase>| {
-            let dt = if layer.autoscroll == Vec2::ZERO {
+            let dt = if layer.autoscroll.to_glam() == Vec2::ZERO {
                 0.0
             } else {
                 time.as_ref()
@@ -261,9 +262,10 @@ fn advance_parallax_phases(world: &mut World) {
                 phase: prev.phase,
                 wrapped_this_frame: false,
             };
+            let (autoscroll, repeat_size) = (layer.autoscroll.to_array(), layer.repeat_size.to_array());
             for a in 0..2 {
-                let vel = f64::from(layer.autoscroll[a]);
-                let p = f64::from(layer.repeat_size[a]);
+                let vel = f64::from(autoscroll[a]);
+                let p = f64::from(repeat_size[a]);
                 if vel != 0.0 {
                     let raw = prev.phase[a] + vel * f64::from(dt);
                     if p > 0.0 {
@@ -321,7 +323,7 @@ fn prepare_parallax_without_camera_2d(world: &mut World) {
 
     let mut visit =
         |entity: Entity, layer: &ParallaxLayer, phase: Option<&ParallaxPhase>, current: Option<&ParallaxOffset>| {
-            if current.is_none() && phase.is_none() && layer.autoscroll == Vec2::ZERO {
+            if current.is_none() && phase.is_none() && layer.autoscroll.to_glam() == Vec2::ZERO {
                 return;
             }
             let phase_vec = phase.map_or(Vec2::ZERO, |p| Vec2::new(p.phase[0] as f32, p.phase[1] as f32));
@@ -399,8 +401,8 @@ fn prepare_parallax_for_camera_2d_inner(world: &mut World, camera: &RenderCamera
     let settings = Render2DSettings::from_world(world);
     let cam_center = camera.transform.position();
     let capture = output_is_capture(world);
-    let viewport = render_viewport_rect_for_output(&camera.camera, cam_center, &screen, &settings, capture);
-    prepare_parallax_at_viewport(world, cam_center, viewport);
+    let viewport = render_viewport_rect_for_output(&camera.camera, cam_center.to_glam(), &screen, &settings, capture);
+    prepare_parallax_at_viewport(world, cam_center.to_glam(), viewport);
 }
 
 pub(crate) fn prepare_parallax_at_viewport(world: &mut World, cam_center: Vec2, viewport: Rect) {
@@ -429,7 +431,7 @@ pub(crate) fn prepare_parallax_at_viewport(world: &mut World, cam_center: Vec2, 
     let mut visit =
         |entity: Entity, layer: &ParallaxLayer, phase: Option<&ParallaxPhase>, current: Option<&ParallaxOffset>| {
             let phase_vals = phase.map_or([0.0, 0.0], |p| p.phase);
-            let desired = if layer.repeat_size == Vec2::ZERO {
+            let desired = if layer.repeat_size.to_glam() == Vec2::ZERO {
                 let offset = Vec2::new(
                     compute_axis_base_offset(cam_center.x, layer.scroll_factor.x, phase_vals[0], 0.0, 0.0),
                     compute_axis_base_offset(cam_center.y, layer.scroll_factor.y, phase_vals[1], 0.0, 0.0),
@@ -442,8 +444,8 @@ pub(crate) fn prepare_parallax_at_viewport(world: &mut World, cam_center: Vec2, 
                     layer,
                     phase_vals,
                     cam_center,
-                    v_min,
-                    v_max,
+                    v_min.to_glam(),
+                    v_max.to_glam(),
                     renderer_registered,
                     transform_registered,
                     &sprite_overrides,
@@ -503,7 +505,7 @@ fn compute_repeating_parallax_offset(
         && let Some(row) = world.query_one::<(&WorldTransform2D, &SpriteRenderer), Active, ()>(entity)
     {
         let (transform, renderer) = row.get();
-        tx_pos = transform.position();
+        tx_pos = transform.position().to_glam();
         let sprite_handle =
             resolve_effective_sprite(sprite_overrides, world, entity).unwrap_or_else(|| renderer.sprite.clone());
         if let Some(sprite) = resolve_sprite_asset(&sprite_handle, asset_server)
@@ -513,25 +515,25 @@ fn compute_repeating_parallax_offset(
                 compose_affine(
                     Vec2::ZERO,
                     transform.rotation(),
-                    transform.scale(),
+                    transform.scale().to_glam(),
                     effective_sprite_size_world(renderer, &sprite),
                 ),
                 effective_pivot(renderer, &sprite),
             );
-            local_min = local_bounds.min();
-            local_max = local_bounds.max();
+            local_min = local_bounds.min().to_glam();
+            local_max = local_bounds.max().to_glam();
             sprite_ready = true;
         }
     } else if transform_registered && let Some(row) = world.query_one::<&WorldTransform2D, Active, ()>(entity) {
-        tx_pos = row.get().position();
+        tx_pos = row.get().position().to_glam();
     }
 
     let mut m = [0.0_f64; 2];
     for a in 0..2 {
-        let p_f32 = layer.repeat_size[a];
+        let p_f32 = layer.repeat_size.to_array()[a];
         if p_f32 > 0.0 {
             let p = f64::from(p_f32);
-            let factor = 1.0_f32 - layer.scroll_factor[a];
+            let factor = 1.0_f32 - layer.scroll_factor.to_array()[a];
             let unwrapped_off = f64::from(cam_center[a]) * f64::from(factor) + phase[a];
             let anchor = f64::from(tx_pos[a]) + unwrapped_off;
             let b_min = anchor + f64::from(local_min[a]);
@@ -567,7 +569,7 @@ fn compute_repeating_parallax_offset(
     let mut raw_first = [0.0_f64; 2];
     let mut raw_count = [1.0_f64; 2];
     for a in 0..2 {
-        let p_f32 = layer.repeat_size[a];
+        let p_f32 = layer.repeat_size.to_array()[a];
         let v_min_a = f64::from(v_min[a]);
         let v_max_a = f64::from(v_max[a]);
         if p_f32 > 0.0 && v_max_a > v_min_a {
@@ -615,7 +617,7 @@ fn compute_repeating_parallax_offset(
     ParallaxOffset {
         offset: base_offset,
         copies: ParallaxCopyRange {
-            period: layer.repeat_size,
+            period: layer.repeat_size.to_glam(),
             first: [fx, fy],
             count: [nx, ny],
         },

@@ -1,16 +1,16 @@
+use acacia_core::{Quaternion, Vector3};
 use acacia_ecs::WorldTransform3D;
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_host::viewport_contract::{Presentation, PublishedSurface};
 use acacia_gpu::TextureStore;
 use acacia_light3d::PointLight3D;
 use acacia_rendering_editor::viewport::{ViewportRenderer, gpu_ready_or_skip};
-use glam::{Quat, Vec3};
 
 fn at_origin() -> WorldTransform3D {
     acacia_ecs::Transform3D::identity()
-        .with_local_position(Vec3::ZERO)
-        .with_local_rotation(Quat::IDENTITY)
-        .with_local_scale(Vec3::ONE)
+        .with_local_position(Vector3::ZERO)
+        .with_local_rotation(Quaternion::IDENTITY)
+        .with_local_scale(Vector3::ONE)
         .to_world()
 }
 

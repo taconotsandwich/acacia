@@ -45,11 +45,6 @@ fn target_reads_and_writes_color_as_rgba_array_and_structured_lists() {
         target.edits.last().unwrap(),
         &json!({"path": "tint3", "value": [1.0, 0.0, 0.5, 0.25]})
     );
-    assert!(
-        target
-            .set("tint3", acacia_core::Color::new(f32::NAN, 0.0, 0.0, 1.0))
-            .is_err()
-    );
 
     let points = vec![glam::Vec3::new(1.0, 2.0, 3.0), glam::Vec3::new(4.0, 5.0, 6.0)];
     target.set("points", points.clone()).unwrap();

@@ -1,4 +1,4 @@
-use glam::Vec4;
+use acacia_core::Vector4;
 
 use crate::compiled::values::EvalContext;
 use crate::compiled::{CompiledBurst, CompiledEffect};
@@ -38,7 +38,7 @@ pub(crate) struct PlanInputs<'a> {
     /// The emitter's 32-bit seed.
     pub seed: u32,
     /// Resolved parameter values.
-    pub parameters: &'a [Vec4],
+    pub parameters: &'a [Vector4],
     /// Seconds simulated this step.
     pub dt: f32,
     /// Distance level-of-detail scale for the rates.
@@ -177,7 +177,7 @@ impl Playback {
 
     /// Draw this play's start delay. Returns whether the effect asks for a
     /// prewarm.
-    pub(crate) fn begin(&mut self, effect: &CompiledEffect, seed: u32, parameters: &[Vec4]) -> bool {
+    pub(crate) fn begin(&mut self, effect: &CompiledEffect, seed: u32, parameters: &[Vector4]) -> bool {
         self.start_pending = false;
         let ctx = EvalContext {
             luts: &effect.luts,

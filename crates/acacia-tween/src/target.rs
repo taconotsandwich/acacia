@@ -1,20 +1,19 @@
 use core::marker::PhantomData;
 use std::sync::Arc;
 
-use acacia_core::{Color, ComponentTypeId, Entity};
+use acacia_core::{Color, ComponentTypeId, Entity, Quaternion, Vector2, Vector3, Vector4};
 use acacia_value::ValueShape;
-use glam::{Quat, Vec2, Vec3, Vec4};
 
 use crate::error::TweenError;
 
-/// The value types a tween animates: `f32`, `Vec2`, `Vec3`, `Vec4`, `Quat` and
+/// The value types a tween animates: `f32`, `Vector2`, `Vector3`, `Vector4`, `Quaternion` and
 /// `Color`.
 pub trait TweenType: crate::engine::TweenTypeSeal + Copy + Send + Sync + 'static {}
 impl TweenType for f32 {}
-impl TweenType for Vec2 {}
-impl TweenType for Vec3 {}
-impl TweenType for Vec4 {}
-impl TweenType for Quat {}
+impl TweenType for Vector2 {}
+impl TweenType for Vector3 {}
+impl TweenType for Vector4 {}
+impl TweenType for Quaternion {}
 impl TweenType for Color {}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -171,17 +170,17 @@ macro_rules! transform_targets {
         }
     };
 }
-transform_targets!(Vec2;
+transform_targets!(Vector2;
     local_position_2d => LocalPosition2D, local_scale_2d => LocalScale2D,
     world_position_2d => WorldPosition2D, world_scale_2d => WorldScale2D);
-transform_targets!(Vec3;
+transform_targets!(Vector3;
     local_position_3d => LocalPosition3D, local_scale_3d => LocalScale3D,
     world_position_3d => WorldPosition3D, world_scale_3d => WorldScale3D);
 transform_targets!(f32; local_rotation_2d => LocalRotation2D, world_rotation_2d => WorldRotation2D);
-transform_targets!(Quat; local_rotation_3d => LocalRotation3D, world_rotation_3d => WorldRotation3D);
+transform_targets!(Quaternion; local_rotation_3d => LocalRotation3D, world_rotation_3d => WorldRotation3D);
 
 impl TweenTarget<f32> {
-    /// One axis of a `Vec2` or `Vec3` target.
+    /// One axis of a `Vector2` or `Vector3` target.
     pub fn axis<T: TweenType>(target: TweenTarget<T>, axis: TweenAxis) -> Result<Self, TweenError> {
         let dimensions = match T::SHAPE {
             ValueShape::Vec2 => 2,

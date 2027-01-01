@@ -1,5 +1,6 @@
 use super::*;
-use acacia_core::Color;
+use acacia_core::engine::ToScript;
+use acacia_core::{Color, Vector3};
 
 use acacia_app::App;
 use acacia_ecs::{Entity, World};
@@ -74,7 +75,7 @@ fn area_maps_serve_secondary_outputs_and_clear_reuse_and_resize_between_frames()
             app.world.add_component(
                 primary,
                 acacia_ecs::Transform3D::identity()
-                    .with_local_position(Vec3::splat(1000.0))
+                    .with_local_position(Vector3::splat(1000.0))
                     .to_world(),
             );
             let lit = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
@@ -162,8 +163,8 @@ fn spawn_light<L: Send + Sync + 'static>(app: &mut App, component: L) -> Entity 
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(FACE + Vec3::new(-8.0, 0.0, 8.0))
-            .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4))
+            .with_local_position((FACE + Vec3::new(-8.0, 0.0, 8.0)).to_script())
+            .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4).to_script())
             .to_world(),
     );
     entity
@@ -319,7 +320,7 @@ fn spawn_offscreen_point(app: &mut App, offset: f32) -> Entity {
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(1000.0 + offset, 1000.0, 1000.0))
+            .with_local_position(Vector3::new(1000.0 + offset, 1000.0, 1000.0))
             .to_world(),
     );
     entity
@@ -337,7 +338,7 @@ fn spawn_offscreen_spot(app: &mut App, offset: f32) -> Entity {
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(1000.0 + offset, 1000.0, 1000.0))
+            .with_local_position(Vector3::new(1000.0 + offset, 1000.0, 1000.0))
             .to_world(),
     );
     entity
@@ -355,8 +356,8 @@ fn spawn_offscreen_rect(app: &mut App, offset: f32) -> Entity {
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(1000.0 + offset, 1000.0, 1000.0))
-            .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4))
+            .with_local_position(Vector3::new(1000.0 + offset, 1000.0, 1000.0))
+            .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4).to_script())
             .to_world(),
     );
     entity

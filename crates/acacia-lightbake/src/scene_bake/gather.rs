@@ -1,5 +1,6 @@
 //! Turn a loaded world into a bake scene and the probe volumes to bake.
 
+use acacia_core::engine::ToGlam;
 use std::collections::HashMap;
 
 use acacia_core::{AssetId, ShadowCastingMode};
@@ -82,8 +83,11 @@ pub(crate) fn gather_scene(world: &World, names: &HashMap<Entity, String>) -> Re
             mesh_indices.to_vec()
         };
         let transform = global(world, entity);
-        let transform =
-            Affine3A::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position());
+        let transform = Affine3A::from_scale_rotation_translation(
+            transform.scale().to_glam(),
+            transform.rotation().to_glam(),
+            transform.position().to_glam(),
+        );
         let shadow_two_sided = material_two_sided || shadow_mode == ShadowCastingMode::TwoSided;
         scene
             .add_mesh_with_shadow_sidedness(&positions, &indices, transform, id, shadow_two_sided)
@@ -118,8 +122,8 @@ pub(crate) fn gather_volumes(
         volumes.push(VolumeToBake {
             node,
             volume,
-            position: transform.position(),
-            rotation: transform.rotation(),
+            position: transform.position().to_glam(),
+            rotation: transform.rotation().to_glam(),
         });
     }
     volumes.sort_by_key(|volume| volume.node);
@@ -145,7 +149,7 @@ pub(crate) fn gather_lights(world: &World) -> GatheredLights {
             &mut lights,
             light.bake_mode(),
             BakeLight::Directional {
-                direction: global(world, entity).rotation() * Vec3::Z,
+                direction: global(world, entity).rotation().to_glam() * Vec3::Z,
                 color: light_color(light.color(), light.use_color_temperature(), light.color_temperature()),
                 illuminance: light.intensity(),
                 angular_diameter: light.angular_diameter(),
@@ -160,7 +164,7 @@ pub(crate) fn gather_lights(world: &World) -> GatheredLights {
             &mut lights,
             light.bake_mode(),
             BakeLight::Point {
-                position: global(world, entity).position(),
+                position: global(world, entity).position().to_glam(),
                 color: light_color(light.color(), light.use_color_temperature(), light.color_temperature()),
                 intensity: luminous_intensity(light.intensity(), -1.0),
                 range: light.range(),
@@ -178,8 +182,8 @@ pub(crate) fn gather_lights(world: &World) -> GatheredLights {
             &mut lights,
             light.bake_mode(),
             BakeLight::Spot {
-                position: transform.position(),
-                direction: transform.rotation() * Vec3::Z,
+                position: transform.position().to_glam(),
+                direction: transform.rotation().to_glam() * Vec3::Z,
                 color: light_color(light.color(), light.use_color_temperature(), light.color_temperature()),
                 intensity: luminous_intensity(light.intensity(), cos_outer),
                 range: light.range(),
@@ -198,9 +202,9 @@ pub(crate) fn gather_lights(world: &World) -> GatheredLights {
             &mut lights,
             light.bake_mode(),
             BakeLight::Rect {
-                center: transform.position(),
-                half_u: transform.rotation() * Vec3::X * (light.size().x * 0.5),
-                half_v: transform.rotation() * Vec3::Y * (light.size().y * 0.5),
+                center: transform.position().to_glam(),
+                half_u: transform.rotation().to_glam() * Vec3::X * (light.size().x * 0.5),
+                half_v: transform.rotation().to_glam() * Vec3::Y * (light.size().y * 0.5),
                 color: light_color(light.color(), light.use_color_temperature(), light.color_temperature()),
                 luminance: light.luminance(),
             },
@@ -215,8 +219,8 @@ pub(crate) fn gather_lights(world: &World) -> GatheredLights {
             &mut lights,
             light.bake_mode(),
             BakeLight::Disc {
-                center: transform.position(),
-                normal: transform.rotation() * Vec3::Z,
+                center: transform.position().to_glam(),
+                normal: transform.rotation().to_glam() * Vec3::Z,
                 radius: light.radius(),
                 color: light_color(light.color(), light.use_color_temperature(), light.color_temperature()),
                 luminance: light.luminance(),
@@ -275,7 +279,7 @@ fn light_color(color: acacia_core::Color, use_color_temperature: bool, color_tem
 
 /// A material's sRGB color as the share of light it reflects.
 fn albedo(color: acacia_core::Color) -> Vec3 {
-    let light = color.to_linear().truncate();
+    let light = color.to_linear().to_glam().truncate();
     if light.is_finite() {
         light.clamp(Vec3::ZERO, Vec3::ONE)
     } else {

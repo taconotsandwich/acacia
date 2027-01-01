@@ -3,6 +3,7 @@ use crate::conversions::IntoFfi;
 use acacia_audio_device::Audio;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_audio_spatial::spatial::listeners::AudioListenerSelection;
+use acacia_core::engine::ToScript;
 use acacia_ecs::world::World;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -24,7 +25,7 @@ fn listener_ffi_preserves_slots_on_invalid_input_and_backpressure() {
     let mut world = World::new();
     world.insert_resource(AudioState::new(tx, &acacia_audio_mixer::config::AudioMixerSettings::default()).into_audio());
     let input = IntoFfi::into_ffi(AudioListener {
-        position: glam::Vec3::X * 7.0,
+        position: (glam::Vec3::X * 7.0).to_script(),
         weight: 0.25,
         ..Default::default()
     });

@@ -1,5 +1,6 @@
 #![cfg(not(target_arch = "wasm32"))]
 
+use acacia_core::engine::ToGlam;
 use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
 
 use std::path::{Path, PathBuf};

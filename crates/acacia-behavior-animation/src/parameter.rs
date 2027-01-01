@@ -1,6 +1,7 @@
 //! The pose parameter tasks: set a bool, int, float or vector parameter on
 //! an `Animator3D`, for good or while the task runs, and fire a trigger.
 
+use acacia_core::engine::ToScript;
 use std::sync::Arc;
 
 use acacia_animation_core::{AnimationParameterKind, AnimationParameterName};
@@ -169,7 +170,7 @@ impl PoseValue {
             Self::Bool(value) => Value::Bool(value),
             Self::Int(value) => Value::Int(i64::from(value)),
             Self::Float(value) => Value::from_f32(value),
-            Self::Vector3(value) => Value::Vec3(value),
+            Self::Vector3(value) => Value::Vec3(value.to_script()),
         }
     }
 }

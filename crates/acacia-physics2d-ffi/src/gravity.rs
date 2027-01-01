@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_physics2d::engine::{apply_set_gravity_2d, apply_set_settings_gravity_2d, gravity_2d};
@@ -12,14 +12,13 @@ use acacia_scripting_core::script_commands::{
     is_deferred, overlay_read_value, overlay_update_value, push_world_command,
 };
 use acacia_scripting_core::{FfiVec2, StatusCode, report};
-use glam::Vec2;
 
 /// Overlay entry under [`Entity::PLACEHOLDER`] for the gravity a script set
 /// during a deferred dispatch.
 const GRAVITY_OVERLAY_KEY: &str = "acacia.physics2d.gravity";
 
 /// Gravity a script set, by physics world.
-type WrittenGravity = HashMap<WorldId2D, Vec2>;
+type WrittenGravity = HashMap<WorldId2D, Vector2>;
 
 /// Read the current gravity vector for `world_id`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -39,7 +38,7 @@ pub extern "C" fn acacia_physics2d_get_gravity(world_id: u32, out_gravity: Out<'
     })
 }
 
-fn gravity(id: WorldId2D) -> Result<Vec2, StatusCode> {
+fn gravity(id: WorldId2D) -> Result<Vector2, StatusCode> {
     if is_deferred()
         && let Some(Some(gravity)) =
             overlay_read_value(Entity::PLACEHOLDER, GRAVITY_OVERLAY_KEY, |written: &WrittenGravity| {
@@ -66,7 +65,7 @@ fn gravity(id: WorldId2D) -> Result<Vec2, StatusCode> {
 pub extern "C" fn acacia_physics2d_set_gravity(world_id: u32, gravity: In<'_, FfiVec2>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let gravity = match required(gravity) {
-            Ok(gravity) => require_finite_vec2(Vec2::from(*gravity), "2D gravity"),
+            Ok(gravity) => require_finite_vec2(Vector2::from(*gravity), "2D gravity"),
             Err(err) => return report("gravity", err),
         };
         match gravity.and_then(|gravity| write_gravity(WorldId2D(world_id), gravity)) {
@@ -76,7 +75,7 @@ pub extern "C" fn acacia_physics2d_set_gravity(world_id: u32, gravity: In<'_, Ff
     })
 }
 
-fn write_gravity(id: WorldId2D, gravity: Vec2) -> Result<(), StatusCode> {
+fn write_gravity(id: WorldId2D, gravity: Vector2) -> Result<(), StatusCode> {
     with_world_status(|world| match world.get_resource::<PhysicsWorlds2D>() {
         Some(_) => Ok(()),
         None => {
@@ -101,7 +100,7 @@ fn write_gravity(id: WorldId2D, gravity: Vec2) -> Result<(), StatusCode> {
     })
 }
 
-fn apply_gravity(world: &mut World, id: WorldId2D, gravity: Vec2) {
+fn apply_gravity(world: &mut World, id: WorldId2D, gravity: Vector2) {
     if let Some(mut settings) = world.get_resource_mut::<PhysicsSettings2D>() {
         apply_set_settings_gravity_2d(&mut settings, id, gravity);
     }

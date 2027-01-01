@@ -49,6 +49,8 @@
 //! }
 //! ```
 
+#[cfg(feature = "render-3d")]
+use acacia_core::engine::ToScript;
 use glam::{UVec2, Vec2, Vec3};
 
 use crate::authoring::brush::BrushFalloff;
@@ -91,7 +93,11 @@ pub trait GizmoSink {
 #[cfg(feature = "render-3d")]
 impl GizmoSink for acacia_gizmos::Gizmos3D {
     fn line(&mut self, p0: Vec3, p1: Vec3, color: [f32; 4]) {
-        self.line(p0, p1, acacia_core::Color::new(color[0], color[1], color[2], color[3]));
+        self.line(
+            p0.to_script(),
+            p1.to_script(),
+            acacia_core::engine::color(color[0], color[1], color[2], color[3]),
+        );
     }
 }
 

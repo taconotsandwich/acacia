@@ -1,7 +1,6 @@
+use acacia_core::{Aabb3D, AlphaMode, Vector3};
 use std::path::Path;
 
-use acacia_core::Aabb3D;
-use acacia_core::AlphaMode;
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{EnvironmentLighting, LightmapData, ProbeVolumeSample};
@@ -325,7 +324,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
                 runtime_mesh: None,
                 material: renderer.material(),
                 range: InstanceRange { first: 1, count: 2 },
-                bounds: Aabb3D::new(Vec3::new(-1.35, -2.0, -1.0), Vec3::new(1.35, 2.0, 0.0)),
+                bounds: Aabb3D::new(Vector3::new(-1.35, -2.0, -1.0), Vector3::new(1.35, 2.0, 0.0)),
                 shadow_casting_mode: acacia_core::ShadowCastingMode::Off,
                 sort_layer: Default::default(),
                 sort_order: Default::default(),

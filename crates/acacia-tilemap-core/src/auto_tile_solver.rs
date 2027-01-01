@@ -1,7 +1,7 @@
 //! Dimension-neutral auto-tile matching, scoring, and deterministic weighted
 //! candidate selection shared by `acacia-tilemap` (2D) and `acacia-tilemap3d` (3D).
 
-use acacia_core::Random;
+use acacia_core::SeededRandom;
 
 use crate::auto_tile::{
     AutoTile, AutoTileError, AutoTileMode, AutoTileSet, PEERING_SLOTS_4_SIDED, PEERING_SLOTS_HEX, is_slot_active,
@@ -244,7 +244,7 @@ pub fn pick_candidate<'a, T: Copy>(
     }
     let total_weight: f64 = tied.iter().map(|cand| f64::from(cand.weight)).sum();
     let seed = auto_tile_cell_seed(map_seed, set, cell);
-    let draw = f64::from(Random::new(seed).value()) * total_weight;
+    let draw = f64::from(SeededRandom::new(seed).value()) * total_weight;
     let mut acc = 0.0_f64;
     for cand in &tied {
         acc += f64::from(cand.weight);
@@ -255,9 +255,9 @@ pub fn pick_candidate<'a, T: Copy>(
     tied.last().copied()
 }
 
-/// Deterministic cell seed mixed through `acacia_core::Random` (SplitMix64).
+/// Deterministic cell seed mixed through `acacia_core::SeededRandom` (SplitMix64).
 pub fn auto_tile_cell_seed(map_seed: u64, set: u32, cell: [i32; 3]) -> u64 {
-    let mut rng = Random::new(map_seed ^ 0x9E37_79B9_7F4A_7C15);
+    let mut rng = SeededRandom::new(map_seed ^ 0x9E37_79B9_7F4A_7C15);
     for value in [
         u64::from(set),
         u64::from(cell[0] as u32),

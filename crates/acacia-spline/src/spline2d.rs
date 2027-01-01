@@ -2,8 +2,8 @@
 
 use alloc::vec::Vec;
 
+use acacia_core::Vector2;
 use acacia_curve::engine::CubicSegment;
-use glam::Vec2;
 
 use crate::error::SplineError;
 use crate::path::{Knot, MAX_SPLINE_POINTS, Path, direction, locate};
@@ -25,7 +25,7 @@ pub struct Spline2D {
 pub struct SplineNearest2D {
     /// Where it is along the spline, as a fraction.
     pub fraction: f32,
-    pub position: Vec2,
+    pub position: Vector2,
     /// How far it is from the position asked about.
     pub distance: f32,
 }
@@ -66,12 +66,12 @@ impl Spline2D {
 
     /// The position at `fraction`. A spline without a segment holds its one point, or the
     /// origin.
-    pub fn position_at(&self, fraction: f32) -> Vec2 {
+    pub fn position_at(&self, fraction: f32) -> Vector2 {
         self.position(locate(self.points.len(), self.closed, fraction))
     }
 
     /// The unit direction of travel at `fraction`, zero where the spline does not move.
-    pub fn tangent_at(&self, fraction: f32) -> Vec2 {
+    pub fn tangent_at(&self, fraction: f32) -> Vector2 {
         self.tangent(locate(self.points.len(), self.closed, fraction))
     }
 
@@ -81,12 +81,12 @@ impl Spline2D {
     }
 
     /// The position `distance` along the curve.
-    pub fn position_at_distance(&self, distance: f32) -> Vec2 {
+    pub fn position_at_distance(&self, distance: f32) -> Vector2 {
         self.position(self.path().locate_distance(distance))
     }
 
     /// The unit direction of travel `distance` along the curve.
-    pub fn tangent_at_distance(&self, distance: f32) -> Vec2 {
+    pub fn tangent_at_distance(&self, distance: f32) -> Vector2 {
         self.tangent(self.path().locate_distance(distance))
     }
 
@@ -96,7 +96,7 @@ impl Spline2D {
     }
 
     /// The nearest place on the curve to `position`, or `None` without a segment.
-    pub fn closest_point(&self, position: Vec2) -> Option<SplineNearest2D> {
+    pub fn closest_point(&self, position: Vector2) -> Option<SplineNearest2D> {
         let path = self.path();
         path.nearest(position).map(|nearest| SplineNearest2D {
             fraction: path.fraction(nearest.segment, nearest.u),
@@ -121,7 +121,7 @@ impl Spline2D {
     }
 
     /// The Bezier segment `segment` runs along, or `None` past the segments.
-    pub(crate) fn segment_internal(&self, segment: usize) -> Option<CubicSegment<Vec2>> {
+    pub(crate) fn segment_internal(&self, segment: usize) -> Option<CubicSegment<Vector2>> {
         (segment < self.segment_count()).then(|| self.path().segment(segment))
     }
 
@@ -129,15 +129,17 @@ impl Spline2D {
         Path::new(&self.points, self.closed)
     }
 
-    fn position(&self, at: Option<(usize, f32)>) -> Vec2 {
+    fn position(&self, at: Option<(usize, f32)>) -> Vector2 {
         match at {
             Some((segment, u)) => self.path().segment(segment).value(u),
-            None => self.points.first().map_or(Vec2::ZERO, |point| point.position),
+            None => self.points.first().map_or(Vector2::ZERO, |point| point.position),
         }
     }
 
-    fn tangent(&self, at: Option<(usize, f32)>) -> Vec2 {
-        at.map_or(Vec2::ZERO, |(segment, u)| direction(&self.path().segment(segment), u))
+    fn tangent(&self, at: Option<(usize, f32)>) -> Vector2 {
+        at.map_or(Vector2::ZERO, |(segment, u)| {
+            direction(&self.path().segment(segment), u)
+        })
     }
 }
 
@@ -153,8 +155,8 @@ impl Spline2D {
     }
 }
 
-fn angle(direction: Vec2) -> f32 {
-    if direction == Vec2::ZERO {
+fn angle(direction: Vector2) -> f32 {
+    if direction == Vector2::ZERO {
         0.0
     } else {
         libm::atan2f(direction.y, direction.x)

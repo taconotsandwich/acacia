@@ -3,8 +3,8 @@
 //! `Default`-rendered defaults baked into the manifest.
 
 use acacia_binary::{Table, Value, binary_value::encode_table};
+use acacia_core::Vector3;
 use acacia_script_manifest::{FieldContainer, FieldKind};
-use glam::Vec3;
 
 use super::{Collector, Holder, Mover, derived, id_of, load};
 
@@ -145,7 +145,7 @@ fn the_derive_deserializes_authored_lists() {
     assert!(status.is_ok());
     assert_eq!(c.weights, [1.5, 2.0]);
     assert_eq!(c.tags, ["alpha", "beta"]);
-    assert_eq!(c.waypoints, [Vec3::new(1.0, 2.0, 3.0)]);
+    assert_eq!(c.waypoints, [Vector3::new(1.0, 2.0, 3.0)]);
     assert_eq!(c.targets.len(), 1);
     assert_eq!(c.targets[0].value().to_string(), id);
     // The scalar alongside the lists was not authored, so it stays at Default.

@@ -14,7 +14,7 @@ fn circle(radius: f32) -> Collider2D {
     Collider2D::default().with_shape(ColliderShape2D::Circle { radius })
 }
 
-fn polygon(vertices: Vec<Vec2>) -> Collider2D {
+fn polygon(vertices: Vec<Vector2>) -> Collider2D {
     Collider2D::default().with_shape(ColliderShape2D::Polygon { vertices })
 }
 

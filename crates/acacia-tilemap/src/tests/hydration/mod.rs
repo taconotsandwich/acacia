@@ -1,15 +1,13 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::AssetId;
-use acacia_core::RectInt;
+use acacia_core::{AssetId, RectInt, Vector2Int};
 use acacia_ecs::World;
 use acacia_loader::Handle;
-use glam::IVec2;
 
 use crate::{tile_data::TileCell2D, tileset::Tileset2D};
 
 fn rect(x: i32, y: i32, w: i32, h: i32) -> RectInt {
-    RectInt::new(IVec2::new(x, y), IVec2::new(w, h))
+    RectInt::new(Vector2Int::new(x, y), Vector2Int::new(w, h))
 }
 
 fn tile_data(bounds: RectInt, tiles: Vec<TileCell2D>) -> TileData2D {
@@ -53,7 +51,7 @@ fn hydration_applies_the_bounds_and_cells_of_the_tile_data() {
     let m = world.get_component::<Tilemap2D>(entity).unwrap();
     assert_eq!(m.cell_bounds(), rect(-1, 2, 2, 2));
     assert_eq!(m.tiles(), tiles);
-    assert_eq!(m.get_tile(IVec2::new(0, 3)), TileCell2D::new(3));
+    assert_eq!(m.get_tile(Vector2Int::new(0, 3)), TileCell2D::new(3));
     assert!(world.get_component::<TilemapHydrationState>(entity).is_some());
 }
 
@@ -102,7 +100,7 @@ fn a_tilemap_without_tile_data_keeps_its_cells() {
     let mut world = World::new();
     register_components(&mut world);
     let mut built = unhydrated_tilemap(Handle::<TileData2D>::new(AssetId::NIL));
-    built.set_tile(IVec2::new(4, 4), TileCell2D::new(2)).unwrap();
+    built.set_tile(Vector2Int::new(4, 4), TileCell2D::new(2)).unwrap();
     let entity = world.spawn();
     world.add_component(entity, built);
 
@@ -110,7 +108,7 @@ fn a_tilemap_without_tile_data_keeps_its_cells() {
 
     let m = world.get_component::<Tilemap2D>(entity).unwrap();
     assert_eq!(m.cell_bounds(), rect(4, 4, 1, 1));
-    assert_eq!(m.get_tile(IVec2::new(4, 4)), TileCell2D::new(2));
+    assert_eq!(m.get_tile(Vector2Int::new(4, 4)), TileCell2D::new(2));
 }
 
 #[test]
@@ -140,16 +138,16 @@ fn hydrated_marker_keeps_later_edits_and_growth() {
 
     hydrate_tilemap_2d_tiles_system(&mut world);
     let mut edited = world.get_component::<Tilemap2D>(entity).unwrap().clone();
-    edited.set_tile(IVec2::new(0, 0), TileCell2D::EMPTY).unwrap();
-    edited.set_tile(IVec2::new(3, 0), TileCell2D::new(9)).unwrap();
+    edited.set_tile(Vector2Int::new(0, 0), TileCell2D::EMPTY).unwrap();
+    edited.set_tile(Vector2Int::new(3, 0), TileCell2D::new(9)).unwrap();
     world.add_component(entity, edited);
 
     hydrate_tilemap_2d_tiles_system(&mut world);
 
     let m = world.get_component::<Tilemap2D>(entity).unwrap();
     assert_eq!(m.cell_bounds(), rect(0, 0, 4, 2));
-    assert_eq!(m.get_tile(IVec2::new(0, 0)), TileCell2D::EMPTY);
-    assert_eq!(m.get_tile(IVec2::new(3, 0)), TileCell2D::new(9));
+    assert_eq!(m.get_tile(Vector2Int::new(0, 0)), TileCell2D::EMPTY);
+    assert_eq!(m.get_tile(Vector2Int::new(3, 0)), TileCell2D::new(9));
 }
 
 #[test]

@@ -1,16 +1,16 @@
-use acacia_core::{AssetId, AssetRef};
+use acacia_core::{AssetId, AssetRef, SettingOverride, Vector3};
 use acacia_curve::Curve;
 use acacia_ecs::{Entity, World, WorldTransform3D};
 use acacia_loader::Handle;
 use glam::{Quat, Vec3};
 
-use crate::Zones;
 use crate::engine::{
     encode_zone_profile, evaluate_zones_2d, evaluate_zones_3d, insert_zone_override, install_zones, prepare_zones,
     query_zones_2d, query_zones_3d,
 };
-use crate::{Zone3D, ZoneHit, ZoneLayerMask, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneType};
-use acacia_core::SettingOverride;
+use crate::{
+    Zone3D, ZoneHit, ZoneLayerMask, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneType, Zones,
+};
 
 mod asset;
 mod budget;
@@ -28,7 +28,7 @@ struct Fog {
     #[zone_field(blend = Lerp)]
     density: SettingOverride<f32>,
     #[zone_field(blend = Lerp)]
-    color: SettingOverride<Vec3>,
+    color: SettingOverride<Vector3>,
     #[zone_field(blend = Step)]
     enabled: SettingOverride<bool>,
 }
@@ -45,7 +45,7 @@ struct Wind {
 fn base() -> Fog {
     Fog {
         density: SettingOverride::inherit(0.0),
-        color: SettingOverride::inherit(Vec3::ZERO),
+        color: SettingOverride::inherit(Vector3::ZERO),
         enabled: SettingOverride::inherit(false),
     }
 }
@@ -54,7 +54,7 @@ fn base() -> Fog {
 fn fog(density: f32) -> Fog {
     Fog {
         density: SettingOverride::set(density),
-        color: SettingOverride::set(Vec3::splat(density)),
+        color: SettingOverride::set(Vector3::splat(density)),
         enabled: SettingOverride::set(true),
     }
 }

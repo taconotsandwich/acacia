@@ -8,6 +8,7 @@
 //! range to populate the 1D shadow map.
 
 use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, glam_slice};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, Resource};
@@ -226,7 +227,7 @@ fn collect_world_edges_from_shape(transform: &WorldTransform2D, shape: &[Vec2], 
     if n < 2 {
         return;
     }
-    let affine = transform.affine();
+    let affine = transform.to_matrix().to_glam();
     for i in 0..n {
         let local_a = shape[i];
         let local_b = shape[(i + 1) % n];
@@ -237,7 +238,7 @@ fn collect_world_edges_from_shape(transform: &WorldTransform2D, shape: &[Vec2], 
 }
 
 fn collect_world_edges(transform: &WorldTransform2D, caster: &ShadowCaster, out: &mut Vec<ShadowCasterEdge>) {
-    collect_world_edges_from_shape(transform, &caster.shape, out);
+    collect_world_edges_from_shape(transform, glam_slice(&caster.shape), out);
 }
 
 /// Returns `true` when an edge could potentially shadow a circle.
@@ -310,13 +311,23 @@ pub fn prepare_shadow_frame(
         if !light.casts_shadows {
             continue;
         }
-        candidates.push((entity, ShadowLightKind::Point, transform.position(), light.radius));
+        candidates.push((
+            entity,
+            ShadowLightKind::Point,
+            transform.position().to_glam(),
+            light.radius,
+        ));
     }
     for (entity, transform, light) in spot_lights.iter() {
         if !light.casts_shadows {
             continue;
         }
-        candidates.push((entity, ShadowLightKind::Spot, transform.position(), light.radius));
+        candidates.push((
+            entity,
+            ShadowLightKind::Spot,
+            transform.position().to_glam(),
+            light.radius,
+        ));
     }
     candidates.sort_by_key(|&(e, kind, _, _)| (e.index(), kind));
 

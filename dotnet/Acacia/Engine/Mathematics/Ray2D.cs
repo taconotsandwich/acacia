@@ -2,35 +2,45 @@ using System.Numerics;
 
 namespace Acacia.Engine.Mathematics;
 
-/// <summary>A 2D ray defined by an origin point and a direction.</summary>
+/// <summary>
+/// A 2D ray: a half-line from <see cref="Origin"/> along <see cref="Direction"/>, which has length 1, so a
+/// distance along it is in the units of the scene.
+/// </summary>
 public readonly struct Ray2D : IEquatable<Ray2D>
 {
-    /// <summary>The starting point of the ray.</summary>
-    public readonly Vector2 Origin;
+    /// <summary>Where the ray starts.</summary>
+    public Vector2 Origin { get; }
 
-    /// <summary>The direction of the ray.</summary>
-    public readonly Vector2 Direction;
+    /// <summary>Where the ray points, with length 1.</summary>
+    public Vector2 Direction { get; }
 
+    /// <summary>
+    /// The ray from <paramref name="origin"/> along <paramref name="direction"/>, which is normalized.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// A number is not finite, or <paramref name="direction"/> is zero.
+    /// </exception>
     public Ray2D(Vector2 origin, Vector2 direction)
     {
+        RuntimeReferenceGuards.RequireFinite(origin, nameof(origin));
+        RuntimeReferenceGuards.RequireFinite(direction, nameof(direction));
+        // Scaled by its largest component first, a direction of any size has a length that
+        // neither overflows nor vanishes.
+        float largest = MathF.Max(MathF.Abs(direction.X), MathF.Abs(direction.Y));
+        if (largest == 0f)
+            throw new ArgumentOutOfRangeException(nameof(direction), direction, "direction must not be zero.");
         Origin = origin;
-        Direction = direction;
+        Direction = Vector2.Normalize(direction / largest);
     }
 
     /// <summary>Returns the point at the given distance along the ray.</summary>
     public Vector2 GetPoint(float distance) => Origin + Direction * distance;
 
     /// <summary>The point of the ray closest to <paramref name="point"/>.</summary>
-    public Vector2 ClosestPoint(Vector2 point)
-    {
-        float lengthSquared = Direction.LengthSquared();
-        if (lengthSquared <= 0f)
-            return Origin;
-        return GetPoint(MathF.Max(Vector2.Dot(point - Origin, Direction) / lengthSquared, 0f));
-    }
+    public Vector2 ClosestPoint(Vector2 point) => GetPoint(MathF.Max(Vector2.Dot(point - Origin, Direction), 0f));
 
     /// <summary>
-    /// The distance along the ray, in multiples of <see cref="Direction"/>, at which it enters
+    /// The distance along the ray at which it enters
     /// <paramref name="rect"/>; 0 when the origin is inside. False when it misses.
     /// </summary>
     public bool TryIntersectRect(Rect rect, out float distance) =>
@@ -43,7 +53,7 @@ public readonly struct Ray2D : IEquatable<Ray2D>
         );
 
     /// <summary>
-    /// The distance along the ray, in multiples of <see cref="Direction"/>, at which it enters
+    /// The distance along the ray at which it enters
     /// <paramref name="circle"/>; 0 when the origin is inside. False when it misses.
     /// </summary>
     public bool TryIntersectCircle(Circle circle, out float distance)
@@ -52,13 +62,12 @@ public readonly struct Ray2D : IEquatable<Ray2D>
         return Ray.RoundEntry(
             Vector2.Dot(offset, Direction),
             offset.LengthSquared() - circle.Radius * circle.Radius,
-            Direction.LengthSquared(),
             out distance
         );
     }
 
     /// <summary>
-    /// The distance along the ray, in multiples of <see cref="Direction"/>, at which it crosses the
+    /// The distance along the ray at which it crosses the
     /// segment from <paramref name="start"/> to <paramref name="end"/>. False when it misses or runs
     /// parallel to the segment.
     /// </summary>

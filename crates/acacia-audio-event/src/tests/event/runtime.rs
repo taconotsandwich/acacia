@@ -1,6 +1,8 @@
 use crate::*;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Vector3};
 
 use acacia_audio_clock::BeatClock;
 use acacia_audio_core::{AudioError, clip::AudioClip};
@@ -22,7 +24,6 @@ use acacia_audio_mixer::{
     event::parameter::AudioEventParameterFlags, event::parameter::AudioEventParameterInfo,
     event::parameter::ParameterKind,
 };
-use acacia_core::AssetId;
 use acacia_loader::Handle;
 use std::{collections::HashMap, sync::Arc};
 
@@ -415,7 +416,9 @@ fn scatterer_without_spread_starts_every_voice_at_the_event_position() {
         })))
         .unwrap();
     let at = glam::Vec3::new(2.0, 0.5, 0.0);
-    h.events.set_placement(id, AudioPlacement::At3D(at)).unwrap();
+    h.events
+        .set_placement(id, AudioPlacement::At3D(at.to_script()))
+        .unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     let positions: Vec<_> = h
@@ -588,7 +591,7 @@ fn event_spatializer_overrides_the_runtime_default_and_survives_asset_roundtrip(
     let event = AudioEventDefinition::from_value(acacia_binary::to_value(&event).unwrap()).unwrap();
     let id = h.events.create(Arc::new(event)).unwrap();
     h.events
-        .set_placement(id, AudioPlacement::At3D(glam::Vec3::NEG_X))
+        .set_placement(id, AudioPlacement::At3D(-Vector3::UNIT_X))
         .unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
@@ -632,7 +635,7 @@ fn play_event_applies_options_and_placement_and_cleans_up_on_error() {
             &crate::AudioEventPlayOptions {
                 volume: Some(0.5),
                 playback_rate: Some(1.25),
-                placement: Some(AudioPlacement::At3D(glam::Vec3::new(1.0, 2.0, 3.0))),
+                placement: Some(AudioPlacement::At3D(Vector3::new(1.0, 2.0, 3.0))),
                 ..Default::default()
             },
         )
@@ -643,13 +646,13 @@ fn play_event_applies_options_and_placement_and_cleans_up_on_error() {
     assert_eq!(instance.playback_rate(), 1.25);
     assert_eq!(
         instance.placement,
-        Some(AudioPlacement::At3D(glam::Vec3::new(1.0, 2.0, 3.0)))
+        Some(AudioPlacement::At3D(Vector3::new(1.0, 2.0, 3.0)))
     );
 
     let err = h.events.play_event(
         event,
         &crate::AudioEventPlayOptions {
-            placement: Some(AudioPlacement::At3D(glam::Vec3::NAN)),
+            placement: Some(AudioPlacement::At3D(glam::Vec3::NAN.to_script())),
             ..Default::default()
         },
     );

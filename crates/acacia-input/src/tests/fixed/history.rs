@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::{Vector2, Vector3};
 
 fn record(action: u64, value: InputValue, is_delta: bool, presses: u32, releases: u32) -> FixedActionRecord {
     FixedActionRecord {
@@ -50,16 +51,16 @@ fn delta_values_sum_only_unread_frames_then_return_a_typed_zero() {
             InputValue::Axis(0.0),
         ),
         (
-            InputValue::Vector2([1.0, 2.0]),
-            InputValue::Vector2([3.0, -1.0]),
-            InputValue::Vector2([4.0, 1.0]),
-            InputValue::Vector2([0.0; 2]),
+            InputValue::Vector2(Vector2::new(1.0, 2.0)),
+            InputValue::Vector2(Vector2::new(3.0, -1.0)),
+            InputValue::Vector2(Vector2::new(4.0, 1.0)),
+            InputValue::Vector2(Vector2::ZERO),
         ),
         (
-            InputValue::Vector3([1.0, 2.0, 3.0]),
-            InputValue::Vector3([-1.0, 0.5, 2.0]),
-            InputValue::Vector3([0.0, 2.5, 5.0]),
-            InputValue::Vector3([0.0; 3]),
+            InputValue::Vector3(Vector3::new(1.0, 2.0, 3.0)),
+            InputValue::Vector3(Vector3::new(-1.0, 0.5, 2.0)),
+            InputValue::Vector3(Vector3::new(0.0, 2.5, 5.0)),
+            InputValue::Vector3(Vector3::ZERO),
         ),
     ];
     for (first, second, sum, zero) in cases {
@@ -220,16 +221,19 @@ fn selection_keeps_the_supplied_action_order_and_omits_other_maps() {
 #[test]
 fn an_untyped_neutral_record_does_not_erase_unread_typed_delta() {
     let history = VecDeque::from([
-        frame(1, vec![record(1, InputValue::Vector2([3.0, 2.0]), true, 1, 0)]),
+        frame(
+            1,
+            vec![record(1, InputValue::Vector2(Vector2::new(3.0, 2.0)), true, 1, 0)],
+        ),
         frame(2, vec![record(1, InputValue::None, true, 0, 1)]),
     ]);
     let mut cursor = FrameCursor::default();
     assert_eq!(
         sample(&history, &mut cursor, 1, &[ActionId(1)]).actions[0].value,
-        InputValue::Vector2([3.0, 2.0])
+        InputValue::Vector2(Vector2::new(3.0, 2.0))
     );
     assert_eq!(
         sample(&history, &mut cursor, 2, &[ActionId(1)]).actions[0].value,
-        InputValue::Vector2([0.0; 2])
+        InputValue::Vector2(Vector2::ZERO)
     );
 }

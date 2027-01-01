@@ -4,8 +4,8 @@ use super::*;
 fn raycast_hit_construction() {
     let hit = PhysicsHit3D {
         entity: Entity::new(1, 1),
-        point: Vec3::new(0.0, 1.0, 0.0),
-        normal: Vec3::Y,
+        point: Vector3::new(0.0, 1.0, 0.0),
+        normal: Vector3::UNIT_Y,
         distance: 5.0,
     };
     let copied = hit;

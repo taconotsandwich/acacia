@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::collections::BTreeMap;
 
 use acacia_asset::{
@@ -713,14 +714,17 @@ fn material_colors_keep_the_light_of_the_file_and_the_colors_of_the_user() {
     let model = build_document(&doc, &[], &[], &resolved(settings)).unwrap();
     let light = |color: Color, light: [f32; 4]| {
         let decoded = color.to_linear();
-        assert!(decoded.abs_diff_eq(light.into(), 1e-6), "{decoded} is not {light:?}");
+        assert!(
+            decoded.to_glam().abs_diff_eq(light.into(), 1e-6),
+            "{decoded} is not {light:?}"
+        );
     };
     let [white, tinted, bright, overridden] = &model.materials[..] else {
         panic!("{} materials", model.materials.len());
     };
     assert_eq!(white.base_color, Color::WHITE);
     light(tinted.base_color, [0.25, 0.5, 0.0, 0.5]);
-    light(bright.base_color, [2.0, 1.0, 0.5, 1.0]);
+    light(bright.base_color, [1.0, 1.0, 0.5, 1.0]);
     assert_eq!(overridden.base_color, authored);
     let stylized = |core: &MaterialCore| match core {
         MaterialCore::Stylized {

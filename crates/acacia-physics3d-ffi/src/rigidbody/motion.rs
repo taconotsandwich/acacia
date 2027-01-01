@@ -1,15 +1,14 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, Quaternion, Vector3};
 use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_scripting_core::ffi::validation::require_non_zero_quat;
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3, StatusCode, report};
-use glam::{Quat, Vec3};
 
 use super::access::{finite_vec3, read_body, write_body};
 
-fn write_velocity(out: Out<'_, FfiVec3>, velocity: Result<Option<Vec3>, StatusCode>) -> StatusCode {
+fn write_velocity(out: Out<'_, FfiVec3>, velocity: Result<Option<Vector3>, StatusCode>) -> StatusCode {
     match velocity {
         Ok(velocity) => {
-            out.write(FfiVec3::from(velocity.unwrap_or(Vec3::ZERO)));
+            out.write(FfiVec3::from(velocity.unwrap_or(Vector3::ZERO)));
             StatusCode::Ok
         }
         Err(status) => status,
@@ -50,7 +49,7 @@ pub extern "C" fn acacia_rigidbody3d_set_linear_velocity(entity: FfiEntity, velo
             entity,
             |body| {
                 body.linear_velocity = Some(velocity);
-                if velocity != Vec3::ZERO {
+                if velocity != Vector3::ZERO {
                     body.asleep = Some(false);
                 }
             },
@@ -93,7 +92,7 @@ pub extern "C" fn acacia_rigidbody3d_set_angular_velocity(entity: FfiEntity, vel
             entity,
             |body| {
                 body.angular_velocity = Some(velocity);
-                if velocity != Vec3::ZERO {
+                if velocity != Vector3::ZERO {
                     body.asleep = Some(false);
                 }
             },
@@ -122,7 +121,7 @@ pub extern "C" fn acacia_rigidbody3d_move_position(entity: FfiEntity, target: In
 pub extern "C" fn acacia_rigidbody3d_move_rotation(entity: FfiEntity, target: In<'_, FfiQuat>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let target = match required(target) {
-            Ok(target) => require_non_zero_quat(Quat::from(*target), "target rotation"),
+            Ok(target) => require_non_zero_quat(Quaternion::from(*target), "target rotation"),
             Err(err) => return report("target", err),
         };
         let target = match target {
@@ -178,8 +177,8 @@ pub extern "C" fn acacia_rigidbody3d_sleep(entity: FfiEntity) -> StatusCode {
         write_body(
             entity,
             |body| {
-                body.linear_velocity = Some(Vec3::ZERO);
-                body.angular_velocity = Some(Vec3::ZERO);
+                body.linear_velocity = Some(Vector3::ZERO);
+                body.angular_velocity = Some(Vector3::ZERO);
                 body.asleep = Some(true);
             },
             move |physics| physics.sleep(entity),

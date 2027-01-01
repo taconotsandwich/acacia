@@ -6,6 +6,7 @@
 //! each algorithm is written once and the public 2D and 3D containers wrap
 //! it with their own types.
 
+use acacia_core::engine::ToGlam;
 use acacia_core::{Aabb3D, Rect};
 use glam::{Vec2, Vec3};
 
@@ -63,19 +64,19 @@ impl Space for Space2D {
     }
 
     fn bounds(min: Vec2, max: Vec2) -> Rect {
-        Rect::from_min_max(min, max)
+        acacia_core::engine::rect_between(min, max)
     }
 
     fn min(bounds: &Rect) -> Vec2 {
-        bounds.min()
+        bounds.min().to_glam()
     }
 
     fn max(bounds: &Rect) -> Vec2 {
-        bounds.max()
+        bounds.max().to_glam()
     }
 
     fn center(bounds: &Rect) -> Vec2 {
-        bounds.center()
+        bounds.center().to_glam()
     }
 }
 
@@ -98,18 +99,18 @@ impl Space for Space3D {
     }
 
     fn bounds(min: Vec3, max: Vec3) -> Aabb3D {
-        Aabb3D::from_min_max(min, max)
+        acacia_core::engine::aabb3d(min, max)
     }
 
     fn min(bounds: &Aabb3D) -> Vec3 {
-        bounds.min
+        bounds.min().to_glam()
     }
 
     fn max(bounds: &Aabb3D) -> Vec3 {
-        bounds.max
+        bounds.max().to_glam()
     }
 
     fn center(bounds: &Aabb3D) -> Vec3 {
-        bounds.center()
+        bounds.center().to_glam()
     }
 }

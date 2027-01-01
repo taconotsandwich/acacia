@@ -110,7 +110,7 @@ fn node_for(
             &instance.inline_layout,
             index,
         )
-        .map(|rect| [rect.x, rect.y, rect.width, rect.height])
+        .map(|rect| [rect.x(), rect.y(), rect.width(), rect.height()])
         .unwrap_or_default(),
         parent,
         children: Vec::new(),

@@ -8,6 +8,7 @@
 //! after the startup world's scripts attach, and a player that draws into a
 //! host's surface never does.
 
+use acacia_core::Vector2Int;
 use acacia_ecs::{Event, Resource, World};
 use acacia_events::{EngineEventQueue, EventDraft, EventId, EventPhase};
 
@@ -36,7 +37,7 @@ pub struct MonitorInfo {
     pub name: String,
     /// The top-left corner in desktop physical pixels, or `None` where the
     /// platform does not say, as on Wayland.
-    pub position: Option<[i32; 2]>,
+    pub position: Option<Vector2Int>,
     /// Width of the current mode in physical pixels.
     pub width: u32,
     /// Height of the current mode in physical pixels.

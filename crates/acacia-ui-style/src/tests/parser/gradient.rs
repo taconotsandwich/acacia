@@ -146,12 +146,7 @@ fn stop_positions_survive_unresolved_and_unplaced() {
     assert_eq!(stops[3].position, None);
     assert_eq!(
         stops[2].color,
-        Color {
-            r: 0.0,
-            g: 0.0,
-            b: 1.0,
-            a: 1.0
-        }
+        Color::new(0.0, 0.0, 1.0, 1.0)
     );
 }
 

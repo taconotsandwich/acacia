@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::{Active, Component, World};
 use acacia_physics2d::{Collider2D, ColliderShape2D};
 use glam::Vec2;
@@ -32,8 +33,9 @@ pub fn sync_terrain_2d_collider_system(world: &mut World) {
                 continue;
             }
         };
-        let mut points = Vec::new();
-        outline::compute(terrain.spline(), terrain.collider_detail, &mut points);
+        let mut outline = Vec::new();
+        outline::compute(terrain.spline(), terrain.collider_detail, &mut outline);
+        let mut points = outline.to_glam();
         points.dedup_by(|a, b| a.distance_squared(*b) <= 1e-12);
         if closed && points.len() > 1 && points[0].distance_squared(points[points.len() - 1]) <= 1e-12 {
             points.pop();
@@ -43,9 +45,13 @@ pub fn sync_terrain_2d_collider_system(world: &mut World) {
             if closed && let Some(&first) = points.first() {
                 points.push(first);
             }
-            ColliderShape2D::Edge { points }
+            ColliderShape2D::Edge {
+                points: points.to_script(),
+            }
         } else {
-            ColliderShape2D::Polygon { vertices: points }
+            ColliderShape2D::Polygon {
+                vertices: points.to_script(),
+            }
         };
         // Only the shape follows the outline; the collider's trigger flag,
         // surface, filter and other settings stay as authored.

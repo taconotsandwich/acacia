@@ -5,6 +5,8 @@ use super::support::{
 use acacia_audio::{AudioCommand, AudioSource2D, AudioSource3D};
 use acacia_audio_ffi::ffi_types::{FfiAudioCone, FfiAudioSource};
 use acacia_audio_ffi::*;
+use acacia_core::Vector3;
+use acacia_core::engine::ToGlam;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{begin_script_overlay, enter_deferred};
@@ -156,7 +158,7 @@ fn play_options_and_voice_controls_preserve_spatial_values_and_report_backpressu
             (cone.inner_angle, cone.outer_angle, cone.outer_gain),
             (30.0, 90.0, 0.25)
         );
-        assert_eq!(cone.forward, glam::Vec3::X);
+        assert_eq!(cone.forward, Vector3::UNIT_X);
         assert_eq!((spatial.occlusion.occlusion, spatial.occlusion.obstruction), (0.4, 0.6));
         assert_eq!(acacia_audio_voice_set_cone(voice, None), StatusCode::Ok);
         assert!(matches!(
@@ -307,7 +309,7 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
                 }
             );
             let spatial = start.spatial.unwrap();
-            assert!((spatial.cone.unwrap().forward - glam::Vec3::X).length() < 1e-5);
+            assert!((spatial.cone.unwrap().forward.to_glam() - glam::Vec3::X).length() < 1e-5);
             assert_eq!(spatial.cone.unwrap().inner_angle, 30.0);
             assert_eq!((spatial.occlusion.occlusion, spatial.occlusion.obstruction), (0.3, 0.4));
             let invalid = FfiAudioSource {

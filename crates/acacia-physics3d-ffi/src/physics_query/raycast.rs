@@ -2,8 +2,8 @@ use acacia_ffi_abi::{ArgError, Out, out_slice, write_iter};
 use acacia_physics3d::PhysicsWorld3D;
 use acacia_scripting_core::{FfiBool, FfiVec3, report};
 
+use acacia_core::Vector3;
 use acacia_scripting_core::ffi::validation::{require_finite_vec3, require_non_negative, require_non_zero_vec3};
-use glam::Vec3;
 
 use crate::ffi_types::{FfiPhysicsQueryFfi, FfiRaycastHitFfi};
 
@@ -28,11 +28,11 @@ pub extern "C" fn acacia_physics3d_raycast(
             return FfiBool::FALSE;
         }
 
-        let origin = match require_finite_vec3(Vec3::from(origin), "ray origin") {
+        let origin = match require_finite_vec3(Vector3::from(origin), "ray origin") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
-        let direction = match require_non_zero_vec3(Vec3::from(direction), "ray direction") {
+        let direction = match require_non_zero_vec3(Vector3::from(direction), "ray direction") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
@@ -83,11 +83,11 @@ pub unsafe extern "C" fn acacia_physics3d_raycast_all(
     buf_len: i32,
 ) -> i32 {
     acacia_ffi_abi::guard(|| {
-        let origin = match require_finite_vec3(Vec3::from(origin), "ray origin") {
+        let origin = match require_finite_vec3(Vector3::from(origin), "ray origin") {
             Ok(value) => value,
             Err(_) => return 0,
         };
-        let direction = match require_non_zero_vec3(Vec3::from(direction), "ray direction") {
+        let direction = match require_non_zero_vec3(Vector3::from(direction), "ray direction") {
             Ok(value) => value,
             Err(_) => return 0,
         };

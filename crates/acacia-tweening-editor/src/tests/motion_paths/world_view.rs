@@ -1,5 +1,7 @@
 use super::*;
 use acacia_app::App;
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 use acacia_ecs::{Parent, Transform3D, WorldTransform3D};
 use acacia_editor::state::EditorState;
 use acacia_editor_host::viewport_contract::ViewportViewMode;
@@ -120,7 +122,13 @@ fn world() -> World {
 }
 
 fn move_to(name: &str, to: Vec3) -> TweenClip {
-    TweenClip::to(TweenTarget::<Vec3>::named(name).unwrap(), to, 1.0, Default::default()).unwrap()
+    TweenClip::to(
+        TweenTarget::named(name).unwrap(),
+        to.to_script(),
+        1.0,
+        Default::default(),
+    )
+    .unwrap()
 }
 
 fn binding(name: &str, node: &str) -> TweenPreviewBinding {
@@ -563,8 +571,8 @@ fn a_local_key_is_placed_and_edited_in_its_parents_frame() {
     let parent = node(
         &mut world,
         Transform3D::identity()
-            .with_local_position(Vec3::new(5.0, 0.0, 0.0))
-            .with_local_scale(Vec3::splat(2.0)),
+            .with_local_position(Vector3::new(5.0, 0.0, 0.0))
+            .with_local_scale(Vector3::splat(2.0)),
     );
     let child = node(&mut world, Transform3D::default());
     world.add_component(child, Parent(parent));

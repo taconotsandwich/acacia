@@ -16,6 +16,9 @@ fn numbers(column: &str) -> Vec<f32> {
 fn evaluate(helper: &str, a: &[f32]) -> Vec<f32> {
     match helper {
         "lerp" => [lerp(a[0], a[1], a[2])].into(),
+        "lerp_unclamped" => [lerp_unclamped(a[0], a[1], a[2])].into(),
+        "move_towards" => [move_towards(a[0], a[1], a[2])].into(),
+        "repeat" => [repeat(a[0], a[1])].into(),
         "inverse_lerp" => [inverse_lerp(a[0], a[1], a[2])].into(),
         "remap" => [remap(a[0], a[1], a[2], a[3], a[4])].into(),
         "smooth_step" => [smooth_step(a[0], a[1], a[2])].into(),
@@ -53,7 +56,7 @@ fn every_shared_row_matches() {
         }
         rows += 1;
     }
-    assert_eq!(rows, 48);
+    assert_eq!(rows, 59);
 }
 
 #[test]

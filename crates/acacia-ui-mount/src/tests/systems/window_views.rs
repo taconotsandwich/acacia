@@ -1,5 +1,3 @@
-
-
 #[test]
 fn each_window_rasterizes_its_own_glyphs_for_its_own_display() {
     let mut world = two_display_world();
@@ -115,16 +113,16 @@ fn asymmetric_windows_lay_out_and_resolve_media_queries_independently() {
 
     let primary_panel = node_layout(&world, on_primary, node_index(&world, on_primary, "#panel"));
     let second_panel = node_layout(&world, on_second, node_index(&world, on_second, "#panel"));
-    assert!((primary_panel.width - (primary_size[0] * 0.5)).abs() < 0.05);
-    assert!((primary_panel.height - (primary_size[1] * 0.25)).abs() < 0.05);
-    assert!((second_panel.width - (second_size[0] * 0.5)).abs() < 0.05);
-    assert!((second_panel.height - (second_size[1] * 0.25)).abs() < 0.05);
+    assert!((primary_panel.width() - (primary_size[0] * 0.5)).abs() < 0.05);
+    assert!((primary_panel.height() - (primary_size[1] * 0.25)).abs() < 0.05);
+    assert!((second_panel.width() - (second_size[0] * 0.5)).abs() < 0.05);
+    assert!((second_panel.height() - (second_size[1] * 0.25)).abs() < 0.05);
 
     // Media queries evaluate per canvas's own window viewport and resolution.
     let primary_adaptive = node_layout(&world, on_primary, node_index(&world, on_primary, "#adaptive"));
     let second_adaptive = node_layout(&world, on_second, node_index(&world, on_second, "#adaptive"));
-    assert!((primary_adaptive.width - 40.0).abs() < 0.05);
-    assert!((second_adaptive.width - 160.0).abs() < 0.05);
+    assert!((primary_adaptive.width() - 40.0).abs() < 0.05);
+    assert!((second_adaptive.width() - 160.0).abs() < 0.05);
     assert_ne!(canvas(&world, on_primary).atlas_scale, canvas(&world, on_second).atlas_scale);
 }
 
@@ -174,8 +172,8 @@ fn retargeting_a_live_canvas_between_windows_updates_scale_layout_and_styles() {
     settle_all(&mut world);
     assert_eq!(canvas(&world, entity).target_window, PRIMARY_WINDOW_ID);
     assert_eq!(canvas(&world, entity).atlas_scale, 1.0);
-    assert!((node_layout(&world, entity, node_index(&world, entity, "#panel")).width - 400.0).abs() < 0.1);
-    assert!((node_layout(&world, entity, node_index(&world, entity, "#adaptive")).width - 40.0).abs() < 0.1);
+    assert!((node_layout(&world, entity, node_index(&world, entity, "#panel")).width() - 400.0).abs() < 0.1);
+    assert!((node_layout(&world, entity, node_index(&world, entity, "#adaptive")).width() - 40.0).abs() < 0.1);
 
     // Move live canvas from 800x600@1x primary to 2560x1440@2x (1280x720 logical) secondary window.
     world
@@ -185,8 +183,8 @@ fn retargeting_a_live_canvas_between_windows_updates_scale_layout_and_styles() {
     settle_all(&mut world);
     assert_eq!(canvas(&world, entity).target_window, SECOND_WINDOW);
     assert_eq!(canvas(&world, entity).atlas_scale, 2.0);
-    assert!((node_layout(&world, entity, node_index(&world, entity, "#panel")).width - 640.0).abs() < 0.1);
-    assert!((node_layout(&world, entity, node_index(&world, entity, "#adaptive")).width - 160.0).abs() < 0.1);
+    assert!((node_layout(&world, entity, node_index(&world, entity, "#panel")).width() - 640.0).abs() < 0.1);
+    assert!((node_layout(&world, entity, node_index(&world, entity, "#adaptive")).width() - 160.0).abs() < 0.1);
 
     // Move back to primary and confirm reversal.
     world
@@ -196,8 +194,8 @@ fn retargeting_a_live_canvas_between_windows_updates_scale_layout_and_styles() {
     settle_all(&mut world);
     assert_eq!(canvas(&world, entity).target_window, PRIMARY_WINDOW_ID);
     assert_eq!(canvas(&world, entity).atlas_scale, 1.0);
-    assert!((node_layout(&world, entity, node_index(&world, entity, "#panel")).width - 400.0).abs() < 0.1);
-    assert!((node_layout(&world, entity, node_index(&world, entity, "#adaptive")).width - 40.0).abs() < 0.1);
+    assert!((node_layout(&world, entity, node_index(&world, entity, "#panel")).width() - 400.0).abs() < 0.1);
+    assert!((node_layout(&world, entity, node_index(&world, entity, "#adaptive")).width() - 40.0).abs() < 0.1);
 }
 
 #[test]

@@ -1,3 +1,4 @@
+use acacia_core::Vector2;
 use std::sync::Arc;
 
 use acacia_gpu::GpuDevice;
@@ -172,7 +173,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
         cloud,
         VolumetricClouds {
             extinction: 0.0005,
-            wind: glam::Vec2::new(1000.0, 0.0),
+            wind: Vector2::new(1000.0, 0.0),
             ..uniform.clone()
         },
     );

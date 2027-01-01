@@ -98,7 +98,7 @@ fn auto_tile_2d_stroke_updates_neighbors_pick_and_undoes_in_one_step() {
         ToolResponse::Captured
     );
     tools.pointer(ToolPointerPhase::Up, 0.10, 0.10, ToolPointerButton::Primary);
-    let solo_tile = tools.data().get_tile(IVec2::new(0, 0)).tile_id();
+    let solo_tile = tools.data().get_tile(Vector2Int::new(0, 0)).tile_id();
     assert!(
         matches!(solo_tile, Some(0 | 2 | 3)),
         "expected a dead-end tile, got {solo_tile:?}"
@@ -112,9 +112,9 @@ fn auto_tile_2d_stroke_updates_neighbors_pick_and_undoes_in_one_step() {
     tools.pointer(ToolPointerPhase::Up, 0.74, 0.10, ToolPointerButton::Primary);
 
     let after_stroke = tools.data();
-    assert_eq!(after_stroke.get_tile(IVec2::new(0, 0)).tile_id(), Some(2));
-    assert_eq!(after_stroke.get_tile(IVec2::new(1, 0)).tile_id(), Some(1));
-    assert_eq!(after_stroke.get_tile(IVec2::new(2, 0)).tile_id(), Some(3));
+    assert_eq!(after_stroke.get_tile(Vector2Int::new(0, 0)).tile_id(), Some(2));
+    assert_eq!(after_stroke.get_tile(Vector2Int::new(1, 0)).tile_id(), Some(1));
+    assert_eq!(after_stroke.get_tile(Vector2Int::new(2, 0)).tile_id(), Some(3));
 
     // Pick on (1, 0) restores autoTileSet = 0 and autoTileTerrain = 0.
     let mut pick_state = tools.brush(None);
@@ -130,9 +130,9 @@ fn auto_tile_2d_stroke_updates_neighbors_pick_and_undoes_in_one_step() {
     // One undo reverts BOTH the painted cells (1, 0), (2, 0) AND the changed neighbor (0, 0)!
     tools.history("Acacia.Editor.Session.Undo.Undo");
     let undone = tools.data();
-    assert_eq!(undone.get_tile(IVec2::new(0, 0)).tile_id(), solo_tile);
-    assert!(undone.get_tile(IVec2::new(1, 0)).is_empty());
-    assert!(undone.get_tile(IVec2::new(2, 0)).is_empty());
+    assert_eq!(undone.get_tile(Vector2Int::new(0, 0)).tile_id(), solo_tile);
+    assert!(undone.get_tile(Vector2Int::new(1, 0)).is_empty());
+    assert!(undone.get_tile(Vector2Int::new(2, 0)).is_empty());
 
     // Redo, then right-drag erase (1, 0) in AutoTile mode -> neighbors update, one undo restores.
     tools.history("Acacia.Editor.Session.Undo.Redo");
@@ -145,16 +145,16 @@ fn auto_tile_2d_stroke_updates_neighbors_pick_and_undoes_in_one_step() {
     );
     tools.pointer(ToolPointerPhase::Up, 0.42, 0.10, ToolPointerButton::Secondary);
     let after_erase = tools.data();
-    assert!(after_erase.get_tile(IVec2::new(1, 0)).is_empty());
+    assert!(after_erase.get_tile(Vector2Int::new(1, 0)).is_empty());
     assert!(matches!(
-        after_erase.get_tile(IVec2::new(0, 0)).tile_id(),
+        after_erase.get_tile(Vector2Int::new(0, 0)).tile_id(),
         Some(0 | 2 | 3)
     ));
     assert!(matches!(
-        after_erase.get_tile(IVec2::new(2, 0)).tile_id(),
+        after_erase.get_tile(Vector2Int::new(2, 0)).tile_id(),
         Some(0 | 2 | 3)
     ));
 
     tools.history("Acacia.Editor.Session.Undo.Undo");
-    assert_eq!(tools.data().get_tile(IVec2::new(1, 0)).tile_id(), Some(1));
+    assert_eq!(tools.data().get_tile(Vector2Int::new(1, 0)).tile_id(), Some(1));
 }

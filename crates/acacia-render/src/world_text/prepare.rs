@@ -1,4 +1,6 @@
 use acacia_app::{SortLayer, SortOrder};
+#[cfg(feature = "dimension-3d")]
+use acacia_core::engine::ToGlam;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Active, Resource, World};
 use acacia_loader::AssetServer;
@@ -172,7 +174,11 @@ pub(crate) fn gizmo_label_matrix(
 #[cfg(feature = "dimension-3d")]
 fn placement_3d(world: &World, entity: Entity) -> Option<(Vec3, Quat, Vec3)> {
     let transform = world.get_component::<acacia_ecs::WorldTransform3D>(entity)?;
-    Some((transform.scale(), transform.rotation(), transform.position()))
+    Some((
+        transform.scale().to_glam(),
+        transform.rotation().to_glam(),
+        transform.position().to_glam(),
+    ))
 }
 
 #[cfg(not(feature = "dimension-3d"))]
@@ -386,7 +392,12 @@ pub fn world_text_prepare_system(world: &mut World) {
                 world_size,
                 raster_mode: renderer.raster_mode,
                 scale,
-                color: [renderer.color.r, renderer.color.g, renderer.color.b, renderer.color.a],
+                color: [
+                    renderer.color.r(),
+                    renderer.color.g(),
+                    renderer.color.b(),
+                    renderer.color.a(),
+                ],
             });
         });
         shapes.end_frame();
@@ -397,11 +408,11 @@ pub fn world_text_prepare_system(world: &mut World) {
                     || !label.position.is_finite()
                     || !label.font_size_px.is_finite()
                     || label.font_size_px <= 0.0
-                    || !label.color.r.is_finite()
-                    || !label.color.g.is_finite()
-                    || !label.color.b.is_finite()
-                    || !label.color.a.is_finite()
-                    || label.color.a <= 0.0
+                    || !label.color.r().is_finite()
+                    || !label.color.g().is_finite()
+                    || !label.color.b().is_finite()
+                    || !label.color.a().is_finite()
+                    || label.color.a() <= 0.0
                 {
                     continue;
                 }
@@ -423,7 +434,7 @@ pub fn world_text_prepare_system(world: &mut World) {
                     layer_mask: label.layer_mask,
                     is_2d: label.is_2d,
                     shaped,
-                    color: [label.color.r, label.color.g, label.color.b, label.color.a],
+                    color: [label.color.r(), label.color.g(), label.color.b(), label.color.a()],
                 });
             }
         }

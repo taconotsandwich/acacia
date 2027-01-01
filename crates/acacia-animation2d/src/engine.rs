@@ -247,10 +247,10 @@ pub use crate::engine_skeletal::{
     check_animator_2d_bone_index, check_animator_2d_bone_pose, check_animator_2d_constraint_index,
     check_animator_2d_fade, check_animator_2d_ik_params, check_animator_2d_slot_index, check_animator_2d_speed,
     check_animator_2d_speed_err, check_animator_2d_track, check_animator_2d_unit_vec2, check_animator_2d_unit_weight,
-    check_finite_f32, check_finite_vec2, check_node_pose_2d, check_non_negative_finite_f32, check_optional_unit_color,
-    check_ragdoll_2d_animator, check_ragdoll_2d_transition, check_ragdoll_bone_weight,
-    check_skeleton_renderer_separator_slots, check_skeleton_renderer_slot_tint, check_track_play_options,
-    check_unit_color, ragdoll_2d_state, ragdoll_mapping_2d_validate, ragdoll_mode_2d_from_raw,
+    check_finite_f32, check_finite_vec2, check_node_pose_2d, check_non_negative_finite_f32, check_ragdoll_2d_animator,
+    check_ragdoll_2d_transition, check_ragdoll_bone_weight, check_skeleton_renderer_separator_slots,
+    check_skeleton_renderer_slot_tint, check_track_play_options, ragdoll_2d_state, ragdoll_mapping_2d_validate,
+    ragdoll_mode_2d_from_raw,
 };
 
 #[cfg(feature = "render")]

@@ -31,8 +31,8 @@ Package: `acacia-core`. Zone: runtime.
   `SplineTangentMode` discriminant; `decode` refuses an unknown mode,
   `encode` writes the padding as zero. The 2D pair is public for the
   domain `-ffi` crates.
-- `FfiSplineSample3D`: carries its rotation as an `FfiQuat`, whose
-  alignment the managed side shares, not as a glam `Quat`.
+- `FfiSplineSample3D`: carries its rotation as an `FfiQuat`, the
+  wire form the other exports pass rotations in.
 
 ## Flow
 
@@ -57,8 +57,8 @@ closure, and copies the points when the caller's buffer holds them all.
 
 ## Dependencies
 
-- `acacia-spline`, `acacia-scripting-core` (`managed`), `acacia-ecs`,
-  `acacia-ffi-abi`, `glam`.
+- `acacia-core`, `acacia-spline`, `acacia-scripting-core` (`managed`),
+  `acacia-ecs`, `acacia-ffi-abi`, `glam`.
 - Dependents: `acacia-runtime` (with its `acacia-core` feature) and
   `acacia-terrain2d-ffi`.
 

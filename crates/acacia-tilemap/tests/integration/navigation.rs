@@ -1,7 +1,6 @@
 use acacia_app::{App, SortLayer, SortOrder, Time};
-use acacia_core::AssetId;
-use acacia_core::Rect;
-use acacia_core::RectInt;
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ecs::{FixedTimestep, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
@@ -37,7 +36,7 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
         radius: 0.0,
         ..Default::default()
     }];
-    let mut floor = TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)));
+    let mut floor = TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)));
     floor.navigation = Some(TileNavigation2D {
         area: 3,
         shape: TileNavigationShape2D::Full,
@@ -57,7 +56,7 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
     let map = Tilemap2D::with_tiles(
         tileset,
         Handle::<TileData2D>::new(AssetId::new()),
-        RectInt::new(IVec2::ZERO, IVec2::splat(32)),
+        RectInt::new(Vector2Int::ZERO, IVec2::splat(32).to_script()),
         SortLayer::new(0),
         SortOrder::new(0),
         vec![TileCell2D::new(0); 1024],
@@ -68,8 +67,8 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
     app.world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::new(10.0, 20.0))
-            .with_local_scale(Vec2::splat(2.0))
+            .with_local_position(Vector2::new(10.0, 20.0))
+            .with_local_scale(Vector2::splat(2.0))
             .to_world(),
     );
     tick(&mut app);
@@ -100,7 +99,7 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
         app.world
             .get_component_mut::<Tilemap2D>(entity)
             .unwrap()
-            .set_tile(cell, TileCell2D::new(1))
+            .set_tile(cell.to_script(), TileCell2D::new(1))
             .unwrap();
     }
     tick(&mut app);
@@ -120,11 +119,11 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
             .nav_mesh();
         assert!(mesh.locate(Vec2::new(31.0, 41.0)).is_none());
         assert!(mesh.locate(Vec2::new(28.0, 41.0)).is_some());
-        let path = nav.find_path(Vec2::new(28.0, 41.0), Vec2::new(38.0, 41.0), NavAgentTypeId(0));
+        let path = nav.find_path(Vector2::new(28.0, 41.0), Vector2::new(38.0, 41.0), NavAgentTypeId(0));
         assert!(path.is_complete());
         assert!(path.waypoints().len() > 2);
         assert!(
-            nav.raycast(Vec2::new(28.0, 41.0), Vec2::new(38.0, 41.0), NavAgentTypeId(0))
+            nav.raycast(Vector2::new(28.0, 41.0), Vector2::new(38.0, 41.0), NavAgentTypeId(0))
                 .is_some()
         );
     }

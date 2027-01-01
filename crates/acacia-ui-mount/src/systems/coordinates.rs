@@ -48,10 +48,10 @@ impl NodeCoordinates {
     /// The canvas-space bounds of this node's border box.
     pub fn canvas_border_box(&self) -> [f32; 4] {
         self.transform.map_rect([
-            self.border_box.x,
-            self.border_box.y,
-            self.border_box.width,
-            self.border_box.height,
+            self.border_box.x(),
+            self.border_box.y(),
+            self.border_box.width(),
+            self.border_box.height(),
         ])
     }
 }
@@ -97,12 +97,7 @@ pub fn node_coordinates(
     let style = view.try_style(idx)?;
     if style.display == acacia_ui_style::Display::Contents {
         return Some(NodeCoordinates {
-            border_box: Rect {
-                x: parent.origin[0],
-                y: parent.origin[1],
-                width: 0.0,
-                height: 0.0,
-            },
+            border_box: acacia_core::engine::rect(parent.origin[0], parent.origin[1], 0.0, 0.0),
             child_origin: parent.origin,
             transform: parent.transform,
             perspective: parent.perspective,
@@ -157,15 +152,15 @@ pub(super) fn placed_coordinates(
     } else {
         (parent.origin, [0.0, 0.0])
     };
-    let border_box = Rect {
-        x: placed.map_or(origin[0] + layout.x + sticky[0], |origin| origin[0]),
-        y: placed.map_or(origin[1] + layout.y + sticky[1], |origin| origin[1]),
-        width: layout.width,
-        height: layout.height,
-    };
+    let border_box = acacia_core::engine::rect(
+        placed.map_or(origin[0] + layout.x() + sticky[0], |origin| origin[0]),
+        placed.map_or(origin[1] + layout.y() + sticky[1], |origin| origin[1]),
+        layout.width(),
+        layout.height(),
+    );
     let transform = compose_local_transform(style, border_box, parent);
     NodeCoordinates {
-        child_origin: [border_box.x - scroll_offset[0], border_box.y - scroll_offset[1]],
+        child_origin: [border_box.x() - scroll_offset[0], border_box.y() - scroll_offset[1]],
         border_box,
         transform,
         perspective: child_perspective(style, border_box),
@@ -200,20 +195,30 @@ pub fn generated_box_coordinates(
             && layout_tree.is_inline_context(parent)
         {
             let parent_layout = layout_tree.layout(parent);
-            layout.x += parent_layout.x;
-            layout.y += parent_layout.y;
+            layout = acacia_core::engine::rect(
+                layout.x() + parent_layout.x(),
+                layout.y(),
+                layout.width(),
+                layout.height(),
+            );
+            layout = acacia_core::engine::rect(
+                layout.x(),
+                layout.y() + parent_layout.y(),
+                layout.width(),
+                layout.height(),
+            );
         }
         owner_space.origin
     };
-    let border_box = Rect {
-        x: origin[0] + layout.x,
-        y: origin[1] + layout.y,
-        width: layout.width,
-        height: layout.height,
-    };
+    let border_box = acacia_core::engine::rect(
+        origin[0] + layout.x(),
+        origin[1] + layout.y(),
+        layout.width(),
+        layout.height(),
+    );
     let transform = compose_local_transform(style, border_box, owner_space);
     NodeCoordinates {
-        child_origin: [border_box.x, border_box.y],
+        child_origin: [border_box.x(), border_box.y()],
         border_box,
         transform,
         perspective: child_perspective(style, border_box),
@@ -221,18 +226,18 @@ pub fn generated_box_coordinates(
 }
 
 fn compose_local_transform(style: &ComputedStyle, border_box: Rect, parent: ChildSpace) -> Transform {
-    let local = style.resolved_transform([border_box.width, border_box.height]);
+    let local = style.resolved_transform([border_box.width(), border_box.height()]);
     if local.is_identity() {
         parent.transform
     } else {
-        let size = [border_box.width, border_box.height];
+        let size = [border_box.width(), border_box.height()];
         let origin = style.transform_origin.resolve(size);
         let plane = local
-            .about([border_box.x + origin[0], border_box.y + origin[1]])
+            .about([border_box.x() + origin[0], border_box.y() + origin[1]])
             .then(parent.perspective);
         if style.backface_visibility == BackfaceVisibility::Hidden && plane.is_back_facing() {
             Transform::scaling(0.0, 0.0)
-                .about([border_box.x + size[0] / 2.0, border_box.y + size[1] / 2.0])
+                .about([border_box.x() + size[0] / 2.0, border_box.y() + size[1] / 2.0])
                 .then(parent.transform)
         } else {
             plane.flattened().then(parent.transform)
@@ -244,8 +249,10 @@ fn compose_local_transform(style: &ComputedStyle, border_box: Rect, parent: Chil
 /// `border_box`, looking at its `perspective-origin`.
 fn child_perspective(style: &ComputedStyle, border_box: Rect) -> Transform {
     style.perspective.matrix().map_or(Transform::IDENTITY, |eye| {
-        let origin = style.perspective_origin.resolve([border_box.width, border_box.height]);
-        eye.about([border_box.x + origin[0], border_box.y + origin[1]])
+        let origin = style
+            .perspective_origin
+            .resolve([border_box.width(), border_box.height()]);
+        eye.about([border_box.x() + origin[0], border_box.y() + origin[1]])
     })
 }
 
@@ -264,7 +271,7 @@ pub fn absolute_layout_rect(
     idx: Entity,
 ) -> Option<Rect> {
     let [x, y, width, height] = absolute_node_coordinates(view, layout_tree, inline_layout, idx)?.canvas_border_box();
-    Some(Rect { x, y, width, height })
+    Some(acacia_core::engine::rect(x, y, width, height))
 }
 
 /// Visit every live node from the root down with the border box
@@ -285,7 +292,7 @@ pub fn for_each_layout_rect(
             node,
             coordinates.map(|coordinates| {
                 let [x, y, width, height] = coordinates.canvas_border_box();
-                Rect { x, y, width, height }
+                acacia_core::engine::rect(x, y, width, height)
             }),
         );
         let space = coordinates.map(ChildSpace::from);
@@ -386,7 +393,7 @@ fn oof_containing_origin_for_taffy(
         return [0.0, 0.0];
     };
     match position {
-        Position::Fixed => [coords.border_box.x, coords.border_box.y],
+        Position::Fixed => [coords.border_box.x(), coords.border_box.y()],
         _ => coords.child_origin,
     }
 }
@@ -442,9 +449,11 @@ fn sticky_offset(
     };
     let s_layout = layout_tree.layout(s_taffy);
     let [vw, vh] = if scroller == view.root() {
-        layout_tree.viewport_size().unwrap_or([s_layout.width, s_layout.height])
+        layout_tree
+            .viewport_size()
+            .unwrap_or([s_layout.width(), s_layout.height()])
     } else {
-        [s_layout.width, s_layout.height]
+        [s_layout.width(), s_layout.height()]
     };
     let (s_border, _, s_scrollbar) = layout_tree.final_edges(s_taffy);
     let [sx, sy] = scroller_layout.scroll_offset();
@@ -462,11 +471,11 @@ fn sticky_offset(
         else {
             return [0.0, 0.0];
         };
-        cb_ox += rect.x;
-        cb_oy += rect.y;
+        cb_ox += rect.x();
+        cb_oy += rect.y();
     }
-    let ox = cb_ox + layout.x;
-    let oy = cb_oy + layout.y;
+    let ox = cb_ox + layout.x();
+    let oy = cb_oy + layout.y();
 
     let Some(cb_taffy) = view.taffy_node(cb) else {
         return [0.0, 0.0];
@@ -484,8 +493,8 @@ fn sticky_offset(
         (
             cb_border.left + cb_padding.left,
             cb_border.top + cb_padding.top,
-            (extent[0] - cb_border.right - cb_padding.right).max(ox + layout.width),
-            (extent[1] - cb_border.bottom - cb_padding.bottom).max(oy + layout.height),
+            (extent[0] - cb_border.right - cb_padding.right).max(ox + layout.width()),
+            (extent[1] - cb_border.bottom - cb_padding.bottom).max(oy + layout.height()),
         )
     } else {
         let Some(cb_layout) = inline_layout
@@ -497,9 +506,9 @@ fn sticky_offset(
         (
             cb_ox + cb_border.left + cb_padding.left,
             cb_oy + cb_border.top + cb_padding.top,
-            (cb_ox + cb_layout.width - cb_border.right - cb_padding.right)
+            (cb_ox + cb_layout.width() - cb_border.right - cb_padding.right)
                 .max(cb_ox + cb_border.left + cb_padding.left),
-            (cb_oy + cb_layout.height - cb_border.bottom - cb_padding.bottom)
+            (cb_oy + cb_layout.height() - cb_border.bottom - cb_padding.bottom)
                 .max(cb_oy + cb_border.top + cb_padding.top),
         )
     };
@@ -510,8 +519,8 @@ fn sticky_offset(
     let bottom = resolve_sticky_inset(style.inset.bottom, sp_h);
     let left = resolve_sticky_inset(style.inset.left, sp_w);
     let right = resolve_sticky_inset(style.inset.right, sp_w);
-    let target_x = clamp_sticky_axis(ox, layout.width, sp_left, sp_right, cb_left, cb_right, left, right);
-    let target_y = clamp_sticky_axis(oy, layout.height, sp_top, sp_bottom, cb_top, cb_bottom, top, bottom);
+    let target_x = clamp_sticky_axis(ox, layout.width(), sp_left, sp_right, cb_left, cb_right, left, right);
+    let target_y = clamp_sticky_axis(oy, layout.height(), sp_top, sp_bottom, cb_top, cb_bottom, top, bottom);
     [target_x - ox, target_y - oy]
 }
 
@@ -561,12 +570,7 @@ fn clamp_sticky_axis(
 pub fn content_rect(layout_tree: &LayoutTree, node: taffy::NodeId, border: Rect) -> Rect {
     let (x, y) = layout_tree.content_origin(node);
     let (width, height) = layout_tree.content_box(node);
-    Rect {
-        x: border.x + x,
-        y: border.y + y,
-        width,
-        height,
-    }
+    acacia_core::engine::rect(border.x() + x, border.y() + y, width, height)
 }
 
 /// Where a node lays its own text: the content box of `border`, laid out as
@@ -595,11 +599,12 @@ pub fn field_text_rect(
     }
     let style = view.style(idx);
     let line = view.line_height(style, style.font_size);
-    Rect {
-        y: content.y + (content.height - line) * 0.5,
-        height: line,
-        ..content
-    }
+    acacia_core::engine::rect(
+        content.x(),
+        content.y() + (content.height() - line) * 0.5,
+        content.width(),
+        line,
+    )
 }
 
 pub fn field_clip_rect(
@@ -614,11 +619,12 @@ pub fn field_clip_rect(
     }
     let content = content_rect(layout_tree, node, border);
     let line = field_text_rect(view, layout_tree, idx, node, border);
-    let top = content.y.min(line.y);
-    let bottom = (content.y + content.height).max(line.y + line.height);
-    Some(Rect {
-        y: top,
-        height: bottom - top,
-        ..content
-    })
+    let top = content.y().min(line.y());
+    let bottom = (content.y() + content.height()).max(line.y() + line.height());
+    Some(acacia_core::engine::rect(
+        content.x(),
+        top,
+        content.width(),
+        bottom - top,
+    ))
 }

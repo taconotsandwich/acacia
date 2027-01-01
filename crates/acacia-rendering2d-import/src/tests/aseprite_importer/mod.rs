@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use super::*;
 use acacia_asset::{ImportTarget, ImporterSettings};
 use acacia_binary::Value;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Rect, Vector2};
 use flate2::Compression;
 use flate2::write::ZlibEncoder;
 
@@ -275,7 +275,7 @@ fn multi_frame_rgba_with_linked_cel_and_hidden_group_imports_sprites_and_atlas()
     assert_eq!(stored0.pivot, [0.5, 0.0]);
     assert_eq!(
         stored0.trim_rect,
-        Some(Rect::from_min_max(Vec2::new(1.0, 1.0), Vec2::new(3.0, 3.0)))
+        Some(Rect::from_min_max(Vector2::new(1.0, 1.0), Vector2::new(3.0, 3.0)))
     );
 
     let atlas_out = result
@@ -374,7 +374,7 @@ fn indexed_palette_respects_transparent_index_on_normal_vs_background_layers() {
     let sprite = read_stored_sprite(&result.outputs[1].output_path);
     assert_eq!(
         sprite.trim_rect,
-        Some(Rect::from_min_max(Vec2::new(1.0, 0.0), Vec2::new(2.0, 1.0)))
+        Some(Rect::from_min_max(Vector2::new(1.0, 0.0), Vector2::new(2.0, 1.0)))
     );
 
     let bg_path = dir.join("bg.aseprite");
@@ -466,7 +466,7 @@ fn embedded_tileset_and_tilemap_cel_composite_with_flips() {
     let sprite = read_stored_sprite(&result.outputs[1].output_path);
     assert_eq!(
         sprite.trim_rect,
-        Some(Rect::from_min_max(Vec2::new(0.0, 0.0), Vec2::new(4.0, 1.0)))
+        Some(Rect::from_min_max(Vector2::new(0.0, 0.0), Vector2::new(4.0, 1.0)))
     );
 
     fs::remove_dir_all(&dir).ok();
@@ -660,7 +660,7 @@ fn large_off_canvas_tilemap_cel_clips_to_canvas_in_bounded_work() {
     let sprite = read_stored_sprite(&result.outputs[1].output_path);
     assert_eq!(
         sprite.trim_rect,
-        Some(Rect::from_min_max(Vec2::new(0.0, 0.0), Vec2::new(1.0, 1.0)))
+        Some(Rect::from_min_max(Vector2::new(0.0, 0.0), Vector2::new(1.0, 1.0)))
     );
 
     fs::remove_dir_all(&dir).ok();

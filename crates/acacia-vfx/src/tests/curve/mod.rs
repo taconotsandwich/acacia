@@ -1,5 +1,5 @@
+use acacia_core::{Vector2, Vector4};
 use acacia_curve::{Curve, CurveError, CurveKey};
-use glam::{Vec2, Vec4};
 use proptest::prelude::*;
 
 #[test]
@@ -70,23 +70,23 @@ fn sample_at_nan_or_infinite_time_stays_finite() {
 
 #[test]
 fn vector_curve_interpolates_componentwise() {
-    let c = Curve::from_pairs([(0.0, Vec2::new(0.0, 10.0)), (1.0, Vec2::new(4.0, 2.0))]).unwrap();
+    let c = Curve::from_pairs([(0.0, Vector2::new(0.0, 10.0)), (1.0, Vector2::new(4.0, 2.0))]).unwrap();
     let mid = c.sample(0.5);
-    assert!((mid - Vec2::new(2.0, 6.0)).length() < 1e-6);
+    assert!((mid - Vector2::new(2.0, 6.0)).length() < 1e-6);
 }
 
 #[test]
 fn color_curve_round_trips_linear_values() {
     let g = Curve::from_pairs([
-        (0.0, Vec4::new(1.0, 0.0, 0.0, 1.0)),
-        (1.0, Vec4::new(0.0, 0.0, 1.0, 0.0)),
+        (0.0, Vector4::new(1.0, 0.0, 0.0, 1.0)),
+        (1.0, Vector4::new(0.0, 0.0, 1.0, 0.0)),
     ])
     .unwrap();
     let mid = g.sample(0.5);
-    assert!((mid - Vec4::new(0.5, 0.0, 0.5, 0.5)).length() < 1e-6);
+    assert!((mid - Vector4::new(0.5, 0.0, 0.5, 0.5)).length() < 1e-6);
 
-    let empty: Curve<Vec4> = Curve::from_keys(Vec::new()).unwrap();
-    assert_eq!(empty.sample(0.5), Vec4::ZERO);
+    let empty: Curve<Vector4> = Curve::from_keys(Vec::new()).unwrap();
+    assert_eq!(empty.sample(0.5), Vector4::ZERO);
 }
 
 proptest! {

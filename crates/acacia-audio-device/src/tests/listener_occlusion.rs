@@ -4,6 +4,8 @@ use acacia_audio_core::{
     AudioError, channels::AudioAmbisonicFormat, channels::AudioSpeakerLayout, clip::AudioClip, clip::AudioClipData,
 };
 use acacia_audio_pcm::engine::pcm_stream_voice;
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 
 use acacia_audio_spatial::{
     spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
@@ -62,8 +64,12 @@ fn listeners(audio: &AudioState, soundfield: bool) {
             .set_listener(
                 index,
                 Some(AudioListener {
-                    position,
-                    forward: if soundfield && index == 7 { -Vec3::Z } else { Vec3::Z },
+                    position: position.to_script(),
+                    forward: if soundfield && index == 7 {
+                        (-Vec3::Z).to_script()
+                    } else {
+                        Vector3::UNIT_Z
+                    },
                     ..Default::default()
                 }),
             )
@@ -162,7 +168,7 @@ fn point_listener_occlusion_leaves_the_clear_path_and_manual_filter_independent(
         .play(
             &clip(&[1.0]),
             &AudioPlayOptions {
-                placement: Some(AudioPlacement::At3D(Vec3::ZERO)),
+                placement: Some(AudioPlacement::At3D(Vector3::ZERO)),
                 listeners: selection(),
                 ..Default::default()
             },

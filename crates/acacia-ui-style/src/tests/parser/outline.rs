@@ -11,7 +11,7 @@ fn a_shorthand_writes_the_width_the_colour_and_the_style() {
     let props = outline_shorthand("2px dashed #00ff00");
     assert!(matches!(props[0], CssProperty::OutlineWidth(w) if w == 2.0));
     assert!(matches!(props[1], CssProperty::OutlineColor(
-        ColorOrCurrent::Color(c)) if (c.g - 1.0).abs() < 0.01));
+        ColorOrCurrent::Color(c)) if (c.g() - 1.0).abs() < 0.01));
     assert!(matches!(
         props[2],
         CssProperty::OutlineStyle(OutlineStyle::Dashed)

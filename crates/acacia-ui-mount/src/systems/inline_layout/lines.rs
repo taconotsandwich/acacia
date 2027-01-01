@@ -217,7 +217,12 @@ impl LineResolver<'_, '_> {
                     (VerticalAlign::Bottom, None) => line.y + line.height - placed.metrics.outer_height,
                     _ => line_baseline - placed.metrics.baseline_offset,
                 };
-                placed.rect.y = outer_top + placed.metrics.margin_top;
+                placed.rect = acacia_core::engine::rect(
+                    placed.rect.x(),
+                    outer_top + placed.metrics.margin_top,
+                    placed.rect.width(),
+                    placed.rect.height(),
+                );
             }
         }
     }
@@ -257,12 +262,22 @@ impl LineResolver<'_, '_> {
                 glyph.glyph.x += offset;
             }
             for placed in self.boxes.iter_mut().filter(|placed| placed.line == line_index) {
-                placed.rect.x += offset;
+                placed.rect = acacia_core::engine::rect(
+                    placed.rect.x() + offset,
+                    placed.rect.y(),
+                    placed.rect.width(),
+                    placed.rect.height(),
+                );
             }
             for empty in self.empty_fragments.iter_mut().filter(|empty| empty.line == line_index) {
-                empty.rect.x += offset;
-                empty.rect.y = line.y;
-                empty.rect.height = line.height;
+                empty.rect = acacia_core::engine::rect(
+                    empty.rect.x() + offset,
+                    empty.rect.y(),
+                    empty.rect.width(),
+                    empty.rect.height(),
+                );
+                empty.rect = acacia_core::engine::rect(empty.rect.x(), line.y, empty.rect.width(), empty.rect.height());
+                empty.rect = acacia_core::engine::rect(empty.rect.x(), empty.rect.y(), empty.rect.width(), line.height);
             }
         }
     }
@@ -281,12 +296,12 @@ impl LineResolver<'_, '_> {
     fn build_result(self, font_system: &mut FontSystem) -> FormattedContext {
         let mut bounds: HashMap<(BoxKey, usize, usize), Rect> = HashMap::new();
         for glyph in &self.glyphs {
-            let rect = Rect {
-                x: glyph.glyph.layout_x,
-                y: glyph.baseline - glyph.content_ascent,
-                width: glyph.glyph.advance_width,
-                height: glyph.content_ascent + glyph.content_descent,
-            };
+            let rect = acacia_core::engine::rect(
+                glyph.glyph.layout_x,
+                glyph.baseline - glyph.content_ascent,
+                glyph.glyph.advance_width,
+                glyph.content_ascent + glyph.content_descent,
+            );
             for key in std::iter::once(BoxKey::Element(glyph.node)).chain(glyph.owners.iter().copied()) {
                 let part = self.part_of(key, glyph.line, glyph.visual);
                 extend_bound(&mut bounds, (key, glyph.line, part), rect);
@@ -346,8 +361,8 @@ impl LineResolver<'_, '_> {
                 rect = expand_inline_edges(rect, style, self.width, left.bp, right.bp);
             }
             let rel = chain_relative_offset(self.view, self.root, node, basis_w, basis_h);
-            rect.x += rel[0];
-            rect.y += rel[1];
+            rect = acacia_core::engine::rect(rect.x() + rel[0], rect.y(), rect.width(), rect.height());
+            rect = acacia_core::engine::rect(rect.x(), rect.y() + rel[1], rect.width(), rect.height());
             let order = match style.direction {
                 acacia_text::Direction::Ltr => part,
                 acacia_text::Direction::Rtl => usize::MAX - part,
@@ -537,12 +552,12 @@ fn justify_inline_line(
     }
     for (idx, b) in boxes.iter().enumerate() {
         if b.line == line_index {
-            entries.push(Entry::Box(idx, b.rect.x, b.rect.x + b.rect.width));
+            entries.push(Entry::Box(idx, b.rect.x(), b.rect.x() + b.rect.width()));
         }
     }
     for (idx, empty) in empty_fragments.iter().enumerate() {
         if empty.line == line_index {
-            entries.push(Entry::Empty(idx, empty.rect.x));
+            entries.push(Entry::Empty(idx, empty.rect.x()));
         }
     }
     entries.sort_by(|a, b| a.x().total_cmp(&b.x()));
@@ -593,8 +608,22 @@ fn justify_inline_line(
                     shift += delta;
                 }
             }
-            Entry::Box(idx, _, _) => boxes[idx].rect.x += shift,
-            Entry::Empty(idx, _) => empty_fragments[idx].rect.x += shift,
+            Entry::Box(idx, _, _) => {
+                boxes[idx].rect = acacia_core::engine::rect(
+                    boxes[idx].rect.x() + shift,
+                    boxes[idx].rect.y(),
+                    boxes[idx].rect.width(),
+                    boxes[idx].rect.height(),
+                )
+            }
+            Entry::Empty(idx, _) => {
+                empty_fragments[idx].rect = acacia_core::engine::rect(
+                    empty_fragments[idx].rect.x() + shift,
+                    empty_fragments[idx].rect.y(),
+                    empty_fragments[idx].rect.width(),
+                    empty_fragments[idx].rect.height(),
+                )
+            }
         }
     }
 }

@@ -1,16 +1,13 @@
-use acacia_core::{Asset, AssetId, AssetRef};
+use acacia_core::engine::ToGlam;
+use acacia_core::{Asset, AssetId, AssetRef, Matrix4x4, Quaternion, Vector3};
 use acacia_loader::{AssetServer, Handle};
 use acacia_script_host::test_harness::ScriptHarness;
-use glam::{Mat4, Quat, Vec3};
 
-use crate::components::Animator3D;
-use crate::components::SkeletonRef;
+use crate::components::{Animator3D, SkeletonRef};
 use crate::graph::descriptor::AnimationGraph3DLoader;
 use crate::graph::node::AnimationGraph3D;
 use crate::root_motion::RootMotionDelta;
-use crate::skeleton::BoneTransform;
-use crate::skeleton::Skeleton3D;
-use crate::skeleton::Skeleton3DLoader;
+use crate::skeleton::{BoneTransform, Skeleton3D, Skeleton3DLoader};
 use acacia_animation_core::BoneIndex;
 use acacia_animation_core::GraphInstanceError;
 use acacia_animation_core::ParameterLayout;
@@ -47,13 +44,13 @@ fn of_finds_the_animator_and_writes_through_to_it() {
 #[test]
 fn root_motion_reads_the_delta_or_no_motion_and_nothing_on_a_dead_node() {
     let mut harness = ScriptHarness::new();
-    let turn = Quat::from_rotation_y(0.5);
+    let turn = Quaternion::create_from_axis_angle(Vector3::UNIT_Y, 0.5);
     let moved = harness.spawn();
     harness.add_component(
         moved,
         RootMotionDelta {
-            translation: Vec3::X,
-            rotation: turn,
+            translation: Vector3::UNIT_X.to_glam(),
+            rotation: turn.to_glam(),
         },
     );
     let still = harness.spawn();
@@ -72,8 +69,8 @@ fn root_motion_reads_the_delta_or_no_motion_and_nothing_on_a_dead_node() {
     assert_eq!(
         read,
         [
-            (Some(Vec3::X), Some(turn)),
-            (Some(Vec3::ZERO), Some(Quat::IDENTITY)),
+            (Some(Vector3::UNIT_X), Some(turn)),
+            (Some(Vector3::ZERO), Some(Quaternion::IDENTITY)),
             (None, None),
         ]
     );
@@ -84,7 +81,7 @@ fn two_bone_skeleton() -> Skeleton3D {
         vec!["root".into(), "hip".into()],
         vec![-1, 0],
         vec![BoneTransform::IDENTITY; 2],
-        vec![Mat4::IDENTITY; 2],
+        vec![Matrix4x4::IDENTITY.to_glam(); 2],
     )
 }
 

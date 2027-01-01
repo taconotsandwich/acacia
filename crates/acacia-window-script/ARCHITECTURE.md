@@ -99,8 +99,7 @@ Package: `acacia-window`. Zone: runtime.
    textures. Shapes are `acacia-input-core`'s `CursorIcon`, `Hidden` among
    them: `Window::cursor_visible` reads `WindowState::shows_cursor`, which
    counts the shape with what `Window::set_cursor_visible` asked.
-4. `position` takes an `IVec2` where C# has `Vector2Int`. `min_size` and
-   `position` read `None` for a window without one, as C# reads null.
+4. `min_size` and `position` read `None` for a window without one, as C# reads null.
 5. `Window` lives outside `acacia-window` because `acacia-script-host`
    with its `ui` feature depends on `acacia-window` through
    `acacia-ui-mount`, so the window crate cannot depend on it in turn.

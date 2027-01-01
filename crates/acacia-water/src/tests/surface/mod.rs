@@ -1,11 +1,12 @@
-use glam::{Vec2, Vec3};
+use acacia_core::engine::ToScript;
+use glam::Vec2;
 
 use super::*;
 
 fn lake(footprint: Vec2) -> WaterSurface {
     WaterSurface {
         kind: WaterKind::Lake,
-        footprint,
+        footprint: footprint.to_script(),
         ..WaterSurface::default()
     }
 }
@@ -63,9 +64,9 @@ fn a_lake_covers_its_footprint_and_an_ocean_everything() {
 fn only_the_wind_the_fetch_and_the_draw_change_the_waves() {
     let surface = WaterSurface::default();
     let optics = WaterSurface {
-        absorption: Vec3::splat(1.0),
-        scattering: Vec3::splat(0.5),
-        footprint: Vec2::splat(7.0),
+        absorption: Vector3::splat(1.0),
+        scattering: Vector3::splat(0.5),
+        footprint: Vector2::splat(7.0),
         ..surface.clone()
     };
     assert!(surface.raises_the_same_waves_as(&optics));
@@ -127,28 +128,28 @@ fn validation_names_the_first_field_out_of_range() {
         (
             "absorption",
             WaterSurface {
-                absorption: Vec3::new(0.1, -0.1, 0.1),
+                absorption: Vector3::new(0.1, -0.1, 0.1),
                 ..base()
             },
         ),
         (
             "scattering",
             WaterSurface {
-                scattering: Vec3::new(0.0, 0.0, f32::NAN),
+                scattering: Vector3::new(0.0, 0.0, f32::NAN),
                 ..base()
             },
         ),
         (
             "footprint",
             WaterSurface {
-                footprint: Vec2::new(10.0, 0.0),
+                footprint: Vector2::new(10.0, 0.0),
                 ..base()
             },
         ),
         (
             "footprint",
             WaterSurface {
-                footprint: Vec2::new(f32::INFINITY, 10.0),
+                footprint: Vector2::new(f32::INFINITY, 10.0),
                 ..base()
             },
         ),
@@ -176,7 +177,7 @@ fn the_kind_keeps_its_index_on_the_scripting_surface() {
 fn serialized_surfaces_round_trip_and_fill_missing_fields_with_defaults() {
     let surface = WaterSurface {
         seed: 42,
-        footprint: Vec2::new(30.0, 60.0),
+        footprint: Vector2::new(30.0, 60.0),
         ..lake(Vec2::ONE)
     };
     let json = serde_json::to_string(&surface).unwrap();

@@ -1,5 +1,6 @@
 use acacia_app::{App, Time};
-use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, ToScript, script_slice};
+use acacia_core::{Entity, Vector2};
 use acacia_ecs::{FixedTimestep, WorldTransform2D};
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::agent_type::NavAgentTypeId;
@@ -45,7 +46,7 @@ fn surface(app: &mut App) -> Entity {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        NavMeshSurface2D::default().with_outline(rectangle(Vec2::ZERO, Vec2::splat(10.0))),
+        NavMeshSurface2D::default().with_outline(rectangle(Vec2::ZERO, Vec2::splat(10.0)).to_script()),
     );
     entity
 }
@@ -55,7 +56,9 @@ fn obstacle(app: &mut App, position: Vec2, half_extents: Vec2, carve: bool) -> E
     app.world.add_component(
         entity,
         NavMeshObstacle2D::default()
-            .with_shape(ObstacleShape2D::Box { half_extents })
+            .with_shape(ObstacleShape2D::Box {
+                half_extents: half_extents.to_script(),
+            })
             .with_carve(carve),
     );
     app.world.add_component(
@@ -82,7 +85,7 @@ fn auto_bake_runs_before_agents_and_stable_scenes_keep_their_generation() {
     surface(&mut app);
     let agent = app.world.spawn();
     let mut component = NavMeshAgent2D::default();
-    component.set_destination(Vec2::splat(8.0));
+    component.set_destination(Vector2::splat(8.0));
     app.world.add_component(agent, component);
     app.world.add_component(
         agent,
@@ -128,7 +131,7 @@ fn auto_bake_tracks_sources_transforms_settings_and_removed_agent_types() {
     assert!(contains(&app, Vec2::splat(0.5), 0));
     assert!(!contains(&app, Vec2::splat(0.5), 3));
     let mut global = app.world.get_component_mut::<WorldTransform2D>(source).unwrap();
-    *global = acacia_ecs::engine::world_transform_2d(Vec2::splat(20.0), global.rotation(), global.scale());
+    *global = acacia_ecs::engine::world_transform_2d(Vec2::splat(20.0), global.rotation(), global.scale().to_glam());
     tick(&mut app);
     assert_eq!(generation(&app), 2);
     assert!(!contains(&app, Vec2::splat(5.0), 0));
@@ -187,7 +190,7 @@ fn disabled_auto_bake_and_invalid_inputs_preserve_the_loaded_mesh() {
 fn empty_scene_does_not_unload_a_manually_loaded_mesh() {
     let mut app = app();
     let mut builder = NavMeshBuilder2D::new();
-    builder.add_outline(&rectangle(Vec2::ZERO, Vec2::splat(10.0)), NavAreaId(0));
+    builder.add_outline(script_slice(&rectangle(Vec2::ZERO, Vec2::splat(10.0))), NavAreaId(0));
     let mesh = engine::builder_bake(
         &builder,
         &AgentType {
@@ -237,7 +240,11 @@ fn static_obstacles_rebake_and_carving_uses_the_baked_radius_and_vertex_cap() {
     tick(&mut app);
     assert!(!contains(&app, Vec2::splat(5.0), 0));
     let mut wt = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
-    *wt = acacia_ecs::engine::world_transform_2d(wt.position().with_x(8.0), wt.rotation(), wt.scale());
+    *wt = acacia_ecs::engine::world_transform_2d(
+        wt.position().to_glam().with_x(8.0),
+        wt.rotation(),
+        wt.scale().to_glam(),
+    );
     tick(&mut app);
     assert!(contains(&app, Vec2::splat(5.0), 0));
     app.world
@@ -274,12 +281,20 @@ fn carving_accumulates_small_moves_and_restores_fully_blocked_meshes() {
     let initial = generation(&app);
     for x in [5.04, 5.08] {
         let mut wt = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
-        *wt = acacia_ecs::engine::world_transform_2d(wt.position().with_x(x), wt.rotation(), wt.scale());
+        *wt = acacia_ecs::engine::world_transform_2d(
+            wt.position().to_glam().with_x(x),
+            wt.rotation(),
+            wt.scale().to_glam(),
+        );
         tick(&mut app);
         assert_eq!(generation(&app), initial);
     }
     let mut wt = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
-    *wt = acacia_ecs::engine::world_transform_2d(wt.position().with_x(5.12), wt.rotation(), wt.scale());
+    *wt = acacia_ecs::engine::world_transform_2d(
+        wt.position().to_glam().with_x(5.12),
+        wt.rotation(),
+        wt.scale().to_glam(),
+    );
     tick(&mut app);
     assert_eq!(generation(&app), initial + 1);
     app.world.set_component_enabled::<NavMeshObstacle2D>(entity, false);
@@ -315,12 +330,16 @@ fn carving_tracks_rotation_scale_shape_and_toggle_and_preserves_area_costs() {
     assert!(!contains(&app, Vec2::new(6.5, 5.0), 0));
     assert!(contains(&app, Vec2::new(5.0, 6.5), 0));
     let mut global = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
-    *global = acacia_ecs::engine::world_transform_2d(global.position(), std::f32::consts::FRAC_PI_2, global.scale());
+    *global = acacia_ecs::engine::world_transform_2d(
+        global.position().to_glam(),
+        std::f32::consts::FRAC_PI_2,
+        global.scale().to_glam(),
+    );
     tick(&mut app);
     assert!(contains(&app, Vec2::new(6.5, 5.0), 0));
     assert!(!contains(&app, Vec2::new(5.0, 6.5), 0));
     let mut global = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
-    *global = acacia_ecs::engine::world_transform_2d(global.position(), global.rotation(), Vec2::splat(0.5));
+    *global = acacia_ecs::engine::world_transform_2d(global.position().to_glam(), global.rotation(), Vec2::splat(0.5));
     tick(&mut app);
     assert!(contains(&app, Vec2::new(5.0, 6.5), 0));
     app.world
@@ -352,14 +371,14 @@ fn recarving_relinks_area_seams_and_new_loads_receive_stationary_obstacles() {
     app.world.add_component(
         other,
         NavMeshSurface2D::default()
-            .with_outline(rectangle(Vec2::new(5.0, 0.0), Vec2::splat(10.0)))
+            .with_outline(rectangle(Vec2::new(5.0, 0.0), Vec2::splat(10.0)).to_script())
             .with_area_override(Some(NavAreaId(3))),
     );
     obstacle(&mut app, Vec2::splat(5.0), Vec2::splat(1.0), true);
     tick(&mut app);
     let path = app.world.resource::<NavigationWorld2D>().find_path(
-        Vec2::new(1.0, 5.0),
-        Vec2::new(9.0, 5.0),
+        Vector2::new(1.0, 5.0),
+        Vector2::new(9.0, 5.0),
         NavAgentTypeId(0),
     );
     assert!(path.is_complete());
@@ -367,13 +386,13 @@ fn recarving_relinks_area_seams_and_new_loads_receive_stationary_obstacles() {
     app.world
         .get_component_mut::<NavMeshSurface2D>(entity)
         .unwrap()
-        .set_outline(rectangle(Vec2::ZERO, Vec2::splat(12.0)));
+        .set_outline(rectangle(Vec2::ZERO, Vec2::splat(12.0)).to_script());
     tick(&mut app);
     assert!(!contains(&app, Vec2::splat(5.0), 0));
     let nav_world = app.world.resource::<NavigationWorld2D>();
     assert!(
         nav_world
-            .find_path(Vec2::new(1.0, 5.0), Vec2::new(11.0, 5.0), NavAgentTypeId(0))
+            .find_path(Vector2::new(1.0, 5.0), Vector2::new(11.0, 5.0), NavAgentTypeId(0))
             .is_complete()
     );
 }
@@ -389,7 +408,7 @@ fn carving_49_box_obstacles_cuts_holes_and_routes_around_them() {
     let floor = app.world.spawn();
     app.world.add_component(
         floor,
-        NavMeshSurface2D::default().with_outline(rectangle(Vec2::ZERO, Vec2::splat(size))),
+        NavMeshSurface2D::default().with_outline(rectangle(Vec2::ZERO, Vec2::splat(size)).to_script()),
     );
     for row in (0..cells).step_by(5) {
         let bottom = (row as f32 * cell - 1.0).max(0.0);
@@ -397,7 +416,7 @@ fn carving_49_box_obstacles_cuts_holes_and_routes_around_them() {
         app.world.add_component(
             road,
             NavMeshSurface2D::default()
-                .with_outline(rectangle(Vec2::new(0.0, bottom), Vec2::new(size, bottom + 2.0)))
+                .with_outline(rectangle(Vec2::new(0.0, bottom), Vec2::new(size, bottom + 2.0)).to_script())
                 .with_area_override(Some(NavAreaId(3))),
         );
     }
@@ -412,7 +431,7 @@ fn carving_49_box_obstacles_cuts_holes_and_routes_around_them() {
             entity,
             NavMeshObstacle2D::default()
                 .with_shape(ObstacleShape2D::Box {
-                    half_extents: Vec2::new(2.0, 1.0),
+                    half_extents: Vector2::new(2.0, 1.0),
                 })
                 .with_carve(true),
         );
@@ -440,17 +459,19 @@ fn carving_49_box_obstacles_cuts_holes_and_routes_around_them() {
             "carved box obstacle at {position} is still walkable"
         );
     }
-    let path = nav_world.find_path(Vec2::new(1.0, 1.0), Vec2::splat(size - 1.0), NavAgentTypeId(0));
+    let path = nav_world.find_path(Vector2::new(1.0, 1.0), Vector2::splat(size - 1.0), NavAgentTypeId(0));
     assert!(path.is_complete(), "path across carved boxes should be complete");
 
     let center_obstacle = positions[24];
     let left = center_obstacle - Vec2::new(4.5, 0.0);
     let right = center_obstacle + Vec2::new(4.5, 0.0);
     assert!(
-        nav_world.raycast(left, right, NavAgentTypeId(0)).is_some(),
+        nav_world
+            .raycast(left.to_script(), right.to_script(), NavAgentTypeId(0))
+            .is_some(),
         "ray across carved box must stop at its carved boundary"
     );
-    let detour = nav_world.find_path(left, right, NavAgentTypeId(0));
+    let detour = nav_world.find_path(left.to_script(), right.to_script(), NavAgentTypeId(0));
     assert!(detour.is_complete(), "path around carved box must be complete");
     assert!(
         detour.waypoints().len() > 2,

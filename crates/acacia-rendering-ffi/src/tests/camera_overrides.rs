@@ -1,4 +1,4 @@
-use acacia_core::{AssetId, Color, SettingValue, SettingValueKind};
+use acacia_core::{AssetId, Color, SettingValue, SettingValueKind, Vector2, Vector3, Vector4};
 use acacia_ecs::World;
 use acacia_ffi_abi::{Out, out_value};
 use acacia_render::CameraRenderOverrides;
@@ -10,7 +10,6 @@ use acacia_scripting_core::script_commands::{
     DeferredCommandScope, begin_script_overlay, end_script_overlay, flush_core_commands,
 };
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use glam::{Vec2, Vec3, Vec4};
 
 use super::*;
 
@@ -132,9 +131,9 @@ fn mutate_read_and_clear_round_trip() {
             ("i", SettingValue::I32(-5)),
             ("u", SettingValue::U32(8)),
             ("f", SettingValue::F32(1.5)),
-            ("v2", SettingValue::Vec2(Vec2::new(1.0, 2.0))),
-            ("v3", SettingValue::Vec3(Vec3::new(1.0, 2.0, 3.0))),
-            ("v4", SettingValue::Vec4(Vec4::new(1.0, 2.0, 3.0, 4.0))),
+            ("v2", SettingValue::Vec2(Vector2::new(1.0, 2.0))),
+            ("v3", SettingValue::Vec3(Vector3::new(1.0, 2.0, 3.0))),
+            ("v4", SettingValue::Vec4(Vector4::new(1.0, 2.0, 3.0, 4.0))),
             ("c", SettingValue::Color(Color::new(0.2, 0.4, 0.6, 0.8))),
             ("e", SettingValue::Enum(1)),
             ("a", SettingValue::AssetReference(AssetId::from_stable_name("ffi-test"))),

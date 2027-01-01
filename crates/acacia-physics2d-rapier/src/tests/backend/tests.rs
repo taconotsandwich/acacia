@@ -8,8 +8,8 @@ fn world_starts_empty() {
 #[test]
 fn registry_lazy_creation() {
     let mut reg = PhysicsWorlds2D::from_backend_factory(
-        Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> { Box::new(RapierBackend2D::new()) }),
-        Vec2::new(0.0, -9.81),
+        Arc::new(|_gravity: Vector2| -> Box<dyn PhysicsBackend2D> { Box::new(RapierBackend2D::new()) }),
+        Vector2::new(0.0, -9.81),
     );
     assert!(!reg.contains(WorldId2D(0)));
     let _ = reg.get_or_default(WorldId2D(0));
@@ -20,11 +20,11 @@ fn registry_lazy_creation() {
 #[test]
 fn registry_default_gravity_propagates() {
     let mut reg = PhysicsWorlds2D::from_backend_factory(
-        Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> { Box::new(RapierBackend2D::new()) }),
-        Vec2::new(0.0, -20.0),
+        Arc::new(|_gravity: Vector2| -> Box<dyn PhysicsBackend2D> { Box::new(RapierBackend2D::new()) }),
+        Vector2::new(0.0, -20.0),
     );
     let w = reg.get_or_default(WorldId2D(3));
-    assert_eq!(w.gravity, Vec2::new(0.0, -20.0));
+    assert_eq!(w.gravity, Vector2::new(0.0, -20.0));
 }
 
 #[test]
@@ -32,7 +32,7 @@ fn sync_inserts_body() {
     let mut w = RapierBackend2D::new();
     let e = Entity::new(1, 1);
     let rb = Rigidbody2D::default();
-    w.sync_entity(e, &rb, Vec2::new(0.0, 5.0), 0.0, None);
+    w.sync_entity(e, &rb, Vector2::new(0.0, 5.0), 0.0, None);
     assert_eq!(w.body_count(), 1);
     assert!(w.lookup_body(e).is_some());
 }
@@ -43,7 +43,7 @@ fn sync_inserts_collider() {
     let e = Entity::new(1, 1);
     let rb = Rigidbody2D::default();
     let c = circle(0.5);
-    w.sync_entity(e, &rb, Vec2::ZERO, 0.0, Some(&c));
+    w.sync_entity(e, &rb, Vector2::ZERO, 0.0, Some(&c));
     assert_eq!(w.body_count(), 1);
     assert_eq!(w.collider_count(), 1);
 }
@@ -54,9 +54,9 @@ fn rebuild_collider_changes_shape() {
     let e = Entity::new(1, 1);
     let rb = Rigidbody2D::default();
     let c = Collider2D::default().with_shape(ColliderShape2D::Box {
-        half_extents: Vec2::ONE,
+        half_extents: Vector2::ONE,
     });
-    w.sync_entity(e, &rb, Vec2::ZERO, 0.0, Some(&c));
+    w.sync_entity(e, &rb, Vector2::ZERO, 0.0, Some(&c));
 
     w.rebuild_collider(e, &circle(2.0));
     let ch = w.lookup_collider(e).unwrap();
@@ -71,8 +71,8 @@ fn cleanup_removes_dead_body() {
     let alive = Entity::new(1, 1);
     let dead = Entity::new(2, 1);
     let rb = Rigidbody2D::default();
-    w.sync_entity(alive, &rb, Vec2::ZERO, 0.0, None);
-    w.sync_entity(dead, &rb, Vec2::ZERO, 0.0, None);
+    w.sync_entity(alive, &rb, Vector2::ZERO, 0.0, None);
+    w.sync_entity(dead, &rb, Vector2::ZERO, 0.0, None);
     assert_eq!(w.body_count(), 2);
 
     let mut live = PhysicsLiveEntities::default();
@@ -85,7 +85,7 @@ fn cleanup_removes_dead_body() {
 
 #[test]
 fn event_drain_iterators_reuse_pending_event_capacity() {
-    let mut w = PhysicsWorld2D::from_backend(Box::new(RapierBackend2D::new()), Vec2::ZERO);
+    let mut w = PhysicsWorld2D::from_backend(Box::new(RapierBackend2D::new()), Vector2::ZERO);
     let a = Entity::new(1, 1);
     let b = Entity::new(2, 1);
 
@@ -105,7 +105,7 @@ fn event_drain_iterators_reuse_pending_event_capacity() {
                 SmallVec::new(),
                 0.0,
                 0.0,
-                Vec2::ZERO,
+                Vector2::ZERO,
             ));
         backend.pending_trigger_events.push(TriggerEvent2D {
             entity_a: a,
@@ -151,7 +151,7 @@ fn event_drain_iterators_reuse_pending_event_capacity() {
 
 #[test]
 fn event_vector_drains_reuse_pending_event_capacity() {
-    let mut w = PhysicsWorld2D::from_backend(Box::new(RapierBackend2D::new()), Vec2::ZERO);
+    let mut w = PhysicsWorld2D::from_backend(Box::new(RapierBackend2D::new()), Vector2::ZERO);
     let a = Entity::new(1, 1);
     let b = Entity::new(2, 1);
 
@@ -171,7 +171,7 @@ fn event_vector_drains_reuse_pending_event_capacity() {
                 SmallVec::new(),
                 0.0,
                 0.0,
-                Vec2::ZERO,
+                Vector2::ZERO,
             ));
         backend.pending_trigger_events.push(TriggerEvent2D {
             entity_a: a,

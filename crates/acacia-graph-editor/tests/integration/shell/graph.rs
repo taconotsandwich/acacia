@@ -123,7 +123,7 @@ fn slider_thumb(app: &App, entity: acacia_core::Entity, key: &str) -> [f32; 4] {
     let document = store.get(entity).unwrap();
     let node = document.resolve(&app.world, slider).unwrap();
     let thumb = acacia_ui_mount::systems::controls::slider_thumb_rect(&app.world, document, node).unwrap();
-    [thumb.x, thumb.y, thumb.width, thumb.height]
+    [thumb.x(), thumb.y(), thumb.width(), thumb.height()]
 }
 
 fn slider_thumb_center(app: &App, entity: acacia_core::Entity, key: &str) -> [f32; 2] {
@@ -292,7 +292,7 @@ fn graph_queries_publish_only_origin_compensation_and_discard_stale_previews() {
         .iter()
         .find(|node| node.id.to_string() == SOURCE)
         .unwrap();
-    assert_eq!(projected.rect.x, current.projection.origin[0] - 1000.0);
+    assert_eq!(projected.rect.x(), current.projection.origin[0] - 1000.0);
     let version = handle.version();
     handle.graph_frame(None, None, None, false, false).unwrap();
     assert_eq!(handle.version(), version);

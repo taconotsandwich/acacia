@@ -4,6 +4,8 @@ use crate::retarget_authoring::{
 };
 use acacia_animation3d::BoneTransform;
 use acacia_animation3d::clip::BoneTrack;
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use glam::Quat;
 
@@ -53,7 +55,10 @@ fn fixture() -> (RetargetMapDocument, Skeleton3D, Skeleton3D, AnimationClip3D) {
         .push(BoneTrack {
             bone_index: 0,
             translations: Curve::new(
-                vec![CurveKey::new(0.0, Vec3::ZERO), CurveKey::new(1.0, Vec3::X * 4.0)],
+                vec![
+                    CurveKey::new(0.0, Vector3::ZERO),
+                    CurveKey::new(1.0, (Vec3::X * 4.0).to_script()),
+                ],
                 CurveInterpolation::Linear,
             )
             .unwrap(),

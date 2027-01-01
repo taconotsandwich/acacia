@@ -1,11 +1,12 @@
-use acacia_core::GizmoTool;
+use acacia_core::engine::ToGlam;
+use acacia_core::{GizmoTool, Vector3};
 use acacia_editor_test_support::rendering2d_fixtures::loaded_sprite_2d;
 use acacia_gizmos::{GizmoAxis, Gizmos2D};
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::gizmo2d::EDITOR_GIZMO_2D_ROTATE_RADIUS_PX;
 use acacia_rendering_editor::viewport::test_support::gizmo::identity_transform;
 use acacia_rendering_editor::viewport::test_support::runtime_ui::spawn_sprite_node;
-use glam::{Vec2, Vec3};
+use glam::Vec2;
 
 /// The 2D view draws the gizmo through the 2D editor camera, so grabbing and
 /// dragging it has to go through that camera too: a click on the drawn X or
@@ -25,8 +26,8 @@ fn editor_2d_gizmo_hit_tests_and_drags_with_the_2d_camera() {
         .expect("a selected sprite puts the scene view in 2D");
 
     // Where the 2D overlay draws the gizmo origin and its handles.
-    let origin_x = f64::from((0.0 - rect.min().x) / rect.width * r.width as f32);
-    let origin_y = f64::from(rect.max().y / rect.height * r.height as f32);
+    let origin_x = f64::from((0.0 - rect.min().x) / rect.width() * r.width as f32);
+    let origin_y = f64::from(rect.max().y / rect.height() * r.height as f32);
     let x_handle = (origin_x + 30.0, origin_y);
     let y_handle = (origin_x, origin_y - 30.0);
     assert_eq!(
@@ -45,7 +46,7 @@ fn editor_2d_gizmo_hit_tests_and_drags_with_the_2d_camera() {
     let moved = r
         .gizmo_drag_to(x_handle.0 + 40.0, x_handle.1 + 17.0)
         .expect("a drag is live");
-    let world_per_pixel = rect.width / r.width as f32;
+    let world_per_pixel = rect.width() / r.width as f32;
     assert!(
         (moved.position.x - 40.0 * world_per_pixel).abs() < 1e-4,
         "a 40 px drag along X moves the node {} world units, got {}",
@@ -72,8 +73,8 @@ fn editor_2d_rotate_tool_draws_and_drags_a_ring_about_z() {
     let rect = r
         .editor_2d_view_rect()
         .expect("a selected sprite puts the scene view in 2D");
-    let origin_x = f64::from((0.0 - rect.min().x) / rect.width * r.width as f32);
-    let origin_y = f64::from(rect.max().y / rect.height * r.height as f32);
+    let origin_x = f64::from((0.0 - rect.min().x) / rect.width() * r.width as f32);
+    let origin_y = f64::from(rect.max().y / rect.height() * r.height as f32);
     // A point on the ring half way between where the X and Y arrows point.
     let reach = f64::from(EDITOR_GIZMO_2D_ROTATE_RADIUS_PX) / std::f64::consts::SQRT_2;
     let on_ring = (origin_x + reach, origin_y - reach);
@@ -124,10 +125,10 @@ fn editor_2d_rotate_tool_draws_and_drags_a_ring_about_z() {
     let turned = r
         .gizmo_drag_to(origin_x - reach, origin_y - reach)
         .expect("a drag is live");
-    let (axis, angle) = turned.rotation.to_axis_angle();
+    let (axis, angle) = turned.rotation.to_glam().to_axis_angle();
     assert!(
         axis.z > 0.999 && (angle - std::f32::consts::FRAC_PI_2).abs() < 1e-3,
         "a quarter turn around the ring turns the node a quarter about +Z, got {axis:?} {angle}"
     );
-    assert_eq!(turned.position, Vec3::ZERO, "a rotation never moves the node");
+    assert_eq!(turned.position, Vector3::ZERO, "a rotation never moves the node");
 }

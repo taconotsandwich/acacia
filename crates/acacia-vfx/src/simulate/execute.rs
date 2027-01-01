@@ -1,4 +1,5 @@
-use glam::Vec3;
+use acacia_core::Vector3;
+use acacia_core::engine::{ToGlam, ToScript};
 
 use crate::buffer::ParticleBuffer;
 use crate::compiled::CompiledEffect;
@@ -30,13 +31,13 @@ pub(crate) struct OpContext<'a, V: SimVec> {
 
 impl<V: SimVec> OpContext<'_, V> {
     /// A world-space vector value in storage space.
-    fn world_vector(&self, value: Vec3) -> V {
+    fn world_vector(&self, value: Vector3) -> V {
         self.frame.vector_from_world(V::from_vec3(value))
     }
 
     /// A vector value authored in `local` (emitter) or world space, in
     /// storage space.
-    fn spaced_vector(&self, value: Vec3, local: bool) -> V {
+    fn spaced_vector(&self, value: Vector3, local: bool) -> V {
         if local {
             self.frame.vector_from_emitter(V::from_vec3(value))
         } else {
@@ -194,7 +195,7 @@ pub(crate) fn run_ops<V: SimVec>(
             }
             Op::TextureSheet { grid, frame, cycles } => {
                 if let Some(cell) = lanes.frame.as_deref_mut() {
-                    let frames = grid.x.saturating_mul(grid.y).max(1);
+                    let frames = (grid.x.max(1) as u32).saturating_mul(grid.y.max(1) as u32);
                     for i in 0..count {
                         let progress = frame.eval(t[i], random(i), channel, cx.eval);
                         cell[i] = sheet_frame(progress, *cycles, frames) as f32;
@@ -235,9 +236,13 @@ pub(crate) fn integrate<V: SimVec, E: ParticleEvents>(
             continue;
         };
         if config.response {
-            let (position, velocity) = bounce(&hit, frame.vector_to_world(lanes.velocity[i]).to_vec3(), config);
-            lanes.position[i] = frame.point_from_world(V::from_vec3(position));
-            lanes.velocity[i] = frame.vector_from_world(V::from_vec3(velocity));
+            let (position, velocity) = bounce(
+                &hit,
+                frame.vector_to_world(lanes.velocity[i]).to_vec3().to_glam(),
+                config,
+            );
+            lanes.position[i] = frame.point_from_world(V::from_vec3(position.to_script()));
+            lanes.velocity[i] = frame.vector_from_world(V::from_vec3(velocity.to_script()));
             let lifetime_loss = config.lifetime_loss.clamp(0.0, 1.0);
             if lifetime_loss > 0.0 {
                 // Ageing (not shortening the lifetime) keeps normalized age

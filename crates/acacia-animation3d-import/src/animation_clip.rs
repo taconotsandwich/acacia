@@ -8,8 +8,7 @@ use acacia_animation_core::{LoopMode as LoopMode3D, SyncMarker, TagPayload};
 use acacia_animation3d::clip::RootMotionTrack;
 use acacia_animation3d::{BoneTrack, MorphTrack};
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
-use acacia_core::AssetId;
-use glam::{Quat, Vec3};
+use acacia_core::{AssetId, Quaternion, Vector3};
 use serde::Deserialize;
 
 use acacia_import_core::authored_enum::{Variant, deserialize};
@@ -186,18 +185,18 @@ fn ensure_finite(value: f32, field: &str) -> Result<f32, AssetRegistryError> {
     }
 }
 
-fn vec3_from_array(value: [f32; 3], field: &str) -> Result<Vec3, AssetRegistryError> {
+fn vec3_from_array(value: [f32; 3], field: &str) -> Result<Vector3, AssetRegistryError> {
     for (index, item) in value.iter().enumerate() {
         ensure_finite(*item, &format!("{field}[{index}]"))?;
     }
-    Ok(Vec3::new(value[0], value[1], value[2]))
+    Ok(Vector3::new(value[0], value[1], value[2]))
 }
 
-fn quat_from_array(value: [f32; 4], field: &str) -> Result<Quat, AssetRegistryError> {
+fn quat_from_array(value: [f32; 4], field: &str) -> Result<Quaternion, AssetRegistryError> {
     for (index, item) in value.iter().enumerate() {
         ensure_finite(*item, &format!("{field}[{index}]"))?;
     }
-    let quat = Quat::from_xyzw(value[0], value[1], value[2], value[3]);
+    let quat = Quaternion::new(value[0], value[1], value[2], value[3]);
     let length_squared = quat.length_squared();
     if !length_squared.is_finite() || length_squared <= f32::EPSILON {
         return Err(field_error(field, "must be a non-zero quaternion with a finite length"));
@@ -237,14 +236,14 @@ where
 fn animation_curve_vec3_from_document(
     curve: AnimationCurveDocument<[f32; 3]>,
     field: &str,
-) -> Result<Curve<Vec3>, AssetRegistryError> {
+) -> Result<Curve<Vector3>, AssetRegistryError> {
     animation_curve_from_document(curve, field, vec3_from_array)
 }
 
 fn animation_curve_quat_from_document(
     curve: AnimationCurveDocument<[f32; 4]>,
     field: &str,
-) -> Result<Curve<Quat>, AssetRegistryError> {
+) -> Result<Curve<Quaternion>, AssetRegistryError> {
     animation_curve_from_document(curve, field, quat_from_array)
 }
 

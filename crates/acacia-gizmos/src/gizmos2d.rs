@@ -1,9 +1,10 @@
+use acacia_core::engine::{ToGlam, glam_slice};
 use core::f32::consts::TAU;
 
 use acacia_app::RenderLayerMask;
-use acacia_core::{Color, NodePose2D, Rect, TextureRef};
+use acacia_core::{Color, Matrix3x2, NodePose2D, Rect, TextureRef, Vector2};
 use acacia_ecs::Resource;
-use glam::{Affine2, Vec2, Vec3};
+use glam::{Vec2, Vec3};
 
 use crate::recorder::{
     GizmoRecorder, define_gizmo_scope, style_with_cap, style_with_color, style_with_dash_period, style_with_depth_mode,
@@ -109,12 +110,12 @@ impl Gizmos2D {
 
     /// Push `pose` onto the transform stack and restore it when the guard drops.
     pub fn with_pose(&mut self, pose: NodePose2D) -> GizmoScope2D<'_, Self> {
-        GizmoScope2D::matrix(self, affine2_to_mat4(pose.to_affine()))
+        GizmoScope2D::matrix(self, affine2_to_mat4(pose.to_matrix().to_glam()))
     }
 
     /// Push an affine transform matrix onto the transform stack.
-    pub fn with_matrix(&mut self, matrix: Affine2) -> GizmoScope2D<'_, Self> {
-        GizmoScope2D::matrix(self, affine2_to_mat4(matrix))
+    pub fn with_matrix(&mut self, matrix: Matrix3x2) -> GizmoScope2D<'_, Self> {
+        GizmoScope2D::matrix(self, affine2_to_mat4(matrix.to_glam()))
     }
 
     /// Push an explicit style without a scope guard. Pair with [`Self::pop_style`].
@@ -128,8 +129,8 @@ impl Gizmos2D {
     }
 
     /// Push an explicit affine matrix without a scope guard. Pair with [`Self::pop_matrix`].
-    pub fn push_matrix(&mut self, matrix: Affine2) {
-        self.recorder.push_matrix(affine2_to_mat4(matrix));
+    pub fn push_matrix(&mut self, matrix: Matrix3x2) {
+        self.recorder.push_matrix(affine2_to_mat4(matrix.to_glam()));
     }
 
     /// Pop the top transform matrix, returning `false` if only identity remains.
@@ -153,53 +154,70 @@ impl Gizmos2D {
     }
 
     /// Draw a filled 2D triangle with vertices `a`, `b`, `c`.
-    pub fn triangle(&mut self, a: Vec2, b: Vec2, c: Vec2, color: Color) {
-        self.emit_target(|ctx| tessellate::push_triangle(ctx, a.extend(0.0), b.extend(0.0), c.extend(0.0), color));
+    pub fn triangle(&mut self, a: Vector2, b: Vector2, c: Vector2, color: Color) {
+        self.emit_target(|ctx| {
+            tessellate::push_triangle(
+                ctx,
+                a.to_glam().extend(0.0),
+                b.to_glam().extend(0.0),
+                c.to_glam().extend(0.0),
+                color,
+            )
+        });
     }
 
     /// Draw a 2D line segment between `a` and `b`.
-    pub fn line(&mut self, a: Vec2, b: Vec2, color: Color) {
-        self.emit_target(|ctx| draw2d_primitive::polyline(ctx, &[a, b], false, color));
+    pub fn line(&mut self, a: Vector2, b: Vector2, color: Color) {
+        self.emit_target(|ctx| draw2d_primitive::polyline(ctx, &[a.to_glam(), b.to_glam()], false, color));
     }
 
     /// Draw a 2D ray from `origin` along `dir`.
-    pub fn ray(&mut self, origin: Vec2, dir: Vec2, color: Color) {
-        self.emit_target(|ctx| draw2d_primitive::polyline(ctx, &[origin, origin + dir], false, color));
+    pub fn ray(&mut self, origin: Vector2, dir: Vector2, color: Color) {
+        self.emit_target(|ctx| {
+            draw2d_primitive::polyline(ctx, &[origin.to_glam(), (origin + dir).to_glam()], false, color)
+        });
     }
 
     /// Draw a 2D open or closed polyline through `points`.
-    pub fn polyline(&mut self, points: &[Vec2], closed: bool, color: Color) {
-        self.emit_target(|ctx| draw2d_primitive::polyline(ctx, points, closed, color));
+    pub fn polyline(&mut self, points: &[Vector2], closed: bool, color: Color) {
+        self.emit_target(|ctx| draw2d_primitive::polyline(ctx, glam_slice(points), closed, color));
     }
 
     /// Draw a wireframe 2D circle.
-    pub fn circle(&mut self, center: Vec2, radius: f32, color: Color) {
-        self.emit_target(|ctx| draw2d_primitive::circle(ctx, center, radius, false, color));
+    pub fn circle(&mut self, center: Vector2, radius: f32, color: Color) {
+        self.emit_target(|ctx| draw2d_primitive::circle(ctx, center.to_glam(), radius, false, color));
     }
 
     /// Draw a filled 2D circle.
-    pub fn circle_filled(&mut self, center: Vec2, radius: f32, color: Color) {
-        self.emit_target(|ctx| draw2d_primitive::circle(ctx, center, radius, true, color));
+    pub fn circle_filled(&mut self, center: Vector2, radius: f32, color: Color) {
+        self.emit_target(|ctx| draw2d_primitive::circle(ctx, center.to_glam(), radius, true, color));
     }
 
     /// Draw a 2D circular arc starting at `start_angle_rad` spanning `sweep_rad`.
-    pub fn arc(&mut self, center: Vec2, radius: f32, start_angle_rad: f32, sweep_rad: f32, color: Color) {
+    pub fn arc(&mut self, center: Vector2, radius: f32, start_angle_rad: f32, sweep_rad: f32, color: Color) {
         self.emit_target(|ctx| {
-            draw2d_primitive::arc(ctx, center, radius, [start_angle_rad, sweep_rad], false, color);
+            draw2d_primitive::arc(
+                ctx,
+                center.to_glam(),
+                radius,
+                [start_angle_rad, sweep_rad],
+                false,
+                color,
+            );
         });
     }
 
     /// Draw a filled 2D pie sector starting at `start_angle_rad` spanning `sweep_rad`.
-    pub fn sector(&mut self, center: Vec2, radius: f32, start_angle_rad: f32, sweep_rad: f32, color: Color) {
+    pub fn sector(&mut self, center: Vector2, radius: f32, start_angle_rad: f32, sweep_rad: f32, color: Color) {
         self.emit_target(|ctx| {
-            draw2d_primitive::arc(ctx, center, radius, [start_angle_rad, sweep_rad], true, color);
+            draw2d_primitive::arc(ctx, center.to_glam(), radius, [start_angle_rad, sweep_rad], true, color);
         });
     }
 
     /// Draw a filled 2D annulus (ring band) between `inner_radius` and `outer_radius`.
     pub fn annulus(
         &mut self,
-        center: Vec2,
+        center: Vector2,
         inner_radius: f32,
         outer_radius: f32,
         start_angle_rad: f32,
@@ -209,7 +227,7 @@ impl Gizmos2D {
         self.emit_target(|ctx| {
             tessellate::push_annulus_2d(
                 ctx,
-                center,
+                center.to_glam(),
                 [inner_radius, outer_radius],
                 [start_angle_rad, sweep_rad],
                 color,
@@ -218,13 +236,13 @@ impl Gizmos2D {
     }
 
     /// Draw an oriented wireframe 2D rectangle centered at `center`.
-    pub fn rect(&mut self, center: Vec2, size: Vec2, angle_rad: f32, color: Color) {
-        self.emit_target(|ctx| draw2d_primitive::rect(ctx, center, size, angle_rad, false, color));
+    pub fn rect(&mut self, center: Vector2, size: Vector2, angle_rad: f32, color: Color) {
+        self.emit_target(|ctx| draw2d_primitive::rect(ctx, center.to_glam(), size.to_glam(), angle_rad, false, color));
     }
 
     /// Draw an oriented filled 2D rectangle centered at `center`.
-    pub fn rect_filled(&mut self, center: Vec2, size: Vec2, angle_rad: f32, color: Color) {
-        self.emit_target(|ctx| draw2d_primitive::rect(ctx, center, size, angle_rad, true, color));
+    pub fn rect_filled(&mut self, center: Vector2, size: Vector2, angle_rad: f32, color: Color) {
+        self.emit_target(|ctx| draw2d_primitive::rect(ctx, center.to_glam(), size.to_glam(), angle_rad, true, color));
     }
 
     /// Draw an axis-aligned 2D bounding box.
@@ -236,63 +254,85 @@ impl Gizmos2D {
     }
 
     /// Draw a wireframe 2D capsule centered at `center`.
-    pub fn capsule(&mut self, center: Vec2, radius: f32, half_height: f32, angle_rad: f32, color: Color) {
-        self.emit_target(|ctx| tessellate::push_capsule_2d(ctx, center, radius, half_height, angle_rad, color));
+    pub fn capsule(&mut self, center: Vector2, radius: f32, half_height: f32, angle_rad: f32, color: Color) {
+        self.emit_target(|ctx| {
+            tessellate::push_capsule_2d(ctx, center.to_glam(), radius, half_height, angle_rad, color)
+        });
     }
 
     /// Draw a closed 2D polygon outline.
-    pub fn polygon(&mut self, points: &[Vec2], color: Color) {
-        self.emit_target(|ctx| draw2d_primitive::polygon(ctx, points, false, color));
+    pub fn polygon(&mut self, points: &[Vector2], color: Color) {
+        self.emit_target(|ctx| draw2d_primitive::polygon(ctx, glam_slice(points), false, color));
     }
 
     /// Draw a filled convex/fan 2D polygon.
-    pub fn polygon_filled(&mut self, points: &[Vec2], color: Color) {
-        self.emit_target(|ctx| draw2d_primitive::polygon(ctx, points, true, color));
+    pub fn polygon_filled(&mut self, points: &[Vector2], color: Color) {
+        self.emit_target(|ctx| draw2d_primitive::polygon(ctx, glam_slice(points), true, color));
     }
 
     /// Draw a 2D arrow with chevron head from `start` to `end`.
-    pub fn arrow(&mut self, start: Vec2, end: Vec2, head_size: f32, color: Color) {
-        self.emit_target(|ctx| tessellate::push_arrow(ctx, start.extend(0.0), end.extend(0.0), head_size, color));
+    pub fn arrow(&mut self, start: Vector2, end: Vector2, head_size: f32, color: Color) {
+        self.emit_target(|ctx| {
+            tessellate::push_arrow(
+                ctx,
+                start.to_glam().extend(0.0),
+                end.to_glam().extend(0.0),
+                head_size,
+                color,
+            )
+        });
     }
 
     /// Draw a 2D cross hair centered at `center`.
-    pub fn cross(&mut self, center: Vec2, size: f32, color: Color) {
-        self.emit_target(|ctx| draw2d_primitive::cross(ctx, center, size, color));
+    pub fn cross(&mut self, center: Vector2, size: f32, color: Color) {
+        self.emit_target(|ctx| draw2d_primitive::cross(ctx, center.to_glam(), size, color));
     }
 
     /// Draw a screen-sized billboarded 2D marker glyph at `position`.
-    pub fn marker(&mut self, position: Vec2, size_px: f32, shape: GizmoMarkerShape, color: Color) {
-        self.emit_target(|ctx| tessellate::push_marker(ctx, position.extend(0.0), size_px, shape, color));
+    pub fn marker(&mut self, position: Vector2, size_px: f32, shape: GizmoMarkerShape, color: Color) {
+        self.emit_target(|ctx| tessellate::push_marker(ctx, position.to_glam().extend(0.0), size_px, shape, color));
     }
 
     /// Draw a 2D regular grid centered at `center`.
-    pub fn grid(&mut self, center: Vec2, cell_size: Vec2, cells: [u32; 2], color: Color) {
+    pub fn grid(&mut self, center: Vector2, cell_size: Vector2, cells_x: u32, cells_y: u32, color: Color) {
         self.emit_target(|ctx| {
-            tessellate::push_grid(ctx, center.extend(0.0), [Vec3::X, Vec3::Y], cell_size, cells, color);
+            tessellate::push_grid(
+                ctx,
+                center.to_glam().extend(0.0),
+                [Vec3::X, Vec3::Y],
+                cell_size.to_glam(),
+                [cells_x, cells_y],
+                color,
+            );
         });
     }
 
     /// Draw a cubic Bezier curve sampled in `segments` steps.
-    pub fn bezier(&mut self, p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, segments: u32, color: Color) {
-        let ctrl = [p0.extend(0.0), p1.extend(0.0), p2.extend(0.0), p3.extend(0.0)];
+    pub fn bezier(&mut self, p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, segments: u32, color: Color) {
+        let ctrl = [
+            p0.to_glam().extend(0.0),
+            p1.to_glam().extend(0.0),
+            p2.to_glam().extend(0.0),
+            p3.to_glam().extend(0.0),
+        ];
         self.emit_target(|ctx| tessellate::push_bezier(ctx, ctrl, segments, color));
     }
 
     /// Draw red/green XY local axes arrows anchored at `pose`.
     pub fn axes(&mut self, pose: NodePose2D, size: f32) {
-        self.emit_target(|ctx| draw2d_primitive::axes(ctx, pose.position, pose.rotation, size));
+        self.emit_target(|ctx| draw2d_primitive::axes(ctx, pose.position.to_glam(), pose.rotation, size));
     }
 
     /// Record a deferred world-space 2D icon billboard of `texture`; a nil texture records nothing.
-    pub fn icon(&mut self, position: Vec2, texture: TextureRef, size_px: f32, tint: Color) {
-        self.emit_target(|ctx| tessellate::push_icon(ctx, position.extend(0.0), texture, size_px, tint));
+    pub fn icon(&mut self, position: Vector2, texture: TextureRef, size_px: f32, tint: Color) {
+        self.emit_target(|ctx| tessellate::push_icon(ctx, position.to_glam().extend(0.0), texture, size_px, tint));
     }
 
     /// Record a deferred world-space 2D label with an explicit pixel font size.
-    pub fn label(&mut self, position: Vec2, text: impl Into<String>, color: Color, font_size_px: f32) {
+    pub fn label(&mut self, position: Vector2, text: impl Into<String>, color: Color, font_size_px: f32) {
         let text = text.into();
         let font_size_px = font_size_px.max(1.0);
-        self.emit_target(|ctx| tessellate::push_label(ctx, position.extend(0.0), text, color, font_size_px));
+        self.emit_target(|ctx| tessellate::push_label(ctx, position.to_glam().extend(0.0), text, color, font_size_px));
     }
 
     /// Stamp a [`RetainedGizmo2D`] at `pose` using the current style group, tint, and matrix.
@@ -300,7 +340,7 @@ impl Gizmos2D {
         if gizmo.is_empty() {
             return;
         }
-        let pose_mat = affine2_to_mat4(pose.to_affine());
+        let pose_mat = affine2_to_mat4(pose.to_matrix().to_glam());
         self.recorder.emit(|batch, style, mat, _| {
             batch.extend_filtered(
                 &gizmo.batch,

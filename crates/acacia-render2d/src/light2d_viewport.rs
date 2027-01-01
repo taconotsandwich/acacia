@@ -7,6 +7,7 @@
 //! `ScreenSize` and `PixelsPerUnit`, all owned here, and `acacia-render2d`
 //! depends on `acacia-light2d` — not the other way round.
 
+use acacia_core::engine::ToGlam;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_light2d::{LightActive2D, LightViewport2D};
 
@@ -22,7 +23,8 @@ fn light_viewport(
     settings: &Render2DSettings,
     capture: bool,
 ) -> LightViewport2D {
-    let proj = resolve_camera_2d_projection_for_output(camera, transform.position(), screen, settings, capture);
+    let proj =
+        resolve_camera_2d_projection_for_output(camera, transform.position().to_glam(), screen, settings, capture);
     let letterboxed = proj.active_pixels != proj.base_pixels;
     let (half_w, half_h) = proj.half_extents;
     let cam_pos = proj.center;

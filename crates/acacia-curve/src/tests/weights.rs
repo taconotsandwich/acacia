@@ -1,8 +1,8 @@
 use alloc::vec;
 use alloc::vec::Vec;
 
+use acacia_core::Vector2;
 use acacia_value::Value;
-use glam::Vec2;
 
 use crate::{Curve, CurveError, CurveExtrapolation, CurveInterpolation, CurveKey, ValueCurve};
 
@@ -126,9 +126,9 @@ fn weights_shape_every_lane_and_value_shape_alike() {
             .map(|key| {
                 let mut lanes = CurveKey::hermite(
                     key.time,
-                    Vec2::splat(key.value),
-                    Vec2::splat(key.in_tangent.unwrap()),
-                    Vec2::splat(key.out_tangent.unwrap()),
+                    Vector2::splat(key.value),
+                    Vector2::splat(key.in_tangent.unwrap()),
+                    Vector2::splat(key.out_tangent.unwrap()),
                 );
                 lanes.in_weight = key.in_weight;
                 lanes.out_weight = key.out_weight;
@@ -158,7 +158,7 @@ fn weights_shape_every_lane_and_value_shape_alike() {
     for time in [0.2_f32, 0.5, 0.8] {
         let expected = scalar.sample(time);
         assert!((wide.sample(time) - f64::from(expected)).abs() < 1e-6);
-        assert_eq!(vector.sample(time), Vec2::splat(expected));
+        assert_eq!(vector.sample(time), Vector2::splat(expected));
         assert_eq!(dynamic.sample(time), Value::Float(wide.sample(time)));
     }
 }

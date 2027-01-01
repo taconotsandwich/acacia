@@ -74,12 +74,12 @@ fn inline_block_container_honors_text_indent_and_justify_and_rtl_start() {
     let first_text = tree.children(first_span)[0];
     let first_rect = state.layout_rect(&world, first_text).unwrap();
     let first_shape = tree.shaped_text(first_text).unwrap();
-    let first_glyph_x = (first_rect.x - j_rect.x) + first_shape.lines[0].glyphs[0].layout_x;
+    let first_glyph_x = (first_rect.x() - j_rect.x()) + first_shape.lines[0].glyphs[0].layout_x;
     assert!(
         (first_glyph_x - 24.0).abs() <= 0.5,
         "line 0 should start at 24px text-indent, got {first_glyph_x}"
     );
-    let first_line_y = first_rect.y + first_shape.lines[0].top;
+    let first_line_y = first_rect.y() + first_shape.lines[0].top;
     let max_line0_right = tree
         .children(j)
         .iter()
@@ -87,7 +87,7 @@ fn inline_block_container_honors_text_indent_and_justify_and_rtl_start() {
         .filter_map(|tid| {
             let rect = state.layout_rect(&world, tid)?;
             let shape = tree.shaped_text(tid)?;
-            Some((rect.x - j_rect.x, rect.y, shape))
+            Some((rect.x() - j_rect.x(), rect.y(), shape))
         })
         .flat_map(|(ox, oy, s)| {
             s.lines
@@ -108,7 +108,7 @@ fn inline_block_container_honors_text_indent_and_justify_and_rtl_start() {
     let r_right = r_shape.lines[0]
         .glyphs
         .iter()
-        .map(|g| (r_text_rect.x - r_rect.x) + g.layout_x + g.advance_width)
+        .map(|g| (r_text_rect.x() - r_rect.x()) + g.layout_x + g.advance_width)
         .fold(0.0f32, f32::max);
     assert!(
         (r_right - 200.0).abs() <= 0.5,

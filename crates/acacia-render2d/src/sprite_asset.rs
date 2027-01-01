@@ -12,16 +12,17 @@
 //! and runtime handles. The `Stored*` siblings below carry the on-disk
 //! representations that the loader deserialises.
 
-use acacia_core::Rect;
 use std::collections::HashMap;
 
-use acacia_core::{Asset, AssetId, AssetRef, FilterMode, Resource, TextureColorSpace, TextureWrapMode};
+use acacia_core::{
+    Asset, AssetId, AssetRef, FilterMode, Rect, Resource, TextureColorSpace, TextureWrapMode, Vector2, Vector4,
+};
 #[cfg(feature = "render")]
 use acacia_gpu::GpuTextureId;
 #[cfg(feature = "render")]
 use acacia_image::Texture;
 use acacia_loader::Handle;
-use glam::{Vec2, Vec4};
+use glam::Vec2;
 use serde::{Deserialize, Serialize};
 
 /// Default `pixels_per_unit` for sprites — matches the pinned 2D convention.
@@ -64,10 +65,10 @@ pub struct Sprite {
     /// Optional trimmed inner rect for atlas-packed sprites with stripped
     /// transparent margins.
     pub(crate) trim_rect: Option<Rect>,
-    pub(crate) pivot: Vec2,
+    pub(crate) pivot: Vector2,
     pub(crate) pixels_per_unit: f32,
     /// 9-slice borders in pixels `(left, bottom, right, top)`.
-    pub(crate) border: Option<Vec4>,
+    pub(crate) border: Option<Vector4>,
     /// Polygon-mode mesh data when the sprite is not a plain quad.
     pub(crate) mesh: Option<SpriteMesh>,
     /// Physics-shape outlines (list of polygon loops). Consumed by
@@ -95,7 +96,7 @@ impl Sprite {
         self.trim_rect
     }
 
-    pub const fn pivot(&self) -> Vec2 {
+    pub const fn pivot(&self) -> Vector2 {
         self.pivot
     }
 
@@ -103,7 +104,7 @@ impl Sprite {
         self.pixels_per_unit
     }
 
-    pub const fn border(&self) -> Option<Vec4> {
+    pub const fn border(&self) -> Option<Vector4> {
         self.border
     }
 

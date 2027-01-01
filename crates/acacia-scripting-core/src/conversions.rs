@@ -1,5 +1,5 @@
 use acacia_core::engine::{asset_id_as_bytes, asset_id_from_bytes, texture_ref_from_wire, texture_ref_to_wire};
-use acacia_core::{ComponentTypeId, Entity, TextureRef};
+use acacia_core::{ComponentTypeId, Entity, Quaternion, TextureRef, Vector2, Vector3};
 use acacia_ffi_abi::In;
 use glam::{Quat, Vec2, Vec3};
 
@@ -72,6 +72,49 @@ impl From<Quat> for FfiQuat {
 impl From<FfiQuat> for Quat {
     fn from(q: FfiQuat) -> Self {
         Quat::from_xyzw(q.x, q.y, q.z, q.w)
+    }
+}
+
+// --- Script vectors ---
+
+impl From<Vector2> for FfiVec2 {
+    fn from(v: Vector2) -> Self {
+        FfiVec2 { x: v.x, y: v.y }
+    }
+}
+
+impl From<FfiVec2> for Vector2 {
+    fn from(v: FfiVec2) -> Self {
+        Vector2::new(v.x, v.y)
+    }
+}
+
+impl From<Vector3> for FfiVec3 {
+    fn from(v: Vector3) -> Self {
+        FfiVec3 { x: v.x, y: v.y, z: v.z }
+    }
+}
+
+impl From<FfiVec3> for Vector3 {
+    fn from(v: FfiVec3) -> Self {
+        Vector3::new(v.x, v.y, v.z)
+    }
+}
+
+impl From<Quaternion> for FfiQuat {
+    fn from(q: Quaternion) -> Self {
+        FfiQuat {
+            x: q.x,
+            y: q.y,
+            z: q.z,
+            w: q.w,
+        }
+    }
+}
+
+impl From<FfiQuat> for Quaternion {
+    fn from(q: FfiQuat) -> Self {
+        Quaternion::new(q.x, q.y, q.z, q.w)
     }
 }
 

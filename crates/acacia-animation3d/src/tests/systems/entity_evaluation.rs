@@ -345,17 +345,17 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
             bone_index: 0,
             translations: Curve::new(
                 vec![
-                    keyframe(0.0, Vec3::ZERO),
-                    keyframe(1.0, Vec3::new(4.0, 0.0, 0.0)),
+                    keyframe(0.0, Vector3::ZERO),
+                    keyframe(1.0, Vector3::new(4.0, 0.0, 0.0)),
                 ],
                 CurveInterpolation::Linear,
             ).unwrap(),
             rotations: Curve::new(
-                vec![keyframe(0.0, Quat::IDENTITY), keyframe(1.0, Quat::IDENTITY)],
+                vec![keyframe(0.0, Quaternion::IDENTITY), keyframe(1.0, Quaternion::IDENTITY)],
                 CurveInterpolation::Linear,
             ).unwrap(),
             scales: Curve::new(
-                vec![keyframe(0.0, Vec3::ONE), keyframe(1.0, Vec3::ONE)],
+                vec![keyframe(0.0, Vector3::ONE), keyframe(1.0, Vector3::ONE)],
                 CurveInterpolation::Linear,
             ).unwrap(),
         });

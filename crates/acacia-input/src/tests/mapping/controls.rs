@@ -1,3 +1,4 @@
+use acacia_core::Vector2;
 use super::*;
 use crate::accessibility::AccessibilityConfig;
 use crate::control_path::InputDeviceId;
@@ -53,15 +54,15 @@ fn resolve_control_value_mouse_uses_canonical_control_names() {
 
     assert_eq!(
         resolve_control_value("Mouse/Position", &raw, &interner),
-        InputValue::Vector2([10.0, 20.0])
+        InputValue::Vector2(Vector2::new(10.0, 20.0))
     );
     assert_eq!(
         resolve_control_value("Mouse/Delta", &raw, &interner),
-        InputValue::Vector2([3.0, -2.0])
+        InputValue::Vector2(Vector2::new(3.0, -2.0))
     );
     assert_eq!(
         resolve_control_value("Mouse/ScrollDelta", &raw, &interner),
-        InputValue::Vector2([0.0, 1.0])
+        InputValue::Vector2(Vector2::new(0.0, 1.0))
     );
 }
 
@@ -115,7 +116,7 @@ fn resolve_composite_wasd_w_pressed_gives_positive_y() {
         &raw,
         &interner,
     );
-    if let InputValue::Vector2([x, y]) = value {
+    if let InputValue::Vector2(Vector2 { x, y }) = value {
         assert!((x).abs() < 1e-6, "x should be 0, got {x}");
         assert!(y > 0.0, "y should be positive, got {y}");
     } else {
@@ -145,7 +146,7 @@ fn resolve_composite_wasd_a_and_w_normalizes() {
         &raw,
         &interner,
     );
-    if let InputValue::Vector2([x, y]) = value {
+    if let InputValue::Vector2(Vector2 { x, y }) = value {
         let mag = (x * x + y * y).sqrt();
         assert!(
             (mag - 1.0).abs() < 1e-5,

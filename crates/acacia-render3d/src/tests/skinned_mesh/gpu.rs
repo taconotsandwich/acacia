@@ -1,13 +1,14 @@
 use super::super::tests::{morph_set, rigid_influences, triangle_mesh, weight};
 use super::*;
-use acacia_core::{SkinInfluence, SkinInfluences};
+use acacia_core::engine::ToScript;
+use acacia_core::{Matrix4x4, SkinInfluence, SkinInfluences};
 use acacia_mesh::MeshVertexAttributes;
 use glam::Vec3;
 
 fn test_renderer() -> SkinnedMeshRenderer {
     let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(
-        vec![glam::Mat4::from_translation(Vec3::new(2.0, 0.0, 0.0))],
+        vec![glam::Mat4::from_translation(Vec3::new(2.0, 0.0, 0.0)).to_script()],
         rigid_influences(3),
     );
     renderer
@@ -162,7 +163,7 @@ fn deformation_validation_rejects_mismatched_or_invalid_inputs() {
     assert!(!valid_deformation_inputs(&mesh, &mesh, &renderer, None));
 
     let mut renderer = test_renderer();
-    renderer.set_skin_matrices(vec![glam::Mat4::from_cols_array(&[f32::NAN; 16])]);
+    renderer.set_skin_matrices(vec![glam::Mat4::from_cols_array(&[f32::NAN; 16]).to_script()]);
     assert!(!valid_deformation_inputs(&mesh, &mesh, &renderer, None));
 
     let mut renderer = test_renderer();
@@ -386,7 +387,7 @@ fn unskinned_renderers_deform_with_skinning_off() {
     renderer.set_morphs_internal(two_targets(), vec![weight(1, 0.5)]);
     assert!(valid_deformation_inputs(&mesh, &mesh, &renderer, None));
 
-    renderer.set_skin_matrices(vec![glam::Mat4::IDENTITY]);
+    renderer.set_skin_matrices(vec![Matrix4x4::IDENTITY]);
     assert!(
         !valid_deformation_inputs(&mesh, &mesh, &renderer, None),
         "matrices without influences are a broken skin, not an unskinned mesh"
@@ -416,12 +417,12 @@ fn layout_bytes_and_input_validation_boundaries() {
 
     // Zero-weight influences may carry an out-of-range joint index safely.
     let zero_tail = [influence(0, 1.0), influence(99, 0.0), influence(99, 0.0)];
-    renderer.set_skinning(vec![glam::Mat4::IDENTITY], influences(vec![3; 3], zero_tail.repeat(3)));
+    renderer.set_skinning(vec![Matrix4x4::IDENTITY], influences(vec![3; 3], zero_tail.repeat(3)));
     assert!(valid_deformation_inputs(&mesh, &mesh, &renderer, None));
 
     // A weighted influence names a joint the matrices hold.
     renderer.set_skinning(
-        vec![glam::Mat4::IDENTITY],
+        vec![Matrix4x4::IDENTITY],
         influences(
             vec![2, 1, 1],
             vec![
@@ -433,12 +434,12 @@ fn layout_bytes_and_input_validation_boundaries() {
         ),
     );
     assert!(!valid_deformation_inputs(&mesh, &mesh, &renderer, None));
-    renderer.set_skin_matrices(vec![glam::Mat4::IDENTITY; 2]);
+    renderer.set_skin_matrices(vec![Matrix4x4::IDENTITY; 2]);
     assert!(valid_deformation_inputs(&mesh, &mesh, &renderer, None));
 
     // Every vertex needs some weight.
     renderer.set_skinning(
-        vec![glam::Mat4::IDENTITY],
+        vec![Matrix4x4::IDENTITY],
         influences(
             vec![1; 3],
             vec![influence(0, 1.0), influence(0, 0.0), influence(0, 1.0)],
@@ -581,7 +582,7 @@ fn skinned_update_plan_detects_each_changed_input_independently() {
     assert!(!idle.upload_skin_matrices);
     assert!(!idle.upload_params);
 
-    renderer.set_skin_matrices(vec![glam::Mat4::IDENTITY]);
+    renderer.set_skin_matrices(vec![Matrix4x4::IDENTITY]);
     let mat_only = plan_skinned_update(
         renderer.influences_revision(),
         renderer.morph_revision_internal(),
@@ -630,7 +631,7 @@ fn skinned_input_state_and_empty_store_preserve_revisions_on_missing_buffers() {
     assert!(update_skinned_input_state(&mut state, &base_inputs(&renderer, 3), &buffers, &mut uploads).is_ok());
     assert_eq!(state.geometry_revision, renderer.geometry_revision_internal());
 
-    renderer.set_skin_matrices(vec![glam::Mat4::IDENTITY]);
+    renderer.set_skin_matrices(vec![Matrix4x4::IDENTITY]);
     assert!(update_skinned_input_state(&mut state, &base_inputs(&renderer, 3), &buffers, &mut uploads).is_err());
     assert_ne!(state.skin_matrices_revision, renderer.skin_matrices_revision());
 

@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::sync::Arc;
 
 use acacia_ecs::World;
@@ -161,7 +162,12 @@ pub(super) fn ssao_history_copy_pipeline(
 
 pub(super) fn active_camera_projection(world: &World) -> (Mat4, Mat4, Mat4) {
     let (proj, view) = render_camera_3d(world)
-        .map(|(_, camera, transform)| (camera.projection_matrix(), camera.view_matrix(&transform)))
+        .map(|(_, camera, transform)| {
+            (
+                camera.projection_matrix().to_glam(),
+                camera.view_matrix(&transform).to_glam(),
+            )
+        })
         .unwrap_or((Mat4::IDENTITY, Mat4::IDENTITY));
     (proj, proj.inverse(), view)
 }

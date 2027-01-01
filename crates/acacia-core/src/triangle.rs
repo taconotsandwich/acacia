@@ -1,25 +1,27 @@
-use glam::Vec3;
 use serde::{Deserialize, Serialize};
+
+use crate::Vector3;
 
 /// A triangle in 3D, with corners `a`, `b` and `c`; its front face winds
 /// `a`, `b`, `c` counterclockwise.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Triangle {
-    pub a: Vec3,
-    pub b: Vec3,
-    pub c: Vec3,
+    pub a: Vector3,
+    pub b: Vector3,
+    pub c: Vector3,
 }
 
 impl Triangle {
     /// The triangle with corners `a`, `b` and `c`.
-    pub const fn new(a: Vec3, b: Vec3, c: Vec3) -> Self {
+    pub const fn new(a: Vector3, b: Vector3, c: Vector3) -> Self {
         Self { a, b, c }
     }
 
     /// The unit normal of the front face; zero for a degenerate triangle.
-    pub fn normal(&self) -> Vec3 {
-        (self.b - self.a).cross(self.c - self.a).normalize_or_zero()
+    pub fn normal(&self) -> Vector3 {
+        let normal = (self.b - self.a).cross(self.c - self.a).normalize();
+        if normal.is_finite() { normal } else { Vector3::ZERO }
     }
 
     /// The area of the triangle.
@@ -28,7 +30,7 @@ impl Triangle {
     }
 
     /// The point of the triangle closest to `point`.
-    pub fn closest_point(&self, point: Vec3) -> Vec3 {
+    pub fn closest_point(&self, point: Vector3) -> Vector3 {
         // Voronoi regions of the corners, then the edges, then the face.
         let [a, b, c] = [self.a, self.b, self.c];
         let ab = b - a;

@@ -1,9 +1,8 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::Event;
-use glam::Vec3;
 
 acacia_vfx::define_particle_events! {
-    vec = Vec3,
+    vec = Vector3,
     dim = "3D",
     death = ParticleDeathEvent3D,
     collision = ParticleCollisionEvent3D,

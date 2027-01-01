@@ -1,6 +1,6 @@
 use acacia_app::{App, FrameExecution};
-use acacia_core::Entity;
-use acacia_core::Rect;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Entity, Rect, Vector2};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, Phase, RenderLayers};
 use acacia_gpu::{
@@ -78,7 +78,7 @@ fn spawn_camera(app: &mut App, camera: Camera2D, position: Vec2) {
     app.world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(position)
+            .with_local_position(position.to_script())
             .to_world(),
     );
 }
@@ -385,7 +385,7 @@ fn each_camera2d_sees_its_own_parallax_offset() {
         let atlas = white_atlas(&mut app, &gpu);
         let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
             atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(64.0)),
             Vec2::splat(0.5),
             1.0,
         ));
@@ -394,7 +394,9 @@ fn each_camera2d_sees_its_own_parallax_offset() {
         app.world.add_component(entity, WorldTransform2D::default());
         app.world.add_component(
             entity,
-            ParallaxLayer::default().with_scroll_factor(Vec2::splat(0.5)).unwrap(),
+            ParallaxLayer::default()
+                .with_scroll_factor(Vector2::splat(0.5))
+                .unwrap(),
         );
         acacia_render2d::parallax_offset_system(&mut app.world);
         let pixels = render(&mut app, &gpu, output);
@@ -415,7 +417,7 @@ fn a_camera2d_recomputes_parallax_when_it_moves_in_a_render_only_frame() {
     let atlas = super::render2d_frame::white_atlas(&mut app, &gpu);
     let sprite = acacia_shader_test_support::loaded(acacia_render2d::engine::sprite_from_atlas(
         atlas,
-        acacia_core::Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
+        acacia_core::Rect::from_min_max(Vector2::ZERO, Vector2::splat(64.0)),
         Vec2::splat(0.5),
         1.0,
     ));
@@ -426,12 +428,12 @@ fn a_camera2d_recomputes_parallax_when_it_moves_in_a_render_only_frame() {
     app.world.add_component(
         entity,
         acacia_render2d::ParallaxLayer::default()
-            .with_scroll_factor(Vec2::splat(0.5))
+            .with_scroll_factor(Vector2::splat(0.5))
             .unwrap(),
     );
     app.run_frame(FrameExecution::UpdateAndRender);
     let mut wt = app.world.get_component_mut::<WorldTransform2D>(camera).unwrap();
-    *wt = acacia_ecs::engine::world_transform_2d(Vec2::new(32.0, 0.0), wt.rotation(), wt.scale());
+    *wt = acacia_ecs::engine::world_transform_2d(Vec2::new(32.0, 0.0), wt.rotation(), wt.scale().to_glam());
     app.run_frame(FrameExecution::RenderOnly);
     let textures = app.world.resource::<TextureStore>();
     let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
@@ -453,7 +455,7 @@ fn sprite_preparation_skips_outputs_that_do_not_draw_the_sprite_feature() {
         let atlas = super::render2d_frame::atlas(&mut app, &gpu, [255; 4]);
         let sprite = acacia_shader_test_support::loaded(acacia_render2d::engine::sprite_from_atlas(
             atlas,
-            acacia_core::Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+            acacia_core::Rect::from_min_max(Vector2::ZERO, Vector2::splat(SIZE as f32)),
             Vec2::splat(0.5),
             1.0,
         ));

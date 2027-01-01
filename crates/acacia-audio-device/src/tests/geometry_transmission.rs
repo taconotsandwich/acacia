@@ -11,6 +11,7 @@ use acacia_audio_spatial::{
     spatial::listeners::AudioListenerBlend, spatial::listeners::AudioListenerSelection,
     spatial::occlusion::AudioOcclusion,
 };
+use acacia_core::engine::ToScript;
 #[cfg(feature = "dimension-3d")]
 use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
 #[cfg(feature = "dimension-3d")]
@@ -63,7 +64,7 @@ impl Harness {
                 .set_listener(
                     index,
                     Some(AudioListener {
-                        position: Vec3::X * x,
+                        position: (Vec3::X * x).to_script(),
                         ..Default::default()
                     }),
                 )

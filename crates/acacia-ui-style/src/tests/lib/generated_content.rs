@@ -88,7 +88,7 @@ fn a_content_value_the_grammar_refuses_leaves_the_slot_with_the_initial_one() {
         "a value the grammar refuses derives no box"
     );
     assert!(
-        (style.color.r - 1.0).abs() < 0.01,
+        (style.color.r() - 1.0).abs() < 0.01,
         "and the declarations beside it are unaffected"
     );
 }
@@ -185,6 +185,6 @@ fn a_derived_box_inherits_from_the_element_it_hangs_off() {
     )
     .expect("the rule derives a box");
 
-    assert!((style.color.b - 1.0).abs() < 0.01, "colour inherits");
+    assert!((style.color.b() - 1.0).abs() < 0.01, "colour inherits");
     assert_eq!(style.font_size, 20.0, "so does the font size it shapes at");
 }

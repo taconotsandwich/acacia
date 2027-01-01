@@ -11,6 +11,7 @@
 //! `tests/integration/main.rs` asserts it names every export this crate
 //! declares.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::fmt::Display;
 
 use acacia_core::AssetId;
@@ -80,11 +81,11 @@ impl From<&Atmosphere> for FfiAtmosphere {
             sea_level: atmosphere.sea_level(),
             planet_radius: atmosphere.planet_radius(),
             thickness: atmosphere.thickness(),
-            rayleigh: ffi_vec3(atmosphere.rayleigh()),
-            mie: ffi_vec3(atmosphere.mie()),
-            ozone: ffi_vec3(atmosphere.ozone()),
+            rayleigh: ffi_vec3(atmosphere.rayleigh().to_glam()),
+            mie: ffi_vec3(atmosphere.mie().to_glam()),
+            ozone: ffi_vec3(atmosphere.ozone().to_glam()),
             haze: atmosphere.haze(),
-            ground_albedo: ffi_vec3(atmosphere.ground_albedo()),
+            ground_albedo: ffi_vec3(atmosphere.ground_albedo().to_glam()),
         }
     }
 }
@@ -95,11 +96,11 @@ impl From<FfiAtmosphere> for Atmosphere {
             .with_sea_level(data.sea_level)
             .with_planet_radius(data.planet_radius)
             .with_thickness(data.thickness)
-            .with_rayleigh(vec3(data.rayleigh))
-            .with_mie(vec3(data.mie))
-            .with_ozone(vec3(data.ozone))
+            .with_rayleigh(vec3(data.rayleigh).to_script())
+            .with_mie(vec3(data.mie).to_script())
+            .with_ozone(vec3(data.ozone).to_script())
             .with_haze(data.haze)
-            .with_ground_albedo(vec3(data.ground_albedo))
+            .with_ground_albedo(vec3(data.ground_albedo).to_script())
     }
 }
 

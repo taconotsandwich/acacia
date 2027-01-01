@@ -2,7 +2,7 @@
 //! first, so that the pass sees nothing but the one change.
 
 use acacia_benchmark_support::allocations_during;
-use acacia_core::ComponentTypeId;
+use acacia_core::{ComponentTypeId, Vector3};
 use acacia_ecs::{Children, Entity, Parent, Transform3D};
 
 use super::*;
@@ -11,7 +11,7 @@ use crate::systems::root_motion::transform_propagation;
 const SETTLING_FRAMES: usize = 4;
 
 fn at(x: f32) -> Transform3D {
-    Transform3D::identity().with_local_position(Vec3::new(x, 0.0, 0.0))
+    Transform3D::identity().with_local_position(Vector3::new(x, 0.0, 0.0))
 }
 
 fn spawn(app: &mut App, local: Transform3D) -> Entity {

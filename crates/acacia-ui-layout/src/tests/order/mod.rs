@@ -119,9 +119,9 @@ fn taffy_lays_flex_items_out_in_the_recorded_order() {
     tree.set_children(container, &ordered);
     tree.compute(300.0, 100.0);
 
-    assert_eq!(tree.layout(third).x, 0.0, "order 0 is laid out first");
-    assert_eq!(tree.layout(second).x, 100.0);
-    assert_eq!(tree.layout(first).x, 200.0, "order 2 is laid out last");
+    assert_eq!(tree.layout(third).x(), 0.0, "order 0 is laid out first");
+    assert_eq!(tree.layout(second).x(), 100.0);
+    assert_eq!(tree.layout(first).x(), 200.0, "order 2 is laid out last");
 }
 
 #[test]

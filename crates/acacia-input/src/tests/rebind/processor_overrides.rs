@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector2;
 
 fn binding(processors: Vec<Processor>) -> Binding {
     Binding {
@@ -21,7 +22,7 @@ fn applied(overrides: InputProcessorOverrides, kind: InputValueKind, processors:
 #[test]
 fn defaults_scale_by_one_and_change_nothing_else() {
     let overrides = InputProcessorOverrides::default();
-    assert_eq!(overrides.scale, Vec2::ONE);
+    assert_eq!(overrides.scale, Vector2::ONE);
     assert!(!overrides.invert_x && !overrides.invert_y);
     assert_eq!(overrides.deadzone, None);
     assert!(overrides.fits());
@@ -35,7 +36,7 @@ fn defaults_scale_by_one_and_change_nothing_else() {
 #[test]
 fn an_axis_takes_one_signed_scale_after_its_authored_chain() {
     let overrides = InputProcessorOverrides {
-        scale: Vec2::new(2.0, 8.0),
+        scale: Vector2::new(2.0, 8.0),
         invert_x: true,
         invert_y: true,
         deadzone: None,
@@ -57,7 +58,7 @@ fn an_axis_takes_one_signed_scale_after_its_authored_chain() {
 #[test]
 fn a_vector2_takes_a_signed_scale_per_component_after_its_authored_chain() {
     let overrides = InputProcessorOverrides {
-        scale: Vec2::new(0.5, 0.25),
+        scale: Vector2::new(0.5, 0.25),
         invert_x: false,
         invert_y: true,
         deadzone: None,
@@ -80,7 +81,7 @@ fn a_vector2_takes_a_signed_scale_per_component_after_its_authored_chain() {
 #[test]
 fn other_value_kinds_take_no_scale() {
     let overrides = InputProcessorOverrides {
-        scale: Vec2::splat(3.0),
+        scale: Vector2::splat(3.0),
         invert_x: true,
         invert_y: true,
         deadzone: Some(0.5),
@@ -151,26 +152,26 @@ fn a_deadzone_reaching_the_outer_bound_moves_it_to_one() {
 
 #[test]
 fn scales_must_be_finite_and_positive_and_a_deadzone_below_one() {
-    let with = |scale: Vec2, deadzone: Option<f32>| InputProcessorOverrides {
+    let with = |scale: Vector2, deadzone: Option<f32>| InputProcessorOverrides {
         scale,
         invert_x: false,
         invert_y: false,
         deadzone,
     };
     for scale in [
-        Vec2::new(0.0, 1.0),
-        Vec2::new(1.0, 0.0),
-        Vec2::new(-1.0, 1.0),
-        Vec2::new(1.0, -1.0),
-        Vec2::new(f32::NAN, 1.0),
-        Vec2::new(1.0, f32::INFINITY),
+        Vector2::new(0.0, 1.0),
+        Vector2::new(1.0, 0.0),
+        Vector2::new(-1.0, 1.0),
+        Vector2::new(1.0, -1.0),
+        Vector2::new(f32::NAN, 1.0),
+        Vector2::new(1.0, f32::INFINITY),
     ] {
         assert!(!with(scale, None).fits(), "{scale:?}");
     }
     for deadzone in [-0.25, 1.0, 1.5, f32::NAN] {
-        assert!(!with(Vec2::ONE, Some(deadzone)).fits(), "{deadzone}");
+        assert!(!with(Vector2::ONE, Some(deadzone)).fits(), "{deadzone}");
     }
     for deadzone in [0.0, 0.5, 0.999] {
-        assert!(with(Vec2::new(0.001, 100.0), Some(deadzone)).fits(), "{deadzone}");
+        assert!(with(Vector2::new(0.001, 100.0), Some(deadzone)).fits(), "{deadzone}");
     }
 }

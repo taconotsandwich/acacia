@@ -8,6 +8,7 @@
 
 use acacia_audio_spatial::VoicePathInternal;
 use acacia_audio_spatial::VoicePathsInternal;
+use acacia_core::engine::ToGlam;
 use serde::{Deserialize, Serialize};
 
 use super::*;
@@ -262,9 +263,9 @@ fn read_delayed(samples: &[f32], position: usize, delay: f32) -> f32 {
 /// Where a listener hears `source` from: an azimuth, and a direction in the
 /// listener's own axes. The same reading of a pose the direct path makes.
 fn heard_from(listener: &AudioListener, source: glam::Vec3) -> (f32, glam::Vec3) {
-    let direction = (source.as_dvec3() - listener.position.as_dvec3()).normalize_or_zero();
-    let forward = listener.forward.as_dvec3().normalize_or_zero();
-    let right = forward.cross(listener.up.as_dvec3()).normalize_or_zero();
+    let direction = (source.as_dvec3() - listener.position.to_glam().as_dvec3()).normalize_or_zero();
+    let forward = listener.forward.to_glam().as_dvec3().normalize_or_zero();
+    let right = forward.cross(listener.up.to_glam().as_dvec3()).normalize_or_zero();
     let up = right.cross(forward).normalize_or_zero();
     let azimuth = direction.dot(right).atan2(direction.dot(forward)) as f32;
     let local = glam::Vec3::new(

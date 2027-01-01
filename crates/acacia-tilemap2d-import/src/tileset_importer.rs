@@ -38,7 +38,6 @@ use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult,
     Importer, ImporterMetadata,
 };
-use acacia_core::{AssetId, Rect};
 use glam::Vec2;
 
 use crate::scene_tiles::{
@@ -48,7 +47,7 @@ use crate::tiled_tileset_emit::{TiledTilesetAssetScope, TiledTilesetTextureSetti
 use crate::tileset_settings::{GridParams, SlicingMode, TilesetTextureSettings, merge_with_defaults};
 use crate::tileset_slicing::{slice_grid, to_stored_tileset_with_normal};
 use acacia_asset::TextureFormatOverride;
-use acacia_core::{FilterMode, TextureColorSpace, TextureWrapMode};
+use acacia_core::{AssetId, FilterMode, TextureColorSpace, TextureWrapMode};
 use acacia_import_support::compression::{AtexBakeOptions, bake_atex_texture};
 use acacia_import_support::sprite_emit::{StoredSpriteCommon, emit_sprite_outputs, encode_stored};
 use acacia_import_support::sprite_slicing::SpriteEmission;
@@ -214,7 +213,10 @@ impl Importer for TilesetImporter {
                 SpriteEmission {
                     id_basis: tile.name.clone(),
                     name: tile.name.clone(),
-                    rect: Rect::from_min_max(Vec2::new(x as f32, y as f32), Vec2::new((x + w) as f32, (y + h) as f32)),
+                    rect: acacia_core::engine::rect_between(
+                        Vec2::new(x as f32, y as f32),
+                        Vec2::new((x + w) as f32, (y + h) as f32),
+                    ),
                     trim_rect: None,
                     pivot: Vec2::new(0.5, 0.5),
                     border: None,

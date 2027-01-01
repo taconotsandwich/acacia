@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 pub mod local;
 pub mod world;
 
@@ -36,13 +37,13 @@ impl TransformOverlayOps for Transform3dOps {
 
     fn apply_pending(local: &mut Transform3D, pending: &PendingTransform3D) {
         if let Some(p) = pending.position {
-            local.set_local_position(p);
+            local.set_local_position(p.to_script());
         }
         if let Some(r) = pending.rotation {
-            local.set_local_rotation(r);
+            local.set_local_rotation(r.to_script());
         }
         if let Some(s) = pending.scale {
-            local.set_local_scale(s);
+            local.set_local_scale(s.to_script());
         }
     }
 

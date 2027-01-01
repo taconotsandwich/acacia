@@ -2,7 +2,7 @@
 //! its tone map reads, so the layer must write linear light there.
 
 use acacia_app::App;
-use acacia_core::Rect;
+use acacia_core::{Rect, Vector2, Vector2Int};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Phase, World};
 use acacia_gpu::GpuDevice;
@@ -102,7 +102,7 @@ fn a_2d_post_chain_tone_maps_the_linear_light_of_its_sprites() {
     let atlas = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
     let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(SIZE as f32)),
         Vec2::splat(0.5),
         1.0,
     ));
@@ -286,7 +286,7 @@ fn smooth_camera_capture_matches_visible_window_at_whole_texel_position() {
     use acacia_shader::ShaderVariantCache;
     use acacia_shader_aot::build_shader_library;
     use acacia_shader_test_support::{shader_backend, texture};
-    use glam::{Quat, UVec2};
+    use glam::Quat;
     use std::sync::Arc;
 
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
@@ -368,7 +368,7 @@ fn smooth_camera_capture_matches_visible_window_at_whole_texel_position() {
             [0.0, 0.0, 0.0, 1.0],
         )
         .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
-        .with_reference_resolution(UVec2::new(16, 16))
+        .with_reference_resolution(Vector2Int::new(16, 16))
         .with_framing_mode(PixelFramingMode::Letterbox)
         .with_upscale_filter(Some(PixelUpscaleFilter::Nearest))
         .with_smooth_camera(smooth_camera);
@@ -379,7 +379,7 @@ fn smooth_camera_capture_matches_visible_window_at_whole_texel_position() {
         let fill_atlas = atlas(&mut app, &gpu, [200, 200, 200, 255]);
         let fill_sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
             fill_atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
             Vec2::splat(0.5),
             1.0,
         ));
@@ -390,7 +390,7 @@ fn smooth_camera_capture_matches_visible_window_at_whole_texel_position() {
         let bar_atlas = atlas(&mut app, &gpu, [255, 0, 0, 255]);
         let bar_sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
             bar_atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::new(2.0, 16.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::new(2.0, 16.0)),
             Vec2::new(0.0, 0.5),
             1.0,
         ));

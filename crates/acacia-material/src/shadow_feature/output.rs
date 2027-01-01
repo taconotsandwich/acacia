@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToGlam;
 use acacia_light3d::shadow::ShadowAtlasLayout;
 use acacia_render::frustum_corners_world;
 use acacia_render::{CurrentRenderView, RenderViewSpace};
@@ -95,7 +96,7 @@ fn fit_cascades(
     let near = camera.lens().near_clip;
     let far = camera.lens().far_clip.min(config.max_distance).max(near + 0.001);
     let splits = compute_cascade_splits(near, far, setup.cascade_count, config.cascade_split_lambda);
-    let projection = camera.projection_matrix();
+    let projection = camera.projection_matrix().to_glam();
     let inverse = view_projection.inverse();
     for i in 0..setup.cascade_count as usize {
         let corners = frustum_corners_world(

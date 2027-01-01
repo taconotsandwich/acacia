@@ -1,8 +1,8 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, Rect, RectInt};
+use acacia_core::{AssetId, Rect, RectInt, Vector2, Vector2Int};
 use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
-use glam::{IVec2, UVec2, Vec2};
+use glam::{UVec2, Vec2};
 
 use super::TileAnimations;
 use crate::frame_prep::prepare_tilemap;
@@ -12,7 +12,7 @@ use crate::tileset::{TileAnimationFrame, TileDef2D};
 
 #[test]
 fn apply_swaps_uv_and_geom_tables_when_animation_advances() {
-    let mut tile0 = TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)));
+    let mut tile0 = TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)));
     tile0.animation = vec![
         TileAnimationFrame {
             tile_id: 0,
@@ -23,7 +23,7 @@ fn apply_swaps_uv_and_geom_tables_when_animation_advances() {
             duration_secs: 0.25,
         },
     ];
-    let tile1 = TileDef2D::from_rect(Rect::from_min_max(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0)));
+    let tile1 = TileDef2D::from_rect(Rect::from_min_max(Vector2::new(16.0, 0.0), Vector2::new(32.0, 16.0)));
     let tileset = crate::engine::tilemap2d::new_tileset_2d(
         Handle::<TextureAtlas>::new(AssetId::new()),
         UVec2::splat(16),
@@ -37,7 +37,7 @@ fn apply_swaps_uv_and_geom_tables_when_animation_advances() {
     let tilemap = Tilemap2D::with_tiles(
         Handle::new(AssetId::new()),
         Handle::new(AssetId::new()),
-        RectInt::new(IVec2::ZERO, IVec2::ONE),
+        RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
         SortLayer::new(0),
         SortOrder::new(0),
         vec![TileCell2D::new(0)],
@@ -51,7 +51,7 @@ fn apply_swaps_uv_and_geom_tables_when_animation_advances() {
         0,
         Vec2::ZERO,
         16.0,
-        Rect::from_min_max(Vec2::splat(-16.0), Vec2::splat(32.0)),
+        Rect::from_min_max(Vector2::splat(-16.0), Vector2::splat(32.0)),
     )
     .unwrap();
 
@@ -68,7 +68,7 @@ fn apply_swaps_uv_and_geom_tables_when_animation_advances() {
 
 #[test]
 fn apply_rebuilds_cached_tables_when_animation_step_advances_again() {
-    let mut tile0 = TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)));
+    let mut tile0 = TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)));
     tile0.animation = vec![
         TileAnimationFrame {
             tile_id: 0,
@@ -79,7 +79,7 @@ fn apply_rebuilds_cached_tables_when_animation_step_advances_again() {
             duration_secs: 0.25,
         },
     ];
-    let tile1 = TileDef2D::from_rect(Rect::from_min_max(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0)));
+    let tile1 = TileDef2D::from_rect(Rect::from_min_max(Vector2::new(16.0, 0.0), Vector2::new(32.0, 16.0)));
     let tileset = crate::engine::tilemap2d::new_tileset_2d(
         Handle::<TextureAtlas>::new(AssetId::new()),
         UVec2::splat(16),
@@ -93,7 +93,7 @@ fn apply_rebuilds_cached_tables_when_animation_step_advances_again() {
     let tilemap = Tilemap2D::with_tiles(
         Handle::new(AssetId::new()),
         Handle::new(AssetId::new()),
-        RectInt::new(IVec2::ZERO, IVec2::ONE),
+        RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
         SortLayer::new(0),
         SortOrder::new(0),
         vec![TileCell2D::new(0)],
@@ -107,7 +107,7 @@ fn apply_rebuilds_cached_tables_when_animation_step_advances_again() {
         0,
         Vec2::ZERO,
         16.0,
-        Rect::from_min_max(Vec2::splat(-16.0), Vec2::splat(32.0)),
+        Rect::from_min_max(Vector2::splat(-16.0), Vector2::splat(32.0)),
     )
     .unwrap();
 
@@ -133,7 +133,7 @@ fn apply_rebuilds_cached_tables_when_animation_step_advances_again() {
 
 #[test]
 fn a_tile_that_does_not_draw_stays_without_area_while_its_animation_plays() {
-    let mut tile0 = TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)));
+    let mut tile0 = TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)));
     tile0.draw = false;
     tile0.animation = vec![
         TileAnimationFrame {
@@ -145,7 +145,7 @@ fn a_tile_that_does_not_draw_stays_without_area_while_its_animation_plays() {
             duration_secs: 0.25,
         },
     ];
-    let tile1 = TileDef2D::from_rect(Rect::from_min_max(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0)));
+    let tile1 = TileDef2D::from_rect(Rect::from_min_max(Vector2::new(16.0, 0.0), Vector2::new(32.0, 16.0)));
     let tileset = crate::engine::tilemap2d::new_tileset_2d(
         Handle::<TextureAtlas>::new(AssetId::new()),
         UVec2::splat(16),
@@ -159,7 +159,7 @@ fn a_tile_that_does_not_draw_stays_without_area_while_its_animation_plays() {
     let tilemap = Tilemap2D::with_tiles(
         Handle::new(AssetId::new()),
         Handle::new(AssetId::new()),
-        RectInt::new(IVec2::ZERO, IVec2::ONE),
+        RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
         SortLayer::new(0),
         SortOrder::new(0),
         vec![TileCell2D::new(0)],
@@ -173,7 +173,7 @@ fn a_tile_that_does_not_draw_stays_without_area_while_its_animation_plays() {
         0,
         Vec2::ZERO,
         16.0,
-        Rect::from_min_max(Vec2::splat(-16.0), Vec2::splat(32.0)),
+        Rect::from_min_max(Vector2::splat(-16.0), Vector2::splat(32.0)),
     )
     .unwrap();
     assert_eq!(collected.tile_geom[0], [0.0; 4]);

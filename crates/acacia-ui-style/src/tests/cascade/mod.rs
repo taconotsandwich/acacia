@@ -340,8 +340,8 @@ fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
         StyleContext::on(MediaEnvironment::default()),
     );
     assert!(diags.is_empty());
-    assert!((parent_style.color.r - 1.0).abs() < 1e-4);
-    assert!((parent_style.border_color.top.r - 1.0).abs() < 1e-4);
+    assert!((parent_style.color.r() - 1.0).abs() < 1e-4);
+    assert!((parent_style.border_color.top.r() - 1.0).abs() < 1e-4);
     assert_eq!(parent_style.border_color_current, Sides::all(true));
 
     let child_decls = parse_inline_style(
@@ -369,22 +369,22 @@ fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
         StyleContext::on(MediaEnvironment::default()),
     );
     assert!(diags.is_empty(), "{diags:?}");
-    assert!((child_style.background_color.r - 1.0).abs() < 1e-4);
-    assert!((child_style.fill.resolve(child_style.color).r - 1.0).abs() < 1e-4);
-    assert!(matches!(child_style.accent_color, AutoColor::Color(c) if (c.r - 1.0).abs() < 1e-4));
+    assert!((child_style.background_color.r() - 1.0).abs() < 1e-4);
+    assert!((child_style.fill.resolve(child_style.color).r() - 1.0).abs() < 1e-4);
+    assert!(matches!(child_style.accent_color, AutoColor::Color(c) if (c.r() - 1.0).abs() < 1e-4));
     assert_eq!(child_style.box_shadow.len(), 1);
     assert_eq!(child_style.box_shadow[0].color, ColorOrCurrent::CurrentColor);
-    assert!((child_style.box_shadow[0].color.resolve(child_style.color).r - 1.0).abs() < 1e-4);
+    assert!((child_style.box_shadow[0].color.resolve(child_style.color).r() - 1.0).abs() < 1e-4);
     assert!(matches!(
         child_style.text_shadow,
         TextShadow::Offset { color, .. }
-            if color == ColorOrCurrent::CurrentColor && (color.resolve(child_style.color).r - 1.0).abs() < 1e-4
+            if color == ColorOrCurrent::CurrentColor && (color.resolve(child_style.color).r() - 1.0).abs() < 1e-4
     ));
-    assert!((child_style.border_color.top.r - 1.0).abs() < 1e-4);
-    assert!((child_style.border_color.top.g - 0.5).abs() < 0.02);
+    assert!((child_style.border_color.top.r() - 1.0).abs() < 1e-4);
+    assert!((child_style.border_color.top.g() - 0.5).abs() < 0.02);
     assert_eq!(child_style.border_color_current, Sides::all(false));
     if let [BackgroundImage::Gradient(g)] = child_style.background_image.as_slice() {
-        assert!((g.stops[0].color.r - 1.0).abs() < 1e-4);
+        assert!((g.stops[0].color.r() - 1.0).abs() < 1e-4);
     } else {
         panic!("expected gradient");
     }
@@ -427,7 +427,7 @@ fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
         StyleContext::on(MediaEnvironment::default()),
     );
     assert!(var_diags.is_empty(), "{var_diags:?}");
-    assert!((var_child.background_color.b - 1.0).abs() < 1e-4);
+    assert!((var_child.background_color.b() - 1.0).abs() < 1e-4);
 
     // Invalid property with `currentcolor` is still refused eagerly.
     assert!(parse_inline_style_with_diagnostics("width: currentcolor").0.is_empty());

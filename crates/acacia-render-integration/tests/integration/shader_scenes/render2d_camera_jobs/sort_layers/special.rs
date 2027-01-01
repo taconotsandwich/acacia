@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use acacia_app::{App, SortLayer, SortOrder};
-use acacia_core::{Asset, AssetId, AssetRef, Color, CompareFunction, Rect};
+use acacia_core::{Asset, AssetId, AssetRef, Color, CompareFunction, Rect, Vector2};
 use acacia_ecs::Transform2D;
 use acacia_gpu::GpuDevice;
 use acacia_loader::{AssetServer, DevelopmentCatalog, Handle};
@@ -175,7 +175,7 @@ fn a_custom_sprite_material_is_lit_on_its_own_layer_as_a_flat_sprite() {
         let custom_atlas = atlas_from_rgba_with_mode(&mut app, &gpu, &rgba, SpriteAlphaEncoding::Straight);
         let custom_sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
             custom_atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(SIZE as f32)),
             Vec2::splat(0.5),
             1.0,
         ));
@@ -394,7 +394,7 @@ fn additive_premultiplied_zero_alpha_skeleton_slot_is_not_discarded() {
     let glow_atlas = atlas_from_rgba_with_mode(&mut app, &gpu, &glow_rgba, SpriteAlphaEncoding::Premultiplied);
     let sp = acacia_render2d::engine::sprite_from_atlas(
         glow_atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(SIZE as f32)),
         Vec2::splat(0.5),
         1.0,
     );
@@ -432,10 +432,10 @@ fn additive_premultiplied_zero_alpha_skeleton_slot_is_not_discarded() {
                 name: "quad".into(),
                 attachment: Attachment2D::Region(RegionAttachment2D {
                     sprite: sprite_id,
-                    offset: Vec2::ZERO,
+                    offset: Vector2::ZERO,
                     rotation: 0.0,
-                    scale: Vec2::ONE,
-                    size: Vec2::splat(SIZE as f32),
+                    scale: Vector2::ONE,
+                    size: Vector2::splat(SIZE as f32),
                     color: Color::WHITE,
                     sequence_frames: Vec::new(),
                 }),
@@ -500,7 +500,7 @@ fn polygon_sliced_and_tiled_sprites_respect_target_sort_layers() {
         // Left (x = -20, pixel x = 12): polygon SpriteMesh on layer 2.
         let mut poly_inner = acacia_render2d::engine::sprite_from_atlas(
             grey_atlas.clone(),
-            Rect::from_min_max(Vec2::ZERO, Vec2::new(16.0, 48.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::new(16.0, 48.0)),
             Vec2::splat(0.5),
             1.0,
         );
@@ -523,7 +523,7 @@ fn polygon_sliced_and_tiled_sprites_respect_target_sort_layers() {
             }),
         );
         let poly = app.world.spawn();
-        let poly_tf = Transform2D::identity().with_local_position(Vec2::new(-20.0, 0.0));
+        let poly_tf = Transform2D::identity().with_local_position(Vector2::new(-20.0, 0.0));
         app.world.add_component(
             poly,
             SpriteRenderer::new(loaded(poly_inner)).with_sort_layer(SortLayer::new(2)),
@@ -534,7 +534,7 @@ fn polygon_sliced_and_tiled_sprites_respect_target_sort_layers() {
         // Center (x = 0, pixel x = 32): 9-slice sprite on layer 4.
         let bordered = acacia_render2d::engine::sprite_from_data(acacia_render2d::engine::SpriteData {
             atlas: grey_atlas,
-            rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(12.0)),
+            rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(12.0)),
             trim_rect: None,
             pivot: Vec2::splat(0.5),
             pixels_per_unit: 1.0,
@@ -554,7 +554,7 @@ fn polygon_sliced_and_tiled_sprites_respect_target_sort_layers() {
             sliced,
             SpriteRenderer::new(bordered_handle.clone())
                 .with_draw_mode(SpriteDrawMode::Sliced)
-                .with_size(Vec2::new(16.0, 48.0))
+                .with_size(Vector2::new(16.0, 48.0))
                 .unwrap()
                 .with_sort_layer(SortLayer::new(4)),
         );
@@ -563,12 +563,12 @@ fn polygon_sliced_and_tiled_sprites_respect_target_sort_layers() {
 
         // Right (x = +20, pixel x = 52): tiled sprite on layer 6.
         let tiled = app.world.spawn();
-        let tiled_tf = Transform2D::identity().with_local_position(Vec2::new(20.0, 0.0));
+        let tiled_tf = Transform2D::identity().with_local_position(Vector2::new(20.0, 0.0));
         app.world.add_component(
             tiled,
             SpriteRenderer::new(bordered_handle)
                 .with_draw_mode(SpriteDrawMode::Tiled)
-                .with_size(Vec2::new(16.0, 48.0))
+                .with_size(Vector2::new(16.0, 48.0))
                 .unwrap()
                 .with_sort_layer(SortLayer::new(6)),
         );

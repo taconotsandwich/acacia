@@ -7,9 +7,10 @@
 //!   distances, filters, and both `On` and `TwoSided` casting modes: zero
 //!   shadow acne.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 
-use acacia_core::{AssetId, ShadowCastingMode};
+use acacia_core::{AssetId, ShadowCastingMode, Vector3};
 use acacia_ecs::WorldTransform3D;
 use acacia_light3d::{PointLight3D, ShadowConfig, ShadowFilter, SpotLight3D};
 use acacia_material::MaterialStore;
@@ -43,7 +44,7 @@ fn despawn_default_objects(app: &mut acacia_app::App, sprite: acacia_core::Entit
     app.world
         .query_each::<(acacia_core::Entity, &WorldTransform3D, &MeshRenderer), acacia_ecs::Active, ()>(
             |(entity, transform, _)| {
-                if (transform.position() - Vec3::new(-16.0, 0.0, 10.0)).length() < 0.01 {
+                if (transform.position().to_glam() - Vec3::new(-16.0, 0.0, 10.0)).length() < 0.01 {
                     box_entity = Some(entity);
                 }
             },
@@ -102,8 +103,8 @@ fn spawn_local_light(
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
-            .with_local_rotation(rot)
+            .with_local_position(position.to_script())
+            .with_local_rotation(rot.to_script())
             .to_world(),
     );
     entity
@@ -150,8 +151,8 @@ fn local_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_across_dist
                 app.world.add_component(
                     floor,
                     acacia_ecs::Transform3D::identity()
-                        .with_local_position(Vec3::ZERO)
-                        .with_local_scale(Vec3::splat(128.0))
+                        .with_local_position(Vector3::ZERO)
+                        .with_local_scale(Vector3::splat(128.0))
                         .to_world(),
                 );
 
@@ -170,8 +171,8 @@ fn local_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_across_dist
                 app.world.add_component(
                     box_entity,
                     acacia_ecs::Transform3D::identity()
-                        .with_local_position(Vec3::new(0.0, 0.5, 0.0))
-                        .with_local_scale(Vec3::ONE)
+                        .with_local_position(Vector3::new(0.0, 0.5, 0.0))
+                        .with_local_scale(Vector3::ONE)
                         .to_world(),
                 );
 
@@ -183,8 +184,8 @@ fn local_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_across_dist
                 // 1. Lit -X face of the closed box: zero shadow acne at default biases.
                 let lit_cam_pos = Vec3::new(-2.2, 0.6, 0.8);
                 *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::Transform3D::identity()
-                    .with_local_position(lit_cam_pos)
-                    .with_local_rotation(look_at_rotation(lit_cam_pos, Vec3::new(-0.5, 0.5, 0.0), Vec3::Y))
+                    .with_local_position(lit_cam_pos.to_script())
+                    .with_local_rotation(look_at_rotation(lit_cam_pos, Vec3::new(-0.5, 0.5, 0.0), Vec3::Y).to_script())
                     .to_world();
                 let lit_face_off = render(&mut app, &target, &gpu);
                 let lit_face_center = pixel(&lit_face_off, SIZE / 2);
@@ -215,8 +216,8 @@ fn local_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_across_dist
                 // 2. Contact edge and full shadow behind x = +0.5.
                 // Top-down camera directly above x = +0.5 at y = 4.0 (~7.2 cm/px).
                 *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::Transform3D::identity()
-                    .with_local_position(Vec3::new(0.5, 4.0, 0.0))
-                    .with_local_rotation(Quat::from_rotation_y(PI) * Quat::from_rotation_x(FRAC_PI_2))
+                    .with_local_position(Vector3::new(0.5, 4.0, 0.0))
+                    .with_local_rotation((Quat::from_rotation_y(PI) * Quat::from_rotation_x(FRAC_PI_2)).to_script())
                     .to_world();
                 app.world
                     .get_component_mut::<MeshRenderer>(box_entity)
@@ -327,8 +328,8 @@ fn local_shadow_bias_has_no_acne_on_grazing_angle_floor_across_distances_and_fil
                         app.world.add_component(
                             floor,
                             acacia_ecs::Transform3D::identity()
-                                .with_local_position(Vec3::ZERO)
-                                .with_local_scale(Vec3::splat(64.0))
+                                .with_local_position(Vector3::ZERO)
+                                .with_local_scale(Vector3::splat(64.0))
                                 .to_world(),
                         );
                     } else {
@@ -339,8 +340,8 @@ fn local_shadow_bias_has_no_acne_on_grazing_angle_floor_across_distances_and_fil
                         app.world.add_component(
                             floor,
                             acacia_ecs::Transform3D::identity()
-                                .with_local_position(Vec3::new(0.0, -0.01, 0.0))
-                                .with_local_scale(Vec3::new(64.0, 0.02, 64.0))
+                                .with_local_position(Vector3::new(0.0, -0.01, 0.0))
+                                .with_local_scale(Vector3::new(64.0, 0.02, 64.0))
                                 .to_world(),
                         );
                     }
@@ -356,8 +357,10 @@ fn local_shadow_bias_has_no_acne_on_grazing_angle_floor_across_distances_and_fil
 
                     *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() =
                         acacia_ecs::Transform3D::identity()
-                            .with_local_position(Vec3::new(0.0, 3.0, 0.0))
-                            .with_local_rotation(Quat::from_rotation_y(PI) * Quat::from_rotation_x(FRAC_PI_2))
+                            .with_local_position(Vector3::new(0.0, 3.0, 0.0))
+                            .with_local_rotation(
+                                (Quat::from_rotation_y(PI) * Quat::from_rotation_x(FRAC_PI_2)).to_script(),
+                            )
                             .to_world();
 
                     let unshadowed = render(&mut app, &target, &gpu);

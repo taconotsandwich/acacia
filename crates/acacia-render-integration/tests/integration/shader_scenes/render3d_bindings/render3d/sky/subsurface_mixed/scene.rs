@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use std::sync::Arc;
 
 use acacia_app::App;
@@ -61,9 +62,9 @@ fn spawn(app: &mut App, material: MaterialId, position: Vec3, scale: Vec3, angle
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
-            .with_local_rotation(Quat::from_rotation_z(angle))
-            .with_local_scale(scale)
+            .with_local_position(position.to_script())
+            .with_local_rotation(Quat::from_rotation_z(angle).to_script())
+            .with_local_scale(scale.to_script())
             .to_world(),
     );
 }

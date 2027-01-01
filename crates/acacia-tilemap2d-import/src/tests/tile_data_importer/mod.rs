@@ -1,6 +1,6 @@
 use super::*;
 use acacia_asset::ImportExecuteRequest;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Vector2Int};
 
 fn make_ctx(cache_dir: &Path, source: &Path) -> ImportExecuteRequest {
     acacia_import_test_support::requests::execute_request(
@@ -22,7 +22,7 @@ fn passes_through_canonical_tile_data() {
     let asset_dir = temp();
     let cache_dir = temp();
     let source = asset_dir.join("grid.tile-data");
-    let bounds = acacia_core::RectInt::new(glam::IVec2::new(-1, 2), glam::IVec2::new(3, 1));
+    let bounds = acacia_core::RectInt::new(Vector2Int::new(-1, 2), Vector2Int::new(3, 1));
     let tile_data = acacia_tilemap::TileData2D::new(
         bounds,
         vec![

@@ -10,10 +10,9 @@ use std::sync::Arc;
 
 use acacia_api_desc as desc;
 use acacia_binary::Table;
-use acacia_core::ComponentTypeId;
+use acacia_core::{ComponentTypeId, Vector2};
 use acacia_node::node_component::{field_error, group_key};
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentDescriptor, NodeComponentRegistry, NodeError};
-use glam::Vec2;
 
 use crate::sort::{IsometricSort, ParallaxLayer, YSort};
 
@@ -36,7 +35,7 @@ fn two_axis_fields(field: &str, _: &str) -> Vec<desc::FieldDescriptor> {
         .collect()
 }
 
-fn encode_two_axes(value: &Vec2, field: &str, table: &mut Table) {
+fn encode_two_axes(value: &Vector2, field: &str, table: &mut Table) {
     for (axis, component) in ["X", "Y"].into_iter().zip(value.to_array()) {
         table.insert(format!("{field}{axis}"), component.encode_field());
     }
@@ -51,7 +50,7 @@ fn encode_two_axes(value: &Vec2, field: &str, table: &mut Table) {
 pub struct ParallaxScrollKeys;
 
 impl DescriptorFieldGroup for ParallaxScrollKeys {
-    type Value = Vec2;
+    type Value = Vector2;
 
     fn group_fields(field: &str, display: &str) -> Vec<desc::FieldDescriptor> {
         two_axis_fields(field, display)
@@ -62,7 +61,7 @@ impl DescriptorFieldGroup for ParallaxScrollKeys {
     }
 
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
-        Ok(Vec2::new(
+        Ok(Vector2::new(
             group_key(component, &format!("{field}X"), table, 1.0)?,
             group_key(component, &format!("{field}Y"), table, 1.0)?,
         ))
@@ -74,7 +73,7 @@ impl DescriptorFieldGroup for ParallaxScrollKeys {
 pub struct ParallaxRepeatSizeKeys;
 
 impl DescriptorFieldGroup for ParallaxRepeatSizeKeys {
-    type Value = Vec2;
+    type Value = Vector2;
 
     fn group_fields(field: &str, display: &str) -> Vec<desc::FieldDescriptor> {
         two_axis_fields(field, display)
@@ -95,7 +94,7 @@ impl DescriptorFieldGroup for ParallaxRepeatSizeKeys {
         if y < 0.0 {
             return Err(field_error(component, &ky, "must be non-negative"));
         }
-        Ok(Vec2::new(x, y))
+        Ok(Vector2::new(x, y))
     }
 }
 
@@ -104,7 +103,7 @@ impl DescriptorFieldGroup for ParallaxRepeatSizeKeys {
 pub struct ParallaxAutoscrollKeys;
 
 impl DescriptorFieldGroup for ParallaxAutoscrollKeys {
-    type Value = Vec2;
+    type Value = Vector2;
 
     fn group_fields(field: &str, display: &str) -> Vec<desc::FieldDescriptor> {
         two_axis_fields(field, display)
@@ -115,7 +114,7 @@ impl DescriptorFieldGroup for ParallaxAutoscrollKeys {
     }
 
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
-        Ok(Vec2::new(
+        Ok(Vector2::new(
             group_key(component, &format!("{field}X"), table, 0.0)?,
             group_key(component, &format!("{field}Y"), table, 0.0)?,
         ))

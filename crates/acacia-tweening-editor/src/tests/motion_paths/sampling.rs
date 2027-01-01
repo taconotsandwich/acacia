@@ -1,5 +1,6 @@
 use super::*;
 use acacia_app::App;
+use acacia_core::Vector3;
 use acacia_ecs::{Parent, Transform3D};
 use acacia_tween::TweenTarget;
 
@@ -16,8 +17,8 @@ fn world_with_node() -> (App, Entity) {
 
 fn move_to_x(distance: f32, duration: f64) -> (TweenClip, TweenBindings) {
     let clip = TweenClip::to(
-        TweenTarget::<Vec3>::named("position").unwrap(),
-        Vec3::new(distance, 0.0, 0.0),
+        TweenTarget::<acacia_core::Vector3>::named("position").unwrap(),
+        Vector3::new(distance, 0.0, 0.0),
         duration,
         Default::default(),
     )
@@ -60,11 +61,11 @@ fn sampling_evaluates_the_clip_at_evenly_spaced_times_and_restores_the_node() {
     assert!(path.windows(2).all(|pair| pair[0].x < pair[1].x));
     assert_eq!(
         app.world.get_component::<Transform3D>(entity).unwrap().local_position(),
-        Vec3::ZERO
+        Vector3::ZERO
     );
     assert_eq!(
         app.world.get_component::<WorldTransform3D>(entity).unwrap().position(),
-        Vec3::ZERO
+        Vector3::ZERO
     );
 }
 
@@ -82,8 +83,8 @@ fn a_local_frame_carries_a_value_into_the_world_through_the_parent_and_back() {
     app.world.add_component(
         parent,
         Transform3D::identity()
-            .with_local_position(Vec3::new(5.0, 0.0, 0.0))
-            .with_local_scale(Vec3::splat(2.0)),
+            .with_local_position(Vector3::new(5.0, 0.0, 0.0))
+            .with_local_scale(Vector3::splat(2.0)),
     );
     app.world.add_component(parent, WorldTransform3D::default());
     app.world.add_component(child, Parent(parent));

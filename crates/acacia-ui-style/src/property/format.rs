@@ -697,7 +697,7 @@ pub(super) fn fmt_len_auto(value: LengthPercentageAuto) -> String {
 }
 
 pub(super) fn fmt_color(color: Color) -> String {
-    if color.a == 0.0 && color.r == 0.0 && color.g == 0.0 && color.b == 0.0 {
+    if color.a() == 0.0 && color.r() == 0.0 && color.g() == 0.0 && color.b() == 0.0 {
         return "transparent".to_string();
     }
     let to_u8 = |c: f32| -> Option<u8> {
@@ -705,19 +705,21 @@ pub(super) fn fmt_color(color: Color) -> String {
         let q = (clamped * 255.0).round() as u8;
         ((f32::from(q) / 255.0 - c).abs() < 1e-4).then_some(q)
     };
-    if let (Some(r), Some(g), Some(b), Some(a)) = (to_u8(color.r), to_u8(color.g), to_u8(color.b), to_u8(color.a)) {
+    if let (Some(r), Some(g), Some(b), Some(a)) =
+        (to_u8(color.r()), to_u8(color.g()), to_u8(color.b()), to_u8(color.a()))
+    {
         if a == 255 {
             return format!("#{r:02x}{g:02x}{b:02x}");
         }
         return format!("#{r:02x}{g:02x}{b:02x}{a:02x}");
     }
-    let r = fmt_num(color.r * 255.0);
-    let g = fmt_num(color.g * 255.0);
-    let b = fmt_num(color.b * 255.0);
-    if (color.a - 1.0).abs() < 1e-4 {
+    let r = fmt_num(color.r() * 255.0);
+    let g = fmt_num(color.g() * 255.0);
+    let b = fmt_num(color.b() * 255.0);
+    if (color.a() - 1.0).abs() < 1e-4 {
         format!("rgb({r}, {g}, {b})")
     } else {
-        format!("rgba({r}, {g}, {b}, {})", fmt_num(color.a))
+        format!("rgba({r}, {g}, {b}, {})", fmt_num(color.a()))
     }
 }
 

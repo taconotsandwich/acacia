@@ -4,6 +4,8 @@
 use std::collections::HashMap;
 
 use acacia_core::Entity;
+#[cfg(feature = "dimension-3d")]
+use acacia_core::engine::ToGlam;
 use acacia_ecs::World;
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::{
@@ -39,7 +41,11 @@ pub fn ui_canvas_world_transform(
 #[cfg(feature = "dimension-3d")]
 fn placement_3d(world: &World, placement: Entity) -> Option<(Vec3, Quat, Vec3)> {
     let transform = world.get_component::<acacia_ecs::WorldTransform3D>(placement)?;
-    Some((transform.scale(), transform.rotation(), transform.position()))
+    Some((
+        transform.scale().to_glam(),
+        transform.rotation().to_glam(),
+        transform.position().to_glam(),
+    ))
 }
 
 #[cfg(not(feature = "dimension-3d"))]

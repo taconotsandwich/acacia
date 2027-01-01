@@ -5,6 +5,7 @@ use crate::rebind::operations::{InputRebind, InputRebindOptions, RebindOperation
 use crate::rebind::{BindingError, InputBindingSlot, InputCompositePart, InputRebindStatus, RebindRequest};
 use crate::types::{InputControlBindingKind, InputValueKind};
 use crate::{InputUser, InputValue};
+use acacia_core::Vector2;
 
 impl InputState {
     pub fn start_rebind(
@@ -125,7 +126,7 @@ impl InputState {
                     let path = interner.resolve(candidate.control.0).unwrap_or_default();
                     let previous =
                         crate::rebind::controls::read_stick(path, candidate.device_id, &device.raw, interner)
-                            .map(InputValue::Vector2)
+                            .map(|stick| InputValue::Vector2(Vector2::from_array(stick)))
                             .unwrap_or_else(|| crate::raw_control::resolve_control_value(path, &device.raw, interner));
                     !candidate_actuated(&previous)
                 });
@@ -225,7 +226,7 @@ fn candidate_actuated(value: &InputValue) -> bool {
     match value {
         InputValue::Button(value) => *value,
         InputValue::Axis(value) => value.abs() > 0.5,
-        InputValue::Vector2([x, y]) => x.hypot(*y) > 0.5,
+        InputValue::Vector2(Vector2 { x, y }) => x.hypot(*y) > 0.5,
         _ => false,
     }
 }

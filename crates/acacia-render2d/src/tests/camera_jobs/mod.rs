@@ -1,6 +1,6 @@
 use acacia_app::RenderLayerMask;
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, Vector2, Vector2Int};
 use acacia_ecs::{World, WorldTransform2D};
 use acacia_render::camera::AcaciaRenderer2DId;
 use acacia_render::{
@@ -215,7 +215,7 @@ fn the_2d_layer_draws_from_the_view_of_the_output_being_rendered() {
 
     let camera3d = world.spawn();
     world.insert_resource(current(Some(rendered), Some(CameraSourceKind::Camera2D)));
-    assert_eq!(view(&world), Some(Ok((rendered, Vec2::new(10.0, 0.0)))));
+    assert_eq!(view(&world), Some(Ok((rendered, Vector2::new(10.0, 0.0)))));
     let cameras = KindCameras::new(|_| Vec::new(), |_, _, _| {});
     // No `Camera2D` renders a job of its own among `Camera3D` jobs, so the
     // active one draws its layer over every other output, as it does where
@@ -227,9 +227,9 @@ fn the_2d_layer_draws_from_the_view_of_the_output_being_rendered() {
         }
         world.insert_resource(renderers);
         world.insert_resource(current(Some(camera3d), Some(CameraSourceKind::Camera3D)));
-        assert_eq!(view(&world), Some(Ok((active, Vec2::ZERO))), "{registered:?}");
+        assert_eq!(view(&world), Some(Ok((active, Vector2::ZERO))), "{registered:?}");
         world.insert_resource(current(None, None));
-        assert_eq!(view(&world), Some(Ok((active, Vec2::ZERO))), "{registered:?}");
+        assert_eq!(view(&world), Some(Ok((active, Vector2::ZERO))), "{registered:?}");
     }
     // Each `Camera2D` renders in its own job among the `Camera3D` jobs, so a
     // 3D camera sees the sprites in its world and an output with no camera
@@ -485,7 +485,7 @@ fn prepare_render2d_output_adds_live_sprites_to_frame_total() {
         &sprite_handle,
         crate::engine::sprite_from_atlas(
             atlas_handle,
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
             Vec2::splat(0.5),
             1.0,
         ),
@@ -528,7 +528,7 @@ fn pixel_perfect_viewport_camera_sets_render_extent_exact_letterbox_pixels_and_c
     world.insert_resource(ScreenSize::new(1366, 768));
     let authored = Camera2D::default()
         .with_scaling_mode(crate::PixelScalingMode::PixelPerfectViewport)
-        .with_reference_resolution(glam::UVec2::new(320, 180))
+        .with_reference_resolution(Vector2Int::new(320, 180))
         .with_framing_mode(crate::PixelFramingMode::Letterbox)
         .with_background_color(BACKGROUND);
     let entity = spawn_camera(&mut world, authored, Vec2::ZERO);
@@ -568,7 +568,7 @@ fn camera2d_render_output_inherits_project_default_upscale_filter_and_respects_o
     });
     let base = Camera2D::default()
         .with_scaling_mode(crate::PixelScalingMode::PixelPerfectViewport)
-        .with_reference_resolution(glam::UVec2::new(320, 180));
+        .with_reference_resolution(Vector2Int::new(320, 180));
     let inherited_entity = spawn_camera(&mut world, base, Vec2::ZERO);
     let override_cam = base.with_upscale_filter(Some(PixelUpscaleFilter::Nearest));
     let override_entity = spawn_camera(&mut world, override_cam, Vec2::ZERO);

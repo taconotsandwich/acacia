@@ -76,10 +76,10 @@ fn column_flow_grid(flow: GridAutoFlow) -> ComputedStyle {
 #[track_caller]
 fn assert_placed_at(layout: &Rect, x: f32, y: f32, what: &str) {
     assert!(
-        (layout.x - x).abs() < 0.01 && (layout.y - y).abs() < 0.01,
+        (layout.x() - x).abs() < 0.01 && (layout.y() - y).abs() < 0.01,
         "{what} belongs at ({x}, {y}), got ({}, {})",
-        layout.x,
-        layout.y
+        layout.x(),
+        layout.y()
     );
 }
 

@@ -1,10 +1,9 @@
 use super::*;
-use glam::Quat;
 
 #[test]
 fn rotations_are_normalised_and_a_degenerate_one_is_an_error() {
     let rotation = quat_from_array([0.0, 0.0, 0.0, 2.0], "rotation").unwrap();
-    assert_eq!(rotation, Quat::IDENTITY);
+    assert_eq!(rotation, Quaternion::IDENTITY);
 
     // The second one has finite parts whose squared length overflows.
     for parts in [[0.0; 4], [1e30, 0.0, 0.0, 0.0]] {

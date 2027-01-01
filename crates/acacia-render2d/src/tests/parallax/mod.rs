@@ -1,6 +1,7 @@
 use super::*;
 use acacia_app::Time;
-use acacia_core::{AssetId, ClockId, Rect};
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, ClockId, Rect, Vector2};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::World;
 use acacia_ecs::{ChangeReader, ComponentTypeId, RenderLayers};
@@ -19,7 +20,7 @@ fn make_global(pos: Vec2) -> WorldTransform2D {
 }
 
 fn layer_with_scroll(factor: Vec2) -> ParallaxLayer {
-    ParallaxLayer::default().with_scroll_factor(factor).unwrap()
+    ParallaxLayer::default().with_scroll_factor(factor.to_script()).unwrap()
 }
 
 #[test]
@@ -255,7 +256,7 @@ fn preparing_a_camera_job_recomputes_offsets_for_that_camera() {
     );
     assert_eq!(
         world.get_component::<WorldTransform2D>(sprite).unwrap().position(),
-        Vec2::ZERO
+        Vector2::ZERO
     );
 }
 
@@ -276,7 +277,7 @@ fn make_loaded_sprite(size: Vec2, pivot: Vec2) -> Handle<Sprite> {
     acacia_loader::engine::handle_set_loading(&sprite_asset);
     acacia_loader::engine::handle_set_loaded(
         &sprite_asset,
-        crate::engine::sprite_from_atlas(atlas, Rect::from_min_max(Vec2::ZERO, size), pivot, 1.0),
+        crate::engine::sprite_from_atlas(atlas, Rect::from_min_max(Vector2::ZERO, size.to_script()), pivot, 1.0),
     );
     sprite_asset
 }
@@ -530,7 +531,7 @@ fn repeating_layer_updates_gpu_table_and_collect_on_zoom_resize_and_late_atlas_w
         &sprite,
         crate::engine::sprite_from_atlas(
             late_atlas.clone(),
-            Rect::from_min_max(Vec2::ZERO, Vec2::new(100.0, 50.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::new(100.0, 50.0)),
             Vec2::splat(0.5),
             1.0,
         ),
@@ -547,9 +548,9 @@ fn repeating_layer_updates_gpu_table_and_collect_on_zoom_resize_and_late_atlas_w
     world.add_component(
         entity,
         ParallaxLayer::default()
-            .with_scroll_factor(Vec2::splat(0.5))
+            .with_scroll_factor(Vector2::splat(0.5))
             .unwrap()
-            .with_repeat_size(Vec2::new(100.0, 0.0))
+            .with_repeat_size(Vector2::new(100.0, 0.0))
             .unwrap(),
     );
 
@@ -663,9 +664,9 @@ fn bounds_centred_wrap_keeps_off_picture_pivot_visible_and_caps_tiny_repeat_size
     world.add_component(
         entity,
         ParallaxLayer::default()
-            .with_scroll_factor(Vec2::splat(0.5))
+            .with_scroll_factor(Vector2::splat(0.5))
             .unwrap()
-            .with_repeat_size(Vec2::new(100.0, 0.0))
+            .with_repeat_size(Vector2::new(100.0, 0.0))
             .unwrap(),
     );
 
@@ -692,7 +693,7 @@ fn bounds_centred_wrap_keeps_off_picture_pivot_visible_and_caps_tiny_repeat_size
     world
         .get_component_mut::<ParallaxLayer>(entity)
         .unwrap()
-        .set_repeat_size(Vec2::new(1e-30, 1e-30))
+        .set_repeat_size(Vector2::new(1e-30, 1e-30))
         .unwrap();
     parallax_offset_system(&mut world);
     let capped = *world.get_component::<ParallaxOffset>(entity).unwrap();
@@ -736,9 +737,9 @@ fn far_from_origin_camera_keeps_exact_f32_positions_and_m_zero_matches_non_repea
     world.add_component(
         rep_m0,
         ParallaxLayer::default()
-            .with_scroll_factor(Vec2::new(0.3, 0.7))
+            .with_scroll_factor(Vector2::new(0.3, 0.7))
             .unwrap()
-            .with_repeat_size(Vec2::new(1000.0, 1000.0))
+            .with_repeat_size(Vector2::new(1000.0, 1000.0))
             .unwrap(),
     );
 
@@ -765,9 +766,9 @@ fn far_from_origin_camera_keeps_exact_f32_positions_and_m_zero_matches_non_repea
     world.add_component(
         far_entity,
         ParallaxLayer::default()
-            .with_scroll_factor(Vec2::new(0.5, 1.0))
+            .with_scroll_factor(Vector2::new(0.5, 1.0))
             .unwrap()
-            .with_repeat_size(Vec2::new(100.0, 0.0))
+            .with_repeat_size(Vector2::new(100.0, 0.0))
             .unwrap(),
     );
 
@@ -810,9 +811,9 @@ fn autoscroll_advances_without_camera2d_honors_clock_preserves_snapshots_and_han
     world.add_component(
         entity,
         ParallaxLayer::default()
-            .with_repeat_size(Vec2::new(10.0, 0.0))
+            .with_repeat_size(Vector2::new(10.0, 0.0))
             .unwrap()
-            .with_autoscroll(Vec2::new(6.0, 0.0))
+            .with_autoscroll(Vector2::new(6.0, 0.0))
             .unwrap(),
     );
 
@@ -899,7 +900,7 @@ fn multi_camera_views_retain_gpu_table_extra_slots_without_free_list_churn() {
     world.add_component(
         entity,
         ParallaxLayer::default()
-            .with_repeat_size(Vec2::new(100.0, 0.0))
+            .with_repeat_size(Vector2::new(100.0, 0.0))
             .unwrap(),
     );
 
@@ -953,7 +954,7 @@ fn multi_camera_views_retain_gpu_table_extra_slots_without_free_list_churn() {
     world
         .get_component_mut::<ParallaxLayer>(entity)
         .unwrap()
-        .set_repeat_size(Vec2::ZERO)
+        .set_repeat_size(Vector2::ZERO)
         .unwrap();
     prepare_parallax_for_camera_2d(
         &mut world,
@@ -1000,9 +1001,9 @@ fn cull_2d_entities_finds_panned_repeating_layer_once_and_snap_helper_uses_direc
     world.add_component(
         entity,
         ParallaxLayer::default()
-            .with_scroll_factor(Vec2::splat(0.5))
+            .with_scroll_factor(Vector2::splat(0.5))
             .unwrap()
-            .with_repeat_size(Vec2::new(100.0, 0.0))
+            .with_repeat_size(Vector2::new(100.0, 0.0))
             .unwrap(),
     );
 
@@ -1010,7 +1011,7 @@ fn cull_2d_entities_finds_panned_repeating_layer_once_and_snap_helper_uses_direc
 
     let proj = orthographic(-100.0, 100.0, -50.0, 50.0, -1000.0, 1000.0);
     let view = Mat4::from_translation(glam::Vec3::new(-cam_pos.x, -cam_pos.y, 0.0));
-    let params = CullingParams::new(view, proj);
+    let params = CullingParams::new(view.to_script(), proj.to_script());
     let visible = crate::render_feature::cull_2d_entities(&world, &params);
     assert_eq!(visible, vec![entity]);
 }

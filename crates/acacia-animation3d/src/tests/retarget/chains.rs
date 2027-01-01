@@ -4,6 +4,8 @@ use crate::clip_source::LoadedClipSource;
 use crate::pose::PoseBuffer;
 use crate::root_motion::RootMotionDelta;
 use crate::skeleton::SkeletonLod;
+use acacia_core::engine::ToScript;
+use acacia_core::{Quaternion, Vector3};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use std::sync::Arc;
 
@@ -476,19 +478,22 @@ fn lod_without_the_chain_tip_matches_the_full_sample_on_retained_bones() {
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
             bone_index: bone,
             translations: Curve::new(
-                keys(rest.translation, rest.translation + Vec3::X * 0.3),
+                keys(
+                    rest.translation.to_script(),
+                    (rest.translation + Vec3::X * 0.3).to_script(),
+                ),
                 CurveInterpolation::Linear,
             )
             .unwrap(),
             rotations: Curve::new(
                 keys(
-                    Quat::IDENTITY,
-                    Quat::from_rotation_z(0.6) * Quat::from_rotation_x(0.2 * bone as f32),
+                    Quaternion::IDENTITY,
+                    (Quat::from_rotation_z(0.6) * Quat::from_rotation_x(0.2 * bone as f32)).to_script(),
                 ),
                 CurveInterpolation::Linear,
             )
             .unwrap(),
-            scales: Curve::new(keys(Vec3::ONE, Vec3::splat(1.2)), CurveInterpolation::Linear).unwrap(),
+            scales: Curve::new(keys(Vector3::ONE, Vector3::splat(1.2)), CurveInterpolation::Linear).unwrap(),
         });
     }
     let loaded = LoadedClipSource::from_assets(

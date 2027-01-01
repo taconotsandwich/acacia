@@ -3,6 +3,7 @@ use crate::command_capture::AudioCommandReplay;
 use crate::command_capture::RecordedAudioCommand;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_spatial::{spatial::listeners::AudioListener, spatial::occlusion::AudioOcclusion};
+use acacia_core::Vector3;
 
 use super::*;
 use acacia_audio_mixer::command::SpatialCommand;
@@ -216,7 +217,7 @@ fn applying_and_rendering_a_voice_path_does_not_allocate() {
         .set_listener(
             1,
             Some(AudioListener {
-                position: Vec3::new(4.0, 0.0, 0.0),
+                position: Vector3::new(4.0, 0.0, 0.0),
                 ..Default::default()
             }),
         )

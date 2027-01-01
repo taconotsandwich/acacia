@@ -27,7 +27,7 @@ pub use node_descriptors::{
     register_nav_mesh_surface_2d_descriptor,
 };
 pub use settings::NavigationSettings2D;
-pub type NavPath2D = acacia_navigation::path::NavPath<glam::Vec2>;
+pub type NavPath2D = acacia_navigation::path::NavPath<acacia_core::Vector2>;
 pub use plugin::{NavigationPlugin2D, register_navigation_2d_components, register_navigation_2d_node_descriptors};
 pub use query::{NavMeshHit2D, NavMeshQuery2D, NavMeshRaycastResult2D};
 pub use source::{NavMeshSource2D, SourceOutline};

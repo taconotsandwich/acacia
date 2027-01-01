@@ -67,12 +67,12 @@ impl<'a> Builder<'a> {
         };
         // The file's color is linear light and the material's is sRGB.
         let [r, g, b] = light.map(linear_to_srgb);
-        let mut base_color = Color::new(r, g, b, opacity);
+        let mut base_color = acacia_core::engine::color(r, g, b, opacity);
         if let Some(color) = over.as_ref().map(|o| o.base_color) {
             base_color = color;
         }
 
-        let default_alpha_mode = if base_color.a < 0.999 { "blend" } else { "opaque" };
+        let default_alpha_mode = if base_color.a() < 0.999 { "blend" } else { "opaque" };
         let alpha_mode = over
             .as_ref()
             .map(|o| o.alpha_mode.clone())

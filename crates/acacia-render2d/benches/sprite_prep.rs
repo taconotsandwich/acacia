@@ -1,13 +1,14 @@
 //! CPU instructions of sprite frame preparation while a 2D camera pans over
 //! static sprites or a subset moves each frame.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::hint::black_box;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use acacia_app::{SortLayer, SortOrder};
 use acacia_benchmark_support::{BenchmarkSamples, Instructions, criterion_parameterized_cases_with_setup};
-use acacia_core::{Asset, AssetId, Color, Entity, Rect};
+use acacia_core::{Asset, AssetId, Color, Entity, Matrix4x4, Rect, Vector2};
 use acacia_ecs::engine::{PreviousPoseReader2D, PreviousPoseWatch2D};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, Added, Changed, Children, Component, FixedTimestep, Parent, Transform2D, World};
@@ -26,7 +27,7 @@ use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_test_support::{shader_backend, texture};
 use criterion::{BenchmarkGroup, Criterion, Throughput, criterion_main, measurement::Measurement};
-use glam::{Mat4, Vec2};
+use glam::Vec2;
 
 static SAMPLE_SEED: OnceLock<u64> = OnceLock::new();
 
@@ -147,7 +148,7 @@ impl Fixture {
             .world
             .get_component_mut::<WorldTransform2D>(self.camera)
             .expect("fixture retains its camera");
-        *wt = acacia_ecs::engine::world_transform_2d(position, wt.rotation(), wt.scale());
+        *wt = acacia_ecs::engine::world_transform_2d(position, wt.rotation(), wt.scale().to_glam());
     }
 
     fn move_subset(&mut self) {
@@ -157,7 +158,11 @@ impl Fixture {
                 .world
                 .get_component_mut::<WorldTransform2D>(entity)
                 .expect("fixture retains moving sprite");
-            *tx = acacia_ecs::engine::world_transform_2d(tx.position() + delta, tx.rotation(), tx.scale());
+            *tx = acacia_ecs::engine::world_transform_2d(
+                tx.position().to_glam() + delta,
+                tx.rotation(),
+                tx.scale().to_glam(),
+            );
         }
     }
 
@@ -178,14 +183,14 @@ impl Fixture {
             .world
             .get_component::<WorldTransform2D>(self.camera)
             .map(|tx| tx.position())
-            .unwrap_or(Vec2::ZERO);
+            .unwrap_or(Vector2::ZERO);
         let vp = build_view_projection(
             &Camera2D::default(),
-            cam_pos,
+            cam_pos.to_glam(),
             &SCREEN,
             &acacia_render2d::Render2DSettings::from_ppu(PixelsPerUnit(1.0)),
         );
-        let culled = cull_2d_entities(&self.world, &CullingParams::new(Mat4::IDENTITY, vp));
+        let culled = cull_2d_entities(&self.world, &CullingParams::new(Matrix4x4::IDENTITY, vp.to_script()));
         let collected = collect_sprites(&self.world);
         (culled.len(), collected.sprites.len())
     }
@@ -246,7 +251,7 @@ fn fixture(params: CaseParams, gpu: &GpuDevice) -> Fixture {
         .map(|atlas| {
             loaded(acacia_render2d::engine::sprite_from_atlas(
                 atlas.clone(),
-                Rect::from_min_max(Vec2::ZERO, Vec2::splat(SPRITE_SIZE)),
+                Rect::from_min_max(Vector2::ZERO, Vector2::splat(SPRITE_SIZE)),
                 Vec2::splat(0.5),
                 1.0,
             ))
@@ -281,7 +286,7 @@ fn fixture(params: CaseParams, gpu: &GpuDevice) -> Fixture {
         world.add_component(
             entity,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(position)
+                .with_local_position(position.to_script())
                 .to_world(),
         );
         if i % 2 == 0 {
@@ -301,12 +306,12 @@ fn fixture(params: CaseParams, gpu: &GpuDevice) -> Fixture {
             let prev = acacia_ecs::engine::world_transform_2d(pos - Vec2::new(4.0, 2.0), 0.0, Vec2::ONE);
             let curr = acacia_ecs::engine::world_transform_2d(pos, 0.0, Vec2::ONE);
             let body: Entity = world.spawn();
-            world.add_component(body, Transform2D::identity().with_local_position(pos));
+            world.add_component(body, Transform2D::identity().with_local_position(pos.to_script()));
             world.add_component(body, curr);
             world.add_component(body, BenchInterpBody2D);
             world.add_component(body, BenchPrevPose2D(prev));
 
-            let child_local = Transform2D::identity().with_local_position(Vec2::new(0.0, 16.0));
+            let child_local = Transform2D::identity().with_local_position(Vector2::new(0.0, 16.0));
             let child = world.spawn();
             world.add_component(
                 child,

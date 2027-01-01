@@ -33,10 +33,13 @@ fn generated_content_paints_its_background_on_each_fragment_of_its_box() {
             .inline_layout
             .generated_fragments(tag, PseudoElement::Before)
             .iter()
-            .map(|fragment| acacia_core::Rect {
-                x: owner.x + fragment.x,
-                y: owner.y + fragment.y,
-                ..*fragment
+            .map(|fragment| {
+                acacia_core::engine::rect(
+                    owner.x() + fragment.x(),
+                    owner.y() + fragment.y(),
+                    fragment.width(),
+                    fragment.height(),
+                )
             })
             .collect()
     };
@@ -53,10 +56,10 @@ fn generated_content_paints_its_background_on_each_fragment_of_its_box() {
     for fragment in fragments {
         assert!(
             green_rects.iter().any(|rect| {
-                (rect.position[0] - fragment.x).abs() <= 0.5
-                    && (rect.position[1] - fragment.y).abs() <= 0.5
-                    && (rect.size[0] - fragment.width).abs() <= 0.5
-                    && (rect.size[1] - fragment.height).abs() <= 0.5
+                (rect.position[0] - fragment.x()).abs() <= 0.5
+                    && (rect.position[1] - fragment.y()).abs() <= 0.5
+                    && (rect.size[0] - fragment.width()).abs() <= 0.5
+                    && (rect.size[1] - fragment.height()).abs() <= 0.5
             }),
             "a background fills {fragment:?}"
         );

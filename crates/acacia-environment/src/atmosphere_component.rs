@@ -1,7 +1,8 @@
 //! The authored atmosphere of a scene.
 
+use acacia_core::Vector3;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::Component;
-use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
 use crate::AtmosphereMedium;
@@ -33,17 +34,17 @@ pub struct Atmosphere {
     pub(crate) thickness: f32,
     /// Molecular scattering at the surface, per km, for the red, green and
     /// blue primaries. Its rise towards blue is what makes the sky blue.
-    pub(crate) rayleigh: Vec3,
+    pub(crate) rayleigh: Vector3,
     /// Aerosol scattering at the surface at [`haze`](Self::haze) 1, per km.
     /// Aerosols also absorb, in Earth's proportion to what they scatter.
-    pub(crate) mie: Vec3,
+    pub(crate) mie: Vector3,
     /// Ozone absorption at the layer's peak, 25 km up, per km.
-    pub(crate) ozone: Vec3,
+    pub(crate) ozone: Vector3,
     /// Multiplier on the aerosol density: 0 is perfectly clean air, 1 is
     /// Earth's clear sky, and more is a hazier, whiter sky.
     pub(crate) haze: f32,
     /// Diffuse reflectance of the ground under the atmosphere, in `[0, 1]`.
-    pub(crate) ground_albedo: Vec3,
+    pub(crate) ground_albedo: Vector3,
 }
 
 impl Default for Atmosphere {
@@ -115,44 +116,44 @@ impl Atmosphere {
         self
     }
 
-    pub fn rayleigh(&self) -> Vec3 {
+    pub fn rayleigh(&self) -> Vector3 {
         self.rayleigh
     }
 
-    pub fn set_rayleigh(&mut self, rayleigh: Vec3) {
+    pub fn set_rayleigh(&mut self, rayleigh: Vector3) {
         self.rayleigh = rayleigh;
     }
 
     #[must_use]
-    pub fn with_rayleigh(mut self, rayleigh: Vec3) -> Self {
+    pub fn with_rayleigh(mut self, rayleigh: Vector3) -> Self {
         self.rayleigh = rayleigh;
         self
     }
 
-    pub fn mie(&self) -> Vec3 {
+    pub fn mie(&self) -> Vector3 {
         self.mie
     }
 
-    pub fn set_mie(&mut self, mie: Vec3) {
+    pub fn set_mie(&mut self, mie: Vector3) {
         self.mie = mie;
     }
 
     #[must_use]
-    pub fn with_mie(mut self, mie: Vec3) -> Self {
+    pub fn with_mie(mut self, mie: Vector3) -> Self {
         self.mie = mie;
         self
     }
 
-    pub fn ozone(&self) -> Vec3 {
+    pub fn ozone(&self) -> Vector3 {
         self.ozone
     }
 
-    pub fn set_ozone(&mut self, ozone: Vec3) {
+    pub fn set_ozone(&mut self, ozone: Vector3) {
         self.ozone = ozone;
     }
 
     #[must_use]
-    pub fn with_ozone(mut self, ozone: Vec3) -> Self {
+    pub fn with_ozone(mut self, ozone: Vector3) -> Self {
         self.ozone = ozone;
         self
     }
@@ -171,16 +172,16 @@ impl Atmosphere {
         self
     }
 
-    pub fn ground_albedo(&self) -> Vec3 {
+    pub fn ground_albedo(&self) -> Vector3 {
         self.ground_albedo
     }
 
-    pub fn set_ground_albedo(&mut self, ground_albedo: Vec3) {
+    pub fn set_ground_albedo(&mut self, ground_albedo: Vector3) {
         self.ground_albedo = ground_albedo;
     }
 
     #[must_use]
-    pub fn with_ground_albedo(mut self, ground_albedo: Vec3) -> Self {
+    pub fn with_ground_albedo(mut self, ground_albedo: Vector3) -> Self {
         self.ground_albedo = ground_albedo;
         self
     }
@@ -201,7 +202,7 @@ impl Atmosphere {
             return fail("thickness", "representable above the surface with finite ray geometry");
         }
         for (field, value) in [("rayleigh", self.rayleigh), ("mie", self.mie), ("ozone", self.ozone)] {
-            if !value.is_finite() || value.min_element() < 0.0 {
+            if !value.is_finite() || value.to_glam().min_element() < 0.0 {
                 return fail(field, "finite and non-negative");
             }
         }
@@ -214,8 +215,8 @@ impl Atmosphere {
             return fail("haze", "small enough to keep the derived extinction finite");
         }
         if !self.ground_albedo.is_finite()
-            || self.ground_albedo.min_element() < 0.0
-            || self.ground_albedo.max_element() > 1.0
+            || self.ground_albedo.to_glam().min_element() < 0.0
+            || self.ground_albedo.to_glam().max_element() > 1.0
         {
             return fail("ground_albedo", "finite and in [0, 1]");
         }
@@ -256,11 +257,11 @@ struct AtmosphereFields {
     sea_level: f32,
     planet_radius: f32,
     thickness: f32,
-    rayleigh: Vec3,
-    mie: Vec3,
-    ozone: Vec3,
+    rayleigh: Vector3,
+    mie: Vector3,
+    ozone: Vector3,
     haze: f32,
-    ground_albedo: Vec3,
+    ground_albedo: Vector3,
 }
 
 impl Default for AtmosphereFields {

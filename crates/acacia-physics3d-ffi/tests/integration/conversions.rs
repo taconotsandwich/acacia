@@ -30,8 +30,8 @@ fn rigidbody_round_trip() {
         .with_gravity_scale(2.5)
         .with_linear_damping(0.1)
         .with_angular_damping(0.05)
-        .with_freeze_rotation(glam::BVec3::new(true, false, true))
-        .with_freeze_position(glam::BVec3::new(false, true, false))
+        .with_freeze_rotation(acacia_core::BVec3::new(true, false, true))
+        .with_freeze_position(acacia_core::BVec3::new(false, true, false))
         .with_ccd_enabled(true)
         .with_mass_override(Some(42.0));
     let ffi = rigidbody_to_ffi(rb);

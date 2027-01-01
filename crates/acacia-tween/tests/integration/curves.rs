@@ -82,9 +82,9 @@ fn parameterized_defaults_match_the_existing_penner_functions() {
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn curve_playback_uses_native_values_and_distinguishes_yoyo_from_rewind() {
+    use acacia_core::Vector3;
     use acacia_ecs::{transform3d::Transform3D, world::World};
     use acacia_tween::{TweenClip, TweenClock, TweenCycleMode, TweenSettings, TweenTarget, TweenUpdatePhase, runtime};
-    use glam::Vec3;
     let mut world = World::new();
     world.register_component::<Transform3D>("Transform3D");
     let curve = Curve::bake(|t| t * t, 5).unwrap();
@@ -93,7 +93,7 @@ fn curve_playback_uses_native_values_and_distinguishes_yoyo_from_rewind() {
         world.add_component(entity, Transform3D::identity());
         let clip = TweenClip::to(
             TweenTarget::local_position_3d(entity).unwrap(),
-            Vec3::X * 10.0,
+            Vector3::UNIT_X * 10.0,
             1.0,
             TweenSettings {
                 curve: Some(curve.clone()),

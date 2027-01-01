@@ -58,7 +58,7 @@ fn a_prewarm_runs_exactly_one_cycle() {
     effect.lifecycle.looping = true;
     effect.lifecycle.prewarm = true;
     let mut emitter = TestCpuSystem::from_ref(AssetRef::new(AssetId::new()));
-    step_3d(&mut emitter, &effect, 0.01, Vec3::ZERO);
+    step_3d(&mut emitter, &effect, 0.01, Vector3::ZERO);
     let time = emitter.playback_time();
     assert!(
         (time - 0.56).abs() < 1e-4,

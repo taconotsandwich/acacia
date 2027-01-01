@@ -80,7 +80,7 @@ impl HapticLog {
     }
     pub(super) fn light_bar(&self, device: InputDeviceId, color: acacia_core::Color) {
         self.push(HapticCall {
-            color: Some([color.r, color.g, color.b]),
+            color: Some([color.r(), color.g(), color.b()]),
             ..HapticCall::new(device, "LightBar")
         });
     }

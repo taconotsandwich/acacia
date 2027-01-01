@@ -1,12 +1,12 @@
 use acacia_collections::KdTree3D;
-use glam::Vec3;
+use acacia_core::Vector3;
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 
-fn random_points(rng: &mut StdRng, n: usize, range: f32) -> Vec<Vec3> {
+fn random_points(rng: &mut StdRng, n: usize, range: f32) -> Vec<Vector3> {
     (0..n)
         .map(|_| {
-            Vec3::new(
+            Vector3::new(
                 rng.random_range(-range..range),
                 rng.random_range(-range..range),
                 rng.random_range(-range..range),

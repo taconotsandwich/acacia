@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::Active;
 use acacia_ecs::transform2d::Transform2D;
 use acacia_ecs::world::World;
@@ -21,7 +22,11 @@ pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32
         clear_if_generated(world, tilemap_entity);
         return;
     }
-    let Some(tileset) = tilemap.tileset().get().filter(|ts| ts.tile_size().min_element() > 0) else {
+    let Some(tileset) = tilemap
+        .tileset()
+        .get()
+        .filter(|ts| ts.tile_size().to_glam().min_element() > 0)
+    else {
         drop(query);
         clear_if_generated(world, tilemap_entity);
         return;
@@ -35,7 +40,7 @@ pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32
         return;
     }
 
-    let all_chunks = || TilemapCollisionChunk::chunks_for_size(tilemap.cell_bounds().size().as_uvec2());
+    let all_chunks = || TilemapCollisionChunk::chunks_for_size(tilemap.cell_bounds().size().to_glam().as_uvec2());
     let (replace_all, chunks) = match existing.as_deref() {
         None => (true, all_chunks()),
         Some(state) if !state.dependencies_match(tilemap, &tileset, ppu) => (true, all_chunks()),
@@ -74,12 +79,15 @@ pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32
 }
 
 fn spawn_child(world: &mut World, tilemap_entity: Entity, generated: GeneratedOccluder) {
-    let Ok(caster) = ShadowCaster::default().with_shape(generated.vertices) else {
+    let Ok(caster) = ShadowCaster::default().with_shape(generated.vertices.to_script()) else {
         return;
     };
     let child = world.spawn();
     world.add_component(child, caster);
-    world.add_component(child, Transform2D::identity().with_local_position(generated.position));
+    world.add_component(
+        child,
+        Transform2D::identity().with_local_position(generated.position.to_script()),
+    );
     world.add_component(
         child,
         TilemapOccluderChild {

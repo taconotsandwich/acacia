@@ -307,15 +307,15 @@ fn test_apply_root_motion_to_transform_mode() {
         rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
     };
     let mut transform = Transform3D::identity()
-        .with_local_position(Vec3::new(1.0, 0.0, 0.0))
-        .with_local_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2))
-        .with_local_scale(Vec3::ONE);
+        .with_local_position(Vector3::new(1.0, 0.0, 0.0))
+        .with_local_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2).to_script())
+        .with_local_scale(Vector3::ONE);
 
     apply_root_motion_to_transform(RootMotionMode::Transform, &delta, &mut transform);
 
     assert!((transform.local_position().x - 3.0).abs() < 1e-5);
     assert!((transform.local_position().z - 0.0).abs() < 1e-5);
-    let forward = transform.local_rotation() * Vec3::Z;
+    let forward = transform.local_rotation().to_glam() * Vec3::Z;
     assert!((forward.x - 0.0).abs() < 1e-5);
     assert!((forward.z + 1.0).abs() < 1e-5);
 }
@@ -340,9 +340,9 @@ fn test_apply_root_motion_updates_global_transform_for_same_frame_rendering() {
         rotation: Quat::IDENTITY,
     };
     let mut global = acacia_ecs::Transform3D::identity()
-        .with_local_position(Vec3::ZERO)
-        .with_local_rotation(Quat::IDENTITY)
-        .with_local_scale(Vec3::ONE)
+        .with_local_position(Vector3::ZERO)
+        .with_local_rotation(Quaternion::IDENTITY)
+        .with_local_scale(Vector3::ONE)
         .to_world();
 
     apply_root_motion_to_global(RootMotionMode::Transform, &delta, &mut global);
@@ -364,9 +364,9 @@ fn test_root_motion_propagates_descendant_globals_for_same_frame_rendering() {
     world.add_component(
         parent,
         Transform3D::identity()
-            .with_local_position(Vec3::ZERO)
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::splat(2.0)),
+            .with_local_position(Vector3::ZERO)
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::splat(2.0)),
     );
     world.add_component(parent, WorldTransform3D::identity());
 
@@ -384,9 +384,9 @@ fn test_root_motion_propagates_descendant_globals_for_same_frame_rendering() {
     world.add_component(
         animated,
         Transform3D::identity()
-            .with_local_position(Vec3::new(1.0, 0.0, 0.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(1.0, 0.0, 0.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     );
     world.add_component(animated, WorldTransform3D::identity());
     world.add_component(animated, Parent(parent));
@@ -395,9 +395,9 @@ fn test_root_motion_propagates_descendant_globals_for_same_frame_rendering() {
     world.add_component(
         child,
         Transform3D::identity()
-            .with_local_position(Vec3::new(0.0, 0.0, 1.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(0.0, 0.0, 1.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     );
     world.add_component(child, WorldTransform3D::identity());
     world.add_component(child, Parent(animated));

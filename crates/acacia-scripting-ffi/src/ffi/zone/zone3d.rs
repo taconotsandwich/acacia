@@ -1,6 +1,6 @@
 //! A `Zone3D`'s authored fields and point buffer across the scripting boundary.
 
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Vector3};
 use acacia_curve::Curve;
 use acacia_ecs::{Entity, World};
 use acacia_ffi_abi::{ArgError, In, Out, query_out_slice, slice};
@@ -8,7 +8,6 @@ use acacia_loader::Handle;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, FfiZone3D, FfiZoneShape3D, StatusCode, report};
 use acacia_zone::{Zone3D, ZoneShape3D};
-use glam::Vec3;
 
 use super::{
     FNV_OFFSET, FfiCurveKey, ZoneFfiComponent, ZoneRevisions, combine_revision, fnv_write, invalid_shape,
@@ -64,10 +63,10 @@ fn revision_of(world: &World, entity: Entity, zone: &Zone3D) -> u64 {
 
 pub(super) fn decode_shape_3d(
     shape: FfiZoneShape3D,
-    size: Vec3,
+    size: Vector3,
     radius: f32,
     half_height: f32,
-    points: &[Vec3],
+    points: &[Vector3],
 ) -> Result<ZoneShape3D, StatusCode> {
     if shape != FfiZoneShape3D::CONVEX_HULL && !points.is_empty() {
         return invalid_shape("points span must be empty when shape is not ConvexHull");
@@ -87,7 +86,7 @@ pub(super) fn decode_shape_3d(
     Ok(decoded)
 }
 
-fn decode(data: &FfiZone3D, points: &[Vec3]) -> Result<ZoneShape3D, StatusCode> {
+fn decode(data: &FfiZone3D, points: &[Vector3]) -> Result<ZoneShape3D, StatusCode> {
     let shape = decode_shape_3d(data.shape, data.size, data.radius, data.half_height, points)?;
     let probe = Zone3D::default()
         .with_shape(shape.clone())
@@ -102,16 +101,18 @@ fn decode(data: &FfiZone3D, points: &[Vec3]) -> Result<ZoneShape3D, StatusCode> 
 
 fn encode(world: &World, entity: Entity, zone: &Zone3D) -> FfiZone3D {
     let (shape, size, radius, half_height, point_count) = match zone.shape() {
-        ZoneShape3D::Global => (FfiZoneShape3D::GLOBAL, Vec3::ZERO, 0.0, 0.0, 0),
+        ZoneShape3D::Global => (FfiZoneShape3D::GLOBAL, Vector3::ZERO, 0.0, 0.0, 0),
         ZoneShape3D::Box { size } => (FfiZoneShape3D::BOX, *size, 0.0, 0.0, 0),
-        ZoneShape3D::Sphere { radius } => (FfiZoneShape3D::SPHERE, Vec3::ZERO, *radius, 0.0, 0),
-        ZoneShape3D::Capsule { radius, half_height } => (FfiZoneShape3D::CAPSULE, Vec3::ZERO, *radius, *half_height, 0),
+        ZoneShape3D::Sphere { radius } => (FfiZoneShape3D::SPHERE, Vector3::ZERO, *radius, 0.0, 0),
+        ZoneShape3D::Capsule { radius, half_height } => {
+            (FfiZoneShape3D::CAPSULE, Vector3::ZERO, *radius, *half_height, 0)
+        }
         ZoneShape3D::Cylinder { radius, half_height } => {
-            (FfiZoneShape3D::CYLINDER, Vec3::ZERO, *radius, *half_height, 0)
+            (FfiZoneShape3D::CYLINDER, Vector3::ZERO, *radius, *half_height, 0)
         }
         ZoneShape3D::ConvexHull { points } => (
             FfiZoneShape3D::CONVEX_HULL,
-            Vec3::ZERO,
+            Vector3::ZERO,
             0.0,
             0.0,
             u32::try_from(points.len()).unwrap_or(u32::MAX),
@@ -146,13 +147,13 @@ pub extern "C" fn acacia_zone3d_get(entity: FfiEntity, out: Out<'_, FfiZone3D>) 
 /// Copy a 3D zone convex hull's points if the component revision still matches.
 ///
 /// # Safety
-/// `out_points` must be valid for `capacity` writable `Vec3` elements when non-null.
+/// `out_points` must be valid for `capacity` writable `Vector3` elements when non-null.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_zone3d_get_points(
     entity: FfiEntity,
     expected_revision: u64,
-    out_points: *mut Vec3,
+    out_points: *mut Vector3,
     capacity: u32,
     out_required: Out<'_, u32>,
 ) -> StatusCode {
@@ -160,8 +161,8 @@ pub unsafe extern "C" fn acacia_zone3d_get_points(
         if out_required.is_null() {
             return report("out_required", ArgError::Null { len: None });
         }
-        // SAFETY: caller supplies `capacity` writable Vec3 slots when non-null; null queries required length.
-        let out_slice = match unsafe { query_out_slice::<Vec3>(out_points, capacity) } {
+        // SAFETY: caller supplies `capacity` writable Vector3 slots when non-null; null queries required length.
+        let out_slice = match unsafe { query_out_slice::<Vector3>(out_points, capacity) } {
             Ok(slice) => slice,
             Err(err) => return report("out_points", err),
         };
@@ -193,11 +194,11 @@ pub unsafe extern "C" fn acacia_zone3d_get_points(
 
 impl ZoneFfiComponent for Zone3D {
     type Raw = FfiZone3D;
-    type Point = Vec3;
+    type Point = Vector3;
     type Shape = ZoneShape3D;
     const MISSING: &'static str = MISSING;
 
-    fn decode(raw: &FfiZone3D, points: &[Vec3]) -> Result<ZoneShape3D, StatusCode> {
+    fn decode(raw: &FfiZone3D, points: &[Vector3]) -> Result<ZoneShape3D, StatusCode> {
         decode(raw, points)
     }
 
@@ -237,18 +238,18 @@ impl ZoneFfiComponent for Zone3D {
 /// component: a missing zone is reported.
 ///
 /// # Safety
-/// `points` must be valid for `point_count` readable `Vec3` elements when non-zero.
+/// `points` must be valid for `point_count` readable `Vector3` elements when non-zero.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_zone3d_set(
     entity: FfiEntity,
     data: In<'_, FfiZone3D>,
-    points: *const Vec3,
+    points: *const Vector3,
     point_count: u32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        // SAFETY: caller supplies `point_count` readable Vec3 elements when point_count > 0.
-        let point_slice = match unsafe { slice::<Vec3>(points, point_count) } {
+        // SAFETY: caller supplies `point_count` readable Vector3 elements when point_count > 0.
+        let point_slice = match unsafe { slice::<Vector3>(points, point_count) } {
             Ok(slice) => slice,
             Err(err) => return report("points", err),
         };

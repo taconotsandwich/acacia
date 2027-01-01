@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use acacia_core::{Color, MaterialPipelineKind, TextureColorSpace};
 use acacia_model_import::{MaterialCore, TextureSource};
 
@@ -68,11 +69,11 @@ Connections:  {{
     .unwrap();
 
     assert_eq!(doc.materials.len(), 3);
-    assert_eq!(doc.materials[0].base_color.a, 1.0);
+    assert_eq!(doc.materials[0].base_color.a(), 1.0);
     assert_eq!(doc.materials[0].alpha_mode, "opaque");
-    assert_eq!(doc.materials[1].base_color.a, 0.999_f32);
+    assert_eq!(doc.materials[1].base_color.a(), 0.999_f32);
     assert_eq!(doc.materials[1].alpha_mode, "opaque");
-    assert_eq!(doc.materials[2].base_color.a, 0.5);
+    assert_eq!(doc.materials[2].base_color.a(), 0.5);
     assert_eq!(doc.materials[2].alpha_mode, "blend");
 }
 
@@ -117,13 +118,16 @@ Connections:  {{
     .unwrap();
     let light = |color: Color, light: [f32; 4]| {
         let decoded = color.to_linear();
-        assert!(decoded.abs_diff_eq(light.into(), 1e-6), "{decoded} is not {light:?}");
+        assert!(
+            decoded.to_glam().abs_diff_eq(light.into(), 1e-6),
+            "{decoded} is not {light:?}"
+        );
     };
     let [tinted, bright, plain] = &doc.materials[..] else {
         panic!("{} materials", doc.materials.len());
     };
     light(tinted.base_color, [0.25, 0.5, 0.0, 1.0]);
-    light(bright.base_color, [2.0, 1.0, 0.5, 1.0]);
+    light(bright.base_color, [1.0, 1.0, 0.5, 1.0]);
     light(plain.base_color, [0.8, 0.8, 0.8, 1.0]);
     let MaterialCore::Stylized {
         shade_color,

@@ -10,7 +10,7 @@ Package: `acacia-physics`. Zone: runtime.
 ## Responsibilities
 
 - Owns the dimension-free components and resources that `acacia-physics2d`
-  and `acacia-physics3d` instantiate with `Vec2` or `Vec3`, and the
+  and `acacia-physics3d` instantiate with `Vector2` or `Vector3`, and the
   algorithms that need no physics engine: the character sweep-and-slide
   solver, joint break evaluation, parent-chain resolution.
 - Owns the runtime inspection provider for both dimensions.
@@ -22,7 +22,7 @@ Package: `acacia-physics`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `math` | `PhysicsVector`, sealed over `Vec2` and `Vec3`; it names each generic component per dimension (`COLLIDER_NAME`, `CHARACTER_CONTROLLER_NAME`, `JOINT_NAME`) and the resource its character motions queue in (`MotionBuffer`) |
+| `math` | `PhysicsVector`, sealed over `Vector2` and `Vector3`; it names each generic component per dimension (`COLLIDER_NAME`, `CHARACTER_CONTROLLER_NAME`, `JOINT_NAME`) and the resource its character motions queue in (`MotionBuffer`) |
 | `collider`, `material`, `events`, `layer_mask` | `Collider<V, S>`: a dimension's shape `S` and the shared properties (trigger, friction, restitution, combine modes, filter, offset, density, contact skin); `PhysicsMaterial` and its combine rules; `ContactPoint`; `PhysicsLayerMask` |
 | `joint` | `Joint<V, J>` over a dimension's joint kind, `JointMotor`, `evaluate_joint_break` |
 | `joint_serde` | How a stored joint is written and checked, for the joint kinds of both dimensions: defaults, blank body ids, anchors, axes and limits |
@@ -87,7 +87,7 @@ Package: `acacia-physics`. Zone: runtime.
    motion that is not finite, a dead node, no buffer. Each dimension's
    buffer is its own type because a script names a resource by its bare
    type name, which the shared buffer would give both.
-10. `CharacterController<Vec2>` and `CharacterController<Vec3>` implement
+10. `CharacterController<Vector2>` and `CharacterController<Vector3>` implement
     `CallAccess`: `move_by` writes the motion buffer of the dimension, so a
     declared script names the controller in `call_write`, and the buffers
     stay out of `script`.

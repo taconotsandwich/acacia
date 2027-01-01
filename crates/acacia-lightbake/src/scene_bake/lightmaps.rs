@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -52,8 +53,11 @@ pub(super) fn bake(
             .get()
             .ok_or_else(|| error("requires an imported mesh"))?;
         let transform = gather::global(world, entity);
-        let transform =
-            Affine3A::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position());
+        let transform = Affine3A::from_scale_rotation_translation(
+            transform.scale().to_glam(),
+            transform.rotation().to_glam(),
+            transform.position().to_glam(),
+        );
         let side = lightmap_raster::resolution(
             &mesh,
             transform,

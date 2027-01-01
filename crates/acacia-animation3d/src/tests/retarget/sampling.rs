@@ -1,8 +1,5 @@
 use super::*;
-use crate::clip::AnimationClip3D;
-use crate::clip::AnimationClip3DLoader;
-use crate::clip::BoneTrack;
-use crate::clip::RootMotionTrack;
+use crate::clip::{AnimationClip3D, AnimationClip3DLoader, BoneTrack, RootMotionTrack};
 #[cfg(feature = "authoring")]
 use crate::clip_source::ClipSamplingScratch;
 use crate::clip_source::{AnimationClipSource, ClipSampleError, ClipSamplingContext};
@@ -22,6 +19,8 @@ use crate::skeleton::Skeleton3DLoader;
 use crate::test_assets::load;
 use acacia_animation_core::LoopMode;
 use acacia_animation_core::{AnimationParameters, ParameterLayout};
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_ecs::Entity;
 use acacia_loader::AssetServer;
@@ -55,7 +54,10 @@ fn fixture() -> Fixture {
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: Curve::new(
-            vec![CurveKey::new(0.0, Vec3::ZERO), CurveKey::new(1.0, Vec3::X * 4.0)],
+            vec![
+                CurveKey::new(0.0, Vector3::ZERO),
+                CurveKey::new(1.0, (Vec3::X * 4.0).to_script()),
+            ],
             CurveInterpolation::Linear,
         )
         .unwrap(),
@@ -64,7 +66,10 @@ fn fixture() -> Fixture {
     });
     clip.root_motion = Some(RootMotionTrack {
         translations: Curve::new(
-            vec![CurveKey::new(0.0, Vec3::ZERO), CurveKey::new(1.0, Vec3::X * 2.0)],
+            vec![
+                CurveKey::new(0.0, Vector3::ZERO),
+                CurveKey::new(1.0, (Vec3::X * 2.0).to_script()),
+            ],
             CurveInterpolation::Linear,
         )
         .unwrap(),
@@ -193,7 +198,7 @@ fn clips_blend_spaces_and_montages_retarget_before_blending() {
             .key(1)
             .unwrap()
             .value,
-        Vec3::X * 4.0
+        (Vec3::X * 4.0).to_script()
     );
 }
 

@@ -4,6 +4,7 @@
 //! script that declared `Animator3D` for reading, or a checkpoint from one
 //! that names the animator alone, faults the frame.
 
+use acacia_core::engine::ToGlam;
 use acacia_core::{Asset, AssetId, AssetRef, Entity};
 use acacia_loader::AssetServer;
 use acacia_script_host::test_harness::ScriptHarness;
@@ -48,8 +49,8 @@ impl Update for AnimatorReader {
 fn read_animator(cx: &ScriptCtx<'_>, node: Entity) -> AnimatorRead {
     (
         Animator3D::capture_checkpoint(cx, node).and_then(|checkpoint| checkpoint.is_ready()),
-        Animator3D::delta_position(cx, node),
-        Animator3D::delta_rotation(cx, node),
+        Animator3D::delta_position(cx, node).to_glam(),
+        Animator3D::delta_rotation(cx, node).to_glam(),
         Animator3D::bone_count(cx, node),
         Animator3D::get_bone_index(cx, node, "hip"),
     )

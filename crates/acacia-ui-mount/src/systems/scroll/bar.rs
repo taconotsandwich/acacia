@@ -308,7 +308,7 @@ fn walk(view: ScrollView<'_, '_>, idx: Entity, space: ChildSpace, scrollers: &mu
     scrollers.push(Scroller {
         node: idx,
         inverse,
-        border_box: [layout.x, layout.y, layout.width, layout.height],
+        border_box: [layout.x(), layout.y(), layout.width(), layout.height()],
     });
 }
 

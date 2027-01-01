@@ -504,8 +504,8 @@ acacia_scripting_core::domain_ffi_exports! {
 mod catalog_tests;
 
 pub mod ffi_types {
+    use acacia_core::Vector3;
     use acacia_scripting_core::FfiQuat;
-    use glam::Vec3;
 
     include!("ffi_types_animation3d.rs");
 }

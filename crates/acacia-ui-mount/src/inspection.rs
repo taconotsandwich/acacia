@@ -4,7 +4,7 @@
 use std::sync::OnceLock;
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{Entity, Rect};
+use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_core::PseudoState;
 use acacia_ui_style::property::registry::longhands;
@@ -345,14 +345,9 @@ fn collect_element(
         let rect = content_rect(
             &instance.layout_tree,
             taffy_node,
-            Rect {
-                x: border[0],
-                y: border[1],
-                width: border[2],
-                height: border[3],
-            },
+            acacia_core::engine::rect(border[0], border[1], border[2], border[3]),
         );
-        Some([rect.x, rect.y, rect.width, rect.height])
+        Some([rect.x(), rect.y(), rect.width(), rect.height()])
     });
 
     let own_clip = layout_rect.and_then(|rect| style.overflow().clip_box(rect));

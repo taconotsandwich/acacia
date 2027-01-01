@@ -2,6 +2,7 @@
 //! beside built-in materials, into a second output, and after warm-up.
 
 use acacia_app::App;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::WorldTransform3D;
 use acacia_ecs::engine::world_transform_3d;
 use acacia_gpu::engine::RuntimeRenderTextureState;
@@ -34,7 +35,11 @@ fn instance_the_box(app: &mut App) {
     app.world.despawn(entity);
     let owner = app.world.spawn();
     let position = transform.position();
-    let model = Mat4::from_scale_rotation_translation(transform.scale(), transform.rotation(), position);
+    let model = Mat4::from_scale_rotation_translation(
+        transform.scale().to_glam(),
+        transform.rotation().to_glam(),
+        position.to_glam(),
+    );
     let half = transform.scale() * 0.5;
     app.world.resource_mut::<StaticInstanceBatches>().insert(
         StaticInstanceOwner { entity: owner, key: 0 },

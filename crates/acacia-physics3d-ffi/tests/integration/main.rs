@@ -1,11 +1,11 @@
 use std::path::Path;
 
+use acacia_core::Vector3;
 use acacia_ffi_abi::Out;
 use acacia_physics3d_ffi::DOMAIN_FFI_EXPORTS;
 use acacia_physics3d_ffi::ffi_types::{FfiColliderShape3D, FfiColliderShapeKind3D};
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::{FfiVec3, StatusCode};
-use glam::Vec3;
 
 // Six descriptor domains share this target, so the cases stay in a module each
 // rather than being `include!`d into one namespace: several halves declare
@@ -44,8 +44,8 @@ fn blank_shape(kind: FfiColliderShapeKind3D) -> FfiColliderShape3D {
         pad2: 0,
         radius: 0.0,
         half_height: 0.0,
-        half_extents: Vec3::ZERO,
-        scale: Vec3::ZERO,
+        half_extents: Vector3::ZERO,
+        scale: Vector3::ZERO,
         rows: 0,
         cols: 0,
     }
@@ -58,7 +58,7 @@ fn sphere_shape(radius: f32) -> FfiColliderShape3D {
     }
 }
 
-fn box_shape(half_extents: Vec3) -> FfiColliderShape3D {
+fn box_shape(half_extents: Vector3) -> FfiColliderShape3D {
     FfiColliderShape3D {
         half_extents,
         ..blank_shape(FfiColliderShapeKind3D::BOX)

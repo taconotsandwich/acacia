@@ -3,23 +3,30 @@ using System.Runtime.InteropServices;
 
 namespace Acacia.Engine.Mathematics;
 
-/// <summary>Represents an RGBA color with floating-point components in the 0-1 range.</summary>
+/// <summary>A color with sRGB-encoded red, green and blue and an alpha, each in [0, 1].</summary>
+/// <remarks>
+/// Light adds up in linear values, not encoded ones: <see cref="ToLinear"/> decodes the color for that,
+/// and <see cref="FromLinear"/> encodes the result.
+/// </remarks>
 [StructLayout(LayoutKind.Sequential)]
 public readonly struct Color : IEquatable<Color>
 {
-    /// <summary>Red component.</summary>
+    /// <summary>The red channel, sRGB-encoded.</summary>
     public float R { get; }
 
-    /// <summary>Green component.</summary>
+    /// <summary>The green channel, sRGB-encoded.</summary>
     public float G { get; }
 
-    /// <summary>Blue component.</summary>
+    /// <summary>The blue channel, sRGB-encoded.</summary>
     public float B { get; }
 
-    /// <summary>Alpha (opacity) component.</summary>
+    /// <summary>The alpha: 0 is transparent, 1 opaque.</summary>
     public float A { get; }
 
-    /// <summary>Creates a color from RGBA float values.</summary>
+    /// <summary>Creates a color from sRGB-encoded channels and an alpha.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// A channel is outside [0, 1] or NaN.
+    /// </exception>
     public Color(float r, float g, float b, float a = 1f)
     {
         R = RuntimeReferenceGuards.RequireUnitInterval(r, nameof(r));

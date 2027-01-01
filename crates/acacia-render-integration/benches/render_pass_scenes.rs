@@ -2,14 +2,13 @@
 //! `render_pass_scenes` loads this file too, to check that each scene draws
 //! what its cases say they time.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::f32::consts::{FRAC_PI_3, FRAC_PI_4, PI};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use acacia_app::{App, DefaultPlugins, FrameExecution, SortLayer, SortOrder, Time};
-use acacia_core::AlphaMode;
-use acacia_core::ShaderBackend;
-use acacia_core::{Asset, AssetId, AssetRef, Rect, RectInt};
+use acacia_core::{AlphaMode, Asset, AssetId, AssetRef, Quaternion, Rect, RectInt, ShaderBackend, Vector2, Vector3};
 use acacia_ecs::{Entity, WorldTransform2D, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::{DirectionalLight3D, RectLight, ShadowConfig, ShadowFilter};
@@ -238,9 +237,9 @@ pub(crate) fn wall_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, 
         &mut app,
         white(),
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(-16.0, 0.0, 10.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::new(32.0, 32.0, 1.0))
+            .with_local_position(Vector3::new(-16.0, 0.0, 10.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::new(32.0, 32.0, 1.0))
             .to_world(),
     );
     // An exposure a lamp of a few hundred lumens shows under.
@@ -249,9 +248,9 @@ pub(crate) fn wall_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, 
     exposure.ev100 = 0.0;
     view.set_exposure(exposure);
     *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::Transform3D::identity()
-        .with_local_position(FACE + 12.0 * Vec3::Z)
-        .with_local_rotation(Quat::from_rotation_y(PI))
-        .with_local_scale(Vec3::ONE)
+        .with_local_position((FACE + 12.0 * Vec3::Z).to_script())
+        .with_local_rotation(Quat::from_rotation_y(PI).to_script())
+        .with_local_scale(Vector3::ONE)
         .to_world();
     (app, camera)
 }
@@ -315,9 +314,9 @@ pub(crate) fn shadow_scene(gpu: &GpuDevice, contact: bool) -> (App, Entity) {
         &mut app,
         white(),
         acacia_ecs::Transform3D::identity()
-            .with_local_position(FACE + Vec3::new(-distance, 0.0, distance))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::splat(size))
+            .with_local_position((FACE + Vec3::new(-distance, 0.0, distance)).to_script())
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::splat(size))
             .to_world(),
     );
     let light = app.world.spawn();
@@ -332,7 +331,7 @@ pub(crate) fn shadow_scene(gpu: &GpuDevice, contact: bool) -> (App, Entity) {
     app.world.add_component(
         light,
         acacia_ecs::Transform3D::identity()
-            .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4))
+            .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4).to_script())
             .to_world(),
     );
     configure_shadows(
@@ -393,20 +392,22 @@ pub(crate) fn rect_light_scene(gpu: &GpuDevice, forward: bool) -> (App, [Entity;
         let light = RectLight::default()
             .with_intensity(800.0)
             .unwrap()
-            .with_size(Vec2::new(2.0, 1.0))
+            .with_size(Vector2::new(2.0, 1.0))
             .unwrap()
             .with_casts_shadows(false)
             .with_contact_shadows(false);
         let transform = acacia_ecs::Transform3D::identity()
-            .with_local_position(FACE + Vec3::new(index as f32 % 4.0 - 1.5, (index / 4) as f32 * 1.5 - 0.75, 6.0))
-            .with_local_rotation(Quat::from_rotation_y(PI))
+            .with_local_position(
+                (FACE + Vec3::new(index as f32 % 4.0 - 1.5, (index / 4) as f32 * 1.5 - 0.75, 6.0)).to_script(),
+            )
+            .with_local_rotation(Quat::from_rotation_y(PI).to_script())
             .to_world();
         // The sphere and emitter half-space are convex; their four corners
         // enclose every point of the planar receiver in this camera's view.
         for corner in corners {
-            let delta = FACE + corner - transform.position();
+            let delta = FACE + corner - transform.position().to_glam();
             assert!(delta.length() < light.range());
-            assert!(delta.dot(transform.rotation() * Vec3::Z) > 0.0);
+            assert!(delta.dot(transform.rotation().to_glam() * Vec3::Z) > 0.0);
         }
         let entity = app.world.spawn();
         app.world.add_component(entity, light);
@@ -444,8 +445,8 @@ pub(crate) fn subsurface_scene(gpu: &GpuDevice) -> App {
                 ..Default::default()
             }),
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(0.0, 0.0, 4.0))
-            .with_local_scale(Vec3::new(16.0 / 15.0, 4.0, 2.0))
+            .with_local_position(Vector3::new(0.0, 0.0, 4.0))
+            .with_local_scale(Vector3::new(16.0 / 15.0, 4.0, 2.0))
             .to_world(),
     );
     let mut view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
@@ -499,9 +500,9 @@ pub(crate) fn opaque_scene(gpu: &GpuDevice, count: usize) -> App {
             mesh.clone(),
             material,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(centre.extend(50.0))
-                .with_local_rotation(Quat::IDENTITY)
-                .with_local_scale(Vec3::splat(spacing * 0.8))
+                .with_local_position(centre.extend(50.0).to_script())
+                .with_local_rotation(Quaternion::IDENTITY)
+                .with_local_scale(Vector3::splat(spacing * 0.8))
                 .to_world(),
         );
     }
@@ -533,9 +534,9 @@ pub(crate) fn transparent_scene(gpu: &GpuDevice, count: usize) -> App {
             mesh.clone(),
             material,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(centre.extend(depth))
-                .with_local_rotation(Quat::IDENTITY)
-                .with_local_scale(Vec3::splat(spacing * 0.8))
+                .with_local_position(centre.extend(depth).to_script())
+                .with_local_rotation(Quaternion::IDENTITY)
+                .with_local_scale(Vector3::splat(spacing * 0.8))
                 .to_world(),
         );
     }
@@ -566,14 +567,14 @@ pub(crate) fn billboard_scene(gpu: &GpuDevice, count: usize) -> App {
             entity,
             BillboardRenderer::default()
                 .with_material(material)
-                .with_size(Vec2::splat(spacing * 0.8)),
+                .with_size(Vector2::splat(spacing * 0.8)),
         );
         app.world.add_component(
             entity,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(centre.extend(depth))
-                .with_local_rotation(Quat::IDENTITY)
-                .with_local_scale(Vec3::ONE)
+                .with_local_position(centre.extend(depth).to_script())
+                .with_local_rotation(Quaternion::IDENTITY)
+                .with_local_scale(Vector3::ONE)
                 .to_world(),
         );
     }

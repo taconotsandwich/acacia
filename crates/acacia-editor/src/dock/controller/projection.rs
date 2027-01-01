@@ -45,10 +45,10 @@ impl DockState {
         let selected_panel = leaf.tabs.get(leaf.selected).cloned().unwrap_or_default();
         let selected_panel_known = registry::is_registered_panel(&selected_panel);
         DockLeaf {
-            x: leaf.rect.x,
-            y: leaf.rect.y,
-            w: leaf.rect.width,
-            h: leaf.rect.height,
+            x: leaf.rect.x(),
+            y: leaf.rect.y(),
+            w: leaf.rect.width(),
+            h: leaf.rect.height(),
             tabs,
             selected_panel,
             selected_panel_known,

@@ -5,7 +5,8 @@
 //! backend. The backend is a dev-dependency of this crate only, so
 //! acacia-physics3d itself still never depends on its backend.
 
-use acacia_core::BodyType;
+use acacia_core::engine::ToGlam;
+use acacia_core::{BodyType, Quaternion, Vector3};
 use acacia_ecs::WorldTransform3D;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
@@ -20,7 +21,6 @@ use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{clear_commands, enter_deferred, exit_deferred, flush_core_commands};
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3, StatusCode};
-use glam::{Quat, Vec3};
 
 use crate::written;
 
@@ -31,14 +31,14 @@ fn setup_world_with_physics() -> World {
     world
 }
 
-fn make_global(pos: Vec3) -> WorldTransform3D {
-    acacia_ecs::engine::world_transform_3d(pos, Quat::IDENTITY, Vec3::ONE)
+fn make_global(pos: Vector3) -> WorldTransform3D {
+    acacia_ecs::engine::world_transform_3d(pos.to_glam(), Quaternion::IDENTITY.to_glam(), Vector3::ONE.to_glam())
 }
 
 /// Give `e` the rigidbody and build its physics body from neutral components --
 /// the same path `physics_sync_3d` uses -- so these tests never touch rapier
 /// types.
-fn sync_body(world: &mut World, e: acacia_core::Entity, rb: Rigidbody3D, pos: Vec3, collider: Option<Collider3D>) {
+fn sync_body(world: &mut World, e: acacia_core::Entity, rb: Rigidbody3D, pos: Vector3, collider: Option<Collider3D>) {
     let config = PhysicsSettings3D::default();
     world.add_component(e, rb);
     world
@@ -51,7 +51,7 @@ fn sync_kinematic(world: &mut World, e: acacia_core::Entity) {
         world,
         e,
         Rigidbody3D::default().with_body_type(BodyType::Kinematic),
-        Vec3::ZERO,
+        Vector3::ZERO,
         None,
     );
 }
@@ -70,7 +70,7 @@ fn is_sleeping(entity: FfiEntity) -> u8 {
 /// Advance the sim one fixed step so a kinematic body's queued next pose
 /// becomes its current pose, then read that pose back through the neutral
 /// facade (the facade exposes the current pose, not the queued one).
-fn stepped_pose(world: &mut World, e: acacia_core::Entity) -> (Vec3, Quat) {
+fn stepped_pose(world: &mut World, e: acacia_core::Entity) -> (Vector3, Quaternion) {
     world
         .resource_mut::<PhysicsWorld3D>()
         .step(&PhysicsSettings3D::default());
@@ -88,7 +88,7 @@ fn get_mass_prefers_live_physics_body() {
         // mass_override so the FFI must be reading the live body, not the
         // component.
         scope.with_mut(|world| {
-            sync_body(world, e, Rigidbody3D::default(), Vec3::ZERO, Some(unit_sphere(2.0)));
+            sync_body(world, e, Rigidbody3D::default(), Vector3::ZERO, Some(unit_sphere(2.0)));
         });
         scope.with_mut(|world| {
             world.add_component(e, Rigidbody3D::default().with_mass_override(Some(2.0)));
@@ -111,12 +111,12 @@ fn center_of_mass_reads_live_physics_body() {
                 world,
                 e,
                 Rigidbody3D::default(),
-                Vec3::new(2.0, 3.0, 4.0),
+                Vector3::new(2.0, 3.0, 4.0),
                 Some(unit_sphere(1.0)),
             );
         });
 
-        let mut out = FfiVec3::from(Vec3::ZERO);
+        let mut out = FfiVec3::from(Vector3::ZERO);
         assert_eq!(
             acacia_rigidbody3d_get_center_of_mass(entity, Out::from(&mut out)),
             StatusCode::Ok
@@ -133,7 +133,7 @@ fn sleep_and_wake_up_mutate_live_physics_body() {
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
         scope.with_mut(|world| {
-            sync_body(world, e, Rigidbody3D::default(), Vec3::ZERO, None);
+            sync_body(world, e, Rigidbody3D::default(), Vector3::ZERO, None);
         });
 
         let sleep_status = acacia_rigidbody3d_sleep(entity);
@@ -173,7 +173,7 @@ fn move_rotation_sets_kinematic_next_rotation() {
         let e = acacia_core::Entity::from(entity);
         scope.with_mut(|world| sync_kinematic(world, e));
 
-        let target_quat = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+        let target_quat = Quaternion::create_from_axis_angle(Vector3::UNIT_Y, std::f32::consts::FRAC_PI_2);
         let target = FfiQuat::from(target_quat);
         let status = acacia_rigidbody3d_move_rotation(entity, Some(&target));
         assert_eq!(status, StatusCode::Ok);
@@ -198,7 +198,7 @@ fn move_position_and_rotation_preserve_same_step_target() {
         scope.with_mut(|world| sync_kinematic(world, e));
 
         let target_position = FfiVec3 { x: 4.0, y: 5.0, z: 6.0 };
-        let target_quat = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+        let target_quat = Quaternion::create_from_axis_angle(Vector3::UNIT_Y, std::f32::consts::FRAC_PI_2);
         let target_rotation = FfiQuat::from(target_quat);
         assert_eq!(
             acacia_rigidbody3d_move_position(entity, Some(&target_position)),
@@ -233,7 +233,7 @@ fn deferred_move_position_and_rotation_replay_preserves_same_step_target() {
         scope.with_mut(|world| sync_kinematic(world, e));
 
         let target_position = FfiVec3 { x: 7.0, y: 8.0, z: 9.0 };
-        let target_quat = Quat::from_rotation_x(std::f32::consts::FRAC_PI_2);
+        let target_quat = Quaternion::create_from_axis_angle(Vector3::UNIT_X, std::f32::consts::FRAC_PI_2);
         let target_rotation = FfiQuat::from(target_quat);
         enter_deferred();
         assert_eq!(

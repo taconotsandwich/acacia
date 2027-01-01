@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector3Int;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -110,7 +111,7 @@ fn create_tilemap3d_chooses_a_unique_asset_without_overwriting_existing_data() {
     let tools = TileTools::new(true);
     let mut seed = TileData3D::new();
     seed.set_tile(
-        IVec3::ZERO,
+        Vector3Int::ZERO,
         acacia_tilemap3d::TileCell3D::new(7, CellOrientation::IDENTITY),
     )
     .unwrap();

@@ -24,7 +24,7 @@ fn static_and_scrolled_dom_parents_do_not_trap_or_scroll_absolute_children() {
 
     let before = canvas(&world, entity).layout_rect(&world, abs).unwrap();
     assert!(
-        (before.x - 25.0).abs() < 0.5 && (before.y - 36.0).abs() < 0.5,
+        (before.x() - 25.0).abs() < 0.5 && (before.y() - 36.0).abs() < 0.5,
         "abs must resolve against #cb (20+5, 30+6), got {before:?}"
     );
 
@@ -43,7 +43,7 @@ fn static_and_scrolled_dom_parents_do_not_trap_or_scroll_absolute_children() {
     });
     let after = canvas(&world, entity).layout_rect(&world, abs).unwrap();
     assert!(
-        (after.x - 25.0).abs() < 0.5 && (after.y - 36.0).abs() < 0.5,
+        (after.x() - 25.0).abs() < 0.5 && (after.y() - 36.0).abs() < 0.5,
         "abs anchored to #cb outside #scroller must not move when #scroller scrolls: {after:?}"
     );
 }
@@ -78,9 +78,9 @@ fn fixed_pins_to_viewport_while_transformed_and_filtered_ancestors_capture_fixed
     let vf0 = canvas(&world, entity).layout_rect(&world, vfixed).unwrap();
     let tr0 = canvas(&world, entity).layout_rect(&world, trapped).unwrap();
     let fx0 = canvas(&world, entity).layout_rect(&world, fx_fixed).unwrap();
-    assert!((vf0.x - 12.0).abs() < 0.5 && (vf0.y - 10.0).abs() < 0.5);
-    assert!((tr0.x - 6.0).abs() < 0.5 && (tr0.y - 208.0).abs() < 0.5 && (tr0.width - 100.0).abs() < 0.5);
-    assert!((fx0.x - 5.0).abs() < 0.5 && (fx0.y - 324.0).abs() < 0.5 && (fx0.width - 80.0).abs() < 0.5);
+    assert!((vf0.x() - 12.0).abs() < 0.5 && (vf0.y() - 10.0).abs() < 0.5);
+    assert!((tr0.x() - 6.0).abs() < 0.5 && (tr0.y() - 208.0).abs() < 0.5 && (tr0.width() - 100.0).abs() < 0.5);
+    assert!((fx0.x() - 5.0).abs() < 0.5 && (fx0.y() - 324.0).abs() < 0.5 && (fx0.width() - 80.0).abs() < 0.5);
 
     crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
         assert!(crate::systems::scroll::scroll_to(world, state, root, [0.0, 150.0]).is_some());
@@ -88,11 +88,11 @@ fn fixed_pins_to_viewport_while_transformed_and_filtered_ancestors_capture_fixed
     let vf1 = canvas(&world, entity).layout_rect(&world, vfixed).unwrap();
     let tr1 = canvas(&world, entity).layout_rect(&world, trapped).unwrap();
     assert!(
-        (vf1.y - 10.0).abs() < 0.5,
+        (vf1.y() - 10.0).abs() < 0.5,
         "viewport-fixed element must ignore root scroll: {vf1:?}"
     );
     assert!(
-        (tr1.y - 58.0).abs() < 0.5,
+        (tr1.y() - 58.0).abs() < 0.5,
         "fixed inside transform container must move with its container: {tr1:?}"
     );
 
@@ -105,7 +105,7 @@ fn fixed_pins_to_viewport_while_transformed_and_filtered_ancestors_capture_fixed
 
     let tr2 = canvas(&world, entity).layout_rect(&world, trapped).unwrap();
     assert!(
-        (tr2.y - 8.0).abs() < 0.5 && (tr2.width - 200.0).abs() < 0.5,
+        (tr2.y() - 8.0).abs() < 0.5 && (tr2.width() - 200.0).abs() < 0.5,
         "removing transform should restore viewport CB for #trapped: {tr2:?}"
     );
 }
@@ -129,7 +129,7 @@ fn open_dialog_top_layer_sizes_percentages_against_viewport_inside_transformed_p
     let dlg = node_index(&world, entity, "#dlg");
     let rect = canvas(&world, entity).layout_rect(&world, dlg).unwrap();
     assert!(
-        (rect.width - 200.0).abs() < 0.5 && (rect.height - 50.0).abs() < 0.5,
+        (rect.width() - 200.0).abs() < 0.5 && (rect.height() - 50.0).abs() < 0.5,
         "top-layer dialog should resolve percentages against 400x200 viewport, got {rect:?}"
     );
 }
@@ -168,14 +168,14 @@ fn sticky_clamps_to_scrollport_and_containing_block_bounds() {
     let direct_sticky = node_index(&world, entity, "#direct-sticky");
 
     let h0 = canvas(&world, entity).layout_rect(&world, head).unwrap();
-    assert!((h0.y - 20.0).abs() < 0.5, "before scroll, sticky sits at normal flow 20: {h0:?}");
+    assert!((h0.y() - 20.0).abs() < 0.5, "before scroll, sticky sits at normal flow 20: {h0:?}");
 
     crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
         assert!(crate::systems::scroll::scroll_to(world, state, scroller, [0.0, 100.0]).is_some());
     });
     let h1 = canvas(&world, entity).layout_rect(&world, head).unwrap();
     assert!(
-        (h1.y - 10.0).abs() < 0.5,
+        (h1.y() - 10.0).abs() < 0.5,
         "while scrolling inside section, sticky clamps to top 10px of scrollport: {h1:?}"
     );
 
@@ -184,14 +184,14 @@ fn sticky_clamps_to_scrollport_and_containing_block_bounds() {
     });
     let h2 = canvas(&world, entity).layout_rect(&world, head).unwrap();
     assert!(
-        (h2.y - (-10.0)).abs() < 0.5,
+        (h2.y() - (-10.0)).abs() < 0.5,
         "at section end (300 - 280 = 20, head height 30 -> y=-10), section CB stops sticky: {h2:?}"
     );
 
     // Direct child of scroll container (`CB == S`) uses full scrollable content extent.
     let ds0 = canvas(&world, entity).layout_rect(&world, direct_sticky).unwrap();
     assert!(
-        (ds0.y - 140.0).abs() < 0.5,
+        (ds0.y() - 140.0).abs() < 0.5,
         "before scrolling direct-scroller, sticky sits at 120 + 20 = 140: {ds0:?}"
     );
     crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
@@ -199,7 +199,7 @@ fn sticky_clamps_to_scrollport_and_containing_block_bounds() {
     });
     let ds1 = canvas(&world, entity).layout_rect(&world, direct_sticky).unwrap();
     assert!(
-        (ds1.y - 125.0).abs() < 0.5,
+        (ds1.y() - 125.0).abs() < 0.5,
         "direct sticky child must stay stuck at scrollport top (120) + 5px throughout scroll: ds0={ds0:?} ds1={ds1:?}"
     );
 }
@@ -294,13 +294,13 @@ fn replaced_elements_report_intrinsic_sizes_aspect_ratio_and_relayout_on_load() 
     let r_svg_before = state.layout_rect(&world, svg_node).unwrap();
     drop(state);
 
-    assert!((r_auto.width - 160.0).abs() < 0.5 && (r_auto.height - 80.0).abs() < 0.5, "{r_auto:?}");
-    assert!((r_w.width - 80.0).abs() < 0.5 && (r_w.height - 40.0).abs() < 0.5, "{r_w:?}");
-    assert!((r_h.width - 40.0).abs() < 0.5 && (r_h.height - 20.0).abs() < 0.5, "{r_h:?}");
-    assert!((r_max.width - 60.0).abs() < 0.5 && (r_max.height - 30.0).abs() < 0.5, "{r_max:?}");
-    assert!((r_elem.width - 64.0).abs() < 0.5 && (r_elem.height - 32.0).abs() < 0.5, "{r_elem:?}");
-    assert!((r_ar.width - 120.0).abs() < 0.5 && (r_ar.height - 90.0).abs() < 0.5, "{r_ar:?}");
-    assert!(r_svg_before.width.abs() < 0.5);
+    assert!((r_auto.width() - 160.0).abs() < 0.5 && (r_auto.height() - 80.0).abs() < 0.5, "{r_auto:?}");
+    assert!((r_w.width() - 80.0).abs() < 0.5 && (r_w.height() - 40.0).abs() < 0.5, "{r_w:?}");
+    assert!((r_h.width() - 40.0).abs() < 0.5 && (r_h.height() - 20.0).abs() < 0.5, "{r_h:?}");
+    assert!((r_max.width() - 60.0).abs() < 0.5 && (r_max.height() - 30.0).abs() < 0.5, "{r_max:?}");
+    assert!((r_elem.width() - 64.0).abs() < 0.5 && (r_elem.height() - 32.0).abs() < 0.5, "{r_elem:?}");
+    assert!((r_ar.width() - 120.0).abs() < 0.5 && (r_ar.height() - 90.0).abs() < 0.5, "{r_ar:?}");
+    assert!(r_svg_before.width().abs() < 0.5);
 
     // Load vector image bytes asynchronously and ensure layout updates automatically.
     let svg_bytes = UIVectorImage {
@@ -318,11 +318,11 @@ fn replaced_elements_report_intrinsic_sizes_aspect_ratio_and_relayout_on_load() 
     let r_svg_after = state.layout_rect(&world, svg_node).unwrap();
     let r_inline_svg = state.layout_rect(&world, node_index(&world, entity, "#inline-svg")).unwrap();
     assert!(
-        (r_svg_after.width - 120.0).abs() < 0.5 && (r_svg_after.height - 40.0).abs() < 0.5,
+        (r_svg_after.width() - 120.0).abs() < 0.5 && (r_svg_after.height() - 40.0).abs() < 0.5,
         "vector image should resolve intrinsic size on load: {r_svg_after:?}"
     );
     assert!(
-        (r_inline_svg.width - 120.0).abs() < 0.5 && (r_inline_svg.height - 40.0).abs() < 0.5,
+        (r_inline_svg.width() - 120.0).abs() < 0.5 && (r_inline_svg.height() - 40.0).abs() < 0.5,
         "inline vector image should resolve intrinsic size inside IFC: {r_inline_svg:?}"
     );
 }
@@ -406,7 +406,7 @@ fn video_poster_reports_intrinsic_size_and_updates_layout() {
     let r_vid = canvas(&world, entity)
         .layout_rect(&world, node_index(&world, entity, "#vid"))
         .unwrap();
-    assert!((r_vid.width - 96.0).abs() < 0.5 && (r_vid.height - 54.0).abs() < 0.5, "{r_vid:?}");
+    assert!((r_vid.width() - 96.0).abs() < 0.5 && (r_vid.height() - 54.0).abs() < 0.5, "{r_vid:?}");
 }
 
 #[test]
@@ -432,30 +432,30 @@ fn canvas_uses_html_default_and_attribute_intrinsic_sizes_and_flows_inline() {
     assert_eq!(state.style(&world, default_idx).display, Display::Inline);
     let r_def = state.layout_rect(&world, default_idx).unwrap();
     assert!(
-        (r_def.width - 300.0).abs() < 0.5 && (r_def.height - 150.0).abs() < 0.5,
+        (r_def.width() - 300.0).abs() < 0.5 && (r_def.height() - 150.0).abs() < 0.5,
         "HTML §4.12.5 default canvas is 300x150: {r_def:?}"
     );
 
     let r_attr = state.layout_rect(&world, node_index(&world, entity, "#attr-c")).unwrap();
     assert!(
-        (r_attr.width - 120.0).abs() < 0.5 && (r_attr.height - 60.0).abs() < 0.5,
+        (r_attr.width() - 120.0).abs() < 0.5 && (r_attr.height() - 60.0).abs() < 0.5,
         "canvas attributes set intrinsic size: {r_attr:?}"
     );
 
     let r_styled = state.layout_rect(&world, node_index(&world, entity, "#styled-c")).unwrap();
     assert!(
-        (r_styled.width - 100.0).abs() < 0.5 && (r_styled.height - 50.0).abs() < 0.5,
+        (r_styled.width() - 100.0).abs() < 0.5 && (r_styled.height() - 50.0).abs() < 0.5,
         "canvas aspect ratio resolves auto height from width: {r_styled:?}"
     );
 
     let r_c1 = state.layout_rect(&world, node_index(&world, entity, "#c1")).unwrap();
     let r_c2 = state.layout_rect(&world, node_index(&world, entity, "#c2")).unwrap();
     assert!(
-        (r_c1.y - r_c2.y).abs() < 0.5,
+        (r_c1.y() - r_c2.y()).abs() < 0.5,
         "adjacent inline canvases share a line: c1={r_c1:?} c2={r_c2:?}"
     );
     assert!(
-        r_c2.x > r_c1.x + r_c1.width,
+        r_c2.x() > r_c1.x() + r_c1.width(),
         "preserved space separates inline canvases: c1={r_c1:?} c2={r_c2:?}"
     );
 
@@ -512,5 +512,5 @@ fn sticky_percentage_top_inset_resolves_against_scrollport_height() {
         assert!(crate::systems::scroll::scroll_to(world, state, scroller, [0.0, 100.0]).is_some());
     });
     let rect = canvas(&world, entity).layout_rect(&world, sticky).unwrap();
-    assert!((rect.y - 50.0).abs() < 0.5, "25% of 200px scrollport is 50px: {rect:?}");
+    assert!((rect.y() - 50.0).abs() < 0.5, "25% of 200px scrollport is 50px: {rect:?}");
 }

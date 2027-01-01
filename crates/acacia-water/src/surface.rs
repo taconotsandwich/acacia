@@ -1,7 +1,9 @@
 //! The authored water surface of a scene.
 
+use acacia_core::engine::ToGlam;
+use acacia_core::{Vector2, Vector3};
 use acacia_ecs::Component;
-use glam::{Vec2, Vec3};
+use glam::Vec2;
 use serde::{Deserialize, Serialize};
 
 use crate::WaveSpectrum;
@@ -53,12 +55,12 @@ pub struct WaterSurface {
     pub(crate) seed: u32,
     /// Light the water absorbs, per m, for the red, green and blue
     /// primaries. The defaults are clear water's.
-    pub(crate) absorption: Vec3,
+    pub(crate) absorption: Vector3,
     /// Light the water scatters, per m, for the red, green and blue
     /// primaries. The defaults are clear water's.
-    pub(crate) scattering: Vec3,
+    pub(crate) scattering: Vector3,
     /// Size of a lake along world X and Z, m. An ocean ignores it.
-    pub(crate) footprint: Vec2,
+    pub(crate) footprint: Vector2,
 }
 
 impl Default for WaterSurface {
@@ -72,9 +74,9 @@ impl Default for WaterSurface {
             seed: 0,
             // Pure water at 650, 550 and 450 nm: absorption after Pope and
             // Fry, scattering after Morel.
-            absorption: Vec3::new(0.340, 0.0565, 0.00922),
-            scattering: Vec3::new(0.0009, 0.0019, 0.0045),
-            footprint: Vec2::splat(100.0),
+            absorption: Vector3::new(0.340, 0.0565, 0.00922),
+            scattering: Vector3::new(0.0009, 0.0019, 0.0045),
+            footprint: Vector2::splat(100.0),
         }
     }
 }
@@ -168,41 +170,41 @@ impl WaterSurface {
         self
     }
 
-    pub fn absorption(&self) -> Vec3 {
+    pub fn absorption(&self) -> Vector3 {
         self.absorption
     }
 
-    pub fn set_absorption(&mut self, absorption: Vec3) {
+    pub fn set_absorption(&mut self, absorption: Vector3) {
         self.absorption = absorption;
     }
 
-    pub fn with_absorption(mut self, absorption: Vec3) -> Self {
+    pub fn with_absorption(mut self, absorption: Vector3) -> Self {
         self.absorption = absorption;
         self
     }
 
-    pub fn scattering(&self) -> Vec3 {
+    pub fn scattering(&self) -> Vector3 {
         self.scattering
     }
 
-    pub fn set_scattering(&mut self, scattering: Vec3) {
+    pub fn set_scattering(&mut self, scattering: Vector3) {
         self.scattering = scattering;
     }
 
-    pub fn with_scattering(mut self, scattering: Vec3) -> Self {
+    pub fn with_scattering(mut self, scattering: Vector3) -> Self {
         self.scattering = scattering;
         self
     }
 
-    pub fn footprint(&self) -> Vec2 {
+    pub fn footprint(&self) -> Vector2 {
         self.footprint
     }
 
-    pub fn set_footprint(&mut self, footprint: Vec2) {
+    pub fn set_footprint(&mut self, footprint: Vector2) {
         self.footprint = footprint;
     }
 
-    pub fn with_footprint(mut self, footprint: Vec2) -> Self {
+    pub fn with_footprint(mut self, footprint: Vector2) -> Self {
         self.footprint = footprint;
         self
     }
@@ -222,11 +224,11 @@ impl WaterSurface {
             return fail("fetch", "finite and greater than zero");
         }
         for (field, value) in [("absorption", self.absorption), ("scattering", self.scattering)] {
-            if !value.is_finite() || value.min_element() < 0.0 {
+            if !value.is_finite() || value.to_glam().min_element() < 0.0 {
                 return fail(field, "finite and non-negative");
             }
         }
-        if !self.footprint.is_finite() || self.footprint.min_element() <= 0.0 {
+        if !self.footprint.is_finite() || self.footprint.to_glam().min_element() <= 0.0 {
             return fail("footprint", "finite and greater than zero");
         }
         Ok(())
@@ -242,7 +244,7 @@ impl WaterSurface {
     pub(crate) fn effective_fetch(&self) -> f32 {
         match self.kind {
             WaterKind::Ocean => self.fetch,
-            WaterKind::Lake => self.fetch.min(self.footprint.max_element()),
+            WaterKind::Lake => self.fetch.min(self.footprint.to_glam().max_element()),
         }
     }
 
@@ -285,9 +287,9 @@ struct WaterSurfaceFields {
     fetch: f32,
     choppiness: f32,
     seed: u32,
-    absorption: Vec3,
-    scattering: Vec3,
-    footprint: Vec2,
+    absorption: Vector3,
+    scattering: Vector3,
+    footprint: Vector2,
 }
 
 impl Default for WaterSurfaceFields {

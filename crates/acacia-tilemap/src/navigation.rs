@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -47,7 +48,8 @@ fn update_source(world: &mut World, entity: Entity, ppu: f32) {
     };
     let map = query.get();
     let tileset = map.tileset().get();
-    let Some(tileset) = tileset.filter(|tileset| ppu.is_finite() && ppu > 0.0 && tileset.tile_size().min_element() > 0)
+    let Some(tileset) =
+        tileset.filter(|tileset| ppu.is_finite() && ppu > 0.0 && tileset.tile_size().to_glam().min_element() > 0)
     else {
         drop(query);
         clear_source(world, entity);
@@ -87,17 +89,17 @@ fn generate_source(map: &Tilemap2D, tileset: &Tileset2D, ppu: f32) -> NavMeshSou
     if map.is_empty() {
         return source;
     }
-    let size = map.cell_bounds().size().as_uvec2();
+    let size = map.cell_bounds().size().to_glam().as_uvec2();
     let min = map.cell_bounds().min();
-    let tile_size = tileset.tile_size().as_vec2();
-    let layout = map.grid(tileset.tile_size(), ppu);
+    let tile_size = tileset.tile_size().to_glam().as_vec2();
+    let layout = map.grid(tileset.tile_size, ppu);
     let mut full_masks = BTreeMap::<u8, Vec<bool>>::new();
     for (index, &cell) in map.tiles().iter().enumerate() {
         let Some(def) = cell.tile_id().and_then(|id| tileset.tiles.get(id as usize)) else {
             continue;
         };
-        let origin =
-            layout.corner(min + IVec2::new((index % size.x as usize) as i32, (index / size.x as usize) as i32));
+        let origin = layout
+            .corner(min.to_glam() + IVec2::new((index % size.x as usize) as i32, (index / size.x as usize) as i32));
         if let Some(navigation) = &def.navigation {
             match &navigation.shape {
                 TileNavigationShape2D::Full => {
@@ -128,12 +130,14 @@ fn generate_source(map: &Tilemap2D, tileset: &Tileset2D, ppu: f32) -> NavMeshSou
         }
     }
     for (area, mask) in full_masks {
-        for points in mask_outlines(&layout, &mask, size, min) {
+        for points in mask_outlines(&layout, &mask, size, min.to_glam()) {
             source.outlines.push(SourceOutline { points, area });
         }
     }
     let solid = build_solid_mask(map.tiles(), tileset, size, UVec2::ZERO, size);
-    source.obstructions.extend(mask_outlines(&layout, &solid, size, min));
+    source
+        .obstructions
+        .extend(mask_outlines(&layout, &solid, size, min.to_glam()));
     source
 }
 

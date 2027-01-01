@@ -1,6 +1,7 @@
 //! The shell's test helpers the Timeline panel's tests use.
 
 use crate::{App, PRIMARY_WINDOW_ID, SessionThread, UIDocumentStore, host_frame, run_until_idle};
+use acacia_core::Vector2;
 
 pub(crate) fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
     let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
@@ -115,7 +116,7 @@ pub(crate) mod fields {
         {
             let doc = acacia_ui_mount::engine::document_from_world(&mut app.world, entity);
             let view = doc.get_element_by_id("inspector-fields").unwrap();
-            view.set_scroll_offset(glam::Vec2::new(0.0, offset)).unwrap();
+            view.set_scroll_offset(Vector2::new(0.0, offset)).unwrap();
         }
         for _ in 0..8 {
             app.update();

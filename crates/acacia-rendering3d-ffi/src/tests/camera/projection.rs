@@ -11,9 +11,9 @@ fn posed_camera(world: &mut World, cam: FfiCamera3D, position: glam::Vec3, rotat
     world.add_component(
         e,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
-            .with_local_rotation(rotation)
-            .with_local_scale(glam::Vec3::ONE)
+            .with_local_position(position.to_script())
+            .with_local_rotation(rotation.to_script())
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
     entity
@@ -401,7 +401,7 @@ fn projection_follows_a_rig_moved_since_propagation() {
     world.register_component::<Transform3D>("Transform3D");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
-    let at = |x, y| Transform3D::identity().with_local_position(Vec3::new(x, y, 0.0));
+    let at = |x, y| Transform3D::identity().with_local_position(Vector3::new(x, y, 0.0));
     let rig = world.spawn();
     world.add_component(rig, at(1.0, 0.0));
     let camera = world.spawn();
@@ -458,11 +458,11 @@ fn projection_and_view_matrix_exports_match_rust_and_deferred_overlay() {
 
         let expected_cam = camera_from_ffi(ffi_cam).unwrap();
         let expected_tx = acacia_ecs::Transform3D::identity()
-            .with_local_position(pos)
-            .with_local_rotation(rot)
+            .with_local_position(pos.to_script())
+            .with_local_rotation(rot.to_script())
             .to_world();
-        assert_eq!(proj, expected_cam.projection_matrix().to_cols_array());
-        assert_eq!(view, expected_cam.view_matrix(&expected_tx).to_cols_array());
+        assert_eq!(proj, expected_cam.projection_matrix().to_glam().to_cols_array());
+        assert_eq!(view, expected_cam.view_matrix(&expected_tx).to_glam().to_cols_array());
 
         // Null output pointer rejected.
         assert_eq!(
@@ -490,7 +490,7 @@ fn projection_and_view_matrix_exports_match_rust_and_deferred_overlay() {
         );
         assert_eq!(
             deferred_proj,
-            camera_from_ffi(updated).unwrap().projection_matrix().to_cols_array()
+            camera_from_ffi(updated).unwrap().projection_matrix().to_glam().to_cols_array()
         );
         exit_deferred();
         end_script_overlay();
@@ -500,4 +500,5 @@ fn projection_and_view_matrix_exports_match_rust_and_deferred_overlay() {
 
 // --- Deferred read-through overlay (read-your-writes) ---
 
+use acacia_core::Vector3;
 use acacia_scripting_core::script_commands::{begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred};

@@ -1,7 +1,7 @@
 //! Canonical per-shape interpolation rules shared by all value consumers.
 
-use acacia_core::Color;
-use glam::{Quat, Vec2, Vec3, Vec4};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Color, Quaternion, Vector2, Vector3, Vector4};
 
 use crate::{Length, Value};
 
@@ -27,8 +27,8 @@ pub fn lerp_f32(a: f32, b: f32, t: f32) -> f32 {
     }
 }
 
-/// Linearly interpolate two [`Vec2`] values at normalized progress `t`.
-pub fn lerp_vec2(a: Vec2, b: Vec2, t: f32) -> Vec2 {
+/// Linearly interpolate two [`Vector2`] values at normalized progress `t`.
+pub fn lerp_vec2(a: Vector2, b: Vector2, t: f32) -> Vector2 {
     if t == 0.0 {
         a
     } else if t == 1.0 {
@@ -38,8 +38,8 @@ pub fn lerp_vec2(a: Vec2, b: Vec2, t: f32) -> Vec2 {
     }
 }
 
-/// Linearly interpolate two [`Vec3`] values at normalized progress `t`.
-pub fn lerp_vec3(a: Vec3, b: Vec3, t: f32) -> Vec3 {
+/// Linearly interpolate two [`Vector3`] values at normalized progress `t`.
+pub fn lerp_vec3(a: Vector3, b: Vector3, t: f32) -> Vector3 {
     if t == 0.0 {
         a
     } else if t == 1.0 {
@@ -49,8 +49,8 @@ pub fn lerp_vec3(a: Vec3, b: Vec3, t: f32) -> Vec3 {
     }
 }
 
-/// Linearly interpolate two [`Vec4`] values at normalized progress `t`.
-pub fn lerp_vec4(a: Vec4, b: Vec4, t: f32) -> Vec4 {
+/// Linearly interpolate two [`Vector4`] values at normalized progress `t`.
+pub fn lerp_vec4(a: Vector4, b: Vector4, t: f32) -> Vector4 {
     if t == 0.0 {
         a
     } else if t == 1.0 {
@@ -60,23 +60,23 @@ pub fn lerp_vec4(a: Vec4, b: Vec4, t: f32) -> Vec4 {
     }
 }
 
-/// Shortest-path spherical linear interpolation for two [`Quat`] values.
+/// Shortest-path spherical linear interpolation for two [`Quaternion`] values.
 ///
 /// Degenerate non-finite or near-zero quaternions fall back to [`step`].
-pub fn slerp_quat(a: Quat, b: Quat, t: f32) -> Quat {
+pub fn slerp_quat(a: Quaternion, b: Quaternion, t: f32) -> Quaternion {
     if !a.is_finite() || !b.is_finite() || a.length_squared() <= 1e-12 || b.length_squared() <= 1e-12 {
         return step(&a, &b, t);
     }
-    let a = a.normalize();
-    let b = b.normalize();
-    if t == 0.0 {
-        return a;
-    }
-    if t == 1.0 {
-        return b;
-    }
-    let target = if a.dot(b) < 0.0 { -b } else { b };
-    a.slerp(target, t).normalize()
+    let a = a.to_glam().normalize();
+    let b = b.to_glam().normalize();
+    let blended = if t == 0.0 {
+        a
+    } else if t == 1.0 {
+        b
+    } else {
+        a.slerp(if a.dot(b) < 0.0 { -b } else { b }, t).normalize()
+    };
+    blended.to_script()
 }
 
 /// Interpolate two sRGB [`Color`] values in linear-light space and encode back to sRGB.

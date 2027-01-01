@@ -1,5 +1,3 @@
-
-
 #[test]
 pub(super) fn a_rule_under_a_container_condition_reads_the_box_the_layout_measured() {
     crate::test_support::systems::a_rule_under_a_container_condition_reads_the_box_the_layout_measured();
@@ -77,7 +75,7 @@ fn a_named_query_reads_the_container_it_names() {
         .unwrap()
         .layout_rect(&world, node)
         .unwrap()
-        .height;
+        .height();
     assert_eq!(
         height, 10.0,
         "an unnamed query stops at the nearest container, which does not answer"

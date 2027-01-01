@@ -8,16 +8,15 @@
 //! the buffer of its dimension,
 //! [`CharacterMotionBuffer2D`] or [`CharacterMotionBuffer3D`].
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2, Vector3};
 use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
-use glam::{Vec2, Vec3};
 
 use super::{CharacterController, CharacterControllerError, CharacterMotionBuffer2D, CharacterMotionBuffer3D};
 use crate::math::PhysicsVector;
 
-impl CallAccess for CharacterController<Vec2> {
+impl CallAccess for CharacterController<Vector2> {
     const READ: &'static [LayoutClaim] = &[];
     const WRITE: &'static [LayoutClaim] = &[layout_claim::<CharacterMotionBuffer2D>(
         "CharacterMotionBuffer2D",
@@ -25,7 +24,7 @@ impl CallAccess for CharacterController<Vec2> {
     )];
 }
 
-impl CallAccess for CharacterController<Vec3> {
+impl CallAccess for CharacterController<Vector3> {
     const READ: &'static [LayoutClaim] = &[];
     const WRITE: &'static [LayoutClaim] = &[layout_claim::<CharacterMotionBuffer3D>(
         "CharacterMotionBuffer3D",

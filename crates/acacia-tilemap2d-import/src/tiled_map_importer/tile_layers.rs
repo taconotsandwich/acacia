@@ -1,11 +1,8 @@
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput};
-use acacia_core::AssetId;
-use acacia_core::Color32;
-use acacia_core::RectInt;
+use acacia_core::{AssetId, Color32, RectInt, Vector2Int};
 use acacia_import_core::typed::write_output;
 use acacia_tilemap::tile_data::{TileCell2D, TileData2D};
 use acacia_tilemap::tilemap::TilemapProjection;
-use glam::IVec2;
 
 use crate::tiled_map::{Layer, Orientation, TileLayer, TiledMap};
 
@@ -181,7 +178,7 @@ pub(super) fn projection_for_orientation(orientation: Orientation) -> TilemapPro
 /// The layer's cells as tile-data bounds with their min cell at the origin.
 fn layer_bounds(layer: &TileLayer) -> Result<RectInt, AssetRegistryError> {
     match (i32::try_from(layer.width), i32::try_from(layer.height)) {
-        (Ok(width), Ok(height)) => Ok(RectInt::new(IVec2::ZERO, IVec2::new(width, height))),
+        (Ok(width), Ok(height)) => Ok(RectInt::new(Vector2Int::ZERO, Vector2Int::new(width, height))),
         _ => Err(AssetRegistryError::Import(format!(
             "layer '{}' is {}x{} cells, more than tile data can hold",
             layer.name, layer.width, layer.height

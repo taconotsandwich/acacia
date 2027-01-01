@@ -7,13 +7,12 @@ use std::sync::Arc;
 
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};
-use acacia_core::{AssetId, ComponentTypeId};
+use acacia_core::{AssetId, ComponentTypeId, Vector2};
 use acacia_loader::Handle;
 use acacia_node::node_component::{field_error, with_entity_ref_rows, with_optional_entity_ref};
 use acacia_node::{
     DescriptorField, DescriptorFieldGroup, NodeComponent, NodeComponentDescriptor, NodeComponentRegistry, NodeError,
 };
-use glam::Vec2;
 
 use crate::animator::SpriteAnimator;
 use crate::graph::AnimationGraph2D;
@@ -48,12 +47,12 @@ fn decode_finite_f32(component: &str, field: &str, table: &Table, default: f32) 
     Ok(result)
 }
 
-fn decode_finite_vec2(component: &str, field: &str, table: &Table, default: Vec2) -> Result<Vec2, NodeError> {
+fn decode_finite_vec2(component: &str, field: &str, table: &Table, default: Vector2) -> Result<Vector2, NodeError> {
     let Some(value) = table.get(field) else {
         return Ok(default);
     };
     let pair = <[f32; 2]>::decode_field(component, field, value)?;
-    let vec = Vec2::new(pair[0], pair[1]);
+    let vec = Vector2::new(pair[0], pair[1]);
     if !vec.is_finite() {
         return Err(field_error(component, field, "must contain finite coordinates"));
     }
@@ -123,11 +122,11 @@ impl DescriptorFieldGroup for BlendDurationKey {
     }
 }
 
-/// Single-key finite `Vec2` adapter defaulting to `Vec2::ZERO`.
+/// Single-key finite `Vector2` adapter defaulting to `Vector2::ZERO`.
 pub(crate) struct FiniteVec2ZeroKey;
 
 impl DescriptorFieldGroup for FiniteVec2ZeroKey {
-    type Value = Vec2;
+    type Value = Vector2;
 
     fn group_fields(field: &str, display: &str) -> Vec<desc::FieldDescriptor> {
         vec![field_descriptor(field, display, desc::FieldType::Vec2)]
@@ -138,15 +137,15 @@ impl DescriptorFieldGroup for FiniteVec2ZeroKey {
     }
 
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
-        decode_finite_vec2(component, field, table, Vec2::ZERO)
+        decode_finite_vec2(component, field, table, Vector2::ZERO)
     }
 }
 
-/// Single-key finite `Vec2` adapter defaulting to `Vec2::ONE`.
+/// Single-key finite `Vector2` adapter defaulting to `Vector2::ONE`.
 pub(crate) struct FiniteVec2OneKey;
 
 impl DescriptorFieldGroup for FiniteVec2OneKey {
-    type Value = Vec2;
+    type Value = Vector2;
 
     fn group_fields(field: &str, display: &str) -> Vec<desc::FieldDescriptor> {
         vec![field_descriptor(field, display, desc::FieldType::Vec2)]
@@ -157,7 +156,7 @@ impl DescriptorFieldGroup for FiniteVec2OneKey {
     }
 
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
-        decode_finite_vec2(component, field, table, Vec2::ONE)
+        decode_finite_vec2(component, field, table, Vector2::ONE)
     }
 }
 

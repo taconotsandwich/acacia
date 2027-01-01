@@ -4,8 +4,8 @@ use super::*;
 struct Surface;
 
 impl SurfaceSamples for Surface {
-    fn sample(&self, _: [f32; 3]) -> (Vec3, Vec3) {
-        (Vec3::ZERO, Vec3::Y)
+    fn sample(&self, _: [f32; 3]) -> (Vector3, Vector3) {
+        (Vector3::ZERO, Vector3::UNIT_Y)
     }
     fn gpu_triangles(&self) -> Vec<MeshTriangleGpu> {
         Vec::new()

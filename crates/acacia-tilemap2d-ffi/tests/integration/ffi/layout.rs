@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToGlam;
 use acacia_tilemap::engine::tilemap2d::tilemap_2d_revision;
 use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 use acacia_tilemap2d_ffi::{
@@ -246,9 +247,9 @@ fn local_conversions_follow_the_tilemaps_cell_math_without_its_pose() {
             );
             let local = Vec2::new(centre.get().x, centre.get().y);
             let expected = live(entity, |tilemap| {
-                tilemap.tile_to_local(IVec2::new(cx, cy), &tileset, 100.0)
+                tilemap.tile_to_local(Vector2Int::new(cx, cy), &tileset, 100.0)
             });
-            assert_eq!(local, expected);
+            assert_eq!(local, expected.to_glam());
             assert!((world_centre(entity, cx, cy) - local).abs_diff_eq(Vec2::new(3.0, -1.5), 1e-6));
 
             let [mut out_x, mut out_y] = [Slot::new(i32::MIN), Slot::new(i32::MIN)];

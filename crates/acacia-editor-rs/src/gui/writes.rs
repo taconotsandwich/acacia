@@ -16,12 +16,9 @@ use crate::native::{EditorDomOp, EditorDrawItem, EditorTextUnit, PresentationOpe
 fn validate_value(value: &UIValue) -> Result<(), EditorDomError> {
     match value {
         UIValue::Number(v) if !v.is_finite() => Err(EditorDomError::NonFiniteNumber),
-        UIValue::Color(c) if [c.r, c.g, c.b, c.a].iter().any(|v| !v.is_finite()) => {
-            Err(EditorDomError::NonFiniteNumber)
-        }
-        UIValue::Vec2(v) if v.iter().any(|x| !x.is_finite()) => Err(EditorDomError::NonFiniteNumber),
-        UIValue::Vec3(v) if v.iter().any(|x| !x.is_finite()) => Err(EditorDomError::NonFiniteNumber),
-        UIValue::Vec4(v) if v.iter().any(|x| !x.is_finite()) => Err(EditorDomError::NonFiniteNumber),
+        UIValue::Vec2(v) if !v.is_finite() => Err(EditorDomError::NonFiniteNumber),
+        UIValue::Vec3(v) if !v.is_finite() => Err(EditorDomError::NonFiniteNumber),
+        UIValue::Vec4(v) if !v.is_finite() => Err(EditorDomError::NonFiniteNumber),
         _ => Ok(()),
     }
 }

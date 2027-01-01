@@ -1,5 +1,6 @@
 use super::*;
-use acacia_core::Aabb3D;
+use acacia_core::engine::ToGlam;
+use acacia_core::{Aabb3D, Vector3};
 use acacia_mesh::MeshVertexAttributes;
 
 fn quad_mesh() -> Mesh {
@@ -12,7 +13,7 @@ fn quad_mesh() -> Mesh {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0, 1, 2, 0, 2, 3],
-        bounds: Aabb3D::new(glam::Vec3::ZERO, glam::Vec3::new(1.0, 0.0, 1.0)),
+        bounds: Aabb3D::new(Vector3::ZERO, Vector3::new(1.0, 0.0, 1.0)),
         vertex_format: MeshVertexAttributes::PositionNormal,
         lods: Vec::new(),
     })
@@ -52,7 +53,7 @@ fn mesh_surface_samples_on_quad() {
         assert!((0.0..=1.0).contains(&pos.x));
         assert!((0.0..=1.0).contains(&pos.z));
         // Normal is +Y.
-        assert!(dir.abs_diff_eq(Vec3::Y, 1e-4));
+        assert!(dir.to_glam().abs_diff_eq(Vec3::Y, 1e-4));
     }
 }
 
@@ -110,7 +111,7 @@ fn gpu_triangles_without_normals_use_face_normal() {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0, 1, 2],
-        bounds: Aabb3D::new(glam::Vec3::ZERO, glam::Vec3::new(2.0, 0.0, 2.0)),
+        bounds: Aabb3D::new(Vector3::ZERO, Vector3::new(2.0, 0.0, 2.0)),
         vertex_format: MeshVertexAttributes::Position,
         lods: Vec::new(),
     });

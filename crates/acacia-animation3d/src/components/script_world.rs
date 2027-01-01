@@ -13,14 +13,14 @@
 //! node's [`RagdollControl`](crate::ragdoll::RagdollControl) too. Assets are
 //! reached through handles, which take no declaration.
 
+use acacia_core::engine::ToScript;
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
-use acacia_core::{AssetRef, Entity};
+use acacia_core::{AssetRef, Entity, Quaternion, Vector3};
 use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::{AssetHandle, Assets, ScriptCtx};
 use acacia_script_host::registry::records::{
     CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_RESOURCE_READ, LayoutClaim,
 };
-use glam::{Quat, Vec3};
 
 use super::{Animator3D, SkeletonRef};
 use crate::engine;
@@ -103,14 +103,14 @@ impl Animator3D {
 
     /// How far root motion moved `entity` this frame: zero when the node has
     /// no [`RootMotionDelta`], `None` when it is dead.
-    pub fn delta_position(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<Vec3> {
-        root_motion(ctx, entity).map(|delta| delta.translation)
+    pub fn delta_position(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<Vector3> {
+        root_motion(ctx, entity).map(|delta| delta.translation).to_script()
     }
 
     /// How far root motion turned `entity` this frame: no turn when the node
     /// has no [`RootMotionDelta`], `None` when it is dead.
-    pub fn delta_rotation(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<Quat> {
-        root_motion(ctx, entity).map(|delta| delta.rotation)
+    pub fn delta_rotation(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<Quaternion> {
+        root_motion(ctx, entity).map(|delta| delta.rotation).to_script()
     }
 
     /// How many bones the skeleton of `entity` has, or `None` when the node

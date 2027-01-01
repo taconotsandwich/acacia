@@ -1,11 +1,11 @@
 //! Real-GPU pixel tests for 3D light cookies, IES profiles, directional
 //! cloud-shadow + cookie coexistence, and dynamic change-stamp re-copies.
 
+use acacia_core::{TextureRef, Vector2};
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use acacia_app::App;
-use acacia_core::TextureRef;
-use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+use acacia_core::engine::{TextureRefParts, ToScript, texture_ref_from_parts};
 use acacia_gpu::api::{BufferInitDescriptor, TexelCopyTextureInfo};
 use acacia_gpu::{GpuDevice, RuntimeRenderTextureRegistry, RuntimeTextureRegistry, TextureFormat};
 use acacia_light3d::engine::{IES_THETA_SAMPLES, IesSymmetry, IesTable, encode_ies_rgba8};
@@ -19,7 +19,7 @@ use acacia_rhi::{
     BufferDataLayout, BufferUsages, Extent3d, GraphicsLimits, MemoryIntent, Origin3d, TextureAspect, TextureDescriptor,
     TextureDimension, TextureFormat as RhiTextureFormat, TextureUsages, TextureViewDescriptor,
 };
-use glam::{Quat, Vec2, Vec3};
+use glam::{Quat, Vec3};
 
 use super::super::{NO_EXTRA, SIZE, render, world_space_app};
 use super::{FACE, FORWARD, face_view, white};
@@ -225,14 +225,14 @@ fn directional_cookie_projects_unmirrored_quadrants_and_tiles_on_deferred_and_fo
                 .unwrap()
                 .with_casts_shadows(false)
                 .with_cookie(cookie)
-                .with_cookie_size(Vec2::new(16.0, 16.0))
+                .with_cookie_size(Vector2::new(16.0, 16.0))
                 .unwrap(),
         );
         app.world.add_component(
             sun,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(FACE)
-                .with_local_rotation(Quat::from_rotation_y(PI))
+                .with_local_position(FACE.to_script())
+                .with_local_rotation(Quat::from_rotation_y(PI).to_script())
                 .to_world(),
         );
 
@@ -244,7 +244,7 @@ fn directional_cookie_projects_unmirrored_quadrants_and_tiles_on_deferred_and_fo
         app.world
             .get_component_mut::<DirectionalLight3D>(sun)
             .unwrap()
-            .set_cookie_size(Vec2::new(4.0, 16.0))
+            .set_cookie_size(Vector2::new(4.0, 16.0))
             .unwrap();
         let tiled = render(&mut app, &target, &gpu);
         assert_red(
@@ -289,8 +289,8 @@ fn spot_cookie_projects_unmirrored_quadrants_across_its_cone() {
     app.world.add_component(
         spot,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(FACE + Vec3::new(0.0, 0.0, 8.0))
-            .with_local_rotation(Quat::from_rotation_y(PI))
+            .with_local_position((FACE + Vec3::new(0.0, 0.0, 8.0)).to_script())
+            .with_local_rotation(Quat::from_rotation_y(PI).to_script())
             .to_world(),
     );
 
@@ -346,7 +346,7 @@ fn point_equirectangular_cookie_maps_all_six_cardinal_directions() {
     app.world.add_component(
         point,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(light_pos)
+            .with_local_position(light_pos.to_script())
             .to_world(),
     );
 
@@ -368,8 +368,8 @@ fn point_equirectangular_cookie_maps_all_six_cardinal_directions() {
         *app.world
             .get_component_mut::<acacia_ecs::WorldTransform3D>(point)
             .unwrap() = acacia_ecs::Transform3D::identity()
-            .with_local_position(light_pos)
-            .with_local_rotation(rot)
+            .with_local_position(light_pos.to_script())
+            .with_local_rotation(rot.to_script())
             .to_world();
         let center = pixel_at(&render(&mut app, &target, &gpu), SIZE / 2, SIZE / 2);
         check(center, &format!("point equirect {axis_name}"));
@@ -411,7 +411,7 @@ fn rect_light_cookie_projects_unmirrored_quadrants_and_masks_emission() {
         RectLight::default()
             .with_intensity(8_000.0)
             .unwrap()
-            .with_size(Vec2::new(12.0, 12.0))
+            .with_size(Vector2::new(12.0, 12.0))
             .unwrap()
             .with_casts_shadows(false)
             .with_cookie(quads),
@@ -419,8 +419,8 @@ fn rect_light_cookie_projects_unmirrored_quadrants_and_masks_emission() {
     app.world.add_component(
         rect,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(FACE + Vec3::new(0.0, 0.0, 4.0))
-            .with_local_rotation(Quat::from_rotation_y(PI))
+            .with_local_position((FACE + Vec3::new(0.0, 0.0, 4.0)).to_script())
+            .with_local_rotation(Quat::from_rotation_y(PI).to_script())
             .to_world(),
     );
 
@@ -466,8 +466,8 @@ fn ies_profiles_orient_point_along_neg_y_and_spot_along_pos_z() {
     app.world.add_component(
         point,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(FACE + Vec3::new(0.0, 0.0, 4.0))
-            .with_local_rotation(aim_neg_y_at_face)
+            .with_local_position((FACE + Vec3::new(0.0, 0.0, 4.0)).to_script())
+            .with_local_rotation(aim_neg_y_at_face.to_script())
             .to_world(),
     );
 
@@ -480,8 +480,8 @@ fn ies_profiles_orient_point_along_neg_y_and_spot_along_pos_z() {
     *app.world
         .get_component_mut::<acacia_ecs::WorldTransform3D>(point)
         .unwrap() = acacia_ecs::Transform3D::identity()
-        .with_local_position(FACE + Vec3::new(0.0, 0.0, 4.0))
-        .with_local_rotation(aim_neg_y_away)
+        .with_local_position((FACE + Vec3::new(0.0, 0.0, 4.0)).to_script())
+        .with_local_rotation(aim_neg_y_away.to_script())
         .to_world();
     let away = pixel_at(&render(&mut app, &target, &gpu), SIZE / 2, SIZE / 2);
     assert!(
@@ -510,8 +510,8 @@ fn ies_profiles_orient_point_along_neg_y_and_spot_along_pos_z() {
     app.world.add_component(
         spot,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(FACE + Vec3::new(0.0, 0.0, 4.0))
-            .with_local_rotation(Quat::from_rotation_y(PI))
+            .with_local_position((FACE + Vec3::new(0.0, 0.0, 4.0)).to_script())
+            .with_local_rotation(Quat::from_rotation_y(PI).to_script())
             .to_world(),
     );
 
@@ -562,8 +562,8 @@ fn directional_light_combines_cloud_shadow_and_cookie() {
     app.world.add_component(
         sun,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(FACE)
-            .with_local_rotation(Quat::from_rotation_y(PI))
+            .with_local_position(FACE.to_script())
+            .with_local_rotation(Quat::from_rotation_y(PI).to_script())
             .to_world(),
     );
 
@@ -619,8 +619,8 @@ fn dynamic_runtime_and_render_texture_cookies_update_on_change_only() {
     app.world.add_component(
         sun,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(FACE)
-            .with_local_rotation(Quat::from_rotation_y(PI))
+            .with_local_position(FACE.to_script())
+            .with_local_rotation(Quat::from_rotation_y(PI).to_script())
             .to_world(),
     );
 
@@ -734,8 +734,8 @@ fn full_cookie_atlas_preserves_active_cookies_and_draws_overflowing_light_unmodu
         app.world.add_component(
             spot,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(FACE + offset)
-                .with_local_rotation(Quat::from_rotation_y(PI))
+                .with_local_position((FACE + offset).to_script())
+                .with_local_rotation(Quat::from_rotation_y(PI).to_script())
                 .to_world(),
         );
     }
@@ -767,8 +767,8 @@ fn full_cookie_atlas_preserves_active_cookies_and_draws_overflowing_light_unmodu
     app.world.add_component(
         overflow_spot,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(FACE + Vec3::new(0.0, 0.0, 4.0))
-            .with_local_rotation(Quat::from_rotation_y(PI))
+            .with_local_position((FACE + Vec3::new(0.0, 0.0, 4.0)).to_script())
+            .with_local_rotation(Quat::from_rotation_y(PI).to_script())
             .to_world(),
     );
 
@@ -841,8 +841,8 @@ fn asymmetric_ies_profile_interpolates_across_phi_azimuths() {
     app.world.add_component(
         spot,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(FACE + Vec3::new(0.0, 0.0, 4.0))
-            .with_local_rotation(Quat::from_rotation_y(PI))
+            .with_local_position((FACE + Vec3::new(0.0, 0.0, 4.0)).to_script())
+            .with_local_rotation(Quat::from_rotation_y(PI).to_script())
             .to_world(),
     );
 
@@ -964,8 +964,8 @@ fn fill_green(@builtin(global_invocation_id) id: vec3<u32>) {
     app.world.add_component(
         sun,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(FACE)
-            .with_local_rotation(Quat::from_rotation_y(PI))
+            .with_local_position(FACE.to_script())
+            .with_local_rotation(Quat::from_rotation_y(PI).to_script())
             .to_world(),
     );
 

@@ -200,7 +200,7 @@ impl MountedUIInstance {
             let height = layout
                 .as_ref()
                 .and_then(|l| l.taffy_node)
-                .map(|node| self.layout_tree.layout(node).height)
+                .map(|node| self.layout_tree.layout(node).height())
                 .unwrap_or(0.0);
             let scroll = layout.as_ref().map_or([0.0, 0.0], |l| l.scroll_offset());
             (height, scroll[0], scroll[1])

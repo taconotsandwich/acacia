@@ -9,12 +9,12 @@
 
 /// The red every fixture starts in, so a rule that did not apply is visible.
 pub fn is_red(style: &acacia_ui_style::ComputedStyle) -> bool {
-    style.color.r > 0.99 && style.color.g < 0.01
+    style.color.r() > 0.99 && style.color.g() < 0.01
 }
 
 /// The green every state rule paints.
 pub fn is_green(style: &acacia_ui_style::ComputedStyle) -> bool {
-    style.color.g > 0.5 && style.color.r < 0.01
+    style.color.g() > 0.5 && style.color.r() < 0.01
 }
 
 pub fn a_placeholder_shown_rule_lasts_exactly_as_long_as_the_hint_does() {
@@ -66,7 +66,7 @@ pub fn an_indeterminate_control_is_neither_checked_nor_unchecked() {
     assert!(state.set_value_slot(&mut world, toggle, "checked", "true"));
     resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
     assert!(
-        state.style(&world, toggle).color.b > 0.99,
+        state.style(&world, toggle).color.b() > 0.99,
         "settling the control restyles it as checked"
     );
 }

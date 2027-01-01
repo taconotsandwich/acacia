@@ -1,4 +1,6 @@
 use crate::ffi_types::FfiAudioSpeakerLayout;
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{StatusCode, error_buffer::set_last_error, ffi::access::write_world};
@@ -307,7 +309,7 @@ pub unsafe extern "C" fn acacia_audio_output_soundfield_encoding_matrix(
     count: u32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let matrix = AmbisonicOrder(order).encoding_matrix(glam::Vec3::new(x, y, z));
+        let matrix = AmbisonicOrder(order).encoding_matrix(Vector3::new(x, y, z));
         // SAFETY: the caller's contract covers `gains`.
         unsafe { write_soundfield_matrix(matrix, gains, count) }
     })
@@ -338,7 +340,7 @@ pub unsafe extern "C" fn acacia_audio_output_soundfield_decoding_matrix(
             Err(status) => return status,
         };
         let rotation = glam::Quat::from_xyzw(x, y, z, w);
-        let matrix = AmbisonicOrder(order).rotated_decoding_matrix(&layout, rotation);
+        let matrix = AmbisonicOrder(order).rotated_decoding_matrix(&layout, rotation.to_script());
         // SAFETY: the caller's contract covers `gains`.
         unsafe { write_soundfield_matrix(matrix, gains, count) }
     })

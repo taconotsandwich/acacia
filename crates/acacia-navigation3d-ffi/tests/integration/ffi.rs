@@ -5,6 +5,7 @@
 //! this crate declares, so an entry point added without a table row fails
 //! here rather than silently falling out of the program image at link time.
 
+use acacia_core::engine::{ToGlam, glam_slice};
 use std::path::Path;
 
 use acacia_navigation::agent_type::NavAgentTypeId;
@@ -54,10 +55,10 @@ fn domain_table_registers_every_no_mangle_export() {
 /// Serializes one 10x10 walkable grid tile at tile `(0, 0)` with a tile size
 /// of 10.
 fn grid_tile_bytes() -> Vec<u8> {
-    let mut vertices: Vec<glam::Vec3> = Vec::new();
+    let mut vertices: Vec<acacia_core::Vector3> = Vec::new();
     for z in 0..=10 {
         for x in 0..=10 {
-            vertices.push(glam::Vec3::new(x as f32, 0.0, z as f32));
+            vertices.push(acacia_core::Vector3::new(x as f32, 0.0, z as f32));
         }
     }
     let vidx = |x: usize, z: usize| -> u32 { (z * 11 + x) as u32 };
@@ -101,9 +102,9 @@ fn grid_tile_bytes() -> Vec<u8> {
             areas.push(AREA_WALKABLE);
         }
     }
-    let bvh = NavBvh::build(&polys, &vertices);
+    let bvh = NavBvh::build(&polys, glam_slice(&vertices));
     let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
-    mesh.set_for_test(vertices, polys, areas, bvh);
+    mesh.set_for_test(vertices.to_glam(), polys, areas, bvh);
     write_tile(&acacia_navigation3d::engine::tile_from_nav_mesh(
         &mesh,
         TileCoord::new(0, 0),

@@ -12,7 +12,7 @@ pub use acacia_tilemap::script::tilemap2d;
 pub mod rendering3d {
     pub use acacia_app::script::ColorSpace;
     pub use acacia_render3d::script::{Camera3D, MeshRenderer};
-    pub use glam::Vec3;
+    pub use uuid::Uuid;
 }
 
 pub mod editor {

@@ -1,4 +1,5 @@
-use glam::Vec3;
+use acacia_core::Vector3;
+use acacia_core::engine::{ToGlam, ToScript};
 
 use super::AtmosphereMedium;
 
@@ -31,12 +32,12 @@ impl AtmosphereMedium {
 
     /// Optical depth of the first `distance` km of the ray from radius `r`
     /// with zenith cosine `mu`, per primary.
-    pub fn optical_depth(&self, r: f32, mu: f32, distance: f32) -> Vec3 {
+    pub fn optical_depth(&self, r: f32, mu: f32, distance: f32) -> Vector3 {
         if distance <= 0.0 {
-            return Vec3::ZERO;
+            return Vector3::ZERO;
         }
         let step = distance / OPTICAL_DEPTH_STEPS as f32;
-        let mut depth = Vec3::ZERO;
+        let mut depth = Vector3::ZERO;
         for index in 0..=OPTICAL_DEPTH_STEPS {
             let t = index as f32 * step;
             let weight = if index == 0 || index == OPTICAL_DEPTH_STEPS {
@@ -51,8 +52,8 @@ impl AtmosphereMedium {
 
     /// Fraction of light that survives the first `distance` km of the ray
     /// from radius `r` with zenith cosine `mu`, per primary.
-    pub fn transmittance(&self, r: f32, mu: f32, distance: f32) -> Vec3 {
-        (-self.optical_depth(r, mu, distance)).exp()
+    pub fn transmittance(&self, r: f32, mu: f32, distance: f32) -> Vector3 {
+        (-self.optical_depth(r, mu, distance)).to_glam().exp().to_script()
     }
 
     /// Fraction of light that survives from radius `r` along zenith cosine
@@ -60,10 +61,10 @@ impl AtmosphereMedium {
     /// sunlight arriving from that direction. Zero when the ray meets the
     /// ground first. A radius outside the atmosphere reads as its nearest
     /// boundary.
-    pub fn transmittance_to_top(&self, r: f32, mu: f32) -> Vec3 {
+    pub fn transmittance_to_top(&self, r: f32, mu: f32) -> Vector3 {
         let r = r.clamp(self.bottom_radius, self.top_radius);
         if self.ray_hits_ground(r, mu) {
-            return Vec3::ZERO;
+            return Vector3::ZERO;
         }
         self.transmittance(r, mu, self.distance_to_top(r, mu))
     }

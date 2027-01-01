@@ -1,6 +1,7 @@
 //! The screen-space icons of the nodes the packages mark: lights, cameras
 //! and audio sources, which may have nothing else to see or click.
 
+use acacia_core::engine::ToGlam;
 use std::f32::consts::{FRAC_PI_4, TAU};
 
 use acacia_core::Entity;
@@ -87,7 +88,7 @@ impl ViewportRenderer {
                 Some(ScreenIcon {
                     entity,
                     kind,
-                    centre: self.screen_position(position)?,
+                    centre: self.screen_position(position.to_glam())?,
                 })
             })
             .collect()

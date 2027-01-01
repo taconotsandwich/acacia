@@ -31,7 +31,7 @@ pub struct ControlPartBox {
 }
 
 pub(crate) fn color_from_rgba(rgba: [f32; 4]) -> Color {
-    Color::new(rgba[0], rgba[1], rgba[2], rgba[3])
+    acacia_core::engine::color(rgba[0], rgba[1], rgba[2], rgba[3])
 }
 
 fn set_uniform_radius(style: &mut ComputedStyle, radius: LengthPercentage) {
@@ -43,12 +43,13 @@ fn set_uniform_radius(style: &mut ComputedStyle, radius: LengthPercentage) {
 /// The groove rectangle of a range input: centred in its content box
 /// `content`, and no higher than it.
 pub(crate) fn slider_track_rect(content: &Rect) -> Rect {
-    let height = SLIDER_GROOVE_HEIGHT.min(content.height);
-    Rect {
-        y: content.y + (content.height - height) * 0.5,
+    let height = SLIDER_GROOVE_HEIGHT.min(content.height());
+    acacia_core::engine::rect(
+        content.x(),
+        content.y() + (content.height() - height) * 0.5,
+        content.width(),
         height,
-        ..*content
-    }
+    )
 }
 
 /// The side of range input `idx`'s thumb, or `None` when it shows no thumb.
@@ -58,8 +59,8 @@ pub(crate) fn slider_thumb_side(view: UITreeView<'_, '_>, idx: Entity) -> Option
 
 /// Where the thumb's centre travels as `(start, length)` along x.
 pub(crate) fn slider_travel(track: &Rect, knob: f32) -> (f32, f32) {
-    let start = track.x + knob * 0.5;
-    (start, (track.width - knob).max(0.0))
+    let start = track.x() + knob * 0.5;
+    (start, (track.width() - knob).max(0.0))
 }
 
 /// The x of the thumb's centre for the slider's current value.
@@ -76,13 +77,13 @@ fn slider_thumb_center(view: UITreeView<'_, '_>, idx: Entity, track: &Rect, knob
 fn slider_thumb_rect_in(view: UITreeView<'_, '_>, idx: Entity, track: &Rect) -> Option<Rect> {
     let side = slider_thumb_side(view, idx)?;
     let center_x = slider_thumb_center(view, idx, track, side);
-    let center_y = track.y + track.height * 0.5;
-    Some(Rect {
-        x: center_x - side * 0.5,
-        y: center_y - side * 0.5,
-        width: side,
-        height: side,
-    })
+    let center_y = track.y() + track.height() * 0.5;
+    Some(acacia_core::engine::rect(
+        center_x - side * 0.5,
+        center_y - side * 0.5,
+        side,
+        side,
+    ))
 }
 
 /// The laid-out thumb rectangle of range input `idx` in canvas coordinates,
@@ -118,14 +119,14 @@ pub(crate) fn slider_parts(view: UITreeView<'_, '_>, idx: Entity, content: &Rect
         set_uniform_radius(&mut style, radius);
         out.push(ControlPartBox { layout, style, opacity });
     };
-    let groove_radius = LengthPercentage::Px(track.height * 0.5);
-    let has_background = owner.background_color.a > 0.0
+    let groove_radius = LengthPercentage::Px(track.height() * 0.5);
+    let has_background = owner.background_color.a() > 0.0
         || owner
             .background_image
             .iter()
             .any(|image| *image != BackgroundImage::None);
-    let own_groove = content.height <= SLIDER_GROOVE_HEIGHT && has_background;
-    if !own_groove && track.width > 0.0 && track.height > 0.0 {
+    let own_groove = content.height() <= SLIDER_GROOVE_HEIGHT && has_background;
+    if !own_groove && track.width() > 0.0 && track.height() > 0.0 {
         part(track, SLIDER_GROOVE, groove_radius);
     }
 
@@ -133,23 +134,23 @@ pub(crate) fn slider_parts(view: UITreeView<'_, '_>, idx: Entity, content: &Rect
     let center = slider_thumb_center(view, idx, &track, knob);
     let rtl = owner.direction == Direction::Rtl;
     let fill_width = if rtl {
-        track.x + track.width - center
+        track.x() + track.width() - center
     } else {
-        center - track.x
+        center - track.x()
     }
-    .clamp(0.0, track.width);
+    .clamp(0.0, track.width());
 
-    if fill_width > 0.0 && track.height > 0.0 {
-        let fill_rect = Rect {
-            x: if rtl {
-                track.x + track.width - fill_width
+    if fill_width > 0.0 && track.height() > 0.0 {
+        let fill_rect = acacia_core::engine::rect(
+            if rtl {
+                track.x() + track.width() - fill_width
             } else {
-                track.x
+                track.x()
             },
-            y: track.y,
-            width: fill_width,
-            height: track.height,
-        };
+            track.y(),
+            fill_width,
+            track.height(),
+        );
         part(fill_rect, color_from_rgba(control_accent(owner)), groove_radius);
     }
 
@@ -178,7 +179,7 @@ fn checkmark_box_part(
     if owner.appearance == Appearance::None {
         return None;
     }
-    let min_side = content.width.min(content.height);
+    let min_side = content.width().min(content.height());
     if min_side <= 0.0 {
         return None;
     }
@@ -188,12 +189,12 @@ fn checkmark_box_part(
         ..ComputedStyle::default()
     };
     set_uniform_radius(&mut style, LengthPercentage::Percent(50.0));
-    let layout = Rect {
-        x: content.x + (content.width - side) * 0.5,
-        y: content.y + (content.height - side) * 0.5,
-        width: side,
-        height: side,
-    };
+    let layout = acacia_core::engine::rect(
+        content.x() + (content.width() - side) * 0.5,
+        content.y() + (content.height() - side) * 0.5,
+        side,
+        side,
+    );
     Some(ControlPartBox { layout, style, opacity })
 }
 
@@ -215,32 +216,32 @@ pub(crate) fn append_checkbox_mark(
     if owner.appearance == Appearance::None {
         return;
     }
-    let min_side = content.width.min(content.height);
+    let min_side = content.width().min(content.height());
     if min_side <= 0.0 {
         return;
     }
 
     if indeterminate {
         let color = color_from_rgba(control_accent(owner));
-        let bar_w = (content.width * 0.6).max(4.0).min(content.width);
-        let bar_h = (min_side * 0.16).clamp(1.5, 3.0).min(content.height);
+        let bar_w = (content.width() * 0.6).max(4.0).min(content.width());
+        let bar_h = (min_side * 0.16).clamp(1.5, 3.0).min(content.height());
         geo.control_rects.push(fill_rect(
-            content.x + (content.width - bar_w) * 0.5,
-            content.y + (content.height - bar_h) * 0.5,
+            content.x() + (content.width() - bar_w) * 0.5,
+            content.y() + (content.height() - bar_h) * 0.5,
             bar_w,
             bar_h,
-            paint_color([color.r, color.g, color.b, color.a], opacity),
+            paint_color([color.r(), color.g(), color.b(), color.a()], opacity),
         ));
         return;
     }
 
-    let inset = (layout.width.min(layout.height) * 0.3).max(0.0);
-    let width = (layout.width - 2.0 * inset).max(0.0);
-    let height = (layout.height - 2.0 * inset).max(0.0);
+    let inset = (layout.width().min(layout.height()) * 0.3).max(0.0);
+    let width = (layout.width() - 2.0 * inset).max(0.0);
+    let height = (layout.height() - 2.0 * inset).max(0.0);
     if width > 0.0 && height > 0.0 {
         geo.control_rects.push(fill_rect(
-            layout.x + inset,
-            layout.y + inset,
+            layout.x() + inset,
+            layout.y() + inset,
             width,
             height,
             paint_color(control_accent(owner), opacity),
@@ -259,23 +260,23 @@ fn progress_parts(view: UITreeView<'_, '_>, idx: Entity, content: &Rect, opacity
     }
 
     let (fill_width, weight) = match display {
-        ProgressDisplay::Determinate(fraction) => (content.width * fraction, 1.0),
-        ProgressDisplay::Indeterminate => (content.width, super::progress::INDETERMINATE_ALPHA),
+        ProgressDisplay::Determinate(fraction) => (content.width() * fraction, 1.0),
+        ProgressDisplay::Indeterminate => (content.width(), super::progress::INDETERMINATE_ALPHA),
     };
-    if fill_width <= 0.0 || content.height <= 0.0 {
+    if fill_width <= 0.0 || content.height() <= 0.0 {
         return Vec::new();
     }
     let rtl = owner.direction == Direction::Rtl;
-    let fill_rect = Rect {
-        x: if rtl {
-            content.x + content.width - fill_width
+    let fill_rect = acacia_core::engine::rect(
+        if rtl {
+            content.x() + content.width() - fill_width
         } else {
-            content.x
+            content.x()
         },
-        y: content.y,
-        width: fill_width,
-        height: content.height,
-    };
+        content.y(),
+        fill_width,
+        content.height(),
+    );
     let style = ComputedStyle {
         background_color: color_from_rgba(control_accent(owner)),
         ..ComputedStyle::default()

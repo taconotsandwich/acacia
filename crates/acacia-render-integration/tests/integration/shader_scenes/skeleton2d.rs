@@ -12,8 +12,8 @@ use acacia_animation2d::skeleton::{
 };
 use acacia_animation2d::{AnimationPlugin2D, Animator2D, SkeletonRenderPlugin2D, SkeletonRenderer};
 use acacia_app::{App, FrameExecution, SortOrder};
-use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
-use acacia_core::{Asset, AssetId, Color, NodePose2D, Rect, SkinInfluence, SkinInfluences};
+use acacia_core::engine::{TextureRefParts, ToScript, texture_ref_from_parts};
+use acacia_core::{Asset, AssetId, Color, NodePose2D, Rect, SkinInfluence, SkinInfluences, Vector2};
 use acacia_ecs::Phase;
 use acacia_ecs::transform2d::WorldTransform2D;
 #[cfg(feature = "acacia-lighting2d")]
@@ -205,7 +205,7 @@ fn skeleton_2d_app(gpu: &GpuDevice, extra_registries: &[CrateRegistry], format: 
     (app, output)
 }
 
-fn spawn_camera_2d(app: &mut App, background: [f32; 4], pos: Vec2) {
+fn spawn_camera_2d(app: &mut App, background: [f32; 4], pos: Vector2) {
     let cam = app.world.spawn();
     app.world.add_component(
         cam,
@@ -321,10 +321,10 @@ fn single_region_skeleton(
             attachment: Attachment2D::Clipping(ClippingAttachment2D {
                 end_slot: Some(1),
                 vertices: VertexVertices2D::Local(vec![
-                    Vec2::new(0.0, -extent),
-                    Vec2::new(extent, -extent),
-                    Vec2::new(extent, extent),
-                    Vec2::new(0.0, extent),
+                    Vector2::new(0.0, -extent),
+                    Vector2::new(extent, -extent),
+                    Vector2::new(extent, extent),
+                    Vector2::new(0.0, extent),
                 ]),
             }),
         });
@@ -343,10 +343,10 @@ fn single_region_skeleton(
         name: "quad".into(),
         attachment: Attachment2D::Region(RegionAttachment2D {
             sprite: sprite_id,
-            offset: Vec2::ZERO,
+            offset: Vector2::ZERO,
             rotation: 0.0,
-            scale: Vec2::ONE,
-            size,
+            scale: Vector2::ONE,
+            size: size.to_script(),
             color: Color::WHITE,
             sequence_frames: Vec::new(),
         }),
@@ -378,7 +378,7 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
 
     let sprite_pixels = {
         let (mut app, output) = skeleton_2d_app(&gpu, &[], TextureFormat::Rgba8UnormSrgb);
-        spawn_camera_2d(&mut app, [0.0, 0.0, 0.0, 1.0], Vec2::ZERO);
+        spawn_camera_2d(&mut app, [0.0, 0.0, 0.0, 1.0], Vector2::ZERO);
         let atlas = make_atlas_from_rgba(&mut app, &gpu, &quad_rgba, SpriteAlphaEncoding::Premultiplied);
         let sp =
             acacia_render2d::engine::sprite_from_atlas(atlas, Rect::new(32.0, 32.0, 16.0, 16.0), Vec2::splat(0.5), 1.0);
@@ -388,14 +388,14 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
         app.world.add_component(
             e,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(-8.0, 4.0))
+                .with_local_position(Vector2::new(-8.0, 4.0))
                 .to_world(),
         );
         render_pixels(&mut app, &gpu, output)
     };
 
     let (mut skel_app, skel_output) = skeleton_2d_app(&gpu, &[], TextureFormat::Rgba8UnormSrgb);
-    spawn_camera_2d(&mut skel_app, [0.0, 0.0, 0.0, 1.0], Vec2::ZERO);
+    spawn_camera_2d(&mut skel_app, [0.0, 0.0, 0.0, 1.0], Vector2::ZERO);
     let atlas = make_atlas_from_rgba(&mut skel_app, &gpu, &quad_rgba, SpriteAlphaEncoding::Premultiplied);
     let sp =
         acacia_render2d::engine::sprite_from_atlas(atlas, Rect::new(32.0, 32.0, 16.0, 16.0), Vec2::splat(0.5), 1.0);
@@ -417,7 +417,7 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
     skel_app.world.add_component(
         skel_entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::new(-8.0, 4.0))
+            .with_local_position(Vector2::new(-8.0, 4.0))
             .to_world(),
     );
     let skeleton_pixels = render_pixels(&mut skel_app, &gpu, skel_output);
@@ -468,7 +468,7 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
     // 2. Clipping polygon leaves outside pixels untouched.
     {
         let (mut app, output) = skeleton_2d_app(&gpu, &[], TextureFormat::Rgba8UnormSrgb);
-        spawn_camera_2d(&mut app, [0.0, 0.0, 0.0, 1.0], Vec2::ZERO);
+        spawn_camera_2d(&mut app, [0.0, 0.0, 0.0, 1.0], Vector2::ZERO);
         let solid = [240u8, 80, 40, 255].repeat((SIZE * SIZE) as usize);
         let atl = make_atlas_from_rgba(&mut app, &gpu, &solid, SpriteAlphaEncoding::Premultiplied);
         let sp =
@@ -505,7 +505,7 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
     // 3. Two-color dark tint + non-normal blend mode (Additive) produce computed linear->sRGB colours.
     {
         let (mut app, output) = skeleton_2d_app(&gpu, &[], TextureFormat::Rgba8UnormSrgb);
-        spawn_camera_2d(&mut app, [0.0, 0.0, 0.0, 1.0], Vec2::ZERO);
+        spawn_camera_2d(&mut app, [0.0, 0.0, 0.0, 1.0], Vector2::ZERO);
 
         // Background sprite on the right half at (12, 0) with sRGB [100, 80, 60, 255].
         let bg_rgba = [100u8, 80, 60, 255].repeat((SIZE * SIZE) as usize);
@@ -522,7 +522,7 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
         app.world.add_component(
             bg_e,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(12.0, 0.0))
+                .with_local_position(Vector2::new(12.0, 0.0))
                 .to_world(),
         );
 
@@ -560,7 +560,7 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
         app.world.add_component(
             e_dark,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(-12.0, 0.0))
+                .with_local_position(Vector2::new(-12.0, 0.0))
                 .to_world(),
         );
 
@@ -593,20 +593,20 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
         app.world.add_component(
             e_add,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(12.0, 0.0))
+                .with_local_position(Vector2::new(12.0, 0.0))
                 .to_world(),
         );
 
         let px = render_pixels(&mut app, &gpu, output);
         let light_lin = [
-            srgb_f32_to_linear(light_c.r),
-            srgb_f32_to_linear(light_c.g),
-            srgb_f32_to_linear(light_c.b),
+            srgb_f32_to_linear(light_c.r()),
+            srgb_f32_to_linear(light_c.g()),
+            srgb_f32_to_linear(light_c.b()),
         ];
         let dark_lin = [
-            srgb_f32_to_linear(dark_c.r),
-            srgb_f32_to_linear(dark_c.g),
-            srgb_f32_to_linear(dark_c.b),
+            srgb_f32_to_linear(dark_c.r()),
+            srgb_f32_to_linear(dark_c.g()),
+            srgb_f32_to_linear(dark_c.b()),
         ];
         let expected_dark = [
             linear_to_srgb_ch(
@@ -693,7 +693,7 @@ fn lit_skeleton_renders_cleanly_between_sprites_before_and_after_it() {
     app.add_exclusive_system(Phase::Render, acacia_render::render_pipeline_system);
     acacia_render::config::assemble_renderers(&mut app.world, &acacia_loader::RendererManifest::default()).unwrap();
 
-    spawn_camera_2d(&mut app, [0.0, 0.0, 0.0, 1.0], Vec2::ZERO);
+    spawn_camera_2d(&mut app, [0.0, 0.0, 0.0, 1.0], Vector2::ZERO);
 
     let light = app.world.spawn();
     app.world
@@ -714,7 +714,7 @@ fn lit_skeleton_renders_cleanly_between_sprites_before_and_after_it() {
     app.world.add_component(
         before,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::new(-18.0, 0.0))
+            .with_local_position(Vector2::new(-18.0, 0.0))
             .to_world(),
     );
 
@@ -746,7 +746,7 @@ fn lit_skeleton_renders_cleanly_between_sprites_before_and_after_it() {
     app.world.add_component(
         after,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::new(18.0, 0.0))
+            .with_local_position(Vector2::new(18.0, 0.0))
             .to_world(),
     );
 
@@ -782,7 +782,10 @@ fn build_30_attachment_skeleton_and_skin(sprite_id: AssetId, sprite: &Sprite) ->
             name: "tip".into(),
             parent: Some(0),
             length: 8.0,
-            setup: BonePose2D::new(NodePose2D::new(Vec2::new(8.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+            setup: BonePose2D::new(
+                NodePose2D::new(Vector2::new(8.0, 0.0), 0.0, Vector2::ONE),
+                Vector2::ZERO,
+            ),
             inherit: BoneInheritMode::Normal,
             skin_required: false,
         },
@@ -819,28 +822,28 @@ fn build_30_attachment_skeleton_and_skin(sprite_id: AssetId, sprite: &Sprite) ->
             Attachment2D::Clipping(ClippingAttachment2D {
                 end_slot: Some(i + 4),
                 vertices: VertexVertices2D::Local(vec![
-                    Vec2::new(-16.0, -16.0),
-                    Vec2::new(16.0, -16.0),
-                    Vec2::new(16.0, 16.0),
-                    Vec2::new(-16.0, 16.0),
+                    Vector2::new(-16.0, -16.0),
+                    Vector2::new(16.0, -16.0),
+                    Vector2::new(16.0, 16.0),
+                    Vector2::new(-16.0, 16.0),
                 ]),
             })
         } else if i % 7 == 0 {
             Attachment2D::Mesh(MeshAttachment2D {
                 sprite: sprite_id,
                 uvs: vec![
-                    Vec2::new(0.0, 1.0),
-                    Vec2::new(1.0, 1.0),
-                    Vec2::new(1.0, 0.0),
-                    Vec2::new(0.0, 0.0),
+                    Vector2::new(0.0, 1.0),
+                    Vector2::new(1.0, 1.0),
+                    Vector2::new(1.0, 0.0),
+                    Vector2::new(0.0, 0.0),
                 ],
                 vertices: VertexVertices2D::Weighted {
                     influences: influences.clone(),
                     bind_positions: vec![
-                        Vec2::new(-4.0, -4.0),
-                        Vec2::new(4.0, -4.0),
-                        Vec2::new(4.0, 4.0),
-                        Vec2::new(-4.0, 4.0),
+                        Vector2::new(-4.0, -4.0),
+                        Vector2::new(4.0, -4.0),
+                        Vector2::new(4.0, 4.0),
+                        Vector2::new(-4.0, 4.0),
                     ],
                 },
                 indices: vec![0, 1, 2, 0, 2, 3],
@@ -853,10 +856,10 @@ fn build_30_attachment_skeleton_and_skin(sprite_id: AssetId, sprite: &Sprite) ->
         } else {
             Attachment2D::Region(RegionAttachment2D {
                 sprite: sprite_id,
-                offset: Vec2::new((i as f32) * 0.25, 0.0),
+                offset: Vector2::new((i as f32) * 0.25, 0.0),
                 rotation: 0.0,
-                scale: Vec2::ONE,
-                size: Vec2::new(8.0, 8.0),
+                scale: Vector2::ONE,
+                size: Vector2::new(8.0, 8.0),
                 color: Color::WHITE,
                 sequence_frames: Vec::new(),
             })
@@ -959,7 +962,7 @@ fn skeleton_gpu_buffers_and_texture_scans_reuse_steady_state_and_cull_offscreen(
         world.add_component(
             e,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new((i as f32 - 5.0) * 16.0, 0.0))
+                .with_local_position(Vector2::new((i as f32 - 5.0) * 16.0, 0.0))
                 .to_world(),
         );
     }

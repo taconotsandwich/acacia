@@ -161,12 +161,12 @@ fn cubic_spline_rotation_matches_gltf_hermite_formula() {
     assert_eq!(track.rotations.len(), 17);
 
     assert_eq!(track.rotations[0].time, 0.0);
-    assert_quat_close(track.rotations[0].value, [0.2, 0.4, 0.4, 0.8], "t=0.0");
+    assert_quat_close(track.rotations[0].value.to_glam(), [0.2, 0.4, 0.4, 0.8], "t=0.0");
 
     // s = 0.25 on [0.0, 2.0] (dt = 2.0): h00 = 27/32, h10*dt = 9/32, h01 = 5/32, h11*dt = -3/32.
     assert_eq!(track.rotations[2].time, 0.5);
     assert_quat_close(
-        track.rotations[2].value,
+        track.rotations[2].value.to_glam(),
         [0.303_145_8, 0.073_579_07, 0.638_666_4, 0.703_416],
         "t=0.5",
     );
@@ -174,13 +174,13 @@ fn cubic_spline_rotation_matches_gltf_hermite_formula() {
     // s = 0.25 on [2.0, 4.0] (dt = 2.0): pins segment 1 and cubic_out_quat(values, 1).
     assert_eq!(track.rotations[10].time, 2.5);
     assert_quat_close(
-        track.rotations[10].value,
+        track.rotations[10].value.to_glam(),
         [-0.153_431_82, -0.221_986_46, 0.878_152_3, 0.395_005_3],
         "t=2.5",
     );
 
     assert_eq!(track.rotations[16].time, 4.0);
-    assert_quat_close(track.rotations[16].value, [-0.4, 0.2, 0.4, 0.8], "t=4.0");
+    assert_quat_close(track.rotations[16].value.to_glam(), [-0.4, 0.2, 0.4, 0.8], "t=4.0");
 }
 
 #[test]
@@ -441,16 +441,16 @@ fn cubic_spline_translation_matches_gltf_hermite_formula() {
     assert_eq!(track.translations.len(), 17);
 
     assert_eq!(track.translations[0].time, 0.0);
-    assert_vec3_close(track.translations[0].value, [1.0, 2.0, -1.0], "t=0.0");
+    assert_vec3_close(track.translations[0].value.to_glam(), [1.0, 2.0, -1.0], "t=0.0");
 
     // s = 0.25 on [0.0, 2.0] (dt = 2.0): h00 = 27/32, h10*dt = 9/32, h01 = 5/32, h11*dt = -3/32.
     assert_eq!(track.translations[2].time, 0.5);
-    assert_vec3_close(track.translations[2].value, [1.5, 1.070_312_5, 0.273_437_5], "t=0.5");
+    assert_vec3_close(track.translations[2].value.to_glam(), [1.5, 1.070_312_5, 0.273_437_5], "t=0.5");
 
     // s = 0.25 on [2.0, 4.0] (dt = 2.0): pins segment 1 and cubic_out_vec3(values, 1).
     assert_eq!(track.translations[10].time, 2.5);
-    assert_vec3_close(track.translations[10].value, [2.656_25, -1.437_5, 3.640_625], "t=2.5");
+    assert_vec3_close(track.translations[10].value.to_glam(), [2.656_25, -1.437_5, 3.640_625], "t=2.5");
 
     assert_eq!(track.translations[16].time, 4.0);
-    assert_vec3_close(track.translations[16].value, [-1.0, 1.0, 2.0], "t=4.0");
+    assert_vec3_close(track.translations[16].value.to_glam(), [-1.0, 1.0, 2.0], "t=4.0");
 }

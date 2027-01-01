@@ -74,7 +74,7 @@ impl TilemapChunkDependencies {
     pub(crate) fn new(tilemap: &Tilemap2D, tileset: Arc<Tileset2D>, ppu: f32) -> Self {
         Self {
             tileset_id: tilemap.tileset().id(),
-            tile_size: tileset.tile_size(),
+            tile_size: tileset.tile_size,
             tileset,
             bounds: tilemap.cell_bounds(),
             grid: tilemap.grid_kind(),
@@ -87,7 +87,7 @@ impl TilemapChunkDependencies {
     pub(crate) fn matches(&self, tilemap: &Tilemap2D, tileset: &Arc<Tileset2D>, ppu: f32) -> bool {
         self.tileset_id == tilemap.tileset().id()
             && Arc::ptr_eq(&self.tileset, tileset)
-            && self.tile_size == tileset.tile_size()
+            && self.tile_size == tileset.tile_size
             && self.bounds == tilemap.cell_bounds()
             && self.grid == tilemap.grid_kind()
             && self.hex_side_length == tilemap.hex_side_length()

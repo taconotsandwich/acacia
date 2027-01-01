@@ -4,9 +4,10 @@
 use std::collections::BTreeMap;
 use std::sync::{Mutex, PoisonError};
 
+use acacia_core::Vector3;
+use acacia_core::engine::glam_slice;
 use acacia_ffi_abi::{HandleTable, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
-use glam::Vec3;
 
 struct TileBufferTable {
     table: HandleTable<Box<[u8]>>,
@@ -101,10 +102,10 @@ fn build_test_grid_nav_mesh() -> acacia_navigation3d::nav_mesh::NavMesh3D {
     use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 
     let total_cells = TEST_GRID_TILE_SPAN * TEST_GRID_TILE_CELLS;
-    let mut vertices: Vec<Vec3> = Vec::with_capacity((total_cells + 1) * (total_cells + 1));
+    let mut vertices: Vec<Vector3> = Vec::with_capacity((total_cells + 1) * (total_cells + 1));
     for gz in 0..=total_cells {
         for gx in 0..=total_cells {
-            vertices.push(Vec3::new(gx as f32, 0.0, gz as f32));
+            vertices.push(Vector3::new(gx as f32, 0.0, gz as f32));
         }
     }
     let stride = total_cells + 1;
@@ -149,9 +150,9 @@ fn build_test_grid_nav_mesh() -> acacia_navigation3d::nav_mesh::NavMesh3D {
             areas.push(AREA_WALKABLE);
         }
     }
-    let bvh = NavBvh::build(&polys, &vertices);
+    let bvh = NavBvh::build(&polys, glam_slice(&vertices));
     let mut mesh = NavMesh3D::new(NavAgentTypeId::default());
-    mesh.set_for_test(vertices, polys, areas, bvh);
+    mesh.set_for_test(glam_slice(&vertices).to_vec(), polys, areas, bvh);
     mesh
 }
 

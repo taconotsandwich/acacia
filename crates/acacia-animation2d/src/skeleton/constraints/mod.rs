@@ -1,11 +1,12 @@
 //! Engine-internal 2D skeletal constraint solvers (1/2-bone IK, Transform,
 //! deformable `Spline2D` Path, and caller-stepped spring-pendulum Physics).
 
+use acacia_core::engine::{ToGlam, ToScript};
 mod path_physics;
 
+use acacia_core::{NodePose2D, Vector2};
 use core::f32::consts::{FRAC_PI_2, PI};
 
-use acacia_core::NodePose2D;
 use acacia_core::acacia_math::delta_angle;
 use glam::{Affine2, Mat2, Vec2};
 
@@ -423,11 +424,11 @@ fn solve_two_bone_ik(
     let mut solved_child = orig_child;
 
     let parent_scale_shear = BonePose2D::new(
-        NodePose2D::new(Vec2::ZERO, 0.0, solved_parent.trs.scale),
+        NodePose2D::new(Vector2::ZERO, 0.0, solved_parent.trs.scale),
         solved_parent.shear,
     )
     .to_affine();
-    let child_offset = parent_scale_shear.transform_point2(solved_child.trs.position);
+    let child_offset = parent_scale_shear.transform_point2(solved_child.trs.position.to_glam());
     let mut l1 = child_offset.length();
     let child_bone_len = skeleton.bones()[usize::from(child_bone)].length.max(0.0);
     let tip_world = child_world.transform_point2(Vec2::new(child_bone_len, 0.0));
@@ -606,7 +607,7 @@ fn solve_transform_constraint_with_scratch(
     let Some(target_world) = pose.bone_world_affine(data.target) else {
         return;
     };
-    let target_pos = target_world.transform_point2(data.offset.trs.position);
+    let target_pos = target_world.transform_point2(data.offset.trs.position.to_glam());
     let target_rot = affine_x_angle(target_world) + data.offset.trs.rotation;
     let target_scale = Vec2::new(
         target_world.matrix2.x_axis.length(),
@@ -642,7 +643,7 @@ fn solve_transform_constraint_with_scratch(
         if (ov.mix_x.abs() > EPSILON || ov.mix_y.abs() > EPSILON)
             && let Some(new_local_pos) = world_point_to_bone_parent_local(skeleton, pose, bone, new_world_pos)
         {
-            local.trs.position = new_local_pos;
+            local.trs.position = new_local_pos.to_script();
         }
 
         let linear_mix_any = ov.mix_rotate.abs() > EPSILON
@@ -759,7 +760,7 @@ pub(super) fn effective_parent_affine(
     let local = pose.bone_local_pose(bone_index)?;
     let inherit = pose.bone_inherit_mode(bone_index)?;
     let parent_affine = bone.parent.and_then(|p| pose.bone_world_affine(p));
-    let neutral = BonePose2D::new(NodePose2D::new(local.trs.position, 0.0, Vec2::ONE), Vec2::ZERO);
+    let neutral = BonePose2D::new(NodePose2D::new(local.trs.position, 0.0, Vector2::ONE), Vector2::ZERO);
     Some(compute_bone_world_affine(
         neutral,
         inherit,

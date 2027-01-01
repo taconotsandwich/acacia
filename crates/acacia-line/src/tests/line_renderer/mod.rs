@@ -8,7 +8,7 @@ fn component_name_matches_3d_public_api() {
 #[test]
 fn rebuild_ribbon_builds_points_and_clears_dirty() {
     let mut line = LineRenderer::default();
-    line.set_positions(&[Vec3::ZERO, Vec3::X, Vec3::new(2.0, 0.0, 0.0)]);
+    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X, Vector3::new(2.0, 0.0, 0.0)]);
     line.start_width = 0.5;
     line.end_width = 1.0;
 
@@ -27,7 +27,7 @@ fn a_line_blends_the_linear_light_of_its_srgb_colors() {
     let mut line = LineRenderer::default()
         .with_start_color(acacia_core::Color::new(1.0, 0.5, 0.25, 1.0))
         .with_end_color(acacia_core::Color::new(0.0, 0.0, 0.0, 0.5));
-    line.set_positions(&[Vec3::ZERO, Vec3::X, Vec3::X * 2.0]);
+    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X, (Vec3::X * 2.0).to_script()]);
 
     assert!(line.rebuild_ribbon(None));
 
@@ -48,7 +48,7 @@ fn a_line_blends_the_linear_light_of_its_srgb_colors() {
 #[test]
 fn rebuild_ribbon_skips_when_clean() {
     let mut line = LineRenderer::default();
-    line.set_positions(&[Vec3::ZERO, Vec3::X]);
+    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X]);
 
     assert!(line.rebuild_ribbon(None));
     let revision = line.state.ribbon.revision();
@@ -60,7 +60,7 @@ fn rebuild_ribbon_skips_when_clean() {
 #[test]
 fn rebuild_ribbon_refreshes_after_direct_public_field_edit() {
     let mut line = LineRenderer::default();
-    line.set_positions(&[Vec3::ZERO, Vec3::X]);
+    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X]);
     assert!(line.rebuild_ribbon(None));
     let first_revision = line.state.ribbon.revision();
 
@@ -80,7 +80,7 @@ fn rebuild_ribbon_refreshes_after_direct_public_field_edit() {
 #[test]
 fn rebuild_ribbon_clears_points_for_too_few_points() {
     let mut line = LineRenderer::default();
-    line.set_positions(&[Vec3::ZERO, Vec3::X]);
+    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X]);
     assert!(line.rebuild_ribbon(None));
 
     line.set_point_count(1);
@@ -97,7 +97,7 @@ fn rebuild_ribbon_transforms_local_points() {
         use_world_space: false,
         ..Default::default()
     };
-    line.set_positions(&[Vec3::ZERO, Vec3::X]);
+    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X]);
     let transform =
         acacia_ecs::engine::world_transform_3d(Vec3::new(10.0, 0.0, 0.0), glam::Quat::IDENTITY, glam::Vec3::ONE);
 
@@ -114,7 +114,7 @@ fn rebuild_ribbon_refreshes_local_points_when_transform_changes() {
         use_world_space: false,
         ..Default::default()
     };
-    line.set_positions(&[Vec3::ZERO, Vec3::X]);
+    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X]);
     let first_transform = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, glam::Quat::IDENTITY, glam::Vec3::ONE);
     let second_transform =
         acacia_ecs::engine::world_transform_3d(Vec3::new(10.0, 0.0, 0.0), glam::Quat::IDENTITY, glam::Vec3::ONE);
@@ -135,7 +135,7 @@ fn rebuild_ribbon_uses_transformed_z_axis_for_transform_z_alignment() {
         alignment: LineAlignment::TransformZ,
         ..Default::default()
     };
-    line.set_positions(&[Vec3::ZERO, Vec3::X]);
+    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X]);
     let transform = acacia_ecs::engine::world_transform_3d(
         glam::Vec3::ZERO,
         glam::Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
@@ -161,7 +161,7 @@ fn rebuild_ribbon_refreshes_transform_z_world_space_when_transform_changes() {
         use_world_space: true,
         ..Default::default()
     };
-    line.set_positions(&[Vec3::ZERO, Vec3::X]);
+    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X]);
     let first_transform = WorldTransform3D::default();
     let second_transform = acacia_ecs::engine::world_transform_3d(
         glam::Vec3::ZERO,
@@ -183,7 +183,7 @@ fn rebuild_ribbon_closes_loop() {
         loop_line: true,
         ..Default::default()
     };
-    line.set_positions(&[Vec3::ZERO, Vec3::X, Vec3::Y]);
+    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X, Vector3::UNIT_Y]);
 
     assert!(line.rebuild_ribbon(None));
 
@@ -197,7 +197,7 @@ fn rebuild_ribbon_honors_rounded_corners_and_caps() {
         end_cap_vertices: 2,
         ..Default::default()
     };
-    line.set_positions(&[Vec3::NEG_X, Vec3::ZERO, Vec3::Y]);
+    line.set_positions(&[-Vector3::UNIT_X, Vector3::ZERO, Vector3::UNIT_Y]);
 
     assert!(line.rebuild_ribbon(None));
 
@@ -207,7 +207,7 @@ fn rebuild_ribbon_honors_rounded_corners_and_caps() {
 #[test]
 fn rebuild_ribbon_refreshes_after_rounding_edit() {
     let mut line = LineRenderer::default();
-    line.set_positions(&[Vec3::NEG_X, Vec3::ZERO, Vec3::Y]);
+    line.set_positions(&[-Vector3::UNIT_X, Vector3::ZERO, Vector3::UNIT_Y]);
     assert!(line.rebuild_ribbon(None));
     let revision = line.state.ribbon.revision();
 

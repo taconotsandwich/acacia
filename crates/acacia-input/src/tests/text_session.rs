@@ -1,12 +1,7 @@
 use super::*;
 use acacia_input_core::raw::TextInputEvent;
 
-const CHAT: Rect = Rect {
-    x: 10.0,
-    y: 20.0,
-    width: 200.0,
-    height: 30.0,
-};
+const CHAT: Rect = Rect::new(10.0, 20.0, 200.0, 30.0);
 
 #[test]
 fn a_session_claims_text_until_it_ends() {
@@ -88,7 +83,7 @@ fn the_newest_text_session_is_the_last_one_still_open() {
 #[test]
 fn a_non_finite_area_is_refused() {
     let mut input = Input::new();
-    let bad = Rect { x: f32::NAN, ..CHAT };
+    let bad = acacia_core::engine::rect(f32::NAN, CHAT.y(), CHAT.width(), CHAT.height());
     let options = TextInputOptions {
         candidate_area: Some(bad),
         block_gameplay_keys: false,

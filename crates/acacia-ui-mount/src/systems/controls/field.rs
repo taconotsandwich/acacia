@@ -33,8 +33,13 @@ pub fn text_input_hit(
             affinity: TextAffinity::Downstream,
         });
     };
-    let origin_x = text_origin_x(&layout, view.style(control).text_align, shaped, position[1] - layout.y);
-    let mut hit = shaped.hit_test(text, [position[0] - origin_x, position[1] - layout.y]);
+    let origin_x = text_origin_x(
+        &layout,
+        view.style(control).text_align,
+        shaped,
+        position[1] - layout.y(),
+    );
+    let mut hit = shaped.hit_test(text, [position[0] - origin_x, position[1] - layout.y()]);
     if field_variant::is_password(view, control) {
         hit.offset = acacia_text::unmasked_offset(&field_variant::display_source(view, control), hit.offset);
     }
@@ -77,7 +82,7 @@ pub(crate) fn text_origin_x(layout: &Rect, align: TextAlign, shaped: &ShapedText
         .rev()
         .find(|line| line.top <= top)
         .or_else(|| shaped.lines.first());
-    layout.x + text_align_offset_x(align, layout.width, line.map(shaped_line_width).unwrap_or(0.0))
+    layout.x() + text_align_offset_x(align, layout.width(), line.map(shaped_line_width).unwrap_or(0.0))
 }
 
 pub(crate) fn text_input_line(
@@ -88,13 +93,13 @@ pub(crate) fn text_input_line(
 ) -> TextInputLine {
     let first = shaped.and_then(|shaped| shaped.lines.first());
     let line_width = first.map(shaped_line_width).unwrap_or(0.0);
-    let origin_x = layout.x + text_align_offset_x(align, layout.width, line_width);
+    let origin_x = layout.x() + text_align_offset_x(align, layout.width(), line_width);
     match first {
         Some(line) => TextInputLine {
             layout: *layout,
             align,
             origin_x,
-            top: layout.y + line.top,
+            top: layout.y() + line.top,
             height: line.line_height.max(1.0),
         },
         // The content rectangle already places the first line, including
@@ -105,7 +110,7 @@ pub(crate) fn text_input_line(
                 layout: *layout,
                 align,
                 origin_x,
-                top: layout.y,
+                top: layout.y(),
                 height,
             }
         }
@@ -117,21 +122,21 @@ pub(crate) fn text_input_caret(line: &TextInputLine, shaped: Option<&ShapedText>
         let first_top = shaped
             .and_then(|shape| shape.lines.first())
             .map_or(0.0, |line| line.top);
-        return Rect {
-            x: shaped.map_or(line.origin_x, |shape| {
+        return acacia_core::engine::rect(
+            shaped.map_or(line.origin_x, |shape| {
                 text_origin_x(&line.layout, line.align, shape, rect.top)
             }) + rect.x,
-            y: line.top - first_top + rect.top,
-            width: CARET_WIDTH,
-            height: rect.height.max(1.0),
-        };
+            line.top - first_top + rect.top,
+            CARET_WIDTH,
+            rect.height.max(1.0),
+        );
     }
-    Rect {
-        x: line.origin_x + caret_offset_x(shaped, text, caret),
-        y: line.top,
-        width: CARET_WIDTH,
-        height: line.height,
-    }
+    acacia_core::engine::rect(
+        line.origin_x + caret_offset_x(shaped, text, caret),
+        line.top,
+        CARET_WIDTH,
+        line.height,
+    )
 }
 
 /// The caret `control` paints right now, in that canvas's coordinates, or
@@ -161,8 +166,8 @@ pub fn text_input_caret_rect(world: &World, state: &MountedUIInstance, control: 
         shaped,
     );
     let caret = text_input_caret(&line, shaped, text, display_caret(view, control));
-    let [x, y, width, height] = transform.map_rect([caret.x, caret.y, caret.width, caret.height]);
-    Some(Rect { x, y, width, height })
+    let [x, y, width, height] = transform.map_rect([caret.x(), caret.y(), caret.width(), caret.height()]);
+    Some(acacia_core::engine::rect(x, y, width, height))
 }
 
 /// Where in its display text `control` shows its caret: the selection's caret,
@@ -309,10 +314,12 @@ pub(crate) fn remove_control_display_shape(world: &mut World, _state: &mut Mount
 /// field's own text colour at reduced alpha so an unstyled hint follows the
 /// authored palette.
 pub fn placeholder_color(style: &ComputedStyle, authored_placeholder: Option<Color>) -> Color {
-    authored_placeholder.unwrap_or(Color {
-        a: style.color.a * PLACEHOLDER_ALPHA,
-        ..style.color
-    })
+    authored_placeholder.unwrap_or(acacia_core::engine::color(
+        style.color.r(),
+        style.color.g(),
+        style.color.b(),
+        style.color.a() * PLACEHOLDER_ALPHA,
+    ))
 }
 
 pub(crate) fn text_input_layout(

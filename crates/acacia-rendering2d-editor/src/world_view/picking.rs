@@ -1,6 +1,7 @@
 //! Picking the World View's sprites and world-space canvases in its 2D
 //! layer, and the sprite quads its selection frames.
 
+use acacia_core::engine::ToGlam;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -33,8 +34,14 @@ fn consider_sprites(
             return;
         };
         if quad.contains(world_pt) {
-            let sort_key =
-                acacia_render2d::sprite_sort_key(world, entity, sprite_renderer, quad.transform.position(), &atlas, 0);
+            let sort_key = acacia_render2d::sprite_sort_key(
+                world,
+                entity,
+                sprite_renderer,
+                quad.transform.position().to_glam(),
+                &atlas,
+                0,
+            );
             consider(WorldViewPickOrder::Painter(sort_key), entity);
         }
     });
@@ -58,7 +65,14 @@ fn place_sprite(
         acacia_render2d::PivotMode::Override(pivot) => pivot,
     };
     let size = acacia_render2d::engine::effective_sprite_size_world(sprite_renderer, &sprite);
-    Some((SpriteQuad { transform, size, pivot }, atlas))
+    Some((
+        SpriteQuad {
+            transform,
+            size,
+            pivot: pivot.to_glam(),
+        },
+        atlas,
+    ))
 }
 
 /// Resolve the effective, loaded sprite for picking, mirroring the render

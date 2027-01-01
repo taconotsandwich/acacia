@@ -4,15 +4,15 @@ use crate::ffi_types::{
 };
 use acacia_app::RenderLayerMask;
 use acacia_core::engine::{asset_id_from_bytes, texture_ref_from_wire};
-use acacia_core::{Color, TextureRef};
+use acacia_core::{Color, TextureRef, Vector2};
 use acacia_ffi_abi::{ArgError, In, Out};
 use acacia_light3d::{
-    AtmosphereLight, DirectionalLight3D, DiscLight, LightBakeMode, PointLight3D, RectLight, ShadowBias, SpotLight3D,
+    AtmosphereLight, DirectionalLight3D, DiscLight, Light3DError, LightBakeMode, PointLight3D, RectLight, ShadowBias,
+    SpotLight3D,
 };
 use acacia_scripting_core::checked_write::read_component_with;
 use acacia_scripting_core::types::FfiTextureRef;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use glam::Vec2;
 
 use super::record::{RecordError, set_record};
 
@@ -26,6 +26,10 @@ const RECT_OVERLAY: &str = "acacia.light3d.rect";
 const RECT_MISSING: &str = "entity has no RectLight component";
 const DISC_OVERLAY: &str = "acacia.light3d.disc";
 const DISC_MISSING: &str = "entity has no DiscLight component";
+
+fn decode_color(r: f32, g: f32, b: f32) -> Result<Color, Light3DError> {
+    Color::try_new(r, g, b, 1.0).ok_or(Light3DError::ColorOutOfRange)
+}
 
 fn light_flags(
     casts_shadows: u8,
@@ -102,7 +106,7 @@ fn decode_directional(
     );
     Ok(DirectionalLight3D::default()
         .with_atmosphere_light(atmosphere_light)
-        .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
+        .with_color(decode_color(data.color_r, data.color_g, data.color_b)?)?
         .with_intensity(data.intensity)?
         .with_use_color_temperature(use_color_temperature)
         .with_color_temperature(data.color_temperature)?
@@ -113,7 +117,7 @@ fn decode_directional(
         .with_shadow_bias(shadow_bias)?
         .with_volumetric_intensity(data.volumetric_intensity)?
         .with_cookie(cookie)
-        .with_cookie_size(Vec2::new(data.cookie_size_x, data.cookie_size_y))?
+        .with_cookie_size(Vector2::new(data.cookie_size_x, data.cookie_size_y))?
         .with_layer_mask(RenderLayerMask::new(data.layer_mask))
         .with_bake_mode(current.bake_mode()))
 }
@@ -125,9 +129,9 @@ pub(crate) fn encode_directional(light: &DirectionalLight3D) -> FfiDirectionalLi
         encode_shadow_bias(light.shadow_bias());
     FfiDirectionalLight3D {
         cookie: FfiTextureRef::from(light.cookie()),
-        color_r: color.r,
-        color_g: color.g,
-        color_b: color.b,
+        color_r: color.r(),
+        color_g: color.g(),
+        color_b: color.b(),
         intensity: light.intensity(),
         angular_diameter: light.angular_diameter(),
         color_temperature: light.color_temperature(),
@@ -168,7 +172,7 @@ fn decode_point(current: &PointLight3D, data: &FfiPointLight3D) -> Result<PointL
         data.shadow_bias_normal,
     );
     Ok(PointLight3D::default()
-        .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
+        .with_color(decode_color(data.color_r, data.color_g, data.color_b)?)?
         .with_intensity(data.intensity)?
         .with_use_color_temperature(use_color_temperature)
         .with_color_temperature(data.color_temperature)?
@@ -192,9 +196,9 @@ pub(crate) fn encode_point(light: &PointLight3D) -> FfiPointLight3D {
     FfiPointLight3D {
         cookie: FfiTextureRef::from(light.cookie()),
         ies_profile: FfiTextureRef::from(light.ies_profile()),
-        color_r: color.r,
-        color_g: color.g,
-        color_b: color.b,
+        color_r: color.r(),
+        color_g: color.g(),
+        color_b: color.b(),
         intensity: light.intensity(),
         range: light.range(),
         source_radius: light.source_radius(),
@@ -231,7 +235,7 @@ fn decode_spot(current: &SpotLight3D, data: &FfiSpotLight3D) -> Result<SpotLight
         data.shadow_bias_normal,
     );
     Ok(SpotLight3D::default()
-        .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
+        .with_color(decode_color(data.color_r, data.color_g, data.color_b)?)?
         .with_intensity(data.intensity)?
         .with_use_color_temperature(use_color_temperature)
         .with_color_temperature(data.color_temperature)?
@@ -258,9 +262,9 @@ pub(crate) fn encode_spot(light: &SpotLight3D) -> FfiSpotLight3D {
     FfiSpotLight3D {
         cookie: FfiTextureRef::from(light.cookie()),
         ies_profile: FfiTextureRef::from(light.ies_profile()),
-        color_r: color.r,
-        color_g: color.g,
-        color_b: color.b,
+        color_r: color.r(),
+        color_g: color.g(),
+        color_b: color.b(),
         intensity: light.intensity(),
         range: light.range(),
         inner_angle: light.inner_angle(),
@@ -296,11 +300,11 @@ fn decode_rect(current: &RectLight, data: &FfiRectLight) -> Result<RectLight, Re
         data.shadow_bias_normal,
     );
     Ok(RectLight::default()
-        .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
+        .with_color(decode_color(data.color_r, data.color_g, data.color_b)?)?
         .with_intensity(data.intensity)?
         .with_use_color_temperature(use_color_temperature)
         .with_color_temperature(data.color_temperature)?
-        .with_size(Vec2::new(data.size_x, data.size_y))?
+        .with_size(Vector2::new(data.size_x, data.size_y))?
         .with_casts_shadows(casts_shadows)
         .with_contact_shadows(contact_shadows)
         .with_shadow_resolution(data.shadow_resolution)?
@@ -317,9 +321,9 @@ pub(crate) fn encode_rect(light: &RectLight) -> FfiRectLight {
         encode_shadow_bias(light.shadow_bias());
     FfiRectLight {
         cookie: FfiTextureRef::from(light.cookie()),
-        color_r: color.r,
-        color_g: color.g,
-        color_b: color.b,
+        color_r: color.r(),
+        color_g: color.g(),
+        color_b: color.b(),
         intensity: light.intensity(),
         size_x: size.x,
         size_y: size.y,
@@ -351,7 +355,7 @@ fn decode_disc(current: &DiscLight, data: &FfiDiscLight) -> Result<DiscLight, Re
         data.shadow_bias_normal,
     );
     Ok(DiscLight::default()
-        .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
+        .with_color(decode_color(data.color_r, data.color_g, data.color_b)?)?
         .with_intensity(data.intensity)?
         .with_use_color_temperature(use_color_temperature)
         .with_color_temperature(data.color_temperature)?
@@ -369,9 +373,9 @@ pub(crate) fn encode_disc(light: &DiscLight) -> FfiDiscLight {
     let (has_shadow_bias, shadow_bias_depth, shadow_bias_slope, shadow_bias_normal) =
         encode_shadow_bias(light.shadow_bias());
     FfiDiscLight {
-        color_r: color.r,
-        color_g: color.g,
-        color_b: color.b,
+        color_r: color.r(),
+        color_g: color.g(),
+        color_b: color.b(),
         intensity: light.intensity(),
         radius: light.radius(),
         color_temperature: light.color_temperature(),

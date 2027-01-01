@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Vector2;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_ecs::{Children, WorldTransform3D};
 use acacia_node::NodeDimension;
@@ -33,7 +35,7 @@ fn a_callback_reads_and_places_world_poses_through_its_own_writes() {
 
     let node_3d = |world: &mut World, position: Vec3| {
         let node = acacia_node::create_node(world, NodeDimension::D3);
-        world.add_component(node, Transform3D::default().with_local_position(position));
+        world.add_component(node, Transform3D::default().with_local_position(position.to_script()));
         node
     };
     let holder = node_3d(&mut world, Vec3::new(100.0, 0.0, 0.0));
@@ -47,8 +49,8 @@ fn a_callback_reads_and_places_world_poses_through_its_own_writes() {
     world.add_component(
         parent_2d,
         Transform2D::identity()
-            .with_local_position(Vec2::new(100.0, 0.0))
-            .with_local_scale(Vec2::splat(2.0)),
+            .with_local_position(Vector2::new(100.0, 0.0))
+            .with_local_scale(Vector2::splat(2.0)),
     );
     for (node, name) in [
         (template_3d, "Template 3D"),
@@ -111,9 +113,9 @@ fn a_callback_reads_and_places_world_poses_through_its_own_writes() {
     for (what, node) in [("cloned", clone_3d), ("created", created_3d)] {
         let pose = world.get_component::<WorldTransform3D>(node).unwrap();
         assert!(
-            pose.position().abs_diff_eq(Vec3::new(7.0, 8.0, 9.0), 1e-4)
-                && pose.rotation().abs_diff_eq(Quat::IDENTITY, 1e-5)
-                && pose.scale().abs_diff_eq(Vec3::new(2.0, 3.0, 4.0), 1e-5),
+            pose.position().to_glam().abs_diff_eq(Vec3::new(7.0, 8.0, 9.0), 1e-4)
+                && pose.rotation().to_glam().abs_diff_eq(Quat::IDENTITY, 1e-5)
+                && pose.scale().to_glam().abs_diff_eq(Vec3::new(2.0, 3.0, 4.0), 1e-5),
             "the {what} 3D node must land at its pose, got {pose:?}"
         );
     }
@@ -124,9 +126,9 @@ fn a_callback_reads_and_places_world_poses_through_its_own_writes() {
     for (what, node) in [("cloned", clone_2d), ("created", created_2d)] {
         let pose = world.get_component::<WorldTransform2D>(node).unwrap();
         assert!(
-            pose.position().abs_diff_eq(Vec2::new(7.0, 8.0), 1e-4)
+            pose.position().to_glam().abs_diff_eq(Vec2::new(7.0, 8.0), 1e-4)
                 && (pose.rotation() - 0.5).abs() < 1e-5
-                && pose.scale().abs_diff_eq(Vec2::new(2.0, 3.0), 1e-5),
+                && pose.scale().to_glam().abs_diff_eq(Vec2::new(2.0, 3.0), 1e-5),
             "the {what} 2D node must land at its pose, got {pose:?}"
         );
     }

@@ -221,9 +221,9 @@ fn the_candidate_window_stands_at_the_caret_the_field_paints() {
         .copied()
         .flatten()
         .expect("a focused field says where the platform composes");
-    assert!((area.x - caret.position[0]).abs() < 0.5);
-    assert!((area.y - caret.position[1]).abs() < 0.5);
-    assert!((area.height - caret.size[1]).abs() < 0.5);
+    assert!((area.x() - caret.position[0]).abs() < 0.5);
+    assert!((area.y() - caret.position[1]).abs() < 0.5);
+    assert!((area.height() - caret.size[1]).abs() < 0.5);
 
     preedit(&mut world, "nihon", None);
     paint_then_route(&mut world);
@@ -233,13 +233,13 @@ fn the_candidate_window_stands_at_the_caret_the_field_paints() {
         .flatten()
         .expect("an area while composing");
     assert!(
-        composing.x > area.x,
+        composing.x() > area.x(),
         "the candidate window follows the caret into the preedit"
     );
     let caret = *control_rects(&world, entity, input)
         .last()
         .expect("a composing field paints a caret");
-    assert!((composing.x - caret.position[0]).abs() < 0.5);
+    assert!((composing.x() - caret.position[0]).abs() < 0.5);
 }
 
 #[test]
@@ -282,8 +282,8 @@ fn the_candidate_area_is_measured_in_the_windows_own_pixels() {
         .flatten()
         .expect("a focused field says where the platform composes");
     assert!(
-        (area.x - caret.position[0] * 2.0).abs() < 0.5,
+        (area.x() - caret.position[0] * 2.0).abs() < 0.5,
         "the caret is laid out in logical units and the platform is told physical ones"
     );
-    assert!((area.height - caret.size[1] * 2.0).abs() < 0.5);
+    assert!((area.height() - caret.size[1] * 2.0).abs() < 0.5);
 }

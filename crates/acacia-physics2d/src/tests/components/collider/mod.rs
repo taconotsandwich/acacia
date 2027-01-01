@@ -7,10 +7,10 @@ fn a_collider_starts_as_a_unit_box() {
     assert_eq!(
         collider.shape(),
         &ColliderShape2D::Box {
-            half_extents: Vec2::splat(0.5)
+            half_extents: Vector2::splat(0.5)
         }
     );
-    assert_eq!(collider.offset(), Vec2::ZERO);
+    assert_eq!(collider.offset(), Vector2::ZERO);
     assert!(!collider.is_trigger());
     assert_eq!(collider.density(), 1.0);
     assert_eq!(collider.contact_skin(), 0.0);
@@ -21,23 +21,23 @@ fn collider_serde_round_trip() {
     let shapes = vec![
         ColliderShape2D::Circle { radius: 0.5 },
         ColliderShape2D::Box {
-            half_extents: Vec2::new(1.0, 2.0),
+            half_extents: Vector2::new(1.0, 2.0),
         },
         ColliderShape2D::Capsule {
             half_height: 0.4,
             radius: 0.2,
         },
         ColliderShape2D::Polygon {
-            vertices: vec![Vec2::new(0.0, 0.0), Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.0)],
+            vertices: vec![Vector2::new(0.0, 0.0), Vector2::new(1.0, 0.0), Vector2::new(0.0, 1.0)],
         },
         ColliderShape2D::Edge {
-            points: vec![Vec2::new(-1.0, 0.0), Vec2::new(0.0, 1.0), Vec2::new(1.0, 0.0)],
+            points: vec![Vector2::new(-1.0, 0.0), Vector2::new(0.0, 1.0), Vector2::new(1.0, 0.0)],
         },
     ];
     for shape in shapes {
         let c = Collider2D::default()
             .with_shape(shape)
-            .with_offset(Vec2::new(1.0, 2.0))
+            .with_offset(Vector2::new(1.0, 2.0))
             .with_is_trigger(true)
             .with_friction(0.7)
             .with_restitution(0.4)
@@ -57,7 +57,7 @@ fn collider_shape_serde_uses_type_tag() {
         (ColliderShape2D::Circle { radius: 0.5 }, "Circle"),
         (
             ColliderShape2D::Box {
-                half_extents: Vec2::new(1.0, 2.0),
+                half_extents: Vector2::new(1.0, 2.0),
             },
             "Box",
         ),
@@ -70,13 +70,13 @@ fn collider_shape_serde_uses_type_tag() {
         ),
         (
             ColliderShape2D::Polygon {
-                vertices: vec![Vec2::new(0.0, 0.0), Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.0)],
+                vertices: vec![Vector2::new(0.0, 0.0), Vector2::new(1.0, 0.0), Vector2::new(0.0, 1.0)],
             },
             "Polygon",
         ),
         (
             ColliderShape2D::Edge {
-                points: vec![Vec2::ZERO, Vec2::ONE],
+                points: vec![Vector2::ZERO, Vector2::ONE],
             },
             "Edge",
         ),

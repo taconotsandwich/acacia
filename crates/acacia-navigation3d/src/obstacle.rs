@@ -1,7 +1,7 @@
 //! Obstacle shape descriptors and conservative carving volumes.
 
 use crate::resources::{Avoidance3D, NavigationWorld3D};
-use acacia_core::{Entity, Resource};
+use acacia_core::{Entity, Resource, Vector3};
 use acacia_ecs::system::param::{Res, ResMut};
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::geometry::{circle_footprint, rounded_box_footprint};
@@ -20,7 +20,7 @@ pub enum ObstacleShape3D {
     /// Axis-aligned box obstacle defined by half-extents.
     Box {
         /// Half-extents along (x, y, z).
-        half_extents: Vec3,
+        half_extents: Vector3,
     },
     /// Vertical cylinder obstacle.
     Cylinder {
@@ -34,7 +34,7 @@ pub enum ObstacleShape3D {
 impl Default for ObstacleShape3D {
     fn default() -> Self {
         Self::Box {
-            half_extents: Vec3::splat(0.5),
+            half_extents: Vector3::splat(0.5),
         }
     }
 }

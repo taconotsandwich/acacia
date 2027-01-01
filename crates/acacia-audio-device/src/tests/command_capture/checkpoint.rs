@@ -17,6 +17,7 @@ use acacia_audio_spatial::{
     spatial::listeners::AudioListenerSelection, spatial::listeners::ListenerZoneFilter,
     spatial::occlusion::AudioOcclusion,
 };
+use acacia_core::Vector3;
 #[cfg(feature = "dimension-3d")]
 use acacia_zone::{PlacedZone3D, ZoneLayerMask};
 
@@ -229,7 +230,7 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
                 .set_listener(
                     2,
                     Some(AudioListener {
-                        position: glam::Vec3::new(-0.2, 0.3, 0.1),
+                        position: Vector3::new(-0.2, 0.3, 0.1),
                         weight: 0.71,
                         ..Default::default()
                     }),

@@ -2,6 +2,8 @@
 //! avoid via RVO instead of penetrating.
 
 use acacia_app::{App, Time};
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 use acacia_ecs::{FixedTimestep, Transform3D};
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
@@ -100,7 +102,7 @@ fn install_nav_mesh(app: &mut App, width: usize, depth: usize) {
 
 fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> acacia_core::Entity {
     let entity = app.world.spawn();
-    let local = Transform3D::identity().with_local_position(position);
+    let local = Transform3D::identity().with_local_position(position.to_script());
     let global = acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE);
     app.world.insert(entity, local);
     app.world.insert(entity, global);
@@ -135,7 +137,7 @@ fn two_agents_walking_through_each_other_avoid() {
     agent_a.set_avoidance_enabled(true);
     agent_a.set_avoidance_priority(50);
     agent_a.set_acceleration(100.0);
-    agent_a.set_destination(Vec3::new(18.0, 0.0, 10.0));
+    agent_a.set_destination(Vector3::new(18.0, 0.0, 10.0));
 
     let mut agent_b = NavMeshAgent3D::default();
     agent_b.set_speed(3.0);
@@ -143,7 +145,7 @@ fn two_agents_walking_through_each_other_avoid() {
     agent_b.set_avoidance_enabled(true);
     agent_b.set_avoidance_priority(50);
     agent_b.set_acceleration(100.0);
-    agent_b.set_destination(Vec3::new(2.0, 0.0, 10.0));
+    agent_b.set_destination(Vector3::new(2.0, 0.0, 10.0));
 
     let a = spawn_agent(&mut app, Vec3::new(2.0, 0.0, 10.0), agent_a);
     let b = spawn_agent(&mut app, Vec3::new(18.0, 0.0, 10.0), agent_b);

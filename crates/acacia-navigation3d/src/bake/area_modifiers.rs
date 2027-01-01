@@ -1,4 +1,5 @@
 use super::{AreaModifierShape, BakeAreaModifier, Vec3, voxelize::CompactHeightfield};
+use acacia_core::engine::ToGlam;
 
 pub(crate) fn apply_area_modifiers(compact: &mut CompactHeightfield, modifiers: &[BakeAreaModifier]) {
     if modifiers.is_empty() {
@@ -37,13 +38,13 @@ pub(crate) fn apply_area_modifiers(compact: &mut CompactHeightfield, modifiers: 
 fn point_in_area_modifier(point: Vec3, modifier: &BakeAreaModifier) -> bool {
     match modifier.shape {
         AreaModifierShape::Box { half_extents } => {
-            let local = modifier.transform_rot.inverse() * (point - modifier.transform_pos);
+            let local = modifier.transform_rot.inverse().to_glam() * (point - modifier.transform_pos.to_glam());
             local.x.abs() <= half_extents.x.max(0.0)
                 && local.y.abs() <= half_extents.y.max(0.0)
                 && local.z.abs() <= half_extents.z.max(0.0)
         }
         AreaModifierShape::Sphere { radius } => {
-            point.distance_squared(modifier.transform_pos) <= radius.max(0.0).powi(2)
+            point.distance_squared(modifier.transform_pos.to_glam()) <= radius.max(0.0).powi(2)
         }
     }
 }

@@ -1,4 +1,4 @@
-use glam::Vec4;
+use acacia_core::Vector4;
 
 use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleInit, ParticleVec};
 use crate::events::kit::ParticleEvents;
@@ -16,7 +16,7 @@ use super::core::EmitterCore;
 /// takes it. Positions and velocities are in world space.
 ///
 /// `V` is the position type, `R` the rotation and `S` the angular velocity:
-/// `Vec3`, `Quat` and `Vec3` for a 3D system, `Vec2`, `f32` and `f32` for a
+/// `Vector3`, `Quaternion` and `Vector3` for a 3D system, `Vector2`, `f32` and `f32` for a
 /// 2D one.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
@@ -30,7 +30,7 @@ pub struct Particle<V, R, S> {
     /// Seconds the particle lives; it dies once `age >= lifetime`.
     pub lifetime: f32,
     /// Linear RGBA color.
-    pub color: Vec4,
+    pub color: Vector4,
     /// Size.
     pub size: f32,
     /// Orientation: a unit quaternion in 3D, an angle in radians
@@ -42,7 +42,7 @@ pub struct Particle<V, R, S> {
     pub angular_velocity: S,
     /// Data a script gives the particle. The simulation never changes it;
     /// draws and scripts read it.
-    pub custom_data: Vec4,
+    pub custom_data: Vector4,
 }
 
 impl<V, R: Default, S: Default> Particle<V, R, S> {
@@ -54,11 +54,11 @@ impl<V, R: Default, S: Default> Particle<V, R, S> {
             velocity,
             age: 0.0,
             lifetime,
-            color: Vec4::ONE,
+            color: Vector4::ONE,
             size: 1.0,
             rotation: R::default(),
             angular_velocity: S::default(),
-            custom_data: Vec4::ZERO,
+            custom_data: Vector4::ZERO,
         }
     }
 }
@@ -84,7 +84,7 @@ impl<V: SimVec, E: ParticleEvents> EmitterCore<V, E> {
             size: sizes.map_or(buffer.start_sizes()[i], |lane| lane[i]),
             rotation: rotations.map_or(buffer.start_rotations()[i], |lane| lane[i]),
             angular_velocity: spins.map_or(V::Spin::default(), |lane| lane[i]),
-            custom_data: custom_data.map_or(Vec4::ZERO, |lane| lane[i]),
+            custom_data: custom_data.map_or(Vector4::ZERO, |lane| lane[i]),
         })
     }
 

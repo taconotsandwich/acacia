@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex};
 
-use acacia_core::{AssetId, Color};
+use acacia_core::{AssetId, Color, SettingOverride, SettingValue, Vector4};
 use acacia_ecs::{Children, Parent, Transform3D, World, WorldTransform3D};
 use acacia_loader::AssetServer;
 use tracing_subscriber::Layer;
@@ -9,7 +9,6 @@ use tracing_subscriber::layer::SubscriberExt;
 use super::*;
 use crate::engine::{install_zones, prepare_zones, query_zones_3d};
 use crate::{ZoneDimension, ZoneErrorCode, ZoneQuery, ZoneQueryBuffer};
-use acacia_core::{SettingOverride, SettingValue};
 
 #[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.zone.tests.AudioMix", resolve_mode = Normalized)]
@@ -151,7 +150,9 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
     world.add_component(
         child,
         Zone3D {
-            shape: ZoneShape3D::Box { size: Vec3::splat(2.0) },
+            shape: ZoneShape3D::Box {
+                size: Vector3::splat(2.0),
+            },
             profile: handle.clone(),
             ..Zone3D::default()
         },
@@ -182,7 +183,7 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
     world
         .get_component_mut::<Transform3D>(parent)
         .unwrap()
-        .set_local_position(Vec3::new(100.0, 0.0, 0.0));
+        .set_local_position(Vector3::new(100.0, 0.0, 0.0));
     world.propagate_transforms_3d();
     prepare_zones(&mut world);
     let snap2 = crate::engine::snapshot_3d(&world);
@@ -496,9 +497,9 @@ fn normalized_resolution_priority_coverage_eligibility_step_and_linear_color() {
     assert_eq!(q2.resolve(&mix2, AudioMix::default(), None).unwrap().bus.value, 42);
 
     let r_tint = q2.resolve(&mix2, AudioMix::default(), None).unwrap().tint.value;
-    let expected = Color::from_linear(glam::Vec4::new(0.5, 0.5, 0.5, 0.5));
-    assert!((r_tint.r - expected.r).abs() < 1e-6);
-    assert!((r_tint.a - 0.5).abs() < 1e-6);
+    let expected = Color::from_linear(Vector4::new(0.5, 0.5, 0.5, 0.5));
+    assert!((r_tint.r() - expected.r()).abs() < 1e-6);
+    assert!((r_tint.a() - 0.5).abs() < 1e-6);
 }
 
 #[test]

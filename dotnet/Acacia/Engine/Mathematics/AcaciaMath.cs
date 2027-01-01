@@ -18,7 +18,6 @@ public static class AcaciaMath
     public static float Lerp(float a, float b, float t) => a + (b - a) * MathF.Max(0f, MathF.Min(1f, t));
 
     /// <summary>Linear interpolation between a and b, unclamped.</summary>
-    [NoRustTwin("Rust uses glam's FloatExt::lerp, which is unclamped.")]
     public static float LerpUnclamped(float a, float b, float t) => a + (b - a) * t;
 
     /// <summary>Inverse linear interpolation: returns how far value is between a and b.</summary>
@@ -72,7 +71,6 @@ public static class AcaciaMath
     }
 
     /// <summary>Move value toward target by at most maxDelta per call.</summary>
-    [NoRustTwin("Rust uses glam's FloatExt::move_towards.")]
     public static float MoveTowards(float current, float target, float maxDelta)
     {
         if (MathF.Abs(target - current) <= maxDelta)
@@ -97,7 +95,6 @@ public static class AcaciaMath
     public static float LerpAngle(float a, float b, float t) => a + DeltaAngle(a, b) * MathF.Max(0f, MathF.Min(1f, t));
 
     /// <summary>Float modulo that always returns a positive result.</summary>
-    [NoRustTwin("Rust uses f32::rem_euclid.")]
     public static float Repeat(float t, float length) => t - MathF.Floor(t / length) * length;
 
     /// <summary>Triangle wave: bounces between 0 and length.</summary>

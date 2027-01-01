@@ -10,6 +10,7 @@ use acacia_audio_mixer::components::AudioSource3D;
 use acacia_audio_mixer::components::AudioSourceSettings;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 use acacia_core::AssetId;
+use acacia_core::engine::ToScript;
 use acacia_loader::Handle;
 
 fn setup(capacity: usize) -> (App, crossbeam_channel::Receiver<AudioCommand>) {
@@ -67,8 +68,8 @@ fn ambisonic_source_starts_with_its_world_pose_before_spatial_updates() {
             app.world.add_component(
                 entity,
                 acacia_ecs::Transform3D::identity()
-                    .with_local_position(position)
-                    .with_local_rotation(rotation)
+                    .with_local_position(position.to_script())
+                    .with_local_rotation(rotation.to_script())
                     .to_world(),
             );
         } else {
@@ -76,7 +77,7 @@ fn ambisonic_source_starts_with_its_world_pose_before_spatial_updates() {
             app.world.add_component(
                 entity,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(position.truncate())
+                    .with_local_position(position.truncate().to_script())
                     .with_local_rotation(0.5)
                     .to_world(),
             );
@@ -89,7 +90,7 @@ fn ambisonic_source_starts_with_its_world_pose_before_spatial_updates() {
         let spatial = start.spatial.unwrap();
         assert_eq!(spatial.position, position);
         let forward = rotation * if dimension == 3 { glam::Vec3::Z } else { glam::Vec3::Y };
-        assert!(spatial.cone.unwrap().forward.abs_diff_eq(forward, 1e-6));
+        assert!(spatial.cone.unwrap().forward.to_glam().abs_diff_eq(forward, 1e-6));
     }
 }
 

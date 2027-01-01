@@ -1,6 +1,7 @@
 //! Rest-pose and runtime bone/slot/vertex evaluation for [`super::Skeleton2D`].
 
-use acacia_core::{Color, NodePose2D};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Color, NodePose2D, Vector2};
 #[cfg(feature = "render")]
 use acacia_ecs::{Transform2D, WorldTransform2D, decompose_affine_2d};
 use glam::{Affine2, Mat2, Vec2};
@@ -30,7 +31,7 @@ pub fn compute_bone_world_affine(
         return Affine2::from_mat2_translation(flip_mat * local_affine.matrix2, flip * local_affine.translation);
     };
 
-    let world_translation = parent_affine.transform_point2(local.trs.position);
+    let world_translation = parent_affine.transform_point2(local.trs.position.to_glam());
     match inherit {
         BoneInheritMode::Normal => {
             Affine2::from_mat2_translation(parent_affine.matrix2 * local_affine.matrix2, world_translation)
@@ -95,11 +96,11 @@ pub fn compute_bone_world_affine(
 
 /// Multiplies a slot's runtime [`Color`] by an attachment's authored [`Color`].
 pub fn effective_slot_color(slot_color: Color, attachment_color: Color) -> Color {
-    Color::new(
-        slot_color.r * attachment_color.r,
-        slot_color.g * attachment_color.g,
-        slot_color.b * attachment_color.b,
-        slot_color.a * attachment_color.a,
+    acacia_core::engine::color(
+        slot_color.r() * attachment_color.r(),
+        slot_color.g() * attachment_color.g(),
+        slot_color.b() * attachment_color.b(),
+        slot_color.a() * attachment_color.a(),
     )
 }
 
@@ -595,7 +596,10 @@ impl SkeletonPose2D {
         size: Vec2,
     ) -> Option<[Vec2; 4]> {
         let bone_affine = self.bone_world_affine(slot_bone)?;
-        let region_affine = bone_affine * NodePose2D::new(offset, rotation, scale).to_affine();
+        let region_affine = bone_affine
+            * NodePose2D::new(offset.to_script(), rotation, scale.to_script())
+                .to_matrix()
+                .to_glam();
         let half = size * 0.5;
         Some([
             region_affine.transform_point2(Vec2::new(-half.x, -half.y)),
@@ -608,7 +612,7 @@ impl SkeletonPose2D {
     /// Evaluates a [`PointAttachment2D`] on `slot_bone` into `(skeleton_position, skeleton_rotation_rad)`.
     pub fn compute_point_pose(&self, slot_bone: u16, point: PointAttachment2D) -> Option<(Vec2, f32)> {
         let bone_affine = self.bone_world_affine(slot_bone)?;
-        let position = bone_affine.transform_point2(point.position);
+        let position = bone_affine.transform_point2(point.position.to_glam());
         let dir = bone_affine.matrix2 * Vec2::from_angle(point.rotation);
         let rotation = if dir.length_squared() > AXIS_EPSILON_SQ {
             dir.to_angle()
@@ -643,7 +647,7 @@ impl SkeletonPose2D {
                 out.clear();
                 out.reserve(points.len());
                 for (i, &p) in points.iter().enumerate() {
-                    let local = p + offsets.map_or(Vec2::ZERO, |o| o[i]);
+                    let local = p.to_glam() + offsets.map_or(Vector2::ZERO, |o| o[i].to_script()).to_glam();
                     out.push(bone_affine.transform_point2(local));
                 }
                 true
@@ -671,7 +675,7 @@ impl SkeletonPose2D {
                             out.clear();
                             return false;
                         };
-                        let local = bind + offsets.map_or(Vec2::ZERO, |o| o[cursor]);
+                        let local = bind.to_glam() + offsets.map_or(Vector2::ZERO, |o| o[cursor].to_script()).to_glam();
                         acc += bone_affine.transform_point2(local) * inf.weight;
                         cursor += 1;
                     }
@@ -686,14 +690,14 @@ impl SkeletonPose2D {
     /// [`WorldTransform2D`].
     #[cfg(feature = "render")]
     pub fn bone_world_affine_in_entity(&self, bone_index: u16, entity_world: &WorldTransform2D) -> Option<Affine2> {
-        Some(entity_world.affine() * self.bone_world_affine(bone_index)?)
+        Some(entity_world.to_matrix().to_glam() * self.bone_world_affine(bone_index)?)
     }
 
     /// Composes `bone_index`'s skeleton-space [`Affine2`] with an entity's
     /// local [`Transform2D`].
     #[cfg(feature = "render")]
     pub fn bone_world_affine_from_local(&self, bone_index: u16, entity_local: &Transform2D) -> Option<Affine2> {
-        Some(entity_local.affine() * self.bone_world_affine(bone_index)?)
+        Some(entity_local.to_matrix().to_glam() * self.bone_world_affine(bone_index)?)
     }
 
     /// Decomposes `bone_index`'s world transform under `entity_world` into a
@@ -703,6 +707,6 @@ impl SkeletonPose2D {
         let combined = self.bone_world_affine_in_entity(bone_index, entity_world)?;
         let flip_y = (entity_world.scale().y < 0.0) != self.flip_y;
         let (scale, rotation, position) = decompose_affine_2d(combined, flip_y);
-        Some(NodePose2D::new(position, rotation, scale))
+        Some(NodePose2D::new(position.to_script(), rotation, scale.to_script()))
     }
 }

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToScript;
 use acacia_navigation::agent_type::NavAgentTypeId;
 
 /// Equivalence test 1: same-cluster query on a baked quad. Hierarchical A*
@@ -52,12 +53,12 @@ fn three_cluster_chain_matches_flat_a_star() {
     // Start and goal must round-trip through find_nearest_poly without
     // significant displacement.
     assert!(
-        waypoints[0].distance(start) < 0.1,
+        waypoints[0].distance(start.to_script()) < 0.1,
         "first waypoint {:?} too far from start {start:?}",
         waypoints[0]
     );
     assert!(
-        waypoints.last().unwrap().distance(goal) < 0.1,
+        waypoints.last().unwrap().distance(goal.to_script()) < 0.1,
         "last waypoint {:?} too far from goal {goal:?}",
         waypoints.last().unwrap()
     );

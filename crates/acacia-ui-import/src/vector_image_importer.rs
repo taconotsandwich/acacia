@@ -16,7 +16,7 @@ use std::collections::BTreeSet;
 use std::fs;
 
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult, Importer, ImporterMetadata};
-use acacia_core::{Asset, Color};
+use acacia_core::Asset;
 use acacia_ui_core::{UI_VECTOR_IMAGE_SCHEMA_VERSION, UIVectorImage, UIVectorShape};
 use usvg::tiny_skia_path::{self, PathSegment, PathStroker};
 
@@ -164,7 +164,7 @@ impl Outlines {
         self.shapes.push(UIVectorShape {
             path: path_data(&outline),
             even_odd,
-            color: Color::new(
+            color: acacia_core::engine::color(
                 f32::from(color.red) / 255.0,
                 f32::from(color.green) / 255.0,
                 f32::from(color.blue) / 255.0,

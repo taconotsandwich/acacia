@@ -1,13 +1,13 @@
+use acacia_core::engine::ToGlam;
 use std::any::Any;
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Quaternion, Vector3};
 use acacia_ecs::WorldTransform3D;
 use acacia_physics3d::queries::PhysicsQueryFilter3D;
 use acacia_physics3d::{
     Collider3D, ColliderShape3D, CollisionEvent3D, ForceEntry3D, Joint3D, PhysicsBackend3D, PhysicsHit3D,
     PhysicsLiveEntities, PhysicsOverlap3D, PhysicsSettings3D, Rigidbody3D, TriggerEvent3D,
 };
-use glam::{Quat, Vec3};
 
 /// Level ground at height `left` where world x is below `split_x` and at
 /// `right` elsewhere; `None` is a hole. Foot placement of an upright character
@@ -21,18 +21,21 @@ pub(super) struct StepGround {
 impl PhysicsBackend3D for StepGround {
     fn raycast(
         &self,
-        origin: Vec3,
-        direction: Vec3,
+        origin: Vector3,
+        direction: Vector3,
         max_distance: f32,
         _: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
-        assert!(direction.abs_diff_eq(Vec3::NEG_Y, 1e-6), "{direction}");
+        assert!(
+            direction.to_glam().abs_diff_eq((-Vector3::UNIT_Y).to_glam(), 1e-6),
+            "{direction}"
+        );
         let height = if origin.x < self.split_x { self.left } else { self.right }?;
         let distance = (height - origin.y) / direction.y;
         (0.0..=max_distance).contains(&distance).then(|| PhysicsHit3D {
             entity: Entity::new(1, 1),
             point: origin + direction * distance,
-            normal: Vec3::Y,
+            normal: Vector3::UNIT_Y,
             distance,
         })
     }
@@ -60,7 +63,7 @@ impl PhysicsBackend3D for StepGround {
         unreachable!()
     }
 
-    fn sync_child_collider(&mut self, _: Entity, _: Entity, _: &Collider3D, _: Option<Vec3>) {
+    fn sync_child_collider(&mut self, _: Entity, _: Entity, _: &Collider3D, _: Option<Vector3>) {
         unreachable!()
     }
 
@@ -104,19 +107,19 @@ impl PhysicsBackend3D for StepGround {
         unreachable!()
     }
 
-    fn linear_velocity(&self, _: Entity) -> Option<Vec3> {
+    fn linear_velocity(&self, _: Entity) -> Option<Vector3> {
         unreachable!()
     }
 
-    fn angular_velocity(&self, _: Entity) -> Option<Vec3> {
+    fn angular_velocity(&self, _: Entity) -> Option<Vector3> {
         unreachable!()
     }
 
-    fn set_linear_velocity(&mut self, _: Entity, _: Vec3) {
+    fn set_linear_velocity(&mut self, _: Entity, _: Vector3) {
         unreachable!()
     }
 
-    fn set_angular_velocity(&mut self, _: Entity, _: Vec3) {
+    fn set_angular_velocity(&mut self, _: Entity, _: Vector3) {
         unreachable!()
     }
 
@@ -136,19 +139,19 @@ impl PhysicsBackend3D for StepGround {
         unreachable!()
     }
 
-    fn center_of_mass(&self, _: Entity) -> Option<Vec3> {
+    fn center_of_mass(&self, _: Entity) -> Option<Vector3> {
         unreachable!()
     }
 
-    fn move_position(&mut self, _: Entity, _: Vec3) {
+    fn move_position(&mut self, _: Entity, _: Vector3) {
         unreachable!()
     }
 
-    fn move_rotation(&mut self, _: Entity, _: Quat) {
+    fn move_rotation(&mut self, _: Entity, _: Quaternion) {
         unreachable!()
     }
 
-    fn body_pose(&self, _: Entity) -> Option<(Vec3, Quat)> {
+    fn body_pose(&self, _: Entity) -> Option<(Vector3, Quaternion)> {
         unreachable!()
     }
 
@@ -188,39 +191,53 @@ impl PhysicsBackend3D for StepGround {
         unreachable!()
     }
 
-    fn raycast_all(&self, _: Vec3, _: Vec3, _: f32, _: PhysicsQueryFilter3D) -> Vec<PhysicsHit3D> {
+    fn raycast_all(&self, _: Vector3, _: Vector3, _: f32, _: PhysicsQueryFilter3D) -> Vec<PhysicsHit3D> {
         unreachable!()
     }
 
     fn shape_cast(
         &self,
         _: &ColliderShape3D,
-        _: Vec3,
-        _: Quat,
-        _: Vec3,
+        _: Vector3,
+        _: Quaternion,
+        _: Vector3,
         _: f32,
         _: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
         unreachable!()
     }
 
-    fn depenetration(&self, _: &ColliderShape3D, _: Vec3, _: Quat, _: f32, _: PhysicsQueryFilter3D) -> Vec3 {
+    fn depenetration(
+        &self,
+        _: &ColliderShape3D,
+        _: Vector3,
+        _: Quaternion,
+        _: f32,
+        _: PhysicsQueryFilter3D,
+    ) -> Vector3 {
         unreachable!()
     }
 
-    fn overlap_sphere(&self, _: Vec3, _: f32, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
+    fn overlap_sphere(&self, _: Vector3, _: f32, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
         unreachable!()
     }
 
-    fn overlap_box(&self, _: Vec3, _: Vec3, _: Quat, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
+    fn overlap_box(&self, _: Vector3, _: Vector3, _: Quaternion, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
         unreachable!()
     }
 
-    fn overlap_capsule(&self, _: Vec3, _: f32, _: f32, _: Quat, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
+    fn overlap_capsule(
+        &self,
+        _: Vector3,
+        _: f32,
+        _: f32,
+        _: Quaternion,
+        _: PhysicsQueryFilter3D,
+    ) -> Vec<PhysicsOverlap3D> {
         unreachable!()
     }
 
-    fn point_inside(&self, _: Vec3, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
+    fn point_inside(&self, _: Vector3, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
         unreachable!()
     }
 }

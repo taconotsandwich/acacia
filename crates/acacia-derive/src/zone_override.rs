@@ -104,9 +104,9 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
             }
             "u32" => "U32",
             "f32" => "F32",
-            "Vec2" => "Vec2",
-            "Vec3" => "Vec3",
-            "Vec4" => "Vec4",
+            "Vector2" => "Vec2",
+            "Vector3" => "Vec3",
+            "Vector4" => "Vec4",
             "Color" => "Color",
             "String" => "NameReference",
             "AssetId" => "AssetReference",

@@ -2,6 +2,7 @@
 //! and encoded to `TileData2D` asset bytes, edited with `Tilemap2D`'s cell
 //! rules.
 
+use acacia_core::Vector2Int;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_tilemap::TileData2D;
 use acacia_tilemap::engine::tilemap2d::{tile_data_2d_from_bytes, tile_data_2d_to_bytes};
@@ -101,10 +102,10 @@ fn ffi_tile_data_edits_encode_to_the_bytes_the_loader_reads() {
     let decoded = tile_data_2d_from_bytes(&bytes).expect("the codec writes TileData2D bytes");
     assert_eq!(
         decoded.cell_bounds(),
-        RectInt::new(IVec2::new(-1, -1), IVec2::new(4, 3))
+        RectInt::new(Vector2Int::new(-1, -1), Vector2Int::new(4, 3))
     );
-    assert_eq!(decoded.get_tile(IVec2::new(2, -1)), TileCell2D::new(7));
-    assert_eq!(decoded.get_tile(IVec2::new(-1, 1)), TileCell2D::new(0));
+    assert_eq!(decoded.get_tile(Vector2Int::new(2, -1)), TileCell2D::new(7));
+    assert_eq!(decoded.get_tile(Vector2Int::new(-1, 1)), TileCell2D::new(0));
 
     let copy = decode(&bytes);
     assert_ne!(copy, 0);
@@ -128,7 +129,7 @@ fn ffi_tile_data_edits_encode_to_the_bytes_the_loader_reads() {
 #[test]
 fn ffi_tile_data_keeps_the_flips_of_untouched_cells() {
     let original = TileData2D::new(
-        RectInt::new(IVec2::ZERO, IVec2::new(2, 1)),
+        RectInt::new(Vector2Int::ZERO, Vector2Int::new(2, 1)),
         vec![TileCell2D::transformed(3, true, false, true), TileCell2D::EMPTY],
     )
     .unwrap();
@@ -139,10 +140,10 @@ fn ffi_tile_data_keeps_the_flips_of_untouched_cells() {
 
     let round = tile_data_2d_from_bytes(&encode(data)).unwrap();
     assert_eq!(
-        round.get_tile(IVec2::ZERO),
+        round.get_tile(Vector2Int::ZERO),
         TileCell2D::transformed(3, true, false, true)
     );
-    assert_eq!(round.get_tile(IVec2::new(1, 0)), TileCell2D::new(4));
+    assert_eq!(round.get_tile(Vector2Int::new(1, 0)), TileCell2D::new(4));
 
     acacia_tilemap2d_tile_data_dispose(data);
 }

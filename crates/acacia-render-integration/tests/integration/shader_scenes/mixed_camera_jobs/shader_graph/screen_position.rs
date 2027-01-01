@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector4;
 use acacia_graph::{EdgeId, GraphDocument, GraphEdge, GraphEndpoint, GraphNode, descriptor};
 use acacia_render::CameraViewport;
 use acacia_render3d::Camera3D;
@@ -119,7 +120,7 @@ fn screen_position_is_normalized_y_down_in_each_camera_viewport() {
                 for y in [top + height * 7 / 16, top + height * 9 / 16] {
                     let uv = [(x - left) as f32 + 0.5, (y - top) as f32 + 0.5];
                     let expected =
-                        Color::from_linear(glam::Vec4::new(uv[0] / width as f32, uv[1] / height as f32, 0.0, 1.0));
+                        Color::from_linear(Vector4::new(uv[0] / width as f32, uv[1] / height as f32, 0.0, 1.0));
                     let material = UnlitMaterial::default().with_base_color(expected);
                     let reference = capture(&gpu, material, None, viewport, orthographic);
                     let want = at(&reference, x, y);

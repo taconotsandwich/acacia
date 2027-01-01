@@ -7,6 +7,10 @@ use std::fmt;
 use acacia_animation_core::{RagdollPhase, RagdollState};
 use acacia_api_desc as desc;
 use acacia_binary::Value;
+#[cfg(feature = "physics-2d")]
+use acacia_core::Vector2;
+#[cfg(feature = "physics-2d")]
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{Entity, NodePose2D};
 use acacia_ecs::Component;
 use acacia_node::node_component::field_error;
@@ -533,7 +537,11 @@ impl RagdollMapping2D {
                 return Err(RagdollError2D::InvalidTransform("body offset"));
             }
             let angle = affine_rotation_2d(local_affine)?;
-            offsets.push(NodePose2D::new(local_affine.translation, angle, Vec2::ONE));
+            offsets.push(NodePose2D::new(
+                local_affine.translation.to_script(),
+                angle,
+                Vector2::ONE,
+            ));
         }
         Ok(offsets)
     }
@@ -571,7 +579,7 @@ impl RagdollMapping2D {
                 .bone_world_affine(bone_idx)
                 .ok_or(RagdollError2D::InvalidTransform("bone world"))?;
             let body_from_bone = self.body_from_bone[row];
-            let world_affine = controller_world * bone_skel * body_from_bone.to_affine();
+            let world_affine = controller_world * bone_skel * body_from_bone.to_matrix().to_glam();
             if !world_affine.is_finite() {
                 return Err(RagdollError2D::InvalidTransform("body target"));
             }
@@ -635,7 +643,7 @@ pub(crate) fn blend_physics_pose_2d_into(
             return Err(RagdollError2D::InvalidTransform("simulated body pose"));
         }
         let body_world = Affine2::from_angle_translation(angle, pos);
-        let bone_world = body_world * target.body_from_bone.to_affine().inverse();
+        let bone_world = body_world * target.body_from_bone.to_matrix().to_glam().inverse();
         let bone_skel = controller_inv * bone_world;
         if !bone_skel.is_finite() {
             return Err(RagdollError2D::InvalidTransform("simulated bone pose"));
@@ -673,7 +681,7 @@ pub(crate) fn blend_physics_pose_2d_into(
             let delta_rot = Vec2::from_angle(sim_rot - anim_local.trs.rotation).to_angle();
             BonePose2D::new(
                 NodePose2D::new(
-                    anim_local.trs.position.lerp(sim_pos, weight),
+                    anim_local.trs.position.lerp(sim_pos.to_script(), weight),
                     anim_local.trs.rotation + delta_rot * weight,
                     anim_local.trs.scale,
                 ),

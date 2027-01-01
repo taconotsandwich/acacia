@@ -1,7 +1,6 @@
 //! Where particles spawn and which way they head.
 
-use acacia_core::AssetId;
-use glam::{Vec2, Vec3};
+use acacia_core::{AssetId, Vector2, Vector3};
 use serde::{Deserialize, Serialize};
 
 /// A reference to a mesh asset, stored as its id.
@@ -73,7 +72,7 @@ pub enum EmitterShapeDesc {
     /// An axis-aligned box, heading out of a random face.
     Box {
         /// Half the box extents along each axis.
-        half_extents: Vec3,
+        half_extents: Vector3,
     },
     /// The surface of a mesh (area-weighted), heading along the surface
     /// normal. 3D only; spawns like `Point` until the mesh has loaded.
@@ -94,7 +93,7 @@ pub enum EmitterShapeDesc {
     /// An axis-aligned rectangle, heading out of a random side. 2D only.
     Rectangle {
         /// Half the rectangle extents along each axis.
-        half_extents: Vec2,
+        half_extents: Vector2,
     },
 }
 
@@ -141,8 +140,8 @@ fn full_arc() -> f32 {
     std::f32::consts::TAU
 }
 
-fn unit_scale() -> Vec3 {
-    Vec3::ONE
+fn unit_scale() -> Vector3 {
+    Vector3::ONE
 }
 
 /// Placement and direction adjustments applied on top of the shape.
@@ -162,12 +161,12 @@ pub struct ShapeOptions {
     #[serde(default = "full_arc")]
     pub arc: f32,
     /// Shape offset from the emitter origin.
-    pub offset: Vec3,
+    pub offset: Vector3,
     /// Shape rotation as Euler `X`, `Y`, `Z` angles in radians.
-    pub rotation: Vec3,
+    pub rotation: Vector3,
     /// Shape scale per axis.
     #[serde(default = "unit_scale")]
-    pub scale: Vec3,
+    pub scale: Vector3,
     /// Blend in `[0, 1]` from the shape's direction toward a random one.
     pub randomize_direction: f32,
     /// Blend in `[0, 1]` from the shape's direction toward straight out from
@@ -180,8 +179,8 @@ impl Default for ShapeOptions {
         Self {
             emit_from: EmitFrom::Volume,
             arc: full_arc(),
-            offset: Vec3::ZERO,
-            rotation: Vec3::ZERO,
+            offset: Vector3::ZERO,
+            rotation: Vector3::ZERO,
             scale: unit_scale(),
             randomize_direction: 0.0,
             spherize_direction: 0.0,

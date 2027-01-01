@@ -1,6 +1,6 @@
 use std::f32::consts::TAU;
 
-use glam::{Vec2, Vec3};
+use glam::Vec2;
 
 use super::*;
 use crate::fft::Complex;
@@ -41,9 +41,9 @@ fn single_wave(patch_size: f32, u: usize, amplitude: f32) -> SurfaceWaves {
 fn a_calm_surface_rests_flat_at_its_height() {
     let waves = SurfaceWaves::new(&WaveSpectrum::new(0.0, Vec2::X, 1.0), 1.0, 4);
     for position in [Vec2::ZERO, Vec2::new(31.0, -7.5), Vec2::new(-1.0e5, 2.0e4)] {
-        let sample = waves.sample(12.0, position);
+        let sample = waves.sample(12.0, position.to_script());
         assert_eq!(sample.height, 12.0);
-        assert_eq!(sample.normal, Vec3::Y);
+        assert_eq!(sample.normal, Vector3::UNIT_Y);
         assert!(sample.error_bound < 1.0e-3, "{}", sample.error_bound);
     }
 }
@@ -59,7 +59,7 @@ fn the_sample_finds_the_water_the_waves_carry_over_a_point() {
         let carried_to = rest + Vec2::new(offset.x, offset.z);
         moved = moved.max(offset.x.abs().max(offset.z.abs()));
 
-        let sample = waves.sample(-3.0, carried_to);
+        let sample = waves.sample(-3.0, carried_to.to_script());
         let expected = -3.0 + offset.y;
         assert!(
             (sample.height - expected).abs() < 2.0e-3,
@@ -85,7 +85,7 @@ fn the_bound_covers_the_drawn_surface() {
     for z in 0..side {
         for x in 0..side {
             let position = Vec2::new(x as f32 * 6.1 - 90.0, z as f32 * 5.3 + 40.0);
-            let sample = waves.sample(2.0, position);
+            let sample = waves.sample(2.0, position.to_script());
             let miss = (sample.height - drawn_height(&drawn, 2.0, position)).abs();
             worst = worst.max(miss / sample.error_bound);
             if miss <= sample.error_bound {
@@ -115,7 +115,10 @@ fn the_same_seed_and_time_give_the_same_sample_and_time_moves_it() {
     first.advance_to(3.25);
     second.advance_to(3.25);
     let position = Vec2::new(17.0, -42.0);
-    let (a, b) = (first.sample(0.0, position), second.sample(0.0, position));
+    let (a, b) = (
+        first.sample(0.0, position.to_script()),
+        second.sample(0.0, position.to_script()),
+    );
     assert_eq!(a.height.to_bits(), b.height.to_bits());
     assert_eq!(
         a.normal.to_array().map(f32::to_bits),
@@ -125,7 +128,7 @@ fn the_same_seed_and_time_give_the_same_sample_and_time_moves_it() {
 
     second.advance_to(4.25);
     assert_eq!(second.time(), 4.25);
-    assert_ne!(second.sample(0.0, position).height, a.height);
+    assert_ne!(second.sample(0.0, position.to_script()).height, a.height);
 }
 
 #[test]
@@ -137,7 +140,7 @@ fn the_normal_leans_away_from_the_rising_surface() {
     // to within the chord of its cell.
     for cell in [1, 3, 6, 10] {
         let x = (cell as f32 + 0.5) * patch_size / 16.0;
-        let normal = waves.sample(0.0, Vec2::new(x, 4.0)).normal;
+        let normal = waves.sample(0.0, Vector2::new(x, 4.0)).normal;
         let rise = -amplitude * k * (k * x).sin();
         let leaned = -normal.x / normal.y;
         assert!((normal.length() - 1.0).abs() < 1.0e-5);
@@ -165,7 +168,7 @@ fn error_bound_adds_inversion_miss_times_surface_slope() {
     };
 
     let position = Vec2::new(6.8, 4.0);
-    let sample = waves.sample(0.0, position);
+    let sample = waves.sample(0.0, position.to_script());
     assert!(sample.normal.y >= 0.5 && sample.normal.y < 0.99, "{}", sample.normal);
     let rest = waves.rest_position(position);
     let offset = waves.frame.displacement(rest);

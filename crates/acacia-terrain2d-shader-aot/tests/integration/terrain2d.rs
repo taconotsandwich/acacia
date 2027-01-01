@@ -1,8 +1,8 @@
-use acacia_core::Rect;
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Rect, Vector2};
 use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution};
-use acacia_core::AssetId;
 use acacia_ecs::WorldTransform2D;
 use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo};
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
@@ -98,7 +98,7 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
     ));
     let mut edge = acacia_render2d::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(8.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(8.0)),
         Vec2::splat(0.5),
         1.0,
     );
@@ -133,7 +133,7 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
         Vec2::new(-16.0, 16.0),
     ]
     .map(|position| acacia_spline::SplinePoint2D {
-        position,
+        position: position.to_script(),
         ..acacia_spline::SplinePoint2D::default()
     });
     terrain
@@ -150,7 +150,11 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
     app.world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_scale(if reflected { Vec2::new(-1.0, 1.0) } else { Vec2::ONE })
+            .with_local_scale(if reflected {
+                Vector2::new(-1.0, 1.0)
+            } else {
+                Vector2::ONE
+            })
             .to_world(),
     );
     let camera = app.world.spawn();

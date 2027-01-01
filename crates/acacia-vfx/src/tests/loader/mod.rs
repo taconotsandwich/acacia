@@ -1,9 +1,8 @@
 use super::*;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Vector3};
 
 use crate::effect::{CURRENT_SCHEMA, EmitterShapeDesc, ModifierDesc, RenderMode, SubEmitterEventDesc};
 use crate::value::ParticleValue;
-use glam::Vec3;
 
 fn bake(source: &str) -> Vec<u8> {
     let value = toml::from_str::<acacia_binary::Value>(source).expect("particle fixture parses");
@@ -57,7 +56,7 @@ acceleration = [0.0, -9.81, 0.0]
     assert!(matches!(
         &effect.modifiers[0],
         ModifierDesc::Gravity(gravity)
-            if gravity.acceleration == ParticleValue::Constant(Vec3::new(0.0, -9.81, 0.0))
+            if gravity.acceleration == ParticleValue::Constant(Vector3::new(0.0, -9.81, 0.0))
     ));
     // No texture referenced -> no dependencies recorded.
     assert!(ctx.dependencies.is_empty());

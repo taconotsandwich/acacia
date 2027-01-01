@@ -90,7 +90,7 @@ fn all_kinds_schema() -> SettingSchema {
             SettingField::new(
                 "wind_2d".into(),
                 SettingValueKind::Vec2,
-                SettingValue::Vec2(glam::Vec2::new(1.0, 0.0)),
+                SettingValue::Vec2(acacia_core::Vector2::new(1.0, 0.0)),
                 SettingBlend::Lerp,
                 "Wind 2D".into(),
                 "m/s".into(),
@@ -104,7 +104,7 @@ fn all_kinds_schema() -> SettingSchema {
             SettingField::new(
                 "gravity".into(),
                 SettingValueKind::Vec3,
-                SettingValue::Vec3(glam::Vec3::new(0.0, -9.8, 0.0)),
+                SettingValue::Vec3(acacia_core::Vector3::new(0.0, -9.8, 0.0)),
                 SettingBlend::Lerp,
                 "Gravity".into(),
                 "m/s^2".into(),
@@ -118,7 +118,7 @@ fn all_kinds_schema() -> SettingSchema {
             SettingField::new(
                 "vignette".into(),
                 SettingValueKind::Vec4,
-                SettingValue::Vec4(glam::Vec4::new(0.5, 0.5, 0.25, 1.0)),
+                SettingValue::Vec4(acacia_core::Vector4::new(0.5, 0.5, 0.25, 1.0)),
                 SettingBlend::Lerp,
                 "Vignette".into(),
                 String::new(),

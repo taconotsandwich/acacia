@@ -9,13 +9,13 @@
 /// hit counter records how many times the simulate step queried this provider,
 /// which is what proves events and response share a single query.
 struct PlaneProvider {
-    normal: Vec3,
+    normal: Vector3,
     queries: std::cell::Cell<u32>,
     expect_layers: u32,
 }
 
 impl PlaneProvider {
-    fn new(normal: Vec3) -> Self {
+    fn new(normal: Vector3) -> Self {
         Self {
             normal,
             queries: std::cell::Cell::new(0),
@@ -23,7 +23,7 @@ impl PlaneProvider {
         }
     }
 
-    fn with_layers(normal: Vec3, expect_layers: u32) -> Self {
+    fn with_layers(normal: Vector3, expect_layers: u32) -> Self {
         Self {
             normal,
             queries: std::cell::Cell::new(0),
@@ -37,7 +37,7 @@ impl PlaneProvider {
 }
 
 impl CollisionProvider for PlaneProvider {
-    fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<CollisionHit> {
+    fn raycast(&self, prev: Vector3, curr: Vector3, layers: u32) -> Option<CollisionHit> {
         self.queries.set(self.queries.get() + 1);
         assert_eq!(layers, self.expect_layers, "raycast ran under the wrong mask");
         let before = prev.dot(self.normal);
@@ -72,13 +72,13 @@ fn colliding_effect(speed: f32, mut collision: CollisionConfig) -> ParticleEffec
 }
 
 /// Step a fresh emitter at `+Y` once for a second, aimed along `aim`.
-fn launch(effect: &ParticleEffect, provider: &dyn CollisionProvider, aim: Vec3) -> TestCpuSystem {
+fn launch(effect: &ParticleEffect, provider: &dyn CollisionProvider, aim: Vector3) -> TestCpuSystem {
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
     emitter.set_max_particles(100);
-    let mut env = Env::at(Vec3::new(0.0, 1.0, 0.0));
+    let mut env = Env::at(Vector3::new(0.0, 1.0, 0.0));
     env.transform = EmitterTransform::new(
         env.transform.position,
-        Quat::from_rotation_arc(Vec3::Y, aim.normalize()),
+        glam::Quat::from_rotation_arc(glam::Vec3::Y, aim.normalize().to_glam()).to_script(),
     );
     env.collision = Some(provider);
     step_env(&mut emitter, effect, 1.0, env);
@@ -89,7 +89,7 @@ fn launch(effect: &ParticleEffect, provider: &dyn CollisionProvider, aim: Vec3) 
 /// step it far enough to cross the `y = 0` plane. Returns the emitter after
 /// the step.
 fn drop_onto_plane(effect: &ParticleEffect, provider: &dyn CollisionProvider) -> TestCpuSystem {
-    launch(effect, provider, Vec3::NEG_Y)
+    launch(effect, provider, -Vector3::UNIT_Y)
 }
 
 #[test]
@@ -104,13 +104,13 @@ fn elastic_bounce_preserves_speed_and_flips_the_normal_component() {
             ..Default::default()
         },
     );
-    let provider = PlaneProvider::new(Vec3::Y);
+    let provider = PlaneProvider::new(Vector3::UNIT_Y);
     let emitter = drop_onto_plane(&effect, &provider);
 
     assert_eq!(emitter.particle_count(), 1);
     let velocity = emitter.particle_buffer().velocities()[0];
     assert!(
-        (velocity - Vec3::new(0.0, 2.0, 0.0)).length() < 1e-5,
+        (velocity - Vector3::new(0.0, 2.0, 0.0)).length() < 1e-5,
         "velocity = {velocity}"
     );
 }
@@ -127,9 +127,9 @@ fn zero_bounce_cancels_the_normal_component_and_keeps_the_slide() {
             ..Default::default()
         },
     );
-    let provider = PlaneProvider::new(Vec3::Y);
+    let provider = PlaneProvider::new(Vector3::UNIT_Y);
     // Aim down and to the right: the +X half must survive the contact.
-    let emitter = launch(&effect, &provider, Vec3::new(1.0, -1.0, 0.0));
+    let emitter = launch(&effect, &provider, Vector3::new(1.0, -1.0, 0.0));
 
     let velocity = emitter.particle_buffer().velocities()[0];
     assert!(velocity.y.abs() < 1e-5, "normal component survived: {velocity}");
@@ -156,11 +156,11 @@ fn dampen_removes_a_fraction_of_the_contact_speed() {
         },
     );
 
-    let elastic_speed = drop_onto_plane(&elastic, &PlaneProvider::new(Vec3::Y))
+    let elastic_speed = drop_onto_plane(&elastic, &PlaneProvider::new(Vector3::UNIT_Y))
         .particle_buffer()
         .velocities()[0]
         .length();
-    let damped_speed = drop_onto_plane(&damped, &PlaneProvider::new(Vec3::Y))
+    let damped_speed = drop_onto_plane(&damped, &PlaneProvider::new(Vector3::UNIT_Y))
         .particle_buffer()
         .velocities()[0]
         .length();
@@ -181,7 +181,7 @@ fn full_dampen_stops_the_particle_at_the_contact() {
             ..Default::default()
         },
     );
-    let emitter = drop_onto_plane(&effect, &PlaneProvider::new(Vec3::Y));
+    let emitter = drop_onto_plane(&effect, &PlaneProvider::new(Vector3::UNIT_Y));
     let velocity = emitter.particle_buffer().velocities()[0];
     assert!(velocity.length() < 1e-5, "velocity = {velocity}");
 }
@@ -197,7 +197,7 @@ fn a_bounced_particle_ends_the_step_outside_the_surface() {
             ..Default::default()
         },
     );
-    let emitter = drop_onto_plane(&effect, &PlaneProvider::new(Vec3::Y));
+    let emitter = drop_onto_plane(&effect, &PlaneProvider::new(Vector3::UNIT_Y));
     let position = emitter.particle_buffer().positions()[0];
     assert!(
         position.y > 0.0,
@@ -220,7 +220,7 @@ fn response_runs_without_collision_events_enabled() {
     );
     assert!(!effect.events.collision);
 
-    let provider = PlaneProvider::new(Vec3::Y);
+    let provider = PlaneProvider::new(Vector3::UNIT_Y);
     let emitter = drop_onto_plane(&effect, &provider);
 
     assert!(provider.queries() > 0, "response did not run the swept query");
@@ -237,13 +237,13 @@ fn events_without_response_leave_the_particle_untouched() {
     effect.events.collision = true;
     assert!(!effect.collision.response);
 
-    let provider = PlaneProvider::new(Vec3::Y);
+    let provider = PlaneProvider::new(Vector3::UNIT_Y);
     let emitter = drop_onto_plane(&effect, &provider);
 
     assert_eq!(emitter.core().collision_events.len(), 1);
     let velocity = emitter.particle_buffer().velocities()[0];
     let position = emitter.particle_buffer().positions()[0];
-    assert!((velocity - Vec3::new(0.0, -2.0, 0.0)).length() < 1e-5);
+    assert!((velocity - Vector3::new(0.0, -2.0, 0.0)).length() < 1e-5);
     // Started at y = 1, fell 2 units in the 1 s step, straight through.
     assert!((position.y + 1.0).abs() < 1e-5, "position = {position}");
 }
@@ -260,7 +260,7 @@ fn response_and_events_share_one_query_per_particle() {
     effect.events.collision = true;
     effect.emission.bursts = vec![Burst::once(0.0, 7)];
 
-    let provider = PlaneProvider::new(Vec3::Y);
+    let provider = PlaneProvider::new(Vector3::UNIT_Y);
     let emitter = drop_onto_plane(&effect, &provider);
 
     assert_eq!(emitter.particle_count(), 7);
@@ -283,7 +283,7 @@ fn the_response_query_runs_under_the_authored_layer_mask() {
         },
     );
     // The provider asserts the mask it is handed.
-    let provider = PlaneProvider::with_layers(Vec3::Y, 0x00C0FFEE);
+    let provider = PlaneProvider::with_layers(Vector3::UNIT_Y, 0x00C0FFEE);
     let emitter = drop_onto_plane(&effect, &provider);
     assert_eq!(provider.queries(), 1);
     assert!(emitter.particle_buffer().velocities()[0].y > 0.0);
@@ -301,7 +301,7 @@ fn lifetime_loss_retires_the_particle_on_contact() {
             ..Default::default()
         },
     );
-    let emitter = drop_onto_plane(&effect, &PlaneProvider::new(Vec3::Y));
+    let emitter = drop_onto_plane(&effect, &PlaneProvider::new(Vector3::UNIT_Y));
     assert_eq!(emitter.particle_count(), 0);
 
     // Half a lifetime leaves it alive, but half as old again.
@@ -313,7 +313,7 @@ fn lifetime_loss_retires_the_particle_on_contact() {
             ..Default::default()
         },
     );
-    let emitter = drop_onto_plane(&half, &PlaneProvider::new(Vec3::Y));
+    let emitter = drop_onto_plane(&half, &PlaneProvider::new(Vector3::UNIT_Y));
     assert_eq!(emitter.particle_count(), 1);
     // age = 1 s stepped + 0.5 * 10 s lifetime lost.
     assert!(
@@ -334,13 +334,13 @@ fn a_missed_segment_leaves_the_particle_alone() {
             ..Default::default()
         },
     );
-    let provider = PlaneProvider::new(Vec3::Y);
+    let provider = PlaneProvider::new(Vector3::UNIT_Y);
     let emitter = drop_onto_plane(&effect, &provider);
 
     assert_eq!(provider.queries(), 1);
     let velocity = emitter.particle_buffer().velocities()[0];
     let position = emitter.particle_buffer().positions()[0];
-    assert!((velocity - Vec3::new(0.0, -0.5, 0.0)).length() < 1e-5);
+    assert!((velocity - Vector3::new(0.0, -0.5, 0.0)).length() < 1e-5);
     assert!((position.y - 0.5).abs() < 1e-5, "position = {position}");
 }
 
@@ -358,7 +358,7 @@ fn a_ribbon_records_the_bounced_position() {
     );
     effect.render.mode = RenderMode::Trail;
 
-    let emitter = drop_onto_plane(&effect, &PlaneProvider::new(Vec3::Y));
+    let emitter = drop_onto_plane(&effect, &PlaneProvider::new(Vector3::UNIT_Y));
     let trails = emitter.particle_buffer().trails().expect("trail enabled");
     assert!(
         trails[0][0].y > 0.0,
@@ -380,11 +380,11 @@ fn the_response_applies_to_two_dimensional_emitters() {
         },
     );
     effect.shape = EmitterShapeDesc::Edge { length: 0.0 };
-    let provider = PlaneProvider::new(Vec3::Y);
+    let provider = PlaneProvider::new(Vector3::UNIT_Y);
     let mut emitter = TestCpuSystem2D::from_ref(AssetRef::new(AssetId::new()));
     emitter.set_max_particles(100);
     // Turn the edge's +Y launch half a turn, straight down.
-    let mut env = Env::at(Vec2::new(0.0, 1.0));
+    let mut env = Env::at(Vector2::new(0.0, 1.0));
     env.transform = EmitterTransform::new(env.transform.position, std::f32::consts::PI);
     env.collision = Some(&provider);
     step_env(&mut emitter, &effect, 1.0, env);
@@ -393,7 +393,7 @@ fn the_response_applies_to_two_dimensional_emitters() {
     let velocity = emitter.particle_buffer().velocities()[0];
     let position = emitter.particle_buffer().positions()[0];
     assert!(
-        (velocity - Vec2::new(0.0, 2.0)).length() < 1e-5,
+        (velocity - Vector2::new(0.0, 2.0)).length() < 1e-5,
         "velocity = {velocity}"
     );
     assert!(position.y > 0.0, "position = {position}");

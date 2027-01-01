@@ -1,3 +1,4 @@
+use acacia_core::Vector2;
 use acacia_ecs::Transform2D;
 use acacia_ffi_abi::Out;
 use acacia_navigation_ffi::query::{
@@ -6,15 +7,14 @@ use acacia_navigation_ffi::query::{
 };
 use acacia_navigation2d::NavMeshAgent2D;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
-use glam::Vec2;
 
 const MISSING_AGENT: &str = "entity has no NavMeshAgent2D";
 
-pub(crate) fn vec2_from_ffi(v: FfiVec2) -> Vec2 {
-    Vec2::new(v.x, v.y)
+pub(crate) fn vec2_from_ffi(v: FfiVec2) -> Vector2 {
+    Vector2::new(v.x, v.y)
 }
 
-pub(crate) fn vec2_to_ffi(v: Vec2) -> FfiVec2 {
+pub(crate) fn vec2_to_ffi(v: Vector2) -> FfiVec2 {
     FfiVec2 { x: v.x, y: v.y }
 }
 

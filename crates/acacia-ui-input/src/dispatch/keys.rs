@@ -247,7 +247,7 @@ pub(super) fn context_menu(
         .and_then(|rect| {
             window_position_from_canvas(
                 state,
-                [rect.x + rect.width * 0.5, rect.y + rect.height * 0.5],
+                [rect.x() + rect.width() * 0.5, rect.y() + rect.height() * 0.5],
                 &frame_context.window_sizes,
                 frame_context.authoring_preview.as_ref(),
                 runtime_viewport,

@@ -15,9 +15,8 @@ use core::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 use std::thread_local;
 
-use acacia_core::{NodePose2D, NodePose3D};
+use acacia_core::{NodePose2D, NodePose3D, Quaternion, Vector2, Vector3};
 use acacia_ecs::{Children, Entity, Parent, World, WorldAccess};
-use glam::{Quat, Vec2, Vec3};
 
 use super::*;
 use crate::{ctx::ScriptCtx, ctx::ScriptSeams};
@@ -323,7 +322,11 @@ fn teleport_3d_reaches_the_installed_seam() {
     let _ = drain_sink();
     let _ = script_commands::take_commands();
     SINK_DEFERRED.with(|deferred| deferred.set(true));
-    let pose = NodePose3D::new(Vec3::new(1.0, 2.0, 3.0), Quat::from_rotation_z(0.25), Vec3::splat(2.0));
+    let pose = NodePose3D::new(
+        Vector3::new(1.0, 2.0, 3.0),
+        Quaternion::create_from_axis_angle(Vector3::UNIT_Z, 0.25),
+        Vector3::splat(2.0),
+    );
 
     let seams = ScriptSeams::default().with_commands(sink_seam());
     let result = {
@@ -342,7 +345,7 @@ fn teleport_2d_reaches_the_installed_seam() {
     let _ = drain_sink();
     let _ = script_commands::take_commands();
     SINK_DEFERRED.with(|deferred| deferred.set(true));
-    let pose = NodePose2D::new(Vec2::new(1.0, 2.0), 0.75, Vec2::new(2.0, 3.0));
+    let pose = NodePose2D::new(Vector2::new(1.0, 2.0), 0.75, Vector2::new(2.0, 3.0));
 
     let seams = ScriptSeams::default().with_commands(sink_seam());
     let result = {
@@ -364,7 +367,7 @@ fn teleport_2d_requires_a_deferred_scope() {
     let seams = ScriptSeams::default().with_commands(sink_seam());
     let result = catch_unwind(AssertUnwindSafe(|| {
         let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
-        let _ = ctx.teleport_2d(target, Vec2::ZERO, 0.0, Vec2::ONE);
+        let _ = ctx.teleport_2d(target, Vector2::ZERO, 0.0, Vector2::ONE);
     }));
 
     SINK_DEFERRED.with(|deferred| deferred.set(true));
@@ -378,12 +381,12 @@ fn the_local_teleport_2d_queues_the_teleport_packet() {
     let (world, _prototype, target, caller) = world_with_nodes();
     let _ = script_commands::take_commands();
     script_commands::enter_deferred();
-    let position = Vec2::new(4.0, 5.0);
+    let position = Vector2::new(4.0, 5.0);
 
     let seams = ScriptSeams::default();
     let result = {
         let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
-        ctx.teleport_2d(target, position, 1.25, Vec2::splat(3.0))
+        ctx.teleport_2d(target, position, 1.25, Vector2::splat(3.0))
     };
 
     let commands = script_commands::take_commands();
@@ -396,7 +399,7 @@ fn the_local_teleport_2d_queues_the_teleport_packet() {
             if entity == target
                 && transform.local_position() == position
                 && transform.local_rotation() == 1.25
-                && transform.local_scale() == Vec2::splat(3.0)
+                && transform.local_scale() == Vector2::splat(3.0)
     ));
 }
 
@@ -410,7 +413,7 @@ fn teleport_3d_requires_a_deferred_scope() {
     let seams = ScriptSeams::default().with_commands(sink_seam());
     let result = catch_unwind(AssertUnwindSafe(|| {
         let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
-        let _ = ctx.teleport_3d(target, Vec3::ZERO, Quat::IDENTITY, Vec3::ONE);
+        let _ = ctx.teleport_3d(target, Vector3::ZERO, Quaternion::IDENTITY, Vector3::ONE);
     }));
 
     SINK_DEFERRED.with(|deferred| deferred.set(true));
@@ -426,12 +429,12 @@ fn the_local_teleport_queues_the_teleport_packet() {
     let (world, _prototype, target, caller) = world_with_nodes();
     let _ = script_commands::take_commands();
     script_commands::enter_deferred();
-    let position = Vec3::new(4.0, 5.0, 6.0);
+    let position = Vector3::new(4.0, 5.0, 6.0);
 
     let seams = ScriptSeams::default();
     let result = {
         let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
-        ctx.teleport_3d(target, position, Quat::IDENTITY, Vec3::splat(3.0))
+        ctx.teleport_3d(target, position, Quaternion::IDENTITY, Vector3::splat(3.0))
     };
 
     let commands = script_commands::take_commands();
@@ -441,7 +444,9 @@ fn the_local_teleport_queues_the_teleport_packet() {
     assert!(matches!(
         commands[0],
         CoreCommand::TeleportTransform { entity, transform }
-            if entity == target && transform.local_position() == position && transform.local_scale() == Vec3::splat(3.0)
+            if entity == target
+                && transform.local_position() == position
+                && transform.local_scale() == Vector3::splat(3.0)
     ));
 }
 

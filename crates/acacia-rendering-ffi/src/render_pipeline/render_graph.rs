@@ -352,10 +352,7 @@ unsafe fn parse_optional_mat4(ptr: *const f32, param_name: &str) -> Result<Optio
 }
 
 fn validate_color_arg(r: f32, g: f32, b: f32, a: f32) -> Result<Color, StatusCode> {
-    if !r.is_finite() || !g.is_finite() || !b.is_finite() || !a.is_finite() {
-        return Err(record_graph_error(RenderGraphError::InvalidColor));
-    }
-    Ok(Color::new(r, g, b, a))
+    Color::try_new(r, g, b, a).ok_or_else(|| record_graph_error(RenderGraphError::InvalidColor))
 }
 
 fn validate_param_name(name: &str) -> Result<(), StatusCode> {
@@ -595,7 +592,10 @@ pub unsafe extern "C" fn acacia_render_graph_create_texture(
         };
         let clear_color = match parse_bool_u8(has_clear_color, "has_clear_color") {
             Ok(false) => None,
-            Ok(true) => Some(Color::new(clear_r, clear_g, clear_b, clear_a)),
+            Ok(true) => match validate_color_arg(clear_r, clear_g, clear_b, clear_a) {
+                Ok(color) => Some(color),
+                Err(status) => return status,
+            },
             Err(status) => return status,
         };
         let desc = GraphTextureDesc::new(name, format)

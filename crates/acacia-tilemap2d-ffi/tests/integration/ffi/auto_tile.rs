@@ -1,4 +1,4 @@
-use acacia_core::{AssetId, Color, Rect, RectInt};
+use acacia_core::{AssetId, Color, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ffi_abi::Out;
 use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
@@ -18,7 +18,7 @@ use acacia_tilemap2d_ffi::{
     acacia_tilemap2d_set_auto_tile, acacia_tilemap2d_set_auto_tile_seed, acacia_tilemap2d_set_auto_tiles,
     acacia_tilemap2d_set_tile,
 };
-use glam::{IVec2, UVec2, Vec2};
+use glam::UVec2;
 
 use super::{cell_at, reset_dispatch_state, setup_world, spawn_tilemap, spawn_tilemap_in, tile_at, tinted_cell_at};
 
@@ -26,7 +26,7 @@ fn wall_def(sides: [Option<u8>; 4]) -> TileDef2D {
     let mut peering = [None; 8];
     peering[..4].copy_from_slice(&sides);
     TileDef2D {
-        sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+        sprite_rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
         anchor: None,
         collision: None,
         navigation: None,
@@ -68,7 +68,7 @@ fn wall_tileset_handle() -> (Handle<Tileset2D>, std::sync::Arc<Tileset2D>) {
         wall_def([None, None, None, None]),
         wall_def([Some(0), None, None, None]),
         wall_def([Some(0), None, Some(0), None]),
-        TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0))),
+        TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0))),
     ];
     let sets = vec![AutoTileSet {
         name: "Walls".into(),
@@ -149,7 +149,7 @@ fn auto_tile_immediate_paint_batch_erase_matches_rust_api_and_preserves_tint() {
         let mut rust_map = Tilemap2D::with_tiles(
             tileset_handle,
             Handle::new(AssetId::new()),
-            RectInt::new(IVec2::ZERO, IVec2::new(4, 2)),
+            RectInt::new(Vector2Int::ZERO, Vector2Int::new(4, 2)),
             acacia_app::SortLayer::new(0),
             acacia_app::SortOrder::new(0),
             vec![TileCell2D::EMPTY; 8],
@@ -160,9 +160,9 @@ fn auto_tile_immediate_paint_batch_erase_matches_rust_api_and_preserves_tint() {
         assert_eq!(acacia_tilemap2d_set_tile(entity, 1, 0, 0, 0, 7), StatusCode::Ok);
         assert_eq!(acacia_tilemap2d_set_tile(entity, 3, 0, 3, 0, 0), StatusCode::Ok);
         rust_map
-            .set_tile(IVec2::new(1, 0), TileCell2D::new(0).with_tint(7))
+            .set_tile(Vector2Int::new(1, 0), TileCell2D::new(0).with_tint(7))
             .unwrap();
-        rust_map.set_tile(IVec2::new(3, 0), TileCell2D::new(3)).unwrap();
+        rust_map.set_tile(Vector2Int::new(3, 0), TileCell2D::new(3)).unwrap();
 
         let mut err = Slot::new(0xFFu8);
         assert_eq!(
@@ -170,7 +170,7 @@ fn auto_tile_immediate_paint_batch_erase_matches_rust_api_and_preserves_tint() {
             StatusCode::Ok
         );
         assert_eq!(err.get(), AutoTileFfiError::None as u8);
-        rust_map.set_auto_tile(IVec2::new(0, 0), 0, 0, &tileset).unwrap();
+        rust_map.set_auto_tile(Vector2Int::new(0, 0), 0, 0, &tileset).unwrap();
 
         // Batch paint (2, 0) and (1, 0) -> 3-cell horizontal wall; tint on (1, 0) stays 7.
         let batch = [2i32, 0, 1, 0];
@@ -179,7 +179,7 @@ fn auto_tile_immediate_paint_batch_erase_matches_rust_api_and_preserves_tint() {
         let status = unsafe { acacia_tilemap2d_set_auto_tiles(entity, batch.as_ptr(), 2, 0, 0, err.out()) };
         assert_eq!((status, err.get()), (StatusCode::Ok, AutoTileFfiError::None as u8));
         rust_map
-            .set_auto_tiles(&[IVec2::new(2, 0), IVec2::new(1, 0)], 0, 0, &tileset)
+            .set_auto_tiles(&[Vector2Int::new(2, 0), Vector2Int::new(1, 0)], 0, 0, &tileset)
             .unwrap();
 
         assert_eq!(
@@ -195,7 +195,11 @@ fn auto_tile_immediate_paint_batch_erase_matches_rust_api_and_preserves_tint() {
         let status = unsafe { acacia_tilemap2d_erase_auto_tiles(entity, erase_batch.as_ptr(), 3, 0, err.out()) };
         assert_eq!((status, err.get()), (StatusCode::Ok, AutoTileFfiError::None as u8));
         rust_map
-            .erase_auto_tiles(&[IVec2::new(1, 0), IVec2::new(3, 0), IVec2::new(0, 1)], 0, &tileset)
+            .erase_auto_tiles(
+                &[Vector2Int::new(1, 0), Vector2Int::new(3, 0), Vector2Int::new(0, 1)],
+                0,
+                &tileset,
+            )
             .unwrap();
 
         assert_eq!(tile_at(entity, 3, 0), 3, "non-set tile must remain untouched");
@@ -215,7 +219,10 @@ fn auto_tile_immediate_paint_batch_erase_matches_rust_api_and_preserves_tint() {
             let live = w.get_component::<Tilemap2D>(e).unwrap();
             for y in 0..2 {
                 for x in 0..4 {
-                    assert_eq!(live.get_tile(IVec2::new(x, y)), rust_map.get_tile(IVec2::new(x, y)));
+                    assert_eq!(
+                        live.get_tile(Vector2Int::new(x, y)),
+                        rust_map.get_tile(Vector2Int::new(x, y))
+                    );
                 }
             }
         });
@@ -230,7 +237,7 @@ fn auto_tile_error_codes_distinguish_set_terrain_no_tile_overflow_and_unloaded()
         let (tileset, _) = wall_tileset_handle();
         let entity = spawn_tilemap_in(
             tileset,
-            RectInt::new(IVec2::ZERO, IVec2::new(2, 2)),
+            RectInt::new(Vector2Int::ZERO, Vector2Int::new(2, 2)),
             vec![TileCell2D::EMPTY; 4],
         );
 
@@ -339,7 +346,7 @@ fn auto_tile_deferred_get_tile_sees_solved_cells_and_two_scripts_reconcile_on_fl
         // Live world is untouched until flush.
         scope.with_mut(|w| {
             assert_eq!(
-                w.get_component::<Tilemap2D>(e).unwrap().get_tile(IVec2::ZERO),
+                w.get_component::<Tilemap2D>(e).unwrap().get_tile(Vector2Int::ZERO),
                 TileCell2D::EMPTY
             );
         });

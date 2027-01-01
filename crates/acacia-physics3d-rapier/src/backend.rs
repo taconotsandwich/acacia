@@ -5,11 +5,10 @@ mod events;
 mod physics_backend;
 mod query;
 
-use acacia_core::{Entity, PhysicsEventPhase};
+use acacia_core::{Entity, PhysicsEventPhase, Vector3};
 use acacia_physics_core::PhysicsLiveEntities;
 use acacia_physics_rapier::dim3::RapierCore;
 use acacia_physics3d::{CollisionEvent3D, TriggerEvent3D};
-use glam::Vec3;
 use rapier3d::prelude::*;
 use smallvec::SmallVec;
 
@@ -87,8 +86,8 @@ impl RapierBackend3D {
                     PhysicsEventPhase::Exit,
                     SmallVec::new(),
                     0.0,
-                    Vec3::ZERO,
-                    Vec3::ZERO,
+                    Vector3::ZERO,
+                    Vector3::ZERO,
                 ));
             },
             |entity_a, entity_b| {

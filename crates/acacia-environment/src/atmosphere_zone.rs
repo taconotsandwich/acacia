@@ -1,4 +1,5 @@
-use acacia_core::SettingOverride;
+use acacia_core::{SettingOverride, Vector3};
+#[cfg(feature = "runtime-render")]
 use glam::Vec3;
 
 use crate::Atmosphere;
@@ -30,23 +31,23 @@ pub struct AtmosphereOverride {
         units = "1/km",
         range = acacia_core::SettingRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
     )]
-    pub rayleigh: SettingOverride<Vec3>,
+    pub rayleigh: SettingOverride<Vector3>,
     #[zone_field(
         blend = Lerp,
         units = "1/km",
         range = acacia_core::SettingRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
     )]
-    pub mie: SettingOverride<Vec3>,
+    pub mie: SettingOverride<Vector3>,
     #[zone_field(
         blend = Lerp,
         units = "1/km",
         range = acacia_core::SettingRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
     )]
-    pub ozone: SettingOverride<Vec3>,
+    pub ozone: SettingOverride<Vector3>,
     #[zone_field(blend = Lerp, range = acacia_core::SettingRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) })]
     pub haze: SettingOverride<f32>,
     #[zone_field(blend = Lerp, range = acacia_core::SettingRange { min: Some(0.0), max: Some(1.0) })]
-    pub ground_albedo: SettingOverride<Vec3>,
+    pub ground_albedo: SettingOverride<Vector3>,
 }
 
 impl AtmosphereOverride {
@@ -59,11 +60,11 @@ impl AtmosphereOverride {
         sea_level: f32,
         planet_radius: f32,
         thickness: f32,
-        rayleigh: Vec3,
-        mie: Vec3,
-        ozone: Vec3,
+        rayleigh: Vector3,
+        mie: Vector3,
+        ozone: Vector3,
         haze: f32,
-        ground_albedo: Vec3,
+        ground_albedo: Vector3,
     ) -> Self {
         Self {
             enabled: SettingOverride::inherit(enabled),

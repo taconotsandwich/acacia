@@ -1,8 +1,6 @@
 use alloc::collections::VecDeque;
 use alloc::format;
 use alloc::vec::Vec;
-#[cfg(all(feature = "managed", feature = "dimension-2d"))]
-use glam::Vec2;
 
 #[cfg(feature = "managed")]
 use acacia_core::__private::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
@@ -259,16 +257,16 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                 if world.is_alive(entity)
                     && let Some(mut lt) = world.get_component_mut::<acacia_ecs::transform3d::Transform3D>(entity)
                 {
-                    lt.set_local_position(glam::Vec3::new(position[0], position[1], position[2]));
+                    lt.set_local_position(acacia_core::Vector3::new(position[0], position[1], position[2]));
                 }
             }
             #[cfg(all(feature = "managed", feature = "dimension-2d"))]
             CoreCommand::SetTransform2D { entity, transform } => {
                 if world.is_alive(entity) {
                     let lt = acacia_ecs::transform2d::Transform2D::identity()
-                        .with_local_position(Vec2::new(transform.position.x, transform.position.y))
+                        .with_local_position(acacia_core::Vector2::new(transform.position.x, transform.position.y))
                         .with_local_rotation(transform.rotation)
-                        .with_local_scale(Vec2::new(transform.scale.x, transform.scale.y));
+                        .with_local_scale(acacia_core::Vector2::new(transform.scale.x, transform.scale.y));
                     if let Some(mut existing) = world.get_component_mut::<acacia_ecs::transform2d::Transform2D>(entity)
                     {
                         *existing = lt;
@@ -316,7 +314,7 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                 if world.is_alive(entity)
                     && let Some(mut lt) = world.get_component_mut::<acacia_ecs::transform2d::Transform2D>(entity)
                 {
-                    lt.set_local_position(Vec2::new(position[0], position[1]));
+                    lt.set_local_position(acacia_core::Vector2::new(position[0], position[1]));
                 }
             }
             #[cfg(all(feature = "managed", feature = "dimension-2d"))]

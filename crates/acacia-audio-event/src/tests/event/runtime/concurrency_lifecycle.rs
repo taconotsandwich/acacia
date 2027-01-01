@@ -6,6 +6,7 @@ use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
 use acacia_audio_mixer::event::concurrency::AudioConcurrencySettings;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
+use acacia_core::engine::ToScript;
 
 #[test]
 fn cooldown_history_is_bounded_and_expired_owners_free_capacity() {
@@ -170,7 +171,7 @@ fn a_nested_child_uses_inherited_position_for_its_initial_admission() {
         .unwrap();
     let current = create(&mut h, "current", &["shared"]);
     h.events
-        .set_placement(current, AudioPlacement::At3D(glam::Vec3::X * 10.0))
+        .set_placement(current, AudioPlacement::At3D((glam::Vec3::X * 10.0).to_script()))
         .unwrap();
     start(&mut h, current);
     let handle = Handle::new(AssetId::new());
@@ -189,7 +190,7 @@ fn a_nested_child_uses_inherited_position_for_its_initial_admission() {
     };
     let parent = h.events.create(Arc::new(parent)).unwrap();
     h.events
-        .set_placement(parent, AudioPlacement::At3D(glam::Vec3::X * 20.0))
+        .set_placement(parent, AudioPlacement::At3D((glam::Vec3::X * 20.0).to_script()))
         .unwrap();
     start(&mut h, parent);
     h.tick();

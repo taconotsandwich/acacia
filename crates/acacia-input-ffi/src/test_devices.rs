@@ -81,9 +81,9 @@ impl TestEvent {
         let values = [
             self.button.map(InputValue::Button),
             self.axis.map(InputValue::Axis),
-            self.vector2.map(InputValue::Vector2),
-            self.vector3.map(InputValue::Vector3),
-            self.quaternion.map(InputValue::Quaternion),
+            self.vector2.map(|value| InputValue::Vector2(value.into())),
+            self.vector3.map(|value| InputValue::Vector3(value.into())),
+            self.quaternion.map(|value| InputValue::Quaternion(value.into())),
         ];
         let mut values = values.into_iter().flatten();
         let value = values.next()?;

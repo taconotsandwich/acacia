@@ -4,18 +4,17 @@
 //! shared target hides, the cost of reaching one entity per tween.
 #![cfg(feature = "dimension-3d")]
 use acacia_benchmark_support::{ThreadCountingAllocator, counting_alloc::measure_memory_operations};
-use acacia_core::Entity;
+use acacia_core::{Entity, Quaternion, Vector3};
 use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::engine::WorldTween;
 use acacia_tween::*;
-use glam::{Quat, Vec3};
 use std::{hint::black_box, time::Instant};
 
 #[global_allocator]
 static ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
 
 const FRAME: f64 = 1.0 / 60.0;
-const END: Vec3 = Vec3::new(0., 0., 10.);
+const END: Vector3 = Vector3::new(0., 0., 10.);
 const LONG: f64 = 100.;
 const SHORT: f64 = 0.0001;
 const WARM_TICKS: usize = 10;
@@ -60,7 +59,7 @@ fn position(target: Entity, duration: f64) -> TweenClip {
 fn rotation(target: Entity, duration: f64) -> TweenClip {
     TweenClip::to(
         TweenTarget::local_rotation_3d(target).unwrap(),
-        Quat::from_rotation_z(10f32.to_radians()),
+        Quaternion::create_from_axis_angle(Vector3::UNIT_Z, 10f32.to_radians()),
         duration,
         coexisting(),
     )
@@ -84,8 +83,8 @@ fn all_params(world: &mut World, target: Entity) -> TweenHandle {
     WorldTween::from_to(
         world,
         TweenTarget::local_position_3d(target).unwrap(),
-        Vec3::ZERO,
-        Vec3::ONE,
+        Vector3::ZERO,
+        Vector3::ONE,
         SHORT,
         TweenSettings {
             ease: Ease::InOutBounce,
@@ -131,14 +130,14 @@ fn one_shot_sequence(world: &mut World, target: Entity) -> TweenHandle {
         .unwrap()
         .join(
             TweenTarget::local_scale_3d(target).unwrap(),
-            Vec3::ZERO,
+            Vector3::ZERO,
             LONG,
             coexisting(),
         )
         .unwrap()
         .join(
             TweenTarget::local_rotation_3d(target).unwrap(),
-            Quat::from_rotation_z(10f32.to_radians()),
+            Quaternion::create_from_axis_angle(Vector3::UNIT_Z, 10f32.to_radians()),
             LONG,
             coexisting(),
         )
@@ -157,7 +156,7 @@ fn sequence(world: &mut World, target: Entity) -> TweenHandle {
             .join(
                 TweenClip::to(
                     TweenTarget::local_scale_3d(target).unwrap(),
-                    Vec3::ZERO,
+                    Vector3::ZERO,
                     LONG,
                     coexisting(),
                 )

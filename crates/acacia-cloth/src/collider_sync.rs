@@ -8,6 +8,7 @@
 //! contact stage where the body is now.
 
 use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::{Active, World, WorldTransform3D};
 use acacia_physics3d::{Collider3D, ColliderShape3D};
 use glam::{Affine3A, Vec3};
@@ -24,7 +25,11 @@ fn placement(world: &World, entity: Entity) -> Affine3A {
         .get_component::<WorldTransform3D>(entity)
         .map(|transform| *transform)
         .unwrap_or_else(WorldTransform3D::identity);
-    Affine3A::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position())
+    Affine3A::from_scale_rotation_translation(
+        transform.scale().to_glam(),
+        transform.rotation().to_glam(),
+        transform.position().to_glam(),
+    )
 }
 
 /// Carry a collider radius through a transform's scale.
@@ -70,14 +75,14 @@ fn place(world: &World, entity: Entity) -> Result<Placed, Skip> {
     let offset = collider.offset();
     match *collider.shape() {
         ColliderShape3D::Sphere { radius } => Ok(Placed::Sphere(SphereColliderDef {
-            center: placement.transform_point3(offset),
+            center: placement.transform_point3(offset.to_glam()),
             radius: scaled_radius(radius, &placement),
         })),
         ColliderShape3D::Capsule { half_height, radius } => {
             let half_axis = Vec3::Y * half_height;
             Ok(Placed::Capsule(CapsuleColliderDef {
-                start: placement.transform_point3(offset - half_axis),
-                end: placement.transform_point3(offset + half_axis),
+                start: placement.transform_point3(offset.to_glam() - half_axis),
+                end: placement.transform_point3(offset.to_glam() + half_axis),
                 radius: scaled_radius(radius, &placement),
             }))
         }

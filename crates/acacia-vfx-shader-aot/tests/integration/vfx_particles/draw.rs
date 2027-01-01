@@ -2,7 +2,8 @@
 
 use acacia_app::Time;
 use acacia_binary::binary_value::encode as encode_binary_value;
-use acacia_core::{Asset, AssetId, AssetRef};
+use acacia_core::engine::ToScript;
+use acacia_core::{Asset, AssetId, AssetRef, Vector3, Vector4};
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA;
@@ -12,7 +13,7 @@ use acacia_particles3d::{CpuParticleSystem3D, GpuParticleSystem3D, ParticleEmitP
 use acacia_vfx::{
     Curve, MeshRef, ParticleBackend, ParticleEffect, ParticleValue, RenderMode, SimulationSpace, SortMode,
 };
-use glam::{EulerRot, Quat, Vec3, Vec4};
+use glam::{EulerRot, Quat};
 
 use crate::vfx_fixture::{Pixel, bare_vfx_app, pixel, render};
 
@@ -171,10 +172,10 @@ fn a_gpu_emitter_draws_its_billboards_into_the_frame() {
         .emit_with(
             1,
             ParticleEmitParams3D::new()
-                .with_position(Vec3::new(0.0, 0.0, 5.0))
-                .with_velocity(Vec3::ZERO)
+                .with_position(Vector3::new(0.0, 0.0, 5.0))
+                .with_velocity(Vector3::ZERO)
                 .with_size(2.0)
-                .with_color(Vec4::ONE),
+                .with_color(Vector4::ONE),
         );
     for step in 0..3 {
         let pixels = step_draw(&mut app, &target, &gpu);
@@ -222,12 +223,12 @@ fn cpu_and_gpu_billboards_and_stretched_billboards_draw_the_same_pixels() {
                 backend,
                 1,
                 ParticleEmitParams3D::new()
-                    .with_position(Vec3::new(0.0, 0.0, 5.0))
-                    .with_velocity(Vec3::new(1.5, 0.5, 0.0))
+                    .with_position(Vector3::new(0.0, 0.0, 5.0))
+                    .with_velocity(Vector3::new(1.5, 0.5, 0.0))
                     .with_size(1.5)
-                    .with_rotation(Quat::from_euler(EulerRot::YXZ, 0.4, 0.5, -0.3))
-                    .with_angular_velocity(Vec3::new(0.5, 1.0, -0.75))
-                    .with_color(Vec4::new(0.2, 0.9, 0.4, 1.0)),
+                    .with_rotation(Quat::from_euler(EulerRot::YXZ, 0.4, 0.5, -0.3).to_script())
+                    .with_angular_velocity(Vector3::new(0.5, 1.0, -0.75))
+                    .with_color(Vector4::new(0.2, 0.9, 0.4, 1.0)),
             );
             let mut pixels = Vec::new();
             for _ in 0..3 {
@@ -264,12 +265,12 @@ fn cpu_and_gpu_meshes_draw_the_same_pixels() {
             backend,
             1,
             ParticleEmitParams3D::new()
-                .with_position(Vec3::new(0.0, 0.0, 5.0))
-                .with_velocity(Vec3::ZERO)
+                .with_position(Vector3::new(0.0, 0.0, 5.0))
+                .with_velocity(Vector3::ZERO)
                 .with_size(2.0)
-                .with_rotation(Quat::from_euler(EulerRot::YXZ, 0.6, -0.4, 0.25))
-                .with_angular_velocity(Vec3::new(-0.75, 0.5, 1.0))
-                .with_color(Vec4::new(0.3, 0.8, 1.0, 1.0)),
+                .with_rotation(Quat::from_euler(EulerRot::YXZ, 0.6, -0.4, 0.25).to_script())
+                .with_angular_velocity(Vector3::new(-0.75, 0.5, 1.0))
+                .with_color(Vector4::new(0.3, 0.8, 1.0, 1.0)),
         );
         let mut pixels = Vec::new();
         for _ in 0..3 {
@@ -308,10 +309,10 @@ fn cpu_and_gpu_trails_draw_the_same_pixels() {
             backend,
             1,
             ParticleEmitParams3D::new()
-                .with_position(Vec3::new(-1.5, -0.5, 5.0))
-                .with_velocity(Vec3::new(6.0, 2.0, 0.0))
+                .with_position(Vector3::new(-1.5, -0.5, 5.0))
+                .with_velocity(Vector3::new(6.0, 2.0, 0.0))
                 .with_size(1.2)
-                .with_color(Vec4::new(0.4, 1.0, 0.5, 1.0)),
+                .with_color(Vector4::new(0.4, 1.0, 0.5, 1.0)),
         );
         let mut pixels = Vec::new();
         for _ in 0..6 {
@@ -337,9 +338,9 @@ fn cpu_and_gpu_sorted_and_local_emitters_draw_the_same_pixels() {
     acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(10.0);
     acacia_vfx::engine::effect::render_mut(&mut effect).sort = SortMode::ByDistance;
     let transform = acacia_ecs::Transform3D::identity()
-        .with_local_position(Vec3::new(0.25, -0.25, 5.0))
-        .with_local_rotation(Quat::from_rotation_y(0.35))
-        .with_local_scale(Vec3::ONE)
+        .with_local_position(Vector3::new(0.25, -0.25, 5.0))
+        .with_local_rotation(Quat::from_rotation_y(0.35).to_script())
+        .with_local_scale(Vector3::ONE)
         .to_world();
 
     let render_backend = |backend| {
@@ -355,10 +356,10 @@ fn cpu_and_gpu_sorted_and_local_emitters_draw_the_same_pixels() {
             backend,
             1,
             ParticleEmitParams3D::new()
-                .with_position(Vec3::new(0.0, 0.0, 6.0))
-                .with_velocity(Vec3::ZERO)
+                .with_position(Vector3::new(0.0, 0.0, 6.0))
+                .with_velocity(Vector3::ZERO)
                 .with_size(2.5)
-                .with_color(Vec4::new(0.0, 1.0, 0.0, 1.0)),
+                .with_color(Vector4::new(0.0, 1.0, 0.0, 1.0)),
         );
         emit_particle(
             &mut app,
@@ -366,10 +367,10 @@ fn cpu_and_gpu_sorted_and_local_emitters_draw_the_same_pixels() {
             backend,
             1,
             ParticleEmitParams3D::new()
-                .with_position(Vec3::new(0.25, -0.25, 4.5))
-                .with_velocity(Vec3::ZERO)
+                .with_position(Vector3::new(0.25, -0.25, 4.5))
+                .with_velocity(Vector3::ZERO)
                 .with_size(1.6)
-                .with_color(Vec4::new(0.0, 0.3, 1.0, 1.0)),
+                .with_color(Vector4::new(0.0, 0.3, 1.0, 1.0)),
         );
         let mut pixels = Vec::new();
         for _ in 0..3 {

@@ -43,7 +43,7 @@ fn designer_element_canvas_rect(app: &App, designer_canvas: acacia_core::Entity,
         .find(|&entity| view.local_id(entity) == Some(id))
         .unwrap_or_else(|| panic!("missing element '{id}' in designer canvas"));
     let rect = doc.layout_rect(&app.world, idx).expect("element should be laid out");
-    [rect.x, rect.y, rect.width, rect.height]
+    [rect.x(), rect.y(), rect.width(), rect.height()]
 }
 
 fn host_element_window_rect(app: &App, host: acacia_core::Entity, name: &str) -> [f32; 4] {

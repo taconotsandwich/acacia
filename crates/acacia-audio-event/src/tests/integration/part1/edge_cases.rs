@@ -1,6 +1,7 @@
 use super::*;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
+use acacia_core::Vector3;
 
 #[test]
 fn stop_voice_applies_fade() {
@@ -93,10 +94,14 @@ fn bus_id_out_of_range_no_panic() {
     let listener = AudioListener::default();
     assert_eq!(
         listener.position,
-        Vec3::ZERO,
+        Vector3::ZERO,
         "default listener position must be at origin"
     );
-    assert_eq!(listener.velocity, Vec3::ZERO, "default listener velocity must be zero");
-    assert_eq!(listener.forward, Vec3::Z, "default listener forward must be +Z");
-    assert_eq!(listener.up, Vec3::Y, "default listener up must be +Y");
+    assert_eq!(
+        listener.velocity,
+        Vector3::ZERO,
+        "default listener velocity must be zero"
+    );
+    assert_eq!(listener.forward, Vector3::UNIT_Z, "default listener forward must be +Z");
+    assert_eq!(listener.up, Vector3::UNIT_Y, "default listener up must be +Y");
 }

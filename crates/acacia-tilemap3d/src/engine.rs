@@ -1,5 +1,7 @@
 //! Engine-internal helpers and validated check/apply hooks for `acacia-tilemap3d`.
 
+use acacia_core::Vector3Int;
+use acacia_core::engine::ToScript;
 use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_tilemap_core::engine::{Stagger, validate_runtime_auto_tiles};
 use acacia_tilemap_core::{AutoTileError, AutoTileSet, TilemapStaggerAxis, TilemapStaggerIndex};
@@ -45,7 +47,7 @@ pub fn tile_data_3d_chunk(data: &TileData3D, key: IVec3) -> Option<&Chunk3D> {
     data.chunk_by_key(key)
 }
 
-pub fn tile_data_3d_get_used_cells_by_tile(data: &TileData3D, tile_id: u32) -> impl Iterator<Item = IVec3> + '_ {
+pub fn tile_data_3d_get_used_cells_by_tile(data: &TileData3D, tile_id: u32) -> impl Iterator<Item = Vector3Int> + '_ {
     data.used_cells_by_tile(tile_id)
 }
 
@@ -116,24 +118,24 @@ pub fn stagger_3d_from_names(axis: &str, index: &str) -> Result<Stagger, String>
 }
 
 pub fn check_tilemap_3d_cell_size(_tilemap: &Tilemap3D, cell_size: Vec3) -> Result<Vec3, Tilemap3DSettingError> {
-    Tilemap3DSettingError::check_cell_size(cell_size)?;
+    Tilemap3DSettingError::check_cell_size(cell_size.to_script())?;
     Ok(cell_size)
 }
 
 pub fn apply_tilemap_3d_cell_size(tilemap: &mut Tilemap3D, cell_size: Vec3) {
     tilemap
-        .set_cell_size(cell_size)
+        .set_cell_size(cell_size.to_script())
         .expect("validated cell_size must apply");
 }
 
 pub fn check_tilemap_3d_tile_anchor(_tilemap: &Tilemap3D, tile_anchor: Vec3) -> Result<Vec3, Tilemap3DSettingError> {
-    Tilemap3DSettingError::check_tile_anchor(tile_anchor)?;
+    Tilemap3DSettingError::check_tile_anchor(tile_anchor.to_script())?;
     Ok(tile_anchor)
 }
 
 pub fn apply_tilemap_3d_tile_anchor(tilemap: &mut Tilemap3D, tile_anchor: Vec3) {
     tilemap
-        .set_tile_anchor(tile_anchor)
+        .set_tile_anchor(tile_anchor.to_script())
         .expect("validated tile_anchor must apply");
 }
 

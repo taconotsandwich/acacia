@@ -1,6 +1,8 @@
 //! Control-thread inspection of [`PreparedAudioReverbZones`] listener sends.
 
 use acacia_audio_core::AudioBusId;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_core::engine::ToGlam;
 
 use crate::AudioGeometryDimension;
 use crate::reverb_send::MAX_REVERB_BUSES;
@@ -92,7 +94,7 @@ impl PreparedAudioReverbZones {
                         evaluate_dimension_with(
                             &self.dim_2d,
                             &mut scratch,
-                            listener.position.truncate(),
+                            listener.position.to_glam().truncate(),
                             filter.layers,
                             listener_bit,
                             |geom, point| {
@@ -116,7 +118,7 @@ impl PreparedAudioReverbZones {
                             filter.layers,
                             listener_bit,
                             |geom, point| {
-                                let proj = geom.project(point);
+                                let proj = geom.project(point.to_glam());
                                 (proj.inside, proj.distance)
                             },
                             &mut levels,

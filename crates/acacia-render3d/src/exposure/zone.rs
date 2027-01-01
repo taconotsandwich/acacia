@@ -1,7 +1,7 @@
 //! The exposure a zone overrides for the 3D cameras it reaches.
 
-use acacia_core::Entity;
-use acacia_core::SettingOverride;
+use acacia_core::engine::ToGlam;
+use acacia_core::{Entity, SettingOverride};
 use acacia_ecs::{World, WorldTransform3D};
 use acacia_zone::engine::query_zones_3d;
 
@@ -79,7 +79,7 @@ pub fn camera_3d_zone_query(
     if let Some(anchor) = camera.zone_anchor {
         if let Some(anchor_tx) = world.query_one::<&WorldTransform3D, acacia_ecs::Active, ()>(anchor) {
             let pos = anchor_tx.get().position();
-            match query_zones_3d(world, pos, layers) {
+            match query_zones_3d(world, pos.to_glam(), layers) {
                 Ok(query) => return (Some(acacia_zone::ZoneQuery::Query3D(query)), Some(anchor)),
                 Err(err) => {
                     tracing::warn!(
@@ -102,9 +102,10 @@ pub fn camera_3d_zone_query(
         }
     }
     let camera_pos = camera_position.or_else(|| {
-        world
+        (world
             .query_one::<&WorldTransform3D, acacia_ecs::Active, ()>(entity)
-            .map(|tx| tx.get().position())
+            .map(|tx| tx.get().position()))
+        .to_glam()
     });
     let Some(pos) = camera_pos else {
         return (None, None);

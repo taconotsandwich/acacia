@@ -1,4 +1,5 @@
 use acacia_app::Time;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::World;
 use glam::Vec3;
 
@@ -28,7 +29,10 @@ impl GpuClouds {
         let lights = atmosphere_lights(world, pre_exposure).map(|light| {
             let transmission = atmosphere.map_or(Vec3::ONE, |atmosphere| {
                 let radius = atmosphere.planet_radius + (clouds.bottom_altitude + clouds.thickness * 0.5) * 0.001;
-                atmosphere.medium().transmittance_to_top(radius, light.direction().y)
+                atmosphere
+                    .medium()
+                    .transmittance_to_top(radius, light.direction().y)
+                    .to_glam()
             });
             GpuSkyLight::new(light.direction(), light.illuminance() * transmission)
         });

@@ -1,9 +1,9 @@
+use acacia_core::Vector3;
 use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::engine::WorldTween;
 use acacia_tween::{
     TweenClip, TweenClock, TweenCompleted, TweenCycleMode, TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
 };
-use glam::Vec3;
 mod advancement;
 
 fn make_world(capacity: u32) -> World {
@@ -28,20 +28,20 @@ fn mass_convergence_and_completion_events_cover_500_native_playbacks() {
         let entity = world.spawn();
         world.add_component(entity, Transform3D::identity());
         entities.push(entity);
-        WorldTween::position(&mut world, entity, Vec3::ONE, 1.0, TweenSettings::default()).unwrap();
+        WorldTween::position(&mut world, entity, Vector3::ONE, 1.0, TweenSettings::default()).unwrap();
     }
     tick(&mut world, 0.5);
     for &entity in &entities {
         assert_eq!(
             world.get_component::<Transform3D>(entity).unwrap().local_position(),
-            Vec3::splat(0.5)
+            Vector3::splat(0.5)
         );
     }
     tick(&mut world, 0.5);
     for &entity in &entities {
         assert_eq!(
             world.get_component::<Transform3D>(entity).unwrap().local_position(),
-            Vec3::ONE
+            Vector3::ONE
         );
     }
     assert_eq!(WorldTween::active_count(&world), 0);

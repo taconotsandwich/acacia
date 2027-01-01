@@ -21,4 +21,18 @@ public readonly record struct NodePose3D
 
     /// <summary>Identity world-space 3D pose.</summary>
     public static NodePose3D Identity => new(Vector3.Zero, Quaternion.Identity, Vector3.One);
+
+    /// <summary>The matrix of this pose: it scales first, then rotates, then moves.</summary>
+    public Matrix4x4 ToMatrix() =>
+        Matrix4x4.CreateScale(Scale) * Matrix4x4.CreateFromQuaternion(Rotation) * Matrix4x4.CreateTranslation(Position);
+
+    /// <summary>
+    /// The pose of <paramref name="matrix"/>, or <see langword="null"/> when it flattens space.
+    /// </summary>
+    public static NodePose3D? FromMatrix(Matrix4x4 matrix) =>
+        matrix.GetDeterminant() is not 0f and var determinant
+        && float.IsFinite(determinant)
+        && Matrix4x4.Decompose(matrix, out Vector3 scale, out Quaternion rotation, out Vector3 position)
+            ? new NodePose3D(position, rotation, scale)
+            : null;
 }

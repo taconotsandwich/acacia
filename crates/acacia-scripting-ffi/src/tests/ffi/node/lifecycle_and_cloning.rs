@@ -1,3 +1,4 @@
+use acacia_core::Vector2;
 use super::*;
 
 use acacia_ecs::World;
@@ -278,14 +279,13 @@ fn node_clone_valid_edges_allowed() {
 #[test]
 fn node_clone_2d_preserves_2d_transform() {
     use acacia_ecs::transform2d::Transform2D;
-    use glam::Vec2;
 
     let mut world = setup_node_world();
     let source = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D2);
     let local = Transform2D::identity()
-        .with_local_position(Vec2::new(3.0, -7.0))
+        .with_local_position(Vector2::new(3.0, -7.0))
         .with_local_rotation(1.25)
-        .with_local_scale(Vec2::new(2.0, 0.5));
+        .with_local_scale(Vector2::new(2.0, 0.5));
     world.add_component(source, local);
     let (out, status) = enter_world(&mut world, |_| {
         // `clone_node` never sets has_transform_3d, as a 2D clone requires.

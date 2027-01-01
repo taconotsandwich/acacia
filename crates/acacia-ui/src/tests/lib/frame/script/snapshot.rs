@@ -162,7 +162,7 @@ fn a_scrollable_element_reports_its_scroll_offset_and_scroll_extent() {
 
     let doc = document_from_world(&mut world, canvas);
     let view = doc.get_element_by_id("view").unwrap();
-    assert_eq!(view.scroll_offset(), Vec2::ZERO);
+    assert_eq!(view.scroll_offset(), Vector2::ZERO);
     let extent = element_scroll_extent(&view);
     assert!(
         extent.y > 0.0,

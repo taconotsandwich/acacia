@@ -2,17 +2,17 @@
 
 use core::ops::{Deref, DerefMut};
 
+use acacia_core::Vector3;
 use acacia_ecs::Resource;
 use acacia_physics_core::ForceBuffer;
-use glam::Vec3;
 
-pub type ForceEntry3D = acacia_physics_core::ForceEntry<Vec3, Vec3>;
+pub type ForceEntry3D = acacia_physics_core::ForceEntry<Vector3, Vector3>;
 
 /// The forces, impulses and torques queued for the next 3D physics step. A
 /// resource type of its own rather than an alias of the shared buffer, so a
 /// script reaches it by the name `ForceBuffer3D`.
 #[derive(Debug, Clone, Default)]
-pub struct ForceBuffer3D(ForceBuffer<Vec3, Vec3>);
+pub struct ForceBuffer3D(ForceBuffer<Vector3, Vector3>);
 
 impl ForceBuffer3D {
     pub fn new() -> Self {
@@ -21,7 +21,7 @@ impl ForceBuffer3D {
 }
 
 impl Deref for ForceBuffer3D {
-    type Target = ForceBuffer<Vec3, Vec3>;
+    type Target = ForceBuffer<Vector3, Vector3>;
 
     fn deref(&self) -> &Self::Target {
         &self.0

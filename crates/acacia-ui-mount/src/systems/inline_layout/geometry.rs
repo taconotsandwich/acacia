@@ -47,12 +47,12 @@ pub(super) fn resolve_margin(value: LengthPercentageAuto, basis: f32) -> f32 {
 pub(super) fn expand_inline_edges(rect: Rect, style: &ComputedStyle, basis: f32, left_bp: f32, right_bp: f32) -> Rect {
     let top = resolve_length(style.padding.top, basis) + resolve_length(style.border_width.top, basis);
     let bottom = resolve_length(style.padding.bottom, basis) + resolve_length(style.border_width.bottom, basis);
-    Rect {
-        x: rect.x - left_bp,
-        y: rect.y - top,
-        width: rect.width + left_bp + right_bp,
-        height: rect.height + top + bottom,
-    }
+    acacia_core::engine::rect(
+        rect.x() - left_bp,
+        rect.y() - top,
+        rect.width() + left_bp + right_bp,
+        rect.height() + top + bottom,
+    )
 }
 
 pub(super) fn extend_bound(
@@ -71,16 +71,11 @@ pub(super) fn union_rects(rects: &[Rect]) -> Option<Rect> {
 }
 
 fn union(left: Rect, right: Rect) -> Rect {
-    let x = left.x.min(right.x);
-    let y = left.y.min(right.y);
-    let right_edge = (left.x + left.width).max(right.x + right.width);
-    let bottom = (left.y + left.height).max(right.y + right.height);
-    Rect {
-        x,
-        y,
-        width: right_edge - x,
-        height: bottom - y,
-    }
+    let x = left.x().min(right.x());
+    let y = left.y().min(right.y());
+    let right_edge = (left.x() + left.width()).max(right.x() + right.width());
+    let bottom = (left.y() + left.height()).max(right.y() + right.height());
+    acacia_core::engine::rect(x, y, right_edge - x, bottom - y)
 }
 
 pub(super) fn inline_parent_origin(
@@ -94,7 +89,9 @@ pub(super) fn inline_parent_origin(
         return [0.0, 0.0];
     };
     if parent != root && state.inline_layout.context_root(parent) == Some(root) {
-        global_boxes.get(&parent).map_or([0.0, 0.0], |rect| [rect.x, rect.y])
+        global_boxes
+            .get(&parent)
+            .map_or([0.0, 0.0], |rect| [rect.x(), rect.y()])
     } else {
         [0.0, 0.0]
     }

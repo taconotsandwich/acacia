@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use acacia_ecs::Active;
 use acacia_editor_host::world_view::extensions::{WorldViewContext, WorldViewGuidePainter};
 use acacia_editor_theme::viewport::rgba_u8;
@@ -17,7 +18,7 @@ pub(super) fn draw_canvas_guides(context: &WorldViewContext<'_>, painter: &mut d
                                 .world
                                 .get_component::<acacia_ecs::WorldTransform2D>(placement.entity())
                         }) {
-                            painter.rectangle_2d(rect, &transform, glam::Vec2::from_array(canvas.world_size()), color);
+                            painter.rectangle_2d(rect, &transform, canvas.world_size().to_glam(), color);
                         }
                         return;
                     }
@@ -26,7 +27,7 @@ pub(super) fn draw_canvas_guides(context: &WorldViewContext<'_>, painter: &mut d
                             .world
                             .get_component::<acacia_ecs::WorldTransform3D>(placement.entity())
                     }) {
-                        painter.rectangle_3d(&transform, glam::Vec2::from_array(canvas.world_size()), color);
+                        painter.rectangle_3d(&transform, canvas.world_size().to_glam(), color);
                     }
                 }
                 acacia_ui_mount::RenderMode::ScreenSpaceOverlay | acacia_ui_mount::RenderMode::ScreenSpaceCamera => {

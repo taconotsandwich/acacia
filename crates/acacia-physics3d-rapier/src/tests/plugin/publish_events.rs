@@ -9,16 +9,17 @@ fn make_ball_on_floor(mut app: App, initial_y: f32) -> (App, acacia_core::Entity
     let floor = app.world.spawn();
     app.world
         .insert(floor, Rigidbody3D::default().with_body_type(BodyType::Static));
-    app.world.insert(floor, box_collider(Vec3::new(10.0, 0.5, 10.0)));
-    app.world.insert(floor, make_transform(Vec3::ZERO));
-    app.world.insert(floor, make_global_transform(Vec3::ZERO));
+    app.world.insert(floor, box_collider(Vector3::new(10.0, 0.5, 10.0)));
+    app.world.insert(floor, make_transform(Vector3::ZERO));
+    app.world.insert(floor, make_global_transform(Vector3::ZERO));
 
     let ball = app.world.spawn();
     app.world.insert(ball, Rigidbody3D::default());
     app.world.insert(ball, sphere_collider(0.5));
-    app.world.insert(ball, make_transform(Vec3::new(0.0, initial_y, 0.0)));
     app.world
-        .insert(ball, make_global_transform(Vec3::new(0.0, initial_y, 0.0)));
+        .insert(ball, make_transform(Vector3::new(0.0, initial_y, 0.0)));
+    app.world
+        .insert(ball, make_global_transform(Vector3::new(0.0, initial_y, 0.0)));
 
     (app, ball, floor)
 }
@@ -72,7 +73,7 @@ fn collision_enter_reports_how_fast_the_bodies_met() {
             app.world
                 .get_resource::<PhysicsWorld3D>()
                 .and_then(|physics| physics.linear_velocity(ball))
-                .unwrap_or(Vec3::ZERO),
+                .unwrap_or(Vector3::ZERO),
         );
         app.update();
         enter = app.world.read_events::<CollisionEvent3D>().and_then(|events| {
@@ -119,14 +120,15 @@ fn trigger_enter_reaches_the_ecs_event_stream() {
     app.world
         .insert(sensor, Rigidbody3D::default().with_body_type(BodyType::Static));
     app.world.insert(sensor, sphere_collider(2.0).with_is_trigger(true));
-    app.world.insert(sensor, make_transform(Vec3::ZERO));
-    app.world.insert(sensor, make_global_transform(Vec3::ZERO));
+    app.world.insert(sensor, make_transform(Vector3::ZERO));
+    app.world.insert(sensor, make_global_transform(Vector3::ZERO));
 
     let mover = app.world.spawn();
     app.world.insert(mover, Rigidbody3D::default().with_gravity_scale(0.0));
     app.world.insert(mover, sphere_collider(0.5));
-    app.world.insert(mover, make_transform(Vec3::new(0.5, 0.0, 0.0)));
-    app.world.insert(mover, make_global_transform(Vec3::new(0.5, 0.0, 0.0)));
+    app.world.insert(mover, make_transform(Vector3::new(0.5, 0.0, 0.0)));
+    app.world
+        .insert(mover, make_global_transform(Vector3::new(0.5, 0.0, 0.0)));
 
     let mut entered = false;
     for _ in 0..30 {

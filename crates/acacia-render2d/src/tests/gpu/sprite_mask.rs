@@ -9,6 +9,7 @@ use crate::sprite_asset::SpriteMesh;
 use crate::sprite_mask::{SpriteMask, SpriteMaskInteraction};
 use crate::{RenderDraw2D, RenderDrawContributor2D, RenderDrawRegistry2D, RenderPassTarget2D};
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::{Vector2, Vector4};
 use acacia_ecs::Parent;
 use acacia_gpu::api::RenderPass;
 
@@ -29,7 +30,7 @@ pub(super) fn solid_sprite(gpu: &GpuDevice, textures: &mut TextureStore, rgba: [
         AssetId::new(),
         crate::engine::sprite_from_atlas(
             atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(size as f32)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(size as f32)),
             Vec2::splat(0.5),
             1.0,
         ),
@@ -65,7 +66,7 @@ fn sprite_mask_visible_inside_and_outside_with_and_without_mask() {
             world.add_component(
                 inside,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(-4.0, 0.0))
+                    .with_local_position(Vector2::new(-4.0, 0.0))
                     .to_world(),
             );
 
@@ -77,7 +78,7 @@ fn sprite_mask_visible_inside_and_outside_with_and_without_mask() {
             world.add_component(
                 outside,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(4.0, 0.0))
+                    .with_local_position(Vector2::new(4.0, 0.0))
                     .to_world(),
             );
 
@@ -86,7 +87,7 @@ fn sprite_mask_visible_inside_and_outside_with_and_without_mask() {
             world.add_component(
                 unmasked,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(0.0, -6.0))
+                    .with_local_position(Vector2::new(0.0, -6.0))
                     .to_world(),
             );
 
@@ -122,7 +123,7 @@ fn sprite_mask_visible_inside_and_outside_with_and_without_mask() {
             world.add_component(
                 mask,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_scale(Vec2::new(1.0, 2.0))
+                    .with_local_scale(Vector2::new(1.0, 2.0))
                     .to_world(),
             );
 
@@ -135,8 +136,8 @@ fn sprite_mask_visible_inside_and_outside_with_and_without_mask() {
             world.add_component(
                 inside,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(0.0, 4.0))
-                    .with_local_scale(Vec2::new(1.0, 0.5))
+                    .with_local_position(Vector2::new(0.0, 4.0))
+                    .with_local_scale(Vector2::new(1.0, 0.5))
                     .to_world(),
             );
 
@@ -149,8 +150,8 @@ fn sprite_mask_visible_inside_and_outside_with_and_without_mask() {
             world.add_component(
                 outside,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(0.0, -4.0))
-                    .with_local_scale(Vec2::new(1.0, 0.5))
+                    .with_local_position(Vector2::new(0.0, -4.0))
+                    .with_local_scale(Vector2::new(1.0, 0.5))
                     .to_world(),
             );
 
@@ -203,7 +204,7 @@ fn sprite_mask_alpha_cutoff_filters_semitransparent_texels() {
             AssetId::new(),
             crate::engine::sprite_from_atlas(
                 mask_atlas,
-                Rect::from_min_max(Vec2::ZERO, Vec2::new(12.0, 4.0)),
+                Rect::from_min_max(Vector2::ZERO, Vector2::new(12.0, 4.0)),
                 Vec2::splat(0.5),
                 1.0,
             ),
@@ -289,7 +290,7 @@ fn sprite_mask_custom_range_and_overlapping_ref_counting() {
             world.add_component(
                 e,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(x, 0.0))
+                    .with_local_position(Vector2::new(x, 0.0))
                     .to_world(),
             );
         }
@@ -324,7 +325,7 @@ fn sprite_mask_custom_range_and_overlapping_ref_counting() {
         world.add_component(
             mask_a,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(-4.0, 0.0))
+                .with_local_position(Vector2::new(-4.0, 0.0))
                 .to_world(),
         );
 
@@ -339,7 +340,7 @@ fn sprite_mask_custom_range_and_overlapping_ref_counting() {
         world.add_component(
             mask_b,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(4.0, 0.0))
+                .with_local_position(Vector2::new(4.0, 0.0))
                 .to_world(),
         );
 
@@ -438,7 +439,7 @@ fn sprite_mask_with_lighting_2d_mrt() {
     );
     let mut green_inner = crate::engine::sprite_from_atlas(
         green_atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
         Vec2::splat(0.5),
         1.0,
     );
@@ -675,7 +676,7 @@ fn sprite_mask_sliced_tiled_polygon_and_contributor() {
         );
         let mut poly_mask_inner = crate::engine::sprite_from_atlas(
             white_atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
             Vec2::splat(0.5),
             1.0,
         );
@@ -696,11 +697,11 @@ fn sprite_mask_sliced_tiled_polygon_and_contributor() {
         );
         let mut bordered_green = crate::engine::sprite_from_atlas(
             green_atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(4.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(4.0)),
             Vec2::splat(0.5),
             1.0,
         );
-        bordered_green.border = Some(glam::Vec4::splat(1.0));
+        bordered_green.border = Some(Vector4::splat(1.0));
         let bordered_sprite = loaded(AssetId::new(), bordered_green);
 
         let blue_atlas = filter_mode::upload_rgba8_atlas(
@@ -713,7 +714,7 @@ fn sprite_mask_sliced_tiled_polygon_and_contributor() {
         );
         let mut poly_blue_inner = crate::engine::sprite_from_atlas(
             blue_atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
             Vec2::splat(0.5),
             1.0,
         );
@@ -744,7 +745,7 @@ fn sprite_mask_sliced_tiled_polygon_and_contributor() {
             sliced,
             SpriteRenderer::new(bordered_sprite.clone())
                 .with_draw_mode(SpriteDrawMode::Sliced)
-                .with_size(Vec2::splat(16.0))
+                .with_size(Vector2::splat(16.0))
                 .expect("size")
                 .with_sort_order(SortOrder::new(0))
                 .with_mask_interaction(SpriteMaskInteraction::VisibleInsideMask),
@@ -757,7 +758,7 @@ fn sprite_mask_sliced_tiled_polygon_and_contributor() {
             tiled,
             SpriteRenderer::new(bordered_sprite)
                 .with_draw_mode(SpriteDrawMode::Tiled)
-                .with_size(Vec2::splat(8.0))
+                .with_size(Vector2::splat(8.0))
                 .expect("size")
                 .with_color(acacia_core::Color::new(1.0, 1.0, 0.0, 1.0))
                 .with_sort_order(SortOrder::new(1))
@@ -766,7 +767,7 @@ fn sprite_mask_sliced_tiled_polygon_and_contributor() {
         world.add_component(
             tiled,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(4.0, 4.0))
+                .with_local_position(Vector2::new(4.0, 4.0))
                 .to_world(),
         );
 
@@ -781,8 +782,8 @@ fn sprite_mask_sliced_tiled_polygon_and_contributor() {
         world.add_component(
             poly,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(-4.0, -4.0))
-                .with_local_scale(Vec2::splat(0.5))
+                .with_local_position(Vector2::new(-4.0, -4.0))
+                .with_local_scale(Vector2::splat(0.5))
                 .to_world(),
         );
 

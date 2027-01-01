@@ -58,9 +58,9 @@ fn skinning_matrices_are_rebased_out_of_animated_mesh_ancestor_space() {
     world.add_component(
         mesh,
         Transform3D::identity()
-            .with_local_position(Vec3::new(0.0, 0.0, 3.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(0.0, 0.0, 3.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     );
     world.add_component(mesh, SkinningData { matrices: Vec::new() });
     world.add_component(
@@ -236,16 +236,16 @@ fn test_update_socket_attachments_writes_bone_global_transform() {
     world.add_component(
         skeleton_entity,
         Transform3D::identity()
-            .with_local_position(Vec3::new(12.0, 0.0, 0.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(12.0, 0.0, 0.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     );
     world.add_component(
         skeleton_entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(10.0, 0.0, 0.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(Vector3::new(10.0, 0.0, 0.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
 
@@ -268,9 +268,9 @@ fn test_update_socket_attachments_writes_bone_global_transform() {
     world.add_component(
         child_entity,
         Transform3D::identity()
-            .with_local_position(Vec3::new(0.0, 0.0, 4.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(0.0, 0.0, 4.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     );
     world.add_component(child_entity, WorldTransform3D::identity());
     world.add_component(child_entity, Parent(socket_entity));
@@ -385,9 +385,9 @@ fn test_update_socket_attachments_resolves_chained_socket_sources() {
     world.add_component(
         character,
         Transform3D::identity()
-            .with_local_position(Vec3::new(10.0, 0.0, 0.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(10.0, 0.0, 0.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     );
     world.add_component(character, WorldTransform3D::identity());
 

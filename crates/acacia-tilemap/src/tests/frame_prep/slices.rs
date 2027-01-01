@@ -1,5 +1,5 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, FilterMode, Rect, RectInt};
+use acacia_core::{AssetId, FilterMode, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ecs::World;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::GpuTextureId;
@@ -10,7 +10,7 @@ use acacia_render2d::{
     YSort,
 };
 use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
-use glam::{IVec2, UVec2, Vec2};
+use glam::{UVec2, Vec2};
 
 use super::support::{bounds, cell, entity, make_atlas, make_tilemap_in, make_tileset};
 use super::{TilemapFramePrepCache, TilemapPreparedFrame, TilemapSortMode, build_tilemap_draw_slices, prepare_tilemap};
@@ -40,7 +40,7 @@ fn unsorted_mode_emits_no_draw_slices() {
         0,
         Vec2::ZERO,
         16.0,
-        Rect::from_min_max(Vec2::splat(-10.0), Vec2::splat(10.0)),
+        Rect::from_min_max(Vector2::splat(-10.0), Vector2::splat(10.0)),
     )
     .unwrap();
     assert!(
@@ -75,7 +75,7 @@ fn orthogonal_ysort_slices_non_empty_rows_with_exact_world_y_depth() {
         2,
         Vec2::new(10.0, 20.0),
         16.0,
-        Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0)),
+        Rect::from_min_max(Vector2::splat(-100.0), Vector2::splat(100.0)),
     )
     .unwrap();
 
@@ -118,7 +118,7 @@ fn isometric_ysort_slices_diagonals_matching_shader_order() {
         0,
         Vec2::new(0.0, 10.0),
         16.0,
-        Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0)),
+        Rect::from_min_max(Vector2::splat(-100.0), Vector2::splat(100.0)),
     )
     .unwrap();
 
@@ -167,7 +167,7 @@ fn staggered_and_hexagonal_ysort_slices_rows_and_half_rows() {
         0,
         Vec2::ZERO,
         16.0,
-        Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0)),
+        Rect::from_min_max(Vector2::splat(-100.0), Vector2::splat(100.0)),
     )
     .unwrap();
 
@@ -205,7 +205,7 @@ fn staggered_and_hexagonal_ysort_slices_rows_and_half_rows() {
         0,
         Vec2::ZERO,
         16.0,
-        Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0)),
+        Rect::from_min_max(Vector2::splat(-100.0), Vector2::splat(100.0)),
     )
     .unwrap();
     let hex_slices = build_tilemap_draw_slices(
@@ -237,7 +237,7 @@ fn isometric_sort_uses_vertical_bands_when_axis_x_is_zero_and_per_cell_otherwise
         0,
         Vec2::ZERO,
         16.0,
-        Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0)),
+        Rect::from_min_max(Vector2::splat(-100.0), Vector2::splat(100.0)),
     )
     .unwrap();
 
@@ -305,7 +305,10 @@ fn frame_prep_cache_refreshes_on_sort_marker_filter_mode_and_normal_binding_chan
     let mut ts = crate::engine::tilemap2d::new_tileset_2d(
         atlas_handle.clone(),
         UVec2::splat(16),
-        vec![TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)))],
+        vec![TileDef2D::from_rect(Rect::from_min_max(
+            Vector2::ZERO,
+            Vector2::splat(16.0),
+        ))],
     );
     crate::engine::tilemap2d::tileset_2d_set_normal_atlas(&mut ts, Some(Handle::new(normal_id)));
     let tileset_handle = Handle::<Tileset2D>::new(AssetId::new());
@@ -318,7 +321,7 @@ fn frame_prep_cache_refreshes_on_sort_marker_filter_mode_and_normal_binding_chan
         Tilemap2D::with_tiles(
             tileset_handle,
             Handle::new(AssetId::new()),
-            RectInt::new(IVec2::ZERO, IVec2::new(2, 2)),
+            RectInt::new(Vector2Int::ZERO, Vector2Int::new(2, 2)),
             SortLayer::new(0),
             SortOrder::new(0),
             vec![cell(0); 4],

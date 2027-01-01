@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
 use acacia_core::{Rect, GizmoTool};
@@ -39,11 +40,11 @@ impl ViewportRenderer {
         };
         let origin = target.pose.position;
         let camera = acacia_gizmos::GizmoCameraView::orthographic_2d(
-            rect.center(),
-            rect.height,
+            rect.center().to_glam(),
+            rect.height(),
             glam::Vec2::new(self.width.max(1) as f32, self.height.max(1) as f32),
         );
-        let Some(point) = camera.world_to_screen(origin) else {
+        let Some(point) = camera.world_to_screen(origin.to_glam()) else {
             return;
         };
         let (x, y) = (point.x.round() as i32, point.y.round() as i32);

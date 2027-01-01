@@ -14,7 +14,7 @@ fn source_clip() -> AnimationClip3D {
         (0..128)
             .map(|i| {
                 let t = i as f32 / 30.0;
-                kf(t, Vec3::new(t * 0.3, t.sin(), 0.0))
+                kf(t, Vector3::new(t * 0.3, t.sin(), 0.0))
             })
             .collect(),
         CurveInterpolation::Linear,
@@ -24,7 +24,7 @@ fn source_clip() -> AnimationClip3D {
         (0..128)
             .map(|i| {
                 let t = i as f32 / 30.0;
-                kf(t, Quat::from_rotation_y(t * 0.1))
+                kf(t, Quaternion::create_from_axis_angle(Vector3::UNIT_Y, t * 0.1))
             })
             .collect(),
         CurveInterpolation::Linear,
@@ -78,7 +78,7 @@ fn ordinary_clip_loader_and_retarget_sampling_context_consume_compressed_keys() 
         &loaded.tracks.resident().unwrap().bones[0].translations
     ));
     let mut skeleton = make_skeleton(1);
-    skeleton.rest_pose[0].scale = Vec3::splat(2.0);
+    skeleton.rest_pose[0].scale = Vector3::splat(2.0).to_glam();
     let skeleton = Arc::new(skeleton);
     let resolved = LoadedClipSource::from_assets(Arc::new(loaded), source.skeleton_id, None).unwrap();
     let mut scratch = ClipSamplingScratch::default();
@@ -94,18 +94,37 @@ fn ordinary_clip_loader_and_retarget_sampling_context_consume_compressed_keys() 
         assert!(
             expected.transforms[0]
                 .translation
-                .error(actual.transforms[0].translation)
+                .to_script()
+                .error(actual.transforms[0].translation.to_script())
                 <= 0.001
         );
-        assert!(expected.transforms[0].rotation.error(actual.transforms[0].rotation) <= 0.001);
-        assert_eq!(actual.transforms[0].scale, Vec3::splat(2.0));
+        assert!(
+            expected.transforms[0]
+                .rotation
+                .to_script()
+                .error(actual.transforms[0].rotation.to_script())
+                <= 0.001
+        );
+        assert_eq!(actual.transforms[0].scale, Vector3::splat(2.0).to_glam());
         let expected_morph = source.tracks.resident().unwrap().morphs[0].weights.sample(time);
         let actual_morph = resolved.clip.tracks.resident().unwrap().morphs[0].weights.sample(time);
         assert!(expected_morph.error(actual_morph) <= 0.0001);
         let expected_motion = source.root_motion_delta(0.0, time);
         let actual_motion = resolved.root_motion_delta(0.0, time).unwrap();
-        assert!(expected_motion.translation.error(actual_motion.translation) <= 0.001);
-        assert!(expected_motion.rotation.error(actual_motion.rotation) <= 0.001);
+        assert!(
+            expected_motion
+                .translation
+                .to_script()
+                .error(actual_motion.translation.to_script())
+                <= 0.001
+        );
+        assert!(
+            expected_motion
+                .rotation
+                .to_script()
+                .error(actual_motion.rotation.to_script())
+                <= 0.001
+        );
     }
 }
 
@@ -166,8 +185,10 @@ fn per_track_error_overrides_and_diagnostics_are_explicit() {
         Err(ClipCompressionError::InvalidLimit(ref path)) if path == "default_morph"
     ));
     let mut malformed = source.clone();
-    malformed.tracks.resident_mut().unwrap().bones[0].translations =
-        acacia_curve::engine::curve_from_unchecked_keys(vec![kf(0.0, Vec3::NAN)], CurveInterpolation::Linear);
+    malformed.tracks.resident_mut().unwrap().bones[0].translations = acacia_curve::engine::curve_from_unchecked_keys(
+        vec![kf(0.0, Vector3::splat(f32::NAN))],
+        CurveInterpolation::Linear,
+    );
     assert!(matches!(
         malformed.compressed(&Default::default()),
         Err(ClipCompressionError::Curve {

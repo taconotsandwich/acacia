@@ -1,13 +1,18 @@
 use super::*;
 use acacia_animation_core::{RagdollPhase, RootMotionMode};
 use acacia_animation3d::root_motion::RootMotionDelta;
+use acacia_core::Vector3;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::{Phase, ScheduleNodeKey};
 
 fn bone_world(app: &App, controller: Entity) -> Mat4 {
     let global = app.world.get::<WorldTransform3D>(controller).unwrap();
     let pose = app.world.get::<PoseOutput>(controller).unwrap();
-    Mat4::from_scale_rotation_translation(global.scale(), global.rotation(), global.position())
-        * pose.local_transforms[0].to_mat4()
+    Mat4::from_scale_rotation_translation(
+        global.scale().to_glam(),
+        global.rotation().to_glam(),
+        global.position().to_glam(),
+    ) * pose.local_transforms[0].to_mat4()
         * pose.local_transforms[1].to_mat4()
 }
 
@@ -28,11 +33,11 @@ fn partial_physics_does_not_feed_its_result_back_into_a_static_graph() {
     tick(&mut app);
     app.world
         .resource_mut::<PhysicsWorld3D>()
-        .set_linear_velocity(body, Vec3::X * 5.0);
+        .set_linear_velocity(body, (Vec3::X * 5.0).to_script());
     tick(&mut app);
     app.world
         .resource_mut::<PhysicsWorld3D>()
-        .set_linear_velocity(body, Vec3::ZERO);
+        .set_linear_velocity(body, Vector3::ZERO);
     tick(&mut app);
     let expected = bone_world(&app, controller);
     for _ in 0..8 {
@@ -47,12 +52,12 @@ fn entering_inherits_kinematic_linear_and_angular_velocity_in_either_plugin_orde
         let mut app = app(physics_first);
         let (controller, body) = controlled(&mut app);
         let mut transform = app.world.get_component_mut::<Transform3D>(controller).unwrap();
-        let position = transform.local_position() + Vec3::X * 0.2;
-        transform.set_local_position(position);
+        let position = transform.local_position().to_glam() + Vec3::X * 0.2;
+        transform.set_local_position(position.to_script());
         app.world
             .get_component_mut::<Transform3D>(controller)
             .unwrap()
-            .set_local_rotation(Quat::from_rotation_y(0.03));
+            .set_local_rotation(Quat::from_rotation_y(0.03).to_script());
         tick(&mut app);
         let (start, velocity, angular) = {
             let physics = app.world.resource::<PhysicsWorld3D>();
@@ -67,14 +72,27 @@ fn entering_inherits_kinematic_linear_and_angular_velocity_in_either_plugin_orde
         request(&mut app, controller, true, 0.0);
         tick(&mut app);
         let physics = app.world.resource::<PhysicsWorld3D>();
-        assert!(physics.linear_velocity(body).unwrap().abs_diff_eq(velocity, 1e-4));
-        assert!(physics.angular_velocity(body).unwrap().abs_diff_eq(angular, 1e-4));
+        assert!(
+            physics
+                .linear_velocity(body)
+                .unwrap()
+                .to_glam()
+                .abs_diff_eq(velocity.to_glam(), 1e-4)
+        );
+        assert!(
+            physics
+                .angular_velocity(body)
+                .unwrap()
+                .to_glam()
+                .abs_diff_eq(angular.to_glam(), 1e-4)
+        );
         assert!(
             physics
                 .body_pose(body)
                 .unwrap()
                 .0
-                .abs_diff_eq(start + velocity * 0.1, 1e-4)
+                .to_glam()
+                .abs_diff_eq((start + velocity * 0.1).to_glam(), 1e-4)
         );
         assert_eq!(
             app.world.get::<Rigidbody3D>(body).unwrap().body_type(),
@@ -91,11 +109,11 @@ fn recovery_retains_displaced_root_and_then_returns_bodies_to_animation() {
     tick(&mut app);
     app.world
         .resource_mut::<PhysicsWorld3D>()
-        .set_linear_velocity(body, Vec3::X * 10.0);
+        .set_linear_velocity(body, (Vec3::X * 10.0).to_script());
     tick(&mut app);
     app.world
         .resource_mut::<PhysicsWorld3D>()
-        .set_linear_velocity(body, Vec3::ZERO);
+        .set_linear_velocity(body, Vector3::ZERO);
     let before = bone_world(&app, controller);
     request(&mut app, controller, false, 0.2);
     tick(&mut app);
@@ -148,7 +166,8 @@ fn transition_reversal_preserves_body_state_and_redraw_does_not_advance_weight()
             .body_pose(body)
             .unwrap()
             .0
-            .abs_diff_eq(body_before.0, 1e-5)
+            .to_glam()
+            .abs_diff_eq(body_before.0.to_glam(), 1e-5)
     );
     assert_eq!(
         app.world.get::<RagdollControl>(controller).unwrap().phase(),
@@ -229,9 +248,9 @@ fn recovery_preserves_world_pose_under_a_scaled_parent_and_child_body() {
     app.world.insert(
         body,
         Transform3D::identity()
-            .with_local_position(Vec3::Y * 1.5)
-            .with_local_rotation(Quat::from_rotation_z(0.4))
-            .with_local_scale(Vec3::ONE),
+            .with_local_position((Vec3::Y * 1.5).to_script())
+            .with_local_rotation(Quat::from_rotation_z(0.4).to_script())
+            .with_local_scale(Vector3::ONE),
     );
     tick(&mut app);
     tick(&mut app);
@@ -239,11 +258,11 @@ fn recovery_preserves_world_pose_under_a_scaled_parent_and_child_body() {
     tick(&mut app);
     app.world
         .resource_mut::<PhysicsWorld3D>()
-        .set_linear_velocity(body, Vec3::X * 10.0);
+        .set_linear_velocity(body, (Vec3::X * 10.0).to_script());
     tick(&mut app);
     app.world
         .resource_mut::<PhysicsWorld3D>()
-        .set_linear_velocity(body, Vec3::ZERO);
+        .set_linear_velocity(body, Vector3::ZERO);
     let before = bone_world(&app, controller);
     let before_body = app.world.resource::<PhysicsWorld3D>().body_pose(body).unwrap();
     request(&mut app, controller, false, 0.2);
@@ -255,7 +274,8 @@ fn recovery_preserves_world_pose_under_a_scaled_parent_and_child_body() {
             .body_pose(body)
             .unwrap()
             .0
-            .abs_diff_eq(before_body.0, 1e-4)
+            .to_glam()
+            .abs_diff_eq(before_body.0.to_glam(), 1e-4)
     );
     tick(&mut app);
     assert!(bone_world(&app, controller).abs_diff_eq(before, 1e-4));
@@ -334,8 +354,8 @@ fn second_world(first: &App, controller: Entity, body: Entity) -> App {
         &mut second,
         body,
         BoneTransform {
-            translation,
-            rotation,
+            translation: translation.to_glam(),
+            rotation: rotation.to_glam(),
             scale: Vec3::splat(2.0),
         },
     );
@@ -354,12 +374,12 @@ fn a_snapshot_restored_before_the_first_prepare_brings_the_body_frames_it_was_ta
     first
         .world
         .resource_mut::<PhysicsWorld3D>()
-        .set_linear_velocity(body, Vec3::X * 5.0);
+        .set_linear_velocity(body, (Vec3::X * 5.0).to_script());
     tick(&mut first);
     first
         .world
         .resource_mut::<PhysicsWorld3D>()
-        .set_linear_velocity(body, Vec3::ZERO);
+        .set_linear_velocity(body, Vector3::ZERO);
     let bytes = AnimationSnapshot::capture(&first.world, controller)
         .unwrap()
         .to_bytes()
@@ -399,8 +419,8 @@ fn rolling_back_to_before_the_first_prepare_takes_the_same_placements_again() {
         },
     );
     let mut physics = app.world.resource_mut::<PhysicsWorld3D>();
-    physics.set_linear_velocity(body, Vec3::ZERO);
-    physics.set_angular_velocity(body, Vec3::ZERO);
+    physics.set_linear_velocity(body, Vector3::ZERO);
+    physics.set_angular_velocity(body, Vector3::ZERO);
     spawned.restore(&mut app.world).unwrap();
     tick(&mut app);
     lower(&mut app, controller);

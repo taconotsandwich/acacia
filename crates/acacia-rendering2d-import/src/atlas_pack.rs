@@ -168,7 +168,7 @@ pub(crate) fn pack_and_emit_atlas(
                 page.put_pixel(dst_x + rx, dst_y + ry, pixel);
             }
         }
-        let rect = Rect::from_min_max(
+        let rect = acacia_core::engine::rect_between(
             Vec2::new(dst_x as f32, dst_y as f32),
             Vec2::new((dst_x + sprite.width) as f32, (dst_y + sprite.height) as f32),
         );

@@ -24,7 +24,7 @@ mod rename_project;
 mod settings;
 
 use acacia_app::{App, SortLayer, SortOrder};
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_engine_identity::EngineBuildIdentity;
 use acacia_launcher::config::{EditorSession, LauncherConfig};
 use acacia_launcher::presentation::{LauncherController, ProjectRemoval};
@@ -124,11 +124,11 @@ impl Fixture {
                 .with_target_window(PRIMARY_WINDOW_ID)
                 .with_sort_layer(SortLayer::new(1))
                 .with_sort_order(SortOrder::new(0))
-                .with_reference_resolution([1120.0, 720.0])
+                .with_reference_resolution(Vector2::new(1120.0, 720.0))
                 .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
                 .with_match_width_or_height(0.5)
                 .with_pixels_per_unit(100.0)
-                .with_world_size([1.0, 1.0])
+                .with_world_size(Vector2::new(1.0, 1.0))
                 .with_depth_test(false)
                 .with_face_camera(false),
         );

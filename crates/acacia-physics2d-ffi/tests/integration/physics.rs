@@ -4,6 +4,7 @@
 //! backend factory that is never invoked; the gravity setter, which does create
 //! a world, is tested in `gravity.rs`.
 
+use acacia_core::Vector2;
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_physics2d::components::{CharacterController2D, Joint2D};
@@ -19,7 +20,6 @@ use acacia_physics2d_ffi::queries::{
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::script_commands::{clear_commands, end_script_overlay, exit_deferred};
 use acacia_scripting_core::{FfiBool, FfiVec2};
-use glam::Vec2;
 
 mod collider;
 mod edge;
@@ -34,8 +34,8 @@ fn setup_world() -> World {
     world.insert_resource(ForceBuffer2D::default());
     world.insert_resource(PhysicsWorlds2D::from_backend_factory(
         // No case here creates a physics world, so the factory is never called.
-        std::sync::Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> { unreachable!() }),
-        Vec2::new(0.0, -9.81),
+        std::sync::Arc::new(|_gravity: Vector2| -> Box<dyn PhysicsBackend2D> { unreachable!() }),
+        Vector2::new(0.0, -9.81),
     ));
     world.insert_resource(PhysicsSettings2D::default());
     world
@@ -113,8 +113,8 @@ fn invalid_query_2d_values_set_last_error_and_return_empty() {
     let zero = FfiVec2 { x: 0.0, y: 0.0 };
     let direction = FfiVec2 { x: 1.0, y: 0.0 };
     let mut hit = FfiRaycastHit2D {
-        point: Vec2::ZERO,
-        normal: Vec2::ZERO,
+        point: Vector2::ZERO,
+        normal: Vector2::ZERO,
         distance: 0.0,
         _padding: 0,
         entity: 0,

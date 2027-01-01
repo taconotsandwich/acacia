@@ -1,6 +1,5 @@
-use acacia_core::{Entity, PhysicsEventPhase};
+use acacia_core::{Entity, PhysicsEventPhase, Vector3};
 use acacia_events::{EngineEventQueue, EventBlock, EventId};
-use glam::Vec3;
 use smallvec::SmallVec;
 
 use super::push_collision_3d;
@@ -13,8 +12,8 @@ fn a_collision_reaches_the_engine_event_with_its_impulses_and_relative_velocity(
         PhysicsEventPhase::Enter,
         SmallVec::new(),
         4.0,
-        Vec3::new(0.5, 0.25, 0.125),
-        Vec3::new(1.0, -6.0, 2.0),
+        Vector3::new(0.5, 0.25, 0.125),
+        Vector3::new(1.0, -6.0, 2.0),
     );
     let mut queue = EngineEventQueue::new();
 

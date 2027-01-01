@@ -1,3 +1,5 @@
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Quaternion, Vector3, Vector3Int};
 use glam::{IVec3, Quat, Vec3};
 use proptest::prelude::*;
 
@@ -11,15 +13,15 @@ fn tile(id: u32) -> TileCell3D {
 fn data(cells: &[(IVec3, u32)]) -> TileData3D {
     let mut data = TileData3D::new();
     for &(cell, id) in cells {
-        data.set_tile(cell, tile(id)).unwrap();
+        data.set_tile(cell.to_script(), tile(id)).unwrap();
     }
     data
 }
 
 fn hit(cell: IVec3, normal: IVec3, distance: f32, id: u32) -> Option<CellHit> {
     Some(CellHit {
-        cell,
-        normal,
+        cell: cell.to_script(),
+        normal: normal.to_script(),
         distance,
         value: tile(id),
     })
@@ -30,45 +32,57 @@ fn ray_reports_the_first_occupied_cell_and_its_face() {
     let data = data(&[(IVec3::new(3, 0, 0), 1), (IVec3::new(5, 0, 0), 2)]);
     let centre = Vec3::splat(0.5);
     assert_eq!(
-        data.raycast(centre, Vec3::X, Vec3::ONE, 100.0),
+        data.raycast(centre.to_script(), Vector3::UNIT_X, Vector3::ONE, 100.0),
         hit(IVec3::new(3, 0, 0), IVec3::NEG_X, 2.5, 1)
     );
     // From the far side the nearer cell is the other one.
     assert_eq!(
-        data.raycast(Vec3::new(9.5, 0.5, 0.5), Vec3::NEG_X, Vec3::ONE, 100.0),
+        data.raycast(Vector3::new(9.5, 0.5, 0.5), -Vector3::UNIT_X, Vector3::ONE, 100.0),
         hit(IVec3::new(5, 0, 0), IVec3::X, 3.5, 2)
     );
     // From above, outside the bounds: the top face, in local units of
     // wide cells.
     assert_eq!(
         data.raycast(
-            Vec3::new(7.0, 10.0, 0.5),
-            Vec3::NEG_Y * 3.0,
-            Vec3::new(2.0, 1.0, 1.0),
+            Vector3::new(7.0, 10.0, 0.5),
+            (Vec3::NEG_Y * 3.0).to_script(),
+            Vector3::new(2.0, 1.0, 1.0),
             100.0
         ),
         hit(IVec3::new(3, 0, 0), IVec3::Y, 9.0, 1)
     );
     // A ray that starts inside a tile hits it at once, through no face.
     assert_eq!(
-        data.raycast(Vec3::new(3.25, 0.5, 0.5), Vec3::Y, Vec3::ONE, 100.0),
+        data.raycast(Vector3::new(3.25, 0.5, 0.5), Vector3::UNIT_Y, Vector3::ONE, 100.0),
         hit(IVec3::new(3, 0, 0), IVec3::ZERO, 0.0, 1)
     );
-    assert_eq!(data.raycast(centre, Vec3::Y, Vec3::ONE, 100.0), None);
-    assert_eq!(data.raycast(centre, Vec3::ZERO, Vec3::ONE, 100.0), None);
-    assert_eq!(data.raycast(centre, Vec3::X, Vec3::ZERO, 100.0), None);
-    assert_eq!(TileData3D::new().raycast(centre, Vec3::X, Vec3::ONE, 100.0), None);
+    assert_eq!(
+        data.raycast(centre.to_script(), Vector3::UNIT_Y, Vector3::ONE, 100.0),
+        None
+    );
+    assert_eq!(
+        data.raycast(centre.to_script(), Vector3::ZERO, Vector3::ONE, 100.0),
+        None
+    );
+    assert_eq!(
+        data.raycast(centre.to_script(), Vector3::UNIT_X, Vector3::ZERO, 100.0),
+        None
+    );
+    assert_eq!(
+        TileData3D::new().raycast(centre.to_script(), Vector3::UNIT_X, Vector3::ONE, 100.0),
+        None
+    );
 }
 
 #[test]
 fn tilemap_ray_walks_in_world_space_and_measures_world_distance() {
     let mut tilemap = Tilemap3D::new();
-    tilemap.set_cell_size(Vec3::new(1.0, 0.5, 1.0)).unwrap();
-    tilemap.set_tile(IVec3::new(3, 0, 0), tile(4)).unwrap();
+    tilemap.set_cell_size(Vector3::new(1.0, 0.5, 1.0)).unwrap();
+    tilemap.set_tile(Vector3Int::new(3, 0, 0), tile(4)).unwrap();
     let transform = acacia_ecs::Transform3D::identity()
-        .with_local_position(Vec3::new(10.0, 0.0, 0.0))
-        .with_local_rotation(Quat::IDENTITY)
-        .with_local_scale(Vec3::splat(2.0))
+        .with_local_position(Vector3::new(10.0, 0.0, 0.0))
+        .with_local_rotation(Quaternion::IDENTITY)
+        .with_local_scale(Vector3::splat(2.0))
         .to_world();
     // Cell 3 starts at local x 3, world x 16.
     let found = tilemap.raycast_world(Vec3::new(0.0, 0.5, 1.0), Vec3::X, 100.0, &transform);
@@ -81,18 +95,24 @@ fn tilemap_ray_walks_in_world_space_and_measures_world_distance() {
     // Turned a quarter about y, local +x points along world -z, so the
     // tile spans world z -8 to -6. The normal stays in cell coordinates.
     let turned = acacia_ecs::engine::world_transform_3d(
-        transform.position(),
+        transform.position().to_glam(),
         Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
-        transform.scale(),
+        transform.scale().to_glam(),
     );
     let found = tilemap
         .raycast_world(Vec3::new(11.0, 0.5, 20.0), Vec3::NEG_Z, 100.0, &turned)
         .expect("the turned tile is hit");
-    assert_eq!((found.cell, found.normal), (IVec3::new(3, 0, 0), IVec3::NEG_X));
+    assert_eq!(
+        (found.cell, found.normal),
+        (Vector3Int::new(3, 0, 0), -Vector3Int::RIGHT)
+    );
     assert!((found.distance - 26.0).abs() < 1e-4, "{found:?}");
 
-    let flat =
-        acacia_ecs::engine::world_transform_3d(transform.position(), transform.rotation(), Vec3::new(1.0, 0.0, 1.0));
+    let flat = acacia_ecs::engine::world_transform_3d(
+        transform.position().to_glam(),
+        transform.rotation().to_glam(),
+        Vec3::new(1.0, 0.0, 1.0),
+    );
     assert_eq!(tilemap.raycast_world(Vec3::ZERO, Vec3::X, 100.0, &flat), None);
 }
 
@@ -102,9 +122,14 @@ fn ray_skips_unallocated_chunks() {
     // between the ray and the far tile.
     let far = IVec3::new(16_000, 0, 0);
     let mut data = data(&[(IVec3::new(-1, 0, 0), 1), (far, 2), (IVec3::new(8_000, 0, 0), 3)]);
-    data.set_tile(IVec3::new(8_000, 0, 0), TileCell3D::EMPTY).unwrap();
+    data.set_tile(Vector3Int::new(8_000, 0, 0), TileCell3D::EMPTY).unwrap();
     assert_eq!(
-        data.raycast(Vec3::new(0.5, 0.5, 0.5), Vec3::X, Vec3::ONE, f32::INFINITY),
+        data.raycast(
+            Vector3::new(0.5, 0.5, 0.5),
+            Vector3::UNIT_X,
+            Vector3::ONE,
+            f32::INFINITY
+        ),
         hit(far, IVec3::NEG_X, 15_999.5, 2)
     );
 
@@ -115,21 +140,34 @@ fn ray_skips_unallocated_chunks() {
     let origin = Vec3::new(-1_000.3, 700.2, -400.1);
     let aim = target.as_vec3() + Vec3::new(0.3, 0.6, 0.4);
     let found = data
-        .raycast(origin, aim - origin, Vec3::ONE, f32::INFINITY)
+        .raycast(
+            origin.to_script(),
+            (aim - origin).to_script(),
+            Vector3::ONE,
+            f32::INFINITY,
+        )
         .expect("the slanted ray reaches the tile");
-    assert_eq!(found.cell, target);
-    assert_ne!(found.normal, IVec3::ZERO);
+    assert_eq!(found.cell, target.to_script());
+    assert_ne!(found.normal, Vector3Int::ZERO);
     let entry = scan(&[(target, 7)], origin, aim - origin, Vec3::ONE, f32::INFINITY).unwrap();
     assert!((found.distance - entry).abs() < 1e-2, "{found:?} vs {entry}");
     // The same ray aimed a tile to the side misses.
     let wide = aim + Vec3::new(0.0, 0.0, 1.0);
-    assert_eq!(data.raycast(origin, wide - origin, Vec3::ONE, f32::INFINITY), None);
+    assert_eq!(
+        data.raycast(
+            origin.to_script(),
+            (wide - origin).to_script(),
+            Vector3::ONE,
+            f32::INFINITY
+        ),
+        None
+    );
 }
 
 /// One tile at `target`, inside bounds that span empty chunks on every axis.
 fn data_with(target: IVec3) -> TileData3D {
     let mut data = data(&[(target, 7), (IVec3::new(-40, 30, -40), 8)]);
-    data.set_tile(IVec3::new(-40, 30, -40), TileCell3D::EMPTY).unwrap();
+    data.set_tile(Vector3Int::new(-40, 30, -40), TileCell3D::EMPTY).unwrap();
     data
 }
 
@@ -137,17 +175,29 @@ fn data_with(target: IVec3) -> TileData3D {
 fn ray_respects_max_distance() {
     let data = data(&[(IVec3::new(5, 0, 0), 1)]);
     let origin = Vec3::splat(0.5);
-    assert_eq!(data.raycast(origin, Vec3::X, Vec3::ONE, 4.4), None);
     assert_eq!(
-        data.raycast(origin, Vec3::X, Vec3::ONE, 4.5),
+        data.raycast(origin.to_script(), Vector3::UNIT_X, Vector3::ONE, 4.4),
+        None
+    );
+    assert_eq!(
+        data.raycast(origin.to_script(), Vector3::UNIT_X, Vector3::ONE, 4.5),
         hit(IVec3::new(5, 0, 0), IVec3::NEG_X, 4.5, 1)
     );
     // Wider cells push the tile further away.
-    assert_eq!(data.raycast(origin, Vec3::X, Vec3::splat(2.0), 8.5), None);
-    assert_eq!(data.raycast(origin, Vec3::X, Vec3::ONE, f32::NAN), None);
-    assert_eq!(data.raycast(origin, Vec3::X, Vec3::ONE, -1.0), None);
     assert_eq!(
-        data.raycast(origin, Vec3::X, Vec3::ONE, 0.0),
+        data.raycast(origin.to_script(), Vector3::UNIT_X, Vector3::splat(2.0), 8.5),
+        None
+    );
+    assert_eq!(
+        data.raycast(origin.to_script(), Vector3::UNIT_X, Vector3::ONE, f32::NAN),
+        None
+    );
+    assert_eq!(
+        data.raycast(origin.to_script(), Vector3::UNIT_X, Vector3::ONE, -1.0),
+        None
+    );
+    assert_eq!(
+        data.raycast(origin.to_script(), Vector3::UNIT_X, Vector3::ONE, 0.0),
         None,
         "a zero reach hits only a tile the ray starts in"
     );
@@ -175,7 +225,7 @@ fn scan(cells: &[(IVec3, u32)], origin: Vec3, direction: Vec3, size: Vec3, reach
 fn ray_starting_on_bounds_boundary_keeps_zero_normal() {
     let data = data(&[(IVec3::ZERO, 1)]);
     assert_eq!(
-        data.raycast(Vec3::new(0.0, 0.5, 0.5), Vec3::X, Vec3::ONE, 10.0),
+        data.raycast(Vector3::new(0.0, 0.5, 0.5), Vector3::UNIT_X, Vector3::ONE, 10.0),
         hit(IVec3::ZERO, IVec3::ZERO, 0.0, 1)
     );
 }
@@ -197,7 +247,7 @@ proptest! {
             .collect();
         let (origin, size) = (Vec3::from(origin), Vec3::from(size));
         let data = data(&cells);
-        let walked = data.raycast(origin, direction, size, reach);
+        let walked = data.raycast(origin.to_script(), direction.to_script(), size.to_script(), reach);
         let scanned = scan(&cells, origin, direction, size, reach);
         match (walked, scanned) {
             (None, None) => {}
@@ -214,13 +264,13 @@ proptest! {
 /// `cells`.
 fn hexagonal(axis: TilemapStaggerAxis, index: TilemapStaggerIndex, cells: &[(IVec3, u32)]) -> Tilemap3D {
     let mut tilemap = Tilemap3D::new();
-    tilemap.set_cell_size(Vec3::new(2.0, 1.0, 2.0)).unwrap();
+    tilemap.set_cell_size(Vector3::new(2.0, 1.0, 2.0)).unwrap();
     tilemap.set_cell_layout(TilemapCellLayout::Hexagonal);
     tilemap.set_stagger_axis(axis);
     tilemap.set_stagger_index(index);
     tilemap.set_hex_side_length(1.0).unwrap();
     for &(cell, id) in cells {
-        tilemap.set_tile(cell, tile(id)).unwrap();
+        tilemap.set_tile(cell.to_script(), tile(id)).unwrap();
     }
     tilemap
 }
@@ -235,12 +285,12 @@ fn hexagonal_ray_crosses_prism_faces_to_the_first_tile() {
     let identity = acacia_ecs::Transform3D::identity().to_world();
     // Along row 0 from cell (0, 0, 0)'s centre: cell (2, 0, 0)'s flat side
     // is 3 away, entered from cell (1, 0, 0).
-    let centre = tilemap.tile_to_local(IVec3::ZERO);
+    let centre = tilemap.tile_to_local(Vector3Int::ZERO);
     assert_eq!(
-        tilemap.raycast_world(centre, Vec3::X, 100.0, &identity),
+        tilemap.raycast_world(centre.to_glam(), Vec3::X, 100.0, &identity),
         hit(IVec3::new(2, 0, 0), IVec3::NEG_X, 3.0, 1)
     );
-    assert_eq!(tilemap.raycast_world(centre, Vec3::X, 2.9, &identity), None);
+    assert_eq!(tilemap.raycast_world(centre.to_glam(), Vec3::X, 2.9, &identity), None);
     // From above, outside the bounds: through the top of cell (0, 0, 1).
     assert_eq!(
         tilemap.raycast_world(Vec3::new(2.0, 10.0, 2.5), Vec3::NEG_Y, 100.0, &identity),
@@ -249,24 +299,33 @@ fn hexagonal_ray_crosses_prism_faces_to_the_first_tile() {
     // Along a slanted side: from row 0 up-right into row 1, the normal
     // steps back to the cell the ray came from.
     let found = tilemap
-        .raycast_world(centre, Vec3::new(0.5, 0.0, 1.5), 100.0, &identity)
+        .raycast_world(centre.to_glam(), Vec3::new(0.5, 0.0, 1.5), 100.0, &identity)
         .expect("the ray reaches row 1");
-    assert_eq!((found.cell, found.normal), (IVec3::new(0, 0, 1), IVec3::new(0, 0, -1)));
-    // A ray that starts inside a tile hits it at once, through no face.
-    let inside = tilemap.tile_to_local(IVec3::new(2, 0, 0));
     assert_eq!(
-        tilemap.raycast_world(inside, Vec3::Y, 100.0, &identity),
+        (found.cell, found.normal),
+        (Vector3Int::new(0, 0, 1), Vector3Int::new(0, 0, -1))
+    );
+    // A ray that starts inside a tile hits it at once, through no face.
+    let inside = tilemap.tile_to_local(Vector3Int::new(2, 0, 0));
+    assert_eq!(
+        tilemap.raycast_world(inside.to_glam(), Vec3::Y, 100.0, &identity),
         hit(IVec3::new(2, 0, 0), IVec3::ZERO, 0.0, 1)
     );
-    assert_eq!(tilemap.raycast_world(centre, Vec3::ZERO, 100.0, &identity), None);
-    assert_eq!(tilemap.raycast_world(centre, Vec3::NEG_X, 100.0, &identity), None);
+    assert_eq!(
+        tilemap.raycast_world(centre.to_glam(), Vec3::ZERO, 100.0, &identity),
+        None
+    );
+    assert_eq!(
+        tilemap.raycast_world(centre.to_glam(), Vec3::NEG_X, 100.0, &identity),
+        None
+    );
 }
 
 /// The faces of `cell`'s prism, built from the cell's outline: each an
 /// outward unit normal and a point on the face.
 fn prism_planes(tilemap: &Tilemap3D, cell: IVec3) -> Vec<(Vec3, Vec3)> {
     let size = tilemap.cell_size();
-    let centre = tilemap.tile_to_local(cell);
+    let centre = tilemap.tile_to_local(cell.to_script());
     let ring: Vec<Vec3> = tilemap
         .hexagons()
         .unwrap()
@@ -280,12 +339,16 @@ fn prism_planes(tilemap: &Tilemap3D, cell: IVec3) -> Vec<(Vec3, Vec3)> {
         .map(|(&a, &b)| {
             let edge = b - a;
             let normal = Vec3::new(edge.z, 0.0, -edge.x).normalize();
-            let outward = if normal.dot(centre - a) > 0.0 { -normal } else { normal };
+            let outward = if normal.dot(centre.to_glam() - a) > 0.0 {
+                -normal
+            } else {
+                normal
+            };
             (outward, a)
         })
         .collect();
-    planes.push((Vec3::Y, centre + Vec3::Y * size.y * 0.5));
-    planes.push((Vec3::NEG_Y, centre - Vec3::Y * size.y * 0.5));
+    planes.push((Vec3::Y, centre.to_glam() + Vec3::Y * size.y * 0.5));
+    planes.push((Vec3::NEG_Y, centre.to_glam() - Vec3::Y * size.y * 0.5));
     planes
 }
 
@@ -353,13 +416,13 @@ fn walk_matches_the_scan(
                 .find(|&&(_, cell)| cell != nearest)
                 .is_none_or(|&(next, _)| next - distance > tolerance(distance));
             if alone {
-                prop_assert_eq!(found.cell, nearest, "{:?} is not the nearest cell", found);
+                prop_assert_eq!(found.cell.to_glam(), nearest, "{:?} is not the nearest cell", found);
             }
             if found.distance > 0.0 {
                 let from = found.cell + found.normal;
                 prop_assert!(tilemap.neighbors(found.cell).any(|cell| cell == from));
                 let entry = origin + direction.normalize() * found.distance;
-                let holds = prism_planes(tilemap, from)
+                let holds = prism_planes(tilemap, from.to_glam())
                     .into_iter()
                     .all(|(normal, point)| normal.dot(entry - point) <= tolerance(distance));
                 prop_assert!(holds, "{found:?}: the ray entered at {entry}, outside {from}");
@@ -391,7 +454,7 @@ proptest! {
         let axis = if axis_x { TilemapStaggerAxis::X } else { TilemapStaggerAxis::Y };
         let index = if even { TilemapStaggerIndex::Even } else { TilemapStaggerIndex::Odd };
         let mut tilemap = hexagonal(axis, index, &cells);
-        tilemap.set_cell_size(Vec3::from(size)).unwrap();
+        tilemap.set_cell_size(Vec3::from(size).to_script()).unwrap();
         tilemap.set_hex_side_length(side).unwrap();
         walk_matches_the_scan(&tilemap, &cells, Vec3::from(origin), direction, reach)?;
     }
@@ -419,7 +482,7 @@ proptest! {
         let index = if even { TilemapStaggerIndex::Even } else { TilemapStaggerIndex::Odd };
         let mut tilemap = hexagonal(axis, index, &cells);
         let size = Vec3::from(size);
-        tilemap.set_cell_size(size).unwrap();
+        tilemap.set_cell_size(size.to_script()).unwrap();
         // A side at or past the cell's size along the stagger axis, two
         // cases in three, lays the cells out as bricks: the slanted sides
         // flatten into one plane.

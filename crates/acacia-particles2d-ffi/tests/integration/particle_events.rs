@@ -40,8 +40,8 @@ fn death_event_drain_copies_engine_queue_once_per_frame() {
         &mut queue,
         ParticleDimension::D2,
         Entity::new(5, 1),
-        glam::Vec3::new(1.0, 2.0, 0.0),
-        glam::Vec3::new(4.0, 5.0, 0.0),
+        acacia_core::Vector3::new(1.0, 2.0, 0.0),
+        acacia_core::Vector3::new(4.0, 5.0, 0.0),
         0.5,
     );
     world.insert_resource(queue);

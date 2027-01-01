@@ -9,11 +9,9 @@
 //! remaining bits are reserved and rejected.
 
 use acacia_binary::typed_payload;
-use acacia_core::RectInt;
-use acacia_core::{Asset, Resource};
+use acacia_core::{Asset, RectInt, Resource, Vector2, Vector2Int};
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use glam::IVec2;
 use serde::{Deserialize, Serialize};
 
 const OCCUPIED_BIT: u64 = 1 << 32;
@@ -107,8 +105,8 @@ impl TileCell2D {
     /// Transform a source-local point into its displayed position. Coordinates
     /// are normalized to `[0, 1]`; Tiled's required order is diagonal first,
     /// then horizontal, then vertical.
-    pub fn transform_point(self, point: [f32; 2]) -> [f32; 2] {
-        let [mut x, mut y] = point;
+    pub fn transform_point(self, point: Vector2) -> Vector2 {
+        let Vector2 { mut x, mut y } = point;
         if self.flip_diagonal() {
             std::mem::swap(&mut x, &mut y);
         }
@@ -118,7 +116,7 @@ impl TileCell2D {
         if self.flip_vertical() {
             y = 1.0 - y;
         }
-        [x, y]
+        Vector2::new(x, y)
     }
 
     #[cfg(feature = "render")]
@@ -184,7 +182,7 @@ pub struct TileDataLenMismatch {
 pub enum TilemapBoundsError2D {
     /// Growing `bounds` to hold `cell` overflows `i32`.
     #[error("cell ({}, {}) is too far from tilemap bounds {bounds} to grow them", .cell.x, .cell.y)]
-    Overflow { bounds: RectInt, cell: IVec2 },
+    Overflow { bounds: RectInt, cell: Vector2Int },
     /// The dense cells of `bounds` cannot be allocated.
     #[error("cannot allocate the cells of tilemap bounds {bounds}")]
     Allocation { bounds: RectInt },
@@ -210,7 +208,7 @@ impl TryFrom<RawTileData> for TileData2D {
     fn try_from(payload: RawTileData) -> Result<Self, Self::Error> {
         let [x, y] = payload.bounds_min;
         let [width, height] = payload.bounds_size;
-        let bounds = RectInt::try_new(IVec2::new(x, y), IVec2::new(width, height)).ok_or_else(|| {
+        let bounds = RectInt::try_new(Vector2Int::new(x, y), Vector2Int::new(width, height)).ok_or_else(|| {
             decode_error(format!(
                 "TileData2D bounds ({x}, {y}, {width}, {height}) are not representable"
             ))
@@ -295,7 +293,7 @@ impl TileData2D {
     }
 
     /// Tile at `cell`. Cells outside the bounds read as an empty cell.
-    pub fn get_tile(&self, cell: IVec2) -> TileCell2D {
+    pub fn get_tile(&self, cell: Vector2Int) -> TileCell2D {
         self.bounds.index_of(cell).map_or(TileCell2D::EMPTY, |i| self.tiles[i])
     }
 
@@ -303,7 +301,7 @@ impl TileData2D {
     /// outside the bounds grows them to hold it; clearing a cell outside
     /// them changes nothing. Fails, leaving the data unchanged, only when
     /// the grown bounds cannot be held.
-    pub fn set_tile(&mut self, cell: IVec2, tile: TileCell2D) -> Result<bool, TilemapBoundsError2D> {
+    pub fn set_tile(&mut self, cell: Vector2Int, tile: TileCell2D) -> Result<bool, TilemapBoundsError2D> {
         if self.bounds.index_of(cell).is_none() {
             if tile.is_empty() {
                 return Ok(false);

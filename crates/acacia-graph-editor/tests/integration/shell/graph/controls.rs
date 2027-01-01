@@ -167,7 +167,7 @@ fn graph_ports_show_compatibility_and_expire_rejection_feedback_without_authorin
             .top
     };
     let rejected = border(&app);
-    assert!(rejected.r > 0.9 && rejected.g < 0.5, "{rejected:?}");
+    assert!(rejected.r() > 0.9 && rejected.g() < 0.5, "{rejected:?}");
     wait(&mut app, 1.0);
     assert_ne!(border(&app), rejected);
     assert_eq!(std::fs::read_to_string(&source).unwrap(), before);

@@ -3,9 +3,9 @@
 use std::path::Path;
 
 use acacia_asset::ProjectImportStore;
-use acacia_core::{AssetId, Color, Color32};
-use acacia_core::{SettingField, SettingRange, SettingValue, SettingValueKind};
-use glam::{Vec2, Vec3, Vec4};
+use acacia_core::{
+    AssetId, Color, Color32, SettingField, SettingRange, SettingValue, SettingValueKind, Vector2, Vector3, Vector4,
+};
 
 /// Converts an [`acacia_binary::Value`] into a [`toml_edit::Value`] matching
 /// `acacia-zone`'s canonical `acacia_binary` serialization layout.
@@ -68,6 +68,8 @@ pub enum ZoneFieldValueError {
         expected: usize,
         raw: String,
     },
+    #[error("color '{raw}' for '{field}' needs every channel in 0..=1")]
+    ColorOutOfRange { field: String, raw: String },
     #[error("invalid hex color '{raw}' for '{field}'")]
     InvalidHexColor { field: String, raw: String },
     #[error("invalid enum value '{raw}' for '{field}'; expected one of {valid:?}")]
@@ -144,10 +146,10 @@ pub fn format_field_display(schema: &SettingField, value: &SettingValue) -> Stri
         ),
         SettingValue::Color(c) => format!(
             "{}, {}, {}, {}",
-            format_scalar(c.r),
-            format_scalar(c.g),
-            format_scalar(c.b),
-            format_scalar(c.a)
+            format_scalar(c.r()),
+            format_scalar(c.g()),
+            format_scalar(c.b()),
+            format_scalar(c.a())
         ),
         SettingValue::Enum(raw) => schema
             .enum_values
@@ -215,25 +217,25 @@ pub fn parse_and_validate_field_value(
             let [x, y] = parse_float_tuple::<2>(trimmed, &schema.name)?;
             check_range(schema, f64::from(x))?;
             check_range(schema, f64::from(y))?;
-            Ok(SettingValue::Vec2(Vec2::new(x, y)))
+            Ok(SettingValue::Vec2(Vector2::new(x, y)))
         }
         SettingValueKind::Vec3 => {
             let [x, y, z] = parse_float_tuple::<3>(trimmed, &schema.name)?;
             for component in [x, y, z] {
                 check_range(schema, f64::from(component))?;
             }
-            Ok(SettingValue::Vec3(Vec3::new(x, y, z)))
+            Ok(SettingValue::Vec3(Vector3::new(x, y, z)))
         }
         SettingValueKind::Vec4 => {
             let [x, y, z, w] = parse_float_tuple::<4>(trimmed, &schema.name)?;
             for component in [x, y, z, w] {
                 check_range(schema, f64::from(component))?;
             }
-            Ok(SettingValue::Vec4(Vec4::new(x, y, z, w)))
+            Ok(SettingValue::Vec4(Vector4::new(x, y, z, w)))
         }
         SettingValueKind::Color => {
             let color = parse_color(trimmed, &schema.name)?;
-            for channel in [color.r, color.g, color.b, color.a] {
+            for channel in [color.r(), color.g(), color.b(), color.a()] {
                 check_range(schema, f64::from(channel))?;
             }
             Ok(SettingValue::Color(color))
@@ -282,7 +284,7 @@ pub fn validate_field_value(
         SettingValue::Vec2(v) => validate_floats(schema, &[v.x, v.y]),
         SettingValue::Vec3(v) => validate_floats(schema, &[v.x, v.y, v.z]),
         SettingValue::Vec4(v) => validate_floats(schema, &[v.x, v.y, v.z, v.w]),
-        SettingValue::Color(c) => validate_floats(schema, &[c.r, c.g, c.b, c.a]),
+        SettingValue::Color(c) => validate_floats(schema, &[c.r(), c.g(), c.b(), c.a()]),
         SettingValue::Enum(discriminant) => {
             if schema.enum_values.iter().any(|choice| choice.value == *discriminant) {
                 Ok(())
@@ -402,7 +404,10 @@ fn parse_color(raw: &str, field: &str) -> Result<Color, ZoneFieldValueError> {
             });
     }
     let [r, g, b, a] = parse_float_tuple::<4>(raw, field)?;
-    Ok(Color::new(r, g, b, a))
+    Color::try_new(r, g, b, a).ok_or_else(|| ZoneFieldValueError::ColorOutOfRange {
+        field: field.to_owned(),
+        raw: raw.to_owned(),
+    })
 }
 
 fn parse_enum(schema: &SettingField, raw: &str) -> Result<i32, ZoneFieldValueError> {

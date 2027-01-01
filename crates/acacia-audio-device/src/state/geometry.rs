@@ -13,6 +13,8 @@ use acacia_audio_spatial::{
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
 use acacia_audio_spatial::{geometry::AudioGeometryOcclusionStatus, spatial::listeners::AudioListenerSelection};
 use acacia_audio_voice::voice::source::AudioPlaybackState;
+#[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
+use acacia_core::engine::ToGlam;
 use glam::Vec3;
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
 use std::sync::atomic::Ordering;
@@ -208,7 +210,7 @@ impl AudioState {
                     }
                     let Some(loss) = query(GeometryRay {
                         source,
-                        listener: listener.position,
+                        listener: listener.position.to_glam(),
                         listener_index: index,
                         source_entity,
                         options: state.options,

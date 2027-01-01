@@ -4,16 +4,16 @@
 //! script that declared `Physics2D` for reading, or a query from one that
 //! left it out, faults the frame.
 
+use acacia_core::Vector2;
 use acacia_script_rs::script::{ScriptCtx, Update, script};
-use glam::Vec2;
 
 use super::{Answers, WORLD, answers, harness_with_settings, harness_with_world};
 use crate::PhysicsSettings2D;
 use crate::script::{Physics2D, Rigidbody2D};
 use crate::test_support::{PUSH, far_hit, hit, overlap};
 
-const SETTINGS_GRAVITY: Vec2 = Vec2::new(1.0, -7.5);
-const GRAVITY: Vec2 = Vec2::new(0.5, -3.5);
+const SETTINGS_GRAVITY: Vector2 = Vector2::new(1.0, -7.5);
+const GRAVITY: Vector2 = Vector2::new(0.5, -3.5);
 
 /// Asks every scene query of [`WORLD`], declaring `Physics2D` for reading.
 #[script(access(call_read(Physics2D)))]
@@ -33,7 +33,7 @@ impl Update for WorldAsker {
 #[script(access(call_write(Physics2D)))]
 #[derive(Clone, Default)]
 struct GravityWriter {
-    before: Option<Option<Vec2>>,
+    before: Option<Option<Vector2>>,
 }
 
 impl Update for GravityWriter {

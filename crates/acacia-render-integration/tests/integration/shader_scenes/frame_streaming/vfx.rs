@@ -1,6 +1,6 @@
 use acacia_app::{App, FrameExecution, Time};
 use acacia_binary::binary_value::encode as encode_binary_value;
-use acacia_core::{AssetId, AssetRef, Entity};
+use acacia_core::{AssetId, AssetRef, Entity, Vector3, Vector4};
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_gpu::test_helpers::try_init_gpu;
@@ -8,7 +8,6 @@ use acacia_loader::AssetServer;
 use acacia_particles3d::{CpuParticleSystem3D, GpuParticleSystem3D};
 use acacia_render::FrameTarget;
 use acacia_vfx::{CollisionMode, ParticleColor, ParticleEffect, ParticleValue, SimulationSpace};
-use glam::{Vec3, Vec4};
 
 use super::{counting_device, frame_writes};
 use crate::shader_scenes::mixed_camera_jobs::{Pixel, bare_mixed_app_with, pixel, render};
@@ -41,7 +40,8 @@ fn still_green_particles() -> ParticleEffect {
     acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(1000.0);
     acacia_vfx::engine::effect::initial_mut(&mut effect).speed = ParticleValue::constant(0.0);
     acacia_vfx::engine::effect::initial_mut(&mut effect).size = ParticleValue::constant(2.0);
-    acacia_vfx::engine::effect::initial_mut(&mut effect).color = ParticleColor::constant(Vec4::new(0.0, 1.0, 0.0, 1.0));
+    acacia_vfx::engine::effect::initial_mut(&mut effect).color =
+        ParticleColor::constant(Vector4::new(0.0, 1.0, 0.0, 1.0));
     effect
 }
 
@@ -74,7 +74,7 @@ fn spawn_emitter(app: &mut App, x: f32, gpu_particles: bool) -> Entity {
 
 fn at(x: f32) -> WorldTransform3D {
     acacia_ecs::Transform3D::identity()
-        .with_local_position(Vec3::new(x, 0.0, 10.0))
+        .with_local_position(Vector3::new(x, 0.0, 10.0))
         .to_world()
 }
 

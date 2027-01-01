@@ -16,7 +16,7 @@ fn box_footprint_expanded_by_agent_radius_has_correct_aabb() {
     // => expanded footprint AABB is (-1.5, -1.5) .. (1.5, 1.5).
     let volumes = obstacle_footprint(
         &ObstacleShape3D::Box {
-            half_extents: Vec3::new(1.0, 1.0, 1.0),
+            half_extents: Vector3::new(1.0, 1.0, 1.0),
         },
         Vec3::ZERO,
         Quat::IDENTITY,
@@ -64,7 +64,7 @@ fn cylinder_footprint_is_16_gon() {
 fn box_footprint_with_zero_radius_collapses_to_rectangle_corners() {
     let volumes = obstacle_footprint(
         &ObstacleShape3D::Box {
-            half_extents: Vec3::new(2.0, 1.0, 1.0),
+            half_extents: Vector3::new(2.0, 1.0, 1.0),
         },
         Vec3::new(5.0, 0.0, 7.0),
         Quat::IDENTITY,
@@ -84,7 +84,7 @@ fn box_footprint_rotates_with_quat() {
     let rot = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
     let volumes = obstacle_footprint(
         &ObstacleShape3D::Box {
-            half_extents: Vec3::new(2.0, 1.0, 1.0),
+            half_extents: Vector3::new(2.0, 1.0, 1.0),
         },
         Vec3::ZERO,
         rot,

@@ -1,6 +1,8 @@
 //! The terrain editor's shape tool in the World View, through a live editor
 //! host, the managed editor and the 2D renderer's World View.
 
+use acacia_core::Vector2;
+use acacia_core::engine::{ToGlam, ToScript};
 use std::sync::{Arc, Mutex};
 
 use crate::editor_driver::managed_session_turn;
@@ -36,7 +38,7 @@ const TOOL: &str = "acacia.terrain2d.shape";
 
 fn linear(position: Vec2) -> SplinePoint2D {
     SplinePoint2D {
-        position,
+        position: position.to_script(),
         ..SplinePoint2D::default()
     }
 }
@@ -238,11 +240,11 @@ fn dragging_a_point_moves_it_live_and_undoes_in_one_step() {
     let before = square();
     let tools = ShapeTools::new(&before, true);
     tools.activate();
-    tools.pointer(WorldPointerPhase::Down, before[0].position);
+    tools.pointer(WorldPointerPhase::Down, before[0].position.to_glam());
     tools.pointer(WorldPointerPhase::Move, Vec2::new(-0.5, -0.25));
-    assert!(tools.points()[0].position.distance(Vec2::new(-0.5, -0.25)) < 0.0001);
+    assert!(tools.points()[0].position.distance(Vector2::new(-0.5, -0.25)) < 0.0001);
     tools.pointer(WorldPointerPhase::Move, Vec2::new(-0.25, -0.1));
-    assert!(tools.points()[0].position.distance(Vec2::new(-0.25, -0.1)) < 0.0001);
+    assert!(tools.points()[0].position.distance(Vector2::new(-0.25, -0.1)) < 0.0001);
     tools.pointer(WorldPointerPhase::Up, Vec2::new(-0.25, -0.1));
     assert!(tools.undo());
     assert_eq!(tools.points(), before);
@@ -254,14 +256,14 @@ fn clicking_the_outline_inserts_a_point_without_changing_the_shape() {
     let _turn = managed_session_turn();
     let mut before = square();
     before[0].mode = SplineTangentMode::Broken;
-    before[0].out_tangent = Vec2::new(0.5, 0.5);
+    before[0].out_tangent = Vector2::new(0.5, 0.5);
     before[1].mode = SplineTangentMode::Broken;
-    before[1].in_tangent = Vec2::new(-0.5, 0.5);
+    before[1].in_tangent = Vector2::new(-0.5, 0.5);
     let tools = ShapeTools::new(&before, true);
     tools.activate();
     let original = spline(&before, true);
     // The middle of the first of four segments.
-    tools.click(original.position_at(0.125));
+    tools.click(original.position_at(0.125).to_glam());
     let after = tools.points();
     assert_eq!(after.len(), before.len() + 1);
     let split = spline(&after, true);
@@ -289,10 +291,10 @@ fn delete_keeps_three_points_on_a_closed_shape() {
     let _turn = managed_session_turn();
     let tools = ShapeTools::new(&square(), true);
     tools.activate();
-    tools.click(tools.points()[0].position);
+    tools.click(tools.points()[0].position.to_glam());
     tools.key("Delete");
     assert_eq!(tools.points().len(), 3);
-    tools.click(tools.points()[0].position);
+    tools.click(tools.points()[0].position.to_glam());
     tools.key("Backspace");
     assert_eq!(tools.points().len(), 3);
 }
@@ -302,7 +304,7 @@ fn mode_keys_set_the_tangent_mode() {
     let _turn = managed_session_turn();
     let tools = ShapeTools::new(&square(), true);
     tools.activate();
-    tools.click(tools.points()[0].position);
+    tools.click(tools.points()[0].position.to_glam());
     tools.key("Digit2");
     assert_eq!(tools.points()[0].mode, SplineTangentMode::Continuous);
     assert!(tools.points()[0].in_tangent.length() > 0.0);
@@ -321,7 +323,7 @@ fn escape_restores_the_points_of_a_drag() {
     let before = square();
     let tools = ShapeTools::new(&before, true);
     tools.activate();
-    tools.pointer(WorldPointerPhase::Down, before[0].position);
+    tools.pointer(WorldPointerPhase::Down, before[0].position.to_glam());
     tools.pointer(WorldPointerPhase::Move, Vec2::new(-0.5, -0.25));
     assert_ne!(tools.points(), before);
     let depth = tools.with(|services| {

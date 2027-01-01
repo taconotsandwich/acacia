@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Quaternion;
 use acacia_value::{Value, ValueShape};
 #[test]
 fn output_abi_validates_values_and_rejects_released_ids() {
@@ -70,7 +71,7 @@ fn output_abi_validates_values_and_rejects_released_ids() {
     assert_ne!(lease, 0);
     assert_eq!(
         acacia_tween::output::registry::resolve(id).unwrap().read(),
-        Value::Quat(glam::Quat::IDENTITY)
+        Value::Quat(Quaternion::IDENTITY)
     );
     assert_eq!(acacia_tween_output_release(lease), StatusCode::Ok);
     assert!(matches!(

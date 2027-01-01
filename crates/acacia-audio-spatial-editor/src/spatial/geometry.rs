@@ -1,5 +1,6 @@
 //! The world-space math the gizmos draw and evaluate handles with.
 
+use acacia_core::engine::ToGlam;
 use acacia_core::{NodePose2D, NodePose3D};
 use glam::{Affine2, Mat4, Quat, Vec2, Vec3};
 
@@ -39,7 +40,8 @@ impl Pose {
                 rotation: local.rotation.normalize(),
                 ..local
             }
-            .to_mat4()
+            .to_matrix()
+            .to_glam()
                 * matrix
         });
         let (scale, rotation, position) = matrix.to_scale_rotation_translation();
@@ -87,7 +89,7 @@ impl Pose2D {
     pub(crate) fn composed(chain: impl IntoIterator<Item = NodePose2D>) -> Self {
         let matrix = chain
             .into_iter()
-            .fold(Affine2::IDENTITY, |matrix, local| local.to_affine() * matrix);
+            .fold(Affine2::IDENTITY, |matrix, local| local.to_matrix().to_glam() * matrix);
         let det = matrix.matrix2.determinant();
         let x_len = matrix.matrix2.x_axis.length();
         let y_len = matrix.matrix2.y_axis.length();

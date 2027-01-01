@@ -226,7 +226,7 @@ fn a_rule_written_for_a_fragment_says_nothing_about_the_element() {
     let style = resolve_style(&dom, 0, None, &[sheet]);
 
     assert!(
-        style.color.r < 0.01,
+        style.color.r() < 0.01,
         "the element keeps its own colour, got {:?}",
         style.color
     );
@@ -247,9 +247,9 @@ fn a_selection_rule_gives_the_fragment_a_style_the_element_does_not_have() {
     let fragment = resolve_fragment(&dom, 0, PseudoElement::Selection, &element, &sheets)
         .expect("the rule gives the fragment a style");
 
-    assert!(fragment.color.r > 0.99, "got {:?}", fragment.color);
+    assert!(fragment.color.r() > 0.99, "got {:?}", fragment.color);
     assert!(
-        fragment.background_color.b > 0.99,
+        fragment.background_color.b() > 0.99,
         "got {:?}",
         fragment.background_color
     );
@@ -296,7 +296,7 @@ fn fragment_rules_cascade_by_specificity_like_any_other() {
         .expect("both rules reach the fragment");
 
     assert!(
-        fragment.color.r > 0.99,
+        fragment.color.r() > 0.99,
         "the more specific rule wins over the later one, got {:?}",
         fragment.color
     );

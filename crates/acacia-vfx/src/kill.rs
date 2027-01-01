@@ -48,7 +48,7 @@ pub fn kill_expired<V: ParticleVec>(particles: &mut ParticleBuffer<V>) -> u32 {
 ///
 /// Identical removal semantics to [`kill_expired`], but the dying particle's
 /// final `(position, velocity, lifetime)` is captured *before* the swap-remove
-/// overwrites its slot. Positions/velocities are promoted to [`Vec3`](glam::Vec3)
+/// overwrites its slot. Positions/velocities are promoted to [`Vector3`](acacia_core::Vector3)
 /// via [`ParticleVec::to_vec3`] (identity for 3D, `z = 0` for 2D) so a single
 /// event type serves both dimensions. Returns the number of particles killed
 /// (equal to the number of events pushed).

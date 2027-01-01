@@ -1,4 +1,5 @@
-use acacia_core::BoundsInt;
+use acacia_core::engine::ToScript;
+use acacia_core::{BoundsInt, Vector3Int};
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use glam::IVec3;
 
@@ -13,7 +14,7 @@ fn painted() -> TileData3D {
         (IVec3::new(0, 0, 0), TileCell3D::new(0, CellOrientation::IDENTITY)),
         (IVec3::new(15, 31, -1), TileCell3D::new(u32::MAX, turned)),
     ] {
-        data.set_tile(cell, tile).unwrap();
+        data.set_tile(cell.to_script(), tile).unwrap();
     }
     data
 }
@@ -41,7 +42,7 @@ fn tile_data3d_round_trips_and_rejects_unsorted_cells() {
 #[test]
 fn tile_data3d_keeps_an_emptied_chunk_out_of_the_payload() {
     let mut data = painted();
-    data.set_tile(IVec3::ZERO, TileCell3D::EMPTY).unwrap();
+    data.set_tile(Vector3Int::ZERO, TileCell3D::EMPTY).unwrap();
     let decoded = TileData3D::decode_bytes(&data.encode_bytes().unwrap()).unwrap();
     assert_eq!(decoded, data);
     assert!(decoded.chunk_by_key(IVec3::ZERO).is_none());

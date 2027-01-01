@@ -1,3 +1,4 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -126,9 +127,9 @@ fn plan(world: &World, entity: Entity) -> Option<Plan> {
         .unwrap_or_default();
     let placement = CollisionPlacement {
         tileset,
-        scale: transform.scale(),
-        cell_size: tilemap.cell_size(),
-        tile_anchor: tilemap.tile_anchor(),
+        scale: transform.scale().to_glam(),
+        cell_size: tilemap.cell_size().to_glam(),
+        tile_anchor: tilemap.tile_anchor().to_glam(),
         hexagons: tilemap.hexagons(),
         settings: world
             .get_component::<Collider3D>(entity)
@@ -159,7 +160,7 @@ fn plan(world: &World, entity: Entity) -> Option<Plan> {
             &tilemap,
             &plan.placement.tileset,
             server.as_deref(),
-            transform.scale(),
+            transform.scale().to_glam(),
             key,
             chunk,
             |tile| Some(&tile.collision),
@@ -216,7 +217,7 @@ fn spawn_child(
 ) -> Entity {
     let child = world.spawn();
     let shape = ColliderShape3D::Mesh {
-        vertices: mesh.vertices,
+        vertices: mesh.vertices.to_script(),
         indices: mesh.indices,
     };
     world.add_component(child, placement.settings.clone().unwrap_or_default().with_shape(shape));

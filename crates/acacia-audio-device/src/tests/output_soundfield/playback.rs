@@ -1,5 +1,6 @@
 use acacia_audio_core::{channels::AudioSpeaker, channels::AudioSpeakerLayout, clip::AudioClip};
 use acacia_audio_mixer::{schema::output::AmbisonicOrder, state::options::AudioPlayOptions};
+use acacia_core::engine::ToScript;
 use crossbeam_channel::Receiver;
 
 use super::*;
@@ -65,7 +66,7 @@ fn encoded_clip(value: AmbisonicOrder, direction: Vec3) -> (AudioClip, Vec<f32>)
     let tone: Vec<f32> = (0..frames)
         .map(|frame| (frame as f32 * 440.0 * std::f32::consts::TAU / 48_000.0).sin() * 0.25)
         .collect();
-    let encoder = value.encoding_matrix(direction).unwrap();
+    let encoder = value.encoding_matrix(direction.to_script()).unwrap();
     let channels = usize::from(value.channel_count());
     let mut pcm = vec![0.0; frames * channels];
     for (frame, sample) in pcm.chunks_exact_mut(channels).zip(&tone) {
@@ -144,7 +145,7 @@ fn a_higher_order_clip_renders_on_the_speaker_of_its_direction_at_any_block_size
 }
 
 fn decoded_gains(value: AmbisonicOrder, layout: &AudioSpeakerLayout, direction: Vec3) -> Vec<f32> {
-    let encoded = value.encoding_matrix(direction).unwrap();
+    let encoded = value.encoding_matrix(direction.to_script()).unwrap();
     let decoder = value.decoding_matrix(layout).unwrap();
     (0..decoder.output_channels())
         .map(|row| {

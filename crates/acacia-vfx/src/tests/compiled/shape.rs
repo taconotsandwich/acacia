@@ -4,6 +4,8 @@
 
 use std::f32::consts::{FRAC_PI_2, TAU};
 
+use glam::{Vec2, Vec3};
+
 use crate::effect::{EmitFrom, EmitterShapeDesc, ShapeOptions};
 
 fn plain(desc: EmitterShapeDesc) -> CompiledShape {
@@ -128,7 +130,7 @@ fn an_arc_limits_cone_and_circle_spawns_to_its_sector() {
 fn boxes_spawn_inside_on_faces_or_on_edges() {
     let half = Vec3::new(1.0, 2.0, 3.0);
     let within = |p: Vec3| p.abs().cmple(half + 1e-5).all();
-    let volume = plain(EmitterShapeDesc::Box { half_extents: half });
+    let volume = plain(EmitterShapeDesc::Box { half_extents: half.to_script() });
     for random in draws(1000) {
         let (position, direction) = volume.sample_3d(random, None);
         assert!(within(position));
@@ -139,7 +141,7 @@ fn boxes_spawn_inside_on_faces_or_on_edges() {
         emit_from: EmitFrom::Shell,
         ..Default::default()
     };
-    let shell = with_options(EmitterShapeDesc::Box { half_extents: half }, &options);
+    let shell = with_options(EmitterShapeDesc::Box { half_extents: half.to_script() }, &options);
     for random in draws(1000) {
         let (position, direction) = shell.sample_3d(random, None);
         assert!(within(position));
@@ -149,7 +151,7 @@ fn boxes_spawn_inside_on_faces_or_on_edges() {
     }
 
     options.emit_from = EmitFrom::Edge;
-    let edges = with_options(EmitterShapeDesc::Box { half_extents: half }, &options);
+    let edges = with_options(EmitterShapeDesc::Box { half_extents: half.to_script() }, &options);
     for random in draws(1000) {
         let (position, _) = edges.sample_3d(random, None);
         let pinned = (0..3)
@@ -164,7 +166,7 @@ fn two_d_shapes_spawn_in_the_plane() {
     let edge = plain(EmitterShapeDesc::Edge { length: 4.0 });
     let circle = plain(EmitterShapeDesc::Circle { radius: 3.0 });
     let rectangle = plain(EmitterShapeDesc::Rectangle {
-        half_extents: Vec2::new(3.0, 5.0),
+        half_extents: Vector2::new(3.0, 5.0),
     });
     for random in draws(1000) {
         let (position, direction) = edge.sample_2d(random);
@@ -187,7 +189,7 @@ fn two_d_shapes_spawn_in_the_plane() {
     };
     let outline = with_options(
         EmitterShapeDesc::Rectangle {
-            half_extents: Vec2::new(3.0, 5.0),
+            half_extents: Vector2::new(3.0, 5.0),
         },
         &options,
     );
@@ -202,16 +204,16 @@ fn two_d_shapes_spawn_in_the_plane() {
 #[test]
 fn placement_options_move_scale_and_turn_the_shape() {
     let options = ShapeOptions {
-        offset: Vec3::new(0.0, 10.0, 0.0),
-        scale: Vec3::splat(2.0),
-        rotation: Vec3::new(0.0, 0.0, FRAC_PI_2),
+        offset: Vector3::new(0.0, 10.0, 0.0),
+        scale: Vector3::splat(2.0),
+        rotation: Vector3::new(0.0, 0.0, FRAC_PI_2),
         ..Default::default()
     };
     let shape = with_options(EmitterShapeDesc::Sphere { radius: 1.0 }, &options);
     assert!(!shape.is_plain());
     for random in draws(500) {
         let (position, direction) = shape.sample_3d(random, None);
-        assert!((position - options.offset).length() <= 2.0 + 1e-4);
+        assert!((position - options.offset.to_glam()).length() <= 2.0 + 1e-4);
         assert!(is_unit3(direction));
     }
 
@@ -251,7 +253,7 @@ fn direction_blending_keeps_unit_directions() {
     };
     let spherized = with_options(
         EmitterShapeDesc::Box {
-            half_extents: Vec3::ONE,
+            half_extents: Vector3::ONE,
         },
         &options,
     );
@@ -281,7 +283,7 @@ fn rotation_only_and_scale_only_options_mark_shape_as_placed() {
     let rotated = with_options(
         EmitterShapeDesc::Edge { length: 1.0 },
         &ShapeOptions {
-            rotation: Vec3::new(0.0, 0.0, FRAC_PI_2),
+            rotation: Vector3::new(0.0, 0.0, FRAC_PI_2),
             ..Default::default()
         },
     );
@@ -293,7 +295,7 @@ fn rotation_only_and_scale_only_options_mark_shape_as_placed() {
         EmitterShapeDesc::Sphere { radius: 1.0 },
         &ShapeOptions {
             emit_from: EmitFrom::Shell,
-            scale: Vec3::splat(2.0),
+            scale: Vector3::splat(2.0),
             ..Default::default()
         },
     );
@@ -307,8 +309,8 @@ fn zero_randomize_direction_preserves_degenerate_mesh_direction() {
     #[derive(Debug)]
     struct DegenerateMesh;
     impl crate::mesh_source::SurfaceSamples for DegenerateMesh {
-        fn sample(&self, _: [f32; 3]) -> (Vec3, Vec3) {
-            (Vec3::ZERO, Vec3::ZERO)
+        fn sample(&self, _: [f32; 3]) -> (Vector3, Vector3) {
+            (Vector3::ZERO, Vector3::ZERO)
         }
         fn gpu_triangles(&self) -> Vec<crate::mesh_source::MeshTriangleGpu> {
             Vec::new()
@@ -320,7 +322,7 @@ fn zero_randomize_direction_preserves_degenerate_mesh_direction() {
             mesh: crate::effect::MeshRef::new(AssetId::new()),
         },
         &ShapeOptions {
-            offset: Vec3::X,
+            offset: Vector3::UNIT_X,
             randomize_direction: 0.0,
             ..Default::default()
         },
@@ -342,7 +344,7 @@ fn randomized_point_direction_matches_randomize_channel() {
     let random = ParticleRandom::new(particle_seed(0x5eed, 0));
     let base = random.unit_sphere(0x41, 0x42);
     let other = random.unit_sphere(channel::RANDOMIZE_DIRECTION, channel::RANDOMIZE_DIRECTION + 1);
-    let expected = base.lerp(other, 0.5).normalize_or(other);
+    let expected = base.lerp(other, 0.5).to_glam().normalize_or(other.to_glam());
     let (position, direction) = shape.sample_3d(random, None);
     assert_eq!(position, Vec3::ZERO);
     assert_eq!(direction, expected);
@@ -351,7 +353,7 @@ fn randomized_point_direction_matches_randomize_channel() {
 #[test]
 fn rectangle_samples_both_positive_and_negative_coordinates() {
     let shape = plain(EmitterShapeDesc::Rectangle {
-        half_extents: Vec2::new(3.0, 5.0),
+        half_extents: Vector2::new(3.0, 5.0),
     });
     let mut neg_x = false;
     let mut neg_y = false;

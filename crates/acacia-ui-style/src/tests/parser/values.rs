@@ -50,9 +50,9 @@ fn parse_named_color() {
     let decl = &sheet.rules[0].declarations[0];
     match decl.parsed().unwrap() {
         CssProperty::Color(c) => {
-            assert!((c.r - 1.0).abs() < 0.01);
-            assert!(c.g.abs() < 0.01);
-            assert!(c.b.abs() < 0.01);
+            assert!((c.r() - 1.0).abs() < 0.01);
+            assert!(c.g().abs() < 0.01);
+            assert!(c.b().abs() < 0.01);
         }
         other => panic!("expected Color, got {:?}", other),
     }
@@ -64,18 +64,18 @@ fn parse_hex_color_variants() {
     let sheet = parse_stylesheet(css).unwrap();
     match sheet.rules[0].declarations[0].parsed().unwrap() {
         CssProperty::Color(c) => {
-            assert!(c.r.abs() < 0.01);
-            assert!((c.g - 1.0).abs() < 0.01);
-            assert!(c.b.abs() < 0.01);
+            assert!(c.r().abs() < 0.01);
+            assert!((c.g() - 1.0).abs() < 0.01);
+            assert!(c.b().abs() < 0.01);
         }
         other => panic!("expected Color, got {:?}", other),
     }
     match sheet.rules[0].declarations[1].parsed().unwrap() {
         CssProperty::BackgroundColor(c) => {
-            assert!(c.r.abs() < 0.01);
-            assert!(c.g.abs() < 0.01);
-            assert!((c.b - 1.0).abs() < 0.01);
-            assert!((c.a - 0.502).abs() < 0.01);
+            assert!(c.r().abs() < 0.01);
+            assert!(c.g().abs() < 0.01);
+            assert!((c.b() - 1.0).abs() < 0.01);
+            assert!((c.a() - 0.502).abs() < 0.01);
         }
         other => panic!("expected BackgroundColor, got {:?}", other),
     }
@@ -127,10 +127,10 @@ fn parse_hsl_red() {
     let sheet = parse_stylesheet(css).unwrap();
     match sheet.rules[0].declarations[0].parsed().unwrap() {
         CssProperty::Color(c) => {
-            assert!((c.r - 1.0).abs() < 0.01, "r={}", c.r);
-            assert!(c.g.abs() < 0.01, "g={}", c.g);
-            assert!(c.b.abs() < 0.01, "b={}", c.b);
-            assert!((c.a - 1.0).abs() < 0.01, "a={}", c.a);
+            assert!((c.r() - 1.0).abs() < 0.01, "r={}", c.r());
+            assert!(c.g().abs() < 0.01, "g={}", c.g());
+            assert!(c.b().abs() < 0.01, "b={}", c.b());
+            assert!((c.a() - 1.0).abs() < 0.01, "a={}", c.a());
         }
         other => panic!("expected Color, got {:?}", other),
     }
@@ -142,9 +142,9 @@ fn parse_hsl_green() {
     let sheet = parse_stylesheet(css).unwrap();
     match sheet.rules[0].declarations[0].parsed().unwrap() {
         CssProperty::Color(c) => {
-            assert!(c.r.abs() < 0.01, "r={}", c.r);
-            assert!((c.g - 1.0).abs() < 0.01, "g={}", c.g);
-            assert!(c.b.abs() < 0.01, "b={}", c.b);
+            assert!(c.r().abs() < 0.01, "r={}", c.r());
+            assert!((c.g() - 1.0).abs() < 0.01, "g={}", c.g());
+            assert!(c.b().abs() < 0.01, "b={}", c.b());
         }
         other => panic!("expected Color, got {:?}", other),
     }
@@ -156,9 +156,9 @@ fn parse_hsl_blue() {
     let sheet = parse_stylesheet(css).unwrap();
     match sheet.rules[0].declarations[0].parsed().unwrap() {
         CssProperty::Color(c) => {
-            assert!(c.r.abs() < 0.01, "r={}", c.r);
-            assert!(c.g.abs() < 0.01, "g={}", c.g);
-            assert!((c.b - 1.0).abs() < 0.01, "b={}", c.b);
+            assert!(c.r().abs() < 0.01, "r={}", c.r());
+            assert!(c.g().abs() < 0.01, "g={}", c.g());
+            assert!((c.b() - 1.0).abs() < 0.01, "b={}", c.b());
         }
         other => panic!("expected Color, got {:?}", other),
     }
@@ -170,9 +170,9 @@ fn parse_hsl_black() {
     let sheet = parse_stylesheet(css).unwrap();
     match sheet.rules[0].declarations[0].parsed().unwrap() {
         CssProperty::Color(c) => {
-            assert!(c.r.abs() < 0.01);
-            assert!(c.g.abs() < 0.01);
-            assert!(c.b.abs() < 0.01);
+            assert!(c.r().abs() < 0.01);
+            assert!(c.g().abs() < 0.01);
+            assert!(c.b().abs() < 0.01);
         }
         other => panic!("expected Color, got {:?}", other),
     }
@@ -184,9 +184,9 @@ fn parse_hsl_white() {
     let sheet = parse_stylesheet(css).unwrap();
     match sheet.rules[0].declarations[0].parsed().unwrap() {
         CssProperty::Color(c) => {
-            assert!((c.r - 1.0).abs() < 0.01);
-            assert!((c.g - 1.0).abs() < 0.01);
-            assert!((c.b - 1.0).abs() < 0.01);
+            assert!((c.r() - 1.0).abs() < 0.01);
+            assert!((c.g() - 1.0).abs() < 0.01);
+            assert!((c.b() - 1.0).abs() < 0.01);
         }
         other => panic!("expected Color, got {:?}", other),
     }
@@ -198,10 +198,10 @@ fn parse_hsla_with_alpha() {
     let sheet = parse_stylesheet(css).unwrap();
     match sheet.rules[0].declarations[0].parsed().unwrap() {
         CssProperty::Color(c) => {
-            assert!((c.r - 1.0).abs() < 0.01, "r={}", c.r);
-            assert!(c.g.abs() < 0.01, "g={}", c.g);
-            assert!(c.b.abs() < 0.01, "b={}", c.b);
-            assert!((c.a - 0.5).abs() < 0.01, "a={}", c.a);
+            assert!((c.r() - 1.0).abs() < 0.01, "r={}", c.r());
+            assert!(c.g().abs() < 0.01, "g={}", c.g());
+            assert!(c.b().abs() < 0.01, "b={}", c.b());
+            assert!((c.a() - 0.5).abs() < 0.01, "a={}", c.a());
         }
         other => panic!("expected Color, got {:?}", other),
     }
@@ -216,7 +216,7 @@ fn a_colour_alpha_reads_as_a_number_or_a_percentage() {
         (".x { color: rgb(255 0 0 / 0.75); }", 0.75),
     ] {
         match single_property(css) {
-            CssProperty::Color(c) => assert!((c.a - alpha).abs() < 1e-4, "{css}: a={}", c.a),
+            CssProperty::Color(c) => assert!((c.a() - alpha).abs() < 1e-4, "{css}: a={}", c.a()),
             other => panic!("expected Color from {css}, got {other:?}"),
         }
     }
@@ -632,10 +632,10 @@ fn an_oblique_angle_is_dropped_rather_than_read_as_the_bare_keyword() {
 #[test]
 fn parses_css_color_4_spaces_and_syntaxes() {
     let close = |c: Color, expected: [f32; 4]| {
-        (c.r - expected[0]).abs() < 0.02
-            && (c.g - expected[1]).abs() < 0.02
-            && (c.b - expected[2]).abs() < 0.02
-            && (c.a - expected[3]).abs() < 0.02
+        (c.r() - expected[0]).abs() < 0.02
+            && (c.g() - expected[1]).abs() < 0.02
+            && (c.b() - expected[2]).abs() < 0.02
+            && (c.a() - expected[3]).abs() < 0.02
     };
 
     for (css, expected) in [
@@ -685,10 +685,10 @@ fn parses_css_color_4_spaces_and_syntaxes() {
 #[test]
 fn parses_color_mix_spaces_and_hue_interpolation() {
     let close = |c: Color, expected: [f32; 4]| {
-        (c.r - expected[0]).abs() < 0.02
-            && (c.g - expected[1]).abs() < 0.02
-            && (c.b - expected[2]).abs() < 0.02
-            && (c.a - expected[3]).abs() < 0.02
+        (c.r() - expected[0]).abs() < 0.02
+            && (c.g() - expected[1]).abs() < 0.02
+            && (c.b() - expected[2]).abs() < 0.02
+            && (c.a() - expected[3]).abs() < 0.02
     };
 
     for (css, expected) in [
@@ -731,7 +731,7 @@ fn parses_color_mix_spaces_and_hue_interpolation() {
     let CssProperty::Color(oklab_mix) = inline_longhand("color", "color-mix(in oklab, red, blue)") else {
         panic!("expected oklab color-mix");
     };
-    assert!(oklab_mix.r > 0.5 && oklab_mix.b > 0.5);
+    assert!(oklab_mix.r() > 0.5 && oklab_mix.b() > 0.5);
 
     for invalid in [
         "color-mix(in srgb longer hue, red, blue)",
@@ -754,19 +754,19 @@ fn color_mix_with_zero_interpolated_alpha_avoids_nan() {
     ) else {
         panic!("expected Color from color-mix");
     };
-    assert!((mixed.r - 0.5).abs() < 1e-5, "r = {}", mixed.r);
-    assert!(mixed.g.abs() < 1e-5, "g = {}", mixed.g);
-    assert!((mixed.b - 0.5).abs() < 1e-5, "b = {}", mixed.b);
-    assert!(mixed.a.abs() < 1e-5, "a = {}", mixed.a);
+    assert!((mixed.r() - 0.5).abs() < 1e-5, "r = {}", mixed.r());
+    assert!(mixed.g().abs() < 1e-5, "g = {}", mixed.g());
+    assert!((mixed.b() - 0.5).abs() < 1e-5, "b = {}", mixed.b());
+    assert!(mixed.a().abs() < 1e-5, "a = {}", mixed.a());
 }
 
 #[test]
 fn color_mix_in_hwb_interpolates_hue_whiteness_and_blackness() {
     let close = |c: Color, expected: [f32; 4]| {
-        (c.r - expected[0]).abs() < 0.02
-            && (c.g - expected[1]).abs() < 0.02
-            && (c.b - expected[2]).abs() < 0.02
-            && (c.a - expected[3]).abs() < 0.02
+        (c.r() - expected[0]).abs() < 0.02
+            && (c.g() - expected[1]).abs() < 0.02
+            && (c.b() - expected[2]).abs() < 0.02
+            && (c.a() - expected[3]).abs() < 0.02
     };
     for (css, expected) in [
         (
@@ -787,8 +787,8 @@ fn oklab_near_srgb_gamut_clips_within_jnd() {
     let CssProperty::Color(c) = inline_longhand("color", "oklab(0.9 -0.14 -0.06)") else {
         panic!("expected Color from oklab");
     };
-    assert!((c.r - 0.054_347_9).abs() < 1e-5, "r = {}", c.r);
-    assert!((c.g - 0.983_288_7).abs() < 1e-5, "g = {}", c.g);
-    assert!((c.b - 1.0).abs() < 1e-5, "b = {}", c.b);
-    assert!((c.a - 1.0).abs() < 1e-5, "a = {}", c.a);
+    assert!((c.r() - 0.054_347_9).abs() < 1e-5, "r = {}", c.r());
+    assert!((c.g() - 0.983_288_7).abs() < 1e-5, "g = {}", c.g());
+    assert!((c.b() - 1.0).abs() < 1e-5, "b = {}", c.b());
+    assert!((c.a() - 1.0).abs() < 1e-5, "a = {}", c.a());
 }

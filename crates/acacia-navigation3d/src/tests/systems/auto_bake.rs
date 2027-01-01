@@ -1,11 +1,11 @@
+use acacia_core::{Entity, Quaternion, Vector3};
 use std::time::{Duration, Instant};
 
 use acacia_app::{App, Time};
-use acacia_core::Entity;
 use acacia_ecs::{Children, FixedTimestep, Parent, Transform3D, World, WorldTransform3D};
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
 use acacia_navigation::settings::NavigationSettings;
-use glam::{Quat, Vec3};
+use glam::Vec3;
 
 use super::{AutoBakeState3D, auto_bake_is_pending};
 use crate::{
@@ -104,19 +104,19 @@ fn auto_bake_runs_async_and_still_scenes_do_zero_scene_rebuilds_even_with_moving
     spawn_floor(&mut app, None);
     let agent = app.world.spawn();
     let mut component = NavMeshAgent3D::default();
-    component.set_destination(Vec3::new(8.0, 0.0, 8.0));
+    component.set_destination(Vector3::new(8.0, 0.0, 8.0));
     app.world.add_component(agent, component);
     app.world.add_component(
         agent,
         Transform3D::identity()
-            .with_local_position(Vec3::new(1.0, 0.0, 1.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(Vector3::new(1.0, 0.0, 1.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
     app.world.add_component(
         agent,
-        Transform3D::identity().with_local_position(Vec3::new(1.0, 0.0, 1.0)),
+        Transform3D::identity().with_local_position(Vector3::new(1.0, 0.0, 1.0)),
     );
 
     settle_auto_bake(&mut app);
@@ -165,9 +165,9 @@ fn moving_source_waits_for_30_still_ticks_keeps_one_batch_in_flight_and_bakes_ot
     fn set_world_x(app: &mut App, entity: Entity, x: f32) {
         let mut wt = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
         *wt = Transform3D::identity()
-            .with_local_position(Vec3::new(x, 0.0, 0.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(Vector3::new(x, 0.0, 0.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE)
             .to_world();
     }
 
@@ -226,7 +226,7 @@ fn moving_source_waits_for_30_still_ticks_keeps_one_batch_in_flight_and_bakes_ot
             app.world.add_component(
                 second,
                 Transform3D::identity()
-                    .with_local_position(Vec3::new(0.0, 0.0, 40.0))
+                    .with_local_position(Vector3::new(0.0, 0.0, 40.0))
                     .to_world(),
             );
         }
@@ -277,7 +277,7 @@ fn moving_source_waits_for_30_still_ticks_keeps_one_batch_in_flight_and_bakes_ot
         obstacle,
         NavMeshObstacle3D::default()
             .with_shape(ObstacleShape3D::Box {
-                half_extents: Vec3::splat(1.0),
+                half_extents: Vector3::splat(1.0),
             })
             .with_carve(false),
     );
@@ -288,7 +288,7 @@ fn moving_source_waits_for_30_still_ticks_keeps_one_batch_in_flight_and_bakes_ot
         NavMeshAreaModifier {
             area: 4,
             shape: AreaModifierShape::Box {
-                half_extents: Vec3::splat(2.0),
+                half_extents: Vector3::splat(2.0),
             },
         },
     );
@@ -335,7 +335,7 @@ fn unrelated_moving_entities_evaluate_zero_navigation_entities() {
             app.world.add_component(
                 entity,
                 Transform3D::identity()
-                    .with_local_position(Vec3::new(i as f32, 20.0, 0.0))
+                    .with_local_position(Vector3::new(i as f32, 20.0, 0.0))
                     .to_world(),
             );
             entity
@@ -353,7 +353,7 @@ fn unrelated_moving_entities_evaluate_zero_navigation_entities() {
         for (i, &entity) in others.iter().enumerate() {
             let mut wt = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
             *wt = Transform3D::identity()
-                .with_local_position(Vec3::new(i as f32, 20.0, step as f32))
+                .with_local_position(Vector3::new(i as f32, 20.0, step as f32))
                 .to_world();
         }
         tick_once(&mut app);

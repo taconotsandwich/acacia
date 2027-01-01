@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use acacia_api_desc::{ComponentDimension, RoleScope};
 use acacia_app::{App, MinimalPlugins, SortLayer, SortOrder};
-use acacia_core::{Asset, AssetId, Color, NodePose2D, Rect, SkinInfluence, SkinInfluences};
+use acacia_core::{Asset, AssetId, Color, NodePose2D, Rect, SkinInfluence, SkinInfluences, Vector2};
 use acacia_ecs::{Transform2D, World, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_node::{NodeComponent, NodeComponentRegistry};
@@ -19,8 +19,8 @@ use crate::AnimationPlugin2D;
 use crate::renderer::compute_convex_hull_2d;
 use crate::renderer::{
     SKELETON2D_DRAW_CONTRIBUTOR_ID, SkeletonPreparedFrame2D, SkeletonRenderPlugin2D, SkeletonRenderer,
-    SkeletonRendererError, SkeletonShadowCaster, SlotTintOverride2D, blend_state_for_slot_mode,
-    prepare_skeleton_frame_2d, skeleton_shader_defines,
+    SkeletonShadowCaster, SlotTintOverride2D, blend_state_for_slot_mode, prepare_skeleton_frame_2d,
+    skeleton_shader_defines,
 };
 use crate::skeletal_animator::Animator2D;
 use crate::skeleton::{
@@ -103,7 +103,10 @@ fn build_multi_slot_test_skeleton(
             name: "tip".into(),
             parent: Some(0),
             length: 4.0,
-            setup: BonePose2D::new(NodePose2D::new(Vec2::new(4.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+            setup: BonePose2D::new(
+                NodePose2D::new(Vector2::new(4.0, 0.0), 0.0, Vector2::ONE),
+                Vector2::ZERO,
+            ),
             inherit: BoneInheritMode::Normal,
             skin_required: false,
         },
@@ -165,10 +168,10 @@ fn build_multi_slot_test_skeleton(
             attachment: Attachment2D::Clipping(ClippingAttachment2D {
                 end_slot: Some(1),
                 vertices: VertexVertices2D::Local(vec![
-                    Vec2::new(0.0, -5.0),
-                    Vec2::new(5.0, -5.0),
-                    Vec2::new(5.0, 5.0),
-                    Vec2::new(0.0, 5.0),
+                    Vector2::new(0.0, -5.0),
+                    Vector2::new(5.0, -5.0),
+                    Vector2::new(5.0, 5.0),
+                    Vector2::new(0.0, 5.0),
                 ]),
             }),
         },
@@ -177,10 +180,10 @@ fn build_multi_slot_test_skeleton(
             name: "torso".into(),
             attachment: Attachment2D::Region(RegionAttachment2D {
                 sprite: sprite_a_id,
-                offset: Vec2::ZERO,
+                offset: Vector2::ZERO,
                 rotation: 0.0,
-                scale: Vec2::ONE,
-                size: Vec2::new(4.0, 2.0),
+                scale: Vector2::ONE,
+                size: Vector2::new(4.0, 2.0),
                 color: Color::new(0.5, 1.0, 1.0, 1.0),
                 sequence_frames: vec![sprite_a_id, sprite_seq_1_id],
             }),
@@ -190,14 +193,14 @@ fn build_multi_slot_test_skeleton(
             name: "aura".into(),
             attachment: Attachment2D::Mesh(MeshAttachment2D {
                 sprite: sprite_b_id,
-                uvs: vec![Vec2::new(0.0, 1.0), Vec2::new(1.0, 1.0), Vec2::new(0.5, 0.0)],
+                uvs: vec![Vector2::new(0.0, 1.0), Vector2::new(1.0, 1.0), Vector2::new(0.5, 0.0)],
                 vertices: VertexVertices2D::Weighted {
                     influences,
                     bind_positions: vec![
-                        Vec2::new(-3.0, 0.0),
-                        Vec2::new(2.0, 0.0),
-                        Vec2::new(0.0, 3.0),
-                        Vec2::new(0.0, 3.0),
+                        Vector2::new(-3.0, 0.0),
+                        Vector2::new(2.0, 0.0),
+                        Vector2::new(0.0, 3.0),
+                        Vector2::new(0.0, 3.0),
                     ],
                 },
                 indices: vec![0, 1, 2],
@@ -213,12 +216,12 @@ fn build_multi_slot_test_skeleton(
             name: "shadow_poly".into(),
             attachment: Attachment2D::BoundingBox(BoundingBoxAttachment2D {
                 vertices: VertexVertices2D::Local(vec![
-                    Vec2::new(0.0, 0.0),
-                    Vec2::new(4.0, 0.0),
-                    Vec2::new(4.0, 1.0),
-                    Vec2::new(1.0, 1.0),
-                    Vec2::new(1.0, 4.0),
-                    Vec2::new(0.0, 4.0),
+                    Vector2::new(0.0, 0.0),
+                    Vector2::new(4.0, 0.0),
+                    Vector2::new(4.0, 1.0),
+                    Vector2::new(1.0, 1.0),
+                    Vector2::new(1.0, 4.0),
+                    Vector2::new(0.0, 4.0),
                 ]),
             }),
         },
@@ -278,15 +281,6 @@ fn renderer_and_shadow_caster_descriptors_round_trip_authored_fields() {
     let encoded = authored.encode_component();
     let decoded = crate::renderer::component::decode_validated_skeleton_renderer(&encoded).unwrap();
     assert_eq!(decoded, authored);
-
-    assert_eq!(
-        SkeletonRenderer::new().set_color(Color::new(1.5, 0.0, 0.0, 1.0)),
-        Err(SkeletonRendererError::ColorOutOfRange)
-    );
-    assert_eq!(
-        SkeletonRenderer::new().set_fill(Color::new(f32::NAN, 0.0, 0.0, 0.0)),
-        Err(SkeletonRendererError::NonFiniteColor)
-    );
 
     let shadow = SkeletonShadowCaster::from_slot("shadow_box");
     let shadow_decoded = SkeletonShadowCaster::decode_component(&shadow.encode_component()).unwrap();
@@ -575,7 +569,7 @@ fn shadow_occluders_preserve_authored_caster_and_clear_on_disable_or_remove() {
     let mut animator = Animator2D::new(skel_handle.clone());
     *animator.pose_mut() = crate::skeleton::SkeletonPose2D::new(&skel_arc);
 
-    let authored = vec![Vec2::ZERO, Vec2::new(9.0, 0.0), Vec2::new(9.0, 9.0)];
+    let authored = vec![Vector2::ZERO, Vector2::new(9.0, 0.0), Vector2::new(9.0, 9.0)];
     let entity = world.spawn();
     world.add_component(entity, WorldTransform2D::default());
     world.add_component(entity, animator);
@@ -787,10 +781,10 @@ fn texture_upload_scans_skeleton_and_skin_once_while_resident() {
             name: "back_quad".into(),
             attachment: Attachment2D::Region(RegionAttachment2D {
                 sprite: id_a,
-                offset: Vec2::ZERO,
+                offset: Vector2::ZERO,
                 rotation: 0.0,
-                scale: Vec2::ONE,
-                size: Vec2::splat(2.0),
+                scale: Vector2::ONE,
+                size: Vector2::splat(2.0),
                 color: Color::WHITE,
                 sequence_frames: Vec::new(),
             }),

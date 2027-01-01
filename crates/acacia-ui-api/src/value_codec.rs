@@ -6,6 +6,7 @@ use crate::style::{UIFillRule, UITextRange};
 use crate::value::{
     UIBindingWrite, UICollectionChange, UICollectionField, UICollectionKey, UICollectionRecord, UIDrawKind, UIValue,
 };
+use acacia_core::{Color, Vector2, Vector3, Vector4};
 
 /// Upper bound on encoded UI binary buffers (16 MiB).
 pub const MAX_CODEC_BYTES: usize = 16 * 1024 * 1024;
@@ -25,6 +26,8 @@ pub enum UICodecError {
     InvalidDiscriminant { what: &'static str, value: u32 },
     #[error("UI codec encountered non-finite floating-point value")]
     NonFiniteFloat,
+    #[error("UI codec encountered a color outside 0 to 1")]
+    ColorOutOfRange,
     #[error("UI codec encountered invalid UTF-8")]
     InvalidUtf8,
     #[error("UI codec encountered invalid byte slice range")]
@@ -212,7 +215,7 @@ pub(crate) fn write_value(out: &mut Vec<u8>, value: &UIValue) -> Result<(), UICo
         }
         UIValue::Color(c) => {
             out.push(5);
-            for comp in [c.r, c.g, c.b, c.a] {
+            for comp in [c.r(), c.g(), c.b(), c.a()] {
                 push_f32(out, comp)?;
             }
         }
@@ -233,19 +236,19 @@ pub(crate) fn write_value(out: &mut Vec<u8>, value: &UIValue) -> Result<(), UICo
         }
         UIValue::Vec2(v) => {
             out.push(9);
-            for comp in *v {
+            for comp in v.to_array() {
                 push_f32(out, comp)?;
             }
         }
         UIValue::Vec3(v) => {
             out.push(10);
-            for comp in *v {
+            for comp in v.to_array() {
                 push_f32(out, comp)?;
             }
         }
         UIValue::Vec4(v) => {
             out.push(11);
-            for comp in *v {
+            for comp in v.to_array() {
                 push_f32(out, comp)?;
             }
         }
@@ -260,12 +263,12 @@ pub(crate) fn read_value(r: &mut Reader<'_>) -> Result<UIValue, UICodecError> {
         2 => Ok(UIValue::Integer(r.read_i64()?)),
         3 => Ok(UIValue::Number(r.read_f64()?)),
         4 => Ok(UIValue::Text(r.read_str()?)),
-        5 => Ok(UIValue::Color(acacia_core::Color::new(
-            r.read_f32()?,
-            r.read_f32()?,
-            r.read_f32()?,
-            r.read_f32()?,
-        ))),
+        5 => {
+            let [r, g, b, a] = [r.read_f32()?, r.read_f32()?, r.read_f32()?, r.read_f32()?];
+            Color::try_new(r, g, b, a)
+                .map(UIValue::Color)
+                .ok_or(UICodecError::ColorOutOfRange)
+        }
         6 => Ok(UIValue::AssetId(acacia_core::engine::asset_id_from_bytes(
             r.take(16)?.try_into().expect("16 bytes"),
         ))),
@@ -278,14 +281,14 @@ pub(crate) fn read_value(r: &mut Reader<'_>) -> Result<UIValue, UICodecError> {
             }
             Ok(UIValue::CollectionKeys(keys))
         }
-        9 => Ok(UIValue::Vec2([r.read_f32()?, r.read_f32()?])),
-        10 => Ok(UIValue::Vec3([r.read_f32()?, r.read_f32()?, r.read_f32()?])),
-        11 => Ok(UIValue::Vec4([
+        9 => Ok(UIValue::Vec2(Vector2::new(r.read_f32()?, r.read_f32()?))),
+        10 => Ok(UIValue::Vec3(Vector3::new(r.read_f32()?, r.read_f32()?, r.read_f32()?))),
+        11 => Ok(UIValue::Vec4(Vector4::new(
             r.read_f32()?,
             r.read_f32()?,
             r.read_f32()?,
             r.read_f32()?,
-        ])),
+        ))),
         other => Err(UICodecError::InvalidDiscriminant {
             what: "UIValue",
             value: u32::from(other),

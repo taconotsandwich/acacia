@@ -1,17 +1,18 @@
 use core::ops::{Add, AddAssign, DerefMut, Mul, Sub, SubAssign};
 
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Vector2, Vector3};
 use acacia_ecs::Resource;
-use glam::{Vec2, Vec3};
 
 use crate::character::{CharacterMotionBuffer, CharacterMotionBuffer2D, CharacterMotionBuffer3D};
 
 mod sealed {
     pub trait Sealed {}
-    impl Sealed for glam::Vec2 {}
-    impl Sealed for glam::Vec3 {}
+    impl Sealed for acacia_core::Vector2 {}
+    impl Sealed for acacia_core::Vector3 {}
 }
 
-/// Sealed vector abstraction over [`Vec2`] and [`Vec3`] for shared physics
+/// Sealed vector abstraction over [`Vector2`] and [`Vector3`] for shared physics
 /// components, resources, and solvers.
 pub trait PhysicsVector:
     sealed::Sealed
@@ -46,9 +47,9 @@ pub trait PhysicsVector:
     fn is_finite(self) -> bool;
 }
 
-impl PhysicsVector for Vec2 {
-    const ZERO: Self = Vec2::ZERO;
-    const UP: Self = Vec2::Y;
+impl PhysicsVector for Vector2 {
+    const ZERO: Self = Vector2::ZERO;
+    const UP: Self = Vector2::UNIT_Y;
     const COLLIDER_NAME: &'static str = "Collider2D";
     const CHARACTER_CONTROLLER_NAME: &'static str = "CharacterController2D";
     const JOINT_NAME: &'static str = "Joint2D";
@@ -60,29 +61,29 @@ impl PhysicsVector for Vec2 {
     }
 
     fn dot(self, rhs: Self) -> f32 {
-        Vec2::dot(self, rhs)
+        Vector2::dot(self, rhs)
     }
 
     fn length(self) -> f32 {
-        Vec2::length(self)
+        Vector2::length(self)
     }
 
     fn length_squared(self) -> f32 {
-        Vec2::length_squared(self)
+        Vector2::length_squared(self)
     }
 
     fn normalize_or_zero(self) -> Self {
-        Vec2::normalize_or_zero(self)
+        self.to_glam().normalize_or_zero().to_script()
     }
 
     fn is_finite(self) -> bool {
-        Vec2::is_finite(self)
+        Vector2::is_finite(self)
     }
 }
 
-impl PhysicsVector for Vec3 {
-    const ZERO: Self = Vec3::ZERO;
-    const UP: Self = Vec3::Y;
+impl PhysicsVector for Vector3 {
+    const ZERO: Self = Vector3::ZERO;
+    const UP: Self = Vector3::UNIT_Y;
     const COLLIDER_NAME: &'static str = "Collider3D";
     const CHARACTER_CONTROLLER_NAME: &'static str = "CharacterController3D";
     const JOINT_NAME: &'static str = "Joint3D";
@@ -94,22 +95,22 @@ impl PhysicsVector for Vec3 {
     }
 
     fn dot(self, rhs: Self) -> f32 {
-        Vec3::dot(self, rhs)
+        Vector3::dot(self, rhs)
     }
 
     fn length(self) -> f32 {
-        Vec3::length(self)
+        Vector3::length(self)
     }
 
     fn length_squared(self) -> f32 {
-        Vec3::length_squared(self)
+        Vector3::length_squared(self)
     }
 
     fn normalize_or_zero(self) -> Self {
-        Vec3::normalize_or_zero(self)
+        self.to_glam().normalize_or_zero().to_script()
     }
 
     fn is_finite(self) -> bool {
-        Vec3::is_finite(self)
+        Vector3::is_finite(self)
     }
 }

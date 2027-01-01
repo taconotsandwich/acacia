@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector3;
 use acacia_render::camera::CameraRenderType;
 
 fn world() -> World {
@@ -189,7 +190,7 @@ fn probe_snapshot_is_scoped_and_missing_or_mismatched_faces_never_use_primary() 
     assert!(world.get_component::<Camera3D>(probe).is_none());
     assert_eq!(
         world.get_component::<WorldTransform3D>(probe).unwrap().position(),
-        glam::Vec3::ZERO
+        Vector3::ZERO
     );
     world.resource_mut::<CurrentRenderCamera>().target_texture = Some(8);
     assert_eq!(render_entity(&world), None);
@@ -223,18 +224,22 @@ fn active_camera_frustum_uses_current_3d_view_and_rejects_2d() {
 
     // Without CurrentRenderView, falls back to canonical render_camera_3d.
     let (render_frustum, view_proj) = render_camera_3d_frustum(&world);
-    assert_eq!(view_proj, camera.projection_matrix() * camera.view_matrix(&transform));
-    assert_eq!(render_frustum.planes, camera.frustum(&transform).planes);
-    assert_eq!(active_camera_frustum(&world).unwrap().planes, render_frustum.planes);
+    assert_eq!(
+        view_proj,
+        (camera.view_matrix(&transform) * camera.projection_matrix()).to_glam()
+    );
+    assert_eq!(render_frustum, camera.frustum(&transform));
+    assert_eq!(active_camera_frustum(&world).unwrap(), render_frustum);
 
     // With World3D view, uses unjittered_view_projection.
     let mut view = crate::current_render_view_from_camera_3d(entity, &camera, &transform, None);
     view.jitter = glam::Vec2::new(0.01, -0.02);
-    view.view_projection = view.jitter_projection(camera.projection_matrix()) * camera.view_matrix(&transform);
+    view.view_projection =
+        view.jitter_projection(camera.projection_matrix().to_glam()) * camera.view_matrix(&transform).to_glam();
     world.insert_resource(view);
     assert_eq!(
-        active_camera_frustum(&world).unwrap().planes,
-        acacia_core::Frustum::from_view_proj(view.unjittered_view_projection).planes,
+        active_camera_frustum(&world).unwrap(),
+        acacia_core::Frustum::from_view_proj(view.unjittered_view_projection.to_script()),
     );
 
     // A World2D output has no 3D frustum.

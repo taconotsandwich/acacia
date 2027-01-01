@@ -4,6 +4,8 @@
 //! device, and the motors are a stand-in, as no test host has any.
 
 use acacia_audio::engine::AudioMixerInternal as _;
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 use std::f32::consts::FRAC_1_SQRT_2;
 use std::path::Path;
 
@@ -161,7 +163,7 @@ fn place(app: &mut App, voice: usize, spatializer: Option<&str>) -> AudioVoiceId
                 looping: true,
                 priority,
                 spatializer: spatializer.map(str::to_owned),
-                placement: Some(AudioPlacement::At3D(Vec3::new(x, y, z))),
+                placement: Some(AudioPlacement::At3D(Vector3::new(x, y, z))),
                 ..Default::default()
             },
         )
@@ -281,7 +283,7 @@ fn direction() -> Vec3 {
 
 /// The left channel's share of a third-order field under the decoder of `order`.
 fn expected_share(order: AmbisonicOrder) -> f32 {
-    let encoded = order.encoding_matrix(direction()).unwrap();
+    let encoded = order.encoding_matrix(direction().to_script()).unwrap();
     let decoder = order.decoding_matrix(&AudioSpeakerLayout::stereo()).unwrap();
     let energy = |output| {
         let gain: f32 = (0..decoder.input_channels())
@@ -295,7 +297,7 @@ fn expected_share(order: AmbisonicOrder) -> f32 {
 /// Play a third-order field through the booted mix, and the left channel's share.
 fn played_share(project: &Path) -> f32 {
     let mut app = booted(project);
-    let encoder = FIELD.encoding_matrix(direction()).unwrap();
+    let encoder = FIELD.encoding_matrix(direction().to_script()).unwrap();
     let channels = usize::from(FIELD.channel_count());
     let frames = BLOCK * 16;
     let mut pcm = Vec::with_capacity(frames * channels);

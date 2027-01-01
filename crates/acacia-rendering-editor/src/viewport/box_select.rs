@@ -1,7 +1,7 @@
 //! Box selection in the scene view: the marquee the host drags over the
 //! view, and the loaded nodes a screen rectangle meets.
 
-use acacia_core::{Entity, Rect};
+use acacia_core::{Entity, Rect, Vector2};
 use acacia_editor_host::world_view::geometry;
 use acacia_editor_theme::viewport::{rgba_u8, with_alpha};
 use glam::{Vec2, Vec3};
@@ -36,7 +36,9 @@ impl ViewportRenderer {
                     .and_then(|(center, radius)| self.screen_bounds(center, radius));
                 bounds.is_some_and(|bounds| bounds.intersects(rect))
                     || icons.iter().any(|icon| {
-                        icon.entity == entity && Rect::from_center_half_extents(icon.centre, half).intersects(rect)
+                        icon.entity == entity
+                            && acacia_core::engine::rect_between(icon.centre - half, icon.centre + half)
+                                .intersects(rect)
                     })
             })
             .filter_map(|entity| self.entity_to_node.get(&entity).cloned())
@@ -54,7 +56,10 @@ impl ViewportRenderer {
         };
         let [a, b, c, d] = [right, -right, up, -up].map(|side| self.screen_position(center + side * radius));
         let (a, b, c, d) = (a?, b?, c?, d?);
-        Some(Rect::from_min_max(a.min(b).min(c).min(d), a.max(b).max(c).max(d)))
+        Some(acacia_core::engine::rect_between(
+            a.min(b).min(c).min(d),
+            a.max(b).max(c).max(d),
+        ))
     }
 
     /// Draw the marquee: the accent at [`MARQUEE_FILL_ALPHA`] over it,
@@ -66,9 +71,9 @@ impl ViewportRenderer {
         let accent = self.palette().accent;
         let corners = [
             rect.min(),
-            Vec2::new(rect.max().x, rect.min().y),
+            Vector2::new(rect.max().x, rect.min().y),
             rect.max(),
-            Vec2::new(rect.min().x, rect.max().y),
+            Vector2::new(rect.min().x, rect.max().y),
         ];
         let [a, b, c, d] = corners.map(|corner| corner.to_array());
         let fill = rgba_u8(with_alpha(accent, MARQUEE_FILL_ALPHA));

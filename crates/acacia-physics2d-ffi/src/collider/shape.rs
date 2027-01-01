@@ -1,6 +1,6 @@
+use acacia_core::{Entity, Vector2};
 use core::convert::Infallible;
 
-use acacia_core::Entity;
 use acacia_ffi_abi::{ArgError, In, Out, copy_exact, out_slice, required, slice};
 use acacia_physics2d::{Collider2D, ColliderShape2D, engine};
 use acacia_scripting_core::checked_write;
@@ -9,7 +9,6 @@ use acacia_scripting_core::ffi::validation::{
     invalid_arg, require_finite_vec2, require_non_negative, require_positive, require_positive_vec2,
 };
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use glam::Vec2;
 
 use super::{COLLIDER_OVERLAY_KEY, MISSING_COLLIDER};
 use crate::ffi_types::{FfiColliderShape2D, FfiColliderShapeKind2D};
@@ -21,7 +20,7 @@ const POLYGON_MIN_VERTICES: usize = 3;
 /// borrowed buffer of polygon vertices or edge points.
 pub(crate) struct ShapeArgs<'a> {
     shape: &'a FfiColliderShape2D,
-    points: &'a [Vec2],
+    points: &'a [Vector2],
 }
 
 impl<'a> ShapeArgs<'a> {
@@ -32,7 +31,7 @@ impl<'a> ShapeArgs<'a> {
     /// `points` comes with its count as [`slice`] requires.
     pub(crate) unsafe fn read(
         shape: In<'a, FfiColliderShape2D>,
-        points: *const Vec2,
+        points: *const Vector2,
         point_count: i32,
     ) -> Result<Self, StatusCode> {
         let shape = required(shape).map_err(|err| report("shape", err))?;
@@ -68,7 +67,7 @@ impl<'a> ShapeArgs<'a> {
 
 /// The vertices of a simple polygon outline. Self-intersecting or degenerate
 /// outlines pass: the backend skips them with a warning.
-fn polygon_vertices(points: &[Vec2]) -> Result<Vec<Vec2>, StatusCode> {
+fn polygon_vertices(points: &[Vector2]) -> Result<Vec<Vector2>, StatusCode> {
     if points.len() < POLYGON_MIN_VERTICES {
         return invalid_arg("polygon collider needs at least three vertices");
     }
@@ -78,7 +77,7 @@ fn polygon_vertices(points: &[Vec2]) -> Result<Vec<Vec2>, StatusCode> {
     Ok(points.to_vec())
 }
 
-fn edge_points(points: &[Vec2]) -> Result<Vec<Vec2>, StatusCode> {
+fn edge_points(points: &[Vector2]) -> Result<Vec<Vector2>, StatusCode> {
     if !engine::is_valid_edge(points) {
         return invalid_arg("edge collider needs at least two finite points");
     }
@@ -101,7 +100,7 @@ fn shape_to_ffi(shape: &ColliderShape2D) -> Result<(FfiColliderShape2D, i32), St
         pad2: 0,
         radius: 0.0,
         half_height: 0.0,
-        half_extents: Vec2::ZERO,
+        half_extents: Vector2::ZERO,
     };
     let mut points = 0;
     match shape {
@@ -132,7 +131,7 @@ fn shape_to_ffi(shape: &ColliderShape2D) -> Result<(FfiColliderShape2D, i32), St
 }
 
 /// The polygon vertices or edge points of `shape`; none for every other shape.
-fn shape_points(shape: &ColliderShape2D) -> &[Vec2] {
+fn shape_points(shape: &ColliderShape2D) -> &[Vector2] {
     match shape {
         ColliderShape2D::Polygon { vertices } => vertices,
         ColliderShape2D::Edge { points } => points,
@@ -185,7 +184,7 @@ pub extern "C" fn acacia_collider2d_get_shape(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collider2d_get_shape_points(
     entity: FfiEntity,
-    out_points: *mut Vec2,
+    out_points: *mut Vector2,
     point_count: i32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
@@ -218,7 +217,7 @@ pub unsafe extern "C" fn acacia_collider2d_get_shape_points(
 pub unsafe extern "C" fn acacia_collider2d_set_shape(
     entity: FfiEntity,
     shape: In<'_, FfiColliderShape2D>,
-    points: *const Vec2,
+    points: *const Vector2,
     point_count: i32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {

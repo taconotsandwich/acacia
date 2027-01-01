@@ -1,9 +1,10 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashMap;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use acacia_app::{App, FrameExecution};
-use acacia_core::{Asset, AssetId, AssetRef, BoundsInt, ComponentTypeId, Entity, PackCompression};
+use acacia_core::{Asset, AssetId, AssetRef, BoundsInt, ComponentTypeId, Entity, PackCompression, Vector3, Vector3Int};
 use acacia_ecs::ChangeReader;
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
@@ -90,7 +91,7 @@ fn spawn_tilemap(world: &mut World, tileset: Handle<Tileset3D>, cells: &[(IVec3,
     let mut tilemap = Tilemap3D::new();
     tilemap.set_tileset(tileset);
     for &(cell, tile) in cells {
-        tilemap.set_tile(cell, tile).unwrap();
+        tilemap.set_tile(cell.to_script(), tile).unwrap();
     }
     let entity = acacia_node::create_node(world, acacia_node::NodeDimension::D3);
     world.add_component(entity, tilemap);
@@ -101,7 +102,7 @@ fn instance_at(world: &World, tilemap: Entity, cell: IVec3) -> Option<Entity> {
     world
         .get_component::<Tilemap3D>(tilemap)
         .expect("tilemap")
-        .instance_at(cell)
+        .instance_at(cell.to_script())
 }
 
 /// Every scene-tile root in the world that stands for a cell of `tilemap`.
@@ -144,8 +145,8 @@ fn a_scene_tile_spawns_one_instance_placed_as_its_parts_and_a_second_sync_adds_n
         ],
     );
     edit(&mut app.world, tilemap, |tilemap| {
-        tilemap.set_cell_size(Vec3::new(2.0, 1.0, 3.0)).unwrap();
-        tilemap.set_tile_anchor(Vec3::new(0.5, 0.0, 0.5)).unwrap();
+        tilemap.set_cell_size(Vector3::new(2.0, 1.0, 3.0)).unwrap();
+        tilemap.set_tile_anchor(Vector3::new(0.5, 0.0, 0.5)).unwrap();
     });
     assert_eq!(instance_at(&app.world, tilemap, straight), None);
 
@@ -174,11 +175,11 @@ fn a_scene_tile_spawns_one_instance_placed_as_its_parts_and_a_second_sync_adds_n
         Some(scene)
     );
     let placed = local(&app.world, root);
-    assert_eq!(placed.local_position(), Vec3::new(5.0, 1.0, -7.5));
-    assert!(placed.local_rotation().abs_diff_eq(Quat::IDENTITY, 1e-6));
-    assert_eq!(placed.local_scale(), Vec3::ONE);
+    assert_eq!(placed.local_position(), Vector3::new(5.0, 1.0, -7.5));
+    assert!(placed.local_rotation().to_glam().abs_diff_eq(Quat::IDENTITY, 1e-6));
+    assert_eq!(placed.local_scale(), Vector3::ONE);
     let placed = local(&app.world, turned_root);
-    assert_eq!(placed.local_position(), Vec3::new(-1.0, 0.0, 13.5));
+    assert_eq!(placed.local_position(), Vector3::new(-1.0, 0.0, 13.5));
     let expected_turn = turned.to_quat();
     assert!(
         placed.local_rotation().dot(expected_turn).abs() > 1.0 - 1e-6,
@@ -214,11 +215,14 @@ fn a_changed_or_erased_tile_loses_its_instance_in_the_same_sync_and_the_same_til
     let first = cells.map(|cell| instance_at(&app.world, tilemap, cell).expect("instance"));
 
     edit(&mut app.world, tilemap, |tilemap| {
-        tilemap.set_tile(cells[0], cell_of(0)).unwrap();
-        tilemap.set_tile(cells[1], cell_of(1)).unwrap();
-        tilemap.set_tile(cells[2], TileCell3D::EMPTY).unwrap();
+        tilemap.set_tile(cells[0].to_script(), cell_of(0)).unwrap();
+        tilemap.set_tile(cells[1].to_script(), cell_of(1)).unwrap();
+        tilemap.set_tile(cells[2].to_script(), TileCell3D::EMPTY).unwrap();
         tilemap
-            .set_tile(cells[3], TileCell3D::new(0, CellOrientation::new(3).unwrap()))
+            .set_tile(
+                cells[3].to_script(),
+                TileCell3D::new(0, CellOrientation::new(3).unwrap()),
+            )
             .unwrap();
     });
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
@@ -240,7 +244,7 @@ fn a_changed_or_erased_tile_loses_its_instance_in_the_same_sync_and_the_same_til
     assert_eq!(instance_roots(&app.world, tilemap), expected);
 
     edit(&mut app.world, tilemap, |tilemap| {
-        tilemap.set_tile(cells[0], cell_of(2)).unwrap()
+        tilemap.set_tile(cells[0].to_script(), cell_of(2)).unwrap()
     });
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
 
@@ -264,7 +268,7 @@ fn every_way_to_change_cells_reaches_the_instances() {
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
     assert!(instance_roots(&app.world, tilemap).is_empty());
 
-    let area = BoundsInt::new(IVec3::ZERO, IVec3::new(2, 1, 2));
+    let area = BoundsInt::new(Vector3Int::ZERO, Vector3Int::new(2, 1, 2));
     edit(&mut app.world, tilemap, |tilemap| {
         tilemap.box_fill(area, cell_of(0)).unwrap()
     });
@@ -272,14 +276,14 @@ fn every_way_to_change_cells_reaches_the_instances() {
     assert_eq!(instance_roots(&app.world, tilemap).len(), 4, "box_fill");
 
     edit(&mut app.world, tilemap, |tilemap| {
-        tilemap.resize_bounds(BoundsInt::new(IVec3::ZERO, IVec3::new(1, 1, 2)))
+        tilemap.resize_bounds(BoundsInt::new(Vector3Int::ZERO, Vector3Int::new(1, 1, 2)))
     });
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
     assert_eq!(instance_roots(&app.world, tilemap).len(), 2, "resize_bounds");
     assert_eq!(instance_at(&app.world, tilemap, IVec3::new(1, 0, 0)), None);
 
     let mut data = crate::TileData3D::new();
-    data.set_tile(IVec3::new(7, 0, 0), cell_of(0)).unwrap();
+    data.set_tile(Vector3Int::new(7, 0, 0), cell_of(0)).unwrap();
     edit(&mut app.world, tilemap, |tilemap| tilemap.replace_tile_data(&data));
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
     assert_eq!(instance_roots(&app.world, tilemap).len(), 1, "hydration");
@@ -337,7 +341,7 @@ fn an_idle_frame_of_a_large_map_spawns_nothing_and_writes_nothing_and_an_edit_to
 
     let edited = IVec3::new(5, 0, 5);
     edit(&mut app.world, tilemap, |tilemap| {
-        tilemap.set_tile(edited, cell_of(0)).unwrap()
+        tilemap.set_tile(edited.to_script(), cell_of(0)).unwrap()
     });
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
 
@@ -375,7 +379,7 @@ fn a_destroyed_instance_reads_as_none_and_is_not_spawned_again_until_its_tile_ch
     );
 
     edit(&mut app.world, tilemap, |tilemap| {
-        tilemap.set_tile(IVec3::new(4, 0, 0), cell_of(0)).unwrap()
+        tilemap.set_tile(Vector3Int::new(4, 0, 0), cell_of(0)).unwrap()
     });
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
     assert_eq!(
@@ -386,7 +390,7 @@ fn a_destroyed_instance_reads_as_none_and_is_not_spawned_again_until_its_tile_ch
 
     edit(&mut app.world, tilemap, |tilemap| {
         tilemap
-            .set_tile(cell, TileCell3D::new(0, CellOrientation::new(1).unwrap()))
+            .set_tile(cell.to_script(), TileCell3D::new(0, CellOrientation::new(1).unwrap()))
             .unwrap()
     });
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
@@ -479,13 +483,15 @@ fn each_setting_that_moves_cells_spawns_every_instance_again_at_its_new_place() 
     let mut current = instance_at(&app.world, tilemap, cell).unwrap();
     assert_eq!(
         local(&app.world, current).local_position(),
-        Vec3::splat(1.5).with_y(0.5)
+        Vec3::splat(1.5).with_y(0.5).to_script()
     );
 
     type LayoutChange = (&'static str, fn(&mut Tilemap3D));
     let changes: [LayoutChange; 6] = [
-        ("cell size", |tilemap| tilemap.set_cell_size(Vec3::splat(2.0)).unwrap()),
-        ("tile anchor", |tilemap| tilemap.set_tile_anchor(Vec3::ZERO).unwrap()),
+        ("cell size", |tilemap| {
+            tilemap.set_cell_size(Vector3::splat(2.0)).unwrap()
+        }),
+        ("tile anchor", |tilemap| tilemap.set_tile_anchor(Vector3::ZERO).unwrap()),
         ("cell layout", |tilemap| {
             tilemap.set_cell_layout(crate::TilemapCellLayout::Hexagonal)
         }),
@@ -506,9 +512,9 @@ fn each_setting_that_moves_cells_spawns_every_instance_again_at_its_new_place() 
             .world
             .get_component::<Tilemap3D>(tilemap)
             .unwrap()
-            .tile_placement(cell, CellOrientation::IDENTITY)
-            .translation;
-        assert_eq!(local(&app.world, next).local_position(), Vec3::from(expected), "{name}");
+            .tile_placement(cell.to_script(), CellOrientation::IDENTITY)
+            .translation();
+        assert_eq!(local(&app.world, next).local_position(), expected, "{name}");
         assert_eq!(instance_roots(&app.world, tilemap), vec![next], "{name}");
         current = next;
     }
@@ -559,7 +565,7 @@ fn a_scene_with_two_roots_is_refused_for_its_tile_and_the_other_tiles_still_spaw
     );
 
     edit(&mut app.world, tilemap, |tilemap| {
-        tilemap.set_tile(IVec3::new(2, 0, 0), cell_of(1)).unwrap()
+        tilemap.set_tile(Vector3Int::new(2, 0, 0), cell_of(1)).unwrap()
     });
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
     assert!(
@@ -579,8 +585,8 @@ fn a_scene_that_holds_its_own_tilemap_is_refused_and_not_followed() {
     let knob = app.world.collect_descendants(root)[0];
     let mut inner = Tilemap3D::new();
     inner.set_tileset(tileset);
-    inner.set_tile(IVec3::ZERO, cell_of(0)).unwrap();
-    inner.set_tile(IVec3::X, cell_of(0)).unwrap();
+    inner.set_tile(Vector3Int::ZERO, cell_of(0)).unwrap();
+    inner.set_tile(Vector3Int::RIGHT, cell_of(0)).unwrap();
     app.world.add_component(knob, inner);
     let entities = app.world.alive_count();
 
@@ -640,7 +646,7 @@ fn the_plugin_gives_a_new_instance_its_world_transform_in_the_frame_it_spawns() 
     let tilemap = spawn_tilemap(&mut app.world, tileset, &[(cell, cell_of(0))]);
     app.world.add_component(
         tilemap,
-        Transform3D::identity().with_local_position(Vec3::new(10.0, 20.0, 30.0)),
+        Transform3D::identity().with_local_position(Vector3::new(10.0, 20.0, 30.0)),
     );
 
     app.run_frame(FrameExecution::UpdateAndRender);
@@ -650,7 +656,7 @@ fn the_plugin_gives_a_new_instance_its_world_transform_in_the_frame_it_spawns() 
         .world
         .get_component::<WorldTransform3D>(root)
         .expect("WorldTransform3D");
-    assert_eq!(world_transform.position(), Vec3::new(11.5, 20.5, 30.5));
+    assert_eq!(world_transform.position(), Vector3::new(11.5, 20.5, 30.5));
 }
 
 struct SingleCatalog {

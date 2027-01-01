@@ -3,10 +3,11 @@
 //! `Camera2D` is a camera of its own; it does not require or mirror a
 //! `Camera3D` component.
 
+use acacia_core::engine::{ToGlam, script_size, unsigned_size};
 pub(crate) mod pixel_perfect;
 
 use acacia_app::RenderLayerMask;
-use acacia_core::{AssetId, Entity, Rect, TextureRef};
+use acacia_core::{AssetId, Entity, Rect, TextureRef, Vector2, Vector2Int};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Component, World};
 use acacia_gpu::{RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry};
@@ -17,7 +18,7 @@ use acacia_render::render_texture_asset::{
     AssetTargets, CameraTargetTexture, check_camera_target_texture, resolve_camera_target_from,
 };
 use acacia_rhi::Handle;
-use glam::{UVec2, Vec2};
+use glam::Vec2;
 
 pub(crate) use pixel_perfect::{
     Camera2DProjection, DEFAULT_REFERENCE_HEIGHT, DEFAULT_REFERENCE_WIDTH, UNSET_RAW, default_reference_resolution,
@@ -266,9 +267,14 @@ impl Camera2D {
 
     /// Zoom that fits the complete requested world extent in this viewport.
     /// Call again after the viewport, window size or pixel density changes.
-    pub(crate) fn fit_zoom(&self, world_size: Vec2, screen: &ScreenSize, settings: &Render2DSettings) -> Option<f32> {
+    pub(crate) fn fit_zoom(
+        &self,
+        world_size: Vector2,
+        screen: &ScreenSize,
+        settings: &Render2DSettings,
+    ) -> Option<f32> {
         if !world_size.is_finite()
-            || world_size.min_element() <= 0.0
+            || world_size.to_glam().min_element() <= 0.0
             || !settings.ppu.0.is_finite()
             || settings.ppu.0 <= 0.0
             || screen.width() == 0
@@ -310,19 +316,18 @@ impl Camera2D {
         self
     }
 
-    pub const fn reference_resolution(&self) -> UVec2 {
-        UVec2::new(self.reference_resolution[0], self.reference_resolution[1])
+    pub const fn reference_resolution(&self) -> Vector2Int {
+        script_size(self.reference_resolution)
     }
 
-    pub fn set_reference_resolution(&mut self, resolution: UVec2) {
-        self.reference_resolution = [resolution.x.max(1), resolution.y.max(1)];
+    pub fn set_reference_resolution(&mut self, resolution: Vector2Int) {
+        self.reference_resolution = unsigned_size(resolution).map(|side| side.max(1));
     }
 
     #[must_use]
-    pub const fn with_reference_resolution(mut self, resolution: UVec2) -> Self {
-        let width = if resolution.x == 0 { 1 } else { resolution.x };
-        let height = if resolution.y == 0 { 1 } else { resolution.y };
-        self.reference_resolution = [width, height];
+    pub const fn with_reference_resolution(mut self, resolution: Vector2Int) -> Self {
+        let [width, height] = unsigned_size(resolution);
+        self.reference_resolution = [if width == 0 { 1 } else { width }, if height == 0 { 1 } else { height }];
         self
     }
 
@@ -477,7 +482,8 @@ pub(crate) fn target_size(
 pub fn viewport_rect(cam2d: &Camera2D, cam_position: Vec2, screen: &ScreenSize, settings: &Render2DSettings) -> Rect {
     let proj = resolve_camera_2d_projection(cam2d, cam_position, screen, settings);
     let (half_w, half_h) = proj.visible_half_extents;
-    Rect::from_center_size(proj.visible_center, Vec2::new(2.0 * half_w, 2.0 * half_h))
+    let min = proj.visible_center - Vec2::new(half_w, half_h);
+    acacia_core::engine::rect(min.x, min.y, 2.0 * half_w, 2.0 * half_h)
 }
 
 /// World-space rectangle covered by the camera's render target, including the
@@ -498,7 +504,8 @@ pub(crate) fn render_viewport_rect_for_output(
         capture,
     );
     let (half_w, half_h) = proj.half_extents;
-    Rect::from_center_size(proj.center, Vec2::new(2.0 * half_w, 2.0 * half_h))
+    let min = proj.center - Vec2::new(half_w, half_h);
+    acacia_core::engine::rect(min.x, min.y, 2.0 * half_w, 2.0 * half_h)
 }
 
 /// Convert a screen-space point (pixels, origin top-left, +Y down) into a
@@ -553,7 +560,7 @@ pub fn viewport_rect_from_transform(
     screen: &ScreenSize,
     settings: &Render2DSettings,
 ) -> Rect {
-    viewport_rect(cam2d, transform.position(), screen, settings)
+    viewport_rect(cam2d, transform.position().to_glam(), screen, settings)
 }
 
 /// Return the active `Camera2D`'s `background_color`, picking the entity with
@@ -576,7 +583,7 @@ pub fn active_camera_2d_background(world: &acacia_ecs::world::World) -> Option<[
 /// default.
 pub fn active_camera_2d_clear_color(world: &acacia_ecs::world::World) -> Option<acacia_rhi::Color> {
     let bg = active_camera_2d_background(world)?;
-    let linear = acacia_core::Color::new(bg[0], bg[1], bg[2], bg[3]).to_linear();
+    let linear = acacia_core::engine::color(bg[0], bg[1], bg[2], bg[3]).to_linear();
     Some(acacia_rhi::Color {
         r: linear.x as f64,
         g: linear.y as f64,
@@ -601,7 +608,7 @@ pub(crate) fn camera2d_clear_color(
         SpriteTargetSpace::Display => format.is_srgb(),
     };
     if linearize {
-        let linear = acacia_core::Color::new(background[0], background[1], background[2], background[3]).to_linear();
+        let linear = acacia_core::engine::color(background[0], background[1], background[2], background[3]).to_linear();
         acacia_rhi::Color {
             r: linear.x as f64,
             g: linear.y as f64,

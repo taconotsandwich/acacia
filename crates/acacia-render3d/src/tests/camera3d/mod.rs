@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector3;
 use acacia_render::camera::{CameraViewportPixels, CurrentRenderCameraOutput};
 use glam::Vec4;
 
@@ -36,7 +37,7 @@ fn viewport_aspect_tracks_target_size() {
 #[test]
 fn perspective_projection_matrix_is_finite() {
     let cam = default_camera();
-    let proj = cam.projection_matrix();
+    let proj = cam.projection_matrix().to_glam();
     for i in 0..4 {
         for j in 0..4 {
             assert!(proj.col(i)[j].is_finite());
@@ -54,7 +55,7 @@ fn perspective_projection_keeps_ndc_y_up() {
     // cannot catch it: that test builds its expectation from the same glam call
     // the production code makes, so it agrees with itself under either module.
     let cam = default_camera();
-    let proj = cam.projection_matrix();
+    let proj = cam.projection_matrix().to_glam();
     assert!(
         proj.col(1)[1] > 0.0,
         "projection flips Y; expected a Y-up NDC, got proj[1][1] = {}",
@@ -85,7 +86,7 @@ fn orthographic_projection_matrix_is_finite() {
         },
         ..Default::default()
     };
-    let proj = cam.projection_matrix();
+    let proj = cam.projection_matrix().to_glam();
     for i in 0..4 {
         for j in 0..4 {
             assert!(proj.col(i)[j].is_finite());
@@ -97,7 +98,7 @@ fn orthographic_projection_matrix_is_finite() {
 fn view_matrix_at_origin_looking_pos_z() {
     let cam = default_camera();
     let transform = identity_transform();
-    let view = cam.view_matrix(&transform);
+    let view = cam.view_matrix(&transform).to_glam();
     // At identity the camera looks along +Z (the node-forward convention).
     let expected = look_at_mat4(Vec3::ZERO, Vec3::Z, Vec3::Y);
     for i in 0..4 {
@@ -133,7 +134,7 @@ fn both_projections_clip_at_the_lens_planes() {
             },
             ..Default::default()
         };
-        let proj = cam.projection_matrix();
+        let proj = cam.projection_matrix().to_glam();
         let depth = |distance: f32| {
             let point = proj * Vec4::new(0.0, 0.0, -distance, 1.0);
             point.z / point.w
@@ -147,7 +148,7 @@ fn both_projections_clip_at_the_lens_planes() {
 
         let mut wide = cam.clone();
         wide.lens.field_of_view = 2.0;
-        let framed = wide.projection_matrix() != proj;
+        let framed = wide.projection_matrix().to_glam() != proj;
         assert_eq!(
             framed,
             matches!(projection, ProjectionType::Perspective { .. }),
@@ -175,7 +176,7 @@ fn frustum_contains_sphere_inside() {
     let transform = identity_transform();
     let frustum = cam.frustum(&transform);
     // Sphere at +5 Z (in front of the camera) should be visible
-    assert!(frustum.contains_sphere(Vec3::new(0.0, 0.0, 5.0), 1.0));
+    assert!(frustum.contains_sphere(Vector3::new(0.0, 0.0, 5.0), 1.0));
 }
 
 #[test]
@@ -184,7 +185,7 @@ fn frustum_rejects_sphere_behind() {
     let transform = identity_transform();
     let frustum = cam.frustum(&transform);
     // Sphere behind the camera at -100 Z should be rejected
-    assert!(!frustum.contains_sphere(Vec3::new(0.0, 0.0, -100.0), 1.0));
+    assert!(!frustum.contains_sphere(Vector3::new(0.0, 0.0, -100.0), 1.0));
 }
 
 #[test]
@@ -193,7 +194,7 @@ fn frustum_rejects_sphere_far_left() {
     let transform = identity_transform();
     let frustum = cam.frustum(&transform);
     // Sphere far to the left
-    assert!(!frustum.contains_sphere(Vec3::new(-1000.0, 0.0, -5.0), 1.0));
+    assert!(!frustum.contains_sphere(Vector3::new(-1000.0, 0.0, -5.0), 1.0));
 }
 
 #[test]
@@ -202,7 +203,7 @@ fn frustum_contains_sphere_on_edge() {
     let transform = identity_transform();
     let frustum = cam.frustum(&transform);
     // Sphere exactly on the near plane (conservative: should include)
-    assert!(frustum.contains_sphere(Vec3::new(0.0, 0.0, -0.1), 0.5));
+    assert!(frustum.contains_sphere(Vector3::new(0.0, 0.0, -0.1), 0.5));
 }
 
 #[test]
@@ -211,7 +212,7 @@ fn frustum_rejects_sphere_beyond_far() {
     let transform = identity_transform();
     let frustum = cam.frustum(&transform);
     // Sphere beyond far plane
-    assert!(!frustum.contains_sphere(Vec3::new(0.0, 0.0, -200.0), 1.0));
+    assert!(!frustum.contains_sphere(Vector3::new(0.0, 0.0, -200.0), 1.0));
 }
 
 #[test]
@@ -234,30 +235,30 @@ fn camera3d_frustum_clips_at_exact_near_and_far_planes_for_both_projections() {
             ..Default::default()
         };
         let frustum = cam.frustum(&identity_transform());
-        let near_dist = frustum.planes[4].signed_distance(Vec3::new(0.0, 0.0, 2.0));
+        let near_dist = frustum.near().signed_distance(Vector3::new(0.0, 0.0, 2.0));
         assert!(
             near_dist.abs() < 1.0e-5,
             "{projection:?}: point on near plane had distance {near_dist}"
         );
-        let far_dist = frustum.planes[5].signed_distance(Vec3::new(0.0, 0.0, 20.0));
+        let far_dist = frustum.far().signed_distance(Vector3::new(0.0, 0.0, 20.0));
         assert!(
             far_dist.abs() < 1.0e-5,
             "{projection:?}: point on far plane had distance {far_dist}"
         );
         assert!(
-            !frustum.contains_sphere(Vec3::new(0.0, 0.0, 1.5), 0.1),
+            !frustum.contains_sphere(Vector3::new(0.0, 0.0, 1.5), 0.1),
             "{projection:?}: point between camera and near plane must be culled"
         );
         assert!(
-            frustum.contains_sphere(Vec3::new(0.0, 0.0, 2.1), 0.05),
+            frustum.contains_sphere(Vector3::new(0.0, 0.0, 2.1), 0.05),
             "{projection:?}: point just inside near plane must be kept"
         );
         assert!(
-            frustum.contains_sphere(Vec3::new(0.0, 0.0, 19.9), 0.05),
+            frustum.contains_sphere(Vector3::new(0.0, 0.0, 19.9), 0.05),
             "{projection:?}: point just inside far plane must be kept"
         );
         assert!(
-            !frustum.contains_sphere(Vec3::new(0.0, 0.0, 20.2), 0.1),
+            !frustum.contains_sphere(Vector3::new(0.0, 0.0, 20.2), 0.1),
             "{projection:?}: point beyond far plane must be culled"
         );
     }
@@ -280,7 +281,7 @@ fn projection_matches_glam_reference() {
         ..Default::default()
     };
     let expected = perspective(fov_y, aspect, near, far);
-    let got = cam.projection_matrix();
+    let got = cam.projection_matrix().to_glam();
     for i in 0..4 {
         for j in 0..4 {
             assert!(

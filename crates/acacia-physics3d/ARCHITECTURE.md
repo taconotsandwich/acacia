@@ -34,7 +34,7 @@ Package: `acacia-physics3d`. Zone: runtime.
 ## Key types
 
 - `PhysicsBackend3D`: `Send + Sync`, object-safe, and spoken entirely in
-  engine types (`Entity`, `Vec3`, `Quat`, this crate's components,
+  engine types (`Entity`, `Vector3`, `Quaternion`, this crate's components,
   queries and events). A backend's own handles never cross it.
 - `PhysicsWorld3D`: the one 3D world, a facade over
   `Box<dyn PhysicsBackend3D>` built with `from_backend`. It holds the

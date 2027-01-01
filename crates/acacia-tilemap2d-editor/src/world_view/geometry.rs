@@ -2,6 +2,7 @@
 //! cell outlines of the grid overlay.
 
 use acacia_core::RectInt;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_tilemap::engine::tilemap2d::tilemap_2d_tile_outline;
 use acacia_tilemap::{Tilemap2D, Tileset2D};
 use glam::{IVec2, Vec2};
@@ -30,8 +31,8 @@ pub(super) fn world_to_cell(
     if bounds.is_empty() || !has_size(tileset, ppu) {
         return None;
     }
-    let cell = tilemap.local_to_tile(world_pt - origin, tileset, ppu);
-    bounds.contains(cell).then_some(cell)
+    let cell = tilemap.local_to_tile((world_pt - origin).to_script(), tileset, ppu);
+    bounds.contains(cell).then_some(cell.to_glam())
 }
 
 /// Test whether world-space point `world_pt` lands on an occupied tile of a
@@ -45,7 +46,7 @@ pub(super) fn tilemap_world_hit(
     ppu: f32,
 ) -> bool {
     match world_to_cell(world_pt, origin, tilemap, tileset, ppu) {
-        Some(cell) => !tilemap.get_tile(cell).is_empty(),
+        Some(cell) => !tilemap.get_tile(cell.to_script()).is_empty(),
         None => false,
     }
 }
@@ -71,7 +72,11 @@ pub(super) fn grid_edges(
         [view[0], view[3]],
         [view[2], view[3]],
     ]
-    .map(|corner| tilemap.local_to_tile(Vec2::from_array(corner) - origin, tileset, ppu));
+    .map(|corner| {
+        tilemap
+            .local_to_tile((Vec2::from_array(corner) - origin).to_script(), tileset, ppu)
+            .to_glam()
+    });
     let low = corners
         .iter()
         .copied()
@@ -82,7 +87,7 @@ pub(super) fn grid_edges(
         .copied()
         .fold(IVec2::MIN, IVec2::max)
         .saturating_add(IVec2::splat(2));
-    let Some(shown) = RectInt::from_min_max(low, high) else {
+    let Some(shown) = RectInt::try_from_min_max(low.to_script(), high.to_script()) else {
         return Vec::new();
     };
     let cells = bounds.intersect(shown);
@@ -91,7 +96,7 @@ pub(super) fn grid_edges(
     }
     let mut edges = Vec::new();
     for cell in cells.cells() {
-        let outline = tilemap_2d_tile_outline(tilemap, cell, tileset, ppu);
+        let outline = tilemap_2d_tile_outline(tilemap, cell.to_glam(), tileset, ppu);
         for (index, &corner) in outline.iter().enumerate() {
             let next = outline[(index + 1) % outline.len()];
             edges.push((origin + corner, origin + next));

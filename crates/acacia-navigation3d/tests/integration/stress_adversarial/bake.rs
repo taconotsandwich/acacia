@@ -1,11 +1,12 @@
 use super::*;
+use acacia_core::{Quaternion, Vector3};
 
 #[test]
 fn bake_with_zero_volume_bounds_returns_error() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_quad_surface());
     let settings = NavMeshBakeSettings3D {
-        bounds: Some((Vec3::ZERO, Vec3::ZERO)),
+        bounds: Some((Vector3::ZERO, Vector3::ZERO)),
         ..NavMeshBakeSettings3D::default()
     };
     let agent = AgentType::default();
@@ -69,10 +70,10 @@ fn bake_with_zero_cell_size_on_tiny_surface_does_not_panic() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(BakeSurface {
         vertices: vec![
-            Vec3::new(-0.05, 0.0, -0.05),
-            Vec3::new(0.05, 0.0, -0.05),
-            Vec3::new(0.05, 0.0, 0.05),
-            Vec3::new(-0.05, 0.0, 0.05),
+            Vector3::new(-0.05, 0.0, -0.05),
+            Vector3::new(0.05, 0.0, -0.05),
+            Vector3::new(0.05, 0.0, 0.05),
+            Vector3::new(-0.05, 0.0, 0.05),
         ],
         // Upward-facing winding (see flat_quad_surface for derivation).
         indices: vec![0, 2, 1, 0, 3, 2],
@@ -112,7 +113,7 @@ fn bake_with_nan_cell_size_returns_degenerate_input() {
 fn bake_with_degenerate_zero_area_triangle_skips_or_errors() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(BakeSurface {
-        vertices: vec![Vec3::ZERO, Vec3::ZERO, Vec3::ZERO],
+        vertices: vec![Vector3::ZERO, Vector3::ZERO, Vector3::ZERO],
         indices: vec![0, 1, 2],
         area_override: None,
     });
@@ -130,9 +131,9 @@ fn bake_with_nan_vertex_returns_degenerate_input_error() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(BakeSurface {
         vertices: vec![
-            Vec3::new(0.0, 0.0, 0.0),
-            Vec3::new(1.0, 0.0, 0.0),
-            Vec3::new(f32::NAN, f32::NAN, f32::NAN),
+            Vector3::new(0.0, 0.0, 0.0),
+            Vector3::new(1.0, 0.0, 0.0),
+            Vector3::new(f32::NAN, f32::NAN, f32::NAN),
         ],
         indices: vec![0, 1, 2],
         area_override: None,
@@ -151,9 +152,9 @@ fn bake_with_inf_vertex_returns_degenerate_input_error() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(BakeSurface {
         vertices: vec![
-            Vec3::new(0.0, 0.0, 0.0),
-            Vec3::new(1.0, 0.0, 0.0),
-            Vec3::splat(f32::INFINITY),
+            Vector3::new(0.0, 0.0, 0.0),
+            Vector3::new(1.0, 0.0, 0.0),
+            Vector3::splat(f32::INFINITY),
         ],
         indices: vec![0, 1, 2],
         area_override: None,
@@ -189,10 +190,10 @@ fn bake_with_backward_facing_triangles_produces_no_walkable_area() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(BakeSurface {
         vertices: vec![
-            Vec3::new(-2.0, 0.0, -2.0),
-            Vec3::new(2.0, 0.0, -2.0),
-            Vec3::new(2.0, 0.0, 2.0),
-            Vec3::new(-2.0, 0.0, 2.0),
+            Vector3::new(-2.0, 0.0, -2.0),
+            Vector3::new(2.0, 0.0, -2.0),
+            Vector3::new(2.0, 0.0, 2.0),
+            Vector3::new(-2.0, 0.0, 2.0),
         ],
         indices: vec![0, 1, 2, 0, 2, 3],
         area_override: None,
@@ -219,10 +220,10 @@ fn bake_with_backward_facing_triangles_walkable_when_two_sided_enabled() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(BakeSurface {
         vertices: vec![
-            Vec3::new(-2.0, 0.0, -2.0),
-            Vec3::new(2.0, 0.0, -2.0),
-            Vec3::new(2.0, 0.0, 2.0),
-            Vec3::new(-2.0, 0.0, 2.0),
+            Vector3::new(-2.0, 0.0, -2.0),
+            Vector3::new(2.0, 0.0, -2.0),
+            Vector3::new(2.0, 0.0, 2.0),
+            Vector3::new(-2.0, 0.0, 2.0),
         ],
         indices: vec![0, 1, 2, 0, 2, 3],
         area_override: None,
@@ -256,9 +257,9 @@ fn bake_with_obstacle_larger_than_bounds_carves_full_mesh_or_errors() {
     builder.add_surface(flat_quad_surface());
     builder.add_obstacle(BakeObstacle {
         shape: ObstacleShape3D::Box {
-            half_extents: Vec3::new(100.0, 100.0, 100.0),
+            half_extents: Vector3::new(100.0, 100.0, 100.0),
         },
-        transform: (Vec3::ZERO, Quat::IDENTITY),
+        transform: (Vector3::ZERO, Quaternion::IDENTITY),
     });
     let agent = AgentType::default();
     let settings = NavMeshBakeSettings3D::default();
@@ -278,9 +279,9 @@ fn bake_with_obstacle_exactly_on_boundary_does_not_panic() {
     // touches the boundary at z=2.
     builder.add_obstacle(BakeObstacle {
         shape: ObstacleShape3D::Box {
-            half_extents: Vec3::new(0.5, 1.0, 0.5),
+            half_extents: Vector3::new(0.5, 1.0, 0.5),
         },
-        transform: (Vec3::new(0.0, 0.0, 2.0), Quat::IDENTITY),
+        transform: (Vector3::new(0.0, 0.0, 2.0), Quaternion::IDENTITY),
     });
     let agent = AgentType::default();
     let settings = NavMeshBakeSettings3D::default();

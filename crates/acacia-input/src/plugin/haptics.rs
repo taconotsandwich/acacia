@@ -280,9 +280,6 @@ impl InputState {
     /// Lights the light bar of every device `user` holds; alpha is ignored.
     pub fn set_light_bar_color(&mut self, user: InputUser, color: Color) -> Result<(), InputRumbleError> {
         let devices = self.haptic_devices(user)?;
-        if !unit(color.r) || !unit(color.g) || !unit(color.b) {
-            return Err(InputRumbleError::InvalidColor);
-        }
         for device in devices {
             self.providers.set_light_bar_color(device, color);
         }

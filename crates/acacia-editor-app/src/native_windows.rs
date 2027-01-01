@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use acacia_app::{App, FrameDemand, SortLayer, SortOrder};
-use acacia_core::{Entity, Resource, WindowId};
+use acacia_core::{Entity, Resource, Vector2, WindowId};
 use acacia_ecs::{Phase, World};
 use acacia_editor::dock::controller::{DockLeaf, DockTab, DockWindow};
 use acacia_editor_host::{dock_windows::DockSnapshot, session_thread::SessionHandle};
@@ -391,11 +391,11 @@ pub(crate) fn create_canvas_window(
             .with_target_window(id)
             .with_sort_layer(SortLayer::new(1))
             .with_sort_order(SortOrder::new(0))
-            .with_reference_resolution(opening.map(|side| side as f32))
+            .with_reference_resolution(Vector2::from_array(opening.map(|side| side as f32)))
             .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)
             .with_pixels_per_unit(100.0)
-            .with_world_size([1.0, 1.0])
+            .with_world_size(Vector2::new(1.0, 1.0))
             .with_depth_test(false)
             .with_face_camera(false),
     );

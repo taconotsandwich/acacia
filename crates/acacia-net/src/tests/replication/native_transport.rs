@@ -1,7 +1,6 @@
+use acacia_core::Vector3;
 use std::net::SocketAddr;
 use std::time::Duration;
-
-use glam::Vec3;
 
 use super::*;
 use crate::core::net::ConnectionId;
@@ -139,7 +138,7 @@ fn a_script_has_the_authority_of_a_session_in_the_frame_it_starts() {
         app.update();
         let entity = app.world.spawn();
         app.world
-            .track(entity, Vec3::ZERO, NetworkVisibility::Always)
+            .track(entity, Vector3::ZERO, NetworkVisibility::Always)
             .expect_err("no session has authority yet");
 
         start(&app.world.resource::<NetSession>()).unwrap();
@@ -147,7 +146,7 @@ fn a_script_has_the_authority_of_a_session_in_the_frame_it_starts() {
         let started = bridge_status(&app);
         assert_eq!(started.0, role);
         app.world
-            .track(entity, Vec3::ZERO, NetworkVisibility::Always)
+            .track(entity, Vector3::ZERO, NetworkVisibility::Always)
             .expect("the session has authority at once");
         set_network_owner(&mut app.world, entity, None).expect("the session can give owners at once");
         app.update();
@@ -169,7 +168,7 @@ fn a_client_has_its_role_but_no_authority_in_the_frame_it_starts() {
 
     assert_eq!(bridge_status(&app).0, SessionRole::Client);
     app.world
-        .track(entity, Vec3::ZERO, NetworkVisibility::Always)
+        .track(entity, Vector3::ZERO, NetworkVisibility::Always)
         .expect_err("a client has no authority");
 }
 

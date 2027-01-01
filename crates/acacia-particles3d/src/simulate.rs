@@ -1,5 +1,6 @@
 use acacia_app::Time;
-use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::{Active, IncludeInactive, Query, Res, ResMut, WorldTransform3D};
 use acacia_loader::AssetServer;
 #[cfg(feature = "physics-3d")]
@@ -10,7 +11,6 @@ use acacia_vfx::engine::component_kit::{
     CollisionProvider, CompiledEffectCache, ParticleOutputs, ParticleSystemComponent, SimulationInputs,
     SimulationResources, simulate_particle_system,
 };
-use glam::Vec3;
 
 use crate::culling::{CameraView3D, emitter_lod_inputs_3d};
 use crate::events::ParticleEvents3D;
@@ -50,7 +50,7 @@ type Camera3dInputs<'w> = (
 /// Reads the active [`Camera3D`] for each emitter's LOD distance and frustum
 /// visibility; with no camera in the world every emitter simulates at full LOD
 /// and is never culled.
-pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3, Events = ParticleEvents3D>>(
+pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vector3, Events = ParticleEvents3D>>(
     mut emitters: Query<'_, (Entity, &'static mut C, Option<&'static WorldTransform3D>), IncludeInactive>,
     (cameras, exclusive): Camera3dInputs<'_>,
     (time, server): SimulateFrameInputs<'_>,
@@ -108,7 +108,7 @@ pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3, Events
             },
             &mut resources,
             &mut outputs,
-            |center, radius| emitter_lod_inputs_3d(camera.as_ref(), center, radius),
+            |center, radius| emitter_lod_inputs_3d(camera.as_ref(), center.to_glam(), radius),
             move |mesh| mesh_cache.get_or_build(server?, mesh?, mesh_source?),
         );
     }

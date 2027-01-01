@@ -218,7 +218,7 @@ fn script_harness_world_takes_the_settings_of_2d_physics() {
         acacia_physics2d_ffi::gravity::acacia_physics2d_get_gravity(0, acacia_ffi_abi::Out::from(&mut out_gravity));
     assert_eq!(acacia_script_harness_uninstall(handle), StatusCode::Ok);
     assert_eq!(inserted, StatusCode::Ok, "{error}");
-    assert_eq!(settings, Some(Some(glam::Vec2::new(0.0, -3.0))));
+    assert_eq!(settings, Some(Some(acacia_core::Vector2::new(0.0, -3.0))));
     assert_eq!(asked, StatusCode::Ok);
     assert_eq!(glam::Vec2::from(out_gravity), glam::Vec2::new(0.0, -3.0));
 }

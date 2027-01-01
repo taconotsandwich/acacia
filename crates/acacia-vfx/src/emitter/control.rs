@@ -1,4 +1,4 @@
-use glam::Vec4;
+use acacia_core::Vector4;
 use serde::{Deserialize, Serialize};
 
 use crate::buffer::ParticleVec;
@@ -85,9 +85,9 @@ pub struct ParticleEmitParams<V, R, S> {
     /// particle's own frame in 3D, counterclockwise in 2D.
     pub angular_velocity: Option<S>,
     /// Start color (linear RGBA).
-    pub color: Option<Vec4>,
+    pub color: Option<Vector4>,
     /// The particle's custom data.
-    pub custom_data: Option<Vec4>,
+    pub custom_data: Option<Vector4>,
     /// Offset an overridden [`position`](Self::position) by the point the
     /// emitter's shape samples (rotated with the emitter), instead of
     /// replacing it.
@@ -154,13 +154,13 @@ impl<V, R, S> ParticleEmitParams<V, R, S> {
     }
 
     /// Override the start color (linear RGBA).
-    pub fn with_color(mut self, color: Vec4) -> Self {
+    pub fn with_color(mut self, color: Vector4) -> Self {
         self.color = Some(color);
         self
     }
 
     /// Give the particles custom data.
-    pub fn with_custom_data(mut self, custom_data: Vec4) -> Self {
+    pub fn with_custom_data(mut self, custom_data: Vector4) -> Self {
         self.custom_data = Some(custom_data);
         self
     }

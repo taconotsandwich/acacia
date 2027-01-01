@@ -1,4 +1,5 @@
 //! Focused thin transmission through the shared scene, linear and raw probes.
+use acacia_core::engine::ToGlam;
 mod area_reference;
 mod case;
 mod contacts;
@@ -90,7 +91,11 @@ fn render(
             );
             assert_eq!(
                 profile.transmission,
-                case.profile.transmission_tint().extend(case.profile.ior()).to_array()
+                case.profile
+                    .transmission_tint()
+                    .to_glam()
+                    .extend(case.profile.ior())
+                    .to_array()
             );
             assert_eq!(
                 profile.thickness,

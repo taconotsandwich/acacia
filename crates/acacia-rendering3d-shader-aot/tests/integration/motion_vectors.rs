@@ -1,6 +1,7 @@
 //! A 3D output drawn with a feature that samples `motion` writes there how
 //! far each object that moved went on screen since the previous frame.
 
+use acacia_core::engine::ToGlam;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -540,9 +541,9 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
         second_camera.set_priority(second_camera.priority() + 1);
         let base = *app.world.get_component::<WorldTransform3D>(camera).unwrap();
         let second_transform = acacia_ecs::engine::world_transform_3d(
-            base.position() + Vec3::new(64.0, 0.0, 0.0),
-            base.rotation(),
-            base.scale(),
+            base.position().to_glam() + Vec3::new(64.0, 0.0, 0.0),
+            base.rotation().to_glam(),
+            base.scale().to_glam(),
         );
         app.world.add_component(second, second_camera);
         app.world.add_component(second, second_transform);
@@ -579,9 +580,17 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
             "opaque unlit draws must enter OpaqueBatches"
         );
         let mut wt = app.world.get_component_mut::<WorldTransform3D>(moving).unwrap();
-        *wt = acacia_ecs::engine::world_transform_3d(wt.position() + Vec3::X * 4.0, wt.rotation(), wt.scale());
+        *wt = acacia_ecs::engine::world_transform_3d(
+            wt.position().to_glam() + Vec3::X * 4.0,
+            wt.rotation().to_glam(),
+            wt.scale().to_glam(),
+        );
         let mut wt = app.world.get_component_mut::<WorldTransform3D>(other_moving).unwrap();
-        *wt = acacia_ecs::engine::world_transform_3d(wt.position() - Vec3::X * 4.0, wt.rotation(), wt.scale());
+        *wt = acacia_ecs::engine::world_transform_3d(
+            wt.position().to_glam() - Vec3::X * 4.0,
+            wt.rotation().to_glam(),
+            wt.scale().to_glam(),
+        );
         let (_, motion) = render_probed(&mut app, &target, &gpu);
         let table = app.world.resource::<acacia_render3d::InstanceTable>();
         let record = *table.record(table.slot_of(other_moving).unwrap());

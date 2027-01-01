@@ -2,6 +2,8 @@
 //! them to a moment, asking where the surface is, and a frame of a game whose
 //! water nobody asks about.
 
+use acacia_core::Vector2;
+use acacia_core::engine::{ToScript, script_slice};
 use std::hint::black_box;
 use std::time::Duration;
 
@@ -44,7 +46,7 @@ fn game(surfaces: impl IntoIterator<Item = (WaterSurface, Vec3)>) -> App {
     app.add_plugin(WaterPlugin);
     for (surface, position) in surfaces {
         let entity = app.world.spawn();
-        let transform = Transform3D::identity().with_local_position(position);
+        let transform = Transform3D::identity().with_local_position(position.to_script());
         app.world.insert(entity, surface);
         app.world.insert(entity, transform);
         app.world.insert(entity, transform.to_world());
@@ -76,7 +78,7 @@ fn count_samples(b: &mut Bencher<'_, Instructions>, count: usize) {
     let mut samples = Vec::with_capacity(count);
     b.iter(|| {
         samples.clear();
-        water.sample_many_into(black_box(&positions), &mut samples)
+        water.sample_many_into(black_box(script_slice(&positions)), &mut samples)
     });
     let heights: Vec<f32> = samples.iter().flatten().map(|sample| sample.height).collect();
     assert_eq!(heights.len(), count, "the ocean covers every position");
@@ -90,7 +92,12 @@ fn count_frames(b: &mut Bencher<'_, Instructions>, surfaces: Vec<(WaterSurface, 
     let mut app = game(surfaces);
     let height = |app: &App| {
         let water = app.world.resource::<Water>();
-        probe.map(|position| water.try_sample(position).expect("water over the probe").height)
+        probe.map(|position| {
+            water
+                .try_sample(position.to_script())
+                .expect("water over the probe")
+                .height
+        })
     };
     b.iter_custom(|iterations| {
         for _ in 0..iterations {
@@ -114,7 +121,7 @@ fn lakes(count: u32) -> Vec<(WaterSurface, Vec3)> {
     let lake = |index| {
         let surface = WaterSurface::default()
             .with_kind(WaterKind::Lake)
-            .with_footprint(Vec2::splat(2_000.0))
+            .with_footprint(Vector2::splat(2_000.0))
             .with_wind_speed(15.0)
             .with_seed(index);
         (surface, Vec3::X * (index as f32 * 3_000.0))

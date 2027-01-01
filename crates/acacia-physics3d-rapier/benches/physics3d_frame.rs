@@ -11,7 +11,7 @@ use std::hint::black_box;
 
 use acacia_app::{App, DefaultPlugins, Time};
 use acacia_benchmark_support::{Instructions, criterion_case, criterion_parameterized_cases};
-use acacia_core::{BodyType, Entity, PhysicsEventPhase};
+use acacia_core::{BodyType, Entity, PhysicsEventPhase, Vector3};
 use acacia_ecs::{
     Active, DEFAULT_FIXED_DELTA_SECS, EventReader, FixedTimestep, Phase, Query, ResMut, Resource, Transform3D,
 };
@@ -23,7 +23,6 @@ use acacia_physics3d::{
 };
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use criterion::{Criterion, criterion_main};
-use glam::Vec3;
 
 /// Frames a case counts. Several, so that a frame in which the broad phase
 /// happens to rebuild a part of its tree does not decide the count.
@@ -62,30 +61,30 @@ fn sleeping(app: &App) -> usize {
     app.world.resource::<PhysicsWorld3D>().sleeping_body_count()
 }
 
-fn body_position(app: &App, entity: Entity) -> Vec3 {
+fn body_position(app: &App, entity: Entity) -> Vector3 {
     let physics = app.world.resource::<PhysicsWorld3D>();
     physics.body_pose(entity).expect("the body is built").0
 }
 
 /// The place on the ground of `index`, on a square grid of `count` places.
-fn on_grid(index: usize, count: usize, spacing: f32) -> Vec3 {
+fn on_grid(index: usize, count: usize, spacing: f32) -> Vector3 {
     let side = grid_side(count);
-    Vec3::new((index % side) as f32, 0.0, (index / side) as f32) * spacing
+    Vector3::new((index % side) as f32, 0.0, (index / side) as f32) * spacing
 }
 
 fn grid_side(count: usize) -> usize {
     (count as f32).sqrt().ceil() as usize
 }
 
-fn cuboid(half_extents: Vec3) -> Collider3D {
+fn cuboid(half_extents: Vector3) -> Collider3D {
     Collider3D::default().with_shape(ColliderShape3D::Box { half_extents })
 }
 
 fn crate_collider() -> Collider3D {
-    cuboid(Vec3::splat(0.5))
+    cuboid(Vector3::splat(0.5))
 }
 
-fn place(app: &mut App, position: Vec3) -> Entity {
+fn place(app: &mut App, position: Vector3) -> Entity {
     let entity = app.world.spawn();
     let transform = Transform3D::identity().with_local_position(position);
     app.world.insert(entity, transform);
@@ -93,7 +92,7 @@ fn place(app: &mut App, position: Vec3) -> Entity {
     entity
 }
 
-fn spawn_body(app: &mut App, body_type: BodyType, collider: Collider3D, position: Vec3) -> Entity {
+fn spawn_body(app: &mut App, body_type: BodyType, collider: Collider3D, position: Vector3) -> Entity {
     let entity = place(app, position);
     app.world
         .insert(entity, Rigidbody3D::default().with_body_type(body_type));
@@ -105,8 +104,8 @@ fn spawn_body(app: &mut App, body_type: BodyType, collider: Collider3D, position
 /// its top at y = 0.
 fn spawn_floor(app: &mut App, count: usize, spacing: f32) {
     let half_width = grid_side(count) as f32 * spacing / 2.0;
-    let half_extents = Vec3::new(half_width + FLOOR_MARGIN, 0.5, half_width + FLOOR_MARGIN);
-    let position = Vec3::new(half_width, -half_extents.y, half_width);
+    let half_extents = Vector3::new(half_width + FLOOR_MARGIN, 0.5, half_width + FLOOR_MARGIN);
+    let position = Vector3::new(half_width, -half_extents.y, half_width);
     spawn_body(app, BodyType::Static, cuboid(half_extents), position);
 }
 
@@ -118,7 +117,7 @@ fn stacks(count: usize) -> App {
     spawn_floor(&mut app, stacks, STACK_SPACING);
     for index in 0..count {
         let (stack, level) = (index / STACK_HEIGHT, index % STACK_HEIGHT);
-        let position = on_grid(stack, stacks, STACK_SPACING) + Vec3::Y * (0.505 + level as f32 * 1.005);
+        let position = on_grid(stack, stacks, STACK_SPACING) + Vector3::UNIT_Y * (0.505 + level as f32 * 1.005);
         spawn_body(&mut app, BodyType::Dynamic, crate_collider(), position);
     }
     app
@@ -155,7 +154,7 @@ fn move_platforms(mut bodies: Query<(&Rigidbody3D, &mut Transform3D), Active>) {
     for (body, mut transform) in bodies.iter_mut() {
         if body.body_type() == BodyType::Kinematic {
             let position = transform.local_position();
-            transform.set_local_position(position + Vec3::X * 0.02);
+            transform.set_local_position(position + Vector3::UNIT_X * 0.02);
         }
     }
 }
@@ -172,7 +171,7 @@ fn moving_bodies(count: usize) -> (App, Vec<Entity>) {
             } else {
                 (BodyType::Dynamic, 100.0)
             };
-            let position = on_grid(index, count, STACK_SPACING) + Vec3::Y * height;
+            let position = on_grid(index, count, STACK_SPACING) + Vector3::UNIT_Y * height;
             spawn_body(&mut app, body_type, crate_collider(), position)
         })
         .collect();
@@ -209,11 +208,11 @@ fn crates_in_triggers(count: usize) -> App {
     app.add_system(Phase::Update, read_physics_events);
     spawn_floor(&mut app, count, 2.0);
     for index in 0..count {
-        let position = on_grid(index, count, 2.0) + Vec3::Y * 0.505;
+        let position = on_grid(index, count, 2.0) + Vector3::UNIT_Y * 0.505;
         spawn_body(&mut app, BodyType::Dynamic, crate_collider(), position);
         let trigger = place(&mut app, position);
         app.world
-            .insert(trigger, cuboid(Vec3::splat(0.75)).with_is_trigger(true));
+            .insert(trigger, cuboid(Vector3::splat(0.75)).with_is_trigger(true));
     }
     frames(&mut app, FRAMES);
     app
@@ -222,7 +221,7 @@ fn crates_in_triggers(count: usize) -> App {
 fn spawn_wave(app: &mut App, count: usize) -> Vec<Entity> {
     (0..count)
         .map(|index| {
-            let position = on_grid(index, count, STACK_SPACING) + Vec3::Y * 0.5;
+            let position = on_grid(index, count, STACK_SPACING) + Vector3::UNIT_Y * 0.5;
             spawn_body(app, BodyType::Dynamic, crate_collider(), position)
         })
         .collect()
@@ -231,16 +230,16 @@ fn spawn_wave(app: &mut App, count: usize) -> Vec<Entity> {
 /// `count` characters on a grid, each at its own distance from a curb it
 /// steps onto, so some climb on every frame while the others walk. Each
 /// comes with the place it starts from.
-fn characters(count: usize) -> (App, Vec<(Entity, Vec3)>) {
+fn characters(count: usize) -> (App, Vec<(Entity, Vector3)>) {
     const LANE: f32 = 5.0;
     let mut app = game();
     spawn_floor(&mut app, count, LANE);
     let characters = (0..count)
         .map(|index| {
             let start = on_grid(index, count, LANE);
-            let curb = start + Vec3::new(1.5 + (index % 10) as f32 * 0.05, 0.1, 0.0);
-            spawn_body(&mut app, BodyType::Static, cuboid(Vec3::new(0.5, 0.1, 0.5)), curb);
-            let character = place(&mut app, start + Vec3::Y * 0.82);
+            let curb = start + Vector3::new(1.5 + (index % 10) as f32 * 0.05, 0.1, 0.0);
+            spawn_body(&mut app, BodyType::Static, cuboid(Vector3::new(0.5, 0.1, 0.5)), curb);
+            let character = place(&mut app, start + Vector3::UNIT_Y * 0.82);
             app.world.insert(character, CharacterController3D::default());
             (character, start)
         })
@@ -248,12 +247,12 @@ fn characters(count: usize) -> (App, Vec<(Entity, Vec3)>) {
     (app, characters)
 }
 
-fn walk(app: &mut App, characters: &[(Entity, Vec3)], count: u64) {
+fn walk(app: &mut App, characters: &[(Entity, Vector3)], count: u64) {
     for _ in 0..count {
         {
             let mut motions = app.world.resource_mut::<CharacterMotionBuffer3D>();
             for &(character, _) in characters {
-                motions.move_by(character, Vec3::new(0.05, -0.02, 0.0));
+                motions.move_by(character, Vector3::new(0.05, -0.02, 0.0));
             }
         }
         frame(app);
@@ -377,20 +376,20 @@ fn query_cases(c: &mut Criterion<Instructions>) {
     const QUERIES: usize = 1_000;
     const STACKS: usize = BODIES / STACK_HEIGHT;
     /// Where a query of the batch is made: a few over each stack.
-    fn over_stacks(index: usize) -> Vec3 {
+    fn over_stacks(index: usize) -> Vector3 {
         on_grid(index % STACKS, STACKS, STACK_SPACING)
     }
     let mut group = c.benchmark_group("physics3d/query");
     criterion_case!(group, "physics3d.query.raycast.1000", |b| {
         let mut app = stacks(BODIES);
         settle(&mut app, BODIES);
-        let direction = Vec3::new(0.3, -1.0, 0.2).normalize();
+        let direction = Vector3::new(0.3, -1.0, 0.2).normalize();
         let mut hits = 0;
         let physics = app.world.resource::<PhysicsWorld3D>();
         b.iter(|| {
             hits = (0..QUERIES)
                 .filter_map(|index| {
-                    let origin = over_stacks(index) + Vec3::Y * 20.0;
+                    let origin = over_stacks(index) + Vector3::UNIT_Y * 20.0;
                     black_box(physics.raycast(origin, direction, 100.0, PhysicsQueryFilter3D::default()))
                 })
                 .count();
@@ -405,7 +404,7 @@ fn query_cases(c: &mut Criterion<Instructions>) {
         b.iter(|| {
             reached = (0..QUERIES)
                 .filter(|&index| {
-                    let center = over_stacks(index) + Vec3::Y * ((index / STACKS) as f32 + 0.5);
+                    let center = over_stacks(index) + Vector3::UNIT_Y * ((index / STACKS) as f32 + 0.5);
                     let found = physics.overlap_sphere(center, 1.5, PhysicsQueryFilter3D::default());
                     !black_box(found).is_empty()
                 })

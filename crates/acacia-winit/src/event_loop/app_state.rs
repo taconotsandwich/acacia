@@ -434,8 +434,8 @@ impl AcaciaApp {
         window.set_ime_purpose(ime_purpose);
         if let Some(area) = capture.candidate_area {
             window.set_ime_cursor_area(
-                PhysicalPosition::new(area.x, area.y),
-                PhysicalSize::new(area.width, area.height),
+                PhysicalPosition::new(area.x(), area.y()),
+                PhysicalSize::new(area.width(), area.height()),
             );
         }
         self.update_window_state(id, |state| {

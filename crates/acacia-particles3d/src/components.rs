@@ -1,7 +1,6 @@
 use acacia_api_desc as desc;
-use acacia_core::AssetRef;
+use acacia_core::{AssetRef, Quaternion, Vector3};
 use acacia_loader::Handle;
-use glam::{Quat, Vec3};
 
 use acacia_vfx::engine::component_kit::{
     EmitterCore, ParticleSystemComponent, ParticleSystemDescriptor, register_particle_system_descriptor,
@@ -15,15 +14,15 @@ use crate::events::ParticleEvents3D;
 use crate::view;
 
 /// A [`Particle`] of a 3D particle system.
-pub type Particle3D = Particle<Vec3, Quat, Vec3>;
+pub type Particle3D = Particle<Vector3, Quaternion, Vector3>;
 
 /// [`ParticleEmitParams`] for a 3D particle system.
-pub type ParticleEmitParams3D = ParticleEmitParams<Vec3, Quat, Vec3>;
+pub type ParticleEmitParams3D = ParticleEmitParams<Vector3, Quaternion, Vector3>;
 
-pub(crate) fn node_pose_3d(world: &acacia_ecs::world::World, entity: acacia_ecs::Entity) -> (Vec3, Quat) {
+pub(crate) fn node_pose_3d(world: &acacia_ecs::world::World, entity: acacia_ecs::Entity) -> (Vector3, Quaternion) {
     world
         .get_component::<acacia_ecs::WorldTransform3D>(entity)
-        .map_or((Vec3::ZERO, Quat::IDENTITY), |transform| {
+        .map_or((Vector3::ZERO, Quaternion::IDENTITY), |transform| {
             (transform.position(), transform.rotation())
         })
 }
@@ -63,14 +62,14 @@ acacia_vfx::define_particle_system! {
     /// Simulates its particles on the CPU, in the 3D particle phases. Game
     /// code can read and write its particles; its death and collision
     /// events go to the event queue.
-    CpuParticleSystem3D, Vec3, Quat, Vec3, "3D", Cpu,
+    CpuParticleSystem3D, Vector3, Quaternion, Vector3, "3D", Cpu,
     events = ParticleEvents3D
 }
 
 acacia_vfx::define_particle_system! {
     /// Simulates its particles on the GPU, in the 3D particle phases. Its
     /// particles stay on the device.
-    GpuParticleSystem3D, Vec3, Quat, Vec3, "3D", Gpu,
+    GpuParticleSystem3D, Vector3, Quaternion, Vector3, "3D", Gpu,
     events = ParticleEvents3D
 }
 
@@ -79,7 +78,7 @@ acacia_vfx::define_particle_system_handle! {
     /// code that drives a node's system whichever backend it simulates on.
     /// Build one from either component with `From`, and match on it to reach
     /// what only one backend has.
-    ParticleSystem3D, CpuParticleSystem3D, GpuParticleSystem3D, Vec3, Quat, Vec3, "3D"
+    ParticleSystem3D, CpuParticleSystem3D, GpuParticleSystem3D, Vector3, Quaternion, Vector3, "3D"
 }
 
 #[cfg(feature = "native-scripts")]

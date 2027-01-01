@@ -1,3 +1,4 @@
+use acacia_core::Vector3;
 use acacia_net::engine::{connection_id, connection_id_raw};
 use std::sync::Arc;
 
@@ -9,7 +10,6 @@ use acacia_net_ffi::{acacia_net_interest_subscribe, acacia_net_interest_track, a
 use acacia_script_host::access::{EventAccessRegistry, ResourceAccessRegistry};
 use acacia_script_host::ctx::ScriptSeams;
 use acacia_scripting_core::ffi::access::ffi_entity;
-use glam::Vec3;
 
 use super::*;
 
@@ -31,7 +31,7 @@ fn rust_script_and_managed_abi_control_the_same_interest_tracker() {
     {
         let mut ctx =
             acacia_script_host::engine::new_script_ctx(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
-        ctx.track(entity, Vec3::ZERO, NetworkVisibility::Spatial).unwrap();
+        ctx.track(entity, Vector3::ZERO, NetworkVisibility::Spatial).unwrap();
         ctx.set_explicit(PEER).unwrap();
     }
     enter_world(&mut world, |scope| {

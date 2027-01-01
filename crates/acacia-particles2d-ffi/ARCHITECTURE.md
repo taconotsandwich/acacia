@@ -9,7 +9,7 @@ Package: `acacia-particles2d`. Zone: runtime.
 
 - Exports authored-field reads and writes, the driving clock by name,
   playback, emission, effect parameters and particle access. Each export names the component by a
-  `backend` byte: `1` CPU, `2` GPU. Vectors cross as a `Vec3`, of which
+  `backend` byte: `1` CPU, `2` GPU. Vectors cross as an `FfiVec3`, of which
   the system uses `x` and `y`.
 - Holds no logic of its own: every export instantiates a generic in
   `acacia_rendering_ffi::particle_system` with the two 2D types and a

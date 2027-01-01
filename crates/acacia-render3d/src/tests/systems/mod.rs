@@ -1,5 +1,6 @@
 use acacia_app::RenderLayerMask;
-use acacia_core::{Aabb3D, AssetId, AssetState};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Aabb3D, AssetId, AssetState, Vector3};
 use acacia_ecs::{RenderLayers, WorldTransform3D};
 use acacia_loader::{AssetServer, Handle};
 use acacia_mesh::Mesh;
@@ -26,7 +27,7 @@ fn make_camera() -> Camera3D {
 fn make_unit_mesh_handle() -> Handle<Mesh> {
     let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: vec![[-1.0, -1.0, -1.0], [1.0, 1.0, 1.0]],
-        bounds: Aabb3D::new(Vec3::splat(-1.0), Vec3::splat(1.0)),
+        bounds: Aabb3D::new(Vector3::splat(-1.0), Vector3::splat(1.0)),
         ..Default::default()
     });
     let handle = Handle::new(AssetId::new());
@@ -80,7 +81,7 @@ fn cull_visible_entity() {
     let (center, radius) = bounding_sphere(&mesh.bounds(), &entity_transform);
 
     let mut vis = VisibilityBitset3D::new();
-    vis.set(0, frustum.contains_sphere(center, radius));
+    vis.set(0, frustum.contains_sphere(center.to_script(), radius));
     assert!(vis.test(0), "entity in front of camera should be visible");
 }
 
@@ -97,7 +98,7 @@ fn cull_entity_behind_camera() {
     let (center, radius) = bounding_sphere(&mesh.bounds(), &entity_transform);
 
     let mut vis = VisibilityBitset3D::new();
-    vis.set(0, frustum.contains_sphere(center, radius));
+    vis.set(0, frustum.contains_sphere(center.to_script(), radius));
     assert!(!vis.test(0), "entity behind camera should not be visible");
 }
 
@@ -114,7 +115,7 @@ fn cull_entity_beyond_far_plane() {
     let (center, radius) = bounding_sphere(&mesh.bounds(), &entity_transform);
 
     let mut vis = VisibilityBitset3D::new();
-    vis.set(0, frustum.contains_sphere(center, radius));
+    vis.set(0, frustum.contains_sphere(center.to_script(), radius));
     assert!(!vis.test(0), "entity beyond far plane should not be visible");
 }
 
@@ -131,7 +132,7 @@ fn cull_entity_far_left() {
     let (center, radius) = bounding_sphere(&mesh.bounds(), &entity_transform);
 
     let mut vis = VisibilityBitset3D::new();
-    vis.set(0, frustum.contains_sphere(center, radius));
+    vis.set(0, frustum.contains_sphere(center.to_script(), radius));
     assert!(!vis.test(0), "entity far to the left should not be visible");
 }
 
@@ -202,7 +203,7 @@ fn culling_mask_rejects_non_intersecting_layers() {
 
     let mut vis = VisibilityBitset3D::new();
     if layers.intersects(camera.culling_mask) {
-        vis.set(0, frustum.contains_sphere(center, radius));
+        vis.set(0, frustum.contains_sphere(center.to_script(), radius));
     }
     assert!(!vis.test(0), "masked layer should not be visible");
 }
@@ -384,8 +385,8 @@ fn script_cull_3d_entities_filters_by_frustum_layers_and_activity() {
 
     let camera = make_camera();
     let cam_tx = WorldTransform3D::identity();
-    let view = camera.view_matrix(&cam_tx);
-    let proj = camera.projection_matrix();
+    let view = camera.view_matrix(&cam_tx).to_glam();
+    let proj = camera.projection_matrix().to_glam();
 
     let visible_mesh = app.world.spawn();
     app.world.add_component(
@@ -423,7 +424,7 @@ fn script_cull_3d_entities_filters_by_frustum_layers_and_activity() {
 
     let all_results = app.world.resource::<CameraRenderers>().cull(
         &app.world,
-        &CullingParams::new(view, proj).with_kind(CameraSourceKind::Camera3D),
+        &CullingParams::new(view.to_script(), proj.to_script()).with_kind(CameraSourceKind::Camera3D),
     );
     assert!(all_results.is_visible(visible_mesh));
     assert!(all_results.is_visible(masked_billboard));
@@ -432,7 +433,7 @@ fn script_cull_3d_entities_filters_by_frustum_layers_and_activity() {
 
     let layer0_only = app.world.resource::<CameraRenderers>().cull(
         &app.world,
-        &CullingParams::new(view, proj)
+        &CullingParams::new(view.to_script(), proj.to_script())
             .with_kind(CameraSourceKind::Camera3D)
             .with_culling_mask(RenderLayerMask::new(0b0001)),
     );

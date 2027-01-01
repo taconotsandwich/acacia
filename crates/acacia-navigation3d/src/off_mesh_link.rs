@@ -2,9 +2,9 @@
 //! not geometrically adjacent (jumps, ladders, teleporters). Represented as
 //! the ECS component [`OffMeshLink`].
 
+use acacia_core::Vector3;
 use acacia_ecs::Component;
 use acacia_navigation::area::NavAreaId;
-use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
 /// An authored connection between two navmesh points. Attached to a node as
@@ -13,9 +13,9 @@ use serde::{Deserialize, Serialize};
 #[serde(default)]
 pub struct OffMeshLink {
     /// Start position (must be on or near the navmesh).
-    pub(crate) start: Vec3,
+    pub(crate) start: Vector3,
     /// End position (must be on or near the navmesh).
-    pub(crate) end: Vec3,
+    pub(crate) end: Vector3,
     /// Whether the link is bidirectional.
     pub(crate) bidirectional: bool,
     /// Area type for cost calculation.
@@ -27,20 +27,20 @@ pub struct OffMeshLink {
 }
 
 impl OffMeshLink {
-    pub fn start(&self) -> Vec3 {
+    pub fn start(&self) -> Vector3 {
         self.start
     }
 
-    pub fn with_start(mut self, value: Vec3) -> Self {
+    pub fn with_start(mut self, value: Vector3) -> Self {
         self.start = value;
         self
     }
 
-    pub fn end(&self) -> Vec3 {
+    pub fn end(&self) -> Vector3 {
         self.end
     }
 
-    pub fn with_end(mut self, value: Vec3) -> Self {
+    pub fn with_end(mut self, value: Vector3) -> Self {
         self.end = value;
         self
     }
@@ -85,8 +85,8 @@ impl OffMeshLink {
 impl Default for OffMeshLink {
     fn default() -> Self {
         Self {
-            start: Vec3::ZERO,
-            end: Vec3::ZERO,
+            start: Vector3::ZERO,
+            end: Vector3::ZERO,
             bidirectional: false,
             area: NavAreaId(acacia_navigation::area::AREA_JUMP),
             width: 0.5,

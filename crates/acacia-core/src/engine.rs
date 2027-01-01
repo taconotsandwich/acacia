@@ -4,6 +4,12 @@
 //! seal that engine crates need without exposing them on the game-facing
 //! `script` surface.
 
+mod glam_bridge;
+mod shapes;
+
+pub use glam_bridge::{SameLayout, ToGlam, ToScript, glam_slice, script_size, script_slice, unsigned_size};
+pub use shapes::{aabb3d, checked_color, color, frustum, frustum_planes, ray, rect, rect_between};
+
 use alloc::string::String;
 
 use crate::persistence::{OptionsChangedHandle, PersistenceError, SaveDocument, SaveReadResult, SaveSlotInfo};

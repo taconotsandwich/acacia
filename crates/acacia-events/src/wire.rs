@@ -2,9 +2,8 @@
 
 use alloc::{string::String, vec::Vec};
 
-use acacia_core::{AssetId, Color};
+use acacia_core::{AssetId, Color, Quaternion, Vector2, Vector3, Vector4};
 use acacia_value::{Length, LengthUnit, Value, ValueShape};
-use glam::{Quat, Vec2, Vec3, Vec4};
 use uuid::Uuid;
 
 /// Flag for `acacia_events_drain`: advance the per-domain managed drain cursors
@@ -293,7 +292,7 @@ pub fn encode_value(value: &Value, writer: &mut ArenaWriter<'_>) -> bool {
             writer.write_f32(q.x) && writer.write_f32(q.y) && writer.write_f32(q.z) && writer.write_f32(q.w)
         }
         Value::Color(c) => {
-            writer.write_f32(c.r) && writer.write_f32(c.g) && writer.write_f32(c.b) && writer.write_f32(c.a)
+            writer.write_f32(c.r()) && writer.write_f32(c.g()) && writer.write_f32(c.b()) && writer.write_f32(c.a())
         }
         Value::Length(len) => {
             let unit = match len.unit {
@@ -324,26 +323,26 @@ pub fn decode_value(reader: &mut ArenaReader<'_>) -> Option<Value> {
         ValueShape::Bool => Value::Bool(reader.read_u8()? != 0),
         ValueShape::Int => Value::Int(reader.read_i64()?),
         ValueShape::Float => Value::Float(reader.read_f64()?),
-        ValueShape::Vec2 => Value::Vec2(Vec2::new(reader.read_f32()?, reader.read_f32()?)),
-        ValueShape::Vec3 => Value::Vec3(Vec3::new(reader.read_f32()?, reader.read_f32()?, reader.read_f32()?)),
-        ValueShape::Vec4 => Value::Vec4(Vec4::new(
+        ValueShape::Vec2 => Value::Vec2(Vector2::new(reader.read_f32()?, reader.read_f32()?)),
+        ValueShape::Vec3 => Value::Vec3(Vector3::new(reader.read_f32()?, reader.read_f32()?, reader.read_f32()?)),
+        ValueShape::Vec4 => Value::Vec4(Vector4::new(
             reader.read_f32()?,
             reader.read_f32()?,
             reader.read_f32()?,
             reader.read_f32()?,
         )),
-        ValueShape::Quat => Value::Quat(Quat::from_xyzw(
+        ValueShape::Quat => Value::Quat(Quaternion::new(
             reader.read_f32()?,
             reader.read_f32()?,
             reader.read_f32()?,
             reader.read_f32()?,
         )),
-        ValueShape::Color => Value::Color(Color::new(
+        ValueShape::Color => Value::Color(Color::try_new(
             reader.read_f32()?,
             reader.read_f32()?,
             reader.read_f32()?,
             reader.read_f32()?,
-        )),
+        )?),
         ValueShape::Length => {
             let value = reader.read_f32()?;
             let unit = match reader.read_u8()? {

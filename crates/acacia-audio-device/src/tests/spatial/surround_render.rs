@@ -1,5 +1,6 @@
 use acacia_audio_core::channels::SpeakerInternal;
 use acacia_audio_core::{AudioVoiceId, channels::AudioSpeaker, channels::AudioSpeakerLayout, clip::AudioClip};
+use acacia_core::engine::ToScript;
 
 use crate::AudioState;
 use acacia_audio_spatial::SpatialParams;
@@ -213,7 +214,7 @@ fn weighted_listeners_match_independent_surround_renders() {
                 .send(AudioCommand::SetListener {
                     index,
                     listener: Some(AudioListener {
-                        position,
+                        position: position.to_script(),
                         weight,
                         ..Default::default()
                     }),

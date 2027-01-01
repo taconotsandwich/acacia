@@ -1,6 +1,8 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::ToScript;
 use acacia_core::{AssetId, Color};
+use glam::Vec2;
 
 fn dummy_sprite() -> Handle<Sprite> {
     Handle::<Sprite>::new(AssetId::new())
@@ -17,7 +19,7 @@ fn new_defaults_are_visible_with_asset_pivot_and_white_tint() {
     assert_eq!(r.sort_layer, SortLayer::new(0));
     assert_eq!(r.sort_order, SortOrder::new(0));
     assert_eq!(r.draw_mode(), SpriteDrawMode::Simple);
-    assert_eq!(r.size(), Vec2::ONE);
+    assert_eq!(r.size(), Vector2::ONE);
     assert_eq!(r.filter_mode(), SpriteFilterMode::Atlas);
     assert!(r.material().is_none());
 }
@@ -35,18 +37,18 @@ fn material_builder_and_setter_round_trip() {
 fn draw_mode_size_and_filter_mode_builders_and_validation() {
     let mut r = SpriteRenderer::new(dummy_sprite())
         .with_draw_mode(SpriteDrawMode::Sliced)
-        .with_size(Vec2::new(4.5, 2.25))
+        .with_size(Vector2::new(4.5, 2.25))
         .expect("valid positive size")
         .with_filter_mode(SpriteFilterMode::Nearest);
     assert_eq!(r.draw_mode(), SpriteDrawMode::Sliced);
-    assert_eq!(r.size(), Vec2::new(4.5, 2.25));
+    assert_eq!(r.size(), Vector2::new(4.5, 2.25));
     assert_eq!(r.filter_mode(), SpriteFilterMode::Nearest);
 
     r.set_draw_mode(SpriteDrawMode::Tiled);
     r.set_filter_mode(SpriteFilterMode::Linear);
-    r.set_size(Vec2::ZERO).expect("zero size is valid");
+    r.set_size(Vector2::ZERO).expect("zero size is valid");
     assert_eq!(r.draw_mode(), SpriteDrawMode::Tiled);
-    assert_eq!(r.size(), Vec2::ZERO);
+    assert_eq!(r.size(), Vector2::ZERO);
     assert_eq!(r.filter_mode(), SpriteFilterMode::Linear);
 
     for invalid in [
@@ -57,13 +59,15 @@ fn draw_mode_size_and_filter_mode_builders_and_validation() {
         Vec2::new(f32::INFINITY, 1.0),
         Vec2::new(1.0, f32::NEG_INFINITY),
     ] {
-        assert_eq!(r.set_size(invalid), Err(SpriteRendererError::InvalidSize));
+        assert_eq!(r.set_size(invalid.to_script()), Err(SpriteRendererError::InvalidSize));
         assert_eq!(
-            SpriteRenderer::new(dummy_sprite()).with_size(invalid).unwrap_err(),
+            SpriteRenderer::new(dummy_sprite())
+                .with_size(invalid.to_script())
+                .unwrap_err(),
             SpriteRendererError::InvalidSize
         );
     }
-    assert_eq!(r.size(), Vec2::ZERO);
+    assert_eq!(r.size(), Vector2::ZERO);
 
     assert_eq!(SpriteDrawMode::Simple.as_str(), "Simple");
     assert_eq!(SpriteDrawMode::Sliced.as_str(), "Sliced");
@@ -100,15 +104,15 @@ fn builder_sets_flags_and_state() {
 
 #[test]
 fn pivot_mode_override_round_trip() {
-    let r = SpriteRenderer::new(dummy_sprite()).with_pivot_mode(PivotMode::Override(Vec2::new(0.25, 0.75)));
-    assert_eq!(r.pivot_mode(), PivotMode::Override(Vec2::new(0.25, 0.75)));
+    let r = SpriteRenderer::new(dummy_sprite()).with_pivot_mode(PivotMode::Override(Vector2::new(0.25, 0.75)));
+    assert_eq!(r.pivot_mode(), PivotMode::Override(Vector2::new(0.25, 0.75)));
     assert!(!r.flags.get(FLAG_USE_ASSET_PIVOT));
 }
 
 #[test]
 fn pivot_mode_asset_round_trip() {
     let r = SpriteRenderer::new(dummy_sprite())
-        .with_pivot_mode(PivotMode::Override(Vec2::new(0.25, 0.75)))
+        .with_pivot_mode(PivotMode::Override(Vector2::new(0.25, 0.75)))
         .with_pivot_mode(PivotMode::Asset);
     assert_eq!(r.pivot_mode(), PivotMode::Asset);
     assert!(r.flags.get(FLAG_USE_ASSET_PIVOT));

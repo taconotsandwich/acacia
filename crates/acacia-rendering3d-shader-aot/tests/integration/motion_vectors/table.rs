@@ -3,6 +3,7 @@
 //! of cubes that stop and cubes that teleport.
 
 use super::*;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::{Children, Parent, Transform3D};
 use acacia_material::DrawCommand;
 use acacia_render3d::{InstanceData, InstanceTable};
@@ -18,7 +19,9 @@ const MOVED: [Vec2; 2] = [Vec2::new(8.75, 8.25), Vec2::new(8.75, 40.25)];
 
 /// The CPU reference for the model matrix of `pose`.
 fn reference(pose: &WorldTransform3D) -> Mat4 {
-    Mat4::from_translation(pose.position()) * Mat4::from_quat(pose.rotation()) * Mat4::from_scale(pose.scale())
+    Mat4::from_translation(pose.position().to_glam())
+        * Mat4::from_quat(pose.rotation().to_glam())
+        * Mat4::from_scale(pose.scale().to_glam())
 }
 
 fn assert_close(got: [[f32; 4]; 4], want: Mat4, case: &str) {
@@ -136,7 +139,7 @@ fn cubes_that_stop_or_teleport_hold_still_after() {
     for jumper in jumpers {
         let pose = *app.world.get_component::<WorldTransform3D>(jumper).unwrap();
         let destination = Transform3D::identity()
-            .with_local_position(pose.position() - Vec3::X * 4.0)
+            .with_local_position((pose.position().to_glam() - Vec3::X * 4.0).to_script())
             .with_local_rotation(pose.rotation())
             .with_local_scale(pose.scale());
         app.world.teleport_transform_3d(jumper, destination).unwrap();
@@ -162,7 +165,11 @@ fn cubes_that_stop_or_teleport_hold_still_after() {
     // A teleport suppresses only its own jump: the next move draws motion.
     for jumper in jumpers {
         let mut wt = app.world.get_component_mut::<WorldTransform3D>(jumper).unwrap();
-        *wt = acacia_ecs::engine::world_transform_3d(wt.position() + Vec3::X, wt.rotation(), wt.scale());
+        *wt = acacia_ecs::engine::world_transform_3d(
+            wt.position().to_glam() + Vec3::X,
+            wt.rotation().to_glam(),
+            wt.scale().to_glam(),
+        );
     }
     let (_, motion) = render_probed(&mut app, &target, &gpu);
     check_rows(

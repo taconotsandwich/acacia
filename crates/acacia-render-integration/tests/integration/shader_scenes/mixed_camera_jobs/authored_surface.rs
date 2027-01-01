@@ -94,7 +94,8 @@ trait Authored: Material + Clone {
 impl Authored for PbrMaterial {
     fn load(&self, app: &mut App) -> MaterialId {
         let [red, green, blue] = self.emissive_color();
-        let Color { r, g, b, a } = self.base_color();
+        let color = self.base_color();
+        let [r, g, b, a] = [color.r(), color.g(), color.b(), color.a()];
         load_project_material(
             app,
             json!({
@@ -126,7 +127,8 @@ impl Authored for PbrMaterial {
 
 impl Authored for UnlitMaterial {
     fn load(&self, app: &mut App) -> MaterialId {
-        let Color { r, g, b, a } = self.base_color();
+        let color = self.base_color();
+        let [r, g, b, a] = [color.r(), color.g(), color.b(), color.a()];
         load_project_material(
             app,
             json!({

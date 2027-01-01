@@ -19,13 +19,6 @@ fn refuses<C: Clone + PartialEq + Debug>(
 macro_rules! assert_shared_light_rules {
     ($light:ty) => {{
         let start = <$light>::default();
-        for bad in [
-            Color::new(1.1, 0.0, 0.0, 1.0),
-            Color::new(0.0, f32::NAN, 0.0, 1.0),
-            Color::new(0.0, 0.0, -0.1, 1.0),
-        ] {
-            refuses(&start, Light2DError::ColorOutOfRange, |light| light.set_color(bad));
-        }
         for bad in [-0.1, f32::NAN, f32::INFINITY] {
             refuses(&start, Light2DError::IntensityOutOfRange, |light| {
                 light.set_intensity(bad)
@@ -33,7 +26,7 @@ macro_rules! assert_shared_light_rules {
         }
 
         let mut light = start;
-        light.set_color(Color::new(1.0, 0.5, 0.0, 7.0)).unwrap();
+        light.set_color(Color::new(1.0, 0.5, 0.0, 0.25)).unwrap();
         light.set_intensity(0.0).unwrap();
         assert_eq!(light.color(), Color::new(1.0, 0.5, 0.0, 1.0));
         assert_eq!(light.intensity(), 0.0);
@@ -45,7 +38,7 @@ macro_rules! assert_shared_light_rules {
 }
 
 #[test]
-fn every_light_refuses_a_bad_color_or_intensity() {
+fn every_light_keeps_its_color_and_refuses_a_bad_intensity() {
     assert_shared_light_rules!(PointLight2D);
     assert_shared_light_rules!(SpotLight2D);
     assert_shared_light_rules!(DirectionalLight2D);
@@ -204,26 +197,28 @@ fn a_spot_light_validates_radius_falloff_angles_dither_and_shadows() {
 fn a_directional_light_needs_a_direction_it_can_normalize() {
     let start = DirectionalLight2D::default();
     for bad in [
-        Vec2::ZERO,
-        Vec2::new(f32::MAX, f32::MAX),
-        Vec2::new(f32::NAN, 1.0),
-        Vec2::new(1.0, f32::INFINITY),
+        Vector2::ZERO,
+        Vector2::new(f32::MAX, f32::MAX),
+        Vector2::new(f32::NAN, 1.0),
+        Vector2::new(1.0, f32::INFINITY),
     ] {
         refuses(&start, Light2DError::DirectionOutOfRange, |light| {
             light.set_direction(bad)
         });
     }
-    let light = start.with_direction(Vec2::new(1.0e-3, 0.0)).unwrap();
-    assert_eq!(light.direction(), Vec2::new(1.0e-3, 0.0));
+    let light = start.with_direction(Vector2::new(1.0e-3, 0.0)).unwrap();
+    assert_eq!(light.direction(), Vector2::new(1.0e-3, 0.0));
 }
 
 #[test]
 fn a_shadow_caster_refuses_non_finite_points_and_keeps_its_shape() {
-    let start = ShadowCaster::default().with_shape(vec![Vec2::ZERO, Vec2::X]).unwrap();
+    let start = ShadowCaster::default()
+        .with_shape(vec![Vector2::ZERO, Vector2::UNIT_X])
+        .unwrap();
     for bad in [
-        vec![Vec2::new(f32::NAN, 0.0)],
-        vec![Vec2::ZERO, Vec2::new(0.0, f32::INFINITY)],
-        vec![Vec2::new(f32::NEG_INFINITY, 1.0)],
+        vec![Vector2::new(f32::NAN, 0.0)],
+        vec![Vector2::ZERO, Vector2::new(0.0, f32::INFINITY)],
+        vec![Vector2::new(f32::NEG_INFINITY, 1.0)],
     ] {
         refuses(&start, Light2DError::ShapeOutOfRange, |caster| caster.set_shape(bad));
     }

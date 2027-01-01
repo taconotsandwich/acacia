@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use glam::Vec4;
+use acacia_core::Vector4;
 
 use crate::buffer::ParticleBuffer;
 use crate::compiled::CompiledEffect;
@@ -45,7 +45,7 @@ pub struct EmitterCore<V: SimVec, E: ParticleEvents> {
     /// The seed a [`ParticleSeedMode::Random`] emitter runs with this play.
     pub(crate) random_seed: u64,
     /// The effect's parameters as this instance resolves them.
-    pub(crate) parameters: Vec<Vec4>,
+    pub(crate) parameters: Vec<Vector4>,
     /// The parameters the effect declared at the last step.
     pub(crate) declared: Arc<[ParameterDecl]>,
     /// Set once an ignored parameter override has been reported, so the

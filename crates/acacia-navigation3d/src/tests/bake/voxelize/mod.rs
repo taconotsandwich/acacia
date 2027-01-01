@@ -1,5 +1,7 @@
 use super::*;
-use glam::{Quat, Vec3};
+use acacia_core::engine::ToScript;
+use acacia_core::{Quaternion, Vector3};
+use glam::Vec3;
 
 fn quad_surface(corner: Vec3, size: Vec3, y: f32) -> BakeSurface {
     let v0 = Vec3::new(corner.x, y, corner.z);
@@ -7,7 +9,7 @@ fn quad_surface(corner: Vec3, size: Vec3, y: f32) -> BakeSurface {
     let v2 = Vec3::new(corner.x + size.x, y, corner.z + size.z);
     let v3 = Vec3::new(corner.x, y, corner.z + size.z);
     BakeSurface {
-        vertices: vec![v0, v1, v2, v3],
+        vertices: vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
         // Upward-facing winding in glam's right-handed coordinate system.
         indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,
@@ -62,7 +64,7 @@ fn voxelize_slope_marks_non_walkable_above_max_slope() {
     let v2 = Vec3::new(1.0, dy, 1.0);
     let v3 = Vec3::new(0.0, 0.0, 1.0);
     let surface = BakeSurface {
-        vertices: vec![v0, v1, v2, v3],
+        vertices: vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
         // Upward-facing winding in glam's right-handed coordinate system;
         // the slope itself is steeper than max_slope so the spans should
         // still be rejected by the slope filter (not by the orientation
@@ -119,9 +121,9 @@ fn obstacle_carving_marks_spans_non_walkable() {
     let floor = quad_surface(Vec3::ZERO, Vec3::new(4.0, 0.0, 4.0), 0.0);
     let obstacle = BakeObstacle {
         shape: ObstacleShape3D::Box {
-            half_extents: Vec3::new(0.5, 1.0, 0.5),
+            half_extents: Vector3::new(0.5, 1.0, 0.5),
         },
-        transform: (Vec3::new(2.0, 0.5, 2.0), Quat::IDENTITY),
+        transform: (Vector3::new(2.0, 0.5, 2.0), Quaternion::IDENTITY),
     };
     let agent = AgentType::default();
     let settings = default_settings_with_cs(0.5, 0.2);

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use acacia_core::{Entity, Rect};
+use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_layout::{TableBox, TableFormat, TableRole};
 use acacia_ui_style::{BorderStyle, Display, TableLayout};
@@ -182,11 +182,12 @@ pub(super) fn place(state: &mut MountedUIInstance) {
             let local = state.layout_tree.layout(child);
             state.inline_layout.node_boxes.insert(
                 state.layout_tree.node_data(child).entity,
-                Rect {
-                    x: origin.x + local.x,
-                    y: origin.y + local.y,
-                    ..local
-                },
+                acacia_core::engine::rect(
+                    origin.x() + local.x(),
+                    origin.y() + local.y(),
+                    local.width(),
+                    local.height(),
+                ),
             );
         }
     }

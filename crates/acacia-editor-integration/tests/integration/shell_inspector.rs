@@ -4,7 +4,7 @@
 
 use crate::editor_driver::{fixture, host_frame, run_until_idle};
 use acacia_app::App;
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_editor::presentation::{
     asset_structure::AssetStructurePanel,
     inspector::{InspectorPanel, InspectorRow},
@@ -77,7 +77,7 @@ fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
     acacia_ui_mount::engine::document_from_world(&mut app.world, entity)
         .get_element_by_id("inspector-fields")
         .unwrap()
-        .set_scroll_offset(glam::Vec2::new(0.0, offset))
+        .set_scroll_offset(Vector2::new(0.0, offset))
         .unwrap();
     for _ in 0..8 {
         app.update();
@@ -152,7 +152,7 @@ fn component_picker_reopens_at_the_top_of_its_list() {
     acacia_ui_mount::engine::document_from_world(&mut app.world, entity)
         .get_element(options)
         .unwrap()
-        .set_scroll_offset(glam::Vec2::new(0.0, 76.0))
+        .set_scroll_offset(Vector2::new(0.0, 76.0))
         .unwrap();
     run_until_idle(&mut app);
     let scrolled = offset(&mut app);

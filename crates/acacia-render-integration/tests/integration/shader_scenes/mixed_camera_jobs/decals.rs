@@ -1,16 +1,17 @@
 //! A deferred decal changing only the channels it draws of the surface it
 //! lands on.
 
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Vector3};
 use std::f32::consts::FRAC_PI_2;
 
 use acacia_app::App;
-use acacia_core::AssetId;
 use acacia_gpu::GpuDevice;
 use acacia_image::ImageFormat;
 use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, MaterialStore, PbrMaterial};
 use acacia_render::AcaciaRenderer;
 use acacia_render3d::{Camera3D, Decal, DecalChannels, ExposureSettings, MaterialId};
-use glam::{Quat, Vec3};
+use glam::Quat;
 
 use super::{Extra, fill_green, loaded, pixel, render, world_space_app};
 
@@ -94,9 +95,9 @@ fn box_pixel_authored(gpu: &GpuDevice, box_material: PbrMaterial, decal: bool, a
         app.world.add_component(
             entity,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(Vec3::new(-16.0, 0.0, 10.5))
-                .with_local_rotation(Quat::from_rotation_x(FRAC_PI_2))
-                .with_local_scale(Vec3::new(24.0, 100.0, 24.0))
+                .with_local_position(Vector3::new(-16.0, 0.0, 10.5))
+                .with_local_rotation(Quat::from_rotation_x(FRAC_PI_2).to_script())
+                .with_local_scale(Vector3::new(24.0, 100.0, 24.0))
                 .to_world(),
         );
     }

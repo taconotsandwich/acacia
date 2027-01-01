@@ -13,8 +13,9 @@ use acacia_animation_core::{
 };
 #[cfg(feature = "physics-2d")]
 use acacia_animation_core::{RagdollState, RagdollTransitionError};
+use acacia_core::engine::ToGlam;
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
-use acacia_core::{AssetId, AssetRef, Entity, NodePose2D};
+use acacia_core::{AssetId, AssetRef, Entity, NodePose2D, Vector2};
 use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_script_host::access::{CallAccess, layout_claim};
@@ -22,7 +23,6 @@ use acacia_script_host::ctx::{AssetHandle, Assets, ScriptCtx};
 use acacia_script_host::registry::records::{
     CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_RESOURCE_READ, LayoutClaim,
 };
-use glam::Vec2;
 
 use crate::engine;
 use crate::graph::AnimationGraph2D;
@@ -424,7 +424,7 @@ impl Animator2D {
 
     /// Tests `world_point` against active `BoundingBox` attachments in reverse
     /// draw order, returning the topmost hit [`SlotIndex`].
-    pub fn hit_test_bounding_box(ctx: &ScriptCtx<'_>, entity: Entity, world_point: Vec2) -> Option<SlotIndex> {
+    pub fn hit_test_bounding_box(ctx: &ScriptCtx<'_>, entity: Entity, world_point: Vector2) -> Option<SlotIndex> {
         let skel_asset = bound_skeleton(ctx, entity)?;
         let skin_asset = bound_skin(ctx, entity);
         let animator = ctx.get_on::<Self>(entity)?;
@@ -441,7 +441,7 @@ impl Animator2D {
                             skeleton,
                             Some(skin),
                             runtime_skin.as_deref(),
-                            world_point,
+                            world_point.to_glam(),
                             world.as_deref(),
                             local.as_deref(),
                         )
@@ -452,7 +452,7 @@ impl Animator2D {
                     skeleton,
                     None,
                     runtime_skin.as_deref(),
-                    world_point,
+                    world_point.to_glam(),
                     world.as_deref(),
                     local.as_deref(),
                 ),

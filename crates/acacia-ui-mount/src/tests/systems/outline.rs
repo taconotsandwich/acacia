@@ -25,6 +25,6 @@ fn an_outline_takes_no_space_from_anything() {
 
     let bare = row("");
     let outlined = row("outline: 6px solid red; outline-offset: 4px;");
-    assert_eq!(bare.x, outlined.x, "the outline pushed its sibling");
-    assert_eq!(bare.width, outlined.width);
+    assert_eq!(bare.x(), outlined.x(), "the outline pushed its sibling");
+    assert_eq!(bare.width(), outlined.width());
 }

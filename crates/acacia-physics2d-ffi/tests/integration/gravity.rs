@@ -5,7 +5,7 @@
 //! backend is a dev-dependency of this crate only, so acacia-physics2d itself
 //! still never depends on its backend.
 
-use acacia_core::{BodyType, Entity};
+use acacia_core::{BodyType, Entity, Vector2};
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_physics2d::components::WorldId2D;
@@ -27,13 +27,12 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiVec2, StatusCode};
-use glam::Vec2;
 
 fn setup_world() -> World {
     let mut world = World::new();
     world.insert_resource(PhysicsWorlds2D::from_backend_factory(
-        std::sync::Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> { Box::new(RapierBackend2D::new()) }),
-        Vec2::new(0.0, -9.81),
+        std::sync::Arc::new(|_gravity: Vector2| -> Box<dyn PhysicsBackend2D> { Box::new(RapierBackend2D::new()) }),
+        Vector2::new(0.0, -9.81),
     ));
     world.insert_resource(PhysicsSettings2D::default());
     world
@@ -43,7 +42,7 @@ fn circle(radius: f32) -> Collider2D {
     Collider2D::default().with_shape(ColliderShape2D::Circle { radius })
 }
 
-fn rect(half_extents: Vec2) -> Collider2D {
+fn rect(half_extents: Vector2) -> Collider2D {
     Collider2D::default().with_shape(ColliderShape2D::Box { half_extents })
 }
 
@@ -56,7 +55,7 @@ fn shape(kind: FfiColliderShapeKind2D) -> FfiColliderShape2D {
         pad2: 0,
         radius: 0.0,
         half_height: 0.0,
-        half_extents: Vec2::ZERO,
+        half_extents: Vector2::ZERO,
     }
 }
 
@@ -73,7 +72,7 @@ fn gravity_get_set_default_world() {
     .expect("no world is bound");
 }
 
-fn gravity(world_id: u32) -> Result<Vec2, StatusCode> {
+fn gravity(world_id: u32) -> Result<Vector2, StatusCode> {
     let mut out = FfiVec2 {
         x: f32::NAN,
         y: f32::NAN,
@@ -110,8 +109,8 @@ fn gravity_set_by_a_worker_reads_back_and_lands_at_the_flush() {
                 StatusCode::Ok
             );
         }
-        assert_eq!(gravity(0), Ok(Vec2::new(0.0, -1.0)));
-        assert_eq!(gravity(7), Ok(Vec2::new(0.0, -2.0)));
+        assert_eq!(gravity(0), Ok(Vector2::new(0.0, -1.0)));
+        assert_eq!(gravity(7), Ok(Vector2::new(0.0, -2.0)));
         assert_eq!(gravity(8), Err(StatusCode::ComponentNotFound));
         end_script_overlay();
         assert_eq!(gravity(0), Ok(PhysicsSettings2D::default().gravity));
@@ -121,10 +120,10 @@ fn gravity_set_by_a_worker_reads_back_and_lands_at_the_flush() {
         scope.with_mut(|world| {
             assert!(!world.resource::<PhysicsWorlds2D>().contains(WorldId2D(7)));
             assert_eq!(flush_core_commands(world), StatusCode::Ok);
-            assert_eq!(world.resource::<PhysicsSettings2D>().gravity, Vec2::new(0.0, -1.0));
+            assert_eq!(world.resource::<PhysicsSettings2D>().gravity, Vector2::new(0.0, -1.0));
         });
-        assert_eq!(gravity(0), Ok(Vec2::new(0.0, -1.0)));
-        assert_eq!(gravity(7), Ok(Vec2::new(0.0, -2.0)));
+        assert_eq!(gravity(0), Ok(Vector2::new(0.0, -1.0)));
+        assert_eq!(gravity(7), Ok(Vector2::new(0.0, -2.0)));
     })
     .expect("no world is bound");
 }
@@ -161,8 +160,8 @@ fn query_2d_trigger_mode_only_hits_trigger_and_skips_solid() {
         let static_rb = Rigidbody2D::default().with_body_type(BodyType::Static);
         let solid_circle = circle(1.0);
         let trigger_circle = circle(1.0).with_is_trigger(true);
-        pw.sync_entity(solid, &static_rb, Vec2::new(3.0, 0.0), 0.0, Some(&solid_circle));
-        pw.sync_entity(trigger, &static_rb, Vec2::new(7.0, 0.0), 0.0, Some(&trigger_circle));
+        pw.sync_entity(solid, &static_rb, Vector2::new(3.0, 0.0), 0.0, Some(&solid_circle));
+        pw.sync_entity(trigger, &static_rb, Vector2::new(7.0, 0.0), 0.0, Some(&trigger_circle));
         pw.step(1.0 / 60.0);
     }
 
@@ -176,8 +175,8 @@ fn query_2d_trigger_mode_only_hits_trigger_and_skips_solid() {
             ignore_entity: 0,
         };
         let mut hit = FfiRaycastHit2D {
-            point: Vec2::ZERO,
-            normal: Vec2::ZERO,
+            point: Vector2::ZERO,
+            normal: Vector2::ZERO,
             distance: 0.0,
             _padding: 0,
             entity: 0,
@@ -219,9 +218,9 @@ fn query_2d_shapecast_and_depenetration_hit_and_push_all_shapes() {
         pw.sync_entity(
             wall,
             &static_rb,
-            Vec2::new(5.0, 0.0),
+            Vector2::new(5.0, 0.0),
             0.0,
-            Some(&rect(Vec2::new(1.0, 2.0))),
+            Some(&rect(Vector2::new(1.0, 2.0))),
         );
         pw.step(1.0 / 60.0);
     }
@@ -236,15 +235,15 @@ fn query_2d_shapecast_and_depenetration_hit_and_push_all_shapes() {
             ignore_entity: 0,
         };
         let square = [
-            Vec2::new(-0.5, -0.5),
-            Vec2::new(0.5, -0.5),
-            Vec2::new(0.5, 0.5),
-            Vec2::new(-0.5, 0.5),
+            Vector2::new(-0.5, -0.5),
+            Vector2::new(0.5, -0.5),
+            Vector2::new(0.5, 0.5),
+            Vector2::new(-0.5, 0.5),
         ];
-        let vertical_edge = [Vec2::new(0.0, -1.0), Vec2::new(0.0, 1.0)];
+        let vertical_edge = [Vector2::new(0.0, -1.0), Vector2::new(0.0, 1.0)];
         // The wall spans x 4..6 and y -2..2. Each shape starts where its
         // shortest way out of the wall is at least 0.75 through the x = 4 face.
-        let cases: [(FfiColliderShape2D, &[Vec2], f32); 5] = [
+        let cases: [(FfiColliderShape2D, &[Vector2], f32); 5] = [
             (
                 FfiColliderShape2D {
                     radius: 0.5,
@@ -255,7 +254,7 @@ fn query_2d_shapecast_and_depenetration_hit_and_push_all_shapes() {
             ),
             (
                 FfiColliderShape2D {
-                    half_extents: Vec2::splat(0.5),
+                    half_extents: Vector2::splat(0.5),
                     ..shape(FfiColliderShapeKind2D::BOX)
                 },
                 &[],
@@ -277,8 +276,8 @@ fn query_2d_shapecast_and_depenetration_hit_and_push_all_shapes() {
         for (data, points, push_from) in cases {
             let count = i32::try_from(points.len()).expect("the points fit an i32 count");
             let mut hit = FfiRaycastHit2D {
-                point: Vec2::ZERO,
-                normal: Vec2::ZERO,
+                point: Vector2::ZERO,
+                normal: Vector2::ZERO,
                 distance: 0.0,
                 _padding: 0,
                 entity: 0,
@@ -324,12 +323,12 @@ fn query_2d_shapecast_and_depenetration_hit_and_push_all_shapes() {
         }
 
         let bad_shape = FfiColliderShape2D {
-            half_extents: Vec2::splat(0.5),
+            half_extents: Vector2::splat(0.5),
             ..shape(FfiColliderShapeKind2D(9))
         };
         let mut hit = FfiRaycastHit2D {
-            point: Vec2::ZERO,
-            normal: Vec2::ZERO,
+            point: Vector2::ZERO,
+            normal: Vector2::ZERO,
             distance: 0.0,
             _padding: 0,
             entity: 0,
@@ -398,9 +397,9 @@ fn query_2d_boxcast_orders_half_extents_before_angle() {
         pw.sync_entity(
             wall,
             &static_rb,
-            Vec2::new(5.0, 0.0),
+            Vector2::new(5.0, 0.0),
             0.0,
-            Some(&rect(Vec2::new(1.0, 2.0))),
+            Some(&rect(Vector2::new(1.0, 2.0))),
         );
         pw.step(1.0 / 60.0);
     }
@@ -415,8 +414,8 @@ fn query_2d_boxcast_orders_half_extents_before_angle() {
             ignore_entity: 0,
         };
         let mut unrotated_hit = FfiRaycastHit2D {
-            point: Vec2::ZERO,
-            normal: Vec2::ZERO,
+            point: Vector2::ZERO,
+            normal: Vector2::ZERO,
             distance: 0.0,
             _padding: 0,
             entity: 0,
@@ -435,8 +434,8 @@ fn query_2d_boxcast_orders_half_extents_before_angle() {
         assert_eq!(Entity::from(FfiEntity(unrotated_hit.entity)), wall);
 
         let mut rotated_hit = FfiRaycastHit2D {
-            point: Vec2::ZERO,
-            normal: Vec2::ZERO,
+            point: Vector2::ZERO,
+            normal: Vector2::ZERO,
             distance: 0.0,
             _padding: 0,
             entity: 0,
@@ -470,7 +469,7 @@ fn query_2d_overlap_box_orders_half_extents_before_angle() {
         let mut worlds = world.resource_mut::<PhysicsWorlds2D>();
         let pw = worlds.get_or_default(WorldId2D(0));
         let static_rb = Rigidbody2D::default().with_body_type(BodyType::Static);
-        pw.sync_entity(target, &static_rb, Vec2::new(1.5, 0.0), 0.0, Some(&circle(0.25)));
+        pw.sync_entity(target, &static_rb, Vector2::new(1.5, 0.0), 0.0, Some(&circle(0.25)));
         pw.step(1.0 / 60.0);
     }
 

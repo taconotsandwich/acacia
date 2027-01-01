@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Vector3;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::WorldTransform3D;
 use acacia_render::{CurrentRenderView, RenderViewSpace};
 use acacia_render3d::{Camera3D, current_render_view_from_camera_3d};
@@ -11,8 +13,8 @@ fn fixture() -> (World, acacia_core::Entity, CurrentRenderView) {
     let entity = world.spawn();
     let camera = Camera3D::default();
     let pose = acacia_ecs::Transform3D::identity()
-        .with_local_position(Vec3::new(1_000_000.0, -4.0, 9.0))
-        .with_local_rotation(Quat::from_rotation_y(0.37))
+        .with_local_position(Vector3::new(1_000_000.0, -4.0, 9.0))
+        .with_local_rotation(Quat::from_rotation_y(0.37).to_script())
         .to_world();
     let mut actual = current_render_view_from_camera_3d(entity, &camera, &pose, None);
     actual.entity = None;
@@ -30,8 +32,11 @@ fn canonical_prepared_pose_admits_jitter_without_associativity_comparison() {
     let admitted = SsrCamera::of(&world, &actual).expect("same canonical pose is admissible");
     let camera = world.get_component::<Camera3D>(entity).unwrap();
     let pose = world.get_component::<WorldTransform3D>(entity).unwrap();
-    assert_eq!(admitted.proj, actual.jitter_projection(camera.projection_matrix()));
-    assert_eq!(admitted.view, camera.view_matrix(&pose));
+    assert_eq!(
+        admitted.proj,
+        actual.jitter_projection(camera.projection_matrix().to_glam())
+    );
+    assert_eq!(admitted.view, camera.view_matrix(&pose).to_glam());
     assert!(admitted.inv_proj.is_finite() && admitted.inv_view.is_finite());
 }
 
@@ -41,8 +46,11 @@ fn entityless_output_rejects_different_missing_and_invalid_canonical_pose() {
     let original = *world.get_component::<WorldTransform3D>(entity).unwrap();
     // A magnitude-scaled matrix epsilon could admit this representable metre
     // at a large world translation. Identical canonical construction cannot.
-    *world.get_component_mut::<WorldTransform3D>(entity).unwrap() =
-        acacia_ecs::engine::world_transform_3d(original.position() + Vec3::X, original.rotation(), original.scale());
+    *world.get_component_mut::<WorldTransform3D>(entity).unwrap() = acacia_ecs::engine::world_transform_3d(
+        original.position().to_glam() + Vec3::X,
+        original.rotation().to_glam(),
+        original.scale().to_glam(),
+    );
     assert!(SsrCamera::of(&world, &actual).is_none());
     *world.get_component_mut::<WorldTransform3D>(entity).unwrap() = original;
     assert!(world.set_component_enabled::<Camera3D>(entity, false));

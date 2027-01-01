@@ -318,7 +318,7 @@ impl MountedUIInstance {
                         &self.inline_layout,
                         node,
                     )
-                    .map(|rect| [rect.x, rect.y, rect.width, rect.height]),
+                    .map(|rect| [rect.x(), rect.y(), rect.width(), rect.height()]),
                     UIPopupAnchor::Point([x, y]) => Some([x, y, 0.0, 0.0]),
                 };
                 let flips = authored::flips_on_side(tree, popup.node, popup.placement.side);
@@ -358,7 +358,7 @@ impl MountedUIInstance {
 
     fn popup_box_size(&self, world: &World, node: Entity) -> Option<[f32; 2]> {
         let layout = self.laid_out(world, node)?;
-        Some([layout.width, layout.height])
+        Some([layout.width(), layout.height()])
     }
 
     pub(super) fn laid_out(&self, world: &World, node: Entity) -> Option<Rect> {

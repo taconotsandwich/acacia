@@ -32,6 +32,7 @@ impl AudioVoice {
 
 #[cfg(feature = "native-scripts")]
 mod calls {
+    use acacia_core::engine::ToGlam;
     use std::ops::Range;
 
     use acacia_audio_clock::{AudioEffect, AudioFade, AudioScheduledTime, AudioSendTap};
@@ -241,9 +242,9 @@ mod calls {
             &self,
             ctx: &mut ScriptCtx<'_>,
             order: acacia_audio_mixer::schema::output::AmbisonicOrder,
-            rotation: glam::Quat,
+            rotation: acacia_core::Quaternion,
         ) -> Result<(), AudioError> {
-            self.write(ctx, |state, id| state.rotate_soundfield(id, order, rotation))
+            self.write(ctx, |state, id| state.rotate_soundfield(id, order, rotation.to_glam()))
         }
 
         /// Which listeners hear this voice.

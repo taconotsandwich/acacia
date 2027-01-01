@@ -515,10 +515,10 @@ pub(crate) fn append_marker(
     }
     let size = (style.font_size * MARKER_SIZE).round().max(4.0);
     let line = view.line_height(own, own.font_size);
-    let left = content.x - style.font_size * MARKER_GAP - size;
-    let top = content.y + ((line - size) * 0.5).round();
+    let left = content.x() - style.font_size * MARKER_GAP - size;
+    let top = content.y() + ((line - size) * 0.5).round();
     let color = paint_color(
-        [style.color.r, style.color.g, style.color.b, style.color.a],
+        [style.color.r(), style.color.g(), style.color.b(), style.color.a()],
         opacity * style.opacity,
     );
     let open = expanded(view, details);
@@ -563,20 +563,20 @@ pub fn append_details_content(
     let content = crate::systems::coordinates::content_rect(tree, node, rect);
     let top = details_summary(view, details)
         .and_then(|summary| view.taffy_node(summary))
-        .map_or(content.y, |summary| {
+        .map_or(content.y(), |summary| {
             let summary = tree.layout(summary);
-            (rect.y + summary.y + summary.height).max(content.y)
+            (rect.y() + summary.y() + summary.height()).max(content.y())
         });
-    let height = content.y + content.height - top;
+    let height = content.y() + content.height() - top;
     let fill = style.background_color;
-    if fill.a <= 0.0 || content.width <= 0.0 || height <= 0.0 {
+    if fill.a() <= 0.0 || content.width() <= 0.0 || height <= 0.0 {
         return;
     }
     geo.control_rects.push(fill_rect(
-        content.x,
+        content.x(),
         top,
-        content.width,
+        content.width(),
         height,
-        paint_color([fill.r, fill.g, fill.b, fill.a], opacity * style.opacity),
+        paint_color([fill.r(), fill.g(), fill.b(), fill.a()], opacity * style.opacity),
     ));
 }

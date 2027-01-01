@@ -3,6 +3,7 @@
 
 use std::ptr;
 
+use acacia_core::Vector3;
 use acacia_ffi_abi::Out;
 use acacia_physics3d::{Collider3D, ColliderShape3D};
 use acacia_physics3d_ffi::collider::{
@@ -12,7 +13,6 @@ use acacia_physics3d_ffi::ffi_types::{FfiColliderShape3D, FfiColliderShapeKind3D
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use glam::Vec3;
 
 use crate::collider::{setup_world, spawn_collider, stored};
 use crate::{blank_shape, box_shape, count, rounded_shape, sphere_shape};
@@ -21,7 +21,7 @@ use crate::{blank_shape, box_shape, count, rounded_shape, sphere_shape};
 const UNKNOWN_KIND: FfiColliderShapeKind3D = FfiColliderShapeKind3D(8);
 
 /// A point no shape holds, which an output slot starts from.
-const UNWRITTEN_POINT: Vec3 = Vec3::splat(-7.0);
+const UNWRITTEN_POINT: Vector3 = Vector3::splat(-7.0);
 
 /// An index no shape holds, which an output slot starts from.
 const UNWRITTEN_INDEX: u32 = u32::MAX;
@@ -32,7 +32,7 @@ const UNWRITTEN_HEIGHT: f32 = -7.0;
 /// The point, index and height buffers that go with a shape.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct ShapeData {
-    pub(crate) points: Vec<Vec3>,
+    pub(crate) points: Vec<Vector3>,
     pub(crate) indices: Vec<u32>,
     pub(crate) heights: Vec<f32>,
 }
@@ -45,7 +45,7 @@ pub(crate) struct ShapeData {
 unsafe fn set_shape_raw(
     entity: FfiEntity,
     shape: Option<&FfiColliderShape3D>,
-    points: (*const Vec3, i32),
+    points: (*const Vector3, i32),
     indices: (*const u32, i32),
     heights: (*const f32, i32),
 ) -> StatusCode {
@@ -113,7 +113,7 @@ pub(crate) fn shape_data(entity: FfiEntity, points: usize, indices: usize, heigh
     (status, data)
 }
 
-fn heightfield(rows: i32, cols: i32, scale: Vec3) -> FfiColliderShape3D {
+fn heightfield(rows: i32, cols: i32, scale: Vector3) -> FfiColliderShape3D {
     FfiColliderShape3D {
         rows,
         cols,
@@ -122,14 +122,14 @@ fn heightfield(rows: i32, cols: i32, scale: Vec3) -> FfiColliderShape3D {
     }
 }
 
-fn points(points: &[Vec3]) -> ShapeData {
+fn points(points: &[Vector3]) -> ShapeData {
     ShapeData {
         points: points.to_vec(),
         ..ShapeData::default()
     }
 }
 
-fn mesh(vertices: &[Vec3], indices: &[u32]) -> ShapeData {
+fn mesh(vertices: &[Vector3], indices: &[u32]) -> ShapeData {
     ShapeData {
         points: vertices.to_vec(),
         indices: indices.to_vec(),
@@ -144,7 +144,7 @@ fn heights(heights: &[f32]) -> ShapeData {
     }
 }
 
-const TRIANGLE: [Vec3; 3] = [Vec3::ZERO, Vec3::X, Vec3::Y];
+const TRIANGLE: [Vector3; 3] = [Vector3::ZERO, Vector3::UNIT_X, Vector3::UNIT_Y];
 
 /// A shape a script sets, the buffers it passes with it, and the shape the
 /// collider then holds.
@@ -155,8 +155,13 @@ struct Accepted {
 }
 
 fn accepted_shapes() -> Vec<Accepted> {
-    let tetrahedron = [Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z];
-    let quad = [Vec3::ZERO, Vec3::X, Vec3::new(1.0, 0.0, 1.0), Vec3::Z];
+    let tetrahedron = [Vector3::ZERO, Vector3::UNIT_X, Vector3::UNIT_Y, Vector3::UNIT_Z];
+    let quad = [
+        Vector3::ZERO,
+        Vector3::UNIT_X,
+        Vector3::new(1.0, 0.0, 1.0),
+        Vector3::UNIT_Z,
+    ];
     vec![
         Accepted {
             shape: sphere_shape(0.75),
@@ -164,10 +169,10 @@ fn accepted_shapes() -> Vec<Accepted> {
             stored: ColliderShape3D::Sphere { radius: 0.75 },
         },
         Accepted {
-            shape: box_shape(Vec3::new(1.0, 2.0, 3.0)),
+            shape: box_shape(Vector3::new(1.0, 2.0, 3.0)),
             data: ShapeData::default(),
             stored: ColliderShape3D::Box {
-                half_extents: Vec3::new(1.0, 2.0, 3.0),
+                half_extents: Vector3::new(1.0, 2.0, 3.0),
             },
         },
         Accepted {
@@ -210,11 +215,11 @@ fn accepted_shapes() -> Vec<Accepted> {
             },
         },
         Accepted {
-            shape: heightfield(2, 3, Vec3::new(10.0, 1.0, 20.0)),
+            shape: heightfield(2, 3, Vector3::new(10.0, 1.0, 20.0)),
             data: heights(&[0.0, 1.0, 2.0, 3.0, 4.0, 5.0]),
             stored: ColliderShape3D::Heightfield {
                 heights: vec![vec![0.0, 1.0, 2.0], vec![3.0, 4.0, 5.0]],
-                scale: Vec3::new(10.0, 1.0, 20.0),
+                scale: Vector3::new(10.0, 1.0, 20.0),
             },
         },
     ]
@@ -309,12 +314,12 @@ fn rejected_shapes() -> Vec<Rejected> {
             "sphere radius must be finite and greater than zero",
         ),
         Rejected::new(
-            box_shape(Vec3::new(1.0, 0.0, 1.0)),
+            box_shape(Vector3::new(1.0, 0.0, 1.0)),
             none(),
             "box half extents components must be greater than zero",
         ),
         Rejected::new(
-            box_shape(Vec3::new(1.0, f32::NAN, 1.0)),
+            box_shape(Vector3::new(1.0, f32::NAN, 1.0)),
             none(),
             "box half extents must contain only finite values",
         ),
@@ -355,13 +360,21 @@ fn rejected_shapes() -> Vec<Rejected> {
         ),
         Rejected::new(
             blank_shape(Kind::CONVEX_HULL),
-            points(&[Vec3::ZERO, Vec3::new(f32::NAN, 0.0, 0.0), Vec3::Y, Vec3::Z]),
+            points(&[
+                Vector3::ZERO,
+                Vector3::new(f32::NAN, 0.0, 0.0),
+                Vector3::UNIT_Y,
+                Vector3::UNIT_Z,
+            ]),
             "convex hull points must contain only finite values",
         ),
         Rejected::new(blank_shape(Kind::MESH), none(), "mesh vertices must not be empty"),
         Rejected::new(
             blank_shape(Kind::MESH),
-            mesh(&[Vec3::ZERO, Vec3::new(f32::INFINITY, 0.0, 0.0), Vec3::Y], &[0, 1, 2]),
+            mesh(
+                &[Vector3::ZERO, Vector3::new(f32::INFINITY, 0.0, 0.0), Vector3::UNIT_Y],
+                &[0, 1, 2],
+            ),
             "mesh vertices must contain only finite values",
         ),
         Rejected::new(
@@ -380,49 +393,49 @@ fn rejected_shapes() -> Vec<Rejected> {
             "mesh indices must name existing vertices",
         ),
         Rejected::new(
-            heightfield(-1, 2, Vec3::ONE),
+            heightfield(-1, 2, Vector3::ONE),
             grid(),
             "heightfield rows and cols must not be negative",
         ),
         Rejected::new(
-            heightfield(2, -1, Vec3::ONE),
+            heightfield(2, -1, Vector3::ONE),
             grid(),
             "heightfield rows and cols must not be negative",
         ),
         Rejected::new(
-            heightfield(0, 0, Vec3::ONE),
+            heightfield(0, 0, Vector3::ONE),
             none(),
             "heightfield needs at least one row and one column",
         ),
         Rejected::new(
-            heightfield(2, 0, Vec3::ONE),
+            heightfield(2, 0, Vector3::ONE),
             grid(),
             "heightfield needs at least one row and one column",
         ),
         Rejected::new(
-            heightfield(0, 2, Vec3::ONE),
+            heightfield(0, 2, Vector3::ONE),
             grid(),
             "heightfield needs at least one row and one column",
         ),
         Rejected::new(
-            heightfield(2, 2, Vec3::ONE),
+            heightfield(2, 2, Vector3::ONE),
             heights(&[0.0; 3]),
             "heightfield heights must hold rows * cols values",
         ),
         // `i32::MAX * i32::MAX` heights cannot be in a four-value buffer, so the
         // grid is refused without reading past the buffer.
         Rejected::new(
-            heightfield(i32::MAX, i32::MAX, Vec3::ONE),
+            heightfield(i32::MAX, i32::MAX, Vector3::ONE),
             grid(),
             "heightfield heights must hold rows * cols values",
         ),
         Rejected::new(
-            heightfield(2, 2, Vec3::ONE),
+            heightfield(2, 2, Vector3::ONE),
             heights(&[0.0, f32::NAN, 0.0, 0.0]),
             "heightfield heights must be finite",
         ),
         Rejected::new(
-            heightfield(2, 2, Vec3::new(1.0, 0.0, 1.0)),
+            heightfield(2, 2, Vector3::new(1.0, 0.0, 1.0)),
             grid(),
             "heightfield scale components must be greater than zero",
         ),
@@ -463,7 +476,7 @@ fn set_shape_rejects_bad_buffers_and_keeps_the_collider() {
     let index_buffer = [0_u32, 1, 2];
     let height_buffer = [0.0_f32; 4];
     let mesh = blank_shape(FfiColliderShapeKind3D::MESH);
-    let field = heightfield(2, 2, Vec3::ONE);
+    let field = heightfield(2, 2, Vector3::ONE);
     let vertices = (vertex_buffer.as_ptr(), 3);
     let triangle = (index_buffer.as_ptr(), 3);
     enter_world(&mut world, |scope| {
@@ -543,7 +556,7 @@ fn get_shape_refuses_a_heightfield_with_ragged_rows() {
     let mut world = setup_world();
     let ragged = ColliderShape3D::Heightfield {
         heights: vec![vec![0.0, 1.0], vec![2.0]],
-        scale: Vec3::ONE,
+        scale: Vector3::ONE,
     };
     let entity = spawn_collider(&mut world, Collider3D::default().with_shape(ragged));
     enter_world(&mut world, |_| {
@@ -657,7 +670,7 @@ fn shape_data_counts_must_match_get_shape() {
         &mut world,
         Collider3D::default().with_shape(ColliderShape3D::Heightfield {
             heights: vec![vec![0.0, 1.0], vec![2.0, 3.0]],
-            scale: Vec3::ONE,
+            scale: Vector3::ONE,
         }),
     );
     enter_world(&mut world, |_| {

@@ -1,7 +1,7 @@
 use super::outcomes::reported_outcome;
+use acacia_core::Quaternion;
 use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::*;
-use glam::Quat;
 
 #[test]
 fn manual_phases_reap_targets_invalidated_by_earlier_writes() {
@@ -27,7 +27,7 @@ fn manual_phases_reap_targets_invalidated_by_earlier_writes() {
             let handle = acacia_tween::engine::clip_play(
                 &TweenClip::to(
                     TweenTarget::local_rotation_3d(entity).unwrap(),
-                    Quat::IDENTITY,
+                    Quaternion::IDENTITY,
                     10.,
                     TweenSettings {
                         clock,
@@ -90,7 +90,7 @@ fn paused_position(world: &mut World) -> (acacia_core::Entity, TweenHandle) {
     let handle = acacia_tween::engine::clip_play(
         &TweenClip::to(
             TweenTarget::local_position_3d(entity).unwrap(),
-            glam::Vec3::X,
+            acacia_core::Vector3::UNIT_X,
             10.,
             Default::default(),
         )
@@ -131,7 +131,7 @@ fn a_new_playback_is_not_checked_again_without_a_structural_change() {
     TweenPlugin::advance_manual(&mut world, 0.).unwrap();
     let clip = TweenClip::to(
         TweenTarget::local_position_3d(entity).unwrap(),
-        glam::Vec3::X,
+        acacia_core::Vector3::UNIT_X,
         10.,
         Default::default(),
     )
@@ -154,7 +154,7 @@ fn paused_rotation(world: &mut World) -> acacia_core::Entity {
         &acacia_tween::engine::clip_play(
             &TweenClip::to(
                 TweenTarget::local_rotation_3d(entity).unwrap(),
-                Quat::IDENTITY,
+                Quaternion::IDENTITY,
                 10.,
                 Default::default(),
             )

@@ -1,4 +1,4 @@
-use glam::Vec3;
+use acacia_core::Vector3;
 use serde::{Deserialize, Serialize};
 
 /// The shape of a [`Collider3D`]; physics queries take the same shapes.
@@ -10,7 +10,7 @@ pub enum ColliderShape3D {
         radius: f32,
     },
     Box {
-        half_extents: Vec3,
+        half_extents: Vector3,
     },
     Capsule {
         half_height: f32,
@@ -25,15 +25,15 @@ pub enum ColliderShape3D {
         radius: f32,
     },
     ConvexHull {
-        points: Vec<Vec3>,
+        points: Vec<Vector3>,
     },
     Mesh {
-        vertices: Vec<Vec3>,
+        vertices: Vec<Vector3>,
         indices: Vec<[u32; 3]>,
     },
     Heightfield {
         heights: Vec<Vec<f32>>,
-        scale: Vec3,
+        scale: Vector3,
     },
 }
 
@@ -41,12 +41,12 @@ pub enum ColliderShape3D {
 impl Default for ColliderShape3D {
     fn default() -> Self {
         Self::Box {
-            half_extents: Vec3::splat(0.5),
+            half_extents: Vector3::splat(0.5),
         }
     }
 }
 
-pub type Collider3D = acacia_physics_core::Collider<Vec3, ColliderShape3D>;
+pub type Collider3D = acacia_physics_core::Collider<Vector3, ColliderShape3D>;
 
 #[cfg(test)]
 #[path = "../tests/components/collider/mod.rs"]

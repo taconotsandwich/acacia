@@ -9,15 +9,15 @@ fn make_ball_on_floor(initial_y: f32) -> (App, Entity, Entity) {
     let floor = app.world.spawn();
     app.world
         .insert(floor, Rigidbody2D::default().with_body_type(BodyType::Static));
-    app.world.insert(floor, rect(Vec2::new(10.0, 0.1)));
-    app.world.insert(floor, local(Vec2::ZERO));
-    app.world.insert(floor, global(Vec2::ZERO));
+    app.world.insert(floor, rect(Vector2::new(10.0, 0.1)));
+    app.world.insert(floor, local(Vector2::ZERO));
+    app.world.insert(floor, global(Vector2::ZERO));
 
     let ball = app.world.spawn();
     app.world.insert(ball, Rigidbody2D::default());
     app.world.insert(ball, circle(0.5));
-    app.world.insert(ball, local(Vec2::new(0.0, initial_y)));
-    app.world.insert(ball, global(Vec2::new(0.0, initial_y)));
+    app.world.insert(ball, local(Vector2::new(0.0, initial_y)));
+    app.world.insert(ball, global(Vector2::new(0.0, initial_y)));
     (app, ball, floor)
 }
 
@@ -94,7 +94,7 @@ fn collision_enter_reports_how_fast_the_bodies_met() {
             worlds
                 .get(WorldId2D(0))
                 .and_then(|physics| physics.linear_velocity(ball))
-                .unwrap_or(Vec2::ZERO)
+                .unwrap_or(Vector2::ZERO)
         });
         app.update();
         enter = collision_events(&app).into_iter().find(|ev| {
@@ -172,7 +172,7 @@ fn collision_exit_event_fires_when_bodies_separate() {
     // Yeet the ball straight up.
     app.world
         .resource_mut::<ForceBuffer2D>()
-        .add_impulse(ball, Vec2::new(0.0, 50.0));
+        .add_impulse(ball, Vector2::new(0.0, 50.0));
     let mut seen_exit = false;
     for _ in 0..60 {
         app.update();
@@ -195,15 +195,15 @@ fn trigger_enter_event_fires_when_overlap_starts() {
     app.world
         .insert(sensor, Rigidbody2D::default().with_body_type(BodyType::Static));
     app.world.insert(sensor, circle(1.0).with_is_trigger(true));
-    app.world.insert(sensor, local(Vec2::ZERO));
-    app.world.insert(sensor, global(Vec2::ZERO));
+    app.world.insert(sensor, local(Vector2::ZERO));
+    app.world.insert(sensor, global(Vector2::ZERO));
 
     // Dynamic ball above, falling into the sensor.
     let ball = app.world.spawn();
     app.world.insert(ball, Rigidbody2D::default());
     app.world.insert(ball, circle(0.2));
-    app.world.insert(ball, local(Vec2::new(0.0, 1.5)));
-    app.world.insert(ball, global(Vec2::new(0.0, 1.5)));
+    app.world.insert(ball, local(Vector2::new(0.0, 1.5)));
+    app.world.insert(ball, global(Vector2::new(0.0, 1.5)));
 
     let mut seen = false;
     for _ in 0..120 {
@@ -279,14 +279,14 @@ fn events_isolated_per_world() {
                 .with_body_type(BodyType::Static)
                 .with_world_id((world).0),
         );
-        app.world.insert(floor, rect(Vec2::new(10.0, 0.1)));
-        app.world.insert(floor, local(Vec2::ZERO));
-        app.world.insert(floor, global(Vec2::ZERO));
+        app.world.insert(floor, rect(Vector2::new(10.0, 0.1)));
+        app.world.insert(floor, local(Vector2::ZERO));
+        app.world.insert(floor, global(Vector2::ZERO));
         let ball = app.world.spawn();
         app.world.insert(ball, Rigidbody2D::default().with_world_id((world).0));
         app.world.insert(ball, circle(0.5));
-        app.world.insert(ball, local(Vec2::new(0.0, 1.5)));
-        app.world.insert(ball, global(Vec2::new(0.0, 1.5)));
+        app.world.insert(ball, local(Vector2::new(0.0, 1.5)));
+        app.world.insert(ball, global(Vector2::new(0.0, 1.5)));
         (ball, floor)
     }
     let (ball0, _floor0) = spawn_pair(&mut app, WorldId2D(0));
@@ -325,16 +325,16 @@ fn trigger_on_disabled_pair_does_not_fire() {
         .insert(sensor, Rigidbody2D::default().with_body_type(BodyType::Static));
     app.world.insert(sensor, circle(1.0).with_is_trigger(true));
     set_filter_2d(&mut app, sensor, 1 << 1, !(1 << 2));
-    app.world.insert(sensor, local(Vec2::ZERO));
-    app.world.insert(sensor, global(Vec2::ZERO));
+    app.world.insert(sensor, local(Vector2::ZERO));
+    app.world.insert(sensor, global(Vector2::ZERO));
 
     // Ball on layer 2 — should NOT trigger.
     let ball = app.world.spawn();
     app.world.insert(ball, Rigidbody2D::default());
     app.world.insert(ball, circle(0.2));
     set_filter_2d(&mut app, ball, 1 << 2, u32::MAX);
-    app.world.insert(ball, local(Vec2::new(0.0, 1.5)));
-    app.world.insert(ball, global(Vec2::new(0.0, 1.5)));
+    app.world.insert(ball, local(Vector2::new(0.0, 1.5)));
+    app.world.insert(ball, global(Vector2::new(0.0, 1.5)));
 
     for _ in 0..120 {
         app.update();

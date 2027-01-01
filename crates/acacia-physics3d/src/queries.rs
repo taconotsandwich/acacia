@@ -1,6 +1,5 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector3};
 use acacia_physics_core::PhysicsLayerMask;
-use glam::Vec3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum QueryTriggerMode3D {
@@ -24,8 +23,8 @@ pub struct PhysicsQueryFilter3D {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PhysicsHit3D {
     pub entity: Entity,
-    pub point: Vec3,
-    pub normal: Vec3,
+    pub point: Vector3,
+    pub normal: Vector3,
     pub distance: f32,
 }
 

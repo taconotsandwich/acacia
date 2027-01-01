@@ -6,8 +6,10 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use acacia_app::App;
-use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
-use acacia_core::{AlphaMode, AssetId, AssetRef, Color, CompareFunction, Entity, FrontFace, TextureColorSpace};
+use acacia_core::engine::{TextureRefParts, ToGlam, ToScript, texture_ref_from_parts};
+use acacia_core::{
+    AlphaMode, AssetId, AssetRef, Color, CompareFunction, Entity, FrontFace, TextureColorSpace, Vector4,
+};
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::{GpuDevice, RuntimeTextureRegistry, TextureFormat};
 use acacia_light3d::DirectionalLight3D;
@@ -286,7 +288,7 @@ fn draw_one_color<M: Material>(
     let tint = color(texel);
     for cube in cubes {
         apply_clear_all(&mut scene.app.world.get_component_mut::<MaterialOverrides>(cube).unwrap());
-        scene.set_color(cube, base_color, [tint.r, tint.g, tint.b, tint.a]);
+        scene.set_color(cube, base_color, [tint.r(), tint.g(), tint.b(), tint.a()]);
     }
     let overridden = scene.shown();
     let tinted = MaterialId(AssetId::new());
@@ -385,7 +387,7 @@ fn a_clear_color_and_a_line_draw_what_a_texture_of_their_color_draws() {
             .world
             .get_component_mut::<Camera3D>(scene.camera)
             .unwrap()
-            .set_clear_color([tint.r, tint.g, tint.b, tint.a]);
+            .set_clear_color([tint.r(), tint.g(), tint.b(), tint.a()]);
         let cubes = scene.cubes(UnlitMaterial::default());
         scene.set_texture(cubes[0], unlit_material_keys::ALBEDO_TEXTURE, texel);
         // The clear color shows where the second cube was, a line over the
@@ -397,8 +399,8 @@ fn a_clear_color_and_a_line_draw_what_a_texture_of_their_color_draws() {
             line,
             LineRenderer::default()
                 .with_positions(vec![
-                    at.position() + Vec3::new(0.0, -8.0, 8.0),
-                    at.position() + Vec3::new(0.0, 8.0, 8.0),
+                    (at.position().to_glam() + Vec3::new(0.0, -8.0, 8.0)).to_script(),
+                    (at.position().to_glam() + Vec3::new(0.0, 8.0, 8.0)).to_script(),
                 ])
                 .with_start_width(8.0)
                 .with_end_width(8.0)
@@ -438,7 +440,7 @@ impl AcaciaRenderFeature for CustomPass {
                 pass.write_color(color)?;
                 pass.write_depth(depth)?;
                 if let Some(gain) = self.gain {
-                    pass.set_global_vector("gain", gain)?;
+                    pass.set_global_vector("gain", gain.to_script())?;
                 }
                 pass.draw_renderer_list(RendererListDesc::new(MaterialPassTag::new(CUSTOM_TAG)))
             })
@@ -626,7 +628,7 @@ fn a_project_shader_and_an_engine_material_of_one_color_draw_alike() {
         return;
     };
     let tint = color(TINT);
-    let channels = [tint.r, tint.g, tint.b, tint.a];
+    let channels = [tint.r(), tint.g(), tint.b(), tint.a()];
     // Drawn as an opaque, in the project's own pass, and there under a pass
     // global, a plain vector that reaches the shader as it is.
     let custom = MaterialPassTag::new(CUSTOM_TAG);
@@ -659,12 +661,12 @@ fn a_blit_tint_is_the_same_linear_factor_in_every_material() {
         return;
     };
     let tint = color(TINT);
-    let channels = [tint.r, tint.g, tint.b, tint.a];
+    let channels = [tint.r(), tint.g(), tint.b(), tint.a()];
     let mut scene = Scene::new(&gpu);
     scene.cubes(UnlitMaterial::default().with_base_color(tint));
     let in_the_color = scene.shown()[0];
     let mut scene = Scene::new(&gpu);
-    scene.cubes(UnlitMaterial::default().with_base_color(Color::from_linear(Vec4::from_array(channels))));
+    scene.cubes(UnlitMaterial::default().with_base_color(Color::from_linear(Vector4::from_array(channels))));
     let in_the_linear_factor = scene.shown()[0];
     assert_ne!(in_the_color, in_the_linear_factor);
 

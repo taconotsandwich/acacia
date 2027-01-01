@@ -5,7 +5,7 @@ use super::*;
 use acacia_animation3d_editor::retarget_authoring::{
     RetargetEditorSnapshot, RetargetGoalSpace, RetargetMapDocument, RetargetTranslation, UnmappedBonePolicy,
 };
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 
 impl SkeletalClipFixture {
     /// Make the Animation panel the large one and create a map from it.
@@ -72,7 +72,7 @@ impl SkeletalClipFixture {
         {
             let doc = acacia_ui_mount::engine::document_from_world(&mut self.app.world, self.entity);
             let element = doc.get_element(panel).unwrap();
-            element.set_scroll_offset(glam::Vec2::new(0.0, offset)).unwrap();
+            element.set_scroll_offset(Vector2::new(0.0, offset)).unwrap();
         }
         for _ in 0..8 {
             self.app.update();

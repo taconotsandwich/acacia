@@ -1,11 +1,10 @@
 use acacia_app::{PresentMode, WindowMode};
-use acacia_core::{CursorLockMode, WindowId};
+use acacia_core::{CursorLockMode, Vector2, Vector2Int, WindowId};
 use acacia_script_host::test_harness::ScriptHarness;
 use acacia_window::{
     PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowError, WindowEvent, WindowEventKind,
     WindowInputFrames, WindowState, WindowTheme, Windows,
 };
-use glam::{IVec2, Vec2};
 
 use super::*;
 
@@ -70,7 +69,7 @@ fn the_main_window_reads_the_primary_windows_state() {
         assert_eq!(main.size(ctx), Some(WindowSize::new(1280, 640)));
         assert_eq!(main.width(ctx), Some(1280));
         assert_eq!(main.height(ctx), Some(640));
-        assert_eq!(main.logical_size(ctx), Some(Vec2::new(640.0, 320.0)));
+        assert_eq!(main.logical_size(ctx), Some(Vector2::new(640.0, 320.0)));
         assert_eq!(main.aspect_ratio(ctx), Some(2.0));
         assert_eq!(main.scale_factor(ctx), Some(2.0));
         assert_eq!(main.focused(ctx), Some(true));
@@ -184,7 +183,7 @@ fn the_windows_geometry_reads_and_writes_like_the_c_abi() {
 
         main.set_maximized(ctx, true).unwrap();
         main.set_min_size(ctx, Some(WindowSize::new(640, 360))).unwrap();
-        main.set_position(ctx, IVec2::new(-20, 48)).unwrap();
+        main.set_position(ctx, Vector2Int::new(-20, 48)).unwrap();
         assert_eq!(
             main.set_min_size(ctx, Some(WindowSize::new(640, 0))),
             Err(WindowError::EmptySize)
@@ -192,7 +191,7 @@ fn the_windows_geometry_reads_and_writes_like_the_c_abi() {
 
         assert_eq!(main.maximized(ctx), Some(true));
         assert_eq!(main.min_size(ctx), Some(WindowSize::new(640, 360)));
-        assert_eq!(main.position(ctx), Some(IVec2::new(-20, 48)));
+        assert_eq!(main.position(ctx), Some(Vector2Int::new(-20, 48)));
         main.set_min_size(ctx, None).unwrap();
         assert_eq!(main.min_size(ctx), None);
         let id = WindowId::PRIMARY;

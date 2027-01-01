@@ -1,5 +1,6 @@
 //! Picking the World View's 3D terrains along a ray.
 
+use acacia_core::engine::ToGlam;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -30,7 +31,11 @@ fn nearest_terrain3d_hit(context: &WorldViewContext<'_>, origin: Vec3, direction
         let world_matrix = world
             .get_component::<WorldTransform3D>(entity)
             .map(|transform| {
-                Mat4::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position())
+                Mat4::from_scale_rotation_translation(
+                    transform.scale().to_glam(),
+                    transform.rotation().to_glam(),
+                    transform.position().to_glam(),
+                )
             })
             .unwrap_or(Mat4::IDENTITY);
         let tiles = collect_active_tiles(world, entity);
@@ -43,7 +48,7 @@ fn nearest_terrain3d_hit(context: &WorldViewContext<'_>, origin: Vec3, direction
         let hit = raycast_terrain_world(
             &terrain_data,
             world_matrix,
-            terrain.world_origin_xz(),
+            terrain.world_origin_xz().to_glam(),
             origin,
             direction,
             f32::INFINITY,

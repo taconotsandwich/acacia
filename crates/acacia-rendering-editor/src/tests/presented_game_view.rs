@@ -3,6 +3,7 @@
 //! show them, whether it presents them through memory or into textures
 //! the Game View shares with it.
 
+use acacia_core::engine::ToGlam;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -89,7 +90,8 @@ fn work(renderer: &dyn WorldView, node: Uuid) -> RendererWork {
         node: world
             .lookup_by_id(node)
             .and_then(|entity| world.get_component::<Transform2D>(entity))
-            .map(|transform| transform.local_position()),
+            .map(|transform| transform.local_position())
+            .to_glam(),
     }
 }
 

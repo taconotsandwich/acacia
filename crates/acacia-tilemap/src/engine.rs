@@ -54,7 +54,7 @@ pub mod tilemap2d {
         tileset: &Tileset2D,
         pixels_per_unit: f32,
     ) -> Vec<Vec2> {
-        tilemap.grid(tileset.tile_size(), pixels_per_unit).outline(cell)
+        tilemap.grid(tileset.tile_size, pixels_per_unit).outline(cell)
     }
 
     #[cfg(feature = "tilemap2d")]
@@ -175,12 +175,6 @@ pub mod tilemap2d {
     #[cfg(feature = "tilemap2d")]
     pub fn tilemap_animation_clip_frame_at(clip: &TilemapAnimationClip, time: f32) -> usize {
         clip.frame_index_at(time)
-    }
-
-    #[cfg(feature = "tilemap2d")]
-    pub fn check_tilemap_2d_color(_tilemap: &Tilemap2D, color: Color) -> Result<Color, TilemapTintError> {
-        TilemapTintError::check_color(color)?;
-        Ok(color)
     }
 
     #[cfg(feature = "tilemap2d")]

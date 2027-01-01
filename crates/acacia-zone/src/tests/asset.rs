@@ -24,7 +24,7 @@ fn baked(density: f32) -> Vec<u8> {
 fn partial_fog() -> Fog {
     Fog {
         density: SettingOverride::set(0.25),
-        color: SettingOverride::inherit(Vec3::new(0.5, 0.25, 1.0)),
+        color: SettingOverride::inherit(Vector3::new(0.5, 0.25, 1.0)),
         enabled: SettingOverride::set(false),
     }
 }

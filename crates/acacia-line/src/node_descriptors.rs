@@ -11,10 +11,8 @@ use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, 
 use glam::Vec3;
 
 use crate::engine::{
-    LineWriteError, check_line_set_end_color, check_line_set_end_width, check_line_set_positions,
-    check_line_set_start_color, check_line_set_start_width, check_trail_set_end_color, check_trail_set_end_width,
-    check_trail_set_min_vertex_distance, check_trail_set_start_color, check_trail_set_start_width,
-    check_trail_set_time,
+    LineWriteError, check_line_set_end_width, check_line_set_positions, check_line_set_start_width,
+    check_trail_set_end_width, check_trail_set_min_vertex_distance, check_trail_set_start_width, check_trail_set_time,
 };
 use crate::line_renderer::LineRenderer;
 use crate::trail_renderer::TrailRenderer;
@@ -139,8 +137,6 @@ fn check_line(line: &LineRenderer) -> Result<(), LineWriteError> {
     check_line_set_positions(line, line.points.clone())?;
     check_line_set_start_width(line, line.start_width)?;
     check_line_set_end_width(line, line.end_width)?;
-    check_line_set_start_color(line, line.start_color)?;
-    check_line_set_end_color(line, line.end_color)?;
     Ok(())
 }
 
@@ -149,8 +145,6 @@ fn check_trail(trail: &TrailRenderer) -> Result<(), LineWriteError> {
     check_trail_set_min_vertex_distance(trail, trail.min_vertex_distance)?;
     check_trail_set_start_width(trail, trail.start_width)?;
     check_trail_set_end_width(trail, trail.end_width)?;
-    check_trail_set_start_color(trail, trail.start_color)?;
-    check_trail_set_end_color(trail, trail.end_color)?;
     Ok(())
 }
 

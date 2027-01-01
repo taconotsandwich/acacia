@@ -1,5 +1,6 @@
 //! Session fallback zone query evaluator from authored `EditorState` and `.acaciadata` profiles.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
@@ -270,7 +271,7 @@ fn build_zone_2d(table: &acacia_binary::Table, profile: Handle<ZoneProfile>) -> 
         .unwrap_or("Global")
     {
         "Rect" => ZoneShape2D::Rect {
-            size: parse_vec2(table.get("Size")).unwrap_or(Vec2::ONE),
+            size: parse_vec2(table.get("Size")).unwrap_or(Vec2::ONE).to_script(),
         },
         "Circle" => ZoneShape2D::Circle {
             radius: table
@@ -292,7 +293,7 @@ fn build_zone_2d(table: &acacia_binary::Table, profile: Handle<ZoneProfile>) -> 
             points: table
                 .get("Points")
                 .and_then(acacia_binary::Value::as_array)
-                .map(|arr| arr.iter().filter_map(|v| parse_vec2(Some(v))).collect())
+                .map(|arr| arr.iter().filter_map(|v| parse_vec2(Some(v)).to_script()).collect())
                 .unwrap_or_default(),
         },
         _ => ZoneShape2D::Global,
@@ -334,7 +335,7 @@ fn build_zone_3d(table: &acacia_binary::Table, profile: Handle<ZoneProfile>) -> 
         .unwrap_or("Global")
     {
         "Box" => ZoneShape3D::Box {
-            size: parse_vec3(table.get("Size")).unwrap_or(Vec3::ONE),
+            size: parse_vec3(table.get("Size")).unwrap_or(Vec3::ONE).to_script(),
         },
         "Sphere" => ZoneShape3D::Sphere {
             radius: table
@@ -366,7 +367,7 @@ fn build_zone_3d(table: &acacia_binary::Table, profile: Handle<ZoneProfile>) -> 
             points: table
                 .get("Points")
                 .and_then(acacia_binary::Value::as_array)
-                .map(|arr| arr.iter().filter_map(|v| parse_vec3(Some(v))).collect())
+                .map(|arr| arr.iter().filter_map(|v| parse_vec3(Some(v)).to_script()).collect())
                 .unwrap_or_default(),
         },
         _ => ZoneShape3D::Global,
@@ -416,13 +417,13 @@ fn world_pose_2d(id: &str, nodes: &HashMap<&str, &Node>, visited: &mut HashSet<S
         return acacia_ecs::engine::world_transform_2d(local_pos, local_rot, local_scale);
     };
     let parent = world_pose_2d(parent_id, nodes, visited);
-    let scaled = local_pos * parent.scale();
+    let scaled = local_pos * parent.scale().to_glam();
     let (s, c) = parent.rotation().sin_cos();
     let rotated = Vec2::new(scaled.x * c - scaled.y * s, scaled.x * s + scaled.y * c);
     acacia_ecs::engine::world_transform_2d(
-        parent.position() + rotated,
+        parent.position().to_glam() + rotated,
         parent.rotation() + local_rot,
-        parent.scale() * local_scale,
+        parent.scale().to_glam() * local_scale,
     )
 }
 
@@ -441,9 +442,9 @@ fn world_pose_3d(id: &str, nodes: &HashMap<&str, &Node>, visited: &mut HashSet<S
     };
     let parent = world_pose_3d(parent_id, nodes, visited);
     acacia_ecs::engine::world_transform_3d(
-        parent.position() + parent.rotation() * (pos * parent.scale()),
-        (parent.rotation() * rot).normalize(),
-        parent.scale() * scale,
+        parent.position().to_glam() + parent.rotation().to_glam() * (pos * parent.scale().to_glam()),
+        (parent.rotation().to_glam() * rot).normalize(),
+        parent.scale().to_glam() * scale,
     )
 }
 

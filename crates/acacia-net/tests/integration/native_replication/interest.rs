@@ -1,10 +1,10 @@
 use super::*;
+use acacia_core::Vector3;
 use acacia_net::NetError;
 use acacia_net::authority::NetworkOwner;
 use acacia_net::engine::connection_id;
 use acacia_net::interest::plugin::net_interest_update;
 use acacia_net::interest::{InterestConfig, InterestTracker, NetworkInterest, NetworkVisibility};
-use glam::Vec3;
 
 #[test]
 fn interest_cleans_departed_peers_dead_entities_and_previous_sessions() {
@@ -13,7 +13,7 @@ fn interest_cleans_departed_peers_dead_entities_and_previous_sessions() {
     let bridge = bridge();
     world.insert_resource(bridge.clone());
     world.insert_resource(InterestTracker::new(InterestConfig::default()));
-    world.track(entity, Vec3::ZERO, NetworkVisibility::Spatial).unwrap();
+    world.track(entity, Vector3::ZERO, NetworkVisibility::Spatial).unwrap();
     world.subscribe(PEER, entity, true).unwrap();
     net_interest_update(&mut world);
     assert_eq!(world.resource::<InterestTracker>().client_set(PEER).count(), 1);
@@ -60,19 +60,19 @@ fn script_interest_gates_spawns_refreshes_reentry_and_follows_ownership() {
         assert_eq!(bridge.next_outbound_len().unwrap(), None);
         source
             .world
-            .track(near, Vec3::ZERO, NetworkVisibility::Spatial)
+            .track(near, Vector3::ZERO, NetworkVisibility::Spatial)
             .unwrap();
         source
             .world
-            .track(far, Vec3::splat(500.0), NetworkVisibility::Spatial)
+            .track(far, Vector3::splat(500.0), NetworkVisibility::Spatial)
             .unwrap();
         source
             .world
-            .track(private, Vec3::splat(500.0), NetworkVisibility::OwnerOnly)
+            .track(private, Vector3::splat(500.0), NetworkVisibility::OwnerOnly)
             .unwrap();
-        source.world.set_view(PEER, Vec3::ZERO, 50.0).unwrap();
+        source.world.set_view(PEER, Vector3::ZERO, 50.0).unwrap();
         assert!(matches!(
-            source.world.set_view(PEER, Vec3::ZERO, f32::NAN),
+            source.world.set_view(PEER, Vector3::ZERO, f32::NAN),
             Err(NetError::Transport(_))
         ));
         assert_eq!(

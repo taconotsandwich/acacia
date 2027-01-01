@@ -19,6 +19,7 @@ use acacia_audio_spatial::{
     spatial::attenuation::AudioAttenuationMode, spatial::listeners::AudioListener,
 };
 use acacia_benchmark_support::reflection_fixture::mirrored;
+use acacia_core::engine::ToScript;
 use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
 use glam::{Quat, Vec3};
 
@@ -55,7 +56,9 @@ fn config() -> AudioMixerSettings {
 impl Scene {
     fn with_config(config: AudioMixerSettings, settings: AudioReflectSettings, absorption: f32) -> Self {
         let geometry = ZoneGeometry3D::prepare(
-            &ZoneShape3D::Box { size: HALF * 2.0 },
+            &ZoneShape3D::Box {
+                size: (HALF * 2.0).to_script(),
+            },
             Vec3::ZERO,
             Quat::IDENTITY,
             Vec3::ONE,
@@ -73,7 +76,7 @@ impl Scene {
             .set_listener(
                 0,
                 Some(AudioListener {
-                    position: LISTENER,
+                    position: LISTENER.to_script(),
                     ..Default::default()
                 }),
             )
@@ -118,7 +121,7 @@ impl Scene {
                 clip,
                 &AudioPlayOptions {
                     looping,
-                    placement: Some(AudioPlacement::At3D(position)),
+                    placement: Some(AudioPlacement::At3D(position.to_script())),
                     attenuation: Some(ATTENUATION),
                     ..Default::default()
                 },

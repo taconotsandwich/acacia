@@ -4,6 +4,7 @@
 //! Every cell lists one tile asset that is in memory from the start, so no case
 //! waits for a disk.
 
+use acacia_core::engine::ToScript;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -149,7 +150,7 @@ impl Landscape {
     }
 
     fn look_from(&mut self, position: Vec3) {
-        let transform = Transform3D::identity().with_local_position(position);
+        let transform = Transform3D::identity().with_local_position(position.to_script());
         self.app.world.insert(self.camera, transform);
         self.app.world.insert(self.camera, transform.to_world());
     }

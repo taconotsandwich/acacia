@@ -15,7 +15,7 @@ use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, Importer,
     ImporterMetadata, ImporterSettingField, ImporterSettings, ImporterSettingsSchema,
 };
-use acacia_core::{FilterMode, Rect, TextureColorSpace, TextureWrapMode};
+use acacia_core::{FilterMode, TextureColorSpace, TextureWrapMode};
 use acacia_import_support::sprite_settings::TextureCompression;
 use acacia_render2d::DEFAULT_PIXELS_PER_UNIT;
 use glam::Vec2;
@@ -530,7 +530,7 @@ fn extract_region_from_canvas(
             width: 1,
             height: 1,
             rgba: vec![0, 0, 0, 0],
-            trim_rect: Some(Rect::from_min_max(Vec2::ZERO, Vec2::ONE)),
+            trim_rect: Some(acacia_core::engine::rect_between(Vec2::ZERO, Vec2::ONE)),
             pivot: desc.pivot,
             border: desc.border,
         });
@@ -551,7 +551,7 @@ fn extract_region_from_canvas(
     let trim_rect = (trim_w != rw || trim_h != rh).then(|| {
         let local_min_x = min_x - rx;
         let local_min_y = min_y - ry;
-        Rect::from_min_max(
+        acacia_core::engine::rect_between(
             Vec2::new(local_min_x as f32, local_min_y as f32),
             Vec2::new((local_min_x + trim_w) as f32, (local_min_y + trim_h) as f32),
         )

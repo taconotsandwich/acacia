@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::{Matrix4x4, Vector2};
 mod fixtures;
 use acacia_app::RenderLayerMask;
 use acacia_ecs::World;
@@ -278,7 +279,7 @@ fn prepare_instance_table_billboard_collection_and_finalize_draws_work_on_gpu() 
         billboard,
         BillboardRenderer::default()
             .with_material(mat_id)
-            .with_size(Vec2::new(1.0, 1.0)),
+            .with_size(Vector2::new(1.0, 1.0)),
     );
 
     let mut visibility = VisibilityBitset3D::new();
@@ -439,7 +440,7 @@ fn collect_skinned_entity_builds_draw_command_and_override() {
     world.add_component(skinned, MeshRenderer::default().with_material(mat_id));
     let mut skinned_renderer = SkinnedMeshRenderer::default();
     skinned_renderer.set_skinning(
-        vec![Mat4::IDENTITY],
+        vec![Matrix4x4::IDENTITY],
         acacia_core::SkinInfluences::new(vec![1], vec![acacia_core::SkinInfluence { joint: 0, weight: 1.0 }]).unwrap(),
     );
     world.add_component(skinned, skinned_renderer.clone());

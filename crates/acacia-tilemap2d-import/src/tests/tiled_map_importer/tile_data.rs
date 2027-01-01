@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Vector2Int;
+use acacia_core::engine::ToScript;
 
 use super::support::{TMJ_TWO_TILE_LAYERS, make_ctx, make_temp_dir, write_solid_png};
 
@@ -57,7 +59,7 @@ fn tile_layer_data_round_trips_through_tile_data_loader() {
     );
     assert_eq!(
         tile_data.cell_bounds(),
-        acacia_core::RectInt::new(glam::IVec2::ZERO, glam::IVec2::splat(4)),
+        acacia_core::RectInt::new(Vector2Int::ZERO, glam::IVec2::splat(4).to_script()),
         "the layer's cells start at the origin"
     );
 

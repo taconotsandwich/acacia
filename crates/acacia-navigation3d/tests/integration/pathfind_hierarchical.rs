@@ -14,6 +14,7 @@
 //! 6. Round-trip through ANAV serialization with the cluster section
 //!    intact.
 
+use acacia_core::engine::ToScript;
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation3d::bake::NavMeshBakeSettings3D;
@@ -35,7 +36,7 @@ fn bake_flat_quad(size: f32) -> NavMesh3D {
     let v2 = Vec3::new(size, 0.0, size);
     let v3 = Vec3::new(0.0, 0.0, size);
     let surface = BakeSurface {
-        vertices: vec![v0, v1, v2, v3],
+        vertices: vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
         indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,
     };
@@ -57,7 +58,7 @@ fn bake_dumbbell() -> NavMesh3D {
     let v2 = Vec3::new(size, 0.0, size);
     let v3 = Vec3::new(0.0, 0.0, size);
     let surface = BakeSurface {
-        vertices: vec![v0, v1, v2, v3],
+        vertices: vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
         indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,
     };

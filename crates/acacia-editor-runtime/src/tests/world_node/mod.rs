@@ -20,7 +20,7 @@ use acacia_script_fields::field_map::{
 use acacia_scripting_core::script_packet::{
     DispatchControlRecord, PacketHeader, PacketView, ScriptDispatchControl, ScriptStorageEpoch,
 };
-use glam::{Quat, Vec2, Vec3};
+use glam::Quat;
 use uuid::Uuid;
 use {
     acacia_script_fields::PendingScriptFields,

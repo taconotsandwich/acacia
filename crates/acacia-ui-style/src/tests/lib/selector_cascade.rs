@@ -168,7 +168,7 @@ fn descendant_selector_matches_nested_element() {
     // span should match
     let span_style = resolve_style(&dom, span, None, std::slice::from_ref(&sheet));
     assert!(
-        (span_style.color.r - 1.0).abs() < 0.01,
+        (span_style.color.r() - 1.0).abs() < 0.01,
         "span should get color:red from descendant selector, got {:?}",
         span_style.color
     );
@@ -177,7 +177,7 @@ fn descendant_selector_matches_nested_element() {
     let div_style = resolve_style(&dom, div, None, &[sheet]);
     // div's color should be default (black from initial)
     assert!(
-        div_style.color.r.abs() < 0.01,
+        div_style.color.r().abs() < 0.01,
         "div should NOT match 'div span', got {:?}",
         div_style.color
     );
@@ -200,7 +200,7 @@ fn child_selector_only_matches_direct_child() {
     // Direct child span should match
     let direct_style = resolve_style(&dom, span_direct, None, std::slice::from_ref(&sheet));
     assert!(
-        (direct_style.color.b - 1.0).abs() < 0.01,
+        (direct_style.color.b() - 1.0).abs() < 0.01,
         "direct child span should get color:blue, got {:?}",
         direct_style.color
     );
@@ -208,7 +208,7 @@ fn child_selector_only_matches_direct_child() {
     // Nested span should NOT match (it's a grandchild of div)
     let nested_style = resolve_style(&dom, span_nested, None, &[sheet]);
     assert!(
-        nested_style.color.b.abs() < 0.01,
+        nested_style.color.b().abs() < 0.01,
         "nested span should NOT match 'div > span', got {:?}",
         nested_style.color
     );
@@ -229,21 +229,21 @@ fn first_child_pseudo_class() {
 
     let s1 = resolve_style(&dom, span1, None, std::slice::from_ref(&sheet));
     assert!(
-        (s1.color.g - 0.502).abs() < 0.01,
+        (s1.color.g() - 0.502).abs() < 0.01,
         "first span should get color:green, got {:?}",
         s1.color
     );
 
     let s2 = resolve_style(&dom, span2, None, std::slice::from_ref(&sheet));
     assert!(
-        s2.color.g.abs() < 0.01,
+        s2.color.g().abs() < 0.01,
         "second span should NOT match :first-child, got {:?}",
         s2.color
     );
 
     let s3 = resolve_style(&dom, span3, None, &[sheet]);
     assert!(
-        s3.color.g.abs() < 0.01,
+        s3.color.g().abs() < 0.01,
         "third span should NOT match :first-child, got {:?}",
         s3.color
     );
@@ -264,21 +264,21 @@ fn last_child_pseudo_class() {
 
     let s1 = resolve_style(&dom, span1, None, std::slice::from_ref(&sheet));
     assert!(
-        s1.color.g.abs() < 0.01,
+        s1.color.g().abs() < 0.01,
         "first span should NOT match :last-child, got {:?}",
         s1.color
     );
 
     let s2 = resolve_style(&dom, span2, None, std::slice::from_ref(&sheet));
     assert!(
-        s2.color.g.abs() < 0.01,
+        s2.color.g().abs() < 0.01,
         "second span should NOT match :last-child, got {:?}",
         s2.color
     );
 
     let s3 = resolve_style(&dom, span3, None, &[sheet]);
     assert!(
-        (s3.color.g - 0.502).abs() < 0.01,
+        (s3.color.g() - 0.502).abs() < 0.01,
         "last span should get color:green, got {:?}",
         s3.color
     );
@@ -296,7 +296,7 @@ fn hover_pseudo_class() {
 
     let style = resolve_style(&dom, btn, None, &[sheet]);
     assert!(
-        (style.background_color.r - 1.0).abs() < 0.01,
+        (style.background_color.r() - 1.0).abs() < 0.01,
         "hovered .btn should get background-color:red, got {:?}",
         style.background_color
     );
@@ -314,7 +314,7 @@ fn hover_pseudo_class_no_match_when_not_hovered() {
 
     let style = resolve_style(&dom, btn, None, &[sheet]);
     assert!(
-        style.background_color.r.abs() < 0.01,
+        style.background_color.r().abs() < 0.01,
         "non-hovered .btn should NOT get hover styles, got {:?}",
         style.background_color
     );
@@ -331,7 +331,7 @@ fn checked_pseudo_class_matches_checked_control() {
         .with_checked(true);
     let style = resolve_style(&checked, 0, None, std::slice::from_ref(&sheet));
     assert!(
-        (style.background_color.r - 1.0).abs() < 0.01,
+        (style.background_color.r() - 1.0).abs() < 0.01,
         "checked .toggle should get background-color:red, got {:?}",
         style.background_color
     );
@@ -341,7 +341,7 @@ fn checked_pseudo_class_matches_checked_control() {
         .with_class("toggle");
     let style = resolve_style(&unchecked, 0, None, &[sheet]);
     assert!(
-        style.background_color.r.abs() < 0.01,
+        style.background_color.r().abs() < 0.01,
         "unchecked .toggle must NOT match :checked, got {:?}",
         style.background_color
     );
@@ -402,7 +402,7 @@ fn checked_and_disabled_compose_with_combinators() {
     let sheet = parse_stylesheet(css).unwrap();
     let style = resolve_style(&dom, toggle, None, &[sheet]);
     assert!(
-        (style.background_color.r - 1.0).abs() < 0.01,
+        (style.background_color.r() - 1.0).abs() < 0.01,
         "a checked+disabled child should match the compound selector, got {:?}",
         style.background_color
     );
@@ -475,7 +475,7 @@ fn invalid_property_does_not_block_valid_ones() {
     );
     // color: red should still apply
     assert!(
-        (style.color.r - 1.0).abs() < 0.01,
+        (style.color.r() - 1.0).abs() < 0.01,
         "Valid color: red should still apply despite invalid width, got {:?}",
         style.color
     );
@@ -775,7 +775,7 @@ fn is_where_has_nth_child_of_and_new_pseudo_elements_match_and_score_specificity
         StyleContext::on(MediaEnvironment::default()),
     )
     .expect("::placeholder must resolve");
-    assert!((ph.color.g - 1.0).abs() < 1e-5 && (ph.opacity - 0.75).abs() < 1e-5);
+    assert!((ph.color.g() - 1.0).abs() < 1e-5 && (ph.opacity - 0.75).abs() < 1e-5);
 
     let dialog_dom = TestDom::single("dialog");
     let bd = StyleResolver::resolve_pseudo_element(
@@ -788,7 +788,7 @@ fn is_where_has_nth_child_of_and_new_pseudo_elements_match_and_score_specificity
         StyleContext::on(MediaEnvironment::default()),
     )
     .expect("::backdrop must resolve");
-    assert!((bd.background_color.a - 0.5).abs() < 1e-4);
+    assert!((bd.background_color.a() - 0.5).abs() < 1e-4);
 }
 
 #[test]
@@ -844,7 +844,7 @@ fn display_initial_is_inline_and_ua_sets_browser_defaults() {
     assert_eq!(link_style.display, Display::Inline);
     assert_eq!(link_style.cursor, Cursor::Pointer);
     assert!(link_style.text_decoration_line.underline);
-    assert!((link_style.color.b - 238.0 / 255.0).abs() < 0.01);
+    assert!((link_style.color.b() - 238.0 / 255.0).abs() < 0.01);
 }
 
 #[test]
@@ -870,14 +870,14 @@ fn appearance_none_strips_replaceable_ua_control_defaults() {
     let btn = resolve_style(&dom, default_btn, Some(&body_style), &sheets);
     assert_eq!(btn.display, Display::InlineBlock);
     assert_eq!(btn.border_width, Sides::all(LengthPercentage::Px(2.0)));
-    assert!(btn.background_color.a > 0.0);
+    assert!(btn.background_color.a() > 0.0);
     assert_eq!(btn.color, acacia_core::Color::BLACK);
 
     let stripped_btn = resolve_style(&dom, flat_btn, Some(&body_style), &sheets);
     assert_eq!(stripped_btn.display, Display::InlineBlock);
     assert_eq!(stripped_btn.border_width, Sides::all(LengthPercentage::Px(0.0)));
     assert_eq!(stripped_btn.padding, Sides::all(LengthPercentage::Px(0.0)));
-    assert_eq!(stripped_btn.background_color.a, 0.0);
+    assert_eq!(stripped_btn.background_color.a(), 0.0);
     assert_eq!(stripped_btn.color, body_style.color);
 
     let inp = resolve_style(&dom, default_input, Some(&body_style), &sheets);
@@ -887,7 +887,7 @@ fn appearance_none_strips_replaceable_ua_control_defaults() {
     let stripped_inp = resolve_style(&dom, flat_input, Some(&body_style), &sheets);
     assert_eq!(stripped_inp.display, Display::InlineBlock);
     assert_eq!(stripped_inp.border_width, Sides::all(LengthPercentage::Px(0.0)));
-    assert_eq!(stripped_inp.background_color.a, 0.0);
+    assert_eq!(stripped_inp.background_color.a(), 0.0);
     assert_eq!(stripped_inp.color, body_style.color);
 }
 

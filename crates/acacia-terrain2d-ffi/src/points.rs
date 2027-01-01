@@ -1,3 +1,4 @@
+use acacia_core::engine::glam_slice;
 use acacia_ffi_abi::{ArgError, In, Out, query_out_slice, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report, types::FfiEntity};
@@ -205,7 +206,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_outline(entity: FfiEntity, out_xy:
             };
             let mut outline = Vec::new();
             terrain.get_outline(&mut outline);
-            copy_outline(&outline, out_xy)
+            copy_outline(glam_slice(&outline), out_xy)
         })
         .unwrap_or(-1)
     })
@@ -220,7 +221,7 @@ pub extern "C" fn acacia_terrain2d_get_local_bounds(entity: FfiEntity, out_bound
         }
         read_terrain(entity, |terrain| {
             let bounds = terrain.local_bounds();
-            out_bounds.write([bounds.x, bounds.y, bounds.width, bounds.height]);
+            out_bounds.write([bounds.x(), bounds.y(), bounds.width(), bounds.height()]);
             StatusCode::Ok
         })
         .unwrap_or_else(|status| status)

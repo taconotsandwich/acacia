@@ -1,6 +1,6 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_render2d::{Camera2D, ScreenSize};
 use glam::UVec2;
 
@@ -17,7 +17,10 @@ fn loaded_tileset() -> Handle<Tileset2D> {
         crate::engine::tilemap2d::new_tileset_2d(
             atlas,
             UVec2::new(16, 16),
-            vec![TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)))],
+            vec![TileDef2D::from_rect(Rect::from_min_max(
+                Vector2::ZERO,
+                Vector2::splat(16.0),
+            ))],
         ),
     );
     tileset
@@ -99,7 +102,8 @@ fn a_camera_pan_points_the_cached_tilemap_at_the_new_visible_range() {
 
     let first = prepared(&mut world);
     let mut global = world.get_component_mut::<WorldTransform2D>(camera).unwrap();
-    *global = acacia_ecs::engine::world_transform_2d(Vec2::new(30.0, 20.0), global.rotation(), global.scale());
+    *global =
+        acacia_ecs::engine::world_transform_2d(Vec2::new(30.0, 20.0), global.rotation(), global.scale().to_glam());
     let panned = prepared(&mut world);
     world.resource_mut::<TilemapFramePrepCache>().clear();
     let fresh = prepared(&mut world);
@@ -204,7 +208,10 @@ fn frame_prep_resolves_bare_atlas_handle_through_asset_server() {
         crate::engine::tilemap2d::new_tileset_2d(
             Handle::<TextureAtlas>::new(atlas_id),
             UVec2::new(16, 16),
-            vec![TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)))],
+            vec![TileDef2D::from_rect(Rect::from_min_max(
+                Vector2::ZERO,
+                Vector2::splat(16.0),
+            ))],
         ),
     );
 

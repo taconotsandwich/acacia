@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToGlam;
 
 fn approx_eq(a: f32, b: f32) -> bool {
     (a - b).abs() < 1e-4
@@ -45,8 +46,8 @@ fn viewport_rect_matches_spec_formula() {
         &ScreenSize::new(800, 600),
         &Render2DSettings::from_ppu(PixelsPerUnit(100.0)),
     );
-    assert!(vec2_approx_eq(r.min(), Vec2::new(8.0, 18.5)));
-    assert!(vec2_approx_eq(r.max(), Vec2::new(12.0, 21.5)));
+    assert!(vec2_approx_eq(r.min().to_glam(), Vec2::new(8.0, 18.5)));
+    assert!(vec2_approx_eq(r.max().to_glam(), Vec2::new(12.0, 21.5)));
 }
 
 #[test]
@@ -110,7 +111,7 @@ fn pixel_perfect_viewport_framing_modes_resolve_virtual_extent_and_letterbox_bar
     let settings = Render2DSettings::from_ppu(PixelsPerUnit(16.0));
     let base = Camera2D::default()
         .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
-        .with_reference_resolution(UVec2::new(320, 180));
+        .with_reference_resolution(Vector2Int::new(320, 180));
 
     // Letterbox on 1920x1200 (16:10): 6x integer scale -> 1920x1080 centered at (0, 60).
     let letterbox = base.with_framing_mode(PixelFramingMode::Letterbox);
@@ -180,14 +181,14 @@ fn pixel_perfect_direct_uses_integer_pixel_zoom_without_virtual_render_target() 
     let screen = ScreenSize::new(1920, 1200);
     let direct_expand = Camera2D::default()
         .with_scaling_mode(PixelScalingMode::PixelPerfectDirect)
-        .with_reference_resolution(UVec2::new(320, 180))
+        .with_reference_resolution(Vector2Int::new(320, 180))
         .with_framing_mode(PixelFramingMode::Expand);
     let proj = resolve_camera_2d_projection(&direct_expand, Vec2::ZERO, &screen, &settings);
     assert_eq!(proj.render_extent, None);
     // k = min(1920/320, 1200/180) = 6 -> visible texels = 320 x 200 -> half_extents = (10.0, 6.25).
     assert_eq!(proj.half_extents, (10.0, 6.25));
     assert_eq!(
-        direct_expand.fit_zoom(Vec2::new(10.0, 6.25), &screen, &settings),
+        direct_expand.fit_zoom(Vector2::new(10.0, 6.25), &screen, &settings),
         Some(2.0)
     );
 }
@@ -198,7 +199,7 @@ fn pixel_snap_modes_quantize_camera_origin_across_even_and_odd_resolutions() {
     let screen = ScreenSize::new(321, 180);
     let cam = Camera2D::default()
         .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
-        .with_reference_resolution(UVec2::new(321, 180))
+        .with_reference_resolution(Vector2Int::new(321, 180))
         .with_pixel_snap_mode(Some(PixelSnapMode::Vertex));
 
     // Odd virtual width 321 (half_w = 1.605, step = 0.01): min corner must still land on an exact
@@ -283,16 +284,19 @@ fn pixel_perfect_defaults_inherit_when_unset_and_yield_to_explicit_camera_overri
 fn zero_reference_resolution_clamps_to_at_least_one_and_round_trips_node_serde() {
     use acacia_node::NodeComponent;
 
-    let built = Camera2D::default().with_reference_resolution(UVec2::new(0, 180));
-    assert_eq!(built.reference_resolution(), UVec2::new(1, 180));
+    let built = Camera2D::default().with_reference_resolution(Vector2Int::new(0, 180));
+    assert_eq!(built.reference_resolution(), Vector2Int::new(1, 180));
 
     let mut mutated = Camera2D::default();
-    mutated.set_reference_resolution(UVec2::ZERO);
-    assert_eq!(mutated.reference_resolution(), UVec2::ONE);
+    mutated.set_reference_resolution(Vector2Int::ZERO);
+    assert_eq!(mutated.reference_resolution(), Vector2Int::ONE);
+    mutated.set_reference_resolution(Vector2Int::new(-4, i32::MAX));
+    assert_eq!(mutated.reference_resolution(), Vector2Int::new(1, i32::MAX));
+    mutated.set_reference_resolution(Vector2Int::ZERO);
 
     let encoded = mutated.encode_component();
     let decoded = Camera2D::decode_component(&encoded).expect("decode clamped Camera2D");
-    assert_eq!(decoded.reference_resolution(), UVec2::ONE);
+    assert_eq!(decoded.reference_resolution(), Vector2Int::ONE);
 }
 
 #[test]
@@ -301,7 +305,7 @@ fn smooth_camera_overscans_virtual_target_and_keeps_visible_projection_continuou
     let screen = ScreenSize::new(1280, 720);
     let cam = Camera2D::default()
         .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
-        .with_reference_resolution(UVec2::new(320, 180))
+        .with_reference_resolution(Vector2Int::new(320, 180))
         .with_upscale_filter(Some(PixelUpscaleFilter::SharpBilinear))
         .with_smooth_camera(true);
     assert_eq!(cam.upscale_filter(), Some(PixelUpscaleFilter::SharpBilinear));
@@ -338,7 +342,7 @@ fn smooth_camera_overscans_virtual_target_and_keeps_visible_projection_continuou
         // Public world/screen helpers and fit_zoom track the visible `(320, 180)` window, not the overscan.
         let center_px = world_to_screen(&cam, cam_pos, cam_pos, &screen, &settings);
         assert!(vec2_approx_eq(center_px, Vec2::new(640.0, 360.0)));
-        assert_eq!(cam.fit_zoom(Vec2::new(20.0, 11.25), &screen, &settings), Some(1.0));
+        assert_eq!(cam.fit_zoom(Vector2::new(20.0, 11.25), &screen, &settings), Some(1.0));
     }
 }
 

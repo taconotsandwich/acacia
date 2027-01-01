@@ -211,15 +211,14 @@ fn a_clip_that_cannot_be_prepared_is_refused_at_once() {
 struct Values {
     scalar: f32,
     tint: acacia_core::Color,
-    hdr: glam::Vec4,
-    vector: glam::Vec3,
+    hdr: acacia_core::Vector4,
+    vector: acacia_core::Vector3,
 }
 
 #[test]
 fn float_and_color_animate_bound_fields_and_color_takes_only_rgba() {
     use crate::TweenBinding;
-    use acacia_core::Color;
-    use glam::{Vec3, Vec4};
+    use acacia_core::{Color, Vector3, Vector4};
     use std::mem::offset_of;
     let mut world = world(4);
     world.register_component::<Values>("Values");
@@ -261,8 +260,8 @@ fn float_and_color_animate_bound_fields_and_color_takes_only_rgba() {
         Values {
             scalar: 0.,
             tint: Color::new(0., 0., 0., 0.),
-            hdr: Vec4::ZERO,
-            vector: Vec3::ZERO,
+            hdr: Vector4::ZERO,
+            vector: Vector3::ZERO,
         },
     );
     let settings = TweenSettings::default();
@@ -272,17 +271,17 @@ fn float_and_color_animate_bound_fields_and_color_takes_only_rgba() {
         .color(entity, tint, Color::new(1., 1., 1., 1.), 1., settings.clone())
         .unwrap();
     service
-        .color(entity, hdr, Vec4::splat(4.), 1., settings.clone())
+        .color(entity, hdr, Vector4::splat(4.), 1., settings.clone())
         .unwrap();
     assert_eq!(
-        service.color(entity, vector, Vec3::ONE, 1., settings).err(),
+        service.color(entity, vector, Vector3::ONE, 1., settings).err(),
         Some(TweenError::TypeMismatch)
     );
     assert_eq!(service.active_count(), 3);
     step(&mut world, 0.5);
     let values = world.get_component::<Values>(entity).unwrap();
     assert_eq!(values.scalar, 4.);
-    assert_eq!(values.hdr, Vec4::splat(2.));
+    assert_eq!(values.hdr, Vector4::splat(2.));
     assert_eq!(
         values.tint,
         acacia_value::blend_color(Color::new(0., 0., 0., 0.), Color::new(1., 1., 1., 1.), 0.5)
@@ -292,8 +291,9 @@ fn float_and_color_animate_bound_fields_and_color_takes_only_rgba() {
 #[cfg(feature = "dimension-3d")]
 mod transforms {
     use super::*;
+    use acacia_core::engine::ToGlam;
+    use acacia_core::{Quaternion, Vector3};
     use acacia_ecs::transform3d::Transform3D;
-    use glam::{Quat, Vec3};
 
     fn spawn(world: &mut World) -> acacia_core::Entity {
         let entity = world.spawn();
@@ -308,17 +308,30 @@ mod transforms {
         let entity = spawn(&mut world);
         let settings = TweenSettings::default();
         let mut service = tween(&mut world);
-        service.position(entity, Vec3::X * 4., 1., settings.clone()).unwrap();
         service
-            .rotation(entity, Quat::from_rotation_z(1.), 1., settings.clone())
+            .position(entity, Vector3::UNIT_X * 4., 1., settings.clone())
             .unwrap();
-        service.scale(entity, Vec3::splat(3.), 1., settings).unwrap();
+        service
+            .rotation(
+                entity,
+                Quaternion::create_from_axis_angle(Vector3::UNIT_Z, 1.),
+                1.,
+                settings.clone(),
+            )
+            .unwrap();
+        service.scale(entity, Vector3::splat(3.), 1., settings).unwrap();
         assert_eq!(service.active_count(), 3);
         step(&mut world, 0.5);
         let transform = world.get_component::<Transform3D>(entity).unwrap();
-        assert_eq!(transform.local_position(), Vec3::X * 2.);
-        assert_eq!(transform.local_scale(), Vec3::splat(2.));
-        assert!(transform.local_rotation().angle_between(Quat::from_rotation_z(0.5)) < 1e-4);
+        assert_eq!(transform.local_position(), Vector3::UNIT_X * 2.);
+        assert_eq!(transform.local_scale(), Vector3::splat(2.));
+        assert!(
+            transform
+                .local_rotation()
+                .to_glam()
+                .angle_between(Quaternion::create_from_axis_angle(Vector3::UNIT_Z, 0.5).to_glam())
+                < 1e-4
+        );
     }
 
     #[test]
@@ -331,7 +344,7 @@ mod transforms {
             .unwrap();
         step(&mut world, 1.);
         let transform = world.get_component::<Transform3D>(entity).unwrap();
-        assert_eq!(transform.local_scale(), Vec3::splat(3.));
+        assert_eq!(transform.local_scale(), Vector3::splat(3.));
     }
 
     #[test]
@@ -340,7 +353,7 @@ mod transforms {
         world.register_component::<Transform3D>("Transform");
         let entity = spawn(&mut world);
         let handle = tween(&mut world)
-            .position(entity, Vec3::X, 1., TweenSettings::default())
+            .position(entity, Vector3::UNIT_X, 1., TweenSettings::default())
             .unwrap();
         world.despawn(entity);
         step(&mut world, 0.);
@@ -355,11 +368,15 @@ mod transforms {
         let entity = spawn(&mut world);
         let other = spawn(&mut world);
         let mut service = tween(&mut world);
-        let before = service.position(entity, Vec3::X, 1., TweenSettings::default()).unwrap();
-        let elsewhere = service.position(other, Vec3::X, 1., TweenSettings::default()).unwrap();
+        let before = service
+            .position(entity, Vector3::UNIT_X, 1., TweenSettings::default())
+            .unwrap();
+        let elsewhere = service
+            .position(other, Vector3::UNIT_X, 1., TweenSettings::default())
+            .unwrap();
         service.kill_all(entity).unwrap();
         let after = service
-            .scale(entity, Vec3::splat(2.), 1., TweenSettings::default())
+            .scale(entity, Vector3::splat(2.), 1., TweenSettings::default())
             .unwrap();
         step(&mut world, 0.);
         assert!(!active(&world, before));

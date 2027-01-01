@@ -1,3 +1,4 @@
+use acacia_core::Vector3;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 
 use acacia_input_core::control_path::ControlPathInterner;
@@ -444,7 +445,7 @@ fn winit_provider_syncs_pen_motion_sensors_pause_and_drops_queued_events_on_disa
                 events.push(QueuedInputEvent {
                     device_id: GYROSCOPE_DEVICE_ID,
                     control_path: "Gyroscope/AngularVelocity".into(),
-                    value: InputValue::Vector3([0.1, 0.2, 0.3]),
+                    value: InputValue::Vector3(Vector3::new(0.1, 0.2, 0.3)),
                 });
             } else if !self.enabled {
                 devices.retain(|d| !is_motion_sensor_device(d.id));
@@ -506,12 +507,12 @@ fn winit_provider_syncs_pen_motion_sensors_pause_and_drops_queued_events_on_disa
         q.push_control(QueuedInputEvent {
             device_id: GYROSCOPE_DEVICE_ID,
             control_path: "Gyroscope/AngularVelocity".into(),
-            value: InputValue::Vector3([1.0, 2.0, 3.0]),
+            value: InputValue::Vector3(Vector3::new(1.0, 2.0, 3.0)),
         });
         q.push_control(QueuedInputEvent {
             device_id: ACCELEROMETER_DEVICE_ID,
             control_path: "Accelerometer/Acceleration".into(),
-            value: InputValue::Vector3([0.0, 0.0, 9.81]),
+            value: InputValue::Vector3(Vector3::new(0.0, 0.0, 9.81)),
         });
         q.push_control(QueuedInputEvent {
             device_id: KEYBOARD_DEVICE_ID,

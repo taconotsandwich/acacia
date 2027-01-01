@@ -1,9 +1,11 @@
 use std::collections::HashSet;
 
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Quaternion, Vector3, Vector4};
 use acacia_curve::engine::CubicSegment;
 use acacia_curve::{CurveInterpolation, CurveKey};
 use acacia_model_import::{CubicSplineMode, ModelBoneTrack, ModelMorphTrack};
-use glam::{Quat, Vec3, Vec4};
+use glam::{Quat, Vec3};
 use gltf::Document;
 use gltf::animation::Interpolation;
 
@@ -156,17 +158,29 @@ pub(super) fn finalize_bone_track(bone: u16, accum: BoneAccum, rate: f32, mode: 
         translations: accum
             .translation
             .as_ref()
-            .map(|c| grid.iter().map(|&t| CurveKey::new(t, eval_vec3(c, t))).collect())
+            .map(|c| {
+                grid.iter()
+                    .map(|&t| CurveKey::new(t, eval_vec3(c, t).to_script()))
+                    .collect()
+            })
             .unwrap_or_default(),
         rotations: accum
             .rotation
             .as_ref()
-            .map(|c| grid.iter().map(|&t| CurveKey::new(t, eval_quat(c, t))).collect())
+            .map(|c| {
+                grid.iter()
+                    .map(|&t| CurveKey::new(t, eval_quat(c, t).to_script()))
+                    .collect()
+            })
             .unwrap_or_default(),
         scales: accum
             .scale
             .as_ref()
-            .map(|c| grid.iter().map(|&t| CurveKey::new(t, eval_vec3(c, t))).collect())
+            .map(|c| {
+                grid.iter()
+                    .map(|&t| CurveKey::new(t, eval_vec3(c, t).to_script()))
+                    .collect()
+            })
             .unwrap_or_default(),
         interpolation: CurveInterpolation::Linear,
     }
@@ -261,41 +275,41 @@ fn sample_grid(t0: f32, t1: f32, rate: f32) -> Vec<f32> {
     times
 }
 
-fn native_vec3_keys(c: &RawVec3) -> Vec<CurveKey<Vec3>> {
+fn native_vec3_keys(c: &RawVec3) -> Vec<CurveKey<Vector3>> {
     c.times
         .iter()
         .zip(c.values.iter())
-        .map(|(&time, &value)| CurveKey::new(time, Vec3::from(value)))
+        .map(|(&time, &value)| CurveKey::new(time, Vector3::from(value)))
         .collect()
 }
 
-fn native_quat_keys(c: &RawQuat) -> Vec<CurveKey<Quat>> {
+fn native_quat_keys(c: &RawQuat) -> Vec<CurveKey<Quaternion>> {
     c.times
         .iter()
         .zip(c.values.iter())
-        .map(|(&time, &value)| CurveKey::new(time, quat_norm(value)))
+        .map(|(&time, &value)| CurveKey::new(time, quat_norm(value).to_script()))
         .collect()
 }
 
-fn value_vec3_keys(c: &RawVec3) -> Vec<CurveKey<Vec3>> {
+fn value_vec3_keys(c: &RawVec3) -> Vec<CurveKey<Vector3>> {
     if c.interp != Interp::Cubic {
         return native_vec3_keys(c);
     }
     c.times
         .iter()
         .enumerate()
-        .map(|(k, &time)| CurveKey::new(time, Vec3::from(cubic_vec3(&c.values, k))))
+        .map(|(k, &time)| CurveKey::new(time, Vector3::from(cubic_vec3(&c.values, k))))
         .collect()
 }
 
-fn value_quat_keys(c: &RawQuat) -> Vec<CurveKey<Quat>> {
+fn value_quat_keys(c: &RawQuat) -> Vec<CurveKey<Quaternion>> {
     if c.interp != Interp::Cubic {
         return native_quat_keys(c);
     }
     c.times
         .iter()
         .enumerate()
-        .map(|(k, &time)| CurveKey::new(time, quat_norm(cubic_quat(&c.values, k))))
+        .map(|(k, &time)| CurveKey::new(time, quat_norm(cubic_quat(&c.values, k)).to_script()))
         .collect()
 }
 
@@ -391,16 +405,23 @@ fn eval_morph_cubic(times: &[f32], weights: &[f32], per_key: usize, target: usiz
 /// glTF `CUBICSPLINE` tangents are per second, so the key spacing `dt`
 /// scales them into the segment's velocities.
 fn hermite_vec3(v0: Vec3, out0: Vec3, v1: Vec3, in1: Vec3, dt: f32, s: f32) -> Vec3 {
-    CubicSegment::hermite(v0, out0 * dt, v1, in1 * dt).value(s)
+    CubicSegment::hermite(
+        v0.to_script(),
+        (out0 * dt).to_script(),
+        v1.to_script(),
+        (in1 * dt).to_script(),
+    )
+    .value(s)
+    .to_glam()
 }
 
 fn hermite_quat(v0: Quat, out0: Quat, v1: Quat, in1: Quat, dt: f32, s: f32) -> Quat {
     let r = CubicSegment::hermite(quat_vec4(v0), quat_vec4(out0) * dt, quat_vec4(v1), quat_vec4(in1) * dt).value(s);
-    Quat::from_vec4(r).normalize()
+    Quat::from_vec4(r.to_glam()).normalize()
 }
 
-fn quat_vec4(q: Quat) -> Vec4 {
-    Vec4::new(q.x, q.y, q.z, q.w)
+fn quat_vec4(q: Quat) -> Vector4 {
+    Vector4::new(q.x, q.y, q.z, q.w)
 }
 
 fn cubic_vec3(values: &[[f32; 3]], k: usize) -> [f32; 3] {

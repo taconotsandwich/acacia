@@ -1,10 +1,11 @@
 use super::*;
+use acacia_core::Vector2;
 use acacia_ecs::{IntoSystem, System, World};
 use acacia_gpu::{FrameUploadBatch, GpuDevice};
 use acacia_light3d::{AtmosphereLight, DiscLight, RectLight};
 use acacia_render::AcaciaRenderer;
 use acacia_rhi::{BufferDescriptor, BufferUsages};
-use glam::{Quat, Vec2, Vec3};
+use glam::{Quat, Vec3};
 
 use crate::light_buffer::{
     LIGHT_FLAG_CASTS_SHADOWS, LIGHT_FLAG_CONTACT_SHADOWS, LIGHT_PARAM_NONE, SHADOW_SLOT_DISABLED,
@@ -171,7 +172,12 @@ fn gpu_light_from_point() {
             light.range(),
         ],
         direction_type: [0.0, 0.0, 0.0, 1.0],
-        color_intensity: [light.color().r, light.color().g, light.color().b, light.intensity()],
+        color_intensity: [
+            light.color().r(),
+            light.color().g(),
+            light.color().b(),
+            light.intensity(),
+        ],
         spot_angles: [0.0, 0.0, 0.0, 0.0],
         shape: [0.0; 4],
         params: [0; 4],
@@ -197,7 +203,12 @@ fn gpu_light_from_spot() {
     let gpu_light = GpuLight3D {
         position_range: [0.0, 0.0, 0.0, light.range()],
         direction_type: [0.0, 0.0, -1.0, 2.0],
-        color_intensity: [light.color().r, light.color().g, light.color().b, light.intensity()],
+        color_intensity: [
+            light.color().r(),
+            light.color().g(),
+            light.color().b(),
+            light.intensity(),
+        ],
         spot_angles: [light.inner_angle().cos(), light.outer_angle().cos(), 0.0, 0.0],
         shape: [0.0; 4],
         params: [0; 4],
@@ -592,7 +603,7 @@ fn prepare_lights_uploads_rect_and_disc_shapes_after_punctual_lights() {
     let rect_light = RectLight::default()
         .with_intensity(1_000.0)
         .unwrap()
-        .with_size(Vec2::new(2.0, 1.0))
+        .with_size(Vector2::new(2.0, 1.0))
         .unwrap()
         .with_casts_shadows(false)
         .with_contact_shadows(true);

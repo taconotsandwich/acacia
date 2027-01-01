@@ -241,12 +241,7 @@ fn push_selection_rect(rects: &mut Vec<Rect>, line: &ShapedLine, run: (f32, f32)
     if width <= 0.0 {
         return;
     }
-    rects.push(Rect {
-        x: run.0,
-        y: line.top,
-        width,
-        height: line.line_height,
-    });
+    rects.push(acacia_core::engine::rect(run.0, line.top, width, line.line_height));
 }
 
 #[cfg(test)]

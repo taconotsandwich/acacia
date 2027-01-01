@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector2;
 
 #[test]
 fn surface_outline_is_a_vec2_array_and_roundtrips_through_the_component() {
@@ -13,7 +14,7 @@ fn surface_outline_is_a_vec2_array_and_roundtrips_through_the_component() {
         .unwrap();
     assert!(matches!(&outline.ty, desc::FieldType::Array { element } if matches!(**element, desc::FieldType::Vec2)));
     let surface = NavMeshSurface2D {
-        outline: vec![glam::Vec2::ZERO, glam::Vec2::X, glam::Vec2::Y],
+        outline: vec![Vector2::ZERO, Vector2::UNIT_X, Vector2::UNIT_Y],
         ..Default::default()
     };
     let value = acacia_binary::to_value(&surface).unwrap();

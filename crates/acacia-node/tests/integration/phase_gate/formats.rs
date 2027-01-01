@@ -8,7 +8,7 @@ fn toml_format_matches_spec() {
     let root = spawn_3d(&mut world);
     world.add_component(
         root,
-        Transform3D::identity().with_local_position(Vec3::new(0.0, 1.0, 0.0)),
+        Transform3D::identity().with_local_position(Vector3::new(0.0, 1.0, 0.0)),
     );
     world.add_component(
         root,
@@ -21,7 +21,7 @@ fn toml_format_matches_spec() {
     let child = spawn_3d(&mut world);
     world.add_component(
         child,
-        Transform3D::identity().with_local_position(Vec3::new(0.0, 2.0, -5.0)),
+        Transform3D::identity().with_local_position(Vector3::new(0.0, 2.0, -5.0)),
     );
     world.add_component(child, Speed { value: 5.0 });
     world.set_parent(child, root);
@@ -90,7 +90,7 @@ fn all_node_uuids_unique() {
         let e = spawn_3d(&mut world);
         world.add_component(
             e,
-            Transform3D::identity().with_local_position(Vec3::new(i as f32, 0.0, 0.0)),
+            Transform3D::identity().with_local_position(Vector3::new(i as f32, 0.0, 0.0)),
         );
         entities.push(e);
     }

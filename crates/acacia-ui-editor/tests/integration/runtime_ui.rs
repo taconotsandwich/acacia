@@ -3,6 +3,7 @@
 
 use acacia_app::{SortLayer, SortOrder};
 use acacia_asset::REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA;
+use acacia_core::{AssetId, Vector2};
 
 use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::RuntimePlayBackend;
@@ -17,7 +18,6 @@ use acacia_asset::{
     AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportTarget,
     ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput, ProjectImportStore,
 };
-use acacia_core::AssetId;
 
 // Play reads live UI canvases through the UI editor package's provider.
 extern crate acacia_ui_editor;
@@ -193,11 +193,11 @@ fn ui_canvas_world(document: AssetId) -> NodeFile {
             .with_target_window(acacia_window::PRIMARY_WINDOW_ID)
             .with_sort_layer(SortLayer::new(1))
             .with_sort_order(SortOrder::new(0))
-            .with_reference_resolution([1280.0, 720.0])
+            .with_reference_resolution(Vector2::new(1280.0, 720.0))
             .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)
             .with_pixels_per_unit(100.0)
-            .with_world_size([1.0, 1.0])
+            .with_world_size(Vector2::new(1.0, 1.0))
             .with_depth_test(false)
             .with_face_camera(false),
     );

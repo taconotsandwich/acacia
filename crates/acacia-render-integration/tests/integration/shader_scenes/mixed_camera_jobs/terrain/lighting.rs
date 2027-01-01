@@ -1,6 +1,7 @@
 //! The same terrain surface and mesh use the canonical forward lighting.
 use super::*;
-use acacia_core::Entity;
+use acacia_core::engine::ToScript;
+use acacia_core::{Entity, Vector2, Vector3};
 use acacia_light3d::{DiscLight, PointLight3D, RectLight, SpotLight3D};
 
 const LIT_TERRAIN: Extra = Extra {
@@ -79,7 +80,7 @@ fn light(app: &mut App, gpu: &GpuDevice, camera: Entity, source: Source, control
                     RectLight::default()
                         .with_intensity(80000.0)
                         .unwrap()
-                        .with_size(Vec2::splat(10.0))
+                        .with_size(Vector2::splat(10.0))
                         .unwrap(),
                 ),
                 Source::Disc => app.world.add_component(
@@ -96,15 +97,18 @@ fn light(app: &mut App, gpu: &GpuDevice, camera: Entity, source: Source, control
                 entity,
                 acacia_ecs::Transform3D::identity()
                     .with_local_position(if matches!(control, Control::Far) {
-                        Vec3::new(1000.0, -30.0, 0.0)
+                        Vector3::new(1000.0, -30.0, 0.0)
                     } else {
-                        Vec3::new(0.0, -30.0, 0.0)
+                        Vector3::new(0.0, -30.0, 0.0)
                     })
-                    .with_local_rotation(Quat::from_rotation_x(if matches!(control, Control::Away) {
-                        -FRAC_PI_2
-                    } else {
-                        FRAC_PI_2
-                    }))
+                    .with_local_rotation(
+                        Quat::from_rotation_x(if matches!(control, Control::Away) {
+                            -FRAC_PI_2
+                        } else {
+                            FRAC_PI_2
+                        })
+                        .to_script(),
+                    )
                     .to_world(),
             );
             if matches!(control, Control::Blocked) {
@@ -220,7 +224,7 @@ fn assert_terrain_layer_filtering(gpu: &GpuDevice, path: i64, samples: u32) {
             app.world.add_component(
                 sun,
                 acacia_ecs::Transform3D::identity()
-                    .with_local_rotation(Quat::from_rotation_x(FRAC_PI_2))
+                    .with_local_rotation(Quat::from_rotation_x(FRAC_PI_2).to_script())
                     .to_world(),
             );
         })

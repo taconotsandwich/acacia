@@ -8,7 +8,7 @@ use acacia::{
     persistence::SaveSlotInfo, physics::BodyType, physics2d::Rigidbody2D, physics3d::Rigidbody3D,
     plugin::PluginHost, post::AntiAliasingMode, rendering::CameraViewport, rendering2d::Camera2D,
     rendering3d::Camera3D, script::ScriptCtx, terrain2d::Terrain2D, terrain3d::TerrainData,
-    tilemap::TilemapStaggerAxis, tilemap2d::Tilemap2D, tilemap3d::Tilemap3D, tweening::TweenClip,
+    tilemap::TilemapStaggerAxis, tilemap2d::Tilemap2D, tilemap3d::Tilemap3D, mathematics::RangeInt, tweening::TweenClip,
     ui::UICanvas, video::VideoClip, water::WaterSurface, window::WindowId, zones::ZoneLayerMask,
 };
 

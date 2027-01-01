@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use acacia_ecs::{World, WorldTransform3D};
 use acacia_editor::package::{PreviewMarker, PreviewMarkers};
 use acacia_material::{MaterialStore, UnlitMaterial};
@@ -33,7 +34,7 @@ fn each_marker_glows_with_the_light_of_its_palette_entry() {
         let material = world.get_component::<MeshRenderer>(entity).unwrap().material();
         let drawn = store.get::<UnlitMaterial>(material).unwrap().base_color().to_linear();
         assert!(
-            drawn.abs_diff_eq(Vec4::from_array(light), 1e-6),
+            drawn.to_glam().abs_diff_eq(Vec4::from_array(light), 1e-6),
             "{drawn} is not {light:?}"
         );
     }

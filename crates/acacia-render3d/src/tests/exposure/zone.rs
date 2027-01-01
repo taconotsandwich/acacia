@@ -1,5 +1,4 @@
-use acacia_core::AssetId;
-use acacia_core::{SettingBlend, SettingOverride};
+use acacia_core::{AssetId, SettingBlend, SettingOverride, Vector3};
 use acacia_ecs::WorldTransform3D;
 use acacia_loader::Handle;
 use acacia_zone::engine::insert_zone_override;
@@ -40,7 +39,7 @@ fn spawn_zone(world: &mut World, exposure: ExposureOverride, weight: f32) {
         zone,
         Zone3D::default()
             .with_shape(ZoneShape3D::Box {
-                size: Vec3::splat(10.0),
+                size: Vector3::splat(10.0),
             })
             .with_weight(weight)
             .with_layers(1)

@@ -19,7 +19,7 @@ fn has_joint(app: &App, entity: Entity) -> bool {
 #[test]
 fn a_disabled_collider_leaves_the_simulation_and_returns_on_enable() {
     let mut app = ticking_app();
-    let entity = spawn_body(&mut app, Vec3::ZERO);
+    let entity = spawn_body(&mut app, Vector3::ZERO);
     app.update();
     assert!(has_collider(&app, entity));
 
@@ -36,7 +36,7 @@ fn a_disabled_collider_leaves_the_simulation_and_returns_on_enable() {
 #[test]
 fn a_body_that_loses_its_collider_component_loses_its_collider() {
     let mut app = ticking_app();
-    let entity = spawn_body(&mut app, Vec3::ZERO);
+    let entity = spawn_body(&mut app, Vector3::ZERO);
     app.update();
     assert!(has_collider(&app, entity));
 
@@ -53,11 +53,11 @@ fn a_body_that_loses_its_collider_component_loses_its_collider() {
 #[test]
 fn a_disabled_child_collider_leaves_the_simulation() {
     let mut app = ticking_app();
-    let body = spawn_body(&mut app, Vec3::ZERO);
+    let body = spawn_body(&mut app, Vector3::ZERO);
     let child = app.world.spawn();
     app.world.add_component(child, sphere_collider(0.25));
-    app.world.add_component(child, make_transform(Vec3::X));
-    app.world.add_component(child, make_global_transform(Vec3::X));
+    app.world.add_component(child, make_transform(Vector3::UNIT_X));
+    app.world.add_component(child, make_global_transform(Vector3::UNIT_X));
     app.world.set_parent(child, body);
     app.update();
     assert!(has_collider(&app, child));
@@ -74,8 +74,8 @@ fn a_disabled_child_collider_leaves_the_simulation() {
 #[test]
 fn a_disabled_joint_leaves_the_simulation_and_returns_on_enable() {
     let mut app = ticking_app();
-    let body_a = spawn_body(&mut app, Vec3::ZERO);
-    let body_b = spawn_body(&mut app, Vec3::new(2.0, 0.0, 0.0));
+    let body_a = spawn_body(&mut app, Vector3::ZERO);
+    let body_b = spawn_body(&mut app, Vector3::new(2.0, 0.0, 0.0));
     let joint = app.world.spawn();
     app.world.add_component(
         joint,
@@ -116,9 +116,9 @@ fn joint_count(app: &App) -> usize {
 #[test]
 fn a_despawned_joint_leaves_the_simulation_and_the_one_beside_it_stays() {
     let mut app = ticking_app();
-    let body_a = spawn_body(&mut app, Vec3::ZERO);
-    let body_b = spawn_body(&mut app, Vec3::new(2.0, 0.0, 0.0));
-    let body_c = spawn_body(&mut app, Vec3::new(4.0, 0.0, 0.0));
+    let body_a = spawn_body(&mut app, Vector3::ZERO);
+    let body_b = spawn_body(&mut app, Vector3::new(2.0, 0.0, 0.0));
+    let body_c = spawn_body(&mut app, Vector3::new(4.0, 0.0, 0.0));
     let despawned = spawn_fixed_joint(&mut app, body_a, body_b);
     let kept = spawn_fixed_joint(&mut app, body_b, body_c);
     app.update();
@@ -138,8 +138,8 @@ fn a_despawned_joint_leaves_the_simulation_and_the_one_beside_it_stays() {
 #[test]
 fn an_entity_that_loses_its_joint_component_leaves_the_simulation() {
     let mut app = ticking_app();
-    let body_a = spawn_body(&mut app, Vec3::ZERO);
-    let body_b = spawn_body(&mut app, Vec3::new(2.0, 0.0, 0.0));
+    let body_a = spawn_body(&mut app, Vector3::ZERO);
+    let body_b = spawn_body(&mut app, Vector3::new(2.0, 0.0, 0.0));
     let joint = spawn_fixed_joint(&mut app, body_a, body_b);
     app.update();
     app.update();
@@ -158,22 +158,23 @@ fn a_disabled_character_controller_reports_no_motion_or_contact() {
     let floor = app.world.spawn();
     app.world
         .add_component(floor, Rigidbody3D::default().with_body_type(BodyType::Static));
-    app.world.add_component(floor, box_collider(Vec3::new(10.0, 1.0, 10.0)));
     app.world
-        .add_component(floor, make_transform(Vec3::new(0.0, -1.0, 0.0)));
+        .add_component(floor, box_collider(Vector3::new(10.0, 1.0, 10.0)));
     app.world
-        .add_component(floor, make_global_transform(Vec3::new(0.0, -1.0, 0.0)));
+        .add_component(floor, make_transform(Vector3::new(0.0, -1.0, 0.0)));
+    app.world
+        .add_component(floor, make_global_transform(Vector3::new(0.0, -1.0, 0.0)));
     let character = app.world.spawn();
     app.world.add_component(character, CharacterController3D::default());
     app.world
-        .add_component(character, make_transform(Vec3::new(0.0, 0.8, 0.0)));
+        .add_component(character, make_transform(Vector3::new(0.0, 0.8, 0.0)));
     app.world
-        .add_component(character, make_global_transform(Vec3::new(0.0, 0.8, 0.0)));
+        .add_component(character, make_global_transform(Vector3::new(0.0, 0.8, 0.0)));
     app.update();
 
     app.world
         .resource_mut::<CharacterMotionBuffer3D>()
-        .move_by(character, Vec3::new(0.5, 0.0, 0.0));
+        .move_by(character, Vector3::new(0.5, 0.0, 0.0));
     app.update();
     {
         let controller = app.world.get_component::<CharacterController3D>(character).unwrap();
@@ -185,8 +186,8 @@ fn a_disabled_character_controller_reports_no_motion_or_contact() {
         .set_component_enabled::<CharacterController3D>(character, false);
     app.update();
     let controller = app.world.get_component::<CharacterController3D>(character).unwrap();
-    assert_eq!(controller.velocity, Vec3::ZERO);
+    assert_eq!(controller.velocity, Vector3::ZERO);
     assert!(!controller.is_grounded);
-    assert_eq!(controller.ground_normal, Vec3::ZERO);
+    assert_eq!(controller.ground_normal, Vector3::ZERO);
     assert_eq!(controller.ground_entity, None);
 }

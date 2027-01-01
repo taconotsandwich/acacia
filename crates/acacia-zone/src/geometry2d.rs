@@ -1,3 +1,5 @@
+use acacia_core::Vector2;
+use acacia_core::engine::{ToGlam, ToScript, glam_slice};
 use std::sync::Arc;
 
 use glam::Vec2;
@@ -14,7 +16,7 @@ pub enum ZoneShape2D {
     #[default]
     Global,
     Rect {
-        size: Vec2,
+        size: Vector2,
     },
     Circle {
         radius: f32,
@@ -24,7 +26,7 @@ pub enum ZoneShape2D {
         half_height: f32,
     },
     Polygon {
-        points: Vec<Vec2>,
+        points: Vec<Vector2>,
     },
 }
 
@@ -43,7 +45,8 @@ impl ZoneShape2D {
                 check_non_negative_scalar(*half_height, "ZoneShape2D", "half_height")
             }
             Self::Polygon { points } => {
-                validate_polygon_points(points, |msg| invalid_shape("ZoneShape2D", "points", msg)).map(|_| ())
+                validate_polygon_points(glam_slice(points), |msg| invalid_shape("ZoneShape2D", "points", msg))
+                    .map(|_| ())
             }
         }
     }
@@ -126,7 +129,7 @@ impl ZoneGeometry2D {
                         "rect requires non-zero x and y scale axes",
                     ));
                 }
-                let half = (*size * scale.abs()) * 0.5;
+                let half = (size.to_glam() * scale.abs()) * 0.5;
                 if !half.is_finite() || half.x <= 0.0 || half.y <= 0.0 {
                     return Err(invalid_transform(
                         "ZoneGeometry2D",
@@ -199,7 +202,7 @@ impl ZoneGeometry2D {
                         "polygon requires non-zero x and y scale axes",
                     ));
                 }
-                let mut scaled: Vec<Vec2> = points.iter().map(|p| *p * scale).collect();
+                let mut scaled: Vec<Vec2> = points.iter().map(|p| p.to_glam() * scale).collect();
                 let area = validate_polygon_points(&scaled, |msg| invalid_transform("ZoneGeometry2D", "scale", msg))?;
                 if area < 0.0 {
                     scaled.reverse();
@@ -410,7 +413,7 @@ impl PlacedZone2D {
                 half_extents,
             } => ZoneGeometry2D::prepare(
                 &ZoneShape2D::Rect {
-                    size: Vec2::from_array(*half_extents) * 2.0,
+                    size: (Vec2::from_array(*half_extents) * 2.0).to_script(),
                 },
                 Vec2::from_array(*translation),
                 *rotation,
@@ -442,7 +445,7 @@ impl PlacedZone2D {
                 points,
             } => ZoneGeometry2D::prepare(
                 &ZoneShape2D::Polygon {
-                    points: points.iter().copied().map(Vec2::from_array).collect(),
+                    points: points.iter().copied().map(Vector2::from_array).collect(),
                 },
                 Vec2::from_array(*translation),
                 *rotation,

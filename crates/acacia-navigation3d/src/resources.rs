@@ -2,22 +2,22 @@
 //! agent type, agent type definitions, and the area costs copied from the
 //! shared [`NavAreaCosts`].
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::sync::Arc;
 
-use acacia_core::{Entity, JobHandle, WorkerPool};
+use acacia_core::{Entity, JobHandle, Vector3, WorkerPool};
 use acacia_ecs::Resource;
 use glam::Vec3;
 use hashbrown::{HashMap, HashSet};
 
-use crate::NavPath3D;
 use crate::bake::carve::carve_nav_mesh;
 use crate::bake::{BakeError3D, NavMeshBakeSettings3D, NavMeshBuilder3D, collect_world_into_builder, scene_builder};
 use crate::nav_mesh::NavMesh3D;
 use crate::obstacle::ObstacleVolume;
-use crate::pathfind;
 use crate::query::{NavMeshHit3D, NavMeshQuery3D};
 use crate::settings::NavigationSettings3D;
 use crate::tiled::{mesh::TiledNavMesh, query::TiledNavMeshQuery};
+use crate::{NavPath3D, pathfind};
 use acacia_ecs::World;
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
 use acacia_navigation::area::{MAX_AREAS, NavAreaId};
@@ -366,13 +366,13 @@ impl NavigationWorld3D {
     /// is registered for the requested agent type, the query is routed
     /// through [`TiledNavMeshQuery`]; otherwise the single-mesh
     /// [`NavMeshQuery3D`] is used.
-    pub fn find_path(&self, start: Vec3, goal: Vec3, agent_type_id: NavAgentTypeId) -> NavPath3D {
+    pub fn find_path(&self, start: Vector3, goal: Vector3, agent_type_id: NavAgentTypeId) -> NavPath3D {
         if let Some(tiled) = self.tiled_nav_meshes.get(&agent_type_id) {
             let query = TiledNavMeshQuery::new(tiled.clone());
             return query.find_path(start, goal);
         }
         match self.query(agent_type_id) {
-            Some(query) => query.find_path(start, goal),
+            Some(query) => query.find_path(start.to_glam(), goal.to_glam()),
             None => NavPath3D::empty(),
         }
     }
@@ -382,7 +382,7 @@ impl NavigationWorld3D {
     /// otherwise a copy of the single mesh `Arc` and its area costs. The
     /// handle resolves at once to an empty path when neither is loaded, and
     /// to the path found here when no worker thread can start.
-    pub fn find_path_async(&self, start: Vec3, goal: Vec3, agent_type_id: NavAgentTypeId) -> PathHandle3D {
+    pub fn find_path_async(&self, start: Vector3, goal: Vector3, agent_type_id: NavAgentTypeId) -> PathHandle3D {
         let job = if let Some(tiled) = self.tiled_nav_meshes.get(&agent_type_id) {
             let query = TiledNavMeshQuery::new(tiled.clone());
             self.path_workers.spawn(move || query.find_path(start, goal))
@@ -390,7 +390,7 @@ impl NavigationWorld3D {
             let nav_mesh = query.nav_mesh().clone();
             let area_costs = query.area_costs_snapshot();
             self.path_workers
-                .spawn(move || compute_path(&nav_mesh, &area_costs, start, goal))
+                .spawn(move || compute_path(&nav_mesh, &area_costs, start.to_glam(), goal.to_glam()))
         } else {
             return PathHandle3D::ready(NavPath3D::empty());
         };
@@ -401,20 +401,25 @@ impl NavigationWorld3D {
     }
 
     /// Find the nearest point on the navmesh to `pos` for the given agent type.
-    pub fn sample_position(&self, pos: Vec3, max_distance: f32, agent_type_id: NavAgentTypeId) -> Option<NavMeshHit3D> {
+    pub fn sample_position(
+        &self,
+        pos: Vector3,
+        max_distance: f32,
+        agent_type_id: NavAgentTypeId,
+    ) -> Option<NavMeshHit3D> {
         self.query(agent_type_id)
-            .and_then(|q| q.sample_position(pos, max_distance))
+            .and_then(|q| q.sample_position(pos.to_glam(), max_distance))
     }
 
     /// Trace a segment from `start` to `end` over the navmesh for the given
     /// agent type. Returns where the segment leaves the navmesh, or `None`
     /// when it stays on the navmesh up to `end` or no navmesh is loaded. The
     /// hit names no polygon: its `polygon_index` is `u32::MAX`.
-    pub fn raycast(&self, start: Vec3, end: Vec3, agent_type_id: NavAgentTypeId) -> Option<NavMeshHit3D> {
-        let result = self.query(agent_type_id)?.raycast(start, end);
+    pub fn raycast(&self, start: Vector3, end: Vector3, agent_type_id: NavAgentTypeId) -> Option<NavMeshHit3D> {
+        let result = self.query(agent_type_id)?.raycast(start.to_glam(), end.to_glam());
         (!result.hit).then(|| NavMeshHit3D {
-            position: result.position,
-            normal: result.normal,
+            position: result.position.to_script(),
+            normal: result.normal.to_script(),
             distance: result.distance,
             polygon_index: u32::MAX,
             area: NavAreaId::default(),
@@ -422,9 +427,9 @@ impl NavigationWorld3D {
     }
 
     /// Whether `goal` is reachable from `start` for the given agent type.
-    pub fn is_reachable(&self, start: Vec3, goal: Vec3, agent_type_id: NavAgentTypeId) -> bool {
+    pub fn is_reachable(&self, start: Vector3, goal: Vector3, agent_type_id: NavAgentTypeId) -> bool {
         match self.query(agent_type_id) {
-            Some(query) => query.is_reachable(start, goal),
+            Some(query) => query.is_reachable(start.to_glam(), goal.to_glam()),
             None => false,
         }
     }

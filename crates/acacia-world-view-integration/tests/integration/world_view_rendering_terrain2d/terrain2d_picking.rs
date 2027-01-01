@@ -1,5 +1,5 @@
-use acacia_core::AssetId;
-use acacia_core::Rect;
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Rect, Vector2};
 use acacia_editor_test_support::rendering2d_fixtures::loaded_atlas_2d;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::terrain2d_picking::loaded;
@@ -17,7 +17,7 @@ fn set_linear(terrain: &mut Terrain2D, positions: &[Vec2], closed: bool) {
     let points = positions
         .iter()
         .map(|&position| SplinePoint2D {
-            position,
+            position: position.to_script(),
             ..SplinePoint2D::default()
         })
         .collect();
@@ -42,9 +42,9 @@ fn clicking_inside_a_terrain2d_fill_selects_its_node() {
     // A right triangle, whose bounds hold points its fill does not.
     set_linear(&mut terrain, &[Vec2::ZERO, Vec2::X, Vec2::Y], true);
     let transform = acacia_ecs::Transform2D::identity()
-        .with_local_position(Vec2::new(0.5, 0.0))
+        .with_local_position(Vector2::new(0.5, 0.0))
         .with_local_rotation(0.0)
-        .with_local_scale(Vec2::splat(2.0))
+        .with_local_scale(Vector2::splat(2.0))
         .to_world();
     spawn_terrain_node(&mut r, "terrain", transform, terrain);
     r.configure_editor_camera_2d();
@@ -62,7 +62,7 @@ fn clicking_an_open_terrain2d_edge_selects_it() {
     // 0.5 units tall, centred on the line.
     let edge = acacia_render2d::engine::sprite_from_atlas(
         loaded_atlas_2d(),
-        Rect::from_min_max(Vec2::ZERO, Vec2::new(100.0, 50.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::new(100.0, 50.0)),
         Vec2::splat(0.5),
         100.0,
     );
@@ -79,9 +79,9 @@ fn clicking_an_open_terrain2d_edge_selects_it() {
     )));
     set_linear(&mut terrain, &[Vec2::new(-1.0, 0.0), Vec2::new(1.0, 0.0)], false);
     let transform = acacia_ecs::Transform2D::identity()
-        .with_local_position(Vec2::ZERO)
+        .with_local_position(Vector2::ZERO)
         .with_local_rotation(0.0)
-        .with_local_scale(Vec2::ONE)
+        .with_local_scale(Vector2::ONE)
         .to_world();
     spawn_terrain_node(&mut r, "ground", transform, terrain);
     r.configure_editor_camera_2d();

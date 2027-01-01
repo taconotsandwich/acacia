@@ -7,11 +7,11 @@
 //! for frame-based playback.
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::Color;
+use acacia_core::engine::ToGlam;
+use acacia_core::{Color, Vector2};
 use acacia_ecs::Component;
 use acacia_loader::Handle;
 use acacia_render::material::MaterialInstance;
-use glam::Vec2;
 
 use crate::sprite_asset::Sprite;
 use crate::sprite_mask::SpriteMaskInteraction;
@@ -139,9 +139,9 @@ pub enum PivotMode {
     /// Use the pivot baked into the `Sprite` asset (default).
     #[default]
     Asset,
-    /// Override the asset's pivot with a runtime value. `Vec2` is normalized
+    /// Override the asset's pivot with a runtime value. `Vector2` is normalized
     /// to `[0, 1]` over the sprite's rect, where `(0.5, 0.5)` is centered.
-    Override(Vec2),
+    Override(Vector2),
 }
 
 /// Per-entity sprite renderer.
@@ -175,7 +175,7 @@ pub struct SpriteRenderer {
     pub(crate) sprite: Handle<Sprite>,
     /// Normalized pivot override in `[0, 1]` over the rect, used only when
     /// `flags.get(FLAG_USE_ASSET_PIVOT)` is false.
-    pub(crate) pivot: Vec2,
+    pub(crate) pivot: Vector2,
     /// sRGB tint multiplier. [`Color::WHITE`] = no tint.
     pub(crate) color: Color,
     /// sRGB fill colour; alpha is the fill amount. [`Color::CLEAR`] = no fill.
@@ -186,7 +186,7 @@ pub struct SpriteRenderer {
     pub(crate) draw_mode: SpriteDrawMode,
     /// Target world-unit dimensions used by [`SpriteDrawMode::Sliced`] and
     /// [`SpriteDrawMode::Tiled`]. Stored and round-tripped in `Simple` mode.
-    pub(crate) size: Vec2,
+    pub(crate) size: Vector2,
     pub(crate) filter_mode: SpriteFilterMode,
     pub(crate) mask_interaction: SpriteMaskInteraction,
     pub(crate) material: Option<Handle<MaterialInstance>>,
@@ -200,14 +200,14 @@ impl SpriteRenderer {
     pub fn new(sprite: Handle<Sprite>) -> Self {
         Self {
             sprite,
-            pivot: Vec2::splat(0.5),
+            pivot: Vector2::splat(0.5),
             color: Color::WHITE,
             fill: Color::CLEAR,
             sort_layer: SortLayer::new(0),
             sort_order: SortOrder::new(0),
             flags: SpriteRendererFlags::DEFAULT,
             draw_mode: SpriteDrawMode::Simple,
-            size: Vec2::ONE,
+            size: Vector2::ONE,
             filter_mode: SpriteFilterMode::Atlas,
             mask_interaction: SpriteMaskInteraction::None,
             material: None,
@@ -349,17 +349,17 @@ impl SpriteRenderer {
     }
 
     #[inline]
-    pub const fn size(&self) -> Vec2 {
+    pub const fn size(&self) -> Vector2 {
         self.size
     }
 
-    pub fn set_size(&mut self, size: Vec2) -> Result<(), SpriteRendererError> {
-        let valid = crate::engine::check_set_size(self, size)?;
+    pub fn set_size(&mut self, size: Vector2) -> Result<(), SpriteRendererError> {
+        let valid = crate::engine::check_set_size(self, size.to_glam())?;
         crate::engine::apply_set_size(self, valid);
         Ok(())
     }
 
-    pub fn with_size(mut self, size: Vec2) -> Result<Self, SpriteRendererError> {
+    pub fn with_size(mut self, size: Vector2) -> Result<Self, SpriteRendererError> {
         self.set_size(size)?;
         Ok(self)
     }

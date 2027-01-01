@@ -2,7 +2,7 @@
 //! `Phase::EarlyUpdate` schedule, driven by `EditorSurfaces::ui_designer`.
 
 use acacia_app::{App, FrameDemand, SortLayer, SortOrder};
-use acacia_core::{AssetId, Entity, Resource};
+use acacia_core::{AssetId, Entity, Resource, Vector2};
 use acacia_ecs::{Phase, World};
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_ui::managed_windows::{SHELL_WORLD_HOOKS, ShellWorldHook, WINDOW_FRONTENDS, WindowDocumentLoadError};
@@ -194,7 +194,7 @@ fn sync_designer_canvas(world: &mut World) {
         if mount.reference_resolution != request.reference_resolution
             && let Some(mut ui_canvas) = world.get_component_mut::<UICanvas>(canvas)
         {
-            ui_canvas.set_reference_resolution(request.reference_resolution);
+            ui_canvas.set_reference_resolution(Vector2::from_array(request.reference_resolution));
             mount.reference_resolution = request.reference_resolution;
             dirty = true;
         }
@@ -287,7 +287,7 @@ fn present_preview_document(
         let mut component = world.get_component_mut::<UICanvas>(canvas).unwrap();
         let switched = component.document_id().id() != asset;
         component.set_document_id(handle.clone());
-        component.set_reference_resolution(reference_resolution);
+        component.set_reference_resolution(Vector2::from_array(reference_resolution));
         let loaded_doc = handle.get().expect("the handle was loaded above");
         let replaced = world
             .resource_scope::<UIDocumentStore, _>(|world, mut store| match store.get_mut(canvas) {
@@ -311,11 +311,11 @@ fn present_preview_document(
             .with_target_window(acacia_window::PRIMARY_WINDOW_ID)
             .with_sort_layer(SortLayer::new(1))
             .with_sort_order(SortOrder::new(0))
-            .with_reference_resolution(reference_resolution)
+            .with_reference_resolution(Vector2::from_array(reference_resolution))
             .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)
             .with_pixels_per_unit(100.0)
-            .with_world_size([1.0, 1.0])
+            .with_world_size(Vector2::new(1.0, 1.0))
             .with_depth_test(false)
             .with_face_camera(false),
     );

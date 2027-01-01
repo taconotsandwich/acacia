@@ -1,14 +1,7 @@
 //! Scalar helpers for game code, the twin of C# `AcaciaMath`. Every angle is in
 //! radians.
-//!
-//! What `glam::FloatExt` or `f32` already give with the same meaning has no
-//! copy here: `FloatExt::lerp` is the unclamped lerp, `FloatExt::move_towards`
-//! steps a value toward another, `f32::rem_euclid` repeats a value and
-//! `f32::to_radians` converts degrees.
 
 use core::f32::consts::{PI, TAU};
-
-use glam::FloatExt;
 
 /// The smallest difference [`approximately`] tells apart near zero: eight
 /// times the smallest subnormal `f32`, as C# `float.Epsilon * 8`.
@@ -17,6 +10,11 @@ const APPROXIMATELY_FLOOR: f32 = f32::from_bits(8);
 /// Interpolates from `a` to `b`, with `t` clamped to `[0, 1]`.
 pub fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t.clamp(0.0, 1.0)
+}
+
+/// Interpolates from `a` to `b`, and past either for a `t` outside `[0, 1]`.
+pub fn lerp_unclamped(a: f32, b: f32, t: f32) -> f32 {
+    a + (b - a) * t
 }
 
 /// How far `value` lies from `a` towards `b`, clamped to `[0, 1]`; `0` when
@@ -69,10 +67,19 @@ pub fn smooth_damp(
     result
 }
 
+/// Moves `current` toward `target` by at most `max_delta`, without passing it.
+pub fn move_towards(current: f32, target: f32, max_delta: f32) -> f32 {
+    if (target - current).abs() <= max_delta {
+        target
+    } else {
+        current + max_delta.copysign(target - current)
+    }
+}
+
 /// Moves the angle `current` toward `target` by at most `max_delta`, the short
 /// way round.
 pub fn move_towards_angle(current: f32, target: f32, max_delta: f32) -> f32 {
-    current.move_towards(current + delta_angle(current, target), max_delta)
+    move_towards(current, current + delta_angle(current, target), max_delta)
 }
 
 /// The shortest signed turn from `current` to `target`, within `(-PI, PI]`.
@@ -99,9 +106,8 @@ pub fn approximately(a: f32, b: f32) -> bool {
     (b - a).abs() < (1e-6 * a.abs().max(b.abs())).max(APPROXIMATELY_FLOOR)
 }
 
-/// `t` wrapped into `[0, length)` the way C# `AcaciaMath.Repeat` wraps it;
-/// `f32::rem_euclid` needs `std`.
-fn repeat(t: f32, length: f32) -> f32 {
+/// `t` wrapped into `[0, length)`.
+pub fn repeat(t: f32, length: f32) -> f32 {
     t - libm::floorf(t / length) * length
 }
 

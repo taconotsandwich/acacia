@@ -25,7 +25,7 @@ fn set_transform_3d_batch_deferred_reads_through_and_flushes() {
         scope.with_mut(|world| {
             assert_eq!(
                 world.get_component::<Transform3D>(e).unwrap().local_position(),
-                Vec3::ZERO,
+                Vector3::ZERO,
                 "deferred batch write must not touch the live world before flush"
             );
         });
@@ -37,8 +37,8 @@ fn set_transform_3d_batch_deferred_reads_through_and_flushes() {
     crate::script_commands::flush_core_commands(&mut world);
 
     let live = world.get_component::<Transform3D>(e).unwrap();
-    assert_eq!(live.local_position(), Vec3::new(8.0, 9.0, 10.0));
-    assert_eq!(live.local_scale(), Vec3::new(3.0, 4.0, 5.0));
+    assert_eq!(live.local_position(), Vector3::new(8.0, 9.0, 10.0));
+    assert_eq!(live.local_scale(), Vector3::new(3.0, 4.0, 5.0));
 }
 
 #[test]
@@ -50,9 +50,9 @@ fn get_global_transform_3d_batch_reports_partial_statuses() {
     world.add_component(
         e,
         Transform3D::identity()
-            .with_local_position(Vec3::new(11.0, 12.0, 13.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::new(2.0, 2.0, 2.0)),
+            .with_local_position(Vector3::new(11.0, 12.0, 13.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::new(2.0, 2.0, 2.0)),
     );
     world.add_component(e, WorldTransform3D::identity());
     world.propagate_transforms_3d();
@@ -121,7 +121,7 @@ fn set_position_3d_batch_deferred_reads_through_and_flushes() {
         scope.with_mut(|world| {
             assert_eq!(
                 world.get_component::<Transform3D>(e).unwrap().local_position(),
-                Vec3::ZERO,
+                Vector3::ZERO,
                 "deferred batch write must not touch the live world before flush"
             );
         });
@@ -133,10 +133,10 @@ fn set_position_3d_batch_deferred_reads_through_and_flushes() {
     crate::script_commands::flush_core_commands(&mut world);
 
     let live = world.get_component::<Transform3D>(e).unwrap();
-    assert_eq!(live.local_position(), Vec3::new(14.0, 15.0, 16.0));
+    assert_eq!(live.local_position(), Vector3::new(14.0, 15.0, 16.0));
     assert_eq!(
         live.local_scale(),
-        Vec3::new(2.0, 3.0, 4.0),
+        Vector3::new(2.0, 3.0, 4.0),
         "position-only batch writes must preserve other fields"
     );
 }
@@ -185,9 +185,9 @@ fn get_global_position_and_rotation_3d_batches_report_partial_statuses() {
     world.add_component(
         e,
         Transform3D::identity()
-            .with_local_position(Vec3::new(21.0, 22.0, 23.0))
-            .with_local_rotation(Quat::from_rotation_y(0.75))
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(21.0, 22.0, 23.0))
+            .with_local_rotation(Quaternion::create_from_axis_angle(Vector3::UNIT_Y, 0.75))
+            .with_local_scale(Vector3::ONE),
     );
     world.add_component(e, WorldTransform3D::identity());
     world.propagate_transforms_3d();
@@ -240,7 +240,7 @@ fn get_global_position_and_rotation_3d_batches_report_partial_statuses() {
                 z: 23.0
             }
         );
-        assert_eq!(Quat::from(rotations[0]), Quat::from_rotation_y(0.75));
+        assert_eq!(Quaternion::from(rotations[0]), Quaternion::create_from_axis_angle(Vector3::UNIT_Y, 0.75));
         assert!(
             positions[1].x.is_nan() && rotations[1].x.is_nan(),
             "failed items must leave outputs unchanged"

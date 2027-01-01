@@ -56,9 +56,9 @@ fn a_right_aligned_field_ends_its_line_on_its_right_edge() {
     let state = canvas(&world, entity);
     let caret = text_input_caret_rect(&world, &state, field).expect("a laid out field has a caret");
     assert!(
-        (caret.x - 200.0).abs() < 1e-3,
+        (caret.x() - 200.0).abs() < 1e-3,
         "the caret after the value stands on the right edge, at {}",
-        caret.x
+        caret.x()
     );
 }
 
@@ -97,12 +97,7 @@ fn focus_after(world: &mut World, entity: Entity, field: Entity, before: &str) {
     });
 }
 
-const CONTENT: acacia_core::Rect = acacia_core::Rect {
-    x: 0.0,
-    y: 0.0,
-    width: 200.0,
-    height: 60.0,
-};
+const CONTENT: acacia_core::Rect = acacia_core::Rect::new(0.0, 0.0, 200.0, 60.0);
 
 /// A focused textarea holding more lines than its box shows scrolls down just
 /// far enough that the caret's line ends on the box's bottom edge, and not at
@@ -121,7 +116,7 @@ fn a_focused_textarea_scrolls_down_to_the_line_its_caret_is_on() {
     );
     let caret = text_input_caret_rect(&world, &state, field).expect("a laid out field has a caret");
     assert_eq!(
-        caret.y + caret.height,
+        caret.y() + caret.height(),
         60.0,
         "the caret's line ends on the box's bottom"
     );
@@ -169,15 +164,15 @@ fn a_single_line_field_scrolls_across_only() {
         UIWorldViews::new(&world).tree(&state),
         &state,
         field,
-        &acacia_core::Rect { height: 4.0, ..CONTENT },
+        &acacia_core::engine::rect(CONTENT.x(), CONTENT.y(), CONTENT.width(), 4.0),
     );
     assert!(across > 0.0, "the line is wider than the box");
     assert_eq!(down, 0.0);
     let caret = text_input_caret_rect(&world, &state, field).expect("a laid out field has a caret");
     assert!(
-        (caret.x + caret.width - 200.0).abs() < 1e-3,
+        (caret.x() + caret.width() - 200.0).abs() < 1e-3,
         "the caret ends on the right edge, at {}",
-        caret.x + caret.width
+        caret.x() + caret.width()
     );
 }
 
@@ -204,19 +199,11 @@ fn a_field_clips_its_text_to_its_content_box() {
         let border = state.layout_rect(&world, idx).expect("laid out");
         field_clip_rect(view, &state.layout_tree, idx, node, border)
     };
-    assert_eq!(
-        clip("#area"),
-        Some(acacia_core::Rect {
-            x: 17.0,
-            y: 17.0,
-            width: 100.0,
-            height: 40.0
-        })
-    );
+    assert_eq!(clip("#area"), Some(acacia_core::Rect::new(17.0, 17.0, 100.0, 40.0)));
     let line = clip("#line").expect("a text field clips its text");
-    assert_eq!((line.x, line.width), (12.0, 100.0), "across, the content box");
-    assert_eq!(line.y, 102.0 + (10.0f32 - 24.0) * 0.5, "the centred line's top");
-    assert_eq!(line.height, 24.0, "the line, taller than the box");
+    assert_eq!((line.x(), line.width()), (12.0, 100.0), "across, the content box");
+    assert_eq!(line.y(), 102.0 + (10.0f32 - 24.0) * 0.5, "the centred line's top");
+    assert_eq!(line.height(), 24.0, "the line, taller than the box");
     assert_eq!(clip("#plain"), None);
 }
 
@@ -232,12 +219,7 @@ fn a_field_draws_its_selection_inside_its_clip_and_its_caret_whole() {
     let view = views.tree(&state);
     let shaped = view.shaped_text(field).expect("field is shaped");
     let layout = crate::systems::controls::field_scroll::scrolled(&CONTENT, [0.0, 60.0]);
-    let clip = acacia_core::Rect {
-        x: 2.0,
-        y: 0.0,
-        width: 4.0,
-        height: 50.0,
-    };
+    let clip = acacia_core::Rect::new(2.0, 0.0, 4.0, 50.0);
     let paint = |selection: std::ops::Range<usize>, caret_shown: bool, clip: Option<acacia_core::Rect>| {
         let mut geo = crate::geometry_cache::NodeGeometry::default();
         let input = crate::systems::controls::TextInputPaintState {

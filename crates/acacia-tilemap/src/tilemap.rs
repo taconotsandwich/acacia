@@ -14,10 +14,11 @@
 //! `Handle<Sprite>` alongside the data fields.
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{Color, Entity, RectInt};
+use acacia_core::engine::{ToGlam, ToScript, glam_slice};
+use acacia_core::{Color, Entity, RectInt, Vector2, Vector2Int};
 use acacia_ecs::Component;
 use acacia_loader::Handle;
-use glam::{IVec2, Vec2};
+use glam::IVec2;
 
 use crate::auto_tile::{check_grown_bounds_2d, map_bounds_error_2d, solve_auto_tiles_2d};
 use crate::tile_data::{TileCell2D, TileData2D, TileDataLenMismatch, TilemapBoundsError2D};
@@ -273,8 +274,8 @@ impl Tilemap2D {
     /// next `PreRender` on, or later while the node asset still loads. A
     /// cell keeps its instance while its tile and flips stay the same, and
     /// a destroyed instance is not spawned again until the tile changes.
-    pub fn instance_at(&self, cell: IVec2) -> Option<Entity> {
-        self.scene_tiles.instance_at(cell)
+    pub fn instance_at(&self, cell: Vector2Int) -> Option<Entity> {
+        self.scene_tiles.instance_at(cell.to_glam())
     }
 
     pub(crate) fn scene_tiles(&self) -> &SceneTileInstances<IVec2> {
@@ -373,7 +374,7 @@ impl Tilemap2D {
     /// cells receive tint `0`. On error, zero cells or bounds change.
     pub fn set_auto_tile(
         &mut self,
-        cell: IVec2,
+        cell: Vector2Int,
         set: u32,
         terrain: u32,
         tileset: &Tileset2D,
@@ -391,7 +392,7 @@ impl Tilemap2D {
     /// any cell in the batch), zero cells or bounds change.
     pub fn set_auto_tiles(
         &mut self,
-        cells: &[IVec2],
+        cells: &[Vector2Int],
         set: u32,
         terrain: u32,
         tileset: &Tileset2D,
@@ -402,16 +403,16 @@ impl Tilemap2D {
             self.auto_tile_seed,
             set,
             Some(terrain),
-            cells,
-            |c| self.get_tile(c),
+            glam_slice(cells),
+            |c| self.get_tile(c.to_script()),
         )?;
-        let grown = check_grown_bounds_2d(self.cell_bounds(), cells)?;
+        let grown = check_grown_bounds_2d(self.cell_bounds(), glam_slice(cells))?;
         if writes.is_empty() {
             return Ok(());
         }
         self.resize_bounds(grown).map_err(map_bounds_error_2d)?;
         for (cell, tile) in writes {
-            self.set_tile(cell, tile).map_err(map_bounds_error_2d)?;
+            self.set_tile(cell.to_script(), tile).map_err(map_bounds_error_2d)?;
         }
         Ok(())
     }
@@ -421,7 +422,7 @@ impl Tilemap2D {
     ///
     /// If `cell` is empty or holds a tile from another set (or no set), it is
     /// left untouched and `Ok(())` is returned.
-    pub fn erase_auto_tile(&mut self, cell: IVec2, set: u32, tileset: &Tileset2D) -> Result<(), AutoTileError> {
+    pub fn erase_auto_tile(&mut self, cell: Vector2Int, set: u32, tileset: &Tileset2D) -> Result<(), AutoTileError> {
         self.erase_auto_tiles(&[cell], set, tileset)
     }
 
@@ -431,12 +432,23 @@ impl Tilemap2D {
     /// Cells that are empty or hold tiles from another set (or no set) are
     /// left untouched and are not an error. Duplicates count once and input
     /// order has no effect.
-    pub fn erase_auto_tiles(&mut self, cells: &[IVec2], set: u32, tileset: &Tileset2D) -> Result<(), AutoTileError> {
-        let writes = solve_auto_tiles_2d(self.grid_kind(), tileset, self.auto_tile_seed, set, None, cells, |c| {
-            self.get_tile(c)
-        })?;
+    pub fn erase_auto_tiles(
+        &mut self,
+        cells: &[Vector2Int],
+        set: u32,
+        tileset: &Tileset2D,
+    ) -> Result<(), AutoTileError> {
+        let writes = solve_auto_tiles_2d(
+            self.grid_kind(),
+            tileset,
+            self.auto_tile_seed,
+            set,
+            None,
+            glam_slice(cells),
+            |c| self.get_tile(c.to_script()),
+        )?;
         for (cell, tile) in writes {
-            self.set_tile(cell, tile).map_err(map_bounds_error_2d)?;
+            self.set_tile(cell.to_script(), tile).map_err(map_bounds_error_2d)?;
         }
         Ok(())
     }
@@ -450,8 +462,10 @@ impl Tilemap2D {
     /// tilemaps put cell `(0, 0)`'s min corner at the origin, every other
     /// projection its centre. Pure math: any cell maps, inside the bounds or
     /// not.
-    pub fn tile_to_local(&self, cell: IVec2, tileset: &Tileset2D, pixels_per_unit: f32) -> Vec2 {
-        self.grid(tileset.tile_size(), pixels_per_unit).center(cell)
+    pub fn tile_to_local(&self, cell: Vector2Int, tileset: &Tileset2D, pixels_per_unit: f32) -> Vector2 {
+        self.grid(tileset.tile_size, pixels_per_unit)
+            .center(cell.to_glam())
+            .to_script()
     }
 
     /// The cell holding the tilemap-local point `local`, with `tileset` and
@@ -460,17 +474,19 @@ impl Tilemap2D {
     /// and isometric diamonds resolve a point on an edge half away from
     /// zero; staggered and hexagonal cells take the cell whose outline holds
     /// the point. Pure math: the cell may lie outside the bounds.
-    pub fn local_to_tile(&self, local: Vec2, tileset: &Tileset2D, pixels_per_unit: f32) -> IVec2 {
-        self.grid(tileset.tile_size(), pixels_per_unit).cell_at(local)
+    pub fn local_to_tile(&self, local: Vector2, tileset: &Tileset2D, pixels_per_unit: f32) -> Vector2Int {
+        self.grid(tileset.tile_size, pixels_per_unit)
+            .cell_at(local.to_glam())
+            .to_script()
     }
 
     /// The cells around `cell`: first the ones sharing an edge with it, then
     /// the ones sharing only a corner, each group counter-clockwise from the
     /// +X direction. Orthogonal, isometric and staggered cells have four of
     /// each; hexagons have six edge neighbours and no others.
-    pub fn neighbors(&self, cell: IVec2) -> impl Iterator<Item = IVec2> + use<> {
-        let (cells, count) = self.grid_kind().neighbors(cell);
-        cells.into_iter().take(count)
+    pub fn neighbors(&self, cell: Vector2Int) -> impl Iterator<Item = Vector2Int> + use<> {
+        let (cells, count) = self.grid_kind().neighbors(cell.to_glam());
+        cells.into_iter().take(count).map(ToScript::to_script)
     }
 
     /// The cell shape and arrangement of the projection.
@@ -543,15 +559,16 @@ impl Tilemap2D {
     /// Index of `cell` in [`Self::tiles`], or `None` outside the bounds.
     #[cfg(test)]
     pub(crate) fn linear_index(&self, cell: IVec2) -> Option<usize> {
-        self.cell_bounds().index_of(cell)
+        self.cell_bounds()
+            .index_of(acacia_core::engine::ToScript::to_script(cell))
     }
 
     /// Tile at `cell`. Cells outside the bounds read as an empty cell.
-    pub fn get_tile(&self, cell: IVec2) -> TileCell2D {
+    pub fn get_tile(&self, cell: Vector2Int) -> TileCell2D {
         self.cells.get_tile(cell)
     }
 
-    pub fn cell_has_navigation(&self, cell: IVec2, tileset: &Tileset2D) -> bool {
+    pub fn cell_has_navigation(&self, cell: Vector2Int, tileset: &Tileset2D) -> bool {
         self.get_tile(cell)
             .tile_id()
             .is_some_and(|id| self.tile_has_navigation(id, tileset))
@@ -567,7 +584,7 @@ impl Tilemap2D {
     /// Set the tile at `cell`. A tile outside the bounds grows them to hold
     /// it; clearing a cell outside them changes nothing. Fails only when the
     /// grown bounds cannot be held, see [`TilemapBoundsError2D`].
-    pub fn set_tile(&mut self, cell: IVec2, tile: TileCell2D) -> Result<(), TilemapBoundsError2D> {
+    pub fn set_tile(&mut self, cell: Vector2Int, tile: TileCell2D) -> Result<(), TilemapBoundsError2D> {
         #[cfg(any(feature = "render", feature = "physics-2d", feature = "lighting-2d"))]
         let before = self.cell_bounds();
         if !self.cells.set_tile(cell, tile)? {
@@ -579,9 +596,9 @@ impl Tilemap2D {
             return Ok(());
         }
         self.bump_revision();
-        self.scene_tiles.touch(cell);
+        self.scene_tiles.touch(cell.to_glam());
         #[cfg(any(feature = "render", feature = "physics-2d", feature = "lighting-2d"))]
-        let local = (cell - before.min()).as_uvec2();
+        let local = (cell.to_glam() - before.min().to_glam()).as_uvec2();
         #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
         self.collision_dirty
             .mark(TilemapCollisionChunk::from_tile(local.x, local.y), self.revision);

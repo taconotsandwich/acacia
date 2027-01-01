@@ -1,6 +1,7 @@
+use acacia_core::engine::ToScript;
 use std::f32::consts::TAU;
 
-use acacia_core::{Aabb3D, AssetId, Color, NodePose3D, Rect};
+use acacia_core::{AssetId, Color, NodePose3D, Vector3};
 use acacia_editor_host::world_view::{ToolHandleOverlayVisual, geometry::tool_shape_wireframe, view3d::WorldView3d};
 use acacia_editor_protocol::viewport::{
     GizmoDepthMode, GizmoMarkerShape as ProtocolMarkerShape, ToolHandle, ToolHandleKind, ToolShape, ToolView,
@@ -199,12 +200,12 @@ impl ViewportRenderer {
             let mut scoped = scoped.with_depth_mode(depth_mode);
             match *shape {
                 ToolShape::Line { from, to, color, .. } => {
-                    scoped.line(Vec3::from_array(from), Vec3::from_array(to), color_of(color))
+                    scoped.line(Vector3::from_array(from), Vector3::from_array(to), color_of(color))
                 }
                 ToolShape::Triangle { a, b, c, color, .. } => scoped.triangle(
-                    Vec3::from_array(a),
-                    Vec3::from_array(b),
-                    Vec3::from_array(c),
+                    Vector3::from_array(a),
+                    Vector3::from_array(b),
+                    Vector3::from_array(c),
                     color_of(color),
                 ),
                 ToolShape::WireBox {
@@ -214,8 +215,12 @@ impl ViewportRenderer {
                     color,
                     ..
                 } => scoped.wire_box(
-                    NodePose3D::new(Vec3::from_array(center), rotation_or_identity(rotation), Vec3::ONE),
-                    Vec3::from_array(size),
+                    NodePose3D::new(
+                        Vector3::from_array(center),
+                        rotation_or_identity(rotation).to_script(),
+                        Vector3::ONE,
+                    ),
+                    Vector3::from_array(size),
                     color_of(color),
                 ),
                 ToolShape::WireSphere {
@@ -224,7 +229,7 @@ impl ViewportRenderer {
                     radius,
                     color,
                     ..
-                } => scoped.wire_sphere(Vec3::from_array(center), radius, color_of(color)),
+                } => scoped.wire_sphere(Vector3::from_array(center), radius, color_of(color)),
                 ToolShape::WireSphere {
                     center,
                     rotation: Some(rotation),
@@ -233,11 +238,11 @@ impl ViewportRenderer {
                     ..
                 } => {
                     let mut posed = scoped.with_pose(NodePose3D::new(
-                        Vec3::from_array(center),
-                        rotation_or_identity(Some(rotation)),
-                        Vec3::ONE,
+                        Vector3::from_array(center),
+                        rotation_or_identity(Some(rotation)).to_script(),
+                        Vector3::ONE,
                     ));
-                    posed.wire_sphere(Vec3::ZERO, radius, color_of(color));
+                    posed.wire_sphere(Vector3::ZERO, radius, color_of(color));
                 }
                 ToolShape::WireDisc {
                     center,
@@ -246,8 +251,8 @@ impl ViewportRenderer {
                     color,
                     ..
                 } => scoped.circle(
-                    Vec3::from_array(center),
-                    Vec3::from_array(normal),
+                    Vector3::from_array(center),
+                    Vector3::from_array(normal),
                     radius,
                     color_of(color),
                 ),
@@ -269,7 +274,7 @@ impl ViewportRenderer {
                     };
                     for &[a, b, c] in mesh.indices.as_chunks::<3>().0 {
                         if let (Some(a), Some(b), Some(c)) = (corner(a), corner(b), corner(c)) {
-                            scoped.triangle(a, b, c, tint);
+                            scoped.triangle(a.to_script(), b.to_script(), c.to_script(), tint);
                         }
                     }
                 }
@@ -325,7 +330,7 @@ impl ViewportRenderer {
                     ),
                     ToolHandleKind::Bounds2D { min, max, color } => draw_bounds_2d(
                         &mut gizmos,
-                        Rect::from_min_max(Vec2::from_array(min), Vec2::from_array(max)),
+                        acacia_core::engine::rect_between(Vec2::from_array(min), Vec2::from_array(max)),
                         color.map(color_of),
                         &camera,
                         &palette,
@@ -444,7 +449,7 @@ impl ViewportRenderer {
                     ),
                     ToolHandleKind::Bounds3D { min, max, color } => draw_bounds_3d(
                         &mut gizmos,
-                        Aabb3D::new(Vec3::from_array(min), Vec3::from_array(max)),
+                        acacia_core::engine::aabb3d(Vec3::from_array(min), Vec3::from_array(max)),
                         color.map(color_of),
                         &camera,
                         &palette,
@@ -502,7 +507,7 @@ fn line(marks: &mut OverlayMarks, from: Option<[f32; 2]>, to: Option<[f32; 2]>, 
 }
 
 fn color_of(rgba: [f32; 4]) -> Color {
-    Color::new(rgba[0], rgba[1], rgba[2], rgba[3])
+    acacia_core::engine::color(rgba[0], rgba[1], rgba[2], rgba[3])
 }
 
 fn rotation_or_identity(rotation: Option<[f32; 4]>) -> glam::Quat {

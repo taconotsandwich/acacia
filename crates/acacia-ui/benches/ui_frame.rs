@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use acacia_app::{App, FrameExecution};
 use acacia_benchmark_support::{Instructions, criterion_parameterized_cases};
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, Vector2};
 use acacia_ecs::World;
 use acacia_input_core::PointerId;
 use acacia_loader::Handle;
@@ -37,7 +37,6 @@ use acacia_window::{
 };
 use criterion::measurement::Measurement;
 use criterion::{Criterion, criterion_main};
-use glam::Vec2;
 
 const STYLE: &str = "
 :root { --panel: #20242c; --ink: #e8e6e3; --accent: #d9a441; }
@@ -452,7 +451,7 @@ fn list_cases(c: &mut Criterion<Instructions>) {
                         assert_eq!(mounted.row(rows), Some(0.0));
                     } else {
                         let list = document.get_element_by_id("list").expect("the list is mounted");
-                        assert_eq!(list.set_scroll_offset(Vec2::new(0.0, 12_000.0)), Ok(()));
+                        assert_eq!(list.set_scroll_offset(Vector2::new(0.0, 12_000.0)), Ok(()));
                         counted_frame(&mut mounted);
                         assert_eq!(mounted.row(500), Some(0.0));
                     }

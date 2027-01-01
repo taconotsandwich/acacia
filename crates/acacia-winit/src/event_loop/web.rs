@@ -357,7 +357,7 @@ fn install_pointer_listener(
         // the browser's own mouse-event synthesis so that mouse-only content
         // keeps responding to a single touch.
         if pointer.is_primary() {
-            queue_input(&input_queue, "Mouse/Position", InputValue::Vector2(position));
+            queue_input(&input_queue, "Mouse/Position", InputValue::Vector2(position.into()));
             match dispatch {
                 ActivePointerDispatch::Position => {}
                 ActivePointerDispatch::Press => {

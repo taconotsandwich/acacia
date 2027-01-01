@@ -59,7 +59,7 @@ fn sync(world: &mut World) {
             let Some(height) = store
                 .get(canvas)
                 .and_then(|document| document.layout_rect(world, document.root()))
-                .map(|rect| rect.height)
+                .map(|rect| rect.height())
             else {
                 continue;
             };

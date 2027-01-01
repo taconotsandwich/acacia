@@ -27,7 +27,7 @@ fn area_from_ffi(
 ) -> Result<Option<acacia_core::Rect>, StatusCode> {
     match has_area {
         0 => Ok(None),
-        1 => Ok(Some(acacia_core::Rect { x, y, width, height })),
+        1 => Ok(Some(acacia_core::engine::rect(x, y, width, height))),
         _ => {
             set_last_error("invalid text input candidate area flag");
             Err(StatusCode::InvalidArgument)

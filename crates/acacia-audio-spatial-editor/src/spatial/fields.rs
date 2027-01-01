@@ -1,5 +1,6 @@
 //! The authored values of one component, as the Inspector routes give them.
 
+use acacia_core::engine::ToGlam;
 use std::collections::BTreeMap;
 
 use acacia_editor_rs::PropertyValue;
@@ -38,8 +39,8 @@ impl Fields {
 
     pub(crate) fn vec2(&self, path: &str) -> Vec2 {
         match self.0.get(path).and_then(PropertyValue::as_value) {
-            Some(Value::Vec2(v)) => *v,
-            Some(Value::Vec3(v)) => Vec2::new(v[0], v[1]),
+            Some(Value::Vec2(v)) => v.to_glam(),
+            Some(Value::Vec3(v)) => Vec2::new(v.x, v.y),
             _ => Vec2::ZERO,
         }
     }
@@ -60,8 +61,8 @@ impl Fields {
         items
             .iter()
             .filter_map(|item| match item.as_value() {
-                Some(Value::Vec2(v)) => Some(*v),
-                Some(Value::Vec3(v)) => Some(Vec2::new(v[0], v[1])),
+                Some(Value::Vec2(v)) => Some(v.to_glam()),
+                Some(Value::Vec3(v)) => Some(Vec2::new(v.x, v.y)),
                 _ => None,
             })
             .collect()

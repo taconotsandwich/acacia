@@ -170,7 +170,12 @@ impl GizmoConfigStore {
         }
         let width_scale = (self.global_line_width_scale * cfg.line_width_scale).max(0.05);
         style.line_width_px = (style.line_width_px * width_scale).max(0.25);
-        style.color.a *= cfg.opacity.clamp(0.0, 1.0);
+        style.color = acacia_core::engine::color(
+            style.color.r(),
+            style.color.g(),
+            style.color.b(),
+            style.color.a() * (cfg.opacity.clamp(0.0, 1.0)),
+        );
         if let Some(depth) = cfg.depth_override {
             style.depth_mode = depth;
         }

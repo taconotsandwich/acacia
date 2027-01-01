@@ -1,3 +1,4 @@
+use acacia_core::Vector3;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode;
 use glam::Vec3;
@@ -143,18 +144,18 @@ fn apply_listener_state() {
         .apply_command(AudioCommand::SetListener {
             index: 0,
             listener: Some(acacia_audio_spatial::spatial::listeners::AudioListener {
-                position: Vec3::new(1.0, 2.0, 3.0),
-                    forward: Vec3::NEG_Z,
-                    up: Vec3::Y,
-                    velocity: Vec3::new(0.0, 0.0, -5.0),
+                position: Vector3::new(1.0, 2.0, 3.0),
+                    forward: -Vector3::UNIT_Z,
+                    up: Vector3::UNIT_Y,
+                    velocity: Vector3::new(0.0, 0.0, -5.0),
                 ..Default::default()
             }),
         })
         .unwrap();
-    assert_eq!(mixer.listeners.get(0).unwrap().position, Vec3::new(1.0, 2.0, 3.0));
+    assert_eq!(mixer.listeners.get(0).unwrap().position, Vector3::new(1.0, 2.0, 3.0));
     assert_eq!(
         mixer.listeners.get(0).unwrap().velocity,
-        Vec3::new(0.0, 0.0, -5.0)
+        Vector3::new(0.0, 0.0, -5.0)
     );
 }
 

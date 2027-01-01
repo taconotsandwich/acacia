@@ -6,7 +6,7 @@
 
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Vector2};
 use acacia_loader::Handle;
 use acacia_node::NodeAsset;
 use acacia_ui_mount::canvas::{RenderMode, UICanvas, UICanvasMount};
@@ -57,11 +57,11 @@ fn overlay(document: Handle<NodeAsset>, window: acacia_core::WindowId) -> UICanv
         .with_target_window(window)
         .with_sort_layer(SortLayer::new(1))
         .with_sort_order(SortOrder::new(0))
-        .with_reference_resolution([800.0, 600.0])
+        .with_reference_resolution(Vector2::new(800.0, 600.0))
         .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
         .with_match_width_or_height(0.5)
         .with_pixels_per_unit(100.0)
-        .with_world_size([1.0, 1.0])
+        .with_world_size(Vector2::new(1.0, 1.0))
         .with_depth_test(false)
         .with_face_camera(false)
 }
@@ -134,7 +134,7 @@ fn rect_of(world: &World, canvas: acacia_core::Entity, selector: &str) -> Option
     let state = store.get(canvas)?;
     let node = state.query_selector(world, selector)?;
     let layout = state.layout_rect(world, node)?;
-    Some([layout.x, layout.y, layout.width, layout.height])
+    Some([layout.x(), layout.y(), layout.width(), layout.height()])
 }
 
 fn window_rect_of(world: &World, canvas: acacia_core::Entity, selector: &str) -> Option<[f32; 4]> {

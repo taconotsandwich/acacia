@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_ecs::{Active, Entity, RenderLayers, World, WorldTransform3D};
@@ -355,8 +356,11 @@ fn decal_uniforms(
         return None;
     }
 
-    let decal_to_world =
-        Mat4::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position());
+    let decal_to_world = Mat4::from_scale_rotation_translation(
+        transform.scale().to_glam(),
+        transform.rotation().to_glam(),
+        transform.position().to_glam(),
+    );
     let world_to_decal = decal_to_world.inverse();
     if !world_to_decal.to_cols_array().iter().all(|value| value.is_finite()) {
         return None;
@@ -364,12 +368,14 @@ fn decal_uniforms(
 
     let material = decal_material_params(world, decal, overrides);
     let [red, green, blue, alpha] = material.base_color;
-    let projection_normal = (transform.rotation() * Vec3::Y).normalize_or_zero();
+    let projection_normal = (transform.rotation().to_glam() * Vec3::Y).normalize_or_zero();
 
     Some(DecalUniforms {
         world_to_decal: world_to_decal.to_cols_array_2d(),
         decal_to_world: decal_to_world.to_cols_array_2d(),
-        base_color: acacia_core::Color::new(red, green, blue, alpha).to_linear().to_array(),
+        base_color: acacia_core::engine::color(red, green, blue, alpha)
+            .to_linear()
+            .to_array(),
         projection_normal: [projection_normal.x, projection_normal.y, projection_normal.z, alpha],
         material: [
             material.metallic.clamp(0.0, 1.0),
@@ -424,10 +430,10 @@ fn material_params(materials: &MaterialStore, id: MaterialId) -> (DecalMaterialP
     if let Some(material) = materials.get::<PbrMaterial>(id) {
         let params = DecalMaterialParams {
             base_color: [
-                material.base_color.r,
-                material.base_color.g,
-                material.base_color.b,
-                material.base_color.a,
+                material.base_color.r(),
+                material.base_color.g(),
+                material.base_color.b(),
+                material.base_color.a(),
             ],
             metallic: material.metallic,
             roughness: material.roughness,
@@ -439,10 +445,10 @@ fn material_params(materials: &MaterialStore, id: MaterialId) -> (DecalMaterialP
     if let Some(material) = materials.get::<UnlitMaterial>(id) {
         let params = DecalMaterialParams {
             base_color: [
-                material.base_color.r,
-                material.base_color.g,
-                material.base_color.b,
-                material.base_color.a,
+                material.base_color.r(),
+                material.base_color.g(),
+                material.base_color.b(),
+                material.base_color.a(),
             ],
             metallic: 0.0,
             roughness: 0.5,

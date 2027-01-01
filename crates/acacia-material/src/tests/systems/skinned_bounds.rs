@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Matrix4x4;
+use acacia_core::engine::ToScript;
 use acacia_ecs::{IntoSystem, System};
 use acacia_render3d::InstanceTable;
 
@@ -69,7 +71,7 @@ fn main_visibility_and_instance_table_use_current_skin_and_morph_bounds() {
 
     let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(
-        vec![Mat4::from_translation(Vec3::new(-100.0, 0.0, 0.0))],
+        vec![Mat4::from_translation(Vec3::new(-100.0, 0.0, 0.0)).to_script()],
         acacia_core::SkinInfluences::new(vec![1], vec![acacia_core::SkinInfluence { joint: 0, weight: 1.0 }]).unwrap(),
     );
     world.insert(entity, renderer);
@@ -79,7 +81,7 @@ fn main_visibility_and_instance_table_use_current_skin_and_morph_bounds() {
 
     {
         let mut renderer = world.get_component_mut::<SkinnedMeshRenderer>(entity).unwrap();
-        renderer.set_skin_matrices(vec![Mat4::IDENTITY]);
+        renderer.set_skin_matrices(vec![Matrix4x4::IDENTITY]);
         let shift = acacia_render3d::MorphTargetSet::new(std::sync::Arc::new(ShiftTarget));
         acacia_render3d::engine::skinned_mesh_set_morphs(
             &mut renderer,

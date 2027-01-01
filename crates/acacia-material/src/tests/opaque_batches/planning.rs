@@ -146,7 +146,7 @@ fn gpu_culled_batch_plan_packs_frustum_planes_and_layers() {
 
     let frustum = acacia_render3d::Camera3D::default().frustum(&acacia_ecs::WorldTransform3D::identity());
     let planes = frustum_planes_from_frustum(&frustum);
-    for (gpu_plane, cpu_plane) in planes.iter().zip(frustum.planes.iter()) {
+    for (gpu_plane, cpu_plane) in planes.iter().zip(acacia_core::engine::frustum_planes(&frustum)) {
         assert_eq!(
             *gpu_plane,
             [cpu_plane.normal.x, cpu_plane.normal.y, cpu_plane.normal.z, cpu_plane.d]

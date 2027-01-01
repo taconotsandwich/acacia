@@ -2,7 +2,8 @@
 //! them, and [`TileData3D`], the sparse grid of chunks with cell bounds that
 //! grow.
 
-use acacia_core::BoundsInt;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{BoundsInt, Vector3Int};
 use std::collections::HashMap;
 
 use glam::IVec3;
@@ -74,8 +75,11 @@ pub fn chunk_cell(key: IVec3, local: u16) -> IVec3 {
 /// axis, which no box reaches past.
 fn chunk_box(key: IVec3) -> BoundsInt {
     let origin = key * CHUNK_SIZE;
-    BoundsInt::from_min_max(origin, origin.saturating_add(IVec3::splat(CHUNK_SIZE)))
-        .expect("a chunk's cells up to i32::MAX form a box")
+    BoundsInt::try_from_min_max(
+        origin.to_script(),
+        origin.saturating_add(IVec3::splat(CHUNK_SIZE)).to_script(),
+    )
+    .expect("a chunk's cells up to i32::MAX form a box")
 }
 
 /// The occupied cells of one 16x16x16 block, sorted by local index.
@@ -130,7 +134,7 @@ impl Chunk3D {
 pub enum TilemapBoundsError3D {
     /// Growing `bounds` to hold `cell` overflows `i32`.
     #[error("cell ({}, {}, {}) is too far from tilemap bounds {bounds} to grow them", .cell.x, .cell.y, .cell.z)]
-    Overflow { bounds: BoundsInt, cell: IVec3 },
+    Overflow { bounds: BoundsInt, cell: Vector3Int },
     /// The chunks that filling `area` needs cannot be allocated.
     #[error("cannot allocate the chunks of tilemap area {area}")]
     Allocation { area: BoundsInt },
@@ -202,44 +206,44 @@ impl TileData3D {
 
     /// Every occupied cell and its tile, chunk by chunk in [`Self::chunk_keys`]
     /// order and by local index inside a chunk.
-    pub fn get_used_cells(&self) -> impl Iterator<Item = (IVec3, TileCell3D)> + '_ {
+    pub fn get_used_cells(&self) -> impl Iterator<Item = (Vector3Int, TileCell3D)> + '_ {
         self.chunk_keys().into_iter().flat_map(move |key| {
             self.chunks[&key]
                 .cells
                 .iter()
-                .map(move |&(local, cell)| (chunk_cell(key, local), cell))
+                .map(move |&(local, cell)| (chunk_cell(key, local).to_script(), cell))
         })
     }
 
     /// The occupied cells that hold `tile_id`, in [`Self::get_used_cells`] order.
-    pub(crate) fn used_cells_by_tile(&self, tile_id: u32) -> impl Iterator<Item = IVec3> + '_ {
+    pub(crate) fn used_cells_by_tile(&self, tile_id: u32) -> impl Iterator<Item = Vector3Int> + '_ {
         self.get_used_cells()
             .filter(move |(_, cell)| cell.tile_id() == Some(tile_id))
             .map(|(cell, _)| cell)
     }
 
     /// The tile at `cell`; empty outside the bounds.
-    pub fn get_tile(&self, cell: IVec3) -> TileCell3D {
+    pub fn get_tile(&self, cell: Vector3Int) -> TileCell3D {
         self.chunks
-            .get(&chunk_key(cell))
-            .map_or(TileCell3D::EMPTY, |chunk| chunk.get(local_index(cell)))
+            .get(&chunk_key(cell.to_glam()))
+            .map_or(TileCell3D::EMPTY, |chunk| chunk.get(local_index(cell.to_glam())))
     }
 
     /// Set the tile at `cell` and report whether the cell changed. A tile
     /// outside the bounds grows them to hold it; clearing a cell outside
     /// them changes nothing. Fails, leaving the data unchanged, only when
     /// the grown bounds overflow `i32`.
-    pub fn set_tile(&mut self, cell: IVec3, tile: TileCell3D) -> Result<bool, TilemapBoundsError3D> {
+    pub fn set_tile(&mut self, cell: Vector3Int, tile: TileCell3D) -> Result<bool, TilemapBoundsError3D> {
         if !self.bounds.contains(cell) {
             if tile.is_empty() {
                 return Ok(false);
             }
             // Cells outside the bounds are empty, so the write below
             // changes the cell and bumps the revision.
-            self.bounds = self.grown_bounds(cell)?;
+            self.bounds = self.grown_bounds(cell.to_glam())?;
         }
         let stamp = self.revision + 1;
-        let changed = self.write(cell, tile, stamp);
+        let changed = self.write(cell.to_glam(), tile, stamp);
         if changed {
             self.revision = stamp;
         }
@@ -258,12 +262,14 @@ impl TileData3D {
         let area = if tile.is_empty() {
             area.intersect(self.bounds)
         } else {
-            let grown = self.grown_bounds(area.min())?;
-            let last = area.max() - IVec3::ONE;
-            let grown = grown.encapsulate(last).ok_or(TilemapBoundsError3D::Overflow {
-                bounds: self.bounds,
-                cell: last,
-            })?;
+            let grown = self.grown_bounds(area.min().to_glam())?;
+            let last = area.max().to_glam() - IVec3::ONE;
+            let grown = grown
+                .encapsulate(last.to_script())
+                .ok_or(TilemapBoundsError3D::Overflow {
+                    bounds: self.bounds,
+                    cell: last.to_script(),
+                })?;
             let fresh = self
                 .reserve_fill(area)
                 .ok_or(TilemapBoundsError3D::Allocation { area })?;
@@ -275,7 +281,7 @@ impl TileData3D {
         let stamp = self.revision + 1;
         let mut changed = false;
         for cell in area.cells() {
-            changed |= self.write(cell, tile, stamp);
+            changed |= self.write(cell.to_glam(), tile, stamp);
         }
         if changed {
             self.revision = stamp;
@@ -312,7 +318,7 @@ impl TileData3D {
             let before = chunk.cells.len();
             chunk
                 .cells
-                .retain(|&(local, _)| bounds.contains(chunk_cell(key, local)));
+                .retain(|&(local, _)| bounds.contains(chunk_cell(key, local).to_script()));
             if chunk.cells.len() != before {
                 removed += before - chunk.cells.len();
                 chunk.revision = stamp;
@@ -360,10 +366,12 @@ impl TileData3D {
     }
 
     fn grown_bounds(&self, cell: IVec3) -> Result<BoundsInt, TilemapBoundsError3D> {
-        self.bounds.encapsulate(cell).ok_or(TilemapBoundsError3D::Overflow {
-            bounds: self.bounds,
-            cell,
-        })
+        self.bounds
+            .encapsulate(cell.to_script())
+            .ok_or(TilemapBoundsError3D::Overflow {
+                bounds: self.bounds,
+                cell: cell.to_script(),
+            })
     }
 
     /// Reserve every chunk entry and chunk cell that filling `area` with a
@@ -371,15 +379,23 @@ impl TileData3D {
     /// it adds. `None`, with no cell or chunk changed, when the allocator
     /// refuses them: a script picks the area.
     fn reserve_fill(&mut self, area: BoundsInt) -> Option<Vec<(IVec3, Chunk3D)>> {
-        let first = chunk_key(area.min());
-        let keys = BoundsInt::from_min_max(first, chunk_key(area.max() - IVec3::ONE) + IVec3::ONE)
-            .expect("the chunk keys of a box form a box");
+        let first = chunk_key(area.min().to_glam());
+        let keys = BoundsInt::try_from_min_max(
+            first.to_script(),
+            (chunk_key(area.max().to_glam() - IVec3::ONE) + IVec3::ONE).to_script(),
+        )
+        .expect("the chunk keys of a box form a box");
         // Counted from the smaller side, so a small fill on a large map
         // stays as cheap as its cells.
         let present = if keys.cell_count() <= self.chunks.len() {
-            keys.cells().filter(|key| self.chunks.contains_key(key)).count()
+            keys.cells()
+                .filter(|key| self.chunks.contains_key(&key.to_glam()))
+                .count()
         } else {
-            self.chunks.keys().filter(|&&key| keys.contains(key)).count()
+            self.chunks
+                .keys()
+                .filter(|&&key| keys.contains(key.to_script()))
+                .count()
         };
         // `cell_count` saturates, so a key count past `usize` asks for more
         // than any reservation can give.
@@ -387,14 +403,14 @@ impl TileData3D {
         self.chunks.try_reserve(missing).ok()?;
         let mut fresh = Vec::new();
         fresh.try_reserve_exact(missing).ok()?;
-        for key in keys.cells() {
+        for key in keys.cells().map(|key| key.to_glam()) {
             let covered = area.intersect(chunk_box(key)).cell_count();
             match self.chunks.get_mut(&key) {
                 Some(chunk) => {
                     let inside = chunk
                         .cells
                         .iter()
-                        .filter(|&&(local, _)| area.contains(chunk_cell(key, local)))
+                        .filter(|&&(local, _)| area.contains(chunk_cell(key, local).to_script()))
                         .count();
                     chunk.cells.try_reserve_exact(covered - inside).ok()?;
                 }
@@ -416,10 +432,12 @@ impl TileData3D {
         let mut by_chunk: std::collections::BTreeMap<(i32, i32, i32), Vec<u16>> = std::collections::BTreeMap::new();
         for &(cell, tile) in writes {
             if !tile.is_empty() {
-                grown = grown.encapsulate(cell).ok_or(TilemapBoundsError3D::Overflow {
-                    bounds: self.bounds,
-                    cell,
-                })?;
+                grown = grown
+                    .encapsulate(cell.to_script())
+                    .ok_or(TilemapBoundsError3D::Overflow {
+                        bounds: self.bounds,
+                        cell: cell.to_script(),
+                    })?;
                 let key = chunk_key(cell);
                 let local = local_index(cell);
                 let list = by_chunk.entry((key.x, key.y, key.z)).or_default();

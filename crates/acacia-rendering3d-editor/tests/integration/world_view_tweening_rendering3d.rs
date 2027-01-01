@@ -1,6 +1,7 @@
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use std::time::Duration;
 
+use acacia_core::Vector4;
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_host::world_view::WorldView;
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeMarker, TransformData3D};
@@ -9,7 +10,6 @@ use acacia_render3d::Camera3D;
 use acacia_tween::{TweenClip, TweenTarget};
 use acacia_tweening_editor::tween_preview::{TweenPreviewBinding, TweenPreviewTarget, frame};
 use acacia_value::ValueShape;
-use glam::Vec4;
 
 #[test]
 fn native_preview_reaches_rendered_pixels_without_changing_authored_values() {
@@ -53,24 +53,24 @@ fn native_preview_reaches_rendered_pixels_without_changing_authored_values() {
     });
     assert_eq!(nodes.len(), 1);
     let camera = nodes[0];
-    let red = Vec4::new(1., 0., 0., 1.);
-    let green = Vec4::new(0., 1., 0., 1.);
+    let red = Vector4::new(1., 0., 0., 1.);
+    let green = Vector4::new(0., 1., 0., 1.);
     world.add_component(
         camera,
         Camera3D::default()
             .with_clear_mode(CameraClearMode::SolidColor)
             .with_clear_color(red.to_array()),
     );
-    acacia_tween::engine::binding_register_native::<Vec4, Camera3D>(
+    acacia_tween::engine::binding_register_native::<Vector4, Camera3D>(
         world,
         "clear_color",
         acacia_render3d::engine::camera_3d_clear_color_offset() as u32,
-        |camera| Vec4::from_array(camera.clear_color()),
+        |camera| Vector4::from_array(camera.clear_color()),
         |camera, color| camera.set_clear_color(color.to_array()),
     )
     .unwrap();
     let clip = TweenClip::from_to(
-        TweenTarget::<Vec4>::named("color").unwrap(),
+        TweenTarget::<Vector4>::named("color").unwrap(),
         red,
         green,
         1.,

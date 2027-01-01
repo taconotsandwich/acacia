@@ -1,4 +1,5 @@
-use glam::{Mat4, Vec4};
+use acacia_core::engine::ToGlam;
+use acacia_core::{Matrix4x4, Vector4};
 
 use crate::error::RenderGraphError;
 use crate::resource::VirtualResourceId;
@@ -78,23 +79,23 @@ impl<'g> ComputePassBuilder<'g> {
         Ok(())
     }
 
-    /// Bind a per-pass `Vec4` global.
-    pub fn set_global_vector(&mut self, name: &str, value: Vec4) -> Result<(), RenderGraphError> {
+    /// Bind a per-pass `Vector4` global.
+    pub fn set_global_vector(&mut self, name: &str, value: Vector4) -> Result<(), RenderGraphError> {
         validate_param_name(name)?;
         if !value.is_finite() {
             return Err(RenderGraphError::InvalidParameterValue { name: name.to_owned() });
         }
-        self.globals.set_vector(name, value);
+        self.globals.set_vector(name, value.to_glam());
         Ok(())
     }
 
-    /// Bind a per-pass `Mat4` global.
-    pub fn set_global_matrix(&mut self, name: &str, value: Mat4) -> Result<(), RenderGraphError> {
+    /// Bind a per-pass `Matrix4x4` global.
+    pub fn set_global_matrix(&mut self, name: &str, value: Matrix4x4) -> Result<(), RenderGraphError> {
         validate_param_name(name)?;
         if !value.is_finite() {
             return Err(RenderGraphError::InvalidParameterValue { name: name.to_owned() });
         }
-        self.globals.set_matrix(name, value);
+        self.globals.set_matrix(name, value.to_glam());
         Ok(())
     }
 

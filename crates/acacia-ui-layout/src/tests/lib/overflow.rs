@@ -81,7 +81,7 @@ fn a_scroll_container_takes_its_automatic_minimum_size_from_nothing() {
     tree.compute(100.0, 100.0);
 
     assert!(
-        tree.layout(scroller).width <= 100.0,
+        tree.layout(scroller).width() <= 100.0,
         "a scrolling box shrinks to its container instead of to its content"
     );
 }
@@ -174,13 +174,13 @@ fn scrollbar_gutter_and_width_reserve_space_only_when_requested() {
     }
     tree.compute(200.0, 200.0);
 
-    assert_eq!(tree.layout(c_auto).width, 100.0);
-    assert_eq!(tree.layout(c_stable).width, 100.0 - DEFAULT_SCROLLBAR_WIDTH);
-    assert_eq!(tree.layout(c_thin).width, 100.0 - THIN_SCROLLBAR_WIDTH);
-    assert_eq!(tree.layout(c_none).width, 100.0);
-    assert_eq!(tree.layout(both_g).width, 100.0);
-    assert_eq!(tree.layout(c_both).x, THIN_SCROLLBAR_WIDTH);
-    assert_eq!(tree.layout(c_both).width, 100.0 - 2.0 * THIN_SCROLLBAR_WIDTH);
+    assert_eq!(tree.layout(c_auto).width(), 100.0);
+    assert_eq!(tree.layout(c_stable).width(), 100.0 - DEFAULT_SCROLLBAR_WIDTH);
+    assert_eq!(tree.layout(c_thin).width(), 100.0 - THIN_SCROLLBAR_WIDTH);
+    assert_eq!(tree.layout(c_none).width(), 100.0);
+    assert_eq!(tree.layout(both_g).width(), 100.0);
+    assert_eq!(tree.layout(c_both).x(), THIN_SCROLLBAR_WIDTH);
+    assert_eq!(tree.layout(c_both).width(), 100.0 - 2.0 * THIN_SCROLLBAR_WIDTH);
 }
 
 /// `stable both-edges` mirrors the gutter onto the inline-start padding: the
@@ -250,10 +250,10 @@ fn a_both_edges_gutter_adds_to_a_calc_inline_start_padding() {
 
     // 10% of the 400px containing block plus 4px is 44px; the gutter adds 12px.
     let ltr = content_box(acacia_text::Direction::Ltr, "padding-left: calc(10% + 4px);");
-    assert_eq!(ltr.x, 56.0);
-    assert_eq!(ltr.width, 200.0 - 56.0 - DEFAULT_SCROLLBAR_WIDTH);
+    assert_eq!(ltr.x(), 56.0);
+    assert_eq!(ltr.width(), 200.0 - 56.0 - DEFAULT_SCROLLBAR_WIDTH);
     let rtl = content_box(acacia_text::Direction::Rtl, "padding-right: calc(10% + 4px);");
-    assert_eq!(rtl.width, 200.0 - 56.0 - DEFAULT_SCROLLBAR_WIDTH);
+    assert_eq!(rtl.width(), 200.0 - 56.0 - DEFAULT_SCROLLBAR_WIDTH);
 }
 
 /// A `calc()` row gap resolves against the height inside the box, and the
@@ -284,5 +284,5 @@ fn a_calc_row_gap_resolves_inside_the_horizontal_scrollbar_gutter() {
     tree.compute(400.0, 400.0);
 
     // 200px less the 12px gutter leaves 188px: half of it less 4px is 90px.
-    assert_eq!(tree.layout(second).y, 20.0 + 90.0);
+    assert_eq!(tree.layout(second).y(), 20.0 + 90.0);
 }

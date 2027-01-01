@@ -128,7 +128,7 @@ unresolved_transition!(
     unresolved_effect_invalidates_3d_metadata,
     TestCpuSystem,
     TestGpuSystem,
-    Vec3,
+    Vector3,
     simulate_fixture,
     world_fixture
 );

@@ -1,6 +1,6 @@
 use core::convert::Infallible;
 
-use acacia_core::{CombineMode, Entity};
+use acacia_core::{CombineMode, Entity, Vector3};
 use acacia_ecs::CollisionFilter;
 use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_physics3d::Collider3D;
@@ -9,7 +9,6 @@ use acacia_scripting_core::ffi::validation::{
     bool_from_u8, invalid_arg, require_finite_vec3, require_non_negative, require_positive,
 };
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use glam::Vec3;
 
 use super::{COLLIDER_OVERLAY_KEY, MISSING_COLLIDER};
 use crate::ffi_types::FfiColliderProps3D;
@@ -18,7 +17,7 @@ use crate::ffi_types::FfiColliderProps3D;
 #[derive(Clone, Copy)]
 struct Props {
     filter: CollisionFilter,
-    offset: Vec3,
+    offset: Vector3,
     friction: f32,
     restitution: f32,
     density: f32,

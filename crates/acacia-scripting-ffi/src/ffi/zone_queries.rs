@@ -5,6 +5,8 @@ use std::cell::Cell;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_core::SettingBlock;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_core::engine::ToScript;
 use acacia_ecs::{Resource, World};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ffi_abi::slice;
@@ -564,7 +566,7 @@ pub extern "C" fn acacia_zone_query2d_info(query: u64, out: Out<'_, FfiZoneQuery
                     ..
                 } => FfiZoneQuery2DInfo {
                     snapshot_revision: snapshot.revision(),
-                    point: *point,
+                    point: point.to_script(),
                     layers: layers.value(),
                     _pad0: 0,
                 },
@@ -824,7 +826,7 @@ pub extern "C" fn acacia_zone_query3d_info(query: u64, out: Out<'_, FfiZoneQuery
                     ..
                 } => FfiZoneQuery3DInfo {
                     snapshot_revision: snapshot.revision(),
-                    point: *point,
+                    point: point.to_script(),
                     layers: layers.value(),
                 },
             };

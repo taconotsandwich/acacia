@@ -1,3 +1,5 @@
+use acacia_core::Vector4;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_material::PbrMaterial;
@@ -45,7 +47,7 @@ fn ordinary_without_subsurface(gpu: &GpuDevice, samples: u32) {
         SIZE,
         SIZE,
         PbrMaterial::default()
-            .with_base_color(acacia_core::Color::from_linear(glam::Vec4::new(0.2, 0.4, 0.7, 1.0)))
+            .with_base_color(acacia_core::Color::from_linear(Vector4::new(0.2, 0.4, 0.7, 1.0)))
             .with_metallic(0.0)
             .with_roughness(1.0),
     );
@@ -93,7 +95,11 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 .world
                 .get_component_mut::<WorldTransform3D>(scene.mesh)
                 .unwrap();
-            *wt = acacia_ecs::engine::world_transform_3d(wt.position(), wt.rotation(), Vec3::new(1.0, 1.0, 2.0));
+            *wt = acacia_ecs::engine::world_transform_3d(
+                wt.position().to_glam(),
+                wt.rotation().to_glam(),
+                Vec3::new(1.0, 1.0, 2.0),
+            );
             let a = scene.camera;
             scene
                 .app
@@ -108,7 +114,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 });
             scene.spawn(
                 PbrMaterial::default()
-                    .with_base_color(acacia_core::Color::from_linear(glam::Vec4::new(0.2, 0.4, 0.7, 1.0)))
+                    .with_base_color(acacia_core::Color::from_linear(Vector4::new(0.2, 0.4, 0.7, 1.0)))
                     .with_metallic(0.0)
                     .with_roughness(1.0),
                 3,

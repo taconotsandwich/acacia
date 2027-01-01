@@ -6,7 +6,7 @@ use std::{
 };
 
 use acacia_asset::{ImportTarget, ProjectImportStore, hash_file};
-use acacia_core::{Aabb3D, AssetId};
+use acacia_core::{Aabb3D, AssetId, Vector3};
 use acacia_editor_protocol::jobs::JobStatus;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde::Deserialize;
@@ -559,8 +559,8 @@ fn validate_mesh_projection(store: &ProjectImportStore, target: &ImportTarget, m
     };
     assert_eq!(uvs, &[[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]);
     assert_eq!(mesh.base.uv_sets.as_slice(), std::slice::from_ref(uvs));
-    assert_eq!(mesh.base.bounds.min, glam::Vec3::new(0.0, 0.0, 0.0));
-    assert_eq!(mesh.base.bounds.max, glam::Vec3::new(1.0, 1.0, 0.0));
+    assert_eq!(mesh.base.bounds.min(), Vector3::new(0.0, 0.0, 0.0));
+    assert_eq!(mesh.base.bounds.max(), Vector3::new(1.0, 1.0, 0.0));
     assert!(matches!(mesh.lods, DecodedMeshLod::None));
 }
 

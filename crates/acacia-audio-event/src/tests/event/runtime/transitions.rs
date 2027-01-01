@@ -16,6 +16,7 @@ use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
+use acacia_core::Vector3;
 #[path = "transitions/bridge.rs"]
 mod bridge;
 #[path = "transitions/cancel.rs"]
@@ -267,11 +268,15 @@ fn a_full_queue_retries_without_requantizing_or_moving_the_visible_cursor() {
 fn spatial_updates_reach_the_original_voice_while_a_replacement_waits() {
     let mut h = Harness::new(16);
     let id = begin(&mut h, with_transition(false));
-    h.events.set_placement(id, AudioPlacement::At3D(glam::Vec3::Z)).unwrap();
+    h.events
+        .set_placement(id, AudioPlacement::At3D(Vector3::UNIT_Z))
+        .unwrap();
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
     h.render(16);
-    h.events.set_placement(id, AudioPlacement::At3D(glam::Vec3::X)).unwrap();
+    h.events
+        .set_placement(id, AudioPlacement::At3D(Vector3::UNIT_X))
+        .unwrap();
     h.tick();
     assert!(h.events.instance(id).unwrap().error().is_none());
     h.render(16);

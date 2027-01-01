@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -295,7 +296,12 @@ pub(crate) fn update_gpu_water(world: &mut World) {
     let time = world.get_resource::<Water>().map_or(0.0, |water| water.time());
     let mut surfaces = Vec::new();
     world.query_each::<(Entity, &WaterSurface, &WorldTransform3D), Active, ()>(|(entity, authored, transform)| {
-        surfaces.push((entity, authored.clone(), transform.position(), RenderLayers::DEFAULT.0));
+        surfaces.push((
+            entity,
+            authored.clone(),
+            transform.position().to_glam(),
+            RenderLayers::DEFAULT.0,
+        ));
     });
     for (entity, _, _, layer_mask) in &mut surfaces {
         *layer_mask = surface_layer_mask(world, *entity);

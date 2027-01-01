@@ -1,6 +1,7 @@
 //! Shared authored `.acaciadata` document types, enum tables, reference
 //! collectors, and validators for `Skeleton2D` and `Skin2D` importers.
 
+use acacia_core::engine::ToScript;
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -196,7 +197,7 @@ pub(crate) fn unit_color_from_array(values: [f32; 4], field: &str) -> Result<Col
             ));
         }
     }
-    Ok(Color::new(values[0], values[1], values[2], values[3]))
+    Ok(acacia_core::engine::color(values[0], values[1], values[2], values[3]))
 }
 
 pub(crate) fn parse_bone_pose(doc: BonePoseDocument, field: &str) -> Result<BonePose2D, AssetRegistryError> {
@@ -204,7 +205,10 @@ pub(crate) fn parse_bone_pose(doc: BonePoseDocument, field: &str) -> Result<Bone
     let rotation = ensure_finite(doc.rotation, &format!("{field}.rotation"))?;
     let scale = vec2_from_array(doc.scale, &format!("{field}.scale"))?;
     let shear = vec2_from_array(doc.shear, &format!("{field}.shear"))?;
-    Ok(BonePose2D::new(NodePose2D::new(position, rotation, scale), shear))
+    Ok(BonePose2D::new(
+        NodePose2D::new(position.to_script(), rotation, scale.to_script()),
+        shear.to_script(),
+    ))
 }
 
 pub(crate) fn resolve_document_name(
@@ -425,7 +429,7 @@ fn build_attachment(
             }))
         }
         AttachmentDocument::Point { position, rotation } => Ok(Attachment2D::Point(PointAttachment2D {
-            position: vec2_from_array(position, &format!("{field}.position"))?,
+            position: vec2_from_array(position, &format!("{field}.position"))?.to_script(),
             rotation: ensure_finite(rotation, &format!("{field}.rotation"))?,
         })),
     }
@@ -455,10 +459,10 @@ fn build_region_attachment(
     let color = unit_color_from_array(color, &format!("{field}.color"))?;
     Ok(Attachment2D::Region(RegionAttachment2D {
         sprite: sprite_id,
-        offset,
+        offset: offset.to_script(),
         rotation,
-        scale,
-        size,
+        scale: scale.to_script(),
+        size: size.to_script(),
         color,
         sequence_frames: sequence_ids,
     }))
@@ -541,7 +545,7 @@ fn build_mesh_attachment(
     };
     Ok(Attachment2D::Mesh(MeshAttachment2D {
         sprite: sprite_id,
-        uvs,
+        uvs: uvs.to_script(),
         vertices,
         indices,
         hull_vertex_count,
@@ -603,7 +607,7 @@ fn build_vertices(
             for (idx, point) in points.into_iter().enumerate() {
                 out.push(vec2_from_array(point, &format!("{field}.points[{idx}]"))?);
             }
-            Ok(VertexVertices2D::Local(out))
+            Ok(VertexVertices2D::Local(out.to_script()))
         }
         VertexVerticesDocument::Weighted { vertices } => {
             if vertices.is_empty() || vertices.len() > MAX_ATTACHMENT_VERTICES_2D {
@@ -662,7 +666,7 @@ fn build_vertices(
                 .map_err(|err| field_error(field, format!("invalid skin influences: {err}")))?;
             Ok(VertexVertices2D::Weighted {
                 influences,
-                bind_positions,
+                bind_positions: bind_positions.to_script(),
             })
         }
     }

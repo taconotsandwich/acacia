@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector2;
 
 #[test]
 fn transparent_targets_receive_premultiplied_source_over_pixels() {
@@ -99,7 +100,6 @@ fn overlay_lines_are_as_thick_as_the_rounded_scale_factor() {
 fn the_2d_grid_spaces_theme_lines_in_logical_pixels() {
     use crate::viewport::drawing::draw_editor_2d_grid;
     use acacia_core::Rect;
-    use glam::Vec2;
 
     // One world unit per screen pixel: about 48 logical pixels picks a step
     // of 50 at scale 1 and of 100 at scale 2 on the 1, 2, 5 ladder.
@@ -109,7 +109,7 @@ fn the_2d_grid_spaces_theme_lines_in_logical_pixels() {
             &mut frame,
             200,
             200,
-            Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0)),
+            Rect::from_min_max(Vector2::splat(-100.0), Vector2::splat(100.0)),
             scale_factor,
             None,
         );
@@ -129,7 +129,6 @@ fn the_2d_grid_spaces_theme_lines_in_logical_pixels() {
 fn the_2d_grid_draws_one_over_ppu_pixel_lines_when_zoomed_in_and_falls_back_when_zoomed_out() {
     use crate::viewport::drawing::draw_editor_2d_grid;
     use acacia_core::Rect;
-    use glam::Vec2;
 
     let minor = (0.06_f32 * 255.0).round() as u8;
     let major = (0.12_f32 * 255.0).round() as u8;
@@ -143,7 +142,7 @@ fn the_2d_grid_draws_one_over_ppu_pixel_lines_when_zoomed_in_and_falls_back_when
         &mut zoomed_in,
         160,
         160,
-        Rect::from_min_max(Vec2::splat(-2.0), Vec2::splat(2.0)),
+        Rect::from_min_max(Vector2::splat(-2.0), Vector2::splat(2.0)),
         1.0,
         Some(4.0),
     );
@@ -180,7 +179,7 @@ fn the_2d_grid_draws_one_over_ppu_pixel_lines_when_zoomed_in_and_falls_back_when
         &mut zoomed_out,
         160,
         160,
-        Rect::from_min_max(Vec2::splat(-2.0), Vec2::splat(2.0)),
+        Rect::from_min_max(Vector2::splat(-2.0), Vector2::splat(2.0)),
         2.0,
         Some(4.0),
     );

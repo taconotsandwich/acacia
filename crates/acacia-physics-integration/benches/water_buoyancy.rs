@@ -2,6 +2,7 @@
 //! the 3D physics solver one 60 Hz frame at a time. The same bodies falling
 //! without water to carry them show what the solver takes of it.
 
+use acacia_core::engine::ToScript;
 use std::time::Duration;
 
 use acacia_app::{App, DefaultPlugins, Time};
@@ -37,7 +38,7 @@ fn sea(count: usize, buoyant: bool) -> (App, Vec<Entity>) {
     let rafts = (0..count)
         .map(|index| {
             let position = Vec3::new((index % 10) as f32, 0.0, (index / 10) as f32) * 8.0;
-            let transform = Transform3D::identity().with_local_position(position);
+            let transform = Transform3D::identity().with_local_position(position.to_script());
             let raft = app.world.spawn();
             app.world.insert(raft, transform);
             app.world.insert(raft, transform.to_world());
@@ -46,11 +47,11 @@ fn sea(count: usize, buoyant: bool) -> (App, Vec<Entity>) {
             app.world.insert(
                 raft,
                 Collider3D::default().with_shape(ColliderShape3D::Box {
-                    half_extents: RAFT * 0.5,
+                    half_extents: (RAFT * 0.5).to_script(),
                 }),
             );
             app.world
-                .insert(raft, Buoyancy::default().with_size(RAFT).with_drag(4.0));
+                .insert(raft, Buoyancy::default().with_size(RAFT.to_script()).with_drag(4.0));
             app.world.set_component_enabled::<Buoyancy>(raft, buoyant);
             raft
         })

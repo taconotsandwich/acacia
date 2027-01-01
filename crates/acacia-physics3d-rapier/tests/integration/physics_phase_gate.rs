@@ -1,18 +1,18 @@
 use acacia_app::App;
-use acacia_core::{BodyType, Entity, PhysicsEventPhase};
+use acacia_core::engine::ToGlam;
+use acacia_core::{BodyType, Entity, PhysicsEventPhase, Quaternion, Vector3};
 use acacia_ecs::{Borrow, Transform3D, World, WorldTransform3D};
 use acacia_node::NodePlugin;
 use acacia_physics3d::{
     Collider3D, ColliderShape3D, CollisionEvent3D, Joint3D, JointKind3D, PhysicsWorld3D, Rigidbody3D, TriggerEvent3D,
 };
 use acacia_physics3d_rapier::{PhysicsPlugin3D, RapierBackend3D};
-use glam::{Quat, Vec3};
 
-fn insert_transform(world: &mut World, entity: Entity, pos: Vec3) {
+fn insert_transform(world: &mut World, entity: Entity, pos: Vector3) {
     world.insert(entity, Transform3D::identity().with_local_position(pos));
     world.insert(
         entity,
-        acacia_ecs::engine::world_transform_3d(pos, Quat::IDENTITY, Vec3::ONE),
+        acacia_ecs::engine::world_transform_3d(pos.to_glam(), Quaternion::IDENTITY.to_glam(), Vector3::ONE.to_glam()),
     );
 }
 
@@ -32,7 +32,7 @@ fn sphere_collider(radius: f32) -> Collider3D {
     Collider3D::default().with_shape(ColliderShape3D::Sphere { radius })
 }
 
-fn box_collider(half_extents: Vec3) -> Collider3D {
+fn box_collider(half_extents: Vector3) -> Collider3D {
     Collider3D::default().with_shape(ColliderShape3D::Box { half_extents })
 }
 

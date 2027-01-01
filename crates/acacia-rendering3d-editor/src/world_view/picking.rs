@@ -1,8 +1,8 @@
 //! Ray picking against the bounds of the meshes the view draws, and the
 //! triangles of a mesh the selection outline draws.
 
-use acacia_core::ShadowCastingMode;
-use acacia_core::{Aabb3D, Entity, Ray};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Entity, Ray, ShadowCastingMode};
 use acacia_ecs::{Active, World, WorldTransform3D};
 use acacia_render3d::{MeshFilter, MeshRenderer};
 use glam::Vec3;
@@ -31,7 +31,7 @@ pub(super) fn nearest_mesh(
         }
         if let Some(mesh) = acacia_render3d::engine::mesh_filter_resolve_mesh(filter, runtime_meshes.as_deref()) {
             let bounds = mesh.bounds();
-            candidates.push((entity, bounds.min, bounds.max));
+            candidates.push((entity, bounds.min(), bounds.max()));
         }
     });
 
@@ -46,7 +46,7 @@ pub(super) fn nearest_mesh(
         let Some(transform) = world.get_component::<WorldTransform3D>(entity) else {
             continue;
         };
-        if let Some(t) = ray_aabb_world(origin, dir, local_min, local_max, &transform)
+        if let Some(t) = ray_aabb_world(origin, dir, local_min.to_glam(), local_max.to_glam(), &transform)
             && nearest.is_none_or(|(best, _)| t < best)
         {
             nearest = Some((t, entity));
@@ -89,9 +89,10 @@ fn ray_aabb_world(origin: Vec3, dir: Vec3, lmin: Vec3, lmax: Vec3, transform: &W
             if i & 2 == 0 { lmin.y } else { lmax.y },
             if i & 4 == 0 { lmin.z } else { lmax.z },
         );
-        let world = transform.position() + transform.rotation() * (corner * transform.scale());
+        let world =
+            transform.position().to_glam() + transform.rotation().to_glam() * (corner * transform.scale().to_glam());
         wmin = wmin.min(world);
         wmax = wmax.max(world);
     }
-    Ray::new(origin, dir).intersect_aabb(&Aabb3D::new(wmin, wmax))
+    Ray::try_new(origin.to_script(), dir.to_script())?.intersect_aabb(&acacia_core::engine::aabb3d(wmin, wmax))
 }

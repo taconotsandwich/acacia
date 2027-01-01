@@ -1,6 +1,6 @@
 use super::*;
 use crate::{UIDrawItem, presentation_draw_list, replace_presentation_draw_list};
-use acacia_core::Color;
+use acacia_core::{Color, Vector4};
 use acacia_ui_api::{UICommandError, UIDrawKind, UIFillRule};
 
 pub const LIME: Color = Color::new(0.0, 1.0, 0.0, 1.0);
@@ -18,7 +18,7 @@ pub fn item(kind: UIDrawKind, bounds: [f32; 4], fill: Color, data: &str) -> UIDr
     UIDrawItem {
         kind,
         fill_rule: UIFillRule::NonZero,
-        bounds,
+        bounds: Vector4::from_array(bounds),
         fill,
         stroke: RED,
         stroke_width: 0.0,
@@ -51,12 +51,6 @@ pub fn only_a_canvas_element_takes_a_list_it_can_draw() {
     );
     let undrawable = [
         item(UIDrawKind::Rect, [f32::NAN, 0.0, 10.0, 10.0], LIME, ""),
-        item(
-            UIDrawKind::Rect,
-            [0.0, 0.0, 10.0, 10.0],
-            Color::new(0.0, f32::INFINITY, 0.0, 1.0),
-            "",
-        ),
         UIDrawItem {
             stroke_width: -1.0,
             ..item(UIDrawKind::Path, [0.0; 4], LIME, "M 0 0 L 1 1")

@@ -25,7 +25,7 @@ fn make_mesh_handle_with_bounds(min: [f32; 3], max: [f32; 3]) -> acacia_loader::
     use acacia_loader::Handle;
 
     let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
-        bounds: Aabb3D::new(glam::Vec3::from_array(min), glam::Vec3::from_array(max)),
+        bounds: Aabb3D::new(Vector3::from_array(min), Vector3::from_array(max)),
         ..Default::default()
     });
     let handle = Handle::new(AssetId::new());
@@ -55,7 +55,7 @@ fn make_unit_mesh_handle_with_thresholds(thresholds: &[f32]) -> acacia_loader::H
     use acacia_loader::Handle;
 
     let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
-        bounds: Aabb3D::new(glam::Vec3::NEG_ONE, glam::Vec3::ONE),
+        bounds: Aabb3D::new(glam::Vec3::NEG_ONE.to_script(), Vector3::ONE),
         lods: thresholds.iter().copied().map(reference_level).collect(),
         ..Default::default()
     });
@@ -307,7 +307,7 @@ fn lod_bridge_populates_lod_meshes_with_deterministic_handles() {
     let base_mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: vec![[0.0, 0.0, 0.0]],
         indices: vec![0],
-        bounds: Aabb3D::new(glam::Vec3::NEG_ONE, glam::Vec3::ONE),
+        bounds: Aabb3D::new(glam::Vec3::NEG_ONE.to_script(), Vector3::ONE),
         lods: vec![reference_level(0.4), reference_level(0.15), reference_level(0.05)],
         ..Default::default()
     });
@@ -547,7 +547,11 @@ fn lod_select_computes_distance_relative_to_offset_camera() {
     let cam = spawn_test_camera(&mut world);
     let mut global = world.get_component_mut::<WorldTransform3D>(cam).unwrap();
     *global =
-        acacia_ecs::engine::world_transform_3d(glam::Vec3::new(0.0, 0.0, 10.0), global.rotation(), global.scale());
+        acacia_ecs::engine::world_transform_3d(
+            glam::Vec3::new(0.0, 0.0, 10.0),
+            global.rotation().to_glam(),
+            global.scale().to_glam(),
+        );
 
     let mesh = make_unit_mesh_handle_with_thresholds(&[]);
     let entity = spawn_visible_lod_entity(&mut world, glam::Vec3::new(0.0, 0.0, 14.0), mesh, 2);
@@ -575,7 +579,7 @@ fn an_imported_mesh_draws_its_base_up_close_and_each_level_one_boundary_further(
     acacia_loader::engine::handle_set_loaded(
         &base,
         acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
-            bounds: Aabb3D::new(glam::Vec3::NEG_ONE, glam::Vec3::ONE),
+            bounds: Aabb3D::new(glam::Vec3::NEG_ONE.to_script(), Vector3::ONE),
             lods: vec![reference_level(0.4), reference_level(0.15)],
             ..Default::default()
         }),

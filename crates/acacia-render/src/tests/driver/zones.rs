@@ -1,7 +1,7 @@
+use acacia_core::{SettingOverride, Vector3};
 use std::sync::Mutex;
 
 use super::*;
-use acacia_core::SettingOverride;
 use acacia_ecs::{WorldTransform2D, WorldTransform3D};
 use acacia_loader::Handle;
 use acacia_zone::engine::insert_zone_override;
@@ -99,7 +99,9 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
     world.add_component(
         local,
         Zone3D::default()
-            .with_shape(ZoneShape3D::Box { size: Vec3::splat(2.0) })
+            .with_shape(ZoneShape3D::Box {
+                size: Vector3::splat(2.0),
+            })
             .with_layers(1)
             .with_profile(profile(&world, 10.0)),
     );

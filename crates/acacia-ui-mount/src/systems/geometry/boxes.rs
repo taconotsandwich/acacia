@@ -43,7 +43,7 @@ pub fn scalar_corner_radii(radii: [[f32; 2]; 4]) -> [f32; 4] {
 /// Box `style` names by `which` (`border-box`, `padding-box`, or `content-box`),
 /// resolving `%` padding and `%` borders against containing-block width `cb_width`.
 pub fn paint_box(style: &ComputedStyle, which: BackgroundBox, layout: &acacia_core::Rect, cb_width: f32) -> PaintedBox {
-    let elliptical_radii = constrained_elliptical_corner_radii(style, layout.width, layout.height);
+    let elliptical_radii = constrained_elliptical_corner_radii(style, layout.width(), layout.height());
     let border = effective_border_widths(style, cb_width);
     let inset = match which {
         BackgroundBox::BorderBox => [0.0; 4],
@@ -170,12 +170,12 @@ pub fn inset_elliptical_box(
         ],
     ];
     PaintedBox {
-        rect: acacia_core::Rect {
-            x: layout.x + left,
-            y: layout.y + top,
-            width: (layout.width - left - right).max(0.0),
-            height: (layout.height - top - bottom).max(0.0),
-        },
+        rect: acacia_core::engine::rect(
+            layout.x() + left,
+            layout.y() + top,
+            (layout.width() - left - right).max(0.0),
+            (layout.height() - top - bottom).max(0.0),
+        ),
         corner_radii: scalar_corner_radii(elliptical_radii),
         elliptical_radii,
     }
@@ -210,7 +210,7 @@ fn containing_block_width_from_parent(
 ) -> f32 {
     let root_width = view
         .taffy_node(view.root())
-        .map_or(fallback_width, |node| layout_tree.layout(node).width);
+        .map_or(fallback_width, |node| layout_tree.layout(node).width());
 
     let mut cursor = first_parent;
     match style.position {
@@ -221,7 +221,7 @@ fn containing_block_width_from_parent(
                 {
                     let anc_cb = containing_block_width(view, layout_tree, anc, root_width);
                     let bw = effective_border_widths(view.style(anc), anc_cb);
-                    return (layout_tree.layout(node).width - bw[1] - bw[3]).max(0.0);
+                    return (layout_tree.layout(node).width() - bw[1] - bw[3]).max(0.0);
                 }
                 cursor = view.parent(anc);
             }
@@ -234,7 +234,7 @@ fn containing_block_width_from_parent(
                 {
                     let anc_cb = containing_block_width(view, layout_tree, anc, root_width);
                     let bw = effective_border_widths(view.style(anc), anc_cb);
-                    return (layout_tree.layout(node).width - bw[1] - bw[3]).max(0.0);
+                    return (layout_tree.layout(node).width() - bw[1] - bw[3]).max(0.0);
                 }
                 cursor = view.parent(anc);
             }

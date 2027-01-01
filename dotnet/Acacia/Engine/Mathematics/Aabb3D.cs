@@ -4,6 +4,10 @@ using System.Runtime.InteropServices;
 namespace Acacia.Engine.Mathematics;
 
 /// <summary>A 3D axis-aligned bounding box defined by its minimum and maximum corners.</summary>
+/// <remarks>
+/// A box whose minimum passes its maximum on an axis is empty: it contains no point, overlaps nothing and adds
+/// nothing to a union.
+/// </remarks>
 [StructLayout(LayoutKind.Sequential)]
 public readonly struct Aabb3D : IEquatable<Aabb3D>
 {
@@ -14,7 +18,7 @@ public readonly struct Aabb3D : IEquatable<Aabb3D>
     public Vector3 Max { get; }
 
     /// <summary>A zero-sized box at the origin.</summary>
-    public static Aabb3D Zero => new(Vector3.Zero, Vector3.Zero, validateOrder: false);
+    public static Aabb3D Zero => new(Vector3.Zero, Vector3.Zero, validate: false);
 
     /// <summary>
     /// An empty inverted box suitable as an identity for <see cref="Union"/> and <see cref="MergedWithPoint"/>.
@@ -23,56 +27,60 @@ public readonly struct Aabb3D : IEquatable<Aabb3D>
         new(
             new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity),
             new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity),
-            validateOrder: false
+            validate: false
         );
 
-    private Aabb3D(Vector3 min, Vector3 max, bool validateOrder)
+    private Aabb3D(Vector3 min, Vector3 max, bool validate)
     {
-        if (validateOrder)
+        if (validate)
         {
             RuntimeReferenceGuards.RequireFinite(min, nameof(min));
             RuntimeReferenceGuards.RequireFinite(max, nameof(max));
-            if (min.X > max.X || min.Y > max.Y || min.Z > max.Z)
-            {
-                throw new ArgumentException(
-                    $"{nameof(min)} must be less than or equal to {nameof(max)} componentwise.",
-                    nameof(min)
-                );
-            }
         }
 
         Min = min;
         Max = max;
     }
 
-    /// <summary>Constructs an <see cref="Aabb3D"/> from finite minimum and maximum corners.</summary>
+    /// <summary>
+    /// The box from <paramref name="min"/> to <paramref name="max"/>, empty when <paramref name="min"/> passes
+    /// <paramref name="max"/> on an axis.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// A number is not finite.
+    /// </exception>
     public Aabb3D(Vector3 min, Vector3 max)
-        : this(min, max, validateOrder: true) { }
+        : this(min, max, validate: true) { }
 
-    /// <summary>Constructs an <see cref="Aabb3D"/> from finite minimum and maximum corners.</summary>
+    /// <summary>The same box as <see cref="Aabb3D(Vector3, Vector3)"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// A number is not finite.
+    /// </exception>
     public static Aabb3D FromMinMax(Vector3 min, Vector3 max) => new(min, max);
 
-    /// <summary>Constructs an <see cref="Aabb3D"/> from its center and non-negative half-extents.</summary>
+    /// <summary>
+    /// The box of <paramref name="halfExtents"/> around <paramref name="center"/>, empty when one is negative.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// A number is not finite.
+    /// </exception>
     public static Aabb3D FromCenterHalfExtents(Vector3 center, Vector3 halfExtents)
     {
         RuntimeReferenceGuards.RequireFinite(center, nameof(center));
         RuntimeReferenceGuards.RequireFinite(halfExtents, nameof(halfExtents));
-        RuntimeReferenceGuards.RequireNonNegative(halfExtents.X, nameof(halfExtents));
-        RuntimeReferenceGuards.RequireNonNegative(halfExtents.Y, nameof(halfExtents));
-        RuntimeReferenceGuards.RequireNonNegative(halfExtents.Z, nameof(halfExtents));
         return new(center - halfExtents, center + halfExtents);
     }
 
-    /// <summary>Constructs an <see cref="Aabb3D"/> from its center and non-negative full size.</summary>
+    /// <summary>
+    /// The box of <paramref name="size"/> around <paramref name="center"/>, empty when a side is negative.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// A number is not finite.
+    /// </exception>
     public static Aabb3D FromCenterSize(Vector3 center, Vector3 size)
     {
-        RuntimeReferenceGuards.RequireFinite(center, nameof(center));
         RuntimeReferenceGuards.RequireFinite(size, nameof(size));
-        RuntimeReferenceGuards.RequireNonNegative(size.X, nameof(size));
-        RuntimeReferenceGuards.RequireNonNegative(size.Y, nameof(size));
-        RuntimeReferenceGuards.RequireNonNegative(size.Z, nameof(size));
-        Vector3 halfExtents = size * 0.5f;
-        return new(center - halfExtents, center + halfExtents);
+        return FromCenterHalfExtents(center, size * 0.5f);
     }
 
     /// <summary>The geometric center of the box.</summary>
@@ -122,7 +130,7 @@ public readonly struct Aabb3D : IEquatable<Aabb3D>
             return this;
         RequireFiniteCorners(nameof(Aabb3D));
         other.RequireFiniteCorners(nameof(other));
-        return new(Vector3.Min(Min, other.Min), Vector3.Max(Max, other.Max), validateOrder: false);
+        return new(Vector3.Min(Min, other.Min), Vector3.Max(Max, other.Max), validate: false);
     }
 
     /// <summary>Returns this box expanded to contain <paramref name="point"/>.</summary>

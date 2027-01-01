@@ -1,9 +1,9 @@
-use acacia_core::BodyType;
+use acacia_core::engine::ToGlam;
+use acacia_core::{BodyType, Vector2};
 use acacia_physics_rapier::common::configure_joint_limits_and_motor;
 use acacia_physics_rapier::dim2::{body_type_to_rapier, combine_rule, interaction_groups};
 use acacia_physics2d::components::{Collider2D, ColliderShape2D, Joint2D, JointKind2D, Rigidbody2D};
 use acacia_physics2d::engine::is_valid_edge;
-use glam::Vec2;
 use rapier2d::math::Vector;
 use rapier2d::prelude::{
     Collider, ColliderBuilder, ColliderHandle, FixedJoint, GenericJoint, InteractionGroups, LockedAxes, PrismaticJoint,
@@ -183,7 +183,7 @@ fn fixed_joint(anchor_a: Vector, anchor_b: Vector) -> GenericJoint {
     j.data
 }
 
-fn edge_shape(points: &[Vec2]) -> Option<SharedShape> {
+fn edge_shape(points: &[Vector2]) -> Option<SharedShape> {
     if !is_valid_edge(points) {
         tracing::warn!("ColliderShape2D::Edge needs at least two finite points, skipping shape");
         return None;
@@ -195,7 +195,7 @@ fn edge_shape(points: &[Vec2]) -> Option<SharedShape> {
     Some(SharedShape::polyline(points, None))
 }
 
-fn polygon_shape(vertices: &[Vec2]) -> Option<SharedShape> {
+fn polygon_shape(vertices: &[Vector2]) -> Option<SharedShape> {
     if vertices.len() < 3 || !vertices.iter().all(|v| v.is_finite()) {
         tracing::warn!("ColliderShape2D::Polygon needs at least three finite vertices, skipping shape");
         return None;
@@ -236,26 +236,31 @@ fn polygon_shape(vertices: &[Vec2]) -> Option<SharedShape> {
     ))
 }
 
-fn polygon_signed_area_x2(vertices: &[Vec2]) -> f64 {
+fn polygon_signed_area_x2(vertices: &[Vector2]) -> f64 {
     let n = vertices.len();
     (0..n)
-        .map(|i| vertices[i].as_dvec2().perp_dot(vertices[(i + 1) % n].as_dvec2()))
+        .map(|i| {
+            vertices[i]
+                .to_glam()
+                .as_dvec2()
+                .perp_dot(vertices[(i + 1) % n].to_glam().as_dvec2())
+        })
         .sum()
 }
 
-fn polygon_is_convex(vertices: &[Vec2], area: f64) -> bool {
+fn polygon_is_convex(vertices: &[Vector2], area: f64) -> bool {
     let n = vertices.len();
     let ccw = area.is_sign_positive();
     (0..n).all(|i| {
-        let a = vertices[i].as_dvec2();
-        let b = vertices[(i + 1) % n].as_dvec2();
-        let c = vertices[(i + 2) % n].as_dvec2();
+        let a = vertices[i].to_glam().as_dvec2();
+        let b = vertices[(i + 1) % n].to_glam().as_dvec2();
+        let c = vertices[(i + 2) % n].to_glam().as_dvec2();
         let cross = (b - a).perp_dot(c - b);
         if ccw { cross >= 0.0 } else { cross <= 0.0 }
     })
 }
 
-fn polygon_self_intersects(vertices: &[Vec2]) -> bool {
+fn polygon_self_intersects(vertices: &[Vector2]) -> bool {
     let n = vertices.len();
     (0..n).any(|i| {
         ((i + 2)..n).any(|j| {
@@ -267,11 +272,11 @@ fn polygon_self_intersects(vertices: &[Vec2]) -> bool {
     })
 }
 
-fn segments_intersect(p1: Vec2, p2: Vec2, q1: Vec2, q2: Vec2) -> bool {
-    let pd1 = p1.as_dvec2();
-    let pd2 = p2.as_dvec2();
-    let qd1 = q1.as_dvec2();
-    let qd2 = q2.as_dvec2();
+fn segments_intersect(p1: Vector2, p2: Vector2, q1: Vector2, q2: Vector2) -> bool {
+    let pd1 = p1.to_glam().as_dvec2();
+    let pd2 = p2.to_glam().as_dvec2();
+    let qd1 = q1.to_glam().as_dvec2();
+    let qd2 = q2.to_glam().as_dvec2();
     let d1 = (pd2 - pd1).perp_dot(qd1 - pd1);
     let d2 = (pd2 - pd1).perp_dot(qd2 - pd1);
     let d3 = (qd2 - qd1).perp_dot(pd1 - qd1);
@@ -285,6 +290,6 @@ fn segments_intersect(p1: Vec2, p2: Vec2, q1: Vec2, q2: Vec2) -> bool {
         || (d4 == 0.0 && on_segment(q1, q2, p2))
 }
 
-fn on_segment(a: Vec2, b: Vec2, p: Vec2) -> bool {
-    p.cmpge(a.min(b)).all() && p.cmple(a.max(b)).all()
+fn on_segment(a: Vector2, b: Vector2, p: Vector2) -> bool {
+    p.to_glam().cmpge(a.min(b).to_glam()).all() && p.to_glam().cmple(a.max(b).to_glam()).all()
 }

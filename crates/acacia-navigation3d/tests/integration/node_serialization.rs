@@ -3,14 +3,13 @@
 //! preserved; only the authored configuration fields must match.
 
 use acacia_app::App;
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::transform3d::Transform3D;
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::NavAreaId;
 use acacia_navigation3d::{NavMeshAgent3D, NavMeshObstacle3D, NavMeshSurface3D, NavigationPlugin3D};
 use acacia_navigation3d::{ObstacleShape3D, OffMeshLink};
 use acacia_node::{NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string};
-use glam::Vec3;
 use uuid::Uuid;
 
 fn make_app() -> App {
@@ -78,7 +77,7 @@ fn nav_mesh_agent_roundtrips_through_toml() {
     agent.set_auto_braking(false);
     // Mutate runtime fields too: they should NOT round-trip (they are
     // `#[serde(skip)]` on the component) but must not break the save.
-    agent.set_destination(Vec3::new(1.0, 0.0, 1.0));
+    agent.set_destination(Vector3::new(1.0, 0.0, 1.0));
     app.world.add_component(entity, agent);
 
     let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
@@ -105,7 +104,7 @@ fn nav_mesh_agent_roundtrips_through_toml() {
     // Runtime fields default to clean state.
     assert!(loaded.destination().is_none());
     assert!(loaded.path().is_empty());
-    assert_eq!(loaded.velocity(), Vec3::ZERO);
+    assert_eq!(loaded.velocity(), Vector3::ZERO);
     assert!(!loaded.has_reached_destination());
     assert!(!loaded.is_on_off_mesh_link());
 }
@@ -158,8 +157,8 @@ fn off_mesh_link_roundtrips_through_toml() {
     app.world.add_component(
         entity,
         OffMeshLink::default()
-            .with_start(Vec3::new(1.0, 2.0, 3.0))
-            .with_end(Vec3::new(4.0, 5.0, 6.0))
+            .with_start(Vector3::new(1.0, 2.0, 3.0))
+            .with_end(Vector3::new(4.0, 5.0, 6.0))
             .with_bidirectional(true)
             .with_area(NavAreaId(4))
             .with_width(1.5)
@@ -179,8 +178,8 @@ fn off_mesh_link_roundtrips_through_toml() {
         .world
         .get_component::<OffMeshLink>(loaded_entity)
         .expect("OffMeshLink restored");
-    assert_eq!(link.start(), Vec3::new(1.0, 2.0, 3.0));
-    assert_eq!(link.end(), Vec3::new(4.0, 5.0, 6.0));
+    assert_eq!(link.start(), Vector3::new(1.0, 2.0, 3.0));
+    assert_eq!(link.end(), Vector3::new(4.0, 5.0, 6.0));
     assert!(link.bidirectional());
     assert_eq!(link.area(), NavAreaId(4));
     assert!((link.width() - 1.5).abs() < 1e-6);

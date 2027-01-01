@@ -1,10 +1,10 @@
+use acacia_core::{AssetId, Quaternion, Vector3Int};
 use acacia_editor_protocol::viewport::{
     ToolModifiers, ToolPointerButton, ToolPointerEvent, ToolPointerPhase, ToolResponse, ToolShape,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use acacia_core::AssetId;
 use acacia_ecs::Transform3D;
 use acacia_editor::host::EditorHost;
 use acacia_editor::package::WorldTransform3DProvider;
@@ -40,7 +40,7 @@ fn world_3d(chain: &[TransformData3D]) -> acacia_ecs::WorldTransform3D {
     let mut locals = chain.iter().map(|local| {
         Transform3D::identity()
             .with_local_position(local.position.into())
-            .with_local_rotation(Quat::from_array(local.rotation))
+            .with_local_rotation(Quaternion::from_array(local.rotation))
             .with_local_scale(local.scale.into())
     });
     let mut global = locals.next().unwrap_or_else(Transform3D::identity).to_world();
@@ -349,14 +349,14 @@ fn paint_stroke_writes_on_release_and_undo_reloads_the_previous_cells() {
         2,
         "stroke ghosts remain until reimport reloads the tool"
     );
-    assert_eq!(tools.data().get_tile(IVec3::ZERO).tile_id(), Some(7));
+    assert_eq!(tools.data().get_tile(Vector3Int::ZERO).tile_id(), Some(7));
     tools.history("Acacia.Editor.Session.Undo.Undo");
     assert_eq!(tools.data().used_cell_count(), 0);
     assert!(!tools.services.session().borrow().snapshot().can_undo);
     tools.pointer(ToolPointerPhase::Down, 2.25, ToolPointerButton::Primary);
     tools.pointer(ToolPointerPhase::Up, 2.25, ToolPointerButton::Primary);
     assert_eq!(tools.data().used_cell_count(), 1);
-    assert_eq!(tools.data().get_tile(IVec3::new(2, 0, 0)).tile_id(), Some(7));
+    assert_eq!(tools.data().get_tile(Vector3Int::new(2, 0, 0)).tile_id(), Some(7));
 }
 
 #[test]
@@ -380,7 +380,7 @@ fn missing_data_create_assign_and_paint_undo_together() {
     tools.history("Acacia.Editor.Session.Undo.Redo");
     assert_eq!(tools.data_id(), id);
     assert_eq!(
-        tools.data().get_tile(IVec3::ZERO).orientation(),
+        tools.data().get_tile(Vector3Int::ZERO).orientation(),
         CellOrientation::IDENTITY
     );
 }
@@ -495,7 +495,7 @@ fn clearing_existing_tile_data_uses_the_same_absent_reference_before_paint() {
     );
     tools.pointer(ToolPointerPhase::Up, 2.25, ToolPointerButton::Primary);
     assert_ne!(tools.data_id(), previous);
-    assert_eq!(tools.data().get_tile(IVec3::new(2, 0, 0)).tile_id(), Some(7));
+    assert_eq!(tools.data().get_tile(Vector3Int::new(2, 0, 0)).tile_id(), Some(7));
     tools.history("Acacia.Editor.Session.Undo.Undo");
     assert_eq!(tools.data_id(), "");
     assert!(!tools.services.session().borrow().snapshot().can_undo);
@@ -524,7 +524,7 @@ fn hit_face_paint_right_drag_erase_and_pick_share_the_committed_cells() {
     tools.pointer(ToolPointerPhase::Up, 0.25, ToolPointerButton::Primary);
     assert_eq!(tools.data().used_cell_count(), 2);
     assert_eq!(
-        tools.data().get_tile(IVec3::Y).orientation(),
+        tools.data().get_tile(Vector3Int::UP).orientation(),
         CellOrientation::new(17).unwrap()
     );
     brush["mode"] = json!(2);
@@ -547,7 +547,7 @@ fn hit_face_paint_right_drag_erase_and_pick_share_the_committed_cells() {
     assert_eq!(tools.data().used_cell_count(), 2);
     tools.pointer(ToolPointerPhase::Up, 0.25, ToolPointerButton::Secondary);
     assert_eq!(tools.data().used_cell_count(), 1);
-    assert_eq!(tools.data().get_tile(IVec3::ZERO).tile_id(), Some(7));
+    assert_eq!(tools.data().get_tile(Vector3Int::ZERO).tile_id(), Some(7));
     tools.history("Acacia.Editor.Session.Undo.Undo");
     assert_eq!(tools.data().used_cell_count(), 2);
     tools.history("Acacia.Editor.Session.Undo.Undo");
@@ -575,7 +575,7 @@ fn transformed_rays_target_local_cells_and_the_selected_floor_axis() {
     for phase in [ToolPointerPhase::Down, ToolPointerPhase::Up] {
         tools.pointer_ray(phase, [-20.0, 20.5, 31.0], [1.0, 0.0, 0.0], ToolPointerButton::Primary);
     }
-    assert_eq!(tools.data().get_tile(IVec3::ZERO).tile_id(), Some(7));
+    assert_eq!(tools.data().get_tile(Vector3Int::ZERO).tile_id(), Some(7));
     let mut brush = tools.brush(None);
     brush["transform"]["floorAxis"] = json!(CellAxis::PositiveX as u8);
     brush["transform"]["floorLevel"] = json!(-2);
@@ -583,7 +583,7 @@ fn transformed_rays_target_local_cells_and_the_selected_floor_axis() {
     for phase in [ToolPointerPhase::Down, ToolPointerPhase::Up] {
         tools.pointer_ray(phase, [9.25, 40.0, 39.0], [0.0, -1.0, 0.0], ToolPointerButton::Primary);
     }
-    assert_eq!(tools.data().get_tile(IVec3::new(-2, 0, 2)).tile_id(), Some(7));
+    assert_eq!(tools.data().get_tile(Vector3Int::new(-2, 0, 2)).tile_id(), Some(7));
     assert_eq!(tools.data().used_cell_count(), 2);
 }
 

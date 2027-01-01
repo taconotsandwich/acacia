@@ -5,7 +5,7 @@ use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use acacia_app::{FrameDemand, SortLayer, SortOrder};
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, Vector2};
 use acacia_ecs::World;
 use acacia_editor::dock::controller::DockState;
 use acacia_editor::session::EditorSession;
@@ -66,11 +66,11 @@ fn tiles_world(handle: SessionHandle) -> (World, Entity) {
             .with_target_window(PRIMARY_WINDOW_ID)
             .with_sort_layer(SortLayer::new(1))
             .with_sort_order(SortOrder::new(0))
-            .with_reference_resolution([200.0, 200.0])
+            .with_reference_resolution(Vector2::new(200.0, 200.0))
             .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)
             .with_pixels_per_unit(100.0)
-            .with_world_size([1.0, 1.0])
+            .with_world_size(Vector2::new(1.0, 1.0))
             .with_depth_test(false)
             .with_face_camera(false),
     );

@@ -4,7 +4,8 @@
 //! `"NavObstacleCarve"` and `"NavRvoStep"`.
 
 use acacia_app::Time;
-use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::system::param::{EventWriter, Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep, WorldTransform3D};
 use acacia_navigation::agent::{
@@ -135,11 +136,11 @@ pub fn update_nav_mesh_agents_3d(
             let trigger_end =
                 link.bidirectional && horizontal_distance(agent_pos, link.end) <= OFF_MESH_LINK_TRIGGER_RADIUS;
             if trigger_start {
-                entered_link = Some((link.clone(), link.start, link.end));
+                entered_link = Some((link.clone(), link.start.to_glam(), link.end.to_glam()));
                 break;
             }
             if trigger_end {
-                entered_link = Some((link.clone(), link.end, link.start));
+                entered_link = Some((link.clone(), link.end.to_glam(), link.start.to_glam()));
                 break;
             }
         }
@@ -148,8 +149,8 @@ pub fn update_nav_mesh_agents_3d(
             let tag = link.tag.clone();
             let bidirectional = link.bidirectional;
             let traversed = OffMeshLink {
-                start,
-                end,
+                start: start.to_script(),
+                end: end.to_script(),
                 bidirectional: link.bidirectional,
                 area: link.area,
                 width: link.width,
@@ -185,7 +186,12 @@ pub fn update_nav_mesh_agents_3d(
             Vec3::ZERO
         };
         let acceleration = agent.acceleration;
-        steer_agent_velocity(&mut agent.state, direction * preferred_speed, acceleration, dt);
+        steer_agent_velocity(
+            &mut agent.state,
+            (direction * preferred_speed).to_script(),
+            acceleration,
+            dt,
+        );
 
         if agent.avoidance_enabled {
             let preferred = agent.state.preferred_velocity;
@@ -197,7 +203,7 @@ pub fn update_nav_mesh_agents_3d(
 }
 
 /// Distance between two points projected onto the XZ plane.
-fn horizontal_distance(a: Vec3, b: Vec3) -> f32 {
+fn horizontal_distance(a: Vector3, b: Vector3) -> f32 {
     let dx = b.x - a.x;
     let dz = b.z - a.z;
     (dx * dx + dz * dz).sqrt()

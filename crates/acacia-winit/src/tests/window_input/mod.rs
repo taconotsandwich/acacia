@@ -1,6 +1,6 @@
 use super::*;
+use acacia_core::{Vector2, WindowId};
 
-use acacia_core::WindowId;
 use acacia_input_core::PointerId;
 use acacia_window::{
     PRIMARY_WINDOW_ID, PointerButton, PointerKind, WindowEvent, WindowEventKind, WindowInputFrames, WindowWheelPhase,
@@ -122,7 +122,10 @@ fn primary_gameplay_input_reads_the_window_frame() {
     assert_eq!(
         adapted,
         vec![
-            ("Mouse/Position".to_string(), InputValue::Vector2([40.0, 60.0])),
+            (
+                "Mouse/Position".to_string(),
+                InputValue::Vector2(Vector2::new(40.0, 60.0))
+            ),
             ("Mouse/LeftButton".to_string(), InputValue::Button(true)),
             ("Keyboard/Space".to_string(), InputValue::Button(true)),
         ]
@@ -177,7 +180,10 @@ fn wheel_reaches_gameplay_as_one_accumulated_scroll_delta() {
 
     assert_eq!(
         adapted,
-        vec![("Mouse/ScrollDelta".to_string(), InputValue::Vector2([0.0, 4.0]))]
+        vec![(
+            "Mouse/ScrollDelta".to_string(),
+            InputValue::Vector2(Vector2::new(0.0, 4.0))
+        )]
     );
 }
 
@@ -363,12 +369,7 @@ fn losing_focus_closes_the_composition_for_gameplay_too() {
     assert_eq!(adapted.last(), Some(&TextInputEvent::CompositionDisabled));
 }
 
-const CARET: Rect = Rect {
-    x: 120.0,
-    y: 48.0,
-    width: 2.0,
-    height: 18.0,
-};
+const CARET: Rect = Rect::new(120.0, 48.0, 2.0, 18.0);
 
 #[test]
 fn a_focused_text_window_opens_its_ime_at_the_candidate_rectangle() {
@@ -506,7 +507,7 @@ fn device_motion_produces_mouse_delta_while_locked() {
     let event = adapt_device_motion(&motion, state.focused).expect("raw motion reaches gameplay while locked");
     assert_eq!(event.device_id, InputDeviceId(1));
     assert_eq!(event.control_path, "Mouse/Delta");
-    assert_eq!(event.value, InputValue::Vector2([3.5, -2.0]));
+    assert_eq!(event.value, InputValue::Vector2(Vector2::new(3.5, -2.0)));
     assert!(adapt_device_motion(&motion, false).is_none());
     assert!(
         adapt_device_motion(

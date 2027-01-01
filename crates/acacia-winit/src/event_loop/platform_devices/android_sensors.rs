@@ -408,21 +408,21 @@ impl MotionSensorBackend for AndroidMotionSensors {
             events.push(QueuedInputEvent {
                 device_id: GYROSCOPE_DEVICE_ID,
                 control_path: "Gyroscope/AngularVelocity".into(),
-                value: InputValue::Vector3(gyro),
+                value: InputValue::Vector3(gyro.into()),
             });
         }
         if let Some(accel) = latest.accel {
             events.push(QueuedInputEvent {
                 device_id: ACCELEROMETER_DEVICE_ID,
                 control_path: "Accelerometer/Acceleration".into(),
-                value: InputValue::Vector3(accel),
+                value: InputValue::Vector3(accel.into()),
             });
         }
         if let Some(attitude) = latest.attitude {
             events.push(QueuedInputEvent {
                 device_id: ATTITUDE_SENSOR_DEVICE_ID,
                 control_path: "AttitudeSensor/Attitude".into(),
-                value: InputValue::Quaternion(attitude),
+                value: InputValue::Quaternion(attitude.into()),
             });
         }
     }

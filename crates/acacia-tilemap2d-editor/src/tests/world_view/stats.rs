@@ -1,6 +1,7 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, Rect, RectInt};
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_loader::Handle;
 use acacia_render2d::Camera2D;
@@ -16,7 +17,7 @@ fn tilemap(cells: &[IVec2]) -> Tilemap2D {
     Tilemap2D::with_tiles(
         Handle::new(AssetId::new()),
         Handle::new(AssetId::new()),
-        RectInt::new(IVec2::ZERO, IVec2::splat(4)),
+        RectInt::new(Vector2Int::ZERO, IVec2::splat(4).to_script()),
         SortLayer::new(0),
         SortOrder::new(0),
         tiles,
@@ -44,7 +45,7 @@ fn collect_counts_the_occupied_cells_of_each_prepared_range() {
         height: 64,
         ..Default::default()
     });
-    let viewport = Rect::from_min_max(Vec2::splat(0.05), Vec2::splat(1.95));
+    let viewport = Rect::from_min_max(Vector2::splat(0.05), Vector2::splat(1.95));
     let entity = world.spawn();
     let prepared = prepare_tilemap(entity, &map, &tileset, &atlas, 0, Vec2::ZERO, 16.0, viewport).unwrap();
     world.add_component(entity, map);

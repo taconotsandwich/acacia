@@ -1,6 +1,5 @@
-use acacia_core::BodyType;
+use acacia_core::{BVec3, BodyType};
 use acacia_ecs::Component;
-use glam::BVec3;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Component)]

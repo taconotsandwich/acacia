@@ -1,6 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::naming_policy::rust_public_api::glam_types::{collect_mentioned_glam_types, glam_type_entries};
 use crate::naming_policy::script_crates::{derive_crate_features, features_for_crate, merge_resolved_features};
 use crate::naming_policy::script_surface_audit::closure::check_closure;
 use crate::naming_policy::script_surface_audit::doc_hidden::check_doc_hidden_sources;
@@ -80,37 +79,22 @@ fn workspace_catalog_features_cover_script_crates_without_host_backends() {
 }
 
 #[test]
-fn glam_collection_only_picks_script_api_references_and_emits_type_only_entries() {
-    let api_text = r#"
-pub struct acacia_physics2d::script::Body2D
-pub acacia_physics2d::script::Body2D::freeze_axes: glam::bool::bvec2::BVec2
-impl acacia_physics2d::Body2D
-pub fn acacia_physics2d::Body2D::velocity(&self) -> glam::f32::vec2::Vec2
-pub struct acacia_physics2d::InternalDebug
-pub acacia_physics2d::InternalDebug::matrix: glam::f32::mat4::Mat4
-pub fn acacia_physics2d::script::origin() -> glam::f32::vec3::Vec3
-pub const acacia_physics2d::script::UP: glam::f32::vec3::Vec3
-pub const acacia_physics2d::INTERNAL_QUAT: glam::f32::quat::Quat
-"#;
-    let script_types = BTreeSet::from(["Body2D".to_owned()]);
-    let mentioned = collect_mentioned_glam_types(api_text, &script_types);
-    assert_eq!(
-        mentioned,
-        BTreeSet::from(["BVec2".to_owned(), "Vec2".to_owned(), "Vec3".to_owned()])
+fn closure_check_refuses_an_engine_maths_type() {
+    let exports = BTreeSet::from(["Config".to_owned()]);
+    let violations = check_closure(&[CrateScriptApi {
+        package: "acacia-demo",
+        exported_names: &exports,
+        foreign_sources: &BTreeMap::new(),
+        public_api_text: concat!(
+            "pub struct acacia_demo::script::Config\n",
+            "pub acacia_demo::script::Config::offset: glam::f32::vec3::Vec3\n",
+        ),
+    }]);
+    assert_eq!(violations.len(), 1, "{violations:?}");
+    assert!(
+        violations[0].message.contains("glam::f32::vec3::Vec3"),
+        "{violations:?}"
     );
-
-    let entries = glam_type_entries(&mentioned);
-    assert_eq!(entries.len(), 3);
-    assert!(entries.iter().all(|e| {
-        e.crate_name == "glam"
-            && e.target_assembly == "Acacia.Engine"
-            && e.kind == "struct"
-            && e.member_name.is_empty()
-            && e.detail.is_empty()
-            && e.is_script_api
-    }));
-    let names: Vec<&str> = entries.iter().map(|e| e.type_name.as_str()).collect();
-    assert_eq!(names, vec!["BVec2", "Vec2", "Vec3"]);
 }
 
 #[test]
@@ -127,7 +111,7 @@ fn closure_check_accepts_allowed_types_and_same_crate_engine_seal() {
 pub trait acacia_demo::script::Material: acacia_demo::engine::MaterialSeal + core::fmt::Debug
 pub fn acacia_demo::Material::id(&self) -> uuid::Uuid
 pub struct acacia_demo::script::Config
-pub acacia_demo::script::Config::offset: glam::f32::vec3::Vec3
+pub acacia_demo::script::Config::id: uuid::Uuid
 pub acacia_demo::script::Config::name: alloc::string::String
 pub acacia_demo::script::Config::handle: acacia_other::script::SharedHandle
 pub enum acacia_demo::script::Mode
@@ -167,8 +151,8 @@ fn closure_check_handles_qualified_impl_generics_self_projections_and_bitflags_i
     let main_api = concat!(
         "pub struct acacia_demo::script::TweenClip\n",
         "impl acacia_demo::TweenClip\n",
-        "pub fn acacia_demo::TweenClip::to_vec2<impl core::convert::Into<glam::f32::vec2::Vec2>>",
-        "(&mut self, impl core::convert::Into<glam::f32::vec2::Vec2>) -> &mut Self\n",
+        "pub fn acacia_demo::TweenClip::to_text<impl core::convert::Into<alloc::string::String>>",
+        "(&mut self, impl core::convert::Into<alloc::string::String>) -> &mut Self\n",
         "pub fn acacia_demo::TweenClip::with_block<",
         "impl core::convert::Into<acacia_core::setting::block::SettingBlock>>",
         "(&mut self, impl core::convert::Into<acacia_core::setting::block::SettingBlock>) -> &mut Self\n",

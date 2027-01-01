@@ -1,3 +1,4 @@
+use acacia_core::Vector3;
 use std::sync::Arc;
 
 use acacia_loader::AssetError;
@@ -155,9 +156,9 @@ fn runtime_mesh_cleanup_stale_and_remove_without_gpu() {
     let live = registry
         .create(&crate::MeshData {
             positions: &[
-                glam::Vec3::new(0.0, 0.0, 0.0),
-                glam::Vec3::new(1.0, 0.0, 0.0),
-                glam::Vec3::new(0.0, 1.0, 0.0),
+                Vector3::new(0.0, 0.0, 0.0),
+                Vector3::new(1.0, 0.0, 0.0),
+                Vector3::new(0.0, 1.0, 0.0),
             ],
             indices: &[0, 1, 2],
             ..Default::default()
@@ -166,9 +167,9 @@ fn runtime_mesh_cleanup_stale_and_remove_without_gpu() {
     let stale = registry
         .create(&crate::MeshData {
             positions: &[
-                glam::Vec3::new(0.0, 0.0, 0.0),
-                glam::Vec3::new(1.0, 0.0, 0.0),
-                glam::Vec3::new(0.0, 1.0, 0.0),
+                Vector3::new(0.0, 0.0, 0.0),
+                Vector3::new(1.0, 0.0, 0.0),
+                Vector3::new(0.0, 1.0, 0.0),
             ],
             indices: &[0, 1, 2],
             ..Default::default()

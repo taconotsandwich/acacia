@@ -1,7 +1,7 @@
 use super::*;
 use crate::overlays::overlay_get_camera_2d;
 use acacia_app::RenderLayerMask;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Vector2Int};
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -390,7 +390,7 @@ fn camera_2d_round_trips_every_field_through_the_live_component() {
         .with_clear_mode(acacia_render::CameraClearMode::DepthOnly)
         .with_zone_anchor(Some(acacia_core::Entity::new(42, 7)))
         .with_scaling_mode(acacia_render2d::PixelScalingMode::PixelPerfectViewport)
-        .with_reference_resolution(glam::UVec2::new(640, 360))
+        .with_reference_resolution(Vector2Int::new(640, 360))
         .with_framing_mode(acacia_render2d::PixelFramingMode::Crop)
         .with_pixel_snap_mode(Some(acacia_render2d::PixelSnapMode::Vertex))
         .with_upscale_filter(Some(acacia_render2d::PixelUpscaleFilter::SharpBilinear))

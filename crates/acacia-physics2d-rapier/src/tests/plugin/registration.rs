@@ -43,7 +43,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             .with_interpolation(Interpolation::Interpolate),
     );
     let collider = circle(0.5)
-        .with_offset(Vec2::new(1.0, 2.0))
+        .with_offset(Vector2::new(1.0, 2.0))
         .with_is_trigger(true)
         .with_density(2.5)
         .with_contact_skin(0.01);
@@ -78,7 +78,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .get_component::<Collider2D>(loaded)
         .expect("collider2d should load");
     assert_eq!(*col.shape(), ColliderShape2D::Circle { radius: 0.5 });
-    assert_eq!(col.offset(), Vec2::new(1.0, 2.0));
+    assert_eq!(col.offset(), Vector2::new(1.0, 2.0));
     assert!(col.is_trigger());
     assert_eq!(col.density(), 2.5);
     assert_eq!(col.contact_skin(), 0.01);

@@ -1,8 +1,11 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use acacia_app::{App, FrameExecution, SortLayer, SortOrder};
-use acacia_core::{Asset, AssetId, AssetRef, ComponentTypeId, Entity, PackCompression, Rect, RectInt};
+use acacia_core::{
+    Asset, AssetId, AssetRef, ComponentTypeId, Entity, PackCompression, Rect, RectInt, Vector2, Vector2Int,
+};
 use acacia_ecs::ChangeReader;
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
@@ -61,7 +64,7 @@ fn stage_scene(app: &mut App, file: &NodeFile) -> AssetId {
 }
 
 fn plain_tile() -> TileDef2D {
-    TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)))
+    TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)))
 }
 
 fn scene_tile(scene: AssetId) -> TileDef2D {
@@ -84,7 +87,7 @@ fn spawn_tilemap(world: &mut World, tileset: Handle<Tileset2D>, size: IVec2, til
     let tilemap = Tilemap2D::with_tiles(
         tileset,
         Handle::new(AssetId::new()),
-        RectInt::new(IVec2::ZERO, size),
+        RectInt::new(Vector2Int::ZERO, size.to_script()),
         SortLayer::new(0),
         SortOrder::new(0),
         tiles,
@@ -99,7 +102,7 @@ fn instance_at(world: &World, tilemap: Entity, cell: IVec2) -> Option<Entity> {
     world
         .get_component::<Tilemap2D>(tilemap)
         .expect("tilemap")
-        .instance_at(cell)
+        .instance_at(cell.to_script())
 }
 
 /// Every scene-tile root in the world that stands for a cell of `tilemap`.
@@ -121,7 +124,7 @@ fn set_tile(world: &mut World, tilemap: Entity, cell: IVec2, tile: TileCell2D) {
     world
         .get_component_mut::<Tilemap2D>(tilemap)
         .expect("tilemap")
-        .set_tile(cell, tile)
+        .set_tile(cell.to_script(), tile)
         .expect("tile set");
 }
 
@@ -162,16 +165,16 @@ fn a_scene_tile_spawns_one_instance_at_its_cell_centre_and_a_second_sync_adds_no
         app.world.get_component::<NodeInstanceSource>(root).unwrap().asset_id,
         Some(scene)
     );
-    let centre =
-        app.world
-            .get_component::<Tilemap2D>(tilemap)
-            .unwrap()
-            .tile_to_local(cell, &tileset.get().unwrap(), PPU);
-    assert_eq!(centre, Vec2::new(2.5, 0.5));
+    let centre = app.world.get_component::<Tilemap2D>(tilemap).unwrap().tile_to_local(
+        cell.to_script(),
+        &tileset.get().unwrap(),
+        PPU,
+    );
+    assert_eq!(centre, Vector2::new(2.5, 0.5));
     let placed = local(&app.world, root);
     assert_eq!(placed.local_position(), centre);
     assert_eq!(placed.local_rotation(), 0.0);
-    assert_eq!(placed.local_scale(), Vec2::ONE);
+    assert_eq!(placed.local_scale(), Vector2::ONE);
     assert_eq!(app.world.collect_descendants(tilemap).len(), 2, "root and its child");
 
     sync_tilemap_2d_scene_tiles_system(&mut app.world);
@@ -197,9 +200,9 @@ fn an_instance_is_turned_and_mirrored_as_its_cell_s_flips_turn_the_tile_s_shapes
         let root = instance_at(&app.world, tilemap, IVec2::new(x as i32, 0)).expect("instance");
         let placed = local(&app.world, root);
         for point in [Vec2::new(0.25, 0.0), Vec2::new(0.0, 0.5), Vec2::new(-0.125, 0.375)] {
-            let [tx, ty] = cell.transform_point([point.x + 0.5, point.y + 0.5]);
+            let Vector2 { x: tx, y: ty } = cell.transform_point(Vector2::new(point.x + 0.5, point.y + 0.5));
             let expected = Vec2::new(tx - 0.5, ty - 0.5);
-            let got = placed.affine().transform_vector2(point);
+            let got = placed.to_matrix().to_glam().transform_vector2(point);
             assert!(
                 got.abs_diff_eq(expected, 1e-5),
                 "cell {x}: {point} gave {got}, expected {expected}"
@@ -275,7 +278,7 @@ fn shrinking_the_bounds_removes_the_instances_outside_and_keeps_the_ones_inside(
     app.world
         .get_component_mut::<Tilemap2D>(tilemap)
         .unwrap()
-        .resize_bounds(RectInt::new(IVec2::ZERO, IVec2::ONE))
+        .resize_bounds(RectInt::new(Vector2Int::ZERO, Vector2Int::ONE))
         .unwrap();
     sync_tilemap_2d_scene_tiles_system(&mut app.world);
 
@@ -478,14 +481,14 @@ fn a_changed_layout_spawns_every_instance_again_at_its_new_place() {
     sync_tilemap_2d_scene_tiles_system(&mut app.world);
     let cell = IVec2::new(1, 0);
     let before = instance_at(&app.world, tilemap, cell).unwrap();
-    assert_eq!(local(&app.world, before).local_position(), Vec2::new(1.5, 0.5));
+    assert_eq!(local(&app.world, before).local_position(), Vector2::new(1.5, 0.5));
 
     app.world.resource_mut::<PixelsPerUnit>().0 = 8.0;
     sync_tilemap_2d_scene_tiles_system(&mut app.world);
 
     let after = instance_at(&app.world, tilemap, cell).expect("instance at the new scale");
     assert!(!app.world.is_alive(before));
-    assert_eq!(local(&app.world, after).local_position(), Vec2::new(3.0, 1.0));
+    assert_eq!(local(&app.world, after).local_position(), Vector2::new(3.0, 1.0));
     assert_eq!(instance_roots(&app.world, tilemap).len(), 2);
 }
 
@@ -521,7 +524,7 @@ fn the_plugin_gives_a_new_instance_its_world_transform_in_the_frame_it_spawns() 
     let tilemap = spawn_tilemap(&mut app.world, tileset, IVec2::new(2, 1), vec![TileCell2D::new(0); 2]);
     app.world.add_component(
         tilemap,
-        Transform2D::identity().with_local_position(Vec2::new(10.0, 20.0)),
+        Transform2D::identity().with_local_position(Vector2::new(10.0, 20.0)),
     );
 
     app.run_frame(FrameExecution::UpdateAndRender);
@@ -531,7 +534,7 @@ fn the_plugin_gives_a_new_instance_its_world_transform_in_the_frame_it_spawns() 
         .world
         .get_component::<WorldTransform2D>(root)
         .expect("WorldTransform2D");
-    assert_eq!(world_transform.position(), Vec2::new(11.5, 20.5));
+    assert_eq!(world_transform.position(), Vector2::new(11.5, 20.5));
 }
 
 struct SingleCatalog {

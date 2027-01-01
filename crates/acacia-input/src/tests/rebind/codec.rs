@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector2;
 
 #[test]
 fn malformed_toml_is_reported_as_an_issue() {
@@ -178,7 +179,7 @@ fn processor_overrides_follow_the_paths_and_round_trip_by_action_key() {
         (
             "Gameplay/Look".to_owned(),
             InputProcessorOverrides {
-                scale: Vec2::new(2.5, 0.125),
+                scale: Vector2::new(2.5, 0.125),
                 invert_x: false,
                 invert_y: true,
                 deadzone: Some(0.2),
@@ -238,7 +239,7 @@ sensitivity = 2.0
 "#,
     );
     let look = InputProcessorOverrides {
-        scale: Vec2::new(2.0, 3.0),
+        scale: Vector2::new(2.0, 3.0),
         ..Default::default()
     };
     let aim = InputProcessorOverrides {

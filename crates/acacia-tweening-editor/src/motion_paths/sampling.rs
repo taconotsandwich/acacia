@@ -3,6 +3,7 @@
 //! that carries a key's local value to the world.
 
 use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::{Parent, World, WorldTransform2D, WorldTransform3D};
 use acacia_tween::{TweenBindings, TweenClip, TweenError, TweenPreview};
 use glam::{Quat, Vec3};
@@ -76,10 +77,11 @@ pub fn world_position(world: &World, probe: PositionProbe) -> Option<Vec3> {
     match probe.dimension {
         Dimension::D3 => world
             .get_component::<WorldTransform3D>(probe.entity)
-            .map(|global| global.position()),
+            .map(|global| global.position())
+            .to_glam(),
         Dimension::D2 => world
             .get_component::<WorldTransform2D>(probe.entity)
-            .map(|global| global.position().extend(0.0)),
+            .map(|global| global.position().to_glam().extend(0.0)),
     }
 }
 
@@ -110,14 +112,14 @@ impl Frame {
         };
         match probe.dimension {
             Dimension::D3 => world.get_component::<WorldTransform3D>(parent).map(|global| Self {
-                translation: global.position(),
-                rotation: global.rotation(),
-                scale: global.scale(),
+                translation: global.position().to_glam(),
+                rotation: global.rotation().to_glam(),
+                scale: global.scale().to_glam(),
             }),
             Dimension::D2 => world.get_component::<WorldTransform2D>(parent).map(|global| Self {
-                translation: global.position().extend(0.0),
+                translation: global.position().to_glam().extend(0.0),
                 rotation: Quat::from_rotation_z(global.rotation()),
-                scale: global.scale().extend(1.0),
+                scale: global.scale().to_glam().extend(1.0),
             }),
         }
         .unwrap_or(Self::IDENTITY)

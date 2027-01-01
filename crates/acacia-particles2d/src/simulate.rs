@@ -1,5 +1,6 @@
 use acacia_app::Time;
-use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
+use acacia_core::{Entity, Vector2};
 use acacia_ecs::{Active, IncludeInactive, Query, Res, ResMut, WorldTransform2D};
 use acacia_loader::AssetServer;
 #[cfg(feature = "physics-2d")]
@@ -11,7 +12,6 @@ use acacia_vfx::engine::component_kit::{
     CollisionProvider, CompiledEffectCache, ParticleOutputs, ParticleSystemComponent, SimulationInputs,
     SimulationResources, simulate_particle_system,
 };
-use glam::Vec2;
 
 use crate::culling::{CameraView2D, emitter_lod_inputs_2d};
 use crate::events::ParticleEvents2D;
@@ -56,7 +56,7 @@ type SimulateFrameInputs<'w> = (Option<Res<'w, Time>>, Option<Res<'w, AssetServe
 ///
 /// LOD follows the nearest admitted camera on the emitter's layers. Any
 /// admitted camera viewport can keep its simulation visible.
-pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2, Events = ParticleEvents2D>>(
+pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vector2, Events = ParticleEvents2D>>(
     mut emitters: Emitters2d<'_, C>,
     (cameras, exclusive, screen, ppu, defaults, asset_targets, targets): Camera2dInputs<'_>,
     (time, server): SimulateFrameInputs<'_>,
@@ -116,7 +116,12 @@ pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2, Events
             &mut resources,
             &mut outputs,
             |center, radius| {
-                emitter_lod_inputs_2d(camera.as_ref(), center, radius, layers.copied().unwrap_or_default().0)
+                emitter_lod_inputs_2d(
+                    camera.as_ref(),
+                    center.to_glam(),
+                    radius,
+                    layers.copied().unwrap_or_default().0,
+                )
             },
             |_| None,
         );

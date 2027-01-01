@@ -2,6 +2,7 @@
 
 use acacia_animation2d::{SkeletonRenderer, SkeletonRendererError, SlotTintOverride2D, engine};
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::engine::checked_color;
 use acacia_core::{Color, Entity, TextureRef};
 use acacia_ffi_abi::{ArgError, In, Out, out_slice, required, slice};
 use acacia_scripting_core::checked_write::{read_component_with, write_component};
@@ -14,6 +15,16 @@ use crate::ffi_helpers::parse_bool_byte;
 
 const OVERLAY: &str = "acacia.animation2d.skeleton_renderer";
 const MISSING: &str = "entity has no SkeletonRenderer";
+
+/// The color C# passes as `name`, or the status of a null pointer or a channel
+/// outside `0..=1`, with the last error set.
+fn read_color(color: In<'_, Color>, name: &'static str) -> Result<Color, StatusCode> {
+    let color = required(color).map_err(|err| report(name, err))?;
+    checked_color(color).ok_or_else(|| {
+        set_last_error(&SkeletonRendererError::ColorOutOfRange.to_string());
+        StatusCode::InvalidArgument
+    })
+}
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
@@ -34,15 +45,15 @@ pub extern "C" fn acacia_skeleton_renderer_get_color(entity: FfiEntity, out: Out
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_skeleton_renderer_set_color(entity: FfiEntity, color: In<'_, Color>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let color = match required(color) {
-            Ok(&color) => color,
-            Err(err) => return report("color", err),
+        let color = match read_color(color, "color") {
+            Ok(color) => color,
+            Err(status) => return status,
         };
         write_component::<SkeletonRenderer, Color, SkeletonRendererError>(
             Entity::from(entity),
             OVERLAY,
             MISSING,
-            |_| engine::check_unit_color(color),
+            |_| Ok(color),
             engine::apply_skeleton_renderer_color,
         )
     })
@@ -92,9 +103,9 @@ pub extern "C" fn acacia_skeleton_renderer_set_dark_color(
             Err(status) => return status,
         };
         let dark = if has_dark {
-            match required(color) {
-                Ok(&c) => Some(c),
-                Err(err) => return report("color", err),
+            match read_color(color, "color") {
+                Ok(color) => Some(color),
+                Err(status) => return status,
             }
         } else {
             None
@@ -103,7 +114,7 @@ pub extern "C" fn acacia_skeleton_renderer_set_dark_color(
             Entity::from(entity),
             OVERLAY,
             MISSING,
-            |_| engine::check_optional_unit_color(dark),
+            |_| Ok(dark),
             engine::apply_skeleton_renderer_dark_color,
         )
     })
@@ -128,15 +139,15 @@ pub extern "C" fn acacia_skeleton_renderer_get_fill(entity: FfiEntity, out: Out<
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_skeleton_renderer_set_fill(entity: FfiEntity, fill: In<'_, Color>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let fill = match required(fill) {
-            Ok(&fill) => fill,
-            Err(err) => return report("fill", err),
+        let fill = match read_color(fill, "fill") {
+            Ok(fill) => fill,
+            Err(status) => return status,
         };
         write_component::<SkeletonRenderer, Color, SkeletonRendererError>(
             Entity::from(entity),
             OVERLAY,
             MISSING,
-            |_| engine::check_unit_color(fill),
+            |_| Ok(fill),
             engine::apply_skeleton_renderer_fill,
         )
     })
@@ -358,18 +369,18 @@ pub extern "C" fn acacia_skeleton_renderer_set_slot_tint_override(
     dark_color: In<'_, Color>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let color = match required(color) {
-            Ok(&color) => color,
-            Err(err) => return report("color", err),
+        let color = match read_color(color, "color") {
+            Ok(color) => color,
+            Err(status) => return status,
         };
         let has_dark = match parse_bool_byte(has_dark, "has_dark") {
             Ok(v) => v,
             Err(status) => return status,
         };
         let dark_color = if has_dark {
-            match required(dark_color) {
-                Ok(&c) => Some(c),
-                Err(err) => return report("dark_color", err),
+            match read_color(dark_color, "dark_color") {
+                Ok(color) => Some(color),
+                Err(status) => return status,
             }
         } else {
             None

@@ -2,6 +2,7 @@
 //! integrate passes fill dims and lights `hdr` by each pixel's depth, at one
 //! sample and multisampled, with each light's glow where the camera sees it.
 
+use acacia_core::engine::ToGlam;
 use std::f32::consts::{FRAC_PI_6, PI};
 use std::sync::Arc;
 
@@ -257,7 +258,7 @@ fn camera() -> Camera3D {
 /// The depth-buffer value of a point `view_depth` metres in front of the
 /// camera.
 fn ndc_depth(view_depth: f32) -> f32 {
-    let clip = camera().projection_matrix() * Vec4::new(0.0, 0.0, -view_depth, 1.0);
+    let clip = camera().projection_matrix().to_glam() * Vec4::new(0.0, 0.0, -view_depth, 1.0);
     clip.z / clip.w
 }
 
@@ -313,8 +314,8 @@ fn fog_app(
     let mut buffers = app.world.remove_resource::<acacia_gpu::BufferStore>().unwrap();
     let mut groups = app.world.remove_resource::<acacia_gpu::BindGroupStore>().unwrap();
     let mut camera_buffer = acacia_material::CameraUniformBuffer::new(gpu, &mut buffers, &mut groups);
-    let view = camera().view_matrix(&WorldTransform3D::identity());
-    let proj = camera().projection_matrix();
+    let view = camera().view_matrix(&WorldTransform3D::identity()).to_glam();
+    let proj = camera().projection_matrix().to_glam();
     let view_proj = proj * view;
     let uniforms = acacia_material::CameraUniforms {
         view: view.to_cols_array_2d(),

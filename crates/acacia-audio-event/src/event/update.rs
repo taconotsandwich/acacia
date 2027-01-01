@@ -13,6 +13,8 @@ use acacia_audio_device::notices::{
 };
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::{AudioMixer, AudioState};
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_loader::Handle;
 
 impl AudioEvents {
@@ -254,23 +256,25 @@ pub(super) fn offset_placement(
     placement.map(|placement| match placement {
         #[cfg(feature = "dimension-3d")]
         acacia_audio_mixer::state::options::AudioPlacement::At3D(position) => {
-            acacia_audio_mixer::state::options::AudioPlacement::At3D(position + offset)
+            acacia_audio_mixer::state::options::AudioPlacement::At3D((position.to_glam() + offset).to_script())
         }
         #[cfg(feature = "dimension-2d")]
         acacia_audio_mixer::state::options::AudioPlacement::At2D(position) => {
-            acacia_audio_mixer::state::options::AudioPlacement::At2D(position + glam::Vec2::new(offset.x, offset.z))
+            acacia_audio_mixer::state::options::AudioPlacement::At2D(
+                (position.to_glam() + glam::Vec2::new(offset.x, offset.z)).to_script(),
+            )
         }
         #[cfg(feature = "dimension-3d")]
         acacia_audio_mixer::state::options::AudioPlacement::Attached3D(entity) => position.map_or(
             acacia_audio_mixer::state::options::AudioPlacement::Attached3D(entity),
-            |position| acacia_audio_mixer::state::options::AudioPlacement::At3D(position + offset),
+            |position| acacia_audio_mixer::state::options::AudioPlacement::At3D((position + offset).to_script()),
         ),
         #[cfg(feature = "dimension-2d")]
         acacia_audio_mixer::state::options::AudioPlacement::Attached2D(entity) => position.map_or(
             acacia_audio_mixer::state::options::AudioPlacement::Attached2D(entity),
             |position| {
                 acacia_audio_mixer::state::options::AudioPlacement::At2D(
-                    position.truncate() + glam::Vec2::new(offset.x, offset.z),
+                    (position.truncate() + glam::Vec2::new(offset.x, offset.z)).to_script(),
                 )
             },
         ),

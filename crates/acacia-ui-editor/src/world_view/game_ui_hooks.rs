@@ -25,7 +25,7 @@ fn world_space_canvases(world: &World, policy: ActivityPolicy) -> Vec<WorldSpace
             canvases.push(WorldSpaceCanvas {
                 entity,
                 placement: canvas.world_placement().map(|placement| placement.entity()),
-                world_size: canvas.world_size(),
+                world_size: canvas.world_size().to_array(),
                 sort_layer: canvas.sort_layer(),
                 sort_order: canvas.sort_order(),
             });
@@ -83,7 +83,7 @@ fn selection_highlight_rect(world: &World, state: &MountedUIInstance, acacia_id:
         .find(|&entity| view.local_id(entity) == Some(acacia_id))?;
 
     let rect = state.layout_rect(world, entity)?;
-    Some([rect.x, rect.y, rect.width, rect.height])
+    Some([rect.x(), rect.y(), rect.width(), rect.height()])
 }
 
 /// Publish the outline as the editor-only [`UIDebugHighlight`] overlay

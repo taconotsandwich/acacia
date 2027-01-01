@@ -1,3 +1,5 @@
+use acacia_core::Vector2;
+use acacia_core::engine::ToGlam;
 use acacia_ffi_abi::{ArgError, In, Out, out_slice, required};
 use acacia_render3d::{Camera3D, Camera3DError};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -68,7 +70,7 @@ pub unsafe extern "C" fn acacia_camera3d_get_projection_matrix(entity: FfiEntity
                 Ok(cam) => cam,
                 Err(status) => return status,
             };
-            let cols = cam.projection_matrix().to_cols_array();
+            let cols = cam.projection_matrix().to_array();
             for (slot, value) in out.iter_mut().zip(cols) {
                 slot.write(value);
             }
@@ -105,7 +107,7 @@ pub unsafe extern "C" fn acacia_camera3d_get_view_matrix(entity: FfiEntity, out_
                 Ok(pair) => pair,
                 Err(status) => return status,
             };
-            let cols = cam.view_matrix(&gt).to_cols_array();
+            let cols = cam.view_matrix(&gt).to_array();
             for (slot, value) in out.iter_mut().zip(cols) {
                 slot.write(value);
             }
@@ -242,10 +244,10 @@ pub extern "C" fn acacia_camera3d_screen_point_to_ray(
                 Err(status) => return status,
             };
 
-            match cam.screen_point_to_ray(&gt, glam::Vec2::new(screen_x, screen_y), viewport_w, viewport_h) {
+            match cam.screen_point_to_ray(&gt, Vector2::new(screen_x, screen_y), viewport_w, viewport_h) {
                 Ok(ray) => {
-                    out_origin.write(FfiVec3::from(ray.origin));
-                    out_direction.write(FfiVec3::from(ray.direction));
+                    out_origin.write(FfiVec3::from(ray.origin().to_glam()));
+                    out_direction.write(FfiVec3::from(ray.direction().to_glam()));
                     StatusCode::Ok
                 }
                 Err(err) => map_camera_error(err),

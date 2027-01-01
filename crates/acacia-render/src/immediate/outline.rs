@@ -553,7 +553,7 @@ impl NativeRenderFeature for AcaciaSelectionOutlineFeature {
 
 fn outline_color(srgb: [f32; 4], target_format: TextureFormat) -> [f32; 4] {
     if target_format.is_srgb() {
-        acacia_core::Color::new(srgb[0], srgb[1], srgb[2], srgb[3])
+        acacia_core::engine::color(srgb[0], srgb[1], srgb[2], srgb[3])
             .to_linear()
             .to_array()
     } else {

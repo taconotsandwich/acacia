@@ -1,5 +1,6 @@
 //! Interactive 2D and 3D scene tools for `Zone2D` and `Zone3D` bounds and falloff handles.
 
+use acacia_core::engine::ToScript;
 use acacia_editor_protocol::routes::api::{
     EDITOR_SESSION_INSPECTOR_INSPECT, EDITOR_SESSION_INSPECTOR_SET_VALUE, EDITOR_SESSION_SELECTION_ACTIVE,
     EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM2D, EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM3D,
@@ -347,7 +348,7 @@ fn read_selected_zone_3d() -> Result<Option<SelectedZone3D>, EditorContextError>
 fn parse_zone_shape_2d(fields: &serde_json::Map<String, Value>) -> ZoneShape2D {
     match fields.get("Shape").and_then(Value::as_str).unwrap_or("Global") {
         "Rect" => ZoneShape2D::Rect {
-            size: parse_vec2(fields.get("Size")).unwrap_or(Vec2::ONE),
+            size: parse_vec2(fields.get("Size")).unwrap_or(Vec2::ONE).to_script(),
         },
         "Circle" => ZoneShape2D::Circle {
             radius: fields.get("Radius").and_then(Value::as_f64).unwrap_or(0.5) as f32,
@@ -360,7 +361,11 @@ fn parse_zone_shape_2d(fields: &serde_json::Map<String, Value>) -> ZoneShape2D {
             points: fields
                 .get("Points")
                 .and_then(Value::as_array)
-                .map(|arr| arr.iter().filter_map(|item| parse_vec2(Some(item))).collect())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|item| parse_vec2(Some(item)).to_script())
+                        .collect()
+                })
                 .unwrap_or_default(),
         },
         _ => ZoneShape2D::Global,
@@ -370,7 +375,7 @@ fn parse_zone_shape_2d(fields: &serde_json::Map<String, Value>) -> ZoneShape2D {
 fn parse_zone_shape_3d(fields: &serde_json::Map<String, Value>) -> ZoneShape3D {
     match fields.get("Shape").and_then(Value::as_str).unwrap_or("Global") {
         "Box" => ZoneShape3D::Box {
-            size: parse_vec3(fields.get("Size")).unwrap_or(Vec3::ONE),
+            size: parse_vec3(fields.get("Size")).unwrap_or(Vec3::ONE).to_script(),
         },
         "Sphere" => ZoneShape3D::Sphere {
             radius: fields.get("Radius").and_then(Value::as_f64).unwrap_or(0.5) as f32,
@@ -387,7 +392,11 @@ fn parse_zone_shape_3d(fields: &serde_json::Map<String, Value>) -> ZoneShape3D {
             points: fields
                 .get("Points")
                 .and_then(Value::as_array)
-                .map(|arr| arr.iter().filter_map(|item| parse_vec3(Some(item))).collect())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|item| parse_vec3(Some(item)).to_script())
+                        .collect()
+                })
                 .unwrap_or_default(),
         },
         _ => ZoneShape3D::Global,

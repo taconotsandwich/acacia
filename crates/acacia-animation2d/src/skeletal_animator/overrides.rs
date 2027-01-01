@@ -3,8 +3,9 @@
 
 use acacia_animation_core::{AnimationFade, BoneIndex};
 use acacia_core::acacia_math::delta_angle;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::playback::{PlaybackHandle, PlaybackResult};
-use acacia_core::{AssetId, AssetRef, NodePose2D};
+use acacia_core::{AssetId, AssetRef, NodePose2D, Vector2};
 use acacia_ecs::{Transform2D, WorldTransform2D, decompose_affine_2d};
 use glam::{Affine2, Vec2};
 
@@ -322,16 +323,16 @@ impl Animator2D {
         &mut self,
         constraint: TransformConstraintIndex,
         rotate_mix: f32,
-        translate_mix: Vec2,
-        scale_mix: Vec2,
+        translate_mix: Vector2,
+        scale_mix: Vector2,
         shear_y_mix: f32,
     ) -> Result<(), Animator2DError> {
         if usize::from(constraint.value) >= MAX_CONSTRAINTS_2D {
             return Err(Animator2DError::IndexOutOfRange);
         }
         let rotate_mix = check_unit_weight(rotate_mix)?;
-        let translate_mix = check_unit_vec(translate_mix)?;
-        let scale_mix = check_unit_vec(scale_mix)?;
+        let translate_mix = check_unit_vec(translate_mix.to_glam())?;
+        let scale_mix = check_unit_vec(scale_mix.to_glam())?;
         let shear_y_mix = check_unit_weight(shear_y_mix)?;
         self.transform_overrides_persistent
             .insert(constraint.value, (rotate_mix, translate_mix, scale_mix, shear_y_mix));
@@ -366,13 +367,13 @@ impl Animator2D {
         &mut self,
         constraint: PathConstraintIndex,
         rotate_mix: f32,
-        translate_mix: Vec2,
+        translate_mix: Vector2,
     ) -> Result<(), Animator2DError> {
         if usize::from(constraint.value) >= MAX_CONSTRAINTS_2D {
             return Err(Animator2DError::IndexOutOfRange);
         }
         let rotate_mix = check_unit_weight(rotate_mix)?;
-        let translate_mix = check_unit_vec(translate_mix)?;
+        let translate_mix = check_unit_vec(translate_mix.to_glam())?;
         self.path_mix_overrides_persistent
             .insert(constraint.value, (rotate_mix, translate_mix));
         self.pose_dirty = true;
@@ -410,15 +411,15 @@ impl Animator2D {
         }
     }
 
-    pub fn physics_translate(&mut self, delta: Vec2) -> Result<(), Animator2DError> {
-        let delta = check_finite_vec(delta)?;
+    pub fn physics_translate(&mut self, delta: Vector2) -> Result<(), Animator2DError> {
+        let delta = check_finite_vec(delta.to_glam())?;
         self.constraint_state.translate_physics(delta);
         self.pose_dirty = true;
         Ok(())
     }
 
-    pub fn physics_rotate(&mut self, origin: Vec2, radians: f32) -> Result<(), Animator2DError> {
-        let origin = check_finite_vec(origin)?;
+    pub fn physics_rotate(&mut self, origin: Vector2, radians: f32) -> Result<(), Animator2DError> {
+        let origin = check_finite_vec(origin.to_glam())?;
         let radians = check_finite_scalar(radians)?;
         self.constraint_state.rotate_physics(origin, radians);
         self.pose_dirty = true;
@@ -538,7 +539,7 @@ impl Animator2D {
         }
         let flip_y = (world.scale().y < 0.0) != self.pose.flip_y();
         let (scale, rotation, position) = decompose_affine_2d(affine, flip_y);
-        Some(NodePose2D::new(position, rotation, scale))
+        Some(NodePose2D::new(position.to_script(), rotation, scale.to_script()))
     }
 
     pub(crate) fn compute_point_attachment_world_pose(
@@ -559,13 +560,13 @@ impl Animator2D {
         };
         let (pt_pos, pt_rot) = self.pose.compute_point_pose(slot_data.bone, *point)?;
         let world = resolve_entity_world(entity_world, entity_local);
-        let combined = world.affine() * Affine2::from_angle_translation(pt_rot, pt_pos);
+        let combined = world.to_matrix().to_glam() * Affine2::from_angle_translation(pt_rot, pt_pos);
         if !combined.is_finite() {
             return None;
         }
         let flip_y = world.scale().y < 0.0;
         let (scale, rotation, position) = decompose_affine_2d(combined, flip_y);
-        Some(NodePose2D::new(position, rotation, scale))
+        Some(NodePose2D::new(position.to_script(), rotation, scale.to_script()))
     }
 
     pub(crate) fn hit_test_bounding_box_world(
@@ -581,7 +582,7 @@ impl Animator2D {
             return None;
         }
         let world = resolve_entity_world(entity_world, entity_local);
-        let affine = world.affine();
+        let affine = world.to_matrix().to_glam();
         if !affine.is_finite() || affine.matrix2.determinant().abs() <= 1e-8 {
             return None;
         }

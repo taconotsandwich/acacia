@@ -18,6 +18,7 @@ use acacia_core::Entity;
 use acacia_core::NodePose2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_core::NodePose3D;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_loader::Handle;
 use acacia_node::NodeDimension;
 use acacia_script_host::ctx::{AssetHandle, ScriptCtx, SpawnOptions, SpawnPlacement, World};
@@ -103,7 +104,7 @@ impl Source for AudioSource2D {
     fn pose(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<(Vec3, Quat)> {
         let transform = ctx.get_on::<acacia_ecs::WorldTransform2D>(entity)?;
         Some((
-            transform.position().extend(0.0),
+            transform.position().to_glam().extend(0.0),
             Quat::from_rotation_z(transform.rotation()),
         ))
     }
@@ -116,7 +117,7 @@ impl Source for AudioSource3D {
 
     fn pose(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<(Vec3, Quat)> {
         let transform = ctx.get_on::<acacia_ecs::WorldTransform3D>(entity)?;
-        Some((transform.position(), transform.rotation()))
+        Some((transform.position().to_glam(), transform.rotation().to_glam()))
     }
 }
 
@@ -316,7 +317,7 @@ impl AudioSpawnScriptExt for Audio {
         let target = match crate::plugin::spawn::target_2d(options, |entity| ctx.is_alive(entity))? {
             SpawnTarget::Create(position) => {
                 let pose = NodePose2D {
-                    position,
+                    position: position.to_script(),
                     ..NodePose2D::IDENTITY
                 };
                 SpawnTarget::Create((SpawnPlacement::D2(pose), position.extend(0.0)))
@@ -336,7 +337,7 @@ impl AudioSpawnScriptExt for Audio {
         let target = match crate::plugin::spawn::target_3d(options, |entity| ctx.is_alive(entity))? {
             SpawnTarget::Create(position) => {
                 let pose = NodePose3D {
-                    position,
+                    position: position.to_script(),
                     ..NodePose3D::IDENTITY
                 };
                 SpawnTarget::Create((SpawnPlacement::D3(pose), position))

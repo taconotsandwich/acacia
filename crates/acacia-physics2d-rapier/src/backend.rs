@@ -3,12 +3,11 @@
 pub(crate) mod builders;
 mod physics_backend;
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_physics_rapier::dim2::RapierCore;
 use acacia_physics2d::components::Collider2D;
 use acacia_physics2d::events::{CollisionEvent2D, TriggerEvent2D};
 use acacia_physics2d::queries::{PhysicsQueryFilter2D, QueryTriggerMode2D};
-use glam::Vec2;
 use rapier2d::prelude::{
     Collider, ColliderHandle, GenericJoint, ImpulseJointHandle, QueryFilter, RigidBody, RigidBodyHandle,
 };
@@ -83,7 +82,7 @@ impl RapierBackend2D {
         self.core.tracked_child_collider_entities()
     }
 
-    pub fn step_simulation(&mut self, dt: f32, gravity: Vec2) {
+    pub fn step_simulation(&mut self, dt: f32, gravity: Vector2) {
         self.core.integration_parameters.dt = dt;
         self.core
             .step_pipeline(acacia_physics_rapier::dim2::vec2_to_rapier(gravity));

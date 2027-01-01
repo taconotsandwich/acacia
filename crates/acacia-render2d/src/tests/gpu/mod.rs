@@ -1,6 +1,7 @@
+use acacia_core::engine::ToScript;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use acacia_core::{Asset, AssetId, Rect, ShaderBackend};
+use acacia_core::{Asset, AssetId, Rect, ShaderBackend, Vector2, Vector4};
 use acacia_ecs::RenderLayers;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::World;
@@ -99,7 +100,7 @@ fn make_sprite(atlas_id: AssetId, tex: GpuTextureId) -> Handle<Sprite> {
         AssetId::new(),
         crate::engine::sprite_from_atlas(
             atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(4.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(4.0)),
             Vec2::splat(0.5),
             1.0,
         ),
@@ -112,9 +113,9 @@ fn spawn_sprite(world: &mut World, sprite: Handle<Sprite>, position: Vec2) {
     world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(position)
+            .with_local_position(position.to_script())
             .with_local_rotation(0.0)
-            .with_local_scale(Vec2::ONE)
+            .with_local_scale(Vector2::ONE)
             .to_world(),
     );
 }
@@ -467,7 +468,6 @@ fn world_sprite_motion_pass_records_frame_and_draws() {
 #[test]
 fn sliced_nine_patch_preserves_corners_stretches_center_and_mirrors_on_flip() {
     use crate::renderer::SpriteDrawMode;
-    use glam::Vec4;
 
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
@@ -496,11 +496,11 @@ fn sliced_nine_patch_preserves_corners_stretches_center_and_mirrors_on_flip() {
     let atlas = filter_mode::upload_rgba8_atlas(&gpu, &mut textures, 3, 3, &texels, acacia_core::FilterMode::Nearest);
     let mut inner = crate::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(3.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(3.0)),
         Vec2::splat(0.5),
         1.0,
     );
-    inner.border = Some(Vec4::new(1.0, 1.0, 1.0, 1.0));
+    inner.border = Some(Vector4::new(1.0, 1.0, 1.0, 1.0));
     let sprite = loaded(AssetId::new(), inner);
 
     let mut world = sprite_world();
@@ -511,7 +511,7 @@ fn sliced_nine_patch_preserves_corners_stretches_center_and_mirrors_on_flip() {
         e,
         SpriteRenderer::new(sprite)
             .with_draw_mode(SpriteDrawMode::Sliced)
-            .with_size(Vec2::new(12.0, 8.0))
+            .with_size(Vector2::new(12.0, 8.0))
             .unwrap(),
     );
     world.add_component(e, WorldTransform2D::default());
@@ -562,7 +562,7 @@ fn sliced_nine_patch_preserves_corners_stretches_center_and_mirrors_on_flip() {
     world
         .get_component_mut::<SpriteRenderer>(e)
         .unwrap()
-        .set_size(Vec2::new(0.0, 8.0))
+        .set_size(Vector2::new(0.0, 8.0))
         .unwrap();
     let empty = filter_mode::render_sprites_rgba8(&mut world, &gpu, &shaders, &mut textures, 16, 16, true);
     let bg = px(&empty, 0, 0);
@@ -616,7 +616,7 @@ fn polygon_sprite_mesh_draws_silhouette_flips_interleaves_sort_order_and_caches_
         // covers upper-left half of the 8x8 sprite, leaving bottom-right half empty.
         let mut poly_inner = crate::engine::sprite_from_atlas(
             poly_atlas.clone(),
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(8.0)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(8.0)),
             Vec2::splat(0.5),
             1.0,
         );
@@ -630,7 +630,7 @@ fn polygon_sprite_mesh_draws_silhouette_flips_interleaves_sort_order_and_caches_
             AssetId::new(),
             crate::engine::sprite_from_atlas(
                 quad_atlas,
-                Rect::from_min_max(Vec2::ZERO, Vec2::splat(4.0)),
+                Rect::from_min_max(Vector2::ZERO, Vector2::splat(4.0)),
                 Vec2::splat(0.5),
                 1.0,
             ),
@@ -651,7 +651,7 @@ fn polygon_sprite_mesh_draws_silhouette_flips_interleaves_sort_order_and_caches_
         world.add_component(
             back,
             acacia_ecs::Transform2D::identity()
-                .with_local_scale(Vec2::splat(4.0))
+                .with_local_scale(Vector2::splat(4.0))
                 .to_world(),
         );
 
@@ -675,8 +675,8 @@ fn polygon_sprite_mesh_draws_silhouette_flips_interleaves_sort_order_and_caches_
         world.add_component(
             front,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(-3.0, 3.0))
-                .with_local_scale(Vec2::splat(0.5))
+                .with_local_position(Vector2::new(-3.0, 3.0))
+                .with_local_scale(Vector2::splat(0.5))
                 .to_world(),
         );
 
@@ -838,7 +838,7 @@ fn lit_polygon_sprite_writes_color_and_normal_mrt_targets() {
     );
     let mut inner = crate::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(8.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(8.0)),
         Vec2::splat(0.5),
         1.0,
     );

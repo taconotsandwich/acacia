@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_core::engine::ToScript;
 use acacia_ffi_abi::{slice, utf8};
 use acacia_render::engine::{
     buffer_handle_from_raw, culling_results_from_raw, primitive_topology_from_u8, render_sort_criteria_from_u8,
@@ -75,8 +76,8 @@ pub extern "C" fn acacia_raster_pass_end() -> StatusCode {
                         StagedRasterStep::ReadBuffer(h) => pass.read_buffer(h)?,
                         StagedRasterStep::WriteBuffer(h) => pass.write_buffer(h)?,
                         StagedRasterStep::SetGlobalFloat(n, v) => pass.set_global_float(&n, v)?,
-                        StagedRasterStep::SetGlobalVector(n, v) => pass.set_global_vector(&n, v)?,
-                        StagedRasterStep::SetGlobalMatrix(n, m) => pass.set_global_matrix(&n, m)?,
+                        StagedRasterStep::SetGlobalVector(n, v) => pass.set_global_vector(&n, v.to_script())?,
+                        StagedRasterStep::SetGlobalMatrix(n, m) => pass.set_global_matrix(&n, m.to_script())?,
                         StagedRasterStep::SetGlobalTexture(n, h) => pass.set_global_texture(&n, h)?,
                         StagedRasterStep::SetKeyword(n, e) => pass.set_keyword(&n, e)?,
                         StagedRasterStep::AllowPassCulling(a) => pass.allow_pass_culling(a),
@@ -608,7 +609,7 @@ pub unsafe extern "C" fn acacia_raster_pass_draw_renderer_list(
             Err(status) => return status,
         };
         if let Some(mat) = view_mat {
-            desc = desc.with_view_matrix(mat);
+            desc = desc.with_view_matrix(mat.to_script());
         }
         // SAFETY: caller guarantees null or 16 readable floats.
         let proj_mat = match unsafe { parse_optional_mat4(projection_matrix_ptr, "projection_matrix") } {
@@ -616,7 +617,7 @@ pub unsafe extern "C" fn acacia_raster_pass_draw_renderer_list(
             Err(status) => return status,
         };
         if let Some(mat) = proj_mat {
-            desc = desc.with_projection_matrix(mat);
+            desc = desc.with_projection_matrix(mat.to_script());
         }
         match parse_bool_u8(has_culling_results, "has_culling_results") {
             Ok(true) => {
@@ -631,8 +632,8 @@ pub unsafe extern "C" fn acacia_raster_pass_draw_renderer_list(
                 let results = culling_results_from_raw(
                     entities,
                     culling_results_mask.into(),
-                    view_mat.unwrap_or(Mat4::IDENTITY),
-                    proj_mat.unwrap_or(Mat4::IDENTITY),
+                    view_mat.unwrap_or(Mat4::IDENTITY).to_script(),
+                    proj_mat.unwrap_or(Mat4::IDENTITY).to_script(),
                 );
                 desc = desc.with_culling_results(results);
             }
@@ -693,7 +694,7 @@ pub unsafe extern "C" fn acacia_raster_pass_draw_mesh(
             set_last_error(&format!("invalid PrimitiveTopology value {topology}"));
             return StatusCode::InvalidArgument;
         };
-        let desc = DrawMeshDesc::new(mesh, material, transform)
+        let desc = DrawMeshDesc::new(mesh, material, transform.to_script())
             .with_submesh_index(submesh_index)
             .with_pass_index(pass_index)
             .with_instance_count(instance_count)

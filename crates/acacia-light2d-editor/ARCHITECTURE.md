@@ -54,8 +54,8 @@ Package: `acacia-lighting2d`. Zone: tooling.
 ## Dependencies
 
 - `acacia-light2d`, `acacia-editor-host`, `acacia-editor-protocol`,
-  `acacia-editor-theme`, `acacia-app`, `acacia-ecs` and `acacia-node`
-  (`dimension-2d`), and `glam`.
+  `acacia-editor-theme`, `acacia-app`, `acacia-core`, `acacia-ecs` and
+  `acacia-node` (`dimension-2d`), and `glam`.
 - Tests: `acacia-rendering-editor` (`host`), to load a world and click
   its icons; `acacia-editor-test-support` (`world-view`),
   `acacia-gizmos`, `acacia-binary` and `uuid`.

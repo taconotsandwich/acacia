@@ -3658,6 +3658,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-binary",
+ "acacia-core",
  "acacia-ecs",
  "acacia-editor-host",
  "acacia-editor-protocol",
@@ -5967,6 +5968,7 @@ dependencies = [
 name = "acacia-spline-ffi"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
  "acacia-node",

@@ -45,18 +45,16 @@ pub use acacia_test::script as testing;
 /// namespace.
 pub mod core {
     pub use acacia_core::script::{
-        Aabb3D, Asset, AssetId, AssetIdParseError, AssetRef, AssetState, AutoSaveConfig, BodyType, BoundsInt, Capsule,
-        Circle, ClockId, ClockIdError, Color, Color32, CombineMode, CursorLockMode, Entity, FilterMode, Frustum,
-        Geometry2D, Geometry3D, NodePose2D, NodePose3D, Noise, OptionsChangedHandle, OrientedBox, PersistenceError,
-        PhysicsEventPhase, Plane, PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStatus,
-        PlaybackStop, Random, Ray, Ray2D, Rect, RectInt, Resource, SaveMetadata, SaveReadResult, SaveSlotInfo,
-        SaveStorageAvailability, SaveStorageStatus, SaveTask, SaveThumbnail, SettingBlend, SettingBlock,
-        SettingEnumValue, SettingError, SettingErrorCode, SettingField, SettingOverride, SettingRange, SettingSchema,
-        SettingValue, SettingValueKind, ShadowCastingMode, SkinInfluence, SkinInfluences, SkinInfluencesError, Sphere,
-        Task, TextureKind, TextureRef, TextureWrapMode, Triangle, approximately, delta_angle, inverse_lerp, lerp,
-        lerp_angle, move_towards_angle, ping_pong, remap, smooth_damp, smooth_step,
+        Asset, AssetId, AssetIdParseError, AssetRef, AssetState, AutoSaveConfig, BodyType, ClockId, ClockIdError,
+        CombineMode, CursorLockMode, Entity, FilterMode, NodePose2D, NodePose3D, OptionsChangedHandle,
+        PersistenceError, PhysicsEventPhase, PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult,
+        PlaybackStatus, PlaybackStop, Resource, SaveMetadata, SaveReadResult, SaveSlotInfo, SaveStorageAvailability,
+        SaveStorageStatus, SaveTask, SaveThumbnail, SettingBlend, SettingBlock, SettingEnumValue, SettingError,
+        SettingErrorCode, SettingField, SettingOverride, SettingRange, SettingSchema, SettingValue, SettingValueKind,
+        ShadowCastingMode, SkinInfluence, SkinInfluences, SkinInfluencesError, Task, TextureKind, TextureRef,
+        TextureWrapMode, Uuid,
     };
-    pub use acacia_tree::script::{RangeInt, SerializationCallbacks, StoredFields, TreeError, Upgradable};
+    pub use acacia_tree::script::{SerializationCallbacks, StoredFields, TreeError, Upgradable};
 }
 
 /// `Acacia.Engine.Curves`: easing, keyed curves, the float curve asset and
@@ -90,21 +88,17 @@ pub mod __private {
     pub use acacia_zone::__private as zone;
 }
 
-/// `Acacia.Engine.Mathematics`: the `acacia-core` scalar helpers, bounds,
-/// shapes, rays and their intersection tests, colors, seeded [`Random`] and
-/// [`Noise`]; the glam types that have a C# counterpart or that a script
-/// signature names, and [`EulerRot`], which `Quat::from_euler` and
-/// `Quat::to_euler` take; and [`Uuid`].
+/// `Acacia.Engine.Mathematics`: the vectors, quaternion and matrices, the
+/// scalar helpers, bounds, shapes, rays and their intersection tests, colors,
+/// [`SeededRandom`] and [`Noise`].
 pub mod mathematics {
     pub use acacia_core::script::{
-        Aabb3D, BoundsInt, Capsule, Circle, Color, Color32, Frustum, Geometry2D, Geometry3D, Noise, OrientedBox, Plane,
-        Random, Ray, Ray2D, Rect, RectInt, Sphere, Triangle, approximately, delta_angle, inverse_lerp, lerp,
-        lerp_angle, move_towards_angle, ping_pong, remap, smooth_damp, smooth_step,
+        Aabb3D, BVec2, BVec3, BoundsInt, Capsule, Circle, Color, Color32, Frustum, Geometry2D, Geometry3D, Matrix3x2,
+        Matrix4x4, Noise, OrientedBox, Plane, Quaternion, RangeInt, Ray, Ray2D, Rect, RectInt, SeededRandom, Sphere,
+        Triangle, Vector2, Vector2Int, Vector3, Vector3Int, Vector4, approximately, delta_angle, inverse_lerp, lerp,
+        lerp_angle, lerp_unclamped, move_towards, move_towards_angle, ping_pong, remap, repeat, smooth_damp,
+        smooth_step,
     };
-    pub use glam::{
-        Affine2, Affine3A, BVec2, BVec3, EulerRot, IVec2, IVec3, Mat3, Mat4, Quat, UVec2, Vec2, Vec3, Vec4,
-    };
-    pub use uuid::Uuid;
 }
 
 /// `Acacia.Engine.Animation`: the playback handles, graph parameter and slot

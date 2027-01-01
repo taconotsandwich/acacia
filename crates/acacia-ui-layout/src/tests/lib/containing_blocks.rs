@@ -52,13 +52,13 @@ fn static_element_ignores_insets_and_does_not_contain_absolute_child() {
 
     let mid_rect = tree.layout(static_mid);
     assert!(
-        mid_rect.x.abs() < 0.01 && mid_rect.y.abs() < 0.01,
+        mid_rect.x().abs() < 0.01 && mid_rect.y().abs() < 0.01,
         "position: static must ignore insets, got {mid_rect:?}"
     );
     assert_eq!(tree.containing_block(abs), Some(outer));
     let abs_rect = tree.layout(abs);
     assert!(
-        (abs_rect.x - 10.0).abs() < 0.01 && (abs_rect.y - 5.0).abs() < 0.01,
+        (abs_rect.x() - 10.0).abs() < 0.01 && (abs_rect.y() - 5.0).abs() < 0.01,
         "abs should resolve against outer CB, got {abs_rect:?}"
     );
 }
@@ -124,13 +124,13 @@ fn fixed_containing_block_respects_transform_perspective_filter_and_top_layer() 
     tree.compute(800.0, 600.0);
 
     assert_eq!(tree.containing_block(fixed_untrapped), Some(root));
-    assert!((tree.layout(fixed_untrapped).width - 400.0).abs() < 0.01);
+    assert!((tree.layout(fixed_untrapped).width() - 400.0).abs() < 0.01);
 
     assert_eq!(tree.containing_block(fixed_trapped), Some(fx_parent));
-    assert!((tree.layout(fixed_trapped).width - 60.0).abs() < 0.01);
+    assert!((tree.layout(fixed_trapped).width() - 60.0).abs() < 0.01);
 
     assert_eq!(tree.containing_block(top_layer), Some(root));
-    assert!((tree.layout(top_layer).width - 400.0).abs() < 0.01);
+    assert!((tree.layout(top_layer).width() - 400.0).abs() < 0.01);
 
     let persp_style = ComputedStyle {
         perspective: acacia_ui_style::transform::Perspective::Distance(300.0),
@@ -211,9 +211,9 @@ fn hoisted_absolute_child_is_placed_against_containing_block_not_static_parent()
     let abs_box = tree.layout(abs);
     // cb starts at 10.4 and abs 0.4 into it, at 10.8, not 0.4 into its static
     // parent at 60.7; it keeps its 20.3 width.
-    assert_eq!(cb_box.x, 10.4, "the containing block's left");
-    assert_eq!(abs_box.x, 0.4, "abs against its containing block");
-    assert_eq!(abs_box.width, 20.3, "abs width");
+    assert_eq!(cb_box.x(), 10.4, "the containing block's left");
+    assert_eq!(abs_box.x(), 0.4, "abs against its containing block");
+    assert_eq!(abs_box.width(), 20.3, "abs width");
 }
 
 #[test]
@@ -257,10 +257,10 @@ fn top_layer_dialog_with_inset_zero_margin_auto_and_fit_content_centers_around_c
     tree.compute(400.0, 200.0);
 
     let rect = tree.layout(dialog);
-    assert_eq!(rect.width, 100.0);
-    assert_eq!(rect.height, 40.0);
-    assert_eq!(rect.x, 150.0);
-    assert_eq!(rect.y, 80.0);
+    assert_eq!(rect.width(), 100.0);
+    assert_eq!(rect.height(), 40.0);
+    assert_eq!(rect.x(), 150.0);
+    assert_eq!(rect.y(), 80.0);
 }
 
 #[test]
@@ -324,10 +324,10 @@ fn non_modal_dialog_centers_inline_at_static_block_position_with_border_and_padd
 
     let rect = tree.layout(dialog);
     // Content 100x40 + 32px padding + 6px border = 138x78; centered inline in 400 -> x=131, static y=50.
-    assert_eq!(rect.width, 138.0);
-    assert_eq!(rect.height, 78.0);
-    assert_eq!(rect.x, 131.0);
-    assert_eq!(rect.y, 50.0);
+    assert_eq!(rect.width(), 138.0);
+    assert_eq!(rect.height(), 78.0);
+    assert_eq!(rect.x(), 131.0);
+    assert_eq!(rect.y(), 50.0);
 }
 
 #[test]
@@ -393,8 +393,8 @@ fn top_layer_modal_dialog_resolves_calc_max_size_against_viewport() {
 
     let rect = tree.layout(dialog);
     // Content-box max-size = (400 - 38, 200 - 38) = (362, 162), plus 38px border+padding = 400x200.
-    assert_eq!(rect.width, 400.0);
-    assert_eq!(rect.height, 200.0);
-    assert_eq!(rect.x, 0.0);
-    assert_eq!(rect.y, 0.0);
+    assert_eq!(rect.width(), 400.0);
+    assert_eq!(rect.height(), 200.0);
+    assert_eq!(rect.x(), 0.0);
+    assert_eq!(rect.y(), 0.0);
 }

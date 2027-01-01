@@ -1,9 +1,8 @@
 //! Mirrors of the managed persistence test types in `SerializationGoldenTests.Persistence.cs`,
 //! shared by the tree interop suite and the persistence interop suite.
 
-use acacia_core::{AssetRef, Resource};
+use acacia_core::{AssetRef, Quaternion, Resource};
 use acacia_script_rs::script::serializable;
-use glam::Quat;
 use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
@@ -45,7 +44,7 @@ pub struct GoldenSave {
     pub flags: HashMap<String, bool>,
     pub built: HashSet<String>,
     pub portrait: AssetRef<GoldenTexture>,
-    pub facing: Quat,
+    pub facing: Quaternion,
 }
 
 /// The managed `GoldenStats` struct.
@@ -64,6 +63,6 @@ pub fn golden_save() -> GoldenSave {
         flags: HashMap::from([(String::from("met_king"), true), (String::from("saw_ending"), false)]),
         built: HashSet::from([String::from("mill"), String::from("forge")]),
         portrait: AssetRef::from_uuid(Uuid::parse_str("6f9619ff-8b86-d011-b42d-00cf4fc964ff").expect("uuid")),
-        facing: Quat::IDENTITY,
+        facing: Quaternion::IDENTITY,
     }
 }

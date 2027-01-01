@@ -1,6 +1,6 @@
 use crate::overlays::PendingBillboardRenderer;
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Vector2};
 use acacia_ffi_abi::{In, Out, required};
 use acacia_render3d::{BillboardRenderer, MaterialId};
 use acacia_scripting_core::ffi::access::{read_overlaid_or_component, write_overlaid_or_enqueue};
@@ -34,7 +34,7 @@ impl From<FfiBillboardRenderer> for BillboardRenderer {
     fn from(ffi: FfiBillboardRenderer) -> Self {
         BillboardRenderer::default()
             .with_material(MaterialId(AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.material))))
-            .with_size(glam::Vec2::new(ffi.size_x, ffi.size_y))
+            .with_size(Vector2::new(ffi.size_x, ffi.size_y))
             .with_sort_layer(SortLayer::new(ffi.sort_layer))
             .with_sort_order(SortOrder::new(ffi.sort_order))
     }

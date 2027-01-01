@@ -210,12 +210,12 @@ text_types! {
     acacia_core::Rect = "rect";
     acacia_core::RectInt = "rectint";
     uuid::Uuid = "guid";
-    glam::Vec2 = "vector2";
-    glam::Vec3 = "vector3";
-    glam::Vec4 = "vector4";
-    glam::Quat = "quaternion";
-    glam::IVec2 = "vector2int";
-    glam::IVec3 = "vector3int";
+    acacia_core::Vector2 = "vector2";
+    acacia_core::Vector3 = "vector3";
+    acacia_core::Vector4 = "vector4";
+    acacia_core::Quaternion = "quaternion";
+    acacia_core::Vector2Int = "vector2int";
+    acacia_core::Vector3Int = "vector3int";
 }
 
 /// A C# `string`, which is never null on the wire, so no `Option` holds one.
@@ -246,7 +246,8 @@ impl<T: OptionElement> VecElement for Option<T> {}
 postcard_values! {
     u8,i8,u16,i16,u32,i32,u64,i64,u128,i128,f32,f64,bool,String,
     acacia_core::AssetId,acacia_core::Rect,acacia_core::RectInt,uuid::Uuid,
-    glam::Vec2,glam::Vec3,glam::Vec4,glam::Quat,glam::IVec2,glam::IVec3,
+    acacia_core::Vector2,acacia_core::Vector3,acacia_core::Vector4,acacia_core::Quaternion,
+    acacia_core::Vector2Int,acacia_core::Vector3Int,
 }
 
 impl SealedNetWire for acacia_core::Color {}

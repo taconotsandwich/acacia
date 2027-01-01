@@ -1,4 +1,5 @@
 use crate::ffi_types::FfiTerrainPhysics;
+use acacia_core::engine::unsigned_size;
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
@@ -75,8 +76,9 @@ pub extern "C" fn acacia_terrain3d_get_grid_size(
                 set_last_error("entity has no Terrain3D component");
                 return StatusCode::InvalidArgument;
             };
-            out_width.write(terrain.grid_size().x);
-            out_height.write(terrain.grid_size().y);
+            let [width, height] = unsigned_size(terrain.grid_size());
+            out_width.write(width);
+            out_height.write(height);
             StatusCode::Ok
         })
         .unwrap_or_else(|| {

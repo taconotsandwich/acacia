@@ -1,7 +1,8 @@
 use super::*;
 use crate::engine::remove_zone_override;
 use crate::{Zone2D, ZoneErrorCode, ZoneShape2D};
-use acacia_core::{SettingBlock, SettingValue};
+use acacia_core::engine::ToScript;
+use acacia_core::{SettingBlock, SettingValue, Vector2, Vector3};
 use glam::Vec2;
 
 #[test]
@@ -60,7 +61,7 @@ struct NormalizedVector {
     #[zone_field(blend = Lerp)]
     scalar: SettingOverride<f32>,
     #[zone_field(blend = Lerp)]
-    vector: SettingOverride<Vec3>,
+    vector: SettingOverride<Vector3>,
 }
 
 #[test]
@@ -73,7 +74,7 @@ fn normalized_vectors_share_weight_with_a_nonzero_base() {
     for (scalar, vector) in [(4.0, Vec3::new(4.0, 8.0, 12.0)), (12.0, Vec3::new(12.0, 16.0, 20.0))] {
         let value = NormalizedVector {
             scalar: SettingOverride::set(scalar),
-            vector: SettingOverride::set(vector),
+            vector: SettingOverride::set(vector.to_script()),
         };
         let profile = profile_of(&binding, value);
         spawn(
@@ -89,30 +90,30 @@ fn normalized_vectors_share_weight_with_a_nonzero_base() {
     prepare_zones(&mut world);
     let base = NormalizedVector {
         scalar: SettingOverride::inherit(8.0),
-        vector: SettingOverride::inherit(Vec3::new(8.0, 4.0, 0.0)),
+        vector: SettingOverride::inherit(Vector3::new(8.0, 4.0, 0.0)),
     };
     let resolved = evaluate_zones_3d(&world, Vec3::ZERO, ZoneLayerMask::ALL, &binding, base).unwrap();
     assert_eq!(resolved.scalar, SettingOverride::inherit(8.0));
-    assert_eq!(resolved.vector, SettingOverride::inherit(Vec3::splat(8.0)));
+    assert_eq!(resolved.vector, SettingOverride::inherit(Vector3::splat(8.0)));
 }
 
 #[test]
 fn vector2_lerp_preserves_both_endpoints_and_the_weighted_interior() {
-    let source = SettingValue::Vec2(Vec2::new(10.0, 4.0));
+    let source = SettingValue::Vec2(Vector2::new(10.0, 4.0));
     for (factor, expected) in [
         (0.0, Vec2::new(2.0, -4.0)),
         (0.25, Vec2::new(4.0, -2.0)),
         (1.0, Vec2::new(10.0, 4.0)),
     ] {
-        let mut value = SettingValue::Vec2(Vec2::new(2.0, -4.0));
+        let mut value = SettingValue::Vec2(Vector2::new(2.0, -4.0));
         value.lerp_in_place(&source, factor);
-        assert_eq!(value, SettingValue::Vec2(expected));
+        assert_eq!(value, SettingValue::Vec2(expected.to_script()));
     }
 }
 
 #[test]
 fn invalid_2d_shape_errors_identify_the_component_and_preserve_detail() {
-    let shape = ZoneShape2D::Rect { size: Vec2::ZERO };
+    let shape = ZoneShape2D::Rect { size: Vector2::ZERO };
     let shape_error = shape.validate().unwrap_err();
     let error = Zone2D {
         shape,

@@ -40,7 +40,7 @@ Package: `acacia-particles2d`. Zone: runtime.
 ## Key types
 
 - `CpuParticleSystem2D`, `GpuParticleSystem2D`: the same authored fields
-  and controls over a `Vec2` particle and an `f32` rotation; the type is
+  and controls over a `Vector2` particle and an `f32` rotation; the type is
   the backend. The CPU one exposes its particles to game code, the GPU
   one keeps them on the device.
 - `ParticlePlugin2D`: the simulation half; `ParticleRenderPlugin2D`: the

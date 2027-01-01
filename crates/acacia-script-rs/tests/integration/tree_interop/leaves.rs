@@ -1,9 +1,11 @@
 use super::types::{TreeAction, TreeDamage};
 use crate::support::tree_fixture;
-use acacia_core::{AssetRef, Color, Color32, Entity, Rect, RectInt, Resource};
+use acacia_core::{
+    AssetRef, Color, Color32, Entity, Matrix4x4, Quaternion, RangeInt, Rect, RectInt, Resource, Vector2, Vector2Int,
+    Vector3, Vector3Int, Vector4,
+};
 use acacia_script_rs::script::serializable;
-use acacia_tree::{LoadMode, RangeInt};
-use glam::{IVec2, IVec3, Mat4, Quat, Vec2, Vec3, Vec4};
+use acacia_tree::LoadMode;
 use uuid::Uuid;
 
 pub struct TextureAsset;
@@ -28,16 +30,16 @@ struct TreeLeafSet {
     title: Option<String>,
     damage: TreeDamage,
     id: Uuid,
-    v2: Vec2,
-    v3: Vec3,
-    v4: Vec4,
-    rotation: Quat,
-    matrix: Mat4,
+    v2: Vector2,
+    v3: Vector3,
+    v4: Vector4,
+    rotation: Quaternion,
+    matrix: Matrix4x4,
     color: Color,
     color32: Color32,
     rect: Rect,
-    v2i: IVec2,
-    v3i: IVec3,
+    v2i: Vector2Int,
+    v3i: Vector3Int,
     rect_int: RectInt,
     range: RangeInt,
     entity: Entity,
@@ -59,14 +61,14 @@ impl Default for TreeLeafSet {
             huge: u64::MAX,
             id: uuid("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"),
             letter: 'é',
-            matrix: Mat4::IDENTITY,
+            matrix: Matrix4x4::IDENTITY,
             maybe: None,
             precise: 0.1,
             present: Some(4),
             range: RangeInt::new(5, 6),
             rect: Rect::new(1.0, 2.0, 3.0, 4.0),
-            rect_int: RectInt::new(IVec2::new(1, 2), IVec2::new(3, 4)),
-            rotation: Quat::IDENTITY,
+            rect_int: RectInt::new(Vector2Int::new(1, 2), Vector2Int::new(3, 4)),
+            rotation: Quaternion::IDENTITY,
             short_value: -300,
             small: 200,
             speed: 1.5,
@@ -75,11 +77,11 @@ impl Default for TreeLeafSet {
             title: Some(String::from("hero")),
             unsigned_count: 4_000_000_000,
             ushort_value: 60000,
-            v2: Vec2::new(1.0, 2.0),
-            v2i: IVec2::new(-1, 2),
-            v3: Vec3::new(1.0, 2.0, 3.0),
-            v3i: IVec3::new(1, -2, 3),
-            v4: Vec4::new(1.0, 2.0, 3.0, 4.0),
+            v2: Vector2::new(1.0, 2.0),
+            v2i: Vector2Int::new(-1, 2),
+            v3: Vector3::new(1.0, 2.0, 3.0),
+            v3i: Vector3Int::new(1, -2, 3),
+            v4: Vector4::new(1.0, 2.0, 3.0, 4.0),
         }
     }
 }
@@ -105,12 +107,13 @@ fn sample() -> TreeLeafSet {
         title: Some(String::from("Inspécteur 世")),
         damage: TreeDamage::Ice,
         id: uuid("00112233-4455-6677-8899-aabbccddeeff"),
-        v2: Vec2::new(-1.0, 0.5),
-        rotation: Quat::from_xyzw(0.5, 0.5, 0.5, 0.5),
-        matrix: Mat4::from_translation(Vec3::new(1.0, 2.0, 3.0)) * Mat4::from_scale(Vec3::splat(2.0)),
+        v2: Vector2::new(-1.0, 0.5),
+        rotation: Quaternion::new(0.5, 0.5, 0.5, 0.5),
+        matrix: Matrix4x4::create_scale(Vector3::splat(2.0))
+            * Matrix4x4::create_translation(Vector3::new(1.0, 2.0, 3.0)),
         color32: Color32::new(9, 8, 7, 6),
         rect: Rect::new(-1.0, -2.0, 5.0, 6.0),
-        v2i: IVec2::new(i32::MIN, i32::MAX),
+        v2i: Vector2Int::new(i32::MIN, i32::MAX),
         entity: Entity::new(entity_bits as u32, (entity_bits >> 32) as u32),
         texture: AssetRef::from_uuid(uuid("6f9619ff-8b86-d011-b42d-00cf4fc964ff")),
         maybe: None,

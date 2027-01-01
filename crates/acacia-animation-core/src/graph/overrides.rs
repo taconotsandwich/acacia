@@ -4,6 +4,7 @@
 //! value that differs from the top of a stack was written by something else
 //! after it, and that write stands.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::playback::PlaybackOwner;
 use acacia_value::{Value, ValueShape};
 use serde::{Deserialize, Serialize};
@@ -52,7 +53,7 @@ fn read_override(
         Value::Float(_) => Value::from_f32(parameters.float(layout.float_index(name)?)),
         Value::Bool(_) => Value::Bool(parameters.bool_val(layout.bool_index(name)?)),
         Value::Int(_) => Value::Int(i64::from(parameters.int(layout.int_index(name)?))),
-        Value::Vec3(_) => Value::Vec3(parameters.vec3(layout.vec3_index(name)?)),
+        Value::Vec3(_) => Value::Vec3(parameters.vec3(layout.vec3_index(name)?).to_script()),
         _ => return None,
     })
 }
@@ -71,7 +72,7 @@ fn write_override(value: &Value, parameters: &mut AnimationParameters, layout: &
             }
         }
         Value::Vec3(value) => {
-            parameters.set_vec3(layout, name, *value);
+            parameters.set_vec3(layout, name, value.to_glam());
         }
         _ => {}
     }

@@ -1,4 +1,4 @@
-use acacia_core::TextureRef;
+use acacia_core::{TextureRef, Vector4};
 use acacia_ecs::{Borrow, BorrowMut};
 use acacia_gpu::engine::ComputeShaderRef;
 use acacia_gpu::{
@@ -13,7 +13,6 @@ use acacia_script_host::ctx::{AssetHandle, ScriptCtx};
 use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
 use acacia_shader::engine::shader_compute_package;
 use acacia_shader::{Shader, ShaderVariantCache};
-use glam::Vec4;
 
 use crate::{ComputeBuffer, ComputeShaderError};
 
@@ -122,7 +121,7 @@ impl ComputeShader {
         &self,
         ctx: &mut ScriptCtx<'_>,
         input: ComputeInput,
-        value: Vec4,
+        value: Vector4,
     ) -> Result<(), ComputeShaderError> {
         Ok(shaders_mut(ctx)?.set_vector(self.handle, input, value.to_array())?)
     }

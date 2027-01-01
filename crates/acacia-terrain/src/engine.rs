@@ -4,6 +4,7 @@
 pub mod terrain3d {
     use std::collections::BTreeMap;
 
+    use acacia_core::engine::unsigned_size;
     use acacia_core::{AssetId, HeightmapFormat};
     use acacia_ecs::CollisionFilter;
     use glam::UVec2;
@@ -139,7 +140,7 @@ pub mod terrain3d {
 
     /// Check that `coord` names a cell of `terrain`'s grid.
     pub fn check_tile_coord(terrain: &Terrain3D, coord: UVec2) -> Result<(), TerrainTileError> {
-        let grid_size = terrain.grid_size();
+        let grid_size = UVec2::from(unsigned_size(terrain.grid_size()));
         if coord.x < grid_size.x && coord.y < grid_size.y {
             Ok(())
         } else {

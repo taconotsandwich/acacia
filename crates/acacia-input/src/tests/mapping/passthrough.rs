@@ -171,7 +171,7 @@ fn resolve_touch_finger_position() {
     raw.touch.fingers[0].position = [320.0, 480.0];
     raw.touch.fingers[0].phase = Some(crate::raw::touch::TouchPhase::Began);
     let value = resolve_control_value("TouchScreen/Finger0/Position", &raw, &interner);
-    assert_eq!(value, InputValue::Vector2([320.0, 480.0]));
+    assert_eq!(value, InputValue::Vector2(Vector2::new(320.0, 480.0)));
 }
 
 #[test]
@@ -180,7 +180,7 @@ fn resolve_touch_finger_delta() {
     let mut raw = RawDeviceState::new();
     raw.touch.fingers[0].delta = [10.0, -5.0];
     let value = resolve_control_value("TouchScreen/Finger0/Delta", &raw, &interner);
-    assert_eq!(value, InputValue::Vector2([10.0, -5.0]));
+    assert_eq!(value, InputValue::Vector2(Vector2::new(10.0, -5.0)));
 }
 
 #[test]
@@ -218,7 +218,7 @@ fn resolve_touch_primary_position() {
     raw.touch.fingers[0].position = [100.0, 200.0];
     raw.touch.fingers[0].phase = Some(crate::raw::touch::TouchPhase::Began);
     let value = resolve_control_value("TouchScreen/PrimaryPosition", &raw, &interner);
-    assert_eq!(value, InputValue::Vector2([100.0, 200.0]));
+    assert_eq!(value, InputValue::Vector2(Vector2::new(100.0, 200.0)));
 }
 
 #[test]
@@ -252,5 +252,5 @@ fn resolve_touch_second_finger() {
     raw.touch.touch_count = 2;
     raw.touch.fingers[1].position = [500.0, 600.0];
     let value = resolve_control_value("TouchScreen/Finger1/Position", &raw, &interner);
-    assert_eq!(value, InputValue::Vector2([500.0, 600.0]));
+    assert_eq!(value, InputValue::Vector2(Vector2::new(500.0, 600.0)));
 }

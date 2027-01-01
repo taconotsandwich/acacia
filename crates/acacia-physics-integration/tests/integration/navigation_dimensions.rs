@@ -3,6 +3,7 @@
 
 use acacia_app::{App, Time};
 use acacia_core::Entity;
+use acacia_core::engine::ToScript;
 use acacia_ecs::{FixedTimestep, Transform3D};
 use acacia_navigation::debug::NavDebugConfig;
 use acacia_navigation2d::{Avoidance2D, NavMeshAgent2D, NavigationPlugin2D};
@@ -47,7 +48,7 @@ fn spawn_agent_2d(app: &mut App, position: Vec2) -> Entity {
     app.world.insert(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(position)
+            .with_local_position(position.to_script())
             .to_world(),
     );
     app.world.insert(entity, NavMeshAgent2D::default());
@@ -56,12 +57,14 @@ fn spawn_agent_2d(app: &mut App, position: Vec2) -> Entity {
 
 fn spawn_agent_3d(app: &mut App, position: Vec3) -> Entity {
     let entity = app.world.spawn();
-    app.world
-        .insert(entity, Transform3D::identity().with_local_position(position));
+    app.world.insert(
+        entity,
+        Transform3D::identity().with_local_position(position.to_script()),
+    );
     app.world.insert(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
+            .with_local_position(position.to_script())
             .to_world(),
     );
     app.world.insert(entity, NavMeshAgent3D::default());

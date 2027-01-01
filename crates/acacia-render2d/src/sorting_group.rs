@@ -1,6 +1,7 @@
 //! Hierarchical 2D painter sorting groups ([`SortingGroup`]) and their
 //! resolution into GPU and CPU painter-order keys.
 
+use acacia_core::engine::ToGlam;
 use std::collections::HashMap;
 
 use acacia_app::{SortLayer, SortOrder};
@@ -212,9 +213,11 @@ pub(crate) fn snapshot_active_sorting_groups(
     ), Active, ()>(|(entity, group, transform, ysort, iso, parent)| {
         let pos = transform.map_or(Vec2::ZERO, |tx| {
             if any_previous {
-                visual_world_transform_2d(world, entity, tx, visual_alpha).position()
+                visual_world_transform_2d(world, entity, tx, visual_alpha)
+                    .position()
+                    .to_glam()
             } else {
-                tx.position()
+                tx.position().to_glam()
             }
         });
         entries.push(SortingGroupSnapshotEntry {
@@ -253,9 +256,11 @@ impl SortingGroupIndex {
         ), Active, ()>(|(entity, group, transform, ysort, iso)| {
             let pos = transform.map_or(Vec2::ZERO, |tx| {
                 if any_previous {
-                    visual_world_transform_2d(world, entity, tx, visual_alpha).position()
+                    visual_world_transform_2d(world, entity, tx, visual_alpha)
+                        .position()
+                        .to_glam()
                 } else {
-                    tx.position()
+                    tx.position().to_glam()
                 }
             });
             active_groups.insert(entity, (*group, sort_mode_for(ysort.is_some(), iso.is_some()), pos));
@@ -369,9 +374,11 @@ pub(crate) fn intra_group_key(
             .get_component::<WorldTransform2D>(group_entity)
             .map_or(Vec2::ZERO, |tx| {
                 if let Some(alpha) = visual_alpha {
-                    visual_world_transform_2d(world, group_entity, &tx, alpha).position()
+                    visual_world_transform_2d(world, group_entity, &tx, alpha)
+                        .position()
+                        .to_glam()
                 } else {
-                    tx.position()
+                    tx.position().to_glam()
                 }
             });
         let depth = group_sort_depth(world, group_entity, pos, iso_axis);
@@ -454,7 +461,7 @@ fn grouped_sort_key(world: &World, entity: Entity, own: IntraLevelKey) -> Option
         .unwrap_or(Vec2::ONE);
     let root_pos = world
         .get_component::<WorldTransform2D>(root_entity)
-        .map_or(Vec2::ZERO, |tx| tx.position());
+        .map_or(Vec2::ZERO, |tx| tx.position().to_glam());
     let root_depth_bits = sort_depth_bits(sort_depth(world, root_entity, root_pos));
     let target_outer = (
         root_group.sort_layer.index(),
@@ -488,7 +495,7 @@ fn grouped_sort_key(world: &World, entity: Entity, own: IntraLevelKey) -> Option
         if other_chain.first().map(|&(e, _)| e) != Some(root_entity) {
             return;
         }
-        let other_own = sprite_level(world, other, other_r, other_tx.position(), iso_axis);
+        let other_own = sprite_level(world, other, other_r, other_tx.position().to_glam(), iso_axis);
         if intra_group_key(world, &other_chain, other_own, iso_axis, None) < target_intra {
             intra_rank = intra_rank.saturating_add(1);
         }

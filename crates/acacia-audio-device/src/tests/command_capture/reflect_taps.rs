@@ -140,7 +140,7 @@ fn a_voice_that_loses_its_slot_and_comes_back_still_has_its_taps() {
             &AudioPlayOptions {
                 looping: true,
                 priority: 255,
-                placement: Some(AudioPlacement::At3D(SOURCE)),
+                placement: Some(AudioPlacement::At3D(SOURCE.to_script())),
                 attenuation: Some(ATTENUATION),
                 ..Default::default()
             },
@@ -166,7 +166,7 @@ fn heard_by_two(listeners: AudioListenerSelection) -> (Vec<f32>, Vec<VoiceTap>) 
         .set_listener(
             1,
             Some(AudioListener {
-                position: SECOND_LISTENER,
+                position: SECOND_LISTENER.to_script(),
                 ..Default::default()
             }),
         )
@@ -177,7 +177,7 @@ fn heard_by_two(listeners: AudioListenerSelection) -> (Vec<f32>, Vec<VoiceTap>) 
         .play(
             &impulse(),
             &AudioPlayOptions {
-                placement: Some(AudioPlacement::At3D(SOURCE)),
+                placement: Some(AudioPlacement::At3D(SOURCE.to_script())),
                 attenuation: Some(ATTENUATION),
                 listeners,
                 ..Default::default()
@@ -258,7 +258,7 @@ fn a_speaker_layout_pans_a_tap_as_it_pans_the_direct_sound() {
         .play(
             &impulse(),
             &AudioPlayOptions {
-                placement: Some(AudioPlacement::At3D(source)),
+                placement: Some(AudioPlacement::At3D(source.to_script())),
                 attenuation: Some(ATTENUATION),
                 ..Default::default()
             },

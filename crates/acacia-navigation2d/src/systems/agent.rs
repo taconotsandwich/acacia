@@ -1,5 +1,6 @@
 use acacia_app::Time;
-use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
+use acacia_core::{Entity, Vector2};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep, WorldTransform2D};
 use acacia_navigation::agent::{
@@ -7,7 +8,6 @@ use acacia_navigation::agent::{
     sync_rvo_agent,
 };
 use acacia_navigation::rvo::{RvoAgentRegistry, RvoSimulation};
-use glam::Vec2;
 
 use crate::world::{Avoidance2D, NavigationWorld2D};
 use crate::{NavMeshAgent2D, NavPath2D};
@@ -44,7 +44,7 @@ pub fn update_nav_mesh_agents_2d(
             agent.radius,
             agent.speed,
             agent.avoidance_priority,
-            transform.position(),
+            transform.position().to_glam(),
         );
 
         let destination = match agent.state.destination {
@@ -78,7 +78,7 @@ pub fn update_nav_mesh_agents_2d(
             stopping_distance,
             entity,
             rvo,
-            Vec2::distance,
+            Vector2::distance,
         ) {
             continue;
         }
@@ -98,13 +98,13 @@ pub fn update_nav_mesh_agents_2d(
         let direction = if distance > 1e-5 {
             (waypoint - transform.position()) / distance
         } else {
-            Vec2::ZERO
+            Vector2::ZERO
         };
         let acceleration = agent.acceleration;
         steer_agent_velocity(&mut agent.state, direction * preferred_speed, acceleration, dt);
 
         if agent.avoidance_enabled {
-            rvo.set_preferred_velocity(entity, agent.state.preferred_velocity);
+            rvo.set_preferred_velocity(entity, agent.state.preferred_velocity.to_glam());
         }
     }
 

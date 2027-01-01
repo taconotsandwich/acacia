@@ -1,6 +1,8 @@
+use acacia_core::engine::ToGlam;
 use acacia_navigation::area::NavAreaId;
 use std::ffi::c_void;
 
+use acacia_core::{Quaternion, Vector3};
 use acacia_ffi_abi::{slice, utf8};
 use acacia_navigation::area::MAX_AREAS;
 use acacia_navigation3d::bake::{BakeAreaModifier, BakeObstacle, BakeProgress, BakeSurface};
@@ -8,7 +10,6 @@ use acacia_navigation3d::off_mesh_link::OffMeshLink;
 use acacia_navigation3d::{AreaModifierShape, ObstacleShape3D};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBool, FfiQuat, FfiVec3, report};
-use glam::{Quat, Vec3};
 
 use super::registry;
 
@@ -17,12 +18,12 @@ const OBSTACLE_SHAPE_CYLINDER: u8 = 1;
 const AREA_MODIFIER_SHAPE_BOX: u8 = 0;
 const AREA_MODIFIER_SHAPE_SPHERE: u8 = 1;
 
-fn vec3_from_ffi(v: FfiVec3) -> Vec3 {
-    Vec3::new(v.x, v.y, v.z)
+fn vec3_from_ffi(v: FfiVec3) -> Vector3 {
+    Vector3::new(v.x, v.y, v.z)
 }
 
-fn quat_from_ffi(q: FfiQuat) -> Option<Quat> {
-    let quat = Quat::from_xyzw(q.x, q.y, q.z, q.w);
+fn quat_from_ffi(q: FfiQuat) -> Option<Quaternion> {
+    let quat = Quaternion::new(q.x, q.y, q.z, q.w);
     if !quat.is_finite() || quat.length_squared() <= 0.0 {
         return None;
     }
@@ -79,7 +80,7 @@ pub unsafe extern "C" fn acacia_nav3d_builder_add_surface(
                 return false;
             }
         };
-        let verts: Vec<Vec3> = raw_verts.iter().map(|v| Vec3::new(v.x, v.y, v.z)).collect();
+        let verts: Vec<Vector3> = raw_verts.iter().map(|v| Vector3::new(v.x, v.y, v.z)).collect();
 
         registry::with_builder_mut(handle, |entry| {
             entry.add_surface(BakeSurface {
@@ -128,7 +129,7 @@ pub extern "C" fn acacia_nav3d_builder_add_obstacle(
         let shape = match shape_kind {
             OBSTACLE_SHAPE_BOX => {
                 let half = vec3_from_ffi(half_extents);
-                if !half.is_finite() || half.min_element() <= 0.0 {
+                if !half.is_finite() || half.to_glam().min_element() <= 0.0 {
                     set_last_error("add_obstacle box half_extents must be positive and finite");
                     return false;
                 }
@@ -190,7 +191,7 @@ pub extern "C" fn acacia_nav3d_builder_add_area_modifier(
         let shape = match shape_kind {
             AREA_MODIFIER_SHAPE_BOX => {
                 let half = vec3_from_ffi(half_extents);
-                if !half.is_finite() || half.min_element() <= 0.0 {
+                if !half.is_finite() || half.to_glam().min_element() <= 0.0 {
                     set_last_error("add_area_modifier box half_extents must be positive and finite");
                     return false;
                 }

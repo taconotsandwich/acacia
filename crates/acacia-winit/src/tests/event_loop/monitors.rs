@@ -1,3 +1,4 @@
+use acacia_core::Vector2Int;
 use acacia_window::VideoMode;
 
 use crate::event_loop::monitors::{MonitorPlatform, ReportedMonitor, list_monitors, unique_names};
@@ -38,7 +39,7 @@ fn a_monitor_is_listed_as_the_platform_reports_it() {
     assert_eq!(listed.len(), 1);
     let monitor = &listed[0];
     assert_eq!(monitor.name, "DP-1");
-    assert_eq!(monitor.position, Some([1920, -120]));
+    assert_eq!(monitor.position, Some(Vector2Int::new(1920, -120)));
     assert_eq!((monitor.width, monitor.height), (2560, 1440));
     assert_eq!(monitor.scale_factor, 1.5);
     assert_eq!(monitor.refresh_rate_millihertz, Some(143_998));

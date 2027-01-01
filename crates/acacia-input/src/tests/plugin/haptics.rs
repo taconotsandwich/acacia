@@ -158,7 +158,7 @@ fn rumble_curves_refuse_an_empty_curve_or_a_value_off_the_motor_range() {
 
 #[test]
 fn trigger_motors_effects_and_light_bar_reach_the_users_pads_once_valid() {
-    use crate::InputRumbleError::{InvalidColor, InvalidIntensity, InvalidTriggerEffect};
+    use crate::InputRumbleError::{InvalidIntensity, InvalidTriggerEffect};
     use crate::InputTriggerEffect::{Resistance, Weapon};
     let (mut input, user, calls) = rumble_state();
     let pad = InputDeviceId(10);
@@ -168,13 +168,6 @@ fn trigger_motors_effects_and_light_bar_reach_the_users_pads_once_valid() {
     }
     let broken = Weapon { start: 0.75, end: 0.25, strength: 0.5 };
     assert_eq!(input.set_trigger_effect(user, crate::GamepadTrigger::Left, broken), Err(InvalidTriggerEffect));
-    for color in [
-        acacia_core::Color::new(1.5, 0.0, 0.0, 1.0),
-        acacia_core::Color::new(0.0, -0.5, 0.0, 1.0),
-        acacia_core::Color::new(0.0, 0.0, 2.0, 1.0),
-    ] {
-        assert_eq!(input.set_light_bar_color(user, color), Err(InvalidColor));
-    }
     assert!(take_calls(&calls).is_empty());
 
     let effect = Resistance { start: 0.25, strength: 1.0 };

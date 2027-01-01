@@ -1,8 +1,8 @@
 //! Integration tests exercising `acacia-zone-editor/runtime` (`InspectionProvider`).
 
-use acacia_core::AssetId;
 use acacia_core::{
-    SettingBlend, SettingBlock, SettingField, SettingOverride, SettingSchema, SettingValue, SettingValueKind,
+    AssetId, Quaternion, SettingBlend, SettingBlock, SettingField, SettingOverride, SettingSchema, SettingValue,
+    SettingValueKind, Vector3,
 };
 use acacia_ecs::{Name, World, WorldTransform3D};
 use acacia_inspection::InspectionProvider;
@@ -10,7 +10,6 @@ use acacia_zone::engine::{insert_zone_override, install_zones, prepare_zones};
 use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneResolveMode, ZoneShape3D};
 use acacia_zone_editor::debugger::report::{ZONE_INSPECTION_DOMAIN, ZoneDebugQueryRequest, ZoneDebugSourceKind};
 use acacia_zone_editor::runtime::ZoneInspectionProvider;
-use glam::{Quat, Vec3};
 
 #[test]
 fn the_zone_provider_serves_the_zone_domain() {
@@ -64,9 +63,9 @@ fn runtime_inspection_provider_captures_zone_debug_report_payload() {
     world.add_component(
         ent,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::ZERO)
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(Vector3::ZERO)
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
     world.add_component(

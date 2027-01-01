@@ -4,7 +4,8 @@ use acacia_audio_device::handles::AudioVoice;
 use acacia_audio_mixer::components::{AudioSource2D, AudioSource3D, AudioSourceComponent as _};
 use acacia_audio_mixer::state::options::{AudioPlacement, AudioPlayOptions};
 use acacia_audio_voice::voice::source::AudioPlaybackState;
-use acacia_core::Entity;
+use acacia_core::engine::ToScript;
+use acacia_core::{Entity, Vector2, Vector3};
 use acacia_ecs::{Transform2D, Transform3D, WorldTransform3D};
 use acacia_script_host::ctx::AssetHandle;
 use acacia_script_host::engine::push_world_command;
@@ -28,7 +29,7 @@ impl Sources {
             push_world_command(
                 ctx,
                 Box::new(move |world| {
-                    let placed = Transform3D::identity().with_local_position(glam::Vec3::new(1.0, 2.0, 3.0));
+                    let placed = Transform3D::identity().with_local_position(Vector3::new(1.0, 2.0, 3.0));
                     world.register_component::<AudioSource3D>("AudioSource3D");
                     world.register_component::<WorldTransform3D>("WorldTransform3D");
                     world.add_component(source, AudioSource3D::default());
@@ -146,7 +147,7 @@ fn a_source_that_cannot_play_says_why() {
         );
         assert_eq!(reason(AudioSource3D::play(ctx, source, None)), "no sound is assigned");
         let placed = AudioPlayOptions {
-            placement: Some(AudioPlacement::At3D(glam::Vec3::ZERO)),
+            placement: Some(AudioPlacement::At3D(Vector3::ZERO)),
             ..Default::default()
         };
         assert_eq!(
@@ -182,7 +183,7 @@ fn a_spawned_source_plays_on_a_node_of_its_own() {
     let position = glam::Vec3::new(4.0, 0.0, -1.0);
     let node = sources.ctx(|ctx, clip, _| {
         let options = AudioSpawnOptions {
-            placement: Some(AudioPlacement::At3D(position)),
+            placement: Some(AudioPlacement::At3D(position.to_script())),
             ..Default::default()
         };
         Audio::spawn_3d(ctx, clip, &options).unwrap()
@@ -192,12 +193,15 @@ fn a_spawned_source_plays_on_a_node_of_its_own() {
         let source = ctx.get_on::<AudioSource3D>(node).unwrap();
         assert!(source.is_playing());
         assert_eq!(source.settings().sound_id, Some(clip.asset_ref().id()));
-        assert_eq!(ctx.get_on::<WorldTransform3D>(node).unwrap().position(), position);
+        assert_eq!(
+            ctx.get_on::<WorldTransform3D>(node).unwrap().position(),
+            position.to_script()
+        );
     });
 
     let quiet = sources.ctx(|ctx, clip, _| {
         let options = AudioSpawnOptions {
-            placement: Some(AudioPlacement::At2D(glam::Vec2::new(3.0, 5.0))),
+            placement: Some(AudioPlacement::At2D(Vector2::new(3.0, 5.0))),
             auto_play: false,
             ..Default::default()
         };
@@ -209,7 +213,7 @@ fn a_spawned_source_plays_on_a_node_of_its_own() {
         assert!(ctx.get_on::<AudioSource2D>(quiet).unwrap().has_sound());
         assert_eq!(
             ctx.get_on::<Transform2D>(quiet).unwrap().local_position(),
-            glam::Vec2::new(3.0, 5.0)
+            Vector2::new(3.0, 5.0)
         );
     });
 }

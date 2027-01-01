@@ -26,12 +26,12 @@ fn bare_numbers_and_arrays_are_constants() {
     // Integers are accepted where a number is expected.
     assert_eq!(parse::<ParticleValue<f32>>("3").unwrap(), ParticleValue::Constant(3.0));
     assert_eq!(
-        parse::<ParticleValue<Vec3>>("[0.0, -9.81, 0.0]").unwrap(),
-        ParticleValue::Constant(Vec3::new(0.0, -9.81, 0.0))
+        parse::<ParticleValue<Vector3>>("[0.0, -9.81, 0.0]").unwrap(),
+        ParticleValue::Constant(Vector3::new(0.0, -9.81, 0.0))
     );
     assert_eq!(
         parse::<ParticleColor>("[1.0, 0.5, 0.25, 1.0]").unwrap(),
-        ParticleColor::Constant(Vec4::new(1.0, 0.5, 0.25, 1.0))
+        ParticleColor::Constant(Vector4::new(1.0, 0.5, 0.25, 1.0))
     );
 }
 
@@ -42,13 +42,13 @@ fn tables_dispatch_on_mode() {
         ParticleValue::range(1.0, 2.0)
     );
     assert_eq!(
-        parse::<ParticleValue<Vec2>>(
+        parse::<ParticleValue<Vector2>>(
             r#"{ mode = "Range", min = [0.0, 0.0], max = [1.0, 2.0], random = "PerComponent" }"#
         )
         .unwrap(),
         ParticleValue::Range {
-            min: Vec2::ZERO,
-            max: Vec2::new(1.0, 2.0),
+            min: Vector2::ZERO,
+            max: Vector2::new(1.0, 2.0),
             random: RandomMode::PerComponent,
         }
     );
@@ -89,7 +89,7 @@ fn unknown_modes_and_fields_are_rejected() {
 
 #[test]
 fn a_number_where_a_vector_is_expected_is_an_error() {
-    assert!(parse::<ParticleValue<Vec3>>("1.0").is_err());
+    assert!(parse::<ParticleValue<Vector3>>("1.0").is_err());
     assert!(parse::<ParticleValue<f32>>("[1.0, 2.0]").is_err());
 }
 
@@ -129,12 +129,12 @@ fn every_mode_round_trips() {
         assert_eq!(round_trip(&value), value);
     }
 
-    let gradient = Curve::from_pairs([(0.0, Vec4::ONE), (1.0, Vec4::ZERO)]).unwrap();
+    let gradient = Curve::from_pairs([(0.0, Vector4::ONE), (1.0, Vector4::ZERO)]).unwrap();
     let colors = vec![
-        ParticleColor::Constant(Vec4::new(1.0, 0.0, 0.0, 1.0)),
+        ParticleColor::Constant(Vector4::new(1.0, 0.0, 0.0, 1.0)),
         ParticleColor::Range {
-            min: Vec4::ZERO,
-            max: Vec4::ONE,
+            min: Vector4::ZERO,
+            max: Vector4::ONE,
             random: RandomMode::Uniform,
         },
         ParticleColor::gradient(gradient.clone()),
@@ -156,7 +156,7 @@ fn every_mode_round_trips() {
 #[test]
 fn authored_numbers_cover_every_key_and_multiplier() {
     let value = ParticleValue::Curve {
-        curve: Curve::from_pairs([(0.0, Vec2::new(1.0, 2.0)), (1.0, Vec2::new(3.0, 4.0))]).unwrap(),
+        curve: Curve::from_pairs([(0.0, Vector2::new(1.0, 2.0)), (1.0, Vector2::new(3.0, 4.0))]).unwrap(),
         multiplier: 5.0,
     };
     assert_eq!(value.authored_numbers(), vec![1.0, 2.0, 3.0, 4.0, 5.0]);
@@ -165,8 +165,8 @@ fn authored_numbers_cover_every_key_and_multiplier() {
 
 #[test]
 fn color_authored_numbers_cover_every_variant() {
-    let a = Vec4::new(1.0, 2.0, 3.0, 4.0);
-    let b = Vec4::new(5.0, 6.0, 7.0, 8.0);
+    let a = Vector4::new(1.0, 2.0, 3.0, 4.0);
+    let b = Vector4::new(5.0, 6.0, 7.0, 8.0);
     let curve_a = Curve::from_pairs([(0.0, a)]).unwrap();
     let curve_b = Curve::from_pairs([(0.0, b)]).unwrap();
 

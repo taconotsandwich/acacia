@@ -1,4 +1,5 @@
-use acacia_core::Aabb3D;
+use acacia_core::engine::ToGlam;
+use acacia_core::{Aabb3D, Vector3};
 use acacia_navigation::area::{AREA_JUMP, AREA_NOT_WALKABLE, AREA_WALKABLE, MAX_AREAS};
 use glam::Vec3;
 
@@ -78,7 +79,10 @@ fn load_tile_from_bytes_decodes_and_loads_tile() {
     assert!(tiled.is_loaded(coord));
     assert_eq!(
         tiled.bounds(),
-        Some(Aabb3D::new(Vec3::new(20.0, 0.0, -10.0), Vec3::new(30.0, 1.0, 0.0)))
+        Some(Aabb3D::new(
+            Vector3::new(20.0, 0.0, -10.0),
+            Vector3::new(30.0, 1.0, 0.0)
+        ))
     );
 }
 
@@ -156,10 +160,10 @@ fn query_tiles_in_aabb_orders_leaves_along_major_bvh_axis() {
     let z_major = TiledNavMesh::new(tile_size, NavAgentTypeId(0));
     for coord in [TileCoord::new(0, 15), TileCoord::new(1, 10), TileCoord::new(2, 12)] {
         let min = coord.world_origin(tile_size);
-        let max = min + Vec3::new(tile_size, 0.0, tile_size);
-        z_major.load_tile(coord, NavMeshTile::empty(coord, (min, max)));
+        let max = min.to_glam() + Vec3::new(tile_size, 0.0, tile_size);
+        z_major.load_tile(coord, NavMeshTile::empty(coord, (min.to_glam(), max)));
     }
-    let z_hits = z_major.query_tiles_in_aabb(Vec3::new(-1.0, -1.0, 95.0), Vec3::new(35.0, 1.0, 165.0));
+    let z_hits = z_major.query_tiles_in_aabb(Vector3::new(-1.0, -1.0, 95.0), Vector3::new(35.0, 1.0, 165.0));
     assert_eq!(
         z_hits,
         vec![TileCoord::new(1, 10), TileCoord::new(2, 12), TileCoord::new(0, 15)]
@@ -169,10 +173,10 @@ fn query_tiles_in_aabb_orders_leaves_along_major_bvh_axis() {
     let x_major = TiledNavMesh::new(tile_size, NavAgentTypeId(0));
     for coord in [TileCoord::new(10, 2), TileCoord::new(11, 0), TileCoord::new(14, 1)] {
         let min = coord.world_origin(tile_size);
-        let max = min + Vec3::new(tile_size, 0.0, tile_size);
-        x_major.load_tile(coord, NavMeshTile::empty(coord, (min, max)));
+        let max = min.to_glam() + Vec3::new(tile_size, 0.0, tile_size);
+        x_major.load_tile(coord, NavMeshTile::empty(coord, (min.to_glam(), max)));
     }
-    let x_hits = x_major.query_tiles_in_aabb(Vec3::new(95.0, -1.0, -1.0), Vec3::new(155.0, 1.0, 35.0));
+    let x_hits = x_major.query_tiles_in_aabb(Vector3::new(95.0, -1.0, -1.0), Vector3::new(155.0, 1.0, 35.0));
     assert_eq!(
         x_hits,
         vec![TileCoord::new(10, 2), TileCoord::new(11, 0), TileCoord::new(14, 1)]

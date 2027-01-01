@@ -1,3 +1,5 @@
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 use std::f32::consts::FRAC_PI_2;
 use std::sync::{Arc, Mutex};
 
@@ -15,7 +17,9 @@ fn cloth_world() -> World {
 }
 
 fn at(position: Vec3) -> WorldTransform3D {
-    Transform3D::identity().with_local_position(position).to_world()
+    Transform3D::identity()
+        .with_local_position(position.to_script())
+        .to_world()
 }
 
 fn sphere(radius: f32) -> Collider3D {
@@ -171,13 +175,13 @@ fn replacing_a_collider_resets_its_resolved_history() {
 fn a_collider_offset_composes_with_the_entity_transform() {
     let mut world = cloth_world();
     let body = world.spawn();
-    world.add_component(body, sphere(1.0).with_offset(Vec3::new(0.0, 0.0, 2.0)));
+    world.add_component(body, sphere(1.0).with_offset(Vector3::new(0.0, 0.0, 2.0)));
     world.add_component(
         body,
         Transform3D::identity()
-            .with_local_position(Vec3::new(5.0, 0.0, 0.0))
-            .with_local_rotation(Quat::from_rotation_y(FRAC_PI_2))
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(Vector3::new(5.0, 0.0, 0.0))
+            .with_local_rotation(Quat::from_rotation_y(FRAC_PI_2).to_script())
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
     let cloth = cloth_listing(&mut world, vec![body]);
@@ -197,10 +201,10 @@ fn a_collider_offset_composes_with_the_entity_transform() {
 fn a_uniform_scale_carries_the_radius() {
     let mut world = cloth_world();
     let body = world.spawn();
-    world.add_component(body, sphere(0.5).with_offset(Vec3::X));
+    world.add_component(body, sphere(0.5).with_offset(Vector3::UNIT_X));
     world.add_component(
         body,
-        Transform3D::identity().with_local_scale(Vec3::splat(2.0)).to_world(),
+        Transform3D::identity().with_local_scale(Vector3::splat(2.0)).to_world(),
     );
     let cloth = cloth_listing(&mut world, vec![body]);
 
@@ -227,7 +231,10 @@ fn a_non_uniform_scale_grows_the_radius_by_the_largest_axis() {
     for scale in scales {
         let body = world.spawn();
         world.add_component(body, capsule(1.0, 0.5));
-        world.add_component(body, Transform3D::identity().with_local_scale(scale).to_world());
+        world.add_component(
+            body,
+            Transform3D::identity().with_local_scale(scale.to_script()).to_world(),
+        );
         colliders.push(body);
     }
     world.add_component(
@@ -250,7 +257,7 @@ fn a_non_uniform_scale_grows_the_radius_by_the_largest_axis() {
 fn an_entity_without_a_transform_leaves_the_collider_at_its_offset() {
     let mut world = cloth_world();
     let body = world.spawn();
-    world.add_component(body, sphere(1.0).with_offset(Vec3::new(0.0, 4.0, 0.0)));
+    world.add_component(body, sphere(1.0).with_offset(Vector3::new(0.0, 4.0, 0.0)));
     let cloth = cloth_listing(&mut world, vec![body]);
 
     cloth_collider_sync_system(&mut world);

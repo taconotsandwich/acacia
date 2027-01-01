@@ -25,7 +25,7 @@ fn hex_side(entity: FfiEntity) -> f32 {
 }
 
 /// The neighbours the export lists for `cell`, read into room for `capacity`.
-fn neighbors(entity: FfiEntity, cell: IVec3, capacity: usize) -> (i32, Vec<IVec3>) {
+fn neighbors(entity: FfiEntity, cell: Vector3Int, capacity: usize) -> (i32, Vec<Vector3Int>) {
     let mut cells = vec![i32::MIN; capacity * 3];
     let mut count = Slot::new(-1);
     let pointer = if capacity == 0 {
@@ -40,7 +40,7 @@ fn neighbors(entity: FfiEntity, cell: IVec3, capacity: usize) -> (i32, Vec<IVec3
     assert_eq!(status, StatusCode::Ok);
     let listed = cells
         .chunks(3)
-        .map(|triple| IVec3::new(triple[0], triple[1], triple[2]))
+        .map(|triple| Vector3Int::new(triple[0], triple[1], triple[2]))
         .collect();
     (count.get(), listed)
 }
@@ -134,41 +134,45 @@ fn ffi_neighbors_and_coordinates_follow_the_hexagonal_layout() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = spawn_tilemap(loaded_tileset(), &[]);
-        let (count, cells) = neighbors(entity, IVec3::new(2, 3, 4), 10);
+        let (count, cells) = neighbors(entity, Vector3Int::new(2, 3, 4), 10);
         assert_eq!(count, 10);
         assert_eq!(
             cells[..6],
             [
-                IVec3::new(3, 3, 4),
-                IVec3::new(2, 3, 3),
-                IVec3::new(1, 3, 4),
-                IVec3::new(2, 3, 5),
-                IVec3::new(2, 4, 4),
-                IVec3::new(2, 2, 4),
+                Vector3Int::new(3, 3, 4),
+                Vector3Int::new(2, 3, 3),
+                Vector3Int::new(1, 3, 4),
+                Vector3Int::new(2, 3, 5),
+                Vector3Int::new(2, 4, 4),
+                Vector3Int::new(2, 2, 4),
             ]
         );
 
         assert_eq!(
-            acacia_tilemap3d_set_cell_size(entity, ffi(Vec3::new(2.0, 1.0, 2.0))),
+            acacia_tilemap3d_set_cell_size(entity, ffi(Vector3::new(2.0, 1.0, 2.0))),
             StatusCode::Ok
         );
         assert_eq!(acacia_tilemap3d_set_cell_layout(entity, 1), StatusCode::Ok);
         assert_eq!(acacia_tilemap3d_set_hex_side_length(entity, 1.0), StatusCode::Ok);
-        let (count, cells) = neighbors(entity, IVec3::ZERO, 10);
+        let (count, cells) = neighbors(entity, Vector3Int::ZERO, 10);
         assert_eq!(count, 8);
-        assert_eq!(cells[6..8], [IVec3::Y, IVec3::NEG_Y]);
-        let (count, cells) = neighbors(entity, IVec3::ZERO, 7);
+        assert_eq!(cells[6..8], [Vector3Int::UP, -Vector3Int::UP]);
+        let (count, cells) = neighbors(entity, Vector3Int::ZERO, 7);
         assert_eq!(count, 8, "the count arrives even when the cells do not fit");
-        assert!(cells.iter().all(|&cell| cell == IVec3::splat(i32::MIN)));
-        assert_eq!(neighbors(entity, IVec3::ZERO, 0).0, 8);
+        assert!(
+            cells
+                .iter()
+                .all(|&cell| cell == Vector3Int::new(i32::MIN, i32::MIN, i32::MIN))
+        );
+        assert_eq!(neighbors(entity, Vector3Int::ZERO, 0).0, 8);
 
         // Odd rows sit half a cell along +X and 1.5 along +Z.
-        let mut out = Slot::new(ffi(Vec3::NAN));
+        let mut out = Slot::new(ffi(Vector3::splat(f32::NAN)));
         assert_eq!(
             acacia_tilemap3d_tile_to_local(entity, 0, 0, 1, out.out()),
             StatusCode::Ok
         );
-        assert_eq!(vec3(out.get()), Vec3::new(2.0, 0.5, 2.5));
+        assert_eq!(vec3(out.get()), Vector3::new(2.0, 0.5, 2.5));
         let mut cell = Slot::new([i32::MIN; 3]);
         assert_eq!(
             acacia_tilemap3d_local_to_tile(entity, out.get(), cell.out()),

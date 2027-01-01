@@ -57,12 +57,7 @@ fn graph_sliders_keep_their_screen_metrics_at_any_zoom() {
     );
     let travel = host[2] - 12.0;
     assert!((host[3] - 44.0).abs() < 0.01, "{host:?}");
-    let groove = acacia_core::Rect {
-        x: host[0] + 6.0,
-        y: host[1],
-        width: travel,
-        height: host[3],
-    };
+    let groove = acacia_core::Rect::new(host[0] + 6.0, host[1], travel, host[3]);
     let fill = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -86,7 +81,7 @@ fn graph_sliders_keep_their_screen_metrics_at_any_zoom() {
         ),
         (
             "slider fill",
-            [fill.x, fill.y, fill.width, fill.height],
+            [fill.x(), fill.y(), fill.width(), fill.height()],
             [host[0] + 6.0, host[1] + (host[3] - 4.0) * 0.5, travel / 2.0, 4.0],
         ),
     ] {

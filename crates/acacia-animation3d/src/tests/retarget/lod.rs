@@ -3,6 +3,8 @@ use crate::clip::{AnimationClip3D, BoneTrack};
 use crate::clip_source::LoadedClipSource;
 use crate::pose::PoseBuffer;
 use crate::skeleton::SkeletonLod;
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use std::sync::Arc;
 
@@ -28,21 +30,25 @@ fn compact_retarget_preserves_ancestor_rotations_rest_offsets_and_scale() {
             bone_index: bone,
             translations: Curve::new(
                 vec![
-                    CurveKey::new(0.0, Vec3::X * (bone as f32 + 0.2)),
-                    CurveKey::new(1.0, Vec3::Y * (bone as f32 + 0.7)),
+                    CurveKey::new(0.0, (Vec3::X * (bone as f32 + 0.2)).to_script()),
+                    CurveKey::new(1.0, (Vec3::Y * (bone as f32 + 0.7)).to_script()),
                 ],
                 CurveInterpolation::Linear,
             )
             .unwrap(),
             rotations: Curve::new(
                 vec![
-                    CurveKey::new(0.0, Quat::from_rotation_y(0.1 * bone as f32)),
-                    CurveKey::new(1.0, Quat::from_rotation_z(0.8)),
+                    CurveKey::new(0.0, Quat::from_rotation_y(0.1 * bone as f32).to_script()),
+                    CurveKey::new(1.0, Quat::from_rotation_z(0.8).to_script()),
                 ],
                 CurveInterpolation::Linear,
             )
             .unwrap(),
-            scales: Curve::new(vec![CurveKey::new(0.0, Vec3::splat(1.1))], CurveInterpolation::Linear).unwrap(),
+            scales: Curve::new(
+                vec![CurveKey::new(0.0, Vector3::splat(1.1))],
+                CurveInterpolation::Linear,
+            )
+            .unwrap(),
         });
     }
     let loaded = LoadedClipSource::from_assets(

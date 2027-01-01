@@ -15,7 +15,7 @@ fn root_world_position_read_your_writes() {
 
         assert_vec3_eq(
             got,
-            Vec3::new(5.0, 6.0, 7.0),
+            Vector3::new(5.0, 6.0, 7.0),
             "same-frame world-position read must observe own write",
         );
 
@@ -38,7 +38,7 @@ fn root_world_rotation_and_forward_read_your_writes() {
 
         // C#'s WorldRotation setter on a root translates to a full local-transform
         // write (LocalRotation reads the local transform then re-sets it).
-        let rot = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+        let rot = Quaternion::create_from_axis_angle(Vector3::UNIT_Y, std::f32::consts::FRAC_PI_2);
         set_transform(
             e,
             FfiTransform3D {
@@ -56,10 +56,10 @@ fn root_world_rotation_and_forward_read_your_writes() {
 
         // Forward = rotate local +Z by WorldRotation. Rotating +Z by +90deg about
         // Y yields +X.
-        let forward = Quat::from(FfiQuat::from(get_global_rotation(e))) * Vec3::Z;
+        let forward = Quaternion::from(FfiQuat::from(get_global_rotation(e))).to_glam() * Vector3::UNIT_Z.to_glam();
         assert_vec3_eq(
-            forward,
-            Vec3::X,
+            forward.to_script(),
+            Vector3::UNIT_X,
             "derived Forward must reflect the just-written world rotation",
         );
 
@@ -79,9 +79,9 @@ fn local_write_then_world_read_is_coherent_on_root() {
     let e = spawn_root(
         &mut world,
         Transform3D::identity()
-            .with_local_position(Vec3::ZERO)
-            .with_local_rotation(Quat::from_rotation_z(0.5))
-            .with_local_scale(Vec3::new(2.0, 2.0, 2.0)),
+            .with_local_position(Vector3::ZERO)
+            .with_local_rotation(Quaternion::create_from_axis_angle(Vector3::UNIT_Z, 0.5))
+            .with_local_scale(Vector3::new(2.0, 2.0, 2.0)),
     );
     enter_world(&mut world, |_| {
         enter_deferred();
@@ -92,17 +92,17 @@ fn local_write_then_world_read_is_coherent_on_root() {
 
         assert_vec3_eq(
             pos,
-            Vec3::new(1.0, 2.0, 3.0),
+            Vector3::new(1.0, 2.0, 3.0),
             "overlaid local position must read through to the world transform",
         );
         assert_quat_eq(
             rot,
-            Quat::from_rotation_z(0.5),
+            Quaternion::create_from_axis_angle(Vector3::UNIT_Z, 0.5),
             "untouched world rotation must come from the live transform",
         );
         assert_vec3_eq(
             scale,
-            Vec3::new(2.0, 2.0, 2.0),
+            Vector3::new(2.0, 2.0, 2.0),
             "untouched world scale must come from the live transform",
         );
 
@@ -143,7 +143,7 @@ fn world_read_back_agrees_across_frame_boundary() {
         same_frame,
         "next-frame world position must match the same-frame overlaid read",
     );
-    assert_vec3_eq(next_frame, Vec3::new(9.0, 8.0, 7.0), "write must be live");
+    assert_vec3_eq(next_frame, Vector3::new(9.0, 8.0, 7.0), "write must be live");
 }
 
 /// A PARENTED entity's own world-position write reads back correctly: the
@@ -154,12 +154,12 @@ fn world_read_back_agrees_across_frame_boundary() {
 fn parented_world_position_own_read_your_writes() {
     let mut world = fresh_world();
     // Parent translated to (10,0,0), rotated +90deg about Y, uniform scale 2.
-    let parent_rot = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+    let parent_rot = Quaternion::create_from_axis_angle(Vector3::UNIT_Y, std::f32::consts::FRAC_PI_2);
     let parent = world.spawn();
     let parent_local = Transform3D::identity()
-        .with_local_position(Vec3::new(10.0, 0.0, 0.0))
+        .with_local_position(Vector3::new(10.0, 0.0, 0.0))
         .with_local_rotation(parent_rot)
-        .with_local_scale(Vec3::new(2.0, 2.0, 2.0));
+        .with_local_scale(Vector3::new(2.0, 2.0, 2.0));
     world.add_component(parent, parent_local);
     world.add_component(
         parent,
@@ -187,9 +187,10 @@ fn parented_world_position_own_read_your_writes() {
 
         // Emulate C#'s WorldPosition setter for a parented node: compute local
         // from desired world and the parent's world, then write local.
-        let desired_world = Vec3::new(3.0, 4.0, 5.0);
-        let unrotated = parent_global.rotation().inverse() * (desired_world - parent_global.position());
-        let local = unrotated / parent_global.scale();
+        let desired_world = Vector3::new(3.0, 4.0, 5.0);
+        let offset = (desired_world - parent_global.position()).to_glam();
+        let unrotated = parent_global.rotation().inverse().to_glam() * offset;
+        let local = unrotated / parent_global.scale().to_glam();
         set_position(child_ffi, local.x, local.y, local.z);
 
         let got = get_global_position(child_ffi);
@@ -240,7 +241,7 @@ fn world_read_of_child_reflects_same_frame_parent_move() {
         let child_world = get_global_position(child_ffi);
         assert_vec3_eq(
             child_world,
-            Vec3::new(100.0, 0.0, 0.0),
+            Vector3::new(100.0, 0.0, 0.0),
             "child world must reflect the same-frame parent move through the ancestor chain",
         );
 
@@ -260,9 +261,9 @@ fn untouched_entity_reads_live_global_unchanged() {
     let e = spawn_root(
         &mut world,
         Transform3D::identity()
-            .with_local_position(Vec3::new(1.0, 2.0, 3.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(1.0, 2.0, 3.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     );
     enter_world(&mut world, |_| {
         enter_deferred();
@@ -272,7 +273,7 @@ fn untouched_entity_reads_live_global_unchanged() {
         let got = get_global_position(e);
         assert_vec3_eq(
             got,
-            Vec3::new(1.0, 2.0, 3.0),
+            Vector3::new(1.0, 2.0, 3.0),
             "untouched entity must read its live global position",
         );
 

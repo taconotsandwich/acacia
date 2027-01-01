@@ -1,6 +1,6 @@
+use acacia_core::{Quaternion, ShaderBackend, Vector3};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use acacia_core::ShaderBackend;
 use acacia_ecs::{World, WorldTransform3D};
 use acacia_gpu::{GpuDevice, GpuTextureId};
 use acacia_render::camera::{CameraClearMode, CurrentRenderCameraOutput};
@@ -12,7 +12,7 @@ use acacia_render::{
 use acacia_render3d::{Camera3D, CameraLens, ProjectionType, current_render_view_from_camera_3d};
 use acacia_rhi::{Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
-use glam::{Quat, Vec2, Vec3};
+use glam::{Vec2, Vec3};
 
 use crate::ssr::history::AcaciaSsrSceneHistoryFeature;
 use crate::ssr_temporal::{RESOLVE_ENCODED, SsrAttempt, SsrProducer, SsrTemporalState, prepare_ssr_output};
@@ -36,8 +36,8 @@ fn ssr_camera() -> (Camera3D, WorldTransform3D) {
             ..CameraLens::default()
         });
     let pose = acacia_ecs::Transform3D::identity()
-        .with_local_position(Vec3::new(0.0, 0.0, 2.6))
-        .with_local_rotation(Quat::IDENTITY)
+        .with_local_position(Vector3::new(0.0, 0.0, 2.6))
+        .with_local_rotation(Quaternion::IDENTITY)
         .to_world();
     (camera, pose)
 }

@@ -5,8 +5,8 @@ fn physics_worlds_cleanup_alive_set_reuses_capacity() {
     // No world is created in this test, so the backend factory is never
     // invoked — hence the `unreachable!` factory.
     let mut worlds = PhysicsWorlds2D::from_backend_factory(
-        Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> { unreachable!() }),
-        Vec2::ZERO,
+        Arc::new(|_gravity: Vector2| -> Box<dyn PhysicsBackend2D> { unreachable!() }),
+        Vector2::ZERO,
     );
     let capacity = {
         let live = worlds.cleanup_live_entities_mut();
@@ -28,7 +28,7 @@ fn physics_worlds_cleanup_alive_set_reuses_capacity() {
 #[test]
 fn worlds_are_walked_in_id_order_whatever_order_they_were_made_in() {
     let queries = crate::test_support::Queries::default();
-    let mut worlds = crate::test_support::recording_worlds(&queries, Vec2::ZERO);
+    let mut worlds = crate::test_support::recording_worlds(&queries, Vector2::ZERO);
     let made = [11, 3, 0, 15, 6, 1, 12, 9, 4, 14, 2, 8, 13, 5, 10, 7];
     for id in made {
         worlds.get_or_default(WorldId2D(id));

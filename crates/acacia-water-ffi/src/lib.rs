@@ -13,6 +13,8 @@
 //! `API_SOURCE_DIRS`. The table below is this crate's side of the
 //! [`acacia_scripting_core::domain_ffi`] contract.
 
+use acacia_core::Vector2;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ffi_abi::{self as abi, ArgError, In, Out, required};
 use acacia_scripting_core::checked_write::{read_component_with, write_component};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -20,7 +22,7 @@ use acacia_scripting_core::ffi::access::read_world;
 use acacia_scripting_core::{FfiEntity, FfiVec2, FfiVec3, StatusCode, report};
 use acacia_water::engine;
 use acacia_water::{Buoyancy, Water, WaterSample, WaterSurface};
-use glam::{Vec2, Vec3};
+use glam::Vec3;
 
 mod component_probe;
 
@@ -74,8 +76,8 @@ impl From<&WaterSurface> for FfiWaterSurface {
             fetch: surface.fetch(),
             choppiness: surface.choppiness(),
             seed: surface.seed(),
-            absorption: ffi_vec3(absorption),
-            scattering: ffi_vec3(scattering),
+            absorption: ffi_vec3(absorption.to_glam()),
+            scattering: ffi_vec3(scattering.to_glam()),
             footprint: FfiVec2 {
                 x: footprint.x,
                 y: footprint.y,
@@ -98,9 +100,9 @@ impl TryFrom<FfiWaterSurface> for WaterSurface {
             .with_wind_direction(data.wind_direction)
             .with_fetch(data.fetch)
             .with_choppiness(data.choppiness)
-            .with_absorption(vec3(data.absorption))
-            .with_scattering(vec3(data.scattering))
-            .with_footprint(Vec2::new(data.footprint.x, data.footprint.y));
+            .with_absorption(vec3(data.absorption).to_script())
+            .with_scattering(vec3(data.scattering).to_script())
+            .with_footprint(Vector2::new(data.footprint.x, data.footprint.y));
         engine::validate_water_surface(&surface).map_err(|invalid| invalid.to_string())?;
         Ok(surface)
     }
@@ -110,7 +112,7 @@ impl From<WaterSample> for FfiWaterSample {
     fn from(sample: WaterSample) -> Self {
         Self {
             height: sample.height,
-            normal: ffi_vec3(sample.normal),
+            normal: ffi_vec3(sample.normal.to_glam()),
             error_bound: sample.error_bound,
         }
     }
@@ -130,8 +132,8 @@ pub struct FfiBuoyancy {
 impl From<&Buoyancy> for FfiBuoyancy {
     fn from(buoyancy: &Buoyancy) -> Self {
         Self {
-            center: ffi_vec3(buoyancy.center()),
-            size: ffi_vec3(buoyancy.size()),
+            center: ffi_vec3(buoyancy.center().to_glam()),
+            size: ffi_vec3(buoyancy.size().to_glam()),
             resolution: buoyancy.resolution(),
             water_density: buoyancy.water_density(),
             drag: buoyancy.drag(),
@@ -145,8 +147,8 @@ impl TryFrom<FfiBuoyancy> for Buoyancy {
     /// The buoyancy `data` describes, checked the way a scene load checks it.
     fn try_from(data: FfiBuoyancy) -> Result<Self, Self::Error> {
         let buoyancy = Self::default()
-            .with_center(vec3(data.center))
-            .with_size(vec3(data.size))
+            .with_center(vec3(data.center).to_script())
+            .with_size(vec3(data.size).to_script())
             .with_resolution(data.resolution)
             .with_water_density(data.water_density)
             .with_drag(data.drag);
@@ -299,7 +301,9 @@ pub unsafe extern "C" fn acacia_water_sample(
             let water = world.get_resource::<Water>();
             let outputs = out_samples.iter_mut().zip(out_found.iter_mut());
             for (position, (out_sample, out_found)) in positions.iter().zip(outputs) {
-                let hit = water.as_deref().and_then(|water| water.try_sample(vec3(*position)));
+                let hit = water
+                    .as_deref()
+                    .and_then(|water| water.try_sample(vec3(*position).to_script()));
                 out_found.write(u8::from(hit.is_some()));
                 if let Some(hit) = hit {
                     out_sample.write(FfiWaterSample::from(hit));

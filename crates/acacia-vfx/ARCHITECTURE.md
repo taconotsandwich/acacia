@@ -50,7 +50,7 @@ Package: `acacia-rendering`. Zone: runtime.
   queued emits and seeks, sub-emitters, events, the next `GpuFramePlan`.
 - `Particle<V, R, S>` and `ParticleEmitParams<V, R, S>`: the script-facing particle record and
   emit overrides, generic over the position, rotation and angular-velocity types with no engine
-  bound, so scripts see only glam types. Inside the crate `ParticleOf<V>` and `EmitParamsOf<V>`
+  bound, so scripts see only the maths types of `acacia-core`. Inside the crate `ParticleOf<V>` and `EmitParamsOf<V>`
   fill `R` and `S` from `ParticleVec`.
 
 ## Flow

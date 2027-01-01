@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToScript;
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use glam::Mat4;
 
@@ -98,16 +99,20 @@ fn test_sample_writes_animated_bones_only() {
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: Curve::new(
-            vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::new(5.0, 0.0, 0.0))],
+            vec![kf(0.0, Vector3::ZERO), kf(1.0, Vector3::new(5.0, 0.0, 0.0))],
             CurveInterpolation::Linear,
         )
         .unwrap(),
         rotations: Curve::new(
-            vec![kf(0.0, Quat::IDENTITY), kf(1.0, Quat::IDENTITY)],
+            vec![kf(0.0, Quaternion::IDENTITY), kf(1.0, Quaternion::IDENTITY)],
             CurveInterpolation::Linear,
         )
         .unwrap(),
-        scales: Curve::new(vec![kf(0.0, Vec3::ONE), kf(1.0, Vec3::ONE)], CurveInterpolation::Linear).unwrap(),
+        scales: Curve::new(
+            vec![kf(0.0, Vector3::ONE), kf(1.0, Vector3::ONE)],
+            CurveInterpolation::Linear,
+        )
+        .unwrap(),
     });
 
     clip.sample(0.5, &skel, &mut output).unwrap();
@@ -145,7 +150,10 @@ fn sample_partial_trs_track_preserves_rest_pose_components() {
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: Curve::new(
-            vec![kf(0.0, Vec3::new(1.0, 2.0, 3.0)), kf(1.0, Vec3::new(5.0, 2.0, 3.0))],
+            vec![
+                kf(0.0, Vector3::new(1.0, 2.0, 3.0)),
+                kf(1.0, Vector3::new(5.0, 2.0, 3.0)),
+            ],
             CurveInterpolation::Linear,
         )
         .unwrap(),
@@ -169,11 +177,19 @@ fn stepped_clip_holds_each_key_from_its_time_through_the_end() {
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: Curve::new(
-            vec![kf(0.0, Vec3::ZERO), kf(0.5, Vec3::X), kf(1.0, Vec3::Y)],
+            vec![
+                kf(0.0, Vector3::ZERO),
+                kf(0.5, Vector3::UNIT_X),
+                kf(1.0, Vector3::UNIT_Y),
+            ],
             CurveInterpolation::Step,
         )
         .unwrap(),
-        rotations: Curve::new(vec![kf(0.0, Quat::IDENTITY), kf(1.0, turned)], CurveInterpolation::Step).unwrap(),
+        rotations: Curve::new(
+            vec![kf(0.0, Quaternion::IDENTITY), kf(1.0, turned.to_script())],
+            CurveInterpolation::Step,
+        )
+        .unwrap(),
         scales: Curve::new(Vec::new(), CurveInterpolation::Step).unwrap(),
     });
 
@@ -198,16 +214,20 @@ fn test_animation_clip_loader_round_trip() {
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: Curve::new(
-            vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::new(2.0, 0.0, 0.0))],
+            vec![kf(0.0, Vector3::ZERO), kf(1.0, Vector3::new(2.0, 0.0, 0.0))],
             CurveInterpolation::Linear,
         )
         .unwrap(),
         rotations: Curve::new(
-            vec![kf(0.0, Quat::IDENTITY), kf(1.0, Quat::IDENTITY)],
+            vec![kf(0.0, Quaternion::IDENTITY), kf(1.0, Quaternion::IDENTITY)],
             CurveInterpolation::Linear,
         )
         .unwrap(),
-        scales: Curve::new(vec![kf(0.0, Vec3::ONE), kf(1.0, Vec3::ONE)], CurveInterpolation::Linear).unwrap(),
+        scales: Curve::new(
+            vec![kf(0.0, Vector3::ONE), kf(1.0, Vector3::ONE)],
+            CurveInterpolation::Linear,
+        )
+        .unwrap(),
     });
     let bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
 
@@ -248,15 +268,15 @@ fn test_root_motion_delta() {
     let root_motion = RootMotionTrack {
         translations: Curve::new(
             vec![
-                kf(0.0, Vec3::ZERO),
-                kf(1.0, Vec3::new(2.0, 0.0, 0.0)),
-                kf(2.0, Vec3::new(4.0, 0.0, 0.0)),
+                kf(0.0, Vector3::ZERO),
+                kf(1.0, Vector3::new(2.0, 0.0, 0.0)),
+                kf(2.0, Vector3::new(4.0, 0.0, 0.0)),
             ],
             CurveInterpolation::Linear,
         )
         .unwrap(),
         rotations: Curve::new(
-            vec![kf(0.0, Quat::IDENTITY), kf(2.0, Quat::IDENTITY)],
+            vec![kf(0.0, Quaternion::IDENTITY), kf(2.0, Quaternion::IDENTITY)],
             CurveInterpolation::Linear,
         )
         .unwrap(),
@@ -277,12 +297,12 @@ fn test_root_motion_delta_loop_crossing() {
     // Linear motion from (0,0,0) at t=0 to (4,0,0) at t=2.
     let root_motion = RootMotionTrack {
         translations: Curve::new(
-            vec![kf(0.0, Vec3::ZERO), kf(2.0, Vec3::new(4.0, 0.0, 0.0))],
+            vec![kf(0.0, Vector3::ZERO), kf(2.0, Vector3::new(4.0, 0.0, 0.0))],
             CurveInterpolation::Linear,
         )
         .unwrap(),
         rotations: Curve::new(
-            vec![kf(0.0, Quat::IDENTITY), kf(2.0, Quat::IDENTITY)],
+            vec![kf(0.0, Quaternion::IDENTITY), kf(2.0, Quaternion::IDENTITY)],
             CurveInterpolation::Linear,
         )
         .unwrap(),
@@ -300,12 +320,12 @@ fn test_root_motion_delta_loop_crossing() {
 fn test_root_motion_delta_raw_full_loop() {
     let root_motion = RootMotionTrack {
         translations: Curve::new(
-            vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::new(1.0, 0.0, 0.0))],
+            vec![kf(0.0, Vector3::ZERO), kf(1.0, Vector3::new(1.0, 0.0, 0.0))],
             CurveInterpolation::Linear,
         )
         .unwrap(),
         rotations: Curve::new(
-            vec![kf(0.0, Quat::IDENTITY), kf(1.0, Quat::IDENTITY)],
+            vec![kf(0.0, Quaternion::IDENTITY), kf(1.0, Quaternion::IDENTITY)],
             CurveInterpolation::Linear,
         )
         .unwrap(),
@@ -321,12 +341,12 @@ fn test_root_motion_delta_raw_full_loop() {
 fn test_root_motion_delta_raw_reverse_loop() {
     let root_motion = RootMotionTrack {
         translations: Curve::new(
-            vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::new(1.0, 0.0, 0.0))],
+            vec![kf(0.0, Vector3::ZERO), kf(1.0, Vector3::new(1.0, 0.0, 0.0))],
             CurveInterpolation::Linear,
         )
         .unwrap(),
         rotations: Curve::new(
-            vec![kf(0.0, Quat::IDENTITY), kf(1.0, Quat::IDENTITY)],
+            vec![kf(0.0, Quaternion::IDENTITY), kf(1.0, Quaternion::IDENTITY)],
             CurveInterpolation::Linear,
         )
         .unwrap(),
@@ -342,14 +362,14 @@ fn test_root_motion_delta_raw_reverse_loop() {
 fn test_root_motion_delta_raw_composes_rotated_loop_translation() {
     let root_motion = RootMotionTrack {
         translations: Curve::new(
-            vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::new(1.0, 0.0, 0.0))],
+            vec![kf(0.0, Vector3::ZERO), kf(1.0, Vector3::new(1.0, 0.0, 0.0))],
             CurveInterpolation::Linear,
         )
         .unwrap(),
         rotations: Curve::new(
             vec![
-                kf(0.0, Quat::IDENTITY),
-                kf(1.0, Quat::from_rotation_y(std::f32::consts::PI)),
+                kf(0.0, Quaternion::IDENTITY),
+                kf(1.0, Quat::from_rotation_y(std::f32::consts::PI).to_script()),
             ],
             CurveInterpolation::Linear,
         )
@@ -372,14 +392,14 @@ fn test_root_motion_delta_raw_composes_rotated_loop_translation() {
 fn test_root_motion_delta_once_uses_relative_transform_space() {
     let root_motion = RootMotionTrack {
         translations: Curve::new(
-            vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::new(1.0, 0.0, 0.0))],
+            vec![kf(0.0, Vector3::ZERO), kf(1.0, Vector3::new(1.0, 0.0, 0.0))],
             CurveInterpolation::Linear,
         )
         .unwrap(),
         rotations: Curve::new(
             vec![
-                kf(0.0, Quat::IDENTITY),
-                kf(1.0, Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)),
+                kf(0.0, Quaternion::IDENTITY),
+                kf(1.0, Quat::from_rotation_y(std::f32::consts::FRAC_PI_2).to_script()),
             ],
             CurveInterpolation::Linear,
         )
@@ -398,12 +418,12 @@ fn test_root_motion_delta_raw_loop_uses_start_relative_transform_space() {
     let start_rotation = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
     let root_motion = RootMotionTrack {
         translations: Curve::new(
-            vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::new(1.0, 0.0, 0.0))],
+            vec![kf(0.0, Vector3::ZERO), kf(1.0, Vector3::new(1.0, 0.0, 0.0))],
             CurveInterpolation::Linear,
         )
         .unwrap(),
         rotations: Curve::new(
-            vec![kf(0.0, start_rotation), kf(1.0, start_rotation)],
+            vec![kf(0.0, start_rotation.to_script()), kf(1.0, start_rotation.to_script())],
             CurveInterpolation::Linear,
         )
         .unwrap(),

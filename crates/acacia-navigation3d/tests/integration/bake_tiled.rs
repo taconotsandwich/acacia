@@ -3,6 +3,8 @@
 //! ATIL blobs are loadable, cover the full mesh, and produce equivalent
 //! pathfinding to the single-mesh bake.
 
+use acacia_core::engine::ToScript;
+use acacia_core::{Quaternion, Vector3};
 use std::sync::Arc;
 
 use acacia_navigation::agent_type::AgentType;
@@ -20,7 +22,7 @@ use acacia_navigation3d::tiled::{
     mesh::TiledNavMesh,
     query::TiledNavMeshQuery,
 };
-use glam::{Quat, Vec3};
+use glam::Vec3;
 
 /// Build a flat 64x64 quad surface at y=0. The bake settings produce a
 /// modestly dense mesh so that partitioning at 32m yields multiple polygons
@@ -31,7 +33,7 @@ fn flat_surface(size: f32) -> BakeSurface {
     let v2 = Vec3::new(size, 0.0, size);
     let v3 = Vec3::new(0.0, 0.0, size);
     BakeSurface {
-        vertices: vec![v0, v1, v2, v3],
+        vertices: vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
         // Upward-facing winding (right-handed, Y-up).
         indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,
@@ -256,7 +258,7 @@ fn bake_tiled_load_then_pathfind_matches_full_mesh() {
     let start = Vec3::new(2.0, 0.0, 2.0);
     let goal = Vec3::new(60.0, 0.0, 60.0);
     let full_path = full_query.find_path(start, goal);
-    let tiled_path = tiled_query.find_path(start, goal);
+    let tiled_path = tiled_query.find_path(start.to_script(), goal.to_script());
     assert!(!full_path.waypoints().is_empty(), "full path empty");
     assert!(!tiled_path.waypoints().is_empty(), "tiled path empty");
     assert!(full_path.is_complete(), "full path must be complete");
@@ -285,9 +287,9 @@ fn bake_tiled_obstacle_at_tile_seam_allows_diagonal_path() {
     builder.add_surface(flat_surface(64.0));
     builder.add_obstacle(BakeObstacle {
         shape: ObstacleShape3D::Box {
-            half_extents: Vec3::new(2.0, 2.0, 2.0),
+            half_extents: Vector3::new(2.0, 2.0, 2.0),
         },
-        transform: (Vec3::new(32.0, 1.0, 32.0), Quat::IDENTITY),
+        transform: (Vector3::new(32.0, 1.0, 32.0), Quaternion::IDENTITY),
     });
     let agent = AgentType::default();
     let settings = default_bake_settings();
@@ -303,7 +305,7 @@ fn bake_tiled_obstacle_at_tile_seam_allows_diagonal_path() {
 
     let start = Vec3::new(2.0, 0.0, 2.0);
     let goal = Vec3::new(60.0, 0.0, 60.0);
-    let path = query.find_path(start, goal);
+    let path = query.find_path(start.to_script(), goal.to_script());
     assert!(!path.waypoints().is_empty(), "expected non-empty path across tile seam");
     assert!(path.is_complete(), "expected complete path across tile seam");
 }
@@ -316,9 +318,9 @@ fn bake_single_mesh_obstacle_at_seam_allows_diagonal_path() {
     builder.add_surface(flat_surface(64.0));
     builder.add_obstacle(BakeObstacle {
         shape: ObstacleShape3D::Box {
-            half_extents: Vec3::new(2.0, 2.0, 2.0),
+            half_extents: Vector3::new(2.0, 2.0, 2.0),
         },
-        transform: (Vec3::new(32.0, 1.0, 32.0), Quat::IDENTITY),
+        transform: (Vector3::new(32.0, 1.0, 32.0), Quaternion::IDENTITY),
     });
     let agent = AgentType::default();
     let settings = default_bake_settings();
@@ -387,9 +389,9 @@ fn bake_tiled_with_obstacle_splits_polygons_consistently() {
     // partition must agree on which polygons are carved across the seam.
     builder.add_obstacle(BakeObstacle {
         shape: ObstacleShape3D::Box {
-            half_extents: Vec3::new(2.0, 2.0, 2.0),
+            half_extents: Vector3::new(2.0, 2.0, 2.0),
         },
-        transform: (Vec3::new(32.0, 1.0, 32.0), Quat::IDENTITY),
+        transform: (Vector3::new(32.0, 1.0, 32.0), Quaternion::IDENTITY),
     });
 
     let agent = AgentType::default();
@@ -470,10 +472,10 @@ fn bake_tiled_with_area_modifier_preserves_area_ids() {
     builder.add_area_modifier(BakeAreaModifier {
         area: NavAreaId(ROAD_AREA),
         shape: AreaModifierShape::Box {
-            half_extents: Vec3::new(32.0, 5.0, 2.0),
+            half_extents: Vector3::new(32.0, 5.0, 2.0),
         },
-        transform_pos: Vec3::new(32.0, 0.0, 32.0),
-        transform_rot: Quat::IDENTITY,
+        transform_pos: Vector3::new(32.0, 0.0, 32.0),
+        transform_rot: Quaternion::IDENTITY,
     });
     let agent = AgentType::default();
     let settings = default_bake_settings();
@@ -511,8 +513,8 @@ fn bake_tiled_with_off_mesh_link_assigns_to_tile() {
         builder.add_surface(flat_surface(64.0));
         builder.add_off_mesh_link(
             OffMeshLink::default()
-                .with_start(Vec3::new(4.0, 0.0, 4.0))
-                .with_end(Vec3::new(8.0, 0.0, 8.0))
+                .with_start(Vector3::new(4.0, 0.0, 4.0))
+                .with_end(Vector3::new(8.0, 0.0, 8.0))
                 .with_bidirectional(true)
                 .with_area(NavAreaId(2))
                 .with_width(1.0)
@@ -556,8 +558,8 @@ fn bake_tiled_with_off_mesh_link_assigns_to_tile() {
         builder.add_surface(flat_surface(64.0));
         builder.add_off_mesh_link(
             OffMeshLink::default()
-                .with_start(Vec3::new(28.0, 0.0, 16.0))
-                .with_end(Vec3::new(36.0, 0.0, 16.0))
+                .with_start(Vector3::new(28.0, 0.0, 16.0))
+                .with_end(Vector3::new(36.0, 0.0, 16.0))
                 .with_bidirectional(false)
                 .with_area(NavAreaId(2))
                 .with_width(1.0)

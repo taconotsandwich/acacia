@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Vector2Int;
+use acacia_core::engine::ToScript;
 
 fn block_on_gpu<F: std::future::Future>(gpu: &GpuDevice, future: F) -> F::Output {
     let waker = std::task::Waker::noop();
@@ -68,12 +70,7 @@ fn upload_solid_white_sprite(
     );
     loaded(
         AssetId::new(),
-        crate::engine::sprite_from_atlas(
-            atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::new(width as f32, height as f32)),
-            pivot,
-            ppu,
-        ),
+        crate::engine::sprite_from_atlas(atlas, Rect::new(0.0, 0.0, width as f32, height as f32), pivot, ppu),
     )
 }
 
@@ -265,7 +262,7 @@ fn pixel_perfect_viewport_without_post_chain_upscales_texels_and_clears_letterbo
             cam,
             Camera2D::default()
                 .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
-                .with_reference_resolution(glam::UVec2::new(16, 8))
+                .with_reference_resolution(Vector2Int::new(16, 8))
                 .with_framing_mode(PixelFramingMode::Letterbox)
                 .with_background_color([1.0, 0.0, 0.0, 1.0]),
         );
@@ -289,7 +286,7 @@ fn pixel_perfect_viewport_without_post_chain_upscales_texels_and_clears_letterbo
         app.world.add_component(
             dot_entity,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(sub_texel_x, 0.0))
+                .with_local_position(Vector2::new(sub_texel_x, 0.0))
                 .to_world(),
         );
 
@@ -432,7 +429,7 @@ fn overlay_camera_without_post_chain_preserves_underlying_picture_in_viewport_an
                 .with_priority(1)
                 .with_clear_mode(CameraClearMode::DontClear)
                 .with_scaling_mode(overlay_mode)
-                .with_reference_resolution(glam::UVec2::new(16, 8))
+                .with_reference_resolution(Vector2Int::new(16, 8))
                 .with_framing_mode(PixelFramingMode::Letterbox)
                 .with_culling_mask(RenderLayerMask::new(1 << 1)),
         );
@@ -447,7 +444,7 @@ fn overlay_camera_without_post_chain_preserves_underlying_picture_in_viewport_an
         app.world.add_component(
             base_entity,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(-16.0, 0.0))
+                .with_local_position(Vector2::new(-16.0, 0.0))
                 .to_world(),
         );
 
@@ -465,7 +462,7 @@ fn overlay_camera_without_post_chain_preserves_underlying_picture_in_viewport_an
         app.world.add_component(
             half_overlay_entity,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(half_overlay_x, 0.0))
+                .with_local_position(Vector2::new(half_overlay_x, 0.0))
                 .to_world(),
         );
 
@@ -478,7 +475,7 @@ fn overlay_camera_without_post_chain_preserves_underlying_picture_in_viewport_an
         app.world.add_component(
             overlay_entity,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(opaque_overlay_x, 0.0))
+                .with_local_position(Vector2::new(opaque_overlay_x, 0.0))
                 .to_world(),
         );
 
@@ -610,7 +607,7 @@ fn sub_half_texel_thin_sprite_stays_one_pixel_wide_under_vertex_snapping() {
     world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_scale(Vec2::new(0.25, 1.0))
+            .with_local_scale(Vector2::new(0.25, 1.0))
             .to_world(),
     );
 
@@ -661,7 +658,6 @@ fn parallax_sprite_and_repeated_layer_land_on_whole_art_pixels_without_gaps() {
     use crate::units::PixelsPerUnit;
     use acacia_render::target_settings::RenderTargetSettings;
     use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget};
-    use glam::UVec2;
 
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
@@ -720,7 +716,7 @@ fn parallax_sprite_and_repeated_layer_land_on_whole_art_pixels_without_gaps() {
             cam,
             Camera2D::default()
                 .with_scaling_mode(PixelScalingMode::PixelPerfectDirect)
-                .with_reference_resolution(UVec2::new(64, 16))
+                .with_reference_resolution(Vector2Int::new(64, 16))
                 .with_pixel_snap_mode(Some(PixelSnapMode::Vertex)),
         );
         world.add_component(cam, WorldTransform2D::default());
@@ -731,7 +727,9 @@ fn parallax_sprite_and_repeated_layer_land_on_whole_art_pixels_without_gaps() {
         world.add_component(entity, WorldTransform2D::default());
         world.add_component(
             entity,
-            ParallaxLayer::default().with_scroll_factor(Vec2::splat(0.3)).unwrap(),
+            ParallaxLayer::default()
+                .with_scroll_factor(Vector2::splat(0.3))
+                .unwrap(),
         );
 
         let mut pool = TexturePool::new();
@@ -746,7 +744,7 @@ fn parallax_sprite_and_repeated_layer_land_on_whole_art_pixels_without_gaps() {
             world.add_component(
                 cam,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(cam_pos)
+                    .with_local_position(cam_pos.to_script())
                     .to_world(),
             );
             crate::parallax::parallax_offset_system(&mut world);
@@ -844,7 +842,7 @@ fn parallax_sprite_and_repeated_layer_land_on_whole_art_pixels_without_gaps() {
             cam,
             Camera2D::default()
                 .with_scaling_mode(mode)
-                .with_reference_resolution(UVec2::new(64, 16))
+                .with_reference_resolution(Vector2Int::new(64, 16))
                 .with_pixel_snap_mode(Some(PixelSnapMode::Vertex)),
         );
         world.add_component(cam, WorldTransform2D::default());
@@ -856,9 +854,9 @@ fn parallax_sprite_and_repeated_layer_land_on_whole_art_pixels_without_gaps() {
         world.add_component(
             entity,
             ParallaxLayer::default()
-                .with_scroll_factor(Vec2::new(0.3, 1.0))
+                .with_scroll_factor(Vector2::new(0.3, 1.0))
                 .unwrap()
-                .with_repeat_size(Vec2::new(16.0 / ppu, 0.0))
+                .with_repeat_size(Vector2::new(16.0 / ppu, 0.0))
                 .unwrap(),
         );
 
@@ -875,7 +873,7 @@ fn parallax_sprite_and_repeated_layer_land_on_whole_art_pixels_without_gaps() {
             world.add_component(
                 cam,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(cam_pos)
+                    .with_local_position(cam_pos.to_script())
                     .to_world(),
             );
             crate::parallax::parallax_offset_system(&mut world);
@@ -977,7 +975,7 @@ fn upscale_filters_and_smooth_camera_pan_subpixel_without_texel_shimmer() {
             cam,
             Camera2D::default()
                 .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
-                .with_reference_resolution(glam::UVec2::new(16, 8))
+                .with_reference_resolution(Vector2Int::new(16, 8))
                 .with_framing_mode(PixelFramingMode::Letterbox)
                 .with_upscale_filter(Some(filter))
                 .with_smooth_camera(smooth_camera)
@@ -986,7 +984,7 @@ fn upscale_filters_and_smooth_camera_pan_subpixel_without_texel_shimmer() {
         app.world.add_component(
             cam,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(cam_x, 0.0))
+                .with_local_position(Vector2::new(cam_x, 0.0))
                 .to_world(),
         );
         let entity = app.world.spawn();

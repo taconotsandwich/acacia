@@ -12,7 +12,7 @@
 //! index* (how many particles the emitter had spawned before it), so the same
 //! emitter seed replays the same particles however the frames are sliced.
 
-use glam::{Vec2, Vec3};
+use acacia_core::{Vector2, Vector3};
 
 /// 32-bit avalanche finalizer: turns a counter into a well-mixed `u32`.
 ///
@@ -96,18 +96,18 @@ impl ParticleRandom {
     /// A point on the unit sphere: `z` uniform in `[-1, 1]`, azimuth uniform.
     /// Matches `hashed_unit_sphere` in the GPU spawn kernel.
     #[inline]
-    pub(crate) fn unit_sphere(self, channel_z: u32, channel_azimuth: u32) -> Vec3 {
+    pub(crate) fn unit_sphere(self, channel_z: u32, channel_azimuth: u32) -> Vector3 {
         let z = self.unit(channel_z) * 2.0 - 1.0;
         let angle = self.unit(channel_azimuth) * std::f32::consts::TAU;
         let r = (1.0 - z * z).max(0.0).sqrt();
-        Vec3::new(r * angle.cos(), r * angle.sin(), z)
+        Vector3::new(r * angle.cos(), r * angle.sin(), z)
     }
 
     /// A point on the unit circle.
     #[inline]
-    pub(crate) fn unit_circle(self, channel: u32) -> Vec2 {
+    pub(crate) fn unit_circle(self, channel: u32) -> Vector2 {
         let angle = self.unit(channel) * std::f32::consts::TAU;
-        Vec2::new(angle.cos(), angle.sin())
+        Vector2::new(angle.cos(), angle.sin())
     }
 }
 

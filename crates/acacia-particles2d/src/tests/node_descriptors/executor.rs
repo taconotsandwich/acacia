@@ -1,8 +1,9 @@
 use super::*;
 use acacia_app::RenderLayerMask;
+use acacia_core::engine::ToGlam;
+use acacia_core::{Quaternion, Vector2, Vector3};
 use acacia_ecs::WorldTransform2D;
 use acacia_render2d::Camera2D;
-use glam::{Quat, Vec2, Vec3};
 
 #[test]
 fn node_pose_2d_reads_transform_or_defaults_to_origin() {
@@ -13,13 +14,16 @@ fn node_pose_2d_reads_transform_or_defaults_to_origin() {
     let angle = 0.6f32;
     world.add_component(
         transformed,
-        acacia_ecs::engine::world_transform_2d(Vec2::new(3.0, -4.0), angle, Vec2::ONE),
+        acacia_ecs::engine::world_transform_2d(Vector2::new(3.0, -4.0).to_glam(), angle, Vector2::ONE.to_glam()),
     );
 
-    assert_eq!(node_pose_2d(&world, plain), (Vec3::ZERO, Quat::IDENTITY));
+    assert_eq!(node_pose_2d(&world, plain), (Vector3::ZERO, Quaternion::IDENTITY));
     assert_eq!(
         node_pose_2d(&world, transformed),
-        (Vec3::new(3.0, -4.0, 0.0), Quat::from_rotation_z(angle))
+        (
+            Vector3::new(3.0, -4.0, 0.0),
+            Quaternion::create_from_axis_angle(Vector3::UNIT_Z, angle)
+        )
     );
 }
 

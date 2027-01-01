@@ -1,5 +1,6 @@
 use super::*;
-use acacia_core::Asset;
+use acacia_core::engine::ToScript;
+use acacia_core::{Asset, Vector3};
 use acacia_render3d::StaticInstanceBatches;
 use acacia_tilemap3d::{CellOrientation, TileCell3D, Tilemap3D, Tileset3D};
 use glam::IVec3;
@@ -31,10 +32,10 @@ pub fn batches(renderer: &ViewportRenderer) -> Vec<(AssetId, u32)> {
 /// meets the world.
 pub fn spawn_tilemap3d_node(r: &mut ViewportRenderer, cells: &[IVec3]) -> Entity {
     let mut tilemap = Tilemap3D::new();
-    tilemap.set_cell_size(Vec3::splat(0.2)).unwrap();
+    tilemap.set_cell_size(Vector3::splat(0.2)).unwrap();
     for &cell in cells {
         tilemap
-            .set_tile(cell, TileCell3D::new(1, CellOrientation::IDENTITY))
+            .set_tile(cell.to_script(), TileCell3D::new(1, CellOrientation::IDENTITY))
             .unwrap();
     }
     let entity = r.app.world.spawn();

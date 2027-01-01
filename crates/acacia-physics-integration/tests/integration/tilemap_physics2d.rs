@@ -12,7 +12,8 @@
 //! tick.
 
 use acacia_app::{App, SortLayer, SortOrder};
-use acacia_core::{AssetId, BodyType, Entity, Rect, RectInt};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{AssetId, BodyType, Entity, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_physics2d::{Collider2D, ColliderShape2D, Rigidbody2D};
@@ -22,7 +23,7 @@ use acacia_tilemap::{
     TileCell2D, TileCollision2D, TileData2D, TileDef2D, Tilemap2D, TilemapColliderChild, TilemapColliderState,
     TilemapPlugin2D, Tileset2D, generate_tilemap_2d_colliders_system,
 };
-use glam::{IVec2, UVec2, Vec2};
+use glam::{UVec2, Vec2};
 
 fn loaded_tileset(tile_size: UVec2, defs: Vec<TileDef2D>) -> Handle<Tileset2D> {
     let atlas_id = AssetId::new();
@@ -48,7 +49,7 @@ fn loaded_tileset(tile_size: UVec2, defs: Vec<TileDef2D>) -> Handle<Tileset2D> {
 
 /// Cell bounds of a `size` grid whose min cell is the origin.
 fn grid(size: UVec2) -> RectInt {
-    RectInt::new(IVec2::ZERO, size.as_ivec2())
+    RectInt::new(Vector2Int::ZERO, size.as_ivec2().to_script())
 }
 
 fn loaded_tile_data(bounds: RectInt, tiles: Vec<TileCell2D>) -> Handle<TileData2D> {
@@ -60,7 +61,7 @@ fn loaded_tile_data(bounds: RectInt, tiles: Vec<TileCell2D>) -> Handle<TileData2
 
 fn def_full() -> TileDef2D {
     TileDef2D {
-        sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+        sprite_rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
         anchor: None,
         collision: Some(TileCollision2D::Full),
         navigation: None,
@@ -91,7 +92,7 @@ fn collider_boxes(app: &App, tilemap_entity: Entity) -> Vec<(Transform2D, Vec2)>
                 .world
                 .get_component::<Transform2D>(child)
                 .map(|transform| *transform)?;
-            Some((lt, half_extents))
+            Some((lt, half_extents.to_glam()))
         })
         .collect()
 }
@@ -204,7 +205,7 @@ fn runtime_tile_edit_triggers_regeneration() {
     // tilemap on the next tick.
     {
         let mut tilemap = app.world.get_component_mut::<Tilemap2D>(entity).unwrap();
-        tilemap.set_tile(IVec2::new(1, 1), TileCell2D::EMPTY).unwrap();
+        tilemap.set_tile(Vector2Int::new(1, 1), TileCell2D::EMPTY).unwrap();
     }
 
     // Driving the system directly verifies regen without depending on the
@@ -275,12 +276,14 @@ fn dynamic_body_lands_on_tilemap_via_compound_collider() {
         Collider2D::default().with_shape(ColliderShape2D::Circle { radius: 0.05 }),
     );
     let ball_start = Vec2::new(0.32, 2.0);
-    app.world
-        .add_component(ball, Transform2D::identity().with_local_position(ball_start));
+    app.world.add_component(
+        ball,
+        Transform2D::identity().with_local_position(ball_start.to_script()),
+    );
     app.world.add_component(
         ball,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(ball_start)
+            .with_local_position(ball_start.to_script())
             .to_world(),
     );
 

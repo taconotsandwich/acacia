@@ -2,19 +2,20 @@
 //! stand in an ocean under the default wind, or dry.
 
 use acacia_app::App;
+use acacia_core::Vector4;
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_light3d::DirectionalLight3D;
 use acacia_material::PbrMaterial;
 use acacia_render::FrameTargetDescriptor;
 use acacia_water::{WaterPlugin, WaterSurface};
-use glam::{Quat, Vec3, Vec4};
+use glam::{Quat, Vec3};
 
 use crate::render_pass_scenes as scenes;
 
 fn sand() -> PbrMaterial {
     PbrMaterial::default()
-        .with_base_color(acacia_core::Color::from_linear(Vec4::new(0.8, 0.7, 0.5, 1.0)))
+        .with_base_color(acacia_core::Color::from_linear(Vector4::new(0.8, 0.7, 0.5, 1.0)))
         .with_roughness(0.9)
 }
 

@@ -93,12 +93,14 @@ mod unit {
     use std::cell::Cell;
     use std::rc::Rc;
 
+    use acacia_core::engine::ToGlam;
+    use acacia_core::{Vector2, Vector3};
     use acacia_ecs::{Transform2D, Transform3D, World, WorldTransform3D};
     use acacia_editor_host::world_view::extensions::WorldViewExtension;
     use acacia_gpu::TexturePool;
     use acacia_node::NodeData;
     use acacia_render::{TextRenderer, ViewHistoryStore, ViewKey, ViewShape, ViewTarget};
-    use glam::{Vec2, Vec3};
+    use glam::Vec3;
     use uuid::Uuid;
 
     use super::*;
@@ -125,7 +127,7 @@ mod unit {
     fn position(view: &ViewportRenderer, id: Uuid) -> Vec3 {
         let entity = view.app.world.lookup_by_id(id).unwrap();
         let transform = view.app.world.get_component::<Transform3D>(entity).unwrap();
-        transform.local_position()
+        transform.local_position().to_glam()
     }
 
     #[test]
@@ -145,9 +147,9 @@ mod unit {
         assert_eq!(position(&view, parent), Vec3::new(2.0, 0.0, 0.0));
         let world = &view.app.world;
         let child = world.get_component::<WorldTransform3D>(entities[1]).unwrap();
-        assert_eq!(child.position(), Vec3::new(2.0, 1.0, 0.0));
+        assert_eq!(child.position(), Vector3::new(2.0, 1.0, 0.0));
         let flat = world.get_component::<Transform2D>(entities[2]).unwrap();
-        assert_eq!(flat.local_position(), Vec2::new(4.0, 5.0));
+        assert_eq!(flat.local_position(), Vector2::new(4.0, 5.0));
     }
 
     #[test]
@@ -159,7 +161,7 @@ mod unit {
         assert!(view.edit_nodes(&[node]));
         let entity = view.app.world.lookup_by_id(id).unwrap();
         let transform = view.app.world.get_component::<Transform3D>(entity).unwrap();
-        assert_eq!(transform.local_scale(), Vec3::ZERO);
+        assert_eq!(transform.local_scale(), Vector3::ZERO);
     }
 
     #[test]

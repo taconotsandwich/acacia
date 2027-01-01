@@ -1,4 +1,7 @@
-use acacia_core::{Aabb3D, Color, GizmoTool, NodePose2D, NodePose3D, Rect, TransformSpace};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{
+    Aabb3D, Color, GizmoTool, NodePose2D, NodePose3D, Quaternion, Rect, TransformSpace, Vector2, Vector3,
+};
 use glam::{Quat, Vec2, Vec3};
 
 use crate::{
@@ -45,13 +48,13 @@ fn transform_gizmo_hits_and_draws_all_tools() {
         500.0,
     );
     let pose = NodePose3D::IDENTITY;
-    let origin_px = cam.world_to_screen(pose.position).expect("origin visible");
+    let origin_px = cam.world_to_screen(pose.position.to_glam()).expect("origin visible");
     assert_eq!(
         hit_test_transform_gizmo(pose, GizmoTool::Move, TransformSpace::Global, &cam, origin_px),
         TransformGizmoPart::Uniform
     );
 
-    let scale = cam.dp_scale_at(pose.position, 96.0);
+    let scale = cam.dp_scale_at(pose.position.to_glam(), 96.0);
     let x_mid_px = cam.world_to_screen(Vec3::X * (scale * 0.7)).expect("x stem visible");
     assert_eq!(
         hit_test_transform_gizmo(pose, GizmoTool::Move, TransformSpace::Global, &cam, x_mid_px),
@@ -68,7 +71,7 @@ fn transform_gizmo_hits_and_draws_all_tools() {
     ] {
         let mut state = TransformGizmoState {
             tool,
-            pose: NodePose3D::new(Vec3::new(0.0, 1.0, 0.0), Quat::IDENTITY, Vec3::ONE),
+            pose: NodePose3D::new(Vector3::new(0.0, 1.0, 0.0), Quaternion::IDENTITY, Vector3::ONE),
             drag_active: true,
             drag_delta_angle: 0.6,
             active: TransformGizmoPart::AxisY,
@@ -272,8 +275,8 @@ fn transform_gizmo_grazing_threshold_widths_planes_rect_and_2d_paths() {
         500.0,
     );
     let mut g_move = Gizmos3D::new();
-    let offset_pose = NodePose3D::new(Vec3::new(10.0, 10.0, 10.0), Quat::IDENTITY, Vec3::ONE);
-    let move_scale = cam.dp_scale_at(offset_pose.position, 96.0);
+    let offset_pose = NodePose3D::new(Vector3::new(10.0, 10.0, 10.0), Quaternion::IDENTITY, Vector3::ONE);
+    let move_scale = cam.dp_scale_at(offset_pose.position.to_glam(), 96.0);
     let state = TransformGizmoState {
         tool: GizmoTool::Move,
         hovered: TransformGizmoPart::AxisX,
@@ -296,12 +299,12 @@ fn transform_gizmo_grazing_threshold_widths_planes_rect_and_2d_paths() {
             && (s.width_px - crate::transform_gizmo::THIN_LINE_WIDTH_PX).abs() < 1e-4
     }));
     let p_max = move_scale * 0.42;
-    let plane_xy_corner = offset_pose.position - Vec3::X * p_max - Vec3::Y * p_max;
+    let plane_xy_corner = offset_pose.position - (Vec3::X * p_max).to_script() - (Vec3::Y * p_max).to_script();
     assert!(
         batch
             .segments
             .iter()
-            .any(|seg| Vec3::from_slice(&seg.b[..3]).abs_diff_eq(plane_xy_corner, 1e-3))
+            .any(|seg| Vec3::from_slice(&seg.b[..3]).abs_diff_eq(plane_xy_corner.to_glam(), 1e-3))
     );
 
     let mut g_rect = Gizmos3D::new();
@@ -315,12 +318,16 @@ fn transform_gizmo_grazing_threshold_widths_planes_rect_and_2d_paths() {
     assert_eq!(g_rect.recorder.total_markers(), 4);
 
     let cam2 = GizmoCameraView::orthographic_2d(Vec2::new(3.0, 4.0), 10.0, Vec2::new(800.0, 600.0));
-    let pose2 = NodePose2D::new(Vec2::new(3.0, 4.0), 0.0, Vec2::ONE);
-    let scale2 = cam2.dp_scale_at(pose2.position.extend(0.0), 84.0);
+    let pose2 = NodePose2D::new(Vector2::new(3.0, 4.0), 0.0, Vector2::ONE);
+    let scale2 = cam2.dp_scale_at(pose2.position.to_glam().extend(0.0), 84.0);
     let mut g2 = Gizmos2D::new();
     let state2 = TransformGizmoState {
         tool: GizmoTool::Move,
-        pose: NodePose3D::new(pose2.position.extend(0.0), Quat::IDENTITY, Vec3::ONE),
+        pose: NodePose3D::new(
+            pose2.position.to_glam().extend(0.0).to_script(),
+            Quaternion::IDENTITY,
+            Vector3::ONE,
+        ),
         ..Default::default()
     };
     draw_transform_gizmo_2d(
@@ -332,8 +339,8 @@ fn transform_gizmo_grazing_threshold_widths_planes_rect_and_2d_paths() {
     );
     let mut batch2 = GizmoPrimitiveBatch::default();
     g2.collect_into(&GizmoConfigStore::new(), &mut batch2);
-    let y_start = pose2.position + Vec2::Y * (scale2 * 0.14);
-    let y_tip = pose2.position + Vec2::Y * scale2;
+    let y_start = pose2.position + (Vec2::Y * (scale2 * 0.14)).to_script();
+    let y_tip = pose2.position + (Vec2::Y * scale2).to_script();
     assert!(batch2.segments.iter().any(|s| {
         (s.a[0] - y_start.x).abs() < 1e-3
             && (s.a[1] - y_start.y).abs() < 1e-3
@@ -342,7 +349,7 @@ fn transform_gizmo_grazing_threshold_widths_planes_rect_and_2d_paths() {
     }));
 
     let plane_px = cam2
-        .world_to_screen(pose2.position.extend(0.0) + Vec3::new(1.0, 1.0, 0.0) * (scale2 * 0.28))
+        .world_to_screen(pose2.position.to_glam().extend(0.0) + Vec3::new(1.0, 1.0, 0.0) * (scale2 * 0.28))
         .unwrap();
     assert_eq!(
         hit_test_transform_gizmo_2d(pose2, GizmoTool::Move, TransformSpace::Global, &cam2, plane_px),
@@ -430,7 +437,7 @@ fn camera_view_sizes_are_logical_pixels() {
     let below_origin = Vec2::new(400.0, 315.0);
     let hit = |camera: &GizmoCameraView| {
         hit_test_transform_gizmo_2d(
-            NodePose2D::new(Vec2::ZERO, 0.0, Vec2::ONE),
+            NodePose2D::new(Vector2::ZERO, 0.0, Vector2::ONE),
             GizmoTool::Move,
             TransformSpace::Global,
             camera,
@@ -469,11 +476,11 @@ fn handle_markers_and_hit_radii_are_logical_pixels() {
 #[test]
 fn hovered_parts_move_toward_white_in_oklab() {
     let palette = TransformGizmoPalette::default();
-    let bytes = |c: Color| [c.r, c.g, c.b].map(|v| (v * 255.0).round() as u8);
+    let bytes = |c: Color| [c.r(), c.g(), c.b()].map(|v| (v * 255.0).round() as u8);
     assert_eq!(bytes(palette.hovered(palette.axis_x)), [0xff, 0xa3, 0x9e]);
     assert_eq!(bytes(palette.hovered(palette.axis_y)), [0xac, 0xe6, 0xb6]);
     assert_eq!(bytes(palette.hovered(palette.axis_z)), [0xa1, 0xd0, 0xff]);
-    assert_eq!(palette.hovered(palette.plane_xy).a, palette.plane_xy.a);
+    assert_eq!(palette.hovered(palette.plane_xy).a(), palette.plane_xy.a());
 
     let unmixed = TransformGizmoPalette {
         hover_white_mix: 0.0,
@@ -503,7 +510,7 @@ fn drag_guides_are_dashed_four_on_four() {
         active: TransformGizmoPart::AxisX,
         drag_active: true,
         start_pose: NodePose3D::IDENTITY,
-        pose: NodePose3D::new(Vec3::X, Quat::IDENTITY, Vec3::ONE),
+        pose: NodePose3D::new(Vector3::UNIT_X, Quaternion::IDENTITY, Vector3::ONE),
         ..Default::default()
     };
     let palette = TransformGizmoPalette::default();
@@ -575,7 +582,7 @@ fn handles_3d_bounds_handle_clamps_max_x_above_min_x() {
     );
     let mut g = Gizmos3D::new();
     let mut state = HandleState::default();
-    let bounds = Aabb3D::new(Vec3::new(-1.0, -1.0, -1.0), Vec3::new(1.0, 1.0, 1.0));
+    let bounds = Aabb3D::new(Vector3::new(-1.0, -1.0, -1.0), Vector3::new(1.0, 1.0, 1.0));
     let face_px = cam.world_to_screen(Vec3::new(1.0, 0.0, 0.0)).expect("face visible");
 
     state.begin_frame(face_px, true);
@@ -596,7 +603,7 @@ fn handles_3d_bounds_handle_clamps_max_x_above_min_x() {
     let res2 = Handles3D::bounds_handle(10, &mut g, &mut input, bounds, Color::WHITE);
     assert!(res2.changed);
     assert!(!res2.value.is_empty());
-    assert!((res2.value.max.x - (-0.99)).abs() < 1e-4);
+    assert!((res2.value.max().x - (-0.99)).abs() < 1e-4);
     state.end_frame();
 }
 
@@ -605,7 +612,7 @@ fn handles_2d_bounds_handle_clamps_min_x_below_max_x() {
     let cam = GizmoCameraView::orthographic_2d(Vec2::new(2.0, 0.0), 10.0, Vec2::new(800.0, 600.0));
     let mut g = Gizmos2D::new();
     let mut state = HandleState::default();
-    let bounds = Rect::from_min_max(Vec2::new(1.0, -1.0), Vec2::new(3.0, 1.0));
+    let bounds = Rect::from_min_max(Vector2::new(1.0, -1.0), Vector2::new(3.0, 1.0));
     let edge_px = cam.world_to_screen(Vec3::new(1.0, 0.0, 0.0)).expect("edge visible");
 
     state.begin_frame(edge_px, true);
@@ -626,7 +633,7 @@ fn handles_2d_bounds_handle_clamps_min_x_below_max_x() {
     let res2 = Handles2D::bounds_handle(20, &mut g, &mut input, bounds, Color::WHITE);
     assert!(res2.changed);
     assert!(!res2.value.is_empty());
-    assert!((res2.value.x - 2.99).abs() < 1e-4);
+    assert!((res2.value.x() - 2.99).abs() < 1e-4);
     state.end_frame();
 }
 
@@ -658,8 +665,8 @@ fn transform_gizmo_3d_scale_axis_endpoints_and_plane_corners_use_exact_scale() {
             && Vec3::from_slice(&seg.b[..3]).abs_diff_eq(expected_end, 1e-4)
     }));
 
-    let offset_pose = NodePose3D::new(Vec3::new(10.0, 10.0, 10.0), Quat::IDENTITY, Vec3::ONE);
-    let move_scale = cam.dp_scale_at(offset_pose.position, 96.0);
+    let offset_pose = NodePose3D::new(Vector3::new(10.0, 10.0, 10.0), Quaternion::IDENTITY, Vector3::ONE);
+    let move_scale = cam.dp_scale_at(offset_pose.position.to_glam(), 96.0);
     let move_state = TransformGizmoState {
         tool: GizmoTool::Move,
         pose: offset_pose,
@@ -671,12 +678,12 @@ fn transform_gizmo_3d_scale_axis_endpoints_and_plane_corners_use_exact_scale() {
     g_move.collect_into(&GizmoConfigStore::new(), &mut move_batch);
     let p_min = move_scale * 0.22;
     let p_max = move_scale * 0.42;
-    let plane_xy_q3 = offset_pose.position - Vec3::X * p_min - Vec3::Y * p_max;
+    let plane_xy_q3 = offset_pose.position - (Vec3::X * p_min).to_script() - (Vec3::Y * p_max).to_script();
     assert!(
         move_batch
             .segments
             .iter()
-            .any(|seg| Vec3::from_slice(&seg.b[..3]).abs_diff_eq(plane_xy_q3, 1e-3))
+            .any(|seg| Vec3::from_slice(&seg.b[..3]).abs_diff_eq(plane_xy_q3.to_glam(), 1e-3))
     );
 }
 

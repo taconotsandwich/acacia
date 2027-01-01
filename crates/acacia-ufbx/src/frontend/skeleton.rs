@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use std::collections::{HashMap, HashSet};
 
 use acacia_core::NodePose3D;
@@ -91,7 +92,10 @@ impl<'a> Builder<'a> {
                 Some(&world) => {
                     let (scale, rotation, translation) =
                         (parent_world.inverse() * world).to_scale_rotation_translation();
-                    (NodePose3D::new(translation, rotation, scale), world)
+                    (
+                        NodePose3D::new(translation.to_script(), rotation.to_script(), scale.to_script()),
+                        world,
+                    )
                 }
                 // Nothing binds this bone, so its scene pose is the only pose on
                 // offer; keep the world it contributes on that same pose so the

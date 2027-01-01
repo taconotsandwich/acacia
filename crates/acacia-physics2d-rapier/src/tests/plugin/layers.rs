@@ -36,7 +36,7 @@ fn set_filter_2d(app: &mut App, entity: acacia_core::Entity, membership: u32, ma
         collider.with_filter(acacia_ecs::CollisionFilter { membership, mask }),
     );
 }
-fn spawn_filtered_body_2d(app: &mut App, pos: Vec2, membership: u32, mask: u32) -> acacia_core::Entity {
+fn spawn_filtered_body_2d(app: &mut App, pos: Vector2, membership: u32, mask: u32) -> acacia_core::Entity {
     let e = app.world.spawn();
     app.world.insert(e, Rigidbody2D::default().with_gravity_scale(0.0));
     app.world.insert(e, circle(0.5));
@@ -54,8 +54,8 @@ fn pair_in_contact_2d(app: &App, a: acacia_core::Entity, b: acacia_core::Entity)
 #[test]
 fn collision_requires_both_masks_and_updates_at_runtime() {
     let mut app = make_app();
-    let a = spawn_filtered_body_2d(&mut app, Vec2::ZERO, 2, 4);
-    let b = spawn_filtered_body_2d(&mut app, Vec2::new(0.1, 0.0), 4, 0);
+    let a = spawn_filtered_body_2d(&mut app, Vector2::ZERO, 2, 4);
+    let b = spawn_filtered_body_2d(&mut app, Vector2::new(0.1, 0.0), 4, 0);
     for _ in 0..5 {
         app.update();
         assert!(!pair_in_contact_2d(&app, a, b));
@@ -74,8 +74,8 @@ fn collision_requires_both_masks_and_updates_at_runtime() {
 #[test]
 fn zero_membership_never_contacts() {
     let mut app = make_app();
-    let a = spawn_filtered_body_2d(&mut app, Vec2::ZERO, 0, u32::MAX);
-    let b = spawn_filtered_body_2d(&mut app, Vec2::new(0.1, 0.0), 4, u32::MAX);
+    let a = spawn_filtered_body_2d(&mut app, Vector2::ZERO, 0, u32::MAX);
+    let b = spawn_filtered_body_2d(&mut app, Vector2::new(0.1, 0.0), 4, u32::MAX);
     for _ in 0..10 {
         app.update();
         assert!(!pair_in_contact_2d(&app, a, b));
@@ -106,12 +106,12 @@ fn a_rebuilt_collider_carries_its_filter_from_the_step_that_rebuilt_it() {
         max_iterations: 1,
         ..FixedTimestep::new()
     });
-    let body = spawn_filtered_body_2d(&mut app, Vec2::ZERO, 2, 4);
+    let body = spawn_filtered_body_2d(&mut app, Vector2::ZERO, 2, 4);
     let bare_collider = app.world.spawn();
     app.world.insert(bare_collider, circle(0.5));
     set_filter_2d(&mut app, bare_collider, 2, 4);
-    app.world.insert(bare_collider, local(Vec2::X * 5.0));
-    app.world.insert(bare_collider, global(Vec2::X * 5.0));
+    app.world.insert(bare_collider, local(Vector2::UNIT_X * 5.0));
+    app.world.insert(bare_collider, global(Vector2::UNIT_X * 5.0));
     app.update();
     for entity in [body, bare_collider] {
         assert_eq!(backend_filter_2d(&app, entity), (2, 4));
@@ -135,8 +135,8 @@ fn a_rebuilt_collider_carries_its_filter_from_the_step_that_rebuilt_it() {
 fn exclusive_simulate_uses_collider_filters() {
     let mut app = make_app();
     app.world.resource_mut::<PhysicsSettings2D>().simulation_mode = acacia_physics2d::SimulationMode2D::Script;
-    let a = spawn_filtered_body_2d(&mut app, Vec2::ZERO, 2, 4);
-    let b = spawn_filtered_body_2d(&mut app, Vec2::new(0.1, 0.0), 4, 0);
+    let a = spawn_filtered_body_2d(&mut app, Vector2::ZERO, 2, 4);
+    let b = spawn_filtered_body_2d(&mut app, Vector2::new(0.1, 0.0), 4, 0);
     for _ in 0..10 {
         app.physics_2d_simulate(0.016);
         assert!(!pair_in_contact_2d(&app, a, b));

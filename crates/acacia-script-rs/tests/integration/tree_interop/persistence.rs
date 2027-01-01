@@ -5,7 +5,6 @@
 use crate::golden::{GoldenOptions, GoldenSave, golden_options, golden_save};
 use crate::support::fixture;
 use acacia_tree::{LoadMode, TreeObject};
-use glam::Quat;
 
 #[test]
 fn options_write_and_read_the_csharp_fixture() {
@@ -54,6 +53,9 @@ fn a_save_writes_and_reads_the_csharp_fixture() {
     let bytes = fixture("persistence/save.aval");
     assert_eq!(acacia_tree::write(&mut golden_save()).expect("writes"), bytes);
     let mut read: GoldenSave = acacia_tree::read(&bytes, LoadMode::Strict).expect("reads");
-    assert_eq!((read.level.as_str(), read.facing), ("forest", Quat::IDENTITY));
+    assert_eq!(
+        (read.level.as_str(), read.facing),
+        ("forest", acacia_core::Quaternion::IDENTITY)
+    );
     assert_eq!(acacia_tree::write(&mut read).expect("rewrites"), bytes);
 }

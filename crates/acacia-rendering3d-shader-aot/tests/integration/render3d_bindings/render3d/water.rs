@@ -3,11 +3,12 @@
 //! view, foams where its waves fold and, as a lake, covers only its
 //! footprint. `scene` checks the scene under it, `under` the view from below.
 
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{AssetId, Quaternion, Vector2, Vector3};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
-use acacia_core::AssetId;
 use acacia_ecs::{Entity, World, WorldTransform3D};
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, FragmentState, PipelineCompilationOptions,
@@ -29,7 +30,7 @@ use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, Variant
 use acacia_shader_groups::ShaderRegistry;
 use acacia_shader_test_support::{loaded, portable_gpu, shader_backend, shared_library};
 use acacia_water::{WaterKind, WaterSurface};
-use glam::{Quat, Vec2, Vec3};
+use glam::{Quat, Vec3};
 
 mod scene;
 mod under;
@@ -178,7 +179,7 @@ impl Scene {
         app.world.add_component(
             sun,
             acacia_ecs::Transform3D::identity()
-                .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, Vec3::new(0.0, -0.8, 0.6)))
+                .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, Vec3::new(0.0, -0.8, 0.6)).to_script())
                 .to_world(),
         );
         let sunk = spawn_box(&mut app.world, Vec3::new(0.0, -40.0, 77.0), Vec3::splat(20.0));
@@ -337,13 +338,17 @@ impl Scene {
         self.set_wind(8.0);
         let mut lake = self.app.world.get_component_mut::<WaterSurface>(self.water).unwrap();
         lake.set_kind(WaterKind::Lake);
-        lake.set_footprint(Vec2::new(60.0, 30.0));
+        lake.set_footprint(Vector2::new(60.0, 30.0));
         let mut wt = self
             .app
             .world
             .get_component_mut::<WorldTransform3D>(self.water)
             .unwrap();
-        *wt = acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 22.0), wt.rotation(), wt.scale());
+        *wt = acacia_ecs::engine::world_transform_3d(
+            Vec3::new(0.0, 0.0, 22.0),
+            wt.rotation().to_glam(),
+            wt.scale().to_glam(),
+        );
         let pixels = self.render();
         let red = pixels.iter().filter(|pixel| pixel[0] > pixel[2]).count();
         assert_eq!(red, 0, "{case}: the box shows through the lake");
@@ -382,9 +387,9 @@ fn spawn_camera(world: &mut World, position: Vec3) -> Entity {
     world.add_component(
         camera,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
-            .with_local_rotation(Quat::from_rotation_x(20f32.to_radians()))
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(position.to_script())
+            .with_local_rotation(Quat::from_rotation_x(20f32.to_radians()).to_script())
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
     camera
@@ -406,9 +411,9 @@ fn spawn_box(world: &mut World, position: Vec3, scale: Vec3) -> Entity {
     world.add_component(
         cube,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(scale)
+            .with_local_position(position.to_script())
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(scale.to_script())
             .to_world(),
     );
     cube

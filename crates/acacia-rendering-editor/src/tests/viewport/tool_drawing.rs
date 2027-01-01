@@ -6,6 +6,8 @@ use std::path::Path;
 #[cfg(feature = "rendering3d-test-support")]
 use super::asset_hydration::record_import_output;
 use super::*;
+#[cfg(test)]
+use acacia_core::Vector2;
 
 /// A renderer reading `project`'s import store, which holds a cube mesh.
 #[cfg(feature = "rendering3d-test-support")]
@@ -696,7 +698,10 @@ fn pixel_snap_2d_step_follows_enabled_argument_even_when_cached_flag_is_true() {
         fn configure(&mut self, _world: &mut acacia_ecs::World, _size: [u32; 2]) {}
         fn disable(&mut self, _world: &mut acacia_ecs::World) {}
         fn bounds(&self, _world: &acacia_ecs::World, _size: [u32; 2]) -> Option<acacia_core::Rect> {
-            Some(acacia_core::Rect::from_min_max(Vec2::splat(-4.0), Vec2::splat(4.0)))
+            Some(acacia_core::Rect::from_min_max(
+                Vector2::splat(-4.0),
+                Vector2::splat(4.0),
+            ))
         }
         fn pan(&mut self, _world: &acacia_ecs::World, _dx: f32, _dy: f32, _size: [u32; 2]) {}
         fn zoom(&mut self, _world: &acacia_ecs::World, _factor: f32, _size: [u32; 2]) {}

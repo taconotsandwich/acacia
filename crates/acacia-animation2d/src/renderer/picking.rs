@@ -3,6 +3,7 @@
 //! rules.
 
 use acacia_app::SortOrder;
+use acacia_core::engine::{ToGlam, glam_slice};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Active, IncludeInactive, World, WorldTransform2D};
 use acacia_loader::AssetServer;
@@ -126,11 +127,11 @@ pub fn pick_skeleton_2d_at(
             runtime_skin.as_deref(),
             &mut fallback_pose,
         );
-        let depth = sort_depth(world, entity, transform.position());
+        let depth = sort_depth(world, entity, transform.position().to_glam());
 
         if let Some(hit_key) = pick_single_entity(
             entity_rank as u32,
-            transform.affine(),
+            transform.to_matrix().to_glam(),
             depth,
             world_point,
             &skeleton,
@@ -246,7 +247,13 @@ fn pick_single_entity(
                 let (light, _) =
                     compute_effective_tints(renderer, slot_idx, slot_state.color, slot_state.dark_color, *att_color);
                 if light[3] > 0.0
-                    && let Some(quad) = pose.compute_region_quad(slot_data.bone, *offset, *rotation, *scale, *size)
+                    && let Some(quad) = pose.compute_region_quad(
+                        slot_data.bone,
+                        offset.to_glam(),
+                        *rotation,
+                        scale.to_glam(),
+                        size.to_glam(),
+                    )
                 {
                     scratch.world_positions.clear();
                     scratch
@@ -288,7 +295,7 @@ fn pick_single_entity(
                                 .map(|&p| entity_affine.transform_point2(p)),
                         );
                         clip_state.activate_if_pending(scratch);
-                        if test_clipped_triangles(world_point, uvs, indices, scratch) {
+                        if test_clipped_triangles(world_point, glam_slice(uvs), indices, scratch) {
                             let key = compute_part_sort_key(renderer, part_index, depth, entity_rank, sub_draw_in_part);
                             best_key = Some(best_key.map_or(key, |prev| prev.max(key)));
                         }
@@ -314,7 +321,7 @@ fn compute_part_sort_key(
 ) -> u128 {
     let part_offset = i16::try_from(part_index.saturating_mul(2)).unwrap_or(i16::MAX);
     let part_order = SortOrder::new(renderer.sort_order.value().saturating_add(part_offset));
-    let translucent = renderer.color.a < 1.0 - f32::EPSILON;
+    let translucent = renderer.color.a() < 1.0 - f32::EPSILON;
     sort_key::encode(
         renderer.sort_layer,
         translucent,
@@ -390,7 +397,7 @@ pub fn collect_skeleton_2d_guides(
         runtime_skin.as_deref(),
         &mut fallback,
     );
-    let entity_affine = transform.affine();
+    let entity_affine = transform.to_matrix().to_glam();
 
     let mut guides = SkeletonGuideGeometry2D::default();
     for (idx, bone) in skeleton.bones().iter().enumerate() {

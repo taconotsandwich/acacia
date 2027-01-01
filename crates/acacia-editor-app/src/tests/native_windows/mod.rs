@@ -59,8 +59,8 @@ fn a_resized_window_reflows_its_panels_within_one_frame() {
                         .unwrap(),
                 )
                 .unwrap();
-            if (panel.x + panel.width - area.x - area.width).abs() < 0.5
-                && (panel.y + panel.height - area.y - area.height).abs() < 0.5
+            if (panel.x() + panel.width() - area.x() - area.width()).abs() < 0.5
+                && (panel.y() + panel.height() - area.y() - area.height()).abs() < 0.5
             {
                 matched = Some(frame);
                 break;

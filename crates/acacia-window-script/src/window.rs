@@ -1,5 +1,5 @@
 use acacia_app::{PresentMode, WindowMode};
-use acacia_core::{CursorLockMode, TextureRef, WindowId};
+use acacia_core::{CursorLockMode, TextureRef, Vector2, Vector2Int, WindowId};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_window::engine::{
     CheckedWindowCommand, apply_create_window_queue, apply_create_window_state, apply_set_window_icon,
@@ -10,7 +10,6 @@ use acacia_window::{
     Monitors, PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowError, WindowIcons,
     WindowInputFrames, WindowSize, WindowState, WindowTheme, Windows,
 };
-use glam::{IVec2, Vec2};
 
 mod clipboard;
 mod file_dialog;
@@ -144,9 +143,9 @@ impl Window {
 
     /// The client area's size in logical points: its physical size divided by
     /// the scale factor, fractions kept.
-    pub fn logical_size(&self, ctx: &ScriptCtx<'_>) -> Option<Vec2> {
+    pub fn logical_size(&self, ctx: &ScriptCtx<'_>) -> Option<Vector2> {
         self.read(ctx, |state| {
-            Vec2::new(
+            Vector2::new(
                 (f64::from(state.width) / state.scale_factor) as f32,
                 (f64::from(state.height) / state.scale_factor) as f32,
             )
@@ -222,15 +221,15 @@ impl Window {
     /// Where the window's client area sits on the desktop, its top-left
     /// corner in physical pixels, or `None` where the platform does not say,
     /// as on Wayland, the web and mobile, or when the window is gone.
-    pub fn position(&self, ctx: &ScriptCtx<'_>) -> Option<IVec2> {
-        self.read(ctx, |state| state.desktop_origin.map(IVec2::from_array))
+    pub fn position(&self, ctx: &ScriptCtx<'_>) -> Option<Vector2Int> {
+        self.read(ctx, |state| state.desktop_origin.map(Vector2Int::from_array))
             .flatten()
     }
 
     /// Move the window so its client area's top-left corner sits at
     /// `position` on the desktop, in physical pixels. A platform that keeps
     /// windows from placing themselves leaves it where it is.
-    pub fn set_position(&self, ctx: &mut ScriptCtx<'_>, position: IVec2) -> Result<(), WindowError> {
+    pub fn set_position(&self, ctx: &mut ScriptCtx<'_>, position: Vector2Int) -> Result<(), WindowError> {
         self.write(
             ctx,
             WindowCommand::SetPosition {

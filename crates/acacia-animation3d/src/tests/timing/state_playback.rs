@@ -8,6 +8,7 @@ use acacia_animation_core::{
     AnimationFade, AnimationNodeId, AnimationParameterDescriptor, AnimationParameterId, AnimationPlayError,
     AnimationRestart, AnimationSeekEvents, AnimationState, AnimationSync, PlayStateOptions, StateTarget,
 };
+use acacia_core::Vector3;
 use acacia_core::playback::{PlaybackContribution, PlaybackOwner, PlaybackResult};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 
@@ -20,7 +21,7 @@ fn clip_with(skeleton: AssetId, tags: Vec<AnimationTag>) -> AnimationClip3D {
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: Curve::new(
-            vec![CurveKey::new(0.0, Vec3::ZERO), CurveKey::new(1.0, Vec3::X)],
+            vec![CurveKey::new(0.0, Vector3::ZERO), CurveKey::new(1.0, Vector3::UNIT_X)],
             CurveInterpolation::Linear,
         )
         .unwrap(),

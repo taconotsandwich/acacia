@@ -1,7 +1,8 @@
 //! The editor's 2D camera: the World View's 2D view over the z = 0 plane,
 //! seeded from the camera a player would draw through.
 
-use acacia_core::{Entity, Rect, Resource};
+use acacia_core::engine::ToGlam;
+use acacia_core::{Entity, Rect, Resource, Vector2};
 use acacia_ecs::{Active, IncludeInactive, Transform2D, World, WorldTransform2D};
 use acacia_editor_host::world_view::view2d::{WorldView2d, WorldView2dProvider};
 use acacia_editor_protocol::viewport::{GizmoIconComponent, GizmoKind};
@@ -48,7 +49,8 @@ pub(super) fn camera_position(world: &World, entity: Entity) -> Vec2 {
                 .get_component::<Transform2D>(entity)
                 .map(|transform| transform.local_position())
         })
-        .unwrap_or(Vec2::ZERO)
+        .unwrap_or(Vector2::ZERO)
+        .to_glam()
 }
 
 /// Virtual reference resolution rectangle in world space for a non-`Free`
@@ -72,11 +74,13 @@ pub(super) fn camera_2d_virtual_reference_rect(
         reference.x.max(1) as f32 / (ppu_val * zoom),
         reference.y.max(1) as f32 / (ppu_val * zoom),
     );
-    Some(Rect::from_center_size(center, size))
+    let min = center.to_glam() - size * 0.5;
+    Some(acacia_core::engine::rect(min.x, min.y, size.x, size.y))
 }
 
 fn rects_approx_eq(a: Rect, b: Rect) -> bool {
-    (a.min() - b.min()).abs().max_element() <= 1e-4 && (a.max() - b.max()).abs().max_element() <= 1e-4
+    (a.min() - b.min()).abs().to_glam().max_element() <= 1e-4
+        && (a.max() - b.max()).abs().to_glam().max_element() <= 1e-4
 }
 
 impl Editor2dView {
@@ -161,7 +165,7 @@ impl WorldView2d for Editor2dView {
             .map(|transform| transform.position())?;
         Some(acacia_render2d::viewport_rect(
             &camera,
-            position,
+            position.to_glam(),
             &screen(size),
             &Render2DSettings::from_world(world),
         ))
@@ -171,7 +175,7 @@ impl WorldView2d for Editor2dView {
         let Some(bounds) = self.bounds(world, size) else {
             return;
         };
-        let world_per_pixel = bounds.height / size[1].max(1) as f32;
+        let world_per_pixel = bounds.height() / size[1].max(1) as f32;
         self.position.x -= dx * world_per_pixel;
         self.position.y += dy * world_per_pixel;
     }
@@ -277,7 +281,7 @@ impl WorldView2d for Editor2dView {
         let position = world.get_component::<WorldTransform2D>(entity)?.position();
         Some(acacia_render2d::viewport_rect(
             &camera,
-            position,
+            position.to_glam(),
             &screen(size),
             &Render2DSettings::from_world(world),
         ))

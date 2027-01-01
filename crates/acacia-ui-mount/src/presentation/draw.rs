@@ -1,6 +1,6 @@
 //! What a script draws into a `<canvas>` element.
 
-use acacia_core::{Color, Entity};
+use acacia_core::{Color, Entity, Vector2, Vector4};
 use acacia_ecs::World;
 use acacia_text::ShapedText;
 use acacia_ui_api::{UICommandError, UIDrawKind, UIFillRule};
@@ -16,7 +16,7 @@ pub const DRAW_ELEMENT: &str = "canvas";
 pub struct UIDrawItem {
     pub kind: UIDrawKind,
     pub fill_rule: UIFillRule,
-    pub bounds: [f32; 4],
+    pub bounds: Vector4,
     pub fill: Color,
     pub stroke: Color,
     pub stroke_width: f32,
@@ -28,7 +28,7 @@ impl UIDrawItem {
     /// SVG path data placed at `origin`, filled and then stroked.
     pub fn path(
         data: impl Into<String>,
-        origin: [f32; 2],
+        origin: Vector2,
         fill: Color,
         stroke: Color,
         stroke_width: f32,
@@ -37,7 +37,7 @@ impl UIDrawItem {
         Self {
             kind: UIDrawKind::Path,
             fill_rule,
-            bounds: [origin[0], origin[1], 0.0, 0.0],
+            bounds: Vector4::new(origin.x, origin.y, 0.0, 0.0),
             fill,
             stroke,
             stroke_width,
@@ -46,8 +46,8 @@ impl UIDrawItem {
         }
     }
 
-    /// A rectangle of `bounds` (`[x, y, width, height]`), filled and then stroked.
-    pub fn rect(bounds: [f32; 4], fill: Color, stroke: Color, stroke_width: f32) -> Self {
+    /// A rectangle of `bounds`, its `x`, `y`, width and height, filled and then stroked.
+    pub fn rect(bounds: Vector4, fill: Color, stroke: Color, stroke_width: f32) -> Self {
         Self {
             kind: UIDrawKind::Rect,
             fill_rule: UIFillRule::NonZero,
@@ -61,11 +61,11 @@ impl UIDrawItem {
     }
 
     /// Text drawn at `origin` in `font_size` and `color`, wrapping at `wrap_width` when positive.
-    pub fn text(text: impl Into<String>, origin: [f32; 2], font_size: f32, color: Color, wrap_width: f32) -> Self {
+    pub fn text(text: impl Into<String>, origin: Vector2, font_size: f32, color: Color, wrap_width: f32) -> Self {
         Self {
             kind: UIDrawKind::Text,
             fill_rule: UIFillRule::NonZero,
-            bounds: [origin[0], origin[1], wrap_width, 0.0],
+            bounds: Vector4::new(origin.x, origin.y, wrap_width, 0.0),
             fill: color,
             stroke: Color::new(0.0, 0.0, 0.0, 0.0),
             stroke_width: 0.0,
@@ -75,22 +75,7 @@ impl UIDrawItem {
     }
 
     pub(super) fn drawable(&self) -> bool {
-        let finite = self
-            .bounds
-            .iter()
-            .chain(&[
-                self.fill.r,
-                self.fill.g,
-                self.fill.b,
-                self.fill.a,
-                self.stroke.r,
-                self.stroke.g,
-                self.stroke.b,
-                self.stroke.a,
-            ])
-            .all(|value| value.is_finite())
-            && self.stroke_width.is_finite()
-            && self.stroke_width >= 0.0;
+        let finite = self.bounds.is_finite() && self.stroke_width.is_finite() && self.stroke_width >= 0.0;
         finite && (self.kind != UIDrawKind::Text || self.font_size.is_finite() && self.font_size > 0.0)
     }
 }

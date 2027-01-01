@@ -1,4 +1,5 @@
 use acacia_benchmark_support::{BenchmarkSamples, Instructions, criterion_case, criterion_parameterized_cases};
+use acacia_core::{Quaternion, Vector3};
 use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::{
     TweenClip, TweenClock, TweenCycleMode, TweenPlugin, TweenRepeat, TweenSettings, TweenTarget, TweenUpdatePhase,
@@ -6,7 +7,6 @@ use acacia_tween::{
 };
 use acacia_value::Value;
 use criterion::{BatchSize, Criterion, criterion_main};
-use glam::{Quat, Vec3};
 use std::hint::black_box;
 
 fn fixture(capacity: u32, live: u32, offset: f32) -> World {
@@ -26,8 +26,8 @@ fn fixture(capacity: u32, live: u32, offset: f32) -> World {
         acacia_tween::engine::clip_play(
             &TweenClip::from_to(
                 TweenTarget::local_position_3d(entity).unwrap(),
-                Vec3::splat(offset),
-                Vec3::splat(offset + 1.),
+                Vector3::splat(offset),
+                Vector3::splat(offset + 1.),
                 1.,
                 TweenSettings {
                     repeat: TweenRepeat::forever(TweenCycleMode::Restart),
@@ -76,14 +76,16 @@ fn suite(c: &mut Criterion<Instructions>) {
     criterion_case!(group, "tween.interpolate.vector3", |b| {
         b.iter(|| {
             black_box(
-                Value::Vec3(black_box(Vec3::splat(offset)))
-                    .interpolate(&black_box(Value::Vec3(Vec3::ONE)), black_box(0.37)),
+                Value::Vec3(black_box(Vector3::splat(offset)))
+                    .interpolate(&black_box(Value::Vec3(Vector3::ONE)), black_box(0.37)),
             )
         });
     });
     criterion_case!(group, "tween.interpolate.quaternion", |b| {
-        let end = Value::Quat(Quat::from_rotation_z(1. + offset));
-        b.iter(|| black_box(Value::Quat(black_box(Quat::IDENTITY)).interpolate(black_box(&end), black_box(0.37))));
+        let end = Value::Quat(Quaternion::create_from_axis_angle(Vector3::UNIT_Z, 1. + offset));
+        b.iter(|| {
+            black_box(Value::Quat(black_box(Quaternion::IDENTITY)).interpolate(black_box(&end), black_box(0.37)))
+        });
     });
     criterion_case!(group, "tween.component-write.position", |b| {
         let mut world = fixture(1, 0, offset);
@@ -93,7 +95,7 @@ fn suite(c: &mut Criterion<Instructions>) {
             world
                 .get_component_mut::<Transform3D>(black_box(entity))
                 .unwrap()
-                .set_local_position(black_box(Vec3::splat(offset)));
+                .set_local_position(black_box(Vector3::splat(offset)));
         });
     });
     criterion_case!(group, "tween.deliver.native-64", |b| {

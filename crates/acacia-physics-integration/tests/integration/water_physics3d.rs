@@ -1,7 +1,8 @@
 //! The water floating 3D rigid bodies in a live rapier world.
 
 use acacia_app::App;
-use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Entity, Quaternion, Vector3};
 use acacia_ecs::{FixedTimestep, Transform3D, WorldTransform3D};
 use acacia_physics3d::{Collider3D, ColliderShape3D, PhysicsSettings3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
@@ -45,24 +46,24 @@ fn raft(app: &mut App, mass: f32, position: Vec3) -> Entity {
     app.world.insert(
         body,
         Collider3D::default().with_shape(ColliderShape3D::Box {
-            half_extents: size * 0.5,
+            half_extents: (size * 0.5).to_script(),
         }),
     );
     app.world.insert(
         body,
         Transform3D::identity()
-            .with_local_position(position)
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(position.to_script())
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     );
     app.world.insert(
         body,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
+            .with_local_position(position.to_script())
             .to_world(),
     );
     app.world
-        .insert(body, Buoyancy::default().with_size(size).with_drag(4.0));
+        .insert(body, Buoyancy::default().with_size(size.to_script()).with_drag(4.0));
     body
 }
 
@@ -148,13 +149,16 @@ fn a_heeled_mass_overridden_raft_rights_itself() {
     let mut app = floating_app();
     let body = raft(&mut app, 1000.0, Vec3::ZERO);
     let heel = Quat::from_rotation_z(0.2);
-    app.world.get_mut::<Transform3D>(body).unwrap().set_local_rotation(heel);
+    app.world
+        .get_mut::<Transform3D>(body)
+        .unwrap()
+        .set_local_rotation(heel.to_script());
     let mut wt = app.world.get_mut::<WorldTransform3D>(body).unwrap();
-    *wt = acacia_ecs::engine::world_transform_3d(wt.position(), heel, wt.scale());
+    *wt = acacia_ecs::engine::world_transform_3d(wt.position().to_glam(), heel, wt.scale().to_glam());
 
     run(&mut app, 600);
 
     let (_, rotation) = app.world.resource::<PhysicsWorld3D>().body_pose(body).unwrap();
-    assert!((rotation * Vec3::Y).dot(Vec3::Y) > 0.999, "{rotation}");
+    assert!((rotation.to_glam() * Vec3::Y).dot(Vec3::Y) > 0.999, "{rotation:?}");
     assert!(height(&app, body).abs() < 0.03, "{}", height(&app, body));
 }

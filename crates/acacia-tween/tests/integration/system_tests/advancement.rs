@@ -1,13 +1,13 @@
 use super::*;
 
-fn run(mode: TweenCycleMode, cycles: u64, duration: f64, steps: &[f64]) -> (Vec3, Option<u64>, usize) {
+fn run(mode: TweenCycleMode, cycles: u64, duration: f64, steps: &[f64]) -> (Vector3, Option<u64>, usize) {
     let mut world = make_world(4);
     let entity = world.spawn();
     world.add_component(entity, Transform3D::identity());
     let handle = acacia_tween::engine::clip_play(
         &TweenClip::to(
             TweenTarget::local_position_3d(entity).unwrap(),
-            Vec3::X,
+            Vector3::UNIT_X,
             duration,
             TweenSettings {
                 ease: acacia_tween::Ease::InQuad,
@@ -58,21 +58,24 @@ fn infinite_loops_sample_the_residual_cycle_in_the_correct_direction() {
         assert_eq!(large.1, Some(3));
         assert_eq!(large.2, 0);
         let expected = if mode == TweenCycleMode::Yoyo { 0.75 } else { 0.25 };
-        assert_eq!(large.0, Vec3::X * expected);
+        assert_eq!(large.0, Vector3::UNIT_X * expected);
     }
 }
 
 #[test]
 fn zero_duration_finite_repetition_resolves_without_an_extra_frame_per_cycle() {
-    assert_eq!(run(TweenCycleMode::Restart, 100, 0.0, &[0.0]), (Vec3::X, None, 1));
-    assert_eq!(run(TweenCycleMode::Yoyo, 200, 0.0, &[0.0]), (Vec3::ZERO, None, 1));
+    assert_eq!(
+        run(TweenCycleMode::Restart, 100, 0.0, &[0.0]),
+        (Vector3::UNIT_X, None, 1)
+    );
+    assert_eq!(run(TweenCycleMode::Yoyo, 200, 0.0, &[0.0]), (Vector3::ZERO, None, 1));
 }
 
 #[test]
 fn invalid_delta_leaves_playback_unchanged() {
     assert_eq!(
         run(TweenCycleMode::Restart, 1, 1.0, &[f64::NAN, -1.0, f64::INFINITY]),
-        (Vec3::ZERO, Some(0), 0)
+        (Vector3::ZERO, Some(0), 0)
     );
 }
 
@@ -89,7 +92,7 @@ fn separate_world_and_parent_roots_keep_hierarchy_write_order_across_intermediat
     acacia_tween::engine::clip_play(
         &TweenClip::to(
             TweenTarget::world_position_3d(child).unwrap(),
-            Vec3::X * 10.,
+            Vector3::UNIT_X * 10.,
             1.0,
             TweenSettings::default(),
         )
@@ -100,7 +103,7 @@ fn separate_world_and_parent_roots_keep_hierarchy_write_order_across_intermediat
     acacia_tween::engine::clip_play(
         &TweenClip::to(
             TweenTarget::local_position_3d(parent).unwrap(),
-            Vec3::X * 4.,
+            Vector3::UNIT_X * 4.,
             1.0,
             TweenSettings::default(),
         )

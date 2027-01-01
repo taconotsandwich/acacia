@@ -2,11 +2,12 @@
 //! and validated `check_*` / `apply_*` writes for [`Camera2D`],
 //! [`SpriteRenderer`], and [`ParallaxLayer`].
 
+use acacia_core::engine::ToScript;
 use std::collections::HashMap;
 
 use acacia_core::{AssetId, FilterMode, Rect, TextureColorSpace, TextureWrapMode};
 #[cfg(feature = "render")]
-use acacia_core::{ClockId, Color, Entity, TextureRef};
+use acacia_core::{ClockId, Entity, TextureRef};
 #[cfg(feature = "render")]
 use acacia_gpu::GpuTextureId;
 #[cfg(feature = "render")]
@@ -59,9 +60,9 @@ pub fn sprite_from_data(data: SpriteData) -> Sprite {
         atlas: data.atlas,
         rect: data.rect,
         trim_rect: data.trim_rect,
-        pivot: data.pivot,
+        pivot: data.pivot.to_script(),
         pixels_per_unit: data.pixels_per_unit,
-        border: data.border,
+        border: data.border.to_script(),
         mesh: data.mesh,
         physics_shape: data.physics_shape,
         #[cfg(feature = "render")]
@@ -81,7 +82,7 @@ pub fn sprite_from_atlas(atlas: Handle<TextureAtlas>, rect: Rect, pivot: Vec2, p
         atlas,
         rect,
         trim_rect: None,
-        pivot,
+        pivot: pivot.to_script(),
         pixels_per_unit,
         border: None,
         mesh: None,
@@ -216,7 +217,7 @@ pub fn camera_2d_fit_zoom(
     screen: &crate::ScreenSize,
     settings: &Render2DSettings,
 ) -> Option<f32> {
-    camera.fit_zoom(world_size, screen, settings)
+    camera.fit_zoom(world_size.to_script(), screen, settings)
 }
 
 #[cfg(feature = "render")]
@@ -409,27 +410,9 @@ pub fn effective_sprite_size_world(renderer: &SpriteRenderer, sprite: &Sprite) -
     crate::sprite_patches::effective_sprite_size_world(renderer, sprite)
 }
 
-/// Validation failure for a [`SpriteRenderer`] color or fill write.
-#[cfg(feature = "render")]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("sprite {0} channels must be finite and in range 0..1")]
-pub struct SpriteColorOutOfRange(pub &'static str);
-
 #[cfg(feature = "render")]
 pub const fn camera_2d_zoom_offset() -> usize {
     core::mem::offset_of!(Camera2D, zoom)
-}
-
-#[cfg(feature = "render")]
-pub fn check_sprite_color(color: Color, name: &'static str) -> Result<Color, SpriteColorOutOfRange> {
-    if [color.r, color.g, color.b, color.a]
-        .iter()
-        .all(|channel| channel.is_finite() && (0.0..=1.0).contains(channel))
-    {
-        Ok(color)
-    } else {
-        Err(SpriteColorOutOfRange(name))
-    }
 }
 
 #[cfg(feature = "render")]
@@ -521,7 +504,7 @@ pub fn check_set_size(_current: &SpriteRenderer, size: Vec2) -> Result<Vec2, Spr
 
 #[cfg(feature = "render")]
 pub fn apply_set_size(target: &mut SpriteRenderer, size: Vec2) {
-    target.size = size;
+    target.size = size.to_script();
 }
 
 #[cfg(feature = "render")]
@@ -548,7 +531,7 @@ pub fn check_set_scroll_factor(_current: &ParallaxLayer, factor: Vec2) -> Result
 
 #[cfg(feature = "render")]
 pub fn apply_set_scroll_factor(target: &mut ParallaxLayer, factor: Vec2) {
-    target.scroll_factor = factor;
+    target.scroll_factor = factor.to_script();
 }
 
 #[cfg(feature = "render")]
@@ -562,7 +545,7 @@ pub fn check_set_repeat_size(_current: &ParallaxLayer, size: Vec2) -> Result<Vec
 
 #[cfg(feature = "render")]
 pub fn apply_set_repeat_size(target: &mut ParallaxLayer, size: Vec2) {
-    target.repeat_size = size;
+    target.repeat_size = size.to_script();
 }
 
 #[cfg(feature = "render")]
@@ -576,7 +559,7 @@ pub fn check_set_autoscroll(_current: &ParallaxLayer, velocity: Vec2) -> Result<
 
 #[cfg(feature = "render")]
 pub fn apply_set_autoscroll(target: &mut ParallaxLayer, velocity: Vec2) {
-    target.autoscroll = velocity;
+    target.autoscroll = velocity.to_script();
 }
 
 #[cfg(feature = "render")]

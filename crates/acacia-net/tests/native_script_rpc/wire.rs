@@ -1,13 +1,12 @@
 //! `NetWire` types name the layout the C# generator names for the matching
 //! C# types and encode to the bytes the C# codec writes.
-use acacia_core::{AssetId, Entity, Rect, RectInt};
+use acacia_core::{AssetId, Entity, Quaternion, Rect, RectInt, Vector2, Vector2Int, Vector3, Vector3Int, Vector4};
 use acacia_net::core::wire::{
     Color, Color32, Flags, MAX_RECURSION_DEPTH, Matrix4x4, NetWire, RpcWire, WireShape, read_payload, rpc_signature_id,
     rpc_signature_text, write_payload,
 };
 use acacia_net::core::wire::{decode, encode_into};
 use acacia_net::rpc::generated::method_id;
-use glam::{IVec2, IVec3, Quat, Vec2, Vec3, Vec4};
 use std::num::NonZeroU64;
 use uuid::Uuid;
 
@@ -45,15 +44,15 @@ struct Order {
     tint: Color,
     id: Uuid,
     shade: Color32,
-    cell: IVec2,
-    voxel: IVec3,
+    cell: Vector2Int,
+    voxel: Vector3Int,
     area: Rect,
     tiles: RectInt,
     transform: Matrix4x4,
-    offset: Vec2,
-    position: Vec3,
-    plane: Vec4,
-    rotation: Quat,
+    offset: Vector2,
+    position: Vector3,
+    plane: Vector4,
+    rotation: Quaternion,
     mood: Mood,
     /// C# `string`, which a `string?` signs as too: a C# string carries no
     /// null on the wire.
@@ -105,15 +104,15 @@ fn derived_types_encode_as_the_c_sharp_codec_does() {
         tint: Color([1.0, 0.5, 0.0, 1.0]),
         id: Uuid::nil(),
         shade: Color32([1, 2, 3, 255]),
-        cell: IVec2::new(-1, 1),
-        voxel: IVec3::new(0, -2, 2),
+        cell: Vector2Int::new(-1, 1),
+        voxel: Vector3Int::new(0, -2, 2),
         area: Rect::ZERO,
-        tiles: RectInt::new(IVec2::new(1, -1), IVec2::new(64, 0)),
+        tiles: RectInt::new(Vector2Int::new(1, -1), Vector2Int::new(64, 0)),
         transform: Matrix4x4([0.0; 16]),
-        offset: Vec2::ZERO,
-        position: Vec3::ZERO,
-        plane: Vec4::ZERO,
-        rotation: Quat::from_xyzw(0.0, 0.0, 0.0, 1.0),
+        offset: Vector2::ZERO,
+        position: Vector3::ZERO,
+        plane: Vector4::ZERO,
+        rotation: Quaternion::new(0.0, 0.0, 0.0, 1.0),
         mood: Mood::Angry,
         note: "hi".into(),
         path: vec![Node {
@@ -408,31 +407,31 @@ fn a_struct_that_holds_itself_twice_names_both_repeats() {
     assert_eq!(decode::<Fork>(&bytes).unwrap(), fork);
 }
 
-/// A user type that shares glam's name.
+/// A user type that shares an engine type's name.
 mod user {
     use acacia_net::core::wire::NetWire;
 
     #[derive(NetWire, Debug, Clone, PartialEq)]
-    pub struct Vec2 {
+    pub struct Vector2 {
         pub x: i32,
     }
 
     #[derive(NetWire, Debug, Clone, PartialEq)]
     pub struct Plot {
-        pub at: Vec2,
+        pub at: Vector2,
     }
 }
 
 #[acacia_script_rs::script::script(network_contract = "Game.Plotter")]
 #[derive(Clone, Default)]
 struct Plotter {
-    plotted: Option<user::Vec2>,
+    plotted: Option<user::Vector2>,
 }
 
 #[acacia_net::network_methods]
 impl Plotter {
     #[server_rpc(name = "Plot")]
-    fn plot(&mut self, _ctx: &mut acacia_script_rs::script::ScriptCtx<'_>, at: user::Vec2, offset: Vec2) {
+    fn plot(&mut self, _ctx: &mut acacia_script_rs::script::ScriptCtx<'_>, at: user::Vector2, offset: Vector2) {
         self.plotted = Some(at);
         let _ = offset;
     }
@@ -453,7 +452,7 @@ fn a_user_type_named_like_an_engine_type_names_its_own_layout() {
     let mut bytes = Vec::new();
     encode_into(
         &user::Plot {
-            at: user::Vec2 { x: -1 },
+            at: user::Vector2 { x: -1 },
         },
         &mut bytes,
     )

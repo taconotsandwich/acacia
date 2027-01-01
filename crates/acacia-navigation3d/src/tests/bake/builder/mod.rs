@@ -1,13 +1,14 @@
 use super::*;
+use acacia_core::engine::{ToGlam, ToScript};
 
 /// A flat 10 m square at y = 0, facing up.
 fn flat_quad() -> BakeSurface {
     BakeSurface {
         vertices: vec![
-            Vec3::new(0.0, 0.0, 0.0),
-            Vec3::new(10.0, 0.0, 0.0),
-            Vec3::new(10.0, 0.0, 10.0),
-            Vec3::new(0.0, 0.0, 10.0),
+            Vector3::new(0.0, 0.0, 0.0),
+            Vector3::new(10.0, 0.0, 0.0),
+            Vector3::new(10.0, 0.0, 10.0),
+            Vector3::new(0.0, 0.0, 10.0),
         ],
         indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,
@@ -73,22 +74,22 @@ fn an_async_bake_that_panics_answers_an_internal_error() {
 fn obstacle_helpers_stage_shapes_and_clear_every_input() {
     let mut builder = NavMeshBuilder3D::new().with_progress_callback(Box::new(|_| {}));
     builder.add_surface(BakeSurface::default());
-    builder.add_obstacle_box(Vec3::new(1.0, 2.0, 3.0), Vec3::new(4.0, 5.0, 6.0), 0.5);
-    builder.add_obstacle_cylinder(Vec3::new(7.0, 8.0, 9.0), 10.0, 11.0);
+    builder.add_obstacle_box(Vector3::new(1.0, 2.0, 3.0), Vector3::new(4.0, 5.0, 6.0), 0.5);
+    builder.add_obstacle_cylinder(Vector3::new(7.0, 8.0, 9.0), 10.0, 11.0);
     builder.add_off_mesh_link(OffMeshLink::default());
     builder.add_area_modifier(BakeAreaModifier {
         area: NavAreaId(2),
         shape: AreaModifierShape::default(),
-        transform_pos: Vec3::ZERO,
-        transform_rot: Quat::IDENTITY,
+        transform_pos: Vector3::ZERO,
+        transform_rot: Quaternion::IDENTITY,
     });
 
     assert!(matches!(
         builder.obstacles[0].shape,
-        ObstacleShape3D::Box { half_extents } if half_extents == Vec3::new(4.0, 5.0, 6.0)
+        ObstacleShape3D::Box { half_extents } if half_extents.to_glam() == Vec3::new(4.0, 5.0, 6.0)
     ));
-    assert_eq!(builder.obstacles[0].transform.0, Vec3::new(1.0, 2.0, 3.0));
-    assert_eq!(builder.obstacles[0].transform.1, Quat::from_rotation_y(0.5));
+    assert_eq!(builder.obstacles[0].transform.0, Vector3::new(1.0, 2.0, 3.0));
+    assert_eq!(builder.obstacles[0].transform.1, Quat::from_rotation_y(0.5).to_script());
     assert!(matches!(
         builder.obstacles[1].shape,
         ObstacleShape3D::Cylinder {
@@ -98,7 +99,7 @@ fn obstacle_helpers_stage_shapes_and_clear_every_input() {
     ));
     assert_eq!(
         builder.obstacles[1].transform,
-        (Vec3::new(7.0, 8.0, 9.0), Quat::IDENTITY)
+        (Vector3::new(7.0, 8.0, 9.0), Quaternion::IDENTITY)
     );
 
     builder.clear();
@@ -111,14 +112,18 @@ fn obstacle_helpers_stage_shapes_and_clear_every_input() {
 
 #[test]
 fn bake_area_modifier_from_bounds_builds_axis_aligned_box() {
-    let modifier = BakeAreaModifier::from_bounds(Vec3::new(2.0, -1.0, 4.0), Vec3::new(-2.0, 3.0, 10.0), NavAreaId(5));
+    let modifier = BakeAreaModifier::from_bounds(
+        Vector3::new(2.0, -1.0, 4.0),
+        Vector3::new(-2.0, 3.0, 10.0),
+        NavAreaId(5),
+    );
     assert_eq!(modifier.area, NavAreaId(5));
     assert_eq!(
         modifier.shape,
         AreaModifierShape::Box {
-            half_extents: Vec3::new(2.0, 2.0, 3.0),
+            half_extents: Vector3::new(2.0, 2.0, 3.0),
         }
     );
-    assert_eq!(modifier.transform_pos, Vec3::new(0.0, 1.0, 7.0));
-    assert_eq!(modifier.transform_rot, Quat::IDENTITY);
+    assert_eq!(modifier.transform_pos, Vector3::new(0.0, 1.0, 7.0));
+    assert_eq!(modifier.transform_rot, Quaternion::IDENTITY);
 }

@@ -25,7 +25,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
         super::controls::absolute_layout_rect(&world, state, target).expect("target layout")
     };
 
-    assert_eq!([rect.x, rect.y], [43.0, 61.0]);
+    assert_eq!([rect.x(), rect.y()], [43.0, 61.0]);
 }
 
 #[test]

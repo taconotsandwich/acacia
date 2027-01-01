@@ -301,10 +301,10 @@ fn the_calendar_shows_the_month_of_the_value_and_what_the_input_allows() {
             assert_eq!(view.value(ninth, "aria-disabled"), Some("true"), "before min");
             let fill = view.style(seventeenth).background_color;
             assert!(
-                fill.a == 1.0 && (fill.b - 237.0 / 255.0).abs() < 1e-4,
+                fill.a() == 1.0 && (fill.b() - 237.0 / 255.0).abs() < 1e-4,
                 "the user-agent picker sheet reads what a cell says, got {fill:?}"
             );
-            assert_eq!(view.style(nodes[14 + 2 * 8 + 4]).background_color.a, 0.0);
+            assert_eq!(view.style(nodes[14 + 2 * 8 + 4]).background_color.a(), 0.0);
         }
 
         assert_eq!(
@@ -561,12 +561,7 @@ html, body { margin: 0; padding: 0; width: 300px; height: 100px; }
     let state = canvas(&world, canvas_entity);
     let views = UIWorldViews::new(&world);
     let view = views.tree(&state);
-    let layout = acacia_core::Rect {
-        x: 0.0,
-        y: 0.0,
-        width: 120.0,
-        height: 20.0,
-    };
+    let layout = acacia_core::Rect::new(0.0, 0.0, 120.0, 20.0);
     let paint = |input: acacia_core::Entity, focused: bool| {
         let mut geo = crate::geometry_cache::NodeGeometry::default();
         let paint_state = crate::systems::controls::TextInputPaintState {

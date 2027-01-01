@@ -1,6 +1,7 @@
 //! The sprites the World View's world names, loaded and counted until they
 //! load.
 
+use acacia_core::engine::ToGlam;
 use acacia_ecs::{IncludeInactive, World};
 use acacia_editor_host::viewport_contract::ViewportDebugStats;
 use acacia_editor_host::world_view::extensions::{
@@ -30,7 +31,7 @@ impl WorldViewExtension for SpriteAssets {
     fn start_over(&self, world: &mut World) -> bool {
         let mut scrolls = false;
         world.for_each_instance::<ParallaxLayer>(IncludeInactive, |_, layer| {
-            scrolls |= layer.autoscroll() != glam::Vec2::ZERO;
+            scrolls |= layer.autoscroll().to_glam() != glam::Vec2::ZERO;
         });
         !scrolls
     }

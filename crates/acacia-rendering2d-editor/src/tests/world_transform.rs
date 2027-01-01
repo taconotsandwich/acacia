@@ -1,10 +1,10 @@
+use acacia_core::Vector2;
 use acacia_ecs::Transform2D;
 use acacia_editor::host::EditorHost;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::{EditorState, Node, NodeDimension};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_node::TransformData2D;
-use glam::Vec2;
 
 fn field<'a>(value: &'a EditorHostValue, name: &str) -> &'a EditorHostValue {
     let EditorHostValue::Object(fields) = value else {
@@ -32,13 +32,13 @@ fn world_transform_2d_composes_runtime_transforms_and_stops_at_general_parents()
     crate::initialize_editor_registry();
     for general in [false, true] {
         let parent_transform = Transform2D::identity()
-            .with_local_position(Vec2::new(2.0, 3.0))
+            .with_local_position(Vector2::new(2.0, 3.0))
             .with_local_rotation(0.4)
-            .with_local_scale(Vec2::new(2.0, -3.0));
+            .with_local_scale(Vector2::new(2.0, -3.0));
         let child_transform = Transform2D::identity()
-            .with_local_position(Vec2::new(0.5, 0.2))
+            .with_local_position(Vector2::new(0.5, 0.2))
             .with_local_rotation(0.8)
-            .with_local_scale(Vec2::new(-0.7, 1.1));
+            .with_local_scale(Vector2::new(-0.7, 1.1));
         let mut parent = Node::new_with_dimension(
             "parent",
             "Parent",

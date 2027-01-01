@@ -1,4 +1,5 @@
-use acacia_core::{Aabb3D, GizmoTool, NodePose3D, Rect, TransformSpace};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{GizmoTool, NodePose3D, TransformSpace, Vector3};
 use acacia_editor_protocol::viewport::{ToolHandle, ToolHandleKind, ToolHandleValue};
 use acacia_gizmos::handles::{
     AxisSliderDrag, Bounds2DDrag, Bounds3DDrag, FreeMove2DDrag, FreeMove3DDrag, Radius2DDrag, Radius3DDrag,
@@ -73,13 +74,13 @@ pub(super) fn hit_test_handles(
                     .then_some(HandleHit::Single)
             }
             ToolHandleKind::Bounds2D { min, max, .. } => hit_test_bounds_2d(
-                Rect::from_min_max(Vec2::from_array(min), Vec2::from_array(max)),
+                acacia_core::engine::rect_between(Vec2::from_array(min), Vec2::from_array(max)),
                 camera,
                 cursor,
             )
             .map(HandleHit::BoundsFace),
             ToolHandleKind::Bounds3D { min, max, .. } => hit_test_bounds_3d(
-                Aabb3D::new(Vec3::from_array(min), Vec3::from_array(max)),
+                acacia_core::engine::aabb3d(Vec3::from_array(min), Vec3::from_array(max)),
                 camera,
                 cursor,
             )
@@ -166,7 +167,7 @@ fn handle_hit_priority(spec: &ToolHandleKind, hit: HandleHit, camera: &GizmoCame
             (0.0, d)
         }
         ToolHandleKind::Bounds2D { min, max, .. } => {
-            let rect = Rect::from_min_max(Vec2::from_array(min), Vec2::from_array(max));
+            let rect = acacia_core::engine::rect_between(Vec2::from_array(min), Vec2::from_array(max));
             let c = rect.center();
             let pt = match hit {
                 HandleHit::BoundsFace(0) => Vec2::new(min[0], c.y),
@@ -178,7 +179,7 @@ fn handle_hit_priority(spec: &ToolHandleKind, hit: HandleHit, camera: &GizmoCame
             (d, d)
         }
         ToolHandleKind::Bounds3D { min, max, .. } => {
-            let aabb = Aabb3D::new(Vec3::from_array(min), Vec3::from_array(max));
+            let aabb = acacia_core::engine::aabb3d(Vec3::from_array(min), Vec3::from_array(max));
             let c = aabb.center();
             let pt = match hit {
                 HandleHit::BoundsFace(0) => Vec3::new(min[0], c.y, c.z),
@@ -205,9 +206,9 @@ pub(super) fn begin_drag(
     let (start_value, drag, part, face, start_pose) = match (handle.spec.clone(), hit) {
         (ToolHandleKind::Position { position, rotation }, HandleHit::Transform(part)) => {
             let pose = NodePose3D::new(
-                Vec3::from_array(position),
-                Quat::from_array(rotation).normalize(),
-                Vec3::ONE,
+                Vector3::from_array(position),
+                Quat::from_array(rotation).normalize().to_script(),
+                Vector3::ONE,
             );
             let drag = TransformDrag::begin(
                 GizmoTool::Move,
@@ -217,7 +218,7 @@ pub(super) fn begin_drag(
                 false,
                 cursor,
                 pose,
-                pose.position,
+                pose.position.to_glam(),
                 camera,
             )?;
             (
@@ -230,7 +231,7 @@ pub(super) fn begin_drag(
         }
         (ToolHandleKind::Rotation { position, rotation }, HandleHit::Transform(part)) => {
             let rot = Quat::from_array(rotation).normalize();
-            let pose = NodePose3D::new(Vec3::from_array(position), rot, Vec3::ONE);
+            let pose = NodePose3D::new(Vector3::from_array(position), rot.to_script(), Vector3::ONE);
             let drag = TransformDrag::begin(
                 GizmoTool::Rotate,
                 part,
@@ -239,7 +240,7 @@ pub(super) fn begin_drag(
                 false,
                 cursor,
                 pose,
-                pose.position,
+                pose.position.to_glam(),
                 camera,
             )?;
             (
@@ -259,9 +260,9 @@ pub(super) fn begin_drag(
             HandleHit::Transform(part),
         ) => {
             let pose = NodePose3D::new(
-                Vec3::from_array(position),
-                Quat::from_array(rotation).normalize(),
-                Vec3::from_array(scale),
+                Vector3::from_array(position),
+                Quat::from_array(rotation).normalize().to_script(),
+                Vector3::from_array(scale),
             );
             let drag = TransformDrag::begin(
                 GizmoTool::Scale,
@@ -271,7 +272,7 @@ pub(super) fn begin_drag(
                 false,
                 cursor,
                 pose,
-                pose.position,
+                pose.position.to_glam(),
                 camera,
             )?;
             (
@@ -360,7 +361,7 @@ pub(super) fn begin_drag(
             )
         }
         (ToolHandleKind::Bounds2D { min, max, .. }, HandleHit::BoundsFace(edge)) => {
-            let rect = Rect::from_min_max(Vec2::from_array(min), Vec2::from_array(max));
+            let rect = acacia_core::engine::rect_between(Vec2::from_array(min), Vec2::from_array(max));
             (
                 ToolHandleValue::Bounds2D { min, max },
                 ActiveDragKind::Bounds2D(Bounds2DDrag::begin(rect, edge, cursor, camera)?),
@@ -370,7 +371,7 @@ pub(super) fn begin_drag(
             )
         }
         (ToolHandleKind::Bounds3D { min, max, .. }, HandleHit::BoundsFace(face)) => {
-            let bounds = Aabb3D::new(Vec3::from_array(min), Vec3::from_array(max));
+            let bounds = acacia_core::engine::aabb3d(Vec3::from_array(min), Vec3::from_array(max));
             (
                 ToolHandleValue::Bounds3D { min, max },
                 ActiveDragKind::Bounds3D(Bounds3DDrag::begin(bounds, face, cursor, camera)),
@@ -475,8 +476,8 @@ pub(super) fn evaluate_drag(
         ActiveDragKind::Bounds3D(drag) => {
             let bounds = drag.evaluate(cursor, camera, snap);
             Some(ToolHandleValue::Bounds3D {
-                min: bounds.min.to_array(),
-                max: bounds.max.to_array(),
+                min: bounds.min().to_array(),
+                max: bounds.max().to_array(),
             })
         }
         ActiveDragKind::Button2D { .. } | ActiveDragKind::Button3D { .. } => None,

@@ -1,11 +1,11 @@
 use acacia_audio_core::engine::Validate;
-use glam::Vec3;
+use acacia_core::Vector3;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AudioCone {
-    pub forward: Vec3,
+    pub forward: Vector3,
     /// Full cone angles in degrees.
     pub inner_angle: f32,
     pub outer_angle: f32,
@@ -15,7 +15,7 @@ pub struct AudioCone {
 impl Default for AudioCone {
     fn default() -> Self {
         Self {
-            forward: Vec3::Z,
+            forward: Vector3::UNIT_Z,
             inner_angle: 360.0,
             outer_angle: 360.0,
             outer_gain: 1.0,

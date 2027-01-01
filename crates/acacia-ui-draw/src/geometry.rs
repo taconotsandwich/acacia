@@ -70,7 +70,7 @@ pub(super) fn emit_node_geometry_with_opacity(
         cb_width,
         ..NodeGeometry::default()
     };
-    let outer_elliptical = constrained_elliptical_corner_radii(style, layout.width, layout.height);
+    let outer_elliptical = constrained_elliptical_corner_radii(style, layout.width(), layout.height());
     let corner_radii = scalar_corner_radii(outer_elliptical);
     let shadow_corner_radius = corner_radii[0];
 
@@ -80,17 +80,17 @@ pub(super) fn emit_node_geometry_with_opacity(
             continue;
         }
         let sc = shadow.color.resolve(style.color);
-        let shape_width = layout.width + 2.0 * shadow.spread_radius;
-        let shape_height = layout.height + 2.0 * shadow.spread_radius;
+        let shape_width = layout.width() + 2.0 * shadow.spread_radius;
+        let shape_height = layout.height() + 2.0 * shadow.spread_radius;
         if shape_width <= 0.0 || shape_height <= 0.0 {
             continue;
         }
         // Gaussian blur falls off cleanly by 3 * sigma = 1.5 * blur_radius.
         let expand = shadow.spread_radius + 1.5 * shadow.blur_radius.max(0.0);
-        let sx = layout.x + shadow.offset_x - expand;
-        let sy = layout.y + shadow.offset_y - expand;
-        let sw = layout.width + 2.0 * expand;
-        let sh = layout.height + 2.0 * expand;
+        let sx = layout.x() + shadow.offset_x - expand;
+        let sy = layout.y() + shadow.offset_y - expand;
+        let sw = layout.width() + 2.0 * expand;
+        let sh = layout.height() + 2.0 * expand;
         geo.shadows.push(UIShadowInstance {
             position: [sx, sy],
             size: [sw, sh],
@@ -108,12 +108,12 @@ pub(super) fn emit_node_geometry_with_opacity(
     // while layers resolve positioning/sizing against their own `background-origin`
     // and clip to their own `background-clip`, painting back-to-front.
     let background_clip = background_paint_box(style, layout, cb_width);
-    let background_paints = background_clip.rect.width > 0.0 && background_clip.rect.height > 0.0;
+    let background_paints = background_clip.rect.width() > 0.0 && background_clip.rect.height() > 0.0;
     let bg = style.background_color;
-    if bg.a > 0.0 && background_paints {
+    if bg.a() > 0.0 && background_paints {
         geo.rects.push(UIRectInstance::fill(
-            [background_clip.rect.x, background_clip.rect.y],
-            [background_clip.rect.width, background_clip.rect.height],
+            [background_clip.rect.x(), background_clip.rect.y()],
+            [background_clip.rect.width(), background_clip.rect.height()],
             srgb_rgba(bg, opacity),
             background_clip.corner_radii,
         ));
@@ -130,7 +130,7 @@ pub(super) fn emit_node_geometry_with_opacity(
         ReplacedImage::Asset(_) | ReplacedImage::None => None,
     };
     if let (true, Some(source)) = (
-        content_box.rect.width > 0.0 && content_box.rect.height > 0.0,
+        content_box.rect.width() > 0.0 && content_box.rect.height() > 0.0,
         replaced_source,
     ) {
         geo.images.push(UIImageInstance {
@@ -147,10 +147,10 @@ pub(super) fn emit_node_geometry_with_opacity(
     // Borders
     emit_borders_to_geo(
         style,
-        layout.x,
-        layout.y,
-        layout.width,
-        layout.height,
+        layout.x(),
+        layout.y(),
+        layout.width(),
+        layout.height(),
         cb_width,
         opacity,
         corner_radii,
@@ -160,14 +160,14 @@ pub(super) fn emit_node_geometry_with_opacity(
 
     // Border image (nine-slice). Painted over the background and supplants the
     // border-style border.
-    if !style.border_image.source.is_empty() && layout.width > 0.0 && layout.height > 0.0 {
+    if !style.border_image.source.is_empty() && layout.width() > 0.0 && layout.height() > 0.0 {
         let ns = build_nine_slice(
             &style.border_image,
             style,
-            layout.x,
-            layout.y,
-            layout.width,
-            layout.height,
+            layout.x(),
+            layout.y(),
+            layout.width(),
+            layout.height(),
             opacity,
         );
         geo.nine_slices.push(ns);
@@ -177,14 +177,14 @@ pub(super) fn emit_node_geometry_with_opacity(
 
     // Inset box shadows (rendered inside padding-box, after backgrounds & before borders).
     let pad_box = padding_paint_box(style, layout, cb_width);
-    if pad_box.rect.width > 0.0 && pad_box.rect.height > 0.0 {
+    if pad_box.rect.width() > 0.0 && pad_box.rect.height() > 0.0 {
         for shadow in style.box_shadow.iter().rev() {
             if !shadow.inset {
                 continue;
             }
             geo.shadows.push(UIShadowInstance {
-                position: [pad_box.rect.x, pad_box.rect.y],
-                size: [pad_box.rect.width, pad_box.rect.height],
+                position: [pad_box.rect.x(), pad_box.rect.y()],
+                size: [pad_box.rect.width(), pad_box.rect.height()],
                 color: srgb_rgba(shadow.color.resolve(style.color), opacity),
                 corner_radius: pad_box.corner_radii[0],
                 blur_radius: shadow.blur_radius,
@@ -216,12 +216,7 @@ fn shadow_extra_for_box(
     cb_width: f32,
     shadow: &acacia_ui_style::BoxShadow,
 ) -> acacia_ui_paint::UIShadowExtra {
-    let border_rect = acacia_core::Rect {
-        x: border_box[0],
-        y: border_box[1],
-        width: border_box[2],
-        height: border_box[3],
-    };
+    let border_rect = acacia_core::engine::rect(border_box[0], border_box[1], border_box[2], border_box[3]);
     let border_radii = constrained_corner_radii(style, border_box[2], border_box[3]);
     if !shadow.inset {
         let shape_w = (border_box[2] + 2.0 * shadow.spread_radius).max(0.0);
@@ -244,7 +239,12 @@ fn shadow_extra_for_box(
         }
     } else {
         let pad_box = padding_paint_box(style, &border_rect, cb_width);
-        let pad_rect = [pad_box.rect.x, pad_box.rect.y, pad_box.rect.width, pad_box.rect.height];
+        let pad_rect = [
+            pad_box.rect.x(),
+            pad_box.rect.y(),
+            pad_box.rect.width(),
+            pad_box.rect.height(),
+        ];
         shadow_extra_for_inset_pad(pad_rect, pad_box.corner_radii, shadow)
     }
 }
@@ -283,7 +283,7 @@ fn shadow_extras_for_replay(
     if shadows.is_empty() || style.box_shadow.is_empty() {
         return vec![None; shadows.len()];
     }
-    let border_box = [layout.x, layout.y, layout.width, layout.height];
+    let border_box = [layout.x(), layout.y(), layout.width(), layout.height()];
     let pad_box = padding_paint_box(style, layout, cb_width);
 
     let active_outset: Vec<&acacia_ui_style::BoxShadow> = style
@@ -291,10 +291,10 @@ fn shadow_extras_for_replay(
         .iter()
         .rev()
         .filter(|s| {
-            !s.inset && layout.width + 2.0 * s.spread_radius > 0.0 && layout.height + 2.0 * s.spread_radius > 0.0
+            !s.inset && layout.width() + 2.0 * s.spread_radius > 0.0 && layout.height() + 2.0 * s.spread_radius > 0.0
         })
         .collect();
-    let active_inset: Vec<&acacia_ui_style::BoxShadow> = if pad_box.rect.width > 0.0 && pad_box.rect.height > 0.0 {
+    let active_inset: Vec<&acacia_ui_style::BoxShadow> = if pad_box.rect.width() > 0.0 && pad_box.rect.height() > 0.0 {
         style.box_shadow.iter().rev().filter(|s| s.inset).collect()
     } else {
         Vec::new()
@@ -367,7 +367,7 @@ pub(super) fn append_shaped_text(
         UIImageSampler::Smooth
     };
     let text_offset_x = |line: &acacia_text::ShapedLine| match positioning {
-        TextPositioning::Flow => line_text_offset_x(style.text_align, layout.width, shaped_line_width(line)),
+        TextPositioning::Flow => line_text_offset_x(style.text_align, layout.width(), shaped_line_width(line)),
         TextPositioning::Positioned => 0.0,
     };
     // A blurred shadow is the drop shadow of the glyphs, drawn beneath them
@@ -389,9 +389,9 @@ pub(super) fn append_shaped_text(
         let shadow = srgb_rgba(shadow_color.resolve(color), opacity);
         for line in &shaped.lines {
             let origin = LineOrigin {
-                x: layout.x + text_offset_x(line) + x,
-                y: layout.y + y,
-                baseline: layout.y + line.y + y,
+                x: layout.x() + text_offset_x(line) + x,
+                y: layout.y() + y,
+                baseline: layout.y() + line.y + y,
                 sampler: text_sampler,
             };
             push_line_shadow(geo, style, line, origin, shadow);
@@ -407,9 +407,9 @@ pub(super) fn append_shaped_text(
             let shadow_first = geo.text.len();
             for line in &shaped.lines {
                 let origin = LineOrigin {
-                    x: layout.x + text_offset_x(line) + shadow.offset_x,
-                    y: layout.y + shadow.offset_y,
-                    baseline: layout.y + line.y + shadow.offset_y,
+                    x: layout.x() + text_offset_x(line) + shadow.offset_x,
+                    y: layout.y() + shadow.offset_y,
+                    baseline: layout.y() + line.y + shadow.offset_y,
                     sampler: text_sampler,
                 };
                 push_line_shadow(geo, style, line, origin, caster_color);
@@ -432,7 +432,7 @@ pub(super) fn append_shaped_text(
     let first_glyph = geo.text.len();
     for line in &shaped.lines {
         let text_offset_x = text_offset_x(line);
-        let baseline = layout.y + line.y;
+        let baseline = layout.y() + line.y;
         let rect_start = geo.rects.len();
         let over_start = geo.over_text_rects.len();
         append_decorations(geo, style, layout, line, &shaped.ranges, text_offset_x, opacity, color);
@@ -441,8 +441,8 @@ pub(super) fn append_shaped_text(
         geo.over_text_rect_baselines
             .extend((over_start..geo.over_text_rects.len()).map(|index| (index, baseline)));
         let origin = LineOrigin {
-            x: layout.x + text_offset_x,
-            y: layout.y,
+            x: layout.x() + text_offset_x,
+            y: layout.y(),
             baseline,
             sampler: text_sampler,
         };
@@ -484,10 +484,11 @@ fn all_foreground_glyphs_opaque(
                 Some(run) if glyph.source_start >= run.range.start && glyph.source_end <= run.range.end => run.color,
                 _ => style.text_fill_color.resolve(ink.of(glyph)),
             };
-            if fill.a < 1.0 - f32::EPSILON {
+            if fill.a() < 1.0 - f32::EPSILON {
                 return false;
             }
-            if style.text_stroke_width > 0.0 && style.text_stroke_color.resolve(ink.of(glyph)).a < 1.0 - f32::EPSILON {
+            if style.text_stroke_width > 0.0 && style.text_stroke_color.resolve(ink.of(glyph)).a() < 1.0 - f32::EPSILON
+            {
                 return false;
             }
         }
@@ -519,13 +520,13 @@ fn append_decorations(
         color: srgb_rgba(style.text_decoration_color.resolve(color), opacity),
     };
     for run in &line.decorations {
-        let x = layout.x + text_offset_x + run.x;
+        let x = layout.x() + text_offset_x + run.x;
         if !own.lines.is_none() {
-            own.push(geo, run, x, layout.y);
+            own.push(geo, run, x, layout.y());
         }
         if let Some(rules) = range_class(ranges, run.metadata).and_then(|class| Rules::of_range(class, color, opacity))
         {
-            rules.push(geo, run, x, layout.y);
+            rules.push(geo, run, x, layout.y());
         }
     }
 }
@@ -600,16 +601,16 @@ fn rounded_clip_for(
     transform: acacia_ui_style::Transform,
 ) -> acacia_ui_paint::ClipShape {
     transform_clip_shape(
-        acacia_ui_paint::ClipShape::rounded_rect([rect.x, rect.y, rect.width, rect.height], radii),
+        acacia_ui_paint::ClipShape::rounded_rect([rect.x(), rect.y(), rect.width(), rect.height()], radii),
         transform,
     )
 }
 
 fn approx_box(pos: [f32; 2], size: [f32; 2], rect: &acacia_core::Rect) -> bool {
-    (pos[0] - rect.x).abs() < 0.01
-        && (pos[1] - rect.y).abs() < 0.01
-        && (size[0] - rect.width).abs() < 0.01
-        && (size[1] - rect.height).abs() < 0.01
+    (pos[0] - rect.x()).abs() < 0.01
+        && (pos[1] - rect.y()).abs() < 0.01
+        && (size[0] - rect.width()).abs() < 0.01
+        && (size[1] - rect.height()).abs() < 0.01
 }
 
 fn replay_background_gradient(
@@ -666,16 +667,17 @@ pub(super) fn replay_box_surfaces_with_style(
     opacity: f32,
 ) {
     let apply = (opacity - 1.0).abs() > f32::EPSILON;
-    let cb_width = style_box.map_or(
-        0.0,
-        |(_, layout, _)| {
-            if geo.cb_width > 0.0 { geo.cb_width } else { layout.width }
-        },
-    );
+    let cb_width = style_box.map_or(0.0, |(_, layout, _)| {
+        if geo.cb_width > 0.0 {
+            geo.cb_width
+        } else {
+            layout.width()
+        }
+    });
     let shadow_extras =
         style_box.map(|(style, layout, _)| shadow_extras_for_replay(style, layout, cb_width, &geo.shadows));
     let style_boxes = style_box.map(|(style, layout, transform)| {
-        let outer_radii = constrained_elliptical_corner_radii(style, layout.width, layout.height);
+        let outer_radii = constrained_elliptical_corner_radii(style, layout.width(), layout.height());
         let bg_clip = background_paint_box(style, layout, cb_width);
         let pad_box = padding_paint_box(style, layout, cb_width);
         let content_box = content_paint_box(style, layout, cb_width);

@@ -6,7 +6,7 @@ use acacia_ui_paint::{UIBorderStyle, UIRectBorder};
 use acacia_ui_style::{BorderStyle, Corners, Sides};
 
 fn opaque(r: f32, g: f32, b: f32) -> Color {
-    Color { r, g, b, a: 1.0 }
+    Color::new(r, g, b, 1.0)
 }
 
 fn px(v: f32) -> LengthPercentage {
@@ -111,7 +111,7 @@ fn uniform_colour_rounded_border_is_one_ring_with_per_side_widths() {
 fn rounded_ring_zeroes_transparent_side_widths() {
     let color = opaque(0.2, 0.4, 0.6);
     let mut transparent = color;
-    transparent.a = 0.0;
+    transparent = acacia_core::engine::color(transparent.r(), transparent.g(), transparent.b(), 0.0);
     let style = ComputedStyle {
         border_width: Sides::all(px(4.0)),
         border_style: Sides::all(BorderStyle::Solid),
@@ -310,12 +310,7 @@ fn zero_width_and_transparent_border_emit_nothing() {
     let transparent = ComputedStyle {
         border_width: Sides::all(px(2.0)),
         border_style: Sides::all(BorderStyle::Solid),
-        border_color: Sides::all(Color {
-            r: 0.0,
-            g: 0.0,
-            b: 0.0,
-            a: 0.0,
-        }),
+        border_color: Sides::all(Color::new(0.0, 0.0, 0.0, 0.0)),
         ..Default::default()
     };
     emit_borders_to_geo(

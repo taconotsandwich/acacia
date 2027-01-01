@@ -70,7 +70,7 @@ pub fn prepare(world: &World, state: &mut MountedUIInstance) {
         };
         state.generated.bracket(view.element, &mut children);
         state.layout_tree.set_children(parent, &children);
-        let parent_width = state.layout_tree.layout(parent).width;
+        let parent_width = state.layout_tree.layout(parent).width();
         let row_updates: Vec<_> = {
             let world_views = UIWorldViews::new(world);
             let tree = world_views.tree(state);
@@ -133,7 +133,7 @@ pub fn settle(world: &mut World, state: &mut MountedUIInstance) -> bool {
                         .zip(&projection.rows.indices)
                         .filter_map(|((_, item), &logical)| {
                             let id = world.get::<UILayoutState>(item.root)?.taffy_node?;
-                            Some((logical, state.layout_tree.layout(id).height))
+                            Some((logical, state.layout_tree.layout(id).height()))
                         })
                         .collect()
                 })

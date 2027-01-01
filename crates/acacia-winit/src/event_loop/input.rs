@@ -1,3 +1,4 @@
+use acacia_core::Vector2;
 use std::borrow::Cow;
 use std::sync::{Arc, Mutex};
 
@@ -555,11 +556,17 @@ pub(super) fn emit_touch_control_events(
     mut emit: impl FnMut(&'static str, InputValue),
 ) {
     if kind != TouchKind::Canceled {
-        emit(TOUCH_POSITION_PATHS[slot], InputValue::Vector2(position));
+        emit(
+            TOUCH_POSITION_PATHS[slot],
+            InputValue::Vector2(Vector2::from_array(position)),
+        );
         if matches!(kind, TouchKind::Moved | TouchKind::Ended) {
             emit(
                 TOUCH_DELTA_PATHS[slot],
-                InputValue::Vector2([position[0] - previous_position[0], position[1] - previous_position[1]]),
+                InputValue::Vector2(Vector2::new(
+                    position[0] - previous_position[0],
+                    position[1] - previous_position[1],
+                )),
             );
         }
         if let Some(pressure) = pressure {

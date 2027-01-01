@@ -6,8 +6,7 @@
 //! white, the untinted tile, so a palette's first color must be white, and
 //! every index past the palette's end draws white too.
 
-use acacia_core::Color;
-use glam::IVec2;
+use acacia_core::{Color, Vector2Int};
 
 use super::Tilemap2D;
 
@@ -29,20 +28,8 @@ pub enum TilemapTintError {
 }
 
 impl TilemapTintError {
-    /// Refuse a color with a channel that is not finite or outside `0..=1`.
-    pub(crate) fn check_color(color: Color) -> Result<(), Self> {
-        if [color.r, color.g, color.b, color.a]
-            .iter()
-            .all(|channel| (0.0..=1.0).contains(channel))
-        {
-            Ok(())
-        } else {
-            Err(Self::ColorOutOfRange(color))
-        }
-    }
-
-    /// Refuse a palette of more than 256 colors, one that does not start
-    /// with white, or one holding a color [`Self::check_color`] refuses.
+    /// Refuse a palette of more than 256 colors or one that does not start
+    /// with white.
     pub(crate) fn check_palette(palette: &[Color]) -> Result<(), Self> {
         if palette.len() > TINT_PALETTE_CAPACITY {
             return Err(Self::TooManyColors(palette.len()));
@@ -52,21 +39,21 @@ impl TilemapTintError {
         {
             return Err(Self::FirstColorNotWhite(first));
         }
-        palette.iter().try_for_each(|&color| Self::check_color(color))
+        Ok(())
     }
 }
 
 impl Tilemap2D {
     /// The tint palette index of the tile at `cell`; 0 for an empty cell or
     /// one outside the bounds.
-    pub fn get_tint(&self, cell: IVec2) -> u8 {
+    pub fn get_tint(&self, cell: Vector2Int) -> u8 {
         self.get_tile(cell).tint()
     }
 
     /// Draw the tile at `cell` with tint palette index `tint`. An empty cell
     /// holds no tile to tint, so it is left unchanged. Only the cell's row
     /// redraws: the tint changes neither colliders nor navigation.
-    pub fn set_tint(&mut self, cell: IVec2, tint: u8) {
+    pub fn set_tint(&mut self, cell: Vector2Int, tint: u8) {
         let tile = self.get_tile(cell);
         if tile.is_empty() || tile.tint() == tint {
             return;
@@ -79,7 +66,9 @@ impl Tilemap2D {
         self.bump_revision();
         #[cfg(feature = "render")]
         {
-            let local = (cell - self.cell_bounds().min()).as_uvec2();
+            use acacia_core::engine::ToGlam;
+
+            let local = (cell.to_glam() - self.cell_bounds().min().to_glam()).as_uvec2();
             self.render_rows.mark(local.y, self.revision);
         }
     }
@@ -91,8 +80,7 @@ impl Tilemap2D {
     }
 
     /// Replace the tint palette. Fails, leaving it unchanged, for more than
-    /// 256 colors, a first color other than white, or a color with a channel
-    /// that is not finite or outside `0..=1`.
+    /// 256 colors or a first color other than white.
     pub fn set_tint_palette(&mut self, palette: &[Color]) -> Result<(), TilemapTintError> {
         TilemapTintError::check_palette(palette)?;
         if self.tint_palette != palette {
@@ -108,10 +96,8 @@ impl Tilemap2D {
         self.color
     }
 
-    /// Set the layer color. Fails, leaving it unchanged, for a channel that
-    /// is not finite or outside `0..=1`.
+    /// Set the layer color.
     pub fn set_color(&mut self, color: Color) -> Result<(), TilemapTintError> {
-        TilemapTintError::check_color(color)?;
         if self.color != color {
             self.color = color;
             self.bump_revision();

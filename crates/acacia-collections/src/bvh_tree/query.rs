@@ -45,8 +45,8 @@ pub(super) fn overlapping<'a, S: BvhSpace, T>(
 }
 
 /// Every element whose `entry` distance is at most `max_distance`, by
-/// ascending distance. Empty when `direction` is zero or `max_distance` is
-/// not positive.
+/// ascending distance. `direction` has length 1. Empty when `max_distance`
+/// is not positive.
 pub(super) fn ray_hits<'a, S: BvhSpace, T>(
     store: &'a BvhStore<S, T>,
     origin: S::Point,
@@ -55,7 +55,7 @@ pub(super) fn ray_hits<'a, S: BvhSpace, T>(
     entry: impl Fn(&S::Bounds) -> Option<f32>,
 ) -> Vec<RayHit<'a, T>> {
     let mut hits = Vec::new();
-    if !casts(store, direction, max_distance) {
+    if !casts(store, max_distance) {
         return hits;
     }
     S::for_each_on_ray(&store.bvh, origin, direction, max_distance, |leaf| {
@@ -74,7 +74,7 @@ pub(super) fn ray_hits<'a, S: BvhSpace, T>(
 }
 
 /// The element with the lowest `entry` distance within `max_distance`,
-/// through parry's best-first ray cast. `None` when `direction` is zero or
+/// through parry's best-first ray cast. `direction` has length 1. `None` when
 /// `max_distance` is not positive.
 pub(super) fn first_ray_hit<'a, S: BvhSpace, T>(
     store: &'a BvhStore<S, T>,
@@ -83,7 +83,7 @@ pub(super) fn first_ray_hit<'a, S: BvhSpace, T>(
     max_distance: f32,
     entry: impl Fn(&S::Bounds) -> Option<f32>,
 ) -> Option<RayHit<'a, T>> {
-    if !casts(store, direction, max_distance) {
+    if !casts(store, max_distance) {
         return None;
     }
     let (leaf, distance) = S::first_on_ray(&store.bvh, origin, direction, max_distance, |leaf| {
@@ -112,11 +112,10 @@ pub(super) fn nearest<S: BvhSpace, T>(
     Some((value, position, S::distance_sq(position, point)))
 }
 
-/// Whether a ray can hit anything: the store holds an element, `direction`
-/// is not zero and `max_distance` is positive.
-fn casts<S: BvhSpace, T>(store: &BvhStore<S, T>, direction: S::Point, max_distance: f32) -> bool {
-    let zero = S::point(|_| 0.0);
-    !store.is_empty() && S::distance_sq(direction, zero) != 0.0 && max_distance > 0.0
+/// Whether a ray can hit anything: the store holds an element and
+/// `max_distance` is positive.
+fn casts<S: BvhSpace, T>(store: &BvhStore<S, T>, max_distance: f32) -> bool {
+    !store.is_empty() && max_distance > 0.0
 }
 
 #[cfg(test)]

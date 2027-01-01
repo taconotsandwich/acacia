@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector2;
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_net::replication::entity::InboundEntityLeaseState;
 use acacia_node::{NodeDimension, NodeMarker, initialize_node};
@@ -15,7 +16,7 @@ fn replicated_nodes_hydrate_new_and_reserved_entities_before_scripts() {
                 .world
                 .get_component_mut::<Transform2D>(entity)
                 .unwrap()
-                .set_local_position(glam::Vec2::new(12.0, -8.0));
+                .set_local_position(Vector2::new(12.0, -8.0));
             source.world.propagate_transforms_2d();
             let bridge = bridge();
             emit(&mut ServerReplication::new(), &mut source, &bridge);
@@ -27,7 +28,7 @@ fn replicated_nodes_hydrate_new_and_reserved_entities_before_scripts() {
                 acacia_node::register_node_runtime_components(&mut target.world);
                 target.world.add_component(
                     entity,
-                    Transform2D::identity().with_local_position(glam::Vec2::new(3.0, 7.0)),
+                    Transform2D::identity().with_local_position(Vector2::new(3.0, 7.0)),
                 );
                 target
                     .world
@@ -49,7 +50,7 @@ fn replicated_nodes_hydrate_new_and_reserved_entities_before_scripts() {
                         .get_component::<Transform2D>(replica)
                         .unwrap()
                         .local_position(),
-                    glam::Vec2::new(12.0, -8.0)
+                    Vector2::new(12.0, -8.0)
                 );
             }
             assert_eq!(target.world.alive_count(), 1);

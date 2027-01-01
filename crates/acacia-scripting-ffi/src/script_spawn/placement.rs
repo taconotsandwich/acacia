@@ -116,6 +116,7 @@ pub(super) fn root_placement(
         NodeDimension::General => Ok(None),
         #[cfg(feature = "dimension-2d")]
         NodeDimension::D2 => {
+            use acacia_core::engine::ToGlam;
             use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
             let pose = match placement {
                 Some(NodeRootPlacement::D2(pose)) => pose,
@@ -125,7 +126,7 @@ pub(super) fn root_placement(
             let parent_pose = world
                 .get_component::<WorldTransform2D>(parent)
                 .ok_or_else(|| failure(StatusCode::ComponentNotFound, "spawn parent has no 2D world pose"))?;
-            let affine = parent_pose.affine();
+            let affine = parent_pose.to_matrix().to_glam();
             if !affine.is_finite() || affine.matrix2.determinant() == 0.0 {
                 return Err(failure(
                     StatusCode::InvalidArgument,
@@ -140,6 +141,7 @@ pub(super) fn root_placement(
         }
         #[cfg(feature = "dimension-3d")]
         NodeDimension::D3 => {
+            use acacia_core::engine::{ToGlam, ToScript};
             use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
             let pose = match placement {
                 Some(NodeRootPlacement::D3(pose)) => pose,
@@ -150,9 +152,9 @@ pub(super) fn root_placement(
                 .get_component::<WorldTransform3D>(parent)
                 .ok_or_else(|| failure(StatusCode::ComponentNotFound, "spawn parent has no 3D world pose"))?;
             let affine = glam::Affine3A::from_scale_rotation_translation(
-                parent_pose.scale(),
-                parent_pose.rotation(),
-                parent_pose.position(),
+                parent_pose.scale().to_glam(),
+                parent_pose.rotation().to_glam(),
+                parent_pose.position().to_glam(),
             );
             if !affine.is_finite() || affine.matrix3.determinant() == 0.0 {
                 return Err(failure(
@@ -161,17 +163,17 @@ pub(super) fn root_placement(
                 ));
             }
             let desired = glam::Affine3A::from_scale_rotation_translation(
-                pose.local_scale(),
-                pose.local_rotation(),
-                pose.local_position(),
+                pose.local_scale().to_glam(),
+                pose.local_rotation().to_glam(),
+                pose.local_position().to_glam(),
             );
             let (scale, rotation, position) = (affine.inverse() * desired).to_scale_rotation_translation();
             let local = acacia_node::load::validate_root_transform_override(
                 root.id,
                 Transform3D::identity()
-                    .with_local_position(position)
-                    .with_local_rotation(rotation)
-                    .with_local_scale(scale),
+                    .with_local_position(position.to_script())
+                    .with_local_rotation(rotation.to_script())
+                    .with_local_scale(scale.to_script()),
             )
             .map_err(|e| failure(StatusCode::InvalidArgument, &e.to_string()))?;
             Ok(Some(NodeRootPlacement::D3(local)))

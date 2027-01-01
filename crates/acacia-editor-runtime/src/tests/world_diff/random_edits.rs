@@ -3,6 +3,7 @@
 
 use acacia_api_desc::FieldType;
 use acacia_binary::{Table, Value};
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::tags::Name;
 use acacia_ecs::{Children, Parent, World};
@@ -210,8 +211,8 @@ impl Compared {
             }
             15 => {
                 if let Some(mut transform) = world.get_component_mut::<Transform3D>(node) {
-                    let position = transform.local_position() + glam::Vec3::X;
-                    transform.set_local_position(position);
+                    let position = transform.local_position().to_glam() + glam::Vec3::X;
+                    transform.set_local_position(position.to_script());
                 }
                 "move"
             }

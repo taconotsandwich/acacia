@@ -1,11 +1,11 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Vector2Int};
 use acacia_loader::Handle;
 
 use super::*;
 
 fn rect(x: i32, y: i32, w: i32, h: i32) -> RectInt {
-    RectInt::new(IVec2::new(x, y), IVec2::new(w, h))
+    RectInt::new(Vector2Int::new(x, y), Vector2Int::new(w, h))
 }
 
 fn tilemap(bounds: RectInt) -> Tilemap2D {
@@ -29,9 +29,9 @@ fn tile_writes_mark_their_local_rows() {
     let mut map = tilemap(rect(-2, 10, 8, 8));
     let observed = map.content_revision();
 
-    map.set_tile(IVec2::new(-2, 15), TileCell2D::new(1)).unwrap();
-    map.set_tile(IVec2::new(5, 10), TileCell2D::new(1)).unwrap();
-    map.set_tile(IVec2::new(0, 15), TileCell2D::new(2)).unwrap();
+    map.set_tile(Vector2Int::new(-2, 15), TileCell2D::new(1)).unwrap();
+    map.set_tile(Vector2Int::new(5, 10), TileCell2D::new(1)).unwrap();
+    map.set_tile(Vector2Int::new(0, 15), TileCell2D::new(2)).unwrap();
 
     assert_eq!(map.render_rows_since(observed), DirtyInvalidation::Keys(vec![0, 5]));
 }
@@ -41,7 +41,7 @@ fn unchanged_tile_write_marks_no_row() {
     let mut map = tilemap(rect(0, 0, 4, 4));
     let observed = map.content_revision();
 
-    map.set_tile(IVec2::new(1, 1), TileCell2D::EMPTY).unwrap();
+    map.set_tile(Vector2Int::new(1, 1), TileCell2D::EMPTY).unwrap();
 
     assert_eq!(map.render_rows_since(observed), DirtyInvalidation::None);
 }
@@ -64,7 +64,7 @@ fn bounds_and_bulk_changes_mark_every_row() {
     let mut map = tilemap(rect(0, 0, 2, 2));
 
     let before_grow = map.content_revision();
-    map.set_tile(IVec2::new(-1, 0), TileCell2D::new(1)).unwrap();
+    map.set_tile(Vector2Int::new(-1, 0), TileCell2D::new(1)).unwrap();
     assert_eq!(map.render_rows_since(before_grow), DirtyInvalidation::All);
 
     let before_resize = map.content_revision();
@@ -89,8 +89,8 @@ fn edits_keep_the_row_history_and_clones_start_their_own() {
     let mut map = tilemap(rect(0, 0, 2, 2));
     let history = map.render_history();
 
-    map.set_tile(IVec2::new(1, 1), TileCell2D::new(1)).unwrap();
-    map.set_tile(IVec2::new(4, 4), TileCell2D::new(2)).unwrap();
+    map.set_tile(Vector2Int::new(1, 1), TileCell2D::new(1)).unwrap();
+    map.set_tile(Vector2Int::new(4, 4), TileCell2D::new(2)).unwrap();
     map.set_projection(TilemapProjection::Isometric);
     assert_eq!(map.render_history(), history);
 

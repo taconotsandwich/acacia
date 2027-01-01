@@ -1,8 +1,7 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::system::function_system::{IntoSystem, System};
 use acacia_ecs::{Transform2D, World, WorldTransform2D};
-use glam::Vec2;
 
 use super::cache_parent_transforms_2d;
 use crate::components::Rigidbody2D;
@@ -10,7 +9,7 @@ use crate::resources::PhysicsParentTransformCache2D;
 
 fn placed(world: &mut World, x: f32) -> Entity {
     let entity = world.spawn();
-    let transform = Transform2D::identity().with_local_position(Vec2::new(x, 0.0));
+    let transform = Transform2D::identity().with_local_position(Vector2::new(x, 0.0));
     world.add_component(entity, transform.to_world());
     entity
 }

@@ -1,6 +1,6 @@
 use super::*;
 use acacia_binary::{Table, Value};
-use acacia_core::Aabb3D;
+use acacia_core::{Aabb3D, Vector3};
 use glam::Vec3;
 
 #[test]
@@ -110,7 +110,7 @@ fn frame_bounds_replies_carry_a_box_or_none() {
     assert_eq!(
         reply(r#"{"min":[0.5,2.5,-5],"max":[1.5,2.5,-1]}"#).unwrap(),
         ComponentEditorOutcome {
-            frame_bounds: Some(Aabb3D::new(Vec3::new(0.5, 2.5, -5.0), Vec3::new(1.5, 2.5, -1.0),)),
+            frame_bounds: Some(Aabb3D::new(Vector3::new(0.5, 2.5, -5.0), Vector3::new(1.5, 2.5, -1.0),)),
             ..ComponentEditorOutcome::default()
         }
     );

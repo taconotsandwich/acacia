@@ -1,9 +1,10 @@
 //! The loaded 2D navmeshes, one per agent type, and the queries over them.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use acacia_core::{JobHandle, WorkerPool};
+use acacia_core::{JobHandle, Vector2, WorkerPool};
 use acacia_ecs::{Resource, World};
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::NavAreaId;
@@ -290,41 +291,50 @@ impl NavigationWorld2D {
 
     /// [`NavMeshQuery2D::find_path`] for `agent_type_id`; empty when no
     /// navmesh is loaded for it.
-    pub fn find_path(&self, start: Vec2, goal: Vec2, agent_type_id: NavAgentTypeId) -> NavPath2D {
-        self.query(agent_type_id)
-            .map_or_else(NavPath2D::empty, |query| query.find_path(start, goal))
+    pub fn find_path(&self, start: Vector2, goal: Vector2, agent_type_id: NavAgentTypeId) -> NavPath2D {
+        self.query(agent_type_id).map_or_else(NavPath2D::empty, |query| {
+            query.find_path(start.to_glam(), goal.to_glam())
+        })
     }
 
     /// [`Self::find_path`] on a worker thread. The handle resolves at once
     /// to an empty path when no navmesh is loaded for `agent_type_id`, and to
     /// the path found here when no worker thread can start.
-    pub fn find_path_async(&self, start: Vec2, goal: Vec2, agent_type_id: NavAgentTypeId) -> PathHandle2D {
+    pub fn find_path_async(&self, start: Vector2, goal: Vector2, agent_type_id: NavAgentTypeId) -> PathHandle2D {
         let Some(query) = self.query(agent_type_id) else {
             return PathHandle2D::ready_empty();
         };
         let worker_query = query.clone();
-        match self.path_workers.spawn(move || worker_query.find_path(start, goal)) {
+        match self
+            .path_workers
+            .spawn(move || worker_query.find_path(start.to_glam(), goal.to_glam()))
+        {
             Some(job) => PathHandle2D {
                 state: PathState::Pending(job),
             },
-            None => PathHandle2D::ready(query.find_path(start, goal)),
+            None => PathHandle2D::ready(query.find_path(start.to_glam(), goal.to_glam())),
         }
     }
 
     /// [`NavMeshQuery2D::sample_position`] for `agent_type_id`.
-    pub fn sample_position(&self, pos: Vec2, max_distance: f32, agent_type_id: NavAgentTypeId) -> Option<NavMeshHit2D> {
-        self.query(agent_type_id)?.sample_position(pos, max_distance)
+    pub fn sample_position(
+        &self,
+        pos: Vector2,
+        max_distance: f32,
+        agent_type_id: NavAgentTypeId,
+    ) -> Option<NavMeshHit2D> {
+        self.query(agent_type_id)?.sample_position(pos.to_glam(), max_distance)
     }
 
     /// Trace a segment from `start` to `end` over the navmesh of
     /// `agent_type_id`. Returns where the segment leaves the navmesh, or
     /// `None` when it stays on the navmesh up to `end` or no navmesh is
     /// loaded. The hit names no polygon: its `polygon_index` is `u32::MAX`.
-    pub fn raycast(&self, start: Vec2, end: Vec2, agent_type_id: NavAgentTypeId) -> Option<NavMeshHit2D> {
-        let result = self.query(agent_type_id)?.raycast(start, end);
+    pub fn raycast(&self, start: Vector2, end: Vector2, agent_type_id: NavAgentTypeId) -> Option<NavMeshHit2D> {
+        let result = self.query(agent_type_id)?.raycast(start.to_glam(), end.to_glam());
         (!result.hit).then(|| NavMeshHit2D {
-            position: result.position,
-            normal: result.normal,
+            position: result.position.to_script(),
+            normal: result.normal.to_script(),
             distance: result.distance,
             polygon_index: u32::MAX,
             area: NavAreaId::default(),
@@ -333,9 +343,9 @@ impl NavigationWorld2D {
 
     /// [`NavMeshQuery2D::is_reachable`] for `agent_type_id`; `false` when no
     /// navmesh is loaded for it.
-    pub fn is_reachable(&self, start: Vec2, goal: Vec2, agent_type_id: NavAgentTypeId) -> bool {
+    pub fn is_reachable(&self, start: Vector2, goal: Vector2, agent_type_id: NavAgentTypeId) -> bool {
         self.query(agent_type_id)
-            .is_some_and(|query| query.is_reachable(start, goal))
+            .is_some_and(|query| query.is_reachable(start.to_glam(), goal.to_glam()))
     }
 
     fn bump_generation(&mut self, agent_type_id: NavAgentTypeId) {

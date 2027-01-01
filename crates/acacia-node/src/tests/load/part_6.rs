@@ -28,7 +28,7 @@ scale = [1.0, 1.0, 1.0]
     let transform = world.get_component::<Transform3D>(entity).unwrap();
 
     assert!((transform.local_rotation().length() - 1.0).abs() < 1e-6);
-    assert!(transform.local_rotation().abs_diff_eq(Quat::IDENTITY, 1e-6));
+    assert!(transform.local_rotation().to_glam().abs_diff_eq(Quat::IDENTITY, 1e-6));
 }
 
 #[cfg(feature = "dimension-3d")]
@@ -61,7 +61,7 @@ scale = [1.0, 1.0, 1.0]
         &registry,
         toml_str,
         Some(NodeRootPlacement::D3(
-            Transform3D::identity().with_local_position(Vec3::new(f32::INFINITY, 0.0, 0.0)),
+            Transform3D::identity().with_local_position(Vector3::new(f32::INFINITY, 0.0, 0.0)),
         )),
     );
 
@@ -371,8 +371,11 @@ Ranges = []
     // rather than collapsing to "unauthored".
     let fields = acacia_script_fields::AuthoredScriptFields::parse(&pending.scripts["EnemyAI"]).unwrap();
     assert_eq!(
-        fields.read_list::<glam::Vec3>("Waypoints"),
-        Ok(Some(vec![glam::Vec3::X, glam::Vec3::X * 2.0,]))
+        fields.read_list::<acacia_core::Vector3>("Waypoints"),
+        Ok(Some(vec![
+            acacia_core::Vector3::UNIT_X,
+            acacia_core::Vector3::UNIT_X * 2.0,
+        ]))
     );
     assert_eq!(
         fields.read_list::<String>("Tags"),

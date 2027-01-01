@@ -220,7 +220,7 @@ fn ambient_descriptor_round_trips() {
     world.add_component(
         entity,
         AmbientLight {
-            color: Vec3::new(0.1, 0.2, 0.3),
+            color: Vector3::new(0.1, 0.2, 0.3),
             intensity: 0.4,
             target_sort_layers: vec![SortLayer::new(1), SortLayer::new(4)],
         },
@@ -234,7 +234,7 @@ fn ambient_descriptor_round_trips() {
     (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
 
     let light = world.get_component::<AmbientLight>(loaded).unwrap();
-    assert_eq!(light.color, Vec3::new(0.1, 0.2, 0.3));
+    assert_eq!(light.color, Vector3::new(0.1, 0.2, 0.3));
     assert_eq!(light.intensity, 0.4);
     assert_eq!(light.target_sort_layers, vec![SortLayer::new(1), SortLayer::new(4)]);
 }
@@ -250,9 +250,9 @@ fn directional_descriptor_round_trips() {
     world.add_component(
         entity,
         DirectionalLight2D {
-            color: Vec3::new(0.8, 0.9, 1.0),
+            color: Vector3::new(0.8, 0.9, 1.0),
             intensity: 0.5,
-            direction: Vec2::new(1.0, 0.0),
+            direction: Vector2::new(1.0, 0.0),
             target_sort_layers: vec![SortLayer::new(2)],
         },
     );
@@ -265,9 +265,9 @@ fn directional_descriptor_round_trips() {
     (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
 
     let light = world.get_component::<DirectionalLight2D>(loaded).unwrap();
-    assert_eq!(light.color, Vec3::new(0.8, 0.9, 1.0));
+    assert_eq!(light.color, Vector3::new(0.8, 0.9, 1.0));
     assert_eq!(light.intensity, 0.5);
-    assert_eq!(light.direction, Vec2::new(1.0, 0.0));
+    assert_eq!(light.direction, Vector2::new(1.0, 0.0));
     assert_eq!(light.target_sort_layers, vec![SortLayer::new(2)]);
 }
 
@@ -282,7 +282,7 @@ fn point_descriptor_round_trips() {
     world.add_component(
         entity,
         PointLight2D {
-            color: Vec3::new(1.0, 0.5, 0.25),
+            color: Vector3::new(1.0, 0.5, 0.25),
             intensity: 2.0,
             radius: 10.0,
             falloff: 2.0,
@@ -304,7 +304,7 @@ fn point_descriptor_round_trips() {
     (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
 
     let light = world.get_component::<PointLight2D>(loaded).unwrap();
-    assert_eq!(light.color, Vec3::new(1.0, 0.5, 0.25));
+    assert_eq!(light.color, Vector3::new(1.0, 0.5, 0.25));
     assert_eq!(light.intensity, 2.0);
     assert_eq!(light.radius, 10.0);
     assert_eq!(light.falloff, 2.0);
@@ -381,8 +381,8 @@ fn absent_group_keys_decode_to_their_own_defaults() {
     (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(Table::new())).unwrap();
 
     let light = world.get_component::<DirectionalLight2D>(entity).unwrap();
-    assert_eq!(light.color, Vec3::ONE);
-    assert_eq!(light.direction, Vec2::NEG_Y);
+    assert_eq!(light.color, Vector3::ONE);
+    assert_eq!(light.direction, -Vector2::UNIT_Y);
 }
 
 #[test]
@@ -434,7 +434,7 @@ fn spot_descriptor_round_trips_and_carries_angle_tooltips() {
     world.add_component(
         entity,
         SpotLight2D {
-            color: Vec3::new(0.25, 0.5, 1.0),
+            color: Vector3::new(0.25, 0.5, 1.0),
             intensity: 2.5,
             radius: 12.0,
             falloff: 1.5,
@@ -458,7 +458,7 @@ fn spot_descriptor_round_trips_and_carries_angle_tooltips() {
     (reg.deserialize_fn)(&mut world, loaded, &value).unwrap();
 
     let light = world.get_component::<SpotLight2D>(loaded).unwrap();
-    assert_eq!(light.color, Vec3::new(0.25, 0.5, 1.0));
+    assert_eq!(light.color, Vector3::new(0.25, 0.5, 1.0));
     assert_eq!(light.intensity, 2.5);
     assert_eq!(light.radius, 12.0);
     assert_eq!(light.falloff, 1.5);

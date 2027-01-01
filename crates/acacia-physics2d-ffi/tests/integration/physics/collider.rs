@@ -1,7 +1,7 @@
 //! `Collider2D` properties and shapes through the collider exports, in both
 //! the immediate and the deferred path.
 
-use acacia_core::{CombineMode, Entity};
+use acacia_core::{CombineMode, Entity, Vector2};
 use acacia_ecs::{CollisionFilter, World};
 use acacia_ffi_abi::Out;
 use acacia_physics2d::{Collider2D, ColliderShape2D};
@@ -16,7 +16,6 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands, take_commands,
 };
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use glam::Vec2;
 
 use super::{reset_dispatch_state, setup_world};
 
@@ -29,7 +28,7 @@ pub(super) fn shape(kind: FfiColliderShapeKind2D) -> FfiColliderShape2D {
         pad2: 0,
         radius: 0.0,
         half_height: 0.0,
-        half_extents: Vec2::ZERO,
+        half_extents: Vector2::ZERO,
     }
 }
 
@@ -64,7 +63,7 @@ pub(super) fn live_shape(world: &World, entity: FfiEntity) -> ColliderShape2D {
     live_collider(world, entity).shape().clone()
 }
 
-pub(super) fn set_shape(entity: FfiEntity, shape: &FfiColliderShape2D, points: &[Vec2]) -> StatusCode {
+pub(super) fn set_shape(entity: FfiEntity, shape: &FfiColliderShape2D, points: &[Vector2]) -> StatusCode {
     let count = i32::try_from(points.len()).expect("the points fit an i32 count");
     // SAFETY: `points` holds `count` values.
     unsafe { acacia_collider2d_set_shape(entity, Some(shape), points.as_ptr(), count) }
@@ -82,9 +81,9 @@ pub(super) fn get_shape(entity: FfiEntity) -> Result<(FfiColliderShape2D, i32), 
 }
 
 /// The entity's shape points, read with the count `get_shape` reports.
-pub(super) fn get_points(entity: FfiEntity) -> Result<Vec<Vec2>, StatusCode> {
+pub(super) fn get_points(entity: FfiEntity) -> Result<Vec<Vector2>, StatusCode> {
     let (_, count) = get_shape(entity)?;
-    let mut out = vec![Vec2::NAN; usize::try_from(count).expect("a point count is not negative")];
+    let mut out = vec![Vector2::splat(f32::NAN); usize::try_from(count).expect("a point count is not negative")];
     // SAFETY: `out` holds `count` writable slots.
     match unsafe { acacia_collider2d_get_shape_points(entity, out.as_mut_ptr(), count) } {
         StatusCode::Ok => Ok(out),
@@ -96,7 +95,7 @@ fn props() -> FfiColliderProps2D {
     FfiColliderProps2D {
         collision_membership: 0x8000_0002,
         collision_mask: 0x8000_0004,
-        offset: Vec2::new(1.0, -2.0),
+        offset: Vector2::new(1.0, -2.0),
         friction: 0.3,
         restitution: 0.8,
         density: 3.0,
@@ -156,22 +155,22 @@ fn collider_shape_round_trips_every_kind() {
     let mut world = setup_world();
     let entity = spawn_collider(&mut world, Collider2D::default());
     let square = [
-        Vec2::new(-0.5, -0.5),
-        Vec2::new(0.5, -0.5),
-        Vec2::new(0.5, 0.5),
-        Vec2::new(-0.5, 0.5),
+        Vector2::new(-0.5, -0.5),
+        Vector2::new(0.5, -0.5),
+        Vector2::new(0.5, 0.5),
+        Vector2::new(-0.5, 0.5),
     ];
-    let polyline = [Vec2::new(-4.0, 3.0), Vec2::ZERO, Vec2::new(4.0, 0.0)];
-    let cases: [(FfiColliderShape2D, &[Vec2], ColliderShape2D); 5] = [
+    let polyline = [Vector2::new(-4.0, 3.0), Vector2::ZERO, Vector2::new(4.0, 0.0)];
+    let cases: [(FfiColliderShape2D, &[Vector2], ColliderShape2D); 5] = [
         (circle(2.0), &[], ColliderShape2D::Circle { radius: 2.0 }),
         (
             FfiColliderShape2D {
-                half_extents: Vec2::new(0.5, 1.5),
+                half_extents: Vector2::new(0.5, 1.5),
                 ..shape(FfiColliderShapeKind2D::BOX)
             },
             &[],
             ColliderShape2D::Box {
-                half_extents: Vec2::new(0.5, 1.5),
+                half_extents: Vector2::new(0.5, 1.5),
             },
         ),
         (
@@ -231,7 +230,7 @@ fn collider_props_round_trip() {
                     mask: 0x8000_0004,
                 }
             );
-            assert_eq!(collider.offset(), Vec2::new(1.0, -2.0));
+            assert_eq!(collider.offset(), Vector2::new(1.0, -2.0));
             assert_eq!(collider.friction(), 0.3);
             assert_eq!(collider.restitution(), 0.8);
             assert_eq!(collider.density(), 3.0);
@@ -352,9 +351,9 @@ fn collider_shape_rejects_invalid_scalars_and_kinds_and_changes_nothing() {
     let cases = [
         ("circle radius", circle(0.0)),
         ("circle radius", circle(f32::NAN)),
-        ("box half extents", rect(Vec2::new(1.0, 0.0))),
-        ("box half extents", rect(Vec2::new(-1.0, 1.0))),
-        ("box half extents", rect(Vec2::new(f32::INFINITY, 1.0))),
+        ("box half extents", rect(Vector2::new(1.0, 0.0))),
+        ("box half extents", rect(Vector2::new(-1.0, 1.0))),
+        ("box half extents", rect(Vector2::new(f32::INFINITY, 1.0))),
         ("capsule half height", capsule(-0.5, 1.0)),
         ("capsule radius", capsule(1.0, 0.0)),
         ("collider shape kind", shape(FfiColliderShapeKind2D(5))),
@@ -414,7 +413,7 @@ fn deferred_collider_shape_2d_reads_through_and_flushes() {
         begin_script_overlay();
 
         let bx = FfiColliderShape2D {
-            half_extents: Vec2::new(3.0, 4.0),
+            half_extents: Vector2::new(3.0, 4.0),
             ..shape(FfiColliderShapeKind2D::BOX)
         };
         assert_eq!(set_shape(entity, &bx, &[]), StatusCode::Ok);
@@ -439,7 +438,7 @@ fn deferred_collider_shape_2d_reads_through_and_flushes() {
             assert_eq!(
                 live_shape(world, entity),
                 ColliderShape2D::Box {
-                    half_extents: Vec2::new(3.0, 4.0),
+                    half_extents: Vector2::new(3.0, 4.0),
                 }
             );
         });

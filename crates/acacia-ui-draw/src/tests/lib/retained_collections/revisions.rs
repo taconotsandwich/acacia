@@ -135,7 +135,7 @@ fn structural_queries_observe_each_write_before_physical_topology_settlement() {
             acacia_ui_mount::systems::style::settle_pending_styles(world, state);
             let color = state.style(world, inspector).color;
             assert_eq!(
-                [color.r, color.g, color.b],
+                [color.r(), color.g(), color.b()],
                 if populated { [0.0, 0.0, 1.0] } else { [1.0, 0.0, 0.0] }
             );
         });
@@ -147,7 +147,7 @@ fn structural_queries_observe_each_write_before_physical_topology_settlement() {
         1
     );
     let color = canvas(&world, entity).style(&world, inspector).color;
-    assert_eq!([color.r, color.g, color.b], [0.0, 0.0, 1.0]);
+    assert_eq!([color.r(), color.g(), color.b()], [0.0, 0.0, 1.0]);
 }
 
 #[test]
@@ -174,13 +174,13 @@ fn structural_selection_readers_follow_the_selected_tabs_key() {
     let tabs = node_index(&world, entity, "#tabs");
     let reader = node_index(&world, entity, "#selection-reader");
     let color = canvas(&world, entity).style(&world, reader).color;
-    assert_eq!([color.r, color.g, color.b], [0.0, 0.0, 1.0]);
+    assert_eq!([color.r(), color.g(), color.b()], [0.0, 0.0, 1.0]);
     with_canvas_mut(&mut world, entity, |world, state| {
         state.set_value_slot(world, tabs, "value", "two");
     });
     settle(&mut world);
     let color = canvas(&world, entity).style(&world, reader).color;
-    assert_eq!([color.r, color.g, color.b], [1.0, 0.0, 0.0]);
+    assert_eq!([color.r(), color.g(), color.b()], [1.0, 0.0, 0.0]);
     assert!(take().contains(&Work::StructuralProbe(reader)));
 }
 
@@ -220,7 +220,7 @@ fn chart_update_leaves_unrelated_virtual_placements_idle() {
             .iter()
             .map(|&node| {
                 let rect = state.layout_rect(world, node).unwrap();
-                [rect.x, rect.y, rect.width, rect.height].map(f32::to_bits)
+                [rect.x(), rect.y(), rect.width(), rect.height()].map(f32::to_bits)
             })
             .collect::<Vec<_>>()
     };
@@ -266,11 +266,11 @@ fn inline_readers_reach_text_edges_and_embedded_box_sizes() {
     settle(&mut world);
     assert!(take().contains(&Work::InlineKey(line)));
     assert_eq!(
-        canvas(&world, entity).layout_rect(&world, embedded).unwrap().width,
+        canvas(&world, entity).layout_rect(&world, embedded).unwrap().width(),
         80.0
     );
     assert_eq!(
-        canvas(&world, entity).layout_rect(&world, embedded).unwrap().height,
+        canvas(&world, entity).layout_rect(&world, embedded).unwrap().height(),
         40.0
     );
 }
@@ -321,8 +321,8 @@ fn ancestor_placement_and_scroll_reach_retained_descendants() {
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     let moved = canvas(&world, entity).layout_rect(&world, edge).unwrap();
-    assert_eq!(moved.x, old.x + 30.0);
-    assert_eq!(moved.y, old.y + 12.0);
+    assert_eq!(moved.x(), old.x() + 30.0);
+    assert_eq!(moved.y(), old.y() + 12.0);
     assert!(take().contains(&Work::Placement(edge)));
     with_canvas_mut(&mut world, entity, |world, state| {
         acacia_ui_mount::systems::scroll::scroll_to(world, state, line, [0.0, 5.0]).unwrap();
@@ -330,8 +330,8 @@ fn ancestor_placement_and_scroll_reach_retained_descendants() {
     });
     ui_layout_system(&mut world);
     assert_eq!(
-        canvas(&world, entity).layout_rect(&world, edge).unwrap().y,
-        moved.y - 5.0
+        canvas(&world, entity).layout_rect(&world, edge).unwrap().y(),
+        moved.y() - 5.0
     );
     assert!(take().contains(&Work::Placement(edge)));
 }
@@ -356,7 +356,7 @@ fn structural_specificity_and_generated_content_follow_sibling_changes() {
     settle(&mut world);
     let state = canvas(&world, entity);
     let color = state.style(&world, inspector).background_color;
-    assert_eq!([color.r, color.g, color.b], [1.0, 0.0, 0.0]);
-    assert!(state.layout_rect(&world, inspector).unwrap().height > before.height);
+    assert_eq!([color.r(), color.g(), color.b()], [1.0, 0.0, 0.0]);
+    assert!(state.layout_rect(&world, inspector).unwrap().height() > before.height());
     assert!(take().contains(&Work::StructuralProbe(inspector)));
 }

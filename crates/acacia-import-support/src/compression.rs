@@ -1,6 +1,6 @@
 use crate::sprite_settings::TextureCompression;
 use acacia_asset::{ImportTarget, TextureFormatOverride};
-use acacia_core::TextureColorSpace;
+use acacia_core::{TextureColorSpace, Vector4};
 use imgio::{AstcBlock, AstcKind, EncodeOptions, Format, Quality, Surface};
 use std::sync::{Mutex, OnceLock};
 use std::thread;
@@ -61,14 +61,14 @@ fn compression_lock() -> &'static Mutex<()> {
 
 /// Convert a single sRGB byte to a normalized linear-space float in `[0, 1]`.
 pub fn srgb_to_linear(value: u8) -> f32 {
-    acacia_core::Color::new(value as f32 / 255.0, 0.0, 0.0, 1.0)
+    acacia_core::engine::color(value as f32 / 255.0, 0.0, 0.0, 1.0)
         .to_linear()
         .x
 }
 
 /// Encode a linear-space float in `[0, 1]` back into an sRGB byte.
 pub fn linear_to_srgb(value: f32) -> u8 {
-    let encoded = acacia_core::Color::from_linear(glam::Vec4::new(value, 0.0, 0.0, 1.0)).r;
+    let encoded = acacia_core::Color::from_linear(Vector4::new(value, 0.0, 0.0, 1.0)).r();
     (encoded * 255.0).round().clamp(0.0, 255.0) as u8
 }
 

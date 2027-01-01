@@ -43,13 +43,13 @@ fn processor_overrides_follow_the_authored_chain_for_their_user_only() {
     let look = gameplay_action(&input, "Look");
     let turn = gameplay_action(&input, "Turn");
     let look_overrides = crate::InputProcessorOverrides {
-        scale: glam::Vec2::new(0.5, 0.25),
+        scale: Vector2::new(0.5, 0.25),
         invert_x: false,
         invert_y: true,
         deadzone: None,
     };
     let turn_overrides = crate::InputProcessorOverrides {
-        scale: glam::Vec2::new(2.0, 8.0),
+        scale: Vector2::new(2.0, 8.0),
         invert_x: true,
         invert_y: false,
         deadzone: Some(0.25),
@@ -67,9 +67,9 @@ fn processor_overrides_follow_the_authored_chain_for_their_user_only() {
             (20, "Gamepad/RightStickX", InputValue::Axis(0.625)),
         ],
     );
-    assert_eq!(user_value(&input, first, look), InputValue::Vector2([0.0, -0.25]));
+    assert_eq!(user_value(&input, first, look), InputValue::Vector2(Vector2::new(0.0, -0.25)));
     assert_eq!(user_value(&input, first, turn), InputValue::Axis(-1.0));
-    assert_eq!(user_value(&input, second, look), InputValue::Vector2([0.0, 1.0]));
+    assert_eq!(user_value(&input, second, look), InputValue::Vector2(Vector2::new(0.0, 1.0)));
     assert_eq!(user_value(&input, second, turn), InputValue::Axis(0.25));
     assert_eq!(input.processor_overrides(first, look), Ok(look_overrides));
     assert_eq!(
@@ -125,7 +125,7 @@ fn processor_overrides_refuse_a_missing_user_or_action_and_values_off_their_rang
     );
     for overrides in [
         crate::InputProcessorOverrides {
-            scale: glam::Vec2::new(0.0, 1.0),
+            scale: Vector2::new(0.0, 1.0),
             ..valid
         },
         crate::InputProcessorOverrides {
@@ -147,7 +147,7 @@ fn processor_overrides_save_parse_and_load_with_the_binding_paths() {
     let look = gameplay_action(&input, "Look");
     let fire = gameplay_action(&input, "Fire");
     let overrides = crate::InputProcessorOverrides {
-        scale: glam::Vec2::new(1.5, 0.75),
+        scale: Vector2::new(1.5, 0.75),
         invert_x: true,
         invert_y: false,
         deadzone: Some(0.125),

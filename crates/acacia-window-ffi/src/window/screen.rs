@@ -83,10 +83,10 @@ fn display_cutouts(state: &WindowState) -> Vec<FfiWindowDisplayCutout> {
         .display_cutouts
         .iter()
         .map(|cutout| FfiWindowDisplayCutout {
-            x: cutout.x,
-            y: cutout.y,
-            width: cutout.width,
-            height: cutout.height,
+            x: cutout.x(),
+            y: cutout.y(),
+            width: cutout.width(),
+            height: cutout.height(),
         })
         .collect()
 }

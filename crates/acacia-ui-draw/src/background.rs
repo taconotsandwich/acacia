@@ -49,11 +49,11 @@ pub(super) fn emit_background_layers(
         let clip_kind = layer_at(&style.background_clip, layer, BackgroundBox::BorderBox);
         let origin_kind = layer_at(&style.background_origin, layer, BackgroundBox::PaddingBox);
         let clip = paint_box(style, clip_kind, layout, cb_width);
-        if clip.rect.width <= 0.0 || clip.rect.height <= 0.0 {
+        if clip.rect.width() <= 0.0 || clip.rect.height() <= 0.0 {
             continue;
         }
         let origin = paint_box(style, origin_kind, layout, cb_width);
-        if origin.rect.width <= 0.0 || origin.rect.height <= 0.0 {
+        if origin.rect.width() <= 0.0 || origin.rect.height() <= 0.0 {
             continue;
         }
         match image {
@@ -112,38 +112,33 @@ fn emit_gradient_layer(
     };
 
     let tile_w = match size_w {
-        BackgroundSizeValue::Auto => origin.rect.width,
-        BackgroundSizeValue::Length(lp) => resolve_lp(&lp, origin.rect.width).max(0.0),
+        BackgroundSizeValue::Auto => origin.rect.width(),
+        BackgroundSizeValue::Length(lp) => resolve_lp(&lp, origin.rect.width()).max(0.0),
     };
     let tile_h = match size_h {
-        BackgroundSizeValue::Auto => origin.rect.height,
-        BackgroundSizeValue::Length(lp) => resolve_lp(&lp, origin.rect.height).max(0.0),
+        BackgroundSizeValue::Auto => origin.rect.height(),
+        BackgroundSizeValue::Length(lp) => resolve_lp(&lp, origin.rect.height()).max(0.0),
     };
     if tile_w <= 0.0 || tile_h <= 0.0 {
         return;
     }
 
-    let (tile_w, step_x) = gradient_repeat_axis(origin.rect.width, tile_w, repeat.x);
-    let (tile_h, step_y) = gradient_repeat_axis(origin.rect.height, tile_h, repeat.y);
-    let offset_x = resolve_bg_position_axis(position.x, origin.rect.width - tile_w, origin.rect.width);
-    let offset_y = resolve_bg_position_axis(position.y, origin.rect.height - tile_h, origin.rect.height);
-    let base_x = origin.rect.x + offset_x;
-    let base_y = origin.rect.y + offset_y;
+    let (tile_w, step_x) = gradient_repeat_axis(origin.rect.width(), tile_w, repeat.x);
+    let (tile_h, step_y) = gradient_repeat_axis(origin.rect.height(), tile_h, repeat.y);
+    let offset_x = resolve_bg_position_axis(position.x, origin.rect.width() - tile_w, origin.rect.width());
+    let offset_y = resolve_bg_position_axis(position.y, origin.rect.height() - tile_h, origin.rect.height());
+    let base_x = origin.rect.x() + offset_x;
+    let base_y = origin.rect.y() + offset_y;
 
-    let (kx_start, kx_end) = tile_range(base_x, tile_w, step_x, clip.rect.x, clip.rect.width, repeat.x);
-    let (ky_start, ky_end) = tile_range(base_y, tile_h, step_y, clip.rect.y, clip.rect.height, repeat.y);
+    let (kx_start, kx_end) = tile_range(base_x, tile_w, step_x, clip.rect.x(), clip.rect.width(), repeat.x);
+    let (ky_start, ky_end) = tile_range(base_y, tile_h, step_y, clip.rect.y(), clip.rect.height(), repeat.y);
 
     for ky in ky_start..=ky_end {
         let y = base_y + (ky as f32) * step_y;
         for kx in kx_start..=kx_end {
             let x = base_x + (kx as f32) * step_x;
             let tile_box = PaintedBox {
-                rect: acacia_core::Rect {
-                    x,
-                    y,
-                    width: tile_w,
-                    height: tile_h,
-                },
+                rect: acacia_core::engine::rect(x, y, tile_w, tile_h),
                 corner_radii: [0.0; 4],
                 elliptical_radii: [[0.0; 2]; 4],
             };
@@ -227,18 +222,18 @@ fn gradient_quad_with_origin(
 }
 
 fn boxes_equal(a: &acacia_core::Rect, b: &acacia_core::Rect) -> bool {
-    (a.x - b.x).abs() <= 1e-3
-        && (a.y - b.y).abs() <= 1e-3
-        && (a.width - b.width).abs() <= 1e-3
-        && (a.height - b.height).abs() <= 1e-3
+    (a.x() - b.x()).abs() <= 1e-3
+        && (a.y() - b.y()).abs() <= 1e-3
+        && (a.width() - b.width()).abs() <= 1e-3
+        && (a.height() - b.height()).abs() <= 1e-3
 }
 
 fn rect_contains(outer: &acacia_core::Rect, inner: &acacia_core::Rect) -> bool {
     const EPS: f32 = 1e-3;
-    inner.x >= outer.x - EPS
-        && inner.y >= outer.y - EPS
-        && inner.x + inner.width <= outer.x + outer.width + EPS
-        && inner.y + inner.height <= outer.y + outer.height + EPS
+    inner.x() >= outer.x() - EPS
+        && inner.y() >= outer.y() - EPS
+        && inner.x() + inner.width() <= outer.x() + outer.width() + EPS
+        && inner.y() + inner.height() <= outer.y() + outer.height() + EPS
 }
 
 fn project_gradient_to_clip(
@@ -247,8 +242,8 @@ fn project_gradient_to_clip(
     clip: &PaintedBox,
     opacity: f32,
 ) -> Option<UIGradientQuad> {
-    let orig_size = [origin.rect.width, origin.rect.height];
-    let clip_size = [clip.rect.width, clip.rect.height];
+    let orig_size = [origin.rect.width(), origin.rect.height()];
+    let clip_size = [clip.rect.width(), clip.rect.height()];
     if orig_size[0] <= 0.0 || orig_size[1] <= 0.0 || clip_size[0] <= 0.0 || clip_size[1] <= 0.0 {
         return None;
     }
@@ -265,8 +260,11 @@ fn project_gradient_to_clip(
                 if denom <= 1e-6 {
                     return None;
                 }
-                let orig0 = [origin.rect.x + line_orig.origin[0], origin.rect.y + line_orig.origin[1]];
-                let clip0 = [clip.rect.x + line_clip.origin[0], clip.rect.y + line_clip.origin[1]];
+                let orig0 = [
+                    origin.rect.x() + line_orig.origin[0],
+                    origin.rect.y() + line_orig.origin[1],
+                ];
+                let clip0 = [clip.rect.x() + line_clip.origin[0], clip.rect.y() + line_clip.origin[1]];
                 let stops = base
                     .stops()
                     .iter()
@@ -283,9 +281,9 @@ fn project_gradient_to_clip(
                 (acacia_ui_paint::GradientGeometry::Linear { angle }, stops)
             }
             acacia_ui_paint::GradientGeometry::Conic { from, center } => {
-                let cx = origin.rect.x + center[0] * orig_size[0];
-                let cy = origin.rect.y + center[1] * orig_size[1];
-                let new_center = [(cx - clip.rect.x) / clip_size[0], (cy - clip.rect.y) / clip_size[1]];
+                let cx = origin.rect.x() + center[0] * orig_size[0];
+                let cy = origin.rect.y() + center[1] * orig_size[1];
+                let new_center = [(cx - clip.rect.x()) / clip_size[0], (cy - clip.rect.y()) / clip_size[1]];
                 let stops = base
                     .stops()
                     .iter()
@@ -306,9 +304,9 @@ fn project_gradient_to_clip(
                 shape: UIRadialGradientShape::Circle,
                 center,
             } => {
-                let cx = origin.rect.x + center[0] * orig_size[0];
-                let cy = origin.rect.y + center[1] * orig_size[1];
-                let new_center = [(cx - clip.rect.x) / clip_size[0], (cy - clip.rect.y) / clip_size[1]];
+                let cx = origin.rect.x() + center[0] * orig_size[0];
+                let cy = origin.rect.y() + center[1] * orig_size[1];
+                let new_center = [(cx - clip.rect.x()) / clip_size[0], (cy - clip.rect.y()) / clip_size[1]];
                 let clip_geom = acacia_ui_paint::GradientGeometry::Radial {
                     shape: UIRadialGradientShape::Circle,
                     center: new_center,
@@ -336,7 +334,7 @@ fn project_gradient_to_clip(
         };
 
     Some(UIGradientQuad {
-        position: [clip.rect.x, clip.rect.y],
+        position: [clip.rect.x(), clip.rect.y()],
         size: clip_size,
         corner_radii: clip.corner_radii,
         color: [1.0, 1.0, 1.0, opacity],
@@ -354,11 +352,11 @@ fn project_gradient_to_clip(
 /// normalized gradient that comes out is the whole of what the ramp cache and
 /// the shader are given.
 pub(super) fn gradient_quad(gradient: &Gradient, box_: &PaintedBox, opacity: f32) -> Option<UIGradientQuad> {
-    let size = [box_.rect.width, box_.rect.height];
+    let size = [box_.rect.width(), box_.rect.height()];
     let geometry = paint_geometry(gradient.geometry, size);
     let stops = paint_stops(gradient, geometry, size);
     Some(UIGradientQuad {
-        position: [box_.rect.x, box_.rect.y],
+        position: [box_.rect.x(), box_.rect.y()],
         size,
         corner_radii: box_.corner_radii,
         color: [1.0, 1.0, 1.0, opacity],
@@ -389,7 +387,7 @@ fn paint_stops(
         .stops
         .iter()
         .map(|stop| acacia_ui_paint::GradientStop {
-            color: [stop.color.r, stop.color.g, stop.color.b, stop.color.a],
+            color: [stop.color.r(), stop.color.g(), stop.color.b(), stop.color.a()],
             position: stop.position.map(|position| {
                 if line_length > 0.0 {
                     resolve_lp(&position, line_length) / line_length

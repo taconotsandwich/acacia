@@ -2,11 +2,12 @@
 //! transform array/range/single updates, visible prefix count, clear, and
 //! thread-local typed error reporting.
 
+use acacia_core::engine::ToGlam;
 use core::cell::Cell;
 use std::collections::HashMap;
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, Matrix4x4};
 use acacia_ffi_abi::{ArgError, In, Out, copy_exact, out_slice, required, slice};
 use acacia_render3d::engine::{
     InstancedMeshHeader, MAX_INSTANCED_MESH_INSTANCES, apply_clear_instanced_mesh, apply_set_instanced_mesh_header,
@@ -23,7 +24,6 @@ use acacia_scripting_core::script_commands::{
     is_deferred, overlay_read_value, overlay_update_value, push_world_command,
 };
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use glam::Mat4;
 
 use crate::ffi_types::{FfiInstanceSpace, FfiInstancedMeshRenderer, FfiMeshRef};
 use crate::mesh_renderer::{decode_shadow_casting_mode, encode_shadow_casting_mode};
@@ -50,10 +50,10 @@ struct PendingInstancedMesh {
     header: Option<InstancedMeshHeader>,
     /// Present when `set_transforms` or `clear` replaced the full transform
     /// list during this deferred dispatch.
-    transforms_replaced: Option<Vec<Mat4>>,
+    transforms_replaced: Option<Vec<Matrix4x4>>,
     /// Per-slot overwrites applied on top of the live list when
     /// `transforms_replaced` is `None`.
-    transform_edits: HashMap<usize, Mat4>,
+    transform_edits: HashMap<usize, Matrix4x4>,
     visible_count: Option<usize>,
 }
 
@@ -151,7 +151,7 @@ fn current_visible_count(entity: Entity) -> Result<usize, StatusCode> {
     Ok(live)
 }
 
-fn decode_matrices(matrices: *const f32, count: u32) -> Result<Vec<Mat4>, StatusCode> {
+fn decode_matrices(matrices: *const f32, count: u32) -> Result<Vec<Matrix4x4>, StatusCode> {
     let count_usize = count as usize;
     if count_usize > MAX_INSTANCED_MESH_INSTANCES {
         return Err(fail_domain(InstancedMeshError::InstanceLimitExceeded {
@@ -170,18 +170,18 @@ fn decode_matrices(matrices: *const f32, count: u32) -> Result<Vec<Mat4>, Status
     };
     let mut out = Vec::with_capacity(count_usize);
     for chunk in floats.as_chunks::<16>().0 {
-        out.push(Mat4::from_cols_array(chunk));
+        out.push(Matrix4x4::from_array(*chunk));
     }
     Ok(out)
 }
 
-fn decode_single_matrix(matrix: *const f32) -> Result<Mat4, StatusCode> {
+fn decode_single_matrix(matrix: *const f32) -> Result<Matrix4x4, StatusCode> {
     // SAFETY: C# passes `matrix` as 16 contiguous readable f32s.
     let floats = match unsafe { slice(matrix, 16) } {
         Ok(floats) => floats,
         Err(err) => return Err(report("matrix", err)),
     };
-    Ok(Mat4::from_cols_slice(floats))
+    Ok(Matrix4x4::from_array(std::array::from_fn(|at| floats[at])))
 }
 
 /// Read the authored scalar fields of an [`InstancedMeshRenderer`].
@@ -513,13 +513,13 @@ pub unsafe extern "C" fn acacia_instanced_mesh_renderer_get_transform(
                     .and_then(|v| v.get(index_usize).copied())
                     .or_else(|| pending.transform_edits.get(&index_usize).copied())
             }) {
-                let _ = copy_exact(out, &mat.to_cols_array());
+                let _ = copy_exact(out, &mat.to_glam().to_cols_array());
                 return StatusCode::Ok;
             }
         }
         match read_live(entity, |renderer| renderer.get_transform(index_usize)) {
             Ok(Ok(mat)) => {
-                let _ = copy_exact(out, &mat.to_cols_array());
+                let _ = copy_exact(out, &mat.to_array());
                 StatusCode::Ok
             }
             Ok(Err(error)) => fail_domain(error),

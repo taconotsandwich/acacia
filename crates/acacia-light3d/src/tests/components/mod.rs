@@ -24,7 +24,7 @@ fn lights_expose_shadow_contact_and_physical_source_settings() {
 #[test]
 fn directional_light_defaults() {
     let light = DirectionalLight3D::default();
-    assert_eq!(light.color, Vec3::ONE);
+    assert_eq!(light.color, Vector3::ONE);
     assert_eq!(light.intensity, 100_000.0);
 }
 
@@ -36,11 +36,11 @@ fn directional_light_component_name() {
 #[test]
 fn directional_light_custom_values() {
     let light = DirectionalLight3D {
-        color: Vec3::new(1.0, 0.9, 0.8),
+        color: Vector3::new(1.0, 0.9, 0.8),
         intensity: 2.5,
         ..Default::default()
     };
-    assert_eq!(light.color, Vec3::new(1.0, 0.9, 0.8));
+    assert_eq!(light.color, Vector3::new(1.0, 0.9, 0.8));
     assert_eq!(light.intensity, 2.5);
 }
 
@@ -54,7 +54,7 @@ fn directional_light_clone_eq() {
 #[test]
 fn point_light_defaults() {
     let light = PointLight3D::default();
-    assert_eq!(light.color, Vec3::ONE);
+    assert_eq!(light.color, Vector3::ONE);
     assert_eq!(light.intensity, 800.0);
     assert_eq!(light.range, 20.0);
 }
@@ -67,12 +67,12 @@ fn point_light_component_name() {
 #[test]
 fn point_light_custom_values() {
     let light = PointLight3D {
-        color: Vec3::new(1.0, 0.5, 0.0),
+        color: Vector3::new(1.0, 0.5, 0.0),
         intensity: 1600.0,
         range: 50.0,
         ..Default::default()
     };
-    assert_eq!(light.color, Vec3::new(1.0, 0.5, 0.0));
+    assert_eq!(light.color, Vector3::new(1.0, 0.5, 0.0));
     assert_eq!(light.intensity, 1600.0);
     assert_eq!(light.range, 50.0);
 }
@@ -87,7 +87,7 @@ fn point_light_clone_eq() {
 #[test]
 fn spot_light_defaults() {
     let light = SpotLight3D::default();
-    assert_eq!(light.color, Vec3::ONE);
+    assert_eq!(light.color, Vector3::ONE);
     assert_eq!(light.intensity, 800.0);
     assert_eq!(light.range, 30.0);
     assert_eq!(light.inner_angle, 0.3491);
@@ -166,14 +166,14 @@ range = 15.0
 #[test]
 fn spot_light_custom_values() {
     let light = SpotLight3D {
-        color: Vec3::new(0.8, 0.8, 1.0),
+        color: Vector3::new(0.8, 0.8, 1.0),
         intensity: 400.0,
         range: 10.0,
         inner_angle: 0.2,
         outer_angle: 0.5,
         ..Default::default()
     };
-    assert_eq!(light.color, Vec3::new(0.8, 0.8, 1.0));
+    assert_eq!(light.color, Vector3::new(0.8, 0.8, 1.0));
     assert_eq!(light.intensity, 400.0);
     assert_eq!(light.range, 10.0);
     assert_eq!(light.inner_angle, 0.2);

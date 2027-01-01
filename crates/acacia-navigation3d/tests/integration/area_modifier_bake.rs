@@ -3,6 +3,8 @@
 //! baked polygon `area` field and that pathfinding then steers toward the
 //! cheaper area.
 
+use acacia_core::engine::ToScript;
+use acacia_core::{Quaternion, Vector3};
 use std::sync::Arc;
 
 use acacia_navigation::agent_type::AgentType;
@@ -10,7 +12,7 @@ use acacia_navigation::area::NavAreaId;
 use acacia_navigation3d::AreaModifierShape;
 use acacia_navigation3d::bake::{BakeAreaModifier, BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D};
 use acacia_navigation3d::query::NavMeshQuery3D;
-use glam::{Quat, Vec3};
+use glam::Vec3;
 
 fn quad_surface() -> BakeSurface {
     // 10x10 quad centered on the origin (XZ).
@@ -19,7 +21,7 @@ fn quad_surface() -> BakeSurface {
     let v2 = Vec3::new(5.0, 0.0, 5.0);
     let v3 = Vec3::new(-5.0, 0.0, 5.0);
     BakeSurface {
-        vertices: vec![v0, v1, v2, v3],
+        vertices: vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
         // Upward-facing winding in glam's right-handed coordinate system;
         // (v2-v0) x (v1-v0) yields +Y so the quad is walkable under the
         // default one-sided slope filter.
@@ -53,10 +55,10 @@ fn area_modifier_applies_area_to_overlapping_cells() {
     builder.add_area_modifier(BakeAreaModifier {
         area: NavAreaId(3),
         shape: AreaModifierShape::Box {
-            half_extents: Vec3::new(3.0, 5.0, 3.0),
+            half_extents: Vector3::new(3.0, 5.0, 3.0),
         },
-        transform_pos: Vec3::new(0.0, 0.0, 0.0),
-        transform_rot: Quat::IDENTITY,
+        transform_pos: Vector3::new(0.0, 0.0, 0.0),
+        transform_rot: Quaternion::IDENTITY,
     });
     let agent = AgentType::default();
     let mesh =
@@ -81,10 +83,10 @@ fn area_modifier_routes_path_through_cheap_road() {
     builder.add_area_modifier(BakeAreaModifier {
         area: NavAreaId(3),
         shape: AreaModifierShape::Box {
-            half_extents: Vec3::new(5.0, 5.0, 1.0),
+            half_extents: Vector3::new(5.0, 5.0, 1.0),
         },
-        transform_pos: Vec3::new(0.0, 0.0, 0.0),
-        transform_rot: Quat::IDENTITY,
+        transform_pos: Vector3::new(0.0, 0.0, 0.0),
+        transform_rot: Quaternion::IDENTITY,
     });
     let agent = AgentType::default();
     let mesh =

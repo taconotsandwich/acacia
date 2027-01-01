@@ -1,10 +1,10 @@
 use acacia_app::WindowMode;
+use acacia_core::{Vector2Int, WindowId};
 use acacia_ecs::World;
 
 use super::*;
 use crate::engine::{report_monitors, write_window};
 use crate::{MonitorInfo, PRIMARY_WINDOW_ID, WindowCommands, Windows};
-use acacia_core::WindowId;
 
 const ID: WindowId = PRIMARY_WINDOW_ID;
 
@@ -19,7 +19,7 @@ fn mode(width: u32, height: u32, refresh_rate_millihertz: u32) -> VideoMode {
 fn monitor(name: &str, is_primary: bool, video_modes: Vec<VideoMode>) -> MonitorInfo {
     MonitorInfo {
         name: name.to_string(),
-        position: Some([0, 0]),
+        position: Some(Vector2Int::ZERO),
         width: 1920,
         height: 1080,
         scale_factor: 1.0,

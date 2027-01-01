@@ -70,7 +70,11 @@ fn descriptor_round_trips_polygon() {
     let mut registry = NodeComponentRegistry::new();
     register_shadow_caster_descriptor(&mut registry);
 
-    let shape = vec![Vec2::new(-1.0, -1.0), Vec2::new(1.0, -1.0), Vec2::new(0.0, 1.0)];
+    let shape = vec![
+        Vector2::new(-1.0, -1.0),
+        Vector2::new(1.0, -1.0),
+        Vector2::new(0.0, 1.0),
+    ];
     let e = world.spawn();
     world.add_component(e, ShadowCaster { shape: shape.clone() });
 
@@ -98,7 +102,10 @@ fn descriptor_round_trips_the_complete_authored_value() {
     (descriptor.deserialize_fn)(&mut world, entity, &authored).unwrap();
 
     let shadow_caster = world.get_component::<ShadowCaster>(entity).unwrap();
-    assert_eq!(shadow_caster.shape, vec![Vec2::new(-1.25, 2.5), Vec2::new(0.0, -4.0)]);
+    assert_eq!(
+        shadow_caster.shape,
+        vec![Vector2::new(-1.25, 2.5), Vector2::new(0.0, -4.0)]
+    );
 
     let encoded = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
         .unwrap()
@@ -139,7 +146,7 @@ fn integer_coordinates_decode_as_floats() {
     (descriptor.deserialize_fn)(&mut world, entity, &authored).unwrap();
 
     let shadow_caster = world.get_component::<ShadowCaster>(entity).unwrap();
-    assert_eq!(shadow_caster.shape, vec![Vec2::new(-2.0, 3.0)]);
+    assert_eq!(shadow_caster.shape, vec![Vector2::new(-2.0, 3.0)]);
 }
 
 #[test]

@@ -1,12 +1,13 @@
 //! A terrain drawing into the image of a Camera3D.
 
+use acacia_core::engine::ToScript;
 mod lighting;
 mod views;
 
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_6};
 
 use acacia_app::{App, FrameExecution};
-use acacia_core::{AssetId, HeightmapFormat};
+use acacia_core::{AssetId, HeightmapFormat, Quaternion, Vector2, Vector3, Vector4};
 use acacia_ecs::WorldTransform3D;
 use acacia_ecs::hierarchy::Parent;
 use acacia_gpu::{GpuDevice, RuntimeRenderTextureRegistry, TextureFormat as GpuTextureFormat, TextureStore};
@@ -95,7 +96,7 @@ pub(super) fn add_terrain(app: &mut App, clipmap_base_resolution: u32, patches: 
             terrain,
             Terrain3D::default()
                 .with_terrain_data(loaded(data))
-                .with_world_origin_xz(centre - Vec2::splat(TILE_SIZE / 2.0))
+                .with_world_origin_xz((centre - Vec2::splat(TILE_SIZE / 2.0)).to_script())
                 .with_clipmap_levels(1)
                 .with_clipmap_base_resolution(clipmap_base_resolution)
                 .with_collision_resolution(0),
@@ -258,7 +259,7 @@ fn add_grey_floor(app: &mut App) {
     app.world.resource_mut::<MaterialStore>().insert(
         material,
         PbrMaterial::default()
-            .with_base_color(acacia_core::Color::from_linear(glam::Vec4::new(0.5, 0.5, 0.5, 1.0)))
+            .with_base_color(acacia_core::Color::from_linear(Vector4::new(0.5, 0.5, 0.5, 1.0)))
             .with_metallic(0.0)
             .with_roughness(0.5),
     );
@@ -272,9 +273,9 @@ fn add_grey_floor(app: &mut App) {
     app.world.add_component(
         floor,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(0.0, -50.5, 0.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::new(TILE_SIZE, 1.0, TILE_SIZE))
+            .with_local_position(Vector3::new(0.0, -50.5, 0.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::new(TILE_SIZE, 1.0, TILE_SIZE))
             .to_world(),
     );
 }
@@ -294,9 +295,9 @@ fn lit_below_middle_on_path(gpu: &GpuDevice, extra: Extra, rotation: Quat, path:
         app.world.add_component(
             sun,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(Vec3::ZERO)
-                .with_local_rotation(rotation)
-                .with_local_scale(Vec3::ONE)
+                .with_local_position(Vector3::ZERO)
+                .with_local_rotation(rotation.to_script())
+                .with_local_scale(Vector3::ONE)
                 .to_world(),
         );
     })
@@ -493,7 +494,7 @@ fn render_streamed_far_terrain(gpu: &GpuDevice, load_distance: f32, mip_streamin
         terrain,
         Terrain3D::default()
             .with_terrain_data(loaded(data))
-            .with_world_origin_xz(Vec2::splat(-tile_size * 0.5))
+            .with_world_origin_xz(Vector2::splat(-tile_size * 0.5))
             .with_clipmap_levels(4)
             .with_clipmap_base_resolution(32)
             .with_collision_resolution(0)
@@ -590,7 +591,7 @@ fn spawn_two_tile_step_terrain(app: &mut App, clipmap_levels: u32) -> acacia_cor
         terrain,
         Terrain3D::default()
             .with_terrain_data(loaded(data))
-            .with_world_origin_xz(Vec2::new(-tile_size, -tile_size * 0.5))
+            .with_world_origin_xz(Vector2::new(-tile_size, -tile_size * 0.5))
             .with_clipmap_levels(clipmap_levels)
             .with_clipmap_base_resolution(64)
             .with_collision_resolution(0),
@@ -923,7 +924,7 @@ fn asset_server_loaded_single_tile_terrain_renders_non_empty_pixels() {
         terrain,
         Terrain3D::default()
             .with_terrain_data(terrain_handle)
-            .with_world_origin_xz(Vec2::splat(-TILE_SIZE * 0.5))
+            .with_world_origin_xz(Vector2::splat(-TILE_SIZE * 0.5))
             .with_clipmap_levels(1)
             .with_clipmap_base_resolution(64)
             .with_collision_resolution(0)

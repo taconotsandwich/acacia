@@ -1,6 +1,6 @@
 //! The mouse read button by button, without an action map.
 
-use glam::Vec2;
+use acacia_core::Vector2;
 
 use crate::device::{InputDevice, InputLayouts};
 use crate::device_control::InputControlPath;
@@ -74,18 +74,18 @@ impl MouseDevice<'_> {
     }
 
     /// The pointer's position in the window, in pixels.
-    pub fn position(&self) -> Vec2 {
-        Vec2::from(self.input.state.raw_state.mouse.position)
+    pub fn position(&self) -> Vector2 {
+        Vector2::from(self.input.state.raw_state.mouse.position)
     }
 
     /// How far the pointer moved this frame.
-    pub fn delta(&self) -> Vec2 {
-        Vec2::from(self.input.state.raw_state.mouse.delta)
+    pub fn delta(&self) -> Vector2 {
+        Vector2::from(self.input.state.raw_state.mouse.delta)
     }
 
     /// How far the wheel turned this frame.
-    pub fn scroll_delta(&self) -> Vec2 {
-        Vec2::from(self.input.state.raw_state.mouse.scroll_delta)
+    pub fn scroll_delta(&self) -> Vector2 {
+        Vector2::from(self.input.state.raw_state.mouse.scroll_delta)
     }
 
     /// The button's control, or `None` while no provider has reported it.

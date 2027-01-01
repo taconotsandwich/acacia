@@ -1,3 +1,4 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiVec3, StatusCode, report};
@@ -28,16 +29,16 @@ impl From<AtmosphereMedium> for FfiAtmosphereMedium {
         Self {
             bottom_radius: value.bottom_radius,
             top_radius: value.top_radius,
-            rayleigh_scattering: ffi_vec3(value.rayleigh_scattering),
+            rayleigh_scattering: ffi_vec3(value.rayleigh_scattering.to_glam()),
             rayleigh_scale_height: value.rayleigh_scale_height,
-            mie_scattering: ffi_vec3(value.mie_scattering),
-            mie_absorption: ffi_vec3(value.mie_absorption),
+            mie_scattering: ffi_vec3(value.mie_scattering.to_glam()),
+            mie_absorption: ffi_vec3(value.mie_absorption.to_glam()),
             mie_scale_height: value.mie_scale_height,
             mie_anisotropy: value.mie_anisotropy,
-            ozone_absorption: ffi_vec3(value.ozone_absorption),
+            ozone_absorption: ffi_vec3(value.ozone_absorption.to_glam()),
             ozone_peak_altitude: value.ozone_peak_altitude,
             ozone_width: value.ozone_width,
-            ground_albedo: ffi_vec3(value.ground_albedo),
+            ground_albedo: ffi_vec3(value.ground_albedo.to_glam()),
         }
     }
 }
@@ -47,16 +48,16 @@ impl From<FfiAtmosphereMedium> for AtmosphereMedium {
         Self {
             bottom_radius: value.bottom_radius,
             top_radius: value.top_radius,
-            rayleigh_scattering: vec3(value.rayleigh_scattering),
+            rayleigh_scattering: vec3(value.rayleigh_scattering).to_script(),
             rayleigh_scale_height: value.rayleigh_scale_height,
-            mie_scattering: vec3(value.mie_scattering),
-            mie_absorption: vec3(value.mie_absorption),
+            mie_scattering: vec3(value.mie_scattering).to_script(),
+            mie_absorption: vec3(value.mie_absorption).to_script(),
             mie_scale_height: value.mie_scale_height,
             mie_anisotropy: value.mie_anisotropy,
-            ozone_absorption: vec3(value.ozone_absorption),
+            ozone_absorption: vec3(value.ozone_absorption).to_script(),
             ozone_peak_altitude: value.ozone_peak_altitude,
             ozone_width: value.ozone_width,
-            ground_albedo: vec3(value.ground_albedo),
+            ground_albedo: vec3(value.ground_albedo).to_script(),
         }
     }
 }
@@ -72,9 +73,9 @@ pub struct FfiMediumSample {
 impl From<MediumSample> for FfiMediumSample {
     fn from(value: MediumSample) -> Self {
         Self {
-            rayleigh_scattering: ffi_vec3(value.rayleigh_scattering),
-            mie_scattering: ffi_vec3(value.mie_scattering),
-            extinction: ffi_vec3(value.extinction),
+            rayleigh_scattering: ffi_vec3(value.rayleigh_scattering.to_glam()),
+            mie_scattering: ffi_vec3(value.mie_scattering.to_glam()),
+            extinction: ffi_vec3(value.extinction.to_glam()),
         }
     }
 }
@@ -244,7 +245,11 @@ pub extern "C" fn acacia_environment_medium_optical_depth(
     distance: f32,
     out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| query(data, out, |medium| ffi_vec3(medium.optical_depth(r, mu, distance))))
+    acacia_ffi_abi::guard(|| {
+        query(data, out, |medium| {
+            ffi_vec3(medium.optical_depth(r, mu, distance).to_glam())
+        })
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -256,7 +261,11 @@ pub extern "C" fn acacia_environment_medium_transmittance(
     distance: f32,
     out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| query(data, out, |medium| ffi_vec3(medium.transmittance(r, mu, distance))))
+    acacia_ffi_abi::guard(|| {
+        query(data, out, |medium| {
+            ffi_vec3(medium.transmittance(r, mu, distance).to_glam())
+        })
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -267,5 +276,9 @@ pub extern "C" fn acacia_environment_medium_transmittance_to_top(
     mu: f32,
     out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| query(data, out, |medium| ffi_vec3(medium.transmittance_to_top(r, mu))))
+    acacia_ffi_abi::guard(|| {
+        query(data, out, |medium| {
+            ffi_vec3(medium.transmittance_to_top(r, mu).to_glam())
+        })
+    })
 }

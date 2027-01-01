@@ -63,11 +63,12 @@ pub(super) fn items(projection: &GraphProjection, zoom: f32, assets: &[AssetEntr
                     None,
                 ),
                 key,
-                rect: Rect {
-                    width: port.rect.width.max(10.0 / zoom),
-                    height: port.rect.height.max(10.0 / zoom),
-                    ..port.rect
-                },
+                rect: acacia_core::engine::rect(
+                    port.rect.x(),
+                    port.rect.y(),
+                    port.rect.width().max(10.0 / zoom),
+                    port.rect.height().max(10.0 / zoom),
+                ),
                 selected: port.selected,
                 output: port.direction == PortDirection::Output,
                 port: Some((port.tint, port.connected)),
@@ -113,12 +114,7 @@ pub(super) fn property_item(property: &GraphPropertyProjection, assets: &[AssetE
             None,
         ),
         key,
-        rect: Rect {
-            x: property.x,
-            y: property.y,
-            width: property.width,
-            height: 30.0,
-        },
+        rect: acacia_core::engine::rect(property.x, property.y, property.width, 30.0),
         selected: false,
         output: false,
         port: None,

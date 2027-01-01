@@ -30,7 +30,7 @@ fn an_authored_rule_derives_a_box_that_is_measured_shaped_and_drawn() {
 
         let layout = state.layout_tree.layout(generated_box.taffy_node);
         assert!(
-            layout.width > 0.0 && layout.height > 0.0,
+            layout.width() > 0.0 && layout.height() > 0.0,
             "the box is sized by what it holds: {layout:?}"
         );
     }
@@ -62,7 +62,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             .generated
             .get(panel, acacia_ui_style::PseudoElement::Before)
             .expect("the authored rule derives a box");
-        state.layout_tree.layout(generated_box.taffy_node).x
+        state.layout_tree.layout(generated_box.taffy_node).x()
     };
 
     let drawn = world.resource::<acacia_ui_paint::UIDrawList>();

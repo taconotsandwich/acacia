@@ -9,7 +9,7 @@ use acacia_api_desc::FieldType;
 use acacia_app::App;
 #[cfg(feature = "console")]
 use acacia_console::{CommandRegistry, CommandResult};
-use acacia_core::{AssetId, ComponentTypeId};
+use acacia_core::{AssetId, ComponentTypeId, Vector3};
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::World;
 #[cfg(feature = "dimension-3d")]
@@ -22,8 +22,6 @@ use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 use acacia_loader::{AssetLoaderPlugin, AssetServer};
 use alloc::sync::Arc;
-#[cfg(feature = "dimension-3d")]
-use glam::Vec3;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -55,7 +53,7 @@ fn node_plugin_full_round_trip() {
     app.world.add_component(root, NodeDimension::D3);
     app.world.add_component(
         root,
-        Transform3D::identity().with_local_position(Vec3::new(1.0, 2.0, 3.0)),
+        Transform3D::identity().with_local_position(Vector3::new(1.0, 2.0, 3.0)),
     );
     app.world.add_component(root, CustomComponent { value: 42.0 });
 
@@ -64,7 +62,7 @@ fn node_plugin_full_round_trip() {
     app.world.add_component(child, NodeDimension::D3);
     app.world.add_component(
         child,
-        Transform3D::identity().with_local_position(Vec3::new(4.0, 5.0, 6.0)),
+        Transform3D::identity().with_local_position(Vector3::new(4.0, 5.0, 6.0)),
     );
     app.world.set_parent(child, root);
 

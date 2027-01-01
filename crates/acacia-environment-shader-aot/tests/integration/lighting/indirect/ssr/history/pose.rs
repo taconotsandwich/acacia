@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Vector3;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::{Resource, World};
 use acacia_render::camera::CameraRenderType;
 use acacia_render::{
@@ -44,7 +46,7 @@ impl AcaciaRenderFeature for ObserveOutput {
                     frame: history.frame_index(),
                     extent: [graph.viewport_width(), graph.viewport_height()],
                     canonical: render_camera_3d(world)
-                        .map(|(_, camera, pose)| camera.projection_matrix() * camera.view_matrix(&pose)),
+                        .map(|(_, camera, pose)| (camera.view_matrix(&pose) * camera.projection_matrix()).to_glam()),
                 });
             *world.resource::<Witness>().0.lock().unwrap() = observed;
         });
@@ -83,9 +85,15 @@ fn render(world: &mut World, frame: &mut RenderFrame<'_>, _: RenderOutputDescrip
         .unwrap()
         .set_render_type(CameraRenderType::Base);
     *world.get_component_mut::<WorldTransform3D>(state.camera).unwrap() = acacia_ecs::engine::world_transform_3d(
-        state.pose.position() + if state.mismatch { Vec3::X * 20.0 } else { Vec3::ZERO },
-        state.pose.rotation(),
-        state.pose.scale(),
+        (state.pose.position()
+            + if state.mismatch {
+                (Vec3::X * 20.0).to_script()
+            } else {
+                Vector3::ZERO
+            })
+        .to_glam(),
+        state.pose.rotation().to_glam(),
+        state.pose.scale().to_glam(),
     );
     // Use the real driver and its output preparers. The actual retained view
     // and GPU uniforms stay fixed while the canonical resolver sees this pose.

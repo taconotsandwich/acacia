@@ -2,6 +2,7 @@
 //! `NavigationWorld3D::find_path_async` and assert it produces the same path as
 //! the synchronous query.
 
+use acacia_core::engine::ToScript;
 use std::time::{Duration, Instant};
 
 use acacia_navigation::agent_type::NavAgentTypeId;
@@ -89,10 +90,10 @@ fn find_path_async_resolves_to_same_result_as_sync() {
     let start = Vec3::new(0.5, 0.0, 0.5);
     let goal = Vec3::new(8.5, 0.0, 8.5);
 
-    let sync_path = world.find_path(start, goal, NavAgentTypeId(0));
+    let sync_path = world.find_path(start.to_script(), goal.to_script(), NavAgentTypeId(0));
     assert!(!sync_path.waypoints().is_empty(), "sync path is empty");
 
-    let mut handle = world.find_path_async(start, goal, NavAgentTypeId(0));
+    let mut handle = world.find_path_async(start.to_script(), goal.to_script(), NavAgentTypeId(0));
     // Poll for up to 5 seconds.
     let deadline = Instant::now() + Duration::from_secs(5);
     let async_path = loop {

@@ -19,7 +19,7 @@ fn quad_mesh() -> Mesh {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0, 1, 2, 0, 2, 3],
-        bounds: Aabb3D::new(glam::Vec3::ZERO, glam::Vec3::new(1.0, 0.0, 1.0)),
+        bounds: Aabb3D::new(Vector3::ZERO, Vector3::new(1.0, 0.0, 1.0)),
         vertex_format: MeshVertexAttributes::PositionNormal,
         lods: Vec::new(),
     })
@@ -57,7 +57,7 @@ fn mesh_world(mut server: AssetServer, effect: &ParticleEffect, seed: u64) -> (W
     let mut world = world_3d(effect_id, effect);
     world.insert_resource(server);
     world.insert_resource(time_with_delta(0.01));
-    let entity = spawn_emitter_3d(&mut world, effect_id, Vec3::ZERO);
+    let entity = spawn_emitter_3d(&mut world, effect_id, Vector3::ZERO);
     {
         let mut emitter = world.get_component_mut::<CpuParticleSystem3D>(entity).unwrap();
         emitter.set_seed(seed);
@@ -102,8 +102,8 @@ fn mesh_surface_emitter_spawns_on_mesh_surface() {
             (-1e-4..=1.0 + 1e-4).contains(&pos.z),
             "particle z out of quad bounds: {pos:?}"
         );
-        assert!(particle.velocity.abs_diff_eq(Vec3::ZERO, 1e-5));
-        if pos != Vec3::ZERO {
+        assert!(particle.velocity.to_glam().abs_diff_eq(Vector3::ZERO.to_glam(), 1e-5));
+        if pos != Vector3::ZERO {
             total_off_origin += 1;
         }
     }
@@ -132,7 +132,7 @@ fn mesh_surface_emitter_without_loaded_mesh_falls_back_to_point() {
     for particle in emitter.particles() {
         assert_eq!(
             particle.position,
-            Vec3::ZERO,
+            Vector3::ZERO,
             "no-data MeshSurface must spawn at the origin (Point fallback)"
         );
     }

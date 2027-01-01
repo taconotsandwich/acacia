@@ -12,33 +12,33 @@
 //! element's value in a managed side table and stores the value's id here,
 //! so a C# container holds any type; that work lives in the managed wrapper.
 
+use acacia_core::engine::ToGlam;
 use std::mem::MaybeUninit;
 
 use crate::ffi_types::{FfiAabb3D, FfiNearestResult2D, FfiNearestResult3D, FfiRayHit, FfiRect};
 use acacia_collections::{NearestResult2D, NearestResult3D, RayHit};
-use acacia_core::{Aabb3D, Rect};
+use acacia_core::{Aabb3D, Rect, Vector2, Vector3};
 use acacia_ffi_abi::{slice, write_iter};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
-use glam::{Vec2, Vec3};
 
 // ---------------------------------------------------------------------------
 // Small conversion helpers
 // ---------------------------------------------------------------------------
 
 pub(crate) fn aabb_from_ffi(a: FfiAabb3D) -> Aabb3D {
-    Aabb3D::from_min_max(a.min, a.max)
+    acacia_core::engine::aabb3d(a.min.to_glam(), a.max.to_glam())
 }
 
 pub(crate) fn rect_from_ffi(r: FfiRect) -> Rect {
-    Rect::from_min_max(r.min, r.max)
+    acacia_core::engine::rect_between(r.min.to_glam(), r.max.to_glam())
 }
 
-pub(crate) fn vec2_is_finite(v: Vec2) -> bool {
+pub(crate) fn vec2_is_finite(v: Vector2) -> bool {
     v.x.is_finite() && v.y.is_finite()
 }
 
-pub(crate) fn vec3_is_finite(v: Vec3) -> bool {
+pub(crate) fn vec3_is_finite(v: Vector3) -> bool {
     v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
 }
 
@@ -109,19 +109,19 @@ pub(crate) unsafe fn read_pairs<'a, F: Copy + 'a, B: 'a>(
 /// Whether a ray is one the containers can cast: a finite origin, a finite
 /// non-zero direction and a finite positive reach, with the last error set
 /// when it is not.
-pub(crate) fn validate_ray_3d(origin: Vec3, direction: Vec3, max_distance: f32) -> bool {
+pub(crate) fn validate_ray_3d(origin: Vector3, direction: Vector3, max_distance: f32) -> bool {
     validate_ray(
         vec3_is_finite(origin),
-        vec3_is_finite(direction) && direction != Vec3::ZERO,
+        vec3_is_finite(direction) && direction != Vector3::ZERO,
         max_distance,
     )
 }
 
 /// [`validate_ray_3d`] for a ray in the plane.
-pub(crate) fn validate_ray_2d(origin: Vec2, direction: Vec2, max_distance: f32) -> bool {
+pub(crate) fn validate_ray_2d(origin: Vector2, direction: Vector2, max_distance: f32) -> bool {
     validate_ray(
         vec2_is_finite(origin),
-        vec2_is_finite(direction) && direction != Vec2::ZERO,
+        vec2_is_finite(direction) && direction != Vector2::ZERO,
         max_distance,
     )
 }
@@ -312,7 +312,7 @@ pub fn register() {
 mod tests;
 
 pub mod ffi_types {
-    use glam::{Vec2, Vec3};
+    use acacia_core::{Vector2, Vector3};
 
     include!("ffi_types_collections.rs");
 }

@@ -1,8 +1,8 @@
 use alloc::vec;
 use alloc::vec::Vec;
 
+use acacia_core::{Vector2, Vector3, Vector4};
 use acacia_value::Length;
-use glam::{Vec2, Vec3, Vec4};
 
 use crate::{
     Curve, CurveError, CurveExtrapolation, CurveInterpolation, CurveKey, CurveValue, MAX_CURVE_KEYS,
@@ -81,16 +81,16 @@ fn catmull_rom_splines_reproduce_a_quadratic_rise_in_every_shape() {
     assert_eq!(spline(|rise| rise).sample(1.5), 3.25_f32);
     assert_eq!(spline(f64::from).sample(1.5), 3.25_f64);
     assert_eq!(
-        spline(|rise| Vec2::new(rise, -rise)).sample(1.5),
-        Vec2::new(3.25, -3.25)
+        spline(|rise| Vector2::new(rise, -rise)).sample(1.5),
+        Vector2::new(3.25, -3.25)
     );
     assert_eq!(
-        spline(|rise| Vec3::new(rise, -rise, 2.0 * rise)).sample(1.5),
-        Vec3::new(3.25, -3.25, 6.5)
+        spline(|rise| Vector3::new(rise, -rise, 2.0 * rise)).sample(1.5),
+        Vector3::new(3.25, -3.25, 6.5)
     );
     assert_eq!(
-        spline(|rise| Vec4::new(rise, -rise, 2.0 * rise, 0.5 * rise)).sample(1.5),
-        Vec4::new(3.25, -3.25, 6.5, 1.625)
+        spline(|rise| Vector4::new(rise, -rise, 2.0 * rise, 0.5 * rise)).sample(1.5),
+        Vector4::new(3.25, -3.25, 6.5, 1.625)
     );
     assert_eq!(spline(Length::px).sample(1.5), Length::px(3.25));
 }
@@ -138,7 +138,7 @@ fn a_long_hermite_segment_is_held_to_the_peak_of_its_swing() {
 
 #[test]
 fn a_vec4_key_with_a_nan_lane_is_refused() {
-    let keys = vec![CurveKey::new(0.0, Vec4::new(0.0, 0.0, 0.0, f32::NAN))];
+    let keys = vec![CurveKey::new(0.0, Vector4::new(0.0, 0.0, 0.0, f32::NAN))];
     assert_eq!(
         Curve::new(keys, CurveInterpolation::Linear).unwrap_err(),
         CurveError::NonFiniteValue

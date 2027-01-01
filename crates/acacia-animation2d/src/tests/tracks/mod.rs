@@ -1,6 +1,6 @@
 use acacia_animation_core::TagPayload;
 use acacia_animation_core::engine::animation_tag_new;
-use acacia_core::{AssetId, Color, NodePose2D};
+use acacia_core::{AssetId, Color, NodePose2D, Vector2};
 use glam::Vec2;
 use uuid::Uuid;
 
@@ -59,7 +59,10 @@ pub(super) fn rig_for_tracks() -> Skeleton2D {
                 name: "leg".to_owned(),
                 parent: Some(0),
                 length: 20.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(0.0, -10.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(
+                    NodePose2D::new(Vector2::new(0.0, -10.0), 0.0, Vector2::ONE),
+                    Vector2::ZERO,
+                ),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -67,7 +70,10 @@ pub(super) fn rig_for_tracks() -> Skeleton2D {
                 name: "torso".to_owned(),
                 parent: Some(0),
                 length: 30.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(0.0, 10.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(
+                    NodePose2D::new(Vector2::new(0.0, 10.0), 0.0, Vector2::ONE),
+                    Vector2::ZERO,
+                ),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -75,7 +81,10 @@ pub(super) fn rig_for_tracks() -> Skeleton2D {
                 name: "arm".to_owned(),
                 parent: Some(2),
                 length: 15.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(10.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(
+                    NodePose2D::new(Vector2::new(10.0, 0.0), 0.0, Vector2::ONE),
+                    Vector2::ZERO,
+                ),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -83,7 +92,10 @@ pub(super) fn rig_for_tracks() -> Skeleton2D {
                 name: "ik_goal".to_owned(),
                 parent: Some(0),
                 length: 0.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(10.0, 25.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(
+                    NodePose2D::new(Vector2::new(10.0, 25.0), 0.0, Vector2::ONE),
+                    Vector2::ZERO,
+                ),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -152,7 +164,7 @@ pub(super) fn rig_for_tracks() -> Skeleton2D {
                     slot: 0,
                     name: "boot".to_owned(),
                     attachment: Attachment2D::Point(PointAttachment2D {
-                        position: Vec2::ZERO,
+                        position: Vector2::ZERO,
                         rotation: 0.0,
                     }),
                 },
@@ -160,7 +172,7 @@ pub(super) fn rig_for_tracks() -> Skeleton2D {
                     slot: 0,
                     name: "boot_alt".to_owned(),
                     attachment: Attachment2D::Point(PointAttachment2D {
-                        position: Vec2::new(1.0, 0.0),
+                        position: Vector2::new(1.0, 0.0),
                         rotation: 0.0,
                     }),
                 },
@@ -169,12 +181,12 @@ pub(super) fn rig_for_tracks() -> Skeleton2D {
                     name: "chest_mesh".to_owned(),
                     attachment: Attachment2D::Mesh(MeshAttachment2D {
                         sprite: asset_id(200),
-                        uvs: vec![Vec2::ZERO, Vec2::X, Vec2::ONE, Vec2::Y],
+                        uvs: vec![Vector2::ZERO, Vector2::UNIT_X, Vector2::ONE, Vector2::UNIT_Y],
                         vertices: VertexVertices2D::Local(vec![
-                            Vec2::new(0.0, 0.0),
-                            Vec2::new(10.0, 0.0),
-                            Vec2::new(10.0, 10.0),
-                            Vec2::new(0.0, 10.0),
+                            Vector2::new(0.0, 0.0),
+                            Vector2::new(10.0, 0.0),
+                            Vector2::new(10.0, 10.0),
+                            Vector2::new(0.0, 10.0),
                         ]),
                         indices: vec![0, 1, 2, 0, 2, 3],
                         hull_vertex_count: 4,
@@ -189,10 +201,10 @@ pub(super) fn rig_for_tracks() -> Skeleton2D {
                     name: "fx_strip".to_owned(),
                     attachment: Attachment2D::Region(RegionAttachment2D {
                         sprite: asset_id(201),
-                        offset: Vec2::ZERO,
+                        offset: Vector2::ZERO,
                         rotation: 0.0,
-                        scale: Vec2::ONE,
-                        size: Vec2::new(8.0, 8.0),
+                        scale: Vector2::ONE,
+                        size: Vector2::new(8.0, 8.0),
                         color: Color::WHITE,
                         sequence_frames: vec![asset_id(210), asset_id(211), asset_id(212), asset_id(213)],
                     }),
@@ -201,7 +213,7 @@ pub(super) fn rig_for_tracks() -> Skeleton2D {
                     slot: 2,
                     name: "sword".to_owned(),
                     attachment: Attachment2D::Point(PointAttachment2D {
-                        position: Vec2::new(12.0, 0.0),
+                        position: Vector2::new(12.0, 0.0),
                         rotation: 0.0,
                     }),
                 },
@@ -210,12 +222,12 @@ pub(super) fn rig_for_tracks() -> Skeleton2D {
                     name: "guide_path".to_owned(),
                     attachment: Attachment2D::Path(PathAttachment2D {
                         vertices: VertexVertices2D::Local(vec![
-                            Vec2::new(-10.0, 0.0),
-                            Vec2::new(0.0, 0.0),
-                            Vec2::new(33.3333, 0.0),
-                            Vec2::new(66.6667, 0.0),
-                            Vec2::new(100.0, 0.0),
-                            Vec2::new(110.0, 0.0),
+                            Vector2::new(-10.0, 0.0),
+                            Vector2::new(0.0, 0.0),
+                            Vector2::new(33.3333, 0.0),
+                            Vector2::new(66.6667, 0.0),
+                            Vector2::new(100.0, 0.0),
+                            Vector2::new(110.0, 0.0),
                         ]),
                         lengths: vec![100.0],
                         closed: false,
@@ -243,7 +255,10 @@ pub(super) fn rig_for_tracks() -> Skeleton2D {
             skin_required: false,
             bones: vec![1],
             target: 0,
-            offset: BonePose2D::new(NodePose2D::new(Vec2::new(20.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+            offset: BonePose2D::new(
+                NodePose2D::new(Vector2::new(20.0, 0.0), 0.0, Vector2::ONE),
+                Vector2::ZERO,
+            ),
             local: true,
             relative: true,
             mix_rotate: 0.0,

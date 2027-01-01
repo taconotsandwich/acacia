@@ -2,7 +2,7 @@
 
 use alloc::vec::Vec;
 
-use glam::{Vec2, Vec3};
+use crate::{Vector2, Vector3};
 
 /// 2D geometry: closest points on segments and polygon operations.
 ///
@@ -12,7 +12,7 @@ pub struct Geometry2D;
 
 impl Geometry2D {
     /// The point of the segment from `start` to `end` closest to `point`.
-    pub fn closest_point_on_segment(start: Vec2, end: Vec2, point: Vec2) -> Vec2 {
+    pub fn closest_point_on_segment(start: Vector2, end: Vector2, point: Vector2) -> Vector2 {
         let edge = end - start;
         let length_squared = edge.length_squared();
         if length_squared <= 0.0 {
@@ -22,27 +22,27 @@ impl Geometry2D {
     }
 
     /// The shoelace area of `polygon`: positive when it winds counterclockwise.
-    pub fn polygon_signed_area(polygon: &[Vec2]) -> f32 {
+    pub fn polygon_signed_area(polygon: &[Vector2]) -> f32 {
         let Some(&last) = polygon.last() else {
             return 0.0;
         };
         let mut previous = last;
         let mut twice = 0.0;
         for &point in polygon {
-            twice += previous.perp_dot(point);
+            twice += previous.cross(point);
             previous = point;
         }
         twice * 0.5
     }
 
     /// Whether `polygon` winds clockwise: its signed area is negative.
-    pub fn is_polygon_clockwise(polygon: &[Vec2]) -> bool {
+    pub fn is_polygon_clockwise(polygon: &[Vector2]) -> bool {
         Self::polygon_signed_area(polygon) < 0.0
     }
 
     /// Whether `point` lies inside `polygon` by the even-odd rule, which also
     /// holds for self-intersecting outlines. Points on an edge may fall either way.
-    pub fn polygon_contains_point(polygon: &[Vec2], point: Vec2) -> bool {
+    pub fn polygon_contains_point(polygon: &[Vector2], point: Vector2) -> bool {
         let Some(&last) = polygon.last() else {
             return false;
         };
@@ -64,8 +64,8 @@ impl Geometry2D {
     /// The convex hull of `points`, counterclockwise from the lowest-x (then
     /// lowest-y) point, without collinear points. Fewer than three distinct
     /// points come back as they are, deduplicated and sorted.
-    pub fn convex_hull(points: &[Vec2]) -> Vec<Vec2> {
-        let mut sorted: Vec<Vec2> = points.to_vec();
+    pub fn convex_hull(points: &[Vector2]) -> Vec<Vector2> {
+        let mut sorted: Vec<Vector2> = points.to_vec();
         sorted.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
         sorted.dedup();
         if sorted.len() < 3 {
@@ -73,11 +73,11 @@ impl Geometry2D {
         }
         // Andrew's monotone chain: the lower chain left to right, then the
         // upper chain right to left, never popping into the lower one.
-        let turns_left = |hull: &[Vec2], point: Vec2| {
+        let turns_left = |hull: &[Vector2], point: Vector2| {
             let [a, b] = [hull[hull.len() - 2], hull[hull.len() - 1]];
-            (b - a).perp_dot(point - a) > 0.0
+            (b - a).cross(point - a) > 0.0
         };
-        let mut hull: Vec<Vec2> = Vec::with_capacity(sorted.len() + 1);
+        let mut hull: Vec<Vector2> = Vec::with_capacity(sorted.len() + 1);
         for &point in &sorted {
             while hull.len() >= 2 && !turns_left(&hull, point) {
                 hull.pop();
@@ -101,7 +101,7 @@ pub struct Geometry3D;
 
 impl Geometry3D {
     /// The point of the segment from `start` to `end` closest to `point`.
-    pub fn closest_point_on_segment(start: Vec3, end: Vec3, point: Vec3) -> Vec3 {
+    pub fn closest_point_on_segment(start: Vector3, end: Vector3, point: Vector3) -> Vector3 {
         let edge = end - start;
         let length_squared = edge.length_squared();
         if length_squared <= 0.0 {
@@ -115,11 +115,11 @@ impl Geometry3D {
     /// on the first segment, then the one on the second. For parallel segments
     /// the pair is one of the closest.
     pub fn closest_points_between_segments(
-        first_start: Vec3,
-        first_end: Vec3,
-        second_start: Vec3,
-        second_end: Vec3,
-    ) -> (Vec3, Vec3) {
+        first_start: Vector3,
+        first_end: Vector3,
+        second_start: Vector3,
+        second_end: Vector3,
+    ) -> (Vector3, Vector3) {
         let first = first_end - first_start;
         let second = second_end - second_start;
         let offset = first_start - second_start;

@@ -1,7 +1,5 @@
+use acacia_core::{Aabb3D, Vector3};
 use std::sync::{Arc, Mutex};
-
-use acacia_core::Aabb3D;
-use glam::Vec3;
 
 use super::*;
 use crate::presentation::asset_structure::AssetStructurePanel;
@@ -73,7 +71,10 @@ impl ComponentEditorHooks for Camera3DEditor {
             }
             ComponentEditorHook::FrameBounds => {
                 outcome.frame_bounds = (far > 0.0).then(|| {
-                    Aabb3D::from_center_half_extents(Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 1.0, far as f32 / 100.0))
+                    Aabb3D::from_center_half_extents(
+                        Vector3::new(0.0, 0.0, 0.0),
+                        Vector3::new(1.0, 1.0, far as f32 / 100.0),
+                    )
                 });
                 format!("frame {near} {far}")
             }
@@ -252,7 +253,10 @@ fn engine_component_editor_runs_hooks_gui_sections_and_frame_bounds() {
     );
     assert_eq!(
         session.component_editor_frame_bounds("a"),
-        Some(Aabb3D::from_center_half_extents(Vec3::ZERO, Vec3::new(1.0, 1.0, 5.0)))
+        Some(Aabb3D::from_center_half_extents(
+            Vector3::ZERO,
+            Vector3::new(1.0, 1.0, 5.0)
+        ))
     );
 
     assert!(session.attach_component_to_node("b", "Camera3D").is_success());

@@ -1,5 +1,5 @@
-use acacia_core::{BodyType, Entity};
-use glam::{BVec3, Quat, Vec3};
+use acacia_core::engine::ToGlam;
+use acacia_core::{BVec3, BodyType, Entity, Quaternion, Vector3};
 use rapier3d::prelude::*;
 
 use crate::backend::RapierBackend3D;
@@ -9,8 +9,8 @@ use acacia_physics_rapier::dim3::body_type_to_rapier;
 use acacia_physics3d::queries::PhysicsQueryFilter3D;
 use acacia_physics3d::{Collider3D, ColliderShape3D, PhysicsBackend3D, PhysicsSettings3D, Rigidbody3D};
 
-fn make_transform(pos: Vec3) -> WorldTransform3D {
-    acacia_ecs::engine::world_transform_3d(pos, Quat::IDENTITY, Vec3::ONE)
+fn make_transform(pos: Vector3) -> WorldTransform3D {
+    acacia_ecs::engine::world_transform_3d(pos.to_glam(), Quaternion::IDENTITY.to_glam(), Vector3::ONE.to_glam())
 }
 
 fn make_dynamic_rb() -> Rigidbody3D {
@@ -46,7 +46,7 @@ fn body_type_to_rapier_static() {
 #[test]
 fn build_rapier_body_dynamic_position() {
     let rb = make_dynamic_rb();
-    let transform = make_transform(Vec3::new(1.0, 2.0, 3.0));
+    let transform = make_transform(Vector3::new(1.0, 2.0, 3.0));
     let body = build_rapier_body(&rb, &transform, &default_config());
     let pos = body.position().translation;
     assert!((pos.x - 1.0).abs() < 1e-5);
@@ -57,21 +57,21 @@ fn build_rapier_body_dynamic_position() {
 #[test]
 fn build_rapier_body_gravity_scale() {
     let rb = make_dynamic_rb().with_gravity_scale(0.5);
-    let body = build_rapier_body(&rb, &make_transform(Vec3::ZERO), &default_config());
+    let body = build_rapier_body(&rb, &make_transform(Vector3::ZERO), &default_config());
     assert!((body.gravity_scale() - 0.5).abs() < 1e-6);
 }
 
 #[test]
 fn build_rapier_body_static_is_fixed() {
     let rb = Rigidbody3D::default().with_body_type(BodyType::Static);
-    let body = build_rapier_body(&rb, &make_transform(Vec3::ZERO), &default_config());
+    let body = build_rapier_body(&rb, &make_transform(Vector3::ZERO), &default_config());
     assert!(body.is_fixed());
 }
 
 #[test]
 fn build_rapier_body_kinematic() {
     let rb = Rigidbody3D::default().with_body_type(BodyType::Kinematic);
-    let body = build_rapier_body(&rb, &make_transform(Vec3::ZERO), &default_config());
+    let body = build_rapier_body(&rb, &make_transform(Vector3::ZERO), &default_config());
     assert!(body.is_kinematic());
 }
 
@@ -85,7 +85,7 @@ fn build_rapier_collider_sphere() {
 #[test]
 fn build_rapier_collider_box() {
     let collider = Collider3D::default().with_shape(ColliderShape3D::Box {
-        half_extents: Vec3::new(1.0, 2.0, 3.0),
+        half_extents: Vector3::new(1.0, 2.0, 3.0),
     });
     let rapier_col = build_rapier_collider(&collider);
     let cuboid = rapier_col.shape().as_cuboid().unwrap();
@@ -127,7 +127,7 @@ fn build_rapier_collider_cone() {
 #[test]
 fn build_rapier_collider_convex_hull() {
     let collider = Collider3D::default().with_shape(ColliderShape3D::ConvexHull {
-        points: vec![Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z],
+        points: vec![Vector3::ZERO, Vector3::UNIT_X, Vector3::UNIT_Y, Vector3::UNIT_Z],
     });
     let rapier_col = build_rapier_collider(&collider);
     assert!(rapier_col.shape().as_convex_polyhedron().is_some());
@@ -137,7 +137,7 @@ fn build_rapier_collider_convex_hull() {
 fn build_rapier_collider_heightfield() {
     let collider = Collider3D::default().with_shape(ColliderShape3D::Heightfield {
         heights: vec![vec![0.0, 0.0], vec![0.0, 0.0]],
-        scale: Vec3::new(4.0, 1.0, 4.0),
+        scale: Vector3::new(4.0, 1.0, 4.0),
     });
     let rapier_col = build_rapier_collider(&collider);
     assert!(rapier_col.shape().as_heightfield().is_some());
@@ -173,7 +173,7 @@ fn sync_inserts_body_into_physics_world() {
     let mut world = RapierBackend3D::new();
     let entity = Entity::new(1, 1);
     let rb = make_dynamic_rb();
-    let transform = make_transform(Vec3::new(0.0, 5.0, 0.0));
+    let transform = make_transform(Vector3::new(0.0, 5.0, 0.0));
 
     let body = build_rapier_body(&rb, &transform, &default_config());
     world.insert_body(entity, body);
@@ -187,7 +187,7 @@ fn sync_inserts_collider_with_body() {
     let mut world = RapierBackend3D::new();
     let entity = Entity::new(1, 1);
     let rb = make_dynamic_rb();
-    let transform = make_transform(Vec3::ZERO);
+    let transform = make_transform(Vector3::ZERO);
     let collider = sphere_collider(0.5);
 
     let body = build_rapier_body(&rb, &transform, &default_config());
@@ -203,7 +203,7 @@ fn sync_does_not_duplicate_body() {
     let mut world = RapierBackend3D::new();
     let entity = Entity::new(1, 1);
     let rb = make_dynamic_rb();
-    let transform = make_transform(Vec3::ZERO);
+    let transform = make_transform(Vector3::ZERO);
 
     let body = build_rapier_body(&rb, &transform, &default_config());
     world.insert_body(entity, body);
@@ -217,14 +217,14 @@ fn sync_does_not_duplicate_body() {
 #[test]
 fn ccd_disabled_by_default_on_built_body() {
     let rb = make_dynamic_rb();
-    let body = build_rapier_body(&rb, &make_transform(Vec3::ZERO), &default_config());
+    let body = build_rapier_body(&rb, &make_transform(Vector3::ZERO), &default_config());
     assert!(!body.is_ccd_enabled(), "CCD should be off by default");
 }
 
 #[test]
 fn ccd_enabled_propagates_to_rapier_body() {
     let rb = make_dynamic_rb().with_ccd_enabled(true);
-    let body = build_rapier_body(&rb, &make_transform(Vec3::ZERO), &default_config());
+    let body = build_rapier_body(&rb, &make_transform(Vector3::ZERO), &default_config());
     assert!(body.is_ccd_enabled(), "CCD flag should propagate to Rapier body");
 }
 
@@ -236,7 +236,7 @@ fn sleep_thresholds_applied_to_body() {
         ..PhysicsSettings3D::default()
     };
     let rb = make_dynamic_rb();
-    let body = build_rapier_body(&rb, &make_transform(Vec3::ZERO), &config);
+    let body = build_rapier_body(&rb, &make_transform(Vector3::ZERO), &config);
     assert!(
         (body.activation().normalized_linear_threshold - 0.2).abs() < 1e-6,
         "linear sleep threshold should be set"
@@ -253,13 +253,16 @@ fn sync_applies_each_changed_setting_to_an_existing_body() {
     let entity = Entity::new(1, 1);
     let config = default_config();
     let mut rb = make_dynamic_rb();
-    let mut transform = make_transform(Vec3::ZERO);
+    let mut transform = make_transform(Vector3::ZERO);
     backend.sync_entity(entity, &rb, &transform, None, &config);
 
     // Each field changes alone, so a sync that skips unchanged bodies must
     // still see every one of them.
-    transform =
-        acacia_ecs::engine::world_transform_3d(Vec3::new(1.0, 2.0, 3.0), transform.rotation(), transform.scale());
+    transform = acacia_ecs::engine::world_transform_3d(
+        Vector3::new(1.0, 2.0, 3.0).to_glam(),
+        transform.rotation().to_glam(),
+        transform.scale().to_glam(),
+    );
     backend.sync_entity(entity, &rb, &transform, None, &config);
     let position = backend.body(entity).unwrap().position().translation;
     assert_eq!((position.x, position.y, position.z), (1.0, 2.0, 3.0));
@@ -308,7 +311,7 @@ fn sync_leaves_unchanged_sleeping_body_asleep() {
     let entity = Entity::new(1, 1);
     let config = default_config();
     let rb = make_dynamic_rb();
-    let transform = make_transform(Vec3::new(1.0, 2.0, 3.0));
+    let transform = make_transform(Vector3::new(1.0, 2.0, 3.0));
 
     backend.sync_entity(entity, &rb, &transform, None, &config);
     backend.sleep(entity);
@@ -328,10 +331,10 @@ fn sync_updates_freeze_position_z_and_resets_kinematic_next_position() {
     let entity = Entity::new(2, 1);
     let config = default_config();
     let mut rb = Rigidbody3D::default().with_body_type(BodyType::Kinematic);
-    let transform = make_transform(Vec3::ZERO);
+    let transform = make_transform(Vector3::ZERO);
 
     backend.sync_entity(entity, &rb, &transform, None, &config);
-    backend.move_position(entity, Vec3::new(7.0, 0.0, 0.0));
+    backend.move_position(entity, Vector3::new(7.0, 0.0, 0.0));
     backend.sync_entity(entity, &rb, &transform, None, &config);
     let next = backend.body(entity).unwrap().next_position().translation;
     assert!(
@@ -352,11 +355,11 @@ fn sync_entity_updates_changed_collider_collision_groups() {
     let mut backend = RapierBackend3D::new();
     let entity = Entity::new(3, 1);
     let config = PhysicsSettings3D {
-        gravity: Vec3::ZERO,
+        gravity: Vector3::ZERO,
         ..default_config()
     };
     let rb = Rigidbody3D::default().with_body_type(BodyType::Static);
-    let transform = make_transform(Vec3::new(0.0, 0.0, 5.0));
+    let transform = make_transform(Vector3::new(0.0, 0.0, 5.0));
     let collider_a = sphere_collider(1.0).with_filter(CollisionFilter {
         membership: 1,
         mask: u32::MAX,
@@ -371,8 +374,8 @@ fn sync_entity_updates_changed_collider_collision_groups() {
     assert!(
         backend
             .raycast(
-                Vec3::ZERO,
-                Vec3::Z,
+                Vector3::ZERO,
+                Vector3::UNIT_Z,
                 10.0,
                 PhysicsQueryFilter3D {
                     layers: Some(acacia_physics3d::PhysicsLayerMask::new(1)),
@@ -384,8 +387,8 @@ fn sync_entity_updates_changed_collider_collision_groups() {
     assert!(
         backend
             .raycast(
-                Vec3::ZERO,
-                Vec3::Z,
+                Vector3::ZERO,
+                Vector3::UNIT_Z,
                 10.0,
                 PhysicsQueryFilter3D {
                     layers: Some(acacia_physics3d::PhysicsLayerMask::new(2)),
@@ -400,8 +403,8 @@ fn sync_entity_updates_changed_collider_collision_groups() {
     assert!(
         backend
             .raycast(
-                Vec3::ZERO,
-                Vec3::Z,
+                Vector3::ZERO,
+                Vector3::UNIT_Z,
                 10.0,
                 PhysicsQueryFilter3D {
                     layers: Some(acacia_physics3d::PhysicsLayerMask::new(2)),
@@ -414,8 +417,8 @@ fn sync_entity_updates_changed_collider_collision_groups() {
     assert!(
         backend
             .raycast(
-                Vec3::ZERO,
-                Vec3::Z,
+                Vector3::ZERO,
+                Vector3::UNIT_Z,
                 10.0,
                 PhysicsQueryFilter3D {
                     layers: Some(acacia_physics3d::PhysicsLayerMask::new(1)),
@@ -433,7 +436,7 @@ fn sync_entity_removes_the_collider_of_a_body_that_lost_it() {
     let entity = Entity::new(10, 1);
     let config = default_config();
     let rb = make_dynamic_rb();
-    let transform = make_transform(Vec3::ZERO);
+    let transform = make_transform(Vector3::ZERO);
     backend.sync_entity(entity, &rb, &transform, Some(&sphere_collider(0.5)), &config);
     assert!(backend.has_collider(entity));
 
@@ -455,16 +458,16 @@ fn heightfield_collider_builds_and_receives_raycast() {
     let rb = Rigidbody3D::default().with_body_type(BodyType::Static);
     let heightfield = Collider3D::default().with_shape(ColliderShape3D::Heightfield {
         heights: vec![vec![0.0, 0.0], vec![0.0, 0.0]],
-        scale: Vec3::new(4.0, 1.0, 4.0),
+        scale: Vector3::new(4.0, 1.0, 4.0),
     });
 
-    backend.sync_entity(entity, &rb, &make_transform(Vec3::ZERO), Some(&heightfield), &config);
+    backend.sync_entity(entity, &rb, &make_transform(Vector3::ZERO), Some(&heightfield), &config);
     backend.step(&config);
 
     let hit = backend
         .raycast(
-            Vec3::new(0.0, 2.0, 0.0),
-            Vec3::NEG_Y,
+            Vector3::new(0.0, 2.0, 0.0),
+            -Vector3::UNIT_Y,
             5.0,
             PhysicsQueryFilter3D::default(),
         )
@@ -479,14 +482,14 @@ fn sync_child_collider_keeps_static_trimesh_un_decomposed() {
     let child = Entity::new(6, 1);
     let config = default_config();
     let rb = Rigidbody3D::default().with_body_type(BodyType::Static);
-    backend.sync_entity(parent, &rb, &make_transform(Vec3::ZERO), None, &config);
+    backend.sync_entity(parent, &rb, &make_transform(Vector3::ZERO), None, &config);
 
     let trimesh = Collider3D::default().with_shape(ColliderShape3D::Mesh {
         vertices: vec![
-            Vec3::new(-1.0, -1.0, 5.0),
-            Vec3::new(1.0, -1.0, 5.0),
-            Vec3::new(0.0, 1.0, 5.0),
-            Vec3::new(0.0, 0.0, 7.0),
+            Vector3::new(-1.0, -1.0, 5.0),
+            Vector3::new(1.0, -1.0, 5.0),
+            Vector3::new(0.0, 1.0, 5.0),
+            Vector3::new(0.0, 0.0, 7.0),
         ],
         indices: vec![[0, 1, 2], [0, 3, 1], [1, 3, 2], [2, 3, 0]],
     });
@@ -507,8 +510,8 @@ fn sync_child_collider_keeps_static_trimesh_un_decomposed() {
     );
 
     let backface_filtered = backend.raycast(
-        Vec3::ZERO,
-        Vec3::Z,
+        Vector3::ZERO,
+        Vector3::UNIT_Z,
         10.0,
         PhysicsQueryFilter3D {
             hit_backfaces: false,
@@ -528,18 +531,24 @@ fn sync_child_collider_reparents_and_updates_in_place() {
     let parent_b = Entity::new(8, 1);
     let child = Entity::new(9, 1);
     let config = PhysicsSettings3D {
-        gravity: Vec3::ZERO,
+        gravity: Vector3::ZERO,
         ..default_config()
     };
     let rb = Rigidbody3D::default().with_body_type(BodyType::Static);
-    backend.sync_entity(parent_a, &rb, &make_transform(Vec3::ZERO), None, &config);
-    backend.sync_entity(parent_b, &rb, &make_transform(Vec3::new(10.0, 0.0, 0.0)), None, &config);
+    backend.sync_entity(parent_a, &rb, &make_transform(Vector3::ZERO), None, &config);
+    backend.sync_entity(
+        parent_b,
+        &rb,
+        &make_transform(Vector3::new(10.0, 0.0, 0.0)),
+        None,
+        &config,
+    );
 
     let sphere = sphere_collider(0.5);
     backend.sync_child_collider(child, parent_a, &sphere, None);
     let initial_handle = backend.lookup_collider(child).expect("initial child collider");
 
-    backend.sync_child_collider(child, parent_a, &sphere, Some(Vec3::new(0.0, 1.0, 0.0)));
+    backend.sync_child_collider(child, parent_a, &sphere, Some(Vector3::new(0.0, 1.0, 0.0)));
     assert_eq!(
         backend.lookup_collider(child),
         Some(initial_handle),
@@ -551,8 +560,8 @@ fn sync_child_collider_reparents_and_updates_in_place() {
 
     let hit_b = backend
         .raycast(
-            Vec3::new(10.0, 2.0, 0.0),
-            Vec3::NEG_Y,
+            Vector3::new(10.0, 2.0, 0.0),
+            -Vector3::UNIT_Y,
             4.0,
             PhysicsQueryFilter3D::default(),
         )
@@ -561,8 +570,8 @@ fn sync_child_collider_reparents_and_updates_in_place() {
     assert!(
         backend
             .raycast(
-                Vec3::new(0.0, 2.0, 0.0),
-                Vec3::NEG_Y,
+                Vector3::new(0.0, 2.0, 0.0),
+                -Vector3::UNIT_Y,
                 4.0,
                 PhysicsQueryFilter3D::default()
             )

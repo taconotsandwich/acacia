@@ -15,6 +15,7 @@ use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 use acacia_audio_voice::voice::modulation::ModulatorInternal;
 use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 use acacia_audio_voice::voice::pool::VoicePoolInternal;
+use acacia_core::engine::ToScript;
 
 pub(super) struct PreparedVoice {
     pub allocation: acacia_audio_voice::voice::pool::VoiceAllocation,
@@ -169,7 +170,7 @@ impl AudioState {
             attenuation_model: attenuation_model.clone(),
             cone: options.cone.map(|mut cone| {
                 if let (Some(pose), Some(key)) = (pose, tracked_source) {
-                    cone.forward = pose.forward(key.domain);
+                    cone.forward = pose.forward(key.domain).to_script();
                 }
                 cone
             }),

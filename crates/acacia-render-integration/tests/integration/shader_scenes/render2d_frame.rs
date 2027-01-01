@@ -1,9 +1,7 @@
-use acacia_core::Rect;
-use acacia_core::RectInt;
+use acacia_core::{AssetId, Rect, RectInt, Vector2, Vector2Int};
 use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution, SortLayer, SortOrder};
-use acacia_core::AssetId;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::Handle;
@@ -23,7 +21,7 @@ use acacia_tilemap::{
     TileCell2D, TileData2D, TileDef2D, Tilemap2D, TilemapGpuPreparedFrame, TilemapRenderPlugin2D,
     TilemapRenderResources,
 };
-use glam::{IVec2, UVec2, Vec2};
+use glam::{UVec2, Vec2};
 
 mod sprite_gpu_sort;
 mod tilemap_cells;
@@ -95,8 +93,8 @@ pub(super) fn spawn_tile(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) {
         atlas,
         UVec2::splat(SIZE),
         vec![TileDef2D::from_rect(Rect::from_min_max(
-            Vec2::ZERO,
-            Vec2::splat(SIZE as f32),
+            Vector2::ZERO,
+            Vector2::splat(SIZE as f32),
         ))],
     ));
     let mut tilemap = Tilemap2D::empty(
@@ -107,14 +105,14 @@ pub(super) fn spawn_tile(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) {
         SortOrder::new(0),
     );
     // Writing the first tile grows the empty bounds to that one cell.
-    tilemap.set_tile(IVec2::new(0, 0), TileCell2D::new(0)).unwrap();
+    tilemap.set_tile(Vector2Int::new(0, 0), TileCell2D::new(0)).unwrap();
     app.world.register_component::<Tilemap2D>("Tilemap2D");
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
     app.world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::splat(-32.0))
+            .with_local_position(Vector2::splat(-32.0))
             .to_world(),
     );
 }

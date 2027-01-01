@@ -1,5 +1,4 @@
 use acacia_core::Entity;
-use acacia_core::Rect;
 use acacia_ecs::{WorldTransform2D, WorldTransform3D};
 use acacia_editor_host::world_view::extensions::{
     WorldViewContext, WorldViewGuidePainter, WorldViewInfo, WorldViewPointer, WorldViewPointerOutcome,
@@ -162,7 +161,7 @@ impl WorldViewGuidePainter for GuidePainter<'_> {
     fn rectangle_2d(&mut self, view: [f32; 4], transform: &WorldTransform2D, size: Vec2, color: [u8; 4]) {
         self.renderer.draw_canvas2d_rect(
             self.marks,
-            Rect::from_min_max(Vec2::new(view[0], view[1]), Vec2::new(view[2], view[3])),
+            acacia_core::engine::rect_between(Vec2::new(view[0], view[1]), Vec2::new(view[2], view[3])),
             transform,
             size.to_array(),
             color,

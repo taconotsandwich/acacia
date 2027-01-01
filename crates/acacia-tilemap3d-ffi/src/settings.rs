@@ -4,7 +4,8 @@
 //! `checked_write` so deferred script callbacks read back their own pending
 //! values.
 
-use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
+use acacia_core::{Entity, Vector3};
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::checked_write::{read_component_with, write_component};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -21,7 +22,6 @@ use acacia_tilemap3d::engine::{
     check_tilemap_3d_stagger_axis, check_tilemap_3d_stagger_index, check_tilemap_3d_tile_anchor,
 };
 use acacia_tilemap3d::{Tilemap3D, TilemapCellLayout};
-use glam::Vec3;
 
 use crate::common::ffi_vec3;
 
@@ -69,12 +69,12 @@ pub extern "C" fn acacia_tilemap3d_get_cell_size(entity: FfiEntity, out_cell_siz
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_set_cell_size(entity: FfiEntity, cell_size: FfiVec3) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let cell_size = Vec3::new(cell_size.x, cell_size.y, cell_size.z);
+        let cell_size = Vector3::new(cell_size.x, cell_size.y, cell_size.z);
         write_component::<Tilemap3D, _, _>(
             Entity::from(entity),
             OVERLAY_KEY,
             MISSING,
-            |tilemap| check_tilemap_3d_cell_size(tilemap, cell_size),
+            |tilemap| check_tilemap_3d_cell_size(tilemap, cell_size.to_glam()),
             apply_tilemap_3d_cell_size,
         )
     })
@@ -101,12 +101,12 @@ pub extern "C" fn acacia_tilemap3d_get_tile_anchor(entity: FfiEntity, out_tile_a
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_set_tile_anchor(entity: FfiEntity, tile_anchor: FfiVec3) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let tile_anchor = Vec3::new(tile_anchor.x, tile_anchor.y, tile_anchor.z);
+        let tile_anchor = Vector3::new(tile_anchor.x, tile_anchor.y, tile_anchor.z);
         write_component::<Tilemap3D, _, _>(
             Entity::from(entity),
             OVERLAY_KEY,
             MISSING,
-            |tilemap| check_tilemap_3d_tile_anchor(tilemap, tile_anchor),
+            |tilemap| check_tilemap_3d_tile_anchor(tilemap, tile_anchor.to_glam()),
             apply_tilemap_3d_tile_anchor,
         )
     })

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector2;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -175,9 +176,9 @@ fn deferred_read_your_writes_and_rejected_writes_do_not_enqueue() {
 
         scope.with_mut(|w| {
             let live = *w.get_component::<ParallaxLayer>(entity).unwrap();
-            assert_eq!(live.scroll_factor(), Vec2::splat(0.5));
-            assert_eq!(live.repeat_size(), Vec2::new(256.0, 0.0));
-            assert_eq!(live.autoscroll(), Vec2::new(-4.0, 0.0));
+            assert_eq!(live.scroll_factor(), Vector2::splat(0.5));
+            assert_eq!(live.repeat_size(), Vector2::new(256.0, 0.0));
+            assert_eq!(live.autoscroll(), Vector2::new(-4.0, 0.0));
             assert_eq!(live.clock(), "real");
         });
     })

@@ -8,7 +8,7 @@ use acacia_animation2d::tracks::{
     ANIMATION_CLIP_2D_FORMAT_VERSION, Curve2D, CurveSegment2D, DeformKey2D, DeformTimeline2D, Keyframe2D,
     StoredAnimationClip2D, Timeline2D,
 };
-use acacia_core::{AssetId, Color, NodePose2D};
+use acacia_core::{AssetId, Color, NodePose2D, Vector2};
 use acacia_editor::project::create_unimported_project_asset;
 use acacia_editor::session::EditorSession;
 use glam::Vec2;
@@ -142,7 +142,7 @@ fn isolated_skeletal_clip_preview_scrubs_bone_pose_and_ffd_without_world_side_ef
                 name: "root".into(),
                 parent: None,
                 length: 10.0,
-                setup: BonePose2D::new(NodePose2D::IDENTITY, Vec2::ZERO),
+                setup: BonePose2D::new(NodePose2D::IDENTITY, Vector2::ZERO),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             }],
@@ -168,8 +168,12 @@ fn isolated_skeletal_clip_preview_scrubs_bone_pose_and_ffd_without_world_side_ef
                     name: "cloth".into(),
                     attachment: Attachment2D::Mesh(MeshAttachment2D {
                         sprite: AssetId::new(),
-                        uvs: vec![Vec2::ZERO, Vec2::X, Vec2::Y],
-                        vertices: VertexVertices2D::Local(vec![Vec2::ZERO, Vec2::new(8.0, 0.0), Vec2::new(0.0, 8.0)]),
+                        uvs: vec![Vector2::ZERO, Vector2::UNIT_X, Vector2::UNIT_Y],
+                        vertices: VertexVertices2D::Local(vec![
+                            Vector2::ZERO,
+                            Vector2::new(8.0, 0.0),
+                            Vector2::new(0.0, 8.0),
+                        ]),
                         indices: vec![0, 1, 2],
                         hull_vertex_count: 3,
                         color: Color::WHITE,

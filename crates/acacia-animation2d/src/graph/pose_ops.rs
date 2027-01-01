@@ -278,11 +278,11 @@ fn mask_slot_weight(skeleton: &Skeleton2D, mask: Option<&BoneMask>, slot: u16) -
 }
 
 fn lerp_color(a: Color, b: Color, t: f32) -> Color {
-    Color::new(
-        (a.r + (b.r - a.r) * t).clamp(0.0, 1.0),
-        (a.g + (b.g - a.g) * t).clamp(0.0, 1.0),
-        (a.b + (b.b - a.b) * t).clamp(0.0, 1.0),
-        (a.a + (b.a - a.a) * t).clamp(0.0, 1.0),
+    acacia_core::engine::color(
+        (a.r() + (b.r() - a.r()) * t).clamp(0.0, 1.0),
+        (a.g() + (b.g() - a.g()) * t).clamp(0.0, 1.0),
+        (a.b() + (b.b() - a.b()) * t).clamp(0.0, 1.0),
+        (a.a() + (b.a() - a.a()) * t).clamp(0.0, 1.0),
     )
 }
 

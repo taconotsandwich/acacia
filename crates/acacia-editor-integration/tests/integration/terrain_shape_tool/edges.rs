@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Vector2;
+use acacia_core::engine::ToGlam;
 use acacia_editor_protocol::{EditorHostResponse, EditorHostValue};
 use serde_json::{Value, json};
 
@@ -27,20 +29,25 @@ fn shift_selection_moves_a_group_and_box_selection_replaces_it() {
     let original = square();
     let tools = ShapeTools::new(&original, true);
     tools.activate();
-    tools.click(original[0].position);
+    tools.click(original[0].position.to_glam());
     let shift = ToolModifiers {
         shift: true,
         ..Default::default()
     };
-    tools.pointer_with_modifiers(WorldPointerPhase::Down, original[1].position, shift);
-    tools.pointer_with_modifiers(WorldPointerPhase::Up, original[1].position, shift);
+    tools.pointer_with_modifiers(WorldPointerPhase::Down, original[1].position.to_glam(), shift);
+    tools.pointer_with_modifiers(WorldPointerPhase::Up, original[1].position.to_glam(), shift);
     assert_eq!(tools.selected(), json!([0, 1]));
     let delta = Vec2::new(0.1, 0.2);
-    tools.pointer(WorldPointerPhase::Down, original[0].position);
-    tools.pointer(WorldPointerPhase::Move, original[0].position + delta);
-    tools.pointer(WorldPointerPhase::Up, original[0].position + delta);
+    tools.pointer(WorldPointerPhase::Down, original[0].position.to_glam());
+    tools.pointer(WorldPointerPhase::Move, original[0].position.to_glam() + delta);
+    tools.pointer(WorldPointerPhase::Up, original[0].position.to_glam() + delta);
     for (actual, expected) in tools.points()[..2].iter().zip(&original[..2]) {
-        assert!(actual.position.distance(expected.position + delta) < 0.0001);
+        assert!(
+            actual
+                .position
+                .distance((expected.position.to_glam() + delta).to_script())
+                < 0.0001
+        );
     }
     // The session thread delivers the undo's editor events to the tool once
     // the undo's turn ends.
@@ -56,18 +63,18 @@ fn continuous_tangent_drag_mirrors_direction_and_preserves_the_other_length() {
     let _turn = managed_session_turn();
     let mut original = square();
     original[0].mode = SplineTangentMode::Continuous;
-    original[0].in_tangent = Vec2::new(-0.3, 0.0);
-    original[0].out_tangent = Vec2::new(0.2, 0.0);
+    original[0].in_tangent = Vector2::new(-0.3, 0.0);
+    original[0].out_tangent = Vector2::new(0.2, 0.0);
     let tools = ShapeTools::new(&original, true);
     tools.activate();
-    tools.click(original[0].position);
+    tools.click(original[0].position.to_glam());
     let start = original[0].position + original[0].out_tangent;
-    let end = original[0].position + Vec2::new(0.2, 0.2);
-    tools.pointer(WorldPointerPhase::Down, start);
+    let end = original[0].position.to_glam() + Vec2::new(0.2, 0.2);
+    tools.pointer(WorldPointerPhase::Down, start.to_glam());
     tools.pointer(WorldPointerPhase::Move, end);
     tools.pointer(WorldPointerPhase::Up, end);
     let point = tools.points()[0];
-    assert!(point.out_tangent.distance(Vec2::new(0.2, 0.2)) < 0.0001);
+    assert!(point.out_tangent.distance(Vector2::new(0.2, 0.2)) < 0.0001);
     assert!((point.in_tangent.length() - 0.3).abs() < 0.0001);
     assert!(point.in_tangent.normalize().dot(point.out_tangent.normalize()) < -0.9999);
     assert!(tools.undo());
@@ -80,10 +87,10 @@ fn live_facade_edits_selected_metadata_in_one_undo_step_and_rejects_other_indice
     let original = square();
     let tools = ShapeTools::new(&original, true);
     tools.activate();
-    tools.click(original[1].position);
+    tools.click(original[1].position.to_glam());
     assert_eq!(tools.selected(), json!([1]));
     let point = SplinePoint2D {
-        position: Vec2::new(0.5, -0.5),
+        position: Vector2::new(0.5, -0.5),
         ..original[1]
     };
     let style = ShapePointStyle {
@@ -125,14 +132,14 @@ fn transformed_point_drags_write_local_coordinates_and_draw_without_querying() {
     }));
     tools.activate();
     let transform = glam::Affine2::from_scale_angle_translation(Vec2::new(-0.5, 0.7), 0.5, Vec2::new(0.2, 0.1));
-    let destination = original[0].position + Vec2::new(0.2, 0.1);
+    let destination = original[0].position.to_glam() + Vec2::new(0.2, 0.1);
     tools.pointer(
         WorldPointerPhase::Down,
-        transform.transform_point2(original[0].position),
+        transform.transform_point2(original[0].position.to_glam()),
     );
     tools.pointer(WorldPointerPhase::Move, transform.transform_point2(destination));
     tools.pointer(WorldPointerPhase::Up, transform.transform_point2(destination));
-    assert!(tools.points()[0].position.distance(destination) < 0.0001);
+    assert!(tools.points()[0].position.distance(destination.to_script()) < 0.0001);
     assert!(
         !tools.with(|services| services.draw_extension_tool()),
         "drawing must not dispatch editor queries every frame"
@@ -171,7 +178,7 @@ fn open_creation_and_minimum_point_count() {
     let points = [linear(Vec2::new(-0.75, 0.0)), linear(Vec2::new(0.75, 0.0))];
     let tools = ShapeTools::new(&points, false);
     tools.activate();
-    tools.click(points[0].position);
+    tools.click(points[0].position.to_glam());
     tools.key("Delete");
     assert_eq!(tools.points(), points);
     tools
@@ -199,10 +206,10 @@ fn point_drag_uses_the_world_viewport_snap_settings() {
     );
     assert!(response.is_success(), "{response:?}");
     tools.activate();
-    tools.pointer(WorldPointerPhase::Down, original[0].position);
+    tools.pointer(WorldPointerPhase::Down, original[0].position.to_glam());
     tools.pointer(WorldPointerPhase::Move, Vec2::new(-0.61, -0.36));
     tools.pointer(WorldPointerPhase::Up, Vec2::new(-0.61, -0.36));
-    assert_eq!(tools.points()[0].position, Vec2::new(-0.5, -0.25));
+    assert_eq!(tools.points()[0].position, Vector2::new(-0.5, -0.25));
     assert!(tools.undo());
     assert_eq!(tools.points(), original);
 }
@@ -226,7 +233,7 @@ fn inserted_point_drag_uses_the_world_viewport_snap_settings() {
     tools.pointer(WorldPointerPhase::Up, Vec2::new(0.13, -0.61));
     let points = tools.points();
     assert_eq!(points.len(), original.len() + 1);
-    assert_eq!(points[1].position, Vec2::new(0.25, -0.5));
+    assert_eq!(points[1].position, Vector2::new(0.25, -0.5));
     assert!(tools.undo());
     assert_eq!(tools.points(), original);
 }

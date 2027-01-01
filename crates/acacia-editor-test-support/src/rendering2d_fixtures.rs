@@ -23,7 +23,7 @@ pub fn loaded_atlas_2d() -> Handle<acacia_render2d::TextureAtlas> {
 pub fn loaded_sprite_2d(size_px: f32, ppu: f32, pivot: Vec2) -> Handle<acacia_render2d::Sprite> {
     let sprite = acacia_render2d::engine::sprite_from_atlas(
         loaded_atlas_2d(),
-        acacia_core::Rect::from_min_max(Vec2::ZERO, Vec2::splat(size_px)),
+        acacia_core::engine::rect_between(Vec2::ZERO, Vec2::splat(size_px)),
         pivot,
         ppu,
     );

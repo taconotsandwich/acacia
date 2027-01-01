@@ -1,3 +1,4 @@
+use acacia_core::Vector4;
 use acacia_curve::{Ease, StepPosition};
 
 use crate::animation::sample;
@@ -213,7 +214,7 @@ fn a_block_may_move_several_longhands_at_once() {
     assert_eq!(moved(&timeline), ["background-color", "opacity"]);
     assert_eq!(
         track(&timeline, "background-color").keys()[1].value,
-        acacia_value::Value::Vec4(glam::Vec4::new(1.0, 1.0, 1.0, 1.0))
+        acacia_value::Value::Vec4(Vector4::new(1.0, 1.0, 1.0, 1.0))
     );
 }
 

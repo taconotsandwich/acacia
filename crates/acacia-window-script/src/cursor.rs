@@ -1,3 +1,5 @@
+#[cfg(feature = "input")]
+use acacia_core::Vector2;
 use acacia_core::{TextureRef, WindowId};
 #[cfg(feature = "input")]
 use acacia_input::engine::{
@@ -8,7 +10,6 @@ use acacia_input::engine::{
 use acacia_input::{CursorState, Input};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_window::{CursorIcon, CursorMode, WindowCommand, WindowError};
-use glam::Vec2;
 
 use crate::Window;
 
@@ -44,7 +45,7 @@ impl Cursor {
     pub fn set_cursor(
         ctx: &mut ScriptCtx<'_>,
         texture: TextureRef,
-        hotspot: Vec2,
+        hotspot: Vector2,
         mode: CursorMode,
     ) -> Result<(), WindowError> {
         #[cfg(feature = "input")]
@@ -60,7 +61,7 @@ impl Cursor {
     fn place_picture(
         ctx: &mut ScriptCtx<'_>,
         texture: TextureRef,
-        hotspot: Vec2,
+        hotspot: Vector2,
         mode: CursorMode,
     ) -> Result<(), WindowError> {
         let capabilities = crate::window::pointer_capabilities(ctx);

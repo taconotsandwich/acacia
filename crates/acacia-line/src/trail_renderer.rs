@@ -1,4 +1,5 @@
 use acacia_app::Time;
+use acacia_core::engine::ToGlam;
 use acacia_core::{Color, Entity, OverflowPolicy, RingBuffer};
 use acacia_ecs::{
     Active, Commands, Component, Deactivated, IncludeInactive, WorldTransform3D,
@@ -625,7 +626,7 @@ pub fn trail_renderer_update(
     let current_time = time.map_or(0.0, |time| time.total_secs() as f32);
 
     for (entity, mut trail, transform) in trails.iter_mut() {
-        trail.update_points(transform.position(), current_time);
+        trail.update_points(transform.position().to_glam(), current_time);
         if trail.autodestruct
             && !trail.emitting
             && trail.state.ring_buffer.is_empty()
@@ -649,7 +650,7 @@ pub fn trail_renderer_clear_deactivated(
 /// Rebuild every active trail's ribbon from its current points.
 pub fn trail_renderer_rebuild_meshes(mut trails: Query<'_, (&mut TrailRenderer, &WorldTransform3D), Active>) {
     for (mut trail, transform) in trails.iter_mut() {
-        let transform_z_axis = (transform.rotation() * Vec3::Z).normalize_or_zero();
+        let transform_z_axis = (transform.rotation().to_glam() * Vec3::Z).normalize_or_zero();
         trail.rebuild_ribbon(transform_z_axis);
     }
 }

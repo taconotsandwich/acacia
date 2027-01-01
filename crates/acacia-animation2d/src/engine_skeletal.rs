@@ -3,6 +3,8 @@
 //! integration tests without widening [`crate::script`].
 
 use acacia_core::AssetId;
+#[cfg(feature = "render")]
+use acacia_core::engine::ToScript;
 use acacia_loader::{AssetServer, Handle};
 use glam::Affine2;
 
@@ -564,7 +566,13 @@ pub fn apply_animator_2d_transform_constraint_mix(
     scale_mix: Vec2,
     shear_y_mix: f32,
 ) {
-    let _ = animator.set_transform_constraint_mix(constraint, rotate_mix, translate_mix, scale_mix, shear_y_mix);
+    let _ = animator.set_transform_constraint_mix(
+        constraint,
+        rotate_mix,
+        translate_mix.to_script(),
+        scale_mix.to_script(),
+        shear_y_mix,
+    );
 }
 
 #[cfg(feature = "render")]
@@ -584,7 +592,7 @@ pub fn apply_animator_2d_path_constraint_mix(
     rotate_mix: f32,
     translate_mix: Vec2,
 ) {
-    let _ = animator.set_path_constraint_mix(constraint, rotate_mix, translate_mix);
+    let _ = animator.set_path_constraint_mix(constraint, rotate_mix, translate_mix.to_script());
 }
 
 #[cfg(feature = "render")]
@@ -598,12 +606,12 @@ pub fn apply_animator_2d_physics_constraint_mix(
 
 #[cfg(feature = "render")]
 pub fn apply_animator_2d_physics_translate(animator: &mut Animator2D, delta: Vec2) {
-    let _ = animator.physics_translate(delta);
+    let _ = animator.physics_translate(delta.to_script());
 }
 
 #[cfg(feature = "render")]
 pub fn apply_animator_2d_physics_rotate(animator: &mut Animator2D, origin: Vec2, radians: f32) {
-    let _ = animator.physics_rotate(origin, radians);
+    let _ = animator.physics_rotate(origin.to_script(), radians);
 }
 
 #[cfg(feature = "render")]
@@ -732,28 +740,8 @@ pub fn ragdoll_mapping_2d_validate(mapping: &RagdollMapping2D, skeleton: &Skelet
 // ---------------------------------------------------------------------------
 
 #[cfg(feature = "render")]
-pub fn check_unit_color(color: Color) -> Result<Color, SkeletonRendererError> {
-    let channels = [color.r, color.g, color.b, color.a];
-    if channels.into_iter().any(|c| !c.is_finite()) {
-        return Err(SkeletonRendererError::NonFiniteColor);
-    }
-    if channels.into_iter().any(|c| !(0.0..=1.0).contains(&c)) {
-        return Err(SkeletonRendererError::ColorOutOfRange);
-    }
-    Ok(color)
-}
-
-#[cfg(feature = "render")]
 pub fn apply_skeleton_renderer_color(renderer: &mut SkeletonRenderer, color: Color) {
     let _ = renderer.set_color(color);
-}
-
-#[cfg(feature = "render")]
-pub fn check_optional_unit_color(color: Option<Color>) -> Result<Option<Color>, SkeletonRendererError> {
-    if let Some(c) = color {
-        check_unit_color(c)?;
-    }
-    Ok(color)
 }
 
 #[cfg(feature = "render")]
@@ -798,10 +786,6 @@ pub fn check_skeleton_renderer_slot_tint(
 ) -> Result<(u16, SlotTintOverride2D), SkeletonRendererError> {
     if usize::from(slot) >= MAX_SLOTS_2D {
         return Err(SkeletonRendererError::SlotIndexOutOfRange(slot));
-    }
-    check_unit_color(override_tint.color)?;
-    if let Some(dark) = override_tint.dark_color {
-        check_unit_color(dark)?;
     }
     Ok((slot, override_tint))
 }
@@ -895,7 +879,7 @@ pub fn apply_socket_attachment_2d_slot_name(socket: &mut SocketAttachment2D, nam
 
 #[cfg(feature = "render")]
 pub fn apply_socket_attachment_2d_offset_position(socket: &mut SocketAttachment2D, position: Vec2) {
-    socket.set_offset_position(position);
+    socket.set_offset_position(position.to_script());
 }
 
 #[cfg(feature = "render")]
@@ -905,7 +889,7 @@ pub fn apply_socket_attachment_2d_offset_rotation(socket: &mut SocketAttachment2
 
 #[cfg(feature = "render")]
 pub fn apply_socket_attachment_2d_offset_scale(socket: &mut SocketAttachment2D, scale: Vec2) {
-    socket.set_offset_scale(scale);
+    socket.set_offset_scale(scale.to_script());
 }
 
 #[cfg(feature = "render")]

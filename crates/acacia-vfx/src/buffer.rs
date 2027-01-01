@@ -1,6 +1,6 @@
 //! Structure-of-arrays particle storage.
 
-use glam::Vec4;
+use acacia_core::Vector4;
 
 mod trail;
 mod vector;
@@ -39,19 +39,19 @@ pub struct ParticleBuffer<V: ParticleVec> {
     seed: Vec<u32>,
     /// The values the particle was born with. Size and color modifiers
     /// multiply these, rotation modifiers turn them further.
-    start_color: Vec<Vec4>,
+    start_color: Vec<Vector4>,
     start_size: Vec<f32>,
     start_rotation: Vec<V::Rotation>,
 
     // Optional fields (allocated only if enabled).
-    color: Option<Vec<Vec4>>,
+    color: Option<Vec<Vector4>>,
     size: Option<Vec<f32>>,
     rotation: Option<Vec<V::Rotation>>,
     angular_velocity: Option<Vec<V::Spin>>,
     /// The texture-sheet cell each particle shows.
     frame: Option<Vec<f32>>,
     /// Data a script gives each particle; the simulation never changes it.
-    custom_data: Option<Vec<Vec4>>,
+    custom_data: Option<Vec<Vector4>>,
     /// Newest-first ring of the last [`TRAIL_SAMPLES`] positions per particle.
     /// Lives here rather than in a render-side side table because
     /// [`Self::swap_remove`] reorders slots: an index-keyed history kept
@@ -84,7 +84,7 @@ impl<V: ParticleVec> ParticleBuffer<V> {
             age: vec![0.0; cap],
             lifetime: vec![0.0; cap],
             seed: vec![0; cap],
-            start_color: vec![Vec4::ONE; cap],
+            start_color: vec![Vector4::ONE; cap],
             start_size: vec![1.0; cap],
             start_rotation: vec![V::Rotation::default(); cap],
             color: None,
@@ -129,7 +129,7 @@ impl<V: ParticleVec> ParticleBuffer<V> {
     /// Idempotent: a no-op if already enabled.
     pub fn enable_color(&mut self) {
         if self.color.is_none() {
-            let mut lane = vec![Vec4::ONE; self.capacity as usize];
+            let mut lane = vec![Vector4::ONE; self.capacity as usize];
             lane[..self.count as usize].copy_from_slice(self.start_colors());
             self.color = Some(lane);
         }
@@ -172,7 +172,7 @@ impl<V: ParticleVec> ParticleBuffer<V> {
     /// Allocate the `custom_data` array, defaulting to zeros. Idempotent.
     pub fn enable_custom_data(&mut self) {
         if self.custom_data.is_none() {
-            self.custom_data = Some(vec![Vec4::ZERO; self.capacity as usize]);
+            self.custom_data = Some(vec![Vector4::ZERO; self.capacity as usize]);
         }
     }
 
@@ -262,7 +262,7 @@ impl<V: ParticleVec> ParticleBuffer<V> {
             self.enable_rotation();
             self.enable_angular_velocity();
         }
-        if init.custom_data != Vec4::ZERO {
+        if init.custom_data != Vector4::ZERO {
             self.enable_custom_data();
         }
         let i = self.count as usize;
@@ -410,7 +410,7 @@ impl<V: ParticleVec> ParticleBuffer<V> {
 
     /// Live particle colors, if the `color` field is enabled.
     #[inline]
-    pub fn colors(&self) -> Option<&[Vec4]> {
+    pub fn colors(&self) -> Option<&[Vector4]> {
         self.color.as_deref().map(|c| &c[..self.count as usize])
     }
 
@@ -434,7 +434,7 @@ impl<V: ParticleVec> ParticleBuffer<V> {
 
     /// Live particle custom data, if the `custom_data` field is enabled.
     #[inline]
-    pub fn custom_data(&self) -> Option<&[Vec4]> {
+    pub fn custom_data(&self) -> Option<&[Vector4]> {
         self.custom_data.as_deref().map(|d| &d[..self.count as usize])
     }
 
@@ -466,7 +466,7 @@ impl<V: ParticleVec> ParticleBuffer<V> {
 
     /// Live particles' start colors.
     #[inline]
-    pub fn start_colors(&self) -> &[Vec4] {
+    pub fn start_colors(&self) -> &[Vector4] {
         &self.start_color[..self.count as usize]
     }
 
@@ -496,11 +496,11 @@ impl<V: ParticleVec> ParticleBuffer<V> {
         self.age.resize(n, 0.0);
         self.lifetime.resize(n, 0.0);
         self.seed.resize(n, 0);
-        self.start_color.resize(n, Vec4::ONE);
+        self.start_color.resize(n, Vector4::ONE);
         self.start_size.resize(n, 1.0);
         self.start_rotation.resize(n, V::Rotation::default());
         if let Some(lane) = self.color.as_mut() {
-            lane.resize(n, Vec4::ONE);
+            lane.resize(n, Vector4::ONE);
         }
         if let Some(lane) = self.size.as_mut() {
             lane.resize(n, 1.0);
@@ -515,7 +515,7 @@ impl<V: ParticleVec> ParticleBuffer<V> {
             lane.resize(n, 0.0);
         }
         if let Some(lane) = self.custom_data.as_mut() {
-            lane.resize(n, Vec4::ZERO);
+            lane.resize(n, Vector4::ZERO);
         }
         if let Some(lane) = self.trail.as_mut() {
             lane.resize(n, [V::zero(); TRAIL_SAMPLES]);
@@ -555,10 +555,10 @@ pub(crate) struct ParticleLanes<'a, V: ParticleVec> {
     pub age: &'a mut [f32],
     pub lifetime: &'a [f32],
     pub seed: &'a [u32],
-    pub start_color: &'a [Vec4],
+    pub start_color: &'a [Vector4],
     pub start_size: &'a [f32],
     pub start_rotation: &'a [V::Rotation],
-    pub color: Option<&'a mut [Vec4]>,
+    pub color: Option<&'a mut [Vector4]>,
     pub size: Option<&'a mut [f32]>,
     pub rotation: Option<&'a mut [V::Rotation]>,
     pub angular_velocity: Option<&'a [V::Spin]>,
@@ -594,11 +594,11 @@ pub(crate) struct ParticleInit<V: ParticleVec> {
     pub velocity: V,
     pub lifetime: f32,
     pub seed: u32,
-    pub color: Vec4,
+    pub color: Vector4,
     pub size: f32,
     pub rotation: V::Rotation,
     pub angular_velocity: V::Spin,
-    pub custom_data: Vec4,
+    pub custom_data: Vector4,
 }
 
 impl<V: ParticleVec> ParticleInit<V> {
@@ -610,11 +610,11 @@ impl<V: ParticleVec> ParticleInit<V> {
             velocity,
             lifetime,
             seed: 0,
-            color: Vec4::ONE,
+            color: Vector4::ONE,
             size: 1.0,
             rotation: V::Rotation::default(),
             angular_velocity: V::Spin::default(),
-            custom_data: Vec4::ZERO,
+            custom_data: Vector4::ZERO,
         }
     }
 }

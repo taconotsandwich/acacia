@@ -217,10 +217,10 @@ metadata = "sheet.json"
         .expect("sprite output");
     let sprite = read_sprite(&sprite_output.output_path);
     let trim = sprite.trim_rect.expect("trim_rect must be set");
-    assert!((trim.x - 4.0).abs() < 1e-6);
-    assert!((trim.y - 2.0).abs() < 1e-6);
-    assert!((trim.width - 8.0).abs() < 1e-6);
-    assert!((trim.height - 6.0).abs() < 1e-6);
+    assert!((trim.x() - 4.0).abs() < 1e-6);
+    assert!((trim.y() - 2.0).abs() < 1e-6);
+    assert!((trim.width() - 8.0).abs() < 1e-6);
+    assert!((trim.height() - 6.0).abs() < 1e-6);
 
     remove_project(&asset_dir);
 }

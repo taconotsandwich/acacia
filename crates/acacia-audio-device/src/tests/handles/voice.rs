@@ -8,6 +8,7 @@ use acacia_audio_spatial::spatial::listeners::AudioListenerSelection;
 use acacia_audio_spatial::spatial::occlusion::AudioOcclusion;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 use acacia_audio_voice::voice::source::AudioPlaybackState;
+use acacia_core::Quaternion;
 use acacia_script_rs::script::{Start, Update, script};
 
 const INACTIVE: &str = "voice is not active";
@@ -131,7 +132,7 @@ fn a_call_of_another_kind_of_source_is_refused() {
         assert_eq!(clip.ambisonic(ctx).unwrap(), None);
         assert!(clip.ambisonic_rotation(ctx).is_err());
         assert!(
-            clip.rotate_soundfield(ctx, AmbisonicOrder(1), glam::Quat::IDENTITY)
+            clip.rotate_soundfield(ctx, AmbisonicOrder(1), Quaternion::IDENTITY)
                 .is_err()
         );
         clip.set_tempo(ctx, 0.5).unwrap();

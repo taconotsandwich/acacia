@@ -6,6 +6,7 @@
 //! * preserves reachability around the obstacle, and
 //! * restores the base mesh when [`NavigationWorld3D::clear_carved`] is called.
 
+use acacia_core::Vector3;
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
@@ -113,7 +114,7 @@ fn carved_nav_mesh_has_no_walkable_area_inside_box_obstacle() {
     // boundary itself -- that's tighter than pure removal, not a
     // regression.
     let hit = nav
-        .sample_position(Vec3::new(5.0, 0.0, 5.0), 5.0, NavAgentTypeId(0))
+        .sample_position(Vector3::new(5.0, 0.0, 5.0), 5.0, NavAgentTypeId(0))
         .expect("sample_position must find a polygon");
     let strict_inside = point_strictly_inside_polygon_2d(&footprint, Vec2::new(hit.position.x, hit.position.z));
     assert!(
@@ -177,7 +178,11 @@ fn carved_nav_mesh_still_reachable_around_obstacle() {
     acacia_navigation3d::engine::recarve(&mut nav, NavAgentTypeId(0), &[ObstacleVolume::unbounded(footprint)]);
 
     assert!(
-        nav.is_reachable(Vec3::new(1.0, 0.0, 1.0), Vec3::new(9.0, 0.0, 9.0), NavAgentTypeId(0)),
+        nav.is_reachable(
+            Vector3::new(1.0, 0.0, 1.0),
+            Vector3::new(9.0, 0.0, 9.0),
+            NavAgentTypeId(0)
+        ),
         "two non-blocked points on the carved mesh should still be connected"
     );
 }
@@ -218,7 +223,11 @@ fn clearing_carved_restores_base_nav_mesh() {
         restored, base_poly_count,
         "clear_carved must restore the base navmesh's polygon count"
     );
-    let path = nav.find_path(Vec3::new(1.0, 0.0, 1.0), Vec3::new(5.0, 0.0, 5.0), NavAgentTypeId(0));
+    let path = nav.find_path(
+        Vector3::new(1.0, 0.0, 1.0),
+        Vector3::new(5.0, 0.0, 5.0),
+        NavAgentTypeId(0),
+    );
     assert!(
         !path.is_empty(),
         "find_path should succeed once the carved variant is cleared"
@@ -261,7 +270,7 @@ fn recarve_replaces_previous_carved_variant() {
     // After the first carve the previously-removed (5,5) area should not
     // contain any kept polygon's centroid.
     let first_hit = nav
-        .sample_position(Vec3::new(5.0, 0.0, 5.0), 5.0, NavAgentTypeId(0))
+        .sample_position(Vector3::new(5.0, 0.0, 5.0), 5.0, NavAgentTypeId(0))
         .expect("sample_position on first carve");
 
     // Second carve at a different location should replace the first
@@ -288,7 +297,7 @@ fn recarve_replaces_previous_carved_variant() {
     // footprint. Boundary touches are allowed (retriangulation snaps
     // exactly onto the obstacle silhouette).
     let second_hit = nav
-        .sample_position(Vec3::new(2.0, 0.0, 2.0), 5.0, NavAgentTypeId(0))
+        .sample_position(Vector3::new(2.0, 0.0, 2.0), 5.0, NavAgentTypeId(0))
         .expect("sample_position on second carve");
     let second_inside = point_strictly_inside_polygon_2d(
         &second_footprint,
@@ -305,11 +314,11 @@ fn recarve_replaces_previous_carved_variant() {
     let dist_first = (Vec2::new(5.0, 5.0) - Vec2::new(first_hit.position.x, first_hit.position.z)).length();
     let dist_after_second = (Vec2::new(5.0, 5.0)
         - Vec2::new(
-            nav.sample_position(Vec3::new(5.0, 0.0, 5.0), 5.0, NavAgentTypeId(0))
+            nav.sample_position(Vector3::new(5.0, 0.0, 5.0), 5.0, NavAgentTypeId(0))
                 .expect("sample (5,5) after second carve")
                 .position
                 .x,
-            nav.sample_position(Vec3::new(5.0, 0.0, 5.0), 5.0, NavAgentTypeId(0))
+            nav.sample_position(Vector3::new(5.0, 0.0, 5.0), 5.0, NavAgentTypeId(0))
                 .expect("sample (5,5) after second carve")
                 .position
                 .z,

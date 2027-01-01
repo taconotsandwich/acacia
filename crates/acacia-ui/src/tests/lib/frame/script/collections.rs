@@ -98,7 +98,7 @@ fn collection_insertion_above_the_viewport_preserves_the_visible_row() {
         let row = doc
             .find_collection_item(&list, &UICollectionKey::Integer(4), "row")
             .unwrap();
-        assert_eq!(list.set_scroll_offset(Vec2::new(0.0, 60.0)), Ok(()));
+        assert_eq!(list.set_scroll_offset(Vector2::new(0.0, 60.0)), Ok(()));
         let before = row.get_bounding_client_rect();
         assert_eq!(
             doc.apply_collection_diff(
@@ -120,7 +120,7 @@ fn collection_insertion_above_the_viewport_preserves_the_visible_row() {
         .find_collection_item(&list, &UICollectionKey::Integer(4), "row")
         .unwrap();
     assert_eq!(before, row.get_bounding_client_rect());
-    assert_eq!(list.scroll_offset(), Vec2::new(0.0, 80.0));
+    assert_eq!(list.scroll_offset(), Vector2::new(0.0, 80.0));
 }
 
 #[test]

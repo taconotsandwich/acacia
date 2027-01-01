@@ -1,7 +1,7 @@
 use super::outcomes::reported_outcome;
+use acacia_core::Vector3;
 use acacia_ecs::{transform3d::Transform3D, world::World};
 use acacia_tween::{TweenClip, TweenClock, TweenOutcome, TweenSettings, TweenTarget, TweenUpdatePhase, runtime};
-use glam::Vec3;
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
@@ -18,7 +18,7 @@ fn silent_seek_preserves_liveness_and_never_rearms_old_markers() {
     let completes = Arc::new(AtomicUsize::new(0));
     let clip = TweenClip::to(
         TweenTarget::local_position_3d(entity).unwrap(),
-        Vec3::X * 20.0,
+        Vector3::UNIT_X * 20.0,
         2.0,
         TweenSettings::default(),
     )

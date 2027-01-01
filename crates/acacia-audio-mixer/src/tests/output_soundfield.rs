@@ -1,6 +1,7 @@
 use super::*;
 use acacia_audio_core::channels::SpeakerInternal;
 use acacia_benchmark_support::soundfield_fixture::{HIGHER_ORDERS, ambisonic_direction, loudest};
+use acacia_core::engine::ToScript;
 
 fn basis(order: usize, direction: DVec3) -> Vec<f64> {
     let mut output = vec![f64::NAN; (order + 1) * (order + 1)];
@@ -35,7 +36,7 @@ fn energy_vector(energy: &[f32], speakers: &[Option<Vec3>]) -> Vec3 {
 
 /// Energy each speaker receives from a unit plane wave at `direction`.
 fn speaker_energy(order: AmbisonicOrder, layout: &AudioSpeakerLayout, direction: Vec3) -> Vec<f32> {
-    let encoded = order.encoding_matrix(direction).unwrap();
+    let encoded = order.encoding_matrix(direction.to_script()).unwrap();
     let decoder = order.decoding_matrix(layout).unwrap();
     decoded_energy(&encoded, &decoder)
 }
@@ -121,7 +122,7 @@ fn harmonics_obey_the_addition_theorem_through_fifth_order() {
 #[test]
 fn encoding_refuses_a_bad_order_or_direction() {
     for bad in [0, 6] {
-        assert!(AmbisonicOrder(bad).encoding_matrix(Vec3::X).is_err());
+        assert!(AmbisonicOrder(bad).encoding_matrix(Vector3::UNIT_X).is_err());
         assert!(
             AmbisonicOrder(bad)
                 .decoding_matrix(&AudioSpeakerLayout::stereo())
@@ -129,10 +130,13 @@ fn encoding_refuses_a_bad_order_or_direction() {
         );
     }
     for direction in [Vec3::ZERO, Vec3::NAN, Vec3::INFINITY] {
-        assert!(AmbisonicOrder(3).encoding_matrix(direction).is_err());
+        assert!(AmbisonicOrder(3).encoding_matrix(direction.to_script()).is_err());
     }
     assert_eq!(
-        AmbisonicOrder(5).encoding_matrix(Vec3::X).unwrap().output_channels(),
+        AmbisonicOrder(5)
+            .encoding_matrix(Vector3::UNIT_X)
+            .unwrap()
+            .output_channels(),
         36
     );
 }
@@ -221,7 +225,7 @@ fn mean_energy_matches_first_order_at_every_order() {
         directions
             .iter()
             .map(|direction| {
-                let encoded = AmbisonicOrder(value).encoding_matrix(*direction).unwrap();
+                let encoded = AmbisonicOrder(value).encoding_matrix(direction.to_script()).unwrap();
                 decoded_energy(&encoded, &decoder).iter().sum::<f32>()
             })
             .sum::<f32>()
@@ -283,13 +287,19 @@ fn rotating_the_field_moves_its_energy_with_it() {
     // A quarter turn about up carries forward to left.
     let turn = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
     for value in [1, 2, 3, 4, 5] {
-        let encoded = AmbisonicOrder(value).encoding_matrix(Vec3::X).unwrap();
-        let decoder = AmbisonicOrder(value).rotated_decoding_matrix(&layout, turn).unwrap();
+        let encoded = AmbisonicOrder(value).encoding_matrix(Vector3::UNIT_X).unwrap();
+        let decoder = AmbisonicOrder(value)
+            .rotated_decoding_matrix(&layout, turn.to_script())
+            .unwrap();
         let energy = decoded_energy(&encoded, &decoder);
         assert_eq!(loudest(&energy), left, "order {value}: {energy:?}");
     }
     for bad in [Quat::from_array([0.0; 4]), Quat::from_array([f32::NAN; 4])] {
-        assert!(AmbisonicOrder(3).rotated_decoding_matrix(&layout, bad).is_err());
+        assert!(
+            AmbisonicOrder(3)
+                .rotated_decoding_matrix(&layout, bad.to_script())
+                .is_err()
+        );
     }
 }
 
@@ -298,8 +308,14 @@ fn rotating_the_field_moves_its_energy_with_it() {
 fn first_order_matrices_are_the_existing_ones() {
     for direction in [Vec3::X, Vec3::new(0.3, -0.7, 0.2)] {
         assert_eq!(
-            AmbisonicOrder(1).encoding_matrix(direction).unwrap().gains(),
-            AudioAmbisonicFormat::Ambix.encoding_matrix(direction).unwrap().gains()
+            AmbisonicOrder(1)
+                .encoding_matrix(direction.to_script())
+                .unwrap()
+                .gains(),
+            AudioAmbisonicFormat::Ambix
+                .encoding_matrix(direction.to_script())
+                .unwrap()
+                .gains()
         );
     }
     for layout in [

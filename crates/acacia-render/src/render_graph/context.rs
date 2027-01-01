@@ -1,4 +1,6 @@
 use acacia_app::RenderLayerMask;
+use acacia_core::Matrix4x4;
+use acacia_core::engine::ToScript;
 use acacia_ecs::World;
 use glam::Mat4;
 
@@ -109,13 +111,13 @@ impl<'w> RenderGraphContext<'w> {
     }
 
     /// Previous frame's unjittered view-projection matrix, if available.
-    pub fn previous_view_projection(&self) -> Option<Mat4> {
-        self.previous_view_projection
+    pub fn previous_view_projection(&self) -> Option<Matrix4x4> {
+        self.previous_view_projection.to_script()
     }
 
     /// Current frame's view-projection matrix, if available.
-    pub fn view_projection(&self) -> Option<Mat4> {
-        self.view_projection
+    pub fn view_projection(&self) -> Option<Matrix4x4> {
+        self.view_projection.to_script()
     }
 
     /// Render target width in pixels (after render scale).

@@ -17,6 +17,7 @@ fn capture(log: &IntentLog, ids: &[ActionId], frame: u64, time: f64) -> FrameInp
 }
 
 use super::*;
+use acacia_core::Vector2;
 
 #[test]
 fn capture_started_action() {
@@ -219,12 +220,12 @@ fn injecting_a_canceled_typed_value_restores_neutral_state() {
         actions: vec![FrameActionState {
             action_id: action,
             phase: ActionPhase::Canceled,
-            value: InputValue::Vector2([0.5, 0.25]),
+            value: InputValue::Vector2(Vector2::new(0.5, 0.25)),
         }],
     };
     let mut log = IntentLog::new(16);
     inject(&frame, &mut log);
     assert!(!log.is_pressed(action));
-    assert_eq!(log.current_value(action), InputValue::Vector2([0.0, 0.0]));
+    assert_eq!(log.current_value(action), InputValue::Vector2(Vector2::ZERO));
     assert_eq!(log.current_phase(action), ActionPhase::Canceled);
 }

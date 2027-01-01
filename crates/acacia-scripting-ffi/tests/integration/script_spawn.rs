@@ -1,4 +1,10 @@
+#[cfg(feature = "dimension-2d")]
+use acacia_core::Vector2;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_core::engine::ToGlam;
 use acacia_core::{AssetId, Entity};
+#[cfg(feature = "dimension-3d")]
+use acacia_core::{Quaternion, Vector3};
 use acacia_ecs::World;
 use acacia_node::{NodeComponentRegistry, NodeDimension, NodeFile, NodeLoadPolicy};
 use acacia_node::{NodeInstanceSource, ensure_node_runtime, node_dimension, stable_component_payload};
@@ -243,9 +249,9 @@ fn two_dimensional_world_placement_survives_parenting() {
     world.add_component(
         parent,
         Transform2D::identity()
-            .with_local_position(glam::Vec2::new(100.0, 50.0))
+            .with_local_position(Vector2::new(100.0, 50.0))
             .with_local_rotation(0.0)
-            .with_local_scale(glam::Vec2::splat(2.0)),
+            .with_local_scale(Vector2::splat(2.0)),
     );
     let mut file = file();
     for node in &mut file.nodes {
@@ -258,20 +264,20 @@ fn two_dimensional_world_placement_survives_parenting() {
         SpawnOptions {
             parent: Some(parent),
             placement: Some(SpawnPlacement::D2(NodePose2D::new(
-                glam::Vec2::new(120.0, 70.0),
+                Vector2::new(120.0, 70.0),
                 0.0,
-                glam::Vec2::ONE,
+                Vector2::ONE,
             ))),
             ..Default::default()
         },
     );
     assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
     let local = world.get_component::<Transform2D>(root).unwrap();
-    assert_eq!(local.local_position(), glam::Vec2::splat(10.0));
-    assert_eq!(local.local_scale(), glam::Vec2::splat(0.5));
+    assert_eq!(local.local_position(), Vector2::splat(10.0));
+    assert_eq!(local.local_scale(), Vector2::splat(0.5));
     let global = world.get_component::<WorldTransform2D>(root).unwrap();
-    assert_eq!(global.position(), glam::Vec2::new(120.0, 70.0));
-    assert_eq!(global.scale(), glam::Vec2::ONE);
+    assert_eq!(global.position(), Vector2::new(120.0, 70.0));
+    assert_eq!(global.scale(), Vector2::ONE);
 }
 
 /// Under a parent flipped on y, the root's local carries the flip on its
@@ -291,9 +297,9 @@ fn two_dimensional_world_pose_survives_a_parent_flipped_on_y() {
         scale: [1.0, 1.0],
     };
     let placed = SpawnPlacement::D2(NodePose2D::new(
-        Vec2::from_array(pose.position),
+        Vector2::from_array(pose.position),
         pose.rotation,
-        Vec2::from_array(pose.scale),
+        Vector2::from_array(pose.scale),
     ));
     for (placement, keep_world_pose) in [(Some(placed), false), (None, true)] {
         let mut world = world();
@@ -301,9 +307,9 @@ fn two_dimensional_world_pose_survives_a_parent_flipped_on_y() {
         world.add_component(
             parent,
             Transform2D::identity()
-                .with_local_position(Vec2::new(100.0, 50.0))
+                .with_local_position(Vector2::new(100.0, 50.0))
                 .with_local_rotation(0.0)
-                .with_local_scale(Vec2::new(2.0, -2.0)),
+                .with_local_scale(Vector2::new(2.0, -2.0)),
         );
         let mut file = file();
         for node in &mut file.nodes {
@@ -322,16 +328,19 @@ fn two_dimensional_world_pose_survives_a_parent_flipped_on_y() {
         assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
         let local = *world.get_component::<Transform2D>(root).unwrap();
         assert!(
-            local.local_position().abs_diff_eq(Vec2::new(10.0, -10.0), 1e-4)
+            local
+                .local_position()
+                .to_glam()
+                .abs_diff_eq(Vec2::new(10.0, -10.0), 1e-4)
                 && (local.local_rotation() + 0.3).abs() < 1e-5
-                && local.local_scale().abs_diff_eq(Vec2::new(0.5, -0.5), 1e-5),
+                && local.local_scale().to_glam().abs_diff_eq(Vec2::new(0.5, -0.5), 1e-5),
             "{local:?}"
         );
         let global = *world.get_component::<WorldTransform2D>(root).unwrap();
         assert!(
-            global.position().abs_diff_eq(Vec2::new(120.0, 70.0), 1e-4)
+            global.position().to_glam().abs_diff_eq(Vec2::new(120.0, 70.0), 1e-4)
                 && (global.rotation() - 0.3).abs() < 1e-5
-                && global.scale().abs_diff_eq(Vec2::ONE, 1e-5),
+                && global.scale().to_glam().abs_diff_eq(Vec2::ONE, 1e-5),
             "{global:?}"
         );
     }
@@ -352,9 +361,9 @@ fn two_dimensional_spawn_under_a_general_parent_is_a_transform_root() {
         scale: [1.0, 1.0],
     };
     let placed = SpawnPlacement::D2(NodePose2D::new(
-        glam::Vec2::from_array(pose.position),
+        Vector2::from_array(pose.position),
         pose.rotation,
-        glam::Vec2::from_array(pose.scale),
+        Vector2::from_array(pose.scale),
     ));
     for (placement, keep_world_pose) in [(Some(placed), false), (None, true)] {
         let mut world = world();
@@ -376,9 +385,9 @@ fn two_dimensional_spawn_under_a_general_parent_is_a_transform_root() {
         assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
         assert_eq!(world.get_component::<acacia_ecs::Parent>(root).unwrap().0, parent);
         let local = world.get_component::<Transform2D>(root).unwrap();
-        assert_eq!(local.local_position(), glam::Vec2::new(120.0, 70.0));
+        assert_eq!(local.local_position(), Vector2::new(120.0, 70.0));
         let global = world.get_component::<WorldTransform2D>(root).unwrap();
-        assert_eq!(global.position(), glam::Vec2::new(120.0, 70.0));
+        assert_eq!(global.position(), Vector2::new(120.0, 70.0));
     }
 }
 
@@ -401,9 +410,9 @@ fn invalid_3d_placement_is_rejected_before_reserving_entities() {
             file,
             SpawnOptions {
                 placement: Some(SpawnPlacement::D3(NodePose3D::new(
-                    glam::Vec3::ZERO,
-                    glam::Quat::from_array(rotation),
-                    glam::Vec3::ONE,
+                    Vector3::ZERO,
+                    Quaternion::from_array(rotation),
+                    Vector3::ONE,
                 ))),
                 ..Default::default()
             },
@@ -450,9 +459,9 @@ fn three_dimensional_world_placement_survives_parenting() {
     world.add_component(
         parent,
         Transform3D::identity()
-            .with_local_position(glam::Vec3::splat(10.0))
-            .with_local_rotation(glam::Quat::IDENTITY)
-            .with_local_scale(glam::Vec3::splat(2.0)),
+            .with_local_position(Vector3::splat(10.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::splat(2.0)),
     );
     let mut file = file();
     for node in &mut file.nodes {
@@ -465,19 +474,19 @@ fn three_dimensional_world_placement_survives_parenting() {
         SpawnOptions {
             parent: Some(parent),
             placement: Some(SpawnPlacement::D3(NodePose3D::new(
-                glam::Vec3::splat(20.0),
-                glam::Quat::IDENTITY,
-                glam::Vec3::ONE,
+                Vector3::splat(20.0),
+                Quaternion::IDENTITY,
+                Vector3::ONE,
             ))),
             ..Default::default()
         },
     );
     assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
     let local = world.get_component::<Transform3D>(root).unwrap();
-    assert_eq!(local.local_position(), glam::Vec3::splat(5.0));
+    assert_eq!(local.local_position(), Vector3::splat(5.0));
     let global = world.get_component::<WorldTransform3D>(root).unwrap();
-    assert_eq!(global.position(), glam::Vec3::splat(20.0));
-    assert_eq!(global.scale(), glam::Vec3::ONE);
+    assert_eq!(global.position(), Vector3::splat(20.0));
+    assert_eq!(global.scale(), Vector3::ONE);
 }
 
 #[test]
@@ -638,8 +647,8 @@ fn a_placed_three_dimensional_node_keeps_its_world_pose_under_its_parent() {
     world.add_component(
         parent,
         Transform3D::identity()
-            .with_local_position(glam::Vec3::splat(10.0))
-            .with_local_scale(glam::Vec3::splat(2.0)),
+            .with_local_position(Vector3::splat(10.0))
+            .with_local_scale(Vector3::splat(2.0)),
     );
     let node = create(
         &mut world,
@@ -648,9 +657,9 @@ fn a_placed_three_dimensional_node_keeps_its_world_pose_under_its_parent() {
         SpawnOptions {
             parent: Some(parent),
             placement: Some(SpawnPlacement::D3(NodePose3D::new(
-                glam::Vec3::splat(20.0),
-                glam::Quat::IDENTITY,
-                glam::Vec3::ONE,
+                Vector3::splat(20.0),
+                Quaternion::IDENTITY,
+                Vector3::ONE,
             ))),
             ..Default::default()
         },
@@ -658,9 +667,9 @@ fn a_placed_three_dimensional_node_keeps_its_world_pose_under_its_parent() {
     .unwrap();
     assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
     let local = world.get_component::<Transform3D>(node).unwrap();
-    assert!((local.local_position() - glam::Vec3::splat(5.0)).length() < 1e-5);
+    assert!((local.local_position().to_glam() - glam::Vec3::splat(5.0)).length() < 1e-5);
     let global = world.get_component::<WorldTransform3D>(node).unwrap();
-    assert!((global.position() - glam::Vec3::splat(20.0)).length() < 1e-5);
+    assert!((global.position().to_glam() - glam::Vec3::splat(20.0)).length() < 1e-5);
 }
 
 #[cfg(feature = "dimension-3d")]

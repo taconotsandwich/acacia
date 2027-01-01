@@ -50,6 +50,7 @@
 //! meshes a level designer authors interactively.
 
 use acacia_core::Aabb3D;
+use acacia_core::engine::ToGlam;
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::geometry::{PolygonWithHoles, convex_partition, subtract};
 use glam::{Vec2, Vec3};
@@ -73,7 +74,7 @@ fn xz_extents(bounds: &Aabb3D) -> (f32, f32) {
     if bounds.is_empty() {
         return (0.0, 0.0);
     }
-    (bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z)
+    (bounds.max().x - bounds.min().x, bounds.max().z - bounds.min().z)
 }
 
 /// Distance below which a partial-mesh vertex is snapped onto an existing
@@ -152,7 +153,7 @@ pub fn rebake_region(
         return Err(BakeError3D::NoGeometry);
     }
     let (full_bmin, full_bmax) = match settings.bounds {
-        Some((mn, mx)) => (mn, mx),
+        Some(bounds) => bounds.to_glam(),
         None => match compute_bounds(&builder.surfaces) {
             Some(b) => b,
             None => return Err(BakeError3D::NoGeometry),
@@ -166,10 +167,10 @@ pub fn rebake_region(
     // a full bake. This is the equivalence-on-full-coverage path the test
     // suite exercises. We compare in XZ only -- Y always extends the full
     // column for the rebake regardless of the dirty AABB's Y range.
-    if dirty_aabb.min.x <= full_bmin.x
-        && dirty_aabb.min.z <= full_bmin.z
-        && dirty_aabb.max.x >= full_bmax.x
-        && dirty_aabb.max.z >= full_bmax.z
+    if dirty_aabb.min().x <= full_bmin.x
+        && dirty_aabb.min().z <= full_bmin.z
+        && dirty_aabb.max().x >= full_bmax.x
+        && dirty_aabb.max().z >= full_bmax.z
     {
         return builder.bake(agent_type, settings);
     }
@@ -181,10 +182,10 @@ pub fn rebake_region(
     // that the full bake would emit so the partial mesh vertices land on
     // identical world coordinates -- this is the key to seam alignment.
     let cs = settings.cell_size;
-    let clipped_min_x = dirty_aabb.min.x.max(full_bmin.x);
-    let clipped_min_z = dirty_aabb.min.z.max(full_bmin.z);
-    let clipped_max_x = dirty_aabb.max.x.min(full_bmax.x);
-    let clipped_max_z = dirty_aabb.max.z.min(full_bmax.z);
+    let clipped_min_x = dirty_aabb.min().x.max(full_bmin.x);
+    let clipped_min_z = dirty_aabb.min().z.max(full_bmin.z);
+    let clipped_max_x = dirty_aabb.max().x.min(full_bmax.x);
+    let clipped_max_z = dirty_aabb.max().z.min(full_bmax.z);
     let cells_off_x = ((clipped_min_x - full_bmin.x) / cs).floor();
     let cells_off_z = ((clipped_min_z - full_bmin.z) / cs).floor();
     let partial_bmin = Vec3::new(

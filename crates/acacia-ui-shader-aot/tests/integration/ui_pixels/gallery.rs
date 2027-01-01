@@ -1,5 +1,6 @@
 use super::{CanvasMode, SIZE, assert_pixel, configured_world, render_configured, render_prepared};
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::Vector4;
 use acacia_ecs::World;
 use acacia_text::GlyphAtlas;
 use acacia_ui_mount::{
@@ -526,18 +527,23 @@ fn a_script_draw_list_paints_its_shapes_and_text_where_it_placed_them() {
             stroke_width: 2.0,
             ..shape(
                 acacia_ui_api::UIDrawKind::Rect,
-                [8.0, 8.0, 24.0, 24.0],
+                Vector4::new(8.0, 8.0, 24.0, 24.0),
                 [0.0, 1.0, 0.0, 1.0],
                 "",
             )
         },
         shape(
             acacia_ui_api::UIDrawKind::Path,
-            [40.0, 8.0, 0.0, 0.0],
+            Vector4::new(40.0, 8.0, 0.0, 0.0),
             [0.0, 0.0, 1.0, 1.0],
             "M 0 0 H 16 V 16 H 0 Z",
         ),
-        shape(acacia_ui_api::UIDrawKind::Text, [8.0, 40.0, 0.0, 0.0], [1.0; 4], "W"),
+        shape(
+            acacia_ui_api::UIDrawKind::Text,
+            Vector4::new(8.0, 40.0, 0.0, 0.0),
+            [1.0; 4],
+            "W",
+        ),
     ];
     let canvas = *world.resource::<UIDocumentStore>().iter().next().unwrap().0;
     UIDocumentStore::with_instance_mut(&mut world, canvas, |world, state| {

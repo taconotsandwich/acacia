@@ -2,6 +2,7 @@ use crate::conversions::fade::resolve_fade;
 use acacia_audio_core::engine::Validate;
 use acacia_audio_mixer::components::AudioSourceSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_core::Vector3;
 
 use crate::ffi_types::FfiAudioAttenuationPoint;
 use acacia_ffi_abi::{self as abi, In};
@@ -202,7 +203,7 @@ pub fn resolve_play_options(
                 inner_angle: data.cone_inner_angle,
                 outer_angle: data.cone_outer_angle,
                 outer_gain: data.cone_outer_gain,
-                forward: glam::Vec3::Z,
+                forward: Vector3::UNIT_Z,
             });
             resolved.occlusion = acacia_audio_spatial::spatial::occlusion::AudioOcclusion {
                 occlusion: data.occlusion,
@@ -283,7 +284,7 @@ pub fn resolve_play_options(
             inner_angle: ffi.cone_inner_angle,
             outer_angle: ffi.cone_outer_angle,
             outer_gain: ffi.cone_outer_gain,
-            forward: glam::Vec3::new(ffi.cone_forward_x, ffi.cone_forward_y, ffi.cone_forward_z),
+            forward: Vector3::new(ffi.cone_forward_x, ffi.cone_forward_y, ffi.cone_forward_z),
         };
         cone.validate()?;
         resolved.cone = Some(cone);

@@ -1,7 +1,6 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, RectInt};
+use acacia_core::{AssetId, RectInt, Vector2Int};
 use acacia_loader::Handle;
-use glam::IVec2;
 
 use super::*;
 use crate::tile_data::{TileCell2D, TileData2D};
@@ -11,7 +10,7 @@ fn tilemap() -> Tilemap2D {
     Tilemap2D::with_tiles(
         Handle::<Tileset2D>::new(AssetId::new()),
         Handle::<TileData2D>::new(AssetId::new()),
-        RectInt::new(IVec2::ZERO, IVec2::ONE),
+        RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
         SortLayer::new(0),
         SortOrder::new(0),
         vec![TileCell2D::new(0)],
@@ -68,7 +67,7 @@ fn sync_rebuilds_only_when_the_color_or_palette_changes() {
     assert!(table.sync(&map));
     assert!(!table.sync(&map));
 
-    map.set_tint(IVec2::ZERO, 9);
+    map.set_tint(Vector2Int::ZERO, 9);
     assert!(!table.sync(&map), "a cell's tint index leaves the table alone");
 
     map.set_tint_palette(&[Color::WHITE, Color::BLUE]).unwrap();

@@ -1,5 +1,6 @@
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_core::Entity;
+use acacia_core::engine::ToScript;
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_ecs::world::World;
 #[cfg(not(target_arch = "wasm32"))]
@@ -62,7 +63,7 @@ pub fn read_gpu_pool<C: ParticleSystemComponent>(
     let bytes = read_back(&gpu, &pool.particles, u64::from(capacity) * PARTICLE_STRIDE)?;
     let (chunks, _) = bytes.as_chunks::<{ PARTICLE_STRIDE as usize }>();
     let particles: Vec<GpuParticle> = chunks.iter().map(|chunk| bytemuck::pod_read_unaligned(chunk)).collect();
-    let stored = |value: [f32; 3]| C::Vec::from_vec3(Vec3::from(value));
+    let stored = |value: [f32; 3]| C::Vec::from_vec3(Vec3::from(value).to_script());
     let mut out = Vec::with_capacity(count as usize);
     for &slot in alive.iter().take(count as usize) {
         let particle = particles.get(slot as usize)?;
@@ -72,11 +73,11 @@ pub fn read_gpu_pool<C: ParticleSystemComponent>(
             particle.lifetime,
         );
         read.age = particle.age;
-        read.color = glam::Vec4::from(particle.color);
+        read.color = glam::Vec4::from(particle.color).to_script();
         read.size = particle.size;
         read.rotation = C::Vec::rotation_from_lanes(particle.rotation);
         read.angular_velocity = C::Vec::spin_from_lanes(particle.angular_velocity);
-        read.custom_data = glam::Vec4::from(particle.custom_data);
+        read.custom_data = glam::Vec4::from(particle.custom_data).to_script();
         out.push(read);
     }
     Some(out)

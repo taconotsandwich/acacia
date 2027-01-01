@@ -82,19 +82,19 @@ fn an_implicit_track_takes_the_size_its_auto_longhand_states() {
     let explicit = tree.layout(nodes[0]);
     let implicit = tree.layout(nodes[1]);
     assert!(
-        (explicit.height - 50.0).abs() < 0.01,
+        (explicit.height() - 50.0).abs() < 0.01,
         "the template row keeps its 50px, got {}",
-        explicit.height
+        explicit.height()
     );
     assert!(
-        (implicit.height - 30.0).abs() < 0.01,
+        (implicit.height() - 30.0).abs() < 0.01,
         "the implicit row takes `grid-auto-rows`, got {}",
-        implicit.height
+        implicit.height()
     );
     assert!(
-        (implicit.y - 50.0).abs() < 0.01,
+        (implicit.y() - 50.0).abs() < 0.01,
         "the implicit row starts below the explicit one, got {}",
-        implicit.y
+        implicit.y()
     );
 }
 
@@ -129,16 +129,16 @@ fn the_implicit_track_list_cycles_over_the_tracks_a_grid_creates() {
     {
         let layout = tree.layout(nodes[index]);
         assert!(
-            (layout.y - y).abs() < 0.01,
+            (layout.y() - y).abs() < 0.01,
             "row {} should start at {y}, got {}",
             index + 1,
-            layout.y
+            layout.y()
         );
         assert!(
-            (layout.height - height).abs() < 0.01,
+            (layout.height() - height).abs() < 0.01,
             "row {} should be {height} tall, got {}",
             index + 1,
-            layout.height
+            layout.height()
         );
     }
 }
@@ -173,19 +173,19 @@ fn an_implicit_column_sizes_to_the_text_it_measures() {
 
         let layout = tree.layout(nodes[0]);
         assert!(
-            (layout.x - 60.0).abs() < 0.01,
+            (layout.x() - 60.0).abs() < 0.01,
             "the implicit column starts after the 60px template column, got {}",
-            layout.x
+            layout.x()
         );
         assert!(
-            (layout.width - width).abs() < 0.01,
+            (layout.width() - width).abs() < 0.01,
             "the implicit column should be {width} wide, got {}",
-            layout.width
+            layout.width()
         );
         assert!(
-            (layout.height - height).abs() < 0.01,
+            (layout.height() - height).abs() < 0.01,
             "the text wrapped into that column should be {height} tall, got {}",
-            layout.height
+            layout.height()
         );
     }
 }
@@ -225,9 +225,9 @@ fn an_implicit_row_sizes_to_the_image_it_holds() {
 
         let root = tree.layout(tree.root().expect("the grid container is the root"));
         assert!(
-            (root.height - container_height).abs() < 0.01,
+            (root.height() - container_height).abs() < 0.01,
             "the template row plus the implicit row should be {container_height} tall, got {}",
-            root.height
+            root.height()
         );
     }
 }

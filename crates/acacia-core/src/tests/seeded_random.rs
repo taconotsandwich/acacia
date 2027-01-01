@@ -1,3 +1,4 @@
+use crate::engine::ToGlam;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -18,7 +19,7 @@ fn bits(values: &[f32]) -> String {
         .join(",")
 }
 
-fn draw(random: &mut Random, name: &str, arguments: &str) -> String {
+fn draw(random: &mut SeededRandom, name: &str, arguments: &str) -> String {
     let numbers: Vec<&str> = arguments.split(',').filter(|part| !part.is_empty()).collect();
     match name {
         "next_u64" => format!("{:016x}", random.next_u64()),
@@ -47,7 +48,7 @@ fn draws_match_the_pinned_sequence_shared_with_csharp() {
     for line in pinned.lines().filter(|line| !line.is_empty() && !line.starts_with('#')) {
         let columns: Vec<&str> = line.split('\t').collect();
         if columns[0] == "seed" {
-            random = Some(Random::new(u64::from_str_radix(columns[1], 16).unwrap()));
+            random = Some(SeededRandom::new(u64::from_str_radix(columns[1], 16).unwrap()));
             continue;
         }
         let random = random.as_mut().expect("a seed line comes first");
@@ -59,7 +60,7 @@ fn draws_match_the_pinned_sequence_shared_with_csharp() {
 
 #[test]
 fn next_u64_is_the_split_mix64_stream() {
-    let mut random = Random::new(0);
+    let mut random = SeededRandom::new(0);
     assert_eq!(random.next_u64(), 0xe220_a839_7b1d_cdaf);
     assert_eq!(random.next_u64(), 0x6e78_9e6a_a1b9_65f4);
     assert_eq!(random.state(), SPLITMIX64_GAMMA.wrapping_mul(2));
@@ -67,7 +68,7 @@ fn next_u64_is_the_split_mix64_stream() {
 
 #[test]
 fn set_state_repeats_the_sequence() {
-    let mut random = Random::new(42);
+    let mut random = SeededRandom::new(42);
     random.next_u64();
     let state = random.state();
     let expected = [random.next_u64(), random.next_u64()];
@@ -77,7 +78,7 @@ fn set_state_repeats_the_sequence() {
 
 #[test]
 fn value_and_range_stay_in_their_half_open_ranges() {
-    let mut random = Random::new(7);
+    let mut random = SeededRandom::new(7);
     for _ in 0..1000 {
         let value = random.value();
         assert!((0.0..1.0).contains(&value));
@@ -90,7 +91,7 @@ fn value_and_range_stay_in_their_half_open_ranges() {
 
 #[test]
 fn range_int_reaches_both_ends_and_handles_empty_and_full_spans() {
-    let mut random = Random::new(1);
+    let mut random = SeededRandom::new(1);
     let mut seen = [false; 3];
     for _ in 0..200 {
         seen[(random.range_int(5, 8) - 5) as usize] = true;
@@ -104,12 +105,12 @@ fn range_int_reaches_both_ends_and_handles_empty_and_full_spans() {
 
 #[test]
 fn circle_sphere_and_rotation_draws_respect_their_lengths() {
-    let mut random = Random::new(99);
+    let mut random = SeededRandom::new(99);
     for _ in 0..200 {
         assert!(random.inside_unit_circle().length() <= 1.0);
         assert!((random.on_unit_circle().length() - 1.0).abs() < 1e-6);
         assert!(random.inside_unit_sphere().length() <= 1.0);
         assert!((random.on_unit_sphere().length() - 1.0).abs() < 1e-6);
-        assert!(random.rotation().is_normalized());
+        assert!(random.rotation().to_glam().is_normalized());
     }
 }

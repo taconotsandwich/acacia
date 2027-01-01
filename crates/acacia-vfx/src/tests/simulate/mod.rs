@@ -1,10 +1,10 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use std::sync::Arc;
 
 use acacia_app::Time;
-use acacia_core::{AssetId, AssetState, Entity};
+use acacia_core::{AssetId, AssetState, Entity, Quaternion, Vector2, Vector3};
 use acacia_ecs::WorldTransform3D;
 use acacia_loader::{AssetServer, Handle};
-use glam::{Quat, Vec2, Vec3};
 
 use crate::buffer::ParticleBuffer;
 use crate::compiled::{CompiledEffect, CompiledEffectCache};
@@ -22,8 +22,8 @@ use super::core::{MAX_DELTA_SECS, MAX_FIXED_STEPS, PREWARM_STEP, fixed_steps};
 use super::culling::emitter_bounding_radius;
 
 /// Step the helper directly via the emitter's `simulate_step` (no World).
-fn step_3d(emitter: &mut TestCpuSystem, effect: &ParticleEffect, dt: f32, pos: Vec3) {
-    emitter.simulate_step(effect, dt, pos, Quat::IDENTITY);
+fn step_3d(emitter: &mut TestCpuSystem, effect: &ParticleEffect, dt: f32, pos: Vector3) {
+    emitter.simulate_step(effect, dt, pos, Quaternion::IDENTITY);
 }
 
 fn point_effect(spawn_rate: f32, lifetime: f32) -> ParticleEffect {

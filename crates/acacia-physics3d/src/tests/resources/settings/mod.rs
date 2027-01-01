@@ -5,7 +5,7 @@ fn config_defaults() {
     assert_eq!(PhysicsSettings3D::KEY, "physics3d");
     assert_eq!(PhysicsSettings3D::DISPLAY_NAME, "Physics 3D");
     let config = PhysicsSettings3D::default();
-    assert_eq!(config.gravity, Vec3::new(0.0, -9.81, 0.0));
+    assert_eq!(config.gravity, Vector3::new(0.0, -9.81, 0.0));
     assert_eq!(config.fixed_timestep, DEFAULT_FIXED_DELTA_SECS);
     assert_eq!(config.velocity_iterations, 4);
     assert_eq!(config.position_iterations, 1);
@@ -86,7 +86,7 @@ fn missing_fields_use_exact_defaults() {
 #[test]
 fn config_serde_round_trip() {
     let config = PhysicsSettings3D {
-        gravity: Vec3::new(0.0, -20.0, 0.0),
+        gravity: Vector3::new(0.0, -20.0, 0.0),
         fixed_timestep: 1.0 / 120.0,
         velocity_iterations: 8,
         position_iterations: 2,

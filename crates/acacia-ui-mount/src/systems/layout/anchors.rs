@@ -300,7 +300,7 @@ impl<'a, 'w> Anchoring<'a, 'w> {
         let from_canvas = block_coordinates.transform.inverse()?;
         let fixed = self.view.style(node).position == Position::Fixed;
         let origin = if fixed {
-            [block_coordinates.border_box.x, block_coordinates.border_box.y]
+            [block_coordinates.border_box.x(), block_coordinates.border_box.y()]
         } else {
             block_coordinates.child_origin
         };
@@ -308,12 +308,13 @@ impl<'a, 'w> Anchoring<'a, 'w> {
         let rtl = self.view.style(block_node).direction == Direction::Rtl;
         let rect = if Some(block) == tree.root() && !self.root_contains(node) {
             let root = tree.layout(block);
-            let [width, height] = tree
-                .viewport_size()
-                .unwrap_or([block_coordinates.border_box.width, block_coordinates.border_box.height]);
+            let [width, height] = tree.viewport_size().unwrap_or([
+                block_coordinates.border_box.width(),
+                block_coordinates.border_box.height(),
+            ]);
             [
-                origin[0] - root.x,
-                origin[1] - root.y,
+                origin[0] - root.x(),
+                origin[1] - root.y(),
                 (width - scrollbar.width).max(0.0),
                 (height - scrollbar.height).max(0.0),
             ]
@@ -322,8 +323,8 @@ impl<'a, 'w> Anchoring<'a, 'w> {
             [
                 origin[0] + border.left + gutter,
                 origin[1] + border.top,
-                block_coordinates.border_box.width - border.left - border.right - scrollbar.width,
-                block_coordinates.border_box.height - border.top - border.bottom - scrollbar.height,
+                block_coordinates.border_box.width() - border.left - border.right - scrollbar.width,
+                block_coordinates.border_box.height() - border.top - border.bottom - scrollbar.height,
             ]
         };
         Some(InsetArea { rect, from_canvas, rtl })

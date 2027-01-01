@@ -12,7 +12,7 @@
 //! writes it, a body call reads or writes [`PhysicsWorlds2D`], and a force
 //! call writes [`ForceBuffer2D`].
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_physics_core::RigidbodyError;
 use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
@@ -20,7 +20,6 @@ use acacia_script_host::registry::records::{
     CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
     LayoutClaim,
 };
-use glam::Vec2;
 
 use super::{Rigidbody2D, WorldId2D};
 use crate::resources::{ForceBuffer2D, PhysicsWorld2D, PhysicsWorlds2D};
@@ -46,13 +45,18 @@ impl Rigidbody2D {
 
     /// The linear velocity of the body of `entity`. Before the body is built
     /// this is the velocity set for it, or zero when none was set.
-    pub fn linear_velocity(ctx: &ScriptCtx<'_>, entity: Entity) -> Result<Vec2, RigidbodyError> {
-        read_body(ctx, entity, |physics| physics.linear_velocity(entity)).map(|velocity| velocity.unwrap_or(Vec2::ZERO))
+    pub fn linear_velocity(ctx: &ScriptCtx<'_>, entity: Entity) -> Result<Vector2, RigidbodyError> {
+        read_body(ctx, entity, |physics| physics.linear_velocity(entity))
+            .map(|velocity| velocity.unwrap_or(Vector2::ZERO))
     }
 
     /// Set the linear velocity of the body of `entity`. A body that is not
     /// built starts with it.
-    pub fn set_linear_velocity(ctx: &mut ScriptCtx<'_>, entity: Entity, velocity: Vec2) -> Result<(), RigidbodyError> {
+    pub fn set_linear_velocity(
+        ctx: &mut ScriptCtx<'_>,
+        entity: Entity,
+        velocity: Vector2,
+    ) -> Result<(), RigidbodyError> {
         let velocity = finite(velocity, "velocity")?;
         write_body(ctx, entity, |worlds, id| {
             worlds.get_or_default(id).set_linear_velocity(entity, velocity);
@@ -75,14 +79,14 @@ impl Rigidbody2D {
     }
 
     /// Push the body of `entity` with `force` through the next physics step.
-    pub fn add_force(ctx: &mut ScriptCtx<'_>, entity: Entity, force: Vec2) -> Result<(), RigidbodyError> {
+    pub fn add_force(ctx: &mut ScriptCtx<'_>, entity: Entity, force: Vector2) -> Result<(), RigidbodyError> {
         let force = finite(force, "force")?;
         queue(ctx, entity, |forces| forces.add_force(entity, force))
     }
 
     /// Change the momentum of the body of `entity` by `impulse` at the next
     /// physics step.
-    pub fn add_impulse(ctx: &mut ScriptCtx<'_>, entity: Entity, impulse: Vec2) -> Result<(), RigidbodyError> {
+    pub fn add_impulse(ctx: &mut ScriptCtx<'_>, entity: Entity, impulse: Vector2) -> Result<(), RigidbodyError> {
         let impulse = finite(impulse, "impulse")?;
         queue(ctx, entity, |forces| forces.add_impulse(entity, impulse))
     }
@@ -105,8 +109,8 @@ impl Rigidbody2D {
     pub fn add_force_at_position(
         ctx: &mut ScriptCtx<'_>,
         entity: Entity,
-        force: Vec2,
-        position: Vec2,
+        force: Vector2,
+        position: Vector2,
     ) -> Result<(), RigidbodyError> {
         let force = finite(force, "force")?;
         let position = finite(position, "position")?;
@@ -118,8 +122,8 @@ impl Rigidbody2D {
     pub fn add_impulse_at_position(
         ctx: &mut ScriptCtx<'_>,
         entity: Entity,
-        impulse: Vec2,
-        position: Vec2,
+        impulse: Vector2,
+        position: Vector2,
     ) -> Result<(), RigidbodyError> {
         let impulse = finite(impulse, "impulse")?;
         let position = finite(position, "position")?;
@@ -181,7 +185,7 @@ fn queue(ctx: &mut ScriptCtx<'_>, entity: Entity, push: impl FnOnce(&mut ForceBu
     Ok(())
 }
 
-fn finite(value: Vec2, name: &'static str) -> Result<Vec2, RigidbodyError> {
+fn finite(value: Vector2, name: &'static str) -> Result<Vector2, RigidbodyError> {
     if value.is_finite() {
         Ok(value)
     } else {

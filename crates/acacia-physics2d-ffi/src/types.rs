@@ -62,7 +62,10 @@ pub fn rigidbody_from_ffi(ffi: FfiRigidbody2D) -> Result<Rigidbody2D, StatusCode
     let mut rb = Rigidbody2D::default()
         .with_body_type(body_type_from_ffi(ffi.body_type)?)
         .with_freeze_rotation(ffi.freeze_rotation != 0)
-        .with_freeze_position(glam::BVec2::new(ffi.freeze_position.x != 0, ffi.freeze_position.y != 0))
+        .with_freeze_position(acacia_core::BVec2::new(
+            ffi.freeze_position.x != 0,
+            ffi.freeze_position.y != 0,
+        ))
         .with_ccd_enabled(ffi.ccd_enabled != 0)
         .with_world_id(ffi.world_id)
         .with_interpolation(interpolation_from_u8(ffi.interpolation)?);

@@ -70,7 +70,7 @@ fn centre_of(world: &World, canvas: acacia_core::Entity, part: &str, value: &str
         .find(|&cell| view.value(cell, "data-value") == Some(value))
         .expect(value);
     let rect = state.layout_rect(world, cell).expect("the cell is laid out");
-    [rect.x + rect.width * 0.5, rect.y + rect.height * 0.5]
+    [rect.x() + rect.width() * 0.5, rect.y() + rect.height() * 0.5]
 }
 
 /// Commit `text` to the window in a frame of its own.
@@ -180,7 +180,7 @@ fn a_click_opens_the_picker_and_a_click_on_a_cell_picks_it() {
     let on_clock = {
         let state = canvas_state(&world, canvas);
         let rect = state.layout_rect(&world, clock).unwrap();
-        [rect.x + 20.0, rect.y + rect.height * 0.5]
+        [rect.x() + 20.0, rect.y() + rect.height() * 0.5]
     };
     click_at(&mut world, on_clock);
     assert_eq!(open_for(&world, canvas), Some(clock));

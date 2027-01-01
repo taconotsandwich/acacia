@@ -81,5 +81,5 @@ fn event_config_round_trips() {
 #[test]
 fn no_collisions_provider_never_hits() {
     let provider = NoCollisions;
-    assert_eq!(provider.raycast(Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0), 0xFF), None);
+    assert_eq!(provider.raycast(Vector3::ZERO, Vector3::new(1.0, 0.0, 0.0), 0xFF), None);
 }

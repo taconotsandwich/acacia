@@ -1,4 +1,4 @@
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Vector2};
 use acacia_environment::VolumetricClouds;
 
 fn authored() -> VolumetricClouds {
@@ -9,7 +9,7 @@ fn authored() -> VolumetricClouds {
         .with_cloud_type(0.7)
         .with_extinction(0.02)
         .with_scattering_albedo(0.95)
-        .with_wind(glam::Vec2::new(-4.0, 3.0))
+        .with_wind(Vector2::new(-4.0, 3.0))
         .with_weather_map(AssetId::from_stable_name("test://clouds/weather"))
         .with_casts_shadows(false)
 }
@@ -33,7 +33,7 @@ fn clouds_validate_loaded_scene_fields() {
         assert!(serde_json::from_str::<VolumetricClouds>(json).is_err());
     }
     let mut invalid = clouds.clone();
-    invalid.set_wind(glam::Vec2::new(f32::NAN, invalid.wind().y));
+    invalid.set_wind(Vector2::new(f32::NAN, invalid.wind().y));
     assert!(acacia_environment::engine::validate_volumetric_clouds(&invalid).is_err());
     invalid = clouds.clone();
     invalid.set_bottom_altitude(f32::INFINITY);
@@ -118,8 +118,8 @@ fn clouds_reject_non_finite_fields_but_accept_clear_and_absorbing_layers() {
                 "cloud_type" => clouds.set_cloud_type(value),
                 "extinction" => clouds.set_extinction(value),
                 "scattering_albedo" => clouds.set_scattering_albedo(value),
-                "wind_x" => clouds.set_wind(glam::Vec2::new(value, clouds.wind().y)),
-                "wind_y" => clouds.set_wind(glam::Vec2::new(clouds.wind().x, value)),
+                "wind_x" => clouds.set_wind(Vector2::new(value, clouds.wind().y)),
+                "wind_y" => clouds.set_wind(Vector2::new(clouds.wind().x, value)),
                 _ => unreachable!(),
             }
             assert!(

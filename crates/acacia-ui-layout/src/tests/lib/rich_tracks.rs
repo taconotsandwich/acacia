@@ -25,8 +25,8 @@ fn repeated_minmax_tracks_distribute_free_space_between_fixed_columns() {
             .zip([(0.0, 70.0), (70.0, 30.0), (100.0, 70.0), (170.0, 30.0)])
     {
         let layout = tree.layout(node);
-        assert!((layout.x - x).abs() < 0.01, "{layout:?}");
-        assert!((layout.width - width).abs() < 0.01, "{layout:?}");
+        assert!((layout.x() - x).abs() < 0.01, "{layout:?}");
+        assert!((layout.width() - width).abs() < 0.01, "{layout:?}");
     }
 }
 
@@ -39,7 +39,7 @@ fn automatic_repetition_keeps_or_collapses_empty_tracks_as_the_container_changes
             let (mut tree, nodes) = grid_tree(&style, &[at(1, 1)]);
             tree.compute(800.0, 600.0);
             assert!(
-                (tree.layout(nodes[0]).width - expected).abs() < 0.01,
+                (tree.layout(nodes[0]).width() - expected).abs() < 0.01,
                 "{kind} at {width}"
             );
         }
@@ -69,9 +69,9 @@ fn fit_content_limits_measured_text_in_both_explicit_and_implicit_tracks() {
         });
         for (node, (x, width)) in nodes.into_iter().zip(expected) {
             let layout = tree.layout(node);
-            assert!((layout.x - x).abs() < 0.01, "{template}: {layout:?}");
+            assert!((layout.x() - x).abs() < 0.01, "{template}: {layout:?}");
             assert!(
-                (layout.width - width).abs() < 0.01,
+                (layout.width() - width).abs() < 0.01,
                 "{template}: {layout:?}"
             );
         }

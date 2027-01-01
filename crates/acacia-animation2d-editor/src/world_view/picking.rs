@@ -2,6 +2,7 @@
 //! XY move-gizmo anchoring, and stroke-coalesced weight-brush / FFD viewport
 //! pointer handling (`WorldViewExtension`, order 51).
 
+use acacia_core::engine::ToGlam;
 use std::collections::HashMap;
 
 use acacia_animation2d::SkeletonRenderer;
@@ -477,7 +478,7 @@ fn active_node_world_affine_2d(context: &WorldViewContext<'_>, explicit_node_id:
             if mapped_id == target_id
                 && let Some(wt) = context.world.get_component::<WorldTransform2D>(entity)
             {
-                let aff = wt.affine();
+                let aff = wt.to_matrix().to_glam();
                 if aff.is_finite() && aff.matrix2.determinant().abs() > 1e-8 {
                     return aff;
                 }

@@ -6,6 +6,7 @@ use crate::raw::RawDeviceState;
 #[cfg(test)]
 use crate::raw_control::resolve_control_value;
 use crate::raw_control::stick_axes;
+use acacia_core::Vector2;
 
 #[cfg(test)]
 pub(super) fn resolve_composite(
@@ -66,9 +67,9 @@ fn combine_directions(up: bool, down: bool, left: bool, right: bool) -> InputVal
     let mag_sq = x * x + y * y;
     if mag_sq > 1.0 {
         let mag = mag_sq.sqrt();
-        InputValue::Vector2([x / mag, y / mag])
+        InputValue::Vector2(Vector2::new(x / mag, y / mag))
     } else {
-        InputValue::Vector2([x, y])
+        InputValue::Vector2(Vector2::new(x, y))
     }
 }
 
@@ -81,7 +82,9 @@ pub(super) fn masked_control_value(
         return InputValue::None;
     }
     if let Some(axes) = stick_axes(path) {
-        return InputValue::Vector2(axes.map(|axis| if blocked.contains(axis) { 0.0 } else { read(axis).axis() }));
+        return InputValue::Vector2(Vector2::from_array(
+            axes.map(|axis| if blocked.contains(axis) { 0.0 } else { read(axis).axis() }),
+        ));
     }
     read(path)
 }

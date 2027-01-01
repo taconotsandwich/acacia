@@ -1,8 +1,8 @@
-use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
+use acacia_core::{Entity, Quaternion, Vector3};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::system::function_system::{IntoSystem, System};
 use acacia_ecs::{CollisionFilter, World, WorldTransform3D};
-use glam::{Quat, Vec3};
 
 use super::physics_sync_3d;
 use crate::test_support::{Body, TestBackend};
@@ -21,7 +21,11 @@ fn spawn_changed_collider(world: &mut World) -> Entity {
     world.add_component(entity, Collider3D::default());
     world.add_component(
         entity,
-        acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE),
+        acacia_ecs::engine::world_transform_3d(
+            Vector3::ZERO.to_glam(),
+            Quaternion::IDENTITY.to_glam(),
+            Vector3::ONE.to_glam(),
+        ),
     );
     world
         .get_component_mut::<Collider3D>(entity)

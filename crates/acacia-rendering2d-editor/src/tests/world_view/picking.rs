@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use acacia_core::{AssetId, FilterMode, Rect, TextureColorSpace, TextureWrapMode};
+use acacia_core::{AssetId, FilterMode, Rect, TextureColorSpace, TextureWrapMode, Vector2};
 use acacia_ecs::{Transform2D, World, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_render2d::{PivotMode, Sprite, SpriteDrawMode, SpriteRenderer};
@@ -54,7 +54,7 @@ fn sliced_and_tiled_sprites_pick_and_frame_drawn_outer_bounds() {
         sliced,
         SpriteRenderer::new(sprite.clone())
             .with_draw_mode(SpriteDrawMode::Sliced)
-            .with_size(Vec2::new(6.0, 4.0))
+            .with_size(Vector2::new(6.0, 4.0))
             .expect("valid sliced size"),
     );
     world.insert(sliced, Transform2D::identity().to_world());
@@ -66,14 +66,14 @@ fn sliced_and_tiled_sprites_pick_and_frame_drawn_outer_bounds() {
         tiled,
         SpriteRenderer::new(sprite)
             .with_draw_mode(SpriteDrawMode::Tiled)
-            .with_size(Vec2::new(20.0, 3.0))
+            .with_size(Vector2::new(20.0, 3.0))
             .expect("valid tiled size")
-            .with_pivot_mode(PivotMode::Override(Vec2::ZERO)),
+            .with_pivot_mode(PivotMode::Override(Vector2::ZERO)),
     );
     world.insert::<WorldTransform2D>(
         tiled,
         Transform2D::identity()
-            .with_local_position(Vec2::new(30.0, 0.0))
+            .with_local_position(Vector2::new(30.0, 0.0))
             .to_world(),
     );
 

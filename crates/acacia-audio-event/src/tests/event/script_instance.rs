@@ -26,7 +26,7 @@ use acacia_audio_voice::voice::modulation::{
 use acacia_audio_voice::voice::preset::AudioEffectPreset;
 use acacia_audio_voice::voice::routing::VoiceSend;
 use acacia_audio_voice::voice::time_stretch::{AudioTimeStretchOptions, AudioTimeStretchQuality};
-use acacia_core::{Asset, AssetId, AssetRef, AssetState, PackCompression};
+use acacia_core::{Asset, AssetId, AssetRef, AssetState, PackCompression, Vector3};
 use acacia_loader::catalog::{Catalog, CatalogEntry, GroupDescriptor, GroupId};
 use acacia_loader::server::AssetServer;
 use acacia_loader::{AssetError as LoaderAssetError, AssetLoader, Handle, LoadContext};
@@ -889,7 +889,7 @@ fn programmer_clip_effects_sends_modulators_listeners_time_stretch_and_snapshot(
         #[cfg(feature = "dimension-3d")]
         inst.set_placement(
             ctx,
-            acacia_audio_mixer::state::options::AudioPlacement::At3D(glam::Vec3::new(1.0, 2.0, 3.0)),
+            acacia_audio_mixer::state::options::AudioPlacement::At3D(Vector3::new(1.0, 2.0, 3.0)),
         )
         .unwrap();
 

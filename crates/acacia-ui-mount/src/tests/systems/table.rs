@@ -31,14 +31,14 @@ fn table_fractional_columns_resize_with_the_viewport() {
         state
             .layout_rect(&world, state.resolve(&world, cell).unwrap())
             .unwrap()
-            .width,
+            .width(),
         280.0
     );
     assert_eq!(
         state
             .layout_rect(&world, state.resolve(&world, header).unwrap())
             .unwrap()
-            .width,
+            .width(),
         280.0
     );
 }
@@ -82,27 +82,27 @@ fn static_html_table_lays_out_sections_colspan_and_rowspan_by_table_layout() {
     let f1 = rect("f1");
     let f2 = rect("f2");
 
-    assert_eq!(banner.y, 0.0, "thead renders before tbody and tfoot");
-    assert_eq!(banner.width, 200.0, "colspan=2 spans both columns");
-    assert_eq!(side.x, 0.0);
-    assert_eq!(side.y, 20.0);
-    assert_eq!(side.width, 80.0);
-    assert_eq!(side.height, 60.0, "rowspan=2 spans rows r1 and r2");
-    assert_eq!(a.x, 80.0);
-    assert_eq!(a.y, 20.0);
-    assert_eq!(a.width, 120.0);
-    assert_eq!(b.x, 80.0, "row r2 skips column occupied by rowspan");
-    assert_eq!(b.y, 50.0);
-    assert_eq!(b.width, 120.0);
-    assert_eq!(f1.y, 80.0, "tfoot renders after tbody regardless of source order");
-    assert_eq!(f1.width, 80.0, "footer aligns with column 0 width");
-    assert_eq!(f2.x, 80.0);
-    assert_eq!(f2.width, 120.0, "footer aligns with column 1 width");
+    assert_eq!(banner.y(), 0.0, "thead renders before tbody and tfoot");
+    assert_eq!(banner.width(), 200.0, "colspan=2 spans both columns");
+    assert_eq!(side.x(), 0.0);
+    assert_eq!(side.y(), 20.0);
+    assert_eq!(side.width(), 80.0);
+    assert_eq!(side.height(), 60.0, "rowspan=2 spans rows r1 and r2");
+    assert_eq!(a.x(), 80.0);
+    assert_eq!(a.y(), 20.0);
+    assert_eq!(a.width(), 120.0);
+    assert_eq!(b.x(), 80.0, "row r2 skips column occupied by rowspan");
+    assert_eq!(b.y(), 50.0);
+    assert_eq!(b.width(), 120.0);
+    assert_eq!(f1.y(), 80.0, "tfoot renders after tbody regardless of source order");
+    assert_eq!(f1.width(), 80.0, "footer aligns with column 0 width");
+    assert_eq!(f2.x(), 80.0);
+    assert_eq!(f2.width(), 120.0, "footer aligns with column 1 width");
 
     let r2 = rect("r2");
-    assert_eq!(r2.y, 50.0);
-    assert_eq!(r2.height, 30.0);
-    assert_eq!(r2.width, 200.0);
+    assert_eq!(r2.y(), 50.0);
+    assert_eq!(r2.height(), 30.0);
+    assert_eq!(r2.width(), 200.0);
 }
 
 #[test]
@@ -121,18 +121,18 @@ fn changing_table_cell_spans_replans_layout() {
     let (mut world, entity) = input_canvas(markup, 400, 300);
     let [wide, tall, last] = ["#wide", "#tall", "#last"].map(|sel| super::node_index(&world, entity, sel));
     let rect = |world: &acacia_ecs::World, node| super::canvas(world, entity).layout_rect(world, node).unwrap();
-    assert_eq!(rect(&world, wide).width, 200.0);
-    assert_eq!(rect(&world, tall).height, 30.0);
-    assert_eq!(rect(&world, last).x, rect(&world, tall).x);
+    assert_eq!(rect(&world, wide).width(), 200.0);
+    assert_eq!(rect(&world, tall).height(), 30.0);
+    assert_eq!(rect(&world, last).x(), rect(&world, tall).x());
 
     with_canvas_mut(&mut world, entity, |world, state| {
         assert!(state.set_value_slot(world, wide, "colspan", "1"));
         assert!(state.set_value_slot(world, tall, "rowspan", "2"));
     });
     ui_layout_system(&mut world);
-    assert!(rect(&world, wide).width < 200.0);
-    assert_eq!(rect(&world, tall).height, 60.0);
-    assert!(rect(&world, last).x > rect(&world, tall).x);
+    assert!(rect(&world, wide).width() < 200.0);
+    assert_eq!(rect(&world, tall).height(), 60.0);
+    assert!(rect(&world, last).x() > rect(&world, tall).x());
 }
 
 use crate::test_support::systems::table::{MARKUP, fill, key, record};
@@ -168,23 +168,23 @@ fn static_html_table_places_captions_and_rows_only_a_rowspan_covers() {
     };
 
     let caption = rect("cap");
-    assert_eq!((caption.y, caption.width, caption.height), (0.0, 80.0, 12.0));
+    assert_eq!((caption.y(), caption.width(), caption.height()), (0.0, 80.0, 12.0));
     let tall = rect("tall");
-    assert_eq!((tall.x, tall.y), (0.0, 12.0), "the grid starts below the caption");
-    assert_eq!(tall.height, 20.0, "rowspan=0 spans every row of its group");
+    assert_eq!((tall.x(), tall.y()), (0.0, 12.0), "the grid starts below the caption");
+    assert_eq!(tall.height(), 20.0, "rowspan=0 spans every row of its group");
     let x = rect("x");
     assert_eq!(
-        (x.x, x.y),
+        (x.x(), x.y()),
         (30.0, 22.0),
         "the second row skips the slot the tall cell holds"
     );
     let only = rect("only");
     assert_eq!(
-        (only.y, only.height),
+        (only.y(), only.height()),
         (32.0, 0.0),
         "a row only a rowspan covers keeps its place"
     );
-    assert_eq!(rect("t").height, 32.0);
+    assert_eq!(rect("t").height(), 32.0);
 }
 
 #[test]
@@ -329,9 +329,9 @@ fn css21_17_2_1_cells_outside_a_table_lay_out_in_an_anonymous_table() {
         state.layout_rect(world, state.resolve(world, handle).unwrap()).unwrap()
     };
     let a = rect(&world, "a");
-    assert_eq!((a.x, a.y, a.width, a.height), (5.0, 5.0, 30.0, 10.0));
+    assert_eq!((a.x(), a.y(), a.width(), a.height()), (5.0, 5.0, 30.0, 10.0));
     let b = rect(&world, "b");
-    assert_eq!((b.x, b.y), (5.0, 15.0), "a block after the table stacks below it");
+    assert_eq!((b.x(), b.y()), (5.0, 15.0), "a block after the table stacks below it");
 
     with_canvas_mut(&mut world, entity, |world, state| {
         let b = state.resolve(world, state.element_handle(world, "b").unwrap()).unwrap();
@@ -340,8 +340,8 @@ fn css21_17_2_1_cells_outside_a_table_lay_out_in_an_anonymous_table() {
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     let b = rect(&world, "b");
-    assert_eq!((b.x, b.y), (35.0, 5.0), "the new cell joins the anonymous row");
-    assert_eq!(rect(&world, "host").height, 20.0);
+    assert_eq!((b.x(), b.y()), (35.0, 5.0), "the new cell joins the anonymous row");
+    assert_eq!(rect(&world, "host").height(), 20.0);
 }
 
 #[test]
@@ -382,12 +382,7 @@ fn collection_table_header_resolves_column_sorts_descendant_and_draws_indicator(
         );
 
         assert_eq!(state.sort_table_column(world, header_text), Some((header, true)));
-        let rect = acacia_core::Rect {
-            x: 0.0,
-            y: 0.0,
-            width: 120.0,
-            height: 20.0,
-        };
+        let rect = acacia_core::Rect::new(0.0, 0.0, 120.0, 20.0);
         let mut geo = crate::geometry_cache::NodeGeometry::default();
         let paint_state = crate::systems::controls::TextInputPaintState {
             shaped: None,

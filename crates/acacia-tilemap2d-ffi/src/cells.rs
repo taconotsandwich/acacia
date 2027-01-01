@@ -1,12 +1,11 @@
 use crate::overlays::overlay_record_tilemap_tile;
-use acacia_core::RectInt;
+use acacia_core::{RectInt, Vector2Int};
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use acacia_tilemap::{Tilemap2D, TilemapBoundsError2D};
-use glam::IVec2;
 
 use crate::common::{
     BoundsOut, TileOut, bounds_error_status, cell_from, checked_tile_id, loaded_tileset, observed_tile, with_tilemap,
@@ -47,7 +46,7 @@ pub extern "C" fn acacia_tilemap2d_resize_bounds(
     height: i32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let Some(bounds) = RectInt::try_new(IVec2::new(x, y), IVec2::new(width, height)) else {
+        let Some(bounds) = RectInt::try_new(Vector2Int::new(x, y), Vector2Int::new(width, height)) else {
             set_last_error(&format!("bounds ({x}, {y}, {width}, {height}) are not representable"));
             return StatusCode::InvalidArgument;
         };
@@ -126,7 +125,7 @@ pub extern "C" fn acacia_tilemap2d_get_tile(
             Err(status) => return status,
         };
         with_tilemap(entity, |_, e, tilemap| {
-            out.write(observed_tile(e, tilemap, IVec2::new(x, y)))
+            out.write(observed_tile(e, tilemap, Vector2Int::new(x, y)))
         })
     })
 }
@@ -152,7 +151,7 @@ pub extern "C" fn acacia_tilemap2d_instance_at(
         }
         with_tilemap(entity, |world, _, tilemap| {
             let instance = tilemap
-                .instance_at(IVec2::new(x, y))
+                .instance_at(Vector2Int::new(x, y))
                 .filter(|&instance| world.is_alive(instance));
             out_instance.write(instance.map_or(FfiEntity(0), FfiEntity::from));
             out_found.write(u8::from(instance.is_some()));
@@ -190,7 +189,7 @@ pub extern "C" fn acacia_tilemap2d_set_tile(
                 set_last_error("entity has no Tilemap2D");
                 return Err(StatusCode::ComponentNotFound);
             };
-            let cell = IVec2::new(x, y);
+            let cell = Vector2Int::new(x, y);
             let tile = cell_from(tile_id, flips, tint, |id| {
                 checked_tile_id(&*loaded_tileset(world, &tilemap)?, id)
             })?;
@@ -263,7 +262,7 @@ pub extern "C" fn acacia_tilemap2d_cell_has_collision(
                 Ok(tileset) => tileset,
                 Err(status) => return status,
             };
-            let has = observed_tile(e, tilemap, IVec2::new(x, y))
+            let has = observed_tile(e, tilemap, Vector2Int::new(x, y))
                 .tile_id()
                 .and_then(|id| usize::try_from(id).ok())
                 .and_then(|id| acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&tileset).get(id))
@@ -321,7 +320,7 @@ pub extern "C" fn acacia_tilemap2d_cell_has_navigation(
                 Ok(tileset) => tileset,
                 Err(status) => return status,
             };
-            let cell = IVec2::new(x, y);
+            let cell = Vector2Int::new(x, y);
             let has = if is_deferred() {
                 observed_tile(e, tilemap, cell)
                     .tile_id()

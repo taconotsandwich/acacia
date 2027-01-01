@@ -1,3 +1,4 @@
+use acacia_core::Vector2;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -13,7 +14,7 @@ thread_local! {
 
 fn point() -> SplinePoint2D {
     SplinePoint2D {
-        position: glam::Vec2::new(2.0, 3.0),
+        position: Vector2::new(2.0, 3.0),
         ..SplinePoint2D::default()
     }
 }
@@ -45,7 +46,7 @@ fn edit_selected_point() {
         tool.set_selected_point(
             3,
             SplinePoint2D {
-                position: glam::Vec2::NAN,
+                position: Vector2::splat(f32::NAN),
                 ..point()
             },
             style()

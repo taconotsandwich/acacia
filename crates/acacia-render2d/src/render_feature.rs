@@ -7,6 +7,7 @@
 //! on-demand CPU reader for editor stats, picking tests, and GPU readback
 //! reference comparisons.
 
+use acacia_core::engine::ToGlam;
 mod contributor;
 pub(crate) mod cull_pass;
 pub mod feature;
@@ -18,7 +19,7 @@ pub(crate) mod world_lighting;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use acacia_core::{Aabb3D, AssetId, Entity, FilterMode, Frustum, Rect};
+use acacia_core::{AssetId, Entity, FilterMode, Frustum, Rect, Vector2};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, RenderLayers};
@@ -127,7 +128,7 @@ pub fn cull_2d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
     if culling_mask == 0 || !params.view_matrix().is_finite() || !params.projection_matrix().is_finite() {
         return Vec::new();
     }
-    let frustum = Frustum::from_view_proj(params.projection_matrix() * params.view_matrix());
+    let frustum = Frustum::from_view_proj(params.view_matrix() * params.projection_matrix());
     let any_previous = acacia_ecs::engine::has_any_previous_pose_2d(world);
     let alpha = if any_previous {
         acacia_ecs::engine::world_interpolation_alpha(world)
@@ -174,10 +175,15 @@ pub fn cull_2d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
             if any_copy_visible {
                 return;
             }
-            let effective_position = visual.position() + copy_offset;
-            let affine = compose_affine(effective_position, visual.rotation(), visual.scale(), size_world);
+            let effective_position = visual.position().to_glam() + copy_offset;
+            let affine = compose_affine(
+                effective_position,
+                visual.rotation(),
+                visual.scale().to_glam(),
+                size_world,
+            );
             let bounds = quad_bounds(affine, pivot);
-            let aabb = Aabb3D::new(
+            let aabb = acacia_core::engine::aabb3d(
                 Vec3::new(bounds.min().x, bounds.min().y, 0.0),
                 Vec3::new(bounds.max().x, bounds.max().y, 0.0),
             );
@@ -213,7 +219,12 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
     let (culling_mask, viewport) = match view {
         Render2DView::Camera2D(camera) => {
             let screen = camera_2d_target_size(world, &camera.camera);
-            let viewport = viewport_rect(&camera.camera, camera.transform.position(), &screen, &settings);
+            let viewport = viewport_rect(
+                &camera.camera,
+                camera.transform.position().to_glam(),
+                &screen,
+                &settings,
+            );
             (camera.camera.culling_mask, Some(viewport))
         }
         Render2DView::World3D { culling_mask, .. } => (*culling_mask, None),
@@ -256,9 +267,14 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
         let parallax_val = parallax.copied().unwrap_or_default();
         let mut pushed_any = false;
         parallax_val.for_each_copy_offset(|copy_idx, copy_offset| {
-            let effective_position = visual.position() + copy_offset;
+            let effective_position = visual.position().to_glam() + copy_offset;
             if let Some(viewport) = viewport {
-                let affine = compose_affine(effective_position, visual.rotation(), visual.scale(), size_world);
+                let affine = compose_affine(
+                    effective_position,
+                    visual.rotation(),
+                    visual.scale().to_glam(),
+                    size_world,
+                );
                 if !quad_bounds(affine, pivot).intersects_open(viewport) {
                     return;
                 }
@@ -331,7 +347,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
         } else {
             *transform
         };
-        let effective_position = visual.position() + copy_offset;
+        let effective_position = visual.position().to_glam() + copy_offset;
         let atlas_index = *atlas_index_by_id.get(&sprite.atlas.id()).unwrap_or(&0);
         let (outer_words, intra_levels, sort_key) = if let Some(ref index) = group_index
             && !index.is_empty()
@@ -343,14 +359,21 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
             let levels = intra_group_key(
                 world,
                 &chain,
-                sprite_level(world, entity, renderer, visual.position(), iso_axis),
+                sprite_level(world, entity, renderer, visual.position().to_glam(), iso_axis),
                 iso_axis,
                 any_previous.then_some(alpha),
             );
             let key = (u128::from(words[0]) << 64) | (u128::from(words[1]) << 32) | u128::from(root.group_rank);
             (words, levels, key)
         } else {
-            let key = sprite_sort_key(world, entity, renderer, visual.position(), &atlas, atlas_index);
+            let key = sprite_sort_key(
+                world,
+                entity,
+                renderer,
+                visual.position().to_glam(),
+                &atlas,
+                atlas_index,
+            );
             let words = [
                 ((key >> 64) & 0xFFFF_FFFF) as u32,
                 ((key >> 32) & 0xFFFF_FFFF) as u32,
@@ -370,7 +393,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
                 renderer,
                 effective_position,
                 visual.rotation(),
-                visual.scale(),
+                visual.scale().to_glam(),
                 &sprite,
                 &atlas,
                 atlas_index,
@@ -399,7 +422,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
                 &sprite,
                 &atlas,
                 renderer.draw_mode(),
-                renderer.size(),
+                renderer.size().to_glam(),
                 renderer.flip_x(),
                 renderer.flip_y(),
                 &mut patches,
@@ -409,7 +432,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
                     renderer,
                     effective_position,
                     visual.rotation(),
-                    visual.scale(),
+                    visual.scale().to_glam(),
                     &sprite,
                     patch,
                     atlas_index,
@@ -474,7 +497,7 @@ fn build_patch_instance(
         position,
         rotation,
         scale,
-        renderer.size(),
+        renderer.size().to_glam(),
         pivot,
         patch.local_min,
         patch.local_max,
@@ -484,9 +507,19 @@ fn build_patch_instance(
         affine2_row1: affine_row1,
         region_uv: pack_region_uv(patch.uv_min.x, patch.uv_min.y, patch.uv_max.x, patch.uv_max.y),
         pivot: [0, 0],
-        color: quantize_color([renderer.color.r, renderer.color.g, renderer.color.b, renderer.color.a]),
+        color: quantize_color([
+            renderer.color.r(),
+            renderer.color.g(),
+            renderer.color.b(),
+            renderer.color.a(),
+        ]),
         flags_atlas: pack_flags_atlas_with_layer(renderer.flip_x(), renderer.flip_y(), atlas_index, sort_layer),
-        fill: quantize_color([renderer.fill.r, renderer.fill.g, renderer.fill.b, renderer.fill.a]),
+        fill: quantize_color([
+            renderer.fill.r(),
+            renderer.fill.g(),
+            renderer.fill.b(),
+            renderer.fill.a(),
+        ]),
     }
 }
 
@@ -516,9 +549,19 @@ fn build_instance(
         affine2_row1: affine_row1,
         region_uv: pack_region_uv(u0, v0, u1, v1),
         pivot: [quantize_unorm16(pivot.x), quantize_unorm16(pivot.y)],
-        color: quantize_color([renderer.color.r, renderer.color.g, renderer.color.b, renderer.color.a]),
+        color: quantize_color([
+            renderer.color.r(),
+            renderer.color.g(),
+            renderer.color.b(),
+            renderer.color.a(),
+        ]),
         flags_atlas: pack_flags_atlas_with_layer(renderer.flip_x(), renderer.flip_y(), atlas_index, sort_layer),
-        fill: quantize_color([renderer.fill.r, renderer.fill.g, renderer.fill.b, renderer.fill.a]),
+        fill: quantize_color([
+            renderer.fill.r(),
+            renderer.fill.g(),
+            renderer.fill.b(),
+            renderer.fill.a(),
+        ]),
     }
 }
 
@@ -531,14 +574,14 @@ pub(crate) fn effective_pivot(renderer: &SpriteRenderer, sprite: &Sprite) -> Vec
     } else {
         renderer.pivot
     };
-    pivot.clamp(Vec2::ZERO, Vec2::ONE)
+    pivot.clamp(Vector2::ZERO, Vector2::ONE).to_glam()
 }
 
 /// A sprite's size in world units: its rect's pixels over its pixels per
 /// unit.
 pub(crate) fn sprite_size_world(sprite: &Sprite) -> Vec2 {
     let ppu = sprite.pixels_per_unit.max(f32::EPSILON);
-    Vec2::new(sprite.rect.width / ppu, sprite.rect.height / ppu)
+    Vec2::new(sprite.rect.width() / ppu, sprite.rect.height() / ppu)
 }
 
 /// The world-space box around the quad the shader draws: each corner of
@@ -551,7 +594,7 @@ pub(crate) fn quad_bounds((row0, row1): ([f32; 3], [f32; 3]), pivot: Vec2) -> Re
             row1[0] * local.x + row1[1] * local.y + row1[2],
         )
     });
-    Rect::from_min_max(
+    acacia_core::engine::rect_between(
         corners.into_iter().fold(Vec2::INFINITY, Vec2::min),
         corners.into_iter().fold(Vec2::NEG_INFINITY, Vec2::max),
     )

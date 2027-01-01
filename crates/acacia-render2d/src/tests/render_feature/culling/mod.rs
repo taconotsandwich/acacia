@@ -1,5 +1,7 @@
 //! Culling a sprite by the quad it draws.
 
+use acacia_core::Vector2;
+use acacia_core::engine::ToGlam;
 use core::f32::consts::FRAC_PI_4;
 
 use super::*;
@@ -8,7 +10,7 @@ use super::*;
 fn bar(pivot: Vec2) -> Handle<Sprite> {
     let sprite = crate::engine::sprite_from_atlas(
         loaded_atlas(),
-        Rect::from_min_max(Vec2::ZERO, Vec2::new(400.0, 20.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::new(400.0, 20.0)),
         pivot,
         100.0,
     );
@@ -38,7 +40,7 @@ fn a_turned_sprite_reaching_into_the_view_from_its_pivot_is_drawn() {
     // Pivoted at its right end beyond the view's top-right corner, the bar
     // reaches down and left across the view's right edge.
     assert!(turned_bar_is_drawn(Vec2::new(1.0, 0.5), |view| {
-        view.max() + Vec2::new(2.5, 0.5)
+        view.max().to_glam() + Vec2::new(2.5, 0.5)
     }));
 }
 

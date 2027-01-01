@@ -1,7 +1,7 @@
 use acacia_app::{App, Plugin, Time};
+use acacia_core::Vector3;
 use acacia_ecs::{FixedTimestep, transform3d::Transform3D};
 use acacia_tween::{TweenClip, TweenClock, TweenPlugin, TweenSettings, TweenTarget, TweenUpdatePhase};
-use glam::Vec3;
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
@@ -38,7 +38,7 @@ fn installed_phases_use_their_own_clocks_and_plugin_install_is_idempotent() {
         acacia_tween::engine::clip_play(
             &TweenClip::to(
                 TweenTarget::local_position_3d(entity).unwrap(),
-                Vec3::X,
+                Vector3::UNIT_X,
                 1.0,
                 TweenSettings {
                     clock,

@@ -1,7 +1,7 @@
 //! The rigidbody entry points against the body behind them: what they do before
 //! a sync builds it, and on entities that have no rigidbody.
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_physics2d::components::WorldId2D;
@@ -24,7 +24,6 @@ use acacia_scripting_core::script_commands::{
     take_commands,
 };
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
-use glam::Vec2;
 
 fn setup_world() -> World {
     exit_deferred();
@@ -34,8 +33,8 @@ fn setup_world() -> World {
     world.register_component::<Rigidbody2D>("Rigidbody2D");
     world.insert_resource(ForceBuffer2D::default());
     world.insert_resource(PhysicsWorlds2D::from_backend_factory(
-        std::sync::Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> { Box::new(RapierBackend2D::new()) }),
-        Vec2::ZERO,
+        std::sync::Arc::new(|_gravity: Vector2| -> Box<dyn PhysicsBackend2D> { Box::new(RapierBackend2D::new()) }),
+        Vector2::ZERO,
     ));
     world
 }
@@ -53,10 +52,10 @@ fn build_body(world: &mut World, entity: FfiEntity) {
     world
         .resource_mut::<PhysicsWorlds2D>()
         .get_or_default(WorldId2D(rigidbody.world_id()))
-        .sync_entity(entity, &rigidbody, Vec2::ZERO, 0.0, None);
+        .sync_entity(entity, &rigidbody, Vector2::ZERO, 0.0, None);
 }
 
-fn body_velocity(world: &World, id: u32, entity: FfiEntity) -> (Option<Vec2>, Option<f32>) {
+fn body_velocity(world: &World, id: u32, entity: FfiEntity) -> (Option<Vector2>, Option<f32>) {
     let entity = Entity::from(entity);
     let worlds = world.resource::<PhysicsWorlds2D>();
     let physics = worlds.get(WorldId2D(id)).expect("the physics world exists");
@@ -64,7 +63,7 @@ fn body_velocity(world: &World, id: u32, entity: FfiEntity) -> (Option<Vec2>, Op
     (physics.linear_velocity(entity), physics.angular_velocity(entity))
 }
 
-fn velocity(entity: FfiEntity) -> (Vec2, f32) {
+fn velocity(entity: FfiEntity) -> (Vector2, f32) {
     let (mut linear, mut angular) = (
         FfiVec2 {
             x: f32::NAN,
@@ -83,7 +82,7 @@ fn velocity(entity: FfiEntity) -> (Vec2, f32) {
     (linear.into(), angular)
 }
 
-fn set_velocity(entity: FfiEntity, linear: Vec2, angular: f32) {
+fn set_velocity(entity: FfiEntity, linear: Vector2, angular: f32) {
     assert_eq!(
         acacia_rigidbody2d_set_linear_velocity(entity, Some(&linear.into())),
         StatusCode::Ok
@@ -197,16 +196,19 @@ fn a_velocity_set_before_the_body_is_built_reads_back_and_starts_the_body() {
     let mut world = setup_world();
     let entity = spawn_rigidbody(&mut world);
     enter_world(&mut world, |scope| {
-        assert_eq!(velocity(entity), (Vec2::ZERO, 0.0), "nothing was set");
-        set_velocity(entity, Vec2::new(3.0, -4.0), 1.5);
+        assert_eq!(velocity(entity), (Vector2::ZERO, 0.0), "nothing was set");
+        set_velocity(entity, Vector2::new(3.0, -4.0), 1.5);
         assert_eq!(acacia_rigidbody2d_wake_up(entity), StatusCode::Ok);
-        assert_eq!(velocity(entity), (Vec2::new(3.0, -4.0), 1.5));
+        assert_eq!(velocity(entity), (Vector2::new(3.0, -4.0), 1.5));
 
         scope.with_mut(|world| {
             build_body(world, entity);
-            assert_eq!(body_velocity(world, 0, entity), (Some(Vec2::new(3.0, -4.0)), Some(1.5)));
+            assert_eq!(
+                body_velocity(world, 0, entity),
+                (Some(Vector2::new(3.0, -4.0)), Some(1.5))
+            );
         });
-        assert_eq!(velocity(entity), (Vec2::new(3.0, -4.0), 1.5));
+        assert_eq!(velocity(entity), (Vector2::new(3.0, -4.0), 1.5));
     })
     .expect("no world is bound");
 }
@@ -218,28 +220,31 @@ fn a_velocity_set_by_a_worker_before_the_body_is_built_starts_the_body() {
     enter_world(&mut world, |scope| {
         enter_deferred();
         begin_script_overlay();
-        assert_eq!(velocity(entity), (Vec2::ZERO, 0.0), "nothing was set");
-        set_velocity(entity, Vec2::new(3.0, -4.0), 1.5);
+        assert_eq!(velocity(entity), (Vector2::ZERO, 0.0), "nothing was set");
+        set_velocity(entity, Vector2::new(3.0, -4.0), 1.5);
         assert_eq!(acacia_rigidbody2d_wake_up(entity), StatusCode::Ok);
         assert_eq!(
             velocity(entity),
-            (Vec2::new(3.0, -4.0), 1.5),
+            (Vector2::new(3.0, -4.0), 1.5),
             "the script sees its write"
         );
         end_script_overlay();
 
         begin_script_overlay();
-        assert_eq!(velocity(entity), (Vec2::ZERO, 0.0), "another script does not");
+        assert_eq!(velocity(entity), (Vector2::ZERO, 0.0), "another script does not");
         end_script_overlay();
         exit_deferred();
 
         scope.with_mut(|world| {
             assert_eq!(flush_core_commands(world), StatusCode::Ok);
         });
-        assert_eq!(velocity(entity), (Vec2::new(3.0, -4.0), 1.5));
+        assert_eq!(velocity(entity), (Vector2::new(3.0, -4.0), 1.5));
         scope.with_mut(|world| {
             build_body(world, entity);
-            assert_eq!(body_velocity(world, 0, entity), (Some(Vec2::new(3.0, -4.0)), Some(1.5)));
+            assert_eq!(
+                body_velocity(world, 0, entity),
+                (Some(Vector2::new(3.0, -4.0)), Some(1.5))
+            );
         });
     })
     .expect("no world is bound");
@@ -251,21 +256,21 @@ fn a_velocity_set_on_a_built_body_reads_back_directly_and_from_a_worker() {
     let entity = spawn_rigidbody(&mut world);
     build_body(&mut world, entity);
     enter_world(&mut world, |scope| {
-        set_velocity(entity, Vec2::X, 1.0);
-        assert_eq!(velocity(entity), (Vec2::X, 1.0));
+        set_velocity(entity, Vector2::UNIT_X, 1.0);
+        assert_eq!(velocity(entity), (Vector2::UNIT_X, 1.0));
 
         enter_deferred();
         begin_script_overlay();
-        assert_eq!(velocity(entity), (Vec2::X, 1.0));
-        set_velocity(entity, Vec2::Y, 2.0);
-        assert_eq!(velocity(entity), (Vec2::Y, 2.0));
+        assert_eq!(velocity(entity), (Vector2::UNIT_X, 1.0));
+        set_velocity(entity, Vector2::UNIT_Y, 2.0);
+        assert_eq!(velocity(entity), (Vector2::UNIT_Y, 2.0));
         end_script_overlay();
         exit_deferred();
 
         scope.with_mut(|world| {
-            assert_eq!(body_velocity(world, 0, entity), (Some(Vec2::X), Some(1.0)));
+            assert_eq!(body_velocity(world, 0, entity), (Some(Vector2::UNIT_X), Some(1.0)));
             assert_eq!(flush_core_commands(world), StatusCode::Ok);
-            assert_eq!(body_velocity(world, 0, entity), (Some(Vec2::Y), Some(2.0)));
+            assert_eq!(body_velocity(world, 0, entity), (Some(Vector2::UNIT_Y), Some(2.0)));
         });
     })
     .expect("no world is bound");
@@ -277,15 +282,15 @@ fn a_velocity_follows_an_unbuilt_body_to_another_physics_world() {
     let direct = spawn_rigidbody(&mut world);
     let deferred = spawn_rigidbody(&mut world);
     enter_world(&mut world, |scope| {
-        set_velocity(direct, Vec2::X, 1.0);
+        set_velocity(direct, Vector2::UNIT_X, 1.0);
         move_to_world(direct, 1);
-        assert_eq!(velocity(direct), (Vec2::X, 1.0));
+        assert_eq!(velocity(direct), (Vector2::UNIT_X, 1.0));
 
         enter_deferred();
         begin_script_overlay();
-        set_velocity(deferred, Vec2::Y, 2.0);
+        set_velocity(deferred, Vector2::UNIT_Y, 2.0);
         move_to_world(deferred, 1);
-        assert_eq!(velocity(deferred), (Vec2::Y, 2.0));
+        assert_eq!(velocity(deferred), (Vector2::UNIT_Y, 2.0));
         end_script_overlay();
         exit_deferred();
 
@@ -293,8 +298,8 @@ fn a_velocity_follows_an_unbuilt_body_to_another_physics_world() {
             assert_eq!(flush_core_commands(world), StatusCode::Ok);
             build_body(world, direct);
             build_body(world, deferred);
-            assert_eq!(body_velocity(world, 1, direct), (Some(Vec2::X), Some(1.0)));
-            assert_eq!(body_velocity(world, 1, deferred), (Some(Vec2::Y), Some(2.0)));
+            assert_eq!(body_velocity(world, 1, direct), (Some(Vector2::UNIT_X), Some(1.0)));
+            assert_eq!(body_velocity(world, 1, deferred), (Some(Vector2::UNIT_Y), Some(2.0)));
         });
     })
     .expect("no world is bound");

@@ -145,7 +145,7 @@ fn each_request_sends_the_pads_whole_output_and_only_when_it_changes() {
         "an output the pad already has is not sent again"
     );
 
-    assert!(haptics.set_light_bar_color(PAD, Color::new(2.0, 0.5, -1.0, 0.0)));
+    assert!(haptics.set_light_bar_color(PAD, Color::new(1.0, 0.5, 0.0, 0.0)));
     let lit = PadOutput {
         light_bar: Some([255, 128, 0]),
         ..right

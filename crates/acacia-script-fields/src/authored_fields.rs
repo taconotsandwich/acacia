@@ -30,16 +30,16 @@
 //! - **Unknown keys** (present in the table but not read by any `#[field]`) are
 //!   simply never looked up, hence ignored.
 //!
-//! The readable types are the scalar numbers, `bool`, `char`, `String`, the glam
-//! vectors `Vec2`/`Vec3`/`Vec4`/`Quat`, and - through [`Self::read_list`] - a
-//! `Vec` of any of those. Script reference wrappers decode their serialized
+//! The readable types are the scalar numbers, `bool`, `char`, `String`,
+//! `Vector2`/`Vector3`/`Vector4`/`Quaternion`, and - through
+//! [`Self::read_list`] - a `Vec` of any of those. Script reference wrappers decode their serialized
 //! string form through these primitives.
 //!
 //! # Lists
 //!
 //! A list field is authored as a plain array whose every element is the
 //! element type's own authored form, so `Vec<f32>` reads `[1.0, 2.5]` and
-//! `Vec<Vec3>` reads `[[1, 2, 3], [4, 5, 6]]`. The encoding needs nothing new:
+//! `Vec<Vector3>` reads `[[1, 2, 3], [4, 5, 6]]`. The encoding needs nothing new:
 //! [`Value::Array`] carries a tag per element, so an *empty* array is a
 //! complete, decodable value on its own - nothing has to recover an element
 //! type the authored text never spelled. An empty array reads as
@@ -51,7 +51,7 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-use glam::{Quat, Vec2, Vec3, Vec4};
+use acacia_core::{Quaternion, Vector2, Vector3, Vector4};
 
 use acacia_binary::binary_value::decode_table;
 use acacia_binary::{Table, Value};
@@ -77,7 +77,7 @@ pub enum AuthoredFieldError {
         /// The field key as authored. An element of a list field is reported as
         /// `key[index]`.
         field: String,
-        /// The Rust type the field expected (e.g. `"i32"`, `"Vec3"`).
+        /// The Rust type the field expected (e.g. `"i32"`, `"Vector3"`).
         expected: &'static str,
         /// A human-readable explanation of the mismatch.
         detail: String,
@@ -257,26 +257,26 @@ impl AuthoredScriptFields {
 
     // ---- Vectors ----------------------------------------------------------
 
-    /// Read a `Vec2` field: an array of exactly 2 finite numbers.
-    pub fn read_vec2(&self, key: &str) -> Result<Option<Vec2>, AuthoredFieldError> {
-        Ok(self.read_number_array::<2>(key, "Vec2")?.map(Vec2::from_array))
+    /// Read a `Vector2` field: an array of exactly 2 finite numbers.
+    pub fn read_vec2(&self, key: &str) -> Result<Option<Vector2>, AuthoredFieldError> {
+        Ok(self.read_number_array::<2>(key, "Vector2")?.map(Vector2::from_array))
     }
 
-    /// Read a `Vec3` field: an array of exactly 3 finite numbers.
-    pub fn read_vec3(&self, key: &str) -> Result<Option<Vec3>, AuthoredFieldError> {
-        Ok(self.read_number_array::<3>(key, "Vec3")?.map(Vec3::from_array))
+    /// Read a `Vector3` field: an array of exactly 3 finite numbers.
+    pub fn read_vec3(&self, key: &str) -> Result<Option<Vector3>, AuthoredFieldError> {
+        Ok(self.read_number_array::<3>(key, "Vector3")?.map(Vector3::from_array))
     }
 
-    /// Read a `Vec4` field: an array of exactly 4 finite numbers.
-    pub fn read_vec4(&self, key: &str) -> Result<Option<Vec4>, AuthoredFieldError> {
-        Ok(self.read_number_array::<4>(key, "Vec4")?.map(Vec4::from_array))
+    /// Read a `Vector4` field: an array of exactly 4 finite numbers.
+    pub fn read_vec4(&self, key: &str) -> Result<Option<Vector4>, AuthoredFieldError> {
+        Ok(self.read_number_array::<4>(key, "Vector4")?.map(Vector4::from_array))
     }
 
-    /// Read a `Quat` field: an array of exactly 4 finite numbers `[x,y,z,w]`.
-    pub fn read_quat(&self, key: &str) -> Result<Option<Quat>, AuthoredFieldError> {
+    /// Read a `Quaternion` field: an array of exactly 4 finite numbers `[x,y,z,w]`.
+    pub fn read_quat(&self, key: &str) -> Result<Option<Quaternion>, AuthoredFieldError> {
         Ok(self
-            .read_number_array::<4>(key, "Quat")?
-            .map(|[x, y, z, w]| Quat::from_xyzw(x, y, z, w)))
+            .read_number_array::<4>(key, "Quaternion")?
+            .map(|[x, y, z, w]| Quaternion::new(x, y, z, w)))
     }
 
     // ---- Shared strict primitives ----------------------------------------

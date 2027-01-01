@@ -1,6 +1,8 @@
 //! Staggered and hexagonal layers: the uniform carries what the shader
 //! needs to place every cell where `Tilemap2D::tile_to_local` puts it.
 
+use acacia_core::Vector2;
+use acacia_core::engine::ToScript;
 use glam::IVec2;
 
 use super::*;
@@ -11,7 +13,7 @@ use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 const PPU: f32 = 16.0;
 
 fn everywhere() -> Rect {
-    Rect::from_min_max(Vec2::splat(-1000.0), Vec2::splat(1000.0))
+    Rect::from_min_max(Vector2::splat(-1000.0), Vector2::splat(1000.0))
 }
 
 fn staggered_map(
@@ -73,7 +75,10 @@ fn the_uniform_places_every_cell_at_its_tile_to_local_centre() {
                     for y in 0..4 {
                         for x in 0..5 {
                             let local = UVec2::new(x, y);
-                            let expected = world + tilemap.tile_to_local(min + local.as_ivec2(), &tileset, PPU);
+                            let expected = world
+                                + tilemap
+                                    .tile_to_local((min + local.as_ivec2()).to_script(), &tileset, PPU)
+                                    .to_glam();
                             let actual = shader_centre(&result.info, local);
                             assert!(
                                 (actual - expected).abs().max_element() < 1e-4,
@@ -134,14 +139,14 @@ fn the_cull_keeps_the_cells_whose_quads_reach_the_viewport() {
     let tilemap = make_tilemap_in(bounds(0, 0, 40, 40), vec![cell(0); 1600], 0, 0)
         .with_projection(TilemapProjection::Hexagonal)
         .with_hex_side_length(8);
-    let viewport = Rect::from_min_max(Vec2::new(10.0, -10.0), Vec2::new(12.0, -9.0));
+    let viewport = Rect::from_min_max(Vector2::new(10.0, -10.0), Vector2::new(12.0, -9.0));
     let result = prepare_tilemap(entity(), &tilemap, &tileset, &atlas, 0, Vec2::ZERO, PPU, viewport).unwrap();
     let range = result.info.range();
     assert!(range.cell_count() < 40, "the cull drops far cells: {range:?}");
     for y in 0..40 {
         for x in 0..40 {
             let cell = IVec2::new(x, y);
-            let outline = tilemap.grid(tileset.tile_size(), PPU).outline(cell);
+            let outline = tilemap.grid(tileset.tile_size, PPU).outline(cell);
             let touches = outline.iter().any(|point| {
                 point.x >= viewport.min().x
                     && point.x <= viewport.max().x
@@ -168,6 +173,6 @@ fn a_viewport_far_from_a_staggered_layer_draws_nothing() {
         TilemapStaggerIndex::Even,
         IVec2::ZERO,
     );
-    let viewport = Rect::from_min_max(Vec2::splat(500.0), Vec2::splat(510.0));
+    let viewport = Rect::from_min_max(Vector2::splat(500.0), Vector2::splat(510.0));
     assert!(prepare_tilemap(entity(), &tilemap, &tileset, &atlas, 0, Vec2::ZERO, PPU, viewport).is_none());
 }

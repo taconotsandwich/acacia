@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 mod scene;
 
 use super::history::{each_device, read_texture_center};
@@ -301,7 +302,8 @@ fn parameters(samples: &Samples, levels: u32) -> Vec<u8> {
             far_clip: 50.0,
             ..acacia_render3d::CameraLens::default()
         })
-        .projection_matrix();
+        .projection_matrix()
+        .to_glam();
     let view = Mat4::from_translation(Vec3::new(0.0, 0.0, -3.0));
     let previous = projection * view;
     let mut bytes = Vec::new();

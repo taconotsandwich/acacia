@@ -2,9 +2,8 @@ use alloc::string::String;
 use alloc::vec;
 use core::f32::consts::{FRAC_PI_2, PI};
 
-use acacia_core::Color;
+use acacia_core::{Color, Quaternion, Vector3, Vector4};
 use acacia_value::{Length, LengthUnit, Value};
-use glam::{Quat, Vec3, Vec4};
 
 use crate::engine::wrap_time;
 use crate::{Curve, CurveExtrapolation, CurveInterpolation, CurveKey, Ease};
@@ -24,8 +23,8 @@ fn ramp(pre: CurveExtrapolation, post: CurveExtrapolation) -> Curve<f32> {
     .with_post_extrapolation(post)
 }
 
-fn assert_turned(actual: Quat, expected: Quat) {
-    assert!(actual.dot(expected).abs() > 1.0 - 1e-6, "{actual} != {expected}");
+fn assert_turned(actual: Quaternion, expected: Quaternion) {
+    assert!(actual.dot(expected).abs() > 1.0 - 1e-6, "{actual:?} != {expected:?}");
 }
 
 fn extrapolated<T: crate::CurveValue>(curve: Curve<T>, extrapolation: CurveExtrapolation) -> Curve<T> {
@@ -190,35 +189,44 @@ fn extrapolation_holds_the_ends_of_curves_it_cannot_repeat() {
 
 #[test]
 fn rotations_repeat_and_keep_turning() {
-    let quarter = Quat::from_rotation_z(FRAC_PI_2);
+    let quarter = Quaternion::create_from_axis_angle(Vector3::UNIT_Z, FRAC_PI_2);
     let curve = Curve::new(
-        vec![CurveKey::new(0.0, Quat::IDENTITY), CurveKey::new(1.0, quarter)],
+        vec![CurveKey::new(0.0, Quaternion::IDENTITY), CurveKey::new(1.0, quarter)],
         CurveInterpolation::Linear,
     )
     .unwrap();
     let turning = extrapolated(curve.clone(), CurveExtrapolation::Linear);
-    assert_turned(turning.sample(2.0), Quat::from_rotation_z(PI));
-    assert_turned(turning.sample(-1.0), Quat::from_rotation_z(-FRAC_PI_2));
+    assert_turned(
+        turning.sample(2.0),
+        Quaternion::create_from_axis_angle(Vector3::UNIT_Z, PI),
+    );
+    assert_turned(
+        turning.sample(-1.0),
+        Quaternion::create_from_axis_angle(Vector3::UNIT_Z, -FRAC_PI_2),
+    );
     let climbing = extrapolated(curve.clone(), CurveExtrapolation::LoopWithOffset);
-    assert_turned(climbing.sample(1.5), Quat::from_rotation_z(0.75 * PI));
+    assert_turned(
+        climbing.sample(1.5),
+        Quaternion::create_from_axis_angle(Vector3::UNIT_Z, 0.75 * PI),
+    );
     let looping = extrapolated(curve, CurveExtrapolation::Loop);
     assert_eq!(looping.sample(1.5), looping.sample(0.5));
 }
 
 #[test]
 fn colors_continue_in_linear_light() {
-    let dim = Color::from_linear(Vec4::new(0.1, 0.1, 0.1, 1.0));
-    let lit = Color::from_linear(Vec4::new(0.3, 0.2, 0.1, 1.0));
+    let dim = Color::from_linear(Vector4::new(0.1, 0.1, 0.1, 1.0));
+    let lit = Color::from_linear(Vector4::new(0.3, 0.2, 0.1, 1.0));
     let curve = Curve::new(
         vec![CurveKey::new(0.0, dim), CurveKey::new(1.0, lit)],
         CurveInterpolation::Linear,
     )
     .unwrap();
     let climbing = extrapolated(curve.clone(), CurveExtrapolation::LoopWithOffset).sample(1.5);
-    let expected = Vec4::new(0.4, 0.25, 0.1, 1.0);
+    let expected = Vector4::new(0.4, 0.25, 0.1, 1.0);
     assert!((climbing.to_linear() - expected).length() < 1e-4, "{climbing:?}");
     let line = extrapolated(curve, CurveExtrapolation::Linear).sample(-0.25);
-    let expected = Vec4::new(0.05, 0.075, 0.1, 1.0);
+    let expected = Vector4::new(0.05, 0.075, 0.1, 1.0);
     assert!((line.to_linear() - expected).length() < 1e-4, "{line:?}");
 }
 
@@ -249,15 +257,15 @@ fn lengths_continue_in_their_unit_and_dynamic_values_by_shape() {
     );
     let vectors = Curve::new(
         vec![
-            CurveKey::new(0.0, Value::Vec3(Vec3::ZERO)),
-            CurveKey::new(2.0, Value::Vec3(Vec3::X)),
+            CurveKey::new(0.0, Value::Vec3(Vector3::ZERO)),
+            CurveKey::new(2.0, Value::Vec3(Vector3::UNIT_X)),
         ],
         CurveInterpolation::Linear,
     )
     .unwrap();
     assert_eq!(
         extrapolated(vectors, CurveExtrapolation::Linear).sample(4.0),
-        Value::Vec3(Vec3::X * 2.0)
+        Value::Vec3(Vector3::UNIT_X * 2.0)
     );
     let words = Curve::new(
         vec![

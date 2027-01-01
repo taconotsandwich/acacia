@@ -199,12 +199,12 @@
     <Compile Include="Mathematics/Noise.cs" />
     <Compile Include="Mathematics/OrientedBox.cs" />
     <Compile Include="Mathematics/PlaneExtensions.cs" />
-    <Compile Include="Mathematics/Random.cs" />
     <Compile Include="Mathematics/RangeInt.cs" />
     <Compile Include="Mathematics/Ray.cs" />
     <Compile Include="Mathematics/Ray2D.cs" />
     <Compile Include="Mathematics/Rect.cs" />
     <Compile Include="Mathematics/RectInt.cs" />
+    <Compile Include="Mathematics/SeededRandom.cs" />
     <Compile Include="Mathematics/Sphere.cs" />
     <Compile Include="Mathematics/Triangle.cs" />
     <Compile Include="Mathematics/Vector2Int.cs" />

@@ -80,7 +80,7 @@ fn zone3d_round_trips_all_shapes_through_node_encoding() {
     let shapes = [
         ZoneShape3D::Global,
         ZoneShape3D::Box {
-            size: Vec3::new(1.5, 2.0, 3.25),
+            size: Vector3::new(1.5, 2.0, 3.25),
         },
         ZoneShape3D::Sphere { radius: 4.5 },
         ZoneShape3D::Capsule {
@@ -93,10 +93,10 @@ fn zone3d_round_trips_all_shapes_through_node_encoding() {
         },
         ZoneShape3D::ConvexHull {
             points: vec![
-                Vec3::new(0.0, 0.0, 0.0),
-                Vec3::new(1.0, 0.0, 0.0),
-                Vec3::new(0.0, 1.0, 0.0),
-                Vec3::new(0.0, 0.0, 1.0),
+                Vector3::new(0.0, 0.0, 0.0),
+                Vector3::new(1.0, 0.0, 0.0),
+                Vector3::new(0.0, 1.0, 0.0),
+                Vector3::new(0.0, 0.0, 1.0),
             ],
         },
     ];

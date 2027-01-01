@@ -18,7 +18,7 @@ use acacia_animation2d::{
     SpriteAnimator, TransformAnimationTarget2D,
 };
 use acacia_core::playback::{PlaybackContribution, PlaybackResult};
-use acacia_core::{Asset, AssetId, Color, NodePose2D};
+use acacia_core::{Asset, AssetId, Color, NodePose2D, Vector2};
 use acacia_ecs::World;
 use acacia_ffi_abi::{In, Out};
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA;
@@ -32,7 +32,6 @@ use acacia_scripting_core::{FfiEntity, FfiPlaybackHandle, FfiPlaybackStatus, Ffi
 use acacia_scripting_ffi::domain_commands::{clear_domain_commands, flush_domain_commands};
 use acacia_scripting_ffi::ffi::component_probe::acacia_component_exists;
 use acacia_scripting_ffi::ffi::curve::FfiEase;
-use glam::Vec2;
 
 use super::super::*;
 
@@ -77,7 +76,10 @@ fn setup_skeletal_world() -> (World, AssetId, AssetId, AssetId) {
                 name: "arm".into(),
                 parent: Some(0),
                 length: 10.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(5.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(
+                    NodePose2D::new(Vector2::new(5.0, 0.0), 0.0, Vector2::ONE),
+                    Vector2::ZERO,
+                ),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -134,7 +136,7 @@ fn setup_skeletal_world() -> (World, AssetId, AssetId, AssetId) {
             slot: 0,
             name: "tip".into(),
             attachment: Attachment2D::Point(PointAttachment2D {
-                position: Vec2::new(7.0, 3.0),
+                position: Vector2::new(7.0, 3.0),
                 rotation: 0.0,
             }),
         }],
@@ -489,7 +491,8 @@ fn deferred_checked_writes_and_companion_component_exports_round_trip() {
         );
         assert_eq!(acacia_animator2d_set_ik_mix(ffi_e, 0, 0.5, 0.0, -1), StatusCode::Ok);
 
-        let bad_color = Color::new(2.0, 0.0, 0.0, 1.0);
+        // SAFETY: `Color` is four `f32` in order, and every bit pattern is one.
+        let bad_color = unsafe { core::mem::transmute::<[f32; 4], Color>([2.0, 0.0, 0.0, 1.0]) };
         assert_eq!(
             acacia_skeleton_renderer_set_color(ffi_e, In::from(&bad_color)),
             StatusCode::InvalidArgument

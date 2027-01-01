@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use acacia_value::Value;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -78,7 +79,7 @@ impl AnimationParameterDescriptor {
             id,
             name: name.into(),
             kind: AnimationParameterKind::Vec3,
-            default_value: Value::Vec3(value),
+            default_value: Value::Vec3(value.to_script()),
         }
     }
 }

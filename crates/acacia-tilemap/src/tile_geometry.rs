@@ -1,3 +1,4 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use glam::Vec2;
 #[cfg(feature = "navigation-2d")]
 use glam::{IVec2, UVec2};
@@ -65,9 +66,8 @@ pub(crate) fn shape_points(cell: TileCell2D, points: &[Vec2], tile_size: Vec2, p
     points
         .iter()
         .map(|point| {
-            let normalized = [point.x / tile_size.x.max(1.0), point.y / tile_size.y.max(1.0)];
-            let [x, y] = cell.transform_point(normalized);
-            Vec2::new(x * tile_size.x / ppu, y * tile_size.y / ppu)
+            let normalized = *point / tile_size.max(Vec2::ONE);
+            cell.transform_point(normalized.to_script()).to_glam() * tile_size / ppu
         })
         .collect()
 }

@@ -72,7 +72,7 @@ public class TileData3DTests
 
         var cells = new List<Vector3Int> { new(9, 9, 9) };
         data.GetUsedCells(cells);
-        Assert.Equal(Box(0, 0, 0, 2, 1, 3).AllPositionsWithin.OrderBy(Key), cells.OrderBy(Key));
+        Assert.Equal(Box(0, 0, 0, 2, 1, 3).Cells.OrderBy(Key), cells.OrderBy(Key));
 
         data.BoxFill(Box(0, 0, 0, 2, 1, 2), -1);
         data.GetUsedCells(cells);

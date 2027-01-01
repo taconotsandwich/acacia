@@ -1,4 +1,8 @@
 use super::*;
+#[cfg(test)]
+use acacia_core::engine::{ToGlam, ToScript};
+#[cfg(test)]
+use acacia_core::{Vector2, Vector3};
 
 /// Register a selectable world node at `pos` with the given node id.
 pub fn node_at(renderer: &mut ViewportRenderer, id: &str, pos: Vec3) -> Entity {
@@ -24,7 +28,7 @@ fn selection_keeps_every_node_and_binds_the_gizmo_to_the_last() {
     assert_eq!(renderer.selected_entities().collect::<Vec<_>>(), vec![first, active]);
     assert_eq!(
         renderer.selected_world_pose().map(|pose| pose.position),
-        Some(Vec3::new(3.0, 1.0, 0.0))
+        Some(Vec3::new(3.0, 1.0, 0.0)).to_script()
     );
 
     renderer.set_selection(&[]);
@@ -42,7 +46,7 @@ fn gizmo_drag_maps_axes_scales_uniform_off_origin_and_rotates_around_y() {
     use glam::Vec2;
 
     let flat = crate::viewport::gizmo_drag::GizmoCamera::Flat {
-        rect: Rect::from_min_max(Vec2::splat(-20.0), Vec2::splat(20.0)),
+        rect: Rect::from_min_max(Vector2::splat(-20.0), Vector2::splat(20.0)),
         width: 100,
         height: 100,
         scale_factor: 1.0,
@@ -74,7 +78,7 @@ fn gizmo_drag_maps_axes_scales_uniform_off_origin_and_rotates_around_y() {
         false,
         Vec2::new(75.0, 25.0),
         NodePose3D {
-            position: off_origin,
+            position: off_origin.to_script(),
             ..NodePose3D::IDENTITY
         },
         off_origin,
@@ -83,7 +87,7 @@ fn gizmo_drag_maps_axes_scales_uniform_off_origin_and_rotates_around_y() {
     .unwrap()
     .with_gizmo_scale(flat.screen_scale(off_origin));
     let (unchanged, _) = uniform.evaluate(Vec2::new(75.0, 25.0), &flat_view).unwrap();
-    assert!((unchanged.scale - Vec3::ONE).length() < 1e-4, "{unchanged:?}");
+    assert!((unchanged.scale.to_glam() - Vec3::ONE).length() < 1e-4, "{unchanged:?}");
 
     // Axis scale divides by gizmo_scale (> 4.0 here) rather than taking remainder `%`.
     let scale_x = TransformDrag::begin(
@@ -128,7 +132,10 @@ fn gizmo_drag_maps_axes_scales_uniform_off_origin_and_rotates_around_y() {
     .with_gizmo_scale(persp.screen_scale(Vec3::ZERO));
     let (rotated_pose, _) = rotate_y.evaluate(Vec2::new(50.0, 60.0), &persp_view).unwrap();
     let rotated = rotated_pose.rotation;
-    assert!((rotated * Vec3::X - Vec3::X).length() > 0.1, "rotated={rotated:?}");
+    assert!(
+        (rotated.to_glam() * Vec3::X - Vec3::X).length() > 0.1,
+        "rotated={rotated:?}"
+    );
 
     let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
     node_at(&mut renderer, "n", Vec3::ZERO);
@@ -141,7 +148,10 @@ fn gizmo_drag_maps_axes_scales_uniform_off_origin_and_rotates_around_y() {
         assert!(renderer.begin_gizmo_drag(axis, 32.0, 32.0, NodePose3D::IDENTITY));
         let pose = renderer.gizmo_drag_to(48.0, 24.0).unwrap();
         let non_expected = Vec3::ONE - expected;
-        assert!((pose.position * non_expected).length() < 1e-4, "{axis:?}: {pose:?}");
+        assert!(
+            (pose.position.to_glam() * non_expected).length() < 1e-4,
+            "{axis:?}: {pose:?}"
+        );
     }
     assert!(renderer.try_begin_gizmo_drag(32.0, 32.0, NodePose3D::IDENTITY) || true);
     assert_eq!(
@@ -151,12 +161,15 @@ fn gizmo_drag_maps_axes_scales_uniform_off_origin_and_rotates_around_y() {
 
     // Move along AxisX from a non-zero starting pose so `position += ...` cannot collapse like `*=`.
     let non_zero_start = NodePose3D {
-        position: Vec3::ONE,
+        position: Vector3::ONE,
         ..NodePose3D::IDENTITY
     };
     assert!(renderer.begin_gizmo_drag(GizmoAxis::X, 32.0, 32.0, non_zero_start));
     let zero_delta = renderer.gizmo_drag_to(32.0, 32.0).unwrap();
-    assert!((zero_delta.position - Vec3::ONE).length() < 1e-4, "{zero_delta:?}");
+    assert!(
+        (zero_delta.position.to_glam() - Vec3::ONE).length() < 1e-4,
+        "{zero_delta:?}"
+    );
     let moved_x = renderer.gizmo_drag_to(48.0, 32.0).unwrap();
     assert!(moved_x.position.x > 1.01, "{moved_x:?}");
 
@@ -207,9 +220,9 @@ fn rect_and_universal_tools_work_with_bounds_without_bounds_parents_and_multi_se
     let parent_ent = renderer.app.world.spawn();
     let parent_rot = Quat::from_rotation_z(30.0_f32.to_radians());
     let parent_tr = Transform3D::identity()
-        .with_local_position(Vec3::new(0.5, 0.2, 0.0))
-        .with_local_rotation(parent_rot)
-        .with_local_scale(Vec3::new(2.0, 2.0, 1.0));
+        .with_local_position(Vector3::new(0.5, 0.2, 0.0))
+        .with_local_rotation(parent_rot.to_script())
+        .with_local_scale(Vector3::new(2.0, 2.0, 1.0));
     let parent_wt = parent_tr.to_world();
     renderer.app.world.add_component(parent_ent, parent_tr);
     renderer.app.world.add_component(parent_ent, parent_wt);
@@ -217,9 +230,9 @@ fn rect_and_universal_tools_work_with_bounds_without_bounds_parents_and_multi_se
 
     let child_ent = renderer.app.world.spawn();
     let child_local = Transform3D::identity()
-        .with_local_position(Vec3::new(0.1, -0.1, 0.0))
-        .with_local_rotation(Quat::from_rotation_z(15.0_f32.to_radians()))
-        .with_local_scale(Vec3::new(-1.0, 1.0, 1.0));
+        .with_local_position(Vector3::new(0.1, -0.1, 0.0))
+        .with_local_rotation(Quat::from_rotation_z(15.0_f32.to_radians()).to_script())
+        .with_local_scale(Vector3::new(-1.0, 1.0, 1.0));
     let child_wt = parent_wt.combined_with_local(&child_local);
     renderer.app.world.add_component(child_ent, Parent(parent_ent));
     renderer.app.world.add_component(child_ent, child_local);
@@ -233,11 +246,11 @@ fn rect_and_universal_tools_work_with_bounds_without_bounds_parents_and_multi_se
     assert!(rect_size.abs_diff_eq(Vec2::new(2.0, 2.0), 1e-3), "{rect_size:?}");
     assert!(rect_offset.abs_diff_eq(Vec2::ZERO, 1e-4));
 
-    let u = (child_wt.rotation() * Vec3::X).normalize();
-    let v = (child_wt.rotation() * Vec3::Y).normalize();
+    let u = (child_wt.rotation().to_glam() * Vec3::X).normalize();
+    let v = (child_wt.rotation().to_glam() * Vec3::Y).normalize();
     let child_origin = child_wt.position();
-    let opp_before = child_origin - u - v;
-    let tr_before = child_origin + u + v;
+    let opp_before = child_origin.to_glam() - u - v;
+    let tr_before = child_origin.to_glam() + u + v;
     let target = tr_before + u * 0.5 + v * 0.4;
     let start_px = cam.world_to_screen(tr_before).unwrap();
     let end_px = cam.world_to_screen(target).unwrap();
@@ -262,8 +275,8 @@ fn rect_and_universal_tools_work_with_bounds_without_bounds_parents_and_multi_se
     let next_wt = parent_wt.combined_with_local(&next_tr);
     let next_hx = 0.5 * next_wt.scale().x.abs();
     let next_hy = 0.5 * next_wt.scale().y.abs();
-    let opp_after = next_wt.position() - u * next_hx - v * next_hy;
-    let tr_after = next_wt.position() + u * next_hx + v * next_hy;
+    let opp_after = next_wt.position().to_glam() - u * next_hx - v * next_hy;
+    let tr_after = next_wt.position().to_glam() + u * next_hx + v * next_hy;
     assert!(
         opp_after.abs_diff_eq(opp_before, 2e-2),
         "opposite corner drifted: before={opp_before:?} after={opp_after:?}"
@@ -293,6 +306,7 @@ fn rect_and_universal_tools_work_with_bounds_without_bounds_parents_and_multi_se
     assert!(
         rotated
             .rotation
+            .to_glam()
             .abs_diff_eq(Quat::from_rotation_z(core::f32::consts::FRAC_PI_4), 0.06),
         "{rotated:?}"
     );
@@ -308,7 +322,7 @@ fn rect_and_universal_tools_work_with_bounds_without_bounds_parents_and_multi_se
     assert!(renderer.try_begin_gizmo_drag(f64::from(s0.x), f64::from(s0.y), NodePose3D::IDENTITY));
     let scaled = renderer.gizmo_drag_to(f64::from(s1.x), f64::from(s1.y)).unwrap();
     assert!(
-        scaled.scale.x > 1.2 && scaled.position.abs_diff_eq(Vec3::ZERO, 1e-4),
+        scaled.scale.x > 1.2 && scaled.position.to_glam().abs_diff_eq(Vec3::ZERO, 1e-4),
         "{scaled:?}"
     );
     renderer.end_gizmo_drag();
@@ -323,7 +337,7 @@ fn rect_and_universal_tools_work_with_bounds_without_bounds_parents_and_multi_se
     assert!(renderer.try_begin_gizmo_drag(f64::from(a0.x), f64::from(a0.y), NodePose3D::IDENTITY));
     let moved = renderer.gizmo_drag_to(f64::from(a1.x), f64::from(a1.y)).unwrap();
     assert!(
-        (moved.position.x - 1.25).abs() < 0.05 && moved.scale.abs_diff_eq(Vec3::ONE, 1e-4),
+        (moved.position.x - 1.25).abs() < 0.05 && moved.scale.to_glam().abs_diff_eq(Vec3::ONE, 1e-4),
         "{moved:?}"
     );
     renderer.end_gizmo_drag();

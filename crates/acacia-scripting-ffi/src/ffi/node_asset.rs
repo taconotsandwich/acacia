@@ -1,7 +1,6 @@
-use acacia_core::{AssetId, NodePose2D, NodePose3D};
+use acacia_core::{AssetId, NodePose2D, NodePose3D, Quaternion, Vector2, Vector3};
 use acacia_loader::AssetServer;
 use acacia_loader::handle::UntypedHandle;
-use glam::{Quat, Vec2, Vec3};
 
 use acacia_ffi_abi::{ArgError, IdIn, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -104,23 +103,23 @@ pub extern "C" fn acacia_node_asset_instantiate(handle: u64, options: FfiNodeSpa
         let placement = match options.placement {
             0 => None,
             1 => Some(SpawnPlacement::D2(NodePose2D::new(
-                Vec2::new(options.pose_2d.position.x, options.pose_2d.position.y),
+                Vector2::new(options.pose_2d.position.x, options.pose_2d.position.y),
                 options.pose_2d.rotation,
-                Vec2::new(options.pose_2d.scale.x, options.pose_2d.scale.y),
+                Vector2::new(options.pose_2d.scale.x, options.pose_2d.scale.y),
             ))),
             2 => Some(SpawnPlacement::D3(NodePose3D::new(
-                Vec3::new(
+                Vector3::new(
                     options.pose_3d.position.x,
                     options.pose_3d.position.y,
                     options.pose_3d.position.z,
                 ),
-                Quat::from_xyzw(
+                Quaternion::new(
                     options.pose_3d.rotation.x,
                     options.pose_3d.rotation.y,
                     options.pose_3d.rotation.z,
                     options.pose_3d.rotation.w,
                 ),
-                Vec3::new(
+                Vector3::new(
                     options.pose_3d.scale.x,
                     options.pose_3d.scale.y,
                     options.pose_3d.scale.z,

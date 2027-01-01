@@ -80,20 +80,20 @@ pub(crate) fn is_opaque_at(
         Some(UIImagePlacement::Object(layout)) => layout,
         Some(UIImagePlacement::Background(_) | UIImagePlacement::Authored) => return true,
     };
-    let border_rect = acacia_core::Rect { x, y, width, height };
+    let border_rect = acacia_core::engine::rect(x, y, width, height);
     let cb_width = containing_block_width(tree, layout_tree, idx, width);
     let content = content_paint_box(style, &border_rect, cb_width).rect;
-    if content.width <= 0.0 || content.height <= 0.0 {
+    if content.width() <= 0.0 || content.height() <= 0.0 {
         return false;
     }
     let quad = [
-        (point[0] - content.x) / content.width,
-        (point[1] - content.y) / content.height,
+        (point[0] - content.x()) / content.width(),
+        (point[1] - content.y()) / content.height(),
     ];
     if !(0.0..=1.0).contains(&quad[0]) || !(0.0..=1.0).contains(&quad[1]) {
         return false;
     }
-    let [a, b, c, d, tx, ty] = layout.sample_transform(mask.natural_size(), [content.width, content.height]);
+    let [a, b, c, d, tx, ty] = layout.sample_transform(mask.natural_size(), [content.width(), content.height()]);
     let uv = [a * quad[0] + c * quad[1] + tx, b * quad[0] + d * quad[1] + ty];
     mask.alpha_at(uv) >= threshold.min(1.0)
 }

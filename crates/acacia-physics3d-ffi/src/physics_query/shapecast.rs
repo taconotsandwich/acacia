@@ -1,13 +1,12 @@
+use acacia_core::{Quaternion, Vector3};
 use acacia_ffi_abi::{ArgError, In, Out};
 use acacia_physics3d::{ColliderShape3D, PhysicsWorld3D};
 use acacia_scripting_core::{FfiBool, FfiQuat, FfiVec3, report};
-use glam::Quat;
 
 use acacia_scripting_core::ffi::validation::{
     require_finite_vec3, require_non_negative, require_non_zero_quat, require_non_zero_vec3, require_positive,
     require_positive_vec3,
 };
-use glam::Vec3;
 
 use super::{physics_query_filter, validate_query};
 use crate::collider::ShapeArgs;
@@ -33,7 +32,7 @@ pub extern "C" fn acacia_physics3d_spherecast(
             return FfiBool::FALSE;
         }
 
-        let origin = match require_finite_vec3(Vec3::from(origin), "spherecast origin") {
+        let origin = match require_finite_vec3(Vector3::from(origin), "spherecast origin") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
@@ -41,7 +40,7 @@ pub extern "C" fn acacia_physics3d_spherecast(
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
-        let direction = match require_non_zero_vec3(Vec3::from(direction), "spherecast direction") {
+        let direction = match require_non_zero_vec3(Vector3::from(direction), "spherecast direction") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
@@ -62,7 +61,7 @@ pub extern "C" fn acacia_physics3d_spherecast(
             world.get_resource::<PhysicsWorld3D>()?.shape_cast(
                 &shape,
                 origin,
-                Quat::IDENTITY,
+                Quaternion::IDENTITY,
                 direction,
                 max_dist,
                 query,
@@ -99,19 +98,19 @@ pub extern "C" fn acacia_physics3d_boxcast(
             return FfiBool::FALSE;
         }
 
-        let center = match require_finite_vec3(Vec3::from(center), "boxcast center") {
+        let center = match require_finite_vec3(Vector3::from(center), "boxcast center") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
-        let half_extents = match require_positive_vec3(Vec3::from(half_extents), "boxcast half extents") {
+        let half_extents = match require_positive_vec3(Vector3::from(half_extents), "boxcast half extents") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
-        let rotation = match require_non_zero_quat(Quat::from(rotation), "boxcast rotation") {
+        let rotation = match require_non_zero_quat(Quaternion::from(rotation), "boxcast rotation") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
-        let direction = match require_non_zero_vec3(Vec3::from(direction), "boxcast direction") {
+        let direction = match require_non_zero_vec3(Vector3::from(direction), "boxcast direction") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
@@ -165,7 +164,7 @@ pub extern "C" fn acacia_physics3d_capsulecast(
             return FfiBool::FALSE;
         }
 
-        let center = match require_finite_vec3(Vec3::from(center), "capsulecast center") {
+        let center = match require_finite_vec3(Vector3::from(center), "capsulecast center") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
@@ -177,11 +176,11 @@ pub extern "C" fn acacia_physics3d_capsulecast(
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
-        let rotation = match require_non_zero_quat(Quat::from(rotation), "capsulecast rotation") {
+        let rotation = match require_non_zero_quat(Quaternion::from(rotation), "capsulecast rotation") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
-        let direction = match require_non_zero_vec3(Vec3::from(direction), "capsulecast direction") {
+        let direction = match require_non_zero_vec3(Vector3::from(direction), "capsulecast direction") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
@@ -226,7 +225,7 @@ pub extern "C" fn acacia_physics3d_capsulecast(
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_physics3d_shapecast(
     shape: In<'_, FfiColliderShape3D>,
-    points: *const Vec3,
+    points: *const Vector3,
     point_count: i32,
     indices: *const u32,
     index_count: i32,
@@ -251,15 +250,15 @@ pub unsafe extern "C" fn acacia_physics3d_shapecast(
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
-        let origin = match require_finite_vec3(Vec3::from(origin), "shapecast origin") {
+        let origin = match require_finite_vec3(Vector3::from(origin), "shapecast origin") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
-        let rotation = match require_non_zero_quat(Quat::from(rotation), "shapecast rotation") {
+        let rotation = match require_non_zero_quat(Quaternion::from(rotation), "shapecast rotation") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
-        let direction = match require_non_zero_vec3(Vec3::from(direction), "shapecast direction") {
+        let direction = match require_non_zero_vec3(Vector3::from(direction), "shapecast direction") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };

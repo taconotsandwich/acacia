@@ -1,8 +1,7 @@
-use acacia_core::Color;
+use acacia_core::{Color, Vector2};
 use acacia_gizmos::{GizmoDepthMode, GizmoMarkerShape, Gizmos2D};
 use acacia_render::CameraClearMode;
 use acacia_render2d::Camera2D;
-use glam::Vec2;
 
 use super::{Pixel, composed_mixed_app, look_at_z0_from_z111, pixel, render};
 use crate::shader_scenes::render2d_frame::spawn_white_tile;
@@ -35,7 +34,7 @@ fn a_composited_camera2d_layer_draws_gizmos2d_through_camera2d_not_camera3d() {
         app.world.add_component(
             camera2d,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(32.0, 0.0))
+                .with_local_position(Vector2::new(32.0, 0.0))
                 .to_world(),
         );
 
@@ -45,7 +44,7 @@ fn a_composited_camera2d_layer_draws_gizmos2d_through_camera2d_not_camera3d() {
             let mut gizmos = app.world.resource_mut::<Gizmos2D>();
             let mut overlay = gizmos.with_depth_mode(GizmoDepthMode::Overlay);
             overlay.marker(
-                Vec2::new(16.0, 0.0),
+                Vector2::new(16.0, 0.0),
                 10.0,
                 GizmoMarkerShape::Square,
                 Color::new(0.0, 1.0, 0.0, 0.5),
@@ -82,14 +81,14 @@ fn a_camera3d_without_camera2d_draws_no_gizmos2d() {
         {
             let mut gizmos = app.world.resource_mut::<Gizmos2D>();
             gizmos.marker(
-                Vec2::ZERO,
+                Vector2::ZERO,
                 16.0,
                 GizmoMarkerShape::Square,
                 Color::new(0.0, 1.0, 0.0, 1.0),
             );
             let mut overlay = gizmos.with_depth_mode(GizmoDepthMode::Overlay);
             overlay.marker(
-                Vec2::ZERO,
+                Vector2::ZERO,
                 16.0,
                 GizmoMarkerShape::Square,
                 Color::new(0.0, 1.0, 0.0, 1.0),

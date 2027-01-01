@@ -1,3 +1,5 @@
+#[cfg(feature = "physics")]
+use acacia_core::engine::{ToGlam, ToScript};
 use glam::{Mat3, Mat4, Quat, Vec2, Vec3};
 
 use crate::clip_source::ClipSampleError;
@@ -347,13 +349,13 @@ pub(super) fn apply_foot_placement(
             return None;
         }
         let hit = physics_world.raycast(
-            origin,
-            ray / max_distance,
+            origin.to_script(),
+            (ray / max_distance).to_script(),
             max_distance,
             acacia_physics3d::queries::PhysicsQueryFilter3D::default(),
         )?;
-        let normal = (local_from_world_normals * hit.normal).normalize_or_zero();
-        let ground = local_from_world.transform_point3(hit.point) + normal * config.foot_offset;
+        let normal = (local_from_world_normals * hit.normal.to_glam()).normalize_or_zero();
+        let ground = local_from_world.transform_point3(hit.point.to_glam()) + normal * config.foot_offset;
         let delta = ground - flat;
         let distance = delta.length();
         if distance <= FOOT_PLACEMENT_TOLERANCE {

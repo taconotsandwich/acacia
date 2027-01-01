@@ -1,6 +1,5 @@
-use acacia_core::{Entity, Resource};
+use acacia_core::{Entity, Quaternion, Resource, Vector3};
 use acacia_ecs::world::World;
-use glam::{Quat, Vec3};
 
 use crate::compiled::CompiledEffectCache;
 use crate::emitter::ParticleBackend;
@@ -15,7 +14,7 @@ use super::compute::{EmitterFrame, GpuEmitterId, GpuPlanExchange, collect_dimens
 use super::cpu::{CpuStaging, collect_cpu_dimension};
 
 type PlanExchange = fn(&mut World, GpuEmitterId) -> Option<&mut dyn GpuPlanExchange>;
-type NodePose = fn(&World, Entity) -> (Vec3, Quat);
+type NodePose = fn(&World, Entity) -> (Vector3, Quaternion);
 
 #[derive(Clone, Copy)]
 pub(super) struct GpuExecutor {

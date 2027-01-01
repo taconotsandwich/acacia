@@ -1,6 +1,7 @@
 //! 3D ECS collection helpers for the shared navmesh baker.
 
 use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::{Active, Parent, With, World, WorldTransform3D};
 use acacia_navigation::area::NavAreaId;
 use glam::{Affine3A, Quat, Vec3};
@@ -51,7 +52,11 @@ fn add_entities(world: &World, mut entities: Vec<Entity>, builder: &mut NavMeshB
     for entity in entities {
         let world_transform = world.get_component::<WorldTransform3D>(entity).map(|wt| *wt);
         let affine = world_transform.map_or(Affine3A::IDENTITY, |wt| {
-            Affine3A::from_scale_rotation_translation(wt.scale(), wt.rotation(), wt.position())
+            Affine3A::from_scale_rotation_translation(
+                wt.scale().to_glam(),
+                wt.rotation().to_glam(),
+                wt.position().to_glam(),
+            )
         });
         if let Some(source) = world.query_one::<&NavMeshSource3D, Active, ()>(entity) {
             let source = source.get();
@@ -75,11 +80,11 @@ fn add_entities(world: &World, mut entities: Vec<Entity>, builder: &mut NavMeshB
             let obstacle = obstacle.get();
             if !obstacle.carve {
                 let (pos, rot, scale) = world_transform.map_or((Vec3::ZERO, Quat::IDENTITY, Vec3::ONE), |wt| {
-                    (wt.position(), wt.rotation(), wt.scale())
+                    (wt.position().to_glam(), wt.rotation().to_glam(), wt.scale().to_glam())
                 });
                 builder.add_obstacle(BakeObstacle {
                     shape: scale_obstacle_shape(&obstacle.shape, scale),
-                    transform: (pos, rot),
+                    transform: (pos.to_script(), rot.to_script()),
                 });
             }
         }
@@ -95,12 +100,14 @@ fn add_entity_area_modifier(world: &World, entity: Entity, builder: &mut NavMesh
         let modifier = modifier.get();
         let (position, rotation) = world
             .get_component::<WorldTransform3D>(entity)
-            .map_or((Vec3::ZERO, Quat::IDENTITY), |wt| (wt.position(), wt.rotation()));
+            .map_or((Vec3::ZERO, Quat::IDENTITY), |wt| {
+                (wt.position().to_glam(), wt.rotation().to_glam())
+            });
         builder.add_area_modifier(BakeAreaModifier {
             area: NavAreaId(modifier.area),
             shape: modifier.shape.clone(),
-            transform_pos: position,
-            transform_rot: rotation,
+            transform_pos: position.to_script(),
+            transform_rot: rotation.to_script(),
         });
     }
 }
@@ -129,7 +136,7 @@ pub(crate) fn transform_source_surface(
         }
     }
     Some(BakeSurface {
-        vertices,
+        vertices: vertices.to_script(),
         indices,
         area_override: area_override.or_else(|| part.area.map(NavAreaId)),
     })
@@ -139,7 +146,7 @@ fn scale_obstacle_shape(shape: &ObstacleShape3D, scale: Vec3) -> ObstacleShape3D
     let abs = scale.abs();
     match *shape {
         ObstacleShape3D::Box { half_extents } => ObstacleShape3D::Box {
-            half_extents: half_extents * abs,
+            half_extents: (half_extents.to_glam() * abs).to_script(),
         },
         ObstacleShape3D::Cylinder { radius, height } => ObstacleShape3D::Cylinder {
             radius: radius * abs.x.max(abs.z),

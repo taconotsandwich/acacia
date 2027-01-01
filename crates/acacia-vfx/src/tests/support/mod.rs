@@ -60,8 +60,8 @@ macro_rules! impl_test_emitter {
     };
 }
 
-impl_test_emitter!(crate::test_support::components::TestCpuSystem, glam::Vec3);
-impl_test_emitter!(crate::test_support::components::TestCpuSystem2D, glam::Vec2);
+impl_test_emitter!(crate::test_support::components::TestCpuSystem, acacia_core::Vector3);
+impl_test_emitter!(crate::test_support::components::TestCpuSystem2D, acacia_core::Vector2);
 
 /// What one test step runs against besides the emitter and its effect.
 pub(crate) struct Env<'a, V: SimVec> {

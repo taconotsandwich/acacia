@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::Frustum;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_render::sort_key::bias_order;
 use acacia_render3d::{RuntimeMeshRegistry, StaticInstanceBatches};
 
@@ -32,7 +33,9 @@ pub(super) enum StaticCullMode<'a> {
 impl StaticCullMode<'_> {
     fn admits(&self, center: Vec3, radius: f32) -> bool {
         match self {
-            Self::Frustum(frustum) => frustum.is_some_and(|frustum| frustum.contains_sphere(center, radius)),
+            Self::Frustum(frustum) => {
+                frustum.is_some_and(|frustum| frustum.contains_sphere(center.to_script(), radius))
+            }
             Self::Unculled => true,
         }
     }
@@ -60,7 +63,7 @@ pub(super) fn collect_static_instance_draws(
         }
         let center = batch.bounds.center();
         let radius = batch.bounds.half_extents().length();
-        let visible = draws_in_scene && owners.contains(&draw.owner.entity) && cull.admits(center, radius);
+        let visible = draws_in_scene && owners.contains(&draw.owner.entity) && cull.admits(center.to_glam(), radius);
         if !visible && !shadow_owner {
             continue;
         }
@@ -139,7 +142,7 @@ pub(super) fn collect_static_instance_draws(
                     gpu_mesh,
                     vertex_buffer_override: None,
                     model_matrix: Mat4::IDENTITY,
-                    bounds_center: center,
+                    bounds_center: center.to_glam(),
                     bounds_radius: radius,
                     material_bind_groups: prepared.material_bind_groups,
                     slot: draw.instances().first,
@@ -178,7 +181,7 @@ pub(super) fn collect_static_instance_draws(
                         gpu_mesh,
                         vertex_buffer_override: None,
                         model_matrix: Mat4::IDENTITY,
-                        bounds_center: center,
+                        bounds_center: center.to_glam(),
                         bounds_radius: radius,
                         slot: draw.instances().first,
                         sort_layer: batch.sort_layer.index(),

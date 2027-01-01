@@ -32,10 +32,11 @@ fn shrink_to_fit_text_keeps_its_fractional_width_on_one_line() {
         .expect("the box is laid out");
     let text_width = advances(8, 12.0);
     assert_eq!(
-        fit.width, text_width,
+        fit.width(),
+        text_width,
         "the box is as wide as its eight glyphs, not a whole pixel more: {fit:?}"
     );
-    assert_eq!(fit.height, 20.0, "one line: {fit:?}");
+    assert_eq!(fit.height(), 20.0, "one line: {fit:?}");
 }
 
 /// A box that shrinks to its text keeps every word on the one line the
@@ -66,13 +67,13 @@ fn a_line_laid_out_a_hair_narrower_than_it_measured_keeps_every_word() {
             .expect("the box is laid out")
     };
     let free = rect("#free");
-    assert_eq!(free.width, advances(11, 12.3), "the text's eleven glyphs: {free:?}");
-    assert_eq!(free.height, 20.0, "{free:?}");
+    assert_eq!(free.width(), advances(11, 12.3), "the text's eleven glyphs: {free:?}");
+    assert_eq!(free.height(), 20.0, "{free:?}");
     let hair = rect("#hair");
-    assert_eq!(hair.width, text_width - 0.01, "as wide as it may grow: {hair:?}");
-    assert_eq!(hair.height, 20.0, "one line, at the measured width: {hair:?}");
+    assert_eq!(hair.width(), text_width - 0.01, "as wide as it may grow: {hair:?}");
+    assert_eq!(hair.height(), 20.0, "one line, at the measured width: {hair:?}");
     let tenth = rect("#tenth");
-    assert_eq!(tenth.height, 40.0, "the last word on a line of its own: {tenth:?}");
+    assert_eq!(tenth.height(), 40.0, "the last word on a line of its own: {tenth:?}");
 }
 
 /// Three flex items share a 100px row as thirds. Paint puts their edges on
@@ -95,7 +96,11 @@ fn a_pointer_hits_the_third_paint_shows_under_it() {
         let third = 100.0 * (1.0_f32 / 3.0);
         for (&item, left) in items.iter().zip([0.0, third, third + third]) {
             let rect = state.layout_rect(&world, item).expect("the item is laid out");
-            assert_eq!([rect.x, rect.width], [left, third], "{scale}: the item keeps its third");
+            assert_eq!(
+                [rect.x(), rect.width()],
+                [left, third],
+                "{scale}: the item keeps its third"
+            );
         }
         for pixel in 0..(100.0 * scale) as u32 {
             let centre = (pixel as f32 + 0.5) / scale;
@@ -178,7 +183,7 @@ fn a_new_device_ratio_lays_the_canvas_out_again() {
     </style><div id="normal">ab</div>"#;
     let (mut world, entity) = input_canvas_scaled(html, 200, 200, 1.0);
     let normal = node_index(&world, entity, "#normal");
-    let height = |world: &acacia_ecs::World| canvas(world, entity).layout_rect(world, normal).unwrap().height;
+    let height = |world: &acacia_ecs::World| canvas(world, entity).layout_rect(world, normal).unwrap().height();
     assert_eq!(height(&world), 26.0);
     for (scale, expected) in [(2.0_f32, 26.5), (1.0, 26.0)] {
         {

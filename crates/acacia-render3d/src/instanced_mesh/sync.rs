@@ -1,10 +1,11 @@
 //! PreRender synchronization from [`InstancedMeshRenderer`] components into
 //! [`StaticInstanceBatches`].
 
+use acacia_core::engine::ToGlam;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
-use acacia_core::{Aabb3D, AssetId, Entity};
+use acacia_core::{AssetId, Entity};
 use acacia_ecs::world::ComponentHook;
 use acacia_ecs::{
     Active, Added, ChangeReader, ComponentTypeId, Deactivated, IncludeInactive, Resource, World, WorldTransform3D,
@@ -290,7 +291,11 @@ fn sync_one(
         InstanceSpace::Local => world
             .get_component::<WorldTransform3D>(entity)
             .map(|transform| {
-                Mat4::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position())
+                Mat4::from_scale_rotation_translation(
+                    transform.scale().to_glam(),
+                    transform.rotation().to_glam(),
+                    transform.position().to_glam(),
+                )
             })
             .unwrap_or(Mat4::IDENTITY),
         InstanceSpace::World => Mat4::IDENTITY,
@@ -324,8 +329,8 @@ fn sync_one(
 
     for (index, &local_mat) in renderer.transforms[..visible_count].iter().enumerate() {
         let world_mat = match renderer.space {
-            InstanceSpace::Local => owner_world * local_mat,
-            InstanceSpace::World => local_mat,
+            InstanceSpace::Local => owner_world * local_mat.to_glam(),
+            InstanceSpace::World => local_mat.to_glam(),
         };
         let model_cols = world_mat.to_cols_array_2d();
         let prev_cols = match previous_matrices.get(index) {
@@ -358,9 +363,9 @@ fn sync_one(
     }
 
     let batch_bounds = if batch_min.is_finite() && batch_max.is_finite() {
-        Aabb3D::new(batch_min, batch_max)
+        acacia_core::engine::aabb3d(batch_min, batch_max)
     } else {
-        Aabb3D::new(Vec3::ZERO, Vec3::ZERO)
+        acacia_core::engine::aabb3d(Vec3::ZERO, Vec3::ZERO)
     };
 
     let batch = StaticInstanceBatch {

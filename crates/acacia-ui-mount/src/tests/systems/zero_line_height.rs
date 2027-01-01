@@ -34,9 +34,9 @@ fn a_line_with_a_zero_line_height_is_a_line_box_of_zero_height() {
     </body></html>"#,
     );
     rects!(world, entity, rect);
-    assert_eq!(rect("zero").height, 0.0);
-    assert_eq!(rect("shut").height, 0.0);
-    assert_eq!(rect("shut").y, 0.0);
+    assert_eq!(rect("zero").height(), 0.0);
+    assert_eq!(rect("shut").height(), 0.0);
+    assert_eq!(rect("shut").y(), 0.0);
 }
 
 #[test]
@@ -57,12 +57,13 @@ fn flex_container_in_a_zero_line_height_inline_block_keeps_its_items_boxes() {
     );
     rects!(world, entity, rect);
     let (wrap, f, a, b) = (rect("wrap"), rect("f"), rect("a"), rect("b"));
-    assert_eq!((f.width, f.height), (40.0, 20.0));
-    assert_eq!((a.x - f.x, a.y - f.y), (0.0, 0.0));
-    assert_eq!((b.x - f.x, b.y - f.y), (20.0, 0.0));
-    assert_eq!(wrap.width, 30.0);
+    assert_eq!((f.width(), f.height()), (40.0, 20.0));
+    assert_eq!((a.x() - f.x(), a.y() - f.y()), (0.0, 0.0));
+    assert_eq!((b.x() - f.x(), b.y() - f.y()), (20.0, 0.0));
+    assert_eq!(wrap.width(), 30.0);
     assert_eq!(
-        wrap.height, 20.0,
+        wrap.height(),
+        20.0,
         "the white space around the flex container makes no line box, and the container is 20px tall"
     );
 }
@@ -85,8 +86,8 @@ fn grid_items_with_a_zero_font_size_hold_an_inline_block_on_a_line_of_its_own_he
     );
     rects!(world, entity, rect);
     let (i1, i2) = (rect("i1"), rect("i2"));
-    assert_eq!((i1.x, i1.y, i1.width, i1.height), (0.0, 0.0, 50.0, 50.0));
-    assert_eq!((i2.x, i2.y, i2.width, i2.height), (50.0, 0.0, 50.0, 50.0));
+    assert_eq!((i1.x(), i1.y(), i1.width(), i1.height()), (0.0, 0.0, 50.0, 50.0));
+    assert_eq!((i2.x(), i2.y(), i2.width(), i2.height()), (50.0, 0.0, 50.0, 50.0));
 }
 
 #[test]
@@ -107,13 +108,14 @@ fn table_cell_with_a_zero_font_size_holds_inline_blocks_apart_by_a_space_of_no_w
     rects!(world, entity, rect);
     let (td, a, b) = (rect("td"), rect("a"), rect("b"));
     assert_eq!(
-        td.width, 200.0,
+        td.width(),
+        200.0,
         "the space between the inline blocks is as wide as a 0px font"
     );
-    assert_eq!(td.height, 10.0);
-    assert_eq!(b.x - a.x, 100.0);
-    assert_eq!(rect("t").width, 240.0);
-    assert_eq!(rect("c").width, 240.0);
+    assert_eq!(td.height(), 10.0);
+    assert_eq!(b.x() - a.x(), 100.0);
+    assert_eq!(rect("t").width(), 240.0);
+    assert_eq!(rect("c").width(), 240.0);
 }
 
 #[test]
@@ -140,11 +142,11 @@ fn wrapping_flex_with_min_width_intrinsic_keywords_overrides_smaller_width() {
     </body></html>"#,
     );
     rects!(world, entity, rect);
-    assert_eq!(rect("min").width, 20.0);
-    assert_eq!(rect("max").width, 40.0);
-    assert_eq!(rect("fit_wide").width, 40.0);
-    assert_eq!(rect("fit_30").width, 30.0);
-    assert_eq!(rect("fit_10").width, 20.0);
+    assert_eq!(rect("min").width(), 20.0);
+    assert_eq!(rect("max").width(), 40.0);
+    assert_eq!(rect("fit_wide").width(), 40.0);
+    assert_eq!(rect("fit_30").width(), 30.0);
+    assert_eq!(rect("fit_10").width(), 20.0);
 }
 
 #[test]
@@ -172,9 +174,9 @@ fn grid_minmax_auto_zero_row_includes_baseline_alignment_shim() {
     );
     rects!(world, entity, rect);
     let (i1, i2, area) = (rect("i1"), rect("i2"), rect("area"));
-    assert_eq!((i1.x, i1.y), (0.0, 0.0));
-    assert_eq!((i2.x, i2.y), (50.0, 50.0));
-    assert_eq!((area.width, area.height), (100.0, 75.0));
+    assert_eq!((i1.x(), i1.y()), (0.0, 0.0));
+    assert_eq!((i2.x(), i2.y()), (50.0, 50.0));
+    assert_eq!((area.width(), area.height()), (100.0, 75.0));
 }
 
 #[test]
@@ -199,8 +201,8 @@ fn shrink_to_fit_table_applies_max_width_in_border_box_sizing() {
     </body></html>"#,
     );
     rects!(world, entity, rect);
-    assert_eq!(rect("t1").width, 200.0);
-    assert_eq!(rect("c1").width, 200.0);
-    assert_eq!(rect("t2").width, 200.0);
-    assert_eq!(rect("c2").width, 200.0);
+    assert_eq!(rect("t1").width(), 200.0);
+    assert_eq!(rect("c1").width(), 200.0);
+    assert_eq!(rect("t2").width(), 200.0);
+    assert_eq!(rect("c2").width(), 200.0);
 }

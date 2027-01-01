@@ -2,10 +2,9 @@
 //! actor's `Order` and the Rust mirror's `NetWire` `Order` name the same
 //! signature, and each peer reads exactly what the other sent.
 use super::*;
-use acacia_core::{Rect, RectInt};
+use acacia_core::{Quaternion, Rect, RectInt, Vector2, Vector2Int, Vector3, Vector3Int, Vector4};
 use acacia_net::core::wire::{Color, Color32, Flags, Matrix4x4, NetWire};
 use acacia_net::rpc::generated::method_id;
-use glam::{IVec2, IVec3, Quat, Vec2, Vec3, Vec4};
 use std::sync::Mutex;
 use uuid::Uuid;
 
@@ -49,15 +48,15 @@ pub(super) struct Order {
     tint: Color,
     id: Uuid,
     shade: Color32,
-    cell: IVec2,
-    voxel: IVec3,
+    cell: Vector2Int,
+    voxel: Vector3Int,
     area: Rect,
     tiles: RectInt,
     transform: Matrix4x4,
-    offset: Vec2,
-    position: Vec3,
-    plane: Vec4,
-    rotation: Quat,
+    offset: Vector2,
+    position: Vector3,
+    plane: Vector4,
+    rotation: Quaternion,
     mood: Mood,
     rights: Flags<Access>,
     note: String,
@@ -72,15 +71,15 @@ fn sample() -> Order {
         tint: Color([0.0; 4]),
         id: Uuid::nil(),
         shade: Color32([0; 4]),
-        cell: IVec2::ZERO,
-        voxel: IVec3::ZERO,
+        cell: Vector2Int::ZERO,
+        voxel: Vector3Int::ZERO,
         area: Rect::ZERO,
         tiles: RectInt::default(),
         transform: Matrix4x4([0.0; 16]),
-        offset: Vec2::ZERO,
-        position: Vec3::ZERO,
-        plane: Vec4::ZERO,
-        rotation: Quat::from_xyzw(0.0, 0.0, 0.0, 0.0),
+        offset: Vector2::ZERO,
+        position: Vector3::ZERO,
+        plane: Vector4::ZERO,
+        rotation: Quaternion::new(0.0, 0.0, 0.0, 0.0),
         mood: Mood::Calm,
         rights: Flags::empty(),
         note: "child".into(),
@@ -96,15 +95,15 @@ fn sample() -> Order {
         tint: Color([1.0, 0.5, 0.25, 1.0]),
         id: Uuid::from_u128(0xa1a2_a3a4_b1b2_c1c2_d1d2_d3d4_d5d6_d7d8),
         shade: Color32([1, 2, 3, 200]),
-        cell: IVec2::new(-1, 70000),
-        voxel: IVec3::new(0, -2, i32::MAX),
+        cell: Vector2Int::new(-1, 70000),
+        voxel: Vector3Int::new(0, -2, i32::MAX),
         area: Rect::new(0.5, -1.5, 3.0, 4.0),
-        tiles: RectInt::new(IVec2::new(-5, 6), IVec2::new(7, 8)),
+        tiles: RectInt::new(Vector2Int::new(-5, 6), Vector2Int::new(7, 8)),
         transform: Matrix4x4(std::array::from_fn(|index| (index + 1) as f32)),
-        offset: Vec2::new(1.0, -1.0),
-        position: Vec3::new(1.0, 2.0, 3.0),
-        plane: Vec4::new(0.0, 1.0, 0.0, -2.0),
-        rotation: Quat::from_xyzw(0.0, 0.6, 0.0, 0.8),
+        offset: Vector2::new(1.0, -1.0),
+        position: Vector3::new(1.0, 2.0, 3.0),
+        plane: Vector4::new(0.0, 1.0, 0.0, -2.0),
+        rotation: Quaternion::new(0.0, 0.6, 0.0, 0.8),
         mood: Mood::Angry,
         rights: Access::Read | Access::Shared,
         note: "order".into(),

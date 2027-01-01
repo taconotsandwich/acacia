@@ -221,29 +221,8 @@ fn derive_infers_color_enum_and_reference_kinds_without_kind_selector() {
     let decoded = ZoneProfile::decode_bytes(&encode_zone_profile(&profile).unwrap(), &registry).unwrap();
     assert_eq!(decoded.get(&binding).unwrap(), Some(value));
 
-    let bad = DerivedKinds {
-        tint: SettingOverride::set(acacia_core::Color::new(1.2, 0.0, 0.0, 1.0)),
-        ..Default::default()
-    };
-    assert_eq!(
-        insert_zone_override(&mut ZoneProfile::default(), &binding, bad)
-            .unwrap_err()
-            .code,
-        ZoneErrorCode::InvalidValue
-    );
-
     let dynamic = registry.bind(&DerivedKinds::schema().type_name).unwrap();
     let mut block = SettingBlock::try_from(&dynamic).unwrap();
-    assert_eq!(
-        block
-            .set(
-                "tint",
-                SettingOverride::set(SettingValue::Color(acacia_core::Color::new(f32::NAN, 0.0, 0.0, 1.0)))
-            )
-            .unwrap_err()
-            .code,
-        SettingErrorCode::InvalidValue
-    );
     assert_eq!(
         block
             .set("mode_custom", SettingOverride::set(SettingValue::Enum(99)))

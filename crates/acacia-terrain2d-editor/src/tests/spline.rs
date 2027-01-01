@@ -1,5 +1,7 @@
 use super::*;
 use crate::routes::api;
+use acacia_core::Vector2;
+use acacia_core::engine::ToScript;
 use acacia_spline::SplineTangentMode;
 
 fn request(api: &str, fields: Value) -> EditorHostRequest {
@@ -19,7 +21,7 @@ fn corner() -> Vec<SplinePoint2D> {
     [Vec2::ZERO, Vec2::new(3.0, 0.0), Vec2::new(3.0, 4.0)]
         .into_iter()
         .map(|position| SplinePoint2D {
-            position,
+            position: position.to_script(),
             ..SplinePoint2D::default()
         })
         .collect()
@@ -74,7 +76,7 @@ fn spline_queries_answer_as_the_runtime_spline() {
             json!({"points": points, "closed": false, "position": [4.0, 2.0]}),
         ),
     ));
-    let expected = spline.closest_point(Vec2::new(4.0, 2.0)).unwrap();
+    let expected = spline.closest_point(Vector2::new(4.0, 2.0)).unwrap();
     assert_eq!(
         nearest,
         json!({
@@ -106,7 +108,7 @@ fn spline_queries_answer_as_the_runtime_spline() {
 #[test]
 fn a_spline_without_segments_finds_nothing_and_cannot_split() {
     let single = vec![SplinePoint2D {
-        position: Vec2::new(1.0, 2.0),
+        position: Vector2::new(1.0, 2.0),
         mode: SplineTangentMode::Auto,
         ..SplinePoint2D::default()
     }];

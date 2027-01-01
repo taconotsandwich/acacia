@@ -1,10 +1,11 @@
 use super::*;
 use crate::ProbeVolumeSample;
+use acacia_core::Vector3;
 use half::f16;
 
 fn volume(counts: [u32; 3], priority: i32, id: f32) -> (ProbeVolume, ProbeVolumeData) {
     let volume = ProbeVolume {
-        size: Vec3::new((counts[0] - 1) as f32, (counts[1] - 1) as f32, (counts[2] - 1) as f32),
+        size: Vector3::new((counts[0] - 1) as f32, (counts[1] - 1) as f32, (counts[2] - 1) as f32),
         spacing: 1.0,
         priority,
         ..Default::default()
@@ -94,7 +95,7 @@ fn atlas_rejects_too_many_invalid_or_mismatched_volumes() {
     );
     assert!(ProbeVolumeAtlas::pack(&entries[..MAX_PROBE_VOLUMES]).is_ok());
     let resized = ProbeVolume {
-        size: Vec3::splat(3.0),
+        size: Vector3::splat(3.0),
         ..pair.0.clone()
     };
     assert_eq!(
@@ -159,7 +160,7 @@ fn maximum_logical_atlas_including_metadata_fits_and_checks_actual_byte_limits()
     let counts = [64; 3];
     let pair = (
         ProbeVolume {
-            size: Vec3::splat(63.0),
+            size: Vector3::splat(63.0),
             ..Default::default()
         },
         ProbeVolumeData::new(counts, vec![0; 64usize.pow(3) * PROBE_VOLUME_TEXELS_PER_PROBE * 4]).unwrap(),

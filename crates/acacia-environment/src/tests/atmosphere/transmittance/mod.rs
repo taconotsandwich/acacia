@@ -1,3 +1,5 @@
+use acacia_core::Vector3;
+use acacia_core::engine::ToGlam;
 use glam::Vec3;
 
 use crate::AtmosphereMedium;
@@ -9,9 +11,10 @@ use crate::AtmosphereMedium;
 fn zenith_optical_depth(medium: &AtmosphereMedium) -> Vec3 {
     let thickness = medium.thickness();
     let layer = |scale_height: f32| scale_height * (1.0 - (-thickness / scale_height).exp());
-    medium.rayleigh_scattering * layer(medium.rayleigh_scale_height)
+    (medium.rayleigh_scattering * layer(medium.rayleigh_scale_height)
         + (medium.mie_scattering + medium.mie_absorption) * layer(medium.mie_scale_height)
-        + medium.ozone_absorption * (0.5 * medium.ozone_width)
+        + medium.ozone_absorption * (0.5 * medium.ozone_width))
+        .to_glam()
 }
 
 #[test]
@@ -22,7 +25,7 @@ fn zenith_transmittance_matches_the_closed_form() {
     let transmittance = earth.transmittance_to_top(earth.bottom_radius, 1.0);
 
     assert!(
-        (transmittance - expected).abs().max_element() < 1e-4,
+        (transmittance.to_glam() - expected).abs().max_element() < 1e-4,
         "{transmittance} against {expected}"
     );
 }
@@ -44,10 +47,10 @@ fn transmittance_falls_towards_the_horizon() {
         let mu = 1.0 - step as f32 / 20.0;
         let transmittance = earth.transmittance_to_top(earth.bottom_radius, mu);
         assert!(
-            transmittance.cmplt(previous).all() && transmittance.cmpgt(Vec3::ZERO).all(),
+            transmittance.to_glam().cmplt(previous).all() && transmittance.to_glam().cmpgt(Vec3::ZERO).all(),
             "mu = {mu}: {transmittance} after {previous}"
         );
-        previous = transmittance;
+        previous = transmittance.to_glam();
     }
 }
 
@@ -57,12 +60,12 @@ fn rays_that_meet_the_ground_carry_no_sunlight() {
     let r = earth.bottom_radius + 1.0;
 
     assert!(earth.ray_hits_ground(r, -0.5));
-    assert_eq!(earth.transmittance_to_top(r, -0.5), Vec3::ZERO);
+    assert_eq!(earth.transmittance_to_top(r, -0.5), Vector3::ZERO);
 
     // From 1 km up, the horizon dips by acos(R / (R + 1)), about 1 degree, so
     // a ray just below the level still clears the ground.
     assert!(!earth.ray_hits_ground(r, -0.01));
-    assert!(earth.transmittance_to_top(r, -0.01).cmpgt(Vec3::ZERO).all());
+    assert!(earth.transmittance_to_top(r, -0.01).to_glam().cmpgt(Vec3::ZERO).all());
 }
 
 #[test]
@@ -81,9 +84,9 @@ fn ray_distances_reach_the_boundary_spheres() {
 fn the_top_of_the_atmosphere_is_clear_looking_out() {
     let earth = AtmosphereMedium::EARTH;
 
-    assert_eq!(earth.transmittance_to_top(earth.top_radius, 1.0), Vec3::ONE);
+    assert_eq!(earth.transmittance_to_top(earth.top_radius, 1.0), Vector3::ONE);
     let outside = earth.transmittance_to_top(earth.top_radius + 50.0, 0.3);
-    assert!((outside - Vec3::ONE).abs().max_element() < 1e-6, "{outside}");
+    assert!((outside.to_glam() - Vec3::ONE).abs().max_element() < 1e-6, "{outside}");
 }
 
 #[test]
@@ -100,5 +103,8 @@ fn transmittance_multiplies_along_a_ray() {
     let whole = earth.transmittance_to_top(r, mu);
     let parts = earth.transmittance(r, mu, split) * earth.transmittance_to_top(r_split, mu_split);
 
-    assert!((whole - parts).abs().max_element() < 1e-4, "{whole} against {parts}");
+    assert!(
+        (whole - parts).abs().to_glam().max_element() < 1e-4,
+        "{whole} against {parts}"
+    );
 }

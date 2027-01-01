@@ -1,9 +1,10 @@
 //! Screen-space ambient occlusion darkening the ambient light a Camera3D
 //! draws in a crease.
 
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Matrix4x4, Quaternion, Vector3};
 use std::f32::consts::PI;
 
-use acacia_core::AssetId;
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, MaterialStore};
@@ -62,9 +63,9 @@ fn crease_and_open(gpu: &GpuDevice, extra: Extra) -> [[u8; 4]; 2] {
         cam.set_exposure(exposure);
     }
     *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = acacia_ecs::Transform3D::identity()
-        .with_local_position(FACE + 4.0 * Vec3::Z)
-        .with_local_rotation(Quat::from_rotation_y(PI))
-        .with_local_scale(Vec3::ONE)
+        .with_local_position((FACE + 4.0 * Vec3::Z).to_script())
+        .with_local_rotation(Quat::from_rotation_y(PI).to_script())
+        .with_local_scale(Vector3::ONE)
         .to_world();
     let material = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(material, white());
@@ -78,9 +79,9 @@ fn crease_and_open(gpu: &GpuDevice, extra: Extra) -> [[u8; 4]; 2] {
     app.world.add_component(
         cube,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(FACE + Vec3::new(-2.0, 0.0, 1.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::splat(2.0))
+            .with_local_position((FACE + Vec3::new(-2.0, 0.0, 1.0)).to_script())
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::splat(2.0))
             .to_world(),
     );
     let pixels = render(&mut app, &target, gpu);
@@ -162,8 +163,8 @@ pub(super) fn local_shadow_scene(
     app.world.add_component(
         light,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(FACE + Vec3::new(-8.0, 0.0, 8.0))
-            .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4))
+            .with_local_position((FACE + Vec3::new(-8.0, 0.0, 8.0)).to_script())
+            .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4).to_script())
             .to_world(),
     );
     if layered {
@@ -233,7 +234,7 @@ fn directional_shadow_pixel(
         app.world.add_component(
             light,
             acacia_ecs::Transform3D::identity()
-                .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4))
+                .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4).to_script())
                 .to_world(),
         );
         let mut config = app.world.resource_mut::<acacia_light3d::shadow::ShadowConfig>();
@@ -375,7 +376,7 @@ fn local_shadows_consume_current_skinned_deformation_each_frame() {
                     .vertex_count();
             let mut skin = acacia_render3d::SkinnedMeshRenderer::default();
             skin.set_skinning(
-                vec![glam::Mat4::IDENTITY],
+                vec![Matrix4x4::IDENTITY],
                 acacia_core::SkinInfluences::new(
                     vec![1; count],
                     vec![acacia_core::SkinInfluence { joint: 0, weight: 1.0 }; count],
@@ -387,12 +388,12 @@ fn local_shadows_consume_current_skinned_deformation_each_frame() {
             app.world
                 .get_component_mut::<acacia_render3d::SkinnedMeshRenderer>(occluder)
                 .unwrap()
-                .set_skin_matrices(vec![glam::Mat4::from_translation(Vec3::Y * 3.0)]);
+                .set_skin_matrices(vec![glam::Mat4::from_translation(Vec3::Y * 3.0).to_script()]);
             let lit = pixel(&render(&mut app, &target, &gpu), super::super::SIZE / 2);
             app.world
                 .get_component_mut::<acacia_render3d::SkinnedMeshRenderer>(occluder)
                 .unwrap()
-                .set_skin_matrices(vec![glam::Mat4::IDENTITY]);
+                .set_skin_matrices(vec![Matrix4x4::IDENTITY]);
             let returned = pixel(&render(&mut app, &target, &gpu), super::super::SIZE / 2);
             assert!(
                 lit[1] >= shadowed[1].saturating_add(64),
@@ -427,7 +428,7 @@ fn color_temperature_tints_direct_lighting_when_enabled() {
             app.world.add_component(
                 light,
                 acacia_ecs::Transform3D::identity()
-                    .with_local_rotation(Quat::from_rotation_y(PI))
+                    .with_local_rotation(Quat::from_rotation_y(PI).to_script())
                     .to_world(),
             );
         })
@@ -477,8 +478,8 @@ fn per_light_shadow_bias_overrides_renderer_bias_per_slot_on_both_paths() {
                 config.filter = acacia_light3d::ShadowFilter::Hard;
 
                 let transform = acacia_ecs::Transform3D::identity()
-                    .with_local_position(FACE + Vec3::new(-8.0, 0.0, 8.0))
-                    .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4))
+                    .with_local_position((FACE + Vec3::new(-8.0, 0.0, 8.0)).to_script())
+                    .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4).to_script())
                     .to_world();
                 for (color, bias) in [
                     (acacia_core::Color::new(1.0, 0.0, 0.0, 1.0), red_bias),
@@ -521,9 +522,9 @@ fn per_light_shadow_bias_overrides_renderer_bias_per_slot_on_both_paths() {
                 // view and the axis-aligned point-cube faces for slope-bias testing.
                 *app.world.get_component_mut::<WorldTransform3D>(occluder).unwrap() =
                     acacia_ecs::Transform3D::identity()
-                        .with_local_position(FACE + Vec3::new(-4.0, 0.0, 4.0))
-                        .with_local_rotation(Quat::from_rotation_y(0.4))
-                        .with_local_scale(Vec3::splat(4.0))
+                        .with_local_position((FACE + Vec3::new(-4.0, 0.0, 4.0)).to_script())
+                        .with_local_rotation(Quat::from_rotation_y(0.4).to_script())
+                        .with_local_scale(Vector3::splat(4.0))
                         .to_world();
             })
         };
@@ -581,7 +582,7 @@ fn per_light_shadow_bias_overrides_renderer_bias_per_slot_on_both_paths() {
                 app.world.add_component(
                     light,
                     acacia_ecs::Transform3D::identity()
-                        .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4))
+                        .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4).to_script())
                         .to_world(),
                 );
                 super::shadow_occluder(app, FACE + Vec3::new(-8.0, 0.0, 8.0), 8.0);

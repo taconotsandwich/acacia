@@ -7,7 +7,8 @@
 //! separately by `tests/pixel_snapshot.rs`.
 
 use acacia_app::{App, SortLayer, SortOrder};
-use acacia_core::{AssetId, FilterMode, RectInt};
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, FilterMode, RectInt, Vector2, Vector2Int};
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_render::AcaciaRenderer;
@@ -45,7 +46,7 @@ fn loaded_tile_data_handle(tiles: Vec<TileCell2D>) -> Handle<TileData2D> {
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(
         &handle,
-        TileData2D::new(RectInt::new(IVec2::ZERO, IVec2::splat(2)), tiles).unwrap(),
+        TileData2D::new(RectInt::new(Vector2Int::ZERO, IVec2::splat(2).to_script()), tiles).unwrap(),
     );
     handle
 }
@@ -161,7 +162,7 @@ fn prepared_frame_excludes_tilemaps_whose_viewport_does_not_intersect() {
     app.world.add_component(entity, tilemap);
     app.world.add_component(
         entity,
-        Transform2D::identity().with_local_position(Vec2::new(100.0, 100.0)),
+        Transform2D::identity().with_local_position(Vector2::new(100.0, 100.0)),
     );
     app.world.add_component(
         entity,

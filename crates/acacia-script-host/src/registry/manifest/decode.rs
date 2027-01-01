@@ -6,8 +6,8 @@ use alloc::format;
 use alloc::string::{String, ToString};
 
 use acacia_binary::Value;
+use acacia_core::{Quaternion, Vector2, Vector3, Vector4};
 use acacia_script_fields::authored_fields::{AuthoredFieldError, AuthoredScriptFields};
-use glam::{Quat, Vec2, Vec3, Vec4};
 use uuid::Uuid;
 
 use crate::registry::ScriptFieldInfo;
@@ -37,10 +37,10 @@ pub(super) fn check_default_value(
             FieldKind::F64 => table.read_list::<f64>(key).map(drop),
             FieldKind::Char => table.read_list::<char>(key).map(drop),
             FieldKind::String => table.read_list::<String>(key).map(drop),
-            FieldKind::Vec2 => table.read_list::<Vec2>(key).map(drop),
-            FieldKind::Vec3 => table.read_list::<Vec3>(key).map(drop),
-            FieldKind::Vec4 => table.read_list::<Vec4>(key).map(drop),
-            FieldKind::Quat => table.read_list::<Quat>(key).map(drop),
+            FieldKind::Vec2 => table.read_list::<Vector2>(key).map(drop),
+            FieldKind::Vec3 => table.read_list::<Vector3>(key).map(drop),
+            FieldKind::Vec4 => table.read_list::<Vector4>(key).map(drop),
+            FieldKind::Quat => table.read_list::<Quaternion>(key).map(drop),
             FieldKind::NodeId | FieldKind::AssetRef => {
                 let texts = table.read_list::<String>(key)?;
                 for (index, text) in texts.iter().flatten().enumerate() {

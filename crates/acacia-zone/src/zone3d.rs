@@ -1,12 +1,11 @@
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Vector3};
 use acacia_curve::Curve;
 use acacia_ecs::{Component, World, WorldTransform3D};
 use acacia_loader::Handle;
 use acacia_node::node_component::{OptionalCurveField, group_key};
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, NodeError};
-use glam::Vec3;
 
 use crate::ZoneError;
 use crate::geometry3d::ZoneShape3D;
@@ -254,7 +253,7 @@ impl DescriptorFieldGroup for ZoneShape3D {
                     None => [1.0, 1.0, 1.0],
                 };
                 Ok(Self::Box {
-                    size: Vec3::from_array(size),
+                    size: Vector3::from_array(size),
                 })
             }
             "Sphere" => Ok(Self::Sphere {
@@ -271,7 +270,7 @@ impl DescriptorFieldGroup for ZoneShape3D {
             "ConvexHull" => {
                 let raw = decode_coord_list::<3>(component, "Points", table)?;
                 Ok(Self::ConvexHull {
-                    points: raw.into_iter().map(Vec3::from_array).collect(),
+                    points: raw.into_iter().map(Vector3::from_array).collect(),
                 })
             }
             other => Err(shape_error(component, field, format!("has invalid value '{other}'"))),

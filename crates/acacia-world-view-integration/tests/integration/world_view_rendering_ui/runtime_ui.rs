@@ -1,4 +1,4 @@
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Vector2};
 use acacia_ecs::Transform2D;
 use acacia_editor::play::PlayUICanvasSnapshot;
 use acacia_editor_test_support::ui_fixtures::screen_space_canvas;
@@ -6,7 +6,6 @@ use acacia_editor_test_support::world_view::node_2d;
 use acacia_editor_test_support::world_view::test_world;
 use acacia_loader::Handle;
 use acacia_rendering_editor::viewport::ViewportRenderer;
-use glam::Vec2;
 use uuid::Uuid;
 
 #[test]
@@ -43,7 +42,7 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
         .world
         .get_component::<Transform2D>(entity)
         .expect("runtime transform");
-    assert_eq!(transform.local_position(), Vec2::new(12.0, 34.0));
+    assert_eq!(transform.local_position(), Vector2::new(12.0, 34.0));
 
     let store = renderer
         .app

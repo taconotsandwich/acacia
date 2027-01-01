@@ -30,13 +30,10 @@ fn an_imported_drawing_loads_back_as_the_shapes_it_was_written_with() {
 }
 
 #[test]
-fn a_drawing_paint_could_not_fit_or_blend_is_refused_both_ways() {
+fn a_drawing_paint_could_not_fit_is_refused_both_ways() {
     let mut empty = drawing();
     empty.size = [0.0, 16.0];
     assert!(matches!(empty.to_bytes(), Err(UIVectorImageError::Invalid(_))));
-    let mut unblendable = drawing();
-    unblendable.shapes[1].color.a = f32::NAN;
-    assert!(matches!(unblendable.to_bytes(), Err(UIVectorImageError::Invalid(_))));
 
     // Bytes written by some other writer are checked on the way in too.
     let bytes = typed_payload::encode(

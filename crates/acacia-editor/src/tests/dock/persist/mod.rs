@@ -294,8 +294,8 @@ fn load_preserves_unloaded_extension_tabs_and_floating_panels() {
         .find(|(_, leaf)| leaf.path == palette_path)
         .map(|(index, leaf)| (index, leaf.rect))
         .unwrap();
-    let cx = palette_rect.x + palette_rect.width / 2.0;
-    let cy = palette_rect.y + palette_rect.height / 2.0;
+    let cx = palette_rect.x() + palette_rect.width() / 2.0;
+    let cy = palette_rect.y() + palette_rect.height() / 2.0;
     assert!(
         dormant
             .hover_zone_for_panel(palette_leaf, panels::LOG, cx, cy)

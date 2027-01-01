@@ -64,7 +64,7 @@ fn remaining_costs() {
                 acacia_tween::engine::clip_play(
                     &TweenClip::to(
                         TweenTarget::local_scale_3d(parent).unwrap(),
-                        Vec3::ZERO,
+                        Vector3::ZERO,
                         1.,
                         Default::default(),
                     )
@@ -78,7 +78,7 @@ fn remaining_costs() {
                     acacia_tween::engine::clip_play(
                         &TweenClip::to(
                             TweenTarget::world_position_3d(child).unwrap(),
-                            Vec3::ONE,
+                            Vector3::ONE,
                             10.,
                             Default::default(),
                         )
@@ -119,7 +119,7 @@ fn remaining_costs() {
                     acacia_tween::engine::clip_play(
                         &TweenClip::to(
                             TweenTarget::world_position_3d(child).unwrap(),
-                            Vec3::ONE,
+                            Vector3::ONE,
                             100.,
                             Default::default(),
                         )

@@ -2,6 +2,7 @@ use super::*;
 use crate::InputDeviceId;
 use crate::engine::InputState;
 use crate::provider::{InputDeviceDescription, InputProvider, MockProvider, QueuedInputEvent};
+use acacia_core::Vector2;
 
 const PEN: InputDeviceId = InputDeviceId(30);
 
@@ -37,10 +38,10 @@ fn device(input: &Input, id: InputDeviceId) -> InputDevice {
 #[test]
 fn a_pen_reads_its_tip_barrel_tilt_twist_and_hover() {
     let input = pen_input(&[&[
-        ("Pen/Position", InputValue::Vector2([40.0, 30.0])),
+        ("Pen/Position", InputValue::Vector2(Vector2::new(40.0, 30.0))),
         ("Pen/Tip", InputValue::Button(true)),
         ("Pen/Pressure", InputValue::Axis(0.5)),
-        ("Pen/Tilt", InputValue::Vector2([0.25, -0.5])),
+        ("Pen/Tilt", InputValue::Vector2(Vector2::new(0.25, -0.5))),
         ("Pen/Twist", InputValue::Axis(0.75)),
         ("Pen/FirstBarrel", InputValue::Button(true)),
     ]]);
@@ -49,9 +50,9 @@ fn a_pen_reads_its_tip_barrel_tilt_twist_and_hover() {
     assert!(pen.device().is(&input, &InputLayouts::PEN));
     assert_eq!(pen.name(), "Stylus");
     assert!(pen.is_connected());
-    assert_eq!(pen.position(), Vec2::new(40.0, 30.0));
+    assert_eq!(pen.position(), Vector2::new(40.0, 30.0));
     assert_eq!(pen.pressure(), 0.5);
-    assert_eq!(pen.tilt(), Vec2::new(0.25, -0.5));
+    assert_eq!(pen.tilt(), Vector2::new(0.25, -0.5));
     assert_eq!(pen.twist(), 0.75);
     assert!(pen.is_pressed(PenButton::Tip));
     assert!(pen.started_this_frame(PenButton::Tip));
@@ -78,7 +79,7 @@ fn a_pen_reads_its_tip_barrel_tilt_twist_and_hover() {
     assert!(!pen.started_this_frame(PenButton::Eraser));
     assert!(pen.is_hovering());
     assert_eq!(pen.pressure(), 0.0, "an unreported control reads its rest value");
-    assert_eq!(pen.position(), Vec2::ZERO);
+    assert_eq!(pen.position(), Vector2::ZERO);
 }
 
 #[test]

@@ -1,3 +1,4 @@
+use acacia_core::Vector3;
 use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
 
 use acacia_ecs::Transform3D;
@@ -38,7 +39,7 @@ impl Update for Viewport {
         cx.get_mut::<acacia_ecs::Name>().unwrap().0 = format!("awake={} start={}", self.awake, self.started);
         let transform = cx.get_mut::<Transform3D>().unwrap();
         let pos = transform.local_position();
-        transform.set_local_position(glam::Vec3::new(self.width, self.ticks as f32, pos.z));
+        transform.set_local_position(Vector3::new(self.width, self.ticks as f32, pos.z));
     }
 }
 

@@ -71,21 +71,21 @@ fn world_3d(effect_id: AssetId, effect: &ParticleEffect) -> World {
     world
 }
 
-fn transform_3d(position: Vec3) -> WorldTransform3D {
-    acacia_ecs::engine::world_transform_3d(position, glam::Quat::IDENTITY, glam::Vec3::ONE)
+fn transform_3d(position: Vector3) -> WorldTransform3D {
+    acacia_ecs::engine::world_transform_3d(position.to_glam(), glam::Quat::IDENTITY, glam::Vec3::ONE)
 }
 
 /// Add a camera at `position`. An identity rotation looks down **+Z** (the
 /// engine's node-forward convention), so `+Z` positions are in view and `-Z`
 /// positions are behind the camera.
-fn spawn_camera_3d(world: &mut World, position: Vec3, camera: Camera3D) -> Entity {
+fn spawn_camera_3d(world: &mut World, position: Vector3, camera: Camera3D) -> Entity {
     let entity = world.spawn();
     world.add_component(entity, camera);
     world.add_component(entity, transform_3d(position));
     entity
 }
 
-fn spawn_emitter_3d(world: &mut World, effect_id: AssetId, position: Vec3) -> Entity {
+fn spawn_emitter_3d(world: &mut World, effect_id: AssetId, position: Vector3) -> Entity {
     let entity = world.spawn();
     world.add_component(entity, CpuParticleSystem3D::from_ref(AssetRef::new(effect_id)));
     world.add_component(entity, transform_3d(position));
@@ -114,10 +114,10 @@ fn simulate_3d_lod_bands_follow_camera_distance() {
     *acacia_vfx::engine::effect::lod_mut(&mut effect) = Some(bands());
 
     let mut world = world_3d(effect_id, &effect);
-    spawn_camera_3d(&mut world, Vec3::ZERO, Camera3D::default());
-    let full = spawn_emitter_3d(&mut world, effect_id, Vec3::new(0.0, 0.0, 10.0));
-    let reduced = spawn_emitter_3d(&mut world, effect_id, Vec3::new(0.0, 0.0, 35.0));
-    let culled = spawn_emitter_3d(&mut world, effect_id, Vec3::new(0.0, 0.0, 60.0));
+    spawn_camera_3d(&mut world, Vector3::ZERO, Camera3D::default());
+    let full = spawn_emitter_3d(&mut world, effect_id, Vector3::new(0.0, 0.0, 10.0));
+    let reduced = spawn_emitter_3d(&mut world, effect_id, Vector3::new(0.0, 0.0, 35.0));
+    let culled = spawn_emitter_3d(&mut world, effect_id, Vector3::new(0.0, 0.0, 60.0));
     run_simulate_3d(&mut world);
 
     assert_eq!(
@@ -147,9 +147,9 @@ fn simulate_3d_off_screen_emitter_freezes_when_effect_opts_out() {
     acacia_vfx::engine::effect::culling_mut(&mut effect).simulate_off_screen = false;
 
     let mut world = world_3d(effect_id, &effect);
-    spawn_camera_3d(&mut world, Vec3::ZERO, Camera3D::default());
-    let in_view = spawn_emitter_3d(&mut world, effect_id, Vec3::new(0.0, 0.0, 30.0));
-    let behind = spawn_emitter_3d(&mut world, effect_id, Vec3::new(0.0, 0.0, -30.0));
+    spawn_camera_3d(&mut world, Vector3::ZERO, Camera3D::default());
+    let in_view = spawn_emitter_3d(&mut world, effect_id, Vector3::new(0.0, 0.0, 30.0));
+    let behind = spawn_emitter_3d(&mut world, effect_id, Vector3::new(0.0, 0.0, -30.0));
     run_simulate_3d(&mut world);
 
     assert_eq!(
@@ -182,7 +182,7 @@ fn simulate_3d_without_camera_keeps_full_lod_and_never_culls() {
     acacia_vfx::engine::effect::culling_mut(&mut effect).simulate_off_screen = false;
 
     let mut world = world_3d(effect_id, &effect);
-    let emitter = spawn_emitter_3d(&mut world, effect_id, Vec3::new(0.0, 0.0, 1000.0));
+    let emitter = spawn_emitter_3d(&mut world, effect_id, Vector3::new(0.0, 0.0, 1000.0));
     run_simulate_3d(&mut world);
 
     assert_eq!(
@@ -201,9 +201,9 @@ fn simulate_3d_ignores_disabled_cameras() {
     *acacia_vfx::engine::effect::lod_mut(&mut effect) = Some(bands());
 
     let mut world = world_3d(effect_id, &effect);
-    let camera = spawn_camera_3d(&mut world, Vec3::ZERO, Camera3D::default());
+    let camera = spawn_camera_3d(&mut world, Vector3::ZERO, Camera3D::default());
     world.set_component_enabled::<Camera3D>(camera, false);
-    let emitter = spawn_emitter_3d(&mut world, effect_id, Vec3::new(0.0, 0.0, 1000.0));
+    let emitter = spawn_emitter_3d(&mut world, effect_id, Vector3::new(0.0, 0.0, 1000.0));
     run_simulate_3d(&mut world);
 
     assert_eq!(emitter_3d(&world, emitter).particle_count(), 25);
@@ -221,15 +221,15 @@ fn simulate_3d_measures_distance_from_the_highest_priority_camera() {
     let mut world = world_3d(effect_id, &effect);
     spawn_camera_3d(
         &mut world,
-        Vec3::new(0.0, 0.0, -990.0),
+        Vector3::new(0.0, 0.0, -990.0),
         Camera3D::default().with_priority(0),
     );
     spawn_camera_3d(
         &mut world,
-        Vec3::new(0.0, 0.0, 5.0),
+        Vector3::new(0.0, 0.0, 5.0),
         Camera3D::default().with_priority(10),
     );
-    let emitter = spawn_emitter_3d(&mut world, effect_id, Vec3::new(0.0, 0.0, 10.0));
+    let emitter = spawn_emitter_3d(&mut world, effect_id, Vector3::new(0.0, 0.0, 10.0));
     run_simulate_3d(&mut world);
 
     assert_eq!(
@@ -242,7 +242,7 @@ fn simulate_3d_measures_distance_from_the_highest_priority_camera() {
 #[test]
 fn no_camera_view_is_full_lod_and_visible() {
     assert_eq!(
-        emitter_lod_inputs_3d(None, Vec3::new(0.0, 0.0, 1000.0), 0.0),
+        emitter_lod_inputs_3d(None, Vector3::new(0.0, 0.0, 1000.0).to_glam(), 0.0),
         (None, true)
     );
 }

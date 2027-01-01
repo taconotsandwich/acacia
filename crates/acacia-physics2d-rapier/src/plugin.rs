@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use acacia_app::{App, Plugin};
+use acacia_core::Vector2;
 use acacia_ecs::Phase;
 use acacia_node::NodeComponentRegistry;
 use acacia_physics_core::CharacterMotionBuffer2D;
@@ -25,7 +26,6 @@ use acacia_physics2d::systems::{
     physics_sync_2d, physics_writeback_2d,
 };
 use acacia_physics2d::{PhysicsBackend2D, register_physics_2d_inspection};
-use glam::Vec2;
 
 use crate::backend::RapierBackend2D;
 
@@ -64,7 +64,7 @@ impl Plugin for PhysicsPlugin2D {
 
         let cfg_gravity = app.world.resource::<PhysicsSettings2D>().gravity;
         let mut worlds = PhysicsWorlds2D::from_backend_factory(
-            Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> { Box::new(RapierBackend2D::new()) }),
+            Arc::new(|_gravity: Vector2| -> Box<dyn PhysicsBackend2D> { Box::new(RapierBackend2D::new()) }),
             cfg_gravity,
         );
         worlds.get_or_default(WorldId2D(0));

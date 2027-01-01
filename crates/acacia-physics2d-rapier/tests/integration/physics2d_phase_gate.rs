@@ -10,7 +10,8 @@
 //! (parent-body + child-entity colliders).
 
 use acacia_app::App;
-use acacia_core::{BodyType, CombineMode, Entity, PhysicsEventPhase};
+use acacia_core::engine::ToGlam;
+use acacia_core::{BodyType, CombineMode, Entity, PhysicsEventPhase, Vector2};
 use acacia_ecs::{Transform2D, World, WorldTransform2D};
 use acacia_node::NodePlugin;
 use acacia_physics_core::CharacterMotionBuffer2D;
@@ -20,7 +21,6 @@ use acacia_physics2d::{
     TriggerEvent2D, WorldId2D,
 };
 use acacia_physics2d_rapier::{PhysicsPlugin2D, RapierBackend2D};
-use glam::Vec2;
 
 // -------------------------------------------------------------------------
 // Test app setup helpers — mirror the 3D `new_app` plus 2D's transform
@@ -36,15 +36,15 @@ fn new_app() -> App {
     app
 }
 
-fn local(pos: Vec2) -> Transform2D {
+fn local(pos: Vector2) -> Transform2D {
     Transform2D::identity().with_local_position(pos)
 }
 
-fn global(pos: Vec2) -> WorldTransform2D {
-    acacia_ecs::engine::world_transform_2d(pos, 0.0, Vec2::ONE)
+fn global(pos: Vector2) -> WorldTransform2D {
+    acacia_ecs::engine::world_transform_2d(pos.to_glam(), 0.0, Vector2::ONE.to_glam())
 }
 
-fn insert_transform_2d(world: &mut World, entity: Entity, pos: Vec2) {
+fn insert_transform_2d(world: &mut World, entity: Entity, pos: Vector2) {
     world.insert(entity, local(pos));
     world.insert(entity, global(pos));
 }
@@ -65,7 +65,7 @@ fn circle(radius: f32) -> Collider2D {
     collider(ColliderShape2D::Circle { radius })
 }
 
-fn rect(half_extents: Vec2) -> Collider2D {
+fn rect(half_extents: Vector2) -> Collider2D {
     collider(ColliderShape2D::Box { half_extents })
 }
 

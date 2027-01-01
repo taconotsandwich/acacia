@@ -218,7 +218,8 @@ mod authored_material_gpu_tests {
 
     use acacia_app::App;
     use acacia_asset::{ImportTarget, ProjectImportStore};
-    use acacia_core::AssetId;
+    use acacia_core::engine::ToScript;
+    use acacia_core::{AssetId, Quaternion, Vector3};
     use acacia_ecs::{Transform3D, WorldTransform3D};
     use acacia_editor::session::EditorSession;
     use acacia_editor::viewport::ViewportSurfaceKind;
@@ -231,7 +232,7 @@ mod authored_material_gpu_tests {
     use acacia_render::{AcaciaRenderer, CameraClearMode, ScreenSize};
     use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
     use acacia_runtime::{OffscreenScreen, PlayerComposition, PlayerGraphics, PlayerOutput};
-    use glam::{Quat, Vec3};
+    use glam::Quat;
 
     use super::GPU_PRESENTER;
     use crate::viewport::ViewportRenderer;
@@ -518,16 +519,16 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         app.world.add_component(
             camera,
             Transform3D::identity()
-                .with_local_position(Vec3::new(0.0, 0.0, 2.5))
-                .with_local_rotation(camera_rotation)
-                .with_local_scale(Vec3::ONE),
+                .with_local_position(Vector3::new(0.0, 0.0, 2.5))
+                .with_local_rotation(camera_rotation.to_script())
+                .with_local_scale(Vector3::ONE),
         );
         app.world.add_component(
             camera,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(Vec3::new(0.0, 0.0, 2.5))
-                .with_local_rotation(camera_rotation)
-                .with_local_scale(Vec3::ONE)
+                .with_local_position(Vector3::new(0.0, 0.0, 2.5))
+                .with_local_rotation(camera_rotation.to_script())
+                .with_local_scale(Vector3::ONE)
                 .to_world(),
         );
 
@@ -542,16 +543,16 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         app.world.add_component(
             cube,
             Transform3D::identity()
-                .with_local_position(Vec3::ZERO)
-                .with_local_rotation(Quat::IDENTITY)
-                .with_local_scale(Vec3::splat(2.0)),
+                .with_local_position(Vector3::ZERO)
+                .with_local_rotation(Quaternion::IDENTITY)
+                .with_local_scale(Vector3::splat(2.0)),
         );
         app.world.add_component(
             cube,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(Vec3::ZERO)
-                .with_local_rotation(Quat::IDENTITY)
-                .with_local_scale(Vec3::splat(2.0))
+                .with_local_position(Vector3::ZERO)
+                .with_local_rotation(Quaternion::IDENTITY)
+                .with_local_scale(Vector3::splat(2.0))
                 .to_world(),
         );
         cube

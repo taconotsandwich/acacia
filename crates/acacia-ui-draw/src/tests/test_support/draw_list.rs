@@ -18,7 +18,7 @@ pub fn a_draw_list_paints_its_shapes_in_order_and_its_text_over_them() {
     assert_eq!(replace(&mut world, entity, "draw", items), Ok(true));
     ui_paint_system(&mut world);
     let list = world.resource::<UIDrawList>();
-    let rgba = |c: acacia_core::Color| [c.r, c.g, c.b, c.a];
+    let rgba = |c: acacia_core::Color| [c.r(), c.g(), c.b(), c.a()];
     let colors: Vec<[f32; 4]> = list.path_vertices.iter().map(|v| v.color).collect();
     let first_red = colors.iter().position(|c| *c == rgba(RED)).unwrap();
     let rect = &colors[..first_red];

@@ -3,7 +3,8 @@
 //! shading with smooth normals from [`MeshData::generate_normals`], and
 //! releasing cleanly after drop without panics.
 
-use acacia_core::{AssetId, Color};
+use acacia_core::engine::script_slice;
+use acacia_core::{AssetId, Color, Vector3};
 use acacia_light3d::DirectionalLight3D;
 use acacia_material::{LitMaterial, MaterialStore, UnlitMaterial};
 use acacia_render3d::engine::{MeshRefParts, mesh_ref_from_parts};
@@ -45,15 +46,15 @@ fn runtime_mesh_draws_updates_in_place_and_stops_drawing_after_drop() {
 
     // Left quad (pixel x = 8..24, center 16), colored green via vertex colors.
     let left_positions = quad_positions(-24.0, -8.0);
-    let left_normals = MeshData::generate_normals(&left_positions, &QUAD_INDICES).unwrap();
+    let left_normals = MeshData::generate_normals(script_slice(&left_positions), &QUAD_INDICES).unwrap();
     let handle = app
         .world
         .resource_mut::<RuntimeMeshRegistry>()
         .create(&MeshData {
-            positions: &left_positions,
+            positions: script_slice(&left_positions),
             indices: &QUAD_INDICES,
             normals: &left_normals,
-            uvs: &QUAD_UVS,
+            uvs: script_slice(&QUAD_UVS),
             colors: &[Color::GREEN; 4],
             tangents: &[],
         })
@@ -85,16 +86,16 @@ fn runtime_mesh_draws_updates_in_place_and_stops_drawing_after_drop() {
 
     // Update the same RuntimeMesh in place: move vertices right (pixel x = 40..56) and tint blue.
     let right_positions = quad_positions(8.0, 24.0);
-    let right_normals = MeshData::generate_normals(&right_positions, &QUAD_INDICES).unwrap();
+    let right_normals = MeshData::generate_normals(script_slice(&right_positions), &QUAD_INDICES).unwrap();
     app.world
         .resource_mut::<RuntimeMeshRegistry>()
         .update(
             handle,
             &MeshData {
-                positions: &right_positions,
+                positions: script_slice(&right_positions),
                 indices: &QUAD_INDICES,
                 normals: &right_normals,
-                uvs: &QUAD_UVS,
+                uvs: script_slice(&QUAD_UVS),
                 colors: &[Color::BLUE; 4],
                 tangents: &[],
             },
@@ -155,15 +156,15 @@ fn runtime_mesh_with_generated_smooth_normals_shades_under_directional_light() {
         .insert(lit_mat, LitMaterial::default().with_base_color(Color::GREEN));
 
     let positions = quad_positions(-12.0, 12.0);
-    let normals = MeshData::generate_normals(&positions, &QUAD_INDICES).unwrap();
+    let normals = MeshData::generate_normals(script_slice(&positions), &QUAD_INDICES).unwrap();
     let handle = app
         .world
         .resource_mut::<RuntimeMeshRegistry>()
         .create(&MeshData {
-            positions: &positions,
+            positions: script_slice(&positions),
             indices: &QUAD_INDICES,
             normals: &normals,
-            uvs: &QUAD_UVS,
+            uvs: script_slice(&QUAD_UVS),
             colors: &[],
             tangents: &[],
         })
@@ -198,9 +199,9 @@ fn runtime_mesh_gpu_store_uploads_reuploads_on_revision_change_and_evicts() {
     let handle = registry
         .create(&MeshData {
             positions: &[
-                Vec3::new(0.0, 0.0, 0.0),
-                Vec3::new(1.0, 0.0, 0.0),
-                Vec3::new(0.0, 1.0, 0.0),
+                Vector3::new(0.0, 0.0, 0.0),
+                Vector3::new(1.0, 0.0, 0.0),
+                Vector3::new(0.0, 1.0, 0.0),
             ],
             indices: &[0, 1, 2],
             ..Default::default()
@@ -230,10 +231,10 @@ fn runtime_mesh_gpu_store_uploads_reuploads_on_revision_change_and_evicts() {
             handle,
             &MeshData {
                 positions: &[
-                    Vec3::new(0.0, 0.0, 0.0),
-                    Vec3::new(1.0, 0.0, 0.0),
-                    Vec3::new(1.0, 1.0, 0.0),
-                    Vec3::new(0.0, 1.0, 0.0),
+                    Vector3::new(0.0, 0.0, 0.0),
+                    Vector3::new(1.0, 0.0, 0.0),
+                    Vector3::new(1.0, 1.0, 0.0),
+                    Vector3::new(0.0, 1.0, 0.0),
                 ],
                 indices: &[0, 1, 2, 0, 2, 3],
                 ..Default::default()

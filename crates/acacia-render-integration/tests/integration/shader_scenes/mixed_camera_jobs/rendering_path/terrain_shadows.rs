@@ -1,5 +1,7 @@
 //! Terrain contributes to the same maps sampled by mesh receivers.
 use super::*;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Vector2, Vector3};
 use acacia_light3d::ShadowState;
 use acacia_light3d::shadow::{LocalShadowKind, POINT_SHADOW_FACE_COUNT};
 use acacia_render::FrameTarget;
@@ -80,7 +82,9 @@ fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia
             app.world.add_component(
                 light,
                 acacia_ecs::Transform3D::identity()
-                    .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, Vec3::new(0.0, -1.0, -1.0).normalize()))
+                    .with_local_rotation(
+                        Quat::from_rotation_arc(Vec3::Z, Vec3::new(0.0, -1.0, -1.0).normalize()).to_script(),
+                    )
                     .to_world(),
             );
             light
@@ -91,7 +95,11 @@ fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia
             for _ in 0..if spot { 2 } else { 1 } {
                 let dummy = occlusion::local_shadow_scene(&mut app, spot, false, layered, 0.0);
                 let mut wt = app.world.get_component_mut::<WorldTransform3D>(dummy).unwrap();
-                *wt = acacia_ecs::engine::world_transform_3d(Vec3::splat(10000.0), wt.rotation(), wt.scale());
+                *wt = acacia_ecs::engine::world_transform_3d(
+                    Vec3::splat(10000.0),
+                    wt.rotation().to_glam(),
+                    wt.scale().to_glam(),
+                );
                 if spot {
                     app.world
                         .get_component_mut::<acacia_light3d::SpotLight3D>(dummy)
@@ -108,11 +116,10 @@ fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia
             }
             let light = occlusion::local_shadow_scene(&mut app, spot, false, layered, 0.0);
             *app.world.get_component_mut::<WorldTransform3D>(light).unwrap() = acacia_ecs::Transform3D::identity()
-                .with_local_position(FACE + Vec3::new(-8.0, 12.0, 8.0))
-                .with_local_rotation(Quat::from_rotation_arc(
-                    Vec3::Z,
-                    Vec3::new(8.0, -12.0, -8.0).normalize(),
-                ))
+                .with_local_position((FACE + Vec3::new(-8.0, 12.0, 8.0)).to_script())
+                .with_local_rotation(
+                    Quat::from_rotation_arc(Vec3::Z, Vec3::new(8.0, -12.0, -8.0).normalize()).to_script(),
+                )
                 .to_world();
             if spot {
                 app.world
@@ -142,7 +149,7 @@ fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia
             app.world.add_component(
                 primary,
                 acacia_ecs::Transform3D::identity()
-                    .with_local_position(Vec3::splat(1000.0))
+                    .with_local_position(Vector3::splat(1000.0))
                     .to_world(),
             );
             light
@@ -199,7 +206,7 @@ fn sample(app: &mut App, target: &FrameTarget, gpu: &GpuDevice, map: Map, light:
             .slots_of(light, light_index)
             .expect("the actual local light owns shadow slots");
         let shadows = &state.local_shadows[slots.start as usize..(slots.start + slots.count) as usize];
-        assert!(shadows.iter().all(|shadow| shadow.world_position == position));
+        assert!(shadows.iter().all(|shadow| shadow.world_position == position.to_glam()));
         match map {
             Map::Point { .. } => {
                 assert_eq!(slots.count, POINT_SHADOW_FACE_COUNT);
@@ -412,8 +419,8 @@ fn terrain_casts_into_four_face_area_emitter_and_following_cube_light() {
         app.world.add_component(
             dummy,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(Vec3::splat(10000.0))
-                .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4))
+                .with_local_position(Vector3::splat(10000.0))
+                .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4).to_script())
                 .to_world(),
         );
         // Second area light takes cube 1 starting at packed slot 4 (4 / 6 == 0 != cube 1).
@@ -423,18 +430,17 @@ fn terrain_casts_into_four_face_area_emitter_and_following_cube_light() {
             acacia_light3d::RectLight::default()
                 .with_intensity(60_000.0)
                 .unwrap()
-                .with_size(Vec2::splat(0.4))
+                .with_size(Vector2::splat(0.4))
                 .unwrap()
                 .with_casts_shadows(true),
         );
         app.world.add_component(
             area,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(FACE + Vec3::new(-8.0, 12.0, 8.0))
-                .with_local_rotation(Quat::from_rotation_arc(
-                    Vec3::Z,
-                    Vec3::new(8.0, -12.0, -8.0).normalize(),
-                ))
+                .with_local_position((FACE + Vec3::new(-8.0, 12.0, 8.0)).to_script())
+                .with_local_rotation(
+                    Quat::from_rotation_arc(Vec3::Z, Vec3::new(8.0, -12.0, -8.0).normalize()).to_script(),
+                )
                 .to_world(),
         );
 

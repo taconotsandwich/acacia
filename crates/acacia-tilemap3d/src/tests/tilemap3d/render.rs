@@ -1,9 +1,10 @@
+use acacia_core::engine::ToGlam;
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use acacia_core::{Asset, AssetId, AssetState, Entity, ShadowCastingMode};
+use acacia_core::{Asset, AssetId, AssetState, Entity, ShadowCastingMode, Vector3Int};
 use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, Handle, MemoryProvider, TomlCatalog};
 use acacia_mesh::{Mesh, MeshLoader, cube_mesh, encode_mesh};
@@ -109,12 +110,12 @@ fn editing_one_cell_rebuilds_only_its_chunk_batch() {
     tilemap.set_tileset(tileset);
     for (x, z) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
         tilemap
-            .set_tile(IVec3::new(x, 0, z), TileCell3D::new(0, CellOrientation::IDENTITY))
+            .set_tile(Vector3Int::new(x, 0, z), TileCell3D::new(0, CellOrientation::IDENTITY))
             .unwrap();
     }
     let turned = CellOrientation::new(5).unwrap();
     tilemap
-        .set_tile(IVec3::new(16, 0, 0), TileCell3D::new(1, turned))
+        .set_tile(Vector3Int::new(16, 0, 0), TileCell3D::new(1, turned))
         .unwrap();
     let entity = world.spawn();
     world.add_component(entity, tilemap);
@@ -134,7 +135,7 @@ fn editing_one_cell_rebuilds_only_its_chunk_batch() {
         let wall = batches.batches().find(|batch| batch.mesh.id() == wall_mesh).unwrap();
         let centre = Vec3::new(16.5, 0.5, 0.5);
         let bounds_centre = wall.bounds.center();
-        assert!(bounds_centre.abs_diff_eq(centre, 1e-5), "{bounds_centre}");
+        assert!(bounds_centre.to_glam().abs_diff_eq(centre, 1e-5), "{bounds_centre}");
     }
 
     // A rebuilt chunk drops the batch of a mesh that went missing, so the
@@ -144,7 +145,7 @@ fn editing_one_cell_rebuilds_only_its_chunk_batch() {
     world
         .get_component_mut::<Tilemap3D>(entity)
         .unwrap()
-        .set_tile(IVec3::new(1, 0, 1), TileCell3D::EMPTY)
+        .set_tile(Vector3Int::new(1, 0, 1), TileCell3D::EMPTY)
         .unwrap();
     build_tilemap_3d_batches_system(&mut world);
     {
@@ -158,7 +159,7 @@ fn editing_one_cell_rebuilds_only_its_chunk_batch() {
     world
         .get_component_mut::<Tilemap3D>(entity)
         .unwrap()
-        .set_tile(IVec3::new(17, 0, 0), TileCell3D::new(1, turned))
+        .set_tile(Vector3Int::new(17, 0, 0), TileCell3D::new(1, turned))
         .unwrap();
     build_tilemap_3d_batches_system(&mut world);
     assert!(
@@ -203,7 +204,7 @@ fn chunk_instances_carry_world_bounds_center_and_radius() {
     let mut tilemap = Tilemap3D::new();
     tilemap.set_tileset(tileset);
     tilemap
-        .set_tile(IVec3::new(1, 0, 0), TileCell3D::new(0, CellOrientation::IDENTITY))
+        .set_tile(Vector3Int::new(1, 0, 0), TileCell3D::new(0, CellOrientation::IDENTITY))
         .unwrap();
     let entity = world.spawn();
     world.add_component(entity, tilemap);
@@ -277,10 +278,10 @@ fn tilemap_and_tile_shadow_casting_mode_combine_and_receive_shadows_sets_instanc
     let mut tilemap = Tilemap3D::new();
     tilemap.set_tileset(tileset);
     tilemap
-        .set_tile(IVec3::ZERO, TileCell3D::new(0, CellOrientation::IDENTITY))
+        .set_tile(Vector3Int::ZERO, TileCell3D::new(0, CellOrientation::IDENTITY))
         .unwrap();
     tilemap
-        .set_tile(IVec3::X, TileCell3D::new(1, CellOrientation::IDENTITY))
+        .set_tile(Vector3Int::RIGHT, TileCell3D::new(1, CellOrientation::IDENTITY))
         .unwrap();
     let entity = world.spawn();
     world.add_component(entity, tilemap);
@@ -353,7 +354,7 @@ fn a_tile_that_does_not_draw_and_a_tile_without_parts_add_no_batch() {
     tilemap.set_tileset(tileset);
     for (x, id) in [(0, 0), (1, 1), (2, 2), (3, 0)] {
         tilemap
-            .set_tile(IVec3::new(x, 0, 0), TileCell3D::new(id, CellOrientation::IDENTITY))
+            .set_tile(Vector3Int::new(x, 0, 0), TileCell3D::new(id, CellOrientation::IDENTITY))
             .unwrap();
     }
     let entity = world.spawn();

@@ -4,6 +4,7 @@
 //! behind them.
 
 use acacia_core::Color;
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashMap;
 
 use glam::DVec3;
@@ -94,7 +95,9 @@ fn iris_material(model: acacia_material::ShadingModel, tilted: bool, black: bool
 
     let albedo = if black { 0.0 } else { 0.5 };
     acacia_material::PbrMaterial::default()
-        .with_base_color(acacia_core::Color::from_linear(glam::Vec3::splat(albedo).extend(1.0)))
+        .with_base_color(acacia_core::Color::from_linear(
+            glam::Vec3::splat(albedo).extend(1.0).to_script(),
+        ))
         .with_roughness(1.0)
         .with_shading_model(model)
         .with_clearcoat(acacia_material::Clearcoat {
@@ -357,7 +360,7 @@ fn diffuse_area_integral_preserves_rotated_front_and_horizon_receivers() {
                         lamp.transform = acacia_ecs::engine::world_transform_3d(
                             rotation * Vec3::new(0.0, 1.0, z),
                             rotation * Quat::from_rotation_x(std::f32::consts::PI - 0.7),
-                            lamp.transform.scale(),
+                            lamp.transform.scale().to_glam(),
                         );
                         let white = centre_light(&mut scene, &lamp, iris_material(Standard, false, false));
                         let black = centre_light(&mut scene, &lamp, iris_material(Standard, false, true));

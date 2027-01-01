@@ -1,6 +1,8 @@
 //! What keeps a rigid body afloat: the water it displaces and the drag the
 //! water puts on it.
 
+use acacia_core::Vector3;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::Component;
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
@@ -27,9 +29,9 @@ pub const MAX_BUOYANCY_RESOLUTION: u32 = 8;
 #[serde(try_from = "BuoyancyFields")]
 pub struct Buoyancy {
     /// Centre of the box that displaces water, m in the body's frame.
-    pub(crate) center: Vec3,
+    pub(crate) center: Vector3,
     /// Size of the box along the body's X, Y and Z, m.
-    pub(crate) size: Vec3,
+    pub(crate) size: Vector3,
     /// Columns the box is cut into along each of the body's X and Z, from 1
     /// to [`MAX_BUOYANCY_RESOLUTION`]. More columns follow shorter waves.
     pub(crate) resolution: u32,
@@ -44,8 +46,8 @@ pub struct Buoyancy {
 impl Default for Buoyancy {
     fn default() -> Self {
         Self {
-            center: Vec3::ZERO,
-            size: Vec3::ONE,
+            center: Vector3::ZERO,
+            size: Vector3::ONE,
             resolution: 2,
             water_density: 1000.0,
             drag: 1.0,
@@ -90,28 +92,28 @@ pub struct WaterPush {
 }
 
 impl Buoyancy {
-    pub fn center(&self) -> Vec3 {
+    pub fn center(&self) -> Vector3 {
         self.center
     }
 
-    pub fn set_center(&mut self, center: Vec3) {
+    pub fn set_center(&mut self, center: Vector3) {
         self.center = center;
     }
 
-    pub fn with_center(mut self, center: Vec3) -> Self {
+    pub fn with_center(mut self, center: Vector3) -> Self {
         self.center = center;
         self
     }
 
-    pub fn size(&self) -> Vec3 {
+    pub fn size(&self) -> Vector3 {
         self.size
     }
 
-    pub fn set_size(&mut self, size: Vec3) {
+    pub fn set_size(&mut self, size: Vector3) {
         self.size = size;
     }
 
-    pub fn with_size(mut self, size: Vec3) -> Self {
+    pub fn with_size(mut self, size: Vector3) -> Self {
         self.size = size;
         self
     }
@@ -161,7 +163,7 @@ impl Buoyancy {
         if !self.center.is_finite() {
             return fail("center", "finite");
         }
-        if !self.size.is_finite() || self.size.min_element() <= 0.0 {
+        if !self.size.is_finite() || self.size.to_glam().min_element() <= 0.0 {
             return fail("size", "finite and greater than zero");
         }
         if !(1..=MAX_BUOYANCY_RESOLUTION).contains(&self.resolution) {
@@ -193,7 +195,7 @@ impl Buoyancy {
         let mut pushes = Vec::with_capacity((side * side) as usize);
         for i in 0..side {
             for j in 0..side {
-                let axis = self.center + Vec3::new(across(i, self.size.x), 0.0, across(j, self.size.z));
+                let axis = self.center.to_glam() + Vec3::new(across(i, self.size.x), 0.0, across(j, self.size.z));
                 let foot = body.position + body.rotation * (axis - half_height);
                 let head = body.position + body.rotation * (axis + half_height);
                 let Some((fraction, centre)) = submerged(foot, head, water) else {
@@ -217,7 +219,7 @@ impl Buoyancy {
 /// the centre of that part, or `None` where the column is dry.
 fn submerged(a: Vec3, b: Vec3, water: &Water) -> Option<(f32, Vec3)> {
     let (low, high) = if a.y <= b.y { (a, b) } else { (b, a) };
-    let surface = water.try_sample((low + high) * 0.5)?.height;
+    let surface = water.try_sample(((low + high) * 0.5).to_script())?.height;
     let rise = high.y - low.y;
     let fraction = if rise > f32::EPSILON {
         ((surface - low.y) / rise).clamp(0.0, 1.0)
@@ -234,8 +236,8 @@ fn submerged(a: Vec3, b: Vec3, water: &Water) -> Option<(f32, Vec3)> {
 #[derive(Deserialize)]
 #[serde(default)]
 struct BuoyancyFields {
-    center: Vec3,
-    size: Vec3,
+    center: Vector3,
+    size: Vector3,
     resolution: u32,
     water_density: f32,
     drag: f32,

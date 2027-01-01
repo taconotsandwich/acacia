@@ -208,7 +208,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_owned_vec3(
             Ok(value) => value,
             Err(err) => return report("value", err),
         };
-        let value = Value::Vec3(glam::Vec3::new(value.x, value.y, value.z));
+        let value = Value::Vec3(acacia_core::Vector3::new(value.x, value.y, value.z));
         set_owned(entity, owner, name, value)
     })
 }

@@ -1,6 +1,5 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, Quaternion, Vector3};
 use acacia_ecs::World;
-use glam::{Quat, Vec3};
 
 use crate::{
     Tween, TweenBinding, TweenError, TweenHandle, TweenSettings, TweenTarget, TweenType,
@@ -69,7 +68,7 @@ impl WorldTween {
     pub fn position(
         world: &mut World,
         entity: Entity,
-        to: Vec3,
+        to: Vector3,
         duration: f64,
         settings: TweenSettings,
     ) -> Result<TweenHandle, TweenError> {
@@ -78,7 +77,7 @@ impl WorldTween {
     pub fn rotation(
         world: &mut World,
         entity: Entity,
-        to: Quat,
+        to: Quaternion,
         duration: f64,
         settings: TweenSettings,
     ) -> Result<TweenHandle, TweenError> {
@@ -87,7 +86,7 @@ impl WorldTween {
     pub fn scale(
         world: &mut World,
         entity: Entity,
-        to: Vec3,
+        to: Vector3,
         duration: f64,
         settings: TweenSettings,
     ) -> Result<TweenHandle, TweenError> {
@@ -137,7 +136,7 @@ impl Tween {
     pub fn position(
         &mut self,
         entity: Entity,
-        to: Vec3,
+        to: Vector3,
         duration: f64,
         settings: TweenSettings,
     ) -> Result<TweenHandle, TweenError> {
@@ -147,7 +146,7 @@ impl Tween {
     pub fn rotation(
         &mut self,
         entity: Entity,
-        to: Quat,
+        to: Quaternion,
         duration: f64,
         settings: TweenSettings,
     ) -> Result<TweenHandle, TweenError> {
@@ -157,7 +156,7 @@ impl Tween {
     pub fn scale(
         &mut self,
         entity: Entity,
-        to: Vec3,
+        to: Vector3,
         duration: f64,
         settings: TweenSettings,
     ) -> Result<TweenHandle, TweenError> {
@@ -185,7 +184,7 @@ impl Tween {
         self.to(TweenTarget::component(entity, binding)?, to, duration, settings)
     }
 
-    /// Animates an RGBA field: `Color`, or `Vec4` for unrestricted values.
+    /// Animates an RGBA field: `Color`, or `Vector4` for unrestricted values.
     pub fn color<T: TweenType>(
         &mut self,
         entity: Entity,
@@ -214,7 +213,7 @@ impl Tween {
     }
 }
 
-/// RGBA targets take `Color` or `Vec4`.
+/// RGBA targets take `Color` or `Vector4`.
 pub(crate) fn require_rgba<T: TweenType>() -> Result<(), TweenError> {
     if matches!(T::SHAPE, ValueShape::Color | ValueShape::Vec4) {
         Ok(())

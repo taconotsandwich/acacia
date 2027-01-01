@@ -115,7 +115,7 @@ impl crate::InspectorValue for acacia_core::Color {}
 #[cfg(feature = "plugin")]
 impl InspectorWriteValueSeal for acacia_core::Color {
     fn to_inspector_json(&self) -> Result<Value, serde_json::Error> {
-        let channels = [self.r, self.g, self.b, self.a];
+        let channels = [self.r(), self.g(), self.b(), self.a()];
         if !channels.iter().all(|channel| channel.is_finite()) {
             return Err(serde::ser::Error::custom("color channels must be finite numbers"));
         }

@@ -1,10 +1,10 @@
+use acacia_core::engine::{ToGlam, playback_owner_from_raw};
+use acacia_core::{NodePose2D, Vector2};
 use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
 
 use acacia_animation_core::engine::{animation_tag_new, bone_mask_from_weights};
 use acacia_animation_core::{AnimationFade, LoopMode, TagEventType, TagPayload};
-use acacia_core::NodePose2D;
-use acacia_core::engine::playback_owner_from_raw;
 use acacia_curve::Ease;
 use glam::Vec2;
 
@@ -225,13 +225,13 @@ fn all_bone_and_slot_timelines_apply_setup_first_replace_and_add_blends() {
 
     let torso = pose.bone_local_pose(2).unwrap();
     // Torso setup pos is (0, 10); Track 0 adds (6, 4) -> (6, 14); Track 2 adds (1.5, -2.5) -> (7.5, 11.5).
-    assert_vec2_close(torso.trs.position, Vec2::new(7.5, 11.5), 1e-4);
+    assert_vec2_close(torso.trs.position.to_glam(), Vec2::new(7.5, 11.5), 1e-4);
     // Shortest arc midpoint between +2.97 and -2.97 lands at +/-PI!
     assert_close(torso.trs.rotation.abs(), PI, 1e-3);
     // ScaleX opposite-sign blend (+1 -> -3 at alpha 0.5) -> -2.0;
     // ScaleY (2 -> 4 at 0.5 = 3.0) + Add (1.5 - 1.0 = +0.5) -> 3.5.
-    assert_vec2_close(torso.trs.scale, Vec2::new(-2.0, 3.5), 1e-4);
-    assert_vec2_close(torso.shear, Vec2::new(0.3, 0.1), 1e-4);
+    assert_vec2_close(torso.trs.scale.to_glam(), Vec2::new(-2.0, 3.5), 1e-4);
+    assert_vec2_close(torso.shear.to_glam(), Vec2::new(0.3, 0.1), 1e-4);
     assert_eq!(pose.bone_inherit_mode(3), Some(BoneInheritMode::NoScale));
 
     // Multi-turn spin at t = 0.5 is PI, scaled by alpha = 0.5 -> PI / 2; step another 0.5s to t = 1.0 (TAU * 0.5 = PI)!
@@ -244,15 +244,15 @@ fn all_bone_and_slot_timelines_apply_setup_first_replace_and_add_blends() {
     // Slot 1 light RGBA: Track 0 (0.2, 0.4, 0.6, 0.8) -> Track 1 @ 0.5 (0.6, 0.6, 0.4, 0.6);
     // Track 2 Add has setup (1, 1, 1) so adds 0.
     let s1 = pose.slot(1).unwrap();
-    assert_close(s1.color.r, 0.6, 1e-4);
-    assert_close(s1.color.g, 0.6, 1e-4);
-    assert_close(s1.color.b, 0.4, 1e-4);
-    assert_close(s1.color.a, 0.6, 1e-4);
+    assert_close(s1.color.r(), 0.6, 1e-4);
+    assert_close(s1.color.g(), 0.6, 1e-4);
+    assert_close(s1.color.b(), 0.4, 1e-4);
+    assert_close(s1.color.a(), 0.6, 1e-4);
     // Dark RGB: Track 0 (0.1, 0.2, 0.3) + Track 2 Add (0.2 - 0, 0.1 - 0, 0.0 - 0) = (0.3, 0.3, 0.3).
     let dark = s1.dark_color.expect("dark color active");
-    assert_close(dark.r, 0.3, 1e-4);
-    assert_close(dark.g, 0.3, 1e-4);
-    assert_close(dark.b, 0.3, 1e-4);
+    assert_close(dark.r(), 0.3, 1e-4);
+    assert_close(dark.g(), 0.3, 1e-4);
+    assert_close(dark.b(), 0.3, 1e-4);
 
     // Verify First vs Replace on step_and_apply_onto over a procedural pre-pose!
     let mut proc_mixer = TrackMixer2D::new();
@@ -278,7 +278,10 @@ fn all_bone_and_slot_timelines_apply_setup_first_replace_and_add_blends() {
     pose.reset_to_setup_pose(&skel);
     pose.set_bone_local_pose(
         1,
-        BonePose2D::new(NodePose2D::new(Vec2::new(20.0, 20.0), 0.0, Vec2::ONE), Vec2::ZERO),
+        BonePose2D::new(
+            NodePose2D::new(Vector2::new(20.0, 20.0), 0.0, Vector2::ONE),
+            Vector2::ZERO,
+        ),
     );
     // Track 0 with First @ alpha 0.5 resets from setup: X = 0 + 10*0.5 = 5.0, Y = -10 + 10*0.5 = -5.0!
     proc_mixer
@@ -299,7 +302,7 @@ fn all_bone_and_slot_timelines_apply_setup_first_replace_and_add_blends() {
         |id| clips.get(&id),
     );
     assert_vec2_close(
-        pose.bone_local_pose(1).unwrap().trs.position,
+        pose.bone_local_pose(1).unwrap().trs.position.to_glam(),
         Vec2::new(5.0, -5.0),
         1e-4,
     );
@@ -307,7 +310,10 @@ fn all_bone_and_slot_timelines_apply_setup_first_replace_and_add_blends() {
     // With Replace @ alpha 0.5, blends over procedural (20, 20) toward target (10, 0) -> (15, 10)!
     pose.set_bone_local_pose(
         1,
-        BonePose2D::new(NodePose2D::new(Vec2::new(20.0, 20.0), 0.0, Vec2::ONE), Vec2::ZERO),
+        BonePose2D::new(
+            NodePose2D::new(Vector2::new(20.0, 20.0), 0.0, Vector2::ONE),
+            Vector2::ZERO,
+        ),
     );
     proc_mixer
         .set_animation(
@@ -327,7 +333,7 @@ fn all_bone_and_slot_timelines_apply_setup_first_replace_and_add_blends() {
         |id| clips.get(&id),
     );
     assert_vec2_close(
-        pose.bone_local_pose(1).unwrap().trs.position,
+        pose.bone_local_pose(1).unwrap().trs.position.to_glam(),
         Vec2::new(15.0, 10.0),
         1e-4,
     );

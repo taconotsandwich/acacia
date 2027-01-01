@@ -54,7 +54,7 @@ fn navigation_queries_read_full_polygon_and_absent_data_without_a_navigation_fea
                     .get_component::<Tilemap2D>(acacia_core::Entity::from(entity))
                     .unwrap();
                 assert_eq!(
-                    tilemap.cell_has_navigation(IVec2::new(x, 3), &tileset.get().unwrap()),
+                    tilemap.cell_has_navigation(Vector2Int::new(x, 3), &tileset.get().unwrap()),
                     expected == 1
                 );
             });
@@ -137,8 +137,8 @@ fn navigation_cell_query_observes_deferred_set_clear_and_growth() {
             let tilemap = world
                 .get_component::<Tilemap2D>(acacia_core::Entity::from(entity))
                 .unwrap();
-            assert_eq!(tilemap.get_tile(IVec2::ZERO), TileCell2D::new(2));
-            assert!(tilemap.get_tile(IVec2::new(-3, 2)).is_empty());
+            assert_eq!(tilemap.get_tile(Vector2Int::ZERO), TileCell2D::new(2));
+            assert!(tilemap.get_tile(Vector2Int::new(-3, 2)).is_empty());
         });
         end_script_overlay();
         exit_deferred();

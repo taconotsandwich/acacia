@@ -1,6 +1,7 @@
 use super::*;
 use crate::AudioInspection;
 use acacia_audio_spatial::{PreparedAudioReverbZones, RecordedAudioReverbZones, RecordedAudioSendPayload};
+use acacia_core::engine::ToScript;
 use acacia_zone::PlacedZone3D;
 
 #[test]
@@ -37,13 +38,17 @@ fn spatial_inspection_tracks_listener_eligibility_rooms_portals_fades_and_retiri
     );
     app.world.add_component(
         soft_entity,
-        acacia_ecs::Transform3D::identity().with_local_position(HALL).to_world(),
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(HALL.to_script())
+            .to_world(),
     );
 
     let listener = app.world.spawn();
     app.world.add_component(
         listener,
-        acacia_ecs::Transform3D::identity().with_local_position(HALL).to_world(),
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(HALL.to_script())
+            .to_world(),
     );
     app.world.add_component(
         listener,

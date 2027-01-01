@@ -3,6 +3,7 @@
 //! and in front of their face, and point lights behind the camera that
 //! light what it sees.
 
+use acacia_core::engine::ToGlam;
 use acacia_light3d::PointLight3D;
 use glam::{Quat, Vec3};
 
@@ -162,7 +163,7 @@ fn light_clusters_list_area_lights_where_they_reach() {
             scene.despawn(light);
             let reach = Reach {
                 name: lamp.name,
-                centre: lamp.transform.position(),
+                centre: lamp.transform.position().to_glam(),
                 range: lamp.range(),
                 facing: Some(lamp.facing()),
             };

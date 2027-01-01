@@ -138,7 +138,7 @@ fn held_directions_move_again_as_soon_as_the_menu_closes() {
     poll_button_events(&mut input, vec![]);
     assert_eq!(
         input.primary().intent_log.current_value(movement),
-        InputValue::Vector2([1.0, 0.0])
+        InputValue::Vector2(Vector2::new(1.0, 0.0))
     );
 }
 

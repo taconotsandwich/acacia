@@ -26,7 +26,7 @@ fn laid_out(html: &str, selector: &str) -> [f32; 4] {
     let rect = canvas(&world, entity)
         .layout_rect(&world, node)
         .expect("the box is laid out");
-    [rect.x, rect.y, rect.width, rect.height]
+    [rect.x(), rect.y(), rect.width(), rect.height()]
 }
 
 /// Where `#p` lands on the canvas when given `style` beside the anchor.
@@ -197,7 +197,7 @@ html, body {{ margin: 0; width: 400px; height: 300px; }}
     let state = canvas(&world, entity);
     [tip, arrow].map(|node| {
         let rect = state.layout_rect(&world, node).unwrap();
-        [rect.x, rect.y]
+        [rect.x(), rect.y()]
     })
 }
 
@@ -243,7 +243,7 @@ html, body { margin: 0; width: 400px; height: 300px; }
     let [a, p] = ["#a", "#p"].map(|selector| node_index(&world, entity, selector));
     let at = |world: &acacia_ecs::World| {
         let rect = canvas(world, entity).layout_rect(world, p).unwrap();
-        [rect.x, rect.y]
+        [rect.x(), rect.y()]
     };
     assert_eq!(at(&world), [110.0, 70.0]);
     with_canvas_mut(&mut world, entity, |world, state| {

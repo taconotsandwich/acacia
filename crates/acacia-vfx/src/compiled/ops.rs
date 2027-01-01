@@ -1,4 +1,4 @@
-use glam::{UVec2, Vec3, Vec4};
+use acacia_core::{Vector2Int, Vector3, Vector4};
 
 use crate::effect::{InheritModeDesc, ModifierDesc, SimulationSpace};
 use crate::parameters::ParameterDecl;
@@ -21,14 +21,14 @@ use super::values::{CompiledColor, CompiledValue};
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Op {
     Gravity {
-        acceleration: CompiledValue<Vec3>,
+        acceleration: CompiledValue<Vector3>,
     },
     Force {
-        force: CompiledValue<Vec3>,
+        force: CompiledValue<Vector3>,
         local: bool,
     },
     VelocityOffset {
-        velocity: CompiledValue<Vec3>,
+        velocity: CompiledValue<Vector3>,
         local: bool,
     },
     Noise {
@@ -57,7 +57,7 @@ pub(crate) enum Op {
         rotation: CompiledValue<f32>,
     },
     TextureSheet {
-        grid: UVec2,
+        grid: Vector2Int,
         frame: CompiledValue<f32>,
         cycles: u32,
     },
@@ -91,14 +91,14 @@ impl CompiledOps {
             let channel = channel::modifier(index);
             let op = match modifier {
                 ModifierDesc::Gravity(m) => Op::Gravity {
-                    acceleration: CompiledValue::compile(&m.acceleration, luts, params, Vec3::ZERO),
+                    acceleration: CompiledValue::compile(&m.acceleration, luts, params, Vector3::ZERO),
                 },
                 ModifierDesc::ForceOverLifetime(m) => Op::Force {
-                    force: CompiledValue::compile(&m.force, luts, params, Vec3::ZERO),
+                    force: CompiledValue::compile(&m.force, luts, params, Vector3::ZERO),
                     local: m.space == SimulationSpace::Local,
                 },
                 ModifierDesc::VelocityOverLifetime(m) => Op::VelocityOffset {
-                    velocity: CompiledValue::compile(&m.velocity, luts, params, Vec3::ZERO),
+                    velocity: CompiledValue::compile(&m.velocity, luts, params, Vector3::ZERO),
                     local: m.space == SimulationSpace::Local,
                 },
                 ModifierDesc::Noise(m) => Op::Noise {
@@ -124,7 +124,7 @@ impl CompiledOps {
                     }
                 }
                 ModifierDesc::ColorOverLifetime(m) => Op::Color {
-                    color: CompiledColor::compile(&m.color, luts, params, Vec4::ONE),
+                    color: CompiledColor::compile(&m.color, luts, params, Vector4::ONE),
                 },
                 ModifierDesc::SizeOverLifetime(m) => Op::Size {
                     size: CompiledValue::compile(&m.size, luts, params, 1.0),
@@ -133,7 +133,7 @@ impl CompiledOps {
                     rotation: CompiledValue::compile(&m.rotation, luts, params, 0.0),
                 },
                 ModifierDesc::TextureSheetAnimation(m) => Op::TextureSheet {
-                    grid: m.grid.max(UVec2::ONE),
+                    grid: m.grid.max(Vector2Int::ONE),
                     frame: CompiledValue::compile(&m.frame, luts, params, 0.0),
                     cycles: m.cycles.max(1),
                 },

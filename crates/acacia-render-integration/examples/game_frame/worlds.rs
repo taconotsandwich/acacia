@@ -3,10 +3,11 @@
 //! uploads instances the way a running game does, except in the world at rest,
 //! whose frames cost what the engine does for objects nothing touches.
 
+use acacia_core::engine::ToScript;
 use std::f32::consts::FRAC_PI_3;
 
 use acacia_app::{App, Time};
-use acacia_core::{Asset, AssetId, Color, Entity, Rect};
+use acacia_core::{Asset, AssetId, Color, Entity, Rect, Vector2};
 use acacia_ecs::{Phase, Transform2D, Transform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::DirectionalLight3D;
@@ -56,7 +57,7 @@ pub fn empty_3d(app: &mut App) {
     place_3d(
         app,
         sun,
-        Transform3D::identity().with_local_rotation(Quat::from_rotation_x(0.6)),
+        Transform3D::identity().with_local_rotation(Quat::from_rotation_x(0.6).to_script()),
     );
 }
 
@@ -69,7 +70,11 @@ pub fn sprites(app: &mut App, gpu: &GpuDevice) {
             let entity = app.world.spawn();
             app.world
                 .add_component(entity, SpriteRenderer::new(sprites[look].clone()));
-            place_2d(app, entity, Transform2D::identity().with_local_position(cell * spacing));
+            place_2d(
+                app,
+                entity,
+                Transform2D::identity().with_local_position((cell * spacing).to_script()),
+            );
             entity
         })
         .collect();
@@ -81,7 +86,7 @@ pub fn sprites(app: &mut App, gpu: &GpuDevice) {
 pub fn meshes(app: &mut App) {
     let entities = meshes_at_rest(app);
     turn(app, entities, |transform: &mut Transform3D, angle| {
-        transform.set_local_rotation(Quat::from_axis_angle(Vec3::ONE.normalize(), angle));
+        transform.set_local_rotation(Quat::from_axis_angle(Vec3::ONE.normalize(), angle).to_script());
     });
 }
 
@@ -107,7 +112,11 @@ pub fn meshes_at_rest(app: &mut App) -> Vec<Entity> {
             app.world
                 .add_component(entity, MeshRenderer::default().with_material(materials[look]));
             let position = (cell * 2.0).extend(50.0);
-            place_3d(app, entity, Transform3D::identity().with_local_position(position));
+            place_3d(
+                app,
+                entity,
+                Transform3D::identity().with_local_position(position.to_script()),
+            );
             entity
         })
         .collect()
@@ -197,7 +206,7 @@ fn sprite(app: &mut App, gpu: &GpuDevice, look: u32) -> Sprite {
     }));
     acacia_render2d::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(SPRITE as f32)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(SPRITE as f32)),
         Vec2::splat(0.5),
         DEFAULT_PIXELS_PER_UNIT,
     )

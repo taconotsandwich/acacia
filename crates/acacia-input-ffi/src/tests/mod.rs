@@ -1,3 +1,4 @@
+use acacia_core::{Quaternion, Vector2, Vector3};
 use acacia_ecs::world::World;
 use acacia_input::{
     ActionId, ActionPhase, ControlPathInterner, Input, InputDeviceId, InputValue, QueuedInputEvent, RawInputEvent,

@@ -1,5 +1,6 @@
 use super::*;
 use crate::AudioListener;
+use acacia_core::engine::ToScript;
 use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
 use glam::Quat;
 
@@ -178,9 +179,9 @@ fn paths_cover_only_the_selected_listeners() {
         ..Default::default()
     };
     let mut listeners = ListenerSet::default();
-    listeners.set(0, Some(at(KITCHEN))).unwrap();
-    listeners.set(1, Some(at(KITCHEN))).unwrap();
-    listeners.set(2, Some(at(HALL))).unwrap();
+    listeners.set(0, Some(at(KITCHEN.to_script()))).unwrap();
+    listeners.set(1, Some(at(KITCHEN.to_script()))).unwrap();
+    listeners.set(2, Some(at(HALL.to_script()))).unwrap();
 
     let selection = AudioListenerSelection {
         mask: 0b101,

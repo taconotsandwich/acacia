@@ -78,7 +78,7 @@ fn a_popup_leaves_its_authored_ancestors_transform_when_it_enters_the_layer() {
     )
     .expect("the popup has a layout box");
     assert_eq!(
-        [rect.x, rect.y, rect.width, rect.height],
+        [rect.x(), rect.y(), rect.width(), rect.height()],
         [80.0, 110.0, 60.0, 30.0]
     );
     assert_eq!(hit_test_canvas_at(&world, &state, [90.0, 120.0]), Some(menu));
@@ -155,7 +155,7 @@ fn an_open_popup_takes_no_space_where_it_was_written() {
     let after = node_index(&world, entity, "#after");
 
     assert_eq!(
-        node_layout(&world, entity, after).y,
+        node_layout(&world, entity, after).y(),
         30.0,
         "closed, the popup is a box in its column's flow and its sibling \
          follows it"
@@ -165,7 +165,7 @@ fn an_open_popup_takes_no_space_where_it_was_written() {
     open_menu(&mut world, entity, UIPopupAnchor::Element(anchor));
 
     assert_eq!(
-        node_layout(&world, entity, after).y,
+        node_layout(&world, entity, after).y(),
         0.0,
         "open, it is positioned rather than laid out among its siblings, so \
          the flow closes over the space it held"

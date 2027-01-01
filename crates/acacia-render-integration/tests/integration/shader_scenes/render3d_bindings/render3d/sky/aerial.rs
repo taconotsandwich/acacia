@@ -1,4 +1,5 @@
 //! Opaque atmosphere transport in complete forward and deferred frames.
+use acacia_core::engine::ToGlam;
 use acacia_core::{Entity, MaterialPipelineKind};
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
@@ -90,8 +91,8 @@ fn qualify_material(renderer: &mut SurfaceRenderer, transparent: bool, kind: Mat
                             for entity in meshes {
                                 let mut transform = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
                                 *transform = acacia_ecs::engine::world_transform_3d(
-                                    transform.position().with_z(distance),
-                                    transform.rotation(),
+                                    transform.position().to_glam().with_z(distance),
+                                    transform.rotation().to_glam(),
                                     Vec3::splat(distance * 0.5),
                                 );
                             }

@@ -1,6 +1,7 @@
 //! 2D navmesh, agent and obstacle overlays, drawn in the XY plane at `z = 0`.
 
-use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Entity, Vector2};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, WorldTransform2D};
 use acacia_navigation::debug::{
@@ -79,7 +80,7 @@ pub fn nav_debug_draw_2d(
             let preferred = avoidance
                 .simulation
                 .preferred_velocity(entity)
-                .unwrap_or_else(|| agent.desired_velocity());
+                .map_or_else(|| agent.desired_velocity(), ToScript::to_script);
             push_agent_debug(
                 NavDebugPlane::Xy,
                 flags,
@@ -96,7 +97,7 @@ pub fn nav_debug_draw_2d(
         for (_, obstacle, transform) in obstacles.iter() {
             if obstacle.carve {
                 push_obstacle_carve(
-                    transform.position(),
+                    transform.position().to_glam(),
                     &obstacle.shape,
                     DEFAULT_OBSTACLE_AGENT_RADIUS,
                     &mut buffer.lines,
@@ -119,7 +120,7 @@ fn push_obstacle_carve(center: Vec2, shape: &ObstacleShape2D, agent_radius: f32,
     let origin = center.extend(0.0);
     match *shape {
         ObstacleShape2D::Box { half_extents } => {
-            let half = half_extents.max(Vec2::ZERO) + Vec2::splat(agent_radius);
+            let half = half_extents.max(Vector2::ZERO).to_glam() + Vec2::splat(agent_radius);
             push_box_outline_in_plane(NavDebugPlane::Xy, origin, half.x, half.y, COLOR_OBSTACLE_CARVE, output);
         }
         ObstacleShape2D::Circle { radius } => push_circle_in_plane(

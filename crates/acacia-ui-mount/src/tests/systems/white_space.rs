@@ -1,5 +1,3 @@
-
-
 #[test]
 fn normal_collapses_runs_and_authored_breaks_onto_one_line() {
     let collapsed = shape_under("normal", "a   b\nc");
@@ -157,11 +155,11 @@ fn nowrap_keeps_inline_blocks_and_replaced_boxes_on_one_line() {
     let a = state.layout_rect(&world, node_index(&world, entity, "#a")).unwrap();
     let b = state.layout_rect(&world, node_index(&world, entity, "#b")).unwrap();
     let c = state.layout_rect(&world, node_index(&world, entity, "#c")).unwrap();
-    assert!((a.y - b.y).abs() < 0.5, "a.y={} b.y={}", a.y, b.y);
-    assert!((b.y - c.y).abs() < 0.5, "b.y={} c.y={}", b.y, c.y);
-    assert!(b.x >= a.x + a.width - 0.5, "b.x={} a.right={}", b.x, a.x + a.width);
-    assert!(c.x >= b.x + b.width - 0.5, "c.x={} b.right={}", c.x, b.x + b.width);
-    assert!(c.x + c.width > 120.0, "cluster should overflow 120px container");
+    assert!((a.y() - b.y()).abs() < 0.5, "a.y={} b.y={}", a.y(), b.y());
+    assert!((b.y() - c.y()).abs() < 0.5, "b.y={} c.y={}", b.y(), c.y());
+    assert!(b.x() >= a.x() + a.width() - 0.5, "b.x={} a.right={}", b.x(), a.x() + a.width());
+    assert!(c.x() >= b.x() + b.width() - 0.5, "c.x={} b.right={}", c.x(), b.x() + b.width());
+    assert!(c.x() + c.width() > 120.0, "cluster should overflow 120px container");
 }
 
 #[test]
@@ -189,20 +187,20 @@ fn nowrap_span_wraps_label_and_box_together_as_one_unit() {
     assert_eq!(label_shape.lines.len(), 1, "label should stay on one line");
     let label_rect = state.layout_rect(&world, label_text).expect("label text rect");
     assert!(
-        label_rect.y >= host.y + 15.0,
+        label_rect.y() >= host.y() + 15.0,
         "nowrap unit should wrap onto the second line: label_rect={label_rect:?}, host={host:?}"
     );
     assert!(
-        (icon.y - label_rect.y).abs() < 6.0,
+        (icon.y() - label_rect.y()).abs() < 6.0,
         "icon (y={}) must stay on the same line as label (y={})",
-        icon.y,
-        label_rect.y
+        icon.y(),
+        label_rect.y()
     );
     assert!(
-        icon.x >= label_rect.x + label_rect.width - 1.0,
+        icon.x() >= label_rect.x() + label_rect.width() - 1.0,
         "icon.x={} should follow label right={}",
-        icon.x,
-        label_rect.x + label_rect.width
+        icon.x(),
+        label_rect.x() + label_rect.width()
     );
 }
 
@@ -222,10 +220,10 @@ fn pre_keeps_boxes_on_same_line_until_authored_newline() {
     let second = state.layout_rect(&world, node_index(&world, entity, "#second")).unwrap();
     let host = state.layout_rect(&world, node_index(&world, entity, "#host")).unwrap();
     assert!(
-        second.y >= first.y + 15.0,
+        second.y() >= first.y() + 15.0,
         "authored newline should place second box on next line: first.y={}, second.y={}",
-        first.y,
-        second.y
+        first.y(),
+        second.y()
     );
     let host_node = node_index(&world, entity, "#host");
     assert!(
@@ -233,13 +231,13 @@ fn pre_keeps_boxes_on_same_line_until_authored_newline() {
         "host establishes IFC"
     );
     assert!(
-        (first.y - host.y).abs() < 6.0,
+        (first.y() - host.y()).abs() < 6.0,
         "first box should stay on line 1 despite overflowing: first.y={}, host.y={}",
-        first.y,
-        host.y
+        first.y(),
+        host.y()
     );
     assert!(
-        first.x + first.width - host.x > 70.0,
+        first.x() + first.width() - host.x() > 70.0,
         "first line should run past the box's start by more than the 70px canvas"
     );
 }
@@ -263,10 +261,10 @@ fn normal_parent_allows_wrap_between_adjacent_nowrap_spans() {
     let a = state.layout_rect(&world, node_index(&world, entity, "#a")).unwrap();
     let b = state.layout_rect(&world, node_index(&world, entity, "#b")).unwrap();
     assert!(
-        b.y >= a.y + 15.0,
+        b.y() >= a.y() + 15.0,
         "normal common ancestor must allow wrapping between nowrap spans: a.y={}, b.y={}",
-        a.y,
-        b.y
+        a.y(),
+        b.y()
     );
 }
 
@@ -290,9 +288,9 @@ fn css_white_space_preserves_whitespace_only_runs_around_block_children() {
         let store = world.resource::<UIDocumentStore>();
         let rect = store.get(entity).unwrap().layout_rect(&world, node).unwrap();
         if preserves_break {
-            assert!(rect.y >= 20.0, "{mode} preserves the preceding blank line");
+            assert!(rect.y() >= 20.0, "{mode} preserves the preceding blank line");
         } else {
-            assert_eq!(rect.y, 0.0, "{mode} collapses the preceding blank line");
+            assert_eq!(rect.y(), 0.0, "{mode} collapses the preceding blank line");
         }
     }
 }
@@ -310,8 +308,8 @@ fn table_parts_drop_whitespace_only_text_whatever_its_white_space() {
         let state = canvas(&world, entity);
         let table = state.layout_rect(&world, node_index(&world, entity, "#table")).unwrap();
         let cell = state.layout_rect(&world, node_index(&world, entity, "#cell")).unwrap();
-        assert_eq!((cell.x, cell.y), (table.x, table.y), "{mode}: the cell starts the table");
-        placements.push((table.width, table.height));
+        assert_eq!((cell.x(), cell.y()), (table.x(), table.y()), "{mode}: the cell starts the table");
+        placements.push((table.width(), table.height()));
     }
     assert_eq!(placements[0], placements[1], "pre lays out the table as normal does");
 }
@@ -328,12 +326,12 @@ fn whitespace_between_block_siblings_lays_out_no_line_under_normal_white_space()
         let state = canvas(&world, entity);
         let rect = |id| state.layout_rect(&world, node_index(&world, entity, id)).unwrap();
         let (outer, first, second) = (rect("#outer"), rect("#first"), rect("#second"));
-        let gap = second.y - (first.y + first.height);
+        let gap = second.y() - (first.y() + first.height());
         if preserved {
             assert!(gap >= 20.0, "{mode}: the kept space lays out a line between the blocks");
         } else {
             assert_eq!(gap, 0.0, "{mode}: no line box between the blocks");
-            assert_eq!(outer.height, first.height + second.height, "{mode}: the space adds no height");
+            assert_eq!(outer.height(), first.height() + second.height(), "{mode}: the space adds no height");
         }
     }
 }

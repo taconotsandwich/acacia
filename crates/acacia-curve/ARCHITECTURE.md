@@ -32,7 +32,7 @@ Package: `acacia-core`. Zone: runtime.
 | `ease::slope` | Each ease's slope: the derivative of its value with respect to progress |
 | `curve` | `Curve<T>`, `CurveKey`, `CurveKeyIter`, `CurveInterpolation`, `CurveExtrapolation`, `CurveBacking`, `MAX_CURVE_KEYS`; segment search, `bake`, serde |
 | `curve::sampling` | `CurveKeySource`, `CurveSegmentHint`, `sample_keys`, `sample_keys_derivative` and `wrap_time`: the one sampler of values and rates, inside the keys and past them |
-| `curve::value` | `CurveValue` and its impls for `f32`, `f64`, the glam vectors, `Quat`, `Color` and `Length`; the `f64` Hermite and Catmull-Rom segments and rates of each `f32` lane |
+| `curve::value` | `CurveValue` and its impls for `f32`, `f64`, `Vector2`, `Vector3`, `Vector4`, `Quaternion`, `Color` and `Length`; the `f64` Hermite and Catmull-Rom segments and rates of each `f32` lane |
 | `curve::value::dynamic` | `CurveValue` for `Value`, read as the typed shape its keys hold |
 | `segment` | `CubicSegment` and its `SegmentPoint` and `SegmentScalar` bounds: value, derivative, de Casteljau split, the time-to-parameter solver and turning points, and `catmull_rom_handle`; private, named through `engine` |
 | `asset` | `FloatCurve` and its saved document: `type`, `schema` and `curve`, the curve's own serde form; private, read through `engine` |
@@ -56,7 +56,7 @@ Package: `acacia-core`. Zone: runtime.
 - `CurveKey<T>`: `in_weight` and `out_weight` set how far its Hermite
   handles reach, a third of the segment when unset.
 - `CurveError`: why a key list, an easing or a wire value is refused.
-- `CubicSegment<T>`: four control points over `f32`, `f64` or glam vectors.
+- `CubicSegment<T>`: four control points over `f32`, `f64` or the script vectors.
 - `FloatCurve`: an immutable asset; `curve()` is all a script reads.
 
 ## Flow

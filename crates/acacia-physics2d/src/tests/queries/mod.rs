@@ -17,8 +17,8 @@ fn trigger_mode_default_is_use_global() {
 fn physics_hit_2d_copy_and_equality() {
     let hit = PhysicsHit2D {
         entity: Entity::new(1, 1),
-        point: Vec2::new(1.0, 2.0),
-        normal: Vec2::Y,
+        point: Vector2::new(1.0, 2.0),
+        normal: Vector2::UNIT_Y,
         distance: 3.5,
     };
     let copied = hit;

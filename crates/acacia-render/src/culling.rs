@@ -1,11 +1,10 @@
 //! Script-facing scene culling parameters and visible entity results.
 
+use acacia_core::{Entity, Matrix4x4};
 use std::collections::HashSet;
 
 use acacia_app::RenderLayerMask;
-use acacia_core::Entity;
 use acacia_ecs::World;
-use glam::Mat4;
 
 use crate::camera_source::CameraSourceKind;
 
@@ -17,8 +16,8 @@ pub type KindCuller = fn(&World, &CullingParams) -> Vec<Entity>;
 /// [`crate::AcaciaRenderPipelineFrame::cull`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct CullingParams {
-    view_matrix: Mat4,
-    projection_matrix: Mat4,
+    view_matrix: Matrix4x4,
+    projection_matrix: Matrix4x4,
     culling_mask: RenderLayerMask,
     kind: Option<CameraSourceKind>,
     camera_entity: Option<Entity>,
@@ -28,7 +27,7 @@ impl CullingParams {
     /// Construct culling parameters for `view_matrix` and `projection_matrix`
     /// with all render layers enabled ([`RenderLayerMask::ALL`]) and all registered camera
     /// kinds included.
-    pub const fn new(view_matrix: Mat4, projection_matrix: Mat4) -> Self {
+    pub const fn new(view_matrix: Matrix4x4, projection_matrix: Matrix4x4) -> Self {
         Self {
             view_matrix,
             projection_matrix,
@@ -60,12 +59,12 @@ impl CullingParams {
     }
 
     /// World-to-view transform matrix used to extract the frustum.
-    pub const fn view_matrix(&self) -> Mat4 {
+    pub const fn view_matrix(&self) -> Matrix4x4 {
         self.view_matrix
     }
 
     /// View-to-clip projection matrix used to extract the frustum.
-    pub const fn projection_matrix(&self) -> Mat4 {
+    pub const fn projection_matrix(&self) -> Matrix4x4 {
         self.projection_matrix
     }
 
@@ -95,8 +94,8 @@ pub struct CullingResults {
     visible_set: HashSet<Entity>,
     visible_indices: HashSet<u32>,
     culling_mask: RenderLayerMask,
-    view_matrix: Mat4,
-    projection_matrix: Mat4,
+    view_matrix: Matrix4x4,
+    projection_matrix: Matrix4x4,
 }
 
 impl PartialEq for CullingResults {
@@ -130,12 +129,12 @@ impl CullingResults {
     }
 
     /// View matrix used when these results were produced.
-    pub const fn view_matrix(&self) -> Mat4 {
+    pub const fn view_matrix(&self) -> Matrix4x4 {
         self.view_matrix
     }
 
     /// Projection matrix used when these results were produced.
-    pub const fn projection_matrix(&self) -> Mat4 {
+    pub const fn projection_matrix(&self) -> Matrix4x4 {
         self.projection_matrix
     }
 }
@@ -156,8 +155,8 @@ pub fn culling_results_from_visible(entities: Vec<Entity>, params: &CullingParam
 pub fn culling_results_from_raw(
     mut entities: Vec<Entity>,
     culling_mask: RenderLayerMask,
-    view_matrix: Mat4,
-    projection_matrix: Mat4,
+    view_matrix: Matrix4x4,
+    projection_matrix: Matrix4x4,
 ) -> CullingResults {
     entities.sort_unstable_by_key(|entity| (entity.index(), entity.generation()));
     entities.dedup();

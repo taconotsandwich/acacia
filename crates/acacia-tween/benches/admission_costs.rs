@@ -1,8 +1,8 @@
 use acacia_benchmark_support::{BenchmarkSamples, Instructions, criterion_case, criterion_parameterized_cases};
+use acacia_core::Vector3;
 use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::{TweenClip, TweenClock, TweenPlugin, TweenSettings, TweenTarget, TweenUpdatePhase};
 use criterion::{BatchSize, Criterion, criterion_main};
-use glam::Vec3;
 use std::hint::black_box;
 
 fn advance(world: &mut World, delta: f64) {
@@ -19,7 +19,7 @@ fn prepared(live: u32, mode: u8, offset: f32) -> World {
         world.add_component(entity, Transform3D::default());
         let clip = TweenClip::to(
             TweenTarget::local_position_3d(entity).unwrap(),
-            Vec3::splat(offset),
+            Vector3::splat(offset),
             1.,
             Default::default(),
         )
@@ -54,8 +54,10 @@ fn suite(c: &mut Criterion<Instructions>) {
     let offset = (samples.workload_seed("sample-3d-minimal").unwrap() % 101) as f32 / 101.;
     let mut group = c.benchmark_group("tween_admission_costs");
     criterion_case!(group, "tween.definition.construct", |b| {
-        let target = TweenTarget::<Vec3>::named("position").unwrap();
-        b.iter(|| black_box(TweenClip::to(target.clone(), Vec3::splat(offset), 1., TweenSettings::default()).unwrap()));
+        let target = TweenTarget::<Vector3>::named("position").unwrap();
+        b.iter(|| {
+            black_box(TweenClip::to(target.clone(), Vector3::splat(offset), 1., TweenSettings::default()).unwrap())
+        });
     });
     criterion_case!(group, "tween.play.reusable-definition", |b| {
         b.iter_batched_ref(
@@ -67,7 +69,7 @@ fn suite(c: &mut Criterion<Instructions>) {
                 world.add_component(entity, Transform3D::default());
                 let clip = TweenClip::to(
                     TweenTarget::local_position_3d(entity).unwrap(),
-                    Vec3::splat(offset),
+                    Vector3::splat(offset),
                     1.,
                     Default::default(),
                 )

@@ -1,3 +1,4 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use hashbrown::HashMap;
 
 use acacia_core::Entity;
@@ -123,9 +124,9 @@ pub fn physics_sync_3d(
                 physics_world.remove_collider(entity);
             }
 
-            let local_position =
-                body_transform.rotation().inverse() * (transform.position() - body_transform.position());
-            physics_world.sync_child_collider(entity, body_entity, collider_shape, Some(local_position));
+            let local_position = body_transform.rotation().inverse().to_glam()
+                * (transform.position() - body_transform.position()).to_glam();
+            physics_world.sync_child_collider(entity, body_entity, collider_shape, Some(local_position.to_script()));
         } else {
             physics_world.sync_bare_collider(entity, transform, collider_shape, &config);
         }

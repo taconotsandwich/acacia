@@ -1,10 +1,10 @@
 use super::outcomes::settled;
 
+use acacia_core::Vector3;
 use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::{
     TweenClip, TweenClock, TweenCycleMode, TweenOutcome, TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
 };
-use glam::Vec3;
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
@@ -30,7 +30,7 @@ fn infinite_completion_finishes_the_current_directional_leg() {
         let handle = acacia_tween::engine::clip_play(
             &TweenClip::to(
                 TweenTarget::local_position_3d(entity).unwrap(),
-                Vec3::X * 10.0,
+                Vector3::UNIT_X * 10.0,
                 1.0,
                 TweenSettings {
                     repeat: acacia_tween::TweenRepeat::forever(cycle_mode),
@@ -62,12 +62,12 @@ fn forced_completion_activates_frozen_children_and_delivers_crossed_markers_once
     let target = TweenTarget::local_position_3d(entity).unwrap();
     let calls = Arc::new(AtomicUsize::new(0));
     let observed = calls.clone();
-    let clip = TweenClip::to(target.clone(), Vec3::X * 10.0, 1.0, Default::default())
+    let clip = TweenClip::to(target.clone(), Vector3::UNIT_X * 10.0, 1.0, Default::default())
         .unwrap()
         .append(
             TweenClip::to(
                 target,
-                Vec3::X * 20.0,
+                Vector3::UNIT_X * 20.0,
                 1.0,
                 TweenSettings {
                     time_scale: 0.0,

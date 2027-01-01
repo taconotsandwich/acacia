@@ -18,7 +18,8 @@ use acacia_asset::{
     ImportExecuteRequest, ImportPrimaryInput, ImportResult, ImportTarget, ImporterActionIdentity,
     ImporterImplementation, ImporterSettings, hash_file,
 };
-use acacia_core::{Asset, AssetId};
+use acacia_core::engine::ToScript;
+use acacia_core::{Asset, AssetId, Quaternion, Vector3};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_import_core::typed_data::ACACIADATA_IMPORTER_ALGORITHM;
 use acacia_loader::{AssetLoader, LoadContext};
@@ -69,9 +70,9 @@ fn clip(skeleton: AssetId, duration: f32, end: Vec3, loop_mode: LoopMode) -> Ani
         .bones
         .push(BoneTrack {
             bone_index: 0,
-            translations: curve(Vec3::ZERO, end, duration),
-            rotations: curve(Quat::IDENTITY, Quat::IDENTITY, duration),
-            scales: curve(Vec3::ONE, Vec3::ONE, duration),
+            translations: curve(Vector3::ZERO, end.to_script(), duration),
+            rotations: curve(Quaternion::IDENTITY, Quaternion::IDENTITY, duration),
+            scales: curve(Vector3::ONE, Vector3::ONE, duration),
         });
     clip
 }
@@ -143,7 +144,7 @@ impl Fixture {
     fn walk_clip(&self) -> AnimationClip3D {
         let mut clip = clip(self.target, 1.0, Vec3::X, LoopMode::Loop);
         *acacia_animation3d::engine::clip_root_motion_mut(&mut clip) = Some(RootMotionTrack {
-            translations: curve(Vec3::ZERO, Vec3::Z, 1.0),
+            translations: curve(Vector3::ZERO, Vector3::UNIT_Z, 1.0),
             rotations: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
         });
         clip

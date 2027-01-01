@@ -1,3 +1,4 @@
+use acacia_core::{Vector2, Vector2Int};
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, copy_exact, out_slice};
 use acacia_render2d::{DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit};
@@ -5,7 +6,6 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::transform2d::world::world_transform_2d;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
 use acacia_tilemap::{Tilemap2D, Tileset2D};
-use glam::{IVec2, Vec2};
 use std::sync::Arc;
 
 use crate::common::{loaded_tileset, with_tilemap};
@@ -38,18 +38,18 @@ impl CellMath {
         })
     }
 
-    fn tile_to_local(&self, tilemap: &Tilemap2D, cell: IVec2) -> Vec2 {
+    fn tile_to_local(&self, tilemap: &Tilemap2D, cell: Vector2Int) -> Vector2 {
         tilemap.tile_to_local(cell, &self.tileset, self.pixels_per_unit)
     }
 
-    fn local_to_tile(&self, tilemap: &Tilemap2D, local: Vec2) -> IVec2 {
+    fn local_to_tile(&self, tilemap: &Tilemap2D, local: Vector2) -> Vector2Int {
         tilemap.local_to_tile(local, &self.tileset, self.pixels_per_unit)
     }
 }
 
 /// The tilemap's world-space frame: its grid origin and its cell math.
 struct MapFrame {
-    origin: Vec2,
+    origin: Vector2,
     math: CellMath,
 }
 
@@ -87,7 +87,7 @@ pub extern "C" fn acacia_tilemap2d_world_to_tile(
                 Ok(frame) => frame,
                 Err(status) => return status,
             };
-            let local = Vec2::new(world_position.x, world_position.y) - frame.origin;
+            let local = Vector2::new(world_position.x, world_position.y) - frame.origin;
             let cell = frame.math.local_to_tile(tilemap, local);
             out_x.write(cell.x);
             out_y.write(cell.y);
@@ -116,7 +116,7 @@ pub extern "C" fn acacia_tilemap2d_tile_to_world(
                 Ok(frame) => frame,
                 Err(status) => return status,
             };
-            let centre = frame.origin + frame.math.tile_to_local(tilemap, IVec2::new(cell_x, cell_y));
+            let centre = frame.origin + frame.math.tile_to_local(tilemap, Vector2Int::new(cell_x, cell_y));
             out_world_position.write(FfiVec2 {
                 x: centre.x,
                 y: centre.y,
@@ -145,7 +145,7 @@ pub extern "C" fn acacia_tilemap2d_local_to_tile(
         if out_y.is_null() {
             return report("out_y", ArgError::Null { len: None });
         }
-        let local = Vec2::new(local_position.x, local_position.y);
+        let local = Vector2::new(local_position.x, local_position.y);
         if !local.is_finite() {
             set_last_error(&format!("local position {local} is not finite"));
             return StatusCode::InvalidArgument;
@@ -179,7 +179,7 @@ pub extern "C" fn acacia_tilemap2d_tile_to_local(
         }
         with_tilemap(entity, |world, _, tilemap| {
             let centre = match CellMath::of(world, tilemap) {
-                Ok(math) => math.tile_to_local(tilemap, IVec2::new(cell_x, cell_y)),
+                Ok(math) => math.tile_to_local(tilemap, Vector2Int::new(cell_x, cell_y)),
                 Err(status) => return status,
             };
             out_local_position.write(FfiVec2 {
@@ -223,7 +223,7 @@ pub unsafe extern "C" fn acacia_tilemap2d_neighbors(
         };
         with_tilemap(entity, |_, _, tilemap| {
             let cells: Vec<[i32; 2]> = tilemap
-                .neighbors(IVec2::new(cell_x, cell_y))
+                .neighbors(Vector2Int::new(cell_x, cell_y))
                 .map(<[i32; 2]>::from)
                 .collect();
             out_count.write(cells.len() as i32);

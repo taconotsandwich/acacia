@@ -1,4 +1,6 @@
 use acacia_app::App;
+#[cfg(not(feature = "server"))]
+use acacia_core::{Vector2, Vector3};
 
 use crate::GizmosPlugin;
 
@@ -10,7 +12,6 @@ fn plugin_collects_and_advances_frames() {
     #[cfg(not(feature = "server"))]
     {
         use acacia_core::Color;
-        use glam::{Vec2, Vec3};
 
         use crate::{GizmoConfig, GizmoRenderFrame, Gizmos2D, Gizmos3D};
 
@@ -18,11 +19,11 @@ fn plugin_collects_and_advances_frames() {
         assert!(app.world.get_resource::<GizmoRenderFrame>().is_some());
         {
             let mut g3 = app.world.get_resource_mut::<Gizmos3D>().expect("Gizmos3D");
-            g3.line(Vec3::ZERO, Vec3::X, Color::RED);
+            g3.line(Vector3::ZERO, Vector3::UNIT_X, Color::RED);
         }
         {
             let mut g2 = app.world.get_resource_mut::<Gizmos2D>().expect("Gizmos2D");
-            g2.line(Vec2::ZERO, Vec2::Y, Color::GREEN);
+            g2.line(Vector2::ZERO, Vector2::UNIT_Y, Color::GREEN);
         }
         app.schedule.run_once(&mut app.world);
 
@@ -42,7 +43,6 @@ fn plugin_collects_3d_renderer_components() {
     use acacia_core::Color;
     use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
     use acacia_ecs::{Phase, Resource};
-    use glam::Vec3;
 
     use crate::{GizmoRenderFrame, GizmoRenderer3D, RetainedGizmo3D};
 
@@ -57,13 +57,13 @@ fn plugin_collects_3d_renderer_components() {
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
 
     let mut gizmo = RetainedGizmo3D::new();
-    gizmo.line(Vec3::ZERO, Vec3::X, Color::YELLOW);
+    gizmo.line(Vector3::ZERO, Vector3::UNIT_X, Color::YELLOW);
     let entity = app.world.spawn();
     app.world.add_component(entity, Transform3D::identity());
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(2.0, 0.0, 0.0))
+            .with_local_position(Vector3::new(2.0, 0.0, 0.0))
             .to_world(),
     );
     app.world.add_component(
@@ -97,7 +97,6 @@ fn plugin_install_is_idempotent() {
     {
         use acacia_core::Color;
         use acacia_ecs::{Phase, Resource};
-        use glam::Vec3;
 
         use crate::{GizmoRenderFrame, Gizmos3D};
 
@@ -109,7 +108,7 @@ fn plugin_install_is_idempotent() {
         app.world
             .get_resource_mut::<Gizmos3D>()
             .expect("Gizmos3D")
-            .line(Vec3::ZERO, Vec3::X, Color::WHITE);
+            .line(Vector3::ZERO, Vector3::UNIT_X, Color::WHITE);
         app.add_exclusive_system(Phase::Render, |world| {
             let count = world
                 .get_resource::<GizmoRenderFrame>()
@@ -135,7 +134,6 @@ fn development_and_editor_builds_draw_gizmos() {
 fn a_release_configuration_draws_nothing() {
     use acacia_core::Color;
     use acacia_ecs::{Phase, Resource};
-    use glam::{Vec2, Vec3};
 
     use crate::{GizmoConfig, GizmoRenderFrame, Gizmos2D, Gizmos3D};
 
@@ -155,13 +153,13 @@ fn a_release_configuration_draws_nothing() {
     );
     {
         let mut g3 = app.world.get_resource_mut::<Gizmos3D>().expect("Gizmos3D");
-        g3.line(Vec3::ZERO, Vec3::X, Color::RED);
-        g3.with_duration(5.0).wire_sphere(Vec3::ZERO, 1.0, Color::WHITE);
+        g3.line(Vector3::ZERO, Vector3::UNIT_X, Color::RED);
+        g3.with_duration(5.0).wire_sphere(Vector3::ZERO, 1.0, Color::WHITE);
         assert!(g3.recorder.is_empty(), "a release build records no 3D call");
     }
     {
         let mut g2 = app.world.get_resource_mut::<Gizmos2D>().expect("Gizmos2D");
-        g2.circle(Vec2::ZERO, 2.0, Color::GREEN);
+        g2.circle(Vector2::ZERO, 2.0, Color::GREEN);
         assert!(g2.recorder.is_empty(), "a release build records no 2D call");
     }
     #[cfg(feature = "dimension-3d")]
@@ -173,7 +171,7 @@ fn a_release_configuration_draws_nothing() {
         app.world.register_component::<Transform3D>("Transform3D");
         app.world.register_component::<WorldTransform3D>("WorldTransform3D");
         let mut gizmo = RetainedGizmo3D::new();
-        gizmo.line(Vec3::ZERO, Vec3::X, Color::YELLOW);
+        gizmo.line(Vector3::ZERO, Vector3::UNIT_X, Color::YELLOW);
         let entity = app.world.spawn();
         app.world.add_component(entity, Transform3D::identity());
         app.world.add_component(entity, Transform3D::identity().to_world());
@@ -204,7 +202,6 @@ fn a_release_configuration_draws_nothing() {
 fn a_release_configuration_collects_nothing_the_resources_hold() {
     use acacia_core::Color;
     use acacia_ecs::{Phase, Resource};
-    use glam::Vec3;
 
     use crate::{GizmoRenderFrame, Gizmos3D};
 
@@ -216,7 +213,7 @@ fn a_release_configuration_collects_nothing_the_resources_hold() {
     // plugin keeps them, and collection still leaves the frame empty.
     let mut app = App::new();
     let mut early = Gizmos3D::new();
-    early.line(Vec3::ZERO, Vec3::X, Color::RED);
+    early.line(Vector3::ZERO, Vector3::UNIT_X, Color::RED);
     app.add_resource(early);
     crate::plugin::install(&mut app, false);
     app.add_resource(Observed::default());

@@ -3,7 +3,7 @@
 //! on the plane adds an element there; a dragged point commits where it lands, as
 //! one edit, and Escape or a document that moved on drops the drag.
 
-use acacia_core::{Entity, Rect, WindowId};
+use acacia_core::{Entity, WindowId};
 
 use crate::session::GraphEditing;
 use crate::snapshot::GraphSnapshot;
@@ -191,12 +191,12 @@ impl Plane {
                     .preview
                     .filter(|_| held == Some(point.index))
                     .unwrap_or(point.normalized);
-                let rect = Rect {
-                    x: x * width - POINT_RADIUS,
-                    y: (1.0 - y) * height - POINT_RADIUS,
-                    width: POINT_RADIUS * 2.0,
-                    height: POINT_RADIUS * 2.0,
-                };
+                let rect = acacia_core::engine::rect(
+                    x * width - POINT_RADIUS,
+                    (1.0 - y) * height - POINT_RADIUS,
+                    POINT_RADIUS * 2.0,
+                    POINT_RADIUS * 2.0,
+                );
                 super::geometry::row_rect(UICollectionRow::new(point.index.to_string()).text("label", label), rect)
             })
             .collect()

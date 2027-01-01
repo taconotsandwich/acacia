@@ -21,4 +21,8 @@ public readonly record struct NodePose2D
 
     /// <summary>Identity world-space 2D pose.</summary>
     public static NodePose2D Identity => new(Vector2.Zero, 0f, Vector2.One);
+
+    /// <summary>The matrix of this pose: it scales first, then rotates, then moves.</summary>
+    public Matrix3x2 ToMatrix() =>
+        Matrix3x2.CreateScale(Scale) * Matrix3x2.CreateRotation(Rotation) * Matrix3x2.CreateTranslation(Position);
 }

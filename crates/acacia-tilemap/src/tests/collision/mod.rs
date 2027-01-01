@@ -1,7 +1,8 @@
 use super::test_support::*;
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, RectInt};
+use acacia_core::engine::ToGlam;
+use acacia_core::{AssetId, RectInt, Vector2Int};
 use acacia_ecs::World;
 use acacia_loader::Handle;
 use glam::{IVec2, UVec2, Vec2};
@@ -91,7 +92,7 @@ fn custom_shape_vertices_follow_cell_transforms() {
     };
     let expected = [Vec2::new(0.16, 0.0), Vec2::new(0.16, 0.16), Vec2::new(0.0, 0.08)];
     for (actual, expected) in vertices.iter().zip(expected) {
-        assert!((*actual - expected).abs().max_element() < 1e-5);
+        assert!((actual.to_glam() - expected).abs().max_element() < 1e-5);
     }
 }
 
@@ -116,7 +117,7 @@ fn colliders_sit_at_the_cells_of_shifted_bounds() {
     let mut world = setup_world();
     // tile_size 16 at default ppu 100: 0.16 world units per cell.
     let (tileset, _) = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
-    let bounds = RectInt::new(IVec2::new(-3, 2), IVec2::ONE);
+    let bounds = RectInt::new(Vector2Int::new(-3, 2), Vector2Int::ONE);
     let e = spawn_tilemap_in(&mut world, tilemap_in(bounds, vec![TileCell2D::new(0)], tileset));
     world.add_component(e, make_static_body());
 
@@ -125,7 +126,11 @@ fn colliders_sit_at_the_cells_of_shifted_bounds() {
     let kids = collider_children(&world, e);
     assert_eq!(kids.len(), 1);
     let pos = world.get_component::<Transform2D>(kids[0]).unwrap().local_position();
-    assert_vec2_eq(pos, Vec2::new(-2.5 * 0.16, 2.5 * 0.16), "centre of cell (-3, 2)");
+    assert_vec2_eq(
+        pos.to_glam(),
+        Vec2::new(-2.5 * 0.16, 2.5 * 0.16),
+        "centre of cell (-3, 2)",
+    );
 }
 
 #[test]
@@ -133,7 +138,7 @@ fn iso_colliders_sit_at_the_cells_of_shifted_bounds() {
     let mut world = setup_world();
     // tile_size (16, 8) at default ppu 100 → tile_world_size (0.16, 0.08).
     let (tileset, _) = loaded_tileset(UVec2::new(16, 8), vec![def_full()]);
-    let bounds = RectInt::new(IVec2::new(1, 0), IVec2::ONE);
+    let bounds = RectInt::new(Vector2Int::new(1, 0), Vector2Int::ONE);
     let tilemap = tilemap_in(bounds, vec![TileCell2D::new(0)], tileset).with_projection(TilemapProjection::Isometric);
     let e = spawn_tilemap_in(&mut world, tilemap);
     world.add_component(e, make_static_body());
@@ -143,7 +148,7 @@ fn iso_colliders_sit_at_the_cells_of_shifted_bounds() {
     let kids = collider_children(&world, e);
     assert_eq!(kids.len(), 1);
     let pos = world.get_component::<Transform2D>(kids[0]).unwrap().local_position();
-    assert_vec2_eq(pos, Vec2::new(0.08, -0.04), "iso centre of cell (1, 0)");
+    assert_vec2_eq(pos.to_glam(), Vec2::new(0.08, -0.04), "iso centre of cell (1, 0)");
 }
 
 #[test]
@@ -159,15 +164,15 @@ fn iso_full_cell_emits_diamond_polygon_at_cell_centre() {
     let kids = collider_children(&world, e);
     assert_eq!(kids.len(), 1, "one Full cell → one polygon child");
     let pos = world.get_component::<Transform2D>(kids[0]).unwrap().local_position();
-    assert_vec2_eq(pos, Vec2::ZERO, "cell (0,0) centre is the iso origin");
+    assert_vec2_eq(pos.to_glam(), Vec2::ZERO, "cell (0,0) centre is the iso origin");
     match world.get_component::<Collider2D>(kids[0]).unwrap().shape() {
         ColliderShape2D::Polygon { vertices } => {
             assert_eq!(vertices.len(), 4);
             // The cell diamond, CCW: top, left, bottom, right.
-            assert_vec2_eq(vertices[0], Vec2::new(0.0, 0.04), "top corner");
-            assert_vec2_eq(vertices[1], Vec2::new(-0.08, 0.0), "left corner");
-            assert_vec2_eq(vertices[2], Vec2::new(0.0, -0.04), "bottom corner");
-            assert_vec2_eq(vertices[3], Vec2::new(0.08, 0.0), "right corner");
+            assert_vec2_eq(vertices[0].to_glam(), Vec2::new(0.0, 0.04), "top corner");
+            assert_vec2_eq(vertices[1].to_glam(), Vec2::new(-0.08, 0.0), "left corner");
+            assert_vec2_eq(vertices[2].to_glam(), Vec2::new(0.0, -0.04), "bottom corner");
+            assert_vec2_eq(vertices[3].to_glam(), Vec2::new(0.08, 0.0), "right corner");
         }
         other => panic!("expected Polygon for iso Full cell, got {other:?}"),
     };
@@ -186,15 +191,15 @@ fn iso_merged_block_emits_single_parallelogram() {
     assert_eq!(kids.len(), 1, "2x2 all-solid block must merge to one polygon");
     let pos = world.get_component::<Transform2D>(kids[0]).unwrap().local_position();
     // Centroid = iso image of the grid-rect centre (0.5, 0.5).
-    assert_vec2_eq(pos, Vec2::new(0.0, -0.04), "merged block centroid");
+    assert_vec2_eq(pos.to_glam(), Vec2::new(0.0, -0.04), "merged block centroid");
     match world.get_component::<Collider2D>(kids[0]).unwrap().shape() {
         ColliderShape2D::Polygon { vertices } => {
             assert_eq!(vertices.len(), 4);
             // A 2x2 grid block maps to a double-size diamond.
-            assert_vec2_eq(vertices[0], Vec2::new(0.0, 0.08), "grid-min corner");
-            assert_vec2_eq(vertices[1], Vec2::new(-0.16, 0.0), "grid +y corner");
-            assert_vec2_eq(vertices[2], Vec2::new(0.0, -0.08), "grid-max corner");
-            assert_vec2_eq(vertices[3], Vec2::new(0.16, 0.0), "grid +x corner");
+            assert_vec2_eq(vertices[0].to_glam(), Vec2::new(0.0, 0.08), "grid-min corner");
+            assert_vec2_eq(vertices[1].to_glam(), Vec2::new(-0.16, 0.0), "grid +y corner");
+            assert_vec2_eq(vertices[2].to_glam(), Vec2::new(0.0, -0.08), "grid-max corner");
+            assert_vec2_eq(vertices[3].to_glam(), Vec2::new(0.16, 0.0), "grid +x corner");
         }
         other => panic!("expected Polygon for merged iso block, got {other:?}"),
     };
@@ -220,7 +225,7 @@ fn iso_shape_child_sits_at_diamond_bbox_min() {
     assert_eq!(kids.len(), 1);
     let pos = world.get_component::<Transform2D>(kids[0]).unwrap().local_position();
     // Cell (0,1) centre = iso (-0.08, -0.04); bbox min = centre - tws/2.
-    assert_vec2_eq(pos, Vec2::new(-0.16, -0.08), "diamond bbox min corner");
+    assert_vec2_eq(pos.to_glam(), Vec2::new(-0.16, -0.08), "diamond bbox min corner");
 }
 
 #[test]
@@ -365,7 +370,7 @@ fn regenerates_when_tiles_change() {
     // Make the top-right cell empty (no collision id 1).
     {
         let mut tilemap = world.get_component_mut::<Tilemap2D>(e).unwrap();
-        tilemap.set_tile(IVec2::new(1, 0), TileCell2D::new(1)).unwrap();
+        tilemap.set_tile(Vector2Int::new(1, 0), TileCell2D::new(1)).unwrap();
     }
 
     generate_tilemap_2d_colliders_system(&mut world);
@@ -462,7 +467,9 @@ fn clears_generated_colliders_when_tilemap_becomes_empty() {
 
     {
         let mut tilemap = world.get_component_mut::<Tilemap2D>(e).unwrap();
-        tilemap.resize_bounds(RectInt::new(IVec2::ZERO, IVec2::ZERO)).unwrap();
+        tilemap
+            .resize_bounds(RectInt::new(Vector2Int::ZERO, Vector2Int::ZERO))
+            .unwrap();
     }
 
     generate_tilemap_2d_colliders_system(&mut world);

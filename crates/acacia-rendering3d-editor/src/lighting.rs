@@ -4,6 +4,7 @@
 //! its world and the authoring node each entity came from.
 
 use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::World;
 use acacia_light3d::{LightingBakeProfile, LightmapData, ProbeVolume, ProbeVolumeData, ReflectionProbe};
 use acacia_loader::AssetServer;
@@ -89,8 +90,11 @@ pub(crate) fn lighting_status(view: &dyn WorldView, profile: &LightingBakeProfil
     let Some(transform) = world.get_component::<acacia_ecs::WorldTransform3D>(entity) else {
         return String::new();
     };
-    let matrix =
-        glam::Affine3A::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position());
+    let matrix = glam::Affine3A::from_scale_rotation_translation(
+        transform.scale().to_glam(),
+        transform.rotation().to_glam(),
+        transform.position().to_glam(),
+    );
     let mode = match renderer.global_illumination() {
         GlobalIllumination::Lightmap => "Lightmap",
         _ => "Probe volumes",

@@ -1,5 +1,6 @@
 use crate::overlays::overlay_get_camera_2d;
-use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
+use acacia_core::{Entity, Vector2};
 use acacia_ecs::{Transform2D, World};
 use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_render2d::{Camera2D, Render2DSettings, ScreenSize};
@@ -31,13 +32,13 @@ fn camera2d_context(
                 .get_component::<Transform2D>(entity)
                 .map(|transform| transform.local_position())
         })
-        .unwrap_or(Vec2::ZERO);
+        .unwrap_or(Vector2::ZERO);
     let screen = world
         .get_resource::<ScreenSize>()
         .map(|screen| *screen)
         .unwrap_or_default();
     let settings = Render2DSettings::from_world(world);
-    Ok((camera, position, screen, settings))
+    Ok((camera, position.to_glam(), screen, settings))
 }
 
 pub(super) fn camera2d_screen_to_world(world: &World, entity: Entity, point: FfiVec2) -> Result<FfiVec2, StatusCode> {

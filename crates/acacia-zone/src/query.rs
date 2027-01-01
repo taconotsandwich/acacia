@@ -1,3 +1,9 @@
+#[cfg(feature = "dimension-2d")]
+use acacia_core::Vector2;
+#[cfg(feature = "dimension-3d")]
+use acacia_core::Vector3;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_core::engine::ToScript;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use std::sync::Arc;
 
@@ -628,8 +634,8 @@ impl PartialEq for ZoneQuery2D<'_> {
 
 #[cfg(feature = "dimension-2d")]
 impl ZoneQuery2D<'_> {
-    pub fn point(&self) -> Vec2 {
-        self.point
+    pub fn point(&self) -> Vector2 {
+        self.point.to_script()
     }
 
     pub fn layers(&self) -> ZoneLayerMask {
@@ -732,8 +738,8 @@ impl PartialEq for ZoneQuery3D<'_> {
 
 #[cfg(feature = "dimension-3d")]
 impl ZoneQuery3D<'_> {
-    pub fn point(&self) -> Vec3 {
-        self.point
+    pub fn point(&self) -> Vector3 {
+        self.point.to_script()
     }
 
     pub fn layers(&self) -> ZoneLayerMask {

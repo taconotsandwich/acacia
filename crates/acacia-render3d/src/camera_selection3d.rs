@@ -1,4 +1,5 @@
-use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Entity, Matrix4x4};
 use acacia_ecs::{Active, Resource, World, WorldTransform3D};
 use acacia_render::camera::{CameraRenderType, CurrentRenderCamera, CurrentRenderCameraOutput, CurrentRenderView};
 
@@ -116,7 +117,7 @@ pub fn render_camera_3d(world: &World) -> Option<(Entity, Camera3D, WorldTransfo
         if let Some(face) = world.get_resource::<CaptureCamera3D>() {
             let view = world.get_resource::<CurrentRenderView>()?;
             let current = current?;
-            let expected = face.camera.projection_matrix() * face.camera.view_matrix(&face.transform);
+            let expected = (face.camera.view_matrix(&face.transform) * face.camera.projection_matrix()).to_glam();
             let face_target =
                 acacia_render::render_texture_asset::resolve_camera_target(world, face.camera.target_texture())
                     .handle_bits();
@@ -160,7 +161,7 @@ pub fn render_camera_3d(world: &World) -> Option<(Entity, Camera3D, WorldTransfo
 pub fn active_camera_frustum(world: &World) -> Option<acacia_core::Frustum> {
     if let Some(view) = world.get_resource::<CurrentRenderView>() {
         return (view.space == acacia_render::RenderViewSpace::World3D)
-            .then(|| acacia_core::Frustum::from_view_proj(view.unjittered_view_projection));
+            .then(|| acacia_core::Frustum::from_view_proj(view.unjittered_view_projection.to_script()));
     }
     render_camera_3d(world).map(|(_, camera, transform)| camera.frustum(&transform))
 }
@@ -169,13 +170,13 @@ pub fn active_camera_frustum(world: &World) -> Option<acacia_core::Frustum> {
 pub fn render_camera_3d_frustum(world: &World) -> (acacia_core::Frustum, glam::Mat4) {
     render_camera_3d(world)
         .map(|(_, camera, transform)| {
-            let view_proj = camera.projection_matrix() * camera.view_matrix(&transform);
+            let view_proj = (camera.view_matrix(&transform) * camera.projection_matrix()).to_glam();
             (camera.frustum(&transform), view_proj)
         })
         .unwrap_or_else(|| {
             (
-                acacia_core::Frustum::from_view_proj(glam::Mat4::IDENTITY),
-                glam::Mat4::IDENTITY,
+                acacia_core::Frustum::from_view_proj(Matrix4x4::IDENTITY),
+                Matrix4x4::IDENTITY.to_glam(),
             )
         })
 }

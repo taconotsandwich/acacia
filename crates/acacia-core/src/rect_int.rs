@@ -1,6 +1,7 @@
 use core::fmt;
-use glam::IVec2;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+use crate::Vector2Int;
 
 /// A rectangle of integer cells: `position` is its min cell and `size` its
 /// cell count on each axis, so the max corner is exclusive.
@@ -10,15 +11,15 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 /// an empty rectangle that holds no cell.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct RectInt {
-    position: IVec2,
-    size: IVec2,
+    position: Vector2Int,
+    size: Vector2Int,
 }
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RectIntRepr {
-    position: IVec2,
-    size: IVec2,
+    position: Vector2Int,
+    size: Vector2Int,
 }
 
 impl Serialize for RectInt {
@@ -47,7 +48,7 @@ impl RectInt {
     ///
     /// When a size component is negative or `position + size` overflows
     /// `i32`; [`Self::try_new`] reports the same cases as `None`.
-    pub fn new(position: IVec2, size: IVec2) -> Self {
+    pub fn new(position: Vector2Int, size: Vector2Int) -> Self {
         Self::try_new(position, size).unwrap_or_else(|| {
             panic!(
                 "RectInt({}, {}, {}, {}) is not representable",
@@ -58,7 +59,7 @@ impl RectInt {
 
     /// Rectangle from its min cell and size, or `None` when a size
     /// component is negative or `position + size` overflows `i32`.
-    pub fn try_new(position: IVec2, size: IVec2) -> Option<Self> {
+    pub fn try_new(position: Vector2Int, size: Vector2Int) -> Option<Self> {
         if size.x < 0 || size.y < 0 {
             return None;
         }
@@ -67,30 +68,45 @@ impl RectInt {
         Some(Self { position, size })
     }
 
-    /// Rectangle from its min cell and exclusive max corner, or `None` when
-    /// `max` lies below `min` on an axis or the size overflows `i32`.
-    pub fn from_min_max(min: IVec2, max: IVec2) -> Option<Self> {
-        let size = IVec2::new(max.x.checked_sub(min.x)?, max.y.checked_sub(min.y)?);
+    /// Rectangle from its min cell and exclusive max corner.
+    ///
+    /// # Panics
+    ///
+    /// When `max` lies below `min` on an axis or the size overflows `i32`;
+    /// [`Self::try_from_min_max`] reports the same cases as `None`.
+    pub fn from_min_max(min: Vector2Int, max: Vector2Int) -> Self {
+        Self::try_from_min_max(min, max).unwrap_or_else(|| {
+            panic!(
+                "RectInt from ({}, {}) to ({}, {}) is not representable",
+                min.x, min.y, max.x, max.y
+            )
+        })
+    }
+
+    /// Rectangle from its min cell and exclusive max corner, or `None` when `max`
+    /// lies below `min` on an axis or the size overflows `i32`.
+    pub fn try_from_min_max(min: Vector2Int, max: Vector2Int) -> Option<Self> {
+        let size = Vector2Int::new(max.x.checked_sub(min.x)?, max.y.checked_sub(min.y)?);
         Self::try_new(min, size)
     }
 
     /// The min cell, the same as [`Self::min`].
-    pub fn position(self) -> IVec2 {
+    pub fn position(self) -> Vector2Int {
         self.position
     }
 
     /// The cell count on each axis.
-    pub fn size(self) -> IVec2 {
+    pub fn size(self) -> Vector2Int {
         self.size
     }
 
     /// The min cell, the same as [`Self::position`].
-    pub fn min(self) -> IVec2 {
+    pub fn min(self) -> Vector2Int {
         self.position
     }
 
     /// The exclusive max corner, `position + size`.
-    pub fn max(self) -> IVec2 {
+    pub fn max(self) -> Vector2Int {
         self.position + self.size
     }
 
@@ -106,13 +122,14 @@ impl RectInt {
     }
 
     /// Returns `true` when `cell` lies within `[min, max)`.
-    pub fn contains(self, cell: IVec2) -> bool {
-        cell.cmpge(self.min()).all() && cell.cmplt(self.max()).all()
+    pub fn contains(self, cell: Vector2Int) -> bool {
+        let (min, max) = (self.min(), self.max());
+        (min.x..max.x).contains(&cell.x) && (min.y..max.y).contains(&cell.y)
     }
 
     /// Row-major index of `cell` among this rectangle's cells (x fastest),
     /// or `None` when the rectangle does not hold it.
-    pub fn index_of(self, cell: IVec2) -> Option<usize> {
+    pub fn index_of(self, cell: Vector2Int) -> Option<usize> {
         if !self.contains(cell) {
             return None;
         }
@@ -122,12 +139,12 @@ impl RectInt {
 
     /// The smallest rectangle holding this one and `cell`, or `None` when it
     /// is not representable. An empty rectangle grows to the single cell.
-    pub fn encapsulate(self, cell: IVec2) -> Option<Self> {
-        let end = IVec2::new(cell.x.checked_add(1)?, cell.y.checked_add(1)?);
+    pub fn encapsulate(self, cell: Vector2Int) -> Option<Self> {
+        let end = Vector2Int::new(cell.x.checked_add(1)?, cell.y.checked_add(1)?);
         if self.is_empty() {
-            return Self::from_min_max(cell, end);
+            return Self::try_from_min_max(cell, end);
         }
-        Self::from_min_max(self.min().min(cell), self.max().max(end))
+        Self::try_from_min_max(self.min().min(cell), self.max().max(end))
     }
 
     /// The cells both rectangles hold, or the empty rectangle at the origin
@@ -135,7 +152,7 @@ impl RectInt {
     pub fn intersect(self, other: Self) -> Self {
         let min = self.min().max(other.min());
         let max = self.max().min(other.max());
-        if min.cmpge(max).any() {
+        if min.x >= max.x || min.y >= max.y {
             return Self::default();
         }
         Self {
@@ -146,9 +163,9 @@ impl RectInt {
 
     /// Every cell in row-major order, x fastest: the order of
     /// [`Self::index_of`].
-    pub fn cells(self) -> impl Iterator<Item = IVec2> {
+    pub fn cells(self) -> impl Iterator<Item = Vector2Int> {
         let (min, max) = (self.min(), self.max());
-        (min.y..max.y).flat_map(move |y| (min.x..max.x).map(move |x| IVec2::new(x, y)))
+        (min.y..max.y).flat_map(move |y| (min.x..max.x).map(move |x| Vector2Int::new(x, y)))
     }
 }
 

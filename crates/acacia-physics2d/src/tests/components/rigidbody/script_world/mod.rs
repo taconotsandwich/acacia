@@ -1,9 +1,8 @@
 use std::sync::Arc;
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_physics_core::RigidbodyError;
 use acacia_script_host::test_harness::ScriptHarness;
-use glam::Vec2;
 
 use crate::components::{Rigidbody2D, WorldId2D};
 use crate::resources::{ForceBuffer2D, ForceEntry2D, PhysicsWorlds2D};
@@ -15,7 +14,8 @@ mod declared;
 /// Give `harness` physics worlds whose backends keep hand-built bodies, with
 /// `built` built in world 0, and the force buffer.
 fn add_physics(harness: &mut ScriptHarness, built: &[(Entity, Body)]) {
-    let mut worlds = PhysicsWorlds2D::from_backend_factory(Arc::new(|_| Box::new(TestBackend::default())), Vec2::ZERO);
+    let mut worlds =
+        PhysicsWorlds2D::from_backend_factory(Arc::new(|_| Box::new(TestBackend::default())), Vector2::ZERO);
     worlds
         .get_or_default(WorldId2D(0))
         .backend_as_any_mut()
@@ -57,9 +57,9 @@ fn velocities_reach_a_built_body_and_are_kept_for_an_unbuilt_one_in_its_world() 
     let (mut harness, built, pending) = built_and_pending(Body::default());
 
     let read = harness.ctx(pending, |ctx| {
-        Rigidbody2D::set_linear_velocity(ctx, pending, Vec2::X).unwrap();
+        Rigidbody2D::set_linear_velocity(ctx, pending, Vector2::UNIT_X).unwrap();
         Rigidbody2D::set_angular_velocity(ctx, pending, 2.0).unwrap();
-        Rigidbody2D::set_linear_velocity(ctx, built, Vec2::Y).unwrap();
+        Rigidbody2D::set_linear_velocity(ctx, built, Vector2::UNIT_Y).unwrap();
         Rigidbody2D::set_angular_velocity(ctx, built, -2.0).unwrap();
         (
             [
@@ -73,11 +73,11 @@ fn velocities_reach_a_built_body_and_are_kept_for_an_unbuilt_one_in_its_world() 
         )
     });
 
-    assert_eq!(read, ([Ok(Vec2::X), Ok(Vec2::Y)], [Ok(2.0), Ok(-2.0)]));
+    assert_eq!(read, ([Ok(Vector2::UNIT_X), Ok(Vector2::UNIT_Y)], [Ok(2.0), Ok(-2.0)]));
     assert_eq!(
         body_in(&mut harness, WorldId2D(0), built),
         Some(Body {
-            linear_velocity: Vec2::Y,
+            linear_velocity: Vector2::UNIT_Y,
             angular_velocity: -2.0,
             asleep: false,
         })
@@ -89,7 +89,7 @@ fn velocities_reach_a_built_body_and_are_kept_for_an_unbuilt_one_in_its_world() 
                 .and_then(|physics| physics.linear_velocity(pending))
         })
     });
-    assert_eq!(pending_world, Some(Vec2::X));
+    assert_eq!(pending_world, Some(Vector2::UNIT_X));
 }
 
 #[test]
@@ -103,21 +103,21 @@ fn an_unbuilt_body_reads_zero_velocity_until_one_is_set() {
         )
     });
 
-    assert_eq!(read, (Ok(Vec2::ZERO), Ok(0.0)));
+    assert_eq!(read, (Ok(Vector2::ZERO), Ok(0.0)));
 }
 
 #[test]
 fn forces_queue_in_order_for_the_next_step() {
     let (mut harness, built, pending) = built_and_pending(Body::default());
-    let point = Vec2::new(1.0, 2.0);
+    let point = Vector2::new(1.0, 2.0);
 
     let queued = harness.ctx(built, |ctx| {
-        Rigidbody2D::add_force(ctx, built, Vec2::X).unwrap();
-        Rigidbody2D::add_impulse(ctx, built, Vec2::Y).unwrap();
+        Rigidbody2D::add_force(ctx, built, Vector2::UNIT_X).unwrap();
+        Rigidbody2D::add_impulse(ctx, built, Vector2::UNIT_Y).unwrap();
         Rigidbody2D::add_torque(ctx, built, 3.0).unwrap();
         Rigidbody2D::add_torque_impulse(ctx, pending, -3.0).unwrap();
-        Rigidbody2D::add_force_at_position(ctx, pending, -Vec2::X, point).unwrap();
-        Rigidbody2D::add_impulse_at_position(ctx, pending, -Vec2::Y, point).unwrap();
+        Rigidbody2D::add_force_at_position(ctx, pending, -Vector2::UNIT_X, point).unwrap();
+        Rigidbody2D::add_impulse_at_position(ctx, pending, -Vector2::UNIT_Y, point).unwrap();
         ctx.resource_mut::<ForceBuffer2D>()
             .expect("the harness has a force buffer")
             .drain()
@@ -128,11 +128,11 @@ fn forces_queue_in_order_for_the_next_step() {
         [
             ForceEntry2D::Force {
                 entity: built,
-                force: Vec2::X
+                force: Vector2::UNIT_X
             },
             ForceEntry2D::Impulse {
                 entity: built,
-                impulse: Vec2::Y
+                impulse: Vector2::UNIT_Y
             },
             ForceEntry2D::Torque {
                 entity: built,
@@ -144,12 +144,12 @@ fn forces_queue_in_order_for_the_next_step() {
             },
             ForceEntry2D::ForceAtPoint {
                 entity: pending,
-                force: -Vec2::X,
+                force: -Vector2::UNIT_X,
                 point
             },
             ForceEntry2D::ImpulseAtPoint {
                 entity: pending,
-                impulse: -Vec2::Y,
+                impulse: -Vector2::UNIT_Y,
                 point
             },
         ]
@@ -186,7 +186,7 @@ fn a_node_without_a_rigidbody_is_refused_and_nothing_is_written() {
         [bare, dead].map(|node| {
             [
                 Rigidbody2D::linear_velocity(ctx, node).err(),
-                Rigidbody2D::set_linear_velocity(ctx, node, Vec2::X).err(),
+                Rigidbody2D::set_linear_velocity(ctx, node, Vector2::UNIT_X).err(),
                 Rigidbody2D::add_torque(ctx, node, 1.0).err(),
                 Rigidbody2D::wake_up(ctx, node).err(),
             ]
@@ -201,7 +201,7 @@ fn a_node_without_a_rigidbody_is_refused_and_nothing_is_written() {
 #[test]
 fn a_value_that_is_not_finite_is_refused_before_it_is_written() {
     let (mut harness, built, _) = built_and_pending(Body::default());
-    let nan = Vec2::new(f32::NAN, 0.0);
+    let nan = Vector2::new(f32::NAN, 0.0);
 
     let refused = harness.ctx(built, |ctx| {
         [
@@ -209,7 +209,7 @@ fn a_value_that_is_not_finite_is_refused_before_it_is_written() {
             Rigidbody2D::set_angular_velocity(ctx, built, f32::INFINITY),
             Rigidbody2D::add_force(ctx, built, nan),
             Rigidbody2D::add_torque(ctx, built, f32::NAN),
-            Rigidbody2D::add_impulse_at_position(ctx, built, Vec2::X, nan),
+            Rigidbody2D::add_impulse_at_position(ctx, built, Vector2::UNIT_X, nan),
         ]
     });
 
@@ -235,8 +235,8 @@ fn an_app_without_physics_refuses_body_calls() {
     let refused = harness.ctx(node, |ctx| {
         [
             Rigidbody2D::linear_velocity(ctx, node).err(),
-            Rigidbody2D::set_linear_velocity(ctx, node, Vec2::X).err(),
-            Rigidbody2D::add_force(ctx, node, Vec2::X).err(),
+            Rigidbody2D::set_linear_velocity(ctx, node, Vector2::UNIT_X).err(),
+            Rigidbody2D::add_force(ctx, node, Vector2::UNIT_X).err(),
             Rigidbody2D::wake_up(ctx, node).err(),
         ]
     });

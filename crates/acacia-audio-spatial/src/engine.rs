@@ -6,6 +6,7 @@ use crate::spatial::cone::AudioCone;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::engine::Validate;
 use acacia_binary::Value;
+use acacia_core::engine::{ToGlam, ToScript};
 use glam::Vec3;
 
 use crate::AudioAmbisonicOptions;
@@ -29,7 +30,7 @@ pub fn surface_material_definition(material: &AudioSurfaceMaterial) -> &AudioSur
 /// The same options with a unit rotation, or the reason the rotation has none.
 pub fn normalized_ambisonic_options(options: AudioAmbisonicOptions) -> Result<AudioAmbisonicOptions, AudioError> {
     Ok(AudioAmbisonicOptions {
-        rotation: acacia_audio_core::channels::ambisonics::normalize_rotation(options.rotation)?,
+        rotation: acacia_audio_core::channels::ambisonics::normalize_rotation(options.rotation.to_glam())?.to_script(),
         ..options
     })
 }
@@ -68,7 +69,7 @@ pub fn attenuation_gain(model: &AudioAttenuationMode, distance: f32, min_distanc
 }
 
 pub fn cone_gain(cone: AudioCone, toward_listener: Vec3) -> f32 {
-    let forward = cone.forward.normalize_or_zero();
+    let forward = cone.forward.to_glam().normalize_or_zero();
     let direction = toward_listener.normalize_or_zero();
     if !forward.is_finite() || !direction.is_finite() || forward == Vec3::ZERO || direction == Vec3::ZERO {
         return 1.0;

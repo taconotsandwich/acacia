@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -193,12 +194,17 @@ fn upload_shape(
             uploaded.normal_handle = normal;
         }
         let matrix = Mat4::from_scale_rotation_translation(
-            transform.scale().extend(1.0),
+            transform.scale().to_glam().extend(1.0),
             Quat::from_rotation_z(transform.rotation()),
-            transform.position().extend(0.0),
+            transform.position().to_glam().extend(0.0),
         );
         let mut uniform = matrix.to_cols_array().to_vec();
-        uniform.extend([terrain.color.r, terrain.color.g, terrain.color.b, terrain.color.a]);
+        uniform.extend([
+            terrain.color.r(),
+            terrain.color.g(),
+            terrain.color.b(),
+            terrain.color.a(),
+        ]);
         uniform.extend([
             terrain.fill_pixels_per_unit,
             u8::from(terrain.world_space_uv) as f32,

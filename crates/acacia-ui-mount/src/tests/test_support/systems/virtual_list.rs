@@ -71,8 +71,8 @@ pub fn fixed_virtual_list_bounds_projection_recycles_and_keeps_absolute_indices(
         assert_eq!(state.read_text(&world, position), Ok(Some("100".into())));
         let row = state.collection_item_handle(&world, list_id, &key(100), "row").unwrap();
         let rect = state.layout_rect(&world, state.resolve(&world, row).unwrap()).unwrap();
-        assert_eq!(rect.height, 20.0);
-        assert_eq!(rect.y, 0.0);
+        assert_eq!(rect.height(), 20.0);
+        assert_eq!(rect.y(), 0.0);
     }
 }
 
@@ -107,7 +107,7 @@ pub fn variable_virtual_list_corrects_estimates_without_moving_the_visible_recor
     let rect = state
         .layout_rect(&world, state.resolve(&world, handle).unwrap())
         .unwrap();
-    assert_eq!(rect.y, -within);
-    assert_eq!(rect.height, 40.0);
+    assert_eq!(rect.y(), -within);
+    assert_eq!(rect.height(), 40.0);
     assert!(state.collections.projection(0).unwrap().mounted.len() <= 8);
 }

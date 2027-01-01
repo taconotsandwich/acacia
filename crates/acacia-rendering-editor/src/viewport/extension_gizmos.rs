@@ -1,4 +1,5 @@
-use acacia_core::{Color, NodePose3D};
+use acacia_core::engine::{ToScript, script_slice};
+use acacia_core::{Color, NodePose3D, Quaternion, Vector3};
 use acacia_editor_protocol::viewport::{GizmoMarkerShape as ProtocolGizmoMarkerShape, GizmoShape};
 use acacia_editor_theme::viewport::{SCRIPT_GIZMO_POINT_SIZE_PX, rgba_f32};
 use acacia_gizmos::{GizmoDepthMode, GizmoGroup, GizmoMarkerShape, Gizmos3D};
@@ -31,7 +32,7 @@ impl ViewportRenderer {
         let scale = self.scale_factor as f32;
         let axes_colors = self.palette().axes().map(|token| {
             let [r, g, b, a] = rgba_f32(token);
-            Color::new(r, g, b, a)
+            acacia_core::engine::color(r, g, b, a)
         });
         let Self {
             app, extension_gizmos, ..
@@ -44,12 +45,12 @@ impl ViewportRenderer {
         for shape in extension_gizmos.iter() {
             match shape {
                 &GizmoShape::Line { from, to, color } => {
-                    scoped.line(Vec3::from_array(from), Vec3::from_array(to), color_of(color));
+                    scoped.line(Vector3::from_array(from), Vector3::from_array(to), color_of(color));
                 }
                 &GizmoShape::WireCube { center, size, color } => {
                     scoped.wire_box(
-                        NodePose3D::new(Vec3::from_array(center), Quat::IDENTITY, Vec3::ONE),
-                        Vec3::from_array(size),
+                        NodePose3D::new(Vector3::from_array(center), Quaternion::IDENTITY, Vector3::ONE),
+                        Vector3::from_array(size),
                         color_of(color),
                     );
                 }
@@ -60,8 +61,12 @@ impl ViewportRenderer {
                     color,
                 } => {
                     scoped.wire_box(
-                        NodePose3D::new(Vec3::from_array(center), normalize_quat(rotation), Vec3::ONE),
-                        Vec3::from_array(size),
+                        NodePose3D::new(
+                            Vector3::from_array(center),
+                            normalize_quat(rotation).to_script(),
+                            Vector3::ONE,
+                        ),
+                        Vector3::from_array(size),
                         color_of(color),
                     );
                 }
@@ -72,16 +77,20 @@ impl ViewportRenderer {
                     color,
                 } => {
                     scoped.box_filled(
-                        NodePose3D::new(Vec3::from_array(center), normalize_quat(rotation), Vec3::ONE),
-                        Vec3::from_array(size),
+                        NodePose3D::new(
+                            Vector3::from_array(center),
+                            normalize_quat(rotation).to_script(),
+                            Vector3::ONE,
+                        ),
+                        Vector3::from_array(size),
                         color_of(color),
                     );
                 }
                 &GizmoShape::WireSphere { center, radius, color } => {
-                    scoped.wire_sphere(Vec3::from_array(center), radius, color_of(color));
+                    scoped.wire_sphere(Vector3::from_array(center), radius, color_of(color));
                 }
                 &GizmoShape::Sphere { center, radius, color } => {
-                    scoped.sphere_filled(Vec3::from_array(center), radius, color_of(color));
+                    scoped.sphere_filled(Vector3::from_array(center), radius, color_of(color));
                 }
                 &GizmoShape::WireDisc {
                     center,
@@ -90,8 +99,8 @@ impl ViewportRenderer {
                     color,
                 } => {
                     scoped.circle(
-                        Vec3::from_array(center),
-                        Vec3::from_array(normal),
+                        Vector3::from_array(center),
+                        Vector3::from_array(normal),
                         radius,
                         color_of(color),
                     );
@@ -112,11 +121,11 @@ impl ViewportRenderer {
                         Vec3::new(-half.x, half.y, 0.0),
                     ]
                     .map(|corner| center + rotation * corner);
-                    scoped.polyline(&corners, true, color_of(color));
+                    scoped.polyline(script_slice(&corners), true, color_of(color));
                 }
                 &GizmoShape::Point { position, color } => {
                     scoped.marker(
-                        Vec3::from_array(position),
+                        Vector3::from_array(position),
                         SCRIPT_GIZMO_POINT_SIZE_PX * scale,
                         GizmoMarkerShape::Square,
                         color_of(color),
@@ -128,7 +137,12 @@ impl ViewportRenderer {
                     head_size,
                     color,
                 } => {
-                    scoped.arrow(Vec3::from_array(from), Vec3::from_array(to), head_size, color_of(color));
+                    scoped.arrow(
+                        Vector3::from_array(from),
+                        Vector3::from_array(to),
+                        head_size,
+                        color_of(color),
+                    );
                 }
                 &GizmoShape::Arc {
                     center,
@@ -139,9 +153,9 @@ impl ViewportRenderer {
                     color,
                 } => {
                     scoped.arc(
-                        Vec3::from_array(center),
-                        Vec3::from_array(normal),
-                        Vec3::from_array(from_dir),
+                        Vector3::from_array(center),
+                        Vector3::from_array(normal),
+                        Vector3::from_array(from_dir),
                         radius,
                         angle,
                         color_of(color),
@@ -156,7 +170,11 @@ impl ViewportRenderer {
                 } => {
                     let half_cyl = (height * 0.5 - radius).max(0.0);
                     scoped.capsule(
-                        NodePose3D::new(Vec3::from_array(center), normalize_quat(rotation), Vec3::ONE),
+                        NodePose3D::new(
+                            Vector3::from_array(center),
+                            normalize_quat(rotation).to_script(),
+                            Vector3::ONE,
+                        ),
                         radius,
                         half_cyl,
                         color_of(color),
@@ -170,7 +188,11 @@ impl ViewportRenderer {
                     color,
                 } => {
                     scoped.cylinder(
-                        NodePose3D::new(Vec3::from_array(center), normalize_quat(rotation), Vec3::ONE),
+                        NodePose3D::new(
+                            Vector3::from_array(center),
+                            normalize_quat(rotation).to_script(),
+                            Vector3::ONE,
+                        ),
                         radius,
                         height * 0.5,
                         color_of(color),
@@ -185,8 +207,8 @@ impl ViewportRenderer {
                 } => {
                     let angle_rad = 2.0 * (radius / height.max(1e-6)).atan();
                     scoped.cone(
-                        Vec3::from_array(tip),
-                        Vec3::from_array(direction),
+                        Vector3::from_array(tip),
+                        Vector3::from_array(direction),
                         height,
                         angle_rad,
                         color_of(color),
@@ -194,10 +216,10 @@ impl ViewportRenderer {
                 }
                 GizmoShape::Polyline { points, closed, color } => {
                     let world_points: Vec<Vec3> = points.iter().copied().map(Vec3::from_array).collect();
-                    scoped.polyline(&world_points, *closed, color_of(*color));
+                    scoped.polyline(script_slice(&world_points), *closed, color_of(*color));
                 }
                 &GizmoShape::Cross { center, length, color } => {
-                    scoped.cross(Vec3::from_array(center), length, color_of(color));
+                    scoped.cross(Vector3::from_array(center), length, color_of(color));
                 }
                 &GizmoShape::Axes {
                     origin,
@@ -208,7 +230,12 @@ impl ViewportRenderer {
                     let rotation = normalize_quat(rotation);
                     let head = (length * 0.18).max(0.05);
                     for (axis, color) in [Vec3::X, Vec3::Y, Vec3::Z].into_iter().zip(axes_colors) {
-                        scoped.arrow(origin, origin + rotation * (axis * length), head, color);
+                        scoped.arrow(
+                            origin.to_script(),
+                            (origin + rotation * (axis * length)).to_script(),
+                            head,
+                            color,
+                        );
                     }
                 }
                 &GizmoShape::Marker {
@@ -218,7 +245,7 @@ impl ViewportRenderer {
                     color,
                 } => {
                     scoped.marker(
-                        Vec3::from_array(position),
+                        Vector3::from_array(position),
                         size_px * scale,
                         marker_shape(shape),
                         color_of(color),
@@ -231,7 +258,7 @@ impl ViewportRenderer {
                     color,
                 } => {
                     scoped.label(
-                        Vec3::from_array(*position),
+                        Vector3::from_array(*position),
                         text.clone(),
                         color_of(*color),
                         size_px.unwrap_or(GIZMO_LABEL_FONT_PX) * scale,
@@ -243,7 +270,7 @@ impl ViewportRenderer {
 }
 
 fn color_of(rgba: [f32; 4]) -> Color {
-    Color::new(rgba[0], rgba[1], rgba[2], rgba[3])
+    acacia_core::engine::color(rgba[0], rgba[1], rgba[2], rgba[3])
 }
 
 fn normalize_quat(rotation: [f32; 4]) -> Quat {

@@ -1,10 +1,10 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, Color, Rect};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{AssetId, Color, Rect, Vector2};
 use acacia_ecs::Component;
 use acacia_loader::Handle;
 use acacia_spline::engine::spline_segment_at;
 use acacia_spline::{Spline2D, SplineData, SplineError, SplinePoint2D, SplineTangentMode};
-use glam::Vec2;
 
 use super::point_style::ShapeSpline;
 use super::{ShapeMeshSettings, ShapePointStyle, ShapeProfile, outline};
@@ -188,12 +188,6 @@ impl Terrain2D {
     }
 
     pub fn set_color(&mut self, color: Color) -> Result<(), TerrainError> {
-        if [color.r, color.g, color.b, color.a]
-            .into_iter()
-            .any(|value| !value.is_finite())
-        {
-            return Err(TerrainError::NonFinite);
-        }
         self.color = color;
         Ok(())
     }
@@ -319,9 +313,11 @@ impl Terrain2D {
         let previous = self.point(index).ok_or(TerrainError::PointIndex)?;
         if point.mode == SplineTangentMode::Continuous {
             if point.out_tangent != previous.out_tangent && point.in_tangent == previous.in_tangent {
-                point.in_tangent = -point.out_tangent.normalize_or_zero() * point.in_tangent.length();
+                point.in_tangent =
+                    (-point.out_tangent.to_glam().normalize_or_zero() * point.in_tangent.length()).to_script();
             } else if point.in_tangent != previous.in_tangent && point.out_tangent == previous.out_tangent {
-                point.out_tangent = -point.in_tangent.normalize_or_zero() * point.out_tangent.length();
+                point.out_tangent =
+                    (-point.in_tangent.to_glam().normalize_or_zero() * point.out_tangent.length()).to_script();
             }
         }
         self.edit_points(|points, styles| {
@@ -358,7 +354,7 @@ impl Terrain2D {
 
     /// Fills `results` with the outline the terrain draws, flattened at its spline
     /// detail.
-    pub fn get_outline(&self, results: &mut Vec<Vec2>) {
+    pub fn get_outline(&self, results: &mut Vec<Vector2>) {
         outline::compute(&self.shape.spline, self.spline_detail, results);
     }
 
@@ -367,7 +363,7 @@ impl Terrain2D {
     /// `detail` taken within 1..=64. A closed outline runs counterclockwise from the
     /// first point without repeating it; a closed spline needs three points and an open
     /// one two, or the outline is empty.
-    pub fn compute_outline(spline: &Spline2D, detail: u32, results: &mut Vec<Vec2>) {
+    pub fn compute_outline(spline: &Spline2D, detail: u32, results: &mut Vec<Vector2>) {
         outline::compute(spline, detail, results);
     }
 
@@ -405,11 +401,7 @@ impl Terrain2D {
         if !self.fill_pixels_per_unit.is_finite() || self.fill_pixels_per_unit <= 0.0 {
             return Err(TerrainError::FillPixelsPerUnit);
         }
-        if !self.collider_offset.is_finite()
-            || [self.color.r, self.color.g, self.color.b, self.color.a]
-                .into_iter()
-                .any(|value| !value.is_finite())
-        {
+        if !self.collider_offset.is_finite() {
             return Err(TerrainError::NonFinite);
         }
         self.shape.validate()

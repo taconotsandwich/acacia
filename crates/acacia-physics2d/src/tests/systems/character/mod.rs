@@ -17,8 +17,8 @@ fn shape_to_query_capsule() {
 #[test]
 fn shape_to_query_box() {
     let shape = CharacterShape2D::Box {
-        half_extents: Vec2::ONE,
+        half_extents: Vector2::ONE,
     };
     let query = shape_to_query(&shape);
-    assert!(matches!(query, crate::components::ColliderShape2D::Box { half_extents } if half_extents == Vec2::ONE));
+    assert!(matches!(query, crate::components::ColliderShape2D::Box { half_extents } if half_extents == Vector2::ONE));
 }

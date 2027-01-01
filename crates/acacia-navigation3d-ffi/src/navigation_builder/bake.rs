@@ -1,4 +1,5 @@
-use acacia_core::Aabb3D;
+use acacia_core::Vector3;
+use acacia_core::engine::ToGlam;
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
 use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::settings::NavigationSettings;
@@ -8,7 +9,6 @@ use acacia_navigation3d::bake::{NavMeshBakeSettings3D, TiledBakeOutput, rebake_r
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::{FfiVec3, StatusCode};
-use glam::Vec3;
 
 use crate::bake_tiled::{FfiNavMeshBakeSettings3D, insert_bake_tiled_output_for_builder};
 
@@ -82,8 +82,8 @@ pub extern "C" fn acacia_nav3d_builder_rebake_region(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let agent_type_id = NavAgentTypeId(agent_type_id);
-        let min = Vec3::new(dirty_min.x, dirty_min.y, dirty_min.z);
-        let max = Vec3::new(dirty_max.x, dirty_max.y, dirty_max.z);
+        let min = Vector3::new(dirty_min.x, dirty_min.y, dirty_min.z);
+        let max = Vector3::new(dirty_max.x, dirty_max.y, dirty_max.z);
         if !(min.is_finite() && max.is_finite()) || min.x > max.x || min.y > max.y || min.z > max.z {
             set_last_error("rebake_region requires a finite dirty AABB with min <= max");
             return StatusCode::InvalidArgument;
@@ -106,7 +106,13 @@ pub extern "C" fn acacia_nav3d_builder_rebake_region(
             return StatusCode::InvalidArgument;
         };
         let bake_settings: NavMeshBakeSettings3D = settings.into();
-        let updated = match rebake_region(&builder, &agent, &bake_settings, &existing, Aabb3D::new(min, max)) {
+        let updated = match rebake_region(
+            &builder,
+            &agent,
+            &bake_settings,
+            &existing,
+            acacia_core::engine::aabb3d(min.to_glam(), max.to_glam()),
+        ) {
             Ok(mesh) => mesh,
             Err(err) => {
                 set_last_error(&format!("rebake_region failed: {err}"));

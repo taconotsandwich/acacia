@@ -1,5 +1,5 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Vector2};
 use acacia_loader::Handle;
 use acacia_node::NodeComponentRegistry;
 use acacia_render::AcaciaRenderer;
@@ -51,11 +51,11 @@ fn styled_ui_canvas_produces_overlay_draw_entries() {
             .with_target_window(acacia_window::PRIMARY_WINDOW_ID)
             .with_sort_layer(SortLayer::new(1))
             .with_sort_order(SortOrder::new(0))
-            .with_reference_resolution([960.0, 540.0])
+            .with_reference_resolution(Vector2::new(960.0, 540.0))
             .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)
             .with_pixels_per_unit(100.0)
-            .with_world_size([1.0, 1.0])
+            .with_world_size(Vector2::new(1.0, 1.0))
             .with_depth_test(true)
             .with_face_camera(false),
     );

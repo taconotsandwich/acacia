@@ -3,6 +3,7 @@
 //! disconnected islands) and exercises `NavMeshQuery3D::find_path`,
 //! `is_reachable`, and `sample_position` against them.
 
+use acacia_core::engine::ToScript;
 use std::sync::Arc;
 
 use acacia_navigation::agent_type::NavAgentTypeId;
@@ -206,8 +207,14 @@ fn find_path_on_flat_grid_returns_smoothed_waypoints() {
     assert!(!path.waypoints().is_empty(), "expected non-empty path");
     let first = path.waypoints().first().unwrap();
     let last = path.waypoints().last().unwrap();
-    assert!(first.distance(start) < 0.5, "first waypoint not near start: {first:?}");
-    assert!(last.distance(goal) < 0.5, "last waypoint not near goal: {last:?}");
+    assert!(
+        first.distance(start.to_script()) < 0.5,
+        "first waypoint not near start: {first:?}"
+    );
+    assert!(
+        last.distance(goal.to_script()) < 0.5,
+        "last waypoint not near goal: {last:?}"
+    );
     for wp in path.waypoints() {
         assert!(wp.y.abs() < 1e-4, "waypoint not on plane: {wp:?}");
     }

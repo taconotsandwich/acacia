@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::sync::Arc;
 
 use acacia_core::Entity;
@@ -98,7 +99,7 @@ pub(super) fn prepare_field(
     };
     Ok(Some(CloudField {
         physical: GpuClouds::for_scene(world, &clouds, atmosphere.as_ref(), 1.0),
-        wind: clouds.wind,
+        wind: clouds.wind.to_glam(),
         key: CloudKey {
             params,
             weather: handle,

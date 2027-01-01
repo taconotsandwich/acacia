@@ -6,10 +6,9 @@
 //! `tilemap3d` domain FFI contract: the export table names every
 //! `#[unsafe(no_mangle)]` item under `src`.
 
+use acacia_core::{AssetId, BoundsInt, Vector3, Vector3Int};
 use std::path::Path;
 
-use acacia_core::AssetId;
-use acacia_core::BoundsInt;
 use acacia_ecs::World;
 use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_ffi_abi::Out;
@@ -34,7 +33,6 @@ use acacia_tilemap3d_ffi::{
     acacia_tilemap3d_set_cell_size, acacia_tilemap3d_set_receive_shadows, acacia_tilemap3d_set_shadow_casting_mode,
     acacia_tilemap3d_set_tile,
 };
-use glam::{IVec3, Vec3};
 
 use acacia_scripting_ffi::test_support::Slot;
 
@@ -93,7 +91,7 @@ fn loaded_tileset_of(tiles: Vec<TileDef3D>) -> Handle<Tileset3D> {
     handle
 }
 
-fn spawn_tilemap(tileset: Handle<Tileset3D>, tiles: &[(IVec3, TileCell3D)]) -> FfiEntity {
+fn spawn_tilemap(tileset: Handle<Tileset3D>, tiles: &[(Vector3Int, TileCell3D)]) -> FfiEntity {
     let entity = acacia_entity_create();
     let mut tilemap = Tilemap3D::new();
     tilemap.set_tileset(tileset);
@@ -119,15 +117,15 @@ fn orientation(index: u8) -> CellOrientation {
     CellOrientation::new(index).expect("an orientation below 24")
 }
 
-fn ffi(v: Vec3) -> FfiVec3 {
+fn ffi(v: Vector3) -> FfiVec3 {
     FfiVec3 { x: v.x, y: v.y, z: v.z }
 }
 
-fn vec3(v: FfiVec3) -> Vec3 {
-    Vec3::new(v.x, v.y, v.z)
+fn vec3(v: FfiVec3) -> Vector3 {
+    Vector3::new(v.x, v.y, v.z)
 }
 
-fn tile_at(entity: FfiEntity, cell: IVec3) -> (i32, u8) {
+fn tile_at(entity: FfiEntity, cell: Vector3Int) -> (i32, u8) {
     let (mut tile, mut turn) = (Slot::new(i32::MIN), Slot::new(u8::MAX));
     assert_eq!(
         acacia_tilemap3d_get_tile(entity, cell.x, cell.y, cell.z, tile.out(), turn.out()),
@@ -140,14 +138,14 @@ fn cell_bounds(entity: FfiEntity) -> BoundsInt {
     let mut out = Slot::new([i32::MIN; 6]);
     assert_eq!(acacia_tilemap3d_get_cell_bounds(entity, out.out()), StatusCode::Ok);
     let [x, y, z, width, height, depth] = out.get();
-    BoundsInt::new(IVec3::new(x, y, z), IVec3::new(width, height, depth))
+    BoundsInt::new(Vector3Int::new(x, y, z), Vector3Int::new(width, height, depth))
 }
 
 fn bounds(position: [i32; 3], size: [i32; 3]) -> BoundsInt {
-    BoundsInt::new(IVec3::from_array(position), IVec3::from_array(size))
+    BoundsInt::new(Vector3Int::from_array(position), Vector3Int::from_array(size))
 }
 
-fn set_tile(entity: FfiEntity, cell: IVec3, tile_id: i32, turn: u8) -> StatusCode {
+fn set_tile(entity: FfiEntity, cell: Vector3Int, tile_id: i32, turn: u8) -> StatusCode {
     acacia_tilemap3d_set_tile(entity, cell.x, cell.y, cell.z, tile_id, turn)
 }
 
@@ -187,7 +185,7 @@ unsafe fn read_used_cells(
 
 /// The used cells, read the way the managed side does: probe the count,
 /// then copy with room for exactly that many.
-fn used_cells(entity: FfiEntity, tile_id: Option<i32>) -> Vec<IVec3> {
+fn used_cells(entity: FfiEntity, tile_id: Option<i32>) -> Vec<Vector3Int> {
     // SAFETY: a zero capacity probes the count, so the null buffer is never
     // written.
     let (status, count) = unsafe { read_used_cells(entity, tile_id, std::ptr::null_mut(), 0) };
@@ -197,7 +195,7 @@ fn used_cells(entity: FfiEntity, tile_id: Option<i32>) -> Vec<IVec3> {
     // SAFETY: `out` holds `count` writable triples.
     let copied = unsafe { read_used_cells(entity, tile_id, out.as_mut_ptr(), count) };
     assert_eq!(copied, (StatusCode::Ok, count));
-    let mut cells: Vec<IVec3> = out.into_iter().map(IVec3::from_array).collect();
+    let mut cells: Vec<Vector3Int> = out.into_iter().map(Vector3Int::from_array).collect();
     cells.sort_by_key(|c| (c.x, c.y, c.z));
     cells
 }
@@ -209,18 +207,18 @@ fn ffi_set_tile_grows_cell_bounds() {
         let entity = spawn_tilemap(loaded_tileset(), &[]);
         assert_eq!(cell_bounds(entity), BoundsInt::default());
 
-        assert_eq!(set_tile(entity, IVec3::new(2, -1, 5), 0, 0), StatusCode::Ok);
+        assert_eq!(set_tile(entity, Vector3Int::new(2, -1, 5), 0, 0), StatusCode::Ok);
         assert_eq!(cell_bounds(entity), bounds([2, -1, 5], [1, 1, 1]));
-        assert_eq!(set_tile(entity, IVec3::new(-1, 1, 0), 1, 0), StatusCode::Ok);
+        assert_eq!(set_tile(entity, Vector3Int::new(-1, 1, 0), 1, 0), StatusCode::Ok);
         assert_eq!(cell_bounds(entity), bounds([-1, -1, 0], [4, 3, 6]));
 
         // Clearing a cell outside the bounds leaves them alone.
-        assert_eq!(set_tile(entity, IVec3::new(40, 0, 0), -1, 0), StatusCode::Ok);
+        assert_eq!(set_tile(entity, Vector3Int::new(40, 0, 0), -1, 0), StatusCode::Ok);
         assert_eq!(cell_bounds(entity), bounds([-1, -1, 0], [4, 3, 6]));
 
         // A tile the bounds cannot grow to hold is refused, not wrapped.
         assert_eq!(
-            set_tile(entity, IVec3::new(i32::MAX, 0, 0), 0, 0),
+            set_tile(entity, Vector3Int::new(i32::MAX, 0, 0), 0, 0),
             StatusCode::InvalidArgument
         );
         assert_eq!(cell_bounds(entity), bounds([-1, -1, 0], [4, 3, 6]));
@@ -233,7 +231,7 @@ fn ffi_set_tile_then_get_tile_returns_tile_and_orientation() {
     let mut world = setup_world();
     enter_world(&mut world, |scope| {
         let entity = spawn_tilemap(loaded_tileset(), &[]);
-        let cell = IVec3::new(3, 0, -2);
+        let cell = Vector3Int::new(3, 0, -2);
         assert_eq!(tile_at(entity, cell), (-1, 0));
 
         assert_eq!(set_tile(entity, cell, 1, 17), StatusCode::Ok);
@@ -249,7 +247,7 @@ fn ffi_set_tile_then_get_tile_returns_tile_and_orientation() {
         // every cell outside the bounds reads empty.
         assert_eq!(set_tile(entity, cell, -1, 9), StatusCode::Ok);
         assert_eq!(tile_at(entity, cell), (-1, 0));
-        assert_eq!(tile_at(entity, IVec3::new(-50, 50, 50)), (-1, 0));
+        assert_eq!(tile_at(entity, Vector3Int::new(-50, 50, 50)), (-1, 0));
     })
     .expect("no world is bound");
 }
@@ -258,7 +256,7 @@ fn ffi_set_tile_then_get_tile_returns_tile_and_orientation() {
 fn ffi_cell_writes_reject_bad_ids_orientations_and_pointers() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
-        let cell = IVec3::ZERO;
+        let cell = Vector3Int::ZERO;
         let entity = spawn_tilemap(loaded_tileset(), &[(cell, TileCell3D::new(1, orientation(2)))]);
 
         assert_eq!(set_tile(entity, cell, 2, 0), StatusCode::InvalidArgument);
@@ -323,7 +321,7 @@ fn ffi_missing_component_and_dead_entity_report_their_status() {
             acacia_tilemap3d_get_tile(bare, 0, 0, 0, tile.out(), turn.out()),
             StatusCode::ComponentNotFound
         );
-        assert_eq!(set_tile(bare, IVec3::ZERO, -1, 0), StatusCode::ComponentNotFound);
+        assert_eq!(set_tile(bare, Vector3Int::ZERO, -1, 0), StatusCode::ComponentNotFound);
         assert_eq!(
             acacia_tilemap3d_set_shadow_casting_mode(bare, 1),
             StatusCode::ComponentNotFound
@@ -349,7 +347,7 @@ fn ffi_set_tile_requires_a_loaded_tileset_only_for_real_ids() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let bare = Handle::<Tileset3D>::new(AssetId::new());
-        let cell = IVec3::new(1, 1, 1);
+        let cell = Vector3Int::new(1, 1, 1);
         let entity = spawn_tilemap(bare, &[(cell, TileCell3D::new(0, CellOrientation::IDENTITY))]);
 
         assert_eq!(set_tile(entity, cell, 0, 0), StatusCode::InvalidArgument);
@@ -372,7 +370,7 @@ fn ffi_box_fill_and_used_cells_cover_the_box() {
         let area = bounds([0, 0, 0], [2, 1, 3]);
         assert_eq!(box_fill(entity, area, 0, 4), StatusCode::Ok);
         assert_eq!(cell_bounds(entity), area);
-        assert_eq!(tile_at(entity, IVec3::new(1, 0, 2)), (0, 4));
+        assert_eq!(tile_at(entity, Vector3Int::new(1, 0, 2)), (0, 4));
 
         let mut count = Slot::new(-1);
         assert_eq!(
@@ -380,7 +378,7 @@ fn ffi_box_fill_and_used_cells_cover_the_box() {
             StatusCode::Ok
         );
         assert_eq!(count.get(), 6);
-        let mut every: Vec<IVec3> = area.cells().collect();
+        let mut every: Vec<Vector3Int> = area.cells().collect();
         every.sort_by_key(|c| (c.x, c.y, c.z));
         assert_eq!(used_cells(entity, None), every);
 
@@ -390,14 +388,17 @@ fn ffi_box_fill_and_used_cells_cover_the_box() {
         let short = unsafe { read_used_cells(entity, None, out.as_mut_ptr(), 1) };
         assert_eq!((short, out), ((StatusCode::Ok, 6), [[i32::MIN; 3]]));
 
-        assert_eq!(set_tile(entity, IVec3::new(0, 0, 1), 1, 0), StatusCode::Ok);
-        assert_eq!(used_cells(entity, Some(1)), vec![IVec3::new(0, 0, 1)]);
+        assert_eq!(set_tile(entity, Vector3Int::new(0, 0, 1), 1, 0), StatusCode::Ok);
+        assert_eq!(used_cells(entity, Some(1)), vec![Vector3Int::new(0, 0, 1)]);
         assert_eq!(used_cells(entity, Some(0)).len(), 5);
         assert!(used_cells(entity, Some(7)).is_empty());
 
         // Filling with -1 clears the box; the bounds stay.
         assert_eq!(box_fill(entity, bounds([0, 0, 0], [2, 1, 2]), -1, 0), StatusCode::Ok);
-        assert_eq!(used_cells(entity, None), vec![IVec3::new(0, 0, 2), IVec3::new(1, 0, 2)]);
+        assert_eq!(
+            used_cells(entity, None),
+            vec![Vector3Int::new(0, 0, 2), Vector3Int::new(1, 0, 2)]
+        );
         assert_eq!(cell_bounds(entity), area);
     })
     .expect("no world is bound");
@@ -408,13 +409,16 @@ fn ffi_clear_resize_and_compress_bounds() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let one = TileCell3D::new(1, CellOrientation::IDENTITY);
-        let entity = spawn_tilemap(loaded_tileset(), &[(IVec3::ZERO, one), (IVec3::new(3, 2, 1), one)]);
+        let entity = spawn_tilemap(
+            loaded_tileset(),
+            &[(Vector3Int::ZERO, one), (Vector3Int::new(3, 2, 1), one)],
+        );
         assert_eq!(cell_bounds(entity), bounds([0, 0, 0], [4, 3, 2]));
 
         assert_eq!(resize_bounds(entity, bounds([1, 1, 1], [4, 4, 4])), StatusCode::Ok);
         assert_eq!(cell_bounds(entity), bounds([1, 1, 1], [4, 4, 4]));
-        assert_eq!(tile_at(entity, IVec3::ZERO), (-1, 0));
-        assert_eq!(tile_at(entity, IVec3::new(3, 2, 1)), (1, 0));
+        assert_eq!(tile_at(entity, Vector3Int::ZERO), (-1, 0));
+        assert_eq!(tile_at(entity, Vector3Int::new(3, 2, 1)), (1, 0));
 
         assert_eq!(acacia_tilemap3d_compress_bounds(entity), StatusCode::Ok);
         assert_eq!(cell_bounds(entity), bounds([3, 2, 1], [1, 1, 1]));
@@ -433,31 +437,31 @@ fn ffi_deferred_edits_read_through_then_flush() {
     let mut world = setup_world();
     enter_world(&mut world, |scope| {
         let one = TileCell3D::new(1, CellOrientation::IDENTITY);
-        let entity = spawn_tilemap(loaded_tileset(), &[(IVec3::ZERO, one)]);
-        let next = IVec3::new(1, 0, 0);
+        let entity = spawn_tilemap(loaded_tileset(), &[(Vector3Int::ZERO, one)]);
+        let next = Vector3Int::new(1, 0, 0);
 
         enter_deferred();
         begin_script_overlay();
 
-        assert_eq!(set_tile(entity, IVec3::ZERO, 0, 5), StatusCode::Ok);
-        assert_eq!(tile_at(entity, IVec3::ZERO), (0, 5));
+        assert_eq!(set_tile(entity, Vector3Int::ZERO, 0, 5), StatusCode::Ok);
+        assert_eq!(tile_at(entity, Vector3Int::ZERO), (0, 5));
         assert_eq!(box_fill(entity, bounds([0, 0, 0], [2, 1, 1]), 1, 0), StatusCode::Ok);
-        assert_eq!(tile_at(entity, IVec3::ZERO), (1, 0));
+        assert_eq!(tile_at(entity, Vector3Int::ZERO), (1, 0));
         assert_eq!(tile_at(entity, next), (1, 0));
         assert_eq!(acacia_tilemap3d_clear_all_cells(entity), StatusCode::Ok);
-        assert_eq!(tile_at(entity, IVec3::ZERO), (-1, 0));
+        assert_eq!(tile_at(entity, Vector3Int::ZERO), (-1, 0));
         assert_eq!(set_tile(entity, next, 0, 3), StatusCode::Ok);
         assert_eq!(tile_at(entity, next), (0, 3));
         assert_eq!(resize_bounds(entity, bounds([1, 0, 0], [1, 1, 1])), StatusCode::Ok);
         assert_eq!(tile_at(entity, next), (0, 3));
-        assert_eq!(tile_at(entity, IVec3::ZERO), (-1, 0));
+        assert_eq!(tile_at(entity, Vector3Int::ZERO), (-1, 0));
         assert_eq!(acacia_tilemap3d_compress_bounds(entity), StatusCode::Ok);
 
-        let size = Vec3::splat(2.0);
+        let size = Vector3::splat(2.0);
         assert_eq!(acacia_tilemap3d_set_cell_size(entity, ffi(size)), StatusCode::Ok);
         assert_eq!(acacia_tilemap3d_set_shadow_casting_mode(entity, 2), StatusCode::Ok);
         assert_eq!(acacia_tilemap3d_set_receive_shadows(entity, 0), StatusCode::Ok);
-        let mut out = Slot::new(ffi(Vec3::NAN));
+        let mut out = Slot::new(ffi(Vector3::splat(f32::NAN)));
         assert_eq!(acacia_tilemap3d_get_cell_size(entity, out.out()), StatusCode::Ok);
         assert_eq!(vec3(out.get()), size);
         let mut mode = Slot::new(u8::MAX);
@@ -476,11 +480,11 @@ fn ffi_deferred_edits_read_through_then_flush() {
         // Bad writes are still refused at call time.
         assert_eq!(set_tile(entity, next, 9, 0), StatusCode::InvalidArgument);
         assert_eq!(
-            set_tile(entity, IVec3::new(i32::MAX, 0, 0), 0, 0),
+            set_tile(entity, Vector3Int::new(i32::MAX, 0, 0), 0, 0),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_tilemap3d_set_cell_size(entity, ffi(Vec3::ZERO)),
+            acacia_tilemap3d_set_cell_size(entity, ffi(Vector3::ZERO)),
             StatusCode::InvalidArgument
         );
         assert_eq!(
@@ -492,8 +496,8 @@ fn ffi_deferred_edits_read_through_then_flush() {
         assert_eq!(cell_bounds(entity), bounds([0, 0, 0], [1, 1, 1]));
         scope.with_mut(|world| {
             live(world, entity, |t| {
-                assert_eq!(t.get_tile(IVec3::ZERO), one);
-                assert_eq!(t.cell_size(), Vec3::ONE);
+                assert_eq!(t.get_tile(Vector3Int::ZERO), one);
+                assert_eq!(t.cell_size(), Vector3::ONE);
                 assert_eq!(t.shadow_casting_mode(), acacia_core::ShadowCastingMode::On);
                 assert!(t.receive_shadows());
             });
@@ -506,7 +510,7 @@ fn ffi_deferred_edits_read_through_then_flush() {
         assert_eq!(tile_at(entity, next), (0, 3));
         scope.with_mut(|world| {
             live(world, entity, |t| {
-                assert_eq!(t.get_tile(IVec3::ZERO), TileCell3D::EMPTY);
+                assert_eq!(t.get_tile(Vector3Int::ZERO), TileCell3D::EMPTY);
                 assert_eq!(t.get_tile(next), TileCell3D::new(0, orientation(3)));
                 assert_eq!(t.cell_bounds(), bounds([1, 0, 0], [1, 1, 1]));
                 assert_eq!(t.used_cell_count(), 1);

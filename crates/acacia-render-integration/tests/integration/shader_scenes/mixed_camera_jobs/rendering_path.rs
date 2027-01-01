@@ -1,10 +1,10 @@
 //! A Camera3D drawing with the rendering path its authored renderer names.
 
+use acacia_core::engine::ToScript;
+use acacia_core::{AlphaMode, AssetId, Quaternion, Vector3};
 use std::f32::consts::{FRAC_PI_4, PI};
 
 use acacia_app::{App, FrameExecution};
-use acacia_core::AlphaMode;
-use acacia_core::AssetId;
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{DirectionalLight3D, PointLight3D};
@@ -274,9 +274,9 @@ fn face_view(app: &mut App, camera3d: acacia_ecs::Entity, distance: f32) {
         cam.set_exposure(exposure);
     }
     *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = acacia_ecs::Transform3D::identity()
-        .with_local_position(FACE + distance * Vec3::Z)
-        .with_local_rotation(Quat::from_rotation_y(PI))
-        .with_local_scale(Vec3::ONE)
+        .with_local_position((FACE + distance * Vec3::Z).to_script())
+        .with_local_rotation(Quat::from_rotation_y(PI).to_script())
+        .with_local_scale(Vector3::ONE)
         .to_world();
 }
 
@@ -320,7 +320,7 @@ fn lamp(app: &mut App) {
     app.world.add_component(
         lamp,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(FACE + 2.0 * Vec3::Z)
+            .with_local_position((FACE + 2.0 * Vec3::Z).to_script())
             .to_world(),
     );
 }
@@ -339,7 +339,7 @@ fn sun(app: &mut App) {
     app.world.add_component(
         sun,
         acacia_ecs::Transform3D::identity()
-            .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4))
+            .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4).to_script())
             .to_world(),
     );
 }
@@ -364,9 +364,9 @@ pub(super) fn shadow_occluder(app: &mut App, position: Vec3, size: f32) -> acaci
     app.world.add_component(
         occluder,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::splat(size))
+            .with_local_position(position.to_script())
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::splat(size))
             .to_world(),
     );
     occluder
@@ -467,9 +467,9 @@ fn spawn_fading_sheet(app: &mut App) {
     app.world.add_component(
         sheet,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(0.0, 0.0, 20.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::new(200.0, 200.0, 1.0))
+            .with_local_position(Vector3::new(0.0, 0.0, 20.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::new(200.0, 200.0, 1.0))
             .to_world(),
     );
 }

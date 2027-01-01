@@ -1,6 +1,7 @@
 use super::*;
 use crate::atmosphere_luts::GpuSkyLight;
 use acacia_core::Color;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_render::{CameraSourceKind, ViewHistoryStore, ViewKey, ViewShape, ViewTarget};
 
 fn frame(index: u64) -> CloudFrame {
@@ -569,7 +570,7 @@ fn gpu_clouds_for_scene_samples_sun_transmittance_at_mid_cloud_altitude() {
     world.add_component(
         light_entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, -sun_dir))
+            .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, -sun_dir).to_script())
             .to_world(),
     );
 
@@ -584,8 +585,8 @@ fn gpu_clouds_for_scene_samples_sun_transmittance_at_mid_cloud_altitude() {
     let expected_transmittance = atmosphere
         .medium()
         .transmittance_to_top(mid_radius, gpu_clouds.lights[0].direction().y);
-    let sun_light = Color::new(1.0, 0.9, 0.8, 1.0).to_linear().truncate();
-    let expected_illuminance = sun_light * 100.0 * expected_transmittance;
+    let sun_light = Color::new(1.0, 0.9, 0.8, 1.0).to_linear().to_glam().truncate();
+    let expected_illuminance = sun_light * 100.0 * expected_transmittance.to_glam();
     assert!(
         gpu_clouds.lights[0]
             .illuminance()

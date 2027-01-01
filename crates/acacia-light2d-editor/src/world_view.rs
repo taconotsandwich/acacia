@@ -12,6 +12,7 @@
 use std::f32::consts::{PI, TAU};
 
 use acacia_app::App;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::{Active, WorldTransform2D};
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_host::world_view::extensions::{
@@ -57,11 +58,16 @@ impl WorldViewExtension for LightShapes2D {
                 return;
             };
             let color = color(entity);
-            wire_disc(center.extend(0.0), Vec3::Z, light.radius(), &mut |from, to| {
-                if let (Some(from), Some(to)) = (projection.screen_point(from), projection.screen_point(to)) {
-                    painter.screen_line(from, to, scale, color);
-                }
-            });
+            wire_disc(
+                center.to_glam().extend(0.0),
+                Vec3::Z,
+                light.radius(),
+                &mut |from, to| {
+                    if let (Some(from), Some(to)) = (projection.screen_point(from), projection.screen_point(to)) {
+                        painter.screen_line(from, to, scale, color);
+                    }
+                },
+            );
         });
 
         world.for_each_instance::<SpotLight2D>(Active, |entity, light| {
@@ -84,7 +90,7 @@ impl WorldViewExtension for LightShapes2D {
             };
 
             if outer >= PI - 1e-4 {
-                wire_disc(origin.extend(0.0), Vec3::Z, radius, &mut |from, to| {
+                wire_disc(origin.to_glam().extend(0.0), Vec3::Z, radius, &mut |from, to| {
                     if let (Some(from), Some(to)) = (projection.screen_point(from), projection.screen_point(to)) {
                         painter.screen_line(from, to, scale, color);
                     }
@@ -93,25 +99,37 @@ impl WorldViewExtension for LightShapes2D {
             }
 
             if outer <= 1e-4 {
-                draw_world(origin, origin + Vec2::from_angle(rotation) * radius);
+                draw_world(origin.to_glam(), origin.to_glam() + Vec2::from_angle(rotation) * radius);
                 return;
             }
 
-            draw_world(origin, origin + Vec2::from_angle(rotation - outer) * radius);
-            draw_world(origin, origin + Vec2::from_angle(rotation + outer) * radius);
+            draw_world(
+                origin.to_glam(),
+                origin.to_glam() + Vec2::from_angle(rotation - outer) * radius,
+            );
+            draw_world(
+                origin.to_glam(),
+                origin.to_glam() + Vec2::from_angle(rotation + outer) * radius,
+            );
             let segments = ((CIRCLE_SEGMENTS as f32 * (2.0 * outer / TAU)).ceil() as usize).max(2);
-            let mut previous = origin + Vec2::from_angle(rotation - outer) * radius;
+            let mut previous = origin.to_glam() + Vec2::from_angle(rotation - outer) * radius;
             for step in 1..=segments {
                 let t = step as f32 / segments as f32;
                 let angle = rotation - outer + 2.0 * outer * t;
-                let next = origin + Vec2::from_angle(angle) * radius;
+                let next = origin.to_glam() + Vec2::from_angle(angle) * radius;
                 draw_world(previous, next);
                 previous = next;
             }
 
             if inner > 1e-4 && inner < outer - 1e-4 {
-                draw_world(origin, origin + Vec2::from_angle(rotation - inner) * radius);
-                draw_world(origin, origin + Vec2::from_angle(rotation + inner) * radius);
+                draw_world(
+                    origin.to_glam(),
+                    origin.to_glam() + Vec2::from_angle(rotation - inner) * radius,
+                );
+                draw_world(
+                    origin.to_glam(),
+                    origin.to_glam() + Vec2::from_angle(rotation + inner) * radius,
+                );
             }
         });
 
@@ -120,8 +138,8 @@ impl WorldViewExtension for LightShapes2D {
                 return;
             };
             let (Some(start), Some(toward)) = (
-                projection.screen_point(origin.extend(0.0)),
-                projection.screen_point((origin + light.direction()).extend(0.0)),
+                projection.screen_point(origin.to_glam().extend(0.0)),
+                projection.screen_point((origin.to_glam() + light.direction().to_glam()).extend(0.0)),
             ) else {
                 return;
             };

@@ -1,4 +1,4 @@
-use acacia_core::{Aabb3D, AssetId, Entity};
+use acacia_core::{Aabb3D, AssetId, Entity, Vector3};
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
 use bytemuck::Zeroable;
@@ -25,7 +25,7 @@ fn batch(first: u32, count: u32) -> StaticInstanceBatch {
         runtime_mesh: None,
         material: MaterialId(AssetId::new()),
         range: InstanceRange { first, count },
-        bounds: Aabb3D::new(Vec3::ZERO, Vec3::ONE),
+        bounds: Aabb3D::new(Vector3::ZERO, Vector3::ONE),
         shadow_casting_mode: acacia_core::ShadowCastingMode::On,
         sort_layer: Default::default(),
         sort_order: Default::default(),
@@ -307,7 +307,7 @@ fn upload_populates_unset_static_instance_bounds_and_preserves_existing() {
 
     let loaded_draw = batch(0, 2);
     let mut geometry = acacia_mesh::cube_mesh();
-    acacia_mesh::engine::set_bounds(&mut geometry, Aabb3D::new(Vec3::splat(-1.0), Vec3::splat(1.0)));
+    acacia_mesh::engine::set_bounds(&mut geometry, Aabb3D::new(Vector3::splat(-1.0), Vector3::splat(1.0)));
     acacia_loader::engine::handle_set_loading(&loaded_draw.mesh);
     acacia_loader::engine::handle_set_loaded(&loaded_draw.mesh, geometry);
 
@@ -326,7 +326,7 @@ fn upload_populates_unset_static_instance_bounds_and_preserves_existing() {
         runtime_mesh: None,
         material: MaterialId(AssetId::new()),
         range: InstanceRange { first: 0, count: 1 },
-        bounds: Aabb3D::new(Vec3::new(1.0, 2.0, 3.0), Vec3::new(3.0, 4.0, 5.0)),
+        bounds: Aabb3D::new(Vector3::new(1.0, 2.0, 3.0), Vector3::new(3.0, 4.0, 5.0)),
         shadow_casting_mode: acacia_core::ShadowCastingMode::Off,
         sort_layer: Default::default(),
         sort_order: Default::default(),

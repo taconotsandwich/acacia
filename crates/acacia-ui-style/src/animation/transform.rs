@@ -1,5 +1,6 @@
 //! Transform list animatable encoding and CSS transform interpolation.
 
+use acacia_core::Vector3;
 use acacia_value::Value;
 use glam::Vec3;
 
@@ -97,7 +98,7 @@ fn encode_transform_op(op: TransformOp) -> Option<Value> {
         ]),
         TransformOp::Rotate3d(axis, angle) => Value::List(vec![
             Value::String("rotate_3d".to_owned()),
-            Value::Vec3(Vec3::from_array(axis)),
+            Value::Vec3(Vector3::from_array(axis)),
             Value::from_f32(angle.degrees()),
         ]),
         TransformOp::Perspective(d) => Value::List(vec![Value::String("perspective".to_owned()), Value::from_f32(d)]),

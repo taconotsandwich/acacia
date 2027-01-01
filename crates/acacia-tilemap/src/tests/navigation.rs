@@ -1,5 +1,6 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, Entity, Rect, RectInt};
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Entity, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_navigation2d::NavMeshSource2D;
@@ -21,7 +22,7 @@ fn world() -> World {
 }
 
 fn full(area: u8) -> TileDef2D {
-    let mut def = TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)));
+    let mut def = TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)));
     def.navigation = Some(TileNavigation2D {
         area,
         shape: TileNavigationShape2D::Full,
@@ -60,14 +61,14 @@ fn a_full_32_by_32_map_produces_one_quad_and_areas_merge_separately() {
     let mut world = world();
     let large = spawn(
         &mut world,
-        RectInt::new(IVec2::ZERO, IVec2::splat(32)),
+        RectInt::new(Vector2Int::ZERO, IVec2::splat(32).to_script()),
         vec![TileCell2D::new(0); 1024],
         vec![full(3)],
         UVec2::splat(16),
     );
     let areas = spawn(
         &mut world,
-        RectInt::new(IVec2::new(-2, 3), IVec2::new(2, 1)),
+        RectInt::new(Vector2Int::new(-2, 3), Vector2Int::new(2, 1)),
         vec![TileCell2D::new(0), TileCell2D::new(1)],
         vec![full(3), full(5)],
         UVec2::splat(16),
@@ -118,7 +119,7 @@ fn custom_navigation_and_collision_use_cell_flips_and_pixel_coordinates() {
     def.collision = Some(TileCollision2D::Shape(points));
     let entity = spawn(
         &mut world,
-        RectInt::new(IVec2::new(1, 2), IVec2::ONE),
+        RectInt::new(Vector2Int::new(1, 2), Vector2Int::ONE),
         vec![TileCell2D::transformed(0, true, false, true)],
         vec![def],
         UVec2::new(16, 8),
@@ -139,7 +140,7 @@ fn isometric_full_tiles_and_collisions_use_the_same_diamond() {
     def.collision = Some(TileCollision2D::Full);
     let entity = spawn(
         &mut world,
-        RectInt::new(IVec2::new(-2, 1), IVec2::ONE),
+        RectInt::new(Vector2Int::new(-2, 1), Vector2Int::ONE),
         vec![TileCell2D::new(0)],
         vec![def],
         UVec2::new(16, 8),
@@ -167,7 +168,7 @@ fn hexagonal_full_tiles_and_collisions_keep_one_hexagon_per_cell() {
     def.collision = Some(TileCollision2D::Full);
     let entity = spawn(
         &mut world,
-        RectInt::new(IVec2::new(0, 0), IVec2::new(2, 1)),
+        RectInt::new(Vector2Int::new(0, 0), Vector2Int::new(2, 1)),
         vec![TileCell2D::new(0); 2],
         vec![def],
         UVec2::new(32, 32),
@@ -202,7 +203,7 @@ fn tile_asset_projection_and_scale_changes_replace_sources_and_missing_assets_cl
     let mut world = world();
     let entity = spawn(
         &mut world,
-        RectInt::new(IVec2::ZERO, IVec2::ONE),
+        RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
         vec![TileCell2D::new(0)],
         vec![full(3)],
         UVec2::splat(16),
@@ -211,14 +212,14 @@ fn tile_asset_projection_and_scale_changes_replace_sources_and_missing_assets_cl
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .set_tile(IVec2::ZERO, TileCell2D::EMPTY)
+        .set_tile(Vector2Int::ZERO, TileCell2D::EMPTY)
         .unwrap();
     tilemap_navigation_sources_system(&mut world);
     assert!(source(&world, entity).outlines.is_empty());
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .set_tile(IVec2::ZERO, TileCell2D::new(0))
+        .set_tile(Vector2Int::ZERO, TileCell2D::new(0))
         .unwrap();
     let handle = world.get_component::<Tilemap2D>(entity).unwrap().tileset().clone();
     assert!(acacia_loader::engine::handle_reload_with(
@@ -258,7 +259,7 @@ fn inactive_removed_and_disabled_tilemaps_leave_no_owned_source() {
     let mut world = world();
     let entity = spawn(
         &mut world,
-        RectInt::new(IVec2::ZERO, IVec2::ONE),
+        RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
         vec![TileCell2D::new(0)],
         vec![full(0)],
         UVec2::splat(16),

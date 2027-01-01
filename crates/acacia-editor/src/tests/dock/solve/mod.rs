@@ -11,15 +11,7 @@ fn single_leaf_fills_the_area() {
     let layout = solve(&tree, area(1000.0, 600.0));
     assert_eq!(layout.leaves.len(), 1);
     assert!(layout.splitters.is_empty());
-    assert_eq!(
-        layout.leaves[0].rect,
-        Rect {
-            x: 0.0,
-            y: 0.0,
-            width: 1000.0,
-            height: 600.0
-        }
-    );
+    assert_eq!(layout.leaves[0].rect, Rect::new(0.0, 0.0, 1000.0, 600.0));
     assert_eq!(layout.leaves[0].path, Vec::<usize>::new());
 }
 
@@ -33,13 +25,13 @@ fn horizontal_split_divides_width_minus_gutter() {
     // 204 - 4 (one gutter) = 200, split 50/50 -> 100 each.
     assert_eq!(layout.leaves.len(), 2);
     assert_eq!(layout.splitters.len(), 1);
-    assert!((layout.leaves[0].rect.width - 100.0).abs() < 1e-4);
-    assert!((layout.leaves[1].rect.width - 100.0).abs() < 1e-4);
+    assert!((layout.leaves[0].rect.width() - 100.0).abs() < 1e-4);
+    assert!((layout.leaves[1].rect.width() - 100.0).abs() < 1e-4);
     // The gutter sits between them and is full height.
     let g = &layout.splitters[0];
-    assert!((g.rect.x - 100.0).abs() < 1e-4);
-    assert!((g.rect.width - SPLITTER_THICKNESS).abs() < 1e-4);
-    assert!((g.rect.height - 100.0).abs() < 1e-4);
+    assert!((g.rect.x() - 100.0).abs() < 1e-4);
+    assert!((g.rect.width() - SPLITTER_THICKNESS).abs() < 1e-4);
+    assert!((g.rect.height() - 100.0).abs() < 1e-4);
     assert!(g.vertical, "a horizontal split has a vertical gutter bar");
     assert_eq!(g.gutter, 0);
     assert_eq!(g.split_path, Vec::<usize>::new());
@@ -64,8 +56,8 @@ fn leaves_do_not_overlap_and_tile_the_axis() {
     // b and c share a column and stack vertically without overlap.
     let b = layout.leaves.iter().find(|l| l.tabs == ["b"]).unwrap();
     let c = layout.leaves.iter().find(|l| l.tabs == ["c"]).unwrap();
-    assert!((b.rect.x - c.rect.x).abs() < 1e-4, "b and c align in x");
-    assert!(b.rect.y + b.rect.height <= c.rect.y + 1e-3, "b sits above c");
+    assert!((b.rect.x() - c.rect.x()).abs() < 1e-4, "b and c align in x");
+    assert!(b.rect.y() + b.rect.height() <= c.rect.y() + 1e-3, "b sits above c");
 
     // The nested splitter is addressed by the path to the inner split.
     let inner = layout
@@ -122,8 +114,8 @@ fn weights_drive_proportional_sizes() {
     let layout = solve(&tree, area(404.0, 100.0)); // 400 usable
     let a = layout.leaves.iter().find(|l| l.tabs == ["a"]).unwrap();
     let b = layout.leaves.iter().find(|l| l.tabs == ["b"]).unwrap();
-    assert!((a.rect.width - 300.0).abs() < 1e-3);
-    assert!((b.rect.width - 100.0).abs() < 1e-3);
+    assert!((a.rect.width() - 300.0).abs() < 1e-3);
+    assert!((b.rect.width() - 100.0).abs() < 1e-3);
 }
 
 #[test]
@@ -137,14 +129,14 @@ fn solve_with_min_enforces_panel_minimum_and_scales_when_overconstrained() {
     });
     let a = layout.leaves.iter().find(|l| l.tabs == ["a"]).unwrap();
     let b = layout.leaves.iter().find(|l| l.tabs == ["b"]).unwrap();
-    assert!((b.rect.width - 420.0).abs() < 1e-3);
-    assert!((a.rect.width - 180.0).abs() < 1e-3);
+    assert!((b.rect.width() - 420.0).abs() < 1e-3);
+    assert!((a.rect.width() - 180.0).abs() < 1e-3);
 
     let tight = solve_with_min(&tree, area(404.0, 200.0), |panel| match panel {
         "a" => Some([300.0, 100.0]),
         "b" => Some([300.0, 100.0]),
         _ => None,
     });
-    assert!((tight.leaves[0].rect.width - 200.0).abs() < 1e-3);
-    assert!((tight.leaves[1].rect.width - 200.0).abs() < 1e-3);
+    assert!((tight.leaves[0].rect.width() - 200.0).abs() < 1e-3);
+    assert!((tight.leaves[1].rect.width() - 200.0).abs() < 1e-3);
 }

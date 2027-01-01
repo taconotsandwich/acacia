@@ -10,6 +10,10 @@
 //!    `NetEvent::Connected` is emitted; the section-4 tests run over real
 //!    QUIC and so require the `quic` feature.
 
+#[cfg(feature = "dimension-2d")]
+use acacia_core::Vector2;
+#[cfg(feature = "dimension-3d")]
+use acacia_core::Vector3;
 use acacia_net::SessionRole;
 use acacia_net::engine::NetSessionEngine as _;
 use acacia_net::engine::connection_id;
@@ -36,8 +40,6 @@ use acacia_net::{
 use acacia_net::{Health, NetworkOwner, ValidationBaseline, ValidatorRegistry, Velocity};
 #[cfg(feature = "quic")]
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
-#[cfg(feature = "dimension-2d")]
-use glam::Vec2;
 use glam::Vec3;
 
 // ---------------------------------------------------------------------------
@@ -112,7 +114,7 @@ fn local_transform_speed_hack_rejected() {
 
     // Try to teleport 100m in 1ms.
     if let Some(mut t) = world.get_component_mut::<Transform3D>(e) {
-        t.set_local_position(Vec3::new(100.0, 0.0, 0.0));
+        t.set_local_position(Vector3::new(100.0, 0.0, 0.0));
     }
     // dt = 1ms (the malicious "shortcut" frame).
     acacia_net::authority::AuthorityPlugin::new(); // touch plugin to ensure import
@@ -123,7 +125,7 @@ fn local_transform_speed_hack_rejected() {
     let final_pos = world.get_component::<Transform3D>(e).expect("present").local_position();
     assert_eq!(
         final_pos,
-        Vec3::ZERO,
+        Vector3::ZERO,
         "speed-hack should have been rejected back to baseline"
     );
 }
@@ -157,7 +159,7 @@ fn local_transform_2d_speed_hack_rejected() {
 
     // Try to teleport 100m in 1ms.
     if let Some(mut t) = world.get_component_mut::<Transform2D>(e) {
-        t.set_local_position(Vec2::new(100.0, 0.0));
+        t.set_local_position(Vector2::new(100.0, 0.0));
     }
     // dt = 1ms (the malicious "shortcut" frame).
     let dt = 0.001_f32;
@@ -167,7 +169,7 @@ fn local_transform_2d_speed_hack_rejected() {
     let final_pos = world.get_component::<Transform2D>(e).expect("present").local_position();
     assert_eq!(
         final_pos,
-        Vec2::ZERO,
+        Vector2::ZERO,
         "speed-hack should have been rejected back to baseline"
     );
 }

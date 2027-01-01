@@ -1,3 +1,4 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -123,8 +124,15 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
             if let Some(global) = global {
                 let parent = parent_global(world, body);
                 let mut local = world.get_component_mut::<Transform3D>(body).unwrap();
-                local.set_local_position(parent.inverse().transform_point3(global.position()));
-                local.set_local_rotation(BoneTransform::from_mat4(&parent).rotation.inverse() * global.rotation());
+                local.set_local_position(
+                    parent
+                        .inverse()
+                        .transform_point3(global.position().to_glam())
+                        .to_script(),
+                );
+                local.set_local_rotation(
+                    (BoneTransform::from_mat4(&parent).rotation.inverse() * global.rotation().to_glam()).to_script(),
+                );
             }
         }
     }
@@ -286,9 +294,15 @@ fn plan(
         let preserve = entering || (shift != Vec3::ZERO && was_simulating);
         if preserve {
             let simulated = (!entering).then(|| physics.body_pose(body)).flatten();
-            let (position, rotation) =
-                simulated.unwrap_or((target.world_from_body.translation, target.world_from_body.rotation));
-            global = acacia_ecs::engine::world_transform_3d(position, rotation, global.scale());
+            let (position, rotation) = simulated.unwrap_or((
+                target.world_from_body.translation.to_script(),
+                target.world_from_body.rotation.to_script(),
+            ));
+            global = acacia_ecs::engine::world_transform_3d(
+                position.to_glam(),
+                rotation.to_glam(),
+                global.scale().to_glam(),
+            );
         }
         bodies.push((
             body,
@@ -320,11 +334,19 @@ fn reanchor(world: &mut World, plan: &ControlPlan) {
     let entity = plan.entity;
     let global = *world.get_component::<WorldTransform3D>(entity).unwrap();
     let local_shift = global_transform_to_mat4(global).inverse().transform_vector3(plan.shift);
-    let global =
-        acacia_ecs::engine::world_transform_3d(global.position() + plan.shift, global.rotation(), global.scale());
+    let global = acacia_ecs::engine::world_transform_3d(
+        global.position().to_glam() + plan.shift,
+        global.rotation().to_glam(),
+        global.scale().to_glam(),
+    );
     let parent = parent_global(world, entity);
     if let Some(mut local) = world.get_component_mut::<Transform3D>(entity) {
-        local.set_local_position(parent.inverse().transform_point3(global.position()));
+        local.set_local_position(
+            parent
+                .inverse()
+                .transform_point3(global.position().to_glam())
+                .to_script(),
+        );
     }
     world.insert(entity, global);
     let rebase = |pose: &mut [BoneTransform]| {

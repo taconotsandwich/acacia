@@ -1,9 +1,11 @@
 use super::*;
+use acacia_core::Vector3;
+use acacia_core::engine::{ToGlam, ToScript};
 use glam::Quat;
 
 #[test]
 fn deformed_bounds_cover_weighted_skinning_morphs_and_negative_scale() {
-    let base = Aabb3D::new(Vec3::NEG_ONE, Vec3::ONE);
+    let base = Aabb3D::new(Vec3::NEG_ONE.to_script(), Vector3::ONE);
     let mut renderer = SkinnedMeshRenderer::default();
     let matrices = vec![
         Mat4::from_scale_rotation_translation(
@@ -18,7 +20,7 @@ fn deformed_bounds_cover_weighted_skinning_morphs_and_negative_scale() {
         ),
     ];
     renderer.set_skinning(
-        matrices.clone(),
+        matrices.clone().to_script(),
         SkinInfluences::new(
             vec![2],
             vec![
@@ -37,24 +39,27 @@ fn deformed_bounds_cover_weighted_skinning_morphs_and_negative_scale() {
         let position =
             Vec3::new((index as f32 * 0.13).sin(), (index as f32 * 0.23).cos(), 0.2) + Vec3::from_array(delta);
         let deformed = matrices[0].transform_point3(position) * 0.3 + matrices[1].transform_point3(position) * 0.7;
-        assert!(deformed.cmpge(bounds.min - Vec3::splat(1e-5)).all());
-        assert!(deformed.cmple(bounds.max + Vec3::splat(1e-5)).all());
+        assert!(deformed.cmpge(bounds.min().to_glam() - Vec3::splat(1e-5)).all());
+        assert!(deformed.cmple(bounds.max().to_glam() + Vec3::splat(1e-5)).all());
     }
     renderer.clear_morphs();
     renderer.clear_skinning();
     let bounds = renderer.local_bounds(&base).unwrap();
-    assert_eq!(bounds.min, base.min);
-    assert_eq!(bounds.max, base.max);
+    assert_eq!(bounds.min(), base.min());
+    assert_eq!(bounds.max(), base.max());
 }
 
 #[test]
 fn unused_joints_do_not_inflate_bounds_and_invalid_inputs_are_uncullable() {
-    let base = Aabb3D::new(Vec3::NEG_ONE, Vec3::ONE);
+    let base = Aabb3D::new(Vec3::NEG_ONE.to_script(), Vector3::ONE);
     let mut renderer = renderer();
-    renderer.set_skin_matrices(vec![Mat4::IDENTITY, Mat4::from_translation(Vec3::splat(1000.0))]);
+    renderer.set_skin_matrices(vec![
+        Matrix4x4::IDENTITY,
+        Mat4::from_translation(Vec3::splat(1000.0)).to_script(),
+    ]);
     let bounds = renderer.local_bounds(&base).unwrap();
-    assert_eq!(bounds.min, base.min);
-    assert_eq!(bounds.max, base.max);
+    assert_eq!(bounds.min(), base.min());
+    assert_eq!(bounds.max(), base.max());
     renderer.set_morphs_internal(
         morph_set(1, vec![(vec![[f32::NAN, 0.0, 0.0]], Vec::new())]),
         vec![weight(0, 1.0)],
@@ -90,7 +95,7 @@ fn cpu_visibility_follows_skin_motion_outside_bind_pose() {
     ));
     world.insert(entity, MeshFilter::from_asset_handle(mesh));
     let mut renderer = triangle_renderer();
-    renderer.set_skin_matrices(vec![Mat4::from_translation(Vec3::new(-100.0, 0.0, 0.0))]);
+    renderer.set_skin_matrices(vec![Mat4::from_translation(Vec3::new(-100.0, 0.0, 0.0)).to_script()]);
     world.insert(entity, renderer);
     let mut cull = crate::systems::frustum_cull_system.into_system();
     cull.initialize(&mut world);

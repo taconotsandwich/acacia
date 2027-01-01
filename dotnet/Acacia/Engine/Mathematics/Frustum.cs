@@ -36,19 +36,6 @@ public readonly struct Frustum : IEquatable<Frustum>
         Far = far;
     }
 
-    /// <summary>Constructs a frustum from six planes in Left, Right, Bottom, Top, Near, Far order.</summary>
-    public Frustum(ReadOnlySpan<Plane> planes)
-    {
-        if (planes.Length != 6)
-            throw new ArgumentException("Frustum requires exactly six planes.", nameof(planes));
-        Left = planes[0];
-        Right = planes[1];
-        Bottom = planes[2];
-        Top = planes[3];
-        Near = planes[4];
-        Far = planes[5];
-    }
-
     /// <summary>
     /// Extracts normalized inward-facing frustum planes from a row-vector view-projection matrix
     /// (<see cref="Matrix4x4"/> in <c>System.Numerics</c> convention, <c>v * vp</c>), assuming
@@ -97,18 +84,6 @@ public readonly struct Frustum : IEquatable<Frustum>
             && IntersectsPlane(Near, aabb)
             && IntersectsPlane(Far, aabb);
     }
-
-    public Plane this[int index] =>
-        index switch
-        {
-            0 => Left,
-            1 => Right,
-            2 => Bottom,
-            3 => Top,
-            4 => Near,
-            5 => Far,
-            _ => throw new ArgumentOutOfRangeException(nameof(index), index, "Frustum plane index must be in [0, 5]."),
-        };
 
     public bool Equals(Frustum other) =>
         Left.Equals(other.Left)

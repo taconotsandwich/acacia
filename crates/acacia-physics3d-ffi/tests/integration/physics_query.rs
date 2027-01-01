@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::ptr;
 
 use acacia_ecs::WorldTransform3D;
@@ -16,6 +17,7 @@ use acacia_physics3d_ffi::physics_query::{
 };
 use acacia_physics3d_rapier::RapierBackend3D;
 
+use acacia_core::{Quaternion, Vector3};
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
@@ -24,7 +26,6 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiQuat, FfiVec3, StatusCode};
-use glam::{Quat, Vec3};
 
 use crate::{blank_shape, box_shape, count, rounded_shape, sphere_shape};
 
@@ -35,11 +36,11 @@ fn sphere_collider(radius: f32) -> Collider3D {
 
 /// The eight corners of a box with `half_extents` around the origin, as the
 /// points of a convex hull.
-fn box_corners(half_extents: Vec3) -> Vec<Vec3> {
+fn box_corners(half_extents: Vector3) -> Vec<Vector3> {
     (0..8_u32)
         .map(|corner| {
             let sign = |bit: u32| if corner & bit == 0 { -1.0 } else { 1.0 };
-            half_extents * Vec3::new(sign(1), sign(2), sign(4))
+            half_extents * Vector3::new(sign(1), sign(2), sign(4))
         })
         .collect()
 }
@@ -48,7 +49,7 @@ fn box_corners(half_extents: Vec3) -> Vec<Vec3> {
 /// point buffer and no index or height buffer.
 fn depenetrate(
     shape: Option<&FfiColliderShape3D>,
-    points: &[Vec3],
+    points: &[Vector3],
     origin: FfiVec3,
     skin_width: f32,
     query: FfiPhysicsQuery,
@@ -79,7 +80,7 @@ fn depenetrate(
 /// and the default query.
 fn shapecast(
     shape: Option<&FfiColliderShape3D>,
-    points: &[Vec3],
+    points: &[Vector3],
     origin: FfiVec3,
     direction: FfiVec3,
     out_hit: Out<'_, FfiRaycastHit>,
@@ -118,14 +119,14 @@ fn direction() -> FfiVec3 {
 }
 
 fn rotation() -> FfiQuat {
-    Quat::IDENTITY.into()
+    Quaternion::IDENTITY.into()
 }
 
 /// A hit no query in a world without physics writes.
 fn blank_hit() -> FfiRaycastHit {
     FfiRaycastHit {
-        point: Vec3::ZERO,
-        normal: Vec3::ZERO,
+        point: Vector3::ZERO,
+        normal: Vector3::ZERO,
         distance: 0.0,
         entity: 0,
     }
@@ -196,8 +197,8 @@ fn invalid_query_values_set_last_error_and_return_empty() {
 #[test]
 fn raycast_all_without_physics_world_returns_zero() {
     let mut buf = [FfiRaycastHit {
-        point: Vec3::ZERO,
-        normal: Vec3::ZERO,
+        point: Vector3::ZERO,
+        normal: Vector3::ZERO,
         distance: 0.0,
         entity: 0,
     }; 8];
@@ -258,14 +259,14 @@ fn point_inside_null_buf_returns_zero() {
 fn get_gravity_reads_configured_gravity() {
     let mut world = World::new();
     let config = PhysicsSettings3D {
-        gravity: Vec3::new(1.0, -9.81, 2.0),
+        gravity: Vector3::new(1.0, -9.81, 2.0),
         ..PhysicsSettings3D::default()
     };
     world.insert_resource(config);
     enter_world(&mut world, |_| {
         let mut out = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
         assert_eq!(acacia_physics3d_get_gravity(Out::from(&mut out)), StatusCode::Ok);
-        assert_eq!(Vec3::from(out), Vec3::new(1.0, -9.81, 2.0));
+        assert_eq!(Vector3::from(out), Vector3::new(1.0, -9.81, 2.0));
     })
     .expect("no world is bound");
 }
@@ -283,7 +284,7 @@ fn set_gravity_updates_configured_gravity() {
         assert_eq!(acacia_physics3d_set_gravity(Some(&new_gravity)), StatusCode::Ok);
         let mut out = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
         assert_eq!(acacia_physics3d_get_gravity(Out::from(&mut out)), StatusCode::Ok);
-        assert_eq!(Vec3::from(out), Vec3::new(0.5, -20.0, 1.5));
+        assert_eq!(Vector3::from(out), Vector3::new(0.5, -20.0, 1.5));
     })
     .expect("no world is bound");
 }
@@ -291,24 +292,24 @@ fn set_gravity_updates_configured_gravity() {
 #[test]
 fn gravity_set_by_a_worker_reads_back_and_lands_at_the_flush() {
     let mut world = World::new();
-    let initial = Vec3::new(0.0, -9.81, 0.0);
+    let initial = Vector3::new(0.0, -9.81, 0.0);
     world.insert_resource(PhysicsSettings3D {
         gravity: initial,
         ..Default::default()
     });
     let gravity = || {
-        let mut out = FfiVec3::from(Vec3::NAN);
+        let mut out = FfiVec3::from(Vector3::splat(f32::NAN));
         assert_eq!(acacia_physics3d_get_gravity(Out::from(&mut out)), StatusCode::Ok);
-        Vec3::from(out)
+        Vector3::from(out)
     };
     enter_world(&mut world, |scope| {
         enter_deferred();
         begin_script_overlay();
         assert_eq!(
-            acacia_physics3d_set_gravity(Some(&FfiVec3::from(Vec3::X))),
+            acacia_physics3d_set_gravity(Some(&FfiVec3::from(Vector3::UNIT_X))),
             StatusCode::Ok
         );
-        assert_eq!(gravity(), Vec3::X);
+        assert_eq!(gravity(), Vector3::UNIT_X);
         end_script_overlay();
         assert_eq!(gravity(), initial);
         exit_deferred();
@@ -316,7 +317,7 @@ fn gravity_set_by_a_worker_reads_back_and_lands_at_the_flush() {
         scope.with_mut(|world| {
             assert_eq!(flush_core_commands(world), StatusCode::Ok);
         });
-        assert_eq!(gravity(), Vec3::X);
+        assert_eq!(gravity(), Vector3::UNIT_X);
     })
     .expect("no world is bound");
 }
@@ -325,14 +326,14 @@ fn gravity_set_by_a_worker_reads_back_and_lands_at_the_flush() {
 fn gravity_fails_without_the_settings() {
     let mut world = World::new();
     enter_world(&mut world, |_| {
-        let mut out = FfiVec3::from(Vec3::ZERO);
+        let mut out = FfiVec3::from(Vector3::ZERO);
         assert_eq!(
             acacia_physics3d_get_gravity(Out::from(&mut out)),
             StatusCode::InternalError
         );
         assert_eq!(peek_last_error(), "PhysicsSettings3D resource not found");
         assert_eq!(
-            acacia_physics3d_set_gravity(Some(&FfiVec3::from(Vec3::X))),
+            acacia_physics3d_set_gravity(Some(&FfiVec3::from(Vector3::UNIT_X))),
             StatusCode::InternalError
         );
     })
@@ -342,7 +343,7 @@ fn gravity_fails_without_the_settings() {
 #[test]
 fn set_gravity_null_pointer_returns_invalid_argument() {
     let mut world = World::new();
-    let initial = Vec3::new(0.0, -9.81, 0.0);
+    let initial = Vector3::new(0.0, -9.81, 0.0);
     world.insert_resource(PhysicsSettings3D {
         gravity: initial,
         ..PhysicsSettings3D::default()
@@ -353,7 +354,7 @@ fn set_gravity_null_pointer_returns_invalid_argument() {
         assert!(err.starts_with("gravity:"), "unexpected error message: {err}");
         let mut out = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
         assert_eq!(acacia_physics3d_get_gravity(Out::from(&mut out)), StatusCode::Ok);
-        assert_eq!(Vec3::from(out), initial);
+        assert_eq!(Vector3::from(out), initial);
     })
     .expect("no world is bound");
 }
@@ -380,21 +381,33 @@ fn raycast_trigger_mode_collide_and_capsulecast_pose_hit_expected_targets() {
             pw.sync_entity(
                 acacia_core::Entity::from(trigger_entity),
                 &static_rb,
-                &acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, -5.0, 0.0), Quat::IDENTITY, Vec3::ONE),
+                &acacia_ecs::engine::world_transform_3d(
+                    Vector3::new(0.0, -5.0, 0.0).to_glam(),
+                    Quaternion::IDENTITY.to_glam(),
+                    Vector3::ONE.to_glam(),
+                ),
                 Some(&sphere_collider(0.5).with_is_trigger(true)),
                 &config,
             );
             pw.sync_entity(
                 acacia_core::Entity::from(center_target),
                 &static_rb,
-                &acacia_ecs::engine::world_transform_3d(Vec3::new(2.0, 1.0, 2.0), Quat::IDENTITY, Vec3::ONE),
+                &acacia_ecs::engine::world_transform_3d(
+                    Vector3::new(2.0, 1.0, 2.0).to_glam(),
+                    Quaternion::IDENTITY.to_glam(),
+                    Vector3::ONE.to_glam(),
+                ),
                 Some(&sphere_collider(0.5)),
                 &config,
             );
             pw.sync_entity(
                 acacia_core::Entity::from(horiz_target),
                 &static_rb,
-                &acacia_ecs::engine::world_transform_3d(Vec3::new(1.0, 20.0, 2.0), Quat::IDENTITY, Vec3::ONE),
+                &acacia_ecs::engine::world_transform_3d(
+                    Vector3::new(1.0, 20.0, 2.0).to_glam(),
+                    Quaternion::IDENTITY.to_glam(),
+                    Vector3::ONE.to_glam(),
+                ),
                 Some(&sphere_collider(0.25)),
                 &config,
             );
@@ -423,7 +436,8 @@ fn raycast_trigger_mode_collide_and_capsulecast_pose_hit_expected_targets() {
         assert_eq!(center_hit.entity, center_target.0);
 
         let mut horiz_hit = blank_hit();
-        let horiz_rot: FfiQuat = Quat::from_rotation_arc(Vec3::Y, Vec3::X).into();
+        let horiz_rot: FfiQuat =
+            Quaternion::create_from_axis_angle(-Vector3::UNIT_Z, std::f32::consts::FRAC_PI_2).into();
         let hit_horiz = acacia_physics3d_capsulecast(
             FfiVec3 {
                 x: 0.0,
@@ -703,7 +717,7 @@ fn depenetration_pushes_overlapping_shapes_out_of_collider() {
         );
         assert!(push.x > 0.5, "expected positive X depenetration push, got {push:?}");
 
-        let bx = box_shape(Vec3::splat(0.5));
+        let bx = box_shape(Vector3::splat(0.5));
         assert_eq!(
             depenetrate(Some(&bx), &[], overlap_origin, 0.01, query(), Out::from(&mut push)),
             StatusCode::Ok
@@ -731,7 +745,7 @@ fn depenetration_pushes_overlapping_shapes_out_of_collider() {
             ),
             StatusCode::Ok
         );
-        assert_eq!(Vec3::from(push), Vec3::ZERO);
+        assert_eq!(Vector3::from(push), Vector3::ZERO);
 
         for shape in [sphere, bx, capsule] {
             let mut hit = blank_hit();
@@ -772,7 +786,7 @@ fn shapecast_and_depenetration_take_a_convex_hull() {
         // face is at y = 0.5 and sweeps through the wall, while the ball of
         // radius 0.5 a hull falls back to would pass 2 units from the wall's
         // centre and miss it.
-        let tall = box_corners(Vec3::new(0.5, 1.5, 0.5));
+        let tall = box_corners(Vector3::new(0.5, 1.5, 0.5));
         let mut hit = blank_hit();
         assert_eq!(
             shapecast(
@@ -804,7 +818,7 @@ fn shapecast_and_depenetration_take_a_convex_hull() {
         // x = 0.25, three quarters of a unit inside the wall, so the push moves
         // it more than half a unit along +X; the fallback ball would stop a
         // quarter of a unit short of the wall.
-        let long = box_corners(Vec3::new(1.5, 0.5, 0.5));
+        let long = box_corners(Vector3::new(1.5, 0.5, 0.5));
         let mut push = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
         assert_eq!(
             depenetrate(

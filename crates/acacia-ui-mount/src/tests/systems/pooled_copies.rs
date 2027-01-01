@@ -14,12 +14,11 @@ use tracing_subscriber::layer::{Context, SubscriberExt};
 use crate::css_loader::CascadingStyleSheets;
 use crate::ecs_dom::UIWorldViews;
 use crate::mounted::{MountedUIInstance, UICollectionRecord, UIDocumentStore, UIHandleRefusal, UISelectionKey};
-use crate::systems::UIFontAssets;
 use crate::systems::layout::ui_layout_system;
 use crate::systems::popup::ui_popup_state_system;
 use crate::systems::style::{ui_css_restyle_system, ui_style_resolution_system};
 use crate::systems::text::{ui_font_asset_sync_system, ui_text_shaping_system};
-use crate::systems::{replace_canvas_state_document, ui_frame_context_system};
+use crate::systems::{UIFontAssets, replace_canvas_state_document, ui_frame_context_system};
 use crate::test_support::systems::{canvas, input_canvas, node_index, with_canvas_mut};
 use crate::test_support::{Work, take};
 use crate::{UIBindingValue, replace_presentation_collection, try_presentation_focus};
@@ -658,7 +657,7 @@ fn scaffold_rebuild_skips_despawned_items_and_new_items_lay_out_cleanly() {
     let rect = state
         .layout_rect(&world, row3_entity)
         .expect("new row laid out after scaffold rebuild");
-    assert_eq!([rect.width, rect.height], [100.0, 25.0]);
+    assert_eq!([rect.width(), rect.height()], [100.0, 25.0]);
 }
 
 #[test]
@@ -881,9 +880,9 @@ fn entity_order_child_order_and_css_order_stay_independent() {
                 assert!(parent_pos < pos, "parent must precede child in pre-order traversal");
             }
         }
-        assert_eq!(state.layout_rect(&world, e3).unwrap().x, 0.0);
-        assert_eq!(state.layout_rect(&world, e1).unwrap().x, 100.0);
-        assert_eq!(state.layout_rect(&world, e2).unwrap().x, 200.0);
+        assert_eq!(state.layout_rect(&world, e3).unwrap().x(), 0.0);
+        assert_eq!(state.layout_rect(&world, e1).unwrap().x(), 100.0);
+        assert_eq!(state.layout_rect(&world, e2).unwrap().x(), 200.0);
     }
 
     // Apply CSS `order: -1` to e2: visual/layout order puts e2 first without changing DOM child order.
@@ -902,8 +901,8 @@ fn entity_order_child_order_and_css_order_stay_independent() {
             "CSS order leaves DOM child order unchanged"
         );
         assert_eq!(view.visual_children(list_idx), &[e2, e3, e1]);
-        assert_eq!(state.layout_rect(&world, e2).unwrap().x, 0.0);
-        assert_eq!(state.layout_rect(&world, e3).unwrap().x, 100.0);
-        assert_eq!(state.layout_rect(&world, e1).unwrap().x, 200.0);
+        assert_eq!(state.layout_rect(&world, e2).unwrap().x(), 0.0);
+        assert_eq!(state.layout_rect(&world, e3).unwrap().x(), 100.0);
+        assert_eq!(state.layout_rect(&world, e1).unwrap().x(), 200.0);
     }
 }

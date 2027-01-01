@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::collections::HashSet;
 
 use acacia_core::{AssetId, Entity};
@@ -291,7 +292,7 @@ impl AnimationSnapshot {
         for transform in self.local.map(|local| local.to_world()).into_iter().chain(self.global) {
             if !transform.position().is_finite()
                 || !transform.scale().is_finite()
-                || !unit_rotation(transform.rotation())
+                || !unit_rotation(transform.rotation().to_glam())
             {
                 return invalid("invalid animation node transform");
             }

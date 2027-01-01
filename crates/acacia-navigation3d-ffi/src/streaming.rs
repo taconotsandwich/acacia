@@ -1,13 +1,14 @@
+use acacia_core::engine::ToGlam;
 use std::ffi::c_char;
 use std::sync::OnceLock;
 
+use acacia_core::Vector3;
 use acacia_ffi_abi::Out;
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_ffi_abi::c_str;
 use acacia_scripting_core::error_buffer::set_last_error;
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_scripting_core::report;
-use glam::Vec3;
 
 use crate::registry;
 #[cfg(not(target_arch = "wasm32"))]
@@ -117,7 +118,7 @@ fn set_streaming_policy_impl(
         return false;
     }
     let policy = TileStreamingPolicy {
-        anchor: Vec3::new(anchor_x, anchor_y, anchor_z),
+        anchor: Vector3::new(anchor_x, anchor_y, anchor_z).to_glam(),
         prefetch_radius: radius,
         max_loaded_tiles: max_tiles as usize,
         retry_policy: retry,

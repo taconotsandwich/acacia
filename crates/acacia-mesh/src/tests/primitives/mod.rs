@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector3;
 
 fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     [
@@ -65,16 +66,16 @@ fn cube_mesh_valid() {
     validate_mesh(&mesh);
     assert_eq!(mesh.positions.len(), 24);
     assert_eq!(mesh.indices.len(), 36);
-    assert_eq!(mesh.bounds.min, glam::Vec3::new(-0.5, -0.5, -0.5));
-    assert_eq!(mesh.bounds.max, glam::Vec3::new(0.5, 0.5, 0.5));
+    assert_eq!(mesh.bounds.min(), Vector3::new(-0.5, -0.5, -0.5));
+    assert_eq!(mesh.bounds.max(), Vector3::new(0.5, 0.5, 0.5));
 }
 
 #[test]
 fn sphere_mesh_valid() {
     let mesh = sphere_mesh(32, 16);
     validate_mesh(&mesh);
-    assert_eq!(mesh.bounds.min, glam::Vec3::new(-0.5, -0.5, -0.5));
-    assert_eq!(mesh.bounds.max, glam::Vec3::new(0.5, 0.5, 0.5));
+    assert_eq!(mesh.bounds.min(), Vector3::new(-0.5, -0.5, -0.5));
+    assert_eq!(mesh.bounds.max(), Vector3::new(0.5, 0.5, 0.5));
     assert_eq!(mesh.positions.len(), (16 + 1) * (32 + 1));
 }
 
@@ -84,16 +85,16 @@ fn plane_mesh_valid() {
     validate_mesh(&mesh);
     assert_eq!(mesh.positions.len(), 4);
     assert_eq!(mesh.indices.len(), 6);
-    assert_eq!(mesh.bounds.min, glam::Vec3::new(-0.5, 0.0, -0.5));
-    assert_eq!(mesh.bounds.max, glam::Vec3::new(0.5, 0.0, 0.5));
+    assert_eq!(mesh.bounds.min(), Vector3::new(-0.5, 0.0, -0.5));
+    assert_eq!(mesh.bounds.max(), Vector3::new(0.5, 0.0, 0.5));
 }
 
 #[test]
 fn capsule_mesh_valid() {
     let mesh = capsule_mesh(32, 8);
     validate_mesh(&mesh);
-    assert_eq!(mesh.bounds.min, glam::Vec3::new(-0.25, -0.75, -0.25));
-    assert_eq!(mesh.bounds.max, glam::Vec3::new(0.25, 0.75, 0.25));
+    assert_eq!(mesh.bounds.min(), Vector3::new(-0.25, -0.75, -0.25));
+    assert_eq!(mesh.bounds.max(), Vector3::new(0.25, 0.75, 0.25));
 }
 
 #[test]

@@ -19,6 +19,8 @@ use acacia_audio_mixer::{
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::{schema::AudioPortal, schema::AudioRoom, spatial::listeners::AudioListener};
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 use std::sync::Arc;
 
 use crate::*;
@@ -213,14 +215,14 @@ fn a_voice_heard_through_a_door_reads_its_route() {
 
     let mut mix = Mix::new();
     let voice = mix.hold(AudioPlayOptions {
-        placement: Some(AudioPlacement::At3D(Vec3::ZERO)),
+        placement: Some(AudioPlacement::At3D(Vector3::ZERO)),
         ..Default::default()
     });
     mix.audio
         .set_listener(
             0,
             Some(AudioListener {
-                position: kitchen_at,
+                position: kitchen_at.to_script(),
                 ..Default::default()
             }),
         )

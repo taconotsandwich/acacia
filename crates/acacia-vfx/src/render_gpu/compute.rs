@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::sync::Arc;
 
 use acacia_app::{SortLayer, SortOrder};
@@ -91,7 +92,7 @@ pub(super) struct EmitterFrame {
     pub(super) requested: u32,
     pub(super) clear_generation: u32,
     /// The parameters the emitter's values read this frame.
-    pub(super) parameters: Vec<glam::Vec4>,
+    pub(super) parameters: Vec<acacia_core::Vector4>,
     /// The transform the emitter's last step ran with, in 3D (a 2D emitter
     /// sits on the z = 0 plane and turns about +Z).
     pub(super) position: Vec3,
@@ -157,7 +158,7 @@ impl FrameCameras {
 /// The texture-sheet grid of an effect's first texture-sheet op.
 pub(super) fn compiled_sheet_grid(effect: &CompiledEffect) -> Option<(u32, u32)> {
     effect.ops.ops.iter().find_map(|op| match &op.op {
-        Op::TextureSheet { grid, .. } => Some((grid.x.max(1), grid.y.max(1))),
+        Op::TextureSheet { grid, .. } => Some((grid.x.max(1) as u32, grid.y.max(1) as u32)),
         _ => None,
     })
 }
@@ -327,8 +328,8 @@ fn emitter_frame<C: ParticleSystemComponent>(
             .clamp(1, MAX_PARTICLE_CAPACITY),
         clear_generation: emitter.clear_generation(),
         parameters,
-        position,
-        rotation,
+        position: position.to_glam(),
+        rotation: rotation.to_glam(),
         drawn,
         sort_layer: emitter.sort_layer(),
         sort_order: emitter.sort_order(),

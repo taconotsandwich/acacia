@@ -1,4 +1,4 @@
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Vector2};
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_test_support::ui_fixtures::screen_camera_canvas;
@@ -31,7 +31,7 @@ fn a_no_post_scene_view_draws_camera_ui_from_its_late_kind_renderer() {
         .resource::<acacia_loader::AssetServer>()
         .load_from_bytes::<acacia_node::NodeAsset>(AssetId::new(), &bytes);
     let ui = screen_camera_canvas(document, camera)
-        .with_reference_resolution([64.0, 64.0])
+        .with_reference_resolution(Vector2::new(64.0, 64.0))
         .with_depth_test(true);
     renderer.app.world.add_component(canvas, ui);
     let pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);

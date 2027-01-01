@@ -9,6 +9,7 @@ use acacia_audio_spatial::spatial::listeners::ListenerMix;
 use acacia_audio_spatial::spatial::listeners::MAX_LISTENERS;
 use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
 use acacia_audio_spatial::spatial::renderers::PreparedSpatializers;
+use acacia_core::engine::ToGlam;
 #[derive(Debug)]
 pub struct SpatialVoiceState {
     pub voice: Option<AudioVoiceId>,
@@ -142,9 +143,9 @@ impl SpatialListenerState {
         rate: u32,
         renderer: Option<&mut dyn HrtfSpatializer>,
     ) {
-        let direction = (spatial.position.as_dvec3() - listener.position.as_dvec3()).normalize_or_zero();
-        let forward = listener.forward.as_dvec3().normalize_or_zero();
-        let right = forward.cross(listener.up.as_dvec3()).normalize_or_zero();
+        let direction = (spatial.position.as_dvec3() - listener.position.to_glam().as_dvec3()).normalize_or_zero();
+        let forward = listener.forward.to_glam().as_dvec3().normalize_or_zero();
+        let right = forward.cross(listener.up.to_glam().as_dvec3()).normalize_or_zero();
         let up = right.cross(forward).normalize_or_zero();
         let azimuth = direction.dot(right).atan2(direction.dot(forward)) as f32;
         let elevation = direction.dot(up).clamp(-1.0, 1.0).asin() as f32;

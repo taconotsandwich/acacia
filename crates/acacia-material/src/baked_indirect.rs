@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::{collections::BTreeMap, path::Path, sync::Arc};
 
 use acacia_ecs::{Active, Entity, Resource, World, WorldTransform3D};
@@ -107,8 +108,8 @@ fn collect(world: &World, server: &AssetServer) -> (Vec<LoadedVolume>, Vec<Loade
             volumes.push(LoadedVolume {
                 entity,
                 volume: volume.clone(),
-                position: transform.position(),
-                rotation: transform.rotation(),
+                position: transform.position().to_glam(),
+                rotation: transform.rotation().to_glam(),
                 data,
                 _handle: handle,
             });

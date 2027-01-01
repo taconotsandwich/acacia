@@ -149,8 +149,18 @@ fn a_node_cannot_store_what_a_setter_refuses() {
         ("LineRenderer", "Points", half(), "list of positions"),
         ("LineRenderer", "StartWidth", Value::Float(-1.0), "start_width"),
         ("LineRenderer", "EndWidth", Value::Float(-1.0), "end_width"),
-        ("LineRenderer", "StartColor", bad_color(), "start_color.a"),
-        ("LineRenderer", "EndColor", bad_color(), "end_color.a"),
+        (
+            "LineRenderer",
+            "StartColor",
+            bad_color(),
+            "'StartColor' must have channels in 0..=1",
+        ),
+        (
+            "LineRenderer",
+            "EndColor",
+            bad_color(),
+            "'EndColor' must have channels in 0..=1",
+        ),
         ("LineRenderer", "Alignment", half(), "View or TransformZ"),
         ("TrailRenderer", "Time", Value::Float(-1.0), "time"),
         (
@@ -161,8 +171,18 @@ fn a_node_cannot_store_what_a_setter_refuses() {
         ),
         ("TrailRenderer", "StartWidth", Value::Float(-1.0), "start_width"),
         ("TrailRenderer", "EndWidth", Value::Float(-1.0), "end_width"),
-        ("TrailRenderer", "StartColor", bad_color(), "start_color.a"),
-        ("TrailRenderer", "EndColor", bad_color(), "end_color.a"),
+        (
+            "TrailRenderer",
+            "StartColor",
+            bad_color(),
+            "'StartColor' must have channels in 0..=1",
+        ),
+        (
+            "TrailRenderer",
+            "EndColor",
+            bad_color(),
+            "'EndColor' must have channels in 0..=1",
+        ),
         ("TrailRenderer", "TextureMode", half(), "Stretch, Tile or"),
     ] {
         let error = load(&mut world, &registry, component, table(&[(field, value)]))

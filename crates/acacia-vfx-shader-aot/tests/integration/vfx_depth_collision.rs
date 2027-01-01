@@ -1,6 +1,6 @@
 use acacia_app::{App, FrameExecution, Time};
 use acacia_binary::binary_value::encode;
-use acacia_core::{AssetId, AssetRef, Entity};
+use acacia_core::{AssetId, AssetRef, Entity, Vector3};
 use acacia_ecs::{RenderLayers, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_loader::AssetServer;
@@ -12,7 +12,6 @@ use acacia_render::{AcaciaRenderer, RenderPassEvent, engine::RhiRenderGraph};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use acacia_shader_test_support::loaded;
 use acacia_vfx::{CollisionMode, ParticleEffect, ParticleValue, SimulationSpace};
-use glam::Vec3;
 
 use crate::vfx_fixture::bare_vfx_app;
 
@@ -70,8 +69,8 @@ fn fixture(gpu: &GpuDevice, bounce: f32, dampen: f32) -> (App, Entity) {
     app.world.add_component(
         surface,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(0.0, 0.0, SURFACE_Z + 0.5))
-            .with_local_scale(Vec3::new(10.0, 10.0, 1.0))
+            .with_local_position(Vector3::new(0.0, 0.0, SURFACE_Z + 0.5))
+            .with_local_scale(Vector3::new(10.0, 10.0, 1.0))
             .to_world(),
     );
 
@@ -116,8 +115,8 @@ fn check_response(bounce: f32, dampen: f32, expected_velocity: f32) {
         .emit_with(
             1,
             ParticleEmitParams3D::new()
-                .with_position(Vec3::new(0.0, 0.0, SURFACE_Z - 0.2))
-                .with_velocity(Vec3::new(0.0, 0.0, 3.0)),
+                .with_position(Vector3::new(0.0, 0.0, SURFACE_Z - 0.2))
+                .with_velocity(Vector3::new(0.0, 0.0, 3.0)),
         );
     for frame in 0..3 {
         acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>())

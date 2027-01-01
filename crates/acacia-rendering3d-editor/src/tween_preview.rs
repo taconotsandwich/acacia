@@ -1,14 +1,13 @@
 //! The tween preview's binding of a 3D camera's projection and a renderer's
 //! material properties, the latter as the renderer entity's overrides.
 
-use acacia_core::Color;
+use acacia_core::{Color, Vector4};
 use acacia_ecs::{Entity, World};
 use acacia_render3d::MaterialPropertyKey;
 use acacia_tween::{TweenBindings, TweenError, TweenTarget};
 use acacia_tweening_editor::tween_preview::TweenPreviewTarget;
 use acacia_tweening_editor::tween_preview::bindings::TweenPreviewAdapter;
 use acacia_value::ValueShape;
-use glam::Vec4;
 
 const RENDERING3D: TweenPreviewAdapter = TweenPreviewAdapter {
     package: "acacia-rendering3d",
@@ -54,7 +53,7 @@ fn bind_material(
             bindings.bind_target(name, TweenTarget::material_float(entity, key)?)?;
         }
         ValueShape::Vec4 => {
-            bindings.bind_target(name, TweenTarget::<Vec4>::material_color(entity, key)?)?;
+            bindings.bind_target(name, TweenTarget::<Vector4>::material_color(entity, key)?)?;
         }
         ValueShape::Color => {
             bindings.bind_target(name, TweenTarget::<Color>::material_color(entity, key)?)?;

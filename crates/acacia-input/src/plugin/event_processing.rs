@@ -105,18 +105,18 @@ pub fn process_raw_event(event: &RawInputEvent, raw_state: &mut RawDeviceState, 
         "Mouse" => match control_name {
             "Delta" => {
                 if let InputValue::Vector2(value) = &event.value {
-                    raw_state.mouse.delta[0] += value[0];
-                    raw_state.mouse.delta[1] += value[1];
+                    raw_state.mouse.delta[0] += value.x;
+                    raw_state.mouse.delta[1] += value.y;
                 }
             }
             "ScrollDelta" => {
                 if let InputValue::Vector2(value) = &event.value {
-                    raw_state.mouse.scroll_delta = *value;
+                    raw_state.mouse.scroll_delta = value.to_array();
                 }
             }
             "Position" => {
                 if let InputValue::Vector2(value) = &event.value {
-                    raw_state.mouse.position = *value;
+                    raw_state.mouse.position = value.to_array();
                 }
             }
             _ => match &event.value {
@@ -189,13 +189,13 @@ fn process_touch_event(control_name: &str, value: &InputValue, raw_state: &mut R
             match control {
                 "Position" => {
                     if let InputValue::Vector2(value) = value {
-                        finger.position = *value;
+                        finger.position = value.to_array();
                     }
                 }
                 "Delta" => {
                     if let InputValue::Vector2(value) = value {
-                        finger.delta[0] += value[0];
-                        finger.delta[1] += value[1];
+                        finger.delta[0] += value.x;
+                        finger.delta[1] += value.y;
                     }
                 }
                 "Pressure" => {

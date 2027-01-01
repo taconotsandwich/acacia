@@ -1,7 +1,7 @@
 //! The UI's claim on a window's text input follows the focused field in every
 //! frame a script changes it, whether or not the window reports any input.
 
-use acacia_core::{Rect, WindowId};
+use acacia_core::WindowId;
 use acacia_input_core::raw::TextInputPurpose;
 use acacia_ui_mount::test_support::systems::keyed::{fill, focus_key};
 use acacia_window::{TextInputClaim, TextInputClaims, TextInputOwner, WindowCommand, WindowCommands};
@@ -121,10 +121,12 @@ fn the_claim_follows_the_kind_and_place_of_the_focused_field() {
     end_frame(&mut world);
     assert_eq!(
         claim(&world, PRIMARY_WINDOW_ID).unwrap().candidate_area,
-        Some(Rect {
-            y: before.y + 50.0,
-            ..before
-        }),
+        Some(acacia_core::engine::rect(
+            before.x(),
+            before.y() + 50.0,
+            before.width(),
+            before.height()
+        )),
         "and composes where the field moved to"
     );
 

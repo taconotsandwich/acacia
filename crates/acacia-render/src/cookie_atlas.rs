@@ -388,7 +388,7 @@ impl CookieAtlas {
             for dx in 0..rect.width {
                 let sx = ((dx as u64 * src_w as u64) / rect.width as u64).min(src_w as u64 - 1) as usize;
                 let idx = (sy * src_w as usize + sx) * 4;
-                let linear = acacia_core::Color::new(
+                let linear = acacia_core::engine::color(
                     rgba[idx] as f32 / 255.0,
                     rgba[idx + 1] as f32 / 255.0,
                     rgba[idx + 2] as f32 / 255.0,

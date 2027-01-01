@@ -21,7 +21,8 @@ use super::validation::prepare_reference_tables;
 #[cfg(any(feature = "managed-scripting", feature = "dimension-3d"))]
 use acacia_api_desc::DescriptorKey;
 use acacia_core::__private::collections::HashMap;
-use acacia_core::{AssetId, Entity};
+use acacia_core::engine::ToGlam;
+use acacia_core::{AssetId, Entity, Vector3};
 #[cfg(any(feature = "managed-scripting", all(feature = "scripting", feature = "dimension-3d")))]
 use acacia_script_fields::PendingScriptFields;
 use uuid::Uuid;

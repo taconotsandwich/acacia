@@ -551,6 +551,42 @@ fn generated_ffi_structs_emit_inline_compile_time_layout_assertions() {
 }
 
 #[test]
+fn vector_fields_take_the_script_vector_types() {
+    let model = ApiModel::load_str(
+        r#"
+            [[types]]
+            name = "f32"
+            kind = "primitive"
+
+            [[types]]
+            name = "Vec2"
+            kind = "struct"
+            fields = [{ name = "x", type = "f32" }, { name = "y", type = "f32" }]
+
+            [[types]]
+            name = "Vec3"
+            kind = "struct"
+            fields = [{ name = "x", type = "f32" }, { name = "y", type = "f32" }, { name = "z", type = "f32" }]
+
+            [[types]]
+            name = "Hit"
+            kind = "struct"
+            generate_ffi = true
+            fields = [
+                { name = "point", type = "Vec3" },
+                { name = "uv", type = "Vec2" },
+            ]
+        "#,
+    )
+    .unwrap();
+    let output = emit_rust_ffi_types(&model);
+    assert!(
+        output.contains("    pub point: Vector3,\n    pub uv: Vector2,\n"),
+        "{output}"
+    );
+}
+
+#[test]
 fn no_ffi_types_when_disabled() {
     let model = ApiModel::load_str(
         r#"

@@ -1,5 +1,4 @@
-use crate::ffi_types::FfiBVec3;
-use crate::ffi_types::FfiRigidbody3D;
+use crate::ffi_types::{FfiBVec3, FfiRigidbody3D};
 use acacia_core::BodyType;
 use acacia_physics3d::Rigidbody3D;
 use acacia_scripting_core::FfiBodyType;
@@ -42,12 +41,12 @@ pub fn rigidbody_to_ffi(rb: Rigidbody3D) -> FfiRigidbody3D {
 
 pub fn rigidbody_from_ffi(ffi: FfiRigidbody3D) -> Result<Rigidbody3D, StatusCode> {
     let mut rb = Rigidbody3D::default()
-        .with_freeze_rotation(glam::BVec3::new(
+        .with_freeze_rotation(acacia_core::BVec3::new(
             ffi.freeze_rotation.x != 0,
             ffi.freeze_rotation.y != 0,
             ffi.freeze_rotation.z != 0,
         ))
-        .with_freeze_position(glam::BVec3::new(
+        .with_freeze_position(acacia_core::BVec3::new(
             ffi.freeze_position.x != 0,
             ffi.freeze_position.y != 0,
             ffi.freeze_position.z != 0,
@@ -68,8 +67,8 @@ pub fn rigidbody_from_ffi(ffi: FfiRigidbody3D) -> Result<Rigidbody3D, StatusCode
 
 // --- BVec3 ---
 
-impl From<glam::BVec3> for FfiBVec3 {
-    fn from(v: glam::BVec3) -> Self {
+impl From<acacia_core::BVec3> for FfiBVec3 {
+    fn from(v: acacia_core::BVec3) -> Self {
         FfiBVec3 {
             x: v.x as u8,
             y: v.y as u8,
@@ -78,8 +77,8 @@ impl From<glam::BVec3> for FfiBVec3 {
     }
 }
 
-impl From<FfiBVec3> for glam::BVec3 {
+impl From<FfiBVec3> for acacia_core::BVec3 {
     fn from(v: FfiBVec3) -> Self {
-        glam::BVec3::new(v.x != 0, v.y != 0, v.z != 0)
+        acacia_core::BVec3::new(v.x != 0, v.y != 0, v.z != 0)
     }
 }

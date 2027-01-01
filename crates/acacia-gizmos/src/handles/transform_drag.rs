@@ -1,4 +1,5 @@
-use acacia_core::{GizmoTool, NodePose3D, TransformSpace};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{GizmoTool, NodePose3D, TransformSpace, Vector3};
 use glam::{Quat, Vec2, Vec3};
 
 use crate::transform_gizmo::rect::{rect_half_extents_2d, rect_half_extents_3d};
@@ -56,7 +57,7 @@ impl TransformDrag {
             cursor_px,
             start,
             origin,
-            start.rotation,
+            start.rotation.to_glam(),
             NodePose3D::IDENTITY,
             None,
             Vec2::ZERO,
@@ -114,8 +115,8 @@ impl TransformDrag {
             space,
             pixel_grid_snap_2d,
             world_rotation: world_rot,
-            parent_rotation: parent_world.rotation.normalize(),
-            parent_scale: parent_world.scale,
+            parent_rotation: parent_world.rotation.normalize().to_glam(),
+            parent_scale: parent_world.scale.to_glam(),
             rect_half,
             rect_offset,
             snap,
@@ -179,8 +180,8 @@ impl TransformDrag {
                     }
                     world_delta = target - self.origin;
                 }
-                result.position =
-                    self.start.position + parent_inv_vector(self.parent_rotation, self.parent_scale, world_delta);
+                result.position = self.start.position
+                    + parent_inv_vector(self.parent_rotation, self.parent_scale, world_delta).to_script();
             }
             (GizmoTool::Scale | GizmoTool::Universal, TransformGizmoPart::Uniform) => {
                 let start_pt = self.start_point?;
@@ -190,7 +191,7 @@ impl TransformDrag {
                 if self.snap.enabled {
                     factor = snap_scalar(factor, self.snap.scale_step).max(MIN_EXTENT);
                 }
-                result.scale = Vec3::new(
+                result.scale = Vector3::new(
                     scale_axis(self.start.scale.x, factor),
                     scale_axis(self.start.scale.y, factor),
                     scale_axis(self.start.scale.z, factor),
@@ -221,8 +222,8 @@ impl TransformDrag {
                     let normal_off = plane_normal * world_delta.dot(plane_normal);
                     world_delta = u * du + v * dv + normal_off;
                 }
-                result.position =
-                    self.start.position + parent_inv_vector(self.parent_rotation, self.parent_scale, world_delta);
+                result.position = self.start.position
+                    + parent_inv_vector(self.parent_rotation, self.parent_scale, world_delta).to_script();
             }
             (GizmoTool::Rect, TransformGizmoPart::RectCorner(idx) | TransformGizmoPart::RectEdge(idx)) => {
                 let start_pt = self.start_point?;
@@ -239,8 +240,8 @@ impl TransformDrag {
                 result.scale.x = new_sx;
                 result.scale.y = new_sy;
                 let world_shift = u * shift_x + v * shift_y;
-                result.position =
-                    self.start.position + parent_inv_vector(self.parent_rotation, self.parent_scale, world_shift);
+                result.position = self.start.position
+                    + parent_inv_vector(self.parent_rotation, self.parent_scale, world_shift).to_script();
             }
             (GizmoTool::Scale, TransformGizmoPart::AxisX | TransformGizmoPart::AxisY | TransformGizmoPart::AxisZ)
             | (
@@ -289,7 +290,9 @@ impl TransformDrag {
                 }
                 delta_angle = delta;
                 let world_delta_rot = Quat::from_axis_angle(plane_normal, delta);
-                result.rotation = apply_world_rotation(self.parent_rotation, self.start.rotation, world_delta_rot);
+                result.rotation =
+                    apply_world_rotation(self.parent_rotation, self.start.rotation.to_glam(), world_delta_rot)
+                        .to_script();
             }
             _ => {}
         }

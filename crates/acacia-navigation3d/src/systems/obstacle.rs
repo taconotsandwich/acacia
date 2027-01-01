@@ -3,6 +3,7 @@
 use crate::obstacle::{ObservedNavigationObstacle, ObstacleShape3D, ObstacleVolume, obstacle_footprint};
 use crate::{Avoidance3D, NavigationObstacleObservations};
 use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::{Active, WorldTransform3D};
 use acacia_navigation::rvo::RvoSimulation;
@@ -62,14 +63,14 @@ pub fn collect_nav_mesh_obstacles_3d(
 ) -> Vec<ObservedObstacle3D> {
     let mut observed = Vec::new();
     for (entity, obstacle, transform) in obstacles.iter() {
-        for (start, end) in footprint_segments(transform.position(), &obstacle.shape) {
+        for (start, end) in footprint_segments(transform.position().to_glam(), &obstacle.shape) {
             rvo.add_static_obstacle(start, end);
         }
         observed.push(ObservedObstacle3D {
             entity,
             obstacle: obstacle.clone(),
-            position: transform.position(),
-            rotation: transform.rotation(),
+            position: transform.position().to_glam(),
+            rotation: transform.rotation().to_glam(),
         });
     }
     observed

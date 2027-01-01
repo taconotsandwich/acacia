@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::f32::consts::PI;
 use std::sync::{Arc, Mutex};
 
@@ -406,7 +407,7 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
         .with_clear_color([0.0, 0.0, 0.0, 1.0]);
     let cam_transform =
         acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 6.0), Quat::from_rotation_y(PI), Vec3::ONE);
-    let view_proj = camera.projection_matrix() * camera.view_matrix(&cam_transform);
+    let view_proj = (camera.view_matrix(&cam_transform) * camera.projection_matrix()).to_glam();
     let cam_entity = app.world.spawn();
     app.world.add_component(cam_entity, camera);
     app.world.add_component(cam_entity, cam_transform);
@@ -493,7 +494,11 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
     // frame 0's pyramid, then phase 2 recovers only Disoccluded R against the rebuilt HiZ.
     {
         let mut tr = app.world.get_mut::<WorldTransform3D>(blocker_r).unwrap();
-        *tr = acacia_ecs::engine::world_transform_3d(blocker_r_frame1_pos, tr.rotation(), blocker_r_frame1_scale);
+        *tr = acacia_ecs::engine::world_transform_3d(
+            blocker_r_frame1_pos,
+            tr.rotation().to_glam(),
+            blocker_r_frame1_scale,
+        );
     }
     app.run_frame(FrameExecution::UpdateAndRender);
     app.world.resource::<FrameTarget>().render_result().unwrap();

@@ -1,10 +1,11 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use std::sync::Arc;
 
 use acacia_core::{
     AssetId, AssetRef, Color, Entity, SettingBlend, SettingBlock, SettingField, SettingOverride, SettingSchema,
-    SettingValue,
+    SettingValue, Vector2, Vector3, Vector4,
 };
-use glam::{DVec4, Vec2, Vec3, Vec4};
+use glam::DVec4;
 
 use crate::registry::Inventory;
 use crate::{ZoneContribution, ZoneError, ZoneErrorCode, ZoneResolveMode, ZoneType};
@@ -378,47 +379,47 @@ fn normalized_lerp(
             Some(SettingValue::F32(clamp_scalar_to_range(acc, schema)))
         }
         SettingValue::Vec2(b) => {
-            let mut acc = b.as_dvec2() * base_weight;
+            let mut acc = b.to_glam().as_dvec2() * base_weight;
             for item in matched {
                 let src = &item.block.values()[field_idx];
                 if src.overrides
                     && let SettingValue::Vec2(v) = src.value
                 {
-                    acc += v.as_dvec2() * item.resolved_weight;
+                    acc += v.to_glam().as_dvec2() * item.resolved_weight;
                 }
             }
-            Some(SettingValue::Vec2(Vec2::new(
+            Some(SettingValue::Vec2(Vector2::new(
                 clamp_scalar_to_range(acc.x, schema),
                 clamp_scalar_to_range(acc.y, schema),
             )))
         }
         SettingValue::Vec3(b) => {
-            let mut acc = b.as_dvec3() * base_weight;
+            let mut acc = b.to_glam().as_dvec3() * base_weight;
             for item in matched {
                 let src = &item.block.values()[field_idx];
                 if src.overrides
                     && let SettingValue::Vec3(v) = src.value
                 {
-                    acc += v.as_dvec3() * item.resolved_weight;
+                    acc += v.to_glam().as_dvec3() * item.resolved_weight;
                 }
             }
-            Some(SettingValue::Vec3(Vec3::new(
+            Some(SettingValue::Vec3(Vector3::new(
                 clamp_scalar_to_range(acc.x, schema),
                 clamp_scalar_to_range(acc.y, schema),
                 clamp_scalar_to_range(acc.z, schema),
             )))
         }
         SettingValue::Vec4(b) => {
-            let mut acc = b.as_dvec4() * base_weight;
+            let mut acc = b.to_glam().as_dvec4() * base_weight;
             for item in matched {
                 let src = &item.block.values()[field_idx];
                 if src.overrides
                     && let SettingValue::Vec4(v) = src.value
                 {
-                    acc += v.as_dvec4() * item.resolved_weight;
+                    acc += v.to_glam().as_dvec4() * item.resolved_weight;
                 }
             }
-            Some(SettingValue::Vec4(Vec4::new(
+            Some(SettingValue::Vec4(Vector4::new(
                 clamp_scalar_to_range(acc.x, schema),
                 clamp_scalar_to_range(acc.y, schema),
                 clamp_scalar_to_range(acc.z, schema),
@@ -426,16 +427,16 @@ fn normalized_lerp(
             )))
         }
         SettingValue::Color(b) => {
-            let mut acc: DVec4 = b.to_linear().as_dvec4() * base_weight;
+            let mut acc: DVec4 = b.to_linear().to_glam().as_dvec4() * base_weight;
             for item in matched {
                 let src = &item.block.values()[field_idx];
                 if src.overrides
                     && let SettingValue::Color(v) = src.value
                 {
-                    acc += v.to_linear().as_dvec4() * item.resolved_weight;
+                    acc += v.to_linear().to_glam().as_dvec4() * item.resolved_weight;
                 }
             }
-            Some(SettingValue::Color(Color::from_linear(acc.as_vec4())))
+            Some(SettingValue::Color(Color::from_linear(acc.as_vec4().to_script())))
         }
         _ => None,
     }

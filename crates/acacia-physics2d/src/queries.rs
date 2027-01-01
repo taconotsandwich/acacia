@@ -6,9 +6,8 @@
 //! with 2D types. `hit_backfaces` is omitted because 2D queries have no
 //! backface distinction.
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_physics_core::PhysicsLayerMask;
-use glam::Vec2;
 
 /// Filter for physics queries. `None` for `layers` means "all layers".
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -32,8 +31,8 @@ pub enum QueryTriggerMode2D {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PhysicsHit2D {
     pub entity: Entity,
-    pub point: Vec2,
-    pub normal: Vec2,
+    pub point: Vector2,
+    pub normal: Vector2,
     pub distance: f32,
 }
 

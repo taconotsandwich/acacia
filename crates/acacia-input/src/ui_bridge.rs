@@ -5,6 +5,8 @@
 #[cfg(feature = "action-maps")]
 mod prompts;
 
+#[cfg(feature = "action-maps")]
+use acacia_core::Vector2;
 use acacia_input_core::cursor::{CursorRequest, CursorState};
 
 use crate::engine::InputState;
@@ -600,7 +602,7 @@ impl InputState {
             if let Some(id) = nav_id {
                 let val = state.intent_log.current_value(id);
                 let next_dir = match val {
-                    crate::InputValue::Vector2([x, y]) => {
+                    crate::InputValue::Vector2(Vector2 { x, y }) => {
                         let threshold = if self.prev_ui_nav_direction.is_some() {
                             0.35
                         } else {

@@ -3,9 +3,10 @@
 //! ambient invariance, BillboardRenderer flag independence, and deferred LOD
 //! crossfade flag persistence across runtime toggles.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 
-use acacia_core::{AssetId, ShadowCastingMode};
+use acacia_core::{AssetId, ShadowCastingMode, Vector2};
 use acacia_ecs::WorldTransform3D;
 use acacia_light3d::DirectionalLight3D;
 use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, ContactShadowConfig, MaterialStore};
@@ -16,7 +17,7 @@ use acacia_render3d::{
     InstanceTable, InstancedMeshRenderer, LodCrossfade, LodIndex, MaterialId, MeshRenderer, ProjectionType,
     lod_screen_size, pack_instance_flags,
 };
-use glam::{Mat4, Quat, Vec2, Vec3};
+use glam::{Mat4, Quat, Vec3};
 
 use super::super::super::{NO_EXTRA, SIZE, loaded, pixel, render, world_space_app};
 use super::super::{FACE, FORWARD, author, face_view, shadow_occluder, sun, white};
@@ -152,8 +153,9 @@ fn receive_shadows_suppresses_shadow_maps_for_mesh_skinned_and_instanced_in_forw
                 Vec3::new(32.0, 32.0, 1.0),
                 Quat::IDENTITY,
                 Vec3::new(-16.0, 0.0, 10.0),
-            )])
-            .unwrap();
+            )
+            .to_script()])
+                .unwrap();
             let receiver = app.world.spawn();
             app.world.add_component(receiver, inst);
             app.world.add_component(receiver, WorldTransform3D::default());
@@ -223,7 +225,7 @@ fn receive_shadows_suppresses_contact_shadows_in_forward_and_deferred() {
         app.world.add_component(
             light,
             acacia_ecs::Transform3D::identity()
-                .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4))
+                .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4).to_script())
                 .to_world(),
         );
         let lit = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
@@ -279,8 +281,8 @@ fn billboard_and_no_receive_shadows_flags_do_not_disturb_each_other() {
         // is edge-on and invisible (clear red), whereas INSTANCE_FLAG_BILLBOARD
         // rotates the quad normal to +X to fill the center pixel.
         *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::Transform3D::identity()
-            .with_local_position(center + Vec3::new(12.0, 0.0, 0.0))
-            .with_local_rotation(Quat::from_rotation_y(-FRAC_PI_2))
+            .with_local_position((center + Vec3::new(12.0, 0.0, 0.0)).to_script())
+            .with_local_rotation(Quat::from_rotation_y(-FRAC_PI_2).to_script())
             .to_world();
 
         let sun_entity = app.world.spawn();
@@ -295,7 +297,7 @@ fn billboard_and_no_receive_shadows_flags_do_not_disturb_each_other() {
         app.world.add_component(
             sun_entity,
             acacia_ecs::Transform3D::identity()
-                .with_local_rotation(Quat::from_rotation_y(-3.0 * FRAC_PI_4))
+                .with_local_rotation(Quat::from_rotation_y(-3.0 * FRAC_PI_4).to_script())
                 .to_world(),
         );
 
@@ -306,12 +308,12 @@ fn billboard_and_no_receive_shadows_flags_do_not_disturb_each_other() {
             billboard,
             BillboardRenderer::default()
                 .with_material(mat)
-                .with_size(Vec2::splat(16.0)),
+                .with_size(Vector2::splat(16.0)),
         );
         app.world.add_component(
             billboard,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(center)
+                .with_local_position(center.to_script())
                 .to_world(),
         );
 
@@ -395,7 +397,7 @@ fn deferred_lod_crossfade_keeps_receive_shadows_across_both_levels_and_runtime_t
     let wt = *app.world.get_component::<WorldTransform3D>(receiver).unwrap();
     let mut base_mesh = cube_mesh();
     let (center, radius) = acacia_render3d::bounding_sphere(&base_mesh.bounds(), &wt);
-    let screen_size = lod_screen_size(radius, (center - cam_pos).length(), fov_y, SIZE as f32);
+    let screen_size = lod_screen_size(radius, (center - cam_pos.to_glam()).length(), fov_y, SIZE as f32);
     let lod1_mesh = cube_mesh();
     acacia_mesh::engine::lods_mut(&mut base_mesh).push(LodLevel {
         mesh: lod1_mesh.clone(),

@@ -1,5 +1,5 @@
-use acacia_core::AssetId;
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+use acacia_core::{AssetId, Quaternion, Vector3};
 
 use super::*;
 
@@ -23,17 +23,17 @@ fn entity_max_values() {
 
 #[test]
 fn vec3_round_trip() {
-    let v = Vec3::new(1.0, -2.5, 7.77);
+    let v = Vector3::new(1.0, -2.5, 7.77);
     let ffi: FfiVec3 = v.into();
-    let back: Vec3 = ffi.into();
+    let back: Vector3 = ffi.into();
     assert_eq!(v, back);
 }
 
 #[test]
 fn quat_round_trip() {
-    let q = Quat::from_xyzw(0.1, 0.2, 0.3, 0.9);
+    let q = Quaternion::new(0.1, 0.2, 0.3, 0.9);
     let ffi: FfiQuat = q.into();
-    let back: Quat = ffi.into();
+    let back: Quaternion = ffi.into();
     assert_eq!(q.x, back.x);
     assert_eq!(q.y, back.y);
     assert_eq!(q.z, back.z);
@@ -44,9 +44,9 @@ fn quat_round_trip() {
 #[test]
 fn transform_round_trip() {
     let t = acacia_ecs::transform3d::Transform3D::identity()
-        .with_local_position(Vec3::new(1.0, 2.0, 3.0))
-        .with_local_rotation(Quat::from_xyzw(0.0, 0.0, 0.0, 1.0))
-        .with_local_scale(Vec3::new(1.0, 1.0, 1.0));
+        .with_local_position(Vector3::new(1.0, 2.0, 3.0))
+        .with_local_rotation(Quaternion::new(0.0, 0.0, 0.0, 1.0))
+        .with_local_scale(Vector3::new(1.0, 1.0, 1.0));
     let ffi: FfiTransform3D = t.into();
     let back: acacia_ecs::transform3d::Transform3D = ffi.into();
     assert_eq!(t.local_position(), back.local_position());

@@ -1,5 +1,7 @@
 use acacia_app::{App, SettingsProvider};
 use acacia_binary::{Table, Value};
+use acacia_core::Vector2;
+use acacia_core::engine::ToScript;
 use acacia_ecs::{Children, Parent, WorldTransform2D};
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::agent_type::NavAgentTypeId;
@@ -37,7 +39,7 @@ fn unconfigured_agent_types_use_the_builtin_humanoid_but_explicit_lists_are_auth
     app.add_plugin(NavigationPlugin2D);
     let surface = app.world.spawn();
     app.world
-        .add_component(surface, NavMeshSurface2D::default().with_outline(outline()));
+        .add_component(surface, NavMeshSurface2D::default().with_outline(outline().to_script()));
     engine::bake_scene(&mut app.world, NavAgentTypeId(0)).unwrap();
     assert_eq!(
         engine::query(&app.world.resource::<NavigationWorld2D>(), NavAgentTypeId(0))
@@ -70,7 +72,7 @@ fn scene_bake_collects_active_transformed_surfaces_and_static_obstacles() {
     let mut app = app();
     let surface = app.world.spawn();
     app.world
-        .add_component(surface, NavMeshSurface2D::default().with_outline(outline()));
+        .add_component(surface, NavMeshSurface2D::default().with_outline(outline().to_script()));
     app.world.add_component(
         surface,
         acacia_ecs::engine::world_transform_2d(Vec2::new(10.0, 20.0), 0.0, glam::Vec2::ONE),
@@ -80,7 +82,7 @@ fn scene_bake_collects_active_transformed_surfaces_and_static_obstacles() {
         obstacle,
         NavMeshObstacle2D::default()
             .with_shape(ObstacleShape2D::Box {
-                half_extents: Vec2::ONE,
+                half_extents: Vector2::ONE,
             })
             .with_carve(false),
     );
@@ -187,7 +189,7 @@ fn navigation2d_settings_roundtrip_and_scene_bake_uses_vertex_cap() {
     app.world.insert_resource(config);
     let surface = app.world.spawn();
     app.world
-        .add_component(surface, NavMeshSurface2D::default().with_outline(outline()));
+        .add_component(surface, NavMeshSurface2D::default().with_outline(outline().to_script()));
     engine::bake_scene(&mut app.world, NavAgentTypeId(0)).unwrap();
     assert!(
         engine::query(&app.world.resource::<NavigationWorld2D>(), NavAgentTypeId(0))

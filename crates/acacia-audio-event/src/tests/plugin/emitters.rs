@@ -1,5 +1,6 @@
 use acacia_audio_device::{Audio, AudioState};
-use acacia_core::AssetId;
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Vector2};
 use acacia_ecs::WorldTransform3D;
 use acacia_loader::Handle;
 use acacia_node::NodeComponentRegistry;
@@ -37,8 +38,8 @@ fn source_at(app: &mut App, position: Vec3, rotation: Quat) -> Entity {
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
-            .with_local_rotation(rotation)
+            .with_local_position(position.to_script())
+            .with_local_rotation(rotation.to_script())
             .to_world(),
     );
     entity
@@ -114,7 +115,7 @@ fn a_two_dimensional_source_turns_its_positions_in_the_plane() {
     app.world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(glam::Vec2::new(5.0, 0.0))
+            .with_local_position(Vector2::new(5.0, 0.0))
             .with_local_rotation(std::f32::consts::FRAC_PI_2)
             .to_world(),
     );

@@ -2,6 +2,8 @@
 use acacia_app::Time;
 use acacia_app::{App, Plugin};
 #[cfg(all(not(feature = "server"), any(feature = "dimension-2d", feature = "dimension-3d")))]
+use acacia_core::engine::ToGlam;
+#[cfg(all(not(feature = "server"), any(feature = "dimension-2d", feature = "dimension-3d")))]
 use acacia_ecs::Active;
 #[cfg(not(feature = "server"))]
 use acacia_ecs::{Phase, World};
@@ -126,7 +128,7 @@ fn collect_renderers_2d(world: &mut World, config: &GizmoConfigStore, out: &mut 
         out.extend_filtered(
             &renderer.gizmo.batch,
             &crate::stream::GizmoBatchTransform {
-                matrix: affine2_to_mat4(tf.affine()),
+                matrix: affine2_to_mat4(tf.to_matrix().to_glam()),
                 tint: Some(renderer.tint),
                 line_width_scale: config.global_line_width_scale,
                 group: config.group(renderer.group),
@@ -143,7 +145,11 @@ fn collect_renderers_3d(world: &mut World, config: &GizmoConfigStore, out: &mut 
         if !renderer.enabled || renderer.gizmo.is_empty() {
             return;
         }
-        let matrix = glam::Mat4::from_scale_rotation_translation(tf.scale(), tf.rotation(), tf.position());
+        let matrix = glam::Mat4::from_scale_rotation_translation(
+            tf.scale().to_glam(),
+            tf.rotation().to_glam(),
+            tf.position().to_glam(),
+        );
         out.extend_filtered(
             &renderer.gizmo.batch,
             &crate::stream::GizmoBatchTransform {

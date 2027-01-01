@@ -1,4 +1,4 @@
-use acacia_core::Rect;
+use acacia_core::{Rect, Vector2};
 use acacia_ecs::WorldTransform2D;
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_sprite_2d;
@@ -123,7 +123,7 @@ fn editor_2d_grid_draws_world_axes() {
         &mut frame,
         width as u32,
         height as u32,
-        Rect::from_min_max(Vec2::splat(-2.0), Vec2::splat(2.0)),
+        Rect::from_min_max(Vector2::splat(-2.0), Vector2::splat(2.0)),
         1.0,
         None,
     );
@@ -207,9 +207,9 @@ fn frame_selected_uses_2d_transform_when_no_3d_transform_exists() {
     renderer.app.world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::new(12.0, -8.0))
+            .with_local_position(Vector2::new(12.0, -8.0))
             .with_local_rotation(0.0)
-            .with_local_scale(Vec2::ONE)
+            .with_local_scale(Vector2::ONE)
             .to_world(),
     );
     renderer.entity_to_node.insert(entity, "selected-2d-node".to_string());

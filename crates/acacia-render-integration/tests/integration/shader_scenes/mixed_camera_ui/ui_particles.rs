@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution, MinimalPlugins, SortLayer, SortOrder};
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
-use acacia_core::{AssetId, AssetRef};
+use acacia_core::{AssetId, AssetRef, Vector2, Vector4};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Name, Phase, RenderLayers};
 use acacia_gpu::{
@@ -31,7 +31,6 @@ use acacia_ui_paint::{UIDynamicImageSources, UIDynamicSourceFormat};
 use acacia_vfx::engine::ui::{VFX_AUTHORING_OWNER, VFX_RUNTIME_EXTENSION, vfx_authoring_fragment};
 use acacia_vfx::{ParticleColor, ParticleEffect, ParticleValue};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
-use glam::Vec4;
 
 /// The image of the render texture with handle `bits`.
 fn render(bits: u64) -> UIImage {
@@ -46,11 +45,11 @@ fn overlay_canvas(document: acacia_loader::Handle<NodeAsset>) -> UICanvas {
         .with_target_window(PRIMARY_WINDOW_ID)
         .with_sort_layer(SortLayer::new(1))
         .with_sort_order(SortOrder::new(0))
-        .with_reference_resolution([SIZE as f32, SIZE as f32])
+        .with_reference_resolution(Vector2::new(SIZE as f32, SIZE as f32))
         .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
         .with_match_width_or_height(0.5)
         .with_pixels_per_unit(1.0)
-        .with_world_size([1.0, 1.0])
+        .with_world_size(Vector2::new(1.0, 1.0))
         .with_depth_test(false)
         .with_face_camera(false)
 }
@@ -382,7 +381,8 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
     acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(10.0);
     acacia_vfx::engine::effect::initial_mut(&mut effect).speed = ParticleValue::constant(0.0);
     acacia_vfx::engine::effect::initial_mut(&mut effect).size = ParticleValue::constant(16.0);
-    acacia_vfx::engine::effect::initial_mut(&mut effect).color = ParticleColor::constant(Vec4::new(1.0, 0.0, 0.0, 1.0));
+    acacia_vfx::engine::effect::initial_mut(&mut effect).color =
+        ParticleColor::constant(Vector4::new(1.0, 0.0, 0.0, 1.0));
     acacia_vfx::engine::effect::culling_mut(&mut effect).simulate_off_screen = true;
     let effect_id = AssetId::new();
     let effect_bytes = acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).unwrap()).unwrap();

@@ -1,7 +1,7 @@
+use acacia_core::{Vector2, Vector3};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use glam::{Vec2, Vec3};
 use tracing::{Event, Subscriber};
 use tracing_subscriber::Layer;
 use tracing_subscriber::layer::{Context, SubscriberExt};
@@ -109,11 +109,11 @@ fn a_profile_beyond_the_last_slot_scatters_no_light() {
 fn every_slot_packs_for_the_shading() {
     let mut table = DiffusionProfileTable::new();
     let skin = DiffusionProfile {
-        scatter_color: Vec3::new(1.0, 0.5, 0.25),
+        scatter_color: Vector3::new(1.0, 0.5, 0.25),
         scatter_distance: 0.004,
-        transmission_tint: Vec3::new(0.9, 0.3, 0.2),
+        transmission_tint: Vector3::new(0.9, 0.3, 0.2),
         ior: 1.33,
-        thickness_range: Vec2::new(0.001, 0.01),
+        thickness_range: Vector2::new(0.001, 0.01),
     };
     let id = AssetId::new();
     table.insert(AssetId::new(), profile(0.001));
@@ -136,7 +136,7 @@ fn every_slot_packs_for_the_shading() {
 #[test]
 fn a_non_scattering_profile_has_zero_radius_and_keeps_its_transmission() {
     let profile = DiffusionProfile {
-        scatter_color: Vec3::ZERO,
+        scatter_color: Vector3::ZERO,
         ..DiffusionProfile::default()
     };
     let mut table = DiffusionProfileTable::new();

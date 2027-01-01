@@ -30,7 +30,7 @@ fn graph_node_rect(session: &EditorSession, node: acacia_graph::NodeId) -> (f32,
         .find(|projected| projected.id == node)
         .expect("the reference node must project")
         .rect;
-    (rect.x, rect.y)
+    (rect.x(), rect.y())
 }
 
 /// Moving the bounds-defining node shifts the origin, and the compensation both keeps
@@ -177,8 +177,8 @@ fn graph_panel_prepares_content_and_clears_geometry_without_losing_view_preferen
     surface.set_minimap_visible(false);
     let panel = surface.project_session(&mut session).unwrap();
     assert_eq!(panel.name, "panel-view.acaciadata");
-    assert!(panel.content.width > 0.0);
-    assert!(panel.content.height > 0.0);
+    assert!(panel.content.width() > 0.0);
+    assert!(panel.content.height() > 0.0);
     assert_eq!(surface.selectable_elements().len(), 2);
     let before = session.graphs().graph_snapshot().unwrap().view;
     let desired = [37.0, 29.0];

@@ -25,6 +25,7 @@
 
 #![allow(clippy::too_many_arguments)]
 
+use acacia_core::engine::ToGlam;
 use glam::Vec3;
 
 use super::{BakeObstacle, BakeSurface, NavMeshBakeSettings3D};
@@ -199,8 +200,8 @@ pub(crate) fn compute_bounds(surfaces: &[BakeSurface]) -> Option<(Vec3, Vec3)> {
     let mut any = false;
     for surface in surfaces {
         for v in &surface.vertices {
-            min = min.min(*v);
-            max = max.max(*v);
+            min = min.min(v.to_glam());
+            max = max.max(v.to_glam());
             any = true;
         }
     }
@@ -258,7 +259,7 @@ fn rasterize_surface(
         };
         let span_area = if walkable_slope { area } else { AREA_NOT_WALKABLE };
 
-        rasterize_triangle(hf, a, b, c, span_area, walkable_slope);
+        rasterize_triangle(hf, a.to_glam(), b.to_glam(), c.to_glam(), span_area, walkable_slope);
     }
 }
 
@@ -481,7 +482,7 @@ fn carve_obstacle(hf: &mut Heightfield, obstacle: &BakeObstacle, agent_radius: f
     for z in z0..=z1 {
         for x in x0..=x1 {
             let world_xz = Vec3::new(bmin.x + (x as f32 + 0.5) * cs, center.y, bmin.z + (z as f32 + 0.5) * cs);
-            let local = inv_rot * (world_xz - center);
+            let local = inv_rot.to_glam() * (world_xz - center.to_glam());
             if inside_local_footprint(&footprint, local, agent_radius) {
                 let col_idx = hf.col_index(x, z);
                 for span in hf.spans[col_idx].iter_mut() {

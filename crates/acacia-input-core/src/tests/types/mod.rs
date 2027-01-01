@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::{Quaternion, Vector2, Vector3};
 
 #[test]
 fn action_value_default_is_none() {
@@ -15,28 +16,28 @@ fn action_value_button() {
     assert!(InputValue::Axis(1.0).button());
     assert!(InputValue::Axis(-0.5).button());
 
-    assert!(!InputValue::Vector2([0.0, 0.0]).button());
-    assert!(InputValue::Vector2([1.0, 0.0]).button());
-    assert!(InputValue::Vector2([0.0, 1.0]).button());
-    assert!(InputValue::Vector2([1.0, 1.0]).button());
+    assert!(!InputValue::Vector2(Vector2::new(0.0, 0.0)).button());
+    assert!(InputValue::Vector2(Vector2::new(1.0, 0.0)).button());
+    assert!(InputValue::Vector2(Vector2::new(0.0, 1.0)).button());
+    assert!(InputValue::Vector2(Vector2::new(1.0, 1.0)).button());
 
-    assert!(!InputValue::Vector3([0.0, 0.0, 0.0]).button());
-    assert!(InputValue::Vector3([0.0, 0.0, 1.0]).button());
+    assert!(!InputValue::Vector3(Vector3::new(0.0, 0.0, 0.0)).button());
+    assert!(InputValue::Vector3(Vector3::new(0.0, 0.0, 1.0)).button());
 
-    assert!(!InputValue::Quaternion([0.0, 0.0, 0.0, 1.0]).button());
-    assert!(InputValue::Quaternion([0.0, 0.0, 1.0, 0.0]).button());
+    assert!(!InputValue::Quaternion(Quaternion::new(0.0, 0.0, 0.0, 1.0)).button());
+    assert!(InputValue::Quaternion(Quaternion::new(0.0, 0.0, 1.0, 0.0)).button());
 
     assert!(
         !InputValue::Pose {
-            position: [0.0, 0.0, 0.0],
-            rotation: [0.0, 0.0, 0.0, 1.0],
+            position: Vector3::ZERO,
+            rotation: Quaternion::IDENTITY,
         }
         .button()
     );
     assert!(
         InputValue::Pose {
-            position: [1.0, 0.0, 0.0],
-            rotation: [0.0, 0.0, 0.0, 1.0],
+            position: Vector3::new(1.0, 0.0, 0.0),
+            rotation: Quaternion::IDENTITY,
         }
         .button()
     );
@@ -54,22 +55,22 @@ fn action_value_axis() {
     assert_eq!(InputValue::Axis(0.5).axis(), 0.5);
     assert_eq!(InputValue::Axis(-1.0).axis(), -1.0);
 
-    let mag = InputValue::Vector2([3.0, 4.0]).axis();
+    let mag = InputValue::Vector2(Vector2::new(3.0, 4.0)).axis();
     assert!((mag - 5.0).abs() < 1e-6, "expected 5.0, got {mag}");
 
-    assert_eq!(InputValue::Vector2([0.0, 0.0]).axis(), 0.0);
-    assert_eq!(InputValue::Vector3([2.0, 3.0, 6.0]).axis(), 7.0);
+    assert_eq!(InputValue::Vector2(Vector2::new(0.0, 0.0)).axis(), 0.0);
+    assert_eq!(InputValue::Vector3(Vector3::new(2.0, 3.0, 6.0)).axis(), 7.0);
     assert_eq!(InputValue::custom(42, 99, []).axis(), 0.0);
     assert_eq!(InputValue::custom(42, 99, [1, 2, 3]).axis(), 1.0);
     assert_eq!(
         InputValue::custom_with_actuation(42, 99, true, 0.75, [1, 2, 3]).axis(),
         0.75
     );
-    assert_eq!(InputValue::Quaternion([0.0, 0.0, 0.0, 1.0]).axis(), 0.0);
+    assert_eq!(InputValue::Quaternion(Quaternion::new(0.0, 0.0, 0.0, 1.0)).axis(), 0.0);
     assert_eq!(
         InputValue::Pose {
-            position: [1.0, 2.0, 3.0],
-            rotation: [0.0, 0.0, 0.0, 1.0],
+            position: Vector3::new(1.0, 2.0, 3.0),
+            rotation: Quaternion::IDENTITY,
         }
         .axis(),
         0.0
@@ -78,16 +79,22 @@ fn action_value_axis() {
 
 #[test]
 fn action_value_vector2() {
-    assert_eq!(InputValue::None.vector2(), [0.0, 0.0]);
-    assert_eq!(InputValue::Button(false).vector2(), [0.0, 0.0]);
-    assert_eq!(InputValue::Button(true).vector2(), [1.0, 0.0]);
+    assert_eq!(InputValue::None.vector2(), Vector2::ZERO);
+    assert_eq!(InputValue::Button(false).vector2(), Vector2::ZERO);
+    assert_eq!(InputValue::Button(true).vector2(), Vector2::new(1.0, 0.0));
 
-    assert_eq!(InputValue::Axis(0.7).vector2(), [0.7, 0.0]);
-    assert_eq!(InputValue::Axis(-1.0).vector2(), [-1.0, 0.0]);
+    assert_eq!(InputValue::Axis(0.7).vector2(), Vector2::new(0.7, 0.0));
+    assert_eq!(InputValue::Axis(-1.0).vector2(), Vector2::new(-1.0, 0.0));
 
-    assert_eq!(InputValue::Vector2([2.0, 3.0]).vector2(), [2.0, 3.0]);
-    assert_eq!(InputValue::Vector3([2.0, 3.0, 4.0]).vector2(), [2.0, 3.0]);
-    assert_eq!(InputValue::custom(42, 99, [1, 2, 3]).vector2(), [0.0, 0.0]);
+    assert_eq!(
+        InputValue::Vector2(Vector2::new(2.0, 3.0)).vector2(),
+        Vector2::new(2.0, 3.0)
+    );
+    assert_eq!(
+        InputValue::Vector3(Vector3::new(2.0, 3.0, 4.0)).vector2(),
+        Vector2::new(2.0, 3.0)
+    );
+    assert_eq!(InputValue::custom(42, 99, [1, 2, 3]).vector2(), Vector2::ZERO);
 }
 
 #[test]
@@ -330,7 +337,7 @@ fn non_default_actuation_quaternion_angle_custom_payload_and_binding_kind() {
     let expected_angle = 2.0 * 0.8f32.acos();
     assert!((quat_schema.value(x_rot).axis() - expected_angle).abs() < 1e-4);
 
-    assert!(InputValue::Quaternion([0.0, 0.0, 0.0, 0.0]).button());
+    assert!(InputValue::Quaternion(Quaternion::new(0.0, 0.0, 0.0, 0.0)).button());
     let custom = InputValue::custom(11, 22, [1, 2, 3]);
     assert_eq!(custom.custom_payload(), Some((11, 22, &[1, 2, 3][..])));
     assert_eq!(InputValue::None.custom_payload(), None);

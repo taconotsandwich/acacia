@@ -1,6 +1,6 @@
+use acacia_core::Vector3;
 use acacia_ecs::Resource;
 use bitflags::bitflags;
-use glam::Vec3;
 
 bitflags! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,41 +39,41 @@ impl Resource for PhysicsDebugConfig {}
 #[derive(Debug, Clone, PartialEq)]
 pub enum DebugDrawCommand {
     Line {
-        start: Vec3,
-        end: Vec3,
+        start: Vector3,
+        end: Vector3,
         color: [f32; 4],
     },
     WireSphere {
-        center: Vec3,
+        center: Vector3,
         radius: f32,
         color: [f32; 4],
     },
     WireCube {
-        center: Vec3,
-        half_extents: Vec3,
+        center: Vector3,
+        half_extents: Vector3,
         color: [f32; 4],
     },
     WireCapsule {
-        center: Vec3,
+        center: Vector3,
         half_height: f32,
         radius: f32,
         color: [f32; 4],
     },
     WireCylinder {
-        center: Vec3,
+        center: Vector3,
         half_height: f32,
         radius: f32,
         color: [f32; 4],
     },
     WireCone {
-        center: Vec3,
+        center: Vector3,
         half_height: f32,
         radius: f32,
         color: [f32; 4],
     },
     Ray {
-        origin: Vec3,
-        direction: Vec3,
+        origin: Vector3,
+        direction: Vector3,
         color: [f32; 4],
     },
 }

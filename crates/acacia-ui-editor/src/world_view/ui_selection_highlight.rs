@@ -44,7 +44,7 @@ impl WorldViewExtension for UISelectionHighlight {
         };
         let rect = self.selection_rect(world);
         let [red, green, blue, alpha] = rgba_f32(info.palette.accent);
-        let color = acacia_core::Color::new(red, green, blue, alpha);
+        let color = acacia_core::engine::color(red, green, blue, alpha);
         (hooks.highlight)(world, rect, color, UI_SELECTION_OUTLINE_WIDTH_PX);
     }
 

@@ -1,4 +1,4 @@
-use glam::Vec4;
+use acacia_core::Vector4;
 
 use crate::parameters::ParameterDecl;
 use crate::random::ParticleRandom;
@@ -17,7 +17,7 @@ pub(crate) struct EvalContext<'a> {
     /// The effect's baked curves.
     pub luts: &'a LutAtlas,
     /// This instance's resolved parameters, in declaration order.
-    pub parameters: &'a [Vec4],
+    pub parameters: &'a [Vector4],
 }
 
 /// A [`ParticleValue`] lowered for evaluation: curves are baked into the
@@ -151,7 +151,7 @@ impl<T: ValueType> CompiledValue<T> {
                 ))
             }
             Self::Parameter { slot, multiplier } => {
-                let value = ctx.parameters.get(slot as usize).copied().unwrap_or(Vec4::ZERO);
+                let value = ctx.parameters.get(slot as usize).copied().unwrap_or(Vector4::ZERO);
                 T::from_array(scaled(value.to_array(), multiplier))
             }
         }
@@ -191,10 +191,10 @@ impl<T: ValueType> CompiledValue<T> {
     /// The largest absolute component this value can take when it reads
     /// `params`: [`max_abs`](Self::max_abs), with a parameter binding
     /// resolved. Infinite when a parameter is.
-    pub(crate) fn max_abs_with(&self, luts: &LutAtlas, params: &[Vec4]) -> f32 {
+    pub(crate) fn max_abs_with(&self, luts: &LutAtlas, params: &[Vector4]) -> f32 {
         match *self {
             Self::Parameter { slot, multiplier } => {
-                let value = params.get(slot as usize).copied().unwrap_or(Vec4::ZERO);
+                let value = params.get(slot as usize).copied().unwrap_or(Vector4::ZERO);
                 scaled(value.to_array(), multiplier)[..T::COMPONENTS]
                     .iter()
                     .fold(0.0f32, |acc, component| acc.max(component.abs()))
@@ -216,12 +216,26 @@ fn parameter_slot(params: &[ParameterDecl], name: &str, components: usize) -> Op
 /// A [`ParticleColor`] lowered for evaluation.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum CompiledColor {
-    Constant(Vec4),
-    Range { min: Vec4, max: Vec4, per_component: bool },
-    Gradient { row: u32 },
-    TwoGradients { min_row: u32, max_row: u32 },
-    RandomColor { row: u32 },
-    Parameter { slot: u32, intensity: f32 },
+    Constant(Vector4),
+    Range {
+        min: Vector4,
+        max: Vector4,
+        per_component: bool,
+    },
+    Gradient {
+        row: u32,
+    },
+    TwoGradients {
+        min_row: u32,
+        max_row: u32,
+    },
+    RandomColor {
+        row: u32,
+    },
+    Parameter {
+        slot: u32,
+        intensity: f32,
+    },
 }
 
 impl CompiledColor {
@@ -231,7 +245,7 @@ impl CompiledColor {
         color: &ParticleColor,
         luts: &mut LutAtlas,
         params: &[ParameterDecl],
-        fallback: Vec4,
+        fallback: Vector4,
     ) -> Self {
         match color {
             ParticleColor::Constant(color) => Self::Constant(*color),
@@ -262,14 +276,14 @@ impl CompiledColor {
     }
 
     /// Evaluate at `x` for the particle drawing from `random` on `channel`.
-    pub(crate) fn eval(&self, x: f32, random: ParticleRandom, channel: u32, ctx: EvalContext<'_>) -> Vec4 {
+    pub(crate) fn eval(&self, x: f32, random: ParticleRandom, channel: u32, ctx: EvalContext<'_>) -> Vector4 {
         match *self {
             Self::Constant(color) => color,
             Self::Range {
                 min,
                 max,
                 per_component,
-            } => Vec4::from_array(random_blend(
+            } => Vector4::from_array(random_blend(
                 min.to_array(),
                 max.to_array(),
                 4,
@@ -284,14 +298,14 @@ impl CompiledColor {
                 .lerp(ctx.luts.sample(max_row, x), random.unit(channel)),
             Self::RandomColor { row } => ctx.luts.sample(row, random.unit(channel)),
             Self::Parameter { slot, intensity } => {
-                let color = ctx.parameters.get(slot as usize).copied().unwrap_or(Vec4::ONE);
-                (color.truncate() * intensity).extend(color.w)
+                let color = ctx.parameters.get(slot as usize).copied().unwrap_or(Vector4::ONE);
+                Vector4::from_xyz(color.as_vector3() * intensity, color.w)
             }
         }
     }
 
     /// The color when it is the same for every particle at every age.
-    pub(crate) fn as_constant(&self) -> Option<Vec4> {
+    pub(crate) fn as_constant(&self) -> Option<Vector4> {
         match self {
             Self::Constant(color) => Some(*color),
             _ => None,

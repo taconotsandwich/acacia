@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use std::collections::HashMap;
 
 use acacia_core::NodePose3D;
@@ -191,7 +192,11 @@ pub(super) fn matrix_to_mat4(m: ufbx::Matrix) -> Mat4 {
 }
 
 pub(super) fn transform_to_model(t: ufbx::Transform) -> NodePose3D {
-    NodePose3D::new(vec3f(t.translation), quatf(t.rotation), vec3f(t.scale))
+    NodePose3D::new(
+        vec3f(t.translation).to_script(),
+        quatf(t.rotation).to_script(),
+        vec3f(t.scale).to_script(),
+    )
 }
 
 pub(super) fn transform_to_bone(t: ufbx::Transform) -> NodePose3D {

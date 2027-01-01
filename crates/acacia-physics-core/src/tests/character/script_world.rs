@@ -1,14 +1,13 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2, Vector3};
 use acacia_script_host::test_harness::ScriptHarness;
 use acacia_script_rs::script::{ScriptCtx, Update, script};
-use glam::{Vec2, Vec3};
 
 use crate::character::{
     CharacterController, CharacterControllerError, CharacterMotionBuffer2D, CharacterMotionBuffer3D,
 };
 
 /// Moves its node in both dimensions, declaring both controllers writable.
-#[script(access(call_write(CharacterController<Vec2>, CharacterController<Vec3>)))]
+#[script(access(call_write(CharacterController<Vector2>, CharacterController<Vector3>)))]
 #[derive(Clone, Default)]
 struct CharacterMover {
     moved: Option<[Result<(), CharacterControllerError>; 2]>,
@@ -18,8 +17,8 @@ impl Update for CharacterMover {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let node = cx.entity();
         self.moved = Some([
-            CharacterController::<Vec2>::move_by(cx, node, Vec2::X),
-            CharacterController::<Vec3>::move_by(cx, node, Vec3::Y),
+            CharacterController::<Vector2>::move_by(cx, node, Vector2::UNIT_X),
+            CharacterController::<Vector3>::move_by(cx, node, Vector3::UNIT_Y),
         ]);
     }
 }
@@ -27,7 +26,7 @@ impl Update for CharacterMover {
 /// Moves its node in 3D, declaring the 3D controller for reading alone. Its
 /// reads claim nothing, and a declaration that reaches nothing is refused, so
 /// the script also names the node's children.
-#[script(access(read(Children), call_read(CharacterController<Vec3>)))]
+#[script(access(read(Children), call_read(CharacterController<Vector3>)))]
 #[derive(Clone, Default)]
 struct ReadOnlyCharacterMover {
     moved: Option<Result<(), CharacterControllerError>>,
@@ -36,13 +35,13 @@ struct ReadOnlyCharacterMover {
 impl Update for ReadOnlyCharacterMover {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let node = cx.entity();
-        self.moved = Some(CharacterController::<Vec3>::move_by(cx, node, Vec3::Y));
+        self.moved = Some(CharacterController::<Vector3>::move_by(cx, node, Vector3::UNIT_Y));
     }
 }
 
 /// Moves its node in 3D, declaring the 2D controller writable but not the 3D
 /// one.
-#[script(access(call_write(CharacterController<Vec2>)))]
+#[script(access(call_write(CharacterController<Vector2>)))]
 #[derive(Clone, Default)]
 struct OtherDimensionMover {
     moved: Option<Result<(), CharacterControllerError>>,
@@ -51,7 +50,7 @@ struct OtherDimensionMover {
 impl Update for OtherDimensionMover {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let node = cx.entity();
-        self.moved = Some(CharacterController::<Vec3>::move_by(cx, node, Vec3::Y));
+        self.moved = Some(CharacterController::<Vector3>::move_by(cx, node, Vector3::UNIT_Y));
     }
 }
 
@@ -60,7 +59,7 @@ impl Update for OtherDimensionMover {
 type Queued<V> = Option<Vec<(Entity, V)>>;
 
 /// The motions queued in each dimension's buffer.
-fn queued(harness: &mut ScriptHarness, node: Entity) -> (Queued<Vec2>, Queued<Vec3>) {
+fn queued(harness: &mut ScriptHarness, node: Entity) -> (Queued<Vector2>, Queued<Vector3>) {
     harness.ctx(node, |ctx| {
         (
             ctx.resource::<CharacterMotionBuffer2D>()
@@ -87,10 +86,10 @@ fn a_move_queues_in_the_buffer_of_its_dimension_in_order() {
 
     let moved = harness.ctx(node, |ctx| {
         [
-            CharacterController::<Vec3>::move_by(ctx, node, Vec3::X),
-            CharacterController::<Vec3>::move_by(ctx, other, Vec3::Y),
-            CharacterController::<Vec2>::move_by(ctx, node, -Vec2::X),
-            CharacterController::<Vec3>::move_by(ctx, node, Vec3::Z),
+            CharacterController::<Vector3>::move_by(ctx, node, Vector3::UNIT_X),
+            CharacterController::<Vector3>::move_by(ctx, other, Vector3::UNIT_Y),
+            CharacterController::<Vector2>::move_by(ctx, node, -Vector2::UNIT_X),
+            CharacterController::<Vector3>::move_by(ctx, node, Vector3::UNIT_Z),
         ]
     });
 
@@ -98,8 +97,12 @@ fn a_move_queues_in_the_buffer_of_its_dimension_in_order() {
     assert_eq!(
         queued(&mut harness, node),
         (
-            Some(vec![(node, -Vec2::X)]),
-            Some(vec![(node, Vec3::X), (other, Vec3::Y), (node, Vec3::Z)])
+            Some(vec![(node, -Vector2::UNIT_X)]),
+            Some(vec![
+                (node, Vector3::UNIT_X),
+                (other, Vector3::UNIT_Y),
+                (node, Vector3::UNIT_Z)
+            ])
         )
     );
 }
@@ -112,9 +115,9 @@ fn a_motion_that_is_not_finite_is_refused_before_the_node_is_checked() {
 
     let refused = harness.ctx(node, |ctx| {
         [
-            CharacterController::<Vec3>::move_by(ctx, node, Vec3::new(0.0, f32::NAN, 0.0)),
-            CharacterController::<Vec3>::move_by(ctx, dead, Vec3::splat(f32::INFINITY)),
-            CharacterController::<Vec2>::move_by(ctx, node, Vec2::new(f32::NEG_INFINITY, 0.0)),
+            CharacterController::<Vector3>::move_by(ctx, node, Vector3::new(0.0, f32::NAN, 0.0)),
+            CharacterController::<Vector3>::move_by(ctx, dead, Vector3::splat(f32::INFINITY)),
+            CharacterController::<Vector2>::move_by(ctx, node, Vector2::new(f32::NEG_INFINITY, 0.0)),
         ]
     });
 
@@ -130,8 +133,8 @@ fn a_dead_node_is_refused_and_nothing_is_queued() {
 
     let refused = harness.ctx(node, |ctx| {
         [
-            CharacterController::<Vec3>::move_by(ctx, dead, Vec3::X).err(),
-            CharacterController::<Vec2>::move_by(ctx, dead, Vec2::X).err(),
+            CharacterController::<Vector3>::move_by(ctx, dead, Vector3::UNIT_X).err(),
+            CharacterController::<Vector2>::move_by(ctx, dead, Vector2::UNIT_X).err(),
         ]
     });
 
@@ -147,13 +150,13 @@ fn an_app_without_the_buffer_of_the_dimension_refuses_the_move() {
 
     let moved = harness.ctx(node, |ctx| {
         (
-            CharacterController::<Vec2>::move_by(ctx, node, Vec2::X),
-            CharacterController::<Vec3>::move_by(ctx, node, Vec3::X),
+            CharacterController::<Vector2>::move_by(ctx, node, Vector2::UNIT_X),
+            CharacterController::<Vector3>::move_by(ctx, node, Vector3::UNIT_X),
         )
     });
 
     assert_eq!(moved, (Err(CharacterControllerError::MissingMotionBuffer), Ok(())));
-    assert_eq!(queued(&mut harness, node), (None, Some(vec![(node, Vec3::X)])));
+    assert_eq!(queued(&mut harness, node), (None, Some(vec![(node, Vector3::UNIT_X)])));
 }
 
 #[test]
@@ -167,7 +170,7 @@ fn a_script_declaring_both_controllers_writable_queues_a_move_in_each() {
     assert_eq!(moved, Some([Ok(()); 2]));
     assert_eq!(
         queued(&mut harness, node),
-        (Some(vec![(node, Vec2::X)]), Some(vec![(node, Vec3::Y)]))
+        (Some(vec![(node, Vector2::UNIT_X)]), Some(vec![(node, Vector3::UNIT_Y)]))
     );
 }
 

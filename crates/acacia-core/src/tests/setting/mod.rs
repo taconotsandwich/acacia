@@ -3,10 +3,9 @@ use alloc::sync::Arc;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use glam::Vec2;
+use crate::{AssetId, Vector2};
 
 use super::*;
-use crate::AssetId;
 
 fn field(name: &str, kind: SettingValueKind, default: SettingValue, blend: SettingBlend) -> SettingField {
     SettingField {
@@ -124,17 +123,6 @@ fn values_are_checked_against_kind_range_and_enum_domain() {
             SettingErrorCode::InvalidValue
         );
     }
-    let tint = field(
-        "tint",
-        SettingValueKind::Color,
-        SettingValue::Color(crate::Color::new(0.0, 0.0, 0.0, 1.0)),
-        SettingBlend::Lerp,
-    );
-    let hot = SettingValue::Color(crate::Color::new(1.2, 0.0, 0.0, 1.0));
-    assert_eq!(
-        tint.validate_value(&hot).unwrap_err().code,
-        SettingErrorCode::InvalidValue
-    );
     let mut mode = field(
         "mode",
         SettingValueKind::Enum,
@@ -164,13 +152,13 @@ fn conversions_round_trip_and_refuse_other_kinds() {
 
 #[test]
 fn vector2_lerp_preserves_both_endpoints_and_the_weighted_interior() {
-    let source = SettingValue::Vec2(Vec2::new(10.0, 4.0));
+    let source = SettingValue::Vec2(Vector2::new(10.0, 4.0));
     for (factor, expected) in [
-        (0.0, Vec2::new(2.0, -4.0)),
-        (0.25, Vec2::new(4.0, -2.0)),
-        (1.0, Vec2::new(10.0, 4.0)),
+        (0.0, Vector2::new(2.0, -4.0)),
+        (0.25, Vector2::new(4.0, -2.0)),
+        (1.0, Vector2::new(10.0, 4.0)),
     ] {
-        let mut value = SettingValue::Vec2(Vec2::new(2.0, -4.0));
+        let mut value = SettingValue::Vec2(Vector2::new(2.0, -4.0));
         value.lerp_in_place(&source, factor);
         assert_eq!(value, SettingValue::Vec2(expected));
     }

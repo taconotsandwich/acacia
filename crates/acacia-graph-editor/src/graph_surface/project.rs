@@ -73,18 +73,14 @@ impl GraphSurfaceState {
         let has_content = !document.nodes.is_empty() || !document.groups.is_empty() || !document.notes.is_empty();
         let content = if has_content {
             let bounds = graph_bounds(&document, snapshot.schema.as_deref());
-            Rect {
-                x: bounds.x + projection.origin[0],
-                y: bounds.y + projection.origin[1],
-                ..bounds
-            }
+            acacia_core::engine::rect(
+                bounds.x() + projection.origin[0],
+                bounds.y() + projection.origin[1],
+                bounds.width(),
+                bounds.height(),
+            )
         } else {
-            Rect {
-                x: 0.0,
-                y: 0.0,
-                width: 0.0,
-                height: 0.0,
-            }
+            Rect::new(0.0, 0.0, 0.0, 0.0)
         };
         self.set_projection(&projection);
         Some(GraphPanel {

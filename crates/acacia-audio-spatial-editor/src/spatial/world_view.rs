@@ -18,6 +18,7 @@ use acacia_audio::AudioSource3D;
 use acacia_audio::AudioSourceComponent as _;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio::AudioSourceSettings;
+use acacia_core::engine::ToGlam;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::Active;
 #[cfg(feature = "dimension-2d")]
@@ -153,8 +154,8 @@ impl WorldViewExtension for SourceRanges {
                     if let Some(transform) = world.get_component::<WorldTransform3D>(entity) {
                         source_3d(
                             source.settings(),
-                            transform.position(),
-                            transform.rotation(),
+                            transform.position().to_glam(),
+                            transform.rotation().to_glam(),
                             colors,
                             &mut line,
                         );
@@ -170,7 +171,7 @@ impl WorldViewExtension for SourceRanges {
                     if let Some(transform) = world.get_component::<WorldTransform2D>(entity) {
                         source_2d(
                             source.settings(),
-                            transform.position(),
+                            transform.position().to_glam(),
                             transform.rotation(),
                             colors,
                             &mut line,

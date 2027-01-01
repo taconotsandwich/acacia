@@ -2,6 +2,7 @@
 //! and scoring engine, including `+Y` (`above`) / `-Y` (`below`) peering and
 //! `+Y` `CellOrientation` rotations.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::BTreeSet;
 
 use acacia_core::BoundsInt;
@@ -82,12 +83,12 @@ pub(crate) fn transform_peering_3d(
                 if value.is_none() {
                     return;
                 }
-                let rotated = orientation.rotate(dir);
-                if rotated == IVec3::Y {
+                let rotated = orientation.rotate(dir.to_script());
+                if rotated.to_glam() == IVec3::Y {
                     out_above = value;
-                } else if rotated == IVec3::NEG_Y {
+                } else if rotated.to_glam() == IVec3::NEG_Y {
                     out_below = value;
-                } else if let Some(slot) = SQUARE_3D_OFFSETS.iter().position(|&d| d == rotated) {
+                } else if let Some(slot) = SQUARE_3D_OFFSETS.iter().position(|&d| d == rotated.to_glam()) {
                     out[slot] = value;
                 }
             };
@@ -219,7 +220,9 @@ fn cell_snapshot_3d(cell_val: TileCell3D, tileset: &Tileset3D, layout: TilemapCe
 pub(crate) fn check_grown_bounds_3d(bounds: BoundsInt, cells: &[IVec3]) -> Result<BoundsInt, AutoTileError> {
     let mut grown = bounds;
     for &cell in cells {
-        grown = grown.encapsulate(cell).ok_or(AutoTileError::BoundsOverflow)?;
+        grown = grown
+            .encapsulate(cell.to_script())
+            .ok_or(AutoTileError::BoundsOverflow)?;
     }
     Ok(grown)
 }
@@ -391,7 +394,7 @@ pub fn apply_auto_tiles_3d(
     cells: &[IVec3],
 ) -> Result<Vec<(IVec3, TileCell3D)>, AutoTileError> {
     let writes = solve_auto_tiles_3d(layout, stagger, tileset, seed, set, Some(terrain), cells, |c| {
-        data.get_tile(c)
+        data.get_tile(c.to_script())
     })?;
     let _ = check_grown_bounds_3d(data.cell_bounds(), cells)?;
     if !writes.is_empty() {
@@ -411,7 +414,9 @@ pub fn erase_auto_tiles_3d(
     set: u32,
     cells: &[IVec3],
 ) -> Result<Vec<(IVec3, TileCell3D)>, AutoTileError> {
-    let writes = solve_auto_tiles_3d(layout, stagger, tileset, seed, set, None, cells, |c| data.get_tile(c))?;
+    let writes = solve_auto_tiles_3d(layout, stagger, tileset, seed, set, None, cells, |c| {
+        data.get_tile(c.to_script())
+    })?;
     if !writes.is_empty() {
         data.apply_batch(&writes).map_err(map_bounds_error_3d)?;
     }

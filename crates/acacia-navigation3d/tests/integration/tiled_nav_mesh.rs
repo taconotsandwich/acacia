@@ -3,6 +3,8 @@
 //! load/unload semantics, the global tile BVH, ANAV per-tile serialization,
 //! and a 3-tile funnel-equivalence check.
 
+use acacia_core::Vector3;
+use acacia_core::engine::{ToGlam, ToScript};
 use std::sync::Arc;
 
 use acacia_navigation::agent_type::NavAgentTypeId;
@@ -119,7 +121,7 @@ fn from_nav_mesh_round_trip_path_matches_single_mesh() {
     let goal = Vec3::new(150.0, 0.0, 150.0);
 
     let single_path = single.find_path(start, goal);
-    let tiled_path = tiled_query.find_path(start, goal);
+    let tiled_path = tiled_query.find_path(start.to_script(), goal.to_script());
 
     assert!(!single_path.is_empty(), "single-mesh path is non-empty");
     assert!(!tiled_path.is_empty(), "tiled path is non-empty");
@@ -211,7 +213,7 @@ fn unloaded_tile_blocks_paths() {
     // there is no polygon to land on at the goal.
     let start = Vec3::new(5.0, 0.0, 5.0);
     let goal = Vec3::new(5.0, 0.0, 15.0);
-    let path = q.find_path(start, goal);
+    let path = q.find_path(start.to_script(), goal.to_script());
     assert!(
         path.is_empty(),
         "expected empty path when goal sits in an unloaded tile, got {:?}",
@@ -234,12 +236,12 @@ fn load_unload_mutates_query_results() {
     // Build the query over the shared Arc so we can verify that mutations
     // through the same Arc are visible through the query.
     let q = TiledNavMeshQuery::new(tiled.clone());
-    let hit = q.find_nearest_poly(pos, Vec3::new(2.0, 4.0, 2.0));
+    let hit = q.find_nearest_poly(pos.to_script(), Vector3::new(2.0, 4.0, 2.0));
     assert!(hit.is_some(), "polygon expected while tile is loaded");
 
     // Unload through the same Arc -- the query must now report no polygon.
     tiled.unload_tile(coord);
-    let hit = q.find_nearest_poly(pos, Vec3::new(2.0, 4.0, 2.0));
+    let hit = q.find_nearest_poly(pos.to_script(), Vector3::new(2.0, 4.0, 2.0));
     assert!(
         hit.is_none(),
         "expected None after unloading the only tile, got {:?}",
@@ -258,13 +260,13 @@ fn global_tile_bvh_returns_only_overlapping_tiles() {
     // the query rectangle -- here, only tile (1,1).
     let qmin = Vec3::new(11.0, -1.0, 11.0);
     let qmax = Vec3::new(19.0, 1.0, 19.0);
-    let hits = tiled.query_tiles_in_aabb(qmin, qmax);
+    let hits = tiled.query_tiles_in_aabb(qmin.to_script(), qmax.to_script());
     assert_eq!(hits, vec![TileCoord::new(1, 1)]);
 
     // AABB that overlaps tiles (1,1), (2,1), (1,2), (2,2).
     let qmin = Vec3::new(15.0, -1.0, 15.0);
     let qmax = Vec3::new(25.0, 1.0, 25.0);
-    let mut hits = tiled.query_tiles_in_aabb(qmin, qmax);
+    let mut hits = tiled.query_tiles_in_aabb(qmin.to_script(), qmax.to_script());
     hits.sort();
     let expected = vec![
         TileCoord::new(1, 1),
@@ -284,7 +286,7 @@ fn per_tile_anav_round_trip_preserves_path() {
     let goal = Vec3::new(15.0, 0.0, 15.0);
 
     let q_before = TiledNavMeshQuery::new(Arc::new(tiled));
-    let path_before = q_before.find_path(start, goal);
+    let path_before = q_before.find_path(start.to_script(), goal.to_script());
     assert!(!path_before.is_empty());
 
     // Serialize each tile, then reconstruct the container from the bytes.
@@ -302,7 +304,7 @@ fn per_tile_anav_round_trip_preserves_path() {
     assert_eq!(rebuilt.loaded_tile_count(), 4);
 
     let q_after = TiledNavMeshQuery::new(Arc::new(rebuilt));
-    let path_after = q_after.find_path(start, goal);
+    let path_after = q_after.find_path(start.to_script(), goal.to_script());
     assert!(!path_after.is_empty());
     assert!((path_after.total_length() - path_before.total_length()).abs() < 1e-4);
     assert_eq!(path_after.waypoints().len(), path_before.waypoints().len());
@@ -350,7 +352,7 @@ fn funnel_across_three_tiles_matches_single_mesh() {
     let goal = Vec3::new(28.5, 0.0, 5.5);
 
     let single_path = single.find_path(start, goal);
-    let tiled_path = tiled_query.find_path(start, goal);
+    let tiled_path = tiled_query.find_path(start.to_script(), goal.to_script());
 
     assert!(!single_path.is_empty());
     assert!(!tiled_path.is_empty());
@@ -417,16 +419,16 @@ fn find_nearest_poly_classifies_interior_exterior_and_slanted_edges() {
         Vec3::new(0.0, 0.0, 4.0),
     ])));
     let (_, proj_vertex_z) = q1
-        .find_nearest_poly(Vec3::new(-1.0, 0.0, 2.0), extents)
+        .find_nearest_poly(Vector3::new(-1.0, 0.0, 2.0), extents.to_script())
         .expect("vertex-z exterior point within extents");
-    assert!(approx_eq(proj_vertex_z, Vec3::new(0.0, 0.0, 2.0)));
+    assert!(approx_eq(proj_vertex_z.to_glam(), Vec3::new(0.0, 0.0, 2.0)));
 
     let outside_slanted = Vec3::new(2.2, 0.0, 1.0);
     let (_, proj_slanted) = q1
-        .find_nearest_poly(outside_slanted, extents)
+        .find_nearest_poly(outside_slanted.to_script(), extents.to_script())
         .expect("slanted-edge exterior point within extents");
     assert!(
-        proj_slanted.distance(outside_slanted) > 0.05,
+        proj_slanted.distance(outside_slanted.to_script()) > 0.05,
         "outside point near slanted edge must snap to boundary, got {proj_slanted:?}"
     );
 
@@ -438,9 +440,9 @@ fn find_nearest_poly_classifies_interior_exterior_and_slanted_edges() {
     ])));
     let inside_offset = Vec3::new(1.7, 0.0, 2.0);
     let (_, proj_inside) = q2
-        .find_nearest_poly(inside_offset, extents)
+        .find_nearest_poly(inside_offset.to_script(), extents.to_script())
         .expect("interior point must project to itself");
-    assert_eq!(proj_inside, inside_offset);
+    assert_eq!(proj_inside, inside_offset.to_script());
 
     // Point sitting exactly on the slanted left edge (0,0)-(1,3) at z = 1.0 is
     // kept verbatim by the ray-cast branch without boundary re-projection drift.
@@ -451,9 +453,9 @@ fn find_nearest_poly_classifies_interior_exterior_and_slanted_edges() {
     ])));
     let on_left_edge = Vec3::new(1.0_f32 / 3.0_f32, 0.0, 1.0);
     let (_, proj_edge) = q3
-        .find_nearest_poly(on_left_edge, extents)
+        .find_nearest_poly(on_left_edge.to_script(), extents.to_script())
         .expect("slanted edge point within extents");
-    assert_eq!(proj_edge, on_left_edge);
+    assert_eq!(proj_edge, on_left_edge.to_script());
 }
 
 #[test]
@@ -514,6 +516,6 @@ fn cross_tile_funnel_omits_goal_when_distance_squared_equals_threshold() {
     let goal = Vec3::new(6e-6, 0.0, -8e-6);
     assert_eq!(Vec3::ZERO.distance_squared(goal), 1e-10_f32);
 
-    let path = query.find_path(start, goal);
-    assert_eq!(path.waypoints(), &[start, Vec3::ZERO]);
+    let path = query.find_path(start.to_script(), goal.to_script());
+    assert_eq!(path.waypoints(), &[start, Vec3::ZERO].to_script());
 }

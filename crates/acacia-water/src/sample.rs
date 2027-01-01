@@ -5,6 +5,8 @@
 //! waves and the error of interpolating between grid points, is bounded
 //! from the spectrum and reported with every sample.
 
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Vector2, Vector3};
 use glam::{Vec2, Vec3};
 
 use crate::cascade::{OCEAN_CASCADES, PHYSICAL_CASCADE_COUNT, WaveCascade};
@@ -26,7 +28,7 @@ pub struct WaterSample {
     /// World height of the surface, m.
     pub height: f32,
     /// Unit normal of the surface, facing up out of the water.
-    pub normal: Vec3,
+    pub normal: Vector3,
     /// How far the drawn surface can be from [`height`](Self::height), m,
     /// at three standard deviations: the waves the query leaves out, the
     /// error of interpolating the waves it keeps, and any miss of the
@@ -89,8 +91,8 @@ impl SurfaceWaves {
     /// The waves carry water sideways as well as up, so the water over a
     /// point rests somewhere else; the sample searches for that rest
     /// position first and reports the surface it rises to.
-    pub fn sample(&self, rest_height: f32, position: Vec2) -> WaterSample {
-        let rest = self.rest_position(position);
+    pub fn sample(&self, rest_height: f32, position: Vector2) -> WaterSample {
+        let rest = self.rest_position(position.to_glam());
         let displaced = |at: Vec2| {
             let offset = self.frame.displacement(at);
             Vec3::new(at.x + offset.x, rest_height + offset.y, at.y + offset.z)
@@ -102,11 +104,11 @@ impl SurfaceWaves {
         let along_z = displaced(rest + step_z) - displaced(rest - step_z);
         let normal = along_z.cross(along_x).try_normalize().unwrap_or(Vec3::Y);
 
-        let miss = (Vec2::new(surface.x, surface.z) - position).length();
+        let miss = (Vec2::new(surface.x, surface.z) - position.to_glam()).length();
         let slope = (1.0 - normal.y * normal.y).max(0.0).sqrt() / normal.y.max(1.0e-3);
         WaterSample {
             height: surface.y,
-            normal,
+            normal: normal.to_script(),
             error_bound: self.model_error + miss * slope,
         }
     }

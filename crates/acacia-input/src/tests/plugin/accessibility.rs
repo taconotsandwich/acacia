@@ -97,7 +97,7 @@ fn vector_accessibility_preserves_the_live_value_type() {
         input.primary_mut().accessibility.set_mode(action, mode);
         poll_button_events(
             &mut input,
-            vec![make_event(path, InputValue::Vector2([0.8, 0.0]))],
+            vec![make_event(path, InputValue::Vector2(Vector2::new(0.8, 0.0)))],
         );
         let expected = if mode == AccessibilityMode::HoldToTap {
             [0.0, 0.0]
@@ -106,15 +106,15 @@ fn vector_accessibility_preserves_the_live_value_type() {
         };
         assert_eq!(
             input.primary().intent_log.current_value(action),
-            InputValue::Vector2(expected)
+            InputValue::Vector2(Vector2::from_array(expected))
         );
         poll_button_events(
             &mut input,
-            vec![make_event(path, InputValue::Vector2([0.0, 0.0]))],
+            vec![make_event(path, InputValue::Vector2(Vector2::ZERO))],
         );
         assert_eq!(
             input.primary().intent_log.current_value(action),
-            InputValue::Vector2(expected)
+            InputValue::Vector2(Vector2::from_array(expected))
         );
         assert_eq!(
             input.primary().intent_log.is_pressed(action),

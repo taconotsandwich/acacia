@@ -25,7 +25,7 @@ pub fn an_open_popup_is_placed_against_the_anchor_it_was_given() {
     )
     .expect("a mounted popup has a box");
     assert_eq!(
-        [rect.x, rect.y, rect.width, rect.height],
+        [rect.x(), rect.y(), rect.width(), rect.height()],
         [80.0, 110.0, 60.0, 30.0],
         "and the rect anything reads back is that placement: there is one \
          answer to where a box is, so a caller cannot be told a different one \

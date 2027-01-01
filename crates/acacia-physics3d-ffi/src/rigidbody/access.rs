@@ -1,7 +1,7 @@
 //! What every rigidbody export shares: the check that the entity has a
 //! `Rigidbody3D`, and reads and writes of its body the way a script sees them.
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::{Resource, World};
 use acacia_ffi_abi::{In, required};
 use acacia_physics3d::{PhysicsWorld3D, Rigidbody3D};
@@ -12,7 +12,6 @@ use acacia_scripting_core::script_commands::{
     is_deferred, overlay_read_value, overlay_update_value, push_world_command,
 };
 use acacia_scripting_core::{FfiVec3, StatusCode, checked_write, report};
-use glam::Vec3;
 
 pub(super) const RIGIDBODY_OVERLAY_KEY: &str = "acacia.rigidbody3d.component";
 pub(super) const MISSING_RIGIDBODY: &str = "entity has no Rigidbody3D";
@@ -22,8 +21,8 @@ const MISSING_PHYSICS_WORLD: &str = "PhysicsWorld3D resource not found";
 /// The body state this script wrote during a deferred dispatch.
 #[derive(Default)]
 pub(super) struct WrittenBody {
-    pub(super) linear_velocity: Option<Vec3>,
-    pub(super) angular_velocity: Option<Vec3>,
+    pub(super) linear_velocity: Option<Vector3>,
+    pub(super) angular_velocity: Option<Vector3>,
     pub(super) asleep: Option<bool>,
 }
 
@@ -122,9 +121,9 @@ fn missing_resource(missing: &str) -> StatusCode {
 }
 
 /// The vector a script passed as `parameter`, which errors call `name`.
-pub(super) fn finite_vec3(value: In<'_, FfiVec3>, parameter: &'static str, name: &str) -> Result<Vec3, StatusCode> {
+pub(super) fn finite_vec3(value: In<'_, FfiVec3>, parameter: &'static str, name: &str) -> Result<Vector3, StatusCode> {
     match required(value) {
-        Ok(value) => require_finite_vec3(Vec3::from(*value), name),
+        Ok(value) => require_finite_vec3(Vector3::from(*value), name),
         Err(err) => Err(report(parameter, err)),
     }
 }

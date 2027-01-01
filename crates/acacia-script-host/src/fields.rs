@@ -3,7 +3,7 @@
 //! Three traits bridge the ABI's opaque byte payload to concrete script fields:
 //!
 //! - [`FieldValue`] is implemented once per *supported field type* (the scalar
-//!   numbers, `bool`, `char`, `String`, the glam vectors, the two reference
+//!   numbers, `bool`, `char`, `String`, the vectors, the two reference
 //!   kinds, `#[serializable]` structs and unit enums, and a `Vec`, set or map
 //!   of those). Each impl reads one value from an
 //!   [`AuthoredScriptFields`] table by key, delegating to that type's strict
@@ -44,8 +44,7 @@ use alloc::vec::Vec;
 use core::any::Any;
 
 use acacia_binary::Value;
-use acacia_core::{Asset, AssetRef};
-use glam::{Quat, Vec2, Vec3, Vec4};
+use acacia_core::{Asset, AssetRef, Quaternion, Vector2, Vector3, Vector4};
 use uuid::Uuid;
 
 // Re-exported (not merely imported) so the derive can name these through
@@ -79,7 +78,7 @@ pub use nested::{
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a supported `#[field]` type",
     label = "unsupported `#[field]` type",
-    note = "supported `#[field]` types are the scalar numbers (i8, i16, i32, i64, u8, u16, u32, u64, f32, f64), bool, char, String, the glam vectors Vec2, Vec3, Vec4 and Quat, and the references NodeId and AssetRef<T>",
+    note = "supported `#[field]` types are the scalar numbers (i8, i16, i32, i64, u8, u16, u32, u64, f32, f64), bool, char, String, the vectors Vector2, Vector3, Vector4 and Quaternion, and the references NodeId and AssetRef<T>",
     note = "a `#[serializable]` struct whose members are all supported `#[field]` types, and a `#[serializable]` unit enum, are supported too",
     note = "a `Vec<T>`, `BTreeSet<T>`, `HashSet<T>`, `BTreeMap<K, V>` or `HashMap<K, V>` of those is also supported; no other collection is"
 )]
@@ -224,10 +223,12 @@ field_value!(f32, read_f32, F32, |v| acacia_binary::f32_to_value(*v));
 field_value!(f64, read_f64, F64, |v| Value::Float(*v));
 field_value!(char, read_char, Char, |v| Value::String(v.to_string()));
 field_value!(String, read_string, String, |v| Value::String(v.clone()));
-field_value!(Vec2, read_vec2, Vec2, |v| authored_components(&[v.x, v.y]));
-field_value!(Vec3, read_vec3, Vec3, |v| authored_components(&[v.x, v.y, v.z]));
-field_value!(Vec4, read_vec4, Vec4, |v| authored_components(&[v.x, v.y, v.z, v.w]));
-field_value!(Quat, read_quat, Quat, |v| authored_components(&[v.x, v.y, v.z, v.w]));
+field_value!(Vector2, read_vec2, Vec2, |v| authored_components(&[v.x, v.y]));
+field_value!(Vector3, read_vec3, Vec3, |v| authored_components(&[v.x, v.y, v.z]));
+field_value!(Vector4, read_vec4, Vec4, |v| authored_components(&[v.x, v.y, v.z, v.w]));
+field_value!(Quaternion, read_quat, Quat, |v| authored_components(&[
+    v.x, v.y, v.z, v.w
+]));
 
 /// A vector/quaternion's authored form: an array of its components as floats
 /// (`[x, y, z]` / `[x, y, z, w]`), matching what the strict readers accept.

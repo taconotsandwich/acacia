@@ -121,7 +121,7 @@ fn read(project_path: &str, id: &str, report_failed_load: &mut dyn FnMut(FailedL
                     json!({
                         "index": terrain_index,
                         "name": terrain.name,
-                        "color": [terrain.color.r, terrain.color.g, terrain.color.b, terrain.color.a],
+                        "color": [terrain.color.r(), terrain.color.g(), terrain.color.b(), terrain.color.a()],
                     })
                 })
                 .collect::<Vec<_>>();

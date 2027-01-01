@@ -1,10 +1,9 @@
 use acacia_app::{RenderLayerMask, SortLayer, SortOrder};
-use acacia_core::Rect;
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, Rect, Vector2, Vector2Int};
 use acacia_ecs::{RenderLayers, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_render2d::{Camera2D, PixelsPerUnit, RenderCamera2D, ScreenSize, TextureAtlas};
-use glam::{IVec2, UVec2, Vec2};
+use glam::{UVec2, Vec2};
 
 use super::*;
 use crate::frame_prep::prepare_tilemap_frame_system;
@@ -45,13 +44,16 @@ fn world_with_tilemap() -> (World, Entity) {
         crate::engine::tilemap2d::new_tileset_2d(
             atlas,
             UVec2::splat(16),
-            vec![TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)))],
+            vec![TileDef2D::from_rect(Rect::from_min_max(
+                Vector2::ZERO,
+                Vector2::splat(16.0),
+            ))],
         ),
     );
     let tilemap = Tilemap2D::with_tiles(
         tileset,
         Handle::new(AssetId::new()),
-        acacia_core::RectInt::new(IVec2::ZERO, IVec2::ONE),
+        acacia_core::RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
         SortLayer::new(0),
         SortOrder::new(0),
         vec![TileCell2D::new(0)],

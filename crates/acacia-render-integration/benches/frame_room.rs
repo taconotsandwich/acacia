@@ -1,6 +1,7 @@
 //! The room the frame benchmarks draw at 1920x1080, and the picture they
 //! check: a case that draws nothing of what it times must fail.
 
+use acacia_core::engine::ToScript;
 use std::ops::RangeInclusive;
 use std::time::Duration;
 
@@ -46,7 +47,7 @@ pub(crate) fn room(gpu: &GpuDevice) -> (App, Entity) {
         scenes::spawn_box(
             &mut app,
             PbrMaterial::default()
-                .with_base_color(acacia_core::Color::from_linear(reflectance.extend(1.0)))
+                .with_base_color(acacia_core::Color::from_linear(reflectance.extend(1.0).to_script()))
                 .with_roughness(0.6),
             placed(FACE + position, Vec3::splat(1.2)),
         );

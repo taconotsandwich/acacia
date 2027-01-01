@@ -1,6 +1,6 @@
 use super::*;
 use acacia_app::{SettingsProvider, SortLayer, SortOrder};
-use acacia_core::{AssetId, Color, Entity};
+use acacia_core::{AssetId, Color, Entity, Vector2};
 use acacia_ecs::Active;
 use acacia_ecs::transform3d::Transform3D;
 use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
@@ -9,7 +9,6 @@ use acacia_mesh::Mesh;
 use acacia_node::{NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string};
 use acacia_render::engine::RhiRenderGraph;
 use acacia_render::settings::AcaciaRenderPipelineAsset;
-use glam::Vec2;
 use uuid::Uuid;
 
 use crate::components::MaterialId;
@@ -109,7 +108,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         entity,
         BillboardRenderer {
             material: MaterialId(material),
-            size: Vec2::new(2.0, 3.0),
+            size: Vector2::new(2.0, 3.0),
             sort_layer: SortLayer::new(1),
             sort_order: SortOrder::new(5),
         },

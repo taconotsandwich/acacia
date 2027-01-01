@@ -208,15 +208,15 @@ impl MotionSensorBackend for IosMotionSensors {
                 events.push(QueuedInputEvent {
                     device_id: GYROSCOPE_DEVICE_ID,
                     control_path: "Gyroscope/AngularVelocity".into(),
-                    value: InputValue::Vector3(sanitize_vec3([rate.x as f32, rate.y as f32, rate.z as f32])),
+                    value: InputValue::Vector3(sanitize_vec3([rate.x as f32, rate.y as f32, rate.z as f32]).into()),
                 });
                 events.push(QueuedInputEvent {
                     device_id: ACCELEROMETER_DEVICE_ID,
                     control_path: "Accelerometer/Acceleration".into(),
-                    value: InputValue::Vector3(ios_acceleration_mps2(
-                        [user_acc.x, user_acc.y, user_acc.z],
-                        [gravity.x, gravity.y, gravity.z],
-                    )),
+                    value: InputValue::Vector3(
+                        ios_acceleration_mps2([user_acc.x, user_acc.y, user_acc.z], [gravity.x, gravity.y, gravity.z])
+                            .into(),
+                    ),
                 });
                 let attitude: *mut AnyObject = msg_send![motion, attitude];
                 if !attitude.is_null() {
@@ -224,9 +224,9 @@ impl MotionSensorBackend for IosMotionSensors {
                     events.push(QueuedInputEvent {
                         device_id: ATTITUDE_SENSOR_DEVICE_ID,
                         control_path: "AttitudeSensor/Attitude".into(),
-                        value: InputValue::Quaternion(normalize_quaternion([
-                            q.x as f32, q.y as f32, q.z as f32, q.w as f32,
-                        ])),
+                        value: InputValue::Quaternion(
+                            normalize_quaternion([q.x as f32, q.y as f32, q.z as f32, q.w as f32]).into(),
+                        ),
                     });
                 }
             }

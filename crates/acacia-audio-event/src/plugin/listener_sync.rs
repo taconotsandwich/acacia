@@ -1,7 +1,8 @@
 use acacia_app::{App, Time};
 use acacia_audio_clock::ports::ScheduleHost as _;
 use acacia_audio_core::engine::Validate;
-use acacia_core::Entity;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Entity, Vector3};
 #[cfg(feature = "dimension-2d")]
 use acacia_ecs::WorldTransform2D;
 #[cfg(feature = "dimension-3d")]
@@ -90,9 +91,9 @@ fn sync(
                 owner: Owner { dimension: 0, entity },
                 listener: AudioListener {
                     position: transform.position(),
-                    forward: transform.rotation() * glam::Vec3::Z,
-                    up: transform.rotation() * glam::Vec3::Y,
-                    velocity: glam::Vec3::ZERO,
+                    forward: (transform.rotation().to_glam() * glam::Vec3::Z).to_script(),
+                    up: (transform.rotation().to_glam() * glam::Vec3::Y).to_script(),
+                    velocity: Vector3::ZERO,
                     volume: listener.volume,
                     weight: listener.weight,
                     enabled: true,
@@ -112,10 +113,10 @@ fn sync(
             Candidate {
                 owner: Owner { dimension: 1, entity },
                 listener: AudioListener {
-                    position: transform.position().extend(0.0),
-                    forward: glam::Vec3::NEG_Z,
-                    up: glam::Vec3::Y,
-                    velocity: glam::Vec3::ZERO,
+                    position: transform.position().to_glam().extend(0.0).to_script(),
+                    forward: -Vector3::UNIT_Z,
+                    up: Vector3::UNIT_Y,
+                    velocity: Vector3::ZERO,
                     volume: listener.volume,
                     weight: listener.weight,
                     enabled: true,
@@ -155,10 +156,11 @@ impl ListenerSync {
                 let position = candidate.listener.position;
                 candidate.listener.velocity = acacia_audio_device::state::velocity_from_delta(
                     previous,
-                    position,
+                    position.to_glam(),
                     if dt.is_finite() { dt } else { 0.0 },
-                );
-                slot.observed = Some((candidate.owner, position));
+                )
+                .to_script();
+                slot.observed = Some((candidate.owner, position.to_glam()));
             } else {
                 slot.observed = None;
             }

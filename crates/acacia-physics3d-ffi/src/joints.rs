@@ -3,7 +3,7 @@
 //! when the dispatch ends. Only the physics step breaks a joint, so a write
 //! keeps the joint's `broken` state.
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector3};
 use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_physics3d::{Joint3D, JointKind3D, JointMotor};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -13,7 +13,6 @@ use acacia_scripting_core::ffi::validation::{
 };
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use glam::Vec3;
 
 use crate::ffi_types::{FfiJoint3D, FfiJointKind3D};
 use crate::overlays::{overlay_observe_joint, overlay_record_joint, overlay_record_joint_removed};
@@ -26,8 +25,8 @@ struct JointWrite {
     body_a: Entity,
     body_b: Entity,
     kind: JointKind3D,
-    anchor_a: Vec3,
-    anchor_b: Vec3,
+    anchor_a: Vector3,
+    anchor_b: Vector3,
     break_force: Option<f32>,
     break_torque: Option<f32>,
     enable_collision: bool,
@@ -200,7 +199,7 @@ fn joint_to_ffi(joint: &Joint3D) -> Result<FfiJoint3D, StatusCode> {
         body_b: FfiEntity::from(joint.body_b()).0,
         anchor_a: joint.anchor_a(),
         anchor_b: joint.anchor_b(),
-        axis: Vec3::Y,
+        axis: Vector3::UNIT_Y,
         min_limit: 0.0,
         max_limit: 0.0,
         twist_min: 0.0,

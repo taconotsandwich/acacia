@@ -1,5 +1,6 @@
 use acacia_app::{RenderLayerMask, SortLayer, SortOrder};
-use acacia_core::{AssetId, FilterMode, Rect};
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, FilterMode, Matrix4x4, Rect, Vector2, Vector4};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{RenderLayers, World};
 use acacia_gpu::{RuntimeRenderTextureRegistry, TextureFormat};
@@ -24,7 +25,7 @@ fn loaded_atlas() -> Handle<TextureAtlas> {
         sprites: vec![AtlasSpriteEntry {
             name: "s".to_string(),
             sprite_id: AssetId::new(),
-            rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
+            rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(64.0)),
             pivot: Vec2::splat(0.5),
         }],
         sprites_by_name: {
@@ -48,7 +49,7 @@ fn loaded_atlas() -> Handle<TextureAtlas> {
 fn loaded_sprite(atlas: Handle<TextureAtlas>) -> Handle<Sprite> {
     let sprite = crate::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(64.0)),
         Vec2::splat(0.5),
         100.0,
     );
@@ -121,12 +122,12 @@ fn script_cull_2d_entities_filters_by_frustum_visibility_and_layers() {
         &ScreenSize::new(200, 200),
         &Render2DSettings::default(),
     );
-    let params =
-        acacia_render::CullingParams::new(glam::Mat4::IDENTITY, vp).with_culling_mask(RenderLayerMask::new(0b0001));
+    let params = acacia_render::CullingParams::new(Matrix4x4::IDENTITY, vp.to_script())
+        .with_culling_mask(RenderLayerMask::new(0b0001));
     let visible = cull_2d_entities(&world, &params);
     assert_eq!(visible, vec![inside]);
 
-    let all_layers = acacia_render::CullingParams::new(glam::Mat4::IDENTITY, vp);
+    let all_layers = acacia_render::CullingParams::new(Matrix4x4::IDENTITY, vp.to_script());
     let visible_all = cull_2d_entities(&world, &all_layers);
     assert!(visible_all.contains(&inside));
     assert!(visible_all.contains(&other_layer));
@@ -540,17 +541,16 @@ fn collect_breaks_sort_key_ties_by_entity() {
 #[test]
 fn collect_and_cull_respect_sliced_tiled_sizes_and_filter_override() {
     use crate::renderer::{SpriteDrawMode, SpriteFilterMode};
-    use glam::Vec4;
 
     let mut world = world_with_camera((400, 400));
     let atlas = loaded_atlas(); // Linear atlas
     let mut inner = crate::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(64.0)),
         Vec2::splat(0.5),
         100.0,
     );
-    inner.border = Some(Vec4::new(16.0, 16.0, 16.0, 16.0));
+    inner.border = Some(Vector4::new(16.0, 16.0, 16.0, 16.0));
     let sprite = loaded(AssetId::new(), inner);
 
     let sliced = world.spawn();
@@ -558,7 +558,7 @@ fn collect_and_cull_respect_sliced_tiled_sizes_and_filter_override() {
         sliced,
         SpriteRenderer::new(sprite.clone())
             .with_draw_mode(SpriteDrawMode::Sliced)
-            .with_size(Vec2::new(2.0, 1.5))
+            .with_size(Vector2::new(2.0, 1.5))
             .unwrap()
             .with_filter_mode(SpriteFilterMode::Nearest),
     );
@@ -569,7 +569,7 @@ fn collect_and_cull_respect_sliced_tiled_sizes_and_filter_override() {
         zero_sized,
         SpriteRenderer::new(sprite)
             .with_draw_mode(SpriteDrawMode::Tiled)
-            .with_size(Vec2::ZERO)
+            .with_size(Vector2::ZERO)
             .unwrap(),
     );
     world.add_component(zero_sized, make_global(Vec2::ZERO));
@@ -585,7 +585,7 @@ fn collect_and_cull_respect_sliced_tiled_sizes_and_filter_override() {
         &ScreenSize::new(400, 400),
         &Render2DSettings::default(),
     );
-    let params = acacia_render::CullingParams::new(glam::Mat4::IDENTITY, vp);
+    let params = acacia_render::CullingParams::new(Matrix4x4::IDENTITY, vp.to_script());
     let visible = cull_2d_entities(&world, &params);
     assert_eq!(visible, vec![sliced]);
 }
@@ -596,7 +596,6 @@ fn collect_sprites_packs_effective_sort_layer_for_simple_sliced_tiled_and_sortin
     use crate::renderer::SpriteDrawMode;
     use crate::sorting_group::SortingGroup;
     use acacia_ecs::{Children, Parent};
-    use glam::Vec4;
 
     let mut world = world_with_camera((400, 400));
     world.register_component::<SortingGroup>("SortingGroup");
@@ -605,11 +604,11 @@ fn collect_sprites_packs_effective_sort_layer_for_simple_sliced_tiled_and_sortin
     let atlas = loaded_atlas();
     let mut inner = crate::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(64.0)),
         Vec2::splat(0.5),
         100.0,
     );
-    inner.border = Some(Vec4::new(16.0, 16.0, 16.0, 16.0));
+    inner.border = Some(Vector4::new(16.0, 16.0, 16.0, 16.0));
     let sprite = loaded(AssetId::new(), inner);
 
     let simple = world.spawn();
@@ -636,7 +635,7 @@ fn collect_sprites_packs_effective_sort_layer_for_simple_sliced_tiled_and_sortin
         sliced,
         SpriteRenderer::new(sprite.clone())
             .with_draw_mode(SpriteDrawMode::Sliced)
-            .with_size(Vec2::new(2.0, 1.5))
+            .with_size(Vector2::new(2.0, 1.5))
             .unwrap()
             .with_sort_layer(SortLayer::new(7)),
     );
@@ -647,7 +646,7 @@ fn collect_sprites_packs_effective_sort_layer_for_simple_sliced_tiled_and_sortin
         tiled,
         SpriteRenderer::new(sprite)
             .with_draw_mode(SpriteDrawMode::Tiled)
-            .with_size(Vec2::new(1.5, 1.5))
+            .with_size(Vector2::new(1.5, 1.5))
             .unwrap()
             .with_sort_layer(SortLayer::new(9)),
     );

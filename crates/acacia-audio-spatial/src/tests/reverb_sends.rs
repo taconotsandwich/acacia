@@ -1,5 +1,6 @@
 use acacia_audio_core::AudioBusId;
-use acacia_core::SettingOverride;
+use acacia_core::engine::ToScript;
+use acacia_core::{SettingOverride, Vector3};
 use acacia_zone::ZoneOverride;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -77,7 +78,7 @@ fn listener_at(position: Vec3, dimension: AudioGeometryDimension, layers: u32) -
         .set(
             0,
             Some(AudioListener {
-                position,
+                position: position.to_script(),
                 ..Default::default()
             }),
         )
@@ -376,16 +377,16 @@ fn rotated_boxes_listener_masks_and_disabled_zones_work() {
     world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(4.0, 0.0, 0.0))
-            .with_local_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2))
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(Vector3::new(4.0, 0.0, 0.0))
+            .with_local_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2).to_script())
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
     world.add_component(
         entity,
         Zone3D::default()
             .with_shape(ZoneShape3D::Box {
-                size: Vec3::new(4.0, 2.0, 2.0),
+                size: Vector3::new(4.0, 2.0, 2.0),
             })
             .with_blend_distance(2.0)
             .with_weight(1.0)
@@ -417,7 +418,7 @@ fn rotated_boxes_listener_masks_and_disabled_zones_work() {
     assert_eq!(level(&mix, 2, 7), 1.0);
 
     let mut moved = *listeners.get(7).unwrap();
-    moved.position = Vec3::new(6.0, 0.0, 0.0);
+    moved.position = Vector3::new(6.0, 0.0, 0.0);
     listeners.set(7, Some(moved)).unwrap();
     assert!((level(&prepared.mix(&listeners), 2, 7) - 0.5).abs() < 1e-6);
 
@@ -438,7 +439,7 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
         world.add_component(
             e,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(Vec3::new(i as f32 * 10.0, 0.0, 0.0))
+                .with_local_position(Vector3::new(i as f32 * 10.0, 0.0, 0.0))
                 .to_world(),
         );
         world.add_component(
@@ -641,7 +642,9 @@ fn polygon_stack_depth_and_zero_alloc_for_complex_2d_and_3d_shapes() {
             Vec2::new(angle.cos() * r, angle.sin() * r)
         })
         .collect();
-    let poly_shape = ZoneShape2D::Polygon { points: vertices };
+    let poly_shape = ZoneShape2D::Polygon {
+        points: vertices.to_script(),
+    };
     let poly_geom = acacia_zone::ZoneGeometry2D::prepare(&poly_shape, Vec2::ZERO, 0.0, Vec2::ONE).unwrap();
     assert!(poly_geom.internal_traversal_depth() <= MAX_PARRY_STACK_DEPTH);
 
@@ -680,7 +683,9 @@ fn polygon_stack_depth_and_zero_alloc_for_complex_2d_and_3d_shapes() {
             }
         }
         acacia_zone::ZoneGeometry3D::prepare(
-            &ZoneShape3D::ConvexHull { points },
+            &ZoneShape3D::ConvexHull {
+                points: points.to_script(),
+            },
             Vec3::ZERO,
             Quat::IDENTITY,
             Vec3::ONE,

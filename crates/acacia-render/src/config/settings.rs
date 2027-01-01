@@ -230,9 +230,9 @@ fn read_value(kind: SettingValueKind, value: &Value) -> Option<SettingValue> {
             id => id.parse().ok().map(SettingValue::AssetReference),
         },
         SettingValueKind::NameReference => value.as_str().map(|name| SettingValue::NameReference(name.to_owned())),
-        SettingValueKind::Vec2 => decode::<glam::Vec2>(value).map(SettingValue::Vec2),
-        SettingValueKind::Vec3 => decode::<glam::Vec3>(value).map(SettingValue::Vec3),
-        SettingValueKind::Vec4 => decode::<glam::Vec4>(value).map(SettingValue::Vec4),
+        SettingValueKind::Vec2 => decode::<acacia_core::Vector2>(value).map(SettingValue::Vec2),
+        SettingValueKind::Vec3 => decode::<acacia_core::Vector3>(value).map(SettingValue::Vec3),
+        SettingValueKind::Vec4 => decode::<acacia_core::Vector4>(value).map(SettingValue::Vec4),
         SettingValueKind::Color => decode::<Color>(value).map(SettingValue::Color),
     }
 }

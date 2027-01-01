@@ -1,8 +1,7 @@
 //! Shader graphs compiled, baked and drawn through the mixed camera passes.
 
 use acacia_app::App;
-use acacia_core::AlphaMode;
-use acacia_core::Color;
+use acacia_core::{AlphaMode, Color, Vector4};
 use acacia_gpu::GpuDevice;
 use acacia_graph::GraphValue;
 use acacia_material::{PbrMaterial, UnlitMaterial};
@@ -63,7 +62,7 @@ fn a_lit_pbr_graph_shades_as_the_pbr_material_of_its_surface() {
     // normal the input leaves at the surface's, and an occlusion of one.
     let [red, green, blue] = [0.6, 0.3, 0.2];
     let material = PbrMaterial::default()
-        .with_base_color(Color::from_linear(glam::Vec4::new(red, green, blue, 1.0)))
+        .with_base_color(Color::from_linear(Vector4::new(red, green, blue, 1.0)))
         .with_metallic(0.25)
         .with_roughness(0.5);
     let want = world_space_pixels(&gpu, 1, &material, None, &disabled, SUN);

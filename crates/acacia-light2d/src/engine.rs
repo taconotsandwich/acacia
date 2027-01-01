@@ -6,22 +6,10 @@
 //! them, refuse the same values.
 
 use acacia_app::SortLayer;
-use acacia_core::{Color, TextureRef};
-use glam::{Vec2, Vec3};
+use acacia_core::{Color, TextureRef, Vector2, Vector3};
 
 use crate::components::{AmbientLight, DirectionalLight2D, PointLight2D, ShadowCaster, SpotLight2D};
 use crate::error::Light2DError;
-
-fn check_color(color: Color) -> Result<Color, Light2DError> {
-    if [color.r, color.g, color.b]
-        .iter()
-        .all(|channel| (0.0..=1.0).contains(channel))
-    {
-        Ok(color)
-    } else {
-        Err(Light2DError::ColorOutOfRange)
-    }
-}
 
 fn check_intensity(intensity: f32) -> Result<f32, Light2DError> {
     if intensity.is_finite() && intensity >= 0.0 {
@@ -86,12 +74,8 @@ pub fn bitset_to_sort_layers(bits: [u32; 8]) -> Vec<SortLayer> {
     layers
 }
 
-pub fn check_set_point_light_2d_color(_current: &PointLight2D, color: Color) -> Result<Color, Light2DError> {
-    check_color(color)
-}
-
 pub fn apply_set_point_light_2d_color(target: &mut PointLight2D, color: Color) {
-    target.color = Vec3::new(color.r, color.g, color.b);
+    target.color = Vector3::new(color.r(), color.g(), color.b());
 }
 
 pub fn check_set_point_light_2d_intensity(_current: &PointLight2D, intensity: f32) -> Result<f32, Light2DError> {
@@ -178,12 +162,8 @@ pub fn apply_set_point_light_2d_cookie(target: &mut PointLight2D, cookie: Textur
     target.cookie = cookie;
 }
 
-pub fn check_set_spot_light_2d_color(_current: &SpotLight2D, color: Color) -> Result<Color, Light2DError> {
-    check_color(color)
-}
-
 pub fn apply_set_spot_light_2d_color(target: &mut SpotLight2D, color: Color) {
-    target.color = Vec3::new(color.r, color.g, color.b);
+    target.color = Vector3::new(color.r(), color.g(), color.b());
 }
 
 pub fn check_set_spot_light_2d_intensity(_current: &SpotLight2D, intensity: f32) -> Result<f32, Light2DError> {
@@ -294,15 +274,8 @@ pub fn apply_set_spot_light_2d_cookie(target: &mut SpotLight2D, cookie: TextureR
     target.cookie = cookie;
 }
 
-pub fn check_set_directional_light_2d_color(
-    _current: &DirectionalLight2D,
-    color: Color,
-) -> Result<Color, Light2DError> {
-    check_color(color)
-}
-
 pub fn apply_set_directional_light_2d_color(target: &mut DirectionalLight2D, color: Color) {
-    target.color = Vec3::new(color.r, color.g, color.b);
+    target.color = Vector3::new(color.r(), color.g(), color.b());
 }
 
 pub fn check_set_directional_light_2d_intensity(
@@ -320,8 +293,8 @@ pub fn apply_set_directional_light_2d_intensity(target: &mut DirectionalLight2D,
 /// renderer normalizes it.
 pub fn check_set_directional_light_2d_direction(
     _current: &DirectionalLight2D,
-    direction: Vec2,
-) -> Result<Vec2, Light2DError> {
+    direction: Vector2,
+) -> Result<Vector2, Light2DError> {
     let length_squared = direction.length_squared();
     if length_squared.is_finite() && length_squared > 0.0 {
         Ok(direction)
@@ -330,7 +303,7 @@ pub fn check_set_directional_light_2d_direction(
     }
 }
 
-pub fn apply_set_directional_light_2d_direction(target: &mut DirectionalLight2D, direction: Vec2) {
+pub fn apply_set_directional_light_2d_direction(target: &mut DirectionalLight2D, direction: Vector2) {
     target.direction = direction;
 }
 
@@ -345,12 +318,8 @@ pub fn apply_set_directional_light_2d_target_sort_layers(target: &mut Directiona
     target.target_sort_layers = layers;
 }
 
-pub fn check_set_ambient_light_color(_current: &AmbientLight, color: Color) -> Result<Color, Light2DError> {
-    check_color(color)
-}
-
 pub fn apply_set_ambient_light_color(target: &mut AmbientLight, color: Color) {
-    target.color = Vec3::new(color.r, color.g, color.b);
+    target.color = Vector3::new(color.r(), color.g(), color.b());
 }
 
 pub fn check_set_ambient_light_intensity(_current: &AmbientLight, intensity: f32) -> Result<f32, Light2DError> {
@@ -370,7 +339,10 @@ pub fn apply_set_ambient_light_target_sort_layers(target: &mut AmbientLight, lay
 }
 
 /// Refuses a shadow caster polygon containing any non-finite point.
-pub fn check_set_shadow_caster_shape(_current: &ShadowCaster, shape: Vec<Vec2>) -> Result<Vec<Vec2>, Light2DError> {
+pub fn check_set_shadow_caster_shape(
+    _current: &ShadowCaster,
+    shape: Vec<Vector2>,
+) -> Result<Vec<Vector2>, Light2DError> {
     if shape.iter().all(|point| point.is_finite()) {
         Ok(shape)
     } else {
@@ -379,7 +351,7 @@ pub fn check_set_shadow_caster_shape(_current: &ShadowCaster, shape: Vec<Vec2>) 
 }
 
 /// Apply a replacement polygon shape to a [`ShadowCaster`].
-pub fn apply_set_shadow_caster_shape(caster: &mut ShadowCaster, shape: Vec<Vec2>) {
+pub fn apply_set_shadow_caster_shape(caster: &mut ShadowCaster, shape: Vec<Vector2>) {
     caster.shape = shape;
 }
 

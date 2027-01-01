@@ -34,7 +34,7 @@ Package: `acacia-physics2d`. Zone: runtime.
 ## Key types
 
 - `PhysicsBackend2D`: `Send + Sync`, object-safe, and spoken entirely in
-  engine types (`Entity`, `Vec2`, `f32` angles, this crate's components,
+  engine types (`Entity`, `Vector2`, `f32` angles, this crate's components,
   queries and events). A backend's own handles never cross it.
 - `PhysicsWorld2D`: a facade over `Box<dyn PhysicsBackend2D>`, built with
   `from_backend`; it carries the world's gravity, its pending joint break

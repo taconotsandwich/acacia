@@ -361,7 +361,7 @@ fn editor_shell_surfaces_use_borderless_tokens_without_legacy_grays() {
                 f32::from(token.blue) / 255.0,
                 1.0,
             ];
-            let actual = [color.r, color.g, color.b, color.a];
+            let actual = [color.r(), color.g(), color.b(), color.a()];
             assert!(
                 actual
                     .iter()
@@ -390,16 +390,16 @@ fn editor_shell_surfaces_use_borderless_tokens_without_legacy_grays() {
         for node in view.pre_order() {
             let style = view.style(node);
             let mut paints = Vec::new();
-            if style.background_color.a > 0.0 {
+            if style.background_color.a() > 0.0 {
                 paints.push(("background", style.background_color));
             }
-            if style.border_width.top.resolve(0.0) > 0.0 && style.border_color.top.a > 0.0 {
+            if style.border_width.top.resolve(0.0) > 0.0 && style.border_color.top.a() > 0.0 {
                 paints.push(("border", style.border_color.top));
             }
             for (kind, color) in paints {
                 for rgb in legacy {
                     let expected = rgb.map(|c| f32::from(c) / 255.0);
-                    let matches = [color.r, color.g, color.b]
+                    let matches = [color.r(), color.g(), color.b()]
                         .iter()
                         .zip(expected)
                         .all(|(channel, want)| (channel - want).abs() < 0.002);

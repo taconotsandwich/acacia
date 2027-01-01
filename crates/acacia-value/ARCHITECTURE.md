@@ -53,8 +53,8 @@ returns the first value below `t` 0.5 and the second from there.
 2. `slerp_quat` normalizes both inputs and steps instead when either is
    non-finite or near zero length.
 3. `is_finite` checks every numeric component, through nested lists.
-   `is_valid` adds the shape rules: color channels within 0 to 1 and a
-   quaternion of nonzero length.
+   `is_valid` adds the shape rule that a quaternion has a nonzero length;
+   a `Color` holds channels from 0 to 1 by construction.
 4. `Value::default_for` gives each shape's zero: false, 0, zero vectors,
    the identity quaternion, `Color::default`, a zero pixel length, a
    default `AssetId`, 0, an empty string and an empty list.

@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::f32::consts::FRAC_PI_3;
 use std::hint::black_box;
 use std::path::PathBuf;
@@ -7,8 +8,7 @@ use std::{env, fs};
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_benchmark_support::Instructions;
-use acacia_core::AlphaMode;
-use acacia_core::{Asset, AssetId, Color};
+use acacia_core::{AlphaMode, Asset, AssetId, Color, Vector2};
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::Handle;
@@ -141,7 +141,7 @@ fn setup_app(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, objects: Objects) -> 
                 entity,
                 BillboardRenderer::default()
                     .with_material(material)
-                    .with_size(Vec2::splat(spacing * 0.8)),
+                    .with_size(Vector2::splat(spacing * 0.8)),
             );
         } else {
             app.world
@@ -185,7 +185,7 @@ fn measure_orbit(
             *cam_transform = acacia_ecs::engine::world_transform_3d(
                 Vec3::new(-52.0 * angle.sin(), elevation, 52.0 * (1.0 - angle.cos())),
                 Quat::from_rotation_y(angle) * Quat::from_rotation_z(roll),
-                cam_transform.scale(),
+                cam_transform.scale().to_glam(),
             );
             Instructions.start();
             app.run_frame(FrameExecution::UpdateAndRender);

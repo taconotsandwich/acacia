@@ -23,7 +23,7 @@ Package: `acacia-navigation`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `agent`, `path` | `NavAgentState<V>` and the steering helpers both agent systems call (`sync_rvo_agent`, `advance_agent_waypoints`, `steer_agent_velocity`, `auto_braking_speed`, `navigation_delta_secs`); `NavPoint` over `Vec2` and `Vec3`; `NavPath` |
+| `agent`, `path` | `NavAgentState<V>` and the steering helpers both agent systems call (`sync_rvo_agent`, `advance_agent_waypoints`, `steer_agent_velocity`, `auto_braking_speed`, `navigation_delta_secs`); `NavPoint` over `Vector2` and `Vector3`; `NavPath` |
 | `agent_type`, `area`, `area_costs`, `settings` | `AgentType` and `NavAgentTypeId`; `NavAreaId`, `NavMeshArea` with the built-in areas 0-2 and `MAX_AREAS`; `NavAreaCosts` per agent type; `NavigationSettings` and `NavigationAvoidanceDefaults` as a settings provider |
 | `corridor`, `funnel` | `find_corridor` and `Corridor`; `funnel_walk`, `FunnelCorner`, `signed_area_2d` |
 | `geometry` | `PolygonWithHoles` and `union`, `subtract`, `intersect`, `erode`, `stroke_polyline`, `convex_partition`, `rounded_box_footprint`, `circle_footprint` over `i_overlay` and `i_triangle` |
@@ -36,7 +36,7 @@ Package: `acacia-navigation`. Zone: runtime.
 ## Key types
 
 - `NavPoint`: the vector operations steering and paths need, implemented
-  for `Vec2` and `Vec3`; `to_rvo_vec2` projects a 3D point onto XZ, so
+  for `Vector2` and `Vector3`; `to_rvo_vec2` projects a 3D point onto XZ, so
   avoidance always runs in a plane.
 - `NavAgentState<V>`: an agent's runtime state (destination, path,
   waypoint index, velocities, arrival, pending relative move).

@@ -3,6 +3,8 @@ use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
 use acacia_audio_core::engine::Validate;
 use acacia_audio_voice::voice::pool::VoicePoolInternal;
+#[cfg(feature = "dimension-3d")]
+use acacia_core::engine::ToGlam;
 use glam::Vec3;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -411,7 +413,7 @@ fn placement_details(placement: Option<AudioPlacement>) -> (Option<Vec3>, Option
     };
     match placement {
         #[cfg(feature = "dimension-3d")]
-        AudioPlacement::At3D(position) => (Some(position), None),
+        AudioPlacement::At3D(position) => (Some(position.to_glam()), None),
         #[cfg(feature = "dimension-3d")]
         AudioPlacement::Attached3D(entity) => (
             Some(Vec3::ZERO),

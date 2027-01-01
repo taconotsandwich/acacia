@@ -1,14 +1,13 @@
 use acacia_app::RenderLayerMask;
-use acacia_core::{Color, TextureRef};
+use acacia_core::engine::ToGlam;
+use acacia_core::{Color, TextureRef, Vector2, Vector3};
 use acacia_ecs::Component;
-use glam::{Vec2, Vec3};
 use std::f32::consts::PI;
 
 use crate::components::LightBakeMode;
-use crate::engine;
 use crate::error::Light3DError;
-use crate::serde_texture_ref;
 use crate::shadow::ShadowBias;
+use crate::{engine, serde_texture_ref};
 
 /// The illuminance, in lux, an area light's range ends at: past it the
 /// light leaves no surface more. A default point light, 800 lm with a 20 m
@@ -19,14 +18,14 @@ pub const AREA_LIGHT_CUTOFF_LUX: f32 = 0.1;
 #[serde(default)]
 #[component(enableable)]
 pub struct RectLight {
-    pub(crate) color: Vec3,
+    pub(crate) color: Vector3,
     /// Luminous power in lumens, emitted from the front face.
     pub(crate) intensity: f32,
     pub(crate) use_color_temperature: bool,
     /// Black-body color temperature in kelvin (`1000..=20000`).
     pub(crate) color_temperature: f32,
     /// Width and height in metres.
-    pub(crate) size: Vec2,
+    pub(crate) size: Vector2,
     pub(crate) casts_shadows: bool,
     pub(crate) contact_shadows: bool,
     pub(crate) shadow_resolution: u32,
@@ -53,12 +52,11 @@ pub struct RectLight {
 impl RectLight {
     /// The color, encoded in sRGB; alpha reads 1.
     pub fn color(&self) -> Color {
-        Color::new(self.color.x, self.color.y, self.color.z, 1.0)
+        acacia_core::engine::color(self.color.x, self.color.y, self.color.z, 1.0)
     }
 
     /// Set the color; its alpha is ignored. Refuses a channel outside 0 to 1.
     pub fn set_color(&mut self, color: Color) -> Result<(), Light3DError> {
-        let color = engine::check_set_rect_light_color(self, color)?;
         engine::apply_set_rect_light_color(self, color);
         Ok(())
     }
@@ -86,20 +84,20 @@ impl RectLight {
         Ok(self)
     }
 
-    pub fn size(&self) -> Vec2 {
+    pub fn size(&self) -> Vector2 {
         self.size
     }
 
     /// Set the size in metres. Refuses a side that is not a finite value
     /// above 0.
-    pub fn set_size(&mut self, size: Vec2) -> Result<(), Light3DError> {
-        let size = engine::check_set_rect_light_size(self, size)?;
+    pub fn set_size(&mut self, size: Vector2) -> Result<(), Light3DError> {
+        let size = engine::check_set_rect_light_size(self, size.to_glam())?;
         engine::apply_set_rect_light_size(self, size);
         Ok(())
     }
 
     /// This light with the given size.
-    pub fn with_size(mut self, size: Vec2) -> Result<Self, Light3DError> {
+    pub fn with_size(mut self, size: Vector2) -> Result<Self, Light3DError> {
         self.set_size(size)?;
         Ok(self)
     }
@@ -281,11 +279,11 @@ impl RectLight {
 impl Default for RectLight {
     fn default() -> Self {
         Self {
-            color: Vec3::ONE,
+            color: Vector3::ONE,
             intensity: 800.0,
             use_color_temperature: false,
             color_temperature: 6500.0,
-            size: Vec2::ONE,
+            size: Vector2::ONE,
             casts_shadows: true,
             contact_shadows: false,
             shadow_resolution: 1024,
@@ -301,7 +299,7 @@ impl Default for RectLight {
 #[serde(default)]
 #[component(enableable)]
 pub struct DiscLight {
-    pub(crate) color: Vec3,
+    pub(crate) color: Vector3,
     /// Luminous power in lumens, emitted from the front face.
     pub(crate) intensity: f32,
     pub(crate) use_color_temperature: bool,
@@ -324,12 +322,11 @@ pub struct DiscLight {
 impl DiscLight {
     /// The color, encoded in sRGB; alpha reads 1.
     pub fn color(&self) -> Color {
-        Color::new(self.color.x, self.color.y, self.color.z, 1.0)
+        acacia_core::engine::color(self.color.x, self.color.y, self.color.z, 1.0)
     }
 
     /// Set the color; its alpha is ignored. Refuses a channel outside 0 to 1.
     pub fn set_color(&mut self, color: Color) -> Result<(), Light3DError> {
-        let color = engine::check_set_disc_light_color(self, color)?;
         engine::apply_set_disc_light_color(self, color);
         Ok(())
     }
@@ -532,7 +529,7 @@ impl DiscLight {
 impl Default for DiscLight {
     fn default() -> Self {
         Self {
-            color: Vec3::ONE,
+            color: Vector3::ONE,
             intensity: 800.0,
             use_color_temperature: false,
             color_temperature: 6500.0,

@@ -1,7 +1,8 @@
 //! 2D agents on the 2D world's navmeshes and in its RVO simulation.
 
 use acacia_app::{App, Time};
-use acacia_core::Entity;
+use acacia_core::engine::ToScript;
+use acacia_core::{Entity, Vector2};
 use acacia_ecs::{FixedTimestep, Transform2D};
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation2d::{Avoidance2D, NavMesh2D, NavMeshAgent2D, NavigationPlugin2D, NavigationWorld2D};
@@ -74,14 +75,14 @@ fn an_agent_plans_on_the_2d_world_nav_mesh() {
     app.world
         .get_component_mut::<NavMeshAgent2D>(entity)
         .unwrap()
-        .set_destination(goal);
+        .set_destination(goal.to_script());
 
     tick(&mut app);
 
     let agent = app.world.get_component::<NavMeshAgent2D>(entity).unwrap();
     let end = agent.path().waypoints().last().copied();
     assert!(
-        end.is_some_and(|end| end.distance(goal) < 1e-4),
+        end.is_some_and(|end| end.distance(goal.to_script()) < 1e-4),
         "path should end at the goal, got {end:?}"
     );
     assert!(agent.velocity().x > 0.0, "the agent should head for the goal");
@@ -112,7 +113,7 @@ fn default_agent_turns_at_120_degrees_per_second() {
     app.world.insert(
         entity,
         Transform2D::identity()
-            .with_local_position(start)
+            .with_local_position(start.to_script())
             .with_local_rotation(facing),
     );
     app.world
@@ -120,7 +121,7 @@ fn default_agent_turns_at_120_degrees_per_second() {
     let mut agent = NavMeshAgent2D::default();
     agent.set_avoidance_enabled(false);
     agent.set_acceleration(100.0);
-    agent.set_destination(Vec2::new(9.0, 1.0));
+    agent.set_destination(Vector2::new(9.0, 1.0));
     app.world.insert(entity, agent);
 
     tick(&mut app);
@@ -174,33 +175,35 @@ fn an_agent_that_opts_out_of_avoidance_leaves_the_simulation() {
 fn move_by_offsets_transform_without_clearing_destination() {
     let mut app = make_app();
     let entity = app.world.spawn();
-    app.world
-        .insert(entity, Transform2D::identity().with_local_position(Vec2::new(2.0, 3.0)));
+    app.world.insert(
+        entity,
+        Transform2D::identity().with_local_position(Vector2::new(2.0, 3.0)),
+    );
     app.world.insert(
         entity,
         acacia_ecs::engine::world_transform_2d(Vec2::new(2.0, 3.0), 0.0, glam::Vec2::ONE),
     );
     let mut agent = NavMeshAgent2D::default();
-    agent.set_destination(Vec2::new(8.0, 9.0));
-    agent.move_by(Vec2::new(1.5, -2.0));
-    agent.move_by(Vec2::new(0.5, 1.0));
+    agent.set_destination(Vector2::new(8.0, 9.0));
+    agent.move_by(Vector2::new(1.5, -2.0));
+    agent.move_by(Vector2::new(0.5, 1.0));
     app.world.insert(entity, agent);
 
     tick(&mut app);
 
     assert_eq!(
         app.world.get_component::<Transform2D>(entity).unwrap().local_position(),
-        Vec2::new(4.0, 2.0)
+        Vector2::new(4.0, 2.0)
     );
     assert_eq!(
         app.world.get_component::<NavMeshAgent2D>(entity).unwrap().destination(),
-        Some(Vec2::new(8.0, 9.0))
+        Some(Vec2::new(8.0, 9.0)).to_script()
     );
 
     // Subsequent ticks do not re-apply the consumed offset.
     tick(&mut app);
     assert_eq!(
         app.world.get_component::<Transform2D>(entity).unwrap().local_position(),
-        Vec2::new(4.0, 2.0)
+        Vector2::new(4.0, 2.0)
     );
 }

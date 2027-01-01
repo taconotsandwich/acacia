@@ -321,7 +321,7 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
                 None => formatted.node_boxes.get(&node),
             };
             if let Some(rect) = rect {
-                context.place_atomic(taffy_node, [rect.x, rect.y], [rect.width, rect.height]);
+                context.place_atomic(taffy_node, [rect.x(), rect.y()], [rect.width(), rect.height()]);
             }
         }
         let [lines_width, lines_height] = formatted.intrinsic_size;

@@ -1,5 +1,6 @@
 use acacia_app::App;
-use acacia_core::{Asset, AssetId, Color, Entity};
+use acacia_core::engine::ToScript;
+use acacia_core::{Asset, AssetId, Color, Entity, Vector2};
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_loader::Handle;
@@ -40,7 +41,7 @@ fn square(size: f32) -> Shape {
     ]
     .into_iter()
     .map(|position| SplinePoint2D {
-        position,
+        position: position.to_script(),
         ..SplinePoint2D::default()
     })
     .collect();
@@ -185,7 +186,7 @@ fn ffi_set_spline_marks_the_mesh_dirty() {
     {
         let cache = app.world.get_component::<ShapeMeshCache>(entity).unwrap();
         assert_eq!(cache.revision, original_revision + 1);
-        assert_eq!(cache.mesh.bounds.max(), Vec2::splat(6.0));
+        assert_eq!(cache.mesh.bounds.max(), Vector2::splat(6.0));
     }
     rebuild_terrain_2d_mesh_system(&mut app.world);
     assert_eq!(
@@ -199,7 +200,7 @@ fn deferred_point_writes_are_visible_inside_the_same_callback() {
     let (mut app, entity) = setup();
     let written = square(6.0);
     let mut points = written.clone();
-    points.0[2].position = Vec2::new(8.0, 6.0);
+    points.0[2].position = Vector2::new(8.0, 6.0);
     points.1[2].height = 2.5;
     let edited = FfiSplinePoint2D::encode(&points.0[2]);
     let edited_style = FfiShapePointStyle::encode(&points.1[2]);
@@ -244,13 +245,8 @@ fn deferred_point_writes_are_visible_inside_the_same_callback() {
 fn consecutive_callbacks_preserve_point_and_color_writes_when_flushed() {
     let (mut app, entity) = setup();
     let points = square(7.0);
-    let color = Color {
-        r: 0.25,
-        g: 0.5,
-        b: 0.75,
-        a: 0.625,
-    };
-    let expected_color = [color.r, color.g, color.b, color.a];
+    let color = Color::new(0.25, 0.5, 0.75, 0.625);
+    let expected_color = [color.r(), color.g(), color.b(), color.a()];
     let ffi_entity = FfiEntity::from(entity);
     enter_world(&mut app.world, |scope| {
         with_world(|world| {
@@ -261,17 +257,12 @@ fn consecutive_callbacks_preserve_point_and_color_writes_when_flushed() {
             callback(world, || {
                 assert_eq!(read_points(ffi_entity), square(4.0));
                 assert_eq!(acacia_terrain2d_set_color(ffi_entity, Some(&color)), StatusCode::Ok);
-                let mut observed = Color {
-                    r: -1.0,
-                    g: -1.0,
-                    b: -1.0,
-                    a: -1.0,
-                };
+                let mut observed = Color::CLEAR;
                 assert_eq!(
                     acacia_terrain2d_get_color(ffi_entity, Out::from(&mut observed)),
                     StatusCode::Ok
                 );
-                assert_eq!([observed.r, observed.g, observed.b, observed.a], expected_color);
+                assert_eq!([observed.r(), observed.g(), observed.b(), observed.a()], expected_color);
             });
             let terrain = world.get_component::<Terrain2D>(entity).unwrap();
             assert_eq!(shape_of(&terrain), square(4.0));

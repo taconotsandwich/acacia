@@ -20,10 +20,10 @@ use crate::sprite_asset::{Sprite, SpriteMesh};
 /// finite sprite rect, matching non-empty `vertices`/`uvs`, non-empty
 /// triangle-list `indices` within bounds, and finite coordinates.
 pub(crate) fn valid_sprite_mesh(sprite: &Sprite) -> Option<&SpriteMesh> {
-    if !sprite.rect.width.is_finite()
-        || !sprite.rect.height.is_finite()
-        || sprite.rect.width <= 0.0
-        || sprite.rect.height <= 0.0
+    if !sprite.rect.width().is_finite()
+        || !sprite.rect.height().is_finite()
+        || sprite.rect.width() <= 0.0
+        || sprite.rect.height() <= 0.0
     {
         return None;
     }
@@ -51,8 +51,8 @@ pub(crate) fn valid_sprite_mesh(sprite: &Sprite) -> Option<&SpriteMesh> {
 /// `uv.y = 1` mapped to `region_min.y` at image top by `sprite_flip_uv`).
 pub(crate) fn build_polygon_vertices(rect: Rect, mesh: &SpriteMesh) -> Vec<SpriteQuadVertex> {
     let min = rect.min();
-    let inv_w = 1.0 / rect.width;
-    let inv_h = 1.0 / rect.height;
+    let inv_w = 1.0 / rect.width();
+    let inv_h = 1.0 / rect.height();
     mesh.vertices
         .iter()
         .zip(mesh.uvs.iter())

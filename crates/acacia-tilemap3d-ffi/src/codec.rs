@@ -5,13 +5,13 @@
 //! `InvalidArgument` on id `0` and `InvalidHandle` on an id that is not
 //! live.
 
+use acacia_core::Vector3Int;
 use acacia_ffi_abi::SyncHandleTable;
 use acacia_ffi_abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::binary_codec::{decode_handle, encode_handle};
 use acacia_scripting_core::{FfiVec3, StatusCode, report};
 use acacia_tilemap3d::TileData3D;
-use glam::IVec3;
 
 use crate::common::{
     HitOutputs, bounds_out, bounds_status, checked_bounds, finite, unchecked_cell, write_cells, write_tile,
@@ -184,7 +184,7 @@ pub extern "C" fn acacia_tilemap3d_tile_data_get_tile(
         if out_orientation.is_null() {
             return report("out_orientation", ArgError::Null { len: None });
         }
-        match TILE_DATA.with_checked(data, "tile data", |data| data.get_tile(IVec3::new(x, y, z))) {
+        match TILE_DATA.with_checked(data, "tile data", |data| data.get_tile(Vector3Int::new(x, y, z))) {
             Ok(tile) => {
                 write_tile(tile, out_tile, out_orientation);
                 StatusCode::Ok
@@ -215,7 +215,7 @@ pub extern "C" fn acacia_tilemap3d_tile_data_set_tile(
         };
         TILE_DATA
             .with_mut_checked(data, "tile data", |data| {
-                bounds_status(data.set_tile(IVec3::new(x, y, z), tile))
+                bounds_status(data.set_tile(Vector3Int::new(x, y, z), tile))
             })
             .unwrap_or_else(StatusCode::from)
     })
@@ -239,7 +239,7 @@ pub extern "C" fn acacia_tilemap3d_tile_data_box_fill(
     orientation: u8,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let area = match checked_bounds(IVec3::new(x, y, z), IVec3::new(width, height, depth)) {
+        let area = match checked_bounds(Vector3Int::new(x, y, z), Vector3Int::new(width, height, depth)) {
             Ok(area) => area,
             Err(status) => return status,
         };
@@ -268,7 +268,7 @@ pub extern "C" fn acacia_tilemap3d_tile_data_resize_bounds(
     depth: i32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let bounds = match checked_bounds(IVec3::new(x, y, z), IVec3::new(width, height, depth)) {
+        let bounds = match checked_bounds(Vector3Int::new(x, y, z), Vector3Int::new(width, height, depth)) {
             Ok(bounds) => bounds,
             Err(status) => return status,
         };

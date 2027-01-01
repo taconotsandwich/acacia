@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Quaternion, Vector3};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_editor::project::{is_timeline_type, open_project_dir_from_state, read_data_document, timeline_number};
 use acacia_editor::state::{EditorState, TimelineSampleEdit, TimelineSampleValue, normalize_active_components};
@@ -108,7 +110,7 @@ fn timeline_sample_clip_timing(clip: &acacia_binary::Table) -> (f32, f32, f32, f
 
 /// Parse a position or scale clip into a Vec3 sample clip. A 2D clip's keys
 /// hold fewer than three components, and the rest stay zero.
-fn timeline_parse_vec3_clip(clip: &acacia_binary::Table, components: usize) -> Option<TimelineSampleClip<Vec3>> {
+fn timeline_parse_vec3_clip(clip: &acacia_binary::Table, components: usize) -> Option<TimelineSampleClip<Vector3>> {
     let keyframes_array = clip.get("keyframes")?.as_array()?;
     let mut keyframes = Vec::new();
     for keyframe in keyframes_array {
@@ -121,7 +123,7 @@ fn timeline_parse_vec3_clip(clip: &acacia_binary::Table, components: usize) -> O
         {
             value[index] = component;
         }
-        keyframes.push(CurveKey::new(time, value));
+        keyframes.push(CurveKey::new(time, value.to_script()));
     }
     if keyframes.is_empty() {
         return None;
@@ -138,7 +140,7 @@ fn timeline_parse_vec3_clip(clip: &acacia_binary::Table, components: usize) -> O
 }
 
 /// Parse a `Transform3DRotation` clip into a quaternion sample clip.
-fn timeline_parse_quat_clip(clip: &acacia_binary::Table) -> Option<TimelineSampleClip<Quat>> {
+fn timeline_parse_quat_clip(clip: &acacia_binary::Table) -> Option<TimelineSampleClip<Quaternion>> {
     let keyframes_array = clip.get("keyframes")?.as_array()?;
     let mut keyframes = Vec::new();
     for keyframe in keyframes_array {
@@ -147,7 +149,7 @@ fn timeline_parse_quat_clip(clip: &acacia_binary::Table) -> Option<TimelineSampl
         let components = timeline_value_components(table.get("value"), 4)?;
         keyframes.push(CurveKey::new(
             time,
-            Quat::from_xyzw(components[0], components[1], components[2], components[3]),
+            Quaternion::new(components[0], components[1], components[2], components[3]),
         ));
     }
     if keyframes.is_empty() {
@@ -207,7 +209,7 @@ fn timeline_vec3_contributions(clips: &[acacia_binary::Value], time: f32, compon
         .into_iter()
         .map(|(clip, weight)| {
             let local = timeline_clip_local_time(clip.start, clip.duration, clip.speed, time);
-            (clip.curve.sample(local), weight)
+            (clip.curve.sample(local).to_glam(), weight)
         })
         .collect()
 }
@@ -219,7 +221,7 @@ fn timeline_quat_contributions(clips: &[acacia_binary::Value], time: f32) -> Vec
         .into_iter()
         .map(|(clip, weight)| {
             let local = timeline_clip_local_time(clip.start, clip.duration, clip.speed, time);
-            (clip.curve.sample(local), weight)
+            (clip.curve.sample(local).to_glam(), weight)
         })
         .collect()
 }

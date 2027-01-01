@@ -18,7 +18,7 @@
 use std::collections::HashMap;
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, Entity, WindowId};
+use acacia_core::{AssetId, Entity, Vector2, WindowId};
 use acacia_ecs::{Resource, World};
 use acacia_events::EngineEventQueue;
 use acacia_input::Input;
@@ -282,11 +282,11 @@ fn open(world: &mut World, window: WindowId, target: OskTarget, purpose: TextInp
         .with_target_window(window)
         .with_sort_layer(SortLayer::new(u8::MAX))
         .with_sort_order(SortOrder::new(i16::MAX))
-        .with_reference_resolution([960.0, 540.0])
+        .with_reference_resolution(Vector2::new(960.0, 540.0))
         .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
         .with_match_width_or_height(0.5)
         .with_pixels_per_unit(100.0)
-        .with_world_size([1.0, 1.0])
+        .with_world_size(Vector2::new(1.0, 1.0))
         .with_depth_test(true)
         .with_face_camera(false);
     let build_cfg = UICanvasBuildConfig {

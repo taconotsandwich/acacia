@@ -1,9 +1,10 @@
 use crate::components::{node_pose_3d, register_gpu_executor};
 use crate::view::camera_mask;
 use acacia_app::RenderLayerMask;
+use acacia_core::engine::ToGlam;
+use acacia_core::{Quaternion, Vector3};
 use acacia_ecs::WorldTransform3D;
 use acacia_render3d::Camera3D;
-use glam::{Quat, Vec3};
 
 #[test]
 fn node_pose_3d_reads_transform_or_defaults_to_origin() {
@@ -11,14 +12,21 @@ fn node_pose_3d_reads_transform_or_defaults_to_origin() {
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     let plain = world.spawn();
     let transformed = world.spawn();
-    let rotation = Quat::from_rotation_y(0.7);
+    let rotation = Quaternion::create_from_axis_angle(Vector3::UNIT_Y, 0.7);
     world.add_component(
         transformed,
-        acacia_ecs::engine::world_transform_3d(Vec3::new(1.0, 2.0, -3.0), rotation, Vec3::ONE),
+        acacia_ecs::engine::world_transform_3d(
+            Vector3::new(1.0, 2.0, -3.0).to_glam(),
+            rotation.to_glam(),
+            Vector3::ONE.to_glam(),
+        ),
     );
 
-    assert_eq!(node_pose_3d(&world, plain), (Vec3::ZERO, Quat::IDENTITY));
-    assert_eq!(node_pose_3d(&world, transformed), (Vec3::new(1.0, 2.0, -3.0), rotation));
+    assert_eq!(node_pose_3d(&world, plain), (Vector3::ZERO, Quaternion::IDENTITY));
+    assert_eq!(
+        node_pose_3d(&world, transformed),
+        (Vector3::new(1.0, 2.0, -3.0), rotation)
+    );
 }
 
 #[test]

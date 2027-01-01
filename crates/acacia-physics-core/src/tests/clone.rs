@@ -1,13 +1,12 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::{Children, Parent, World};
-use glam::Vec3;
 
 use crate::{CharacterController, Joint};
 
 /// A joint kind for the generic joint, as a dimension crate supplies one.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Hinge {
-    axis: Vec3,
+    axis: Vector3,
 }
 
 fn world() -> World {
@@ -21,13 +20,13 @@ fn children(world: &World, parent: Entity) -> Vec<Entity> {
     world.get::<Children>(parent).expect("parent has children").0.to_vec()
 }
 
-fn joint(body_a: Entity, body_b: Entity) -> Joint<Vec3, Hinge> {
+fn joint(body_a: Entity, body_b: Entity) -> Joint<Vector3, Hinge> {
     Joint::default()
         .with_body_a(body_a)
         .with_body_b(body_b)
-        .with_kind(Hinge { axis: Vec3::Z })
-        .with_anchor_a(Vec3::X)
-        .with_anchor_b(Vec3::NEG_X)
+        .with_kind(Hinge { axis: Vector3::UNIT_Z })
+        .with_anchor_a(Vector3::UNIT_X)
+        .with_anchor_b(-Vector3::UNIT_X)
         .with_break_force(Some(10.0))
 }
 
@@ -47,11 +46,11 @@ fn a_joint_between_two_bodies_of_a_cloned_subtree_joins_the_copies() {
         panic!("the copy has both bodies");
     };
     assert_eq!(
-        world.get::<Joint<Vec3, Hinge>>(copy).as_deref(),
+        world.get::<Joint<Vector3, Hinge>>(copy).as_deref(),
         Some(&joint(first_copy, second_copy))
     );
     assert_eq!(
-        world.get::<Joint<Vec3, Hinge>>(rig).as_deref(),
+        world.get::<Joint<Vector3, Hinge>>(rig).as_deref(),
         Some(&joint(first, second))
     );
 }
@@ -66,7 +65,7 @@ fn a_joint_to_a_body_outside_the_clone_stays_joined_to_it() {
     let copy = world.clone_entity_recursive(door, None).expect("live door clones");
 
     assert_eq!(
-        world.get::<Joint<Vec3, Hinge>>(copy).as_deref(),
+        world.get::<Joint<Vector3, Hinge>>(copy).as_deref(),
         Some(&joint(copy, anchor))
     );
 }
@@ -80,7 +79,7 @@ fn a_cloned_character_stands_on_the_copy_of_ground_the_clone_copied() {
     let outside_ground = world.spawn();
     world.insert(
         character,
-        CharacterController::<Vec3> {
+        CharacterController::<Vector3> {
             ground_entity: Some(platform),
             ..CharacterController::default()
         },
@@ -88,7 +87,7 @@ fn a_cloned_character_stands_on_the_copy_of_ground_the_clone_copied() {
     let lone = world.spawn();
     world.insert(
         lone,
-        CharacterController::<Vec3> {
+        CharacterController::<Vector3> {
             ground_entity: Some(outside_ground),
             ..CharacterController::default()
         },
@@ -102,7 +101,7 @@ fn a_cloned_character_stands_on_the_copy_of_ground_the_clone_copied() {
     let [character_copy] = children(&world, platform_copy)[..] else {
         panic!("the copy has the character");
     };
-    let ground = |entity| world.get::<CharacterController<Vec3>>(entity).unwrap().ground_entity;
+    let ground = |entity| world.get::<CharacterController<Vector3>>(entity).unwrap().ground_entity;
     assert_eq!(ground(character_copy), Some(platform_copy));
     assert_eq!(ground(character), Some(platform));
     assert_eq!(ground(lone_copy), Some(outside_ground));

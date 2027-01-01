@@ -1,8 +1,9 @@
 use super::*;
-use crate::clip::BoneTrack;
-use crate::clip::RootMotionTrack;
+use crate::clip::{BoneTrack, RootMotionTrack};
 use crate::skeleton::{BoneTransform, Skeleton3D};
 use acacia_animation_core::LoopMode;
+use acacia_core::engine::ToScript;
+use acacia_core::{Quaternion, Vector3};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use glam::{Mat4, Quat, Vec3};
 use std::sync::Arc;
@@ -33,16 +34,20 @@ fn moving_clip(skeleton_id: AssetId, loop_mode: LoopMode) -> AnimationClip3D {
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: Curve::new(
-            vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::new(1.0, 0.0, 0.0))],
+            vec![kf(0.0, Vector3::ZERO), kf(1.0, Vector3::new(1.0, 0.0, 0.0))],
             CurveInterpolation::Linear,
         )
         .unwrap(),
         rotations: Curve::new(
-            vec![kf(0.0, Quat::IDENTITY), kf(1.0, Quat::IDENTITY)],
+            vec![kf(0.0, Quaternion::IDENTITY), kf(1.0, Quaternion::IDENTITY)],
             CurveInterpolation::Linear,
         )
         .unwrap(),
-        scales: Curve::new(vec![kf(0.0, Vec3::ONE), kf(1.0, Vec3::ONE)], CurveInterpolation::Linear).unwrap(),
+        scales: Curve::new(
+            vec![kf(0.0, Vector3::ONE), kf(1.0, Vector3::ONE)],
+            CurveInterpolation::Linear,
+        )
+        .unwrap(),
     });
     clip
 }
@@ -192,7 +197,7 @@ fn once_clip_trajectory_stops_at_the_last_root_position() {
     let mut clip = moving_clip(skeleton_id, LoopMode::Once);
     clip.root_motion = Some(RootMotionTrack {
         translations: Curve::new(
-            vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::Z * 2.0)],
+            vec![kf(0.0, Vector3::ZERO), kf(1.0, (Vec3::Z * 2.0).to_script())],
             CurveInterpolation::Linear,
         )
         .unwrap(),

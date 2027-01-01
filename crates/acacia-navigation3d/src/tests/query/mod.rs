@@ -1,5 +1,6 @@
 use super::*;
 use crate::bvh::NavBvh;
+use acacia_core::engine::ToGlam;
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
 
@@ -40,13 +41,13 @@ fn sample_position_snaps_an_outside_point_to_the_nearest_edge() {
     let below = query
         .sample_position(Vec3::new(2.0, 0.0, -1.0), 2.0)
         .expect("the bottom edge is 1 m away");
-    assert_vec3_near(below.position, Vec3::new(2.0, 0.0, 0.0));
+    assert_vec3_near(below.position.to_glam(), Vec3::new(2.0, 0.0, 0.0));
     assert!((below.distance - 1.0).abs() < 1e-5, "distance {}", below.distance);
 
     let right = query
         .sample_position(Vec3::new(5.0, 0.0, 2.0), 2.0)
         .expect("the right edge is 1 m away");
-    assert_vec3_near(right.position, Vec3::new(4.0, 0.0, 2.0));
+    assert_vec3_near(right.position.to_glam(), Vec3::new(4.0, 0.0, 2.0));
     assert!((right.distance - 1.0).abs() < 1e-5, "distance {}", right.distance);
 }
 

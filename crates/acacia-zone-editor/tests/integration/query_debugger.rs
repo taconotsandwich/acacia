@@ -1,9 +1,9 @@
 //! Tests verifying runtime `ZoneInspectionProvider` capture, exact `ZoneQuery` resolution
 //! parity, anchor resolution, and `SessionFallback` evaluation from authored `EditorState`.
 
-use acacia_core::AssetId;
 use acacia_core::{
-    SettingBlend, SettingBlock, SettingField, SettingOverride, SettingSchema, SettingValue, SettingValueKind,
+    AssetId, Quaternion, SettingBlend, SettingBlock, SettingField, SettingOverride, SettingSchema, SettingValue,
+    SettingValueKind, Vector3,
 };
 use acacia_ecs::{Name, World, WorldTransform2D, WorldTransform3D};
 use acacia_editor::project::open_project_into_state;
@@ -43,7 +43,7 @@ fn register_weather_schema(registry: &ZoneOverrideRegistry) -> ZoneType<SettingB
             SettingField::new(
                 "sky_tint".into(),
                 SettingValueKind::Vec3,
-                SettingValue::Vec3(Vec3::new(0.2, 0.2, 0.2)),
+                SettingValue::Vec3(acacia_core::Vector3::new(0.2, 0.2, 0.2)),
                 SettingBlend::Lerp,
                 "Sky Tint".into(),
                 String::new(),
@@ -84,7 +84,7 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
     global_block
         .set(
             "sky_tint",
-            SettingOverride::set(SettingValue::Vec3(Vec3::new(0.4, 0.5, 0.6))),
+            SettingOverride::set(SettingValue::Vec3(acacia_core::Vector3::new(0.4, 0.5, 0.6))),
         )
         .unwrap();
     let mut global_profile = ZoneProfile::default();
@@ -121,15 +121,17 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
     world.add_component(
         local_ent,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::ZERO)
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(Vector3::ZERO)
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
     world.add_component(
         local_ent,
         Zone3D::default()
-            .with_shape(ZoneShape3D::Box { size: Vec3::splat(4.0) })
+            .with_shape(ZoneShape3D::Box {
+                size: Vector3::splat(4.0),
+            })
             .with_priority(10)
             .with_blend_distance(2.0)
             .with_weight(1.0)
@@ -395,9 +397,9 @@ fn discover_world_anchors_and_session_fallback_rect_handle_three_element_size() 
     world.add_component(
         cam,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(1.0, 2.0, 3.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(Vector3::new(1.0, 2.0, 3.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
     world.add_component(cam, AnchorComp { zone_layers: 0x5 });

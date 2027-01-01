@@ -102,7 +102,7 @@ fn basic() {
         let (world, entity) = input_canvas(&markup, 300, 100);
         let node = node_index(&world, entity, target);
         assert_eq!(
-            canvas(&world, entity).layout_rect(&world, node).unwrap().width,
+            canvas(&world, entity).layout_rect(&world, node).unwrap().width(),
             73.0,
             "{selector}"
         );
@@ -140,7 +140,7 @@ fn states() {
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     assert!(is_green(&canvas(&world, entity).style(&world, target)));
     pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
-    assert!(canvas(&world, entity).style(&world, target).color.b > 0.99);
+    assert!(canvas(&world, entity).style(&world, target).color.b() > 0.99);
     UIDocumentStore::with_instance_mut(&mut world, entity, |world, state| {
         state.write_custom_state_slot(world, target, acacia_ui_style::intern_custom_state("alert"), true);
     })
@@ -296,7 +296,7 @@ fn generated() {
         let node = node_index(&world, entity, "#box");
         let state = canvas(&world, entity);
         let generated = state.generated.get(node, slot).unwrap();
-        assert!(state.layout_tree.layout(generated.taffy_node).width > 0.0);
+        assert!(state.layout_tree.layout(generated.taffy_node).width() > 0.0);
         assert!(
             generated
                 .shaped
@@ -420,7 +420,7 @@ fn a_select_draws_its_parts_and_mirrors_its_selection() {
         let check = view
             .part_style(alpha, acacia_ui_style::PseudoElement::Checkmark)
             .expect("an option resolves its ::checkmark");
-        assert!((check.color.g - 1.0).abs() < 1e-3);
+        assert!((check.color.g() - 1.0).abs() < 1e-3);
         assert_eq!(state.direct_text_content(&world, shown).as_deref(), Some("Beta"));
     }
     UIDocumentStore::with_instance_mut(&mut world, entity, |world, state| {
@@ -455,8 +455,8 @@ fn an_anchor_with_an_href_matches_link_and_any_link() {
         let (world, entity) = input_canvas(&markup, 300, 100);
         let [link, plain] = ["#link", "#plain"].map(|id| node_index(&world, entity, id));
         let state = canvas(&world, entity);
-        assert_eq!(state.layout_rect(&world, link).unwrap().width, 73.0, "{pseudo}");
-        assert_eq!(state.layout_rect(&world, plain).unwrap().width, 40.0, "{pseudo}");
+        assert_eq!(state.layout_rect(&world, link).unwrap().width(), 73.0, "{pseudo}");
+        assert_eq!(state.layout_rect(&world, plain).unwrap().width(), 40.0, "{pseudo}");
     }
 }
 

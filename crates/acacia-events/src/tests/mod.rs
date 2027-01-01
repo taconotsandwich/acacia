@@ -8,9 +8,8 @@ use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use acacia_core::{AssetId, Color, Entity};
+use acacia_core::{AssetId, Color, Entity, Quaternion, Vector2, Vector3, Vector4};
 use acacia_value::{Length, Value, ValueShape};
-use glam::{Quat, Vec2, Vec3, Vec4};
 use uuid::Uuid;
 
 use crate::{
@@ -318,10 +317,10 @@ fn value_binary_codec_round_trips_all_canonical_shapes() {
         Value::Bool(true),
         Value::Int(-42),
         Value::Float(3.5),
-        Value::Vec2(Vec2::new(1.0, -2.0)),
-        Value::Vec3(Vec3::new(1.0, 2.0, 3.0)),
-        Value::Vec4(Vec4::new(1.0, 2.0, 3.0, 4.0)),
-        Value::Quat(Quat::from_xyzw(0.0, 0.0, 0.0, 1.0)),
+        Value::Vec2(Vector2::new(1.0, -2.0)),
+        Value::Vec3(Vector3::new(1.0, 2.0, 3.0)),
+        Value::Vec4(Vector4::new(1.0, 2.0, 3.0, 4.0)),
+        Value::Quat(Quaternion::new(0.0, 0.0, 0.0, 1.0)),
         Value::Color(Color::new(0.1, 0.2, 0.3, 0.9)),
         Value::Length(Length::percent(75.0)),
         Value::Asset(AssetId::from_uuid(Uuid::from_bytes([7; 16]))),

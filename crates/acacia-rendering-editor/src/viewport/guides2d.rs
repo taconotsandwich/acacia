@@ -1,4 +1,5 @@
 use acacia_core::Rect;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::WorldTransform2D;
 use glam::Vec2;
 
@@ -34,7 +35,7 @@ impl ViewportRenderer {
         let cos_r = transform.rotation().cos();
         let sin_r = transform.rotation().sin();
         let corners = local.map(|point| {
-            let scaled = point * transform.scale();
+            let scaled = point * transform.scale().to_glam();
             Vec2::new(
                 transform.position().x + scaled.x * cos_r - scaled.y * sin_r,
                 transform.position().y + scaled.x * sin_r + scaled.y * cos_r,
@@ -51,8 +52,8 @@ impl ViewportRenderer {
         color: [u8; 4],
     ) {
         let projected = points.map(|point| {
-            let x = ((point.x - view_rect.min().x) / view_rect.width * self.width.max(1) as f32).round() as i32;
-            let y = ((view_rect.max().y - point.y) / view_rect.height * self.height.max(1) as f32).round() as i32;
+            let x = ((point.x - view_rect.min().x) / view_rect.width() * self.width.max(1) as f32).round() as i32;
+            let y = ((view_rect.max().y - point.y) / view_rect.height() * self.height.max(1) as f32).round() as i32;
             (x, y)
         });
         marks.polyline(&projected, color);

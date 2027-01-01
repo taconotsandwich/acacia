@@ -110,7 +110,7 @@ impl TearoffWorkload {
                 });
                 let laid_out = document
                     .and_then(|document| document.layout_rect(&self.app.world, document.root()))
-                    .is_some_and(|rect| rect.width > 0.0 && rect.height > 0.0);
+                    .is_some_and(|rect| rect.width() > 0.0 && rect.height() > 0.0);
                 let entries = &self.app.world.resource::<acacia_ui_paint::UIOverlayDrawList>().entries;
                 let batches = |target| {
                     entries

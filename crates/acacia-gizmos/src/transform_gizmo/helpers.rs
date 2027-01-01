@@ -1,4 +1,5 @@
 use acacia_core::Color;
+use acacia_core::engine::{ToGlam, ToScript, script_slice};
 use glam::{Vec2, Vec3};
 
 use super::{
@@ -51,14 +52,14 @@ pub(super) fn draw_front_hemisphere_arc(
         if dir.dot(view_dir) >= -0.05 {
             span.push(origin + dir * radius);
         } else if span.len() >= 2 {
-            gizmos.polyline(&span, false, color);
+            gizmos.polyline(script_slice(&span), false, color);
             span.clear();
         } else {
             span.clear();
         }
     }
     if span.len() >= 2 {
-        gizmos.polyline(&span, false, color);
+        gizmos.polyline(script_slice(&span), false, color);
     }
 }
 
@@ -98,8 +99,8 @@ pub(super) fn draw_drag_guides(
     if let Some(axis) = guide_axis {
         let ext = scale * 4.0;
         gizmos.line(
-            state.pose.position - axis * ext,
-            state.pose.position + axis * ext,
+            (state.pose.position.to_glam() - axis * ext).to_script(),
+            (state.pose.position.to_glam() + axis * ext).to_script(),
             palette.ghost,
         );
     }

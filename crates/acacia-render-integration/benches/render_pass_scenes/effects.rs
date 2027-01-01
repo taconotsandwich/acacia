@@ -4,8 +4,10 @@ use super::{
     ParticleEffect, ParticlePlugin3D, ParticleRenderPlugin3D, ParticleValue, Rect, RectInt, RenderMode,
     SimulationSpace, SortLayer, SortMode, SortOrder, Sprite, SpriteRenderer, TextureAspect, TextureDescriptor,
     TextureDimension, TextureFormat, TextureStore, TextureUsages, TileCell2D, TileDef2D, Tilemap2D, TilemapProjection,
-    Time, UVec2, Vec2, Vec3, WIDTH, WorldTransform2D, YSort, base_app, base_app_with, loaded,
+    Time, UVec2, Vec2, WIDTH, WorldTransform2D, YSort, base_app, base_app_with, loaded,
 };
+use acacia_core::engine::ToScript;
+use acacia_core::{Vector2, Vector2Int, Vector3};
 
 /// Side of the tile atlas, in pixels.
 const TILE_ATLAS: u32 = 256;
@@ -75,7 +77,7 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
         (0..tiles)
             .map(|index| {
                 let min = (UVec2::new(index % columns, index / columns) * tile).as_vec2();
-                TileDef2D::from_rect(Rect::from_min_max(min, min + tile.as_vec2()))
+                TileDef2D::from_rect(Rect::from_min_max(min.to_script(), (min + tile.as_vec2()).to_script()))
             })
             .collect(),
     ));
@@ -89,7 +91,7 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
         SortOrder::new(0),
     )
     .with_projection(projection)
-    .tile_to_local(middle, &tileset.get().expect("the tileset is loaded"), 1.0);
+    .tile_to_local(middle.to_script(), &tileset.get().expect("the tileset is loaded"), 1.0);
     let camera = app.world.spawn();
     app.world.add_component(camera, Camera2D::default());
     app.world.add_component(
@@ -107,7 +109,7 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
         let tilemap = Tilemap2D::with_tiles(
             tileset.clone(),
             Handle::new(AssetId::new()),
-            RectInt::new(IVec2::ZERO, IVec2::splat(side as i32)),
+            RectInt::new(Vector2Int::ZERO, IVec2::splat(side as i32).to_script()),
             SortLayer::new(0),
             SortOrder::new(layer as i16),
             cells,
@@ -134,7 +136,7 @@ pub(crate) fn line_scene(gpu: &GpuDevice, count: usize) -> App {
             .map(|point| {
                 let along = point as f32 / (LINE_POINTS - 1) as f32;
                 let wave = 0.1 * (40.0 * along + 7.0 * row).sin();
-                Vec3::new(10.0 * along - 5.0, 5.0 * row - 2.5 + wave, 10.0)
+                Vector3::new(10.0 * along - 5.0, 5.0 * row - 2.5 + wave, 10.0)
             })
             .collect();
         let line = app.world.spawn();
@@ -241,7 +243,7 @@ fn particle_scene_with_warmup(gpu: &GpuDevice, scale: ParticleScale, trail: bool
             app.world.add_component(
                 entity,
                 acacia_ecs::Transform3D::identity()
-                    .with_local_position((cell * spacing - 12.0).extend(25.0))
+                    .with_local_position((cell * spacing - 12.0).extend(25.0).to_script())
                     .to_world(),
             );
             entity
@@ -361,7 +363,7 @@ pub(super) fn sprite_scene_with(gpu: &GpuDevice, count: u32, atlases: u32, exten
         .map(|atlas| {
             loaded(acacia_render2d::engine::sprite_from_atlas(
                 atlas,
-                Rect::from_min_max(Vec2::ZERO, Vec2::splat(SPRITE_ATLAS as f32)),
+                Rect::from_min_max(Vector2::ZERO, Vector2::splat(SPRITE_ATLAS as f32)),
                 Vec2::splat(0.5),
                 1.0,
             ))
@@ -393,7 +395,7 @@ pub(super) fn sprite_scene_with(gpu: &GpuDevice, count: u32, atlases: u32, exten
         app.world.add_component(
             entity,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(position)
+                .with_local_position(position.to_script())
                 .to_world(),
         );
         if i % 2 == 0 {

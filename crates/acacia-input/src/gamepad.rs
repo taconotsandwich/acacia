@@ -1,6 +1,6 @@
 //! Gamepads read button by button and axis by axis, without an action map.
 
-use glam::Vec2;
+use acacia_core::Vector2;
 
 use crate::device::{InputDevice, InputLayouts};
 use crate::device_control::InputControlPath;
@@ -130,10 +130,10 @@ impl<'a> GamepadDevice<'a> {
     }
 
     /// The stick's position, each axis -1 to 1.
-    pub fn stick(&self, stick: GamepadStick) -> Vec2 {
+    pub fn stick(&self, stick: GamepadStick) -> Vector2 {
         match self.value(&InputControlPath::of_gamepad_stick(stick)) {
-            InputValue::Vector2(value) => Vec2::from(value),
-            _ => Vec2::ZERO,
+            InputValue::Vector2(value) => value,
+            _ => Vector2::ZERO,
         }
     }
 

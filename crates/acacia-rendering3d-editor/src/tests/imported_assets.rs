@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::sync::Arc;
 
 use acacia_core::AssetRef;
@@ -186,7 +187,10 @@ fn unresolved_renderers_get_preview_placeholder_geometry() {
         .expect("an unlit placeholder")
         .base_color()
         .to_linear();
-    assert!(light.abs_diff_eq(Vec4::new(0.85, 0.45, 0.25, 1.0), 1e-6), "{light}");
+    assert!(
+        light.to_glam().abs_diff_eq(Vec4::new(0.85, 0.45, 0.25, 1.0), 1e-6),
+        "{light}"
+    );
 }
 
 #[test]

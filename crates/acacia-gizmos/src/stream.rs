@@ -300,11 +300,11 @@ impl GizmoPrimitiveBatch {
             position: matrix.transform_point3(icon.position),
             texture: icon.texture,
             size_px: icon.size_px,
-            color: Color::new(
-                icon.color.r * srgb_tint.r,
-                icon.color.g * srgb_tint.g,
-                icon.color.b * srgb_tint.b,
-                icon.color.a * srgb_tint.a * opacity,
+            color: acacia_core::engine::color(
+                icon.color.r() * srgb_tint.r(),
+                icon.color.g() * srgb_tint.g(),
+                icon.color.b() * srgb_tint.b(),
+                icon.color.a() * srgb_tint.a() * opacity,
             ),
             depth_mode: depth_override.unwrap_or(icon.depth_mode),
             layer_mask: layer_override.unwrap_or(icon.layer_mask),
@@ -314,11 +314,11 @@ impl GizmoPrimitiveBatch {
         self.labels.extend(other.labels.iter().map(|label| GizmoTextLabel {
             position: matrix.transform_point3(label.position),
             text: label.text.clone(),
-            color: Color::new(
-                label.color.r * srgb_tint.r,
-                label.color.g * srgb_tint.g,
-                label.color.b * srgb_tint.b,
-                label.color.a * srgb_tint.a * opacity,
+            color: acacia_core::engine::color(
+                label.color.r() * srgb_tint.r(),
+                label.color.g() * srgb_tint.g(),
+                label.color.b() * srgb_tint.b(),
+                label.color.a() * srgb_tint.a() * opacity,
             ),
             font_size_px: label.font_size_px,
             depth_mode: depth_override.unwrap_or(label.depth_mode),

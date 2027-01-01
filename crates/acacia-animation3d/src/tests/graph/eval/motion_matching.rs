@@ -10,6 +10,8 @@ use crate::motion_matching::database::MotionDatabaseLoader;
 use crate::motion_matching::features::FeatureWeights;
 use crate::skeleton::Skeleton3DLoader;
 use crate::test_assets::load;
+use acacia_core::engine::ToScript;
+use acacia_core::{Quaternion, Vector3};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::sync::Arc;
@@ -94,14 +96,14 @@ fn clip(skeleton_id: AssetId, travel: Vec3, turn: f32, feet: [(Vec3, Vec3); 2]) 
     for (bone_index, (from, to)) in [LEFT_FOOT, RIGHT_FOOT].into_iter().zip(feet) {
         tracks.push(BoneTrack {
             bone_index,
-            translations: linear(from, to),
+            translations: linear(from.to_script(), to.to_script()),
             rotations: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
             scales: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
         });
     }
     clip.root_motion = Some(RootMotionTrack {
-        translations: linear(Vec3::ZERO, travel),
-        rotations: linear(Quat::IDENTITY, Quat::from_rotation_y(turn)),
+        translations: linear(Vector3::ZERO, travel.to_script()),
+        rotations: linear(Quaternion::IDENTITY, Quat::from_rotation_y(turn).to_script()),
     });
     clip
 }

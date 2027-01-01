@@ -48,7 +48,7 @@ fn place_listener(scene: &Scene, position: Vec3) {
         .set_listener(
             0,
             Some(AudioListener {
-                position,
+                position: position.to_script(),
                 ..Default::default()
             }),
         )

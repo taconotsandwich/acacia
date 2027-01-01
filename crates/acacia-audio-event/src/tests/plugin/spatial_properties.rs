@@ -4,6 +4,8 @@ use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::components::{AudioSource3D, AudioSourceSettings};
+use acacia_core::Vector3;
+use acacia_core::engine::ToGlam;
 
 #[test]
 fn spatial_update_sends_component_runtime_properties() {
@@ -37,7 +39,7 @@ fn spatial_update_sends_component_runtime_properties() {
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(glam::Vec3::new(5.0, 6.0, 7.0))
+            .with_local_position(Vector3::new(5.0, 6.0, 7.0))
             .to_world(),
     );
 
@@ -75,7 +77,11 @@ fn spatial_update_sends_component_runtime_properties() {
         .world
         .get_component_mut::<acacia_ecs::WorldTransform3D>(entity)
         .expect("source transform");
-    *wt = acacia_ecs::engine::world_transform_3d(glam::Vec3::new(6.0, 6.0, 7.0), wt.rotation(), wt.scale());
+    *wt = acacia_ecs::engine::world_transform_3d(
+        glam::Vec3::new(6.0, 6.0, 7.0),
+        wt.rotation().to_glam(),
+        wt.scale().to_glam(),
+    );
     app.update();
 
     let command = rx.try_recv().expect("changed transform is dirty");

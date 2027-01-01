@@ -1,7 +1,6 @@
-use acacia_core::Color;
+use acacia_core::{Color, Vector2Int, Vector3};
 use acacia_curve::Curve;
 use acacia_value::Value;
-use glam::{UVec2, Vec3};
 
 use crate::effect::{
     Burst, ColorModifier, EmitterShapeDesc, LimitVelocityModifier, NoiseModifier, SizeModifier, SubEmitterDesc,
@@ -85,10 +84,10 @@ fn only_negative_shape_extents_are_mirrored() {
             },
             EmitterShapeDesc::Edge { length: extent },
             EmitterShapeDesc::Box {
-                half_extents: Vec3::new(1.0, extent, 1.0),
+                half_extents: Vector3::new(1.0, extent, 1.0),
             },
             EmitterShapeDesc::Rectangle {
-                half_extents: glam::Vec2::new(extent, 1.0),
+                half_extents: acacia_core::Vector2::new(extent, 1.0),
             },
         ]
     };
@@ -123,10 +122,10 @@ fn non_finite_shape_numbers_are_errors() {
         },
         EmitterShapeDesc::Edge { length: f32::NAN },
         EmitterShapeDesc::Box {
-            half_extents: Vec3::new(1.0, 1.0, f32::NAN),
+            half_extents: Vector3::new(1.0, 1.0, f32::NAN),
         },
         EmitterShapeDesc::Rectangle {
-            half_extents: glam::Vec2::new(f32::INFINITY, 1.0),
+            half_extents: acacia_core::Vector2::new(f32::INFINITY, 1.0),
         },
     ] {
         let report = validate_effect(&ParticleEffect {
@@ -143,7 +142,7 @@ fn parameter_declarations_need_unique_names_and_finite_defaults() {
         parameters: vec![
             ParameterDecl::new("a", Value::from_f32(1.0)),
             ParameterDecl::new("a", Value::from_f32(2.0)),
-            ParameterDecl::new("", Value::Vec3(Vec3::new(f32::NAN, 0.0, 0.0))),
+            ParameterDecl::new("", Value::Vec3(Vector3::new(f32::NAN, 0.0, 0.0))),
         ],
         ..Default::default()
     };
@@ -221,7 +220,7 @@ fn clamped_and_ignored_values_are_warnings_with_document_paths() {
 fn a_sprite_sheet_needs_cells() {
     let effect = ParticleEffect {
         modifiers: vec![ModifierDesc::TextureSheetAnimation(TextureSheetModifier::new(
-            UVec2::new(0, 4),
+            Vector2Int::new(0, 4),
         ))],
         ..Default::default()
     };
@@ -310,7 +309,7 @@ fn script_events_and_world_collision_run_on_the_cpu_in_both_dimensions() {
 fn gpu_validation_rejects_programs_over_kernel_limits() {
     let effect = ParticleEffect {
         modifiers: (0..=crate::gpu::program::MAX_OPS)
-            .map(|_| ModifierDesc::Gravity(crate::effect::GravityModifier::new(Vec3::NEG_Y)))
+            .map(|_| ModifierDesc::Gravity(crate::effect::GravityModifier::new(-Vector3::UNIT_Y)))
             .collect(),
         ..Default::default()
     };

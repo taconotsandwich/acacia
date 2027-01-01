@@ -4,10 +4,11 @@
 //! the icons, the light handles, the orientation widget, the box selection
 //! marquee, and the extensions, which are handed the palette to draw with.
 
+use acacia_core::engine::ToGlam;
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
-use acacia_core::{Color, Rect};
+use acacia_core::{Color, Rect, Vector2};
 use acacia_editor_host::world_view::extensions::{WorldViewContext, WorldViewExtension, WorldViewGuidePainter};
 use acacia_editor_theme::Rgba8;
 use acacia_editor_theme::viewport::{
@@ -17,7 +18,6 @@ use acacia_editor_theme::viewport::{
 };
 use acacia_light3d::PointLight3D;
 use acacia_node::NodeComponentRegistry;
-use glam::Vec2;
 
 use super::*;
 use crate::viewport::box_select::MARQUEE_FILL_ALPHA;
@@ -121,7 +121,10 @@ fn every_world_view_contributor_draws_from_the_viewport_palette() {
     // draws the palette's numbers as linear light.
     let [red, green, blue, alpha] = editor_camera_3d_clear_color();
     let light = Color::new(red, green, blue, alpha).to_linear();
-    assert!(light.abs_diff_eq(rgba_f32(palette.bg_canvas).into(), 1e-6), "{light}");
+    assert!(
+        light.to_glam().abs_diff_eq(rgba_f32(palette.bg_canvas).into(), 1e-6),
+        "{light}"
+    );
 
     // The 2D grid: a minor line in the text color and the world's axes in
     // their axis colors, each read where no other line crosses it.
@@ -130,7 +133,7 @@ fn every_world_view_contributor_draws_from_the_viewport_palette() {
         &mut grid,
         200,
         200,
-        Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0)),
+        Rect::from_min_max(Vector2::splat(-100.0), Vector2::splat(100.0)),
         1.0,
         None,
     );
@@ -157,7 +160,7 @@ fn every_world_view_contributor_draws_from_the_viewport_palette() {
         &mut pixel_grid,
         160,
         160,
-        Rect::from_min_max(Vec2::splat(-1.0), Vec2::splat(1.0)),
+        Rect::from_min_max(Vector2::splat(-1.0), Vector2::splat(1.0)),
         1.0,
         Some(8.0),
     );
@@ -249,7 +252,10 @@ fn every_world_view_contributor_draws_from_the_viewport_palette() {
     }
 
     // The box selection marquee: its fill and its ring.
-    renderer.set_marquee(Some(Rect::from_min_max(Vec2::new(10.0, 20.0), Vec2::new(50.0, 60.0))));
+    renderer.set_marquee(Some(Rect::from_min_max(
+        Vector2::new(10.0, 20.0),
+        Vector2::new(50.0, 60.0),
+    )));
     assert_eq!(
         painted(|marks| renderer.draw_marquee(marks)),
         HashSet::from([

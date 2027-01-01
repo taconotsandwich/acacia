@@ -1,5 +1,5 @@
 use acacia_app::WindowMode;
-use acacia_core::WindowId;
+use acacia_core::{Vector2Int, WindowId};
 use acacia_ecs::World;
 use acacia_script_host::test_harness::ScriptHarness;
 use acacia_window::engine::report_monitors;
@@ -18,7 +18,7 @@ fn mode(width: u32, height: u32, refresh_rate_millihertz: u32) -> VideoMode {
     }
 }
 
-fn monitor(name: &str, position: Option<[i32; 2]>, video_modes: Vec<VideoMode>) -> MonitorInfo {
+fn monitor(name: &str, position: Option<Vector2Int>, video_modes: Vec<VideoMode>) -> MonitorInfo {
     let mut monitor = MonitorInfo::default();
     monitor.name = name.to_string();
     monitor.position = position;
@@ -38,10 +38,10 @@ fn reported(list: Vec<MonitorInfo>) -> Monitors {
 
 fn desk() -> Monitors {
     reported(vec![
-        monitor("DP-1", Some([0, 0]), vec![mode(1920, 1080, 60_000)]),
+        monitor("DP-1", Some(Vector2Int::new(0, 0)), vec![mode(1920, 1080, 60_000)]),
         monitor(
             "HDMI-1",
-            Some([1920, 0]),
+            Some(Vector2Int::new(1920, 0)),
             vec![mode(1280, 720, 60_000), mode(1920, 1080, 120_000)],
         ),
     ])

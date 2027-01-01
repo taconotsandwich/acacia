@@ -350,7 +350,7 @@ fn overflow_does_not_write_unrelated_components_or_claim_their_targets() {
     let handle = acacia_tween::engine::clip_play(
         &TweenClip::to(
             TweenTarget::local_position_3d(entity).unwrap(),
-            glam::Vec3::X * 10.,
+            acacia_core::Vector3::UNIT_X * 10.,
             1.,
             TweenSettings {
                 clock: TweenClock::Manual,
@@ -378,7 +378,7 @@ fn overflow_does_not_write_unrelated_components_or_claim_their_targets() {
     );
     assert_eq!(
         world.get_component::<Transform3D>(entity).unwrap().local_position(),
-        glam::Vec3::ZERO
+        acacia_core::Vector3::ZERO
     );
     assert_eq!(
         acacia_tween::engine::handle_get_snapshot(&handle, &world)
@@ -391,6 +391,6 @@ fn overflow_does_not_write_unrelated_components_or_claim_their_targets() {
     TweenPlugin::advance_manual(&mut world, 1.).unwrap();
     assert_eq!(
         world.get_component::<Transform3D>(entity).unwrap().local_position(),
-        glam::Vec3::X * 10.
+        acacia_core::Vector3::UNIT_X * 10.
     );
 }

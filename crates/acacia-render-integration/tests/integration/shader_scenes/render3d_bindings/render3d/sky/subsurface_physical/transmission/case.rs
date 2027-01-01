@@ -1,4 +1,6 @@
 use acacia_app::App;
+use acacia_core::Vector2;
+use acacia_core::engine::ToScript;
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight3D};
 use acacia_material::{AcaciaSubsurfaceFeature, DiffusionProfile, MaterialStore, PbrMaterial};
@@ -193,8 +195,8 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(case.position(state).as_vec3())
-            .with_local_rotation(rotation)
+            .with_local_position(case.position(state).as_vec3().to_script())
+            .with_local_rotation(rotation.to_script())
             .to_world(),
     );
     match case.light {
@@ -249,7 +251,7 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
                 RectLight::default()
                     .with_intensity(intensity)
                     .unwrap()
-                    .with_size(Vec2::ONE)
+                    .with_size(Vector2::ONE)
                     .unwrap()
                     .with_casts_shadows(false)
                     .with_contact_shadows(false),

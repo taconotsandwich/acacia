@@ -19,13 +19,12 @@
 //! Gated on `acacia-physics3d`: the events a script may read are the physics
 //! ones, allowlisted behind that feature.
 
-use acacia_core::BodyType;
+use acacia_core::{BodyType, Vector3};
 use acacia_ecs::{Entity, Transform3D, World};
 use acacia_physics3d::events::CollisionEvent3D;
 use acacia_physics3d::{Collider3D, ColliderShape3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_script_fields::PendingScriptFields;
-use glam::Vec3;
 
 use super::fixture_app;
 use super::fixtures::{self, BOUNCER, BUMPER, LANDED_GRAVITY_SCALE};
@@ -34,7 +33,7 @@ use crate::rust_scripts::{run_native_boot_attach, wire_native_rust_scripts};
 /// A `Transform3D` at `(x, y, 0)`, unrotated and unscaled.
 fn transform_at(x: f32, y: f32) -> Transform3D {
     let mut local = Transform3D::identity();
-    local.set_local_position(Vec3::new(x, y, 0.0));
+    local.set_local_position(Vector3::new(x, y, 0.0));
     local
 }
 
@@ -91,7 +90,7 @@ fn a_linked_script_responds_to_a_real_physics_collision() {
     app.world.insert(
         floor,
         Collider3D::default().with_shape(ColliderShape3D::Box {
-            half_extents: Vec3::new(10.0, 0.5, 10.0),
+            half_extents: Vector3::new(10.0, 0.5, 10.0),
         }),
     );
     let floor_transform = transform_at(0.0, 0.0);

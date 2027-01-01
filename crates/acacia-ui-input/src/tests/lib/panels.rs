@@ -187,8 +187,8 @@ summary, p { height: 15px; }
         settle_documents(&mut world);
         let default_rect = canvas(&world, entity).layout_rect(&world, default_sum).unwrap();
         let point = [
-            default_rect.x + default_rect.width * 0.5,
-            default_rect.y + default_rect.height * 0.5,
+            default_rect.x() + default_rect.width() * 0.5,
+            default_rect.y() + default_rect.height() * 0.5,
         ];
         click_at(&mut world, point);
         {

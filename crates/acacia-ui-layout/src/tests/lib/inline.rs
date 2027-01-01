@@ -88,7 +88,7 @@ fn paragraph(tree: &mut LayoutTree, delegate: &mut Words, parent: taffy::NodeId,
 
 fn rect(tree: &LayoutTree, node: taffy::NodeId) -> (f32, f32, f32, f32) {
     let r = tree.layout(node);
-    (r.x, r.y, r.width, r.height)
+    (r.x(), r.y(), r.width(), r.height())
 }
 
 #[test]

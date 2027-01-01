@@ -1,3 +1,4 @@
+use acacia_core::{Quaternion, Vector3};
 use acacia_ecs::{World, WorldTransform3D};
 use acacia_gpu::api::{CommandEncoderDescriptor, RenderPassDepthStencilAttachment, RenderPassDescriptor};
 use acacia_gpu::{GpuBufferId, GpuDevice};
@@ -18,7 +19,7 @@ use acacia_rhi::{
     TextureDimension, TextureFormat, TextureUsages, TextureViewDescriptor, TextureViewDimension,
 };
 use acacia_shader::ShaderVariantCache;
-use glam::{Mat4, Quat, UVec3, Vec3, Vec4};
+use glam::{Mat4, UVec3, Vec3, Vec4};
 
 use crate::atmosphere_apply::AtmosphereApplyPipelines;
 use crate::{AcaciaVolumetricFeature, VolumetricConfig};
@@ -349,8 +350,8 @@ fn scatter_inscatter_r_at(
     world.add_component(
         cam_entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::ZERO)
-            .with_local_rotation(Quat::IDENTITY)
+            .with_local_position(Vector3::ZERO)
+            .with_local_rotation(Quaternion::IDENTITY)
             .to_world(),
     );
     world.insert_resource(SceneLightBuffer(light_handle));

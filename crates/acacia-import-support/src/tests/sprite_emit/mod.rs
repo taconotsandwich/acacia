@@ -1,7 +1,7 @@
+use acacia_core::{Rect, Vector2};
 use std::collections::BTreeMap;
 
 use super::*;
-use acacia_core::Rect;
 use glam::Vec2;
 
 #[test]
@@ -52,7 +52,7 @@ fn emitter_uses_the_explicit_atlas_fragment() {
     let emissions = [SpriteEmission {
         id_basis: "idle/0".to_string(),
         name: "idle/0".to_string(),
-        rect: Rect::from_min_max(Vec2::ZERO, Vec2::new(16.0, 16.0)),
+        rect: Rect::from_min_max(Vector2::ZERO, Vector2::new(16.0, 16.0)),
         trim_rect: None,
         pivot: Vec2::new(0.5, 0.5),
         border: None,
@@ -139,7 +139,7 @@ fn emit_with_prefix_preserves_normal_map_dep_and_atlas_modes() {
     let emissions = [SpriteEmission {
         id_basis: "0".to_string(),
         name: "tile/0".to_string(),
-        rect: Rect::from_min_max(Vec2::ZERO, Vec2::new(16.0, 16.0)),
+        rect: Rect::from_min_max(Vector2::ZERO, Vector2::new(16.0, 16.0)),
         trim_rect: None,
         pivot: Vec2::new(0.5, 0.5),
         border: None,

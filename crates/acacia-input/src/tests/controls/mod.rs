@@ -1,6 +1,7 @@
 use crate::config::InputConfig;
 use crate::fixed::{FixedActionSample, FixedFrameSample};
 use crate::{ControlPathInterner, InputButtonState, InputMapFrame, InputValue, InputValueKind};
+use acacia_core::Vector2;
 
 #[crate::script::controls("PlayerControls.acaciadata", layouts = ["TestPad.acaciadata"])]
 struct PlayerControls;
@@ -58,7 +59,7 @@ fn controls_macro_frame_reads_typed_values() {
         actions: vec![
             FixedActionSample {
                 action: gameplay.r#move.id(),
-                value: InputValue::Vector2([0.5, -1.0]),
+                value: InputValue::Vector2(Vector2::new(0.5, -1.0)),
                 button: InputButtonState::default(),
             },
             FixedActionSample {

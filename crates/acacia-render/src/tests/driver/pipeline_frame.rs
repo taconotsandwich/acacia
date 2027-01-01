@@ -1,7 +1,7 @@
+use acacia_core::{Color, Matrix4x4};
 use std::sync::{Arc, Mutex};
 
 use acacia_app::RenderLayerMask;
-use acacia_core::Color;
 
 use super::*;
 use crate::config::assemble_default_renderers;
@@ -429,7 +429,6 @@ fn render_pipeline_system_emits_frame_and_camera_lifecycle_events_in_order() {
 #[test]
 fn custom_pipeline_culls_world_through_frame() {
     use crate::CullingParams;
-    use glam::Mat4;
 
     fn mock_culler(_: &World, params: &CullingParams) -> Vec<Entity> {
         let mut out = Vec::new();
@@ -449,7 +448,7 @@ fn custom_pipeline_culls_world_through_frame() {
     impl AcaciaRenderPipeline for CullingPipeline {
         fn render(&mut self, frame: &mut AcaciaRenderPipelineFrame<'_>) {
             let results = frame.cull(
-                CullingParams::new(Mat4::IDENTITY, Mat4::IDENTITY)
+                CullingParams::new(Matrix4x4::IDENTITY, Matrix4x4::IDENTITY)
                     .with_culling_mask(RenderLayerMask::new(0b01))
                     .with_kind(CameraSourceKind::Camera3D),
             );

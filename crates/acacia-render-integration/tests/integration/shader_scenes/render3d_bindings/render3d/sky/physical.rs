@@ -2,10 +2,11 @@
 //! view that draws a sky shows the atmosphere's blue above the horizon and
 //! its sun's disc, behind the scene's geometry and in place of its clear.
 
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{AssetId, Quaternion, Vector3};
 use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
-use acacia_core::AssetId;
 use acacia_ecs::{World, WorldTransform3D};
 use acacia_environment::{Atmosphere, EnvironmentPlugin};
 use acacia_gpu::{GpuDevice, TextureStore};
@@ -123,7 +124,7 @@ impl Scene {
         app.world.add_component(
             light,
             acacia_ecs::Transform3D::identity()
-                .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, -sun))
+                .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, -sun).to_script())
                 .to_world(),
         );
         let view_proj = spawn_camera(&mut app.world);
@@ -280,11 +281,11 @@ fn spawn_camera(world: &mut World) -> Mat4 {
             ..ExposureSettings::default()
         });
     let transform = acacia_ecs::Transform3D::identity()
-        .with_local_position(CAMERA)
-        .with_local_rotation(Quat::from_rotation_x(PITCH.to_radians()))
-        .with_local_scale(Vec3::ONE)
+        .with_local_position(CAMERA.to_script())
+        .with_local_rotation(Quat::from_rotation_x(PITCH.to_radians()).to_script())
+        .with_local_scale(Vector3::ONE)
         .to_world();
-    let view_proj = camera.projection_matrix() * camera.view_matrix(&transform);
+    let view_proj = (camera.view_matrix(&transform) * camera.projection_matrix()).to_glam();
     let entity = world.spawn();
     world.add_component(entity, camera);
     world.add_component(entity, transform);
@@ -307,9 +308,9 @@ fn spawn_box(world: &mut World) {
     world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(BOX)
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::splat(BOX_SIZE))
+            .with_local_position(BOX.to_script())
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::splat(BOX_SIZE))
             .to_world(),
     );
 }

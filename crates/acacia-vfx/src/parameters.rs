@@ -20,8 +20,8 @@
 //! Parameters are addressed by name or by [`ParticleParameter`], a stable 64-bit
 //! FNV-1a hash of the name that scripts can cache.
 
+use acacia_core::Vector4;
 use acacia_value::{Value, ValueShape};
-use glam::Vec4;
 use serde::{Deserialize, Serialize};
 
 /// Whether `shape` is supported by VFX parameter declarations and bindings.
@@ -61,15 +61,15 @@ pub(crate) const fn binds_to(shape: ValueShape, components: usize) -> bool {
 }
 
 /// Packs `value` into four shader uniform floats (the first `components` carry the data).
-pub(crate) fn value_to_vec4(value: &Value) -> Vec4 {
+pub(crate) fn value_to_vec4(value: &Value) -> Vector4 {
     match value {
-        Value::Float(v) => Vec4::new(*v as f32, 0.0, 0.0, 0.0),
-        Value::Int(i) => Vec4::new(*i as f32, 0.0, 0.0, 0.0),
-        Value::Bool(b) => Vec4::new(if *b { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0),
-        Value::Vec2(v) => Vec4::new(v.x, v.y, 0.0, 0.0),
-        Value::Vec3(v) => Vec4::new(v.x, v.y, v.z, 0.0),
-        Value::Color(c) => Vec4::new(c.r, c.g, c.b, c.a),
-        _ => Vec4::ZERO,
+        Value::Float(v) => Vector4::new(*v as f32, 0.0, 0.0, 0.0),
+        Value::Int(i) => Vector4::new(*i as f32, 0.0, 0.0, 0.0),
+        Value::Bool(b) => Vector4::new(if *b { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0),
+        Value::Vec2(v) => Vector4::new(v.x, v.y, 0.0, 0.0),
+        Value::Vec3(v) => Vector4::new(v.x, v.y, v.z, 0.0),
+        Value::Color(c) => Vector4::new(c.r(), c.g(), c.b(), c.a()),
+        _ => Vector4::ZERO,
     }
 }
 
@@ -355,7 +355,7 @@ pub(crate) enum OverrideIssue {
 pub(crate) fn resolve_parameters(
     decls: &[ParameterDecl],
     overrides: &ParticleParameterOverrides,
-    out: &mut Vec<Vec4>,
+    out: &mut Vec<Vector4>,
 ) -> Vec<OverrideIssue> {
     out.clear();
     let mut issues = Vec::new();

@@ -29,7 +29,7 @@ const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 /// The fill `node` resolved to, as `[r, g, b, a]`.
 fn fill(world: &World, entity: acacia_core::Entity, node: Entity) -> [f32; 4] {
     let color = canvas(world, entity).style(world, node).background_color;
-    [color.r, color.g, color.b, color.a]
+    [color.r(), color.g(), color.b(), color.a()]
 }
 
 /// Whether two fills are the same colour.

@@ -1,8 +1,9 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, Entity, RectInt};
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Entity, RectInt, Vector2Int};
 use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
-use glam::{IVec2, UVec2};
+use glam::UVec2;
 
 use crate::tile_data::TileCell2D;
 use crate::tilemap::Tilemap2D;
@@ -30,13 +31,13 @@ pub(super) fn make_atlas(width: u32, height: u32) -> TextureAtlas {
 }
 
 pub(super) fn bounds(x: i32, y: i32, width: i32, height: i32) -> RectInt {
-    RectInt::new(IVec2::new(x, y), IVec2::new(width, height))
+    RectInt::new(Vector2Int::new(x, y), Vector2Int::new(width, height))
 }
 
 /// Tilemap whose bounds start at cell `(0, 0)` and span `size`.
 pub(super) fn make_tilemap(size: UVec2, tiles: Vec<TileCell2D>, sort_layer: u8, sort_order: i16) -> Tilemap2D {
     make_tilemap_in(
-        RectInt::new(IVec2::ZERO, size.as_ivec2()),
+        RectInt::new(Vector2Int::ZERO, size.as_ivec2().to_script()),
         tiles,
         sort_layer,
         sort_order,

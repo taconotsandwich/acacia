@@ -7,6 +7,7 @@
 //! the CPU, once per change, as the sprite shader decodes its tint.
 
 use acacia_core::Color;
+use acacia_core::engine::ToGlam;
 use glam::Vec4;
 
 use crate::tilemap::Tilemap2D;
@@ -42,8 +43,8 @@ impl TilemapTintTable {
         }
         let layer = color.to_linear();
         for (index, entry) in self.entries.iter_mut().enumerate() {
-            let tint = palette.get(index).map_or(Vec4::ONE, |tint| tint.to_linear());
-            *entry = (tint * layer).to_array();
+            let tint = palette.get(index).map_or(Vec4::ONE, |tint| tint.to_linear().to_glam());
+            *entry = (tint * layer.to_glam()).to_array();
         }
         self.source = Some((color, palette.to_vec()));
         true

@@ -10,19 +10,19 @@ fn parse_per_side_border_colors() {
         .collect();
     assert!(matches!(
         props[0],
-        CssProperty::BorderTopColor(ColorOrCurrent::Color(c)) if (c.r - 1.0).abs() < 0.01
+        CssProperty::BorderTopColor(ColorOrCurrent::Color(c)) if (c.r() - 1.0).abs() < 0.01
     ));
     assert!(matches!(
         props[1],
-        CssProperty::BorderRightColor(ColorOrCurrent::Color(c)) if (c.g - 1.0).abs() < 0.01
+        CssProperty::BorderRightColor(ColorOrCurrent::Color(c)) if (c.g() - 1.0).abs() < 0.01
     ));
     assert!(matches!(
         props[2],
-        CssProperty::BorderBottomColor(ColorOrCurrent::Color(c)) if (c.b - 1.0).abs() < 0.01
+        CssProperty::BorderBottomColor(ColorOrCurrent::Color(c)) if (c.b() - 1.0).abs() < 0.01
     ));
     assert!(matches!(
         props[3],
-        CssProperty::BorderLeftColor(ColorOrCurrent::Color(c)) if (c.r - 1.0).abs() < 0.01
+        CssProperty::BorderLeftColor(ColorOrCurrent::Color(c)) if (c.r() - 1.0).abs() < 0.01
     ));
 }
 
@@ -47,7 +47,7 @@ fn border_colors(css: &str) -> Vec<Color> {
 #[test]
 fn parse_border_color_shorthand_one_value_fills_all_sides() {
     for c in border_colors(".x { border-color: red; }") {
-        assert!((c.r - 1.0).abs() < 0.01 && c.g.abs() < 0.01 && c.b.abs() < 0.01);
+        assert!((c.r() - 1.0).abs() < 0.01 && c.g().abs() < 0.01 && c.b().abs() < 0.01);
     }
 }
 
@@ -218,10 +218,10 @@ fn border_image_is_not_reported_as_unknown_property() {
 fn parse_border_color_shorthand_two_values_vertical_horizontal() {
     // Two values -> top/bottom = first, right/left = second (CSS box rule).
     let colors = border_colors(".x { border-color: #ff0000 #00ff00; }");
-    assert!((colors[0].r - 1.0).abs() < 0.01, "top red");
-    assert!((colors[1].g - 1.0).abs() < 0.01, "right green");
-    assert!((colors[2].r - 1.0).abs() < 0.01, "bottom red");
-    assert!((colors[3].g - 1.0).abs() < 0.01, "left green");
+    assert!((colors[0].r() - 1.0).abs() < 0.01, "top red");
+    assert!((colors[1].g() - 1.0).abs() < 0.01, "right green");
+    assert!((colors[2].r() - 1.0).abs() < 0.01, "bottom red");
+    assert!((colors[3].g() - 1.0).abs() < 0.01, "left green");
 }
 
 #[test]
@@ -481,7 +481,7 @@ fn border_and_border_side_shorthands_expand_correctly() {
     assert!(matches!(props[4], CssProperty::BorderTopStyle(BorderStyle::Dashed)));
     assert!(matches!(
         props[8],
-        CssProperty::BorderTopColor(ColorOrCurrent::Color(c)) if (c.r - 1.0).abs() < 1e-4
+        CssProperty::BorderTopColor(ColorOrCurrent::Color(c)) if (c.r() - 1.0).abs() < 1e-4
     ));
 
     let side = properties(".x { border-left: solid 3px #00ff00; }");
@@ -490,12 +490,7 @@ fn border_and_border_side_shorthands_expand_correctly() {
         vec![
             CssProperty::BorderLeftWidth(LengthPercentage::Px(3.0)),
             CssProperty::BorderLeftStyle(BorderStyle::Solid),
-            CssProperty::BorderLeftColor(ColorOrCurrent::Color(Color {
-                r: 0.0,
-                g: 1.0,
-                b: 0.0,
-                a: 1.0
-            })),
+            CssProperty::BorderLeftColor(ColorOrCurrent::Color(Color::new(0.0, 1.0, 0.0, 1.0))),
         ]
     );
 
@@ -575,7 +570,7 @@ fn background_mask_and_font_shorthands_expand_and_validate_layers() {
                           url(\"bg.png\") center / cover content-box padding-box white; }",
     );
     assert_eq!(bg.len(), 7);
-    assert!(matches!(bg[0], CssProperty::BackgroundColor(c) if (c.r - 1.0).abs() < 1e-4));
+    assert!(matches!(bg[0], CssProperty::BackgroundColor(c) if (c.r() - 1.0).abs() < 1e-4));
     assert!(matches!(
         &bg[1],
         CssProperty::BackgroundImage(imgs)

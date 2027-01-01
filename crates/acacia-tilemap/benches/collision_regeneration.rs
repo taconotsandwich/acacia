@@ -2,13 +2,12 @@
 //! hexagonal ones in maps of the same size and content.
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::Rect;
-use acacia_core::RectInt;
+use acacia_core::engine::ToScript;
 use std::hint::black_box;
 use std::sync::OnceLock;
 
 use acacia_benchmark_support::criterion_parameterized_cases_with_setup;
-use acacia_core::{AssetId, BodyType, Entity};
+use acacia_core::{AssetId, BodyType, Entity, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::transform2d::Transform2D;
 use acacia_ecs::{Active, World};
@@ -20,7 +19,7 @@ use acacia_tilemap::{
     TilemapProjection, Tileset2D, generate_tilemap_2d_colliders_system,
 };
 use criterion::{BatchSize, BenchmarkGroup, Criterion, Throughput, criterion_main};
-use glam::{IVec2, UVec2, Vec2};
+use glam::{IVec2, UVec2};
 
 static SAMPLE_SEED: OnceLock<u64> = OnceLock::new();
 
@@ -39,7 +38,7 @@ struct Fixture {
 
 fn full_tile() -> TileDef2D {
     TileDef2D {
-        sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+        sprite_rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
         anchor: None,
         collision: Some(TileCollision2D::Full),
         navigation: None,
@@ -53,7 +52,7 @@ fn full_tile() -> TileDef2D {
 }
 
 fn no_collision_tile() -> TileDef2D {
-    TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)))
+    TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)))
 }
 
 fn loaded_tileset() -> Handle<Tileset2D> {
@@ -81,7 +80,7 @@ fn fixture(side: u32, projection: TilemapProjection) -> Fixture {
     world.register_component::<TilemapColliderState>("TilemapColliderState");
     world.register_component::<TilemapColliderChild>("TilemapColliderChild");
 
-    let bounds = RectInt::new(IVec2::ZERO, UVec2::splat(side).as_ivec2());
+    let bounds = RectInt::new(Vector2Int::ZERO, UVec2::splat(side).as_ivec2().to_script());
     let cells = (side as usize).saturating_mul(side as usize);
     let sample_offset = sample_seed() as usize;
     let mut initial = vec![TileCell2D::new(0); cells];
@@ -228,7 +227,7 @@ fn bench_single_cell_edit(c: &mut Criterion<acacia_benchmark_support::Instructio
                         .get_component_mut::<Tilemap2D>(fixture.tilemap)
                         .expect("fixture retains its tilemap");
                     tilemap
-                        .set_tile(IVec2::splat((side / 2) as i32), TileCell2D::new(1))
+                        .set_tile(IVec2::splat((side / 2) as i32).to_script(), TileCell2D::new(1))
                         .expect("benchmark edit stays in bounds");
                     generate_tilemap_2d_colliders_system(&mut fixture.world);
                     black_box(generated_revision(&fixture));

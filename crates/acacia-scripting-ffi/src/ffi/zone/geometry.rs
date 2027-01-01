@@ -1,5 +1,10 @@
 //! Generation-checked, world-scoped prepared zone geometry handles across FFI.
 
+#[cfg(feature = "dimension-2d")]
+use acacia_core::Vector2;
+#[cfg(feature = "dimension-3d")]
+use acacia_core::Vector3;
+use acacia_core::engine::{ToScript, script_slice};
 use acacia_ecs::Resource;
 use acacia_ffi_abi::HandleTable;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -126,10 +131,11 @@ pub unsafe extern "C" fn acacia_zone_geometry2d_prepare(
             Ok(slice) => slice,
             Err(err) => return report("points", err),
         };
-        let parsed_shape = match decode_shape_2d(shape, size, radius, half_height, point_slice) {
-            Ok(shape) => shape,
-            Err(status) => return status,
-        };
+        let parsed_shape =
+            match decode_shape_2d(shape, size.to_script(), radius, half_height, script_slice(point_slice)) {
+                Ok(shape) => shape,
+                Err(status) => return status,
+            };
         let geometry = match ZoneGeometry2D::prepare(&parsed_shape, translation, rotation, scale) {
             Ok(geometry) => geometry,
             Err(err) => return zone_error(err),
@@ -172,7 +178,7 @@ pub extern "C" fn acacia_zone_geometry2d_project(
         }) {
             Ok(proj) => {
                 out.write(FfiZoneProjection2D {
-                    point: proj.point,
+                    point: proj.point.to_script(),
                     distance: proj.distance,
                     inside: u8::from(proj.inside),
                     _pad0: 0,
@@ -209,16 +215,16 @@ pub extern "C" fn acacia_zone_geometry2d_bounds(
             Ok(Some(bounds)) => {
                 out_has_bounds.write(1);
                 out_bounds.write(FfiZoneBounds2D {
-                    min: bounds.min,
-                    max: bounds.max,
+                    min: bounds.min.to_script(),
+                    max: bounds.max.to_script(),
                 });
                 StatusCode::Ok
             }
             Ok(None) => {
                 out_has_bounds.write(0);
                 out_bounds.write(FfiZoneBounds2D {
-                    min: Vec2::ZERO,
-                    max: Vec2::ZERO,
+                    min: Vector2::ZERO,
+                    max: Vector2::ZERO,
                 });
                 StatusCode::Ok
             }
@@ -268,10 +274,11 @@ pub unsafe extern "C" fn acacia_zone_geometry3d_prepare(
             Ok(slice) => slice,
             Err(err) => return report("points", err),
         };
-        let parsed_shape = match decode_shape_3d(shape, size, radius, half_height, point_slice) {
-            Ok(shape) => shape,
-            Err(status) => return status,
-        };
+        let parsed_shape =
+            match decode_shape_3d(shape, size.to_script(), radius, half_height, script_slice(point_slice)) {
+                Ok(shape) => shape,
+                Err(status) => return status,
+            };
         let geometry = match ZoneGeometry3D::prepare(&parsed_shape, translation, rotation.into(), scale) {
             Ok(geometry) => geometry,
             Err(err) => return zone_error(err),
@@ -314,7 +321,7 @@ pub extern "C" fn acacia_zone_geometry3d_project(
         }) {
             Ok(proj) => {
                 out.write(FfiZoneProjection3D {
-                    point: proj.point,
+                    point: proj.point.to_script(),
                     distance: proj.distance,
                     inside: u8::from(proj.inside),
                     _pad0: 0,
@@ -351,16 +358,16 @@ pub extern "C" fn acacia_zone_geometry3d_bounds(
             Ok(Some(bounds)) => {
                 out_has_bounds.write(1);
                 out_bounds.write(FfiZoneBounds3D {
-                    min: bounds.min,
-                    max: bounds.max,
+                    min: bounds.min.to_script(),
+                    max: bounds.max.to_script(),
                 });
                 StatusCode::Ok
             }
             Ok(None) => {
                 out_has_bounds.write(0);
                 out_bounds.write(FfiZoneBounds3D {
-                    min: Vec3::ZERO,
-                    max: Vec3::ZERO,
+                    min: Vector3::ZERO,
+                    max: Vector3::ZERO,
                 });
                 StatusCode::Ok
             }

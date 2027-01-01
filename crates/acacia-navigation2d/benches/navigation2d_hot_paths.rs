@@ -8,11 +8,12 @@
 //! `find_path_async` uses worker threads, and [`assert_one_thread`] fails a
 //! target that started one.
 
+use acacia_core::engine::{ToGlam, ToScript, script_slice};
+use acacia_core::{Entity, Vector2};
 use std::hint::black_box;
 
 use acacia_app::{App, DefaultPlugins, Time};
 use acacia_benchmark_support::{Instructions, criterion_parameterized_cases};
-use acacia_core::Entity;
 use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, FixedTimestep, Transform2D};
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
 use acacia_navigation::area::{AREA_WALKABLE, NavAreaId};
@@ -83,18 +84,20 @@ impl Level {
 
     fn builder(self) -> NavMeshBuilder2D {
         let mut builder = NavMeshBuilder2D::new();
-        builder.add_outline(&self.floor(), NavAreaId(AREA_WALKABLE));
+        builder.add_outline(script_slice(&self.floor()), NavAreaId(AREA_WALKABLE));
         for road in self.roads() {
-            builder.add_outline(&road, ROAD);
+            builder.add_outline(script_slice(&road), ROAD);
         }
         for index in 0..self.obstacle_count() {
             let at = self.obstacle_position(index);
             match index % 3 {
-                0 => builder.add_obstacle_box(at, Vec2::new(2.0, 1.0), Self::obstacle_rotation(index)),
-                1 => builder.add_obstacle_circle(at, 1.5),
-                _ => {
-                    builder.add_obstacle_polygon(&[at + Vec2::new(-1.5, -1.0), at + Vec2::X * 2.0, at + Vec2::Y * 1.5])
-                }
+                0 => builder.add_obstacle_box(at.to_script(), Vector2::new(2.0, 1.0), Self::obstacle_rotation(index)),
+                1 => builder.add_obstacle_circle(at.to_script(), 1.5),
+                _ => builder.add_obstacle_polygon(&[
+                    (at + Vec2::new(-1.5, -1.0)).to_script(),
+                    (at + Vec2::X * 2.0).to_script(),
+                    (at + Vec2::Y * 1.5).to_script(),
+                ]),
             }
         }
         builder
@@ -124,9 +127,9 @@ impl Game {
                 .with_area_override(Some(area));
             app.world.insert(entity, surface);
         };
-        surface(level.floor(), NavAreaId(AREA_WALKABLE));
+        surface(level.floor().to_script(), NavAreaId(AREA_WALKABLE));
         for road in level.roads() {
-            surface(road, ROAD);
+            surface(road.to_script(), ROAD);
         }
         let obstacles = (0..level.obstacle_count())
             .map(|index| {
@@ -134,7 +137,7 @@ impl Game {
                 // so many carved boxes leave is refused as invalid.
                 let shape = if index % 2 == 0 && !carve {
                     ObstacleShape2D::Box {
-                        half_extents: Vec2::new(2.0, 1.0),
+                        half_extents: Vector2::new(2.0, 1.0),
                     }
                 } else {
                     ObstacleShape2D::Circle { radius: 1.5 }
@@ -197,7 +200,7 @@ impl Game {
                 .get_component_mut::<Transform2D>(self.obstacles[0])
                 .expect("an obstacle keeps its transform");
             let position = transform.local_position();
-            transform.set_local_position(position + Vec2::X);
+            transform.set_local_position((position.to_glam() + Vec2::X).to_script());
         }
         self.app.world.propagate_transforms_2d();
     }
@@ -214,7 +217,7 @@ impl Game {
                 let mut agent = NavMeshAgent2D::default();
                 if walk {
                     let across = (position.x + level.size() / 2.0) % level.size();
-                    assert!(agent.set_destination(Vec2::new(across, position.y)));
+                    assert!(agent.set_destination(Vector2::new(across, position.y)));
                 }
                 let entity = place(&mut self.app, position, 0.0);
                 self.app.world.insert(entity, agent);
@@ -238,6 +241,7 @@ impl Game {
                     .get_component::<Transform2D>(entity)
                     .expect("an agent keeps its transform")
                     .local_position()
+                    .to_glam()
             })
             .collect()
     }
@@ -253,7 +257,7 @@ impl Game {
 
 fn place(app: &mut App, position: Vec2, rotation: f32) -> Entity {
     let entity = app.world.spawn();
-    let mut transform = Transform2D::identity().with_local_position(position);
+    let mut transform = Transform2D::identity().with_local_position(position.to_script());
     transform.set_local_rotation(rotation);
     app.world.insert(entity, transform);
     app.world.insert(entity, transform.to_world());
@@ -341,7 +345,9 @@ fn path_cases(c: &mut Criterion<Instructions>) {
             b.iter(|| {
                 complete = ends
                     .iter()
-                    .filter(|&&(start, goal)| black_box(world.find_path(start, goal, AGENT)).is_complete())
+                    .filter(|&&(start, goal)| {
+                        black_box(world.find_path(start.to_script(), goal.to_script(), AGENT)).is_complete()
+                    })
                     .count();
             });
             assert_eq!(complete, PATHS, "every corner reaches every other");

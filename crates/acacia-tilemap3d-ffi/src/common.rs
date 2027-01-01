@@ -1,7 +1,7 @@
 use std::mem::MaybeUninit;
 use std::sync::Arc;
 
-use acacia_core::BoundsInt;
+use acacia_core::{BoundsInt, Vector3, Vector3Int};
 use acacia_ecs::World;
 use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_ffi_abi::{ArgError, Out, copy_exact};
@@ -17,7 +17,6 @@ use acacia_tilemap3d::{
     CellHit, CellOrientation, TileCell3D, TileDef3D, Tilemap3D, TilemapBoundsError3D, Tileset3D,
     loaded_tileset as loaded,
 };
-use glam::{IVec3, Vec3};
 
 use crate::pending::pending_tile;
 
@@ -129,7 +128,7 @@ pub(super) fn bounds_status(result: Result<bool, TilemapBoundsError3D>) -> Statu
 
 /// The bounds at `position` with `size`, or `InvalidArgument` when a size
 /// is negative or the max corner overflows `i32`.
-pub(super) fn checked_bounds(position: IVec3, size: IVec3) -> Result<BoundsInt, StatusCode> {
+pub(super) fn checked_bounds(position: Vector3Int, size: Vector3Int) -> Result<BoundsInt, StatusCode> {
     BoundsInt::try_new(position, size).ok_or_else(|| {
         set_last_error(&format!("bounds at {position} with size {size} are not representable"));
         StatusCode::InvalidArgument
@@ -138,7 +137,7 @@ pub(super) fn checked_bounds(position: IVec3, size: IVec3) -> Result<BoundsInt, 
 
 /// `InvalidArgument` when growing `bounds` to hold the cells from `first`
 /// to `last` overflows `i32`.
-pub(super) fn check_growth(bounds: BoundsInt, first: IVec3, last: IVec3) -> Result<(), StatusCode> {
+pub(super) fn check_growth(bounds: BoundsInt, first: Vector3Int, last: Vector3Int) -> Result<(), StatusCode> {
     if bounds
         .encapsulate(first)
         .and_then(|grown| grown.encapsulate(last))
@@ -154,7 +153,7 @@ pub(super) fn check_growth(bounds: BoundsInt, first: IVec3, last: IVec3) -> Resu
 
 /// The tile at `cell`, with the calling script's pending writes during
 /// deferred dispatch.
-pub(super) fn observed_tile(e: acacia_core::Entity, tilemap: &Tilemap3D, cell: IVec3) -> TileCell3D {
+pub(super) fn observed_tile(e: acacia_core::Entity, tilemap: &Tilemap3D, cell: Vector3Int) -> TileCell3D {
     if is_deferred()
         && let Some(tile) = pending_tile(e, cell)
     {
@@ -170,14 +169,14 @@ pub(super) fn global_transform(world: &World, e: acacia_core::Entity) -> Result<
     })
 }
 
-pub(super) fn ffi_vec3(v: Vec3) -> FfiVec3 {
+pub(super) fn ffi_vec3(v: Vector3) -> FfiVec3 {
     FfiVec3 { x: v.x, y: v.y, z: v.z }
 }
 
-/// `v` as a `Vec3`, or `InvalidArgument` naming `what` when it is not
+/// `v` as a `Vector3`, or `InvalidArgument` naming `what` when it is not
 /// finite.
-pub(super) fn finite(v: FfiVec3, what: &str) -> Result<Vec3, StatusCode> {
-    let v = Vec3::new(v.x, v.y, v.z);
+pub(super) fn finite(v: FfiVec3, what: &str) -> Result<Vector3, StatusCode> {
+    let v = Vector3::new(v.x, v.y, v.z);
     if v.is_finite() {
         return Ok(v);
     }
@@ -206,7 +205,7 @@ pub(super) fn bounds_out(bounds: BoundsInt) -> [i32; 6] {
 /// all, the cells as `x, y, z` triples, so callers probe with an empty
 /// buffer and retry.
 pub(super) fn write_cells(
-    cells: impl Iterator<Item = IVec3>,
+    cells: impl Iterator<Item = Vector3Int>,
     out_cells: &mut [MaybeUninit<[i32; 3]>],
     out_count: Out<'_, i32>,
 ) -> StatusCode {

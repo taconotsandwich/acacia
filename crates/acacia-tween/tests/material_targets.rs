@@ -5,7 +5,7 @@ use outcomes::reported_outcome;
 #[path = "../../acacia-rendering3d-ffi/src/tween_test_fixtures/material_scene.rs"]
 mod scene;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
-use acacia_core::{AssetId, Entity, MaterialPipelineKind};
+use acacia_core::{AssetId, Entity, MaterialPipelineKind, Vector4};
 use acacia_ecs::World;
 use acacia_render::material::{MaterialBindingLayout, MaterialPropertyKind as Kind, PROJECT_MATERIAL_BINDING_DOMAIN};
 use acacia_render3d::engine::{self, MaterialBindingLayouts, MaterialOverrideValue, MaterialOverridesState};
@@ -18,7 +18,6 @@ use acacia_tween::{
     TweenBindings, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenPreview, TweenSettings,
     TweenTarget, TweenUpdatePhase, runtime,
 };
-use glam::Vec4;
 #[global_allocator]
 static ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
 
@@ -41,7 +40,7 @@ fn scalar_key(entity: Entity, key: MaterialPropertyKey, value: f32) -> TweenClip
 fn scalar(entity: Entity, name: &str, value: f32) -> TweenClip {
     scalar_key(entity, key(name), value)
 }
-fn color_key(entity: Entity, key: MaterialPropertyKey, value: Vec4) -> TweenClip {
+fn color_key(entity: Entity, key: MaterialPropertyKey, value: Vector4) -> TweenClip {
     TweenClip::to(
         TweenTarget::material_color(entity, key).unwrap(),
         value,
@@ -50,7 +49,7 @@ fn color_key(entity: Entity, key: MaterialPropertyKey, value: Vec4) -> TweenClip
     )
     .unwrap()
 }
-fn color(entity: Entity, name: &str, value: Vec4) -> TweenClip {
+fn color(entity: Entity, name: &str, value: Vector4) -> TweenClip {
     color_key(entity, key(name), value)
 }
 /// The words of the override `entity` holds for `key`, if any.
@@ -170,16 +169,16 @@ fn rgba_and_rgb_have_explicit_alpha_semantics_and_type_validation() {
             TweenError::TypeMismatch
         );
         assert_eq!(
-            acacia_tween::engine::clip_play(&color(entity, "roughness", Vec4::ONE), &mut world).unwrap_err(),
+            acacia_tween::engine::clip_play(&color(entity, "roughness", Vector4::ONE), &mut world).unwrap_err(),
             TweenError::TypeMismatch
         );
         assert_eq!(
-            acacia_tween::engine::clip_play(&color_key(entity, rgb, Vec4::ZERO), &mut world).unwrap_err(),
+            acacia_tween::engine::clip_play(&color_key(entity, rgb, Vector4::ZERO), &mut world).unwrap_err(),
             TweenError::InvalidValue
         );
         acacia_tween::engine::clip_play(
-            &color_key(entity, rgba, Vec4::ZERO)
-                .join(color_key(entity, rgb, Vec4::ONE))
+            &color_key(entity, rgba, Vector4::ZERO)
+                .join(color_key(entity, rgb, Vector4::ONE))
                 .unwrap(),
             &mut world,
         )
@@ -407,7 +406,7 @@ fn material_sampling_first_write_clear_and_completion_allocate_nothing() {
         &scalar(builtin, "roughness", 1.)
             .join(scalar(project, "roughness", 1.))
             .unwrap()
-            .join(color(project, "tint", Vec4::ZERO))
+            .join(color(project, "tint", Vector4::ZERO))
             .unwrap(),
         &mut world,
     )
@@ -541,7 +540,7 @@ fn unlit_lit_and_stylized_keys_tween_and_alpha_cutoff_writes_only_the_override()
     acacia_tween::engine::clip_play(&scalar_key(unlit, unlit_material_keys::UV_ROTATION, 2.), &mut world).unwrap();
     acacia_tween::engine::clip_play(&scalar_key(lit, lit_material_keys::SHININESS, 32.), &mut world).unwrap();
     acacia_tween::engine::clip_play(
-        &color_key(stylized, stylized_material_keys::RIM_COLOR, Vec4::ZERO)
+        &color_key(stylized, stylized_material_keys::RIM_COLOR, Vector4::ZERO)
             .join(scalar_key(stylized, stylized_material_keys::RIM_STRENGTH, 1.))
             .unwrap(),
         &mut world,

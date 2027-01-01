@@ -475,7 +475,7 @@ fn format_debug_value(value: &SettingValue, field: &acacia_core::SettingField) -
         SettingValue::Vec2(v) => format!("[{:.3}, {:.3}]", v.x, v.y),
         SettingValue::Vec3(v) => format!("[{:.3}, {:.3}, {:.3}]", v.x, v.y, v.z),
         SettingValue::Vec4(v) => format!("[{:.3}, {:.3}, {:.3}, {:.3}]", v.x, v.y, v.z, v.w),
-        SettingValue::Color(c) => format!("[{:.3}, {:.3}, {:.3}, {:.3}]", c.r, c.g, c.b, c.a),
+        SettingValue::Color(c) => format!("[{:.3}, {:.3}, {:.3}, {:.3}]", c.r(), c.g(), c.b(), c.a()),
         SettingValue::Enum(raw) => field
             .enum_values
             .iter()

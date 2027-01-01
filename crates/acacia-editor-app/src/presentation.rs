@@ -427,9 +427,9 @@ impl UIDomFallback for ProxyFallback {
             .map(|item| EditorDrawItem {
                 kind: item.kind,
                 fill_rule: item.fill_rule,
-                bounds: item.bounds,
-                fill: [item.fill.r, item.fill.g, item.fill.b, item.fill.a],
-                stroke: [item.stroke.r, item.stroke.g, item.stroke.b, item.stroke.a],
+                bounds: item.bounds.to_array(),
+                fill: [item.fill.r(), item.fill.g(), item.fill.b(), item.fill.a()],
+                stroke: [item.stroke.r(), item.stroke.g(), item.stroke.b(), item.stroke.a()],
                 stroke_width: item.stroke_width,
                 font_size: item.font_size,
                 data: item.data,

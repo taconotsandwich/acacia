@@ -1,5 +1,6 @@
 use acacia_app::{App, Time};
-use acacia_core::{AssetId, Entity};
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Entity, Vector2};
 use acacia_gpu::{GpuDevice, TexturePool, TextureStore};
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::AtmosphereLight;
@@ -9,7 +10,7 @@ use acacia_render::engine::RhiRenderGraph;
 use acacia_render3d::SceneCameraBuffer;
 use acacia_rhi::Extent3d;
 use glam::camera::rh::{proj::directx::orthographic, view::look_to_mat4};
-use glam::{Vec2, Vec3, Vec4};
+use glam::{Vec3, Vec4};
 
 use super::sky_view::{linear, set_output, spawn_light, sun};
 use crate::cloud_noise_upload::{CloudNoiseState, upload_volume};
@@ -48,7 +49,7 @@ pub(super) fn aim(app: &mut App, gpu: &GpuDevice, entity: Entity, position: Vec3
     app.world.insert(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
+            .with_local_position(position.to_script())
             .to_world(),
     );
     let up = if direction.y.abs() > 0.9 { Vec3::Z } else { Vec3::Y };
@@ -219,7 +220,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
         cloud,
         VolumetricClouds {
             extinction: 0.001,
-            wind: Vec2::new(1000.0, 0.0),
+            wind: Vector2::new(1000.0, 0.0),
             ..uniform.clone()
         },
     );

@@ -1,6 +1,7 @@
 //! [`SkeletonShadowCaster`] component, 2D convex-hull builder, and optional
 //! `lighting-2d` synchronization into `acacia_light2d::GeneratedShadowOccluders2D`.
 
+use acacia_core::engine::{ToGlam, glam_slice};
 #[cfg(feature = "lighting-2d")]
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::Component;
@@ -219,8 +220,14 @@ pub fn compute_skeleton_shadow_polygon_2d(
                 color,
                 ..
             } => {
-                if slot_state.color.a * color.a > 0.0
-                    && let Some(quad) = pose.compute_region_quad(slot_data.bone, *offset, *rotation, *scale, *size)
+                if slot_state.color.a() * color.a() > 0.0
+                    && let Some(quad) = pose.compute_region_quad(
+                        slot_data.bone,
+                        offset.to_glam(),
+                        *rotation,
+                        scale.to_glam(),
+                        size.to_glam(),
+                    )
                 {
                     if clipper.is_active() {
                         clipper.clip_triangles(
@@ -246,7 +253,7 @@ pub fn compute_skeleton_shadow_polygon_2d(
                 deform_inherit,
                 ..
             } => {
-                if slot_state.color.a * color.a > 0.0 {
+                if slot_state.color.a() * color.a() > 0.0 {
                     let ffd = resolve_mesh_deform_offsets(
                         deform_state,
                         slot_idx,
@@ -258,7 +265,7 @@ pub fn compute_skeleton_shadow_polygon_2d(
                         if clipper.is_active() {
                             clipper.clip_triangles(
                                 &deformed,
-                                uvs,
+                                glam_slice(uvs),
                                 indices,
                                 &mut clipped_pos,
                                 &mut clipped_uvs,

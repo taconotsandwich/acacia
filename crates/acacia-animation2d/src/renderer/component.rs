@@ -26,17 +26,6 @@ pub enum SkeletonRendererError {
     TooManySeparatorSlots(usize),
 }
 
-fn validate_unit_color(color: Color) -> Result<Color, SkeletonRendererError> {
-    let channels = [color.r, color.g, color.b, color.a];
-    if channels.into_iter().any(|c| !c.is_finite()) {
-        return Err(SkeletonRendererError::NonFiniteColor);
-    }
-    if channels.into_iter().any(|c| !(0.0..=1.0).contains(&c)) {
-        return Err(SkeletonRendererError::ColorOutOfRange);
-    }
-    Ok(color)
-}
-
 /// Per-slot runtime light and optional dark tint multiplier applied on top of a
 /// [`crate::skeleton::SkeletonPose2D`] slot's animated colors.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -56,10 +45,6 @@ impl Default for SlotTintOverride2D {
 
 impl SlotTintOverride2D {
     pub fn new(color: Color, dark_color: Option<Color>) -> Result<Self, SkeletonRendererError> {
-        validate_unit_color(color)?;
-        if let Some(dark) = dark_color {
-            validate_unit_color(dark)?;
-        }
         Ok(Self { color, dark_color })
     }
 }
@@ -112,8 +97,6 @@ impl DescriptorFieldGroup for OptionalDarkColorGroup2D {
             Some(val) => Color::decode_field(component, field, val)?,
             None => Color::BLACK,
         };
-        validate_unit_color(decoded)
-            .map_err(|err| acacia_node::node_component::field_error(component, field, err.to_string()))?;
         Ok(enabled.then_some(decoded))
     }
 }
@@ -180,7 +163,7 @@ impl SkeletonRenderer {
     }
 
     pub fn set_color(&mut self, color: Color) -> Result<(), SkeletonRendererError> {
-        self.color = validate_unit_color(color)?;
+        self.color = color;
         Ok(())
     }
 
@@ -194,9 +177,6 @@ impl SkeletonRenderer {
     }
 
     pub fn set_dark_color(&mut self, dark_color: Option<Color>) -> Result<(), SkeletonRendererError> {
-        if let Some(dark) = dark_color {
-            validate_unit_color(dark)?;
-        }
         self.dark_color = dark_color;
         Ok(())
     }
@@ -211,7 +191,7 @@ impl SkeletonRenderer {
     }
 
     pub fn set_fill(&mut self, fill: Color) -> Result<(), SkeletonRendererError> {
-        self.fill = validate_unit_color(fill)?;
+        self.fill = fill;
         Ok(())
     }
 
@@ -320,10 +300,6 @@ impl SkeletonRenderer {
         if usize::from(slot) >= MAX_SLOTS_2D {
             return Err(SkeletonRendererError::SlotIndexOutOfRange(slot));
         }
-        validate_unit_color(override_tint.color)?;
-        if let Some(dark) = override_tint.dark_color {
-            validate_unit_color(dark)?;
-        }
         match self.slot_tint_overrides.binary_search_by_key(&slot, |(s, _)| *s) {
             Ok(idx) => self.slot_tint_overrides[idx].1 = override_tint,
             Err(idx) => self.slot_tint_overrides.insert(idx, (slot, override_tint)),
@@ -366,11 +342,6 @@ impl SkeletonRenderer {
     }
 
     pub(crate) fn validate_authored(&self) -> Result<(), SkeletonRendererError> {
-        validate_unit_color(self.color)?;
-        if let Some(dark) = self.dark_color {
-            validate_unit_color(dark)?;
-        }
-        validate_unit_color(self.fill)?;
         Ok(())
     }
 }

@@ -1,6 +1,7 @@
 use super::*;
 use acacia_app::App;
-use acacia_core::Geometry2D;
+use acacia_core::engine::ToScript;
+use acacia_core::{Geometry2D, Vector2};
 use acacia_spline::{Spline2D, SplineData, SplinePoint2D};
 
 use crate::{ShapePointStyle, TerrainPlugin2D};
@@ -12,7 +13,7 @@ fn setup(open: bool, shape: ColliderShape2D) -> (App, Entity) {
     let points = [Vec2::ZERO, Vec2::new(4.0, 0.0), Vec2::splat(4.0), Vec2::new(0.0, 4.0)]
         .into_iter()
         .map(|position| SplinePoint2D {
-            position,
+            position: position.to_script(),
             ..SplinePoint2D::default()
         })
         .collect();
@@ -29,7 +30,7 @@ fn setup(open: bool, shape: ColliderShape2D) -> (App, Entity) {
         Collider2D::default()
             .with_shape(shape)
             .with_is_trigger(true)
-            .with_offset(Vec2::new(2.0, 3.0)),
+            .with_offset(Vector2::new(2.0, 3.0)),
     );
     (app, entity)
 }
@@ -45,7 +46,7 @@ fn closed_shape_fills_its_polygon_collider() {
     };
     assert_eq!(
         vertices,
-        &[Vec2::ZERO, Vec2::new(4.0, 0.0), Vec2::splat(4.0), Vec2::new(0.0, 4.0)]
+        &[Vec2::ZERO, Vec2::new(4.0, 0.0), Vec2::splat(4.0), Vec2::new(0.0, 4.0)].to_script()
     );
     assert!(!Geometry2D::is_polygon_clockwise(vertices));
     assert_eq!(
@@ -64,8 +65,8 @@ fn open_shape_fills_its_edge_collider() {
         panic!("edge expected")
     };
     assert_eq!(points.len(), 4);
-    assert_eq!(points.first(), Some(&Vec2::ZERO));
-    assert_eq!(points.last(), Some(&Vec2::new(0.0, 4.0)));
+    assert_eq!(points.first(), Some(&Vector2::ZERO));
+    assert_eq!(points.last(), Some(&Vector2::new(0.0, 4.0)));
 }
 
 #[test]
@@ -87,7 +88,7 @@ fn collider_offset_moves_the_outline_outward() {
         Vec2::new(-0.5, 4.5),
     ];
     for (&actual, expected) in vertices.iter().zip(expected) {
-        assert!(actual.distance(expected) < 1e-4);
+        assert!(actual.distance(expected.to_script()) < 1e-4);
     }
 }
 
@@ -113,14 +114,14 @@ fn collider_offset_moves_an_open_outline_along_its_end_normals() {
     ];
     assert_eq!(points.len(), expected.len());
     for (&actual, expected) in points.iter().zip(expected) {
-        assert!(actual.distance(expected) < 1e-4, "{actual} vs {expected}");
+        assert!(actual.distance(expected.to_script()) < 1e-4, "{actual} vs {expected}");
     }
 }
 
 #[test]
 fn update_collider_off_leaves_the_collider_alone() {
     let original = ColliderShape2D::Edge {
-        points: vec![Vec2::new(-2.0, -1.0), Vec2::new(2.0, -1.0)],
+        points: vec![Vector2::new(-2.0, -1.0), Vector2::new(2.0, -1.0)],
     };
     let (mut app, entity) = setup(true, original.clone());
     app.world

@@ -77,7 +77,7 @@ pub fn resolved_gi_override(has_lightmap_uvs: bool, entity_index: u32, gi_indice
 /// Convert `Frustum` inward planes (`normal.dot(p) + d >= 0`) to WGSL `vec4(normal, d)`.
 pub fn frustum_planes_from_frustum(frustum: &Frustum) -> [[f32; 4]; 6] {
     let mut planes = [[0.0f32; 4]; 6];
-    for (dst, plane) in planes.iter_mut().zip(frustum.planes.iter()) {
+    for (dst, plane) in planes.iter_mut().zip(acacia_core::engine::frustum_planes(frustum)) {
         *dst = [plane.normal.x, plane.normal.y, plane.normal.z, plane.d];
     }
     planes
@@ -85,7 +85,9 @@ pub fn frustum_planes_from_frustum(frustum: &Frustum) -> [[f32; 4]; 6] {
 
 /// Inverse of [`frustum_planes_from_frustum`]: unpack WGSL `vec4(normal, d)` planes into a [`Frustum`].
 pub(crate) fn frustum_from_planes(planes: &[[f32; 4]; 6]) -> Frustum {
-    Frustum::new(planes.map(|p| acacia_core::Plane::new(glam::Vec3::new(p[0], p[1], p[2]), p[3])))
+    acacia_core::engine::frustum(
+        planes.map(|[x, y, z, d]| acacia_core::Plane::new(acacia_core::Vector3::new(x, y, z), d)),
+    )
 }
 
 /// Group opaque draws by `(bucket, pipeline, material_bind_group, mesh)` and build compaction tables.

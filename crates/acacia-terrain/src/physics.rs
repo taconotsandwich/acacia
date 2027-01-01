@@ -35,10 +35,11 @@
 //! The failure mode "Rapier collider for hole-only tile" is exercised
 //! by the `all_holes_produces_all_sentinel_heights_without_panic` test.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use acacia_core::{Entity, Resource};
+use acacia_core::{Entity, HeightmapFormat, Resource, Vector3};
 use acacia_ecs::Transform3D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Component};
@@ -50,7 +51,6 @@ use crate::components::{Terrain3D, TerrainTile, TileState};
 use crate::data::{TerrainData, TerrainTileData};
 use crate::hole_mask::HOLE_SENTINEL_HEIGHT;
 use crate::query::sample_height_nearest;
-use acacia_core::HeightmapFormat;
 
 /// Resolve the per-terrain `collision_resolution` setting against the
 /// tile's source heightmap resolution. The collider runs on a
@@ -144,7 +144,7 @@ pub fn create_terrain_collider(
     // widens to match.
     ColliderShape3D::Heightfield {
         heights,
-        scale: Vec3::new(tile_world_size, 1.0, tile_world_size),
+        scale: Vector3::new(tile_world_size, 1.0, tile_world_size),
     }
 }
 
@@ -437,7 +437,10 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
     match action.kind {
         ColliderActionKind::Insert(collider, origin, inputs) => {
             world.add_component(action.entity, collider);
-            world.add_component(action.entity, Transform3D::identity().with_local_position(origin));
+            world.add_component(
+                action.entity,
+                Transform3D::identity().with_local_position(origin.to_script()),
+            );
             world.add_component(action.entity, TerrainCollider);
             ensure_collider_cache(world);
             if let Some(mut cache) = world.get_resource_mut::<TerrainColliderCache>() {
@@ -455,11 +458,14 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
         ColliderActionKind::Rebuild(collider, origin, inputs) => {
             world.add_component(action.entity, collider);
             if let Some(mut transform) = world.get_component_mut::<Transform3D>(action.entity) {
-                if transform.local_position() != origin {
-                    transform.set_local_position(origin);
+                if transform.local_position().to_glam() != origin {
+                    transform.set_local_position(origin.to_script());
                 }
             } else {
-                world.add_component(action.entity, Transform3D::identity().with_local_position(origin));
+                world.add_component(
+                    action.entity,
+                    Transform3D::identity().with_local_position(origin.to_script()),
+                );
             }
             ensure_collider_cache(world);
             if let Some(mut cache) = world.get_resource_mut::<TerrainColliderCache>() {

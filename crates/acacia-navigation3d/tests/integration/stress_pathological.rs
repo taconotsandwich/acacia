@@ -3,9 +3,9 @@
 //! its limits honestly (e.g. RVO global-deadlock-freedom is not
 //! guaranteed).
 
+use acacia_core::{Entity, Vector3};
 use std::sync::Arc;
 
-use acacia_core::Entity;
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::rvo::{RvoAgentParams, RvoSimulation};
@@ -208,7 +208,11 @@ fn obstacle_bisecting_nav_mesh_disconnects_regions() {
         Vec2::new(4.5, 10.5),
     ];
     acacia_navigation3d::engine::recarve(&mut world, NavAgentTypeId(0), &[ObstacleVolume::unbounded(obstacle)]);
-    let reachable = world.is_reachable(Vec3::new(1.0, 0.0, 5.0), Vec3::new(9.0, 0.0, 5.0), NavAgentTypeId(0));
+    let reachable = world.is_reachable(
+        Vector3::new(1.0, 0.0, 5.0),
+        Vector3::new(9.0, 0.0, 5.0),
+        NavAgentTypeId(0),
+    );
     assert!(!reachable, "bisecting obstacle should disconnect the mesh");
 }
 

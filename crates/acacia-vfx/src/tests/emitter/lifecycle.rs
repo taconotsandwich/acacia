@@ -18,7 +18,7 @@ fn stopped_emitter() -> TestCpuSystem {
 }
 
 fn step(emitter: &mut TestCpuSystem, effect: &ParticleEffect, dt: f32) {
-    step_env(emitter, effect, dt, Env::at(Vec3::ZERO));
+    step_env(emitter, effect, dt, Env::at(Vector3::ZERO));
 }
 
 fn lifetimes(emitter: &TestCpuSystem) -> Vec<f32> {
@@ -226,20 +226,20 @@ fn rate_over_distance_emits_only_while_emitting_after_delay() {
     effect.emission.rate_over_distance = ParticleValue::constant(10.0);
 
     let mut emitter = emitter();
-    step_env(&mut emitter, &effect, 0.2, Env::at(Vec3::ZERO));
+    step_env(&mut emitter, &effect, 0.2, Env::at(Vector3::ZERO));
     assert_eq!(emitter.particle_count(), 0);
 
-    step_env(&mut emitter, &effect, 0.2, Env::at(Vec3::X));
+    step_env(&mut emitter, &effect, 0.2, Env::at(Vector3::UNIT_X));
     assert_eq!(emitter.particle_count(), 0, "start delay blocks distance rate");
 
-    step_env(&mut emitter, &effect, 0.6, Env::at(Vec3::X));
+    step_env(&mut emitter, &effect, 0.6, Env::at(Vector3::UNIT_X));
     assert_eq!(emitter.particle_count(), 0);
 
-    step_env(&mut emitter, &effect, 0.1, Env::at(Vec3::new(2.0, 0.0, 0.0)));
+    step_env(&mut emitter, &effect, 0.1, Env::at(Vector3::new(2.0, 0.0, 0.0)));
     assert_eq!(emitter.particle_count(), 10);
 
     emitter.stop();
-    step_env(&mut emitter, &effect, 0.1, Env::at(Vec3::new(3.0, 0.0, 0.0)));
+    step_env(&mut emitter, &effect, 0.1, Env::at(Vector3::new(3.0, 0.0, 0.0)));
     assert_eq!(emitter.particle_count(), 10, "stopped emission ignores distance");
 }
 
@@ -309,19 +309,19 @@ fn a_frame_that_moves_no_distance_keeps_the_distance_carry() {
     let mut emitter = emitter();
 
     // First step seeds the emitter's previous transform (`moved == 0`).
-    step_env(&mut emitter, &effect, 0.1, at(Vec3::ZERO, 5.0));
+    step_env(&mut emitter, &effect, 0.1, at(Vector3::ZERO, 5.0));
     assert_eq!(emitter.particle_count(), 0);
 
     // Move 0.5 in the full LOD band (`scale == 1.0`) for a 0.5 fractional carry.
-    step_env(&mut emitter, &effect, 0.1, at(Vec3::new(0.5, 0.0, 0.0), 5.0));
+    step_env(&mut emitter, &effect, 0.1, at(Vector3::new(0.5, 0.0, 0.0), 5.0));
     assert_eq!(emitter.particle_count(), 0);
 
     // Stay still in the reduced LOD band (`scale == inf`): carry must survive.
-    step_env(&mut emitter, &effect, 0.1, at(Vec3::new(0.5, 0.0, 0.0), 25.0));
+    step_env(&mut emitter, &effect, 0.1, at(Vector3::new(0.5, 0.0, 0.0), 25.0));
     assert_eq!(emitter.particle_count(), 0);
 
     // Moving another 0.5 at full LOD completes the 1.0 carry and spawns once.
-    step_env(&mut emitter, &effect, 0.1, at(Vec3::new(1.0, 0.0, 0.0), 5.0));
+    step_env(&mut emitter, &effect, 0.1, at(Vector3::new(1.0, 0.0, 0.0), 5.0));
     assert_eq!(emitter.particle_count(), 1);
 }
 

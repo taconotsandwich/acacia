@@ -87,9 +87,9 @@ fn a_2d_spline_saves_its_points_and_closure_and_loads_them_back() {
         .iter()
         .enumerate()
         .map(|(index, mode)| SplinePoint2D {
-            position: glam::Vec2::new(index as f32, 1.5),
-            in_tangent: glam::Vec2::new(-0.5, index as f32),
-            out_tangent: glam::Vec2::new(0.25, -1.0),
+            position: acacia_core::Vector2::new(index as f32, 1.5),
+            in_tangent: acacia_core::Vector2::new(-0.5, index as f32),
+            out_tangent: acacia_core::Vector2::new(0.25, -1.0),
             mode: *mode,
         })
         .collect();
@@ -124,7 +124,7 @@ fn a_2d_spline_saves_its_points_and_closure_and_loads_them_back() {
     (descriptor.deserialize_fn)(&mut world, entity, &sparse).unwrap();
     let loaded = world.get_component::<Spline2D>(entity).unwrap();
     assert_eq!(loaded.points()[0].mode, SplineTangentMode::Linear);
-    assert_eq!(loaded.points()[0].in_tangent, glam::Vec2::ZERO);
+    assert_eq!(loaded.points()[0].in_tangent, acacia_core::Vector2::ZERO);
 }
 
 #[cfg(feature = "dimension-2d")]
@@ -152,9 +152,9 @@ fn a_2d_point_table_codec_is_the_one_the_spline_saves_with() {
     );
 
     let point = SplinePoint2D {
-        position: glam::Vec2::new(1.0, -2.0),
-        in_tangent: glam::Vec2::new(-0.5, 0.0),
-        out_tangent: glam::Vec2::new(0.5, 0.25),
+        position: acacia_core::Vector2::new(1.0, -2.0),
+        in_tangent: acacia_core::Vector2::new(-0.5, 0.0),
+        out_tangent: acacia_core::Vector2::new(0.5, 0.25),
         mode: SplineTangentMode::Auto,
     };
     let table = encode_spline_point2d(&point);
@@ -226,14 +226,14 @@ fn a_3d_spline_saves_its_rolls_and_loads_them_back() {
     assert_eq!(descriptor.component_descriptor.key.as_str(), "acacia.curve.Spline3D");
     let points = vec![
         SplinePoint3D {
-            position: glam::Vec3::new(1.0, 2.0, 3.0),
-            in_tangent: glam::Vec3::new(-1.0, 0.0, 0.5),
-            out_tangent: glam::Vec3::new(1.0, 0.0, -0.5),
+            position: acacia_core::Vector3::new(1.0, 2.0, 3.0),
+            in_tangent: acacia_core::Vector3::new(-1.0, 0.0, 0.5),
+            out_tangent: acacia_core::Vector3::new(1.0, 0.0, -0.5),
             mode: SplineTangentMode::Broken,
             roll: 0.75,
         },
         SplinePoint3D {
-            position: glam::Vec3::new(4.0, 0.0, -2.0),
+            position: acacia_core::Vector3::new(4.0, 0.0, -2.0),
             mode: SplineTangentMode::Auto,
             ..SplinePoint3D::default()
         },
@@ -388,13 +388,13 @@ fn saved_splines() -> (World, [acacia_core::Entity; 2]) {
     world.assign_specific_id(flat, uuid::Uuid::from_u128(2));
     let points = vec![
         SplinePoint2D {
-            position: glam::Vec2::new(0.0, 1.5),
-            in_tangent: glam::Vec2::new(-0.5, 0.25),
-            out_tangent: glam::Vec2::new(0.5, -0.25),
+            position: acacia_core::Vector2::new(0.0, 1.5),
+            in_tangent: acacia_core::Vector2::new(-0.5, 0.25),
+            out_tangent: acacia_core::Vector2::new(0.5, -0.25),
             mode: SplineTangentMode::Broken,
         },
         SplinePoint2D {
-            position: glam::Vec2::new(4.0, -2.0),
+            position: acacia_core::Vector2::new(4.0, -2.0),
             mode: SplineTangentMode::Auto,
             ..SplinePoint2D::default()
         },
@@ -404,9 +404,9 @@ fn saved_splines() -> (World, [acacia_core::Entity; 2]) {
     world.assign_specific_id(deep, uuid::Uuid::from_u128(3));
     let points = vec![
         SplinePoint3D {
-            position: glam::Vec3::new(1.0, 2.0, 3.0),
-            in_tangent: glam::Vec3::new(-1.0, 0.0, 0.5),
-            out_tangent: glam::Vec3::new(1.0, 0.0, -0.5),
+            position: acacia_core::Vector3::new(1.0, 2.0, 3.0),
+            in_tangent: acacia_core::Vector3::new(-1.0, 0.0, 0.5),
+            out_tangent: acacia_core::Vector3::new(1.0, 0.0, -0.5),
             mode: SplineTangentMode::Continuous,
             roll: 0.75,
         },

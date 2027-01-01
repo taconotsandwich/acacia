@@ -1,3 +1,4 @@
+use acacia_core::engine::glam_slice;
 use acacia_ffi_abi::{ArgError, Out, query_out_slice};
 use acacia_scripting_core::{StatusCode, report};
 use acacia_spline_ffi::FfiSplinePoint2D;
@@ -37,7 +38,7 @@ pub unsafe extern "C" fn acacia_terrain2d_compute_outline(
         };
         let mut results = Vec::new();
         Terrain2D::compute_outline(&spline, detail.clamp(1, 64) as u32, &mut results);
-        copy_outline(&results, out_xy)
+        copy_outline(glam_slice(&results), out_xy)
     })
 }
 

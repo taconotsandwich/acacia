@@ -112,7 +112,7 @@ pub extern "C" fn acacia_window_monitors_get(index: i32, out_info: Out<'_, FfiMo
             return report("out_info", ArgError::Null { len: None });
         }
         let info = read_monitor(index, |monitor| {
-            let [position_x, position_y] = monitor.position.unwrap_or([0, 0]);
+            let [position_x, position_y] = monitor.position.unwrap_or_default().to_array();
             FfiMonitorInfo {
                 scale_factor: monitor.scale_factor,
                 position_x,

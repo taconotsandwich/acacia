@@ -1,4 +1,5 @@
-use acacia_core::Rect;
+use acacia_core::engine::ToScript;
+use acacia_core::{Quaternion, Rect, Vector2, Vector3};
 use glam::{Vec2, Vec3};
 
 use super::GizmoCamera;
@@ -6,7 +7,7 @@ use super::GizmoCamera;
 #[test]
 fn flat_project_onto_axis_projects_cursor_relative_to_origin() {
     let flat = GizmoCamera::Flat {
-        rect: Rect::from_min_max(Vec2::splat(-20.0), Vec2::splat(20.0)),
+        rect: Rect::from_min_max(Vector2::splat(-20.0), Vector2::splat(20.0)),
         width: 100,
         height: 100,
         scale_factor: 1.0,
@@ -23,7 +24,7 @@ fn flat_project_onto_axis_projects_cursor_relative_to_origin() {
 #[test]
 fn gizmo_sizes_follow_the_window_scale_factor() {
     let flat = |scale_factor| GizmoCamera::Flat {
-        rect: Rect::from_min_max(Vec2::splat(-20.0), Vec2::splat(20.0)),
+        rect: Rect::from_min_max(Vector2::splat(-20.0), Vector2::splat(20.0)),
         width: 100,
         height: 100,
         scale_factor,
@@ -51,11 +52,10 @@ fn pixel_grid_snap_lands_off_grid_2d_nodes_on_exact_one_over_ppu_boundaries() {
     use acacia_core::{GizmoTool, NodePose3D, TransformSpace};
     use acacia_gizmos::handles::TransformDrag;
     use acacia_gizmos::{GizmoSnapSpec, TransformGizmoPart};
-    use glam::Quat;
 
     // View [-1, 1] x [-1, 1] across 200 x 200 px => 100 px per world unit.
     let flat = GizmoCamera::Flat {
-        rect: Rect::from_min_max(Vec2::splat(-1.0), Vec2::splat(1.0)),
+        rect: Rect::from_min_max(Vector2::splat(-1.0), Vector2::splat(1.0)),
         width: 200,
         height: 200,
         scale_factor: 1.0,
@@ -70,7 +70,7 @@ fn pixel_grid_snap_lands_off_grid_2d_nodes_on_exact_one_over_ppu_boundaries() {
     };
     // Off-grid start at (0.03, 0.07): screen x = (0.03 + 1) * 100 = 103, y = (1 - 0.07) * 100 = 93.
     let start_pos = Vec3::new(0.03, 0.07, 0.0);
-    let start = NodePose3D::new(start_pos, Quat::IDENTITY, Vec3::ONE);
+    let start = NodePose3D::new(start_pos.to_script(), Quaternion::IDENTITY, Vector3::ONE);
 
     let axis_drag = TransformDrag::begin(
         GizmoTool::Move,

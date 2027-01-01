@@ -159,7 +159,7 @@ impl<'a> Builder<'a> {
             .map(|colors| {
                 colors
                     .into_rgba_f32()
-                    .map(|[r, g, b, a]| acacia_core::Color::new(r, g, b, a))
+                    .map(|[r, g, b, a]| acacia_core::engine::color(r, g, b, a))
                     .collect()
             })
             .unwrap_or_default();

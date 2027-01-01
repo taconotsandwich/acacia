@@ -1,15 +1,14 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use acacia_core::{Asset, AssetId, Color};
 use acacia_core::{
-    SettingBlend, SettingEnumValue, SettingField, SettingRange, SettingSchema, SettingValue, SettingValueKind,
+    Asset, AssetId, SettingBlend, SettingEnumValue, SettingField, SettingRange, SettingSchema, SettingValue,
+    SettingValueKind, Vector2, Vector3, Vector4,
 };
 use acacia_scripting_core::zone_schema_records::{MANAGED_ZONE_MANIFEST_SCHEMA, ZoneSchemaDeclaration};
 #[cfg(any(feature = "acacia-rendering3d", feature = "acacia-audio"))]
 use acacia_zone::ZoneOverride;
 use acacia_zone::{ZoneOverrideRegistry, ZoneProfile, ZoneResolveMode};
-use glam::{Vec2, Vec3, Vec4};
 use serde::Deserialize;
 
 use super::BuildContext;
@@ -415,12 +414,12 @@ fn synthetic_default(
         SettingValueKind::I32 => SettingValue::I32(bounded(0.0).round() as i32),
         SettingValueKind::U32 => SettingValue::U32(bounded(0.0).max(0.0).round() as u32),
         SettingValueKind::F32 => SettingValue::F32(bounded(0.0) as f32),
-        SettingValueKind::Vec2 => SettingValue::Vec2(Vec2::splat(bounded(0.0) as f32)),
-        SettingValueKind::Vec3 => SettingValue::Vec3(Vec3::splat(bounded(0.0) as f32)),
-        SettingValueKind::Vec4 => SettingValue::Vec4(Vec4::splat(bounded(0.0) as f32)),
+        SettingValueKind::Vec2 => SettingValue::Vec2(Vector2::splat(bounded(0.0) as f32)),
+        SettingValueKind::Vec3 => SettingValue::Vec3(Vector3::splat(bounded(0.0) as f32)),
+        SettingValueKind::Vec4 => SettingValue::Vec4(Vector4::splat(bounded(0.0) as f32)),
         SettingValueKind::Color => {
             let c = bounded(0.0).clamp(0.0, 1.0) as f32;
-            SettingValue::Color(Color::new(c, c, c, c))
+            SettingValue::Color(acacia_core::engine::color(c, c, c, c))
         }
         SettingValueKind::Enum => SettingValue::Enum(enum_values.first().map(|v| v.value).unwrap_or(0)),
         SettingValueKind::AssetReference => SettingValue::AssetReference(AssetId::NIL),

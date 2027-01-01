@@ -31,7 +31,7 @@ fn inline_spans_ignore_explicit_dimensions_while_inline_block_honours_them() {
         assert!(state.inline_layout.contexts.contains_key(&parent));
         let bounds = state.layout_rect(&world, time).unwrap();
         assert!(
-            bounds.width < 80.0 && bounds.height < 30.0,
+            bounds.width() < 80.0 && bounds.height() < 30.0,
             "inline span ignores explicit 81x32 dimensions: {bounds:?}"
         );
     }
@@ -45,7 +45,7 @@ fn inline_spans_ignore_explicit_dimensions_while_inline_block_honours_them() {
     let state = canvas(&world, entity);
     assert!(state.inline_layout.contexts.contains_key(&parent));
     let bounds = state.layout_rect(&world, time).unwrap();
-    assert_eq!([bounds.width, bounds.height], [81.0, 32.0]);
+    assert_eq!([bounds.width(), bounds.height()], [81.0, 32.0]);
 }
 
 #[test]
@@ -71,9 +71,9 @@ fn bound_spans_share_a_wrapping_paragraph_like_authored_spans() {
             let expected = canvas(&authored, authored_entity)
                 .layout_rect(&authored, expected)
                 .unwrap();
-            assert_close(actual.x, expected.x, selector);
-            assert_close(actual.y, expected.y, selector);
-            assert_close(actual.height, expected.height, selector);
+            assert_close(actual.x(), expected.x(), selector);
+            assert_close(actual.y(), expected.y(), selector);
+            assert_close(actual.height(), expected.height(), selector);
         }
         let state = canvas(&dynamic, entity);
         let parent = state.query_selector(&dynamic, "#paragraph").unwrap();
@@ -87,11 +87,14 @@ fn bound_spans_share_a_wrapping_paragraph_like_authored_spans() {
             // the 13px text: its 3px descent, on whole pixels, and 3.75px of
             // half-leading against the 13px text's 4px and 1.25px.
             assert_eq!(
-                parent.height,
+                parent.height(),
                 19.5 + 21.0,
                 "message and timestamp fit two lines: {parent:?}"
             );
-            assert!(time.x > parent.x + 200.0, "timestamp follows the last word: {time:?}");
+            assert!(
+                time.x() > parent.x() + 200.0,
+                "timestamp follows the last word: {time:?}"
+            );
         }
     }
 }
@@ -122,17 +125,20 @@ fn span_paragraphs_follow_display_changes_without_reparenting_the_document() {
         assert_eq!(state.inline_layout.contexts.contains_key(&parent), class.is_empty());
         if class.is_empty() {
             assert!(
-                stamp.x >= body.x + body.width + 7.0,
+                stamp.x() >= body.x() + body.width() + 7.0,
                 "The authored space separates the spans"
             );
             // On one baseline, the smaller font's content area lies inside
             // the larger one's (CSS 2.1 §10.6.1, §10.8.1).
             assert!(
-                stamp.y >= body.y && stamp.y + stamp.height <= body.y + body.height + 0.01,
+                stamp.y() >= body.y() && stamp.y() + stamp.height() <= body.y() + body.height() + 0.01,
                 "same paragraph line: {body:?} {stamp:?}"
             );
         } else {
-            assert!(stamp.y >= body.y + body.height + 11.5, "{class}: {body:?} {stamp:?}");
+            assert!(
+                stamp.y() >= body.y() + body.height() + 11.5,
+                "{class}: {body:?} {stamp:?}"
+            );
         }
         let views = UIWorldViews::new(&world);
         let tree = views.tree(&state);

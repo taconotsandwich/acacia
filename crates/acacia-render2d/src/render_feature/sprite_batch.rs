@@ -1,5 +1,5 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{FilterMode, Rect};
+use acacia_core::FilterMode;
 use acacia_ecs::world::World;
 #[cfg(feature = "lighting-2d")]
 use acacia_gpu::GpuTextureId;
@@ -395,7 +395,7 @@ pub(crate) fn cull_and_sort_table_records(
         FILTER_LINEAR_BIT, FLAG_ATLAS_READY, FLAG_IN_SORTING_GROUP, FLAG_VISIBLE, SORT_MODE_ISO, SORT_MODE_SHIFT,
         SORT_MODE_YSORT,
     };
-    let viewport = Rect::from_min_max(
+    let viewport = acacia_core::engine::rect_between(
         Vec2::new(params.viewport_min_x, params.viewport_min_y),
         Vec2::new(params.viewport_max_x, params.viewport_max_y),
     );

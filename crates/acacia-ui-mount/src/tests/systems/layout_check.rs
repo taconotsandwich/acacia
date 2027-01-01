@@ -415,7 +415,7 @@ impl<'a, 'w> Boxes<'a, 'w> {
         let rect = self.state.layout_rect(self.world, index);
         let size = self.state.layout_size(self.world, index);
         match (rect, size) {
-            (Some(rect), Some([width, height])) => [rect.x, rect.y, width, height],
+            (Some(rect), Some([width, height])) => [rect.x(), rect.y(), width, height],
             _ => [0.0; 4],
         }
     }

@@ -1,3 +1,5 @@
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 use glam::{Quat, Vec3};
 
 use crate::{Zone3D, ZoneBounds3D, ZoneErrorCode, ZoneGeometry3D, ZoneShape3D};
@@ -40,7 +42,7 @@ fn box_sphere_capsule_and_cylinder_project_correctly() {
     let unnormalized = Quat::from_xyzw(0.0, 3.0, 0.0, 3.0); // 90 deg around Y (scaled by ~4.24)
     let box_geom = ZoneGeometry3D::prepare(
         &ZoneShape3D::Box {
-            size: Vec3::new(4.0, 2.0, 2.0),
+            size: Vector3::new(4.0, 2.0, 2.0),
         },
         Vec3::new(1.0, 2.0, 3.0),
         unnormalized,
@@ -97,12 +99,12 @@ fn box_sphere_capsule_and_cylinder_project_correctly() {
 fn convex_hull_supports_interior_points_and_mirrored_scale() {
     let shape = ZoneShape3D::ConvexHull {
         points: vec![
-            Vec3::new(0.0, 0.0, 0.0),
-            Vec3::new(2.0, 0.0, 0.0),
-            Vec3::new(0.0, 2.0, 0.0),
-            Vec3::new(0.0, 0.0, 2.0),
+            Vector3::new(0.0, 0.0, 0.0),
+            Vector3::new(2.0, 0.0, 0.0),
+            Vector3::new(0.0, 2.0, 0.0),
+            Vector3::new(0.0, 0.0, 2.0),
             // Interior point should be accepted seamlessly.
-            Vec3::new(0.25, 0.25, 0.25),
+            Vector3::new(0.25, 0.25, 0.25),
         ],
     };
     let geom = ZoneGeometry3D::prepare(&shape, Vec3::ZERO, Quat::IDENTITY, Vec3::new(-1.0, 1.0, 1.0)).unwrap();
@@ -117,7 +119,7 @@ fn convex_hull_supports_interior_points_and_mirrored_scale() {
 fn invalid_3d_shapes_coplanar_hulls_and_bad_transforms_are_rejected() {
     let invalid_shapes = [
         ZoneShape3D::Box {
-            size: Vec3::new(1.0, 0.0, 1.0),
+            size: Vector3::new(1.0, 0.0, 1.0),
         },
         ZoneShape3D::Sphere { radius: -1.0 },
         ZoneShape3D::Capsule {
@@ -133,24 +135,24 @@ fn invalid_3d_shapes_coplanar_hulls_and_bad_transforms_are_rejected() {
             half_height: 0.0,
         },
         ZoneShape3D::ConvexHull {
-            points: vec![Vec3::ZERO, Vec3::X, Vec3::Y],
+            points: vec![Vector3::ZERO, Vector3::UNIT_X, Vector3::UNIT_Y],
         },
         // Coplanar quad (zero 3D volume)
         ZoneShape3D::ConvexHull {
             points: vec![
-                Vec3::new(0.0, 0.0, 0.0),
-                Vec3::new(1.0, 0.0, 0.0),
-                Vec3::new(1.0, 1.0, 0.0),
-                Vec3::new(0.0, 1.0, 0.0),
+                Vector3::new(0.0, 0.0, 0.0),
+                Vector3::new(1.0, 0.0, 0.0),
+                Vector3::new(1.0, 1.0, 0.0),
+                Vector3::new(0.0, 1.0, 0.0),
             ],
         },
         // Collinear line
         ZoneShape3D::ConvexHull {
             points: vec![
-                Vec3::new(0.0, 0.0, 0.0),
-                Vec3::new(1.0, 1.0, 1.0),
-                Vec3::new(2.0, 2.0, 2.0),
-                Vec3::new(3.0, 3.0, 3.0),
+                Vector3::new(0.0, 0.0, 0.0),
+                Vector3::new(1.0, 1.0, 1.0),
+                Vector3::new(2.0, 2.0, 2.0),
+                Vector3::new(3.0, 3.0, 3.0),
             ],
         },
     ];
@@ -220,7 +222,7 @@ fn hull_validation_uses_edges_independently_of_the_coordinate_origin() {
     ];
     for offset in [Vec3::ZERO, Vec3::new(7.0, 5.0, 3.0)] {
         let shape = ZoneShape3D::ConvexHull {
-            points: vertices.iter().map(|point| *point + offset).collect(),
+            points: vertices.iter().map(|point| (*point + offset).to_script()).collect(),
         };
         let geometry = ZoneGeometry3D::prepare(&shape, Vec3::ZERO, Quat::IDENTITY, Vec3::ONE).unwrap();
         assert!(geometry.project(Vec3::new(0.0, 0.0, -0.5) + offset).inside);

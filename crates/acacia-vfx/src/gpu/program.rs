@@ -10,8 +10,9 @@
 //! [`GpuStep`] and [`SpawnRecord`] describe one simulation step and its spawn
 //! batches; [`GpuDrawEmitter`] and [`GpuSortKeys`] feed the draw and the sort.
 
+use acacia_core::Vector4;
 use bytemuck::{Pod, Zeroable};
-use glam::{Quat, Vec3, Vec4};
+use glam::{Quat, Vec3};
 
 use crate::compiled::CompiledEffect;
 use crate::compiled::lut::LUT_WIDTH;
@@ -445,7 +446,7 @@ impl GpuProgram {
     /// shape's resolved mesh (zero spawns at the origin, as on the CPU).
     pub(crate) fn encode(
         effect: &CompiledEffect,
-        parameters: &[Vec4],
+        parameters: &[Vector4],
         mesh_triangles: u32,
         role: ProgramRole,
     ) -> Result<Self, ProgramOverflow> {
@@ -538,7 +539,9 @@ impl GpuProgram {
                     f: [0.0; 4],
                 },
                 Op::TextureSheet { grid, frame, cycles } => {
-                    let cells = grid.x.saturating_mul(grid.y).clamp(1, MAX_PACKED);
+                    let cells = (grid.x.max(1) as u32)
+                        .saturating_mul(grid.y.max(1) as u32)
+                        .min(MAX_PACKED);
                     GpuOp {
                         head: [
                             OP_TEXTURE_SHEET | cells << 8,
@@ -597,7 +600,7 @@ impl GpuProgram {
     /// the draws read a particle's rotation) for CPU-simulated emitters drawn
     /// through `draw_gpu.wgsl`. Never fails on effects that exceed GPU sim
     /// limits.
-    pub(crate) fn encode_for_draw(effect: &CompiledEffect, parameters: &[Vec4], planar: bool) -> Self {
+    pub(crate) fn encode_for_draw(effect: &CompiledEffect, parameters: &[Vector4], planar: bool) -> Self {
         let mut program = Self::zeroed();
         let mut encoder = Encoder {
             values: Vec::new(),

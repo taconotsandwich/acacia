@@ -3,6 +3,7 @@ use acacia_audio_capture_api::{AudioCommandCaptureOptions, AudioCommandDispositi
 use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip, clip::AudioWaveform};
+use acacia_core::engine::ToScript;
 
 use crate::{
     AudioState, command_capture::AudioCommandCaptureLog, command_capture::AudioCommandReplay,
@@ -373,7 +374,7 @@ fn command_capture_replay_reconstructs_time_stretch_soundfield_and_initial_bus_e
                 volume: 0.4,
                 looping: true,
                 ambisonic: Some(AudioAmbisonicOptions {
-                    rotation: glam::Quat::from_rotation_y(0.37),
+                    rotation: glam::Quat::from_rotation_y(0.37).to_script(),
                     ..Default::default()
                 }),
                 ..Default::default()

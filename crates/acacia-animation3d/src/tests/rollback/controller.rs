@@ -1,16 +1,9 @@
 use super::*;
 use crate::clip::{AnimationClip3D, AnimationClip3DLoader, BoneTrack, RootMotionTrack};
 use crate::graph::descriptor::*;
-use crate::graph::eval::ChannelCommand;
-use crate::graph::eval::ChannelPlayback;
-use crate::graph::eval::PlayChannel;
+use crate::graph::eval::{ChannelCommand, ChannelPlayback, PlayChannel};
 use crate::graph::node::GraphNode;
-use crate::montage::BlendParams;
-use crate::montage::Montage3D;
-use crate::montage::Montage3DLoader;
-use crate::montage::MontageInstance;
-use crate::montage::MontagePhase;
-use crate::montage::MontageSection3D;
+use crate::montage::{BlendParams, Montage3D, Montage3DLoader, MontageInstance, MontagePhase, MontageSection3D};
 use crate::morph::{MorphTrack, MorphWeights};
 use crate::skinning::SkinningData;
 use crate::systems::evaluation::{AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_with_outputs};
@@ -20,6 +13,7 @@ use acacia_animation_core::{
 };
 use acacia_core::__private::playback::handle_from_raw;
 use acacia_core::playback::{PlaybackContribution, PlaybackResult, PlaybackStatus, PlaybackStop, PlaybackTable};
+use acacia_core::{Quaternion, Vector3};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey, Ease};
 use acacia_loader::{AssetServer, Handle};
 use acacia_value::Value;
@@ -58,17 +52,17 @@ fn fixture() -> Fixture {
         let mut clip = AnimationClip3D::new(skeleton_id, 5.0, 30.0);
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
             bone_index: 0,
-            translations: curve(Vec3::ZERO, Vec3::X * (index + 1) as f32),
-            rotations: curve(Quat::IDENTITY, Quat::from_rotation_y(index as f32)),
-            scales: curve(Vec3::ONE, Vec3::ONE),
+            translations: curve(Vector3::ZERO, (Vec3::X * (index + 1) as f32).to_script()),
+            rotations: curve(Quaternion::IDENTITY, Quat::from_rotation_y(index as f32).to_script()),
+            scales: curve(Vector3::ONE, Vector3::ONE),
         });
         clip.tracks.resident_mut().unwrap().morphs.push(MorphTrack {
             target_name: "Smile".into(),
             weights: curve(0.0, 1.0),
         });
         clip.root_motion = Some(RootMotionTrack {
-            translations: curve(Vec3::ZERO, Vec3::Z),
-            rotations: curve(Quat::IDENTITY, Quat::IDENTITY),
+            translations: curve(Vector3::ZERO, Vector3::UNIT_Z),
+            rotations: curve(Quaternion::IDENTITY, Quaternion::IDENTITY),
         });
         clip.tags.push(acacia_animation_core::engine::animation_tag_new(
             "active".into(),

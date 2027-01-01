@@ -148,12 +148,7 @@ fn the_face_shows_the_colour_as_its_swatch() {
     let state = canvas(&world, canvas_entity);
     let views = UIWorldViews::new(&world);
     let view = views.tree(&state);
-    let content = acacia_core::Rect {
-        x: 2.0,
-        y: 1.0,
-        width: 44.0,
-        height: 23.0,
-    };
+    let content = acacia_core::Rect::new(2.0, 1.0, 44.0, 23.0);
     let swatch = color::swatch_box(view, plain, &content, 1.0).unwrap();
     assert_eq!(swatch.layout, content);
     assert_eq!(
@@ -313,9 +308,9 @@ fn dragging_and_stepping_in_the_picker_edit_the_value_and_a_cancel_puts_it_back(
         }
 
         let rect = state.layout_rect(world, area).unwrap();
-        assert!(rect.width > 0.0 && rect.height > 0.0);
+        assert!(rect.width() > 0.0 && rect.height() > 0.0);
         // Halfway along and a quarter down: half saturation, three quarters value.
-        let at = [rect.x + rect.width * 0.5, rect.y + rect.height * 0.25];
+        let at = [rect.x() + rect.width() * 0.5, rect.y() + rect.height() * 0.25];
         assert!(color::press(world, state, ColorGrab::Area, at));
         assert!(color::dragging(state));
         assert_eq!(picker::value(UIWorldViews::new(world).tree(state), plain), "#bf6060");
@@ -324,7 +319,7 @@ fn dragging_and_stepping_in_the_picker_edit_the_value_and_a_cancel_puts_it_back(
             world,
             state,
             ColorGrab::Hue,
-            [hue_rect.x + hue_rect.width / 3.0, hue_rect.y]
+            [hue_rect.x() + hue_rect.width() / 3.0, hue_rect.y()]
         ));
         assert_eq!(
             picker::value(UIWorldViews::new(world).tree(state), plain),

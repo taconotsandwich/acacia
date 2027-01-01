@@ -55,11 +55,11 @@ fn a_split_handle_takes_the_pointer_across_a_12_px_band_centred_on_its_gutter() 
         let [x, y, w, h] = rect(&app, entity, handle);
         let gutter = &splitter.rect;
         if splitter.vertical {
-            assert!(near(w, 12.0) && near(h, gutter.height), "{index}: {w}x{h}");
-            assert!(near(x + w / 2.0, area[0] + gutter.x + gutter.width / 2.0));
+            assert!(near(w, 12.0) && near(h, gutter.height()), "{index}: {w}x{h}");
+            assert!(near(x + w / 2.0, area[0] + gutter.x() + gutter.width() / 2.0));
         } else {
-            assert!(near(w, gutter.width) && near(h, 12.0), "{index}: {w}x{h}");
-            assert!(near(y + h / 2.0, area[1] + gutter.y + gutter.height / 2.0));
+            assert!(near(w, gutter.width()) && near(h, 12.0), "{index}: {w}x{h}");
+            assert!(near(y + h / 2.0, area[1] + gutter.y() + gutter.height() / 2.0));
         }
     }
     app.shutdown().unwrap();
@@ -129,7 +129,7 @@ fn red(app: &App, entity: Entity, element: Entity) -> f32 {
     document
         .style(&app.world, document.resolve(&app.world, element).unwrap())
         .background_color
-        .r
+        .r()
 }
 
 fn set_avatar(app: &mut App, avatar: Option<DockAvatar>) {
@@ -219,7 +219,7 @@ fn a_narrow_leaf_keeps_its_active_tab_marked_while_its_titles_shrink() {
     let document = store.get(entity).unwrap();
     let style = |element| document.style(&app.world, document.resolve(&app.world, element).unwrap());
     let panel_r = f32::from(acacia_editor_theme::PANEL_BG.red) / 255.0;
-    assert!((style(tab).background_color.r - panel_r).abs() < 0.002);
+    assert!((style(tab).background_color.r() - panel_r).abs() < 0.002);
     assert_eq!(style(title).font_size, 10.0);
     drop(store);
     app.shutdown().unwrap();

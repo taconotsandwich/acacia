@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_spatial::{spatial::listeners::AudioListenerBlend, spatial::listeners::AudioListenerSelection};
+use acacia_core::Vector3;
 
 use acacia_audio_mixer::state::options::AudioPlacement;
 
@@ -9,7 +10,9 @@ fn listener_changes_reach_both_sides_of_an_active_crossfade() {
         let mut h = Harness::new(32);
         h.audio.set_default_spatializer(Some("panning")).unwrap();
         let id = begin(&mut h, with_transition(layered));
-        h.events.set_placement(id, AudioPlacement::At3D(glam::Vec3::X)).unwrap();
+        h.events
+            .set_placement(id, AudioPlacement::At3D(Vector3::UNIT_X))
+            .unwrap();
         h.events.trigger_transition(id, "to-chorus", None).unwrap();
         h.tick();
         h.render(24_048 - 16);

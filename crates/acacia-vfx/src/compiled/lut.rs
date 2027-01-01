@@ -1,5 +1,5 @@
+use acacia_core::Vector4;
 use acacia_curve::Curve;
-use glam::Vec4;
 
 use crate::value::ValueType;
 
@@ -12,8 +12,8 @@ use crate::value::ValueType;
 pub(crate) const LUT_WIDTH: usize = 64;
 
 /// One baked curve: [`LUT_WIDTH`] evenly spaced samples over `[0, 1]`, each a
-/// `Vec4` (scalars use `x`, vectors their leading components).
-pub(crate) type LutRow = [Vec4; LUT_WIDTH];
+/// `Vector4` (scalars use `x`, vectors their leading components).
+pub(crate) type LutRow = [Vector4; LUT_WIDTH];
 
 /// Every curve and gradient an effect authors, baked into rows.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -24,15 +24,15 @@ pub(crate) struct LutAtlas {
 impl LutAtlas {
     /// Bake a curve and return its row.
     pub(crate) fn add_curve<T: ValueType>(&mut self, curve: &Curve<T>) -> u32 {
-        self.add_row(|x| Vec4::from_array(curve.sample(x).to_array()))
+        self.add_row(|x| Vector4::from_array(curve.sample(x).to_array()))
     }
 
     /// Bake a gradient and return its row.
-    pub(crate) fn add_gradient(&mut self, gradient: &Curve<Vec4>) -> u32 {
+    pub(crate) fn add_gradient(&mut self, gradient: &Curve<Vector4>) -> u32 {
         self.add_row(|x| gradient.sample(x))
     }
 
-    fn add_row(&mut self, sample: impl Fn(f32) -> Vec4) -> u32 {
+    fn add_row(&mut self, sample: impl Fn(f32) -> Vector4) -> u32 {
         let last = (LUT_WIDTH - 1) as f32;
         let row = std::array::from_fn(|tap| sample(tap as f32 / last));
         self.rows.push(row);
@@ -41,9 +41,9 @@ impl LutAtlas {
 
     /// Sample `row` at `x` (clamped to `[0, 1]`), interpolating linearly
     /// between the two nearest taps. A row that does not exist reads zero.
-    pub(crate) fn sample(&self, row: u32, x: f32) -> Vec4 {
+    pub(crate) fn sample(&self, row: u32, x: f32) -> Vector4 {
         let Some(row) = self.rows.get(row as usize) else {
-            return Vec4::ZERO;
+            return Vector4::ZERO;
         };
         let x = if x.is_finite() { x.clamp(0.0, 1.0) } else { 0.0 };
         let f = x * (LUT_WIDTH - 1) as f32;

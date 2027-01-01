@@ -1,5 +1,6 @@
 use crate::overlays::PendingCamera2D;
 use crate::types::FfiCamera2D;
+use acacia_core::engine::unsigned_size;
 use acacia_core::{AssetId, Entity};
 use acacia_render::AcaciaRenderer2DId;
 use acacia_render2d::Camera2D;
@@ -113,7 +114,7 @@ pub(super) fn ffi_from_pending(p: PendingCamera2D) -> FfiCamera2D {
 pub(super) fn camera_to_ffi(camera: &Camera2D) -> FfiCamera2D {
     let background = camera.background_color();
     let viewport = camera_2d_viewport_raw(camera);
-    let reference = camera.reference_resolution();
+    let [reference_width, reference_height] = unsigned_size(camera.reference_resolution());
     FfiCamera2D {
         zoom: camera.zoom(),
         background_color_r: background[0],
@@ -134,8 +135,8 @@ pub(super) fn camera_to_ffi(camera: &Camera2D) -> FfiCamera2D {
         scaling_mode: camera_2d_scaling_mode_raw(camera),
         framing_mode: camera_2d_framing_mode_raw(camera),
         pixel_snap_mode: camera_2d_pixel_snap_mode_raw(camera),
-        reference_width: reference.x,
-        reference_height: reference.y,
+        reference_width,
+        reference_height,
         upscale_filter: camera_2d_upscale_filter_raw(camera),
         smooth_camera: u8::from(camera.smooth_camera()),
     }

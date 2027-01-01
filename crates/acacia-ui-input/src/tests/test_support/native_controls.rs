@@ -95,7 +95,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     // Unchecked: the `:checked` rule does not apply, so the toggle keeps its
     // default (transparent) background.
     assert!(
-        canvas(&world, entity).style(&world, t).background_color.a < 0.01,
+        canvas(&world, entity).style(&world, t).background_color.a() < 0.01,
         "unchecked toggle should not carry the :checked background"
     );
 
@@ -106,7 +106,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     assert!(canvas(&world, entity).is_checked(&world, t));
     let bg = canvas(&world, entity).style(&world, t).background_color;
     assert!(
-        (bg.r - 1.0).abs() < 0.01 && bg.a > 0.99,
+        (bg.r() - 1.0).abs() < 0.01 && bg.a() > 0.99,
         "checked toggle should restyle to the :checked red background, got {bg:?}"
     );
 
@@ -115,7 +115,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     assert!(!canvas(&world, entity).is_checked(&world, t));
     assert!(
-        canvas(&world, entity).style(&world, t).background_color.a < 0.01,
+        canvas(&world, entity).style(&world, t).background_color.a() < 0.01,
         "unchecking should drop the :checked background"
     );
 }

@@ -405,9 +405,8 @@ fn ffi_rust_type(ty: &str, all_types: &[crate::schema::TypeDef]) -> String {
         return format!("*mut {}", ffi_rust_type(inner, all_types));
     }
     match ty {
-        // Scripting-core supplies the quaternion record rather than emitting
-        // it: glam's SIMD Quaternion may have stronger alignment than the C
-        // ABI record.
+        "Vec2" | "Vec3" | "Vec4" => ty.replace("Vec", "Vector"),
+        // Scripting-core supplies the quaternion record rather than emitting it.
         "Quat" => rust_ffi_name(ty),
         "Color" => "acacia_core::Color".to_owned(),
         "bool" => "u8".to_owned(),

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector2;
 use acacia_ecs::Transform2D;
 use acacia_ecs::world::World;
 use glam::{Vec2, Vec3};
@@ -26,7 +27,7 @@ fn records_with_color(color: Color) -> [GpuLight2D; 3] {
         DirectionalLight2D::default()
             .with_color(color)
             .and_then(|light| light.with_intensity(2.0))
-            .and_then(|light| light.with_direction(Vec2::new(3.0, 4.0)))
+            .and_then(|light| light.with_direction(Vector2::new(3.0, 4.0)))
             .unwrap(),
     );
     let point = world.spawn();
@@ -154,7 +155,7 @@ fn a_light_with_a_resident_cookie_uploads_its_radius_square_turned_with_the_node
     );
     let spot = world.spawn();
     let parent = acacia_ecs::engine::world_transform_2d(Vec2::new(2.0, -3.0), std::f32::consts::FRAC_PI_2, Vec2::ONE);
-    let child = Transform2D::identity().with_local_scale(Vec2::new(-2.0, -1.0));
+    let child = Transform2D::identity().with_local_scale(Vector2::new(-2.0, -1.0));
     world.add_component(spot, parent.combined_with_local(&child));
     world.add_component(
         spot,
@@ -311,7 +312,7 @@ fn spot_light_uploads_aimed_by_world_rotation_ignoring_negative_scale() {
 
     let entity = world.spawn();
     let parent = acacia_ecs::engine::world_transform_2d(Vec2::new(2.0, -3.0), std::f32::consts::FRAC_PI_2, Vec2::ONE);
-    let child = Transform2D::identity().with_local_scale(Vec2::new(-2.0, -1.0));
+    let child = Transform2D::identity().with_local_scale(Vector2::new(-2.0, -1.0));
     world.add_component(entity, parent.combined_with_local(&child));
     world.add_component(
         entity,

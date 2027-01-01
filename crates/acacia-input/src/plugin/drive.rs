@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector2;
 
 const VIRTUAL_KEYBOARD: InputDeviceId = InputDeviceId(u32::MAX);
 const VIRTUAL_MOUSE: InputDeviceId = InputDeviceId(u32::MAX - 1);
@@ -42,7 +43,7 @@ impl InputState {
                 &RawInputEvent {
                     device_id: VIRTUAL_MOUSE,
                     control,
-                    value: InputValue::Vector2(value),
+                    value: InputValue::Vector2(Vector2::from_array(value)),
                 },
                 &self.interner,
             );

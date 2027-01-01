@@ -1,3 +1,4 @@
+use acacia_core::Vector3;
 use acacia_net::replication::{NetworkEntityMappings, ReplicationBridgeSession, ReplicationStatus, ServerReplication};
 use acacia_net::{NetSession, ValidationBaseline, Velocity};
 
@@ -22,8 +23,8 @@ fn disconnect_cascade_drops_per_module_state() {
     let world = &mut session.server.app.world;
     world.insert(entity, NetworkOwner(conn));
     world.insert(entity, Velocity::new(Vec3::splat(1.0)));
-    world.set_view(conn, Vec3::ZERO, VIEW_RADIUS).unwrap();
-    world.track(entity, Vec3::ZERO, NetworkVisibility::Spatial).unwrap();
+    world.set_view(conn, Vector3::ZERO, VIEW_RADIUS).unwrap();
+    world.track(entity, Vector3::ZERO, NetworkVisibility::Spatial).unwrap();
     assert!(
         session.pump_until(|session| session.replica(entity).is_some()),
         "the owned entity never reached the client"

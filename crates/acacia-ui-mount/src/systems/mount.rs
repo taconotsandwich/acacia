@@ -198,8 +198,8 @@ fn element_placement(
     let taffy_node = view.taffy_node(node)?;
     let coordinates = absolute_node_coordinates(view, &host.layout_tree, &host.inline_layout, node)?;
     let content = content_rect(&host.layout_tree, taffy_node, coordinates.border_box);
-    let to_host = Transform::translation(content.x, content.y).then(coordinates.transform);
-    let size = [content.width.max(0.0), content.height.max(0.0)];
+    let to_host = Transform::translation(content.x(), content.y()).then(coordinates.transform);
+    let size = [content.width().max(0.0), content.height().max(0.0)];
     let popup_viewport = to_host.inverse().map_or([0.0, 0.0, size[0], size[1]], |from_host| {
         from_host.map_rect(host.popup_viewport())
     });

@@ -31,7 +31,7 @@ pub enum CurveInterpolation {
     Step = 0,
     #[default]
     Linear = 1,
-    /// Smooth C1 Catmull-Rom spline through neighbor keyframes (shortest-arc slerp for `Quat`).
+    /// Smooth C1 Catmull-Rom spline through neighbor keyframes (shortest-arc slerp for `Quaternion`).
     CubicSpline = 2,
     /// Cubic Hermite spline using each key's explicit `in_tangent` and `out_tangent`.
     CubicHermite = 3,

@@ -1,6 +1,6 @@
 use std::f32::consts::FRAC_PI_2;
 
-use acacia_core::{Color, NodePose2D};
+use acacia_core::{Color, NodePose2D, Vector2};
 use glam::Vec2;
 
 use super::assert_vec2_close;
@@ -65,12 +65,12 @@ fn path_constraint_samples_deformed_acacia_spline2d_at_arc_length_and_tangent() 
                 name: "track".to_owned(),
                 attachment: Attachment2D::Path(PathAttachment2D {
                     vertices: VertexVertices2D::Local(vec![
-                        Vec2::new(-10.0, 10.0),
-                        Vec2::new(0.0, 10.0),
-                        Vec2::new(33.0, 10.0),
-                        Vec2::new(67.0, 10.0),
-                        Vec2::new(100.0, 10.0),
-                        Vec2::new(110.0, 10.0),
+                        Vector2::new(-10.0, 10.0),
+                        Vector2::new(0.0, 10.0),
+                        Vector2::new(33.0, 10.0),
+                        Vector2::new(67.0, 10.0),
+                        Vector2::new(100.0, 10.0),
+                        Vector2::new(110.0, 10.0),
                     ]),
                     lengths: vec![100.0],
                     closed: false,
@@ -139,7 +139,10 @@ fn path_constraint_handles_ancestor_and_descendant_with_unlisted_intermediate_bo
                 name: "b2_unlisted".to_owned(),
                 parent: Some(1),
                 length: 10.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(15.0, 5.0), 0.3, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(
+                    NodePose2D::new(Vector2::new(15.0, 5.0), 0.3, Vector2::ONE),
+                    Vector2::ZERO,
+                ),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -147,7 +150,10 @@ fn path_constraint_handles_ancestor_and_descendant_with_unlisted_intermediate_bo
                 name: "b3".to_owned(),
                 parent: Some(2),
                 length: 10.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(10.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(
+                    NodePose2D::new(Vector2::new(10.0, 0.0), 0.0, Vector2::ONE),
+                    Vector2::ZERO,
+                ),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -174,12 +180,12 @@ fn path_constraint_handles_ancestor_and_descendant_with_unlisted_intermediate_bo
                 name: "track".to_owned(),
                 attachment: Attachment2D::Path(PathAttachment2D {
                     vertices: VertexVertices2D::Local(vec![
-                        Vec2::new(-10.0, 10.0),
-                        Vec2::new(0.0, 10.0),
-                        Vec2::new(33.0, 10.0),
-                        Vec2::new(67.0, 10.0),
-                        Vec2::new(100.0, 10.0),
-                        Vec2::new(110.0, 10.0),
+                        Vector2::new(-10.0, 10.0),
+                        Vector2::new(0.0, 10.0),
+                        Vector2::new(33.0, 10.0),
+                        Vector2::new(67.0, 10.0),
+                        Vector2::new(100.0, 10.0),
+                        Vector2::new(110.0, 10.0),
                     ]),
                     lengths: vec![100.0],
                     closed: false,
@@ -297,15 +303,15 @@ fn path_constraint_covers_chain_chain_scale_length_percent_proportional_closed_a
     // ChainScale stretches b1 scale.x from length 20 to chord 40 -> scale.x == 2.0!
     let l_path = PathAttachment2D {
         vertices: VertexVertices2D::Local(vec![
-            Vec2::ZERO,
-            Vec2::ZERO,
-            Vec2::new(13.3333, 0.0),
-            Vec2::new(26.6667, 0.0),
-            Vec2::new(40.0, 0.0),
-            Vec2::new(40.0, 13.3333),
-            Vec2::new(40.0, 26.6667),
-            Vec2::new(40.0, 40.0),
-            Vec2::new(40.0, 40.0),
+            Vector2::ZERO,
+            Vector2::ZERO,
+            Vector2::new(13.3333, 0.0),
+            Vector2::new(26.6667, 0.0),
+            Vector2::new(40.0, 0.0),
+            Vector2::new(40.0, 13.3333),
+            Vector2::new(40.0, 26.6667),
+            Vector2::new(40.0, 40.0),
+            Vector2::new(40.0, 40.0),
         ]),
         lengths: vec![40.0, 40.0],
         closed: false,
@@ -396,12 +402,12 @@ fn path_constraint_covers_chain_chain_scale_length_percent_proportional_closed_a
     // so b1 at 0 advances by 20 * 2.0 = 40, placing b2 at 40 along a 100-unit straight path!
     let straight_100 = PathAttachment2D {
         vertices: VertexVertices2D::Local(vec![
-            Vec2::ZERO,
-            Vec2::ZERO,
-            Vec2::new(1.0, 0.0),
-            Vec2::new(10.0, 0.0),
-            Vec2::new(100.0, 0.0),
-            Vec2::new(100.0, 0.0),
+            Vector2::ZERO,
+            Vector2::ZERO,
+            Vector2::new(1.0, 0.0),
+            Vector2::new(10.0, 0.0),
+            Vector2::new(100.0, 0.0),
+            Vector2::new(100.0, 0.0),
         ]),
         lengths: vec![100.0],
         closed: false,
@@ -480,18 +486,18 @@ fn path_constraint_covers_chain_chain_scale_length_percent_proportional_closed_a
     // 5. Closed path wraps position 1.25 around the perimeter to match 0.25!
     let closed_square = PathAttachment2D {
         vertices: VertexVertices2D::Local(vec![
-            Vec2::ZERO,
-            Vec2::ZERO,
-            Vec2::ZERO,
-            Vec2::new(20.0, 0.0),
-            Vec2::new(20.0, 0.0),
-            Vec2::new(20.0, 0.0),
-            Vec2::new(20.0, 20.0),
-            Vec2::new(20.0, 20.0),
-            Vec2::new(20.0, 20.0),
-            Vec2::new(0.0, 20.0),
-            Vec2::new(0.0, 20.0),
-            Vec2::new(0.0, 20.0),
+            Vector2::ZERO,
+            Vector2::ZERO,
+            Vector2::ZERO,
+            Vector2::new(20.0, 0.0),
+            Vector2::new(20.0, 0.0),
+            Vector2::new(20.0, 0.0),
+            Vector2::new(20.0, 20.0),
+            Vector2::new(20.0, 20.0),
+            Vector2::new(20.0, 20.0),
+            Vector2::new(0.0, 20.0),
+            Vector2::new(0.0, 20.0),
+            Vector2::new(0.0, 20.0),
         ]),
         lengths: vec![20.0, 20.0, 20.0, 20.0],
         closed: true,
@@ -542,7 +548,10 @@ fn physics_constraint_integrates_only_on_caller_step_and_responds_to_motion_and_
 
     pose.set_bone_local_pose(
         1,
-        BonePose2D::new(NodePose2D::new(Vec2::new(20.0, 12.0), 0.1, Vec2::ONE), Vec2::ZERO),
+        BonePose2D::new(
+            NodePose2D::new(Vector2::new(20.0, 12.0), 0.1, Vector2::ONE),
+            Vector2::ZERO,
+        ),
     );
     evaluate_pose_with_constraints(
         &skel,
@@ -580,7 +589,7 @@ fn physics_loses_no_movement_across_step_subdivisions() {
             let x = 20.0 * (i as f32 / steps as f32);
             pose.set_bone_local_pose(
                 1,
-                BonePose2D::new(NodePose2D::new(Vec2::new(x, 12.0), 0.1, Vec2::ONE), Vec2::ZERO),
+                BonePose2D::new(NodePose2D::new(Vector2::new(x, 12.0), 0.1, Vector2::ONE), Vector2::ZERO),
             );
             evaluate_pose_with_constraints(
                 &skel,
@@ -677,7 +686,10 @@ fn physics_constraint_covers_rotate_scale_x_shear_x_limit_global_flags_and_mix()
                     name: "root".to_owned(),
                     parent: None,
                     length: 0.0,
-                    setup: BonePose2D::new(NodePose2D::new(Vec2::ZERO, FRAC_PI_2, Vec2::new(2.0, 2.0)), Vec2::ZERO),
+                    setup: BonePose2D::new(
+                        NodePose2D::new(Vector2::ZERO, FRAC_PI_2, Vector2::new(2.0, 2.0)),
+                        Vector2::ZERO,
+                    ),
                     inherit: BoneInheritMode::Normal,
                     skin_required: false,
                 },
@@ -749,8 +761,8 @@ fn physics_constraint_covers_rotate_scale_x_shear_x_limit_global_flags_and_mix()
     pose.set_bone_local_pose(
         0,
         BonePose2D::new(
-            NodePose2D::new(Vec2::new(0.0, 30.0), FRAC_PI_2 + 0.5, Vec2::new(2.0, 2.0)),
-            Vec2::ZERO,
+            NodePose2D::new(Vector2::new(0.0, 30.0), FRAC_PI_2 + 0.5, Vector2::new(2.0, 2.0)),
+            Vector2::ZERO,
         ),
     );
     evaluate_pose_with_constraints(
@@ -825,7 +837,10 @@ fn path_constraint_40_bone_chain_evaluates_each_bone_a_fixed_number_of_times() {
             name: format!("b{i}"),
             parent: Some(i - 1),
             length: 2.5,
-            setup: BonePose2D::new(NodePose2D::new(Vec2::new(2.5, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+            setup: BonePose2D::new(
+                NodePose2D::new(Vector2::new(2.5, 0.0), 0.0, Vector2::ONE),
+                Vector2::ZERO,
+            ),
             inherit: BoneInheritMode::Normal,
             skin_required: false,
         });
@@ -860,12 +875,12 @@ fn path_constraint_40_bone_chain_evaluates_each_bone_a_fixed_number_of_times() {
                     constant_speed: true,
                     lengths: vec![100.0],
                     vertices: VertexVertices2D::Local(vec![
-                        Vec2::new(-10.0, 0.0),
-                        Vec2::new(0.0, 0.0),
-                        Vec2::new(33.0, 0.0),
-                        Vec2::new(66.0, 0.0),
-                        Vec2::new(100.0, 0.0),
-                        Vec2::new(110.0, 0.0),
+                        Vector2::new(-10.0, 0.0),
+                        Vector2::new(0.0, 0.0),
+                        Vector2::new(33.0, 0.0),
+                        Vector2::new(66.0, 0.0),
+                        Vector2::new(100.0, 0.0),
+                        Vector2::new(110.0, 0.0),
                     ]),
                 }),
             }],

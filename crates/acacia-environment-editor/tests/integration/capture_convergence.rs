@@ -27,7 +27,7 @@ fn moving_cloud_capture_finishes_history_while_interactive_animation_stays_live(
             .with_cloud_type(0.5)
             .with_extinction(0.001)
             .with_scattering_albedo(0.0)
-            .with_wind(glam::Vec2::new(2.0, 0.0))
+            .with_wind([2.0, 0.0].into())
             .with_casts_shadows(false),
     );
     renderer

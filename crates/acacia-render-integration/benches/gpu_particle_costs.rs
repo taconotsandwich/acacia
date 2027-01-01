@@ -5,6 +5,7 @@
 //! below the amdgpu driver's 33-submission queue blocking threshold; the draw
 //! and frame cases run at the scales `render_pass_costs` draws CPU emitters at.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::time::{Duration, Instant};
 
 use acacia_app::{App, FrameExecution, Time};
@@ -55,12 +56,17 @@ type ReadPositions = fn(&World, Entity) -> Option<Vec<Vec3>>;
 
 fn positions_3d(world: &World, emitter: Entity) -> Option<Vec<Vec3>> {
     let particles = acacia_particles3d::engine::read_gpu_particles(world, emitter)?;
-    Some(particles.iter().map(|particle| particle.position).collect())
+    Some(particles.iter().map(|particle| particle.position.to_glam()).collect())
 }
 
 fn positions_2d(world: &World, emitter: Entity) -> Option<Vec<Vec3>> {
     let particles = acacia_particles2d::engine::read_gpu_particles(world, emitter)?;
-    Some(particles.iter().map(|particle| particle.position.extend(0.0)).collect())
+    Some(
+        particles
+            .iter()
+            .map(|particle| particle.position.to_glam().extend(0.0))
+            .collect(),
+    )
 }
 
 /// A scene whose GPU emitters are full.
@@ -240,7 +246,7 @@ fn effects_2d(gpu: &GpuDevice, scale: ParticleScale) -> Effects {
                 app.world.add_component(
                     emitter,
                     acacia_ecs::Transform2D::identity()
-                        .with_local_position(cell * spacing)
+                        .with_local_position((cell * spacing).to_script())
                         .to_world(),
                 );
                 emitter

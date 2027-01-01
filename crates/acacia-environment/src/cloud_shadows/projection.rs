@@ -1,4 +1,5 @@
-use acacia_core::Aabb3D;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Aabb3D, Vector3};
 use acacia_gpu::GpuError;
 use acacia_light3d::GpuCloudShadow;
 use glam::Vec3;
@@ -58,27 +59,30 @@ pub(super) fn include_receiver_points(bounds: &mut Aabb3D, points: &[Vec3; 8]) -
         if !point.is_finite() {
             return Err(error("cloud shadow receiver is not finite"));
         }
-        *bounds = bounds.merged_with_point(*point);
+        *bounds = bounds.merged_with_point(point.to_script());
     }
     Ok(())
 }
 
 pub(super) fn receiver_metadata(bounds: Aabb3D, packing: Packing, field: usize) -> Result<GpuCloudShadow, GpuError> {
     let count = packing.samples as f32;
-    let centre = bounds.min * 0.5 + bounds.max * 0.5;
-    let span = (bounds.max - bounds.min).max(Vec3::splat(1.0 / 16.0));
+    let centre = bounds.min() * 0.5 + bounds.max() * 0.5;
+    let span = (bounds.max() - bounds.min()).max(Vector3::splat(1.0 / 16.0));
     if !span.is_finite() {
         return Err(error("cloud shadow receiver span is not finite"));
     }
     // Outward sixteenth-metre quantization, then whole-world-texel snapping.
-    let mut step = ((span / packing.samples.saturating_sub(2).max(1) as f32) * 16.0).ceil() / 16.0;
+    let mut step = ((span / packing.samples.saturating_sub(2).max(1) as f32) * 16.0)
+        .to_glam()
+        .ceil()
+        / 16.0;
     for _ in 0..128 {
         let extent = step * count;
-        let snapped = (centre / step).round() * step;
+        let snapped = (centre.to_glam() / step).round() * step;
         let minimum = snapped - extent * 0.5;
         let scale = Vec3::ONE / extent;
-        let low = (bounds.min - minimum) * scale * count - 0.5;
-        let high = (bounds.max - minimum) * scale * count - 0.5;
+        let low = (bounds.min().to_glam() - minimum) * scale * count - 0.5;
+        let high = (bounds.max().to_glam() - minimum) * scale * count - 0.5;
         if minimum.is_finite()
             && scale.is_finite()
             && low.cmpge(Vec3::ZERO).all()

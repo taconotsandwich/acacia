@@ -2,6 +2,8 @@
 //! entry into a box around the cell bounds, across the face the ray leaves
 //! each prism through, to the first occupied cell.
 
+use acacia_core::Vector3Int;
+use acacia_core::engine::{ToGlam, ToScript};
 use glam::{IVec3, Vec3};
 
 use super::CellHit;
@@ -36,20 +38,20 @@ pub(super) fn walk(tilemap: &Tilemap3D, origin: Vec3, direction: Vec3, max_dista
     let (low, high) = bounds_box(tilemap);
     let (mut t, end) = clip(origin, direction, low, high, max_distance)?;
 
-    let mut cell = tilemap.local_to_tile(origin + direction * t);
-    let mut around = neighbors(tilemap, cell);
+    let mut cell = tilemap.local_to_tile((origin + direction * t).to_script());
+    let mut around = neighbors(tilemap, cell.to_glam());
     let mut normal = IVec3::ZERO;
     let mut entered = None;
     if t > 0.0
-        && let Some(face) = entry_face(&faces, origin - tilemap.tile_to_local(cell), direction)
+        && let Some(face) = entry_face(&faces, origin - tilemap.tile_to_local(cell).to_glam(), direction)
     {
-        normal = around[face] - cell;
+        normal = around[face] - cell.to_glam();
         entered = Some(face);
     }
     // Each step crosses into the next prism along the ray, and a line meets
     // a prism once; this many steps cover every prism the box holds on the
     // line, and stop a walk that float rounding stalls at a shared corner.
-    let size = bounds.size().as_i64vec3();
+    let size = bounds.size().to_glam().as_i64vec3();
     let steps = 4 * (size.x + size.y + size.z) + 16;
     for _ in 0..steps {
         if bounds.contains(cell) {
@@ -57,7 +59,7 @@ pub(super) fn walk(tilemap: &Tilemap3D, origin: Vec3, direction: Vec3, max_dista
             if !value.is_empty() {
                 return Some(CellHit {
                     cell,
-                    normal,
+                    normal: normal.to_script(),
                     distance: t,
                     value,
                 });
@@ -65,16 +67,21 @@ pub(super) fn walk(tilemap: &Tilemap3D, origin: Vec3, direction: Vec3, max_dista
         }
         // A ray leaves a convex prism through another face than the one it
         // came in by, so the walk never turns back to the cell it left.
-        let (at, face) = exit_face(&faces, origin - tilemap.tile_to_local(cell), direction, entered)?;
+        let (at, face) = exit_face(
+            &faces,
+            origin - tilemap.tile_to_local(cell).to_glam(),
+            direction,
+            entered,
+        )?;
         if at > end {
             return None;
         }
         t = t.max(at);
         let next = around[face];
         around = neighbors(tilemap, next);
-        entered = around.iter().position(|&back| back == cell);
-        normal = cell - next;
-        cell = next;
+        entered = around.iter().position(|&back| back == cell.to_glam());
+        normal = cell.to_glam() - next;
+        cell = next.to_script();
     }
     None
 }
@@ -89,7 +96,7 @@ fn faces(tilemap: &Tilemap3D) -> Option<Vec<Face>> {
     let half_height = tilemap.cell_size().y * 0.5;
     // The tiling repeats by translation, so the cell across a face sits at
     // the same offset from every cell: cell zero's neighbours give it.
-    let centre = tilemap.tile_to_local(IVec3::ZERO);
+    let centre = tilemap.tile_to_local(Vector3Int::ZERO);
     let edges = layout.edges();
     let faces = edges
         .iter()
@@ -99,7 +106,7 @@ fn faces(tilemap: &Tilemap3D) -> Option<Vec<Face>> {
         .map(|((normal, offset), next)| Face {
             normal,
             offset,
-            toward: tilemap.tile_to_local(next) - centre,
+            toward: (tilemap.tile_to_local(next.to_script()) - centre).to_glam(),
         })
         .collect();
     Some(faces)
@@ -108,8 +115,8 @@ fn faces(tilemap: &Tilemap3D) -> Option<Vec<Face>> {
 /// The cells across the faces of `cell`, in face order.
 fn neighbors(tilemap: &Tilemap3D, cell: IVec3) -> [IVec3; FACES] {
     let mut around = [cell; FACES];
-    for (slot, next) in around.iter_mut().zip(tilemap.neighbors(cell)) {
-        *slot = next;
+    for (slot, next) in around.iter_mut().zip(tilemap.neighbors(cell.to_script())) {
+        *slot = next.to_glam();
     }
     around
 }
@@ -164,7 +171,7 @@ fn nearer(faces: &[Face], point: Vec3, index: usize, kept: usize) -> bool {
 /// A tilemap-local box holding every prism of the cell bounds.
 fn bounds_box(tilemap: &Tilemap3D) -> (Vec3, Vec3) {
     let bounds = tilemap.cell_bounds();
-    let (min, last) = (bounds.min(), bounds.max() - IVec3::ONE);
+    let (min, last) = (bounds.min(), bounds.max().to_glam() - IVec3::ONE);
     let size = tilemap.cell_size();
     // A line's centres shift by at most half a cell, so the extreme centres
     // lie on the first two and the last two lines of each axis.
@@ -180,14 +187,14 @@ fn bounds_box(tilemap: &Tilemap3D) -> (Vec3, Vec3) {
     let mut high = Vec3::NEG_INFINITY;
     for x in ends(min.x, last.x) {
         for z in ends(min.z, last.z) {
-            let centre = tilemap.tile_to_local(IVec3::new(x, min.y, z));
-            low = low.min(centre);
-            high = high.max(centre);
+            let centre = tilemap.tile_to_local(Vector3Int::new(x, min.y, z));
+            low = low.min(centre.to_glam());
+            high = high.max(centre.to_glam());
         }
     }
     let half = size * 0.5;
-    low -= half;
-    high += half;
+    low -= half.to_glam();
+    high += half.to_glam();
     low.y = min.y as f32 * size.y;
     high.y = (last.y as f32 + 1.0) * size.y;
     (low, high)

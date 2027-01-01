@@ -137,7 +137,7 @@ fn value_setters_write_the_uniform_block_through_the_registry() {
 
         assert_eq!(scalars.set_float(ctx, scale, 2.5), Ok(()));
         assert_eq!(scalars.set_int(ctx, count, -3), Ok(()));
-        assert_eq!(vector.set_vector(ctx, tint, Vec4::new(1.0, 0.5, 0.25, 0.0)), Ok(()));
+        assert_eq!(vector.set_vector(ctx, tint, Vector4::new(1.0, 0.5, 0.25, 0.0)), Ok(()));
 
         let registry = ctx.resource::<ComputeShaderRegistry>().unwrap();
         let data = &registry.get(scalars.handle).unwrap().uniform_data;
@@ -161,7 +161,7 @@ fn value_setters_report_what_the_registry_refuses() {
             Err(ComputeShaderError::NonFiniteValue { name: named("scale") })
         );
         assert!(matches!(
-            shader.set_vector(ctx, scale, Vec4::ONE),
+            shader.set_vector(ctx, scale, Vector4::ONE),
             Err(ComputeShaderError::InputTypeMismatch { name, .. }) if name == "scale"
         ));
         assert!(

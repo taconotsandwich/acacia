@@ -1,4 +1,4 @@
-use acacia_core::Noise;
+use acacia_core::{Noise, Vector2};
 use thiserror::Error;
 
 use super::*;
@@ -328,5 +328,5 @@ fn value_noise_2d(x: f32, y: f32, seed: u64) -> f32 {
     if !x.is_finite() || !y.is_finite() {
         return 0.0;
     }
-    Noise::value_2d(Vec2::new(x, y), (seed ^ (seed >> 32)) as u32)
+    Noise::value_2d(Vector2::new(x, y), (seed ^ (seed >> 32)) as u32)
 }

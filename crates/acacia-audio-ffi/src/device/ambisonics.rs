@@ -1,4 +1,5 @@
 use crate::ffi_types::{FfiAudioAmbisonicOptions, FfiAudioSpeakerLayout};
+use acacia_core::{Quaternion, Vector3};
 use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
@@ -48,7 +49,7 @@ pub unsafe extern "C" fn acacia_audio_ambisonic_encoding_matrix(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let matrix = acacia_audio_core::engine::ambisonic_format_from_id(format)
-            .and_then(|format| format.encoding_matrix(glam::Vec3::new(x, y, z)));
+            .and_then(|format| format.encoding_matrix(Vector3::new(x, y, z)));
         // SAFETY: the caller's contract covers `gains`.
         unsafe { write_matrix(matrix, gains, count) }
     })
@@ -95,7 +96,7 @@ pub unsafe extern "C" fn acacia_audio_ambisonic_rotation_matrix(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let matrix = acacia_audio_core::engine::ambisonic_format_from_id(format)
-            .and_then(|format| format.rotation_matrix(glam::Quat::from_xyzw(x, y, z, w)));
+            .and_then(|format| format.rotation_matrix(Quaternion::new(x, y, z, w)));
         // SAFETY: the caller's contract covers `gains`.
         unsafe { write_matrix(matrix, gains, count) }
     })
@@ -142,7 +143,7 @@ pub(crate) fn resolve(options: In<'_, FfiAudioAmbisonicOptions>) -> Result<Optio
     acacia_audio_spatial::engine::normalized_ambisonic_options(AudioAmbisonicOptions {
         format: acacia_audio_core::engine::ambisonic_format_from_id(value.format)?,
         space,
-        rotation: glam::Quat::from_xyzw(value.rotation_x, value.rotation_y, value.rotation_z, value.rotation_w),
+        rotation: Quaternion::new(value.rotation_x, value.rotation_y, value.rotation_z, value.rotation_w),
     })
     .map(Some)
 }

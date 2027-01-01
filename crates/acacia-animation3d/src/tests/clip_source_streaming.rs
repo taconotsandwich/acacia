@@ -1,13 +1,13 @@
+use acacia_core::engine::ToGlam;
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 
 use super::*;
 use crate::clip::streaming::ClipSegmentLoader;
 use crate::clip::{AnimationClip3DLoader, ClipTrackStorage};
 use crate::{BoneTransform, PoseBuffer, Skeleton3D};
-use acacia_core::{Asset, AssetState};
+use acacia_core::{Asset, AssetState, Matrix4x4, Quaternion, Vector3};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_loader::{AssetLoader, LoadContext, TomlCatalog};
-use glam::{Mat4, Quat, Vec3};
 
 #[path = "clip_source_residency.rs"]
 mod residency;
@@ -155,13 +155,17 @@ fn moving(owner: AssetId) -> crate::clip::streaming::SegmentedClip {
     use crate::clip::{BoneTrack, RootMotionTrack};
     let translations = Curve::new(
         vec![
-            CurveKey::new(0.0, Vec3::ZERO),
-            CurveKey::new(2.0, Vec3::new(2.0, 0.0, 0.0)),
+            CurveKey::new(0.0, Vector3::ZERO),
+            CurveKey::new(2.0, Vector3::new(2.0, 0.0, 0.0)),
         ],
         CurveInterpolation::Linear,
     )
     .unwrap();
-    let rotations = Curve::new(vec![CurveKey::new(0.0, Quat::IDENTITY)], CurveInterpolation::Linear).unwrap();
+    let rotations = Curve::new(
+        vec![CurveKey::new(0.0, Quaternion::IDENTITY)],
+        CurveInterpolation::Linear,
+    )
+    .unwrap();
     let mut clip = AnimationClip3D::new(AssetId::NIL, 2.0, 30.0);
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
@@ -243,7 +247,7 @@ fn one_bone() -> Skeleton3D {
         vec!["root".into()],
         vec![-1],
         vec![BoneTransform::IDENTITY],
-        vec![Mat4::IDENTITY],
+        vec![Matrix4x4::IDENTITY.to_glam()],
     )
 }
 
@@ -274,7 +278,7 @@ fn pending_segment_keeps_root_motion_and_range_and_holds_each_samplers_pose() {
     // Returns the delta and the sampled bone x of one sampler's frame.
     let sample = |context: &ClipSamplingContext, cursor_offset, previous, cursor| {
         let mut output = PoseBuffer::from_rest_pose(&skeleton);
-        output.transforms[0].translation = Vec3::splat(99.0);
+        output.transforms[0].translation = Vector3::splat(99.0).to_glam();
         let delta = context.sample(
             ClipSampler::Cursor(cursor_offset),
             AnimationClipSource::from(id),
@@ -368,7 +372,7 @@ fn deleted_or_absent_segment_fails_without_root_motion_or_held_pose() {
     let context = ClipSamplingContext::new(AssetId::NIL, context.into_scratch());
     // The deleted first segment, then the second, which no catalog lists.
     for (previous, cursor) in [(0.5, 0.75), (1.0, 1.25)] {
-        output.transforms[0].translation = Vec3::splat(99.0);
+        output.transforms[0].translation = Vector3::splat(99.0).to_glam();
         assert!(
             context
                 .sample(

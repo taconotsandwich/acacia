@@ -1,6 +1,7 @@
 //! The scene view shows 2D content in its 3D mode, and 3D content in its 2D
 //! mode.
 
+use acacia_core::{Quaternion, Vector3};
 use acacia_editor::viewport::ViewportSurfaceKind;
 
 use super::first_frame::{camera_and_sprite_world, publish_green_sprite};
@@ -77,9 +78,9 @@ pub fn spawn_unlit_cube(renderer: &mut ViewportRenderer, size: f32, color: acaci
     renderer.app.world.add_component(
         cube,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::ZERO)
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::splat(size))
+            .with_local_position(Vector3::ZERO)
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::splat(size))
             .to_world(),
     );
 }

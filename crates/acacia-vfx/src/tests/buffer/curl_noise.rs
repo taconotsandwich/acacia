@@ -1,7 +1,8 @@
 //! The curl noise behind the `Noise` modifier: a bounded, divergence-free
 //! flow field whose octaves double in frequency and halve in amplitude.
 
-use glam::{Vec2, Vec3};
+use acacia_core::engine::ToGlam;
+use acacia_core::{Vector2, Vector3};
 
 use crate::buffer::ParticleVec;
 
@@ -25,30 +26,32 @@ fn line<V: Copy>(origin: V, direction: V, at: impl Fn(V, V, f32) -> V) -> impl I
     (0..30_000).map(move |index| at(origin, direction, index as f32 * 1.0e-4))
 }
 
-fn line2() -> impl Iterator<Item = Vec2> {
-    line(Vec2::new(-0.37, 0.21), Vec2::new(0.83, 0.56), |o, d, t| o + d * t)
+fn line2() -> impl Iterator<Item = Vector2> {
+    line(Vector2::new(-0.37, 0.21), Vector2::new(0.83, 0.56), |o, d, t| o + d * t)
 }
 
-fn line3() -> impl Iterator<Item = Vec3> {
-    line(Vec3::new(0.13, -0.42, 0.29), Vec3::new(0.71, 0.53, 0.46), |o, d, t| {
-        o + d * t
-    })
+fn line3() -> impl Iterator<Item = Vector3> {
+    line(
+        Vector3::new(0.13, -0.42, 0.29),
+        Vector3::new(0.71, 0.53, 0.46),
+        |o, d, t| o + d * t,
+    )
 }
 
 #[test]
 fn one_octave_stays_within_the_noise_slope_across_lattice_cells() {
     for point in line2() {
-        let curl = Vec2::curl_noise(point, 1);
+        let curl = Vector2::curl_noise(point, 1);
         assert!(
-            curl.abs().max_element() <= MAX_SLOPE + TOLERANCE,
+            curl.abs().to_glam().max_element() <= MAX_SLOPE + TOLERANCE,
             "2D curl at {point:?} is {curl:?}"
         );
     }
     // Each 3D component is the difference of two such slopes.
     for point in line3() {
-        let curl = Vec3::curl_noise(point, 1);
+        let curl = Vector3::curl_noise(point, 1);
         assert!(
-            curl.abs().max_element() <= 2.0 * MAX_SLOPE + TOLERANCE,
+            curl.abs().to_glam().max_element() <= 2.0 * MAX_SLOPE + TOLERANCE,
             "3D curl at {point:?} is {curl:?}"
         );
     }
@@ -56,19 +59,22 @@ fn one_octave_stays_within_the_noise_slope_across_lattice_cells() {
 
 #[test]
 fn the_flow_is_divergence_free() {
-    let x2 = Vec2::new(STEP, 0.0);
-    let y2 = Vec2::new(0.0, STEP);
+    let x2 = Vector2::new(STEP, 0.0);
+    let y2 = Vector2::new(0.0, STEP);
     for point in line2().step_by(500) {
-        let divergence = (Vec2::curl_noise(point + x2, 3).x - Vec2::curl_noise(point - x2, 3).x
-            + Vec2::curl_noise(point + y2, 3).y
-            - Vec2::curl_noise(point - y2, 3).y)
+        let divergence = (Vector2::curl_noise(point + x2, 3).x - Vector2::curl_noise(point - x2, 3).x
+            + Vector2::curl_noise(point + y2, 3).y
+            - Vector2::curl_noise(point - y2, 3).y)
             / (2.0 * STEP);
         assert!(divergence.abs() < 0.05, "2D divergence at {point:?} is {divergence}");
     }
-    let axes = [Vec3::X * STEP, Vec3::Y * STEP, Vec3::Z * STEP];
+    let axes = [Vector3::UNIT_X * STEP, Vector3::UNIT_Y * STEP, Vector3::UNIT_Z * STEP];
     for point in line3().step_by(500) {
         let divergence = (0..3)
-            .map(|axis| Vec3::curl_noise(point + axes[axis], 3)[axis] - Vec3::curl_noise(point - axes[axis], 3)[axis])
+            .map(|axis| {
+                (Vector3::curl_noise(point + axes[axis], 3) - Vector3::curl_noise(point - axes[axis], 3)).to_array()
+                    [axis]
+            })
             .sum::<f32>()
             / (2.0 * STEP);
         assert!(divergence.abs() < 0.05, "3D divergence at {point:?} is {divergence}");
@@ -82,13 +88,13 @@ fn each_octave_doubles_the_frequency_and_halves_the_amplitude() {
         // and half the amplitude, normalized by the total amplitude 1.5. The
         // slope of the second octave doubles with its frequency, which the
         // halved amplitude cancels.
-        let expected = (Vec2::curl_noise(point, 1) + Vec2::curl_noise(point * 2.0, 1)) / 1.5;
-        let two = Vec2::curl_noise(point, 2);
+        let expected = (Vector2::curl_noise(point, 1) + Vector2::curl_noise(point * 2.0, 1)) / 1.5;
+        let two = Vector2::curl_noise(point, 2);
         assert!(
-            (two - expected).abs().max_element() < TOLERANCE,
+            (two - expected).abs().to_glam().max_element() < TOLERANCE,
             "at {point:?}: {two:?}, expected {expected:?}"
         );
         // Octaves are clamped to at least one.
-        assert_eq!(Vec2::curl_noise(point, 0), Vec2::curl_noise(point, 1));
+        assert_eq!(Vector2::curl_noise(point, 0), Vector2::curl_noise(point, 1));
     }
 }

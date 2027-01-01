@@ -33,6 +33,7 @@ mod world_space_read_your_writes_tests {
     //! which asserts same-frame overlaid reads equal the post-flush propagated
     //! globals bit-for-bit.
 
+    use acacia_core::engine::ToGlam;
     include!("world_support.rs");
     include!("world_basic.rs");
     include!("world_hierarchy.rs");

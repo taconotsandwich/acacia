@@ -2,7 +2,7 @@ use super::reflection_assets::{packed_probes, solid};
 use super::reflections::center;
 use crate::lighting::direct::scene::{Config, LitScene, configs, shader_library};
 use crate::lighting::fixture::reflection_sky as sky;
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, Vector3};
 use acacia_ecs::{RenderLayers, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{ReflectionProbe, ReflectionProbeMode, ReflectionProbeUpdate};
@@ -169,7 +169,7 @@ fn check_policies(gpu: &GpuDevice) {
                 .get_component::<WorldTransform3D>(entity)
                 .unwrap()
                 .position(),
-            Vec3::ZERO
+            Vector3::ZERO
         );
         repaint(&mut scene, card, Vec3::Y);
         unchanged(center(&mut scene), blue, "OnLoad keeps its complete image");

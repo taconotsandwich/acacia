@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use std::collections::BTreeMap;
 
 use acacia_animation_core::TagPayload;
@@ -164,7 +165,7 @@ armor_mesh
         panic!("expected weighted vertices");
     };
     assert_eq!(influences.vertex(0).unwrap()[0].joint, 1);
-    assert!((bind_positions[0] - Vec2::new(0.20, 0.04)).length() < 1e-5);
+    assert!((bind_positions[0].to_glam() - Vec2::new(0.20, 0.04)).length() < 1e-5);
     // `SkeletonRenderer` remaps `mesh.uvs` through `Sprite.rect` (`[0.5, 0.0, 0.9, 0.2]`),
     // so after remapping, local UV `(0, 0)` on rotated-90 `armor_mesh` must hit `(0.9, 0.0)`.
     let remapped_uv0 = Vec2::new(0.5 + mesh.uvs[0].x * 0.4, 0.0 + mesh.uvs[0].y * 0.2);
@@ -297,6 +298,7 @@ blade
             Vec2::new(10.0, 20.0),
             Vec2::new(-10.0, 20.0),
         ]
+        .to_script()
     );
     // Packed region bounds on 100x100 sheet: x=50, y=0, packed_w=40, packed_h=20 -> [0.5, 0.0, 0.9, 0.2].
     // After renderer `remap_uvs_into`, [BL, BR, TR, TL] must equal [(0.5,0.0), (0.5,0.2), (0.9,0.2), (0.9,0.0)].
@@ -387,6 +389,7 @@ flame02
             Vec2::new(10.0, 20.0),
             Vec2::new(-10.0, 20.0),
         ]
+        .to_script()
     );
 
     let mut mismatched = atlas;

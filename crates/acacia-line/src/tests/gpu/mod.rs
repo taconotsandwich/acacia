@@ -1,3 +1,4 @@
+use acacia_core::Vector3;
 use acacia_render::{CameraSourceKind, CurrentRenderCamera};
 use glam::Vec3;
 
@@ -20,7 +21,9 @@ fn view_uniform_uses_camera_view_projection_and_position() {
         acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 5.0), glam::Quat::IDENTITY, glam::Vec3::ONE);
 
     let uniform = LineViewUniform::from_camera(&camera, &transform);
-    let expected = (camera.projection_matrix() * camera.view_matrix(&transform)).to_cols_array_2d();
+    let expected = (camera.view_matrix(&transform) * camera.projection_matrix())
+        .to_glam()
+        .to_cols_array_2d();
 
     assert_eq!(uniform.view_projection, expected);
     assert_eq!(uniform.camera_position, [0.0, 0.0, 5.0, 1.0]);
@@ -229,7 +232,7 @@ fn sync_world_selects_memory_intent_skips_missing_or_empty_and_tracks_eviction()
 
     let line_entity = world.spawn();
     let mut line = LineRenderer::default();
-    line.set_positions(&[Vec3::ZERO, Vec3::X]);
+    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X]);
     line.rebuild_ribbon(None);
     world.add_component(line_entity, line);
 

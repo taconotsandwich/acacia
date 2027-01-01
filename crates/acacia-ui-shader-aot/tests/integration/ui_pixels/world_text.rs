@@ -1,5 +1,6 @@
 use super::{CanvasMode, SIZE, render_configured};
 use acacia_app::Plugin;
+use acacia_core::engine::ToScript;
 use acacia_ecs::{World, WorldTransform2D};
 use acacia_render::{
     CameraViewport, CameraViewportProviders, RenderCorePlugin, ScreenSize, TextRenderer, WorldTextDrawList,
@@ -174,7 +175,7 @@ fn pixel_mode_world_text_draws_binary_texels_and_snaps_across_fractional_transla
                 RenderCorePlugin.build(&mut app);
                 let entity = app.world.spawn();
                 let transform = WorldTransform2D::identity()
-                    .combined_with_local(&acacia_ecs::Transform2D::identity().with_local_position(offset));
+                    .combined_with_local(&acacia_ecs::Transform2D::identity().with_local_position(offset.to_script()));
                 app.world.add_component(entity, transform);
                 app.world.add_component(
                     entity,

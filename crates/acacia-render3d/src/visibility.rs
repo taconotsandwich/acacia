@@ -1,4 +1,5 @@
 use acacia_core::Aabb3D;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::Resource;
 use acacia_ecs::WorldTransform3D;
 use glam::Vec3;
@@ -66,7 +67,8 @@ impl Default for VisibilityBitset3D {
 
 /// Compute a world-space bounding sphere from an AABB and a WorldTransform3D.
 pub fn bounding_sphere(bounds: &Aabb3D, transform: &WorldTransform3D) -> (Vec3, f32) {
-    let center = transform.position() + transform.rotation() * (bounds.center() * transform.scale());
+    let center = transform.position().to_glam()
+        + transform.rotation().to_glam() * (bounds.center().to_glam() * transform.scale().to_glam());
     let max_scale = transform
         .scale()
         .x
@@ -90,7 +92,7 @@ pub fn render_bounding_sphere(
         Some(skinned) => skinned
             .local_bounds(bounds)
             .map(|bounds| bounding_sphere(&bounds, transform))
-            .unwrap_or((transform.position(), f32::INFINITY)),
+            .unwrap_or((transform.position().to_glam(), f32::INFINITY)),
     }
 }
 

@@ -1,3 +1,4 @@
+use acacia_core::Vector2;
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_sprite_2d;
 use acacia_editor_test_support::world_view::at;
@@ -204,7 +205,7 @@ fn framing_in_the_3d_view_fits_a_sprite() {
     crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     r.set_view_mode(ViewportViewMode::D3);
-    let cornered = sprite_064().with_pivot_mode(acacia_render2d::PivotMode::Override(Vec2::ZERO));
+    let cornered = sprite_064().with_pivot_mode(acacia_render2d::PivotMode::Override(Vector2::ZERO));
     spawn_sprite_node(&mut r, "sprite", Vec2::new(3.0, 4.0), cornered);
 
     assert!(r.frame_node("sprite"));

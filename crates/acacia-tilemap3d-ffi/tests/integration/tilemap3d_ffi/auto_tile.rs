@@ -1,4 +1,4 @@
-use acacia_core::{AssetId, Color};
+use acacia_core::{AssetId, Color, Vector3Int};
 use acacia_ffi_abi::Out;
 use acacia_loader::Handle;
 use acacia_scripting_core::StatusCode;
@@ -16,7 +16,6 @@ use acacia_tilemap3d_ffi::{
     acacia_tilemap3d_erase_auto_tile, acacia_tilemap3d_erase_auto_tiles, acacia_tilemap3d_get_auto_tile_seed,
     acacia_tilemap3d_set_auto_tile, acacia_tilemap3d_set_auto_tile_seed, acacia_tilemap3d_set_auto_tiles,
 };
-use glam::IVec3;
 
 use super::{live, reset_dispatch_state, set_tile, setup_world, spawn_tilemap, tile_at, tile_def};
 
@@ -131,9 +130,9 @@ fn ffi_auto_tile_immediate_vertical_and_rotation_matches_rust_api() {
         rust_map.set_tileset(tileset_handle);
 
         // Place plain prop at (3, 0, 0).
-        assert_eq!(set_tile(entity, IVec3::new(3, 0, 0), 5, 0), StatusCode::Ok);
+        assert_eq!(set_tile(entity, Vector3Int::new(3, 0, 0), 5, 0), StatusCode::Ok);
         rust_map
-            .set_tile(IVec3::new(3, 0, 0), TileCell3D::new(5, CellOrientation::IDENTITY))
+            .set_tile(Vector3Int::new(3, 0, 0), TileCell3D::new(5, CellOrientation::IDENTITY))
             .unwrap();
 
         // Paint floor at (0, 0, 0), then wall above at (0, 1, 0): Case 6 vertical peering!
@@ -143,7 +142,9 @@ fn ffi_auto_tile_immediate_vertical_and_rotation_matches_rust_api() {
             StatusCode::Ok
         );
         assert_eq!(err.get(), AutoTileFfiError::None as u8);
-        rust_map.set_auto_tile(IVec3::new(0, 0, 0), 0, 1, &tileset).unwrap();
+        rust_map
+            .set_auto_tile(Vector3Int::new(0, 0, 0), 0, 1, &tileset)
+            .unwrap();
 
         let mut err = Slot::new(0xFFu8);
         assert_eq!(
@@ -151,10 +152,12 @@ fn ffi_auto_tile_immediate_vertical_and_rotation_matches_rust_api() {
             StatusCode::Ok
         );
         assert_eq!(err.get(), AutoTileFfiError::None as u8);
-        rust_map.set_auto_tile(IVec3::new(0, 1, 0), 0, 0, &tileset).unwrap();
+        rust_map
+            .set_auto_tile(Vector3Int::new(0, 1, 0), 0, 0, &tileset)
+            .unwrap();
 
-        assert_eq!(tile_at(entity, IVec3::new(0, 0, 0)), (4, 0));
-        assert_eq!(tile_at(entity, IVec3::new(0, 1, 0)), (2, 0));
+        assert_eq!(tile_at(entity, Vector3Int::new(0, 0, 0)), (4, 0));
+        assert_eq!(tile_at(entity, Vector3Int::new(0, 1, 0)), (2, 0));
 
         // Batch paint two connected walls at (1, 0, 0) and (2, 0, 0) -> +X and -X (rotated 180).
         let batch = [1i32, 0, 0, 2, 0, 0];
@@ -163,10 +166,10 @@ fn ffi_auto_tile_immediate_vertical_and_rotation_matches_rust_api() {
         let status = unsafe { acacia_tilemap3d_set_auto_tiles(entity, batch.as_ptr(), 2, 0, 0, err.out()) };
         assert_eq!((status, err.get()), (StatusCode::Ok, AutoTileFfiError::None as u8));
         rust_map
-            .set_auto_tiles(&[IVec3::new(1, 0, 0), IVec3::new(2, 0, 0)], 0, 0, &tileset)
+            .set_auto_tiles(&[Vector3Int::new(1, 0, 0), Vector3Int::new(2, 0, 0)], 0, 0, &tileset)
             .unwrap();
-        assert_eq!(tile_at(entity, IVec3::new(1, 0, 0)), (1, 0));
-        assert_eq!(tile_at(entity, IVec3::new(2, 0, 0)), (1, 2));
+        assert_eq!(tile_at(entity, Vector3Int::new(1, 0, 0)), (1, 0));
+        assert_eq!(tile_at(entity, Vector3Int::new(2, 0, 0)), (1, 2));
 
         // Erase (0, 1, 0) + non-set prop (3, 0, 0): floor reverts to tile 3, prop stays tile 5.
         let erase = [0i32, 1, 0, 3, 0, 0];
@@ -175,18 +178,18 @@ fn ffi_auto_tile_immediate_vertical_and_rotation_matches_rust_api() {
         let status = unsafe { acacia_tilemap3d_erase_auto_tiles(entity, erase.as_ptr(), 2, 0, err.out()) };
         assert_eq!((status, err.get()), (StatusCode::Ok, AutoTileFfiError::None as u8));
         rust_map
-            .erase_auto_tiles(&[IVec3::new(0, 1, 0), IVec3::new(3, 0, 0)], 0, &tileset)
+            .erase_auto_tiles(&[Vector3Int::new(0, 1, 0), Vector3Int::new(3, 0, 0)], 0, &tileset)
             .unwrap();
 
-        assert_eq!(tile_at(entity, IVec3::new(0, 0, 0)), (3, 0));
-        assert_eq!(tile_at(entity, IVec3::new(0, 1, 0)), (-1, 0));
-        assert_eq!(tile_at(entity, IVec3::new(3, 0, 0)), (5, 0));
+        assert_eq!(tile_at(entity, Vector3Int::new(0, 0, 0)), (3, 0));
+        assert_eq!(tile_at(entity, Vector3Int::new(0, 1, 0)), (-1, 0));
+        assert_eq!(tile_at(entity, Vector3Int::new(3, 0, 0)), (5, 0));
 
         scope.with_mut(|w| {
             live(w, entity, |t| {
                 for x in 0..4 {
                     for y in 0..2 {
-                        let cell = IVec3::new(x, y, 0);
+                        let cell = Vector3Int::new(x, y, 0);
                         assert_eq!(t.get_tile(cell), rust_map.get_tile(cell));
                     }
                 }
@@ -201,7 +204,10 @@ fn ffi_auto_tile_error_codes_distinguish_set_terrain_no_tile_overflow_and_unload
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let (tileset, _) = tileset_3d_handle();
-        let entity = spawn_tilemap(tileset, &[(IVec3::ZERO, TileCell3D::new(5, CellOrientation::IDENTITY))]);
+        let entity = spawn_tilemap(
+            tileset,
+            &[(Vector3Int::ZERO, TileCell3D::new(5, CellOrientation::IDENTITY))],
+        );
 
         assert_eq!(
             acacia_tilemap3d_set_auto_tile(entity, 0, 0, 0, 0, 0, Out::null()),
@@ -237,7 +243,7 @@ fn ffi_auto_tile_error_codes_distinguish_set_terrain_no_tile_overflow_and_unload
         let status = unsafe { acacia_tilemap3d_set_auto_tiles(entity, overflowing.as_ptr(), 2, 0, 0, err.out()) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(err.get(), AutoTileFfiError::BoundsOverflow as u8);
-        assert_eq!(tile_at(entity, IVec3::new(1, 0, 0)), (-1, 0));
+        assert_eq!(tile_at(entity, Vector3Int::new(1, 0, 0)), (-1, 0));
 
         // Bad pointer keeps out_error = 0.
         let mut err = Slot::new(0xFFu8);
@@ -290,28 +296,32 @@ fn ffi_auto_tile_deferred_get_tile_sees_solved_cells_and_two_scripts_reconcile_o
             StatusCode::Ok
         );
         assert_eq!(err.get(), AutoTileFfiError::None as u8);
-        assert_eq!(tile_at(entity, IVec3::ZERO), (0, 0), "script 1 sees its pending wall");
-        scope.with_mut(|w| assert_eq!(live(w, entity, |t| t.get_tile(IVec3::ZERO)), TileCell3D::EMPTY));
+        assert_eq!(
+            tile_at(entity, Vector3Int::ZERO),
+            (0, 0),
+            "script 1 sees its pending wall"
+        );
+        scope.with_mut(|w| assert_eq!(live(w, entity, |t| t.get_tile(Vector3Int::ZERO)), TileCell3D::EMPTY));
         end_script_overlay();
 
         // Script 2 in the SAME tick paints neighboring (1, 0, 0).
         begin_script_overlay();
-        assert_eq!(tile_at(entity, IVec3::ZERO), (-1, 0));
+        assert_eq!(tile_at(entity, Vector3Int::ZERO), (-1, 0));
         let mut err = Slot::new(0xFFu8);
         assert_eq!(
             acacia_tilemap3d_set_auto_tile(entity, 1, 0, 0, 0, 0, err.out()),
             StatusCode::Ok
         );
         assert_eq!(err.get(), AutoTileFfiError::None as u8);
-        assert_eq!(tile_at(entity, IVec3::new(1, 0, 0)), (0, 0));
+        assert_eq!(tile_at(entity, Vector3Int::new(1, 0, 0)), (0, 0));
         end_script_overlay();
 
         // Flush: both cells reconcile into connected +X and -X endcaps!
         exit_deferred();
         scope.with_mut(flush_core_commands);
 
-        assert_eq!(tile_at(entity, IVec3::ZERO), (1, 0));
-        assert_eq!(tile_at(entity, IVec3::new(1, 0, 0)), (1, 2));
+        assert_eq!(tile_at(entity, Vector3Int::ZERO), (1, 0));
+        assert_eq!(tile_at(entity, Vector3Int::new(1, 0, 0)), (1, 2));
     })
     .expect("no world is bound");
     reset_dispatch_state();

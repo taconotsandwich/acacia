@@ -38,7 +38,7 @@ enum Writer {
 /// An Unlit material as a project holds it: the text the Inspector saves,
 /// baked and loaded.
 fn saved_unlit(color: Color) -> UnlitMaterial {
-    let Color { r, g, b, a } = color;
+    let [r, g, b, a] = [color.r(), color.g(), color.b(), color.a()];
     let value: acacia_binary::Value = toml::from_str(&format!("base_color = [{r:?}, {g:?}, {b:?}, {a:?}]")).unwrap();
     let bytes = acacia_binary::binary_value::encode(&value).unwrap();
     MaterialLoader
@@ -48,7 +48,7 @@ fn saved_unlit(color: Color) -> UnlitMaterial {
 
 /// Pass the words the C# `MaterialOverrides.SetColor` passes.
 fn set_from_csharp(app: &mut App, renderer: Entity, key: MaterialPropertyKey) {
-    let words = [TINT.r, TINT.g, TINT.b, TINT.a].map(f32::to_bits);
+    let words = [TINT.r(), TINT.g(), TINT.b(), TINT.a()].map(f32::to_bits);
     let status = enter_world(&mut app.world, |_| {
         // SAFETY: `words` is a live array of `words.len()` values.
         unsafe {

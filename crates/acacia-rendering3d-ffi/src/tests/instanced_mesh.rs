@@ -1,5 +1,5 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Matrix4x4, Vector3};
 use acacia_ecs::World;
 use acacia_ffi_abi::{In, Out};
 use acacia_render3d::engine::{MAX_INSTANCED_MESH_INSTANCES, MeshRefParts, mesh_ref_from_parts};
@@ -10,7 +10,6 @@ use acacia_scripting_core::{FfiBool, StatusCode};
 use acacia_scripting_ffi::ffi::component_probe::{
     acacia_component_exists, acacia_component_get_enabled, acacia_component_set_enabled,
 };
-use glam::{Mat4, Quat, Vec3};
 
 use crate::ffi_types::{FfiInstanceSpace, FfiInstancedMeshRenderer, FfiMeshRef, FfiShadowCastingMode};
 use crate::instanced_mesh::{
@@ -58,7 +57,7 @@ fn immediate_header_and_transforms_round_trip_and_validate() {
     let runtime_handle = world
         .resource_mut::<RuntimeMeshRegistry>()
         .create(&MeshData {
-            positions: &[Vec3::ZERO, Vec3::X, Vec3::Y],
+            positions: &[Vector3::ZERO, Vector3::UNIT_X, Vector3::UNIT_Y],
             indices: &[0, 1, 2],
             ..Default::default()
         })
@@ -167,16 +166,14 @@ fn immediate_header_and_transforms_round_trip_and_validate() {
         assert_eq!(acacia_instanced_mesh_renderer_last_error(), 255);
 
         // Transforms set/range/single/get/visible/clear.
-        let m0 = Mat4::from_scale_rotation_translation(
-            Vec3::new(1.0, 2.0, 3.0),
-            Quat::from_rotation_y(0.7),
-            Vec3::new(4.0, 5.0, 6.0),
-        );
-        let m1 = Mat4::from_translation(Vec3::new(-2.0, 8.0, 1.0));
-        let m2 = Mat4::from_translation(Vec3::new(9.0, 0.0, -3.0));
+        let m0 = Matrix4x4::create_scale(Vector3::new(1.0, 2.0, 3.0))
+            * Matrix4x4::create_rotation_y(0.7)
+            * Matrix4x4::create_translation(Vector3::new(4.0, 5.0, 6.0));
+        let m1 = Matrix4x4::create_translation(Vector3::new(-2.0, 8.0, 1.0));
+        let m2 = Matrix4x4::create_translation(Vector3::new(9.0, 0.0, -3.0));
         let mut raw = Vec::new();
         for m in [m0, m1, m2] {
-            raw.extend_from_slice(&m.to_cols_array());
+            raw.extend_from_slice(&m.to_array());
         }
         assert_eq!(
             // SAFETY: `raw` holds `3 * 16` contiguous finite floats.
@@ -201,7 +198,7 @@ fn immediate_header_and_transforms_round_trip_and_validate() {
             unsafe { acacia_instanced_mesh_renderer_get_transform(entity.into(), 0, read_back.as_mut_ptr()) },
             StatusCode::Ok
         );
-        assert_eq!(Mat4::from_cols_array(&read_back), m0);
+        assert_eq!(Matrix4x4::from_array(read_back), m0);
 
         // Out-of-bounds read -> IndexOutOfBounds (1).
         assert_eq!(
@@ -241,7 +238,7 @@ fn immediate_header_and_transforms_round_trip_and_validate() {
         assert_eq!(acacia_instanced_mesh_renderer_last_error(), 4);
 
         // NaN matrix -> NonFiniteTransform (0), leaves state unchanged.
-        let nan_raw = Mat4::from_translation(Vec3::new(f32::NAN, 0.0, 0.0)).to_cols_array();
+        let nan_raw = Matrix4x4::create_translation(Vector3::new(f32::NAN, 0.0, 0.0)).to_array();
         assert_eq!(
             // SAFETY: `nan_raw` holds 16 readable floats.
             unsafe { acacia_instanced_mesh_renderer_set_transform(entity.into(), 1, nan_raw.as_ptr()) },
@@ -250,8 +247,8 @@ fn immediate_header_and_transforms_round_trip_and_validate() {
         assert_eq!(acacia_instanced_mesh_renderer_last_error(), 0);
 
         // Valid single + range + visible + clear.
-        let m1_new = Mat4::from_translation(Vec3::new(10.0, 20.0, 30.0));
-        let m1_raw = m1_new.to_cols_array();
+        let m1_new = Matrix4x4::create_translation(Vector3::new(10.0, 20.0, 30.0));
+        let m1_raw = m1_new.to_array();
         assert_eq!(
             // SAFETY: `m1_raw` holds 16 readable floats.
             unsafe { acacia_instanced_mesh_renderer_set_transform(entity.into(), 1, m1_raw.as_ptr()) },
@@ -262,7 +259,7 @@ fn immediate_header_and_transforms_round_trip_and_validate() {
             unsafe { acacia_instanced_mesh_renderer_get_transform(entity.into(), 1, read_back.as_mut_ptr()) },
             StatusCode::Ok
         );
-        assert_eq!(Mat4::from_cols_array(&read_back), m1_new);
+        assert_eq!(Matrix4x4::from_array(read_back), m1_new);
 
         assert_eq!(
             acacia_instanced_mesh_renderer_set_visible_count(entity.into(), 2),
@@ -301,8 +298,8 @@ fn deferred_overlay_and_enablement_kind_97_flush_cleanly() {
     let mut initial = InstancedMeshRenderer::default()
         .with_material(MaterialId(mat_id))
         .unwrap();
-    let m0 = Mat4::from_translation(Vec3::new(1.0, 0.0, 0.0));
-    let m1 = Mat4::from_translation(Vec3::new(2.0, 0.0, 0.0));
+    let m0 = Matrix4x4::create_translation(Vector3::new(1.0, 0.0, 0.0));
+    let m1 = Matrix4x4::create_translation(Vector3::new(2.0, 0.0, 0.0));
     initial.set_transforms(&[m0, m1]).unwrap();
     world.add_component(entity, initial);
 
@@ -311,8 +308,8 @@ fn deferred_overlay_and_enablement_kind_97_flush_cleanly() {
         script_commands::begin_script_overlay();
 
         // Single-slot edit reads back through overlay without mutating live world yet.
-        let m1_updated = Mat4::from_translation(Vec3::new(42.0, 0.0, 0.0));
-        let m1_raw = m1_updated.to_cols_array();
+        let m1_updated = Matrix4x4::create_translation(Vector3::new(42.0, 0.0, 0.0));
+        let m1_raw = m1_updated.to_array();
         assert_eq!(
             // SAFETY: `m1_raw` holds 16 readable floats.
             unsafe { acacia_instanced_mesh_renderer_set_transform(entity.into(), 1, m1_raw.as_ptr()) },
@@ -324,13 +321,13 @@ fn deferred_overlay_and_enablement_kind_97_flush_cleanly() {
             unsafe { acacia_instanced_mesh_renderer_get_transform(entity.into(), 1, read_back.as_mut_ptr()) },
             StatusCode::Ok
         );
-        assert_eq!(Mat4::from_cols_array(&read_back), m1_updated);
+        assert_eq!(Matrix4x4::from_array(read_back), m1_updated);
         assert_eq!(
             // SAFETY: `read_back` has 16 writable float slots.
             unsafe { acacia_instanced_mesh_renderer_get_transform(entity.into(), 0, read_back.as_mut_ptr()) },
             StatusCode::Ok
         );
-        assert_eq!(Mat4::from_cols_array(&read_back), m0);
+        assert_eq!(Matrix4x4::from_array(read_back), m0);
 
         // Visible count updates through overlay; invalid visible count rejected against overlay count.
         assert_eq!(

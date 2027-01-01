@@ -1,6 +1,7 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use std::{hint::black_box, time::Duration};
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, SettingOverride, Vector2, Vector3};
 use acacia_ecs::{World, WorldTransform2D, WorldTransform3D};
 use acacia_loader::Handle;
 use glam::{Quat, Vec2, Vec3};
@@ -10,7 +11,6 @@ use super::zone_api::{
     ZoneShape3D, ZoneSnapshot2D, ZoneSnapshot3D,
     engine::{insert_zone_override, prepare_zones},
 };
-use acacia_core::SettingOverride;
 
 #[path = "types.rs"]
 mod types;
@@ -181,10 +181,10 @@ fn full_profile(world: &World, b: &BenchBindings, offset: f32, idx: usize) -> Zo
             planet_radius: SettingOverride::set(6371.0),
             thickness: SettingOverride::set(60.0),
             haze: SettingOverride::set(1.5 + offset),
-            rayleigh: SettingOverride::set(Vec3::new(0.1, 0.2, 0.4)),
-            mie: SettingOverride::set(Vec3::splat(0.05)),
-            ozone: SettingOverride::set(Vec3::new(0.02, 0.04, 0.01)),
-            ground_albedo: SettingOverride::set(Vec3::splat(0.3)),
+            rayleigh: SettingOverride::set(Vector3::new(0.1, 0.2, 0.4)),
+            mie: SettingOverride::set(Vector3::splat(0.05)),
+            ozone: SettingOverride::set(Vector3::new(0.02, 0.04, 0.01)),
+            ground_albedo: SettingOverride::set(Vector3::splat(0.3)),
         },
     )
     .unwrap();
@@ -223,7 +223,9 @@ pub fn crowded_world() -> World {
     for index in 0..ZONES {
         let shape = match index % 3 {
             0 => ZoneShape3D::Global,
-            1 => ZoneShape3D::Box { size: Vec3::splat(8.0) },
+            1 => ZoneShape3D::Box {
+                size: Vector3::splat(8.0),
+            },
             _ => ZoneShape3D::Sphere { radius: 2.0 },
         };
         let offset = index as f32 / ZONES as f32;
@@ -253,7 +255,9 @@ pub fn crowded_world_2d() -> World {
     for index in 0..ZONES {
         let shape = match index % 3 {
             0 => ZoneShape2D::Global,
-            1 => ZoneShape2D::Rect { size: Vec2::splat(8.0) },
+            1 => ZoneShape2D::Rect {
+                size: Vector2::splat(8.0),
+            },
             _ => ZoneShape2D::Circle { radius: 2.0 },
         };
         let offset = index as f32 / ZONES as f32;
@@ -281,7 +285,9 @@ pub fn crowded_multi_type_world_3d() -> (World, BenchBindings) {
     for index in 0..ZONES {
         let shape = match index % 3 {
             0 => ZoneShape3D::Global,
-            1 => ZoneShape3D::Box { size: Vec3::splat(8.0) },
+            1 => ZoneShape3D::Box {
+                size: Vector3::splat(8.0),
+            },
             _ => ZoneShape3D::Sphere { radius: 2.0 },
         };
         let offset = index as f32 / ZONES as f32;
@@ -316,7 +322,9 @@ pub fn crowded_multi_type_world_2d() -> (World, BenchBindings) {
     for index in 0..ZONES {
         let shape = match index % 3 {
             0 => ZoneShape2D::Global,
-            1 => ZoneShape2D::Rect { size: Vec2::splat(8.0) },
+            1 => ZoneShape2D::Rect {
+                size: Vector2::splat(8.0),
+            },
             _ => ZoneShape2D::Circle { radius: 2.0 },
         };
         let offset = index as f32 / ZONES as f32;
@@ -351,7 +359,7 @@ pub fn sparse_world_3d() -> (World, BenchBindings) {
         (ZoneShape3D::Global, Vec3::ZERO, 0.0, -10),
         (
             ZoneShape3D::Box {
-                size: Vec3::new(1.1, 1.5, 1.5),
+                size: Vector3::new(1.1, 1.5, 1.5),
             },
             Vec3::new(0.15, 0.5, 0.0),
             0.35,
@@ -377,7 +385,7 @@ pub fn sparse_world_3d() -> (World, BenchBindings) {
         ),
         (
             ZoneShape3D::ConvexHull {
-                points: hull_points.clone(),
+                points: hull_points.clone().to_script(),
             },
             Vec3::new(1.35, 0.5, 0.0),
             0.30,
@@ -404,7 +412,9 @@ pub fn sparse_world_3d() -> (World, BenchBindings) {
 
     for i in 0..(SPARSE_ZONES - 5) {
         let shape = match i % 5 {
-            0 => ZoneShape3D::Box { size: Vec3::splat(3.0) },
+            0 => ZoneShape3D::Box {
+                size: Vector3::splat(3.0),
+            },
             1 => ZoneShape3D::Sphere { radius: 1.5 },
             2 => ZoneShape3D::Capsule {
                 radius: 0.8,
@@ -415,7 +425,7 @@ pub fn sparse_world_3d() -> (World, BenchBindings) {
                 half_height: 1.2,
             },
             _ => ZoneShape3D::ConvexHull {
-                points: hull_points.clone(),
+                points: hull_points.clone().to_script(),
             },
         };
         let gx = (i % 16) as f32;
@@ -458,7 +468,7 @@ pub fn sparse_world_2d() -> (World, BenchBindings) {
         (ZoneShape2D::Global, Vec2::ZERO, 0.0, -10),
         (
             ZoneShape2D::Rect {
-                size: Vec2::new(1.1, 1.5),
+                size: Vector2::new(1.1, 1.5),
             },
             Vec2::new(0.15, 0.5),
             0.35,
@@ -475,7 +485,7 @@ pub fn sparse_world_2d() -> (World, BenchBindings) {
         ),
         (
             ZoneShape2D::Polygon {
-                points: poly_points.clone(),
+                points: poly_points.clone().to_script(),
             },
             Vec2::new(0.90, 0.5),
             0.30,
@@ -503,14 +513,16 @@ pub fn sparse_world_2d() -> (World, BenchBindings) {
 
     for i in 0..(SPARSE_ZONES - 5) {
         let shape = match i % 4 {
-            0 => ZoneShape2D::Rect { size: Vec2::splat(3.0) },
+            0 => ZoneShape2D::Rect {
+                size: Vector2::splat(3.0),
+            },
             1 => ZoneShape2D::Circle { radius: 1.5 },
             2 => ZoneShape2D::Capsule {
                 radius: 0.8,
                 half_height: 1.0,
             },
             _ => ZoneShape2D::Polygon {
-                points: poly_points.clone(),
+                points: poly_points.clone().to_script(),
             },
         };
         let gx = (i % 64) as f32;
@@ -558,7 +570,7 @@ pub fn complex_shapes_world_3d() -> (World, BenchBindings) {
                 half_height: 0.8,
             },
             _ => ZoneShape3D::ConvexHull {
-                points: hull_points.clone(),
+                points: hull_points.clone().to_script(),
             },
         };
         let offset = index as f32 / ZONES as f32;
@@ -599,7 +611,7 @@ pub fn complex_shapes_world_2d() -> (World, BenchBindings) {
                 half_height: 0.8,
             },
             _ => ZoneShape2D::Polygon {
-                points: poly_points.clone(),
+                points: poly_points.clone().to_script(),
             },
         };
         let offset = index as f32 / ZONES as f32;
@@ -726,9 +738,9 @@ impl DirtyZoneRig3D {
         self.sign = -self.sign;
         let mut global = self.world.get_component_mut::<WorldTransform3D>(e).unwrap();
         *global = acacia_ecs::engine::world_transform_3d(
-            global.position() + Vec3::X * (0.05 * self.sign),
-            global.rotation(),
-            global.scale(),
+            global.position().to_glam() + Vec3::X * (0.05 * self.sign),
+            global.rotation().to_glam(),
+            global.scale().to_glam(),
         );
     }
 }
@@ -768,9 +780,9 @@ impl DirtyZoneRig2D {
         self.sign = -self.sign;
         let mut global = self.world.get_component_mut::<WorldTransform2D>(e).unwrap();
         *global = acacia_ecs::engine::world_transform_2d(
-            global.position() + Vec2::X * (0.05 * self.sign),
+            global.position().to_glam() + Vec2::X * (0.05 * self.sign),
             global.rotation(),
-            global.scale(),
+            global.scale().to_glam(),
         );
     }
 }

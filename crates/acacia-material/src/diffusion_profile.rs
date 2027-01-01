@@ -2,10 +2,10 @@
 //! subsurface material, authored once and shared by every material that
 //! scatters the same way.
 
-use acacia_core::{Asset, Resource};
+use acacia_core::engine::ToGlam;
+use acacia_core::{Asset, Resource, Vector2, Vector3};
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use glam::{Vec2, Vec3};
 use serde::Deserialize;
 
 use crate::loader::decode_material_definition;
@@ -28,18 +28,18 @@ pub use table::{DIFFUSION_PROFILE_ENERGY, DIFFUSION_PROFILE_SLOTS, DiffusionProf
 pub struct DiffusionProfile {
     /// How far each of red, green and blue scatters, as a fraction of
     /// [`scatter_distance`](Self::scatter_distance), each in `[0, 1]`.
-    pub(crate) scatter_color: Vec3,
+    pub(crate) scatter_color: Vector3,
     /// The profile's scattering distance `d` for a channel whose
     /// [`scatter_color`](Self::scatter_color) is 1, m. Greater than zero.
     pub(crate) scatter_distance: f32,
     /// The colour light takes on passing through a thin part of the
     /// material, each channel in `[0, 1]`.
-    pub(crate) transmission_tint: Vec3,
+    pub(crate) transmission_tint: Vector3,
     /// Index of refraction of the material under the surface, in `[1, 2]`.
     pub(crate) ior: f32,
     /// The thinnest and the thickest the material is, m, which a thickness
     /// map's 0 and 1 stand for: `0 <= min <= max`.
-    pub(crate) thickness_range: Vec2,
+    pub(crate) thickness_range: Vector2,
 }
 
 impl Resource for DiffusionProfile {}
@@ -51,11 +51,11 @@ impl Asset for DiffusionProfile {
 impl Default for DiffusionProfile {
     fn default() -> Self {
         Self {
-            scatter_color: Vec3::ONE,
+            scatter_color: Vector3::ONE,
             scatter_distance: 0.001,
-            transmission_tint: Vec3::ONE,
+            transmission_tint: Vector3::ONE,
             ior: 1.4,
-            thickness_range: Vec2::new(0.0, 0.005),
+            thickness_range: Vector2::new(0.0, 0.005),
         }
     }
 }
@@ -71,7 +71,7 @@ pub struct InvalidDiffusionProfile {
 }
 
 impl DiffusionProfile {
-    pub fn scatter_color(&self) -> Vec3 {
+    pub fn scatter_color(&self) -> Vector3 {
         self.scatter_color
     }
 
@@ -79,7 +79,7 @@ impl DiffusionProfile {
         self.scatter_distance
     }
 
-    pub fn transmission_tint(&self) -> Vec3 {
+    pub fn transmission_tint(&self) -> Vector3 {
         self.transmission_tint
     }
 
@@ -87,14 +87,16 @@ impl DiffusionProfile {
         self.ior
     }
 
-    pub fn thickness_range(&self) -> Vec2 {
+    pub fn thickness_range(&self) -> Vector2 {
         self.thickness_range
     }
 
     /// Check every field against what a profile accepts.
     pub(crate) fn validate(&self) -> Result<(), InvalidDiffusionProfile> {
         let fail = |field, requirement| Err(InvalidDiffusionProfile { field, requirement });
-        let unit = |color: Vec3| color.is_finite() && color.min_element() >= 0.0 && color.max_element() <= 1.0;
+        let unit = |color: Vector3| {
+            color.is_finite() && color.to_glam().min_element() >= 0.0 && color.to_glam().max_element() <= 1.0
+        };
         if !unit(self.scatter_color) {
             return fail("scatter_color", "finite, each channel between 0 and 1");
         }
@@ -115,7 +117,7 @@ impl DiffusionProfile {
     }
 
     /// The scattering distance `d` of red, green and blue, m.
-    pub(crate) fn channel_distances(&self) -> Vec3 {
+    pub(crate) fn channel_distances(&self) -> Vector3 {
         self.scatter_color * self.scatter_distance
     }
 }
@@ -173,11 +175,11 @@ impl AssetLoader for DiffusionProfileLoader {
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<DiffusionProfile, AssetError> {
         let def: DiffusionProfileDef = decode_material_definition(bytes)?;
         let profile = DiffusionProfile {
-            scatter_color: Vec3::from_array(def.scatter_color),
+            scatter_color: Vector3::from_array(def.scatter_color),
             scatter_distance: def.scatter_distance,
-            transmission_tint: Vec3::from_array(def.transmission_tint),
+            transmission_tint: Vector3::from_array(def.transmission_tint),
             ior: def.ior,
-            thickness_range: Vec2::from_array(def.thickness_range),
+            thickness_range: Vector2::from_array(def.thickness_range),
         };
         profile
             .validate()

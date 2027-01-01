@@ -3,6 +3,8 @@
 //! contour -> mesh -> detail pipeline through [`NavMeshBuilder3D::bake`], and
 //! validates the resulting [`NavMesh3D`] against expectations.
 
+use acacia_core::engine::ToScript;
+use acacia_core::{Quaternion, Vector3};
 use std::sync::Arc;
 
 use acacia_navigation::agent_type::AgentType;
@@ -11,7 +13,7 @@ use acacia_navigation3d::ObstacleShape3D;
 use acacia_navigation3d::bake::{BakeError3D, BakeObstacle, BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D};
 use acacia_navigation3d::query::NavMeshQuery3D;
 use acacia_navigation3d::serialize::{read_nav_mesh, write_nav_mesh};
-use glam::{Quat, Vec3};
+use glam::Vec3;
 
 /// Build a square XZ quad of `size` meters at world Y=0. Triangles wind so
 /// the cross product yields +Y (upward-facing) in glam's right-handed
@@ -23,7 +25,7 @@ fn quad_surface(corner: Vec3, size: f32) -> BakeSurface {
     let v2 = Vec3::new(corner.x + size, corner.y, corner.z + size);
     let v3 = Vec3::new(corner.x, corner.y, corner.z + size);
     BakeSurface {
-        vertices: vec![v0, v1, v2, v3],
+        vertices: vec![v0.to_script(), v1.to_script(), v2.to_script(), v3.to_script()],
         indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,
     }
@@ -105,9 +107,9 @@ fn bake_with_box_obstacle_carves_nav_mesh() {
     // 2x2 m box obstacle centered at (5, 0.5, 5) - the middle of the quad.
     builder.add_obstacle(BakeObstacle {
         shape: ObstacleShape3D::Box {
-            half_extents: Vec3::new(1.0, 1.0, 1.0),
+            half_extents: Vector3::new(1.0, 1.0, 1.0),
         },
-        transform: (Vec3::new(5.0, 0.5, 5.0), Quat::IDENTITY),
+        transform: (Vector3::new(5.0, 0.5, 5.0), Quaternion::IDENTITY),
     });
     let agent = AgentType::default();
     let settings = small_grid_settings();

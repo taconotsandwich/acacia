@@ -4,25 +4,24 @@
 //! write or push from a script that declared `Rigidbody3D` for reading, or a
 //! call from one that left it out, faults the frame.
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Quaternion, Vector3};
 use acacia_ecs::transform3d::Transform3D;
 use acacia_script_host::test_harness::ScriptHarness;
 use acacia_script_rs::script::{ScriptCtx, Update, script};
-use glam::{Quat, Vec3};
 
 use super::{add_physics, built_body};
 use crate::resources::{ForceBuffer3D, ForceEntry3D};
 use crate::script::{Rigidbody3D, RigidbodyError};
 use crate::test_support::Body;
 
-const POINT: Vec3 = Vec3::new(1.0, 2.0, 3.0);
+const POINT: Vector3 = Vector3::new(1.0, 2.0, 3.0);
 
-fn turn() -> Quat {
-    Quat::from_rotation_y(0.5)
+fn turn() -> Quaternion {
+    Quaternion::create_from_axis_angle(Vector3::UNIT_Y, 0.5)
 }
 
 /// The linear and angular velocity, mass, center of mass and sleep of a body.
-type BodyRead = (Vec3, Vec3, f32, Vec3, bool);
+type BodyRead = (Vector3, Vector3, f32, Vector3, bool);
 
 /// Reads its node's body, declaring `Rigidbody3D` for reading.
 #[script(access(call_read(Rigidbody3D)))]
@@ -67,9 +66,9 @@ fn write_body(cx: &mut ScriptCtx<'_>) -> Result<bool, RigidbodyError> {
     Rigidbody3D::sleep(cx, node)?;
     let slept = Rigidbody3D::is_sleeping(cx, node)?;
     Rigidbody3D::wake_up(cx, node)?;
-    Rigidbody3D::set_linear_velocity(cx, node, Vec3::X)?;
-    Rigidbody3D::set_angular_velocity(cx, node, Vec3::Y)?;
-    Rigidbody3D::move_position(cx, node, Vec3::Z)?;
+    Rigidbody3D::set_linear_velocity(cx, node, Vector3::UNIT_X)?;
+    Rigidbody3D::set_angular_velocity(cx, node, Vector3::UNIT_Y)?;
+    Rigidbody3D::move_position(cx, node, Vector3::UNIT_Z)?;
     Rigidbody3D::move_rotation(cx, node, turn())?;
     Ok(slept)
 }
@@ -90,12 +89,12 @@ impl Update for ForcePusher {
 
 fn push(cx: &mut ScriptCtx<'_>) -> Result<(), RigidbodyError> {
     let node = cx.entity();
-    Rigidbody3D::add_force(cx, node, Vec3::X)?;
-    Rigidbody3D::add_impulse(cx, node, Vec3::Y)?;
-    Rigidbody3D::add_torque(cx, node, Vec3::Z)?;
-    Rigidbody3D::add_torque_impulse(cx, node, -Vec3::X)?;
-    Rigidbody3D::add_force_at_position(cx, node, -Vec3::Y, POINT)?;
-    Rigidbody3D::add_impulse_at_position(cx, node, -Vec3::Z, POINT)
+    Rigidbody3D::add_force(cx, node, Vector3::UNIT_X)?;
+    Rigidbody3D::add_impulse(cx, node, Vector3::UNIT_Y)?;
+    Rigidbody3D::add_torque(cx, node, Vector3::UNIT_Z)?;
+    Rigidbody3D::add_torque_impulse(cx, node, -Vector3::UNIT_X)?;
+    Rigidbody3D::add_force_at_position(cx, node, -Vector3::UNIT_Y, POINT)?;
+    Rigidbody3D::add_impulse_at_position(cx, node, -Vector3::UNIT_Z, POINT)
 }
 
 /// Sets its node's velocity, declaring `Rigidbody3D` for reading alone.
@@ -108,7 +107,7 @@ struct ReadOnlyBodyWriter {
 impl Update for ReadOnlyBodyWriter {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let node = cx.entity();
-        self.written = Some(Rigidbody3D::set_linear_velocity(cx, node, Vec3::X));
+        self.written = Some(Rigidbody3D::set_linear_velocity(cx, node, Vector3::UNIT_X));
     }
 }
 
@@ -122,7 +121,7 @@ struct ReadOnlyForcePusher {
 impl Update for ReadOnlyForcePusher {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let node = cx.entity();
-        self.pushed = Some(Rigidbody3D::add_force(cx, node, Vec3::X));
+        self.pushed = Some(Rigidbody3D::add_force(cx, node, Vector3::UNIT_X));
     }
 }
 
@@ -130,7 +129,7 @@ impl Update for ReadOnlyForcePusher {
 #[script(access(read(Transform3D)))]
 #[derive(Clone, Default)]
 struct UndeclaredBodyReader {
-    read: Option<Result<Vec3, RigidbodyError>>,
+    read: Option<Result<Vector3, RigidbodyError>>,
 }
 
 impl Update for UndeclaredBodyReader {
@@ -159,15 +158,15 @@ fn a_script_declaring_the_rigidbody_for_reading_reads_a_body_before_it_is_built(
     harness.add_component(node, Transform3D::identity().with_local_position(POINT));
     add_physics(&mut harness, &[]);
     harness.ctx(node, |ctx| {
-        Rigidbody3D::set_linear_velocity(ctx, node, Vec3::X).unwrap();
-        Rigidbody3D::set_angular_velocity(ctx, node, Vec3::Y).unwrap();
+        Rigidbody3D::set_linear_velocity(ctx, node, Vector3::UNIT_X).unwrap();
+        Rigidbody3D::set_angular_velocity(ctx, node, Vector3::UNIT_Y).unwrap();
     });
     harness.attach(node, BodyReader::default());
 
     harness.update();
 
     let read = harness.script::<BodyReader, _>(node, |reader, _| reader.read);
-    assert_eq!(read, Some(Ok((Vec3::X, Vec3::Y, 3.0, POINT, false))));
+    assert_eq!(read, Some(Ok((Vector3::UNIT_X, Vector3::UNIT_Y, 3.0, POINT, false))));
 }
 
 #[test]
@@ -182,9 +181,9 @@ fn a_script_declaring_the_rigidbody_writable_writes_the_built_body() {
     assert_eq!(
         built_body(&mut harness, node),
         Body {
-            linear_velocity: Vec3::X,
-            angular_velocity: Vec3::Y,
-            target_position: Some(Vec3::Z),
+            linear_velocity: Vector3::UNIT_X,
+            angular_velocity: Vector3::UNIT_Y,
+            target_position: Some(Vector3::UNIT_Z),
             target_rotation: Some(turn()),
             ..Body::default()
         }
@@ -208,28 +207,28 @@ fn a_script_declaring_the_rigidbody_writable_queues_every_push() {
         Some(vec![
             ForceEntry3D::Force {
                 entity: node,
-                force: Vec3::X
+                force: Vector3::UNIT_X
             },
             ForceEntry3D::Impulse {
                 entity: node,
-                impulse: Vec3::Y
+                impulse: Vector3::UNIT_Y
             },
             ForceEntry3D::Torque {
                 entity: node,
-                torque: Vec3::Z
+                torque: Vector3::UNIT_Z
             },
             ForceEntry3D::TorqueImpulse {
                 entity: node,
-                impulse: -Vec3::X
+                impulse: -Vector3::UNIT_X
             },
             ForceEntry3D::ForceAtPoint {
                 entity: node,
-                force: -Vec3::Y,
+                force: -Vector3::UNIT_Y,
                 point: POINT
             },
             ForceEntry3D::ImpulseAtPoint {
                 entity: node,
-                impulse: -Vec3::Z,
+                impulse: -Vector3::UNIT_Z,
                 point: POINT
             },
         ])

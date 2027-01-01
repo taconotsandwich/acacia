@@ -1,5 +1,6 @@
 //! The diffusion profiles in use, each in a slot of its own.
 
+use acacia_core::engine::ToGlam;
 use acacia_core::{AssetId, Resource};
 
 use super::{DiffusionProfile, burley_radius};
@@ -30,10 +31,10 @@ pub struct GpuDiffusionProfile {
 impl From<&DiffusionProfile> for GpuDiffusionProfile {
     fn from(profile: &DiffusionProfile) -> Self {
         let distances = profile.channel_distances();
-        let radius = burley_radius(DIFFUSION_PROFILE_ENERGY, distances.max_element());
+        let radius = burley_radius(DIFFUSION_PROFILE_ENERGY, distances.to_glam().max_element());
         Self {
-            scatter: distances.extend(radius).to_array(),
-            transmission: profile.transmission_tint.extend(profile.ior).to_array(),
+            scatter: distances.to_glam().extend(radius).to_array(),
+            transmission: profile.transmission_tint.to_glam().extend(profile.ior).to_array(),
             thickness: [profile.thickness_range.x, profile.thickness_range.y, 0.0, 0.0],
         }
     }

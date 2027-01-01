@@ -4,6 +4,8 @@
 //! its journey without ever entering the obstacle's footprint.
 
 use acacia_app::{App, Time};
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 use acacia_ecs::{FixedTimestep, Transform3D};
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
@@ -79,7 +81,7 @@ fn make_test_app() -> App {
 
 fn spawn_agent(app: &mut App, pos: Vec3, agent: NavMeshAgent3D) -> acacia_core::Entity {
     let entity = app.world.spawn();
-    let local = Transform3D::identity().with_local_position(pos);
+    let local = Transform3D::identity().with_local_position(pos.to_script());
     let global = acacia_ecs::engine::world_transform_3d(pos, Quat::IDENTITY, Vec3::ONE);
     app.world.insert(entity, local);
     app.world.insert(entity, global);
@@ -89,11 +91,11 @@ fn spawn_agent(app: &mut App, pos: Vec3, agent: NavMeshAgent3D) -> acacia_core::
 
 fn spawn_obstacle(app: &mut App, pos: Vec3) -> acacia_core::Entity {
     let entity = app.world.spawn();
-    let local = Transform3D::identity().with_local_position(pos);
+    let local = Transform3D::identity().with_local_position(pos.to_script());
     let global = acacia_ecs::engine::world_transform_3d(pos, Quat::IDENTITY, Vec3::ONE);
     let obstacle = NavMeshObstacle3D::default()
         .with_shape(ObstacleShape3D::Box {
-            half_extents: Vec3::new(1.0, 1.0, 1.0),
+            half_extents: Vector3::new(1.0, 1.0, 1.0),
         })
         .with_carve(true)
         .with_carve_move_threshold(0.1);
@@ -124,7 +126,7 @@ fn agent_navigates_around_dynamically_placed_obstacle() {
     agent.set_acceleration(100.0);
     agent.set_stopping_distance(0.5);
     agent.set_avoidance_enabled(false);
-    agent.set_destination(Vec3::new(9.0, 0.0, 9.0));
+    agent.set_destination(Vector3::new(9.0, 0.0, 9.0));
     let agent_entity = spawn_agent(&mut app, Vec3::new(1.0, 0.0, 1.0), agent);
 
     // First 60 ticks: agent walks along the unobstructed mesh. Track the
@@ -153,7 +155,7 @@ fn agent_navigates_around_dynamically_placed_obstacle() {
     {
         let mut nav_agent = app.world.get_component_mut::<NavMeshAgent3D>(agent_entity).unwrap();
         nav_agent.reset_path();
-        nav_agent.set_destination(Vec3::new(9.0, 0.0, 9.0));
+        nav_agent.set_destination(Vector3::new(9.0, 0.0, 9.0));
     }
 
     // Now drive the agent for several seconds and track the closest

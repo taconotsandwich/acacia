@@ -1,10 +1,11 @@
 //! The sky-view table each view that draws a sky builds in its graph, from
 //! its camera and the scene's atmosphere lights, against the CPU model.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::sync::Arc;
 
 use acacia_app::App;
-use acacia_core::{Color, Entity};
+use acacia_core::{Color, Entity, Vector3};
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::{GpuDevice, TexturePool};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
@@ -54,7 +55,7 @@ pub(super) fn spawn_light(app: &mut App, light: DirectionalLight3D, towards: Vec
     app.world.insert(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, -towards))
+            .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, -towards).to_script())
             .to_world(),
     );
     entity
@@ -71,7 +72,10 @@ pub(super) fn sun(atmosphere_light: AtmosphereLight, color: Vec3, intensity: f32
 
 /// The linear light of a light's `color`.
 pub(super) fn linear(color: Vec3) -> Vec3 {
-    Color::new(color.x, color.y, color.z, 1.0).to_linear().truncate()
+    Color::new(color.x, color.y, color.z, 1.0)
+        .to_linear()
+        .to_glam()
+        .truncate()
 }
 
 /// Render `camera`'s output at `pre_exposure`, as the renderer does for a
@@ -186,7 +190,7 @@ pub(super) fn check_sky_view(gpu: &GpuDevice) {
     app.world.insert(
         camera,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(30.0, 100.0, -70.0))
+            .with_local_position(Vector3::new(30.0, 100.0, -70.0))
             .to_world(),
     );
     set_output(&mut app, Some(camera), 1.0e-4);
@@ -240,7 +244,7 @@ pub(super) fn check_sky_view(gpu: &GpuDevice) {
     app.world.insert(
         high,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(0.0, 20_000.0, 0.0))
+            .with_local_position(Vector3::new(0.0, 20_000.0, 0.0))
             .to_world(),
     );
     set_output(&mut app, Some(high), 0.02);
@@ -251,9 +255,9 @@ pub(super) fn check_sky_view(gpu: &GpuDevice) {
         .get_component_mut::<WorldTransform3D>(primary)
         .expect("the sun's transform");
     *sun_wt = acacia_ecs::engine::world_transform_3d(
-        sun_wt.position(),
+        sun_wt.position().to_glam(),
         Quat::from_rotation_arc(Vec3::Z, -sun_towards),
-        sun_wt.scale(),
+        sun_wt.scale().to_glam(),
     );
     let moon_color = Vec3::new(0.8, 0.85, 1.0);
     let moon_towards = towards(60.0, 200.0);
@@ -280,8 +284,7 @@ pub(super) fn check_sky_view(gpu: &GpuDevice) {
 
 pub(super) fn check_zoned_views(gpu: &GpuDevice) {
     use crate::atmosphere_zone::AtmosphereOverride;
-    use acacia_core::AssetId;
-    use acacia_core::SettingOverride;
+    use acacia_core::{AssetId, SettingOverride};
     use acacia_loader::Handle;
     use acacia_render::CurrentRenderZones;
     use acacia_zone::engine::{insert_zone_override, prepare_zones, query_zones_3d};
@@ -294,7 +297,7 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
         app.world.insert(
             camera,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(Vec3::new(1000.0, 100.0, 0.0))
+                .with_local_position(Vector3::new(1000.0, 100.0, 0.0))
                 .to_world(),
         );
         set_output(&mut app, Some(camera), 1e-4);
@@ -338,7 +341,7 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
         zone,
         Zone3D::default()
             .with_shape(ZoneShape3D::Box {
-                size: Vec3::splat(10.0),
+                size: Vector3::splat(10.0),
             })
             .with_layers(1)
             .with_profile(profile),
@@ -346,7 +349,7 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
     app.world.insert(
         zone,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(1000.0, 100.0, 0.0))
+            .with_local_position(Vector3::new(1000.0, 100.0, 0.0))
             .to_world(),
     );
     let initial_capture = app
@@ -377,7 +380,8 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
         );
     }
     let mut zone_wt = app.world.get_component_mut::<WorldTransform3D>(zone).unwrap();
-    *zone_wt = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, zone_wt.rotation(), zone_wt.scale());
+    *zone_wt =
+        acacia_ecs::engine::world_transform_3d(Vec3::ZERO, zone_wt.rotation().to_glam(), zone_wt.scale().to_glam());
     render(&mut app, gpu);
     assert_eq!(
         app.world

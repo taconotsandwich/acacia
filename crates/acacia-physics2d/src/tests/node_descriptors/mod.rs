@@ -1,9 +1,8 @@
 mod joint;
 
 use super::*;
-use acacia_core::CombineMode;
+use acacia_core::{CombineMode, Vector2};
 use acacia_ecs::World;
-use glam::Vec2;
 
 use crate::components::ColliderShape2D;
 
@@ -47,7 +46,7 @@ mask = 5
         .get_component::<Collider2D>(entity)
         .expect("Collider2D must be inserted");
     assert_eq!(collider.shape(), &ColliderShape2D::Circle { radius: 1.5 });
-    assert_eq!(collider.offset(), Vec2::new(0.25, -0.5));
+    assert_eq!(collider.offset(), Vector2::new(0.25, -0.5));
     assert!((collider.friction() - 0.75).abs() < f32::EPSILON);
     assert!((collider.restitution() - 0.4).abs() < f32::EPSILON);
     assert_eq!(collider.friction_combine(), CombineMode::Maximum);

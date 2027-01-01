@@ -6,6 +6,7 @@
 
 #[cfg(not(feature = "std"))]
 use crate::test_prelude::*;
+use acacia_core::{Quaternion, Vector2, Vector3};
 use alloc::{format, vec};
 
 use super::*;
@@ -33,8 +34,8 @@ fn field_value_impls_delegate_to_strict_readers() {
         Some("hi".to_owned())
     );
     assert_eq!(
-        <Vec3 as FieldValue>::read_authored(&f, "v").unwrap(),
-        Some(Vec3::new(1.0, 2.0, 3.0))
+        <Vector3 as FieldValue>::read_authored(&f, "v").unwrap(),
+        Some(Vector3::new(1.0, 2.0, 3.0))
     );
     // Absent -> None (keep default); wrong-typed -> Err.
     assert_eq!(<f32 as FieldValue>::read_authored(&f, "absent").unwrap(), None);
@@ -149,8 +150,8 @@ fn field_kinds_match_their_types() {
     assert_eq!(<f32 as FieldValue>::KIND, FieldKind::F32);
     assert_eq!(<char as FieldValue>::KIND, FieldKind::Char);
     assert_eq!(<String as FieldValue>::KIND, FieldKind::String);
-    assert_eq!(<Vec3 as FieldValue>::KIND, FieldKind::Vec3);
-    assert_eq!(<Quat as FieldValue>::KIND, FieldKind::Quat);
+    assert_eq!(<Vector3 as FieldValue>::KIND, FieldKind::Vec3);
+    assert_eq!(<Quaternion as FieldValue>::KIND, FieldKind::Quat);
     assert_eq!(<NodeId as FieldValue>::KIND, FieldKind::NodeId);
     assert_eq!(<AssetRef<TestAsset> as FieldValue>::KIND, FieldKind::AssetRef);
 }
@@ -279,8 +280,8 @@ fn a_vec_field_carries_its_element_kind_and_the_list_arity() {
 
     assert_eq!(<Vec<f32> as FieldValue>::KIND, FieldKind::F32);
     assert_eq!(<Vec<String> as FieldValue>::KIND, FieldKind::String);
-    assert_eq!(<Vec<Vec3> as FieldValue>::KIND, FieldKind::Vec3);
-    assert_eq!(<Vec<Quat> as FieldValue>::KIND, FieldKind::Quat);
+    assert_eq!(<Vec<Vector3> as FieldValue>::KIND, FieldKind::Vec3);
+    assert_eq!(<Vec<Quaternion> as FieldValue>::KIND, FieldKind::Quat);
     assert_eq!(<Vec<bool> as FieldValue>::KIND, FieldKind::Bool);
     assert_eq!(<Vec<u64> as FieldValue>::KIND, FieldKind::U64);
     assert_eq!(<Vec<char> as FieldValue>::KIND, FieldKind::Char);
@@ -321,16 +322,16 @@ fn vec_fields_read_every_supported_element_kind() {
         Some(vec!['x', 'y'])
     );
     assert_eq!(
-        <Vec<Vec2> as FieldValue>::read_authored(&f, "points").unwrap(),
-        Some(vec![Vec2::new(1.0, 2.0), Vec2::new(3.0, 4.0)])
+        <Vec<Vector2> as FieldValue>::read_authored(&f, "points").unwrap(),
+        Some(vec![Vector2::new(1.0, 2.0), Vector2::new(3.0, 4.0)])
     );
     assert_eq!(
-        <Vec<Vec3> as FieldValue>::read_authored(&f, "waypoints").unwrap(),
-        Some(vec![Vec3::new(1.0, 2.0, 3.0)])
+        <Vec<Vector3> as FieldValue>::read_authored(&f, "waypoints").unwrap(),
+        Some(vec![Vector3::new(1.0, 2.0, 3.0)])
     );
     assert_eq!(
-        <Vec<Quat> as FieldValue>::read_authored(&f, "spins").unwrap(),
-        Some(vec![Quat::IDENTITY])
+        <Vec<Quaternion> as FieldValue>::read_authored(&f, "spins").unwrap(),
+        Some(vec![Quaternion::IDENTITY])
     );
 }
 

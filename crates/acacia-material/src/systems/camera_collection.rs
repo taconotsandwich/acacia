@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::query::filter::QueryFilter;
 use acacia_ecs::{Active, With, Without, World};
 
@@ -192,7 +193,8 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
                 if !entity_layers.intersects(job.camera.culling_mask().value()) {
                     continue;
                 }
-                let radius = acacia_render3d::billboard_bounding_radius(renderer.size(), transform.scale());
+                let radius =
+                    acacia_render3d::billboard_bounding_radius(renderer.size().to_glam(), transform.scale().to_glam());
                 if !frustum.contains_sphere(transform.position(), radius) {
                     continue;
                 }

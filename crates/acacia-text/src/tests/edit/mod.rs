@@ -213,10 +213,10 @@ fn a_selection_covers_the_clusters_it_names() {
     let shaped = ltr_shape();
     let rects = shaped.selection_rects("ab", 0..2);
     assert_eq!(rects.len(), 1, "continuous text paints as one rectangle");
-    assert_eq!(rects[0].x, 0.0);
-    assert_eq!(rects[0].width, 20.0);
-    assert_eq!(rects[0].y, 0.0);
-    assert_eq!(rects[0].height, 20.0);
+    assert_eq!(rects[0].x(), 0.0);
+    assert_eq!(rects[0].width(), 20.0);
+    assert_eq!(rects[0].y(), 0.0);
+    assert_eq!(rects[0].height(), 20.0);
 }
 
 #[test]
@@ -229,8 +229,8 @@ fn a_selection_inside_one_cluster_covers_its_share_of_the_advance() {
     let shaped = shape(vec![line(vec![glyph(0, 2, 0, 0.0, 20.0)], 0, 0.0, false)]);
     let rects = shaped.selection_rects("fi", 0..1);
     assert_eq!(rects.len(), 1);
-    assert_eq!(rects[0].x, 0.0);
-    assert_eq!(rects[0].width, 10.0);
+    assert_eq!(rects[0].x(), 0.0);
+    assert_eq!(rects[0].width(), 10.0);
 }
 
 #[test]
@@ -238,8 +238,8 @@ fn a_wrapped_selection_paints_one_rectangle_per_line() {
     let shaped = wrapped_shape();
     let rects = shaped.selection_rects("ab cd", 1..5);
     assert_eq!(rects.len(), 2);
-    assert_eq!((rects[0].x, rects[0].width, rects[0].y), (10.0, 20.0, 0.0));
-    assert_eq!((rects[1].x, rects[1].width, rects[1].y), (0.0, 20.0, 20.0));
+    assert_eq!((rects[0].x(), rects[0].width(), rects[0].y()), (10.0, 20.0, 0.0));
+    assert_eq!((rects[1].x(), rects[1].width(), rects[1].y()), (0.0, 20.0, 20.0));
 }
 
 #[test]
@@ -264,7 +264,7 @@ fn a_selection_across_a_direction_change_paints_each_visual_run() {
 
     let whole = shaped.selection_rects(&source, 0..source.len());
     assert_eq!(whole.len(), 1);
-    assert_eq!((whole[0].x, whole[0].width), (0.0, 40.0));
+    assert_eq!((whole[0].x(), whole[0].width()), (0.0, 40.0));
 
     let split = shaped.selection_rects(&source, 0..1 + first);
     assert_eq!(
@@ -272,8 +272,8 @@ fn a_selection_across_a_direction_change_paints_each_visual_run() {
         2,
         "a logical range that is visually split paints one rectangle per run"
     );
-    assert_eq!((split[0].x, split[0].width), (0.0, 10.0));
-    assert_eq!((split[1].x, split[1].width), (20.0, 10.0));
+    assert_eq!((split[0].x(), split[0].width()), (0.0, 10.0));
+    assert_eq!((split[1].x(), split[1].width()), (20.0, 10.0));
 }
 
 #[test]

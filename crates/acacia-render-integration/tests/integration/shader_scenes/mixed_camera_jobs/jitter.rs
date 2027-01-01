@@ -1,10 +1,11 @@
 //! A Camera3D drawn with a pipeline that resolves over frames moves its
 //! image by the sub-pixel jitter of each frame, and holds it still without.
 
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Quaternion, Vector3};
 use std::f32::consts::PI;
 
 use acacia_app::App;
-use acacia_core::AssetId;
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_material::{MaterialStore, UnlitMaterial};
@@ -13,7 +14,7 @@ use acacia_render::AcaciaRenderer;
 use acacia_render::jitter::{jitter_phase_count, jitter_pixels};
 use acacia_render3d::{Camera3D, CameraLens, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use acacia_shader_test_support::ResolveFeature;
-use glam::{Quat, Vec2, Vec3};
+use glam::{Quat, Vec2};
 
 use super::{SIZE, bare_mixed_app_with, loaded, render};
 
@@ -33,9 +34,9 @@ pub(crate) fn look_orthographically(app: &mut App, camera3d: Entity) {
         ..lens
     });
     *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = acacia_ecs::Transform3D::identity()
-        .with_local_position(Vec3::new(0.0, 0.0, 111.0))
-        .with_local_rotation(Quat::from_rotation_y(PI))
-        .with_local_scale(Vec3::ONE)
+        .with_local_position(Vector3::new(0.0, 0.0, 111.0))
+        .with_local_rotation(Quat::from_rotation_y(PI).to_script())
+        .with_local_scale(Vector3::ONE)
         .to_world();
 }
 
@@ -70,9 +71,9 @@ fn spawn_blue_quad(app: &mut App) {
     app.world.add_component(
         quad,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(left + side / 2.0, top - side / 2.0, 10.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::new(side, side, 1.0))
+            .with_local_position(Vector3::new(left + side / 2.0, top - side / 2.0, 10.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::new(side, side, 1.0))
             .to_world(),
     );
 }

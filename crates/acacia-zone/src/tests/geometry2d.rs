@@ -1,3 +1,4 @@
+use acacia_core::Vector2;
 use glam::Vec2;
 
 use crate::{Zone2D, ZoneBounds2D, ZoneErrorCode, ZoneGeometry2D, ZoneShape2D};
@@ -38,7 +39,7 @@ fn global_ignores_placement_and_projects_inside_everywhere() {
 fn rect_and_circle_project_boundaries_and_bounds() {
     let rect = ZoneGeometry2D::prepare(
         &ZoneShape2D::Rect {
-            size: Vec2::new(4.0, 2.0),
+            size: Vector2::new(4.0, 2.0),
         },
         Vec2::new(10.0, 5.0),
         std::f32::consts::FRAC_PI_2,
@@ -126,12 +127,12 @@ fn concave_polygon_projects_notch_edges_corners_and_reflection() {
     // Clockwise L-shape: reflection scale (-1, 1) flips it horizontally cleanly.
     let l_shape = ZoneShape2D::Polygon {
         points: vec![
-            Vec2::new(0.0, 0.0),
-            Vec2::new(0.0, 2.0),
-            Vec2::new(1.0, 2.0),
-            Vec2::new(1.0, 1.0),
-            Vec2::new(2.0, 1.0),
-            Vec2::new(2.0, 0.0),
+            Vector2::new(0.0, 0.0),
+            Vector2::new(0.0, 2.0),
+            Vector2::new(1.0, 2.0),
+            Vector2::new(1.0, 1.0),
+            Vector2::new(2.0, 1.0),
+            Vector2::new(2.0, 0.0),
         ],
     };
     let unmirrored = ZoneGeometry2D::prepare(&l_shape, Vec2::ZERO, 0.0, Vec2::ONE).unwrap();
@@ -164,10 +165,10 @@ fn concave_polygon_projects_notch_edges_corners_and_reflection() {
 fn invalid_2d_shapes_and_transforms_are_rejected() {
     let invalid_shapes = [
         ZoneShape2D::Rect {
-            size: Vec2::new(0.0, 1.0),
+            size: Vector2::new(0.0, 1.0),
         },
         ZoneShape2D::Rect {
-            size: Vec2::new(1.0, -1.0),
+            size: Vector2::new(1.0, -1.0),
         },
         ZoneShape2D::Circle { radius: 0.0 },
         ZoneShape2D::Circle { radius: f32::NAN },
@@ -181,28 +182,28 @@ fn invalid_2d_shapes_and_transforms_are_rejected() {
         },
         // Too few vertices
         ZoneShape2D::Polygon {
-            points: vec![Vec2::ZERO, Vec2::X],
+            points: vec![Vector2::ZERO, Vector2::UNIT_X],
         },
         // Collinear triangle
         ZoneShape2D::Polygon {
-            points: vec![Vec2::ZERO, Vec2::new(1.0, 0.0), Vec2::new(2.0, 0.0)],
+            points: vec![Vector2::ZERO, Vector2::new(1.0, 0.0), Vector2::new(2.0, 0.0)],
         },
         // Self-intersecting bowtie
         ZoneShape2D::Polygon {
             points: vec![
-                Vec2::new(0.0, 0.0),
-                Vec2::new(2.0, 2.0),
-                Vec2::new(2.0, 0.0),
-                Vec2::new(0.0, 2.0),
+                Vector2::new(0.0, 0.0),
+                Vector2::new(2.0, 2.0),
+                Vector2::new(2.0, 0.0),
+                Vector2::new(0.0, 2.0),
             ],
         },
         // Overlapping backtracking edge
         ZoneShape2D::Polygon {
             points: vec![
-                Vec2::new(0.0, 0.0),
-                Vec2::new(2.0, 0.0),
-                Vec2::new(1.0, 0.0),
-                Vec2::new(0.0, 1.0),
+                Vector2::new(0.0, 0.0),
+                Vector2::new(2.0, 0.0),
+                Vector2::new(1.0, 0.0),
+                Vector2::new(0.0, 1.0),
             ],
         },
     ];
@@ -219,7 +220,7 @@ fn invalid_2d_shapes_and_transforms_are_rejected() {
 
     assert_eq!(
         ZoneGeometry2D::prepare(
-            &ZoneShape2D::Rect { size: Vec2::ONE },
+            &ZoneShape2D::Rect { size: Vector2::ONE },
             Vec2::ZERO,
             0.0,
             Vec2::new(1.0, 0.0)

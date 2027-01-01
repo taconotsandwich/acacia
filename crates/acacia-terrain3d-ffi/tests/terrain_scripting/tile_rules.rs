@@ -4,13 +4,13 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use acacia_core::{AssetId, HeightmapFormat};
+use acacia_core::{AssetId, HeightmapFormat, Vector2};
 use acacia_loader::Handle;
 use acacia_terrain::engine::terrain3d::{
     TerrainDataFields, TerrainTileDataFields, new_terrain_data, new_terrain_tile_data, terrain_tile_data_heightmap,
 };
 use acacia_terrain::{HoleMask, StreamingConfig, Terrain3D, TerrainTile, TerrainTileData, TileState};
-use glam::{UVec2, Vec2};
+use glam::UVec2;
 
 use super::{ProbeExports, RESOLUTION, setup_world, spawn_terrain_root};
 
@@ -43,7 +43,7 @@ fn script_create_tile_refuses_listed_cell_and_update_changes_running_copy_only()
     let terrain = spawn_terrain_root(&mut world, data, |terrain_data| {
         Terrain3D::default()
             .with_terrain_data(terrain_data)
-            .with_world_origin_xz(Vec2::ZERO)
+            .with_world_origin_xz(Vector2::ZERO)
             .with_streaming_config(StreamingConfig::default())
             .with_clipmap_levels(6)
             .with_clipmap_base_resolution(64)

@@ -2,6 +2,7 @@ use super::*;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_spatial::AudioAttenuationMode;
 use acacia_audio_spatial::SpatialParams;
+use acacia_core::Vector3;
 
 #[test]
 fn spatial_params_default_position_is_zero() {
@@ -87,10 +88,10 @@ fn audio_command_set_listener_state_fields() {
     let cmd = AudioCommand::SetListener {
         index: 0,
         listener: Some(acacia_audio_spatial::AudioListener {
-            position: Vec3::new(1.0, 2.0, 3.0),
-            forward: Vec3::new(0.0, 0.0, -1.0),
-            up: Vec3::Y,
-            velocity: Vec3::ZERO,
+            position: Vector3::new(1.0, 2.0, 3.0),
+            forward: Vector3::new(0.0, 0.0, -1.0),
+            up: Vector3::UNIT_Y,
+            velocity: Vector3::ZERO,
             ..Default::default()
         }),
     };
@@ -100,10 +101,10 @@ fn audio_command_set_listener_state_fields() {
     } = cmd
     {
         assert_eq!(index, 0);
-        assert_eq!(listener.position, Vec3::new(1.0, 2.0, 3.0));
-        assert_eq!(listener.forward, Vec3::new(0.0, 0.0, -1.0));
-        assert_eq!(listener.up, Vec3::Y);
-        assert_eq!(listener.velocity, Vec3::ZERO);
+        assert_eq!(listener.position, Vector3::new(1.0, 2.0, 3.0));
+        assert_eq!(listener.forward, Vector3::new(0.0, 0.0, -1.0));
+        assert_eq!(listener.up, Vector3::UNIT_Y);
+        assert_eq!(listener.velocity, Vector3::ZERO);
     } else {
         panic!("unexpected variant");
     }

@@ -1,9 +1,8 @@
 use std::collections::{HashMap, HashSet};
 
-use acacia_core::{AssetId, NodePose2D, NodePose3D};
+use acacia_core::{AssetId, NodePose2D, NodePose3D, Quaternion, Vector2, Vector3};
 use acacia_node::NodeDimension;
 use acacia_scripting_core::spawn::SpawnPlacement;
-use glam::{Quat, Vec2, Vec3};
 use uuid::Uuid;
 
 use super::{Cursor, NetworkEntityId, ReplicationWireError};
@@ -141,17 +140,17 @@ impl ReplicatedNode {
             1 => {
                 let values = read_floats::<5>(cursor)?;
                 Some(SpawnPlacement::D2(NodePose2D::new(
-                    Vec2::new(values[0], values[1]),
+                    Vector2::new(values[0], values[1]),
                     values[2],
-                    Vec2::new(values[3], values[4]),
+                    Vector2::new(values[3], values[4]),
                 )))
             }
             2 => {
                 let values = read_floats::<10>(cursor)?;
                 Some(SpawnPlacement::D3(NodePose3D::new(
-                    Vec3::new(values[0], values[1], values[2]),
-                    Quat::from_xyzw(values[3], values[4], values[5], values[6]),
-                    Vec3::new(values[7], values[8], values[9]),
+                    Vector3::new(values[0], values[1], values[2]),
+                    Quaternion::new(values[3], values[4], values[5], values[6]),
+                    Vector3::new(values[7], values[8], values[9]),
                 )))
             }
             _ => return Err(ReplicationWireError::InvalidNodePose),

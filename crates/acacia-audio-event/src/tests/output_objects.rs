@@ -1,6 +1,8 @@
 use acacia_app::App;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 
 use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_device::state::output::objects::NamedSpatializer;
@@ -96,7 +98,7 @@ impl Engine {
                     looping: true,
                     priority: voice.priority,
                     spatializer: spatializer.map(str::to_owned),
-                    placement: Some(AudioPlacement::At3D(voice.position)),
+                    placement: Some(AudioPlacement::At3D(voice.position.to_script())),
                     ..Default::default()
                 },
             )
@@ -308,7 +310,7 @@ fn only_positioned_voices_on_the_exact_bus_count() {
                 looping: true,
                 priority: 255,
                 bus: music,
-                placement: Some(AudioPlacement::At3D(Vec3::X)),
+                placement: Some(AudioPlacement::At3D(Vector3::UNIT_X)),
                 ..Default::default()
             },
         )
@@ -478,7 +480,7 @@ fn place(app: &mut App, tone: f32, priority: u8) -> AudioVoiceId {
                 looping: true,
                 priority,
                 bus,
-                placement: Some(AudioPlacement::At3D(Vec3::new(1.0, 0.0, 1.0))),
+                placement: Some(AudioPlacement::At3D(Vector3::new(1.0, 0.0, 1.0))),
                 ..Default::default()
             },
         )

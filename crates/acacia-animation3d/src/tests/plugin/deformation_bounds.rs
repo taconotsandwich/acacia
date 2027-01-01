@@ -1,6 +1,6 @@
 use super::*;
 use crate::morph::{MorphTarget, MorphTargetData, MorphTargetRef, MorphWeights};
-use acacia_core::Aabb3D;
+use acacia_core::{Aabb3D, Vector3};
 use acacia_ecs::{FrameExecution, Phase};
 use acacia_loader::Handle;
 use acacia_mesh::MeshVertexAttributes;
@@ -33,7 +33,7 @@ fn scheduled_morph_sync_precedes_visibility_even_when_culling_is_registered_firs
         tangents: Vec::new(),
         indices: vec![0, 1, 2],
         lods: Vec::new(),
-        bounds: Aabb3D::new(Vec3::splat(-1.0), Vec3::splat(1.0)),
+        bounds: Aabb3D::new(Vector3::splat(-1.0), Vector3::splat(1.0)),
     }));
     let morphs = loaded(MorphTargetData {
         vertex_count: 3,
@@ -58,7 +58,7 @@ fn scheduled_morph_sync_precedes_visibility_even_when_culling_is_registered_firs
     app.world.insert(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(100.0, 0.0, 5.0))
+            .with_local_position(Vector3::new(100.0, 0.0, 5.0))
             .to_world(),
     );
     app.schedule.run_frame(&mut app.world, FrameExecution::RenderOnly);

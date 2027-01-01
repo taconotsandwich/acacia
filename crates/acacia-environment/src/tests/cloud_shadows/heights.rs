@@ -1,6 +1,6 @@
 use super::*;
-use acacia_core::AssetId;
-use acacia_core::SettingOverride;
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, SettingOverride, Vector3};
 use acacia_gpu::TexturePool;
 use acacia_loader::Handle;
 use acacia_render::PlannedRenderView;
@@ -38,7 +38,7 @@ fn qualify(gpu: &GpuDevice) {
         zone,
         Zone3D::default()
             .with_shape(ZoneShape3D::Box {
-                size: Vec3::splat(10.0),
+                size: Vector3::splat(10.0),
             })
             .with_layers(1)
             .with_profile(profile),
@@ -46,7 +46,7 @@ fn qualify(gpu: &GpuDevice) {
     app.world.insert(
         zone,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(query_point)
+            .with_local_position(query_point.to_script())
             .to_world(),
     );
     app.update();

@@ -5,9 +5,10 @@
 //! - Closed box resting on a floor at default `ShadowConfig` biases: lit side shows
 //!   no shadow acne, full shadow behind the box, and no light leak at the contact edge.
 
+use acacia_core::engine::ToScript;
 use std::f32::consts::{FRAC_PI_2, PI};
 
-use acacia_core::{AssetId, ShadowCastingMode};
+use acacia_core::{AssetId, ShadowCastingMode, Vector3};
 use acacia_ecs::WorldTransform3D;
 use acacia_light3d::PointLight3D;
 use acacia_material::MaterialStore;
@@ -107,8 +108,8 @@ fn point_light_mirrored_winding_across_all_axes_and_paths() {
             let origin = Vec3::ZERO;
             let cam_pos = origin + normal * 10.0 + side * 8.0;
             *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::Transform3D::identity()
-                .with_local_position(cam_pos)
-                .with_local_rotation(look_at_rotation(cam_pos, origin, up_hint))
+                .with_local_position(cam_pos.to_script())
+                .with_local_rotation(look_at_rotation(cam_pos, origin, up_hint).to_script())
                 .to_world();
 
             let mat = MaterialId(AssetId::new());
@@ -127,9 +128,9 @@ fn point_light_mirrored_winding_across_all_axes_and_paths() {
             app.world.add_component(
                 receiver,
                 acacia_ecs::Transform3D::identity()
-                    .with_local_position(origin)
-                    .with_local_rotation(Quat::from_rotation_arc(Vec3::Y, normal))
-                    .with_local_scale(Vec3::splat(32.0))
+                    .with_local_position(origin.to_script())
+                    .with_local_rotation(Quat::from_rotation_arc(Vec3::Y, normal).to_script())
+                    .with_local_scale(Vector3::splat(32.0))
                     .to_world(),
             );
 
@@ -146,7 +147,7 @@ fn point_light_mirrored_winding_across_all_axes_and_paths() {
             app.world.add_component(
                 light,
                 acacia_ecs::Transform3D::identity()
-                    .with_local_position(origin + normal * 8.0)
+                    .with_local_position((origin + normal * 8.0).to_script())
                     .to_world(),
             );
             if layered {
@@ -180,9 +181,9 @@ fn point_light_mirrored_winding_across_all_axes_and_paths() {
             );
 
             *app.world.get_component_mut::<WorldTransform3D>(caster).unwrap() = acacia_ecs::Transform3D::identity()
-                .with_local_position(origin + normal * 4.0)
-                .with_local_rotation(back_rot)
-                .with_local_scale(Vec3::splat(3.0))
+                .with_local_position((origin + normal * 4.0).to_script())
+                .with_local_rotation(back_rot.to_script())
+                .with_local_scale(Vector3::splat(3.0))
                 .to_world();
             app.world
                 .get_component_mut::<MeshRenderer>(caster)
@@ -233,8 +234,8 @@ fn point_light_closed_box_casts_full_shadow_without_acne_or_contact_leak_at_defa
         app.world.add_component(
             floor,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(Vec3::ZERO)
-                .with_local_scale(Vec3::splat(32.0))
+                .with_local_position(Vector3::ZERO)
+                .with_local_scale(Vector3::splat(32.0))
                 .to_world(),
         );
 
@@ -252,8 +253,8 @@ fn point_light_closed_box_casts_full_shadow_without_acne_or_contact_leak_at_defa
         app.world.add_component(
             box_entity,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(Vec3::new(0.0, 0.5, 0.0))
-                .with_local_scale(Vec3::ONE)
+                .with_local_position(Vector3::new(0.0, 0.5, 0.0))
+                .with_local_scale(Vector3::ONE)
                 .to_world(),
         );
 
@@ -270,7 +271,7 @@ fn point_light_closed_box_casts_full_shadow_without_acne_or_contact_leak_at_defa
         app.world.add_component(
             light,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(Vec3::new(-2.0, 1.5, 0.0))
+                .with_local_position(Vector3::new(-2.0, 1.5, 0.0))
                 .to_world(),
         );
         if layered {
@@ -283,8 +284,8 @@ fn point_light_closed_box_casts_full_shadow_without_acne_or_contact_leak_at_defa
         //    camera views the -X face facing the point light; zero shadow acne.
         let lit_cam_pos = Vec3::new(-2.2, 0.6, 0.8);
         *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::Transform3D::identity()
-            .with_local_position(lit_cam_pos)
-            .with_local_rotation(look_at_rotation(lit_cam_pos, Vec3::new(-0.5, 0.5, 0.0), Vec3::Y))
+            .with_local_position(lit_cam_pos.to_script())
+            .with_local_rotation(look_at_rotation(lit_cam_pos, Vec3::new(-0.5, 0.5, 0.0), Vec3::Y).to_script())
             .to_world();
         let lit_side_off = render(&mut app, &target, &gpu);
         let lit_side_center = pixel(&lit_side_off, SIZE / 2);
@@ -316,8 +317,8 @@ fn point_light_closed_box_casts_full_shadow_without_acne_or_contact_leak_at_defa
         //    Top-down camera directly above contact edge x = +0.5 (forward = -Y,
         //    up = -Z, right = +X) so pixel x = 32 sits right against x = +0.5.
         *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(0.5, 4.0, 0.0))
-            .with_local_rotation(Quat::from_rotation_y(PI) * Quat::from_rotation_x(FRAC_PI_2))
+            .with_local_position(Vector3::new(0.5, 4.0, 0.0))
+            .with_local_rotation((Quat::from_rotation_y(PI) * Quat::from_rotation_x(FRAC_PI_2)).to_script())
             .to_world();
         app.world
             .get_component_mut::<MeshRenderer>(box_entity)

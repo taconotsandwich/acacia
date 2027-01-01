@@ -9,6 +9,7 @@ use crate::graph::node::DEFAULT_STEERING_HALF_LIFE;
 use crate::motion_matching::database::MotionDatabase;
 use crate::motion_matching::features::{FeatureWeights, MotionFeatureSchema};
 use acacia_animation_core::{AnimationNodeId, AnimationParameterDescriptor, AnimationParameterId, AnimationParameters};
+use acacia_core::Vector3;
 
 /// Replace the scene's animator with one playing `graph`, loaded as the
 /// scene's graph asset.
@@ -250,7 +251,7 @@ fn a_settled_animator_records_its_parameters_without_evaluating() {
     let before = held(&app);
 
     // An evaluation would read the moved transform, which propagation keeps.
-    let moved = Transform3D::identity().with_local_position(Vec3::new(3.0, 0.0, 0.0));
+    let moved = Transform3D::identity().with_local_position(Vector3::new(3.0, 0.0, 0.0));
     app.world.insert(entity, moved);
     app.world.insert(entity, AnimatorDebug3D::default());
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);

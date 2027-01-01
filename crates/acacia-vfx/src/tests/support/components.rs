@@ -1,8 +1,8 @@
 use crate::test_support::events::TestEvents;
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::AssetRef;
+use acacia_core::engine::ToGlam;
+use acacia_core::{AssetRef, Quaternion, Vector3};
 use acacia_loader::Handle;
-use glam::{Quat, Vec3};
 
 use crate::engine::component_kit::{EmitterCore, ParticleSystemComponent};
 use crate::{
@@ -14,23 +14,23 @@ use crate::{
 mod fixture_systems {
     use super::*;
     crate::define_particle_system! {
-        TestCpuSystem, Vec3, Quat, Vec3, "fixture", Cpu,
+        TestCpuSystem, Vector3, Quaternion, Vector3, "fixture", Cpu,
         events = TestEvents
     }
 
     crate::define_particle_system! {
-        TestGpuSystem, Vec3, Quat, Vec3, "fixture", Gpu,
+        TestGpuSystem, Vector3, Quaternion, Vector3, "fixture", Gpu,
         events = TestEvents
     }
 
     crate::define_particle_system_handle! {
-        TestSystem, TestCpuSystem, TestGpuSystem, Vec3, Quat, Vec3, "fixture"
+        TestSystem, TestCpuSystem, TestGpuSystem, Vector3, Quaternion, Vector3, "fixture"
     }
 }
 pub(crate) use fixture_systems::{TestCpuSystem, TestGpuSystem, TestSystem};
 
-pub(crate) type TestParticle = Particle<Vec3, Quat, Vec3>;
-pub(crate) type TestEmitParams = ParticleEmitParams<Vec3, Quat, Vec3>;
+pub(crate) type TestParticle = Particle<Vector3, Quaternion, Vector3>;
+pub(crate) type TestEmitParams = ParticleEmitParams<Vector3, Quaternion, Vector3>;
 
 pub(crate) fn register_gpu_executor(world: &mut acacia_ecs::World) {
     crate::engine::component_kit::register_gpu_particle_system::<TestCpuSystem, TestGpuSystem>(
@@ -38,7 +38,7 @@ pub(crate) fn register_gpu_executor(world: &mut acacia_ecs::World) {
         |world, entity| {
             world
                 .get_component::<acacia_ecs::WorldTransform3D>(entity)
-                .map_or((Vec3::ZERO, Quat::IDENTITY), |t| (t.position(), t.rotation()))
+                .map_or((Vector3::ZERO, Quaternion::IDENTITY), |t| (t.position(), t.rotation()))
         },
         |_| u32::MAX,
     );
@@ -50,8 +50,8 @@ pub(crate) fn register_view(world: &mut acacia_ecs::World) {
         world,
         VfxViewDescriptor {
             camera: |_| VfxViewCamera {
-                position: Vec3::ZERO,
-                facing: Vec3::Z,
+                position: Vector3::ZERO.to_glam(),
+                facing: Vector3::UNIT_Z.to_glam(),
                 mask: u32::MAX,
                 depth_view_projection: None,
             },
@@ -60,7 +60,7 @@ pub(crate) fn register_view(world: &mut acacia_ecs::World) {
             emitter_position: |world, entity| {
                 world
                     .get_component::<acacia_ecs::WorldTransform3D>(entity)
-                    .map_or(Vec3::ZERO, |t| t.position())
+                    .map_or(Vector3::ZERO.to_glam(), |t| t.position().to_glam())
             },
             prepare_draw_order: |_| {},
         },
@@ -79,7 +79,7 @@ macro_rules! planar_fixture {
             pub(crate) sort_order: SortOrder,
             clock: acacia_core::ClockId,
             parameter_overrides: ParticleParameterOverrides,
-            core: EmitterCore<glam::Vec2, TestEvents>,
+            core: EmitterCore<acacia_core::Vector2, TestEvents>,
         }
 
         impl Default for $name {
@@ -98,7 +98,7 @@ macro_rules! planar_fixture {
         }
 
         impl ParticleSystemComponent for $name {
-            type Vec = glam::Vec2;
+            type Vec = acacia_core::Vector2;
             type Events = TestEvents;
             const BACKEND: ParticleBackend = ParticleBackend::$backend;
 
@@ -170,7 +170,7 @@ macro_rules! planar_fixture {
                 &mut self,
                 effect: &ParticleEffect,
                 dt: f32,
-                position: glam::Vec2,
+                position: acacia_core::Vector2,
                 rotation: f32,
             ) {
                 crate::emitter::system::simulate_step(self, effect, dt, position, rotation);
@@ -205,8 +205,8 @@ pub(crate) fn register_view_2d(world: &mut acacia_ecs::World) {
         world,
         VfxViewDescriptor {
             camera: |_| VfxViewCamera {
-                position: Vec3::ZERO,
-                facing: Vec3::Z,
+                position: Vector3::ZERO.to_glam(),
+                facing: Vector3::UNIT_Z.to_glam(),
                 mask: u32::MAX,
                 depth_view_projection: None,
             },
@@ -215,7 +215,9 @@ pub(crate) fn register_view_2d(world: &mut acacia_ecs::World) {
             emitter_position: |world, entity| {
                 world
                     .get_component::<acacia_ecs::WorldTransform2D>(entity)
-                    .map_or(Vec3::ZERO, |t| t.position().extend(0.0))
+                    .map_or(Vector3::ZERO.to_glam(), |t| {
+                        Vector3::from_xy(t.position(), 0.0).to_glam()
+                    })
             },
             prepare_draw_order: |_| {},
         },

@@ -1,6 +1,6 @@
 use acacia_script_rs::script::script;
 #[allow(unused_imports)]
-use glam::{Quat, Vec2, Vec3, Vec4};
+use acacia_core::{Quaternion, Vector2, Vector3, Vector4};
 
 #[derive(Clone, Default)]
 struct Widget;

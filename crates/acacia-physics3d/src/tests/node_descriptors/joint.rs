@@ -1,10 +1,9 @@
 //! `Joint3D` in a node file.
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::World;
 use acacia_node::{NodeComponentRegistry, NodeError};
 use acacia_physics_core::JointMotor;
-use glam::Vec3;
 use serde_json::json;
 
 use crate::components::joint::{Joint3D, JointKind3D};
@@ -55,14 +54,14 @@ fn a_joint_loads_and_saves_its_bodies_as_node_ids() {
         .with_body_a(body_a)
         .with_body_b(body_b)
         .with_kind(JointKind3D::Prismatic {
-            axis: Vec3::Z,
+            axis: Vector3::UNIT_Z,
             limits: Some((-1.0, 2.0)),
             motor: Some(JointMotor {
                 target_velocity: 3.0,
                 ..JointMotor::default()
             }),
         })
-        .with_anchor_a(Vec3::new(0.5, 0.0, 0.0))
+        .with_anchor_a(Vector3::new(0.5, 0.0, 0.0))
         .with_break_force(Some(40.0))
         .with_enable_collision(true);
     assert_eq!(*world.get_component::<Joint3D>(entity).unwrap(), expected);
@@ -109,7 +108,7 @@ fn every_offered_kind_loads_without_its_values() {
         assert_eq!(joint.body_a(), Entity::PLACEHOLDER);
         assert!(format!("{:?}", joint.kind()).starts_with(kind.as_str()), "{kind}");
         if let JointKind3D::Prismatic { axis, limits, motor } = joint.kind() {
-            assert_eq!((*axis, *limits, *motor), (Vec3::Y, None, None));
+            assert_eq!((*axis, *limits, *motor), (Vector3::UNIT_Y, None, None));
         }
     }
 }

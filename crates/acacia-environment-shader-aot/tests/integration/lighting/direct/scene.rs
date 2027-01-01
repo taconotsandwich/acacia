@@ -2,6 +2,7 @@
 //! filling the view of a camera 3 m in front of it, lit by what each test
 //! spawns, drawn with or without the light clusters.
 
+use acacia_core::engine::ToGlam;
 use std::f32::consts::PI;
 use std::fmt;
 use std::sync::Arc;
@@ -112,7 +113,9 @@ fn camera() -> (Camera3D, WorldTransform3D) {
 /// and how far it runs per metre of depth in front of the camera.
 pub(in crate::lighting) fn view_ray(x: f32, y: f32, width: u32, height: u32) -> (Vec3, Vec3) {
     let (camera, transform) = camera();
-    let inverse: Mat4 = (camera.projection_matrix() * camera.view_matrix(&transform)).inverse();
+    let inverse: Mat4 = (camera.view_matrix(&transform) * camera.projection_matrix())
+        .to_glam()
+        .inverse();
     let ndc_x = x / width as f32 * 2.0 - 1.0;
     let ndc_y = 1.0 - y / height as f32 * 2.0;
     let near = inverse.project_point3(Vec3::new(ndc_x, ndc_y, 0.3));
@@ -131,7 +134,7 @@ pub(in crate::lighting) fn wall_point(x: u32, y: u32, width: u32, height: u32) -
 
 /// Where the camera looks from.
 pub(in crate::lighting) fn eye() -> Vec3 {
-    camera().1.position()
+    camera().1.position().to_glam()
 }
 
 /// A wall in front of a camera, drawn with one [`Config`].
@@ -297,9 +300,9 @@ impl LitScene {
             .world
             .get_component_mut::<WorldTransform3D>(self.camera)
             .unwrap() = acacia_ecs::engine::world_transform_3d(
-            rotation * source.position(),
-            rotation * source.rotation(),
-            source.scale(),
+            rotation * source.position().to_glam(),
+            rotation * source.rotation().to_glam(),
+            source.scale().to_glam(),
         );
         self.app
             .world
@@ -307,13 +310,21 @@ impl LitScene {
             .unwrap()
             .set_culling_mask(RenderLayerMask::new(culling_mask));
         let mut wall = self.app.world.get_component_mut::<WorldTransform3D>(self.wall).unwrap();
-        *wall = acacia_ecs::engine::world_transform_3d(rotation * Vec3::new(0.0, 0.0, -0.5), rotation, wall.scale());
+        *wall = acacia_ecs::engine::world_transform_3d(
+            rotation * Vec3::new(0.0, 0.0, -0.5),
+            rotation,
+            wall.scale().to_glam(),
+        );
     }
 
     /// Tilt only the receiver; the authored camera and its readback stay fixed.
     pub(in crate::lighting) fn tilt_receiver(&mut self, rotation: Quat) {
         let mut wall = self.app.world.get_component_mut::<WorldTransform3D>(self.wall).unwrap();
-        *wall = acacia_ecs::engine::world_transform_3d(rotation * Vec3::new(0.0, 0.0, -0.5), rotation, wall.scale());
+        *wall = acacia_ecs::engine::world_transform_3d(
+            rotation * Vec3::new(0.0, 0.0, -0.5),
+            rotation,
+            wall.scale().to_glam(),
+        );
     }
 
     pub(in crate::lighting) fn set_exposure(&mut self, ev100: f32) {
@@ -342,8 +353,8 @@ impl LitScene {
         }
         let authored = self.app.world.get_component::<Camera3D>(self.camera).unwrap().clone();
         let transform = *self.app.world.get_component::<WorldTransform3D>(self.camera).unwrap();
-        let view = authored.view_matrix(&transform);
-        let proj = authored.projection_matrix();
+        let view = authored.view_matrix(&transform).to_glam();
+        let proj = authored.projection_matrix().to_glam();
         let view_proj = proj * view;
         let inverse = view_proj.inverse();
         assert!(

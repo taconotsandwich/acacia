@@ -1,8 +1,8 @@
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Vector2, Vector2Int, Vector3};
 use acacia_curve::Curve;
-use glam::{UVec2, Vec2, Vec3};
 
-use crate::effect::{ModifierDesc, ParticleEffect, RenderMode};
-use crate::random::{ParticleRandom, channel};
+use crate::random::{ParticleRandom, channel, particle_seed};
 use crate::value::color::ParticleColor;
 use crate::value::{ParticleValue, RandomMode};
 
@@ -13,13 +13,12 @@ use super::values::{CompiledValue, EvalContext};
 use super::*;
 
 use crate::effect::{
-    Burst, ColorModifier, DragModifier, GravityModifier, InheritVelocityModifier, InitialValues, SizeModifier,
-    TextureSheetModifier,
+    Burst, ColorModifier, DragModifier, GravityModifier, InheritVelocityModifier, InitialValues, ModifierDesc,
+    ParticleEffect, RenderMode, SizeModifier, TextureSheetModifier,
 };
-use crate::random::particle_seed;
 use acacia_value::Value;
 
-fn eval_ctx<'a>(effect: &'a CompiledEffect, parameters: &'a [Vec4]) -> EvalContext<'a> {
+fn eval_ctx<'a>(effect: &'a CompiledEffect, parameters: &'a [Vector4]) -> EvalContext<'a> {
     EvalContext {
         luts: &effect.luts,
         parameters,
@@ -36,7 +35,7 @@ fn lut_rows_hit_curve_endpoints_and_interpolate_between_taps() {
     // Out-of-range and non-finite inputs clamp instead of reading past the row.
     assert_eq!(luts.sample(row, 7.0).x, 2.0);
     assert_eq!(luts.sample(row, f32::NAN).x, 0.0);
-    assert_eq!(luts.sample(row + 1, 0.5), Vec4::ZERO, "a missing row reads zero");
+    assert_eq!(luts.sample(row + 1, 0.5), Vector4::ZERO, "a missing row reads zero");
     assert_eq!(luts.max_abs(row, 1), 2.0);
 }
 
@@ -65,13 +64,13 @@ fn per_component_ranges_draw_each_component_independently() {
     let mut luts = LutAtlas::default();
     let value = CompiledValue::compile(
         &ParticleValue::Range {
-            min: Vec3::ZERO,
-            max: Vec3::ONE,
+            min: Vector3::ZERO,
+            max: Vector3::ONE,
             random: RandomMode::PerComponent,
         },
         &mut luts,
         &[],
-        Vec3::ZERO,
+        Vector3::ZERO,
     );
     let ctx = EvalContext {
         luts: &luts,
@@ -80,7 +79,12 @@ fn per_component_ranges_draw_each_component_independently() {
     let v = value.eval(0.0, ParticleRandom::new(99), 0x10, ctx);
     assert!(v.x != v.y || v.y != v.z, "{v}");
 
-    let uniform = CompiledValue::compile(&ParticleValue::range(Vec3::ZERO, Vec3::ONE), &mut luts, &[], Vec3::ZERO);
+    let uniform = CompiledValue::compile(
+        &ParticleValue::range(Vector3::ZERO, Vector3::ONE),
+        &mut luts,
+        &[],
+        Vector3::ZERO,
+    );
     let ctx = EvalContext {
         luts: &luts,
         parameters: &[],
@@ -109,7 +113,7 @@ fn bindings_read_their_parameter_slot_scaled_by_the_multiplier() {
     assert!(compiled.report.is_clean(), "{:?}", compiled.report);
     assert_eq!(
         compiled.default_parameters,
-        vec![Vec4::new(1.0, 0.0, 0.0, 0.0), Vec4::new(3.0, 0.0, 0.0, 0.0)]
+        vec![Vector4::new(1.0, 0.0, 0.0, 0.0), Vector4::new(3.0, 0.0, 0.0, 0.0)]
     );
     let random = ParticleRandom::new(1);
     let defaults = compiled.default_parameters.clone();
@@ -118,7 +122,7 @@ fn bindings_read_their_parameter_slot_scaled_by_the_multiplier() {
         .speed
         .eval(0.0, random, channel::SPEED, eval_ctx(&compiled, &defaults));
     assert_eq!(speed, 6.0);
-    let overridden = [Vec4::ZERO, Vec4::new(5.0, 0.0, 0.0, 0.0)];
+    let overridden = [Vector4::ZERO, Vector4::new(5.0, 0.0, 0.0, 0.0)];
     let speed = compiled
         .initial
         .speed
@@ -146,11 +150,11 @@ fn the_layout_carries_only_the_lanes_the_effect_uses() {
     assert_eq!(plain.layout, BufferLayout::default());
 
     let mut effect = ParticleEffect::default();
-    effect.initial.color = ParticleColor::constant(Vec4::new(1.0, 0.0, 0.0, 1.0));
+    effect.initial.color = ParticleColor::constant(Vector4::new(1.0, 0.0, 0.0, 1.0));
     effect.initial.angular_velocity = ParticleValue::constant(1.0);
     effect.modifiers = vec![
         ModifierDesc::SizeOverLifetime(SizeModifier::new(0.5)),
-        ModifierDesc::TextureSheetAnimation(TextureSheetModifier::new(UVec2::new(2, 2))),
+        ModifierDesc::TextureSheetAnimation(TextureSheetModifier::new(Vector2Int::new(2, 2))),
     ];
     effect.render.mode = RenderMode::Trail;
     let layout = CompiledEffect::compile(&effect).layout;
@@ -173,8 +177,8 @@ fn ops_keep_authored_order_and_their_authored_channel() {
         modifiers: vec![
             ModifierDesc::LinearDrag(DragModifier::new(0.5)),
             ModifierDesc::InheritVelocity(InheritVelocityModifier::default()),
-            ModifierDesc::Gravity(GravityModifier::new(Vec3::NEG_Y)),
-            ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::constant(Vec4::ONE))),
+            ModifierDesc::Gravity(GravityModifier::new(-Vector3::UNIT_Y)),
+            ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::constant(Vector4::ONE))),
         ],
         ..ParticleEffect::default()
     };
@@ -293,7 +297,7 @@ fn shape_options_compile_into_a_plain_or_placed_shape() {
     let plain = CompiledEffect::compile(&ParticleEffect::default());
     assert!(plain.shape.is_plain());
     let mut effect = ParticleEffect::default();
-    effect.shape_options.offset = Vec3::X;
+    effect.shape_options.offset = Vector3::UNIT_X;
     assert!(!CompiledEffect::compile(&effect).shape.is_plain());
     let mut effect = ParticleEffect::default();
     effect.shape_options.arc = std::f32::consts::PI;
@@ -312,57 +316,57 @@ fn compiled_color_evaluates_every_mode() {
         "tint",
         Value::Color(acacia_core::Color::new(0.25, 0.5, 0.75, 0.8)),
     )];
-    let param_values = [Vec4::new(0.25, 0.5, 0.75, 0.8)];
+    let param_values = [Vector4::new(0.25, 0.5, 0.75, 0.8)];
     let random = ParticleRandom::new(particle_seed(12, 3));
 
     let constant = CompiledColor::compile(
-        &ParticleColor::constant(Vec4::new(1.0, 0.5, 0.25, 1.0)),
+        &ParticleColor::constant(Vector4::new(1.0, 0.5, 0.25, 1.0)),
         &mut luts,
         &params,
-        Vec4::ZERO,
+        Vector4::ZERO,
     );
     let range = CompiledColor::compile(
         &ParticleColor::Range {
-            min: Vec4::new(0.2, 0.4, 0.6, 1.0),
-            max: Vec4::new(0.8, 0.6, 1.0, 1.0),
+            min: Vector4::new(0.2, 0.4, 0.6, 1.0),
+            max: Vector4::new(0.8, 0.6, 1.0, 1.0),
             random: RandomMode::Uniform,
         },
         &mut luts,
         &params,
-        Vec4::ZERO,
+        Vector4::ZERO,
     );
     let gradient = CompiledColor::compile(
         &ParticleColor::gradient(
             Curve::from_pairs([
-                (0.0, Vec4::new(0.2, 0.0, 0.0, 1.0)),
-                (1.0, Vec4::new(0.0, 0.8, 0.0, 1.0)),
+                (0.0, Vector4::new(0.2, 0.0, 0.0, 1.0)),
+                (1.0, Vector4::new(0.0, 0.8, 0.0, 1.0)),
             ])
             .unwrap(),
         ),
         &mut luts,
         &params,
-        Vec4::ZERO,
+        Vector4::ZERO,
     );
     let two_gradients = CompiledColor::compile(
         &ParticleColor::TwoGradients {
-            min: Curve::constant(Vec4::new(0.2, 0.2, 0.2, 1.0)).unwrap(),
-            max: Curve::constant(Vec4::new(0.8, 0.8, 0.8, 1.0)).unwrap(),
+            min: Curve::constant(Vector4::new(0.2, 0.2, 0.2, 1.0)).unwrap(),
+            max: Curve::constant(Vector4::new(0.8, 0.8, 0.8, 1.0)).unwrap(),
         },
         &mut luts,
         &params,
-        Vec4::ZERO,
+        Vector4::ZERO,
     );
     let random_color = CompiledColor::compile(
         &ParticleColor::RandomColor {
             gradient: Curve::from_pairs([
-                (0.0, Vec4::new(0.2, 0.1, 0.3, 1.0)),
-                (1.0, Vec4::new(0.9, 0.7, 0.5, 1.0)),
+                (0.0, Vector4::new(0.2, 0.1, 0.3, 1.0)),
+                (1.0, Vector4::new(0.9, 0.7, 0.5, 1.0)),
             ])
             .unwrap(),
         },
         &mut luts,
         &params,
-        Vec4::ZERO,
+        Vector4::ZERO,
     );
     let binding = CompiledColor::compile(
         &ParticleColor::Binding {
@@ -371,7 +375,7 @@ fn compiled_color_evaluates_every_mode() {
         },
         &mut luts,
         &params,
-        Vec4::ONE,
+        Vector4::ONE,
     );
     let missing_binding = CompiledColor::compile(
         &ParticleColor::Binding {
@@ -380,22 +384,23 @@ fn compiled_color_evaluates_every_mode() {
         },
         &mut luts,
         &params,
-        Vec4::new(0.1, 0.2, 0.3, 0.4),
+        Vector4::new(0.1, 0.2, 0.3, 0.4),
     );
     let ctx = EvalContext {
         luts: &luts,
         parameters: &param_values,
     };
 
-    assert_eq!(constant.eval(0.5, random, 0, ctx), Vec4::new(1.0, 0.5, 0.25, 1.0));
-    let expected_range = Vec4::new(0.2, 0.4, 0.6, 1.0)
-        + (Vec4::new(0.8, 0.6, 1.0, 1.0) - Vec4::new(0.2, 0.4, 0.6, 1.0)) * random.unit(1);
+    assert_eq!(constant.eval(0.5, random, 0, ctx), Vector4::new(1.0, 0.5, 0.25, 1.0));
+    let expected_range = Vector4::new(0.2, 0.4, 0.6, 1.0)
+        + (Vector4::new(0.8, 0.6, 1.0, 1.0) - Vector4::new(0.2, 0.4, 0.6, 1.0)) * random.unit(1);
     assert_eq!(range.eval(0.5, random, 1, ctx), expected_range);
-    assert_eq!(gradient.eval(0.0, random, 2, ctx), Vec4::new(0.2, 0.0, 0.0, 1.0));
-    let expected_two = Vec4::splat(0.2)
+    assert_eq!(gradient.eval(0.0, random, 2, ctx), Vector4::new(0.2, 0.0, 0.0, 1.0));
+    let expected_two = Vector4::splat(0.2)
+        .to_glam()
         .with_w(1.0)
-        .lerp(Vec4::splat(0.8).with_w(1.0), random.unit(3));
-    assert_eq!(two_gradients.eval(0.5, random, 3, ctx), expected_two);
+        .lerp(Vector4::splat(0.8).to_glam().with_w(1.0), random.unit(3));
+    assert_eq!(two_gradients.eval(0.5, random, 3, ctx), expected_two.to_script());
     assert!(matches!(random_color, CompiledColor::RandomColor { .. }));
     assert_eq!(
         random_color.eval(0.0, random, 4, ctx),
@@ -407,8 +412,11 @@ fn compiled_color_evaluates_every_mode() {
             random.unit(4)
         )
     );
-    assert_eq!(binding.eval(0.0, random, 5, ctx), Vec4::new(0.5, 1.0, 1.5, 0.8));
-    assert_eq!(missing_binding.eval(0.0, random, 5, ctx), Vec4::new(0.1, 0.2, 0.3, 0.4));
+    assert_eq!(binding.eval(0.0, random, 5, ctx), Vector4::new(0.5, 1.0, 1.5, 0.8));
+    assert_eq!(
+        missing_binding.eval(0.0, random, 5, ctx),
+        Vector4::new(0.1, 0.2, 0.3, 0.4)
+    );
 }
 
 include!("shape.rs");

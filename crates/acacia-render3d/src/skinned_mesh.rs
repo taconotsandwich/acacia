@@ -1,8 +1,7 @@
 use std::sync::Arc;
 
-use acacia_core::{Aabb3D, SkinInfluences};
+use acacia_core::{Aabb3D, Matrix4x4, SkinInfluences};
 use acacia_ecs::Component;
-use glam::Mat4;
 
 mod bounds;
 mod feature;
@@ -37,7 +36,7 @@ pub use pipeline::{SkinnedMeshDeformerGpu, SkinnedMeshPipelineError};
 #[component(enableable)]
 pub struct SkinnedMeshRenderer {
     #[node_component(skip)]
-    skin_matrices: Vec<Mat4>,
+    skin_matrices: Vec<Matrix4x4>,
     #[node_component(skip)]
     influences: SkinInfluences,
     #[node_component(skip)]
@@ -55,7 +54,7 @@ pub struct SkinnedMeshRenderer {
 }
 
 impl SkinnedMeshRenderer {
-    pub fn skin_matrices(&self) -> &[Mat4] {
+    pub fn skin_matrices(&self) -> &[Matrix4x4] {
         &self.skin_matrices
     }
 
@@ -90,7 +89,7 @@ impl SkinnedMeshRenderer {
         self.morph_revision
     }
 
-    pub fn set_skinning(&mut self, skin_matrices: Vec<Mat4>, influences: SkinInfluences) {
+    pub fn set_skinning(&mut self, skin_matrices: Vec<Matrix4x4>, influences: SkinInfluences) {
         let skin_matrices_changed = self.skin_matrices != skin_matrices;
         let influences_changed = self.influences != influences;
         let output_changed =
@@ -109,7 +108,7 @@ impl SkinnedMeshRenderer {
         }
     }
 
-    pub fn set_skin_matrices(&mut self, skin_matrices: Vec<Mat4>) {
+    pub fn set_skin_matrices(&mut self, skin_matrices: Vec<Matrix4x4>) {
         let skin_matrices_changed = self.skin_matrices != skin_matrices;
         let output_changed = used_skin_matrices_changed(&self.skin_matrices, &skin_matrices, &self.used_joints);
         self.skin_matrices = skin_matrices;
@@ -195,7 +194,7 @@ fn advance_revision(revision: &mut u64) {
     *revision = revision.wrapping_add(1);
 }
 
-fn used_skin_matrices_changed(previous: &[Mat4], current: &[Mat4], used_joints: &[u16]) -> bool {
+fn used_skin_matrices_changed(previous: &[Matrix4x4], current: &[Matrix4x4], used_joints: &[u16]) -> bool {
     used_joints
         .iter()
         .any(|&joint| previous.get(joint as usize) != current.get(joint as usize))

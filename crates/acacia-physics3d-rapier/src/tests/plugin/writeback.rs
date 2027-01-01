@@ -18,11 +18,11 @@ fn writeback_marks_only_bodies_that_moved() {
     // A body the step leaves where it was keeps its transforms unmarked, so
     // propagation and change filters pass it by.
     let mut app = ticking_app();
-    let falling = spawn_body(&mut app, Vec3::new(0.0, 10.0, 0.0));
+    let falling = spawn_body(&mut app, Vector3::new(0.0, 10.0, 0.0));
     app.world.add_component(falling, Rigidbody3D::default());
     // With no gravity and no velocity, this body rests where it was put.
-    spawn_body(&mut app, Vec3::new(5.0, 0.0, 0.0));
-    let fixed = spawn_body(&mut app, Vec3::new(-5.0, 0.0, 0.0));
+    spawn_body(&mut app, Vector3::new(5.0, 0.0, 0.0));
+    let fixed = spawn_body(&mut app, Vector3::new(-5.0, 0.0, 0.0));
     app.world
         .add_component(fixed, Rigidbody3D::default().with_body_type(BodyType::Static));
     app.update();
@@ -39,11 +39,12 @@ fn writeback_rewrites_a_resting_body_under_a_falling_parent() {
     // The child's world pose stays put while its parent falls away, so only
     // its local pose changes, and writeback still has to write it.
     let mut app = ticking_app();
-    let parent = spawn_body(&mut app, Vec3::new(0.0, 10.0, 0.0));
+    let parent = spawn_body(&mut app, Vector3::new(0.0, 10.0, 0.0));
     app.world.add_component(parent, Rigidbody3D::default());
-    let child = spawn_body(&mut app, Vec3::new(5.0, 10.0, 0.0));
+    let child = spawn_body(&mut app, Vector3::new(5.0, 10.0, 0.0));
     app.world.set_parent(child, parent);
-    app.world.add_component(child, make_transform(Vec3::new(5.0, 0.0, 0.0)));
+    app.world
+        .add_component(child, make_transform(Vector3::new(5.0, 0.0, 0.0)));
     app.update();
 
     let cursor = app.world.change_cursor();
@@ -62,7 +63,7 @@ fn writeback_rewrites_a_resting_body_under_a_falling_parent() {
         .unwrap();
     assert!(parent_y < 10.0, "parent should have fallen, y was {parent_y}");
     assert!(
-        (child_local - Vec3::new(5.0, 10.0 - parent_y, 0.0)).length() < 1e-4,
+        (child_local - Vector3::new(5.0, 10.0 - parent_y, 0.0)).length() < 1e-4,
         "child local should follow the falling parent. parent y={parent_y} local={child_local:?}"
     );
 }
@@ -73,7 +74,7 @@ fn game_clock_scale_zero_and_pause_freeze_fixed_step_physics_3d() {
 
     let mut app = make_app();
     app.add_plugins(DefaultPlugins);
-    let e = spawn_body(&mut app, Vec3::new(0.0, 10.0, 0.0));
+    let e = spawn_body(&mut app, Vector3::new(0.0, 10.0, 0.0));
     app.world.add_component(e, Rigidbody3D::default());
 
     app.world.resource_mut::<Time>().set_scale(0.0).unwrap();

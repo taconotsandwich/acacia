@@ -1,8 +1,8 @@
 use acacia_app::FrameExecution;
+use acacia_core::Vector3;
 use acacia_gpu::GpuDevice;
 use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_line::LineRenderer;
-use glam::Vec3;
 
 use super::{counting_device, frame_writes};
 use crate::shader_scenes::mixed_camera_jobs::{Pixel, bare_mixed_app_with, pixel, render};
@@ -18,7 +18,7 @@ const STILL_FROM: usize = 4;
 /// middle row.
 fn upright_line(x: f32) -> LineRenderer {
     LineRenderer::default()
-        .with_positions(vec![Vec3::new(x, -20.0, 10.0), Vec3::new(x, 20.0, 10.0)])
+        .with_positions(vec![Vector3::new(x, -20.0, 10.0), Vector3::new(x, 20.0, 10.0)])
         .with_start_width(2.0)
         .with_end_width(2.0)
         .with_start_color(acacia_core::Color::GREEN)

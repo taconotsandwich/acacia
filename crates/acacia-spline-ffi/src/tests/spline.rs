@@ -7,13 +7,13 @@ use super::*;
 
 fn point2d(x: f32, y: f32, mode: SplineTangentMode) -> FfiSplinePoint2D {
     FfiSplinePoint2D {
-        position: Vec2::new(x, y),
+        position: Vector2::new(x, y),
         mode: mode as u8,
         ..FfiSplinePoint2D::default()
     }
 }
 
-fn point3d(position: Vec3, roll: f32) -> FfiSplinePoint3D {
+fn point3d(position: Vector3, roll: f32) -> FfiSplinePoint3D {
     FfiSplinePoint3D {
         position,
         roll,
@@ -84,20 +84,20 @@ fn a_2d_spline_samples_by_fraction_and_distance_and_measures_its_length() {
     let points = corner();
     let (status, sample) = sample2d(&points, false, 0.25, false);
     assert_eq!(status, StatusCode::Ok);
-    assert_eq!(sample.position, Vec2::new(1.5, 0.0));
-    assert_eq!(sample.tangent, Vec2::X);
+    assert_eq!(sample.position, Vector2::new(1.5, 0.0));
+    assert_eq!(sample.tangent, Vector2::UNIT_X);
     assert_eq!(sample.rotation, 0.0);
     let (status, sample) = sample2d(&points, false, 5.0, true);
     assert_eq!(status, StatusCode::Ok);
     assert!(
-        (sample.position - Vec2::new(3.0, 2.0)).length() < 1e-5,
+        (sample.position - Vector2::new(3.0, 2.0)).length() < 1e-5,
         "{}",
         sample.position
     );
     assert!((sample.rotation - core::f32::consts::FRAC_PI_2).abs() < 1e-6);
     let (status, closed) = sample2d(&points, true, 1.0, false);
     assert_eq!(status, StatusCode::Ok);
-    assert_eq!(closed.position, Vec2::ZERO, "a closed spline wraps");
+    assert_eq!(closed.position, Vector2::ZERO, "a closed spline wraps");
 
     let (status, length) = out_value(|out| {
         // SAFETY: `points` holds three readable points and `out` is a live slot.
@@ -108,7 +108,7 @@ fn a_2d_spline_samples_by_fraction_and_distance_and_measures_its_length() {
     // SAFETY: a zero count never reads the null pointer.
     assert_eq!(unsafe { acacia_spline2d_validate(null(), 0) }, StatusCode::Ok);
     let (status, empty) = sample2d(&[], false, 0.5, false);
-    assert_eq!((status, empty.position), (StatusCode::Ok, Vec2::ZERO));
+    assert_eq!((status, empty.position), (StatusCode::Ok, Vector2::ZERO));
 }
 
 #[test]
@@ -146,9 +146,9 @@ fn a_2d_spline_refuses_bad_points_and_arguments() {
 #[test]
 fn package_abis_read_2d_spline_points_through_the_shared_codec() {
     let point = SplinePoint2D {
-        position: Vec2::new(1.0, 2.0),
-        in_tangent: Vec2::new(-0.5, 0.0),
-        out_tangent: Vec2::new(0.5, 0.25),
+        position: Vector2::new(1.0, 2.0),
+        in_tangent: Vector2::new(-0.5, 0.0),
+        out_tangent: Vector2::new(0.5, 0.25),
         mode: SplineTangentMode::Broken,
     };
     let wire = FfiSplinePoint2D::encode(&point);
@@ -158,7 +158,7 @@ fn package_abis_read_2d_spline_points_through_the_shared_codec() {
     // SAFETY: `points` holds `points.len()` readable values.
     let spline = unsafe { read_spline2d(points.as_ptr(), points.len() as u32, 1) }.unwrap();
     assert!(spline.closed());
-    assert_eq!(spline.points()[2].position, Vec2::new(3.0, 4.0));
+    assert_eq!(spline.points()[2].position, Vector2::new(3.0, 4.0));
     let unknown = [FfiSplinePoint2D { mode: 4, ..points[0] }];
     // SAFETY: `unknown` holds one readable value.
     let refused = unsafe { read_spline2d(unknown.as_ptr(), 1, 0) };
@@ -177,13 +177,13 @@ fn a_2d_spline_finds_its_closest_point_or_says_it_has_none() {
             points.as_ptr(),
             3,
             0,
-            Vec2::new(1.0, 1.0),
+            Vector2::new(1.0, 1.0),
             Out::from(&mut found),
             Out::from(&mut nearest),
         )
     };
     assert_eq!((status, found), (StatusCode::Ok, 1));
-    assert!((nearest.position - Vec2::new(1.0, 0.0)).length() < 1e-5);
+    assert!((nearest.position - Vector2::new(1.0, 0.0)).length() < 1e-5);
     assert!((nearest.distance - 1.0).abs() < 1e-5);
     assert!((nearest.fraction - 1.0 / 6.0).abs() < 1e-5);
 
@@ -198,7 +198,7 @@ fn a_2d_spline_finds_its_closest_point_or_says_it_has_none() {
             points.as_ptr(),
             1,
             0,
-            Vec2::ZERO,
+            Vector2::ZERO,
             Out::from(&mut found),
             Out::from(&mut nearest),
         )
@@ -210,7 +210,7 @@ fn a_2d_spline_finds_its_closest_point_or_says_it_has_none() {
             points.as_ptr(),
             3,
             0,
-            Vec2::new(f32::NAN, 0.0),
+            Vector2::new(f32::NAN, 0.0),
             Out::from(&mut found),
             Out::from(&mut nearest),
         )
@@ -238,23 +238,26 @@ fn a_2d_split_asks_for_room_then_writes_the_inserted_points() {
 #[test]
 fn a_3d_spline_samples_rolls_and_splits() {
     let points = [
-        point3d(Vec3::ZERO, 0.0),
-        point3d(Vec3::new(10.0, 0.0, 0.0), core::f32::consts::FRAC_PI_2),
+        point3d(Vector3::ZERO, 0.0),
+        point3d(Vector3::new(10.0, 0.0, 0.0), core::f32::consts::FRAC_PI_2),
     ];
     let (status, sample) = sample3d(&points, 1.0, false);
     assert_eq!(status, StatusCode::Ok);
-    assert_eq!(sample.position, Vec3::new(10.0, 0.0, 0.0));
-    assert_eq!(sample.tangent, Vec3::X);
-    let rotation = glam::Quat::from_xyzw(
+    assert_eq!(sample.position, Vector3::new(10.0, 0.0, 0.0));
+    assert_eq!(sample.tangent, Vector3::UNIT_X);
+    let rotation = acacia_core::Quaternion::new(
         sample.rotation.x,
         sample.rotation.y,
         sample.rotation.z,
         sample.rotation.w,
     );
-    assert!((rotation * Vec3::Y - Vec3::Z).length() < 1e-6, "rolled up");
+    assert!(
+        (Vector3::UNIT_Y.transform_by_quaternion(rotation) - Vector3::UNIT_Z).length() < 1e-6,
+        "rolled up"
+    );
     let (status, sample) = sample3d(&points, 4.0, true);
     assert_eq!(status, StatusCode::Ok);
-    assert!((sample.position - Vec3::new(4.0, 0.0, 0.0)).length() < 1e-5);
+    assert!((sample.position - Vector3::new(4.0, 0.0, 0.0)).length() < 1e-5);
 
     let (status, length) = out_value(|out| {
         // SAFETY: `points` holds two readable points and `out` is a live slot.
@@ -271,13 +274,13 @@ fn a_3d_spline_samples_rolls_and_splits() {
             points.as_ptr(),
             2,
             0,
-            Vec3::new(3.0, 2.0, 0.0),
+            Vector3::new(3.0, 2.0, 0.0),
             Out::from(&mut found),
             Out::from(&mut nearest),
         )
     };
     assert_eq!((status, found), (StatusCode::Ok, 1));
-    assert!((nearest.position - Vec3::new(3.0, 0.0, 0.0)).length() < 1e-5);
+    assert!((nearest.position - Vector3::new(3.0, 0.0, 0.0)).length() < 1e-5);
     assert!((nearest.distance - 2.0).abs() < 1e-5);
 
     let mut split = [FfiSplinePoint3D::default(); 3];
@@ -286,7 +289,7 @@ fn a_3d_spline_samples_rolls_and_splits() {
     let status =
         unsafe { acacia_spline3d_split(points.as_ptr(), 2, 0, 0.5, split.as_mut_ptr(), 3, Out::from(&mut count)) };
     assert_eq!((status, count), (StatusCode::Ok, 3));
-    assert_eq!(split[1].position, Vec3::new(5.0, 0.0, 0.0));
+    assert_eq!(split[1].position, Vector3::new(5.0, 0.0, 0.0));
     assert!((split[1].roll - core::f32::consts::FRAC_PI_4).abs() < 1e-6);
 
     let mut bad = points;
@@ -355,7 +358,7 @@ fn an_entity_spline_copies_out_after_a_count_query() {
         assert_eq!(status, StatusCode::InvalidArgument);
 
         let points = vec![SplinePoint3D {
-            position: Vec3::ONE,
+            position: Vector3::ONE,
             roll: 0.5,
             mode: SplineTangentMode::Auto,
             ..SplinePoint3D::default()

@@ -34,10 +34,10 @@ fn write_color_out(
     out_b: Out<'_, f32>,
     out_a: Out<'_, f32>,
 ) -> StatusCode {
-    out_r.write(color.r);
-    out_g.write(color.g);
-    out_b.write(color.b);
-    out_a.write(color.a);
+    out_r.write(color.r());
+    out_g.write(color.g());
+    out_b.write(color.b());
+    out_a.write(color.a());
     StatusCode::Ok
 }
 
@@ -194,12 +194,11 @@ pub extern "C" fn acacia_trail_renderer_set_start_color(
     a: f32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let color = Color::new(r, g, b, a);
         write_component(
             Entity::from(entity),
             TRAIL_RENDERER_OVERLAY_KEY,
             MISSING_TRAIL_RENDERER,
-            |current| engine::check_trail_set_start_color(current, color),
+            |_| Color::try_new(r, g, b, a).ok_or(engine::LineWriteError::ColorChannelOutOfRange("start_color")),
             engine::apply_trail_set_start_color,
         )
     })
@@ -237,12 +236,11 @@ pub extern "C" fn acacia_trail_renderer_get_end_color(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_end_color(entity: FfiEntity, r: f32, g: f32, b: f32, a: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let color = Color::new(r, g, b, a);
         write_component(
             Entity::from(entity),
             TRAIL_RENDERER_OVERLAY_KEY,
             MISSING_TRAIL_RENDERER,
-            |current| engine::check_trail_set_end_color(current, color),
+            |_| Color::try_new(r, g, b, a).ok_or(engine::LineWriteError::ColorChannelOutOfRange("end_color")),
             engine::apply_trail_set_end_color,
         )
     })

@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
 use acacia_ecs::WorldTransform3D;
@@ -21,18 +22,18 @@ $test_visibility fn ray_canvas3d_world(
         return None;
     }
 
-    let normal = transform.rotation() * Vec3::Z;
+    let normal = transform.rotation().to_glam() * Vec3::Z;
     let denom = normal.dot(dir);
     if denom.abs() <= 1.0e-6 {
         return None;
     }
-    let t = (transform.position() - origin).dot(normal) / denom;
+    let t = (transform.position().to_glam() - origin).dot(normal) / denom;
     if !t.is_finite() || t < 0.0 {
         return None;
     }
 
     let point = origin + dir * t;
-    let local_scaled = transform.rotation().inverse() * (point - transform.position());
+    let local_scaled = transform.rotation().to_glam().inverse() * (point - transform.position().to_glam());
     let local = Vec2::new(
         local_scaled.x / transform.scale().x,
         local_scaled.y / transform.scale().y,

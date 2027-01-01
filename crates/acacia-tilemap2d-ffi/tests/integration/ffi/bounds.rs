@@ -137,8 +137,8 @@ fn deferred_growth_and_resize_land_at_the_flush() {
         scope.with_mut(|world| {
             let live = world.get_component::<Tilemap2D>(e).expect("tilemap present");
             assert_eq!(live.cell_bounds(), rect(2, 0, 2, 1));
-            assert_eq!(live.get_tile(IVec2::new(3, 0)), TileCell2D::new(0));
-            assert_eq!(live.get_tile(IVec2::new(0, 0)), TileCell2D::EMPTY);
+            assert_eq!(live.get_tile(Vector2Int::new(3, 0)), TileCell2D::new(0));
+            assert_eq!(live.get_tile(Vector2Int::new(0, 0)), TileCell2D::EMPTY);
             drop(live);
         });
     })
@@ -179,7 +179,7 @@ fn compress_bounds_shrinks_to_the_tiles_now_and_at_the_flush() {
         scope.with_mut(|world| {
             let live = world.get_component::<Tilemap2D>(e).expect("tilemap present");
             assert_eq!(live.cell_bounds(), rect(-1, 2, 1, 1));
-            assert_eq!(live.get_tile(IVec2::new(-1, 2)), TileCell2D::new(0));
+            assert_eq!(live.get_tile(Vector2Int::new(-1, 2)), TileCell2D::new(0));
             drop(live);
         });
     })

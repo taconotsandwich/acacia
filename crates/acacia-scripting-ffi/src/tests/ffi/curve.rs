@@ -334,7 +334,7 @@ fn derivatives_match_the_curve_crate_for_every_extrapolation() {
 
 #[test]
 fn a_rotation_derivative_crosses_as_its_angular_velocity() {
-    let quat = |q: Quat| FfiCurveValue {
+    let quat = |q: Quaternion| FfiCurveValue {
         x: q.x,
         y: q.y,
         z: q.z,
@@ -346,10 +346,10 @@ fn a_rotation_derivative_crosses_as_its_angular_velocity() {
         flags: 0,
         ..float_key(time, 0.0, 0.0, 0.0)
     };
-    let quarter = Quat::from_rotation_z(core::f32::consts::FRAC_PI_2);
-    let keys = [key(0.0, Quat::IDENTITY), key(1.0, quarter)];
+    let quarter = Quaternion::create_from_axis_angle(Vector3::UNIT_Z, core::f32::consts::FRAC_PI_2);
+    let keys = [key(0.0, Quaternion::IDENTITY), key(1.0, quarter)];
     let curve = Curve::new(
-        vec![CurveKey::new(0.0, Quat::IDENTITY), CurveKey::new(1.0, quarter)],
+        vec![CurveKey::new(0.0, Quaternion::IDENTITY), CurveKey::new(1.0, quarter)],
         CurveInterpolation::Linear,
     )
     .unwrap();

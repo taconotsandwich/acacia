@@ -124,7 +124,7 @@ pub(super) fn parse_reply(
             if min.cmpgt(max).any() {
                 return Err(invalid("'min' exceeds 'max'"));
             }
-            Some(Aabb3D::new(min, max))
+            Some(acacia_core::engine::aabb3d(min, max))
         }
     };
     Ok(ComponentEditorOutcome {

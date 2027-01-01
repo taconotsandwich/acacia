@@ -1,5 +1,6 @@
 use super::*;
-use acacia_core::Aabb3D;
+use acacia_core::engine::ToScript;
+use acacia_core::{Aabb3D, Matrix4x4};
 use acacia_ecs::Active;
 use acacia_render::FrameTarget;
 use acacia_render3d::{
@@ -52,7 +53,10 @@ fn static_pose(scene: &mut LitScene, entity: Entity, material: MaterialId, posit
             runtime_mesh: None,
             material,
             range: InstanceRange { first: 1, count: 1 },
-            bounds: Aabb3D::new(position - scale * 0.5, position + scale * 0.5),
+            bounds: Aabb3D::new(
+                (position - scale * 0.5).to_script(),
+                (position + scale * 0.5).to_script(),
+            ),
             shadow_casting_mode: acacia_core::ShadowCastingMode::Off,
             sort_layer: Default::default(),
             sort_order: Default::default(),
@@ -82,7 +86,7 @@ fn check_current_geometry(gpu: &GpuDevice, skinned: bool) {
             .vertex_count();
             let mut skin = SkinnedMeshRenderer::default();
             skin.set_skinning(
-                vec![Mat4::IDENTITY],
+                vec![Matrix4x4::IDENTITY],
                 acacia_core::SkinInfluences::new(
                     vec![1; count],
                     vec![acacia_core::SkinInfluence { joint: 0, weight: 1.0 }; count],
@@ -118,7 +122,7 @@ fn check_current_geometry(gpu: &GpuDevice, skinned: bool) {
                 .world_mut()
                 .get_component_mut::<SkinnedMeshRenderer>(entity)
                 .unwrap()
-                .set_skin_matrices(vec![Mat4::from_translation(Vec3::Y * 8.0)]);
+                .set_skin_matrices(vec![Mat4::from_translation(Vec3::Y * 8.0).to_script()]);
         } else {
             static_pose(&mut scene, entity, card, Vec3::Z * 6.0 + Vec3::Y * 32.0);
         }
@@ -136,7 +140,7 @@ fn check_current_geometry(gpu: &GpuDevice, skinned: bool) {
                 .world_mut()
                 .get_component_mut::<SkinnedMeshRenderer>(entity)
                 .unwrap()
-                .set_skin_matrices(vec![Mat4::IDENTITY]);
+                .set_skin_matrices(vec![Matrix4x4::IDENTITY]);
         } else {
             static_pose(&mut scene, entity, card, Vec3::Z * 6.0);
         }
@@ -189,7 +193,7 @@ fn realtime_capture_uses_current_skinned_deformation() {
 
 fn broad_influence(scene: &mut LitScene, entity: Entity) {
     let mut probe = scene.world_mut().get_component_mut::<ReflectionProbe>(entity).unwrap();
-    probe.set_size(Vec3::splat(40.0)).unwrap();
+    probe.set_size(Vector3::splat(40.0)).unwrap();
     probe.set_blend_distance(0.0).unwrap();
     probe.set_box_projection(false);
     probe.set_importance(0);

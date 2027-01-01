@@ -1,9 +1,8 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, Quaternion, Vector3};
 use acacia_physics_core::CollisionFlags;
 use acacia_physics3d::queries::PhysicsQueryFilter3D;
 use acacia_physics3d::systems::character::{MAX_DEPENETRATION_PER_FRAME, resolve_motion, shape_to_query};
 use acacia_physics3d::{CharacterController3D, CharacterShape3D, PhysicsWorld3D};
-use glam::{Quat, Vec3};
 
 use crate::backend::RapierBackend3D;
 
@@ -15,8 +14,8 @@ fn empty_world() -> PhysicsWorld3D {
 fn resolve_motion_no_obstacles() {
     let controller = CharacterController3D::default();
     let physics_world = empty_world();
-    let motion = Vec3::new(1.0, 0.0, 0.0);
-    let start = Vec3::ZERO;
+    let motion = Vector3::new(1.0, 0.0, 0.0);
+    let start = Vector3::ZERO;
 
     let (new_pos, flags, ground_entity, _ground_normal) =
         resolve_motion(&controller, start, motion, &physics_world, None);
@@ -57,8 +56,8 @@ fn slow_rise_is_not_snapped_to_ground() {
     // Rise by less than snap_to_ground (0.1) from rest. Pre-fix this would be
     // snapped straight back to the floor; post-fix it keeps the gained height.
     let rise = 0.05;
-    let start = Vec3::new(0.0, rest_y, 0.0);
-    let motion = Vec3::new(0.0, rise, 0.0);
+    let start = Vector3::new(0.0, rest_y, 0.0);
+    let motion = Vector3::new(0.0, rise, 0.0);
 
     let (new_pos, flags, _ground_entity, _ground_normal) = resolve_motion(&controller, start, motion, &world, None);
 
@@ -87,8 +86,8 @@ fn lateral_motion_still_snaps_to_ground() {
 
     // Start above the snapped resting height (but within snap distance) and
     // move sideways: the snap path must pull the character back down.
-    let start = Vec3::new(0.0, rest_y + 0.05, 0.0);
-    let motion = Vec3::new(0.1, 0.0, 0.0);
+    let start = Vector3::new(0.0, rest_y + 0.05, 0.0);
+    let motion = Vector3::new(0.1, 0.0, 0.0);
 
     let (new_pos, flags, ground_entity, _ground_normal) = resolve_motion(&controller, start, motion, &world, None);
 
@@ -144,7 +143,7 @@ fn make_trimesh_floor_world() -> (PhysicsWorld3D, Entity) {
 #[test]
 fn penetrating_box_escapes_and_walks() {
     let (world, _floor) = make_trimesh_floor_world();
-    let half = Vec3::new(0.4, 0.9, 0.4);
+    let half = Vector3::new(0.4, 0.9, 0.4);
     let controller = CharacterController3D {
         shape: CharacterShape3D::Box { half_extents: half },
         // Boxes are not voxel steppers here; keep step disabled so the test
@@ -153,8 +152,8 @@ fn penetrating_box_escapes_and_walks() {
         ..CharacterController3D::default()
     };
     let rest_y = half.y; // bottom face rests on the floor at y = 0.
-    let mut position = Vec3::new(0.0, rest_y - 0.45, 0.0);
-    let walk = Vec3::new(0.2, 0.0, 0.0);
+    let mut position = Vector3::new(0.0, rest_y - 0.45, 0.0);
+    let walk = Vector3::new(0.2, 0.0, 0.0);
 
     let mut total_x = 0.0;
     let mut escaped_frame = None;
@@ -194,8 +193,8 @@ fn penetrating_capsule_escapes_and_walks() {
     let (world, _floor) = make_floor_world();
     let controller = CharacterController3D::default(); // capsule hh 0.5 r 0.3
     let rest_y = 0.8;
-    let mut position = Vec3::new(0.0, rest_y - 0.45, 0.0);
-    let walk = Vec3::new(0.2, 0.0, 0.0);
+    let mut position = Vector3::new(0.0, rest_y - 0.45, 0.0);
+    let walk = Vector3::new(0.2, 0.0, 0.0);
 
     let mut total_x = 0.0;
     let mut escaped_frame = None;
@@ -234,8 +233,8 @@ fn resting_contact_does_not_jitter() {
     let controller = CharacterController3D::default();
     let rest_y = 0.8;
     // The lateral-snap steady state sits a skin_width above rest.
-    let mut position = Vec3::new(0.0, rest_y + controller.skin_width, 0.0);
-    let walk = Vec3::new(0.05, 0.0, 0.0);
+    let mut position = Vector3::new(0.0, rest_y + controller.skin_width, 0.0);
+    let walk = Vector3::new(0.05, 0.0, 0.0);
 
     let mut min_y = f32::MAX;
     let mut max_y = f32::MIN;
@@ -263,20 +262,20 @@ fn resting_contact_does_not_jitter() {
 #[test]
 fn deep_overlap_resolves_without_overshoot() {
     let (world, _floor) = make_floor_world();
-    let half = Vec3::new(0.4, 0.9, 0.4);
+    let half = Vector3::new(0.4, 0.9, 0.4);
     let controller = CharacterController3D {
         shape: CharacterShape3D::Box { half_extents: half },
         step_height: 0.0,
         ..CharacterController3D::default()
     };
     let rest_y = half.y; // bottom face rests on the floor at y = 0.
-    let mut position = Vec3::new(0.0, rest_y - 0.9, 0.0);
+    let mut position = Vector3::new(0.0, rest_y - 0.9, 0.0);
     let settle_y = rest_y + controller.skin_width;
 
     let mut prev_y = position.y;
     let mut settled = false;
     for _ in 0..32 {
-        let (new_pos, _flags, _ge, _gn) = resolve_motion(&controller, position, Vec3::ZERO, &world, None);
+        let (new_pos, _flags, _ge, _gn) = resolve_motion(&controller, position, Vector3::ZERO, &world, None);
         assert!(
             new_pos.is_finite(),
             "depenetration produced a non-finite position: {new_pos:?}"
@@ -310,22 +309,40 @@ fn deep_overlap_resolves_without_overshoot() {
 #[test]
 fn depenetration_push_scales_with_depth_and_skips_rest() {
     let (world, _floor) = make_floor_world();
-    let half = Vec3::new(0.4, 0.9, 0.4);
+    let half = Vector3::new(0.4, 0.9, 0.4);
     let qs = shape_to_query(&CharacterShape3D::Box { half_extents: half });
     let skin = 0.02;
     let rest_y = half.y; // bottom face on the floor at y = 0.
 
     // Resting flush (separation within skin): no push.
     let all = PhysicsQueryFilter3D::default();
-    let rest_push = world.depenetration(&qs, Vec3::new(0.0, rest_y + skin, 0.0), Quat::IDENTITY, skin, all);
-    assert_eq!(rest_push, Vec3::ZERO, "resting contact must not be pushed");
+    let rest_push = world.depenetration(
+        &qs,
+        Vector3::new(0.0, rest_y + skin, 0.0),
+        Quaternion::IDENTITY,
+        skin,
+        all,
+    );
+    assert_eq!(rest_push, Vector3::ZERO, "resting contact must not be pushed");
 
     // A real overlap pushes up, and a deeper overlap pushes further.
     let shallow = world
-        .depenetration(&qs, Vec3::new(0.0, rest_y - 0.3, 0.0), Quat::IDENTITY, skin, all)
+        .depenetration(
+            &qs,
+            Vector3::new(0.0, rest_y - 0.3, 0.0),
+            Quaternion::IDENTITY,
+            skin,
+            all,
+        )
         .y;
     let deeper = world
-        .depenetration(&qs, Vec3::new(0.0, rest_y - 0.6, 0.0), Quat::IDENTITY, skin, all)
+        .depenetration(
+            &qs,
+            Vector3::new(0.0, rest_y - 0.6, 0.0),
+            Quaternion::IDENTITY,
+            skin,
+            all,
+        )
         .y;
     assert!(shallow > 0.0, "overlap should push up, got {shallow}");
     assert!(
@@ -345,13 +362,13 @@ fn downcast_onto_floor_normal_points_up() {
     let controller = CharacterController3D::default();
     let qs = shape_to_query(&controller.shape);
     // Resting above the floor: a clean (non-penetrating) downward cast.
-    let start = Vec3::new(0.0, 0.8 + 0.5, 0.0);
+    let start = Vector3::new(0.0, 0.8 + 0.5, 0.0);
     let hit = world
         .shape_cast(
             &qs,
             start,
-            Quat::IDENTITY,
-            -Vec3::Y,
+            Quaternion::IDENTITY,
+            -Vector3::UNIT_Y,
             2.0,
             PhysicsQueryFilter3D {
                 layers: Some(acacia_physics3d::PhysicsLayerMask::new(controller.layers)),
@@ -360,7 +377,7 @@ fn downcast_onto_floor_normal_points_up() {
         )
         .expect("down-cast should hit the floor");
     assert!(
-        hit.normal.dot(Vec3::Y) > 0.7,
+        hit.normal.dot(Vector3::UNIT_Y) > 0.7,
         "floor normal should point up (BELOW), got {:?}",
         hit.normal
     );
@@ -376,8 +393,8 @@ fn descent_still_snaps_to_ground() {
 
     // Start above the snapped resting height and descend a little (within snap
     // distance): the snap path still pulls the character to the floor.
-    let start = Vec3::new(0.0, rest_y + 0.05, 0.0);
-    let motion = Vec3::new(0.0, -0.02, 0.0);
+    let start = Vector3::new(0.0, rest_y + 0.05, 0.0);
+    let motion = Vector3::new(0.0, -0.02, 0.0);
 
     let (new_pos, flags, ground_entity, _ground_normal) = resolve_motion(&controller, start, motion, &world, None);
 

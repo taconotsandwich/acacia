@@ -59,7 +59,7 @@ impl<'a> Builder<'a> {
             // The factor is linear light and the material's color is sRGB.
             let [r, g, b, a] = pbr.base_color_factor();
             let [r, g, b] = [r, g, b].map(linear_to_srgb);
-            Color::new(r, g, b, a)
+            acacia_core::engine::color(r, g, b, a)
         });
         let alpha_mode = over
             .as_ref()

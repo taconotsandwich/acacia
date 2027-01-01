@@ -1,7 +1,7 @@
 //! `Joint2D` through the joint exports, in both the immediate and the deferred
 //! path.
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_physics_core::JointMotor;
@@ -14,7 +14,6 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands, take_commands,
 };
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use glam::Vec2;
 
 use super::{reset_dispatch_state, setup_world};
 
@@ -25,9 +24,9 @@ fn joint(kind: FfiJointKind2D, body_a: FfiEntity, body_b: FfiEntity) -> FfiJoint
     FfiJoint2D {
         body_a: body_a.0,
         body_b: body_b.0,
-        anchor_a: Vec2::ZERO,
-        anchor_b: Vec2::ZERO,
-        axis: Vec2::X,
+        anchor_a: Vector2::ZERO,
+        anchor_b: Vector2::ZERO,
+        axis: Vector2::UNIT_X,
         min_limit: 0.0,
         max_limit: 0.0,
         motor_target_velocity: motor.target_velocity,
@@ -105,8 +104,8 @@ fn joint_round_trips_every_kind() {
         max_force: 100.0,
     };
     let fixed = FfiJoint2D {
-        anchor_a: Vec2::new(1.0, -1.0),
-        anchor_b: Vec2::new(-0.5, 2.0),
+        anchor_a: Vector2::new(1.0, -1.0),
+        anchor_b: Vector2::new(-0.5, 2.0),
         has_break_force: 1,
         break_force: 50.0,
         enable_collision: 1,
@@ -127,7 +126,7 @@ fn joint_round_trips_every_kind() {
         ..joint(FfiJointKind2D::REVOLUTE, a, b)
     };
     let prismatic = FfiJoint2D {
-        axis: Vec2::Y,
+        axis: Vector2::UNIT_Y,
         has_limits: 1,
         min_limit: 0.0,
         max_limit: 2.0,
@@ -159,7 +158,7 @@ fn joint_round_trips_every_kind() {
         (
             prismatic,
             JointKind2D::Prismatic {
-                axis: Vec2::Y,
+                axis: Vector2::UNIT_Y,
                 limits: Some((0.0, 2.0)),
                 motor: None,
             },
@@ -245,11 +244,11 @@ fn joint_set_rejects_invalid_values_and_changes_nothing() {
         ("joint kind", |j| j.kind = FfiJointKind2D(5)),
         ("prismatic joint axis", |j| {
             j.kind = FfiJointKind2D::PRISMATIC;
-            j.axis = Vec2::ZERO;
+            j.axis = Vector2::ZERO;
         }),
         ("prismatic joint axis", |j| {
             j.kind = FfiJointKind2D::PRISMATIC;
-            j.axis = Vec2::new(f32::NAN, 1.0);
+            j.axis = Vector2::new(f32::NAN, 1.0);
         }),
         ("revolute joint limits flag", |j| {
             j.kind = FfiJointKind2D::REVOLUTE;
@@ -321,8 +320,8 @@ fn joint_set_rejects_invalid_values_and_changes_nothing() {
             j.rest_length = 1.0;
             j.damping = f32::NAN;
         }),
-        ("joint anchor a", |j| j.anchor_a = Vec2::new(0.0, f32::NAN)),
-        ("joint anchor b", |j| j.anchor_b = Vec2::new(f32::INFINITY, 0.0)),
+        ("joint anchor a", |j| j.anchor_a = Vector2::new(0.0, f32::NAN)),
+        ("joint anchor b", |j| j.anchor_b = Vector2::new(f32::INFINITY, 0.0)),
         ("joint break force flag", |j| j.has_break_force = 2),
         ("joint break force", |j| {
             j.has_break_force = 1;
@@ -484,6 +483,6 @@ fn joint_2d_set_rejects_invalid_ffi_values_before_world_lookup() {
     assert_eq!(acacia_joint2d_set(entity, Some(&joint)), StatusCode::InvalidArgument);
 
     joint.kind = FfiJointKind2D::PRISMATIC;
-    joint.axis = Vec2::ZERO;
+    joint.axis = Vector2::ZERO;
     assert_eq!(acacia_joint2d_set(entity, Some(&joint)), StatusCode::InvalidArgument);
 }

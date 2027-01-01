@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::NavAreaId;
@@ -136,14 +137,14 @@ fn builder_bakes_each_obstacle_input_using_configured_agent_radius_and_area_cost
                     .all(|polygon| polygon.area == 3 && polygon.vertex_indices.len() <= 3)
             );
             for point in [
-                Vec2::new(3.0, 3.0),
-                Vec2::new(4.25, 3.0),
-                Vec2::new(8.0, 3.0),
-                Vec2::splat(8.0),
+                Vector2::new(3.0, 3.0),
+                Vector2::new(4.25, 3.0),
+                Vector2::new(8.0, 3.0),
+                Vector2::splat(8.0),
             ] {
-                assert!(query.nav_mesh().locate(point).is_none(), "{point:?}");
+                assert!(query.nav_mesh().locate(point.to_glam()).is_none(), "{point:?}");
             }
-            assert!(!query.is_reachable(Vec2::new(1.0, 6.0), Vec2::new(11.0, 6.0)));
+            assert!(!query.is_reachable(Vector2::new(1.0, 6.0).to_glam(), Vector2::new(11.0, 6.0).to_glam()));
         });
         assert_eq!(
             acacia_nav2d_builder_bake(
@@ -179,7 +180,7 @@ fn rooted_sources_and_scene_bake_load_the_world_and_reject_dead_roots() {
         NavMeshSurface2D::default().with_outline(
             square(0.0, 12.0)
                 .into_iter()
-                .map(|point| Vec2::new(point.x, point.y))
+                .map(|point| Vector2::new(point.x, point.y))
                 .collect(),
         ),
     );
@@ -198,7 +199,7 @@ fn rooted_sources_and_scene_bake_load_the_world_and_reject_dead_roots() {
             let mesh = acacia_navigation2d::engine::query(&nav, NavAgentTypeId(0))
                 .unwrap()
                 .nav_mesh();
-            assert_eq!(mesh.bounds(), (Vec2::splat(0.5), Vec2::splat(11.5)));
+            assert_eq!(mesh.bounds().to_script(), (Vector2::splat(0.5), Vector2::splat(11.5)));
             assert!(mesh.polygons().iter().all(|polygon| polygon.vertex_indices.len() <= 3));
         });
         scope.with_mut(|world| {

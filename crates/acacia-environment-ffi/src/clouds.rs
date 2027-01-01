@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector2;
 use acacia_environment::VolumetricClouds;
 use acacia_scripting_core::FfiVec2;
 
@@ -51,7 +52,7 @@ impl From<FfiVolumetricClouds> for VolumetricClouds {
             .with_cloud_type(data.cloud_type)
             .with_extinction(data.extinction)
             .with_scattering_albedo(data.scattering_albedo)
-            .with_wind(glam::Vec2::new(data.wind.x, data.wind.y))
+            .with_wind(Vector2::new(data.wind.x, data.wind.y))
             .with_weather_map(asset_id(data.weather_map))
             .with_casts_shadows(data.casts_shadows != 0)
     }

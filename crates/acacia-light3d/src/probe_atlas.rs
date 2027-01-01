@@ -1,5 +1,6 @@
 //! Baked probe volumes in one compact read-only storage allocation.
 
+use acacia_core::engine::ToGlam;
 use bytemuck::{Pod, Zeroable};
 use glam::{Affine3A, Quat, Vec3};
 
@@ -116,7 +117,10 @@ impl ProbeVolumeAtlas {
             }
             atlas.table.volumes[slot] = GpuProbeVolume {
                 world_to_local,
-                half_size_blend: (entry.volume.size * 0.5).extend(entry.volume.blend_distance).to_array(),
+                half_size_blend: (entry.volume.size * 0.5)
+                    .to_glam()
+                    .extend(entry.volume.blend_distance)
+                    .to_array(),
                 counts_offset: [nx, ny, nz, atlas.table.payload_texels],
                 strides_priority: [nx, nx * ny, nx * ny * nz, entry.volume.priority as u32],
             };

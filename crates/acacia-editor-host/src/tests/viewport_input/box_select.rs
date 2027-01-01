@@ -3,10 +3,11 @@
 //! selection, as a hierarchy multi-select does. Escape drops it and keeps
 //! the selection.
 
+use acacia_core::engine::ToScript;
+use acacia_core::{Rect, Vector2};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use acacia_core::Rect;
 use acacia_editor::dock::controller::DockState;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::NodeDimension;
@@ -261,7 +262,10 @@ fn a_marquee_from_the_world_pointer_takes_shift_to_add_command_to_remove_and_esc
         assert!(pointer(WorldPointerPhase::Move, to, modifiers).is_none());
         assert_eq!(
             marquee.get(),
-            Some(Rect::from_min_max(glam::Vec2::from(from), glam::Vec2::from(to)))
+            Some(Rect::from_min_max(
+                glam::Vec2::from(from).to_script(),
+                glam::Vec2::from(to).to_script()
+            ))
         );
         assert_eq!(selected(), before, "the box selects nothing before its release");
         let result = pointer(WorldPointerPhase::Up, to, modifiers).expect("a box selection");
@@ -353,8 +357,8 @@ fn the_marquee_shows_once_the_pointer_leaves_the_click_slop() {
     assert_eq!(
         marquee.get(),
         Some(Rect::from_min_max(
-            glam::Vec2::new(10.0, 10.0),
-            glam::Vec2::new(inside + 1.0, 12.0)
+            Vector2::new(10.0, 10.0),
+            Vector2::new(inside + 1.0, 12.0)
         ))
     );
     assert_eq!(input.drag_mode(), Some(DragMode::Box));
@@ -362,10 +366,7 @@ fn the_marquee_shows_once_the_pointer_leaves_the_click_slop() {
     input.move_pointer(&mut session, &render, [11.0, 11.0], [11.0, 11.0]);
     assert_eq!(
         marquee.get(),
-        Some(Rect::from_min_max(
-            glam::Vec2::new(10.0, 10.0),
-            glam::Vec2::new(11.0, 11.0)
-        )),
+        Some(Rect::from_min_max(Vector2::new(10.0, 10.0), Vector2::new(11.0, 11.0))),
         "back inside the slop the box keeps following the pointer"
     );
 }

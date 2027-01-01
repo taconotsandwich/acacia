@@ -8,6 +8,7 @@ use acacia_animation2d::skeleton::{
     TransformConstraintIndex,
 };
 use acacia_animation2d::{Animator2D, Animator2DError, engine};
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{Entity, NodePose2D};
 use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_ffi_abi::{ArgError, In, Out, required};
@@ -132,10 +133,10 @@ pub extern "C" fn acacia_animator2d_get_bone_local_pose(
             match engine::animator_2d_bone_local_pose(animator, BoneIndex { value: bone }) {
                 Some(pose) => {
                     out_has.write(1);
-                    out_position.write(to_ffi_vec2(pose.trs.position));
+                    out_position.write(to_ffi_vec2(pose.trs.position.to_glam()));
                     out_rotation.write(pose.trs.rotation);
-                    out_scale.write(to_ffi_vec2(pose.trs.scale));
-                    out_shear.write(to_ffi_vec2(pose.shear));
+                    out_scale.write(to_ffi_vec2(pose.trs.scale.to_glam()));
+                    out_shear.write(to_ffi_vec2(pose.shear.to_glam()));
                 }
                 None => {
                     out_has.write(0);
@@ -193,9 +194,9 @@ pub extern "C" fn acacia_animator2d_get_bone_world_pose(
             ) {
                 Some(pose) => {
                     out_has.write(1);
-                    out_position.write(to_ffi_vec2(pose.position));
+                    out_position.write(to_ffi_vec2(pose.position.to_glam()));
                     out_rotation.write(pose.rotation);
-                    out_scale.write(to_ffi_vec2(pose.scale));
+                    out_scale.write(to_ffi_vec2(pose.scale.to_glam()));
                 }
                 None => {
                     out_has.write(0);
@@ -234,7 +235,10 @@ pub extern "C" fn acacia_animator2d_set_bone_local_override(
             Ok(v) => v,
             Err(status) => return status,
         };
-        let pose = BonePose2D::new(NodePose2D::new(pos, rotation, sc), sh);
+        let pose = BonePose2D::new(
+            NodePose2D::new(pos.to_script(), rotation, sc.to_script()),
+            sh.to_script(),
+        );
         let bone = BoneIndex { value: bone };
         write_animator(
             Entity::from(entity),
@@ -327,9 +331,9 @@ pub extern "C" fn acacia_animator2d_sample_point_attachment(
             ) {
                 Some(pose) => {
                     out_has.write(1);
-                    out_position.write(to_ffi_vec2(pose.position));
+                    out_position.write(to_ffi_vec2(pose.position.to_glam()));
                     out_rotation.write(pose.rotation);
-                    out_scale.write(to_ffi_vec2(pose.scale));
+                    out_scale.write(to_ffi_vec2(pose.scale.to_glam()));
                 }
                 None => {
                     out_has.write(0);

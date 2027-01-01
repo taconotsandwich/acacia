@@ -4,6 +4,8 @@
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::DiffractionInternal as _;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_core::engine::ToGlam;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use std::fmt::Debug;
 
 #[cfg(feature = "dimension-2d")]
@@ -528,7 +530,7 @@ impl<S: RoomSpace> RoomGraph<S> {
         let mut paths = VoicePaths::default();
         for (index, listener) in listeners.iter() {
             if selection.mask & (1 << index) != 0 {
-                paths.0[index] = self.path(source, S::from_vec3(listener.position), settings);
+                paths.0[index] = self.path(source, S::from_vec3(listener.position.to_glam()), settings);
             }
         }
         paths

@@ -5,14 +5,15 @@
 //! authored local offset and writing [`WorldTransform2D`] only when the
 //! computed pose changes.
 
+use acacia_core::engine::ToGlam;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use acacia_core::{AssetId, ComponentTypeId, Entity, NodePose2D, Resource};
+use acacia_core::{AssetId, ComponentTypeId, Entity, NodePose2D, Resource, Vector2};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::world::{ComponentHook, World};
 use acacia_ecs::{Active, Component, Parent, Transform2D, WorldTransform2D, decompose_affine_2d};
-use glam::{Affine2, Vec2};
+use glam::Affine2;
 
 use crate::skeletal_animator::Animator2D;
 use crate::skeleton::{ResolvedAttachment2D, RuntimeSkinTable2D, Skeleton2D, SkeletonPose2D, Skin2D};
@@ -55,7 +56,7 @@ pub struct SocketAttachment2D {
         display = "Offset Position",
         group = crate::node_descriptors::FiniteVec2ZeroKey
     )]
-    offset_position: Vec2,
+    offset_position: Vector2,
     #[node_component(
         rename = "OffsetRotation",
         display = "Offset Rotation",
@@ -67,7 +68,7 @@ pub struct SocketAttachment2D {
         display = "Offset Scale",
         group = crate::node_descriptors::FiniteVec2OneKey
     )]
-    offset_scale: Vec2,
+    offset_scale: Vector2,
 }
 
 impl Default for SocketAttachment2D {
@@ -76,9 +77,9 @@ impl Default for SocketAttachment2D {
             source: None,
             bone_name: String::new(),
             slot_name: String::new(),
-            offset_position: Vec2::ZERO,
+            offset_position: Vector2::ZERO,
             offset_rotation: 0.0,
-            offset_scale: Vec2::ONE,
+            offset_scale: Vector2::ONE,
         }
     }
 }
@@ -141,17 +142,17 @@ impl SocketAttachment2D {
         self
     }
 
-    pub fn offset_position(&self) -> Vec2 {
+    pub fn offset_position(&self) -> Vector2 {
         self.offset_position
     }
 
-    pub fn set_offset_position(&mut self, position: Vec2) {
+    pub fn set_offset_position(&mut self, position: Vector2) {
         if position.is_finite() {
             self.offset_position = position;
         }
     }
 
-    pub fn with_offset_position(mut self, position: Vec2) -> Self {
+    pub fn with_offset_position(mut self, position: Vector2) -> Self {
         self.set_offset_position(position);
         self
     }
@@ -171,17 +172,17 @@ impl SocketAttachment2D {
         self
     }
 
-    pub fn offset_scale(&self) -> Vec2 {
+    pub fn offset_scale(&self) -> Vector2 {
         self.offset_scale
     }
 
-    pub fn set_offset_scale(&mut self, scale: Vec2) {
+    pub fn set_offset_scale(&mut self, scale: Vector2) {
         if scale.is_finite() {
             self.offset_scale = scale;
         }
     }
 
-    pub fn with_offset_scale(mut self, scale: Vec2) -> Self {
+    pub fn with_offset_scale(mut self, scale: Vector2) -> Self {
         self.set_offset_scale(scale);
         self
     }
@@ -553,7 +554,7 @@ fn compute_socket_world_transform(
             .unwrap_or_else(WorldTransform2D::identity);
 
     let offset = socket.local_offset();
-    let offset_affine = offset.to_affine();
+    let offset_affine = offset.to_matrix().to_glam();
 
     if !socket.slot_name.is_empty() {
         let slot_idx = animator.skeleton.slot_index(&socket.slot_name)?;
@@ -571,7 +572,8 @@ fn compute_socket_world_transform(
             return None;
         };
         let (pt_pos, pt_rot) = animator.pose.compute_point_pose(slot_bone, *point)?;
-        let combined = animator_world.affine() * Affine2::from_angle_translation(pt_rot, pt_pos) * offset_affine;
+        let combined =
+            animator_world.to_matrix().to_glam() * Affine2::from_angle_translation(pt_rot, pt_pos) * offset_affine;
         if !combined.is_finite() {
             return None;
         }

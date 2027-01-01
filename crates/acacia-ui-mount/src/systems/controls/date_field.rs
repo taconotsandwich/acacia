@@ -453,13 +453,13 @@ pub fn append_parts(
             .style_component(input)
             .and_then(|s| s.selection_style)
             .and_then(|selection| selection.background)
-            .map_or(SELECTION_FILL, |fill| [fill.r, fill.g, fill.b, fill.a]);
+            .map_or(SELECTION_FILL, |fill| [fill.r(), fill.g(), fill.b(), fill.a()]);
         for rect in shaped.selection_rects(text, range) {
             geo.control_rects.push(fill_rect(
-                text_origin_x(text_layout, style.text_align, shaped, rect.y) + rect.x,
-                text_layout.y + rect.y,
-                rect.width,
-                rect.height,
+                text_origin_x(text_layout, style.text_align, shaped, rect.y()) + rect.x(),
+                text_layout.y() + rect.y(),
+                rect.width(),
+                rect.height(),
                 paint_color(highlight, opacity),
             ));
         }
@@ -468,9 +468,12 @@ pub fn append_parts(
     if matches!(icon.content, GeneratedContent::None) {
         return;
     }
-    let color = paint_color([icon.color.r, icon.color.g, icon.color.b, icon.color.a], opacity);
-    let (size, right) = (10.0_f32, layout.x + layout.width - 6.0);
-    let (left, top) = (right - size, layout.y + ((layout.height - size) * 0.5).round());
+    let color = paint_color(
+        [icon.color.r(), icon.color.g(), icon.color.b(), icon.color.a()],
+        opacity,
+    );
+    let (size, right) = (10.0_f32, layout.x() + layout.width() - 6.0);
+    let (left, top) = (right - size, layout.y() + ((layout.height() - size) * 0.5).round());
     // A calendar: its outline, the bar across its top and the two rings it
     // hangs from.
     for (x, y, width, height) in [

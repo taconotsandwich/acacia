@@ -1,6 +1,7 @@
 #[path = "support/outcomes.rs"]
 mod outcomes;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
+use acacia_core::Vector3;
 use acacia_ecs::world::World;
 use acacia_tween::{TweenClock, TweenPlugin, TweenUpdatePhase, runtime};
 #[cfg(feature = "dimension-3d")]
@@ -21,7 +22,7 @@ fn indexed_replacement_burst_deduplicates_writers_without_allocations() {
     world.add_component(entity, Transform3D::default());
     let clip = TweenClip::to(
         TweenTarget::local_rotation_3d(entity).unwrap(),
-        glam::Quat::from_rotation_x(1.),
+        acacia_core::Quaternion::create_from_axis_angle(Vector3::UNIT_X, 1.),
         1.,
         TweenSettings {
             conflict: TweenConflictPolicy::Coexist,
@@ -61,14 +62,14 @@ fn a_one_shot_sequence_starts_on_the_storage_of_the_last_one() {
             .unwrap()
             .join(
                 TweenTarget::local_position_3d(entity).unwrap(),
-                glam::Vec3::X,
+                acacia_core::Vector3::UNIT_X,
                 1.,
                 Default::default(),
             )
             .unwrap()
             .join(
                 TweenTarget::local_scale_3d(entity).unwrap(),
-                glam::Vec3::ONE,
+                acacia_core::Vector3::ONE,
                 1.,
                 Default::default(),
             )
@@ -184,7 +185,7 @@ fn eased_sequence_capture_and_callback_mapping_allocate_nothing_during_ticks() {
         .append(
             TweenClip::to(
                 TweenTarget::local_position_3d(entity).unwrap(),
-                glam::Vec3::X * 10.,
+                acacia_core::Vector3::UNIT_X * 10.,
                 1.,
                 Default::default(),
             )
@@ -241,7 +242,7 @@ fn nested_incremental_group_sampling_uses_provisioned_write_storage() {
     world.add_component(child, Transform3D::default());
     let mut clip = TweenClip::to(
         TweenTarget::world_position_3d(child).unwrap(),
-        glam::Vec3::X * 2.,
+        acacia_core::Vector3::UNIT_X * 2.,
         1.,
         Default::default(),
     )
@@ -249,7 +250,7 @@ fn nested_incremental_group_sampling_uses_provisioned_write_storage() {
     .join(
         TweenClip::to(
             TweenTarget::local_position_3d(parent).unwrap(),
-            glam::Vec3::X,
+            acacia_core::Vector3::UNIT_X,
             1.,
             Default::default(),
         )
@@ -306,7 +307,7 @@ fn first_mass_completion_and_kill_with_callbacks_use_provisioned_storage() {
         let marker = markers.clone();
         let clip = TweenClip::to(
             TweenTarget::local_position_3d(entity).unwrap(),
-            glam::Vec3::ONE,
+            acacia_core::Vector3::ONE,
             1.,
             TweenSettings::default(),
         )
@@ -363,9 +364,9 @@ fn empty_ticks_preserve_resource_allocations() {
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn native_timeline_steady_updates_allocate_nothing_at_sparse_and_dense_occupancy() {
+    use acacia_core::Vector3;
     use acacia_ecs::transform3d::Transform3D;
     use acacia_tween::{TweenClip, TweenClock, TweenSettings, TweenTarget, TweenUpdatePhase, runtime};
-    use glam::Vec3;
     for capacity in [64, 65_536] {
         for live in [0, 1, 32, 33] {
             let mut world = World::new();
@@ -377,7 +378,7 @@ fn native_timeline_steady_updates_allocate_nothing_at_sparse_and_dense_occupancy
                 acacia_tween::engine::clip_play(
                     &TweenClip::to(
                         TweenTarget::local_position_3d(entity).unwrap(),
-                        Vec3::ONE,
+                        Vector3::ONE,
                         1000.0,
                         TweenSettings::default(),
                     )

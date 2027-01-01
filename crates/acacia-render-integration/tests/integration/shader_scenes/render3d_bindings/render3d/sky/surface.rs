@@ -1,7 +1,8 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution, Time};
-use acacia_core::{AlphaMode, AssetId, Color, MaterialPipelineKind};
+use acacia_core::{AlphaMode, AssetId, Color, MaterialPipelineKind, Vector3};
 use acacia_ecs::WorldTransform3D;
 use acacia_environment::{Atmosphere, EnvironmentPlugin};
 use acacia_gpu::{GpuDevice, TextureStore};
@@ -154,7 +155,7 @@ impl SurfaceRenderer {
             DirectionalLight3D::default()
                 .with_atmosphere_light(if reference { AtmosphereLight::None } else { scene.role })
                 .with_color(if reference {
-                    Color::from_linear(transmission.extend(1.0))
+                    Color::from_linear(transmission.to_glam().extend(1.0).to_script())
                 } else {
                     Color::WHITE
                 })
@@ -166,7 +167,7 @@ impl SurfaceRenderer {
         app.world.add_component(
             entity,
             acacia_ecs::Transform3D::identity()
-                .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, -sun))
+                .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, -sun).to_script())
                 .to_world(),
         );
         let camera = app.world.spawn();
@@ -183,7 +184,7 @@ impl SurfaceRenderer {
         app.world.add_component(
             camera,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(Vec3::new(0.0, scene.altitude, 0.0))
+                .with_local_position(Vector3::new(0.0, scene.altitude, 0.0))
                 .to_world(),
         );
         let material = self.material;
@@ -245,8 +246,8 @@ impl SurfaceRenderer {
         app.world.add_component(
             cube,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(Vec3::new(0.0, scene.altitude, 4.0))
-                .with_local_scale(Vec3::splat(2.0))
+                .with_local_position(Vector3::new(0.0, scene.altitude, 4.0))
+                .with_local_scale(Vector3::splat(2.0))
                 .to_world(),
         );
         let configured = configure(app);

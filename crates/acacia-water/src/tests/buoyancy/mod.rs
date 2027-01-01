@@ -1,7 +1,5 @@
+use acacia_core::{Entity, Vector2};
 use std::f32::consts::PI;
-
-use acacia_core::Entity;
-use glam::Vec2;
 
 use super::*;
 use crate::{WaterKind, WaterSurface};
@@ -13,7 +11,7 @@ fn calm(kind: WaterKind) -> WaterSurface {
     WaterSurface {
         kind,
         wind_speed: 0.0,
-        footprint: Vec2::splat(10.0),
+        footprint: Vector2::splat(10.0),
         ..WaterSurface::default()
     }
 }
@@ -39,7 +37,7 @@ fn at_rest(position: Vec3, rotation: Quat) -> FloatingBody {
 /// A wide, shallow box, which floats upright.
 fn raft() -> Buoyancy {
     Buoyancy {
-        size: Vec3::new(2.0, 0.5, 2.0),
+        size: Vector3::new(2.0, 0.5, 2.0),
         ..Buoyancy::default()
     }
 }
@@ -74,21 +72,21 @@ fn every_field_out_of_range_is_refused() {
         (
             "center",
             Buoyancy {
-                center: Vec3::new(0.0, f32::NAN, 0.0),
+                center: Vector3::new(0.0, f32::NAN, 0.0),
                 ..base.clone()
             },
         ),
         (
             "size",
             Buoyancy {
-                size: Vec3::new(1.0, 0.0, 1.0),
+                size: Vector3::new(1.0, 0.0, 1.0),
                 ..base.clone()
             },
         ),
         (
             "size",
             Buoyancy {
-                size: Vec3::new(f32::INFINITY, 1.0, 1.0),
+                size: Vector3::new(f32::INFINITY, 1.0, 1.0),
                 ..base.clone()
             },
         ),
@@ -213,7 +211,7 @@ fn a_heeled_raft_is_turned_back_upright() {
 fn an_upturned_body_displaces_as_much_water() {
     let water = still_water(WaterKind::Ocean);
     let buoyancy = Buoyancy {
-        center: Vec3::new(0.0, 0.25, 0.0),
+        center: Vector3::new(0.0, 0.25, 0.0),
         ..raft()
     };
     let upright = buoyancy.compute_pushes(&at_rest(Vec3::new(0.0, -4.0, 0.0), Quat::IDENTITY), &water, GRAVITY, DT);

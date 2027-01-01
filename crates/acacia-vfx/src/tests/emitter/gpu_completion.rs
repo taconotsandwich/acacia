@@ -101,9 +101,9 @@ fn emit_with_rotation_spin_and_custom_data_fill_their_gpu_record_lanes() {
     emitter.emit_with(
         1,
         GpuEmitParams::new()
-            .with_rotation(Quat::from_xyzw(0.0, 0.0, 2.0, 0.0))
-            .with_angular_velocity(Vec3::new(1.0, f32::NAN, 3.0))
-            .with_custom_data(Vec4::new(1.0, 2.0, 3.0, f32::INFINITY)),
+            .with_rotation(Quaternion::new(0.0, 0.0, 2.0, 0.0))
+            .with_angular_velocity(Vector3::new(1.0, f32::NAN, 3.0))
+            .with_custom_data(Vector4::new(1.0, 2.0, 3.0, f32::INFINITY)),
     );
     let plan = gpu_plan(&mut emitter, &burst_once(0, 0.5), 0.1, true, None);
 
@@ -117,7 +117,7 @@ fn emit_with_rotation_spin_and_custom_data_fill_their_gpu_record_lanes() {
 
 #[test]
 fn emit_with_color_sets_spawn_color_flag_on_gpu_record() {
-    let color = Vec4::new(0.2, 0.4, 0.6, 0.8);
+    let color = Vector4::new(0.2, 0.4, 0.6, 0.8);
     let mut emitter = gpu_emitter();
     emitter.emit_with(1, GpuEmitParams::new().with_color(color));
     let plan = gpu_plan(&mut emitter, &burst_once(0, 0.5), 0.1, true, None);

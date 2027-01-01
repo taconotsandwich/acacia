@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector2;
 
 #[test]
 fn default_pixels_per_unit_matches_spec() {
@@ -40,7 +41,7 @@ fn texture_atlas_sprite_lookup_by_name() {
     atlas.sprites.push(AtlasSpriteEntry {
         name: "idle0".to_string(),
         sprite_id: AssetId::new(),
-        rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+        rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(16.0)),
         pivot: Vec2::splat(0.5),
     });
     atlas.sprites_by_name.insert("idle0".to_string(), 0);
@@ -73,7 +74,7 @@ fn texture_atlas_texture_returns_typed_asset_ref() {
 fn stored_sprite_toml_round_trip() {
     let stored = StoredSprite {
         atlas: AssetId::new(),
-        rect: Rect::from_min_max(Vec2::ZERO, Vec2::new(16.0, 24.0)),
+        rect: Rect::from_min_max(Vector2::ZERO, Vector2::new(16.0, 24.0)),
         trim_rect: None,
         pivot: [0.5, 0.5],
         pixels_per_unit: 100.0,
@@ -104,7 +105,7 @@ fn stored_texture_atlas_toml_round_trip() {
         sprites: vec![StoredAtlasEntry {
             name: "frame_0".to_string(),
             sprite_id,
-            rect: Rect::from_min_max(Vec2::ZERO, Vec2::new(32.0, 32.0)),
+            rect: Rect::from_min_max(Vector2::ZERO, Vector2::new(32.0, 32.0)),
             pivot: [0.5, 0.5],
         }],
         filter_mode: FilterMode::Nearest,

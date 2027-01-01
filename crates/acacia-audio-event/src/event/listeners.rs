@@ -2,6 +2,8 @@ use super::{AudioEvents, EventInstance};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_spatial::{spatial::listeners::AudioListenerSelection, spatial::listeners::ListenerSet};
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_core::engine::{ToGlam, ToScript};
 
 impl EventInstance {
     /// Local selection copied from the definition when the event is created.
@@ -31,9 +33,12 @@ impl EventInstance {
                 #[cfg(feature = "dimension-3d")]
                 acacia_audio_mixer::state::options::AudioPlacement::At3D(position) => Some(position),
                 #[cfg(feature = "dimension-2d")]
-                acacia_audio_mixer::state::options::AudioPlacement::At2D(position) => Some(position.extend(0.0)),
-                _ => self.position,
+                acacia_audio_mixer::state::options::AudioPlacement::At2D(position) => {
+                    Some(position.to_glam().extend(0.0).to_script())
+                }
+                _ => self.position.to_script(),
             })
+            .to_glam()
     }
 
     pub(super) fn refresh_listener_builtins(&mut self, listeners: &ListenerSet, speed: f32) {

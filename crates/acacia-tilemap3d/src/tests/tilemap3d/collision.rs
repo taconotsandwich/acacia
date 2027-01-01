@@ -1,13 +1,14 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashMap;
 
 use acacia_app::App;
-use acacia_core::{AssetId, BodyType, Entity};
+use acacia_core::{AssetId, BodyType, Entity, Quaternion, Vector3};
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, With};
 use acacia_loader::{AssetServer, Handle};
 use acacia_mesh::{Mesh, MeshLoader, cube_mesh, encode_mesh};
 use acacia_physics3d::{Collider3D, ColliderShape3D, Rigidbody3D};
-use glam::{Affine3A, IVec3, Quat, Vec3};
+use glam::{Affine3A, IVec3, Vec3};
 
 use crate::{
     CellOrientation, ChunkColliderChild, ChunkColliderState, TileBox3D, TileCell3D, TileCollision3D, TileDef3D,
@@ -55,7 +56,7 @@ fn spawn_tilemap(world: &mut World, tiles: Vec<TileDef3D>, cells: &[IVec3]) -> E
     tilemap.set_tileset(tileset);
     for &cell in cells {
         tilemap
-            .set_tile(cell, TileCell3D::new(0, CellOrientation::IDENTITY))
+            .set_tile(cell.to_script(), TileCell3D::new(0, CellOrientation::IDENTITY))
             .unwrap();
     }
     let entity = world.spawn();
@@ -68,7 +69,7 @@ fn set_cell(world: &mut World, entity: Entity, cell: IVec3, tile: TileCell3D) {
     world
         .get_component_mut::<Tilemap3D>(entity)
         .unwrap()
-        .set_tile(cell, tile)
+        .set_tile(cell.to_script(), tile)
         .unwrap();
 }
 
@@ -81,7 +82,7 @@ fn child(world: &World, entity: Entity, chunk: IVec3) -> Option<Entity> {
 
 fn trimesh(world: &World, child: Entity) -> (Vec<Vec3>, Vec<[u32; 3]>) {
     match world.get_component::<Collider3D>(child).unwrap().shape() {
-        ColliderShape3D::Mesh { vertices, indices } => (vertices.clone(), indices.clone()),
+        ColliderShape3D::Mesh { vertices, indices } => (vertices.clone().to_glam(), indices.clone()),
         other => panic!("not a trimesh: {other:?}"),
     }
 }
@@ -235,9 +236,9 @@ fn chunk_colliders_bake_the_tilemap_scale_and_copy_its_collider_settings() {
     world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(5.0, 0.0, 0.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::new(-2.0, 1.0, 1.0))
+            .with_local_position(Vector3::new(5.0, 0.0, 0.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::new(-2.0, 1.0, 1.0))
             .to_world(),
     );
     let trigger = Collider3D::default()
@@ -256,7 +257,10 @@ fn chunk_colliders_bake_the_tilemap_scale_and_copy_its_collider_settings() {
         "scale baked in, position left to the body"
     );
     assert!((signed_volume(&vertices, &indices) - 4.0).abs() < 1e-5);
-    let mesh = ColliderShape3D::Mesh { vertices, indices };
+    let mesh = ColliderShape3D::Mesh {
+        vertices: vertices.to_script(),
+        indices,
+    };
     assert_eq!(
         *world.get_component::<Collider3D>(first).unwrap(),
         trigger.with_shape(mesh),
@@ -271,6 +275,9 @@ fn chunk_colliders_bake_the_tilemap_scale_and_copy_its_collider_settings() {
     let (vertices, indices) = trimesh(world, second);
     assert_eq!(
         *world.get_component::<Collider3D>(second).unwrap(),
-        solid.with_shape(ColliderShape3D::Mesh { vertices, indices })
+        solid.with_shape(ColliderShape3D::Mesh {
+            vertices: vertices.to_script(),
+            indices
+        })
     );
 }

@@ -10,8 +10,7 @@
 use std::path::Path;
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::AssetId;
-use acacia_core::Color;
+use acacia_core::{AssetId, Color, Vector2};
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_render2d::sprite_asset::Sprite;
@@ -37,7 +36,6 @@ use acacia_scripting_core::script_commands::{
 };
 use acacia_scripting_core::types::FfiVec2;
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
-use glam::Vec2;
 
 mod color;
 
@@ -52,12 +50,7 @@ fn sprite_of(entity: FfiEntity) -> Result<[u8; 16], StatusCode> {
 
 /// The colour `get_color` writes, or the status it fails with.
 fn color_of(entity: FfiEntity) -> Result<Color, StatusCode> {
-    let mut out = Color {
-        r: -1.0,
-        g: -1.0,
-        b: -1.0,
-        a: -1.0,
-    };
+    let mut out = Color::CLEAR;
     match acacia_sprite_renderer_get_color(entity, Out::from(&mut out)) {
         StatusCode::Ok => Ok(out),
         status => Err(status),
@@ -529,7 +522,7 @@ fn draw_mode_size_and_filter_mode_round_trip_and_validate() {
         scope.with_mut(|world| {
             let r = world.get_component::<SpriteRenderer>(e).expect("renderer present");
             assert_eq!(r.draw_mode(), SpriteDrawMode::Sliced);
-            assert_eq!(r.size(), Vec2::new(4.5, 2.25));
+            assert_eq!(r.size(), Vector2::new(4.5, 2.25));
             assert_eq!(r.filter_mode(), SpriteFilterMode::Nearest);
         });
     })
@@ -595,7 +588,7 @@ fn deferred_draw_mode_size_and_filter_mode_read_through_and_reject_invalid() {
         scope.with_mut(|world| {
             let r = world.get_component::<SpriteRenderer>(e).expect("renderer present");
             assert_eq!(r.draw_mode(), SpriteDrawMode::Tiled);
-            assert_eq!(r.size(), Vec2::new(6.0, 3.0));
+            assert_eq!(r.size(), Vector2::new(6.0, 3.0));
             assert_eq!(r.filter_mode(), SpriteFilterMode::Linear);
         });
     })

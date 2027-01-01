@@ -1,5 +1,6 @@
 use super::*;
 use acacia_animation3d::root_motion::RootMotionDelta;
+use acacia_core::Vector3;
 use acacia_ecs::World;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use glam::{Quat, Vec3};
@@ -10,7 +11,7 @@ fn root_motion_delta_checks_out_pointer_entity_liveness_and_component() {
     let entity = world.spawn();
     let ffi_entity = FfiEntity::from(entity);
     let mut delta = FfiRootMotionDelta {
-        translation: Vec3::splat(99.0),
+        translation: Vector3::splat(99.0),
         rotation: Quat::from_rotation_x(1.0).into(),
     };
 
@@ -23,7 +24,7 @@ fn root_motion_delta_checks_out_pointer_entity_liveness_and_component() {
             acacia_animator3d_get_root_motion_delta(ffi_entity, Out::from(&mut delta)),
             StatusCode::Ok
         );
-        assert_eq!(delta.translation, Vec3::ZERO);
+        assert_eq!(delta.translation, Vector3::ZERO);
         assert_eq!(Quat::from(delta.rotation), Quat::IDENTITY);
     })
     .expect("no world is bound");
@@ -41,7 +42,7 @@ fn root_motion_delta_checks_out_pointer_entity_liveness_and_component() {
             acacia_animator3d_get_root_motion_delta(ffi_entity, Out::from(&mut delta)),
             StatusCode::Ok
         );
-        assert_eq!(delta.translation, Vec3::new(1.5, -2.0, 3.25));
+        assert_eq!(delta.translation, Vector3::new(1.5, -2.0, 3.25));
         assert!((Quat::from(delta.rotation).dot(expected_rotation)).abs() > 0.9999);
     })
     .expect("no world is bound");

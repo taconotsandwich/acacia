@@ -12,7 +12,7 @@
 //! [`PhysicsWorld3D`], a force call writes [`ForceBuffer3D`], and
 //! [`center_of_mass`](Rigidbody3D::center_of_mass) reads [`Transform3D`].
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Quaternion, Vector3};
 use acacia_ecs::transform3d::Transform3D;
 use acacia_physics_core::RigidbodyError;
 use acacia_script_host::access::{CallAccess, layout_claim};
@@ -20,7 +20,6 @@ use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::registry::records::{
     CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim,
 };
-use glam::{Quat, Vec3};
 
 use super::Rigidbody3D;
 use crate::engine;
@@ -41,56 +40,64 @@ impl CallAccess for Rigidbody3D {
 impl Rigidbody3D {
     /// The linear velocity of the body of `entity`. Before the body is built
     /// this is the velocity set for it, or zero when none was set.
-    pub fn linear_velocity(ctx: &ScriptCtx<'_>, entity: Entity) -> Result<Vec3, RigidbodyError> {
+    pub fn linear_velocity(ctx: &ScriptCtx<'_>, entity: Entity) -> Result<Vector3, RigidbodyError> {
         read_body(ctx, entity, |physics| {
-            physics.linear_velocity(entity).unwrap_or(Vec3::ZERO)
+            physics.linear_velocity(entity).unwrap_or(Vector3::ZERO)
         })
     }
 
     /// Set the linear velocity of the body of `entity`. A body that is not
     /// built starts with it.
-    pub fn set_linear_velocity(ctx: &mut ScriptCtx<'_>, entity: Entity, velocity: Vec3) -> Result<(), RigidbodyError> {
+    pub fn set_linear_velocity(
+        ctx: &mut ScriptCtx<'_>,
+        entity: Entity,
+        velocity: Vector3,
+    ) -> Result<(), RigidbodyError> {
         let velocity = finite(velocity, "velocity")?;
         write_body(ctx, entity, |physics| physics.set_linear_velocity(entity, velocity))
     }
 
     /// The angular velocity of the body of `entity`. Before the body is
     /// built this is the velocity set for it, or zero when none was set.
-    pub fn angular_velocity(ctx: &ScriptCtx<'_>, entity: Entity) -> Result<Vec3, RigidbodyError> {
+    pub fn angular_velocity(ctx: &ScriptCtx<'_>, entity: Entity) -> Result<Vector3, RigidbodyError> {
         read_body(ctx, entity, |physics| {
-            physics.angular_velocity(entity).unwrap_or(Vec3::ZERO)
+            physics.angular_velocity(entity).unwrap_or(Vector3::ZERO)
         })
     }
 
     /// Set the angular velocity of the body of `entity`. A body that is not
     /// built starts with it.
-    pub fn set_angular_velocity(ctx: &mut ScriptCtx<'_>, entity: Entity, velocity: Vec3) -> Result<(), RigidbodyError> {
+    pub fn set_angular_velocity(
+        ctx: &mut ScriptCtx<'_>,
+        entity: Entity,
+        velocity: Vector3,
+    ) -> Result<(), RigidbodyError> {
         let velocity = finite(velocity, "angular velocity")?;
         write_body(ctx, entity, |physics| physics.set_angular_velocity(entity, velocity))
     }
 
     /// Push the body of `entity` with `force` through the next physics step.
-    pub fn add_force(ctx: &mut ScriptCtx<'_>, entity: Entity, force: Vec3) -> Result<(), RigidbodyError> {
+    pub fn add_force(ctx: &mut ScriptCtx<'_>, entity: Entity, force: Vector3) -> Result<(), RigidbodyError> {
         let force = finite(force, "force")?;
         queue(ctx, entity, |forces| forces.add_force(entity, force))
     }
 
     /// Change the momentum of the body of `entity` by `impulse` at the next
     /// physics step.
-    pub fn add_impulse(ctx: &mut ScriptCtx<'_>, entity: Entity, impulse: Vec3) -> Result<(), RigidbodyError> {
+    pub fn add_impulse(ctx: &mut ScriptCtx<'_>, entity: Entity, impulse: Vector3) -> Result<(), RigidbodyError> {
         let impulse = finite(impulse, "impulse")?;
         queue(ctx, entity, |forces| forces.add_impulse(entity, impulse))
     }
 
     /// Turn the body of `entity` with `torque` through the next physics step.
-    pub fn add_torque(ctx: &mut ScriptCtx<'_>, entity: Entity, torque: Vec3) -> Result<(), RigidbodyError> {
+    pub fn add_torque(ctx: &mut ScriptCtx<'_>, entity: Entity, torque: Vector3) -> Result<(), RigidbodyError> {
         let torque = finite(torque, "torque")?;
         queue(ctx, entity, |forces| forces.add_torque(entity, torque))
     }
 
     /// Change the angular momentum of the body of `entity` by `impulse` at
     /// the next physics step.
-    pub fn add_torque_impulse(ctx: &mut ScriptCtx<'_>, entity: Entity, impulse: Vec3) -> Result<(), RigidbodyError> {
+    pub fn add_torque_impulse(ctx: &mut ScriptCtx<'_>, entity: Entity, impulse: Vector3) -> Result<(), RigidbodyError> {
         let impulse = finite(impulse, "torque impulse")?;
         queue(ctx, entity, |forces| forces.add_torque_impulse(entity, impulse))
     }
@@ -100,8 +107,8 @@ impl Rigidbody3D {
     pub fn add_force_at_position(
         ctx: &mut ScriptCtx<'_>,
         entity: Entity,
-        force: Vec3,
-        position: Vec3,
+        force: Vector3,
+        position: Vector3,
     ) -> Result<(), RigidbodyError> {
         let force = finite(force, "force")?;
         let position = finite(position, "position")?;
@@ -113,8 +120,8 @@ impl Rigidbody3D {
     pub fn add_impulse_at_position(
         ctx: &mut ScriptCtx<'_>,
         entity: Entity,
-        impulse: Vec3,
-        position: Vec3,
+        impulse: Vector3,
+        position: Vector3,
     ) -> Result<(), RigidbodyError> {
         let impulse = finite(impulse, "impulse")?;
         let position = finite(position, "position")?;
@@ -125,14 +132,14 @@ impl Rigidbody3D {
 
     /// Move the kinematic body of `entity` to `target` on the next physics
     /// step. A body that is not built moves there on its first step.
-    pub fn move_position(ctx: &mut ScriptCtx<'_>, entity: Entity, target: Vec3) -> Result<(), RigidbodyError> {
+    pub fn move_position(ctx: &mut ScriptCtx<'_>, entity: Entity, target: Vector3) -> Result<(), RigidbodyError> {
         let target = finite(target, "target position")?;
         write_body(ctx, entity, |physics| physics.move_position(entity, target))
     }
 
     /// Turn the kinematic body of `entity` to `target` on the next physics
     /// step. A body that is not built turns there on its first step.
-    pub fn move_rotation(ctx: &mut ScriptCtx<'_>, entity: Entity, target: Quat) -> Result<(), RigidbodyError> {
+    pub fn move_rotation(ctx: &mut ScriptCtx<'_>, entity: Entity, target: Quaternion) -> Result<(), RigidbodyError> {
         let target = rotation(target, "target rotation")?;
         write_body(ctx, entity, |physics| physics.move_rotation(entity, target))
     }
@@ -152,7 +159,7 @@ impl Rigidbody3D {
 
     /// The world-space center of mass of the body of `entity`: before the
     /// body is built, the local position of the node.
-    pub fn center_of_mass(ctx: &ScriptCtx<'_>, entity: Entity) -> Result<Vec3, RigidbodyError> {
+    pub fn center_of_mass(ctx: &ScriptCtx<'_>, entity: Entity) -> Result<Vector3, RigidbodyError> {
         let center = read_body(ctx, entity, |physics| physics.center_of_mass(entity))?;
         Ok(center.unwrap_or_else(|| engine::unbuilt_center_of_mass(ctx.get_on::<Transform3D>(entity).as_deref())))
     }
@@ -218,7 +225,7 @@ fn queue(ctx: &mut ScriptCtx<'_>, entity: Entity, push: impl FnOnce(&mut ForceBu
     Ok(())
 }
 
-fn finite(value: Vec3, name: &'static str) -> Result<Vec3, RigidbodyError> {
+fn finite(value: Vector3, name: &'static str) -> Result<Vector3, RigidbodyError> {
     if value.is_finite() {
         Ok(value)
     } else {
@@ -228,7 +235,7 @@ fn finite(value: Vec3, name: &'static str) -> Result<Vec3, RigidbodyError> {
 
 /// `value` as a rotation the C ABI also accepts: finite and not the zero
 /// quaternion.
-fn rotation(value: Quat, name: &'static str) -> Result<Quat, RigidbodyError> {
+fn rotation(value: Quaternion, name: &'static str) -> Result<Quaternion, RigidbodyError> {
     if !value.is_finite() {
         return Err(RigidbodyError::NotFinite(name));
     }

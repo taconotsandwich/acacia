@@ -259,12 +259,12 @@ impl InputActionValue for f32 {
 
 impl InputActionValue for [f32; 2] {
     fn from_value(value: &InputValue) -> Self {
-        value.vector2()
+        value.vector2().to_array()
     }
 
     fn try_from_value(value: &InputValue) -> Option<Self> {
         match value {
-            InputValue::Vector2(value) => Some(*value),
+            InputValue::Vector2(value) => Some((*value).to_array()),
             _ => None,
         }
     }

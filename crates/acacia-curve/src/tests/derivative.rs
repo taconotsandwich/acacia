@@ -1,9 +1,9 @@
+use acacia_core::engine::ToGlam;
 use alloc::vec;
 use core::f32::consts::FRAC_PI_2;
 
-use acacia_core::Color;
+use acacia_core::{Color, Quaternion, Vector3, Vector4};
 use acacia_value::{Length, Value};
-use glam::{Quat, Vec3, Vec4};
 
 use crate::{Curve, CurveExtrapolation, CurveInterpolation, CurveKey, Ease};
 
@@ -89,14 +89,14 @@ fn steps_single_keys_and_unreadable_times_do_not_change() {
 fn a_rotation_reports_its_angular_velocity() {
     let curve = Curve::new(
         vec![
-            CurveKey::new(0.0, Quat::IDENTITY),
-            CurveKey::new(2.0, Quat::from_rotation_z(FRAC_PI_2)),
+            CurveKey::new(0.0, Quaternion::IDENTITY),
+            CurveKey::new(2.0, Quaternion::create_from_axis_angle(Vector3::UNIT_Z, FRAC_PI_2)),
         ],
         CurveInterpolation::Linear,
     )
     .unwrap();
     let velocity = curve.sample_derivative(1.0);
-    assert!((velocity - Vec3::new(0.0, 0.0, FRAC_PI_2 / 2.0)).length() < 1e-6);
+    assert!((velocity - Vector3::new(0.0, 0.0, FRAC_PI_2 / 2.0)).length() < 1e-6);
 }
 
 #[test]
@@ -107,8 +107,8 @@ fn a_color_reports_the_change_of_its_linear_light_channels() {
     )
     .unwrap();
     let expected = (Color::RED.to_linear() - Color::BLACK.to_linear()) / 2.0;
-    assert!((curve.sample_derivative(0.5) - expected).length() < 1e-6);
-    assert_eq!(curve.sample_derivative(3.0), Vec4::ZERO);
+    assert!((curve.sample_derivative(0.5).to_glam() - expected.to_glam()).length() < 1e-6);
+    assert_eq!(curve.sample_derivative(3.0), Vector4::ZERO);
 }
 
 #[test]

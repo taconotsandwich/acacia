@@ -2,6 +2,7 @@ use super::settings::{LoggedShadowOverrides, fit_atlas_size};
 use super::*;
 use acacia_binary::{Table, Value};
 use acacia_core::SettingValue;
+use acacia_core::engine::ToScript;
 use acacia_light3d::Shadows;
 use acacia_light3d::shadow::{ShadowFilter, ShadowQuality};
 use acacia_render::engine::{CurrentCameraRenderOverrides, NativeRenderFeature};
@@ -433,8 +434,7 @@ fn the_frame_draws_local_shadow_layers_and_outputs_only_import_them() {
 fn shadow_casters_capture_and_pipeline_selection_policies() {
     use crate::draw::{DrawCommand, MaterialPassBindGroups};
     use crate::sort_key::SortKey;
-    use acacia_core::{AlphaMode, ShadowCastingMode};
-    use acacia_core::{AssetId, MaterialPipelineKind};
+    use acacia_core::{AlphaMode, AssetId, MaterialPipelineKind, ShadowCastingMode};
     use acacia_gpu::{GpuBindGroupId, GpuBufferId};
     use acacia_mesh::MeshVertexAttributes;
     use acacia_render3d::{GpuMesh, MaterialId};
@@ -639,11 +639,11 @@ fn shadow_batch_plan_and_view_cull_params_follow_opaque_batches() {
     assert_eq!(params.items_word_offset, 3);
     assert_eq!(
         &params.frustum_planes[0..6],
-        &frustum_planes_from_frustum(&Frustum::from_view_proj(view0))
+        &frustum_planes_from_frustum(&Frustum::from_view_proj(view0.to_script()))
     );
     assert_eq!(
         &params.frustum_planes[6..12],
-        &frustum_planes_from_frustum(&Frustum::from_view_proj(view1))
+        &frustum_planes_from_frustum(&Frustum::from_view_proj(view1.to_script()))
     );
     assert_eq!(params.frustum_planes[12], [0.0; 4]);
     assert_eq!(MAX_COMPACT_CULL_VIEWS, 8);

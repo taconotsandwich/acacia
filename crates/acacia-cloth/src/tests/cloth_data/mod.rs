@@ -46,9 +46,9 @@ fn accessors_read_the_defaults() {
     assert_eq!(cloth.stretch_stiffness(), 1.0);
     assert_eq!(cloth.bend_stiffness(), 0.0);
     assert_eq!(cloth.damping(), 0.0);
-    assert_eq!(cloth.external_acceleration(), Vec3::ZERO);
+    assert_eq!(cloth.external_acceleration(), Vector3::ZERO);
     assert!(cloth.use_gravity());
-    assert_eq!(cloth.gravity(), Vec3::new(0.0, -9.81, 0.0));
+    assert_eq!(cloth.gravity(), Vector3::new(0.0, -9.81, 0.0));
     assert_eq!(cloth.friction(), 0.0);
     assert_eq!(cloth.self_collision_distance(), 0.0);
     assert_eq!(cloth.world_collision_distance(), 0.0);
@@ -61,8 +61,8 @@ fn builders_store_every_valid_value() {
         .with_stretch_stiffness(0.5)
         .and_then(|cloth| cloth.with_bend_stiffness(0.25))
         .and_then(|cloth| cloth.with_damping(0.125))
-        .and_then(|cloth| cloth.with_external_acceleration(Vec3::new(1.0, 0.0, -1.0)))
-        .and_then(|cloth| cloth.with_gravity(Vec3::new(0.0, -1.62, 0.0)))
+        .and_then(|cloth| cloth.with_external_acceleration(Vector3::new(1.0, 0.0, -1.0)))
+        .and_then(|cloth| cloth.with_gravity(Vector3::new(0.0, -1.62, 0.0)))
         .and_then(|cloth| cloth.with_friction(0.75))
         .and_then(|cloth| cloth.with_self_collision_distance(0.02))
         .and_then(|cloth| cloth.with_world_collision_distance(0.01))
@@ -73,8 +73,8 @@ fn builders_store_every_valid_value() {
     assert_eq!(cloth.stretch_stiffness(), 0.5);
     assert_eq!(cloth.bend_stiffness(), 0.25);
     assert_eq!(cloth.damping(), 0.125);
-    assert_eq!(cloth.external_acceleration(), Vec3::new(1.0, 0.0, -1.0));
-    assert_eq!(cloth.gravity(), Vec3::new(0.0, -1.62, 0.0));
+    assert_eq!(cloth.external_acceleration(), Vector3::new(1.0, 0.0, -1.0));
+    assert_eq!(cloth.gravity(), Vector3::new(0.0, -1.62, 0.0));
     assert_eq!(cloth.friction(), 0.75);
     assert_eq!(cloth.self_collision_distance(), 0.02);
     assert_eq!(cloth.world_collision_distance(), 0.01);
@@ -101,13 +101,13 @@ fn setters_reject_invalid_values_and_leave_the_cloth_unchanged() {
         Err(non_negative("world collision distance", -0.25))
     );
     assert_eq!(
-        cloth.set_external_acceleration(Vec3::new(f32::NAN, 0.0, 0.0)),
+        cloth.set_external_acceleration(Vector3::new(f32::NAN, 0.0, 0.0)),
         Err(ClothConfigError::NonFiniteVec3 {
             field: "external acceleration"
         })
     );
     assert_eq!(
-        cloth.set_gravity(Vec3::new(0.0, f32::INFINITY, 0.0)),
+        cloth.set_gravity(Vector3::new(0.0, f32::INFINITY, 0.0)),
         Err(ClothConfigError::NonFiniteVec3 { field: "gravity" })
     );
     assert_eq!(

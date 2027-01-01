@@ -1,12 +1,12 @@
 use super::outcomes::reported_outcome;
-use acacia_core::ComponentTypeId;
+use acacia_core::engine::ToGlam;
+use acacia_core::{ComponentTypeId, Quaternion, Vector2, Vector3, Vector4};
 use acacia_ecs::World;
 use acacia_tween::engine::WorldTween;
 use acacia_tween::{
     TweenAxis, TweenBindings, TweenClip, TweenClock, TweenEffects, TweenError, TweenOutcome, TweenPunchSettings,
     TweenSettings, TweenShakeSettings, TweenTarget, TweenUpdatePhase, runtime,
 };
-use glam::{Quat, Vec2, Vec3, Vec4};
 use std::{alloc::Layout, mem::offset_of};
 
 #[test]
@@ -29,15 +29,15 @@ fn offset_destinations_require_registered_metadata_and_match_its_value_type() {
         acacia_tween::engine::clip_play(&scalar, &mut world),
         Err(TweenError::MissingBinding)
     ));
-    acacia_tween::engine::binding_register::<Vec3>(&mut world, id, "vector", 4).unwrap();
+    acacia_tween::engine::binding_register::<Vector3>(&mut world, id, "vector", 4).unwrap();
     assert!(matches!(
         acacia_tween::engine::clip_play(&scalar, &mut world),
         Err(TweenError::TypeMismatch)
     ));
     let handle = acacia_tween::engine::clip_play(
         &TweenClip::to(
-            acacia_tween::engine::target_field::<Vec3>(entity, id, 4).unwrap(),
-            Vec3::ONE,
+            acacia_tween::engine::target_field::<Vector3>(entity, id, 4).unwrap(),
+            Vector3::ONE,
             1.,
             Default::default(),
         )
@@ -55,10 +55,10 @@ fn offset_destinations_require_registered_metadata_and_match_its_value_type() {
 #[component(clone = never)]
 struct Values {
     scalar: f32,
-    v2: Vec2,
-    v3: Vec3,
-    v4: Vec4,
-    rotation: Quat,
+    v2: Vector2,
+    v3: Vector3,
+    v4: Vector4,
+    rotation: Quaternion,
 }
 
 fn tick(world: &mut World) {
@@ -110,11 +110,11 @@ fn native_fields_use_typed_accessors_for_every_supported_value() {
     )
     .unwrap();
     assert_eq!(
-        acacia_tween::engine::binding_resolve::<Vec3>(&world, id, "v3").unwrap(),
+        acacia_tween::engine::binding_resolve::<Vector3>(&world, id, "v3").unwrap(),
         v3
     );
     assert_eq!(
-        acacia_tween::engine::binding_resolve::<Quat>(&world, id, "v4"),
+        acacia_tween::engine::binding_resolve::<Quaternion>(&world, id, "v4"),
         Err(TweenError::TypeMismatch)
     );
     assert_eq!(
@@ -128,18 +128,18 @@ fn native_fields_use_typed_accessors_for_every_supported_value() {
         e,
         Values {
             scalar: 0.,
-            v2: Vec2::ZERO,
-            v3: Vec3::ZERO,
-            v4: Vec4::ZERO,
-            rotation: Quat::IDENTITY,
+            v2: Vector2::ZERO,
+            v3: Vector3::ZERO,
+            v4: Vector4::ZERO,
+            rotation: Quaternion::IDENTITY,
         },
     );
     let scalar = WorldTween::float(&mut world, e, scalar, 10., 1., TweenSettings::default()).unwrap();
-    WorldTween::color(&mut world, e, v4, Vec4::ONE, 1., TweenSettings::default()).unwrap();
+    WorldTween::color(&mut world, e, v4, Vector4::ONE, 1., TweenSettings::default()).unwrap();
     WorldTween::to(
         &mut world,
         TweenTarget::component(e, v2).unwrap(),
-        Vec2::splat(4.),
+        Vector2::splat(4.),
         1.,
         TweenSettings::default(),
     )
@@ -147,7 +147,7 @@ fn native_fields_use_typed_accessors_for_every_supported_value() {
     WorldTween::to(
         &mut world,
         TweenTarget::component(e, v3).unwrap(),
-        Vec3::splat(6.),
+        Vector3::splat(6.),
         1.,
         TweenSettings::default(),
     )
@@ -155,7 +155,7 @@ fn native_fields_use_typed_accessors_for_every_supported_value() {
     WorldTween::to(
         &mut world,
         TweenTarget::component(e, rotation).unwrap(),
-        Quat::from_rotation_z(1.),
+        Quaternion::create_from_axis_angle(Vector3::UNIT_Z, 1.),
         1.,
         TweenSettings::default(),
     )
@@ -167,10 +167,14 @@ fn native_fields_use_typed_accessors_for_every_supported_value() {
     {
         let v = world.get_component::<Values>(e).unwrap();
         assert_eq!(v.scalar, 5.);
-        assert_eq!(v.v2, Vec2::splat(2.));
-        assert_eq!(v.v3, Vec3::splat(3.));
-        assert_eq!(v.v4, Vec4::splat(0.5));
-        assert!(v.rotation.abs_diff_eq(Quat::from_rotation_z(0.5), 1e-6));
+        assert_eq!(v.v2, Vector2::splat(2.));
+        assert_eq!(v.v3, Vector3::splat(3.));
+        assert_eq!(v.v4, Vector4::splat(0.5));
+        assert!(
+            v.rotation
+                .to_glam()
+                .abs_diff_eq(Quaternion::create_from_axis_angle(Vector3::UNIT_Z, 0.5).to_glam(), 1e-6)
+        );
     }
     acacia_tween::engine::handle_pause(&scalar, &mut world).unwrap();
     world.remove_component::<Values>(e);
@@ -185,14 +189,14 @@ fn byte_field_metadata_validates_layout_and_rejects_redefinition() {
     world
         .component_registry_mut()
         .register_by_id(id, Layout::from_size_align(32, 4).unwrap(), None, None, "Bytes");
-    let binding = acacia_tween::engine::binding_register::<Vec3>(&mut world, id, "nested.vector", 4).unwrap();
+    let binding = acacia_tween::engine::binding_register::<Vector3>(&mut world, id, "nested.vector", 4).unwrap();
     assert_eq!(binding.byte_offset(), 4);
     assert_eq!(
-        acacia_tween::engine::binding_register::<Vec3>(&mut world, id, "nested.vector", 4).unwrap(),
+        acacia_tween::engine::binding_register::<Vector3>(&mut world, id, "nested.vector", 4).unwrap(),
         binding
     );
     assert_eq!(
-        acacia_tween::engine::binding_register::<Vec3>(&mut world, id, "nested.vector", 8),
+        acacia_tween::engine::binding_register::<Vector3>(&mut world, id, "nested.vector", 8),
         Err(TweenError::TypeMismatch)
     );
     assert_eq!(
@@ -200,14 +204,14 @@ fn byte_field_metadata_validates_layout_and_rejects_redefinition() {
         Err(TweenError::TypeMismatch)
     );
     for (path, offset) in [("", 0), ("a..b", 0), ("bad", 2), ("large", 28), ("overflow", u32::MAX)] {
-        assert!(acacia_tween::engine::binding_register::<Vec3>(&mut world, id, path, offset).is_err());
+        assert!(acacia_tween::engine::binding_register::<Vector3>(&mut world, id, path, offset).is_err());
     }
     let e = world.spawn();
     world.add_component_by_id(e, id, &[0; 32]).unwrap();
     let handle = acacia_tween::engine::clip_play(
         &TweenClip::to(
             TweenTarget::component(e, binding).unwrap(),
-            Vec3::new(2., 4., 6.),
+            Vector3::new(2., 4., 6.),
             1.,
             TweenSettings::default(),
         )
@@ -224,15 +228,15 @@ fn byte_field_metadata_validates_layout_and_rejects_redefinition() {
 
 #[test]
 fn axes_colors_and_effects_refuse_shapes_they_cannot_animate() {
-    let named = |name: &str| TweenTarget::<Vec2>::named(name).unwrap();
+    let named = |name: &str| TweenTarget::<Vector2>::named(name).unwrap();
     assert!(TweenTarget::axis(named("flat"), TweenAxis::Y).is_ok());
     assert_eq!(
         TweenTarget::axis(named("flat"), TweenAxis::Z).err(),
         Some(TweenError::TypeMismatch)
     );
-    assert!(TweenTarget::axis(TweenTarget::<Vec3>::named("deep").unwrap(), TweenAxis::Z).is_ok());
+    assert!(TweenTarget::axis(TweenTarget::<Vector3>::named("deep").unwrap(), TweenAxis::Z).is_ok());
     assert_eq!(
-        TweenTarget::axis(TweenTarget::<Quat>::named("turn").unwrap(), TweenAxis::X).err(),
+        TweenTarget::axis(TweenTarget::<Quaternion>::named("turn").unwrap(), TweenAxis::X).err(),
         Some(TweenError::TypeMismatch)
     );
     assert_eq!(
@@ -249,16 +253,16 @@ fn axes_colors_and_effects_refuse_shapes_they_cannot_animate() {
         frequency: 10.,
         damping: 1.,
     };
-    let turn = || TweenTarget::<Quat>::named("turn").unwrap();
+    let turn = || TweenTarget::<Quaternion>::named("turn").unwrap();
     assert_eq!(
-        TweenEffects::shake(turn(), Quat::IDENTITY, 1., shake).err(),
+        TweenEffects::shake(turn(), Quaternion::IDENTITY, 1., shake).err(),
         Some(TweenError::TypeMismatch)
     );
     assert_eq!(
-        TweenEffects::punch(turn(), Quat::IDENTITY, 1., punch).err(),
+        TweenEffects::punch(turn(), Quaternion::IDENTITY, 1., punch).err(),
         Some(TweenError::TypeMismatch)
     );
-    assert!(TweenEffects::shake(TweenTarget::<Vec3>::named("deep").unwrap(), Vec3::ONE, 1., shake).is_ok());
+    assert!(TweenEffects::shake(TweenTarget::<Vector3>::named("deep").unwrap(), Vector3::ONE, 1., shake).is_ok());
     assert!(TweenEffects::punch(TweenTarget::<f32>::named("one").unwrap(), 1., 1., punch).is_ok());
 
     let mut world = World::new();
@@ -273,7 +277,7 @@ fn axes_colors_and_effects_refuse_shapes_they_cannot_animate() {
     .unwrap();
     let entity = world.spawn();
     assert_eq!(
-        WorldTween::color(&mut world, entity, v3, Vec3::ONE, 1., TweenSettings::default()).err(),
+        WorldTween::color(&mut world, entity, v3, Vector3::ONE, 1., TweenSettings::default()).err(),
         Some(TweenError::TypeMismatch)
     );
 }
@@ -281,14 +285,14 @@ fn axes_colors_and_effects_refuse_shapes_they_cannot_animate() {
 #[test]
 fn bind_target_rejects_symbolic_channel_targets_and_accepts_concrete_ones() {
     let mut bindings = TweenBindings::new();
-    let symbolic = TweenTarget::axis(TweenTarget::<Vec3>::named("pos").unwrap(), TweenAxis::X).unwrap();
+    let symbolic = TweenTarget::axis(TweenTarget::<Vector3>::named("pos").unwrap(), TweenAxis::X).unwrap();
     assert_eq!(
         bindings.bind_target("axis", symbolic).err(),
         Some(TweenError::MissingBinding)
     );
 
     let concrete = TweenTarget::axis(
-        acacia_tween::engine::target_output(Vec3::ZERO, |_, _| {}).unwrap(),
+        acacia_tween::engine::target_output(Vector3::ZERO, |_, _| {}).unwrap(),
         TweenAxis::X,
     )
     .unwrap();
@@ -302,7 +306,7 @@ fn overlapping_registered_field_offsets_enforce_conflict_policy() {
     world
         .component_registry_mut()
         .register_by_id(id, Layout::from_size_align(16, 4).unwrap(), None, None, "VecBytes");
-    let vec_binding = acacia_tween::engine::binding_register::<Vec3>(&mut world, id, "vec", 0).unwrap();
+    let vec_binding = acacia_tween::engine::binding_register::<Vector3>(&mut world, id, "vec", 0).unwrap();
     let y_binding = acacia_tween::engine::binding_register::<f32>(&mut world, id, "vec.y", 4).unwrap();
     let entity = world.spawn();
     world.add_component_by_id(entity, id, &[0; 16]).unwrap();
@@ -310,7 +314,7 @@ fn overlapping_registered_field_offsets_enforce_conflict_policy() {
     let first = acacia_tween::engine::clip_play(
         &TweenClip::to(
             TweenTarget::component(entity, vec_binding).unwrap(),
-            Vec3::ONE,
+            Vector3::ONE,
             1.,
             TweenSettings::default(),
         )
@@ -353,11 +357,11 @@ fn registered_native_fields_conflict_with_transform_adapters_by_actual_range() {
     .unwrap();
     let e = world.spawn();
     world.add_component(e, Transform3D::default());
-    let old = WorldTween::position(&mut world, e, Vec3::ONE, 1., TweenSettings::default()).unwrap();
+    let old = WorldTween::position(&mut world, e, Vector3::ONE, 1., TweenSettings::default()).unwrap();
     WorldTween::to(
         &mut world,
         TweenTarget::component(e, binding).unwrap(),
-        Vec3::splat(4.),
+        Vector3::splat(4.),
         1.,
         TweenSettings::default(),
     )
@@ -367,6 +371,6 @@ fn registered_native_fields_conflict_with_transform_adapters_by_actual_range() {
     tick(&mut world);
     assert_eq!(
         world.get_component::<Transform3D>(e).unwrap().local_position(),
-        Vec3::splat(2.)
+        Vector3::splat(2.)
     );
 }

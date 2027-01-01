@@ -3,6 +3,7 @@ use crate::ffi_types::FfiAudioListener;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::engine::Validate;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
+use acacia_core::Vector3;
 
 impl IntoFfi<FfiAudioListener> for AudioListener {
     fn into_ffi(self) -> FfiAudioListener {
@@ -35,10 +36,10 @@ impl FromFfi<FfiAudioListener> for AudioListener {
             });
         }
         let listener = Self {
-            position: glam::Vec3::new(value.position_x, value.position_y, value.position_z),
-            forward: glam::Vec3::new(value.forward_x, value.forward_y, value.forward_z),
-            up: glam::Vec3::new(value.up_x, value.up_y, value.up_z),
-            velocity: glam::Vec3::new(value.velocity_x, value.velocity_y, value.velocity_z),
+            position: Vector3::new(value.position_x, value.position_y, value.position_z),
+            forward: Vector3::new(value.forward_x, value.forward_y, value.forward_z),
+            up: Vector3::new(value.up_x, value.up_y, value.up_z),
+            velocity: Vector3::new(value.velocity_x, value.velocity_y, value.velocity_z),
             volume: value.volume,
             weight: value.weight,
             enabled: value.enabled != 0,

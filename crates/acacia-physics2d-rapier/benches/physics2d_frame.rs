@@ -11,7 +11,7 @@ use std::hint::black_box;
 
 use acacia_app::{App, DefaultPlugins, Time};
 use acacia_benchmark_support::{Instructions, criterion_case, criterion_parameterized_cases};
-use acacia_core::{BodyType, Entity, PhysicsEventPhase};
+use acacia_core::{BodyType, Entity, PhysicsEventPhase, Vector2};
 use acacia_ecs::{
     Active, DEFAULT_FIXED_DELTA_SECS, EventReader, FixedTimestep, Phase, Query, ResMut, Resource, Transform2D,
 };
@@ -23,7 +23,6 @@ use acacia_physics2d::{
 };
 use acacia_physics2d_rapier::PhysicsPlugin2D;
 use criterion::{Criterion, criterion_main};
-use glam::Vec2;
 
 /// Frames a case counts. Several, so that a frame in which the broad phase
 /// happens to rebuild a part of its tree does not decide the count.
@@ -67,19 +66,19 @@ fn sleeping(app: &App) -> usize {
     with_physics(app, PhysicsWorld2D::sleeping_body_count)
 }
 
-fn body_position(app: &App, entity: Entity) -> Vec2 {
+fn body_position(app: &App, entity: Entity) -> Vector2 {
     with_physics(app, |world| world.body_pose(entity).expect("the body is built").0)
 }
 
-fn rectangle(half_extents: Vec2) -> Collider2D {
+fn rectangle(half_extents: Vector2) -> Collider2D {
     Collider2D::default().with_shape(ColliderShape2D::Box { half_extents })
 }
 
 fn crate_collider() -> Collider2D {
-    rectangle(Vec2::splat(0.5))
+    rectangle(Vector2::splat(0.5))
 }
 
-fn place(app: &mut App, position: Vec2) -> Entity {
+fn place(app: &mut App, position: Vector2) -> Entity {
     let entity = app.world.spawn();
     let transform = Transform2D::identity().with_local_position(position);
     app.world.insert(entity, transform);
@@ -87,7 +86,7 @@ fn place(app: &mut App, position: Vec2) -> Entity {
     entity
 }
 
-fn spawn_body(app: &mut App, body_type: BodyType, collider: Collider2D, position: Vec2) -> Entity {
+fn spawn_body(app: &mut App, body_type: BodyType, collider: Collider2D, position: Vector2) -> Entity {
     let entity = place(app, position);
     app.world
         .insert(entity, Rigidbody2D::default().with_body_type(body_type));
@@ -98,8 +97,8 @@ fn spawn_body(app: &mut App, body_type: BodyType, collider: Collider2D, position
 /// Static ground from x = 0 to `width` with a margin on both sides, its top
 /// at `height`.
 fn spawn_floor(app: &mut App, width: f32, height: f32) {
-    let half_extents = Vec2::new(width / 2.0 + FLOOR_MARGIN, 0.5);
-    let position = Vec2::new(width / 2.0, height - half_extents.y);
+    let half_extents = Vector2::new(width / 2.0 + FLOOR_MARGIN, 0.5);
+    let position = Vector2::new(width / 2.0, height - half_extents.y);
     spawn_body(app, BodyType::Static, rectangle(half_extents), position);
 }
 
@@ -110,7 +109,7 @@ fn stacks(count: usize) -> App {
     spawn_floor(&mut app, (count / STACK_HEIGHT) as f32 * STACK_SPACING, 0.0);
     for index in 0..count {
         let (stack, level) = (index / STACK_HEIGHT, index % STACK_HEIGHT);
-        let position = Vec2::new(stack as f32 * STACK_SPACING, 0.505 + level as f32 * 1.005);
+        let position = Vector2::new(stack as f32 * STACK_SPACING, 0.505 + level as f32 * 1.005);
         spawn_body(&mut app, BodyType::Dynamic, crate_collider(), position);
     }
     app
@@ -121,7 +120,7 @@ fn stacks(count: usize) -> App {
 fn level(count: usize) -> App {
     let mut app = game();
     for index in 0..count {
-        let position = Vec2::new(index as f32 * STACK_SPACING, 0.0);
+        let position = Vector2::new(index as f32 * STACK_SPACING, 0.0);
         if index % 2 == 0 {
             spawn_body(&mut app, BodyType::Static, crate_collider(), position);
         } else {
@@ -147,7 +146,7 @@ fn move_platforms(mut bodies: Query<(&Rigidbody2D, &mut Transform2D), Active>) {
     for (body, mut transform) in bodies.iter_mut() {
         if body.body_type() == BodyType::Kinematic {
             let position = transform.local_position();
-            transform.set_local_position(position + Vec2::new(0.02, 0.0));
+            transform.set_local_position(position + Vector2::new(0.02, 0.0));
         }
     }
 }
@@ -164,7 +163,7 @@ fn moving_bodies(count: usize) -> (App, Vec<Entity>) {
             } else {
                 (BodyType::Dynamic, 100.0)
             };
-            let position = Vec2::new(index as f32 * STACK_SPACING, height);
+            let position = Vector2::new(index as f32 * STACK_SPACING, height);
             spawn_body(&mut app, body_type, crate_collider(), position)
         })
         .collect();
@@ -201,11 +200,11 @@ fn crates_in_triggers(count: usize) -> App {
     app.add_system(Phase::Update, read_physics_events);
     spawn_floor(&mut app, count as f32 * 2.0, 0.0);
     for index in 0..count {
-        let position = Vec2::new(index as f32 * 2.0, 0.505);
+        let position = Vector2::new(index as f32 * 2.0, 0.505);
         spawn_body(&mut app, BodyType::Dynamic, crate_collider(), position);
         let trigger = place(&mut app, position);
         app.world
-            .insert(trigger, rectangle(Vec2::splat(0.75)).with_is_trigger(true));
+            .insert(trigger, rectangle(Vector2::splat(0.75)).with_is_trigger(true));
     }
     frames(&mut app, FRAMES);
     app
@@ -214,7 +213,7 @@ fn crates_in_triggers(count: usize) -> App {
 fn spawn_wave(app: &mut App, count: usize) -> Vec<Entity> {
     (0..count)
         .map(|index| {
-            let position = Vec2::new(index as f32 * STACK_SPACING, 0.5);
+            let position = Vector2::new(index as f32 * STACK_SPACING, 0.5);
             spawn_body(app, BodyType::Dynamic, crate_collider(), position)
         })
         .collect()
@@ -223,7 +222,7 @@ fn spawn_wave(app: &mut App, count: usize) -> Vec<Entity> {
 /// `count` characters on storeys of ten, each at its own distance from a
 /// curb it steps onto, so some climb on every frame while the others walk.
 /// Each comes with the place it starts from.
-fn characters(count: usize) -> (App, Vec<(Entity, Vec2)>) {
+fn characters(count: usize) -> (App, Vec<(Entity, Vector2)>) {
     const ROW: usize = 10;
     const LANE: f32 = 5.0;
     const STOREY: f32 = 10.0;
@@ -234,10 +233,10 @@ fn characters(count: usize) -> (App, Vec<(Entity, Vec2)>) {
     let characters = (0..count)
         .map(|index| {
             let (column, storey) = (index % ROW, index / ROW);
-            let start = Vec2::new(column as f32 * LANE, storey as f32 * STOREY);
-            let curb = start + Vec2::new(1.5 + column as f32 * 0.05, 0.1);
-            spawn_body(&mut app, BodyType::Static, rectangle(Vec2::new(0.5, 0.1)), curb);
-            let character = place(&mut app, start + Vec2::Y * 0.82);
+            let start = Vector2::new(column as f32 * LANE, storey as f32 * STOREY);
+            let curb = start + Vector2::new(1.5 + column as f32 * 0.05, 0.1);
+            spawn_body(&mut app, BodyType::Static, rectangle(Vector2::new(0.5, 0.1)), curb);
+            let character = place(&mut app, start + Vector2::UNIT_Y * 0.82);
             app.world.insert(character, CharacterController2D::default());
             (character, start)
         })
@@ -245,12 +244,12 @@ fn characters(count: usize) -> (App, Vec<(Entity, Vec2)>) {
     (app, characters)
 }
 
-fn walk(app: &mut App, characters: &[(Entity, Vec2)], count: u64) {
+fn walk(app: &mut App, characters: &[(Entity, Vector2)], count: u64) {
     for _ in 0..count {
         {
             let mut motions = app.world.resource_mut::<CharacterMotionBuffer2D>();
             for &(character, _) in characters {
-                motions.move_by(character, Vec2::new(0.05, -0.02));
+                motions.move_by(character, Vector2::new(0.05, -0.02));
             }
         }
         frame(app);
@@ -379,13 +378,13 @@ fn query_cases(c: &mut Criterion<Instructions>) {
     criterion_case!(group, "physics2d.query.raycast.1000", |b| {
         let mut app = stacks(BODIES);
         settle(&mut app, BODIES);
-        let direction = Vec2::new(0.3, -1.0).normalize();
+        let direction = Vector2::new(0.3, -1.0).normalize();
         let mut hits = 0;
         with_physics(&app, |world| {
             b.iter(|| {
                 hits = (0..QUERIES)
                     .filter_map(|index| {
-                        let origin = Vec2::new(along(index), 20.0);
+                        let origin = Vector2::new(along(index), 20.0);
                         black_box(world.raycast(origin, direction, 100.0, PhysicsQueryFilter2D::default()))
                     })
                     .count();
@@ -401,7 +400,7 @@ fn query_cases(c: &mut Criterion<Instructions>) {
             b.iter(|| {
                 reached = (0..QUERIES)
                     .filter(|&index| {
-                        let center = Vec2::new(along(index), (index % STACK_HEIGHT) as f32 + 0.5);
+                        let center = Vector2::new(along(index), (index % STACK_HEIGHT) as f32 + 0.5);
                         let found = world.overlap_circle(center, 1.5, PhysicsQueryFilter2D::default());
                         !black_box(found).is_empty()
                     })

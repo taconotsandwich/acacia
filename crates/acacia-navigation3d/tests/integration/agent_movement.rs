@@ -4,6 +4,8 @@
 //! correctly skips RVO when avoidance is disabled.
 
 use acacia_app::{App, Time};
+use acacia_core::Vector3;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::{FixedTimestep, Transform3D};
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
@@ -104,7 +106,7 @@ fn install_flat_nav_mesh(app: &mut App, width: usize, depth: usize) {
 
 fn spawn_agent_entity(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> acacia_core::Entity {
     let entity = app.world.spawn();
-    let local = Transform3D::identity().with_local_position(position);
+    let local = Transform3D::identity().with_local_position(position.to_script());
     let global = acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE);
     app.world.insert(entity, local);
     app.world.insert(entity, global);
@@ -140,7 +142,7 @@ fn agent_reaches_destination_on_flat_nav_mesh() {
     agent.set_stopping_distance(0.5);
     agent.set_avoidance_enabled(false);
     agent.set_acceleration(100.0);
-    agent.set_destination(Vec3::new(15.0, 0.0, 15.0));
+    agent.set_destination(Vector3::new(15.0, 0.0, 15.0));
 
     let entity = spawn_agent_entity(&mut app, Vec3::new(1.0, 0.0, 1.0), agent);
 
@@ -173,13 +175,13 @@ fn default_agent_turns_at_120_degrees_per_second() {
     let mut agent = NavMeshAgent3D::default();
     agent.set_avoidance_enabled(false);
     agent.set_acceleration(100.0);
-    agent.set_destination(Vec3::new(8.0, 0.0, 5.0));
+    agent.set_destination(Vector3::new(8.0, 0.0, 5.0));
     let entity = spawn_agent_entity(&mut app, Vec3::new(1.0, 0.0, 5.0), agent);
 
     tick(&mut app, 1);
 
     let rotation = app.world.get_component::<Transform3D>(entity).unwrap().local_rotation();
-    let turned = rotation.angle_between(Quat::IDENTITY);
+    let turned = rotation.to_glam().angle_between(Quat::IDENTITY);
     let expected = 120f32.to_radians() * FIXED_DT;
     assert!(
         (turned - expected).abs() < 1e-4,
@@ -198,7 +200,7 @@ fn agent_with_avoidance_disabled_skips_rvo() {
     agent.set_speed(3.0);
     agent.set_avoidance_enabled(false);
     agent.set_acceleration(100.0);
-    agent.set_destination(Vec3::new(8.0, 0.0, 5.0));
+    agent.set_destination(Vector3::new(8.0, 0.0, 5.0));
 
     let entity = spawn_agent_entity(&mut app, Vec3::new(2.0, 0.0, 5.0), agent);
 
@@ -222,7 +224,7 @@ fn agent_without_destination_does_not_move() {
     tick(&mut app, 30);
 
     let pos = app.world.get_component::<Transform3D>(entity).unwrap().local_position();
-    let drift = (pos - Vec3::new(2.5, 0.0, 2.5)).length();
+    let drift = (pos.to_glam() - Vec3::new(2.5, 0.0, 2.5)).length();
     assert!(
         drift < 1e-3,
         "agent with no destination should not move; drift = {drift}"
@@ -244,7 +246,7 @@ fn agent_stops_within_stopping_distance() {
     agent.set_avoidance_enabled(false);
     agent.set_acceleration(100.0);
     agent.set_auto_braking(true);
-    agent.set_destination(Vec3::new(8.0, 0.0, 5.0));
+    agent.set_destination(Vector3::new(8.0, 0.0, 5.0));
 
     let entity = spawn_agent_entity(&mut app, Vec3::new(1.0, 0.0, 5.0), agent);
 
@@ -272,20 +274,20 @@ fn agent_with_unreachable_destination_stops_safely() {
     agent.set_agent_type_id(NavAgentTypeId(99)); // unused type
     agent.set_speed(4.0);
     agent.set_avoidance_enabled(false);
-    agent.set_destination(Vec3::new(8.0, 0.0, 5.0));
+    agent.set_destination(Vector3::new(8.0, 0.0, 5.0));
 
     let entity = spawn_agent_entity(&mut app, Vec3::new(5.0, 0.0, 5.0), agent);
 
     tick(&mut app, 60);
 
     let pos = app.world.get_component::<Transform3D>(entity).unwrap().local_position();
-    let drift = (pos - Vec3::new(5.0, 0.0, 5.0)).length();
+    let drift = (pos.to_glam() - Vec3::new(5.0, 0.0, 5.0)).length();
     assert!(
         drift < 1e-3,
         "agent without a reachable navmesh should not move; drift = {drift}"
     );
     let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
-    assert_eq!(agent.velocity(), Vec3::ZERO);
+    assert_eq!(agent.velocity(), Vector3::ZERO);
 }
 
 #[test]
@@ -297,7 +299,7 @@ fn agent_velocity_never_exceeds_configured_speed() {
     agent.set_speed(10.0);
     agent.set_acceleration(1.0); // very slow ramp
     agent.set_avoidance_enabled(false);
-    agent.set_destination(Vec3::new(8.0, 0.0, 5.0));
+    agent.set_destination(Vector3::new(8.0, 0.0, 5.0));
 
     let entity = spawn_agent_entity(&mut app, Vec3::new(1.0, 0.0, 5.0), agent);
 

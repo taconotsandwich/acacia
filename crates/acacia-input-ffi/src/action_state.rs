@@ -5,6 +5,8 @@ use super::common::{
 #[cfg(feature = "input-maps")]
 use super::user_access::read_user;
 use crate::ffi_types::FfiControlValue;
+#[cfg(feature = "input-maps")]
+use acacia_core::Vector2;
 use acacia_ffi_abi::Out;
 #[cfg(feature = "input-maps")]
 use acacia_ffi_abi::{ArgError, copy_exact, query_out_slice};
@@ -129,7 +131,7 @@ pub extern "C" fn acacia_input_get_value_vec2(
             out_value.reborrow().write(FfiVec2 { x: 0.0, y: 0.0 });
             read_user(user_index, |_, user| {
                 if let Some(action) = action_id_from_ffi(action_id) {
-                    let [x, y] = user.intent_log.current_value(action).vector2();
+                    let Vector2 { x, y } = user.intent_log.current_value(action).vector2();
                     out_value.write(FfiVec2 { x, y });
                 }
                 StatusCode::Ok

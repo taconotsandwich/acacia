@@ -6,7 +6,7 @@ use acacia_api_desc::{
     FieldType,
 };
 use acacia_api_manifest::DescriptorManifest;
-use acacia_core::Aabb3D;
+use acacia_core::{Aabb3D, Vector3};
 use acacia_editor::{
     host::{EditorHost, object},
     session::EditorSession,
@@ -234,7 +234,10 @@ fn managed_descriptor_targeted_component_editors_and_gizmos_work_end_to_end() {
         );
         assert_eq!(
             session.component_editor_frame_bounds("cam"),
-            Some(Aabb3D::from_center_half_extents(Vec3::ZERO, Vec3::new(1.0, 1.0, 5.0)))
+            Some(Aabb3D::from_center_half_extents(
+                Vector3::ZERO,
+                Vector3::new(1.0, 1.0, 5.0)
+            ))
         );
 
         let rust_set = EditorHost::new().dispatch(

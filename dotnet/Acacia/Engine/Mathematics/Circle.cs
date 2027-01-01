@@ -8,12 +8,17 @@ public readonly struct Circle : IEquatable<Circle>
     /// <summary>The center of the circle.</summary>
     public Vector2 Center { get; }
 
-    /// <summary>The radius of the circle.</summary>
+    /// <summary>The radius of the circle, never negative.</summary>
     public float Radius { get; }
 
     /// <summary>A circle of <paramref name="radius"/> around <paramref name="center"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// A number is not finite, or <paramref name="radius"/> is negative.
+    /// </exception>
     public Circle(Vector2 center, float radius)
     {
+        RuntimeReferenceGuards.RequireFinite(center, nameof(center));
+        RuntimeReferenceGuards.RequireNonNegative(radius, nameof(radius));
         Center = center;
         Radius = radius;
     }

@@ -1,9 +1,8 @@
 use acacia_ecs::World;
-use glam::Vec3;
 
 use super::zone_api::engine::install_zones;
 use super::zone_api::{ZoneOverride, ZoneOverrideRegistry, ZoneType};
-use acacia_core::{SettingOverride, SettingRange};
+use acacia_core::{SettingOverride, SettingRange, Vector3};
 
 #[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.zone.tests.Fog", resolve_mode = Ordered)]
@@ -11,7 +10,7 @@ pub struct Fog {
     #[zone_field(blend = Lerp)]
     pub density: SettingOverride<f32>,
     #[zone_field(blend = Lerp)]
-    pub color: SettingOverride<Vec3>,
+    pub color: SettingOverride<Vector3>,
     #[zone_field(blend = Step)]
     pub enabled: SettingOverride<bool>,
 }
@@ -118,13 +117,13 @@ pub struct RenderAtmosphere {
     #[zone_field(blend = Lerp, range = SettingRange { min: Some(0.0), max: Some(100.0) })]
     pub haze: SettingOverride<f32>,
     #[zone_field(blend = Lerp)]
-    pub rayleigh: SettingOverride<Vec3>,
+    pub rayleigh: SettingOverride<Vector3>,
     #[zone_field(blend = Lerp)]
-    pub mie: SettingOverride<Vec3>,
+    pub mie: SettingOverride<Vector3>,
     #[zone_field(blend = Lerp)]
-    pub ozone: SettingOverride<Vec3>,
+    pub ozone: SettingOverride<Vector3>,
     #[zone_field(blend = Lerp)]
-    pub ground_albedo: SettingOverride<Vec3>,
+    pub ground_albedo: SettingOverride<Vector3>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
@@ -165,7 +164,7 @@ pub struct BenchBindings {
 pub fn base() -> Fog {
     Fog {
         density: SettingOverride::inherit(0.0),
-        color: SettingOverride::inherit(Vec3::ZERO),
+        color: SettingOverride::inherit(Vector3::ZERO),
         enabled: SettingOverride::inherit(false),
     }
 }
@@ -173,7 +172,7 @@ pub fn base() -> Fog {
 pub fn fog(density: f32) -> Fog {
     Fog {
         density: SettingOverride::set(density),
-        color: SettingOverride::set(Vec3::splat(density)),
+        color: SettingOverride::set(Vector3::splat(density)),
         enabled: SettingOverride::set(true),
     }
 }

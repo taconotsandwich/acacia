@@ -3,8 +3,9 @@
 //! every tile collider, not defaults of the managed wrapper.
 
 use super::{ProbeExports, setup_world, spawn_terrain_root, terrain_data};
+use acacia_core::Vector2;
 use acacia_terrain::{StreamingConfig, Terrain3D};
-use glam::{UVec2, Vec2};
+use glam::UVec2;
 
 const READ: i32 = 1;
 
@@ -37,7 +38,7 @@ fn script_reads_its_terrains_collider_material_from_the_terrain_data() {
     let terrain = spawn_terrain_root(&mut world, data, |terrain_data| {
         Terrain3D::default()
             .with_terrain_data(terrain_data)
-            .with_world_origin_xz(Vec2::ZERO)
+            .with_world_origin_xz(Vector2::ZERO)
             .with_streaming_config(StreamingConfig::default())
             .with_clipmap_levels(6)
             .with_clipmap_base_resolution(64)

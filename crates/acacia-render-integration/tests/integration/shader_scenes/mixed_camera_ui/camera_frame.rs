@@ -3,7 +3,7 @@
 //! active area across pillarbox, letterbox, and fractional HiDPI window scales.
 
 use acacia_app::{App, DefaultPlugins, FrameExecution, SortLayer, SortOrder};
-use acacia_core::{AssetId, Rect};
+use acacia_core::{AssetId, Rect, Vector2, Vector2Int};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::Handle;
@@ -105,7 +105,7 @@ fn run_camera_frame_case(gpu: &GpuDevice, case: &FrameCase) {
     let atlas = white_atlas(&mut app, gpu);
     let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(64.0)),
         Vec2::splat(0.5),
         1.0,
     ));
@@ -117,7 +117,7 @@ fn run_camera_frame_case(gpu: &GpuDevice, case: &FrameCase) {
     app.world.add_component(
         bg_sprite,
         acacia_ecs::Transform2D::identity()
-            .with_local_scale(Vec2::new(8.0, 8.0))
+            .with_local_scale(Vector2::new(8.0, 8.0))
             .to_world(),
     );
 
@@ -129,7 +129,7 @@ fn run_camera_frame_case(gpu: &GpuDevice, case: &FrameCase) {
             .with_clear_mode(CameraClearMode::SolidColor)
             .with_background_color([0.0, 0.0, 0.0, 1.0])
             .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
-            .with_reference_resolution(glam::UVec2::new(320, 180))
+            .with_reference_resolution(Vector2Int::new(320, 180))
             .with_framing_mode(PixelFramingMode::Letterbox),
     );
     app.world.add_component(camera, WorldTransform2D::default());
@@ -172,7 +172,7 @@ fn run_camera_frame_case(gpu: &GpuDevice, case: &FrameCase) {
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_frame_mode(CanvasFrameMode::CameraFrame)
             .with_scale_mode(CanvasScaleMode::ScaleWithScreenSize)
-            .with_reference_resolution([320.0, 180.0])
+            .with_reference_resolution(Vector2::new(320.0, 180.0))
             .with_screen_match_mode(CanvasScreenMatchMode::Expand)
             .with_integer_scale(true)
             .with_sort_layer(SortLayer::new(1))

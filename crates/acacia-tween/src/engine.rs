@@ -2,10 +2,9 @@
 
 use std::sync::Arc;
 
-use acacia_core::{Color, ComponentTypeId, Entity};
+use acacia_core::{Color, ComponentTypeId, Entity, Quaternion, Vector2, Vector3, Vector4};
 use acacia_ecs::world::World;
 use acacia_value::{Value, ValueShape};
-use glam::{Quat, Vec2, Vec3, Vec4};
 
 use crate::handle::TweenWait;
 use crate::id::SlotId;
@@ -58,10 +57,10 @@ macro_rules! tween_type_seal {
         }
     };
 }
-tween_type_seal!(Vec2, Vec2);
-tween_type_seal!(Vec3, Vec3);
-tween_type_seal!(Vec4, Vec4);
-tween_type_seal!(Quat, Quat);
+tween_type_seal!(Vector2, Vec2);
+tween_type_seal!(Vector3, Vec3);
+tween_type_seal!(Vector4, Vec4);
+tween_type_seal!(Quaternion, Quat);
 tween_type_seal!(Color, Color);
 
 /// Compile `clip` into its cached prepared representation ahead of playback.

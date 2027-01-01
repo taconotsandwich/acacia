@@ -285,8 +285,8 @@ let input = InputState::of_mut(&mut input);
                 action_id: ActionId(action_id),
                 phase: ActionPhase::Performed,
                 value: InputValue::Pose {
-                    position: [1.0, 2.0, 3.0],
-                    rotation: [0.0, 0.5, 0.0, 0.8660254],
+                    position: Vector3::new(1.0, 2.0, 3.0),
+                    rotation: Quaternion::new(0.0, 0.5, 0.0, 0.8660254),
                 },
                 timestamp: 0.1,
                 frame: 1,

@@ -12,7 +12,9 @@
 
 use std::ops::Mul;
 
-use glam::{IVec3, Mat3, Quat, Vec3};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Matrix4x4, Quaternion, Vector3Int};
+use glam::{Mat3, Mat4, Quat, Vec3};
 
 /// A signed cell axis, in the order orientation indices use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -38,14 +40,14 @@ impl CellAxis {
     ];
 
     /// The unit cell offset along the axis.
-    pub const fn direction(self) -> IVec3 {
+    pub const fn direction(self) -> Vector3Int {
         match self {
-            Self::PositiveY => IVec3::Y,
-            Self::NegativeY => IVec3::NEG_Y,
-            Self::PositiveX => IVec3::X,
-            Self::NegativeX => IVec3::NEG_X,
-            Self::PositiveZ => IVec3::Z,
-            Self::NegativeZ => IVec3::NEG_Z,
+            Self::PositiveY => Vector3Int::UP,
+            Self::NegativeY => Vector3Int::new(0, -1, 0),
+            Self::PositiveX => Vector3Int::RIGHT,
+            Self::NegativeX => Vector3Int::new(-1, 0, 0),
+            Self::PositiveZ => Vector3Int::FORWARD,
+            Self::NegativeZ => Vector3Int::new(0, 0, -1),
         }
     }
 }
@@ -144,7 +146,12 @@ impl CellOrientation {
             .find(|orientation| orientation.rows() == rows)
     }
 
-    pub fn to_mat3(self) -> Mat3 {
+    /// The rotation as a [`Matrix4x4`].
+    pub fn to_matrix(self) -> Matrix4x4 {
+        Mat4::from_mat3(self.to_mat3()).to_script()
+    }
+
+    pub(crate) fn to_mat3(self) -> Mat3 {
         let m = self.rows().map(|row| row.map(|v| v as f32));
         Mat3::from_cols(
             Vec3::new(m[0][0], m[1][0], m[2][0]),
@@ -153,16 +160,17 @@ impl CellOrientation {
         )
     }
 
-    pub fn to_quat(self) -> Quat {
-        Quat::from_mat3(&self.to_mat3())
+    /// The rotation as a unit quaternion.
+    pub fn to_quat(self) -> Quaternion {
+        Quat::from_mat3(&self.to_mat3()).to_script()
     }
 
     /// Rotate a cell offset. Each component of the result is a component of
     /// `offset` or its negation, wrapping at `i32::MIN`.
-    pub fn rotate(self, offset: IVec3) -> IVec3 {
+    pub fn rotate(self, offset: Vector3Int) -> Vector3Int {
         let v = offset.to_array();
         let rows = self.rows();
-        IVec3::from_array(rows.map(|row| (0..3).fold(0i32, |sum, c| sum.wrapping_add(row[c].wrapping_mul(v[c])))))
+        Vector3Int::from_array(rows.map(|row| (0..3).fold(0i32, |sum, c| sum.wrapping_add(row[c].wrapping_mul(v[c])))))
     }
 
     /// The orientation that undoes this one.
@@ -175,8 +183,8 @@ impl CellOrientation {
     /// The orientation nearest to `rotation`: the one with the largest
     /// `trace(R^T * M)`, where `M` is the rotation's matrix. Ties and a
     /// non-finite rotation go to the lowest index.
-    pub fn from_rotation(rotation: Quat) -> Self {
-        let m = Mat3::from_quat(rotation);
+    pub fn from_rotation(rotation: Quaternion) -> Self {
+        let m = Mat3::from_quat(rotation.to_glam());
         let at = |r: usize, c: usize| m.col(c)[r];
         let mut best = (Self::IDENTITY, f32::NEG_INFINITY);
         for orientation in (0..Self::COUNT as u8).map(Self) {

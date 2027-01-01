@@ -1,3 +1,4 @@
+use acacia_core::engine::ToScript;
 use glam::{Quat, Vec3};
 
 use super::*;
@@ -21,7 +22,7 @@ fn listeners(positions: &[Vec3]) -> ListenerSet {
         set.set(
             slot,
             Some(AudioListener {
-                position: *position,
+                position: position.to_script(),
                 ..Default::default()
             }),
         )

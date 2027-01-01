@@ -2,12 +2,12 @@
 //! coexist in the same `App` with disjoint archetypes and physics worlds.
 
 use acacia_app::App;
+use acacia_core::{Quaternion, Vector2, Vector3};
 use acacia_ecs::{Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
 use acacia_physics2d::{Collider2D, ColliderShape2D, PhysicsWorlds2D, Rigidbody2D, WorldId2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
 use acacia_physics3d::{Collider3D, ColliderShape3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
-use glam::{Quat, Vec2, Vec3};
 
 #[test]
 fn physics_2d_and_3d_step_independently_in_one_app() {
@@ -27,16 +27,16 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
     app.world.insert(
         e3d,
         Transform3D::identity()
-            .with_local_position(Vec3::new(0.0, 10.0, 0.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(Vector3::new(0.0, 10.0, 0.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
     );
     app.world.insert(
         e3d,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(0.0, 10.0, 0.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(Vector3::new(0.0, 10.0, 0.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
 
@@ -50,16 +50,16 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
     app.world.insert(
         e2d,
         Transform2D::identity()
-            .with_local_position(Vec2::new(0.0, 10.0))
+            .with_local_position(Vector2::new(0.0, 10.0))
             .with_local_rotation(0.0)
-            .with_local_scale(Vec2::ONE),
+            .with_local_scale(Vector2::ONE),
     );
     app.world.insert(
         e2d,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::new(0.0, 10.0))
+            .with_local_position(Vector2::new(0.0, 10.0))
             .with_local_rotation(0.0)
-            .with_local_scale(Vec2::ONE)
+            .with_local_scale(Vector2::ONE)
             .to_world(),
     );
 

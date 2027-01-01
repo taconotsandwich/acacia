@@ -1,4 +1,4 @@
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, Vector2};
 use acacia_ecs::World;
 use acacia_environment::VolumetricClouds;
 use acacia_environment_ffi::{FfiVolumetricClouds, acacia_environment_clouds_get, acacia_environment_clouds_set};
@@ -18,7 +18,7 @@ fn authored() -> VolumetricClouds {
         .with_cloud_type(0.7)
         .with_extinction(0.02)
         .with_scattering_albedo(0.95)
-        .with_wind(glam::Vec2::new(-4.0, 3.0))
+        .with_wind(Vector2::new(-4.0, 3.0))
         .with_weather_map(AssetId::from_stable_name("test://clouds/weather"))
         .with_casts_shadows(false)
 }

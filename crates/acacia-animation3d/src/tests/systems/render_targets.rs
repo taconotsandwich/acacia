@@ -33,7 +33,7 @@ fn missing_skin_clears_stale_skinned_renderer_output() {
     );
     let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(
-        vec![Mat4::IDENTITY],
+        vec![acacia_core::Matrix4x4::IDENTITY],
         acacia_core::SkinInfluences::new(vec![1], vec![acacia_core::SkinInfluence::default()]).unwrap(),
     );
     world.add_component(entity, renderer);

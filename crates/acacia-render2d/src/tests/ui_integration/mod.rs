@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector2;
 
 #[test]
 fn imported_sprite_resolves_id_only_atlas_and_texture_dependencies() {
@@ -31,7 +32,7 @@ fn imported_sprite_resolves_id_only_atlas_and_texture_dependencies() {
     let bytes = acacia_binary::binary_value::encode(&acacia_binary::to_value(stored).unwrap()).unwrap();
     let sprite = crate::engine::sprite_from_atlas(
         Handle::new(atlas_id),
-        acacia_core::Rect::from_min_max(Vec2::new(1.0, 0.0), Vec2::new(2.0, 1.0)),
+        acacia_core::Rect::from_min_max(Vector2::new(1.0, 0.0), Vector2::new(2.0, 1.0)),
         Vec2::ZERO,
         1.0,
     );
@@ -78,7 +79,6 @@ fn imported_sprite_resolves_id_only_atlas_and_texture_dependencies() {
 fn only_an_id_the_catalog_holds_as_a_sprite_is_loaded_as_one() {
     use acacia_core::{AssetId, Rect};
     use acacia_loader::AssetServer;
-    use glam::Vec2;
 
     let sprite_id = AssetId::new();
     let atlas_id = AssetId::new();
@@ -116,7 +116,7 @@ fn only_an_id_the_catalog_holds_as_a_sprite_is_loaded_as_one() {
     };
     let sprite = crate::sprite_asset::StoredSprite {
         atlas: atlas_id,
-        rect: Rect::from_min_max(Vec2::new(2.0, 0.0), Vec2::new(6.0, 3.0)),
+        rect: Rect::from_min_max(Vector2::new(2.0, 0.0), Vector2::new(6.0, 3.0)),
         trim_rect: None,
         pivot: [0.5, 0.5],
         pixels_per_unit: 100.0,
@@ -143,7 +143,7 @@ fn only_an_id_the_catalog_holds_as_a_sprite_is_loaded_as_one() {
     let sprite = catalog_sprite(&server, sprite_id).expect("the catalog holds a loaded sprite under this id");
     assert_eq!(
         sprite.rect,
-        Rect::from_min_max(Vec2::new(2.0, 0.0), Vec2::new(6.0, 3.0))
+        Rect::from_min_max(Vector2::new(2.0, 0.0), Vector2::new(6.0, 3.0))
     );
     assert!(catalog_sprite(&server, texture_id).is_none());
     assert!(server.get_handle::<Sprite>(texture_id).is_none());

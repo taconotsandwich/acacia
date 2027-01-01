@@ -43,14 +43,14 @@ fn minimap_transform_maps_region_corners_into_the_box() {
     let t = minimap_transform(region, [160.0, 108.0]);
     let map = |p: [f32; 2]| {
         [
-            t.offset[0] + (p[0] - region.x) * t.scale,
-            t.offset[1] + (p[1] - region.y) * t.scale,
+            t.offset[0] + (p[0] - region.x()) * t.scale,
+            t.offset[1] + (p[1] - region.y()) * t.scale,
         ]
     };
-    let top_left = map([region.x, region.y]);
+    let top_left = map([region.x(), region.y()]);
     assert!((top_left[0] - 0.0).abs() < 1e-6);
     assert!((top_left[1] - 34.0).abs() < 1e-6);
-    let bottom_right = map([region.x + region.width, region.y + region.height]);
+    let bottom_right = map([region.x() + region.width(), region.y() + region.height()]);
     assert!((bottom_right[0] - 160.0).abs() < 1e-6);
     assert!((bottom_right[1] - 74.0).abs() < 1e-6);
 }

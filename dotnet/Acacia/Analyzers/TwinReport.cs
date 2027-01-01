@@ -106,7 +106,7 @@ namespace Acacia.Analyzers
         /// </param>
         /// <param name="emitMissingTwin">
         /// Whether to emit <c>ACAAPI008</c> when the Rust item remains unpaired after mismatch
-        /// pairing. False for external <c>glam</c> rows and unpaired Rust <c>*Error</c> types.
+        /// pairing. False for unpaired Rust <c>*Error</c> types.
         /// </param>
         public void RustMissing(
             string scope,

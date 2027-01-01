@@ -1,5 +1,7 @@
 use super::*;
 use acacia_core::AssetId;
+#[cfg(test)]
+use acacia_core::engine::ToGlam;
 #[cfg(feature = "rendering2d-test-support")]
 use acacia_ecs::WorldTransform2D;
 use acacia_editor_test_support::world_view::{at, node_3d};
@@ -111,9 +113,9 @@ fn point_light_range_handle(
         value: range,
         min: 0.5,
         max: 50.0,
-        at: position + Vec3::X * range,
+        at: position.to_glam() + Vec3::X * range,
         drag: LightDrag::Reach {
-            origin: position,
+            origin: position.to_glam(),
             axis: Vec3::X,
         },
         write: |world, entity, value| {
@@ -169,10 +171,13 @@ pub(super) fn install_test_view_3d_with_hydrated_materials(
                     near,
                     far,
                 } => {
-                    let forward = transform.rotation() * Vec3::Z;
-                    let up = transform.rotation() * Vec3::Y;
-                    let view =
-                        glam::camera::rh::view::look_at_mat4(transform.position(), transform.position() + forward, up);
+                    let forward = transform.rotation().to_glam() * Vec3::Z;
+                    let up = transform.rotation().to_glam() * Vec3::Y;
+                    let view = glam::camera::rh::view::look_at_mat4(
+                        transform.position().to_glam(),
+                        transform.position().to_glam() + forward,
+                        up,
+                    );
                     glam::camera::rh::proj::directx::perspective(fov_y, aspect, near, far) * view
                 }
                 ViewPose::Flat(_) => Mat4::IDENTITY,

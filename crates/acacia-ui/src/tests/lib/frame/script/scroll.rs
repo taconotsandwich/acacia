@@ -18,8 +18,8 @@ fn script_scroll_offset_clamps_and_keeps_keyboard_focus() {
         let doc = document_from_world(&mut world, canvas);
         let viewport = doc.get_element_by_id("viewport").unwrap();
         let input = doc.get_element_by_id("command").unwrap();
-        assert_eq!(viewport.set_scroll_offset(Vec2::new(-10.0, 999.0)), Ok(()));
-        assert_eq!(viewport.scroll_offset(), Vec2::new(0.0, 200.0));
+        assert_eq!(viewport.set_scroll_offset(Vector2::new(-10.0, 999.0)), Ok(()));
+        assert_eq!(viewport.scroll_offset(), Vector2::new(0.0, 200.0));
         assert_eq!(doc.active_element().map(|el| el.entity()), Some(input.entity()));
         (viewport.entity(), input.entity())
     };
@@ -28,7 +28,7 @@ fn script_scroll_offset_clamps_and_keeps_keyboard_focus() {
     {
         let doc = document_from_world(&mut world, canvas);
         let viewport = doc.get_element(viewport_entity).unwrap();
-        assert_eq!(viewport.scroll_offset(), Vec2::new(0.0, 200.0));
+        assert_eq!(viewport.scroll_offset(), Vector2::new(0.0, 200.0));
         assert_eq!(doc.active_element().map(|el| el.entity()), Some(input_entity));
     }
     let scrolls = world
@@ -108,7 +108,7 @@ fn script_scroll_into_view_uses_canonical_scroll_offsets_and_events() {
         let viewport = doc.get_element_by_id("viewport").unwrap();
         let target = doc.get_element_by_id("target").unwrap();
         assert_eq!(target.scroll_into_view(Start, Nearest), Ok(()));
-        assert_eq!(viewport.scroll_offset(), Vec2::new(0.0, 120.0));
+        assert_eq!(viewport.scroll_offset(), Vector2::new(0.0, 120.0));
         target.entity()
     };
     frame(&mut world);
@@ -118,7 +118,7 @@ fn script_scroll_into_view_uses_canonical_scroll_offsets_and_events() {
             .get_element_by_id("viewport")
             .unwrap()
             .scroll_offset(),
-        Vec2::new(0.0, 120.0)
+        Vector2::new(0.0, 120.0)
     );
     let scrolls = world
         .resource::<acacia_events::EngineEventQueue>()

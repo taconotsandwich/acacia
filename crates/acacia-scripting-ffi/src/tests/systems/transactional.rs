@@ -1,5 +1,7 @@
 use super::fixtures::{add_script, register_script_type, setup_world_with_dispatcher};
 use super::*;
+#[cfg(feature = "dimension-3d")]
+use acacia_core::Vector3;
 
 thread_local! {
     static UPDATE_DESTROY_TARGET: Cell<Option<FfiEntity>> = const { Cell::new(None) };
@@ -251,7 +253,7 @@ fn hook_update_queues_history_before_teleport(_gc: u64, _entity: u64, _dt: f32) 
     let (entity, overlay) = SEALED_TELEPORT.with(Cell::get).unwrap();
     script_commands::push_world_command(World::begin_transform_motion_frame);
     let destination: acacia_scripting_core::types::FfiTransform3D = acacia_ecs::Transform3D::identity()
-        .with_local_position(glam::Vec3::new(10.0, 0.0, 0.0))
+        .with_local_position(Vector3::new(10.0, 0.0, 0.0))
         .into();
     let status =
         acacia_scripting_core::ffi::transform3d::local::acacia_transform3d_teleport(entity.into(), Some(&destination));

@@ -9,9 +9,9 @@
 //! inputs. If a behavioral change requires touching the public API surface,
 //! flag the test `#[ignore]` with the rationale and write up the deferral.
 
+use acacia_core::{Entity, Vector3};
 use std::sync::Arc;
 
-use acacia_core::Entity;
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::settings::NavigationSettings;
@@ -28,7 +28,7 @@ use acacia_navigation3d::obstacle::ObstacleShape3D;
 use acacia_navigation3d::off_mesh_link::OffMeshLink;
 use acacia_navigation3d::query::NavMeshQuery3D;
 use acacia_navigation3d::{BakeAreaModifier, NavBvh, NavMeshBuilder3D, NavigationWorld3D, ObstacleVolume};
-use glam::{Quat, Vec2, Vec3};
+use glam::{Vec2, Vec3};
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -71,10 +71,10 @@ fn loaded_world() -> NavigationWorld3D {
 fn flat_quad_surface() -> BakeSurface {
     BakeSurface {
         vertices: vec![
-            Vec3::new(-2.0, 0.0, -2.0),
-            Vec3::new(2.0, 0.0, -2.0),
-            Vec3::new(2.0, 0.0, 2.0),
-            Vec3::new(-2.0, 0.0, 2.0),
+            Vector3::new(-2.0, 0.0, -2.0),
+            Vector3::new(2.0, 0.0, -2.0),
+            Vector3::new(2.0, 0.0, 2.0),
+            Vector3::new(-2.0, 0.0, 2.0),
         ],
         // Upward-facing winding in glam's right-handed system: cross product
         // of (v2-v0) x (v1-v0) yields +Y, marking the quad walkable under

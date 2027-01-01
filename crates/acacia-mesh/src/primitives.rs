@@ -1,4 +1,3 @@
-use acacia_core::Aabb3D;
 use glam::Vec3;
 
 use crate::{Mesh, MeshVertexAttributes, generate_tangents};
@@ -106,7 +105,7 @@ pub fn cube_mesh() -> Mesh {
         colors: Vec::new(),
         tangents,
         indices,
-        bounds: Aabb3D::new(Vec3::splat(-s), Vec3::splat(s)),
+        bounds: acacia_core::engine::aabb3d(Vec3::splat(-s), Vec3::splat(s)),
         vertex_format: MeshVertexAttributes::PositionNormalUV,
         lods: Vec::new(),
     }
@@ -176,7 +175,7 @@ pub fn sphere_mesh(sectors: u32, rings: u32) -> Mesh {
         colors: Vec::new(),
         tangents,
         indices,
-        bounds: Aabb3D::new(Vec3::splat(-radius), Vec3::splat(radius)),
+        bounds: acacia_core::engine::aabb3d(Vec3::splat(-radius), Vec3::splat(radius)),
         vertex_format: MeshVertexAttributes::PositionNormalUV,
         lods: Vec::new(),
     }
@@ -200,7 +199,7 @@ pub fn plane_mesh() -> Mesh {
         colors: Vec::new(),
         tangents,
         indices,
-        bounds: Aabb3D::new(Vec3::new(-s, 0.0, -s), Vec3::new(s, 0.0, s)),
+        bounds: acacia_core::engine::aabb3d(Vec3::new(-s, 0.0, -s), Vec3::new(s, 0.0, s)),
         vertex_format: MeshVertexAttributes::PositionNormalUV,
         lods: Vec::new(),
     }
@@ -368,7 +367,7 @@ pub fn capsule_mesh(sectors: u32, half_stacks: u32) -> Mesh {
         colors: Vec::new(),
         tangents,
         indices,
-        bounds: Aabb3D::new(Vec3::new(-radius, min_y, -radius), Vec3::new(radius, max_y, radius)),
+        bounds: acacia_core::engine::aabb3d(Vec3::new(-radius, min_y, -radius), Vec3::new(radius, max_y, radius)),
         vertex_format: MeshVertexAttributes::PositionNormalUV,
         lods: Vec::new(),
     }

@@ -1,14 +1,14 @@
+use acacia_core::Vector2;
 use acacia_ffi_abi::{ArgError, Out, query_out_slice, slice};
 use acacia_light2d::ShadowCaster;
 use acacia_light2d::engine::{apply_set_shadow_caster_shape, check_set_shadow_caster_shape};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
-use glam::Vec2;
 
 use crate::component::{clear_refused, set_refused};
 
-fn set_shape(entity: FfiEntity, new_shape: Vec<Vec2>) -> StatusCode {
+fn set_shape(entity: FfiEntity, new_shape: Vec<Vector2>) -> StatusCode {
     clear_refused();
     let e = acacia_core::Entity::from(entity);
     if acacia_scripting_core::script_commands::is_deferred() {
@@ -121,7 +121,7 @@ pub unsafe extern "C" fn acacia_shadow_caster_get_shape(
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            let write = |shape: &[Vec2]| {
+            let write = |shape: &[Vector2]| {
                 total.write(shape.len());
                 for (slot, vertex) in out.iter_mut().zip(shape) {
                     slot.write(FfiVec2 {
@@ -176,7 +176,7 @@ pub unsafe extern "C" fn acacia_shadow_caster_set_shape(
             Ok(verts) => verts,
             Err(err) => return report("verts", err),
         };
-        let new_shape: Vec<Vec2> = verts.iter().map(|v| Vec2::new(v.x, v.y)).collect();
+        let new_shape: Vec<Vector2> = verts.iter().map(|v| Vector2::new(v.x, v.y)).collect();
         set_shape(entity, new_shape)
     })
 }

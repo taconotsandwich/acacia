@@ -1,5 +1,5 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Vector2};
 use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_node::NodeComponent as _;
@@ -7,7 +7,6 @@ use acacia_node::plugin::register_node_runtime_components;
 use acacia_node::{NodeComponentRegistry, NodeDimension, create_node, load_node, save_node, to_toml_string};
 use acacia_spline::{Spline2D, SplineData, SplinePoint2D, SplineTangentMode};
 use acacia_terrain2d::{ShapePointStyle, Terrain2D, register_terrain_2d_descriptor};
-use glam::Vec2;
 use uuid::Uuid;
 
 fn setup_world() -> World {
@@ -35,23 +34,23 @@ fn terrain(open: bool) -> Terrain2D {
     terrain.set_collider_offset(-0.25).unwrap();
     let points = vec![
         SplinePoint2D {
-            position: Vec2::new(-2.0, -1.0),
-            in_tangent: Vec2::new(-0.25, -0.5),
-            out_tangent: Vec2::new(0.75, 1.0),
+            position: Vector2::new(-2.0, -1.0),
+            in_tangent: Vector2::new(-0.25, -0.5),
+            out_tangent: Vector2::new(0.75, 1.0),
             mode: SplineTangentMode::Broken,
         },
         SplinePoint2D {
-            position: Vec2::new(2.0, 0.0),
-            in_tangent: Vec2::new(-0.5, 1.0),
-            out_tangent: Vec2::new(0.5, -1.0),
+            position: Vector2::new(2.0, 0.0),
+            in_tangent: Vector2::new(-0.5, 1.0),
+            out_tangent: Vector2::new(0.5, -1.0),
             mode: SplineTangentMode::Continuous,
         },
         SplinePoint2D {
-            position: Vec2::new(0.0, 3.0),
+            position: Vector2::new(0.0, 3.0),
             ..SplinePoint2D::default()
         },
         SplinePoint2D {
-            position: Vec2::new(-1.0, 2.0),
+            position: Vector2::new(-1.0, 2.0),
             mode: SplineTangentMode::Auto,
             ..SplinePoint2D::default()
         },

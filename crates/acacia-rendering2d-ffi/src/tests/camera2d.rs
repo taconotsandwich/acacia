@@ -1,6 +1,7 @@
 use super::projection::{camera2d_fit_zoom, camera2d_screen_to_world, camera2d_world_to_screen};
 use super::*;
 use crate::overlays::{PendingCamera2D, overlay_record_camera_2d};
+use acacia_core::Vector2;
 use acacia_ecs::World;
 use acacia_render2d::{PixelsPerUnit, ScreenSize};
 use acacia_scripting_core::script_commands::{begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred};
@@ -103,7 +104,7 @@ fn projection_follows_a_rig_moved_since_propagation() {
     world.register_component::<Children>("Children");
     world.insert_resource(ScreenSize::new(1600, 1200));
     world.insert_resource(PixelsPerUnit(100.0));
-    let at = |x, y| Transform2D::identity().with_local_position(glam::Vec2::new(x, y));
+    let at = |x, y| Transform2D::identity().with_local_position(Vector2::new(x, y));
     let rig = world.spawn();
     world.add_component(rig, at(1.0, 0.0));
     let camera = world.spawn();

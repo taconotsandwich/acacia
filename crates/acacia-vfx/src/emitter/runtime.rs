@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use std::sync::Arc;
 
 use acacia_app::{SortLayer, SortOrder};
@@ -90,7 +91,7 @@ pub struct ParticleSystemAuthored {
 /// implements it; the engine's systems and the component's own methods run
 /// on it, so a component crate holds no simulation logic.
 pub trait ParticleSystemComponent: acacia_ecs::Component + acacia_ecs::EnableableComponent + 'static {
-    /// The particle vector type: `Vec3` in 3D, `Vec2` in 2D.
+    /// The particle vector type: `Vector3` in 3D, `Vector2` in 2D.
     type Vec: SimVec;
     type Events: ParticleEvents;
     /// The backend the component simulates on.
@@ -401,8 +402,8 @@ fn plan_gpu_step<C: ParticleSystemComponent>(
     let mut plan = std::mem::take(&mut core.gpu.plan);
     core.gpu.planned += 1;
     plan.frame = core.gpu.planned;
-    plan.position = crate::buffer::ParticleVec::to_vec3(inputs.transform.position);
-    plan.rotation = <C::Vec as SimVec>::rotation_quat(inputs.transform.rotation);
+    plan.position = crate::buffer::ParticleVec::to_vec3(inputs.transform.position).to_glam();
+    plan.rotation = (<C::Vec as SimVec>::rotation_quat(inputs.transform.rotation)).to_glam();
     plan.seed = fold_seed(inputs.seed);
     let mut runner = GpuRunner {
         plan: &mut plan,

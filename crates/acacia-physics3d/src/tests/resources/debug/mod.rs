@@ -43,12 +43,12 @@ fn buffer_push_and_drain() {
     assert_eq!(buffer.len(), 0);
 
     buffer.push(DebugDrawCommand::Line {
-        start: Vec3::ZERO,
-        end: Vec3::ONE,
+        start: Vector3::ZERO,
+        end: Vector3::ONE,
         color: [1.0, 0.0, 0.0, 1.0],
     });
     buffer.push(DebugDrawCommand::WireSphere {
-        center: Vec3::ZERO,
+        center: Vector3::ZERO,
         radius: 1.0,
         color: [0.0, 1.0, 0.0, 1.0],
     });

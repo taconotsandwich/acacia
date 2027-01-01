@@ -2,7 +2,7 @@
 //!
 //! One ABI serves both 2D components: every entry point takes the system's
 //! `backend` (`1` [`CpuParticleSystem2D`], `2` [`GpuParticleSystem2D`]),
-//! and vectors cross as a `Vec3`, of which the system uses `x` and `y`.
+//! and vectors cross as a `Vector3`, of which the system uses `x` and `y`.
 //!
 //! Authored fields round-trip as one [`FfiParticleSystem`]; the setter
 //! updates them in place and never inserts the component. Playback,

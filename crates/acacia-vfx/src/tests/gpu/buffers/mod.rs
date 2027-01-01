@@ -197,8 +197,9 @@ mod cpu_draw {
     use crate::render_gpu::slot::{PoolSlot, UniformRing};
     use crate::render_gpu::state::{CpuRenderState, DrawMeshCache, GpuDrawList};
     use crate::render_gpu::tests::cpu_tests::{buffer_spec, compiled_with, emitter_id, gpu_particle};
+    use acacia_core::engine::ToGlam;
+    use acacia_core::{Matrix4x4, Vector3};
     use acacia_ecs::world::World;
-    use glam::{Mat4, Vec3};
 
     #[test]
     fn cpu_pool_upload_matches_and_releases_buffers() {
@@ -263,7 +264,7 @@ mod cpu_draw {
         let target = render_cpu::CpuPoolTarget {
             id: emitter_id(10),
             sub: None,
-            emitter_position: Vec3::ZERO,
+            emitter_position: Vector3::ZERO.to_glam(),
             sort_layer: SortLayer::new(0),
             sort_order: SortOrder::new(0),
         };
@@ -376,8 +377,8 @@ mod cpu_draw {
             gpu: &gpu,
             cameras: FrameCameras {
                 d3: Some(FrameCamera {
-                    position: Vec3::new(10.0, 0.0, 0.0),
-                    view_projection: Mat4::IDENTITY,
+                    position: Vector3::new(10.0, 0.0, 0.0).to_glam(),
+                    view_projection: Matrix4x4::IDENTITY.to_glam(),
                 }),
                 d2: None,
             },
@@ -411,7 +412,7 @@ mod cpu_draw {
 
         let job_empty = render_cpu::CpuEmitterJob {
             id: id_empty,
-            emitter_position: Vec3::ZERO,
+            emitter_position: Vector3::ZERO.to_glam(),
             sort_layer: SortLayer::new(0),
             sort_order: SortOrder::new(0),
             main: None,
@@ -419,7 +420,7 @@ mod cpu_draw {
         };
         let job_a = render_cpu::CpuEmitterJob {
             id: id_a,
-            emitter_position: Vec3::ZERO,
+            emitter_position: Vector3::ZERO.to_glam(),
             sort_layer: SortLayer::new(0),
             sort_order: SortOrder::new(0),
             main: Some(buffer_spec(Arc::clone(&effect), 1, false, 0.0)),
@@ -430,7 +431,7 @@ mod cpu_draw {
         };
         let job_b_small = render_cpu::CpuEmitterJob {
             id: id_b,
-            emitter_position: Vec3::ZERO,
+            emitter_position: Vector3::ZERO.to_glam(),
             sort_layer: SortLayer::new(0),
             sort_order: SortOrder::new(0),
             main: None,
@@ -455,7 +456,7 @@ mod cpu_draw {
 
         let job_a_fewer = render_cpu::CpuEmitterJob {
             id: id_a,
-            emitter_position: Vec3::ZERO,
+            emitter_position: Vector3::ZERO.to_glam(),
             sort_layer: SortLayer::new(0),
             sort_order: SortOrder::new(0),
             main: Some(buffer_spec(Arc::clone(&effect), 1, false, 0.0)),
@@ -463,7 +464,7 @@ mod cpu_draw {
         };
         let job_b_grown = render_cpu::CpuEmitterJob {
             id: id_b,
-            emitter_position: Vec3::ZERO,
+            emitter_position: Vector3::ZERO.to_glam(),
             sort_layer: SortLayer::new(0),
             sort_order: SortOrder::new(0),
             main: None,
@@ -493,7 +494,7 @@ mod cpu_draw {
         let id_fail = emitter_id(4);
         let job_fail = render_cpu::CpuEmitterJob {
             id: id_fail,
-            emitter_position: Vec3::ZERO,
+            emitter_position: Vector3::ZERO.to_glam(),
             sort_layer: SortLayer::new(0),
             sort_order: SortOrder::new(0),
             main: Some(oversized_main),

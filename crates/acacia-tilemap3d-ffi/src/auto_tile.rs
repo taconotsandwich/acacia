@@ -3,9 +3,10 @@
 //! validates up front, overlays solved tiles during deferred dispatch, and
 //! queues one live-world command on flush.
 
+use acacia_core::engine::{ToScript, glam_slice};
 use std::sync::Arc;
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector3Int};
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, slice};
 use acacia_loader::AssetServer;
@@ -17,7 +18,6 @@ use acacia_tilemap_core::AutoTileError;
 use acacia_tilemap_core::engine::AutoTileFfiError;
 use acacia_tilemap3d::engine::solve_auto_tiles_3d;
 use acacia_tilemap3d::{Tilemap3D, Tileset3D, loaded_tileset as loaded};
-use glam::IVec3;
 
 use crate::common::observed_tile;
 use crate::pending::record_tile;
@@ -51,7 +51,7 @@ fn map_auto_tile_error(error: &AutoTileError) -> (StatusCode, AutoTileFfiError) 
 
 fn run_auto_tiles(
     entity: FfiEntity,
-    cells: Vec<IVec3>,
+    cells: Vec<Vector3Int>,
     set: u32,
     terrain: Option<u32>,
     out_error: Out<'_, u8>,
@@ -69,8 +69,8 @@ fn run_auto_tiles(
             };
             let tileset = loaded_auto_tile_tileset(world, &tilemap)?;
             let (layout, stagger, seed) = observed_auto_tile_settings(e, &tilemap);
-            let writes = solve_auto_tiles_3d(layout, stagger, &tileset, seed, set, terrain, &cells, |c| {
-                observed_tile(e, &tilemap, c)
+            let writes = solve_auto_tiles_3d(layout, stagger, &tileset, seed, set, terrain, glam_slice(&cells), |c| {
+                observed_tile(e, &tilemap, c.to_script())
             })
             .map_err(|err| map_auto_tile_error(&err))?;
             if terrain.is_some() {
@@ -95,7 +95,7 @@ fn run_auto_tiles(
             }
         };
         for &(cell, tile) in &writes {
-            record_tile(e, cell, tile);
+            record_tile(e, cell.to_script(), tile);
         }
         push_world_command(move |world| {
             if !world.is_alive(e) {
@@ -176,7 +176,7 @@ pub extern "C" fn acacia_tilemap3d_set_auto_tile(
             return report("out_error", ArgError::Null { len: None });
         }
         out_error.reborrow().write(AutoTileFfiError::None as u8);
-        run_auto_tiles(entity, vec![IVec3::new(x, y, z)], set, Some(terrain), out_error)
+        run_auto_tiles(entity, vec![Vector3Int::new(x, y, z)], set, Some(terrain), out_error)
     })
 }
 
@@ -210,7 +210,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_set_auto_tiles(
             Ok(coords) => coords,
             Err(err) => return report("cells", err),
         };
-        let cells = coords.iter().copied().map(IVec3::from_array).collect();
+        let cells = coords.iter().copied().map(Vector3Int::from_array).collect();
         run_auto_tiles(entity, cells, set, Some(terrain), out_error)
     })
 }
@@ -234,7 +234,7 @@ pub extern "C" fn acacia_tilemap3d_erase_auto_tile(
             return report("out_error", ArgError::Null { len: None });
         }
         out_error.reborrow().write(AutoTileFfiError::None as u8);
-        run_auto_tiles(entity, vec![IVec3::new(x, y, z)], set, None, out_error)
+        run_auto_tiles(entity, vec![Vector3Int::new(x, y, z)], set, None, out_error)
     })
 }
 
@@ -267,7 +267,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_erase_auto_tiles(
             Ok(coords) => coords,
             Err(err) => return report("cells", err),
         };
-        let cells = coords.iter().copied().map(IVec3::from_array).collect();
+        let cells = coords.iter().copied().map(Vector3Int::from_array).collect();
         run_auto_tiles(entity, cells, set, None, out_error)
     })
 }

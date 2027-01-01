@@ -98,19 +98,11 @@ impl UIVectorImage {
         Ok(image)
     }
 
-    /// A size paint can fit and colours it can blend; path data is checked
-    /// where it is parsed, which is paint.
+    /// A size paint can fit; path data is checked where it is parsed, which
+    /// is paint.
     fn validate(&self) -> Result<(), UIVectorImageError> {
         if !self.size.iter().all(|side| side.is_finite() && *side > 0.0) {
             return Err(UIVectorImageError::Invalid("its size must be finite and positive"));
-        }
-        let finite = |shape: &UIVectorShape| {
-            [shape.color.r, shape.color.g, shape.color.b, shape.color.a]
-                .into_iter()
-                .all(f32::is_finite)
-        };
-        if !self.shapes.iter().all(finite) {
-            return Err(UIVectorImageError::Invalid("its colours must be finite"));
         }
         Ok(())
     }

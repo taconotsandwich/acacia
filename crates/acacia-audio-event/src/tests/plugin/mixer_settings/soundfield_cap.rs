@@ -6,6 +6,7 @@ use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::schema::output::AmbisonicOrder;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_core::engine::ToScript;
 use glam::Vec3;
 
 const FIELD: AmbisonicOrder = AmbisonicOrder(3);
@@ -28,7 +29,7 @@ fn direction() -> Vec3 {
 /// The left channel's share of a third-order field's energy, as the decoder of
 /// `order` would leave it.
 fn expected_share(order: AmbisonicOrder) -> f32 {
-    let encoded = order.encoding_matrix(direction()).unwrap();
+    let encoded = order.encoding_matrix(direction().to_script()).unwrap();
     let decoder = order.decoding_matrix(&AudioSpeakerLayout::stereo()).unwrap();
     let energy = |output| {
         let gain: f32 = (0..decoder.input_channels())
@@ -42,7 +43,7 @@ fn expected_share(order: AmbisonicOrder) -> f32 {
 /// Play a short third-order field through the whole mix and measure the left
 /// channel's share while it sounds. It ends by itself, leaving the mix clear.
 fn played_share(mix: &mut Mix) -> f32 {
-    let encoder = FIELD.encoding_matrix(direction()).unwrap();
+    let encoder = FIELD.encoding_matrix(direction().to_script()).unwrap();
     let channels = usize::from(FIELD.channel_count());
     let mut pcm = Vec::with_capacity(FRAMES * channels);
     for _ in 0..FRAMES {

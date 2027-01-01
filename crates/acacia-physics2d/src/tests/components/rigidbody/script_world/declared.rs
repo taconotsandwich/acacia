@@ -4,10 +4,9 @@
 //! write or push from a script that declared `Rigidbody2D` for reading, or a
 //! call from one that left it out, faults the frame.
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_script_host::test_harness::ScriptHarness;
 use acacia_script_rs::script::{ScriptCtx, Update, script};
-use glam::Vec2;
 
 use super::{add_physics, body_in};
 use crate::components::WorldId2D;
@@ -15,13 +14,13 @@ use crate::resources::{ForceBuffer2D, ForceEntry2D};
 use crate::script::{Rigidbody2D, RigidbodyError};
 use crate::test_support::Body;
 
-const POINT: Vec2 = Vec2::new(1.0, 2.0);
+const POINT: Vector2 = Vector2::new(1.0, 2.0);
 
 /// Reads its node's velocities, declaring `Rigidbody2D` for reading.
 #[script(access(call_read(Rigidbody2D)))]
 #[derive(Clone, Default)]
 struct BodyReader {
-    read: Option<Result<(Vec2, f32), RigidbodyError>>,
+    read: Option<Result<(Vector2, f32), RigidbodyError>>,
 }
 
 impl Update for BodyReader {
@@ -31,7 +30,7 @@ impl Update for BodyReader {
     }
 }
 
-fn read_body(cx: &ScriptCtx<'_>, node: Entity) -> Result<(Vec2, f32), RigidbodyError> {
+fn read_body(cx: &ScriptCtx<'_>, node: Entity) -> Result<(Vector2, f32), RigidbodyError> {
     Ok((
         Rigidbody2D::linear_velocity(cx, node)?,
         Rigidbody2D::angular_velocity(cx, node)?,
@@ -58,7 +57,7 @@ fn write_body(cx: &mut ScriptCtx<'_>) -> Result<(), RigidbodyError> {
         .ok_or(RigidbodyError::MissingRigidbody)?
         .set_gravity_scale(0.5);
     Rigidbody2D::wake_up(cx, node)?;
-    Rigidbody2D::set_linear_velocity(cx, node, Vec2::Y)?;
+    Rigidbody2D::set_linear_velocity(cx, node, Vector2::UNIT_Y)?;
     Rigidbody2D::set_angular_velocity(cx, node, -2.0)
 }
 
@@ -78,12 +77,12 @@ impl Update for ForcePusher {
 
 fn push(cx: &mut ScriptCtx<'_>) -> Result<(), RigidbodyError> {
     let node = cx.entity();
-    Rigidbody2D::add_force(cx, node, Vec2::X)?;
-    Rigidbody2D::add_impulse(cx, node, Vec2::Y)?;
+    Rigidbody2D::add_force(cx, node, Vector2::UNIT_X)?;
+    Rigidbody2D::add_impulse(cx, node, Vector2::UNIT_Y)?;
     Rigidbody2D::add_torque(cx, node, 3.0)?;
     Rigidbody2D::add_torque_impulse(cx, node, -3.0)?;
-    Rigidbody2D::add_force_at_position(cx, node, -Vec2::X, POINT)?;
-    Rigidbody2D::add_impulse_at_position(cx, node, -Vec2::Y, POINT)
+    Rigidbody2D::add_force_at_position(cx, node, -Vector2::UNIT_X, POINT)?;
+    Rigidbody2D::add_impulse_at_position(cx, node, -Vector2::UNIT_Y, POINT)
 }
 
 /// Sets its node's velocity, declaring `Rigidbody2D` for reading alone.
@@ -96,7 +95,7 @@ struct ReadOnlyBodyWriter {
 impl Update for ReadOnlyBodyWriter {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let node = cx.entity();
-        self.written = Some(Rigidbody2D::set_linear_velocity(cx, node, Vec2::X));
+        self.written = Some(Rigidbody2D::set_linear_velocity(cx, node, Vector2::UNIT_X));
     }
 }
 
@@ -110,7 +109,7 @@ struct ReadOnlyForcePusher {
 impl Update for ReadOnlyForcePusher {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let node = cx.entity();
-        self.pushed = Some(Rigidbody2D::add_force(cx, node, Vec2::X));
+        self.pushed = Some(Rigidbody2D::add_force(cx, node, Vector2::UNIT_X));
     }
 }
 
@@ -134,7 +133,7 @@ impl Update for ReadOnlyScaler {
 #[script(access(read(Rigidbody2D)))]
 #[derive(Clone, Default)]
 struct UndeclaredBodyReader {
-    read: Option<Result<Vec2, RigidbodyError>>,
+    read: Option<Result<Vector2, RigidbodyError>>,
 }
 
 impl Update for UndeclaredBodyReader {
@@ -156,7 +155,7 @@ fn built(body: Body) -> (ScriptHarness, Entity) {
 #[test]
 fn a_script_declaring_the_rigidbody_for_reading_reads_the_built_body() {
     let (mut harness, node) = built(Body {
-        linear_velocity: Vec2::X,
+        linear_velocity: Vector2::UNIT_X,
         angular_velocity: 2.0,
         asleep: false,
     });
@@ -165,7 +164,7 @@ fn a_script_declaring_the_rigidbody_for_reading_reads_the_built_body() {
     harness.update();
 
     let read = harness.script::<BodyReader, _>(node, |reader, _| reader.read);
-    assert_eq!(read, Some(Ok((Vec2::X, 2.0))));
+    assert_eq!(read, Some(Ok((Vector2::UNIT_X, 2.0))));
 }
 
 #[test]
@@ -188,7 +187,7 @@ fn a_script_declaring_the_rigidbody_writable_writes_it_and_its_body() {
     assert_eq!(
         body_in(&mut harness, WorldId2D(0), node),
         Some(Body {
-            linear_velocity: Vec2::Y,
+            linear_velocity: Vector2::UNIT_Y,
             angular_velocity: -2.0,
             asleep: false,
         })
@@ -212,11 +211,11 @@ fn a_script_declaring_the_rigidbody_writable_queues_every_push() {
         Some(vec![
             ForceEntry2D::Force {
                 entity: node,
-                force: Vec2::X
+                force: Vector2::UNIT_X
             },
             ForceEntry2D::Impulse {
                 entity: node,
-                impulse: Vec2::Y
+                impulse: Vector2::UNIT_Y
             },
             ForceEntry2D::Torque {
                 entity: node,
@@ -228,12 +227,12 @@ fn a_script_declaring_the_rigidbody_writable_queues_every_push() {
             },
             ForceEntry2D::ForceAtPoint {
                 entity: node,
-                force: -Vec2::X,
+                force: -Vector2::UNIT_X,
                 point: POINT
             },
             ForceEntry2D::ImpulseAtPoint {
                 entity: node,
-                impulse: -Vec2::Y,
+                impulse: -Vector2::UNIT_Y,
                 point: POINT
             },
         ])

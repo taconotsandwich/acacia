@@ -1,6 +1,6 @@
     use acacia_physics3d::ColliderShape3D;
     use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
-    use glam::Vec3;
+    use acacia_core::Vector3;
 
     fn make_query_world() -> (RapierBackend3D, Entity) {
         let mut world = RapierBackend3D::new();
@@ -29,15 +29,15 @@
         );
         world.insert_collider(entity, ColliderBuilder::ball(1.0).build(), body_handle);
 
-        assert_eq!(world.center_of_mass(entity), Some(Vec3::new(2.0, 3.0, 4.0)));
+        assert_eq!(world.center_of_mass(entity), Some(Vector3::new(2.0, 3.0, 4.0)));
     }
 
     #[test]
     fn raycast_hit_returns_entity() {
         let (world, entity) = make_query_world();
         let hit = world.raycast(
-            Vec3::new(0.0, 0.0, 0.0),
-            Vec3::new(0.0, 0.0, 1.0),
+            Vector3::new(0.0, 0.0, 0.0),
+            Vector3::new(0.0, 0.0, 1.0),
             100.0,
             PhysicsQueryFilter3D::default(),
         );
@@ -55,8 +55,8 @@
     fn raycast_miss_returns_none() {
         let (world, _) = make_query_world();
         let hit = world.raycast(
-            Vec3::new(0.0, 100.0, 0.0),
-            Vec3::new(1.0, 0.0, 0.0),
+            Vector3::new(0.0, 100.0, 0.0),
+            Vector3::new(1.0, 0.0, 0.0),
             100.0,
             PhysicsQueryFilter3D::default(),
         );
@@ -85,7 +85,7 @@
 
         step_world(&mut world, 1);
 
-        let hit = world.raycast(Vec3::ZERO, Vec3::Z, 100.0, PhysicsQueryFilter3D::default());
+        let hit = world.raycast(Vector3::ZERO, Vector3::UNIT_Z, 100.0, PhysicsQueryFilter3D::default());
         assert!(hit.is_some());
         let hit = hit.unwrap();
         assert_eq!(hit.entity, e_near, "first hit should be the closer body");
@@ -110,7 +110,7 @@
 
         step_world(&mut world, 1);
 
-        let hits = world.raycast_all(Vec3::ZERO, Vec3::Z, 100.0, PhysicsQueryFilter3D::default());
+        let hits = world.raycast_all(Vector3::ZERO, Vector3::UNIT_Z, 100.0, PhysicsQueryFilter3D::default());
         assert_eq!(hits.len(), 2, "expected two hits, got {}", hits.len());
         assert!(
             hits[0].distance <= hits[1].distance,
@@ -148,8 +148,8 @@
 
         let trigger_only = world
             .raycast(
-                Vec3::ZERO,
-                Vec3::Z,
+                Vector3::ZERO,
+                Vector3::UNIT_Z,
                 100.0,
                 PhysicsQueryFilter3D {
                     trigger_mode: QueryTriggerMode3D::Only,
@@ -161,8 +161,8 @@
 
         let trigger_ignored = world
             .raycast(
-                Vec3::ZERO,
-                Vec3::Z,
+                Vector3::ZERO,
+                Vector3::UNIT_Z,
                 100.0,
                 PhysicsQueryFilter3D {
                     trigger_mode: QueryTriggerMode3D::Ignore,
@@ -193,8 +193,8 @@
 
         let hit = world
             .raycast(
-                Vec3::ZERO,
-                Vec3::Z,
+                Vector3::ZERO,
+                Vector3::UNIT_Z,
                 100.0,
                 PhysicsQueryFilter3D {
                     ignore: Some(near_entity),
@@ -226,8 +226,8 @@
         step_world(&mut world, 1);
 
         let backface_filtered = world.raycast(
-            Vec3::ZERO,
-            Vec3::Z,
+            Vector3::ZERO,
+            Vector3::UNIT_Z,
             100.0,
             PhysicsQueryFilter3D {
                 hit_backfaces: false,
@@ -235,8 +235,8 @@
             },
         );
         let backface_included = world.raycast(
-            Vec3::ZERO,
-            Vec3::Z,
+            Vector3::ZERO,
+            Vector3::UNIT_Z,
             100.0,
             PhysicsQueryFilter3D {
                 hit_backfaces: true,
@@ -257,9 +257,9 @@
         let shape = ColliderShape3D::Sphere { radius: 0.5 };
         let hit = world.shape_cast(
             &shape,
-            Vec3::ZERO,
-            Quat::IDENTITY,
-            Vec3::Z,
+            Vector3::ZERO,
+            Quaternion::IDENTITY,
+            Vector3::UNIT_Z,
             100.0,
             PhysicsQueryFilter3D::default(),
         );
@@ -274,9 +274,9 @@
         let hit = world
             .shape_cast(
                 &shape,
-                Vec3::ZERO,
-                Quat::IDENTITY,
-                Vec3::Z,
+                Vector3::ZERO,
+                Quaternion::IDENTITY,
+                Vector3::UNIT_Z,
                 100.0,
                 PhysicsQueryFilter3D::default(),
             )
@@ -288,7 +288,7 @@
             hit.distance
         );
         assert!(
-            (hit.point - Vec3::new(0.0, 0.0, 8.5)).length() < 1e-4,
+            (hit.point - Vector3::new(0.0, 0.0, 8.5)).length() < 1e-4,
             "expected hit point (0, 0, 8.5), got {:?}",
             hit.point
         );
@@ -299,7 +299,7 @@
         let (world, entity) = make_query_world();
         let hits = PhysicsBackend3D::overlap_sphere(
             &world,
-            Vec3::new(0.0, 0.0, 10.0),
+            Vector3::new(0.0, 0.0, 10.0),
             0.5,
             PhysicsQueryFilter3D::default(),
         );
@@ -312,7 +312,7 @@
     #[test]
     fn overlap_sphere_finds_body() {
         let (world, entity) = make_query_world();
-        let hits = world.overlap_sphere(Vec3::new(0.0, 0.0, 10.0), 0.5, PhysicsQueryFilter3D::default());
+        let hits = world.overlap_sphere(Vector3::new(0.0, 0.0, 10.0), 0.5, PhysicsQueryFilter3D::default());
         assert!(!hits.is_empty(), "expected overlap hit at body center");
         assert!(hits.iter().any(|h| h.entity == entity));
     }
@@ -321,7 +321,7 @@
     fn overlap_sphere_misses_distant_body() {
         let (world, _) = make_query_world();
         let hits = world.overlap_sphere(
-            Vec3::new(100.0, 100.0, 100.0),
+            Vector3::new(100.0, 100.0, 100.0),
             0.1,
             PhysicsQueryFilter3D::default(),
         );
@@ -349,7 +349,7 @@
         step_world(&mut world, 1);
 
         let triggers = world.overlap_sphere(
-            Vec3::ZERO,
+            Vector3::ZERO,
             1.0,
             PhysicsQueryFilter3D {
                 trigger_mode: QueryTriggerMode3D::Only,
@@ -360,7 +360,7 @@
         assert_eq!(triggers[0].entity, sensor_entity);
 
         let solids = world.overlap_sphere(
-            Vec3::ZERO,
+            Vector3::ZERO,
             1.0,
             PhysicsQueryFilter3D {
                 trigger_mode: QueryTriggerMode3D::Ignore,
@@ -388,7 +388,7 @@
         step_world(&mut world, 1);
 
         let hits = world.overlap_sphere(
-            Vec3::ZERO,
+            Vector3::ZERO,
             1.0,
             PhysicsQueryFilter3D {
                 ignore: Some(ignored),
@@ -404,9 +404,9 @@
     fn overlap_box_finds_body() {
         let (world, entity) = make_query_world();
         let hits = world.overlap_box(
-            Vec3::new(0.0, 0.0, 10.0),
-            Vec3::splat(2.0),
-            glam::Quat::IDENTITY,
+            Vector3::new(0.0, 0.0, 10.0),
+            Vector3::splat(2.0),
+            acacia_core::Quaternion::IDENTITY,
             PhysicsQueryFilter3D::default(),
         );
         assert!(!hits.is_empty(), "expected overlap hit");
@@ -426,13 +426,13 @@
 
         let query = PhysicsQueryFilter3D::default();
         let unrotated =
-            world.overlap_box(Vec3::ZERO, Vec3::new(1.5, 0.2, 0.2), Quat::IDENTITY, query);
+            world.overlap_box(Vector3::ZERO, Vector3::new(1.5, 0.2, 0.2), Quaternion::IDENTITY, query);
         assert!(unrotated.is_empty(), "unrotated narrow box should miss");
 
         let rotated = world.overlap_box(
-            Vec3::ZERO,
-            Vec3::new(1.5, 0.2, 0.2),
-            Quat::from_rotation_z(std::f32::consts::FRAC_PI_4),
+            Vector3::ZERO,
+            Vector3::new(1.5, 0.2, 0.2),
+            Quaternion::create_from_axis_angle(Vector3::UNIT_Z, std::f32::consts::FRAC_PI_4),
             query,
         );
         assert!(
@@ -461,10 +461,10 @@
         step_world(&mut world, 1);
 
         let hits = world.overlap_capsule(
-            Vec3::ZERO,
+            Vector3::ZERO,
             1.25,
             0.2,
-            Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
+            Quaternion::create_from_axis_angle(Vector3::UNIT_Z, std::f32::consts::FRAC_PI_2),
             PhysicsQueryFilter3D::default(),
         );
         assert!(hits.iter().any(|h| h.entity == left));
@@ -474,7 +474,7 @@
     #[test]
     fn point_inside_finds_body() {
         let (world, entity) = make_query_world();
-        let hits = world.point_inside(Vec3::new(0.0, 0.0, 10.0), PhysicsQueryFilter3D::default());
+        let hits = world.point_inside(Vector3::new(0.0, 0.0, 10.0), PhysicsQueryFilter3D::default());
         assert!(!hits.is_empty(), "expected point-inside hit at body center");
         assert!(hits.iter().any(|h| h.entity == entity));
     }
@@ -482,7 +482,7 @@
     #[test]
     fn point_inside_misses_outside() {
         let (world, _) = make_query_world();
-        let hits = world.point_inside(Vec3::new(50.0, 50.0, 50.0), PhysicsQueryFilter3D::default());
+        let hits = world.point_inside(Vector3::new(50.0, 50.0, 50.0), PhysicsQueryFilter3D::default());
         assert!(
             hits.is_empty(),
             "expected no hit for point far from any body"
@@ -510,7 +510,7 @@
         step_world(&mut world, 1);
 
         let triggers = world.point_inside(
-            Vec3::ZERO,
+            Vector3::ZERO,
             PhysicsQueryFilter3D {
                 trigger_mode: QueryTriggerMode3D::Only,
                 ..PhysicsQueryFilter3D::default()
@@ -520,7 +520,7 @@
         assert_eq!(triggers[0].entity, sensor_entity);
 
         let solids = world.point_inside(
-            Vec3::ZERO,
+            Vector3::ZERO,
             PhysicsQueryFilter3D {
                 trigger_mode: QueryTriggerMode3D::Ignore,
                 ..PhysicsQueryFilter3D::default()
@@ -530,7 +530,7 @@
         assert_eq!(solids[0].entity, solid_entity);
 
         let filtered = world.point_inside(
-            Vec3::ZERO,
+            Vector3::ZERO,
             PhysicsQueryFilter3D {
                 ignore: Some(solid_entity),
                 ..PhysicsQueryFilter3D::default()
@@ -553,40 +553,40 @@
         step_world(&mut world, 1);
 
         let shape = ColliderShape3D::Sphere { radius: 0.5 };
-        let origin = Vec3::new(0.5, 0.0, 0.0);
+        let origin = Vector3::new(0.5, 0.0, 0.0);
 
         let ignored_sensor = world.depenetration(
             &shape,
             origin,
-            Quat::IDENTITY,
+            Quaternion::IDENTITY,
             0.01,
             PhysicsQueryFilter3D {
                 trigger_mode: QueryTriggerMode3D::Ignore,
                 ..PhysicsQueryFilter3D::default()
             },
         );
-        assert_eq!(ignored_sensor, Vec3::ZERO);
+        assert_eq!(ignored_sensor, Vector3::ZERO);
 
         let ignored_entity = world.depenetration(
             &shape,
             origin,
-            Quat::IDENTITY,
+            Quaternion::IDENTITY,
             0.01,
             PhysicsQueryFilter3D {
                 ignore: Some(sensor_entity),
                 ..PhysicsQueryFilter3D::default()
             },
         );
-        assert_eq!(ignored_entity, Vec3::ZERO);
+        assert_eq!(ignored_entity, Vector3::ZERO);
 
         let collided = world.depenetration(
             &shape,
             origin,
-            Quat::IDENTITY,
+            Quaternion::IDENTITY,
             0.01,
             PhysicsQueryFilter3D::default(),
         );
-        assert_ne!(collided, Vec3::ZERO);
+        assert_ne!(collided, Vector3::ZERO);
     }
 
     #[test]
@@ -606,34 +606,34 @@
         let filter = PhysicsQueryFilter3D::default();
 
         let sphere_hit = world
-            .sphere_cast(Vec3::ZERO, 0.5, Vec3::Z, 10.0, filter)
+            .sphere_cast(Vector3::ZERO, 0.5, Vector3::UNIT_Z, 10.0, filter)
             .expect("sphere_cast should hit target");
         assert_eq!(sphere_hit.entity, target);
 
         let box_hit = world
-            .box_cast(Vec3::ZERO, Vec3::splat(0.5), Quat::IDENTITY, Vec3::Z, 10.0, filter)
+            .box_cast(Vector3::ZERO, Vector3::splat(0.5), Quaternion::IDENTITY, Vector3::UNIT_Z, 10.0, filter)
             .expect("box_cast should hit target");
         assert_eq!(box_hit.entity, target);
 
         let capsule_hit = world
-            .capsule_cast(Vec3::ZERO, 0.5, 0.25, Quat::IDENTITY, Vec3::Z, 10.0, filter)
+            .capsule_cast(Vector3::ZERO, 0.5, 0.25, Quaternion::IDENTITY, Vector3::UNIT_Z, 10.0, filter)
             .expect("capsule_cast should hit target");
         assert_eq!(capsule_hit.entity, target);
 
-        assert!(world.check_sphere(Vec3::new(0.0, 0.0, 5.0), 0.5, filter));
-        assert!(!world.check_sphere(Vec3::new(20.0, 0.0, 0.0), 0.5, filter));
+        assert!(world.check_sphere(Vector3::new(0.0, 0.0, 5.0), 0.5, filter));
+        assert!(!world.check_sphere(Vector3::new(20.0, 0.0, 0.0), 0.5, filter));
 
-        assert!(world.check_box(Vec3::new(0.0, 0.0, 5.0), Vec3::splat(0.5), Quat::IDENTITY, filter));
+        assert!(world.check_box(Vector3::new(0.0, 0.0, 5.0), Vector3::splat(0.5), Quaternion::IDENTITY, filter));
         assert!(!world.check_box(
-            Vec3::new(20.0, 0.0, 0.0),
-            Vec3::splat(0.5),
-            Quat::IDENTITY,
+            Vector3::new(20.0, 0.0, 0.0),
+            Vector3::splat(0.5),
+            Quaternion::IDENTITY,
             filter
         ));
 
-        assert!(world.check_capsule(Vec3::new(0.0, 0.0, 5.0), 0.5, 0.25, Quat::IDENTITY, filter));
-        assert!(!world.check_capsule(Vec3::new(20.0, 0.0, 0.0), 0.5, 0.25, Quat::IDENTITY, filter));
+        assert!(world.check_capsule(Vector3::new(0.0, 0.0, 5.0), 0.5, 0.25, Quaternion::IDENTITY, filter));
+        assert!(!world.check_capsule(Vector3::new(20.0, 0.0, 0.0), 0.5, 0.25, Quaternion::IDENTITY, filter));
 
-        assert!(world.check_point(Vec3::new(0.0, 0.0, 5.0), filter));
-        assert!(!world.check_point(Vec3::new(20.0, 0.0, 0.0), filter));
+        assert!(world.check_point(Vector3::new(0.0, 0.0, 5.0), filter));
+        assert!(!world.check_point(Vector3::new(20.0, 0.0, 0.0), filter));
     }

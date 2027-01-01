@@ -1,5 +1,6 @@
 use super::*;
-use acacia_core::Frustum;
+use acacia_core::engine::ToScript;
+use acacia_core::{Frustum, Quaternion, Vector3};
 use acacia_ecs::WorldTransform3D;
 use acacia_ecs::world::World;
 use acacia_render::CameraRenderType;
@@ -63,9 +64,9 @@ fn picks_highest_priority_base_camera() {
     world.add_component(
         low_priority,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(1.0, 2.0, 3.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(Vector3::new(1.0, 2.0, 3.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
 
@@ -74,9 +75,9 @@ fn picks_highest_priority_base_camera() {
     world.add_component(
         high_priority,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(100.0, 200.0, 300.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(Vector3::new(100.0, 200.0, 300.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
 
@@ -104,14 +105,14 @@ fn view_projection_matches_camera_helpers() {
     let e = world.spawn();
     let cam = perspective_camera(0);
     let transform = acacia_ecs::Transform3D::identity()
-        .with_local_position(Vec3::new(10.0, 5.0, -3.0))
-        .with_local_rotation(Quat::IDENTITY)
-        .with_local_scale(Vec3::ONE)
+        .with_local_position(Vector3::new(10.0, 5.0, -3.0))
+        .with_local_rotation(Quaternion::IDENTITY)
+        .with_local_scale(Vector3::ONE)
         .to_world();
     world.add_component(e, cam.clone());
     world.add_component(e, transform);
     let uniform = active_camera_view_uniform(&world).unwrap();
-    let expected_vp = cam.projection_matrix() * cam.view_matrix(&transform);
+    let expected_vp = (cam.view_matrix(&transform) * cam.projection_matrix()).to_glam();
     assert_eq!(uniform.view_projection, expected_vp.to_cols_array_2d());
 }
 
@@ -143,7 +144,7 @@ fn active_camera_frustum_returns_some_when_camera_present() {
     world.add_component(e, WorldTransform3D::default());
     let frustum = acacia_render3d::active_camera_frustum(&world).expect("frustum");
     // The 6 planes should be normalised / non-zero.
-    for plane in &frustum.planes {
+    for plane in acacia_core::engine::frustum_planes(&frustum) {
         assert!(plane.normal.length() > 0.0);
     }
 }
@@ -175,9 +176,9 @@ fn terrain_output_camera(world: &mut World, priority: i32, position: Vec3) -> ac
     world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
-            .with_local_rotation(Quat::from_rotation_y(0.2))
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(position.to_script())
+            .with_local_rotation(Quat::from_rotation_y(0.2).to_script())
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
     entity
@@ -192,7 +193,8 @@ fn terrain_output(
     let transform = *world.get_component::<WorldTransform3D>(entity).unwrap();
     let mut view = acacia_render3d::current_render_view_from_camera_3d(entity, &camera, &transform, None);
     view.jitter = jitter;
-    view.view_projection = view.jitter_projection(camera.projection_matrix()) * camera.view_matrix(&transform);
+    view.view_projection =
+        view.jitter_projection(camera.projection_matrix().to_glam()) * camera.view_matrix(&transform).to_glam();
     world.insert_resource(acacia_render::CurrentRenderCamera {
         entity: Some(entity),
         is_main: false,
@@ -224,13 +226,13 @@ fn terrain_projection_culling_and_centre_use_the_current_output() {
     assert_eq!(active_camera_world_position(&world), position);
     let frustum = acacia_render3d::active_camera_frustum(&world).unwrap();
     assert_eq!(
-        frustum.planes,
-        Frustum::from_view_proj(view.unjittered_view_projection).planes,
+        frustum,
+        Frustum::from_view_proj(view.unjittered_view_projection.to_script()),
         "terrain culling uses the current output without projection jitter"
     );
     assert_ne!(
-        frustum.planes,
-        Frustum::from_view_proj(view.view_projection).planes,
+        frustum,
+        Frustum::from_view_proj(view.view_projection.to_script()),
         "the culling witness distinguishes jittered and unjittered projections"
     );
 }
@@ -250,17 +252,17 @@ fn terrain_view_is_independent_of_output_order_and_tracks_only_the_moving_output
             let uniform = active_camera_view_uniform(&world).unwrap();
             assert_eq!(uniform.view_projection, view.view_projection.to_cols_array_2d());
             assert_eq!(uniform.camera_world, [position.x, position.y, position.z, 1.0]);
-            assert_eq!(active_camera_world_position(&world), position);
+            assert_eq!(active_camera_world_position(&world), position.to_glam());
             assert_eq!(
-                acacia_render3d::active_camera_frustum(&world).unwrap().planes,
-                Frustum::from_view_proj(view.unjittered_view_projection).planes
+                acacia_render3d::active_camera_frustum(&world).unwrap(),
+                Frustum::from_view_proj(view.unjittered_view_projection.to_script())
             );
         }
     }
 
     let moved = Vec3::new(1700.0, 55.0, 2800.0);
     let mut wt = world.get_component_mut::<WorldTransform3D>(secondary).unwrap();
-    *wt = acacia_ecs::engine::world_transform_3d(moved, wt.rotation(), wt.scale());
+    *wt = acacia_ecs::engine::world_transform_3d(moved, wt.rotation().to_glam(), wt.scale().to_glam());
     let moved_view = terrain_output(&mut world, secondary, glam::Vec2::ZERO);
     let uniform = active_camera_view_uniform(&world).unwrap();
     assert_eq!(uniform.view_projection, moved_view.view_projection.to_cols_array_2d());

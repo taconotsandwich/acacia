@@ -7,6 +7,7 @@ use acacia_audio_spatial::{
     geometry::AudioGeometryOcclusionStatus, spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
     spatial::listeners::AudioListenerSelection, spatial::occlusion::AudioOcclusion,
 };
+use acacia_core::engine::ToScript;
 use glam::Vec3;
 
 struct Harness {
@@ -43,7 +44,7 @@ impl Harness {
                 .set_listener(
                     index,
                     Some(AudioListener {
-                        position: Vec3::X * x,
+                        position: (Vec3::X * x).to_script(),
                         ..Default::default()
                     }),
                 )

@@ -8,9 +8,8 @@ use std::any::Any;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_physics_core::PhysicsLiveEntities;
-use glam::Vec2;
 
 use crate::backend::PhysicsBackend2D;
 use crate::{
@@ -22,45 +21,45 @@ use crate::{
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Query {
     Raycast {
-        origin: Vec2,
-        direction: Vec2,
+        origin: Vector2,
+        direction: Vector2,
         max_distance: f32,
         filter: PhysicsQueryFilter2D,
     },
     RaycastAll {
-        origin: Vec2,
-        direction: Vec2,
+        origin: Vector2,
+        direction: Vector2,
         max_distance: f32,
         filter: PhysicsQueryFilter2D,
     },
     ShapeCast {
         shape: ColliderShape2D,
-        origin: Vec2,
+        origin: Vector2,
         angle: f32,
-        direction: Vec2,
+        direction: Vector2,
         max_distance: f32,
         filter: PhysicsQueryFilter2D,
     },
     Depenetration {
         shape: ColliderShape2D,
-        origin: Vec2,
+        origin: Vector2,
         angle: f32,
         skin_width: f32,
         filter: PhysicsQueryFilter2D,
     },
     OverlapCircle {
-        center: Vec2,
+        center: Vector2,
         radius: f32,
         filter: PhysicsQueryFilter2D,
     },
     OverlapBox {
-        center: Vec2,
-        half_extents: Vec2,
+        center: Vector2,
+        half_extents: Vector2,
         angle: f32,
         filter: PhysicsQueryFilter2D,
     },
     PointInside {
-        point: Vec2,
+        point: Vector2,
         filter: PhysicsQueryFilter2D,
     },
 }
@@ -70,8 +69,8 @@ pub(crate) enum Query {
 pub(crate) fn hit() -> PhysicsHit2D {
     PhysicsHit2D {
         entity: Entity::new(4, 1),
-        point: Vec2::new(1.0, 2.0),
-        normal: Vec2::Y,
+        point: Vector2::new(1.0, 2.0),
+        normal: Vector2::UNIT_Y,
         distance: 2.5,
     }
 }
@@ -80,8 +79,8 @@ pub(crate) fn hit() -> PhysicsHit2D {
 pub(crate) fn far_hit() -> PhysicsHit2D {
     PhysicsHit2D {
         entity: Entity::new(5, 2),
-        point: Vec2::new(1.0, 9.0),
-        normal: Vec2::NEG_Y,
+        point: Vector2::new(1.0, 9.0),
+        normal: -Vector2::UNIT_Y,
         distance: 8.5,
     }
 }
@@ -94,7 +93,7 @@ pub(crate) fn overlap() -> PhysicsOverlap2D {
 }
 
 /// The push every depenetration answers.
-pub(crate) const PUSH: Vec2 = Vec2::new(0.25, -0.5);
+pub(crate) const PUSH: Vector2 = Vector2::new(0.25, -0.5);
 
 /// The queries the [`TestBackend`]s of a registry were asked, shared
 /// with the test that built the registry.
@@ -114,9 +113,9 @@ impl Queries {
 
 /// A world registry whose worlds start with `default_gravity` and run on
 /// [`TestBackend`]s that record into `queries`.
-pub(crate) fn recording_worlds(queries: &Queries, default_gravity: Vec2) -> PhysicsWorlds2D {
+pub(crate) fn recording_worlds(queries: &Queries, default_gravity: Vector2) -> PhysicsWorlds2D {
     let queries = queries.clone();
-    PhysicsWorlds2D::from_backend_factory(Arc::new(move |_gravity: Vec2| backend(&queries)), default_gravity)
+    PhysicsWorlds2D::from_backend_factory(Arc::new(move |_gravity: Vector2| backend(&queries)), default_gravity)
 }
 
 fn backend(queries: &Queries) -> Box<dyn PhysicsBackend2D> {
@@ -126,7 +125,7 @@ fn backend(queries: &Queries) -> Box<dyn PhysicsBackend2D> {
 /// What a built body holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Body {
-    pub(crate) linear_velocity: Vec2,
+    pub(crate) linear_velocity: Vector2,
     pub(crate) angular_velocity: f32,
     pub(crate) asleep: bool,
 }
@@ -155,11 +154,11 @@ impl TestBackend {
 }
 
 impl PhysicsBackend2D for TestBackend {
-    fn sync_entity(&mut self, entity: Entity, _: &Rigidbody2D, _: Vec2, _: f32, _: Option<&Collider2D>) {
+    fn sync_entity(&mut self, entity: Entity, _: &Rigidbody2D, _: Vector2, _: f32, _: Option<&Collider2D>) {
         self.synced.push(entity);
     }
     fn rebuild_collider(&mut self, _: Entity, _: &Collider2D) {}
-    fn sync_child_collider(&mut self, _: Entity, _: Entity, _: &Collider2D, _: Vec2, _: f32) {}
+    fn sync_child_collider(&mut self, _: Entity, _: Entity, _: &Collider2D, _: Vector2, _: f32) {}
     fn remove_body(&mut self, entity: Entity) {
         self.bodies.remove(&entity);
     }
@@ -182,13 +181,13 @@ impl PhysicsBackend2D for TestBackend {
     fn joint_count(&self) -> usize {
         0
     }
-    fn linear_velocity(&self, entity: Entity) -> Option<Vec2> {
+    fn linear_velocity(&self, entity: Entity) -> Option<Vector2> {
         self.bodies.get(&entity).map(|body| body.linear_velocity)
     }
     fn angular_velocity(&self, entity: Entity) -> Option<f32> {
         self.bodies.get(&entity).map(|body| body.angular_velocity)
     }
-    fn set_linear_velocity(&mut self, entity: Entity, velocity: Vec2) {
+    fn set_linear_velocity(&mut self, entity: Entity, velocity: Vector2) {
         if let Some(body) = self.bodies.get_mut(&entity) {
             body.linear_velocity = velocity;
         }
@@ -203,19 +202,19 @@ impl PhysicsBackend2D for TestBackend {
             body.asleep = false;
         }
     }
-    fn move_position(&mut self, _: Entity, _: Vec2) {}
+    fn move_position(&mut self, _: Entity, _: Vector2) {}
     fn move_rotation(&mut self, _: Entity, _: f32) {}
     fn tracked_entities(&self) -> Vec<Entity> {
         self.bodies.keys().copied().collect()
     }
     fn apply_force_entry(&mut self, _: &ForceEntry2D) {}
-    fn step(&mut self, _: f32, _: Vec2) {}
+    fn step(&mut self, _: f32, _: Vector2) {}
     fn sync_joint(&mut self, _: Entity, _: Entity, _: Entity, _: &Joint2D) {}
     fn joint_break_magnitudes(&self, _: Entity, _: f32) -> Option<(f32, f32)> {
         None
     }
     fn remove_joint(&mut self, _: Entity) {}
-    fn body_pose(&self, _: Entity) -> Option<(Vec2, f32)> {
+    fn body_pose(&self, _: Entity) -> Option<(Vector2, f32)> {
         None
     }
     fn drain_collision_events(&mut self) -> Vec<CollisionEvent2D> {
@@ -238,8 +237,8 @@ impl PhysicsBackend2D for TestBackend {
     }
     fn raycast(
         &self,
-        origin: Vec2,
-        direction: Vec2,
+        origin: Vector2,
+        direction: Vector2,
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
@@ -254,8 +253,8 @@ impl PhysicsBackend2D for TestBackend {
 
     fn raycast_all(
         &self,
-        origin: Vec2,
-        direction: Vec2,
+        origin: Vector2,
+        direction: Vector2,
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Vec<PhysicsHit2D> {
@@ -271,9 +270,9 @@ impl PhysicsBackend2D for TestBackend {
     fn shape_cast(
         &self,
         shape: &ColliderShape2D,
-        origin: Vec2,
+        origin: Vector2,
         angle: f32,
-        direction: Vec2,
+        direction: Vector2,
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
@@ -291,11 +290,11 @@ impl PhysicsBackend2D for TestBackend {
     fn depenetration(
         &self,
         shape: &ColliderShape2D,
-        origin: Vec2,
+        origin: Vector2,
         angle: f32,
         skin_width: f32,
         query: PhysicsQueryFilter2D,
-    ) -> Vec2 {
+    ) -> Vector2 {
         self.queries.record(Query::Depenetration {
             shape: shape.clone(),
             origin,
@@ -306,7 +305,7 @@ impl PhysicsBackend2D for TestBackend {
         PUSH
     }
 
-    fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
+    fn overlap_circle(&self, center: Vector2, radius: f32, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
         self.queries.record(Query::OverlapCircle {
             center,
             radius,
@@ -317,8 +316,8 @@ impl PhysicsBackend2D for TestBackend {
 
     fn overlap_box(
         &self,
-        center: Vec2,
-        half_extents: Vec2,
+        center: Vector2,
+        half_extents: Vector2,
         angle: f32,
         query: PhysicsQueryFilter2D,
     ) -> Vec<PhysicsOverlap2D> {
@@ -331,7 +330,7 @@ impl PhysicsBackend2D for TestBackend {
         vec![overlap()]
     }
 
-    fn point_inside(&self, point: Vec2, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
+    fn point_inside(&self, point: Vector2, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
         self.queries.record(Query::PointInside { point, filter: query });
         vec![overlap()]
     }

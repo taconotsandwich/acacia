@@ -2,10 +2,10 @@
 //! composed as the runtime composes it, and the local transform that keeps
 //! a node's world transform under another parent.
 
+use acacia_core::Quaternion;
 use acacia_ecs::{Transform3D, WorldTransform3D};
 use acacia_editor::package::WorldTransform3DProvider;
 use acacia_node::TransformData3D;
-use glam::Quat;
 
 const WORLD_TRANSFORM: WorldTransform3DProvider = WorldTransform3DProvider {
     package: "acacia-rendering3d",
@@ -36,7 +36,7 @@ fn world(chain: &[TransformData3D]) -> WorldTransform3D {
     let mut locals = chain.iter().map(|local| {
         Transform3D::identity()
             .with_local_position(local.position.into())
-            .with_local_rotation(Quat::from_array(local.rotation))
+            .with_local_rotation(Quaternion::from_array(local.rotation))
             .with_local_scale(local.scale.into())
     });
     let mut global = locals.next().unwrap_or_else(Transform3D::identity).to_world();

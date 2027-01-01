@@ -1,63 +1,111 @@
-use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-use crate::{Aabb3D, OrientedBox, Plane, Sphere, Triangle};
+use crate::{Aabb3D, OrientedBox, Plane, Sphere, Triangle, Vector3};
 
-/// A ray defined by an origin point and a direction.
+/// A ray: a half-line from an origin along a direction of length 1, so a
+/// distance along it is in the units of the scene.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "RayRepr")]
 pub struct Ray {
-    /// The starting point of the ray.
-    pub origin: Vec3,
-    /// The direction of the ray.
-    pub direction: Vec3,
+    origin: Vector3,
+    direction: Vector3,
 }
 
+#[derive(Deserialize)]
+#[serde(rename = "Ray", deny_unknown_fields)]
+struct RayRepr {
+    origin: Vector3,
+    direction: Vector3,
+}
+
+impl TryFrom<RayRepr> for Ray {
+    type Error = &'static str;
+
+    fn try_from(repr: RayRepr) -> Result<Self, Self::Error> {
+        Self::try_new(repr.origin, repr.direction).ok_or(REFUSED)
+    }
+}
+
+const REFUSED: &str = "Ray origin and direction must be finite, and its direction not zero";
+
 impl Ray {
-    /// Construct a ray from an `origin` and `direction`.
-    pub const fn new(origin: Vec3, direction: Vec3) -> Self {
+    /// The ray from `origin` along `direction`, which is normalized.
+    ///
+    /// # Panics
+    ///
+    /// When `origin` or `direction` is not finite, or `direction` is zero;
+    /// [`Self::try_new`] reports the same cases as `None`.
+    pub fn new(origin: Vector3, direction: Vector3) -> Self {
+        Self::try_new(origin, direction).unwrap_or_else(|| panic!("{REFUSED}"))
+    }
+
+    /// The ray from `origin` along `direction`, which is normalized, or `None`
+    /// when `origin` or `direction` is not finite, or `direction` is zero.
+    pub fn try_new(origin: Vector3, direction: Vector3) -> Option<Self> {
+        // Scaled by its largest component first, a direction of any size has a
+        // length that neither overflows nor vanishes.
+        let largest = direction.abs().to_array().into_iter().fold(0.0, f32::max);
+        if !origin.is_finite() || !direction.is_finite() || largest == 0.0 {
+            return None;
+        }
+        Some(Self {
+            origin,
+            direction: (direction / largest).normalize(),
+        })
+    }
+
+    /// The ray from `origin` along `direction`, which has length 1.
+    pub(crate) const fn unchecked(origin: Vector3, direction: Vector3) -> Self {
         Self { origin, direction }
     }
 
+    /// Where the ray starts.
+    pub const fn origin(&self) -> Vector3 {
+        self.origin
+    }
+
+    /// Where the ray points, with length 1.
+    pub const fn direction(&self) -> Vector3 {
+        self.direction
+    }
+
     /// Returns the point at `distance` along the ray.
-    pub fn get_point(&self, distance: f32) -> Vec3 {
+    pub fn get_point(&self, distance: f32) -> Vector3 {
         self.origin + self.direction * distance
     }
 
     /// The point of the ray closest to `point`.
-    pub fn closest_point(&self, point: Vec3) -> Vec3 {
-        let length_squared = self.direction.length_squared();
-        if length_squared <= 0.0 {
-            return self.origin;
-        }
-        self.get_point(((point - self.origin).dot(self.direction) / length_squared).max(0.0))
+    pub fn closest_point(&self, point: Vector3) -> Vector3 {
+        self.get_point((point - self.origin).dot(self.direction).max(0.0))
     }
 
-    /// The distance along the ray, in multiples of `direction`, at which it
+    /// The distance along the ray at which it
     /// enters `aabb`; 0 when the origin is inside. `None` when it misses.
     pub fn intersect_aabb(&self, aabb: &Aabb3D) -> Option<f32> {
         slab_entry(
             self.origin.to_array(),
             self.direction.to_array(),
-            aabb.min.to_array(),
-            aabb.max.to_array(),
+            aabb.min().to_array(),
+            aabb.max().to_array(),
         )
     }
 
-    /// The distance along the ray, in multiples of `direction`, at which it
+    /// The distance along the ray at which it
     /// enters `oriented_box`; 0 when the origin is inside. `None` when it misses.
     pub fn intersect_oriented_box(&self, oriented_box: &OrientedBox) -> Option<f32> {
-        let direction = oriented_box.rotation.inverse() * self.direction;
+        let direction = self
+            .direction
+            .transform_by_quaternion(oriented_box.rotation().inverse());
         slab_entry(
             oriented_box.to_local(self.origin).to_array(),
             direction.to_array(),
-            (-oriented_box.half_extents).to_array(),
-            oriented_box.half_extents.to_array(),
+            (-oriented_box.half_extents()).to_array(),
+            oriented_box.half_extents().to_array(),
         )
     }
 
-    /// The distance along the ray, in multiples of `direction`, at which it
+    /// The distance along the ray at which it
     /// crosses `plane`, from either side. `None` when it runs parallel to the
     /// plane or the plane lies behind its origin.
     pub fn intersect_plane(&self, plane: &Plane) -> Option<f32> {
@@ -69,18 +117,17 @@ impl Ray {
         (distance >= 0.0 && distance.is_finite()).then_some(distance)
     }
 
-    /// The distance along the ray, in multiples of `direction`, at which it
+    /// The distance along the ray at which it
     /// enters `sphere`; 0 when the origin is inside. `None` when it misses.
     pub fn intersect_sphere(&self, sphere: &Sphere) -> Option<f32> {
-        let offset = self.origin - sphere.center;
+        let offset = self.origin - sphere.center();
         round_entry(
             offset.dot(self.direction),
-            offset.length_squared() - sphere.radius * sphere.radius,
-            self.direction.length_squared(),
+            offset.length_squared() - sphere.radius() * sphere.radius(),
         )
     }
 
-    /// The distance along the ray, in multiples of `direction`, at which it
+    /// The distance along the ray at which it
     /// hits `triangle` from either side. `None` when it misses or runs
     /// parallel to the triangle's plane.
     pub fn intersect_triangle(&self, triangle: &Triangle) -> Option<f32> {
@@ -89,7 +136,7 @@ impl Ray {
         let ac = triangle.c - triangle.a;
         let across = self.direction.cross(ac);
         let determinant = ab.dot(across);
-        let parallel = f32::EPSILON * ab.cross(ac).length() * self.direction.length();
+        let parallel = f32::EPSILON * ab.cross(ac).length();
         if determinant.abs() <= parallel {
             return None;
         }
@@ -139,18 +186,17 @@ pub(crate) fn slab_entry<const N: usize>(
 }
 
 /// The entry of a ray into a sphere or circle, from the dot of the origin's
-/// offset from the center with the direction (`along`), the offset's squared
-/// length less the squared radius (`outside`), and the direction's squared
-/// length: 0 when the origin is inside.
-pub(crate) fn round_entry(along: f32, outside: f32, length_squared: f32) -> Option<f32> {
+/// offset from the center with the direction (`along`) and the offset's squared
+/// length less the squared radius (`outside`): 0 when the origin is inside.
+pub(crate) fn round_entry(along: f32, outside: f32) -> Option<f32> {
     if outside <= 0.0 {
         return Some(0.0);
     }
-    let discriminant = along * along - length_squared * outside;
+    let discriminant = along * along - outside;
     if along >= 0.0 || discriminant < 0.0 {
         return None;
     }
-    Some((-along - libm::sqrtf(discriminant)) / length_squared)
+    Some(-along - libm::sqrtf(discriminant))
 }
 
 #[cfg(test)]

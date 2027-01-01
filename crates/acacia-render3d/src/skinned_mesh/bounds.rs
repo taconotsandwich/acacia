@@ -1,5 +1,6 @@
 use super::SkinnedMeshRenderer;
 use acacia_core::Aabb3D;
+use acacia_core::engine::{ToGlam, ToScript};
 use glam::{Mat4, Vec3};
 
 impl SkinnedMeshRenderer {
@@ -10,14 +11,14 @@ impl SkinnedMeshRenderer {
     /// the active weights change.
     /// None means the inputs cannot provide finite bounds; callers must not cull.
     pub fn local_bounds(&self, base: &Aabb3D) -> Option<Aabb3D> {
-        let mut min = base.min;
-        let mut max = base.max;
+        let mut min = base.min();
+        let mut max = base.max();
         if let Some(morphs) = &self.morphs {
             let morph = morphs.bounds.as_ref()?;
-            min += morph.min;
-            max += morph.max;
+            min += morph.min();
+            max += morph.max();
         }
-        if !min.is_finite() || !max.is_finite() || min.cmpgt(max).any() {
+        if !min.is_finite() || !max.is_finite() || min.to_glam().cmpgt(max.to_glam()).any() {
             return None;
         }
         let center = min * 0.5 + max * 0.5;
@@ -26,11 +27,11 @@ impl SkinnedMeshRenderer {
             let Some(matrix) = self.skin_matrices.get(joint as usize) else {
                 continue;
             };
-            let (joint_min, joint_max) = transform_bounds(*matrix, center, extents)?;
-            min = min.min(joint_min);
-            max = max.max(joint_max);
+            let (joint_min, joint_max) = transform_bounds(matrix.to_glam(), center.to_glam(), extents.to_glam())?;
+            min = min.min(joint_min.to_script());
+            max = max.max(joint_max.to_script());
         }
-        Some(Aabb3D::new(min, max))
+        Some(acacia_core::engine::aabb3d(min.to_glam(), max.to_glam()))
     }
 }
 

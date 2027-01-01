@@ -1,11 +1,10 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, Quaternion, Vector3};
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::{Active, Deactivated, IncludeInactive, Transform3D};
 use acacia_physics_core::{
     CharacterHit, CharacterMotionBuffer3D, CharacterWorldQuery, CollisionFlags, PhysicsLayerMask,
     clear_deactivated_controller_state, resolve_character_motion, update_character_controller_state,
 };
-use glam::{Quat, Vec3};
 
 use crate::components::{CharacterController3D, CharacterShape3D, ColliderShape3D};
 use crate::queries::PhysicsQueryFilter3D;
@@ -38,19 +37,19 @@ impl WorldQuery3D<'_> {
     }
 }
 
-impl CharacterWorldQuery<Vec3> for WorldQuery3D<'_> {
+impl CharacterWorldQuery<Vector3> for WorldQuery3D<'_> {
     fn depenetration(
         &self,
         shape: &CharacterShape3D,
-        position: Vec3,
+        position: Vector3,
         skin_width: f32,
         layers: u32,
         ignore: Option<Entity>,
-    ) -> Vec3 {
+    ) -> Vector3 {
         self.0.depenetration(
             &shape_to_query(shape),
             position,
-            Quat::IDENTITY,
+            Quaternion::IDENTITY,
             skin_width,
             Self::make_query(layers, ignore),
         )
@@ -59,17 +58,17 @@ impl CharacterWorldQuery<Vec3> for WorldQuery3D<'_> {
     fn shape_cast(
         &self,
         shape: &CharacterShape3D,
-        origin: Vec3,
-        direction: Vec3,
+        origin: Vector3,
+        direction: Vector3,
         max_distance: f32,
         layers: u32,
         ignore: Option<Entity>,
-    ) -> Option<CharacterHit<Vec3>> {
+    ) -> Option<CharacterHit<Vector3>> {
         self.0
             .shape_cast(
                 &shape_to_query(shape),
                 origin,
-                Quat::IDENTITY,
+                Quaternion::IDENTITY,
                 direction,
                 max_distance,
                 Self::make_query(layers, ignore),
@@ -85,11 +84,11 @@ impl CharacterWorldQuery<Vec3> for WorldQuery3D<'_> {
 #[doc(hidden)]
 pub fn resolve_motion(
     controller: &CharacterController3D,
-    start_position: Vec3,
-    motion: Vec3,
+    start_position: Vector3,
+    motion: Vector3,
     physics_world: &PhysicsWorld3D,
     self_entity: Option<Entity>,
-) -> (Vec3, CollisionFlags, Option<Entity>, Vec3) {
+) -> (Vector3, CollisionFlags, Option<Entity>, Vector3) {
     resolve_character_motion(
         controller,
         start_position,
@@ -107,7 +106,7 @@ pub fn character_move_3d(
     motion_buffer.aggregate_motions();
 
     for (entity, mut controller, mut transform) in query.iter_mut() {
-        let motion = motion_buffer.motion_map.remove(&entity).unwrap_or(Vec3::ZERO);
+        let motion = motion_buffer.motion_map.remove(&entity).unwrap_or(Vector3::ZERO);
         let (new_position, flags, ground_entity, ground_normal) = resolve_motion(
             &controller,
             transform.local_position(),

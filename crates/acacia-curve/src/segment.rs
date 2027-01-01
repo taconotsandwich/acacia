@@ -2,7 +2,7 @@
 
 use core::ops::{Add, Div, Mul, Sub};
 
-use glam::{Vec2, Vec3, Vec4};
+use acacia_core::{Vector2, Vector3, Vector4};
 
 /// The number a [`CubicSegment`] is evaluated in: `f32` or `f64`.
 pub trait SegmentScalar: Copy + Add<Output = Self> + Sub<Output = Self> + Mul<Output = Self> {
@@ -38,15 +38,15 @@ impl SegmentPoint for f64 {
     type Scalar = f64;
 }
 
-impl SegmentPoint for Vec2 {
+impl SegmentPoint for Vector2 {
     type Scalar = f32;
 }
 
-impl SegmentPoint for Vec3 {
+impl SegmentPoint for Vector3 {
     type Scalar = f32;
 }
 
-impl SegmentPoint for Vec4 {
+impl SegmentPoint for Vector4 {
     type Scalar = f32;
 }
 

@@ -13,7 +13,7 @@ fn subsystem_packages_expose_their_tween_targets() {
     let _ = TweenTarget::camera_orthographic_size;
     #[cfg(feature = "acacia-rendering3d")]
     {
-        use acacia::core::Color;
+        use acacia::mathematics::Color;
         let _ = TweenTarget::camera_field_of_view;
         let _ = TweenTarget::material_float;
         let _ = TweenTarget::<Color>::material_color;

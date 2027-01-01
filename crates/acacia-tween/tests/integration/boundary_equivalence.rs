@@ -1,8 +1,8 @@
 use super::outcomes::reported_outcome;
 
+use acacia_core::Vector3;
 use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::*;
-use glam::Vec3;
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
@@ -18,11 +18,11 @@ fn sole_root_staging_matches_general_ordering_for_capture_repetition_and_markers
         let calls = Arc::new(AtomicUsize::new(0));
         let mut clip = TweenClip::sequence();
         for i in 0..8 {
-            let to = Vec3::new(i as f32, (i * i) as f32, 0.);
+            let to = Vector3::new(i as f32, (i * i) as f32, 0.);
             let target = TweenTarget::local_position_3d(entity).unwrap();
             let duration = if i % 3 == 0 { 0. } else { 0.017 };
             let leaf = if i % 2 == 0 {
-                TweenClip::from_to(target, Vec3::splat(-1.), to, duration, Default::default())
+                TweenClip::from_to(target, Vector3::splat(-1.), to, duration, Default::default())
             } else {
                 TweenClip::to(target, to, duration, Default::default())
             }

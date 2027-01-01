@@ -1,12 +1,11 @@
 use core::fmt::Display;
 
 use acacia_cloth::Cloth;
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector3};
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::checked_write;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use glam::Vec3;
 
 pub(super) const CLOTH_OVERLAY_KEY: &str = "acacia.cloth.data";
 const MISSING_CLOTH: &str = "entity has no Cloth component";
@@ -56,7 +55,7 @@ pub(super) fn read_cloth<T>(entity: FfiEntity, out: Out<'_, T>, project: impl Fn
 pub(super) fn read_cloth_vec3(
     entity: FfiEntity,
     out: [Out<'_, f32>; 3],
-    project: impl FnOnce(&Cloth) -> Vec3,
+    project: impl FnOnce(&Cloth) -> Vector3,
 ) -> StatusCode {
     for (slot, name) in out.iter().zip(["out_x", "out_y", "out_z"]) {
         if slot.is_null() {

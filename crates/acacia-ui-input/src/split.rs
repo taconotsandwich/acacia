@@ -120,7 +120,10 @@ pub(super) fn pointer(
                 if length <= 0.0 {
                     return None;
                 }
-                let origin = [coordinates.border_box.x + first.x, coordinates.border_box.y + first.y][axis];
+                let origin = [
+                    coordinates.border_box.x() + first.x(),
+                    coordinates.border_box.y() + first.y(),
+                ][axis];
                 Some((local[axis] - grab.offset - origin) / length)
             })();
             (true, value)

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector3;
 
 #[test]
 fn animation_structs_match_the_managed_abi_including_nested_quaternions() {
@@ -11,5 +12,5 @@ fn animation_structs_match_the_managed_abi_including_nested_quaternions() {
         rotation,
     });
     assert_eq!(glam::Quat::from(ffi.rotation), rotation);
-    assert_eq!(ffi.translation, glam::Vec3::new(1.0, 2.0, 3.0));
+    assert_eq!(ffi.translation, Vector3::new(1.0, 2.0, 3.0));
 }

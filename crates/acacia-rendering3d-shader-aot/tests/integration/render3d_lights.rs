@@ -1,6 +1,8 @@
 //! The lights of a 3D scene reach the GPU light buffer the same way whatever
 //! the frame's shadow setup is.
 
+use acacia_core::Vector2;
+use acacia_core::engine::ToGlam;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -150,7 +152,9 @@ fn shadow_cascades_are_fitted_and_uploaded_for_each_camera_output() {
         );
         let camera = app.world.get_component::<Camera3D>(*entity).unwrap();
         let transform = app.world.get_component::<WorldTransform3D>(*entity).unwrap();
-        let inverse = (camera.projection_matrix() * camera.view_matrix(&transform)).inverse();
+        let inverse = (camera.view_matrix(&transform) * camera.projection_matrix())
+            .to_glam()
+            .inverse();
         let light = glam::Mat4::from_cols_array_2d(&uploaded.light_vp[last]);
         for x in [-1.0, 1.0] {
             for y in [-1.0, 1.0] {
@@ -661,7 +665,6 @@ fn spawn_weak_distant_point_lights(app: &mut App, count: usize) {
 #[test]
 fn cluster_overflow_keeps_strong_nearby_lights_past_the_64_light_cluster_limit() {
     use acacia_light3d::RectLight;
-    use glam::Vec2;
 
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
@@ -682,7 +685,7 @@ fn cluster_overflow_keeps_strong_nearby_lights_past_the_64_light_cluster_limit()
                 .unwrap()
                 .with_intensity(400.0)
                 .unwrap()
-                .with_size(Vec2::splat(2.0))
+                .with_size(Vector2::splat(2.0))
                 .unwrap()
                 .with_casts_shadows(false),
         );

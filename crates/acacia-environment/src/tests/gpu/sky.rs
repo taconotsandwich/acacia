@@ -2,6 +2,7 @@
 //! sky-view table and the discs of the atmosphere lights, against the CPU
 //! model.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::f32::consts::{PI, TAU};
 use std::sync::Arc;
 
@@ -68,7 +69,7 @@ fn aim(app: &mut App, gpu: &GpuDevice, camera: Entity, position: Vec3, forward: 
     app.world.insert(
         camera,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
+            .with_local_position(position.to_script())
             .to_world(),
     );
     let (near, far) = (0.1, 1000.0);
@@ -246,7 +247,7 @@ fn expected(
         }
         if along >= cosine {
             region = Region::Disc;
-            luminance += light.illuminance() * medium.transmittance_to_top(r, direction.y) / solid_angle;
+            luminance += light.illuminance() * medium.transmittance_to_top(r, direction.y).to_glam() / solid_angle;
         }
     }
     Some((luminance.min(Vec3::splat(HALF_MAX)), region))
@@ -391,9 +392,9 @@ pub(super) fn check_physical_sky(gpu: &GpuDevice) {
         .get_component_mut::<WorldTransform3D>(primary)
         .expect("the sun's transform");
     *sun_wt = acacia_ecs::engine::world_transform_3d(
-        sun_wt.position(),
+        sun_wt.position().to_glam(),
         Quat::from_rotation_arc(Vec3::Z, -sun_towards),
-        sun_wt.scale(),
+        sun_wt.scale().to_glam(),
     );
     spawn_light(
         &mut app,

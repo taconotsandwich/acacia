@@ -7,6 +7,7 @@
 //! cell's tile and orientation stay, goes when they change, and is not
 //! brought back once something else destroyed it.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -108,7 +109,7 @@ pub(crate) fn register_scene_tile_observer(world: &mut World) {
         };
         let holds_it = world
             .get_component::<Tilemap3D>(child.tilemap)
-            .is_some_and(|tilemap| tilemap.instance_at(child.cell) == Some(entity));
+            .is_some_and(|tilemap| tilemap.instance_at(child.cell.to_script()) == Some(entity));
         if holds_it && let Some(mut tilemap) = world.get_component_mut::<Tilemap3D>(child.tilemap) {
             tilemap.scene_tiles_mut().forget(child.cell, entity);
         }
@@ -126,15 +127,15 @@ fn tile_key(cell: TileCell3D, tile_id: u32, scene: AssetId) -> SceneTileKey {
 /// The local transform of the instance of `key` at `cell`: where the
 /// tile's parts go, see [`Tilemap3D::tile_placement`].
 fn placement(tilemap: &Tilemap3D, cell: IVec3, cell_tile: TileCell3D) -> Transform3D {
-    let placed = tilemap.tile_placement(cell, cell_tile.orientation());
+    let placed = tilemap.tile_affine(cell, cell_tile.orientation());
     Transform3D::identity()
-        .with_local_position(Vec3::from(placed.translation))
-        .with_local_rotation(Quat::from_mat3a(&placed.matrix3))
+        .with_local_position(Vec3::from(placed.translation).to_script())
+        .with_local_rotation(Quat::from_mat3a(&placed.matrix3).to_script())
 }
 
 /// The scene tile at `cell`, if its tile names a scene.
 fn wanted_at(tilemap: &Tilemap3D, tileset: &Tileset3D, cell: IVec3) -> Option<SceneTileKey> {
-    let tile = tilemap.get_tile(cell);
+    let tile = tilemap.get_tile(cell.to_script());
     let tile_id = tile.tile_id()?;
     let scene = tileset.tile_by_id(tile_id)?.scene?;
     Some(tile_key(tile, tile_id, scene.id()))
@@ -152,8 +153,8 @@ fn sync_one(world: &mut World, entity: Entity) -> bool {
     let layout = SceneTileLayout {
         tileset_id: tilemap.tileset().id(),
         tileset: TilesetIdentity(Arc::clone(&tileset)),
-        cell_size: tilemap.cell_size(),
-        tile_anchor: tilemap.tile_anchor(),
+        cell_size: tilemap.cell_size().to_glam(),
+        tile_anchor: tilemap.tile_anchor().to_glam(),
         cell_layout: tilemap.cell_layout(),
         stagger_axis: tilemap.stagger_axis(),
         stagger_index: tilemap.stagger_index(),
@@ -179,7 +180,10 @@ fn sync_one(world: &mut World, entity: Entity) -> bool {
             .collect(),
         _ => tilemap
             .get_used_cells()
-            .filter_map(|(cell, _)| wanted_at(&tilemap, &tileset, cell).map(|key| (cell, Some(key))))
+            .filter_map(|(cell, _)| {
+                let cell = cell.to_glam();
+                wanted_at(&tilemap, &tileset, cell).map(|key| (cell, Some(key)))
+            })
             .collect(),
     };
     let edits_pending = all || !edited.is_empty();
@@ -221,7 +225,7 @@ fn sync_one(world: &mut World, entity: Entity) -> bool {
         };
         let placed = world
             .get_component::<Tilemap3D>(entity)
-            .map(|tilemap| placement(&tilemap, cell, tilemap.get_tile(cell)));
+            .map(|tilemap| placement(&tilemap, cell, tilemap.get_tile(cell.to_script())));
         let instance = match (scene, placed) {
             (Ok(scene), Some(placed)) => {
                 spawn_scene_tile(world, entity, key.scene, &scene.0, Some(NodeRootPlacement::D3(placed)))

@@ -7,6 +7,7 @@
 //! buttons, key pairs, key directions, sticks and modified keys, each bound
 //! for both control schemes where its kind allows it.
 
+use acacia_core::Vector2;
 use std::hint::black_box;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -218,10 +219,14 @@ fn burst_key(group: usize) -> usize {
 fn burst(count: usize) -> Vec<QueuedInputEvent> {
     (0..count)
         .map(|index| match (index % 8, index / 8) {
-            (0, _) => event(MOUSE, "Mouse/Position", InputValue::Vector2([index as f32, 40.0])),
+            (0, _) => event(
+                MOUSE,
+                "Mouse/Position",
+                InputValue::Vector2(Vector2::new(index as f32, 40.0)),
+            ),
             (6, group) if group > 0 => event(KEYBOARD, key(burst_key(group - 1)), InputValue::Button(false)),
             (7, group) => event(KEYBOARD, key(burst_key(group)), InputValue::Button(true)),
-            _ => event(MOUSE, "Mouse/Delta", InputValue::Vector2([1.0, -0.5])),
+            _ => event(MOUSE, "Mouse/Delta", InputValue::Vector2(Vector2::new(1.0, -0.5))),
         })
         .collect()
 }

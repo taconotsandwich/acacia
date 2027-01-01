@@ -8,10 +8,9 @@
 
 use std::any::Any;
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Quaternion, Vector3};
 use acacia_ecs::WorldTransform3D;
 use acacia_physics_core::PhysicsLiveEntities;
-use glam::{Quat, Vec3};
 
 use crate::components::{Collider3D, ColliderShape3D, Joint3D, Rigidbody3D};
 use crate::events::{CollisionEvent3D, TriggerEvent3D};
@@ -22,7 +21,7 @@ use crate::resources::settings::PhysicsSettings3D;
 /// The neutral, object-safe contract a physics backend must satisfy to drive
 /// [`crate::PhysicsWorld3D`].
 ///
-/// Every method speaks in engine types (`Entity`, `Vec3`, `Quat`, the physics
+/// Every method speaks in engine types (`Entity`, `Vector3`, `Quaternion`, the physics
 /// component/query/event types) and never in backend-specific handles. The
 /// facade forwards to a `Box<dyn PhysicsBackend3D>`; because the trait is
 /// `Send + Sync`, the boxed backend is too, satisfying `Resource`.
@@ -50,7 +49,7 @@ pub trait PhysicsBackend3D: Send + Sync {
         child_entity: Entity,
         parent_entity: Entity,
         collider: &Collider3D,
-        local_position: Option<Vec3>,
+        local_position: Option<Vector3>,
     );
 
     /// Remove a body and its attached colliders, emitting Exit events for any
@@ -91,16 +90,16 @@ pub trait PhysicsBackend3D: Send + Sync {
     fn tracked_entities(&self) -> Vec<Entity>;
 
     /// Linear velocity of a body.
-    fn linear_velocity(&self, entity: Entity) -> Option<Vec3>;
+    fn linear_velocity(&self, entity: Entity) -> Option<Vector3>;
 
     /// Angular velocity of a body.
-    fn angular_velocity(&self, entity: Entity) -> Option<Vec3>;
+    fn angular_velocity(&self, entity: Entity) -> Option<Vector3>;
 
     /// Set the linear velocity of a body.
-    fn set_linear_velocity(&mut self, entity: Entity, velocity: Vec3);
+    fn set_linear_velocity(&mut self, entity: Entity, velocity: Vector3);
 
     /// Set the angular velocity of a body.
-    fn set_angular_velocity(&mut self, entity: Entity, angular_velocity: Vec3);
+    fn set_angular_velocity(&mut self, entity: Entity, angular_velocity: Vector3);
 
     /// Mass of a body.
     fn mass(&self, entity: Entity) -> Option<f32>;
@@ -115,16 +114,16 @@ pub trait PhysicsBackend3D: Send + Sync {
     fn sleep(&mut self, entity: Entity);
 
     /// World-space center of mass of a body.
-    fn center_of_mass(&self, entity: Entity) -> Option<Vec3>;
+    fn center_of_mass(&self, entity: Entity) -> Option<Vector3>;
 
     /// Set the next target position for a kinematic body.
-    fn move_position(&mut self, entity: Entity, target: Vec3);
+    fn move_position(&mut self, entity: Entity, target: Vector3);
 
     /// Set the next target rotation for a kinematic body.
-    fn move_rotation(&mut self, entity: Entity, target: Quat);
+    fn move_rotation(&mut self, entity: Entity, target: Quaternion);
 
     /// Current world-space pose of a body, if present.
-    fn body_pose(&self, entity: Entity) -> Option<(Vec3, Quat)>;
+    fn body_pose(&self, entity: Entity) -> Option<(Vector3, Quaternion)>;
 
     /// Apply a single buffered force/impulse entry.
     fn apply_force_entry(&mut self, entry: &ForceEntry3D);
@@ -158,8 +157,8 @@ pub trait PhysicsBackend3D: Send + Sync {
     /// Cast a ray with a query filter and return the first hit.
     fn raycast(
         &self,
-        origin: Vec3,
-        direction: Vec3,
+        origin: Vector3,
+        direction: Vector3,
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D>;
@@ -167,8 +166,8 @@ pub trait PhysicsBackend3D: Send + Sync {
     /// Cast a ray with a query filter and return all hits sorted by distance.
     fn raycast_all(
         &self,
-        origin: Vec3,
-        direction: Vec3,
+        origin: Vector3,
+        direction: Vector3,
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsHit3D>;
@@ -178,9 +177,9 @@ pub trait PhysicsBackend3D: Send + Sync {
     fn shape_cast(
         &self,
         shape: &ColliderShape3D,
-        origin: Vec3,
-        rotation: Quat,
-        direction: Vec3,
+        origin: Vector3,
+        rotation: Quaternion,
+        direction: Vector3,
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D>;
@@ -189,36 +188,36 @@ pub trait PhysicsBackend3D: Send + Sync {
     fn depenetration(
         &self,
         shape: &ColliderShape3D,
-        origin: Vec3,
-        rotation: Quat,
+        origin: Vector3,
+        rotation: Quaternion,
         skin_width: f32,
         query: PhysicsQueryFilter3D,
-    ) -> Vec3;
+    ) -> Vector3;
 
     /// All colliders overlapping a sphere, with a query filter.
-    fn overlap_sphere(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D>;
+    fn overlap_sphere(&self, center: Vector3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D>;
 
     /// All colliders overlapping a box, with a query filter.
     fn overlap_box(
         &self,
-        center: Vec3,
-        half_extents: Vec3,
-        rotation: Quat,
+        center: Vector3,
+        half_extents: Vector3,
+        rotation: Quaternion,
         query: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsOverlap3D>;
 
     /// All colliders overlapping a capsule, with a query filter.
     fn overlap_capsule(
         &self,
-        center: Vec3,
+        center: Vector3,
         half_height: f32,
         radius: f32,
-        rotation: Quat,
+        rotation: Quaternion,
         query: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsOverlap3D>;
 
     /// All colliders containing a point, with a query filter.
-    fn point_inside(&self, point: Vec3, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D>;
+    fn point_inside(&self, point: Vector3, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D>;
 
     /// Downcast handle for white-box tests that need the concrete backend.
     fn as_any(&self) -> &dyn Any;

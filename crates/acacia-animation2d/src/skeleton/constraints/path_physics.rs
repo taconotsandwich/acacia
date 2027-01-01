@@ -2,6 +2,7 @@
 //! bone physics constraint solvers.
 
 use acacia_core::acacia_math::delta_angle;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_spline::{Spline2D, SplinePoint2D, SplineTangentMode};
 use glam::Vec2;
 use serde::{Deserialize, Serialize};
@@ -250,10 +251,13 @@ pub(super) fn solve_path_constraint_with_scratch<'a>(
 
     let sample_at_dist = |dist: f32| -> (Vec2, f32) {
         if path_att.constant_speed {
-            (spline.position_at_distance(dist), spline.rotation_at_distance(dist))
+            (
+                spline.position_at_distance(dist).to_glam(),
+                spline.rotation_at_distance(dist),
+            )
         } else {
             let frac = dist / total_length;
-            (spline.position_at(frac), spline.rotation_at(frac))
+            (spline.position_at(frac).to_glam(), spline.rotation_at(frac))
         }
     };
 
@@ -304,7 +308,7 @@ pub(super) fn solve_path_constraint_with_scratch<'a>(
         if (ov.mix_x.abs() > EPSILON || ov.mix_y.abs() > EPSILON)
             && let Some(local_pos) = world_point_to_bone_parent_local(skeleton, pose, bone, target_world_pos)
         {
-            local.trs.position = local_pos;
+            local.trs.position = local_pos.to_script();
         }
 
         let chord = sample.next_pt - sample.pt;
@@ -360,9 +364,9 @@ fn build_spline_from_path_vertices(path_att: &PathAttachment2D, vertices: &[Vec2
         let pos = vertices[k * 3 + 1];
         let out_handle = vertices[k * 3 + 2];
         points.push(SplinePoint2D {
-            position: pos,
-            in_tangent: in_handle - pos,
-            out_tangent: out_handle - pos,
+            position: pos.to_script(),
+            in_tangent: (in_handle - pos).to_script(),
+            out_tangent: (out_handle - pos).to_script(),
             mode: SplineTangentMode::Broken,
         });
     }
@@ -500,7 +504,7 @@ pub fn solve_physics_constraint_2d(
                 world_origin.y + if data.ty_global { offset.y } else { 0.0 },
             );
             if let Some(new_pos) = world_point_to_bone_parent_local(skeleton, pose, bone, desired_world) {
-                local.trs.position = new_pos;
+                local.trs.position = new_pos.to_script();
             }
             if !data.tx_global {
                 local.trs.position.x += offset.x;
@@ -509,7 +513,7 @@ pub fn solve_physics_constraint_2d(
                 local.trs.position.y += offset.y;
             }
         } else {
-            local.trs.position += offset;
+            local.trs.position += offset.to_script();
         }
     }
 

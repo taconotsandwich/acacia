@@ -1,6 +1,6 @@
 use acacia_app::{App, Plugin};
-use acacia_core::Entity;
-use acacia_core::Rect;
+use acacia_core::engine::ToGlam;
+use acacia_core::{Entity, Rect, Vector2};
 use acacia_ecs::{Active, Phase, RenderLayers, Resource, World, WorldTransform2D};
 use acacia_gpu::{GpuDevice, TextureStore, api::RenderPass};
 use acacia_render::sort_key;
@@ -85,15 +85,15 @@ pub(super) fn terrain_sort_key(terrain: &Terrain2D) -> u128 {
 }
 
 fn world_bounds(bounds: Rect, transform: &WorldTransform2D) -> Rect {
-    let affine = transform.affine();
+    let affine = transform.to_matrix().to_glam();
     let corners = [
         bounds.min(),
-        Vec2::new(bounds.max().x, bounds.min().y),
+        Vector2::new(bounds.max().x, bounds.min().y),
         bounds.max(),
-        Vec2::new(bounds.min().x, bounds.max().y),
+        Vector2::new(bounds.min().x, bounds.max().y),
     ]
-    .map(|point| affine.transform_point2(point));
-    Rect::from_min_max(
+    .map(|point| affine.transform_point2(point.to_glam()));
+    acacia_core::engine::rect_between(
         corners.into_iter().fold(Vec2::splat(f32::INFINITY), Vec2::min),
         corners.into_iter().fold(Vec2::splat(f32::NEG_INFINITY), Vec2::max),
     )

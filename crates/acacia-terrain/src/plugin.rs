@@ -37,6 +37,7 @@
 //! [`Collider3D`]: acacia_physics3d::Collider3D
 
 use acacia_app::{App, Plugin};
+use acacia_core::engine::ToGlam;
 use acacia_ecs::{Active, Phase, World, WorldTransform3D};
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
@@ -156,7 +157,7 @@ fn terrain_streaming_source_positions(world: &World) -> Vec<Vec3> {
     let mut sources = Vec::new();
     world.query_each::<(&TerrainStreamingSource, &WorldTransform3D), Active, ()>(|(_, transform)| {
         if transform.position().is_finite() {
-            sources.push(transform.position());
+            sources.push(transform.position().to_glam());
         }
     });
     sources

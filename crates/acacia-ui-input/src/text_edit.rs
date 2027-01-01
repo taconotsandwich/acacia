@@ -130,14 +130,14 @@ fn candidate_area(
 ) -> Option<acacia_core::Rect> {
     let caret = controls::text_input_caret_rect(world, state, control)?;
     let corner = |x: f32, y: f32| window_position_from_canvas(state, [x, y], sizes, preview, runtime_viewport);
-    let top_left = corner(caret.x, caret.y)?;
-    let bottom_right = corner(caret.x + caret.width, caret.y + caret.height)?;
-    Some(acacia_core::Rect {
-        x: top_left[0] * scale,
-        y: top_left[1] * scale,
-        width: (bottom_right[0] - top_left[0]) * scale,
-        height: (bottom_right[1] - top_left[1]) * scale,
-    })
+    let top_left = corner(caret.x(), caret.y())?;
+    let bottom_right = corner(caret.x() + caret.width(), caret.y() + caret.height())?;
+    Some(acacia_core::engine::rect(
+        top_left[0] * scale,
+        top_left[1] * scale,
+        (bottom_right[0] - top_left[0]) * scale,
+        (bottom_right[1] - top_left[1]) * scale,
+    ))
 }
 
 /// Seat `control`'s caret at the source position the pointer is over, in that

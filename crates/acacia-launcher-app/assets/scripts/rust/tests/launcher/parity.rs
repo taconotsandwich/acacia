@@ -183,7 +183,7 @@ fn launcher_surfaces_use_borderless_obsidian_tokens_without_legacy_grays() {
     let near_rgb = |node, rgb: [u8; 3], label: &str| {
         let color = view.style(node).background_color;
         let expected = rgb.map(|c| f32::from(c) / 255.0);
-        let actual = [color.r, color.g, color.b, color.a];
+        let actual = [color.r(), color.g(), color.b(), color.a()];
         assert!(
             actual
                 .iter()
@@ -204,7 +204,7 @@ fn launcher_surfaces_use_borderless_obsidian_tokens_without_legacy_grays() {
     let filter_kbd = view.query_selector("#filter-kbd").unwrap();
 
     near_rgb(launcher, [0x0d, 0x0e, 0x12], "#launcher");
-    assert_eq!(view.style(top_bar).background_color.a, 0.0, ".top-bar");
+    assert_eq!(view.style(top_bar).background_color.a(), 0.0, ".top-bar");
     near_rgb(toolbar, [0x21, 0x23, 0x2b], "#project-toolbar");
     near_rgb(project_list, [0x1a, 0x1b, 0x22], "#project-list");
     near_rgb(details, [0x1a, 0x1b, 0x22], ".details");
@@ -223,7 +223,7 @@ fn launcher_surfaces_use_borderless_obsidian_tokens_without_legacy_grays() {
     assert_eq!(
         view.style(mounted.resolve(&fixture.app.world, unselected).unwrap())
             .background_color
-            .a,
+            .a(),
         0.0,
         "unselected card"
     );
@@ -247,16 +247,16 @@ fn launcher_surfaces_use_borderless_obsidian_tokens_without_legacy_grays() {
     for node in view.pre_order() {
         let style = view.style(node);
         let mut paints = Vec::new();
-        if style.background_color.a > 0.0 {
+        if style.background_color.a() > 0.0 {
             paints.push(("background", style.background_color));
         }
-        if style.border_width.top.resolve(0.0) > 0.0 && style.border_color.top.a > 0.0 {
+        if style.border_width.top.resolve(0.0) > 0.0 && style.border_color.top.a() > 0.0 {
             paints.push(("border", style.border_color.top));
         }
         for (kind, color) in paints {
             for rgb in legacy {
                 let expected = rgb.map(|c| f32::from(c) / 255.0);
-                let matches = [color.r, color.g, color.b]
+                let matches = [color.r(), color.g(), color.b()]
                     .iter()
                     .zip(expected)
                     .all(|(channel, want)| (channel - want).abs() < 0.002);

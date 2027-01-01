@@ -10,7 +10,7 @@
 use std::collections::BTreeMap;
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{Aabb3D, Entity};
+use acacia_core::{Aabb3D, Entity, ShadowCastingMode};
 use acacia_ecs::{Resource, World};
 use acacia_gpu::GpuDevice;
 use acacia_loader::Handle;
@@ -21,7 +21,6 @@ use crate::components::MaterialId;
 use crate::instance_buffer::InstanceData;
 use crate::instance_table::{InstanceTable, layer_mask, upload_instance_table};
 use crate::runtime_mesh::RuntimeMeshHandle;
-use acacia_core::ShadowCastingMode;
 
 /// Who owns a set of static instances: an entity and a key the owner picks,
 /// such as a tilemap chunk.
@@ -394,9 +393,9 @@ pub(crate) fn world_bounds_for_matrix(model: Mat4, local_bounds: &Aabb3D) -> (Ve
 
     let mut min = Vec3::splat(f32::INFINITY);
     let mut max = Vec3::splat(f32::NEG_INFINITY);
-    for sx in [local_bounds.min.x, local_bounds.max.x] {
-        for sy in [local_bounds.min.y, local_bounds.max.y] {
-            for sz in [local_bounds.min.z, local_bounds.max.z] {
+    for sx in [local_bounds.min().x, local_bounds.max().x] {
+        for sy in [local_bounds.min().y, local_bounds.max().y] {
+            for sz in [local_bounds.min().z, local_bounds.max().z] {
                 let corner = model.transform_point3(Vec3::new(sx, sy, sz));
                 if corner.is_finite() {
                     min = min.min(corner);

@@ -3,6 +3,7 @@
 
 mod gpu;
 
+use acacia_core::Vector3;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -63,7 +64,7 @@ fn draw_survives_gpu_cull(
     records.iter().any(|inst| {
         (inst.layer_mask & culling_mask) != 0
             && (inst.bounds_radius <= 0.0
-                || frustum.contains_sphere(glam::Vec3::from_array(inst.bounds_center), inst.bounds_radius))
+                || frustum.contains_sphere(Vector3::from_array(inst.bounds_center), inst.bounds_radius))
     })
 }
 

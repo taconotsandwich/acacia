@@ -7,7 +7,7 @@ use acacia_cloth::engine::cloth_particles_mut;
 use acacia_cloth::{
     Cloth, ClothMeshOutput, ClothParticle, cloth_mesh_output_sync_system, cloth_mesh_output_upload_system,
 };
-use acacia_core::{Aabb3D, Entity};
+use acacia_core::{Aabb3D, Entity, Vector3};
 use acacia_ecs::{Phase, Schedule, World};
 use acacia_gpu::{BufferStore, FrameUploadBatch, GpuBufferId, GpuDevice};
 use acacia_mesh::{Mesh, MeshVertexAttributes, SURFACE_VERTEX_STRIDE};
@@ -156,7 +156,7 @@ fn cloth_vertex_bytes_rebuild_deformed_normal_and_tangent_frames() {
         colors: vec![acacia_core::Color::new(0.25, 0.5, 0.75, 1.0); 3],
         tangents: vec![[0.0, 1.0, 0.0, -1.0]; 3],
         indices: vec![0, 1, 2],
-        bounds: Aabb3D::new(Vec3::ZERO, Vec3::ONE),
+        bounds: Aabb3D::new(Vector3::ZERO, Vector3::ONE),
         vertex_format: MeshVertexAttributes::PositionNormalUV,
         lods: Vec::new(),
     });

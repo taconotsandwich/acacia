@@ -6,7 +6,8 @@
 //!
 //! Pure-CPU test: the LOD selection system runs on the `World` without any GPU.
 
-use acacia_core::{Aabb3D, AssetId, Entity};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Aabb3D, AssetId, Entity, Vector3};
 use acacia_ecs::{IntoSystem, System, World, WorldTransform3D};
 use acacia_gpu::GpuTextureId;
 use acacia_loader::Handle;
@@ -26,7 +27,7 @@ const LOD_RATIO: f32 = 0.5;
 /// Build a unit-bounds mesh handle that the LOD system can interrogate.
 fn make_unit_mesh_handle() -> Handle<Mesh> {
     let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
-        bounds: Aabb3D::new(Vec3::NEG_ONE, Vec3::ONE),
+        bounds: Aabb3D::new(Vec3::NEG_ONE.to_script(), Vector3::ONE),
         ..Default::default()
     });
     let handle = Handle::new(AssetId::new());
@@ -179,8 +180,8 @@ fn hysteresis_prevents_oscillation_at_lod_boundary() {
     let transform = *world.get_component::<WorldTransform3D>(entity).unwrap();
     let transform = acacia_ecs::engine::world_transform_3d(
         Vec3::new(0.0, 0.0, inside_band_dist),
-        transform.rotation(),
-        transform.scale(),
+        transform.rotation().to_glam(),
+        transform.scale().to_glam(),
     );
     world.add_component(entity, transform);
     run_lod_system(&mut world);
@@ -198,8 +199,8 @@ fn hysteresis_prevents_oscillation_at_lod_boundary() {
     let transform = *world.get_component::<WorldTransform3D>(entity).unwrap();
     let transform = acacia_ecs::engine::world_transform_3d(
         Vec3::new(0.0, 0.0, below_band_dist),
-        transform.rotation(),
-        transform.scale(),
+        transform.rotation().to_glam(),
+        transform.scale().to_glam(),
     );
     world.add_component(entity, transform);
     run_lod_system(&mut world);

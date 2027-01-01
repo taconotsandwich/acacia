@@ -2,6 +2,7 @@ use super::InputState;
 use crate::provider::InputDeviceDescription;
 use crate::raw::RawDeviceState;
 use crate::{ControlId, InputDeviceId, InputProvider, InputValue};
+use acacia_core::{Quaternion, Vector2, Vector3};
 
 impl InputState {
     /// Whether a provider lists a device of `layout`.
@@ -83,12 +84,12 @@ impl InputState {
             (Some(kind), InputValue::None) => match kind {
                 crate::layout::LayoutValue::Button => InputValue::Button(false),
                 crate::layout::LayoutValue::Axis => InputValue::Axis(0.0),
-                crate::layout::LayoutValue::Vector2 => InputValue::Vector2([0.0; 2]),
-                crate::layout::LayoutValue::Vector3 => InputValue::Vector3([0.0; 3]),
-                crate::layout::LayoutValue::Quaternion => InputValue::Quaternion([0.0, 0.0, 0.0, 1.0]),
+                crate::layout::LayoutValue::Vector2 => InputValue::Vector2(Vector2::ZERO),
+                crate::layout::LayoutValue::Vector3 => InputValue::Vector3(Vector3::ZERO),
+                crate::layout::LayoutValue::Quaternion => InputValue::Quaternion(Quaternion::IDENTITY),
                 crate::layout::LayoutValue::Pose => InputValue::Pose {
-                    position: [0.0; 3],
-                    rotation: [0.0, 0.0, 0.0, 1.0],
+                    position: Vector3::ZERO,
+                    rotation: Quaternion::IDENTITY,
                 },
             },
             (_, value) => value,

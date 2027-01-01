@@ -2,6 +2,7 @@
 //! same frame: the time of the passes the effect adds to it, and the whole
 //! frame without an effect and with a usual set of them.
 
+use acacia_core::engine::ToGlam;
 use std::f32::consts::PI;
 use std::ops::RangeInclusive;
 use std::time::Duration;
@@ -282,7 +283,8 @@ fn turn(app: &mut App, camera: Entity, turned: &mut bool) {
             -0.5_f32.to_radians()
         };
     let mut transform = app.world.get_component_mut::<WorldTransform3D>(camera).unwrap();
-    *transform = acacia_ecs::engine::world_transform_3d(transform.position(), Quat::from_rotation_y(yaw), Vec3::ONE);
+    *transform =
+        acacia_ecs::engine::world_transform_3d(transform.position().to_glam(), Quat::from_rotation_y(yaw), Vec3::ONE);
 }
 
 fn benchmark_suite(c: &mut Criterion) {

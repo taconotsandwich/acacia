@@ -1,4 +1,4 @@
-use acacia_core::engine::{TextureRefWireError, asset_id_as_bytes, texture_ref_to_wire};
+use acacia_core::engine::{TextureRefWireError, ToGlam, asset_id_as_bytes, texture_ref_to_wire};
 use acacia_core::{Color, NodePose3D, TextureRef};
 use glam::{Mat4, Quat, Vec2, Vec3};
 
@@ -295,9 +295,9 @@ impl GizmoCommandEncoder {
         } else {
             GizmoOpcode::WireBox3D
         });
-        self.push_vec3(pose.position);
-        self.push_quat(pose.rotation);
-        self.push_vec3(size * pose.scale);
+        self.push_vec3(pose.position.to_glam());
+        self.push_quat(pose.rotation.to_glam());
+        self.push_vec3(size * pose.scale.to_glam());
         self.push_color(color);
     }
 
@@ -388,10 +388,10 @@ impl GizmoCommandEncoder {
     }
 
     fn push_color(&mut self, c: Color) {
-        self.push_f32(c.r);
-        self.push_f32(c.g);
-        self.push_f32(c.b);
-        self.push_f32(c.a);
+        self.push_f32(c.r());
+        self.push_f32(c.g());
+        self.push_f32(c.b());
+        self.push_f32(c.a());
     }
 }
 

@@ -1,4 +1,5 @@
-use acacia_core::{AssetId, Color, NodePose2D, SkinInfluence, SkinInfluences};
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Color, NodePose2D, SkinInfluence, SkinInfluences, Vector2};
 use glam::Vec2;
 use uuid::Uuid;
 
@@ -58,7 +59,10 @@ fn sample_stored_skeleton() -> StoredSkeleton2D {
                 name: "torso".to_owned(),
                 parent: Some(0),
                 length: 40.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(0.0, 12.0), 0.1, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(
+                    NodePose2D::new(Vector2::new(0.0, 12.0), 0.1, Vector2::ONE),
+                    Vector2::ZERO,
+                ),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -145,9 +149,9 @@ fn sample_stored_skeleton() -> StoredSkeleton2D {
                     attachment: Attachment2D::Clipping(ClippingAttachment2D {
                         end_slot: Some(2),
                         vertices: VertexVertices2D::Local(vec![
-                            Vec2::new(-20.0, -20.0),
-                            Vec2::new(20.0, -20.0),
-                            Vec2::new(20.0, 40.0),
+                            Vector2::new(-20.0, -20.0),
+                            Vector2::new(20.0, -20.0),
+                            Vector2::new(20.0, 40.0),
                         ]),
                     }),
                 },
@@ -157,19 +161,19 @@ fn sample_stored_skeleton() -> StoredSkeleton2D {
                     attachment: Attachment2D::Mesh(MeshAttachment2D {
                         sprite: sprite_a,
                         uvs: vec![
-                            Vec2::new(0.0, 0.0),
-                            Vec2::new(1.0, 0.0),
-                            Vec2::new(1.0, 1.0),
-                            Vec2::new(0.0, 1.0),
+                            Vector2::new(0.0, 0.0),
+                            Vector2::new(1.0, 0.0),
+                            Vector2::new(1.0, 1.0),
+                            Vector2::new(0.0, 1.0),
                         ],
                         vertices: VertexVertices2D::Weighted {
                             influences,
                             bind_positions: vec![
-                                Vec2::new(-10.0, 0.0),
-                                Vec2::new(-5.0, 0.0),
-                                Vec2::new(10.0, 0.0),
-                                Vec2::new(10.0, 30.0),
-                                Vec2::new(-10.0, 30.0),
+                                Vector2::new(-10.0, 0.0),
+                                Vector2::new(-5.0, 0.0),
+                                Vector2::new(10.0, 0.0),
+                                Vector2::new(10.0, 30.0),
+                                Vector2::new(-10.0, 30.0),
                             ],
                         },
                         indices: vec![0, 1, 2, 0, 2, 3],
@@ -185,9 +189,9 @@ fn sample_stored_skeleton() -> StoredSkeleton2D {
                     name: "hurtbox".to_owned(),
                     attachment: Attachment2D::BoundingBox(BoundingBoxAttachment2D {
                         vertices: VertexVertices2D::Local(vec![
-                            Vec2::new(-10.0, 0.0),
-                            Vec2::new(10.0, 0.0),
-                            Vec2::new(10.0, 30.0),
+                            Vector2::new(-10.0, 0.0),
+                            Vector2::new(10.0, 0.0),
+                            Vector2::new(10.0, 30.0),
                         ]),
                     }),
                 },
@@ -196,10 +200,10 @@ fn sample_stored_skeleton() -> StoredSkeleton2D {
                     name: "bow".to_owned(),
                     attachment: Attachment2D::Region(RegionAttachment2D {
                         sprite: sprite_b,
-                        offset: Vec2::new(4.0, 0.0),
+                        offset: Vector2::new(4.0, 0.0),
                         rotation: 0.0,
-                        scale: Vec2::ONE,
-                        size: Vec2::new(16.0, 48.0),
+                        scale: Vector2::ONE,
+                        size: Vector2::new(16.0, 48.0),
                         color: Color::WHITE,
                         sequence_frames: vec![sprite_seq_0, sprite_seq_1],
                     }),
@@ -208,7 +212,7 @@ fn sample_stored_skeleton() -> StoredSkeleton2D {
                     slot: 2,
                     name: "muzzle".to_owned(),
                     attachment: Attachment2D::Point(PointAttachment2D {
-                        position: Vec2::new(18.0, 0.0),
+                        position: Vector2::new(18.0, 0.0),
                         rotation: 0.25,
                     }),
                 },
@@ -217,12 +221,12 @@ fn sample_stored_skeleton() -> StoredSkeleton2D {
                     name: "spline".to_owned(),
                     attachment: Attachment2D::Path(PathAttachment2D {
                         vertices: VertexVertices2D::Local(vec![
-                            Vec2::new(-5.0, 0.0),
-                            Vec2::new(0.0, 0.0),
-                            Vec2::new(5.0, 0.0),
-                            Vec2::new(15.0, -5.0),
-                            Vec2::new(20.0, -10.0),
-                            Vec2::new(25.0, -15.0),
+                            Vector2::new(-5.0, 0.0),
+                            Vector2::new(0.0, 0.0),
+                            Vector2::new(5.0, 0.0),
+                            Vector2::new(15.0, -5.0),
+                            Vector2::new(20.0, -10.0),
+                            Vector2::new(25.0, -15.0),
                         ]),
                         lengths: vec![22.5],
                         closed: false,
@@ -392,7 +396,7 @@ fn runtime_skin_table_uses_generational_slots_and_composes_entries() {
             slot: 1,
             name: "chest".to_owned(),
             attachment: Attachment2D::Point(PointAttachment2D {
-                position: Vec2::new(1.0, 2.0),
+                position: Vector2::new(1.0, 2.0),
                 rotation: 0.0,
             }),
         }],
@@ -410,7 +414,7 @@ fn runtime_skin_table_uses_generational_slots_and_composes_entries() {
             slot: 2,
             name: "sword".to_owned(),
             attachment: Attachment2D::Point(PointAttachment2D {
-                position: Vec2::new(10.0, 0.0),
+                position: Vector2::new(10.0, 0.0),
                 rotation: 0.5,
             }),
         }],
@@ -499,10 +503,10 @@ fn validation_rejects_malformed_versions_hierarchy_indices_and_geometry() {
     .unwrap();
     bad_weighted.default_skin.entries[1].attachment = Attachment2D::Mesh(MeshAttachment2D {
         sprite: asset_id(101),
-        uvs: vec![Vec2::ZERO; 3],
+        uvs: vec![Vector2::ZERO; 3],
         vertices: VertexVertices2D::Weighted {
             influences: mismatch_inf,
-            bind_positions: vec![Vec2::ZERO; 2], // length 2 != 3 influences
+            bind_positions: vec![Vector2::ZERO; 2], // length 2 != 3 influences
         },
         indices: vec![0, 1, 2],
         hull_vertex_count: 3,
@@ -518,7 +522,7 @@ fn validation_rejects_malformed_versions_hierarchy_indices_and_geometry() {
 
     let mut bad_path = base;
     bad_path.default_skin.entries[5].attachment = Attachment2D::Path(PathAttachment2D {
-        vertices: VertexVertices2D::Local(vec![Vec2::ZERO; 5]),
+        vertices: VertexVertices2D::Local(vec![Vector2::ZERO; 5]),
         lengths: vec![1.0],
         closed: false,
         constant_speed: true,
@@ -564,10 +568,10 @@ fn validation_rejects_oversized_or_repeated_constraint_bones_sequence_caps_and_d
     let mut oversized_region_seq = base.clone();
     oversized_region_seq.default_skin.entries[3].attachment = Attachment2D::Region(RegionAttachment2D {
         sprite: asset_id(102),
-        offset: Vec2::ZERO,
+        offset: Vector2::ZERO,
         rotation: 0.0,
-        scale: Vec2::ONE,
-        size: Vec2::ONE,
+        scale: Vector2::ONE,
+        size: Vector2::ONE,
         color: Color::WHITE,
         sequence_frames: vec![asset_id(103); MAX_SEQUENCE_FRAMES_2D + 1],
     });
@@ -579,8 +583,8 @@ fn validation_rejects_oversized_or_repeated_constraint_bones_sequence_caps_and_d
     let mut oversized_mesh_seq = base.clone();
     oversized_mesh_seq.default_skin.entries[1].attachment = Attachment2D::Mesh(MeshAttachment2D {
         sprite: asset_id(101),
-        uvs: vec![Vec2::ZERO; 3],
-        vertices: VertexVertices2D::Local(vec![Vec2::ZERO, Vec2::X, Vec2::Y]),
+        uvs: vec![Vector2::ZERO; 3],
+        vertices: VertexVertices2D::Local(vec![Vector2::ZERO, Vector2::UNIT_X, Vector2::UNIT_Y]),
         indices: vec![0, 1, 2],
         hull_vertex_count: 3,
         color: Color::WHITE,
@@ -609,10 +613,10 @@ fn validation_rejects_oversized_or_repeated_constraint_bones_sequence_caps_and_d
                     name: "a".to_owned(),
                     attachment: Attachment2D::Region(RegionAttachment2D {
                         sprite: asset_id(300),
-                        offset: Vec2::ZERO,
+                        offset: Vector2::ZERO,
                         rotation: 0.0,
-                        scale: Vec2::ONE,
-                        size: Vec2::ONE,
+                        scale: Vector2::ONE,
+                        size: Vector2::ONE,
                         color: Color::WHITE,
                         sequence_frames: vec![asset_id(100), asset_id(300), asset_id(200)],
                     }),
@@ -622,10 +626,10 @@ fn validation_rejects_oversized_or_repeated_constraint_bones_sequence_caps_and_d
                     name: "b".to_owned(),
                     attachment: Attachment2D::Region(RegionAttachment2D {
                         sprite: asset_id(200),
-                        offset: Vec2::ZERO,
+                        offset: Vector2::ZERO,
                         rotation: 0.0,
-                        scale: Vec2::ONE,
-                        size: Vec2::ONE,
+                        scale: Vector2::ONE,
+                        size: Vector2::ONE,
                         color: Color::WHITE,
                         sequence_frames: vec![asset_id(100)],
                     }),
@@ -729,7 +733,7 @@ fn validation_rejects_oversized_or_repeated_constraint_bones_sequence_caps_and_d
         .collect();
     oversized_clip.default_skin.entries[0].attachment = Attachment2D::Clipping(ClippingAttachment2D {
         end_slot: Some(2),
-        vertices: VertexVertices2D::Local(ring),
+        vertices: VertexVertices2D::Local(ring.to_script()),
     });
     assert!(matches!(
         Skeleton2D::from_stored(oversized_clip).unwrap_err(),
@@ -807,7 +811,10 @@ fn path_constraint_solves_reverse_hierarchy_bone_chain_and_weighted_path_control
                 name: "b2".to_owned(),
                 parent: Some(1),
                 length: 10.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(10.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(
+                    NodePose2D::new(Vector2::new(10.0, 0.0), 0.0, Vector2::ONE),
+                    Vector2::ZERO,
+                ),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -815,7 +822,10 @@ fn path_constraint_solves_reverse_hierarchy_bone_chain_and_weighted_path_control
                 name: "b3".to_owned(),
                 parent: Some(2),
                 length: 10.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(10.0, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(
+                    NodePose2D::new(Vector2::new(10.0, 0.0), 0.0, Vector2::ONE),
+                    Vector2::ZERO,
+                ),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -823,7 +833,10 @@ fn path_constraint_solves_reverse_hierarchy_bone_chain_and_weighted_path_control
                 name: "ctrl_start".to_owned(),
                 parent: Some(0),
                 length: 0.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(0.0, 50.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(
+                    NodePose2D::new(Vector2::new(0.0, 50.0), 0.0, Vector2::ONE),
+                    Vector2::ZERO,
+                ),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -831,7 +844,10 @@ fn path_constraint_solves_reverse_hierarchy_bone_chain_and_weighted_path_control
                 name: "ctrl_end".to_owned(),
                 parent: Some(0),
                 length: 0.0,
-                setup: BonePose2D::new(NodePose2D::new(Vec2::new(30.0, 50.0), 0.0, Vec2::ONE), Vec2::ZERO),
+                setup: BonePose2D::new(
+                    NodePose2D::new(Vector2::new(30.0, 50.0), 0.0, Vector2::ONE),
+                    Vector2::ZERO,
+                ),
                 inherit: BoneInheritMode::Normal,
                 skin_required: false,
             },
@@ -871,12 +887,12 @@ fn path_constraint_solves_reverse_hierarchy_bone_chain_and_weighted_path_control
                         )
                         .unwrap(),
                         bind_positions: vec![
-                            Vec2::new(-5.0, 0.0),
-                            Vec2::new(0.0, 0.0),
-                            Vec2::new(10.0, 0.0),
-                            Vec2::new(-10.0, 0.0),
-                            Vec2::new(0.0, 0.0),
-                            Vec2::new(5.0, 0.0),
+                            Vector2::new(-5.0, 0.0),
+                            Vector2::new(0.0, 0.0),
+                            Vector2::new(10.0, 0.0),
+                            Vector2::new(-10.0, 0.0),
+                            Vector2::new(0.0, 0.0),
+                            Vector2::new(5.0, 0.0),
                         ],
                     },
                     lengths: vec![30.0],
@@ -912,11 +928,17 @@ fn path_constraint_solves_reverse_hierarchy_bone_chain_and_weighted_path_control
     let mut pose = SkeletonPose2D::new(&skel);
     pose.set_bone_local_pose(
         4,
-        BonePose2D::new(NodePose2D::new(Vec2::new(0.0, 80.0), 0.0, Vec2::ONE), Vec2::ZERO),
+        BonePose2D::new(
+            NodePose2D::new(Vector2::new(0.0, 80.0), 0.0, Vector2::ONE),
+            Vector2::ZERO,
+        ),
     );
     pose.set_bone_local_pose(
         5,
-        BonePose2D::new(NodePose2D::new(Vec2::new(30.0, 80.0), 0.0, Vec2::ONE), Vec2::ZERO),
+        BonePose2D::new(
+            NodePose2D::new(Vector2::new(30.0, 80.0), 0.0, Vector2::ONE),
+            Vector2::ZERO,
+        ),
     );
     let mut state = SkeletonConstraintState2D::new(&skel);
     evaluate_pose_with_constraints(&skel, &mut pose, &mut state, &SkeletonConstraintContext2D::default());

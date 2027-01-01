@@ -1,7 +1,7 @@
+use acacia_core::Vector2;
 use acacia_physics_rapier::dim2::{pose_from_pos_angle, vec2_from_rapier};
 use acacia_physics2d::components::ColliderShape2D;
 use acacia_physics2d::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D};
-use glam::Vec2;
 use rapier2d::parry::query::ShapeCastOptions;
 use rapier2d::prelude::{Ball, Cuboid, Ray};
 
@@ -10,8 +10,8 @@ use super::super::builders::build_rapier_shape;
 
 pub(super) fn raycast(
     backend: &RapierBackend2D,
-    origin: Vec2,
-    direction: Vec2,
+    origin: Vector2,
+    direction: Vector2,
     max_distance: f32,
     query: PhysicsQueryFilter2D,
 ) -> Option<PhysicsHit2D> {
@@ -32,8 +32,8 @@ pub(super) fn raycast(
 
 pub(super) fn raycast_all(
     backend: &RapierBackend2D,
-    origin: Vec2,
-    direction: Vec2,
+    origin: Vector2,
+    direction: Vector2,
     max_distance: f32,
     query: PhysicsQueryFilter2D,
 ) -> Vec<PhysicsHit2D> {
@@ -63,9 +63,9 @@ pub(super) fn raycast_all(
 pub(super) fn shape_cast(
     backend: &RapierBackend2D,
     shape: &ColliderShape2D,
-    origin: Vec2,
+    origin: Vector2,
     angle: f32,
-    direction: Vec2,
+    direction: Vector2,
     max_distance: f32,
     query: PhysicsQueryFilter2D,
 ) -> Option<PhysicsHit2D> {
@@ -94,13 +94,13 @@ pub(super) fn shape_cast(
 pub(super) fn depenetration(
     backend: &RapierBackend2D,
     shape: &ColliderShape2D,
-    origin: Vec2,
+    origin: Vector2,
     angle: f32,
     skin_width: f32,
     query: PhysicsQueryFilter2D,
-) -> Vec2 {
+) -> Vector2 {
     let Some(shared) = build_rapier_shape(shape) else {
-        return Vec2::ZERO;
+        return Vector2::ZERO;
     };
     let membership = RapierBackend2D::query_membership_predicate(query);
     let filter = backend.build_query_filter(query, &membership);
@@ -110,7 +110,7 @@ pub(super) fn depenetration(
 
 pub(super) fn overlap_circle(
     backend: &RapierBackend2D,
-    center: Vec2,
+    center: Vector2,
     radius: f32,
     query: PhysicsQueryFilter2D,
 ) -> Vec<PhysicsOverlap2D> {
@@ -132,8 +132,8 @@ pub(super) fn overlap_circle(
 
 pub(super) fn overlap_box(
     backend: &RapierBackend2D,
-    center: Vec2,
-    half_extents: Vec2,
+    center: Vector2,
+    half_extents: Vector2,
     angle: f32,
     query: PhysicsQueryFilter2D,
 ) -> Vec<PhysicsOverlap2D> {
@@ -158,7 +158,7 @@ pub(super) fn overlap_box(
 
 pub(super) fn point_inside(
     backend: &RapierBackend2D,
-    point: Vec2,
+    point: Vector2,
     query: PhysicsQueryFilter2D,
 ) -> Vec<PhysicsOverlap2D> {
     let membership = RapierBackend2D::query_membership_predicate(query);

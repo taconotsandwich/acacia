@@ -8,10 +8,11 @@
 //! them all. A chunk whose tileset or meshes are still loading keeps what it
 //! drew and retries next frame.
 
+use acacia_core::engine::ToGlam;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-use acacia_core::{Aabb3D, AssetState, Entity, ShadowCastingMode};
+use acacia_core::{AssetState, Entity, ShadowCastingMode};
 use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Resource, With};
@@ -171,12 +172,12 @@ fn update_tilemap(world: &World, entity: Entity, state: &mut TilemapBatches, cha
     let placement = Placement {
         tileset,
         world_from_local: Affine3A::from_scale_rotation_translation(
-            transform.scale(),
-            transform.rotation(),
-            transform.position(),
+            transform.scale().to_glam(),
+            transform.rotation().to_glam(),
+            transform.position().to_glam(),
         ),
-        cell_size: tilemap.cell_size(),
-        tile_anchor: tilemap.tile_anchor(),
+        cell_size: tilemap.cell_size().to_glam(),
+        tile_anchor: tilemap.tile_anchor().to_glam(),
         hexagons: tilemap.hexagons(),
         shadow_casting_mode: tilemap.shadow_casting_mode(),
         receive_shadows: tilemap.receive_shadows(),
@@ -258,7 +259,7 @@ fn build_chunk(
             continue;
         }
         let cell_from_tile =
-            placement.world_from_local * tilemap.tile_placement(chunk_cell(key, local), cell.orientation());
+            placement.world_from_local * tilemap.tile_affine(chunk_cell(key, local), cell.orientation());
         for (index, part) in tile.parts.iter().enumerate() {
             groups
                 .entry((tile.id, index))
@@ -288,7 +289,7 @@ fn build_chunk(
             acacia_render3d::INSTANCE_FLAG_NO_RECEIVE_SHADOWS
         };
         for transform in transforms {
-            let (min, max) = transformed_box(mesh_bounds.min, mesh_bounds.max, transform);
+            let (min, max) = transformed_box(mesh_bounds.min().to_glam(), mesh_bounds.max().to_glam(), transform);
             bounds = Some(bounds.map_or((min, max), |(lo, hi)| (lo.min(min), hi.max(max))));
             let center = (min + max) * 0.5;
             instances.push(InstanceData {
@@ -310,7 +311,7 @@ fn build_chunk(
                 first,
                 count: instances.len() as u32 - first,
             },
-            bounds: Aabb3D::new(min, max),
+            bounds: acacia_core::engine::aabb3d(min, max),
             shadow_casting_mode: combine_shadow_casting_mode(placement.shadow_casting_mode, tile.shadow_casting_mode),
             sort_layer: Default::default(),
             sort_order: Default::default(),

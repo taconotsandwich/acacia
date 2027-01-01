@@ -646,7 +646,7 @@ fn reexported_proc_macros_resolve_through_host_crates_script_modules() {
 #[test]
 fn type_aliases_after_trait_impls_emit_and_expand_aliased_type_members() {
     assert_eq!(
-        parse_alias_target("acacia_physics_core::joint::Joint<glam::f32::vec2::Vec2, JointType2D>"),
+        parse_alias_target("acacia_physics_core::joint::Joint<acacia_core::vector::Vector2, JointType2D>"),
         Some(("acacia-physics-core".to_owned(), "Joint".to_owned()))
     );
     assert_eq!(parse_alias_target("&'static str"), None);
@@ -655,9 +655,10 @@ fn type_aliases_after_trait_impls_emit_and_expand_aliased_type_members() {
         "pub struct acacia_physics2d::script::TriggerEvent2D\n",
         "impl acacia_ecs::event::Event for acacia_physics2d::events::TriggerEvent2D\n",
         "pub type acacia_physics2d::script::Joint2D = ",
-        "acacia_physics_core::joint::Joint<glam::f32::vec2::Vec2, acacia_physics2d::components::joint::JointType2D>\n",
+        "acacia_physics_core::joint::Joint<acacia_core::vector::Vector2, ",
+        "acacia_physics2d::components::joint::JointType2D>\n",
         "pub type acacia_physics2d::script::CharacterController2D = ",
-        "acacia_physics_core::character::CharacterController<glam::f32::vec2::Vec2>\n",
+        "acacia_physics_core::character::CharacterController<acacia_core::vector::Vector2>\n",
         "pub trait acacia_physics2d::MyTrait\n",
         "pub type acacia_physics2d::MyTrait::Item\n",
     );

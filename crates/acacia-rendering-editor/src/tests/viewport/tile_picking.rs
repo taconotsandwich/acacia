@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::engine::ToScript;
+use acacia_core::{Vector2, Vector2Int};
 
 /// Spawn a position-only tilemap node and return its entity. The tilemap
 /// starts all-empty (`Tilemap::empty`) with `size` cell bounds whose min
@@ -17,15 +19,15 @@ pub fn spawn_tilemap_node(
     r.app.world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(origin)
+            .with_local_position(origin.to_script())
             .with_local_rotation(0.0)
-            .with_local_scale(Vec2::ONE)
+            .with_local_scale(Vector2::ONE)
             .to_world(),
     );
     let tilemap = acacia_tilemap::Tilemap2D::empty(
         loaded_tileset_2d(glam::UVec2::splat(16)),
         Handle::<acacia_tilemap::TileData2D>::new(AssetId::new()),
-        acacia_core::RectInt::new(glam::IVec2::ZERO, size.as_ivec2()),
+        acacia_core::RectInt::new(Vector2Int::ZERO, size.as_ivec2().to_script()),
         acacia_app::SortLayer::new(sort_layer),
         acacia_app::SortOrder::new(sort_order),
     )
@@ -44,7 +46,7 @@ pub fn occupy_tile(r: &mut ViewportRenderer, entity: Entity, x: i32, y: i32) {
         .get_component_mut::<acacia_tilemap::Tilemap2D>(entity)
         .expect("entity has a Tilemap component");
     tilemap
-        .set_tile(glam::IVec2::new(x, y), acacia_tilemap::TileCell2D::new(0))
+        .set_tile(Vector2Int::new(x, y), acacia_tilemap::TileCell2D::new(0))
         .expect("the cell bounds grow to hold the tile");
 }
 

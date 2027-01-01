@@ -1,3 +1,4 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -78,8 +79,14 @@ pub(super) fn apply_root_motion_to_transform(
         return;
     }
 
-    transform.set_local_position(transform.local_position() + transform.local_rotation() * delta.translation);
-    transform.set_local_rotation((transform.local_rotation() * delta.rotation).normalize());
+    transform.set_local_position(
+        (transform.local_position().to_glam() + transform.local_rotation().to_glam() * delta.translation).to_script(),
+    );
+    transform.set_local_rotation(
+        (transform.local_rotation().to_glam() * delta.rotation)
+            .normalize()
+            .to_script(),
+    );
 }
 
 pub(super) fn apply_root_motion_to_global(
@@ -92,9 +99,9 @@ pub(super) fn apply_root_motion_to_global(
     }
 
     *transform = acacia_ecs::engine::world_transform_3d(
-        transform.position() + transform.rotation() * delta.translation,
-        (transform.rotation() * delta.rotation).normalize(),
-        transform.scale(),
+        transform.position().to_glam() + transform.rotation().to_glam() * delta.translation,
+        (transform.rotation().to_glam() * delta.rotation).normalize(),
+        transform.scale().to_glam(),
     );
 }
 

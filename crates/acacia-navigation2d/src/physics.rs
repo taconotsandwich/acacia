@@ -1,3 +1,4 @@
+use acacia_core::engine::{ToGlam, glam_slice, script_slice};
 use acacia_core::{BodyType, Entity};
 use acacia_ecs::{Active, Parent, With, World, WorldTransform2D};
 use acacia_navigation::geometry::circle_footprint;
@@ -29,8 +30,8 @@ pub(crate) fn collect_entity(world: &World, entity: Entity, layers: u32, builder
     }
     let transform = world
         .get_component::<WorldTransform2D>(entity)
-        .map_or(Affine2::IDENTITY, |transform| transform.affine())
-        * Affine2::from_translation(collider.offset());
+        .map_or(Affine2::IDENTITY, |transform| transform.to_matrix().to_glam())
+        * Affine2::from_translation(collider.offset().to_glam());
     let points = match collider.shape() {
         ColliderShape2D::Circle { radius } => circle_footprint(Vec2::ZERO, *radius),
         ColliderShape2D::Box { half_extents } => vec![
@@ -40,9 +41,9 @@ pub(crate) fn collect_entity(world: &World, entity: Entity, layers: u32, builder
             Vec2::new(-half_extents.x, half_extents.y),
         ],
         ColliderShape2D::Capsule { half_height, radius } => capsule_points(*half_height, *radius),
-        ColliderShape2D::Polygon { vertices } => vertices.clone(),
+        ColliderShape2D::Polygon { vertices } => vertices.clone().to_glam(),
         ColliderShape2D::Edge { points } => {
-            builder.add_obstacle_polyline(&transform_points(points, transform));
+            builder.add_obstacle_polyline(script_slice(&transform_points(glam_slice(points), transform)));
             return;
         }
         _ => {
@@ -50,7 +51,7 @@ pub(crate) fn collect_entity(world: &World, entity: Entity, layers: u32, builder
             return;
         }
     };
-    builder.add_obstacle_polygon(&transform_points(&points, transform));
+    builder.add_obstacle_polygon(script_slice(&transform_points(&points, transform)));
 }
 
 fn capsule_points(half_height: f32, radius: f32) -> Vec<Vec2> {

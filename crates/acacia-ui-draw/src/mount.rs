@@ -17,7 +17,7 @@
 //! ones drawn before it, and the canvas keeps where its two were. That is the
 //! order a pointer is taken in where it reaches several mounted canvases.
 
-use acacia_core::{Color, Entity, Rect};
+use acacia_core::{Color, Entity};
 use acacia_ui_layout::LayoutTree;
 use acacia_ui_paint::ClipShape;
 use acacia_ui_style::{ComputedStyle, Display, PseudoElement, Transform, Visibility};
@@ -235,12 +235,13 @@ pub(super) fn paint_at(
         let content = content_rect(layout_tree, taffy_node, coordinates.border_box);
         // The box is stated in the element's own space and the clip in the
         // canvas, the way the element's own overflow clip is.
-        builder.push_clip(
-            coordinates
-                .transform
-                .map_rect([content.x, content.y, content.width, content.height]),
-        );
-        let scope = builder.enter_mount(Transform::translation(content.x, content.y).then(coordinates.transform));
+        builder.push_clip(coordinates.transform.map_rect([
+            content.x(),
+            content.y(),
+            content.width(),
+            content.height(),
+        ]));
+        let scope = builder.enter_mount(Transform::translation(content.x(), content.y()).then(coordinates.transform));
         if let Some(base) = builder.base() {
             mounts.drawn.push((index, base));
         }
@@ -261,13 +262,8 @@ pub(super) fn paint_at(
 /// Draw the `::backdrop` pseudo-element of a modal `<dialog>` over `viewport`,
 /// immediately behind the dialog itself.
 fn paint_dialog_backdrop(view: UITreeView<'_, '_>, dialog: Entity, viewport: [f32; 4], builder: &mut DrawListBuilder) {
-    let rect = Rect {
-        x: viewport[0],
-        y: viewport[1],
-        width: viewport[2],
-        height: viewport[3],
-    };
-    if rect.width <= 0.0 || rect.height <= 0.0 {
+    let rect = acacia_core::engine::rect(viewport[0], viewport[1], viewport[2], viewport[3]);
+    if rect.width() <= 0.0 || rect.height() <= 0.0 {
         return;
     }
     let default_style;
@@ -293,7 +289,7 @@ fn paint_dialog_backdrop(view: UITreeView<'_, '_>, dialog: Entity, viewport: [f3
     let geo = emit_node_geometry_with_opacity(
         style,
         &rect,
-        rect.width,
+        rect.width(),
         None,
         style.opacity,
         TextPositioning::Flow,

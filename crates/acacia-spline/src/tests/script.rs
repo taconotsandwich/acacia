@@ -1,12 +1,12 @@
 use alloc::vec;
 
+use acacia_core::{Vector2, Vector3};
 use acacia_script_host::test_harness::ScriptHarness;
-use glam::{Vec2, Vec3};
 
 use crate::{Spline2D, Spline3D, SplinePoint2D, SplinePoint3D};
 
 fn spline2d() -> Spline2D {
-    let points = [Vec2::ZERO, Vec2::new(3.0, 0.0), Vec2::new(3.0, 4.0)].map(|position| SplinePoint2D {
+    let points = [Vector2::ZERO, Vector2::new(3.0, 0.0), Vector2::new(3.0, 4.0)].map(|position| SplinePoint2D {
         position,
         ..SplinePoint2D::default()
     });
@@ -16,12 +16,12 @@ fn spline2d() -> Spline2D {
 fn spline3d() -> Spline3D {
     let points = vec![
         SplinePoint3D {
-            position: Vec3::new(1.0, 2.0, 3.0),
+            position: Vector3::new(1.0, 2.0, 3.0),
             roll: 0.5,
             ..SplinePoint3D::default()
         },
         SplinePoint3D {
-            position: Vec3::new(-4.0, 0.0, 6.0),
+            position: Vector3::new(-4.0, 0.0, 6.0),
             ..SplinePoint3D::default()
         },
     ];
