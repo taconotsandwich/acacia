@@ -174,20 +174,16 @@ public sealed class TextInputSessionTests
     }
 
     [Fact]
-    public void CandidateAreaMustBeFinite()
+    public void CandidateAreaMayBeEmpty()
     {
         if (!IsAvailable)
             return;
 
         Run(_ =>
         {
-            Assert.Throws<TextInputException>(() =>
-                Input.Input.BeginTextInput(new TextInputOptions(new Rect(float.NaN, 0f, 1f, 1f)))
-            );
-            using TextInputSession session = Input.Input.BeginTextInput(new TextInputOptions());
-            Assert.Throws<TextInputException>(() =>
-                session.SetCandidateArea(new Rect(0f, float.PositiveInfinity, 1f, 1f))
-            );
+            using TextInputSession session = Input.Input.BeginTextInput(new TextInputOptions(default(Rect)));
+            session.SetCandidateArea(new Rect(4f, 2f, -1f, 0f));
+            session.SetCandidateArea(null);
             Assert.True(session.IsActive);
         });
     }

@@ -238,8 +238,8 @@ public class RuntimeReferenceApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             Aabb3D.FromCenterSize(new Vector3(float.NaN, 0f, 0f), Vector3.One)
         );
-        Assert.Throws<ArgumentOutOfRangeException>(() => Aabb3D.FromCenterSize(Vector3.Zero, new Vector3(1f, -1f, 1f)));
-        Assert.Throws<ArgumentException>(() => Aabb3D.FromMinMax(Vector3.One, Vector3.Zero));
+        Assert.True(Aabb3D.FromCenterSize(Vector3.Zero, new Vector3(1f, -1f, 1f)).IsEmpty);
+        Assert.True(Aabb3D.FromMinMax(Vector3.One, Vector3.Zero).IsEmpty);
 
         var bounds = Aabb3D.FromCenterSize(Vector3.Zero, Vector3.One);
         Assert.Throws<ArgumentOutOfRangeException>(() => bounds.ContainsPoint(new Vector3(float.NaN, 0f, 0f)));

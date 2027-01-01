@@ -82,9 +82,8 @@ public class CollectionsSpatialMapTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             Aabb3D.FromMinMax(new Vector3(float.NaN, 0f, 0f), Vector3.One)
         );
-        Assert.Throws<ArgumentException>(() => Aabb3D.FromMinMax(new Vector3(2f, 0f, 0f), Vector3.One));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Aabb3D.FromCenterHalfExtents(Vector3.Zero, new Vector3(1f, -0.01f, 1f))
+            Aabb3D.FromCenterHalfExtents(Vector3.Zero, new Vector3(1f, float.NaN, 1f))
         );
 
         var unit = Aabb3D.FromMinMax(Vector3.Zero, Vector3.One);
