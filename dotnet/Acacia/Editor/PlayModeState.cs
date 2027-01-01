@@ -4,8 +4,6 @@ namespace Acacia.Editor;
 public enum PlayModeState
 {
     Edit,
-    EnteringPlay,
     Playing,
     Paused,
-    ExitingPlay,
 }

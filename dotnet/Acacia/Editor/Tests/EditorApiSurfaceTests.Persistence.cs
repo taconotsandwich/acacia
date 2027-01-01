@@ -10,7 +10,7 @@ public sealed partial class EditorApiSurfaceTests
     public void PersistenceEditorSurface_UsesGeneratedSchemas()
     {
         IReadOnlyList<OptionsSection> sections = OptionsProjectSettings.GetSections();
-        IReadOnlyList<PersistenceTypeSchema> saveTypes = SaveBrowser.GetSaveTypes();
+        IReadOnlyList<PersistedType> saveTypes = SaveBrowser.GetSaveTypes();
 
         Assert.NotNull(sections);
         Assert.NotNull(saveTypes);

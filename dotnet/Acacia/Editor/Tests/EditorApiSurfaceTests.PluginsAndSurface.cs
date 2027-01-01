@@ -20,13 +20,6 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void BuildOptions_DefaultWaitsForCompletion()
-    {
-        Assert.True(BuildOptions.Default.WaitForCompletion);
-        Assert.True(new BuildOptions().WaitForCompletion);
-    }
-
-    [Fact]
     public void ViewportTool_NamesToolsById()
     {
         Assert.Equal(
@@ -255,6 +248,26 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Theory]
+    [InlineData(BuildTarget.MacOS, "MacOS")]
+    [InlineData(BuildTarget.IOS, "Ios")]
+    [InlineData(BuildTarget.IOSSimulator, "IosSimulator")]
+    public void NativeEditorHost_NamesTheBuildTargetAsTheHostDoes(BuildTarget target, string expected)
+    {
+        var transport = new RecordingTransport();
+        var profile = TestBuildProfile() with { Target = target };
+        transport.ResponsesByApi[RouteIds.PROJECT_BUILD] = HostSuccessBuildReport(
+            profile.Id,
+            BuildResultKind.Succeeded,
+            "/tmp/acacia-player"
+        );
+        using (EditorApi.InstallBridge(new EditorHostBridge(new NativeEditorHost(transport, () => { }))))
+            BuildPipeline.Build(profile);
+        using var document = JsonDocument.Parse(Assert.Single(transport.RequestJsons));
+        var sent = document.RootElement.GetProperty("arguments").GetProperty("profile").GetProperty("target");
+        Assert.Equal(expected, sent.GetString());
+    }
+
+    [Theory]
     [InlineData("false")]
     [InlineData("true")]
     [InlineData("null")]
@@ -270,15 +283,7 @@ public sealed partial class EditorApiSurfaceTests
 
         using (EditorApi.InstallBridge(new EditorHostBridge(new NativeEditorHost(transport, () => { }))))
         {
-            var report = BuildPipeline.Build(
-                profile,
-                new BuildOptions
-                {
-                    Clean = true,
-                    RunAfterBuild = false,
-                    WaitForCompletion = true,
-                }
-            );
+            var report = BuildPipeline.Build(profile, new BuildOptions { Clean = true, RunAfterBuild = false });
 
             Assert.Equal(BuildResultKind.Succeeded, report.Result);
             Assert.Equal("/tmp/acacia-player", report.OutputPath);
@@ -293,7 +298,26 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal("desktop-dev", arguments.GetProperty("profile").GetProperty("id").GetString());
         Assert.Equal(aotJson, arguments.GetProperty("profile").GetProperty("aot").GetRawText());
         Assert.Equal("client", arguments.GetProperty("profile").GetProperty("role").GetString());
-        Assert.True(arguments.GetProperty("options").GetProperty("clean").GetBoolean());
+        Assert.Equal(
+            """{"clean":true,"runAfterBuild":false}""",
+            JsonSerializer.Serialize(arguments.GetProperty("options"))
+        );
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" \t")]
+    public void StableIdTypes_TakeBlankTextAsNoId(string blank)
+    {
+        Assert.Equal(default, new ComponentTypeRef(blank, "Blank"));
+        Assert.Equal(default, new PropertyPath(blank));
+        Assert.Equal(default, new WorldDocumentId(blank));
+        Assert.Equal(default, new BuildProfileId(blank));
+        Assert.Equal(default, new ViewportId(blank));
+        Assert.Equal(default, new NodeRef(blank));
+        Assert.True(new NodeRef(blank).IsEmpty);
+        Assert.Equal(string.Empty, default(NodeRef).Value);
+        Assert.False(new NodeRef("a").IsEmpty);
     }
 
     [Fact]

@@ -736,7 +736,7 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Contains("acacia-core", state.Enabled);
             Assert.Contains(state.Packages, package => package.Id == "acacia-ui" && package.Enabled);
 
-            var selection = EnginePackages.SetEnabled(["acacia-ui", "acacia-rendering2d"]);
+            var selection = EnginePackages.SetRequested(["acacia-ui", "acacia-rendering2d"]);
             Assert.Equal(["acacia-ui"], selection.Requested);
             Assert.Contains("acacia-core", selection.Enabled);
         }

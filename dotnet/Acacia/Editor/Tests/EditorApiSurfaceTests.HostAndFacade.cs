@@ -6,7 +6,6 @@ using Acacia.Editor.Authoring;
 using Acacia.Editor.Build;
 using Acacia.Editor.CompilerServices;
 using Acacia.Editor.Inspection;
-using Acacia.Editor.Reflection;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Acacia.Editor.World;
@@ -870,8 +869,7 @@ public sealed partial class EditorApiSurfaceTests
             // These draw only inside a [DrawGizmo] method, without the bridge;
             // EditorGizmos_DrawOnlyInsideADrawer covers the call outside one.
             || method.DeclaringType == typeof(EditorGizmos)
-            || method.DeclaringType?.Namespace == "Acacia.Editor.Persistence"
-            || method.Name == nameof(EditorReflection.IsInspectableComponent);
+            || method.DeclaringType?.Namespace == "Acacia.Editor.Persistence";
     }
 
     private static object? DefaultArgument(ParameterInfo parameter)

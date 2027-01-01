@@ -12,7 +12,7 @@ internal static partial class NativeEditorHostWire
         return new BuildProfile(
             new BuildProfileId(RequiredString(fields, "id")),
             RequiredString(fields, "name"),
-            RequiredEnum<BuildTarget>(fields, "target"),
+            RequiredBuildTarget(fields),
             RequiredEnum<BuildConfiguration>(fields, "configuration"),
             OptionalEnum(fields, "role", RuntimeRole.Client),
             RequiredString(fields, "outputPath"),
@@ -45,6 +45,23 @@ internal static partial class NativeEditorHostWire
             bundleSize
         );
     }
+
+    /// <summary>The host's name for a target, which spells the Apple mobile ones as its Rust enum does.</summary>
+    private static string BuildTargetName(BuildTarget target) =>
+        target switch
+        {
+            BuildTarget.IOS => "Ios",
+            BuildTarget.IOSSimulator => "IosSimulator",
+            _ => target.ToString(),
+        };
+
+    private static BuildTarget RequiredBuildTarget(IReadOnlyDictionary<string, EditorHostWireValue> fields) =>
+        RequiredString(fields, "target") switch
+        {
+            "Ios" => BuildTarget.IOS,
+            "IosSimulator" => BuildTarget.IOSSimulator,
+            var name => DataValueReader.ParseEnum<BuildTarget>(name, "target"),
+        };
 
     private static BuildStageTiming BuildStageTimingValue(EditorHostWireValue value)
     {

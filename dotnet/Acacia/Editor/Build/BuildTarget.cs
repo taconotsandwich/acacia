@@ -9,8 +9,8 @@ public enum BuildTarget
     Fedora,
     Ubuntu,
     Web,
-    Ios,
+    IOS,
     Android,
-    IosSimulator,
+    IOSSimulator,
     Bare,
 }

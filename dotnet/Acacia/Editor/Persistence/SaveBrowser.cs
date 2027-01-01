@@ -6,9 +6,9 @@ namespace Acacia.Editor.Persistence;
 
 public static class SaveBrowser
 {
-    public static IReadOnlyList<PersistenceTypeSchema> GetSaveTypes()
+    public static IReadOnlyList<PersistedType> GetSaveTypes()
     {
-        return PersistenceRegistry.GetSaveSchemas();
+        return PersistenceRegistry.GetSaveSchemas().Select(PersistedType.From).ToArray();
     }
 
     public static AcaciaAwaitable<IReadOnlyList<SaveBrowserEntry>> ListSlotsAsync(

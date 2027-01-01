@@ -7,6 +7,4 @@ public sealed record BuildOptions
     public bool Clean { get; init; }
 
     public bool RunAfterBuild { get; init; }
-
-    public bool WaitForCompletion { get; init; } = true;
 }

@@ -2579,8 +2579,6 @@ files = [
   "Packages/EnginePackages.cs",
   "ProjectTestEditorHost.cs",
   "Properties/AssemblyInfo.cs",
-  "Reflection/EditorMemberKind.cs",
-  "Reflection/EditorReflection.cs",
   "../Shared/EditorDeclarationValidation.cs",
   "../Shared/EditorShortcutChord.cs",
   "../Shared/EditorToolIcon.cs",
@@ -2606,6 +2604,8 @@ files = [
 requirements = [["acacia-persistence"]]
 files = [
   "Persistence/OptionsSection.cs",
+  "Persistence/PersistedField.cs",
+  "Persistence/PersistedType.cs",
   "Persistence/SaveBrowserEntry.cs",
   "Persistence/OptionsProjectSettings.cs",
   "Persistence/SaveBrowser.cs",

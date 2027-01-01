@@ -112,8 +112,6 @@
     <Compile Include="Packages/EnginePackages.cs" />
     <Compile Include="ProjectTestEditorHost.cs" />
     <Compile Include="Properties/AssemblyInfo.cs" />
-    <Compile Include="Reflection/EditorMemberKind.cs" />
-    <Compile Include="Reflection/EditorReflection.cs" />
     <Compile Include="../Shared/EditorDeclarationValidation.cs" Link="Shared/EditorDeclarationValidation.cs" />
     <Compile Include="../Shared/EditorShortcutChord.cs" Link="Shared/EditorShortcutChord.cs" />
     <Compile Include="../Shared/EditorToolIcon.cs" Link="Shared/EditorToolIcon.cs" />
@@ -136,6 +134,8 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE;'))))">
     <Compile Include="Persistence/OptionsSection.cs" AcaciaEnginePackages="acacia-persistence" />
+    <Compile Include="Persistence/PersistedField.cs" AcaciaEnginePackages="acacia-persistence" />
+    <Compile Include="Persistence/PersistedType.cs" AcaciaEnginePackages="acacia-persistence" />
     <Compile Include="Persistence/SaveBrowserEntry.cs" AcaciaEnginePackages="acacia-persistence" />
     <Compile Include="Persistence/OptionsProjectSettings.cs" AcaciaEnginePackages="acacia-persistence" />
     <Compile Include="Persistence/SaveBrowser.cs" AcaciaEnginePackages="acacia-persistence" />

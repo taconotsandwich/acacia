@@ -10,7 +10,7 @@ public static class OptionsProjectSettings
     {
         return PersistenceRegistry
             .GetOptionsSchemas()
-            .Select(static schema => new OptionsSection(schema, IsRegistered: true))
+            .Select(static schema => new OptionsSection(PersistedType.From(schema), IsRegistered: true))
             .ToArray();
     }
 

@@ -239,7 +239,7 @@ internal static partial class NativeEditorHostWire
                 {
                     ["id"] = EditorHostWireValue.String(typed.Id.ToString()),
                     ["name"] = EditorHostWireValue.String(typed.Name),
-                    ["target"] = EditorHostWireValue.String(typed.Target.ToString()),
+                    ["target"] = EditorHostWireValue.String(BuildTargetName(typed.Target)),
                     ["configuration"] = EditorHostWireValue.String(typed.Configuration.ToString()),
                     ["role"] = EditorHostWireValue.String(typed.Role.ToString().ToLowerInvariant()),
                     ["outputPath"] = EditorHostWireValue.String(typed.OutputPath),
@@ -253,7 +253,6 @@ internal static partial class NativeEditorHostWire
                 {
                     ["clean"] = EditorHostWireValue.Bool(typed.Clean),
                     ["runAfterBuild"] = EditorHostWireValue.Bool(typed.RunAfterBuild),
-                    ["waitForCompletion"] = EditorHostWireValue.Bool(typed.WaitForCompletion),
                 }
             ),
             ReparentOptions typed => EditorHostWireValue.Object(

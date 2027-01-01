@@ -148,7 +148,7 @@ public sealed class ManagedBuildProcessorsTests
         Assert.Equal(new BuildProfileId("ios-sim-release-server"), profile.Id);
         Assert.Equal(RuntimeRole.Server, profile.Role);
         Assert.Equal("iOS Simulator", profile.Name);
-        Assert.Equal(BuildTarget.IosSimulator, profile.Target);
+        Assert.Equal(BuildTarget.IOSSimulator, profile.Target);
         Assert.Equal(BuildConfiguration.Release, profile.Configuration);
         Assert.False(profile.Development);
         Assert.Equal("artifacts/player", profile.OutputPath);
