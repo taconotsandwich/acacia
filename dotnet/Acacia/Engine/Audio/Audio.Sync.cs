@@ -33,7 +33,7 @@ public static partial class Audio
     {
         ArgumentNullException.ThrowIfNull(instance);
         AudioInterop.Check(
-            NativeMethods.acacia_audio_sync_set_event_owner(instance.Id, owner.Value),
+            NativeMethods.acacia_audio_sync_set_event_owner(instance.NativeId, owner.Value),
             "Audio event owner change failed"
         );
     }

@@ -14,7 +14,7 @@ public sealed class AudioClipAssetTests
         Assert.NotEqual(original.AssetRef.Id, assigned.AssetRef.Id);
         Assert.Equal(new[] { AudioSpeaker.FrontLeft }, assigned.Asset.SpeakerLayout.Speakers.ToArray());
         Assert.Equal(new[] { AudioSpeaker.FrontCenter }, original.Asset.SpeakerLayout.Speakers.ToArray());
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             original.Asset.WithSpeakerLayout(AudioSpeakerLayout.Stereo)
         );
         Assert.Throws<ArgumentNullException>(() => original.Asset.WithSpeakerLayout(null!));

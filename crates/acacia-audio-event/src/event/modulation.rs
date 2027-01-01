@@ -1,6 +1,7 @@
 use super::AudioEvents;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
 use acacia_audio_voice::voice::modulation::control::ModulatorHandleInternal;
@@ -18,7 +19,7 @@ impl AudioEvents {
             .instance(event)
             .filter(|instance| !instance.is_released())
             .ok_or_else(|| acacia_audio_event_model::parameter_value::invalid("unknown or released event"))?;
-        Ok(instance.modulators[slot].map(|value| value.handle(AudioModulatorOwner::Event, event.0, slot)))
+        Ok(instance.modulators[slot].map(|value| value.handle(AudioModulatorOwner::Event, event.raw(), slot)))
     }
 
     pub fn modulator(&self, handle: AudioModulation) -> Result<AudioModulator, AudioError> {

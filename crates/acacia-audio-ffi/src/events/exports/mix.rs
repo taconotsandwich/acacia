@@ -28,8 +28,8 @@ pub extern "C" fn acacia_audio_mix_set_bus_hdr(
                     attack_seconds,
                     release_seconds,
                     release_mode: match release_mode {
-                        0 => AudioHdrReleaseMode::Linear,
-                        1 => AudioHdrReleaseMode::Exponential,
+                        0 => AudioHdrReleaseMode::Exponential,
+                        1 => AudioHdrReleaseMode::Linear,
                         _ => {
                             return Err(AudioError::InvalidParameter {
                                 name: "HDR release mode",

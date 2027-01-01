@@ -13904,6 +13904,55 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>The numbers of the error acacia_audio_last_error names; choice is the memory category or the permission, 255 for none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_last_error_numbers")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial void acacia_audio_last_error_numbers_native(IntPtr @out);
+
+    internal static void acacia_audio_last_error_numbers(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_audio_last_error_numbers_native(@out);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_audio_last_error_numbers_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_last_error_numbers", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>The text of the error acacia_audio_last_error names: part 0, and for a refused parameter its reason as part 1. Returns the byte count; an undersized buffer is left untouched.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_last_error_text")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_last_error_text_native(byte part, IntPtr @out, int capacity);
+
+    internal static int acacia_audio_last_error_text(byte part, IntPtr @out, int capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_last_error_text_native(part, @out, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_last_error_text_native(part, @out, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_last_error_text", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_resume_session")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_resume_session_native();

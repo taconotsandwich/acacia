@@ -1,5 +1,6 @@
 //! The script handle of an authored audio event, `AudioEventInstance`.
 
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_effects::AudioEffectParameterIdInternal as _;
 use acacia_audio_effects::engine::effect_parameter;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -67,7 +68,7 @@ impl AudioEventInstance {
     /// The handle of event `id` of `events`.
     pub(super) fn of(events: &AudioEvents, id: AudioEventId) -> Self {
         Self {
-            id: id.0,
+            id: id.raw(),
             scope: events.script_scope,
         }
     }
@@ -78,7 +79,7 @@ impl AudioEventInstance {
         if self.scope == 0 || self.scope != events.script_scope {
             return Err(unknown_or_released());
         }
-        Ok(AudioEventId(self.id))
+        Ok(AudioEventId::from_raw(self.id))
     }
 
     /// The live event this handle names in `events`: [`id_in`](Self::id_in),
@@ -240,6 +241,12 @@ impl AudioEventInstance {
     /// Effective listener selection after inheritance and defaults.
     pub fn effective_listeners(&self, ctx: &ScriptCtx<'_>) -> Result<AudioListenerSelection, AudioError> {
         self.read_instance(ctx, |_, _, instance| Ok(instance.effective_listeners()))
+    }
+
+    /// The id notices, the inspector and the live edits know this instance by.
+    /// The default handle holds the one of no instance.
+    pub fn id(&self) -> AudioEventId {
+        AudioEventId::from_raw(self.id)
     }
 
     /// Whether this handle names no live instance: it was released by a script

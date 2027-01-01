@@ -124,7 +124,7 @@ pub fn controls(mix: &AudioInspection) -> Vec<Control> {
             for parameter in &instance.parameters {
                 let name = &parameter.definition.name;
                 add(
-                    format!("event {} {} {name}", instance.name, instance.id.0),
+                    format!("event {} {} {name}", instance.name, instance.id.raw()),
                     parameter.value.to_string(),
                     What::EventParameter {
                         event: instance.id,

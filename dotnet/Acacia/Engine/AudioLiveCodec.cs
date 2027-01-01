@@ -181,22 +181,22 @@ internal static class AudioLiveCodec
                 w.WriteString("name", v.Name);
                 w.WriteNumber("at", v.At);
                 w.WriteStartObject("value");
-                switch (v.Value.Kind)
+                switch (v.Value)
                 {
-                    case AudioGraphSignalKind.Float:
+                    case AudioGraphValue.Float number:
                         w.WriteString("type", "float");
-                        w.WriteNumber("value", v.Value.Float);
+                        w.WriteNumber("value", number.Value);
                         break;
-                    case AudioGraphSignalKind.Integer:
+                    case AudioGraphValue.Integer number:
                         w.WriteString("type", "integer");
-                        w.WriteNumber("value", v.Value.Integer);
+                        w.WriteNumber("value", number.Value);
                         break;
-                    case AudioGraphSignalKind.Boolean:
+                    case AudioGraphValue.Boolean flag:
                         w.WriteString("type", "boolean");
-                        w.WriteBoolean("value", v.Value.Boolean);
+                        w.WriteBoolean("value", flag.Value);
                         break;
                     default:
-                        throw new ArgumentException("Invalid graph value.", nameof(edit));
+                        throw new ArgumentException("Live graph value has no value.", nameof(edit));
                 }
                 w.WriteEndObject();
                 break;
@@ -224,12 +224,20 @@ internal static class AudioLiveCodec
         w.WriteEndObject();
     }
 
-    private static void Target(Utf8JsonWriter w, AudioLiveTarget target)
+    private static void Target(Utf8JsonWriter w, AudioEffectTargetKind target)
     {
-        EnumGuards.ThrowIfUndefined(target.Kind, nameof(target));
+        ArgumentNullException.ThrowIfNull(target);
         w.WriteStartObject("target");
-        w.WriteNumber(target.Kind.ToString(), target.NativeId);
+        WriteTarget(w, target);
         w.WriteEndObject();
+    }
+
+    private static void WriteTarget(Utf8JsonWriter w, AudioEffectTargetKind target)
+    {
+        if (target is AudioEffectTargetKind.Bus bus)
+            w.WriteNumber("Bus", bus.Id.Value);
+        else
+            w.WriteNumber("Voice", ((AudioEffectTargetKind.Voice)target).Id.NativeValue);
     }
 
     private static void Effect(Utf8JsonWriter w, AudioEffect effect)
@@ -237,7 +245,7 @@ internal static class AudioLiveCodec
         var handle = effect.RequireHandle();
         w.WriteStartObject("effect");
         w.WriteStartObject("target");
-        w.WriteNumber(((AudioEffectTargetKind)handle.TargetKind).ToString(), handle.TargetId);
+        WriteTarget(w, effect.TargetKind);
         w.WriteEndObject();
         w.WriteNumber("slot", handle.Slot);
         w.WriteNumber("generation", handle.Generation);

@@ -109,7 +109,12 @@ fn event_abi_retains_bank_after_caller_release_until_rendered_completion() {
         first
     })
     .expect("no world is bound");
-    assert!(world.resource::<AudioEvents>().instance(AudioEventId(first)).is_none());
+    assert!(
+        world
+            .resource::<AudioEvents>()
+            .instance(AudioEventId::from_raw(first))
+            .is_none()
+    );
     assert_eq!(
         AudioState::of(&world.resource::<Audio>())
             .banks()

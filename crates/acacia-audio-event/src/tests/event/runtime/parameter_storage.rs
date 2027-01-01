@@ -1,6 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioMemoryCategory;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_event_model::EventTransition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
@@ -73,7 +74,7 @@ fn event_parameter_admission_rolls_back_before_ids_and_globals_are_published() {
     }
     memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     let first = h.events.create(Arc::clone(&data)).unwrap();
-    assert_eq!(first.0, next);
+    assert_eq!(first.raw(), next);
     let retained = memory.usage(None).reserved_bytes;
     assert!(retained >= baseline + bytes);
     memory

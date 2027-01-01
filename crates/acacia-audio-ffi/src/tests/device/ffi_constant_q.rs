@@ -54,7 +54,7 @@ fn constant_q_preserves_bands_phase_and_existing_taps_through_the_abi() {
     world.insert_resource(mixer);
     enter_world(&mut world, |scope| {
         assert_eq!(
-            acacia_audio_mixer_start_constant_q(0, 220.0, 24, 12, 256, 1),
+            acacia_audio_mixer_start_constant_q(0, 220.0, 24, 12, 256, 0),
             StatusCode::Ok
         );
         assert_eq!(acacia_audio_mixer_is_constant_q_running(0), 1);
@@ -93,7 +93,7 @@ fn constant_q_preserves_bands_phase_and_existing_taps_through_the_abi() {
         assert_eq!(out.dsp_sample, 4196);
         assert_eq!(out.sequence, 16);
         assert_eq!(
-            acacia_audio_mixer_start_constant_q(0, f32::NAN, 24, 12, 256, 1),
+            acacia_audio_mixer_start_constant_q(0, f32::NAN, 24, 12, 256, 0),
             StatusCode::InvalidArgument
         );
         assert_eq!(
@@ -118,7 +118,7 @@ fn missing_world_or_build_feature_fails_without_writing_outputs() {
     } else {
         StatusCode::InvalidArgument
     };
-    assert_eq!(acacia_audio_mixer_start_constant_q(0, 220.0, 24, 12, 256, 1), expected);
+    assert_eq!(acacia_audio_mixer_start_constant_q(0, 220.0, 24, 12, 256, 0), expected);
     assert_eq!(acacia_audio_mixer_stop_constant_q(0), expected);
     assert_eq!(acacia_audio_mixer_is_constant_q_running(0), FFI_ERROR_BOOL);
     let mut out = header();

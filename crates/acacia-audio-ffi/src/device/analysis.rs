@@ -31,8 +31,8 @@ thread_local! {
 #[cfg(feature = "analysis")]
 pub(super) fn window(value: u8) -> Result<AudioSpectrumWindow, StatusCode> {
     match value {
-        0 => Ok(AudioSpectrumWindow::Rectangular),
-        1 => Ok(AudioSpectrumWindow::Hann),
+        0 => Ok(AudioSpectrumWindow::Hann),
+        1 => Ok(AudioSpectrumWindow::Rectangular),
         2 => Ok(AudioSpectrumWindow::Hamming),
         3 => Ok(AudioSpectrumWindow::Blackman),
         4 => Ok(AudioSpectrumWindow::Triangle),
@@ -47,7 +47,7 @@ fn disabled() -> StatusCode {
 }
 
 /// Start a spectrum tap on the bus, replacing one already running there.
-/// `window` is Rectangular 0, Hann 1, Hamming 2, Blackman 3, Triangle 4 or
+/// `window` is Hann 0, Rectangular 1, Hamming 2, Blackman 3, Triangle 4 or
 /// BlackmanHarris 5. A `hop_size` of 0 takes half the window; `max_hz` -1
 /// selects Nyquist. The selected range must contain an FFT bin center.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

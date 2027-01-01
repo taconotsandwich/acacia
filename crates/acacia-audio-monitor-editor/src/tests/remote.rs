@@ -221,7 +221,7 @@ fn an_edit_still_unanswered_names_the_file_its_base_is_read_from() {
     let mut session = connected(&mut audio, &game);
     let observation = session.observation().unwrap().clone();
     let list = controls(&observation.snapshot);
-    let key = format!("event footstep {} surface", event.0);
+    let key = format!("event footstep {} surface", event.raw());
     let control = list.iter().find(|control| control.key == key).unwrap();
     let edit = control.edit("0.75").unwrap();
     session.play(edit, &|_| Ok("footstep".to_owned())).unwrap();

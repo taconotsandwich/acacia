@@ -754,6 +754,7 @@
     <Compile Include="Audio/AudioEventAsset.cs" />
     <Compile Include="AudioEventDispatcher.cs" />
     <Compile Include="Audio/AudioEventInstance.cs" />
+    <Compile Include="Audio/AudioEventId.cs" />
     <Compile Include="Audio/AudioEventStopped.cs" />
     <Compile Include="Audio/AudioTransitionLatePolicy.cs" />
     <Compile Include="Audio/AudioTransitionPhase.cs" />
@@ -771,7 +772,6 @@
     <Compile Include="Audio/AudioConcurrencyOptions.cs" />
     <Compile Include="AudioConcurrencyPins.cs" />
     <Compile Include="Audio/AudioConcurrencyPlayback.cs" />
-    <Compile Include="Audio/AudioConcurrencyPlaybackKind.cs" />
     <Compile Include="Audio/AudioConcurrencyReason.cs" />
     <Compile Include="Audio/AudioConcurrencyRule.cs" />
     <Compile Include="Audio/AudioConcurrencyScope.cs" />
@@ -823,7 +823,6 @@
     <Compile Include="AudioInspectionVoiceIdConverter.cs" />
     <Compile Include="AudioInspectionVcaIdConverter.cs" />
     <Compile Include="AudioLiveEdit.cs" />
-    <Compile Include="AudioLiveTarget.cs" />
     <Compile Include="AudioLiveCodec.cs" />
     <Compile Include="Audio/AudioInput.cs" />
     <Compile Include="Audio/AudioInputSession.cs" />
@@ -865,18 +864,14 @@
     <Compile Include="Audio/MidiScheduleId.cs" />
     <Compile Include="Audio/MidiScheduler.cs" />
     <Compile Include="Audio/MidiFileDispatch.cs" />
-    <Compile Include="Audio/MidiFileDispatchInfo.cs" />
     <Compile Include="Audio/MidiFileDivision.cs" />
-    <Compile Include="Audio/MidiFileDivisionKind.cs" />
     <Compile Include="Audio/MidiFileEvent.cs" />
-    <Compile Include="Audio/MidiFileEventInfo.cs" />
     <Compile Include="Audio/MidiFileEventKind.cs" />
     <Compile Include="Audio/MidiFileFormat.cs" />
     <Compile Include="Audio/MidiFileInfo.cs" />
     <Compile Include="Audio/MidiFileOptions.cs" />
     <Compile Include="Audio/MidiFilePlaybackStatus.cs" />
     <Compile Include="Audio/MidiFileTimedEvent.cs" />
-    <Compile Include="Audio/MidiFileTimedInfo.cs" />
     <Compile Include="Audio/MidiFileTimelineInfo.cs" />
     <Compile Include="Audio/MidiFileTrackInfo.cs" />
     <Compile Include="Audio/MidiFrameRate.cs" />
@@ -953,7 +948,6 @@
     <Compile Include="Audio/AudioGraphMath.cs" />
     <Compile Include="Audio/AudioGraphPin.cs" />
     <Compile Include="Audio/AudioGraphSignal.cs" />
-    <Compile Include="Audio/AudioGraphSignalKind.cs" />
     <Compile Include="Audio/AudioGraphValue.cs" />
     <Compile Include="Audio/AudioModalMaterial.cs" />
     <Compile Include="Audio/AudioModalMode.cs" />

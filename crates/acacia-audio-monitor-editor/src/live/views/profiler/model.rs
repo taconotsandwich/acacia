@@ -238,7 +238,7 @@ fn followed_row(snapshot: &AudioInspection, typed: &str) -> Option<String> {
     let event = events.instances.iter().find(|event| event.name == typed)?;
     Some(format!(
         "Event {} {}: {:?}, {} voices",
-        event.id.0,
+        event.id.raw(),
         event.name,
         event.state,
         event.voices.len(),

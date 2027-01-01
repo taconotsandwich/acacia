@@ -52,6 +52,7 @@ pub use acacia_audio_core::AudioCodec;
 pub use acacia_audio_core::AudioConcurrencyOptions;
 pub use acacia_audio_core::AudioCue;
 pub use acacia_audio_core::AudioError;
+pub use acacia_audio_core::AudioEventId;
 pub use acacia_audio_core::AudioInputPermission;
 pub use acacia_audio_core::AudioMemory;
 pub use acacia_audio_core::AudioMemoryCategory;

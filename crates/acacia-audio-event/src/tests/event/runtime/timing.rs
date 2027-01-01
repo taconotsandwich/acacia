@@ -1,6 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_device::notices::{AudioEventStoppedNotice, AudioMarkerNotice, PendingNotice};
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
@@ -266,6 +267,10 @@ fn timeline_seek_rejects_bad_positions_scatterers_and_unknown_events() {
         assert!(h.events.set_timeline_position(single, bad).is_err());
     }
     assert!(h.events.set_timeline_position(scatterer, 0.5).is_err());
-    assert!(h.events.set_timeline_position(AudioEventId(999), 0.5).is_err());
+    assert!(
+        h.events
+            .set_timeline_position(AudioEventId::from_raw(999), 0.5)
+            .is_err()
+    );
     assert_eq!(h.events.timeline_position(single), 0.0);
 }

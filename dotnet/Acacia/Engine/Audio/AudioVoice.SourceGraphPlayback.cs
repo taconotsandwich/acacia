@@ -48,30 +48,30 @@ public readonly partial struct AudioVoice
         fixed (byte* key = utf8)
         {
             IntPtr data = (IntPtr)key;
-            StatusCode status = value.Kind switch
+            StatusCode status = value switch
             {
-                AudioGraphSignalKind.Float => NativeMethods.acacia_audio_graph_set_float(
+                AudioGraphValue.Float input => NativeMethods.acacia_audio_graph_set_float(
                     Id.NativeValue,
                     data,
                     (uint)utf8.Length,
-                    value.Float,
+                    input.Value,
                     dspSample
                 ),
-                AudioGraphSignalKind.Integer => NativeMethods.acacia_audio_graph_set_integer(
+                AudioGraphValue.Integer input => NativeMethods.acacia_audio_graph_set_integer(
                     Id.NativeValue,
                     data,
                     (uint)utf8.Length,
-                    value.Integer,
+                    input.Value,
                     dspSample
                 ),
-                AudioGraphSignalKind.Boolean => NativeMethods.acacia_audio_graph_set_boolean(
+                AudioGraphValue.Boolean input => NativeMethods.acacia_audio_graph_set_boolean(
                     Id.NativeValue,
                     data,
                     (uint)utf8.Length,
-                    (byte)(value.Boolean ? 1 : 0),
+                    (byte)(input.Value ? 1 : 0),
                     dspSample
                 ),
-                _ => throw new ArgumentException("Use TriggerGraph for trigger inputs.", nameof(value)),
+                _ => throw new ArgumentNullException(nameof(value)),
             };
             AudioInterop.Check(status, "Graph value change failed");
         }

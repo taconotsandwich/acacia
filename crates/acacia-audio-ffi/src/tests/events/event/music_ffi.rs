@@ -61,7 +61,7 @@ fn a_trigger_crosses_the_c_abi() {
         // SAFETY: `b"hit"` holds 3 readable bytes.
         unsafe {
             assert_ne!(
-                acacia_audio_music_post_trigger(event.0, b"hit".as_ptr(), 3),
+                acacia_audio_music_post_trigger(event.raw(), b"hit".as_ptr(), 3),
                 StatusCode::Ok,
                 "the event has not started"
             );
@@ -77,15 +77,15 @@ fn a_trigger_crosses_the_c_abi() {
         // it.
         unsafe {
             assert_eq!(
-                acacia_audio_music_post_trigger(event.0, b"hit".as_ptr(), 3),
+                acacia_audio_music_post_trigger(event.raw(), b"hit".as_ptr(), 3),
                 StatusCode::Ok
             );
             assert_ne!(
-                acacia_audio_music_post_trigger(event.0, b"none".as_ptr(), 4),
+                acacia_audio_music_post_trigger(event.raw(), b"none".as_ptr(), 4),
                 StatusCode::Ok
             );
             assert_ne!(
-                acacia_audio_music_post_trigger(event.0, [0xff_u8].as_ptr(), 1),
+                acacia_audio_music_post_trigger(event.raw(), [0xff_u8].as_ptr(), 1),
                 StatusCode::Ok
             );
         }
@@ -117,7 +117,7 @@ fn a_trigger_status_crosses_the_c_abi() {
         .start(event, Quantization::Immediate)
         .unwrap();
     enter_world(&mut app.world, |_| {
-        let (code, never_posted) = status_of(event.0, b"hit");
+        let (code, never_posted) = status_of(event.raw(), b"hit");
         assert_eq!(code, StatusCode::Ok);
         assert_eq!(
             (
@@ -131,36 +131,36 @@ fn a_trigger_status_crosses_the_c_abi() {
         // SAFETY: `b"hit"` holds 3 readable bytes.
         unsafe {
             assert_eq!(
-                acacia_audio_music_post_trigger(event.0, b"hit".as_ptr(), 3),
+                acacia_audio_music_post_trigger(event.raw(), b"hit".as_ptr(), 3),
                 StatusCode::Ok
             );
         }
-        let (code, posted) = status_of(event.0, b"hit");
+        let (code, posted) = status_of(event.raw(), b"hit");
         assert_eq!(code, StatusCode::Ok);
         assert_eq!((posted.pending, posted.has_last_start), (1, 0));
         // SAFETY: a null buffer with capacity 0 only asks for the length.
         unsafe {
             assert_eq!(
-                acacia_audio_music_get_trigger_error(event.0, b"hit".as_ptr(), 3, null_mut(), 0),
+                acacia_audio_music_get_trigger_error(event.raw(), b"hit".as_ptr(), 3, null_mut(), 0),
                 0
             );
             assert_eq!(
-                acacia_audio_music_get_trigger_error(event.0 + 1, b"hit".as_ptr(), 3, null_mut(), 0),
+                acacia_audio_music_get_trigger_error(event.raw() + 1, b"hit".as_ptr(), 3, null_mut(), 0),
                 -1,
                 "an unknown event has no status to read"
             );
             assert_eq!(
-                acacia_audio_music_get_trigger_error(event.0, [0xff_u8].as_ptr(), 1, null_mut(), 0),
+                acacia_audio_music_get_trigger_error(event.raw(), [0xff_u8].as_ptr(), 1, null_mut(), 0),
                 -1,
                 "a trigger name is UTF-8"
             );
             assert_eq!(
-                acacia_audio_music_get_trigger_status(event.0, b"hit".as_ptr(), 3, Out::null()),
+                acacia_audio_music_get_trigger_status(event.raw(), b"hit".as_ptr(), 3, Out::null()),
                 StatusCode::InvalidArgument
             );
         }
-        assert_ne!(status_of(event.0 + 1, b"hit").0, StatusCode::Ok);
-        assert_ne!(status_of(event.0, &[0xff]).0, StatusCode::Ok);
+        assert_ne!(status_of(event.raw() + 1, b"hit").0, StatusCode::Ok);
+        assert_ne!(status_of(event.raw(), &[0xff]).0, StatusCode::Ok);
     })
     .expect("no world is bound");
 }

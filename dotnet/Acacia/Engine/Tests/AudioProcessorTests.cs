@@ -237,17 +237,17 @@ public unsafe class AudioProcessorTests
         Assert.Equal(
             "invalid audio parameter native audio processor: processor name must contain 1..256 bytes without NUL",
             AudioExceptionTests
-                .Refused(AudioError.InvalidParameter, () => AudioProcessors.RegisterEffect("", [], factory))
+                .Refused<AudioError.InvalidParameter>(() => AudioProcessors.RegisterEffect("", [], factory))
                 .Message
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioProcessors.RegisterEffect("bad\0name", [], factory)
         );
         Assert.Throws<ArgumentNullException>(() => AudioProcessors.RegisterEffect("gain", [], null!));
         Assert.Equal(
             "invalid audio parameter native audio processor: too many processor parameters",
             AudioExceptionTests
-                .Refused(AudioError.InvalidParameter, () =>
+                .Refused<AudioError.InvalidParameter>(() =>
                     AudioProcessors.RegisterEffect("gain", new AudioEffectParameterInfo[65], factory)
                 )
                 .Message
@@ -272,7 +272,7 @@ public unsafe class AudioProcessorTests
             Assert.Equal(
                 $"invalid audio parameter {message}",
                 AudioExceptionTests
-                    .Refused(AudioError.InvalidParameter, () =>
+                    .Refused<AudioError.InvalidParameter>(() =>
                         AudioProcessors.RegisterEffect("gain", [parameter], factory)
                     )
                     .Message

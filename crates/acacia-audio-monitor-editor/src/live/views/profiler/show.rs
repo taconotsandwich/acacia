@@ -156,7 +156,7 @@ pub fn events_text(snapshot: &AudioInspection) -> String {
                 .map_or_else(String::new, |error| format!(", failed: {error}"));
             format!(
                 "Event {} {} on {}: {:?}, at {:.2} s, {} voices, {} leaving, {} parameters{error}",
-                event.id.0,
+                event.id.raw(),
                 event.name,
                 event.bus,
                 event.state,

@@ -5,8 +5,8 @@ public readonly partial record struct AudioEffect
     private readonly FfiAudioEffectHandle _handle;
 
     public override string ToString() =>
-        $"AudioEffect {{ TargetKind = {(AudioEffectTargetKind)_handle.TargetKind}, TargetId = {_handle.TargetId}, Slot "
-        + $"= {_handle.Slot}, Generation = {_handle.Generation} }}";
+        $"AudioEffect {{ {(_handle.TargetKind == 0 ? "Bus" : "Voice")} = {_handle.TargetId}, Slot = {_handle.Slot}, "
+        + $"Generation = {_handle.Generation} }}";
 
     internal AudioEffect(FfiAudioEffectHandle handle)
     {
@@ -15,7 +15,17 @@ public readonly partial record struct AudioEffect
         _handle = handle;
     }
 
-    public AudioEffectTargetKind TargetKind => (AudioEffectTargetKind)RequireHandle().TargetKind;
+    public AudioEffectTargetKind TargetKind
+    {
+        get
+        {
+            var handle = RequireHandle();
+            return handle.TargetKind == 0
+                ? new AudioEffectTargetKind.Bus(new AudioBusId(handle.TargetId))
+                : new AudioEffectTargetKind.Voice(new AudioVoiceId(handle.TargetId));
+        }
+    }
+
     public unsafe ulong LatencyFrames
     {
         get
@@ -42,11 +52,11 @@ public readonly partial record struct AudioEffect
     }
 
     public AudioBus Bus =>
-        TargetKind == AudioEffectTargetKind.Bus
+        RequireHandle().TargetKind == 0
             ? AudioMixer.GetBus(new AudioBusId(_handle.TargetId))
             : throw new InvalidOperationException("This effect belongs to a voice.");
     public AudioVoice Voice =>
-        TargetKind == AudioEffectTargetKind.Voice
+        RequireHandle().TargetKind == 1
             ? new AudioVoice(_handle.TargetId)
             : throw new InvalidOperationException("This effect belongs to a bus.");
 
@@ -130,21 +140,14 @@ public readonly partial record struct AudioEffect
     {
         get
         {
-            int state = NativeMethods.acacia_audio_effect_get_load_state(RequireHandle());
-            if (state < 0 || state > (int)AudioEffectLoadState.Failed)
-                throw AudioException.Failure("Audio effect load state read failed");
-            return (AudioEffectLoadState)state;
-        }
-    }
-
-    public string LoadError
-    {
-        get
-        {
             var handle = RequireHandle();
-            return AudioInterop.ReadText(handle.TargetId, (_, buffer, capacity) =>
-                NativeMethods.acacia_audio_effect_get_error(handle, buffer, capacity)
-            );
+            return AudioEffectLoadState.FromNative(
+                    NativeMethods.acacia_audio_effect_get_load_state(handle),
+                    () =>
+                        AudioInterop.ReadText(handle.TargetId, (_, buffer, capacity) =>
+                            NativeMethods.acacia_audio_effect_get_error(handle, buffer, capacity)
+                        )
+                ) ?? throw AudioException.Failure("Audio effect load state read failed");
         }
     }
 

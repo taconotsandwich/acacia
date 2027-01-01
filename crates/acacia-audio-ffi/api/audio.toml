@@ -3168,6 +3168,38 @@ returns = "u8"
 params = []
 doc = "The AudioError variant the message in this thread's error buffer was reported for, or 255 when an audio error did not leave it."
 
+[[types]]
+name = "AudioErrorNumbers"
+kind = "struct"
+generate_ffi = true
+rust_module = "audio"
+csharp_name = "FfiAudioErrorNumbers"
+fields = [
+    { name = "requested", type = "u64" },
+    { name = "available", type = "u64" },
+    { name = "ratio", type = "f64" },
+    { name = "max_ratio", type = "f32" },
+    { name = "choice", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_last_error_numbers"
+package = "acacia-audio"
+returns = "void"
+params = [{ name = "out", type = "*mut AudioErrorNumbers" }]
+doc = "The numbers of the error acacia_audio_last_error names; choice is the memory category or the permission, 255 for none."
+
+[[functions]]
+name = "acacia_audio_last_error_text"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "part", type = "u8" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+doc = "The text of the error acacia_audio_last_error names: part 0, and for a refused parameter its reason as part 1. Returns the byte count; an undersized buffer is left untouched."
+
 [[functions]]
 name = "acacia_audio_resume_session"
 package = "acacia-audio"

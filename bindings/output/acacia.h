@@ -70,6 +70,7 @@ typedef struct acacia_audio_quantization acacia_audio_quantization;
 typedef struct acacia_audio_concurrency_diagnostics acacia_audio_concurrency_diagnostics;
 typedef struct acacia_audio_concurrency_settings acacia_audio_concurrency_settings;
 typedef struct acacia_audio_transition_status acacia_audio_transition_status;
+typedef struct acacia_audio_error_numbers acacia_audio_error_numbers;
 typedef struct acacia_audio_backend_info acacia_audio_backend_info;
 typedef struct acacia_audio_latency_compensation_status acacia_audio_latency_compensation_status;
 typedef struct acacia_audio_pcm_read acacia_audio_pcm_read_t;
@@ -1465,6 +1466,14 @@ struct acacia_audio_transition_status {
     uint8_t late_policy;
     uint8_t has_start_sample;
     uint8_t cancellation_requested;
+};
+
+struct acacia_audio_error_numbers {
+    uint64_t requested;
+    uint64_t available;
+    double ratio;
+    float max_ratio;
+    uint8_t choice;
 };
 
 struct acacia_audio_pcm_read {
@@ -4098,6 +4107,8 @@ uint8_t acacia_audio_devices_is_watching(void);
 int32_t acacia_audio_get_session_state(void);
 int32_t acacia_audio_get_session_error(uint8_t* out, int32_t capacity);
 uint8_t acacia_audio_last_error(void);
+void acacia_audio_last_error_numbers(acacia_audio_error_numbers* out);
+int32_t acacia_audio_last_error_text(uint8_t part, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_resume_session(void);
 uint8_t acacia_audio_output_device_selection_supported(void);
 int32_t acacia_audio_get_output_fallback_backend(void);

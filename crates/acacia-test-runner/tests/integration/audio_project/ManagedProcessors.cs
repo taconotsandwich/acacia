@@ -61,9 +61,9 @@ internal static class ManagedProcessors
                 .Node(2, AudioSourceGraphNode.Effect(new AudioEffectPreset(name) {
                     Parameters = [new(3, new AudioEffectParameterValue.Data(payload))],
                 }, 2))
-                .Node(3, AudioSourceGraphNode.Constant(new AudioGraphValue(0.5f)))
-                .Node(4, AudioSourceGraphNode.Constant(new AudioGraphValue(3)))
-                .Node(5, AudioSourceGraphNode.Constant(new AudioGraphValue(true)))
+                .Node(3, AudioSourceGraphNode.Constant(new AudioGraphValue.Float(0.5f)))
+                .Node(4, AudioSourceGraphNode.Constant(new AudioGraphValue.Integer(3)))
+                .Node(5, AudioSourceGraphNode.Constant(new AudioGraphValue.Boolean(true)))
                 .Connect(new(1, "audio"), new(2, "audio"))
                 .Connect(new(3, "out"), new(2, "param_0"))
                 .Connect(new(4, "out"), new(2, "param_1"))

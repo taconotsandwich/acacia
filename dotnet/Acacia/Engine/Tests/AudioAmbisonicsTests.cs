@@ -18,11 +18,11 @@ public class AudioAmbisonicsTests
         Assert.Null(cleared.Asset.AmbisonicFormat);
         Assert.True(tagged.Asset.SpeakerLayout.IsDiscrete);
         Assert.Equal(4, tagged.Asset.SpeakerLayout.Channels);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             tagged.Asset.WithSpeakerLayout(AudioSpeakerLayout.Quad)
         );
         using var mono = AudioClipAsset.Buffered([0.5f], channels: 1);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             mono.Asset.WithAmbisonicFormat(AudioAmbisonicFormat.Fuma)
         );
         Assert.Throws<ArgumentOutOfRangeException>(() => original.Asset.WithAmbisonicFormat((AudioAmbisonicFormat)2));
@@ -86,7 +86,7 @@ public class AudioAmbisonicsTests
         )
         {
             var options = new AudioPlayOptions { Ambisonic = invalid };
-            AudioException refused = AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioException refused = AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 _ = new AudioPlayScope(options)
             );
             Assert.Equal(
@@ -94,18 +94,18 @@ public class AudioAmbisonicsTests
                 refused.Message
             );
             var stream = new AudioPcmStreamOptions { Channels = 4, Ambisonic = invalid };
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.PlayPcmStream(stream));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.PlayPcmStream(stream));
         }
         var stereoSoundfield = new AudioPcmStreamOptions { Ambisonic = new AudioAmbisonicOptions() };
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.PlayPcmStream(stereoSoundfield));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.PlayPcmStream(stereoSoundfield));
         var matrixed = new AudioPlayOptions
         {
             Ambisonic = new AudioAmbisonicOptions(),
             MixMatrix = new AudioChannelMixMatrix(4, 2, new float[8]),
         };
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => _ = new AudioPlayScope(matrixed));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => _ = new AudioPlayScope(matrixed));
         var voice = new AudioVoice(42);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => voice.AmbisonicRotation = new Quaternion());
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => voice.AmbisonicRotation = new Quaternion());
         Assert.Throws<InvalidOperationException>(() => voice.Ambisonic);
         Assert.Throws<InvalidOperationException>(() => voice.AmbisonicRotation = Quaternion.Identity);
     }
@@ -151,16 +151,16 @@ public class AudioAmbisonicsTests
     [Fact]
     public void InvalidSoundfieldsFailBeforePcmProcessing()
     {
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioAmbisonics.EncodingMatrix(AudioAmbisonicFormat.Ambix, Vector3.Zero)
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioAmbisonics.RotationMatrix(AudioAmbisonicFormat.Ambix, new Quaternion())
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioAmbisonics.ConversionMatrix((AudioAmbisonicFormat)9, AudioAmbisonicFormat.Ambix)
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioAmbisonics.DecodingMatrix(AudioAmbisonicFormat.Ambix, AudioSpeakerLayout.Discrete(4))
         );
     }
@@ -180,11 +180,11 @@ public class AudioAmbisonicsTests
 
         Assert.Equal(
             "invalid audio parameter order: must be between 1 and 5",
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => _ = new AmbisonicOrder(0)).Message
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => _ = new AmbisonicOrder(0)).Message
         );
         Assert.Equal(
             "invalid audio parameter order: must be between 1 and 5",
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => _ = new AmbisonicOrder(6)).Message
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => _ = new AmbisonicOrder(6)).Message
         );
     }
 
@@ -206,14 +206,14 @@ public class AudioAmbisonicsTests
                 new AudioPlayOptions { Spatializer = new AudioSpatializer("custom") },
             }
         )
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 Audio.Audio.PlaySoundfield(clip, first, decoding)
             );
         Assert.Throws<InvalidOperationException>(() => Audio.Audio.PlaySoundfield(clip, first));
 
         var voice = new AudioVoice(42);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => voice.RotateSoundfield(first, new Quaternion()));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => voice.RotateSoundfield(first, new Quaternion()));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             voice.RotateSoundfield(first, new Quaternion(float.NaN, 0, 0, 1))
         );
         Assert.Throws<InvalidOperationException>(() =>

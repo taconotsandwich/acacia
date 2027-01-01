@@ -2,6 +2,7 @@ use super::read;
 use crate::ffi_types::FfiAudioModulatorHandle;
 use crate::value;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
 
@@ -17,7 +18,7 @@ pub extern "C" fn acacia_audio_event_get_modulator(
     acacia_ffi_abi::guard(|| {
         value::write(
             out,
-            read(|events| events.modulator_handle(AudioEventId(event), slot as usize))
+            read(|events| events.modulator_handle(AudioEventId::from_raw(event), slot as usize))
                 .map(crate::conversions::modulator::encode),
         )
     })

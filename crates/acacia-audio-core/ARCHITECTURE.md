@@ -1,6 +1,6 @@
 # acacia-audio-core
 
-The foundation of the audio crates: voice, bus and VCA ids, the voice
+The foundation of the audio crates: voice, bus, VCA and event ids, the voice
 priority, `AudioError`,
 the shared memory budget, speaker layouts and channel matrices, clips, and
 sample-rate conversion. Games reach it only through the `acacia-audio`

@@ -1,20 +1,9 @@
 namespace Acacia.Engine.Audio;
 
-public sealed class MidiFileEvent
+/// <param name="Tick">Ticks from the start of the track.</param>
+/// <param name="Kind">What the event holds.</param>
+public sealed record MidiFileEvent(ulong Tick, MidiFileEventKind Kind)
 {
-    private readonly byte[] _bytes;
-    public MidiFileEventInfo Info { get; }
-
-    /// <summary>Ticks from the start of the track.</summary>
-    public ulong Tick => Info.Tick;
-    public MidiFileEventKind Kind => Info.Kind;
-    public ReadOnlySpan<byte> Bytes => _bytes;
-
-    public byte[] ToArray() => (byte[])_bytes.Clone();
-
-    internal MidiFileEvent(MidiFileEventInfo info, byte[] bytes)
-    {
-        Info = info;
-        _bytes = bytes;
-    }
+    internal static MidiFileEvent FromNative(in FfiMidiFileEventInfo info, byte[] bytes) =>
+        new(info.Tick, MidiFileEventKind.FromNative(info.Kind, info.Detail, bytes));
 }

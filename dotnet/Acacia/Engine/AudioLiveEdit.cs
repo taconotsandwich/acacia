@@ -86,11 +86,11 @@ internal abstract record AudioLiveEdit
 
     public sealed record EffectAdd : AudioLiveEdit
     {
-        public AudioLiveTarget Target { get; }
+        public AudioEffectTargetKind Target { get; }
         public JsonElement Config { get; }
 
         /// <summary>Use the built-in effect's defaults; parameter edits can follow creation.</summary>
-        public EffectAdd(AudioLiveTarget target, AudioEffectKind kind)
+        public EffectAdd(AudioEffectTargetKind target, AudioEffectKind kind)
         {
             EnumGuards.ThrowIfUndefined(kind, nameof(kind));
             if (kind == AudioEffectKind.Custom)
@@ -103,7 +103,7 @@ internal abstract record AudioLiveEdit
         }
 
         /// <summary>Owned JSON matching the runtime AudioEffect, including construction-time parameters.</summary>
-        public EffectAdd(AudioLiveTarget target, JsonElement config)
+        public EffectAdd(AudioEffectTargetKind target, JsonElement config)
         {
             if (config.ValueKind != JsonValueKind.Object)
                 throw new ArgumentException("Effect configuration must be an object.", nameof(config));

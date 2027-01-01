@@ -12,14 +12,14 @@ public class AudioSourceGraphTests
         var preset = new AudioEffectPreset(AudioEffectKind.MultibandDynamics) { Sidechain = AudioBusId.Master };
         Assert.Equal(
             "bus detector input requires a voice or bus effect chain",
-            AudioExceptionTests.Refused(AudioError.InvalidGraph, () => AudioSourceGraphNode.Effect(preset, 2)).Message
+            AudioExceptionTests.Refused<AudioError.InvalidGraph>(() => AudioSourceGraphNode.Effect(preset, 2)).Message
         );
         Assert.NotNull(AudioSourceGraphNode.Effect(preset with { Sidechain = null }, 2));
         var nonFinite = new AudioEffectPreset(AudioEffectKind.Gain)
         {
             Parameters = new[] { new AudioEffectParameter(0, float.NaN) },
         };
-        AudioExceptionTests.Refused(AudioError.InvalidGraph, () => AudioSourceGraphNode.Effect(nonFinite, 1));
+        AudioExceptionTests.Refused<AudioError.InvalidGraph>(() => AudioSourceGraphNode.Effect(nonFinite, 1));
     }
 
     [Theory]
@@ -28,7 +28,7 @@ public class AudioSourceGraphTests
     [InlineData(64)]
     public void WidePinsAndDelayBudgetsRoundTripThroughNativeValidation(int channels)
     {
-        var signal = AudioGraphSignal.Audio((ushort)channels);
+        var signal = new AudioGraphSignal.Audio((ushort)channels);
         var graph = new AudioSourceGraphDefinition()
             .Node(1, AudioSourceGraphNode.Input("source", signal))
             .Node(2, AudioSourceGraphNode.Gain((ushort)channels, 0.5f))
@@ -44,11 +44,11 @@ public class AudioSourceGraphTests
         Assert.Equal(layout.DelaySamples, restored.Validate().DelaySamples);
         Assert.Equal(graph.ToRuntimeBytes(), restored.ToRuntimeBytes());
         var invalid = new AudioSourceGraphDefinition()
-            .Node(1, AudioSourceGraphNode.Input("source", AudioGraphSignal.Audio(65)))
+            .Node(1, AudioSourceGraphNode.Input("source", new AudioGraphSignal.Audio(65)))
             .Output("audio", new(1, "out"));
         Assert.Contains(
             "1..=64",
-            AudioExceptionTests.Refused(AudioError.InvalidGraph, () => invalid.Validate()).Message
+            AudioExceptionTests.Refused<AudioError.InvalidGraph>(() => invalid.Validate()).Message
         );
     }
 
@@ -97,9 +97,9 @@ public class AudioSourceGraphTests
             )
         );
         var layout = graph.Validate(48_000);
-        Assert.Equal(AudioGraphSignal.Audio(1), Assert.Single(layout.Outputs).Signal);
-        Assert.Contains(layout.Nodes[0].Inputs, pin => pin.Name == "speed" && pin.Signal == AudioGraphSignal.Float);
-        Assert.Contains(layout.Nodes[0].Inputs, pin => pin.Name == "intensity" && pin.Signal == AudioGraphSignal.Float);
+        Assert.Equal(new AudioGraphSignal.Audio(1), Assert.Single(layout.Outputs).Signal);
+        Assert.Contains(layout.Nodes[0].Inputs, pin => pin.Name == "speed" && pin.Signal == new AudioGraphSignal.Float());
+        Assert.Contains(layout.Nodes[0].Inputs, pin => pin.Name == "intensity" && pin.Signal == new AudioGraphSignal.Float());
         var restored = AudioSourceGraphDefinition.FromRuntimeBytes(graph.ToRuntimeBytes());
         Assert.Equal(graph.ToRuntimeBytes(), restored.ToRuntimeBytes());
         byte[] kept = ThroughRust(graph);
@@ -120,11 +120,11 @@ public class AudioSourceGraphTests
             )
         );
         var layout = graph.Validate(48_000);
-        Assert.Equal(AudioGraphSignal.Audio(1), Assert.Single(layout.Outputs).Signal);
-        Assert.Contains(layout.Nodes[1].Inputs, pin => pin.Name == "velocity" && pin.Signal == AudioGraphSignal.Float);
-        Assert.Contains(layout.Nodes[1].Inputs, pin => pin.Name == "strike" && pin.Signal == AudioGraphSignal.Trigger);
+        Assert.Equal(new AudioGraphSignal.Audio(1), Assert.Single(layout.Outputs).Signal);
+        Assert.Contains(layout.Nodes[1].Inputs, pin => pin.Name == "velocity" && pin.Signal == new AudioGraphSignal.Float());
+        Assert.Contains(layout.Nodes[1].Inputs, pin => pin.Name == "strike" && pin.Signal == new AudioGraphSignal.Trigger());
         Assert.Contains(layout.Nodes[1].Outputs, pin =>
-            pin.Name == "finished" && pin.Signal == AudioGraphSignal.Trigger
+            pin.Name == "finished" && pin.Signal == new AudioGraphSignal.Trigger()
         );
         var restored = AudioSourceGraphDefinition.FromRuntimeBytes(graph.ToRuntimeBytes());
         Assert.Equal(graph.ToRuntimeBytes(), restored.ToRuntimeBytes());
@@ -164,7 +164,7 @@ public class AudioSourceGraphTests
     [MemberData(nameof(RefusedWindAndModalOptions))]
     public void WindAndModalOptionsAreJudgedByTheNativeValidator(AudioSourceGraphDefinition graph, string field)
     {
-        string error = AudioExceptionTests.Refused(AudioError.InvalidGraph, () => graph.Validate()).Message;
+        string error = AudioExceptionTests.Refused<AudioError.InvalidGraph>(() => graph.Validate()).Message;
         Assert.Contains(field, error);
     }
 
@@ -196,12 +196,12 @@ public class AudioSourceGraphTests
     public void ModalNeedsSomethingToStrikeIt()
     {
         var graph = Blowing(AudioSourceGraphNode.Modal());
-        Assert.Contains("strike", AudioExceptionTests.Refused(AudioError.InvalidGraph, () => graph.Validate()).Message);
+        Assert.Contains("strike", AudioExceptionTests.Refused<AudioError.InvalidGraph>(() => graph.Validate()).Message);
     }
 
     private static AudioSourceGraphDefinition Tone() =>
         new AudioSourceGraphDefinition()
-            .Node(5, AudioSourceGraphNode.Input("frequency", AudioGraphSignal.Float, new AudioGraphValue(440f)))
+            .Node(5, AudioSourceGraphNode.Input("frequency", new AudioGraphSignal.Float(), new AudioGraphValue.Float(440f)))
             .Node(8, AudioSourceGraphNode.Oscillator())
             .Node(
                 9,
@@ -223,9 +223,9 @@ public class AudioSourceGraphTests
         var graph = Tone();
         var layout = graph.Validate(48000);
         Assert.Equal(new uint[] { 5, 8, 9 }, layout.ExecutionOrder);
-        Assert.Equal(AudioGraphSignal.Float, Assert.Single(layout.Inputs).Signal);
-        Assert.Equal(AudioGraphSignal.Audio(1), Assert.Single(layout.Outputs).Signal);
-        Assert.Contains(layout.Nodes[2].Inputs, pin => pin.Name == "param_0" && pin.Signal == AudioGraphSignal.Float);
+        Assert.Equal(new AudioGraphSignal.Float(), Assert.Single(layout.Inputs).Signal);
+        Assert.Equal(new AudioGraphSignal.Audio(1), Assert.Single(layout.Outputs).Signal);
+        Assert.Contains(layout.Nodes[2].Inputs, pin => pin.Name == "param_0" && pin.Signal == new AudioGraphSignal.Float());
         var decoded = AudioSourceGraphDefinition.FromRuntimeBytes(graph.ToRuntimeBytes());
         Assert.Equal(graph.Validate().ExecutionOrder, decoded.Validate().ExecutionOrder);
         Assert.Equal(graph.ToRuntimeBytes(), decoded.ToRuntimeBytes());
@@ -240,24 +240,24 @@ public class AudioSourceGraphTests
     public void NativeValidatorReportsTypeAndCycleErrors()
     {
         var badType = Tone().Connect(new(8, "audio"), new(9, "param_0"));
-        string error = AudioExceptionTests.Refused(AudioError.InvalidGraph, () => badType.Validate()).Message;
+        string error = AudioExceptionTests.Refused<AudioError.InvalidGraph>(() => badType.Validate()).Message;
         Assert.Contains("node 9 pin 'param_0'", error);
         Assert.Contains("expected Float", error);
         var graph = new AudioSourceGraphDefinition()
             .Node(1, AudioSourceGraphNode.Math(AudioGraphMath.Add))
-            .Node(2, AudioSourceGraphNode.Constant(new AudioGraphValue(1f)))
+            .Node(2, AudioSourceGraphNode.Constant(new AudioGraphValue.Float(1f)))
             .Connect(new(1, "out"), new(1, "a"))
             .Connect(new(2, "out"), new(1, "b"))
             .Output("value", new(1, "out"));
         Assert.Contains(
             "zero-delay cycle",
-            AudioExceptionTests.Refused(AudioError.InvalidGraph, () => graph.Validate()).Message
+            AudioExceptionTests.Refused<AudioError.InvalidGraph>(() => graph.Validate()).Message
         );
-        AudioExceptionTests.Refused(AudioError.InvalidGraph, () => Tone().Validate(800));
+        AudioExceptionTests.Refused<AudioError.InvalidGraph>(() => Tone().Validate(800));
         Assert.Equal(
             "frequency must be finite and positive",
             AudioExceptionTests
-                .Refused(AudioError.InvalidGraph, () => AudioSourceGraphNode.Oscillator(new() { Frequency = 0 }))
+                .Refused<AudioError.InvalidGraph>(() => AudioSourceGraphNode.Oscillator(new() { Frequency = 0 }))
                 .Message
         );
     }
@@ -271,7 +271,7 @@ public class AudioSourceGraphTests
             var graph = new AudioSourceGraphDefinition().Node(1, node).Output("audio", new(1, "audio"));
             Assert.Contains(
                 "missing",
-                AudioExceptionTests.Refused(AudioError.InvalidGraph, () => graph.Validate(48000)).Message
+                AudioExceptionTests.Refused<AudioError.InvalidGraph>(() => graph.Validate(48000)).Message
             );
             Assert.Equal(
                 new uint[] { 1 },
@@ -284,7 +284,7 @@ public class AudioSourceGraphTests
         Assert.Contains(
             "channels",
             AudioExceptionTests
-                .Refused(AudioError.InvalidGraph, () =>
+                .Refused<AudioError.InvalidGraph>(() =>
                     stereo.Validate(48000, new Dictionary<string, AudioClipAsset> { ["sample"] = clip.Asset })
                 )
                 .Message
@@ -293,7 +293,7 @@ public class AudioSourceGraphTests
         Assert.Equal(
             "invalid audio parameter max_grains: must be in 1..=1024",
             AudioExceptionTests
-                .Refused(AudioError.InvalidGraph, () => AudioSourceGraphNode.Granular("sample", noGrains))
+                .Refused<AudioError.InvalidGraph>(() => AudioSourceGraphNode.Granular("sample", noGrains))
                 .Message
         );
     }
@@ -302,12 +302,12 @@ public class AudioSourceGraphTests
     public void TypedControlsAndDelayedFeedbackUseCommonDefinitions()
     {
         var graph = new AudioSourceGraphDefinition()
-            .Node(1, AudioSourceGraphNode.Constant(new AudioGraphValue(42)))
-            .Node(2, AudioSourceGraphNode.Constant(new AudioGraphValue(true)))
+            .Node(1, AudioSourceGraphNode.Constant(new AudioGraphValue.Integer(42)))
+            .Node(2, AudioSourceGraphNode.Constant(new AudioGraphValue.Boolean(true)))
             .Node(3, AudioSourceGraphNode.Interval(0.5f))
-            .Node(4, AudioSourceGraphNode.SampleHold(new AudioGraphValue(0)))
-            .Node(5, AudioSourceGraphNode.Delay(AudioGraphSignal.Integer, 1))
-            .Node(6, AudioSourceGraphNode.Select(AudioGraphSignal.Integer))
+            .Node(4, AudioSourceGraphNode.SampleHold(new AudioGraphValue.Integer(0)))
+            .Node(5, AudioSourceGraphNode.Delay(new AudioGraphSignal.Integer(), 1))
+            .Node(6, AudioSourceGraphNode.Select(new AudioGraphSignal.Integer()))
             .Connect(new(1, "out"), new(4, "value"))
             .Connect(new(3, "out"), new(4, "trigger"))
             .Connect(new(6, "out"), new(5, "in"))

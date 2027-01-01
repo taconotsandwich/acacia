@@ -639,6 +639,16 @@ internal struct FfiAudioTransitionStatus
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioErrorNumbers
+{
+    public ulong Requested;
+    public ulong Available;
+    public double Ratio;
+    public float MaxRatio;
+    public byte Choice;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioBackendInfo
 {
     public byte Backend;

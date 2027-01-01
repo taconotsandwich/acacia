@@ -1,5 +1,7 @@
+use crate::ffi_types::FfiAudioErrorNumbers;
 use core::cell::RefCell;
 use core::mem::MaybeUninit;
+use std::borrow::Cow;
 
 use acacia_audio_core::AudioError;
 use acacia_ffi_abi::{self as abi, ArgError, Out};
@@ -93,12 +95,12 @@ pub fn copy_text(value: &str, out: Result<&mut [MaybeUninit<u8>], ArgError>) -> 
 const NO_AUDIO_ERROR: u8 = u8::MAX;
 
 thread_local! {
-    /// The variant of the last audio error this thread reported, beside the
-    /// message that error left in the error buffer.
-    static REPORTED: RefCell<Option<(u8, String)>> = const { RefCell::new(None) };
+    /// The last audio error this thread reported, beside the message it left
+    /// in the error buffer.
+    static REPORTED: RefCell<Option<(AudioError, String)>> = const { RefCell::new(None) };
 }
 
-/// The byte an `AudioError` variant crosses the C ABI as: the value its twin
+/// The byte an `AudioError` variant crosses the C ABI as: the place its twin
 /// has in C# `AudioError`. A variant keeps its byte for good, and a variant
 /// added to the enum takes the next one.
 pub(crate) fn code(error: &AudioError) -> u8 {
@@ -148,7 +150,7 @@ pub fn status_from_audio_error(error: AudioError) -> StatusCode {
     };
     let message = error.to_string();
     set_last_error(&message);
-    REPORTED.set(Some((code(&error), message)));
+    REPORTED.set(Some((error, message)));
     status
 }
 
@@ -160,15 +162,121 @@ pub fn status_from_audio_error(error: AudioError) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_last_error() -> u8 {
+    acacia_ffi_abi::guard_or(|| NO_AUDIO_ERROR, || reported(code).unwrap_or(NO_AUDIO_ERROR))
+}
+
+/// What `read` finds in the audio error that left the message in this
+/// thread's error buffer.
+fn reported<T>(read: impl FnOnce(&AudioError) -> T) -> Option<T> {
+    REPORTED.with_borrow(|reported| match reported {
+        Some((error, message)) if !message.is_empty() && *message == peek_last_error() => Some(read(error)),
+        _ => None,
+    })
+}
+
+/// The numbers of the error [`acacia_audio_last_error`] names. Changes
+/// nothing, and writes zeros for an error that has none.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_last_error_numbers(out: Out<'_, FfiAudioErrorNumbers>) {
     acacia_ffi_abi::guard_or(
-        || NO_AUDIO_ERROR,
+        || (),
         || {
-            REPORTED.with_borrow(|reported| match reported {
-                Some((code, message)) if !message.is_empty() && *message == peek_last_error() => *code,
-                _ => NO_AUDIO_ERROR,
+            if !out.is_null() {
+                out.write(reported(numbers).unwrap_or(NO_NUMBERS));
+            }
+        },
+    );
+}
+
+const NO_NUMBERS: FfiAudioErrorNumbers = FfiAudioErrorNumbers {
+    requested: 0,
+    available: 0,
+    ratio: 0.0,
+    max_ratio: 0.0,
+    choice: u8::MAX,
+};
+
+fn numbers(error: &AudioError) -> FfiAudioErrorNumbers {
+    match *error {
+        AudioError::MemoryBudget {
+            category,
+            requested,
+            available,
+        } => FfiAudioErrorNumbers {
+            requested,
+            available,
+            choice: category.map_or(u8::MAX, |category| category as u8),
+            ..NO_NUMBERS
+        },
+        AudioError::SeekOutOfRange { requested, total } => FfiAudioErrorNumbers {
+            requested,
+            available: total,
+            ..NO_NUMBERS
+        },
+        AudioError::TooManyChannels { channels, max_channels } => FfiAudioErrorNumbers {
+            requested: u64::from(channels),
+            available: u64::from(max_channels),
+            ..NO_NUMBERS
+        },
+        AudioError::SampleRateRatioExceeded { ratio, max_ratio } => FfiAudioErrorNumbers {
+            ratio,
+            max_ratio,
+            ..NO_NUMBERS
+        },
+        AudioError::InputPermission(permission) => FfiAudioErrorNumbers {
+            choice: crate::device::input::permission_code(permission),
+            ..NO_NUMBERS
+        },
+        _ => NO_NUMBERS,
+    }
+}
+
+/// The text of the error [`acacia_audio_last_error`] names: its own words, or
+/// for a refused parameter the name as part 0 and the reason as part 1.
+/// Returns the byte count, zero when there is no such text, and changes
+/// nothing. An undersized buffer is left untouched.
+///
+/// # Safety
+/// `out` must be null or writable for `capacity` bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_last_error_text(part: u8, out: *mut u8, capacity: i32) -> i32 {
+    acacia_ffi_abi::guard_or(
+        || 0,
+        || {
+            // SAFETY: the caller passes `out` as null or writable for
+            // `capacity` bytes, as this export's contract states.
+            let Ok(out) = (unsafe { abi::query_out_slice(out, capacity) }) else {
+                return 0;
+            };
+            reported(|error| {
+                text(error, part).map_or(0, |text| {
+                    i32::try_from(abi::copy_exact(out, text.as_bytes()).required).unwrap_or(0)
+                })
             })
+            .unwrap_or(0)
         },
     )
+}
+
+fn text(error: &AudioError, part: u8) -> Option<Cow<'_, str>> {
+    Some(match (error, part) {
+        (
+            AudioError::UnsupportedFormat(text)
+            | AudioError::Decode(text)
+            | AudioError::InvalidBus(text)
+            | AudioError::InvalidEvent(text)
+            | AudioError::InvalidGraph(text)
+            | AudioError::Device(text)
+            | AudioError::DeviceLost(text),
+            0,
+        ) => Cow::Borrowed(text.as_str()),
+        (AudioError::IO(error), 0) => Cow::Owned(error.to_string()),
+        (AudioError::InvalidParameter { name, .. }, 0) => Cow::Borrowed(*name),
+        (AudioError::InvalidParameter { reason, .. }, 1) => Cow::Borrowed(*reason),
+        _ => return None,
+    })
 }
 
 /// One error of the variant that crosses as `code`, for the tests on both

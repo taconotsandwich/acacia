@@ -1,6 +1,7 @@
 use super::support::{audio_world, kept, make_audio_handle, written};
 use acacia_audio::engine::AudioState;
 use acacia_audio::*;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_event_model::Timeline;
 use acacia_audio_ffi::ffi_types::FfiAudioPlacement;
 use acacia_audio_ffi::*;
@@ -209,7 +210,7 @@ fn event_creation_owns_definition_and_programmer_clip_until_released_playback_fi
     })
     .expect("no world is bound");
     let events = world.resource::<AudioEvents>();
-    let instance = events.instance(AudioEventId(id)).unwrap();
+    let instance = events.instance(AudioEventId::from_raw(id)).unwrap();
     assert!(instance.is_released());
     assert_eq!(instance.state(), EventState::Playing);
     assert!(rx.is_empty(), "release must not send a stop command");
@@ -268,8 +269,18 @@ fn ffi_event_parameters_share_globals_validate_labels_and_keep_values_on_failed_
         (first, second)
     })
     .expect("no world is bound");
-    assert!(world.resource::<AudioEvents>().instance(AudioEventId(first)).is_none());
-    assert!(world.resource::<AudioEvents>().instance(AudioEventId(second)).is_none());
+    assert!(
+        world
+            .resource::<AudioEvents>()
+            .instance(AudioEventId::from_raw(first))
+            .is_none()
+    );
+    assert!(
+        world
+            .resource::<AudioEvents>()
+            .instance(AudioEventId::from_raw(second))
+            .is_none()
+    );
     assert_eq!(acacia_audio_event_get_state(first), u8::MAX);
     assert_eq!(acacia_audio_event_start(first, 0, 1), StatusCode::InternalError);
 }

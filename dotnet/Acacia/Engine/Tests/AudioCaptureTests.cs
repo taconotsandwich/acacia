@@ -42,7 +42,7 @@ public class AudioCaptureTests
         Assert.Equal(
             "invalid audio parameter buffer_ms: must be longer than zero",
             AudioExceptionTests
-                .Refused(AudioError.InvalidParameter, () =>
+                .Refused<AudioError.InvalidParameter>(() =>
                     AudioMixer.StartCapture(AudioBusId.Master, "take.wav", new AudioCaptureOptions { BufferMs = 0 })
                 )
                 .Message

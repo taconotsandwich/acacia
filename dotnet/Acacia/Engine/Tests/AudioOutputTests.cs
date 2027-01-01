@@ -19,20 +19,20 @@ public class AudioOutputTests
     [Fact]
     public void SwitchOutputDevice_BlankId_ThrowsBeforeNativeCall()
     {
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.SwitchOutputDevice(""));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.SwitchOutputDevice("   "));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.OpenSecondaryOutput("", "Master"));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.OpenSecondaryOutput("phones", ""));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.SwitchOutputDevice(""));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.SwitchOutputDevice("   "));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.OpenSecondaryOutput("", "Master"));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.OpenSecondaryOutput("phones", ""));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             Audio.Audio.OpenSecondaryOutput("phones", "Master", "")
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             Audio.Audio.OpenSecondaryOutput("phones", "Master", "   ")
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.SetSecondaryOutputVolume("", 0f));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.SetAudioObjects("", 4));
-        AudioExceptionTests.Refused(AudioError.InvalidBus, () => Audio.Audio.SetAudioObjects(" ", 4));
-        AudioExceptionTests.Refused(AudioError.InvalidBus, () => Audio.Audio.StartHapticBus("", 0));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.SetSecondaryOutputVolume("", 0f));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.SetAudioObjects("", 4));
+        AudioExceptionTests.Refused<AudioError.InvalidBus>(() => Audio.Audio.SetAudioObjects(" ", 4));
+        AudioExceptionTests.Refused<AudioError.InvalidBus>(() => Audio.Audio.StartHapticBus("", 0));
     }
 
     [Fact]

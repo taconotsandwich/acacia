@@ -124,37 +124,39 @@ fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
             config: AudioEffectConfig::Gain { gain_db: -6.0 },
         },
         EventStart {
-            event: AudioEventId(5),
+            event: AudioEventId::from_raw(5),
             quantization: Quantization::NextBeatMultiple(3),
         },
         EventStop {
-            event: AudioEventId(5),
+            event: AudioEventId::from_raw(5),
             fade,
         },
         EventVolume {
-            event: AudioEventId(5),
+            event: AudioEventId::from_raw(5),
             volume: 0.5,
         },
         EventRate {
-            event: AudioEventId(5),
+            event: AudioEventId::from_raw(5),
             playback_rate: 2.0,
         },
         EventPause {
-            event: AudioEventId(5),
+            event: AudioEventId::from_raw(5),
             paused: true,
         },
         EventSeek {
-            event: AudioEventId(5),
+            event: AudioEventId::from_raw(5),
             seconds: 0.5,
         },
-        EventKeyOff { event: AudioEventId(5) },
+        EventKeyOff {
+            event: AudioEventId::from_raw(5),
+        },
         EventParameter {
-            event: AudioEventId(5),
+            event: AudioEventId::from_raw(5),
             name: "mood".into(),
             value: 0.5,
         },
         EventLabel {
-            event: AudioEventId(5),
+            event: AudioEventId::from_raw(5),
             name: "mood".into(),
             label: "café".into(),
         },

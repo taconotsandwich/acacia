@@ -1,5 +1,6 @@
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioConcurrencyOptions;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_mixer::{
     event::concurrency::AudioConcurrencyRule, event::concurrency::AudioConcurrencySettings,
@@ -164,7 +165,7 @@ impl Concurrency {
     }
 
     pub fn event_id(&mut self) -> Result<AudioEventId, AudioError> {
-        let id = AudioEventId(self.next_event);
+        let id = AudioEventId::from_raw(self.next_event);
         self.next_event = self
             .next_event
             .checked_add(1)

@@ -19,8 +19,8 @@ public class AudioScheduleTests
         options = FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = schedule.Time });
         Assert.Equal(123ul, options.StartSample);
         Assert.Equal((1u << 11) | (1u << 16), options.Flags);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => _ = schedule.DspSample);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => schedule.Dispose());
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => _ = schedule.DspSample);
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => schedule.Dispose());
         Assert.Throws<ObjectDisposedException>(() =>
             FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = schedule.Time })
         );
@@ -32,7 +32,7 @@ public class AudioScheduleTests
         foreach (double beat in new[] { double.NaN, double.PositiveInfinity, -1.0 })
             Assert.Equal(
                 "invalid audio parameter musical schedule: beat must be finite and nonnegative",
-                AudioExceptionTests.Refused(AudioError.InvalidParameter, () => AudioClock.ScheduleBeat(beat)).Message
+                AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => AudioClock.ScheduleBeat(beat)).Message
             );
         Assert.Throws<ArgumentNullException>(() => AudioScheduledTime.AtBeat(null!));
         Assert.Throws<InvalidOperationException>(() => AudioClock.ScheduleBeat(1));
@@ -44,7 +44,7 @@ public class AudioScheduleTests
         Assert.Equal(
             "invalid audio parameter musical schedule: quantized schedule requires a musical grid",
             AudioExceptionTests
-                .Refused(AudioError.InvalidParameter, () => AudioClock.ScheduleQuantized(Quantization.Immediate))
+                .Refused<AudioError.InvalidParameter>(() => AudioClock.ScheduleQuantized(Quantization.Immediate))
                 .Message
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -71,7 +71,7 @@ public class AudioScheduleTests
                 new AudioTimeStretchOptions(1, float.NaN, AudioTimeStretchQuality.Balanced),
             }
         )
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 new AudioPlayScope(new AudioPlayOptions { Quantize = Quantization.NextBeat, TimeStretch = stretch })
             );
         Assert.Throws<ArgumentOutOfRangeException>(() =>

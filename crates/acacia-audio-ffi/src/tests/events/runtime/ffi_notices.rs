@@ -2,6 +2,7 @@ use super::{Harness, definition};
 use crate::events::notices::{acacia_audio_event_get_marker_name, drain_audio_engine_events};
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_device::notices::{
     AudioInputDeviceLost, AudioInputPermissionChanged, AudioOutputDeviceChanged, AudioOutputDeviceFailed,
     AudioSubdivisionEvent, EngineQueueNotice, PendingNotice, publish_notice_to_engine_queue,
@@ -91,21 +92,21 @@ fn ffi_notice_batches_preserve_order_stamps_and_marker_text() {
         assert_eq!(info.read_count, 0);
         let (all, arena) = drain_audio_engine_events();
         // SAFETY: null buffer queries length without writing.
-        let length = unsafe { acacia_audio_event_get_marker_name(id.0, 0, std::ptr::null_mut(), 0) };
+        let length = unsafe { acacia_audio_event_get_marker_name(id.raw(), 0, std::ptr::null_mut(), 0) };
         assert_eq!(length, 6);
         let mut short = [0x7f; 2];
         // SAFETY: `short` holds 2 writable bytes.
-        let copied = unsafe { acacia_audio_event_get_marker_name(id.0, 0, short.as_mut_ptr(), 2) };
+        let copied = unsafe { acacia_audio_event_get_marker_name(id.raw(), 0, short.as_mut_ptr(), 2) };
         assert_eq!(copied, length);
         assert_eq!(short, [0x7f; 2]);
         // SAFETY: negative capacity is rejected before touching the buffer.
-        let rejected = unsafe { acacia_audio_event_get_marker_name(id.0, 0, short.as_mut_ptr(), -1) };
+        let rejected = unsafe { acacia_audio_event_get_marker_name(id.raw(), 0, short.as_mut_ptr(), -1) };
         assert_eq!(rejected, -1);
         (all, arena)
     })
     .expect("no world is bound");
     assert!(events.iter().any(|e| {
-        if e.event_id != EventId::AUDIO_MARKER.0 || e.u32_0 != id.0 || e.u32_1 != 0 {
+        if e.event_id != EventId::AUDIO_MARKER.0 || e.u32_0 != id.raw() || e.u32_1 != 0 {
             return false;
         }
         let start = e.payload_offset as usize;
@@ -121,7 +122,7 @@ fn ffi_notice_batches_preserve_order_stamps_and_marker_text() {
     assert!(
         events
             .iter()
-            .any(|e| e.event_id == EventId::AUDIO_EVENT_STOPPED.0 && e.u32_0 == id.0)
+            .any(|e| e.event_id == EventId::AUDIO_EVENT_STOPPED.0 && e.u32_0 == id.raw())
     );
     assert_eq!(
         enter_world(&mut world, |_| drain_audio_engine_events().0.len()).unwrap(),
@@ -152,7 +153,7 @@ fn released_events_before_update_omit_stale_markers_and_emit_stopped_released() 
     assert!(
         events
             .iter()
-            .any(|e| e.event_id == EventId::AUDIO_EVENT_STOPPED.0 && e.u32_0 == id.0 && e.u32_1 == 1)
+            .any(|e| e.event_id == EventId::AUDIO_EVENT_STOPPED.0 && e.u32_0 == id.raw() && e.u32_1 == 1)
     );
 }
 

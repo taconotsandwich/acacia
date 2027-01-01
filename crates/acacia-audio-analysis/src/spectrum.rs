@@ -29,11 +29,11 @@ const MAX_READ_RETRIES: usize = 1024;
 /// between bins.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum AudioSpectrumWindow {
-    /// No taper: exact for tones centered on a bin, leaky otherwise.
-    Rectangular,
     /// The usual choice for a live display.
     #[default]
     Hann,
+    /// No taper: exact for tones centered on a bin, leaky otherwise.
+    Rectangular,
     Hamming,
     /// Three-term Blackman window.
     Blackman,

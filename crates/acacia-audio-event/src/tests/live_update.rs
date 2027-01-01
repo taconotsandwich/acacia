@@ -222,7 +222,7 @@ fn live_update_uses_typed_effect_validation_and_rejects_stale_handles() {
     );
     assert!(
         AudioLiveEdit::EventParameter {
-            event: AudioEventId(1),
+            event: AudioEventId::from_raw(1),
             name: "x".into(),
             value: 1.0
         }

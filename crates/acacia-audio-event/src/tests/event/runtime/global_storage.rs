@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_core::AudioMemoryCategory;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
@@ -53,7 +54,7 @@ fn global_storage_refusal_is_atomic_and_reuses_retained_definitions() {
         memory.set_limit(category, u64::MAX).unwrap();
     }
     let first = h.events.create(Arc::clone(&data)).unwrap();
-    assert_eq!(first.0, next);
+    assert_eq!(first.raw(), next);
     let retained = memory.usage(None).reserved_bytes;
     assert!(retained >= baseline + 8192);
     h.events.set_global_parameter("gain", 0.75).unwrap();

@@ -16,10 +16,10 @@ public class AudioAutomationTests
         Assert.Equal(
             "invalid audio parameter automation points: automation value must be finite",
             AudioExceptionTests
-                .Refused(AudioError.InvalidParameter, () => new AudioAutomationPoint(0, float.NaN).ToNative())
+                .Refused<AudioError.InvalidParameter>(() => new AudioAutomationPoint(0, float.NaN).ToNative())
                 .Message
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioAutomationPoint(0, float.PositiveInfinity).ToNative()
         );
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioAutomationPoint(0, -1, (FadeShape)255).ToNative());
@@ -35,24 +35,24 @@ public class AudioAutomationTests
         foreach (float volume in new[] { -1f, float.NaN, float.PositiveInfinity })
         {
             var point = new AudioAutomationPoint(0, volume);
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => handle.AddPoint(point));
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => handle.AddPoint(point));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 Audio.Audio.ScheduleAutomation(bus, new[] { point })
             );
         }
         Assert.Equal(
             "invalid audio parameter automation points: automation value is outside the target range",
             AudioExceptionTests
-                .Refused(AudioError.InvalidParameter, () => handle.AddPoint(new AudioAutomationPoint(0, -1)))
+                .Refused<AudioError.InvalidParameter>(() => handle.AddPoint(new AudioAutomationPoint(0, -1)))
                 .Message
         );
         Assert.Equal(-1, pan.Resolve(new AudioAutomationPoint(0, -1)).Value);
         foreach (float value in new[] { -1.1f, 1.1f, float.NaN })
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 Audio.Audio.ScheduleAutomation(pan, new[] { new AudioAutomationPoint(0, value) })
             );
         Assert.Throws<ArgumentOutOfRangeException>(() => handle.AddPoint(new AudioAutomationPoint(0, 1, (FadeShape)9)));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             Audio.Audio.ScheduleAutomation(
                 voice,
                 new[] { new AudioAutomationPoint(20, 1), new AudioAutomationPoint(20, 0) }
@@ -61,7 +61,7 @@ public class AudioAutomationTests
         Assert.Equal(
             "invalid audio parameter automation points: automation points must have strictly increasing samples",
             AudioExceptionTests
-                .Refused(AudioError.InvalidParameter, () =>
+                .Refused<AudioError.InvalidParameter>(() =>
                     handle.ReplacePoints(new[] { new AudioAutomationPoint(20, -1), new AudioAutomationPoint(10, 0) })
                 )
                 .Message
@@ -69,12 +69,12 @@ public class AudioAutomationTests
         Assert.Equal(
             "invalid audio parameter automation points: too many automation points",
             AudioExceptionTests
-                .Refused(AudioError.InvalidParameter, () => handle.ReplacePoints(new AudioAutomationPoint[4097]))
+                .Refused<AudioError.InvalidParameter>(() => handle.ReplacePoints(new AudioAutomationPoint[4097]))
                 .Message
         );
         Assert.Equal(
             "invalid audio parameter automation points: automation range must be ordered",
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => handle.RemovePoints(5, 4)).Message
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => handle.RemovePoints(5, 4)).Message
         );
     }
 
@@ -142,7 +142,7 @@ public class AudioAutomationTests
                 Assert.Equal(29u, native.Destination);
                 Assert.Equal(kind, native.Kind);
                 Assert.Equal(tap == AudioSendTap.PreFader ? (byte)1 : (byte)0, native.Tap);
-                AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+                AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                     Audio.Audio.ScheduleAutomation(target, new[] { new AudioAutomationPoint(0, -1) })
                 );
             }
@@ -164,7 +164,7 @@ public class AudioAutomationTests
         Assert.Equal(0u, native.Destination);
         Assert.Equal((byte)0, native.Tap);
         Assert.Equal(-24, target.Resolve(new AudioAutomationPoint(0, -24)).Value);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             target.Resolve(new AudioAutomationPoint(0, float.NaN))
         );
         Assert.Throws<InvalidOperationException>(() =>
@@ -203,7 +203,7 @@ public class AudioAutomationTests
         foreach (float value in new[] { -24f, -12f, 0f, 12f, 24f })
             Assert.Equal(value, target.Resolve(new AudioAutomationPoint(1ul << 42, value)).Value);
         foreach (float value in new[] { -24.1f, 24.1f, float.NaN, float.PositiveInfinity })
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 Audio.Audio.ScheduleAutomation(target, new[] { new AudioAutomationPoint(0, value) })
             );
     }

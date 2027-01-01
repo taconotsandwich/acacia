@@ -31,8 +31,8 @@ public class MidiDeviceTests
                 new MidiInputOptions { Capacity = 65_536, MaxMessageBytes = 1_048_576 },
             }
         )
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => MidiInput.Open("missing", options));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => MidiInput.Open("missing", options));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             MidiOutput.Open("missing", new MidiQueueOptions { MaxBytes = 0 })
         );
         Assert.Throws<ArgumentException>(() => MidiInput.Open(""));

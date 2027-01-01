@@ -42,7 +42,7 @@ internal static class ManagedLiveUpdates
             Signal(changed.AsSpan(0, 8), 0.125f);
             Signal(changed.AsSpan(8), 0.5f);
             Expect.Throws<InvalidOperationException>(() => AudioInspection.Apply(
-                new AudioLiveEdit.GraphValue(voice.Id, graph, "gain", new AudioGraphValue(0f), 0)));
+                new AudioLiveEdit.GraphValue(voice.Id, graph, "gain", new AudioGraphValue.Float(0f), 0)));
             Signal(Audio.Render(4), 0.5f);
             var after = AudioInspection.Capture();
             var replaced = after.Voices.SingleOrDefault(item => item.Id == voice.Id)
@@ -50,7 +50,7 @@ internal static class ManagedLiveUpdates
             ulong current = replaced.GraphId!.Value;
             Expect.IsTrue(current != graph);
             Expect.IsTrue(AudioInspection.Apply(
-                new AudioLiveEdit.GraphValue(voice.Id, current, "gain", new AudioGraphValue(0.5f), 0)) is null);
+                new AudioLiveEdit.GraphValue(voice.Id, current, "gain", new AudioGraphValue.Float(0.5f), 0)) is null);
             bank.Unload();
             unloaded = true;
             Signal(Audio.Render(4), 0.25f);
@@ -70,7 +70,7 @@ internal static class ManagedLiveUpdates
 
     private static AudioSourceGraphDefinition Definition(string clip) => new AudioSourceGraphDefinition()
         .Node(1, AudioSourceGraphNode.Clip(clip, 1, looping: true))
-        .Node(2, AudioSourceGraphNode.Input("gain", AudioGraphSignal.Float, new AudioGraphValue(1f)))
+        .Node(2, AudioSourceGraphNode.Input("gain", new AudioGraphSignal.Float(), new AudioGraphValue.Float(1f)))
         .Node(3, AudioSourceGraphNode.Gain(1))
         .Connect(new(1, "audio"), new(3, "audio"))
         .Connect(new(2, "out"), new(3, "gain"))

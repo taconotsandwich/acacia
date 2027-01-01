@@ -12,13 +12,13 @@ public class AudioModulationTests
         var bus = new AudioBus(AudioBusId.Master);
         foreach (int slot in new[] { -1, 8, int.MaxValue })
         {
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => bus.SetModulator(slot, null));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => bus.SetModulator(slot, null));
             Assert.Equal(
                 "invalid audio parameter modulator slot: must be in 0..8",
-                AudioExceptionTests.Refused(AudioError.InvalidParameter, () => bus.GetModulator(slot)).Message
+                AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => bus.GetModulator(slot)).Message
             );
         }
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             bus.SetModulator(0, new AudioRandomModulator(1, 0))
         );
         Assert.Throws<InvalidOperationException>(() => bus.SetModulator(0, null));
@@ -103,15 +103,15 @@ public class AudioModulationTests
         var instance = new AudioEventInstance(42);
         foreach (int slot in new[] { -1, 8, int.MaxValue })
         {
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.GetEffectKind(slot));
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.GetEffectParameter(slot, AudioGainParam.GainDb));
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.SetEffectParameter(slot, AudioGainParam.GainDb, 0));
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.GetEffectBypass(slot));
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.SetEffectBypass(slot, false));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.GetEffectKind(slot));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.GetEffectParameter(slot, AudioGainParam.GainDb));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.SetEffectParameter(slot, AudioGainParam.GainDb, 0));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.GetEffectBypass(slot));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.SetEffectBypass(slot, false));
         }
         Assert.Throws<InvalidOperationException>(() => instance.GetEffectParameter(0, default));
         Assert.Throws<InvalidOperationException>(() => instance.SetEffectParameter(0, default, 0));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.SetEffectParameter(0, AudioGainParam.GainDb, float.NaN));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.SetEffectParameter(0, AudioGainParam.GainDb, float.NaN));
         Assert.Throws<InvalidOperationException>(() => instance.EffectCount);
         Assert.Throws<InvalidOperationException>(() => instance.GetEffectKind(0));
         Assert.Throws<InvalidOperationException>(() => instance.GetEffectParameter(0, AudioGainParam.GainDb));
@@ -142,7 +142,7 @@ public class AudioModulationTests
     {
         var instance = new AudioEventInstance(42);
         foreach (int slot in new[] { -1, 8, int.MaxValue })
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.GetModulator(slot));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.GetModulator(slot));
         Assert.Throws<InvalidOperationException>(() => instance.GetModulator(0));
         instance.Invalidate();
         Assert.Throws<ObjectDisposedException>(() => instance.GetModulator(0));
@@ -233,15 +233,15 @@ public class AudioModulationTests
             Assert.Equal(
                 "invalid audio parameter effect modulator: requires slot 0..8, finite amount and a parameter the effect "
                     + "has; latency-changing lookahead is not modulatable",
-                AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Native(slot, AudioGainParam.GainDb, 1)).Message
+                AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Native(slot, AudioGainParam.GainDb, 1)).Message
             );
         Assert.Throws<InvalidOperationException>(() => Native(0, default, 1));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Native(0, AudioLimiterParam.LookaheadMs, 1));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Native(0, AudioLimiterParam.LookaheadMs, 1));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             Native(0, AudioMultibandDynamicsParam.LookaheadMs, 1)
         );
         foreach (float amount in new[] { float.NaN, float.PositiveInfinity })
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Native(0, AudioGainParam.GainDb, amount));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Native(0, AudioGainParam.GainDb, amount));
         foreach (
             AudioModulationTarget target in new AudioModulationTarget[]
             {
@@ -254,7 +254,7 @@ public class AudioModulationTests
                 "invalid audio parameter modulator: volume, playback_rate and send replacement values or "
                     + "multipliers must be non-negative",
                 AudioExceptionTests
-                    .Refused(AudioError.InvalidParameter, () =>
+                    .Refused<AudioError.InvalidParameter>(() =>
                         new AudioRandomModulator(-1, 1) { Target = target }.ToNative()
                     )
                     .Message
@@ -302,14 +302,14 @@ public class AudioModulationTests
                 "invalid audio parameter modulator: invalid modulation bounds, frequency, phase or envelope "
                     + "duration/level",
                 AudioExceptionTests
-                    .Refused(AudioError.InvalidParameter, () => new AudioBus(AudioBusId.Master).SetModulator(0, value))
+                    .Refused<AudioError.InvalidParameter>(() => new AudioBus(AudioBusId.Master).SetModulator(0, value))
                     .Message
             );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             new AudioBus(AudioBusId.Master).SetModulator(0, new AudioLfoModulator((AudioLfoWaveform)4, 1))
         );
         foreach (int slot in new[] { -1, 8, int.MaxValue })
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => default(AudioVoice).GetModulator(slot));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => default(AudioVoice).GetModulator(slot));
         Assert.Throws<InvalidOperationException>(() => new AudioVoice(42).GetModulator(0));
     }
 
@@ -326,7 +326,7 @@ public class AudioModulationTests
             if (combination == AudioModulationCombination.Add)
                 Assert.Equal(-0.5f, signed.ToNative().Min);
             else
-                AudioExceptionTests.Refused(AudioError.InvalidParameter, () => signed.ToNative());
+                AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => signed.ToNative());
         }
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             new AudioRandomModulator(0, 1) { Combination = (AudioModulationCombination)3 }.ToNative()
@@ -375,12 +375,12 @@ public class AudioModulationTests
             Assert.Equal(
                 "invalid audio parameter transposition modulator: amount must be finite",
                 AudioExceptionTests
-                    .Refused(AudioError.InvalidParameter, () =>
+                    .Refused<AudioError.InvalidParameter>(() =>
                         new AudioRandomModulator(0, 1) { Target = new AudioModulationTarget.Transposition(amount) }.ToNative()
                     )
                     .Message
             );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioModulator.FromNative(
                 new FfiAudioModulator
                 {

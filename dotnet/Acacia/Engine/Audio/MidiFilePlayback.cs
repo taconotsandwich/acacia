@@ -80,75 +80,46 @@ public sealed unsafe class MidiFilePlayback : IDisposable
         }
     }
 
-    public MidiFileDispatchInfo? PeekDue()
+    private int Read(Span<byte> destination, out FfiMidiFileDispatchInfo info)
     {
-        lock (_handle.Gate)
-        {
-            FfiMidiFileDispatchInfo info;
-            int result = MidiNative.Count(
-                NativeMethods.acacia_audio_midi_file_playback_peek(_handle.Id, (IntPtr)(&info)),
-                "MIDI playback peek failed"
-            );
-            return result == 0 ? null : MidiFileDispatchInfo.FromNative(info);
-        }
-    }
-
-    private int Read(Span<byte> destination, out MidiFileDispatchInfo info)
-    {
-        FfiMidiFileDispatchInfo value = default;
-        int result;
+        fixed (FfiMidiFileDispatchInfo* value = &info)
         fixed (byte* data = destination)
-            result = MidiNative.Count(
+            return MidiNative.Count(
                 NativeMethods.acacia_audio_midi_file_playback_read(
                     _handle.Id,
                     (IntPtr)data,
                     destination.Length,
-                    (IntPtr)(&value)
+                    (IntPtr)value
                 ),
                 "MIDI playback read failed"
             );
-        info = MidiFileDispatchInfo.FromNative(value);
-        return result;
     }
 
-    /// <summary>Short buffers throw without consuming the event. Empty metadata
-    /// events return true with ByteCount zero.</summary>
-    public bool TryReadDue(Span<byte> destination, out MidiFileDispatchInfo info)
-    {
-        lock (_handle.Gate)
-        {
-            int result = Read(destination, out info);
-            if (result == 2)
-                throw new ArgumentException("MIDI destination is too short.", nameof(destination));
-            return result == 1;
-        }
-    }
-
+    /// <summary>Takes the next event that is due, or null when none is.</summary>
     public MidiFileDispatch? PopDue()
     {
         lock (_handle.Gate)
         {
-            var pending = PeekDue();
-            if (pending is null)
-                return null;
-            byte[] bytes = new byte[checked((int)pending.Value.Timed.Event.ByteCount)];
+            byte[] bytes = [];
             while (true)
             {
-                int result = Read(bytes, out var info);
+                // A short buffer leaves the event in place and names the size it needs.
+                int result = Read(bytes, out FfiMidiFileDispatchInfo info);
                 if (result == 0)
                     return null;
+                int count = checked((int)info.Timed.Event.ByteCount);
                 if (result == 2)
                 {
-                    bytes = new byte[checked((int)info.Timed.Event.ByteCount)];
+                    bytes = new byte[count];
                     continue;
                 }
-                if (bytes.Length != info.Timed.Event.ByteCount)
-                    Array.Resize(ref bytes, checked((int)info.Timed.Event.ByteCount));
+                if (bytes.Length != count)
+                    Array.Resize(ref bytes, count);
                 return new(
                     info.ScheduledSample,
                     info.ActualSample,
                     info.Iteration,
-                    new(info.Timed.Sample, info.Timed.Track, new(info.Timed.Event, bytes))
+                    new(info.Timed.Sample, info.Timed.Track, MidiFileEvent.FromNative(in info.Timed.Event, bytes))
                 );
             }
         }

@@ -99,7 +99,7 @@ fn nested_bus_inheritance_routes_audio_and_changes_only_between_starts() {
     h.events.release(root).unwrap();
     assert!(h.events.inherit_bus(root).is_err());
     assert!(h.events.set_inherit_bus(root, true).is_err());
-    assert!(h.events.inherit_bus(AudioEventId(u32::MAX)).is_err());
+    assert!(h.events.inherit_bus(AudioEventId::from_raw(u32::MAX)).is_err());
 }
 
 #[test]

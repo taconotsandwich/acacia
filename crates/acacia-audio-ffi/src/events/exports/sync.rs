@@ -43,7 +43,7 @@ pub extern "C" fn acacia_audio_sync_set_owner_budget(budget: u32) -> StatusCode 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_sync_set_event_owner(event: u32, owner: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        mutate(|events| events.set_audio_owner(AudioEventId(event), AudioOwnerId::from_raw(owner)))
+        mutate(|events| events.set_audio_owner(AudioEventId::from_raw(event), AudioOwnerId::from_raw(owner)))
     })
 }
 

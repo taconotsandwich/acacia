@@ -72,14 +72,14 @@ public class MidiSamplerTests
                 },
             }
         )
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 Audio.Audio.PlayMidi(bank, sampler: invalid)
             );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.PlayMidi(bank, sampler: options));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.PlayMidi(bank, sampler: options));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             Audio.Audio.PlayMidi(bank, options: new() { Looping = true })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             Audio.Audio.PlayMidi(bank, options: new() { StartTime = 1 })
         );
         Assert.Throws<ArgumentException>(() =>

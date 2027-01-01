@@ -41,11 +41,10 @@ public sealed class AudioInspectionTests
         Assert.Null(voice.GraphId);
         var effect = Assert.Single(voice.Effects);
         Assert.Equal(AudioEffectKind.Custom, effect.Kind);
-        Assert.Equal(AudioEffectTargetKind.Voice, effect.Handle.TargetKind);
+        Assert.IsType<AudioEffectTargetKind.Voice>(effect.Handle.TargetKind);
         Assert.Equal(voice.Id, effect.Handle.Voice!.Id);
         Assert.True(effect.Handle.RequireHandle().Generation > 0);
-        Assert.Equal(AudioEffectLoadState.Ready, effect.LoadState);
-        Assert.Null(effect.LoadError);
+        Assert.IsType<AudioEffectLoadState.Ready>(effect.LoadState);
         Assert.Equal(4, effect.Parameters.Count);
         Assert.Equal(new AudioEffectParameterValue.Float(1f), effect.Parameters[0].Value);
         Assert.Equal(new AudioEffectParameterValue.Integer(1), effect.Parameters[1].Value);
@@ -63,7 +62,7 @@ public sealed class AudioInspectionTests
         );
         Assert.Equal(AudioBusId.Master, master.Effects[2].Sidechain);
         Assert.Null(master.Effects[0].Sidechain);
-        Assert.Equal(AudioEffectTargetKind.Bus, master.Effects[0].Handle.TargetKind);
+        Assert.IsType<AudioEffectTargetKind.Bus>(master.Effects[0].Handle.TargetKind);
         Assert.Equal(64, master.Meter.Peak.Count);
         Assert.Null(master.Parent);
         var listener = Assert.Single(snapshot.Listeners);
@@ -110,7 +109,7 @@ public sealed class AudioInspectionTests
         Assert.True(voice.GraphId > 0);
         var input = Assert.Single(voice.GraphInputs!);
         Assert.Equal("value", input.Name);
-        Assert.Equal(AudioGraphSignal.Float, input.Signal);
+        Assert.Equal(new AudioGraphSignal.Float(), input.Signal);
         Assert.Equal(new AudioGraphPin(1, "out"), input.Source);
     }
 
@@ -120,9 +119,9 @@ public sealed class AudioInspectionTests
         Assert.Throws<InvalidOperationException>(AudioInspection.Capture);
         Assert.Equal(
             "invalid audio parameter inspection: invalid inspection JSON or snapshot exceeds 16 MiB",
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => AudioInspection.FromJson([])).Message
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => AudioInspection.FromJson([])).Message
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioInspection.FromJson(new byte[AudioInspection.MaxBytes + 1])
         );
         Assert.ThrowsAny<JsonException>(() => AudioInspection.FromJson("invalid"u8));

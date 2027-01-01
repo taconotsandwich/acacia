@@ -1,7 +1,8 @@
-#[cfg(test)]
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::AudioMemoryCategory;
+#[cfg(test)]
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioError, AudioMemory};
 #[cfg(test)]
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
@@ -106,7 +107,7 @@ fn snapshot_active_definition_survives_registration_replacement_and_owner_fades(
     snapshots
         .acquire(
             data.clone(),
-            AudioEventId(9),
+            AudioEventId::from_raw(9),
             0.into(),
             1_000,
             0.5,
@@ -125,7 +126,7 @@ fn snapshot_active_definition_survives_registration_replacement_and_owner_fades(
     assert!(snapshots.activate("Room", 0, 1_000, AudioFade::IMMEDIATE).is_err());
     assert_eq!(
         snapshots
-            .release("Room", AudioEventId(9), 0, 1_000, AudioFade::linear(0.1))
+            .release("Room", AudioEventId::from_raw(9), 0, 1_000, AudioFade::linear(0.1))
             .unwrap(),
         100
     );
@@ -155,7 +156,7 @@ fn snapshot_owner_growth_refusal_preserves_claims_and_activation_order() {
         snapshots
             .acquire(
                 data.clone(),
-                AudioEventId(id),
+                AudioEventId::from_raw(id),
                 0.into(),
                 1_000,
                 0.5,
@@ -167,7 +168,7 @@ fn snapshot_owner_growth_refusal_preserves_claims_and_activation_order() {
         snapshots.active[0]
             .owners
             .iter()
-            .map(|(id, _)| id.0)
+            .map(|(id, _)| id.raw())
             .collect::<Vec<_>>(),
         [1, 9]
     );
@@ -179,7 +180,7 @@ fn snapshot_owner_growth_refusal_preserves_claims_and_activation_order() {
             assert!(matches!(
                 snapshots.acquire(
                     data.clone(),
-                    AudioEventId(5),
+                    AudioEventId::from_raw(5),
                     0.into(),
                     1_000,
                     1.0,
@@ -200,7 +201,7 @@ fn snapshot_owner_growth_refusal_preserves_claims_and_activation_order() {
         snapshots
             .acquire(
                 data.clone(),
-                AudioEventId(1),
+                AudioEventId::from_raw(1),
                 0.into(),
                 1_000,
                 0.75,
@@ -215,7 +216,7 @@ fn snapshot_owner_growth_refusal_preserves_claims_and_activation_order() {
         snapshots
             .acquire(
                 data.clone(),
-                AudioEventId(5),
+                AudioEventId::from_raw(5),
                 0.into(),
                 1_000,
                 1.0,
@@ -231,13 +232,13 @@ fn snapshot_owner_growth_refusal_preserves_claims_and_activation_order() {
         snapshots.active[0]
             .owners
             .iter()
-            .map(|(id, _)| id.0)
+            .map(|(id, _)| id.raw())
             .collect::<Vec<_>>(),
         [1, 5, 9]
     );
     for id in [1, 5, 9] {
         snapshots
-            .release("Room", AudioEventId(id), 0, 1_000, AudioFade::IMMEDIATE)
+            .release("Room", AudioEventId::from_raw(id), 0, 1_000, AudioFade::IMMEDIATE)
             .unwrap();
     }
     snapshots.retire_finished(0);
@@ -257,7 +258,7 @@ fn snapshot_new_activation_rolls_back_prepared_storage_when_owner_admission_fail
         assert!(matches!(
             snapshots.acquire(
                 data.clone(),
-                AudioEventId(1),
+                AudioEventId::from_raw(1),
                 0.into(),
                 1_000,
                 0.5,
@@ -273,7 +274,14 @@ fn snapshot_new_activation_rolls_back_prepared_storage_when_owner_admission_fail
     assert!(snapshots.active.is_empty());
     memory.set_limit(None, u64::MAX).unwrap();
     snapshots
-        .acquire(data, AudioEventId(1), 0.into(), 1_000, 0.5, AudioFade::IMMEDIATE)
+        .acquire(
+            data,
+            AudioEventId::from_raw(1),
+            0.into(),
+            1_000,
+            0.5,
+            AudioFade::IMMEDIATE,
+        )
         .unwrap();
     assert_eq!(snapshots.active[0].weight(0), 0.5);
     drop(snapshots);
@@ -290,7 +298,7 @@ fn snapshot_event_definition_is_admitted_and_shared_until_its_last_owner_retires
         assert!(matches!(
             snapshots.acquire(
                 data.clone(),
-                AudioEventId(1),
+                AudioEventId::from_raw(1),
                 0.into(),
                 1_000,
                 0.5,
@@ -306,7 +314,7 @@ fn snapshot_event_definition_is_admitted_and_shared_until_its_last_owner_retires
         snapshots
             .acquire(
                 data.clone(),
-                AudioEventId(1),
+                AudioEventId::from_raw(1),
                 0.into(),
                 1_000,
                 0.5,
@@ -322,7 +330,7 @@ fn snapshot_event_definition_is_admitted_and_shared_until_its_last_owner_retires
         snapshots
             .acquire(
                 data.clone(),
-                AudioEventId(2),
+                AudioEventId::from_raw(2),
                 0.into(),
                 1_000,
                 1.0,
@@ -334,13 +342,13 @@ fn snapshot_event_definition_is_admitted_and_shared_until_its_last_owner_retires
     assert_eq!(Arc::strong_count(&data), 1, "engine keeps its own admitted metadata");
     drop(data);
     snapshots
-        .release("Event-only", AudioEventId(1), 0, 1_000, AudioFade::IMMEDIATE)
+        .release("Event-only", AudioEventId::from_raw(1), 0, 1_000, AudioFade::IMMEDIATE)
         .unwrap();
     snapshots.retire_finished(0);
     assert!(snapshots.is_active("Event-only", 0));
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     snapshots
-        .release("Event-only", AudioEventId(2), 0, 1_000, AudioFade::IMMEDIATE)
+        .release("Event-only", AudioEventId::from_raw(2), 0, 1_000, AudioFade::IMMEDIATE)
         .unwrap();
     snapshots.retire_finished(0);
     assert_eq!(memory.usage(None).reserved_bytes, 0);

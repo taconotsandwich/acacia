@@ -363,6 +363,24 @@ const _: () = {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioErrorNumbers {
+    pub requested: u64,
+    pub available: u64,
+    pub ratio: f64,
+    pub max_ratio: f32,
+    pub choice: u8,
+}
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioErrorNumbers>() == 32);
+    assert!(core::mem::offset_of!(FfiAudioErrorNumbers, requested) == 0);
+    assert!(core::mem::offset_of!(FfiAudioErrorNumbers, available) == 8);
+    assert!(core::mem::offset_of!(FfiAudioErrorNumbers, ratio) == 16);
+    assert!(core::mem::offset_of!(FfiAudioErrorNumbers, max_ratio) == 24);
+    assert!(core::mem::offset_of!(FfiAudioErrorNumbers, choice) == 28);
+};
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioBackendInfo {
     pub backend: u8,
     pub compiled: u8,

@@ -20,7 +20,7 @@ public class AudioPcmStreamTests
                 new AudioPcmStreamOptions { FadeIn = new AudioFade { Seconds = -1 } },
             }
         )
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.PlayPcmStream(options));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.PlayPcmStream(options));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             Audio.Audio.PlayPcmStream(new AudioPcmStreamOptions { FadeIn = new AudioFade { Shape = (FadeShape)9 } })
         );
@@ -32,7 +32,7 @@ public class AudioPcmStreamTests
         Assert.Throws<InvalidOperationException>(() => Audio.Audio.PlayPcmStream());
         var stream = new AudioPcmStream(999, 42, new AudioPcmStreamOptions());
         Assert.Equal(new AudioVoice(42), stream.Voice);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => stream.TryResizeBuffer(0));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => stream.TryResizeBuffer(0));
         Assert.Throws<InvalidOperationException>(() => stream.Status);
         Assert.Throws<InvalidOperationException>(() => stream.WriteInterleaved(new[] { 0.5f, -0.5f }));
         Assert.Throws<InvalidOperationException>(() => stream.Flush());

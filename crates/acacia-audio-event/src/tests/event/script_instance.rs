@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -371,7 +372,7 @@ fn rig_with_event() -> (ScriptEventRig, AssetRef<AudioEvent>) {
 
 /// The engine's id of the event `handle` names.
 fn engine_id(handle: AudioEventInstance) -> AudioEventId {
-    AudioEventId(handle.id)
+    AudioEventId::from_raw(handle.id)
 }
 
 fn is_released_error<T: std::fmt::Debug>(result: Result<T, AudioError>) -> bool {

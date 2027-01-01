@@ -7,11 +7,11 @@ use acacia_audio_core::AudioError;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AudioHdrReleaseMode {
-    /// The window falls 10 dB every `release_seconds`.
-    Linear,
     /// The window closes on its target with `release_seconds` as time constant.
     #[default]
     Exponential,
+    /// The window falls 10 dB every `release_seconds`.
+    Linear,
 }
 
 /// The loudest voices lower the rest of the bus so quiet detail stays audible.

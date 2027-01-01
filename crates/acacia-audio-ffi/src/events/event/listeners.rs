@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::RawId as _;
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
@@ -16,7 +17,7 @@ pub extern "C" fn acacia_audio_event_set_listeners(id: u32, present: u8, mask: u
             let selection = (present != 0)
                 .then(|| crate::device::listeners::selection(mask, blend))
                 .transpose()?;
-            events.set_listeners(AudioEventId(id), selection)
+            events.set_listeners(AudioEventId::from_raw(id), selection)
         })
     })
 }

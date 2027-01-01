@@ -6,13 +6,16 @@ public sealed partial class AudioEventInstance : IDisposable
 
     internal AudioEventInstance(uint id, AssetId eventAsset = default, bool ownsInstance = true)
     {
-        Id = id;
+        NativeId = id;
         EventAsset = eventAsset;
         OwnsInstance = ownsInstance;
     }
 
     internal bool OwnsInstance { get; }
-    internal uint Id { get; }
+    internal uint NativeId { get; }
+
+    /// <summary>The instance a concurrency decision names.</summary>
+    public AudioEventId Id => new(NativeId);
 
     /// <summary>The event asset this instance plays, or empty when the engine named it by a path.</summary>
     internal AssetId EventAsset { get; }
@@ -48,7 +51,7 @@ public sealed partial class AudioEventInstance : IDisposable
             ThrowIfReleased();
             uint child;
             AudioInterop.Check(
-                NativeMethods.acacia_audio_event_get_child(Id, (IntPtr)(&child)),
+                NativeMethods.acacia_audio_event_get_child(NativeId, (IntPtr)(&child)),
                 "Nested child read failed"
             );
             return child == 0 ? null : AudioEventDispatcher.GetOrRegisterBorrowed(child);
@@ -62,7 +65,7 @@ public sealed partial class AudioEventInstance : IDisposable
             ThrowIfReleased();
             uint parent;
             AudioInterop.Check(
-                NativeMethods.acacia_audio_event_get_parent(Id, (IntPtr)(&parent)),
+                NativeMethods.acacia_audio_event_get_parent(NativeId, (IntPtr)(&parent)),
                 "Nested parent read failed"
             );
             return parent == 0 ? null : AudioEventDispatcher.GetOrRegisterBorrowed(parent);
@@ -74,7 +77,7 @@ public sealed partial class AudioEventInstance : IDisposable
         get
         {
             ThrowIfReleased();
-            return AudioInterop.ReadText(Id, NativeMethods.acacia_audio_event_get_asset_reference);
+            return AudioInterop.ReadText(NativeId, NativeMethods.acacia_audio_event_get_asset_reference);
         }
     }
 
@@ -84,7 +87,7 @@ public sealed partial class AudioEventInstance : IDisposable
         get
         {
             ThrowIfReleased();
-            return AudioMixer.GetBus(AudioInterop.ReadText(Id, NativeMethods.acacia_audio_event_get_bus));
+            return AudioMixer.GetBus(AudioInterop.ReadText(NativeId, NativeMethods.acacia_audio_event_get_bus));
         }
     }
 
@@ -98,7 +101,7 @@ public sealed partial class AudioEventInstance : IDisposable
         {
             ThrowIfReleased();
             return AudioInterop.ReadBool(
-                NativeMethods.acacia_audio_event_get_inherit_bus(Id),
+                NativeMethods.acacia_audio_event_get_inherit_bus(NativeId),
                 "Bus inheritance read failed"
             );
         }
@@ -106,7 +109,7 @@ public sealed partial class AudioEventInstance : IDisposable
         {
             ThrowIfReleased();
             AudioInterop.Check(
-                NativeMethods.acacia_audio_event_set_inherit_bus(Id, value ? (byte)1 : (byte)0),
+                NativeMethods.acacia_audio_event_set_inherit_bus(NativeId, value ? (byte)1 : (byte)0),
                 "Bus inheritance change failed"
             );
         }
@@ -123,7 +126,7 @@ public sealed partial class AudioEventInstance : IDisposable
         {
             ThrowIfReleased();
             return AudioInterop.ReadBool(
-                NativeMethods.acacia_audio_event_get_inherit_parameters(Id),
+                NativeMethods.acacia_audio_event_get_inherit_parameters(NativeId),
                 "Parameter inheritance read failed"
             );
         }
@@ -131,7 +134,7 @@ public sealed partial class AudioEventInstance : IDisposable
         {
             ThrowIfReleased();
             AudioInterop.Check(
-                NativeMethods.acacia_audio_event_set_inherit_parameters(Id, value ? (byte)1 : (byte)0),
+                NativeMethods.acacia_audio_event_set_inherit_parameters(NativeId, value ? (byte)1 : (byte)0),
                 "Parameter inheritance change failed"
             );
         }
@@ -147,7 +150,7 @@ public sealed partial class AudioEventInstance : IDisposable
                 blend = 0;
             AudioInterop.Check(
                 NativeMethods.acacia_audio_event_get_listeners(
-                    Id,
+                    NativeId,
                     (IntPtr)(&present),
                     (IntPtr)(&mask),
                     (IntPtr)(&blend)
@@ -162,7 +165,7 @@ public sealed partial class AudioEventInstance : IDisposable
             ThrowIfReleased();
             AudioInterop.Check(
                 NativeMethods.acacia_audio_event_set_listeners(
-                    Id,
+                    NativeId,
                     value.HasValue ? (byte)1 : (byte)0,
                     value?.Mask ?? 0,
                     (byte)(value?.Blend ?? AudioListenerBlend.Nearest)
@@ -180,7 +183,7 @@ public sealed partial class AudioEventInstance : IDisposable
             byte mask = 0,
                 blend = 0;
             AudioInterop.Check(
-                NativeMethods.acacia_audio_event_get_effective_listeners(Id, (IntPtr)(&mask), (IntPtr)(&blend)),
+                NativeMethods.acacia_audio_event_get_effective_listeners(NativeId, (IntPtr)(&mask), (IntPtr)(&blend)),
                 "Effective event listener read failed"
             );
             return new(mask, (AudioListenerBlend)blend);
@@ -189,7 +192,7 @@ public sealed partial class AudioEventInstance : IDisposable
 
     public bool IsReleased =>
         _released
-        || AudioInterop.ReadBool(NativeMethods.acacia_audio_event_is_released(Id), "Audio event ownership read failed");
+        || AudioInterop.ReadBool(NativeMethods.acacia_audio_event_is_released(NativeId), "Audio event ownership read failed");
 
     public bool IsRuntimeOwned
     {
@@ -197,7 +200,7 @@ public sealed partial class AudioEventInstance : IDisposable
         {
             ThrowIfReleased();
             return AudioInterop.ReadBool(
-                NativeMethods.acacia_audio_event_is_runtime_owned(Id),
+                NativeMethods.acacia_audio_event_is_runtime_owned(NativeId),
                 "Audio event ownership read failed"
             );
         }
@@ -208,7 +211,7 @@ public sealed partial class AudioEventInstance : IDisposable
         get
         {
             ThrowIfReleased();
-            var state = (EventState)NativeMethods.acacia_audio_event_get_state(Id);
+            var state = (EventState)NativeMethods.acacia_audio_event_get_state(NativeId);
             if (!EnumGuards.IsDefined(state))
                 throw AudioException.Failure("Audio event state read failed");
             return state;
@@ -220,14 +223,14 @@ public sealed partial class AudioEventInstance : IDisposable
         get
         {
             ThrowIfReleased();
-            return RequireFinite(NativeMethods.acacia_audio_event_get_volume(Id));
+            return RequireFinite(NativeMethods.acacia_audio_event_get_volume(NativeId));
         }
         set
         {
             RequireVolume(value);
             ThrowIfReleased();
             AudioInterop.Check(
-                NativeMethods.acacia_audio_event_set_volume(Id, value),
+                NativeMethods.acacia_audio_event_set_volume(NativeId, value),
                 "Audio event volume change failed"
             );
         }
@@ -242,7 +245,7 @@ public sealed partial class AudioEventInstance : IDisposable
         get
         {
             ThrowIfReleased();
-            return RequireFinite(NativeMethods.acacia_audio_event_get_snapshot_intensity(Id));
+            return RequireFinite(NativeMethods.acacia_audio_event_get_snapshot_intensity(NativeId));
         }
         set => SetSnapshotIntensity(value, AudioFade.Immediate);
     }
@@ -261,7 +264,7 @@ public sealed partial class AudioEventInstance : IDisposable
         _ = AudioGuards.FadeMilliseconds(fade, nameof(fade));
         ThrowIfReleased();
         AudioInterop.Check(
-            NativeMethods.acacia_audio_event_set_snapshot_intensity(Id, intensity, fade.Seconds, (byte)fade.Shape),
+            NativeMethods.acacia_audio_event_set_snapshot_intensity(NativeId, intensity, fade.Seconds, (byte)fade.Shape),
             "Snapshot intensity change failed"
         );
     }
@@ -271,14 +274,14 @@ public sealed partial class AudioEventInstance : IDisposable
         get
         {
             ThrowIfReleased();
-            return RequireFinite(NativeMethods.acacia_audio_event_get_playback_rate(Id));
+            return RequireFinite(NativeMethods.acacia_audio_event_get_playback_rate(NativeId));
         }
         set
         {
             RequirePlaybackRate(value);
             ThrowIfReleased();
             AudioInterop.Check(
-                NativeMethods.acacia_audio_event_set_playback_rate(Id, value),
+                NativeMethods.acacia_audio_event_set_playback_rate(NativeId, value),
                 "Audio event playback rate change failed"
             );
         }
@@ -299,7 +302,7 @@ public sealed partial class AudioEventInstance : IDisposable
             byte quality = 0;
             AudioInterop.Check(
                 NativeMethods.acacia_audio_event_get_time_stretch(
-                    Id,
+                    NativeId,
                     (IntPtr)(&tempo),
                     (IntPtr)(&transpose),
                     (IntPtr)(&quality)
@@ -314,7 +317,7 @@ public sealed partial class AudioEventInstance : IDisposable
             ThrowIfReleased();
             AudioInterop.Check(
                 NativeMethods.acacia_audio_event_set_time_stretch(
-                    Id,
+                    NativeId,
                     value.Tempo,
                     value.TransposeSemitones,
                     (byte)value.Quality
@@ -331,7 +334,7 @@ public sealed partial class AudioEventInstance : IDisposable
         {
             AudioGuards.RequireParameter(value is >= 0.25f and <= 4f, "tempo", "must be finite and in 0.25..=4.0");
             ThrowIfReleased();
-            AudioInterop.Check(NativeMethods.acacia_audio_event_set_tempo(Id, value), "Tempo update failed");
+            AudioInterop.Check(NativeMethods.acacia_audio_event_set_tempo(NativeId, value), "Tempo update failed");
         }
     }
 
@@ -347,7 +350,7 @@ public sealed partial class AudioEventInstance : IDisposable
             );
             ThrowIfReleased();
             AudioInterop.Check(
-                NativeMethods.acacia_audio_event_set_transpose_semitones(Id, value),
+                NativeMethods.acacia_audio_event_set_transpose_semitones(NativeId, value),
                 "Transposition update failed"
             );
         }
@@ -359,7 +362,7 @@ public sealed partial class AudioEventInstance : IDisposable
         {
             ThrowIfReleased();
             return AudioInterop.ReadBool(
-                NativeMethods.acacia_audio_event_get_paused(Id),
+                NativeMethods.acacia_audio_event_get_paused(NativeId),
                 "Audio event pause state read failed"
             );
         }
@@ -376,7 +379,7 @@ public sealed partial class AudioEventInstance : IDisposable
             ThrowIfReleased();
             ulong owner;
             AudioInterop.Check(
-                NativeMethods.acacia_audio_event_get_concurrency_owner(Id, (IntPtr)(&owner)),
+                NativeMethods.acacia_audio_event_get_concurrency_owner(NativeId, (IntPtr)(&owner)),
                 "Concurrency owner read failed"
             );
             return AudioOwnerId.FromNative(owner);
@@ -385,7 +388,7 @@ public sealed partial class AudioEventInstance : IDisposable
         {
             ThrowIfReleased();
             AudioInterop.Check(
-                NativeMethods.acacia_audio_event_set_concurrency_owner(Id, value?.Value ?? 0),
+                NativeMethods.acacia_audio_event_set_concurrency_owner(NativeId, value?.Value ?? 0),
                 "Concurrency owner change failed"
             );
         }
@@ -396,7 +399,7 @@ public sealed partial class AudioEventInstance : IDisposable
         get
         {
             ThrowIfReleased();
-            double position = NativeMethods.acacia_audio_event_get_timeline_position(Id);
+            double position = NativeMethods.acacia_audio_event_get_timeline_position(NativeId);
             if (!double.IsFinite(position))
                 throw AudioException.Failure("Audio event timeline read failed");
             return position;
@@ -410,7 +413,7 @@ public sealed partial class AudioEventInstance : IDisposable
             );
             ThrowIfReleased();
             AudioInterop.Check(
-                NativeMethods.acacia_audio_event_set_timeline_position(Id, value),
+                NativeMethods.acacia_audio_event_set_timeline_position(NativeId, value),
                 "Audio event timeline change failed"
             );
         }
@@ -426,7 +429,7 @@ public sealed partial class AudioEventInstance : IDisposable
         {
             ThrowIfReleased();
             FfiAudioTransitionStatus status;
-            int result = NativeMethods.acacia_audio_event_get_transition_status(Id, (IntPtr)(&status));
+            int result = NativeMethods.acacia_audio_event_get_transition_status(NativeId, (IntPtr)(&status));
             if (result < 0)
                 throw AudioException.Failure("Audio event transition status read failed");
             return result == 0
@@ -446,7 +449,7 @@ public sealed partial class AudioEventInstance : IDisposable
         get
         {
             ThrowIfReleased();
-            string error = AudioInterop.ReadText(Id, NativeMethods.acacia_audio_event_get_error);
+            string error = AudioInterop.ReadText(NativeId, NativeMethods.acacia_audio_event_get_error);
             return error.Length == 0 ? null : error;
         }
     }
@@ -456,7 +459,7 @@ public sealed partial class AudioEventInstance : IDisposable
         AudioClock.Validate(quantization);
         ThrowIfReleased();
         AudioInterop.Check(
-            NativeMethods.acacia_audio_event_start(Id, quantization.WireKind, quantization.WireMultiple),
+            NativeMethods.acacia_audio_event_start(NativeId, quantization.WireKind, quantization.WireMultiple),
             "Audio event start failed"
         );
     }
@@ -473,7 +476,7 @@ public sealed partial class AudioEventInstance : IDisposable
         fixed (byte* data = bytes)
             AudioInterop.Check(
                 NativeMethods.acacia_audio_event_trigger_transition(
-                    Id,
+                    NativeId,
                     (IntPtr)data,
                     bytes.Length,
                     latePolicy is { } value ? (byte)value : byte.MaxValue
@@ -488,7 +491,7 @@ public sealed partial class AudioEventInstance : IDisposable
         AudioGuards.RequireFade(fade, nameof(fade));
         ThrowIfReleased();
         AudioInterop.Check(
-            NativeMethods.acacia_audio_event_stop(Id, AudioVoice.SecondsToMilliseconds(fade.Seconds), (byte)fade.Shape),
+            NativeMethods.acacia_audio_event_stop(NativeId, AudioVoice.SecondsToMilliseconds(fade.Seconds), (byte)fade.Shape),
             "Audio event stop failed"
         );
     }
@@ -500,7 +503,7 @@ public sealed partial class AudioEventInstance : IDisposable
     public bool CancelTransition()
     {
         ThrowIfReleased();
-        int result = NativeMethods.acacia_audio_event_cancel_transition(Id);
+        int result = NativeMethods.acacia_audio_event_cancel_transition(NativeId);
         if (result < 0)
             throw AudioException.Failure("Audio event transition cancellation failed");
         return result != 0;
@@ -509,19 +512,19 @@ public sealed partial class AudioEventInstance : IDisposable
     public void KeyOff()
     {
         ThrowIfReleased();
-        AudioInterop.Check(NativeMethods.acacia_audio_event_key_off(Id), "Audio event key-off failed");
+        AudioInterop.Check(NativeMethods.acacia_audio_event_key_off(NativeId), "Audio event key-off failed");
     }
 
     public void Pause()
     {
         ThrowIfReleased();
-        AudioInterop.Check(NativeMethods.acacia_audio_event_pause(Id), "Audio event pause failed");
+        AudioInterop.Check(NativeMethods.acacia_audio_event_pause(NativeId), "Audio event pause failed");
     }
 
     public void Resume()
     {
         ThrowIfReleased();
-        AudioInterop.Check(NativeMethods.acacia_audio_event_resume(Id), "Audio event resume failed");
+        AudioInterop.Check(NativeMethods.acacia_audio_event_resume(NativeId), "Audio event resume failed");
     }
 
     /// <summary>Read the desired installation handle, or null for an empty slot.</summary>
@@ -531,7 +534,7 @@ public sealed partial class AudioEventInstance : IDisposable
         ThrowIfReleased();
         FfiAudioModulatorHandle value;
         AudioInterop.Check(
-            NativeMethods.acacia_audio_event_get_modulator(Id, (uint)slot, (IntPtr)(&value)),
+            NativeMethods.acacia_audio_event_get_modulator(NativeId, (uint)slot, (IntPtr)(&value)),
             "Event modulator read failed"
         );
         return AudioModulation.FromNative(value);
@@ -547,7 +550,7 @@ public sealed partial class AudioEventInstance : IDisposable
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(trigger, nameof(trigger));
         fixed (byte* data = bytes)
             AudioInterop.Check(
-                NativeMethods.acacia_audio_music_post_trigger(Id, (IntPtr)data, bytes.Length),
+                NativeMethods.acacia_audio_music_post_trigger(NativeId, (IntPtr)data, bytes.Length),
                 "Audio music trigger failed"
             );
     }
@@ -559,7 +562,7 @@ public sealed partial class AudioEventInstance : IDisposable
     public unsafe AudioMusicTriggerStatus GetMusicTriggerStatus(string trigger)
     {
         ThrowIfReleased();
-        uint id = Id;
+        uint id = NativeId;
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(trigger, nameof(trigger));
         FfiAudioMusicTriggerStatus value;
         fixed (byte* data = bytes)
@@ -594,7 +597,7 @@ public sealed partial class AudioEventInstance : IDisposable
         ThrowIfReleased();
         return RequireFinite(
             NativeMethods.acacia_audio_event_get_send(
-                Id,
+                NativeId,
                 bus.Id.Value,
                 tap == AudioSendTap.PreFader ? (byte)1 : (byte)0
             )
@@ -608,7 +611,7 @@ public sealed partial class AudioEventInstance : IDisposable
         ThrowIfReleased();
         fixed (byte* data = bytes)
             AudioInterop.Check(
-                NativeMethods.acacia_audio_event_set_parameter(Id, (IntPtr)data, bytes.Length, value),
+                NativeMethods.acacia_audio_event_set_parameter(NativeId, (IntPtr)data, bytes.Length, value),
                 "Audio event parameter change failed"
             );
     }
@@ -618,7 +621,7 @@ public sealed partial class AudioEventInstance : IDisposable
         byte[] bytes = parameter.Utf8();
         ThrowIfReleased();
         fixed (byte* data = bytes)
-            return RequireFinite(NativeMethods.acacia_audio_event_get_parameter(Id, (IntPtr)data, bytes.Length));
+            return RequireFinite(NativeMethods.acacia_audio_event_get_parameter(NativeId, (IntPtr)data, bytes.Length));
     }
 
     public unsafe void SetParameterLabel(AudioParameter parameter, string label)
@@ -632,7 +635,7 @@ public sealed partial class AudioEventInstance : IDisposable
         fixed (byte* labelData = labels)
             AudioInterop.Check(
                 NativeMethods.acacia_audio_event_set_parameter_label(
-                    Id,
+                    NativeId,
                     (IntPtr)nameData,
                     names.Length,
                     (IntPtr)labelData,
@@ -649,7 +652,7 @@ public sealed partial class AudioEventInstance : IDisposable
         FfiAudioPlacement ffi = placement.ToFfi();
         TransformFrameCache.CommitPendingWrites();
         AudioInterop.Check(
-            NativeMethods.acacia_audio_event_set_placement(Id, (IntPtr)(&ffi)),
+            NativeMethods.acacia_audio_event_set_placement(NativeId, (IntPtr)(&ffi)),
             "Audio event placement change failed"
         );
     }
@@ -660,7 +663,7 @@ public sealed partial class AudioEventInstance : IDisposable
         RuntimeReferenceGuards.RequireAssetId(clip.Id, nameof(clip));
         ThrowIfReleased();
         AudioInterop.Check(
-            NativeMethods.acacia_audio_event_set_programmer_clip(Id, clip.Handle),
+            NativeMethods.acacia_audio_event_set_programmer_clip(NativeId, clip.Handle),
             "Audio programmer clip assignment failed"
         );
     }
@@ -670,7 +673,7 @@ public sealed partial class AudioEventInstance : IDisposable
         if (_released)
             return;
         if (OwnsInstance && !IsReleased)
-            AudioInterop.Check(NativeMethods.acacia_audio_event_release(Id), "Audio event release failed");
+            AudioInterop.Check(NativeMethods.acacia_audio_event_release(NativeId), "Audio event release failed");
         Invalidate();
         AudioEventDispatcher.Unregister(this);
     }
@@ -718,7 +721,7 @@ public sealed partial class AudioEventInstance : IDisposable
         get
         {
             ThrowIfReleased();
-            int count = NativeMethods.acacia_audio_event_get_effect_count(Id);
+            int count = NativeMethods.acacia_audio_event_get_effect_count(NativeId);
             if (count < 0)
                 throw AudioException.Failure("Event effect count read failed");
             return count;
@@ -729,7 +732,7 @@ public sealed partial class AudioEventInstance : IDisposable
     {
         ValidateEffectSlot(slot);
         ThrowIfReleased();
-        int kind = NativeMethods.acacia_audio_event_get_effect_kind(Id, (uint)slot);
+        int kind = NativeMethods.acacia_audio_event_get_effect_kind(NativeId, (uint)slot);
         if (kind < 0 || kind > byte.MaxValue || !EnumGuards.IsDefined((AudioEffectKind)kind))
             throw AudioException.Failure("Event effect type read failed");
         return (AudioEffectKind)kind;
@@ -742,7 +745,7 @@ public sealed partial class AudioEventInstance : IDisposable
     public AudioEffectParameterId[] GetEffectParameters(int slot)
     {
         AudioEffectKind kind = GetEffectKind(slot);
-        int count = NativeMethods.acacia_audio_event_get_effect_param_count(Id, (uint)slot);
+        int count = NativeMethods.acacia_audio_event_get_effect_param_count(NativeId, (uint)slot);
         if (count < 0)
             throw AudioException.Failure("Event effect parameter count read failed");
         return AudioEffectParameterId.All(kind, count);
@@ -764,7 +767,7 @@ public sealed partial class AudioEventInstance : IDisposable
     }
 
     private string ReadEffectParameterName(int slot, AudioEffectParameterId parameter) =>
-        AudioInterop.ReadText(Id, (id, buffer, capacity) =>
+        AudioInterop.ReadText(NativeId, (id, buffer, capacity) =>
             NativeMethods.acacia_audio_event_get_effect_param_name(
                 id,
                 (uint)slot,
@@ -792,13 +795,13 @@ public sealed partial class AudioEventInstance : IDisposable
         {
             case 0:
                 return new AudioEffectParameterValue.Float(
-                    RequireFinite(NativeMethods.acacia_audio_event_get_effect_param(Id, (uint)slot, parameter.RequireCode()))
+                    RequireFinite(NativeMethods.acacia_audio_event_get_effect_param(NativeId, (uint)slot, parameter.RequireCode()))
                 );
             case 1:
                 int integer;
                 AudioInterop.Check(
                     NativeMethods.acacia_audio_event_get_effect_param_int(
-                        Id,
+                        NativeId,
                         (uint)slot,
                         parameter.RequireCode(),
                         (IntPtr)(&integer)
@@ -810,7 +813,7 @@ public sealed partial class AudioEventInstance : IDisposable
                 byte boolean;
                 AudioInterop.Check(
                     NativeMethods.acacia_audio_event_get_effect_param_bool(
-                        Id,
+                        NativeId,
                         (uint)slot,
                         parameter.RequireCode(),
                         (IntPtr)(&boolean)
@@ -844,11 +847,11 @@ public sealed partial class AudioEventInstance : IDisposable
         switch (value)
         {
             case AudioEffectParameterValue.Float floating:
-                status = NativeMethods.acacia_audio_event_set_effect_param(Id, (uint)slot, parameter.RequireCode(), floating.Value);
+                status = NativeMethods.acacia_audio_event_set_effect_param(NativeId, (uint)slot, parameter.RequireCode(), floating.Value);
                 break;
             case AudioEffectParameterValue.Integer integer:
                 status = NativeMethods.acacia_audio_event_set_effect_param_int(
-                    Id,
+                    NativeId,
                     (uint)slot,
                     parameter.RequireCode(),
                     integer.Value
@@ -856,7 +859,7 @@ public sealed partial class AudioEventInstance : IDisposable
                 break;
             case AudioEffectParameterValue.Boolean boolean:
                 status = NativeMethods.acacia_audio_event_set_effect_param_bool(
-                    Id,
+                    NativeId,
                     (uint)slot,
                     parameter.RequireCode(),
                     boolean.Value ? (byte)1 : (byte)0
@@ -865,7 +868,7 @@ public sealed partial class AudioEventInstance : IDisposable
             case AudioEffectParameterValue.Data data:
                 fixed (byte* bytes = data.Value.Span)
                     status = NativeMethods.acacia_audio_event_set_effect_param_data(
-                        Id,
+                        NativeId,
                         (uint)slot,
                         parameter.RequireCode(),
                         (IntPtr)bytes,
@@ -884,7 +887,7 @@ public sealed partial class AudioEventInstance : IDisposable
         ThrowIfReleased();
         FfiAudioEffectParameterInfo info;
         AudioInterop.Check(
-            NativeMethods.acacia_audio_event_get_effect_param_info(Id, (uint)slot, parameter.RequireCode(), (IntPtr)(&info)),
+            NativeMethods.acacia_audio_event_get_effect_param_info(NativeId, (uint)slot, parameter.RequireCode(), (IntPtr)(&info)),
             "Event effect parameter description read failed"
         );
         return info;
@@ -894,7 +897,7 @@ public sealed partial class AudioEventInstance : IDisposable
     {
         byte readDefault = defaultValue ? (byte)1 : (byte)0;
         int length = NativeMethods.acacia_audio_event_get_effect_param_data(
-            Id,
+            NativeId,
             (uint)slot,
             parameter.RequireCode(),
             readDefault,
@@ -908,7 +911,7 @@ public sealed partial class AudioEventInstance : IDisposable
         {
             if (
                 NativeMethods.acacia_audio_event_get_effect_param_data(
-                    Id,
+                    NativeId,
                     (uint)slot,
                     parameter.RequireCode(),
                     readDefault,
@@ -926,7 +929,7 @@ public sealed partial class AudioEventInstance : IDisposable
         ValidateEffectSlot(slot);
         ThrowIfReleased();
         return AudioInterop.ReadBool(
-            NativeMethods.acacia_audio_event_get_effect_bypass(Id, (uint)slot),
+            NativeMethods.acacia_audio_event_get_effect_bypass(NativeId, (uint)slot),
             "Event effect bypass read failed"
         );
     }
@@ -936,7 +939,7 @@ public sealed partial class AudioEventInstance : IDisposable
         ValidateEffectSlot(slot);
         ThrowIfReleased();
         AudioInterop.Check(
-            NativeMethods.acacia_audio_event_set_effect_bypass(Id, (uint)slot, bypass ? (byte)1 : (byte)0),
+            NativeMethods.acacia_audio_event_set_effect_bypass(NativeId, (uint)slot, bypass ? (byte)1 : (byte)0),
             "Event effect bypass change failed"
         );
     }

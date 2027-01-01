@@ -52,8 +52,9 @@ pub use validation::{validate_clip, validate_render_format};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct AudioVoiceId(u32);
 
+/// A playing audio event, which only the audio events give out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-pub struct AudioEventId(pub u32);
+pub struct AudioEventId(u32);
 
 /// A bus of the project's mixer. The mixer finds one by its name; the default
 /// buses are the constants.
@@ -125,6 +126,18 @@ impl fmt::Display for AudioVcaId {
 impl fmt::Display for AudioOwnerId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "AudioOwnerId({})", self.0)
+    }
+}
+
+impl engine::RawId for AudioEventId {
+    type Raw = u32;
+
+    fn from_raw(raw: u32) -> Self {
+        Self(raw)
+    }
+
+    fn raw(self) -> u32 {
+        self.0
     }
 }
 

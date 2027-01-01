@@ -18,17 +18,17 @@ public sealed class AudioTimeStretchTests
             }
         )
         {
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.TimeStretch = options);
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.TimeStretch = options);
             var play = new AudioEventPlayOptions { TimeStretch = options };
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.PlayEvent(null!, play));
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.PlayEvent(null!, play));
         }
         var quality = new AudioTimeStretchOptions(1, 0, (AudioTimeStretchQuality)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.TimeStretch = quality);
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             Audio.Audio.PlayEvent(null!, new AudioEventPlayOptions { TimeStretch = quality })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.Tempo = float.NaN);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.TransposeSemitones = 25);
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.Tempo = float.NaN);
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => instance.TransposeSemitones = 25);
         new AudioEventPlayOptions { TimeStretch = new(0.75f, 7, AudioTimeStretchQuality.HighQuality) }.Validate();
     }
 
@@ -46,8 +46,8 @@ public sealed class AudioTimeStretchTests
             }
         )
         {
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => source2D.TimeStretch = options);
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => source3D.TimeStretch = options);
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => source2D.TimeStretch = options);
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => source3D.TimeStretch = options);
         }
         var quality = new AudioTimeStretchOptions(1, 0, (AudioTimeStretchQuality)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => source2D.TimeStretch = quality);
@@ -81,11 +81,11 @@ public sealed class AudioTimeStretchTests
         foreach (float tempo in new[] { 0, 0.24f, 4.01f, float.NaN, float.PositiveInfinity })
         {
             var options = new AudioPlayOptions { TimeStretch = new(tempo, 0, AudioTimeStretchQuality.Balanced) };
-            AudioException refused = AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioException refused = AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 FfiAudioPlayOptions.From(options)
             );
             Assert.Equal("invalid audio parameter tempo: must be finite and in 0.25..=4.0", refused.Message);
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             {
                 var voice = default(AudioVoice);
                 voice.Tempo = tempo;
@@ -94,14 +94,14 @@ public sealed class AudioTimeStretchTests
         foreach (float transpose in new[] { -24.1f, 24.1f, float.NaN, float.NegativeInfinity })
         {
             var options = new AudioPlayOptions { TimeStretch = new(1, transpose, AudioTimeStretchQuality.Balanced) };
-            AudioException refused = AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioException refused = AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 FfiAudioPlayOptions.From(options)
             );
             Assert.Equal(
                 "invalid audio parameter transposition: must be finite and in -24..=24 semitones",
                 refused.Message
             );
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             {
                 var voice = default(AudioVoice);
                 voice.TransposeSemitones = transpose;

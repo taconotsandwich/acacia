@@ -346,17 +346,13 @@ public readonly record struct AudioBus
     {
         get
         {
-            int state = NativeMethods.acacia_audio_bus_get_preset_load_state(Id.Value);
-            if (state < 0 || state > (int)AudioEffectLoadState.Failed)
-                throw AudioException.Failure("Audio bus preset state read failed");
-            return (AudioEffectLoadState)state;
+            uint bus = Id.Value;
+            return AudioEffectLoadState.FromNative(
+                    NativeMethods.acacia_audio_bus_get_preset_load_state(bus),
+                    () => AudioInterop.ReadText(bus, NativeMethods.acacia_audio_bus_get_preset_error)
+                ) ?? throw AudioException.Failure("Audio bus preset state read failed");
         }
     }
-
-    internal string PresetLoadError =>
-        AudioInterop.ReadText(Id.Value, (bus, buffer, capacity) =>
-            NativeMethods.acacia_audio_bus_get_preset_error(bus, buffer, capacity)
-        );
 
     public float GetSendLevel(AudioBus target, AudioSendTap tap = AudioSendTap.PostFader)
     {

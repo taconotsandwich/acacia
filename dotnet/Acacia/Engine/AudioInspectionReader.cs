@@ -21,7 +21,6 @@ internal static class AudioInspectionReader
             new JsonStringEnumConverter<AudioRenderState>(JsonNamingPolicy.SnakeCaseLower, false),
             new JsonStringEnumConverter<AudioListenerBlend>(JsonNamingPolicy.SnakeCaseLower, false),
             new JsonStringEnumConverter<AudioEffectKind>(JsonNamingPolicy.SnakeCaseLower, false),
-            new JsonStringEnumConverter<AudioEffectLoadState>(JsonNamingPolicy.SnakeCaseLower, false),
             new JsonStringEnumConverter<EventState>(JsonNamingPolicy.SnakeCaseLower, false),
             new JsonStringEnumConverter<AudioInputPermission>(JsonNamingPolicy.SnakeCaseLower, false),
             new JsonStringEnumConverter<AudioInputProcessingState>(JsonNamingPolicy.SnakeCaseLower, false),
@@ -137,15 +136,9 @@ internal static class AudioInspectionReader
     private static AudioGraphInterfacePin GraphInput(JsonElement value)
     {
         var signal = value.GetProperty("signal");
-        AudioGraphSignal kind = Text(signal, "type") switch
-        {
-            "float" => AudioGraphSignal.Float,
-            "integer" => AudioGraphSignal.Integer,
-            "boolean" => AudioGraphSignal.Boolean,
-            "trigger" => AudioGraphSignal.Trigger,
-            "audio" => AudioGraphSignal.Audio(signal.GetProperty("channels").GetUInt16()),
-            _ => throw new JsonException("Unknown graph signal."),
-        };
+        AudioGraphSignal kind =
+            AudioGraphSignal.Parse(Text(signal, "type"), () => signal.GetProperty("channels").GetUInt16())
+            ?? throw new JsonException("Unknown graph signal.");
         return new(Text(value, "name"), kind, Read<AudioGraphPin>(value.GetProperty("source")));
     }
 
@@ -190,13 +183,21 @@ internal static class AudioInspectionReader
         );
         var key = value.GetProperty("sidechain");
         var state = value.GetProperty("load_state");
-        string? error = state.ValueKind == JsonValueKind.Object ? Text(state, "Failed") : null;
+        AudioEffectLoadState load =
+            state.ValueKind == JsonValueKind.Object
+                ? new AudioEffectLoadState.Failed(Text(state, "Failed"))
+                : state.GetString() switch
+                {
+                    "Ready" => new AudioEffectLoadState.Ready(),
+                    "NeedsImpulse" => new AudioEffectLoadState.NeedsImpulse(),
+                    "Loading" => new AudioEffectLoadState.Loading(),
+                    _ => throw new JsonException("Unknown effect load state."),
+                };
         return new(
             effect,
             Read<AudioEffectKind>(value.GetProperty("kind")),
             Bool(value, "bypass"),
-            error is not null ? AudioEffectLoadState.Failed : Read<AudioEffectLoadState>(state),
-            error,
+            load,
             value.GetProperty("latency_frames").GetUInt64(),
             Read<AudioCpuCost>(value.GetProperty("cost")),
             List(value, "parameters", EffectParameter),

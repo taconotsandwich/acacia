@@ -1,6 +1,7 @@
 use super::*;
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::Quantization;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_device::notices::{AudioProgrammerRequest, PendingNotice};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_event_model::EventCommand;
@@ -148,7 +149,7 @@ fn interleaved_ids_do_not_skip_new_nested_events_during_update() {
     start(&mut h, root);
     h.tick();
     let child = h.events.child(root).unwrap().unwrap();
-    assert!(root.0 < foreign.0 && foreign.0 < child.0);
+    assert!(root.raw() < foreign.raw() && foreign.raw() < child.raw());
     assert!(h.events.drain_notices().any(|notice| matches!(notice,
         PendingNotice::ProgrammerRequest(AudioProgrammerRequest { event, .. }) if event == child)));
     assert_eq!(other.state(foreign), EventState::Created);

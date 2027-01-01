@@ -45,10 +45,10 @@ public class AudioConcurrencyTests
         var payload = EncodeConcurrencyPayload(1, 1, 0, 0, 0, 1, "對話");
         var decision = AudioConcurrencyDecision.DecodeEngineEvent(in evt, payload);
         Assert.Equal(
-            new AudioConcurrencyPlayback(AudioConcurrencyPlaybackKind.Voice, uint.MaxValue),
+            new AudioConcurrencyPlayback.Voice(new AudioVoiceId(uint.MaxValue)),
             decision.Playback
         );
-        Assert.Equal(new AudioConcurrencyPlayback(AudioConcurrencyPlaybackKind.Event, 42), decision.Replacement);
+        Assert.Equal(new AudioConcurrencyPlayback.Event(new AudioEventId(42)), decision.Replacement);
         Assert.Equal(new AudioOwnerId(ulong.MaxValue), decision.Owner);
         Assert.Equal(ulong.MaxValue - 1, decision.DspSample);
         Assert.Equal("對話", decision.Name);
@@ -158,12 +158,12 @@ public class AudioConcurrencyTests
             Assert.Equal(
                 $"invalid audio event: {message}",
                 AudioExceptionTests
-                    .Refused(AudioError.InvalidEvent, () =>
+                    .Refused<AudioError.InvalidEvent>(() =>
                         new AudioPlayScope(new AudioPlayOptions { Concurrency = options })
                     )
                     .Message
             );
-            AudioExceptionTests.Refused(AudioError.InvalidEvent, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidEvent>(() =>
                 Audio.Audio.PlayPcmStream(new AudioPcmStreamOptions { Concurrency = options })
             );
         }
@@ -232,10 +232,10 @@ public class AudioConcurrencyTests
             Assert.Equal(
                 $"invalid audio event: {message}",
                 AudioExceptionTests
-                    .Refused(AudioError.InvalidEvent, () => Audio.Audio.ConfigureConcurrency("dialogue", value))
+                    .Refused<AudioError.InvalidEvent>(() => Audio.Audio.ConfigureConcurrency("dialogue", value))
                     .Message
             );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             Audio.Audio.ConfigureConcurrency(
                 "dialogue",
                 new AudioConcurrencySettings { StealFade = new AudioFade { Seconds = -1 } }
@@ -249,8 +249,8 @@ public class AudioConcurrencyTests
             }
         )
             Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.ConfigureConcurrency("dialogue", value));
-        AudioExceptionTests.Refused(AudioError.InvalidEvent, () => Audio.Audio.ConfigureConcurrency(" ", new()));
-        AudioExceptionTests.Refused(AudioError.InvalidEvent, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidEvent>(() => Audio.Audio.ConfigureConcurrency(" ", new()));
+        AudioExceptionTests.Refused<AudioError.InvalidEvent>(() =>
             Audio.Audio.ConfigureConcurrency(new string('界', 86), new())
         );
     }

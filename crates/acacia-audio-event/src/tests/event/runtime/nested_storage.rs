@@ -1,6 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioMemoryCategory;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
@@ -56,7 +57,7 @@ fn referenced_storage_refusal_precedes_child_creation_and_inheritance_reuses_sto
         .events
         .start_referenced(&source, child, &reference, &Default::default(), None)
         .unwrap();
-    assert_eq!(child.0, next);
+    assert_eq!(child.raw(), next);
     assert_eq!(h.events.instance(child).unwrap().asset_reference(), reference);
     assert_eq!(h.events.instance(child).unwrap().bus(), source.bus());
     assert_eq!(h.events.parameter(child, "gain"), Some(0.75));

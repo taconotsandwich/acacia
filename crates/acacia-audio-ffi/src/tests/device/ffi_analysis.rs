@@ -139,7 +139,7 @@ fn a_spectrum_crosses_with_its_header_and_every_bin() {
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_audio_mixer_is_spectrum_running(0), 0);
         assert_eq!(
-            acacia_audio_mixer_start_spectrum(0, 256, 1, 64, 0.0, -1.0),
+            acacia_audio_mixer_start_spectrum(0, 256, 0, 64, 0.0, -1.0),
             StatusCode::Ok
         );
         assert_eq!(acacia_audio_mixer_is_spectrum_running(0), 1);
@@ -198,7 +198,7 @@ fn selected_spectrum_bins_and_phases_cross_the_abi_together() {
     let (mut world, receiver) = mixer_world();
     enter_world(&mut world, |scope| {
         assert_eq!(
-            acacia_audio_mixer_start_spectrum(0, 256, 0, 256, 1125.0, 1875.0),
+            acacia_audio_mixer_start_spectrum(0, 256, 1, 256, 1125.0, 1875.0),
             StatusCode::Ok
         );
         let mut analyzer = take_analyzer(&receiver, 0).unwrap();
@@ -232,7 +232,7 @@ fn selected_spectrum_bins_and_phases_cross_the_abi_together() {
         assert_eq!(magnitudes[5..], [-9.0; 2]);
         assert_eq!(phases[5..], [-9.0; 2]);
         assert_eq!(
-            acacia_audio_mixer_start_spectrum(0, 256, 0, 256, 1501.0, 1502.0),
+            acacia_audio_mixer_start_spectrum(0, 256, 1, 256, 1501.0, 1502.0),
             StatusCode::InvalidArgument
         );
         assert!(receiver.is_empty(), "bad replacement leaves the original tap installed");
@@ -253,8 +253,8 @@ fn selected_spectrum_bins_and_phases_cross_the_abi_together() {
 fn each_window_code_names_the_window_the_start_documents() {
     use acacia_audio_analysis::AudioSpectrumWindow;
     let windows = [
-        AudioSpectrumWindow::Rectangular,
         AudioSpectrumWindow::Hann,
+        AudioSpectrumWindow::Rectangular,
         AudioSpectrumWindow::Hamming,
         AudioSpectrumWindow::Blackman,
         AudioSpectrumWindow::Triangle,

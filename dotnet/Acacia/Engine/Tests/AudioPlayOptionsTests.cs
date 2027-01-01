@@ -71,22 +71,22 @@ public sealed class AudioPlayOptionsTests
         Assert.Equal(0u, scope.MarkerCount);
         Assert.Equal(IntPtr.Zero, scope.MarkerPositions);
         foreach (float invalid in new[] { float.NaN, float.PositiveInfinity, -1f })
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 new AudioPlayScope(new AudioPlayOptions { MarkerPositions = [invalid] })
             );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioPlayScope(new AudioPlayOptions { MarkerPositions = new float[4097] })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioPlayScope(new AudioPlayOptions { LoopRegion = new(4, 4) })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioPlayScope(new AudioPlayOptions { LoopRegion = new(4, 3) })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             Audio.Audio.PlayOscillator(options: new AudioPlayOptions { LoopRegion = new(4, 8) })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioPlayScope(
                 new AudioPlayOptions
                 {

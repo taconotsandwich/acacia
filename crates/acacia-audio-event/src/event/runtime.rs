@@ -3,6 +3,7 @@ use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::BeatTracker;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::engine::Validate;
 use acacia_audio_core::{AudioClip, AudioError};
 use acacia_audio_device::AudioConcurrencyPlayback;
@@ -78,7 +79,7 @@ impl AudioEvents {
         let notices = Notices::new(&audio.memory())?;
         let pending_markers = acacia_audio_core::memory::buffer::DspBuffer::filled(
             2 * acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES,
-            AudioEventId(0),
+            AudioEventId::from_raw(0),
             &audio.memory(),
         )?;
         Ok(Self {
@@ -129,7 +130,7 @@ impl AudioEvents {
         let instance = EventInstance::new(Arc::clone(&definition), effects, &self.memory)?;
         let globals = super::globals::PreparedGlobals::new(&self.globals, &definition, &self.memory)?;
         let id = self.concurrency.lock().event_id()?;
-        self.next_id = id.0 + 1;
+        self.next_id = id.raw() + 1;
         globals.install(&mut self.globals);
         self.retired_definitions.commit_growth(retirement);
         self.instances.commit_growth(storage);

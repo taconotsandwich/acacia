@@ -160,7 +160,7 @@ fn figures_set_by_hand_read_as_set() {
     }];
     snapshot.events = Some(AudioEventsInspection {
         instances: vec![AudioEventInspection {
-            id: AudioEventId(9),
+            id: AudioEventId::from_raw(9),
             name: "Footstep".to_owned(),
             asset_reference: None,
             parent: None,

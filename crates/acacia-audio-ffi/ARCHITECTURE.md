@@ -75,8 +75,8 @@ or `invalid`, which set the last error and return the status.
    queue, a missing voice slot or the memory budget is `PoolFull`;
    other audio errors are `InvalidArgument`; a missing world is
    `InternalError`. `acacia_audio_last_error` answers the byte `code`
-   gives an `AudioError` variant (its value in C# `AudioError`, never
-   renumbered) while that error's message is in the buffer, else 255.
+   gives an `AudioError` variant (never renumbered) while its message is
+   in the buffer, else 255; `_numbers` and `_text` read what it carries.
 2. Playback checks caller pointers and slices before it takes the audio
    state lock, and processor creation releases the registry lock before
    any foreign callback runs.

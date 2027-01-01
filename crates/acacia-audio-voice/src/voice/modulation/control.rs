@@ -177,7 +177,7 @@ impl ModulatorHandleInternal for AudioModulation {
     }
 
     fn event(self) -> Option<AudioEventId> {
-        (self.owner == AudioModulatorOwner::Event).then_some(AudioEventId(self.owner_id))
+        (self.owner == AudioModulatorOwner::Event).then_some(AudioEventId::from_raw(self.owner_id))
     }
 
     fn resolve(self, value: Option<ModulatorSlot>) -> Result<AudioModulator, AudioError> {

@@ -11,6 +11,7 @@ use crate::events::event::acacia_audio_event_release;
 use crate::events::event::acacia_audio_event_set_effect_param_bool;
 use crate::events::event::acacia_audio_event_set_effect_param_data;
 use crate::events::event::acacia_audio_event_set_effect_param_int;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_device::AudioState;
 use acacia_audio_event::AudioEvents;
 use acacia_audio_event_model::AudioEventDefinition;
@@ -57,7 +58,7 @@ fn typed_event_ffi_copies_data_and_preserves_destinations_on_rejection() {
     let audio = AudioState::new(sender, &AudioMixerSettings::default());
     let (_, _counts) = registered(&audio);
     let mut events = AudioEvents::new(&audio, 8, 1).unwrap();
-    let id = events.create(Arc::new(event())).unwrap().0;
+    let id = events.create(Arc::new(event())).unwrap().raw();
     let mut world = acacia_ecs::World::new();
     world.insert_resource(events);
     enter_world(&mut world, |_| typed_event_ffi(id)).expect("no world is bound");

@@ -48,14 +48,7 @@ public sealed record AudioGraphLayout(
     private static AudioGraphSignal Signal(object value)
     {
         var signal = (IReadOnlyDictionary<string, object>)value;
-        return (string)signal["type"] switch
-        {
-            "float" => AudioGraphSignal.Float,
-            "integer" => AudioGraphSignal.Integer,
-            "boolean" => AudioGraphSignal.Boolean,
-            "trigger" => AudioGraphSignal.Trigger,
-            "audio" => AudioGraphSignal.Audio(checked((ushort)(long)signal["channels"])),
-            _ => throw new InvalidOperationException("Native graph layout contains an unknown signal type."),
-        };
+        return AudioGraphSignal.Parse((string)signal["type"], () => checked((ushort)(long)signal["channels"]))
+            ?? throw new InvalidOperationException("Native graph layout contains an unknown signal type.");
     }
 }

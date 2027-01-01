@@ -7,8 +7,8 @@ public class AudioSourceGraphCompositionTests
 {
     private static AudioSourceGraphDefinition Gain() =>
         new AudioSourceGraphDefinition()
-            .Node(1, AudioSourceGraphNode.Input("audio", AudioGraphSignal.Audio(1)))
-            .Node(2, AudioSourceGraphNode.Input("gain", AudioGraphSignal.Float, new AudioGraphValue(1f)))
+            .Node(1, AudioSourceGraphNode.Input("audio", new AudioGraphSignal.Audio(1)))
+            .Node(2, AudioSourceGraphNode.Input("gain", new AudioGraphSignal.Float(), new AudioGraphValue.Float(1f)))
             .Node(3, AudioSourceGraphNode.Gain(1))
             .Connect(new(1, "out"), new(3, "audio"))
             .Connect(new(2, "out"), new(3, "gain"))
@@ -25,7 +25,7 @@ public class AudioSourceGraphCompositionTests
             "first",
             child,
             new Dictionary<string, AudioGraphPin> { ["audio"] = new(1, "audio") },
-            new Dictionary<string, AudioGraphValue> { ["gain"] = new(0.5f) }
+            new Dictionary<string, AudioGraphValue> { ["gain"] = new AudioGraphValue.Float(0.5f) }
         );
         Assert.Equal("first.gain", first.Inputs["gain"]);
         var second = parent.Compose(
@@ -52,21 +52,21 @@ public class AudioSourceGraphCompositionTests
             .Node(1, AudioSourceGraphNode.Oscillator())
             .Output("audio", new(1, "audio"));
         byte[] original = parent.ToRuntimeBytes();
-        AudioExceptionTests.Refused(AudioError.InvalidGraph, () => parent.Compose("bad", Gain()));
+        AudioExceptionTests.Refused<AudioError.InvalidGraph>(() => parent.Compose("bad", Gain()));
         Assert.Equal(original, parent.ToRuntimeBytes());
         var child = Gain();
         original = child.ToRuntimeBytes();
-        var copy = child.WithPreset(new Dictionary<string, AudioGraphValue> { ["gain"] = new(0.25f) });
+        var copy = child.WithPreset(new Dictionary<string, AudioGraphValue> { ["gain"] = new AudioGraphValue.Float(0.25f) });
         Assert.NotEqual(original, copy.ToRuntimeBytes());
         Assert.Equal(original, child.ToRuntimeBytes());
-        AudioExceptionTests.Refused(AudioError.InvalidGraph, () =>
-            child.WithPreset(new Dictionary<string, AudioGraphValue> { ["gain"] = new(true) })
+        AudioExceptionTests.Refused<AudioError.InvalidGraph>(() =>
+            child.WithPreset(new Dictionary<string, AudioGraphValue> { ["gain"] = new AudioGraphValue.Boolean(true) })
         );
         Assert.Throws<InvalidOperationException>(() =>
-            child.WithPreset(new Dictionary<string, AudioGraphValue> { ["gain"] = new(float.NaN) })
+            child.WithPreset(new Dictionary<string, AudioGraphValue> { ["gain"] = new AudioGraphValue.Float(float.NaN) })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidGraph, () =>
-            child.WithPreset(new Dictionary<string, AudioGraphValue> { ["missing"] = new(1f) })
+        AudioExceptionTests.Refused<AudioError.InvalidGraph>(() =>
+            child.WithPreset(new Dictionary<string, AudioGraphValue> { ["missing"] = new AudioGraphValue.Float(1f) })
         );
     }
 }

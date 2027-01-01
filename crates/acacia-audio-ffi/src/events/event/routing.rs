@@ -8,7 +8,7 @@ pub extern "C" fn acacia_audio_event_get_send(event: u32, target: u32, pre_fader
     acacia_ffi_abi::guard(|| {
         super::read(|events| {
             events.send_level(
-                AudioEventId(event),
+                AudioEventId::from_raw(event),
                 AudioBusId::from_raw(target),
                 crate::device::routing::tap(pre_fader)?,
             )

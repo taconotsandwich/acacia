@@ -75,19 +75,19 @@ public class AudioInputTests
     [Fact]
     public void Start_BadOptions_ThrowBeforeNativeCall()
     {
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioInput.Open(new AudioInputOptions { Channels = 65 }, null!)
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioInput.Open(new AudioInputOptions { SourceChannel = 64 }, null!)
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioInput.Open(new AudioInputOptions { SampleRate = 0 }, null!)
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioInput.Open(new AudioInputOptions { LatencyMs = 0 }, null!)
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioInput.Open(new AudioInputOptions { Device = "" }, null!)
         );
         Assert.Throws<ArgumentException>(() => AudioInput.Open(new AudioInputOptions { Device = "   " }, null!));
@@ -114,13 +114,13 @@ public class AudioInputTests
     [Fact]
     public void Monitor_BadOptions_ThrowBeforeNativeCall()
     {
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioInputSession(1).Monitor(new AudioInputMonitorOptions { Volume = -1f })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioInputSession(1).Monitor(new AudioInputMonitorOptions { Volume = float.NaN })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioInputSession(1).Monitor(new AudioInputMonitorOptions { LatencyMs = 0 })
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -134,17 +134,17 @@ public class AudioInputTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             new AudioInputSession(1).StopMonitor(new AudioFade { Shape = (FadeShape)9 })
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioInputSession(1).StopMonitor(new AudioFade { Seconds = -1f })
         );
         foreach (float value in new[] { float.NaN, float.PositiveInfinity, 0f, 10_001f })
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 new AudioInputSession(1).Monitor(
                     new AudioInputMonitorOptions { Drift = new AudioInputDriftOptions { MaxCorrectionPpm = value } }
                 )
             );
         foreach (float value in new[] { float.NaN, float.PositiveInfinity, 0f, 61f })
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 new AudioInputSession(1).Monitor(
                     new AudioInputMonitorOptions { Drift = new AudioInputDriftOptions { ResponseSeconds = value } }
                 )

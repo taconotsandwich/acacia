@@ -6,6 +6,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::RawId as _;
 use acacia_audio_device::AudioBankAsset;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventTransition;
@@ -305,7 +306,7 @@ fn a_trigger_nothing_answers_is_refused() {
     let error = h.events.post_trigger(id, "hit").unwrap_err().to_string();
     assert!(error.contains("not playing"), "{error}");
     h.tick();
-    let unknown = AudioEventId(h.events.next_id + 1);
+    let unknown = AudioEventId::from_raw(h.events.next_id + 1);
     assert!(h.events.post_trigger(unknown, "hit").is_err());
     assert!(h.events.trigger_status(unknown, "hit").is_err());
 }
@@ -586,7 +587,7 @@ fn a_live_edit_posts_a_trigger() {
     let edit = |trigger: &str| -> AudioLiveEdit {
         serde_json::from_value(serde_json::json!({
             "operation": "music",
-            "edit": { "operation": "post_trigger", "event": id.0, "trigger": trigger },
+            "edit": { "operation": "post_trigger", "event": id.raw(), "trigger": trigger },
         }))
         .unwrap()
     };

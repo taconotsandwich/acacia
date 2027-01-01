@@ -5,7 +5,8 @@ use super::*;
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_inherit_bus(id: u32) -> u8 {
     acacia_ffi_abi::guard(|| {
-        read(|events| events.inherit_bus(AudioEventId(id)).map(u8::from)).unwrap_or(super::super::FFI_ERROR_BOOL)
+        read(|events| events.inherit_bus(AudioEventId::from_raw(id)).map(u8::from))
+            .unwrap_or(super::super::FFI_ERROR_BOOL)
     })
 }
 
@@ -18,7 +19,7 @@ pub extern "C" fn acacia_audio_event_set_inherit_bus(id: u32, enabled: u8) -> St
         if enabled > 1 {
             return value::invalid("bus inheritance must be zero or one");
         }
-        mutate(|events| events.set_inherit_bus(AudioEventId(id), enabled != 0))
+        mutate(|events| events.set_inherit_bus(AudioEventId::from_raw(id), enabled != 0))
     })
 }
 
@@ -44,7 +45,8 @@ pub unsafe extern "C" fn acacia_audio_event_get_bus(id: u32, out: *mut u8, capac
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_inherit_parameters(id: u32) -> u8 {
     acacia_ffi_abi::guard(|| {
-        read(|events| events.inherit_parameters(AudioEventId(id)).map(u8::from)).unwrap_or(super::super::FFI_ERROR_BOOL)
+        read(|events| events.inherit_parameters(AudioEventId::from_raw(id)).map(u8::from))
+            .unwrap_or(super::super::FFI_ERROR_BOOL)
     })
 }
 
@@ -56,7 +58,7 @@ pub extern "C" fn acacia_audio_event_set_inherit_parameters(id: u32, enabled: u8
         if enabled > 1 {
             return value::invalid("parameter inheritance must be zero or one");
         }
-        mutate(|events| events.set_inherit_parameters(AudioEventId(id), enabled != 0))
+        mutate(|events| events.set_inherit_parameters(AudioEventId::from_raw(id), enabled != 0))
     })
 }
 
@@ -67,7 +69,7 @@ pub extern "C" fn acacia_audio_event_get_child(id: u32, out: Out<'_, u32>) -> St
     acacia_ffi_abi::guard(|| {
         value::write(
             out,
-            read(|events| Ok(events.child(AudioEventId(id))?.map_or(0, |child| child.0))),
+            read(|events| Ok(events.child(AudioEventId::from_raw(id))?.map_or(0, |child| child.raw()))),
         )
     })
 }
@@ -79,7 +81,7 @@ pub extern "C" fn acacia_audio_event_get_parent(id: u32, out: Out<'_, u32>) -> S
     acacia_ffi_abi::guard(|| {
         value::write(
             out,
-            read(|events| Ok(instance(events, id)?.parent().map_or(0, |parent| parent.0))),
+            read(|events| Ok(instance(events, id)?.parent().map_or(0, |parent| parent.raw()))),
         )
     })
 }

@@ -19,11 +19,11 @@ public class AudioChannelLayoutTests
         Assert.True(AudioSpeakerLayout.ForChannels(6).IsDiscrete);
         Assert.Null(AudioSpeakerLayout.ForChannels(6).WaveMask);
         Assert.Null(new AudioSpeakerLayout([AudioSpeaker.FrontRight, AudioSpeaker.FrontLeft]).WaveMask);
-        AudioException duplicate = AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioException duplicate = AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             _ = new AudioSpeakerLayout([AudioSpeaker.FrontLeft, AudioSpeaker.FrontLeft])
         );
         Assert.Equal("invalid audio parameter channel layout: speaker layout contains a duplicate", duplicate.Message);
-        AudioException empty = AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioException empty = AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             _ = new AudioSpeakerLayout([])
         );
         Assert.Equal(
@@ -31,12 +31,12 @@ public class AudioChannelLayoutTests
             empty.Message
         );
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioSpeakerLayout([(AudioSpeaker)255]));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => AudioSpeakerLayout.FromWaveMask(0x60f, 8));
-        AudioException discrete = AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => AudioSpeakerLayout.FromWaveMask(0x60f, 8));
+        AudioException discrete = AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioSpeakerLayout.Discrete(65)
         );
         Assert.Equal("invalid audio parameter channel layout: channel count must be in 1..=64", discrete.Message);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => AudioSpeakerLayout.FromWaveMask(0x3, 0));
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => AudioSpeakerLayout.FromWaveMask(0x3, 0));
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public class AudioChannelLayoutTests
         float[] output = new float[4];
         matrix.Process([1, 2, 3, 4], output);
         Assert.Equal(new float[] { -2, 2, -4, 6 }, output);
-        AudioException frames = AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioException frames = AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             matrix.Process(new float[3], output)
         );
         Assert.Equal(
@@ -87,15 +87,15 @@ public class AudioChannelLayoutTests
         );
         Assert.Throws<ArgumentException>(() => matrix.Process(output, output));
         Assert.Equal(new float[] { -2, 2, -4, 6 }, output);
-        AudioException gain = AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioException gain = AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             matrix.SetGain(0, 0, float.NaN)
         );
         Assert.Equal(
             "invalid audio parameter channel layout: matrix channel index must be in range and gain must be finite",
             gain.Message
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => matrix.SetGain(2, 0, 1));
-        AudioException connections = AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => matrix.SetGain(2, 0, 1));
+        AudioException connections = AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             _ = new AudioChannelMixMatrix(2, 2, new float[3])
         );
         Assert.Equal(

@@ -65,13 +65,13 @@ public class AudioAnalysisTests
                 },
             }
         )
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 AudioMixer.StartOnset(AudioBusId.Master, invalid)
             );
         Assert.Equal(
             "invalid audio parameter window_size: must be a power of two in 128..=16384",
             AudioExceptionTests
-                .Refused(AudioError.InvalidParameter, () =>
+                .Refused<AudioError.InvalidParameter>(() =>
                     AudioMixer.StartOnset(AudioBusId.Master, options with { WindowSize = 1000 })
                 )
                 .Message
@@ -128,7 +128,7 @@ public class AudioAnalysisTests
                 "invalid audio parameter envelope: attack/release must be finite in 0..=60000 ms, hop size in "
                     + "1..=65536, and sample rate positive",
                 AudioExceptionTests
-                    .Refused(AudioError.InvalidParameter, () => AudioMixer.StartEnvelope(AudioBusId.Master, invalid))
+                    .Refused<AudioError.InvalidParameter>(() => AudioMixer.StartEnvelope(AudioBusId.Master, invalid))
                     .Message
             );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -197,7 +197,7 @@ public class AudioAnalysisTests
                 },
             }
         )
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 AudioMixer.StartConstantQ(AudioBusId.Master, invalid)
             );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -259,16 +259,16 @@ public class AudioAnalysisTests
     public void StartSpectrum_BadOptions_ThrowBeforeNativeCall()
     {
         foreach (int windowSize in new[] { 0, -2048, 64, 1000, 32_768 })
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { WindowSize = windowSize })
             );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+        AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { HopSize = -1 })
         );
         Assert.Equal(
             "invalid audio parameter hop_size: must be at most the window size",
             AudioExceptionTests
-                .Refused(AudioError.InvalidParameter, () =>
+                .Refused<AudioError.InvalidParameter>(() =>
                     AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { HopSize = 2049 })
                 )
                 .Message
@@ -277,14 +277,14 @@ public class AudioAnalysisTests
             AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { Window = (AudioSpectrumWindow)6 })
         );
         foreach (float minHz in new[] { -1f, float.NaN, float.PositiveInfinity })
-            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { MinHz = minHz })
             );
         foreach (float maxHz in new[] { 99f, float.NaN, float.PositiveInfinity })
             Assert.Equal(
                 "invalid audio parameter frequency_range: must be finite and within 0..=Nyquist, with min <= max",
                 AudioExceptionTests
-                    .Refused(AudioError.InvalidParameter, () =>
+                    .Refused<AudioError.InvalidParameter>(() =>
                         AudioMixer.StartSpectrum(
                             AudioBusId.Master,
                             new AudioSpectrumOptions { MinHz = 100f, MaxHz = maxHz }

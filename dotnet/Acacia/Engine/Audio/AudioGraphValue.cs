@@ -1,42 +1,28 @@
 namespace Acacia.Engine.Audio;
 
-public readonly record struct AudioGraphValue
+/// <summary>A typed value of a source graph input, constant or sample-and-hold.</summary>
+public abstract record AudioGraphValue
 {
-    public AudioGraphSignalKind Kind { get; }
-    public float Float { get; }
-    public int Integer { get; }
-    public bool Boolean { get; }
+    private AudioGraphValue() { }
 
-    public AudioGraphValue(float value)
-    {
-        Kind = AudioGraphSignalKind.Float;
-        Float = value;
-    }
+    public static implicit operator AudioGraphValue(float value) => new Float(value);
 
-    public AudioGraphValue(int value)
-    {
-        Kind = AudioGraphSignalKind.Integer;
-        Integer = value;
-    }
+    public static implicit operator AudioGraphValue(int value) => new Integer(value);
 
-    public AudioGraphValue(bool value)
-    {
-        Kind = AudioGraphSignalKind.Boolean;
-        Boolean = value;
-    }
+    public static implicit operator AudioGraphValue(bool value) => new Boolean(value);
+
+    public sealed record Float(float Value) : AudioGraphValue;
+
+    public sealed record Integer(int Value) : AudioGraphValue;
+
+    public sealed record Boolean(bool Value) : AudioGraphValue;
 
     internal Dictionary<string, object> ToValue() =>
-        AudioSourceGraphNode.Table(
-            ("type", Kind.ToString().ToLowerInvariant()),
-            (
-                "value",
-                Kind switch
-                {
-                    AudioGraphSignalKind.Float => (object)Float,
-                    AudioGraphSignalKind.Integer => Integer,
-                    AudioGraphSignalKind.Boolean => Boolean,
-                    _ => throw new InvalidOperationException("Invalid graph value type."),
-                }
-            )
-        );
+        this switch
+        {
+            Float v => AudioSourceGraphNode.Table(("type", "float"), ("value", v.Value)),
+            Integer v => AudioSourceGraphNode.Table(("type", "integer"), ("value", v.Value)),
+            Boolean v => AudioSourceGraphNode.Table(("type", "boolean"), ("value", v.Value)),
+            _ => throw new InvalidOperationException("Unknown graph value."),
+        };
 }
