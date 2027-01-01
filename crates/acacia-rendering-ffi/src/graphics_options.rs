@@ -6,13 +6,16 @@
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_gpu::GpuDevice;
 use acacia_render::{
-    CameraRenderers, Graphics, GraphicsDeviceLimits, MsaaSampleCount, RenderTargetSettings, ScreenSize, engine,
+    CameraRenderers, Graphics, GraphicsDeviceLimits, GraphicsError, MsaaSampleCount, RenderConfigError,
+    RenderTargetSettings, ScreenSize, engine,
 };
 use acacia_scripting_core::checked_write::{read_resource_with, write_resource};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world, write_world_status};
+use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::types::FfiGraphicsDeviceLimits;
 use acacia_scripting_core::{StatusCode, report};
+
+use crate::rendering_error::{keep, rendering_call, status_of};
 
 const GRAPHICS_OVERLAY: &str = "graphics";
 const MISSING_GRAPHICS: &str = "graphics options resource is unavailable";
@@ -41,12 +44,12 @@ pub extern "C" fn acacia_graphics_get_render_scale(out: Out<'_, f32>) -> StatusC
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_graphics_set_render_scale(render_scale: f32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         let render_scale = (render_scale != 0.0).then_some(render_scale);
         write_resource(
             GRAPHICS_OVERLAY,
             MISSING_GRAPHICS,
-            |graphics| engine::check_set_render_scale(graphics, render_scale),
+            |graphics| engine::check_set_render_scale(graphics, render_scale).inspect_err(keep),
             engine::apply_set_render_scale,
         )
     })
@@ -69,7 +72,7 @@ pub extern "C" fn acacia_graphics_get_msaa_sample_count(out: Out<'_, u32>) -> St
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_graphics_set_msaa_sample_count(msaa_sample_count: u32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         let msaa_sample_count = match msaa_sample_count {
             0 => None,
             1 => Some(MsaaSampleCount::One),
@@ -187,11 +190,11 @@ pub extern "C" fn acacia_graphics_get_brightness(out: Out<'_, f32>) -> StatusCod
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_graphics_set_brightness(brightness: f32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         write_resource(
             GRAPHICS_OVERLAY,
             MISSING_GRAPHICS,
-            |graphics| engine::check_set_brightness(graphics, brightness),
+            |graphics| engine::check_set_brightness(graphics, brightness).inspect_err(keep),
             engine::apply_set_brightness,
         )
     })
@@ -202,7 +205,7 @@ pub extern "C" fn acacia_graphics_set_brightness(brightness: f32) -> StatusCode 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_graphics_set_quality_level(level: i32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         let level = match level {
             -1 => None,
             level => match usize::try_from(level) {
@@ -213,17 +216,17 @@ pub extern "C" fn acacia_graphics_set_quality_level(level: i32) -> StatusCode {
                 }
             },
         };
-        let set = write_world_status(|world| {
-            let Some(mut renderers) = world.get_resource_mut::<CameraRenderers>() else {
-                set_last_error("the camera renderers are not assembled, so they have no quality levels");
-                return Err(StatusCode::NotReady);
-            };
-            renderers.set_quality_level(level).map_err(|error| {
-                set_last_error(&error.to_string());
-                StatusCode::InvalidArgument
+        status_of(write_world(|world| {
+            let mut renderers = world
+                .get_resource_mut::<CameraRenderers>()
+                .ok_or(GraphicsError::RenderersNotAssembled)?;
+            renderers.set_quality_level(level).map_err(|error| match error {
+                RenderConfigError::UnknownQualityLevel { level, count } => {
+                    GraphicsError::UnknownQualityLevel { level, count }
+                }
+                _ => GraphicsError::RenderersNotAssembled,
             })
-        });
-        set.map_or_else(|status| status, |()| StatusCode::Ok)
+        }))
     })
 }
 

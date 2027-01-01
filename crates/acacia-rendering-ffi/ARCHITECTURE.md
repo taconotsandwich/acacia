@@ -32,8 +32,7 @@ Package: `acacia-rendering`. Zone: runtime.
   `acacia_screen_size_get` over `ScreenSize`, `acacia_graphics_snapshot`,
   the active backend and adapter as JSON, `acacia_graphics_get_device_limits`
   (`FfiGraphicsDeviceLimits`) over `GpuDevice::limits()`,
-  `acacia_graphics_get_active_msaa_sample_count` over `RenderTargetSettings`,
-  and `acacia_graphics_get_*`/`_set_*` for render scale, MSAA sample count,
+  `acacia_graphics_get_active_msaa_sample_count` over `RenderTargetSettings`, and `acacia_graphics_get_*`/`_set_*` for render scale, MSAA sample count,
   brightness and quality level (-1 for automatic selection) over `acacia-render`'s
   `Graphics` and `CameraRenderers`. With `post`, which the post package turns on,
   `acacia_anti_aliasing_get_mode`/`_set_mode` over `acacia-post`'s `AntiAliasing`
@@ -50,8 +49,8 @@ Package: `acacia-rendering`. Zone: runtime.
   requested assets.
 - Answers loaded-asset queries for `Texture` handles.
 - Shares code with sibling `-ffi` crates: `RemovedGpuResources`, the
-  `readback_error` of every readback and capture export, and the generic particle system exports the 2D and 3D particle `-ffi` crates
-  instantiate.
+  `readback_error` of every readback and capture export, the `rendering_error` of the 3D renderer exports,
+  and the generic particle system exports the 2D and 3D particle `-ffi` crates instantiate.
 
 ## Layout
 
@@ -63,7 +62,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `text_renderer` | `FfiTextRenderer` and `acacia_text_renderer_*` reads and writes of an existing component, with deferred script overlay |
 | `screen_capture`, `render_zones`, `graphics`, `graphics_options`, `color_vision` | Captures, zone query handles, adapter snapshot, `Graphics` options, quality level and `ScreenSize`, the color vision filter |
 | `render_pipeline` | `acacia_renderer_*` feature and schema accessors, `acacia_render_pipeline_apply_config`, active-frame scope, culling and C ABI (`frame.rs`), lifecycle event callbacks (`events.rs`), scoped `RenderGraph` / `RasterPassBuilder` / `ComputePassBuilder` / feature registration (`render_graph.rs`) |
-| `gpu_resources`, `readback_error` | `GpuResourcesMask` and `RemovedGpuResources`; `readback_call`, which keeps a call's `ReadbackError` for `acacia_readback_last_error` |
+| `gpu_resources`, `readback_error`, `rendering_error` | `GpuResourcesMask` and `RemovedGpuResources`; `readback_call`, which keeps a call's `ReadbackError` for `acacia_readback_last_error`; `rendering_call`, which keeps the number of any other rendering error for `acacia_rendering_last_error` |
 | `particle_system`, `particle_system_testkit` | Shared particle exports; their shared test suite |
 | `registration`, `loaded_asset` | `register` and the `Texture` loaded-asset query |
 
@@ -95,7 +94,8 @@ Package: `acacia-rendering`. Zone: runtime.
 6. Runtime and render texture creation, from a size or an image, checks
    sides against the world's `GpuDevice` limits, or `GraphicsLimits`
    defaults without one, through the `acacia-gpu` registries, and a refused
-   size is `InvalidArgument` with the registry's reason as the last error.
+   size is `InvalidArgument` with the registry's reason as the last error. One slot holds the number of every
+   rendering error: each export runs in `rendering_call`, which clears it, and C# reads it as the error of the type it called.
 7. `acacia_runtime_texture_destroy` and `acacia_screen_capture_release`
    destroy immediately when a world is bound, while
    `acacia_runtime_render_texture_destroy` defers bound destroys onto

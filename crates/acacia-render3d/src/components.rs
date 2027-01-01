@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Resource, ShadowCastingMode, Vector2};
+use acacia_core::{Asset, AssetId, AssetRef, Resource, ShadowCastingMode, Vector2};
 use acacia_ecs::{Component, ComponentClone};
 use acacia_gpu::{BufferStore, GpuDevice};
 use acacia_loader::Handle;
@@ -13,9 +13,34 @@ use crate::gpu_mesh::GpuMesh;
 use crate::mesh_ref::{MeshRef, MeshRefParts};
 use crate::runtime_mesh::{RuntimeMeshHandle, RuntimeMeshRegistry};
 
-/// Identifies a material. Wraps `AssetId` (UUID v4) for stable serialization.
+/// The asset type of a 3D material a renderer draws with, whatever its
+/// shading model: `AssetRef<Material>` names a lit, PBR, stylized, unlit or
+/// project shader material. It has no values; the renderer reads the material
+/// that the reference names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Material {}
+
+impl Resource for Material {}
+
+impl Asset for Material {
+    const TYPE_NAME: &'static str = "Material";
+}
+
+/// Identifies a material in the renderer's stores. Wraps `AssetId` (UUID v4) for stable serialization.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct MaterialId(pub AssetId);
+
+impl From<AssetRef<Material>> for MaterialId {
+    fn from(material: AssetRef<Material>) -> Self {
+        Self(material.id())
+    }
+}
+
+impl From<MaterialId> for AssetRef<Material> {
+    fn from(material: MaterialId) -> Self {
+        Self::new(material.0)
+    }
+}
 
 /// A material reference is an asset reference on the wire and in the schema; the
 /// newtype only distinguishes it in Rust.
@@ -206,17 +231,17 @@ impl Default for MeshRenderer {
 }
 
 impl MeshRenderer {
-    pub const fn material(&self) -> MaterialId {
-        self.material
+    pub fn material(&self) -> AssetRef<Material> {
+        self.material.into()
     }
 
-    pub fn set_material(&mut self, material: MaterialId) {
-        self.material = material;
+    pub fn set_material(&mut self, material: AssetRef<Material>) {
+        self.material = material.into();
     }
 
     #[must_use]
-    pub const fn with_material(mut self, material: MaterialId) -> Self {
-        self.material = material;
+    pub fn with_material(mut self, material: AssetRef<Material>) -> Self {
+        self.material = material.into();
         self
     }
 
@@ -317,18 +342,26 @@ impl Default for BillboardRenderer {
     }
 }
 
+/// Why a value of a [`BillboardRenderer`] was refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum BillboardRendererError {
+    #[error("a billboard's size must be finite and not negative")]
+    InvalidSize,
+}
+
 impl BillboardRenderer {
-    pub const fn material(&self) -> MaterialId {
-        self.material
+    pub fn material(&self) -> AssetRef<Material> {
+        self.material.into()
     }
 
-    pub fn set_material(&mut self, material: MaterialId) {
-        self.material = material;
+    pub fn set_material(&mut self, material: AssetRef<Material>) {
+        self.material = material.into();
     }
 
     #[must_use]
-    pub const fn with_material(mut self, material: MaterialId) -> Self {
-        self.material = material;
+    pub fn with_material(mut self, material: AssetRef<Material>) -> Self {
+        self.material = material.into();
         self
     }
 
@@ -336,14 +369,20 @@ impl BillboardRenderer {
         self.size
     }
 
-    pub fn set_size(&mut self, size: Vector2) {
+    /// Errors, and changes nothing, unless both sides are finite and not
+    /// negative.
+    pub fn set_size(&mut self, size: Vector2) -> Result<(), BillboardRendererError> {
+        if !size.is_finite() || size.x < 0.0 || size.y < 0.0 {
+            return Err(BillboardRendererError::InvalidSize);
+        }
         self.size = size;
+        Ok(())
     }
 
-    #[must_use]
-    pub const fn with_size(mut self, size: Vector2) -> Self {
-        self.size = size;
-        self
+    /// Errors unless both sides are finite and not negative.
+    pub fn with_size(mut self, size: Vector2) -> Result<Self, BillboardRendererError> {
+        self.set_size(size)?;
+        Ok(self)
     }
 
     pub const fn sort_layer(&self) -> acacia_app::SortLayer {

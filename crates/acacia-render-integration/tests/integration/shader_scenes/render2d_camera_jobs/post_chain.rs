@@ -107,7 +107,8 @@ fn a_2d_post_chain_tone_maps_the_linear_light_of_its_sprites() {
         1.0,
     ));
     let entity = app.world.spawn();
-    app.world.add_component(entity, SpriteRenderer::new(sprite));
+    app.world
+        .add_component(entity, acacia_render2d::engine::sprite_renderer_from_handle(sprite));
     app.world.add_component(entity, WorldTransform2D::default());
     let (mut app, output) = camera_app_from(&gpu, app, TextureFormat::Rgba8UnormSrgb);
     spawn_camera(
@@ -308,7 +309,7 @@ fn smooth_camera_capture_matches_visible_window_at_whole_texel_position() {
         acacia_gpu::GpuPlugin::insert_device(&mut app, gpu.clone());
         app.add_plugin(RenderCorePlugin);
         app.world.insert_resource(ScreenSize::new(SIZE, SIZE));
-        app.world.insert_resource(PixelsPerUnit(1.0));
+        app.world.insert_resource(PixelsPerUnit::new(1.0));
 
         let mut pipeline = AcaciaRenderer::new();
         pipeline.add_feature(Box::new(acacia_post::AcaciaTonemapFeature::new()));
@@ -384,7 +385,10 @@ fn smooth_camera_capture_matches_visible_window_at_whole_texel_position() {
             1.0,
         ));
         let fill_entity = app.world.spawn();
-        app.world.add_component(fill_entity, SpriteRenderer::new(fill_sprite));
+        app.world.add_component(
+            fill_entity,
+            acacia_render2d::engine::sprite_renderer_from_handle(fill_sprite),
+        );
         app.world.add_component(fill_entity, WorldTransform2D::default());
 
         let bar_atlas = atlas(&mut app, &gpu, [255, 0, 0, 255]);
@@ -397,7 +401,8 @@ fn smooth_camera_capture_matches_visible_window_at_whole_texel_position() {
         let bar_entity = app.world.spawn();
         app.world.add_component(
             bar_entity,
-            SpriteRenderer::new(bar_sprite).with_sort_order(acacia_app::SortOrder::new(1)),
+            acacia_render2d::engine::sprite_renderer_from_handle(bar_sprite)
+                .with_sort_order(acacia_app::SortOrder::new(1)),
         );
         app.world.add_component(bar_entity, WorldTransform2D::default());
 
@@ -406,7 +411,7 @@ fn smooth_camera_capture_matches_visible_window_at_whole_texel_position() {
             &cam_comp,
             Vec2::ZERO,
             &ScreenSize::new(SIZE, SIZE),
-            &acacia_render2d::Render2DSettings::from_ppu(PixelsPerUnit(1.0)),
+            &acacia_render2d::Render2DSettings::from_ppu(PixelsPerUnit::new(1.0)),
         );
         let upscale_uv = if smooth_camera {
             [1.0 / 18.0, 1.0 / 18.0, 17.0 / 18.0, 17.0 / 18.0]

@@ -15,6 +15,7 @@ use acacia_render3d::engine::{
 use acacia_render3d::{
     BillboardRenderer, Decal, MaterialId, MaterialOverrideError, MaterialOverrides, MaterialPropertyKey, MeshRenderer,
 };
+use acacia_rendering_ffi::rendering_error::rendering_call;
 use acacia_scripting_core::conversions::texture_ref;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{observed_overlay_value, with_alive_entity, write_overlaid_or_enqueue};
@@ -25,6 +26,7 @@ use acacia_scripting_ffi::domain_commands::push_domain_command;
 
 use crate::commands::Render3dCommand;
 use crate::overlays::{PendingBillboardRenderer, PendingDecal, PendingMeshRenderer};
+use crate::rendering_error::refuse_override;
 
 mod project;
 pub use project::{acacia_project_material_get_texture, acacia_project_material_get_uniform};
@@ -32,25 +34,17 @@ pub use project::{acacia_project_material_get_texture, acacia_project_material_g
 const OVERLAY_KEY: &str = "acacia.materialoverrides";
 const MISSING: &str = "the renderer has no MaterialOverrides: the app installs no 3D renderer";
 
-/// Record `error` and give the status a script gets for it.
-fn refuse(error: MaterialOverrideError) -> StatusCode {
-    set_last_error(&error.to_string());
-    match error {
-        MaterialOverrideError::MissingRenderer => StatusCode::ComponentNotFound,
-        MaterialOverrideError::MissingMaterialLayouts => StatusCode::InternalError,
-        _ => StatusCode::InvalidArgument,
-    }
-}
-
 /// The material of the one renderer `entity` carries, as the script sees it.
 fn observed_material(world: &World, entity: Entity) -> Result<MaterialId, StatusCode> {
     let mesh = observed_overlay_value::<PendingMeshRenderer>(entity, "acacia.mesh_renderer")
         .and_then(|pending| pending.material)
-        .map(|material| MeshRenderer::default().with_material(MaterialId(asset_id_from_bytes(material))));
-    let billboard = observed_overlay_value::<PendingBillboardRenderer>(entity, "acacia.billboard_renderer")
-        .map(|pending| BillboardRenderer::default().with_material(MaterialId(asset_id_from_bytes(pending.material))));
+        .map(|material| MeshRenderer::default().with_material(MaterialId(asset_id_from_bytes(material)).into()));
+    let billboard =
+        observed_overlay_value::<PendingBillboardRenderer>(entity, "acacia.billboard_renderer").map(|pending| {
+            BillboardRenderer::default().with_material(MaterialId(asset_id_from_bytes(pending.material)).into())
+        });
     let decal = observed_overlay_value::<PendingDecal>(entity, "acacia.decal")
-        .map(|pending| Decal::default().with_material(asset_id_from_bytes(pending.material)));
+        .map(|pending| Decal::default().with_material(MaterialId(asset_id_from_bytes(pending.material)).into()));
     renderer_material(
         mesh.as_ref().or(world.get_component::<MeshRenderer>(entity).as_deref()),
         billboard
@@ -58,7 +52,7 @@ fn observed_material(world: &World, entity: Entity) -> Result<MaterialId, Status
             .or(world.get_component::<BillboardRenderer>(entity).as_deref()),
         decal.as_ref().or(world.get_component::<Decal>(entity).as_deref()),
     )
-    .map_err(refuse)
+    .map_err(refuse_override)
 }
 
 /// Check the key `bits` as a property of `kind` of the material `entity`
@@ -72,8 +66,8 @@ fn observed_property(
     let material = observed_material(world, entity)?;
     let layouts = world
         .get_resource::<MaterialBindingLayouts>()
-        .ok_or_else(|| refuse(MaterialOverrideError::MissingMaterialLayouts))?;
-    property_check(&layouts, material, material_property_key_from_bits(bits), kind).map_err(refuse)
+        .ok_or_else(|| refuse_override(MaterialOverrideError::MissingMaterialLayouts))?;
+    property_check(&layouts, material, material_property_key_from_bits(bits), kind).map_err(refuse_override)
 }
 
 /// Run `read` on the set `entity` carries as the script sees it. A renderer
@@ -105,7 +99,7 @@ fn observed_value(
     read_overrides(world, entity, |overrides| {
         override_value(overrides, property, material_property_key_from_bits(bits), kind)
     })
-    .map_err(refuse)
+    .map_err(refuse_override)
 }
 
 /// One checked change of an entity's `MaterialOverrides`.
@@ -186,7 +180,7 @@ pub unsafe extern "C" fn acacia_material_overrides_set_uniform(
     words: *const u32,
     word_count: usize,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         let kind = match uniform_kind(kind, word_count) {
             Ok(kind) => kind,
             Err(status) => return status,
@@ -207,7 +201,7 @@ pub unsafe extern "C" fn acacia_material_overrides_set_uniform(
             let property = observed_property(world, entity, key, kind)?;
             check_set_uniform(current, property, material_property_key_from_bits(key), kind, packed)
                 .map(MaterialOverrideEdit::Set)
-                .map_err(refuse)
+                .map_err(refuse_override)
         })
     })
 }
@@ -228,7 +222,7 @@ pub unsafe extern "C" fn acacia_material_overrides_get_uniform(
     word_count: usize,
     out_present: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         let kind = match uniform_kind(kind, word_count) {
             Ok(kind) => kind,
             Err(status) => return status,
@@ -265,7 +259,7 @@ pub extern "C" fn acacia_material_overrides_set_texture(
     key: u64,
     texture: In<'_, FfiTextureRef>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         let texture: TextureRef = match texture_ref("texture", texture) {
             Ok(texture) => texture,
             Err(status) => return status,
@@ -274,7 +268,7 @@ pub extern "C" fn acacia_material_overrides_set_texture(
             let property = observed_property(world, entity, key, MaterialPropertyKind::Texture)?;
             check_set_texture(current, property, material_property_key_from_bits(key), texture)
                 .map(MaterialOverrideEdit::Set)
-                .map_err(refuse)
+                .map_err(refuse_override)
         })
     })
 }
@@ -289,7 +283,7 @@ pub extern "C" fn acacia_material_overrides_get_texture(
     out_texture: Out<'_, FfiTextureRef>,
     out_present: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         for (name, null) in [
             ("out_texture", out_texture.is_null()),
             ("out_present", out_present.is_null()),
@@ -316,7 +310,7 @@ pub extern "C" fn acacia_material_overrides_get_texture(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_overrides_clear(entity: FfiEntity, key: u64) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         clear(
             entity,
             MaterialOverrideEdit::Clear(material_property_key_from_bits(key)),
@@ -327,7 +321,7 @@ pub extern "C" fn acacia_material_overrides_clear(entity: FfiEntity, key: u64) -
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_overrides_clear_all(entity: FfiEntity) -> StatusCode {
-    acacia_ffi_abi::guard(|| clear(entity, MaterialOverrideEdit::ClearAll))
+    rendering_call(|| clear(entity, MaterialOverrideEdit::ClearAll))
 }
 
 /// Make the clearing `edit` to the set of `entity`, which needs a renderer.

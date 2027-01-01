@@ -16,7 +16,7 @@ fn fitting_and_projection_observe_pending_camera_settings_without_changing_live_
     let entity = world.spawn();
     world.add_component(entity, Camera2D::default());
     world.insert_resource(ScreenSize::new(1600, 1200));
-    world.insert_resource(PixelsPerUnit(100.0));
+    world.insert_resource(PixelsPerUnit::new(100.0));
     enter_deferred();
     begin_script_overlay();
     overlay_record_camera_2d(
@@ -103,7 +103,7 @@ fn projection_follows_a_rig_moved_since_propagation() {
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
     world.insert_resource(ScreenSize::new(1600, 1200));
-    world.insert_resource(PixelsPerUnit(100.0));
+    world.insert_resource(PixelsPerUnit::new(100.0));
     let at = |x, y| Transform2D::identity().with_local_position(Vector2::new(x, y));
     let rig = world.spawn();
     world.add_component(rig, at(1.0, 0.0));
@@ -130,7 +130,7 @@ fn deferred_projection_observes_pending_pixel_perfect_letterbox_and_snap_setting
     let entity = world.spawn();
     world.add_component(entity, Camera2D::default());
     world.insert_resource(ScreenSize::new(1920, 1200));
-    world.insert_resource(PixelsPerUnit(16.0));
+    world.insert_resource(PixelsPerUnit::new(16.0));
     enter_deferred();
     begin_script_overlay();
     overlay_record_camera_2d(
@@ -168,7 +168,7 @@ fn camera_2d_projection_honors_project_default_pixel_snap_mode() {
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(ScreenSize::new(320, 180));
-    world.insert_resource(PixelsPerUnit(100.0));
+    world.insert_resource(PixelsPerUnit::new(100.0));
     world.insert_resource(PixelPerfectDefaults {
         pixel_snap_mode: PixelSnapMode::Transform,
         upscale_filter: PixelUpscaleFilter::Nearest,

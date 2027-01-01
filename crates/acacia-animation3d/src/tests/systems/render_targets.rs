@@ -48,7 +48,7 @@ fn missing_skin_clears_stale_skinned_renderer_output() {
 
         .unwrap();
     assert!(renderer.skin_matrices().is_empty());
-    assert_eq!(renderer.influences().vertex_count(), 0);
+    assert_eq!(renderer.skin_influences().vertex_count(), 0);
 }
 
 #[test]

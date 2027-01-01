@@ -93,7 +93,7 @@ fn unchanged_render_skinning_reuses_component_allocations() {
             .unwrap();
         (
             renderer.skin_matrices().as_ptr(),
-            renderer.influences().vertex(0).unwrap().as_ptr(),
+            renderer.skin_influences().vertex(0).unwrap().as_ptr(),
         )
     };
 
@@ -104,7 +104,7 @@ fn unchanged_render_skinning_reuses_component_allocations() {
             .unwrap();
         (
             renderer.skin_matrices().as_ptr(),
-            renderer.influences().vertex(0).unwrap().as_ptr(),
+            renderer.skin_influences().vertex(0).unwrap().as_ptr(),
         )
     };
 

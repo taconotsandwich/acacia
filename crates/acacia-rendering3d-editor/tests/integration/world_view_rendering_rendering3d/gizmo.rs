@@ -176,9 +176,9 @@ fn ground_grid_is_built_and_always_visible() {
         grid.bounds().max(),
         Vector3::new(EDITOR_GRID_HALF_EXTENT, axis_thickness, EDITOR_GRID_HALF_EXTENT)
     );
-    assert!(acacia_mesh::engine::colors(&grid).contains(&EDITOR_GRID_MINOR_COLOR));
-    assert!(acacia_mesh::engine::colors(&grid).contains(&EDITOR_GRID_X_AXIS_COLOR));
-    assert!(acacia_mesh::engine::colors(&grid).contains(&EDITOR_GRID_Z_AXIS_COLOR));
+    assert!(acacia_mesh::engine::colors(&grid).contains(&channels(EDITOR_GRID_MINOR_COLOR)));
+    assert!(acacia_mesh::engine::colors(&grid).contains(&channels(EDITOR_GRID_X_AXIS_COLOR)));
+    assert!(acacia_mesh::engine::colors(&grid).contains(&channels(EDITOR_GRID_Z_AXIS_COLOR)));
 
     let r = ViewportRenderer::new(64, 64);
     let carries_grid = r

@@ -16,6 +16,7 @@ mod registration;
 #[cfg(test)]
 #[path = "tests/render_pipeline/mod.rs"]
 mod render_pipeline_tests;
+mod rendering_error;
 pub mod shadows;
 #[cfg(feature = "test-fixtures")]
 mod tween_test_fixtures;

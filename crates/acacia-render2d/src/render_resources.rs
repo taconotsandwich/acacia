@@ -245,7 +245,7 @@ impl SpriteRenderResources {
     pub fn sampler(&self, filter_mode: acacia_core::FilterMode) -> &acacia_gpu::api::Sampler {
         match filter_mode {
             acacia_core::FilterMode::Nearest => &self.nearest_sampler,
-            acacia_core::FilterMode::Linear => &self.linear_sampler,
+            _ => &self.linear_sampler,
         }
     }
 

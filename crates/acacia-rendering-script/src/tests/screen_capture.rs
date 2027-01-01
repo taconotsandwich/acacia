@@ -36,10 +36,10 @@ fn missing_resources_return_error() {
 }
 
 #[test]
-fn screen_capture_lifecycle_reads_pixels_builds_texture_and_releases() {
+fn screen_capture_lifecycle_reads_pixels_builds_texture_and_frees_on_drop() {
     let (mut harness, node) = harness();
     harness.ctx(node, |ctx| {
-        let mut capture = ScreenCapture::request(ctx).unwrap();
+        let capture = ScreenCapture::request(ctx).unwrap();
         assert!(ctx.resource::<ScreenCaptureRequests>().unwrap().is_waiting());
         assert!(!capture.done(ctx).unwrap());
         assert_eq!(capture.error(ctx), Ok(None));
@@ -75,22 +75,20 @@ fn screen_capture_lifecycle_reads_pixels_builds_texture_and_releases() {
         );
         assert_eq!(texture.get_pixels(ctx).unwrap(), rgba);
 
-        capture.release(ctx).unwrap();
-        capture.release(ctx).unwrap();
-        assert!(!capture.done(ctx).unwrap());
-        assert_eq!(capture.error(ctx), Ok(None));
-        assert_eq!(capture.width(ctx), Err(ReadbackError::AlreadyReleased));
-        assert_eq!(capture.get_pixels(ctx), Err(ReadbackError::AlreadyReleased));
-        assert_eq!(capture.to_texture(ctx).err(), Some(ReadbackError::AlreadyReleased));
-        assert!(
-            ctx.resource::<ReadbackRegistry>().unwrap().dropped_handles().is_empty(),
-            "explicit release does not queue a drop handle"
+        drop(capture);
+        assert_eq!(
+            ctx.resource::<ReadbackRegistry>()
+                .unwrap()
+                .dropped_handles()
+                .take()
+                .len(),
+            1
         );
     });
 }
 
 #[test]
-fn failed_capture_says_why_and_drop_without_release_queues_cleanup() {
+fn failed_capture_says_why_and_drop_queues_cleanup() {
     let (mut harness, node) = harness();
     let dropped_handle = harness.ctx(node, |ctx| {
         let capture = ScreenCapture::request(ctx).unwrap();
@@ -139,16 +137,15 @@ struct CaptureScript;
 
 impl Update for CaptureScript {
     fn update(&mut self, ctx: &mut ScriptCtx<'_>) {
-        let mut capture = ScriptScreenCapture::request(ctx).unwrap();
+        let capture = ScriptScreenCapture::request(ctx).unwrap();
         assert!(!capture.done(ctx).unwrap());
         assert_eq!(capture.error(ctx), Ok(None));
         assert_eq!(capture.width(ctx), Err(ReadbackError::NotReady));
-        capture.release(ctx).unwrap();
     }
 }
 
 #[test]
-fn declared_script_can_request_poll_and_release_screen_capture() {
+fn declared_script_can_request_poll_and_drop_screen_capture() {
     let (mut harness, node) = harness();
     harness.attach(node, CaptureScript);
     harness.update();

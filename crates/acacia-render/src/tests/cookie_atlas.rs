@@ -120,11 +120,10 @@ fn runtime_and_render_texture_change_stamps_bump_only_on_write() {
     assert!(packer.touch_if_unchanged(CookieKey::Cookie(render_ref), &rs2).is_some());
 
     // Mutate runtime pixel and mark render texture written -> stamps advance.
-    assert!(
-        world
-            .resource_mut::<RuntimeTextureRegistry>()
-            .set_pixel(rt_handle, 0, 0, 1.0, 0.0, 0.0, 1.0)
-    );
+    world
+        .resource_mut::<RuntimeTextureRegistry>()
+        .set_pixel(rt_handle, 0, 0, acacia_core::Vector4::new(1.0, 0.0, 0.0, 1.0))
+        .unwrap();
     assert!(
         world
             .resource_mut::<RuntimeRenderTextureRegistry>()

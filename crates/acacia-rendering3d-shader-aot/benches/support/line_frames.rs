@@ -44,15 +44,23 @@ impl LineScene {
         app.world.add_component(camera, Camera3D::default());
         app.world.add_component(camera, WorldTransform3D::default());
         for index in 0..lines {
-            let mut line = LineRenderer::default().with_start_width(0.05).with_end_width(0.05);
+            let mut line = LineRenderer::default()
+                .with_start_width(0.05)
+                .unwrap()
+                .with_end_width(0.05)
+                .unwrap();
             let points: Vec<Vec3> = (0..POINTS).map(|point| wave(index, point)).collect();
-            line.set_positions(&points);
+            line.set_positions(&points).unwrap();
             let entity = app.world.spawn();
             app.world.add_component(entity, line);
         }
         let trails = (lines..lines + trails)
             .map(|index| {
-                let mut trail = TrailRenderer::default().with_start_width(0.05).with_end_width(0.0);
+                let mut trail = TrailRenderer::default()
+                    .with_start_width(0.05)
+                    .unwrap()
+                    .with_end_width(0.0)
+                    .unwrap();
                 let start = wave(index, 0);
                 for point in 0..POINTS {
                     acacia_line::engine::record_trail_position(

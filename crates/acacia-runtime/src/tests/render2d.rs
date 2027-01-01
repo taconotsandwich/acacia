@@ -117,7 +117,7 @@ fn changed_2d_renderer_defaults_reach_a_running_game() {
         .apply_renderers(&mut app)
         .expect("initial authored 2D renderer assembles");
 
-    assert_eq!(app.world.resource::<PixelsPerUnit>().0, 16.0);
+    assert_eq!(app.world.resource::<PixelsPerUnit>().value(), 16.0);
     assert_eq!(
         *app.world.resource::<PixelPerfectDefaults>(),
         PixelPerfectDefaults {
@@ -133,7 +133,7 @@ fn changed_2d_renderer_defaults_reach_a_running_game() {
         .expect("quality level 0 exists");
     app.run_frame(acacia_app::FrameExecution::UpdateOnly);
 
-    assert_eq!(app.world.resource::<PixelsPerUnit>().0, 64.0);
+    assert_eq!(app.world.resource::<PixelsPerUnit>().value(), 64.0);
     assert_eq!(
         *app.world.resource::<PixelPerfectDefaults>(),
         PixelPerfectDefaults {
@@ -159,7 +159,7 @@ fn changed_2d_renderer_defaults_reach_a_running_game() {
         .apply_renderers(&mut app)
         .expect("updated authored 2D renderer assembles");
 
-    assert_eq!(app.world.resource::<PixelsPerUnit>().0, 32.0);
+    assert_eq!(app.world.resource::<PixelsPerUnit>().value(), 32.0);
     assert_eq!(
         *app.world.resource::<PixelPerfectDefaults>(),
         PixelPerfectDefaults {

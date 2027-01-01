@@ -50,7 +50,7 @@ fn create_with_gpu_and_the_gpu_target_refuse_a_side_past_the_device_limit() {
                 &fixture.gpu,
                 &mut textures
             )
-            .is_none(),
+            .is_err(),
             "{width}x{height}"
         );
     }
@@ -215,5 +215,28 @@ fn render_texture_formats_map_to_rhi_formats() {
     assert_eq!(
         crate::engine::texture_format_from_rhi(RhiTextureFormat::Depth16Unorm),
         None
+    );
+}
+
+#[test]
+fn error_codes_are_the_places_of_the_csharp_enum() {
+    let (width, height) = (1, 1);
+    let errors = [
+        RuntimeRenderTextureError::ZeroSize { width, height },
+        RuntimeRenderTextureError::UnsupportedFormat {
+            format: TextureFormat::Rgba8Unorm,
+        },
+        RuntimeRenderTextureError::SideOverLimit {
+            width,
+            height,
+            limit: 1,
+        },
+        RuntimeRenderTextureError::InvalidSampleCount { sample_count: 3 },
+        RuntimeRenderTextureError::InvalidHandle,
+        RuntimeRenderTextureError::MissingResource("RuntimeRenderTextureRegistry"),
+    ];
+    assert_eq!(
+        errors.map(crate::engine::runtime_render_texture_error_code),
+        [0, 1, 2, 3, 4, 5]
     );
 }

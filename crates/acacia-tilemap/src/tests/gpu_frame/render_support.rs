@@ -159,7 +159,7 @@ fn create_view_bind_group(
         camera,
         Vec2::ZERO,
         &ScreenSize::new(width, height),
-        &acacia_render2d::Render2DSettings::from_ppu(PixelsPerUnit(1.0)),
+        &acacia_render2d::Render2DSettings::from_ppu(PixelsPerUnit::new(1.0)),
     );
     let view_buf = gpu
         .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
@@ -356,7 +356,7 @@ fn render_ysort_scene(gpu: &GpuDevice, projection: TilemapProjection, origin: Ve
     world.register_component::<YSort>("YSort");
     world.insert_resource(gpu.clone());
     world.insert_resource(ScreenSize::new(TARGET_SIZE, TARGET_SIZE));
-    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(PixelsPerUnit::new(1.0));
     world.insert_resource(resources);
     world.insert_resource(textures);
 
@@ -385,7 +385,7 @@ fn render_ysort_scene(gpu: &GpuDevice, projection: TilemapProjection, origin: Ve
     let sprite_entity = world.spawn();
     world.add_component(
         sprite_entity,
-        SpriteRenderer::new(sprite_asset).with_color(Color::GREEN),
+        acacia_render2d::engine::sprite_renderer_from_handle(sprite_asset).with_color(Color::GREEN),
     );
     world.add_component(
         sprite_entity,
@@ -560,7 +560,7 @@ pub(super) fn render_filter_mode_comparison_scene(gpu: &GpuDevice) -> Vec<u8> {
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(gpu.clone());
     world.insert_resource(ScreenSize::new(width, height));
-    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(PixelsPerUnit::new(1.0));
     world.insert_resource(resources);
     world.insert_resource(textures);
 
@@ -697,7 +697,7 @@ pub(super) fn render_lit_normals_scene(
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(gpu.clone());
     world.insert_resource(ScreenSize::new(width, height));
-    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(PixelsPerUnit::new(1.0));
     world.insert_resource(resources);
     world.insert_resource(textures);
     world.insert_resource(normal_bindings);

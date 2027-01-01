@@ -198,7 +198,7 @@ fn spawn_sheet(app: &mut App, material: PbrMaterial) {
         acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
     );
     app.world
-        .add_component(sheet, MeshRenderer::default().with_material(id));
+        .add_component(sheet, MeshRenderer::default().with_material(id.into()));
     app.world.add_component(
         sheet,
         acacia_ecs::Transform3D::identity()

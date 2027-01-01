@@ -285,7 +285,7 @@ pub(super) fn spawn_box(app: &mut App, material: MaterialId) -> acacia_core::Ent
         acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
     );
     app.world
-        .add_component(project_box, MeshRenderer::default().with_material(material));
+        .add_component(project_box, MeshRenderer::default().with_material(material.into()));
     app.world.add_component(
         project_box,
         acacia_ecs::Transform3D::identity()

@@ -59,20 +59,20 @@ fn usages(world: &World) -> Vec<Usage> {
                     || mesh.is_some_and(|mesh| !acacia_mesh::engine::lods(&mesh).is_empty())
             });
             uses.push(Usage {
-                material: renderer.material(),
+                material: renderer.material().into(),
                 crossfade,
             });
         },
     );
     world.query_each::<&BillboardRenderer, IncludeInactive, ()>(|(_, renderer)| {
         uses.push(Usage {
-            material: renderer.material(),
+            material: renderer.material().into(),
             crossfade: false,
         });
     });
     world.query_each::<&InstancedMeshRenderer, IncludeInactive, ()>(|(_, renderer)| {
         uses.push(Usage {
-            material: renderer.material(),
+            material: renderer.material().into(),
             crossfade: false,
         });
     });

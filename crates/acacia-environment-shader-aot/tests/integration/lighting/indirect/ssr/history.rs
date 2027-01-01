@@ -180,7 +180,7 @@ impl HitScene {
         scene.world_mut().add_component(
             source,
             MeshRenderer::default()
-                .with_material(material)
+                .with_material(material.into())
                 .with_shadow_casting_mode(acacia_core::ShadowCastingMode::Off),
         );
         let probes = packed_probes(&mut scene, vec![solid(Vec3::X * 4.0)], false);
@@ -248,7 +248,7 @@ impl HitScene {
                 .get_component::<MeshRenderer>(self.source)
                 .unwrap()
                 .material(),
-            self.material
+            self.material.into()
         );
         self.scene
             .world_mut()

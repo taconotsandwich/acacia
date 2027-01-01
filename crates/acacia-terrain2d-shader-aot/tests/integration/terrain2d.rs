@@ -56,7 +56,7 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
     app.add_resource(RenderTargetSettings::default());
     app.add_resource(AcaciaRenderer::new());
     app.add_resource(ScreenSize::new(SIZE, SIZE));
-    app.add_resource(PixelsPerUnit(1.0));
+    app.add_resource(PixelsPerUnit::new(1.0));
     app.add_plugin(SpritePlugin);
     app.add_plugin(RenderPlugin2D);
     app.add_plugin(TerrainPlugin2D);

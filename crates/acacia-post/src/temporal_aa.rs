@@ -53,6 +53,7 @@ const DEPTH: &str = "depth";
 
 /// How carefully the resolve reads and holds the history.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum TemporalAntiAliasingQuality {
     /// A Catmull-Rom history held to the 3x3's min/max box.
     #[default]

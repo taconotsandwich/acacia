@@ -71,7 +71,7 @@ fn instance_at_refuses_null_outputs_and_an_entity_without_a_tilemap() {
 #[test]
 fn instance_at_writes_the_live_instance_a_scene_tile_spawned() {
     let mut app = acacia_app::App::new();
-    app.add_resource(acacia_render2d::PixelsPerUnit(16.0));
+    app.add_resource(acacia_render2d::PixelsPerUnit::new(16.0));
     app.add_plugin(acacia_node::NodePlugin);
     app.add_plugin(TilemapPlugin2D);
     let scene = acacia_core::AssetId::new();

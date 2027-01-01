@@ -66,8 +66,8 @@ fn encode_header(header: InstancedMeshHeader) -> FfiInstancedMeshRenderer {
         shadow_casting_mode: encode_shadow_casting_mode(header.shadow_casting_mode),
         receive_shadows: u8::from(header.receive_shadows),
         space: match header.space {
-            InstanceSpace::Local => FfiInstanceSpace::LOCAL,
             InstanceSpace::World => FfiInstanceSpace::WORLD,
+            _ => FfiInstanceSpace::LOCAL,
         },
     }
 }

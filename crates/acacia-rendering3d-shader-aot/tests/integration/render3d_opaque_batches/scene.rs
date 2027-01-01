@@ -96,7 +96,7 @@ pub(super) fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
         world.add_component(
             e,
             MeshRenderer::default()
-                .with_material(material)
+                .with_material(material.into())
                 .with_shadow_casting_mode(acacia_core::ShadowCastingMode::Off),
         );
         world.add_component(
@@ -184,7 +184,7 @@ pub(super) fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     app.world.add_component(
         crossfade_entity,
         MeshRenderer::default()
-            .with_material(pbr_gbuffer_mat)
+            .with_material(pbr_gbuffer_mat.into())
             .with_shadow_casting_mode(acacia_core::ShadowCastingMode::Off),
     );
     app.world.add_component(

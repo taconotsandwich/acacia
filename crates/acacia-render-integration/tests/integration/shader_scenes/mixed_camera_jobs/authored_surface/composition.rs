@@ -93,7 +93,7 @@ fn add_builtin_box(app: &mut App) {
         acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
     );
     app.world
-        .add_component(green_box, MeshRenderer::default().with_material(material));
+        .add_component(green_box, MeshRenderer::default().with_material(material.into()));
     app.world.add_component(
         green_box,
         world_transform_3d(Vec3::new(16.0, 0.0, 10.0), Quat::IDENTITY, Vec3::new(32.0, 32.0, 1.0)),

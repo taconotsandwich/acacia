@@ -687,13 +687,13 @@ fn blend_state(value: MaterialBlendMode) -> Option<BlendState> {
 
 fn sampler_key(state: TextureSampler) -> [u8; 5] {
     let wrap = |w: TextureWrapMode| match w {
-        TextureWrapMode::Repeat => 0,
         TextureWrapMode::Clamp => 1,
         TextureWrapMode::Mirror => 2,
+        _ => 0,
     };
     let filter = |f: FilterMode| match f {
         FilterMode::Nearest => 0,
-        FilterMode::Linear => 1,
+        _ => 1,
     };
     [
         wrap(state.wrap_u),

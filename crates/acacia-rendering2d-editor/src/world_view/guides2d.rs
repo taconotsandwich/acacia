@@ -98,8 +98,8 @@ impl Guides2dExtension {
         let transform = *context.world.get_component::<WorldTransform2D>(entity)?;
         let sprite = resolve_pick_sprite(context.world, entity, &renderer)?;
         let mut pivot = match renderer.pivot_mode() {
-            acacia_render2d::PivotMode::Asset => sprite.pivot(),
             acacia_render2d::PivotMode::Override(pivot) => pivot,
+            _ => sprite.pivot(),
         };
         let mut size = acacia_render2d::engine::effective_sprite_size_world(&renderer, &sprite);
         if let Some(drag) = self.drag.as_ref().filter(|drag| drag.entity == entity) {
@@ -267,11 +267,7 @@ impl Guides2dExtension {
         let Some(start_local) = world_to_sprite_local(&selected.transform, world_pt) else {
             return WorldViewPointerOutcome::Ignored;
         };
-        let ppu = Render2DSettings::from_world(context.world)
-            .ppu
-            .0
-            .abs()
-            .max(f32::EPSILON);
+        let ppu = Render2DSettings::from_world(context.world).ppu.value();
         self.drag = Some(ActiveDrag {
             entity: selected.entity,
             node_id: selected.node_id,

@@ -411,7 +411,7 @@ pub(super) fn spawn_cube_in(app: &mut App, material: MaterialId, min: Vec2) -> E
         acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
     );
     app.world
-        .add_component(cube, MeshRenderer::default().with_material(material));
+        .add_component(cube, MeshRenderer::default().with_material(material.into()));
     app.world.add_component(cube, covering(min));
     cube
 }

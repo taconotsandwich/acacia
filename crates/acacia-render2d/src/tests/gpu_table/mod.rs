@@ -160,7 +160,7 @@ fn build_gpu_sprite_record_populates_affine_uv_flags_and_previous() {
     let sprite_ref = sprite.get().unwrap();
     let atlas_ref = sprite_ref.atlas.get().unwrap();
     let entity = Entity::new(42, 3);
-    let mut renderer = SpriteRenderer::new(sprite.clone())
+    let mut renderer = crate::engine::sprite_renderer_from_handle(sprite.clone())
         .with_sort_layer(SortLayer::new(2))
         .with_sort_order(SortOrder::new(5))
         .with_color(Color::new(1.0, 0.5, 0.25, 0.5));
@@ -208,11 +208,11 @@ fn sync_cpu_tracks_changes_removals_slot_reuse_and_layer_counts() {
     let sprite_b = make_sprite(atlas_b, Some(tex_b), SpriteAlphaEncoding::Straight);
 
     let e1 = world.spawn();
-    world.add_component(e1, SpriteRenderer::new(sprite_a.clone()));
+    world.add_component(e1, crate::engine::sprite_renderer_from_handle(sprite_a.clone()));
     world.add_component(e1, WorldTransform2D::default());
 
     let e2 = world.spawn();
-    world.add_component(e2, SpriteRenderer::new(sprite_b));
+    world.add_component(e2, crate::engine::sprite_renderer_from_handle(sprite_b));
     world.add_component(e2, WorldTransform2D::default());
     world.add_component(e2, RenderLayers(1 << 1));
 
@@ -273,7 +273,7 @@ fn sync_cpu_tracks_changes_removals_slot_reuse_and_layer_counts() {
     assert_eq!(table.records()[slot_e1].layer_mask, 0);
 
     let e3 = world.spawn();
-    world.add_component(e3, SpriteRenderer::new(sprite_a));
+    world.add_component(e3, crate::engine::sprite_renderer_from_handle(sprite_a));
     world.add_component(e3, WorldTransform2D::default());
     table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
     assert_eq!(table.live_count(), 2);
@@ -289,7 +289,7 @@ fn a_sprite_renderer_set_in_place_reaches_its_record_and_no_other() {
     let sprite = make_sprite(atlas, Some(texture), SpriteAlphaEncoding::Premultiplied);
     let [flipped, kept] = [(); 2].map(|()| {
         let entity = world.spawn();
-        world.add_component(entity, SpriteRenderer::new(sprite.clone()));
+        world.add_component(entity, crate::engine::sprite_renderer_from_handle(sprite.clone()));
         world.add_component(entity, WorldTransform2D::default());
         entity
     });
@@ -334,7 +334,7 @@ fn sync_cpu_refreshes_effective_sprite_and_placeholder_atlas() {
     world.insert_resource(registry);
 
     let entity = world.spawn();
-    world.add_component(entity, SpriteRenderer::new(sprite_authored));
+    world.add_component(entity, crate::engine::sprite_renderer_from_handle(sprite_authored));
     world.add_component(entity, WorldTransform2D::default());
     world.add_component(entity, OverrideMarker(None));
 
@@ -403,7 +403,7 @@ fn normal_bindings_generation_change_marks_normal_mapped_slot_dirty() {
     let sprite = loaded(AssetId::new(), inner);
 
     let entity = world.spawn();
-    world.add_component(entity, SpriteRenderer::new(sprite));
+    world.add_component(entity, crate::engine::sprite_renderer_from_handle(sprite));
     world.add_component(entity, WorldTransform2D::default());
 
     let mut bindings = SpriteNormalMapBindings::new();
@@ -469,7 +469,7 @@ fn visual_pose_2d_updates_interpolated_parent_and_child_slots_across_overstep_fr
     let parent = world.spawn();
     let prev = world_transform_2d(Vec2::new(0.0, 0.0), 0.0, Vec2::ONE);
     let curr = world_transform_2d(Vec2::new(20.0, 0.0), 0.0, Vec2::ONE);
-    world.add_component(parent, SpriteRenderer::new(sprite.clone()));
+    world.add_component(parent, crate::engine::sprite_renderer_from_handle(sprite.clone()));
     world.add_component(
         parent,
         Transform2D::identity().with_local_position(Vector2::new(20.0, 0.0)),
@@ -480,13 +480,13 @@ fn visual_pose_2d_updates_interpolated_parent_and_child_slots_across_overstep_fr
 
     let child = world.spawn();
     let child_local = Transform2D::identity().with_local_position(Vector2::new(3.0, 0.0));
-    world.add_component(child, SpriteRenderer::new(sprite.clone()));
+    world.add_component(child, crate::engine::sprite_renderer_from_handle(sprite.clone()));
     world.add_component(child, child_local);
     world.add_component(child, curr.combined_with_local(&child_local));
     world.set_parent(child, parent);
 
     let static_entity = world.spawn();
-    world.add_component(static_entity, SpriteRenderer::new(sprite));
+    world.add_component(static_entity, crate::engine::sprite_renderer_from_handle(sprite));
     world.add_component(static_entity, world_transform_2d(Vec2::new(100.0, 0.0), 0.0, Vec2::ONE));
 
     let mut table = SpriteGpuTable::new();
@@ -586,7 +586,10 @@ fn visual_pose_2d_body_without_sprite_dirties_only_descendant_slot_and_settles_o
 
     for idx in 0..256 {
         let static_entity = world.spawn();
-        world.add_component(static_entity, SpriteRenderer::new(sprite.clone()));
+        world.add_component(
+            static_entity,
+            crate::engine::sprite_renderer_from_handle(sprite.clone()),
+        );
         world.add_component(
             static_entity,
             world_transform_2d(Vec2::new(idx as f32, 0.0), 0.0, Vec2::ONE),
@@ -606,7 +609,7 @@ fn visual_pose_2d_body_without_sprite_dirties_only_descendant_slot_and_settles_o
 
     let child_sprite = world.spawn();
     let child_local = Transform2D::identity().with_local_position(Vector2::new(5.0, 0.0));
-    world.add_component(child_sprite, SpriteRenderer::new(sprite));
+    world.add_component(child_sprite, crate::engine::sprite_renderer_from_handle(sprite));
     world.add_component(child_sprite, child_local);
     world.add_component(child_sprite, curr.combined_with_local(&child_local));
     world.set_parent(child_sprite, body);
@@ -692,11 +695,14 @@ fn reloaded_sprite_and_atlas_asset_events_rebuild_only_referencing_slots_at_rest
     );
 
     let reloaded_entity = world.spawn();
-    world.add_component(reloaded_entity, SpriteRenderer::new(sprite_a.clone()));
+    world.add_component(
+        reloaded_entity,
+        crate::engine::sprite_renderer_from_handle(sprite_a.clone()),
+    );
     world.add_component(reloaded_entity, WorldTransform2D::default());
 
     let untouched_entity = world.spawn();
-    world.add_component(untouched_entity, SpriteRenderer::new(sprite_b));
+    world.add_component(untouched_entity, crate::engine::sprite_renderer_from_handle(sprite_b));
     world.add_component(untouched_entity, WorldTransform2D::default());
 
     let mut table = SpriteGpuTable::new();
@@ -800,14 +806,14 @@ fn per_renderer_filter_override_survives_atlas_metadata_refresh() {
     let inherit_e = world.spawn();
     world.add_component(
         inherit_e,
-        SpriteRenderer::new(sprite.clone()).with_filter_mode(SpriteFilterMode::Atlas),
+        crate::engine::sprite_renderer_from_handle(sprite.clone()).with_filter_mode(None),
     );
     world.add_component(inherit_e, WorldTransform2D::default());
 
     let override_e = world.spawn();
     world.add_component(
         override_e,
-        SpriteRenderer::new(sprite).with_filter_mode(SpriteFilterMode::Nearest),
+        crate::engine::sprite_renderer_from_handle(sprite).with_filter_mode(Some(FilterMode::Nearest)),
     );
     world.add_component(override_e, WorldTransform2D::default());
 
@@ -873,7 +879,7 @@ fn sliced_zero_size_and_polygon_mode_manage_slots_and_polygon_records() {
     let e = world.spawn();
     world.add_component(
         e,
-        SpriteRenderer::new(sprite)
+        crate::engine::sprite_renderer_from_handle(sprite)
             .with_draw_mode(SpriteDrawMode::Sliced)
             .with_size(Vector2::new(12.0, 10.0))
             .unwrap(),

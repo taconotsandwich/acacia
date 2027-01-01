@@ -9,12 +9,13 @@ use acacia_mesh::Mesh;
 
 use crate::camera_lens::CameraLens;
 use crate::camera3d::Camera3D;
-use crate::components::{MeshFilter, MeshRenderer};
+use crate::components::{BillboardRendererError, MeshFilter, MeshRenderer};
 use crate::environment_passes::CloudQuality;
 use crate::exposure::ExposureMetering;
 use crate::global_illumination::GlobalIllumination;
 use crate::instanced_mesh::{self, InstancedMeshError, InstancedMeshRenderer};
-use crate::runtime_mesh::{RuntimeMeshHandle, RuntimeMeshRegistry};
+use crate::material_overrides::MaterialOverrideError;
+use crate::runtime_mesh::{RuntimeMeshError, RuntimeMeshHandle, RuntimeMeshRegistry};
 use crate::skinned_mesh::{MorphTargetSet, MorphWeight, SkinnedMeshRenderer};
 
 pub use crate::instanced_mesh::{InstancedMeshHeader, MAX_INSTANCED_MESH_INSTANCES};
@@ -299,3 +300,39 @@ pub use material_overrides::{
     install_material_overrides, material_property_key_bits, material_property_key_from_bits, override_value,
     property_check, renderer_material, reserve_entries, world_renderer_material,
 };
+
+/// The place of `error` in C# `BillboardRendererError`.
+pub const fn billboard_renderer_error_code(error: BillboardRendererError) -> u8 {
+    match error {
+        BillboardRendererError::InvalidSize => 0,
+    }
+}
+
+/// The place of `error` in C# `RuntimeMeshError`.
+pub const fn runtime_mesh_error_code(error: RuntimeMeshError) -> u8 {
+    match error {
+        RuntimeMeshError::EmptyPositions => 0,
+        RuntimeMeshError::EmptyIndices => 1,
+        RuntimeMeshError::IndicesNotTriangular { .. } => 2,
+        RuntimeMeshError::IndexOutOfRange { .. } => 3,
+        RuntimeMeshError::ChannelLengthMismatch { .. } => 4,
+        RuntimeMeshError::NonFiniteVertexData { .. } => 5,
+        RuntimeMeshError::MissingResource(_) => 6,
+        RuntimeMeshError::InvalidHandle => 7,
+    }
+}
+
+/// The place of `error` in C# `MaterialOverrideError`.
+pub const fn material_override_error_code(error: MaterialOverrideError) -> u8 {
+    match error {
+        MaterialOverrideError::MissingRenderer => 0,
+        MaterialOverrideError::SeveralRenderers => 1,
+        MaterialOverrideError::MissingMaterialLayouts => 2,
+        MaterialOverrideError::UnknownProperty { .. } => 3,
+        MaterialOverrideError::PropertyKindMismatch { .. } => 4,
+        MaterialOverrideError::PropertyKeyCollision { .. } => 5,
+        MaterialOverrideError::NotFinite { .. } => 6,
+        MaterialOverrideError::NilTexture { .. } => 7,
+        MaterialOverrideError::TooManyOverrides => 8,
+    }
+}

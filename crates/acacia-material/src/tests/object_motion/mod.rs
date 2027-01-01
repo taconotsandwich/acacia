@@ -98,7 +98,7 @@ fn object_motion_warmup_selects_needed_pipeline_variants() {
         let renderer = MeshRenderer::default();
         world
             .resource_mut::<crate::MaterialStore>()
-            .insert(renderer.material(), material);
+            .insert(renderer.material().into(), material);
         world.add_component(entity, renderer);
         world.add_component(entity, WorldTransform3D::identity());
     }
@@ -146,7 +146,7 @@ fn object_motion_warmup_selects_needed_pipeline_variants() {
     let skinned = world.spawn();
     let skinned_renderer = MeshRenderer::default();
     world.resource_mut::<crate::MaterialStore>().insert(
-        skinned_renderer.material(),
+        skinned_renderer.material().into(),
         crate::UnlitMaterial {
             double_sided: true,
             ..Default::default()

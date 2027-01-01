@@ -27,7 +27,7 @@ fn turned_bar_is_drawn(pivot: Vec2, position: impl FnOnce(Rect) -> Vec2) -> bool
     let mut world = world_with_camera((screen.width(), screen.height()));
     let view = crate::camera2d::viewport_rect(&Camera2D::default(), Vec2::ZERO, &screen, &Render2DSettings::default());
     let entity = world.spawn();
-    world.add_component(entity, SpriteRenderer::new(bar(pivot)));
+    world.add_component(entity, crate::engine::sprite_renderer_from_handle(bar(pivot)));
     world.add_component(
         entity,
         acacia_ecs::engine::world_transform_2d(position(view), FRAC_PI_4, Vec2::ONE),

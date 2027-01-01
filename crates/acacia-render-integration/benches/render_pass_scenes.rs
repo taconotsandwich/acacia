@@ -154,7 +154,7 @@ fn spawn_mesh(app: &mut App, mesh: Handle<Mesh>, material: MaterialId, transform
     app.world
         .add_component(entity, acacia_render3d::engine::mesh_filter_from_handle(mesh));
     app.world
-        .add_component(entity, MeshRenderer::default().with_material(material));
+        .add_component(entity, MeshRenderer::default().with_material(material.into()));
     app.world.add_component(entity, transform);
     entity
 }
@@ -190,7 +190,7 @@ fn base_app_with(gpu: &GpuDevice, target: FrameTargetDescriptor, extend: impl Fn
     app.add_plugin(acacia_material::PbrPlugin);
     app.add_plugin(acacia_line::LinePlugin);
     app.add_resource(ScreenSize::new(WIDTH, HEIGHT));
-    app.add_resource(PixelsPerUnit(1.0));
+    app.add_resource(PixelsPerUnit::new(1.0));
     app.add_plugin(SpritePlugin);
     extend(&mut app);
     app.add_plugin(RenderPlugin2D);
@@ -280,10 +280,10 @@ pub(crate) fn configure_shadows(app: &mut App, gpu: &GpuDevice, config: ShadowCo
 }
 
 /// Apply an authored 3D renderer naming `path` and turning on `feature`.
-fn author(app: &mut App, path: i64, feature: &str) {
+fn author(app: &mut App, path: acacia_render::RenderingPath, feature: &str) {
     let config = AcaciaRendererConfig {
         asset_type: Some("acacia.render.renderer3d".into()),
-        rendering_path: Some(path),
+        rendering_path: Some(acacia_render::engine::rendering_path_authored(path)),
         settings: Default::default(),
         features: vec![AcaciaRenderFeatureConfig {
             id: feature.to_string(),
@@ -364,7 +364,11 @@ pub(crate) fn rect_light_scene(gpu: &GpuDevice, forward: bool) -> (App, [Entity;
         FrameTargetDescriptor::game_view(WIDTH, HEIGHT).with_debug_readback(),
     );
     if forward {
-        author(&mut app, 1, "acacia::light_clusters");
+        author(
+            &mut app,
+            acacia_render::RenderingPath::ForwardPlus,
+            "acacia::light_clusters",
+        );
     }
     let aspect = WIDTH as f32 / HEIGHT as f32;
     let mut view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
@@ -476,7 +480,7 @@ pub(crate) fn subsurface_scene(gpu: &GpuDevice) -> App {
             .with_casts_shadows(false),
     );
     app.world.add_component(light, WorldTransform3D::default());
-    author(&mut app, 2, "acacia::subsurface");
+    author(&mut app, acacia_render::RenderingPath::Deferred, "acacia::subsurface");
     app
 }
 
@@ -566,8 +570,9 @@ pub(crate) fn billboard_scene(gpu: &GpuDevice, count: usize) -> App {
         app.world.add_component(
             entity,
             BillboardRenderer::default()
-                .with_material(material)
-                .with_size(Vector2::splat(spacing * 0.8)),
+                .with_material(material.into())
+                .with_size(Vector2::splat(spacing * 0.8))
+                .unwrap(),
         );
         app.world.add_component(
             entity,

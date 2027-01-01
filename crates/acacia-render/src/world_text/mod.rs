@@ -11,7 +11,7 @@ mod prepare;
 mod scene_assets;
 mod shapes;
 
-pub use component::TextRenderer;
+pub use component::{TextRenderer, TextRendererError};
 pub use descriptor::register_text_renderer_descriptor;
 pub use feature::{AcaciaWorldTextFeature, WORLD_TEXT_FEATURE_ID, collect_visible_world_text_entries};
 pub use fonts::{FontAssets, font_asset_sync_system};

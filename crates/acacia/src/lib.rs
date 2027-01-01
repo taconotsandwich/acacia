@@ -208,7 +208,7 @@ pub mod post {
 pub mod rendering {
     pub use acacia_app::script::{ColorSpace, RenderLayerMask, RenderLayerSettings, SortLayer, SortOrder};
     pub use acacia_core::script::{FilterMode, TextureKind, TextureRef, TextureWrapMode};
-    pub use acacia_gpu::script::{ReadbackError, TextureFilterMode, TextureFormat};
+    pub use acacia_gpu::script::{ReadbackError, RuntimeRenderTextureError, RuntimeTextureError, TextureFormat};
     pub use acacia_image::script::Texture;
     pub use acacia_render::script::{
         AcaciaRenderCamera, AcaciaRenderFeature, AcaciaRenderPipeline, AcaciaRenderPipelineFrame, BlitDesc, BlurDesc,
@@ -219,11 +219,11 @@ pub mod rendering {
         MsaaSampleCount, PrimitiveTopology, RasterPassBuilder, RenderBufferHandle, RenderGraph, RenderGraphContext,
         RenderGraphError, RenderPassEvent, RenderPipelineEvent, RenderPipelineEventKind, RenderPipelineEvents,
         RenderSortCriteria, RenderStateBlock, RenderTexture, RenderTextureHandle, RendererListDesc, RenderingPaths,
-        ScreenSize, SortLayerSettings, TargetTextureError, TextRenderer,
+        ScreenSize, SortLayerSettings, TargetTextureError, TextRenderer, TextRendererError,
     };
     pub use acacia_rendering_script::script::{
         CameraRefScriptExt, GraphicsScriptExt, RenderGraphScriptExt, RenderTextureDescriptor, RuntimeRenderTexture,
-        RuntimeRenderTextureError, RuntimeTexture, RuntimeTextureError, ScreenCapture, ScreenCaptureRequest,
+        RuntimeTexture, ScreenCapture, ScreenCaptureRequest,
     };
     pub use acacia_shader::script::Shader;
     pub use acacia_text::script::{Font, GlyphRasterMode};
@@ -234,8 +234,8 @@ pub mod rendering {
 pub mod rendering2d {
     pub use acacia_render2d::script::{
         Camera2D, ParallaxLayer, ParallaxLayerError, PivotMode, PixelFramingMode, PixelScalingMode, PixelSnapMode,
-        PixelUpscaleFilter, PixelsPerUnit, SortingGroup, Sprite, SpriteDrawMode, SpriteFilterMode, SpriteMask,
-        SpriteMaskError, SpriteMaskInteraction, SpriteRenderer, SpriteRendererError, TextureAtlas,
+        PixelUpscaleFilter, PixelsPerUnit, SortingGroup, Sprite, SpriteDrawMode, SpriteMask, SpriteMaskError,
+        SpriteMaskInteraction, SpriteRenderer, SpriteRendererError, TextureAtlas,
     };
     pub use acacia_rendering2d_script::script::{Camera2DError, Camera2DScriptExt};
 }
@@ -249,18 +249,18 @@ pub mod rendering3d {
     #[cfg(all(feature = "acacia-animation3d", feature = "script"))]
     pub use acacia_animation3d::script::BlendShapes;
     pub use acacia_core::script::{ShadowCastingMode, SkinInfluence, SkinInfluences, SkinInfluencesError};
-    pub use acacia_line::script::{LineAlignment, LineRenderer, TextureMode, TrailRenderer};
+    pub use acacia_line::script::{LineAlignment, LineRenderer, LineRendererError, TextureMode, TrailRenderer};
     pub use acacia_material::script::{ContactShadowOverride, DiffusionProfile};
     pub use acacia_mesh::script::Mesh;
     pub use acacia_post::script::TemporalAntiAliasingQuality;
     pub use acacia_render::script::{CameraRenderType, EnvironmentEffects, ExposureMode, RenderingPath};
     pub use acacia_render3d::script::{
-        BillboardRenderer, Camera3D, Camera3DError, CameraLens, CloudQuality, Decal, DecalChannels, ExposureMetering,
-        ExposureOverride, ExposureSettings, GlobalIllumination, InstanceSpace, InstancedMeshError,
-        InstancedMeshRenderer, MaterialId, MaterialOverrideError, MaterialOverrides, MaterialPropertyKey, MeshData,
-        MeshFilter, MeshKind, MeshRef, MeshRenderer, ProjectionType, RuntimeMesh, RuntimeMeshError,
-        SkinnedMeshRenderer, SkyEnvironmentUpdate, lit_material_keys, pbr_material_keys, stylized_material_keys,
-        unlit_material_keys,
+        BillboardRenderer, BillboardRendererError, Camera3D, Camera3DError, CameraLens, CloudQuality, Decal,
+        DecalChannels, ExposureMetering, ExposureOverride, ExposureSettings, GlobalIllumination, InstanceSpace,
+        InstancedMeshError, InstancedMeshRenderer, Material, MaterialOverrideError, MaterialOverrides,
+        MaterialPropertyKey, MeshData, MeshFilter, MeshKind, MeshRef, MeshRenderer, ProjectionType, RuntimeMesh,
+        RuntimeMeshError, SkinnedMeshRenderer, SkyEnvironmentUpdate, lit_material_keys, pbr_material_keys,
+        stylized_material_keys, unlit_material_keys,
     };
 }
 

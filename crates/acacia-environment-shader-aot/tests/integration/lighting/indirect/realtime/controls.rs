@@ -156,7 +156,7 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
         scene
             .world_mut()
             .query_each::<(Entity, &MeshRenderer), Active, ()>(|(entity, renderer)| {
-                if renderer.material() == material {
+                if renderer.material() == material.into() {
                     emitters.push(entity);
                 }
             });

@@ -144,7 +144,7 @@ fn receive_shadows_suppresses_shadow_maps_for_mesh_skinned_and_instanced_in_forw
             let mat = MaterialId(AssetId::new());
             app.world.resource_mut::<MaterialStore>().insert(mat, white());
             let mut inst = acacia_render3d::engine::instanced_mesh_renderer_from_handle(loaded(cube_mesh()))
-                .with_material(mat)
+                .with_material(mat.into())
                 .unwrap()
                 .with_space(InstanceSpace::World)
                 .with_shadow_casting_mode(ShadowCastingMode::Off)
@@ -198,7 +198,10 @@ fn receive_shadows_suppresses_contact_shadows_in_forward_and_deferred() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    for path in [0, 2] {
+    for path in [
+        acacia_render::RenderingPath::Forward,
+        acacia_render::RenderingPath::Deferred,
+    ] {
         let (mut app, target, camera, _) = world_space_app(&gpu, 1, white(), NO_EXTRA);
         app.add_plugin(AdvancedRenderingPlugin::with_config(AdvancedRenderingConfig {
             contact_shadows: Some(ContactShadowConfig {
@@ -229,13 +232,13 @@ fn receive_shadows_suppresses_contact_shadows_in_forward_and_deferred() {
                 .to_world(),
         );
         let lit = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
-        assert!(lit[1] >= 128, "path {path}: contact lit baseline: {lit:?}");
+        assert!(lit[1] >= 128, "path {path:?}: contact lit baseline: {lit:?}");
 
         shadow_occluder(&mut app, FACE + Vec3::new(-0.8, 0.0, 0.8), 0.8);
         let dark = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
         assert!(
             lit[1] >= dark[1].saturating_add(32),
-            "path {path}: contact shadow must darken receiver: lit={lit:?}, dark={dark:?}"
+            "path {path:?}: contact shadow must darken receiver: lit={lit:?}, dark={dark:?}"
         );
 
         app.world
@@ -245,7 +248,7 @@ fn receive_shadows_suppresses_contact_shadows_in_forward_and_deferred() {
         let unshadowed = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
         assert!(
             near(unshadowed, lit, 4),
-            "path {path}: receive_shadows=false must suppress contact shadow: got {unshadowed:?}, lit {lit:?}"
+            "path {path:?}: receive_shadows=false must suppress contact shadow: got {unshadowed:?}, lit {lit:?}"
         );
 
         app.world
@@ -255,7 +258,7 @@ fn receive_shadows_suppresses_contact_shadows_in_forward_and_deferred() {
         let restored = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
         assert!(
             near(restored, dark, 4),
-            "path {path}: runtime false -> true must restore contact shadow: got {restored:?}, dark {dark:?}"
+            "path {path:?}: runtime false -> true must restore contact shadow: got {restored:?}, dark {dark:?}"
         );
     }
 }
@@ -307,8 +310,9 @@ fn billboard_and_no_receive_shadows_flags_do_not_disturb_each_other() {
         app.world.add_component(
             billboard,
             BillboardRenderer::default()
-                .with_material(mat)
-                .with_size(Vector2::splat(16.0)),
+                .with_material(mat.into())
+                .with_size(Vector2::splat(16.0))
+                .unwrap(),
         );
         app.world.add_component(
             billboard,

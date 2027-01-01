@@ -298,7 +298,9 @@ fn runtime_gizmo_labels_render_in_2d_and_3d_overlay_passes_on_unorm_and_srgb_tar
                 TextRenderer::default()
                     .with_text("AB")
                     .with_font_size(24.0)
+                    .unwrap()
                     .with_pixels_per_unit(64.0)
+                    .unwrap()
                     .with_color(Color::new(1.0, 0.0, 0.0, 1.0)),
             );
             world

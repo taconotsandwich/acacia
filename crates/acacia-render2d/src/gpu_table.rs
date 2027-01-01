@@ -31,7 +31,7 @@ use crate::effective_sprite::EffectiveSpriteContributor;
 use crate::frame_prep::PreparedAtlas;
 use crate::instance::{pack_flags_atlas_with_layer, pack_region_uv, quantize_color, quantize_unorm16};
 use crate::render_feature::{compose_affine, effective_pivot, sprite_size_world};
-use crate::renderer::{SpriteFilterMode, SpriteRenderer};
+use crate::renderer::SpriteRenderer;
 use crate::sorting_group::{SortingGroupIndex, SortingGroupSnapshotEntry};
 use crate::sprite_asset::{Sprite, SpriteAlphaEncoding, TextureAtlas};
 use crate::sprite_patches::{SpritePatch, compose_patch_affine, effective_filter_mode};
@@ -491,7 +491,7 @@ pub(crate) struct SpriteGpuTable {
     slot_atlas_id: Vec<Option<AssetId>>,
     slot_normal_asset: Vec<Option<AssetId>>,
     slot_effective_sprite: Vec<Option<AssetId>>,
-    slot_filter_mode: Vec<SpriteFilterMode>,
+    slot_filter_mode: Vec<Option<FilterMode>>,
     slot_effective_filter: Vec<FilterMode>,
     slot_was_visible: Vec<bool>,
     slot_was_drawable: Vec<bool>,
@@ -808,7 +808,7 @@ impl SpriteGpuTable {
             if count > 0 && (mask & culling_mask) != 0 {
                 match mode {
                     FilterMode::Nearest => has_nearest = true,
-                    FilterMode::Linear => has_linear = true,
+                    _ => has_linear = true,
                 }
             }
         }

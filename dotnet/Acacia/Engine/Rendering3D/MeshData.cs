@@ -1,5 +1,4 @@
 using System.Numerics;
-using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Rendering3D;
 
@@ -35,8 +34,11 @@ public readonly ref struct MeshData
     /// <summary>Per-vertex texture coordinates. Optional: empty or <see cref="Positions"/>.Length.</summary>
     public ReadOnlySpan<Vector2> UVs { get; init; }
 
-    /// <summary>Per-vertex colors, linear and not sRGB. Optional: empty or <see cref="Positions"/>.Length.</summary>
-    public ReadOnlySpan<Color> Colors { get; init; }
+    /// <summary>
+    /// Per-vertex colors, the linear values a shader reads; a component above one is kept. Optional: empty or
+    /// <see cref="Positions"/>.Length.
+    /// </summary>
+    public ReadOnlySpan<Vector4> Colors { get; init; }
 
     /// <summary>
     /// Per-vertex tangents (xyz tangent, w handedness sign). Optional: empty or <see cref="Positions"/>.Length.
@@ -53,6 +55,7 @@ public readonly ref struct MeshData
     /// <paramref name="indices"/> is empty, not a multiple of three, or contains
     /// an out-of-range index.
     /// </exception>
+    /// <exception cref="RuntimeMeshException">The engine refused the call.</exception>
     public static unsafe Vector3[] GenerateNormals(ReadOnlySpan<Vector3> positions, ReadOnlySpan<uint> indices)
     {
         ValidatePositionsAndIndices(positions, indices, nameof(positions), nameof(indices));
@@ -73,9 +76,7 @@ public readonly ref struct MeshData
             );
         }
 
-        if (status == StatusCode.InvalidArgument)
-            throw new ArgumentException(NativeErrors.Describe("Normal generation failed", status));
-        NativeErrors.ThrowIfFailed(status, "Normal generation failed");
+        RuntimeMeshException.ThrowIfFailed(status, "Normal generation failed");
         return normals;
     }
 
@@ -110,9 +111,9 @@ public readonly ref struct MeshData
         {
             if (data.Colors.Length != vertexCount)
                 throw new ArgumentException("MeshData.Colors must be empty or match the vertex count.", paramName);
-            foreach (Color c in data.Colors)
+            foreach (Vector4 c in data.Colors)
             {
-                if (!float.IsFinite(c.R) || !float.IsFinite(c.G) || !float.IsFinite(c.B) || !float.IsFinite(c.A))
+                if (!float.IsFinite(c.X) || !float.IsFinite(c.Y) || !float.IsFinite(c.Z) || !float.IsFinite(c.W))
                     throw new ArgumentException("MeshData.Colors contains a non-finite component.", paramName);
             }
         }

@@ -777,10 +777,7 @@ fn convert_vertices(vertices: &SpineVertices, scale: f32) -> Result<VertexVertic
                             w.weight
                         };
                         (
-                            SkinInfluence {
-                                joint: w.bone as u16,
-                                weight,
-                            },
+                            SkinInfluence::new(w.bone as u16, weight),
                             Vec2::new(w.x * scale, w.y * scale),
                         )
                     })

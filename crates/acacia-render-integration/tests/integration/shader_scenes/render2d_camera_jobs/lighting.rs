@@ -61,7 +61,8 @@ fn lit_app_without_camera(gpu: &GpuDevice, format: TextureFormat) -> (App, GpuTe
         1.0,
     ));
     let entity = app.world.spawn();
-    app.world.add_component(entity, SpriteRenderer::new(sprite));
+    app.world
+        .add_component(entity, acacia_render2d::engine::sprite_renderer_from_handle(sprite));
     app.world.add_component(entity, WorldTransform2D::default());
     (app, output)
 }
@@ -348,7 +349,10 @@ fn each_camera2d_lights_its_own_view_with_the_lights_it_sees() {
                 .with_local_position(Vector2::new(x, 0.0))
                 .to_world();
             let entity = app.world.spawn();
-            app.world.add_component(entity, SpriteRenderer::new(sprite.clone()));
+            app.world.add_component(
+                entity,
+                acacia_render2d::engine::sprite_renderer_from_handle(sprite.clone()),
+            );
             app.world.add_component(entity, transform);
             let light = app.world.spawn();
             app.world.add_component(
@@ -483,7 +487,8 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
                 1.0,
             ));
             let entity = app.world.spawn();
-            app.world.add_component(entity, SpriteRenderer::new(sprite));
+            app.world
+                .add_component(entity, acacia_render2d::engine::sprite_renderer_from_handle(sprite));
             app.world.add_component(
                 entity,
                 acacia_ecs::Transform2D::identity()
@@ -635,7 +640,7 @@ fn render_smooth_scene_image(
     app.add_resource(BindGroupStore::new());
     app.add_plugin(RenderCorePlugin);
     app.world.insert_resource(acacia_render::ScreenSize::new(SIZE, SIZE));
-    app.world.insert_resource(PixelsPerUnit(1.0));
+    app.world.insert_resource(PixelsPerUnit::new(1.0));
 
     let mut pipeline = AcaciaRenderer::new();
     if with_post {
@@ -704,7 +709,8 @@ fn render_smooth_scene_image(
                 1.0,
             ));
             let entity = app.world.spawn();
-            app.world.add_component(entity, SpriteRenderer::new(sprite));
+            app.world
+                .add_component(entity, acacia_render2d::engine::sprite_renderer_from_handle(sprite));
             app.world.add_component(
                 entity,
                 acacia_ecs::Transform2D::identity()
@@ -735,7 +741,9 @@ fn render_smooth_scene_image(
                 acacia_render::TextRenderer::default()
                     .with_text("I")
                     .with_font_size(10.0)
+                    .unwrap()
                     .with_pixels_per_unit(1.0)
+                    .unwrap()
                     .with_color(Color::WHITE)
                     .with_raster_mode(pixel_mode),
             );
@@ -848,7 +856,8 @@ fn moving_2d_point_light_updates_its_rendered_shadow_on_the_same_frame() {
         1.0,
     ));
     let bg = app.world.spawn();
-    app.world.add_component(bg, SpriteRenderer::new(bg_sprite));
+    app.world
+        .add_component(bg, acacia_render2d::engine::sprite_renderer_from_handle(bg_sprite));
     app.world.add_component(bg, WorldTransform2D::default());
 
     let caster = app.world.spawn();

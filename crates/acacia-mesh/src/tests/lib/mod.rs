@@ -9,7 +9,7 @@ fn sample_mesh() -> Mesh {
         normals: vec![[0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
         uvs: uvs.clone(),
         uv_sets: vec![uvs],
-        colors: vec![acacia_core::Color::new(1.0, 0.0, 0.0, 1.0); 3],
+        colors: vec![[1.0, 0.0, 0.0, 1.0]; 3],
         tangents: vec![[1.0, 0.0, 0.0, 1.0]; 3],
         indices: vec![0, 1, 2],
         bounds: Aabb3D::new(Vector3::ZERO, Vector3::new(1.0, 1.0, 0.0)),

@@ -19,8 +19,11 @@ const STILL_FROM: usize = 4;
 fn upright_line(x: f32) -> LineRenderer {
     LineRenderer::default()
         .with_positions(vec![Vector3::new(x, -20.0, 10.0), Vector3::new(x, 20.0, 10.0)])
+        .unwrap()
         .with_start_width(2.0)
+        .unwrap()
         .with_end_width(2.0)
+        .unwrap()
         .with_start_color(acacia_core::Color::GREEN)
         .with_end_color(acacia_core::Color::GREEN)
 }

@@ -135,11 +135,10 @@ fn changing_runtime_cookie_copies_on_change_and_not_on_idle_frames() {
     assert_eq!(world.resource::<LightCookies3D>().atlas_stats().copy_count, 1);
 
     // Mutate pixel -> next frame copies again.
-    assert!(
-        world
-            .resource_mut::<RuntimeTextureRegistry>()
-            .set_pixel(handle, 1, 1, 1.0, 0.5, 0.25, 1.0)
-    );
+    world
+        .resource_mut::<RuntimeTextureRegistry>()
+        .set_pixel(handle, 1, 1, acacia_core::Vector4::new(1.0, 0.5, 0.25, 1.0))
+        .unwrap();
     prepare_light_cookies(&mut world);
     assert_eq!(world.resource::<LightCookies3D>().atlas_stats().copy_count, 2);
 
@@ -179,11 +178,11 @@ fn loading_cookie_and_valid_ies_runtime_texture_behave_as_specified() {
         .resource_mut::<RuntimeTextureRegistry>()
         .create(w, h, TextureFormat::Rgba8Unorm, &GraphicsLimits::default())
         .unwrap();
-    assert!(
-        world
-            .resource_mut::<RuntimeTextureRegistry>()
-            .set_pixels(ies_handle, &rgba)
-    );
+
+    world
+        .resource_mut::<RuntimeTextureRegistry>()
+        .set_pixels(ies_handle, &rgba)
+        .unwrap();
     let ies_entity = world.spawn();
     world.insert(
         ies_entity,

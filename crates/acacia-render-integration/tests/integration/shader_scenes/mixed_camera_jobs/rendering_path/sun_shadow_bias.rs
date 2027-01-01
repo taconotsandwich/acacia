@@ -156,7 +156,7 @@ fn sun_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_per_cascade()
                 app.world.add_component(
                     floor,
                     MeshRenderer::default()
-                        .with_material(mat)
+                        .with_material(mat.into())
                         .with_shadow_casting_mode(ShadowCastingMode::Off),
                 );
                 app.world.add_component(
@@ -175,7 +175,7 @@ fn sun_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_per_cascade()
                 app.world.add_component(
                     box_entity,
                     MeshRenderer::default()
-                        .with_material(mat)
+                        .with_material(mat.into())
                         .with_shadow_casting_mode(ShadowCastingMode::Off),
                 );
                 app.world.add_component(
@@ -380,7 +380,7 @@ fn sun_shadow_bias_has_no_acne_on_grazing_angle_floor() {
                         app.world.add_component(
                             floor,
                             MeshRenderer::default()
-                                .with_material(mat)
+                                .with_material(mat.into())
                                 .with_shadow_casting_mode(ShadowCastingMode::Off),
                         );
 
@@ -455,7 +455,7 @@ fn sun_shadow_depth_bias_override_acts_in_metres_independent_of_cascade_depth_ra
             app.world.add_component(
                 floor,
                 MeshRenderer::default()
-                    .with_material(mat)
+                    .with_material(mat.into())
                     .with_shadow_casting_mode(ShadowCastingMode::Off),
             );
             app.world.add_component(
@@ -475,7 +475,7 @@ fn sun_shadow_depth_bias_override_acts_in_metres_independent_of_cascade_depth_ra
             app.world.add_component(
                 blocker,
                 MeshRenderer::default()
-                    .with_material(mat)
+                    .with_material(mat.into())
                     .with_shadow_casting_mode(ShadowCastingMode::On),
             );
             app.world.add_component(
@@ -579,7 +579,7 @@ fn sun_shadow_bias_normal_mapped_floor_matches_shadows_off() {
                         app.world.add_component(
                             floor,
                             MeshRenderer::default()
-                                .with_material(mat)
+                                .with_material(mat.into())
                                 .with_shadow_casting_mode(ShadowCastingMode::Off),
                         );
 
@@ -680,7 +680,7 @@ fn sun_shadow_bias_edge_on_wall_and_box_stay_shadowed_behind_blocker() {
                         app.world.add_component(
                             receiver,
                             MeshRenderer::default()
-                                .with_material(mat)
+                                .with_material(mat.into())
                                 .with_shadow_casting_mode(ShadowCastingMode::On),
                         );
                         app.world.add_component(
@@ -699,7 +699,7 @@ fn sun_shadow_bias_edge_on_wall_and_box_stay_shadowed_behind_blocker() {
                         app.world.add_component(
                             blocker,
                             MeshRenderer::default()
-                                .with_material(mat)
+                                .with_material(mat.into())
                                 .with_shadow_casting_mode(ShadowCastingMode::Off),
                         );
                         app.world.add_component(

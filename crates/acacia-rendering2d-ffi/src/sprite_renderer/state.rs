@@ -1,7 +1,7 @@
 use std::cell::Cell;
 
 use crate::overlays::overlay_get_sprite_renderer;
-use acacia_core::Entity;
+use acacia_core::{AssetRef, Entity};
 use acacia_ecs::World;
 use acacia_render2d::{SpriteRenderer, SpriteRendererError, engine};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -46,7 +46,7 @@ fn sprite_renderer_for_alive(world: &World, entity: Entity) -> Result<SpriteRend
     };
     if let Some(pending) = is_deferred().then(|| overlay_get_sprite_renderer(entity)).flatten() {
         if let Some(sprite) = pending.sprite {
-            renderer.set_sprite(acacia_loader::Handle::new(sprite));
+            renderer.set_sprite(AssetRef::new(sprite));
         }
         if let Some(color) = pending.color {
             renderer.set_color(color);
@@ -82,7 +82,7 @@ fn sprite_renderer_for_alive(world: &World, entity: Entity) -> Result<SpriteRend
             renderer.set_mask_interaction(mask_interaction);
         }
         if let Some(material) = pending.material {
-            renderer.set_material(material.map(acacia_loader::Handle::new));
+            renderer.set_material(material.map(AssetRef::new));
         }
         if let Some(pivot_mode) = pending.pivot_mode {
             renderer.set_pivot_mode(pivot_mode);

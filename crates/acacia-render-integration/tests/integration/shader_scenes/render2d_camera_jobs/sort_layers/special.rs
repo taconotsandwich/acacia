@@ -183,7 +183,7 @@ fn a_custom_sprite_material_is_lit_on_its_own_layer_as_a_flat_sprite() {
         let tf = Transform2D::identity();
         app.world.add_component(
             custom,
-            SpriteRenderer::new(custom_sprite)
+            acacia_render2d::engine::sprite_renderer_from_handle(custom_sprite)
                 .with_sort_layer(SortLayer::new(7))
                 .with_sort_order(SortOrder::new(10))
                 .with_material(Some(mat_handle)),
@@ -526,7 +526,7 @@ fn polygon_sliced_and_tiled_sprites_respect_target_sort_layers() {
         let poly_tf = Transform2D::identity().with_local_position(Vector2::new(-20.0, 0.0));
         app.world.add_component(
             poly,
-            SpriteRenderer::new(loaded(poly_inner)).with_sort_layer(SortLayer::new(2)),
+            acacia_render2d::engine::sprite_renderer_from_handle(loaded(poly_inner)).with_sort_layer(SortLayer::new(2)),
         );
         app.world.add_component(poly, poly_tf);
         app.world.add_component(poly, poly_tf.to_world());
@@ -552,7 +552,7 @@ fn polygon_sliced_and_tiled_sprites_respect_target_sort_layers() {
         let sliced_tf = Transform2D::identity();
         app.world.add_component(
             sliced,
-            SpriteRenderer::new(bordered_handle.clone())
+            acacia_render2d::engine::sprite_renderer_from_handle(bordered_handle.clone())
                 .with_draw_mode(SpriteDrawMode::Sliced)
                 .with_size(Vector2::new(16.0, 48.0))
                 .unwrap()
@@ -566,7 +566,7 @@ fn polygon_sliced_and_tiled_sprites_respect_target_sort_layers() {
         let tiled_tf = Transform2D::identity().with_local_position(Vector2::new(20.0, 0.0));
         app.world.add_component(
             tiled,
-            SpriteRenderer::new(bordered_handle)
+            acacia_render2d::engine::sprite_renderer_from_handle(bordered_handle)
                 .with_draw_mode(SpriteDrawMode::Tiled)
                 .with_size(Vector2::new(16.0, 48.0))
                 .unwrap()

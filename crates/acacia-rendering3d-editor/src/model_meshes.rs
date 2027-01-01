@@ -14,7 +14,7 @@ fn read(world: &World, entity: Entity) -> Result<Option<ModelMesh>, &'static str
     let transform = world.get::<WorldTransform3D>(entity).ok_or("has no 3D transform")?;
     Ok(Some(ModelMesh {
         mesh: acacia_render3d::engine::mesh_filter_handle(&filter).id(),
-        material: renderer.material().0,
+        material: renderer.material().id(),
         transform: *transform,
         shadow_casting_mode: renderer.shadow_casting_mode(),
     }))

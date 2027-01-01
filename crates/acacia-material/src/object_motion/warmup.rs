@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::AssetRef;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct NeededMotionVariants {
@@ -33,7 +34,7 @@ pub(super) fn needed_variants(world: &World) -> NeededMotionVariants {
         }
         if let Some(material) = materials
             .iter()
-            .find(|material| material.usage.material == renderer.material())
+            .find(|material| AssetRef::from(material.usage.material) == renderer.material())
         {
             needed.deformed[usize::from(material.double_sided)] = true;
         }

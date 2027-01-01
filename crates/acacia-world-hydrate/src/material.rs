@@ -53,11 +53,12 @@ pub fn hydrate_material_assets(
     };
 
     let mut pending = Vec::new();
-    world.for_each_instance::<MeshRenderer>(IncludeInactive, |_, renderer| pending.push(renderer.material().0));
-    world
-        .for_each_instance::<InstancedMeshRenderer>(IncludeInactive, |_, renderer| pending.push(renderer.material().0));
-    world.for_each_instance::<BillboardRenderer>(IncludeInactive, |_, renderer| pending.push(renderer.material().0));
-    world.for_each_instance::<Decal>(IncludeInactive, |_, decal| pending.push(decal.material()));
+    world.for_each_instance::<MeshRenderer>(IncludeInactive, |_, renderer| pending.push(renderer.material().id()));
+    world.for_each_instance::<InstancedMeshRenderer>(IncludeInactive, |_, renderer| {
+        pending.push(renderer.material().id())
+    });
+    world.for_each_instance::<BillboardRenderer>(IncludeInactive, |_, renderer| pending.push(renderer.material().id()));
+    world.for_each_instance::<Decal>(IncludeInactive, |_, decal| pending.push(decal.material().id()));
 
     let mut loaded = 0;
     for asset_id in pending {

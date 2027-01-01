@@ -20,7 +20,7 @@ fn spawn_sorted<M: acacia_ecs::Component>(
     let entity = world.spawn();
     world.add_component(
         entity,
-        SpriteRenderer::new(sprite.clone())
+        crate::engine::sprite_renderer_from_handle(sprite.clone())
             .with_sort_layer(SortLayer::new(layer))
             .with_sort_order(SortOrder::new(order)),
     );

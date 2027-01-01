@@ -16,7 +16,7 @@ fn approx(a: Vec2, b: Vec2) -> bool {
 fn fit_viewport_updates_camera_zoom_and_refuses_invalid_inputs() {
     let mut harness = ScriptHarness::new();
     harness.insert_resource(ScreenSize::new(1280, 960));
-    harness.insert_resource(PixelsPerUnit(100.0));
+    harness.insert_resource(PixelsPerUnit::new(100.0));
 
     let cam = harness.spawn();
     harness.add_component(
@@ -62,7 +62,7 @@ fn fit_viewport_updates_camera_zoom_and_refuses_invalid_inputs() {
 fn world_and_screen_point_conversions_round_trip_and_validate() {
     let mut harness = ScriptHarness::new();
     harness.insert_resource(ScreenSize::new(800, 600));
-    harness.insert_resource(PixelsPerUnit(100.0));
+    harness.insert_resource(PixelsPerUnit::new(100.0));
 
     let world_cam = harness.spawn();
     harness.add_component(world_cam, Camera2D::default().with_zoom(2.0));
@@ -128,7 +128,7 @@ fn world_and_screen_point_inherit_project_default_snap_mode() {
 
     let mut harness = ScriptHarness::new();
     harness.insert_resource(ScreenSize::new(320, 180));
-    harness.insert_resource(PixelsPerUnit(100.0));
+    harness.insert_resource(PixelsPerUnit::new(100.0));
     harness.insert_resource(PixelPerfectDefaults {
         pixel_snap_mode: PixelSnapMode::Transform,
         upscale_filter: PixelUpscaleFilter::Nearest,

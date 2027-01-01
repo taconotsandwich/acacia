@@ -7,7 +7,7 @@
 use std::cell::Cell;
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, ComponentTypeId, Entity};
+use acacia_core::{AssetId, AssetRef, ComponentTypeId, Entity};
 use acacia_ffi_abi::{ArgError, IdIn, IdOut, Out, required};
 use acacia_render2d::{SpriteMask, SpriteMaskError, engine};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
@@ -63,7 +63,7 @@ fn read_sprite_mask(entity: Entity) -> Result<SpriteMask, StatusCode> {
         };
         if let Some(pending) = is_deferred().then(|| overlay_get_sprite_mask(entity)).flatten() {
             if let Some(sprite) = pending.sprite {
-                mask.set_sprite(acacia_loader::Handle::new(sprite));
+                mask.set_sprite(AssetRef::new(sprite));
             }
             if let Some(cutoff) = pending.alpha_cutoff {
                 engine::apply_set_alpha_cutoff(&mut mask, cutoff);
@@ -179,7 +179,7 @@ pub extern "C" fn acacia_sprite_mask_set_sprite(entity: FfiEntity, asset_id_ptr:
                     sprite_handle(world, id)
                 };
                 if let Some(mut mask) = world.get_component_mut::<SpriteMask>(e) {
-                    mask.set_sprite(handle);
+                    acacia_render2d::engine::sprite_mask_set_handle(&mut mask, handle);
                 }
             }
         };

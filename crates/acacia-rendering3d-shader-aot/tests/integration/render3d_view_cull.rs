@@ -92,7 +92,7 @@ fn spawn_cube(
     app.world
         .add_component(entity, acacia_render3d::engine::mesh_filter_from_handle(mesh.clone()));
     app.world
-        .add_component(entity, MeshRenderer::default().with_material(material));
+        .add_component(entity, MeshRenderer::default().with_material(material.into()));
     app.world.add_component(
         entity,
         acacia_ecs::engine::world_transform_3d(pos, glam::Quat::IDENTITY, glam::Vec3::ONE),
@@ -351,7 +351,7 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
     app.world
         .add_component(mirror, acacia_render3d::engine::mesh_filter_from_handle(cube.clone()));
     app.world
-        .add_component(mirror, MeshRenderer::default().with_material(mirror_mat));
+        .add_component(mirror, MeshRenderer::default().with_material(mirror_mat.into()));
     app.world.add_component(
         mirror,
         acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 0.0), Quat::IDENTITY, Vec3::new(4.0, 4.0, 0.2)),
@@ -395,7 +395,7 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
         acacia_render3d::engine::mesh_filter_from_handle(cube.clone()),
     );
     app.world
-        .add_component(green_panel, MeshRenderer::default().with_material(green_emit));
+        .add_component(green_panel, MeshRenderer::default().with_material(green_emit.into()));
     app.world.add_component(
         green_panel,
         acacia_ecs::engine::world_transform_3d(Vec3::new(-4.0, 0.0, 7.0), Quat::IDENTITY, Vec3::new(6.0, 8.0, 1.0)),
@@ -415,7 +415,7 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
     app.world
         .add_component(red_panel, acacia_render3d::engine::mesh_filter_from_handle(cube));
     app.world
-        .add_component(red_panel, MeshRenderer::default().with_material(red_emit));
+        .add_component(red_panel, MeshRenderer::default().with_material(red_emit.into()));
     app.world.add_component(
         red_panel,
         acacia_ecs::engine::world_transform_3d(Vec3::new(4.0, 0.0, 7.0), Quat::IDENTITY, Vec3::new(6.0, 8.0, 1.0)),

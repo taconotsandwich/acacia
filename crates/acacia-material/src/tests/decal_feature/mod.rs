@@ -1,6 +1,6 @@
 use super::*;
 use acacia_app::RenderLayerMask;
-use acacia_core::{AssetId, Color, MaterialPipelineKind};
+use acacia_core::{AssetId, AssetRef, Color, MaterialPipelineKind};
 use acacia_gpu::GpuTextureId;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::engine::NativeRenderFeature;
@@ -64,7 +64,7 @@ fn collect_decal_render_items_sorts_by_priority_then_entity() {
     world.add_component(
         low,
         Decal::default()
-            .with_material(AssetId::new())
+            .with_material(AssetRef::new(AssetId::new()))
             .with_priority(20)
             .with_layer_mask(RenderLayerMask::ALL)
             .with_channels(DecalChannels::ALBEDO),
@@ -75,7 +75,7 @@ fn collect_decal_render_items_sorts_by_priority_then_entity() {
     world.add_component(
         high,
         Decal::default()
-            .with_material(AssetId::new())
+            .with_material(AssetRef::new(AssetId::new()))
             .with_priority(10)
             .with_layer_mask(RenderLayerMask::ALL)
             .with_channels(DecalChannels::ALBEDO),
@@ -86,7 +86,7 @@ fn collect_decal_render_items_sorts_by_priority_then_entity() {
     world.add_component(
         also_high,
         Decal::default()
-            .with_material(AssetId::new())
+            .with_material(AssetRef::new(AssetId::new()))
             .with_priority(10)
             .with_layer_mask(RenderLayerMask::ALL)
             .with_channels(DecalChannels::NORMAL),
@@ -115,7 +115,7 @@ fn collect_decal_render_items_skips_empty_channels() {
     world.add_component(
         entity,
         Decal::default()
-            .with_material(AssetId::new())
+            .with_material(AssetRef::new(AssetId::new()))
             .with_priority(0)
             .with_layer_mask(RenderLayerMask::ALL)
             .with_channels(DecalChannels::NONE),
@@ -135,7 +135,7 @@ fn collect_decal_render_items_skips_disabled_decals() {
     world.add_component(
         entity,
         Decal::default()
-            .with_material(AssetId::new())
+            .with_material(AssetRef::new(AssetId::new()))
             .with_priority(0)
             .with_layer_mask(RenderLayerMask::ALL)
             .with_channels(DecalChannels::ALBEDO),
@@ -159,7 +159,7 @@ fn collect_decal_render_items_filters_layer_mask() {
     world.add_component(
         rejected,
         Decal::default()
-            .with_material(AssetId::new())
+            .with_material(AssetRef::new(AssetId::new()))
             .with_priority(0)
             .with_layer_mask(RenderLayerMask::new(0b0100))
             .with_channels(DecalChannels::ALBEDO),
@@ -171,7 +171,7 @@ fn collect_decal_render_items_filters_layer_mask() {
     world.add_component(
         accepted,
         Decal::default()
-            .with_material(AssetId::new())
+            .with_material(AssetRef::new(AssetId::new()))
             .with_priority(0)
             .with_layer_mask(RenderLayerMask::new(0b0100))
             .with_channels(DecalChannels::ALBEDO),
@@ -277,7 +277,7 @@ fn decal_params(kind: MaterialPipelineKind, insert: impl FnOnce(&mut MaterialSto
         world.insert(entity, WorldTransform3D::identity());
         world.insert(
             entity,
-            Decal::default().with_material(material.0).with_priority(priority),
+            Decal::default().with_material(material.into()).with_priority(priority),
         );
         entity
     });

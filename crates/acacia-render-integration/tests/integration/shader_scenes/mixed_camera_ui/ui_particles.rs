@@ -315,7 +315,7 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
         scale_factor: 1.0,
         ..Default::default()
     });
-    app.add_resource(PixelsPerUnit(1.0));
+    app.add_resource(PixelsPerUnit::new(1.0));
     app.add_resource(FrameTarget::imported(
         FrameTargetKind::Swapchain,
         output,

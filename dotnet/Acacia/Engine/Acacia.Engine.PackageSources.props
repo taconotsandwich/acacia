@@ -1748,9 +1748,13 @@
     <Compile Include="Rendering/CameraRenderOverrides.cs" />
     <Compile Include="Enablement/CameraRenderOverrides.g.cs" />
     <Compile Include="Rendering/ColorVision.cs" />
+    <Compile Include="Rendering/ColorVisionError.cs" />
+    <Compile Include="Rendering/ColorVisionException.cs" />
     <Compile Include="Rendering/ColorVisionDeficiency.cs" />
     <Compile Include="Rendering/ColorVisionMode.cs" />
     <Compile Include="Rendering/TextRenderer.cs" />
+    <Compile Include="Rendering/TextRendererError.cs" />
+    <Compile Include="Rendering/TextRendererException.cs" />
     <Compile Include="Enablement/TextRenderer.g.cs" />
     <Compile Include="Gizmos/RetainedGizmo2D.cs" />
     <Compile Include="Gizmos/GizmoRenderer2D.cs" />
@@ -1772,6 +1776,8 @@
     <Compile Include="Gizmos/GizmoScope3D.cs" />
     <Compile Include="Gizmos/Gizmos3D.cs" />
     <Compile Include="Rendering/Graphics.cs" />
+    <Compile Include="Rendering/GraphicsError.cs" />
+    <Compile Include="Rendering/GraphicsException.cs" />
     <Compile Include="Rendering/GraphicsDeviceLimits.cs" />
     <Compile Include="Rendering/GraphicsCapabilitiesInfo.cs" />
     <Compile Include="Rendering/GraphicsFeatures.cs" />
@@ -1799,6 +1805,8 @@
     <Compile Include="Rendering/CurrentRenderZones.cs" />
     <Compile Include="Rendering/MaterialInstanceAsset.cs" />
     <Compile Include="Rendering/RuntimeRenderTexture.cs" />
+    <Compile Include="Rendering/RuntimeRenderTextureError.cs" />
+    <Compile Include="Rendering/RuntimeRenderTextureException.cs" />
     <Compile Include="Rendering/FilterMode.cs" />
     <Compile Include="Rendering/RenderTextureAsset.cs" />
     <Compile Include="Rendering/RenderTextureDescriptor.cs" />
@@ -1815,7 +1823,8 @@
     <Compile Include="Rendering/ScreenSize.cs" />
     <Compile Include="Rendering/SortLayerSettingsAsset.cs" />
     <Compile Include="Rendering/RuntimeTexture.cs" />
-    <Compile Include="Rendering/TextureFilterMode.cs" />
+    <Compile Include="Rendering/RuntimeTextureError.cs" />
+    <Compile Include="Rendering/RuntimeTextureException.cs" />
     <Compile Include="Rendering/TextureFormat.cs" />
     <Compile Include="Rendering/TextureFormatGuards.cs" />
     <Compile Include="Rendering/TextureWrapMode.cs" />
@@ -1837,7 +1846,6 @@
     <Compile Include="Enablement/SortingGroup.g.cs" />
     <Compile Include="Rendering2D/SpriteAsset.cs" />
     <Compile Include="Rendering2D/SpriteDrawMode.cs" />
-    <Compile Include="Rendering2D/SpriteFilterMode.cs" />
     <Compile Include="Rendering2D/SpriteMask.cs" />
     <Compile Include="Rendering2D/SpriteMaskError.cs" />
     <Compile Include="Rendering2D/SpriteMaskException.cs" />
@@ -1950,11 +1958,15 @@
     <Compile Include="Rendering3D/BlendShapeException.cs" />
     <Compile Include="Rendering3D/BlendShapes.cs" />
     <Compile Include="Rendering3D/MaterialOverrides.cs" />
+    <Compile Include="Rendering3D/MaterialOverrideError.cs" />
+    <Compile Include="Rendering3D/MaterialOverrideException.cs" />
     <Compile Include="Rendering3D/MaterialPropertyKey.cs" />
     <Compile Include="Rendering3D/MeshData.cs" />
     <Compile Include="Rendering3D/MeshKind.cs" />
     <Compile Include="Rendering3D/MeshRef.cs" />
     <Compile Include="Rendering3D/RuntimeMesh.cs" />
+    <Compile Include="Rendering3D/RuntimeMeshError.cs" />
+    <Compile Include="Rendering3D/RuntimeMeshException.cs" />
     <Compile Include="Rendering3D/LitMaterialKeys.g.cs" />
     <Compile Include="Rendering3D/PbrMaterialKeys.g.cs" />
     <Compile Include="Rendering3D/StylizedMaterialKeys.g.cs" />
@@ -1991,6 +2003,8 @@
     <Compile Include="Rendering/DrawMeshDesc.Rendering3D.cs" />
     <Compile Include="Rendering3D/AcaciaRenderer3DAsset.cs" />
     <Compile Include="Rendering3D/BillboardRenderer.cs" />
+    <Compile Include="Rendering3D/BillboardRendererError.cs" />
+    <Compile Include="Rendering3D/BillboardRendererException.cs" />
     <Compile Include="Rendering3D/Decal.cs" />
     <Compile Include="Rendering3D/DecalChannels.cs" />
     <Compile Include="Enablement/Decal.g.cs" />
@@ -1999,6 +2013,8 @@
     <Compile Include="Rendering3D/InstancedMeshRenderer.cs" />
     <Compile Include="Rendering3D/LineAlignment.cs" />
     <Compile Include="Rendering3D/LineRenderer.cs" />
+    <Compile Include="Rendering3D/LineRendererError.cs" />
+    <Compile Include="Rendering3D/LineRendererException.cs" />
     <Compile Include="Rendering3D/TextureMode.cs" />
     <Compile Include="Rendering3D/MeshFilter.cs" />
     <Compile Include="Rendering3D/MeshRenderer.cs" />

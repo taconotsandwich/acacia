@@ -36,7 +36,7 @@ pub(super) fn spawn(app: &mut App, material: PbrMaterial, position: Vec3, scale:
     app.world.add_component(
         e,
         MeshRenderer::default()
-            .with_material(id)
+            .with_material(id.into())
             .with_shadow_casting_mode(if casts {
                 acacia_core::ShadowCastingMode::On
             } else {

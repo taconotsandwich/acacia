@@ -9,9 +9,9 @@ use acacia_node::NodeComponent;
 use glam::Vec3;
 use std::num::NonZeroUsize;
 
-use crate::engine::TrailRendererState;
+use crate::engine::{self, TrailRendererState};
 use crate::ribbon::RibbonShape;
-use crate::types::{LineAlignment, TextureMode};
+use crate::types::{LineAlignment, LineRendererError, TextureMode};
 
 const MAX_TRAIL_SAMPLES_PER_UPDATE: usize = 4096;
 
@@ -258,56 +258,80 @@ impl TrailRenderer {
         self.time
     }
 
-    pub fn set_time(&mut self, time: f32) {
+    /// Errors, and changes nothing, unless the time is finite and not negative.
+    pub fn set_time(&mut self, time: f32) -> Result<(), LineRendererError> {
+        let time = engine::check_trail_set_time(self, time)?;
+        self.store_time(time);
+        Ok(())
+    }
+
+    pub(crate) fn store_time(&mut self, time: f32) {
         self.time = time;
     }
 
-    #[must_use]
-    pub fn with_time(mut self, time: f32) -> Self {
-        self.time = time;
-        self
+    pub fn with_time(mut self, time: f32) -> Result<Self, LineRendererError> {
+        self.set_time(time)?;
+        Ok(self)
     }
 
     pub fn min_vertex_distance(&self) -> f32 {
         self.min_vertex_distance
     }
 
-    pub fn set_min_vertex_distance(&mut self, distance: f32) {
+    /// Errors, and changes nothing, unless the distance is finite and not negative.
+    pub fn set_min_vertex_distance(&mut self, distance: f32) -> Result<(), LineRendererError> {
+        let distance = engine::check_trail_set_min_vertex_distance(self, distance)?;
+        self.store_min_vertex_distance(distance);
+        Ok(())
+    }
+
+    pub(crate) fn store_min_vertex_distance(&mut self, distance: f32) {
         self.min_vertex_distance = distance;
     }
 
-    #[must_use]
-    pub fn with_min_vertex_distance(mut self, distance: f32) -> Self {
-        self.min_vertex_distance = distance;
-        self
+    pub fn with_min_vertex_distance(mut self, distance: f32) -> Result<Self, LineRendererError> {
+        self.set_min_vertex_distance(distance)?;
+        Ok(self)
     }
 
     pub fn start_width(&self) -> f32 {
         self.start_width
     }
 
-    pub fn set_start_width(&mut self, width: f32) {
+    /// Errors, and changes nothing, unless the width is finite and not negative.
+    pub fn set_start_width(&mut self, width: f32) -> Result<(), LineRendererError> {
+        let width = engine::check_trail_set_start_width(self, width)?;
+        self.store_start_width(width);
+        Ok(())
+    }
+
+    pub(crate) fn store_start_width(&mut self, width: f32) {
         self.start_width = width;
     }
 
-    #[must_use]
-    pub fn with_start_width(mut self, width: f32) -> Self {
-        self.start_width = width;
-        self
+    pub fn with_start_width(mut self, width: f32) -> Result<Self, LineRendererError> {
+        self.set_start_width(width)?;
+        Ok(self)
     }
 
     pub fn end_width(&self) -> f32 {
         self.end_width
     }
 
-    pub fn set_end_width(&mut self, width: f32) {
+    /// Errors, and changes nothing, unless the width is finite and not negative.
+    pub fn set_end_width(&mut self, width: f32) -> Result<(), LineRendererError> {
+        let width = engine::check_trail_set_end_width(self, width)?;
+        self.store_end_width(width);
+        Ok(())
+    }
+
+    pub(crate) fn store_end_width(&mut self, width: f32) {
         self.end_width = width;
     }
 
-    #[must_use]
-    pub fn with_end_width(mut self, width: f32) -> Self {
-        self.end_width = width;
-        self
+    pub fn with_end_width(mut self, width: f32) -> Result<Self, LineRendererError> {
+        self.set_end_width(width)?;
+        Ok(self)
     }
 
     pub fn start_color(&self) -> Color {

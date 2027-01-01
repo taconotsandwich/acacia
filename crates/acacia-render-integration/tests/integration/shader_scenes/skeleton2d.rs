@@ -29,6 +29,7 @@ use acacia_render::{
 use acacia_render2d::{
     Camera2D, Camera2DJobsPlugin, PixelsPerUnit, RenderPlugin2D, Sprite, SpriteAlphaEncoding, SpriteAtlasTextures,
     SpriteNormalMapBindings, SpritePlugin, SpriteRenderResources, SpriteRenderer, TextureAtlas,
+    engine::sprite_renderer_from_handle,
 };
 use acacia_rhi::TextureFormat;
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet};
@@ -180,7 +181,7 @@ fn skeleton_2d_app(gpu: &GpuDevice, extra_registries: &[CrateRegistry], format: 
     app.add_resource(RenderTargetSettings::default());
     app.add_resource(AcaciaRenderer::new());
     app.add_resource(ScreenSize::new(SIZE, SIZE));
-    app.add_resource(PixelsPerUnit(1.0));
+    app.add_resource(PixelsPerUnit::new(1.0));
 
     let output = texture(gpu, &mut app.world.resource_mut::<TextureStore>(), format);
     app.add_resource(RhiRenderGraph::new(SIZE, SIZE));
@@ -382,9 +383,8 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
         let atlas = make_atlas_from_rgba(&mut app, &gpu, &quad_rgba, SpriteAlphaEncoding::Premultiplied);
         let sp =
             acacia_render2d::engine::sprite_from_atlas(atlas, Rect::new(32.0, 32.0, 16.0, 16.0), Vec2::splat(0.5), 1.0);
-        let sp_handle = loaded(sp);
         let e = app.world.spawn();
-        app.world.add_component(e, SpriteRenderer::new(sp_handle));
+        app.world.add_component(e, sprite_renderer_from_handle(loaded(sp)));
         app.world.add_component(
             e,
             acacia_ecs::Transform2D::identity()
@@ -517,8 +517,8 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
             1.0,
         ));
         let bg_e = app.world.spawn();
-        app.world
-            .add_component(bg_e, SpriteRenderer::new(bg_sp).with_sort_order(SortOrder::new(-2)));
+        let backdrop = sprite_renderer_from_handle(bg_sp).with_sort_order(SortOrder::new(-2));
+        app.world.add_component(bg_e, backdrop);
         app.world.add_component(
             bg_e,
             acacia_ecs::Transform2D::identity()
@@ -664,7 +664,7 @@ fn lit_skeleton_renders_cleanly_between_sprites_before_and_after_it() {
     app.add_resource(RenderTargetSettings::default());
     app.add_resource(AcaciaRenderer::new());
     app.add_resource(ScreenSize::new(SIZE, SIZE));
-    app.add_resource(PixelsPerUnit(1.0));
+    app.add_resource(PixelsPerUnit::new(1.0));
     app.add_resource(BufferStore::new());
     app.add_resource(BindGroupStore::new());
 
@@ -709,7 +709,7 @@ fn lit_skeleton_renders_cleanly_between_sprites_before_and_after_it() {
     let before = app.world.spawn();
     app.world.add_component(
         before,
-        SpriteRenderer::new(grey_handle.clone()).with_sort_order(SortOrder::new(-5)),
+        sprite_renderer_from_handle(grey_handle.clone()).with_sort_order(SortOrder::new(-5)),
     );
     app.world.add_component(
         before,
@@ -741,7 +741,7 @@ fn lit_skeleton_renders_cleanly_between_sprites_before_and_after_it() {
     let after = app.world.spawn();
     app.world.add_component(
         after,
-        SpriteRenderer::new(grey_handle).with_sort_order(SortOrder::new(5)),
+        sprite_renderer_from_handle(grey_handle).with_sort_order(SortOrder::new(5)),
     );
     app.world.add_component(
         after,
@@ -798,10 +798,10 @@ fn build_30_attachment_skeleton_and_skin(sprite_id: AssetId, sprite: &Sprite) ->
     let influences = SkinInfluences::new(
         vec![1, 1, 1, 1],
         vec![
-            SkinInfluence { joint: 0, weight: 1.0 },
-            SkinInfluence { joint: 0, weight: 1.0 },
-            SkinInfluence { joint: 1, weight: 1.0 },
-            SkinInfluence { joint: 1, weight: 1.0 },
+            SkinInfluence::new(0, 1.0),
+            SkinInfluence::new(0, 1.0),
+            SkinInfluence::new(1, 1.0),
+            SkinInfluence::new(1, 1.0),
         ],
     )
     .unwrap();
@@ -928,7 +928,7 @@ fn skeleton_gpu_buffers_and_texture_scans_reuse_steady_state_and_cull_offscreen(
     world.insert_resource(SpriteAtlasTextures::new());
     world.insert_resource(SpriteNormalMapBindings::new());
     world.insert_resource(ScreenSize::new(640, 360));
-    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(PixelsPerUnit::new(1.0));
 
     let atlas = loaded(acacia_render2d::engine::texture_atlas_from_data(
         acacia_render2d::engine::TextureAtlasData {

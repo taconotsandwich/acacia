@@ -6,6 +6,7 @@ use acacia_ffi_abi::{ArgError, Out, copy_exact, out_slice};
 use acacia_material::AuthoredMaterialStore;
 use acacia_render::material::MaterialPropertyKind;
 use acacia_render3d::engine::{MaterialBindingLayouts, MaterialOverrideValue, material_property_key_from_bits};
+use acacia_rendering_ffi::rendering_error::rendering_call;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::with_alive_entity;
 use acacia_scripting_core::types::FfiTextureRef;
@@ -30,7 +31,7 @@ pub unsafe extern "C" fn acacia_project_material_get_uniform(
     out_words: *mut u32,
     word_count: usize,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         let kind = match uniform_kind(kind, word_count) {
             Ok(kind) => kind,
             Err(status) => return status,
@@ -68,7 +69,7 @@ pub extern "C" fn acacia_project_material_get_texture(
     key: u64,
     out_texture: Out<'_, FfiTextureRef>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out_texture.is_null() {
             return report("out_texture", ArgError::Null { len: None });
         }

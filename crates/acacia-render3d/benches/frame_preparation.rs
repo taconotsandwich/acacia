@@ -52,7 +52,7 @@ fn static_scene(count: usize) -> (World, Vec<Entity>) {
                 ),
             );
             world.add_component(entity, acacia_render3d::engine::mesh_filter_from_handle(mesh.clone()));
-            world.add_component(entity, MeshRenderer::default().with_material(material));
+            world.add_component(entity, MeshRenderer::default().with_material(material.into()));
             entity
         })
         .collect();
@@ -160,7 +160,7 @@ fn material_overrides(bencher: &mut Bencher<'_, acacia_benchmark_support::Instru
     let entities: Vec<Entity> = (0..count)
         .map(|_| {
             let entity = world.spawn();
-            world.insert(entity, MeshRenderer::default().with_material(material));
+            world.insert(entity, MeshRenderer::default().with_material(material.into()));
             entity
         })
         .collect();
@@ -216,10 +216,7 @@ impl MorphTargetSource for SyntheticTarget {
 fn synthetic_skinning() -> (Vec<Mat4>, SkinInfluences) {
     let matrices = vec![Mat4::IDENTITY; JOINT_COUNT];
     let list = (0..VERTEX_COUNT)
-        .map(|index| SkinInfluence {
-            joint: (index % JOINT_COUNT) as u16,
-            weight: 1.0,
-        })
+        .map(|index| SkinInfluence::new((index % JOINT_COUNT) as u16, 1.0))
         .collect();
     let influences = SkinInfluences::new(vec![1; VERTEX_COUNT], list).expect("one influence per vertex");
     (matrices, influences)

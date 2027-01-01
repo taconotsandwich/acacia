@@ -3418,6 +3418,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_renderer_set_feature_enabled();
         #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
         fn acacia_renderer_set_feature_setting();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_rendering_last_error();
         #[cfg(feature = "acacia-physics2d")]
         fn acacia_rigidbody2d_add_force();
         #[cfg(feature = "acacia-physics2d")]
@@ -8451,6 +8453,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_renderer_set_feature_enabled as *const () as usize);
     #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
     black_box(acacia_renderer_set_feature_setting as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_rendering_last_error as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_rigidbody2d_add_force as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]

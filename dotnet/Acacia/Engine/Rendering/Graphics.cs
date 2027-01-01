@@ -212,9 +212,6 @@ public static class Graphics
         }
     }
 
-    private static void ThrowIfFailed(StatusCode status, string context)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe(context, status));
-    }
+    private static void ThrowIfFailed(StatusCode status, string context) =>
+        GraphicsException.ThrowIfFailed(status, context);
 }

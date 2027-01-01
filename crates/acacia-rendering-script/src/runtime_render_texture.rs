@@ -1,16 +1,17 @@
 use acacia_core::TextureRef;
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
-use acacia_gpu::{DroppedHandles, RuntimeRenderTextureEntry, RuntimeRenderTextureRegistry, TextureFormat};
+use acacia_gpu::{
+    DroppedHandles, RuntimeRenderTextureEntry, RuntimeRenderTextureError, RuntimeRenderTextureRegistry, TextureFormat,
+};
 use acacia_rhi::Handle;
 use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
 
-use crate::RuntimeRenderTextureError;
-
 /// Description of an offscreen render texture, the twin of C#
 /// `RenderTextureDescriptor`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct RenderTextureDescriptor {
     pub width: u32,
     pub height: u32,
@@ -18,6 +19,11 @@ pub struct RenderTextureDescriptor {
 }
 
 impl RenderTextureDescriptor {
+    /// A render texture of `width` by `height` pixels of `format`.
+    pub const fn new(width: u32, height: u32, format: TextureFormat) -> Self {
+        Self { width, height, format }
+    }
+
     /// Whether `format` is a floating-point HDR color format.
     pub const fn is_hdr(self) -> bool {
         matches!(

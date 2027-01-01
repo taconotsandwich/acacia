@@ -21,7 +21,7 @@ fn camera_guides_include_virtual_reference_rect_when_framing_differs() {
     let mut app = acacia_app::App::new();
     app.world.register_component::<Camera2D>("Camera2D");
     app.world.register_component::<WorldTransform2D>("WorldTransform2D");
-    app.world.insert_resource(PixelsPerUnit(16.0));
+    app.world.insert_resource(PixelsPerUnit::new(16.0));
     let view = create(&mut app, [0.0, 0.0, 0.0, 1.0]);
     let cam = app.world.spawn();
     app.world.add_component(
@@ -56,12 +56,12 @@ fn camera_2d_virtual_reference_rect_and_guides_cover_scaling_and_framing_modes()
     let mut app = acacia_app::App::new();
     app.world.register_component::<Camera2D>("Camera2D");
     app.world.register_component::<WorldTransform2D>("WorldTransform2D");
-    app.world.insert_resource(PixelsPerUnit(16.0));
+    app.world.insert_resource(PixelsPerUnit::new(16.0));
     let view = create(&mut app, [0.0, 0.0, 0.0, 1.0]);
     assert_eq!(view.pixels_per_unit(&app.world), Some(16.0));
 
     let screen = ScreenSize::new(1280, 1080);
-    let settings = Render2DSettings::from_ppu(PixelsPerUnit(16.0));
+    let settings = Render2DSettings::from_ppu(PixelsPerUnit::new(16.0));
     let free = Camera2D::default().with_scaling_mode(PixelScalingMode::Free);
     assert_eq!(
         camera_2d_virtual_reference_rect(&free, Vec2::ZERO, &screen, &settings),

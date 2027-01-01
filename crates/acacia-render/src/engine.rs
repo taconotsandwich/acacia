@@ -8,14 +8,16 @@ use acacia_gpu::{ComputeKernel, GpuError, GpuTextureId};
 use acacia_rhi::{BufferUsages, PrimitiveTopology as RhiPrimitiveTopology};
 
 use crate::camera::{CameraRef, CameraViewport, CameraViewportPixels};
+use crate::color_vision::ColorVisionError;
 use crate::error::RenderGraphError;
 use crate::feature::RenderingPath;
+use crate::graphics::GraphicsError;
 use crate::material::{MaterialInstance, MaterialInstanceTexture, MaterialShader, TextureSampler};
 use crate::render_graph::{
     ComputeDispatchDesc, GraphBufferUsage, PrimitiveTopology, RenderBufferHandle, RenderGraph, RenderGraphContext,
     RenderSortCriteria, RenderTextureHandle,
 };
-use crate::world_text::TextRenderer;
+use crate::world_text::{TextRenderer, TextRendererError};
 
 pub use crate::allocator::{PhysicalResource, ResourceAllocations};
 pub use crate::builder::PassBuilder;
@@ -373,9 +375,9 @@ pub fn viewport_aspect(viewport: CameraViewport, target_width: u32, target_heigh
 /// Convert an authored `rendering_path` integer into a [`RenderingPath`].
 pub const fn rendering_path_from_authored(value: i64) -> Option<RenderingPath> {
     match value {
-        0 => Some(RenderingPath::Forward),
-        1 => Some(RenderingPath::ForwardPlus),
-        2 => Some(RenderingPath::Deferred),
+        0 => Some(RenderingPath::Deferred),
+        1 => Some(RenderingPath::Forward),
+        2 => Some(RenderingPath::ForwardPlus),
         _ => None,
     }
 }
@@ -483,15 +485,43 @@ pub fn pack_material_instance_uniforms(shader: &MaterialShader, instance: &Mater
 }
 
 /// Validate all fields of a [`TextRenderer`].
-pub fn validate_text_renderer(renderer: &TextRenderer) -> Result<(), &'static str> {
+pub fn validate_text_renderer(renderer: &TextRenderer) -> Result<(), TextRendererError> {
     renderer.validate_internal()
 }
 
-/// Validation failure for a [`TextRenderer`] property write.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum TextRendererWriteError {
-    #[error("{0}")]
-    Invalid(&'static str),
+/// The place of `error` in C# `TextRendererError`.
+pub const fn text_renderer_error_code(error: TextRendererError) -> u8 {
+    match error {
+        TextRendererError::InvalidFontSize { .. } => 0,
+        TextRendererError::InvalidPixelsPerUnit { .. } => 1,
+        TextRendererError::InvalidMaxWidth { .. } => 2,
+        TextRendererError::InvalidColor => 3,
+    }
+}
+
+/// The place of `error` in C# `ColorVisionError`.
+pub const fn color_vision_error_code(error: ColorVisionError) -> u8 {
+    match error {
+        ColorVisionError::InvalidStrength { .. } => 0,
+    }
+}
+
+/// The place of `error` in C# `GraphicsError`.
+pub const fn graphics_error_code(error: GraphicsError) -> u8 {
+    match error {
+        GraphicsError::InvalidRenderScale { .. } => 0,
+        GraphicsError::InvalidBrightness { .. } => 1,
+        GraphicsError::NilBlitSource => 2,
+        GraphicsError::SameBlitTarget => 3,
+        GraphicsError::StaleBlitSource => 4,
+        GraphicsError::StaleBlitDestination => 5,
+        GraphicsError::BlitAssetNotLoaded => 6,
+        GraphicsError::UnsupportedBlitTexture => 7,
+        GraphicsError::MissingResource(_) => 8,
+        GraphicsError::GpuUnavailable => 9,
+        GraphicsError::RenderersNotAssembled => 10,
+        GraphicsError::UnknownQualityLevel { .. } => 11,
+    }
 }
 
 /// Decode a raw C ABI byte ordinal into a [`acacia_text::GlyphRasterMode`].
@@ -525,7 +555,7 @@ pub fn check_text_renderer_fields(
     pixels_per_unit: f32,
     max_width: f32,
     raster_mode: acacia_text::GlyphRasterMode,
-) -> Result<ValidatedTextRendererFields, TextRendererWriteError> {
+) -> Result<ValidatedTextRendererFields, TextRendererError> {
     let candidate = TextRenderer {
         text: String::new(),
         font,
@@ -538,7 +568,7 @@ pub fn check_text_renderer_fields(
         max_width,
         raster_mode,
     };
-    candidate.validate_internal().map_err(TextRendererWriteError::Invalid)?;
+    candidate.validate_internal()?;
     Ok(ValidatedTextRendererFields {
         font,
         font_size,

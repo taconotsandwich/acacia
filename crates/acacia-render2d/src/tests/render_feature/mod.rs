@@ -99,20 +99,23 @@ fn script_cull_2d_entities_filters_by_frustum_visibility_and_layers() {
     let sprite = loaded_sprite(atlas);
 
     let inside = world.spawn();
-    world.add_component(inside, SpriteRenderer::new(sprite.clone()));
+    world.add_component(inside, crate::engine::sprite_renderer_from_handle(sprite.clone()));
     world.add_component(inside, make_global(Vec2::ZERO));
     world.add_component(inside, RenderLayers(0b0001));
 
     let outside = world.spawn();
-    world.add_component(outside, SpriteRenderer::new(sprite.clone()));
+    world.add_component(outside, crate::engine::sprite_renderer_from_handle(sprite.clone()));
     world.add_component(outside, make_global(Vec2::new(50.0, 0.0)));
 
     let hidden = world.spawn();
-    world.add_component(hidden, SpriteRenderer::new(sprite.clone()).with_visible(false));
+    world.add_component(
+        hidden,
+        crate::engine::sprite_renderer_from_handle(sprite.clone()).with_visible(false),
+    );
     world.add_component(hidden, make_global(Vec2::ZERO));
 
     let other_layer = world.spawn();
-    world.add_component(other_layer, SpriteRenderer::new(sprite));
+    world.add_component(other_layer, crate::engine::sprite_renderer_from_handle(sprite));
     world.add_component(other_layer, make_global(Vec2::ZERO));
     world.add_component(other_layer, RenderLayers(0b0010));
 
@@ -177,7 +180,7 @@ fn collect_single_sprite_inside_viewport() {
     let sprite = loaded_sprite(atlas);
 
     let e = world.spawn();
-    world.add_component(e, SpriteRenderer::new(sprite));
+    world.add_component(e, crate::engine::sprite_renderer_from_handle(sprite));
     world.add_component(e, make_global(Vec2::ZERO));
 
     let frame = collect_sprites(&world);
@@ -192,7 +195,7 @@ fn collect_culls_sprite_off_screen() {
     let sprite = loaded_sprite(atlas);
 
     let e = world.spawn();
-    world.add_component(e, SpriteRenderer::new(sprite));
+    world.add_component(e, crate::engine::sprite_renderer_from_handle(sprite));
     world.add_component(e, make_global(Vec2::new(1_000.0, 0.0)));
 
     let frame = collect_sprites(&world);
@@ -205,7 +208,7 @@ fn collect_culls_against_the_camera_it_is_given() {
     let atlas = loaded_atlas();
     let sprite = loaded_sprite(atlas);
     let e = world.spawn();
-    world.add_component(e, SpriteRenderer::new(sprite));
+    world.add_component(e, crate::engine::sprite_renderer_from_handle(sprite));
     world.add_component(e, make_global(Vec2::new(1_000.0, 0.0)));
     let camera = RenderCamera2D {
         entity: world.spawn(),
@@ -226,10 +229,13 @@ fn collect_draws_only_the_layers_in_the_cameras_culling_mask() {
     let sprite = loaded_sprite(loaded_atlas());
     // No `RenderLayers` puts a sprite on the default layer.
     let default_layer = world.spawn();
-    world.add_component(default_layer, SpriteRenderer::new(sprite.clone()));
+    world.add_component(
+        default_layer,
+        crate::engine::sprite_renderer_from_handle(sprite.clone()),
+    );
     world.add_component(default_layer, make_global(Vec2::ZERO));
     let layer_three = world.spawn();
-    world.add_component(layer_three, SpriteRenderer::new(sprite));
+    world.add_component(layer_three, crate::engine::sprite_renderer_from_handle(sprite));
     world.add_component(layer_three, make_global(Vec2::new(1.0, 0.0)));
     world.add_component(layer_three, RenderLayers(1 << 3));
 
@@ -270,7 +276,10 @@ fn collect_culls_against_the_cameras_target_texture() {
     world.insert_resource(targets);
     // Inside the 800x600 screen's view, outside the 100x100 target's.
     let e = world.spawn();
-    world.add_component(e, SpriteRenderer::new(loaded_sprite(loaded_atlas())));
+    world.add_component(
+        e,
+        crate::engine::sprite_renderer_from_handle(loaded_sprite(loaded_atlas())),
+    );
     world.add_component(e, make_global(Vec2::new(3.0, 0.0)));
 
     let target_ref = acacia_core::engine::texture_ref_from_parts(
@@ -298,7 +307,10 @@ fn collect_invisible_renderer_is_excluded() {
     let sprite = loaded_sprite(atlas);
 
     let e = world.spawn();
-    world.add_component(e, SpriteRenderer::new(sprite).with_visible(false));
+    world.add_component(
+        e,
+        crate::engine::sprite_renderer_from_handle(sprite).with_visible(false),
+    );
     world.add_component(e, make_global(Vec2::ZERO));
 
     let frame = collect_sprites(&world);
@@ -311,7 +323,7 @@ fn collect_skips_a_disabled_renderer_or_inactive_entity() {
     let sprite = loaded_sprite(loaded_atlas());
     let mut spawn = |x: f32| {
         let e = world.spawn();
-        world.add_component(e, SpriteRenderer::new(sprite.clone()));
+        world.add_component(e, crate::engine::sprite_renderer_from_handle(sprite.clone()));
         world.add_component(e, make_global(Vec2::new(x, 0.0)));
         e
     };
@@ -337,7 +349,7 @@ fn collect_sorts_by_layer_and_order() {
     let a = world.spawn();
     world.add_component(
         a,
-        SpriteRenderer::new(sprite.clone())
+        crate::engine::sprite_renderer_from_handle(sprite.clone())
             .with_sort_layer(SortLayer::new(0))
             .with_sort_order(SortOrder::new(5)),
     );
@@ -346,14 +358,17 @@ fn collect_sorts_by_layer_and_order() {
     let b = world.spawn();
     world.add_component(
         b,
-        SpriteRenderer::new(sprite.clone())
+        crate::engine::sprite_renderer_from_handle(sprite.clone())
             .with_sort_layer(SortLayer::new(0))
             .with_sort_order(SortOrder::new(-2)),
     );
     world.add_component(b, make_global(Vec2::ZERO));
 
     let c = world.spawn();
-    world.add_component(c, SpriteRenderer::new(sprite).with_sort_layer(SortLayer::new(1)));
+    world.add_component(
+        c,
+        crate::engine::sprite_renderer_from_handle(sprite).with_sort_layer(SortLayer::new(1)),
+    );
     world.add_component(c, make_global(Vec2::ZERO));
 
     let frame = collect_sprites(&world);
@@ -369,12 +384,12 @@ fn collect_applies_ysort_marker() {
     let sprite = loaded_sprite(atlas);
 
     let top = world.spawn();
-    world.add_component(top, SpriteRenderer::new(sprite.clone()));
+    world.add_component(top, crate::engine::sprite_renderer_from_handle(sprite.clone()));
     world.add_component(top, make_global(Vec2::new(0.0, 1.0)));
     world.add_component(top, YSort);
 
     let bottom = world.spawn();
-    world.add_component(bottom, SpriteRenderer::new(sprite));
+    world.add_component(bottom, crate::engine::sprite_renderer_from_handle(sprite));
     world.add_component(bottom, make_global(Vec2::new(0.0, -1.0)));
     world.add_component(bottom, YSort);
 
@@ -432,7 +447,7 @@ fn collect_uses_the_registered_effective_sprite_override() {
     register_stub_override(&mut world, overridden);
 
     let e = world.spawn();
-    world.add_component(e, SpriteRenderer::new(authored.clone()));
+    world.add_component(e, crate::engine::sprite_renderer_from_handle(authored.clone()));
     world.add_component(e, make_global(Vec2::ZERO));
     world.add_component(e, StubOverride);
 
@@ -466,7 +481,7 @@ fn collect_falls_back_to_the_authored_sprite_without_the_marker() {
     register_stub_override(&mut world, loaded_sprite(loaded_atlas()));
 
     let e = world.spawn();
-    world.add_component(e, SpriteRenderer::new(authored));
+    world.add_component(e, crate::engine::sprite_renderer_from_handle(authored));
     world.add_component(e, make_global(Vec2::ZERO));
 
     let frame = collect_sprites(&world);
@@ -486,7 +501,7 @@ fn collect_atlas_list_is_sorted_by_asset_id() {
     for (i, atlas) in atlases.iter().enumerate() {
         let sprite = loaded_sprite(atlas.clone());
         let e = world.spawn();
-        world.add_component(e, SpriteRenderer::new(sprite));
+        world.add_component(e, crate::engine::sprite_renderer_from_handle(sprite));
         world.add_component(e, make_global(Vec2::new(i as f32 * 0.1, 0.0)));
     }
 
@@ -512,11 +527,11 @@ fn collect_breaks_sort_key_ties_by_entity() {
     let sprite = loaded_sprite(atlas);
 
     let a = world.spawn();
-    world.add_component(a, SpriteRenderer::new(sprite.clone()));
+    world.add_component(a, crate::engine::sprite_renderer_from_handle(sprite.clone()));
     world.add_component(a, make_global(Vec2::new(-1.0, 0.0)));
 
     let b = world.spawn();
-    world.add_component(b, SpriteRenderer::new(sprite));
+    world.add_component(b, crate::engine::sprite_renderer_from_handle(sprite));
     world.add_component(b, make_global(Vec2::new(1.0, 0.0)));
 
     let frame = collect_sprites(&world);
@@ -540,7 +555,7 @@ fn collect_breaks_sort_key_ties_by_entity() {
 
 #[test]
 fn collect_and_cull_respect_sliced_tiled_sizes_and_filter_override() {
-    use crate::renderer::{SpriteDrawMode, SpriteFilterMode};
+    use crate::renderer::SpriteDrawMode;
 
     let mut world = world_with_camera((400, 400));
     let atlas = loaded_atlas(); // Linear atlas
@@ -556,18 +571,18 @@ fn collect_and_cull_respect_sliced_tiled_sizes_and_filter_override() {
     let sliced = world.spawn();
     world.add_component(
         sliced,
-        SpriteRenderer::new(sprite.clone())
+        crate::engine::sprite_renderer_from_handle(sprite.clone())
             .with_draw_mode(SpriteDrawMode::Sliced)
             .with_size(Vector2::new(2.0, 1.5))
             .unwrap()
-            .with_filter_mode(SpriteFilterMode::Nearest),
+            .with_filter_mode(Some(FilterMode::Nearest)),
     );
     world.add_component(sliced, make_global(Vec2::ZERO));
 
     let zero_sized = world.spawn();
     world.add_component(
         zero_sized,
-        SpriteRenderer::new(sprite)
+        crate::engine::sprite_renderer_from_handle(sprite)
             .with_draw_mode(SpriteDrawMode::Tiled)
             .with_size(Vector2::ZERO)
             .unwrap(),
@@ -614,7 +629,7 @@ fn collect_sprites_packs_effective_sort_layer_for_simple_sliced_tiled_and_sortin
     let simple = world.spawn();
     world.add_component(
         simple,
-        SpriteRenderer::new(sprite.clone()).with_sort_layer(SortLayer::new(3)),
+        crate::engine::sprite_renderer_from_handle(sprite.clone()).with_sort_layer(SortLayer::new(3)),
     );
     world.add_component(simple, make_global(Vec2::ZERO));
 
@@ -624,7 +639,7 @@ fn collect_sprites_packs_effective_sort_layer_for_simple_sliced_tiled_and_sortin
     let grouped_child = world.spawn();
     world.add_component(
         grouped_child,
-        SpriteRenderer::new(sprite.clone()).with_sort_layer(SortLayer::new(1)),
+        crate::engine::sprite_renderer_from_handle(sprite.clone()).with_sort_layer(SortLayer::new(1)),
     );
     world.add_component(grouped_child, make_global(Vec2::ZERO));
     world.add_component(grouped_child, Parent(group));
@@ -633,7 +648,7 @@ fn collect_sprites_packs_effective_sort_layer_for_simple_sliced_tiled_and_sortin
     let sliced = world.spawn();
     world.add_component(
         sliced,
-        SpriteRenderer::new(sprite.clone())
+        crate::engine::sprite_renderer_from_handle(sprite.clone())
             .with_draw_mode(SpriteDrawMode::Sliced)
             .with_size(Vector2::new(2.0, 1.5))
             .unwrap()
@@ -644,7 +659,7 @@ fn collect_sprites_packs_effective_sort_layer_for_simple_sliced_tiled_and_sortin
     let tiled = world.spawn();
     world.add_component(
         tiled,
-        SpriteRenderer::new(sprite)
+        crate::engine::sprite_renderer_from_handle(sprite)
             .with_draw_mode(SpriteDrawMode::Tiled)
             .with_size(Vector2::new(1.5, 1.5))
             .unwrap()

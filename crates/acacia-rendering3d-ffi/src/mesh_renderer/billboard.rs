@@ -1,10 +1,11 @@
 use crate::overlays::PendingBillboardRenderer;
+use crate::rendering_error::refuse_billboard;
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, Vector2};
+use acacia_core::{AssetRef, Vector2};
 use acacia_ffi_abi::{In, Out, required};
-use acacia_render3d::{BillboardRenderer, MaterialId};
+use acacia_render3d::{BillboardRenderer, BillboardRendererError};
+use acacia_rendering_ffi::rendering_error::rendering_call;
 use acacia_scripting_core::ffi::access::{read_overlaid_or_component, write_overlaid_or_enqueue};
-use acacia_scripting_core::ffi::validation::require_non_negative;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 /// FFI-safe billboard renderer component.
@@ -21,7 +22,7 @@ pub struct FfiBillboardRenderer {
 impl From<BillboardRenderer> for FfiBillboardRenderer {
     fn from(renderer: BillboardRenderer) -> Self {
         FfiBillboardRenderer {
-            material: *renderer.material().0.value().as_bytes(),
+            material: *renderer.material().id().value().as_bytes(),
             size_x: renderer.size().x,
             size_y: renderer.size().y,
             sort_order: renderer.sort_order().value(),
@@ -30,28 +31,24 @@ impl From<BillboardRenderer> for FfiBillboardRenderer {
     }
 }
 
-impl From<FfiBillboardRenderer> for BillboardRenderer {
-    fn from(ffi: FfiBillboardRenderer) -> Self {
-        BillboardRenderer::default()
-            .with_material(MaterialId(AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.material))))
-            .with_size(Vector2::new(ffi.size_x, ffi.size_y))
-            .with_sort_layer(SortLayer::new(ffi.sort_layer))
-            .with_sort_order(SortOrder::new(ffi.sort_order))
-    }
-}
+impl TryFrom<FfiBillboardRenderer> for BillboardRenderer {
+    type Error = BillboardRendererError;
 
-fn validate_billboard_renderer(data: &FfiBillboardRenderer) -> Result<(), StatusCode> {
-    require_non_negative(data.size_x, "size_x")?;
-    require_non_negative(data.size_y, "size_y")?;
-    Ok(())
+    fn try_from(ffi: FfiBillboardRenderer) -> Result<Self, Self::Error> {
+        Ok(BillboardRenderer::default()
+            .with_material(AssetRef::from_uuid(uuid::Uuid::from_bytes(ffi.material)))
+            .with_size(Vector2::new(ffi.size_x, ffi.size_y))?
+            .with_sort_layer(SortLayer::new(ffi.sort_layer))
+            .with_sort_order(SortOrder::new(ffi.sort_order)))
+    }
 }
 
 pub(crate) fn write_billboard_renderer(
     world: &mut acacia_ecs::World,
     entity: acacia_core::Entity,
-    data: &FfiBillboardRenderer,
+    renderer: BillboardRenderer,
 ) {
-    world.add_component(entity, BillboardRenderer::from(*data));
+    world.add_component(entity, renderer);
 }
 
 fn pending_billboard_renderer_from_ffi(ffi: &FfiBillboardRenderer) -> PendingBillboardRenderer {
@@ -77,7 +74,7 @@ fn ffi_from_pending_billboard_renderer(pending: &PendingBillboardRenderer) -> Ff
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_billboard_renderer_get(entity: FfiEntity, out: Out<'_, FfiBillboardRenderer>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         read_overlaid_or_component::<BillboardRenderer, _, PendingBillboardRenderer>(
             entity,
             "acacia.billboard_renderer",
@@ -92,29 +89,30 @@ pub extern "C" fn acacia_billboard_renderer_get(entity: FfiEntity, out: Out<'_, 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_billboard_renderer_set(entity: FfiEntity, data: In<'_, FfiBillboardRenderer>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         let ffi_renderer = match required(data) {
             Ok(data) => *data,
             Err(err) => return report("data", err),
         };
-        if let Err(status) = validate_billboard_renderer(&ffi_renderer) {
-            return status;
-        }
+        let renderer = match BillboardRenderer::try_from(ffi_renderer) {
+            Ok(renderer) => renderer,
+            Err(error) => return refuse_billboard(error),
+        };
 
         write_overlaid_or_enqueue(
             entity,
             "acacia.billboard_renderer",
             pending_billboard_renderer_from_ffi(&ffi_renderer),
-            move |e| {
-                acacia_scripting_ffi::domain_commands::push_domain_command(
-                    crate::commands::Render3dCommand::SetBillboardRenderer {
-                        entity: e,
-                        data: ffi_renderer,
-                    },
-                );
+            {
+                let renderer = renderer.clone();
+                move |entity| {
+                    acacia_scripting_ffi::domain_commands::push_domain_command(
+                        crate::commands::Render3dCommand::SetBillboardRenderer { entity, renderer },
+                    );
+                }
             },
-            move |world, e| {
-                write_billboard_renderer(world, e, &ffi_renderer);
+            move |world, entity| {
+                write_billboard_renderer(world, entity, renderer);
                 StatusCode::Ok
             },
         )

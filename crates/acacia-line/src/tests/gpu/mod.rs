@@ -232,7 +232,7 @@ fn sync_world_selects_memory_intent_skips_missing_or_empty_and_tracks_eviction()
 
     let line_entity = world.spawn();
     let mut line = LineRenderer::default();
-    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X]);
+    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X]).unwrap();
     line.rebuild_ribbon(None);
     world.add_component(line_entity, line);
 

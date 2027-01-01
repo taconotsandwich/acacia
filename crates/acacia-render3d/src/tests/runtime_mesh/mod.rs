@@ -1,7 +1,7 @@
 use acacia_core::engine::ToGlam;
 use std::collections::HashSet;
 
-use acacia_core::{Aabb3D, AssetId, AssetRef, Color, Quaternion, Vector2, Vector3, Vector4};
+use acacia_core::{Aabb3D, AssetId, AssetRef, Quaternion, Vector2, Vector3, Vector4};
 use acacia_ecs::{IntoSystem, System, World, WorldTransform3D};
 use acacia_gpu::BufferStore;
 use acacia_mesh::{Mesh, MeshVertexAttributes};
@@ -41,7 +41,11 @@ fn registry_create_update_destroy_and_generational_handle_invalidation() {
     let positions = triangle_positions();
     let normals = [Vector3::UNIT_Z; 3];
     let uvs = [Vector2::ZERO, Vector2::UNIT_X, Vector2::UNIT_Y];
-    let colors = [Color::RED, Color::GREEN, Color::BLUE];
+    let colors = [
+        Vector4::new(1.0, 0.0, 0.0, 1.0),
+        Vector4::new(0.0, 1.0, 0.0, 1.0),
+        Vector4::new(0.0, 0.0, 4.0, 1.0),
+    ];
     let indices = triangle_indices();
 
     let handle = registry
@@ -70,7 +74,7 @@ fn registry_create_update_destroy_and_generational_handle_invalidation() {
         3,
         "tangents auto-generate when normals and UVs are supplied"
     );
-    assert_eq!(acacia_mesh::engine::colors(entry.mesh())[2], Color::BLUE);
+    assert_eq!(acacia_mesh::engine::colors(entry.mesh())[2], [0.0, 0.0, 4.0, 1.0]);
 
     let quad_positions = [
         Vector3::new(-1.0, -1.0, 0.0),
@@ -207,7 +211,7 @@ fn validation_rejects_every_malformed_channel_and_preserves_existing_entry() {
         registry.create(&MeshData {
             positions: &positions,
             indices: &indices,
-            colors: &[Color::WHITE; 4],
+            colors: &[Vector4::ONE; 4],
             ..Default::default()
         }),
         Err(RuntimeMeshError::ChannelLengthMismatch {
@@ -703,4 +707,29 @@ fn rust_script_missing_registry_returns_error() {
             Some(RuntimeMeshError::MissingResource("RuntimeMeshRegistry"))
         );
     });
+}
+
+#[test]
+fn error_codes_are_the_places_of_the_csharp_enum() {
+    let errors = [
+        RuntimeMeshError::EmptyPositions,
+        RuntimeMeshError::EmptyIndices,
+        RuntimeMeshError::IndicesNotTriangular { count: 1 },
+        RuntimeMeshError::IndexOutOfRange {
+            index: 3,
+            vertex_count: 3,
+        },
+        RuntimeMeshError::ChannelLengthMismatch {
+            channel: "normals",
+            expected: 3,
+            found: 2,
+        },
+        RuntimeMeshError::NonFiniteVertexData { channel: "normals" },
+        RuntimeMeshError::MissingResource("RuntimeMeshRegistry"),
+        RuntimeMeshError::InvalidHandle,
+    ];
+    assert_eq!(
+        errors.map(crate::engine::runtime_mesh_error_code),
+        [0, 1, 2, 3, 4, 5, 6, 7]
+    );
 }

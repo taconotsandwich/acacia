@@ -87,7 +87,7 @@ fn one_draw_item_per_terrain2d() {
     app.world.register_component::<RenderLayers>("RenderLayers");
     app.world.register_component::<Camera2D>("Camera2D");
     app.world.insert_resource(ScreenSize::new(320, 200));
-    app.world.insert_resource(PixelsPerUnit(16.0));
+    app.world.insert_resource(PixelsPerUnit::new(16.0));
 
     let profile = profile();
     let front = spawn_terrain(&mut app.world, &profile, Vec2::new(-3.0, 0.0), 2, -7);

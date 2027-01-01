@@ -163,6 +163,7 @@ pub enum GizmoPivotMode {
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum FilterMode {
     #[default]
     Nearest = 0,
@@ -194,6 +195,7 @@ impl FilterMode {
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum TextureWrapMode {
     #[default]
     Repeat = 0,
@@ -293,6 +295,7 @@ pub enum MaterialPipelineKind {
 /// Controls how a 3D mesh or tilemap participates in shadow-map and scene passes.
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum ShadowCastingMode {
     /// Draws in scene passes and casts shadows with front-face culling on
     /// single-sided materials, so back faces write shadow depth. A

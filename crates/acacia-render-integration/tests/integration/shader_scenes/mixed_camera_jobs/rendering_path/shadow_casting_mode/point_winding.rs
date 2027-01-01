@@ -122,7 +122,7 @@ fn point_light_mirrored_winding_across_all_axes_and_paths() {
             app.world.add_component(
                 receiver,
                 MeshRenderer::default()
-                    .with_material(mat)
+                    .with_material(mat.into())
                     .with_shadow_casting_mode(ShadowCastingMode::Off),
             );
             app.world.add_component(
@@ -228,7 +228,7 @@ fn point_light_closed_box_casts_full_shadow_without_acne_or_contact_leak_at_defa
         app.world.add_component(
             floor,
             MeshRenderer::default()
-                .with_material(mat)
+                .with_material(mat.into())
                 .with_shadow_casting_mode(ShadowCastingMode::Off),
         );
         app.world.add_component(
@@ -247,7 +247,7 @@ fn point_light_closed_box_casts_full_shadow_without_acne_or_contact_leak_at_defa
         app.world.add_component(
             box_entity,
             MeshRenderer::default()
-                .with_material(mat)
+                .with_material(mat.into())
                 .with_shadow_casting_mode(ShadowCastingMode::Off),
         );
         app.world.add_component(

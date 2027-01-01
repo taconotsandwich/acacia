@@ -1,6 +1,7 @@
 //! Script-facing API re-exports.
 
 pub use crate::BillboardRenderer;
+pub use crate::BillboardRendererError;
 pub use crate::Camera3D;
 pub use crate::Camera3DError;
 pub use crate::CameraLens;
@@ -14,7 +15,7 @@ pub use crate::GlobalIllumination;
 pub use crate::InstanceSpace;
 pub use crate::InstancedMeshError;
 pub use crate::InstancedMeshRenderer;
-pub use crate::MaterialId;
+pub use crate::Material;
 pub use crate::MaterialOverrideError;
 pub use crate::MaterialOverrides;
 pub use crate::MaterialPropertyKey;

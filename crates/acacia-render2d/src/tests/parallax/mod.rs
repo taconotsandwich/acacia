@@ -301,7 +301,7 @@ fn setup_parallax_render_world() -> (
     world.register_component::<YSort>("YSort");
     world.register_component::<IsometricSort>("IsometricSort");
     world.insert_resource(ScreenSize::new(1000, 1000));
-    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(PixelsPerUnit::new(1.0));
     world.insert_resource(ParallaxOffsetScratch::default());
 
     let sprite_asset = make_loaded_sprite(Vec2::splat(32.0), Vec2::ZERO);
@@ -311,7 +311,7 @@ fn setup_parallax_render_world() -> (
     world.add_component(camera, make_global(Vec2::new(100.0, 200.0)));
 
     let entity = world.spawn();
-    world.add_component(entity, SpriteRenderer::new(sprite_asset));
+    world.add_component(entity, crate::engine::sprite_renderer_from_handle(sprite_asset));
     world.add_component(entity, make_global(Vec2::new(10.0, 20.0)));
     world.add_component(entity, layer_with_scroll(Vec2::splat(0.5)));
 
@@ -519,7 +519,7 @@ fn repeating_layer_updates_gpu_table_and_collect_on_zoom_resize_and_late_atlas_w
     world.register_component::<YSort>("YSort");
     world.register_component::<IsometricSort>("IsometricSort");
     world.insert_resource(ScreenSize::new(200, 100));
-    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(PixelsPerUnit::new(1.0));
     world.insert_resource(ParallaxOffsetScratch::default());
 
     // Start with an atlas that is still loading while the sprite asset is already loaded.
@@ -542,7 +542,7 @@ fn repeating_layer_updates_gpu_table_and_collect_on_zoom_resize_and_late_atlas_w
     world.add_component(camera, make_global(Vec2::ZERO));
 
     let entity = world.spawn();
-    world.add_component(entity, SpriteRenderer::new(sprite));
+    world.add_component(entity, crate::engine::sprite_renderer_from_handle(sprite));
     world.add_component(entity, make_global(Vec2::ZERO));
     world.add_component(entity, YSort);
     world.add_component(
@@ -647,7 +647,7 @@ fn bounds_centred_wrap_keeps_off_picture_pivot_visible_and_caps_tiny_repeat_size
     world.register_component::<YSort>("YSort");
     world.register_component::<IsometricSort>("IsometricSort");
     world.insert_resource(ScreenSize::new(200, 100));
-    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(PixelsPerUnit::new(1.0));
     world.insert_resource(ParallaxOffsetScratch::default());
 
     let camera = world.spawn();
@@ -659,7 +659,7 @@ fn bounds_centred_wrap_keeps_off_picture_pivot_visible_and_caps_tiny_repeat_size
     // places the visual centre away from the pivot. Also test extreme scale + tiny period!
     let sprite = make_loaded_sprite(Vec2::new(100.0, 50.0), Vec2::new(0.0, 0.5));
     let entity = world.spawn();
-    world.add_component(entity, SpriteRenderer::new(sprite));
+    world.add_component(entity, crate::engine::sprite_renderer_from_handle(sprite));
     world.add_component(entity, make_global(Vec2::new(-50_350.0, 0.0)));
     world.add_component(
         entity,
@@ -718,7 +718,7 @@ fn far_from_origin_camera_keeps_exact_f32_positions_and_m_zero_matches_non_repea
     world.register_component::<ParallaxOffset>("ParallaxOffset");
     world.register_component::<RenderLayers>("RenderLayers");
     world.insert_resource(ScreenSize::new(200, 100));
-    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(PixelsPerUnit::new(1.0));
 
     // m == 0 bit-identity check between repeating and non-repeating layers.
     let cam = world.spawn();
@@ -727,12 +727,12 @@ fn far_from_origin_camera_keeps_exact_f32_positions_and_m_zero_matches_non_repea
 
     let sprite_a = make_loaded_sprite(Vec2::new(100.0, 50.0), Vec2::splat(0.5));
     let non_rep = world.spawn();
-    world.add_component(non_rep, SpriteRenderer::new(sprite_a.clone()));
+    world.add_component(non_rep, crate::engine::sprite_renderer_from_handle(sprite_a.clone()));
     world.add_component(non_rep, make_global(Vec2::new(10.0, -5.0)));
     world.add_component(non_rep, layer_with_scroll(Vec2::new(0.3, 0.7)));
 
     let rep_m0 = world.spawn();
-    world.add_component(rep_m0, SpriteRenderer::new(sprite_a));
+    world.add_component(rep_m0, crate::engine::sprite_renderer_from_handle(sprite_a));
     world.add_component(rep_m0, make_global(Vec2::new(10.0, -5.0)));
     world.add_component(
         rep_m0,
@@ -760,7 +760,7 @@ fn far_from_origin_camera_keeps_exact_f32_positions_and_m_zero_matches_non_repea
     let far_entity = world.spawn();
     world.add_component(
         far_entity,
-        SpriteRenderer::new(make_loaded_sprite(Vec2::new(100.0, 50.0), Vec2::splat(0.5))),
+        crate::engine::sprite_renderer_from_handle(make_loaded_sprite(Vec2::new(100.0, 50.0), Vec2::splat(0.5))),
     );
     world.add_component(far_entity, make_global(Vec2::ZERO));
     world.add_component(
@@ -805,7 +805,7 @@ fn autoscroll_advances_without_camera2d_honors_clock_preserves_snapshots_and_han
     let entity = world.spawn();
     world.add_component(
         entity,
-        SpriteRenderer::new(make_loaded_sprite(Vec2::splat(10.0), Vec2::splat(0.5))),
+        crate::engine::sprite_renderer_from_handle(make_loaded_sprite(Vec2::splat(10.0), Vec2::splat(0.5))),
     );
     world.add_component(entity, make_global(Vec2::new(100.0, 20.0)));
     world.add_component(
@@ -879,7 +879,7 @@ fn multi_camera_views_retain_gpu_table_extra_slots_without_free_list_churn() {
     world.register_component::<YSort>("YSort");
     world.register_component::<IsometricSort>("IsometricSort");
     world.insert_resource(ScreenSize::new(200, 100));
-    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(PixelsPerUnit::new(1.0));
     world.insert_resource(ParallaxOffsetScratch::default());
 
     let wide_cam = Camera2D::default().with_zoom(0.25);
@@ -894,7 +894,7 @@ fn multi_camera_views_retain_gpu_table_extra_slots_without_free_list_churn() {
     let entity = world.spawn();
     world.add_component(
         entity,
-        SpriteRenderer::new(make_loaded_sprite(Vec2::new(100.0, 50.0), Vec2::splat(0.5))),
+        crate::engine::sprite_renderer_from_handle(make_loaded_sprite(Vec2::new(100.0, 50.0), Vec2::splat(0.5))),
     );
     world.add_component(entity, make_global(Vec2::ZERO));
     world.add_component(
@@ -984,7 +984,7 @@ fn cull_2d_entities_finds_panned_repeating_layer_once_and_snap_helper_uses_direc
     world.register_component::<ParallaxOffset>("ParallaxOffset");
     world.register_component::<RenderLayers>("RenderLayers");
     world.insert_resource(ScreenSize::new(200, 100));
-    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(PixelsPerUnit::new(1.0));
 
     let cam_pos = Vec2::new(5_000.0, 0.0);
     let cam_entity = world.spawn();
@@ -995,7 +995,7 @@ fn cull_2d_entities_finds_panned_repeating_layer_once_and_snap_helper_uses_direc
     let entity = world.spawn();
     world.add_component(
         entity,
-        SpriteRenderer::new(make_loaded_sprite(Vec2::new(100.0, 50.0), Vec2::splat(0.5))),
+        crate::engine::sprite_renderer_from_handle(make_loaded_sprite(Vec2::new(100.0, 50.0), Vec2::splat(0.5))),
     );
     world.add_component(entity, make_global(Vec2::ZERO));
     world.add_component(

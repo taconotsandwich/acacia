@@ -291,8 +291,8 @@ fn height_at_unit_zoom(world: &World, camera: &acacia_render2d::Camera2D) -> Res
         .get_resource::<PixelsPerUnit>()
         .map(|value| *value)
         .unwrap_or_default()
-        .0;
-    if screen.width() == 0 || screen.height() == 0 || !ppu.is_finite() || ppu <= 0. {
+        .value();
+    if screen.width() == 0 || screen.height() == 0 {
         return Err(TweenOutcome::BindingInvalidated);
     }
     let height = acacia_render::engine::viewport_pixel_rect(camera.viewport(), screen.width(), screen.height()).height

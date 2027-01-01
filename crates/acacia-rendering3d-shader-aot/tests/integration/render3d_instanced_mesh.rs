@@ -57,7 +57,7 @@ fn instanced_mesh_draws_local_world_visible_count_and_clear() {
         acacia_ecs::engine::world_transform_3d(Vec3::new(16.0, 0.0, 0.0), Quat::IDENTITY, Vec3::ONE),
     );
     let mut renderer = instanced_mesh_renderer_from_handle(loaded_cube())
-        .with_material(mat_id)
+        .with_material(mat_id.into())
         .unwrap()
         .with_space(InstanceSpace::Local)
         .with_sort_layer(SortLayer::new(2))
@@ -165,20 +165,18 @@ fn instanced_mesh_with_runtime_mesh_draws_updates_and_stops_after_drop() {
     let handle = app
         .world
         .resource_mut::<RuntimeMeshRegistry>()
-        .create(&MeshData {
-            positions: script_slice(&positions),
-            indices: &indices,
-            normals: &normals,
-            uvs: script_slice(&uvs),
-            colors: &[Color::GREEN; 4],
-            tangents: &[],
-        })
+        .create(
+            &MeshData::new(script_slice(&positions), &indices)
+                .with_normals(&normals)
+                .with_uvs(script_slice(&uvs))
+                .with_colors(&[Color::GREEN.to_linear(); 4]),
+        )
         .unwrap();
 
     let entity = app.world.spawn();
     let mut renderer = InstancedMeshRenderer::default()
         .with_mesh(mesh_ref_from_parts(MeshRefParts::Runtime(handle.value())))
-        .with_material(mat_id)
+        .with_material(mat_id.into())
         .unwrap()
         .with_space(InstanceSpace::World);
     renderer
@@ -206,14 +204,10 @@ fn instanced_mesh_with_runtime_mesh_draws_updates_and_stops_after_drop() {
         .resource_mut::<RuntimeMeshRegistry>()
         .update(
             handle,
-            &MeshData {
-                positions: script_slice(&positions),
-                indices: &indices,
-                normals: &normals,
-                uvs: script_slice(&uvs),
-                colors: &[Color::BLUE; 4],
-                tangents: &[],
-            },
+            &MeshData::new(script_slice(&positions), &indices)
+                .with_normals(&normals)
+                .with_uvs(script_slice(&uvs))
+                .with_colors(&[Color::BLUE.to_linear(); 4]),
         )
         .unwrap();
     let frame2 = render(&mut app, &target, &gpu);
@@ -276,7 +270,7 @@ fn instanced_mesh_draws_with_stylized_material() {
 
     let entity = app.world.spawn();
     let mut renderer = instanced_mesh_renderer_from_handle(loaded_cube())
-        .with_material(mat_id)
+        .with_material(mat_id.into())
         .unwrap()
         .with_space(InstanceSpace::World);
     renderer
@@ -398,7 +392,7 @@ fn instanced_mesh_draws_with_authored_opaque_material() {
 
     let entity = app.world.spawn();
     let mut renderer = instanced_mesh_renderer_from_handle(loaded_cube())
-        .with_material(mat_id)
+        .with_material(mat_id.into())
         .unwrap()
         .with_space(InstanceSpace::World);
     renderer
@@ -504,7 +498,7 @@ fn instanced_mesh_authored_material_emits_opaque_and_custom_pass_and_skips_trans
 
     let entity = app.world.spawn();
     let mut renderer = instanced_mesh_renderer_from_handle(loaded_cube())
-        .with_material(mat_id)
+        .with_material(mat_id.into())
         .unwrap()
         .with_space(InstanceSpace::World);
     renderer

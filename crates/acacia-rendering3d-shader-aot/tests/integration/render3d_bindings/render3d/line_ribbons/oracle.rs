@@ -430,23 +430,18 @@ fn cumulative_lengths(points: &[Vec3], closed: bool) -> (Vec<f32>, f32) {
 
 fn texture_u(mode: TextureMode, distance: f32, total_length: f32, point_index: usize, segment_count: usize) -> f32 {
     match mode {
-        TextureMode::Stretch => {
-            if total_length > 0.0 {
-                distance / total_length
-            } else {
-                0.0
-            }
-        }
         TextureMode::Tile => distance,
         TextureMode::DistributePerSegment => point_index as f32 / segment_count.max(1) as f32,
+        _ if total_length > 0.0 => distance / total_length,
+        _ => 0.0,
     }
 }
 
 fn side_for(tangent: Vec3, point: Vec3, camera_pos: Vec3, transform_z_axis: Vec3, alignment: LineAlignment) -> Vec3 {
     let tangent = safe_tangent(tangent);
     let reference = match alignment {
-        LineAlignment::View => (camera_pos - point).normalize_or_zero(),
         LineAlignment::TransformZ => transform_z_axis.normalize_or_zero(),
+        _ => (camera_pos - point).normalize_or_zero(),
     };
     let side = tangent.cross(reference).normalize_or_zero();
     if side != Vec3::ZERO {

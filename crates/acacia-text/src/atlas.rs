@@ -22,6 +22,7 @@ const PADDING: u32 = 1;
 /// How a glyph's bitmap is rasterized into the shared [`GlyphAtlas`].
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub enum GlyphRasterMode {
     /// Antialiased pixel-grid alpha coverage bitmap.
     #[default]

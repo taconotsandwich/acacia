@@ -110,7 +110,10 @@ public partial class ProjectSettingsTests
             Graphics.QualityLevel = null;
             Assert.Null(Graphics.QualityLevel);
 
-            Assert.Throws<InvalidOperationException>(() => Graphics.QualityLevel = 2);
+            Assert.Equal(
+                GraphicsError.UnknownQualityLevel,
+                Assert.Throws<GraphicsException>(() => Graphics.QualityLevel = 2).Error
+            );
             Assert.Null(Graphics.QualityLevel);
         }
         finally

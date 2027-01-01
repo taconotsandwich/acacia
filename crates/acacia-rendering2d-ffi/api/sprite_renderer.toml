@@ -166,7 +166,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "mode", type = "u8" },
 ]
-doc = "Set the per-renderer sampler filter mode override (0 = Atlas, 1 = Nearest, 2 = Linear)."
+doc = "Set the per-renderer sampler filter mode override (0 = Nearest, 1 = Linear, 255 = the atlas's filter)."
 
 [[functions]]
 name = "acacia_sprite_renderer_get_filter_mode"
@@ -175,7 +175,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out_mode", type = "*mut u8" },
 ]
-doc = "Read the per-renderer sampler filter mode override (0 = Atlas, 1 = Nearest, 2 = Linear)."
+doc = "Read the per-renderer sampler filter mode override (0 = Nearest, 1 = Linear, 255 = the atlas's filter)."
 
 [[functions]]
 name = "acacia_sprite_renderer_set_mask_interaction"

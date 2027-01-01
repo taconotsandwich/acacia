@@ -90,7 +90,7 @@ fn nearest_mesh_skips_shadows_only_renderers() {
     world.add_component(
         shadows_only,
         MeshRenderer::default()
-            .with_material(MaterialId(AssetId::new()))
+            .with_material(MaterialId(AssetId::new()).into())
             .with_shadow_casting_mode(ShadowCastingMode::ShadowsOnly),
     );
 
@@ -100,7 +100,7 @@ fn nearest_mesh_skips_shadows_only_renderers() {
     world.add_component(
         visible,
         MeshRenderer::default()
-            .with_material(MaterialId(AssetId::new()))
+            .with_material(MaterialId(AssetId::new()).into())
             .with_shadow_casting_mode(ShadowCastingMode::On),
     );
 

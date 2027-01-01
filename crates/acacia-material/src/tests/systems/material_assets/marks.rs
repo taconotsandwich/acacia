@@ -198,7 +198,7 @@ impl Scene {
 
     fn spawn(&mut self, material: AssetId) -> Entity {
         let entity = self.world.spawn();
-        let renderer = MeshRenderer::default().with_material(MaterialId(material));
+        let renderer = MeshRenderer::default().with_material(MaterialId(material).into());
         self.world.insert(entity, renderer);
         entity
     }

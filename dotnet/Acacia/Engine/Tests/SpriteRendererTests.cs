@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Editor.Testing;
+using Acacia.Engine.Rendering;
 using Acacia.Engine.Rendering2D;
 using Acacia.Testing;
 using Xunit;
@@ -15,12 +16,6 @@ public sealed class SpriteRendererTests
         Assert.Equal(
             new byte[] { 0, 1, 2 },
             new[] { SpriteDrawMode.Simple, SpriteDrawMode.Sliced, SpriteDrawMode.Tiled }.Select(value => (byte)value)
-        );
-        Assert.Equal(
-            new byte[] { 0, 1, 2 },
-            new[] { SpriteFilterMode.Atlas, SpriteFilterMode.Nearest, SpriteFilterMode.Linear }.Select(value =>
-                (byte)value
-            )
         );
         Assert.Equal((byte)0, (byte)SpriteRendererError.InvalidSize);
     }
@@ -54,23 +49,26 @@ public sealed class SpriteRendererTests
 
         Assert.Equal(SpriteDrawMode.Simple, renderer.DrawMode);
         Assert.Equal(Vector2.One, renderer.Size);
-        Assert.Equal(SpriteFilterMode.Atlas, renderer.FilterMode);
+        Assert.Null(renderer.FilterMode);
 
         renderer.DrawMode = SpriteDrawMode.Sliced;
         renderer.Size = new Vector2(4.5f, 2.25f);
-        renderer.FilterMode = SpriteFilterMode.Nearest;
+        renderer.FilterMode = FilterMode.Nearest;
 
         Assert.Equal(SpriteDrawMode.Sliced, renderer.DrawMode);
         Assert.Equal(new Vector2(4.5f, 2.25f), renderer.Size);
-        Assert.Equal(SpriteFilterMode.Nearest, renderer.FilterMode);
+        Assert.Equal(FilterMode.Nearest, renderer.FilterMode);
 
         renderer.DrawMode = SpriteDrawMode.Tiled;
         renderer.Size = Vector2.Zero;
-        renderer.FilterMode = SpriteFilterMode.Linear;
+        renderer.FilterMode = FilterMode.Linear;
 
         Assert.Equal(SpriteDrawMode.Tiled, renderer.DrawMode);
         Assert.Equal(Vector2.Zero, renderer.Size);
-        Assert.Equal(SpriteFilterMode.Linear, renderer.FilterMode);
+        Assert.Equal(FilterMode.Linear, renderer.FilterMode);
+
+        renderer.FilterMode = null;
+        Assert.Null(renderer.FilterMode);
 
         foreach (
             Vector2 invalid in new[]

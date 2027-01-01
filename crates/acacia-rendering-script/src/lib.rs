@@ -6,7 +6,6 @@
 
 mod camera_ref_ext;
 pub mod engine;
-mod error;
 mod graphics_ext;
 mod render_graph_ext;
 mod runtime_render_texture;
@@ -15,7 +14,6 @@ mod screen_capture;
 pub mod script;
 
 pub use camera_ref_ext::CameraRefScriptExt;
-pub use error::{RuntimeRenderTextureError, RuntimeTextureError};
 pub use graphics_ext::GraphicsScriptExt;
 pub use render_graph_ext::RenderGraphScriptExt;
 pub use runtime_render_texture::{RenderTextureDescriptor, RuntimeRenderTexture};

@@ -15,7 +15,7 @@ pub extern "C" fn acacia_test_tween_camera_create(kind: u8) -> u64 {
             world.register_component::<Camera2D>("Camera2D");
             world.register_component::<Camera3D>("Camera3D");
             world.insert_resource(ScreenSize::new(800, 600));
-            world.insert_resource(PixelsPerUnit(100.));
+            world.insert_resource(PixelsPerUnit::new(100.));
             let entity = world.spawn();
             if kind == 2 {
                 let mut camera = Camera2D::default();

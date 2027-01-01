@@ -511,8 +511,9 @@ fn live_app_billboards_face_orbiting_cameras_without_instance_rewrites() {
     app.world.add_component(
         billboard,
         BillboardRenderer::default()
-            .with_material(material)
-            .with_size(Vector2::splat(24.0)),
+            .with_material(material.into())
+            .with_size(Vector2::splat(24.0))
+            .unwrap(),
     );
     app.world.add_component(
         billboard,

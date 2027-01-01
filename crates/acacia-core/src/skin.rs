@@ -4,11 +4,20 @@ use serde::{Deserialize, Serialize};
 
 /// One joint's influence on one vertex, matching `Acacia.Engine.Rendering3D.SkinInfluence`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct SkinInfluence {
     /// The joint's index in the skin matrix palette.
     pub joint: u16,
     /// How much of the joint's transform the vertex takes.
     pub weight: f32,
+}
+
+impl SkinInfluence {
+    /// `joint` moving a vertex by the share `weight` of its transform.
+    #[must_use]
+    pub const fn new(joint: u16, weight: f32) -> Self {
+        Self { joint, weight }
+    }
 }
 
 /// Every vertex's joint influences, matching `Acacia.Engine.Rendering3D.SkinInfluences`.
@@ -30,6 +39,7 @@ pub struct SkinInfluences {
 
 /// Why [`SkinInfluences`] refused its counts and influences.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum SkinInfluencesError {
     #[error("the vertex counts sum to {counted} influences but the list holds {listed}")]
     CountMismatch { counted: usize, listed: usize },

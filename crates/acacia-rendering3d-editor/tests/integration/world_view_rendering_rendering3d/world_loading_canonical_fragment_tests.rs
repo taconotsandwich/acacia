@@ -155,7 +155,7 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
             .get_component::<MeshRenderer>(entity)
             .unwrap_or_else(|| panic!("{name} carries a MeshRenderer"));
         assert_eq!(
-            renderer_component.material().0,
+            renderer_component.material().id(),
             material_id,
             "{name} references its own material"
         );

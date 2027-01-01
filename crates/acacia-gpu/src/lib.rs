@@ -89,9 +89,7 @@ pub use runtime_info::GraphicsRuntimeInfo;
 pub use runtime_render_texture::{
     RuntimeRenderTextureEntry, RuntimeRenderTextureError, RuntimeRenderTextureRegistry, RuntimeRenderTextureTarget,
 };
-pub use runtime_texture::{
-    RuntimeTextureEntry, RuntimeTextureError, RuntimeTextureHandle, RuntimeTextureRegistry, TextureFilterMode,
-};
+pub use runtime_texture::{RuntimeTextureEntry, RuntimeTextureError, RuntimeTextureHandle, RuntimeTextureRegistry};
 pub use sampler_cache::SamplerCache;
 pub use selection::{
     BackendRequirements, GraphicsConfig, LinkedBackend, SelectionAttempt, SelectionDiagnostics, SelectionFailure,

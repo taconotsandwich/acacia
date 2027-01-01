@@ -188,7 +188,7 @@ impl Fixture {
             &Camera2D::default(),
             cam_pos.to_glam(),
             &SCREEN,
-            &acacia_render2d::Render2DSettings::from_ppu(PixelsPerUnit(1.0)),
+            &acacia_render2d::Render2DSettings::from_ppu(PixelsPerUnit::new(1.0)),
         );
         let culled = cull_2d_entities(&self.world, &CullingParams::new(Matrix4x4::IDENTITY, vp.to_script()));
         let collected = collect_sprites(&self.world);
@@ -232,7 +232,7 @@ fn fixture(params: CaseParams, gpu: &GpuDevice) -> Fixture {
     world.insert_resource(SpriteAtlasTextures::new());
     world.insert_resource(SpriteNormalMapBindings::new());
     world.insert_resource(SCREEN);
-    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(PixelsPerUnit::new(1.0));
 
     let atlases: Vec<Handle<TextureAtlas>> = (0..params.atlases)
         .map(|_| {
@@ -277,7 +277,7 @@ fn fixture(params: CaseParams, gpu: &GpuDevice) -> Fixture {
             Vec2::new(rx * params.arena_half, ry * params.arena_half)
         };
         let sprite = sprites[(i % params.atlases) as usize].clone();
-        let renderer = SpriteRenderer::new(sprite)
+        let renderer = acacia_render2d::engine::sprite_renderer_from_handle(sprite)
             .with_sort_layer(SortLayer::new((i % 2) as u8))
             .with_sort_order(SortOrder::new(((i % 4) as i16) - 1))
             .with_color(Color::new(1.0, 1.0, 1.0, if i % 5 == 0 { 0.7 } else { 1.0 }));
@@ -315,7 +315,7 @@ fn fixture(params: CaseParams, gpu: &GpuDevice) -> Fixture {
             let child = world.spawn();
             world.add_component(
                 child,
-                SpriteRenderer::new(sprites[(b % params.atlases) as usize].clone()),
+                acacia_render2d::engine::sprite_renderer_from_handle(sprites[(b % params.atlases) as usize].clone()),
             );
             world.add_component(child, child_local);
             world.add_component(child, curr.combined_with_local(&child_local));

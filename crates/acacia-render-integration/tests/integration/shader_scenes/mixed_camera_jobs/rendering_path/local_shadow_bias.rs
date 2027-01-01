@@ -145,7 +145,7 @@ fn local_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_across_dist
                 app.world.add_component(
                     floor,
                     MeshRenderer::default()
-                        .with_material(mat)
+                        .with_material(mat.into())
                         .with_shadow_casting_mode(ShadowCastingMode::Off),
                 );
                 app.world.add_component(
@@ -165,7 +165,7 @@ fn local_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_across_dist
                 app.world.add_component(
                     box_entity,
                     MeshRenderer::default()
-                        .with_material(mat)
+                        .with_material(mat.into())
                         .with_shadow_casting_mode(ShadowCastingMode::Off),
                 );
                 app.world.add_component(
@@ -348,7 +348,7 @@ fn local_shadow_bias_has_no_acne_on_grazing_angle_floor_across_distances_and_fil
                     app.world.add_component(
                         floor,
                         MeshRenderer::default()
-                            .with_material(mat)
+                            .with_material(mat.into())
                             .with_shadow_casting_mode(ShadowCastingMode::Off),
                     );
 

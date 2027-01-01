@@ -84,7 +84,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
                 TextRenderer::default()
                     .with_text("42")
                     .with_font_size(24.0)
+                    .unwrap()
                     .with_pixels_per_unit(32.0)
+                    .unwrap()
                     .with_color(acacia_core::Color::new(0.0, 1.0, 0.0, 1.0))
                     .with_sort_layer(SortLayer::new(1))
                     .with_sort_order(SortOrder::new(1)),
@@ -117,7 +119,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
                     TextRenderer::default()
                         .with_text(distinct_glyphs)
                         .with_font_size(384.0)
+                        .unwrap()
                         .with_pixels_per_unit(32.0)
+                        .unwrap()
                         .with_color(acacia_core::Color::new(0.0, 0.0, 0.0, 0.0)),
                 );
                 for _ in 0..growth_frames {

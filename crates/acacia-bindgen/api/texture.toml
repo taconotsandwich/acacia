@@ -57,7 +57,7 @@ params = [
     { name = "b", type = "f32" },
     { name = "a", type = "f32" },
 ]
-doc = "Set a single pixel in the RuntimeTexture CPU buffer."
+doc = "Set a single pixel in the RuntimeTexture CPU buffer to the channels a shader reads from it."
 
 [[functions]]
 name = "acacia_runtime_texture_get_pixel"
@@ -71,7 +71,7 @@ params = [
     { name = "out_b", type = "*mut f32" },
     { name = "out_a", type = "*mut f32" },
 ]
-doc = "Get a single pixel from the RuntimeTexture CPU buffer."
+doc = "Get the channels a shader reads from a single pixel of the RuntimeTexture CPU buffer."
 
 [[functions]]
 name = "acacia_runtime_texture_set_pixels"
@@ -90,8 +90,9 @@ params = [
     { name = "handle", type = "u64" },
     { name = "out_data", type = "*mut u8" },
     { name = "buf_len", type = "i32" },
+    { name = "out_len", type = "*mut i32" },
 ]
-doc = "Copy the CPU pixel buffer of a Texture into a caller-provided buffer."
+doc = "Copy the CPU pixel buffer of a RuntimeTexture into out_data and write how many bytes it holds into out_len; a short buffer receives the leading bytes."
 
 [[functions]]
 name = "acacia_runtime_texture_apply"
@@ -136,6 +137,15 @@ params = [
     { name = "mode", type = "u8" },
 ]
 doc = "Set the wrap mode of a RuntimeTexture."
+
+# --- Typed refusals ---
+
+[[functions]]
+name = "acacia_rendering_last_error"
+package = "acacia-rendering"
+returns = "u8"
+params = []
+doc = "The place in its C# error enum of the error the last runtime texture, render texture, graphics, color vision, text renderer, line, trail, billboard, runtime mesh or material override call on this thread was refused with, or 255 when there is none."
 
 # --- RuntimeRenderTexture API ---
 

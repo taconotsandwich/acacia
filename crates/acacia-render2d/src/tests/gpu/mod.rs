@@ -109,7 +109,7 @@ fn make_sprite(atlas_id: AssetId, tex: GpuTextureId) -> Handle<Sprite> {
 
 fn spawn_sprite(world: &mut World, sprite: Handle<Sprite>, position: Vec2) {
     let entity = world.spawn();
-    world.add_component(entity, SpriteRenderer::new(sprite));
+    world.add_component(entity, crate::engine::sprite_renderer_from_handle(sprite));
     world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
@@ -509,7 +509,7 @@ fn sliced_nine_patch_preserves_corners_stretches_center_and_mirrors_on_flip() {
     // 12x8 world size centered on 16x16 target -> spans x in [2..14), y in [4..12) (top=4, bottom=11).
     world.add_component(
         e,
-        SpriteRenderer::new(sprite)
+        crate::engine::sprite_renderer_from_handle(sprite)
             .with_draw_mode(SpriteDrawMode::Sliced)
             .with_size(Vector2::new(12.0, 8.0))
             .unwrap(),
@@ -644,7 +644,7 @@ fn polygon_sprite_mesh_draws_silhouette_flips_interleaves_sort_order_and_caches_
         let back = world.spawn();
         world.add_component(
             back,
-            SpriteRenderer::new(quad_sprite.clone())
+            crate::engine::sprite_renderer_from_handle(quad_sprite.clone())
                 .with_color(acacia_core::Color::new(0.0, 0.0, 1.0, 1.0))
                 .with_sort_order(SortOrder::new(-1)),
         );
@@ -659,7 +659,7 @@ fn polygon_sprite_mesh_draws_silhouette_flips_interleaves_sort_order_and_caches_
         let poly = world.spawn();
         world.add_component(
             poly,
-            SpriteRenderer::new(poly_sprite.clone()).with_sort_order(SortOrder::new(0)),
+            crate::engine::sprite_renderer_from_handle(poly_sprite.clone()).with_sort_order(SortOrder::new(0)),
         );
         world.add_component(poly, WorldTransform2D::default());
 
@@ -668,7 +668,7 @@ fn polygon_sprite_mesh_draws_silhouette_flips_interleaves_sort_order_and_caches_
         let front = world.spawn();
         world.add_component(
             front,
-            SpriteRenderer::new(quad_sprite)
+            crate::engine::sprite_renderer_from_handle(quad_sprite)
                 .with_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0))
                 .with_sort_order(SortOrder::new(1)),
         );
@@ -765,7 +765,6 @@ fn polygon_sprite_mesh_draws_silhouette_flips_interleaves_sort_order_and_caches_
 fn lit_polygon_sprite_writes_color_and_normal_mrt_targets() {
     use crate::frame_prep::SpriteNormalMapBindings;
     use crate::pipeline::SPRITE_NORMAL_FORMAT;
-    use crate::renderer::SpriteFilterMode;
     use crate::sprite_asset::SpriteMesh;
 
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
@@ -858,7 +857,7 @@ fn lit_polygon_sprite_writes_color_and_normal_mrt_targets() {
     let e = world.spawn();
     world.add_component(
         e,
-        SpriteRenderer::new(sprite).with_filter_mode(SpriteFilterMode::Nearest),
+        crate::engine::sprite_renderer_from_handle(sprite).with_filter_mode(Some(acacia_core::FilterMode::Nearest)),
     );
     world.add_component(e, WorldTransform2D::default());
     let cam = world.spawn();
@@ -866,7 +865,7 @@ fn lit_polygon_sprite_writes_color_and_normal_mrt_targets() {
     world.add_component(cam, WorldTransform2D::default());
     world.insert_resource(gpu.clone());
     world.insert_resource(crate::camera2d::ScreenSize::new(16, 16));
-    world.insert_resource(crate::units::PixelsPerUnit(1.0));
+    world.insert_resource(crate::units::PixelsPerUnit::new(1.0));
     world.insert_resource(resources);
     crate::view_uniform::prepare_sprite_view_uniform_system(&mut world);
     crate::frame_prep::prepare_sprite_frame_system(&mut world);

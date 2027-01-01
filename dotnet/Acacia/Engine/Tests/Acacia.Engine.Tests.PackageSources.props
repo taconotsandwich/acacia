@@ -765,6 +765,7 @@
     <Compile Include="ReloadReferenceHolder.cs" />
     <Compile Include="ReflectionProbeTests.cs" />
     <Compile Include="RendererGlobalIlluminationTests.cs" />
+    <Compile Include="RenderingExceptionTests.cs" />
     <Compile Include="SkyFeatureTests.cs" />
     <Compile Include="SourceGeneratorTests.Collections.cs" />
     <Compile Include="SourceGeneratorTests.DefaultsAndReferences.cs" />

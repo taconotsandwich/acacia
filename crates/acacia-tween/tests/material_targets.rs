@@ -109,7 +109,7 @@ fn point_at(world: &mut World, entity: Entity, material: MaterialId) {
     world
         .get_component_mut::<MeshRenderer>(entity)
         .unwrap()
-        .set_material(material);
+        .set_material(material.into());
 }
 /// A world with both scene materials and one renderer drawing each.
 fn renderers(world: &mut World) -> (Entity, Entity) {

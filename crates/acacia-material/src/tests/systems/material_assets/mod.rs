@@ -171,7 +171,10 @@ fn material_world(material_id: AssetId, type_name: String, body: Vec<u8>) -> Wor
     let mut world = served_world(material_id, type_name, body);
     world.register_component::<MeshRenderer>("MeshRenderer");
     let entity = world.spawn();
-    world.add_component(entity, MeshRenderer::default().with_material(MaterialId(material_id)));
+    world.add_component(
+        entity,
+        MeshRenderer::default().with_material(MaterialId(material_id).into()),
+    );
     world
 }
 
@@ -268,11 +271,11 @@ fn imported_stylized_material_hydrates_into_the_store() {
 }
 
 fn billboard(material_id: AssetId) -> BillboardRenderer {
-    BillboardRenderer::default().with_material(MaterialId(material_id))
+    BillboardRenderer::default().with_material(MaterialId(material_id).into())
 }
 
 fn decal(material_id: AssetId) -> Decal {
-    Decal::default().with_material(material_id)
+    Decal::default().with_material(MaterialId(material_id).into())
 }
 
 /// Whether `renderer`, the only one in its world, loads the PBR material it
@@ -379,7 +382,10 @@ fn a_material_absent_from_the_catalog_is_reported_once() {
     let mut world = World::new();
     world.register_component::<MeshRenderer>("MeshRenderer");
     let entity = world.spawn();
-    world.add_component(entity, MeshRenderer::default().with_material(MaterialId(material_id)));
+    world.add_component(
+        entity,
+        MeshRenderer::default().with_material(MaterialId(material_id).into()),
+    );
     world.insert_resource(AssetServer::new());
     world.insert_resource(MaterialStore::new());
 
@@ -407,7 +413,7 @@ fn a_material_many_renderers_name_is_reported_once() {
     world.insert_resource(MaterialStore::new());
     for _ in 0..4 {
         let mesh = world.spawn();
-        world.add_component(mesh, MeshRenderer::default().with_material(MaterialId(material)));
+        world.add_component(mesh, MeshRenderer::default().with_material(MaterialId(material).into()));
         let sprite = world.spawn();
         world.add_component(sprite, billboard(material));
     }
@@ -444,7 +450,7 @@ fn renderers_that_share_a_material_add_no_catalog_lookup() {
     let spawn = |world: &mut World| {
         for material in [builtin, project] {
             let mesh = world.spawn();
-            world.add_component(mesh, MeshRenderer::default().with_material(MaterialId(material)));
+            world.add_component(mesh, MeshRenderer::default().with_material(MaterialId(material).into()));
             let sprite = world.spawn();
             world.add_component(sprite, billboard(material));
         }

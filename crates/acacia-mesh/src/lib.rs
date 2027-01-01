@@ -44,7 +44,7 @@ pub struct Mesh {
     pub(crate) uvs: Vec<[f32; 2]>,
     pub(crate) uv_sets: Vec<Vec<[f32; 2]>>,
     /// A linear factor per vertex, not an sRGB color.
-    pub(crate) colors: Vec<acacia_core::Color>,
+    pub(crate) colors: Vec<[f32; 4]>,
     pub(crate) tangents: Vec<[f32; 4]>,
     pub(crate) indices: Vec<u32>,
     pub(crate) bounds: Aabb3D,
@@ -189,7 +189,7 @@ impl From<&Mesh> for MeshBodyPayload {
             positions: mesh.positions.clone(),
             attributes,
             uv_sets: mesh.uv_sets.clone(),
-            colors: mesh.colors.iter().map(|c| [c.r(), c.g(), c.b(), c.a()]).collect(),
+            colors: mesh.colors.clone(),
             tangents: mesh.tangents.clone(),
             indices: mesh.indices.clone(),
             bounds: mesh.bounds,
@@ -213,11 +213,7 @@ impl From<MeshBodyPayload> for Mesh {
             normals,
             uvs,
             uv_sets: payload.uv_sets,
-            colors: payload
-                .colors
-                .into_iter()
-                .map(|[r, g, b, a]| acacia_core::engine::color(r, g, b, a))
-                .collect(),
+            colors: payload.colors,
             tangents: payload.tangents,
             indices: payload.indices,
             bounds: payload.bounds,

@@ -11,7 +11,7 @@ use glam::Vec2;
 use crate::instance::{SpriteInstance, pack_flags_atlas_with_layer, pack_region_uv, quantize_color, quantize_unorm16};
 use crate::polygon_mesh::polygon_flip_transform;
 use crate::render_feature::{compose_affine, effective_pivot, quad_bounds, sprite_size_world};
-use crate::renderer::{SpriteFilterMode, SpriteRenderer};
+use crate::renderer::SpriteRenderer;
 use crate::sorting_group::{SORTING_GROUP_W1_TAG, sort_depth_bits};
 use crate::sprite_asset::{Sprite, SpriteAlphaEncoding, TextureAtlas};
 use crate::sprite_patches::effective_filter_mode;
@@ -31,7 +31,7 @@ pub(crate) struct PolygonSpriteRecord {
     #[cfg(feature = "lighting-2d")]
     pub normal_index: u32,
     pub alpha_mode: SpriteAlphaEncoding,
-    pub filter_override: SpriteFilterMode,
+    pub filter_override: Option<FilterMode>,
     pub effective_filter: FilterMode,
     pub layer_mask: u32,
     pub sort_layer: SortLayer,

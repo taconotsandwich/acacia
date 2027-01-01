@@ -9,7 +9,10 @@ fn tint_and_alpha_round_trip_immediately_and_during_script_dispatch() {
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
         scope.with_mut(|world| {
-            world.add_component(e, SpriteRenderer::new(acacia_loader::Handle::new(AssetId::new())));
+            world.add_component(
+                e,
+                acacia_render2d::engine::sprite_renderer_from_handle(acacia_loader::Handle::new(AssetId::new())),
+            );
         });
         let first = Color::new(0.25, 0.5, 0.75, 0.125);
         assert_eq!(acacia_sprite_renderer_set_color(entity, Some(&first)), StatusCode::Ok);

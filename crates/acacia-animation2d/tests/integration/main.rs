@@ -89,7 +89,10 @@ fn collect_clones_animator_resolved_sprite() {
     let animated = loaded_sprite(atlas);
 
     let entity = app.world.spawn();
-    app.world.add_component(entity, SpriteRenderer::new(authored.clone()));
+    app.world.add_component(
+        entity,
+        acacia_render2d::engine::sprite_renderer_from_handle(authored.clone()),
+    );
     app.world.add_component(entity, make_global(Vec2::ZERO));
     app.world
         .add_component(entity, engine::animator_new(one_frame_clip(animated)));
@@ -118,7 +121,8 @@ fn collect_uses_animator_override_for_collected_atlas() {
     let animated = loaded_sprite(animated_atlas);
 
     let entity = app.world.spawn();
-    app.world.add_component(entity, SpriteRenderer::new(authored));
+    app.world
+        .add_component(entity, acacia_render2d::engine::sprite_renderer_from_handle(authored));
     app.world.add_component(entity, make_global(Vec2::ZERO));
     app.world
         .add_component(entity, engine::animator_new(one_frame_clip(animated)));

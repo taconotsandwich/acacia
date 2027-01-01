@@ -97,7 +97,7 @@ fn each_feature_the_device_cannot_draw_is_reported_once() {
         renderer(
             "forward",
             "acacia.render.renderer3d",
-            Some(0),
+            Some(1),
             &["test::plain", "test::indirect"],
         ),
         renderer("deferred", "acacia.render.renderer3d", None, &["test::indirect"]),
@@ -121,7 +121,7 @@ fn a_feature_no_package_constructs_is_left_unchecked() {
     let manifest = manifest(vec![renderer(
         "forward",
         "acacia.render.renderer3d",
-        Some(0),
+        Some(1),
         &["test::elsewhere"],
     )]);
 
@@ -135,7 +135,7 @@ fn dropping_a_feature_the_rendering_path_cannot_draw_without_is_an_error() {
     let required = RenderingPaths::only(RenderingPath::Deferred);
     let registry = registry(&[("test::gbuffer", GraphicsFeatures::MULTI_DRAW_INDIRECT, required)]);
     let deferred = renderer("deferred", "acacia.render.renderer3d", None, &["test::gbuffer"]);
-    let forward = renderer("forward", "acacia.render.renderer3d", Some(0), &["test::gbuffer"]);
+    let forward = renderer("forward", "acacia.render.renderer3d", Some(1), &["test::gbuffer"]);
     let floor = device(GraphicsFeatures::empty());
 
     let error = check_renderers_on(&manifest(vec![deferred.clone()]), &registry, &floor).unwrap_err();
@@ -175,7 +175,7 @@ fn the_webgpu_floor_reports_what_core_webgpu_lacks() {
     let manifest = manifest(vec![renderer(
         "forward",
         "acacia.render.renderer3d",
-        Some(0),
+        Some(1),
         &["test::indirect", "test::f16"],
     )]);
 

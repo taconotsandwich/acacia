@@ -19,7 +19,7 @@ use acacia_core::{Asset, AssetId, Entity, Rect};
 use acacia_ecs::{EventReader, Phase, ResMut, Resource};
 use acacia_loader::Handle;
 use acacia_node::NodePlugin;
-use acacia_render2d::{EffectiveSpriteRegistry, Sprite, SpritePlugin, SpriteRenderer, TextureAtlas};
+use acacia_render2d::{EffectiveSpriteRegistry, Sprite, SpritePlugin, TextureAtlas};
 use criterion::{Criterion, criterion_main};
 use glam::Vec2;
 
@@ -100,7 +100,10 @@ impl Game {
                 animator.resume();
                 animator.seek((index % 40) as f32 * DT);
                 let entity = app.world.spawn();
-                app.world.insert(entity, SpriteRenderer::new(sprites[0].clone()));
+                app.world.insert(
+                    entity,
+                    acacia_render2d::engine::sprite_renderer_from_handle(sprites[0].clone()),
+                );
                 let position = Vec2::new((index % 100) as f32, (index / 100) as f32);
                 app.world
                     .insert(entity, acacia_ecs::engine::world_transform_2d(position, 0.0, Vec2::ONE));

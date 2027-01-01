@@ -5,7 +5,7 @@ use acacia_material::ContactShadowConfig;
 
 #[derive(Clone, Copy, Debug)]
 struct Scene {
-    path: i64,
+    path: acacia_render::RenderingPath,
     samples: u32,
     scale: f32,
     half: bool,
@@ -117,7 +117,10 @@ fn contact_masks_shadow_without_maps_on_both_paths() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    for path in [0, 2] {
+    for path in [
+        acacia_render::RenderingPath::Forward,
+        acacia_render::RenderingPath::Deferred,
+    ] {
         for samples in [1, 4] {
             for scale in [1.0, 0.5] {
                 for half in [false, true] {
@@ -155,7 +158,10 @@ fn transparent_receivers_do_not_sample_opaque_contact_masks() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    for path in [0, 2] {
+    for path in [
+        acacia_render::RenderingPath::Forward,
+        acacia_render::RenderingPath::Deferred,
+    ] {
         let scene = Scene {
             path,
             samples: 1,
@@ -167,7 +173,7 @@ fn transparent_receivers_do_not_sample_opaque_contact_masks() {
         };
         let lit = contact_pixel(&gpu, scene, false, true, true);
         let contact = contact_pixel(&gpu, scene, true, true, true);
-        assert_eq!(lit, contact, "transparent receiver on path {path}");
+        assert_eq!(lit, contact, "transparent receiver on path {path:?}");
         assert!(lit[1] > 64, "transparent surface was not lit: {lit:?}");
     }
 }
@@ -177,7 +183,10 @@ fn a_contact_bit_occludes_only_its_own_light() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    for path in [0, 2] {
+    for path in [
+        acacia_render::RenderingPath::Forward,
+        acacia_render::RenderingPath::Deferred,
+    ] {
         let scene = Scene {
             path,
             samples: 1,
@@ -205,7 +214,10 @@ fn zone_length_changes_the_contact_compute_for_each_view() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    for path in [0, 2] {
+    for path in [
+        acacia_render::RenderingPath::Forward,
+        acacia_render::RenderingPath::Deferred,
+    ] {
         let scene = Scene {
             path,
             samples: 1,
@@ -237,8 +249,8 @@ fn zone_length_changes_the_contact_compute_for_each_view() {
             true,
             false,
         );
-        assert_eq!(disabled, lit, "zero zone length on path {path}");
-        assert_eq!(enabled, contact, "restored zone length on path {path}");
+        assert_eq!(disabled, lit, "zero zone length on path {path:?}");
+        assert_eq!(enabled, contact, "restored zone length on path {path:?}");
         assert!(disabled[1] >= enabled[1].saturating_add(32));
     }
 }

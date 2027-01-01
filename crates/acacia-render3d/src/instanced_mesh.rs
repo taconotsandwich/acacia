@@ -6,13 +6,13 @@ use std::sync::Arc;
 
 use acacia_app::{SortLayer, SortOrder};
 use acacia_binary::Value;
-use acacia_core::{AssetId, Matrix4x4, ShadowCastingMode};
+use acacia_core::{AssetId, AssetRef, Matrix4x4, ShadowCastingMode};
 use acacia_derive::Component;
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
 use acacia_node::{DescriptorField, NodeComponentRegistry, NodeError};
 
-use crate::components::MaterialId;
+use crate::components::{Material, MaterialId};
 use crate::mesh_ref::{MeshRef, MeshRefParts};
 use crate::runtime_mesh::RuntimeMeshHandle;
 use acacia_node::node_component::reject_legacy_casts_shadows;
@@ -27,6 +27,7 @@ pub const MAX_INSTANCED_MESH_INSTANCES: usize = 1_000_000;
 /// Coordinate space of the per-instance matrices on an [`InstancedMeshRenderer`].
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub enum InstanceSpace {
     /// Each instance matrix is relative to the owning node's world transform.
     #[default]
@@ -201,19 +202,19 @@ impl InstancedMeshRenderer {
     }
 
     /// The material drawn for every instance.
-    pub const fn material(&self) -> MaterialId {
-        self.material
+    pub fn material(&self) -> AssetRef<Material> {
+        self.material.into()
     }
 
     /// Assign the material drawn for every instance. Rejects a nil material id.
-    pub fn set_material(&mut self, material: MaterialId) -> Result<(), InstancedMeshError> {
-        let validated = check_set_material(material)?;
+    pub fn set_material(&mut self, material: AssetRef<Material>) -> Result<(), InstancedMeshError> {
+        let validated = check_set_material(material.into())?;
         apply_set_material(self, validated);
         Ok(())
     }
 
     /// Builder setting [`Self::material`]. Rejects a nil material id.
-    pub fn with_material(mut self, material: MaterialId) -> Result<Self, InstancedMeshError> {
+    pub fn with_material(mut self, material: AssetRef<Material>) -> Result<Self, InstancedMeshError> {
         self.set_material(material)?;
         Ok(self)
     }
@@ -515,7 +516,7 @@ impl InstancedMeshHeader {
     pub fn from_renderer(renderer: &InstancedMeshRenderer) -> Self {
         Self {
             mesh: renderer.mesh(),
-            material: renderer.material(),
+            material: renderer.material().into(),
             shadow_casting_mode: renderer.shadow_casting_mode(),
             receive_shadows: renderer.receive_shadows(),
             sort_layer: renderer.sort_layer(),

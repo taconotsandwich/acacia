@@ -121,7 +121,7 @@ impl<'a> Builder<'a> {
         let mut positions: Vec<[f32; 3]> = Vec::new();
         let mut normals: Vec<[f32; 3]> = Vec::new();
         let mut uv_sets: Vec<Vec<[f32; 2]>> = vec![Vec::new(); uv_set_count];
-        let mut colors: Vec<acacia_core::Color> = Vec::new();
+        let mut colors: Vec<[f32; 4]> = Vec::new();
         let mut indices: Vec<u32> = Vec::new();
         let mut control_points: Vec<u32> = Vec::new();
         let mut dedup: HashMap<VertexKey, u32> = HashMap::new();
@@ -181,7 +181,7 @@ impl<'a> Builder<'a> {
                         uv_sets[set].push(*uv);
                     }
                     if has_color {
-                        colors.push(acacia_core::engine::color(color[0], color[1], color[2], color[3]));
+                        colors.push(color);
                     }
                     control_points.push(cp);
                     index

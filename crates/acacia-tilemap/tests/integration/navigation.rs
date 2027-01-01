@@ -28,7 +28,7 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
         max_iterations: 1,
         ..Default::default()
     });
-    app.add_resource(PixelsPerUnit(16.0));
+    app.add_resource(PixelsPerUnit::new(16.0));
     app.add_plugin(TilemapPlugin2D);
     app.add_plugin(NavigationPlugin2D);
     app.world.register_component::<WorldTransform2D>("WorldTransform2D");

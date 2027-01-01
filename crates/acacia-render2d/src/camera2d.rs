@@ -275,8 +275,6 @@ impl Camera2D {
     ) -> Option<f32> {
         if !world_size.is_finite()
             || world_size.to_glam().min_element() <= 0.0
-            || !settings.ppu.0.is_finite()
-            || settings.ppu.0 <= 0.0
             || screen.width() == 0
             || screen.height() == 0
         {

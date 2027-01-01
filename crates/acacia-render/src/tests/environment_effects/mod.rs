@@ -30,7 +30,7 @@ fn each_environment_effect_survives_authoring_and_serde_independently() {
 #[test]
 fn omitted_effect_toggles_default_to_enabled_and_bad_values_are_rejected() {
     let mut table = Table::new();
-    assert_eq!(EnvironmentEffects::default(), EnvironmentEffects::ALL);
+    assert_eq!(EnvironmentEffects::default(), EnvironmentEffects::NONE);
     assert_eq!(
         EnvironmentEffects::decode_group("Camera", "Effects", &table).unwrap(),
         EnvironmentEffects::ALL

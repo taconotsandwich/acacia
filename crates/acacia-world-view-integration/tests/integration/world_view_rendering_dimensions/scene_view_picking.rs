@@ -94,7 +94,7 @@ fn the_2d_view_picks_a_mesh_through_its_orthographic_camera() {
     let mut r = ViewportRenderer::new(256, 256);
     r.set_view_mode(ViewportViewMode::D2);
     spawn_cube_node(&mut r, "cube", Vec3::ZERO, 1.0);
-    let small = acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(32.0, 100.0, Vec2::splat(0.5)));
+    let small = acacia_render2d::engine::sprite_renderer_from_handle(loaded_sprite_2d(32.0, 100.0, Vec2::splat(0.5)));
     spawn_sprite_node(&mut r, "sprite", Vec2::splat(0.25), small);
     r.configure_editor_camera_2d();
 

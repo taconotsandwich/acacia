@@ -155,7 +155,7 @@ pub(crate) fn reference_vertices(
 fn blend(matrices: &[Mat4], influences: &[SkinInfluence], [position, normal, tangent]: [Vec3; 3]) -> [Vec3; 3] {
     let mut blended = [Vec3::ZERO; 3];
     let mut total = 0.0;
-    for &SkinInfluence { joint, weight } in influences {
+    for &SkinInfluence::new(joint, weight) in influences {
         let Some(matrix) = matrices.get(usize::from(joint)).filter(|_| weight > 0.0) else {
             continue;
         };

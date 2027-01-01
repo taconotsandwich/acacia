@@ -79,14 +79,14 @@ pub(crate) fn address_mode(value: AddressMode) -> wgpu::AddressMode {
 pub(crate) fn filter_mode(value: FilterMode) -> wgpu::FilterMode {
     match value {
         FilterMode::Nearest => wgpu::FilterMode::Nearest,
-        FilterMode::Linear => wgpu::FilterMode::Linear,
+        _ => wgpu::FilterMode::Linear,
     }
 }
 
 pub(crate) fn mipmap_filter_mode(value: FilterMode) -> wgpu::MipmapFilterMode {
     match value {
         FilterMode::Nearest => wgpu::MipmapFilterMode::Nearest,
-        FilterMode::Linear => wgpu::MipmapFilterMode::Linear,
+        _ => wgpu::MipmapFilterMode::Linear,
     }
 }
 

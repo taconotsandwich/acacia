@@ -195,7 +195,10 @@ fn sprite_renderer_pivot_mode_round_trips_and_respects_deferred_overlay() {
     let mut world = World::new();
     world.register_component::<SpriteRenderer>("SpriteRenderer");
     let entity = world.spawn();
-    world.add_component(entity, SpriteRenderer::new(Handle::new(AssetId::new())));
+    world.add_component(
+        entity,
+        acacia_render2d::engine::sprite_renderer_from_handle(Handle::new(AssetId::new())),
+    );
     let ffi_entity = FfiEntity::from(entity);
 
     let mut is_override = 99u8;

@@ -58,7 +58,7 @@ impl SkinnedMeshRenderer {
         &self.skin_matrices
     }
 
-    pub fn influences(&self) -> &SkinInfluences {
+    pub fn skin_influences(&self) -> &SkinInfluences {
         &self.influences
     }
 

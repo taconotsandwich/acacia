@@ -31,7 +31,7 @@ fn harness(loaded: bool) -> (ScriptHarness, Entity, Entity) {
     let material = MaterialId(AssetId::new());
     let renderer = harness.spawn();
     let bare = harness.spawn();
-    harness.add_component(renderer, MeshRenderer::default().with_material(material));
+    harness.add_component(renderer, MeshRenderer::default().with_material(material.into()));
     harness.add_component(renderer, MaterialOverrides::default());
     let mut layouts = MaterialBindingLayouts::new();
     if loaded {

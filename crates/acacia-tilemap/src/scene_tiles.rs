@@ -76,7 +76,7 @@ impl PartialEq for TilesetIdentity {
 pub fn sync_tilemap_2d_scene_tiles_system(world: &mut World) {
     let ppu = world
         .get_resource::<PixelsPerUnit>()
-        .map_or(DEFAULT_PIXELS_PER_UNIT, |ppu| ppu.0);
+        .map_or(DEFAULT_PIXELS_PER_UNIT, |ppu| ppu.value());
 
     let mut candidates = Vec::new();
     world.query_each::<Entity, IncludeInactive, With<Tilemap2D>>(|(_, entity)| {

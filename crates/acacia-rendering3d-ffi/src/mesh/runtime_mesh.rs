@@ -1,12 +1,16 @@
-use acacia_core::{Color, Vector2, Vector3, Vector4};
+use acacia_core::{Vector2, Vector3, Vector4};
 use acacia_ffi_abi::{ArgError, Out, out_slice, slice};
 use acacia_render3d::engine::{destroy_runtime_mesh, queue_finalized_runtime_mesh, runtime_mesh_handle_from_bits};
 use acacia_render3d::{MeshData, RuntimeMeshError, RuntimeMeshRegistry};
+use acacia_rendering_ffi::rendering_error::rendering_call;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world};
 use acacia_scripting_core::{StatusCode, report};
 
 use crate::ffi_types::FfiRuntimeMeshInfo;
+use crate::rendering_error::refuse_mesh;
+
+const MISSING_REGISTRY: RuntimeMeshError = RuntimeMeshError::MissingResource("RuntimeMeshRegistry");
 
 /// Caller channel buffers as read by `acacia_ffi_abi::slice`. A zero count
 /// reads as an empty slice, which for an optional channel means absent.
@@ -24,79 +28,50 @@ struct OwnedChannels {
     positions: Vec<Vector3>,
     normals: Vec<Vector3>,
     uvs: Vec<Vector2>,
-    colors: Vec<Color>,
+    colors: Vec<Vector4>,
     tangents: Vec<Vector4>,
     indices: Vec<u32>,
 }
 
 impl OwnedChannels {
     fn as_mesh_data(&self) -> MeshData<'_> {
-        MeshData {
-            positions: &self.positions,
-            indices: &self.indices,
-            normals: &self.normals,
-            uvs: &self.uvs,
-            colors: &self.colors,
-            tangents: &self.tangents,
-        }
+        MeshData::new(&self.positions, &self.indices)
+            .with_normals(&self.normals)
+            .with_uvs(&self.uvs)
+            .with_colors(&self.colors)
+            .with_tangents(&self.tangents)
     }
 }
 
-/// A required channel: a bad buffer reports under `arg`, an empty one sets `empty`.
-fn non_empty<'a, T>(buffer: Result<&'a [T], ArgError>, arg: &'static str, empty: &str) -> Result<&'a [T], StatusCode> {
+/// A required channel: a bad buffer reports under `arg`, an empty one is
+/// refused with `empty`.
+fn non_empty<'a, T>(
+    buffer: Result<&'a [T], ArgError>,
+    arg: &'static str,
+    empty: RuntimeMeshError,
+) -> Result<&'a [T], StatusCode> {
     match buffer {
-        Ok([]) => {
-            set_last_error(empty);
-            Err(StatusCode::InvalidArgument)
-        }
+        Ok([]) => Err(refuse_mesh(empty)),
         Ok(values) => Ok(values),
         Err(err) => Err(report(arg, err)),
     }
 }
 
-fn check_optional_len(channel: &'static str, expected: usize, found: usize) -> Result<(), StatusCode> {
-    if found != 0 && found != expected {
-        set_last_error(
-            &RuntimeMeshError::ChannelLengthMismatch {
-                channel,
-                expected,
-                found,
-            }
-            .to_string(),
-        );
-        return Err(StatusCode::InvalidArgument);
-    }
-    Ok(())
-}
-
 /// Validate buffer pointers in a fixed order (positions, indices, optional
 /// channels) and convert them to owned math vectors for `RuntimeMeshRegistry`.
 fn read_channels(buffers: ChannelBuffers<'_>) -> Result<OwnedChannels, StatusCode> {
-    let positions = non_empty(buffers.positions, "positions_ptr", "mesh positions must be non-empty")?;
-    let indices = non_empty(buffers.indices, "indices_ptr", "mesh indices must be non-empty")?;
+    let positions = non_empty(buffers.positions, "positions_ptr", RuntimeMeshError::EmptyPositions)?;
+    let indices = non_empty(buffers.indices, "indices_ptr", RuntimeMeshError::EmptyIndices)?;
     let normals = buffers.normals.map_err(|err| report("normals_ptr", err))?;
     let uvs = buffers.uvs.map_err(|err| report("uvs_ptr", err))?;
     let colors = buffers.colors.map_err(|err| report("colors_ptr", err))?;
     let tangents = buffers.tangents.map_err(|err| report("tangents_ptr", err))?;
 
-    let vertex_count = positions.len();
-    check_optional_len("normals", vertex_count, normals.len())?;
-    check_optional_len("uvs", vertex_count, uvs.len())?;
-    check_optional_len("colors", vertex_count, colors.len())?;
-    check_optional_len("tangents", vertex_count, tangents.len())?;
-
     Ok(OwnedChannels {
         positions: positions.iter().copied().map(Vector3::from_array).collect(),
         normals: normals.iter().copied().map(Vector3::from_array).collect(),
         uvs: uvs.iter().copied().map(Vector2::from_array).collect(),
-        colors: colors
-            .iter()
-            .map(|&[r, g, b, a]| acacia_core::Color::try_new(r, g, b, a))
-            .collect::<Option<_>>()
-            .ok_or_else(|| {
-                set_last_error("mesh colors must have channels in 0..=1");
-                StatusCode::InvalidArgument
-            })?,
+        colors: colors.iter().copied().map(Vector4::from_array).collect(),
         tangents: tangents.iter().copied().map(Vector4::from_array).collect(),
         indices: indices.to_vec(),
     })
@@ -130,7 +105,7 @@ pub unsafe extern "C" fn acacia_runtime_mesh_create(
     index_count: u32,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out_handle.is_null() {
             return report("out_handle", ArgError::Null { len: None });
         }
@@ -156,18 +131,14 @@ pub unsafe extern "C" fn acacia_runtime_mesh_create(
 
         match write_world(|world| {
             let Some(mut registry) = world.get_resource_mut::<RuntimeMeshRegistry>() else {
-                set_last_error("RuntimeMeshRegistry resource not found");
-                return StatusCode::InternalError;
+                return refuse_mesh(MISSING_REGISTRY);
             };
             match registry.create(&mesh_data) {
                 Ok(handle) => {
                     out_handle.write(handle.value());
                     StatusCode::Ok
                 }
-                Err(err) => {
-                    set_last_error(&err.to_string());
-                    StatusCode::InvalidArgument
-                }
+                Err(error) => refuse_mesh(error),
             }
         }) {
             Some(status) => status,
@@ -202,7 +173,7 @@ pub unsafe extern "C" fn acacia_runtime_mesh_update(
     indices_ptr: *const u32,
     index_count: u32,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         let buffers = ChannelBuffers {
             // SAFETY: caller passes `positions_ptr` as `vertex_count` readable `[f32; 3]` positions.
             positions: unsafe { slice(positions_ptr.cast::<[f32; 3]>(), vertex_count) },
@@ -222,22 +193,17 @@ pub unsafe extern "C" fn acacia_runtime_mesh_update(
             Err(status) => return status,
         };
         let Some(handle) = runtime_mesh_handle_from_bits(handle) else {
-            set_last_error(&RuntimeMeshError::InvalidHandle.to_string());
-            return StatusCode::InvalidArgument;
+            return refuse_mesh(RuntimeMeshError::InvalidHandle);
         };
         let mesh_data = channels.as_mesh_data();
 
         match write_world(|world| {
             let Some(mut registry) = world.get_resource_mut::<RuntimeMeshRegistry>() else {
-                set_last_error("RuntimeMeshRegistry resource not found");
-                return StatusCode::InternalError;
+                return refuse_mesh(MISSING_REGISTRY);
             };
             match registry.update(handle, &mesh_data) {
                 Ok(()) => StatusCode::Ok,
-                Err(err) => {
-                    set_last_error(&err.to_string());
-                    StatusCode::InvalidArgument
-                }
+                Err(error) => refuse_mesh(error),
             }
         }) {
             Some(status) => status,
@@ -253,19 +219,17 @@ pub unsafe extern "C" fn acacia_runtime_mesh_update(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_mesh_get_info(handle: u64, out_info: Out<'_, FfiRuntimeMeshInfo>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out_info.is_null() {
             return report("out_info", ArgError::Null { len: None });
         }
         let Some(handle) = runtime_mesh_handle_from_bits(handle) else {
-            set_last_error(&RuntimeMeshError::InvalidHandle.to_string());
-            return StatusCode::InvalidArgument;
+            return refuse_mesh(RuntimeMeshError::InvalidHandle);
         };
 
         match read_resource_optional::<RuntimeMeshRegistry, _>(|registry| {
             let Some(entry) = registry.get(handle) else {
-                set_last_error(&RuntimeMeshError::InvalidHandle.to_string());
-                return StatusCode::InvalidArgument;
+                return refuse_mesh(RuntimeMeshError::InvalidHandle);
             };
             let bounds = entry.bounds();
             out_info.write(FfiRuntimeMeshInfo {
@@ -281,10 +245,7 @@ pub extern "C" fn acacia_runtime_mesh_get_info(handle: u64, out_info: Out<'_, Ff
             StatusCode::Ok
         }) {
             Some(Some(status)) => status,
-            Some(None) => {
-                set_last_error("RuntimeMeshRegistry resource not found");
-                StatusCode::InternalError
-            }
+            Some(None) => refuse_mesh(MISSING_REGISTRY),
             None => {
                 set_last_error("no world pointer set");
                 StatusCode::InternalError
@@ -300,22 +261,15 @@ pub extern "C" fn acacia_runtime_mesh_get_info(handle: u64, out_info: Out<'_, Ff
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_mesh_destroy(handle: u64) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         let Some(handle) = runtime_mesh_handle_from_bits(handle) else {
-            set_last_error(&RuntimeMeshError::InvalidHandle.to_string());
-            return StatusCode::InvalidArgument;
+            return refuse_mesh(RuntimeMeshError::InvalidHandle);
         };
 
         match write_world(|world| match destroy_runtime_mesh(world, handle) {
             Some(true) => StatusCode::Ok,
-            Some(false) => {
-                set_last_error(&RuntimeMeshError::InvalidHandle.to_string());
-                StatusCode::InvalidArgument
-            }
-            None => {
-                set_last_error("RuntimeMeshRegistry resource not found");
-                StatusCode::InternalError
-            }
+            Some(false) => refuse_mesh(RuntimeMeshError::InvalidHandle),
+            None => refuse_mesh(MISSING_REGISTRY),
         }) {
             Some(status) => status,
             None => {
@@ -349,12 +303,12 @@ pub unsafe extern "C" fn acacia_runtime_mesh_generate_normals(
     out_normals_ptr: *mut f32,
     out_normal_count: u32,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         // SAFETY: caller passes `positions_ptr` as `vertex_count` readable `[f32; 3]` positions.
         let positions = match non_empty(
             unsafe { slice(positions_ptr.cast::<[f32; 3]>(), vertex_count) },
             "positions_ptr",
-            "mesh positions must be non-empty",
+            RuntimeMeshError::EmptyPositions,
         ) {
             Ok(positions) => positions,
             Err(status) => return status,
@@ -363,7 +317,7 @@ pub unsafe extern "C" fn acacia_runtime_mesh_generate_normals(
         let indices = match non_empty(
             unsafe { slice(indices_ptr, index_count) },
             "indices_ptr",
-            "mesh indices must be non-empty",
+            RuntimeMeshError::EmptyIndices,
         ) {
             Ok(indices) => indices,
             Err(status) => return status,
@@ -385,10 +339,7 @@ pub unsafe extern "C" fn acacia_runtime_mesh_generate_normals(
         let position_vecs: Vec<Vector3> = positions.iter().copied().map(Vector3::from_array).collect();
         let normals = match MeshData::generate_normals(&position_vecs, indices) {
             Ok(normals) => normals,
-            Err(err) => {
-                set_last_error(&err.to_string());
-                return StatusCode::InvalidArgument;
-            }
+            Err(error) => return refuse_mesh(error),
         };
         for (slot, normal) in out_normals.iter_mut().zip(normals.iter()) {
             slot.write(normal.to_array());

@@ -13,7 +13,8 @@ fn sprite(app: &mut App, gpu: &GpuDevice, minimum: Vec2, alpha: u8) -> Entity {
         1.0,
     ));
     let entity = app.world.spawn();
-    app.world.add_component(entity, SpriteRenderer::new(sprite));
+    app.world
+        .add_component(entity, acacia_render2d::engine::sprite_renderer_from_handle(sprite));
     app.world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()

@@ -4,7 +4,7 @@ use acacia_render::{CameraClearMode, engine::RhiRenderGraph};
 use acacia_rhi::TextureFormat;
 use glam::Vec2;
 
-use super::{SpriteRenderer, loaded_atlas, loaded_sprite, make_global, world_with_camera};
+use super::{loaded_atlas, loaded_sprite, make_global, world_with_camera};
 use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
 use crate::gpu_table::SpriteGpuTable;
 
@@ -12,7 +12,10 @@ use crate::gpu_table::SpriteGpuTable;
 fn motion_pass_requires_requested_motion_depth_and_a_motion_target() {
     let mut world = world_with_camera((64, 64));
     let entity = world.spawn();
-    world.add_component(entity, SpriteRenderer::new(loaded_sprite(loaded_atlas())));
+    world.add_component(
+        entity,
+        crate::engine::sprite_renderer_from_handle(loaded_sprite(loaded_atlas())),
+    );
     world.add_component(entity, make_global(Vec2::ZERO));
 
     let mut table = SpriteGpuTable::new();
@@ -28,7 +31,7 @@ fn motion_pass_requires_requested_motion_depth_and_a_motion_target() {
             clears_color: true,
             clears_depth: true,
             draws_sky: false,
-            environment_effects: EnvironmentEffects::default(),
+            environment_effects: EnvironmentEffects::ALL,
             pre_exposure: 1.0,
             capture: false,
             motion_vectors: requested,

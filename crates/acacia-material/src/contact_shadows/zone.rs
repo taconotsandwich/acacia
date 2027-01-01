@@ -30,14 +30,6 @@ pub struct ContactShadowOverride {
 }
 
 impl ContactShadowOverride {
-    pub fn inherit(length: f32, max_distance: f32, thickness: f32) -> Self {
-        Self {
-            length: SettingOverride::inherit(length),
-            max_distance: SettingOverride::inherit(max_distance),
-            thickness: SettingOverride::inherit(thickness),
-        }
-    }
-
     fn from_base(config: ContactShadowConfig) -> Self {
         Self {
             length: SettingOverride::inherit(config.length),

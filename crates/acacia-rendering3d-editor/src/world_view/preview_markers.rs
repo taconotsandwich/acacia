@@ -46,7 +46,7 @@ pub(super) fn spawn(world: &mut World, markers: &PreviewMarkers) -> Vec<Entity> 
         world.add_component(
             entity,
             MeshRenderer::default()
-                .with_material(materials[marker.color % materials.len()])
+                .with_material(materials[marker.color % materials.len()].into())
                 .with_shadow_casting_mode(acacia_core::ShadowCastingMode::Off),
         );
         world.add_component(

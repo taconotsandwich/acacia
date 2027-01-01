@@ -33,8 +33,10 @@ pub struct RuntimeRenderTextureTarget {
     pub sample_count: u32,
 }
 
-/// Why [`RuntimeRenderTextureRegistry::create_checked`] made no texture.
+/// Why a render texture call was refused. The variants cross the C ABI by
+/// their position, in the order of C# `RuntimeRenderTextureError`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum RuntimeRenderTextureError {
     #[error("a render texture needs a non-zero width and height, not {width}x{height}")]
     ZeroSize { width: u32, height: u32 },
@@ -46,6 +48,11 @@ pub enum RuntimeRenderTextureError {
     SideOverLimit { width: u32, height: u32, limit: u32 },
     #[error("{sample_count} is not a supported sample count (expected 1, 2, 4 or 8)")]
     InvalidSampleCount { sample_count: u32 },
+    #[error("the render texture handle no longer names a live texture")]
+    InvalidHandle,
+    /// The world lacks the named resource that render textures need.
+    #[error("the world has no {0}, which render textures need")]
+    MissingResource(&'static str),
 }
 
 static FINALIZERS: FinalizerRouter<RuntimeRenderTextureEntry> = FinalizerRouter::new();
@@ -165,7 +172,7 @@ impl RuntimeRenderTextureRegistry {
     }
 
     /// Create a render texture and allocate its GPU color target immediately.
-    /// Returns `None` where [`Self::create`] does, with each side checked
+    /// Refuses what [`Self::create_checked`] does, with each side checked
     /// against `gpu`'s limit instead.
     pub fn create_with_gpu(
         &mut self,
@@ -174,15 +181,14 @@ impl RuntimeRenderTextureRegistry {
         format: TextureFormat,
         gpu: &GpuDevice,
         textures: &mut TextureStore,
-    ) -> Option<Handle<RuntimeRenderTextureEntry>> {
-        let handle = self
-            .insert_checked(width, height, format, 1, gpu.limits().max_texture_dimension_2d)
-            .ok()?;
+    ) -> Result<Handle<RuntimeRenderTextureEntry>, RuntimeRenderTextureError> {
+        let limit = gpu.limits().max_texture_dimension_2d;
+        let handle = self.insert_checked(width, height, format, 1, limit)?;
         if self.ensure_gpu_target(handle, gpu, textures).is_none() {
             let _ = self.targets.remove(handle);
-            return None;
+            return Err(RuntimeRenderTextureError::SideOverLimit { width, height, limit });
         }
-        Some(handle)
+        Ok(handle)
     }
 
     /// Destroy a render texture, returning `true` if it existed.

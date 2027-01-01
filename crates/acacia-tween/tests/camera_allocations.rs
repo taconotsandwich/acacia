@@ -15,7 +15,7 @@ fn camera2d_adapter_sampling_and_completion_allocate_nothing() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     world.insert_resource(ScreenSize::new(800, 600));
-    world.insert_resource(PixelsPerUnit(100.));
+    world.insert_resource(PixelsPerUnit::new(100.));
     let two = world.spawn();
     world.add_component(two, Camera2D::default());
     let handle = acacia_tween::engine::clip_play(

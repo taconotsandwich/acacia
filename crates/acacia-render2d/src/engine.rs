@@ -26,7 +26,7 @@ use crate::camera2d::{Camera2D, UNSET_RAW};
 #[cfg(feature = "render")]
 pub use crate::camera2d::{PixelPerfectDefaults, Render2DSettings};
 #[cfg(feature = "render")]
-use crate::renderer::{SpriteDrawMode, SpriteFilterMode, SpriteRenderer, SpriteRendererError, SpriteRendererFlags};
+use crate::renderer::{SpriteDrawMode, SpriteRenderer, SpriteRendererError, SpriteRendererFlags};
 #[cfg(feature = "render")]
 use crate::sort::{ParallaxLayer, ParallaxLayerError};
 #[cfg(feature = "render")]
@@ -425,13 +425,28 @@ pub const fn sprite_draw_mode_from_u8(raw: u8) -> Option<SpriteDrawMode> {
     }
 }
 
+/// The C ABI byte of a sprite filter override that uses the atlas's filter.
 #[cfg(feature = "render")]
-pub const fn sprite_filter_mode_from_u8(raw: u8) -> Option<SpriteFilterMode> {
+pub const SPRITE_FILTER_OF_ATLAS: u8 = u8::MAX;
+
+/// Decode a sprite filter override, or `None` for a byte that names none.
+#[cfg(feature = "render")]
+pub const fn sprite_filter_mode_from_u8(raw: u8) -> Option<Option<FilterMode>> {
     match raw {
-        0 => Some(SpriteFilterMode::Atlas),
-        1 => Some(SpriteFilterMode::Nearest),
-        2 => Some(SpriteFilterMode::Linear),
-        _ => None,
+        SPRITE_FILTER_OF_ATLAS => Some(None),
+        raw => match acacia_core::engine::filter_mode_from_u8(raw) {
+            Some(mode) => Some(Some(mode)),
+            None => None,
+        },
+    }
+}
+
+/// The byte [`sprite_filter_mode_from_u8`] decodes to `mode`.
+#[cfg(feature = "render")]
+pub const fn sprite_filter_mode_to_u8(mode: Option<FilterMode>) -> u8 {
+    match mode {
+        None => SPRITE_FILTER_OF_ATLAS,
+        Some(mode) => mode as u8,
     }
 }
 
@@ -464,6 +479,36 @@ pub fn apply_set_material(
     material: Option<Handle<acacia_render::material::MaterialInstance>>,
 ) {
     target.material = material;
+}
+
+/// A renderer of the sprite `sprite` holds loaded, for engine code that
+/// already has the asset.
+#[cfg(feature = "render")]
+pub fn sprite_renderer_from_handle(sprite: Handle<Sprite>) -> SpriteRenderer {
+    SpriteRenderer::from_handle(sprite)
+}
+
+/// The handle `renderer` draws its sprite through.
+#[cfg(feature = "render")]
+pub const fn sprite_renderer_handle(renderer: &SpriteRenderer) -> &Handle<Sprite> {
+    &renderer.sprite
+}
+
+#[cfg(feature = "render")]
+pub fn sprite_renderer_set_handle(renderer: &mut SpriteRenderer, sprite: Handle<Sprite>) {
+    renderer.sprite = sprite;
+}
+
+/// A mask of the sprite `sprite` holds loaded, for engine code that already
+/// has the asset.
+#[cfg(feature = "render")]
+pub fn sprite_mask_from_handle(sprite: Handle<Sprite>) -> SpriteMask {
+    SpriteMask::from_handle(sprite)
+}
+
+#[cfg(feature = "render")]
+pub fn sprite_mask_set_handle(mask: &mut SpriteMask, sprite: Handle<Sprite>) {
+    mask.sprite = sprite;
 }
 
 #[cfg(feature = "render")]
@@ -510,13 +555,13 @@ pub fn apply_set_size(target: &mut SpriteRenderer, size: Vec2) {
 #[cfg(feature = "render")]
 pub fn check_set_filter_mode(
     _current: &SpriteRenderer,
-    mode: SpriteFilterMode,
-) -> Result<SpriteFilterMode, SpriteRendererError> {
+    mode: Option<FilterMode>,
+) -> Result<Option<FilterMode>, SpriteRendererError> {
     Ok(mode)
 }
 
 #[cfg(feature = "render")]
-pub fn apply_set_filter_mode(target: &mut SpriteRenderer, mode: SpriteFilterMode) {
+pub fn apply_set_filter_mode(target: &mut SpriteRenderer, mode: Option<FilterMode>) {
     target.filter_mode = mode;
 }
 

@@ -333,7 +333,7 @@ fn a_later_edit_to_a_runtime_texture_does_not_change_a_cursor_already_set() {
         let handle = registry
             .create(2, 2, TextureFormat::Rgba8Unorm, &GraphicsLimits::default())
             .unwrap();
-        assert!(registry.set_pixels(handle, &initial));
+        registry.set_pixels(handle, &initial).unwrap();
         handle
     };
     let texture = texture_ref_from_parts(TextureRefParts::RuntimeTexture(handle.value()));
@@ -351,11 +351,10 @@ fn a_later_edit_to_a_runtime_texture_does_not_change_a_cursor_already_set() {
     );
 
     // Mutate the runtime texture pixels without calling set_cursor again.
-    assert!(
-        app.world
-            .resource_mut::<RuntimeTextureRegistry>()
-            .set_pixels(handle, &edited)
-    );
+    app.world
+        .resource_mut::<RuntimeTextureRegistry>()
+        .set_pixels(handle, &edited)
+        .unwrap();
     app.update();
     assert_eq!(
         app.world
@@ -387,7 +386,7 @@ fn a_runtime_texture_destroyed_before_the_next_frame_gives_default_cursor_and_wa
         let handle = registry
             .create(2, 2, TextureFormat::Rgba8Unorm, &GraphicsLimits::default())
             .unwrap();
-        assert!(registry.set_pixels(handle, &[55u8; 16]));
+        registry.set_pixels(handle, &[55u8; 16]).unwrap();
         handle
     };
     let texture = texture_ref_from_parts(TextureRefParts::RuntimeTexture(handle.value()));
@@ -430,18 +429,17 @@ fn a_runtime_texture_edited_before_the_next_frame_reaches_the_cursor() {
         let handle = registry
             .create(2, 2, TextureFormat::Rgba8Unorm, &GraphicsLimits::default())
             .unwrap();
-        assert!(registry.set_pixels(handle, &initial));
+        registry.set_pixels(handle, &initial).unwrap();
         handle
     };
     let texture = texture_ref_from_parts(TextureRefParts::RuntimeTexture(handle.value()));
 
     app.run_once();
     set_picture(&mut app.world, texture, [1.0, 0.0]);
-    assert!(
-        app.world
-            .resource_mut::<RuntimeTextureRegistry>()
-            .set_pixels(handle, &edited_same_frame)
-    );
+    app.world
+        .resource_mut::<RuntimeTextureRegistry>()
+        .set_pixels(handle, &edited_same_frame)
+        .unwrap();
     app.update();
 
     let expected = WindowCursorImage::new(edited_same_frame.into(), 2, 2, [1, 0]).unwrap();

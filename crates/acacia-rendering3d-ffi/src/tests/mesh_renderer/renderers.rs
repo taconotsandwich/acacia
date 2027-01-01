@@ -94,7 +94,7 @@
 
             scope.with_mut(|world| {
                 let live = world.get_component::<MeshRenderer>(e).unwrap();
-                assert_eq!(*live.material().0.value().as_bytes(), *material.as_bytes());
+                assert_eq!(*live.material().id().value().as_bytes(), *material.as_bytes());
                 assert_eq!(live.sort_order(), acacia_app::SortOrder::new(9));
                 assert_eq!(
                     live.global_illumination(),
@@ -266,7 +266,7 @@
 
             scope.with_mut(|world| {
                 let live = world.get_component::<Decal>(e).unwrap();
-                assert_eq!(*live.material().value().as_bytes(), *material.as_bytes());
+                assert_eq!(*live.material().id().value().as_bytes(), *material.as_bytes());
                 assert_eq!(live.priority(), 12);
             });
         })
@@ -308,12 +308,12 @@
             let e = acacia_core::Entity::from(entity);
             scope.with_mut(|world| {
                 let renderer = world.get_component::<SkinnedMeshRenderer>(e).expect("renderer");
-                let skin = renderer.influences();
+                let skin = renderer.skin_influences();
                 assert_eq!(skin.vertex_count(), 2);
                 assert_eq!(skin.max_per_vertex(), 6);
                 assert_eq!(
                     skin.vertex(1),
-                    Some(&[acacia_core::SkinInfluence { joint: 7, weight: 1.0 }][..])
+                    Some(&[acacia_core::SkinInfluence::new(7, 1.0)][..])
                 );
             });
 
@@ -405,7 +405,7 @@
         let initial_material = uuid::Uuid::new_v4();
         let mut authored = MeshRenderer::default().with_material(acacia_render3d::MaterialId(
             acacia_core::AssetId::from_uuid(initial_material),
-        ));
+        ).into());
         acacia_render3d::engine::set_mesh_renderer_global_illumination(
             &mut authored,
             acacia_render3d::GlobalIllumination::Lightmap,
@@ -488,7 +488,7 @@
         let mat_a = uuid::Uuid::new_v4();
         let mat_b = uuid::Uuid::new_v4();
         let mut authored = MeshRenderer::default()
-            .with_material(acacia_render3d::MaterialId(acacia_core::AssetId::from_uuid(mat_a)))
+            .with_material(acacia_render3d::MaterialId(acacia_core::AssetId::from_uuid(mat_a)).into())
             .with_sort_order(acacia_app::SortOrder::new(1))
             .with_sort_layer(acacia_app::SortLayer::new(2))
             .with_shadow_casting_mode(acacia_core::ShadowCastingMode::On)
@@ -523,7 +523,7 @@
             assert_eq!(acacia_mesh_renderer_set(entity.into(), Some(&next)), StatusCode::Ok);
             scope.with_mut(|world| {
                 let live = world.get_component::<MeshRenderer>(entity).unwrap();
-                assert_eq!(live.material().0.value(), mat_b);
+                assert_eq!(live.material().id().value(), mat_b);
             });
 
             next.sort_order = 5;

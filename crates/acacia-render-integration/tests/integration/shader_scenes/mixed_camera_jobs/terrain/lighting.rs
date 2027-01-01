@@ -118,7 +118,7 @@ fn light(app: &mut App, gpu: &GpuDevice, camera: Entity, source: Source, control
     }
 }
 
-fn parity(gpu: &GpuDevice, path: i64, source: Source, control: Control) -> [u8; 4] {
+fn parity(gpu: &GpuDevice, path: acacia_render::RenderingPath, source: Source, control: Control) -> [u8; 4] {
     let sample = |extra| {
         lit_below_middle_with(gpu, extra, path, 1, |app, camera| {
             light(app, gpu, camera, source, control);
@@ -129,7 +129,7 @@ fn parity(gpu: &GpuDevice, path: i64, source: Source, control: Control) -> [u8; 
     assert_eq!(floor[3], 255, "{source:?}/{control:?}: mesh receiver must draw");
     assert!(
         terrain.iter().zip(floor).all(|(a, b)| a.abs_diff(b) <= 4),
-        "path={path}, {source:?}/{control:?}: terrain={terrain:?}, mesh={floor:?}"
+        "path={path:?}, {source:?}/{control:?}: terrain={terrain:?}, mesh={floor:?}"
     );
     floor
 }
@@ -139,13 +139,16 @@ fn forward_terrain_receives_shared_directional_and_local_shadows() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    for path in [0, 1] {
+    for path in [
+        acacia_render::RenderingPath::Forward,
+        acacia_render::RenderingPath::ForwardPlus,
+    ] {
         for source in [Source::Directional, Source::Point, Source::Spot] {
             let lit = parity(&gpu, path, source, Control::Lit);
             let shadowed = parity(&gpu, path, source, Control::Blocked);
             assert!(
                 lit[1] >= 64 && lit[1] >= shadowed[1].saturating_add(64),
-                "path={path}, {source:?}: positive receiver/shadow required: {lit:?} -> {shadowed:?}"
+                "path={path:?}, {source:?}: positive receiver/shadow required: {lit:?} -> {shadowed:?}"
             );
         }
     }
@@ -156,12 +159,15 @@ fn forward_terrain_receives_shared_diffuse_and_specular_sky() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    for path in [0, 1] {
+    for path in [
+        acacia_render::RenderingPath::Forward,
+        acacia_render::RenderingPath::ForwardPlus,
+    ] {
         for source in [Source::DiffuseSky, Source::SpecularSky] {
             let lit = parity(&gpu, path, source, Control::Lit);
             assert!(
                 lit[1] >= 32,
-                "path={path}, {source:?}: positive indirect light required: {lit:?}"
+                "path={path:?}, {source:?}: positive indirect light required: {lit:?}"
             );
         }
     }
@@ -172,25 +178,38 @@ fn forward_terrain_uses_clusters_and_rect_disc_ltc() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let inside = parity(&gpu, 1, Source::Point, Control::Lit);
-    let outside = parity(&gpu, 1, Source::Point, Control::Far);
+    let inside = parity(
+        &gpu,
+        acacia_render::RenderingPath::ForwardPlus,
+        Source::Point,
+        Control::Lit,
+    );
+    let outside = parity(
+        &gpu,
+        acacia_render::RenderingPath::ForwardPlus,
+        Source::Point,
+        Control::Far,
+    );
     assert!(
         inside[1] >= 64 && outside[..3].iter().all(|value| *value <= 3),
         "actual clustered light must reach only its range: {inside:?} -> {outside:?}"
     );
-    for path in [0, 1] {
+    for path in [
+        acacia_render::RenderingPath::Forward,
+        acacia_render::RenderingPath::ForwardPlus,
+    ] {
         for source in [Source::Rect, Source::Disc] {
             let front = parity(&gpu, path, source, Control::Lit);
             let away = parity(&gpu, path, source, Control::Away);
             assert!(
                 front[1] >= 64 && away[..3].iter().all(|value| *value <= 3),
-                "path={path}, {source:?}: positive LTC/front and dark back required: {front:?} -> {away:?}"
+                "path={path:?}, {source:?}: positive LTC/front and dark back required: {front:?} -> {away:?}"
             );
         }
     }
 }
 
-fn assert_terrain_layer_filtering(gpu: &GpuDevice, path: i64, samples: u32) {
+fn assert_terrain_layer_filtering(gpu: &GpuDevice, path: acacia_render::RenderingPath, samples: u32) {
     use acacia_app::RenderLayerMask;
     use acacia_ecs::RenderLayers;
 
@@ -238,36 +257,36 @@ fn assert_terrain_layer_filtering(gpu: &GpuDevice, path: i64, samples: u32) {
     let miss = render_case(Some(layer_2), layer_0);
     assert!(
         miss[..3].iter().all(|&c| c <= 3),
-        "path={path} samples={samples}: layer-0 light must miss layer-2 terrain, got {miss:?}"
+        "path={path:?} samples={samples}: layer-0 light must miss layer-2 terrain, got {miss:?}"
     );
     let hit = render_case(Some(layer_2), layer_2);
     assert!(
         hit[1] >= 64,
-        "path={path} samples={samples}: layer-2 light must hit layer-2 terrain, got {hit:?}"
+        "path={path:?} samples={samples}: layer-2 light must hit layer-2 terrain, got {hit:?}"
     );
 
     // Highest bit (layer 31): proves all 32 RenderLayers bits survive deferred packing.
     let miss_high = render_case(Some(layer_31), layer_0);
     assert!(
         miss_high[..3].iter().all(|&c| c <= 3),
-        "path={path} samples={samples}: layer-0 light must miss layer-31 terrain, got {miss_high:?}"
+        "path={path:?} samples={samples}: layer-0 light must miss layer-31 terrain, got {miss_high:?}"
     );
     let hit_high = render_case(Some(layer_31), layer_31);
     assert!(
         hit_high[1] >= 64,
-        "path={path} samples={samples}: layer-31 light must hit layer-31 terrain, got {hit_high:?}"
+        "path={path:?} samples={samples}: layer-31 light must hit layer-31 terrain, got {hit_high:?}"
     );
 
     // Default terrain (no RenderLayers component -> bit 0): layer-2 misses, layer-0 hits.
     let miss_default = render_case(None, layer_2);
     assert!(
         miss_default[..3].iter().all(|&c| c <= 3),
-        "path={path} samples={samples}: layer-2 light must miss default terrain, got {miss_default:?}"
+        "path={path:?} samples={samples}: layer-2 light must miss default terrain, got {miss_default:?}"
     );
     let hit_default = render_case(None, layer_0);
     assert!(
         hit_default[1] >= 64,
-        "path={path} samples={samples}: layer-0 light must hit default terrain, got {hit_default:?}"
+        "path={path:?} samples={samples}: layer-0 light must hit default terrain, got {hit_default:?}"
     );
 }
 
@@ -276,7 +295,10 @@ fn forward_terrain_direct_lighting_filters_by_render_layers() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    for path in [0, 1] {
+    for path in [
+        acacia_render::RenderingPath::Forward,
+        acacia_render::RenderingPath::ForwardPlus,
+    ] {
         assert_terrain_layer_filtering(&gpu, path, 1);
     }
 }
@@ -287,6 +309,6 @@ fn deferred_terrain_direct_lighting_filters_by_render_layers() {
         return;
     };
     for samples in [1, 4] {
-        assert_terrain_layer_filtering(&gpu, 2, samples);
+        assert_terrain_layer_filtering(&gpu, acacia_render::RenderingPath::Deferred, samples);
     }
 }

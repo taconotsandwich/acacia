@@ -44,8 +44,6 @@ public sealed partial class BillboardRenderer : Renderer3D
             FfiBillboardRenderer data = ReadData();
             var size = new Vector2(data.SizeX, data.SizeY);
             RuntimeReferenceGuards.RequireFinite(size, nameof(Size));
-            if (size.X < 0.0f || size.Y < 0.0f)
-                throw new InvalidOperationException("Billboard size must be non-negative.");
             return size;
         }
         set
@@ -99,22 +97,6 @@ public sealed partial class BillboardRenderer : Renderer3D
         ThrowIfFailed(NativeMethods.acacia_billboard_renderer_set(Entity, (nint)(&data)));
     }
 
-    private static void ThrowIfFailed(StatusCode status)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native BillboardRenderer call failed", status));
-    }
-
-    private static bool ReadBoolByte(byte value, string propertyName) =>
-        value switch
-        {
-            0 => false,
-            1 => true,
-            _ => throw new InvalidOperationException(
-                NativeErrors.Describe(
-                    $"Native BillboardRenderer {propertyName} read returned invalid bool byte",
-                    StatusCode.InternalError
-                )
-            ),
-        };
+    private static void ThrowIfFailed(StatusCode status) =>
+        BillboardRendererException.ThrowIfFailed(status, "Native BillboardRenderer call failed");
 }

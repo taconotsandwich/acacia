@@ -350,3 +350,25 @@ fn lowered_sample_count_updates_active_target_while_graphics_keeps_request() {
         Some(MsaaSampleCount::Eight)
     );
 }
+
+#[test]
+fn error_codes_are_the_places_of_the_csharp_enum() {
+    let errors = [
+        GraphicsError::InvalidRenderScale { render_scale: 0.0 },
+        GraphicsError::InvalidBrightness { brightness: -1.0 },
+        GraphicsError::NilBlitSource,
+        GraphicsError::SameBlitTarget,
+        GraphicsError::StaleBlitSource,
+        GraphicsError::StaleBlitDestination,
+        GraphicsError::BlitAssetNotLoaded,
+        GraphicsError::UnsupportedBlitTexture,
+        GraphicsError::MissingResource("GraphicsBlitQueue"),
+        GraphicsError::GpuUnavailable,
+        GraphicsError::RenderersNotAssembled,
+        GraphicsError::UnknownQualityLevel { level: 1, count: 1 },
+    ];
+    assert_eq!(
+        errors.map(crate::engine::graphics_error_code),
+        [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    );
+}

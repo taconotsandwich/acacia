@@ -1,5 +1,5 @@
 #nullable enable
-using Acacia.Engine.Mathematics;
+using System.Numerics;
 
 namespace Acacia.Engine.Rendering;
 
@@ -16,7 +16,7 @@ public sealed class RuntimeTexture : IDisposable
     /// <summary>
     /// Create a new runtime texture with the given dimensions and format.
     /// </summary>
-    public RuntimeTexture(int width, int height, TextureFormat format = TextureFormat.Rgba8Unorm)
+    public RuntimeTexture(int width, int height, TextureFormat format = TextureFormat.Rgba8UnormSrgb)
     {
         if (width <= 0 || height <= 0)
             throw new ArgumentException("Texture dimensions must be positive.");
@@ -31,8 +31,7 @@ public sealed class RuntimeTexture : IDisposable
                 (byte)format,
                 (nint)(&handle)
             );
-            if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("failed to create RuntimeTexture", status));
+            RuntimeTextureException.ThrowIfFailed(status, "failed to create RuntimeTexture");
         }
         _handle = handle;
         _ownsHandle = true;
@@ -55,8 +54,10 @@ public sealed class RuntimeTexture : IDisposable
     /// linear values.
     /// </param>
     /// <exception cref="ArgumentException">
-    /// <paramref name="data"/> is empty or holds no image this build decodes,
-    /// or the image is larger than the GPU's textures can be.
+    /// <paramref name="data"/> is empty or holds no image this build decodes.
+    /// </exception>
+    /// <exception cref="RuntimeTextureException">
+    /// The image is larger than the GPU's textures can be.
     /// </exception>
     /// <exception cref="PlatformNotSupportedException">
     /// The bytes are no ATEX texture and this build has no runtime image
@@ -81,12 +82,14 @@ public sealed class RuntimeTexture : IDisposable
                 );
             }
         }
-        if (status == StatusCode.InvalidArgument)
+        if (status == StatusCode.InvalidArgument && RuntimeTextureException.LastError is null)
             throw new ArgumentException(
                 NativeErrors.Describe("The bytes hold no image to decode", status),
                 nameof(data)
             );
-        NativeErrors.ThrowIfFailed(status, "Failed to create a RuntimeTexture from an image");
+        if (status == StatusCode.Unsupported)
+            NativeErrors.ThrowIfFailed(status, "Failed to create a RuntimeTexture from an image");
+        RuntimeTextureException.ThrowIfFailed(status, "Failed to create a RuntimeTexture from an image");
         return new RuntimeTexture(handle, ownsHandle: true);
     }
 
@@ -107,8 +110,8 @@ public sealed class RuntimeTexture : IDisposable
     }
 
     /// <summary>
-    /// The native handle, kept after <see cref="Destroy"/> so a
-    /// <see cref="TextureRef"/> made from a destroyed texture names a stale entry
+    /// The native handle, kept after <see cref="Dispose"/> so a
+    /// <see cref="TextureRef"/> made from a disposed texture names a stale entry
     /// rather than nothing.
     /// </summary>
     internal ulong LastHandle => _handle;
@@ -151,18 +154,29 @@ public sealed class RuntimeTexture : IDisposable
         }
     }
 
-    /// <summary>Set a single pixel in the CPU-side buffer.</summary>
-    public void SetPixel(int x, int y, Color color)
+    /// <summary>
+    /// Set a single pixel in the CPU-side buffer to <paramref name="value"/>, the channels a
+    /// shader reads from it.
+    /// </summary>
+    /// <remarks>
+    /// An sRGB format stores the encoded color, an 8-bit format clamps each channel to 0 to 1, and a
+    /// format with fewer channels drops the rest. <see cref="Mathematics.Color.ToLinear"/> gives the
+    /// value of a color.
+    /// </remarks>
+    public void SetPixel(int x, int y, Vector4 value)
     {
         ThrowIfDisposed();
         ThrowIfFailed(
-            NativeMethods.acacia_runtime_texture_set_pixel(_handle, x, y, color.R, color.G, color.B, color.A),
+            NativeMethods.acacia_runtime_texture_set_pixel(_handle, x, y, value.X, value.Y, value.Z, value.W),
             "failed to set RuntimeTexture pixel"
         );
     }
 
-    /// <summary>Get a single pixel from the CPU-side buffer.</summary>
-    public Color GetPixel(int x, int y)
+    /// <summary>
+    /// The channels a shader reads from a single pixel of the CPU-side buffer. A channel the format
+    /// lacks reads 0, or 1 for alpha.
+    /// </summary>
+    public Vector4 GetPixel(int x, int y)
     {
         ThrowIfDisposed();
         float r,
@@ -184,10 +198,10 @@ public sealed class RuntimeTexture : IDisposable
                 "failed to read RuntimeTexture pixel"
             );
         }
-        return new Color(r, g, b, a);
+        return new Vector4(r, g, b, a);
     }
 
-    /// <summary>Replace the entire CPU pixel buffer with raw byte data.</summary>
+    /// <summary>Replace the entire CPU pixel buffer with raw byte data, in the texture's own format.</summary>
     public void SetPixels(byte[] data)
     {
         ThrowIfDisposed();
@@ -207,23 +221,22 @@ public sealed class RuntimeTexture : IDisposable
     public byte[] GetPixels()
     {
         ThrowIfDisposed();
-        int w = Width;
-        int h = Height;
-        // Allocate enough for RGBA8 (worst case 4 bpp * w * h).
-        // A more precise calculation would use the format's bpp.
-        int bufLen = w * h * 16; // generous upper bound
-        byte[] buf = new byte[bufLen];
-        unsafe
+        byte[] pixels = new byte[CopyPixels([])];
+        CopyPixels(pixels);
+        return pixels;
+    }
+
+    private unsafe int CopyPixels(Span<byte> pixels)
+    {
+        int length;
+        fixed (byte* ptr = pixels)
         {
-            fixed (byte* ptr = buf)
-            {
-                ThrowIfFailed(
-                    NativeMethods.acacia_runtime_texture_get_pixels(_handle, (nint)ptr, bufLen),
-                    "failed to read RuntimeTexture pixel data"
-                );
-            }
+            ThrowIfFailed(
+                NativeMethods.acacia_runtime_texture_get_pixels(_handle, (nint)ptr, pixels.Length, (nint)(&length)),
+                "failed to read RuntimeTexture pixel data"
+            );
         }
-        return buf;
+        return length;
     }
 
     /// <summary>
@@ -236,7 +249,7 @@ public sealed class RuntimeTexture : IDisposable
     }
 
     /// <summary>Set the texture filtering mode.</summary>
-    public void SetFilterMode(TextureFilterMode mode)
+    public void SetFilterMode(FilterMode mode)
     {
         ThrowIfDisposed();
         EnumGuards.ThrowIfUndefined(mode, nameof(mode));
@@ -257,16 +270,16 @@ public sealed class RuntimeTexture : IDisposable
         );
     }
 
-    /// <summary>Release CPU buffer and GPU texture.</summary>
-    public void Destroy()
+    private void Free()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0 && _ownsHandle)
             NativeMethods.acacia_runtime_texture_destroy(_handle);
     }
 
+    /// <summary>Free the CPU buffer and the GPU texture.</summary>
     public void Dispose()
     {
-        Destroy();
+        Free();
         GC.SuppressFinalize(this);
     }
 
@@ -274,7 +287,7 @@ public sealed class RuntimeTexture : IDisposable
     {
         try
         {
-            Destroy();
+            Free();
         }
         catch { }
     }
@@ -285,9 +298,6 @@ public sealed class RuntimeTexture : IDisposable
             throw new ObjectDisposedException(nameof(RuntimeTexture));
     }
 
-    private static void ThrowIfFailed(StatusCode status, string message)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe(message, status));
-    }
+    private static void ThrowIfFailed(StatusCode status, string message) =>
+        RuntimeTextureException.ThrowIfFailed(status, message);
 }

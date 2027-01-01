@@ -27,5 +27,5 @@ pub fn pick_overlapping(
 }
 
 pub fn centered_sprite() -> acacia_render2d::SpriteRenderer {
-    acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
+    acacia_render2d::engine::sprite_renderer_from_handle(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
 }

@@ -26,12 +26,8 @@ impl CellMath {
         }
         let ppu = world
             .get_resource::<PixelsPerUnit>()
-            .map(|p| p.0)
+            .map(|p| p.value())
             .unwrap_or(DEFAULT_PIXELS_PER_UNIT);
-        if ppu.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
-            set_last_error("PixelsPerUnit must be positive");
-            return Err(StatusCode::InternalError);
-        }
         Ok(Self {
             tileset,
             pixels_per_unit: ppu,

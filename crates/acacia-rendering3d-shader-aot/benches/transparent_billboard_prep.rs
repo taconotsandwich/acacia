@@ -140,14 +140,15 @@ fn setup_app(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, objects: Objects) -> 
             app.world.add_component(
                 entity,
                 BillboardRenderer::default()
-                    .with_material(material)
-                    .with_size(Vector2::splat(spacing * 0.8)),
+                    .with_material(material.into())
+                    .with_size(Vector2::splat(spacing * 0.8))
+                    .unwrap(),
             );
         } else {
             app.world
                 .add_component(entity, acacia_render3d::engine::mesh_filter_from_handle(mesh.clone()));
             app.world
-                .add_component(entity, MeshRenderer::default().with_material(material));
+                .add_component(entity, MeshRenderer::default().with_material(material.into()));
         }
         if objects.overridden_every.is_some_and(|every| index % every == 0) {
             override_base_color(&mut app, entity, material);

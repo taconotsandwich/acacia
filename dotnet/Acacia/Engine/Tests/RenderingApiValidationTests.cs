@@ -57,7 +57,7 @@ public class RenderingApiValidationTests
         }
 
         var texture = RuntimeTexture.WrapBorrowed(1);
-        Assert.Throws<ArgumentOutOfRangeException>(() => texture.SetFilterMode((TextureFilterMode)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => texture.SetFilterMode((FilterMode)255));
         Assert.Throws<ArgumentOutOfRangeException>(() => texture.SetWrapMode((TextureWrapMode)255));
     }
 
@@ -683,7 +683,7 @@ public class RenderingApiValidationTests
 
         Assert.Throws<ArgumentException>(() => renderer.Sprite = AssetRef<SpriteAsset>.Empty);
         Assert.Throws<ArgumentOutOfRangeException>(() => renderer.DrawMode = (SpriteDrawMode)255);
-        Assert.Throws<ArgumentOutOfRangeException>(() => renderer.FilterMode = (SpriteFilterMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => renderer.FilterMode = (FilterMode)254);
     }
 
     [Fact]

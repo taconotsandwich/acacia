@@ -23,7 +23,7 @@ use super::evaluation::{
 };
 
 fn clear_skinning(renderer: &mut MutRef<'_, SkinnedMeshRenderer>) {
-    if !renderer.skin_matrices().is_empty() || renderer.influences().vertex_count() != 0 {
+    if !renderer.skin_matrices().is_empty() || renderer.skin_influences().vertex_count() != 0 {
         renderer.clear_skinning();
     }
 }
@@ -108,7 +108,7 @@ pub fn sync_skinned_mesh_renderers(
             renderer.set_skin_matrices(skin_matrices);
         }
 
-        if renderer.influences() != &skin.influences {
+        if renderer.skin_influences() != &skin.influences {
             renderer.set_skin_influences(skin.influences.clone());
         }
     }

@@ -74,7 +74,7 @@ pub fn spawn_unlit_cube(renderer: &mut ViewportRenderer, size: f32, color: acaci
     renderer
         .app
         .world
-        .add_component(cube, MeshRenderer::default().with_material(material));
+        .add_component(cube, MeshRenderer::default().with_material(material.into()));
     renderer.app.world.add_component(
         cube,
         acacia_ecs::Transform3D::identity()

@@ -10,7 +10,7 @@ fn material_artifact(source: &str) -> Vec<u8> {
 }
 
 fn world_with_material_renderer(material_id: AssetId) -> World {
-    let renderer = MeshRenderer::default().with_material(MaterialId(material_id));
+    let renderer = MeshRenderer::default().with_material(MaterialId(material_id).into());
     world_with("MeshRenderer", renderer, true)
 }
 
@@ -26,11 +26,11 @@ fn world_with<R: Component>(name: &'static str, renderer: R, active: bool) -> Wo
 }
 
 fn billboard(material_id: AssetId) -> BillboardRenderer {
-    BillboardRenderer::default().with_material(MaterialId(material_id))
+    BillboardRenderer::default().with_material(MaterialId(material_id).into())
 }
 
 fn decal(material_id: AssetId) -> Decal {
-    Decal::default().with_material(material_id)
+    Decal::default().with_material(MaterialId(material_id).into())
 }
 
 /// `renderer` alone hydrates the PBR material it names, active and inactive.
@@ -145,7 +145,7 @@ fn a_billboard_hydrates_its_material() {
 fn an_instanced_mesh_renderer_hydrates_its_material() {
     assert_hydrates_its_material("InstancedMeshRenderer", |material_id| {
         InstancedMeshRenderer::default()
-            .with_material(MaterialId(material_id))
+            .with_material(MaterialId(material_id).into())
             .unwrap()
     });
 }

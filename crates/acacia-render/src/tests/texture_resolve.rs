@@ -375,7 +375,7 @@ fn resolve_rgba8_pixels_reads_both_rgba8_runtime_texture_formats() {
         let mut registry = RuntimeTextureRegistry::new();
         let handle = registry.create(3, 2, format, &GraphicsLimits::default()).unwrap();
         let pixels: Vec<u8> = (0..(3 * 2 * 4) as u8).collect();
-        assert!(registry.set_pixels(handle, &pixels));
+        registry.set_pixels(handle, &pixels).unwrap();
         world.insert_resource(registry);
 
         let texture = texture_ref_from_parts(TextureRefParts::RuntimeTexture(handle.value()));

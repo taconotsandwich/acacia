@@ -104,9 +104,6 @@ public static class ColorVision
         }
     }
 
-    private static void ThrowIfFailed(StatusCode status, string context)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe(context, status));
-    }
+    private static void ThrowIfFailed(StatusCode status, string context) =>
+        ColorVisionException.ThrowIfFailed(status, context);
 }

@@ -62,7 +62,7 @@ pub(super) fn write_sprite_renderer_sprite(
 ) {
     let handle = sprite_handle(world, sprite);
     if let Some(mut renderer) = world.get_component_mut::<SpriteRenderer>(entity) {
-        renderer.set_sprite(handle);
+        acacia_render2d::engine::sprite_renderer_set_handle(&mut renderer, handle);
     }
 }
 
@@ -80,7 +80,7 @@ pub(super) fn write_sprite_renderer_material(
 ) {
     let handle = material.map(|id| material_handle(world, id));
     if let Some(mut renderer) = world.get_component_mut::<SpriteRenderer>(entity) {
-        renderer.set_material(handle);
+        acacia_render2d::engine::apply_set_material(&mut renderer, handle);
     }
 }
 

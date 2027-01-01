@@ -28,7 +28,7 @@ fn light_viewport(
     let letterboxed = proj.active_pixels != proj.base_pixels;
     let (half_w, half_h) = proj.half_extents;
     let cam_pos = proj.center;
-    let step = 1.0 / (settings.ppu.0.abs().max(f32::EPSILON) * camera.zoom().abs().max(f32::EPSILON));
+    let step = 1.0 / (settings.ppu.value() * camera.zoom().abs().max(f32::EPSILON));
     let valid_step = step.is_finite() && step > 0.0;
     let snap_active = proj.pixel_snap_mode != PixelSnapMode::None
         || (camera.scaling_mode() == PixelScalingMode::PixelPerfectViewport && camera.smooth_camera());

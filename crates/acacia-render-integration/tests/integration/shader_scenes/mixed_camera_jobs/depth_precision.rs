@@ -7,7 +7,13 @@ use acacia_material::PbrMaterial;
 /// The grey box of [`world_space_app`], lit by a point light 4 units in front
 /// of its middle and drawn through `path` at `samples` samples per pixel by
 /// its camera moved to `camera_y`. Returns the pixel at `x` on `row`.
-fn point_lit_box(gpu: &GpuDevice, path: i64, samples: u32, camera_y: f32, (x, row): (u32, u32)) -> [u8; 4] {
+fn point_lit_box(
+    gpu: &GpuDevice,
+    path: acacia_render::RenderingPath,
+    samples: u32,
+    camera_y: f32,
+    (x, row): (u32, u32),
+) -> [u8; 4] {
     let material = PbrMaterial::default()
         .with_base_color(acacia_core::Color::new(0.4, 0.4, 0.4, 1.0))
         .with_metallic(0.0)
@@ -29,7 +35,7 @@ fn point_lit_box(gpu: &GpuDevice, path: i64, samples: u32, camera_y: f32, (x, ro
         &mut app.world,
         &acacia_render::config::AcaciaRendererConfig {
             asset_type: Some("acacia.render.renderer3d".into()),
-            rendering_path: Some(path),
+            rendering_path: Some(acacia_render::engine::rendering_path_authored(path)),
             settings: Default::default(),
             features: Vec::new(),
             drawn_pass_tags: Vec::new(),
@@ -55,8 +61,8 @@ fn point_lit_box(gpu: &GpuDevice, path: i64, samples: u32, camera_y: f32, (x, ro
 /// forward path does, seen from `camera_y`.
 fn check_deferred_matches_forward(gpu: &GpuDevice, camera_y: f32, at: (u32, u32)) {
     for samples in [1, 4] {
-        let forward = point_lit_box(gpu, 0, samples, camera_y, at);
-        let deferred = point_lit_box(gpu, 2, samples, camera_y, at);
+        let forward = point_lit_box(gpu, acacia_render::RenderingPath::Forward, samples, camera_y, at);
+        let deferred = point_lit_box(gpu, acacia_render::RenderingPath::Deferred, samples, camera_y, at);
         assert!(
             forward[0] > 50
                 && forward[0].abs_diff(forward[1]) <= 1

@@ -56,7 +56,7 @@ fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
     let mut app = App::new();
     app.add_resource(AcaciaRenderer::new());
     app.add_resource(ScreenSize::new(256, 256));
-    app.add_resource(PixelsPerUnit(DEFAULT_PIXELS_PER_UNIT));
+    app.add_resource(PixelsPerUnit::new(DEFAULT_PIXELS_PER_UNIT));
     app.add_plugin(SpritePlugin);
     app.add_plugin(TilemapPlugin2D);
     app.add_plugin(TilemapRenderPlugin2D);
@@ -135,7 +135,7 @@ fn prepared_frame_excludes_tilemaps_whose_viewport_does_not_intersect() {
     let mut app = App::new();
     app.add_resource(AcaciaRenderer::new());
     app.add_resource(ScreenSize::new(32, 32));
-    app.add_resource(PixelsPerUnit(DEFAULT_PIXELS_PER_UNIT));
+    app.add_resource(PixelsPerUnit::new(DEFAULT_PIXELS_PER_UNIT));
     app.add_plugin(SpritePlugin);
     app.add_plugin(TilemapPlugin2D);
     app.add_plugin(TilemapRenderPlugin2D);
@@ -187,7 +187,7 @@ fn prepared_frame_is_cleared_when_no_camera_is_active() {
     let mut app = App::new();
     app.add_resource(AcaciaRenderer::new());
     app.add_resource(ScreenSize::new(256, 256));
-    app.add_resource(PixelsPerUnit(DEFAULT_PIXELS_PER_UNIT));
+    app.add_resource(PixelsPerUnit::new(DEFAULT_PIXELS_PER_UNIT));
     app.add_plugin(SpritePlugin);
     app.add_plugin(TilemapPlugin2D);
     app.add_plugin(TilemapRenderPlugin2D);
@@ -255,7 +255,7 @@ fn prepared_frame_is_sorted_across_multiple_tilemaps() {
     let mut app = App::new();
     app.add_resource(AcaciaRenderer::new());
     app.add_resource(ScreenSize::new(256, 256));
-    app.add_resource(PixelsPerUnit(DEFAULT_PIXELS_PER_UNIT));
+    app.add_resource(PixelsPerUnit::new(DEFAULT_PIXELS_PER_UNIT));
     app.add_plugin(SpritePlugin);
     app.add_plugin(TilemapPlugin2D);
     app.add_plugin(TilemapRenderPlugin2D);

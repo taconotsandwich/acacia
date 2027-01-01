@@ -667,10 +667,7 @@ fn skeletal_eval(c: &mut Criterion<Instructions>) {
         for v in 0..256u16 {
             let b0 = v % 28;
             for (k, w) in [(0u16, 0.45_f32), (1, 0.30), (2, 0.15), (3, 0.10)] {
-                raw_inf.push(SkinInfluence {
-                    joint: b0 + k,
-                    weight: w,
-                });
+                raw_inf.push(SkinInfluence::new(b0 + k, w));
                 bind_positions.push(Vec2::new((v % 16) as f32 * 4.0, (v / 16) as f32 * 4.0));
             }
         }

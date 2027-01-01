@@ -7,10 +7,7 @@ use acacia_scripting_core::ffi::access::{read_component_or_report, with_alive_en
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 fn to_skin_influence(ffi: FfiSkinInfluence) -> SkinInfluence {
-    SkinInfluence {
-        joint: ffi.joint,
-        weight: ffi.weight,
-    }
+    SkinInfluence::new(ffi.joint, ffi.weight)
 }
 
 fn write_skinned_renderer(entity: FfiEntity, update: impl FnOnce(&mut SkinnedMeshRenderer)) -> StatusCode {
@@ -125,7 +122,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_skin_influence_count(
 
         let e = acacia_core::Entity::from(entity);
         read_component_or_report::<SkinnedMeshRenderer, _>(e, "entity has no SkinnedMeshRenderer", |renderer| {
-            let influences = renderer.influences();
+            let influences = renderer.skin_influences();
             let count: usize = (0..influences.vertex_count())
                 .map(|vertex| influences.vertex(vertex).map_or(0, <[SkinInfluence]>::len))
                 .sum();

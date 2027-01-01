@@ -48317,7 +48317,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-    /// <summary>Set the per-renderer sampler filter mode override (0 = Atlas, 1 = Nearest, 2 = Linear).</summary>
+    /// <summary>Set the per-renderer sampler filter mode override (0 = Nearest, 1 = Linear, 255 = the atlas's filter).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_set_filter_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_sprite_renderer_set_filter_mode_native(Entity entity, byte mode);
@@ -48341,7 +48341,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-    /// <summary>Read the per-renderer sampler filter mode override (0 = Atlas, 1 = Nearest, 2 = Linear).</summary>
+    /// <summary>Read the per-renderer sampler filter mode override (0 = Nearest, 1 = Linear, 255 = the atlas's filter).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_get_filter_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_sprite_renderer_get_filter_mode_native(Entity entity, IntPtr out_mode);
@@ -50154,7 +50154,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Set a single pixel in the RuntimeTexture CPU buffer.</summary>
+    /// <summary>Set a single pixel in the RuntimeTexture CPU buffer to the channels a shader reads from it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_set_pixel")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_runtime_texture_set_pixel_native(ulong handle, int x, int y, float r, float g, float b, float a);
@@ -50178,7 +50178,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Get a single pixel from the RuntimeTexture CPU buffer.</summary>
+    /// <summary>Get the channels a shader reads from a single pixel of the RuntimeTexture CPU buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_get_pixel")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_runtime_texture_get_pixel_native(ulong handle, int x, int y, IntPtr out_r, IntPtr out_g, IntPtr out_b, IntPtr out_a);
@@ -50226,21 +50226,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Copy the CPU pixel buffer of a Texture into a caller-provided buffer.</summary>
+    /// <summary>Copy the CPU pixel buffer of a RuntimeTexture into out_data and write how many bytes it holds into out_len; a short buffer receives the leading bytes.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_get_pixels")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_runtime_texture_get_pixels_native(ulong handle, IntPtr out_data, int buf_len);
+    private static partial StatusCode acacia_runtime_texture_get_pixels_native(ulong handle, IntPtr out_data, int buf_len, IntPtr out_len);
 
-    internal static StatusCode acacia_runtime_texture_get_pixels(ulong handle, IntPtr out_data, int buf_len)
+    internal static StatusCode acacia_runtime_texture_get_pixels(ulong handle, IntPtr out_data, int buf_len, IntPtr out_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_runtime_texture_get_pixels_native(handle, out_data, buf_len);
+            return acacia_runtime_texture_get_pixels_native(handle, out_data, buf_len, out_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_runtime_texture_get_pixels_native(handle, out_data, buf_len);
+            return acacia_runtime_texture_get_pixels_native(handle, out_data, buf_len, out_len);
         }
         finally
         {
@@ -50365,6 +50365,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_set_wrap_mode", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>The place in its C# error enum of the error the last runtime texture, render texture, graphics, color vision, text renderer, line, trail, billboard, runtime mesh or material override call on this thread was refused with, or 255 when there is none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rendering_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_rendering_last_error_native();
+
+    internal static byte acacia_rendering_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rendering_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rendering_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_rendering_last_error", __ffiStart);
         }
     }
 

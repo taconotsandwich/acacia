@@ -5,7 +5,7 @@
 use acacia_core::engine::glam_slice;
 use std::sync::Arc;
 
-use acacia_core::{Aabb3D, Color, SlotTable, Vector2, Vector3, Vector4};
+use acacia_core::{Aabb3D, SlotTable, Vector2, Vector3, Vector4};
 use acacia_ecs::Resource;
 use acacia_gpu::{DroppedHandles, FinalizeOutcome, FinalizerRouter, RegisteredDroppedHandles};
 use acacia_mesh::{Mesh, MeshVertexAttributes, bounds_from_positions, generate_normals, generate_tangents};
@@ -21,14 +21,55 @@ mod script_world;
 /// triangle list. Each optional channel (`normals`, `uvs`, `colors`,
 /// `tangents`) must be either empty or the same length as `positions`.
 #[derive(Clone, Copy, Debug, Default)]
+#[non_exhaustive]
 pub struct MeshData<'a> {
     pub positions: &'a [Vector3],
     pub indices: &'a [u32],
     pub normals: &'a [Vector3],
     pub uvs: &'a [Vector2],
-    /// Per-vertex linear color multipliers, not sRGB.
-    pub colors: &'a [Color],
+    /// Per-vertex linear color multipliers, not sRGB. A component may be
+    /// above 1.
+    pub colors: &'a [Vector4],
     pub tangents: &'a [Vector4],
+}
+
+impl<'a> MeshData<'a> {
+    /// The triangles `indices` name between `positions`, with every optional
+    /// channel empty.
+    pub const fn new(positions: &'a [Vector3], indices: &'a [u32]) -> Self {
+        Self {
+            positions,
+            indices,
+            normals: &[],
+            uvs: &[],
+            colors: &[],
+            tangents: &[],
+        }
+    }
+
+    #[must_use]
+    pub const fn with_normals(mut self, normals: &'a [Vector3]) -> Self {
+        self.normals = normals;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_uvs(mut self, uvs: &'a [Vector2]) -> Self {
+        self.uvs = uvs;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_colors(mut self, colors: &'a [Vector4]) -> Self {
+        self.colors = colors;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_tangents(mut self, tangents: &'a [Vector4]) -> Self {
+        self.tangents = tangents;
+        self
+    }
 }
 
 impl MeshData<'_> {
@@ -301,6 +342,9 @@ fn build_runtime_mesh(data: &MeshData<'_>) -> Result<Mesh, RuntimeMeshError> {
     if data.uvs.iter().any(|uv| !uv.is_finite()) {
         return Err(RuntimeMeshError::NonFiniteVertexData { channel: "uvs" });
     }
+    if data.colors.iter().any(|c| !c.is_finite()) {
+        return Err(RuntimeMeshError::NonFiniteVertexData { channel: "colors" });
+    }
     if data.tangents.iter().any(|t| !t.is_finite()) {
         return Err(RuntimeMeshError::NonFiniteVertexData { channel: "tangents" });
     }
@@ -308,7 +352,7 @@ fn build_runtime_mesh(data: &MeshData<'_>) -> Result<Mesh, RuntimeMeshError> {
     let positions: Vec<[f32; 3]> = data.positions.iter().map(|p| p.to_array()).collect();
     let normals: Vec<[f32; 3]> = data.normals.iter().map(|n| n.to_array()).collect();
     let uvs: Vec<[f32; 2]> = data.uvs.iter().map(|uv| uv.to_array()).collect();
-    let colors: Vec<Color> = data.colors.to_vec();
+    let colors: Vec<[f32; 4]> = data.colors.iter().map(|c| c.to_array()).collect();
     let indices: Vec<u32> = data.indices.to_vec();
 
     let has_normals = !normals.is_empty();

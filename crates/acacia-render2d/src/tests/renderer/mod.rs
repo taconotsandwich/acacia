@@ -10,7 +10,7 @@ fn dummy_sprite() -> Handle<Sprite> {
 
 #[test]
 fn new_defaults_are_visible_with_asset_pivot_and_white_tint() {
-    let r = SpriteRenderer::new(dummy_sprite());
+    let r = crate::engine::sprite_renderer_from_handle(dummy_sprite());
     assert!(r.is_visible());
     assert!(!r.flip_x());
     assert!(!r.flip_y());
@@ -20,36 +20,36 @@ fn new_defaults_are_visible_with_asset_pivot_and_white_tint() {
     assert_eq!(r.sort_order, SortOrder::new(0));
     assert_eq!(r.draw_mode(), SpriteDrawMode::Simple);
     assert_eq!(r.size(), Vector2::ONE);
-    assert_eq!(r.filter_mode(), SpriteFilterMode::Atlas);
+    assert_eq!(r.filter_mode(), None);
     assert!(r.material().is_none());
 }
 
 #[test]
 fn material_builder_and_setter_round_trip() {
     let mat_id = AssetId::new();
-    let mut r = SpriteRenderer::new(dummy_sprite()).with_material(Some(Handle::new(mat_id)));
-    assert_eq!(r.material().map(Handle::id), Some(mat_id));
+    let mut r = crate::engine::sprite_renderer_from_handle(dummy_sprite()).with_material(Some(AssetRef::new(mat_id)));
+    assert_eq!(r.material().map(|material| material.id()), Some(mat_id));
     r.set_material(None);
     assert!(r.material().is_none());
 }
 
 #[test]
 fn draw_mode_size_and_filter_mode_builders_and_validation() {
-    let mut r = SpriteRenderer::new(dummy_sprite())
+    let mut r = crate::engine::sprite_renderer_from_handle(dummy_sprite())
         .with_draw_mode(SpriteDrawMode::Sliced)
         .with_size(Vector2::new(4.5, 2.25))
         .expect("valid positive size")
-        .with_filter_mode(SpriteFilterMode::Nearest);
+        .with_filter_mode(Some(FilterMode::Nearest));
     assert_eq!(r.draw_mode(), SpriteDrawMode::Sliced);
     assert_eq!(r.size(), Vector2::new(4.5, 2.25));
-    assert_eq!(r.filter_mode(), SpriteFilterMode::Nearest);
+    assert_eq!(r.filter_mode(), Some(FilterMode::Nearest));
 
     r.set_draw_mode(SpriteDrawMode::Tiled);
-    r.set_filter_mode(SpriteFilterMode::Linear);
+    r.set_filter_mode(Some(FilterMode::Linear));
     r.set_size(Vector2::ZERO).expect("zero size is valid");
     assert_eq!(r.draw_mode(), SpriteDrawMode::Tiled);
     assert_eq!(r.size(), Vector2::ZERO);
-    assert_eq!(r.filter_mode(), SpriteFilterMode::Linear);
+    assert_eq!(r.filter_mode(), Some(FilterMode::Linear));
 
     for invalid in [
         Vec2::new(-0.1, 1.0),
@@ -61,7 +61,7 @@ fn draw_mode_size_and_filter_mode_builders_and_validation() {
     ] {
         assert_eq!(r.set_size(invalid.to_script()), Err(SpriteRendererError::InvalidSize));
         assert_eq!(
-            SpriteRenderer::new(dummy_sprite())
+            crate::engine::sprite_renderer_from_handle(dummy_sprite())
                 .with_size(invalid.to_script())
                 .unwrap_err(),
             SpriteRendererError::InvalidSize
@@ -76,19 +76,11 @@ fn draw_mode_size_and_filter_mode_builders_and_validation() {
     assert_eq!(SpriteDrawMode::from_name("Sliced"), Some(SpriteDrawMode::Sliced));
     assert_eq!(SpriteDrawMode::from_name("Tiled"), Some(SpriteDrawMode::Tiled));
     assert_eq!(SpriteDrawMode::from_name("Other"), None);
-
-    assert_eq!(SpriteFilterMode::Atlas.as_str(), "Atlas");
-    assert_eq!(SpriteFilterMode::Nearest.as_str(), "Nearest");
-    assert_eq!(SpriteFilterMode::Linear.as_str(), "Linear");
-    assert_eq!(SpriteFilterMode::from_name("Atlas"), Some(SpriteFilterMode::Atlas));
-    assert_eq!(SpriteFilterMode::from_name("Nearest"), Some(SpriteFilterMode::Nearest));
-    assert_eq!(SpriteFilterMode::from_name("Linear"), Some(SpriteFilterMode::Linear));
-    assert_eq!(SpriteFilterMode::from_name("Other"), None);
 }
 
 #[test]
 fn builder_sets_flags_and_state() {
-    let r = SpriteRenderer::new(dummy_sprite())
+    let r = crate::engine::sprite_renderer_from_handle(dummy_sprite())
         .with_color(Color::new(0.5, 0.5, 1.0, 0.8))
         .with_flip(true, true)
         .with_visible(false)
@@ -104,14 +96,15 @@ fn builder_sets_flags_and_state() {
 
 #[test]
 fn pivot_mode_override_round_trip() {
-    let r = SpriteRenderer::new(dummy_sprite()).with_pivot_mode(PivotMode::Override(Vector2::new(0.25, 0.75)));
+    let r = crate::engine::sprite_renderer_from_handle(dummy_sprite())
+        .with_pivot_mode(PivotMode::Override(Vector2::new(0.25, 0.75)));
     assert_eq!(r.pivot_mode(), PivotMode::Override(Vector2::new(0.25, 0.75)));
     assert!(!r.flags.get(FLAG_USE_ASSET_PIVOT));
 }
 
 #[test]
 fn pivot_mode_asset_round_trip() {
-    let r = SpriteRenderer::new(dummy_sprite())
+    let r = crate::engine::sprite_renderer_from_handle(dummy_sprite())
         .with_pivot_mode(PivotMode::Override(Vector2::new(0.25, 0.75)))
         .with_pivot_mode(PivotMode::Asset);
     assert_eq!(r.pivot_mode(), PivotMode::Asset);

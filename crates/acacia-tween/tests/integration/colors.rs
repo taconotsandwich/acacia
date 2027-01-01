@@ -182,7 +182,7 @@ fn hdr_material_vectors_preserve_values_above_one() {
         |_, _| [0; 4],
     );
     let renderer = world.spawn();
-    world.insert(renderer, MeshRenderer::default().with_material(material));
+    world.insert(renderer, MeshRenderer::default().with_material(material.into()));
     acacia_tween::engine::clip_play(
         &TweenClip::to(
             TweenTarget::<Vector4>::material_color(renderer, pbr_material_keys::EMISSIVE_COLOR).unwrap(),

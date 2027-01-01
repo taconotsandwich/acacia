@@ -12,7 +12,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - Owns `Camera3D`, `MeshFilter`, `MeshRenderer`, `InstancedMeshRenderer`,
   `SkinnedMeshRenderer`, `BillboardRenderer`, `Decal`, `Skybox`,
   LOD components, `RuntimeMesh` (`RuntimeMeshRegistry`,
-  `MeshRef`, `MeshData`) and `acacia.render3d.*` descriptors.
+  `MeshRef`, `MeshData`, whose vertex colors are linear) and `acacia.render3d.*` descriptors.
 - Picks the camera a frame draws, culls renderers against its frustum,
   selects LOD levels and syncs instance records for the draw passes.
 - Uploads meshes as `acacia-mesh`'s `SurfaceVertex` stream and evicts
@@ -49,7 +49,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 ## Key types
 
 - `Camera3D`: projection, viewport, `TextureRef` target, priority, lens (FOV, clip planes, optics), shutter, ISO, exposure and `EnvironmentEffects`.
-- `MeshFilter`, `MeshRenderer`, `InstancedMeshRenderer`: `MeshRef` (asset or runtime), LODs on `MeshFilter`; material, sort, `ShadowCastingMode` (`Off`, `On`, `TwoSided`, `ShadowsOnly`), `receive_shadows`, GI; `InstancedMeshRenderer` syncs up to 1,000,000 `Local`/`World` transforms into `StaticInstanceBatches`. `RuntimeMesh`/`RuntimeMeshRegistry`: owned in-memory geometry (never `AssetServer`), freed on `PostRender`.
+- `MeshFilter`, `MeshRenderer`, `InstancedMeshRenderer`: `MeshRef` (asset or runtime), LODs on `MeshFilter`; material, sort, `ShadowCastingMode` (`On`, `Off`, `TwoSided`, `ShadowsOnly`), `receive_shadows`, GI; `InstancedMeshRenderer` syncs up to 1,000,000 `Local`/`World` transforms into `StaticInstanceBatches`. `RuntimeMesh`/`RuntimeMeshRegistry`: owned in-memory geometry (never `AssetServer`), freed on `PostRender`.
 - `InstanceTable`: resident `InstanceData` records (per-entity, crossfade, static batch). `MeshGpuStore`: uploaded GPU meshes; `MeshPool`: persistent vertex/index buffers fed on the GPU via `SpanAllocator`.
 - `MorphTargetSet`: morph targets behind `MorphTargetSource`, per-target
   delta extents; a renderer names only its active `MorphWeight`s.
@@ -141,4 +141,4 @@ Package: `acacia-rendering3d`. Zone: runtime.
 ## Entry points
 
 - `RenderPlugin3D` (`acacia-runtime`, `acacia-editor-manifest`, registering `cull_3d_entities` on `CameraRenderers`); `VARIANT_SETS` (`-shader-aot`).
-- `script`: opt-in script surface re-exporting 3D camera, `ProjectionType`, `MaterialId`, `MaterialOverrides` and its keys, `RuntimeMesh`, `MeshData`, `MeshRef`, `MeshKind`, `MeshFilter`, `MeshRenderer`, `InstancedMeshRenderer`, `InstanceSpace`, `InstancedMeshError`, decal and exposure types.
+- `script`: opt-in script surface re-exporting 3D camera, `ProjectionType`, `Material` (the type an `AssetRef` names a material by), `BillboardRendererError`, `MaterialOverrides` and its keys, `RuntimeMesh`, `MeshData`, `MeshRef`, `MeshKind`, `MeshFilter`, `MeshRenderer`, `InstancedMeshRenderer`, `InstanceSpace`, `InstancedMeshError`, decal and exposure types.

@@ -1,33 +1,23 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::AssetId;
 use acacia_core::ShadowCastingMode;
+use acacia_core::engine::shadow_casting_mode_from_u8;
+use acacia_core::{AssetId, AssetRef};
 use acacia_render3d::engine::{mesh_ref_from_wire, mesh_ref_to_wire};
-use acacia_render3d::{MaterialId, MeshFilter, MeshRef, MeshRenderer};
+use acacia_render3d::{MeshFilter, MeshRef, MeshRenderer};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 
 pub use crate::ffi_types::{FfiGlobalIllumination, FfiMeshFilter, FfiMeshRef, FfiMeshRenderer, FfiShadowCastingMode};
 
 pub(crate) fn encode_shadow_casting_mode(mode: ShadowCastingMode) -> FfiShadowCastingMode {
-    match mode {
-        ShadowCastingMode::Off => FfiShadowCastingMode::OFF,
-        ShadowCastingMode::On => FfiShadowCastingMode::ON,
-        ShadowCastingMode::TwoSided => FfiShadowCastingMode::TWO_SIDED,
-        ShadowCastingMode::ShadowsOnly => FfiShadowCastingMode::SHADOWS_ONLY,
-    }
+    FfiShadowCastingMode(mode as u8)
 }
 
 pub(crate) fn decode_shadow_casting_mode(mode: FfiShadowCastingMode) -> Result<ShadowCastingMode, StatusCode> {
-    match mode {
-        FfiShadowCastingMode::OFF => Ok(ShadowCastingMode::Off),
-        FfiShadowCastingMode::ON => Ok(ShadowCastingMode::On),
-        FfiShadowCastingMode::TWO_SIDED => Ok(ShadowCastingMode::TwoSided),
-        FfiShadowCastingMode::SHADOWS_ONLY => Ok(ShadowCastingMode::ShadowsOnly),
-        other => {
-            set_last_error(&format!("invalid ShadowCastingMode value: {}", other.0));
-            Err(StatusCode::InvalidArgument)
-        }
-    }
+    shadow_casting_mode_from_u8(mode.0).ok_or_else(|| {
+        set_last_error(&format!("invalid ShadowCastingMode value: {}", mode.0));
+        StatusCode::InvalidArgument
+    })
 }
 
 impl From<MeshRef> for FfiMeshRef {
@@ -69,7 +59,7 @@ pub(crate) fn write_mesh_filter(world: &mut acacia_ecs::World, entity: acacia_co
 impl From<MeshRenderer> for FfiMeshRenderer {
     fn from(mr: MeshRenderer) -> Self {
         FfiMeshRenderer {
-            material: *mr.material().0.value().as_bytes(),
+            material: *mr.material().id().value().as_bytes(),
             sort_order: mr.sort_order().value(),
             sort_layer: mr.sort_layer().index(),
             shadow_casting_mode: encode_shadow_casting_mode(mr.shadow_casting_mode()),
@@ -81,7 +71,7 @@ impl From<MeshRenderer> for FfiMeshRenderer {
 }
 
 pub(crate) fn write_mesh_renderer(world: &mut acacia_ecs::World, entity: acacia_core::Entity, data: &FfiMeshRenderer) {
-    let material = MaterialId(AssetId::from_uuid(uuid::Uuid::from_bytes(data.material)));
+    let material = AssetRef::from_uuid(uuid::Uuid::from_bytes(data.material));
     let sort_order = SortOrder::new(data.sort_order);
     let sort_layer = SortLayer::new(data.sort_layer);
     let shadow_casting_mode = decode_shadow_casting_mode(data.shadow_casting_mode)

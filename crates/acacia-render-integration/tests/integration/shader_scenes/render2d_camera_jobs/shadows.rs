@@ -66,7 +66,8 @@ fn build_shadow_scene(
         1.0,
     ));
     let bg = app.world.spawn();
-    app.world.add_component(bg, SpriteRenderer::new(bg_sprite));
+    app.world
+        .add_component(bg, acacia_render2d::engine::sprite_renderer_from_handle(bg_sprite));
     app.world.add_component(bg, WorldTransform2D::default());
 
     let caster = app.world.spawn();

@@ -5,7 +5,7 @@ use acacia_binary::Table;
 use acacia_node::node_component::group_key;
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeError};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(try_from = "u8", into = "u8")]
 pub struct EnvironmentEffects(u8);
 
@@ -37,12 +37,6 @@ impl EnvironmentEffects {
 
     pub const fn contains(self, effects: Self) -> bool {
         self.0 & effects.0 == effects.0
-    }
-}
-
-impl Default for EnvironmentEffects {
-    fn default() -> Self {
-        Self::ALL
     }
 }
 

@@ -30,6 +30,7 @@ pub enum WindowMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum ColorSpace {
     Linear,
     Gamma,

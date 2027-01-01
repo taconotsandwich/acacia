@@ -10,11 +10,12 @@
 use std::path::Path;
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, Color, Vector2};
+use acacia_core::{AssetId, Color, FilterMode, Vector2};
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
+use acacia_render2d::engine::SPRITE_FILTER_OF_ATLAS;
 use acacia_render2d::sprite_asset::Sprite;
-use acacia_render2d::{SpriteDrawMode, SpriteFilterMode, SpriteRenderer};
+use acacia_render2d::{SpriteDrawMode, SpriteRenderer};
 use acacia_rendering2d_ffi::DOMAIN_FFI_EXPORTS;
 use acacia_rendering2d_ffi::sprite_renderer::{
     acacia_sprite_renderer_get_color, acacia_sprite_renderer_get_draw_mode, acacia_sprite_renderer_get_filter_mode,
@@ -113,7 +114,8 @@ fn set_sprite_updates_handle_on_existing_component() {
         let entity = acacia_entity_create();
 
         let initial_id = AssetId::new();
-        let initial = SpriteRenderer::new(acacia_loader::Handle::<Sprite>::new(initial_id));
+        let initial =
+            acacia_render2d::engine::sprite_renderer_from_handle(acacia_loader::Handle::<Sprite>::new(initial_id));
         with_world_mut(|w| w.add_component(acacia_core::Entity::from(entity), initial));
 
         let new_id = AssetId::new();
@@ -160,7 +162,8 @@ fn set_flip_x_toggles_renderer_flag() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let initial = SpriteRenderer::new(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
+        let initial =
+            acacia_render2d::engine::sprite_renderer_from_handle(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
         with_world_mut(|w| w.add_component(acacia_core::Entity::from(entity), initial));
 
         let status = acacia_sprite_renderer_set_flip_x(entity, FfiBool::TRUE);
@@ -193,7 +196,8 @@ fn set_flip_y_toggles_renderer_flag() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let initial = SpriteRenderer::new(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
+        let initial =
+            acacia_render2d::engine::sprite_renderer_from_handle(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
         with_world_mut(|w| w.add_component(acacia_core::Entity::from(entity), initial));
 
         let status = acacia_sprite_renderer_set_flip_y(entity, FfiBool::TRUE);
@@ -263,7 +267,8 @@ fn set_visible_toggles_renderer_flag() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let initial = SpriteRenderer::new(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
+        let initial =
+            acacia_render2d::engine::sprite_renderer_from_handle(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
         with_world_mut(|w| w.add_component(acacia_core::Entity::from(entity), initial));
 
         assert_eq!(acacia_sprite_renderer_get_visible(entity), FfiBool::TRUE);
@@ -308,7 +313,8 @@ fn sort_layer_and_order_report_a_missing_component_and_a_null_out() {
         assert_eq!(sort_layer_of(entity), Err(StatusCode::ComponentNotFound));
         assert_eq!(sort_order_of(entity), Err(StatusCode::ComponentNotFound));
         let e = acacia_core::Entity::from(entity);
-        let renderer = SpriteRenderer::new(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
+        let renderer =
+            acacia_render2d::engine::sprite_renderer_from_handle(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
         with_world_mut(|w| w.add_component(e, renderer));
         assert_eq!(
             acacia_sprite_renderer_get_sort_layer(entity, Out::null()),
@@ -329,7 +335,8 @@ fn sort_layer_and_order_round_trip_to_renderer_component() {
     enter_world(&mut world, |scope| {
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        let initial = SpriteRenderer::new(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
+        let initial =
+            acacia_render2d::engine::sprite_renderer_from_handle(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
         with_world_mut(|w| w.add_component(e, initial));
 
         assert_eq!(acacia_sprite_renderer_set_sort_layer(entity, 3), StatusCode::Ok);
@@ -353,7 +360,8 @@ fn deferred_sprite_renderer_read_through_and_flush() {
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
         let initial_id = AssetId::new();
-        let initial = SpriteRenderer::new(acacia_loader::Handle::<Sprite>::new(initial_id));
+        let initial =
+            acacia_render2d::engine::sprite_renderer_from_handle(acacia_loader::Handle::<Sprite>::new(initial_id));
         with_world_mut(|w| w.add_component(e, initial));
 
         let next_id = AssetId::new();
@@ -418,7 +426,8 @@ fn draw_mode_size_and_filter_mode_round_trip_and_validate() {
     enter_world(&mut world, |scope| {
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        let initial = SpriteRenderer::new(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
+        let initial =
+            acacia_render2d::engine::sprite_renderer_from_handle(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
         with_world_mut(|w| w.add_component(e, initial));
 
         let mut draw_mode = u8::MAX;
@@ -440,7 +449,7 @@ fn draw_mode_size_and_filter_mode_round_trip_and_validate() {
             acacia_sprite_renderer_get_filter_mode(entity, Out::from(&mut filter_mode)),
             StatusCode::Ok
         );
-        assert_eq!(filter_mode, SpriteFilterMode::Atlas as u8);
+        assert_eq!(filter_mode, SPRITE_FILTER_OF_ATLAS);
 
         assert_eq!(
             acacia_sprite_renderer_set_draw_mode(entity, SpriteDrawMode::Sliced as u8),
@@ -452,7 +461,7 @@ fn draw_mode_size_and_filter_mode_round_trip_and_validate() {
             StatusCode::Ok
         );
         assert_eq!(
-            acacia_sprite_renderer_set_filter_mode(entity, SpriteFilterMode::Nearest as u8),
+            acacia_sprite_renderer_set_filter_mode(entity, FilterMode::Nearest as u8),
             StatusCode::Ok
         );
         assert_eq!(acacia_sprite_renderer_last_error(), u8::MAX);
@@ -471,7 +480,7 @@ fn draw_mode_size_and_filter_mode_round_trip_and_validate() {
             acacia_sprite_renderer_get_filter_mode(entity, Out::from(&mut filter_mode)),
             StatusCode::Ok
         );
-        assert_eq!(filter_mode, SpriteFilterMode::Nearest as u8);
+        assert_eq!(filter_mode, FilterMode::Nearest as u8);
 
         // Invalid enum values and null pointers fail without setting InvalidSize ordinal.
         assert_eq!(
@@ -523,7 +532,7 @@ fn draw_mode_size_and_filter_mode_round_trip_and_validate() {
             let r = world.get_component::<SpriteRenderer>(e).expect("renderer present");
             assert_eq!(r.draw_mode(), SpriteDrawMode::Sliced);
             assert_eq!(r.size(), Vector2::new(4.5, 2.25));
-            assert_eq!(r.filter_mode(), SpriteFilterMode::Nearest);
+            assert_eq!(r.filter_mode(), Some(FilterMode::Nearest));
         });
     })
     .expect("no world is bound");
@@ -537,7 +546,8 @@ fn deferred_draw_mode_size_and_filter_mode_read_through_and_reject_invalid() {
     enter_world(&mut world, |scope| {
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        let initial = SpriteRenderer::new(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
+        let initial =
+            acacia_render2d::engine::sprite_renderer_from_handle(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
         with_world_mut(|w| w.add_component(e, initial));
 
         enter_deferred();
@@ -550,7 +560,7 @@ fn deferred_draw_mode_size_and_filter_mode_read_through_and_reject_invalid() {
         let ok_size = FfiVec2 { x: 6.0, y: 3.0 };
         assert_eq!(acacia_sprite_renderer_set_size(entity, Some(&ok_size)), StatusCode::Ok);
         assert_eq!(
-            acacia_sprite_renderer_set_filter_mode(entity, SpriteFilterMode::Linear as u8),
+            acacia_sprite_renderer_set_filter_mode(entity, FilterMode::Linear as u8),
             StatusCode::Ok
         );
 
@@ -579,7 +589,7 @@ fn deferred_draw_mode_size_and_filter_mode_read_through_and_reject_invalid() {
         );
         assert_eq!(draw_mode, SpriteDrawMode::Tiled as u8);
         assert_eq!((size.x, size.y), (6.0, 3.0));
-        assert_eq!(filter_mode, SpriteFilterMode::Linear as u8);
+        assert_eq!(filter_mode, FilterMode::Linear as u8);
 
         end_script_overlay();
         exit_deferred();
@@ -589,7 +599,7 @@ fn deferred_draw_mode_size_and_filter_mode_read_through_and_reject_invalid() {
             let r = world.get_component::<SpriteRenderer>(e).expect("renderer present");
             assert_eq!(r.draw_mode(), SpriteDrawMode::Tiled);
             assert_eq!(r.size(), Vector2::new(6.0, 3.0));
-            assert_eq!(r.filter_mode(), SpriteFilterMode::Linear);
+            assert_eq!(r.filter_mode(), Some(FilterMode::Linear));
         });
     })
     .expect("no world is bound");
@@ -619,7 +629,8 @@ fn set_and_get_material_round_trip_clear_and_defer() {
 
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        let initial = SpriteRenderer::new(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
+        let initial =
+            acacia_render2d::engine::sprite_renderer_from_handle(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
         with_world_mut(|w| w.add_component(e, initial));
 
         // Null pointer checks.

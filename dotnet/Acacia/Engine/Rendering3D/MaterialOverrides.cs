@@ -10,12 +10,14 @@ namespace Acacia.Engine.Rendering3D;
 /// <see cref="BillboardRenderer.MaterialOverrides"/> or <see cref="Decal.MaterialOverrides"/>.
 /// </summary>
 /// <remarks>
-/// A value is checked against the renderer's material by key and kind. A value set before the material
-/// has loaded is held and checked when it loads; one the material does not take is dropped then. Changing
-/// the renderer's material to one with another property layout clears the set. Every setter and
-/// <see cref="Clear"/> throws exactly when the engine refuses the call: the node has no renderer or more
-/// than one, the material has no property with the key or not of this kind, two property names share the
-/// key, a component is NaN or infinite, the texture is empty, or the set holds the most entries it takes.
+/// A value is checked against the renderer's material by key and kind. A value set before the material has
+/// loaded is held and checked when it loads; one the material does not take is dropped then. Changing the
+/// renderer's material to one with another property layout clears the set. Every setter and
+/// <see cref="Clear"/> throws a <see cref="MaterialOverrideException"/>, whose
+/// <see cref="MaterialOverrideException.Error"/> says why, exactly when the engine refuses the call: the
+/// node has no renderer or more than one, the material has no property with the key or not of this kind,
+/// two property names share the key, a component is NaN or infinite, the texture is empty, or the set holds
+/// the most entries it takes.
 /// </remarks>
 public sealed class MaterialOverrides
 {
@@ -224,11 +226,8 @@ public sealed class MaterialOverrides
             ),
         };
 
-    internal static void ThrowIfFailed(StatusCode status)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native material override call failed", status));
-    }
+    internal static void ThrowIfFailed(StatusCode status) =>
+        MaterialOverrideException.ThrowIfFailed(status, "Native material override call failed");
 
     internal static uint Bits(float value) => unchecked((uint)BitConverter.SingleToInt32Bits(value));
 

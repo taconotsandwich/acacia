@@ -154,14 +154,9 @@ impl<'a> Builder<'a> {
             set += 1;
         }
 
-        let colors: Vec<acacia_core::Color> = reader
+        let colors: Vec<[f32; 4]> = reader
             .read_colors(0)
-            .map(|colors| {
-                colors
-                    .into_rgba_f32()
-                    .map(|[r, g, b, a]| acacia_core::engine::color(r, g, b, a))
-                    .collect()
-            })
+            .map(|colors| colors.into_rgba_f32().collect())
             .unwrap_or_default();
         let tangents: Vec<[f32; 4]> = reader.read_tangents().map(|iter| iter.collect()).unwrap_or_default();
 

@@ -383,7 +383,7 @@ fn pick_2d_sprite_over_tilemap_higher_layer_wins() {
     r.entity_to_node.insert(map_entity, "map".to_string());
 
     // Sprite on layer 1, overlapping the tilemap at the origin.
-    let sprite = acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
+    let sprite = acacia_render2d::engine::sprite_renderer_from_handle(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
         .with_sort_layer(SortLayer::new(1));
     spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, sprite);
     r.configure_editor_camera_2d();

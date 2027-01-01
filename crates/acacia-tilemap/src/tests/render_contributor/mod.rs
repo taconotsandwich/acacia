@@ -26,7 +26,7 @@ fn world_with_tilemap() -> (World, Entity) {
     world.register_component::<Tilemap2D>("Tilemap2D");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(ScreenSize::new(200, 100));
-    world.insert_resource(PixelsPerUnit(16.0));
+    world.insert_resource(PixelsPerUnit::new(16.0));
     let atlas = Handle::<TextureAtlas>::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&atlas);
     acacia_loader::engine::handle_set_loaded(

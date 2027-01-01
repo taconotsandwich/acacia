@@ -154,11 +154,8 @@ fn test_dual_quat_identity() {
 #[test]
 fn skin_codec_round_trips_influences_and_bind_correction() {
     let list = (0..6)
-        .map(|joint| acacia_core::SkinInfluence {
-            joint,
-            weight: f32::from(joint + 1),
-        })
-        .chain([acacia_core::SkinInfluence { joint: 9, weight: 1.0 }])
+        .map(|joint| acacia_core::SkinInfluence::new(joint, f32::from(joint + 1)))
+        .chain([acacia_core::SkinInfluence::new(9, 1.0)])
         .collect();
     let skin = Skin3D {
         skeleton_id: AssetId::new(),

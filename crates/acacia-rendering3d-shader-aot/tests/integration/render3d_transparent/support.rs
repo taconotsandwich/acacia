@@ -127,7 +127,7 @@ impl TestScene {
         self.app.world.add_component(
             entity,
             MeshRenderer::default()
-                .with_material(material)
+                .with_material(material.into())
                 .with_sort_layer(acacia_app::SortLayer::new(sort.0))
                 .with_sort_order(acacia_app::SortOrder::new(sort.1))
                 .with_shadow_casting_mode(acacia_core::ShadowCastingMode::Off),
@@ -152,8 +152,9 @@ impl TestScene {
         self.app.world.add_component(
             entity,
             BillboardRenderer::default()
-                .with_material(material)
+                .with_material(material.into())
                 .with_size(Vector2::splat(size))
+                .unwrap()
                 .with_sort_layer(acacia_app::SortLayer::new(sort.0))
                 .with_sort_order(acacia_app::SortOrder::new(sort.1)),
         );

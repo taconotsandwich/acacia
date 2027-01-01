@@ -61,7 +61,7 @@ pub(crate) fn gather_scene(world: &World, names: &HashMap<Entity, String>) -> Re
         let (id, material_two_sided) = match materials.get(&(material, shadows_only)) {
             Some(&entry) => entry,
             None => {
-                let mut baked = bake_material(store.as_deref(), material);
+                let mut baked = bake_material(store.as_deref(), material.into());
                 if shadows_only {
                     baked.albedo = Vec3::ZERO;
                     baked.emission = Vec3::ZERO;

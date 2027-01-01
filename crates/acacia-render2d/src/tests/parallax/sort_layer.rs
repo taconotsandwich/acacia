@@ -14,7 +14,7 @@ fn every_copy_of_a_repeating_layer_sorts_by_its_sort_layer_around_a_sprite() {
     world.register_component::<YSort>("YSort");
     world.register_component::<IsometricSort>("IsometricSort");
     world.insert_resource(ScreenSize::new(200, 100));
-    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(PixelsPerUnit::new(1.0));
     world.insert_resource(ParallaxOffsetScratch::default());
 
     let camera = world.spawn();
@@ -26,7 +26,7 @@ fn every_copy_of_a_repeating_layer_sorts_by_its_sort_layer_around_a_sprite() {
     let backdrop = world.spawn();
     world.add_component(
         backdrop,
-        SpriteRenderer::new(make_loaded_sprite(Vec2::new(100.0, 50.0), Vec2::splat(0.5)))
+        crate::engine::sprite_renderer_from_handle(make_loaded_sprite(Vec2::new(100.0, 50.0), Vec2::splat(0.5)))
             .with_sort_order(SortOrder::new(i16::MAX)),
     );
     world.add_component(backdrop, make_global(Vec2::ZERO));
@@ -41,7 +41,7 @@ fn every_copy_of_a_repeating_layer_sorts_by_its_sort_layer_around_a_sprite() {
     let actor = world.spawn();
     world.add_component(
         actor,
-        SpriteRenderer::new(make_loaded_sprite(Vec2::splat(10.0), Vec2::splat(0.5)))
+        crate::engine::sprite_renderer_from_handle(make_loaded_sprite(Vec2::splat(10.0), Vec2::splat(0.5)))
             .with_sort_layer(SortLayer::new(1))
             .with_sort_order(SortOrder::new(i16::MIN)),
     );

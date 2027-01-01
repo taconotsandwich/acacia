@@ -55,7 +55,9 @@ fn render_standalone_world_text(text: &str, visible: bool, format: TextureFormat
         TextRenderer::default()
             .with_text(text)
             .with_font_size(28.0)
+            .unwrap()
             .with_pixels_per_unit(32.0)
+            .unwrap()
             .with_color(Color::new(1.0, 0.0, 0.0, 0.5))
             .with_visible(visible),
     );

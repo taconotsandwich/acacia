@@ -195,10 +195,7 @@ fn runtime_mesh_create_round_trips_colors_and_explicit_tangents() {
                 .unwrap()
                 .mesh();
             assert_eq!(acacia_mesh::engine::colors(mesh).len(), 3);
-            assert_eq!(
-                acacia_mesh::engine::colors(mesh)[2],
-                acacia_core::Color::new(0.0, 0.0, 1.0, 1.0)
-            );
+            assert_eq!(acacia_mesh::engine::colors(mesh)[2], [0.0, 0.0, 1.0, 1.0]);
             assert_eq!(acacia_mesh::engine::tangents(mesh), &[[1.0, 0.0, 0.0, -1.0]; 3]);
         });
     })

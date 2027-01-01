@@ -41,7 +41,7 @@ fn spawn_sorted_sprite(
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        SpriteRenderer::new(sprite)
+        acacia_render2d::engine::sprite_renderer_from_handle(sprite)
             .with_sort_layer(sort_layer)
             .with_sort_order(SortOrder::new(order)),
     );
@@ -134,7 +134,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
     });
     app.add_resource(AcaciaRenderer::new());
     app.add_resource(ScreenSize::new(SIZE, SIZE));
-    app.add_resource(PixelsPerUnit(1.0));
+    app.add_resource(PixelsPerUnit::new(1.0));
     app.add_resource(WindowState {
         width: SIZE,
         height: SIZE,
@@ -218,7 +218,9 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
         TextRenderer::default()
             .with_text("HH")
             .with_font_size(16.0)
+            .unwrap()
             .with_pixels_per_unit(1.0)
+            .unwrap()
             .with_sort_layer(fg)
             .with_sort_order(SortOrder::new(-5))
             .with_color(acacia_core::Color::WHITE),

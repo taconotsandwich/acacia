@@ -99,7 +99,7 @@ pub fn counter_sprite(renderer: &mut ViewportRenderer) -> acacia_render2d::Sprit
             100.0,
         ),
     );
-    acacia_render2d::SpriteRenderer::new(sprite)
+    acacia_render2d::engine::sprite_renderer_from_handle(sprite)
 }
 
 #[cfg(feature = "rendering3d-test-support")]

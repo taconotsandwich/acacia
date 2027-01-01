@@ -37,8 +37,8 @@ impl DescriptorFieldGroup for RasterModeKey {
     fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
         let name = match value {
             GlyphRasterMode::Smooth => "Smooth",
-            GlyphRasterMode::Sdf => "Sdf",
             GlyphRasterMode::Pixel => "Pixel",
+            _ => "Sdf",
         };
         table.insert(field.to_string(), Value::String(name.to_string()));
     }

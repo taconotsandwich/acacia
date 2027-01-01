@@ -1,10 +1,12 @@
 use acacia_app::RenderLayerMask;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, AssetRef};
 use acacia_ecs::Component;
 use acacia_node::DescriptorField;
 
-/// Bitmask for which GBuffer channels a decal modifies.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+use crate::components::Material;
+
+/// Bitmask for which GBuffer channels a decal modifies. The default is none.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct DecalChannels(u8);
 
 impl DecalChannels {
@@ -24,12 +26,6 @@ impl DecalChannels {
 
     pub fn contains(self, other: Self) -> bool {
         self.0 & other.0 == other.0
-    }
-}
-
-impl Default for DecalChannels {
-    fn default() -> Self {
-        Self::ALL
     }
 }
 
@@ -101,17 +97,17 @@ impl Default for Decal {
 }
 
 impl Decal {
-    pub const fn material(&self) -> AssetId {
-        self.material
+    pub fn material(&self) -> AssetRef<Material> {
+        AssetRef::new(self.material)
     }
 
-    pub fn set_material(&mut self, material: AssetId) {
-        self.material = material;
+    pub fn set_material(&mut self, material: AssetRef<Material>) {
+        self.material = material.id();
     }
 
     #[must_use]
-    pub const fn with_material(mut self, material: AssetId) -> Self {
-        self.material = material;
+    pub fn with_material(mut self, material: AssetRef<Material>) -> Self {
+        self.material = material.id();
         self
     }
 

@@ -13,7 +13,7 @@ fn plugin_rebuilds_dirty_line_ribbon_on_update() {
 
     let entity = app.world.spawn();
     let mut line = LineRenderer::default();
-    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X]);
+    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X]).unwrap();
     app.world.add_component(entity, line);
 
     app.update();
@@ -30,7 +30,7 @@ fn plugin_collects_line_draw_after_rebuild() {
 
     let entity = app.world.spawn();
     let mut line = LineRenderer::default();
-    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X]);
+    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X]).unwrap();
     app.world.add_component(entity, line);
 
     app.update();
@@ -48,7 +48,7 @@ fn plugin_clears_stale_line_draws_when_ribbon_becomes_empty() {
 
     let entity = app.world.spawn();
     let mut line = LineRenderer::default();
-    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X]);
+    line.set_positions(&[Vector3::ZERO, Vector3::UNIT_X]).unwrap();
     app.world.add_component(entity, line);
 
     app.update();
@@ -111,6 +111,7 @@ fn a_line_in_local_space_follows_its_transform_after_a_still_frame() {
     let entity = app.world.spawn();
     let line = LineRenderer::default()
         .with_positions(vec![Vector3::ZERO, Vector3::UNIT_X])
+        .unwrap()
         .with_use_world_space(false);
     app.world.add_component(entity, line);
     app.world.add_component(entity, WorldTransform3D::default());
@@ -132,7 +133,9 @@ fn a_still_line_is_not_marked_changed() {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        LineRenderer::default().with_positions(vec![Vector3::ZERO, Vector3::UNIT_X]),
+        LineRenderer::default()
+            .with_positions(vec![Vector3::ZERO, Vector3::UNIT_X])
+            .unwrap(),
     );
     app.update();
 

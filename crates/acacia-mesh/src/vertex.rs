@@ -149,11 +149,7 @@ impl Mesh {
                     position: positions[index],
                     normal: normals[index],
                     uv: uvs[index],
-                    color: self
-                        .colors
-                        .get(index)
-                        .map(|c| [c.r(), c.g(), c.b(), c.a()])
-                        .unwrap_or([1.0, 1.0, 1.0, 1.0]),
+                    color: self.colors.get(index).copied().unwrap_or([1.0, 1.0, 1.0, 1.0]),
                     tangent: orthonormalize_tangent(normals[index], tangent),
                     lightmap_uv: crate::engine::lightmap_uvs(self)
                         .and_then(|uvs| uvs.get(index))

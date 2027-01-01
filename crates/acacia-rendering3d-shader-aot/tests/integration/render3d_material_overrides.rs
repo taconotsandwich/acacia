@@ -155,7 +155,7 @@ impl<'a> Scene<'a> {
         let material = world_renderer_material(world, cube).unwrap();
         let entity = world.spawn();
         world.add_component(entity, mesh);
-        world.add_component(entity, MeshRenderer::default().with_material(material));
+        world.add_component(entity, MeshRenderer::default().with_material(material.into()));
         world.add_component(entity, covering(min));
         entity
     }
@@ -186,7 +186,7 @@ impl<'a> Scene<'a> {
         let mut registry = self.app.world.resource_mut::<RuntimeTextureRegistry>();
         let format = TextureFormat::Rgba8UnormSrgb;
         let texture = registry.create(2, 2, format, &GraphicsLimits::default()).unwrap();
-        assert!(registry.set_pixels(texture, &texel.repeat(4)));
+        registry.set_pixels(texture, &texel.repeat(4)).unwrap();
         let texture = texture_ref_from_parts(TextureRefParts::RuntimeTexture(texture.value()));
         self.set(entity, key, MaterialOverrideValue::Texture(texture));
     }
@@ -299,7 +299,7 @@ fn draw_one_color<M: Material>(
         world
             .get_component_mut::<MeshRenderer>(cube)
             .unwrap()
-            .set_material(tinted);
+            .set_material(tinted.into());
     }
     let own = scene.shown();
     let kind = std::any::type_name::<M>();
@@ -402,8 +402,11 @@ fn a_clear_color_and_a_line_draw_what_a_texture_of_their_color_draws() {
                     (at.position().to_glam() + Vec3::new(0.0, -8.0, 8.0)).to_script(),
                     (at.position().to_glam() + Vec3::new(0.0, 8.0, 8.0)).to_script(),
                 ])
+                .unwrap()
                 .with_start_width(8.0)
+                .unwrap()
                 .with_end_width(8.0)
+                .unwrap()
                 .with_start_color(tint)
                 .with_end_color(tint),
         );
@@ -582,7 +585,10 @@ fn draw_project_overrides(scene: &mut Scene<'_>, material: AuthoredMaterialAsset
     let cubes = scene.cubes(UnlitMaterial::default());
     for cube in cubes {
         let world = &mut scene.app.world;
-        world.get_component_mut::<MeshRenderer>(cube).unwrap().set_material(id);
+        world
+            .get_component_mut::<MeshRenderer>(cube)
+            .unwrap()
+            .set_material(id.into());
     }
     let (tint, map) = (MaterialPropertyKey::new("tint"), MaterialPropertyKey::new("map"));
     scene.set_color(cubes[1], tint, GREEN);
@@ -646,7 +652,10 @@ fn a_project_shader_and_an_engine_material_of_one_color_draw_alike() {
             let material = tinted_material(tag.clone(), own, material_gain);
             let id = insert_project_material(&mut scene, material);
             let world = &mut scene.app.world;
-            world.get_component_mut::<MeshRenderer>(cube).unwrap().set_material(id);
+            world
+                .get_component_mut::<MeshRenderer>(cube)
+                .unwrap()
+                .set_material(id.into());
         }
         scene.set_color(cubes[2], MaterialPropertyKey::new("tint"), channels);
         let [engine, own, overridden] = scene.shown();

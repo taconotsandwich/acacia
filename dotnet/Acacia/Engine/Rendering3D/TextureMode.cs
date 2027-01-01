@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Rendering3D;
 
 /// <summary>Controls how UV.x coordinates are computed along the ribbon length.</summary>
-public enum TextureMode : int
+public enum TextureMode : byte
 {
     /// <summary>UV.x stretches 0..1 across the entire line length.</summary>
     Stretch = 0,

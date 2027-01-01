@@ -69,7 +69,7 @@ pub(super) fn render2d_resources(gpu: &GpuDevice, registries: &[CrateRegistry], 
     app.add_resource(RenderTargetSettings::default());
     app.add_resource(pipeline);
     app.add_resource(ScreenSize::new(SIZE, SIZE));
-    app.add_resource(PixelsPerUnit(1.0));
+    app.add_resource(PixelsPerUnit::new(1.0));
     app
 }
 

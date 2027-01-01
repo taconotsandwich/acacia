@@ -193,9 +193,6 @@ public sealed partial class TextRenderer : Component
             throw new ArgumentOutOfRangeException(name);
     }
 
-    private static void ThrowIfFailed(StatusCode status)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native TextRenderer call failed", status));
-    }
+    private static void ThrowIfFailed(StatusCode status) =>
+        TextRendererException.ThrowIfFailed(status, "Native TextRenderer call failed");
 }

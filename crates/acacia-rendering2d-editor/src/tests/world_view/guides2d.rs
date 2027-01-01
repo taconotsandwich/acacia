@@ -169,7 +169,7 @@ fn camera_2d_safe_frame_brackets_draw_only_for_non_free_authored_cameras() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
-    world.insert_resource(PixelsPerUnit(16.0));
+    world.insert_resource(PixelsPerUnit::new(16.0));
 
     let editor_cam = world.spawn();
     world.add_component(
@@ -236,13 +236,13 @@ fn selected_sprite_draws_pivot_nine_slice_and_size_handles() {
     let mut world = World::new();
     world.register_component::<SpriteRenderer>("SpriteRenderer");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
-    world.insert_resource(PixelsPerUnit(16.0));
+    world.insert_resource(PixelsPerUnit::new(16.0));
 
     let sprite = make_loaded_sprite(16.0, Some(Vec4::new(4.0, 4.0, 4.0, 4.0)));
     let entity = world.spawn();
     world.insert(
         entity,
-        SpriteRenderer::new(sprite)
+        acacia_render2d::engine::sprite_renderer_from_handle(sprite)
             .with_draw_mode(SpriteDrawMode::Sliced)
             .with_size(Vector2::new(4.0, 2.0))
             .unwrap(),
@@ -280,13 +280,13 @@ fn pivot_and_sliced_size_drags_commit_single_undoable_edits_with_pixel_snap() {
     let mut world = World::new();
     world.register_component::<SpriteRenderer>("SpriteRenderer");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
-    world.insert_resource(PixelsPerUnit(16.0));
+    world.insert_resource(PixelsPerUnit::new(16.0));
 
     let sprite = make_loaded_sprite(16.0, Some(Vec4::splat(4.0)));
     let entity = world.spawn();
     world.insert(
         entity,
-        SpriteRenderer::new(sprite)
+        acacia_render2d::engine::sprite_renderer_from_handle(sprite)
             .with_draw_mode(SpriteDrawMode::Sliced)
             .with_size(Vector2::new(4.0, 2.0))
             .unwrap(),
@@ -422,13 +422,13 @@ fn sprite_pivot_and_size_handles_yield_to_transform_gizmo_tools() {
     let mut world = World::new();
     world.register_component::<SpriteRenderer>("SpriteRenderer");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
-    world.insert_resource(PixelsPerUnit(16.0));
+    world.insert_resource(PixelsPerUnit::new(16.0));
 
     let sprite = make_loaded_sprite(16.0, Some(Vec4::splat(4.0)));
     let entity = world.spawn();
     world.insert(
         entity,
-        SpriteRenderer::new(sprite)
+        acacia_render2d::engine::sprite_renderer_from_handle(sprite)
             .with_draw_mode(SpriteDrawMode::Sliced)
             .with_size(Vector2::new(4.0, 2.0))
             .unwrap(),

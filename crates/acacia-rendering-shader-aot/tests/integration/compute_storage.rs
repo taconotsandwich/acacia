@@ -138,7 +138,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         .create(SIDE, SIDE, TextureFormat::Rgba8Unorm, gpu.limits())
         .unwrap();
     let runtime_pixels = [200u8, 10, 50, 255].repeat((SIDE * SIDE) as usize);
-    assert!(runtime_textures.set_pixels(runtime_tex, &runtime_pixels));
+    runtime_textures.set_pixels(runtime_tex, &runtime_pixels).unwrap();
 
     let render_tex = runtime_render_textures
         .create_with_gpu(SIDE, SIDE, TextureFormat::R32Float, &gpu, &mut texture_store)

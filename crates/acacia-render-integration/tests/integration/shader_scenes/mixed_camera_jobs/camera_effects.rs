@@ -59,7 +59,7 @@ fn spawn_box(app: &mut App, material: impl Material, position: Vec3, size: Vec3)
         acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
     );
     app.world
-        .add_component(entity, MeshRenderer::default().with_material(id));
+        .add_component(entity, MeshRenderer::default().with_material(id.into()));
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()

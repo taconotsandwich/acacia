@@ -8,7 +8,7 @@
 
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::engine::ToGlam;
-use acacia_core::{Color, Vector2};
+use acacia_core::{AssetRef, Color, FilterMode, Vector2};
 use acacia_ecs::Component;
 use acacia_loader::Handle;
 use acacia_render::material::MaterialInstance;
@@ -54,6 +54,7 @@ impl SpriteRendererFlags {
 /// How a [`SpriteRenderer`] maps its sprite texture across world space.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum SpriteDrawMode {
     /// Draw the sprite at its natural size (`rect.size() / pixels_per_unit`),
     /// using the sprite's polygon mesh when one is present.
@@ -89,41 +90,6 @@ impl SpriteDrawMode {
     }
 }
 
-/// Per-renderer sampler filter override for a [`SpriteRenderer`].
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-#[repr(u8)]
-pub enum SpriteFilterMode {
-    /// Inherit the sampler filter mode baked into the sprite's [`TextureAtlas`].
-    #[default]
-    Atlas = 0,
-    /// Force point (nearest-neighbour) sampling regardless of atlas setting.
-    Nearest = 1,
-    /// Force bilinear sampling regardless of atlas setting.
-    Linear = 2,
-}
-
-impl SpriteFilterMode {
-    /// Stable serialized name of this filter mode.
-    #[inline]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Atlas => "Atlas",
-            Self::Nearest => "Nearest",
-            Self::Linear => "Linear",
-        }
-    }
-
-    /// Parse a filter mode from its canonical name.
-    pub fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "Atlas" => Some(Self::Atlas),
-            "Nearest" => Some(Self::Nearest),
-            "Linear" => Some(Self::Linear),
-            _ => None,
-        }
-    }
-}
-
 /// Validation failure when configuring a [`SpriteRenderer`].
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
@@ -135,6 +101,7 @@ pub enum SpriteRendererError {
 
 /// How the renderer picks the sprite pivot for rendering.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[non_exhaustive]
 pub enum PivotMode {
     /// Use the pivot baked into the `Sprite` asset (default).
     #[default]
@@ -187,7 +154,9 @@ pub struct SpriteRenderer {
     /// Target world-unit dimensions used by [`SpriteDrawMode::Sliced`] and
     /// [`SpriteDrawMode::Tiled`]. Stored and round-tripped in `Simple` mode.
     pub(crate) size: Vector2,
-    pub(crate) filter_mode: SpriteFilterMode,
+    /// Forces a sampler filter; `None` uses the one of the sprite's
+    /// [`TextureAtlas`](crate::TextureAtlas).
+    pub(crate) filter_mode: Option<FilterMode>,
     pub(crate) mask_interaction: SpriteMaskInteraction,
     pub(crate) material: Option<Handle<MaterialInstance>>,
 }
@@ -195,9 +164,13 @@ pub struct SpriteRenderer {
 impl SpriteRenderer {
     /// New renderer with the given sprite. Defaults to visible, white tint,
     /// no fill, asset-baked pivot, sort layer 0 / sort order 0, `Simple` draw
-    /// mode, unit target size `(1, 1)`, `Atlas` filter mode, `None` mask
+    /// mode, unit target size `(1, 1)`, the atlas's filter mode, `None` mask
     /// interaction, and no custom material override.
-    pub fn new(sprite: Handle<Sprite>) -> Self {
+    pub fn new(sprite: AssetRef<Sprite>) -> Self {
+        Self::from_handle(Handle::new(sprite.id()))
+    }
+
+    pub(crate) fn from_handle(sprite: Handle<Sprite>) -> Self {
         Self {
             sprite,
             pivot: Vector2::splat(0.5),
@@ -208,18 +181,20 @@ impl SpriteRenderer {
             flags: SpriteRendererFlags::DEFAULT,
             draw_mode: SpriteDrawMode::Simple,
             size: Vector2::ONE,
-            filter_mode: SpriteFilterMode::Atlas,
+            filter_mode: None,
             mask_interaction: SpriteMaskInteraction::None,
             material: None,
         }
     }
 
-    pub fn sprite(&self) -> &Handle<Sprite> {
-        &self.sprite
+    pub fn sprite(&self) -> AssetRef<Sprite> {
+        AssetRef::new(self.sprite.id())
     }
 
-    pub fn set_sprite(&mut self, sprite: Handle<Sprite>) {
-        self.sprite = sprite;
+    pub fn set_sprite(&mut self, sprite: AssetRef<Sprite>) {
+        if self.sprite.id() != sprite.id() {
+            self.sprite = Handle::new(sprite.id());
+        }
     }
 
     pub const fn color(&self) -> Color {
@@ -364,16 +339,19 @@ impl SpriteRenderer {
         Ok(self)
     }
 
+    /// The sampler filter the sprite is forced to, or `None` for the one of its
+    /// atlas.
     #[inline]
-    pub const fn filter_mode(&self) -> SpriteFilterMode {
+    pub const fn filter_mode(&self) -> Option<FilterMode> {
         self.filter_mode
     }
 
-    pub fn set_filter_mode(&mut self, mode: SpriteFilterMode) {
+    /// Force `mode`, or use the atlas's filter for `None`.
+    pub fn set_filter_mode(&mut self, mode: Option<FilterMode>) {
         crate::engine::apply_set_filter_mode(self, mode);
     }
 
-    pub fn with_filter_mode(mut self, mode: SpriteFilterMode) -> Self {
+    pub fn with_filter_mode(mut self, mode: Option<FilterMode>) -> Self {
         self.set_filter_mode(mode);
         self
     }
@@ -393,15 +371,18 @@ impl SpriteRenderer {
         self
     }
 
-    pub fn material(&self) -> Option<&Handle<MaterialInstance>> {
-        self.material.as_ref()
+    /// The material the sprite draws with, or `None` for the built-in one.
+    pub fn material(&self) -> Option<AssetRef<MaterialInstance>> {
+        self.material.as_ref().map(|material| AssetRef::new(material.id()))
     }
 
-    pub fn set_material(&mut self, material: Option<Handle<MaterialInstance>>) {
-        crate::engine::apply_set_material(self, material);
+    pub fn set_material(&mut self, material: Option<AssetRef<MaterialInstance>>) {
+        if self.material() != material {
+            crate::engine::apply_set_material(self, material.map(|material| Handle::new(material.id())));
+        }
     }
 
-    pub fn with_material(mut self, material: Option<Handle<MaterialInstance>>) -> Self {
+    pub fn with_material(mut self, material: Option<AssetRef<MaterialInstance>>) -> Self {
         self.set_material(material);
         self
     }

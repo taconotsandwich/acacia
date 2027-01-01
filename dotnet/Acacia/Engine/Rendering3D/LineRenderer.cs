@@ -321,11 +321,8 @@ public sealed class LineRenderer : Renderer3D
             throw new ArgumentOutOfRangeException(paramName, value, $"{propertyName} must be finite and non-negative.");
     }
 
-    private static void ThrowIfFailed(StatusCode status)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native LineRenderer call failed", status));
-    }
+    private static void ThrowIfFailed(StatusCode status) =>
+        LineRendererException.ThrowIfFailed(status, "Native LineRenderer call failed");
 
     private static bool ReadBoolByte(byte value, string propertyName) =>
         value switch

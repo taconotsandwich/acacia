@@ -28,7 +28,7 @@ fn a_mesh_node_reads_its_mesh_material_transform_and_shadows() {
     world.add_component(
         entity,
         MeshRenderer::default()
-            .with_material(MaterialId(material))
+            .with_material(MaterialId(material).into())
             .with_shadow_casting_mode(acacia_core::ShadowCastingMode::TwoSided),
     );
     assert_eq!(read(&world, entity), Err("has no 3D transform"));

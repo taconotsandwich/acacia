@@ -45,7 +45,7 @@ fn camera2d_provider_reports_letterboxed_active_viewport_for_pixel_perfect_camer
     let mut world = acacia_ecs::World::new();
     world.register_component::<Camera2D>("Camera2D");
     world.insert_resource(crate::ScreenSize::new(64, 48));
-    world.insert_resource(crate::PixelsPerUnit(1.0));
+    world.insert_resource(crate::PixelsPerUnit::new(1.0));
     let camera = world.spawn();
     world.add_component(
         camera,

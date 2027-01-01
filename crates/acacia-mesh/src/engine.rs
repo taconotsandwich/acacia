@@ -1,7 +1,7 @@
 //! Engine-facing mesh construction, LOD/vertex-format accessors, and GPU
 //! vertex packing helpers that sit outside the game script API.
 
-use acacia_core::{Aabb3D, Color};
+use acacia_core::Aabb3D;
 
 use crate::Mesh;
 use crate::lod::LodLevel;
@@ -15,7 +15,7 @@ pub struct MeshData {
     pub uvs: Vec<[f32; 2]>,
     pub uv_sets: Vec<Vec<[f32; 2]>>,
     /// A linear factor per vertex, not an sRGB color.
-    pub colors: Vec<Color>,
+    pub colors: Vec<[f32; 4]>,
     pub tangents: Vec<[f32; 4]>,
     pub indices: Vec<u32>,
     pub bounds: Aabb3D,
@@ -137,16 +137,16 @@ pub fn uv_sets_mut(mesh: &mut Mesh) -> &mut Vec<Vec<[f32; 2]>> {
 }
 
 /// The vertex colors: linear factors, not sRGB colors.
-pub fn colors(mesh: &Mesh) -> &[Color] {
+pub fn colors(mesh: &Mesh) -> &[[f32; 4]] {
     &mesh.colors
 }
 
 /// Set the vertex colors: linear factors, not sRGB colors.
-pub fn set_colors(mesh: &mut Mesh, colors: Vec<Color>) {
+pub fn set_colors(mesh: &mut Mesh, colors: Vec<[f32; 4]>) {
     mesh.colors = colors;
 }
 
-pub fn colors_mut(mesh: &mut Mesh) -> &mut Vec<Color> {
+pub fn colors_mut(mesh: &mut Mesh) -> &mut Vec<[f32; 4]> {
     &mut mesh.colors
 }
 

@@ -8,10 +8,13 @@ use acacia_core::{Color, Entity};
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_line::TrailRenderer;
 use acacia_line::engine;
-use acacia_scripting_core::checked_write::{read_component_with, write_component};
+use acacia_rendering_ffi::rendering_error::rendering_call;
+use acacia_scripting_core::checked_write::{read_component_with, write_component, write_component_with_status};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::validation::bool_from_u8;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
+
+use crate::rendering_error::line_refused;
 
 const TRAIL_RENDERER_OVERLAY_KEY: &str = "acacia.render3d.trail_renderer";
 const MISSING_TRAIL_RENDERER: &str = "entity has no TrailRenderer";
@@ -44,7 +47,7 @@ fn write_color_out(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_get_time(entity: FfiEntity, out_time: Out<'_, f32>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out_time.is_null() {
             return report("out_time", ArgError::Null { len: None });
         }
@@ -58,13 +61,14 @@ pub extern "C" fn acacia_trail_renderer_get_time(entity: FfiEntity, out_time: Ou
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_time(entity: FfiEntity, time: f32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        write_component(
+    rendering_call(|| {
+        write_component_with_status(
             Entity::from(entity),
             TRAIL_RENDERER_OVERLAY_KEY,
             MISSING_TRAIL_RENDERER,
             |current| engine::check_trail_set_time(current, time),
             engine::apply_trail_set_time,
+            line_refused,
         )
     })
 }
@@ -75,7 +79,7 @@ pub extern "C" fn acacia_trail_renderer_get_min_vertex_distance(
     entity: FfiEntity,
     out_distance: Out<'_, f32>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out_distance.is_null() {
             return report("out_distance", ArgError::Null { len: None });
         }
@@ -89,13 +93,14 @@ pub extern "C" fn acacia_trail_renderer_get_min_vertex_distance(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_min_vertex_distance(entity: FfiEntity, dist: f32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        write_component(
+    rendering_call(|| {
+        write_component_with_status(
             Entity::from(entity),
             TRAIL_RENDERER_OVERLAY_KEY,
             MISSING_TRAIL_RENDERER,
             |current| engine::check_trail_set_min_vertex_distance(current, dist),
             engine::apply_trail_set_min_vertex_distance,
+            line_refused,
         )
     })
 }
@@ -103,7 +108,7 @@ pub extern "C" fn acacia_trail_renderer_set_min_vertex_distance(entity: FfiEntit
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_get_start_width(entity: FfiEntity, out_width: Out<'_, f32>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out_width.is_null() {
             return report("out_width", ArgError::Null { len: None });
         }
@@ -117,13 +122,14 @@ pub extern "C" fn acacia_trail_renderer_get_start_width(entity: FfiEntity, out_w
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_start_width(entity: FfiEntity, width: f32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        write_component(
+    rendering_call(|| {
+        write_component_with_status(
             Entity::from(entity),
             TRAIL_RENDERER_OVERLAY_KEY,
             MISSING_TRAIL_RENDERER,
             |current| engine::check_trail_set_start_width(current, width),
             engine::apply_trail_set_start_width,
+            line_refused,
         )
     })
 }
@@ -131,7 +137,7 @@ pub extern "C" fn acacia_trail_renderer_set_start_width(entity: FfiEntity, width
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_get_end_width(entity: FfiEntity, out_width: Out<'_, f32>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out_width.is_null() {
             return report("out_width", ArgError::Null { len: None });
         }
@@ -145,13 +151,14 @@ pub extern "C" fn acacia_trail_renderer_get_end_width(entity: FfiEntity, out_wid
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_end_width(entity: FfiEntity, width: f32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        write_component(
+    rendering_call(|| {
+        write_component_with_status(
             Entity::from(entity),
             TRAIL_RENDERER_OVERLAY_KEY,
             MISSING_TRAIL_RENDERER,
             |current| engine::check_trail_set_end_width(current, width),
             engine::apply_trail_set_end_width,
+            line_refused,
         )
     })
 }
@@ -165,7 +172,7 @@ pub extern "C" fn acacia_trail_renderer_get_start_color(
     out_b: Out<'_, f32>,
     out_a: Out<'_, f32>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out_r.is_null() {
             return report("out_r", ArgError::Null { len: None });
         }
@@ -193,13 +200,14 @@ pub extern "C" fn acacia_trail_renderer_set_start_color(
     b: f32,
     a: f32,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        write_component(
+    rendering_call(|| {
+        write_component_with_status(
             Entity::from(entity),
             TRAIL_RENDERER_OVERLAY_KEY,
             MISSING_TRAIL_RENDERER,
-            |_| Color::try_new(r, g, b, a).ok_or(engine::LineWriteError::ColorChannelOutOfRange("start_color")),
+            |_| engine::check_line_color(r, g, b, a),
             engine::apply_trail_set_start_color,
+            line_refused,
         )
     })
 }
@@ -213,7 +221,7 @@ pub extern "C" fn acacia_trail_renderer_get_end_color(
     out_b: Out<'_, f32>,
     out_a: Out<'_, f32>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out_r.is_null() {
             return report("out_r", ArgError::Null { len: None });
         }
@@ -235,13 +243,14 @@ pub extern "C" fn acacia_trail_renderer_get_end_color(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_end_color(entity: FfiEntity, r: f32, g: f32, b: f32, a: f32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        write_component(
+    rendering_call(|| {
+        write_component_with_status(
             Entity::from(entity),
             TRAIL_RENDERER_OVERLAY_KEY,
             MISSING_TRAIL_RENDERER,
-            |_| Color::try_new(r, g, b, a).ok_or(engine::LineWriteError::ColorChannelOutOfRange("end_color")),
+            |_| engine::check_line_color(r, g, b, a),
             engine::apply_trail_set_end_color,
+            line_refused,
         )
     })
 }
@@ -249,7 +258,7 @@ pub extern "C" fn acacia_trail_renderer_set_end_color(entity: FfiEntity, r: f32,
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_get_corner_vertices(entity: FfiEntity, out_count: Out<'_, i32>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }
@@ -267,12 +276,12 @@ pub extern "C" fn acacia_trail_renderer_get_corner_vertices(entity: FfiEntity, o
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_corner_vertices(entity: FfiEntity, count: i32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         write_component(
             Entity::from(entity),
             TRAIL_RENDERER_OVERLAY_KEY,
             MISSING_TRAIL_RENDERER,
-            |current| engine::check_trail_set_corner_vertices(current, count),
+            |_| u32::try_from(count).map_err(|_| "the corner vertex count is negative"),
             engine::apply_trail_set_corner_vertices,
         )
     })
@@ -281,7 +290,7 @@ pub extern "C" fn acacia_trail_renderer_set_corner_vertices(entity: FfiEntity, c
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_get_end_cap_vertices(entity: FfiEntity, out_count: Out<'_, i32>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }
@@ -299,12 +308,12 @@ pub extern "C" fn acacia_trail_renderer_get_end_cap_vertices(entity: FfiEntity, 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_end_cap_vertices(entity: FfiEntity, count: i32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         write_component(
             Entity::from(entity),
             TRAIL_RENDERER_OVERLAY_KEY,
             MISSING_TRAIL_RENDERER,
-            |current| engine::check_trail_set_end_cap_vertices(current, count),
+            |_| u32::try_from(count).map_err(|_| "the end cap vertex count is negative"),
             engine::apply_trail_set_end_cap_vertices,
         )
     })
@@ -313,7 +322,7 @@ pub extern "C" fn acacia_trail_renderer_set_end_cap_vertices(entity: FfiEntity, 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_get_alignment(entity: FfiEntity, out_value: Out<'_, i32>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out_value.is_null() {
             return report("out_value", ArgError::Null { len: None });
         }
@@ -327,12 +336,12 @@ pub extern "C" fn acacia_trail_renderer_get_alignment(entity: FfiEntity, out_val
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_alignment(entity: FfiEntity, alignment: i32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         write_component(
             Entity::from(entity),
             TRAIL_RENDERER_OVERLAY_KEY,
             MISSING_TRAIL_RENDERER,
-            |current| engine::check_trail_set_alignment(current, alignment),
+            |_| engine::line_alignment_from_i32(alignment).ok_or("invalid alignment value"),
             engine::apply_trail_set_alignment,
         )
     })
@@ -341,7 +350,7 @@ pub extern "C" fn acacia_trail_renderer_set_alignment(entity: FfiEntity, alignme
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_get_texture_mode(entity: FfiEntity, out_value: Out<'_, i32>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out_value.is_null() {
             return report("out_value", ArgError::Null { len: None });
         }
@@ -355,12 +364,12 @@ pub extern "C" fn acacia_trail_renderer_get_texture_mode(entity: FfiEntity, out_
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_texture_mode(entity: FfiEntity, mode: i32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         write_component(
             Entity::from(entity),
             TRAIL_RENDERER_OVERLAY_KEY,
             MISSING_TRAIL_RENDERER,
-            |current| engine::check_trail_set_texture_mode(current, mode),
+            |_| engine::texture_mode_from_i32(mode).ok_or("invalid texture mode value"),
             engine::apply_trail_set_texture_mode,
         )
     })
@@ -369,7 +378,7 @@ pub extern "C" fn acacia_trail_renderer_set_texture_mode(entity: FfiEntity, mode
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_get_autodestruct(entity: FfiEntity, out_value: Out<'_, u8>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out_value.is_null() {
             return report("out_value", ArgError::Null { len: None });
         }
@@ -383,7 +392,7 @@ pub extern "C" fn acacia_trail_renderer_get_autodestruct(entity: FfiEntity, out_
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_autodestruct(entity: FfiEntity, autodestruct: u8) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         let autodestruct = match bool_from_u8(autodestruct, "autodestruct") {
             Ok(value) => value,
             Err(status) => return status,
@@ -401,7 +410,7 @@ pub extern "C" fn acacia_trail_renderer_set_autodestruct(entity: FfiEntity, auto
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_get_emitting(entity: FfiEntity, out_value: Out<'_, u8>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out_value.is_null() {
             return report("out_value", ArgError::Null { len: None });
         }
@@ -415,7 +424,7 @@ pub extern "C" fn acacia_trail_renderer_get_emitting(entity: FfiEntity, out_valu
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_emitting(entity: FfiEntity, emitting: u8) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         let emitting = match bool_from_u8(emitting, "emitting") {
             Ok(value) => value,
             Err(status) => return status,
@@ -433,7 +442,7 @@ pub extern "C" fn acacia_trail_renderer_set_emitting(entity: FfiEntity, emitting
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_clear(entity: FfiEntity) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         write_component::<TrailRenderer, _, core::convert::Infallible>(
             Entity::from(entity),
             TRAIL_RENDERER_OVERLAY_KEY,

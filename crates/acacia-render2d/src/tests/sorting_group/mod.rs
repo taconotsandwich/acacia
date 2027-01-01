@@ -122,14 +122,14 @@ fn sprite_sort_key_and_collect_sprites_respect_nested_and_tied_sorting_groups() 
     let bg = world.spawn();
     world.add_component(
         bg,
-        SpriteRenderer::new(sprite_a.clone()).with_sort_order(SortOrder::new(4)),
+        crate::engine::sprite_renderer_from_handle(sprite_a.clone()).with_sort_order(SortOrder::new(4)),
     );
     world.add_component(bg, Transform2D::identity().to_world());
 
     let fg = world.spawn();
     world.add_component(
         fg,
-        SpriteRenderer::new(sprite_a.clone()).with_sort_order(SortOrder::new(6)),
+        crate::engine::sprite_renderer_from_handle(sprite_a.clone()).with_sort_order(SortOrder::new(6)),
     );
     world.add_component(fg, Transform2D::identity().to_world());
 
@@ -153,7 +153,7 @@ fn sprite_sort_key_and_collect_sprites_respect_nested_and_tied_sorting_groups() 
     world.add_component(sub_child, Parent(sub));
     world.add_component(
         sub_child,
-        SpriteRenderer::new(sprite_b.clone()).with_sort_order(SortOrder::new(50)),
+        crate::engine::sprite_renderer_from_handle(sprite_b.clone()).with_sort_order(SortOrder::new(50)),
     );
     world.add_component(sub_child, Transform2D::identity().to_world());
 
@@ -161,7 +161,7 @@ fn sprite_sort_key_and_collect_sprites_respect_nested_and_tied_sorting_groups() 
     world.add_component(g0_high, Parent(g0));
     world.add_component(
         g0_high,
-        SpriteRenderer::new(sprite_a.clone()).with_sort_order(SortOrder::new(10)),
+        crate::engine::sprite_renderer_from_handle(sprite_a.clone()).with_sort_order(SortOrder::new(10)),
     );
     world.add_component(g0_high, Transform2D::identity().to_world());
 
@@ -170,7 +170,7 @@ fn sprite_sort_key_and_collect_sprites_respect_nested_and_tied_sorting_groups() 
     world.add_component(g1_low, Parent(g1));
     world.add_component(
         g1_low,
-        SpriteRenderer::new(sprite_b).with_sort_order(SortOrder::new(-100)),
+        crate::engine::sprite_renderer_from_handle(sprite_b).with_sort_order(SortOrder::new(-100)),
     );
     world.add_component(g1_low, Transform2D::identity().to_world());
 
@@ -220,7 +220,7 @@ fn sorting_group_ysort_and_isometric_sort_order_groups_by_root_position() {
 
     let child_upper = world.spawn();
     world.add_component(child_upper, Parent(upper_group));
-    world.add_component(child_upper, SpriteRenderer::new(sprite.clone()));
+    world.add_component(child_upper, crate::engine::sprite_renderer_from_handle(sprite.clone()));
     world.add_component(
         child_upper,
         Transform2D::identity()
@@ -230,7 +230,7 @@ fn sorting_group_ysort_and_isometric_sort_order_groups_by_root_position() {
 
     let child_lower = world.spawn();
     world.add_component(child_lower, Parent(lower_group));
-    world.add_component(child_lower, SpriteRenderer::new(sprite));
+    world.add_component(child_lower, crate::engine::sprite_renderer_from_handle(sprite));
     world.add_component(
         child_lower,
         Transform2D::identity()
@@ -261,7 +261,7 @@ fn sorting_group_ysort_and_isometric_sort_order_groups_by_root_position() {
 #[test]
 fn sprite_mask_validation_stencil_state_and_custom_range_boundaries() {
     let sprite = Handle::<Sprite>::new(AssetId::new());
-    let mut mask = SpriteMask::new(sprite.clone());
+    let mut mask = crate::engine::sprite_mask_from_handle(sprite.clone());
     assert_eq!(mask.alpha_cutoff(), 0.5);
     assert!(!mask.is_custom_range_active());
     assert_eq!(mask.front_sort_layer(), SortLayer::new(0));
@@ -281,7 +281,7 @@ fn sprite_mask_validation_stencil_state_and_custom_range_boundaries() {
         assert_eq!(mask.alpha_cutoff(), 1.0);
     }
     assert!(matches!(
-        SpriteMask::new(sprite).with_alpha_cutoff(1.5),
+        crate::engine::sprite_mask_from_handle(sprite).with_alpha_cutoff(1.5),
         Err(SpriteMaskError::AlphaCutoffOutOfRange)
     ));
 
@@ -373,7 +373,10 @@ fn sprite_gpu_table_tracks_sorting_group_enablement_and_removal() {
 
     let child = world.spawn();
     world.add_component(child, Parent(group));
-    world.add_component(child, SpriteRenderer::new(sprite).with_sort_order(SortOrder::new(100)));
+    world.add_component(
+        child,
+        crate::engine::sprite_renderer_from_handle(sprite).with_sort_order(SortOrder::new(100)),
+    );
     world.add_component(child, Transform2D::identity().to_world());
 
     table.sync_cpu(&mut world, &mut atlas_index, &mut normal_index, false);
@@ -445,7 +448,7 @@ fn spawn_child_sprite(world: &mut World, parent: Entity, sprite: &Handle<Sprite>
     world.add_component(child, Parent(parent));
     world.add_component(
         child,
-        SpriteRenderer::new(sprite.clone()).with_sort_order(SortOrder::new(order)),
+        crate::engine::sprite_renderer_from_handle(sprite.clone()).with_sort_order(SortOrder::new(order)),
     );
     world.add_component(child, Transform2D::identity().to_world());
     child

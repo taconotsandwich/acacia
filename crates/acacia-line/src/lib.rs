@@ -30,6 +30,6 @@ pub use trail_renderer::{
     TrailPoint, TrailRenderer, TrailRingBuffer, TrailSamplingState, trail_renderer_clear_deactivated,
     trail_renderer_rebuild_meshes, trail_renderer_update,
 };
-pub use types::{LineAlignment, TextureMode};
+pub use types::{LineAlignment, LineRendererError, TextureMode};
 
 pub mod script;

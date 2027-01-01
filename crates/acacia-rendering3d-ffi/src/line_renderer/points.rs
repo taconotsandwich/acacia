@@ -1,18 +1,20 @@
-use acacia_core::engine::{ToGlam, ToScript};
-use acacia_core::{Entity, Vector3};
+use acacia_core::Entity;
 use acacia_ffi_abi::{self as abi, ArgError, Out};
 use acacia_line::LineRenderer;
 use acacia_line::engine;
-use acacia_scripting_core::checked_write::{read_component_with, write_component};
+use acacia_rendering_ffi::rendering_error::rendering_call;
+use acacia_scripting_core::checked_write::{read_component_with, write_component, write_component_with_status};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
-use super::{LINE_RENDERER_OVERLAY_KEY, MISSING_LINE_RENDERER, require_finite_vec3};
+use crate::rendering_error::line_refused;
+
+use super::{LINE_RENDERER_OVERLAY_KEY, MISSING_LINE_RENDERER};
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer_get_point_count(entity: FfiEntity, out_count: Out<'_, i32>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }
@@ -49,7 +51,7 @@ pub unsafe extern "C" fn acacia_line_renderer_get_positions(
     capacity: i32,
     out_count: Out<'_, i32>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }
@@ -90,12 +92,12 @@ pub unsafe extern "C" fn acacia_line_renderer_get_positions(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer_set_point_count(entity: FfiEntity, count: i32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         write_component(
             Entity::from(entity),
             LINE_RENDERER_OVERLAY_KEY,
             MISSING_LINE_RENDERER,
-            |current| engine::check_line_set_point_count(current, count),
+            |_| usize::try_from(count).map_err(|_| "the point count is negative"),
             engine::apply_line_set_point_count,
         )
     })
@@ -110,21 +112,18 @@ pub extern "C" fn acacia_line_renderer_set_position(
     y: f32,
     z: f32,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        let position = match require_finite_vec3(Vector3::new(x, y, z), "position") {
-            Ok(value) => value,
-            Err(status) => return status,
-        };
-        if index < 0 {
-            set_last_error("index out of bounds");
+    rendering_call(|| {
+        let Ok(index) = usize::try_from(index) else {
+            set_last_error("the point index is negative");
             return StatusCode::InvalidArgument;
-        }
-        write_component(
+        };
+        write_component_with_status(
             Entity::from(entity),
             LINE_RENDERER_OVERLAY_KEY,
             MISSING_LINE_RENDERER,
-            |current| engine::check_line_set_position(current, index, position.to_glam()),
+            |current| engine::check_line_set_position(current, index, glam::Vec3::new(x, y, z)),
             engine::apply_line_set_position,
+            line_refused,
         )
     })
 }
@@ -138,7 +137,7 @@ pub extern "C" fn acacia_line_renderer_get_position(
     out_y: Out<'_, f32>,
     out_z: Out<'_, f32>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         if out_x.is_null() {
             return report("out_x", ArgError::Null { len: None });
         }
@@ -148,24 +147,24 @@ pub extern "C" fn acacia_line_renderer_get_position(
         if out_z.is_null() {
             return report("out_z", ArgError::Null { len: None });
         }
-        if index < 0 {
-            set_last_error("index out of bounds");
+        let Ok(index) = usize::try_from(index) else {
+            set_last_error("the point index is negative");
             return StatusCode::InvalidArgument;
-        }
+        };
         read_component_with(
             Entity::from(entity),
             LINE_RENDERER_OVERLAY_KEY,
             MISSING_LINE_RENDERER,
-            |line: &LineRenderer| match line.get_position(index as usize) {
-                Some(pos) => {
+            |line: &LineRenderer| match line.get_position(index) {
+                Ok(pos) => {
                     out_x.write(pos.x);
                     out_y.write(pos.y);
                     out_z.write(pos.z);
                     StatusCode::Ok
                 }
-                None => {
-                    set_last_error("index out of bounds");
-                    StatusCode::InvalidArgument
+                Err(error) => {
+                    set_last_error(&error.to_string());
+                    line_refused(&error)
                 }
             },
         )
@@ -185,7 +184,7 @@ pub unsafe extern "C" fn acacia_line_renderer_set_positions(
     ptr: *const f32,
     count: i32,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    rendering_call(|| {
         // SAFETY: C# passes `ptr` as `count` readable `x, y, z` triples; `[f32; 3]`
         // has the alignment of `f32`, and `slice` checks the byte size of
         // `count * 3` floats.
@@ -194,17 +193,13 @@ pub unsafe extern "C" fn acacia_line_renderer_set_positions(
             Err(err) => return report("ptr", err),
         };
         let positions: Vec<glam::Vec3> = points.iter().copied().map(glam::Vec3::from).collect();
-        for (index, position) in positions.iter().copied().enumerate() {
-            if let Err(status) = require_finite_vec3(position.to_script(), &format!("positions[{index}]")) {
-                return status;
-            }
-        }
-        write_component(
+        write_component_with_status(
             Entity::from(entity),
             LINE_RENDERER_OVERLAY_KEY,
             MISSING_LINE_RENDERER,
             |current| engine::check_line_set_positions(current, positions),
             engine::apply_line_set_positions,
+            line_refused,
         )
     })
 }

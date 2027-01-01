@@ -61,8 +61,8 @@ fn place_sprite(
     // Effective pivot follows the render path: the asset's baked pivot for
     // `PivotMode::Asset`, else the renderer's override.
     let pivot = match sprite_renderer.pivot_mode() {
-        acacia_render2d::PivotMode::Asset => sprite.pivot(),
         acacia_render2d::PivotMode::Override(pivot) => pivot,
+        _ => sprite.pivot(),
     };
     let size = acacia_render2d::engine::effective_sprite_size_world(sprite_renderer, &sprite);
     Some((
@@ -92,9 +92,9 @@ pub(super) fn resolve_pick_sprite(
     let handle = world
         .get_component::<acacia_animation2d::SpriteAnimator>(entity)
         .and_then(|animator| acacia_animation2d::engine::animator_current_sprite(&animator))
-        .unwrap_or_else(|| sprite_renderer.sprite().clone());
+        .unwrap_or_else(|| acacia_render2d::engine::sprite_renderer_handle(sprite_renderer).clone());
     #[cfg(not(feature = "animation2d"))]
-    let handle = sprite_renderer.sprite().clone();
+    let handle = acacia_render2d::engine::sprite_renderer_handle(sprite_renderer).clone();
     resolve_world_view_asset(world, &handle)
 }
 

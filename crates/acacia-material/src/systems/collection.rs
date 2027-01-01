@@ -138,7 +138,7 @@ impl DrawMeta {
 impl From<&MeshRenderer> for DrawMeta {
     fn from(renderer: &MeshRenderer) -> Self {
         Self::new(
-            renderer.material(),
+            renderer.material().into(),
             renderer.shadow_casting_mode(),
             renderer.sort_layer(),
             renderer.sort_order(),
@@ -318,7 +318,7 @@ pub(super) fn collect_mesh_entity(
     let Some(prepared) = prepare_material_draw(
         input.kind_label,
         input.entity,
-        input.renderer.material(),
+        input.renderer.material().into(),
         res.material_store,
         res.profiles,
         res.authored_materials,
@@ -334,7 +334,7 @@ pub(super) fn collect_mesh_entity(
         table.clear_crossfade(input.entity);
         return;
     };
-    res.live_materials.insert(input.renderer.material());
+    res.live_materials.insert(input.renderer.material().into());
 
     // A vertex override holds deformed vertices of the primary mesh (static
     // morphs, cloth), so an entity with one draws the primary mesh's indices
@@ -441,7 +441,7 @@ pub(super) fn collect_skinned_entity(
     let Some(prepared) = prepare_material_draw(
         input.kind_label,
         input.entity,
-        input.renderer.material(),
+        input.renderer.material().into(),
         res.material_store,
         res.profiles,
         res.authored_materials,
@@ -456,7 +456,7 @@ pub(super) fn collect_skinned_entity(
     ) else {
         return;
     };
-    res.live_materials.insert(input.renderer.material());
+    res.live_materials.insert(input.renderer.material().into());
 
     let runtime_handle = acacia_render3d::engine::mesh_filter_runtime_handle(input.mesh_filter);
     let Some(base) = acacia_render3d::engine::mesh_filter_resolve_mesh(input.mesh_filter, res.runtime_meshes) else {
@@ -549,7 +549,7 @@ pub(super) fn collect_billboard_entity(
     let Some(prepared) = prepare_material_draw(
         "billboard",
         entity,
-        renderer.material(),
+        renderer.material().into(),
         res.material_store,
         res.profiles,
         res.authored_materials,
@@ -564,7 +564,7 @@ pub(super) fn collect_billboard_entity(
     ) else {
         return;
     };
-    res.live_materials.insert(renderer.material());
+    res.live_materials.insert(renderer.material().into());
     let Some(gpu_mesh) = billboard_quad.get_or_upload(res.gpu, res.buffers).cloned() else {
         return;
     };
@@ -576,7 +576,7 @@ pub(super) fn collect_billboard_entity(
     emit_prepared_draw(PreparedDrawEmit {
         entity,
         meta: DrawMeta::new(
-            renderer.material(),
+            renderer.material().into(),
             acacia_core::ShadowCastingMode::Off,
             renderer.sort_layer(),
             renderer.sort_order(),

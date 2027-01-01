@@ -84,6 +84,6 @@ pub fn install(world: &mut World) {
 /// A mesh renderer that draws `material`.
 pub fn spawn(world: &mut World, material: MaterialId) -> Entity {
     let entity = world.spawn();
-    world.insert(entity, MeshRenderer::default().with_material(material));
+    world.insert(entity, MeshRenderer::default().with_material(material.into()));
     entity
 }

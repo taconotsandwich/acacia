@@ -62,7 +62,7 @@ fn spawn_blue_quad(app: &mut App) {
         acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
     );
     app.world
-        .add_component(quad, MeshRenderer::default().with_material(material));
+        .add_component(quad, MeshRenderer::default().with_material(material.into()));
     // World x = pixel x - 32 and world y = 32 - pixel y; the unit cube is
     // centred on its position.
     let side = SIZE as f32;

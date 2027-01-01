@@ -42,7 +42,10 @@ fn immediate_and_deferred_sprite_mask_and_renderer_mask_interaction() {
             StatusCode::ComponentNotFound
         );
         scope.with_mut(|w| {
-            w.add_component(entity, SpriteMask::new(acacia_loader::Handle::new(sprite_a_id)));
+            w.add_component(
+                entity,
+                acacia_render2d::engine::sprite_mask_from_handle(acacia_loader::Handle::new(sprite_a_id)),
+            );
             assert_eq!(managed_component_exists(w, entity, 89), Some(true));
         });
         assert_eq!(acacia_sprite_mask_last_error(), SPRITE_MASK_NO_ERROR);
@@ -134,7 +137,10 @@ fn immediate_and_deferred_sprite_mask_and_renderer_mask_interaction() {
 
         // SpriteRenderer mask interaction immediate round-trip & validation.
         scope.with_mut(|w| {
-            w.add_component(entity, SpriteRenderer::new(acacia_loader::Handle::new(sprite_a_id)));
+            w.add_component(
+                entity,
+                acacia_render2d::engine::sprite_renderer_from_handle(acacia_loader::Handle::new(sprite_a_id)),
+            );
         });
         let mut interaction = 99_u8;
         assert_eq!(
@@ -168,7 +174,10 @@ fn immediate_and_deferred_sprite_mask_and_renderer_mask_interaction() {
     // Deferred read-your-writes & flush.
     let e2 = world.spawn();
     world.add_component(e2, SpriteMask::default());
-    world.add_component(e2, SpriteRenderer::new(acacia_loader::Handle::new(sprite_a_id)));
+    world.add_component(
+        e2,
+        acacia_render2d::engine::sprite_renderer_from_handle(acacia_loader::Handle::new(sprite_a_id)),
+    );
     let ffi_e2 = FfiEntity::from(e2);
     enter_world(&mut world, |scope| {
         begin_script_overlay();

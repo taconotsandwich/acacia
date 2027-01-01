@@ -269,7 +269,7 @@ fn add_grey_floor(app: &mut App) {
         acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
     );
     app.world
-        .add_component(floor, MeshRenderer::default().with_material(material));
+        .add_component(floor, MeshRenderer::default().with_material(material.into()));
     app.world.add_component(
         floor,
         acacia_ecs::Transform3D::identity()
@@ -287,7 +287,13 @@ fn lit_below_middle(gpu: &GpuDevice, extra: Extra, rotation: Quat) -> [u8; 4] {
     lit_below_middle_on_path(gpu, extra, rotation, 2, 1)
 }
 
-fn lit_below_middle_on_path(gpu: &GpuDevice, extra: Extra, rotation: Quat, path: i64, sample_count: u32) -> [u8; 4] {
+fn lit_below_middle_on_path(
+    gpu: &GpuDevice,
+    extra: Extra,
+    rotation: Quat,
+    path: acacia_render::RenderingPath,
+    sample_count: u32,
+) -> [u8; 4] {
     lit_below_middle_with(gpu, extra, path, sample_count, |app, _| {
         app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
         let sun = app.world.spawn();
@@ -306,16 +312,16 @@ fn lit_below_middle_on_path(gpu: &GpuDevice, extra: Extra, rotation: Quat, path:
 fn lit_below_middle_with(
     gpu: &GpuDevice,
     extra: Extra,
-    path: i64,
+    path: acacia_render::RenderingPath,
     sample_count: u32,
     lighting: impl FnOnce(&mut App, acacia_core::Entity),
 ) -> [u8; 4] {
     let (mut app, target, camera, _) = world_space_app(gpu, sample_count, glowing_blue(), extra);
     let config = acacia_render::config::AcaciaRendererConfig {
         asset_type: Some("acacia.render.renderer3d".into()),
-        rendering_path: Some(path),
+        rendering_path: Some(acacia_render::engine::rendering_path_authored(path)),
         settings: Default::default(),
-        features: if path == 1 {
+        features: if path == acacia_render::RenderingPath::ForwardPlus {
             vec![acacia_render::config::AcaciaRenderFeatureConfig {
                 id: "acacia::light_clusters".into(),
                 enabled: true,
@@ -333,7 +339,7 @@ fn lit_below_middle_with(
     lighting(&mut app, camera);
     fill_green(&app, &target, gpu);
     let pixels = render(&mut app, &target, gpu);
-    if path == 1 {
+    if path == acacia_render::RenderingPath::ForwardPlus {
         assert!(
             app.world
                 .resource::<acacia_render::engine::RhiRenderGraph>()
@@ -388,7 +394,10 @@ fn a_forward_camera_lights_the_terrain_as_a_mesh_of_its_surface() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    for path in [0, 1] {
+    for path in [
+        acacia_render::RenderingPath::Forward,
+        acacia_render::RenderingPath::ForwardPlus,
+    ] {
         for samples in [1, 4] {
             for angle in [FRAC_PI_2, FRAC_PI_6] {
                 let rotation = Quat::from_rotation_x(angle);
@@ -399,11 +408,12 @@ fn a_forward_camera_lights_the_terrain_as_a_mesh_of_its_surface() {
                         && floor[1].abs_diff(floor[2]) <= 1
                         && floor[0] >= 64
                         && floor[3] == 255,
-                    "path {path}, {samples} samples: want a lit grey floor, got {floor:?}"
+                    "path {path:?}, {samples} samples: want a lit grey floor, got {floor:?}"
                 );
                 assert!(
                     terrain.iter().zip(floor).all(|(t, f)| t.abs_diff(f) <= 3),
-                    "path {path}, {samples} samples, angle {angle}: got {terrain:?}, want the forward floor's {floor:?}"
+                    "path {path:?}, {samples} samples, angle {angle}: got {terrain:?}, \
+                     want the forward floor's {floor:?}"
                 );
             }
         }
@@ -876,7 +886,9 @@ fn asset_server_loaded_single_tile_terrain_renders_non_empty_pixels() {
     // Configure deferred path and straight-down sun, matching `lit_below_middle`.
     let config = acacia_render::config::AcaciaRendererConfig {
         asset_type: Some("acacia.render.renderer3d".into()),
-        rendering_path: Some(2),
+        rendering_path: Some(acacia_render::engine::rendering_path_authored(
+            acacia_render::RenderingPath::Deferred,
+        )),
         settings: Default::default(),
         features: Vec::new(),
         drawn_pass_tags: Vec::new(),

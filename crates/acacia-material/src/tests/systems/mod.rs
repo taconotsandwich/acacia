@@ -278,8 +278,9 @@ fn prepare_instance_table_billboard_collection_and_finalize_draws_work_on_gpu() 
     world.add_component(
         billboard,
         BillboardRenderer::default()
-            .with_material(mat_id)
-            .with_size(Vector2::new(1.0, 1.0)),
+            .with_material(mat_id.into())
+            .with_size(Vector2::new(1.0, 1.0))
+            .unwrap(),
     );
 
     let mut visibility = VisibilityBitset3D::new();
@@ -437,11 +438,11 @@ fn collect_skinned_entity_builds_draw_command_and_override() {
         skinned,
         acacia_render3d::engine::mesh_filter_from_handle(loaded_mesh_handle(3)),
     );
-    world.add_component(skinned, MeshRenderer::default().with_material(mat_id));
+    world.add_component(skinned, MeshRenderer::default().with_material(mat_id.into()));
     let mut skinned_renderer = SkinnedMeshRenderer::default();
     skinned_renderer.set_skinning(
         vec![Matrix4x4::IDENTITY],
-        acacia_core::SkinInfluences::new(vec![1], vec![acacia_core::SkinInfluence { joint: 0, weight: 1.0 }]).unwrap(),
+        acacia_core::SkinInfluences::new(vec![1], vec![acacia_core::SkinInfluence::new(0, 1.0)]).unwrap(),
     );
     world.add_component(skinned, skinned_renderer.clone());
 
@@ -471,7 +472,7 @@ fn collect_skinned_entity_builds_draw_command_and_override() {
                 vec![level_mesh],
             ),
         );
-        world.add_component(entity, MeshRenderer::default().with_material(mat_id));
+        world.add_component(entity, MeshRenderer::default().with_material(mat_id.into()));
         world.add_component(entity, renderer.clone());
         world.add_component(entity, LodIndex(level));
         world.add_component(entity, LodCrossfade(0.5));
@@ -488,11 +489,7 @@ fn collect_skinned_entity_builds_draw_command_and_override() {
     let close = spawn_leveled(&mut world, 0, vec![0], six(), &skinned_renderer);
     let mut foreign_renderer = skinned_renderer.clone();
     foreign_renderer.set_skin_influences(
-        acacia_core::SkinInfluences::new(
-            vec![1; 2],
-            vec![acacia_core::SkinInfluence { joint: 0, weight: 1.0 }; 2],
-        )
-        .unwrap(),
+        acacia_core::SkinInfluences::new(vec![1; 2], vec![acacia_core::SkinInfluence::new(0, 1.0); 2]).unwrap(),
     );
     let foreign_skin = spawn_leveled(&mut world, 1, vec![0], six(), &foreign_renderer);
     let foreign_skin_close = spawn_leveled(&mut world, 0, vec![0], six(), &foreign_renderer);

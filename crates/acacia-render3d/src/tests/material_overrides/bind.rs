@@ -17,7 +17,7 @@ fn world() -> World {
 
 fn spawn_mesh(world: &mut World, material: MaterialId) -> Entity {
     let entity = world.spawn();
-    world.insert(entity, MeshRenderer::default().with_material(material));
+    world.insert(entity, MeshRenderer::default().with_material(material.into()));
     entity
 }
 
@@ -131,7 +131,7 @@ fn changing_the_material_clears_the_entries_of_another_layout() {
     world
         .get_component_mut::<MeshRenderer>(entity)
         .unwrap()
-        .set_material(same_shader);
+        .set_material(same_shader.into());
     bind_material_overrides(&mut world);
     assert_eq!(state(&mut world, entity).entries().len(), 1);
     assert_eq!(indexed(&world), [entity]);
@@ -139,7 +139,7 @@ fn changing_the_material_clears_the_entries_of_another_layout() {
     world
         .get_component_mut::<MeshRenderer>(entity)
         .unwrap()
-        .set_material(builtin);
+        .set_material(builtin.into());
     bind_material_overrides(&mut world);
     assert!(state(&mut world, entity).entries().is_empty());
     assert!(indexed(&world).is_empty());
@@ -161,7 +161,7 @@ fn draw_unloaded(world: &mut World, entity: Entity) -> MaterialId {
     world
         .get_component_mut::<MeshRenderer>(entity)
         .unwrap()
-        .set_material(material);
+        .set_material(material.into());
     material
 }
 
@@ -389,7 +389,7 @@ fn a_node_with_two_renderers_keeps_its_held_writes() {
     let mut world = world();
     let material = MaterialId(AssetId::new());
     let entity = spawn_mesh(&mut world, material);
-    world.insert(entity, Decal::default().with_material(material.0));
+    world.insert(entity, Decal::default().with_material(material.into()));
     publish(&mut world, material);
     write(
         &mut world,

@@ -235,7 +235,7 @@ impl Scene {
         );
         self.app
             .world
-            .add_component(entity, MeshRenderer::default().with_material(id));
+            .add_component(entity, MeshRenderer::default().with_material(id.into()));
         self.app.world.add_component(
             entity,
             acacia_ecs::Transform3D::identity()

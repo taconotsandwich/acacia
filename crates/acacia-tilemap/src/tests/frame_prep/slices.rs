@@ -283,7 +283,7 @@ fn frame_prep_cache_refreshes_on_sort_marker_filter_mode_and_normal_binding_chan
     world.register_component::<YSort>("YSort");
     world.register_component::<IsometricSort>("IsometricSort");
     world.insert_resource(ScreenSize::new(200, 200));
-    world.insert_resource(PixelsPerUnit(16.0));
+    world.insert_resource(PixelsPerUnit::new(16.0));
     world.insert_resource(TilemapFramePrepCache::new());
 
     let camera = world.spawn();

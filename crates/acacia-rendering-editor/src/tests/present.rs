@@ -538,8 +538,10 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         let cube = app.world.spawn();
         app.world
             .add_component(cube, acacia_render3d::engine::mesh_filter_from_handle(mesh));
-        app.world
-            .add_component(cube, MeshRenderer::default().with_material(MaterialId(material_id)));
+        app.world.add_component(
+            cube,
+            MeshRenderer::default().with_material(MaterialId(material_id).into()),
+        );
         app.world.add_component(
             cube,
             Transform3D::identity()
@@ -698,7 +700,7 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         app.world
             .get_component_mut::<MeshRenderer>(cube)
             .unwrap()
-            .set_material(MaterialId(project.broken_instance_id));
+            .set_material(MaterialId(project.broken_instance_id).into());
         let broken_out = project.root.join("play_broken.png");
         GPU_PRESENTER.capture(&mut app, 64, 64, &broken_out).unwrap();
         let broken_rgb = center_rgb_from_png(&broken_out);

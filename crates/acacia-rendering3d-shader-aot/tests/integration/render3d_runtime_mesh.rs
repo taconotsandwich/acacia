@@ -50,14 +50,12 @@ fn runtime_mesh_draws_updates_in_place_and_stops_drawing_after_drop() {
     let handle = app
         .world
         .resource_mut::<RuntimeMeshRegistry>()
-        .create(&MeshData {
-            positions: script_slice(&left_positions),
-            indices: &QUAD_INDICES,
-            normals: &left_normals,
-            uvs: script_slice(&QUAD_UVS),
-            colors: &[Color::GREEN; 4],
-            tangents: &[],
-        })
+        .create(
+            &MeshData::new(script_slice(&left_positions), &QUAD_INDICES)
+                .with_normals(&left_normals)
+                .with_uvs(script_slice(&QUAD_UVS))
+                .with_colors(&[Color::GREEN.to_linear(); 4]),
+        )
         .unwrap();
 
     let entity = app.world.spawn();
@@ -66,7 +64,7 @@ fn runtime_mesh_draws_updates_in_place_and_stops_drawing_after_drop() {
         MeshFilter::default().with_mesh(mesh_ref_from_parts(MeshRefParts::Runtime(handle.value()))),
     );
     app.world
-        .add_component(entity, MeshRenderer::default().with_material(mat_id));
+        .add_component(entity, MeshRenderer::default().with_material(mat_id.into()));
     app.world.add_component(
         entity,
         acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE),
@@ -91,14 +89,10 @@ fn runtime_mesh_draws_updates_in_place_and_stops_drawing_after_drop() {
         .resource_mut::<RuntimeMeshRegistry>()
         .update(
             handle,
-            &MeshData {
-                positions: script_slice(&right_positions),
-                indices: &QUAD_INDICES,
-                normals: &right_normals,
-                uvs: script_slice(&QUAD_UVS),
-                colors: &[Color::BLUE; 4],
-                tangents: &[],
-            },
+            &MeshData::new(script_slice(&right_positions), &QUAD_INDICES)
+                .with_normals(&right_normals)
+                .with_uvs(script_slice(&QUAD_UVS))
+                .with_colors(&[Color::BLUE.to_linear(); 4]),
         )
         .unwrap();
 
@@ -160,14 +154,11 @@ fn runtime_mesh_with_generated_smooth_normals_shades_under_directional_light() {
     let handle = app
         .world
         .resource_mut::<RuntimeMeshRegistry>()
-        .create(&MeshData {
-            positions: script_slice(&positions),
-            indices: &QUAD_INDICES,
-            normals: &normals,
-            uvs: script_slice(&QUAD_UVS),
-            colors: &[],
-            tangents: &[],
-        })
+        .create(
+            &MeshData::new(script_slice(&positions), &QUAD_INDICES)
+                .with_normals(&normals)
+                .with_uvs(script_slice(&QUAD_UVS)),
+        )
         .unwrap();
 
     let entity = app.world.spawn();
@@ -176,7 +167,7 @@ fn runtime_mesh_with_generated_smooth_normals_shades_under_directional_light() {
         MeshFilter::default().with_mesh(mesh_ref_from_parts(MeshRefParts::Runtime(handle.value()))),
     );
     app.world
-        .add_component(entity, MeshRenderer::default().with_material(lit_mat));
+        .add_component(entity, MeshRenderer::default().with_material(lit_mat.into()));
     app.world.add_component(
         entity,
         acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE),
@@ -197,15 +188,14 @@ fn runtime_mesh_gpu_store_uploads_reuploads_on_revision_change_and_evicts() {
     };
     let mut registry = RuntimeMeshRegistry::new();
     let handle = registry
-        .create(&MeshData {
-            positions: &[
+        .create(&MeshData::new(
+            &[
                 Vector3::new(0.0, 0.0, 0.0),
                 Vector3::new(1.0, 0.0, 0.0),
                 Vector3::new(0.0, 1.0, 0.0),
             ],
-            indices: &[0, 1, 2],
-            ..Default::default()
-        })
+            &[0, 1, 2],
+        ))
         .unwrap();
 
     let mut store = acacia_render3d::MeshGpuStore::new();
@@ -229,16 +219,15 @@ fn runtime_mesh_gpu_store_uploads_reuploads_on_revision_change_and_evicts() {
     registry
         .update(
             handle,
-            &MeshData {
-                positions: &[
+            &MeshData::new(
+                &[
                     Vector3::new(0.0, 0.0, 0.0),
                     Vector3::new(1.0, 0.0, 0.0),
                     Vector3::new(1.0, 1.0, 0.0),
                     Vector3::new(0.0, 1.0, 0.0),
                 ],
-                indices: &[0, 1, 2, 0, 2, 3],
-                ..Default::default()
-            },
+                &[0, 1, 2, 0, 2, 3],
+            ),
         )
         .unwrap();
     let second = store
