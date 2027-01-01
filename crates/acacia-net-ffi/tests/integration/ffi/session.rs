@@ -186,7 +186,7 @@ fn start_server(app: &App, listeners: Vec<acacia_net::NetworkListener>) {
 #[cfg(feature = "websocket")]
 fn websocket_listener(path: &str) -> acacia_net::NetworkListener {
     let security = acacia_net::WebSocketServerSecurity::local_development();
-    acacia_net::NetworkListener::websocket(addr(0), path, security).expect("a listener")
+    acacia_net::NetworkListener::websocket("127.0.0.1", 0, path, security).expect("a listener")
 }
 
 /// The port of each endpoint the session in the world of `app` listens on.
@@ -241,7 +241,7 @@ fn bound_endpoints_are_separated_by_newlines_in_listener_order() {
     let mut app = App::new();
     app.add_plugin(NetPlugin::new().same_thread());
     let identity = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
-    let quic = acacia_net::NetworkListener::quic(addr(0), identity.server_identity());
+    let quic = acacia_net::NetworkListener::quic("127.0.0.1", 0, identity.server_identity()).expect("a listener");
     let listeners = vec![websocket_listener("/a,b"), quic, websocket_listener("/")];
     start_server(&app, listeners);
     let ports = bound_ports(&app);
