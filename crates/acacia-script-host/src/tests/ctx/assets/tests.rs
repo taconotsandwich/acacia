@@ -662,8 +662,10 @@ mod local_seam {
     fn a_loader_handle_is_adopted_through_the_seam_that_made_the_context() {
         let id = AssetId::new();
         let handle = AssetHandle::<Text>::of_loader_handle(&41_u64, id, sink_seam()).unwrap();
-        assert_eq!((handle.handle(), handle.asset_ref().id()), (41, id));
+        assert_eq!(handle.asset_ref().id(), id);
         assert_eq!(drain_asked(), [Asked::AdoptLoaderHandle]);
+        assert_eq!(handle.state(), AssetState::Loading);
+        assert_eq!(drain_asked(), [Asked::State(41)]);
         assert!(matches!(
             AssetHandle::<Text>::of_loader_handle(&"text", id, sink_seam()),
             Err(AssetError::WrongType)
