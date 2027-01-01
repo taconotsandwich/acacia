@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Vector2;
+use acacia_core::engine::ToGlam;
 
 /// The world's pixels per world unit, never zero.
 pub fn pixels_per_unit(r: &ViewportRenderer) -> f32 {
@@ -25,7 +27,8 @@ pub fn camera2d_position(r: &ViewportRenderer, entity: Entity) -> Vec2 {
                 .get_component::<acacia_ecs::Transform2D>(entity)
                 .map(|transform| transform.local_position())
         })
-        .unwrap_or(Vec2::ZERO)
+        .unwrap_or(Vector2::ZERO)
+        .to_glam()
 }
 
 /// The runtime 2D camera a Game View draws through, by the runtime's rule,

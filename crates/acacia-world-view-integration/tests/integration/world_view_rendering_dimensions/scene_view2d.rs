@@ -1,4 +1,4 @@
-use acacia_core::Color;
+use acacia_core::{Color, Vector2};
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_rendering_editor::viewport::ViewportRenderer;
@@ -253,7 +253,7 @@ fn a_2d_view_draws_overlay_gizmos2d_labels_in_direct_and_mixed_projects() {
             let mut gizmos = world.resource_mut::<acacia_gizmos::Gizmos2D>();
             let mut overlay = gizmos.with_depth_mode(acacia_gizmos::GizmoDepthMode::Overlay);
             overlay.label(
-                glam::Vec2::new(0.16, 0.16),
+                Vector2::new(0.16, 0.16),
                 "HI",
                 acacia_core::Color::new(1.0, 1.0, 0.0, 1.0),
                 14.0,
@@ -302,8 +302,8 @@ fn a_2d_view_of_a_mixed_project_draws_default_depth_mode_gizmos2d_lines() {
         .add_exclusive_system_to_set(acacia_ecs::Phase::PreRender, "Test2DDefaultLine", |world| {
             let mut gizmos = world.resource_mut::<acacia_gizmos::Gizmos2D>();
             gizmos.line(
-                glam::Vec2::new(0.08, 0.16),
-                glam::Vec2::new(0.24, 0.16),
+                Vector2::new(0.08, 0.16),
+                Vector2::new(0.24, 0.16),
                 Color::new(1.0, 1.0, 0.0, 1.0),
             );
         });
@@ -346,19 +346,19 @@ fn the_3d_view_of_a_mixed_project_draws_no_gizmos2d_shapes() {
                 |world| {
                     let mut gizmos = world.resource_mut::<acacia_gizmos::Gizmos2D>();
                     gizmos.marker(
-                        glam::Vec2::ZERO,
+                        Vector2::ZERO,
                         24.0,
                         acacia_gizmos::GizmoMarkerShape::Square,
                         Color::new(1.0, 1.0, 0.0, 1.0),
                     );
                     let mut overlay = gizmos.with_depth_mode(acacia_gizmos::GizmoDepthMode::Overlay);
                     overlay.marker(
-                        glam::Vec2::ZERO,
+                        Vector2::ZERO,
                         24.0,
                         acacia_gizmos::GizmoMarkerShape::Square,
                         Color::new(1.0, 1.0, 0.0, 1.0),
                     );
-                    overlay.label(glam::Vec2::ZERO, "NO", Color::new(1.0, 1.0, 0.0, 1.0), 18.0);
+                    overlay.label(Vector2::ZERO, "NO", Color::new(1.0, 1.0, 0.0, 1.0), 18.0);
                 },
             );
             renderer.app.schedule.configure_set_order(

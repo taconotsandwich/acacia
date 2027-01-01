@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Numerics;
-using Xunit;
 using Acacia.Engine.Mathematics;
+using Xunit;
 
 namespace Acacia.Engine.Tests;
 

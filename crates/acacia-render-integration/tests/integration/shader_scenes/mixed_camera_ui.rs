@@ -1,5 +1,6 @@
 use acacia_app::{App, SortLayer, SortOrder};
-use acacia_core::Color;
+use acacia_core::engine::ToScript;
+use acacia_core::{Color, Vector2, Vector2Int};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Entity, RenderLayers, WorldTransform3D};
 use acacia_gizmos::{GizmoDepthMode, Gizmos3D};
@@ -376,8 +377,8 @@ fn the_screen_overlay_draws_under_the_immediate_overlay() {
     {
         let mut gizmos = app.world.resource_mut::<Gizmos3D>();
         let mut overlay = gizmos.with_depth_mode(GizmoDepthMode::Overlay);
-        overlay.triangle(a, b, c, blue);
-        overlay.triangle(a, c, d, blue);
+        overlay.triangle(a.to_script(), b.to_script(), c.to_script(), blue);
+        overlay.triangle(a.to_script(), c.to_script(), d.to_script(), blue);
     }
     let pixels = render(&mut app, &target, &gpu);
     let got = [16, 48].map(|x| pixel(&pixels, x));
@@ -553,7 +554,7 @@ fn screen_space_camera_ui_on_pixel_perfect_camera_with_post_chain_fills_framed_a
     use acacia_shader::ShaderVariantCache;
     use acacia_shader_aot::build_shader_library;
     use acacia_shader_test_support::shader_backend;
-    use glam::{UVec2, Vec2};
+    use glam::Vec2;
     use std::sync::Arc;
 
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
@@ -636,7 +637,7 @@ fn screen_space_camera_ui_on_pixel_perfect_camera_with_post_chain_fills_framed_a
         app.world.add_component(
             cam,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(cam_pos)
+                .with_local_position(cam_pos.to_script())
                 .to_world(),
         );
 
@@ -646,7 +647,7 @@ fn screen_space_camera_ui_on_pixel_perfect_camera_with_post_chain_fills_framed_a
         let bg_atlas = super::render2d_frame::atlas(&mut app, &gpu, [0, 128, 255, 255]);
         let bg_sprite = acacia_shader_test_support::loaded(acacia_render2d::engine::sprite_from_atlas(
             bg_atlas,
-            acacia_core::Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
+            acacia_core::Rect::from_min_max(Vector2::ZERO, Vector2::splat(64.0)),
             Vec2::splat(0.5),
             1.0,
         ));

@@ -1,3 +1,5 @@
+#[cfg(feature = "rendering2d-test-support")]
+use acacia_core::Vector2;
 #[cfg(test)]
 use std::time::Duration;
 
@@ -92,7 +94,7 @@ pub fn counter_sprite(renderer: &mut ViewportRenderer) -> acacia_render2d::Sprit
         &sprite,
         acacia_render2d::engine::sprite_from_atlas(
             counter_atlas(renderer),
-            acacia_core::Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
+            acacia_core::Rect::from_min_max(Vector2::ZERO, Vector2::splat(64.0)),
             Vec2::splat(0.5),
             100.0,
         ),

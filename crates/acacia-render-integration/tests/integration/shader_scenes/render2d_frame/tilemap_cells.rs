@@ -15,7 +15,8 @@
 //! per channel, the most an sRGB decode and encode round trip moves it.
 
 use acacia_app::{App, FrameExecution, SortLayer, SortOrder, Time};
-use acacia_core::{AssetId, Rect, RectInt};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{AssetId, Rect, RectInt, Vector2Int};
 use acacia_ecs::Entity;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
@@ -163,8 +164,8 @@ fn cpu_packed_quads(
                 TilemapProjection::Orthogonal => origin + (Vec2::new(x, y) + 0.5) * cell,
                 TilemapProjection::Isometric => origin + Vec2::new(x - y, -(x + y)) * cell * 0.5,
                 _ if staggered => {
-                    let at = min + IVec2::new(gx as i32, gy as i32);
-                    tilemap.tile_to_local(at, tileset, 1.0)
+                    let at = min.to_glam() + IVec2::new(gx as i32, gy as i32);
+                    tilemap.tile_to_local(at.to_script(), tileset, 1.0).to_glam()
                 }
                 other => panic!("no reference cell centre for {other:?}"),
             };
@@ -263,7 +264,7 @@ impl Scene {
     fn edit(&mut self, edits: &[(IVec2, TileCell2D)]) {
         let mut tilemap = self.app.world.get_component_mut::<Tilemap2D>(self.tilemap).unwrap();
         for &(cell, value) in edits {
-            tilemap.set_tile(cell, value).unwrap();
+            tilemap.set_tile(cell.to_script(), value).unwrap();
         }
     }
 
@@ -273,7 +274,7 @@ impl Scene {
             .world
             .get_component_mut::<WorldTransform2D>(self.camera)
             .unwrap();
-        *wt = acacia_ecs::engine::world_transform_2d(camera, wt.rotation(), wt.scale());
+        *wt = acacia_ecs::engine::world_transform_2d(camera, wt.rotation(), wt.scale().to_glam());
         self.app.world.insert_resource(FrameTarget::imported(
             FrameTargetKind::Swapchain,
             self.output,
@@ -355,7 +356,7 @@ impl Scene {
 
 fn block_tile(block: u32) -> TileDef2D {
     let min = Vec2::new((block % 8 * BLOCK) as f32, (block / 8 * BLOCK) as f32);
-    TileDef2D::from_rect(Rect::from_min_max(min, min + QUAD))
+    TileDef2D::from_rect(Rect::from_min_max(min.to_script(), (min + QUAD).to_script()))
 }
 
 /// A 64x64 sRGB atlas of 8x8 solid blocks, block `k` at column `k % 8`, row
@@ -407,7 +408,11 @@ fn orthogonal_cells_match_the_cpu_order_across_a_chunk_edge_pan_and_edits() {
     };
     // Local cell 64, the first of the second 64-cell chunk, starts at world
     // x = (-3 + 64) * 4 = 244 and y = (-5 + 64) * 4 = 236.
-    let mut scene = Scene::new(&gpu, ORTHOGONAL, RectInt::new(IVec2::new(-3, -5), IVec2::splat(72)));
+    let mut scene = Scene::new(
+        &gpu,
+        ORTHOGONAL,
+        RectInt::new(Vector2Int::new(-3, -5), IVec2::splat(72).to_script()),
+    );
     for step in 0..6 {
         let camera = Vec2::new(226.0, 220.0) + Vec2::splat(7.0 * step as f32);
         scene.check(&format!("pan {step}"), camera, static_tiles);
@@ -434,7 +439,7 @@ fn isometric_cells_match_the_cpu_order_across_a_chunk_edge_pan_and_edits() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let mut scene = Scene::new(&gpu, ISOMETRIC, RectInt::new(IVec2::ZERO, IVec2::new(72, 70)));
+    let mut scene = Scene::new(&gpu, ISOMETRIC, RectInt::new(Vector2Int::ZERO, Vector2Int::new(72, 70)));
     // Along row 30 across local column 64, centred on each cell in turn.
     let centre = |gx: i32, gy: i32| Vec2::new(((gx - gy) * 2) as f32, -(gx + gy) as f32);
     for gx in [58, 61, 63, 64, 66, 70] {
@@ -457,10 +462,10 @@ fn isometric_order_matches_for_every_range_shape() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let mut scene = Scene::new(&gpu, ISOMETRIC, RectInt::new(IVec2::ZERO, IVec2::ONE));
+    let mut scene = Scene::new(&gpu, ISOMETRIC, RectInt::new(Vector2Int::ZERO, Vector2Int::ONE));
     // Square, wide, tall and single-line ranges, all on screen.
     for (width, height) in [(1, 7), (7, 1), (2, 3), (3, 2), (5, 5), (9, 4), (4, 9), (13, 2), (2, 13)] {
-        scene.replace(RectInt::new(IVec2::ZERO, IVec2::new(width, height)));
+        scene.replace(RectInt::new(Vector2Int::ZERO, Vector2Int::new(width, height)));
         // The middle of the cell centres, kept on whole units so no pixel
         // centre lies on a quad edge.
         let camera = Vec2::new((width - height) as f32, (2 - width - height).div_euclid(2) as f32);
@@ -505,7 +510,7 @@ fn staggered_and_hexagonal_cells_match_the_cpu_order_on_both_axes_and_indices() 
     };
     // Bounds from an odd min cell, so the first line's shift flips with the
     // stagger index, and wide enough to cross local column 64.
-    let bounds = RectInt::new(IVec2::new(-3, -5), IVec2::new(72, 70));
+    let bounds = RectInt::new(Vector2Int::new(-3, -5), Vector2Int::new(72, 70));
     for layout in staggered_layouts() {
         let mut scene = Scene::new(&gpu, layout, bounds);
         let tileset = scene.tileset.get().expect("the tileset is loaded");
@@ -515,12 +520,12 @@ fn staggered_and_hexagonal_cells_match_the_cpu_order_on_both_axes_and_indices() 
             .get_component::<Tilemap2D>(scene.tilemap)
             .unwrap()
             .clone();
-        let centre = |cell: IVec2| tilemap.tile_to_local(cell, &tileset, 1.0);
+        let centre = |cell: IVec2| tilemap.tile_to_local(cell.to_script(), &tileset, 1.0);
         // Along row 25 across local column 64, centred on each cell in turn,
         // so the range's first column takes either parity.
         for gx in [58, 61, 63, 64, 66, 70] {
             let cell = IVec2::new(bounds.min().x + gx, 25);
-            scene.check(&format!("{layout:?} at {cell}"), centre(cell), static_tiles);
+            scene.check(&format!("{layout:?} at {cell}"), centre(cell).to_glam(), static_tiles);
         }
 
         let cell = IVec2::new(bounds.min().x + 64, 25);
@@ -529,9 +534,9 @@ fn staggered_and_hexagonal_cells_match_the_cpu_order_on_both_axes_and_indices() 
             (cell - IVec2::X, TileCell2D::EMPTY),
             (cell - IVec2::Y, TileCell2D::transformed(9, false, true, true)),
             (cell + IVec2::new(2, 3), TileCell2D::new(40)),
-            (bounds.min(), TileCell2D::new(5)),
+            (bounds.min().to_glam(), TileCell2D::new(5)),
         ]);
-        scene.check(&format!("{layout:?} row edits"), centre(cell), static_tiles);
+        scene.check(&format!("{layout:?} row edits"), centre(cell).to_glam(), static_tiles);
     }
 }
 
@@ -540,7 +545,7 @@ fn animated_cells_draw_their_frame_at_each_clock_time() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let bounds = RectInt::new(IVec2::ZERO, IVec2::splat(10));
+    let bounds = RectInt::new(Vector2Int::ZERO, IVec2::splat(10).to_script());
     let mut scene = Scene::new(&gpu, ORTHOGONAL, bounds);
     let animated: Vec<(IVec2, TileCell2D)> = (0..10)
         .flat_map(|y| (0..10).map(move |x| IVec2::new(x, y)))
@@ -566,7 +571,7 @@ const TINTED_TILE: u32 = 47;
 /// linear colour: the texel times the tint in linear light.
 fn tinted_source(tint: glam::Vec4) -> glam::Vec4 {
     let [r, g, b, a] = block_colour(TINTED_TILE);
-    let texel = acacia_core::Color32::new(r, g, b, a).to_color().to_linear() * tint;
+    let texel = acacia_core::Color32::new(r, g, b, a).to_color().to_linear().to_glam() * tint;
     (texel.truncate() * texel.w).extend(texel.w)
 }
 
@@ -579,7 +584,7 @@ fn composited(sources: impl IntoIterator<Item = glam::Vec4>) -> [u8; 4] {
     let linear = sources
         .into_iter()
         .fold(clear, |below, source| source + below * (1.0 - source.w));
-    let shown = acacia_core::Color::from_linear(linear).to_color32();
+    let shown = acacia_core::Color::from_linear(linear.to_script()).to_color32();
     [shown.r, shown.g, shown.b, shown.a]
 }
 
@@ -603,18 +608,20 @@ fn check_tinted_cells(scene: &mut Scene, label: &str, camera: Vec2) {
         let bounds = tilemap.cell_bounds();
         for y in 0..bounds.size().y {
             for x in 0..bounds.size().x {
-                let cell = bounds.min() + IVec2::new(x, y);
+                let cell = bounds.min().to_glam() + IVec2::new(x, y);
                 let tint = (cell.x + 2 * cell.y).rem_euclid(4) as u8;
                 tilemap
-                    .set_tile(cell, TileCell2D::new(TINTED_TILE).with_tint(tint))
+                    .set_tile(cell.to_script(), TileCell2D::new(TINTED_TILE).with_tint(tint))
                     .unwrap();
             }
         }
     }
     let sources: Vec<glam::Vec4> = (0..4)
         .map(|index| {
-            let tint = palette.get(index).map_or(glam::Vec4::ONE, |colour| colour.to_linear());
-            tinted_source(tint * layer.to_linear())
+            let tint = palette
+                .get(index)
+                .map_or(glam::Vec4::ONE, |colour| colour.to_linear().to_glam());
+            tinted_source(tint * layer.to_linear().to_glam())
         })
         .collect();
 
@@ -670,7 +677,11 @@ fn tinted_cells_multiply_the_texel_by_their_palette_color_and_the_layer_color() 
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let mut scene = Scene::new(&gpu, ORTHOGONAL, RectInt::new(IVec2::ZERO, IVec2::splat(10)));
+    let mut scene = Scene::new(
+        &gpu,
+        ORTHOGONAL,
+        RectInt::new(Vector2Int::ZERO, IVec2::splat(10).to_script()),
+    );
     check_tinted_cells(&mut scene, "orthogonal", Vec2::splat(20.0));
 }
 
@@ -680,12 +691,16 @@ fn staggered_and_hexagonal_cells_draw_their_tint_on_both_axes_and_indices() {
         return;
     };
     for layout in staggered_layouts() {
-        let mut scene = Scene::new(&gpu, layout, RectInt::new(IVec2::ZERO, IVec2::splat(10)));
+        let mut scene = Scene::new(
+            &gpu,
+            layout,
+            RectInt::new(Vector2Int::ZERO, IVec2::splat(10).to_script()),
+        );
         let camera = {
             let tileset = scene.tileset.get().expect("the tileset is loaded");
             let tilemap = scene.app.world.get_component::<Tilemap2D>(scene.tilemap).unwrap();
-            tilemap.tile_to_local(IVec2::splat(5), &tileset, 1.0)
+            tilemap.tile_to_local(IVec2::splat(5).to_script(), &tileset, 1.0)
         };
-        check_tinted_cells(&mut scene, &format!("{layout:?}"), camera);
+        check_tinted_cells(&mut scene, &format!("{layout:?}"), camera.to_glam());
     }
 }

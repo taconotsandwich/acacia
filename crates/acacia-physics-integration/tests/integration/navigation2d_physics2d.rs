@@ -1,5 +1,6 @@
 use acacia_app::{App, SortLayer, SortOrder};
-use acacia_core::{AssetId, BodyType, Rect, RectInt};
+use acacia_core::engine::ToGlam;
+use acacia_core::{AssetId, BodyType, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
@@ -11,7 +12,7 @@ use acacia_tilemap::{
     TileCell2D, TileCollision2D, TileData2D, TileDef2D, Tilemap2D, TilemapColliderChild, TilemapPlugin2D, Tileset2D,
     generate_tilemap_2d_colliders_system,
 };
-use glam::{IVec2, UVec2, Vec2};
+use glam::{UVec2, Vec2};
 
 #[test]
 fn tilemap_generated_colliders_block_the_xy_nav_mesh_under_their_static_parent() {
@@ -23,7 +24,7 @@ fn tilemap_generated_colliders_block_the_xy_nav_mesh_under_their_static_parent()
         radius: 0.0,
         ..Default::default()
     }];
-    let mut full = TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(100.0)));
+    let mut full = TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(100.0)));
     full.collision = Some(TileCollision2D::Full);
     let mut polygon = full.clone();
     polygon.collision = Some(TileCollision2D::Shape(vec![
@@ -44,7 +45,7 @@ fn tilemap_generated_colliders_block_the_xy_nav_mesh_under_their_static_parent()
     let map = Tilemap2D::with_tiles(
         tileset,
         Handle::<TileData2D>::new(AssetId::new()),
-        RectInt::new(IVec2::ZERO, IVec2::new(2, 1)),
+        RectInt::new(Vector2Int::ZERO, Vector2Int::new(2, 1)),
         SortLayer::new(0),
         SortOrder::new(0),
         vec![TileCell2D::new(0), TileCell2D::new(1)],
@@ -53,9 +54,9 @@ fn tilemap_generated_colliders_block_the_xy_nav_mesh_under_their_static_parent()
     let entity = app.world.spawn();
     app.world.add_component(entity, map);
     let transform = Transform2D::identity()
-        .with_local_position(Vec2::new(4.0, 3.0))
+        .with_local_position(Vector2::new(4.0, 3.0))
         .with_local_rotation(std::f32::consts::FRAC_PI_2)
-        .with_local_scale(Vec2::new(2.0, 1.0));
+        .with_local_scale(Vector2::new(2.0, 1.0));
     app.world.add_component(entity, transform);
     app.world.add_component(entity, WorldTransform2D::default());
     app.world
@@ -64,10 +65,10 @@ fn tilemap_generated_colliders_block_the_xy_nav_mesh_under_their_static_parent()
     app.world.add_component(
         surface,
         NavMeshSurface2D::default().with_outline(vec![
-            Vec2::splat(-20.0),
-            Vec2::new(20.0, -20.0),
-            Vec2::splat(20.0),
-            Vec2::new(-20.0, 20.0),
+            Vector2::splat(-20.0),
+            Vector2::new(20.0, -20.0),
+            Vector2::splat(20.0),
+            Vector2::new(-20.0, 20.0),
         ]),
     );
     generate_tilemap_2d_colliders_system(&mut app.world);

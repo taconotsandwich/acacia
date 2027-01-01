@@ -3,7 +3,8 @@
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_binary::{Table, Value};
-use acacia_core::{Entity, Rect};
+use acacia_core::engine::ToScript;
+use acacia_core::{Entity, Rect, Vector2, Vector2Int};
 use acacia_ecs::Transform2D;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, GpuTextureId};
@@ -60,7 +61,7 @@ fn build_shadow_scene(
     let bg_atlas = atlas(&mut app, gpu, [GREY, GREY, GREY, 255]);
     let bg_sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
         bg_atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(SIZE as f32)),
         Vec2::splat(0.5),
         1.0,
     ));
@@ -72,13 +73,15 @@ fn build_shadow_scene(
     let caster_tf = Transform2D::identity();
     app.world.add_component(caster, caster_tf);
     app.world.add_component(caster, caster_tf.to_world());
-    app.world
-        .add_component(caster, ShadowCaster::default().with_shape(caster_shape).unwrap());
+    app.world.add_component(
+        caster,
+        ShadowCaster::default().with_shape(caster_shape.to_script()).unwrap(),
+    );
 
     let mut light_entities = Vec::with_capacity(lights.len());
     for (pos, light) in lights {
         let entity = app.world.spawn();
-        let tf = Transform2D::identity().with_local_position(*pos);
+        let tf = Transform2D::identity().with_local_position(pos.to_script());
         app.world.add_component(entity, tf);
         app.world.add_component(entity, tf.to_world());
         app.world.add_component(entity, light.clone());
@@ -439,7 +442,7 @@ fn tilemap_same_as_collision_and_flipped_custom_occluders_cast_2d_shadows() {
     use acacia_tilemap::{
         TileCell2D, TileCollision2D, TileData2D, TileDef2D, TileOccluder2D, Tilemap2D, TilemapPlugin2D,
     };
-    use glam::{IVec2, UVec2};
+    use glam::UVec2;
 
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
@@ -455,7 +458,7 @@ fn tilemap_same_as_collision_and_flipped_custom_occluders_cast_2d_shadows() {
     let (mut app, output, _) = build_shadow_scene(&gpu, Vec::new(), &[(light_pos, light.clone())]);
     app.add_plugin(TilemapPlugin2D);
     let wall_atlas = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
-    let mut wall_def = TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(4.0)));
+    let mut wall_def = TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::splat(4.0)));
     wall_def.collision = Some(TileCollision2D::Full);
     wall_def.occluder = Some(TileOccluder2D::SameAsCollision);
     let wall_tileset = loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
@@ -464,7 +467,7 @@ fn tilemap_same_as_collision_and_flipped_custom_occluders_cast_2d_shadows() {
         vec![wall_def],
     ));
     let wall_map = app.world.spawn();
-    let wall_tf = Transform2D::identity().with_local_position(Vec2::new(-2.0, -16.0));
+    let wall_tf = Transform2D::identity().with_local_position(Vector2::new(-2.0, -16.0));
     app.world.add_component(wall_map, wall_tf);
     app.world.add_component(wall_map, wall_tf.to_world());
     app.world.add_component(
@@ -472,7 +475,7 @@ fn tilemap_same_as_collision_and_flipped_custom_occluders_cast_2d_shadows() {
         Tilemap2D::with_tiles(
             wall_tileset,
             Handle::<TileData2D>::new(AssetId::new()),
-            RectInt::new(IVec2::ZERO, IVec2::new(1, 8)),
+            RectInt::new(Vector2Int::ZERO, Vector2Int::new(1, 8)),
             SortLayer::new(0),
             SortOrder::new(0),
             vec![TileCell2D::new(0); 8],
@@ -492,8 +495,8 @@ fn tilemap_same_as_collision_and_flipped_custom_occluders_cast_2d_shadows() {
     // top and bottom wall segments keep casting shadows.
     {
         let mut map = app.world.get_component_mut::<Tilemap2D>(wall_map).unwrap();
-        map.set_tile(IVec2::new(0, 3), TileCell2D::EMPTY).unwrap();
-        map.set_tile(IVec2::new(0, 4), TileCell2D::EMPTY).unwrap();
+        map.set_tile(Vector2Int::new(0, 3), TileCell2D::EMPTY).unwrap();
+        map.set_tile(Vector2Int::new(0, 4), TileCell2D::EMPTY).unwrap();
     }
     let gap_frame = step_and_read(&mut app, &gpu, output);
     assert!(
@@ -510,7 +513,7 @@ fn tilemap_same_as_collision_and_flipped_custom_occluders_cast_2d_shadows() {
     let (mut app, output, _) = build_shadow_scene(&gpu, Vec::new(), &[(light_pos, light)]);
     app.add_plugin(TilemapPlugin2D);
     let custom_atlas = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
-    let mut half_def = TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::new(4.0, 16.0)));
+    let mut half_def = TileDef2D::from_rect(Rect::from_min_max(Vector2::ZERO, Vector2::new(4.0, 16.0)));
     half_def.occluder = Some(TileOccluder2D::Polygons(vec![vec![
         Vec2::new(0.0, 0.0),
         Vec2::new(4.0, 0.0),
@@ -523,7 +526,7 @@ fn tilemap_same_as_collision_and_flipped_custom_occluders_cast_2d_shadows() {
         vec![half_def],
     ));
     let custom_map = app.world.spawn();
-    let custom_tf = Transform2D::identity().with_local_position(Vec2::new(-2.0, -8.0));
+    let custom_tf = Transform2D::identity().with_local_position(Vector2::new(-2.0, -8.0));
     app.world.add_component(custom_map, custom_tf);
     app.world.add_component(custom_map, custom_tf.to_world());
     app.world.add_component(
@@ -531,7 +534,7 @@ fn tilemap_same_as_collision_and_flipped_custom_occluders_cast_2d_shadows() {
         Tilemap2D::with_tiles(
             custom_tileset,
             Handle::<TileData2D>::new(AssetId::new()),
-            RectInt::new(IVec2::ZERO, IVec2::ONE),
+            RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
             SortLayer::new(0),
             SortOrder::new(0),
             vec![TileCell2D::new(0)],
@@ -551,7 +554,7 @@ fn tilemap_same_as_collision_and_flipped_custom_occluders_cast_2d_shadows() {
     app.world
         .get_component_mut::<Tilemap2D>(custom_map)
         .unwrap()
-        .set_tile(IVec2::ZERO, TileCell2D::transformed(0, false, true, false))
+        .set_tile(Vector2Int::ZERO, TileCell2D::transformed(0, false, true, false))
         .unwrap();
     let flipped = step_and_read(&mut app, &gpu, output);
     assert!(

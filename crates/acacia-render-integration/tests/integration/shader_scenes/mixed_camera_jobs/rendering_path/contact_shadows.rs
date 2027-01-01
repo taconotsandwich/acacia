@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::Color;
+use acacia_core::engine::ToScript;
 use acacia_material::ContactShadowConfig;
 
 #[derive(Clone, Copy, Debug)]
@@ -62,8 +63,8 @@ fn contact_pixel(gpu: &GpuDevice, scene: Scene, enabled: bool, blocker: bool, tr
     app.world.add_component(
         light,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(FACE + Vec3::new(-2.0, 0.0, 2.0))
-            .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4))
+            .with_local_position((FACE + Vec3::new(-2.0, 0.0, 2.0)).to_script())
+            .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4).to_script())
             .to_world(),
     );
     if scene.secondary {
@@ -81,7 +82,7 @@ fn contact_pixel(gpu: &GpuDevice, scene: Scene, enabled: bool, blocker: bool, tr
         app.world.add_component(
             other,
             acacia_ecs::Transform3D::identity()
-                .with_local_rotation(Quat::from_rotation_y(-3.0 * FRAC_PI_4))
+                .with_local_rotation(Quat::from_rotation_y(-3.0 * FRAC_PI_4).to_script())
                 .to_world(),
         );
     }

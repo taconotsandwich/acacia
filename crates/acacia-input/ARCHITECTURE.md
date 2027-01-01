@@ -114,7 +114,7 @@ UI is absent, and sends action, scheme, unpaired-use and rebind events.
 ## Dependencies
 
 - `acacia-input-core` for the shared vocabulary; `acacia-core` for the `RingBuffer` that keeps each action's
-  intents; `glam` for gesture vectors; `acacia-app`, `acacia-ecs`, `acacia-events` for plugins, resources and
+  intents; `glam`; `acacia-app`, `acacia-ecs`, `acacia-events` for plugins, resources and
   engine events; `acacia-binary` for settings values; `acacia-input-macros`, `toml` and `acacia-curve` (the `Curve`
   processor's response curve, motor curves) under `action-maps`; `gilrs` under `gilrs`; `hidapi` (its pure Rust
   `linux-native` and `windows-native` backends) under `hid-haptics`, on Linux and Windows only.

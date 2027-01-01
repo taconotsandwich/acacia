@@ -159,10 +159,10 @@ fn assert_swatch(app: &App, entity: acacia_core::Entity, row: &InspectorRow) {
     let color = row.swatch_color;
     assert_eq!(
         [
-            style.background_color.r,
-            style.background_color.g,
-            style.background_color.b,
-            style.background_color.a
+            style.background_color.r(),
+            style.background_color.g(),
+            style.background_color.b(),
+            style.background_color.a()
         ],
         [color.red, color.green, color.blue, color.alpha].map(|c| f32::from(c) / 255.0)
     );
@@ -290,9 +290,9 @@ fn vector_axes_and_invalid_border_follow_the_edited_row() {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let style = document.style(&app.world, document.resolve(&app.world, source.node).unwrap());
-        assert_eq!(style.border_color.top.r, 1.0);
+        assert_eq!(style.border_color.top.r(), 1.0);
         let green = f32::from(acacia_editor_theme::ERROR_TEXT.green) / 255.0;
-        assert!((style.border_color.top.g - green).abs() < 0.002);
+        assert!((style.border_color.top.g() - green).abs() < 0.002);
     }
     type_field(&mut app, entity, &source, "2");
     submit_field(&mut app, entity, source);

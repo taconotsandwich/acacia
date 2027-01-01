@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Vector2;
+use acacia_core::engine::ToScript;
 
 // --- 2D sprite/tilemap picking -----------------------------------------
 
@@ -14,9 +16,9 @@ pub fn spawn_sprite_node(
     r.app.world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(position)
+            .with_local_position(position.to_script())
             .with_local_rotation(0.0)
-            .with_local_scale(Vec2::ONE)
+            .with_local_scale(Vector2::ONE)
             .to_world(),
     );
     r.app.world.add_component(entity, renderer);

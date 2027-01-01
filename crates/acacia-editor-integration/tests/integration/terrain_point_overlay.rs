@@ -2,6 +2,7 @@
 
 use crate::editor_driver::{fixture_from, host_frame, managed_session_turn, run_until_idle};
 use acacia_app::App;
+use acacia_core::engine::ToGlam;
 use acacia_editor::{
     session::EditorSession,
     state::{EditorState, Node, NodeDimension},
@@ -242,7 +243,7 @@ impl PointEditor {
 
     fn select_point_with_modifiers(&mut self, index: usize, modifiers: ToolModifiers) {
         let at = glam::Affine2::from_scale_angle_translation([1.3, 0.7].into(), 0.3, [0.2, -0.1].into())
-            .transform_point2(self.points()[index].point.position);
+            .transform_point2(self.points()[index].point.position.to_glam());
         self.thread
             .handle()
             .with_services(move |services| {

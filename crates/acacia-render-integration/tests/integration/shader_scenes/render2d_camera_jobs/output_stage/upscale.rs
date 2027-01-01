@@ -2,10 +2,11 @@
 //! camera's virtual resolution picture, scaled up, and the bars around it are
 //! shown through the color vision filter and at the brightness alike.
 
+use acacia_core::Vector2Int;
 use acacia_render::CameraClearMode;
 use acacia_render2d::{PixelFramingMode, PixelScalingMode};
 use acacia_shader_test_support::SIZE;
-use glam::{UVec2, Vec2};
+use glam::Vec2;
 
 use super::super::{TEAL, assert_pixels_in, camera, render, spawn_camera};
 use super::{DEUTERANOPIA, WINDOW_FORMATS, pixel_at, set_brightness, shown, simulate_deuteranopia, stage_app};

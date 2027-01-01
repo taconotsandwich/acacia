@@ -4,6 +4,7 @@ pub(crate) use acacia_ui_mount::UIDocumentStore;
 pub(crate) use acacia_window::PRIMARY_WINDOW_ID;
 
 use crate::{host_frame, run_until_idle};
+use acacia_core::Vector2;
 
 pub(crate) fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
     let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
@@ -103,7 +104,7 @@ pub(crate) mod fields {
         acacia_ui_mount::engine::document_from_world(&mut app.world, entity)
             .get_element_by_id("inspector-fields")
             .unwrap()
-            .set_scroll_offset(glam::Vec2::new(0.0, offset))
+            .set_scroll_offset(Vector2::new(0.0, offset))
             .unwrap();
         for _ in 0..8 {
             app.update();

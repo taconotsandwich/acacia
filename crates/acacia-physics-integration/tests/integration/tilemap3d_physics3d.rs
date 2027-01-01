@@ -2,10 +2,11 @@
 //! tilemap entity: a painted floor holds a ball up and an erased cell lets
 //! it through.
 
+use acacia_core::engine::ToScript;
 use std::collections::HashMap;
 
 use acacia_app::App;
-use acacia_core::{AssetId, BodyType, Entity};
+use acacia_core::{AssetId, BodyType, Entity, Quaternion, Vector3, Vector3Int};
 use acacia_ecs::{Transform3D, WorldTransform3D};
 use acacia_loader::Handle;
 use acacia_physics3d::{Collider3D, ColliderShape3D, Rigidbody3D};
@@ -14,20 +15,20 @@ use acacia_tilemap3d::{
     CellOrientation, TileBox3D, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource3D, TilePart3D, Tilemap3D,
     TilemapPlugin3D, Tileset3D,
 };
-use glam::{Affine3A, IVec3, Quat, Vec3};
+use glam::{Affine3A, Vec3};
 
 const RADIUS: f32 = 0.25;
 
 fn at(position: Vec3) -> (Transform3D, WorldTransform3D) {
     (
         Transform3D::identity()
-            .with_local_position(position)
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE),
+            .with_local_position(position.to_script())
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE),
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(position.to_script())
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     )
 }
@@ -93,7 +94,7 @@ fn a_ball_rests_on_a_painted_floor_and_falls_through_an_erased_cell() {
     for x in -1..=1 {
         for z in -1..=1 {
             tilemap
-                .set_tile(IVec3::new(x, 0, z), TileCell3D::new(0, CellOrientation::IDENTITY))
+                .set_tile(Vector3Int::new(x, 0, z), TileCell3D::new(0, CellOrientation::IDENTITY))
                 .unwrap();
         }
     }
@@ -124,7 +125,7 @@ fn a_ball_rests_on_a_painted_floor_and_falls_through_an_erased_cell() {
     app.world
         .get_component_mut::<Tilemap3D>(floor)
         .unwrap()
-        .set_tile(IVec3::ZERO, TileCell3D::EMPTY)
+        .set_tile(Vector3Int::ZERO, TileCell3D::EMPTY)
         .unwrap();
     for _ in 0..120 {
         app.update();

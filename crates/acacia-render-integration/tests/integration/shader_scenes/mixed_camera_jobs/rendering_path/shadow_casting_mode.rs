@@ -3,11 +3,12 @@
 //! sun/spot/point lights, ShadowsOnly visibility/depth/motion/off-screen
 //! casting, runtime mode changes, and forward/deferred receiver tests.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 use std::sync::{Arc, Mutex};
 
 use acacia_app::App;
-use acacia_core::{AssetId, Color, Entity, ShadowCastingMode, SkinInfluence, SkinInfluences};
+use acacia_core::{AssetId, Color, Entity, Matrix4x4, ShadowCastingMode, SkinInfluence, SkinInfluences, Vector3};
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuTextureId;
 use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo};
@@ -43,7 +44,7 @@ pub(super) fn receiver_entity(app: &App) -> Entity {
     let mut found = None;
     app.world
         .query_each::<(Entity, &WorldTransform3D, &MeshRenderer), acacia_ecs::Active, ()>(|(entity, transform, _)| {
-            if (transform.position() - Vec3::new(-16.0, 0.0, 10.0)).length() < 0.01 {
+            if (transform.position().to_glam() - Vec3::new(-16.0, 0.0, 10.0)).length() < 0.01 {
                 found = Some(entity);
             }
         });
@@ -73,9 +74,9 @@ pub(super) fn spawn_plane_caster(
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
-            .with_local_rotation(rotation)
-            .with_local_scale(Vec3::splat(size))
+            .with_local_position(position.to_script())
+            .with_local_rotation(rotation.to_script())
+            .with_local_scale(Vector3::splat(size))
             .to_world(),
     );
     entity
@@ -106,7 +107,7 @@ fn attach_identity_skin(app: &mut App, entity: Entity) {
         .vertex_count();
     let mut skin = SkinnedMeshRenderer::default();
     skin.set_skinning(
-        vec![Mat4::IDENTITY],
+        vec![Matrix4x4::IDENTITY],
         SkinInfluences::new(vec![1; count], vec![SkinInfluence { joint: 0, weight: 1.0 }; count]).unwrap(),
     );
     app.world.add_component(entity, skin);
@@ -178,9 +179,9 @@ fn single_sided_plane_shadow_culling_follows_on_shadows_only_and_two_sided_by_pi
 
         // Flip the plane so its BACK faces the light: On, ShadowsOnly, and TwoSided all cast.
         *app.world.get_component_mut::<WorldTransform3D>(caster).unwrap() = acacia_ecs::Transform3D::identity()
-            .with_local_position(FACE + Vec3::new(-20.0, 0.0, 20.0))
-            .with_local_rotation(back_facing_light)
-            .with_local_scale(Vec3::splat(16.0))
+            .with_local_position((FACE + Vec3::new(-20.0, 0.0, 20.0)).to_script())
+            .with_local_rotation(back_facing_light.to_script())
+            .with_local_scale(Vector3::splat(16.0))
             .to_world();
         for mode in [
             ShadowCastingMode::On,
@@ -246,9 +247,9 @@ fn two_sided_lit_closed_mesh_and_plane_do_not_self_shadow_at_default_bias() {
                     );
                     *app.world.get_component_mut::<WorldTransform3D>(receiver).unwrap() =
                         acacia_ecs::Transform3D::identity()
-                            .with_local_position(FACE)
-                            .with_local_rotation(Quat::from_rotation_x(FRAC_PI_2))
-                            .with_local_scale(Vec3::splat(32.0))
+                            .with_local_position(FACE.to_script())
+                            .with_local_rotation(Quat::from_rotation_x(FRAC_PI_2).to_script())
+                            .with_local_scale(Vector3::splat(32.0))
                             .to_world();
                 }
 
@@ -265,7 +266,7 @@ fn two_sided_lit_closed_mesh_and_plane_do_not_self_shadow_at_default_bias() {
                         app.world.add_component(
                             light,
                             acacia_ecs::Transform3D::identity()
-                                .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4))
+                                .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4).to_script())
                                 .to_world(),
                         );
                     }
@@ -282,8 +283,8 @@ fn two_sided_lit_closed_mesh_and_plane_do_not_self_shadow_at_default_bias() {
                         app.world.add_component(
                             light,
                             acacia_ecs::Transform3D::identity()
-                                .with_local_position(FACE + Vec3::new(-8.0, 0.0, 8.0))
-                                .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4))
+                                .with_local_position((FACE + Vec3::new(-8.0, 0.0, 8.0)).to_script())
+                                .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4).to_script())
                                 .to_world(),
                         );
                     }
@@ -300,7 +301,7 @@ fn two_sided_lit_closed_mesh_and_plane_do_not_self_shadow_at_default_bias() {
                         app.world.add_component(
                             light,
                             acacia_ecs::Transform3D::identity()
-                                .with_local_position(FACE + Vec3::new(-8.0, 0.0, 8.0))
+                                .with_local_position((FACE + Vec3::new(-8.0, 0.0, 8.0)).to_script())
                                 .to_world(),
                         );
                     }
@@ -488,8 +489,8 @@ fn shadows_only_casts_offscreen_and_onscreen_without_drawing_depth_or_motion() {
                     app.world.add_component(
                         caster,
                         acacia_ecs::Transform3D::identity()
-                            .with_local_position(offscreen_pos)
-                            .with_local_scale(Vec3::splat(8.0))
+                            .with_local_position(offscreen_pos.to_script())
+                            .with_local_scale(Vector3::splat(8.0))
                             .to_world(),
                     );
                     if matches!(kind, CasterRendererKind::Skinned) {
@@ -506,8 +507,9 @@ fn shadows_only_casts_offscreen_and_onscreen_without_drawing_depth_or_motion() {
                         Vec3::splat(8.0),
                         Quat::IDENTITY,
                         offscreen_pos,
-                    )])
-                    .unwrap();
+                    )
+                    .to_script()])
+                        .unwrap();
                     app.world.add_component(caster, inst);
                     app.world.add_component(caster, WorldTransform3D::default());
                 }
@@ -553,7 +555,7 @@ fn shadows_only_casts_offscreen_and_onscreen_without_drawing_depth_or_motion() {
             app.world.add_component(
                 direct_sun,
                 acacia_ecs::Transform3D::identity()
-                    .with_local_rotation(Quat::from_rotation_y(PI))
+                    .with_local_rotation(Quat::from_rotation_y(PI).to_script())
                     .to_world(),
             );
             let lit = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
@@ -582,8 +584,8 @@ fn shadows_only_casts_offscreen_and_onscreen_without_drawing_depth_or_motion() {
                     app.world.add_component(
                         caster,
                         acacia_ecs::Transform3D::identity()
-                            .with_local_position(pos_a)
-                            .with_local_scale(Vec3::splat(4.0))
+                            .with_local_position(pos_a.to_script())
+                            .with_local_scale(Vector3::splat(4.0))
                             .to_world(),
                     );
                     if matches!(kind, CasterRendererKind::Skinned) {
@@ -600,8 +602,9 @@ fn shadows_only_casts_offscreen_and_onscreen_without_drawing_depth_or_motion() {
                         Vec3::splat(4.0),
                         Quat::IDENTITY,
                         pos_a,
-                    )])
-                    .unwrap();
+                    )
+                    .to_script()])
+                        .unwrap();
                     app.world.add_component(caster, inst);
                     app.world.add_component(caster, WorldTransform3D::default());
                 }
@@ -611,19 +614,17 @@ fn shadows_only_casts_offscreen_and_onscreen_without_drawing_depth_or_motion() {
                 CasterRendererKind::Rigid | CasterRendererKind::Skinned => {
                     *app.world.get_component_mut::<WorldTransform3D>(caster).unwrap() =
                         acacia_ecs::Transform3D::identity()
-                            .with_local_position(pos)
-                            .with_local_scale(Vec3::splat(4.0))
+                            .with_local_position(pos.to_script())
+                            .with_local_scale(Vector3::splat(4.0))
                             .to_world();
                 }
                 CasterRendererKind::Instanced => {
                     app.world
                         .get_component_mut::<InstancedMeshRenderer>(caster)
                         .unwrap()
-                        .set_transforms(&[Mat4::from_scale_rotation_translation(
-                            Vec3::splat(4.0),
-                            Quat::IDENTITY,
-                            pos,
-                        )])
+                        .set_transforms(&[
+                            Mat4::from_scale_rotation_translation(Vec3::splat(4.0), Quat::IDENTITY, pos).to_script(),
+                        ])
                         .unwrap();
                 }
             };
@@ -727,8 +728,9 @@ fn instanced_mesh_runtime_shadow_mode_transitions_update_shadows_in_both_directi
         Vec3::splat(16.0),
         front_rot,
         FACE + Vec3::new(-20.0, 0.0, 20.0),
-    )])
-    .unwrap();
+    )
+    .to_script()])
+        .unwrap();
     let caster = app.world.spawn();
     app.world.add_component(caster, inst);
     app.world.add_component(caster, WorldTransform3D::default());
@@ -806,9 +808,9 @@ fn double_sided_material_casts_from_both_sides_without_self_shadowing_closed_mes
         app.world.add_component(
             caster,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(FACE + Vec3::new(-20.0, 0.0, 20.0))
-                .with_local_rotation(front_facing_light)
-                .with_local_scale(Vec3::splat(16.0))
+                .with_local_position((FACE + Vec3::new(-20.0, 0.0, 20.0)).to_script())
+                .with_local_rotation(front_facing_light.to_script())
+                .with_local_scale(Vector3::splat(16.0))
                 .to_world(),
         );
         let single_sided = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
@@ -846,7 +848,7 @@ fn double_sided_material_casts_from_both_sides_without_self_shadowing_closed_mes
                     app.world.add_component(
                         light,
                         acacia_ecs::Transform3D::identity()
-                            .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4))
+                            .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4).to_script())
                             .to_world(),
                     );
                 }
@@ -863,8 +865,8 @@ fn double_sided_material_casts_from_both_sides_without_self_shadowing_closed_mes
                     app.world.add_component(
                         light,
                         acacia_ecs::Transform3D::identity()
-                            .with_local_position(FACE + Vec3::new(-8.0, 0.0, 8.0))
-                            .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4))
+                            .with_local_position((FACE + Vec3::new(-8.0, 0.0, 8.0)).to_script())
+                            .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4).to_script())
                             .to_world(),
                     );
                 }
@@ -881,7 +883,7 @@ fn double_sided_material_casts_from_both_sides_without_self_shadowing_closed_mes
                     app.world.add_component(
                         light,
                         acacia_ecs::Transform3D::identity()
-                            .with_local_position(FACE + Vec3::new(-8.0, 0.0, 8.0))
+                            .with_local_position((FACE + Vec3::new(-8.0, 0.0, 8.0)).to_script())
                             .to_world(),
                     );
                 }

@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::engine::ToScript;
+use acacia_core::{Vector2, Vector3};
 use acacia_ecs::{Phase, Transform3D};
 use acacia_light3d::DirectionalLight3D;
 use acacia_water::{WaterKind, WaterPlugin, WaterSurface};
@@ -57,8 +59,8 @@ fn box_at(app: &mut App, position: Vec3, size: Vec3, color: [f32; 4]) -> Entity 
         Vec2::ZERO,
     );
     *app.world.get_component_mut::<WorldTransform3D>(entity).unwrap() = acacia_ecs::Transform3D::identity()
-        .with_local_position(position)
-        .with_local_scale(size)
+        .with_local_position(position.to_script())
+        .with_local_scale(size.to_script())
         .to_world();
     entity
 }
@@ -71,7 +73,7 @@ fn set_wave_clock(world: &mut World) {
     let time = world.resource::<WaveClock>().0;
     let mut surfaces = Vec::new();
     world.query_each::<(Entity, &WaterSurface, &WorldTransform3D), acacia_ecs::Active, ()>(
-        |(entity, surface, pose)| surfaces.push((entity, surface.clone(), pose.position())),
+        |(entity, surface, pose)| surfaces.push((entity, surface.clone(), pose.position().to_glam())),
     );
     acacia_water::engine::water_place(
         &mut world.resource_mut::<acacia_water::Water>(),
@@ -112,8 +114,8 @@ impl Scene {
             .render_scale = scale;
         look_orthographically(&mut app, camera);
         *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(0.0, 40.0, 0.0))
-            .with_local_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2))
+            .with_local_position(Vector3::new(0.0, 40.0, 0.0))
+            .with_local_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2).to_script())
             .to_world();
         let other = app.world.spawn();
         let mut other_camera = app.world.get_component::<Camera3D>(camera).unwrap().clone();
@@ -138,7 +140,7 @@ impl Scene {
         app.world.add_component(
             sun,
             acacia_ecs::Transform3D::identity()
-                .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, Vec3::new(0.0, -0.8, 0.6)))
+                .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, Vec3::new(0.0, -0.8, 0.6)).to_script())
                 .to_world(),
         );
         let water = app.world.spawn();
@@ -147,7 +149,7 @@ impl Scene {
             WaterSurface::default()
                 .with_kind(WaterKind::Lake)
                 .with_wind_speed(0.0)
-                .with_footprint(Vec2::splat(32.0)),
+                .with_footprint(Vector2::splat(32.0)),
         );
         app.world.add_component(water, Transform3D::default());
         app.world.add_component(water, WorldTransform3D::default());
@@ -201,9 +203,9 @@ fn water_writes_motion_for_its_surface_and_each_view_history() {
         app.world
             .query_each_mut::<(&Camera3D, &mut WorldTransform3D), acacia_ecs::Active, ()>(|(_, mut pose)| {
                 *pose = acacia_ecs::engine::world_transform_3d(
-                    pose.position(),
+                    pose.position().to_glam(),
                     Quat::from_rotation_y(std::f32::consts::PI) * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
-                    pose.scale(),
+                    pose.scale().to_glam(),
                 );
             });
         let depth_witness = spawn_cube(
@@ -214,8 +216,8 @@ fn water_writes_motion_for_its_surface_and_each_view_history() {
             Vec2::ZERO,
         );
         *app.world.get_component_mut::<WorldTransform3D>(depth_witness).unwrap() = acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(0.0, -2.0, 0.0))
-            .with_local_scale(Vec3::new(8.0, 0.5, 8.0))
+            .with_local_position(Vector3::new(0.0, -2.0, 0.0))
+            .with_local_scale(Vector3::new(8.0, 0.5, 8.0))
             .to_world();
         let centre = ((32 * SIZE + 32) * 4) as usize;
         app.world.set_active(water, false);
@@ -238,14 +240,26 @@ fn water_writes_motion_for_its_surface_and_each_view_history() {
         motion_at(&first, scale, Vec2::splat(32.0), Some(Vec2::ZERO));
         motion_at(&first, scale, Vec2::new(4.0, 4.0), None);
         let mut transform = app.world.get_component_mut::<Transform3D>(water).unwrap();
-        let position = transform.local_position().with_x(4.0);
-        transform.set_local_position(position);
+        let position = transform.local_position().to_glam().with_x(4.0);
+        transform.set_local_position(position.to_script());
         let mut wt = app.world.get_component_mut::<WorldTransform3D>(hidden).unwrap();
-        *wt = acacia_ecs::engine::world_transform_3d(wt.position() - Vec3::X * 2.0, wt.rotation(), wt.scale());
+        *wt = acacia_ecs::engine::world_transform_3d(
+            wt.position().to_glam() - Vec3::X * 2.0,
+            wt.rotation().to_glam(),
+            wt.scale().to_glam(),
+        );
         let mut wt = app.world.get_component_mut::<WorldTransform3D>(outside).unwrap();
-        *wt = acacia_ecs::engine::world_transform_3d(wt.position() + Vec3::X * 2.0, wt.rotation(), wt.scale());
+        *wt = acacia_ecs::engine::world_transform_3d(
+            wt.position().to_glam() + Vec3::X * 2.0,
+            wt.rotation().to_glam(),
+            wt.scale().to_glam(),
+        );
         let mut wt = app.world.get_component_mut::<WorldTransform3D>(other).unwrap();
-        *wt = acacia_ecs::engine::world_transform_3d(wt.position() + Vec3::X * 4.0, wt.rotation(), wt.scale());
+        *wt = acacia_ecs::engine::world_transform_3d(
+            wt.position().to_glam() + Vec3::X * 4.0,
+            wt.rotation().to_glam(),
+            wt.scale().to_glam(),
+        );
         let (_, moved) = render_probed(&mut app, &target, &gpu);
         let second = other_motion(&app, &gpu, other_probe);
         motion_at(&moved, scale, Vec2::splat(32.0), Some(Vec2::new(4.0, 0.0)));
@@ -255,27 +269,27 @@ fn water_writes_motion_for_its_surface_and_each_view_history() {
         motion_at(&stopped, scale, Vec2::splat(32.0), Some(Vec2::ZERO));
 
         let mut destination = *app.world.get_component::<Transform3D>(water).unwrap();
-        destination.set_local_position(destination.local_position() + Vec3::X * 6.0);
+        destination.set_local_position((destination.local_position().to_glam() + Vec3::X * 6.0).to_script());
         app.world.teleport_transform_3d(water, destination).unwrap();
         let (_, jumped) = render_probed(&mut app, &target, &gpu);
         motion_at(&jumped, scale, Vec2::splat(32.0), Some(Vec2::ZERO));
-        destination.set_local_position(destination.local_position() - Vec3::X * 6.0);
+        destination.set_local_position((destination.local_position().to_glam() - Vec3::X * 6.0).to_script());
         app.world.teleport_transform_3d(water, destination).unwrap();
         let mut transform = app.world.get_component_mut::<Transform3D>(water).unwrap();
-        let position = transform.local_position() + Vec3::X;
-        transform.set_local_position(position);
+        let position = transform.local_position().to_glam() + Vec3::X;
+        transform.set_local_position(position.to_script());
         let (_, after_jump) = render_probed(&mut app, &target, &gpu);
         motion_at(&after_jump, scale, Vec2::splat(32.0), Some(Vec2::new(1.0, 0.0)));
 
         app.world.set_active(other, false);
         let mut transform = app.world.get_component_mut::<Transform3D>(water).unwrap();
-        let position = transform.local_position() + Vec3::X;
-        transform.set_local_position(position);
+        let position = transform.local_position().to_glam() + Vec3::X;
+        transform.set_local_position(position.to_script());
         render_probed(&mut app, &target, &gpu);
         app.world.set_active(other, true);
         let mut transform = app.world.get_component_mut::<Transform3D>(water).unwrap();
-        let position = transform.local_position() + Vec3::X * 2.0;
-        transform.set_local_position(position);
+        let position = transform.local_position().to_glam() + Vec3::X * 2.0;
+        transform.set_local_position(position.to_script());
         let (_, continuous) = render_probed(&mut app, &target, &gpu);
         let returned = other_motion(&app, &gpu, other_probe);
         motion_at(&continuous, scale, Vec2::splat(32.0), Some(Vec2::new(2.0, 0.0)));

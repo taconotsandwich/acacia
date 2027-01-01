@@ -1,5 +1,6 @@
 use acacia_app::{App, FrameExecution};
-use acacia_core::Color;
+use acacia_core::engine::ToScript;
+use acacia_core::{Color, Vector2, Vector3};
 use acacia_gizmos::{GizmoDepthMode, Gizmos3D};
 use acacia_gpu::GpuDevice;
 use acacia_gpu::test_helpers::try_init_gpu;
@@ -26,12 +27,12 @@ fn queue_primitives(app: &mut App) {
     let yellow = Color::new(1.0, 1.0, 0.0, 1.0);
     {
         let mut depth = gizmos.with_depth_mode(GizmoDepthMode::DepthTested);
-        depth.line(a, b, yellow);
-        depth.triangle(a, b, c, yellow);
+        depth.line(a.to_script(), b.to_script(), yellow);
+        depth.triangle(a.to_script(), b.to_script(), c.to_script(), yellow);
     }
     let mut overlay = gizmos.with_depth_mode(GizmoDepthMode::Overlay);
-    overlay.line(b, c, yellow);
-    overlay.triangle(a, b, c, yellow);
+    overlay.line(b.to_script(), c.to_script(), yellow);
+    overlay.triangle(a.to_script(), b.to_script(), c.to_script(), yellow);
 }
 
 /// The writes of the still frames of a mixed app that queues the same
@@ -220,13 +221,12 @@ fn runtime_gizmo_labels_render_in_2d_and_3d_overlay_passes_on_unorm_and_srgb_tar
     use acacia_gizmos::Gizmos2D;
     use acacia_render::{RenderViewSpace, TextRenderer};
     use acacia_rhi::TextureFormat;
-    use glam::Vec2;
 
     for format in [TextureFormat::Rgba8Unorm, TextureFormat::Rgba8UnormSrgb] {
         let Some(pixels_2d) = render_gizmo_label_overlay(RenderViewSpace::World2D, format, u32::MAX, |world| {
             world
                 .resource_mut::<Gizmos2D>()
-                .label(Vec2::ZERO, "HI", Color::new(1.0, 0.0, 0.0, 1.0), 24.0);
+                .label(Vector2::ZERO, "HI", Color::new(1.0, 0.0, 0.0, 1.0), 24.0);
         }) else {
             return;
         };
@@ -244,7 +244,7 @@ fn runtime_gizmo_labels_render_in_2d_and_3d_overlay_passes_on_unorm_and_srgb_tar
         let pixels_3d = render_gizmo_label_overlay(RenderViewSpace::World3D, format, u32::MAX, |world| {
             world
                 .resource_mut::<Gizmos3D>()
-                .label(Vec3::ZERO, "HI", Color::new(0.0, 1.0, 0.0, 1.0), 24.0);
+                .label(Vector3::ZERO, "HI", Color::new(0.0, 1.0, 0.0, 1.0), 24.0);
         })
         .unwrap();
         let green_3d: Vec<_> = pixels_3d.as_chunks::<4>().0.iter().filter(|px| px[1] > 0).collect();
@@ -267,7 +267,7 @@ fn runtime_gizmo_labels_render_in_2d_and_3d_overlay_passes_on_unorm_and_srgb_tar
         |world| {
             let mut gizmos = world.resource_mut::<Gizmos3D>();
             let mut scoped = gizmos.with_layer_mask(RenderLayerMask::new(0b0001));
-            scoped.label(Vec3::ZERO, "HI", Color::new(1.0, 0.0, 0.0, 1.0), 24.0);
+            scoped.label(Vector3::ZERO, "HI", Color::new(1.0, 0.0, 0.0, 1.0), 24.0);
         },
     )
     .unwrap();
@@ -290,7 +290,7 @@ fn runtime_gizmo_labels_render_in_2d_and_3d_overlay_passes_on_unorm_and_srgb_tar
             world.add_component(
                 entity,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(0.0, 0.5))
+                    .with_local_position(Vector2::new(0.0, 0.5))
                     .to_world(),
             );
             world.add_component(
@@ -303,7 +303,7 @@ fn runtime_gizmo_labels_render_in_2d_and_3d_overlay_passes_on_unorm_and_srgb_tar
             );
             world
                 .resource_mut::<Gizmos2D>()
-                .label(Vec2::new(0.0, -0.5), "HI", Color::new(0.0, 1.0, 0.0, 1.0), 24.0);
+                .label(Vector2::new(0.0, -0.5), "HI", Color::new(0.0, 1.0, 0.0, 1.0), 24.0);
         },
     )
     .unwrap();

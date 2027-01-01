@@ -1,4 +1,6 @@
 use acacia_app::{App, FrameExecution};
+use acacia_core::Vector2;
+use acacia_core::engine::ToGlam;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::GpuDevice;
 use acacia_gpu::test_helpers::try_init_gpu;
@@ -45,7 +47,7 @@ fn spawn_light(app: &mut App, x: f32) -> acacia_ecs::Entity {
     app.world.add_component(
         light,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::new(x, 0.0))
+            .with_local_position(Vector2::new(x, 0.0))
             .to_world(),
     );
     light
@@ -59,10 +61,10 @@ fn spawn_wall(app: &mut App) {
         wall,
         ShadowCaster::default()
             .with_shape(vec![
-                Vec2::new(-1.0, -8.0),
-                Vec2::new(1.0, -8.0),
-                Vec2::new(1.0, 8.0),
-                Vec2::new(-1.0, 8.0),
+                Vector2::new(-1.0, -8.0),
+                Vector2::new(1.0, -8.0),
+                Vector2::new(1.0, 8.0),
+                Vector2::new(-1.0, 8.0),
             ])
             .unwrap(),
     );
@@ -121,7 +123,7 @@ fn a_moving_light_lights_and_shadows_where_each_frame_puts_it() {
     for frame in 0..FRAMES {
         let (x, lit, shadowed) = if frame % 2 == 0 { (-8.0, 24, 40) } else { (8.0, 40, 24) };
         let mut wt = app.world.get_component_mut::<WorldTransform2D>(light).unwrap();
-        *wt = acacia_ecs::engine::world_transform_2d(Vec2::new(x, 0.0), wt.rotation(), wt.scale());
+        *wt = acacia_ecs::engine::world_transform_2d(Vec2::new(x, 0.0), wt.rotation(), wt.scale().to_glam());
         let pixels = render(&mut app, &target, &gpu);
         let (on, off) = (pixel(&pixels, lit), pixel(&pixels, shadowed));
         assert!(

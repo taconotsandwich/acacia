@@ -46,10 +46,7 @@ internal static partial class EditorPluginBootstrap
         Ray ray;
         try
         {
-            ray = new Ray(
-                new Vector3(values[2], values[3], values[4]),
-                new Vector3(values[5], values[6], values[7])
-            );
+            ray = new Ray(new Vector3(values[2], values[3], values[4]), new Vector3(values[5], values[6], values[7]));
         }
         catch (ArgumentOutOfRangeException error)
         {

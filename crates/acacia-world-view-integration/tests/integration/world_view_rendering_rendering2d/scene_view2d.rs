@@ -1,3 +1,4 @@
+use acacia_core::Vector2;
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_test_support::world_view::node_2d;
@@ -157,9 +158,9 @@ fn a_no_post_scene_view_draws_world_debug_overlays() {
             let mut gizmos = world.resource_mut::<acacia_gizmos::Gizmos2D>();
             let mut overlay = gizmos.with_depth_mode(acacia_gizmos::GizmoDepthMode::Overlay);
             overlay.triangle(
-                glam::Vec2::new(-0.2, -0.2),
-                glam::Vec2::new(-0.1, -0.2),
-                glam::Vec2::new(-0.15, -0.1),
+                Vector2::new(-0.2, -0.2),
+                Vector2::new(-0.1, -0.2),
+                Vector2::new(-0.15, -0.1),
                 acacia_core::Color::new(1.0, 1.0, 0.0, 1.0),
             );
         });
@@ -258,7 +259,7 @@ fn a_2d_view_draws_runtime_gizmo_labels_over_sprites() {
         .add_exclusive_system_to_set(acacia_ecs::Phase::PreRender, "Test2DLabelOverlay", |world| {
             let mut gizmos = world.resource_mut::<acacia_gizmos::Gizmos2D>();
             gizmos.label(
-                glam::Vec2::new(0.16, 0.16),
+                Vector2::new(0.16, 0.16),
                 "HI",
                 acacia_core::Color::new(1.0, 1.0, 0.0, 1.0),
                 14.0,

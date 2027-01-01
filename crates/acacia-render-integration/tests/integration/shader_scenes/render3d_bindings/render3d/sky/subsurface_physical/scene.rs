@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acacia_app::App;
-use acacia_core::{AssetId, MaterialPipelineKind};
+use acacia_core::{AssetId, MaterialPipelineKind, Vector3, Vector4};
 use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::AtmosphereLight;
@@ -39,8 +39,8 @@ fn spawn(app: &mut App, material: PbrMaterial, x: f32, z: f32, width: f32) {
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(x, 0.0, z))
-            .with_local_scale(Vec3::new(width, 4.0, 2.0))
+            .with_local_position(Vector3::new(x, 0.0, z))
+            .with_local_scale(Vector3::new(width, 4.0, 2.0))
             .to_world(),
     );
 }
@@ -89,7 +89,7 @@ fn setup(app: &mut App, distance: f32, kind: Kind) {
         .collect();
     let normal = texture(64, 1, step);
     let base = PbrMaterial::default()
-        .with_base_color(acacia_core::Color::from_linear(glam::Vec4::new(0.5, 0.5, 0.5, 1.0)))
+        .with_base_color(acacia_core::Color::from_linear(Vector4::new(0.5, 0.5, 0.5, 1.0)))
         .with_metallic(0.0)
         .with_roughness(1.0)
         .with_subsurface(acacia_material::Subsurface {
@@ -117,7 +117,7 @@ fn setup(app: &mut App, distance: f32, kind: Kind) {
             let mut left = base;
             left.set_normal_texture(Some(texture(1, 1, vec![128, 128, 255, 255])));
             let right = PbrMaterial::default()
-                .with_base_color(acacia_core::Color::from_linear(glam::Vec4::new(0.5, 0.5, 0.5, 1.0)))
+                .with_base_color(acacia_core::Color::from_linear(Vector4::new(0.5, 0.5, 0.5, 1.0)))
                 .with_metallic(0.0)
                 .with_roughness(1.0)
                 .with_subsurface(acacia_material::Subsurface {

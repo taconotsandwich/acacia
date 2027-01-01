@@ -4,12 +4,10 @@
 
 use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
 
-use acacia_core::Rect;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use acacia_core::PackCompression;
-use acacia_core::{Asset, AssetId};
+use acacia_core::{Asset, AssetId, PackCompression, Rect, Vector2};
 use acacia_editor_play::FrameDescriptor;
 use acacia_editor_play::frame_ring::{FrameRing, FrameStorage};
 use acacia_editor_play::{PlayModeBackend, PlaySessionStart, PresentTarget};
@@ -265,7 +263,7 @@ fn fixture_assets() -> Vec<ImportedAsset> {
     // the camera's default 100 pixels per unit.
     let sprite = StoredSprite {
         atlas: id(ATLAS_ID),
-        rect: Rect::from_min_max(glam::Vec2::ZERO, glam::Vec2::splat(2.0)),
+        rect: Rect::from_min_max(Vector2::ZERO, Vector2::splat(2.0)),
         trim_rect: None,
         pivot: [0.5, 0.5],
         pixels_per_unit: 10.0,

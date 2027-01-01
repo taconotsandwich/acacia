@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Vector3;
+use acacia_core::engine::ToGlam;
 use acacia_light3d::PointLight3D;
 use acacia_material::PbrMaterial;
 
@@ -18,7 +20,11 @@ fn point_lit_box(gpu: &GpuDevice, path: i64, samples: u32, camera_y: f32, (x, ro
         cam.set_exposure(exposure);
     }
     let mut wt = app.world.get_component_mut::<WorldTransform3D>(camera).unwrap();
-    *wt = acacia_ecs::engine::world_transform_3d(wt.position().with_y(camera_y), wt.rotation(), wt.scale());
+    *wt = acacia_ecs::engine::world_transform_3d(
+        wt.position().to_glam().with_y(camera_y),
+        wt.rotation().to_glam(),
+        wt.scale().to_glam(),
+    );
     acacia_render::config::apply_authored_pipeline(
         &mut app.world,
         &acacia_render::config::AcaciaRendererConfig {
@@ -37,7 +43,7 @@ fn point_lit_box(gpu: &GpuDevice, path: i64, samples: u32, camera_y: f32, (x, ro
     app.world.add_component(
         light,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(-16.0, 0.0, 14.5))
+            .with_local_position(Vector3::new(-16.0, 0.0, 14.5))
             .to_world(),
     );
     let pixels = render(&mut app, &target, gpu);

@@ -3,6 +3,7 @@
 //! raised by the bend of the view into the water, and a floor just under it
 //! all but as it shows dry.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_water::WaterSurface;
 use glam::Vec3;
@@ -105,7 +106,11 @@ impl Scene {
 
     fn move_by(&mut self, entity: Entity, offset: Vec3) {
         let mut wt = self.app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
-        *wt = acacia_ecs::engine::world_transform_3d(wt.position() + offset, wt.rotation(), wt.scale());
+        *wt = acacia_ecs::engine::world_transform_3d(
+            wt.position().to_glam() + offset,
+            wt.rotation().to_glam(),
+            wt.scale().to_glam(),
+        );
     }
 
     fn set_rest_height(&mut self, height: f32) {
@@ -114,18 +119,22 @@ impl Scene {
             .world
             .get_component_mut::<WorldTransform3D>(self.water)
             .unwrap();
-        *wt = acacia_ecs::engine::world_transform_3d(wt.position().with_y(height), wt.rotation(), wt.scale());
+        *wt = acacia_ecs::engine::world_transform_3d(
+            wt.position().to_glam().with_y(height),
+            wt.rotation().to_glam(),
+            wt.scale().to_glam(),
+        );
     }
 
     pub(super) fn set_optics(&mut self, absorption: Vec3, scattering: Vec3) {
         let mut water = self.app.world.get_component_mut::<WaterSurface>(self.water).unwrap();
-        water.set_absorption(absorption);
-        water.set_scattering(scattering);
+        water.set_absorption(absorption.to_script());
+        water.set_scattering(scattering.to_script());
     }
 
     pub(super) fn set_optics_default(&mut self) {
         let default = WaterSurface::default();
-        self.set_optics(default.absorption(), default.scattering());
+        self.set_optics(default.absorption().to_glam(), default.scattering().to_glam());
     }
 }
 

@@ -3,17 +3,18 @@
 //! across all five 3D light kinds, while `Realtime` and `Mixed` draw and cast
 //! shadows identically even alongside `Baked` lights.
 
+use acacia_core::engine::ToScript;
+use acacia_core::{Entity, Vector2};
 use std::f32::consts::FRAC_PI_4;
 
 use acacia_app::App;
-use acacia_core::Entity;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{
     DirectionalLight3D, DiscLight, LightBakeMode, LightShadowSlots, PointLight3D, RectLight, ShadowConfig,
     ShadowFilter, ShadowState, SpotLight3D,
 };
 use acacia_material::LightBuffer3D;
-use glam::{Quat, Vec2, Vec3};
+use glam::{Quat, Vec3};
 
 use super::super::{Extra, NO_EXTRA, SIZE, pixel, render, world_space_app};
 use super::{FACE, FORWARD, face_view, shadow_occluder, white};
@@ -88,7 +89,7 @@ fn spawn_kind(app: &mut App, kind: LightKind, mode: LightBakeMode) -> Entity {
                 RectLight::default()
                     .with_intensity(4_000.0)
                     .unwrap()
-                    .with_size(Vec2::new(0.5, 0.5))
+                    .with_size(Vector2::new(0.5, 0.5))
                     .unwrap()
                     .with_casts_shadows(true)
                     .with_contact_shadows(true)
@@ -114,8 +115,8 @@ fn spawn_kind(app: &mut App, kind: LightKind, mode: LightBakeMode) -> Entity {
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
-            .with_local_rotation(rotation)
+            .with_local_position(position.to_script())
+            .with_local_rotation(rotation.to_script())
             .to_world(),
     );
     entity

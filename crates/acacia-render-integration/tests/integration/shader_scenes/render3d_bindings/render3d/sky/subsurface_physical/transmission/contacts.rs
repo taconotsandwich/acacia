@@ -1,3 +1,4 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use std::sync::{Arc, Mutex};
 
 use acacia_core::MaterialPipelineKind;
@@ -138,17 +139,17 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
             let mut rotation = transform.rotation();
             let mut scale = Vec3::new(0.6, 1.0, 0.002);
             if matches!(row, Row::Sloped) {
-                rotation = Quat::from_rotation_y(25.0_f32.to_radians());
+                rotation = Quat::from_rotation_y(25.0_f32.to_radians()).to_script();
             }
             if row.fine() {
                 position = Vec3::new(-0.0005, 0.0, 3.001);
                 scale = Vec3::new(0.0008, 0.020, 0.002);
             }
             if row.hair() {
-                rotation = Quat::from_rotation_z(std::f32::consts::PI);
+                rotation = Quat::from_rotation_z(std::f32::consts::PI).to_script();
             }
-            *transform = acacia_ecs::engine::world_transform_3d(position, rotation, scale);
-            let receiver_inverse = Mat4::from_scale_rotation_translation(scale, rotation, position).inverse();
+            *transform = acacia_ecs::engine::world_transform_3d(position, rotation.to_glam(), scale);
+            let receiver_inverse = Mat4::from_scale_rotation_translation(scale, rotation.to_glam(), position).inverse();
             let ids: Vec<_> = app
                 .world
                 .resource::<MaterialStore>()
@@ -212,9 +213,9 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
                 .get_component_mut::<WorldTransform3D>(lights[0])
                 .unwrap();
             *wt = acacia_ecs::engine::world_transform_3d(
-                wt.position(),
+                wt.position().to_glam(),
                 Quat::from_rotation_arc(Vec3::Z, -incident),
-                wt.scale(),
+                wt.scale().to_glam(),
             );
             let cameras: Vec<_> = app.world.entities()
                 .filter(|&e| app.world.get_component::<Camera3D>(e).is_some()).collect();

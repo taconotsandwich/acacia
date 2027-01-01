@@ -1,4 +1,6 @@
 use super::*;
+use acacia_core::Vector3;
+use acacia_core::engine::{ToGlam, ToScript};
 
 #[derive(Clone, Copy, Debug)]
 enum Caster {
@@ -26,8 +28,8 @@ fn add_caster(app: &mut acacia_app::App, kind: Caster) {
     if matches!(kind, Caster::Authored) {
         let entity = super::super::super::target_settings::project_material_box(app);
         *app.world.get_component_mut::<WorldTransform3D>(entity).unwrap() = acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
-            .with_local_scale(Vec3::splat(4.0))
+            .with_local_position(position.to_script())
+            .with_local_scale(Vector3::splat(4.0))
             .to_world();
         return;
     }
@@ -57,11 +59,15 @@ fn add_caster(app: &mut acacia_app::App, kind: Caster) {
     app.world.resource_mut::<MaterialStore>().insert(id, material);
     let entity = app.world.spawn();
     let transform = acacia_ecs::Transform3D::identity()
-        .with_local_position(position)
-        .with_local_scale(Vec3::splat(4.0))
+        .with_local_position(position.to_script())
+        .with_local_scale(Vector3::splat(4.0))
         .to_world();
     if matches!(kind, Caster::Static) {
-        let model = glam::Mat4::from_scale_rotation_translation(transform.scale(), transform.rotation(), position);
+        let model = glam::Mat4::from_scale_rotation_translation(
+            transform.scale().to_glam(),
+            transform.rotation().to_glam(),
+            position,
+        );
         app.world.resource_mut::<StaticInstanceBatches>().insert(
             StaticInstanceOwner { entity, key: 0 },
             vec![
@@ -79,7 +85,10 @@ fn add_caster(app: &mut acacia_app::App, kind: Caster) {
                 runtime_mesh: None,
                 material: id,
                 range: InstanceRange { first: 1, count: 1 },
-                bounds: acacia_core::Aabb3D::new(position - Vec3::splat(2.0), position + Vec3::splat(2.0)),
+                bounds: acacia_core::Aabb3D::new(
+                    (position - Vec3::splat(2.0)).to_script(),
+                    (position + Vec3::splat(2.0)).to_script(),
+                ),
                 shadow_casting_mode: acacia_core::ShadowCastingMode::On,
                 sort_layer: Default::default(),
                 sort_order: Default::default(),
@@ -125,9 +134,9 @@ fn secondary_shadow_pixel(
         cam.set_exposure(exposure);
     }
     *app.world.get_component_mut::<WorldTransform3D>(secondary).unwrap() = acacia_ecs::Transform3D::identity()
-        .with_local_position(FACE + 120.0 * Vec3::Z)
-        .with_local_rotation(Quat::from_rotation_y(PI))
-        .with_local_scale(Vec3::ONE)
+        .with_local_position((FACE + 120.0 * Vec3::Z).to_script())
+        .with_local_rotation(Quat::from_rotation_y(PI).to_script())
+        .with_local_scale(Vector3::ONE)
         .to_world();
     local_shadow_scene(&mut app, spot, false, layered, 0.0);
     add_caster(&mut app, caster);
@@ -146,7 +155,7 @@ fn secondary_shadow_pixel(
     app.world.add_component(
         primary,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::splat(1000.0))
+            .with_local_position(Vector3::splat(1000.0))
             .to_world(),
     );
     let pixels = render(&mut app, &target, gpu);
@@ -216,9 +225,9 @@ fn directional_shadows_include_casters_behind_the_camera() {
     for layered in [false, true] {
         let (mut app, target, camera, _) = world_space_app(&gpu, 1, white(), NO_EXTRA);
         *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::Transform3D::identity()
-            .with_local_position(FACE + 4.0 * Vec3::Z)
-            .with_local_rotation(Quat::from_rotation_y(PI))
-            .with_local_scale(Vec3::ONE)
+            .with_local_position((FACE + 4.0 * Vec3::Z).to_script())
+            .with_local_rotation(Quat::from_rotation_y(PI).to_script())
+            .with_local_scale(Vector3::ONE)
             .to_world();
         {
             let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();

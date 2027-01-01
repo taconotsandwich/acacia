@@ -1,4 +1,5 @@
 use acacia_app::FrameExecution;
+use acacia_core::Vector3;
 use acacia_gpu::GpuDevice;
 use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_material::PbrMaterial;
@@ -54,7 +55,7 @@ fn still_frame_writes(gpu: &GpuDevice, extra: Extra, local_shadow: bool) -> Vec<
         app.world.add_component(
             light,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(glam::Vec3::new(0.0, 200.0, 0.0))
+                .with_local_position(Vector3::new(0.0, 200.0, 0.0))
                 .to_world(),
         );
     }

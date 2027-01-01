@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution, SortLayer, SortOrder};
-use acacia_core::{AssetId, ClockId, Rect, RectInt};
+use acacia_core::{AssetId, ClockId, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ecs::Entity;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{GpuDevice, TextureStore};
@@ -34,7 +34,7 @@ fn spawn_sorted_sprite(
     let tex_atlas = atlas(app, gpu, color);
     let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
         tex_atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(SIZE as f32)),
         Vec2::splat(0.5),
         1.0,
     ));
@@ -48,9 +48,9 @@ fn spawn_sorted_sprite(
     app.world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::ZERO)
+            .with_local_position(Vector2::ZERO)
             .with_local_rotation(0.0)
-            .with_local_scale(Vec2::splat(world_size / SIZE as f32))
+            .with_local_scale(Vector2::splat(world_size / SIZE as f32))
             .to_world(),
     );
     entity
@@ -68,8 +68,8 @@ fn spawn_sorted_tilemap(
         tileset_atlas,
         glam::UVec2::splat(SIZE),
         vec![TileDef2D::from_rect(Rect::from_min_max(
-            Vec2::ZERO,
-            Vec2::splat(SIZE as f32),
+            Vector2::ZERO,
+            Vector2::splat(SIZE as f32),
         ))],
     ));
     let mut tilemap = Tilemap2D::empty(
@@ -79,13 +79,13 @@ fn spawn_sorted_tilemap(
         sort_layer,
         SortOrder::new(sort_order),
     );
-    tilemap.set_tile(glam::IVec2::ZERO, TileCell2D::new(0)).unwrap();
+    tilemap.set_tile(Vector2Int::ZERO, TileCell2D::new(0)).unwrap();
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
     app.world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::splat(-32.0))
+            .with_local_position(Vector2::splat(-32.0))
             .to_world(),
     );
     entity
@@ -198,11 +198,11 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
             .with_sort_layer(mid)
             .with_sort_order(SortOrder::new(0))
             .with_world_placement(Some(ui_placement))
-            .with_reference_resolution([32.0, 32.0])
+            .with_reference_resolution(Vector2::new(32.0, 32.0))
             .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)
             .with_pixels_per_unit(1.0)
-            .with_world_size([32.0, 32.0])
+            .with_world_size(Vector2::new(32.0, 32.0))
             .with_depth_test(false)
             .with_face_camera(false)
             .with_clock(Some(ClockId::GAME)),

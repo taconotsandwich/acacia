@@ -1,5 +1,6 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::Vector2;
 use acacia_editor_ui::dock::{DockAction, EditorDock};
 
 #[test]
@@ -217,11 +218,11 @@ fn open_panel_window(
             .with_target_window(window)
             .with_sort_layer(SortLayer::new(1))
             .with_sort_order(SortOrder::new(0))
-            .with_reference_resolution([520.0, 620.0])
+            .with_reference_resolution(Vector2::new(520.0, 620.0))
             .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)
             .with_pixels_per_unit(100.0)
-            .with_world_size([1.0, 1.0])
+            .with_world_size(Vector2::new(1.0, 1.0))
             .with_depth_test(false)
             .with_face_camera(false),
     );
@@ -436,7 +437,7 @@ fn a_panel_window_heads_its_panel_with_one_wide_tab_and_the_dock_back_button() {
         .style(&app.world, document.resolve(&app.world, held).unwrap())
         .background_color;
     let panel_r = f32::from(acacia_editor_theme::PANEL_BG.red) / 255.0;
-    assert!((fill.r - panel_r).abs() < 0.002, "{}", fill.r * 255.0);
+    assert!((fill.r() - panel_r).abs() < 0.002, "{}", fill.r() * 255.0);
     assert_eq!(
         [redock[0] - tab[0], redock[1] - tab[1], redock[2], redock[3]],
         [148.0, 0.0, 28.0, 24.0]

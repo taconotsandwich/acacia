@@ -1,8 +1,8 @@
+use acacia_core::Vector2;
 use acacia_ecs::WorldTransform2D;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_window::WindowState;
 use acacia_window::Windows;
-use glam::Vec2;
 
 #[test]
 fn resize_display_syncs_runtime_window_and_sprite_sizes() {
@@ -56,9 +56,9 @@ fn runtime_camera_status_reports_active_camera2d_transform_and_output() {
     r.app.world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::new(12.5, -3.25))
+            .with_local_position(Vector2::new(12.5, -3.25))
             .with_local_rotation(0.0)
-            .with_local_scale(Vec2::ONE)
+            .with_local_scale(Vector2::ONE)
             .to_world(),
     );
 
@@ -83,9 +83,9 @@ fn editor_camera2d_preserves_world_height_across_resize() {
     r.app.world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::new(2.0, 3.0))
+            .with_local_position(Vector2::new(2.0, 3.0))
             .with_local_rotation(0.0)
-            .with_local_scale(Vec2::ONE)
+            .with_local_scale(Vector2::ONE)
             .to_world(),
     );
 
@@ -115,7 +115,7 @@ fn editor_camera2d_preserves_world_height_across_resize() {
         .get_component::<WorldTransform2D>(editor)
         .expect("editor camera transform should exist after resize");
 
-    assert_eq!(first_transform.position(), Vec2::new(2.0, 3.0));
+    assert_eq!(first_transform.position(), Vector2::new(2.0, 3.0));
     assert_eq!(resized_transform.position(), first_transform.position());
     assert!(r.editor_2d_view_active());
     assert!((first.zoom() - 2.0).abs() < 1.0e-4);

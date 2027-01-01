@@ -357,7 +357,7 @@ fn the_hovered_toast_washes_after_a_newer_one_pushes_it_up() {
         let fill = document
             .style(&app.world, document.resolve(&app.world, handle).unwrap())
             .background_color
-            .r;
+            .r();
         (
             [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0],
             (fill * 255.0).round() as u8,

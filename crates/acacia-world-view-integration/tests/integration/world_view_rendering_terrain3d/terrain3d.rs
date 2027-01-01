@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use acacia_core::{Asset, AssetId, Entity, HeightmapFormat};
+use acacia_core::{Asset, AssetId, Entity, HeightmapFormat, Quaternion, Vector3};
 use acacia_ecs::hierarchy::Children;
 use acacia_ecs::{Changed, IncludeInactive, IntoSystem, Query, Res, ResMut, Resource, System, Transform3D};
 use acacia_editor::viewport::ViewportSurfaceKind;
@@ -492,9 +492,9 @@ fn picking_hits_terrain3d_ignores_holes_and_picks_nearest_with_mesh() {
     );
 
     let in_front = Transform3D::identity()
-        .with_local_position(Vec3::splat(0.4))
-        .with_local_rotation(Quat::IDENTITY)
-        .with_local_scale(Vec3::splat(0.2));
+        .with_local_position(Vector3::splat(0.4))
+        .with_local_rotation(Quaternion::IDENTITY)
+        .with_local_scale(Vector3::splat(0.2));
     renderer.app.world.add_component(cube, in_front);
     renderer.app.world.add_component(cube, in_front.to_world());
     assert_eq!(
@@ -505,9 +505,9 @@ fn picking_hits_terrain3d_ignores_holes_and_picks_nearest_with_mesh() {
 
     // Punch a hole at the center and move the cube out of the ray: hole is not a hit.
     let out_of_way = Transform3D::identity()
-        .with_local_position(Vec3::new(50.0, 50.0, 50.0))
-        .with_local_rotation(Quat::IDENTITY)
-        .with_local_scale(Vec3::splat(0.2));
+        .with_local_position(Vector3::new(50.0, 50.0, 50.0))
+        .with_local_rotation(Quaternion::IDENTITY)
+        .with_local_scale(Vector3::splat(0.2));
     renderer.app.world.add_component(cube, out_of_way);
     renderer.app.world.add_component(cube, out_of_way.to_world());
     let holed_tile = build_tile_bytes(UVec2::new(0, 0), 0.0, true);
@@ -523,9 +523,9 @@ fn picking_hits_terrain3d_ignores_holes_and_picks_nearest_with_mesh() {
 
     // Move the cube behind the hole: the ray passes through the hole and picks the cube.
     let behind_hole = Transform3D::identity()
-        .with_local_position(Vec3::splat(-0.5))
-        .with_local_rotation(Quat::IDENTITY)
-        .with_local_scale(Vec3::splat(0.2));
+        .with_local_position(Vector3::splat(-0.5))
+        .with_local_rotation(Quaternion::IDENTITY)
+        .with_local_scale(Vector3::splat(0.2));
     renderer.app.world.add_component(cube, behind_hole);
     renderer.app.world.add_component(cube, behind_hole.to_world());
     assert_eq!(

@@ -1,5 +1,6 @@
 use super::*;
-use acacia_core::Color;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Color, Vector3};
 
 use acacia_ecs::Active;
 use acacia_light3d::SpotLight3D;
@@ -48,9 +49,9 @@ fn thin_pixels(
     app.world
         .query_each_mut::<(&MeshRenderer, &mut WorldTransform3D), Active, ()>(|(_, mut transform)| {
             *transform = acacia_ecs::engine::world_transform_3d(
-                transform.position().with_z(FACE.z - 0.01),
-                transform.rotation(),
-                transform.scale().with_z(0.02),
+                transform.position().to_glam().with_z(FACE.z - 0.01),
+                transform.rotation().to_glam(),
+                transform.scale().to_glam().with_z(0.02),
             );
             receivers += 1;
         });
@@ -136,9 +137,9 @@ fn sloped_blocker_pixel(gpu: &GpuDevice, slope_bias: f32) -> [u8; 4] {
     {
         let mut transform = app.world.get_component_mut::<WorldTransform3D>(blocker).unwrap();
         *transform = acacia_ecs::engine::world_transform_3d(
-            transform.position(),
+            transform.position().to_glam(),
             Quat::from_rotation_y(std::f32::consts::FRAC_PI_4),
-            transform.scale(),
+            transform.scale().to_glam(),
         );
     }
     let rgba = pixel(&render(&mut app, &target, gpu), SIZE / 2);
@@ -199,8 +200,8 @@ fn mixed_pixel(gpu: &GpuDevice, extra: Extra, layered: bool, spot: bool, area: b
         app.world.add_component(
             entity,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(FACE + Vec3::new(-8.0, 0.0, 8.0))
-                .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4))
+                .with_local_position((FACE + Vec3::new(-8.0, 0.0, 8.0)).to_script())
+                .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4).to_script())
                 .to_world(),
         );
     }
@@ -277,7 +278,7 @@ fn despawn_default_objects(app: &mut acacia_app::App, sprite: acacia_core::Entit
     let mut box_entity = None;
     app.world
         .query_each::<(acacia_core::Entity, &WorldTransform3D, &MeshRenderer), Active, ()>(|(entity, transform, _)| {
-            if (transform.position() - Vec3::new(-16.0, 0.0, 10.0)).length() < 0.01 {
+            if (transform.position().to_glam() - Vec3::new(-16.0, 0.0, 10.0)).length() < 0.01 {
                 box_entity = Some(entity);
             }
         });
@@ -306,7 +307,7 @@ fn spawn_area_bias_light(
                 RectLight::default()
                     .with_intensity(nits)
                     .unwrap()
-                    .with_size(size)
+                    .with_size(size.to_script())
                     .unwrap()
                     .with_casts_shadows(true),
             );
@@ -328,8 +329,8 @@ fn spawn_area_bias_light(
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
-            .with_local_rotation(rot)
+            .with_local_position(position.to_script())
+            .with_local_rotation(rot.to_script())
             .to_world(),
     );
     entity
@@ -382,8 +383,8 @@ fn area_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_across_dista
                 app.world.add_component(
                     floor,
                     acacia_ecs::Transform3D::identity()
-                        .with_local_position(Vec3::ZERO)
-                        .with_local_scale(Vec3::splat(128.0))
+                        .with_local_position(Vector3::ZERO)
+                        .with_local_scale(Vector3::splat(128.0))
                         .to_world(),
                 );
 
@@ -404,8 +405,8 @@ fn area_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_across_dista
                 app.world.add_component(
                     box_entity,
                     acacia_ecs::Transform3D::identity()
-                        .with_local_position(Vec3::new(0.0, 0.5, 0.0))
-                        .with_local_scale(Vec3::ONE)
+                        .with_local_position(Vector3::new(0.0, 0.5, 0.0))
+                        .with_local_scale(Vector3::ONE)
                         .to_world(),
                 );
 
@@ -416,8 +417,8 @@ fn area_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_across_dista
                 // 1. Lit -X face of the closed box: zero shadow acne at default biases.
                 let lit_cam_pos = Vec3::new(-2.2, 0.6, 0.8);
                 *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::Transform3D::identity()
-                    .with_local_position(lit_cam_pos)
-                    .with_local_rotation(look_at_rotation(lit_cam_pos, Vec3::new(-0.5, 0.5, 0.0), Vec3::Y))
+                    .with_local_position(lit_cam_pos.to_script())
+                    .with_local_rotation(look_at_rotation(lit_cam_pos, Vec3::new(-0.5, 0.5, 0.0), Vec3::Y).to_script())
                     .to_world();
                 let lit_face_off = render(&mut app, &target, &gpu);
                 let lit_face_center = pixel(&lit_face_off, SIZE / 2);
@@ -447,10 +448,11 @@ fn area_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_across_dista
 
                 // 2. Contact edge and full shadow behind x = +0.5.
                 *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::Transform3D::identity()
-                    .with_local_position(Vec3::new(0.5, 4.0, 0.0))
+                    .with_local_position(Vector3::new(0.5, 4.0, 0.0))
                     .with_local_rotation(
-                        Quat::from_rotation_y(std::f32::consts::PI)
-                            * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+                        (Quat::from_rotation_y(std::f32::consts::PI)
+                            * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2))
+                        .to_script(),
                     )
                     .to_world();
                 app.world
@@ -549,8 +551,8 @@ fn area_shadow_bias_has_no_acne_on_grazing_angle_floor_across_distances_and_filt
                         app.world.add_component(
                             floor,
                             acacia_ecs::Transform3D::identity()
-                                .with_local_position(Vec3::ZERO)
-                                .with_local_scale(Vec3::splat(64.0))
+                                .with_local_position(Vector3::ZERO)
+                                .with_local_scale(Vector3::splat(64.0))
                                 .to_world(),
                         );
                     } else {
@@ -563,8 +565,8 @@ fn area_shadow_bias_has_no_acne_on_grazing_angle_floor_across_distances_and_filt
                         app.world.add_component(
                             floor,
                             acacia_ecs::Transform3D::identity()
-                                .with_local_position(Vec3::new(0.0, -0.01, 0.0))
-                                .with_local_scale(Vec3::new(64.0, 0.02, 64.0))
+                                .with_local_position(Vector3::new(0.0, -0.01, 0.0))
+                                .with_local_scale(Vector3::new(64.0, 0.02, 64.0))
                                 .to_world(),
                         );
                     }
@@ -580,10 +582,11 @@ fn area_shadow_bias_has_no_acne_on_grazing_angle_floor_across_distances_and_filt
 
                     *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() =
                         acacia_ecs::Transform3D::identity()
-                            .with_local_position(Vec3::new(0.0, 3.0, 0.0))
+                            .with_local_position(Vector3::new(0.0, 3.0, 0.0))
                             .with_local_rotation(
-                                Quat::from_rotation_y(std::f32::consts::PI)
-                                    * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+                                (Quat::from_rotation_y(std::f32::consts::PI)
+                                    * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2))
+                                .to_script(),
                             )
                             .to_world();
 

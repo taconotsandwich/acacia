@@ -1,5 +1,6 @@
 //! Full-frame sunlight agrees with the CPU atmosphere model.
 use super::surface::{SurfaceRenderer, SurfaceScene};
+use acacia_core::Vector3;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::AtmosphereLight;
 
@@ -47,7 +48,7 @@ pub fn qualify_zones(gpu: &GpuDevice) {
     use acacia_render::{AcaciaRenderer, CameraClearMode, RenderingPath};
     use acacia_render3d::Camera3D;
     use acacia_zone::{Zone3D, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D};
-    use glam::Vec3;
+
     let shaders = super::physical::library(gpu);
     // Compare zoned and authored atmospheres in independent first-frame worlds.
     for samples in [1, 4] {
@@ -104,7 +105,7 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                                     zone,
                                     Zone3D::default()
                                         .with_shape(ZoneShape3D::Box {
-                                            size: Vec3::splat(20.0),
+                                            size: Vector3::splat(20.0),
                                         })
                                         .with_layers(1)
                                         .with_profile(profile),
@@ -112,7 +113,7 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                                 app.world.insert(
                                     zone,
                                     acacia_ecs::Transform3D::identity()
-                                        .with_local_position(Vec3::new(0.0, 100.0, 0.0))
+                                        .with_local_position(Vector3::new(0.0, 100.0, 0.0))
                                         .to_world(),
                                 );
                             } else {

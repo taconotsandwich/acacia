@@ -1,14 +1,15 @@
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Vector3};
 use std::f32::consts::FRAC_PI_2;
 
 use acacia_app::{App, FrameExecution};
-use acacia_core::AssetId;
 use acacia_gpu::GpuDevice;
 use acacia_gpu::test_helpers::{gpu_test_graphics_config, try_init_gpu};
 use acacia_light3d::{DirectionalLight3D, EnvironmentLighting, IblPrefilteredEnv};
 use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, MaterialStore, PbrMaterial};
 use acacia_render3d::{Decal, DecalChannels, MaterialId};
 use acacia_rhi::GraphicsFeatures;
-use glam::{Quat, Vec3};
+use glam::Quat;
 
 use super::{BufferWrites, counting_device_with, frame_writes};
 use crate::shader_scenes::mixed_camera_jobs::{Extra, world_space_app};
@@ -66,9 +67,9 @@ fn deferred_app(gpu: &GpuDevice, lit: bool) -> App {
         app.world.add_component(
             decal,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(Vec3::new(x, 0.0, 10.5))
-                .with_local_rotation(Quat::from_rotation_x(FRAC_PI_2))
-                .with_local_scale(Vec3::new(8.0, 100.0, 8.0))
+                .with_local_position(Vector3::new(x, 0.0, 10.5))
+                .with_local_rotation(Quat::from_rotation_x(FRAC_PI_2).to_script())
+                .with_local_scale(Vector3::new(8.0, 100.0, 8.0))
                 .to_world(),
         );
     }
@@ -77,7 +78,7 @@ fn deferred_app(gpu: &GpuDevice, lit: bool) -> App {
     app.world.add_component(
         light,
         acacia_ecs::Transform3D::identity()
-            .with_local_rotation(Quat::from_rotation_x(-FRAC_PI_2 / 2.0))
+            .with_local_rotation(Quat::from_rotation_x(-FRAC_PI_2 / 2.0).to_script())
             .to_world(),
     );
     let prefiltered = IblPrefilteredEnv::new_empty(gpu).expect("make the prefiltered cube");

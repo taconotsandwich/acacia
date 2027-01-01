@@ -85,7 +85,7 @@ fn folder_tiles_scope_assets_and_filtering_keeps_the_selected_asset() {
         let label = view.element_children(row).next().unwrap();
         (
             view.style(label).margin.left,
-            document.layout_rect(&app.world, label).unwrap().x,
+            document.layout_rect(&app.world, label).unwrap().x(),
         )
     };
     let (root_margin, root_x) = folder_name_x("");
@@ -190,12 +190,12 @@ fn density_slider_reflows_the_same_assets_and_folder_splitter_clamps() {
         acacia_ui_mount::systems::controls::slider_thumb_rect(&app.world, document, node).unwrap()
     };
     let knob = thumb(&app);
-    assert_eq!([knob.width, knob.height], [12.0, 12.0]);
-    assert!((knob.x + knob.width - slider.x - slider.width.get()).abs() < 0.1);
+    assert_eq!([knob.width(), knob.height()], [12.0, 12.0]);
+    assert!((knob.x() + knob.width() - slider.x - slider.width.get()).abs() < 0.1);
     viewport::keys(&mut app, &[("Home", true), ("Home", false)]);
     run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.presentation.assets.zoom(), 0.7);
-    assert!((thumb(&app).x - slider.x).abs() < 0.1);
+    assert!((thumb(&app).x() - slider.x).abs() < 0.1);
     viewport::keys(&mut app, &[("End", true), ("End", false)]);
     run_until_idle(&mut app);
     assert_eq!(

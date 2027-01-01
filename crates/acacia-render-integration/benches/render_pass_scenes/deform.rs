@@ -2,6 +2,8 @@
 //! `side` vertices, morphed or simulated as cloth, whose inputs move every
 //! frame so every frame deforms every vertex.
 
+use acacia_core::Vector3;
+use acacia_core::engine::ToGlam;
 use std::f32::consts::PI;
 
 #[cfg(feature = "acacia-animation3d")]
@@ -46,7 +48,11 @@ fn wave(step: u32) -> f32 {
 fn deform_app(gpu: &GpuDevice) -> App {
     let (mut app, camera) = base_app(gpu, FrameTargetDescriptor::game_view(WIDTH, HEIGHT));
     let mut wt = app.world.get_component_mut::<WorldTransform3D>(camera).unwrap();
-    *wt = acacia_ecs::engine::world_transform_3d(wt.position(), Quat::from_rotation_y(PI), wt.scale());
+    *wt = acacia_ecs::engine::world_transform_3d(
+        wt.position().to_glam(),
+        Quat::from_rotation_y(PI),
+        wt.scale().to_glam(),
+    );
     app.add_resource(Clock::default());
     app.add_resource(MeshVertexOverrideStore::new());
     app
@@ -58,7 +64,7 @@ fn placement(index: usize, count: usize) -> WorldTransform3D {
     let rows = count.div_ceil(columns);
     let offset = |cell: usize, cells: usize| 1.25 * (cell as f32 - (cells - 1) as f32 / 2.0);
     acacia_ecs::Transform3D::identity()
-        .with_local_position(Vec3::new(
+        .with_local_position(Vector3::new(
             offset(index % columns, columns),
             offset(index / columns, rows),
             -8.0,

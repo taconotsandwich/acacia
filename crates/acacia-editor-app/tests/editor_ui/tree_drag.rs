@@ -65,7 +65,7 @@ pub(super) fn lit_in(app: &App, entity: acacia_core::Entity, tree: &str, local: 
     document
         .style(&app.world, document.resolve(&app.world, row).unwrap())
         .background_color
-        .r
+        .r()
         > 0.5
 }
 

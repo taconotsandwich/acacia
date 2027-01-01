@@ -3,10 +3,11 @@
 //! it. An Eye also refracts the view through its cornea onto the iris below
 //! it, which its own normal shades.
 
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Quaternion, Vector3, Vector4};
 use std::f32::consts::PI;
 
 use acacia_app::App;
-use acacia_core::AssetId;
 use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::{DirectionalLight3D, PointLight3D};
@@ -55,7 +56,7 @@ fn lamp_at(app: &mut App, offset: Vec3, lumens: f32) {
     app.world.add_component(
         lamp,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(FACE + offset)
+            .with_local_position((FACE + offset).to_script())
             .to_world(),
     );
 }
@@ -123,7 +124,7 @@ fn a_deferred_renderer_shades_an_anisotropy_as_a_forward_one_does() {
 /// them, and the same surface shaded as a Standard one.
 fn blond_hair() -> (PbrMaterial, PbrMaterial) {
     let standard = PbrMaterial::default()
-        .with_base_color(acacia_core::Color::from_linear(glam::Vec4::new(0.6, 0.4, 0.2, 1.0)))
+        .with_base_color(acacia_core::Color::from_linear(Vector4::new(0.6, 0.4, 0.2, 1.0)))
         .with_roughness(0.4);
     let mut hair = standard.clone().with_shading_model(ShadingModel::Hair);
     hair.set_hair(Hair {
@@ -201,9 +202,9 @@ fn spawn_sheet(app: &mut App, material: PbrMaterial) {
     app.world.add_component(
         sheet,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(0.0, 0.0, 20.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::new(200.0, 200.0, 1.0))
+            .with_local_position(Vector3::new(0.0, 0.0, 20.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::new(200.0, 200.0, 1.0))
             .to_world(),
     );
 }
@@ -221,7 +222,7 @@ fn overhead_sun(app: &mut App) {
     app.world.add_component(
         sun,
         acacia_ecs::Transform3D::identity()
-            .with_local_rotation(Quat::from_rotation_y(PI))
+            .with_local_rotation(Quat::from_rotation_y(PI).to_script())
             .to_world(),
     );
 }

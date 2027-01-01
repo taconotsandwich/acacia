@@ -1,8 +1,8 @@
-use acacia_core::Rect;
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{AssetId, Quaternion, Rect, Vector2, Vector3};
 use std::f32::consts::{FRAC_PI_3, PI};
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
-use acacia_core::AssetId;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Entity, RenderLayers, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
@@ -19,7 +19,7 @@ use acacia_render3d::{Camera3D, CameraLens, MaterialId, MeshFilter, MeshRenderer
 use acacia_rhi::TextureUsages;
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet};
 use acacia_tilemap::TilemapRenderPlugin2D;
-use glam::{Quat, Vec2, Vec3};
+use glam::{Quat, Vec2};
 
 mod authored_surface;
 mod camera_effects;
@@ -181,7 +181,7 @@ fn spawn_white_sprite(app: &mut App, gpu: &GpuDevice) -> Entity {
     let atlas = white_atlas(app, gpu);
     let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(SIZE as f32)),
         Vec2::splat(0.5),
         1.0,
     ));
@@ -234,7 +234,7 @@ fn check_camera2d_cases(gpu: &GpuDevice, lit: bool, cases: &[(CameraClearMode, [
             .with_clear_mode(mode)
             .with_background_color(TEAL);
         let mut wt = app.world.get_component_mut::<WorldTransform2D>(camera2d).unwrap();
-        *wt = acacia_ecs::engine::world_transform_2d(Vec2::new(x, 0.0), wt.rotation(), wt.scale());
+        *wt = acacia_ecs::engine::world_transform_2d(Vec2::new(x, 0.0), wt.rotation(), wt.scale().to_glam());
         let pixels = render(&mut app, &target, gpu);
         let lighting = if lit { "lit" } else { "unlit" };
         assert!(
@@ -312,7 +312,7 @@ fn a_camera2d_with_no_job_of_its_own_draws_its_layer_over_the_camera3d() {
     app.world.add_component(
         camera2d,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::new(32.0, 0.0))
+            .with_local_position(Vector2::new(32.0, 0.0))
             .to_world(),
     );
     let pixels = render(&mut app, &target, &gpu);
@@ -369,9 +369,9 @@ pub(super) fn world_space_app(
     app.world.add_component(
         blue_box,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(-16.0, 0.0, 10.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::new(32.0, 32.0, 1.0))
+            .with_local_position(Vector3::new(-16.0, 0.0, 10.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::new(32.0, 32.0, 1.0))
             .to_world(),
     );
     (extra.setup)(&mut app);
@@ -396,9 +396,9 @@ pub(super) fn look_at_z0_from_z111(app: &mut App, camera3d: Entity) {
         ..lens
     });
     *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = acacia_ecs::Transform3D::identity()
-        .with_local_position(Vec3::new(0.0, 0.0, 111.0))
-        .with_local_rotation(Quat::from_rotation_y(PI))
-        .with_local_scale(Vec3::ONE)
+        .with_local_position(Vector3::new(0.0, 0.0, 111.0))
+        .with_local_rotation(Quat::from_rotation_y(PI).to_script())
+        .with_local_scale(Vector3::ONE)
         .to_world();
 }
 
@@ -449,7 +449,7 @@ fn a_camera3d_draws_the_sprites_it_sees_in_world_space_behind_nearer_meshes() {
     app.world.add_component(
         camera2d,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::new(1000.0, 0.0))
+            .with_local_position(Vector2::new(1000.0, 0.0))
             .to_world(),
     );
     check(

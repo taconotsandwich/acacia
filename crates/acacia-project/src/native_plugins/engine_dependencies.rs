@@ -330,8 +330,7 @@ fn facade_modules(engine_root: &Path) -> Vec<FacadeModule> {
     // The modules the facade declares around the current line, innermost
     // last: the indentation of each `pub mod <name> {`, its name and the
     // features of its `#[cfg]`. Only a `<crate>::script` path inside one puts
-    // a crate there, so what `__private` re-exports, and glam and uuid in
-    // `mathematics`, are not modules.
+    // a crate there, so what `__private` re-exports is not a module.
     let mut declared: Vec<(usize, String, Vec<String>)> = Vec::new();
     for line in source.lines() {
         let text = line.trim_start();

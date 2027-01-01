@@ -1,3 +1,4 @@
+use acacia_core::engine::{ToGlam, ToScript};
 use std::time::Instant;
 
 use acacia_ecs::{Active, Entity, Transform3D};
@@ -203,8 +204,8 @@ fn game_view_motion_blur_matches_the_moving_player_and_paused_frames_are_sharp()
         .world
         .get_component_mut::<Transform3D>(camera.expect("reference camera"))
         .expect("camera transform");
-    let position = transform.local_position().with_x(0.2);
-    transform.set_local_position(position);
+    let position = transform.local_position().to_glam().with_x(0.2);
+    transform.set_local_position(position.to_script());
     let moving = player.next_frame();
     drop(player);
     let Some(sharp) = render_in_built_player(

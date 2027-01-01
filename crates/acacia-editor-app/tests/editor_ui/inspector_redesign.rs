@@ -235,7 +235,7 @@ fn a_section_renders_as_a_card_and_a_vector_field_as_a_scrubber() {
 
         let card = fields::element(&app, entity, &section, "inspector-card-bg");
         let card_style = document.style(&app.world, document.resolve(&app.world, card).unwrap());
-        assert!(card_style.background_color.a > 0.0, "the card slice is filled");
+        assert!(card_style.background_color.a() > 0.0, "the card slice is filled");
         assert!(
             classes(&section, "inspector-card-bg")
                 .iter()

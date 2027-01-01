@@ -24,9 +24,7 @@ public readonly record struct NodePose3D
 
     /// <summary>The matrix of this pose: it scales first, then rotates, then moves.</summary>
     public Matrix4x4 ToMatrix() =>
-        Matrix4x4.CreateScale(Scale)
-        * Matrix4x4.CreateFromQuaternion(Rotation)
-        * Matrix4x4.CreateTranslation(Position);
+        Matrix4x4.CreateScale(Scale) * Matrix4x4.CreateFromQuaternion(Rotation) * Matrix4x4.CreateTranslation(Position);
 
     /// <summary>
     /// The pose of <paramref name="matrix"/>, or <see langword="null"/> when it flattens space.

@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use acacia_app::App;
 use acacia_benchmark_support::criterion_parameterized_cases;
-use acacia_core::{Asset, AssetId};
+use acacia_core::{Asset, AssetId, Vector3};
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{
     PointLight3D, ProbeVolume, ProbeVolumeData, ProbeVolumeSample, ReflectionProbe, ReflectionProbeMode,
@@ -319,7 +319,7 @@ fn spawn_reflection_probes(app: &mut App, count: u32, every_frame: bool) {
                 .with_mode(ReflectionProbeMode::Realtime)
                 .with_update(update)
                 .with_time_sliced(false)
-                .with_size(Vec3::splat(12.0))
+                .with_size(Vector3::splat(12.0))
                 .expect("a valid reflection probe"),
         );
         app.world.add_component(

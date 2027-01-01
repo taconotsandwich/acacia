@@ -1,7 +1,8 @@
 //! 2D shape terrain colliders in a live rapier world.
 
 use acacia_app::{App, ControlledClock};
-use acacia_core::{BodyType, Entity, PhysicsEventPhase};
+use acacia_core::engine::ToScript;
+use acacia_core::{BodyType, Entity, PhysicsEventPhase, Vector2};
 use acacia_ecs::{Transform2D, World, WorldTransform2D};
 use acacia_node::NodePlugin;
 use acacia_physics2d::{Collider2D, ColliderShape2D, CollisionEvent2D, Rigidbody2D};
@@ -21,16 +22,16 @@ fn insert_transform(world: &mut World, entity: Entity, position: Vec2) {
     world.add_component(
         entity,
         Transform2D::identity()
-            .with_local_position(position)
+            .with_local_position(position.to_script())
             .with_local_rotation(0.0)
-            .with_local_scale(Vec2::ONE),
+            .with_local_scale(Vector2::ONE),
     );
     world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(position)
+            .with_local_position(position.to_script())
             .with_local_rotation(0.0)
-            .with_local_scale(Vec2::ONE)
+            .with_local_scale(Vector2::ONE)
             .to_world(),
     );
 }
@@ -60,15 +61,15 @@ fn check_curved_ground(child: bool) {
     terrain.set_collider_detail(32).unwrap();
     let curved_points = vec![
         SplinePoint2D {
-            position: Vec2::new(-4.0, 3.0),
-            in_tangent: Vec2::ZERO,
-            out_tangent: Vec2::new(2.0, -4.0),
+            position: Vector2::new(-4.0, 3.0),
+            in_tangent: Vector2::ZERO,
+            out_tangent: Vector2::new(2.0, -4.0),
             mode: SplineTangentMode::Broken,
         },
         SplinePoint2D {
-            position: Vec2::new(4.0, 3.0),
-            in_tangent: Vec2::new(-2.0, -4.0),
-            out_tangent: Vec2::ZERO,
+            position: Vector2::new(4.0, 3.0),
+            in_tangent: Vector2::new(-2.0, -4.0),
+            out_tangent: Vector2::ZERO,
             mode: SplineTangentMode::Broken,
         },
     ];
@@ -76,7 +77,7 @@ fn check_curved_ground(child: bool) {
         &mut terrain,
         [Vec2::new(-4.0, -3.0), Vec2::new(4.0, -3.0)]
             .map(|position| SplinePoint2D {
-                position,
+                position: position.to_script(),
                 ..SplinePoint2D::default()
             })
             .to_vec(),
@@ -96,7 +97,7 @@ fn check_curved_ground(child: bool) {
     app.world.add_component(
         ground,
         Collider2D::default().with_shape(ColliderShape2D::Edge {
-            points: vec![Vec2::new(-4.0, -3.0), Vec2::new(4.0, -3.0)],
+            points: vec![Vector2::new(-4.0, -3.0), Vector2::new(4.0, -3.0)],
         }),
     );
     insert_transform(&mut app.world, ground, Vec2::ZERO);

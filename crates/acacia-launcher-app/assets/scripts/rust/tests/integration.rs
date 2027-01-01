@@ -23,8 +23,8 @@ mod rename_project;
 #[path = "launcher/settings.rs"]
 mod settings;
 
-use acacia_core::{Entity, Vector2};
 use acacia_app::{App, SortLayer, SortOrder};
+use acacia_core::{Entity, Vector2};
 use acacia_engine_identity::EngineBuildIdentity;
 use acacia_launcher::config::{EditorSession, LauncherConfig};
 use acacia_launcher::presentation::{LauncherController, ProjectRemoval};

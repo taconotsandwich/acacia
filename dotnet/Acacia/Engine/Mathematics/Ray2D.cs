@@ -37,8 +37,7 @@ public readonly struct Ray2D : IEquatable<Ray2D>
     public Vector2 GetPoint(float distance) => Origin + Direction * distance;
 
     /// <summary>The point of the ray closest to <paramref name="point"/>.</summary>
-    public Vector2 ClosestPoint(Vector2 point) =>
-        GetPoint(MathF.Max(Vector2.Dot(point - Origin, Direction), 0f));
+    public Vector2 ClosestPoint(Vector2 point) => GetPoint(MathF.Max(Vector2.Dot(point - Origin, Direction), 0f));
 
     /// <summary>
     /// The distance along the ray at which it enters

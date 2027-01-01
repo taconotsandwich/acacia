@@ -1,4 +1,4 @@
-use acacia_core::{Asset, AssetId};
+use acacia_core::{Asset, AssetId, Quaternion, Vector3, Vector3Int};
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_test_support::world_view::node_3d;
@@ -58,7 +58,7 @@ fn tilemap_project() -> (tempfile::TempDir, AssetId, NodeData) {
     let mut tile_data = TileData3D::new();
     for x in 0..3 {
         tile_data
-            .set_tile(IVec3::new(x, 0, 0), TileCell3D::new(1, CellOrientation::IDENTITY))
+            .set_tile(Vector3Int::new(x, 0, 0), TileCell3D::new(1, CellOrientation::IDENTITY))
             .unwrap();
     }
     record_import_output(
@@ -134,7 +134,7 @@ fn clicking_a_painted_cell_selects_the_tilemap3d_node() {
         .world
         .get_component_mut::<Tilemap3D>(tilemap)
         .unwrap()
-        .set_tile(IVec3::ZERO, TileCell3D::EMPTY)
+        .set_tile(Vector3Int::ZERO, TileCell3D::EMPTY)
         .unwrap();
     assert_eq!(
         r.pick_node_at(128.0, 128.0),
@@ -160,9 +160,9 @@ fn the_nearest_of_a_mesh_and_a_tile_wins() {
     r.app.world.add_component(
         cube,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::splat(0.4))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::splat(0.2))
+            .with_local_position(Vector3::splat(0.4))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::splat(0.2))
             .to_world(),
     );
     assert_eq!(

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_core::AssetRef;
+use acacia_core::{AssetRef, Vector3, Vector4};
 use acacia_loader::AssetServer;
 use acacia_particles3d::{CpuParticleSystem3D, GpuParticleSystem3D};
 use acacia_vfx::{ParticleColor, ParticleEffect, ParticleValue};
@@ -33,7 +33,7 @@ fn assert_scaled_depth(on_gpu: bool) {
                 acacia_vfx::engine::effect::initial_mut(&mut effect).speed = ParticleValue::constant(0.0);
                 acacia_vfx::engine::effect::initial_mut(&mut effect).size = ParticleValue::constant(16.0);
                 acacia_vfx::engine::effect::initial_mut(&mut effect).color =
-                    ParticleColor::constant(glam::Vec4::new(1.0, 0.0, 0.0, 1.0));
+                    ParticleColor::constant(Vector4::new(1.0, 0.0, 0.0, 1.0));
                 let id = AssetId::new();
                 let bytes = acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).unwrap()).unwrap();
                 let handle = app
@@ -54,7 +54,7 @@ fn assert_scaled_depth(on_gpu: bool) {
                 app.world.add_component(
                     emitter,
                     acacia_ecs::Transform3D::identity()
-                        .with_local_position(Vec3::new(-16.0, 0.0, if in_front { 20.0 } else { 0.0 }))
+                        .with_local_position(Vector3::new(-16.0, 0.0, if in_front { 20.0 } else { 0.0 }))
                         .to_world(),
                 );
                 acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<acacia_app::Time>())

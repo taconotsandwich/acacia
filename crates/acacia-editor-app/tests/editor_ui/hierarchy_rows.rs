@@ -111,7 +111,7 @@ fn fill(app: &App, entity: Entity, element: Entity) -> [f32; 4] {
     let color = document
         .style(&app.world, document.resolve(&app.world, element).unwrap())
         .background_color;
-    [color.r, color.g, color.b, color.a]
+    [color.r(), color.g(), color.b(), color.a()]
 }
 
 fn assert_fill(app: &App, entity: Entity, element: Entity, color: acacia_editor_theme::Rgba8) {
@@ -586,9 +586,9 @@ fn nested_hierarchy_rows_indent_guides_disclosure_and_row_tip_by_depth() {
             .resolve(&app.world, item(&app, entity, key, "hierarchy-row-tip"))
             .unwrap();
         (
-            document.layout_rect(&app.world, guides).unwrap().width,
+            document.layout_rect(&app.world, guides).unwrap().width(),
             view.style(disclosure).margin.left,
-            document.layout_rect(&app.world, disclosure).unwrap().x,
+            document.layout_rect(&app.world, disclosure).unwrap().x(),
             view.style(tip).padding.left,
         )
     };

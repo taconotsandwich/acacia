@@ -351,8 +351,7 @@ fn fills(app: &App, color: [f32; 4]) -> Vec<Fill> {
                     batch: index,
                     transform: batch.transform.map(|matrix| {
                         acacia_ui_style::Transform::from_matrix(matrix)
-                            .to_matrix()
-                            .to_glam()
+                            .affine()
                             .expect("the overlay content is drawn flat")
                     }),
                     clip: list.clips.rect(batch.clip),

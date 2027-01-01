@@ -2,10 +2,11 @@
 //! plane its lens focuses on, and leaves what lies on it sharp; it spreads
 //! what it blurs into the shape of its lens's blades.
 
+use acacia_core::engine::ToScript;
+use acacia_core::{AssetId, Quaternion, Vector3};
 use std::f32::consts::{FRAC_PI_3, PI};
 
 use acacia_app::App;
-use acacia_core::AssetId;
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_material::{Material, MaterialStore, PbrMaterial, UnlitMaterial};
@@ -40,9 +41,9 @@ fn look_at_z0_from_z2(app: &mut App, camera3d: Entity, aspect: f32) {
 
 fn at_z2() -> WorldTransform3D {
     acacia_ecs::Transform3D::identity()
-        .with_local_position(Vec3::new(0.0, 0.0, 2.0))
-        .with_local_rotation(Quat::from_rotation_y(PI))
-        .with_local_scale(Vec3::ONE)
+        .with_local_position(Vector3::new(0.0, 0.0, 2.0))
+        .with_local_rotation(Quat::from_rotation_y(PI).to_script())
+        .with_local_scale(Vector3::ONE)
         .to_world()
 }
 
@@ -62,9 +63,9 @@ fn spawn_box(app: &mut App, material: impl Material, position: Vec3, size: Vec3)
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(size)
+            .with_local_position(position.to_script())
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(size.to_script())
             .to_world(),
     );
 }
@@ -310,7 +311,7 @@ fn a_camera3d_spreads_highlights_out_of_focus_into_the_shape_of_its_lens_blades(
     let highlight = PbrMaterial::default()
         .with_base_color(acacia_core::Color::BLACK)
         .with_emissive_color([0.0, 0.0, 1.0])
-        .with_emissive_strength(50_000.0);
+        .with_emissive_strength(50_000.0 / super::emissive::default_pre_exposure());
     spawn_box(&mut app, highlight, Vec3::ZERO, Vec3::new(0.072, 0.072, 0.01));
     // A blur wider than a renderer's settings allow, a radius of 19 pixels,
     // so its shape spans enough of the view to read.

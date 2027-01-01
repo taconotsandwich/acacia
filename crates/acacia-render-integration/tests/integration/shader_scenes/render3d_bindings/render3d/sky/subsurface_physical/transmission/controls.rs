@@ -1,3 +1,4 @@
+use acacia_core::engine::ToGlam;
 use acacia_gpu::GpuDevice;
 use glam::{DVec3, Vec2, Vec3};
 
@@ -162,7 +163,7 @@ pub(super) fn lights(gpu: &GpuDevice) {
             case.thickness = 1.0;
             let mut scatter = case.profile.scatter_color();
             scatter.z = 0.0;
-            acacia_material::engine::set_diffusion_profile_scatter_color(&mut case.profile, scatter);
+            acacia_material::engine::set_diffusion_profile_scatter_color(&mut case.profile, scatter.to_glam());
             acacia_material::engine::set_diffusion_profile_ior(&mut case.profile, 1.7);
         }
         if light == Light::Spot {

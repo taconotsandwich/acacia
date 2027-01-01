@@ -1,5 +1,6 @@
 use super::*;
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::Vector2;
 use acacia_value::Value;
 
 #[test]
@@ -213,11 +214,11 @@ fn screen_space_ui_keeps_animating_while_world_space_ui_freezes_at_game_scale_ze
             .with_sort_layer(SortLayer::new(1))
             .with_sort_order(SortOrder::new(0))
             .with_world_placement(placement)
-            .with_reference_resolution([800.0, 600.0])
+            .with_reference_resolution(Vector2::new(800.0, 600.0))
             .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)
             .with_pixels_per_unit(100.0)
-            .with_world_size([4.0, 3.0])
+            .with_world_size(Vector2::new(4.0, 3.0))
             .with_depth_test(true)
             .with_face_camera(false)
             .with_clock(clock)
@@ -317,11 +318,11 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
             .with_target_window(PRIMARY_WINDOW_ID)
             .with_sort_layer(SortLayer::new(1))
             .with_sort_order(SortOrder::new(0))
-            .with_reference_resolution([200.0, 200.0])
+            .with_reference_resolution(Vector2::new(200.0, 200.0))
             .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)
             .with_pixels_per_unit(100.0)
-            .with_world_size([2.0, 2.0])
+            .with_world_size(Vector2::new(2.0, 2.0))
             .with_depth_test(false)
             .with_face_camera(false),
     );
@@ -368,7 +369,7 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
         state.style(&app.world, node).background_color
     };
     assert!(
-        bg.a < 0.01,
+        bg.a() < 0.01,
         "checked interaction frame must paint start color, got {bg:?}"
     );
 
@@ -383,7 +384,7 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
         state.style(&app.world, node).background_color
     };
     assert!(
-        (halfway.r - 0.5).abs() < 0.02 && (halfway.a - 0.5).abs() < 0.02,
+        (halfway.r() - 0.5).abs() < 0.02 && (halfway.a() - 0.5).abs() < 0.02,
         "got {halfway:?}"
     );
 }

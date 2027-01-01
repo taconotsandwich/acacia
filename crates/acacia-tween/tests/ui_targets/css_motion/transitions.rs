@@ -91,7 +91,7 @@ fn declared_transitions_animate_shorthands_all_cycling_delays_and_discrete_snaps
         acacia_ui_style::Display::Flex
     );
     assert_close(h2.opacity("#panel"), 0.5);
-    assert_close(h2.bg("#panel").r, 100.0 / 255.0);
+    assert_close(h2.bg("#panel").r(), 100.0 / 255.0);
 }
 
 #[test]
@@ -232,7 +232,7 @@ fn compositor_opacity_promotion_reduced_motion_and_unresolvable_auto_behave_iden
     assert_eq!(h.compositor_opacity("#op"), Some(0.75));
     assert!((h.dirty_bits("#op") & PAINT_DIRTY_BIT) == 0);
     assert!((h.dirty_bits("#bg") & PAINT_DIRTY_BIT) != 0);
-    assert_close(h.bg("#bg").r, 0.25);
+    assert_close(h.bg("#bg").r(), 0.25);
 
     // Reduced motion leaves active transitions running unless
     // `@media (prefers-reduced-motion: reduce)` sets `transition: none`.
@@ -241,7 +241,7 @@ fn compositor_opacity_promotion_reduced_motion_and_unresolvable_auto_behave_iden
     assert_eq!(h.compositor_opacity("#calm"), None);
     assert_close(h.opacity("#calm"), 0.0);
     assert_eq!(h.compositor_opacity("#op"), Some(0.75));
-    assert_close(h.bg("#bg").r, 0.25);
+    assert_close(h.bg("#bg").r(), 0.25);
 }
 
 #[test]
@@ -331,7 +331,7 @@ fn expanded_css_properties_and_percent_lengths_transition_smoothly() {
     assert_close(s.letter_spacing.resolve(), 3.0);
     assert_close(s.outline_width, 2.0);
     assert_close(s.outline_offset, 0.0);
-    assert_close(s.outline_color.resolve(s.color).r, 0.5);
+    assert_close(s.outline_color.resolve(s.color).r(), 0.5);
     assert_eq!(s.translate.x, acacia_ui_style::LengthPercentage::Px(20.0));
     assert_eq!(s.translate.y, acacia_ui_style::LengthPercentage::Percent(25.0));
     assert_close(s.scale.x, 2.0);
@@ -350,7 +350,7 @@ fn expanded_css_properties_and_percent_lengths_transition_smoothly() {
     assert_eq!(s.box_shadow.len(), 1);
     assert_close(s.box_shadow[0].offset_x, 5.0);
     assert_close(s.box_shadow[0].blur_radius, 4.0);
-    assert_close(s.box_shadow[0].color.resolve(s.color).g, 0.5);
+    assert_close(s.box_shadow[0].color.resolve(s.color).g(), 0.5);
     assert_eq!(s.filter.ops(), &[acacia_ui_style::FilterOp::Blur(4.0)]);
     assert_eq!(s.backdrop_filter.ops(), &[acacia_ui_style::FilterOp::Brightness(1.5)]);
 }

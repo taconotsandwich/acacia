@@ -1,5 +1,5 @@
 use acacia_app::{App, FrameExecution};
-use acacia_core::Color;
+use acacia_core::{Color, Vector3};
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::PointLight3D;
@@ -54,8 +54,8 @@ impl Scene {
             .collect();
         assert_eq!(meshes.len(), 1);
         *app.world.get_component_mut::<WorldTransform3D>(meshes[0]).unwrap() = acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(0.0, 0.0, 61.0 * scale))
-            .with_local_scale(Vec3::new(124.0 * scale, 124.0 * scale, 2.0 * scale))
+            .with_local_position(Vector3::new(0.0, 0.0, 61.0 * scale))
+            .with_local_scale(Vector3::new(124.0 * scale, 124.0 * scale, 2.0 * scale))
             .to_world();
         *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = WorldTransform3D::default();
         let mut view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
@@ -99,7 +99,7 @@ impl Scene {
         app.world.add_component(
             light,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(Vec3::new(0.0, 0.0, 50.0 * scale))
+                .with_local_position(Vector3::new(0.0, 0.0, 50.0 * scale))
                 .to_world(),
         );
         let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();

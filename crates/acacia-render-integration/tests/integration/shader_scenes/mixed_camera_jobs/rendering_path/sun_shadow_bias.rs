@@ -17,9 +17,10 @@
 //! - Per-cascade invariance: a metre `ShadowBias` override behaves identically
 //!   in world metres across cascades with different depth ranges.
 
+use acacia_core::engine::{ToGlam, ToScript};
 use std::f32::consts::{FRAC_PI_2, PI};
 
-use acacia_core::{AssetId, ShadowCastingMode};
+use acacia_core::{AssetId, ShadowCastingMode, Vector3};
 use acacia_ecs::WorldTransform3D;
 use acacia_light3d::{DirectionalLight3D, ShadowBias, ShadowConfig, ShadowFilter};
 use acacia_material::MaterialStore;
@@ -47,7 +48,7 @@ fn despawn_default_objects(app: &mut acacia_app::App, sprite: acacia_core::Entit
     app.world
         .query_each::<(acacia_core::Entity, &WorldTransform3D, &MeshRenderer), acacia_ecs::Active, ()>(
             |(entity, transform, _)| {
-                if (transform.position() - Vec3::new(-16.0, 0.0, 10.0)).length() < 0.01 {
+                if (transform.position().to_glam() - Vec3::new(-16.0, 0.0, 10.0)).length() < 0.01 {
                     box_entity = Some(entity);
                 }
             },
@@ -72,7 +73,7 @@ fn spawn_sun(app: &mut acacia_app::App, light_dir: Vec3, intensity: f32, bias: O
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, light_dir.normalize()))
+            .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, light_dir.normalize()).to_script())
             .to_world(),
     );
 }
@@ -96,8 +97,8 @@ fn top_down_ortho_camera(app: &mut acacia_app::App, camera: acacia_core::Entity,
         cam.set_lens(lens);
     }
     *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::Transform3D::identity()
-        .with_local_position(Vec3::new(center_x, height, 0.0))
-        .with_local_rotation(Quat::from_rotation_y(PI) * Quat::from_rotation_x(FRAC_PI_2))
+        .with_local_position(Vector3::new(center_x, height, 0.0))
+        .with_local_rotation((Quat::from_rotation_y(PI) * Quat::from_rotation_x(FRAC_PI_2)).to_script())
         .to_world();
 }
 
@@ -161,8 +162,8 @@ fn sun_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_per_cascade()
                 app.world.add_component(
                     floor,
                     acacia_ecs::Transform3D::identity()
-                        .with_local_position(Vec3::ZERO)
-                        .with_local_scale(Vec3::splat(256.0))
+                        .with_local_position(Vector3::ZERO)
+                        .with_local_scale(Vector3::splat(256.0))
                         .to_world(),
                 );
 
@@ -180,8 +181,8 @@ fn sun_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_per_cascade()
                 app.world.add_component(
                     box_entity,
                     acacia_ecs::Transform3D::identity()
-                        .with_local_position(Vec3::new(0.0, box_size * 0.5, 0.0))
-                        .with_local_scale(Vec3::splat(box_size))
+                        .with_local_position(Vector3::new(0.0, box_size * 0.5, 0.0))
+                        .with_local_scale(Vector3::splat(box_size))
                         .to_world(),
                 );
 
@@ -281,8 +282,10 @@ fn sun_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_per_cascade()
                     let lit_cam_pos = Vec3::new(-2.2, 0.6, 0.8);
                     *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() =
                         acacia_ecs::Transform3D::identity()
-                            .with_local_position(lit_cam_pos)
-                            .with_local_rotation(look_at_rotation(lit_cam_pos, Vec3::new(-0.5, 0.5, 0.0), Vec3::Y))
+                            .with_local_position(lit_cam_pos.to_script())
+                            .with_local_rotation(
+                                look_at_rotation(lit_cam_pos, Vec3::new(-0.5, 0.5, 0.0), Vec3::Y).to_script(),
+                            )
                             .to_world();
                     app.world
                         .get_component_mut::<MeshRenderer>(box_entity)
@@ -357,8 +360,8 @@ fn sun_shadow_bias_has_no_acne_on_grazing_angle_floor() {
                             app.world.add_component(
                                 floor,
                                 acacia_ecs::Transform3D::identity()
-                                    .with_local_position(Vec3::ZERO)
-                                    .with_local_scale(Vec3::splat(128.0))
+                                    .with_local_position(Vector3::ZERO)
+                                    .with_local_scale(Vector3::splat(128.0))
                                     .to_world(),
                             );
                         } else {
@@ -369,8 +372,8 @@ fn sun_shadow_bias_has_no_acne_on_grazing_angle_floor() {
                             app.world.add_component(
                                 floor,
                                 acacia_ecs::Transform3D::identity()
-                                    .with_local_position(Vec3::new(0.0, -0.01, 0.0))
-                                    .with_local_scale(Vec3::new(128.0, 0.02, 128.0))
+                                    .with_local_position(Vector3::new(0.0, -0.01, 0.0))
+                                    .with_local_scale(Vector3::new(128.0, 0.02, 128.0))
                                     .to_world(),
                             );
                         }
@@ -458,8 +461,8 @@ fn sun_shadow_depth_bias_override_acts_in_metres_independent_of_cascade_depth_ra
             app.world.add_component(
                 floor,
                 acacia_ecs::Transform3D::identity()
-                    .with_local_position(Vec3::ZERO)
-                    .with_local_scale(Vec3::splat(64.0))
+                    .with_local_position(Vector3::ZERO)
+                    .with_local_scale(Vector3::splat(64.0))
                     .to_world(),
             );
 
@@ -478,8 +481,8 @@ fn sun_shadow_depth_bias_override_acts_in_metres_independent_of_cascade_depth_ra
             app.world.add_component(
                 blocker,
                 acacia_ecs::Transform3D::identity()
-                    .with_local_position(Vec3::new(0.0, 2.5, 0.0))
-                    .with_local_scale(Vec3::new(4.0, 1.0, 4.0))
+                    .with_local_position(Vector3::new(0.0, 2.5, 0.0))
+                    .with_local_scale(Vector3::new(4.0, 1.0, 4.0))
                     .to_world(),
             );
 
@@ -556,8 +559,8 @@ fn sun_shadow_bias_normal_mapped_floor_matches_shadows_off() {
                             app.world.add_component(
                                 floor,
                                 acacia_ecs::Transform3D::identity()
-                                    .with_local_position(Vec3::ZERO)
-                                    .with_local_scale(Vec3::splat(128.0))
+                                    .with_local_position(Vector3::ZERO)
+                                    .with_local_scale(Vector3::splat(128.0))
                                     .to_world(),
                             );
                         } else {
@@ -568,8 +571,8 @@ fn sun_shadow_bias_normal_mapped_floor_matches_shadows_off() {
                             app.world.add_component(
                                 floor,
                                 acacia_ecs::Transform3D::identity()
-                                    .with_local_position(Vec3::new(0.0, -0.01, 0.0))
-                                    .with_local_scale(Vec3::new(128.0, 0.02, 128.0))
+                                    .with_local_position(Vector3::new(0.0, -0.01, 0.0))
+                                    .with_local_scale(Vector3::new(128.0, 0.02, 128.0))
                                     .to_world(),
                             );
                         }
@@ -683,8 +686,8 @@ fn sun_shadow_bias_edge_on_wall_and_box_stay_shadowed_behind_blocker() {
                         app.world.add_component(
                             receiver,
                             acacia_ecs::Transform3D::identity()
-                                .with_local_position(receiver_pos)
-                                .with_local_scale(receiver_scale)
+                                .with_local_position(receiver_pos.to_script())
+                                .with_local_scale(receiver_scale.to_script())
                                 .to_world(),
                         );
 
@@ -702,8 +705,8 @@ fn sun_shadow_bias_edge_on_wall_and_box_stay_shadowed_behind_blocker() {
                         app.world.add_component(
                             blocker,
                             acacia_ecs::Transform3D::identity()
-                                .with_local_position(blocker_pos)
-                                .with_local_scale(blocker_scale)
+                                .with_local_position(blocker_pos.to_script())
+                                .with_local_scale(blocker_scale.to_script())
                                 .to_world(),
                         );
 
@@ -729,8 +732,8 @@ fn sun_shadow_bias_edge_on_wall_and_box_stay_shadowed_behind_blocker() {
                         let cam_pos = Vec3::new(-4.0, 0.0, 0.0);
                         *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() =
                             acacia_ecs::Transform3D::identity()
-                                .with_local_position(cam_pos)
-                                .with_local_rotation(look_at_rotation(cam_pos, Vec3::ZERO, Vec3::Y))
+                                .with_local_position(cam_pos.to_script())
+                                .with_local_rotation(look_at_rotation(cam_pos, Vec3::ZERO, Vec3::Y).to_script())
                                 .to_world();
 
                         let lit = pixel(&render(&mut app, &target, &gpu), SIZE / 2);

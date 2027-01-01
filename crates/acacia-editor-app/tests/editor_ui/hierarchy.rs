@@ -523,7 +523,7 @@ fn a_hierarchy_row_fills_while_the_pointer_rests_on_its_label() {
         let color = document
             .style(&app.world, document.resolve(&app.world, row.node).unwrap())
             .background_color;
-        [color.r, color.g, color.b, color.a]
+        [color.r(), color.g(), color.b(), color.a()]
     };
     let (label, height) = {
         let store = app.world.resource::<UIDocumentStore>();

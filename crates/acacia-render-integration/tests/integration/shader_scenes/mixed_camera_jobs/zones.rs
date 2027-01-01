@@ -2,7 +2,8 @@
 //! or off its layers, with its renderer's.
 
 use acacia_app::App;
-use acacia_core::SettingOverride;
+use acacia_core::engine::ToGlam;
+use acacia_core::{Quaternion, SettingOverride, Vector3};
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_post::{AcaciaColorGradingFeature, ColorGradingOverride};
@@ -10,7 +11,7 @@ use acacia_render::{AcaciaRenderer, FrameTarget};
 use acacia_render3d::Camera3D;
 use acacia_zone::engine::insert_zone_override;
 use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D};
-use glam::{Quat, Vec3};
+use glam::Vec3;
 
 use super::{Pixel, bare_mixed_app, loaded, pixel, render};
 
@@ -31,7 +32,7 @@ fn spawn_grey_zone(app: &mut App) {
         zone,
         Zone3D::default()
             .with_shape(ZoneShape3D::Box {
-                size: Vec3::splat(10.0),
+                size: Vector3::splat(10.0),
             })
             .with_layers(1)
             .with_profile(loaded(profile)),
@@ -39,9 +40,9 @@ fn spawn_grey_zone(app: &mut App) {
     app.world.add_component(
         zone,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::ZERO)
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::ONE)
+            .with_local_position(Vector3::ZERO)
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::ONE)
             .to_world(),
     );
 }
@@ -91,7 +92,11 @@ fn a_camera3d_inside_a_zone_grades_its_view_with_the_zone_look() {
         .unwrap()
         .set_zone_layers(1);
     let mut wt = app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap();
-    *wt = acacia_ecs::engine::world_transform_3d(Vec3::new(20.0, 0.0, 0.0), wt.rotation(), wt.scale());
+    *wt = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(20.0, 0.0, 0.0),
+        wt.rotation().to_glam(),
+        wt.scale().to_glam(),
+    );
     let outside = middle(&mut app, &target, &gpu);
     assert!(Pixel::Reddish.matches(outside), "outside the zone: {outside:?}");
 }

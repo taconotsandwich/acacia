@@ -150,9 +150,9 @@ fn bus_volume_at(editor: &Documents, fraction: f32) -> f32 {
     // The console fader's unstyled track fills its content box.
     let track = coordinates::content_rect(&document.layout_tree, node, layout);
     let thumb = controls::slider_thumb_rect(&editor.app.world, document, index).unwrap();
-    let pointer_x = layout.x + layout.width * fraction;
-    let start = track.x + thumb.width * 0.5;
-    let travel = track.width - thumb.width;
+    let pointer_x = layout.x() + layout.width() * fraction;
+    let start = track.x() + thumb.width() * 0.5;
+    let travel = track.width() - thumb.width();
     assert!(travel > 0.0);
     let position = ((pointer_x - start) / travel).clamp(0.0, 1.0);
     let bound = |name| view.value(index, name).unwrap().parse::<f32>().unwrap();

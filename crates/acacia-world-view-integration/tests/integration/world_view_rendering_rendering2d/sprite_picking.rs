@@ -1,5 +1,5 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Vector2};
 use acacia_editor_test_support::rendering2d_fixtures::loaded_atlas_2d;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_sprite_2d;
 use acacia_editor_test_support::rendering2d_fixtures::unloaded_sprite_2d;
@@ -61,7 +61,7 @@ fn pick_2d_rotated_sprite_hits_inside_obb_and_misses_axis_aligned_corner() {
         let h = Handle::<acacia_render2d::Sprite>::new(AssetId::new());
         let s = acacia_render2d::engine::sprite_from_atlas(
             loaded_atlas_2d(),
-            acacia_core::Rect::from_min_max(Vec2::ZERO, Vec2::new(16.0, 128.0)),
+            acacia_core::Rect::from_min_max(Vector2::ZERO, Vector2::new(16.0, 128.0)),
             Vec2::splat(0.5),
             100.0,
         );
@@ -73,9 +73,9 @@ fn pick_2d_rotated_sprite_hits_inside_obb_and_misses_axis_aligned_corner() {
     r.app.world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::ZERO)
+            .with_local_position(Vector2::ZERO)
             .with_local_rotation(std::f32::consts::FRAC_PI_2)
-            .with_local_scale(Vec2::ONE)
+            .with_local_scale(Vector2::ONE)
             .to_world(),
     );
     r.app
@@ -197,7 +197,7 @@ fn pick_2d_pivot_override_shifts_hit_region() {
     {
         *rend = rend
             .clone()
-            .with_pivot_mode(acacia_render2d::PivotMode::Override(Vec2::ZERO));
+            .with_pivot_mode(acacia_render2d::PivotMode::Override(Vector2::ZERO));
     }
     assert_eq!(
         r.pick_node_at(p.x, p.y).as_deref(),

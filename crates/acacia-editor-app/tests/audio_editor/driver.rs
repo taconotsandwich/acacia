@@ -1,4 +1,5 @@
 use acacia_app::{App, FrameDemand, FrameRenderMode, FrameUpdateMode, SortLayer, SortOrder, Time};
+use acacia_core::Vector2;
 use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
 use acacia_editor_host::world_view::factory::create_headless_world_view;
 use acacia_loader::{
@@ -344,11 +345,11 @@ fn fixture_with_document(
             .with_target_window(PRIMARY_WINDOW_ID)
             .with_sort_layer(SortLayer::new(1))
             .with_sort_order(SortOrder::new(0))
-            .with_reference_resolution([1280.0, 720.0])
+            .with_reference_resolution(Vector2::new(1280.0, 720.0))
             .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)
             .with_pixels_per_unit(100.0)
-            .with_world_size([1.0, 1.0])
+            .with_world_size(Vector2::new(1.0, 1.0))
             .with_depth_test(false)
             .with_face_camera(false),
     );

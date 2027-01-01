@@ -1,4 +1,4 @@
-use acacia_core::{Aabb3D, SkinInfluence, SkinInfluences};
+use acacia_core::{Aabb3D, SkinInfluence, SkinInfluences, Vector3};
 use std::sync::Arc;
 
 use acacia_mesh::{Mesh, MeshVertexAttributes, SurfaceVertex};
@@ -78,7 +78,7 @@ pub(crate) fn grid_mesh(side: usize, vertex_format: MeshVertexAttributes) -> Mes
         colors: Vec::new(),
         tangents: Vec::new(),
         indices,
-        bounds: Aabb3D::new(Vec3::ZERO, Vec3::new(1.0, 0.0, 1.0)),
+        bounds: Aabb3D::new(Vector3::ZERO, Vector3::new(1.0, 0.0, 1.0)),
         vertex_format,
         lods: Vec::new(),
     })

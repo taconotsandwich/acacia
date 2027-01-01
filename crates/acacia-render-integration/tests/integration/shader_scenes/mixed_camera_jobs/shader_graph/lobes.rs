@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector4;
 use acacia_material::Clearcoat;
 
 // The clearcoat inputs of the PBR output, by the order the palette gives them.
@@ -33,7 +34,7 @@ fn a_fed_clearcoat_input_coats_the_graph_as_the_pbr_material_of_its_coat() {
     assert_ne!(got[1], bare[1], "the coat changes the lit face");
 
     let material = PbrMaterial::default()
-        .with_base_color(Color::from_linear(glam::Vec4::new(red, green, blue, 1.0)))
+        .with_base_color(Color::from_linear(Vector4::new(red, green, blue, 1.0)))
         .with_metallic(0.25)
         .with_roughness(0.5)
         .with_clearcoat(Clearcoat {

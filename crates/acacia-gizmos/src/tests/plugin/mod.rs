@@ -1,4 +1,5 @@
 use acacia_app::App;
+#[cfg(not(feature = "server"))]
 use acacia_core::{Vector2, Vector3};
 
 use crate::GizmosPlugin;

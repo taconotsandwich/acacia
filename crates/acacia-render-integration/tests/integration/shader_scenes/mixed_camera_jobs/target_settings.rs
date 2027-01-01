@@ -1,7 +1,7 @@
 //! A Camera3D drawing after the render target settings change under it.
 
 use acacia_app::{App, SettingsProvider};
-use acacia_core::Color;
+use acacia_core::{Color, Quaternion, Vector3};
 use acacia_ecs::{IncludeInactive, WorldTransform3D};
 use acacia_gpu::{BindGroupStore, GpuDevice, TextureStore};
 use acacia_material::{CameraUniformBuffer, Material, SkyboxPipelineRes};
@@ -13,7 +13,6 @@ use acacia_render3d::skybox::Skybox;
 use acacia_render3d::{Camera3D, MaterialId, MeshRenderer};
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::SURFACE_SHADER_IMPORT;
-use glam::{Quat, Vec3};
 
 use super::project_material::load_project_material;
 use super::{
@@ -247,7 +246,7 @@ pub(super) fn project_box(app: &mut App, tint: Color) -> acacia_core::Entity {
             }]
         }),
         serde_json::json!({
-            "properties": {"tint": {"color": {"r": tint.r, "g": tint.g, "b": tint.b, "a": tint.a}}}
+            "properties": {"tint": {"color": {"r": tint.r(), "g": tint.g(), "b": tint.b(), "a": tint.a()}}}
         }),
         format!(
             r#"#import "{SURFACE_SHADER_IMPORT}"
@@ -290,9 +289,9 @@ pub(super) fn spawn_box(app: &mut App, material: MaterialId) -> acacia_core::Ent
     app.world.add_component(
         project_box,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(Vec3::new(16.0, 0.0, 10.0))
-            .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::new(32.0, 32.0, 1.0))
+            .with_local_position(Vector3::new(16.0, 0.0, 10.0))
+            .with_local_rotation(Quaternion::IDENTITY)
+            .with_local_scale(Vector3::new(32.0, 32.0, 1.0))
             .to_world(),
     );
     project_box

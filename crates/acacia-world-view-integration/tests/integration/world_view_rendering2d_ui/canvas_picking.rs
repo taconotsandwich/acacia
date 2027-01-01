@@ -1,6 +1,6 @@
+use acacia_core::Vector2;
 use acacia_editor_test_support::ui_fixtures::world_space_canvas;
 use acacia_rendering_editor::viewport::ViewportRenderer;
-use glam::Vec2;
 
 #[cfg(feature = "acacia-rendering2d")]
 #[test]
@@ -11,9 +11,9 @@ fn pick_2d_world_space_canvas_returns_node_without_camera2d() {
     r.app.world.add_component(
         placement,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::ZERO)
+            .with_local_position(Vector2::ZERO)
             .with_local_rotation(0.0)
-            .with_local_scale(Vec2::ONE)
+            .with_local_scale(Vector2::ONE)
             .to_world(),
     );
     let entity = r.app.world.spawn();

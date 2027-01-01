@@ -3,7 +3,8 @@
 //! window.
 
 use acacia_app::App;
-use acacia_core::{Color, Rect};
+use acacia_core::engine::ToScript;
+use acacia_core::{Color, Rect, Vector2, Vector2Int};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, GpuTextureId};
 use acacia_light2d::{AmbientLight, DirectionalLight2D, LightPlugin2D, PointLight2D};
@@ -55,7 +56,7 @@ fn lit_app_without_camera(gpu: &GpuDevice, format: TextureFormat) -> (App, GpuTe
     let atlas = atlas(&mut app, gpu, [GREY, GREY, GREY, 255]);
     let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(SIZE as f32)),
         Vec2::splat(0.5),
         1.0,
     ));
@@ -173,7 +174,7 @@ fn middle_of_each_light(gpu: &GpuDevice, format: TextureFormat, color: Color) ->
         app.world.add_component(
             light,
             DirectionalLight2D::default()
-                .with_direction(Vec2::X)
+                .with_direction(Vector2::UNIT_X)
                 .and_then(|light| light.with_color(color))
                 .unwrap(),
         );
@@ -268,7 +269,7 @@ fn a_lit_camera2d_lights_only_its_viewport_and_places_its_lights_there() {
         app.world.add_component(
             light,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(-8.0, 0.0))
+                .with_local_position(Vector2::new(-8.0, 0.0))
                 .to_world(),
         );
 
@@ -306,7 +307,7 @@ fn a_lit_camera2d_lights_its_tiles_as_its_sprites() {
         app.world.add_component(
             directional,
             DirectionalLight2D::default()
-                .with_direction(Vec2::X)
+                .with_direction(Vector2::UNIT_X)
                 .and_then(|light| light.with_intensity(0.5))
                 .unwrap(),
         );
@@ -328,7 +329,7 @@ fn each_camera2d_lights_its_own_view_with_the_lights_it_sees() {
         let atlas = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
         let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
             atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::splat(SIZE as f32)),
             Vec2::splat(0.5),
             1.0,
         ));
@@ -344,7 +345,7 @@ fn each_camera2d_lights_its_own_view_with_the_lights_it_sees() {
                 Vec2::new(x, 0.0),
             );
             let transform = acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(x, 0.0))
+                .with_local_position(Vector2::new(x, 0.0))
                 .to_world();
             let entity = app.world.spawn();
             app.world.add_component(entity, SpriteRenderer::new(sprite.clone()));
@@ -477,7 +478,7 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
             let image = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
             let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
                 image,
-                Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+                Rect::from_min_max(Vector2::ZERO, Vector2::splat(SIZE as f32)),
                 Vec2::splat(0.5),
                 1.0,
             ));
@@ -486,7 +487,7 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
             app.world.add_component(
                 entity,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(-32.0, 0.0))
+                    .with_local_position(Vector2::new(-32.0, 0.0))
                     .to_world(),
             );
             let light = app.world.spawn();
@@ -608,7 +609,7 @@ fn render_smooth_scene_image(
     use acacia_shader::ShaderVariantCache;
     use acacia_shader_aot::build_shader_library;
     use acacia_shader_test_support::shader_backend;
-    use glam::UVec2;
+
     use std::sync::Arc;
 
     let (world_x0, world_x1, world_y_bot, _row_y) = bar;
@@ -698,7 +699,7 @@ fn render_smooth_scene_image(
             let white = atlas(&mut app, gpu, [255, 255, 255, 255]);
             let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
                 white,
-                Rect::from_min_max(Vec2::ZERO, Vec2::new(bar_w as f32, 2.0)),
+                Rect::from_min_max(Vector2::ZERO, Vector2::new(bar_w as f32, 2.0)),
                 Vec2::ZERO,
                 1.0,
             ));
@@ -707,7 +708,7 @@ fn render_smooth_scene_image(
             app.world.add_component(
                 entity,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(world_x0, world_y_bot))
+                    .with_local_position(Vector2::new(world_x0, world_y_bot))
                     .to_world(),
             );
             if matches!(item, SmoothSceneItem::LitSprite) {
@@ -721,8 +722,8 @@ fn render_smooth_scene_image(
             let mut gizmos = app.world.resource_mut::<acacia_gizmos::Gizmos2D>();
             let mut scoped = gizmos.with_line_width(4.0 * bar_w as f32);
             scoped.line(
-                Vec2::new(center_x, world_y_bot - 2.0),
-                Vec2::new(center_x, world_y_bot + 4.0),
+                Vector2::new(center_x, world_y_bot - 2.0),
+                Vector2::new(center_x, world_y_bot + 4.0),
                 Color::WHITE,
             );
         }
@@ -842,7 +843,7 @@ fn moving_2d_point_light_updates_its_rendered_shadow_on_the_same_frame() {
     let bg_atlas = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
     let bg_sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
         bg_atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(SIZE as f32)),
         Vec2::splat(0.5),
         1.0,
     ));
@@ -858,10 +859,10 @@ fn moving_2d_point_light_updates_its_rendered_shadow_on_the_same_frame() {
         caster,
         ShadowCaster::default()
             .with_shape(vec![
-                Vec2::new(-2.0, -16.0),
-                Vec2::new(2.0, -16.0),
-                Vec2::new(2.0, 16.0),
-                Vec2::new(-2.0, 16.0),
+                Vector2::new(-2.0, -16.0),
+                Vector2::new(2.0, -16.0),
+                Vector2::new(2.0, 16.0),
+                Vector2::new(-2.0, 16.0),
             ])
             .unwrap(),
     );
@@ -869,7 +870,7 @@ fn moving_2d_point_light_updates_its_rendered_shadow_on_the_same_frame() {
     let light = app.world.spawn();
     let left_pos = Vec2::new(-6.0, 0.0);
     let right_pos = Vec2::new(6.0, 0.0);
-    let light_tf = Transform2D::identity().with_local_position(left_pos);
+    let light_tf = Transform2D::identity().with_local_position(left_pos.to_script());
     app.world.add_component(light, light_tf);
     app.world.add_component(light, light_tf.to_world());
     app.world.add_component(
@@ -912,7 +913,7 @@ fn moving_2d_point_light_updates_its_rendered_shadow_on_the_same_frame() {
     app.world
         .get_component_mut::<Transform2D>(light)
         .unwrap()
-        .set_local_position(right_pos);
+        .set_local_position(right_pos.to_script());
     let frame2 = render_frame(&mut app);
     let f2_left = pixel(&frame2, 20, 32);
     let f2_right = pixel(&frame2, 44, 32);

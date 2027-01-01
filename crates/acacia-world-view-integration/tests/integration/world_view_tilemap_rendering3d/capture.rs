@@ -1,13 +1,11 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::AssetId;
-use acacia_core::RectInt;
+use acacia_core::{AssetId, RectInt, Vector2, Vector2Int};
 use acacia_ecs::WorldTransform2D;
 use acacia_ecs::WorldTransform3D;
 use acacia_loader::Handle;
 use acacia_render3d::Camera3D;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::capture::counter_atlas;
-use glam::Vec2;
 
 #[cfg(all(feature = "acacia-rendering2d", feature = "acacia-tilemap"))]
 #[test]
@@ -28,8 +26,8 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
             atlas,
             glam::UVec2::splat(16),
             vec![TileDef2D::from_rect(acacia_core::Rect::from_min_max(
-                Vec2::ZERO,
-                Vec2::splat(16.0),
+                Vector2::ZERO,
+                Vector2::splat(16.0),
             ))],
         ),
     );
@@ -47,7 +45,7 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
             SortLayer::new(0),
             SortOrder::new(0),
         );
-        tilemap.set_tile(glam::IVec2::new(0, 0), TileCell2D::new(0)).unwrap();
+        tilemap.set_tile(Vector2Int::new(0, 0), TileCell2D::new(0)).unwrap();
         let entity = renderer.app.world.spawn();
         renderer.app.world.add_component(entity, WorldTransform2D::default());
         renderer.app.world.add_component(entity, layers);

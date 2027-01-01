@@ -7,7 +7,8 @@ use acacia_animation3d::graph::node::GraphNode;
 use acacia_animation3d::ragdoll::{RagdollBoneBinding, RagdollControl, RagdollMapping3D};
 use acacia_animation3d::{AnimationRuntimePlugin, BoneTransform, Skeleton3D, SkinningData};
 use acacia_app::{App, DefaultPlugins, Time};
-use acacia_core::{Asset, AssetId, BodyType, Entity, Resource};
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Asset, AssetId, BodyType, Entity, Resource, Vector3};
 use acacia_ecs::{
     ExecutionPlacement, FixedTimestep, FrameExecution, Phase, ScheduleNodeKey, Transform3D, WorldTransform3D,
 };
@@ -36,7 +37,7 @@ fn app(physics_first: bool) -> App {
     app.world.resource_mut::<FixedTimestep>().fixed_delta_secs = 0.1;
     let mut config = app.world.resource_mut::<PhysicsSettings3D>();
     config.fixed_timestep = 0.1;
-    config.gravity = Vec3::ZERO;
+    config.gravity = Vector3::ZERO;
     app
 }
 
@@ -44,16 +45,16 @@ fn set_transform(app: &mut App, entity: Entity, transform: BoneTransform) {
     app.world.insert(
         entity,
         Transform3D::identity()
-            .with_local_position(transform.translation)
-            .with_local_rotation(transform.rotation)
-            .with_local_scale(transform.scale),
+            .with_local_position(transform.translation.to_script())
+            .with_local_rotation(transform.rotation.to_script())
+            .with_local_scale(transform.scale.to_script()),
     );
     app.world.insert(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(transform.translation)
-            .with_local_rotation(transform.rotation)
-            .with_local_scale(transform.scale)
+            .with_local_position(transform.translation.to_script())
+            .with_local_rotation(transform.rotation.to_script())
+            .with_local_scale(transform.scale.to_script())
             .to_world(),
     );
 }
@@ -147,8 +148,8 @@ fn tick(app: &mut App) {
 /// Move `controller` one unit down, so the bone its body follows does too.
 fn lower(app: &mut App, controller: Entity) {
     let mut transform = app.world.get_component_mut::<Transform3D>(controller).unwrap();
-    let lowered = transform.local_position() - Vec3::Y;
-    transform.set_local_position(lowered);
+    let lowered = transform.local_position().to_glam() - Vec3::Y;
+    transform.set_local_position(lowered.to_script());
 }
 
 /// Start a transition the way a script does, through the checks every script
@@ -165,7 +166,12 @@ fn request(app: &mut App, controller: Entity, simulate: bool, seconds: f32) {
 }
 
 fn body_position(app: &App, body: Entity) -> Vec3 {
-    app.world.resource::<PhysicsWorld3D>().body_pose(body).unwrap().0
+    app.world
+        .resource::<PhysicsWorld3D>()
+        .body_pose(body)
+        .unwrap()
+        .0
+        .to_glam()
 }
 
 /// Put `controller`'s skeleton back to loading, as a spawned prefab's is;
@@ -183,8 +189,8 @@ fn hold_skeleton(app: &mut App, controller: Entity) -> (Handle<Skeleton3D>, Skel
 /// authored.
 fn push(app: &mut App, body: Entity) {
     let mut physics = app.world.resource_mut::<PhysicsWorld3D>();
-    physics.set_linear_velocity(body, Vec3::NEG_Y * 5.0);
-    physics.set_angular_velocity(body, Vec3::Z * 2.0);
+    physics.set_linear_velocity(body, (Vec3::NEG_Y * 5.0).to_script());
+    physics.set_angular_velocity(body, (Vec3::Z * 2.0).to_script());
 }
 
 fn set_update_mode(app: &mut App, controller: Entity, mode: AnimationUpdateMode) {
@@ -200,12 +206,12 @@ fn set_update_mode(app: &mut App, controller: Entity, mode: AnimationUpdateMode)
 fn assert_on_the_lowered_bone(app: &App, body: Entity) {
     let (position, rotation) = app.world.resource::<PhysicsWorld3D>().body_pose(body).unwrap();
     assert!(
-        position.abs_diff_eq(Vec3::new(3.0, 2.0, 0.0), 1e-4),
+        position.to_glam().abs_diff_eq(Vec3::new(3.0, 2.0, 0.0), 1e-4),
         "body at {position}"
     );
     assert!(
-        rotation.abs_diff_eq(Quat::from_rotation_z(0.4), 1e-4),
-        "body turned {rotation}"
+        rotation.to_glam().abs_diff_eq(Quat::from_rotation_z(0.4), 1e-4),
+        "body turned {rotation:?}"
     );
 }
 
@@ -234,12 +240,13 @@ fn kinematic_targets_reach_the_same_step_in_either_plugin_registration_order() {
         tick(&mut app);
         let physics = app.world.resource::<PhysicsWorld3D>();
         let (position, rotation) = physics.body_pose(body).unwrap();
-        assert!(position.abs_diff_eq(Vec3::new(3.0, 2.0, 0.0), 1e-4));
-        assert!(rotation.abs_diff_eq(Quat::from_rotation_z(0.4), 1e-4));
+        assert!(position.to_glam().abs_diff_eq(Vec3::new(3.0, 2.0, 0.0), 1e-4));
+        assert!(rotation.to_glam().abs_diff_eq(Quat::from_rotation_z(0.4), 1e-4));
         assert!(
             physics
                 .linear_velocity(body)
                 .unwrap()
+                .to_glam()
                 .abs_diff_eq(Vec3::NEG_Y * 10.0, 1e-3)
         );
     }
@@ -274,12 +281,13 @@ fn simulated_body_blends_back_after_the_step_and_redraw_does_not_advance_it() {
     tick(&mut app);
     app.world
         .resource_mut::<PhysicsWorld3D>()
-        .set_linear_velocity(body, Vec3::X * 2.0);
+        .set_linear_velocity(body, (Vec3::X * 2.0).to_script());
     tick(&mut app);
     let (body_position, body_rotation) = app.world.resource::<PhysicsWorld3D>().body_pose(body).unwrap();
     assert!((body_position.x - 3.2).abs() < 1e-4);
-    let expected_bone_world = Mat4::from_scale_rotation_translation(Vec3::splat(2.0), body_rotation, body_position)
-        * body_from_bone().inverse();
+    let expected_bone_world =
+        Mat4::from_scale_rotation_translation(Vec3::splat(2.0), body_rotation.to_glam(), body_position.to_glam())
+            * body_from_bone().inverse();
     let pose = app
         .world
         .get::<PoseOutput>(controller)
@@ -322,7 +330,7 @@ fn omitted_lod_bone_can_still_receive_physics_and_publish_a_full_palette() {
     tick(&mut app);
     app.world
         .resource_mut::<PhysicsWorld3D>()
-        .set_linear_velocity(body, Vec3::X);
+        .set_linear_velocity(body, Vector3::UNIT_X);
     tick(&mut app);
     let pose = app.world.get::<PoseOutput>(controller).unwrap();
     assert_eq!(pose.local_transforms.len(), 2);
@@ -456,7 +464,7 @@ fn a_dynamic_body_that_moved_while_another_row_had_no_transform_follows_its_bone
 #[test]
 fn a_dynamic_body_given_its_first_world_transform_before_physics_sync_keeps_its_authored_offset() {
     let mut app = app(true);
-    app.world.resource_mut::<PhysicsSettings3D>().gravity = Vec3::NEG_Y * 20.0;
+    app.world.resource_mut::<PhysicsSettings3D>().gravity = (Vec3::NEG_Y * 20.0).to_script();
     let (controller, body) = scene(&mut app, BodyType::Dynamic, 1.0);
     app.world
         .get_component_mut::<Rigidbody3D>(body)
@@ -465,9 +473,9 @@ fn a_dynamic_body_given_its_first_world_transform_before_physics_sync_keeps_its_
     assert!(app.world.remove_component::<Transform3D>(body));
     assert!(app.world.remove_component::<WorldTransform3D>(body));
     let local = Transform3D::identity()
-        .with_local_position(Vec3::new(3.0, 3.0, 0.0))
-        .with_local_rotation(Quat::from_rotation_z(0.4))
-        .with_local_scale(Vec3::splat(2.0));
+        .with_local_position(Vector3::new(3.0, 3.0, 0.0))
+        .with_local_rotation(Quat::from_rotation_z(0.4).to_script())
+        .with_local_scale(Vector3::splat(2.0));
     let authored = local.to_world();
     let placed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let placed_in_system = placed.clone();
@@ -503,7 +511,7 @@ fn a_dynamic_body_given_its_first_world_transform_before_physics_sync_keeps_its_
 #[test]
 fn inactive_controller_body_transformed_before_physics_sync_keeps_offset() {
     let mut app = app(true);
-    app.world.resource_mut::<PhysicsSettings3D>().gravity = Vec3::NEG_Y * 20.0;
+    app.world.resource_mut::<PhysicsSettings3D>().gravity = (Vec3::NEG_Y * 20.0).to_script();
     let (controller, body) = scene(&mut app, BodyType::Dynamic, 1.0);
     app.world
         .get_component_mut::<Rigidbody3D>(body)
@@ -513,9 +521,9 @@ fn inactive_controller_body_transformed_before_physics_sync_keeps_offset() {
     assert!(app.world.remove_component::<WorldTransform3D>(body));
     app.world.set_active(controller, false);
     let local = Transform3D::identity()
-        .with_local_position(Vec3::new(3.0, 3.0, 0.0))
-        .with_local_rotation(Quat::from_rotation_z(0.4))
-        .with_local_scale(Vec3::splat(2.0));
+        .with_local_position(Vector3::new(3.0, 3.0, 0.0))
+        .with_local_rotation(Quat::from_rotation_z(0.4).to_script())
+        .with_local_scale(Vector3::splat(2.0));
     let authored = local.to_world();
     let placed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let placed_in_system = placed.clone();

@@ -2,6 +2,7 @@
 //! it holds, a window to the scene above, the water's blue mirrored past
 //! it, and a waterline where the surface crosses the near plane.
 
+use acacia_core::engine::ToGlam;
 use acacia_ecs::WorldTransform3D;
 use glam::{Quat, Vec3};
 
@@ -118,8 +119,12 @@ impl Scene {
             .get_component_mut::<WorldTransform3D>(self.camera)
             .unwrap();
         let previous = transform.rotation();
-        *transform = acacia_ecs::engine::world_transform_3d(transform.position(), rotation, transform.scale());
-        previous
+        *transform = acacia_ecs::engine::world_transform_3d(
+            transform.position().to_glam(),
+            rotation,
+            transform.scale().to_glam(),
+        );
+        previous.to_glam()
     }
 
     /// Move the camera to `position`, and return where it was.
@@ -130,7 +135,11 @@ impl Scene {
             .get_component_mut::<WorldTransform3D>(self.camera)
             .unwrap();
         let previous = transform.position();
-        *transform = acacia_ecs::engine::world_transform_3d(position, transform.rotation(), transform.scale());
-        previous
+        *transform = acacia_ecs::engine::world_transform_3d(
+            position,
+            transform.rotation().to_glam(),
+            transform.scale().to_glam(),
+        );
+        previous.to_glam()
     }
 }

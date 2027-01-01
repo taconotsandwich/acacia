@@ -41,8 +41,7 @@ public readonly struct Ray : IEquatable<Ray>
     public Vector3 GetPoint(float distance) => Origin + Direction * distance;
 
     /// <summary>The point of the ray closest to <paramref name="point"/>.</summary>
-    public Vector3 ClosestPoint(Vector3 point) =>
-        GetPoint(MathF.Max(Vector3.Dot(point - Origin, Direction), 0f));
+    public Vector3 ClosestPoint(Vector3 point) => GetPoint(MathF.Max(Vector3.Dot(point - Origin, Direction), 0f));
 
     /// <summary>
     /// The distance along the ray at which it enters

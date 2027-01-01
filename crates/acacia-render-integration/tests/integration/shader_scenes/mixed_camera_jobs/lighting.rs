@@ -1,6 +1,8 @@
-use acacia_core::Color;
+use acacia_core::engine::ToScript;
+use acacia_core::{Color, Vector2};
 
 use super::*;
+use glam::Vec3;
 
 #[test]
 fn a_camera3d_output_does_not_build_the_camera2d_lighting_layer() {
@@ -68,7 +70,7 @@ fn a_lit_camera2d_overlay_keeps_the_camera3d_image_behind_it() {
     app.world.add_component(
         camera,
         acacia_ecs::Transform2D::identity()
-            .with_local_position(Vec2::new(32.0, 0.0))
+            .with_local_position(Vector2::new(32.0, 0.0))
             .to_world(),
     );
     let light = app.world.spawn();
@@ -112,7 +114,7 @@ fn a_camera3d_lights_its_world_sprites_with_the_projects_2d_lights() {
                     app.world.add_component(
                         camera2d,
                         acacia_ecs::Transform2D::identity()
-                            .with_local_position(Vec2::splat(1000.0))
+                            .with_local_position(Vector2::splat(1000.0))
                             .to_world(),
                     );
                 }
@@ -166,7 +168,7 @@ fn a_camera3d_world_sprites_honour_2d_light_target_sort_layers() {
         let atlas = white_atlas(&mut app, &gpu);
         let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
             atlas,
-            Rect::from_min_max(Vec2::ZERO, Vec2::new(32.0, SIZE as f32)),
+            Rect::from_min_max(Vector2::ZERO, Vector2::new(32.0, SIZE as f32)),
             Vec2::splat(0.5),
             1.0,
         ));
@@ -179,7 +181,7 @@ fn a_camera3d_world_sprites_honour_2d_light_target_sort_layers() {
             app.world.add_component(
                 e,
                 acacia_ecs::Transform2D::identity()
-                    .with_local_position(Vec2::new(x, 0.0))
+                    .with_local_position(Vector2::new(x, 0.0))
                     .to_world(),
             );
         }
@@ -318,7 +320,7 @@ fn render_deferred_2d_shadow_case<L: acacia_ecs::Component + Clone + Send + Sync
     let atlas = super::super::render2d_frame::atlas(&mut app, gpu, [128, 128, 128, 255]);
     let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(SIZE as f32)),
         Vec2::splat(0.5),
         1.0,
     ));
@@ -332,7 +334,7 @@ fn render_deferred_2d_shadow_case<L: acacia_ecs::Component + Clone + Send + Sync
     app.world.add_component(
         caster,
         acacia_light2d::ShadowCaster::default()
-            .with_shape(caster_shape.to_vec())
+            .with_shape(caster_shape.to_vec().to_script())
             .unwrap(),
     );
 
@@ -404,7 +406,7 @@ fn render_forward_2d_shadow_case<L: acacia_ecs::Component + Clone + Send + Sync 
     let atlas = super::super::render2d_frame::atlas(&mut app, gpu, [128, 128, 128, 255]);
     let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
         atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(SIZE as f32)),
         Vec2::splat(0.5),
         1.0,
     ));
@@ -418,7 +420,7 @@ fn render_forward_2d_shadow_case<L: acacia_ecs::Component + Clone + Send + Sync 
     app.world.add_component(
         caster,
         acacia_light2d::ShadowCaster::default()
-            .with_shape(caster_shape.to_vec())
+            .with_shape(caster_shape.to_vec().to_script())
             .unwrap(),
     );
 
@@ -467,7 +469,7 @@ fn forward_and_deferred_2d_point_light_shadows_match_across_strength_and_softnes
             .and_then(|l| l.with_shadow_strength(strength))
             .and_then(|l| l.with_shadow_softness(softness))
             .unwrap();
-        let light_tf = acacia_ecs::Transform2D::identity().with_local_position(light_pos);
+        let light_tf = acacia_ecs::Transform2D::identity().with_local_position(light_pos.to_script());
         let deferred = render_deferred_2d_shadow_case(&gpu, &half_wall, light_tf, &light);
         let forward = render_forward_2d_shadow_case(&gpu, &half_wall, light_tf, &light);
 
@@ -497,7 +499,7 @@ fn forward_and_deferred_2d_spot_light_match_across_cone_edge_and_shadows() {
         return;
     };
     let light_tf = acacia_ecs::Transform2D::identity()
-        .with_local_position(Vec2::new(-10.0, 0.0))
+        .with_local_position(Vector2::new(-10.0, 0.0))
         .with_local_rotation(0.2);
     let half_wall = [
         Vec2::new(-1.0, -20.0),

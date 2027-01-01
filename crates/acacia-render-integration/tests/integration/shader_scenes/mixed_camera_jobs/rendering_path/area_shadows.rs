@@ -1,5 +1,7 @@
 //! Rect and disc map shadows through the shared forward/deferred lighting.
 
+use acacia_core::engine::ToScript;
+use acacia_core::{Quaternion, Vector2};
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{DiscLight, RectLight, ShadowConfig, ShadowFilter};
@@ -28,7 +30,7 @@ fn area_light(app: &mut acacia_app::App, scene: Scene) -> acacia_ecs::Entity {
             RectLight::default()
                 .with_intensity(scene.power)
                 .unwrap()
-                .with_size(size)
+                .with_size(size.to_script())
                 .unwrap()
                 .with_casts_shadows(scene.casts_shadows),
         ),
@@ -45,8 +47,8 @@ fn area_light(app: &mut acacia_app::App, scene: Scene) -> acacia_ecs::Entity {
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(FACE + Vec3::new(-8.0, 0.0, 8.0))
-            .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4 + scene.yaw))
+            .with_local_position((FACE + Vec3::new(-8.0, 0.0, 8.0)).to_script())
+            .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4 + scene.yaw).to_script())
             .to_world(),
     );
     entity
@@ -675,15 +677,15 @@ fn turning_area_light_draws_newly_active_face_and_clears_inactive_face() {
             RectLight::default()
                 .with_intensity(4000.0)
                 .unwrap()
-                .with_size(Vec2::splat(0.4))
+                .with_size(Vector2::splat(0.4))
                 .unwrap()
                 .with_casts_shadows(true),
         );
         app.world.add_component(
             light,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(light_pos)
-                .with_local_rotation(Quat::IDENTITY)
+                .with_local_position(light_pos.to_script())
+                .with_local_rotation(Quaternion::IDENTITY)
                 .to_world(),
         );
         // ShadowsOnly keeps the camera's sightline to FACE clear while casting
@@ -710,8 +712,8 @@ fn turning_area_light_draws_newly_active_face_and_clears_inactive_face() {
 
         // Frame 2: turn 180 deg to point -Z toward FACE (-Z face 5 becomes active; +Z face 4 becomes inactive).
         *app.world.get_component_mut::<WorldTransform3D>(light).unwrap() = acacia_ecs::Transform3D::identity()
-            .with_local_position(light_pos)
-            .with_local_rotation(Quat::from_rotation_y(std::f32::consts::PI))
+            .with_local_position(light_pos.to_script())
+            .with_local_rotation(Quat::from_rotation_y(std::f32::consts::PI).to_script())
             .to_world();
         let shadowed = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
         let pos_z_frame2 = cube_layer_depths(&app, &gpu, 0, 4);
@@ -743,8 +745,8 @@ fn turning_area_light_draws_newly_active_face_and_clears_inactive_face() {
             .unwrap()
             .set_casts_shadows(true);
         *app.world.get_component_mut::<WorldTransform3D>(light).unwrap() = acacia_ecs::Transform3D::identity()
-            .with_local_position(light_pos)
-            .with_local_rotation(Quat::IDENTITY)
+            .with_local_position(light_pos.to_script())
+            .with_local_rotation(Quaternion::IDENTITY)
             .to_world();
         render(&mut app, &target, &gpu);
         let pos_z_frame3 = cube_layer_depths(&app, &gpu, 0, 4);

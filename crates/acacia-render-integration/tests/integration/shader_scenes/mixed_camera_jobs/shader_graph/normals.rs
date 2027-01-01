@@ -1,6 +1,7 @@
 use super::super::surface_lighting::sun;
 use super::*;
-use acacia_core::{TextureColorSpace, VariableScope};
+use acacia_core::engine::ToGlam;
+use acacia_core::{TextureColorSpace, VariableScope, Vector4};
 use acacia_ecs::engine::world_transform_3d;
 use acacia_ecs::{Active, Entity, WorldTransform3D};
 use acacia_graph::{EdgeId, GraphDocument, GraphEdge, GraphEndpoint, descriptor};
@@ -129,8 +130,8 @@ fn mirrored(app: &mut App) {
         let mut transform = app.world.get_component_mut::<WorldTransform3D>(id).unwrap();
         if transform.position().z == 10.0 {
             let rotation = Quat::from_rotation_z(0.3) * Quat::from_rotation_y(0.15);
-            let scale = transform.scale() * Vec3::new(-1.0, 1.0, 1.0);
-            *transform = world_transform_3d(transform.position(), rotation, scale);
+            let scale = transform.scale().to_glam() * Vec3::new(-1.0, 1.0, 1.0);
+            *transform = world_transform_3d(transform.position().to_glam(), rotation, scale);
         }
     }
 }
@@ -143,7 +144,7 @@ fn a_normal_mapped_pbr_graph_matches_the_builtin_material() {
     let normal = normal_map();
     let disabled = ["acacia::world_sprites"];
     let material = PbrMaterial::default()
-        .with_base_color(Color::from_linear(glam::Vec4::new(0.6, 0.3, 0.2, 1.0)))
+        .with_base_color(Color::from_linear(Vector4::new(0.6, 0.3, 0.2, 1.0)))
         .with_metallic(0.25)
         .with_roughness(0.5)
         .with_normal_texture(Some(normal.clone()))
@@ -212,7 +213,7 @@ fn reoriented_normal_blending_matches_the_base_to_detail_rotation() {
         let expected = Quat::from_rotation_arc(Vec3::Z, base) * detail;
         let rgb = expected * 0.5 + Vec3::splat(0.5);
         let material =
-            UnlitMaterial::default().with_base_color(Color::from_linear(glam::Vec4::new(rgb.x, rgb.y, rgb.z, 1.0)));
+            UnlitMaterial::default().with_base_color(Color::from_linear(Vector4::new(rgb.x, rgb.y, rgb.z, 1.0)));
         let want = world_space_pixels(&gpu, 1, &material, None, &[], NO_EXTRA);
         let mut document = graph_of(Keys::NODE_OUTPUT_UNLIT, &[]);
         let output = document.nodes[0].clone();

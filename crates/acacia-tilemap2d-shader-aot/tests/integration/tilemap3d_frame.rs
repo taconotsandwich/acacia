@@ -1,6 +1,7 @@
 //! A Tilemap3D draws its chunks through the static instance batches: one
 //! unlit draw per (chunk, tile part), each cell turned by its orientation.
 
+use acacia_core::engine::ToScript;
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 
 use std::{
@@ -10,9 +11,7 @@ use std::{
 };
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
-use acacia_core::AssetState;
-use acacia_core::ShaderBackend;
-use acacia_core::{Asset, AssetId, Entity};
+use acacia_core::{Asset, AssetId, AssetState, Entity, ShaderBackend, Vector3, Vector3Int};
 use acacia_ecs::{RenderLayers, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::{AssetServer, Handle, MemoryProvider, TomlCatalog};
@@ -25,7 +24,7 @@ use acacia_tilemap3d::{
     CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource3D, TilePart3D, Tilemap3D,
     TilemapPlugin3D, TilemapRenderPlugin3D,
 };
-use glam::{Affine3A, IVec3, Quat, Vec3};
+use glam::{Affine3A, Quat, Vec3};
 
 const SIZE: u32 = 96;
 const RED: acacia_core::Color = acacia_core::Color::new(1.0, 0.0, 0.0, 1.0);
@@ -155,9 +154,9 @@ impl Scene {
         app.world.add_component(
             camera,
             acacia_ecs::Transform3D::identity()
-                .with_local_position(Vec3::new(0.0, 0.0, 6.0))
-                .with_local_rotation(Quat::from_rotation_y(std::f32::consts::PI))
-                .with_local_scale(Vec3::ONE)
+                .with_local_position(Vector3::new(0.0, 0.0, 6.0))
+                .with_local_rotation(Quat::from_rotation_y(std::f32::consts::PI).to_script())
+                .with_local_scale(Vector3::ONE)
                 .to_world(),
         );
 
@@ -190,7 +189,7 @@ impl Scene {
         let mut tilemap = Tilemap3D::new();
         tilemap.set_tileset(tileset);
         // Cells centred on y = 0 so the middle row crosses them.
-        tilemap.set_tile_anchor(Vec3::new(0.5, 0.0, 0.5)).unwrap();
+        tilemap.set_tile_anchor(Vector3::new(0.5, 0.0, 0.5)).unwrap();
         let turned = CellOrientation::IDENTITY.rotate_y(2);
         for (x, cell) in [
             (0, TileCell3D::new(0, CellOrientation::IDENTITY)),
@@ -198,7 +197,7 @@ impl Scene {
             (2, TileCell3D::new(1, CellOrientation::IDENTITY)),
             (-3, TileCell3D::new(1, CellOrientation::IDENTITY)),
         ] {
-            tilemap.set_tile(IVec3::new(x, 0, 0), cell).unwrap();
+            tilemap.set_tile(Vector3Int::new(x, 0, 0), cell).unwrap();
         }
         let entity = app.world.spawn();
         app.world.add_component(entity, tilemap);
@@ -309,7 +308,7 @@ fn tilemap3d_floor_draws_its_tiles_with_orientation() {
         .world
         .get_component_mut::<Tilemap3D>(scene.tilemap)
         .unwrap()
-        .set_tile(IVec3::new(1, 0, 0), TileCell3D::EMPTY)
+        .set_tile(Vector3Int::new(1, 0, 0), TileCell3D::EMPTY)
         .unwrap();
     let pixels = scene.render(&gpu);
     assert_eq!(scene.app.world.resource::<DrawLists>().unlit.len(), 3);

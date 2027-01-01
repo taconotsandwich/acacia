@@ -128,7 +128,7 @@ fn a_ranged_fields_slider_sets_its_value() {
         let node = document.resolve(&app.world, element).unwrap();
         acacia_ui_mount::systems::controls::slider_thumb_rect(&app.world, document, node).unwrap()
     };
-    let centre = knob.x + knob.width / 2.0;
+    let centre = knob.x() + knob.width() / 2.0;
     let expected = track[0] + track[1] * set as f32 / 200.0;
     assert!((centre - expected).abs() < 1.5, "{centre} {expected}");
     click_at(&mut app, [centre + 2.0, middle]);
@@ -167,7 +167,7 @@ fn a_ranged_fields_knob_sits_at_the_number_its_text_rounds() {
         let node = document.resolve(&app.world, element).unwrap();
         acacia_ui_mount::systems::controls::slider_thumb_rect(&app.world, document, node).unwrap()
     };
-    let centre = knob.x + knob.width / 2.0;
+    let centre = knob.x() + knob.width() / 2.0;
     let expected = track[0] + track[1] * 0.4;
     assert!((centre - expected).abs() < 1.5, "{centre} {expected}");
     app.shutdown().unwrap();

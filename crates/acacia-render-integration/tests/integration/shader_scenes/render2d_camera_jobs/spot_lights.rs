@@ -3,10 +3,11 @@
 //! `PointLight2D`, zero light outside the cone with bands + dither, shadow
 //! strength/softness, and the shared 16-slot shadow budget with `PointLight2D`.
 
+use acacia_core::engine::ToScript;
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
-use acacia_core::{Color, Entity, Rect};
+use acacia_core::{Color, Entity, Rect, Vector2};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Children, Parent, Transform2D};
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, GpuTextureId};
@@ -59,7 +60,7 @@ fn build_spot_app(gpu: &GpuDevice, caster_shape: Vec<Vec2>) -> (App, GpuTextureI
     let bg_atlas = atlas(&mut app, gpu, [GREY, GREY, GREY, 255]);
     let bg_sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
         bg_atlas,
-        Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Rect::from_min_max(Vector2::ZERO, Vector2::splat(SIZE as f32)),
         Vec2::splat(0.5),
         1.0,
     ));
@@ -72,8 +73,10 @@ fn build_spot_app(gpu: &GpuDevice, caster_shape: Vec<Vec2>) -> (App, GpuTextureI
         let caster_tf = Transform2D::identity();
         app.world.add_component(caster, caster_tf);
         app.world.add_component(caster, caster_tf.to_world());
-        app.world
-            .add_component(caster, ShadowCaster::default().with_shape(caster_shape).unwrap());
+        app.world.add_component(
+            caster,
+            ShadowCaster::default().with_shape(caster_shape.to_script()).unwrap(),
+        );
     }
 
     (app, output)
@@ -166,7 +169,7 @@ fn spot_light_2d_aims_along_right_with_rotated_parent_and_negative_scale() {
         let (mut scaled_app, scaled_out) = build_spot_app(&gpu, Vec::new());
         spawn_spot(
             &mut scaled_app,
-            Transform2D::identity().with_local_scale(scale),
+            Transform2D::identity().with_local_scale(scale.to_script()),
             spot.clone(),
         );
         let scaled_pixels = step_and_read(&mut scaled_app, &gpu, scaled_out);
@@ -331,11 +334,19 @@ fn spot_light_2d_wide_angle_pi_matches_point_light_pixel_for_pixel() {
         .unwrap();
 
     let (mut point_app, point_out) = build_spot_app(&gpu, wall.clone());
-    spawn_point(&mut point_app, Transform2D::identity().with_local_position(pos), point);
+    spawn_point(
+        &mut point_app,
+        Transform2D::identity().with_local_position(pos.to_script()),
+        point,
+    );
     let point_pixels = step_and_read(&mut point_app, &gpu, point_out);
 
     let (mut spot_app, spot_out) = build_spot_app(&gpu, wall);
-    spawn_spot(&mut spot_app, Transform2D::identity().with_local_position(pos), spot);
+    spawn_spot(
+        &mut spot_app,
+        Transform2D::identity().with_local_position(pos.to_script()),
+        spot,
+    );
     let spot_pixels = step_and_read(&mut spot_app, &gpu, spot_out);
 
     assert!(
@@ -374,7 +385,11 @@ fn spot_light_2d_casts_soft_shadows_and_shares_16_slot_budget_with_point_lights(
 
     let render = |wall: Vec<Vec2>, light: SpotLight2D| {
         let (mut app, out) = build_spot_app(&gpu, wall);
-        spawn_spot(&mut app, Transform2D::identity().with_local_position(pos), light);
+        spawn_spot(
+            &mut app,
+            Transform2D::identity().with_local_position(pos.to_script()),
+            light,
+        );
         step_and_read(&mut app, &gpu, out)
     };
 
@@ -408,11 +423,11 @@ fn spot_light_2d_casts_soft_shadows_and_shares_16_slot_budget_with_point_lights(
         .unwrap();
     let first_point = spawn_point(
         &mut mix_app,
-        Transform2D::identity().with_local_position(Vec2::new(-6.0, 0.0)),
+        Transform2D::identity().with_local_position(Vector2::new(-6.0, 0.0)),
         point_filler.clone(),
     );
     for i in 1..SHADOW_LIGHT_SOFT_CAP {
-        let tf = Transform2D::identity().with_local_position(Vec2::new(-6.0, 0.0));
+        let tf = Transform2D::identity().with_local_position(Vector2::new(-6.0, 0.0));
         if i % 2 == 0 {
             spawn_point(&mut mix_app, tf, point_filler.clone());
         } else {
@@ -421,7 +436,7 @@ fn spot_light_2d_casts_soft_shadows_and_shares_16_slot_budget_with_point_lights(
     }
     spawn_spot(
         &mut mix_app,
-        Transform2D::identity().with_local_position(Vec2::new(-6.0, 0.0)),
+        Transform2D::identity().with_local_position(Vector2::new(-6.0, 0.0)),
         SpotLight2D::default()
             .with_radius(64.0)
             .and_then(|l| l.with_intensity(20.0))

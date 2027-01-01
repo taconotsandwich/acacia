@@ -6,12 +6,12 @@
 //! stream and replay the same frame plan, so the live set must match
 //! exactly in size and each particle's state within float tolerance.
 
+use acacia_core::engine::ToScript;
 use std::sync::Arc;
 
 use acacia_app::{App, Time};
 use acacia_binary::binary_value::encode as encode_binary_value;
-use acacia_core::AssetState;
-use acacia_core::{AssetId, AssetRef, Entity};
+use acacia_core::{AssetId, AssetRef, AssetState, Entity, Vector3, Vector4};
 use acacia_ecs::WorldTransform3D;
 use acacia_loader::AssetServer;
 use acacia_particles3d::{CpuParticleSystem3D, GpuParticleSystem3D, Particle3D, ParticleEmitParams3D};
@@ -20,7 +20,7 @@ use acacia_vfx::{
     ColorModifier, Curve, DragModifier, EmitterShapeDesc, GravityModifier, ModifierDesc, ParticleBackend,
     ParticleColor, ParticleEffect, ParticleSystemState, ParticleValue, RotationModifier, SimulationSpace, SizeModifier,
 };
-use glam::{EulerRot, Quat, Vec3, Vec4};
+use glam::{EulerRot, Quat};
 
 use super::vfx_parity_shared::{DT, FRAMES, SEED, close, library, step};
 
@@ -45,13 +45,14 @@ fn fountain(space: SimulationSpace) -> ParticleEffect {
     acacia_vfx::engine::effect::initial_mut(&mut effect).size = ParticleValue::range(0.1, 0.3);
     acacia_vfx::engine::effect::initial_mut(&mut effect).rotation = ParticleValue::range(0.0, 6.0);
     acacia_vfx::engine::effect::initial_mut(&mut effect).angular_velocity = ParticleValue::range(-1.0, 1.0);
-    acacia_vfx::engine::effect::initial_mut(&mut effect).color = ParticleColor::constant(Vec4::new(1.0, 0.5, 0.2, 1.0));
+    acacia_vfx::engine::effect::initial_mut(&mut effect).color =
+        ParticleColor::constant(Vector4::new(1.0, 0.5, 0.2, 1.0));
     *acacia_vfx::engine::effect::modifiers_mut(&mut effect) = vec![
-        ModifierDesc::Gravity(GravityModifier::new(Vec3::new(0.0, -9.81, 0.0))),
+        ModifierDesc::Gravity(GravityModifier::new(Vector3::new(0.0, -9.81, 0.0))),
         ModifierDesc::LinearDrag(DragModifier::new(0.5)),
         ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(Curve::from_pairs([
-            (0.0, Vec4::ONE),
-            (1.0, Vec4::new(1.0, 0.0, 0.0, 0.0)),
+            (0.0, Vector4::ONE),
+            (1.0, Vector4::new(1.0, 0.0, 0.0, 0.0)),
         ])))),
         ModifierDesc::SizeOverLifetime(SizeModifier::new(ParticleValue::curve(Curve::from_pairs([
             (0.0, 1.0),
@@ -70,9 +71,9 @@ fn fountain(space: SimulationSpace) -> ParticleEffect {
 /// authored turns about +Y.
 fn tumbling() -> ParticleEmitParams3D {
     ParticleEmitParams3D::new()
-        .with_rotation(Quat::from_euler(EulerRot::YXZ, 0.4, -0.7, 1.1))
-        .with_angular_velocity(Vec3::new(1.5, -0.5, 2.0))
-        .with_custom_data(Vec4::new(0.25, -1.0, 3.5, 8.0))
+        .with_rotation(Quat::from_euler(EulerRot::YXZ, 0.4, -0.7, 1.1).to_script())
+        .with_angular_velocity(Vector3::new(1.5, -0.5, 2.0))
+        .with_custom_data(Vector4::new(0.25, -1.0, 3.5, 8.0))
 }
 
 /// Queue `count` particles with `params` on the system in a world from
@@ -219,9 +220,9 @@ fn gpu_particles_match_the_cpu_backend_in_world_space() {
 #[test]
 fn gpu_particles_match_the_cpu_backend_in_a_moved_local_frame() {
     let transform = acacia_ecs::Transform3D::identity()
-        .with_local_position(Vec3::new(3.0, -1.0, 2.0))
-        .with_local_rotation(Quat::from_rotation_z(0.7) * Quat::from_rotation_x(-0.3))
-        .with_local_scale(Vec3::ONE)
+        .with_local_position(Vector3::new(3.0, -1.0, 2.0))
+        .with_local_rotation((Quat::from_rotation_z(0.7) * Quat::from_rotation_x(-0.3)).to_script())
+        .with_local_scale(Vector3::ONE)
         .to_world();
     assert_parity(SimulationSpace::Local, transform);
 }

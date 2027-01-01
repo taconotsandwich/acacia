@@ -5,11 +5,12 @@
 
 pub(crate) mod reference;
 
+use acacia_core::engine::ToScript;
 use std::sync::Arc;
 
 use acacia_animation3d::systems::{evaluation::SkinnedMorphSyncCache, render_sync::sync_morph_targets_to_render};
 use acacia_animation3d::{MorphTarget, MorphTargetRef, MorphWeights};
-use acacia_core::{Aabb3D, Entity, SkinInfluence, SkinInfluences};
+use acacia_core::{Aabb3D, Entity, SkinInfluence, SkinInfluences, Vector3};
 use acacia_ecs::{Phase, Schedule, World};
 use acacia_gpu::{BufferStore, FrameUploadBatch, GpuDevice};
 use acacia_loader::AssetServer;
@@ -67,7 +68,7 @@ fn deform_kernel_morphs_then_skins_like_the_cpu_reference() {
         .collect();
     let influences = SkinInfluences::new(counts, list).expect("valid influences");
     let mut renderer = SkinnedMeshRenderer::default();
-    renderer.set_skinning(matrices.clone(), influences.clone());
+    renderer.set_skinning(matrices.clone().to_script(), influences.clone());
     acacia_render3d::engine::skinned_mesh_set_morphs(&mut renderer, Arc::clone(&targets), ACTIVE.to_vec());
     let skin = Some((matrices.as_slice(), &influences));
     let expected = reference_vertices(&acacia_mesh::engine::surface_vertices(&mesh), &targets, &ACTIVE, skin);
@@ -123,7 +124,7 @@ fn deform_kernel_blends_six_influences_per_vertex_like_the_cpu_reference() {
     let influences = six_joint_influences(count);
     assert_eq!(influences.max_per_vertex(), 7);
     let mut renderer = SkinnedMeshRenderer::default();
-    renderer.set_skinning(matrices.clone(), influences.clone());
+    renderer.set_skinning(matrices.clone().to_script(), influences.clone());
     acacia_render3d::engine::skinned_mesh_set_morphs(&mut renderer, Arc::clone(&targets), ACTIVE.to_vec());
     let skin = Some((matrices.as_slice(), &influences));
     let expected = reference_vertices(&acacia_mesh::engine::surface_vertices(&mesh), &targets, &ACTIVE, skin);
@@ -164,7 +165,7 @@ fn new_morph_targets_keep_a_skinned_output_and_its_history() {
     let matrices = [Mat4::from_translation(Vec3::new(0.5, 0.0, 0.0))];
     let influences = SkinInfluences::new(vec![1; count], vec![influence(0, 1.0); count]).expect("valid influences");
     let mut renderer = SkinnedMeshRenderer::default();
-    renderer.set_skinning(matrices.to_vec(), influences.clone());
+    renderer.set_skinning(matrices.to_vec().to_script(), influences.clone());
     let output = skinned_frame(
         &gpu,
         &mut world,
@@ -230,7 +231,7 @@ fn a_lod_level_deforms_as_its_source_vertices_and_starts_without_history() {
     let matrices = six_joint_matrices();
     let influences = six_joint_influences(count);
     let mut renderer = SkinnedMeshRenderer::default();
-    renderer.set_skinning(matrices.clone(), influences.clone());
+    renderer.set_skinning(matrices.clone().to_script(), influences.clone());
     acacia_render3d::engine::skinned_mesh_set_morphs(&mut renderer, Arc::clone(&targets), ACTIVE.to_vec());
 
     let mut buffers = BufferStore::new();
@@ -427,7 +428,10 @@ fn position_normal_morph_output_uses_canonical_stride() {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0],
-        bounds: Aabb3D::new(Vec3::from_array([1.0, 2.0, 3.0]), Vec3::from_array([1.0, 2.0, 3.0])),
+        bounds: Aabb3D::new(
+            Vector3::from_array([1.0, 2.0, 3.0]),
+            Vector3::from_array([1.0, 2.0, 3.0]),
+        ),
         vertex_format: MeshVertexAttributes::PositionNormal,
         lods: Vec::new(),
     });

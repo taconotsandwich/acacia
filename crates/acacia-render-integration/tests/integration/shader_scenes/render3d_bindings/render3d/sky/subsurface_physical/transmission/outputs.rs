@@ -1,4 +1,5 @@
 use acacia_app::App;
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{AssetId, MaterialPipelineKind};
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
@@ -45,8 +46,8 @@ pub(super) fn spawn(app: &mut App, material: PbrMaterial, position: Vec3, scale:
     app.world.add_component(
         e,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(position)
-            .with_local_scale(scale)
+            .with_local_position(position.to_script())
+            .with_local_scale(scale.to_script())
             .to_world(),
     );
 }
@@ -153,7 +154,13 @@ fn pixels(
                     .entities()
                     .find(|&e| app.world.get_component::<DirectionalLight3D>(e).is_some())
                     .unwrap();
-                let direction = app.world.get_component::<WorldTransform3D>(e).unwrap().rotation() * Vec3::Z;
+                let direction = app
+                    .world
+                    .get_component::<WorldTransform3D>(e)
+                    .unwrap()
+                    .rotation()
+                    .to_glam()
+                    * Vec3::Z;
                 let light_index = {
                     let lights = app.world.resource::<acacia_material::LightBuffer3D>();
                     let buffers = app.world.resource::<acacia_gpu::BufferStore>();

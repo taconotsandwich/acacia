@@ -273,7 +273,7 @@ fn a_log_row_takes_the_hover_fill_under_the_pointer() {
         .expect("the pointer rests on a log row");
     assert_ne!(on, row, "the pointer rests on one of the row's labels");
     let fill = view.style(row).background_color;
-    let fill = [fill.r, fill.g, fill.b, fill.a];
+    let fill = [fill.r(), fill.g(), fill.b(), fill.a()];
     let hover = acacia_editor_theme::HOVER_BG;
     let expected = [
         f32::from(hover.red) / 255.0,
@@ -347,10 +347,10 @@ fn a_running_task_fills_its_share_of_the_track() {
         assert_eq!(parts.len(), 1, "progress paints fill part");
         (rect, parts[0].layout)
     };
-    assert_eq!(track.width, 60.0);
-    assert_eq!(track.height, 4.0);
-    assert_eq!(fill.width, 24.0);
-    assert_eq!([fill.x, fill.y], [track.x, track.y]);
+    assert_eq!(track.width(), 60.0);
+    assert_eq!(track.height(), 4.0);
+    assert_eq!(fill.width(), 24.0);
+    assert_eq!([fill.x(), fill.y()], [track.x(), track.y()]);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -370,7 +370,7 @@ fn lit(app: &App, canvas: acacia_core::Entity, key: &str) -> bool {
     document
         .style(&app.world, document.resolve(&app.world, row).unwrap())
         .background_color
-        .a
+        .a()
         > 0.0
 }
 
