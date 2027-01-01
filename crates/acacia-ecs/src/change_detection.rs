@@ -196,12 +196,10 @@ impl ComponentChangeTrackers {
         }
         self.added.push(AtomicU64::new(change.added.0));
         self.changed.push(AtomicU64::new(change.changed.0));
-        self.chunk_added_max[chunk].fetch_max(change.added.0, Ordering::Release);
-        self.chunk_changed_max[chunk].fetch_max(change.changed.0, Ordering::Release);
-        let added_max = self.added_max.get_mut();
-        *added_max = (*added_max).max(change.added.0);
-        let changed_max = self.changed_max.get_mut();
-        *changed_max = (*changed_max).max(change.changed.0);
+        raise(&mut self.chunk_added_max[chunk], change.added);
+        raise(&mut self.chunk_changed_max[chunk], change.changed);
+        raise(&mut self.added_max, change.added);
+        raise(&mut self.changed_max, change.changed);
     }
 
     pub(crate) fn get(&self, row: usize) -> RowChange {
@@ -261,12 +259,13 @@ impl ComponentChangeTrackers {
         if row < self.added.len() {
             let moved = self.get(row);
             let chunk = row / CHANGE_CHUNK_ROWS;
-            self.chunk_added_max[chunk].fetch_max(moved.added.0, Ordering::Release);
-            self.chunk_changed_max[chunk].fetch_max(moved.changed.0, Ordering::Release);
+            raise(&mut self.chunk_added_max[chunk], moved.added);
+            raise(&mut self.chunk_changed_max[chunk], moved.changed);
         }
-        let chunk_len = self.added.len().div_ceil(CHANGE_CHUNK_ROWS);
-        self.chunk_added_max.truncate(chunk_len);
-        self.chunk_changed_max.truncate(chunk_len);
+        if self.added.len().is_multiple_of(CHANGE_CHUNK_ROWS) {
+            self.chunk_added_max.pop();
+            self.chunk_changed_max.pop();
+        }
     }
 
     pub(crate) fn candidate_chunks(&self, read: ChangeRead) -> ComponentChangeChunkIter<'_> {
@@ -328,6 +327,12 @@ impl ComponentChangeTrackers {
             inactive_flip: self.inactive_flip,
         }
     }
+}
+
+/// Raise a maximum held exclusively, without an atomic read-modify-write.
+fn raise(max: &mut AtomicU64, cursor: ChangeCursor) {
+    let max = max.get_mut();
+    *max = (*max).max(cursor.0);
 }
 
 pub(crate) struct ComponentChangeChunkIter<'a> {
