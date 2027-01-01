@@ -191,9 +191,9 @@ public static unsafe partial class Audio
             EnumGuards.ThrowIfUndefined(backend.Value, nameof(backend));
         byte selection = backend.HasValue ? (byte)backend.Value : (byte)255;
         ArgumentNullException.ThrowIfNull(name);
-        AudioGuards.RequireEvent(name.Length > 0, "name: must not be empty");
-        AudioGuards.RequireEvent(bus.Length > 0, "bus: must not be empty");
-        AudioGuards.RequireEvent(deviceId is not { Length: 0 }, "device: must not be empty");
+        AudioGuards.RequireParameter(name.Length > 0, "name", "must not be empty");
+        AudioGuards.RequireParameter(bus.Length > 0, "bus", "must not be empty");
+        AudioGuards.RequireParameter(deviceId is not { Length: 0 }, "device", "must not be empty");
         AudioGuards.RequireParameter(
             deviceId is null || !string.IsNullOrWhiteSpace(deviceId),
             "device",
@@ -298,19 +298,23 @@ public static unsafe partial class Audio
     /// Ranks positioned voices on exactly this bus by priority and then age. Those over <paramref name="maxObjects"/>
     /// fold through the fallback; the rest keep their spatializer. No backend passes objects to the operating system.
     /// </summary>
-    public static void SetAudioObjects(string bus, uint maxObjects, bool hrtfFallback = false)
+    public static void SetAudioObjects(string bus, uint maxObjects, AudioSpatializer fallback = default)
     {
-        AudioGuards.RequireEvent(bus.Length > 0, "bus: must not be empty");
+        AudioGuards.RequireParameter(bus.Length > 0, "bus", "must not be empty");
         if (string.IsNullOrWhiteSpace(bus))
             throw AudioException.InvalidBus(bus);
+        AudioGuards.RequireSpatializer(fallback);
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(bus, nameof(bus));
+        byte[] renderer = RuntimeReferenceGuards.GetUtf8Bytes(fallback.Name, nameof(fallback));
         fixed (byte* data = bytes)
+        fixed (byte* name = renderer)
             AudioInterop.Check(
                 NativeMethods.acacia_audio_output_set_objects(
                     (IntPtr)data,
                     bytes.Length,
                     maxObjects,
-                    hrtfFallback ? (byte)1 : (byte)0
+                    (IntPtr)name,
+                    renderer.Length
                 ),
                 "Audio objects configuration failed"
             );

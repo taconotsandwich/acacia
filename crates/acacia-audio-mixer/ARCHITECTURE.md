@@ -98,7 +98,8 @@ reclaim queue drops retired objects off the audio thread.
 8. One ASIO driver is loaded at a time, and its input and output streams
    share it. Its callback only tries locks, and plays silence on a miss.
 9. A device id starts with the `AudioBackend` name; `device_id` alone
-   turns it into the id `cpal` uses.
+   turns it into the id `cpal` uses. The project spatializer is `panning` or
+   `hrtf`; one a plugin registers is chosen on the running device.
 
 ## Dependencies
 

@@ -375,6 +375,7 @@
     <Compile Include="AudioSourceGraphPlaybackTests.cs" />
     <Compile Include="AudioSourceGraphTests.cs" />
     <Compile Include="AudioSpatializerTests.cs" />
+    <Compile Include="AudioSpatialDefaultsTests.cs" />
     <Compile Include="AudioStreamBufferTests.cs" />
     <Compile Include="AudioStreamBufferingTests.cs" />
     <Compile Include="AudioTapeTests.cs" />

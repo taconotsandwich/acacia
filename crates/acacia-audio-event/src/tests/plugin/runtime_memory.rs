@@ -247,7 +247,7 @@ fn promoting_another_owner_retires_the_previous_process_and_preserves_its_bank_b
 #[test]
 fn a_session_on_a_process_runtime_caps_soundfields_by_its_own_settings() {
     let first = AudioMixerSettings {
-        ambisonic_order: acacia_audio_mixer::schema::output::AmbisonicOrder(1),
+        ambisonic_order: acacia_audio_mixer::schema::output::AmbisonicOrder::new(1).unwrap(),
         ..config()
     };
     let mut process = None;
@@ -268,7 +268,7 @@ fn a_session_on_a_process_runtime_caps_soundfields_by_its_own_settings() {
     let mut app = App::new();
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_resource(AudioMixerSettings {
-        ambisonic_order: acacia_audio_mixer::schema::output::AmbisonicOrder(3),
+        ambisonic_order: acacia_audio_mixer::schema::output::AmbisonicOrder::new(3).unwrap(),
         ..config()
     });
     app.add_resource(state.into_audio());
@@ -277,7 +277,10 @@ fn a_session_on_a_process_runtime_caps_soundfields_by_its_own_settings() {
     let held = AudioState::of(&app.world.resource::<Audio>())
         .runtime_config()
         .ambisonic_order;
-    assert_eq!(held, acacia_audio_mixer::schema::output::AmbisonicOrder(3));
+    assert_eq!(
+        held,
+        acacia_audio_mixer::schema::output::AmbisonicOrder::new(3).unwrap()
+    );
     drop(app);
     close(&mut process);
 }

@@ -1,7 +1,9 @@
+use std::f32::consts::PI;
+
 use acacia_audio_core::engine::{AssetReferences, Validate};
 use serde::{Deserialize, Serialize};
 
-use super::{invalid, non_empty, unit_range};
+use super::{require, require_non_negative, require_text, require_unit_range};
 use acacia_audio_core::AudioError;
 use acacia_audio_effects::{CurveShape, CurveShapeInternal as _};
 
@@ -11,8 +13,8 @@ fn unity() -> f32 {
     1.0
 }
 
-fn non_empty_reference(field: &str, value: Option<&String>) -> Result<(), AudioError> {
-    value.map_or(Ok(()), |value| non_empty(field, value))
+fn require_reference(field: &'static str, value: Option<&String>) -> Result<(), AudioError> {
+    value.map_or(Ok(()), |value| require_text(field, value))
 }
 
 /// A volume of space with its own tone and wall material. Geometry and priority
@@ -34,27 +36,27 @@ pub struct AudioRoom {
         any(feature = "dimension-2d", feature = "dimension-3d"),
         node_component(rename = "Name", default = String::from("Room"))
     )]
-    pub name: String,
+    name: String,
     /// An event looped while the listener is in the room.
     #[serde(default)]
     #[cfg_attr(
         any(feature = "dimension-2d", feature = "dimension-3d"),
         node_component(rename = "RoomTone", group = crate::spatial::rooms::descriptors::OptionalName)
     )]
-    pub room_tone: Option<String>,
+    room_tone: Option<String>,
     #[serde(default = "unity")]
     #[cfg_attr(
         any(feature = "dimension-2d", feature = "dimension-3d"),
         node_component(rename = "RoomToneVolume", default = 1.0)
     )]
-    pub room_tone_volume: f32,
+    room_tone_volume: f32,
     /// An `AudioSurfaceMaterialDefinition` asset for the room's walls.
     #[serde(default)]
     #[cfg_attr(
         any(feature = "dimension-2d", feature = "dimension-3d"),
         node_component(rename = "WallMaterial", group = crate::spatial::rooms::descriptors::OptionalName)
     )]
-    pub wall_material: Option<String>,
+    wall_material: Option<String>,
 }
 
 impl Default for AudioRoom {
@@ -69,14 +71,78 @@ impl Default for AudioRoom {
 }
 
 impl AudioRoom {
-    pub fn validate(&self) -> Result<(), AudioError> {
-        non_empty("name", &self.name)?;
-        non_empty_reference("room_tone", self.room_tone.as_ref())?;
-        non_empty_reference("wall_material", self.wall_material.as_ref())?;
-        if !(self.room_tone_volume.is_finite() && self.room_tone_volume >= 0.0) {
-            return Err(invalid("room_tone_volume: must be finite and non-negative"));
-        }
+    /// The name portals refer to the room by.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn set_name(&mut self, name: impl Into<String>) -> Result<(), AudioError> {
+        let name = name.into();
+        require_text("name", &name)?;
+        self.name = name;
         Ok(())
+    }
+
+    pub fn with_name(mut self, name: impl Into<String>) -> Result<Self, AudioError> {
+        self.set_name(name)?;
+        Ok(self)
+    }
+
+    /// An event looped while the listener is in the room.
+    pub fn room_tone(&self) -> Option<&str> {
+        self.room_tone.as_deref()
+    }
+
+    pub fn set_room_tone(&mut self, room_tone: Option<String>) -> Result<(), AudioError> {
+        require_reference("room_tone", room_tone.as_ref())?;
+        self.room_tone = room_tone;
+        Ok(())
+    }
+
+    pub fn with_room_tone(mut self, room_tone: Option<String>) -> Result<Self, AudioError> {
+        self.set_room_tone(room_tone)?;
+        Ok(self)
+    }
+
+    /// Linear volume of the room tone.
+    pub fn room_tone_volume(&self) -> f32 {
+        self.room_tone_volume
+    }
+
+    /// Set the room tone volume, finite and not negative.
+    pub fn set_room_tone_volume(&mut self, room_tone_volume: f32) -> Result<(), AudioError> {
+        require_non_negative("room_tone_volume", room_tone_volume)?;
+        self.room_tone_volume = room_tone_volume;
+        Ok(())
+    }
+
+    pub fn with_room_tone_volume(mut self, room_tone_volume: f32) -> Result<Self, AudioError> {
+        self.set_room_tone_volume(room_tone_volume)?;
+        Ok(self)
+    }
+
+    /// An `AudioSurfaceMaterialDefinition` asset for the room's walls.
+    pub fn wall_material(&self) -> Option<&str> {
+        self.wall_material.as_deref()
+    }
+
+    pub fn set_wall_material(&mut self, wall_material: Option<String>) -> Result<(), AudioError> {
+        require_reference("wall_material", wall_material.as_ref())?;
+        self.wall_material = wall_material;
+        Ok(())
+    }
+
+    pub fn with_wall_material(mut self, wall_material: Option<String>) -> Result<Self, AudioError> {
+        self.set_wall_material(wall_material)?;
+        Ok(self)
+    }
+
+    /// Whether the room could be heard as it stands.
+    pub fn validate(&self) -> Result<(), AudioError> {
+        require_text("name", &self.name)?;
+        require_reference("room_tone", self.room_tone.as_ref())?;
+        require_reference("wall_material", self.wall_material.as_ref())?;
+        require_non_negative("room_tone_volume", self.room_tone_volume)
     }
 }
 
@@ -116,26 +182,26 @@ pub struct AudioPortal {
         any(feature = "dimension-2d", feature = "dimension-3d"),
         node_component(rename = "Name", default = String::from("Portal"))
     )]
-    pub name: String,
+    name: String,
     #[serde(default)]
     #[cfg_attr(
         any(feature = "dimension-2d", feature = "dimension-3d"),
         node_component(rename = "FrontRoom", group = crate::spatial::rooms::descriptors::OptionalName)
     )]
-    pub front_room: Option<String>,
+    front_room: Option<String>,
     #[serde(default)]
     #[cfg_attr(
         any(feature = "dimension-2d", feature = "dimension-3d"),
         node_component(rename = "BackRoom", group = crate::spatial::rooms::descriptors::OptionalName)
     )]
-    pub back_room: Option<String>,
+    back_room: Option<String>,
     /// From 0 for fully closed to 1 for fully open.
     #[serde(default = "unity")]
     #[cfg_attr(
         any(feature = "dimension-2d", feature = "dimension-3d"),
         node_component(rename = "Openness", default = 1.0)
     )]
-    pub openness: f32,
+    openness: f32,
 }
 
 impl Default for AudioPortal {
@@ -150,17 +216,88 @@ impl Default for AudioPortal {
 }
 
 impl AudioPortal {
+    /// The name the portal is inspected by.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn set_name(&mut self, name: impl Into<String>) -> Result<(), AudioError> {
+        let name = name.into();
+        require_text("name", &name)?;
+        self.name = name;
+        Ok(())
+    }
+
+    pub fn with_name(mut self, name: impl Into<String>) -> Result<Self, AudioError> {
+        self.set_name(name)?;
+        Ok(self)
+    }
+
+    /// The room on the front side, `None` for outdoors.
+    pub fn front_room(&self) -> Option<&str> {
+        self.front_room.as_deref()
+    }
+
+    pub fn set_front_room(&mut self, front_room: Option<String>) -> Result<(), AudioError> {
+        require_reference("front_room", front_room.as_ref())?;
+        self.front_room = front_room;
+        Ok(())
+    }
+
+    pub fn with_front_room(mut self, front_room: Option<String>) -> Result<Self, AudioError> {
+        self.set_front_room(front_room)?;
+        Ok(self)
+    }
+
+    /// The room on the back side, `None` for outdoors.
+    pub fn back_room(&self) -> Option<&str> {
+        self.back_room.as_deref()
+    }
+
+    pub fn set_back_room(&mut self, back_room: Option<String>) -> Result<(), AudioError> {
+        require_reference("back_room", back_room.as_ref())?;
+        self.back_room = back_room;
+        Ok(())
+    }
+
+    pub fn with_back_room(mut self, back_room: Option<String>) -> Result<Self, AudioError> {
+        self.set_back_room(back_room)?;
+        Ok(self)
+    }
+
+    /// From 0 for fully closed to 1 for fully open.
+    pub fn openness(&self) -> f32 {
+        self.openness
+    }
+
+    /// Set how open the portal is, from 0 to 1.
+    pub fn set_openness(&mut self, openness: f32) -> Result<(), AudioError> {
+        require_unit_range("openness", openness)?;
+        self.openness = openness;
+        Ok(())
+    }
+
+    pub fn with_openness(mut self, openness: f32) -> Result<Self, AudioError> {
+        self.set_openness(openness)?;
+        Ok(self)
+    }
+
+    /// Whether the portal connects two sides as it stands.
     pub fn validate(&self) -> Result<(), AudioError> {
-        non_empty("name", &self.name)?;
-        non_empty_reference("front_room", self.front_room.as_ref())?;
-        non_empty_reference("back_room", self.back_room.as_ref())?;
-        if self.front_room.is_none() && self.back_room.is_none() {
-            return Err(invalid("front_room: a portal needs a room on one side"));
-        }
-        if self.front_room == self.back_room {
-            return Err(invalid("back_room: must differ from front_room"));
-        }
-        unit_range("openness", self.openness)
+        require_text("name", &self.name)?;
+        require_reference("front_room", self.front_room.as_ref())?;
+        require_reference("back_room", self.back_room.as_ref())?;
+        require(
+            self.front_room.is_some() || self.back_room.is_some(),
+            "front_room",
+            "a portal needs a room on one side",
+        )?;
+        require(
+            self.front_room != self.back_room,
+            "back_room",
+            "must differ from front_room",
+        )?;
+        require_unit_range("openness", self.openness)
     }
 }
 
@@ -170,8 +307,8 @@ impl AudioPortal {
 pub struct AudioDiffractionSettings {
     /// The longest chain of portals sound follows. Zero turns diffraction off.
     pub max_portals: u8,
-    /// Ascending `(degrees, obstruction)` points, with degrees from 0 to 180
-    /// and obstruction from 0 to 1.
+    /// Ascending `(angle, obstruction)` points, with the angle in radians from
+    /// 0 to pi and obstruction from 0 to 1.
     pub points: Vec<(f32, f32)>,
     pub shape: CurveShape,
 }
@@ -180,7 +317,7 @@ impl Default for AudioDiffractionSettings {
     fn default() -> Self {
         Self {
             max_portals: 4,
-            points: vec![(0.0, 0.0), (180.0, 1.0)],
+            points: vec![(0.0, 0.0), (PI, 1.0)],
             shape: CurveShape::Linear,
         }
     }
@@ -188,14 +325,14 @@ impl Default for AudioDiffractionSettings {
 
 /// What the engine evaluates of [`AudioDiffractionSettings`].
 pub trait DiffractionInternal {
-    /// The obstruction a route turning by `degrees` picks up. `shape` bends the
+    /// The obstruction a route turning by `angle` radians picks up. `shape` bends the
     /// way between two points, and the ends hold beyond the range.
-    fn obstruction(&self, degrees: f32) -> f32;
+    fn obstruction(&self, angle: f32) -> f32;
 }
 
 impl DiffractionInternal for AudioDiffractionSettings {
-    fn obstruction(&self, degrees: f32) -> f32 {
-        let Some(above) = self.points.iter().position(|(at, _)| *at >= degrees) else {
+    fn obstruction(&self, angle: f32) -> f32 {
+        let Some(above) = self.points.iter().position(|(at, _)| *at >= angle) else {
             return self.points.last().map_or(0.0, |(_, value)| *value);
         };
         let (high_at, high) = self.points[above];
@@ -203,30 +340,30 @@ impl DiffractionInternal for AudioDiffractionSettings {
             return high;
         }
         let (low_at, low) = self.points[above - 1];
-        let progress = f64::from((degrees - low_at) / (high_at - low_at));
+        let progress = f64::from((angle - low_at) / (high_at - low_at));
         low + (high - low) * self.shape.sample(progress) as f32
     }
 }
 
 impl Validate for AudioDiffractionSettings {
     fn validate(&self) -> Result<(), AudioError> {
-        if self.points.is_empty() || self.points.len() > MAX_DIFFRACTION_POINTS {
-            return Err(invalid(format!(
-                "points: must hold one to {MAX_DIFFRACTION_POINTS} points"
-            )));
-        }
-        for (index, (degrees, obstruction)) in self.points.iter().enumerate() {
-            if !(0.0..=180.0).contains(degrees) {
-                return Err(invalid(format!(
-                    "points[{index}].0: {degrees} must be between 0 and 180"
-                )));
-            }
-            unit_range(&format!("points[{index}].1"), *obstruction)?;
-            if index > 0 && self.points[index - 1].0 >= *degrees {
-                return Err(invalid(format!(
-                    "points[{index}].0: {degrees} must be above the previous point"
-                )));
-            }
+        require(
+            (1..=MAX_DIFFRACTION_POINTS).contains(&self.points.len()),
+            "points",
+            "must hold one to 64 points",
+        )?;
+        for (index, (angle, obstruction)) in self.points.iter().enumerate() {
+            require(
+                (0.0..=PI).contains(angle),
+                "points",
+                "each angle must be between 0 and pi radians",
+            )?;
+            require_unit_range("points", *obstruction)?;
+            require(
+                index == 0 || self.points[index - 1].0 < *angle,
+                "points",
+                "each angle must be above the previous point's",
+            )?;
         }
         Ok(())
     }

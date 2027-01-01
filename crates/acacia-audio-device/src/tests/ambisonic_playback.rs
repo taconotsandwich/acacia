@@ -158,7 +158,7 @@ fn ambisonic_rejections_do_not_change_the_accepted_rotation() {
             .play(
                 &source,
                 &AudioPlayOptions {
-                    spatializer: Some("builtin".into()),
+                    spatializer: Some(acacia_audio_spatial::AudioSpatializer::new("builtin")),
                     ..options()
                 }
             )

@@ -778,6 +778,7 @@
     <Compile Include="Audio/AudioConcurrencySettings.cs" />
     <Compile Include="Audio/AudioDuckingMode.cs" />
     <Compile Include="AudioGuards.cs" />
+    <Compile Include="AudioUnset.cs" />
     <Compile Include="Audio/AudioGeometryDimension.cs" />
     <Compile Include="Audio/AudioGeometryOcclusion.cs" />
     <Compile Include="Audio/AudioGeometryOcclusionState.cs" />

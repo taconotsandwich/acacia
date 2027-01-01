@@ -166,7 +166,7 @@ impl AudioState {
                                         listener_room: graph_2d.room_at(l_pos).map(str::to_owned),
                                         portals,
                                         openness: route.openness,
-                                        angle_degrees: route.angle_degrees,
+                                        angle: route.angle,
                                         transmission_gain: part.0[slot].map_or(route.openness, |vp| vp.gain),
                                     });
                                 }
@@ -203,7 +203,7 @@ impl AudioState {
                                         listener_room: graph_3d.room_at(l_pos).map(str::to_owned),
                                         portals,
                                         openness: route.openness,
-                                        angle_degrees: route.angle_degrees,
+                                        angle: route.angle,
                                         transmission_gain: part.0[slot].map_or(route.openness, |vp| vp.gain),
                                     });
                                 }

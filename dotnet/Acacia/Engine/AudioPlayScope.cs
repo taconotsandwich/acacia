@@ -45,7 +45,6 @@ internal sealed class AudioPlayScope : IDisposable
                 "ambisonic playback owns channel decoding and cannot use a point spatializer or a custom mix matrix"
             );
             float[]? positions = options.MarkerPositions?.ToArray();
-            AudioAttenuationPoint[]? curve = options.Attenuation?.Curve?.ToArray();
             AudioScheduledTime? at = options.StartAt;
             if (options.Quantize is { } grid && grid != Quantization.Immediate)
             {
@@ -57,7 +56,6 @@ internal sealed class AudioPlayScope : IDisposable
                 {
                     StartAt = at,
                     Quantize = null,
-                    Attenuation = options.Attenuation is { } falloff ? falloff with { Curve = curve } : null,
                 }
             );
             if (options.Spatializer is { } renderer)
@@ -73,11 +71,8 @@ internal sealed class AudioPlayScope : IDisposable
                 MarkerPositions = _markers.AddrOfPinnedObject();
                 MarkerCount = (uint)positions.Length;
             }
-            if (curve is { Length: > 0 })
+            if (options.Attenuation?.CopyCurve() is { Length: > 0 } points)
             {
-                FfiAudioAttenuationPoint[] points = curve
-                    .Select(point => new FfiAudioAttenuationPoint { Distance = point.Distance, Gain = point.Gain })
-                    .ToArray();
                 _attenuation = PinnedHandle.Alloc(points, GCHandleType.Pinned);
                 AttenuationCurve = _attenuation.AddrOfPinnedObject();
                 AttenuationCurveCount = (uint)points.Length;

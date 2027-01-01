@@ -86,8 +86,8 @@ fn settings(cone: bool) -> AudioSourceSettings {
         min_distance: 2.0,
         max_distance: 10.0,
         cone: cone.then_some(AudioCone {
-            inner_angle: 60.0,
-            outer_angle: 120.0,
+            inner_angle: 60.0_f32.to_radians(),
+            outer_angle: 120.0_f32.to_radians(),
             ..Default::default()
         }),
         ..Default::default()

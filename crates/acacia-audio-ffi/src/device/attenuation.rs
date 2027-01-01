@@ -16,6 +16,36 @@ use std::borrow::Cow;
 /// Most points one custom attenuation curve may hold.
 const MAX_CURVE_POINTS: u32 = 4096;
 
+/// The code of a custom model, whose curve travels beside it.
+pub const CUSTOM: u8 = 4;
+
+/// The code `model` has in the C ABI.
+pub fn code(model: &AudioAttenuationMode) -> u8 {
+    match model {
+        AudioAttenuationMode::Linear => 0,
+        AudioAttenuationMode::Inverse => 1,
+        AudioAttenuationMode::InverseSquared => 2,
+        AudioAttenuationMode::Logarithmic => 3,
+        AudioAttenuationMode::Custom { .. } => CUSTOM,
+    }
+}
+
+/// The model `code` names, with the curve `custom` gives when it is a custom
+/// one.
+pub fn from_code(
+    code: u8,
+    custom: impl FnOnce() -> Vec<AudioAttenuationPoint>,
+) -> Result<AudioAttenuationMode, AudioError> {
+    Ok(match code {
+        0 => AudioAttenuationMode::Linear,
+        1 => AudioAttenuationMode::Inverse,
+        2 => AudioAttenuationMode::InverseSquared,
+        3 => AudioAttenuationMode::Logarithmic,
+        CUSTOM => AudioAttenuationMode::Custom { curve: custom() },
+        _ => return Err(invalid("model must be in 0..=4")),
+    })
+}
+
 /// Reads the attenuation curve a call passed beside its other arguments.
 ///
 /// # Safety
@@ -78,13 +108,8 @@ fn inherited(
         min_distance = data.min_distance;
         max_distance = data.max_distance;
         model = match data.falloff_model {
-            0 => Cow::Owned(AudioAttenuationMode::Linear),
-            1 => Cow::Owned(AudioAttenuationMode::Inverse),
-            2 => Cow::Owned(AudioAttenuationMode::InverseSquared),
-            3 => Cow::Owned(AudioAttenuationMode::Logarithmic),
-            4 if matches!(inherited, AudioAttenuationMode::Custom { .. }) => model,
-            4 => Cow::Owned(AudioAttenuationMode::Custom { curve: Vec::new() }),
-            _ => return Err(invalid("model must be in 0..=4")),
+            CUSTOM if matches!(inherited, AudioAttenuationMode::Custom { .. }) => model,
+            code => Cow::Owned(from_code(code, Vec::new)?),
         };
     }
     model.validate()?;
@@ -109,27 +134,20 @@ pub fn explicit(
     memory: &AudioMemory,
 ) -> Result<(AudioAttenuation, Option<MemoryReservation>), AudioError> {
     validate_distances(min_distance, max_distance)?;
-    if mode != 4 && !curve.is_empty() {
+    if mode != CUSTOM && !curve.is_empty() {
         return Err(invalid("built-in models accept no points"));
     }
     let mut storage = None;
-    let model = match mode {
-        0 => AudioAttenuationMode::Linear,
-        1 => AudioAttenuationMode::Inverse,
-        2 => AudioAttenuationMode::InverseSquared,
-        3 => AudioAttenuationMode::Logarithmic,
-        4 => {
-            validate_curve(curve.iter().map(|point| (point.distance, point.gain)))?;
-            storage = reserve(curve.len() * size_of::<AudioAttenuationPoint>(), memory)?;
-            AudioAttenuationMode::Custom {
-                curve: curve
-                    .iter()
-                    .map(|&FfiAudioAttenuationPoint { distance, gain }| AudioAttenuationPoint { distance, gain })
-                    .collect(),
-            }
-        }
-        _ => return Err(invalid("model must be in 0..=4")),
-    };
+    if mode == CUSTOM {
+        validate_curve(curve.iter().map(|point| (point.distance, point.gain)))?;
+        storage = reserve(std::mem::size_of_val(curve), memory)?;
+    }
+    let model = from_code(mode, || {
+        curve
+            .iter()
+            .map(|&FfiAudioAttenuationPoint { distance, gain }| AudioAttenuationPoint { distance, gain })
+            .collect()
+    })?;
     let attenuation = AudioAttenuation {
         min_distance,
         max_distance,

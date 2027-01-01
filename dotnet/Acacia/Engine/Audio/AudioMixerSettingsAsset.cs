@@ -6,7 +6,7 @@ namespace Acacia.Engine.Audio;
 [IgnoreUnknownKeys]
 [ProjectSettings("audio_mixer")]
 [AssetCatalogType("acacia.audio.audiomixersettings")]
-public class AudioMixerSettingsAsset : AcaciaDataAsset, ISerializationCallbacks
+public sealed class AudioMixerSettingsAsset : AcaciaDataAsset, ISerializationCallbacks
 {
     /// <summary>Output sample rate in Hz.</summary>
     public int SampleRate = 48000;

@@ -61,12 +61,13 @@ impl Scene {
             Vec3::ONE,
         )
         .unwrap();
-        let room = AudioRoom {
-            name: "Hall".into(),
-            room_tone: None,
-            room_tone_volume: 1.0,
-            wall_material: None,
-        };
+        let room = AudioRoom::default()
+            .with_name("Hall")
+            .unwrap()
+            .with_room_tone(None)
+            .unwrap()
+            .with_room_tone_volume(1.0)
+            .unwrap();
         let mut run = Run::configured(config);
         run.audio.set_reflection_settings(settings).unwrap();
         run.audio

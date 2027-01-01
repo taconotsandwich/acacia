@@ -170,8 +170,12 @@ internal sealed class AudioSourceCore(Entity entity, AudioSourceVtable vtable)
             {
                 MinDistance = data.MinDistance,
                 MaxDistance = data.MaxDistance,
-                Mode = (AudioAttenuationMode)data.FalloffModel,
-                Curve = data.FalloffModel == 4 ? AudioAttenuation.ReadCurve(entity, vtable.Is3D) : null,
+                Model = AudioAttenuationMode.FromNative(
+                    data.FalloffModel,
+                    data.FalloffModel == AudioAttenuationMode.CustomCode
+                        ? AudioAttenuation.ReadCurve(entity, vtable.Is3D)
+                        : []
+                ),
             };
         }
         set => value.WriteSource(entity, vtable.Is3D);

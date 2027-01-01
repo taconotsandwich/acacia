@@ -13,7 +13,7 @@ use acacia_audio_mixer::{
     backend::AudioBackend, schema::output::AmbisonicOrder, schema::output::AudioObjectConfig,
     schema::output::SecondaryOutputConfig,
 };
-use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
+use acacia_audio_spatial::spatial::spatializer::AudioSpatializer;
 
 fn with_state_and_mixer(update: impl FnOnce(&mut AudioState, &mut AudioMixer) -> Result<(), AudioError>) -> StatusCode {
     let result = write_world(|world| {
@@ -128,18 +128,20 @@ pub unsafe extern "C" fn acacia_audio_output_set_secondary_volume(
 }
 
 /// Rank positioned voices on a bus and fold those over `max_objects` through a
-/// fallback: 0 is panning, 1 is HRTF.
+/// fallback, a registered spatializer's name.
 ///
 /// # Safety
 ///
-/// `bus` must point to `bus_len` readable UTF-8 bytes.
+/// `bus` and `fallback` must point to `bus_len` and `fallback_len` readable
+/// UTF-8 bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_output_set_objects(
     bus: *const u8,
     bus_len: i32,
     max_objects: u32,
-    fallback: u8,
+    fallback: *const u8,
+    fallback_len: i32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `bus` as readable for `bus_len` bytes, as
@@ -148,15 +150,16 @@ pub unsafe extern "C" fn acacia_audio_output_set_objects(
             Ok(bus) => bus,
             Err(status) => return status,
         };
-        let fallback = match fallback {
-            0 => AudioSpatializer::Panning,
-            1 => AudioSpatializer::Hrtf,
-            _ => return value::invalid("unknown audio object fallback"),
+        // SAFETY: the caller passes `fallback` as readable for `fallback_len`
+        // bytes, as this export's contract states.
+        let fallback = match value::name("fallback", unsafe { abi::utf8(fallback, fallback_len) }) {
+            Ok(fallback) => fallback,
+            Err(status) => return status,
         };
         let config = AudioObjectConfig {
             bus: bus.to_owned(),
             max_objects,
-            fallback,
+            fallback: AudioSpatializer::new(fallback),
         };
         with_state_and_mixer(|state, mixer| state.set_audio_objects(mixer, &config))
     })
@@ -307,7 +310,7 @@ pub unsafe extern "C" fn acacia_audio_output_soundfield_encoding_matrix(
     count: u32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let matrix = AmbisonicOrder(order).encoding_matrix(glam::Vec3::new(x, y, z));
+        let matrix = AmbisonicOrder::new(order).and_then(|order| order.encoding_matrix(glam::Vec3::new(x, y, z)));
         // SAFETY: the caller's contract covers `gains`.
         unsafe { write_soundfield_matrix(matrix, gains, count) }
     })
@@ -338,7 +341,7 @@ pub unsafe extern "C" fn acacia_audio_output_soundfield_decoding_matrix(
             Err(status) => return status,
         };
         let rotation = glam::Quat::from_xyzw(x, y, z, w);
-        let matrix = AmbisonicOrder(order).rotated_decoding_matrix(&layout, rotation);
+        let matrix = AmbisonicOrder::new(order).and_then(|order| order.rotated_decoding_matrix(&layout, rotation));
         // SAFETY: the caller's contract covers `gains`.
         unsafe { write_soundfield_matrix(matrix, gains, count) }
     })

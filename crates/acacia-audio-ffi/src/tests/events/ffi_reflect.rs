@@ -3,6 +3,7 @@ use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_spatial::schema::AudioReflectSettings;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
+use std::f32::consts::{FRAC_PI_2, PI};
 
 #[test]
 fn the_settings_cross_the_abi_and_bad_ones_stay_out() {
@@ -96,7 +97,7 @@ fn the_reflection_settings_read_back_what_was_set() {
 fn the_diffraction_settings_cross_the_abi_and_bad_ones_stay_out() {
     enter_world(&mut audio_world(), |_| {
         for (shape, _) in SHAPES.iter().enumerate() {
-            let points = [0.0, 0.1, 90.0, 0.6, 180.0, 1.0];
+            let points = [0.0, 0.1, FRAC_PI_2, 0.6, PI, 1.0];
             assert_eq!(set_diffraction(2, shape as u8, &points), StatusCode::Ok);
             let mut read = [0.0; 6];
             assert_eq!(diffraction(&mut read), (6, 2, shape as u8));
@@ -106,8 +107,8 @@ fn the_diffraction_settings_cross_the_abi_and_bad_ones_stay_out() {
         assert_eq!(diffraction(&mut short).0, 6);
         assert_eq!(short, [9.0; 4]);
 
-        assert_ne!(set_diffraction(2, 5, &[0.0, 0.0, 180.0, 1.0]), StatusCode::Ok);
-        assert_ne!(set_diffraction(2, 0, &[0.0, 0.0, 180.0]), StatusCode::Ok);
+        assert_ne!(set_diffraction(2, 5, &[0.0, 0.0, PI, 1.0]), StatusCode::Ok);
+        assert_ne!(set_diffraction(2, 0, &[0.0, 0.0, PI]), StatusCode::Ok);
         assert_ne!(set_diffraction(2, 0, &[90.0, 0.0, 10.0, 1.0]), StatusCode::Ok);
         assert_eq!(diffraction(&mut []), (6, 2, 4));
     })

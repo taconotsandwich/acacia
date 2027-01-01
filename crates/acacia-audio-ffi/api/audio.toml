@@ -2416,7 +2416,7 @@ params = [
     { name = "dimension", type = "u8" },
     { name = "layers", type = "u32" },
 ]
-doc = "Limit the zones a listener slot hears to one dimension, 2 or 3, and a layer mask."
+doc = "Limit the zones a listener slot hears to one dimension, 0 for 3D or 1 for 2D, and a layer mask."
 
 [[functions]]
 name = "acacia_audio_get_listener_zone_filter"

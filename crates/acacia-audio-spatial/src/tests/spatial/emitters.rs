@@ -8,10 +8,7 @@ const FAR_LEFT: Vec3 = Vec3::new(-4.0, 0.0, 0.0);
 const FAR_RIGHT: Vec3 = Vec3::new(4.0, 0.0, 0.0);
 
 fn emitter(positions: &[Vec3], mode: MultiPositionMode) -> VoiceEmitter {
-    let emitter = MultiPositionEmitter {
-        positions: positions.to_vec(),
-        mode,
-    };
+    let emitter = MultiPositionEmitter::new(positions.to_vec(), mode).unwrap();
     VoiceEmitter::placed(&emitter, Vec3::ZERO, Quat::IDENTITY).unwrap()
 }
 
@@ -44,10 +41,7 @@ fn close(actual: Vec3, expected: Vec3) {
 
 #[test]
 fn the_entity_moves_and_turns_the_positions_but_never_scales_them() {
-    let authored = MultiPositionEmitter {
-        positions: vec![Vec3::X, Vec3::Y],
-        mode: MultiPositionMode::MultiSource,
-    };
+    let authored = MultiPositionEmitter::new(vec![Vec3::X, Vec3::Y], MultiPositionMode::MultiSource).unwrap();
     let turn = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
     let placed = VoiceEmitter::placed(&authored, Vec3::new(10.0, 0.0, 0.0), turn).unwrap();
     close(placed.positions[0], Vec3::new(10.0, 1.0, 0.0));
@@ -57,16 +51,10 @@ fn the_entity_moves_and_turns_the_positions_but_never_scales_them() {
 
 #[test]
 fn an_emitter_that_cannot_be_placed_is_refused() {
-    let authored = MultiPositionEmitter {
-        positions: vec![Vec3::X],
-        mode: MultiPositionMode::SingleSource,
-    };
+    let authored = MultiPositionEmitter::new(vec![Vec3::X], MultiPositionMode::SingleSource).unwrap();
     let lost = Vec3::new(f32::NAN, 0.0, 0.0);
     assert!(VoiceEmitter::placed(&authored, lost, Quat::IDENTITY).is_err());
-    let nowhere = MultiPositionEmitter {
-        positions: Vec::new(),
-        mode: MultiPositionMode::SingleSource,
-    };
+    let nowhere: MultiPositionEmitter = serde_json::from_str(r#"{"positions":[]}"#).unwrap();
     assert!(VoiceEmitter::placed(&nowhere, Vec3::ZERO, Quat::IDENTITY).is_err());
 }
 
@@ -128,12 +116,13 @@ fn only_multi_source_adds_taps_and_each_listener_names_its_own() {
 
 fn room(name: &str, center: Vec3) -> (AudioRoom, i32, acacia_zone::ZoneGeometry3D) {
     (
-        AudioRoom {
-            name: name.into(),
-            room_tone: None,
-            room_tone_volume: 1.0,
-            wall_material: None,
-        },
+        AudioRoom::default()
+            .with_name(name)
+            .unwrap()
+            .with_room_tone(None)
+            .unwrap()
+            .with_room_tone_volume(1.0)
+            .unwrap(),
         0,
         acacia_zone::ZoneGeometry3D::prepare(
             &acacia_zone::ZoneShape3D::Sphere { radius: 4.0 },
@@ -156,12 +145,15 @@ fn a_position_in_another_room_is_heard_along_that_rooms_route() {
         Vec3::ONE,
     )
     .unwrap();
-    let door = AudioPortal {
-        name: "Door".into(),
-        front_room: Some("Hall".into()),
-        back_room: Some("Kitchen".into()),
-        openness: 0.5,
-    };
+    let door = AudioPortal::default()
+        .with_name("Door")
+        .unwrap()
+        .with_front_room(Some("Hall".into()))
+        .unwrap()
+        .with_back_room(Some("Kitchen".into()))
+        .unwrap()
+        .with_openness(0.5)
+        .unwrap();
     let graph = RoomGraph3D::new(
         &[(&hall.0, hall.1, &hall.2), (&kitchen.0, kitchen.1, &kitchen.2)],
         &[(&door, &door_geom)],
@@ -218,10 +210,11 @@ mod descriptors {
     #[test]
     fn an_emitter_round_trips_its_positions_and_mode() {
         let (mut world, registry) = registered();
-        let value = MultiPositionEmitter {
-            positions: vec![Vec3::new(1.0, 2.0, 3.0), Vec3::new(-4.0, 0.5, 6.0)],
-            mode: MultiPositionMode::MultiSource,
-        };
+        let value = MultiPositionEmitter::new(
+            vec![Vec3::new(1.0, 2.0, 3.0), Vec3::new(-4.0, 0.5, 6.0)],
+            MultiPositionMode::MultiSource,
+        )
+        .unwrap();
         let entity = world.spawn();
         world.add_component(entity, value.clone());
         let descriptor = registry.get_by_name(NAME).unwrap();
@@ -242,8 +235,8 @@ mod descriptors {
     #[test]
     fn a_new_emitter_sounds_from_its_entity_in_single_source_mode() {
         let emitter = decode(Table::new()).unwrap();
-        assert_eq!(emitter.positions, [Vec3::ZERO]);
-        assert_eq!(emitter.mode, MultiPositionMode::SingleSource);
+        assert_eq!(emitter.positions(), [Vec3::ZERO]);
+        assert_eq!(emitter.mode(), MultiPositionMode::SingleSource);
         emitter.validate().unwrap();
     }
 

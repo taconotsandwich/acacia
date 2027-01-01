@@ -15,6 +15,7 @@ use acacia_audio_mixer::schema::output::{AmbisonicOrder, AudioObjectConfig, Seco
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::AudioPcmFormat;
 use acacia_audio_pcm::push::{AudioPcmStream, AudioPcmStreamOptions};
+use acacia_audio_spatial::AudioSpatializer;
 use acacia_audio_spatial::ListenerZoneFilter;
 use acacia_audio_spatial::schema::{AudioDiffractionSettings, AudioReflectSettings};
 use acacia_audio_spatial::spatial::listeners::{AudioListener, ListenerSet};
@@ -127,8 +128,8 @@ impl Audio {
         self.state.play_soundfield(clip, order, options).map(AudioVoice::of)
     }
 
-    pub fn set_default_spatializer(&mut self, name: Option<&str>) -> Result<(), AudioError> {
-        self.state.set_default_spatializer(name)
+    pub fn set_default_spatializer(&mut self, spatializer: Option<&AudioSpatializer>) -> Result<(), AudioError> {
+        self.state.set_default_spatializer(spatializer)
     }
 
     pub fn listeners(&self) -> ListenerSet {

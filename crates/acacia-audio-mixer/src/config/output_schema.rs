@@ -35,7 +35,7 @@ pub(super) fn section() -> SettingsSection {
     let objects = vec![
         field("bus", "Bus", Text),
         field("max_objects", "Max Objects", Int),
-        choice("fallback", "Fallback", &["Panning", "Hrtf"]),
+        choice("fallback", "Fallback", &["panning", "hrtf"]),
     ];
     let envelope = vec![
         field("attack_ms", "Attack (ms)", Float),

@@ -74,7 +74,7 @@ pub extern "C" fn acacia_audio_reflect_get_settings(
 }
 
 /// Sets how sound bends through portals. `points` holds `count` floats, a
-/// turn in degrees and the obstruction it picks up for each point. `shape` is
+/// turn in radians and the obstruction it picks up for each point. `shape` is
 /// 0 linear, 1 log, 2 exponential, 3 S-curve or 4 constant.
 ///
 /// # Safety
@@ -106,7 +106,7 @@ pub unsafe extern "C" fn acacia_audio_reflect_set_diffraction(
                 max_portals,
                 points: points
                     .iter()
-                    .map(|&[degrees, obstruction]| (degrees, obstruction))
+                    .map(|&[angle, obstruction]| (angle, obstruction))
                     .collect(),
                 shape,
             })
@@ -152,7 +152,7 @@ pub unsafe extern "C" fn acacia_audio_reflect_get_diffraction(
             let values: Vec<f32> = settings
                 .points
                 .iter()
-                .flat_map(|&(degrees, obstruction)| [degrees, obstruction])
+                .flat_map(|&(angle, obstruction)| [angle, obstruction])
                 .collect();
             abi::copy_exact(out, &values).required as i32
         })

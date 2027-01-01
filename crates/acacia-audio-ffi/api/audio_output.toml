@@ -75,9 +75,10 @@ params = [
     { name = "bus", type = "*const u8" },
     { name = "bus_len", type = "i32" },
     { name = "max_objects", type = "u32" },
-    { name = "fallback", type = "u8" },
+    { name = "fallback", type = "*const u8" },
+    { name = "fallback_len", type = "i32" },
 ]
-doc = "Rank positioned voices on exactly this bus by priority and then age. Those over max_objects fold through the fallback, 0 panning or 1 HRTF; the rest keep their spatializer. No backend passes objects to the operating system."
+doc = "Rank positioned voices on exactly this bus by priority and then age. Those over max_objects fold through the fallback, named as it is registered; the rest keep their spatializer. No backend passes objects to the operating system."
 
 [[functions]]
 name = "acacia_audio_output_clear_objects"

@@ -66,7 +66,6 @@ public static partial class Audio
     {
         ArgumentNullException.ThrowIfNull(clip);
         EnsureUsableAsset(clip);
-        order.Validate();
         AudioGuards.RequirePlayOptions(options, nameof(options));
         AudioGuards.RequireParameter(
             options.MixMatrix is null && options.Ambisonic is null && options.Spatializer is null,

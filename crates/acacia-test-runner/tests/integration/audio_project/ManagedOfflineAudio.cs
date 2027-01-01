@@ -176,7 +176,7 @@ public sealed class ManagedOfflineAudio
                     };
                     AudioVoice spatial = Audio.Play(sample.Asset, options);
                     try {
-                        if (attenuation.Curve is AudioAttenuationPoint[] caller)
+                        if (attenuation.Model is AudioAttenuationMode.Custom { Curve: AudioAttenuationPoint[] caller })
                             Array.Fill(caller, new AudioAttenuationPoint(float.NaN, float.NaN));
                         GC.Collect();
                         Audio.Render(256);
@@ -184,11 +184,10 @@ public sealed class ManagedOfflineAudio
                     }
                     finally { spatial.Stop(); Audio.Render(256); }
                 }
-                var falloff = AudioAttenuation.Default with { MaxDistance = 20f, Mode = AudioAttenuationMode.Linear };
+                var falloff = new AudioAttenuation { MaxDistance = 20f, Model = new AudioAttenuationMode.Linear() };
                 float[] reference = Render(falloff);
                 float[] custom = Render(falloff with {
-                    Mode = AudioAttenuationMode.Custom,
-                    Curve = new AudioAttenuationPoint[] { new(1f, 1f), new(11f, 0.25f) },
+                    Model = new AudioAttenuationMode.Custom(new AudioAttenuationPoint[] { new(1f, 1f), new(11f, 0.25f) }),
                 });
                 Expect.IsTrue(reference.Any(value => Math.Abs(value) > 0.01f));
                 for (int index = 0; index < reference.Length; index++)
@@ -223,22 +222,23 @@ public sealed class ManagedOfflineAudio
                 try { Audio.Render(256); return Audio.Render(64); }
                 finally { instance.Stop(); Audio.Render(256); }
             }
-            write(AudioAttenuation.Default with { Mode = AudioAttenuationMode.Linear });
+            IReadOnlyList<AudioAttenuationPoint> Points() => ((AudioAttenuationMode.Custom)read().Model).Curve;
+            write(new AudioAttenuation { Model = new AudioAttenuationMode.Linear() });
             float[] reference = Render();
             AudioAttenuationPoint[] points = [new(1f, 0.5f), new(11f, 0.25f)];
-            write(AudioAttenuation.Default with { Mode = AudioAttenuationMode.Custom, Curve = points });
+            write(new AudioAttenuation { Model = new AudioAttenuationMode.Custom(points) });
             Array.Fill(points, new AudioAttenuationPoint(float.NaN, float.NaN));
             editVolume();
             GC.Collect();
-            Expect.SequenceEqual(new AudioAttenuationPoint[] { new(1f, 0.5f), new(11f, 0.25f) }, read().Curve!);
-            if (read().Curve is AudioAttenuationPoint[] copy) Array.Fill(copy, new(1f, 0f));
-            Expect.Equal(new AudioAttenuationPoint(1f, 0.5f), read().Curve![0]);
+            Expect.SequenceEqual(new AudioAttenuationPoint[] { new(1f, 0.5f), new(11f, 0.25f) }, Points());
+            if (Points() is AudioAttenuationPoint[] copy) Array.Fill(copy, new(1f, 0f));
+            Expect.Equal(new AudioAttenuationPoint(1f, 0.5f), Points()[0]);
             float[] custom = Render();
             Expect.IsTrue(reference.Any(value => Math.Abs(value) > 0.01f));
             for (int index = 0; index < reference.Length; index++)
                 Expect.Near(reference[index] * 0.5, custom[index], 0.00001);
-            write(AudioAttenuation.Default);
-            Expect.IsTrue(read().Curve is null);
+            write(new AudioAttenuation());
+            Expect.IsTrue(read().Model is not AudioAttenuationMode.Custom);
         }
     }
 

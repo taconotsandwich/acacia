@@ -118,7 +118,11 @@ fn native_spatial_registration_prepares_both_tables_before_context_adoption() {
         assert_eq!(memory.usage(None).reserved_bytes, baseline);
         assert_eq!(counts.released.load(Ordering::Relaxed), 1);
         assert_eq!(registry.iter().len(), 0);
-        assert!(audio.set_default_spatializer(Some("native")).is_err());
+        assert!(
+            audio
+                .set_default_spatializer(Some(&acacia_audio_spatial::AudioSpatializer::new("native")))
+                .is_err()
+        );
     }
     memory.set_limit(None, baseline + needed).unwrap();
     // SAFETY: the fixture descriptor and its callbacks follow the SDK contract.

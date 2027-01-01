@@ -1,6 +1,5 @@
 use crate::AudioBackend;
 use crate::backend::AudioBackendInternal;
-use acacia_app::SettingsError;
 
 use super::AudioMixerSettings;
 
@@ -33,17 +32,6 @@ fn default_failure(default: Option<&(dyn std::error::Error + Send + Sync + 'stat
     match default {
         None => String::new(),
         Some(default) => format!("; default output also failed: {default}"),
-    }
-}
-
-impl AudioMixerSettings {
-    pub(super) fn validate_ambisonic_order(&self) -> Result<(), SettingsError> {
-        self.ambisonic_order
-            .validate()
-            .map_err(|error| SettingsError::InvalidValue {
-                field: "ambisonic_order".into(),
-                message: error.to_string(),
-            })
     }
 }
 

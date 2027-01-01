@@ -35,24 +35,30 @@ fn decode<T: Component + Clone>(
 
 #[test]
 fn a_room_round_trips_with_its_references() {
-    let room = AudioRoom {
-        name: "Hall".into(),
-        room_tone: Some("audio/hall_tone".into()),
-        room_tone_volume: 0.25,
-        wall_material: Some("materials/brick".into()),
-    };
+    let room = AudioRoom::default()
+        .with_name("Hall")
+        .unwrap()
+        .with_room_tone(Some("audio/hall_tone".into()))
+        .unwrap()
+        .with_room_tone_volume(0.25)
+        .unwrap()
+        .with_wall_material(Some("materials/brick".into()))
+        .unwrap();
     let loaded = round_trip("AudioRoom", register_audio_room_descriptor, &room);
     assert_eq!(loaded, room);
 }
 
 #[test]
 fn a_portal_round_trips_with_one_side_absent() {
-    let portal = AudioPortal {
-        name: "Door".into(),
-        front_room: Some("Hall".into()),
-        back_room: None,
-        openness: 0.75,
-    };
+    let portal = AudioPortal::default()
+        .with_name("Door")
+        .unwrap()
+        .with_front_room(Some("Hall".into()))
+        .unwrap()
+        .with_back_room(None)
+        .unwrap()
+        .with_openness(0.75)
+        .unwrap();
     let loaded = round_trip("AudioPortal", register_audio_portal_descriptor, &portal);
     assert_eq!(loaded, portal);
 }
@@ -60,16 +66,16 @@ fn a_portal_round_trips_with_one_side_absent() {
 #[test]
 fn an_empty_table_decodes_the_authoring_defaults() {
     let room: AudioRoom = decode("AudioRoom", register_audio_room_descriptor, Table::new()).unwrap();
-    assert_eq!(room.name, "Room");
-    assert_eq!(room.room_tone_volume, 1.0);
-    assert_eq!(room.room_tone, None);
-    assert_eq!(room.wall_material, None);
+    assert_eq!(room.name(), "Room");
+    assert_eq!(room.room_tone_volume(), 1.0);
+    assert_eq!(room.room_tone(), None);
+    assert_eq!(room.wall_material(), None);
     room.validate().unwrap();
 
     let mut portal: AudioPortal = decode("AudioPortal", register_audio_portal_descriptor, Table::new()).unwrap();
     assert_eq!(portal, AudioPortal::default());
     assert!(portal.validate().is_err());
-    portal.front_room = Some("Hall".into());
+    portal.set_front_room(Some("Hall".into())).unwrap();
     portal.validate().unwrap();
 }
 
@@ -79,13 +85,13 @@ fn an_empty_reference_reads_as_absent() {
     table.insert("RoomTone".to_string(), Value::String(String::new()));
     table.insert("WallMaterial".to_string(), Value::String(String::new()));
     let room: AudioRoom = decode("AudioRoom", register_audio_room_descriptor, table).unwrap();
-    assert_eq!(room.room_tone, None);
-    assert_eq!(room.wall_material, None);
+    assert_eq!(room.room_tone(), None);
+    assert_eq!(room.wall_material(), None);
 
     let mut portal_table = Table::new();
     portal_table.insert("FrontRoom".to_string(), Value::String(String::new()));
     let portal: AudioPortal = decode("AudioPortal", register_audio_portal_descriptor, portal_table).unwrap();
-    assert_eq!(portal.front_room, None);
+    assert_eq!(portal.front_room(), None);
 }
 
 #[test]

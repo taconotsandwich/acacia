@@ -12,7 +12,7 @@ fn options() -> FfiAudioGeometryOcclusionOptions {
         obstruction: 0.2,
         query_interval_seconds: 0.25,
         layer_mask: 1 << 31,
-        dimension: if cfg!(feature = "physics-3d") { 3 } else { 2 },
+        dimension: if cfg!(feature = "physics-3d") { 0 } else { 1 },
         include_triggers: 1,
         surface_materials: 1,
     }

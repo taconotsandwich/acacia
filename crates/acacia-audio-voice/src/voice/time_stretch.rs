@@ -12,10 +12,10 @@ pub use processor::PreparedTimeStretch;
 #[repr(u8)]
 #[serde(rename_all = "snake_case")]
 pub enum AudioTimeStretchQuality {
-    LowLatency = 0,
     #[default]
-    Balanced = 1,
-    HighQuality = 2,
+    Balanced,
+    LowLatency,
+    HighQuality,
 }
 
 impl TryFrom<u8> for AudioTimeStretchQuality {
@@ -23,12 +23,12 @@ impl TryFrom<u8> for AudioTimeStretchQuality {
 
     fn try_from(value: u8) -> Result<Self, Self::Error> {
         match value {
-            0 => Ok(Self::LowLatency),
-            1 => Ok(Self::Balanced),
+            0 => Ok(Self::Balanced),
+            1 => Ok(Self::LowLatency),
             2 => Ok(Self::HighQuality),
             _ => Err(acacia_audio_core::AudioError::InvalidParameter {
                 name: "time stretch quality",
-                reason: "must be LowLatency, Balanced, or HighQuality",
+                reason: "must be Balanced, LowLatency, or HighQuality",
             }),
         }
     }

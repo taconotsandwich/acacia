@@ -133,7 +133,7 @@ fn custom_spatializer_history_is_reset_once_when_demoted() {
             &impulse_clip(128),
             &AudioPlayOptions {
                 priority: acacia_audio_core::AudioPriority::new(1),
-                spatializer: Some("delayed".into()),
+                spatializer: Some(acacia_audio_spatial::AudioSpatializer::new("delayed")),
                 ..Default::default()
             },
         )

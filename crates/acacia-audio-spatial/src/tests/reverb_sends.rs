@@ -557,14 +557,8 @@ fn room_entity_evaluates_once_via_hard_membership_alongside_soft_zones() {
     register_zone_overrides(&mut world);
     let bindings = world.resource::<AudioZoneBindings>().clone();
 
-    let hall = AudioRoom {
-        name: "Hall".into(),
-        ..Default::default()
-    };
-    let closet = AudioRoom {
-        name: "Closet".into(),
-        ..Default::default()
-    };
+    let hall = AudioRoom::default().with_name("Hall").unwrap();
+    let closet = AudioRoom::default().with_name("Closet").unwrap();
 
     let e_hall = world.spawn();
     world.add_component(e_hall, WorldTransform3D::default());

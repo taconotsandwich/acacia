@@ -233,8 +233,8 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             max_distance: 30.0,
             attenuation_model: acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode::Logarithmic,
             cone: Some(acacia_audio_spatial::spatial::cone::AudioCone {
-                inner_angle: 60.0,
-                outer_angle: 120.0,
+                inner_angle: 60.0_f32.to_radians(),
+                outer_angle: 120.0_f32.to_radians(),
                 outer_gain: 0.2,
                 ..Default::default()
             }),
@@ -246,13 +246,8 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             play_on_start: true,
         }),
     );
-    app.world.add_component(
-        entity,
-        AudioListener3D {
-            volume: 0.8,
-            ..Default::default()
-        },
-    );
+    app.world
+        .add_component(entity, AudioListener3D::default().with_volume(0.8).unwrap());
 
     let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
     let node_file =
@@ -278,7 +273,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert_eq!(component.settings().volume, 0.7);
     assert_eq!(component.settings().playback_rate, 1.25);
     assert_eq!(component.settings().pan, -0.2);
-    assert_eq!(component.settings().cone.unwrap().inner_angle, 60.0);
+    assert_eq!(component.settings().cone.unwrap().inner_angle, 60.0_f32.to_radians());
     assert_eq!(component.settings().cone.unwrap().outer_gain, 0.2);
     assert_eq!(
         component.settings().occlusion,
@@ -300,7 +295,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .world
         .get_component::<AudioListener3D>(loaded)
         .expect("audio listener should load");
-    assert_eq!(listener.volume, 0.8);
+    assert_eq!(listener.volume(), 0.8);
 }
 
 #[test]

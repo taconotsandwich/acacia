@@ -191,7 +191,7 @@ pub(crate) fn spatializer(runtime: &CoreClrRuntime, assembly: &Path, pressure: b
     );
     let options = AudioPlayOptions {
         looping: true,
-        spatializer: Some("managed-live-gain".into()),
+        spatializer: Some(acacia_audio_spatial::AudioSpatializer::new("managed-live-gain")),
         placement: Some(acacia_audio::AudioPlacement::At3D([0.0, 0.0, 1.0].into())),
         ..Default::default()
     };

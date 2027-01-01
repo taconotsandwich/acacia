@@ -22,15 +22,21 @@ public sealed class AudioSpatializerTests
             AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
                 FfiAudioPlayOptions.From(new AudioPlayOptions { Spatializer = new AudioSpatializer(name) })
             );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            FfiAudioPlayOptions.From(new AudioPlayOptions { Spatializer = default(AudioSpatializer) })
-        );
         foreach (string name in new[] { "", " " })
             AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
                 Audio.Audio.SetDefaultSpatializer(new AudioSpatializer(name))
             );
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            Audio.Audio.SetDefaultSpatializer(default(AudioSpatializer))
+            Audio.Audio.SetAudioObjects("Music", 4, new AudioSpatializer(" "))
         );
+    }
+
+    [Fact]
+    public void AnUnsetSpatializerIsPanning()
+    {
+        Assert.Equal("panning", default(AudioSpatializer).Name);
+        Assert.Equal(AudioSpatializer.Panning, new AudioSpatializer("panning"));
+        Assert.Equal(AudioSpatializer.Hrtf, new AudioSpatializer("hrtf"));
+        Assert.NotEqual(AudioSpatializer.Panning, AudioSpatializer.Hrtf);
     }
 }

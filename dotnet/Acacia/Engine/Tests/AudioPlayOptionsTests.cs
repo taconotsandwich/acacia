@@ -101,7 +101,7 @@ public sealed class AudioPlayOptionsTests
     public void CustomAttenuationOwnsItsPointsAndRejectsInvalidCurvesBeforeNativeCalls()
     {
         AudioAttenuationPoint[] points = [new(1f, 1f), new(11f, 0.25f)];
-        var attenuation = AudioAttenuation.Default with { Mode = AudioAttenuationMode.Custom, Curve = points };
+        var attenuation = new AudioAttenuation { Model = new AudioAttenuationMode.Custom(points) };
         using var scope = new AudioPlayScope(new AudioPlayOptions { Attenuation = attenuation });
         points[0] = new(float.NaN, float.NaN);
         GC.Collect();
@@ -128,14 +128,9 @@ public sealed class AudioPlayOptionsTests
         ];
         foreach (AudioAttenuationPoint[] curve in invalid)
             Assert.ThrowsAny<ArgumentException>(() =>
-                new AudioPlayScope(new AudioPlayOptions { Attenuation = attenuation with { Curve = curve } })
+                new AudioPlayScope(new AudioPlayOptions { Attenuation = new() { Model = new AudioAttenuationMode.Custom(curve) } })
             );
-        Assert.Throws<ArgumentException>(() =>
-            new AudioPlayScope(
-                new AudioPlayOptions { Attenuation = AudioAttenuation.Default with { Curve = [new(1f, 1f)] } }
-            )
-        );
-        using var empty = new AudioPlayScope(new AudioPlayOptions { Attenuation = attenuation with { Curve = [] } });
+        using var empty = new AudioPlayScope(new AudioPlayOptions { Attenuation = new() { Model = new AudioAttenuationMode.Custom([]) } });
         Assert.Equal((byte)4, empty.Value.AttenuationMode);
         Assert.Equal(IntPtr.Zero, empty.AttenuationCurve);
     }

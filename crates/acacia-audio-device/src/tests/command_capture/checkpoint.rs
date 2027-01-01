@@ -10,7 +10,7 @@ use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::reverb_snapshot::{RecordedAudioRoomSend3D, RecordedAudioSendPayload};
-use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
+use acacia_audio_spatial::spatial::hrtf::BuiltInSpatializer;
 use acacia_audio_spatial::{
     AudioGeometryDimension, MAX_REVERB_BUSES, PreparedAudioReverbZones, RecordedAudioReverbZones,
     spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
@@ -156,9 +156,9 @@ fn command_capture_checkpoint_restores_scheduled_voices_and_holes_in_the_voice_t
 
 #[test]
 fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed_bus_effects() {
-    let mut kinds = vec![AudioSpatializer::Panning];
+    let mut kinds = vec![BuiltInSpatializer::Panning];
     if cfg!(feature = "hrtf") {
-        kinds.push(AudioSpatializer::Hrtf);
+        kinds.push(BuiltInSpatializer::Hrtf);
     }
     for kind in kinds {
         for named in [false, true] {
@@ -166,7 +166,7 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
                 buffer_size: 64,
                 physical_voices: 4,
                 virtual_voices: 4,
-                spatializer: kind,
+                spatializer: kind.into(),
                 ..Default::default()
             };
             config.master.effects.push(AudioEffectConfig::Delay {
@@ -241,13 +241,7 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
                     &clip(),
                     &AudioPlayOptions {
                         looping: true,
-                        spatializer: named.then(|| {
-                            match kind {
-                                AudioSpatializer::Panning => "panning",
-                                AudioSpatializer::Hrtf => "hrtf",
-                            }
-                            .into()
-                        }),
+                        spatializer: named.then(|| kind.into()),
                         ..Default::default()
                     },
                 )

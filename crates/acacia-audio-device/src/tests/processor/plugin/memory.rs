@@ -24,7 +24,11 @@ fn plugin_registry_budget_failure_publishes_no_partial_factories_and_keeps_exist
     assert_eq!(registry.find("existing"), Some(existing));
     assert!(registry.find("gain").is_none());
     assert!(registry.find("position").is_none());
-    assert!(audio.set_default_spatializer(Some("position")).is_err());
+    assert!(
+        audio
+            .set_default_spatializer(Some(&acacia_audio_spatial::AudioSpatializer::new("position")))
+            .is_err()
+    );
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     assert!(
         fixture.counts().is_empty(),
@@ -46,7 +50,11 @@ fn plugin_registry_budget_failure_publishes_no_partial_factories_and_keeps_exist
     assert_eq!(registry.plugins().len(), 0);
     assert_eq!(registry.iter().len(), 1);
     assert_eq!(registry.find("existing"), Some(existing));
-    assert!(audio.set_default_spatializer(Some("position")).is_err());
+    assert!(
+        audio
+            .set_default_spatializer(Some(&acacia_audio_spatial::AudioSpatializer::new("position")))
+            .is_err()
+    );
     let counts_after_failure = *fixture.counts().last().unwrap();
     assert_eq!(counts_after_failure[0], 0);
     assert_eq!(counts_after_failure[2], counts_after_failure[3]);

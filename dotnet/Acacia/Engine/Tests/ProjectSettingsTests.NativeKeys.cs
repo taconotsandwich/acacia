@@ -27,7 +27,7 @@ public partial class ProjectSettingsTests
     [InlineData("acacia.app.playersettings", "decorations = true\n")]
     [InlineData("acacia.input.inputsettings", "[input.schemes.Pad]\nrequires = [\"Gamepad\"]\n")]
     [InlineData("acacia.input.inputactionmap", "[maps.Gameplay.actions.Jump]\ntype = \"Button\"\n")]
-    [InlineData("acacia.audio.audiomixersettings", "spatializer = \"Hrtf\"\n")]
+    [InlineData("acacia.audio.audiomixersettings", "spatializer = \"hrtf\"\n")]
     public void EngineSettings_LoadBesideKeysOnlyNativeCodeReads(string type, string body)
     {
         DataBridge.ClearCache();

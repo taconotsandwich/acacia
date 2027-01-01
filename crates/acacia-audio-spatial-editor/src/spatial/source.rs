@@ -28,7 +28,7 @@ const AXIS_LENGTH: f32 = 1.0;
 /// The least a source's near distance drags to: the runtime divides by it.
 const NEAREST: f32 = 0.01;
 /// The largest full angle a cone covers.
-const FULL_CIRCLE: f32 = 360.0;
+const FULL_CIRCLE: f32 = std::f32::consts::TAU;
 
 /// How far along its forward axis a source's cone reaches: its far distance,
 /// and a unit for a source with no range.
@@ -36,10 +36,10 @@ pub(crate) fn cone_length(max_distance: f32) -> f32 {
     max_distance.max(AXIS_LENGTH)
 }
 
-/// The rim of a cone of full `angle` degrees around the unit `forward` from
+/// The rim of a cone of full `angle` radians around the unit `forward` from
 /// `origin`, `length` from its tip: the rim's center and radius.
 pub(crate) fn cone_rim(origin: Vec3, forward: Vec3, angle: f32, length: f32) -> (Vec3, f32) {
-    let half = (angle * 0.5).to_radians();
+    let half = angle * 0.5;
     (origin + forward * (half.cos() * length), half.sin() * length)
 }
 

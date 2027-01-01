@@ -128,18 +128,14 @@ pub unsafe extern "C" fn acacia_audio_get_listeners(
     })
 }
 
-/// Limits the zones listener slot `index` hears: those of `dimension`, 2 or 3,
-/// on one of `layers`.
+/// Limits the zones listener slot `index` hears: those of `dimension`, 0 for
+/// 3D or 1 for 2D, on one of `layers`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_set_listener_zone_filter(index: u32, dimension: u8, layers: u32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let dimension = match dimension {
-            2 => AudioGeometryDimension::TwoD,
-            3 => AudioGeometryDimension::ThreeD,
-            _ => return invalid("zone dimension must be 2 or 3"),
-        };
         with_audio_state_mut(|audio| {
+            let dimension = AudioGeometryDimension::try_from(dimension)?;
             audio.set_listener_zone_filter(index as usize, ListenerZoneFilter { dimension, layers })
         })
     })
@@ -163,10 +159,7 @@ pub extern "C" fn acacia_audio_get_listener_zone_filter(
             .and_then(|result| result.map_err(status_from_audio_error))
         {
             Ok(filter) => {
-                dimension.write(match filter.dimension {
-                    AudioGeometryDimension::TwoD => 2,
-                    AudioGeometryDimension::ThreeD => 3,
-                });
+                dimension.write(filter.dimension as u8);
                 layers.write(filter.layers);
                 StatusCode::Ok
             }

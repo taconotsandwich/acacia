@@ -37,7 +37,7 @@ fn full_source_table(sound_id: AssetId) -> Table {
         ("Occlusion", 0.5),
         ("Obstruction", 0.25),
     ] {
-        table.insert(key.into(), Value::Float(value));
+        table.insert(key.into(), acacia_binary::f32_to_value(value));
     }
     table
 }
@@ -63,13 +63,13 @@ fn default_source_table() -> Table {
     table.insert("PlayOnStart".to_string(), Value::Boolean(false));
     table.insert("ConeEnabled".into(), Value::Boolean(false));
     for (key, value) in [
-        ("ConeInnerAngle", 360.0),
-        ("ConeOuterAngle", 360.0),
+        ("ConeInnerAngle", std::f32::consts::TAU),
+        ("ConeOuterAngle", std::f32::consts::TAU),
         ("ConeOuterGain", 1.0),
         ("Occlusion", 0.0),
         ("Obstruction", 0.0),
     ] {
-        table.insert(key.into(), Value::Float(value));
+        table.insert(key.into(), acacia_binary::f32_to_value(value));
     }
     table
 }

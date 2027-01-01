@@ -1,4 +1,5 @@
 use acacia_audio_core::engine::Validate;
+use acacia_audio_core::validation::require;
 use acacia_audio_core::{AudioBusId, AudioClip, AudioError, AudioVoiceId};
 use acacia_audio_spatial::SpatialParams;
 use acacia_audio_spatial::spatial::attenuation::{AudioAttenuation, AudioAttenuationMode};
@@ -200,7 +201,7 @@ macro_rules! source_calls {
 
             /// Set the volume, finite and not negative.
             pub fn set_volume(&mut self, volume: f32) -> Result<(), AudioError> {
-                in_range(volume.is_finite() && volume >= 0.0, "volume", "must be non-negative and finite")?;
+                require(volume.is_finite() && volume >= 0.0, "volume", "must be non-negative and finite")?;
                 self.settings.volume = volume;
                 Ok(())
             }
@@ -212,7 +213,7 @@ macro_rules! source_calls {
 
             /// Set the playback rate, finite and above zero.
             pub fn set_playback_rate(&mut self, rate: f32) -> Result<(), AudioError> {
-                in_range(rate.is_finite() && rate > 0.0, "playback_rate", "must be positive and finite")?;
+                require(rate.is_finite() && rate > 0.0, "playback_rate", "must be positive and finite")?;
                 self.settings.playback_rate = rate;
                 Ok(())
             }
@@ -234,7 +235,7 @@ macro_rules! source_calls {
             }
 
             pub fn set_pan(&mut self, pan: f32) -> Result<(), AudioError> {
-                in_range((-1.0..=1.0).contains(&pan), "pan", "must be finite and in the range -1..=1")?;
+                require((-1.0..=1.0).contains(&pan), "pan", "must be finite and in the range -1..=1")?;
                 self.settings.pan = pan;
                 Ok(())
             }
@@ -311,10 +312,6 @@ macro_rules! source_calls {
 }
 
 source_calls!(AudioSource2D AudioSource3D);
-
-fn in_range(valid: bool, name: &'static str, reason: &'static str) -> Result<(), AudioError> {
-    valid.then_some(()).ok_or(AudioError::InvalidParameter { name, reason })
-}
 
 #[cfg(test)]
 #[path = "tests/components/mod.rs"]

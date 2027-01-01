@@ -278,7 +278,7 @@ pub fn reverb_sends_text(snapshot: &AudioInspection) -> String {
             dst,
             route.portals.join(", "),
             route.openness,
-            route.angle_degrees,
+            route.angle.to_degrees(),
             route.transmission_gain,
         ));
     }

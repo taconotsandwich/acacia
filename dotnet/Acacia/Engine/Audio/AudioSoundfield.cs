@@ -8,8 +8,7 @@ public static class AudioSoundfield
     /// <summary>Encodes mono at a direction in the Ambisonics axes: X forward, Y left, Z up.</summary>
     public static unsafe AudioChannelMixMatrix EncodingMatrix(AmbisonicOrder order, Vector3 direction)
     {
-        order.Validate();
-        ushort channels = order.ChannelCount;
+        ushort channels = (ushort)order.ChannelCount;
         float[] gains = new float[channels];
         fixed (float* pointer = gains)
             AudioInterop.Check(
@@ -37,8 +36,7 @@ public static class AudioSoundfield
     )
     {
         ArgumentNullException.ThrowIfNull(output);
-        order.Validate();
-        ushort channels = order.ChannelCount;
+        ushort channels = (ushort)order.ChannelCount;
         Quaternion turn = rotation ?? Quaternion.Identity;
         FfiAudioSpeakerLayout layout = output.ToNative();
         float[] gains = new float[output.Channels * channels];

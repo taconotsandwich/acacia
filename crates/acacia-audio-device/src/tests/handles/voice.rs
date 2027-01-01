@@ -131,7 +131,7 @@ fn a_call_of_another_kind_of_source_is_refused() {
         assert_eq!(clip.ambisonic(ctx).unwrap(), None);
         assert!(clip.ambisonic_rotation(ctx).is_err());
         assert!(
-            clip.rotate_soundfield(ctx, AmbisonicOrder(1), glam::Quat::IDENTITY)
+            clip.rotate_soundfield(ctx, AmbisonicOrder::new(1).unwrap(), glam::Quat::IDENTITY)
                 .is_err()
         );
         clip.set_tempo(ctx, 0.5).unwrap();

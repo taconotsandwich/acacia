@@ -136,7 +136,7 @@ pub(super) fn release_unnamed_materials(
     materials.keep_named(
         rooms
             .iter()
-            .filter_map(|room| room.wall_material.as_deref())
+            .filter_map(|room| room.wall_material())
             .chain(surfaces.iter().map(|surface| surface.material.as_str())),
     );
 }

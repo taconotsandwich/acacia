@@ -135,14 +135,10 @@ internal static class AudioGuards
             );
         }
 
-        EnumGuards.ThrowIfUndefined(attenuation.Mode, $"{name}.{nameof(AudioAttenuation.Mode)}");
-        if (attenuation.Curve is { Count: > 0 } curve)
+        if (attenuation.Model is AudioAttenuationMode.Custom(var curve))
         {
-            if (attenuation.Mode != AudioAttenuationMode.Custom || curve.Count > 4096)
-                throw new ArgumentException(
-                    "Custom attenuation accepts at most 4096 points; built-in models accept none.",
-                    name
-                );
+            if (curve is null || curve.Count > 4096)
+                throw new ArgumentException("Custom attenuation accepts at most 4096 points.", name);
             float previous = -1f;
             foreach (AudioAttenuationPoint point in curve)
             {
@@ -186,14 +182,8 @@ internal static class AudioGuards
         options.Listeners?.Validate();
         options.Concurrency?.CopyNames();
         options.TimeStretch?.Validate();
-        // Rust finds no registered spatializer under an empty or overlong name.
         if (options.Spatializer is { } spatializer)
-            RequireParameter(
-                !string.IsNullOrWhiteSpace(spatializer.Name)
-                    && System.Text.Encoding.UTF8.GetByteCount(spatializer.Name) <= 256,
-                "spatializer",
-                "must name a registered spatializer with its build feature enabled"
-            );
+            RequireSpatializer(spatializer);
         RequireParameter(
             !(options.StartAt.HasValue && options.Quantize.HasValue),
             "quantize",
@@ -226,6 +216,15 @@ internal static class AudioGuards
             RequireAttenuation(attenuation, $"{name}.{nameof(AudioPlayOptions.Attenuation)}");
     }
 
+    /// <summary>Refuses a name no spatializer is registered under: an empty or overlong one.</summary>
+    internal static void RequireSpatializer(AudioSpatializer spatializer) =>
+        RequireParameter(
+            !string.IsNullOrWhiteSpace(spatializer.Name)
+                && System.Text.Encoding.UTF8.GetByteCount(spatializer.Name) <= 256,
+            "spatializer",
+            "must name a registered spatializer with its build feature enabled"
+        );
+
     internal static void RequireSourceData(in FfiAudioSource data, string name)
     {
         RequireNonNegative(data.Volume, $"{name}.{nameof(FfiAudioSource.Volume)}");
@@ -241,7 +240,7 @@ internal static class AudioGuards
             {
                 MinDistance = data.MinDistance,
                 MaxDistance = data.MaxDistance,
-                Mode = (AudioAttenuationMode)data.FalloffModel,
+                Model = AudioAttenuationMode.FromNative(data.FalloffModel, []),
             },
             $"{name}.Attenuation"
         );

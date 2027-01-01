@@ -70,7 +70,7 @@ fn set_objects(editor: &mut Documents) {
         &[
             (OBJECTS_BUS, "Stems"),
             (OBJECTS_MAX, "8"),
-            (OBJECTS_FALLBACK, "Panning"),
+            (OBJECTS_FALLBACK, "panning"),
         ],
     );
     editor.click(OBJECTS_SET);

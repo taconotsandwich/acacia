@@ -92,10 +92,7 @@ fn a_wall_material_takes_its_mean_absorption_off_every_bounce() {
         .insert("felt".to_owned(), Ok(handle));
     spawn_walled(
         &mut app,
-        AudioRoom {
-            wall_material: Some("felt".into()),
-            ..room("Hall")
-        },
+        room("Hall").with_wall_material(Some("felt".into())).unwrap(),
         HALL,
     );
     let voice = play_at(&mut app, SOURCE);
@@ -113,10 +110,7 @@ fn a_material_nothing_resolves_is_an_issue_and_its_walls_reflect_fully() {
     let mut app = reflecting_app();
     spawn_walled(
         &mut app,
-        AudioRoom {
-            wall_material: Some("missing".into()),
-            ..room("Hall")
-        },
+        room("Hall").with_wall_material(Some("missing".into())).unwrap(),
         HALL,
     );
     let voice = play_at(&mut app, SOURCE);

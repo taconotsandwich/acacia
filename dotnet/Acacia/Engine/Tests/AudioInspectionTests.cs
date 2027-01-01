@@ -85,9 +85,9 @@ public sealed class AudioInspectionTests
         Assert.Equal("music", instance.Name);
         Assert.Equal(EventState.Created, instance.State);
         var withVoices = System.Text.Json.Nodes.JsonNode.Parse(snapshot.ToJson())!;
-        withVoices["events"]!["instances"]![0]!["voices"] = new System.Text.Json.Nodes.JsonArray(0);
+        withVoices["events"]!["instances"]![0]!["voices"] = new System.Text.Json.Nodes.JsonArray(1);
         withVoices["events"]!["instances"]![0]!["retiring_voices"] = new System.Text.Json.Nodes.JsonArray(
-            uint.MaxValue - 1
+            uint.MaxValue
         );
         var playing = AudioInspection.FromJson(System.Text.Encoding.UTF8.GetBytes(withVoices.ToJsonString()));
         Assert.Equal(new AudioVoiceId(1), Assert.Single(playing.Events!.Instances[0].Voices));
@@ -148,7 +148,7 @@ public sealed class AudioInspectionTests
         Assert.Equal(AudioInputProcessingState.Unknown, session.Processing!.Value.EchoCancellation);
         Assert.Null(session.MonitorVoice);
         var withMonitor = System.Text.Json.Nodes.JsonNode.Parse(snapshot.ToJson())!;
-        withMonitor["input"]!["sessions"]![0]!["monitor_voice"] = 0;
+        withMonitor["input"]!["sessions"]![0]!["monitor_voice"] = 1;
         var monitored = AudioInspection.FromJson(System.Text.Encoding.UTF8.GetBytes(withMonitor.ToJsonString()));
         Assert.Equal(new AudioVoiceId(1), Assert.Single(monitored.Input!.Sessions).MonitorVoice);
         Assert.Null(session.MonitorDrift);

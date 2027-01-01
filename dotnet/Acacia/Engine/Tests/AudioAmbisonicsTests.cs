@@ -170,38 +170,21 @@ public class AudioAmbisonicsTests
     {
         var defaultOrder = new AmbisonicOrder();
         Assert.Equal((byte)1, defaultOrder.Value);
-        Assert.Equal((ushort)4, defaultOrder.ChannelCount);
-        defaultOrder.Validate();
+        Assert.Equal(4, defaultOrder.ChannelCount);
+        Assert.Equal(new AmbisonicOrder(1), defaultOrder);
 
-        Assert.Equal((ushort)9, new AmbisonicOrder(2).ChannelCount);
-        Assert.Equal((ushort)16, new AmbisonicOrder(3).ChannelCount);
-        Assert.Equal((ushort)25, new AmbisonicOrder(4).ChannelCount);
-        Assert.Equal((ushort)36, new AmbisonicOrder(5).ChannelCount);
+        Assert.Equal(9, new AmbisonicOrder(2).ChannelCount);
+        Assert.Equal(16, new AmbisonicOrder(3).ChannelCount);
+        Assert.Equal(25, new AmbisonicOrder(4).ChannelCount);
+        Assert.Equal(36, new AmbisonicOrder(5).ChannelCount);
 
         Assert.Equal(
-            "invalid audio event: order: 0 must be between 1 and 5",
-            AudioExceptionTests.Refused(AudioError.InvalidEvent, () => _ = new AmbisonicOrder(0)).Message
+            "invalid audio parameter order: must be between 1 and 5",
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => _ = new AmbisonicOrder(0)).Message
         );
         Assert.Equal(
-            "invalid audio event: order: 6 must be between 1 and 5",
-            AudioExceptionTests.Refused(AudioError.InvalidEvent, () => _ = new AmbisonicOrder(6)).Message
-        );
-        AudioExceptionTests.Refused(AudioError.InvalidEvent, () => default(AmbisonicOrder).Validate());
-        AudioExceptionTests.Refused(AudioError.InvalidEvent, () => _ = default(AmbisonicOrder).ChannelCount);
-        AudioExceptionTests.Refused(AudioError.InvalidEvent, () =>
-            AudioSoundfield.EncodingMatrix(default, Vector3.UnitX)
-        );
-        AudioExceptionTests.Refused(AudioError.InvalidEvent, () =>
-            AudioSoundfield.DecodingMatrix(default, AudioSpeakerLayout.Stereo)
-        );
-        AudioExceptionTests.Refused(AudioError.InvalidEvent, () =>
-            default(AmbisonicOrder).EncodingMatrix(Vector3.UnitX)
-        );
-        AudioExceptionTests.Refused(AudioError.InvalidEvent, () =>
-            default(AmbisonicOrder).DecodingMatrix(AudioSpeakerLayout.Stereo)
-        );
-        AudioExceptionTests.Refused(AudioError.InvalidEvent, () =>
-            default(AmbisonicOrder).RotatedDecodingMatrix(AudioSpeakerLayout.Stereo, Quaternion.Identity)
+            "invalid audio parameter order: must be between 1 and 5",
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => _ = new AmbisonicOrder(6)).Message
         );
     }
 
@@ -215,7 +198,6 @@ public class AudioAmbisonicsTests
             Audio.Audio.PlaySoundfield(new AudioClipAsset(AssetId.Empty, 1), first)
         );
         Assert.Throws<ArgumentException>(() => new AudioClipAsset(AssetId.New(), 0));
-        AudioExceptionTests.Refused(AudioError.InvalidEvent, () => Audio.Audio.PlaySoundfield(clip, default));
         foreach (
             var decoding in new[]
             {
@@ -230,9 +212,6 @@ public class AudioAmbisonicsTests
         Assert.Throws<InvalidOperationException>(() => Audio.Audio.PlaySoundfield(clip, first));
 
         var voice = new AudioVoice(42);
-        AudioExceptionTests.Refused(AudioError.InvalidEvent, () =>
-            voice.RotateSoundfield(default, Quaternion.Identity)
-        );
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () => voice.RotateSoundfield(first, new Quaternion()));
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             voice.RotateSoundfield(first, new Quaternion(float.NaN, 0, 0, 1))

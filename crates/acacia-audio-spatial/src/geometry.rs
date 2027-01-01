@@ -7,9 +7,21 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
 pub enum AudioGeometryDimension {
-    TwoD = 2,
     #[default]
-    ThreeD = 3,
+    ThreeD,
+    TwoD,
+}
+
+impl TryFrom<u8> for AudioGeometryDimension {
+    type Error = AudioError;
+
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        match value {
+            0 => Ok(Self::ThreeD),
+            1 => Ok(Self::TwoD),
+            _ => Err(invalid("dimension must be three (0) or two (1)")),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

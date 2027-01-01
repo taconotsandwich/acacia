@@ -278,7 +278,7 @@ fn voice_graph_and_profiler_render_listener_sends_bus_slots_fades_rooms_portals_
             listener_room: Some("Cathedral".to_owned()),
             portals: vec!["Archway".to_owned()],
             openness: 0.8,
-            angle_degrees: 15.0,
+            angle: 15.0_f32.to_radians(),
             transmission_gain: 0.8,
         }],
         issues: vec!["reverb sends: at most eight reverb buses can be active".to_owned()],

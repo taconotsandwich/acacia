@@ -579,12 +579,14 @@ fn event_spatializer_overrides_the_runtime_default_and_survives_asset_roundtrip(
     h.audio
         .register_spatializer("unusable-default", |_| Err(AudioError::InvalidClipMetadata))
         .unwrap();
-    h.audio.set_default_spatializer(Some("unusable-default")).unwrap();
+    h.audio
+        .set_default_spatializer(Some(&acacia_audio_spatial::AudioSpatializer::new("unusable-default")))
+        .unwrap();
     h.audio
         .register_spatializer("event-pan", |_| Ok(Box::new(PanningSpatializer::default())))
         .unwrap();
     let mut event = definition(Instrument::Single { clip: "tone".into() });
-    event.spatializer = Some("event-pan".into());
+    event.spatializer = Some(acacia_audio_spatial::AudioSpatializer::new("event-pan"));
     let event = AudioEventDefinition::from_value(acacia_binary::to_value(&event).unwrap()).unwrap();
     let id = h.events.create(Arc::new(event)).unwrap();
     h.events

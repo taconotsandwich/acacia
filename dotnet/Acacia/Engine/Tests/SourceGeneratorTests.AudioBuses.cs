@@ -44,27 +44,27 @@ namespace MyGame;
 public static class ProjectAudioBuses
 {
     /// <summary>Generated ID for the Master audio bus.</summary>
-    public static AudioBusId Master => new(0u);
+    public static AudioBusId Master => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(0u);
     /// <summary>Typed handle for the Master audio bus.</summary>
     public static AudioBus MasterBus => AudioMixer.GetBus(Master);
 
     /// <summary>Generated ID for the Music audio bus.</summary>
-    public static AudioBusId Music => new(1u);
+    public static AudioBusId Music => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(1u);
     /// <summary>Typed handle for the Music audio bus.</summary>
     public static AudioBus MusicBus => AudioMixer.GetBus(Music);
 
     /// <summary>Generated ID for the SFX audio bus.</summary>
-    public static AudioBusId Sfx => new(2u);
+    public static AudioBusId Sfx => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(2u);
     /// <summary>Typed handle for the SFX audio bus.</summary>
     public static AudioBus SfxBus => AudioMixer.GetBus(Sfx);
 
     /// <summary>Generated ID for the Voice audio bus.</summary>
-    public static AudioBusId Voice => new(3u);
+    public static AudioBusId Voice => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(3u);
     /// <summary>Typed handle for the Voice audio bus.</summary>
     public static AudioBus VoiceBus => AudioMixer.GetBus(Voice);
 
     /// <summary>Generated ID for the UI audio bus.</summary>
-    public static AudioBusId UI => new(4u);
+    public static AudioBusId UI => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(4u);
     /// <summary>Typed handle for the UI audio bus.</summary>
     public static AudioBus UIBus => AudioMixer.GetBus(UI);
 
@@ -138,11 +138,11 @@ name = "Ambience"
 """
         );
 
-        Assert.Contains("public static AudioBusId Master => new(0u);", source);
-        Assert.Contains("public static AudioBusId Music => new(1u);", source);
-        Assert.Contains("public static AudioBusId Sfx => new(2u);", source);
-        Assert.Contains("public static AudioBusId Voice => new(3u);", source);
-        Assert.Contains("public static AudioBusId UI => new(4u);", source);
+        Assert.Contains("public static AudioBusId Master => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(0u);", source);
+        Assert.Contains("public static AudioBusId Music => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(1u);", source);
+        Assert.Contains("public static AudioBusId Sfx => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(2u);", source);
+        Assert.Contains("public static AudioBusId Voice => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(3u);", source);
+        Assert.Contains("public static AudioBusId UI => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(4u);", source);
     }
 
     /// An empty list is a mixer with no buses of its own, which still has a root.
@@ -156,7 +156,7 @@ buses = []
 """
         );
 
-        Assert.Contains("public static AudioBusId Master => new(0u);", source);
+        Assert.Contains("public static AudioBusId Master => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(0u);", source);
         Assert.DoesNotContain("Music", source);
     }
 
@@ -186,11 +186,11 @@ name = "Delta"
 """
         );
 
-        Assert.Contains("public static AudioBusId Master => new(0u);", source);
-        Assert.Contains("public static AudioBusId Alpha => new(1u);", source);
-        Assert.Contains("public static AudioBusId Bravo => new(2u);", source);
-        Assert.Contains("public static AudioBusId Charlie => new(4u);", source);
-        Assert.Contains("public static AudioBusId Delta => new(5u);", source);
+        Assert.Contains("public static AudioBusId Master => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(0u);", source);
+        Assert.Contains("public static AudioBusId Alpha => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(1u);", source);
+        Assert.Contains("public static AudioBusId Bravo => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(2u);", source);
+        Assert.Contains("public static AudioBusId Charlie => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(4u);", source);
+        Assert.Contains("public static AudioBusId Delta => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(5u);", source);
     }
 
     /// Renaming or reordering buses that carry an id leaves every other constant
@@ -210,8 +210,8 @@ id = 1
 """
         );
 
-        Assert.Contains("public static AudioBusId Music => new(1u);", source);
-        Assert.Contains("public static AudioBusId Effects => new(2u);", source);
+        Assert.Contains("public static AudioBusId Music => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(1u);", source);
+        Assert.Contains("public static AudioBusId Effects => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(2u);", source);
     }
 
     [Theory]
@@ -235,7 +235,7 @@ id = 1
 
         Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
-        Assert.Contains($"public static AudioBusId {expectedProperty} => new(1u);", source);
+        Assert.Contains($"public static AudioBusId {expectedProperty} => global::Acacia.Engine.CompilerServices.AudioBusIds.FromSettings(1u);", source);
         Assert.Contains(
             $"public static AudioBus {expectedProperty}Bus => AudioMixer.GetBus({expectedProperty});",
             source

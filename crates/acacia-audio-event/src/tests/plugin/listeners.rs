@@ -143,12 +143,13 @@ fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
     for (entity, x) in [(a, 1.0), (b, 2.0)] {
         app.world.add_component(
             entity,
-            AudioListener3D {
-                index: 7,
-                volume: 0.5,
-                weight: 2.0,
-                ..Default::default()
-            },
+            AudioListener3D::default()
+                .with_index(7)
+                .unwrap()
+                .with_volume(0.5)
+                .unwrap()
+                .with_weight(2.0)
+                .unwrap(),
         );
         app.world.add_component(
             entity,
@@ -158,13 +159,8 @@ fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
         );
     }
     let c = app.world.spawn();
-    app.world.add_component(
-        c,
-        AudioListener2D {
-            index: 7,
-            ..Default::default()
-        },
-    );
+    app.world
+        .add_component(c, AudioListener2D::default().with_index(7).unwrap());
     app.world.add_component(
         c,
         acacia_ecs::Transform2D::identity()
@@ -201,7 +197,11 @@ fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
         .unwrap();
     assert_eq!(listener.position.x, 3.0);
     assert_eq!(listener.forward, glam::Vec3::NEG_Z);
-    app.world.get_component_mut::<AudioListener2D>(c).unwrap().index = 3;
+    app.world
+        .get_component_mut::<AudioListener2D>(c)
+        .unwrap()
+        .set_index(3)
+        .unwrap();
     app.run_once();
     assert!(
         AudioState::of(&app.world.resource::<Audio>())

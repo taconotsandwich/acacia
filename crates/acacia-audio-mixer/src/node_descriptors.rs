@@ -168,8 +168,8 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             attenuation_model: attenuation_model_field(component, table)?,
             cone: if bool_field(component, table, "ConeEnabled", false)? {
                 Some(acacia_audio_spatial::spatial::cone::AudioCone {
-                    inner_angle: f32_field(component, table, "ConeInnerAngle", 360.0)?,
-                    outer_angle: f32_field(component, table, "ConeOuterAngle", 360.0)?,
+                    inner_angle: f32_field(component, table, "ConeInnerAngle", std::f32::consts::TAU)?,
+                    outer_angle: f32_field(component, table, "ConeOuterAngle", std::f32::consts::TAU)?,
                     outer_gain: f32_field(component, table, "ConeOuterGain", 1.0)?,
                     ..Default::default()
                 })

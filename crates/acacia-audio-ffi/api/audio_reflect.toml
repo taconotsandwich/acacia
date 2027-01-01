@@ -36,7 +36,7 @@ params = [
     { name = "points", type = "*const f32" },
     { name = "count", type = "u32" },
 ]
-doc = "Set how sound bends through portals. Points hold two floats each: a turn in degrees and the obstruction it picks up."
+doc = "Set how sound bends through portals. Points hold two floats each: a turn in radians and the obstruction it picks up."
 
 [[functions]]
 name = "acacia_audio_reflect_get_diffraction"

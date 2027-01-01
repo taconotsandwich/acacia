@@ -85,7 +85,7 @@ fn sync(
     for (entity, listener, transform) in listeners_3d.iter() {
         collect(
             &mut candidates,
-            listener.index,
+            listener.index(),
             Candidate {
                 owner: Owner { dimension: 0, entity },
                 listener: AudioListener {
@@ -93,13 +93,13 @@ fn sync(
                     forward: transform.rotation() * glam::Vec3::Z,
                     up: transform.rotation() * glam::Vec3::Y,
                     velocity: glam::Vec3::ZERO,
-                    volume: listener.volume,
-                    weight: listener.weight,
+                    volume: listener.volume(),
+                    weight: listener.weight(),
                     enabled: true,
                 },
                 zone_filter: ListenerZoneFilter {
                     dimension: AudioGeometryDimension::ThreeD,
-                    layers: listener.zone_layers.value(),
+                    layers: listener.zone_layers().value(),
                 },
             },
         );
@@ -108,7 +108,7 @@ fn sync(
     for (entity, listener, transform) in listeners_2d.iter() {
         collect(
             &mut candidates,
-            listener.index,
+            listener.index(),
             Candidate {
                 owner: Owner { dimension: 1, entity },
                 listener: AudioListener {
@@ -116,13 +116,13 @@ fn sync(
                     forward: glam::Vec3::NEG_Z,
                     up: glam::Vec3::Y,
                     velocity: glam::Vec3::ZERO,
-                    volume: listener.volume,
-                    weight: listener.weight,
+                    volume: listener.volume(),
+                    weight: listener.weight(),
                     enabled: true,
                 },
                 zone_filter: ListenerZoneFilter {
                     dimension: AudioGeometryDimension::TwoD,
-                    layers: listener.zone_layers.value(),
+                    layers: listener.zone_layers().value(),
                 },
             },
         );

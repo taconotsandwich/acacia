@@ -1,14 +1,41 @@
 namespace Acacia.Engine.Audio;
 
+/// <summary>How walls between a voice and its listeners muffle it, found by casting rays.</summary>
 public readonly record struct AudioGeometryOcclusion
 {
-    public AudioGeometryDimension Dimension { get; init; } = AudioGeometryDimension.ThreeD;
-    public uint LayerMask { get; init; } = uint.MaxValue;
-    public bool IncludeTriggers { get; init; }
-    public AudioOcclusion Blocked { get; init; } = new() { Occlusion = 1 };
+    private static readonly AudioOcclusion DefaultBlocked = new() { Occlusion = 1 };
 
-    /// <summary>Minimum game-time interval between ray queries. Zero queries every update.</summary>
-    public float QueryIntervalSeconds { get; init; } = 0.1f;
+    private readonly uint? _layerMask;
+    private readonly AudioOcclusion? _blocked;
+    private readonly float? _queryIntervalSeconds;
+
+    /// <summary>The physics world the rays are cast in. Defaults to 3D.</summary>
+    public AudioGeometryDimension Dimension { get; init; }
+
+    /// <summary>The layers that block sound. Defaults to every layer.</summary>
+    public uint LayerMask
+    {
+        get => _layerMask ?? uint.MaxValue;
+        init => _layerMask = AudioUnset.Store(value, uint.MaxValue);
+    }
+
+    public bool IncludeTriggers { get; init; }
+
+    /// <summary>What a blocked path costs. Defaults to full occlusion.</summary>
+    public AudioOcclusion Blocked
+    {
+        get => _blocked ?? DefaultBlocked;
+        init => _blocked = AudioUnset.Store(value, DefaultBlocked);
+    }
+
+    /// <summary>
+    /// Minimum game-time interval between ray queries. Zero queries every update. Defaults to a tenth of a second.
+    /// </summary>
+    public float QueryIntervalSeconds
+    {
+        get => _queryIntervalSeconds ?? 0.1f;
+        init => _queryIntervalSeconds = AudioUnset.Store(value, 0.1f);
+    }
 
     /// <summary>
     /// Off, any hit applies <see cref="Blocked"/> once. On, the transmission of every surface the ray crosses
@@ -16,12 +43,9 @@ public readonly record struct AudioGeometryOcclusion
     /// </summary>
     public bool SurfaceMaterials { get; init; }
 
-    public AudioGeometryOcclusion() { }
-
     internal FfiAudioGeometryOcclusionOptions ToNative()
     {
-        if (Dimension is not (AudioGeometryDimension.TwoD or AudioGeometryDimension.ThreeD))
-            throw new ArgumentOutOfRangeException(nameof(Dimension));
+        EnumGuards.ThrowIfUndefined(Dimension, nameof(Dimension));
         Blocked.Validate();
         AudioGuards.RequireParameter(
             QueryIntervalSeconds is >= 0f and <= 60f,

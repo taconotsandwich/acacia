@@ -493,7 +493,7 @@ fn spatial_compensation_keeps_impulses_aligned_for_speaker_layouts() {
                 .play(
                     &clip,
                     &AudioPlayOptions {
-                        spatializer: Some(spatializer.into()),
+                        spatializer: Some(acacia_audio_spatial::AudioSpatializer::new(spatializer)),
                         placement: Some(AudioPlacement::At3D(glam::Vec3::Z)),
                         ..Default::default()
                     },
@@ -555,7 +555,7 @@ fn compensation_aligns_native_spatializer_and_source_effect_delays() {
                 &clip,
                 &AudioPlayOptions {
                     bus: AudioBusId::from_raw(11),
-                    spatializer: Some(name.into()),
+                    spatializer: Some(acacia_audio_spatial::AudioSpatializer::new(name)),
                     placement: Some(AudioPlacement::At3D(glam::Vec3::Z)),
                     ..Default::default()
                 },

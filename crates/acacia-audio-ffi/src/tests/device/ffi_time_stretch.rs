@@ -35,7 +35,7 @@ fn time_stretch_ffi_validates_options_and_preserves_state_on_queue_failure() {
             assert!(rx.is_empty());
         }
         assert_eq!(
-            acacia_audio_voice_set_time_stretch(voice.raw(), 0.75, 7.0, 0),
+            acacia_audio_voice_set_time_stretch(voice.raw(), 0.75, 7.0, 1),
             StatusCode::Ok
         );
         assert_eq!(
@@ -47,7 +47,7 @@ fn time_stretch_ffi_validates_options_and_preserves_state_on_queue_failure() {
             ),
             StatusCode::Ok
         );
-        assert_eq!((tempo, transpose, quality), (0.75, 7.0, 0));
+        assert_eq!((tempo, transpose, quality), (0.75, 7.0, 1));
         assert_eq!(acacia_audio_voice_set_tempo(voice.raw(), 1.5), StatusCode::PoolFull);
         let kept = scope.with_mut(|world| {
             AudioState::of(&world.resource::<Audio>())
@@ -176,7 +176,7 @@ fn source_processing_defaults_can_be_overridden_with_explicit_unity_options() {
     assert_eq!(resolve(Some(&explicit)).unwrap().time_stretch, source.time_stretch);
     explicit.flags = 1 << 15;
     explicit.tempo = 1.0;
-    explicit.time_stretch_quality = 1;
+    explicit.time_stretch_quality = 0;
     let override_options = resolve(Some(&explicit)).unwrap();
     assert_eq!(override_options.time_stretch, AudioTimeStretchOptions::default());
     assert_eq!(source.time_stretch.tempo, 0.75);

@@ -3,10 +3,9 @@ use acacia_binary::Value;
 use acacia_core::{Asset, Resource};
 use serde::{Deserialize, Serialize};
 
-use super::{invalid, non_empty, unit_range};
 use crate::AudioOcclusion;
 use acacia_audio_core::AudioError;
-use acacia_audio_core::validation::nested_field;
+use acacia_audio_core::validation::{invalid, nested_field, non_empty, unit_range};
 
 /// What a surface material document authors: how the surface treats sound passing
 /// through it and reflecting off it. `AudioSurfaceMaterial` is the loaded asset

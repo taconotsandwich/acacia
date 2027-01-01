@@ -12023,7 +12023,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Limit the zones a listener slot hears to one dimension, 2 or 3, and a layer mask.</summary>
+    /// <summary>Limit the zones a listener slot hears to one dimension, 0 for 3D or 1 for 2D, and a layer mask.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_set_listener_zone_filter")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_set_listener_zone_filter_native(uint index, byte dimension, uint layers);
@@ -21371,21 +21371,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Rank positioned voices on exactly this bus by priority and then age. Those over max_objects fold through the fallback, 0 panning or 1 HRTF; the rest keep their spatializer. No backend passes objects to the operating system.</summary>
+    /// <summary>Rank positioned voices on exactly this bus by priority and then age. Those over max_objects fold through the fallback, named as it is registered; the rest keep their spatializer. No backend passes objects to the operating system.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_output_set_objects")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_output_set_objects_native(IntPtr bus, int bus_len, uint max_objects, byte fallback);
+    private static partial StatusCode acacia_audio_output_set_objects_native(IntPtr bus, int bus_len, uint max_objects, IntPtr fallback, int fallback_len);
 
-    internal static StatusCode acacia_audio_output_set_objects(IntPtr bus, int bus_len, uint max_objects, byte fallback)
+    internal static StatusCode acacia_audio_output_set_objects(IntPtr bus, int bus_len, uint max_objects, IntPtr fallback, int fallback_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_output_set_objects_native(bus, bus_len, max_objects, fallback);
+            return acacia_audio_output_set_objects_native(bus, bus_len, max_objects, fallback, fallback_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_output_set_objects_native(bus, bus_len, max_objects, fallback);
+            return acacia_audio_output_set_objects_native(bus, bus_len, max_objects, fallback, fallback_len);
         }
         finally
         {
@@ -22022,7 +22022,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Set how sound bends through portals. Points hold two floats each: a turn in degrees and the obstruction it picks up.</summary>
+    /// <summary>Set how sound bends through portals. Points hold two floats each: a turn in radians and the obstruction it picks up.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_reflect_set_diffraction")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_reflect_set_diffraction_native(byte max_portals, byte shape, IntPtr points, uint count);

@@ -24,7 +24,7 @@ impl VoiceEmitter {
     pub fn placed(emitter: &MultiPositionEmitter, translation: Vec3, rotation: Quat) -> Result<Self, AudioError> {
         emitter.validate()?;
         let positions: Box<[Vec3]> = emitter
-            .positions
+            .positions()
             .iter()
             .map(|position| translation + rotation * *position)
             .collect();
@@ -36,7 +36,7 @@ impl VoiceEmitter {
         }
         Ok(Self {
             positions,
-            mode: emitter.mode,
+            mode: emitter.mode(),
         })
     }
 

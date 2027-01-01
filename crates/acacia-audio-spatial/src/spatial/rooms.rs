@@ -290,23 +290,23 @@ impl<S: RoomSpace> RoomGraph<S> {
         let mut graph = Self::default();
         for (room_idx, (definition, priority, geometry)) in rooms.iter().enumerate() {
             if let Err(error) = definition.validate() {
-                graph.issues.push(format!("room '{}': {error}", definition.name));
+                graph.issues.push(format!("room '{}': {error}", definition.name()));
                 continue;
             }
             if S::is_global(geometry) || S::center(geometry).is_none() {
                 graph
                     .issues
-                    .push(format!("room '{}': requires a finite Zone geometry", definition.name));
+                    .push(format!("room '{}': requires a finite Zone geometry", definition.name()));
                 continue;
             }
             if S::traversal_depth(geometry) > MAX_PARRY_STACK_DEPTH {
                 graph.issues.push(format!(
                     "room '{}': zone geometry exceeds RT traversal depth limit",
-                    definition.name
+                    definition.name()
                 ));
                 continue;
             }
-            let node = graph.intern(&definition.name);
+            let node = graph.intern(definition.name());
             graph.regions.push(Region {
                 node,
                 room: room_idx,
@@ -319,7 +319,7 @@ impl<S: RoomSpace> RoomGraph<S> {
             b.priority.cmp(&a.priority).then_with(|| name(a).cmp(name(b)))
         });
         let mut ordered: Vec<_> = portals.iter().collect();
-        ordered.sort_by(|a, b| a.0.name.cmp(&b.0.name));
+        ordered.sort_by(|a, b| a.0.name().cmp(b.0.name()));
         for (portal, geometry) in ordered {
             graph.add_portal(portal, geometry);
         }
@@ -343,48 +343,48 @@ impl<S: RoomSpace> RoomGraph<S> {
 
     fn add_portal(&mut self, portal: &AudioPortal, geometry: &S::Geometry) {
         if let Err(error) = portal.validate() {
-            self.issues.push(format!("portal '{}': {error}", portal.name));
+            self.issues.push(format!("portal '{}': {error}", portal.name()));
             return;
         }
         if !S::is_portal_shape(geometry) {
             self.issues.push(format!(
                 "portal '{}': requires a Rect or Circle Zone2D or Box or Sphere Zone3D",
-                portal.name
+                portal.name()
             ));
             return;
         }
         let Some(center) = S::center(geometry) else {
             self.issues
-                .push(format!("portal '{}': requires finite zone placement", portal.name));
+                .push(format!("portal '{}': requires finite zone placement", portal.name()));
             return;
         };
-        let mut side = |room: &Option<String>| match room {
+        let mut side = |room: Option<&str>| match room {
             None => Some(OUTDOORS),
             Some(name) => {
                 let node = self.node(name);
                 if node.is_none() {
                     self.issues
-                        .push(format!("portal '{}': unknown room '{name}'", portal.name));
+                        .push(format!("portal '{}': unknown room '{name}'", portal.name()));
                 }
                 node
             }
         };
-        let front = side(&portal.front_room);
-        let back = side(&portal.back_room);
+        let front = side(portal.front_room());
+        let back = side(portal.back_room());
         if let (Some(a), Some(b)) = (front, back) {
             self.portals.push(RoomPortalInfo {
-                name: portal.name.clone(),
-                front_room: portal.front_room.clone(),
-                back_room: portal.back_room.clone(),
-                openness: portal.openness,
-                active: portal.openness > 0.0,
+                name: portal.name().to_owned(),
+                front_room: portal.front_room().map(str::to_owned),
+                back_room: portal.back_room().map(str::to_owned),
+                openness: portal.openness(),
+                active: portal.openness() > 0.0,
             });
-            if portal.openness > 0.0 {
+            if portal.openness() > 0.0 {
                 self.edges.push(Edge {
-                    name: portal.name.clone(),
+                    name: portal.name().to_owned(),
                     a,
                     b,
-                    openness: portal.openness,
+                    openness: portal.openness(),
                     geometry: geometry.clone(),
                     center,
                 });
@@ -399,7 +399,7 @@ impl<S: RoomSpace> RoomGraph<S> {
     ) {
         let mut walls = vec![None; self.names.len() + 1];
         for region in &self.regions {
-            if let Some(reference) = rooms[region.room].0.wall_material.as_deref() {
+            if let Some(reference) = rooms[region.room].0.wall_material() {
                 let wall = &mut walls[region.node];
                 *wall = wall.or_else(|| transmission(reference));
             }
@@ -492,7 +492,7 @@ impl<S: RoomSpace> RoomGraph<S> {
                     offset: S::lift_offset(S::sub(route.virtual_position, source)),
                     occlusion: AudioOcclusion {
                         occlusion: 0.0,
-                        obstruction: settings.obstruction(route.angle_degrees),
+                        obstruction: settings.obstruction(route.angle),
                     },
                 }
             }

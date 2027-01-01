@@ -60,22 +60,28 @@ fn spawn_with_sphere<T: acacia_ecs::Component>(app: &mut App, component: T, cent
 }
 
 fn room(name: &str, wall: Option<String>) -> AudioRoom {
-    AudioRoom {
-        name: name.into(),
-        room_tone: None,
-        room_tone_volume: 1.0,
-        wall_material: wall,
-    }
+    AudioRoom::default()
+        .with_name(name)
+        .unwrap()
+        .with_room_tone(None)
+        .unwrap()
+        .with_room_tone_volume(1.0)
+        .unwrap()
+        .with_wall_material(wall)
+        .unwrap()
 }
 
 /// The portal on the straight line between the hall and the kitchen.
 fn door() -> AudioPortal {
-    AudioPortal {
-        name: "Door".into(),
-        front_room: Some("Hall".into()),
-        back_room: Some("Kitchen".into()),
-        openness: 1.0,
-    }
+    AudioPortal::default()
+        .with_name("Door")
+        .unwrap()
+        .with_front_room(Some("Hall".into()))
+        .unwrap()
+        .with_back_room(Some("Kitchen".into()))
+        .unwrap()
+        .with_openness(1.0)
+        .unwrap()
 }
 
 /// A brick material in a bank of its own, as the reference a room names.
@@ -156,7 +162,7 @@ fn route(app: &App, voice: AudioVoiceId) -> VoicePath {
 
 fn set_openness(app: &mut App, portal: Entity, openness: f32) {
     let mut door = app.world.get_component_mut::<AudioPortal>(portal).unwrap();
-    door.openness = openness;
+    door.set_openness(openness).unwrap();
 }
 
 #[test]

@@ -54,7 +54,7 @@ pub(crate) enum Drag {
         min: f32,
         max: f32,
     },
-    /// A cone's full angle in degrees around the unit `forward`, in the plane
+    /// A cone's full angle in radians around the unit `forward`, in the plane
     /// it shares with the unit `side`.
     Angle {
         origin: Vec3,
@@ -141,7 +141,7 @@ impl Handle {
             ) => {
                 let point = Vec3::from_array(value) - origin;
                 let half = point.dot(side).atan2(point.dot(forward)).abs();
-                Some(FieldValue::Scalar(bounded(half.to_degrees() * 2.0, min, max)))
+                Some(FieldValue::Scalar(bounded(half * 2.0, min, max)))
             }
             (
                 &Drag::Angle {
@@ -155,7 +155,7 @@ impl Handle {
             ) => {
                 let point = Vec2::from_array(value).extend(0.0) - origin;
                 let half = point.dot(side).atan2(point.dot(forward)).abs();
-                Some(FieldValue::Scalar(bounded(half.to_degrees() * 2.0, min, max)))
+                Some(FieldValue::Scalar(bounded(half * 2.0, min, max)))
             }
             (&Drag::Point { pose }, ToolHandleValue::Position3D { value }) => {
                 Some(FieldValue::Vector(pose.local(Vec3::from_array(value))))

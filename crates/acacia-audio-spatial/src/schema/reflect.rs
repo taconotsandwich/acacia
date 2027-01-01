@@ -3,7 +3,7 @@ use acacia_core::{Asset, Resource};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-use super::invalid;
+use super::{require, require_finite};
 use acacia_audio_core::AudioError;
 
 const MAX_EMITTER_POSITIONS: usize = 64;
@@ -40,19 +40,18 @@ impl Asset for AudioReflectSettings {
 
 impl Validate for AudioReflectSettings {
     fn validate(&self) -> Result<(), AudioError> {
-        if !(1..=4).contains(&self.max_order) {
-            return Err(invalid("max_order: must be between 1 and 4"));
-        }
-        if self.max_reflections == 0 {
-            return Err(invalid("max_reflections: must be at least 1"));
-        }
-        if !(self.max_distance.is_finite() && self.max_distance > 0.0) {
-            return Err(invalid("max_distance: must be finite and positive"));
-        }
-        if !self.level_db.is_finite() {
-            return Err(invalid("level_db: must be finite"));
-        }
-        Ok(())
+        require(
+            (1..=4).contains(&self.max_order),
+            "max_order",
+            "must be between 1 and 4",
+        )?;
+        require(self.max_reflections > 0, "max_reflections", "must be at least 1")?;
+        require(
+            self.max_distance.is_finite() && self.max_distance > 0.0,
+            "max_distance",
+            "must be finite and positive",
+        )?;
+        require_finite("level_db", self.level_db)
     }
 }
 
@@ -87,25 +86,57 @@ pub struct MultiPositionEmitter {
             group = crate::spatial::rooms::descriptors::EmitterPositions
         )
     )]
-    pub positions: Vec<Vec3>,
+    positions: Vec<Vec3>,
     #[serde(default)]
     #[cfg_attr(
         any(feature = "dimension-2d", feature = "dimension-3d"),
         node_component(rename = "Mode")
     )]
-    pub mode: MultiPositionMode,
+    mode: MultiPositionMode,
 }
 
 impl MultiPositionEmitter {
-    pub fn validate(&self) -> Result<(), AudioError> {
-        if self.positions.is_empty() || self.positions.len() > MAX_EMITTER_POSITIONS {
-            return Err(invalid(format!(
-                "positions: must hold one to {MAX_EMITTER_POSITIONS} positions"
-            )));
-        }
-        if let Some(index) = self.positions.iter().position(|point| !point.is_finite()) {
-            return Err(invalid(format!("positions[{index}]: must be finite")));
-        }
+    /// An emitter heard from `positions`, one to 64 finite points local to the
+    /// entity.
+    pub fn new(positions: Vec<Vec3>, mode: MultiPositionMode) -> Result<Self, AudioError> {
+        check_positions(&positions)?;
+        Ok(Self { positions, mode })
+    }
+
+    pub fn positions(&self) -> &[Vec3] {
+        &self.positions
+    }
+
+    pub fn set_positions(&mut self, positions: Vec<Vec3>) -> Result<(), AudioError> {
+        check_positions(&positions)?;
+        self.positions = positions;
         Ok(())
     }
+
+    pub fn mode(&self) -> MultiPositionMode {
+        self.mode
+    }
+
+    pub fn set_mode(&mut self, mode: MultiPositionMode) {
+        self.mode = mode;
+    }
+
+    /// Whether the emitter could be heard as it stands. A component a scene
+    /// adds starts without a position.
+    pub fn validate(&self) -> Result<(), AudioError> {
+        check_positions(&self.positions)
+    }
+}
+
+fn check_positions(positions: &[Vec3]) -> Result<(), AudioError> {
+    require(
+        (1..=MAX_EMITTER_POSITIONS).contains(&positions.len()),
+        "positions",
+        "must hold one to 64 positions",
+    )?;
+    require(
+        positions.iter().all(|point| point.is_finite()),
+        "positions",
+        "must all be finite",
+    )
 }

@@ -189,23 +189,27 @@ fn a_voice_heard_through_a_door_reads_its_route() {
     };
     let room = |name: &str, center| {
         (
-            AudioRoom {
-                name: name.into(),
-                room_tone: None,
-                room_tone_volume: 1.0,
-                wall_material: None,
-            },
+            AudioRoom::default()
+                .with_name(name)
+                .unwrap()
+                .with_room_tone(None)
+                .unwrap()
+                .with_room_tone_volume(1.0)
+                .unwrap(),
             0,
             ball(center, 4.0),
         )
     };
     let (hall, kitchen) = (room("Hall", Vec3::ZERO), room("Kitchen", kitchen_at));
-    let door = AudioPortal {
-        name: "Door".into(),
-        front_room: Some("Hall".into()),
-        back_room: Some("Kitchen".into()),
-        openness: 0.5,
-    };
+    let door = AudioPortal::default()
+        .with_name("Door")
+        .unwrap()
+        .with_front_room(Some("Hall".into()))
+        .unwrap()
+        .with_back_room(Some("Kitchen".into()))
+        .unwrap()
+        .with_openness(0.5)
+        .unwrap();
     let door_geom = ball(Vec3::new(5.0, 0.0, 0.0), 1.0);
     let graph = RoomGraph3D::new(
         &[(&hall.0, hall.1, &hall.2), (&kitchen.0, kitchen.1, &kitchen.2)],

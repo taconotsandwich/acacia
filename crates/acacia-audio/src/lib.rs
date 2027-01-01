@@ -547,7 +547,6 @@ pub use acacia_audio_spatial::spatial::attenuation::AudioAttenuation;
 pub use acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode;
 pub use acacia_audio_spatial::spatial::attenuation::AudioAttenuationPoint;
 pub use acacia_audio_spatial::spatial::cone::AudioCone;
-pub use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
 #[cfg(feature = "hrtf")]
 pub use acacia_audio_spatial::spatial::hrtf::HrtfDataset;
 #[cfg(feature = "hrtf")]
@@ -564,6 +563,7 @@ pub use acacia_audio_spatial::spatial::listeners::MAX_LISTENERS;
 pub use acacia_audio_spatial::spatial::occlusion::AudioOcclusion;
 pub use acacia_audio_spatial::spatial::occlusion::RecordedOcclusionFilter;
 pub use acacia_audio_spatial::spatial::renderers::PreparedSpatializers;
+pub use acacia_audio_spatial::spatial::spatializer::AudioSpatializer;
 pub use acacia_audio_voice::drift::AudioInputDriftOptions;
 pub use acacia_audio_voice::drift::AudioInputDriftStatus;
 pub use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsSnapshot;

@@ -14,12 +14,13 @@ fn sphere(center: Vec3) -> ZoneGeometry3D {
 
 fn room(name: &str, priority: i32, center: Vec3) -> (AudioRoom, i32, ZoneGeometry3D) {
     (
-        AudioRoom {
-            name: name.into(),
-            room_tone: None,
-            room_tone_volume: 1.0,
-            wall_material: None,
-        },
+        AudioRoom::default()
+            .with_name(name)
+            .unwrap()
+            .with_room_tone(None)
+            .unwrap()
+            .with_room_tone_volume(1.0)
+            .unwrap(),
         priority,
         sphere(center),
     )
@@ -27,12 +28,15 @@ fn room(name: &str, priority: i32, center: Vec3) -> (AudioRoom, i32, ZoneGeometr
 
 fn portal(front: &str, back: Option<&str>, openness: f32) -> (AudioPortal, ZoneGeometry3D) {
     (
-        AudioPortal {
-            name: format!("{front} door"),
-            front_room: Some(front.into()),
-            back_room: back.map(Into::into),
-            openness,
-        },
+        AudioPortal::default()
+            .with_name(format!("{front} door"))
+            .unwrap()
+            .with_front_room(Some(front.into()))
+            .unwrap()
+            .with_back_room(back.map(Into::into))
+            .unwrap()
+            .with_openness(openness)
+            .unwrap(),
         sphere(Vec3::ZERO),
     )
 }
@@ -122,24 +126,30 @@ fn openness_multiplies_along_a_route_and_a_closed_portal_blocks_it() {
 #[test]
 fn invalid_components_are_left_out_and_reported() {
     let mut bad = room("Bad", 0, OUTSIDE);
-    bad.0.room_tone_volume = -1.0;
+    bad.0 = serde_json::from_str(r#"{"name":"Bad","room_tone_volume":-1.0}"#).unwrap();
+    let mut too_open = portal("Hall", None, 1.0);
+    too_open.0 = serde_json::from_str(r#"{"name":"Wide","front_room":"Hall","openness":2.0}"#).unwrap();
     let global = (
-        AudioRoom {
-            name: "Everywhere".into(),
-            room_tone: None,
-            room_tone_volume: 1.0,
-            wall_material: None,
-        },
+        AudioRoom::default()
+            .with_name("Everywhere")
+            .unwrap()
+            .with_room_tone(None)
+            .unwrap()
+            .with_room_tone_volume(1.0)
+            .unwrap(),
         0,
         ZoneGeometry3D::prepare(&ZoneShape3D::Global, Vec3::ZERO, Quat::IDENTITY, Vec3::ONE).unwrap(),
     );
     let non_portal = (
-        AudioPortal {
-            name: "CapsuleDoor".into(),
-            front_room: Some("Hall".into()),
-            back_room: None,
-            openness: 1.0,
-        },
+        AudioPortal::default()
+            .with_name("CapsuleDoor")
+            .unwrap()
+            .with_front_room(Some("Hall".into()))
+            .unwrap()
+            .with_back_room(None)
+            .unwrap()
+            .with_openness(1.0)
+            .unwrap(),
         ZoneGeometry3D::prepare(
             &ZoneShape3D::Capsule {
                 radius: 1.0,
@@ -153,11 +163,7 @@ fn invalid_components_are_left_out_and_reported() {
     );
     let graph = graph(
         &[room("Hall", 0, HALL), bad, global],
-        &[
-            portal("Hall", Some("Nowhere"), 1.0),
-            portal("Hall", None, 2.0),
-            non_portal,
-        ],
+        &[portal("Hall", Some("Nowhere"), 1.0), too_open, non_portal],
     );
     assert_eq!(graph.room_at(OUTSIDE), None);
     assert_eq!(graph.room_at(HALL), Some("Hall"));
@@ -197,29 +203,22 @@ fn paths_cover_only_the_selected_listeners() {
 fn rooms_2d_graph_routes_using_2d_geometry_without_z_extrusion() {
     use acacia_zone::{ZoneGeometry2D, ZoneShape2D};
     let circle = |at: Vec2| ZoneGeometry2D::prepare(&ZoneShape2D::Circle { radius: 4.0 }, at, 0.0, Vec2::ONE).unwrap();
-    let hall = (
-        AudioRoom {
-            name: "Hall".into(),
-            ..Default::default()
-        },
-        0,
-        circle(Vec2::ZERO),
-    );
+    let hall = (AudioRoom::default().with_name("Hall").unwrap(), 0, circle(Vec2::ZERO));
     let yard = (
-        AudioRoom {
-            name: "Yard".into(),
-            ..Default::default()
-        },
+        AudioRoom::default().with_name("Yard").unwrap(),
         0,
         circle(Vec2::new(20.0, 0.0)),
     );
     let door = (
-        AudioPortal {
-            name: "Door".into(),
-            front_room: Some("Hall".into()),
-            back_room: Some("Yard".into()),
-            openness: 0.5,
-        },
+        AudioPortal::default()
+            .with_name("Door")
+            .unwrap()
+            .with_front_room(Some("Hall".into()))
+            .unwrap()
+            .with_back_room(Some("Yard".into()))
+            .unwrap()
+            .with_openness(0.5)
+            .unwrap(),
         ZoneGeometry2D::prepare(
             &ZoneShape2D::Circle { radius: 1.0 },
             Vec2::new(10.0, 0.0),

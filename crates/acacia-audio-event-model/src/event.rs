@@ -4,6 +4,7 @@ use crate::instrument::InstrumentInternal as _;
 use crate::transition::TransitionDestinationInternal as _;
 use acacia_audio_core::engine::AssetReferences;
 use acacia_audio_core::engine::Validate;
+use acacia_audio_spatial::AudioSpatializer;
 use acacia_audio_voice::voice::modulation::ModulatorInternal as _;
 use acacia_binary::{Value, binary_value};
 use acacia_core::{Asset, Resource};
@@ -42,7 +43,7 @@ pub struct AudioEventDefinition {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub concurrency: Vec<String>,
     #[serde(default)]
-    pub spatializer: Option<String>,
+    pub spatializer: Option<AudioSpatializer>,
     pub name: String,
     pub bus: String,
     pub priority: acacia_audio_core::AudioPriority,

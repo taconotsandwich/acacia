@@ -173,7 +173,7 @@ pub unsafe extern "C" fn acacia_audio_play_soundfield(
         // SAFETY: caller upholds the pointer contracts for `playback`.
         unsafe {
             play_with(asset_handle, playback, out_voice_id, |audio, clip, resolved| {
-                audio.play_soundfield(clip, AmbisonicOrder(order), resolved)
+                audio.play_soundfield(clip, AmbisonicOrder::new(order)?, resolved)
             })
         }
     })
@@ -188,7 +188,7 @@ pub extern "C" fn acacia_audio_rotate_soundfield(voice: u32, order: u8, x: f32, 
         super::voice::with_audio_state_mut(|audio| {
             audio.rotate_soundfield(
                 AudioVoiceId::from_raw(voice),
-                AmbisonicOrder(order),
+                AmbisonicOrder::new(order)?,
                 glam::Quat::from_xyzw(x, y, z, w),
             )
         })

@@ -24,7 +24,13 @@ fn spatializer_name_is_copied_out_of_the_callers_bytes() {
     let mut bytes = b"user-renderer".to_vec();
     let options = resolve(&bytes).unwrap();
     bytes.fill(0xff);
-    assert_eq!(options.spatializer.as_deref(), Some("user-renderer"));
+    assert_eq!(
+        options
+            .spatializer
+            .as_ref()
+            .map(acacia_audio_spatial::AudioSpatializer::name),
+        Some("user-renderer")
+    );
     assert!(resolve(&bytes).is_err());
     assert!(resolve(&[b'a'; 257]).is_err());
     assert!(resolve(&[]).is_err());

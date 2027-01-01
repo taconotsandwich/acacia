@@ -17,7 +17,7 @@ use std::sync::Arc;
 fn hrtf_tail_survives_callback_boundaries_without_allocating() {
     let config = AudioMixerSettings {
         buffer_size: 8,
-        spatializer: AudioSpatializer::Hrtf,
+        spatializer: AudioSpatializer::HRTF,
         ..Default::default()
     };
     let mut engine = MixerEngine::new_from_config(&config);

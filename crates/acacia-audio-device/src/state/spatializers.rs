@@ -9,7 +9,8 @@ use acacia_audio_core::{
 };
 use acacia_audio_dsp::processor::NativeSpatializerFactory;
 use acacia_audio_mixer::{processor::registry::AudioProcessor, processor::registry::AudioProcessorId};
-use acacia_audio_spatial::spatial::hrtf::{self, AudioSpatializer, HrtfSpatializer};
+use acacia_audio_spatial::AudioSpatializer;
+use acacia_audio_spatial::spatial::hrtf::{self, BuiltInSpatializer, HrtfSpatializer};
 use acacia_audio_spatial::spatial::renderers::PreparedSpatializersInternal;
 
 type RustFactory = Box<dyn Fn(u32) -> Result<Box<dyn HrtfSpatializer>, AudioError> + Send + Sync>;
@@ -87,14 +88,7 @@ impl Spatializers {
             memory,
         )
         .map(|mut prepared| {
-            prepared.set_builtin(
-                match name {
-                    "panning" => Some(AudioSpatializer::Panning),
-                    "hrtf" => Some(AudioSpatializer::Hrtf),
-                    _ => None,
-                },
-                sample_rate,
-            );
+            prepared.set_builtin(BuiltInSpatializer::of(&AudioSpatializer::new(name)), sample_rate);
             Some(prepared)
         })
     }
@@ -106,9 +100,9 @@ impl Spatializers {
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Box<dyn HrtfSpatializer>, AudioError> {
         match name {
-            "panning" => hrtf::build(AudioSpatializer::Panning, sample_rate, memory),
+            "panning" => hrtf::build(BuiltInSpatializer::Panning, sample_rate, memory),
             #[cfg(feature = "hrtf")]
-            "hrtf" => hrtf::build(AudioSpatializer::Hrtf, sample_rate, memory),
+            "hrtf" => hrtf::build(BuiltInSpatializer::Hrtf, sample_rate, memory),
             _ => match self
                 .factories
                 .iter()
@@ -215,8 +209,8 @@ impl AudioState {
     }
 
     /// Select the default for subsequent spatial voices. None uses AudioMixerSettings.
-    pub fn set_default_spatializer(&mut self, name: Option<&str>) -> Result<(), AudioError> {
-        let prepared = if let Some(name) = name {
+    pub fn set_default_spatializer(&mut self, spatializer: Option<&AudioSpatializer>) -> Result<(), AudioError> {
+        let prepared = if let Some(name) = spatializer.map(AudioSpatializer::name) {
             if !self.spatializers.contains(name) {
                 return Err(unknown(name));
             }

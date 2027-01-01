@@ -73,7 +73,9 @@ fn plugin_unload_refuses_factory_leases_and_instances_and_reloads_without_leaks(
         };
         let mut spatial = factory.create(48_000, &audio.memory()).unwrap();
         assert_eq!(spatial.process([1.0; 2]), [3.0; 2]);
-        audio.set_default_spatializer(Some("position")).unwrap();
+        audio
+            .set_default_spatializer(Some(&acacia_audio_spatial::AudioSpatializer::new("position")))
+            .unwrap();
         drop(registry.unregister(&mut audio, effect_id).unwrap());
         drop(registry.unregister(&mut audio, spatial_id).unwrap());
         assert!(registry.unload_plugin(&mut audio, plugin).is_err());
@@ -86,7 +88,11 @@ fn plugin_unload_refuses_factory_leases_and_instances_and_reloads_without_leaks(
         assert!(registry.plugin(plugin).is_err());
         assert!(registry.get(effect_id).is_err());
         assert!(registry.get(spatial_id).is_err());
-        assert!(audio.set_default_spatializer(Some("position")).is_err());
+        assert!(
+            audio
+                .set_default_spatializer(Some(&acacia_audio_spatial::AudioSpatializer::new("position")))
+                .is_err()
+        );
         assert_eq!(registry.iter().len(), 0);
     }
 }
@@ -122,7 +128,11 @@ fn queued_and_render_retired_processors_keep_the_library_loaded_until_reclamatio
     registry.unload_plugin(&mut audio, plugin).unwrap();
     assert_eq!(fixture.counts(), [[1, 1, 2, 2]]);
     assert_eq!(registry.iter().len(), 0);
-    assert!(audio.set_default_spatializer(Some("position")).is_err());
+    assert!(
+        audio
+            .set_default_spatializer(Some(&acacia_audio_spatial::AudioSpatializer::new("position")))
+            .is_err()
+    );
 }
 
 #[test]
@@ -135,7 +145,11 @@ fn incompatible_plugins_and_failed_factories_leave_no_partial_registrations() {
         assert!(load(&mut registry, &mut audio, &fixture.path).is_err());
         assert_eq!(registry.iter().len(), 0);
         assert_eq!(registry.plugins().len(), 0);
-        assert!(audio.set_default_spatializer(Some("position")).is_err());
+        assert!(
+            audio
+                .set_default_spatializer(Some(&acacia_audio_spatial::AudioSpatializer::new("position")))
+                .is_err()
+        );
         let initialized = u32::from(mode == 2 || mode == 4) * 2;
         assert_eq!(fixture.counts(), [[0, 0, initialized, initialized]]);
         let absent = fixture.path.with_file_name("absent");
@@ -165,10 +179,14 @@ fn plugin_name_conflicts_preserve_existing_registrations_without_calling_factori
     assert_eq!(fixture.counts(), [[0, 0, 0, 0]]);
     drop(registry.unregister(&mut audio, id).unwrap());
     audio.register_spatializer("position", |_| unreachable!()).unwrap();
-    audio.set_default_spatializer(Some("position")).unwrap();
+    audio
+        .set_default_spatializer(Some(&acacia_audio_spatial::AudioSpatializer::new("position")))
+        .unwrap();
     assert!(load(&mut registry, &mut audio, &fixture.path).is_err());
     assert_eq!(registry.iter().len(), 0);
-    audio.set_default_spatializer(Some("position")).unwrap();
+    audio
+        .set_default_spatializer(Some(&acacia_audio_spatial::AudioSpatializer::new("position")))
+        .unwrap();
     assert_eq!(fixture.counts(), [[0, 0, 0, 0]; 2]);
 }
 

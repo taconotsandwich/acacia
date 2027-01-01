@@ -15,8 +15,8 @@ fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callbac
         let mut mixer = crate::MixerEngine::new_from_config(&config);
         let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
         let cone = acacia_audio_spatial::spatial::cone::AudioCone {
-            inner_angle: 30.0,
-            outer_angle: 90.0,
+            inner_angle: 30.0_f32.to_radians(),
+            outer_angle: 90.0_f32.to_radians(),
             outer_gain: 0.2,
             ..Default::default()
         };
@@ -114,7 +114,7 @@ fn spatial_controls_reject_invalid_values_and_report_backpressure() {
             .set_cone(
                 voice,
                 Some(acacia_audio_spatial::spatial::cone::AudioCone {
-                    inner_angle: 361.0,
+                    inner_angle: 361.0_f32.to_radians(),
                     ..Default::default()
                 })
             )

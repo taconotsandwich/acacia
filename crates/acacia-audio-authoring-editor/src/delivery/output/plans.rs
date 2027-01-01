@@ -74,11 +74,11 @@ pub(super) fn plan_remove_secondary(config: &AudioMixerSettings, name: &str) -> 
     })
 }
 
-pub(super) fn plan_order(order: AmbisonicOrder) -> Result<Plan, String> {
-    order.validate().map_err(|error| format!("Ambisonic order: {error}"))?;
+pub(super) fn plan_order(order: u8) -> Result<Plan, String> {
+    let order = AmbisonicOrder::new(order).map_err(|error| format!("Ambisonic order: {error}"))?;
     Ok(Plan {
-        label: format!("Set ambisonic order {}", order.0),
-        edits: vec![FieldEdit::set(ORDER, order.0.to_string())],
+        label: format!("Set ambisonic order {}", order.value()),
+        edits: vec![FieldEdit::set(ORDER, order.value().to_string())],
     })
 }
 
@@ -92,7 +92,7 @@ pub(super) fn plan_objects(config: &AudioMixerSettings, row: AudioObjectConfig) 
     edits.extend([
         set("bus", row.bus.clone()),
         set("max_objects", row.max_objects.to_string()),
-        set("fallback", format!("{:?}", row.fallback)),
+        set("fallback", row.fallback.name().to_owned()),
     ]);
     Ok(Plan {
         label: format!("Set audio objects on {}", row.bus),

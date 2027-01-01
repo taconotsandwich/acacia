@@ -88,7 +88,11 @@ fn partial_plugin_metadata_admission_releases_every_prepared_owner() {
             assert_eq!(memory.usage(None).reserved_bytes, baseline);
             assert_eq!(registry.plugins().len(), 0);
             assert_eq!(registry.iter().len(), 0);
-            assert!(audio.set_default_spatializer(Some("position")).is_err());
+            assert!(
+                audio
+                    .set_default_spatializer(Some(&acacia_audio_spatial::AudioSpatializer::new("position")))
+                    .is_err()
+            );
             let last = *fixture.counts().last().unwrap();
             assert_eq!(last[0], 0);
             assert_eq!(last[2], last[3], "every returned context was released");

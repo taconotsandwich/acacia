@@ -1,5 +1,5 @@
 use super::{
-    hrtf::{AudioSpatializer, HrtfSpatializer},
+    hrtf::{BuiltInSpatializer, HrtfSpatializer},
     listeners::MAX_LISTENERS,
 };
 use acacia_audio_core::memory::AudioMemoryInternal;
@@ -10,7 +10,7 @@ use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, memory::Me
 #[derive(Debug)]
 pub struct PreparedSpatializers {
     renderers: [Box<dyn HrtfSpatializer>; MAX_LISTENERS],
-    pub(crate) builtin: Option<super::hrtf::AudioSpatializer>,
+    pub(crate) builtin: Option<super::hrtf::BuiltInSpatializer>,
     pub(crate) sample_rate: Option<u32>,
     _storage: MemoryReservation,
 }
@@ -54,9 +54,9 @@ pub fn prepare_renderers(
 }
 
 pub trait PreparedSpatializersInternal: Sized {
-    fn builtin(&self) -> Option<AudioSpatializer>;
+    fn builtin(&self) -> Option<BuiltInSpatializer>;
     fn sample_rate(&self) -> Option<u32>;
-    fn set_builtin(&mut self, kind: Option<AudioSpatializer>, sample_rate: u32);
+    fn set_builtin(&mut self, kind: Option<BuiltInSpatializer>, sample_rate: u32);
 
     fn into_renderers(self) -> [Box<dyn HrtfSpatializer>; MAX_LISTENERS];
 
@@ -86,7 +86,7 @@ impl PreparedSpatializersInternal for PreparedSpatializers {
         }
     }
 
-    fn builtin(&self) -> Option<AudioSpatializer> {
+    fn builtin(&self) -> Option<BuiltInSpatializer> {
         self.builtin
     }
 
@@ -94,7 +94,7 @@ impl PreparedSpatializersInternal for PreparedSpatializers {
         self.sample_rate
     }
 
-    fn set_builtin(&mut self, kind: Option<AudioSpatializer>, sample_rate: u32) {
+    fn set_builtin(&mut self, kind: Option<BuiltInSpatializer>, sample_rate: u32) {
         self.builtin = kind;
         self.sample_rate = kind.map(|_| sample_rate);
     }

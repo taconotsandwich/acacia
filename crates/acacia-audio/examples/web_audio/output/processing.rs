@@ -3,7 +3,7 @@ use std::{thread, time::Duration};
 
 pub(super) fn check(browser: &mut Browser) -> Vec<Value> {
     let mut evidence = Vec::new();
-    for (quality, effect) in [(0, false), (1, false), (2, false), (1, true)] {
+    for (quality, effect) in [(0, false), (1, false), (2, false), (0, true)] {
         let latency = browser.evaluate(&format!(
             "globalThis.audioAcceptance.startProcessing({quality}, {effect})"
         ));

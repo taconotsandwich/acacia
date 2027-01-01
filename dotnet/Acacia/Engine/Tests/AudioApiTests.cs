@@ -116,7 +116,7 @@ public class AudioApiTests
                     {
                         MinDistance = 0f,
                         MaxDistance = 100f,
-                        Mode = AudioAttenuationMode.InverseSquared,
+                        Model = new AudioAttenuationMode.InverseSquared(),
                     },
                 }
             )
@@ -129,20 +129,7 @@ public class AudioApiTests
                     {
                         MinDistance = 10f,
                         MaxDistance = 10f,
-                        Mode = AudioAttenuationMode.InverseSquared,
-                    },
-                }
-            )
-        );
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            FfiAudioPlayOptions.From(
-                new AudioPlayOptions
-                {
-                    Attenuation = new AudioAttenuation
-                    {
-                        MinDistance = 1f,
-                        MaxDistance = 100f,
-                        Mode = (AudioAttenuationMode)255,
+                        Model = new AudioAttenuationMode.InverseSquared(),
                     },
                 }
             )
@@ -294,15 +281,7 @@ public class AudioApiTests
             {
                 MinDistance = 1f,
                 MaxDistance = 0.5f,
-                Mode = AudioAttenuationMode.Linear,
-            }
-        );
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            source2D.Attenuation = new AudioAttenuation
-            {
-                MinDistance = 1f,
-                MaxDistance = 10f,
-                Mode = (AudioAttenuationMode)255,
+                Model = new AudioAttenuationMode.Linear(),
             }
         );
         Assert.Throws<ArgumentOutOfRangeException>(() => listener3D.Volume = -0.01f);
@@ -592,8 +571,8 @@ public class AudioApiTests
     {
         var cone = new AudioCone
         {
-            InnerAngle = 30f,
-            OuterAngle = 90f,
+            InnerAngle = 0.5f,
+            OuterAngle = 1.5f,
             OuterGain = 0.25f,
             Forward = Vector3.UnitX,
         };
@@ -605,8 +584,8 @@ public class AudioApiTests
             }
         );
         Assert.Equal((1u << 9) | (1u << 10), ffi.Flags);
-        Assert.Equal(30f, ffi.ConeInnerAngle);
-        Assert.Equal(90f, ffi.ConeOuterAngle);
+        Assert.Equal(0.5f, ffi.ConeInnerAngle);
+        Assert.Equal(1.5f, ffi.ConeOuterAngle);
         Assert.Equal(0.25f, ffi.ConeOuterGain);
         Assert.Equal(1f, ffi.ConeForwardX);
         Assert.Equal(0.4f, ffi.Occlusion);
@@ -623,7 +602,7 @@ public class AudioApiTests
             FfiAudioPlayOptions.From(new AudioPlayOptions { Cone = cone with { Forward = Vector3.Zero } })
         );
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            FfiAudioPlayOptions.From(new AudioPlayOptions { Cone = cone with { OuterAngle = 10f } })
+            FfiAudioPlayOptions.From(new AudioPlayOptions { Cone = cone with { OuterAngle = 0.1f } })
         );
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             FfiAudioPlayOptions.From(new AudioPlayOptions { Occlusion = new AudioOcclusion { Obstruction = 1.1f } })

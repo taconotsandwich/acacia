@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_core::engine::Validate;
+use acacia_audio_spatial::BuiltInSpatializer;
 
 pub trait AudioConfigInternal: Sized {
     fn resolved_mix_layout(&self, default_channels: usize) -> acacia_audio_core::AudioSpeakerLayout;
@@ -83,18 +84,22 @@ impl AudioConfigInternal for AudioMixerSettings {
                 message: "must be finite and greater than zero".to_string(),
             });
         }
-        if !cfg!(feature = "hrtf") && self.spatializer == acacia_audio_spatial::spatial::hrtf::AudioSpatializer::Hrtf {
+        let Some(spatializer) = BuiltInSpatializer::of(&self.spatializer) else {
             return Err(SettingsError::InvalidValue {
                 field: "spatializer".into(),
-                message: "Hrtf requires the audio_hrtf build feature".into(),
+                message: "must be panning or hrtf; a plugin's is selected at run time".into(),
+            });
+        };
+        if !cfg!(feature = "hrtf") && spatializer == BuiltInSpatializer::Hrtf {
+            return Err(SettingsError::InvalidValue {
+                field: "spatializer".into(),
+                message: "hrtf requires the audio_hrtf build feature".into(),
             });
         }
-        if self.spatializer == acacia_audio_spatial::spatial::hrtf::AudioSpatializer::Hrtf
-            && !(8_000..=192_000).contains(&self.sample_rate)
-        {
+        if spatializer == BuiltInSpatializer::Hrtf && !(8_000..=192_000).contains(&self.sample_rate) {
             return Err(SettingsError::InvalidValue {
                 field: "sample_rate".into(),
-                message: "Hrtf requires a sample rate between 8 and 192 kHz".into(),
+                message: "hrtf requires a sample rate between 8 and 192 kHz".into(),
             });
         }
         if self.output_device.as_deref().is_some_and(|id| id.trim().is_empty()) {
@@ -147,7 +152,6 @@ impl AudioConfigInternal for AudioMixerSettings {
                 message: error.to_string(),
             })?;
         validate_concurrency(&self.concurrency)?;
-        self.validate_ambisonic_order()?;
         let mut retired = HashSet::with_capacity(self.retired_buses.len());
         for (index, bus) in self.retired_buses.iter().enumerate() {
             let invalid = |message: &str| SettingsError::InvalidValue {

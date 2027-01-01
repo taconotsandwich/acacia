@@ -3,6 +3,7 @@ use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::engine::Validate;
 use acacia_audio_mixer::components::AudioSourceSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_spatial::AudioSpatializer;
 
 use crate::ffi_types::FfiAudioAttenuationPoint;
 use acacia_ffi_abi::{self as abi, In};
@@ -321,7 +322,7 @@ pub fn resolve_play_options(
         if name.trim().is_empty() {
             return Err(invalid());
         }
-        resolved.spatializer = Some(name.to_owned());
+        resolved.spatializer = Some(AudioSpatializer::new(name));
     }
     Ok(resolved)
 }

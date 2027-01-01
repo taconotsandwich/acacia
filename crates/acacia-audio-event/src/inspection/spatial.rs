@@ -95,7 +95,7 @@ pub struct RoomPortalRouteInspection {
     pub listener_room: Option<String>,
     pub portals: Vec<String>,
     pub openness: f32,
-    pub angle_degrees: f32,
+    pub angle: f32,
     pub transmission_gain: f32,
 }
 
@@ -249,7 +249,7 @@ pub(super) fn capture(
             listener_room: route.listener_room.clone(),
             portals: route.portals.clone(),
             openness: route.openness,
-            angle_degrees: route.angle_degrees,
+            angle: route.angle,
             transmission_gain: route.transmission_gain,
         })
         .collect();

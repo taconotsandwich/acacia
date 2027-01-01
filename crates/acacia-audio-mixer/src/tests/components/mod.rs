@@ -94,8 +94,8 @@ fn a_source_keeps_what_a_voice_can_play_and_refuses_the_rest() {
     };
     e.set_time_stretch(stretch).unwrap();
     let cone = AudioCone {
-        inner_angle: 30.0,
-        outer_angle: 60.0,
+        inner_angle: 30.0_f32.to_radians(),
+        outer_angle: 60.0_f32.to_radians(),
         ..Default::default()
     };
     e.set_cone(Some(cone)).unwrap();

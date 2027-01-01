@@ -60,7 +60,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
             stream_refill_percent = 73
             stream_prebuffer_percent = 51
             max_stream_voices = 4
-            spatializer = "Hrtf"
+            spatializer = "hrtf"
             output_device = "coreaudio:headphones"
             output_backend = "coreaudio"
             output_fallback_backend = "phase"

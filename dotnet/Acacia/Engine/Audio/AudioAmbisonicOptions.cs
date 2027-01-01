@@ -4,13 +4,17 @@ namespace Acacia.Engine.Audio;
 
 public readonly record struct AudioAmbisonicOptions
 {
-    public AudioAmbisonicOptions() { }
+    private readonly Quaternion? _rotation;
 
-    public AudioAmbisonicFormat Format { get; init; } = AudioAmbisonicFormat.Ambix;
-    public AudioAmbisonicSpace Space { get; init; } = AudioAmbisonicSpace.World;
+    public AudioAmbisonicFormat Format { get; init; }
+    public AudioAmbisonicSpace Space { get; init; }
 
-    /// <summary>Acacia coordinates: +Z forward, +Y up, +X left.</summary>
-    public Quaternion Rotation { get; init; } = Quaternion.Identity;
+    /// <summary>Acacia coordinates: +Z forward, +Y up, +X left. Defaults to no rotation.</summary>
+    public Quaternion Rotation
+    {
+        get => _rotation ?? Quaternion.Identity;
+        init => _rotation = AudioUnset.Store(value, Quaternion.Identity);
+    }
 
     internal FfiAudioAmbisonicOptions ToNative()
     {

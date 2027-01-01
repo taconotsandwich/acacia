@@ -1,6 +1,7 @@
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioBusId;
 use acacia_audio_spatial::AudioAttenuation;
+use acacia_audio_spatial::AudioSpatializer;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_core::Entity;
 #[cfg(feature = "dimension-2d")]
@@ -26,7 +27,7 @@ pub struct AudioPlayOptions {
     pub mix_matrix: Option<acacia_audio_core::AudioChannelMixMatrix>,
     pub concurrency: acacia_audio_core::AudioConcurrencyOptions,
     pub time_stretch: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions,
-    pub spatializer: Option<String>,
+    pub spatializer: Option<AudioSpatializer>,
     pub listeners: acacia_audio_spatial::AudioListenerSelection,
     pub bus: AudioBusId,
     pub volume: f32,

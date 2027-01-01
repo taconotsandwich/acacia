@@ -146,7 +146,9 @@ fn marked(project: &Path) -> App {
     audio
         .register_spatializer("marked", |_| Ok(Box::new(Marked([0.2, 0.7]))))
         .unwrap();
-    audio.set_default_spatializer(Some("marked")).unwrap();
+    audio
+        .set_default_spatializer(Some(&acacia_audio::AudioSpatializer::new("marked")))
+        .unwrap();
     app
 }
 
@@ -160,7 +162,7 @@ fn place(app: &mut App, voice: usize, spatializer: Option<&str>) -> AudioVoiceId
                 bus,
                 looping: true,
                 priority,
-                spatializer: spatializer.map(str::to_owned),
+                spatializer: spatializer.map(acacia_audio::AudioSpatializer::new),
                 placement: Some(AudioPlacement::At3D(Vec3::new(x, y, z))),
                 ..Default::default()
             },
@@ -273,7 +275,9 @@ fn motors_follow_their_buses(project: &Path) {
     assert_near(*high, known, "the high motor of device 2");
 }
 
-const FIELD: AmbisonicOrder = AmbisonicOrder(3);
+fn field() -> AmbisonicOrder {
+    AmbisonicOrder::new(3).unwrap()
+}
 
 fn direction() -> Vec3 {
     Vec3::new(1.0, 1.0, 0.0)
@@ -295,8 +299,8 @@ fn expected_share(order: AmbisonicOrder) -> f32 {
 /// Play a third-order field through the booted mix, and the left channel's share.
 fn played_share(project: &Path) -> f32 {
     let mut app = booted(project);
-    let encoder = FIELD.encoding_matrix(direction()).unwrap();
-    let channels = usize::from(FIELD.channel_count());
+    let encoder = field().encoding_matrix(direction()).unwrap();
+    let channels = usize::from(field().channel_count());
     let frames = BLOCK * 16;
     let mut pcm = Vec::with_capacity(frames * channels);
     for _ in 0..frames {
@@ -305,12 +309,12 @@ fn played_share(project: &Path) -> f32 {
     let clip = AudioClip::buffered(
         pcm.into(),
         48_000,
-        FIELD.channel_count(),
+        field().channel_count(),
         frames as u64,
         frames as f64 / 48_000.0,
     );
     AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
-        .play_soundfield(&clip, FIELD, &AudioPlayOptions::default())
+        .play_soundfield(&clip, field(), &AudioPlayOptions::default())
         .unwrap();
     let mut block = Vec::new();
     for _ in 0..8 {
@@ -351,7 +355,7 @@ fn rows_typed_here_open_when_a_game_boots_and_do_what_their_lines_say() {
         &[
             (OBJECTS_BUS, "Stems"),
             (OBJECTS_MAX, "2"),
-            (OBJECTS_FALLBACK, "Panning"),
+            (OBJECTS_FALLBACK, "panning"),
         ],
     );
     editor.click(OBJECTS_SET);
@@ -378,12 +382,12 @@ fn rows_typed_here_open_when_a_game_boots_and_do_what_their_lines_say() {
     // The order row holds a field of a higher order to its decoder, on what the
     // file says now.
     let first = played_share(project.path());
-    assert_near(first, expected_share(AmbisonicOrder(1)), "order 1");
+    assert_near(first, expected_share(AmbisonicOrder::new(1).unwrap()), "order 1");
     editor.type_into(ORDER, "3");
     editor.click(ORDER_SET);
     settle_in(&mut editor, ROWS, "Ambisonic order 3");
     let third = played_share(project.path());
-    assert_near(third, expected_share(FIELD), "order 3");
+    assert_near(third, expected_share(field()), "order 3");
     assert!(
         (first - third).abs() > 0.01,
         "the orders must sound different to prove anything: {first} {third}"

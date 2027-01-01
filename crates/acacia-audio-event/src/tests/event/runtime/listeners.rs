@@ -51,7 +51,9 @@ fn authored_listener_selection_roundtrips_and_can_be_cleared() {
 
 #[cfg(feature = "dimension-3d")]
 fn two_sides(h: &mut Harness) {
-    h.audio.set_default_spatializer(Some("panning")).unwrap();
+    h.audio
+        .set_default_spatializer(Some(&acacia_audio_spatial::AudioSpatializer::new("panning")))
+        .unwrap();
     h.audio
         .set_listener(
             7,

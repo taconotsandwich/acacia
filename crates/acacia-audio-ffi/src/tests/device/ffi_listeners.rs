@@ -191,12 +191,12 @@ fn a_zone_filter_reads_back_and_a_refused_one_changes_nothing() {
     let mut world = World::new();
     world.insert_resource(AudioState::new(tx, &acacia_audio_mixer::config::AudioMixerSettings::default()).into_audio());
     enter_world(&mut world, |_| {
-        assert_eq!(acacia_audio_set_listener_zone_filter(3, 2, 0b101), StatusCode::Ok);
-        assert_eq!(acacia_audio_set_listener_zone_filter(4, 3, 0b010), StatusCode::Ok);
-        assert_ne!(acacia_audio_set_listener_zone_filter(3, 4, 1), StatusCode::Ok);
-        assert_ne!(acacia_audio_set_listener_zone_filter(8, 2, 1), StatusCode::Ok);
-        assert_eq!(read(3), (StatusCode::Ok, 2, 0b101));
-        assert_eq!(read(4), (StatusCode::Ok, 3, 0b010));
+        assert_eq!(acacia_audio_set_listener_zone_filter(3, 0, 0b101), StatusCode::Ok);
+        assert_eq!(acacia_audio_set_listener_zone_filter(4, 1, 0b010), StatusCode::Ok);
+        assert_ne!(acacia_audio_set_listener_zone_filter(3, 2, 1), StatusCode::Ok);
+        assert_ne!(acacia_audio_set_listener_zone_filter(8, 0, 1), StatusCode::Ok);
+        assert_eq!(read(3), (StatusCode::Ok, 0, 0b101));
+        assert_eq!(read(4), (StatusCode::Ok, 1, 0b010));
         assert_ne!(read(8).0, StatusCode::Ok);
         let mut dimension = 9;
         assert_eq!(

@@ -4421,7 +4421,7 @@ acacia_status_code acacia_audio_output_close_secondary(const uint8_t* name, int3
 acacia_status_code acacia_audio_output_set_secondary_volume(const uint8_t* name, int32_t name_len, float volume_db);
 acacia_status_code acacia_audio_output_soundfield_encoding_matrix(uint8_t order, float x, float y, float z, float* gains, uint32_t count);
 acacia_status_code acacia_audio_output_soundfield_decoding_matrix(uint8_t order, const acacia_audio_speaker_layout* layout, float x, float y, float z, float w, float* gains, uint32_t count);
-acacia_status_code acacia_audio_output_set_objects(const uint8_t* bus, int32_t bus_len, uint32_t max_objects, uint8_t fallback);
+acacia_status_code acacia_audio_output_set_objects(const uint8_t* bus, int32_t bus_len, uint32_t max_objects, const uint8_t* fallback, int32_t fallback_len);
 acacia_status_code acacia_audio_output_clear_objects(void);
 acacia_status_code acacia_audio_output_object_counts(uint32_t* objects, uint32_t* folded);
 acacia_status_code acacia_audio_output_start_haptic(const uint8_t* bus, int32_t bus_len, uint32_t device, float low_gain, float high_gain, float attack_ms, float release_ms);

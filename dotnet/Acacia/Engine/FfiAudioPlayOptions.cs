@@ -122,7 +122,7 @@ internal struct FfiAudioPlayOptions
             flags |= FfiAudioPlayOptionFlags.Attenuation;
             ffi.AttenuationMinDistance = attenuation.MinDistance;
             ffi.AttenuationMaxDistance = attenuation.MaxDistance;
-            ffi.AttenuationMode = (byte)attenuation.Mode;
+            ffi.AttenuationMode = attenuation.Model.Code;
         }
 
         if (options.Cone is { } cone)

@@ -1,3 +1,4 @@
+use acacia_audio_spatial::AudioSpatializer;
 use acacia_ffi_abi as abi;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -75,7 +76,7 @@ pub unsafe extern "C" fn acacia_audio_set_default_spatializer(name: *const u8, l
             Ok(name) => name,
             Err(status) => return status,
         };
-        with_state_update(|state| state.set_default_spatializer(name))
+        with_state_update(|state| state.set_default_spatializer(name.map(AudioSpatializer::new).as_ref()))
     })
 }
 

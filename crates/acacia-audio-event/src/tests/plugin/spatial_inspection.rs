@@ -47,12 +47,14 @@ fn spatial_inspection_tracks_listener_eligibility_rooms_portals_fades_and_retiri
     );
     app.world.add_component(
         listener,
-        AudioListener3D {
-            index: 0,
-            volume: 1.0,
-            weight: 1.0,
-            zone_layers: ZoneLayerMask::new(0b01),
-        },
+        AudioListener3D::default()
+            .with_index(0)
+            .unwrap()
+            .with_volume(1.0)
+            .unwrap()
+            .with_weight(1.0)
+            .unwrap()
+            .with_zone_layers(ZoneLayerMask::new(0b01)),
     );
 
     let voice = play_at(&mut app, KITCHEN);
@@ -113,7 +115,7 @@ fn spatial_inspection_tracks_listener_eligibility_rooms_portals_fades_and_retiri
     app.world
         .get_component_mut::<AudioListener3D>(listener)
         .unwrap()
-        .zone_layers = ZoneLayerMask::new(0b11);
+        .set_zone_layers(ZoneLayerMask::new(0b11));
     app.run_once();
     let _ = AudioState::of(&app.world.resource::<Audio>()).render(512).unwrap();
     let inspect_both = AudioInspection::capture(

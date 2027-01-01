@@ -2,34 +2,25 @@ using System.Numerics;
 
 namespace Acacia.Engine.Audio;
 
-/// <summary>An ambisonic order from first (1) to fifth (5), mirroring Rust <c>AmbisonicOrder</c>.</summary>
+/// <summary>An ambisonic order from first (1) to fifth (5), the first when unset.</summary>
 public readonly record struct AmbisonicOrder
 {
-    public byte Value { get; }
+    private readonly byte _aboveFirst;
 
-    public AmbisonicOrder() => Value = 1;
-
+    /// <summary>The order <paramref name="value"/>, from 1 to 5.</summary>
     public AmbisonicOrder(byte value)
     {
-        Value = value;
-        Validate();
+        AudioGuards.RequireParameter(value is >= 1 and <= 5, "order", "must be between 1 and 5");
+        _aboveFirst = (byte)(value - 1);
     }
 
-    public ushort ChannelCount
-    {
-        get
-        {
-            Validate();
-            ushort side = (ushort)(Value + 1);
-            return (ushort)(side * side);
-        }
-    }
+    /// <summary>The order as a number, from 1 to 5.</summary>
+    public byte Value => (byte)(_aboveFirst + 1);
 
-    public void Validate()
-    {
-        if (Value is < 1 or > 5)
-            throw AudioException.InvalidEvent($"order: {Value} must be between 1 and 5");
-    }
+    /// <summary>How many channels a soundfield of this order has.</summary>
+    public int ChannelCount => (Value + 1) * (Value + 1);
+
+    public override string ToString() => $"{nameof(AmbisonicOrder)} {{ Value = {Value} }}";
 
     /// <summary>Encodes mono at a direction in the Ambisonics axes: X forward, Y left, Z up.</summary>
     public AudioChannelMixMatrix EncodingMatrix(Vector3 direction) => AudioSoundfield.EncodingMatrix(this, direction);

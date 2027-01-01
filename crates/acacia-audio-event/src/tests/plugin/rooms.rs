@@ -67,21 +67,25 @@ fn register_zone_components(world: &mut acacia_ecs::World) {
 }
 
 fn room(name: &str) -> AudioRoom {
-    AudioRoom {
-        name: name.into(),
-        room_tone: None,
-        room_tone_volume: 1.0,
-        wall_material: None,
-    }
+    AudioRoom::default()
+        .with_name(name)
+        .unwrap()
+        .with_room_tone(None)
+        .unwrap()
+        .with_room_tone_volume(1.0)
+        .unwrap()
 }
 
 fn door(openness: f32) -> AudioPortal {
-    AudioPortal {
-        name: "Door".into(),
-        front_room: Some("Hall".into()),
-        back_room: Some("Kitchen".into()),
-        openness,
-    }
+    AudioPortal::default()
+        .with_name("Door")
+        .unwrap()
+        .with_front_room(Some("Hall".into()))
+        .unwrap()
+        .with_back_room(Some("Kitchen".into()))
+        .unwrap()
+        .with_openness(openness)
+        .unwrap()
 }
 
 fn spawn<T: acacia_ecs::Component>(app: &mut App, component: T) -> Entity {
@@ -287,15 +291,27 @@ fn a_listener_hears_through_an_open_portal_and_closing_it_drops_the_level() {
     };
     assert_eq!(route(&app), Some(1.0));
 
-    app.world.get_component_mut::<AudioPortal>(portal).unwrap().openness = 0.5;
+    app.world
+        .get_component_mut::<AudioPortal>(portal)
+        .unwrap()
+        .set_openness(0.5)
+        .unwrap();
     close(level(&mut app), direct * 0.5);
     assert_eq!(route(&app), Some(0.5));
 
-    app.world.get_component_mut::<AudioPortal>(portal).unwrap().openness = 0.0;
+    app.world
+        .get_component_mut::<AudioPortal>(portal)
+        .unwrap()
+        .set_openness(0.0)
+        .unwrap();
     assert_eq!(level(&mut app), 0.0);
     assert_eq!(route(&app), Some(0.0));
 
-    app.world.get_component_mut::<AudioPortal>(portal).unwrap().openness = 1.0;
+    app.world
+        .get_component_mut::<AudioPortal>(portal)
+        .unwrap()
+        .set_openness(1.0)
+        .unwrap();
     close(level(&mut app), direct);
 }
 
@@ -603,18 +619,12 @@ fn a_room_tone_follows_the_listener_between_rooms() {
     let kitchen_tone = tone(&app, "kitchen", 0.25);
     spawn_room(
         &mut app,
-        AudioRoom {
-            room_tone: Some(hall_tone.clone()),
-            ..room("Hall")
-        },
+        room("Hall").with_room_tone(Some(hall_tone.clone())).unwrap(),
         HALL,
     );
     spawn_room(
         &mut app,
-        AudioRoom {
-            room_tone: Some(kitchen_tone.clone()),
-            ..room("Kitchen")
-        },
+        room("Kitchen").with_room_tone(Some(kitchen_tone.clone())).unwrap(),
         KITCHEN,
     );
     spawn_door(&mut app, 1.0);
@@ -645,18 +655,12 @@ fn a_room_tone_plays_at_the_room_volume_and_rooms_sharing_it_do_not_restart_it()
     let shared = tone(&app, "shared", 0.5);
     spawn_room(
         &mut app,
-        AudioRoom {
-            room_tone: Some(shared.clone()),
-            ..room("Hall")
-        },
+        room("Hall").with_room_tone(Some(shared.clone())).unwrap(),
         HALL,
     );
     let kitchen = spawn_room(
         &mut app,
-        AudioRoom {
-            room_tone: Some(shared.clone()),
-            ..room("Kitchen")
-        },
+        room("Kitchen").with_room_tone(Some(shared.clone())).unwrap(),
         KITCHEN,
     );
     spawn_door(&mut app, 1.0);
@@ -669,7 +673,8 @@ fn a_room_tone_plays_at_the_room_volume_and_rooms_sharing_it_do_not_restart_it()
     app.world
         .get_component_mut::<AudioRoom>(kitchen)
         .unwrap()
-        .room_tone_volume = 0.5;
+        .set_room_tone_volume(0.5)
+        .unwrap();
     set_listener(&app, KITCHEN);
     close(settled_level(&mut app), full * 0.5);
     assert_eq!(app.world.resource::<RoomTones>().playing[&shared].event, event);
@@ -723,10 +728,7 @@ fn a_room_tone_no_asset_can_satisfy_is_reported() {
     let mut app = offline_app();
     spawn_room(
         &mut app,
-        AudioRoom {
-            room_tone: Some("bank:999/missing".into()),
-            ..room("Hall")
-        },
+        room("Hall").with_room_tone(Some("bank:999/missing".into())).unwrap(),
         HALL,
     );
     app.run_once();
@@ -752,10 +754,7 @@ fn invalid_room_and_portal_zone_setups_emit_diagnostics() {
     spawn_portal_at(&mut app, door(1.0), HALL, ZoneShape3D::Global);
     spawn_portal_at(
         &mut app,
-        AudioPortal {
-            name: "CapsulePortal".into(),
-            ..door(1.0)
-        },
+        door(1.0).with_name("CapsulePortal").unwrap(),
         HALL,
         ZoneShape3D::Capsule {
             radius: 1.0,
@@ -774,12 +773,15 @@ fn invalid_room_and_portal_zone_setups_emit_diagnostics() {
     );
     spawn_portal_at(
         &mut app,
-        AudioPortal {
-            name: "CrossDim".into(),
-            front_room: Some("Hall3D".into()),
-            back_room: Some("Yard2D".into()),
-            openness: 1.0,
-        },
+        AudioPortal::default()
+            .with_name("CrossDim")
+            .unwrap()
+            .with_front_room(Some("Hall3D".into()))
+            .unwrap()
+            .with_back_room(Some("Yard2D".into()))
+            .unwrap()
+            .with_openness(1.0)
+            .unwrap(),
         Vec3::new(5.0, 0.0, 0.0),
         ZoneShape3D::Sphere { radius: 1.0 },
     );
@@ -881,10 +883,7 @@ fn listener_2d_zone_layers_filter_reverb_and_2d_room_tones_do_not_restart() {
     let profile_layer2 = reverb_profile(&app.world, "Verb", 0.75, 0xFF, 0.0);
     let hall = spawn_room_2d(
         &mut app,
-        AudioRoom {
-            room_tone: Some(shared_tone.clone()),
-            ..room("Hall2D")
-        },
+        room("Hall2D").with_room_tone(Some(shared_tone.clone())).unwrap(),
         Vec2::ZERO,
         ZoneShape2D::Circle { radius: 4.0 },
         0,
@@ -893,10 +892,7 @@ fn listener_2d_zone_layers_filter_reverb_and_2d_room_tones_do_not_restart() {
     app.world.get_component_mut::<Zone2D>(hall).unwrap().set_layers(0b10);
     spawn_room_2d(
         &mut app,
-        AudioRoom {
-            room_tone: Some(shared_tone.clone()),
-            ..room("Yard2D")
-        },
+        room("Yard2D").with_room_tone(Some(shared_tone.clone())).unwrap(),
         Vec2::new(10.0, 0.0),
         ZoneShape2D::Circle { radius: 4.0 },
         0,
@@ -912,12 +908,14 @@ fn listener_2d_zone_layers_filter_reverb_and_2d_room_tones_do_not_restart() {
     );
     app.world.add_component(
         listener,
-        AudioListener2D {
-            index: 0,
-            volume: 1.0,
-            weight: 1.0,
-            zone_layers: ZoneLayerMask::new(0b01),
-        },
+        AudioListener2D::default()
+            .with_index(0)
+            .unwrap()
+            .with_volume(1.0)
+            .unwrap()
+            .with_weight(1.0)
+            .unwrap()
+            .with_zone_layers(ZoneLayerMask::new(0b01)),
     );
 
     app.run_once();
@@ -934,7 +932,7 @@ fn listener_2d_zone_layers_filter_reverb_and_2d_room_tones_do_not_restart() {
     app.world
         .get_component_mut::<AudioListener2D>(listener)
         .unwrap()
-        .zone_layers = ZoneLayerMask::new(0b10);
+        .set_zone_layers(ZoneLayerMask::new(0b10));
     app.run_once();
     {
         let audio_audio = app.world.resource::<Audio>();

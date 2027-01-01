@@ -43,7 +43,7 @@ public sealed class AudioListenerTests
         var plain = value with { SurfaceMaterials = false };
         Assert.Equal(plain, AudioGeometryOcclusion.FromNative(plain.ToNative()));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            default(AudioVoice).SetGeometryOcclusion(default(AudioGeometryOcclusion))
+            default(AudioVoice).SetGeometryOcclusion(value with { Dimension = (AudioGeometryDimension)2 })
         );
         foreach (float interval in new[] { -1, 61, float.NaN, float.PositiveInfinity })
         {
@@ -164,7 +164,6 @@ public sealed class AudioListenerTests
         foreach (
             var value in new[]
             {
-                default(AudioListener),
                 new AudioListener { Forward = Vector3.Zero },
                 new AudioListener { Forward = Vector3.UnitY },
                 new AudioListener { Position = new(float.NaN, 0, 0) },

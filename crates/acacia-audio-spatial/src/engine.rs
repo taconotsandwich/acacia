@@ -1,6 +1,8 @@
 //! What the other audio crates need of the spatial script types. Games cannot
 //! name this module.
 
+use std::f32::consts::TAU;
+
 use crate::spatial::attenuation::AudioAttenuationMode;
 use crate::spatial::cone::AudioCone;
 use acacia_audio_core::AudioError;
@@ -73,10 +75,10 @@ pub fn cone_gain(cone: AudioCone, toward_listener: Vec3) -> f32 {
     if !forward.is_finite() || !direction.is_finite() || forward == Vec3::ZERO || direction == Vec3::ZERO {
         return 1.0;
     }
-    let inner = crate::spatial::cone::finite(cone.inner_angle, 360.0).clamp(0.0, 360.0) * 0.5;
-    let outer = crate::spatial::cone::finite(cone.outer_angle, 360.0).clamp(inner * 2.0, 360.0) * 0.5;
+    let inner = crate::spatial::cone::finite(cone.inner_angle, TAU).clamp(0.0, TAU) * 0.5;
+    let outer = crate::spatial::cone::finite(cone.outer_angle, TAU).clamp(inner * 2.0, TAU) * 0.5;
     let outer_gain = crate::spatial::cone::finite(cone.outer_gain, 1.0).clamp(0.0, 1.0);
-    let angle = forward.dot(direction).clamp(-1.0, 1.0).acos().to_degrees();
+    let angle = forward.dot(direction).clamp(-1.0, 1.0).acos();
     if angle <= inner {
         1.0
     } else if angle >= outer {
